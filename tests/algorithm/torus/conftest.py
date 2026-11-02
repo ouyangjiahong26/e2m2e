@@ -15,8 +15,7 @@ def halo_seed_raw() -> tuple[Orbit, CR3BP_Dynamics]:
     """L2 北族 Halo（面外振幅 3000 km）与地月动力学，session 级只读缓存。
 
     该成员单值矩阵恰有一个非平凡单位模复对（面内双曲对 1206/0.0008），
-    是环面构造的单中心对形态。平面 DRO 种子有两个单位模对，需要额外
-    的面内振幅规范，属 PR2 的已记录限制（ADR 0063）。
+    是环面构造的单中心对形态。
     """
     dynamics = CR3BP_Dynamics(earth_moon_system())
     orbit = design_halo(2, 3000.0, dynamics=dynamics)
@@ -34,9 +33,8 @@ def halo_seed(halo_seed_raw: tuple[Orbit, CR3BP_Dynamics]) -> tuple[Orbit, CR3BP
 def dro_seed_raw() -> tuple[Orbit, CR3BP_Dynamics]:
     """标准种子 DRO 与地月动力学，session 级只读缓存。
 
-    双中心对形态（面内与法向各一个单位模对）：环面构造丢弃未规范的
-    面内振幅方向后旋转数不漂移，但振幅塌缩、构造不收敛，属第二阶段的
-    已记录限制（ADR 0063 决策 8）。
+    双中心对形态（面内与法向各一个单位模对）：面内振幅规范行把第二
+    个环面族方向钉住后，小振幅构造真实收敛（第二阶段，ADR 0063 修订）。
     """
     from e2m2e.algorithm.family.orbits.dro import _correct_dro
 

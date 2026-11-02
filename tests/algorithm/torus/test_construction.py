@@ -74,6 +74,70 @@ class TestConstruction:
         assert result.residual_history
         assert result.monodromy.shape == (6, 6)
 
+    def test_planar_dro_converges_with_in_plane_gauge(self, dro_seed) -> None:
+        """平面双中心对种子：面内规范消除未规范方向后真实收敛。
+
+        面内振幅规范行把第二个环面族方向钉住（第二阶段），DRO 小振幅
+        构造不再塌缩：振幅命中目标、残差达定义级、旋转数仍钉在法向中
+        心对辐角的零振幅极限。
+        """
+        orbit, dynamics = dro_seed
+        result = construct_invariant_torus(orbit, 1e-4, n_points=17, dynamics=dynamics)
+        assert result.status.value == "converged"
+        assert result.cause.value == "none"
+        assert result.amplitude == pytest.approx(1e-4, rel=1e-2)
+        assert result.invariance_residual <= 1e-9
+        assert result.conjugacy_residual <= 1e-5
+        assert result.multiplier_argument > 0.0
+        assert abs(result.rotation_number - result.multiplier_argument) <= 1e-4
+        assert result.newton_iterations > 1
+
+    def test_in_plane_growth_seed_converges(self, dro_seed) -> None:
+        """面内生长方向：角色互换后平面族小振幅种子同样真实收敛。
+
+        DRO 的 3:8 共振在面内族的旋转数区间上（第二阶段标定前提），
+        面内种子把振幅钉扎与面内规范的角色互换，旋转数钉在面内对辐
+        角。共轭残差门槛按实测取 1e-4：面内族零振幅辐角（2.417 rad）
+        距 3:8 共振仅 0.061 rad，共轭残差由共振除数主导，种子处实测
+        约 2e-5，与法向族（1e-11）不同量级。
+        """
+        orbit, dynamics = dro_seed
+        result = construct_invariant_torus(
+            orbit, 1e-4, n_points=17, dynamics=dynamics, growth_direction="in_plane"
+        )
+        assert result.status.value == "converged"
+        assert result.amplitude == pytest.approx(1e-4, rel=1e-2)
+        assert result.invariance_residual <= 1e-9
+        assert result.conjugacy_residual <= 1e-4
+        assert abs(result.rotation_number - result.multiplier_argument) <= 1e-4
+        assert result.multiplier_argument > np.pi / 2
+
+    def test_in_plane_growth_requires_other_center_pair(self, halo_seed) -> None:
+        """单中心对种子没有其余中心对，面内生长方向以状态三元组拒绝。"""
+        orbit, dynamics = halo_seed
+        result = construct_invariant_torus(
+            orbit,
+            _TEST_AMPLITUDE,
+            n_points=17,
+            dynamics=dynamics,
+            growth_direction="in_plane",
+        )
+        assert result.status.value == "failed"
+        assert result.cause.value == "invalid_input"
+        assert "面内生长方向" in result.message
+
+    def test_invalid_growth_direction_raises(self, halo_seed) -> None:
+        """生长方向取值外的输入确定性报错。"""
+        orbit, dynamics = halo_seed
+        with pytest.raises(TorusError, match="growth_direction"):
+            construct_invariant_torus(
+                orbit,
+                _TEST_AMPLITUDE,
+                n_points=17,
+                dynamics=dynamics,
+                growth_direction="radial",
+            )
+
 
 class TestDiagnostics:
     def test_invariance_residual_recomputes(self, halo_seed) -> None:
@@ -160,7 +224,7 @@ class TestFailurePaths:
     ) -> None:
         """中心对不可判时构造入口以状态三元组拒绝，不抛异常。
 
-        判别函数本身由合成谱测试直测；这里替换它触发构造入口的软失败
+        判别函数本身由合成谱测试直测；这里替换谱筛选触发构造入口的软失败
         分支，验证状态三元组管线。
         """
         import e2m2e.algorithm.torus.construction as construction
@@ -168,7 +232,7 @@ class TestFailurePaths:
         def _reject(matrix, flow_direction):
             raise TorusError("无非平凡单位模乘子对：测试注入")
 
-        monkeypatch.setattr(construction, "central_multiplier_pair", _reject)
+        monkeypatch.setattr(construction, "_center_directions", _reject)
         orbit, dynamics = halo_seed
         result = construction.construct_invariant_torus(
             orbit, _TEST_AMPLITUDE, n_points=17, dynamics=dynamics
@@ -176,21 +240,6 @@ class TestFailurePaths:
         assert result.status.value == "failed"
         assert result.cause.value == "invalid_input"
         assert "测试注入" in result.message
-
-    def test_two_center_seed_holds_rotation_number(self, dro_seed) -> None:
-        """双中心对种子：丢弃未规范方向后旋转数不漂移，失败如实报告。
-
-        面内振幅方向是方程组的精确零空间，不丢弃时步长沿该方向爆掉，
-        旋转数从法向对辐角漂走约 0.02 rad（ADR 0063 决策 5、8）。本用例
-        覆盖丢弃分支的可观察行为：构造仍不收敛（振幅塌缩，第二阶段限
-        制），但旋转数钉在中心对辐角附近。
-        """
-        orbit, dynamics = dro_seed
-        result = construct_invariant_torus(orbit, 1e-4, n_points=17, dynamics=dynamics)
-        assert result.status.value != "converged"
-        assert result.message
-        assert result.multiplier_argument > 0.0
-        assert abs(result.rotation_number - result.multiplier_argument) <= 1e-4
 
     def test_invalid_amplitude_raises(self, halo_seed) -> None:
         """非正振幅属确定性输入错误，抛错而非软失败。"""
