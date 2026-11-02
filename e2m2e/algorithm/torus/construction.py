@@ -23,7 +23,8 @@ CONTEXT.md 的拟周期不变环面一节，决策与口径见 ADR 0063。
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -151,8 +152,33 @@ class InvariantTorus:
 
 
 @dataclass(frozen=True)
+class _InPlaneGauge:
+    """面内中心方向的振幅规范：钉住曲线一阶余弦分量在该方向上的投影。"""
+
+    weights: np.ndarray
+    direction: np.ndarray
+
+
+@dataclass(frozen=True)
+class _ArcLength:
+    """伪弧长约束：未知量在族切向上的投影偏离参考点一个步长。"""
+
+    reference: np.ndarray
+    tangent: np.ndarray
+    step: float
+
+
+@dataclass(frozen=True)
 class _Problem:
-    """牛顿系统的不可变上下文（振幅钉扎权重随外层刷新重建）。"""
+    """牛顿系统的不可变上下文（振幅钉扎权重随外层刷新重建）。
+
+    参数行（第 6m 行）双模式：自然构造为振幅钉扎，环面族延拓为伪弧
+    长约束（arc_length 非 None 时）。行序恒为不变性、参数行、慢相位
+    规范、快相位切片规范、可选面内规范、共振流规范。共振流规范按
+    模式数逐条钉住曲线偏离沿流方向的该阶余弦分量：rho 贴近 m/k·2π
+    时 k 阶流模式是不变性块的精确零方向（流平移对称在共振处逐点复
+    现），不钉住则族切向谱隙消失。自然构造恒为空元组。
+    """
 
     state0: np.ndarray
     amplitude: float
@@ -169,6 +195,9 @@ class _Problem:
     interp: np.ndarray
     tolerance: float
     dynamics: CR3BP_Dynamics
+    in_plane_gauge: _InPlaneGauge | None = None
+    arc_length: _ArcLength | None = None
+    resonance_modes: tuple[int, ...] = ()
 
 
 def _unit_complex_pairs(pairs: tuple[MultiplierPair, ...]) -> list[MultiplierPair]:
@@ -189,24 +218,30 @@ def _unit_complex_pairs(pairs: tuple[MultiplierPair, ...]) -> list[MultiplierPai
     return candidates
 
 
-def central_multiplier_pair(matrix: np.ndarray, flow_direction: np.ndarray) -> CenterMultiplier:
-    """从单值矩阵谱中选取环面生长方向的非平凡中心乘子对。
+def _center_multiplier(pair: MultiplierPair) -> CenterMultiplier:
+    """乘子对（辐角正向成员）转环面种子基。"""
+    if pair.eigenvalues[0].imag > 0.0:
+        value, vector = pair.eigenvalues[0], pair.eigenvectors[0]
+    else:
+        value, vector = pair.eigenvalues[1], pair.eigenvectors[1]
+    unit = np.asarray(vector, dtype=complex) / np.linalg.norm(vector)
+    return CenterMultiplier(
+        eigenvalue=complex(value),
+        alpha=float(np.angle(value)),
+        a=np.real(unit),
+        b=np.imag(unit),
+    )
 
-    规则：平凡对（按特征向量与流方向的投影判别）排除后，取单位模复对。
-    恰有一个时直接采用（空间周期轨道的常态）；多于一个时按平面轨道分块
-    结构判别，取法向支撑（z、vz 分量占比）完整的对（平面种子的法向环面
-    生长方向）；仍不可判时确定性报错。
 
-    Args:
-        matrix: 6×6 单值矩阵。
-        flow_direction: 种子状态处的流方向（CR3BP 向量场）。
+def _center_directions(
+    matrix: np.ndarray, flow_direction: np.ndarray
+) -> tuple[CenterMultiplier, CenterMultiplier | None, int]:
+    """谱筛选：法向中心对、面内中心对（恰一个其余候选时）与候选总数。
 
-    Returns:
-        :class:`CenterMultiplier`。
-
-    Raises:
-        TorusError: 无非平凡单位模乘子对，或多个中心对且无平面分块结构
-            可判别。
+    候选筛选取非平凡单位模复对。多于一个时按平面轨道分块结构取法向
+    支撑完整的对（z、vz 分量占比，在复特征向量上判定）。恰有一个其
+    余候选时它即面内中心对，供面内振幅规范使用。其余候选更多时不猜
+    测被规范的方向，面内对返回 None，未规范方向继续按数量过滤。
     """
     from e2m2e.algorithm.family.resonant_branch import classify_multiplier_pairs
 
@@ -215,6 +250,7 @@ def central_multiplier_pair(matrix: np.ndarray, flow_direction: np.ndarray) -> C
     candidates = _unit_complex_pairs(pairs)
     if not candidates:
         raise TorusError("无非平凡单位模乘子对：种子轨道在环面生长方向双曲或近简并")
+    in_plane: MultiplierPair | None = None
     if len(candidates) > 1:
         normal = [
             pair
@@ -230,19 +266,67 @@ def central_multiplier_pair(matrix: np.ndarray, flow_direction: np.ndarray) -> C
                 f"存在 {len(candidates)} 个非平凡单位模乘子对且无法按平面分块判别"
                 f"（法向支撑合格 {len(normal)} 个），须换单中心对种子或显式指定方向"
             )
-        candidates = normal
-    pair = candidates[0]
-    if pair.eigenvalues[0].imag > 0.0:
-        value, vector = pair.eigenvalues[0], pair.eigenvectors[0]
+        selected = normal[0]
+        remaining = [pair for pair in candidates if pair is not selected]
+        if len(remaining) == 1:
+            in_plane = remaining[0]
     else:
-        value, vector = pair.eigenvalues[1], pair.eigenvectors[1]
-    unit = np.asarray(vector, dtype=complex) / np.linalg.norm(vector)
-    return CenterMultiplier(
-        eigenvalue=complex(value),
-        alpha=float(np.angle(value)),
-        a=np.real(unit),
-        b=np.imag(unit),
-    )
+        selected = candidates[0]
+    center = _center_multiplier(selected)
+    in_plane_center = _center_multiplier(in_plane) if in_plane is not None else None
+    return center, in_plane_center, len(candidates)
+
+
+def _make_in_plane_gauge(
+    center: CenterMultiplier,
+    other: CenterMultiplier | None,
+    flow: np.ndarray,
+    n_points: int,
+) -> _InPlaneGauge | None:
+    """未选中心方向的振幅规范：无其余中心对时返回 None。
+
+    其余对实部与虚部分别扣除其在所选对的中心平面（a、b）与流方向张
+    成子空间上的最小二乘投影，取剩余范数较大的方向单位化为规范方向。
+    两个剩余范数都低于容差说明两对与流方向不可独立判别，确定性报错。
+    规范权重取一阶余弦离散投影 2cos(φ)/N：规范行对沿所选对的线性种
+    子严格为零，对未选方向一阶余弦振幅的导数非零。默认构造中未选方
+    向即面内对，故名面内规范。
+    """
+    if other is None:
+        return None
+    basis = np.column_stack([center.a, center.b, flow])
+    raw = np.column_stack([other.a, other.b])
+    coefficients, *_ = np.linalg.lstsq(basis, raw, rcond=None)
+    residual = raw - basis @ coefficients
+    norms = [float(np.linalg.norm(residual[:, k])) for k in range(2)]
+    if max(norms) < 1e-12:
+        raise TorusError("未选中心方向与所选中心平面及流方向无法独立判别")
+    best = int(np.argmax(norms))
+    direction = residual[:, best] / norms[best]
+    phi = np.arange(n_points) * (2.0 * np.pi / n_points)
+    return _InPlaneGauge(weights=2.0 * np.cos(phi) / n_points, direction=direction)
+
+
+def central_multiplier_pair(matrix: np.ndarray, flow_direction: np.ndarray) -> CenterMultiplier:
+    """从单值矩阵谱中选取环面生长方向的非平凡中心乘子对。
+
+    规则：平凡对（按特征向量与流方向的投影判别）排除后，取单位模复对。
+    恰有一个时直接采用（空间周期轨道的常态）。多于一个时按平面轨道分块
+    结构判别，取法向支撑（z、vz 分量占比）完整的对（平面种子的法向环面
+    生长方向）。仍不可判时确定性报错。
+
+    Args:
+        matrix: 6×6 单值矩阵。
+        flow_direction: 种子状态处的流方向（CR3BP 向量场）。
+
+    Returns:
+        :class:`CenterMultiplier`。
+
+    Raises:
+        TorusError: 无非平凡单位模乘子对，或多个中心对且无平面分块结构
+            可判别。
+    """
+    return _center_directions(matrix, flow_direction)[0]
 
 
 def _band_limited(curve: np.ndarray, phi: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -334,7 +418,11 @@ def _anchor_deviation(problem: _Problem, curve: np.ndarray) -> np.ndarray:
 
 
 def _residual(problem: _Problem, q: np.ndarray) -> np.ndarray:
-    """牛顿系统残差：过采样配点上的不变性条件加振幅钉扎与两条规范。"""
+    """牛顿系统残差：不变性配点加参数行、规范行与可选面内规范。
+
+    参数行双模式：自然构造为振幅钉扎（锚点法向偏离范数等于目标振
+    幅），伪弧长延拓为未知量在族切向上的投影偏离参考点一个步长。
+    """
     n = problem.n
     m = problem.m
     curve = q[: 6 * n].reshape(n, 6)
@@ -343,11 +431,25 @@ def _residual(problem: _Problem, q: np.ndarray) -> np.ndarray:
     images, _ = _strobe_images(problem.dynamics, os_curve, problem.strobe_period, with_stm=False)
     shifted = evaluate_torus_curve(curve, problem.os_phases + rho)
     invariance = (images - shifted).ravel()
-    pin = float(np.linalg.norm(_anchor_deviation(problem, curve))) - problem.amplitude
+    if problem.arc_length is None:
+        pin = float(np.linalg.norm(_anchor_deviation(problem, curve))) - problem.amplitude
+    else:
+        pin = float((q - problem.arc_length.reference) @ problem.arc_length.tangent) - (
+            problem.arc_length.step
+        )
     deviation = os_curve - problem.state0
     gauge = 2.0 / m * float(problem.sin_phi @ (deviation @ problem.gauge))
     slice_gauge = float(np.mean(deviation @ problem.flow))
-    return np.concatenate([invariance, [pin, gauge, slice_gauge]])
+    rows = [invariance, [pin, gauge, slice_gauge]]
+    if problem.in_plane_gauge is not None:
+        gauge_parallel = float(
+            problem.in_plane_gauge.direction @ (problem.in_plane_gauge.weights @ curve)
+        )
+        rows.append([gauge_parallel])
+    for mode in problem.resonance_modes:
+        pattern = np.cos(mode * problem.os_phases)
+        rows.append([2.0 / m * float(pattern @ (deviation @ problem.flow))])
+    return np.concatenate(rows)
 
 
 def _jacobian(problem: _Problem, q: np.ndarray, stms: np.ndarray) -> np.ndarray:
@@ -356,19 +458,31 @@ def _jacobian(problem: _Problem, q: np.ndarray, stms: np.ndarray) -> np.ndarray:
     m = problem.m
     curve = q[: 6 * n].reshape(n, 6)
     rho = float(q[-1])
-    jac = np.zeros((6 * m + 3, 6 * n + 1))
+    gauge_extra = 1 if problem.in_plane_gauge is not None else 0
+    extra = gauge_extra + len(problem.resonance_modes)
+    jac = np.zeros((6 * m + 3 + extra, 6 * n + 1))
     shifted = _interpolation_matrix(problem.os_phases + rho, n)
     for j in range(m):
         jac[6 * j : 6 * j + 6, : 6 * n] = np.kron(problem.interp[j], stms[j])
         jac[6 * j : 6 * j + 6, : 6 * n] -= np.kron(shifted[j], np.eye(6))
     dshift = _interpolation_matrix(problem.os_phases + rho, n, derivative=True)
     jac[: 6 * m, -1] = -(dshift @ curve).ravel()
-    deviation = _anchor_deviation(problem, curve)
-    unit = problem.position_projection.T @ (deviation / np.linalg.norm(deviation))
-    jac[6 * m, : 6 * n] = np.outer(problem.weights, unit).ravel()
+    if problem.arc_length is None:
+        deviation = _anchor_deviation(problem, curve)
+        unit = problem.position_projection.T @ (deviation / np.linalg.norm(deviation))
+        jac[6 * m, : 6 * n] = np.outer(problem.weights, unit).ravel()
+    else:
+        jac[6 * m, :] = problem.arc_length.tangent
     column = problem.interp.T @ (2.0 / m * problem.sin_phi)
     jac[6 * m + 1, : 6 * n] = np.outer(column, problem.gauge).ravel()
     jac[6 * m + 2, : 6 * n] = np.outer(problem.interp.T @ np.full(m, 1.0 / m), problem.flow).ravel()
+    if problem.in_plane_gauge is not None:
+        jac[6 * m + 3, : 6 * n] = np.outer(
+            problem.in_plane_gauge.weights, problem.in_plane_gauge.direction
+        ).ravel()
+    for offset, mode in enumerate(problem.resonance_modes):
+        pattern = problem.interp.T @ (2.0 / m * np.cos(mode * problem.os_phases))
+        jac[6 * m + 3 + gauge_extra + offset, : 6 * n] = np.outer(pattern, problem.flow).ravel()
     return jac
 
 
@@ -534,7 +648,11 @@ def _initial_curve(
     """线性化种子曲线、中心平面投影与慢相位参数化规范方向。
 
     零振幅极限下不变曲线为 x0 + r(a cosφ − b sinφ)（符号取推进角为
-    +α 的一支），r 按目标振幅标定。
+    +α 的一支），r 按目标振幅标定。种子先整体转相到规范相容参数化：
+    沿规范方向的一阶正弦系数为零，使偏离峰值落在相位 0。不转相时，
+    位置部分纯虚的特征向量（平面 DRO 的法向对）与规范相差四分之一
+    圈，钉扎行锚在解的近零偏离相位上，最小二乘把差额堆进带边模并
+    落进 rho = π/2 − α/((n−1)/2) 的混叠共振伪解（第二阶段实测）。
     """
     a, b = center.a, center.b
     b_perp = b - float(b @ a) * a
@@ -546,16 +664,39 @@ def _initial_curve(
     direction = a[:3] if float(np.linalg.norm(a[:3])) > 1e-8 else b[:3]
     gauge = np.zeros(6)
     gauge[:3] = direction / np.linalg.norm(direction)
+    turn = math.atan2(-float(b @ gauge), float(a @ gauge))
+    a_rot = a * math.cos(turn) - b * math.sin(turn)
+    b_rot = a * math.sin(turn) + b * math.cos(turn)
     fine = np.arange(512) * (2.0 * np.pi / 512)
-    shapes = a[None, :] * np.cos(fine)[:, None] - b[None, :] * np.sin(fine)[:, None]
+    shapes = a_rot[None, :] * np.cos(fine)[:, None] - b_rot[None, :] * np.sin(fine)[:, None]
     span = float(np.max(np.linalg.norm(shapes[:, :3], axis=1)))
     if span < 1e-12:
         raise TorusError("中心乘子对无位置分量，无法按位置振幅参数化")
     phi = np.arange(n) * (2.0 * np.pi / n)
     curve = state0[None, :] + (amplitude / span) * (
-        a[None, :] * np.cos(phi)[:, None] - b[None, :] * np.sin(phi)[:, None]
+        a_rot[None, :] * np.cos(phi)[:, None] - b_rot[None, :] * np.sin(phi)[:, None]
     )
     return curve, projection, gauge
+
+
+def _amplitude_monitor(
+    state0: np.ndarray, n_points: int, position_projection: np.ndarray
+) -> Callable[[np.ndarray], tuple[float, float]]:
+    """振幅监控闭包：8 倍细网格上的最大法向偏离与对应相位。
+
+    构造与延拓共用同一份监控几何，保证种子残差与沿途成员的振幅口径
+    可比。
+    """
+    fine_count = _FINE_OVERSAMPLE * n_points
+    fine = np.arange(fine_count) * (2.0 * np.pi / fine_count)
+
+    def fine_amplitude(curve: np.ndarray) -> tuple[float, float]:
+        values = evaluate_torus_curve(curve, fine)
+        deviations = np.linalg.norm((values - state0) @ position_projection.T, axis=1)
+        peak = int(np.argmax(deviations))
+        return float(deviations[peak]), float(fine[peak])
+
+    return fine_amplitude
 
 
 def _nearest_resonance(rho: float, *, max_denominator: int = 32) -> tuple[int, int, float] | None:
@@ -571,6 +712,80 @@ def _nearest_resonance(rho: float, *, max_denominator: int = 32) -> tuple[int, i
     return best
 
 
+def _finalize_result(
+    problem: _Problem,
+    q: np.ndarray,
+    outcome: _Outcome,
+    center: CenterMultiplier,
+    monodromy: np.ndarray,
+    fine_amplitude: Callable[[np.ndarray], tuple[float, float]],
+) -> InvariantTorus:
+    """构造与延拓共用的结果收尾：诊断、共振消息与结果组装。
+
+    第二周期、共振消息、共轭诊断与失败结果口径逐字沿用自然构造。
+    弧长模式下不变性残差仍取不变性块（前 6m 行），不受参数行切换
+    影响。振幅锚点只进监控（fine_amplitude），不进延拓方程。
+    """
+    n = problem.n
+    curve = q[: 6 * n].reshape(n, 6).copy()
+    rotation_number = float(q[-1])
+    achieved, _ = fine_amplitude(curve)
+    try:
+        final_rows = _residual(problem, q)
+        invariance_norm = float(np.max(np.abs(final_rows[: 6 * problem.m])))
+    except E2M2EError:
+        invariance_norm = float("nan")
+    converged = outcome.status is ConvergenceState.CONVERGED
+    conjugacy_norm = float("nan")
+    if converged:
+        from e2m2e.algorithm.torus.diagnostics import conjugacy_residual
+
+        try:
+            conjugacy_norm = conjugacy_residual(
+                curve, rotation_number, problem.strobe_period, problem.dynamics
+            )
+        except E2M2EError:
+            conjugacy_norm = float("nan")
+    message = outcome.message
+    if not converged and math.isfinite(rotation_number) and rotation_number > 0.0:
+        # 不收敛时报告终止旋转数与最邻近低阶共振，共振不可行可从消息分辨。
+        resonance = _nearest_resonance(rotation_number % (2.0 * np.pi))
+        if resonance is not None:
+            numerator, denominator, gap = resonance
+            message = (
+                f"{message}。终止旋转数 {rotation_number % (2.0 * np.pi):.6f} rad，"
+                f"最邻近低阶共振 {numerator}/{denominator}·2π 偏差 {gap:.2e} rad"
+            )
+    if math.isfinite(rotation_number) and rotation_number > 0.0:
+        second_period = problem.strobe_period * 2.0 * np.pi / rotation_number
+    else:
+        second_period = float("nan")
+    characteristic_time = getattr(problem.dynamics.system, "characteristic_time", None)
+    if characteristic_time is not None and math.isfinite(second_period):
+        second_period_days = float(second_period) * float(characteristic_time) / 86400.0
+    else:
+        second_period_days = None
+    return InvariantTorus(
+        status=outcome.status,
+        cause=outcome.cause,
+        message=message,
+        curve_states=curve,
+        phases=np.arange(n) * (2.0 * np.pi / n),
+        rotation_number=rotation_number % (2.0 * np.pi) if converged else rotation_number,
+        strobe_period=problem.strobe_period,
+        second_period=second_period,
+        second_period_days=second_period_days,
+        amplitude=achieved,
+        multiplier=center.eigenvalue,
+        multiplier_argument=center.alpha,
+        monodromy=monodromy,
+        invariance_residual=invariance_norm,
+        conjugacy_residual=conjugacy_norm,
+        newton_iterations=outcome.iterations,
+        residual_history=outcome.history,
+    )
+
+
 def construct_invariant_torus(
     orbit: Orbit,
     amplitude: float,
@@ -579,18 +794,22 @@ def construct_invariant_torus(
     dynamics: CR3BP_Dynamics | None = None,
     tolerance: float = 1e-9,
     max_iterations: int = 50,
+    growth_direction: str = "normal",
 ) -> InvariantTorus:
     """在周期轨道邻域构造二维不变环面。
 
     求解以种子周期为频闪周期的离散映射的不变闭曲线：未知量为相位网格
     上的曲线采样与旋转数 ρ，方程为两倍过采样相位上的不变性条件、振幅
-    钉扎条件（细网格最大法向偏离等于目标振幅）与两条规范条件。中心乘
-    子对由内部按谱自动选取，选不出唯一对时以状态三元组拒绝。
+    钉扎条件（细网格最大法向偏离等于目标振幅）与规范条件。中心乘子
+    对默认按谱自动选取法向对（平面种子的 z、vz 支撑规则），恰有一个
+    其余中心对时面内规范行把该方向的振幅一并钉住。选不出唯一对时以
+    状态三元组拒绝。
 
     Args:
         orbit: 带单圈周期真值的周期轨道，只读取首点状态与周期。
         amplitude: 目标振幅：环面相对种子轨道的最大法向偏离（月球距离
-            单位），平面种子即最大 |z|。
+            单位），平面种子即最大 |z|。生长方向为 in_plane 时振幅改按
+            所选中心对平面内的最大位置偏离度量。
         n_points: 相位网格点数（奇数，不小于 9），即曲线分辨率。网格
             密度须随振幅放大：环面截面的高次谐波随振幅增长，带宽不足
             时残差停在截断地板。L2 Halo 标定：振幅到 1e-2 量级用 17 点，
@@ -601,12 +820,18 @@ def construct_invariant_torus(
         tolerance: 收敛容差：全部残差行（不变性、钉扎与规范）的无穷范数
             上限。
         max_iterations: 牛顿迭代上限。
+        growth_direction: 环面生长方向取哪个中心对："normal"（默认，平
+            面种子取 z、vz 支撑完整的法向对）或 "in_plane"（取恰一个
+            其余中心对，供平面族延拓构造面内种子，无其余中心对时报错）。
+            两种方向下振幅钉扎与面内规范的角色互换，谱筛选规则不变。
 
     Returns:
         :class:`InvariantTorus`，不可行或未收敛以状态三元组如实报告。
 
     Raises:
-        TorusError: 周期未设、振幅非正、网格点数不合等确定性输入错误。
+        TorusError: 周期未设、振幅非正、网格点数不合、生长方向取值不
+            合等确定性输入错误。生长方向无其余中心对可用时以状态三元
+            组拒绝（FAILED/INVALID_INPUT），不抛错。
     """
     from e2m2e.algorithm.dynamics import CR3BP_Dynamics
     from e2m2e.algorithm.family.orbits.walk import earth_moon_system
@@ -619,6 +844,8 @@ def construct_invariant_torus(
         raise TorusError(f"n_points 须为不小于 {_MIN_POINTS} 的奇数，当前 {n_points}")
     if max_iterations < 1:
         raise TorusError(f"max_iterations 须为正，当前 {max_iterations}")
+    if growth_direction not in ("normal", "in_plane"):
+        raise TorusError(f"growth_direction 须为 normal 或 in_plane，当前 {growth_direction}")
     if dynamics is None:
         dynamics = CR3BP_Dynamics(earth_moon_system())
 
@@ -630,13 +857,17 @@ def construct_invariant_torus(
     flow = np.asarray(dynamics.equations_of_motion(0.0, state0), dtype=float)
     phi = np.arange(n_points) * (2.0 * np.pi / n_points)
     fine_count = _FINE_OVERSAMPLE * n_points
-    fine = np.arange(fine_count) * (2.0 * np.pi / fine_count)
     os_count = _OVERSAMPLE * n_points
     os_phases = np.arange(os_count) * (2.0 * np.pi / os_count)
     interp = _interpolation_matrix(os_phases, n_points)
 
     try:
-        center = central_multiplier_pair(matrix, flow)
+        center, in_plane_center, unit_pairs = _center_directions(matrix, flow)
+        if growth_direction == "in_plane":
+            if in_plane_center is None:
+                raise TorusError("无恰一个其余中心对可作面内生长方向")
+            center, in_plane_center = in_plane_center, center
+        in_plane_gauge = _make_in_plane_gauge(center, in_plane_center, flow, n_points)
     except TorusError as error:
         return InvariantTorus(
             status=ConvergenceState.FAILED,
@@ -660,19 +891,12 @@ def construct_invariant_torus(
     _, projection, gauge = _initial_curve(state0, center, amplitude, n_points)
     position_projection = projection[:3, :]
     # 未规范方向数：每个非平凡单位模对贡献一个环面族振幅参数，钉扎只固定
-    # 所选对（平面种子的法向）的振幅，其余对（面内）的振幅方向是方程组的
-    # 精确零空间，高斯牛顿求解显式丢弃（见 _newton）。与中心对选取共用
-    # 同一筛选谓词。
-    from e2m2e.algorithm.family.resonant_branch import classify_multiplier_pairs
-
-    unit_pairs = len(_unit_complex_pairs(classify_multiplier_pairs(matrix, flow, flow)))
-    free_directions = max(0, unit_pairs - 1)
-
-    def fine_amplitude(curve: np.ndarray) -> tuple[float, float]:
-        values = evaluate_torus_curve(curve, fine)
-        deviations = np.linalg.norm((values - state0) @ position_projection.T, axis=1)
-        peak = int(np.argmax(deviations))
-        return float(deviations[peak]), float(fine[peak])
+    # 所选对（平面种子的法向）的振幅。恰有一个其余中心对时面内规范行把
+    # 该方向的振幅一并钉住，其余对更多时不猜测被规范方向，仍按数量丢弃
+    # 最小的相应数量个奇异方向（见 _newton）。与中心对选取共用同一筛选
+    # 谓词。
+    free_directions = max(0, unit_pairs - 1 - int(in_plane_gauge is not None))
+    fine_amplitude = _amplitude_monitor(state0, n_points, position_projection)
 
     # 振幅同伦：近月空间映射的二阶曲率大（等效 |D²P| 在千量级），线性种子
     # 在目标振幅处已落在牛顿二次收敛域外。从小振幅起沿阶梯爬升，逐级以
@@ -690,6 +914,8 @@ def construct_invariant_torus(
     _, phi_star = fine_amplitude(seed_curve)
     q = np.concatenate([seed_curve.ravel(), [center.alpha]])
     outcome: _Outcome | None = None
+    total_iterations = 0
+    total_history: list[float] = []
     for level in ladder:
         for _ in range(3):
             problem = _Problem(
@@ -708,8 +934,13 @@ def construct_invariant_torus(
                 interp=interp,
                 tolerance=tolerance,
                 dynamics=dynamics,
+                in_plane_gauge=in_plane_gauge,
             )
             outcome = _newton(problem, q, max_iterations)
+            # 迭代数与残差历史跨锚刷新与振幅阶梯累计：终轮常是锚点刷新后的
+            # 已收敛点重验证（一次迭代即达容差），只报末轮会掩盖真实求解量。
+            total_iterations += outcome.iterations
+            total_history.extend(outcome.history)
             q = outcome.q
             if outcome.status is not ConvergenceState.CONVERGED:
                 break
@@ -720,59 +951,5 @@ def construct_invariant_torus(
         if outcome is None or outcome.status is not ConvergenceState.CONVERGED:
             break
     assert outcome is not None
-
-    curve = q[: 6 * n_points].reshape(n_points, 6).copy()
-    rotation_number = float(q[-1])
-    achieved, _ = fine_amplitude(curve)
-    try:
-        final_rows = _residual(problem, q)
-        invariance_norm = float(np.max(np.abs(final_rows[: 6 * os_count])))
-    except E2M2EError:
-        invariance_norm = float("nan")
-    converged = outcome.status is ConvergenceState.CONVERGED
-    conjugacy_norm = float("nan")
-    if converged:
-        from e2m2e.algorithm.torus.diagnostics import conjugacy_residual
-
-        try:
-            conjugacy_norm = conjugacy_residual(curve, rotation_number, seed_period, dynamics)
-        except E2M2EError:
-            conjugacy_norm = float("nan")
-    message = outcome.message
-    if not converged and math.isfinite(rotation_number) and rotation_number > 0.0:
-        # 不收敛时报告终止旋转数与最邻近低阶共振，共振不可行可从消息分辨。
-        resonance = _nearest_resonance(rotation_number % (2.0 * np.pi))
-        if resonance is not None:
-            numerator, denominator, gap = resonance
-            message = (
-                f"{message}；终止旋转数 {rotation_number % (2.0 * np.pi):.6f} rad，"
-                f"最邻近低阶共振 {numerator}/{denominator}·2π 偏差 {gap:.2e} rad"
-            )
-    if math.isfinite(rotation_number) and rotation_number > 0.0:
-        second_period = seed_period * 2.0 * np.pi / rotation_number
-    else:
-        second_period = float("nan")
-    characteristic_time = getattr(dynamics.system, "characteristic_time", None)
-    if characteristic_time is not None and math.isfinite(second_period):
-        second_period_days = float(second_period) * float(characteristic_time) / 86400.0
-    else:
-        second_period_days = None
-    return InvariantTorus(
-        status=outcome.status,
-        cause=outcome.cause,
-        message=message,
-        curve_states=curve,
-        phases=phi,
-        rotation_number=rotation_number % (2.0 * np.pi) if converged else rotation_number,
-        strobe_period=seed_period,
-        second_period=second_period,
-        second_period_days=second_period_days,
-        amplitude=achieved,
-        multiplier=center.eigenvalue,
-        multiplier_argument=center.alpha,
-        monodromy=matrix,
-        invariance_residual=invariance_norm,
-        conjugacy_residual=conjugacy_norm,
-        newton_iterations=outcome.iterations,
-        residual_history=outcome.history,
-    )
+    outcome = replace(outcome, iterations=total_iterations, history=total_history)
+    return _finalize_result(problem, q, outcome, center, matrix, fine_amplitude)
