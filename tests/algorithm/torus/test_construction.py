@@ -224,7 +224,7 @@ class TestFailurePaths:
     ) -> None:
         """中心对不可判时构造入口以状态三元组拒绝，不抛异常。
 
-        判别函数本身由合成谱测试直测；这里替换谱筛选触发构造入口的软失败
+        判别函数本身由合成谱测试直测。这里替换谱筛选触发构造入口的软失败
         分支，验证状态三元组管线。
         """
         import e2m2e.algorithm.torus.construction as construction

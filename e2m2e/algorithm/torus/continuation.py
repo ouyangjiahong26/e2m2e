@@ -8,7 +8,7 @@
 心对种子的第二个族方向钉住，谱隙判定确认唯一族方向。
 
 自由变量与闭合残差同周期轨道 PAL（solver/continuation.py）不同，
-不共用其内核；只对照欧拉预测、切向同向与失败缩步的结构。不改动
+不共用其内核，只对照欧拉预测、切向同向与失败缩步的结构。不改动
 solver/continuation.py 与 Rust pal_core。
 """
 
@@ -51,7 +51,7 @@ _TANGENT_GAP_FACTOR = 10.0
 #: 不变性块的近零方向（rho = m/k·2π 处精确零化，其整数倍同样回卷），
 #: 须加规范行移出最小奇异子空间，否则族切向谱隙消失（3:8 穿越处 8
 #: 与 16、24、32 阶弦长 0.003 至 0.012）。高阶误触发的代价只是把曲线
-#: 偏离中量级约 1e-13 的该阶流分量钉到零，可忽略；DRO 面内族种子处
+#: 偏离中量级约 1e-13 的该阶流分量钉到零，可忽略。DRO 面内族种子处
 #: 触发 13 阶（距 5:13 共振 5.9e-4 rad，弦长 7.6e-3），无害。
 _RESONANCE_GAUGE_TOL = 2e-2
 
@@ -100,7 +100,7 @@ def _resonance_modes(rho: float, n_points: int) -> tuple[int, ...]:
     rho 精确落在共振上时该模式及其整数倍的流分量都是不变性块的精确
     零方向（k·rho 与 j·k·rho 同时回卷），贴近时为近零方向、逐个顶替
     成为次小奇异方向。穿越低阶共振（如 3:8）必须钉住全部命中模式才
-    能保住唯一族切向；自然构造不调用（共振流规范只在延拓走行中激
+    能保住唯一族切向。自然构造不调用（共振流规范只在延拓走行中激
     活）。
     """
     band = n_points // 2
@@ -117,7 +117,7 @@ def _family_tangent(problem: _Problem, q: np.ndarray) -> np.ndarray:
 
     谱隙不足（次小奇异值不足最小值的 _TANGENT_GAP_FACTOR 倍）或
     SVD 非有限时确定性报错，由调用方翻译为 SINGULAR_JACOBIAN 部分
-    族；频闪传播失败以 E2M2EError 形式透传，由调用方翻译为
+    族。频闪传播失败以 E2M2EError 形式透传，由调用方翻译为
     INTEGRATION_FAILED。
     """
     n = problem.n
@@ -303,7 +303,7 @@ def continue_invariant_torus(
         except TorusError as error:
             if tangent is not None and problem.resonance_modes:
                 # 已检测共振处的谱隙失败：不变曲线族在低阶共振的碎裂带
-                # 内断开（KAM 间隙），按末切向以递减大步跃过间隙；落点
+                # 内断开（KAM 间隙），按末切向以递减大步跃过间隙。落点
                 # 仍须通过同容差的牛顿修正才是成员，不伪造穿越。
                 for leap_step in _RESONANCE_LEAP_STEPS:
                     leap_problem = replace(
@@ -322,7 +322,7 @@ def continue_invariant_torus(
                     return TorusContinuationResult(
                         ConvergenceState.FAILED,
                         FailureCause.SINGULAR_JACOBIAN,
-                        f"{error}；共振跃步（{_RESONANCE_LEAP_STEPS}）未找到对侧收"
+                        f"{error}。共振跃步（{_RESONANCE_LEAP_STEPS}）未找到对侧收"
                         f"敛成员，已接受 {len(members)} 个成员",
                         tuple(members),
                     )
@@ -330,14 +330,14 @@ def continue_invariant_torus(
             return TorusContinuationResult(
                 ConvergenceState.FAILED,
                 FailureCause.SINGULAR_JACOBIAN,
-                f"{error}；已接受 {len(members)} 个成员",
+                f"{error}。已接受 {len(members)} 个成员",
                 tuple(members),
             )
         except E2M2EError as error:
             return TorusContinuationResult(
                 ConvergenceState.FAILED,
                 FailureCause.INTEGRATION_FAILED,
-                f"族切向求解的频闪传播失败：{error}；已接受 {len(members)} 个成员",
+                f"族切向求解的频闪传播失败：{error}。已接受 {len(members)} 个成员",
                 tuple(members),
             )
         if tangent is None:
@@ -358,14 +358,14 @@ def continue_invariant_torus(
                     return TorusContinuationResult(
                         ConvergenceState.FAILED,
                         FailureCause.INTEGRATION_FAILED,
-                        f"最小步长 {min_step:.3e} 修正仍失败（频闪传播）：{outcome.message}；"
+                        f"最小步长 {min_step:.3e} 修正仍失败（频闪传播）：{outcome.message}。"
                         f"已接受 {len(members)} 个成员",
                         tuple(members),
                     )
                 return TorusContinuationResult(
                     ConvergenceState.STAGNATED,
                     FailureCause.STAGNATION_DETECTED,
-                    f"最小步长 {min_step:.3e} 修正仍不收敛：{outcome.message}；"
+                    f"最小步长 {min_step:.3e} 修正仍不收敛：{outcome.message}。"
                     f"已接受 {len(members)} 个成员",
                     tuple(members),
                 )

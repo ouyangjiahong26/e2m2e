@@ -177,7 +177,7 @@ class _Problem:
     规范、快相位切片规范、可选面内规范、共振流规范。共振流规范按
     模式数逐条钉住曲线偏离沿流方向的该阶余弦分量：rho 贴近 m/k·2π
     时 k 阶流模式是不变性块的精确零方向（流平移对称在共振处逐点复
-    现），不钉住则族切向谱隙消失；自然构造恒为空元组。
+    现），不钉住则族切向谱隙消失。自然构造恒为空元组。
     """
 
     state0: np.ndarray
@@ -238,9 +238,9 @@ def _center_directions(
 ) -> tuple[CenterMultiplier, CenterMultiplier | None, int]:
     """谱筛选：法向中心对、面内中心对（恰一个其余候选时）与候选总数。
 
-    候选筛选取非平凡单位模复对；多于一个时按平面轨道分块结构取法向
+    候选筛选取非平凡单位模复对。多于一个时按平面轨道分块结构取法向
     支撑完整的对（z、vz 分量占比，在复特征向量上判定）。恰有一个其
-    余候选时它即面内中心对，供面内振幅规范使用；其余候选更多时不猜
+    余候选时它即面内中心对，供面内振幅规范使用。其余候选更多时不猜
     测被规范的方向，面内对返回 None，未规范方向继续按数量过滤。
     """
     from e2m2e.algorithm.family.resonant_branch import classify_multiplier_pairs
@@ -286,7 +286,7 @@ def _make_in_plane_gauge(
     """未选中心方向的振幅规范：无其余中心对时返回 None。
 
     其余对实部与虚部分别扣除其在所选对的中心平面（a、b）与流方向张
-    成子空间上的最小二乘投影，取剩余范数较大的方向单位化为规范方向；
+    成子空间上的最小二乘投影，取剩余范数较大的方向单位化为规范方向。
     两个剩余范数都低于容差说明两对与流方向不可独立判别，确定性报错。
     规范权重取一阶余弦离散投影 2cos(φ)/N：规范行对沿所选对的线性种
     子严格为零，对未选方向一阶余弦振幅的导数非零。默认构造中未选方
@@ -311,9 +311,9 @@ def central_multiplier_pair(matrix: np.ndarray, flow_direction: np.ndarray) -> C
     """从单值矩阵谱中选取环面生长方向的非平凡中心乘子对。
 
     规则：平凡对（按特征向量与流方向的投影判别）排除后，取单位模复对。
-    恰有一个时直接采用（空间周期轨道的常态）；多于一个时按平面轨道分块
+    恰有一个时直接采用（空间周期轨道的常态）。多于一个时按平面轨道分块
     结构判别，取法向支撑（z、vz 分量占比）完整的对（平面种子的法向环面
-    生长方向）；仍不可判时确定性报错。
+    生长方向）。仍不可判时确定性报错。
 
     Args:
         matrix: 6×6 单值矩阵。
@@ -702,7 +702,7 @@ def _finalize_result(
 ) -> InvariantTorus:
     """构造与延拓共用的结果收尾：诊断、共振消息与结果组装。
 
-    第二周期、共振消息、共轭诊断与失败结果口径逐字沿用自然构造；
+    第二周期、共振消息、共轭诊断与失败结果口径逐字沿用自然构造。
     弧长模式下不变性残差仍取不变性块（前 6m 行），不受参数行切换
     影响。振幅锚点只进监控（fine_amplitude），不进延拓方程。
     """
@@ -733,7 +733,7 @@ def _finalize_result(
         if resonance is not None:
             numerator, denominator, gap = resonance
             message = (
-                f"{message}；终止旋转数 {rotation_number % (2.0 * np.pi):.6f} rad，"
+                f"{message}。终止旋转数 {rotation_number % (2.0 * np.pi):.6f} rad，"
                 f"最邻近低阶共振 {numerator}/{denominator}·2π 偏差 {gap:.2e} rad"
             )
     if math.isfinite(rotation_number) and rotation_number > 0.0:
@@ -782,7 +782,7 @@ def construct_invariant_torus(
     上的曲线采样与旋转数 ρ，方程为两倍过采样相位上的不变性条件、振幅
     钉扎条件（细网格最大法向偏离等于目标振幅）与规范条件。中心乘子
     对默认按谱自动选取法向对（平面种子的 z、vz 支撑规则），恰有一个
-    其余中心对时面内规范行把该方向的振幅一并钉住；选不出唯一对时以
+    其余中心对时面内规范行把该方向的振幅一并钉住。选不出唯一对时以
     状态三元组拒绝。
 
     Args:
@@ -802,7 +802,7 @@ def construct_invariant_torus(
         max_iterations: 牛顿迭代上限。
         growth_direction: 环面生长方向取哪个中心对："normal"（默认，平
             面种子取 z、vz 支撑完整的法向对）或 "in_plane"（取恰一个
-            其余中心对，供平面族延拓构造面内种子；无其余中心对时报错）。
+            其余中心对，供平面族延拓构造面内种子，无其余中心对时报错）。
             两种方向下振幅钉扎与面内规范的角色互换，谱筛选规则不变。
 
     Returns:
@@ -871,7 +871,7 @@ def construct_invariant_torus(
     _, projection, gauge = _initial_curve(state0, center, amplitude, n_points)
     position_projection = projection[:3, :]
     # 未规范方向数：每个非平凡单位模对贡献一个环面族振幅参数，钉扎只固定
-    # 所选对（平面种子的法向）的振幅；恰有一个其余中心对时面内规范行把
+    # 所选对（平面种子的法向）的振幅。恰有一个其余中心对时面内规范行把
     # 该方向的振幅一并钉住，其余对更多时不猜测被规范方向，仍按数量丢弃
     # 最小的相应数量个奇异方向（见 _newton）。与中心对选取共用同一筛选
     # 谓词。
