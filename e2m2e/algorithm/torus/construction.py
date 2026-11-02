@@ -679,6 +679,26 @@ def _initial_curve(
     return curve, projection, gauge
 
 
+def _amplitude_monitor(
+    state0: np.ndarray, n_points: int, position_projection: np.ndarray
+) -> Callable[[np.ndarray], tuple[float, float]]:
+    """振幅监控闭包：8 倍细网格上的最大法向偏离与对应相位。
+
+    构造与延拓共用同一份监控几何，保证种子残差与沿途成员的振幅口径
+    可比。
+    """
+    fine_count = _FINE_OVERSAMPLE * n_points
+    fine = np.arange(fine_count) * (2.0 * np.pi / fine_count)
+
+    def fine_amplitude(curve: np.ndarray) -> tuple[float, float]:
+        values = evaluate_torus_curve(curve, fine)
+        deviations = np.linalg.norm((values - state0) @ position_projection.T, axis=1)
+        peak = int(np.argmax(deviations))
+        return float(deviations[peak]), float(fine[peak])
+
+    return fine_amplitude
+
+
 def _nearest_resonance(rho: float, *, max_denominator: int = 32) -> tuple[int, int, float] | None:
     """最邻近的低阶共振 p/q·2π（q 不超过 max_denominator）及其偏差。"""
     best: tuple[int, int, float] | None = None
@@ -809,8 +829,9 @@ def construct_invariant_torus(
         :class:`InvariantTorus`，不可行或未收敛以状态三元组如实报告。
 
     Raises:
-        TorusError: 周期未设、振幅非正、网格点数不合、生长方向取值或
-            其可用性不合等确定性输入错误。
+        TorusError: 周期未设、振幅非正、网格点数不合、生长方向取值不
+            合等确定性输入错误。生长方向无其余中心对可用时以状态三元
+            组拒绝（FAILED/INVALID_INPUT），不抛错。
     """
     from e2m2e.algorithm.dynamics import CR3BP_Dynamics
     from e2m2e.algorithm.family.orbits.walk import earth_moon_system
@@ -836,7 +857,6 @@ def construct_invariant_torus(
     flow = np.asarray(dynamics.equations_of_motion(0.0, state0), dtype=float)
     phi = np.arange(n_points) * (2.0 * np.pi / n_points)
     fine_count = _FINE_OVERSAMPLE * n_points
-    fine = np.arange(fine_count) * (2.0 * np.pi / fine_count)
     os_count = _OVERSAMPLE * n_points
     os_phases = np.arange(os_count) * (2.0 * np.pi / os_count)
     interp = _interpolation_matrix(os_phases, n_points)
@@ -876,12 +896,7 @@ def construct_invariant_torus(
     # 最小的相应数量个奇异方向（见 _newton）。与中心对选取共用同一筛选
     # 谓词。
     free_directions = max(0, unit_pairs - 1 - int(in_plane_gauge is not None))
-
-    def fine_amplitude(curve: np.ndarray) -> tuple[float, float]:
-        values = evaluate_torus_curve(curve, fine)
-        deviations = np.linalg.norm((values - state0) @ position_projection.T, axis=1)
-        peak = int(np.argmax(deviations))
-        return float(deviations[peak]), float(fine[peak])
+    fine_amplitude = _amplitude_monitor(state0, n_points, position_projection)
 
     # 振幅同伦：近月空间映射的二阶曲率大（等效 |D²P| 在千量级），线性种子
     # 在目标振幅处已落在牛顿二次收敛域外。从小振幅起沿阶梯爬升，逐级以

@@ -21,8 +21,10 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from e2m2e.algorithm.torus.construction import (
+    _OVERSAMPLE,
     InvariantTorus,
     TorusError,
+    _amplitude_monitor,
     _ArcLength,
     _center_directions,
     _finalize_result,
@@ -228,19 +230,10 @@ def continue_invariant_torus(
     in_plane_gauge = _make_in_plane_gauge(center, in_plane_center, flow, n_points)
     _, projection, gauge = _initial_curve(state0, center, seed.amplitude, n_points)
     position_projection = projection[:3, :]
-    os_count = 2 * n_points
+    os_count = _OVERSAMPLE * n_points
     os_phases = np.arange(os_count) * (2.0 * np.pi / os_count)
     interp = _interpolation_matrix(os_phases, n_points)
-    fine_count = 8 * n_points
-    fine = np.arange(fine_count) * (2.0 * np.pi / fine_count)
-
-    def fine_amplitude(curve: np.ndarray) -> tuple[float, float]:
-        from e2m2e.algorithm.torus.construction import evaluate_torus_curve
-
-        values = evaluate_torus_curve(curve, fine)
-        deviations = np.linalg.norm((values - state0) @ position_projection.T, axis=1)
-        peak = int(np.argmax(deviations))
-        return float(deviations[peak]), float(fine[peak])
+    fine_amplitude = _amplitude_monitor(state0, n_points, position_projection)
 
     q_ref = np.concatenate(
         [np.asarray(seed.curve_states, dtype=float).ravel(), [seed.rotation_number]]

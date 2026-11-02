@@ -95,8 +95,9 @@ class TestContinuation:
         assert "注入的求解器停滞消息" in result.message
 
     def test_resonance_mode_detection(self) -> None:
-        """共振模式检测：贴近 m/k·2π 的模式与其倍频触发，非共振 rho
-        （Halo 种子辐角）不触发。"""
+        """共振模式检测谓词的合成输入直测（与中心对合成谱测试同口径）：
+        贴近 m/k·2π 的模式与其倍频触发，非共振 rho（DRO 法向对辐角
+        1.4159）不触发。"""
         from e2m2e.algorithm.torus.continuation import _resonance_modes
 
         resonance = 3.0 * np.pi / 4.0
