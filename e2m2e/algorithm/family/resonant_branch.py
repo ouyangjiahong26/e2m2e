@@ -440,7 +440,7 @@ MergeKind = Literal["+1", "-1"]
 class MultiplierPair:
     """单值矩阵的一对乘子及其平凡性判别。"""
 
-    #: 配对的两个特征值（复共轭对或实倒数对）。
+    #: 配对的两个特征值（单位圆上的共轭对、实倒数对，或离圆时的一对复倒数）。
     eigenvalues: tuple[complex, complex]
     #: 稳定性指数 ν = λ + 1/λ（取两成员的平均实部）。
     nu: float

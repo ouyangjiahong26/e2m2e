@@ -360,6 +360,35 @@ class TestFamilyCriticalScan:
         assert point.kind is CriticalEvent.SADDLE_NODE
         assert point.residual == 0.0
 
+    def test_narrow_bracket_still_refines(self) -> None:
+        """区间宽已小于 parameter_tol 时仍取一次采样，不误记为精化失败。"""
+        parameters = [-1e-8, 1e-8]
+
+        def nu_of(value: float) -> float:
+            return 2.0 + 1e6 * value
+
+        scan = locate_family_critical_points(_family(parameters, nu_of), sample_at=_sampler(nu_of))
+
+        assert scan.failures == ()
+        assert len(scan.points) == 1
+        assert abs(scan.points[0].parameter) <= 1e-8
+        assert scan.points[0].refined
+
+    def test_zero_iteration_budget_still_samples(self) -> None:
+        """迭代预算为零时至少尝试一次中点采样，穿越不因未尝试而丢弃。"""
+        parameters = [-0.1, 0.1]
+
+        def nu_of(value: float) -> float:
+            return 2.0 + value
+
+        scan = locate_family_critical_points(
+            _family(parameters, nu_of), sample_at=_sampler(nu_of), max_refine_iter=0
+        )
+
+        assert scan.failures == ()
+        assert len(scan.points) == 1
+        assert scan.points[0].parameter == pytest.approx(0.0, abs=1e-12)
+
     def test_scan_without_events_reports_interval_and_reason(self) -> None:
         """无穿越时返回 INFEASIBLE/NO_INTERSECTION 与可读消息。"""
         parameters = [0.0, 1.0, 2.0]

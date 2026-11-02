@@ -763,16 +763,16 @@ def _refine(
     """在区间内二分精化穿越，返回 (成员, 跟踪对, 残余, 是否达标)。
 
     实轴穿越保留判据变号子区间。环面穿越是单侧的：单位圆一侧判据恒为
-    零，只保留离圆一侧的样本，区间宽收敛即达标。
+    零，只保留离圆一侧的样本，区间宽收敛即达标。区间宽已不大于
+    ``parameter_tol`` 或迭代预算为零时仍尝试一次中点采样，避免把已检出
+    的穿越误记为精化失败。
     """
     torus = kind is CriticalEvent.TORUS
     indicator_lo = _indicator(kind, nu_lo, imag_tol)
     reference = 0.5 * (nu_lo + nu_hi)
     low, high = low_parameter, high_parameter
     best: tuple[FamilyMember, SpectrumPair, float] | None = None
-    for _ in range(max_refine_iter):
-        if high - low <= parameter_tol:
-            break
+    for _ in range(max(1, max_refine_iter)):
         sampled = False
         for fraction in _REFINE_FRACTIONS:
             parameter = low + fraction * (high - low)
@@ -801,6 +801,8 @@ def _refine(
             break
         if not sampled:
             return None
+        if high - low <= parameter_tol:
+            break
     if best is None:
         return None
     converged = (high - low) <= parameter_tol or best[2] <= indicator_tol

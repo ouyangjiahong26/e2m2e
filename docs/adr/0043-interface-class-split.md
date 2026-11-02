@@ -98,7 +98,7 @@ ADR 0042 决策 5 的“工具数守 22”作为判据作废。新注册工具�
 
 ### 决策
 
-两者都不取：该能力整体删除，接口层与算法层都不留。
+两者都不取：该能力整体删除，接口层与算法层都不留。（2026-11-02 修订：#846 恢复算法层内部能力，接口面维持不开放，见文末修订。）
 
 ### 依据
 
@@ -110,7 +110,7 @@ ADR 0042 决策 5 的“工具数守 22”作为判据作废。新注册工具�
 
 - 决策 4 其余结论不变。其余占位（`transfer_search`、`low_energy_transfer`、`manifold_analysis`、`relative_motion`）的归属继续留待各自实现时决定。
 - `orbit_stability` 自此没有既有能力可暴露。将来出现具体消费场景时，按决策 2/3 的分家先例定类归属，按决策 6 定工具面准入，重新实现而非恢复历史代码。
-- 拒绝理由、复议条件与触发条件记在 `.out-of-scope/stability-bifurcation-analysis.md`。诊断脚本 `scripts/calibrate_dro3d_vertical_critical.py` 保留并改为自含：稳定性指数由 monodromy 的辛块直接给出（面外 `ν_out = M[2,2] + M[5,5]`，面内由 x/y/vx/vy 的 4×4 辛块解 `ν² − tr(A_in)·ν + (m_in − 2) = 0`），不做特征值配对。
+- 拒绝理由、复议条件与触发条件记在 `.out-of-scope/stability-bifurcation-analysis.md`。诊断脚本 `scripts/calibrate_dro3d_vertical_critical.py` 保留并改为自含：稳定性指数由 monodromy 的辛块直接给出（面外 `ν_out = M[2,2] + M[5,5]`，面内由 x/y/vx/vy 的 4×4 辛块解 `ν² − tr(A_in)·ν + (m_in − 2) = 0`），不做特征值配对。（2026-11-02 修订：标定脚本已改为消费 `e2m2e.algorithm.stability`，不再自含谱计算。）
 
 ## 修订（2026-10-29，#835）：`relative_motion` 占位归属落定为算法层能力，不设任务级工具
 
