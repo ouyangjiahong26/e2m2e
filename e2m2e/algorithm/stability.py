@@ -765,7 +765,8 @@ def _refine(
     实轴穿越保留判据变号子区间。环面穿越是单侧的：单位圆一侧判据恒为
     零，只保留离圆一侧的样本，区间宽收敛即达标。区间宽已不大于
     ``parameter_tol`` 或迭代预算为零时仍尝试一次中点采样，避免把已检出
-    的穿越误记为精化失败。
+    的穿越误记为精化失败。环面判据只接受离圆样本，``best`` 为空时即使
+    区间宽已收敛也继续采样，直到找到离圆一侧或迭代预算耗尽。
     """
     torus = kind is CriticalEvent.TORUS
     indicator_lo = _indicator(kind, nu_lo, imag_tol)
@@ -801,7 +802,7 @@ def _refine(
             break
         if not sampled:
             return None
-        if high - low <= parameter_tol:
+        if best is not None and high - low <= parameter_tol:
             break
     if best is None:
         return None

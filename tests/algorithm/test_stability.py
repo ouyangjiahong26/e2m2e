@@ -241,6 +241,27 @@ def _sampler(nu_of):
     return sample
 
 
+_TORUS_ANGLE = 1.0
+
+
+def _torus_member(parameter: float) -> FamilyMember:
+    """环面穿越合成族：parameter 大于零时复对离开单位圆。"""
+    rho = math.exp(max(parameter, 0.0))
+    blocks = [
+        _real_block(1.0 + 1e-6),
+        _real_block(1.0 - 1e-6),
+        _complex_block(rho, _TORUS_ANGLE),
+        _complex_block(1.0 / rho, _TORUS_ANGLE),
+    ]
+    return FamilyMember(
+        parameter=parameter,
+        monodromy=_generic_monodromy(blocks),
+        flow_direction=_ORTHOGONAL_BASIS[:, 0],
+        family_tangent=_ORTHOGONAL_BASIS[:, 1],
+        payload=parameter,
+    )
+
+
 class TestFamilyCriticalScan:
     """沿族临界点定位：三类穿越、跳支、失败与端点认领。"""
 
@@ -277,32 +298,25 @@ class TestFamilyCriticalScan:
 
     def test_detects_torus_crossing(self) -> None:
         """复对离开单位圆时报环面穿越，精化到虚部归零的族参数。"""
-        angle_dominant = 1.0
-
-        def member(parameter: float) -> FamilyMember:
-            scale = max(parameter, 0.0)
-            rho = math.exp(scale)
-            blocks = [
-                _real_block(1.0 + 1e-6),
-                _real_block(1.0 - 1e-6),
-                _complex_block(rho, angle_dominant),
-                _complex_block(1.0 / rho, angle_dominant),
-            ]
-            return FamilyMember(
-                parameter=parameter,
-                monodromy=_generic_monodromy(blocks),
-                flow_direction=_ORTHOGONAL_BASIS[:, 0],
-                family_tangent=_ORTHOGONAL_BASIS[:, 1],
-                payload=parameter,
-            )
-
         parameters = [-0.2, -0.1, 0.05, 0.1]
-        members = [member(value) for value in parameters]
-        scan = locate_family_critical_points(members, sample_at=member)
+        members = [_torus_member(value) for value in parameters]
+        scan = locate_family_critical_points(members, sample_at=_torus_member)
 
         torus = [point for point in scan.points if point.kind is CriticalEvent.TORUS]
         assert len(torus) == 1
         assert abs(torus[0].parameter) <= 1e-5
+        assert torus[0].refined
+
+    def test_torus_narrow_bracket_still_samples_off_circle(self) -> None:
+        """环面窄区间首个分点在圆内时继续采样，不把穿越记成精化失败。"""
+        parameters = [-1e-4, 1e-4]
+        members = [_torus_member(value) for value in parameters]
+        scan = locate_family_critical_points(members, sample_at=_torus_member, parameter_tol=1e-3)
+
+        torus = [point for point in scan.points if point.kind is CriticalEvent.TORUS]
+        assert scan.failures == ()
+        assert len(torus) == 1
+        assert torus[0].parameter > 0.0
         assert torus[0].refined
 
     def test_branch_jump_is_reported_without_event(self) -> None:
