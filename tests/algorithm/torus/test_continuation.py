@@ -105,6 +105,55 @@ class TestContinuation:
         assert _resonance_modes(resonance, 65) == (8, 16, 24, 32)
         assert _resonance_modes(1.4159, 17) == ()
 
+    def test_resonance_leap_accepts_member_on_success(
+        self, halo_torus_seed, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """共振跃步成功分支：谱隙失败后按递减大步修正，收敛即接受成员。
+
+        只覆盖编排路径，数值内核注入收敛结局；跃步的数值可达性由
+        `scripts/calibrate_torus_continuation.py` 的标定实测记录。
+        """
+        import e2m2e.algorithm.torus.continuation as continuation
+
+        seed, orbit, dynamics = halo_torus_seed
+        tangent = np.zeros(seed.curve_states.size + 1)
+        tangent[0] = 1.0
+        tangent[-1] = 1e-3
+        calls = {"tangent": 0}
+        seen_steps: list[float] = []
+
+        def _tangent(problem, q):
+            calls["tangent"] += 1
+            if calls["tangent"] == 1:
+                return tangent
+            raise TorusError("族切向谱隙不足：测试注入")
+
+        def _converged(problem, q0, max_iterations):
+            seen_steps.append(problem.arc_length.step)
+            return _Outcome(
+                q0.copy(), ConvergenceState.CONVERGED, FailureCause.NONE, "注入收敛", 1, [1.0]
+            )
+
+        monkeypatch.setattr(continuation, "_family_tangent", _tangent)
+        monkeypatch.setattr(continuation, "_newton", _converged)
+        monkeypatch.setattr(continuation, "_resonance_modes", lambda rho, n: (8,))
+        monkeypatch.setattr(continuation, "_finalize_result", lambda *args, **kwargs: seed)
+        result = continue_invariant_torus(
+            seed,
+            orbit,
+            max_members=3,
+            initial_step=1e-4,
+            min_step=1e-5,
+            max_step=1e-4,
+            dynamics=dynamics,
+        )
+        assert result.status.value == "converged"
+        assert len(result.members) == 3
+        from e2m2e.algorithm.torus.continuation import _RESONANCE_LEAP_STEPS
+
+        assert seen_steps[0] == 1e-4
+        assert seen_steps[1] == _RESONANCE_LEAP_STEPS[0]
+
 
 class TestInputBoundaries:
     def test_non_converged_seed_raises(self, halo_torus_seed) -> None:

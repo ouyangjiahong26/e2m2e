@@ -262,6 +262,10 @@ def continue_invariant_torus(
     tangent: np.ndarray | None = None
     step = initial_step
     target_sign = 0.0 if target is None else math.copysign(1.0, target - seed.rotation_number)
+    # 目标判定用相对种子的累计行进距离，不用连续值与目标的直接差：走行
+    # 方向跨 2π 时连续旋转数越过 2π 继续增大，直接差不再改变符号，到达
+    # 判定会永远不触发。两个量都从种子起算，2π 卷绕不影响累计值。
+    target_span = 0.0 if target is None else abs(target - seed.rotation_number)
 
     def accept(outcome: _Outcome, arc_problem: _Problem) -> TorusContinuationResult | None:
         """接受收敛成员：收尾入列、刷新锚与共振模式、调步长、判目标。"""
@@ -281,7 +285,10 @@ def continue_invariant_torus(
             step = min(step * _STEP_GROW_FACTOR, max_step)
         elif outcome.iterations >= _STEP_SHRINK_AT:
             step = max(step * 0.5, min_step)
-        if target is not None and (float(q_ref[-1]) - target) * target_sign >= 0.0:
+        if (
+            target is not None
+            and (float(q_ref[-1]) - seed.rotation_number) * target_sign >= target_span
+        ):
             return TorusContinuationResult(
                 ConvergenceState.CONVERGED,
                 FailureCause.NONE,
