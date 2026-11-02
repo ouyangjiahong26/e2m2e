@@ -76,6 +76,7 @@ from ....data.types.orbit import Orbit, OrbitFamily
 from ....status import ConvergenceState
 from ...dynamics import CR3BP_Dynamics
 from ...results import FamilyGenerationResult
+from ...stability import summarize_spectrum
 from ..resonant_branch import monodromy, per_revolution_closure
 from .halo import _correct_halo_x0, _halo_seed_walk
 from .walk import Cr3bpOrbitError, earth_moon_system
@@ -173,7 +174,8 @@ def _bifurcation_criteria(
     assert orbit.period is not None
     matrix = monodromy(dynamics, orbit.states[0], float(orbit.period))
     f = broucke_period_doubling_f(matrix)
-    gap = float(np.min(np.abs(np.linalg.eigvals(matrix) + 1.0)))
+    summary = summarize_spectrum(matrix)
+    gap = float(min(abs(value + 1.0) for pair in summary.pairs for value in pair.eigenvalues))
     sigma = reduced_jacobian_sigma(dynamics, orbit.states[0], float(orbit.period))
     return f, matrix, gap, sigma
 
