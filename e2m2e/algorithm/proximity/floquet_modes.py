@@ -66,6 +66,7 @@ import numpy as np
 
 from ...data.types.trajectory import NominalOrbit
 from ...exceptions import E2M2EError
+from ..stability import PairKind, SpectrumError, SpectrumPair, SpectrumSummary, summarize_spectrum
 
 if TYPE_CHECKING:
     import numpy.typing as npt
@@ -81,6 +82,9 @@ _TANGENT_RESIDUAL_TOL = 1e-6
 
 #: 非平凡复对的单位模容差，超过视为双曲形态。
 _UNIT_MODULUS_TOL = 1e-3
+
+#: 非平凡对判为共轭复对的虚部门限，低于此值视为实对。
+_REAL_IMAG_TOL = 1e-9
 
 #: 复对旋转恒等 M a = cosα·a − sinα·b 的校验门限。
 _ROTATION_TOL = 1e-6
@@ -142,7 +146,7 @@ class FloquetModeSet:
         t_origin: 相位原点（轨道 times 首点）。
         period: 轨道周期（TU）。
         monodromy: 单值矩阵 Φ(T, t₀)，形状 ``(6, 6)``。
-        eigenvalues: 单值矩阵特征值（numpy.linalg.eig 原始次序）。
+        eigenvalues: 单值矩阵特征值（面内块与法向块的块序）。
         tangent: 切向单位向量 v1 = ẋ(t₀)/|ẋ(t₀)|（周期解初值）。
         drift: 漂移单位向量 v2（广义特征向量，线性增长解初值）。
         in_plane: 面内共轭复对。
@@ -205,8 +209,9 @@ def floquet_modes(
 
     tangent = _tangent_direction(dynamics, t_origin, state0, monodromy)
     drift = _drift_direction(monodromy, tangent)
-    eigenvalues, _ = np.linalg.eig(monodromy)
-    in_plane, out_of_plane = _classify_pairs(eigenvalues, monodromy)
+    summary = _spectrum_summary(monodromy)
+    eigenvalues = summary.eigenvalues
+    in_plane, out_of_plane = _mode_pairs(monodromy, summary)
 
     basis = _basis_from_stm(stm, grid - t_origin, tangent, drift, in_plane, out_of_plane, period)
 
@@ -455,68 +460,76 @@ def _drift_direction(monodromy: np.ndarray, tangent: np.ndarray) -> np.ndarray:
     return drift
 
 
-def _classify_pairs(
-    eigenvalues: np.ndarray, monodromy: np.ndarray
-) -> tuple[FloquetPair, FloquetPair]:
-    """把非平凡特征值组织为面内与法向两对单位模共轭复对。
+def _spectrum_summary(monodromy: np.ndarray) -> SpectrumSummary:
+    """用共享谱摘要做分块、平凡对与单位模校验，报错保持本模块口径。
 
-    面内与法向的归属按单值矩阵的分块结构确定：CR3BP 的平面子空间不变，
-    平面轨道的单值矩阵在面内块（x、y、vx、vy）与法向块（z、vz）上解耦，
-    两块分别做特征分解，块归属即 kind。跨块耦合超过门限时轨道是三维的，
-    两对特征向量的面内与面外分量互相混杂，按支撑排序贴标签会静默出错，
-    因此确定性拒绝（三维模态分类属后续扩展）。
-
-    每个块内的非平凡特征值须为单位模共轭复对，否则是不稳定或分岔形态，
-    同样确定性报错。
+    谱摘要按辛块迹给出三条 ν，块归属即乘子对的类型；本模块只消费面内与
+    法向两对，平凡对与三维轨道按既有条件确定性拒绝。
     """
-    off_block = max(
-        float(np.max(np.abs(monodromy[np.ix_(_NORMAL_COMPONENTS, _PLANAR_COMPONENTS)]))),
-        float(np.max(np.abs(monodromy[np.ix_(_PLANAR_COMPONENTS, _NORMAL_COMPONENTS)]))),
-    )
-    if off_block > _PLANAR_DECOUPLING_TOL:
+    try:
+        summary = summarize_spectrum(
+            monodromy,
+            block_coupling_tol=_PLANAR_DECOUPLING_TOL,
+            unit_modulus_tol=_UNIT_MODULUS_TOL,
+        )
+    except SpectrumError as exc:
+        raise FloquetModeError(str(exc)) from exc
+    if not summary.blocks_decoupled:
         raise FloquetModeError(
-            f"单值矩阵的面内块与法向块不分离（跨块最大元素 {off_block:.2e}），"
+            f"单值矩阵的面内块与法向块不分离（跨块最大元素 {summary.block_coupling:.2e}），"
             "本模块只支持平面周期轨道；三维周期轨道的模态分类属后续扩展"
         )
-
-    near_one = np.abs(eigenvalues - 1.0) <= _TRIVIAL_EIGENVALUE_TOL
+    near_one = np.abs(summary.eigenvalues - 1.0) <= _TRIVIAL_EIGENVALUE_TOL
     trivial_count = int(np.count_nonzero(near_one))
     if trivial_count != 2:
         raise FloquetModeError(
             f"贴近 1 的平凡乘子有 {trivial_count} 个（应为 2），"
             "轨道处于分岔或退化形态，不在本模块形态内"
         )
+    return summary
 
-    in_plane = _pair_from_block(monodromy, _PLANAR_COMPONENTS, FloquetPairKind.IN_PLANE)
-    out_of_plane = _pair_from_block(monodromy, _NORMAL_COMPONENTS, FloquetPairKind.OUT_OF_PLANE)
-    return in_plane, out_of_plane
+
+def _mode_pairs(monodromy: np.ndarray, summary: SpectrumSummary) -> tuple[FloquetPair, FloquetPair]:
+    """从谱摘要取面内与法向两对，构造周期化模态基。"""
+    by_kind = {pair.kind: pair for pair in summary.pairs if pair.kind is not None}
+    return (
+        _pair_from_block(
+            monodromy, _PLANAR_COMPONENTS, FloquetPairKind.IN_PLANE, by_kind[PairKind.IN_PLANE]
+        ),
+        _pair_from_block(
+            monodromy,
+            _NORMAL_COMPONENTS,
+            FloquetPairKind.OUT_OF_PLANE,
+            by_kind[PairKind.OUT_OF_PLANE],
+        ),
+    )
 
 
 def _pair_from_block(
     monodromy: np.ndarray,
     components: tuple[int, ...],
     kind: FloquetPairKind,
+    pair: SpectrumPair,
 ) -> FloquetPair:
-    """在单值矩阵的指定分量子块上取单位模共轭复对，块归属即 kind。"""
-    block = monodromy[np.ix_(components, components)]
-    block_eigenvalues, block_eigenvectors = np.linalg.eig(block)
-    near_one = np.abs(block_eigenvalues - 1.0) <= _TRIVIAL_EIGENVALUE_TOL
-    upper = np.flatnonzero(~near_one & (block_eigenvalues.imag > 0.0))
-    if int(np.count_nonzero(~near_one)) != 2 or upper.shape[0] != 1:
+    """在单值矩阵的指定分量子块上取谱摘要指认的乘子及其特征向量。"""
+    eigenvalue = max(pair.eigenvalues, key=lambda value: value.imag)
+    if abs(eigenvalue.imag) <= _REAL_IMAG_TOL:
         raise FloquetModeError(
             f"{kind.value} 块的非平凡特征值不是一对共轭复乘子；双曲实对"
             "（不稳定周期轨道）或退化结构不在本模块形态内"
         )
-    eigenvalue = complex(block_eigenvalues[upper[0]])
     if abs(abs(eigenvalue) - 1.0) > _UNIT_MODULUS_TOL:
         raise FloquetModeError(
             f"{kind.value} 块的乘子 {eigenvalue:.6f} 偏离单位模；双曲形态"
             "（不稳定周期轨道）不在本模块形态内"
         )
+    block = monodromy[np.ix_(components, components)]
+    block_eigenvalues, block_eigenvectors = np.linalg.eig(block)
+    index = int(np.argmin(np.abs(block_eigenvalues - eigenvalue)))
     column = np.zeros(6, dtype=complex)
-    column[list(components)] = block_eigenvectors[:, upper[0]]
-    alpha, a, b = _canonical_pair(eigenvalue, column, monodromy)
-    return FloquetPair(kind=kind, eigenvalue=eigenvalue, alpha=alpha, a=a, b=b)
+    column[list(components)] = block_eigenvectors[:, index]
+    alpha, a, b = _canonical_pair(complex(eigenvalue), column, monodromy)
+    return FloquetPair(kind=kind, eigenvalue=complex(eigenvalue), alpha=alpha, a=a, b=b)
 
 
 def _canonical_pair(

@@ -98,7 +98,7 @@ ADR 0042 决策 5 的“工具数守 22”作为判据作废。新注册工具�
 
 ### 决策
 
-两者都不取：该能力整体删除，接口层与算法层都不留。
+两者都不取：该能力整体删除，接口层与算法层都不留。（2026-11-02 修订：#846 恢复算法层内部能力，接口面维持不开放，见文末修订。）
 
 ### 依据
 
@@ -110,7 +110,7 @@ ADR 0042 决策 5 的“工具数守 22”作为判据作废。新注册工具�
 
 - 决策 4 其余结论不变。其余占位（`transfer_search`、`low_energy_transfer`、`manifold_analysis`、`relative_motion`）的归属继续留待各自实现时决定。
 - `orbit_stability` 自此没有既有能力可暴露。将来出现具体消费场景时，按决策 2/3 的分家先例定类归属，按决策 6 定工具面准入，重新实现而非恢复历史代码。
-- 拒绝理由、复议条件与触发条件记在 `.out-of-scope/stability-bifurcation-analysis.md`。诊断脚本 `scripts/calibrate_dro3d_vertical_critical.py` 保留并改为自含：稳定性指数由 monodromy 的辛块直接给出（面外 `ν_out = M[2,2] + M[5,5]`，面内由 x/y/vx/vy 的 4×4 辛块解 `ν² − tr(A_in)·ν + (m_in − 2) = 0`），不做特征值配对。
+- 拒绝理由、复议条件与触发条件记在 `.out-of-scope/stability-bifurcation-analysis.md`。诊断脚本 `scripts/calibrate_dro3d_vertical_critical.py` 保留并改为自含：稳定性指数由 monodromy 的辛块直接给出（面外 `ν_out = M[2,2] + M[5,5]`，面内由 x/y/vx/vy 的 4×4 辛块解 `ν² − tr(A_in)·ν + (m_in − 2) = 0`），不做特征值配对。（2026-11-02 修订：标定脚本已改为消费 `e2m2e.algorithm.stability`，不再自含谱计算。）
 
 ## 修订（2026-10-29，#835）：`relative_motion` 占位归属落定为算法层能力，不设任务级工具
 
@@ -127,3 +127,25 @@ ADR 0042 决策 5 的“工具数守 22”作为判据作废。新注册工具�
 - 决策 4 其余结论不变。其余占位（`transfer_search`、`low_energy_transfer`、`manifold_analysis`）的归属继续留待各自实现时决定。
 - 将来出现具体任务级消费场景时，按决策 6 的准入判据复议，先写任务描述再定归属，不恢复 #835 的能力清单写法。
 - 拒绝理由、复议条件与触发条件记在 `.out-of-scope/relative-motion-tool-face.md`。
+
+## 修订（2026-11-02，#846）：稳定性与分岔的内部能力恢复，接口面仍不开放
+
+### 背景
+
+2026-09-26 的修订以零生产消费者为由整体删除 `e2m2e.algorithm.stability`，并写明将来出现具体消费场景时重新实现而非恢复历史代码。#846 按 `.out-of-scope/stability-bifurcation-analysis.md` 的复核路径复议：`floquet_modes` 的模态分类需要谱组织与报错，标定脚本 `scripts/calibrate_dro3d_vertical_critical.py` 需要沿族扫描与二分精化，`family/resonant_branch.py` 的乘子配对与 `family/orbits/period_doubling.py` 的乘子距离各自实现了同一套谱运算。
+
+### 决策
+
+按现有口径重新实现，登记为算法层内部能力 `e2m2e.algorithm.stability`，提供 `summarize_spectrum` 与 `locate_family_critical_points` 两个入口。接口层结论不变：不设任务级工具，`orbit_stability` 占位不恢复，`valid_ranges` 不新增路径，稳定性与临界事件的闭值集不进跨边界契约。
+
+### 依据
+
+- 消费者已经存在：`algorithm/proximity/floquet_modes.py`、`scripts/calibrate_dro3d_vertical_critical.py`、`algorithm/family/resonant_branch.py` 与 `algorithm/family/orbits/period_doubling.py` 消费同一份单值矩阵谱运算。
+- 单一实现：平面 CR3BP 的分块迹精确口径（面外 `ν_out = M[2,2] + M[5,5]`，面内 `ν² − tr(A_in)·ν + (m_in − 2) = 0`）与通用路径的倒数配对、平凡对投影判别收敛到同一模块，族专用行走、修正与事件后处理留在各消费者。
+- 决策 6 仍不成立：新增能力不是任务级能力，也不被任何既有响应字段引用，接口面维持关闭。
+
+### 后果
+
+- 决策 4 其余结论不变，`orbit_stability` 仍没有可暴露的接口层占位。
+- `.out-of-scope/stability-bifurcation-analysis.md` 收窄为接口层拒绝，算法层内部能力恢复，并登记 #846。
+- 校验口径不变：平面 CR3BP 的 ν 由辛块迹的精确等式给出，不得以特征值排序或“最接近 1 的乘子”替代。结果性数值按 ADR 0055 只进 docstring。

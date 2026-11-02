@@ -42,6 +42,7 @@ from ..dynamics import CR3BP_Dynamics
 from ..results import ContinuationResult
 from ..solver.continuation import Continuation
 from ..solver.differential_correction import DifferentialCorrection
+from ..stability import summarize_spectrum
 from .halo_family import halo_pseudo_arclength_continuation
 from .orbits.dro import _correct_dro
 from .orbits.halo import _correct_halo, _correct_halo_x0
@@ -429,12 +430,6 @@ _ANTISYMMETRIC_COMPONENTS = (1, 3, 5)
 #: 横截特征向量增广矩阵最小奇异值的上限：超过它说明成员不在 +1 合并处。
 _TRANSVERSE_SINGULAR_TOL = 0.5
 
-#: 复特征值与共轭配对的容差。
-_CONJUGATE_IMAG_TOL = 1e-10
-
-#: 实数谱配对时，特征向量平凡性不一致的惩罚（仅用于打破近简并的平局）。
-_CLASS_MISMATCH_PENALTY = 1e-6
-
 _DEFAULT_SCAN_STEP = 0.0045
 _DEFAULT_MAX_MEMBERS = 600
 
@@ -445,7 +440,7 @@ MergeKind = Literal["+1", "-1"]
 class MultiplierPair:
     """单值矩阵的一对乘子及其平凡性判别。"""
 
-    #: 配对的两个特征值（复共轭对或实倒数对）。
+    #: 配对的两个特征值（单位圆上的共轭对、实倒数对，或离圆时的一对复倒数）。
     eigenvalues: tuple[complex, complex]
     #: 稳定性指数 ν = λ + 1/λ（取两成员的平均实部）。
     nu: float
@@ -543,60 +538,6 @@ def _projection(vector: np.ndarray, unit: np.ndarray) -> float:
     return float(abs(np.vdot(vector, unit)) / norm)
 
 
-def _reciprocal_cost(first: complex, second: complex) -> float:
-    if abs(first) < 1e-12 or abs(second) < 1e-12:
-        return math.inf
-    return abs(first - 1.0 / second) + abs(second - 1.0 / first)
-
-
-def _matchings(indices: tuple[int, ...]):
-    if not indices:
-        yield ()
-        return
-    first = indices[0]
-    for position in range(1, len(indices)):
-        rest = indices[1:position] + indices[position + 1 :]
-        for tail in _matchings(rest):
-            yield ((first, indices[position]), *tail)
-
-
-def _match_eigenvalues(eigenvalues: np.ndarray, aligned: list[bool]) -> tuple[tuple[int, int], ...]:
-    """把 6 个特征值配成 3 对：复特征值先按共轭配对，实特征值按倒数最近配对。
-
-    共轭配对优先，避免在 +1 附近的四重近简并簇里把平凡对与非平凡对
-    交叉配错。实特征值的配对代价以倒数接近度为主，特征向量的平凡性
-    不一致只作微小平局惩罚。
-    """
-    count = len(eigenvalues)
-    used: set[int] = set()
-    pairs: list[tuple[int, int]] = []
-    for index in range(count):
-        if index in used or abs(eigenvalues[index].imag) <= _CONJUGATE_IMAG_TOL:
-            continue
-        partners = [j for j in range(count) if j != index and j not in used]
-        partner = min(partners, key=lambda j: abs(eigenvalues[j] - np.conj(eigenvalues[index])))
-        pairs.append((index, partner))
-        used.update((index, partner))
-    rest = [index for index in range(count) if index not in used]
-    if len(rest) == 2:
-        pairs.append((rest[0], rest[1]))
-    elif rest:
-        best: tuple[tuple[int, int], ...] | None = None
-        best_cost = math.inf
-        for matching in _matchings(tuple(rest)):
-            cost = 0.0
-            for first, second in matching:
-                cost += _reciprocal_cost(eigenvalues[first], eigenvalues[second])
-                if aligned[first] != aligned[second]:
-                    cost += _CLASS_MISMATCH_PENALTY
-            if cost < best_cost:
-                best_cost = cost
-                best = matching
-        assert best is not None
-        pairs.extend(best)
-    return tuple(pairs)
-
-
 def classify_multiplier_pairs(
     matrix: np.ndarray,
     flow_direction: np.ndarray,
@@ -626,55 +567,38 @@ def classify_multiplier_pairs(
         raise ValueError(f"matrix 必须为 6×6，当前为 {values.shape}")
     flow = _unit_vector(flow_direction, "流方向")
     tangent = _unit_vector(family_tangent, "族切向")
+    summary = summarize_spectrum(
+        values,
+        flow_direction=flow,
+        family_tangent=tangent,
+        trivial_projection=trivial_projection,
+        force_generic=True,
+    )
     eigenvalues, eigenvectors = np.linalg.eig(values)
-    projections = [
-        max(
-            _projection(eigenvectors[:, index], flow),
-            _projection(eigenvectors[:, index], tangent),
-        )
-        for index in range(6)
-    ]
-    aligned = [value > trivial_projection for value in projections]
+    remaining = list(range(len(eigenvalues)))
     pairs: list[MultiplierPair] = []
-    for first, second in _match_eigenvalues(eigenvalues, aligned):
-        nu = float(
-            np.real(
-                0.5
-                * (
-                    (eigenvalues[first] + 1.0 / eigenvalues[first])
-                    + (eigenvalues[second] + 1.0 / eigenvalues[second])
-                )
+    for entry in summary.pairs:
+        columns = []
+        for target in entry.eigenvalues:
+            index = min(remaining, key=lambda item: abs(eigenvalues[item] - target))
+            columns.append(index)
+            remaining.remove(index)
+        first, second = columns
+        pairs.append(
+            MultiplierPair(
+                eigenvalues=entry.eigenvalues,
+                nu=float(np.real(entry.nu)),
+                eigenvectors=(eigenvectors[:, first], eigenvectors[:, second]),
+                is_trivial=entry.is_trivial,
+                flow_projection=max(
+                    _projection(eigenvectors[:, first], flow),
+                    _projection(eigenvectors[:, second], flow),
+                ),
+                tangent_projection=max(
+                    _projection(eigenvectors[:, first], tangent),
+                    _projection(eigenvectors[:, second], tangent),
+                ),
             )
-        )
-        pair = MultiplierPair(
-            eigenvalues=(complex(eigenvalues[first]), complex(eigenvalues[second])),
-            nu=nu,
-            eigenvectors=(eigenvectors[:, first], eigenvectors[:, second]),
-            is_trivial=False,
-            flow_projection=max(
-                _projection(eigenvectors[:, first], flow),
-                _projection(eigenvectors[:, second], flow),
-            ),
-            tangent_projection=max(
-                _projection(eigenvectors[:, first], tangent),
-                _projection(eigenvectors[:, second], tangent),
-            ),
-        )
-        pairs.append(pair)
-    candidates = [
-        index
-        for index, pair in enumerate(pairs)
-        if pair.flow_projection > trivial_projection or pair.tangent_projection > trivial_projection
-    ]
-    if candidates:
-        trivial = min(candidates, key=lambda index: abs(pairs[index].nu - 2.0))
-        pairs[trivial] = MultiplierPair(
-            eigenvalues=pairs[trivial].eigenvalues,
-            nu=pairs[trivial].nu,
-            eigenvectors=pairs[trivial].eigenvectors,
-            is_trivial=True,
-            flow_projection=pairs[trivial].flow_projection,
-            tangent_projection=pairs[trivial].tangent_projection,
         )
     return tuple(pairs)
 
