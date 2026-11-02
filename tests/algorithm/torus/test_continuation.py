@@ -129,7 +129,19 @@ class TestContinuation:
             raise TorusError("族切向谱隙不足：测试注入")
 
         def _converged(problem, q0, max_iterations):
-            seen_steps.append(problem.arc_length.step)
+            arc_step = problem.arc_length.step
+            seen_steps.append(arc_step)
+            from e2m2e.algorithm.torus.continuation import _RESONANCE_LEAP_STEPS
+
+            if arc_step == _RESONANCE_LEAP_STEPS[0]:
+                return _Outcome(
+                    q0.copy(),
+                    ConvergenceState.STAGNATED,
+                    FailureCause.STAGNATION_DETECTED,
+                    "跃步首步注入失败",
+                    1,
+                    [1.0],
+                )
             return _Outcome(
                 q0.copy(), ConvergenceState.CONVERGED, FailureCause.NONE, "注入收敛", 1, [1.0]
             )
@@ -151,8 +163,8 @@ class TestContinuation:
         assert len(result.members) == 3
         from e2m2e.algorithm.torus.continuation import _RESONANCE_LEAP_STEPS
 
-        assert seen_steps[0] == 1e-4
-        assert seen_steps[1] == _RESONANCE_LEAP_STEPS[0]
+        # 常规步用 initial_step，跃步先按最大试探步失败、再按第二档收敛。
+        assert seen_steps == [1e-4, _RESONANCE_LEAP_STEPS[0], _RESONANCE_LEAP_STEPS[1]]
 
 
 class TestInputBoundaries:
