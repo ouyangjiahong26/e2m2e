@@ -40,7 +40,7 @@ e2m2e（Earth to Moon, Moon to Earth）是地月空间算法工具集，覆盖 C
      author = {ouyangjiahong},
      email = {ouyangjiahong22@nudt.edu.cn},
      url = {https://github.com/cislunarspace/CODE-core},
-     version = {5.9.11},
+     version = {5.9.12},
      year = {2026},
    }
 
