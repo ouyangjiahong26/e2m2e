@@ -91,6 +91,8 @@ make test-rust      # cargo test --workspace，串行运行
 make check          # fmt、clippy、ruff、层级/旧路径检查、mypy
 make fmt            # Rust/Python 就地格式化
 make docs           # Sphinx 零告警构建到 docs/_build/html
+make dist           # 构建当前平台 wheel 到 dist/（内部发行产物，不发 sdist）
+make publish        # 上传 dist/ 的 wheel 到项目级 PyPI 包仓库（需 JIHULAB_TOKEN）
 make catalog-baseline
 make clean-tests
 ```
@@ -102,6 +104,7 @@ make clean-tests
 - 基线生成和回填脚本的 docstring 要求直接使用 `.venv/bin/python`，不要用会触发项目重建的 `uv run`：`.venv/bin/python scripts/generate_catalog_baseline.py`。
 - 文档工具未随 dev group 安装时，先在虚拟环境安装 `sphinx myst-parser sphinx-autoapi shibuya`，再运行 `make docs`。文档构建不需要安装项目本体、Rust 或 SPICE。
 - `make check` 是本地静态总门禁。Jihulab CI 分三块：`lint` 与 `typecheck` 在 Linux 容器内做静态检查，`rust-test-windows` 在组内 Windows runner 上按 `make test-rust` 的 Windows 分支装配环境并串行跑 `cargo test --workspace -- --test-threads=1`。三者都不代替本地 Python 全量测试。修改 Makefile 或 CI 命令时同步检查两边。
+- 发版走 `tag vX.Y.Z` 流水线：`release-version` 校验 tag、`pyproject.toml` 与 `Cargo.toml` 三处版本一致，两个构建作业出 linux 与 windows x86_64 wheel，`publish-internal` 用 `CI_JOB_TOKEN` 上传到项目级 PyPI 包仓库。不向公开 PyPI 发布，不发 sdist（ADR 0065，流程见 `docs/release.rst`）。
 
 ## Code Conventions & Common Patterns
 
@@ -126,6 +129,7 @@ make clean-tests
 - 领域实现：`e2m2e/algorithm/design/design_orbit.py`、`algorithm/family/__init__.py`、`algorithm/dynamics/`、`algorithm/forces/`、`algorithm/transfer/`；数据和 catalog 在 `e2m2e/data/`。
 - Python↔Rust 边界：`crates/e2m2e-integrators/src/lib.rs`、`crates/e2m2e-integrators/build.rs`、`crates/e2m2e-integrators/abi-version.txt`、各 crate 的 `Cargo.toml`。
 - 构建与版本：`pyproject.toml`、`Cargo.toml`、`Makefile`、`rust-toolchain.toml`、`.python-version`、`uv.lock`、`Cargo.lock`（若存在，仅以配置和版本锁为准）。
+- 发行与许可：`.gitlab-ci.yml`（tag 发版流水线）、`docs/release.rst`（发版流程与平台矩阵）、`LICENSE`（内部专有许可，ADR 0065）、`NOTICE`（第三方组件声明）。
 - 门禁与测试基础设施：`scripts/check_layer_imports.py`、`scripts/check_deleted_dir_refs.py`、`scripts/check_doc_quotes.py`、`tests/conftest.py`、`tests/kernel_helpers.py`、`tests/_meta/`。
 - 维护规则：`README.md`、`CONTRIBUTING.md`、`CONTEXT.md`、`CHANGELOG.md`、`docs/adr/README.md`；`docs/agents/` 下的配置见上文“Agent skills”节。
 
@@ -133,6 +137,7 @@ make clean-tests
 
 - 运行时最低 Python `>=3.10`，开发环境由 `.python-version` 固定为 3.13；Rust 由 `rust-toolchain.toml` 固定为 1.98.0，并要求 rustfmt/clippy。包管理使用 uv，锁文件为 `uv.lock`；Python↔Rust 构建使用 maturin。
 - 普通开发不需要 Node、Bun 或 Docker，只有重新生成 README 品牌位图时才用 `tools/assets/` 下的 Node 与 npm 工具链。容器化构建 wheel 属发布实现细节，不改变本地 `make dev` 流程。
+- 发行是内部行为：wheel 只进项目级 PyPI 包仓库，不向公开 PyPI 发布，也不对外提供 sdist。仓库按内部专有许可授权，不是开源项目；依赖仍从公开 PyPI 获取，资产项目继续公开（ADR 0065）。
 - 普通构建的 CSPICE 与 SPICE 内核来自公开资产项目 `cislunarspace/e2m2e-assets` 的 Jihulab 包仓库（`cspice/v1` 与 `kernels/v1`，匿名可下载），不要启用 `cspice-sys` 的官网下载路径。`make` 自动准备 `CSPICE_DIR`，bindgen 需要 `LIBCLANG_PATH`。支持的平台和资产规则以 `scripts/download_cspice.py` 为准。
 - Rust 扩展缺失、ABI 过期或符号缺失时应明确报错并提示 `make dev`，不得静默降级。`crates/e2m2e-integrators/abi-version.txt`、生成的 `e2m2e/_rust_abi.py` 与 Rust `_py_abi_version()` 必须保持一致。
 - 运行时常用配置为 `SPICE_KERNEL_DIR`、`E2M2E_CATALOG_DIR`、`E2M2E_CATALOG_ENABLED`；并行度和测试线程环境变量应遵循 Makefile、Rust 入口及 `tests/conftest.py` 的现有命名，不自行引入同义开关。

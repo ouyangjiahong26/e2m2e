@@ -2,14 +2,18 @@
 # lint = cargo fmt/clippy + ruff + 三个结构门禁，typecheck = mypy，
 # rust-test-windows = cargo test --workspace 串行（Windows runner），
 # pages = Sphinx 零告警构建并部署 Jihulab Pages。
+# 发版：tag vX.Y.Z 触发 build-wheel-linux、build-wheel-windows 与
+# publish-internal，wheel 上传到项目级 PyPI 包仓库（私有，token 安装），
+# 不再向公开 PyPI 发布（ADR 0065）。
 # 命令集与 Makefile 的 check 目标保持一致，改动任一边时同步另一边。
 
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == "master"
+    - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
 
-stages: [lint, typecheck, test, deploy]
+stages: [lint, typecheck, test, build, deploy]
 
 default:
   interruptible: true
@@ -76,17 +80,15 @@ typecheck:
     - uv sync --group dev --no-install-project
     - uv run --no-sync python -m mypy e2m2e/ --ignore-missing-imports
 
-# Windows runner（组内 win-ci-vm）上的 Rust 工作区测试。平台相关的数值
-# 差异在 MR 阶段拦截（#816）。CSPICE 有进程级全局状态，--test-threads=1
-# 串行。测试 EXE 运行时加载 python313.dll，PATH 由 python_dll_dir.py 探测
-# （#495）。装配与 Makefile test-rust 的 Windows 分支同口径。
-rust-test-windows:
-  stage: test
-  tags: [windows]
-  timeout: 45m
+# Windows runner（组内 win-ci-vm）的公共装配：工具链与 cargo 缓存放进项目
+# 目录，随 GitLab cache 跨流水线复用；shell runner 无预装 Python，固定目录
+# C:\Python313 静默安装（仅一次），安装器 URL 由 CI 变量 PYTHON_INSTALLER_URL
+# 覆盖（默认 python.org 官方源）；测试 EXE 运行时加载 python313.dll，PATH 由
+# python_dll_dir.py 探测（#495）。装配与 Makefile test-rust 的 Windows 分支
+# 同口径，rust-test-windows 与发版构建共用这一份。
+.windows-rust-env:
   variables:
     LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
-    # 工具链与 cargo 缓存放进项目目录，随 GitLab cache 跨流水线复用。
     RUSTUP_HOME: '$CI_PROJECT_DIR\.rustup-home'
     CARGO_HOME: '$CI_PROJECT_DIR\.cargo-home'
   cache:
@@ -97,10 +99,8 @@ rust-test-windows:
       - target/
       - .cspice/
       - kernels/
-  script:
+  before_script:
     - $env:PATH = "$env:CARGO_HOME\bin;$env:USERPROFILE\.cargo\bin;$env:PATH"
-    # shell runner 无预装 Python：固定目录 C:\Python313 静默安装（仅一次），
-    # 安装器 URL 由 CI 变量 PYTHON_INSTALLER_URL 覆盖（默认 python.org 官方源）。
     - |
       $pyDir = 'C:\Python313'
       if (-not (Test-Path "$pyDir\python.exe")) {
@@ -120,7 +120,119 @@ rust-test-windows:
     - $dllDir = (python scripts/python_dll_dir.py)
     - Write-Host "Python DLL 目录：$dllDir"
     - $env:PATH = "$dllDir;$env:PATH"
+
+# Windows 上的 Rust 工作区测试。平台相关的数值差异在 MR 阶段拦截（#816）。
+# CSPICE 有进程级全局状态，--test-threads=1 串行。
+rust-test-windows:
+  extends: .windows-rust-env
+  stage: test
+  tags: [windows]
+  timeout: 45m
+  script:
     - cargo test --workspace -- --test-threads=1
+
+# ---------- 发版：tag vX.Y.Z 触发，产物进项目级 PyPI 包仓库（ADR 0065） ----------
+#
+# 目标仓库是私有项目自带的 Python 包仓库：
+#   https://jihulab.com/api/v4/projects/<项目>/packages/pypi
+# 安装方用个人或部署令牌经 basic auth 拉取，匿名不可读。只发布 wheel，不发布
+# sdist：源码留在仓库内，内部发行不公开源码包。
+# 平台矩阵只有 x86_64 linux 与 x86_64 windows：组内没有 arm64 runner，aarch64
+# wheel 停发（ADR 0065 后果节）。
+
+# 三处版本必须一致：tag、pyproject.toml、Cargo.toml 的 workspace 版本。
+# 不一致时在 lint 阶段失败，不进入构建。
+release-version:
+  stage: lint
+  tags: [local]
+  image: python:3.13-bookworm
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - |
+      python3 - <<'PY'
+      import os, pathlib, sys, tomllib
+
+      tag = os.environ["CI_COMMIT_TAG"]
+      want = tag[1:] if tag.startswith("v") else tag
+      py = tomllib.loads(pathlib.Path("pyproject.toml").read_text("utf-8"))["project"]["version"]
+      rs = tomllib.loads(pathlib.Path("Cargo.toml").read_text("utf-8"))["workspace"]["package"]["version"]
+      if py != want or rs != want:
+          sys.exit(f"版本不一致：tag={want} pyproject={py} Cargo={rs}")
+      print(f"版本校验通过：{want}")
+      PY
+
+# Linux wheel 在 Debian 12 基础镜像里构建，maturin 按构建机 glibc 定标签
+# （manylinux_2_36_x86_64）。安装方 glibc 低于 2.36 时 pip 不匹配该 wheel，
+# 需要另找构建机或补 manylinux_2_28 镜像源（ADR 0065 后果节）。
+build-wheel-linux:
+  stage: build
+  tags: [local]
+  image: python:3.13-bookworm
+  rules:
+    - if: $CI_COMMIT_TAG
+  cache:
+    key:
+      files: [Cargo.toml]
+      prefix: wheel-linux-v1
+    paths:
+      - .cargo-home/
+      - target/
+      - .cspice/
+      - .venv/
+  before_script:
+    - *rust-setup
+    # maturin 做 manylinux 修复时调用 patchelf；当前 wheel 不依赖外部共享库，
+    # 这一步通常不走，装上避免首次遇到时流水线在发版 tag 上失败。
+    - apt-get install -y -qq patchelf > /dev/null
+    - python3 -m pip install --quiet --disable-pip-version-check uv
+    - uv sync --group dev --no-install-project
+  script:
+    - export CSPICE_DIR="$(python3 scripts/download_cspice.py --print-cspice-dir)"
+    - uv run --no-sync maturin build --release --out dist
+    - ls -l dist
+  artifacts:
+    paths:
+      - dist/*.whl
+    expire_in: 1 week
+
+build-wheel-windows:
+  extends: .windows-rust-env
+  stage: build
+  tags: [windows]
+  timeout: 45m
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - python -m pip install --quiet --disable-pip-version-check maturin
+    - python -m maturin build --release --out dist
+    - Get-ChildItem dist
+  artifacts:
+    paths:
+      - dist/*.whl
+    expire_in: 1 week
+
+# 两个构建作业的 wheel 汇到一处后统一校验与上传。CI_JOB_TOKEN 只能写本项目
+# 自己的包仓库，不需要额外的令牌变量。
+publish-internal:
+  stage: deploy
+  tags: [local]
+  image: python:3.13-bookworm
+  rules:
+    - if: $CI_COMMIT_TAG
+  needs:
+    - job: build-wheel-linux
+      artifacts: true
+    - job: build-wheel-windows
+      artifacts: true
+  script:
+    - python3 -m pip install --quiet --disable-pip-version-check twine
+    - python3 -m twine check dist/*.whl
+    - >
+      TWINE_USERNAME=gitlab-ci-token TWINE_PASSWORD="$CI_JOB_TOKEN"
+      python3 -m twine upload
+      --repository-url "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/pypi"
+      dist/*.whl
 
 # 在线文档（issue #651）：只装文档工具链，不安装 e2m2e 本体，构建机不需要
 # Rust 与 CSPICE。-W 维持零告警门禁。产物经 GitLab Pages 部署到

@@ -49,7 +49,7 @@ DEV_SYNC := uv sync --group dev --no-install-project
 
 .DEFAULT_GOAL := help
 
-.PHONY: help setup cspice kernels dev dev-release test test-rust test-python check fmt clean clean-tests docs
+.PHONY: help setup cspice kernels dev dev-release test test-rust test-python check fmt clean clean-tests docs dist publish
 
 help:  ## 显示本帮助
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -129,6 +129,20 @@ fmt:  ## 就地格式化（Rust + Python）
 # 项目则用前者）。
 docs:  ## 构建在线文档站（Sphinx，零告警；产物 docs/_build/html）
 	$(UV) python -m sphinx -W --keep-going -b html docs docs/_build/html
+
+# ---------- 内部发行（ADR 0065） ----------
+
+# 上传目标是项目级 PyPI 包仓库（私有）：安装方用令牌经 basic auth 拉取，
+# 匿名不可读。twine 的用户名任意，密码取个人或部署令牌。
+REGISTRY := https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi
+
+dist:  ## 构建当前平台 wheel（内部发行产物，不发 sdist）
+	$(UV) maturin build --release --out dist
+
+publish: dist  ## 上传 dist/ 的 wheel 到 Jihulab 包仓库（需 JIHULAB_TOKEN）
+	@: $${JIHULAB_TOKEN:?需要 JIHULAB_TOKEN，取 Jihulab 个人或部署令牌}
+	TWINE_USERNAME=$${JIHULAB_USER:-token} TWINE_PASSWORD=$${JIHULAB_TOKEN} \
+		$(UV) --with twine python -m twine upload --repository-url $(REGISTRY) dist/*.whl
 
 clean:  ## 清理 Rust 构建产物（保留 .cspice / kernels 缓存）
 	cargo clean

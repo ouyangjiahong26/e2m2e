@@ -1,7 +1,7 @@
 //! e2m2e-hjb-dynamics：HJB 结构网格求解器的动力学 Hamiltonian 实现。
 //!
 //! 求解器内核在 e2m2e-levelset（ToolboxLS 移植，ACM 非商业许可），本 crate
-//! 是原创动力学层（Apache-2.0），经 [`e2m2e_levelset::hamiltonian::Hamiltonian`]
+//! 是原创动力学层（许可随 workspace），经 [`e2m2e_levelset::hamiltonian::Hamiltonian`]
 //! trait 接入求解器。归属、许可边界与演化谱系见
 //! `docs/architecture/hjb-subsystem.md` 与 ADR 0032。
 //!

@@ -1,0 +1,78 @@
+内部发行
+========
+
+发行渠道
+--------
+
+e2m2e 不向 PyPI 公开发布（ADR 0065）。wheel 托管在私有项目
+``cislunarspace/e2m2e`` 自带的 Python 包仓库，装包需要 Jihulab 访问令牌，
+匿名不可读。仓库只发 wheel，不发 sdist，源码留在仓库内。
+
+包仓库地址按用途分两个：
+
+- 上传：``https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi``
+- 安装：``https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi/simple``
+
+仓库里没有的依赖由实例转发到公开 PyPI，安装方不需要另配索引。
+
+平台矩阵
+--------
+
+.. list-table::
+   :header-rows: 1
+   :widths: 18 82
+
+   * - 平台
+     - 说明
+   * - linux x86_64
+     - 在 Debian 12 容器内构建。maturin 按构建机 glibc 打标签，wheel 为
+       ``manylinux_2_36_x86_64``，要求 glibc 2.36 及以上（Debian 12、Ubuntu
+       24.04 起）
+   * - windows x86_64
+     - 组内 Windows runner 原生构建
+   * - aarch64
+     - 组内没有 arm64 runner，暂停发布。需要时在 arm64 机器上本地构建后用
+       ``make publish`` 补发
+
+二进制使用 abi3 py310，一个 wheel 覆盖 Python 3.10 到 3.13。
+
+发版流程
+--------
+
+1. 改版本号：``pyproject.toml`` 的 ``[project] version`` 与 ``Cargo.toml`` 的
+   ``[workspace.package] version`` 同时改，两处必须一致。
+2. 更新 ``CHANGELOG.md``：把 ``Unreleased`` 下的条目整理成新版本节。
+3. 提交并合入 ``master``。
+4. 打 tag 并推送：``git tag vX.Y.Z && git push origin vX.Y.Z``。
+5. 流水线自动执行：``release-version`` 校验 tag 与两处版本号一致，
+   ``build-wheel-linux`` 与 ``build-wheel-windows`` 各自构建 wheel，
+   ``publish-internal`` 汇总后用 ``CI_JOB_TOKEN`` 上传到包仓库。
+6. 验证：按下面的安装命令在干净环境安装，``import e2m2e`` 后调一次
+   ``Facade().design_orbit``。
+
+同一版本号不能重复上传，GitLab 会以文件已存在拒绝。发版后发现 wheel 有问题
+时改版本号重发，不覆盖旧文件。
+
+手工补发
+--------
+
+CI 不可用或需要补发其他平台时在本机构建并上传。令牌用个人访问令牌或部署
+令牌均可，用户名任意：
+
+.. code-block:: bash
+
+   make dist
+   JIHULAB_TOKEN=<令牌> make publish
+
+``make dist`` 用 maturin 以 ``--release`` 构建当前平台 wheel 到 ``dist/``，
+``make publish`` 用 twine 上传同一目录下的 wheel。构建需要 ``CSPICE_DIR``，
+``make`` 已自动导出。
+
+安装
+----
+
+.. code-block:: bash
+
+   export JIHULAB_TOKEN=<令牌>
+   export UV_INDEX_URL="https://token:${JIHULAB_TOKEN}@jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi/simple"
+   uv pip install e2m2e

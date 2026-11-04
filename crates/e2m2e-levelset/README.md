@@ -21,9 +21,10 @@ This crate derives from ToolboxLS, whose original license is the ACM
 non-commercial license (full text in `LICENSE-ToolboxLS`). Academic and
 research use is royalty-free, but **redistribution must retain the original
 copyright and license terms**, and commercial products are not permitted.
-Hence this crate's `license-file` deviates from the workspace Apache-2.0. If
-a future e2m2e release ships binaries including this crate, release notes
-must state this difference; commercial use requires contacting the original
+Hence this crate's `license-file` deviates from the workspace license (internal
+proprietary, see the repository `LICENSE`). If a future e2m2e release ships
+binaries including this crate, release notes must state this difference;
+commercial use requires contacting the original
 author (mitchell@cs.ubc.ca).
 
 ## Module mapping

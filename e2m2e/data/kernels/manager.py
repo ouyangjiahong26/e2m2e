@@ -268,7 +268,7 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
         """
         if not os.path.exists(path):
             raise FileNotFoundError(f"Kernel file not found: {path}")
-        # 把被加载内核的同级目录纳入闰秒搜索（最高优先级），覆盖 PyPI 安装或
+        # 把被加载内核的同级目录纳入闰秒搜索（最高优先级），覆盖已安装发行版或
         # 非 repo 环境下用户把 naif0012.tls 与 .bsp 放一起的常见用法。
         self._ensure_leapseconds(search_dir=os.path.dirname(path))
         # 首次加载时在本（Python spiceypy）实例注册行星名→质心/本体 ID 别名

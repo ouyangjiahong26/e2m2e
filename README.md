@@ -2,9 +2,8 @@
 
 ![e2m2e](assets/banner.png)
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
+[![License: 内部专有](https://img.shields.io/badge/License-%E5%86%85%E9%83%A8%E4%B8%93%E6%9C%89-red.svg)](LICENSE)
 [![Python Version](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
-[![PyPI](https://img.shields.io/pypi/v/e2m2e)](https://pypi.org/project/e2m2e/)
 [![CI](https://jihulab.com/cislunarspace/e2m2e/badges/master/pipeline.svg)](https://jihulab.com/cislunarspace/e2m2e/-/pipelines)
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![Docs](https://img.shields.io/badge/docs-在线文档-blue)](https://e2m2e-629edf.pages.jihulab.net)
@@ -15,11 +14,17 @@ e2m2e 是地月空间算法工具集，覆盖 CR3BP 任务轨道与轨道族、�
 
 ## 安装
 
-用 [uv](https://docs.astral.sh/uv/) 从 PyPI 安装：
+项目为内部发行，wheel 托管在 Jihulab 私有项目的 Python 包仓库，装包需要 Jihulab 访问令牌：
 
 ```bash
+export JIHULAB_TOKEN=<令牌>
+export UV_INDEX_URL="https://token:${JIHULAB_TOKEN}@jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi/simple"
 uv pip install e2m2e
 ```
+
+`UV_INDEX_URL` 对同一个 shell 里后续的安装命令都生效。
+
+仓库里没有的依赖（numpy、scipy 等）由该实例转发到公开 PyPI，不需要另配索引。发版流程与平台矩阵见文档站的[内部发行](https://e2m2e-629edf.pages.jihulab.net/release.html)页。
 
 从源码开发：
 
@@ -42,7 +47,7 @@ make dev
   ```
 </details>
 
-SPICE 星历内核不随包分发，默认内核在公开资产项目 [cislunarspace/e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) 的 `kernels/v1` 包中，匿名下载走 API 路径，包仓库的网页入口 `/-/packages` 须登录。`make dev` 会自动下载到 `kernels/`。从 PyPI 安装时，从该包仓库下载所需内核文件到任意目录，再用 `SPICE_KERNEL_DIR` 指向该目录。纯 CR3BP 的族生成与分区分析不需要内核，涉及星历的设计、传播与坐标转换需要。
+SPICE 星历内核不随包分发，默认内核在公开资产项目 [cislunarspace/e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) 的 `kernels/v1` 包中，匿名下载走 API 路径，包仓库的网页入口 `/-/packages` 须登录。`make dev` 会自动下载到 `kernels/`。装发行版后，从该包仓库下载所需内核文件到任意目录，再用 `SPICE_KERNEL_DIR` 指向该目录。纯 CR3BP 的族生成与分区分析不需要内核，涉及星历的设计、传播与坐标转换需要。
 
 ## 快速开始
 
@@ -117,7 +122,7 @@ e2m2e 对外提供一套工具，按职责分给三个类：任务级入口 `Fac
 
 进程内调用见快速开始。CLI 的每个工具对应一个子命令，工具名的下划线转连字符，例如 `e2m2e design-orbit --help`。
 
-MCP 需要安装可选依赖：
+MCP 需要安装可选依赖，索引沿用安装节设置的 `UV_INDEX_URL`：
 
 ```bash
 uv pip install "e2m2e[mcp]"
@@ -184,4 +189,4 @@ make check   # 格式、lint、类型与架构门禁
 
 ## 许可证
 
-[Apache 2.0](LICENSE)
+内部专有许可，不是开源软件，条款见 [LICENSE](LICENSE)。第三方组件按其各自许可证授权，声明见 [NOTICE](NOTICE)。2026-11-04 之前公开发布的版本仍按发布时的 Apache 2.0 授权。
