@@ -35,7 +35,7 @@
 
 - PyPI 上的 `e2m2e` 断链：新环境 `pip install e2m2e` 找不到候选版本。已安装环境不受影响。
 - 5.9.11 及更早版本的 Apache-2.0 副本不可收回，镜像站、wheel 缓存与既有安装继续存在。撤回只保证今后不再有新的公开发布。
-- Linux wheel 的 glibc 下限从 manylinux_2_28 升到 2.36，因为构建机是 Debian 12 容器。Ubuntu 22.04 一类 glibc 2.35 的系统装不上，需要改用 manylinux_2_28 镜像源重建。
+- Linux wheel 的 glibc 下限从 2.28 升到 2.35。构建机是 Debian 12 容器（glibc 2.36），maturin 按产物实际引用的最高 glibc 符号版本打标，首个内部版本 v5.9.12 因此得到 `manylinux_2_35_x86_64`。下限由依赖集里最高的符号需求决定，换基础镜像或增加依赖都会改变标签。glibc 2.35 的 Ubuntu 22.04 可装，glibc 2.28 到 2.34 的系统（Debian 11、RHEL 8、Ubuntu 20.04）装不上，需要改用 manylinux_2_28 镜像源重建。
 - aarch64 没有 wheel，该架构的调用方只能源码构建。
 - PyPI 项目归档后不可再上传。若将来恢复公开分发，需要新开 ADR 并先解除归档。
 - 内部仓库的可用性依赖 Jihulab 账号：令牌轮换、部署令牌权限变更都会影响安装方，README 与 `docs/release.rst` 的安装命令因此以令牌环境变量为前提。
