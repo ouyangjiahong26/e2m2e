@@ -70,9 +70,10 @@ docs = [
 e2m2e = "e2m2e.api.cli.main:main"
 
 [project.urls]
-Homepage = "https://github.com/cislunarspace/CODE-core"
-Repository = "https://github.com/cislunarspace/CODE-core"
-Issues = "https://github.com/cislunarspace/CODE-core/issues"
+Homepage = "https://jihulab.com/cislunarspace/e2m2e"
+Repository = "https://jihulab.com/cislunarspace/e2m2e"
+Issues = "https://jihulab.com/cislunarspace/e2m2e/-/issues"
+Documentation = "https://e2m2e-629edf.pages.jihulab.net"
 
 [tool.maturin]
 manifest-path = "crates/e2m2e-integrators/Cargo.toml"
@@ -81,7 +82,7 @@ python-source = "."
 include = [
     { path = "e2m2e/data/frames/fixtures/gmat/*", format = "sdist" },
     { path = "e2m2e/data/frames/fixtures/gmat/*", format = "wheel" },
-    # 基线数据集不随包分发（ADR 0047）：GitHub Release 资产 + 显式导入
+    # 基线数据集不随包分发（ADR 0047）：e2m2e-assets 包仓库资产 + 显式导入
 ]
 # spice 为必选 feature（ crates/*/Cargo.toml 的 default 已含 spice，此处显式
 # 再声明一次作双保险）：maturin build/develop 永远带 CSPICE，不产无 spice 子集。
@@ -93,6 +94,9 @@ features = ["spice", "extension-module"]
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+# CI 把 CARGO_HOME 放进仓库目录以走缓存，vendored registry 源码里的
+# 第三方 Python 工具脚本不入 lint 面，.cspice 为下载缓存。
+extend-exclude = [".cargo-home", ".cspice"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "SIM"]
@@ -140,25 +144,26 @@ default = true
 
 [tool.uv.sources]
 # calcephpy（r2s2 的传递依赖）PyPI 仅有 sdist，Windows 需 cmake+MSVC、Linux 需
-# cmake+gcc 现场编译。在 Windows/Linux（x86_64 与 aarch64）上按 Python 版本指向本
-# 仓库 calcephpy-v1 release 的预编译 wheel；其他平台不匹配 marker，回落到 PyPI
-# sdist 现场编译。aarch64 wheel 由 calcephpy-wheel.yml 在 arm64 runner 上构建
-# （auditwheel 对 aarch64 只打 manylinux_2_28 标签，无 manylinux2014 前缀）。
+# cmake+gcc 现场编译。在 Windows/Linux（x86_64 与 aarch64）上按 Python 版本指向
+# 公开资产项目 e2m2e-assets 的 Jihulab 包仓库预编译 wheel（匿名可下载），
+# 其他平台不匹配 marker，回落到 PyPI sdist 现场编译。aarch64 wheel 由
+# 专用流水线在 arm64 runner 上构建（auditwheel 对 aarch64 只打
+# manylinux_2_28 标签，无 manylinux2014 前缀）。
 # 重新生成 uv.lock 需 uv lock --upgrade-package calcephpy。
 calcephpy = [
-  { url = "https://github.com/cislunarspace/CODE-core/releases/download/calcephpy-v1/calcephpy-5.0.1-cp310-cp310-win_amd64.whl", marker = "sys_platform == 'win32' and python_version == '3.10'" },
-  { url = "https://github.com/cislunarspace/CODE-core/releases/download/calcephpy-v1/calcephpy-5.0.1-cp311-cp311-win_amd64.whl", marker = "sys_platform == 'win32' and python_version == '3.11'" },
-  { url = "https://github.com/cislunarspace/CODE-core/releases/download/calcephpy-v1/calcephpy-5.0.1-cp312-cp312-win_amd64.whl", marker = "sys_platform == 'win32' and python_version == '3.12'" },
-  { url = "https://github.com/cislunarspace/CODE-core/releases/download/calcephpy-v1/calcephpy-5.0.1-cp313-cp313-win_amd64.whl", marker = "sys_platform == 'win32' and python_version == '3.13'" },
-  { url = "https://github.com/cislunarspace/CODE-core/releases/download/calcephpy-v1/calcephpy-5.0.1-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and python_version == '3.10' and platform_machine == 'x86_64'" },
-  { url = "https://github.com/cislunarspace/CODE-core/releases/download/calcephpy-v1/calcephpy-5.0.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and python_version == '3.11' and platform_machine == 'x86_64'" },
-  { url = "https://github.com/cislunarspace/CODE-core/releases/download/calcephpy-v1/calcephpy-5.0.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and python_version == '3.12' and platform_machine == 'x86_64'" },
-  { url = "https://github.com/cislunarspace/CODE-core/releases/download/calcephpy-v1/calcephpy-5.0.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and python_version == '3.13' and platform_machine == 'x86_64'" },
-  # aarch64 wheel 已发布（calcephpy-v1）；auditwheel 对 aarch64 同样打 3 标签
+  { url = "https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/calcephpy/v1/calcephpy-5.0.1-cp310-cp310-win_amd64.whl", marker = "sys_platform == 'win32' and python_version == '3.10'" },
+  { url = "https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/calcephpy/v1/calcephpy-5.0.1-cp311-cp311-win_amd64.whl", marker = "sys_platform == 'win32' and python_version == '3.11'" },
+  { url = "https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/calcephpy/v1/calcephpy-5.0.1-cp312-cp312-win_amd64.whl", marker = "sys_platform == 'win32' and python_version == '3.12'" },
+  { url = "https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/calcephpy/v1/calcephpy-5.0.1-cp313-cp313-win_amd64.whl", marker = "sys_platform == 'win32' and python_version == '3.13'" },
+  { url = "https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/calcephpy/v1/calcephpy-5.0.1-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and python_version == '3.10' and platform_machine == 'x86_64'" },
+  { url = "https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/calcephpy/v1/calcephpy-5.0.1-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and python_version == '3.11' and platform_machine == 'x86_64'" },
+  { url = "https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/calcephpy/v1/calcephpy-5.0.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and python_version == '3.12' and platform_machine == 'x86_64'" },
+  { url = "https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/calcephpy/v1/calcephpy-5.0.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", marker = "sys_platform == 'linux' and python_version == '3.13' and platform_machine == 'x86_64'" },
+  # aarch64 wheel 已发布（calcephpy/v1）。auditwheel 对 aarch64 同样打 3 标签
   # （manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64，
   # glibc 需求 ≤2.17），非单标签 manylinux_2_28。
-  { url = "https://github.com/cislunarspace/CODE-core/releases/download/calcephpy-v1/calcephpy-5.0.1-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", marker = "sys_platform == 'linux' and python_version == '3.10' and platform_machine == 'aarch64'" },
-  { url = "https://github.com/cislunarspace/CODE-core/releases/download/calcephpy-v1/calcephpy-5.0.1-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", marker = "sys_platform == 'linux' and python_version == '3.11' and platform_machine == 'aarch64'" },
-  { url = "https://github.com/cislunarspace/CODE-core/releases/download/calcephpy-v1/calcephpy-5.0.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", marker = "sys_platform == 'linux' and python_version == '3.12' and platform_machine == 'aarch64'" },
-  { url = "https://github.com/cislunarspace/CODE-core/releases/download/calcephpy-v1/calcephpy-5.0.1-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", marker = "sys_platform == 'linux' and python_version == '3.13' and platform_machine == 'aarch64'" },
+  { url = "https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/calcephpy/v1/calcephpy-5.0.1-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", marker = "sys_platform == 'linux' and python_version == '3.10' and platform_machine == 'aarch64'" },
+  { url = "https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/calcephpy/v1/calcephpy-5.0.1-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", marker = "sys_platform == 'linux' and python_version == '3.11' and platform_machine == 'aarch64'" },
+  { url = "https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/calcephpy/v1/calcephpy-5.0.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", marker = "sys_platform == 'linux' and python_version == '3.12' and platform_machine == 'aarch64'" },
+  { url = "https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/calcephpy/v1/calcephpy-5.0.1-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", marker = "sys_platform == 'linux' and python_version == '3.13' and platform_machine == 'aarch64'" },
 ]

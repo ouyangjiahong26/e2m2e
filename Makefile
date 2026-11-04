@@ -62,7 +62,7 @@ kernels:  ## 下载 SPICE 内核
 
 setup: cspice kernels  ## 首次拉取：CSPICE 编译包 + SPICE 内核（kernels/）
 
-catalog-baseline:  ## 重新生成 CR3BP 基线数据集（仓库回归夹具；Release 资产源，ADR 0047）
+catalog-baseline:  ## 重新生成 CR3BP 基线数据集（仓库回归夹具与分发包资产源，ADR 0047）
 	$(PYTHON) scripts/generate_catalog_baseline.py
 
 dev: setup  ## 唯一开发入口：同步依赖 + 拉数据 + 构建安装 Rust 扩展（debug）
@@ -108,8 +108,8 @@ test-rust:  ## Rust 工作区测试（spice 默认；串行）
 test-python:  ## Python 测试（默认 xdist 并行；含 spice-gated，需先 make setup 拉内核）
 	$(UV) python -m pytest tests/ -n $(PYTEST_WORKERS) --dist $(PYTEST_DIST)
 
-# 命令集须与 ci.yml 保持对齐（CI 不调用 make）；改动任一边时同步另一边。
-check:  ## 格式 + lint + 类型/层级检查（Rust + Python，与 ci.yml 对齐）
+# 命令集须与 .gitlab-ci.yml 的 lint 与 typecheck 两个作业保持对齐（CI 不调用 make），改动任一边时同步另一边。
+check:  ## 格式 + lint + 类型/层级检查（Rust + Python，与 .gitlab-ci.yml 对齐）
 	cargo fmt --all -- --check
 	cargo clippy --workspace -- -D warnings
 	$(UV) ruff check .

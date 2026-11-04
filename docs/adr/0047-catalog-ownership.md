@@ -83,3 +83,7 @@ wheel 不再携带 `catalog_baseline/`。数据集以 GitHub Release 资产（�
 
 - 调用方无感知：数据集本就不随 wheel 分发，且全仓无 `import e2m2e.data.catalog_baseline`（两处测试均按文件路径读）。
 - `e2m2e/data/` 包树自此只含代码与 wheel 内数据（gmat fixtures 等）。
+
+## 修订（2026-11-03，ADR 0064）：分发资产迁入 e2m2e-assets 包仓库
+
+决策 4 的分发位置不再用 GitHub Release：基线 zip 与 SPICE 内核等分发资产迁入公开资产项目 `cislunarspace/e2m2e-assets` 的 generic 包仓库，匿名可下载。仓库内回归夹具、`make catalog-baseline` 与 `import_baseline` 显式导入不变。决策背景与取舍见 ADR 0064 决策 1。

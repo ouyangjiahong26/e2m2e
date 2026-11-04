@@ -1,12 +1,5 @@
----
-name: Research
-about: 形成结论、证据或决策
-title: '[RESEARCH] '
-labels: [type/research]
-assignees: ''
----
-
-<!-- 标题以 [RESEARCH] 开头（已预填），AI 生成的前面加 [AI Generated]；写一句中文结果句。 -->
+<!-- 标题以 [RESEARCH] 开头，AI 生成的前面加 [AI Generated]。写一句中文结果句。 -->
+<!-- 创建时手动打标签 type/research。 -->
 <!-- 正文按 CONTRIBUTING.md 的正文写作约定写：完整叙述，细节不收折叠区，逐段回答下面的问题。 -->
 
 要回答的核心问题（为什么现在需要答案）：

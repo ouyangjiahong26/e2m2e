@@ -7,3 +7,7 @@
 # 根治办法是 cspice 编译包改 /MD 重出 release；此处为仓库侧修复。
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "link-arg=/NODEFAULTLIB:LIBCMT"]
+
+# 下载重试：CI 与弱网环境下载 crates.io 产物时的间歇性中断重试。
+[net]
+retry = 5

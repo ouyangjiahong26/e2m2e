@@ -21,8 +21,8 @@ CLI 随主包安装。MCP 服务端依赖在可选依赖组 ``mcp`` 里：
 
 .. code-block:: bash
 
-   git clone https://github.com/cislunarspace/CODE-core.git
-   cd CODE-core
+   git clone https://jihulab.com/cislunarspace/e2m2e.git
+   cd e2m2e
    make dev
 
 ``make dev`` 是唯一开发入口，一次完成：同步 Python 依赖、拉取 CSPICE 编译包与
@@ -58,11 +58,13 @@ Windows 默认没有 ``make``，可用
 SPICE 内核
 ----------
 
-SPICE 星历内核不随包分发。默认内核在仓库 GitHub Release 的 `kernels-v1
-<https://github.com/cislunarspace/CODE-core/releases/tag/kernels-v1>`_ 中。
-从源码开发时，``make dev`` 会自动下载到仓库根 ``kernels/``。从 PyPI 安装时，
-从该 Release 下载所需内核文件到任意目录，再用 ``SPICE_KERNEL_DIR`` 指向该
-目录。纯 CR3BP 的族生成与分区分析不需要内核，涉及星历的设计、传播与坐标
+SPICE 星历内核不随包分发。默认内核在公开资产项目 ``cislunarspace/e2m2e-assets`` 的
+``kernels/v1`` 包中。匿名下载走 API 路径
+``https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/kernels/v1/<文件名>``，
+包仓库的网页入口 ``/-/packages`` 须登录。从源码开发时，``make dev`` 会自动下载到仓库根
+``kernels/``。
+从 PyPI 安装时，从该包仓库下载所需内核文件到任意目录，再用 ``SPICE_KERNEL_DIR``
+指向该目录。纯 CR3BP 的族生成与分区分析不需要内核，涉及星历的设计、传播与坐标
 转换需要。
 
 运行配置环境变量

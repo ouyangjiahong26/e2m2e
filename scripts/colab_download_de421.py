@@ -4,12 +4,13 @@
 # 把 de421.bsp 与 de421.cmt 存到 Google Drive，再从 Drive 取回本地。
 #
 # 背景（issue #665）：CE-5 精密定轨策略（孔静等 2022，表 1）用 JPL DE421 作第三
-# 体星历。仓库 kernels/ 只有 de440s/de430，kernels-v1 release 也没有 de421，
-# download_kernels.py（无差别拉取 release 全部资产）因此拿不到它，需从 NAIF 源补。
+# 体星历。当时仓库 kernels/ 只有 de440s/de430，分发资产里也没有 de421，
+# download_kernels.py 因此拿不到它，需从 NAIF 源补。
 #
-# 现状（ADR 0048 修订 d）：de421.bsp 已随 git-lfs 入库（kernels/de421.bsp），
-# kernels-v1 亦已是其分发资产——本脚本不再是取到 DE421 的必经路径，只在需要
-# 从 NAIF 重新核对来源、或取未入库的 de421.cmt 时使用。
+# 现状（ADR 0048 修订 d、ADR 0064）：de421.bsp 已随 git-lfs 入库
+# （kernels/de421.bsp），de421.bsp 与 de421.cmt 也都在 kernels/v1 包与
+# download_kernels.py 的冻结清单里，make kernels 即得。本脚本不再是取到
+# DE421 的必经路径，只在需要从 NAIF 重新核对来源时使用。
 #
 # 下载内容（DE421 位于 NAIF 的 a_old_versions/ 历史目录）：
 #   1. de421.bsp  JPL 行星星历内核本体，16,790,528 字节（大小来源：naif_files_sized.csv）

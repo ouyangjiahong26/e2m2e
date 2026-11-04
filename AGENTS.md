@@ -6,7 +6,7 @@
 
 工程技能在会话中读取 `docs/agents/` 下的仓库级配置；改动这些文件即改变技能行为，需同步本文件。配置本身用中文书写，遵循本文件的语言约定。
 
-- `docs/agents/issue-tracker.md`：issue 与任务要求的存放位置、`gh` 操作约定、AI 贡献标记、PR 是否作为请求渠道、发布说明的起草要求（以调用方为受众，把 CHANGELOG 对应节提炼成稿，中英双语单正文，条目末尾附 PR 与 issue 编号，小标题取 `CONTRIBUTING.md` 的分类统一表；禁止自动生成 notes 直接交付），以及 GitHub Project 的工作状态配置（Project ID、Status / Priority / Start Date 字段与选项 ID）。由 `/code-review`、`/github-project`、`/merge-pr`、`/open-pr` 按路径读取，`/triage` 读取其中的渠道标记与 Project 配置。
+- `docs/agents/issue-tracker.md`：issue 与任务要求的存放位置（Jihulab）、`glab` 操作约定、AI 贡献标记、MR 是否作为请求渠道、发布说明的起草要求（以调用方为受众，把 CHANGELOG 对应节提炼成稿，中英双语单正文，条目末尾附 issue 与 MR 编号，小标题取 `CONTRIBUTING.md` 的分类统一表，禁止自动生成 notes 直接交付），以及工作状态的 scoped labels 约定（`status::*` 与 `priority::*`）。由 `/code-review`、`/github-project`、`/merge-pr`、`/open-pr` 按路径读取，`/triage` 读取其中的渠道标记与标签约定。
 - `docs/agents/triage-labels.md`：五个分诊角色到本仓库标签字符串的映射，供分诊流程按角色取用；映射缺失时 `/triage` 会要求运行 `/setup-ouyangjiahong-skills`。
 - `docs/agents/domain.md`：探索代码库时如何读 `CONTEXT.md` 与 `docs/adr/`、如何按术语表用词、如何标注 ADR 冲突。供探索代码库的技能使用；术语与决策落定时由 `/domain-modeling` 更新 `CONTEXT.md` 与 ADR。
 - `docs/agents/multi-session-concurrency.md`：多会话并发约定。
@@ -73,7 +73,7 @@ flowchart LR
 | `tools/assets/` | README 品牌资产的矢量母版与位图生成工具链，需要 Node 与 npm，用法见该目录 README |
 | `docs/adr/` | 不可静默覆盖的架构决策记录；`CONTEXT.md` 是唯一领域术语表 |
 | `kernels/` | 运行期 SPICE 内核；大型 `.bsp` 由 Git LFS 或 `download_kernels.py` 管理 |
-| `datasets/catalog_baseline/` | 回归夹具和 Release 资产源，不随 wheel 分发，须显式导入 |
+| `datasets/catalog_baseline/` | 回归夹具和 data-baseline 分发包资产源，不随 wheel 分发，须显式导入 |
 
 ## Development Commands
 
@@ -101,7 +101,7 @@ make clean-tests
 - 定向验证示例：`uv run --no-sync python -m pytest tests/api/test_cli.py::TestWorker::test_cancel`、`uv run --no-sync python -m pytest tests/algorithm -m "not spice"`、`cargo test -p e2m2e-forces srp_jacobian -- --test-threads=1`。
 - 基线生成和回填脚本的 docstring 要求直接使用 `.venv/bin/python`，不要用会触发项目重建的 `uv run`：`.venv/bin/python scripts/generate_catalog_baseline.py`。
 - 文档工具未随 dev group 安装时，先在虚拟环境安装 `sphinx myst-parser sphinx-autoapi shibuya`，再运行 `make docs`。文档构建不需要安装项目本体、Rust 或 SPICE。
-- `make check` 是本地静态总门禁。PR CI 分三块：`lint` 与 `typecheck` 在 ubuntu-24.04 上做静态检查，`rust-test-windows` 在 windows-2025 上按 `make test-rust` 的 Windows 分支装配环境并串行跑 `cargo test --workspace -- --test-threads=1`。三者都不代替本地 Python 全量测试。修改 Makefile 或 CI 命令时同步检查两边。
+- `make check` 是本地静态总门禁。Jihulab CI 分三块：`lint` 与 `typecheck` 在 Linux 容器内做静态检查，`rust-test-windows` 在组内 Windows runner 上按 `make test-rust` 的 Windows 分支装配环境并串行跑 `cargo test --workspace -- --test-threads=1`。三者都不代替本地 Python 全量测试。修改 Makefile 或 CI 命令时同步检查两边。
 
 ## Code Conventions & Common Patterns
 
@@ -113,9 +113,9 @@ make clean-tests
 - 通过 `Config` 注入运行环境，不新增全局单例。`Config.to_payload/from_payload` 是 worker 跨进程契约，未知字段必须拒绝。catalog 的 `records/*.json + *.npz` 是事实来源，`catalog.db` 是可重建索引；目录配置和自动入库都必须由调用方显式开启。
 - 物理常量只改 `e2m2e/data/constants/constants.toml`，让 Python loader 和 Rust build script 同步生成；动力学基准使用研究级容差，筛选和测试使用筛选级容差，不把长弧/密网格塞入默认 pytest。
 - 新增工具的顺序是：算法实现 → `Facade`/`Catalog`/`Spatiography` 方法加 `@mcp_exposed(request_model=...)` → 检查 `tool_inventory()` 派生面 → 补接口行为测试。不要在 MCP、CLI、sidecar 中复制业务逻辑。
-- 注释、docstring、commit、Issue、PR 和 Agent brief 用中文；面向调用方的行为变化更新 `CHANGELOG.md`。ADR 是决策快照，后续变化追加修订或新开递增 ADR，不改写历史结论。
-- Issue/PR 正文、AI 生成的评论、commit body 与 CHANGELOG 条目按 `CONTRIBUTING.md` 的“正文写作约定”写：完整叙述回答固定问题集、平实句子、少特殊符号、细节不进折叠区；开单模板已内联问题集引导。
-- AI 标记的形式照仓库约定（issue/PR 标题 `[AI Generated][<类型>]` 前缀、评论末行 `> 本评论由 <Harness> 的 <模型> 完成。`，见 `docs/agents/issue-tracker.md`）；标记里的执行者身份按**当前**工作环境如实写（如 `omp agent 会话`），不照抄既有 issue / PR / 评论里他次的身份，也不编造工具名。
+- 注释、docstring、commit、Issue、MR 和 Agent brief 用中文，面向调用方的行为变化更新 `CHANGELOG.md`。ADR 是决策快照，后续变化追加修订或新开递增 ADR，不改写历史结论。
+- Issue/MR 正文、AI 生成的评论、commit body 与 CHANGELOG 条目按 `CONTRIBUTING.md` 的“正文写作约定”写：完整叙述回答固定问题集、平实句子、少特殊符号、细节不进折叠区。开单模板已内联问题集引导。
+- AI 标记的形式照仓库约定（issue/MR 标题 `[AI Generated][<类型>]` 前缀、评论末行 `> 本评论由 <Harness> 的 <模型> 完成。`，见 `docs/agents/issue-tracker.md`）。标记里的执行者身份按**当前**工作环境如实写（如 `omp agent 会话`），不照抄既有 issue / MR / 评论里他次的身份，也不编造工具名。
 - 文档（README、NOTICE、CHANGELOG、CONTEXT、ADR、`docs/` 与 `.out-of-scope/` 下所有页面，以及代码内中文注释与 docstring）不得使用直角引号「」『』（U+300C/U+300D/U+300E/U+300F），引用词语统一用弯引号“”（U+201C/U+201D），嵌套用弯单引号‘’（U+2018/U+2019），同一文件内保持一致；引号只在确为引用时使用，能直接叙述的就不要加引号；代码示例、行内代码与英文原文引述里的 ASCII 引号属代码语法或原样引述，保持不动。机器门禁为 `scripts/check_doc_quotes.py`，随 `make check` 运行。
 
 ## Important Files
@@ -132,8 +132,8 @@ make clean-tests
 ## Runtime/Tooling Preferences
 
 - 运行时最低 Python `>=3.10`，开发环境由 `.python-version` 固定为 3.13；Rust 由 `rust-toolchain.toml` 固定为 1.98.0，并要求 rustfmt/clippy。包管理使用 uv，锁文件为 `uv.lock`；Python↔Rust 构建使用 maturin。
-- 普通开发不需要 Node、Bun 或 Docker，只有重新生成 README 品牌位图时才用 `tools/assets/` 下的 Node 与 npm 工具链。CI 的 manylinux wheel job 使用容器是发布实现细节，不改变本地 `make dev` 流程。
-- 普通构建的 CSPICE 来自 GitHub Release `cspice-v1`，SPICE 内核来自 `kernels-v1`；不要启用 `cspice-sys` 的官网下载路径。`make` 自动准备 `CSPICE_DIR`，bindgen 需要 `LIBCLANG_PATH`。支持的平台和资产规则以 `scripts/download_cspice.py` 为准。
+- 普通开发不需要 Node、Bun 或 Docker，只有重新生成 README 品牌位图时才用 `tools/assets/` 下的 Node 与 npm 工具链。容器化构建 wheel 属发布实现细节，不改变本地 `make dev` 流程。
+- 普通构建的 CSPICE 与 SPICE 内核来自公开资产项目 `cislunarspace/e2m2e-assets` 的 Jihulab 包仓库（`cspice/v1` 与 `kernels/v1`，匿名可下载），不要启用 `cspice-sys` 的官网下载路径。`make` 自动准备 `CSPICE_DIR`，bindgen 需要 `LIBCLANG_PATH`。支持的平台和资产规则以 `scripts/download_cspice.py` 为准。
 - Rust 扩展缺失、ABI 过期或符号缺失时应明确报错并提示 `make dev`，不得静默降级。`crates/e2m2e-integrators/abi-version.txt`、生成的 `e2m2e/_rust_abi.py` 与 Rust `_py_abi_version()` 必须保持一致。
 - 运行时常用配置为 `SPICE_KERNEL_DIR`、`E2M2E_CATALOG_DIR`、`E2M2E_CATALOG_ENABLED`；并行度和测试线程环境变量应遵循 Makefile、Rust 入口及 `tests/conftest.py` 的现有命名，不自行引入同义开关。
 - 可选依赖按功能安装：`[mcp]` 提供 MCP/anyio，`[normal-form]` 提供 SymPy，`[docs]` 提供 Sphinx 文档工具。新增依赖前先复用标准库或现有依赖，并同步 `pyproject.toml` 与 `uv.lock`；Rust 依赖统一放 workspace。
@@ -150,7 +150,7 @@ make clean-tests
 
 ## 写作要求
 
-所有供人阅读的文本（注释、CONTEXT.md、ADR、issue 评论、PR 描述、agent brief、分诊记录、文档、Agent 回复）应当：
+所有供人阅读的文本（注释、CONTEXT.md、ADR、issue 评论、MR 描述、agent brief、分诊记录、文档、Agent 回复）应当：
 
 - 准确、清楚、简洁。先理解材料，再提炼结论。
 - 按逻辑组织，区分相近概念。不用空泛、夸大的修饰语。

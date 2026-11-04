@@ -61,7 +61,6 @@ uv.lock text
 # sdist 排除（git archive export-ignore）
 .gitattributes export-ignore
 .gitignore export-ignore
-.github/ export-ignore
 tests/ export-ignore
 docs/ export-ignore
 scripts/ export-ignore

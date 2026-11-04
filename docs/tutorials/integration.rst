@@ -47,7 +47,7 @@ MCP
        "e2m2e": {
          "command": "/path/to/venv/bin/e2m2e",
          "args": ["mcp-serve"],
-         "cwd": "/path/to/CODE-core"
+         "cwd": "/path/to/e2m2e"
        }
      }
    }

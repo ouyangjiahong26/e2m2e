@@ -16,12 +16,12 @@
 | --- | --- | --- |
 | 评审取错修订 | re-review 的 agent 读的是**本地工作区文件**（停在旧修订 `fa16a0d`，不含被审改动），却按 `origin/<branch>`（`47062ac`）的 diff 出报告 | 得出“声称的修复不存在”的错误结论，白跑一轮评审；另一 agent 读 ref 后结论截然相反 |
 | 跨会话分支改写 | 同一 clone 内另一会话把被审分支从当前分支切出并在其上提交；本会话的 `git commit --amend` 落到对方那次提交（`e10b578`）上 | 不属于本会话的文件被混入；随后只能用 plumbing（`git update-ref` + `read-tree`/`write-tree`/`commit-tree`）复原对方提交并把本次修复另立提交 |
-| 推送竞态 | `gh stack link` 首次以“非快进”失败（本地落后远端 1 分钟前的新 tip） | 需先 `git fetch`，再重试同一命令才成功 |
+| 推送竞态 | GitHub 时代的 `gh stack link` 首次以“非快进”失败（本地落后远端 1 分钟前的新 tip） | 需先 `git fetch`，再重试同一命令才成功 |
 
 ## 根因
 
 - 会话的**工作区 / HEAD** 与**被审或被改的修订**不是同一对象：存在多 worktree，分支会被并发切换。
-- `--amend` / `reset` / `rebase` / `push --force*` / `gh stack *` 默认作用于**当前 HEAD**，而 HEAD 可能已被其它会话改写。
+- `--amend` / `reset` / `rebase` / `push --force*` 默认作用于**当前 HEAD**，而 HEAD 可能已被其它会话改写。
 - 评审提示词未强制“从 ref 读取”，agent 会顺手读工作区文件。
 
 ## 约定

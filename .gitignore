@@ -93,7 +93,7 @@ docs/autoapi/
 *.pkl
 *.pickle
 # CR3BP 基线数据集（ADR 0036/0047）：JSON + NPZ 均入仓库作回归夹具与
-# Release 资产源；分发走 GitHub Release，不随包
+# data-baseline 分发包资产源，分发走 e2m2e-assets 包仓库，不随 wheel
 !datasets/catalog_baseline/*.npz
 
 # 本地轨道库运行数据（调用方显式指定的库目录，ADR 0047：无隐式默认）

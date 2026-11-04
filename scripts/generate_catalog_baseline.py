@@ -6,8 +6,9 @@ DE421，用各族规格的默认参数整族生成，产出 ADR 0031 格式的 c
 ``scalars.baseline_version`` 取包版本、record_id 确定性命名
 （如 ``baseline-halo-l2``），供显式导入按 id 对位。
 
-数据集不随 wheel 分发（ADR 0047）：本目录是仓库内回归夹具与 Release
-资产源；分发时 zip 整目录上传 GitHub Release，调用方解压后经
+数据集不随 wheel 分发（ADR 0047）：本目录是仓库内回归夹具，也是分发
+资产源。分发时 zip 整目录上传公开资产项目 e2m2e-assets 的
+``data-baseline`` 包（ADR 0064），调用方解压后经
 ``import_baseline(store, source_dir)`` 显式导入。
 
 直接调算法层 ``design_*_family``（绕过 Facade，避免自动入库副作用）；
@@ -55,7 +56,7 @@ from e2m2e.data.types.orbit import Orbit, OrbitFamily
 from e2m2e.integrators import orbit_family_metric_py
 from e2m2e.status import ConvergenceState, FailureCause
 
-#: 基线输出目录（仓库回归夹具与 Release 资产源；不随包分发，ADR 0047）
+#: 基线输出目录（仓库回归夹具与 data-baseline 分发包的资产源，不随 wheel 分发，ADR 0047、ADR 0064）
 OUTPUT_DIR = Path(__file__).resolve().parents[1] / "datasets" / "catalog_baseline"
 
 #: 族成员数上限（ADR 0036 实测口径 n_orbits=100）

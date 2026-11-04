@@ -4,7 +4,7 @@
   段序列化）。
 - ``bundle.py``：基线分发包（v1 族束传输格式）→ v2 成员记录的展开。
 - ``store.py``：存储引擎（写入/读取/删除/标注/导出/索引重建）。
-- ``baseline.py``：基线数据集的显式导入（Release 资产源，ADR 0047）。
+- ``baseline.py``：基线数据集的显式导入（data-baseline 分发包，ADR 0047、ADR 0064）。
 - ``terminology.py``：术语清单（42 标签表 + 族名/转移类型闭值集，
   ADR 0044）。
 

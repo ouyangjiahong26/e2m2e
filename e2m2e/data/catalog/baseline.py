@@ -1,7 +1,8 @@
 """基线数据集显式导入（ADR 0036 数据集；ADR 0047 决策 4 出包）。
 
-基线分发包不再随 wheel 分发：数据集以 GitHub Release 资产（束文件
-zip）提供，调用方下载解压后经 :func:`import_baseline` 展开为逐成员的
+基线分发包不再随 wheel 分发：数据集 zip 上传公开资产项目
+``cislunarspace/e2m2e-assets`` 的 ``data-baseline`` 包（ADR 0064），调用方
+下载解压后经 :func:`import_baseline` 展开为逐成员的
 v2 轨道记录（束 id 即 ``family_id``，成员 ``record_id`` 确定性命名）
 写入自己显式创建的库。束是 v1 传输格式，结构化读取，不经 v2 校验。
 """
@@ -27,7 +28,7 @@ BASELINE_TAG = "baseline"
 def import_baseline(store: CatalogStore, source_dir: Traversable) -> int:
     """把基线分发包目录展开为成员记录写入库，返回实际写入的记录数。
 
-    ``source_dir`` 必填：Release 资产解压后的束目录（JSON + NPZ），
+    ``source_dir`` 必填：基线包解压后的束目录（JSON + NPZ），
     不再有包内默认源（ADR 0047）。逐束对位 ``family_id``：库中已有
     该族且基线版本一致时跳过（用户对基线成员的删除得到尊重）；版本
     不一致时先删该族旧成员再全量展开（成员数变化不留陈旧尾巴）。
@@ -36,8 +37,9 @@ def import_baseline(store: CatalogStore, source_dir: Traversable) -> int:
     """
     if not source_dir.is_dir():
         raise FileNotFoundError(
-            f"基线源目录不存在：{source_dir!s}；请从 GitHub Release 下载基线"
-            "数据集资产并解压后传入（ADR 0047）"
+            f"基线源目录不存在：{source_dir!s}。请从公开资产项目"
+            "cislunarspace/e2m2e-assets 的 data-baseline 包下载基线数据集"
+            "并解压后传入（ADR 0047、ADR 0064）"
         )
     imported = 0
     for item in source_dir.iterdir():
