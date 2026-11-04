@@ -6,6 +6,9 @@
 
 ## [Unreleased]
 
+### FEAT
+- **编队距离观测的设计期 CRLB 分析**：新增 `e2m2e.algorithm.proximity.crlb`，提供 `formation_crlb` 与 `FormationCrlbResult`。输入两条六维轨迹、一个标量星间距离噪声与十二维联合初始协方差，按分块对角状态转移矩阵预测并以 Joseph 形式更新，逐历元输出两星相对位置与速度的 1σ 下界、联合协方差与条件数。结果以 `kind="design-time-crlb"` 明确标注为设计期可达精度，不建测站、不做观测方程与偏导的估计器更新、不输出形式协方差，站保 `NavigationErrorModel` 语义不变。长弧信息形式条件数可达 1e19，本实现以协方差形式规避直接求逆失败。测试用匀速直线算例与信息形式逐历元递推独立对照，并在 2:1 DRO 邻域做短弧烟雾验证。(#844)
+
 ## [5.9.12] - 2026-11-04
 
 ### BREAKING
