@@ -21,6 +21,7 @@ use e2m2e_da::{
 use parking_lot::Mutex;
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
+use pyo3::types::{PyDict, PyList};
 
 /// 把 [`DaceError`] 翻译为 Python ``RuntimeError``（运算期错误统一出口）。
 fn da_err(e: DaceError) -> PyErr {
@@ -638,5 +639,310 @@ pub fn propagate_cr3bp_da_py(
     dict.set_item("states", result.states)?;
     dict.set_item("flows", flows)?;
     dict.set_item("n_steps", result.n_steps)?;
+    Ok(dict.into())
+}
+
+/// 由 Python 可见的制图参数构造地心命运 DA 配置。
+#[allow(clippy::too_many_arguments)]
+fn fate_da_config(
+    earth_gm: f64,
+    moon_gm: f64,
+    moon_elements: Vec<f64>,
+    sun_gm: f64,
+    sun_elements: Option<Vec<f64>>,
+    earth_radius_km: f64,
+    moon_radius_km: f64,
+    hill_earth_km: f64,
+    hill_moon_km: f64,
+    span_s: f64,
+) -> PyResult<e2m2e_dyn::fate_da::FateDaConfig> {
+    let map = super::three_body::fate_map_config(
+        earth_gm,
+        moon_gm,
+        moon_elements,
+        sun_gm,
+        sun_elements,
+        earth_radius_km,
+        moon_radius_km,
+        hill_earth_km,
+        hill_moon_km,
+        span_s,
+        false,
+        2,
+    )?;
+    Ok(e2m2e_dyn::fate_da::FateDaConfig::from(&map))
+}
+
+/// 把 DA 流错误翻译为 Python 异常（Context → ValueError，Runtime → RuntimeError）。
+fn fate_da_err(prefix: &str, e: e2m2e_dyn::polynomial_flow::DaFlowError) -> PyErr {
+    use e2m2e_dyn::polynomial_flow::DaFlowError;
+    match e {
+        DaFlowError::Context(msg) => PyValueError::new_err(msg),
+        DaFlowError::Runtime(msg) => PyRuntimeError::new_err(format!("{prefix}: {msg}")),
+    }
+}
+
+/// 单个判据包围转成 Python dict（lo、hi、status）。
+fn criterion_to_py(
+    py: Python<'_>,
+    bound: e2m2e_dyn::fate_da::CriterionBound,
+) -> PyResult<PyObject> {
+    let dict = PyDict::new(py);
+    dict.set_item("lo", bound.lo)?;
+    dict.set_item("hi", bound.hi)?;
+    dict.set_item("status", bound.status.as_str())?;
+    Ok(dict.into())
+}
+
+/// 校验并解析格半宽（6 维，有限非负）。
+fn parse_half_widths(cell_half_widths: Option<Vec<f64>>) -> PyResult<Option<[f64; 6]>> {
+    match cell_half_widths {
+        None => Ok(None),
+        Some(values) => {
+            if values.len() != 6 {
+                return Err(PyValueError::new_err(format!(
+                    "cell_half_widths must have length 6, got {}",
+                    values.len()
+                )));
+            }
+            if !values.iter().all(|h| h.is_finite() && *h >= 0.0) {
+                return Err(PyValueError::new_err(
+                    "cell_half_widths components must be finite non-negative values",
+                ));
+            }
+            let mut widths = [0.0_f64; 6];
+            widths.copy_from_slice(&values);
+            Ok(Some(widths))
+        }
+    }
+}
+
+/// Python 接口：地心 EM/EMS 命运的 DA 多项式流传播（issue #826；ADR 0059）。
+///
+/// 以格心初值的六分量偏差为 DA 变量，固定步长 RK4 在 DA 算术下积分
+/// 状态、切向量与 MEGNO 累加量；各求值时刻返回状态、MEGNO 瞬时值与
+/// 均值多项式，可经 ``Da.eval`` 或 ``CompiledDa`` 在格内任意偏差处求值。
+///
+/// # 参数
+/// - 前十个参数与 ``propagate_geocentric_fate_map_py`` 的制图配置同名同义，
+///   但 ``stop_on_terminal``、``n_out`` 与 ``hill_moon_km`` 不适用：DA 流总
+///   积分满窗，也不输出月 Hill 进入计数。
+/// - ``t_eval``：求值时刻序列，严格递增且落在 ``[0, span_s]``。
+/// - ``initial_state``：格心 6 维地心惯性系初态（km / km/s）。
+/// - ``order``：截断阶，取 1..=当前 DA 上下文阶数。
+/// - ``step``：RK4 步长模长（s），正有限值。
+/// - ``cell_half_widths``：可选格半宽 6 维；给定时额外返回逐求值时刻的
+///   判据保守包围。
+///
+/// # 返回
+/// Python dict：``{"times", "states", "flows", "megno", "megno_mean",
+/// "n_steps", "cell"}``；``cell`` 为 None 或逐时刻
+/// ``{"reentry": {"lo", "hi", "status"}, "impact": ..., "escape": ...}``。
+///
+/// # 错误
+/// 前置条件/参数错误抛 ``ValueError``；传播期 DA 运算失败抛
+/// ``RuntimeError``。
+#[pyfunction]
+#[pyo3(signature = (earth_gm, moon_gm, moon_elements, sun_gm, sun_elements, earth_radius_km, moon_radius_km, hill_earth_km, hill_moon_km, span_s, t_eval, initial_state, order, step, cell_half_widths = None))]
+#[allow(clippy::too_many_arguments)]
+pub fn propagate_geocentric_fate_da_py(
+    earth_gm: f64,
+    moon_gm: f64,
+    moon_elements: Vec<f64>,
+    sun_gm: f64,
+    sun_elements: Option<Vec<f64>>,
+    earth_radius_km: f64,
+    moon_radius_km: f64,
+    hill_earth_km: f64,
+    hill_moon_km: f64,
+    span_s: f64,
+    t_eval: Vec<f64>,
+    initial_state: Vec<f64>,
+    order: u32,
+    step: f64,
+    cell_half_widths: Option<Vec<f64>>,
+    py: Python<'_>,
+) -> PyResult<PyObject> {
+    use e2m2e_dyn::fate_da::{fate_da_cell_bounds, propagate_geocentric_fate_da};
+
+    if initial_state.len() != 6 {
+        return Err(PyValueError::new_err(format!(
+            "initial_state must have length 6, got {}",
+            initial_state.len()
+        )));
+    }
+    let config = fate_da_config(
+        earth_gm,
+        moon_gm,
+        moon_elements,
+        sun_gm,
+        sun_elements,
+        earth_radius_km,
+        moon_radius_km,
+        hill_earth_km,
+        hill_moon_km,
+        span_s,
+    )?;
+    let half_widths = parse_half_widths(cell_half_widths)?;
+    let mut state0 = [0.0_f64; 6];
+    state0.copy_from_slice(&initial_state);
+
+    let (result, cell) = py
+        .allow_threads(|| {
+            let result = propagate_geocentric_fate_da(&config, &t_eval, &state0, order, step)?;
+            let cell = match half_widths {
+                Some(widths) => Some(fate_da_cell_bounds(
+                    &config,
+                    &result.times,
+                    &result.flows,
+                    &widths,
+                    order,
+                )?),
+                None => None,
+            };
+            Ok::<_, e2m2e_dyn::polynomial_flow::DaFlowError>((result, cell))
+        })
+        .map_err(|e| fate_da_err("geocentric fate DA propagation failed", e))?;
+
+    let flows: Vec<Vec<Da>> = result
+        .flows
+        .into_iter()
+        .map(|row| row.into_iter().map(Da::from_core).collect())
+        .collect();
+    let megno: Vec<Da> = result.megno.into_iter().map(Da::from_core).collect();
+    let megno_mean: Vec<Da> = result.megno_mean.into_iter().map(Da::from_core).collect();
+
+    let cell_py = match cell {
+        None => py.None(),
+        Some(samples) => {
+            let list = PyList::empty(py);
+            for sample in samples {
+                let dict = PyDict::new(py);
+                dict.set_item("reentry", criterion_to_py(py, sample.reentry)?)?;
+                dict.set_item("impact", criterion_to_py(py, sample.impact)?)?;
+                dict.set_item("escape", criterion_to_py(py, sample.escape)?)?;
+                list.append(dict)?;
+            }
+            list.into()
+        }
+    };
+
+    let dict = PyDict::new(py);
+    dict.set_item("times", result.times)?;
+    dict.set_item("states", result.states)?;
+    dict.set_item("flows", flows)?;
+    dict.set_item("megno", megno)?;
+    dict.set_item("megno_mean", megno_mean)?;
+    dict.set_item("n_steps", result.n_steps)?;
+    dict.set_item("cell", cell_py)?;
+    Ok(dict.into())
+}
+
+/// Python 接口：在给定初值偏差处求值地心命运 DA 多项式流（issue #826）。
+///
+/// 判据按相邻求值时刻的判据函数符号变化判定穿越，时刻按线性插值给出，
+/// 与 ``propagate_geocentric_fate_map_py`` 的事件口径一致；终端码取最早
+/// 穿越步的优先序事件（0 再入、1 撞月、2 逃逸）。
+///
+/// # 参数
+/// - 前九个参数为制图配置（同 ``propagate_geocentric_fate_map_py``；其中
+///   ``hill_moon_km`` 不参与 DA 路径的判据）。
+/// - ``times`` / ``flows`` / ``megno`` / ``megno_mean``：DA 流传播的返回项。
+/// - ``deviation``：格内初值偏差 6 维（km / km/s）。
+///
+/// # 返回
+/// Python dict：``{"states", "megno", "megno_mean", "reentry",
+/// "t_reentry_s", "impact", "t_impact_s", "escaped", "t_escape_s",
+/// "terminal", "t_terminal_s"}``；未触发的时刻字段为 None。
+///
+/// # 错误
+/// 参数或长度错误抛 ``ValueError``；DA 求值失败或跨代次对象混用抛
+/// ``RuntimeError``。
+#[pyfunction]
+#[pyo3(signature = (earth_gm, moon_gm, moon_elements, sun_gm, sun_elements, earth_radius_km, moon_radius_km, hill_earth_km, hill_moon_km, times, flows, megno, megno_mean, deviation))]
+#[allow(clippy::too_many_arguments)]
+pub fn evaluate_geocentric_fate_da_py(
+    earth_gm: f64,
+    moon_gm: f64,
+    moon_elements: Vec<f64>,
+    sun_gm: f64,
+    sun_elements: Option<Vec<f64>>,
+    earth_radius_km: f64,
+    moon_radius_km: f64,
+    hill_earth_km: f64,
+    hill_moon_km: f64,
+    times: Vec<f64>,
+    flows: Vec<Vec<Py<Da>>>,
+    megno: Vec<Py<Da>>,
+    megno_mean: Vec<Py<Da>>,
+    deviation: Vec<f64>,
+    py: Python<'_>,
+) -> PyResult<PyObject> {
+    use e2m2e_dyn::fate_da::evaluate_fate_da;
+
+    if deviation.len() != 6 {
+        return Err(PyValueError::new_err(format!(
+            "deviation must have length 6, got {}",
+            deviation.len()
+        )));
+    }
+    let config = fate_da_config(
+        earth_gm,
+        moon_gm,
+        moon_elements,
+        sun_gm,
+        sun_elements,
+        earth_radius_km,
+        moon_radius_km,
+        hill_earth_km,
+        hill_moon_km,
+        // 求值不积分，跨度不参与；用 0 明确表示未使用。
+        0.0,
+    )?;
+    let mut deviation_arr = [0.0_f64; 6];
+    deviation_arr.copy_from_slice(&deviation);
+
+    let flow_cores: Vec<Vec<DaCore>> = flows
+        .iter()
+        .map(|row| {
+            row.iter()
+                .map(|poly| poly.borrow(py).inner.clone())
+                .collect()
+        })
+        .collect();
+    let megno_cores: Vec<DaCore> = megno
+        .iter()
+        .map(|poly| poly.borrow(py).inner.clone())
+        .collect();
+    let megno_mean_cores: Vec<DaCore> = megno_mean
+        .iter()
+        .map(|poly| poly.borrow(py).inner.clone())
+        .collect();
+
+    let verdict = py
+        .allow_threads(|| {
+            evaluate_fate_da(
+                &config,
+                &times,
+                &flow_cores,
+                &megno_cores,
+                &megno_mean_cores,
+                &deviation_arr,
+            )
+        })
+        .map_err(|e| fate_da_err("geocentric fate DA evaluation failed", e))?;
+
+    let dict = PyDict::new(py);
+    dict.set_item("states", verdict.states)?;
+    dict.set_item("megno", verdict.megno)?;
+    dict.set_item("megno_mean", verdict.megno_mean)?;
+    dict.set_item("reentry", verdict.reentry)?;
+    dict.set_item("t_reentry_s", verdict.t_reentry_s)?;
+    dict.set_item("impact", verdict.impact)?;
+    dict.set_item("t_impact_s", verdict.t_impact_s)?;
+    dict.set_item("escaped", verdict.escaped)?;
+    dict.set_item("t_escape_s", verdict.t_escape_s)?;
+    dict.set_item("terminal", verdict.terminal)?;
+    dict.set_item("t_terminal_s", verdict.t_terminal_s)?;
     Ok(dict.into())
 }

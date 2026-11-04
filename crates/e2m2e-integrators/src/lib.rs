@@ -130,6 +130,11 @@ const fn parse_abi_version(s: &str) -> u32 {
 /// - **v31**：新增间接低推力状态协态传播、CR3BP 特化与末端雅可比输出。
 /// - **v32**：``propagate_cr3bp_da_py`` 增可选关键字参数 ``thrust``（会合系
 ///   段常值连续推力加速度，缺省零向量，issue #831）。
+/// - **v33**：新增 ``propagate_geocentric_fate_da_py`` 与
+///   ``evaluate_geocentric_fate_da_py``（地心 EM/EMS 命运的 DA 多项式流
+///   与格内命运求值，issue #826）。
+/// - **v34**：新增 ``_build_profile_py``（扩展构建档位自报，供标定脚本
+///   记录数据来源，issue #826）。
 ///
 /// 1→3 跳号实为 1→2→3 两次单步 bump，分别在上述两 commit；不存在跳过的
 /// 中间版本。ADR 0018 记录的 ∂a/∂v 雅可比接口扩是 Rust 内部签名变更，未 bump。
@@ -139,6 +144,16 @@ const RUST_PY_ABI: u32 = parse_abi_version(include_str!("../abi-version.txt"));
 #[pyfunction]
 fn _py_abi_version() -> u32 {
     RUST_PY_ABI
+}
+
+/// 返回扩展的构建档位（``debug`` 或 ``release``），供标定脚本记录数据来源。
+#[pyfunction]
+fn _build_profile_py() -> &'static str {
+    if cfg!(debug_assertions) {
+        "debug"
+    } else {
+        "release"
+    }
 }
 
 /// 占位函数，用于验证 FFI 路径端到端通畅。
@@ -172,6 +187,7 @@ pub(crate) fn propagate_error_to_pyerr(
 #[pymodule]
 fn _integrators(m: &Bound<PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(_py_abi_version, m)?)?;
+    m.add_function(wrap_pyfunction!(_build_profile_py, m)?)?;
     m.add_function(wrap_pyfunction!(hello_integrators, m)?)?;
     m.add_function(wrap_pyfunction!(normal_form::project_hamiltonian_qf_py, m)?)?;
     m.add_function(wrap_pyfunction!(
@@ -487,6 +503,14 @@ fn _integrators(m: &Bound<PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(bindings::da::da_vector_invert_py, m)?)?;
     m.add_function(wrap_pyfunction!(bindings::da::da_ads_split, m)?)?;
     m.add_function(wrap_pyfunction!(bindings::da::propagate_cr3bp_da_py, m)?)?;
+    m.add_function(wrap_pyfunction!(
+        bindings::da::propagate_geocentric_fate_da_py,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(
+        bindings::da::evaluate_geocentric_fate_da_py,
+        m
+    )?)?;
     m.add_class::<bindings::da::Da>()?;
     m.add_class::<bindings::da::CompiledDa>()?;
     m.add_class::<bindings::da::AdsLeaf>()?;

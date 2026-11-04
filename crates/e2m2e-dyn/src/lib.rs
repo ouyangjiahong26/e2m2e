@@ -6,6 +6,7 @@
 //! PyO3 绑定仍在 e2m2e-integrators，Python 符号面与 ABI 不变。
 
 pub mod cartography;
+pub mod fate_da;
 pub mod low_energy_patch;
 pub mod manifold;
 pub mod megno;
