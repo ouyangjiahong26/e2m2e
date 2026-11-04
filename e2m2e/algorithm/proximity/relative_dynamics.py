@@ -410,6 +410,51 @@ class RelativeDynamics:
     # LVLH 系相对状态转换
     # ------------------------------------------------------------------
 
+    def lvlh_rotation(
+        self,
+        t: float,
+        reference: LVLHReference = LVLHReference.BARYCENTER,
+    ) -> np.ndarray:
+        """返回 t 时刻的 LVLH 旋转矩阵 R，列为径向、切向与法向基矢。
+
+        R 的列同 :func:`lvlh_basis` 的约定（``[r̂, V̂, ĥ]``），参考体只
+        决定三根轴的方向。位置由 LVLH 转到会合系用 ``R @ rho_lvlh``，
+        反向用 ``Rᵀ @ rho_syn``。速度变换还须叠加 Ṙ 项。
+
+        Args:
+            t: 参考历元
+            reference: LVLH 参考体，默认双质心
+
+        Returns:
+            旋转矩阵，形状 ``(3, 3)``
+
+        Raises:
+            ValueError: 参考体取值无效、参考体位置无法确定，或目标状态相对参考体退化
+        """
+        target_state = self.target.state_at(t)
+        body_position = self._reference_body_position(reference)
+        return lvlh_basis(target_state[:3] - body_position, target_state[3:])
+
+    def _reference_body_position(self, reference: LVLHReference) -> np.ndarray:
+        """返回参考体在会合系中的位置。"""
+        # 星历系统没有 mu，默认双质心路径不访问它。
+        mu = (
+            None
+            if reference is LVLHReference.BARYCENTER
+            else getattr(self.dynamics.system, "mu", None)
+        )
+        return reference_body_position(reference, mu)
+
+    def _lvlh_rotation_rate(self, t: float, reference: LVLHReference) -> np.ndarray:
+        """用中心差分近似 Ṙ（步长 1e-5，与 Axes.rotation_and_rate 一致）。"""
+        body_position = self._reference_body_position(reference)
+        dt = 1e-5
+        state_plus = self.target.state_at(t + dt)
+        state_minus = self.target.state_at(t - dt)
+        R_plus = lvlh_basis(state_plus[:3] - body_position, state_plus[3:])
+        R_minus = lvlh_basis(state_minus[:3] - body_position, state_minus[3:])
+        return (R_plus - R_minus) / (2.0 * dt)
+
     def to_lvlh(
         self,
         rho_syn: npt.ArrayLike,
@@ -454,22 +499,8 @@ class RelativeDynamics:
         dr_syn = rho_syn[:3]
         dv_syn = rho_syn[3:]
 
-        target_state = self.target.state_at(t)
-        # 星历系统没有 mu，默认双质心路径不访问它。
-        mu = (
-            None
-            if reference is LVLHReference.BARYCENTER
-            else getattr(self.dynamics.system, "mu", None)
-        )
-        body_position = reference_body_position(reference, mu)
-        R = lvlh_basis(target_state[:3] - body_position, target_state[3:])
-
-        dt = 1e-5
-        state_plus = self.target.state_at(t + dt)
-        state_minus = self.target.state_at(t - dt)
-        R_plus = lvlh_basis(state_plus[:3] - body_position, state_plus[3:])
-        R_minus = lvlh_basis(state_minus[:3] - body_position, state_minus[3:])
-        R_dot = (R_plus - R_minus) / (2.0 * dt)
+        R = self.lvlh_rotation(t, reference)
+        R_dot = self._lvlh_rotation_rate(t, reference)
 
         rho_lvlh = R.T @ dr_syn
         rho_dot_lvlh = R.T @ dv_syn + R_dot.T @ dr_syn
@@ -506,22 +537,8 @@ class RelativeDynamics:
         rho_lvlh = np.asarray(rho_lvlh, dtype=float)
         rho_dot_lvlh = np.asarray(rho_dot_lvlh, dtype=float)
 
-        target_state = self.target.state_at(t)
-        # 星历系统没有 mu，默认双质心路径不访问它。
-        mu = (
-            None
-            if reference is LVLHReference.BARYCENTER
-            else getattr(self.dynamics.system, "mu", None)
-        )
-        body_position = reference_body_position(reference, mu)
-        R = lvlh_basis(target_state[:3] - body_position, target_state[3:])
-
-        dt = 1e-5
-        state_plus = self.target.state_at(t + dt)
-        state_minus = self.target.state_at(t - dt)
-        R_plus = lvlh_basis(state_plus[:3] - body_position, state_plus[3:])
-        R_minus = lvlh_basis(state_minus[:3] - body_position, state_minus[3:])
-        R_dot = (R_plus - R_minus) / (2.0 * dt)
+        R = self.lvlh_rotation(t, reference)
+        R_dot = self._lvlh_rotation_rate(t, reference)
 
         dr_syn = R @ rho_lvlh
         dv_syn = R @ rho_dot_lvlh + R_dot @ rho_lvlh
