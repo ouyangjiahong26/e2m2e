@@ -8,6 +8,7 @@
 
 ### FEAT
 - **编队距离观测的设计期 CRLB 分析**：新增 `e2m2e.algorithm.proximity.crlb`，提供 `formation_crlb` 与 `FormationCrlbResult`。输入两条六维轨迹、一个标量星间距离噪声与十二维联合初始协方差，按分块对角状态转移矩阵预测并以 Joseph 形式更新，逐历元输出两星相对位置与速度的 1σ 下界、联合协方差与条件数。结果以 `kind="design-time-crlb"` 明确标注为设计期可达精度，不建测站、不做观测方程与偏导的估计器更新、不输出形式协方差，站保 `NavigationErrorModel` 语义不变。长弧信息形式条件数可达 1e19，本实现以协方差形式规避直接求逆失败。测试用匀速直线算例与信息形式逐历元递推独立对照，并在 2:1 DRO 邻域做短弧烟雾验证。(#844)
+- **近距相对运动的多脉冲两点边值编排与两类参考几何**：新增 `e2m2e/algorithm/proximity/multi_impulse.py`。`multi_impulse_relative` 给定会合系相对位置节点与时刻，逐段用相对 STM 解两点边值求段初速度，节点处拼接脉冲并累计燃耗，返回各节点脉冲、总脉冲与分段轨迹重建（`MultiImpulseSolution.trajectory` 与 `state_at`）。首末停泊脉冲是否计入总脉冲由 `include_endpoint_impulses` 显式控制，`maneuvers` 始终列出全部节点脉冲。新增 `circular_reference_nodes`（LVLH 空间圆，法向量、圆心、半径参数化）与 `safe_transfer_reference_nodes`（论文式(14)(15) 的长度线性插值加罗德里格旋转两点安全转移曲线），参考体默认月球。`RelativeDynamics` 抽出公共的 `lvlh_rotation` 并复用到 `to_lvlh` 与 `from_lvlh`。论文 4.2 节算例在仓库 2:1 DRO 上复现：4 个中间变轨点、2 d 总脉冲约 0.103 m/s，燃耗最小值约 0.046 m/s，论文报告 0.097 与 0.046。(#833)
 
 ## [5.9.12] - 2026-11-04
 
