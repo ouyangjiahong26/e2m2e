@@ -39,7 +39,7 @@ e2m2e（Earth to Moon, Moon to Earth）是地月空间算法工具集，覆盖 C
      title = {e2m2e: Earth to Moon, Moon to Earth Transfer Orbit Design Library},
      author = {ouyangjiahong},
      email = {ouyangjiahong22@nudt.edu.cn},
-     url = {https://github.com/cislunarspace/CODE-core},
+     url = {https://jihulab.com/cislunarspace/e2m2e},
      version = {5.9.11},
      year = {2026},
    }
@@ -49,7 +49,7 @@ e2m2e（Earth to Moon, Moon to Earth）是地月空间算法工具集，覆盖 C
 
 e2m2e 以 `Apache-2.0 <https://www.apache.org/licenses/LICENSE-2.0>`_ 发布。
 二进制发行版静态链接的第三方组件见仓库 `NOTICE
-<https://github.com/cislunarspace/CODE-core/blob/main/NOTICE>`_：
+<https://jihulab.com/cislunarspace/e2m2e/-/blob/master/NOTICE>`_：
 
 - CSPICE Toolkit，NASA JPL／NAIF 开发并提供。
 - Lambert 求解器，移植自 Fortran-Astrodynamics-Toolkit（BSD-3-Clause）。

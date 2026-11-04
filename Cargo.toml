@@ -15,8 +15,8 @@ members = [
 version = "5.9.11"
 edition = "2021"
 license = "Apache-2.0"
-homepage = "https://github.com/cislunarspace/CODE-core"
-repository = "https://github.com/cislunarspace/CODE-core"
+homepage = "https://jihulab.com/cislunarspace/e2m2e"
+repository = "https://jihulab.com/cislunarspace/e2m2e"
 
 [workspace.dependencies]
 # extension-module 不在此处硬编码：该 feature 使 Linux 上所有构建目标
@@ -26,12 +26,12 @@ repository = "https://github.com/cislunarspace/CODE-core"
 pyo3 = { version = "0.24", features = ["abi3-py310"] }
 # cspice 绑定来自本组织独立维护的 hard fork（上游 jacob-pro 失修三年；
 # 含 aarch64 E0606 修复与 LP64 SpiceInt 修复，见 ADR 0057）。三平台 CI 与
-# aarch64 交叉检查：https://github.com/cislunarspace/cspice-rs
-cspice-rs = { git = "https://github.com/cislunarspace/cspice-rs", tag = "v0.1.1" }
-# CSPICE 一律经 scripts/download_cspice.py 提供（CSPICE_DIR，GitHub cspice-v1 release
-# 预编译包）。不启用 cspice-rs-sys 的 downloadcspice feature：无 CSPICE_DIR 时构建直接
+# aarch64 交叉检查：https://jihulab.com/cislunarspace/cspice-rs
+cspice-rs = { git = "https://jihulab.com/cislunarspace/cspice-rs", tag = "v0.1.1" }
+# CSPICE 一律经 scripts/download_cspice.py 提供（CSPICE_DIR，Jihulab 包仓库
+# cspice/v1 预编译包）。不启用 cspice-rs-sys 的 downloadcspice feature：无 CSPICE_DIR 时构建直接
 # 报错并提示设 CSPICE_DIR，而非静默走 NAIF 官网源码下载（国内常不可达、构建超时）。
-cspice-rs-sys = { git = "https://github.com/cislunarspace/cspice-rs", tag = "v0.1.1" }
+cspice-rs-sys = { git = "https://jihulab.com/cislunarspace/cspice-rs", tag = "v0.1.1" }
 # 多重打靶段积分并行（段间相互独立，rayon par_iter 线性加速）
 rayon = "1.10"
 # 转移网格搜索进度回调：Rust worker 跨线程发送完成信号给 FFI drainer 线程，

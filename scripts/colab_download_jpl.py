@@ -1,8 +1,9 @@
 # 在 Google Colab 中运行的下载脚本：从 NAIF（JPL）官网下载 SPICE 内核全集。
 #
-# 用途：e2m2e 运行期依赖的 SPICE 内核（星历/闰秒/常数/方向/帧）在项目
-# kernels-v1 release 里有一份（GitHub 可达），本脚本提供 NAIF 官方源的一份
-# 原始数据（国内网络不可达，Colab 可达），供离线部署/对比/更新使用。
+# 用途：e2m2e 运行期依赖的 SPICE 内核（星历/闰秒/常数/方向/帧）在公开资产
+# 项目 e2m2e-assets 的 kernels/v1 包里有一份（匿名走 API 路径，由
+# download_kernels.py 分发），本脚本提供 NAIF 官方源的一份原始数据（国内
+# 网络不可达，Colab 可达），供离线部署/对比/更新使用。
 # 文件存到 Google Drive，再从 Drive 取回本地。
 #
 # 映射关系（NAIF 源 → 项目 kernels/ 用名）：

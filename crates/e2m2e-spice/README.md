@@ -9,7 +9,7 @@ SPICE 能力 crate，维护 native 与 cspice vendor 两条栈的分工。e2m2e 
 |---|---|---|
 | native（生产路径，纯 Rust，零 CSPICE FFI） | `native_spk`（ADR 0051，DAF/SPK Type 2 星历读取与求值，无条件编译） | 星历状态查询的运行时后端 |
 | native（生产路径，纯 Rust） | `native_frame` / `native_time`（ADR 0056，BPC 二进制与 FK/文本 PCK 帧旋转、LSK 时间系统） | 帧旋转与时间转换的运行时后端 |
-| cspice vendor（对拍 oracle） | `spice_ffi.rs`，经 [cislunarspace/cspice-rs](https://github.com/cislunarspace/cspice-rs) git 依赖（ADR 0057） | `#[doc(hidden)] ffi_oracle` 供 native 栈对拍测试；`spice_ffi::spkezr` / `pxform` 生产路径内部直调 native 后端 |
+| cspice vendor（对拍 oracle） | `spice_ffi.rs`，经 [cislunarspace/cspice-rs](https://jihulab.com/cislunarspace/cspice-rs) git 依赖（ADR 0057） | `#[doc(hidden)] ffi_oracle` 供 native 栈对拍测试；`spice_ffi::spkezr` / `pxform` 生产路径内部直调 native 后端 |
 
 `ephem_cache` 在积分前把天体状态与帧旋转矩阵在均匀网格上预采样、建三次样条
 装入进程级缓存，此后力模型每步查表、不再跨 FFI；`spk_accel` 在 SPK 链上
@@ -29,5 +29,5 @@ SPICE 能力 crate，维护 native 与 cspice vendor 两条栈的分工。e2m2e 
 - `native_frame` / `native_time` / `spice_ffi` / `spk_accel` / `ephem_cache`
   门控在 `spice` feature（默认开启）。
 
-构建 CSPICE 来自 GitHub Release `cspice-v1` 预编译包（`CSPICE_DIR`，由
+构建 CSPICE 来自公开资产项目包仓库的 `cspice/v1` 预编译包（`CSPICE_DIR`，由
 `scripts/download_cspice.py` 提供），不启用 cspice-rs 的官网下载路径（ADR 0057）。

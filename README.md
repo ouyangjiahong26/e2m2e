@@ -5,10 +5,9 @@
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0)
 [![Python Version](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![PyPI](https://img.shields.io/pypi/v/e2m2e)](https://pypi.org/project/e2m2e/)
-[![CI](https://github.com/cislunarspace/CODE-core/actions/workflows/ci.yml/badge.svg)](https://github.com/cislunarspace/CODE-core/actions/workflows/ci.yml)
-[![GitHub stars](https://img.shields.io/github/stars/cislunarspace/CODE-core.svg)](https://github.com/cislunarspace/CODE-core/stargazers)
+[![CI](https://jihulab.com/cislunarspace/e2m2e/badges/master/pipeline.svg)](https://jihulab.com/cislunarspace/e2m2e/-/pipelines)
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
-[![Docs](https://img.shields.io/badge/docs-在线文档-blue)](https://cislunarspace.github.io/CODE-core/)
+[![Docs](https://img.shields.io/badge/docs-在线文档-blue)](https://e2m2e-629edf.pages.jihulab.net)
 
 e2m2e 是地月空间算法工具集，覆盖 CR3BP 任务轨道与轨道族、星历传播、转移设计、轨道保持、时空坐标转换、轨道库和地月空间分区分析。数值密集路径由 Rust 与 PyO3 扩展 `e2m2e._integrators` 承担，Python 侧负责问题构造、算法编排和接口边界。
 
@@ -25,8 +24,8 @@ uv pip install e2m2e
 从源码开发：
 
 ```bash
-git clone https://github.com/cislunarspace/CODE-core.git
-cd CODE-core
+git clone https://jihulab.com/cislunarspace/e2m2e.git
+cd e2m2e
 make dev
 ```
 
@@ -43,7 +42,7 @@ make dev
   ```
 </details>
 
-SPICE 星历内核不随包分发，默认内核在 [GitHub Release](https://github.com/cislunarspace/CODE-core/releases/tag/kernels-v1) 的 `kernels-v1` 中。`make dev` 会自动下载到 `kernels/`。从 PyPI 安装时，从该 Release 下载所需内核文件到任意目录，再用 `SPICE_KERNEL_DIR` 指向该目录。纯 CR3BP 的族生成与分区分析不需要内核，涉及星历的设计、传播与坐标转换需要。
+SPICE 星历内核不随包分发，默认内核在公开资产项目 [cislunarspace/e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) 的 `kernels/v1` 包中，匿名下载走 API 路径，包仓库的网页入口 `/-/packages` 须登录。`make dev` 会自动下载到 `kernels/`。从 PyPI 安装时，从该包仓库下载所需内核文件到任意目录，再用 `SPICE_KERNEL_DIR` 指向该目录。纯 CR3BP 的族生成与分区分析不需要内核，涉及星历的设计、传播与坐标转换需要。
 
 ## 快速开始
 
@@ -132,7 +131,7 @@ uv pip install "e2m2e[mcp]"
     "e2m2e": {
       "command": "/path/to/venv/bin/e2m2e",
       "args": ["mcp-serve"],
-      "cwd": "/path/to/CODE-core"
+      "cwd": "/path/to/e2m2e"
     }
   }
 }
@@ -144,7 +143,7 @@ uv pip install "e2m2e[mcp]"
 
 ## 文档
 
-在线文档包含教程、示例与 API 参考：<https://cislunarspace.github.io/CODE-core/>。教程走接口层暴露类，示例脚本走 `algorithm` 层细粒度 API。本地构建：
+在线文档包含教程、示例与 API 参考：<https://e2m2e-629edf.pages.jihulab.net>。教程走接口层暴露类，示例脚本走 `algorithm` 层细粒度 API。本地构建：
 
 ```bash
 uv pip install sphinx myst-parser sphinx-autoapi shibuya
@@ -166,7 +165,7 @@ make check   # 格式、lint、类型与架构门禁
 
 ## 贡献
 
-见 [CONTRIBUTING.md](CONTRIBUTING.md)。Issue 与 PR 的模板、标签、Project 流水线和正文写作约定都在那里。
+见 [CONTRIBUTING.md](CONTRIBUTING.md)。Issue 与 MR 的模板、标签、状态流水线和正文写作约定都在那里。
 
 ## 引用
 
@@ -177,7 +176,7 @@ make check   # 格式、lint、类型与架构门禁
   title = {e2m2e: Earth to Moon, Moon to Earth Transfer Orbit Design Library},
   author = {ouyangjiahong},
   email = {ouyangjiahong22@nudt.edu.cn},
-  url = {https://github.com/cislunarspace/CODE-core},
+  url = {https://jihulab.com/cislunarspace/e2m2e},
   version = {5.9.11},
   year = {2026},
 }

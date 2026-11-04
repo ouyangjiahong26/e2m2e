@@ -1,12 +1,5 @@
----
-name: Idea
-about: 记录尚未承诺实施、但具有行动可能的想法
-title: '[IDEA] '
-labels: [type/idea]
-assignees: ''
----
-
-<!-- 标题以 [IDEA] 开头（已预填），AI 生成的前面加 [AI Generated]；写一句中文结果句。 -->
+<!-- 标题以 [IDEA] 开头，AI 生成的前面加 [AI Generated]。写一句中文结果句。 -->
+<!-- 创建时手动打标签 type/idea。 -->
 <!-- 正文按 CONTRIBUTING.md 的正文写作约定写：完整叙述，细节不收折叠区，逐段回答下面的问题。 -->
 
 现状与机会（今天缺什么，谁会受益）：

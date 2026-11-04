@@ -1,6 +1,6 @@
 //! 微分代数（DACE 截断 Taylor 多项式）薄封装：上下文生命周期约定与 panic 边界。
 //!
-//! 上游是 [dace-rs](https://github.com/cislunarspace/dace-rs)（DACE 2.1 的纯 Rust
+//! 上游是 [dace-rs](https://jihulab.com/cislunarspace/dace-rs)（DACE 2.1 的纯 Rust
 //! 实现，crates.io 0.2.0），提供截断 Taylor 多项式算术、初等函数、映射求逆、
 //! 范数包围、编译求值与自动域分裂（ADS）驱动器。本 crate 不做算法，只固定
 //! Python 边界必须依赖的约定，经 `e2m2e._integrators` 的 `bindings::da` 暴露为

@@ -1,0 +1,140 @@
+# CI（Jihulab / GitLab CI）。作业面与原 GitHub Actions 对齐：
+# lint = cargo fmt/clippy + ruff + 三个结构门禁，typecheck = mypy，
+# rust-test-windows = cargo test --workspace 串行（Windows runner），
+# pages = Sphinx 零告警构建并部署 Jihulab Pages。
+# 命令集与 Makefile 的 check 目标保持一致，改动任一边时同步另一边。
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "master"
+
+stages: [lint, typecheck, test, deploy]
+
+default:
+  interruptible: true
+
+# Linux 侧共用的 Rust 装配：基础镜像取 Docker Hub 的 python:3.13-bookworm
+#（ghcr.io 在 runner 网络不可达），uv 经 pip 安装，Rust 按仓库
+# rust-toolchain.toml 钉住的 1.98.0 安装，bindgen 需要 libclang。
+.rust-setup: &rust-setup |
+  set -e
+  # 可选 apt 镜像：CI 变量 APT_MIRROR（如 mirrors.cloud.tencent.com）非空时
+  # 替换 debian 官方源，绕开 runner 网络对 deb.debian.org 的不可达。
+  if [ -n "${APT_MIRROR:-}" ] && [ -f /etc/apt/sources.list.d/debian.sources ]; then
+    sed -i "s|deb.debian.org|$APT_MIRROR|g" /etc/apt/sources.list.d/debian.sources
+  fi
+  apt-get update -qq
+  apt-get install -y -qq clang libclang-dev build-essential curl git > /dev/null
+  export CARGO_HOME="$CI_PROJECT_DIR/.cargo-home"
+  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+    | sh -s -- -y --profile minimal --default-toolchain 1.98.0 \
+        --component rustfmt --component clippy > /dev/null
+  export PATH="$CARGO_HOME/bin:$PATH"
+  export LIBCLANG_PATH="$(dirname "$(find /usr/lib -name 'libclang.so*' | head -1)")"
+  rustc --version
+
+lint:
+  stage: lint
+  tags: [local]
+  image: python:3.13-bookworm
+  cache:
+    key:
+      files: [Cargo.toml]
+      prefix: lint-v1
+    paths:
+      - .cargo-home/
+      - target/
+      - .cspice/
+  before_script:
+    - *rust-setup
+    - python3 -m pip install --quiet --disable-pip-version-check uv
+  script:
+    - cargo fmt --all -- --check
+    # 下载脚本只用标准库，资产项目公开匿名可下，导出 CSPICE_DIR 供 cargo 子进程。
+    - export CSPICE_DIR="$(python3 scripts/download_cspice.py --print-cspice-dir)"
+    - cargo clippy --workspace -- -D warnings
+    # --no-install-project：跳过 Rust 扩展构建，静态检查不需要它。
+    - uv sync --group dev --no-install-project
+    - uv run --no-sync ruff check .
+    - uv run --no-sync ruff format --check .
+    - uv run --no-sync python scripts/check_layer_imports.py
+    - uv run --no-sync python scripts/check_deleted_dir_refs.py
+    - uv run --no-sync python scripts/check_doc_quotes.py
+
+typecheck:
+  stage: typecheck
+  tags: [local]
+  image: python:3.13-bookworm
+  cache:
+    key: typecheck-v1
+    paths:
+      - .venv/
+  before_script:
+    - python3 -m pip install --quiet --disable-pip-version-check uv
+  script:
+    - uv sync --group dev --no-install-project
+    - uv run --no-sync python -m mypy e2m2e/ --ignore-missing-imports
+
+# Windows runner（组内 win-ci-vm）上的 Rust 工作区测试。平台相关的数值
+# 差异在 MR 阶段拦截（#816）。CSPICE 有进程级全局状态，--test-threads=1
+# 串行。测试 EXE 运行时加载 python313.dll，PATH 由 python_dll_dir.py 探测
+# （#495）。装配与 Makefile test-rust 的 Windows 分支同口径。
+rust-test-windows:
+  stage: test
+  tags: [windows]
+  timeout: 45m
+  variables:
+    LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
+    # 工具链与 cargo 缓存放进项目目录，随 GitLab cache 跨流水线复用。
+    RUSTUP_HOME: '$CI_PROJECT_DIR\.rustup-home'
+    CARGO_HOME: '$CI_PROJECT_DIR\.cargo-home'
+  cache:
+    key: rust-win-v1
+    paths:
+      - .rustup-home/
+      - .cargo-home/
+      - target/
+      - .cspice/
+      - kernels/
+  script:
+    - $env:PATH = "$env:CARGO_HOME\bin;$env:USERPROFILE\.cargo\bin;$env:PATH"
+    # shell runner 无预装 Python：固定目录 C:\Python313 静默安装（仅一次），
+    # 安装器 URL 由 CI 变量 PYTHON_INSTALLER_URL 覆盖（默认 python.org 官方源）。
+    - |
+      $pyDir = 'C:\Python313'
+      if (-not (Test-Path "$pyDir\python.exe")) {
+        $url = if ($env:PYTHON_INSTALLER_URL) { $env:PYTHON_INSTALLER_URL } else { 'https://www.python.org/ftp/python/3.13.2/python-3.13.2-amd64.exe' }
+        Write-Host "安装 Python：$url"
+        $exe = Join-Path $env:TEMP 'py-install.exe'
+        Invoke-WebRequest -Uri $url -OutFile $exe
+        Start-Process -Wait -FilePath $exe -ArgumentList '/quiet','InstallAllUsers=1',"TargetDir=$pyDir",'PrependPath=0','Include_test=0','Include_launcher=0'
+      }
+      $env:PATH = "$pyDir;$pyDir\Scripts;$env:PATH"
+    - python --version
+    - rustc --version
+    - $env:CSPICE_DIR = (python scripts/download_cspice.py --print-cspice-dir)
+    - python scripts/download_kernels.py
+    - $env:PYO3_PYTHON = (python -c "import sys; print(sys.executable)")
+    - Write-Host "PYO3_PYTHON=$env:PYO3_PYTHON"
+    - $dllDir = (python scripts/python_dll_dir.py)
+    - Write-Host "Python DLL 目录：$dllDir"
+    - $env:PATH = "$dllDir;$env:PATH"
+    - cargo test --workspace -- --test-threads=1
+
+# 在线文档（issue #651）：只装文档工具链，不安装 e2m2e 本体，构建机不需要
+# Rust 与 CSPICE。-W 维持零告警门禁。产物经 GitLab Pages 部署到
+# https://e2m2e-629edf.pages.jihulab.net。
+pages:
+  stage: deploy
+  tags: [local]
+  image: python:3.13-bookworm
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master"
+  script:
+    - python3 -m venv .venv
+    - .venv/bin/python -m pip install --quiet --disable-pip-version-check sphinx myst-parser sphinx-autoapi shibuya
+    - .venv/bin/python -m sphinx -W --keep-going -b html docs public
+  artifacts:
+    paths:
+      - public
