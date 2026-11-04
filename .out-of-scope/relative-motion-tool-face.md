@@ -1,6 +1,6 @@
 # 相对运动任务级工具面
 
-e2m2e 不把 `e2m2e.algorithm.proximity` 的相对运动能力封装成任务级工具。proximity 保持算法层能力，进程内调用方直接 import 使用，CLI、MCP、GUI sidecar 不设对应工具。
+e2m2e 不把 `e2m2e.algorithm.proximity` 的相对运动能力封装成任务级工具。proximity 保持算法层能力，进程内调用方直接 import 使用，CLI、MCP、GUI sidecar 不设对应工具。编队距离观测的设计期 CRLB 分析同属算法层，不设工具面。
 
 ## 为什么不在范围内
 
