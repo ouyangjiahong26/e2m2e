@@ -1,20 +1,28 @@
 安装
 ====
 
-从 PyPI 安装
-------------
+从内部包仓库安装
+----------------
 
-用 `uv <https://docs.astral.sh/uv/>`_ 安装：
+e2m2e 不向 PyPI 公开发布（ADR 0065）。wheel 托管在私有项目
+``cislunarspace/e2m2e`` 的 Python 包仓库，安装需要 Jihulab 访问令牌
+（个人访问令牌或部署令牌均可，用户名任意）。仓库里没有的依赖（numpy、scipy
+等）由该实例转发到公开 PyPI，不需要另配索引。
 
 .. code-block:: bash
 
+   export JIHULAB_TOKEN=<令牌>
+   export UV_INDEX_URL="https://token:${JIHULAB_TOKEN}@jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi/simple"
    uv pip install e2m2e
 
-CLI 随主包安装。MCP 服务端依赖在可选依赖组 ``mcp`` 里：
+``UV_INDEX_URL`` 对同一个 shell 里后续的安装命令都生效。CLI 随主包安装，MCP
+服务端依赖在可选依赖组 ``mcp`` 里：
 
 .. code-block:: bash
 
    uv pip install "e2m2e[mcp]"
+
+发版流程、平台矩阵与手工补发见 :doc:`release`。
 
 从源码开发
 ----------
@@ -63,7 +71,7 @@ SPICE 星历内核不随包分发。默认内核在公开资产项目 ``cislunar
 ``https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/kernels/v1/<文件名>``，
 包仓库的网页入口 ``/-/packages`` 须登录。从源码开发时，``make dev`` 会自动下载到仓库根
 ``kernels/``。
-从 PyPI 安装时，从该包仓库下载所需内核文件到任意目录，再用 ``SPICE_KERNEL_DIR``
+装发行版后，从该包仓库下载所需内核文件到任意目录，再用 ``SPICE_KERNEL_DIR``
 指向该目录。纯 CR3BP 的族生成与分区分析不需要内核，涉及星历的设计、传播与坐标
 转换需要。
 

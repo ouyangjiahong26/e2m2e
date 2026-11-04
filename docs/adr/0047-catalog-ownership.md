@@ -87,3 +87,7 @@ wheel 不再携带 `catalog_baseline/`。数据集以 GitHub Release 资产（�
 ## 修订（2026-11-03，ADR 0064）：分发资产迁入 e2m2e-assets 包仓库
 
 决策 4 的分发位置不再用 GitHub Release：基线 zip 与 SPICE 内核等分发资产迁入公开资产项目 `cislunarspace/e2m2e-assets` 的 generic 包仓库，匿名可下载。仓库内回归夹具、`make catalog-baseline` 与 `import_baseline` 显式导入不变。决策背景与取舍见 ADR 0064 决策 1。
+
+## 修订（2026-11-04，ADR 0065）：e2m2e 本体停止公开发行
+
+决策 4 只讲基线数据集的分发。本篇补充一条同口径的边界：e2m2e 本体不再向 PyPI 公开发布，改从项目级 PyPI 包仓库内部发行，只发 wheel。资产项目 `cislunarspace/e2m2e-assets` 继续公开，因为 calcephpy 直链依赖只能匿名解析，且资产内容不含本仓源码。背景与取舍见 ADR 0065。

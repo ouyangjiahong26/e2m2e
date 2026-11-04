@@ -27,3 +27,7 @@ Jihulab 平台的两个事实约束方案：generic 包仓库的文件列表 API
 - 在线文档站 URL 变更为 `https://e2m2e-629edf.pages.jihulab.net`，旧 GitHub Pages 地址失效。
 - 全新检出在无任何 Jihulab 凭据的环境即可 `uv sync --group dev --no-install-project`（wheel 匿名）与 `make setup`（资产匿名），可用性优于迁移前的私有 GitHub Release 状态。
 - 发版流程在 wheel 构建流水线补齐前是手工链路，接受这一临时成本换取平台切换一步到位。
+
+## 修订（2026-11-04，ADR 0065）：发版流水线与发布渠道
+
+决策 5 留待的 tag 触发的发版流水线已由 ADR 0065 补齐，同时不再向 PyPI 公开发布：wheel 经 GitLab CI 构建后上传到项目级 PyPI 包仓库，只发 linux x86_64 与 windows x86_64，不发 sdist，仓库许可证同期改为内部专有。后果节末条描述的临时手工链路随之结束。

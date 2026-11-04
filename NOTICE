@@ -1,6 +1,13 @@
 NOTICE
 ======
 
+e2m2e 本体按仓库根目录 LICENSE 的内部专有许可授权。本文件列出的第三方组件
+继续按其各自许可证授权，这些条款优先于本许可适用于相应组件。分发任何二进制
+发行版时须随附本文件。
+
+CSPICE Toolkit
+--------------
+
 e2m2e 的二进制发行版（wheel）静态链接了 CSPICE Toolkit。
 
 CSPICE Toolkit 由 NASA Jet Propulsion Laboratory (JPL) 的
@@ -21,3 +28,17 @@ All rights reserved.
 
 出处：https://github.com/jacobwilliams/Fortran-Astrodynamics-Toolkit
 完整许可证条文见 lambert.rs 文件头。
+
+ToolboxLS 水平集内核
+--------------------
+
+crates/e2m2e-levelset 派生自 Ian M. Mitchell（UBC）的 Toolbox of Level Set
+Methods 1.1，原项目以 ACM 非商业许可发布，条款全文见该 crate 的
+LICENSE-ToolboxLS：
+
+Copyright (c) 2004-2006, Ian M. Mitchell
+All rights reserved.
+
+出处：https://www.cs.ubc.ca/~mitchell/ToolboxLS/
+学术与研究用途免费，再分发必须保留原始版权与许可条款，商业产品不被允许。
+二进制发行版包含该 crate 编译的代码，须随附 LICENSE-ToolboxLS 副本。

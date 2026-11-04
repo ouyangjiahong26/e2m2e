@@ -79,3 +79,7 @@ e2m2e-integrators depends on e2m2e-levelset, so released wheels contain ACM
 non-commercial licensed code. Per e2m2e-levelset README's license section,
 future release notes must state this difference; commercial use requires
 contacting ToolboxLS's original author.
+
+## 修订（2026-11-04，ADR 0065）：workspace 许可证改为内部专有
+
+决策 1 中 e2m2e-hjb-dynamics 随 workspace 采用 Apache-2.0 的表述已过时。ADR 0065 把 workspace 许可证改为内部专有（`LicenseRef-Proprietary`），该 crate 继续随 workspace 继承，crate 归属、动力学与求解器的职责划分、ToolboxLS 的许可边界都不变。

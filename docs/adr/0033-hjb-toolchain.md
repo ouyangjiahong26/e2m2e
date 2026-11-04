@@ -183,3 +183,7 @@ here; this entry only guarantees engineering architecture doesn't block them.
    input is segment boundary times `(N+1,)`, uniform and non-uniform both accepted;
    `ThrustLevel` enum didn't migrate — level sets parameterize as a `levels` tuple
    per issue text or user-defined conventions (default 0/60/100%).
+
+## 修订（2026-11-04，ADR 0065）：e2m2e-hjb-dynamics 的许可证表述
+
+第 1 节把 e2m2e-hjb-dynamics 记为 Apache-2.0，该表述随 ADR 0065 失效：workspace 许可证已改为内部专有（`LicenseRef-Proprietary`），本 crate 随 workspace 继承。工具链结构、绑定面与许可边界（e2m2e-levelset 仍以 ToolboxLS 原始条款为准）不变。
