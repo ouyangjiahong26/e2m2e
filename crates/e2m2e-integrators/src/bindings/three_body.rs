@@ -437,6 +437,72 @@ fn parse_initial_delta(initial_delta: Option<Vec<f64>>) -> PyResult<Option<[f64;
     }
 }
 
+/// 解析地心命运制图配置（EM/EMS），供 f64 制图内核与 DA 多项式流共用。
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn fate_map_config(
+    earth_gm: f64,
+    moon_gm: f64,
+    moon_elements: Vec<f64>,
+    sun_gm: f64,
+    sun_elements: Option<Vec<f64>>,
+    earth_radius_km: f64,
+    moon_radius_km: f64,
+    hill_earth_km: f64,
+    hill_moon_km: f64,
+    span_s: f64,
+    stop_on_terminal: bool,
+    n_out: usize,
+) -> PyResult<e2m2e_dyn::cartography::FateMapConfig> {
+    use e2m2e_dyn::cartography::{FateMapConfig, KeplerBody};
+
+    if moon_elements.len() != 6 {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "moon_elements must have length 6 [a, e, i, raan, argp, m0]",
+        ));
+    }
+    let moon = KeplerBody {
+        gm: moon_gm,
+        a_km: moon_elements[0],
+        ecc: moon_elements[1],
+        inc_rad: moon_elements[2],
+        raan_rad: moon_elements[3],
+        argp_rad: moon_elements[4],
+        m0_rad: moon_elements[5],
+    };
+    let sun = if sun_gm > 0.0 {
+        let els =
+            sun_elements.unwrap_or_else(|| vec![1.495978707e8, 0.0167086342, 0.0, 0.0, 0.0, 0.0]);
+        if els.len() != 6 {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "sun_elements must have length 6",
+            ));
+        }
+        Some(KeplerBody {
+            gm: sun_gm,
+            a_km: els[0],
+            ecc: els[1],
+            inc_rad: els[2],
+            raan_rad: els[3],
+            argp_rad: els[4],
+            m0_rad: els[5],
+        })
+    } else {
+        None
+    };
+    Ok(FateMapConfig {
+        earth_gm,
+        moon,
+        sun,
+        earth_radius_km,
+        moon_radius_km,
+        hill_earth_km,
+        hill_moon_km,
+        span_s,
+        stop_on_terminal,
+        n_out,
+    })
+}
+
 /// Python 接口：地心 EM/EMS 六域制图单格传播（命运 + MEGNO，式 142）。
 ///
 /// 模型：地心点质量 + 摄动天体固定开普勒椭圆（月，EMS 另加日）；
@@ -477,52 +543,20 @@ pub fn propagate_geocentric_fate_map_py(
     max_steps: Option<usize>,
     py: Python<'_>,
 ) -> PyResult<PyObject> {
-    use e2m2e_dyn::cartography::{propagate_geocentric_fate_map, FateMapConfig, KeplerBody};
+    use e2m2e_dyn::cartography::propagate_geocentric_fate_map;
 
-    if moon_elements.len() != 6 {
-        return Err(pyo3::exceptions::PyValueError::new_err(
-            "moon_elements must have length 6 [a, e, i, raan, argp, m0]",
-        ));
-    }
     if initial_state.len() != 6 {
         return Err(pyo3::exceptions::PyValueError::new_err(format!(
             "initial_state must have length 6, got {}",
             initial_state.len()
         )));
     }
-    let moon = KeplerBody {
-        gm: moon_gm,
-        a_km: moon_elements[0],
-        ecc: moon_elements[1],
-        inc_rad: moon_elements[2],
-        raan_rad: moon_elements[3],
-        argp_rad: moon_elements[4],
-        m0_rad: moon_elements[5],
-    };
-    let sun = if sun_gm > 0.0 {
-        let els =
-            sun_elements.unwrap_or_else(|| vec![1.495978707e8, 0.0167086342, 0.0, 0.0, 0.0, 0.0]);
-        if els.len() != 6 {
-            return Err(pyo3::exceptions::PyValueError::new_err(
-                "sun_elements must have length 6",
-            ));
-        }
-        Some(KeplerBody {
-            gm: sun_gm,
-            a_km: els[0],
-            ecc: els[1],
-            inc_rad: els[2],
-            raan_rad: els[3],
-            argp_rad: els[4],
-            m0_rad: els[5],
-        })
-    } else {
-        None
-    };
-    let config = FateMapConfig {
+    let config = fate_map_config(
         earth_gm,
-        moon,
-        sun,
+        moon_gm,
+        moon_elements,
+        sun_gm,
+        sun_elements,
         earth_radius_km,
         moon_radius_km,
         hill_earth_km,
@@ -530,7 +564,7 @@ pub fn propagate_geocentric_fate_map_py(
         span_s,
         stop_on_terminal,
         n_out,
-    };
+    )?;
     let mut state0 = [0.0_f64; 6];
     state0.copy_from_slice(&initial_state);
 

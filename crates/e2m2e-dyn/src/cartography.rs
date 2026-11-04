@@ -123,7 +123,7 @@ pub struct FateMapCellResult {
 }
 
 /// 三体位矢差的安全倒数立方（防除零）。
-fn inv_cube(d2: f64) -> f64 {
+pub(crate) fn inv_cube(d2: f64) -> f64 {
     let d = d2.sqrt().max(1e-9);
     1.0 / (d * d * d)
 }

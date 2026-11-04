@@ -40,6 +40,7 @@ if TYPE_CHECKING:
     disable_ephem_cache: Any
     enable_ephem_cache: Any
     ephem_ffi_call_count: Any
+    evaluate_geocentric_fate_da_py: Any
     hello_integrators: Any
     keys_by_order_py: Any
     lambert_batch_py: Any
@@ -85,6 +86,7 @@ if TYPE_CHECKING:
     propagate_cr3bp_stm_py: Any
     propagate_cr3bp_megno_py: Any
     propagate_bcr4bp_megno_py: Any
+    propagate_geocentric_fate_da_py: Any
     propagate_geocentric_fate_map_py: Any
     propagate_kepler_py: Any
     propagate_segments_py: Any
@@ -163,6 +165,7 @@ _RUST_SYMBOLS = (
     "disable_ephem_cache",
     "enable_ephem_cache",
     "ephem_ffi_call_count",
+    "evaluate_geocentric_fate_da_py",
     "hello_integrators",
     "indirect_term_acceleration",
     "keys_by_order_py",
@@ -211,6 +214,7 @@ _RUST_SYMBOLS = (
     "propagate_indirect_py",
     "propagate_cr3bp_megno_py",
     "propagate_bcr4bp_megno_py",
+    "propagate_geocentric_fate_da_py",
     "propagate_geocentric_fate_map_py",
     "propagate_kepler_py",
     "propagate_segments_py",
@@ -372,6 +376,7 @@ __all__ = [
     "disable_ephem_cache",
     "enable_ephem_cache",
     "ephem_ffi_call_count",
+    "evaluate_geocentric_fate_da_py",
     "grid_search_rust",
     "grid_search_rust_serial",
     "hello_integrators",
@@ -425,6 +430,7 @@ __all__ = [
     "propagate_cr3bp_stm_py",
     "propagate_cr3bp_megno_py",
     "propagate_bcr4bp_megno_py",
+    "propagate_geocentric_fate_da_py",
     "propagate_geocentric_fate_map_py",
     "propagate_kepler_py",
     "propagate_segments_py",
