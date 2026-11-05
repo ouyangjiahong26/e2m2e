@@ -14,8 +14,11 @@
 （ADR 0055 的结果性数值口径）。
 
 命中 +1 合并并生成分岔支时退出码为 0，未命中或起链不可行时退出码为
-1，并打印状态三元组、扫描区间、非平凡乘子对到 ±1 的最小偏差与 PAL
-终止情况。
+1，并打印状态三元组、扫描区间、非平凡乘子对到 ±1 的最小偏差、M − I
+的零空间比值与 PAL 终止情况。零空间比值是分岔方向的定义性判据：只有
+λ = 1 的零空间为二维（流方向之外还有一维，该维未必是横截特征向量）时 +1 合并才产生
+分支。非平凡乘子对的特征向量在碰撞点与流方向合并时该比值停在 1e-2
+量级，不产生分支。
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ import numpy as np
 from e2m2e.algorithm.dynamics import CR3BP_Dynamics
 from e2m2e.algorithm.family.orbits.walk import Cr3bpOrbitError, earth_moon_system
 from e2m2e.algorithm.family.resonant_branch import (
+    BRANCH_NULL_GAP_TOLERANCE,
     HaloMergeScan,
     MultiplierMerge,
     generate_resonant_branch_family,
@@ -81,8 +85,23 @@ def _print_event(index: int, event: MultiplierMerge) -> None:
         f"    乘子 {event.multiplier.real:.12e}{event.multiplier.imag:+.3e}i，"
         f"偏差 {event.multiplier_gap:.3e}，ν={event.nu:.12f}"
     )
-    print(f"    横截特征向量 {np.array2string(event.eigenvector, precision=6)}")
-    print(f"    流方向投影 {event.flow_projection:.6f}，族切向投影 {event.tangent_projection:.6f}")
+    if event.kind == "+1" and event.transverse_resolved:
+        direction_label = "横截特征向量"
+    elif event.kind == "+1":
+        direction_label = "乘子对特征向量的反对称部分"
+    else:
+        direction_label = "周期倍化方向"
+    print(f"    {direction_label} {np.array2string(event.eigenvector, precision=6)}")
+    if event.kind == "+1":
+        print(
+            f"    横截特征向量{'已解析' if event.transverse_resolved else '未解析'}，"
+            f"M − I 的次小与最大奇异值之比 {event.null_gap:.3e}"
+            f"（起链门槛 {BRANCH_NULL_GAP_TOLERANCE:.0e}）"
+        )
+    print(
+        f"    {direction_label}的流方向投影 {event.flow_projection:.6f}，"
+        f"族切向投影 {event.tangent_projection:.6f}"
+    )
     print(
         f"    精化区间 [{event.bracket[0]:.9f}, {event.bracket[1]:.9f}]，"
         f"精化{'成功' if event.refined else '未达容差'}"
