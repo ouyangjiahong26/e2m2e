@@ -17,7 +17,7 @@
 小振幅起的同伦阶梯把解爬到目标振幅。
 
 振幅按环面相对种子轨道的最大法向偏离（月球距离单位）参数化。术语见
-CONTEXT.md 的拟周期不变环面一节，决策与口径见 ADR 0063。
+GLOSSARY.md 的拟周期不变环面一节，决策与口径见 ADR 0063。
 """
 
 from __future__ import annotations
