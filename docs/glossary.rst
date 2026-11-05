@@ -1,5 +1,5 @@
 术语表
 ======
 
-.. include:: ../CONTEXT.md
+.. include:: ../GLOSSARY.md
    :parser: myst_parser.sphinx_

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本指南面向 AI 助手与贡献者，记录当前代码、构建和验证契约。先读本文件、`CONTEXT.md` 与相关 ADR，再改动；以源码和配置为准，不以旧文档中的工具数量或版本示例为准。
+本指南面向 AI 助手与贡献者，记录当前代码、构建和验证契约。先读本文件、`GLOSSARY.md` 与相关 ADR，再改动；以源码和配置为准，不以旧文档中的工具数量或版本示例为准。
 
 ## Agent skills
 
@@ -8,7 +8,7 @@
 
 - `docs/agents/issue-tracker.md`：issue 与任务要求的存放位置（Jihulab）、`glab` 操作约定、AI 贡献标记、MR 是否作为请求渠道、发布说明的起草要求（以调用方为受众，把 CHANGELOG 对应节提炼成稿，中英双语单正文，条目末尾附 issue 与 MR 编号，小标题取 `CONTRIBUTING.md` 的分类统一表，禁止自动生成 notes 直接交付），以及工作状态的 scoped labels 约定（`status::*` 与 `priority::*`）。由 `/code-review`、`/github-project`、`/merge-pr`、`/open-pr` 按路径读取，`/triage` 读取其中的渠道标记与标签约定。
 - `docs/agents/triage-labels.md`：五个分诊角色到本仓库标签字符串的映射，供分诊流程按角色取用；映射缺失时 `/triage` 会要求运行 `/setup-ouyangjiahong-skills`。
-- `docs/agents/domain.md`：探索代码库时如何读 `CONTEXT.md` 与 `docs/adr/`、如何按术语表用词、如何标注 ADR 冲突。供探索代码库的技能使用；术语与决策落定时由 `/domain-modeling` 更新 `CONTEXT.md` 与 ADR。
+- `docs/agents/domain.md`：探索代码库时如何读 `GLOSSARY.md` 与 `docs/adr/`、如何按术语表用词、如何标注 ADR 冲突。供探索代码库的技能使用；术语与决策落定时由 `/domain-modeling` 更新 `GLOSSARY.md` 与 ADR。
 - `docs/agents/multi-session-concurrency.md`：多会话并发约定。
 
 ## Project Overview
@@ -71,7 +71,7 @@ flowchart LR
 | `tests/` | 按 data、numerical、algorithm、api、tools、mbse、`_meta` 镜像分层 |
 | `scripts/` | 构建资源下载、架构检查、基线生成、benchmark 和手工诊断 |
 | `tools/assets/` | README 品牌资产的矢量母版与位图生成工具链，需要 Node 与 npm，用法见该目录 README |
-| `docs/adr/` | 不可静默覆盖的架构决策记录；`CONTEXT.md` 是唯一领域术语表 |
+| `docs/adr/` | 不可静默覆盖的架构决策记录；`GLOSSARY.md` 是唯一领域术语表 |
 | `kernels/` | 运行期 SPICE 内核；大型 `.bsp` 由 Git LFS 或 `download_kernels.py` 管理 |
 | `datasets/catalog_baseline/` | 回归夹具和 data-baseline 分发包资产源，不随 wheel 分发，须显式导入 |
 
@@ -119,7 +119,7 @@ make clean-tests
 - 注释、docstring、commit、Issue、MR 和 Agent brief 用中文，面向调用方的行为变化更新 `CHANGELOG.md`。ADR 是决策快照，后续变化追加修订或新开递增 ADR，不改写历史结论。
 - Issue/MR 正文、AI 生成的评论、commit body 与 CHANGELOG 条目按 `CONTRIBUTING.md` 的“正文写作约定”写：完整叙述回答固定问题集、平实句子、少特殊符号、细节不进折叠区。开单模板已内联问题集引导。
 - AI 标记的形式照仓库约定（issue/MR 标题 `[AI Generated][<类型>]` 前缀、评论末行 `> 本评论由 <Harness> 的 <模型> 完成。`，见 `docs/agents/issue-tracker.md`）。标记里的执行者身份按**当前**工作环境如实写（如 `omp agent 会话`），不照抄既有 issue / MR / 评论里他次的身份，也不编造工具名。
-- 文档（README、NOTICE、CHANGELOG、CONTEXT、ADR、`docs/` 与 `.out-of-scope/` 下所有页面，以及代码内中文注释与 docstring）不得使用直角引号「」『』（U+300C/U+300D/U+300E/U+300F），引用词语统一用弯引号“”（U+201C/U+201D），嵌套用弯单引号‘’（U+2018/U+2019），同一文件内保持一致；引号只在确为引用时使用，能直接叙述的就不要加引号；代码示例、行内代码与英文原文引述里的 ASCII 引号属代码语法或原样引述，保持不动。机器门禁为 `scripts/check_doc_quotes.py`，随 `make check` 运行。
+- 文档（README、NOTICE、CHANGELOG、GLOSSARY、ADR、`docs/` 与 `.out-of-scope/` 下所有页面，以及代码内中文注释与 docstring）不得使用直角引号「」『』（U+300C/U+300D/U+300E/U+300F），引用词语统一用弯引号“”（U+201C/U+201D），嵌套用弯单引号‘’（U+2018/U+2019），同一文件内保持一致；引号只在确为引用时使用，能直接叙述的就不要加引号；代码示例、行内代码与英文原文引述里的 ASCII 引号属代码语法或原样引述，保持不动。机器门禁为 `scripts/check_doc_quotes.py`，随 `make check` 运行。
 
 ## Important Files
 
@@ -131,7 +131,7 @@ make clean-tests
 - 构建与版本：`pyproject.toml`、`Cargo.toml`、`Makefile`、`rust-toolchain.toml`、`.python-version`、`uv.lock`、`Cargo.lock`（若存在，仅以配置和版本锁为准）。
 - 发行与许可：`.gitlab-ci.yml`（tag 发版流水线）、`docs/release.rst`（发版流程与平台矩阵）、`LICENSE`（内部专有许可，ADR 0065）、`NOTICE`（第三方组件声明）。
 - 门禁与测试基础设施：`scripts/check_layer_imports.py`、`scripts/check_deleted_dir_refs.py`、`scripts/check_doc_quotes.py`、`tests/conftest.py`、`tests/kernel_helpers.py`、`tests/_meta/`。
-- 维护规则：`README.md`、`CONTRIBUTING.md`、`CONTEXT.md`、`CHANGELOG.md`、`docs/adr/README.md`；`docs/agents/` 下的配置见上文“Agent skills”节。
+- 维护规则：`README.md`、`CONTRIBUTING.md`、`GLOSSARY.md`、`CHANGELOG.md`、`docs/adr/README.md`；`docs/agents/` 下的配置见上文“Agent skills”节。
 
 ## Runtime/Tooling Preferences
 
@@ -155,7 +155,7 @@ make clean-tests
 
 ## 写作要求
 
-所有供人阅读的文本（注释、CONTEXT.md、ADR、issue 评论、MR 描述、agent brief、分诊记录、文档、Agent 回复）应当：
+所有供人阅读的文本（注释、GLOSSARY.md、ADR、issue 评论、MR 描述、agent brief、分诊记录、文档、Agent 回复）应当：
 
 - 准确、清楚、简洁。先理解材料，再提炼结论。
 - 按逻辑组织，区分相近概念。不用空泛、夸大的修饰语。
