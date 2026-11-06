@@ -24,7 +24,8 @@ const MIN_DISTANCE: f64 = 1e-10;
 
 /// 平面 CR3BP 会合系 Hamiltonian。构造参数构造时固定，求值无内部状态。
 pub struct Cr3bpSynodic {
-    /// 质量比 μ = m₂/(m₁+m₂)，地月取 0.01215。
+    /// 质量比 μ = m₂/(m₁+m₂)，地月取 DE421 的 0.012150585350562453
+    /// （与 e2m2e 数据常量 constants.toml 的默认地月质量比同源）。
     pub mu: f64,
     /// 推力加速度上界 a（常值）。
     pub max_accel: f64,
@@ -151,7 +152,8 @@ impl Hamiltonian for Cr3bpSynodic {
 mod tests {
     use super::*;
 
-    const MU_EARTH_MOON: f64 = 0.01215;
+    /// 地月质量比（DE421），与 e2m2e 数据常量 constants.toml 的默认值同源。
+    const MU_EARTH_MOON: f64 = 0.012150585350562453;
 
     fn ham() -> Cr3bpSynodic {
         Cr3bpSynodic::new(MU_EARTH_MOON, 0.5, 0.1)
@@ -172,7 +174,7 @@ mod tests {
     }
 
     /// 共线平动点 L1/L2/L3：在 y = 0 轴上一分法求 ∂Ω/∂x = 0 的根
-    /// （括号区间取 μ = 0.01215 下文献位置的邻域），该点无控加速度为零。
+    /// （括号区间取 DE421 地月质量比下文献位置的邻域），该点无控加速度为零。
     /// y = 0 时 ay 自动为零，只需验证 ax。
     #[test]
     fn collinear_libration_points_are_equilibria() {
