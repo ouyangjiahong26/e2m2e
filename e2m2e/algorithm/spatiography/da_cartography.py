@@ -1,8 +1,8 @@
 """DA 制图路径：格内多项式流与 ADS 自适应分裂（issue #788，ADR 0059）。
 
 点网格制图逐格积分，流域边界的分辨率受预算线性约束。本模块把每个 ADS
-子盒中心的初值写成 (a, e) 两变量的多项式，用 #826 的地心 EM/EMS 命运 DA
-流传播一次得到该子盒内任意点的状态、MEGNO 与命运判据，再由 dace-rs 的 ADS
+子盒中心的初值写成 (a, e) 两变量的多项式，用 #826 的地心 EM/EMS 宿命 DA
+流传播一次得到该子盒内任意点的状态、MEGNO 与宿命判据，再由 dace-rs 的 ADS
 驱动器（#787 的 ``da_ads_split``）按诊断量容差递归分裂。边界格因判据函数
 在盒内跨零而持续加密，光滑内部格在容差满足后收叶。每个待判子盒各传播一次，
 一个基础格共 ``2L - 1`` 次（L 为叶子数），不是每基础格一次。
@@ -11,8 +11,8 @@
 再入、撞月、逃逸判据函数多项式。容差缺省用相对口径，判据在零附近时相对
 包围宽度不会随分裂单调收敛，于是边界格自然被推到深度或叶子预算上限。
 
-每个叶子记录中心点的命运与 MEGNO 均值、加密深度、判据包围与达标情况。
-命运标签取自 :data:`~e2m2e.algorithm.spatiography.fate.FATE_CLASSES`。
+每个叶子记录中心点的宿命与 MEGNO 均值、加密深度、判据包围与达标情况。
+宿命标签取自 :data:`~e2m2e.algorithm.spatiography.fate.FATE_CLASSES`。
 判据在格内不一致的叶子标为 mixed，不强行赋单一标签。
 
 DA 上下文是进程级全局状态，本模块在入口处调用 ``da_init_py(order, 2)``
@@ -143,7 +143,7 @@ class DaMapLeaf:
         depth: 两轴各自的二分次数。
         ybar: 叶中心的 MEGNO 均值。初值近点入地时为 NaN，与点网格口径一致。
         ybar_bounds: 末次求值时刻 MEGNO 均值多项式在叶上的保守包围。
-        fate: 命运标签，取自 :data:`FATE_CLASSES`。传播失败的叶子为 None。
+        fate: 宿命标签，取自 :data:`FATE_CLASSES`。传播失败的叶子为 None。
         t_escape_years: 首次逃逸时刻，年；未逃逸为 NaN。
         mixed_fate: 至少一个判据在某个求值时刻于叶内跨零。
         criteria: 再入、撞月、逃逸三个判据在全部求值时刻上的聚合状态
@@ -262,7 +262,7 @@ class DaMapResult:
         raise ValueError(f"点 ({a_ratio}, {e_ratio}) 未落入任何叶子")
 
     def fate_at(self, a_ratio: float, e_ratio: float) -> str | None:
-        """给定点的命运标签（取所在叶子的标签，不做多项式求值）。"""
+        """给定点的宿命标签（取所在叶子的标签，不做多项式求值）。"""
         return self.leaf_at(a_ratio, e_ratio).fate
 
     def ybar_at(self, a_ratio: float, e_ratio: float) -> float:
@@ -280,7 +280,7 @@ class DaMapResult:
         return float(leaf._ybar_poly.eval([u_a, u_e]))
 
     def verdict_at(self, a_ratio: float, e_ratio: float) -> dict[str, Any]:
-        """在给定点求值所在叶的多项式流，返回命运判定字典。
+        """在给定点求值所在叶的多项式流，返回宿命判定字典。
 
         求值点用叶内归一化坐标，坐标范围 ``[-1, 1]``。叶内求值不重新传播，
         精度受截断阶与叶尺寸约束。
@@ -300,7 +300,7 @@ class DaMapResult:
         )
 
     def fate_pointwise_at(self, a_ratio: float, e_ratio: float) -> str:
-        """给定点的命运标签（叶内多项式求值，不是叶中心标签）。"""
+        """给定点的宿命标签（叶内多项式求值，不是叶中心标签）。"""
         verdict = self.verdict_at(a_ratio, e_ratio)
         fate, _ = _classify_verdict(
             verdict,
@@ -314,7 +314,7 @@ class DaMapResult:
         return fate
 
     def fate_fractions(self) -> dict[str, float]:
-        """各类命运按叶子数计的占比（0–1）。"""
+        """各类宿命按叶子数计的占比（0–1）。"""
         total = len(self.leaves)
         if total == 0:
             return dict.fromkeys(FATE_CLASSES, 0.0)
@@ -358,7 +358,7 @@ def _classify_verdict(
     thresholds: FateThresholds,
     span_s: float,
 ) -> tuple[str, float]:
-    """按点判据结果给出命运标签与 MEGNO 均值。
+    """按点判据结果给出宿命标签与 MEGNO 均值。
 
     初值近点低于地表时按制图侧口径直接判再入并返回 NaN 的 MEGNO 均值。
     """
@@ -516,7 +516,7 @@ def da_dynamical_map(
         n_a / n_e: 基础格数，网格边界取 ``zone_grid(zone, n_a + 1, n_e + 1)``。
         e_min / e_max: 偏心率范围。
         span_years: 积分窗；None = Table 4 区带缺省。
-        thresholds: 命运分类阈值（None = Phase 3b 登记缺省）。
+        thresholds: 宿命分类阈值（None = Phase 3b 登记缺省）。
         tolerance: 目标分量容差，正有限值。
         tolerance_kind: ``"relative"``（缺省）或 ``"absolute"``。
         max_splits_per_var: 每方向二分上限。

@@ -131,13 +131,13 @@ const fn parse_abi_version(s: &str) -> u32 {
 /// - **v32**：``propagate_cr3bp_da_py`` 增可选关键字参数 ``thrust``（会合系
 ///   段常值连续推力加速度，缺省零向量，issue #831）。
 /// - **v33**：新增 ``propagate_geocentric_fate_da_py`` 与
-///   ``evaluate_geocentric_fate_da_py``（地心 EM/EMS 命运的 DA 多项式流
-///   与格内命运求值，issue #826）。
+///   ``evaluate_geocentric_fate_da_py``（地心 EM/EMS 宿命的 DA 多项式流
+///   与格内宿命求值，issue #826）。
 /// - **v34**：新增 ``_build_profile_py``（扩展构建档位自报，供标定脚本
 ///   记录数据来源，issue #826）。
 /// - **v35**：新增 ``propagate_geocentric_fate_da_with_initial_py`` /
 ///   ``evaluate_geocentric_fate_da_at_py`` / ``geocentric_fate_criteria_py``
-///   （由调用方多项式初值出发的地心命运 DA 流、任意维求值与判据多项式，
+///   （由调用方多项式初值出发的地心宿命 DA 流、任意维求值与判据多项式，
 ///   issue #788）。
 ///
 /// 1→3 跳号实为 1→2→3 两次单步 bump，分别在上述两 commit；不存在跳过的

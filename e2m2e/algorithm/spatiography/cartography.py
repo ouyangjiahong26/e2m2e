@@ -1,6 +1,6 @@
-"""六域两层天图制图管线（Primer §7.3 / Table 4，ADR 0041 Phase 3c）。
+"""六域两层宿命图制图管线（Primer §7.3 / Table 4，ADR 0041 Phase 3c）。
 
-把 Phase 3a（解析骨架）与 3b（MEGNO + fate）组装成 (a/a☾, e) 网格天图：
+把 Phase 3a（解析骨架）与 3b（MEGNO + fate）组装成 (a/a☾, e) 网格宿命图：
 
 - **统一初始条件切片**（论文 line 1413，命名场景）：历元 2027-08-02
   10:06:37 UTC（日全食）、(Ω, ω, M) = (311.07°, 355.84°, 0°)、
@@ -65,7 +65,7 @@ _ZONE_SPAN_YEARS: dict[str, float] = {
 #: 各区诊断聚焦（Table 4 Description 列的口径，随区升级）。
 _ZONE_DIAGNOSTIC_FOCUS: dict[str, str] = {
     "SC": "纯 MEGNO（低倾切片近全 Ȳ ≈ 2，vZLK/Kozai 被抑制）",
-    "CR": "MEGNO + 命运（共振岛/粘滞/碰撞带交织）",
+    "CR": "MEGNO + 宿命（共振岛/粘滞/碰撞带交织）",
     "CG": "两层全开（gateway 混合输运层：逃逸海 + 撞月域 + 再入带）",
     "IT": "两层 + 首次逃逸时刻（外月共振输运网）",
     "OT": "生存/逃逸为主（混合日月共振边域）",
@@ -226,13 +226,13 @@ def zone_grid(
 
 @dataclass(frozen=True)
 class MapResult:
-    """一张两层天图。
+    """一张两层宿命图。
 
     Attributes:
         zone / model: 制图域与模型（"em" / "ems"）。
         a_over_a_moon / e_grid: 两轴。
         ybar_field: Ȳ 场 (n_a, n_e)。
-        fate_ids: 命运类 id 场 (n_a, n_e)，索引 :data:`FATE_CLASSES`。
+        fate_ids: 宿命类 id 场 (n_a, n_e)，索引 :data:`FATE_CLASSES`。
         t_escape_years_field: 首次逃逸时刻场 (n_a, n_e)，未逃逸 NaN。
         min_r_sel_km_field / min_r_geo_km_field: 最小距离场。
         span_years / thresholds / scenario / diagnostic_focus: 回显。
@@ -263,7 +263,7 @@ class MapResult:
         return int(self.ybar_field.size)
 
     def fate_fractions(self) -> dict[str, float]:
-        """各类命运占比（0–1；按格点计）。"""
+        """各类宿命占比（0–1；按格点计）。"""
         total = self.fate_ids.size
         counts = np.bincount(self.fate_ids.ravel(), minlength=len(FATE_CLASSES))
         return {FATE_CLASSES[i]: float(counts[i]) / total for i in range(len(FATE_CLASSES))}
@@ -285,7 +285,7 @@ def dynamical_map(
     scenario: Scenario | None = None,
     constants: PrimerConstants = PRIMER_DEFAULTS,
 ) -> MapResult:
-    """逐格传播两层天图（EM/EMS；Rust 内核，纯物理单位）。
+    """逐格传播两层宿命图（EM/EMS；Rust 内核，纯物理单位）。
 
     Args:
         zone: :data:`MAP_ZONE_NAMES` 之一。
@@ -294,7 +294,7 @@ def dynamical_map(
         e_min / e_max: 偏心率范围。
         span_years: 积分窗；None = Table 4 区带缺省（SC/CR/CG 19、IT 38、
             OT/TF 57 年）。
-        thresholds: 命运分类阈值（None = Phase 3b 登记缺省）。
+        thresholds: 宿命分类阈值（None = Phase 3b 登记缺省）。
         rtol / max_step_hours: 积分器配置（max_step 为近点漏检防护，
             登记自由参数）。
         stop_on_terminal: 终端事件早停。
@@ -414,7 +414,7 @@ def dynamical_map(
 def compare_models(em: MapResult, ems: MapResult) -> dict[str, Any]:
     """EM/EMS 双模型对照结论（架构持续性检验，论文 §7.3 协议）。
 
-    对同一 zone 的两张图逐格对比命运标签，输出：
+    对同一 zone 的两张图逐格对比宿命标签，输出：
 
     - ``persisted``：两模型同类（骨架存续）；
     - ``prompted``：EM 未逃逸 → EMS 逃逸（太阳把 EM 架构排干）；

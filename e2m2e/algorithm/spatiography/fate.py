@@ -1,6 +1,6 @@
-"""命运（fate）诊断量与分类器（Primer §7.2，ADR 0041 Phase 3b）。
+"""宿命（fate）诊断量与分类器（Primer §7.2，ADR 0041 Phase 3b）。
 
-两层天图的第二层：MEGNO 之外的几何结局分类。论文 §7.2 只给两条硬规则：
+两层宿命图的第二层：MEGNO 之外的几何结局分类。论文 §7.2 只给两条硬规则：
 
 1. **终端事件按几何结局归类，与 MEGNO 无关**（Earth reentry / moon
    impact 优先于一切变分判据）；
@@ -51,7 +51,7 @@ __all__ = [
     "extract_cr3bp_fate",
 ]
 
-#: 8 类命运标签（论文 §7.2 清单）。
+#: 8 类宿命标签（论文 §7.2 清单）。
 FATE_CLASSES: tuple[str, ...] = (
     "stable_quasiperiodic",
     "sticky_resident",
@@ -83,7 +83,7 @@ FATE_THRESHOLDS_DEFAULT = FateThresholds()
 
 @dataclass(frozen=True)
 class FateDiagnostics:
-    """单条轨迹的命运诊断量（论文 §7.2 line 1407 清单）。
+    """单条轨迹的宿命诊断量（论文 §7.2 line 1407 清单）。
 
     Attributes:
         escaped: 是否越出地球 Hill 球（外边界判据）。
@@ -127,7 +127,7 @@ def build_cr3bp_fate_events(
     escape_over_hill_earth: bool = True,
     count_moon_hill: bool = True,
 ) -> list[Callable[[float, np.ndarray], float]]:
-    """CR3BP 会合系命运事件函数组（供 ``Dynamics.propagate(events=...)``）。
+    """CR3BP 会合系宿命事件函数组（供 ``Dynamics.propagate(events=...)``）。
 
     事件面（无量纲会合系；月球固定于 x = 1−μ）：
 
@@ -155,7 +155,7 @@ def build_cr3bp_fate_events(
 
     length_km = system.characteristic_length
     if length_km is None:
-        raise ValueError("CR3BP 系统未初始化特征尺度（characteristic_length），无法构造命运事件")
+        raise ValueError("CR3BP 系统未初始化特征尺度（characteristic_length），无法构造宿命事件")
     mu = system.mu
     r_moon_nd = 1.0 - mu
 
@@ -204,7 +204,7 @@ def extract_cr3bp_fate(
     with_escape: bool = True,
     with_moon_hill: bool = True,
 ) -> FateDiagnostics:
-    """从 ``Dynamics.propagate`` 结果提取命运诊断量（物理单位）。
+    """从 ``Dynamics.propagate`` 结果提取宿命诊断量（物理单位）。
 
     Args:
         result: ``CR3BP_Dynamics.propagate(events=..., backend="scipy")``
@@ -254,7 +254,7 @@ def classify_fate(
     megno_ybar: float,
     thresholds: FateThresholds = FATE_THRESHOLDS_DEFAULT,
 ) -> tuple[str, ConvergenceState, FailureCause, str]:
-    """八类命运分类器（§7.2 决策树；自由参数见 :class:`FateThresholds`）。
+    """八类宿命分类器（§7.2 决策树；自由参数见 :class:`FateThresholds`）。
 
     决策序（登记于 ADR 0041）：
 

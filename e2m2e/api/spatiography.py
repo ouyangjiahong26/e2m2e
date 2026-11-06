@@ -1,4 +1,4 @@
-"""空间分区接口类：spatiography 五省分区分析（ADR 0043 决策 3）。
+"""空间分区接口类：spatiography 五区分类分析（ADR 0043 决策 3）。
 
 
 ``Spatiography`` 是接口层的空间分区类：五个分区分析工具（scales /
@@ -115,12 +115,13 @@ class Spatiography:
 
     @mcp_exposed(request_model=SpatiographyClassifyRequest)
     def spatiography_classify(self, **params) -> SpatiographyClassifyResponse:
-        """分区区域分类（spatiography，二档）。/ Spatiography region classification (tier 2).
+        """五区分类（spatiography，二档）。/ Spatiography region classification (tier 2).
 
-        对会合系状态逐点判定五省分区（terrestrial / cislunar 内带 / cislunar
-        外带 / circumlunar / translunar / heliocentric，论文 Table 1 或附录 B
-        Table 4 口径），重叠带返回多标签；附 osculating a、Jacobi 值与 Hill
-        五拓扑 Case 诊断。
+        对会合系状态逐点判定五区分类（论文 Table 1 或附录 B Table 4 口径），
+        重叠带返回多标签。附 osculating a、Jacobi 值与 Hill 五拓扑 Case 诊断。
+        中文名与响应 legend 标识的对应：地球区域（terrestrial）、地月区域
+        （cislunar_inner_secular 或 cislunar_outer_resonant）、环月区域
+        （circumlunar）、月外区域（translunar）、日心区域（heliocentric）。
         """
         try:
             request = SpatiographyClassifyRequest(**params)
@@ -158,7 +159,7 @@ class Spatiography:
 
     @mcp_exposed(request_model=SpatiographyIntervalClassifyRequest)
     def spatiography_interval_classify(self, **params) -> SpatiographyIntervalClassifyResponse:
-        """区间化分区区域分类（spatiography，二档）。/ Interval-valued classification (tier 2).
+        """区间化五区分类（spatiography，二档）。/ Interval-valued classification (tier 2).
 
         对标称会合系状态加各分量半宽的对角盒做区间化分区诊断（issue #785）：
         判据链（osculating 半长轴、Jacobi 常数）按截断阶 Taylor 多项式展开
@@ -413,11 +414,11 @@ class Spatiography:
 
     @mcp_exposed(request_model=SpatiographyMapRequest)
     def spatiography_dynamical_map(self, **params) -> SpatiographyMapResponse:
-        """六域两层天图（spatiography，二档）。/ Spatiographic dynamical map (tier 2).
+        """六域两层宿命图（spatiography，二档）。/ Spatiographic dynamical map (tier 2).
 
-        Primer §7.3 (a, e) 天图管线：Table 4 六制图域网格 × 命名场景
+        Primer §7.3 (a, e) 宿命图管线：Table 4 六制图域网格 × 命名场景
         （2027-08-02 日全食历元统一初值切片），逐格传播 EM/EMS 点质量
-        模型，输出 MEGNO Ȳ 场与八类命运场 + 诊断量。大数组建议走
+        模型，输出 MEGNO Ȳ 场与八类宿命场 + 诊断量。大数组建议走
         sidecar 二进制帧（E2M2 帧，ADR 0035）。
         """
         try:

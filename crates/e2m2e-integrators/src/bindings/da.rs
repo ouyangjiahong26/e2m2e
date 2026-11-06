@@ -642,7 +642,7 @@ pub fn propagate_cr3bp_da_py(
     Ok(dict.into())
 }
 
-/// 由 Python 可见的制图参数构造地心命运 DA 配置。
+/// 由 Python 可见的制图参数构造地心宿命 DA 配置。
 #[allow(clippy::too_many_arguments)]
 fn fate_da_config(
     earth_gm: f64,
@@ -717,7 +717,7 @@ fn parse_half_widths(cell_half_widths: Option<Vec<f64>>) -> PyResult<Option<[f64
     }
 }
 
-/// Python 接口：地心 EM/EMS 命运的 DA 多项式流传播（issue #826；ADR 0059）。
+/// Python 接口：地心 EM/EMS 宿命的 DA 多项式流传播（issue #826；ADR 0059）。
 ///
 /// 以格心初值的六分量偏差为 DA 变量，固定步长 RK4 在 DA 算术下积分
 /// 状态、切向量与 MEGNO 累加量；各求值时刻返回状态、MEGNO 瞬时值与
@@ -847,7 +847,7 @@ fn fate_da_result_to_py(
     Ok(dict.into())
 }
 
-/// Python 接口：由调用方多项式初值出发的地心命运 DA 多项式流（issue #788）。
+/// Python 接口：由调用方多项式初值出发的地心宿命 DA 多项式流（issue #788）。
 ///
 /// 状态六分量直接取 ``initial_state`` 的多项式，变量含义与个数由调用方
 /// 决定（制图路径用 (a, e) 两变量）。切向量与 MEGNO 累加量取常数初值，
@@ -984,7 +984,7 @@ pub fn geocentric_fate_criteria_py(
         .collect())
 }
 
-/// Python 接口：在给定初值偏差处求值地心命运 DA 多项式流（issue #826）。
+/// Python 接口：在给定初值偏差处求值地心宿命 DA 多项式流（issue #826）。
 ///
 /// 判据按相邻求值时刻的判据函数符号变化判定穿越，时刻按线性插值给出，
 /// 与 ``propagate_geocentric_fate_map_py`` 的事件口径一致；终端码取最早
@@ -1047,7 +1047,7 @@ pub fn evaluate_geocentric_fate_da_py(
     evaluate_fate_verdict_to_py(py, &config, &times, &flows, &megno, &megno_mean, &deviation)
 }
 
-/// Python 接口：在任意维求值点求值地心命运 DA 多项式流（issue #788）。
+/// Python 接口：在任意维求值点求值地心宿命 DA 多项式流（issue #788）。
 ///
 /// 与 ``evaluate_geocentric_fate_da_py`` 的判据口径相同，区别是求值点
 /// ``args`` 的维数由调用方决定，须与 ``flows`` 的 DA 变量个数一致。制图

@@ -4,8 +4,8 @@
 目标
 ----
 
-用 ``Spatiography`` 做地月空间分区分析：解析尺度、区域分类、带不确定度的
-区间分类、边界几何、共振图集、天图。全部为无状态计算，输入状态、输出几何
+用 ``Spatiography`` 做地月空间分区分析：解析尺度、五区分类、带不确定度的
+区间分类、边界几何、共振图集、宿命图。全部为无状态计算，输入状态、输出几何
 与场数据。
 
 前置
@@ -47,7 +47,7 @@
    print(atlas.status, sorted(atlas.vzlk))
 
    chart = sp.spatiography_dynamical_map(zone="SC", n_a=2, n_e=2, span_years=1.0)
-   print(chart.status, chart.span_years, "年", len(chart.fate_legend), "类命运")
+   print(chart.status, chart.span_years, "年", len(chart.fate_legend), "类宿命")
 
 输出解读
 --------
@@ -70,7 +70,7 @@
   ``gallardo_widths``、拱线驻定 loci ``secular_loci``、vZLK 相图
   ``vzlk_portrait``。``vzlk`` 携带临界倾角与 vZLK 时间尺度。
 - ``spatiography_dynamical_map``：按六域（SC/CR/CG/IT/OT/TF）在 (a/a☾, e)
-  网格上传播 EM／EMS 点质量模型，输出 MEGNO Ȳ 场与八类命运场。分辨率与
+  网格上传播 EM／EMS 点质量模型，输出 MEGNO Ȳ 场与八类宿命场。分辨率与
   积分窗按需收缩（本例取最小网格演示），全量制图走 ``scripts/``。
 
 延伸

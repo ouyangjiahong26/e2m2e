@@ -1,7 +1,7 @@
-"""地心 EM/EMS 命运 DA 多项式流的绑定行为测试（issue #826）。
+"""地心 EM/EMS 宿命 DA 多项式流的绑定行为测试（issue #826）。
 
 覆盖五类事实：返回契约与零偏差求值一致，格心状态与 MEGNO 对直接积分在传播
-容差量级，格内采样点的多项式求值对逐点直接积分一致且命运标签相同，判据
+容差量级，格内采样点的多项式求值对逐点直接积分一致且宿命标签相同，判据
 保守包围在阈值附近的 met/unmet/mixed 三种状态，判据求值与参数错误路径。
 
 DA 上下文是进程级全局状态，模块级 fixture 只初始化一次并复用同一个流，
@@ -191,7 +191,7 @@ def test_nominal_matches_direct_integration(baseline):
 
 
 def test_cell_points_match_direct_integration(baseline):
-    """格内采样点的多项式求值与逐点直接积分一致，命运标签相同。"""
+    """格内采样点的多项式求值与逐点直接积分一致，宿命标签相同。"""
     state, result = baseline
     deviations = [
         [5.0, -3.0, 2.0, 1.0e-4, -2.0e-4, 5.0e-5],
