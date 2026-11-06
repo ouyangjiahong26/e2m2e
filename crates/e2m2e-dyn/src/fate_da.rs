@@ -54,8 +54,10 @@
 //! # 上下文约定
 //!
 //! DA 上下文是进程级全局状态，由调用方初始化（Python 侧 `da_init_py`）。
-//! 本模块只校验（已初始化、变量数 ≥ 6、截断阶在 1..=上下文阶数内）并临时
-//! 切换线程局部截断阶，返回前恢复旧值，绝不自行 re-init。
+//! 数值初值入口只校验（已初始化、变量数 ≥ 6、截断阶在 1..=上下文阶数内）
+//! 并临时切换线程局部截断阶，返回前恢复旧值，绝不自行 re-init。接受多项式
+//! 初值的入口不限制变量数：状态变量由调用方决定，切向量与 MEGNO 累加量取
+//! 常数初值，不额外占用变量。
 
 use crate::cartography::{inv_cube, FateMapConfig, KeplerBody};
 use crate::polynomial_flow::DaFlowError;
@@ -291,19 +293,15 @@ fn record_point(y: &[Da; 14], t_s: f64, result: &mut FateDaResult) {
     }
 }
 
-/// DA 上下文与参数前置校验。
-fn validate_context_and_order(order: u32) -> Result<(), DaFlowError> {
+/// DA 上下文与截断阶前置校验（不限制变量数）。
+///
+/// 接受外部多项式初值的入口用这个校验：状态变量由调用方决定，切向量与
+/// MEGNO 累加量取常数初值，不额外占用变量。
+fn validate_context(order: u32) -> Result<(), DaFlowError> {
     if !e2m2e_da::initialized() {
         return Err(DaFlowError::Context(
-            "DA 上下文未初始化：请先 da_init_py(order, 6)".to_string(),
+            "DA 上下文未初始化：请先 da_init_py(order, nvars)".to_string(),
         ));
-    }
-    let ctx_vars = e2m2e_da::max_variables();
-    if ctx_vars < 6 {
-        return Err(DaFlowError::Context(format!(
-            "DA 上下文变量数 {ctx_vars} < 6：多项式流需要 6 个初值偏差变量，\
-             请 da_init_py(order, 6)"
-        )));
     }
     let ctx_order = e2m2e_da::max_order();
     if order < 1 || order > ctx_order {
@@ -315,15 +313,33 @@ fn validate_context_and_order(order: u32) -> Result<(), DaFlowError> {
     Ok(())
 }
 
-/// DA 上下文、截断阶与步长前置校验。
-fn validate_context_and_step(order: u32, step: f64) -> Result<(), DaFlowError> {
-    validate_context_and_order(order)?;
+/// DA 上下文与参数前置校验（数值初值入口，固定六变量布局）。
+fn validate_context_and_order(order: u32) -> Result<(), DaFlowError> {
+    validate_context(order)?;
+    let ctx_vars = e2m2e_da::max_variables();
+    if ctx_vars < 6 {
+        return Err(DaFlowError::Context(format!(
+            "DA 上下文变量数 {ctx_vars} < 6：多项式流需要 6 个初值偏差变量，\
+             请 da_init_py(order, 6)"
+        )));
+    }
+    Ok(())
+}
+
+/// 步长前置校验。
+fn validate_step(step: f64) -> Result<(), DaFlowError> {
     if !step.is_finite() || step <= 0.0 {
         return Err(DaFlowError::Context(format!(
             "step 必须为正的有限值（步长模长），得到 {step}"
         )));
     }
     Ok(())
+}
+
+/// DA 上下文、截断阶与步长前置校验。
+fn validate_context_and_step(order: u32, step: f64) -> Result<(), DaFlowError> {
+    validate_context_and_order(order)?;
+    validate_step(step)
 }
 
 /// 校验求值时刻序列落在积分窗 `[0, span_s]` 内且严格递增。
@@ -367,12 +383,7 @@ pub fn propagate_geocentric_fate_da(
     step: f64,
 ) -> Result<FateDaResult, DaFlowError> {
     validate_context_and_step(order, step)?;
-    if !config.span_s.is_finite() || config.span_s <= 0.0 {
-        return Err(DaFlowError::Context(format!(
-            "span_s 必须为正的有限值，得到 {}",
-            config.span_s
-        )));
-    }
+    validate_span(config.span_s)?;
     if !initial_state.iter().all(|v| v.is_finite()) {
         return Err(DaFlowError::Context(
             "initial_state 分量必须为有限值".to_string(),
@@ -380,19 +391,80 @@ pub fn propagate_geocentric_fate_da(
     }
     validate_t_eval(config.span_s, t_eval)?;
 
+    // 状态 6 维恒等映射，切向与 MEGNO 累加量为常数初值。
+    let mut y: [Da; 14] = std::array::from_fn(|i| {
+        if i < 6 {
+            Da::constant(initial_state[i]) + Da::variable(i as u32 + 1)
+        } else {
+            Da::constant(0.0)
+        }
+    });
+    y[6] = Da::constant(1.0);
+    run_fate_propagation(config, t_eval, y, order, step)
+}
+
+/// 由调用方多项式初值出发的地心 EM/EMS 命运 DA 多项式流（issue #788）。
+///
+/// 状态六分量直接取调用方给的多项式，变量个数与含义由调用方决定，例如
+/// 制图的 (a, e) 两变量。切向量取单位 x 向量的常数初值，MEGNO 累加量取
+/// 常数零；切向量随雅可比演化为同一组变量上的多项式，因此不额外占用变量。
+///
+/// 事件序列与截断阶管理同 [`propagate_geocentric_fate_da`]。
+///
+/// # 错误
+/// - [`DaFlowError::Context`]：上下文未初始化、截断阶越界、积分窗或步长
+///   非正非有限、初值多项式常数部分非有限、`t_eval` 为空、越界或非严格递增。
+/// - [`DaFlowError::Runtime`]：传播期 DA 运算失败，含跨代次对象混用。
+pub fn propagate_geocentric_fate_da_with_initial(
+    config: &FateDaConfig,
+    t_eval: &[f64],
+    initial_state: &[Da; 6],
+    order: u32,
+    step: f64,
+) -> Result<FateDaResult, DaFlowError> {
+    validate_context(order)?;
+    validate_step(step)?;
+    validate_span(config.span_s)?;
+    if !initial_state.iter().all(|poly| poly.cons().is_finite()) {
+        return Err(DaFlowError::Context(
+            "initial_state 各多项式的常数部分必须为有限值".to_string(),
+        ));
+    }
+    validate_t_eval(config.span_s, t_eval)?;
+
+    let mut y: [Da; 14] = std::array::from_fn(|i| {
+        if i < 6 {
+            initial_state[i].clone()
+        } else {
+            Da::constant(0.0)
+        }
+    });
+    y[6] = Da::constant(1.0);
+    run_fate_propagation(config, t_eval, y, order, step)
+}
+
+/// 积分窗前置校验。
+fn validate_span(span_s: f64) -> Result<(), DaFlowError> {
+    if !span_s.is_finite() || span_s <= 0.0 {
+        return Err(DaFlowError::Context(format!(
+            "span_s 必须为正的有限值，得到 {span_s}"
+        )));
+    }
+    Ok(())
+}
+
+/// 共享传播循环：调用方构造 14 维 DA 初值，本函数切换截断阶后积分。
+fn run_fate_propagation(
+    config: &FateDaConfig,
+    t_eval: &[f64],
+    y0: [Da; 14],
+    order: u32,
+    step: f64,
+) -> Result<FateDaResult, DaFlowError> {
     let prev = e2m2e_da::truncation_order();
     e2m2e_da::set_truncation_order(order);
     let run = catch_da_panic(|| {
-        // 状态 6 维恒等映射，切向与 MEGNO 累加量为常数初值。
-        let mut y: [Da; 14] = std::array::from_fn(|i| {
-            if i < 6 {
-                Da::constant(initial_state[i]) + Da::variable(i as u32 + 1)
-            } else {
-                Da::constant(0.0)
-            }
-        });
-        y[6] = Da::constant(1.0);
-
+        let mut y = y0;
         let mut result = FateDaResult {
             times: Vec::with_capacity(t_eval.len()),
             states: Vec::with_capacity(t_eval.len()),
@@ -474,32 +546,8 @@ fn criterion_bound(poly: &Da, half_widths: &[f64; 6]) -> CriterionBound {
     CriterionBound { lo, hi, status }
 }
 
-/// 格内判据报告：逐求值时刻给出再入、撞月、逃逸判据函数的保守包围。
-///
-/// 判据函数为 `g_re = |r| − R⊕`、`g_im = |r − r☾(t)| − R☾`、
-/// `g_es = r_H⊕ − |r|`。met 表示整盒满足 `g ≤ 0`。构造判据多项式时临时把
-/// 线程截断阶切到 `flow_order` 并返回前恢复，避免被调用方更低的线程阶悄悄
-/// 截掉高阶项而失去保守性。
-///
-/// `flow_order` 必须等于构造 `flows` 时的截断阶。判据多项式是流与 `sqrt`
-/// 的复合，传入更高的阶只会由低阶系数补出高次项，缺少流自身那一阶的系数，
-/// 包围不再对应真实动力学。
-///
-/// 包围是针对 1..=flow_order 阶截断多项式在 `[-h, +h]` 上的保守范围，不含
-/// 截断余项。它只在 `times` 各点构造，相邻求值时刻之间没有保证。
-///
-/// # 错误
-/// [`DaFlowError::Context`]：上下文未初始化、截断阶越界、长度不匹配、
-/// 半宽含负值或非有限数。
-/// [`DaFlowError::Runtime`]：DA 运算失败。
-pub fn fate_da_cell_bounds(
-    config: &FateDaConfig,
-    times: &[f64],
-    flows: &[Vec<Da>],
-    half_widths: &[f64; 6],
-    flow_order: u32,
-) -> Result<Vec<FateCellSample>, DaFlowError> {
-    validate_context_and_order(flow_order)?;
+/// 求值时刻与状态流多项式形状校验。
+fn validate_flow_rows(times: &[f64], flows: &[Vec<Da>]) -> Result<(), DaFlowError> {
     if times.is_empty() {
         return Err(DaFlowError::Context("times 不能为空".to_string()));
     }
@@ -515,40 +563,99 @@ pub fn fate_da_cell_bounds(
             "flows 的每个时刻须给出 6 个状态多项式".to_string(),
         ));
     }
+    Ok(())
+}
+
+/// 判据函数多项式：逐求值时刻给出 `[g_re, g_im, g_es]`（issue #788）。
+///
+/// 判据函数为 `g_re = |r| − R⊕`、`g_im = |r − r☾(t)| − R☾`、
+/// `g_es = r_H⊕ − |r|`。返回的多项式与 `flows` 在同一组 DA 变量上，既可用
+/// `Da::bound` 在单位盒上取包围，也可直接作为 ADS 的目标分量。
+///
+/// 构造判据多项式时临时把线程截断阶切到 `flow_order` 并返回前恢复，避免被
+/// 调用方更低的线程阶悄悄截掉高阶项而失去保守性。`flow_order` 必须等于
+/// 构造 `flows` 时的截断阶。判据多项式是流与 `sqrt` 的复合，传入更高的阶
+/// 只会由低阶系数补出高次项，缺少流自身那一阶的系数。
+///
+/// # 错误
+/// [`DaFlowError::Context`]：上下文未初始化、截断阶越界、长度不匹配。
+/// [`DaFlowError::Runtime`]：DA 运算失败。
+pub fn fate_da_criterion_polys(
+    config: &FateDaConfig,
+    times: &[f64],
+    flows: &[Vec<Da>],
+    flow_order: u32,
+) -> Result<Vec<[Da; 3]>, DaFlowError> {
+    validate_context(flow_order)?;
+    validate_flow_rows(times, flows)?;
+
+    let prev = e2m2e_da::truncation_order();
+    e2m2e_da::set_truncation_order(flow_order);
+    let run = catch_da_panic(|| {
+        flows
+            .iter()
+            .zip(times.iter())
+            .map(|(row, &t_s)| {
+                let r = [row[0].clone(), row[1].clone(), row[2].clone()];
+                let r2 = r[0].clone().powi(2) + r[1].clone().powi(2) + r[2].clone().powi(2);
+                let r_norm = sqrt(&r2);
+                let g_reentry = r_norm.clone() - config.earth_radius_km;
+
+                let rb = config.moon.position(t_s, config.earth_gm);
+                let d2 = (r[0].clone() - rb[0]).powi(2)
+                    + (r[1].clone() - rb[1]).powi(2)
+                    + (r[2].clone() - rb[2]).powi(2);
+                let g_impact = sqrt(&d2) - config.moon_radius_km;
+
+                let g_escape = Da::constant(config.hill_earth_km) - r_norm;
+                [g_reentry, g_impact, g_escape]
+            })
+            .collect()
+    });
+    e2m2e_da::set_truncation_order(prev);
+    run.map_err(|e| DaFlowError::Runtime(format!("DA 运算失败: {e}")))
+}
+
+/// 格内判据报告：逐求值时刻给出再入、撞月、逃逸判据函数的保守包围。
+///
+/// met 表示整盒满足 `g ≤ 0`。包围是针对 1..=flow_order 阶截断多项式在
+/// `[-h, +h]` 上的保守范围，不含截断余项。它只在 `times` 各点构造，相邻
+/// 求值时刻之间没有保证。
+///
+/// # 错误
+/// [`DaFlowError::Context`]：上下文未初始化、变量数小于 6、截断阶越界、
+/// 长度不匹配、半宽含负值或非有限数。
+/// [`DaFlowError::Runtime`]：DA 运算失败。
+pub fn fate_da_cell_bounds(
+    config: &FateDaConfig,
+    times: &[f64],
+    flows: &[Vec<Da>],
+    half_widths: &[f64; 6],
+    flow_order: u32,
+) -> Result<Vec<FateCellSample>, DaFlowError> {
+    validate_context_and_order(flow_order)?;
+    validate_flow_rows(times, flows)?;
     if !half_widths.iter().all(|h| h.is_finite() && *h >= 0.0) {
         return Err(DaFlowError::Context(
             "half_widths 各分量须为有限非负值".to_string(),
         ));
     }
 
+    let polys = fate_da_criterion_polys(config, times, flows, flow_order)?;
+    // 包围缩放用 DA 算术构造多项式，必须与判据多项式同一截断阶，否则会被
+    // 调用方更低的线程阶截掉高阶项。
     let prev = e2m2e_da::truncation_order();
     e2m2e_da::set_truncation_order(flow_order);
-    let run = catch_da_panic(|| {
-        let mut samples = Vec::with_capacity(times.len());
-        for (row, &t_s) in flows.iter().zip(times.iter()) {
-            let r = [row[0].clone(), row[1].clone(), row[2].clone()];
-            let r2 = r[0].clone().powi(2) + r[1].clone().powi(2) + r[2].clone().powi(2);
-            let r_norm = sqrt(&r2);
-            let g_reentry = r_norm.clone() - config.earth_radius_km;
-
-            let rb = config.moon.position(t_s, config.earth_gm);
-            let d2 = (r[0].clone() - rb[0]).powi(2)
-                + (r[1].clone() - rb[1]).powi(2)
-                + (r[2].clone() - rb[2]).powi(2);
-            let g_impact = sqrt(&d2) - config.moon_radius_km;
-
-            let g_escape = Da::constant(config.hill_earth_km) - r_norm;
-
-            samples.push(FateCellSample {
-                reentry: criterion_bound(&g_reentry, half_widths),
-                impact: criterion_bound(&g_impact, half_widths),
-                escape: criterion_bound(&g_escape, half_widths),
-            });
-        }
-        samples
-    });
+    let samples: Vec<FateCellSample> = polys
+        .iter()
+        .map(|g| FateCellSample {
+            reentry: criterion_bound(&g[0], half_widths),
+            impact: criterion_bound(&g[1], half_widths),
+            escape: criterion_bound(&g[2], half_widths),
+        })
+        .collect();
     e2m2e_da::set_truncation_order(prev);
-    run.map_err(|e| DaFlowError::Runtime(format!("DA 运算失败: {e}")))
+    Ok(samples)
 }
 
 /// 在给定初值偏差处求值多项式流，得到该点的状态、MEGNO 与命运判定。
@@ -566,8 +673,13 @@ pub fn evaluate_fate_da(
     flows: &[Vec<Da>],
     megno: &[Da],
     megno_mean: &[Da],
-    deviation: &[f64; 6],
+    deviation: &[f64],
 ) -> Result<FatePointVerdict, DaFlowError> {
+    if deviation.is_empty() {
+        return Err(DaFlowError::Context(
+            "deviation 不能为空：须给出与流变量个数一致的求值点".to_string(),
+        ));
+    }
     if times.is_empty() {
         return Err(DaFlowError::Context("times 不能为空".to_string()));
     }
@@ -789,6 +901,85 @@ mod tests {
     }
 
     #[test]
+    fn polynomial_initial_matches_numeric_identity_entry() {
+        ensure_context(2);
+        let cfg = config(6.0 * 3600.0);
+        let state = circular_state(0.2 * MOON_A_KM, 0.09, 311.07_f64.to_radians(), EARTH_GM);
+        let t_eval = [0.0, 1200.0, 3600.0];
+        let numeric = propagate_geocentric_fate_da(&cfg, &t_eval, &state, 2, 120.0).unwrap();
+        let initial: [Da; 6] =
+            std::array::from_fn(|i| Da::constant(state[i]) + Da::variable(i as u32 + 1));
+        let poly =
+            propagate_geocentric_fate_da_with_initial(&cfg, &t_eval, &initial, 2, 120.0).unwrap();
+
+        assert_eq!(poly.times, numeric.times);
+        assert_eq!(poly.states, numeric.states);
+        for (k, (poly_row, num_row)) in poly.flows.iter().zip(numeric.flows.iter()).enumerate() {
+            for i in 0..6 {
+                let probe = [0.1, -0.05, 0.02, 0.01, -0.002, 0.003];
+                assert!(
+                    (poly_row[i].eval(&probe) - num_row[i].eval(&probe)).abs()
+                        <= 1e-9 * num_row[i].eval(&probe).abs().max(1.0),
+                    "flows[{k}][{i}] 的多项式初值结果应等于恒等映射入口"
+                );
+            }
+        }
+        let last = poly.megno_mean.last().unwrap().cons();
+        let numeric_last = numeric.megno_mean.last().unwrap().cons();
+        assert!((last - numeric_last).abs() < 1e-12);
+    }
+
+    #[test]
+    fn criteria_polynomials_match_point_criteria() {
+        ensure_context(2);
+        let cfg = config(3600.0);
+        let state = circular_state(0.2 * MOON_A_KM, 0.09, 311.07_f64.to_radians(), EARTH_GM);
+        let t_eval = [0.0, 900.0, 3600.0];
+        let result = propagate_geocentric_fate_da(&cfg, &t_eval, &state, 2, 120.0).unwrap();
+        let criteria = fate_da_criterion_polys(&cfg, &result.times, &result.flows, 2).unwrap();
+        assert_eq!(criteria.len(), t_eval.len());
+
+        for (k, triple) in criteria.iter().enumerate() {
+            let s = result.states[k];
+            let r = (s[0] * s[0] + s[1] * s[1] + s[2] * s[2]).sqrt();
+            assert!((triple[0].cons() - (r - cfg.earth_radius_km)).abs() < 1e-8);
+            assert!((triple[2].cons() - (cfg.hill_earth_km - r)).abs() < 1e-8);
+            let rb = cfg.moon.position(t_eval[k], cfg.earth_gm);
+            let d =
+                ((s[0] - rb[0]).powi(2) + (s[1] - rb[1]).powi(2) + (s[2] - rb[2]).powi(2)).sqrt();
+            assert!((triple[1].cons() - (d - cfg.moon_radius_km)).abs() < 1e-8);
+            for g in triple {
+                assert_eq!(g.eval(&[0.0; 6]), g.cons());
+            }
+        }
+    }
+
+    #[test]
+    fn accepts_two_variable_cartography_polys() {
+        e2m2e_da::init(2, 2).unwrap();
+        let cfg = config(3600.0);
+        let a = Da::constant(0.2 * MOON_A_KM) + Da::variable(1) * 500.0;
+        let e = Da::constant(0.1) + Da::variable(2) * 0.01;
+        let state: [Da; 6] = [
+            a.clone(),
+            e * 1000.0,
+            Da::constant(0.0),
+            Da::constant(0.0),
+            sqrt(&(Da::constant(EARTH_GM) / a)),
+            Da::constant(0.0),
+        ];
+        let t_eval = [0.0, 600.0];
+        let result =
+            propagate_geocentric_fate_da_with_initial(&cfg, &t_eval, &state, 2, 300.0).unwrap();
+        assert_eq!(result.times, t_eval);
+        let criteria = fate_da_criterion_polys(&cfg, &result.times, &result.flows, 2).unwrap();
+        assert_eq!(criteria.len(), 2);
+        let center = result.flows[0][0].eval(&[0.0, 0.0]);
+        assert!(center.is_finite());
+        assert!(result.flows[1][1].eval(&[0.0, 0.0]).is_finite());
+    }
+
+    #[test]
     fn nominal_matches_direct_fate_map() {
         ensure_context(3);
         let cfg = config(6.0 * 3600.0);
@@ -952,6 +1143,37 @@ mod tests {
         assert_eq!(lowered[0].escape.hi, reference[0].escape.hi);
         assert_eq!(lowered[0].escape.status, CriterionStatus::Mixed);
         e2m2e_da::set_truncation_order(entry_order);
+    }
+
+    #[test]
+    fn polynomial_initial_entry_validation() {
+        ensure_context(2);
+        let cfg = config(600.0);
+        let state0 = circular_state(0.2 * MOON_A_KM, 0.0, 0.0, EARTH_GM);
+        let state: [Da; 6] =
+            std::array::from_fn(|i| Da::constant(state0[i]) + Da::variable(i as u32 + 1));
+        assert!(matches!(
+            propagate_geocentric_fate_da_with_initial(&cfg, &[], &state, 2, 60.0),
+            Err(DaFlowError::Context(_))
+        ));
+        assert!(matches!(
+            propagate_geocentric_fate_da_with_initial(&cfg, &[0.0, 1200.0], &state, 2, 60.0),
+            Err(DaFlowError::Context(_))
+        ));
+        assert!(matches!(
+            propagate_geocentric_fate_da_with_initial(&cfg, &[0.0, 60.0], &state, 2, 0.0),
+            Err(DaFlowError::Context(_))
+        ));
+        assert!(matches!(
+            propagate_geocentric_fate_da_with_initial(&cfg, &[0.0, 0.0], &state, 2, 60.0),
+            Err(DaFlowError::Context(_))
+        ));
+        let result =
+            propagate_geocentric_fate_da_with_initial(&cfg, &[0.0, 60.0], &state, 2, 60.0).unwrap();
+        assert!(matches!(
+            fate_da_criterion_polys(&cfg, &result.times[..1], &result.flows, 2),
+            Err(DaFlowError::Context(_))
+        ));
     }
 
     #[test]

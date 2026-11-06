@@ -46,6 +46,7 @@ from .cartography import (
     zone_grid,
 )
 from .constants import PRIMER_CITATION, PRIMER_DEFAULTS, PrimerConstants
+from .da_cartography import DaMapLeaf, DaMapResult, da_dynamical_map
 from .fate import (
     FATE_CLASSES,
     FATE_THRESHOLDS_DEFAULT,
@@ -127,6 +128,8 @@ __all__ = [
     "AE_CURVE_NAMES",
     "BoundaryElement",
     "BoundarySetResult",
+    "DaMapLeaf",
+    "DaMapResult",
     "ECLIPSE_EPOCH_SCENARIO",
     "MAP_ZONE_NAMES",
     "MapResult",
@@ -171,6 +174,7 @@ __all__ = [
     "classify_state",
     "classify_state_interval",
     "compare_models",
+    "da_dynamical_map",
     "default_scenario",
     "dynamical_map",
     "elements_to_state",

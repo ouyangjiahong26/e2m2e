@@ -804,6 +804,15 @@ pub fn propagate_geocentric_fate_da_py(
         })
         .map_err(|e| fate_da_err("geocentric fate DA propagation failed", e))?;
 
+    fate_da_result_to_py(py, result, cell)
+}
+
+/// 把 DA 传播结果转成 Python dict（传播入口共用）。
+fn fate_da_result_to_py(
+    py: Python<'_>,
+    result: e2m2e_dyn::fate_da::FateDaResult,
+    cell: Option<Vec<e2m2e_dyn::fate_da::FateCellSample>>,
+) -> PyResult<PyObject> {
     let flows: Vec<Vec<Da>> = result
         .flows
         .into_iter()
@@ -836,6 +845,143 @@ pub fn propagate_geocentric_fate_da_py(
     dict.set_item("n_steps", result.n_steps)?;
     dict.set_item("cell", cell_py)?;
     Ok(dict.into())
+}
+
+/// Python 接口：由调用方多项式初值出发的地心命运 DA 多项式流（issue #788）。
+///
+/// 状态六分量直接取 ``initial_state`` 的多项式，变量含义与个数由调用方
+/// 决定（制图路径用 (a, e) 两变量）。切向量与 MEGNO 累加量取常数初值，
+/// 不额外占用变量。事件序列、截断阶管理与返回契约同
+/// ``propagate_geocentric_fate_da_py``，但不返回格内判据包围。
+///
+/// # 参数
+/// - 前十个参数为制图配置，含义同 ``propagate_geocentric_fate_map_py``。
+/// - ``t_eval``：求值时刻序列，严格递增且落在 ``[0, span_s]``。
+/// - ``initial_state``：六个 ``Da``，状态六分量在调用方变量上的多项式。
+/// - ``order``：截断阶，取 1..=当前 DA 上下文阶数。
+/// - ``step``：RK4 步长模长（s），正有限值。
+///
+/// # 返回
+/// Python dict：``{"times", "states", "flows", "megno", "megno_mean",
+/// "n_steps", "cell": None}``。
+///
+/// # 错误
+/// 前置条件/参数错误抛 ``ValueError``；传播期 DA 运算失败抛
+/// ``RuntimeError``。
+#[pyfunction]
+#[pyo3(signature = (earth_gm, moon_gm, moon_elements, sun_gm, sun_elements, earth_radius_km, moon_radius_km, hill_earth_km, hill_moon_km, span_s, t_eval, initial_state, order, step))]
+#[allow(clippy::too_many_arguments)]
+pub fn propagate_geocentric_fate_da_with_initial_py(
+    earth_gm: f64,
+    moon_gm: f64,
+    moon_elements: Vec<f64>,
+    sun_gm: f64,
+    sun_elements: Option<Vec<f64>>,
+    earth_radius_km: f64,
+    moon_radius_km: f64,
+    hill_earth_km: f64,
+    hill_moon_km: f64,
+    span_s: f64,
+    t_eval: Vec<f64>,
+    initial_state: Vec<Py<Da>>,
+    order: u32,
+    step: f64,
+    py: Python<'_>,
+) -> PyResult<PyObject> {
+    use e2m2e_dyn::fate_da::propagate_geocentric_fate_da_with_initial;
+
+    if initial_state.len() != 6 {
+        return Err(PyValueError::new_err(format!(
+            "initial_state must have length 6, got {}",
+            initial_state.len()
+        )));
+    }
+    let config = fate_da_config(
+        earth_gm,
+        moon_gm,
+        moon_elements,
+        sun_gm,
+        sun_elements,
+        earth_radius_km,
+        moon_radius_km,
+        hill_earth_km,
+        hill_moon_km,
+        span_s,
+    )?;
+    let state0: [DaCore; 6] = std::array::from_fn(|i| initial_state[i].borrow(py).inner.clone());
+
+    let result = py
+        .allow_threads(|| {
+            propagate_geocentric_fate_da_with_initial(&config, &t_eval, &state0, order, step)
+        })
+        .map_err(|e| fate_da_err("geocentric fate DA propagation failed", e))?;
+
+    fate_da_result_to_py(py, result, None)
+}
+
+/// Python 接口：逐求值时刻的再入、撞月、逃逸判据函数多项式（issue #788）。
+///
+/// 返回列表 ``[[g_reentry, g_impact, g_escape], ...]``，每个元素对应
+/// ``times`` 的一个时刻。多项式与 ``flows`` 在同一组 DA 变量上，可直接作为
+/// ``da_ads_split`` 的目标分量，或经 ``Da.bound`` 取单位盒包围。
+///
+/// # 参数
+/// - 前九个参数为制图配置。``hill_moon_km`` 不参与判据。
+/// - ``times`` / ``flows``：DA 流传播的返回项。
+/// - ``order``：构造 ``flows`` 时的截断阶。
+///
+/// # 错误
+/// 参数或长度错误抛 ``ValueError``；DA 运算失败抛 ``RuntimeError``。
+#[pyfunction]
+#[pyo3(signature = (earth_gm, moon_gm, moon_elements, sun_gm, sun_elements, earth_radius_km, moon_radius_km, hill_earth_km, hill_moon_km, times, flows, order))]
+#[allow(clippy::too_many_arguments)]
+pub fn geocentric_fate_criteria_py(
+    earth_gm: f64,
+    moon_gm: f64,
+    moon_elements: Vec<f64>,
+    sun_gm: f64,
+    sun_elements: Option<Vec<f64>>,
+    earth_radius_km: f64,
+    moon_radius_km: f64,
+    hill_earth_km: f64,
+    hill_moon_km: f64,
+    times: Vec<f64>,
+    flows: Vec<Vec<Py<Da>>>,
+    order: u32,
+    py: Python<'_>,
+) -> PyResult<Vec<Vec<Da>>> {
+    use e2m2e_dyn::fate_da::fate_da_criterion_polys;
+
+    let config = fate_da_config(
+        earth_gm,
+        moon_gm,
+        moon_elements,
+        sun_gm,
+        sun_elements,
+        earth_radius_km,
+        moon_radius_km,
+        hill_earth_km,
+        hill_moon_km,
+        // 判据多项式的构造不积分，跨度不参与。
+        0.0,
+    )?;
+    let flow_cores: Vec<Vec<DaCore>> = flows
+        .iter()
+        .map(|row| {
+            row.iter()
+                .map(|poly| poly.borrow(py).inner.clone())
+                .collect()
+        })
+        .collect();
+
+    let polys = py
+        .allow_threads(|| fate_da_criterion_polys(&config, &times, &flow_cores, order))
+        .map_err(|e| fate_da_err("geocentric fate criteria construction failed", e))?;
+
+    Ok(polys
+        .into_iter()
+        .map(|row| row.into_iter().map(Da::from_core).collect())
+        .collect())
 }
 
 /// Python 接口：在给定初值偏差处求值地心命运 DA 多项式流（issue #826）。
@@ -878,8 +1024,6 @@ pub fn evaluate_geocentric_fate_da_py(
     deviation: Vec<f64>,
     py: Python<'_>,
 ) -> PyResult<PyObject> {
-    use e2m2e_dyn::fate_da::evaluate_fate_da;
-
     if deviation.len() != 6 {
         return Err(PyValueError::new_err(format!(
             "deviation must have length 6, got {}",
@@ -899,8 +1043,81 @@ pub fn evaluate_geocentric_fate_da_py(
         // 求值不积分，跨度不参与；用 0 明确表示未使用。
         0.0,
     )?;
-    let mut deviation_arr = [0.0_f64; 6];
-    deviation_arr.copy_from_slice(&deviation);
+
+    evaluate_fate_verdict_to_py(py, &config, &times, &flows, &megno, &megno_mean, &deviation)
+}
+
+/// Python 接口：在任意维求值点求值地心命运 DA 多项式流（issue #788）。
+///
+/// 与 ``evaluate_geocentric_fate_da_py`` 的判据口径相同，区别是求值点
+/// ``args`` 的维数由调用方决定，须与 ``flows`` 的 DA 变量个数一致。制图
+/// 路径用 (a, e) 两变量，因此传两维。
+///
+/// # 返回与错误
+/// 返回契约同 ``evaluate_geocentric_fate_da_py``。参数错误抛
+/// ``ValueError``，DA 求值失败或跨代次对象混用抛 ``RuntimeError``。
+#[pyfunction]
+#[pyo3(signature = (earth_gm, moon_gm, moon_elements, sun_gm, sun_elements, earth_radius_km, moon_radius_km, hill_earth_km, hill_moon_km, times, flows, megno, megno_mean, args))]
+#[allow(clippy::too_many_arguments)]
+pub fn evaluate_geocentric_fate_da_at_py(
+    earth_gm: f64,
+    moon_gm: f64,
+    moon_elements: Vec<f64>,
+    sun_gm: f64,
+    sun_elements: Option<Vec<f64>>,
+    earth_radius_km: f64,
+    moon_radius_km: f64,
+    hill_earth_km: f64,
+    hill_moon_km: f64,
+    times: Vec<f64>,
+    flows: Vec<Vec<Py<Da>>>,
+    megno: Vec<Py<Da>>,
+    megno_mean: Vec<Py<Da>>,
+    args: Vec<f64>,
+    py: Python<'_>,
+) -> PyResult<PyObject> {
+    if args.is_empty() {
+        return Err(PyValueError::new_err(
+            "args 不能为空：须给出与 DA 流变量个数一致的求值点",
+        ));
+    }
+    if let Some(first) = flows.first().and_then(|row| row.first()) {
+        let n_vars = first.borrow(py).linear().len();
+        if args.len() != n_vars {
+            return Err(PyValueError::new_err(format!(
+                "args 长度 {} 与流的变量数 {n_vars} 不一致",
+                args.len()
+            )));
+        }
+    }
+    let config = fate_da_config(
+        earth_gm,
+        moon_gm,
+        moon_elements,
+        sun_gm,
+        sun_elements,
+        earth_radius_km,
+        moon_radius_km,
+        hill_earth_km,
+        hill_moon_km,
+        // 求值不积分，跨度不参与；用 0 明确表示未使用。
+        0.0,
+    )?;
+    evaluate_fate_verdict_to_py(py, &config, &times, &flows, &megno, &megno_mean, &args)
+}
+
+/// 判据求值共用实现：把 Python 侧多项式转核心对象、求值并构造返回 dict。
+#[allow(clippy::too_many_arguments)]
+fn evaluate_fate_verdict_to_py(
+    py: Python<'_>,
+    config: &e2m2e_dyn::fate_da::FateDaConfig,
+    times: &[f64],
+    flows: &[Vec<Py<Da>>],
+    megno: &[Py<Da>],
+    megno_mean: &[Py<Da>],
+    deviation: &[f64],
+) -> PyResult<PyObject> {
+    use e2m2e_dyn::fate_da::evaluate_fate_da;
 
     let flow_cores: Vec<Vec<DaCore>> = flows
         .iter()
@@ -922,12 +1139,12 @@ pub fn evaluate_geocentric_fate_da_py(
     let verdict = py
         .allow_threads(|| {
             evaluate_fate_da(
-                &config,
-                &times,
+                config,
+                times,
                 &flow_cores,
                 &megno_cores,
                 &megno_mean_cores,
-                &deviation_arr,
+                deviation,
             )
         })
         .map_err(|e| fate_da_err("geocentric fate DA evaluation failed", e))?;
