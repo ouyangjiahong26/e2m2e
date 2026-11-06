@@ -79,3 +79,14 @@ be asserted with documented tolerances and reproduction traps; result values
 (third-party simulation/optimization outputs) are docstring-only manual
 references. ADR 0055 also names degenerate-limit anchoring and mechanism
 tests as oracle classes already in repo practice.
+
+## Revision (2026-11-06, #848 diagnostic entry)
+
+ADR 0066 narrows the 2026-08-16 revision's exclusion of cross-check scripts.
+One manual normal-form entry, `scripts/diagnose_qiao_normal_form.py`, is
+registered under `scripts/`. It prints pointwise differences and frequency
+and action comparisons without thresholds, verdicts, or an
+agreement-dependent exit code. It is not collected by pytest, not invoked by
+CI or the Makefile, ships no qiao data, and remains no oracle or release
+contract. The prohibition on treating external pipeline intermediates as
+regression baselines is unchanged.

@@ -166,3 +166,13 @@ checks. SPICE kernels remain the project's supported standard runtime dependency
 calls only e2m2e itself plus SPICE, reading no qiao data, so its runtime
 kernel-pool probing stays. It is definition-level behavioral checking of e2m2e's
 own ephemeris dynamics — not external-software cross-checking.
+
+## Revision (2026-11-06, #848 diagnostic entry)
+
+ADR 0066 narrows the 2026-08-16 revision's statement that the repo maintains no
+qiao cross-check scripts. One manual normal-form entry,
+`scripts/diagnose_qiao_normal_form.py`, is registered under `scripts/`. It
+prints differences and frequency and action comparisons without thresholds or
+verdicts, is not collected by pytest, is not invoked by CI or the Makefile,
+ships no qiao data, and remains no oracle. The rest of this revision stands,
+including the ban on qiao intermediates as regression baselines.
