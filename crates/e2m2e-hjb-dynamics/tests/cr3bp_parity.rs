@@ -8,7 +8,8 @@
 use e2m2e_forces::cr3bp::{cr3bp_eom, propagate_cr3bp};
 use e2m2e_hjb_dynamics::Cr3bpSynodic;
 
-const MU_EARTH_MOON: f64 = 0.01215;
+/// 地月质量比（DE421），与 e2m2e 数据常量 constants.toml 的默认值同源。
+const MU_EARTH_MOON: f64 = 0.012150585350562453;
 
 fn add_scaled(state: [f64; 4], k: [f64; 4], scale: f64) -> [f64; 4] {
     [
@@ -49,7 +50,7 @@ fn vector_field_matches_cr3bp_eom_planar_slice() {
 /// μ 取值敏感性：不同 μ 下两实现仍逐项一致（防止参数位置写反）。
 #[test]
 fn vector_field_parity_across_mu() {
-    for mu in [0.01215, 0.1, 0.3] {
+    for mu in [MU_EARTH_MOON, 0.1, 0.3] {
         let h = Cr3bpSynodic::new(mu, 0.5, 0.1);
         let state4 = [0.8, 0.2, -0.1, 0.4];
         let state6 = [state4[0], state4[1], 0.0, state4[2], state4[3], 0.0];
