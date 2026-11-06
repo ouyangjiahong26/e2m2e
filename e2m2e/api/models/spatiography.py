@@ -59,7 +59,7 @@ class SpatiographyScalesResponse(ResultResponse):
 
 
 class SpatiographyClassifyRequest(_ApiModel):
-    """分区区域分类输入。"""
+    """五区分类输入。"""
 
     states: list[list[float]] = Field(
         min_length=1,
@@ -73,7 +73,7 @@ class SpatiographyClassifyRequest(_ApiModel):
     )
     reference: Literal["table1", "table4"] = Field(
         default="table1",
-        description="分区口径：table1 = 论文 Table 1 五省语义；table4 = 附录 B 六"
+        description="分区口径：table1 = 论文 Table 1 五区语义；table4 = 附录 B 六"
         "制图带（deliberate-overlap，相邻区端部有意重叠）",
     )
     include_overlaps: bool = Field(
@@ -83,7 +83,7 @@ class SpatiographyClassifyRequest(_ApiModel):
 
 
 class SpatiographyClassifyResponse(ResultResponse):
-    """分区区域分类输出。"""
+    """五区分类输出。"""
 
     zone_ids: list[list[int]] = Field(
         description="逐状态区域 id 列表（重叠带多值、升序），名称见 legend"
@@ -102,7 +102,7 @@ class SpatiographyClassifyResponse(ResultResponse):
 
 
 class SpatiographyIntervalClassifyRequest(_ApiModel):
-    """带不确定度的分区区域分类输入（状态盒，issue #785）。"""
+    """带不确定度的五区分类输入（状态盒，issue #785）。"""
 
     state: list[float] = Field(
         min_length=6,
@@ -124,7 +124,7 @@ class SpatiographyIntervalClassifyRequest(_ApiModel):
     )
     reference: Literal["table1", "table4"] = Field(
         default="table1",
-        description="分区口径：table1 = 论文 Table 1 五省语义；table4 = 附录 B 六"
+        description="分区口径：table1 = 论文 Table 1 五区语义；table4 = 附录 B 六"
         "制图带（deliberate-overlap，相邻区端部有意重叠）",
     )
     truncation_order: int = Field(
@@ -137,7 +137,7 @@ class SpatiographyIntervalClassifyRequest(_ApiModel):
 
 
 class SpatiographyIntervalClassifyResponse(ResultResponse):
-    """带不确定度的分区区域分类输出（区间界 + possible/certain 双标签）。"""
+    """带不确定度的五区分类输出（区间界 + possible/certain 双标签）。"""
 
     r_geocentric_km: list[float] = Field(description="地心距区间 [lo, hi]（km）")
     rho_selenocentric_km: list[float] = Field(description="月心距区间 [lo, hi]（km）")
@@ -203,11 +203,11 @@ class SpatiographyBoundariesResponse(ResultResponse):
 
 
 class SpatiographyMapRequest(_ApiModel):
-    """六域两层天图输入（Primer §7.3 / Table 4，ADR 0041 Phase 3c）。
+    """六域两层宿命图输入（Primer §7.3 / Table 4，ADR 0041 Phase 3c）。
 
     网格初值按命名场景（2027-08-02 日全食历元、(Ω,ω,M) 固定角、
     i = 月轨面、反 aligned 拱线）生成；逐格传播 EM/EMS 点质量模型
-    （MEGNO + 命运两层）。网格分辨率与积分窗按需收缩——CI 走抽查
+    （MEGNO + 宿命两层）。网格分辨率与积分窗按需收缩——CI 走抽查
     小网格，全量制图走 scripts/ 手动（ADR 0037 的端到端边界）。
     """
 
@@ -245,7 +245,7 @@ class SpatiographyMapRequest(_ApiModel):
 
 
 class SpatiographyMapResponse(ResultResponse):
-    """六域两层天图输出（Ȳ 场 + 命运场 + 诊断量；大数组可走 sidecar 帧）。"""
+    """六域两层宿命图输出（Ȳ 场 + 宿命场 + 诊断量；大数组可走 sidecar 帧）。"""
 
     zone: str = Field(description="制图域名")
     model: str = Field(description="动力学模型（em/ems）")
@@ -257,7 +257,7 @@ class SpatiographyMapResponse(ResultResponse):
         "sidecar 帧路径下为 None 占位（帧序第 1 帧）"
     )
     fate_ids: list[list[int]] | None = Field(
-        description="命运类 id 场（索引 fate_legend；sidecar 帧路径下为 None 占位，"
+        description="宿命类 id 场（索引 fate_legend；sidecar 帧路径下为 None 占位，"
         "帧序第 2 帧，以 f32 编码的类 id）"
     )
     t_escape_years_field: list[list[float | None]] | None = Field(
@@ -269,8 +269,8 @@ class SpatiographyMapResponse(ResultResponse):
     min_r_geo_km_field: list[list[float | None]] | None = Field(
         description="最小地心距场（km；帧序第 5 帧）"
     )
-    fate_legend: dict[str, str] = Field(description="命运类 id → 名称（八类）")
-    thresholds: dict[str, float] = Field(description="命运分类阈值（登记自由参数回显）")
+    fate_legend: dict[str, str] = Field(description="宿命类 id → 名称（八类）")
+    thresholds: dict[str, float] = Field(description="宿命分类阈值（登记自由参数回显）")
     scenario: dict[str, Any] = Field(description="命名场景回显（历元、固定角、出处）")
     diagnostic_focus: str = Field(description="该区诊断聚焦（Table 4 Description 口径）")
     details: dict[str, Any]

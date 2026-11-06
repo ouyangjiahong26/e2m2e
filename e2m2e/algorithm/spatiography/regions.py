@@ -1,6 +1,6 @@
-"""区域分类器（spatiography regions）。
+"""五区分类（spatiography regions）。
 
-五省分区体系与判定函数（论文 §5 Table 1、附录 B Table 4、§3.2 五拓扑）。
+五区分类体系与判定函数（论文 §5 Table 1、附录 B Table 4、§3.2 五拓扑）。
 
 命名铁律（论文 §2.6，ADR 0041）：``Cislunar`` 只用于两个带级区域、绝不作
 伞式值；整个地月耦合环境的总称是 geolunar space / Earth-Moon system space；
@@ -48,7 +48,7 @@ __all__ = [
 
 
 class RegionId(enum.IntEnum):
-    """五省分区枚举（论文 §2.6/§5 命名纪律，见模块 docstring）。"""
+    """五区分类枚举（论文 §2.6/§5 命名纪律，见模块 docstring）。"""
 
     TERRESTRIAL = 0
     CISLUNAR_INNER_SECULAR = 1

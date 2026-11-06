@@ -1,4 +1,4 @@
-//! CR3BP/BCR4BP 纯状态与 STM 传播、MEGNO 及地心命运图的 PyO3 绑定。
+//! CR3BP/BCR4BP 纯状态与 STM 传播、MEGNO 及地心宿命图的 PyO3 绑定。
 
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
@@ -437,7 +437,7 @@ fn parse_initial_delta(initial_delta: Option<Vec<f64>>) -> PyResult<Option<[f64;
     }
 }
 
-/// 解析地心命运制图配置（EM/EMS），供 f64 制图内核与 DA 多项式流共用。
+/// 解析地心宿命制图配置（EM/EMS），供 f64 制图内核与 DA 多项式流共用。
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn fate_map_config(
     earth_gm: f64,
@@ -503,10 +503,10 @@ pub(crate) fn fate_map_config(
     })
 }
 
-/// Python 接口：地心 EM/EMS 六域制图单格传播（命运 + MEGNO，式 142）。
+/// Python 接口：地心 EM/EMS 六域制图单格传播（宿命 + MEGNO，式 142）。
 ///
 /// 模型：地心点质量 + 摄动天体固定开普勒椭圆（月，EMS 另加日）；
-/// 命运事件在积分循环内检测（终端早停可关）。
+/// 宿命事件在积分循环内检测（终端早停可关）。
 ///
 /// # 参数
 /// - `earth_gm` / `moon_gm` / `sun_gm`：GM，km³/s²；`sun_gm = 0` 表示 EM 模型。

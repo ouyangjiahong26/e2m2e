@@ -103,11 +103,11 @@ e2m2e 对外提供一套工具，按职责分给三个类：任务级入口 `Fac
 ### 分区分析（Spatiography）
 
 - `spatiography_scales`：分区解析尺度计算。
-- `spatiography_classify`：分区区域分类。
-- `spatiography_interval_classify`：带不确定度的区间化分区分类，输出可能区域与确定区域双标签。
+- `spatiography_classify`：五区分类。
+- `spatiography_interval_classify`：带不确定度的区间化五区分类，输出可能区域与确定区域双标签。
 - `spatiography_boundaries`：分区边界几何。
 - `spatiography_resonance_atlas`：共振图集。
-- `spatiography_dynamical_map`：六域两层天图。
+- `spatiography_dynamical_map`：六域两层宿命图。
 
 ### 数值内核与 SPICE
 

@@ -371,7 +371,7 @@ def test_spatiography_dynamical_map_binary_roundtrip(facade):
     ybar, dtype, _ = decode_frame(frames[0])
     assert dtype == "f64" and ybar.shape == (3, 2)
     assert np.any(np.isfinite(ybar))
-    # 帧 2 = 命运类 id 场（f64 编码的整数 id）。
+    # 帧 2 = 宿命类 id 场（f64 编码的整数 id）。
     fate, _, _ = decode_frame(frames[1])
     assert fate.shape == (3, 2)
     assert np.allclose(fate, np.round(fate), atol=1e-9)

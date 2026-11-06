@@ -46,7 +46,7 @@ def small_map() -> DaMapResult:
 
 
 def test_leaf_metadata_and_area_coverage(small_map):
-    """叶子带命运、深度、判据状态与 MEGNO 包围，且逐格拼满基础格。"""
+    """叶子带宿命、深度、判据状态与 MEGNO 包围，且逐格拼满基础格。"""
     assert isinstance(small_map, DaMapResult)
     assert small_map.cells == 4
     assert small_map.status is ConvergenceState.CONVERGED
@@ -165,7 +165,7 @@ def test_point_lookup_matches_leaf_center(small_map):
 
 
 def test_pointwise_verdict_matches_leaf_center(small_map):
-    """叶心处的叶内多项式求值与叶记录的命运、MEGNO 一致。"""
+    """叶心处的叶内多项式求值与叶记录的宿命、MEGNO 一致。"""
     for leaf in small_map.leaves:
         if leaf.fate is None:
             continue

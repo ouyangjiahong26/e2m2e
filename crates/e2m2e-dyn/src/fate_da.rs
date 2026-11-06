@@ -1,6 +1,6 @@
-//! 地心 EM/EMS 命运的 DA 多项式流内核（issue #826，ADR 0059）。
+//! 地心 EM/EMS 宿命的 DA 多项式流内核（issue #826，ADR 0059）。
 //!
-//! 制图内核 `cartography` 逐格做一次 PD78 传播，得到该格的 MEGNO 与命运。
+//! 制图内核 `cartography` 逐格做一次 PD78 传播，得到该格的 MEGNO 与宿命。
 //! 本模块把同一套地心 EM/EMS 动力学连同 MEGNO 累加量一起多项式化：以格心
 //! 初值的六分量偏差为 DA 变量（变量 1..=6 对应 δx, δy, δz, δvx, δvy, δvz），
 //! 初值多项式取恒等映射 `yᵢ = constant(y₀ᵢ) + variable(i)`，在 DA 算术下用
@@ -29,7 +29,7 @@
 //!
 //! 求值时刻给出 `Y = 2·I₁/t` 与 `Ȳ = I₂/t` 的多项式。t = 0 时两者取常数零。
 //!
-//! # 命运判据
+//! # 宿命判据
 //!
 //! 判据与 `cartography` 一致：再入 `|r| ≤ R⊕`、撞月 `|r − r☾| ≤ R☾`、
 //! 逃逸 `|r| ≥ r_H⊕`，优先序再入、撞月、逃逸。多项式流不提前停止，整窗
@@ -143,7 +143,7 @@ pub struct FateCellSample {
     pub escape: CriterionBound,
 }
 
-/// 单点命运求值结果。布尔量与时刻按首次穿越记录。`terminal` 取最早穿越步
+/// 单点宿命求值结果。布尔量与时刻按首次穿越记录。`terminal` 取最早穿越步
 /// 的优先序事件（0 再入、1 撞月、2 逃逸）。
 pub struct FatePointVerdict {
     pub states: Vec<[f64; 6]>,
@@ -362,7 +362,7 @@ fn validate_t_eval(span_s: f64, t_eval: &[f64]) -> Result<(), DaFlowError> {
     Ok(())
 }
 
-/// 地心 EM/EMS 命运的 DA 多项式流传播。
+/// 地心 EM/EMS 宿命的 DA 多项式流传播。
 ///
 /// 初值多项式为恒等映射 `constant(y₀ᵢ) + variable(i+1)`，切向量取单位 x
 /// 向量，MEGNO 累加量取常数零。事件序列为 `t_eval` 逐点加积分窗右端，
@@ -403,7 +403,7 @@ pub fn propagate_geocentric_fate_da(
     run_fate_propagation(config, t_eval, y, order, step)
 }
 
-/// 由调用方多项式初值出发的地心 EM/EMS 命运 DA 多项式流（issue #788）。
+/// 由调用方多项式初值出发的地心 EM/EMS 宿命 DA 多项式流（issue #788）。
 ///
 /// 状态六分量直接取调用方给的多项式，变量个数与含义由调用方决定，例如
 /// 制图的 (a, e) 两变量。切向量取单位 x 向量的常数初值，MEGNO 累加量取
@@ -658,7 +658,7 @@ pub fn fate_da_cell_bounds(
     Ok(samples)
 }
 
-/// 在给定初值偏差处求值多项式流，得到该点的状态、MEGNO 与命运判定。
+/// 在给定初值偏差处求值多项式流，得到该点的状态、MEGNO 与宿命判定。
 ///
 /// 判据按相邻求值时刻的 `g` 符号变化判定穿越（起点须在判据外，`g > 0`），
 /// 时刻按 `g₀/(g₀−g₁)` 线性插值，与 `cartography::check_events` 同口径。

@@ -1,4 +1,4 @@
-"""六域两层天图管线测试（Primer §7.3 / Table 4，ADR 0041 Phase 3c）。
+"""六域两层宿命图管线测试（Primer §7.3 / Table 4，ADR 0041 Phase 3c）。
 
 验收口径（issue #580）：
 - 命名场景统一初值切片（line 1413）：历元、固定角、反 aligned、M=0；

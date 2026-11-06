@@ -1,15 +1,14 @@
 """地月空间分区（spatiography）。
 
 论文式分区体系的解析内核：Rosengren et al. 2026《The Astrodynamics Primer
-on Cislunar and Translunar Space》§5 的全部边界尺度、共振梯、五省分类器与
+on Cislunar and Translunar Space》§5 的全部边界尺度、共振梯、五区分类器与
 可视化边界几何。属二档查询能力（ADR 0014）；常数与复现陷阱见 ADR 0041。
 
 核心概念：
-
-- **五省层级（five provinces）**：terrestrial → cislunar（内带长期主导 /
-  外带共振结构化）→ circumlunar（L1/L2 gateway 飞地）→ translunar →
-  heliocentric。``Cislunar`` 只用于两个带级区域名，绝不作伞式值；系统
-  总称用 geolunar space（论文 §2.6 命名纪律）。
+- **五区分类（five provinces）**：地球区域、地月区域（内带长期主导，外带
+  共振结构化）、环月区域（L1/L2 gateway 飞地）、月外区域、日心区域。
+  ``Cislunar`` 只用于两个带级区域名，绝不作伞式值；系统总称用 geolunar
+  space（论文 §2.6 命名纪律）。
 - **Laplace 半径**：地心 r_L（terrestrial/cislunar 界，式 98）与月心
   rho_L（式 124）——日月力矩与中心天体扁率长期效应的交点。
 - **影响球族**：Hill（gateway 稳定性）、Laplace–Tisserand（patched-conic
