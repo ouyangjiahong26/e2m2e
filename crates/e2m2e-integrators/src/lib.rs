@@ -135,6 +135,10 @@ const fn parse_abi_version(s: &str) -> u32 {
 ///   与格内命运求值，issue #826）。
 /// - **v34**：新增 ``_build_profile_py``（扩展构建档位自报，供标定脚本
 ///   记录数据来源，issue #826）。
+/// - **v35**：新增 ``propagate_geocentric_fate_da_with_initial_py`` /
+///   ``evaluate_geocentric_fate_da_at_py`` / ``geocentric_fate_criteria_py``
+///   （由调用方多项式初值出发的地心命运 DA 流、任意维求值与判据多项式，
+///   issue #788）。
 ///
 /// 1→3 跳号实为 1→2→3 两次单步 bump，分别在上述两 commit；不存在跳过的
 /// 中间版本。ADR 0018 记录的 ∂a/∂v 雅可比接口扩是 Rust 内部签名变更，未 bump。
@@ -508,7 +512,19 @@ fn _integrators(m: &Bound<PyModule>) -> PyResult<()> {
         m
     )?)?;
     m.add_function(wrap_pyfunction!(
+        bindings::da::propagate_geocentric_fate_da_with_initial_py,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(
         bindings::da::evaluate_geocentric_fate_da_py,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(
+        bindings::da::evaluate_geocentric_fate_da_at_py,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(
+        bindings::da::geocentric_fate_criteria_py,
         m
     )?)?;
     m.add_class::<bindings::da::Da>()?;

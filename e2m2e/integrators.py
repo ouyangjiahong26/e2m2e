@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     compute_min_distance_py: Any
     da_init_py: Any
     da_initialized_py: Any
+    da_ads_split: Any
     da_set_truncation_order_py: Any
     da_truncation_order_py: Any
     da_vector_invert_py: Any
@@ -40,7 +41,9 @@ if TYPE_CHECKING:
     disable_ephem_cache: Any
     enable_ephem_cache: Any
     ephem_ffi_call_count: Any
+    evaluate_geocentric_fate_da_at_py: Any
     evaluate_geocentric_fate_da_py: Any
+    geocentric_fate_criteria_py: Any
     hello_integrators: Any
     keys_by_order_py: Any
     lambert_batch_py: Any
@@ -87,6 +90,7 @@ if TYPE_CHECKING:
     propagate_cr3bp_megno_py: Any
     propagate_bcr4bp_megno_py: Any
     propagate_geocentric_fate_da_py: Any
+    propagate_geocentric_fate_da_with_initial_py: Any
     propagate_geocentric_fate_map_py: Any
     propagate_kepler_py: Any
     propagate_segments_py: Any
@@ -165,7 +169,9 @@ _RUST_SYMBOLS = (
     "disable_ephem_cache",
     "enable_ephem_cache",
     "ephem_ffi_call_count",
+    "evaluate_geocentric_fate_da_at_py",
     "evaluate_geocentric_fate_da_py",
+    "geocentric_fate_criteria_py",
     "hello_integrators",
     "indirect_term_acceleration",
     "keys_by_order_py",
@@ -215,6 +221,7 @@ _RUST_SYMBOLS = (
     "propagate_cr3bp_megno_py",
     "propagate_bcr4bp_megno_py",
     "propagate_geocentric_fate_da_py",
+    "propagate_geocentric_fate_da_with_initial_py",
     "propagate_geocentric_fate_map_py",
     "propagate_kepler_py",
     "propagate_segments_py",
@@ -376,7 +383,9 @@ __all__ = [
     "disable_ephem_cache",
     "enable_ephem_cache",
     "ephem_ffi_call_count",
+    "evaluate_geocentric_fate_da_at_py",
     "evaluate_geocentric_fate_da_py",
+    "geocentric_fate_criteria_py",
     "grid_search_rust",
     "grid_search_rust_serial",
     "hello_integrators",
@@ -431,6 +440,7 @@ __all__ = [
     "propagate_cr3bp_megno_py",
     "propagate_bcr4bp_megno_py",
     "propagate_geocentric_fate_da_py",
+    "propagate_geocentric_fate_da_with_initial_py",
     "propagate_geocentric_fate_map_py",
     "propagate_kepler_py",
     "propagate_segments_py",
