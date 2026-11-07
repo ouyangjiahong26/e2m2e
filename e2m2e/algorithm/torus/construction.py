@@ -575,9 +575,10 @@ def _newton(problem: _Problem, q0: np.ndarray, max_iterations: int) -> _Outcome:
         assert stms is not None
         jac = _jacobian(problem, q, stms)
         left, singular, right_t = np.linalg.svd(jac, full_matrices=False)
-        # 丢弃最小的 free_directions 个奇异方向：双中心对种子的面内振幅
-        # 方向是精确零空间（数值 σ 极小但非零），按 σ/σ² 放大会把步长
-        # 爆到该方向上；该方向的解族成员都满足方程，显式忽略即可。
+        # 丢弃最小的 free_directions 个奇异方向：其余中心对被奴役的振幅
+        # 响应在方程组里是近零奇异方向（数值 σ 极小但非零），按 σ/σ² 放
+        # 大会把步长爆到该方向上；这些方向不是独立的族参数，显式忽略即
+        # 可。
         cutoff = len(singular) - problem.free_directions
         keep = np.arange(len(singular)) < cutoff
         filter_ = np.where(keep & (singular > singular[0] * 1e-12), singular / (singular**2), 0.0)
@@ -802,8 +803,8 @@ def construct_invariant_torus(
     上的曲线采样与旋转数 ρ，方程为两倍过采样相位上的不变性条件、振幅
     钉扎条件（细网格最大法向偏离等于目标振幅）与规范条件。中心乘子
     对默认按谱自动选取法向对（平面种子的 z、vz 支撑规则），恰有一个
-    其余中心对时面内规范行把该方向的振幅一并钉住。选不出唯一对时以
-    状态三元组拒绝。
+    其余中心对时规范行固定它被奴役的振幅方向，环面族仍只有一维。选
+    不出唯一对时以状态三元组拒绝。
 
     Args:
         orbit: 带单圈周期真值的周期轨道，只读取首点状态与周期。
@@ -890,11 +891,12 @@ def construct_invariant_torus(
         )
     _, projection, gauge = _initial_curve(state0, center, amplitude, n_points)
     position_projection = projection[:3, :]
-    # 未规范方向数：每个非平凡单位模对贡献一个环面族振幅参数，钉扎只固定
-    # 所选对（平面种子的法向）的振幅。恰有一个其余中心对时面内规范行把
-    # 该方向的振幅一并钉住，其余对更多时不猜测被规范方向，仍按数量丢弃
-    # 最小的相应数量个奇异方向（见 _newton）。与中心对选取共用同一筛选
-    # 谓词。
+    # 未规范方向数：一维频闪不变曲线的解族只有一维，钉扎行固定
+    # growth_direction 选定方向的振幅（面内生长时面内与法向角色互换）。
+    # 其余中心对不贡献独立族参数，它们在方程组里表现为额外的近零奇异方
+    # 向。恰有一个其余中心对时，规范行固定它被奴役的振幅方向，其余对更
+    # 多时不猜测被规范方向，仍按数量丢弃最小的相应数量个奇异方向（见
+    # _newton）。与中心对选取共用同一筛选谓词。
     free_directions = max(0, unit_pairs - 1 - int(in_plane_gauge is not None))
     fine_amplitude = _amplitude_monitor(state0, n_points, position_projection)
 
