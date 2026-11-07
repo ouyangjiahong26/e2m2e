@@ -67,6 +67,7 @@ pub(crate) enum Spec {
     Ro {
         resonance_p: u32,
         resonance_q: u32,
+        retrograde: bool,
         min_amplitude_km: f64,
         max_amplitude_km: f64,
         member_limit: usize,

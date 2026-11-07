@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 
+from ...data.templates import ro_direction_name
 from ...data.templates.seed import MOON_RADIUS_KM
 from ...data.types.orbit import Orbit, OrbitFamily
 from ...integrators import generate_cr3bp_family_py, generate_cr3bp_family_windows_py
@@ -165,6 +166,7 @@ def _member_parameters(
             result.update(
                 resonance_p=request["resonance_p"],
                 resonance_q=request["resonance_q"],
+                resonance_direction=ro_direction_name(bool(request.get("resonance_retrograde"))),
             )
         for key in (
             "jacobi_drift",
@@ -229,6 +231,7 @@ def _family_metadata(
             ],
             resonance_p=request["resonance_p"],
             resonance_q=request["resonance_q"],
+            resonance_direction=ro_direction_name(bool(request.get("resonance_retrograde"))),
         )
     else:
         metadata.update(

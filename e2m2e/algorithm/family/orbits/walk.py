@@ -141,6 +141,7 @@ def _walk_family(
     seed_orbit: Orbit | None = None,
     max_iter: int = 60,
     step_growth: float = 1.0,
+    retry_probe: bool = False,
 ) -> Orbit:
     """沿轨道族行走，使 ``measure(orbit(p))`` 命中 ``target`` （±tol）。
 
@@ -149,7 +150,8 @@ def _walk_family(
     单调。先用一步试探出增减方向，定步行走跨过目标后用二分法收敛；
     修正发散时步长减半重试，每步成功后步长按 ``step_growth`` 增长
     （默认 1.0 即固定步长）。``seed_orbit`` 给出时作为 ``p_seed`` 处
-    已修正的轨道，跳过首次修正。
+    已修正的轨道，跳过首次修正。``retry_probe`` 为真时试探步失败也
+    减半重试（默认只由启用步长增长的族重试）。
     """
     orbit = seed_orbit if seed_orbit is not None else correct_at(p_seed, None)
     p, m = p_seed, measure(orbit)
@@ -164,7 +166,7 @@ def _walk_family(
             probe = correct_at(p_seed + probe_step, orbit)
             break
         except Cr3bpOrbitError as exc:
-            if step_growth <= 1.0:
+            if step_growth <= 1.0 and not retry_probe:
                 raise
             probe_step *= 0.5
             if probe_step < 1e-4:

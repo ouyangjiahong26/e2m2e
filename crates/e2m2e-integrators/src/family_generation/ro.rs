@@ -1,12 +1,16 @@
 //! RO（共振轨道族）的单次 Rust 生成。
 //!
-//! 族锚定恒星 p:q 共振（p:q = 航天器惯性圈数:月球圈数）：闭合条件为
-//! q 个恒星月内绕地 p 圈，会合系周期 ``T = 2πq``、净卷绕 ``w = p−q``
-//! （与 resonant.csv 目录各族的精确成员同支）。五档均从偏心族入口
-//! 割线钉定精确周期。族行走以 +x 轴穿越点 x0 为参数，振幅 = 一个
+//! 族锚定恒星 p:q 共振（p:q = 航天器惯性圈数绝对值:月球圈数）：闭合
+//! 条件为 q 个恒星月内绕地 |p| 圈，会合系周期 ``T = 2πq``；净卷绕顺行
+//! ``w = p−q``、逆行 ``w = −(p+q)``（与 resonant.csv 目录各族的精确
+//! 成员同支）。顺行内共振从偏心族入口割线钉定精确周期，外共振与逆行
+//! 走固定半周期入口。族行走以 +x 轴穿越点 x0 为参数，振幅 = 一个
 //! 周期内距地心距离 min/max 均值（km），离开精确成员后周期随振幅漂移。
 
-use super::common::{correct_ro_seed, correct_ro_trial, ro_amplitude_km, Failure};
+use super::common::{
+    correct_ro_seed, correct_ro_trial, ro_amplitude_and_winding_km, ro_amplitude_km, ro_label,
+    ro_winding_target, Failure,
+};
 use super::types::{Context, Member, Outcome, PeriodicOrbit};
 
 /// 名义延拓步长（x0 方向）。修正失败时步长减半重试，成功后恢复名义
@@ -20,6 +24,7 @@ pub(crate) fn generate(
     context: Context,
     resonance_p: u32,
     resonance_q: u32,
+    retrograde: bool,
     min_amplitude_km: f64,
     max_amplitude_km: f64,
     member_limit: usize,
@@ -31,7 +36,7 @@ pub(crate) fn generate(
         return Err("振幅范围必须满足 0 < min_amplitude_km < max_amplitude_km".to_string());
     }
 
-    let seed = match correct_ro_seed(context, resonance_p, resonance_q) {
+    let seed = match correct_ro_seed(context, resonance_p, resonance_q, retrograde) {
         Ok(seed) => seed,
         Err(failure) => return Ok(failure_outcome(member_limit, Vec::new(), failure)),
     };
@@ -79,6 +84,7 @@ pub(crate) fn generate(
                 context,
                 resonance_p,
                 resonance_q,
+                retrograde,
                 direction,
                 currents[index],
             ) {
@@ -154,6 +160,7 @@ fn step_once(
     context: Context,
     resonance_p: u32,
     resonance_q: u32,
+    retrograde: bool,
     direction: f64,
     current: PeriodicOrbit,
 ) -> Step {
@@ -164,9 +171,35 @@ fn step_once(
         // 在族上很陡，邻点续猜会跳到同周期量级的伪支（±20% 周期守卫
         // 拦不住），逐点重建近心点 Kepler 种子可稳定落在目标支上
         // （与 Python ``design_ro`` 振幅行走同一策略）。
-        match correct_ro_trial(context, resonance_p, resonance_q, x_try, &current) {
-            Ok(orbit) => match ro_amplitude_km(context, &orbit) {
-                Ok(amplitude) => return Step::Orbit(orbit, amplitude),
+        match correct_ro_trial(
+            context,
+            resonance_p,
+            resonance_q,
+            x_try,
+            &current,
+            retrograde,
+        ) {
+            Ok(orbit) => match ro_amplitude_and_winding_km(context, &orbit) {
+                Ok((amplitude, winding)) => {
+                    let target = ro_winding_target(resonance_p, resonance_q, retrograde);
+                    if (winding - target).abs() > 0.01 {
+                        // 试探点跳出异方向支按修正失败处理：减半步长重试，
+                        // 只有步长降到下限才判该方向不可达。
+                        step *= 0.5;
+                        if step < MIN_STEP_X0 {
+                            return Step::Failed(Failure {
+                                status: "failed",
+                                cause: "constraint_violation",
+                                message: format!(
+                                    "{} 族行走跳到异方向支：卷绕数 {winding:+.4} 不等于目标 {target:+}",
+                                    ro_label(resonance_p, resonance_q, retrograde)
+                                ),
+                            });
+                        }
+                        continue;
+                    }
+                    return Step::Orbit(orbit, amplitude);
+                }
                 Err(failure) => return Step::Failed(failure),
             },
             Err(_) => {

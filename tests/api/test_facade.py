@@ -141,6 +141,7 @@ class TestFacadeDelegation:
 
         request = captured["request"]
         assert (request.resonance_p, request.resonance_q) == (3, 1)
+        assert request.resonance_direction == "prograde"
         assert request.amplitude is None
         assert response.status is ConvergenceState.CONVERGED
         # 3:1 RO（T = T☾/3）实测分类命中共振标签
@@ -416,12 +417,13 @@ class TestFacadeCallChains:
                 "RO",
                 "design_ro_family",
                 {
-                    "resonance_p": 3,
+                    "resonance_p": 2,
                     "resonance_q": 1,
-                    "min_amplitude_km": 148000.0,
-                    "max_amplitude_km": 156000.0,
+                    "resonance_direction": "retrograde",
+                    "min_amplitude_km": 235000.0,
+                    "max_amplitude_km": 250000.0,
                 },
-                (3, 1, 148000.0, 156000.0),
+                (2, 1, 235000.0, 250000.0),
             ),
             (
                 "FIGURE_EIGHT",
@@ -477,6 +479,8 @@ class TestFacadeCallChains:
             expected_kwargs["continuation_direction"] = "decrease-x0"
         elif orbit_type in ("FIGURE_EIGHT", "RING"):
             expected_kwargs["continuation_direction"] = "increase-x0"
+        elif orbit_type == "RO":
+            expected_kwargs["direction"] = params.get("resonance_direction", "prograde")
         assert isinstance(result, OrbitFamily)
         assert result.family_type == sentinel.family_type
         assert result.status is ConvergenceState.CONVERGED

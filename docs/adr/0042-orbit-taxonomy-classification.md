@@ -122,6 +122,13 @@ ADR 0044 注册，准入依据 ADR 0043 决策 6（内容被响应字段引用�
 3:1/4:1 已改锚 w=2/w=3 的文献偏心支（与外部 resonant.csv 目录 31/41
 族逐位吻合），分类判据本身不变。）*
 
+*（修订注 2026-11-07，#862：共振匹配改为按 ``|n|`` 与 11 个 p:q 比值
+比较，``n`` 的符号记方向修饰 `resonance_direction`（``n > 0`` 顺行，
+``n < 0`` 逆行）。规范字符串与 42 标签集合不变，同一 canonical 同时
+承载顺行与逆行成员；逆行 2:1 由此命中 `resonant_2_1` 并标注逆行，不再
+落到无标签。设计侧同步补齐：顺行外共振 1:2 与逆行 2:1 进入 RO 支持集，
+净卷绕顺行 ``p−q``、逆行 ``−(p+q)``。）*
+
 - **Ingest stamps measured labels**: `classification.taxonomy_labels`
   (record-level deduplicated set) and `members[].taxonomy_label` (member
   primary); the design-side family label remains as provenance. Conflict

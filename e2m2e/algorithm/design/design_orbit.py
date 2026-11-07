@@ -113,6 +113,7 @@ if TYPE_CHECKING:
         perilune_height: float | None
         resonance_p: int | None
         resonance_q: int | None
+        resonance_direction: str | None
         inclination: float | None
         arg_of_pericenter: float | None
         semi_major_axis: float | None
@@ -328,7 +329,13 @@ def _epoch_to_iso(epoch: Sequence[float] | str) -> str:
     return f"{int(y):04d}-{int(mo):02d}-{int(d):02d}T{int(h):02d}:{int(mi):02d}:{float(s):06.3f}"
 
 
-def _cr3bp_orbit_for(sel: str, params: dict[str, float | int], dynamics: CR3BP_Dynamics) -> Orbit:
+def _cr3bp_orbit_for(
+    sel: str,
+    params: dict[str, float | int],
+    dynamics: CR3BP_Dynamics,
+    *,
+    resonance_direction: str = "prograde",
+) -> Orbit:
     """按规范化形状参数生成 CR3BP 周期轨道。"""
     if sel == "DRO":
         return design_dro(params["amplitude"], dynamics=dynamics)
@@ -339,6 +346,7 @@ def _cr3bp_orbit_for(sel: str, params: dict[str, float | int], dynamics: CR3BP_D
             int(params["resonance_p"]),
             int(params["resonance_q"]),
             params.get("amplitude"),
+            direction=resonance_direction,
             dynamics=dynamics,
         )
     if sel == "HALO":
@@ -837,7 +845,17 @@ def design_orbit(
     dynamics = CR3BP_Dynamics(system)
     characteristic_length_km = system.characteristic_length
     assert characteristic_length_km is not None
-    cr3bp_orbit = _cr3bp_orbit_for(sel, params, dynamics)
+    resonance_direction = "prograde"
+    if sel == "RO":
+        requested_direction = getattr(request, "resonance_direction", None)
+        if requested_direction is not None:
+            resonance_direction = requested_direction
+    cr3bp_orbit = _cr3bp_orbit_for(
+        sel,
+        params,
+        dynamics,
+        resonance_direction=resonance_direction,
+    )
     phase = float(params.get("phase", 0.0))
     amplitude_km = float(params["amplitude"]) if params.get("amplitude") is not None else None
     jacobi = float(system.get_jacobi_constant(cr3bp_orbit.states[0]))

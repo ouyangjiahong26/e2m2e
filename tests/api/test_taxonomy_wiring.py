@@ -1,7 +1,8 @@
 """分类学打标接线测试：入库打标、冲突告警、索引列、响应富化、成员提升继承。
 
 族对象由随包 baseline 真实成员组装（单状态 + 周期，与生产 ingest 输入
-同构），不依赖设计管线的重型生成。
+同构），不依赖设计管线的重型生成；RO 方向用例例外，构造一条精确逆行
+成员作为单成员族。
 """
 
 from __future__ import annotations
@@ -85,6 +86,59 @@ def test_family_record_conflict_warns_and_keeps_measured(caplog):
         for meta, _arrays in records
     )
     assert any("分类学冲突" in record.message for record in caplog.records)
+
+
+def test_ro_resonance_direction_conflict_warns(caplog):
+    """RO 逆行成员按 |n| 打 resonant_2_1，方向不符时告警不失败。"""
+    from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+    from e2m2e.algorithm.family import design_ro, earth_moon_system
+    from e2m2e.api.catalog_ingest import stamp_taxonomy_labels
+
+    orbit = design_ro(2, 1, direction="retrograde", dynamics=CR3BP_Dynamics(earth_moon_system()))
+    with caplog.at_level(logging.WARNING, logger="e2m2e.api.catalog_ingest"):
+        labels, member_labels = stamp_taxonomy_labels("ro", [orbit], resonance_direction="prograde")
+    assert labels == ["resonant_2_1"]
+    assert member_labels == ["resonant_2_1"]
+    assert any("共振方向冲突" in record.message for record in caplog.records)
+
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="e2m2e.api.catalog_ingest"):
+        stamp_taxonomy_labels("ro", [orbit], resonance_direction="retrograde")
+    assert not any("共振方向冲突" in record.message for record in caplog.records)
+
+
+def test_family_records_forward_ro_direction(caplog):
+    """build_family_records 把请求方向交给打标：一致不告警，不一致告警。"""
+    from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+    from e2m2e.algorithm.family import design_ro, earth_moon_system
+
+    orbit = design_ro(2, 1, direction="retrograde", dynamics=CR3BP_Dynamics(earth_moon_system()))
+    family = OrbitFamily(orbits=[orbit], family_type="ro", system=orbit.system)
+    family.metadata = {"periodicity": "periodic"}
+    retro = FamilyGenerationRequest(
+        orbit_type="RO",
+        resonance_p=2,
+        resonance_q=1,
+        resonance_direction="retrograde",
+        min_amplitude_km=235000.0,
+        max_amplitude_km=250000.0,
+    )
+    with caplog.at_level(logging.WARNING, logger="e2m2e.api.catalog_ingest"):
+        _, records = _record(family, retro)
+    assert records[0][0]["classification"]["taxonomy_labels"] == ["resonant_2_1"]
+    assert not any("共振方向冲突" in record.message for record in caplog.records)
+
+    prograde = FamilyGenerationRequest(
+        orbit_type="RO",
+        resonance_p=2,
+        resonance_q=1,
+        min_amplitude_km=235000.0,
+        max_amplitude_km=250000.0,
+    )
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="e2m2e.api.catalog_ingest"):
+        _record(family, prograde)
+    assert any("共振方向冲突" in record.message for record in caplog.records)
 
 
 def test_family_payload_enrichment():

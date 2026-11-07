@@ -19,6 +19,8 @@ ADR 0014 决策 8 早就禁止了这类事：值域必须经机器可读的公�
 
 术语清单覆盖分类学标签的结构化形式（规范字符串、类别、族、平动点、半球、共振比）、记录侧 `orbit_family` 名单、`transfer_type` 值。自由文本（`note`）、开放标识（`record_id`、`source_tool`）与数值包络不是术语，不收。
 
+*（修订注 2026-11-07，#862：分类学结构化形式增加 `resonance_direction` 修饰，仅共振标签使用，`None` 表示方向未限定；规范字符串与 42 标签集合不变。）*
+
 ### 2. 常量住数据层
 
 42 标签表及其结构化形式从 `algorithm/orbit_taxonomy/labels.py` 迁到数据层作为静态参考数据，`orbit_family` 封闭集与 `transfer_type` 值与之同住（`e2m2e/data/catalog/terminology.py`）。分类器保留判据级联，留在算法层（ADR 0042 决策 2、3 不变），向上读数据层的表，这是合法的依赖方向。ingest 的期望映射从同一常量取名，不再重述。

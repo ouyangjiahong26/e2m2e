@@ -113,6 +113,7 @@ def test_structured_fields():
     res = parse_taxonomy_label("resonant_3_4")
     assert res.category is TaxonomyCategory.RESONANT
     assert res.resonance == (3, 4)
+    assert res.resonance_direction is None
 
     butterfly = parse_taxonomy_label("butterfly_northern")
     assert butterfly.libration_point is None
@@ -120,7 +121,7 @@ def test_structured_fields():
 
 
 def test_legend_shape():
-    """图例每个条目带六个结构化键，键集与 ADR 0042 一致。"""
+    """图例每个条目带七个结构化键，键集与 ADR 0042 一致。"""
     legend = label_legend()
     assert len(legend) == 42
     for entry in legend.values():
@@ -131,7 +132,10 @@ def test_legend_shape():
             "hemisphere",
             "resonance_p",
             "resonance_q",
+            "resonance_direction",
         }
     assert legend["resonant_2_1"]["resonance_p"] == 2
     assert legend["resonant_2_1"]["resonance_q"] == 1
+    # 词表条目的方向未限定（同一规范串同时承载顺行与逆行成员）
+    assert legend["resonant_2_1"]["resonance_direction"] is None
     assert legend["distant_retrograde"]["category"] == "moon_centered"

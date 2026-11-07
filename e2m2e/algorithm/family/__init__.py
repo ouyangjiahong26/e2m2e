@@ -178,8 +178,8 @@ def _build_registry() -> dict[str, Callable[..., Orbit]]:
         "HALO": design_halo,
         "LYAPUNOV": design_lyapunov,
         "NRHO": design_nrho,
-        "RO": lambda resonance_p, resonance_q, amplitude=None, **kw: design_ro(
-            int(resonance_p), int(resonance_q), amplitude, **kw
+        "RO": lambda resonance_p, resonance_q, amplitude=None, direction="prograde", **kw: (
+            design_ro(int(resonance_p), int(resonance_q), amplitude, direction=direction, **kw)
         ),
         "LISSAJOUS": design_lissajous,
         "AXIAL": design_axial,
