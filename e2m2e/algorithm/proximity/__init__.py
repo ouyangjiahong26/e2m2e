@@ -3,7 +3,8 @@
 领域算法与 station_keeping/family 同类（ADR 0011 迁移，源：``proximity/``）：
 relative_dynamics（RLM/Encke/LVLH）、floquet_modes（Floquet 模态基础解集
 与有界性判据）、phasing（调相）、multi_impulse（多脉冲编排与参考几何）、
-safety（保持点安全）、crlb（编队距离观测设计期 CRLB）。
+safety（保持点安全）、crlb（编队距离观测设计期 CRLB）、formation（远距离
+有界编队设计）。
 
 算法层能力，不设任务级工具。进程内调用方直接 import 使用，CLI、MCP、
 GUI sidecar 不设对应工具（#835，见 ``.out-of-scope/relative-motion-tool-face.md``）。
@@ -23,6 +24,15 @@ from .floquet_modes import (
     invert_modal_basis,
     modal_basis_at,
 )
+from .formation import (
+    BoundedFormationDesign,
+    FormationError,
+    FormationPair,
+    FormationSatellite,
+    TorusReference,
+    design_bounded_formation,
+    relative_distance_tier,
+)
 from .multi_impulse import (
     MultiImpulseSolution,
     RelativeManeuver,
@@ -41,7 +51,14 @@ from .safety import (
 )
 
 __all__ = [
+    "BoundedFormationDesign",
     "CrlbError",
+    "FormationError",
+    "FormationPair",
+    "FormationSatellite",
+    "TorusReference",
+    "design_bounded_formation",
+    "relative_distance_tier",
     "FloquetModeError",
     "FormationCrlbResult",
     "FloquetModeSet",
