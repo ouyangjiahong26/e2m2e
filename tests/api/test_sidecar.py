@@ -356,7 +356,7 @@ def test_spatiography_dynamical_map_binary_roundtrip(facade):
         facade,
         {
             "tool": "spatiography_dynamical_map",
-            "arguments": {"zone": "SC", "n_a": 3, "n_e": 2, "span_years": 0.3},
+            "arguments": {"zone": "secular_cislunar", "n_a": 3, "n_e": 2, "span_years": 0.3},
             "binary_dtype": "f64",
         },
     )
@@ -380,7 +380,10 @@ def test_spatiography_dynamical_map_binary_roundtrip(facade):
 def test_spatiography_dynamical_map_requires_binary_dtype(facade):
     chunks = handle_request(
         facade,
-        {"tool": "spatiography_dynamical_map", "arguments": {"zone": "SC", "n_a": 2, "n_e": 2}},
+        {
+            "tool": "spatiography_dynamical_map",
+            "arguments": {"zone": "secular_cislunar", "n_a": 2, "n_e": 2},
+        },
     )
     [line] = [json.loads(c) for c in chunks]
     assert line["status"] == "error"

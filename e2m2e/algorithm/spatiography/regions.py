@@ -69,15 +69,15 @@ REGION_LEGEND: dict[int, str] = {
 }
 
 #: Table 4 制图分区带（a/a☾，附录 B；区限为 Gallardo separatrix-edge 包络，
-#: 相邻区端部有意重叠）。SC 上缘 0.35 与 Table 1 的 5:1ζ=0.34 差 0.01 属两
-#: 表口径差，分类器按所选 reference 各自忠实复现。
+#: 相邻区端部有意重叠）。secular_cislunar 上缘 0.35 与 Table 1 的 5:1ζ=0.34
+#: 差 0.01 属两表口径差，分类器按所选 reference 各自忠实复现。
 _TABLE4_BANDS: tuple[tuple[float, float], ...] = (
-    (0.13, 0.35),  # SC → CISLUNAR_INNER_SECULAR
-    (0.33, 0.89),  # CR → CISLUNAR_OUTER_RESONANT
-    (0.84, 1.16),  # CG → CIRCUMLUNAR
-    (1.08, 2.03),  # IT → TRANSLUNAR
-    (1.91, 3.34),  # OT → TRANSLUNAR
-    (3.03, 3.90),  # TF → TRANSLUNAR
+    (0.13, 0.35),  # secular_cislunar → CISLUNAR_INNER_SECULAR
+    (0.33, 0.89),  # cislunar_resonant → CISLUNAR_OUTER_RESONANT
+    (0.84, 1.16),  # circumlunar_gateway → CIRCUMLUNAR
+    (1.08, 2.03),  # inner_translunar → TRANSLUNAR
+    (1.91, 3.34),  # outer_translunar → TRANSLUNAR
+    (3.03, 3.90),  # translunar_fringe → TRANSLUNAR
 )
 _TABLE4_TO_REGION: tuple[RegionId, ...] = (
     RegionId.CISLUNAR_INNER_SECULAR,

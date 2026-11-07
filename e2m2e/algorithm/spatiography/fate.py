@@ -12,8 +12,8 @@
 
 - **MEGNO 阈值带**：``|Ȳ − 2| ≤ ybar_ordered_band`` 记 ordered、
   ``Ȳ ≥ 2 + ybar_chaotic_excess`` 记 chaotic、之间记 unclassified。
-  缺省 0.2 / 1.0，定标口径：#578 的共振位置交叉验证（SC 区低倾切片
-  近全 Ȳ ≈ 2，论文 line 1419）。
+  缺省 0.2 / 1.0，定标口径：#578 的共振位置交叉验证（secular_cislunar
+  区低倾切片近全 Ȳ ≈ 2，论文 line 1419）。
 - **撞月几何判据**：月面碰撞 ``r_sel ≤ R☾``（月心距触月面），区别于
   进月球 Hill 区（``r_sel ≤ ρ_H``，非终端、只计数）——三选一取月面
   碰撞，与 CR3BP ``collision_detection`` 的半径语义一致。

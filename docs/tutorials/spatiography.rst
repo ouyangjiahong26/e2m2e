@@ -46,7 +46,7 @@
    atlas = sp.spatiography_resonance_atlas(products=["vzlk_portrait"])
    print(atlas.status, sorted(atlas.vzlk))
 
-   chart = sp.spatiography_dynamical_map(zone="SC", n_a=2, n_e=2, span_years=1.0)
+   chart = sp.spatiography_dynamical_map(zone="secular_cislunar", n_a=2, n_e=2, span_years=1.0)
    print(chart.status, chart.span_years, "年", len(chart.fate_legend), "类宿命")
 
 输出解读
@@ -69,7 +69,8 @@
 - ``spatiography_resonance_atlas``：三种产品，Gallardo 共振半宽包络
   ``gallardo_widths``、拱线驻定 loci ``secular_loci``、vZLK 相图
   ``vzlk_portrait``。``vzlk`` 携带临界倾角与 vZLK 时间尺度。
-- ``spatiography_dynamical_map``：按六域（SC/CR/CG/IT/OT/TF）在 (a/a☾, e)
+- ``spatiography_dynamical_map``：按六域（secular_cislunar、cislunar_resonant、
+  circumlunar_gateway、inner_translunar、outer_translunar、translunar_fringe）在 (a/a☾, e)
   网格上传播 EM／EMS 点质量模型，输出 MEGNO Ȳ 场与八类宿命场。分辨率与
   积分窗按需收缩（本例取最小网格演示），全量制图走 ``scripts/``。
 

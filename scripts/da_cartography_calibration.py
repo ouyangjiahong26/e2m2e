@@ -58,7 +58,7 @@ from e2m2e.integrators import (
 )
 
 # ---- 前置登记常量（跑基线前写死） ----
-ZONE = "SC"
+ZONE = "secular_cislunar"
 MODEL = "em"
 E_MIN = 0.0
 E_MAX = 0.6
@@ -128,7 +128,7 @@ def _median_time(fn, repeats: int = REPEATS) -> float:
 
 
 def _representative_state() -> list[float]:
-    """SC 区低偏心率代表点，远离地球再入带。"""
+    """secular_cislunar 区低偏心率代表点，远离地球再入带。"""
     a_km = 0.35 * C.moon_a_km
     state = elements_to_state(
         a_km,
