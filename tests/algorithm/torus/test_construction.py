@@ -77,9 +77,9 @@ class TestConstruction:
     def test_planar_dro_converges_with_in_plane_gauge(self, dro_seed) -> None:
         """平面双中心对种子：面内规范消除未规范方向后真实收敛。
 
-        面内振幅规范行把第二个环面族方向钉住（第二阶段），DRO 小振幅
-        构造不再塌缩：振幅命中目标、残差达定义级、旋转数仍钉在法向中
-        心对辐角的零振幅极限。
+        面内规范行固定被奴役的面内振幅方向（第二阶段），DRO 小振幅构
+        造不再塌缩：振幅命中目标、残差达定义级、旋转数仍钉在法向中心
+        对辐角的零振幅极限。
         """
         orbit, dynamics = dro_seed
         result = construct_invariant_torus(orbit, 1e-4, n_points=17, dynamics=dynamics)
