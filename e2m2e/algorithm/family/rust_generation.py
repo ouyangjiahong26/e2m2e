@@ -134,7 +134,7 @@ def _member_parameters(
     item: dict[str, Any],
     request: dict[str, Any],
 ) -> dict[str, Any]:
-    if family_type in ("dro", "ro"):
+    if family_type in ("dro", "dpo", "ro"):
         result: dict[str, Any] = {}  # 月心族/地心族，不绑定平动点
     else:
         result = {"libration_point": libration_point}
@@ -205,6 +205,14 @@ def _family_metadata(
             request["min_amplitude_km"],
             request["max_amplitude_km"],
         ]
+    elif family_type == "dpo":
+        metadata.update(
+            amplitude_range_km=[
+                request["min_amplitude_km"],
+                request["max_amplitude_km"],
+            ],
+            continuation_direction=request["continuation_direction"],
+        )
     elif family_type == "ro":
         metadata.update(
             amplitude_range_km=[

@@ -103,6 +103,23 @@ class TestValidRangesResponse:
         with pytest.raises(ValidationError, match="amplitude"):
             DesignOrbitRequest(orbit_type="DPO", amplitude=27000.1)
 
+    def test_dpo_family_envelope_is_calibrated_separately(self):
+        """DPO 族生成包络由 CR3BP 主族单圈行走标定，不复用设计侧 27000 km。"""
+        response = Facade().valid_ranges()
+        family_min = response.family_generation_ranges["DPO"]["min_amplitude_km"]
+        family_max = response.family_generation_ranges["DPO"]["max_amplitude_km"]
+        assert (family_min.minimum, family_min.maximum) == (1737.0, 27500.0)
+        assert (family_max.minimum, family_max.maximum) == (1737.0, 27500.0)
+        assert "libration_point" not in response.family_generation_ranges["DPO"]
+        assert FamilyGenerationRequest.valid_ranges("DPO")["max_amplitude_km"].maximum == 27500.0
+        family = FamilyGenerationRequest(
+            orbit_type="DPO", min_amplitude_km=20000.0, max_amplitude_km=27500.0
+        )
+        assert (family.min_amplitude_km, family.max_amplitude_km) == (20000.0, 27500.0)
+        assert family.continuation_direction == "decrease-x0"
+        with pytest.raises(ValidationError, match="max_amplitude_km"):
+            FamilyGenerationRequest(orbit_type="DPO", max_amplitude_km=27500.1)
+
     def test_units_are_attached_per_field(self):
         response = Facade().valid_ranges()
         # 单位属于字段：长度量 km，无量纲/计数值缺省
@@ -122,12 +139,13 @@ class TestValidRangesResponse:
             for orbit_type, point in FamilyGenerationRequest.valid_range_contexts()
         }
         assert set(response.family_generation_ranges) == expected_keys
-        # 绑定平动点的族携带 libration_point 允许集（HALO 为 L1/L2，三角族为 L4/L5）；DRO 不带
+        # 绑定平动点的族携带 libration_point 允许集（HALO 为 L1/L2，三角族为 L4/L5）；DRO/DPO 不带
         halo_point = response.family_generation_ranges["HALO_L1"]["libration_point"]
         assert (halo_point.minimum, halo_point.maximum) == (1, 2)
         spo_point = response.family_generation_ranges["SPO_L5"]["libration_point"]
         assert (spo_point.minimum, spo_point.maximum) == (4, 5)
         assert "libration_point" not in response.family_generation_ranges["DRO"]
+        assert "libration_point" not in response.family_generation_ranges["DPO"]
         # HALO 振幅上界按平动点固定 z0 延拓安全上界收紧，且排除 0
         halo_l1 = response.family_generation_ranges["HALO_L1"]["max_amplitude_km"]
         assert halo_l1.excluded_values == [0.0]

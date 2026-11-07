@@ -207,6 +207,55 @@ def design_dpo(
     )
 
 
+def design_dpo_family(
+    min_amplitude_km: float,
+    max_amplitude_km: float,
+    *,
+    n_orbits: int = 50,
+    continuation_direction: str = "decrease-x0",
+    dynamics: CR3BP_Dynamics | None = None,
+) -> FamilyGenerationResult:
+    """生成 DPO 族：月心顺行族中振幅落入请求范围的成员。
+
+    振幅定义同 ``design_dpo``（一个周期内距月心距离 min/max 均值，km）。
+    DPO 不绑定平动点；族参数为近侧 x 轴穿越点 ``x0``，振幅随 x0 减小
+    而增大。从主族单圈标准种子出发沿 x0 延拓，先按
+    ``continuation_direction`` 行走，再走反方向补齐窗口另一侧，收集
+    振幅落入 ``[min_amplitude_km, max_amplitude_km]`` 的成员，至多
+    ``n_orbits`` 条，按振幅升序排列。成员保持顺行、单圈主族与周期闭合，
+    相邻链点的 Jacobi 常数差超过阈值时减半步长重试。
+
+    Args:
+        min_amplitude_km: 族振幅下限（km）。
+        max_amplitude_km: 族振幅上限（km）。
+        n_orbits: 族成员数量上限。
+        continuation_direction: ``decrease-x0``（振幅增大方向）或
+            ``increase-x0``（振幅减小方向）。
+        dynamics: CR3BP 动力学；缺省构造标准地月系统。
+
+    Returns:
+        :class:`FamilyGenerationResult`；``family`` 是 DPO 成员组成的
+        ``OrbitFamily``（``family_type="dpo"``），软失败时保留部分成员。
+    """
+    if n_orbits < 1:
+        raise ValueError(f"n_orbits 必须大于 0，当前为 {n_orbits}")
+    _validate_amplitude_range(min_amplitude_km, max_amplitude_km)
+    if continuation_direction not in ("decrease-x0", "increase-x0"):
+        raise ValueError(
+            f"continuation_direction 必须为 decrease-x0 或 increase-x0，"
+            f"当前 {continuation_direction!r}"
+        )
+    return _generate_rust_family(
+        "dpo",
+        0,
+        n_orbits,
+        dynamics,
+        min_amplitude_km=min_amplitude_km,
+        max_amplitude_km=max_amplitude_km,
+        continuation_direction=continuation_direction,
+    )
+
+
 def design_dro_family(
     min_amplitude_km: float,
     max_amplitude_km: float,

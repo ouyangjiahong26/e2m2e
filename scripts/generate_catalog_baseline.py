@@ -13,8 +13,7 @@ DE421，用各族规格的默认参数整族生成，产出 ADR 0031 格式的 c
 
 直接调算法层 ``design_*_family``（绕过 Facade，避免自动入库副作用）；
 参数取 ``FamilyGenerationRequest`` 的族默认值，成员数上限取 100
-（ADR 0036 实测口径）。DPO 无族层入口（ADR 0029 只登记八族），按
-``design_dpo`` 振幅网格逐条组装族。
+（ADR 0036 实测口径）。
 
 内置校验断言（``validate_baseline_record``）：status 收敛、成员数 > 0、
 覆盖元数据（振幅区间、成员数、终止三元组、基线版本）完整；任一失败
@@ -37,9 +36,8 @@ import numpy as np
 
 from e2m2e import __version__
 from e2m2e.algorithm.family import (
-    Cr3bpOrbitError,
     design_axial_family,
-    design_dpo,
+    design_dpo_family,
     design_dro_family,
     design_halo_family,
     design_horseshoe_family,
@@ -52,7 +50,7 @@ from e2m2e.algorithm.results import FamilyGenerationResult
 from e2m2e.api.catalog_ingest import build_family_bundle
 from e2m2e.api.models import FamilyGenerationRequest
 from e2m2e.data.catalog import CatalogStore
-from e2m2e.data.types.orbit import Orbit, OrbitFamily
+from e2m2e.data.types.orbit import Orbit
 from e2m2e.integrators import orbit_family_metric_py
 from e2m2e.status import ConvergenceState, FailureCause
 
@@ -61,9 +59,6 @@ OUTPUT_DIR = Path(__file__).resolve().parents[1] / "datasets" / "catalog_baselin
 
 #: 族成员数上限（ADR 0036 实测口径 n_orbits=100）
 N_ORBITS = 100
-
-#: DPO 无族层入口，按 design_dpo 振幅网格逐条生成（每条约 1 s）
-DPO_N_ORBITS = 20
 
 #: (orbit_type, libration_point)：共线族按 ADR 0036 决策 4 各生成 L1/L2
 #: 一份；三角族取默认 L4；DRO/DPO 是月心族不绑点。
@@ -84,31 +79,11 @@ BASELINE_SPEC: tuple[tuple[str, int | None], ...] = (
 )
 
 
-class _DpoFamilyRequest:
-    """DPO 的族请求快照替身：FamilyGenerationRequest 不支持 DPO（无族层入口）。"""
-
-    libration_point = None
-
-    def __init__(self, min_amplitude_km: float, max_amplitude_km: float) -> None:
-        self._dump = {
-            "orbit_type": "DPO",
-            "libration_point": None,
-            "n_orbits": DPO_N_ORBITS,
-            "min_amplitude_km": min_amplitude_km,
-            "max_amplitude_km": max_amplitude_km,
-        }
-
-    def model_dump(self) -> dict[str, Any]:
-        return dict(self._dump)
-
-
-def _generate(request: FamilyGenerationRequest | _DpoFamilyRequest) -> tuple[Any, ...]:
+def _generate(request: FamilyGenerationRequest) -> tuple[Any, ...]:
     """按 orbit_type 分派到算法层族生成入口（镜像 Facade 分派，无入库）。
 
     返回 ``(family, status, cause, message, requested, generated)``。
     """
-    if isinstance(request, _DpoFamilyRequest):
-        return _generate_dpo_family(request)
     sel = request.orbit_type.upper()
     if sel == "HALO":
         result: Any = design_halo_family(
@@ -139,6 +114,13 @@ def _generate(request: FamilyGenerationRequest | _DpoFamilyRequest) -> tuple[Any
     elif sel == "DRO":
         result = design_dro_family(
             request.min_amplitude_km, request.max_amplitude_km, n_orbits=request.n_orbits
+        )
+    elif sel == "DPO":
+        result = design_dpo_family(
+            request.min_amplitude_km,
+            request.max_amplitude_km,
+            n_orbits=request.n_orbits,
+            continuation_direction=request.continuation_direction,
         )
     else:
         entry = {
@@ -172,49 +154,6 @@ def _generate(request: FamilyGenerationRequest | _DpoFamilyRequest) -> tuple[Any
     )
 
 
-def _generate_dpo_family(request: _DpoFamilyRequest) -> tuple[Any, ...]:
-    """DPO 族：design_dpo 振幅网格逐条生成（每条从种子独立行走）。
-
-    振幅范围沿用 DRO 族的默认请求窗口；网格上不可达的振幅（族参数域
-    边界、共振缝隙）跳过并计入 message，成功侧状态如实收敛。
-    """
-    amplitudes = np.geomspace(
-        request._dump["min_amplitude_km"], request._dump["max_amplitude_km"], DPO_N_ORBITS
-    )
-    orbits: list[Orbit] = []
-    for amplitude in amplitudes:
-        try:
-            orbit = design_dpo(float(amplitude))
-        except Cr3bpOrbitError:
-            continue
-        orbit.family_type = "dpo"
-        orbit.parameters = {"amplitude_target_km": float(amplitude)}
-        orbits.append(orbit)
-    if not orbits:
-        raise SystemExit("DPO 族生成失败：振幅网格无一命中")
-    family = OrbitFamily(orbits=orbits, family_type="dpo", system=orbits[0].system)
-    family.metadata.update(
-        periodicity="periodic",
-        backend="python-amplitude-grid",
-        amplitude_range_km=[
-            request._dump["min_amplitude_km"],
-            request._dump["max_amplitude_km"],
-        ],
-    )
-    message = (
-        f"DPO 振幅网格生成完成：{len(orbits)}/{DPO_N_ORBITS} 条命中"
-        f"（跳过 {DPO_N_ORBITS - len(orbits)} 个不可达振幅）"
-    )
-    return (
-        family,
-        ConvergenceState.CONVERGED,
-        FailureCause.NONE,
-        message,
-        DPO_N_ORBITS,
-        len(orbits),
-    )
-
-
 def baseline_record_id(family_type: str, libration_point: int | None) -> str:
     """确定性 record_id：文件名与记录 id 对位，显式导入按 id 命中。"""
     suffix = "" if libration_point is None else f"-l{libration_point}"
@@ -242,13 +181,11 @@ def _member_amplitude_km(family_type: str, orbit: Orbit) -> float | None:
             parameters.get("amplitude_in_km", 0.0) or 0.0,
             parameters.get("amplitude_out_km", 0.0) or 0.0,
         )
-    elif family_type in ("spo", "lpo", "horseshoe"):
+    elif family_type in ("spo", "lpo", "horseshoe", "dpo"):
         value = parameters.get("amplitude_km")
-    elif family_type == "dpo":
-        value = parameters.get("amplitude_target_km")
     elif family_type == "dro":
         # DRO 成员不带参数振幅，按族定义现测：距月心距离 min/max 均值
-        if orbit.period is None:
+        if orbit.period is None or char_length is None:
             return None
         minimum, maximum = orbit_family_metric_py(
             float(orbit.system.mu),
@@ -265,7 +202,7 @@ def _member_amplitude_km(family_type: str, orbit: Orbit) -> float | None:
 
 
 def build_baseline_record(
-    request: FamilyGenerationRequest | _DpoFamilyRequest,
+    request: FamilyGenerationRequest,
     orbit_type: str,
     libration_point: int | None,
     generated: tuple[Any, ...],
@@ -344,14 +281,11 @@ def main() -> int:
         store = CatalogStore(tmp)
         rows = []
         for orbit_type, libration_point in BASELINE_SPEC:
-            if orbit_type == "DPO":
-                request: Any = _DpoFamilyRequest(2000.0, 60000.0)
-            else:
-                request = FamilyGenerationRequest(
-                    orbit_type=orbit_type,
-                    libration_point=libration_point,
-                    n_orbits=N_ORBITS,
-                )
+            request = FamilyGenerationRequest(
+                orbit_type=orbit_type,
+                libration_point=libration_point,
+                n_orbits=N_ORBITS,
+            )
             generated = _generate(request)
             meta, arrays = build_baseline_record(request, orbit_type, libration_point, generated)
             validate_baseline_record(meta)

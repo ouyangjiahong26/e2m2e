@@ -28,8 +28,8 @@ __all__ = [
 # 保守截断）。
 # ---------------------------------------------------------------------------
 
-#: orbit_type → 允许的平动点取值域。DRO（月心族）与 RO（地心族）不绑定
-#: 平动点（空元组），DPO 等其余无平动点族不进本模型。
+#: orbit_type → 允许的平动点取值域。DRO、DPO（月心族）与 RO（地心族）
+#: 不绑定平动点（空元组）。
 _FAMILY_LIBRATION_POINT_RANGES: Mapping[str, tuple[int, ...]] = MappingProxyType(
     {
         "HALO": (1, 2),
@@ -40,6 +40,7 @@ _FAMILY_LIBRATION_POINT_RANGES: Mapping[str, tuple[int, ...]] = MappingProxyType
         "LPO": (4, 5),
         "HORSESHOE": (4, 5),
         "DRO": (),
+        "DPO": (),
         "RO": (),
         "FIGURE_EIGHT": (2,),
         "RING": (2,),
@@ -143,6 +144,14 @@ _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "DRO": frozenset({"min_amplitude_km", "max_amplitude_km", "sampling_mode"}),
+        "DPO": frozenset(
+            {
+                "min_amplitude_km",
+                "max_amplitude_km",
+                "continuation_direction",
+                "sampling_mode",
+            }
+        ),
         "RO": frozenset(
             {
                 "resonance_p",
@@ -207,6 +216,12 @@ _FAMILY_OPTION_VALUES: Mapping[str, Mapping[str, tuple[str, ...]]] = MappingProx
             }
         ),
         "DRO": MappingProxyType({"sampling_mode": ("natural-x0",)}),
+        "DPO": MappingProxyType(
+            {
+                "continuation_direction": ("decrease-x0", "increase-x0"),
+                "sampling_mode": ("natural-x0",),
+            }
+        ),
         "RO": MappingProxyType({"sampling_mode": ("natural-x0",)}),
         "FIGURE_EIGHT": MappingProxyType(
             {
@@ -231,9 +246,9 @@ class FamilyGenerationRequest(_ApiModel):
     Facade 映射到各族算法参数。按 ``orbit_type`` 分派校验取值域
     （与 ``DesignOrbitRequest`` 同构）：共线族（Halo/NRHO/Axial）仅
     L1/L2，Lissajous 支持 L1/L2/L3，三角族（SPO/LPO/Horseshoe）仅
-    L4/L5，DRO 是月心族、RO 是地心族，均不绑定平动点（请求不得携带
+    L4/L5，DRO 与 DPO 是月心族、RO 是地心族，均不绑定平动点（请求不得携带
     ``libration_point``）。周期倍化两族（FIGURE_EIGHT/RING）仅 L2，族参数
-    是成员最大 x 垂直 y=0 穿越点的 x 坐标。十一族均已实现：周期族返回
+    是成员最大 x 垂直 y=0 穿越点的 x 坐标。十二族均已实现：周期族返回
     严格周期成员，Lissajous 返回拟周期有界轨迹的参数采样（族上显式标注
     quasi-periodic）。
 
@@ -243,7 +258,8 @@ class FamilyGenerationRequest(_ApiModel):
     - NRHO：``north_south``、``perilune_height_max_km``、``continuation_direction``
     - LISSAJOUS：``amplitude_in_km``、``amplitude_out_km``、``phase_in``、``phase_out``
     - SPO/LPO/HORSESHOE：振幅上下限、延拓方向与 ``match_tolerance_km``
-    - DRO：振幅上下限（距月心距离 min/max 均值，km）
+    - DRO/DPO：振幅上下限（距月心距离 min/max 均值，km）
+    - DPO 另用 ``continuation_direction``（decrease-x0 或 increase-x0）
     - RO：``resonance_p``/``resonance_q`` + 振幅上下限（距地心距离
       min/max 均值，km）
     - FIGURE_EIGHT/RING：``north_south``、``min_x0_km``/``max_x0_km``
@@ -254,20 +270,23 @@ class FamilyGenerationRequest(_ApiModel):
     """
 
     orbit_type: str = Field(
-        description="HALO/NRHO/AXIAL/LISSAJOUS/SPO/LPO/HORSESHOE/DRO/RO/FIGURE_EIGHT/RING"
+        description=("HALO/NRHO/AXIAL/LISSAJOUS/SPO/LPO/HORSESHOE/DRO/DPO/RO/FIGURE_EIGHT/RING")
     )
     libration_point: int | None = Field(
-        default=None, ge=1, le=5, description="平动点编号：1=L1 … 5=L5；缺省按族填默认；DRO/RO 不用"
+        default=None,
+        ge=1,
+        le=5,
+        description="平动点编号：1=L1 … 5=L5；缺省按族填默认；DRO/DPO/RO 不用",
     )
     max_amplitude_km: float | None = Field(
         default=None,
         description="族振幅上限（km）；HALO/AXIAL 带符号区分北/南（上/下）族，"
         "SPO/LPO/HORSESHOE 为正值（距 L4/L5 径向距离 min/max 均值），"
-        "DRO 为距月心距离 min/max 均值",
+        "DRO/DPO 为距月心距离 min/max 均值",
     )
     min_amplitude_km: float | None = Field(
         default=None,
-        description="族振幅下限（km），仅 SPO/LPO/HORSESHOE/DRO/RO 用",
+        description="族振幅下限（km），仅 SPO/LPO/HORSESHOE/DRO/DPO/RO 用",
     )
     resonance_p: int | None = Field(
         default=None, ge=1, description="共振比卫星侧整数（p:q = 卫星:月球），仅 RO 用"
@@ -305,7 +324,7 @@ class FamilyGenerationRequest(_ApiModel):
     continuation_direction: str | None = Field(
         default=None,
         description="延拓方向：NRHO=toward-moon、AXIAL=increase-amplitude、"
-        "SPO/LPO/HORSESHOE/FIGURE_EIGHT/RING=decrease-x0 或 increase-x0",
+        "SPO/LPO/HORSESHOE/DPO/FIGURE_EIGHT/RING=decrease-x0 或 increase-x0",
     )
     sampling_mode: str | None = Field(
         default=None,
@@ -348,7 +367,7 @@ class FamilyGenerationRequest(_ApiModel):
                     f"{selection} libration_point 必须为 {sorted(allowed)}，当前 {point!r}"
                 )
         elif libration_point is not None:
-            # 月心族（DRO）不绑定平动点，显式携带即为跨族字段
+            # 月心族（DRO/DPO）不绑定平动点，显式携带即为跨族字段
             raise ValueError(f"{selection} 不绑定平动点，请求不得携带 libration_point")
         if selection == "HALO":
             assert point is not None  # HALO 必有平动点
@@ -374,6 +393,12 @@ class FamilyGenerationRequest(_ApiModel):
             # 族生成按 CR3BP 族覆盖标定（ADR 0061）；轨道设计的振幅包络
             # 另按星历修正可达域标定，两者不共用同一个上限。
             amp_range = NumericRange(1737.0, 480000.0)
+            ranges["min_amplitude_km"] = amp_range
+            ranges["max_amplitude_km"] = amp_range
+        elif selection == "DPO":
+            # 族生成按主族单圈分支的 CR3BP 覆盖标定，与设计侧 27000 km
+            # 上限分开（ADR 0061 修订，#861）。
+            amp_range = NumericRange(1737.0, 27500.0)
             ranges["min_amplitude_km"] = amp_range
             ranges["max_amplitude_km"] = amp_range
         elif selection == "RO":
@@ -417,7 +442,7 @@ class FamilyGenerationRequest(_ApiModel):
     def valid_range_contexts(cls) -> tuple[tuple[str, int | None], ...]:
         """全量导出条件值域用的 (orbit_type, libration_point) 键集。
 
-        绑定平动点的族逐点展开；不绑平动点的族（DRO）point 为 None。
+        绑定平动点的族逐点展开；不绑平动点的族（DRO/DPO/RO）point 为 None。
         """
         contexts: list[tuple[str, int | None]] = []
         for family, points in _FAMILY_LIBRATION_POINT_RANGES.items():
@@ -446,7 +471,7 @@ class FamilyGenerationRequest(_ApiModel):
             names = ", ".join(sorted(invalid_fields))
             raise ValueError(f"{sel} 不适用字段：{names}")
         if _FAMILY_LIBRATION_POINT_RANGES[sel] and self.libration_point is None:
-            # 月心族（DRO）不填平动点默认值；显式携带由 valid_ranges 拒绝
+            # 月心族（DRO/DPO）不填平动点默认值；显式携带由 valid_ranges 拒绝
             self.libration_point = _FAMILY_DEFAULT_LIBRATION_POINT[sel]
         # 先经公开范围接口校验平动点取值域（越界在此被拒）
         ranges = self.valid_ranges(sel, libration_point=self.libration_point)
@@ -498,6 +523,11 @@ class FamilyGenerationRequest(_ApiModel):
                 self.min_amplitude_km = 2000.0
             if self.max_amplitude_km is None:
                 self.max_amplitude_km = 60000.0
+        elif sel == "DPO":
+            if self.min_amplitude_km is None:
+                self.min_amplitude_km = 2000.0
+            if self.max_amplitude_km is None:
+                self.max_amplitude_km = 27000.0
         elif sel == "RO":
             if self.resonance_p is None:
                 self.resonance_p = 3
@@ -535,7 +565,7 @@ class FamilyGenerationRequest(_ApiModel):
                 raise ValueError(
                     f"{sel} {field} 应在 {numeric_range.format_interval()}，实际 {value}"
                 )
-        if sel in ("SPO", "LPO", "HORSESHOE", "DRO", "RO"):
+        if sel in ("SPO", "LPO", "HORSESHOE", "DRO", "DPO", "RO"):
             assert self.min_amplitude_km is not None
             assert self.max_amplitude_km is not None
             if self.min_amplitude_km >= self.max_amplitude_km:

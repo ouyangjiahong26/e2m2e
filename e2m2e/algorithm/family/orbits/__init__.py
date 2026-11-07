@@ -7,7 +7,7 @@
 """
 
 from .axial import design_axial, design_axial_family
-from .dro import design_dpo, design_dro, design_dro_family
+from .dro import design_dpo, design_dpo_family, design_dro, design_dro_family
 from .halo import design_halo, design_halo_family
 from .lissajous import design_lissajous, design_lissajous_family
 from .lyapunov import design_lyapunov
@@ -30,6 +30,7 @@ __all__ = [
     "design_axial",
     "design_axial_family",
     "design_dpo",
+    "design_dpo_family",
     "design_dro",
     "design_dro_family",
     "design_halo",

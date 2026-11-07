@@ -142,3 +142,24 @@ issue #838 报告 `design_orbit` 与 `orbit_family_generation` 的 DRO 振幅域
 3. DPO 轨道设计振幅上界从 27500 km 收到 27000 km，请求模型与 `valid_ranges` 同源，越界请求在校验层确定性拒绝。
 4. 新增端到端测试 `tests/algorithm/design/test_design_orbit_smoke.py::test_design_orbit_dpo_default_rev_budget_smoke`、时长边界测试 `tests/algorithm/design/test_dpo_duration_budget.py` 与 Facade 层的 `tests/api/test_facade.py` 拒绝用例，钉住默认振幅 20000 km 的收敛、时长为两圈以及超限请求的 INVALID_PARAMS 翻译。上界 27000 km 与上界外 27500 km 由 `scripts/verify_dpo_design_envelope.py` 复核。
 5. 长弧 DPO 星历要求 segmented 修正改用规模随圈数线性增长的求解方式，属独立数值工作，不在本 PR 内完成。
+
+## 修订（2026-11-07，#861）：DPO 族生成入口与独立包络
+
+#861 把 DPO 补进族生成。此前 `orbit_family_generation` 只有 DRO 与 RO 两个不带平动点的族，DPO 的基线数据由生成脚本按 `design_dpo` 振幅网格逐条拼装，调用方无法按族生成。
+
+Rust `family_generation` 新增 `dpo` 规格，复用固定 x0 的对称修正，种子取 `_DPO_SEED_*`（x0=0.96181641，振幅约 10007 km）。修正后依次校验顺行月心角动量、整周期绕月圈数与 1 的偏差不超过 0.05、周期相对初猜的突变不超过 30%。修正链的收敛容差按迭代内积分容差 `Context.rtol` 的 100 倍派生并以成员闭合契约 1e-8 封顶，与 Python `DifferentialCorrection` 的噪声间隔规则一致。固定 1e-12 容差时修正链在高振幅端停滞（修正量过小），按该规则派生后同一链可继续到设计侧实测上界。族行走的 x0 步长取 0.001，修正或校验失败时减半至 1e-4。先按请求方向行走，再走反方向补齐窗口另一侧。相邻链点的 Jacobi 常数差超过 0.1 按跳支处理，减半步长重试。成员按振幅升序，至多 `n_orbits` 条。
+
+包络。族生成振幅包络与设计侧 27000 km 上限分开标定。主族单圈折叠极值 27752 km，族生成上界取 27500 km，低于折叠极值 252 km。下界沿用月心族的 1737 km。debug 构建的标定实测：
+
+- 窗口 27500 到 27510 km 返回成员 27503.639 km，x0=0.862816，周期 1.8487 TU，闭合误差 5.94e-14，说明声明的上界低于最后一个稳定成员。
+- 窗口 27490 到 27500 km 返回成员 27495.609 km，x0=0.862941，周期 1.8443 TU，闭合误差 4.07e-13。
+- 窗口 27400 到 27500 km 返回成员 27403.877 km，x0=0.864316，周期 1.7979 TU，闭合误差 1.00e-13。
+- 窗口 25000 到 25200 km 返回成员 25026.231 km，周期 1.2458 TU，闭合误差 2.27e-13。
+- 窗口 1737 到 1750 km 返回成员 1742.471 km，x0=0.983316，周期 0.017445 TU，闭合误差 5.40e-12，下界可达。
+- 窗口 1737 到 2000 km 返回成员 1934.665 与 1982.714 km，x0=0.982816 与 0.982691，周期 0.020419 与 0.021187 TU，闭合误差 2.37e-10 与 1.35e-10。
+
+接口。`FamilyGenerationRequest` 增加 DPO，默认窗口 2000 到 27000 km，`continuation_direction` 取 `decrease-x0` 或 `increase-x0`，`sampling_mode` 为 `natural-x0`，DPO 不绑定平动点。`valid_ranges` 的 `family_generation_ranges.DPO` 与请求校验同源报告 1737 到 27500 km。`catalog_sweep` 增加 DPO 的一维振幅网格，这是扫描面里第一个无平动点族，网格展开与逐点调用在缺省平动点时传 `None`，`CatalogSweepPointOutcome.libration_point` 随之为空。DRO 与 RO 仍不进扫描。
+
+测试。Rust 侧 `dpo_members_stay_in_window_prograde_and_sorted`、`dpo_walks_opposite_direction_then_covers_window`、`dpo_rejects_degenerate_amplitude_window` 与统一结果契约覆盖顺行、单圈、窗口、排序与退化输入。Python 侧 `tests/algorithm/family/test_dpo_family.py` 覆盖成员与 `design_dpo` 的同振幅一致性，`tests/algorithm/test_catalog_sweep.py` 与 `tests/api/test_facade_catalog.py` 覆盖无平动点扫描与入库。
+
+随包 baseline dpo 数据已按新入口重新生成，100 条成员覆盖 8084 到 26963 km，成员参数改记 `amplitude_km`。生成脚本改用族生成入口，删除振幅网格替身。

@@ -1,9 +1,11 @@
-//! 八类轨道族（Axial/DRO/Halo/NRHO/RO/SPO/LPO/Horseshoe）共享的传播、修正、
+//! 九类轨道族（Axial/DPO/DRO/Halo/NRHO/RO/SPO/LPO/Horseshoe）共享的传播、修正、
 //! 模态和度量实现。
 
 use crate::differential_correction::{run_correction, CorrectionRawResult};
 use crate::family::collinear_center_modes;
 use e2m2e_forces::cr3bp::propagate_cr3bp;
+
+use std::f64::consts::{PI, TAU};
 
 use super::types::{Context, PeriodicOrbit};
 
@@ -33,11 +35,32 @@ const RO_STAGNATION_LIMIT: f64 = 1e-16;
 const OTHER_FAMILY_CORRECTION_TOLERANCE: f64 = 1e-12;
 const OTHER_FAMILY_STAGNATION_LIMIT: f64 = 1e-14;
 
+/// DPO 族成员的闭合误差契约 `1e-8`：派生收敛容差以它为上限，修正链
+/// 返回前也用它做最终验收门，闭合误差越过契约的成员按伪解拒绝。
+const DPO_MEMBER_CLOSURE_LIMIT: f64 = 1e-8;
+
+/// DPO 修正链的收敛容差：按迭代内积分容差 `Context.rtol` 的 100 倍派生
+/// （与 Python `DifferentialCorrection` 的噪声间隔规则同口径），并以成员
+/// 闭合契约 1e-8 封顶。DPO 主族在高振幅端接近折叠时牛顿修正量可降到
+/// 1e-14 以下而残差仍在 1e-12 量级，固定 1e-12 容差会让修正链停滞在
+/// 27,400 km 附近；按噪声间隔派生后同一链可继续到设计侧实测上界。
+/// 派生值以成员闭合契约 `DPO_MEMBER_CLOSURE_LIMIT` 封顶。
+fn dpo_correction_tolerance(context: Context) -> f64 {
+    (100.0 * context.rtol).clamp(1e-12, DPO_MEMBER_CLOSURE_LIMIT)
+}
+
 /// DRO 族标准种子（与 Python ``data/templates/seed.py`` 的 ``_DRO_SEED_*``
 /// 同源）：近侧 x 轴穿越点 x0、vy0 与周期，振幅约 90,786 km。
 pub(crate) const SEED_DRO_X0: f64 = 0.791_885_566_197_42;
 pub(crate) const SEED_DRO_VY0: f64 = 0.536_819_842_572_739;
 pub(crate) const SEED_DRO_PERIOD: f64 = 3.472_535_773_770_595;
+
+/// DPO 族标准种子（与 Python ``data/templates/seed.py`` 的 ``_DPO_SEED_*``
+/// 同源）：主族单圈延拓链上振幅约 10,007 km 的修正收敛成员。种子必须取
+/// 主族单圈成员，多圈种子会让族行走沿多圈分支收敛（#841）。
+pub(crate) const SEED_DPO_X0: f64 = 0.961_816_41;
+pub(crate) const SEED_DPO_VY0: f64 = -0.657_869_570_929_703_8;
+pub(crate) const SEED_DPO_PERIOD: f64 = 0.249_194_051_113_739_13;
 
 #[derive(Debug)]
 pub(crate) struct Failure {
@@ -285,12 +308,151 @@ pub(crate) fn correct_dro_fixed_x(
     Ok(orbit)
 }
 
-/// DRO 振幅（km）：一个周期内距月心距离最小/最大值的均值，与 Python
-/// ``design_dro`` 同一定义；4000 点采样保证与单轨入口的测量一致。
-pub(crate) fn dro_amplitude_km(context: Context, orbit: &PeriodicOrbit) -> Result<f64, Failure> {
+/// 月心族振幅（km）：一个周期内距月心距离最小/最大值的均值，与 Python
+/// ``design_dro``、``design_dpo`` 同一定义；4000 点采样保证与单轨入口的
+/// 测量一致。
+pub(crate) fn moon_distance_amplitude_km(
+    context: Context,
+    orbit: &PeriodicOrbit,
+) -> Result<f64, Failure> {
     let (minimum, maximum) =
         metric_minmax(context, orbit.state, orbit.period, "moon-distance", 0, 4000)?;
     Ok(0.5 * (minimum + maximum) * context.characteristic_length_km)
+}
+
+/// DPO 修正：固定近侧 x 轴穿越点 ``x0``，自由 vy0 与半周期，振幅与
+/// 整周期绕月圈数一次传播同时给出。
+///
+/// 与 DRO 使用相同的对称修正，但 DPO 为顺行（vy0 < 0）。固定 x0 的
+/// 修正同时存在逆行支与多圈支（#587、#841），收敛后依次按顺行月心
+/// 角动量、整周期绕月圈数与周期相对初猜的突变拒绝伪解；拒绝按修正
+/// 失败上报，交由族行走退半步重试。
+pub(crate) fn correct_dpo_fixed_x(
+    context: Context,
+    x0: f64,
+    guess: Option<&PeriodicOrbit>,
+) -> Result<(PeriodicOrbit, f64), Failure> {
+    if x0 >= 1.0 - context.mu {
+        // 穿越点越过月球（对侧），已不在近侧 DPO 族参数域内
+        return Err(invalid_failure(format!(
+            "DPO x0={x0:.6} 越过月心位置，超出族参数域"
+        )));
+    }
+    let (mut state, period) = match guess {
+        Some(orbit) => (orbit.state, orbit.period),
+        None => ([x0, 0.0, 0.0, 0.0, SEED_DPO_VY0, 0.0], SEED_DPO_PERIOD),
+    };
+    state[0] = x0;
+    state[1] = 0.0;
+    state[3] = 0.0;
+    state[5] = 0.0;
+    let orbit = correct(
+        context,
+        state,
+        period / 2.0,
+        &[1, 3],
+        &[4, 6],
+        false,
+        false,
+        dpo_correction_tolerance(context),
+        OTHER_FAMILY_STAGNATION_LIMIT,
+        50,
+    )?;
+    let x_moon = 1.0 - context.mu;
+    let h_z = (orbit.state[0] - x_moon) * orbit.state[4];
+    if h_z <= 0.0 {
+        return Err(Failure {
+            status: "diverged",
+            cause: "divergence_detected",
+            message: format!(
+                "DPO(x0={x0:.6}) 修正收敛到逆行支（vy0={:+.4}，h_z={h_z:+.5}）",
+                orbit.state[4]
+            ),
+        });
+    }
+    let (amplitude_km, winding) = dpo_metrics(context, &orbit)?;
+    if (winding - 1.0).abs() > 0.05 {
+        return Err(Failure {
+            status: "diverged",
+            cause: "divergence_detected",
+            message: format!(
+                "DPO(x0={x0:.6}) 修正收敛到 {winding:.0} 圈分支（T={:.3}，主族为单圈）",
+                orbit.period
+            ),
+        });
+    }
+    if (orbit.period / period - 1.0).abs() > 0.3 {
+        return Err(Failure {
+            status: "diverged",
+            cause: "divergence_detected",
+            message: format!(
+                "DPO(x0={x0:.6}) 修正跳到另一条单圈分支（T={:.3}，初猜 {period:.3}）",
+                orbit.period
+            ),
+        });
+    }
+    if orbit.closure_error >= DPO_MEMBER_CLOSURE_LIMIT {
+        return Err(Failure {
+            status: "failed",
+            cause: "level1_correction_failed",
+            message: format!(
+                "DPO(x0={x0:.6}) 成员闭合误差超限：{:.3e}",
+                orbit.closure_error
+            ),
+        });
+    }
+    Ok((orbit, amplitude_km))
+}
+
+/// DPO 度量：振幅（km）与整周期绕月方位角累计变化除以 2π（顺行为正）。
+/// 一次传播同时给出两者，与 Python ``_dpo_winding_number`` 的整周期
+/// 方位角累计口径一致。
+pub(crate) fn dpo_metrics(context: Context, orbit: &PeriodicOrbit) -> Result<(f64, f64), Failure> {
+    let count = 4000;
+    let dt = orbit.period / (count - 1) as f64;
+    let mut times: Vec<f64> = (0..count).map(|index| index as f64 * dt).collect();
+    times[count - 1] = orbit.period;
+    let propagation = propagate_cr3bp(
+        context.mu,
+        (0.0, orbit.period),
+        &times,
+        &orbit.state,
+        context.rtol,
+        context.atol,
+        context.max_step,
+        Some(500_000),
+    )
+    .map_err(|error| Failure {
+        status: "failed",
+        cause: "integration_failed",
+        message: error.to_string(),
+    })?;
+    let x_moon = 1.0 - context.mu;
+    let mut minimum = f64::INFINITY;
+    let mut maximum = 0.0_f64;
+    let mut total = 0.0;
+    let mut previous_angle: Option<f64> = None;
+    for sample in &propagation.states {
+        let dx = sample[0] - x_moon;
+        let distance = (dx * dx + sample[1] * sample[1] + sample[2] * sample[2]).sqrt();
+        minimum = minimum.min(distance);
+        maximum = maximum.max(distance);
+        let angle = sample[1].atan2(dx);
+        if let Some(previous) = previous_angle {
+            let mut delta = angle - previous;
+            if delta > PI {
+                delta -= TAU;
+            } else if delta < -PI {
+                delta += TAU;
+            }
+            total += delta;
+        }
+        previous_angle = Some(angle);
+    }
+    Ok((
+        0.5 * (minimum + maximum) * context.characteristic_length_km,
+        total / TAU,
+    ))
 }
 
 pub(crate) fn correct_planar_fixed_x(
@@ -724,7 +886,7 @@ pub(crate) fn correct_ro_seed(
     if member.closure_error >= RO_MEMBER_CLOSURE_LIMIT {
         return Err(Failure {
             status: "failed",
-            cause: "closure_error",
+            cause: "level1_correction_failed",
             message: format!(
                 "RO({resonance_p}:{resonance_q}) 精确成员闭合误差超限：{:.3e}",
                 member.closure_error

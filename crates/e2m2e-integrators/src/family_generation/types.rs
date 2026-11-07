@@ -51,6 +51,12 @@ pub(crate) enum Spec {
         max_amplitude_km: f64,
         member_limit: usize,
     },
+    Dpo {
+        min_amplitude_km: f64,
+        max_amplitude_km: f64,
+        member_limit: usize,
+        direction: &'static str,
+    },
     Ro {
         resonance_p: u32,
         resonance_q: u32,

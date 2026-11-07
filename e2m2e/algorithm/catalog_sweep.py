@@ -19,6 +19,7 @@ from ..data.types.orbit import OrbitFamily
 from ..status import ConvergenceState, FailureCause
 from .family import (
     design_axial_family,
+    design_dpo_family,
     design_halo_family,
     design_horseshoe_family,
     design_lissajous_family,
@@ -43,6 +44,7 @@ _ENTRIES = {
     "SPO": design_spo_family,
     "LPO": design_lpo_family,
     "HORSESHOE": design_horseshoe_family,
+    "DPO": design_dpo_family,
 }
 
 
@@ -56,7 +58,7 @@ class FamilySweepPoint:
     """
 
     orbit_type: str
-    libration_point: int
+    libration_point: int | None
     n_orbits: int
     kwargs: dict[str, Any] = field(default_factory=dict)
     jacobi_window: tuple[float, float] | None = None
@@ -99,7 +101,8 @@ def _window_groups(points: list[FamilySweepPoint]) -> list[list[int]]:
     """把能量窗口点按共享键分组，返回各组输入下标（保持首现顺序）。"""
     groups: dict[tuple, list[int]] = {}
     for index, point in enumerate(points):
-        if point.jacobi_window is None:
+        if point.jacobi_window is None or point.libration_point is None:
+            # 无平动点的族没有能量窗口：留给 _run_single_point 记为无效输入
             continue
         key = (
             point.orbit_type,
@@ -118,6 +121,7 @@ def _run_window_group(
 ) -> None:
     """同组窗口点共享一次延拓 trace，各窗口结果按点序回填。"""
     head = points[indices[0]]
+    assert head.libration_point is not None  # 能量窗口只适用于绑定平动点的族
     windows: list[tuple[float, float]] = []
     for index in indices:
         window = points[index].jacobi_window
@@ -165,6 +169,14 @@ def _run_window_group(
 
 def _run_single_point(point: FamilySweepPoint) -> SweepPointResult:
     """逐点执行族生成；异常捕获为带标记的硬失败结局。"""
+    if point.jacobi_window is not None and point.libration_point is None:
+        return SweepPointResult(
+            point=point,
+            status=ConvergenceState.FAILED,
+            cause=FailureCause.INVALID_INPUT,
+            message="能量窗口扫描需要绑定平动点的族",
+            result=None,
+        )
     try:
         entry = _ENTRIES[point.orbit_type]
     except KeyError:
@@ -176,7 +188,10 @@ def _run_single_point(point: FamilySweepPoint) -> SweepPointResult:
             result=None,
         )
     try:
-        raw = entry(point.libration_point, n_orbits=point.n_orbits, **point.kwargs)
+        if point.libration_point is None:
+            raw = entry(n_orbits=point.n_orbits, **point.kwargs)
+        else:
+            raw = entry(point.libration_point, n_orbits=point.n_orbits, **point.kwargs)
     except Exception as exc:
         return SweepPointResult(
             point=point,
