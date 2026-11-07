@@ -28,6 +28,13 @@ pub(crate) enum Spec {
         max_amplitude_km: f64,
         member_limit: usize,
     },
+    Lyapunov {
+        point: u8,
+        min_amplitude_km: f64,
+        max_amplitude_km: f64,
+        member_limit: usize,
+        direction: &'static str,
+    },
     Lissajous {
         point: u8,
         amplitude_in_km: f64,

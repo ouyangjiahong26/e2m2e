@@ -1,6 +1,9 @@
 //! DRO（远距逆行轨道族）的单次 Rust 生成。
 
-use super::common::{correct_dro_fixed_x, moon_distance_amplitude_km, Failure, SEED_DRO_X0};
+use super::common::{
+    correct_dro_fixed_x, failure_outcome, member_with_amplitude, moon_distance_amplitude_km,
+    Failure, SEED_DRO_X0,
+};
 use super::types::{Context, Member, Outcome, PeriodicOrbit};
 
 /// 名义延拓步长（x0 方向）。月球附近轨道小、族参数对振幅敏感，固定步长
@@ -25,11 +28,11 @@ pub(crate) fn generate(
 
     let seed = match correct_dro_fixed_x(context, SEED_DRO_X0, None) {
         Ok(seed) => seed,
-        Err(failure) => return Ok(failure_outcome(member_limit, Vec::new(), failure)),
+        Err(failure) => return Ok(failure_outcome("dro", member_limit, Vec::new(), failure)),
     };
     let seed_amplitude = match moon_distance_amplitude_km(context, &seed) {
         Ok(amplitude) => amplitude,
-        Err(failure) => return Ok(failure_outcome(member_limit, Vec::new(), failure)),
+        Err(failure) => return Ok(failure_outcome("dro", member_limit, Vec::new(), failure)),
     };
 
     // 窗口在种子振幅下方：x0 向月侧行走（振幅递减）；上方：向地侧行走
@@ -47,7 +50,7 @@ pub(crate) fn generate(
     let mut covered_lower = seed_amplitude <= min_amplitude_km;
     let mut covered_upper = seed_amplitude >= max_amplitude_km;
     if (min_amplitude_km..=max_amplitude_km).contains(&seed_amplitude) {
-        members.push(member(&seed, seed_amplitude));
+        members.push(member_with_amplitude(&seed, seed_amplitude));
     }
     let mut failure: Option<Failure> = None;
     'walk: for &direction in directions {
@@ -61,7 +64,7 @@ pub(crate) fn generate(
                     covered_lower |= amplitude <= min_amplitude_km;
                     covered_upper |= amplitude >= max_amplitude_km;
                     if (min_amplitude_km..=max_amplitude_km).contains(&amplitude) {
-                        members.push(member(&orbit, amplitude));
+                        members.push(member_with_amplitude(&orbit, amplitude));
                     }
                     // 越过该方向上的窗口边界后不再有命中成员
                     if direction > 0.0 && amplitude < min_amplitude_km {
@@ -89,7 +92,7 @@ pub(crate) fn generate(
         return Ok(Outcome::converged("dro", "periodic", member_limit, members));
     }
     if let Some(failure) = failure {
-        return Ok(failure_outcome(member_limit, members, failure));
+        return Ok(failure_outcome("dro", member_limit, members, failure));
     }
     if members.is_empty() {
         return Ok(Outcome::soft_failure(
@@ -143,22 +146,4 @@ fn step_once(context: Context, direction: f64, current: PeriodicOrbit) -> Step {
             }
         }
     }
-}
-
-fn member(orbit: &PeriodicOrbit, amplitude: f64) -> Member {
-    let mut result = Member::periodic(orbit.state, orbit.period, orbit.closure_error, None);
-    result.amplitude_km = Some(amplitude);
-    result
-}
-
-fn failure_outcome(member_limit: usize, members: Vec<Member>, failure: Failure) -> Outcome {
-    Outcome::soft_failure(
-        "dro",
-        "periodic",
-        member_limit,
-        members,
-        failure.status,
-        failure.cause,
-        failure.message,
-    )
 }

@@ -198,6 +198,14 @@ def _family_metadata(
             max_amplitude_km=request["max_amplitude_km"],
             continuation_direction="increase-amplitude",
         )
+    elif family_type == "lyapunov":
+        metadata.update(
+            amplitude_range_km=[
+                request["min_amplitude_km"],
+                request["max_amplitude_km"],
+            ],
+            continuation_direction=request["continuation_direction"],
+        )
     elif family_type == "lissajous":
         metadata["sampling"] = "linear-amplitudes"
     elif family_type == "dro":

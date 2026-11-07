@@ -311,6 +311,20 @@ class TestFacadeCallChains:
         assert len(family) >= 1
         assert all(orbit.parameters.get("libration_point") == 1 for orbit in family)
 
+    def test_lyapunov_family_delegates_to_algorithm(self):
+        response = Facade().catalog.orbit_family_generation(
+            orbit_type="LYAPUNOV",
+            libration_point=1,
+            min_amplitude_km=12000.0,
+            max_amplitude_km=20000.0,
+            n_orbits=2,
+        )
+        assert response.family_type == "lyapunov"
+        assert response.status is ConvergenceState.CONVERGED
+        assert 1 <= response.generated_members <= 2
+        assert all(orbit.parameters.get("libration_point") == 1 for orbit in response.orbits)
+        assert "lyapunov_l1" in response.taxonomy_labels
+
     def test_period_doubled_family_returns_converged_response(self):
         """#821：周期倍化两族经 orbit_family_generation 端到端可用。"""
         response = Facade().catalog.orbit_family_generation(
@@ -345,6 +359,16 @@ class TestFacadeCallChains:
                 "design_axial_family",
                 {"libration_point": 1, "max_amplitude_km": -5000.0},
                 (1, -5000.0),
+            ),
+            (
+                "LYAPUNOV",
+                "design_lyapunov_family",
+                {
+                    "libration_point": 1,
+                    "min_amplitude_km": 5000.0,
+                    "max_amplitude_km": 20000.0,
+                },
+                (1, 5000.0, 20000.0),
             ),
             (
                 "LISSAJOUS",
@@ -440,7 +464,7 @@ class TestFacadeCallChains:
         expected_kwargs = {"n_orbits": 2}
         if orbit_type == "NRHO":
             expected_kwargs["continuation_direction"] = "toward-moon"
-        elif orbit_type == "AXIAL":
+        elif orbit_type in ("AXIAL", "LYAPUNOV"):
             expected_kwargs["continuation_direction"] = "increase-amplitude"
         elif orbit_type == "LISSAJOUS":
             expected_kwargs["sampling_mode"] = "linear-amplitudes"

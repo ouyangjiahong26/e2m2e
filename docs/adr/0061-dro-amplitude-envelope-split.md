@@ -163,3 +163,28 @@ Rust `family_generation` 新增 `dpo` 规格，复用固定 x0 的对称修正�
 测试。Rust 侧 `dpo_members_stay_in_window_prograde_and_sorted`、`dpo_walks_opposite_direction_then_covers_window`、`dpo_rejects_degenerate_amplitude_window` 与统一结果契约覆盖顺行、单圈、窗口、排序与退化输入。Python 侧 `tests/algorithm/family/test_dpo_family.py` 覆盖成员与 `design_dpo` 的同振幅一致性，`tests/algorithm/test_catalog_sweep.py` 与 `tests/api/test_facade_catalog.py` 覆盖无平动点扫描与入库。
 
 随包 baseline dpo 数据已按新入口重新生成，100 条成员覆盖 8084 到 26963 km，成员参数改记 `amplitude_km`。生成脚本改用族生成入口，删除振幅网格替身。
+
+## 修订（2026-11-07，#860）：Lyapunov 族生成振幅包络
+
+`orbit_family_generation` 新增 LYAPUNOV 后，按本 ADR 决策 1 为族生成侧单独
+标定振幅包络，与 `design_orbit` 的 5000 到 60000 km 设计包络分开。
+
+L1：窗口 180000 到 200000 km 收敛，成员 181683、190751、199310 km；
+窗口 200000 到 210000 km 也收敛，成员 200765、204796、209835 km。细步
+振幅间隔的标定轨迹收集到 271803 km 后修正停滞，该成员周期 6.928 TU、
+x0=0.598414、Jacobi 2.88331，闭合误差 2.4e-12。族生成上界取 200000
+km，低于细步轨迹的最后一个稳定成员。
+
+L2：窗口 190000 到 210000 km 收敛，成员 192151、200202、209247 km。
+细步振幅间隔的标定轨迹收集到 295481 km 后修正停滞，最后三个成员的
+闭合误差为 3.9e-9 到 8.6e-9，末成员周期 7.856 TU、x0=0.991170、
+Jacobi 2.88961。族生成上界取 210000 km。
+
+下界取 5000 km，与设计侧同值。族行走可以越过更低振幅，但窄的低振幅
+窗口（如 1000 到 2000 km）会被步长策略整段跳过，公开包络不声明该段。
+
+默认窗口 L1 为 5000 到 40000 km、L2 为 5000 到 50000 km，均落在各自包络
+内。请求校验与 `valid_ranges` 同源报告这两个分区。标定可经
+`scripts/calibrate_lyapunov_family_envelope.py` 复跑。公开包络内的窄窗口
+若宽度小于行程振幅间隔，也可能被整段跳过并返回零成员的软失败，请求方
+应按软失败状态改用更宽窗口，或按单轨入口逐点设计。
