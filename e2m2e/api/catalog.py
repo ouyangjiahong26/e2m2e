@@ -694,6 +694,7 @@ class Catalog:
 
                 assert request.resonance_p is not None
                 assert request.resonance_q is not None
+                assert request.resonance_direction is not None
                 assert request.min_amplitude_km is not None
                 assert request.max_amplitude_km is not None
                 result = design_ro_family(
@@ -701,6 +702,7 @@ class Catalog:
                     request.resonance_q,
                     request.min_amplitude_km,
                     request.max_amplitude_km,
+                    direction=request.resonance_direction,
                     n_orbits=request.n_orbits,
                 )
                 response = _family_generation_payload(result)

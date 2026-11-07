@@ -10,7 +10,13 @@
 
 from __future__ import annotations
 
-from .design import RO_SUPPORTED_RESONANCES, SEGMENTED_CORRECTION_ORBIT_TYPES
+from .design import (
+    RO_RESONANCE_DIRECTIONS,
+    RO_SUPPORTED_RESONANCES,
+    SEGMENTED_CORRECTION_ORBIT_TYPES,
+    ro_direction_name,
+    ro_supported_text,
+)
 from .enums import (
     BoundaryMode,
     LibrationPoint,
@@ -37,8 +43,11 @@ __all__ = [
     "MOON_RADIUS_KM",
     "DEFAULT_DYB",
     "DEFAULT_PERTURBATION",
+    "RO_RESONANCE_DIRECTIONS",
     "RO_SUPPORTED_RESONANCES",
     "SEGMENTED_CORRECTION_ORBIT_TYPES",
+    "ro_direction_name",
+    "ro_supported_text",
     "ReferenceFrame",
     "LVLHReference",
     "UnitSystem",

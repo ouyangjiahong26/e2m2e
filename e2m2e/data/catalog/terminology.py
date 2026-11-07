@@ -13,10 +13,11 @@
 
 - 规范字符串为 snake_case，如 ``halo_l2_northern``、``low_prograde_eastern``；
   它是序列化键（MCP 响应、catalog 记录），结构化字段是语义载荷。
-- 共振比 p:q = 航天器惯性圈数:月球圈数：主分支满足
-  ``n_sc/n_moon = p/q``，会合系闭合周期为 q 个恒星月
-  （``T/T_moon = q``，净卷绕 ``w = p−q``；2:1 内共振、1:2 外共振）；
-  月心/L4/L5 辅助标签另保留其共转小环周期语义（ADR 0042）。
+- 共振比 p:q = 航天器惯性圈数绝对值:月球圈数：主分支满足
+  ``|n_sc|/n_moon = p/q``，会合系闭合周期为 q 个恒星月
+  （``T/T_moon = q``）；方向是独立修饰，缺省顺行，顺行净卷绕
+  ``w = p−q``，逆行 ``w = −(p+q)``（2:1 内共振、1:2 外共振；
+  月心/L4/L5 辅助标签另保留其共转小环周期语义，ADR 0042）。
 - 南北（northern/southern）由轨迹 z 极值符号定义，东西
   （eastern/western）由月心会合系近月点方向定义（ADR 0042 判据）。
 """
@@ -30,6 +31,7 @@ __all__ = [
     "TAXONOMY",
     "TAXONOMY_BY_CANONICAL",
     "Hemisphere",
+    "ResonanceDirection",
     "TaxonomyCategory",
     "TaxonomyLabel",
     "RECORD_ORBIT_FAMILIES",
@@ -56,13 +58,21 @@ class Hemisphere(enum.Enum):
     WESTERN = "western"
 
 
+class ResonanceDirection(enum.Enum):
+    """共振方向修饰词：顺行为惯性运动与月球公转同向。"""
+
+    PROGRADE = "prograde"
+    RETROGRADE = "retrograde"
+
+
 @dataclass(frozen=True)
 class TaxonomyLabel:
-    """单个分类标签：类别 + 族 + 平动点/半球/共振比修饰。
+    """单个分类标签：类别 + 族 + 平动点/半球/共振比/方向修饰。
 
     ``canonical`` 是序列化键；结构化字段描述语义（catalog 记录与 MCP
     响应只落规范字符串，结构经 :func:`label_legend` 或
-    :func:`parse_taxonomy_label` 还原）。
+    :func:`parse_taxonomy_label` 还原）。``resonance_direction`` 只对
+    共振标签有意义，``None`` 表示方向未限定（词表条目与解析结果）。
     """
 
     category: TaxonomyCategory
@@ -70,6 +80,7 @@ class TaxonomyLabel:
     libration_point: int | None = None
     hemisphere: Hemisphere | None = None
     resonance: tuple[int, int] | None = None
+    resonance_direction: ResonanceDirection | None = None
 
     @property
     def canonical(self) -> str:
@@ -169,6 +180,9 @@ def label_legend() -> dict[str, dict[str, object]]:
             "hemisphere": None if label.hemisphere is None else label.hemisphere.value,
             "resonance_p": None if label.resonance is None else label.resonance[0],
             "resonance_q": None if label.resonance is None else label.resonance[1],
+            "resonance_direction": (
+                None if label.resonance_direction is None else label.resonance_direction.value
+            ),
         }
     return legend
 

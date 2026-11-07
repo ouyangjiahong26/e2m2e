@@ -16,7 +16,7 @@ pytestmark = pytest.mark.orchestration
 
 
 #: 直绑 design_* 的条目（registry[key] is func）；RO 走 lambda 适配请求
-#: 参数形状（resonance_p/q + amplitude），列下方 _LAMBDA_KEYS。
+#: 参数形状（resonance_p/q + direction + amplitude），列下方 _LAMBDA_KEYS。
 _DIRECT_CASES = [
     ("AXIAL", design_axial),
     ("DPO", design_dpo),

@@ -65,6 +65,7 @@ def make_design_request(orbit_type: str, **overrides) -> SimpleNamespace:
         "perilune_height": None,
         "resonance_p": None,
         "resonance_q": None,
+        "resonance_direction": None,
         "inclination": None,
         "arg_of_pericenter": None,
         "semi_major_axis": None,

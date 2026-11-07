@@ -249,7 +249,8 @@ class CatalogTerminologyResponse(ResultResponse):
 
     taxonomy_labels: dict[str, dict[str, Any]] = Field(
         description="分类学标签图例：规范字符串 → 结构化字段"
-        "（category/family/libration_point/hemisphere/resonance_p/resonance_q，ADR 0042）"
+        "（category/family/libration_point/hemisphere/resonance_p/resonance_q/"
+        "resonance_direction，ADR 0042）"
     )
     orbit_families: list[str] = Field(description="记录侧 orbit_family 闭值集（族名清单）")
     transfer_types: list[str] = Field(description="转移类型闭值集（HMN/LGA/WSB/low_thrust/PCN）")

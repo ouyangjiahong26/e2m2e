@@ -7,6 +7,7 @@
 ## [Unreleased]
 
 ### BREAKING
+- **共振轨道支持顺行外共振 1:2 与逆行 2:1，`RO_SUPPORTED_RESONANCES` 改为方向三元组**：`design_orbit(orbit_type="RO")` 与 `orbit_family_generation(orbit_type="RO")` 新增 `resonance_direction`（prograde/retrograde，缺省 prograde）。p:q 定义为航天器惯性圈数绝对值:月球圈数，会合系周期仍为 T=2πq，净卷绕顺行 w=p−q、逆行 w=−(p+q)。原有五组顺行内共振保持不变，新增顺行外共振 1:2（精确成员振幅约 615000 km）与逆行 2:1（约 240600 km），两者走固定半周期对称修正入口，伪支守卫对外共振与逆行放宽偏心形态闸。RO 振幅包络放宽到 145000 到 700000 km，比值包围盒改为 p 从 1 到 4、q 从 1 到 3，设计请求的 `amplitude` 上限同步放宽。分类学按 |n| 匹配比值并新增 `resonance_direction` 修饰，规范字符串与 42 标签集合不变，逆行 2:1 不再落到无标签；入库对 RO 的期望比较同时看方向。其余比值保持确定性拒绝，常量注释写明依据。Rust 扩展 ABI 升至 37。破坏性变化有两处：导出的 `RO_SUPPORTED_RESONANCES` 元素由二元组改为 `(p, q, direction)` 三元组，按二元组解包或判断成员关系的外部代码需要跟随；RO 族生成的缺省 `max_amplitude_km` 由 340000 放宽到 700000，默认调用的成员集与耗时随之改变。(ADR 0042, ADR 0044, #862)
 - **制图域代码值由缩写改为长名**：`spatiography_dynamical_map` 的 `zone` 取值从六个缩写改为与 Table 4 术语逐字对应的长名。旧值到新值：`SC` 改 `secular_cislunar`，`CR` 改 `cislunar_resonant`，`CG` 改 `circumlunar_gateway`，`IT` 改 `inner_translunar`，`OT` 改 `outer_translunar`，`TF` 改 `translunar_fringe`。`MAP_ZONE_NAMES`、积分窗与诊断聚焦的键、`zone_grid`、`dynamical_map`、`da_dynamical_map` 的参数校验、API 请求的 `Literal` 与响应回显同步换值，MCP schema 与 CLI 帮助按新值生成。按仓库约定不保留旧缩写映射，传旧值抛 `ValueError`（API 层为 `INVALID_PARAMS`）。生产脚本经 `MAP_ZONE_NAMES` 自动跟随，标定脚本、教程、术语表与测试同步更新。调用方若在脚本、存档结果或外部调用里写死旧缩写，按上面的对照逐项替换，例如把 `zone="SC"` 改为 `zone="secular_cislunar"`。(#859)
 
 ### FEAT

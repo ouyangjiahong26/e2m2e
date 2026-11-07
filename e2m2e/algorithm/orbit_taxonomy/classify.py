@@ -38,7 +38,9 @@ ADR 0042，测试以随包 baseline 数据集为回归锚点。
    - 平面且垂直穿越 → lyapunov。
 
 5. **共振分支**：绕质心净卷绕 ≈ ±2π，结合带符号净卷绕圈数与
-   ``T/T_moon`` 推出惯性圈数比；11 个比值通约时返回 resonant_p_q。
+   ``T/T_moon`` 推出带符号惯性圈数比 ``n = 1 + w·T_moon/T``。
+   ``|n|`` 与 11 个比值通约时返回 resonant_p_q，方向修饰取 ``n`` 的
+   符号（``n < 0`` 为逆行），见 :class:`ResonanceDirection`。
 6. 其余 → unclassified("no_matching_label")。
 
 多标签：月心/L4/L5 命中且周期同时通约 → 追加 resonant 标签
@@ -51,12 +53,17 @@ catalog_ingest 模块。
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import lru_cache
 
 import numpy as np
 
-from ...data.catalog.terminology import TAXONOMY_BY_CANONICAL, Hemisphere, TaxonomyLabel
+from ...data.catalog.terminology import (
+    TAXONOMY_BY_CANONICAL,
+    Hemisphere,
+    ResonanceDirection,
+    TaxonomyLabel,
+)
 from ...data.constants import Datum
 from ...status import ConvergenceState, FailureCause, ResultStatus
 from ..dynamics import CR3BP_Dynamics
@@ -178,24 +185,33 @@ def _auxiliary_resonance_label(t_ratio: float) -> TaxonomyLabel | None:
 
 
 def _resonance_label(t_ratio: float, winding: float) -> TaxonomyLabel | None:
-    """按质心净卷绕推断恒星共振标签。
+    """按质心净卷绕推断恒星共振标签与方向。
 
-    ``w = round(winding / (2π))`` 为带符号净卷绕圈数；惯性航天器与
-    月球的圈数比为 ``n = 1 + w / (T/T_moon)``。月心/L4/L5 的辅助
-    多标签不调用本函数，以保留其共转小环周期的旧语义。
+    ``w = round(winding / (2π))`` 为带符号净卷绕圈数；带符号惯性
+    圈数比为 ``n = 1 + w / (T/T_moon)``。``|n|`` 与 11 个比值通约时
+    返回 resonant_p_q，方向修饰取 ``n`` 的符号：``n > 0`` 顺行，
+    ``n < 0`` 逆行。月心/L4/L5 的辅助多标签不调用本函数，以保留其
+    共转小环周期的旧语义。
     """
     winding_count = round(winding / (2.0 * math.pi))
     if winding_count == 0:
         return None
     inertial_ratio = 1.0 + winding_count / t_ratio
+    magnitude = abs(inertial_ratio)
     best: tuple[float, tuple[int, int]] | None = None
     for p, q in _RESONANCES:
-        gap = abs(inertial_ratio - p / q)
+        gap = abs(magnitude - p / q)
         if gap < _RESONANCE_TOL and (best is None or gap < best[0]):
             best = (gap, (p, q))
     if best is None:
         return None
-    return TAXONOMY_BY_CANONICAL[f"resonant_{best[1][0]}_{best[1][1]}"]
+    direction = (
+        ResonanceDirection.RETROGRADE if inertial_ratio < 0.0 else ResonanceDirection.PROGRADE
+    )
+    return replace(
+        TAXONOMY_BY_CANONICAL[f"resonant_{best[1][0]}_{best[1][1]}"],
+        resonance_direction=direction,
+    )
 
 
 @dataclass

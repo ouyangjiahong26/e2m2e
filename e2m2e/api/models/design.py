@@ -10,8 +10,10 @@ from typing import Any
 from pydantic import Field, model_validator
 
 from e2m2e.data.templates import (
+    RO_RESONANCE_DIRECTIONS,
     RO_SUPPORTED_RESONANCES,
     SEGMENTED_CORRECTION_ORBIT_TYPES,
+    ro_supported_text,
 )
 
 from .ranges import NumericRange, _range_map, _with_global_amplitude_out
@@ -36,14 +38,15 @@ _DRO_RANGES = _with_global_amplitude_out(_range_map(amplitude=NumericRange(1737.
 _DPO_RANGES = _with_global_amplitude_out(_range_map(amplitude=NumericRange(1737.0, 27000.0)))
 _SPO_RANGES = _with_global_amplitude_out(_range_map(amplitude=NumericRange(1737.0, 200000.0)))
 _LPO_RANGES = _with_global_amplitude_out(_range_map(amplitude=NumericRange(1000.0, 110000.0)))
-#: RO（共振轨道）：五档精确成员分布在不同偏心族上，不能再用全比例
-#: 交集表达共同可达域。当前范围采用五个锚点实测振幅的包络并留 5% 余量，
-#: 设计时若指定振幅而族行走无法命中则诚实报错；resonance_p/q 为包围盒
-#: 粗筛，合法对（RO_SUPPORTED_RESONANCES）由校验器裁决。
+#: RO（共振轨道）：支持的比值分布在不同偏心族与方向上，不能再用全比例
+#: 交集表达共同可达域。振幅包络取内共振五个锚点、顺行外共振 1:2 与
+#: 逆行 2:1 实测振幅的并集并留余量，设计时若指定振幅而族行走无法命中
+#: 则诚实报错；resonance_p/q 为包围盒粗筛，合法三元组
+#: （RO_SUPPORTED_RESONANCES）由校验器裁决。
 _RO_RANGES = _with_global_amplitude_out(
     _range_map(
-        amplitude=NumericRange(145000.0, 340000.0),
-        resonance_p=NumericRange(2, 4),
+        amplitude=NumericRange(145000.0, 700000.0),
+        resonance_p=NumericRange(1, 4),
         resonance_q=NumericRange(1, 3),
     )
 )
@@ -104,11 +107,18 @@ class DesignOrbitRequest(_ApiModel):
         description="DRO/DPO/NRHO/HALO/LYAPUNOV/LISSAJOUS/L4/L5/AXIAL/RO/.../ELFO"
     )
     # CR3BP 形状参数（字段约束为跨类型全局上下限；model_validator 内按类型收紧）
-    amplitude: float | None = Field(default=None, ge=-110000.0, le=350000.0)
+    amplitude: float | None = Field(default=None, ge=-110000.0, le=700000.0)
     resonance_p: int | None = Field(
-        default=None, ge=1, description="共振比卫星侧整数（p:q = 卫星:月球），仅 RO 用"
+        default=None,
+        ge=1,
+        description="共振比卫星侧整数（p:q = 卫星:月球惯性圈数绝对值比），仅 RO 用",
     )
     resonance_q: int | None = Field(default=None, ge=1, description="共振比月球侧整数，仅 RO 用")
+    resonance_direction: str | None = Field(
+        default=None,
+        description="共振方向：prograde/retrograde，仅 RO 用；缺省 prograde。"
+        "逆行净卷绕 w=−(p+q)，顺行 w=p−q",
+    )
     phase: float | None = Field(default=None, ge=0.0, le=1.0)
     collinear_point: int | None = Field(default=None, ge=1, le=3)
     north_south: int | None = Field(default=None, ge=1, le=2)
@@ -329,11 +339,22 @@ class DesignOrbitRequest(_ApiModel):
                 self.resonance_p = 3
             if self.resonance_q is None:
                 self.resonance_q = 1
-            if (self.resonance_p, self.resonance_q) not in RO_SUPPORTED_RESONANCES:
+            if self.resonance_direction is None:
+                self.resonance_direction = "prograde"
+            if self.resonance_direction not in RO_RESONANCE_DIRECTIONS:
                 raise ValueError(
-                    f"RO 共振比 {self.resonance_p}:{self.resonance_q} 不支持；"
-                    f"支持 {'/'.join(f'{p}:{q}' for p, q in sorted(RO_SUPPORTED_RESONANCES))}"
-                    "（顺行内共振，p:q = 卫星:月球）"
+                    f"RO resonance_direction 必须为 {'/'.join(RO_RESONANCE_DIRECTIONS)}，"
+                    f"当前 {self.resonance_direction!r}"
+                )
+            if (
+                self.resonance_p,
+                self.resonance_q,
+                self.resonance_direction,
+            ) not in RO_SUPPORTED_RESONANCES:
+                raise ValueError(
+                    f"RO 共振比 {self.resonance_p}:{self.resonance_q}"
+                    f"（{self.resonance_direction}）不支持；"
+                    f"支持 {ro_supported_text()}（p:q = 卫星:月球惯性圈数比）"
                 )
             # amplitude 缺省保持 None：返回精确成员（会合系周期恰为
             # 2πq，即 q 个恒星月内惯性绕地 p 圈）。

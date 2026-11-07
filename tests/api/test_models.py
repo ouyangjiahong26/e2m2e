@@ -148,31 +148,46 @@ class TestDesignOrbitRequest:
         assert DesignOrbitRequest(orbit_type=orbit_type).correction_method == "two_level"
 
     def test_ro_defaults_and_resonance_pair_validation(self):
-        """RO：缺省 3:1、two_level；共振比限顺行内共振五档（#627）。"""
+        """RO：缺省 3:1 顺行、two_level；支持集按比值与方向裁决（#862）。"""
         ro = DesignOrbitRequest(orbit_type="RO")
         assert (ro.resonance_p, ro.resonance_q) == (3, 1)
+        assert ro.resonance_direction == "prograde"
         assert ro.amplitude is None  # 缺省返回精确通约成员
         assert ro.phase == 0.0
         assert ro.correction_method == "two_level"
 
         accepted = DesignOrbitRequest(orbit_type="RO", resonance_p=2, resonance_q=1)
         assert (accepted.resonance_p, accepted.resonance_q) == (2, 1)
-        with pytest.raises(ValidationError, match="共振比 1:2 不支持"):
-            DesignOrbitRequest(orbit_type="RO", resonance_p=1, resonance_q=2)
-        with pytest.raises(ValidationError, match="共振比 .* 不支持"):
+        outer = DesignOrbitRequest(orbit_type="RO", resonance_p=1, resonance_q=2)
+        assert (outer.resonance_p, outer.resonance_q) == (1, 2)
+        retro = DesignOrbitRequest(
+            orbit_type="RO", resonance_p=2, resonance_q=1, resonance_direction="retrograde"
+        )
+        assert retro.resonance_direction == "retrograde"
+        with pytest.raises(ValidationError, match="共振比 1:3"):
+            DesignOrbitRequest(orbit_type="RO", resonance_p=1, resonance_q=3)
+        with pytest.raises(ValidationError, match="共振比 1:2（retrograde）"):
+            DesignOrbitRequest(
+                orbit_type="RO", resonance_p=1, resonance_q=2, resonance_direction="retrograde"
+            )
+        with pytest.raises(ValidationError, match="resonance_direction"):
+            DesignOrbitRequest(
+                orbit_type="RO", resonance_p=2, resonance_q=1, resonance_direction="sideways"
+            )
+        with pytest.raises(ValidationError, match="共振比 5:1（prograde）不支持"):
             DesignOrbitRequest(orbit_type="RO", resonance_p=5, resonance_q=1)
 
     def test_ro_amplitude_range_matches_validation(self):
         """RO 振幅包络值域与校验器同源（ADR 0014 决策 8）。"""
         numeric_range = DesignOrbitRequest.valid_ranges("RO")["amplitude"]
-        assert (numeric_range.minimum, numeric_range.maximum) == (145000.0, 340000.0)
-        accepted = DesignOrbitRequest(orbit_type="RO", amplitude=340000.0)
-        assert accepted.amplitude == 340000.0
+        assert (numeric_range.minimum, numeric_range.maximum) == (145000.0, 700000.0)
+        accepted = DesignOrbitRequest(orbit_type="RO", amplitude=700000.0)
+        assert accepted.amplitude == 700000.0
         with pytest.raises(ValidationError, match="amplitude"):
             DesignOrbitRequest(orbit_type="RO", amplitude=144999.0)
-        # 整数值域（包围盒粗筛）：p/q 的合法对由上面的成对校验裁决
+        # 整数值域（包围盒粗筛）：p/q 的合法组合由上面的成对校验裁决
         ranges = DesignOrbitRequest.valid_ranges("RO")
-        assert ranges["resonance_p"].format_interval() == "[2, 4]"
+        assert ranges["resonance_p"].format_interval() == "[1, 4]"
         assert ranges["resonance_q"].format_interval() == "[1, 3]"
 
     @pytest.mark.parametrize("orbit_type", ["HALO", "NRHO", "DPO", "LYAPUNOV"])
@@ -609,7 +624,8 @@ class TestFamilyGenerationRequest:
         ro = FamilyGenerationRequest(orbit_type="RO")
         assert ro.libration_point is None
         assert (ro.resonance_p, ro.resonance_q) == (3, 1)
-        assert (ro.min_amplitude_km, ro.max_amplitude_km) == (145000.0, 340000.0)
+        assert ro.resonance_direction == "prograde"
+        assert (ro.min_amplitude_km, ro.max_amplitude_km) == (145000.0, 700000.0)
         assert ro.sampling_mode == "natural-x0"
 
     def test_valid_ranges_are_family_specific(self):
@@ -654,11 +670,14 @@ class TestFamilyGenerationRequest:
         # RO 是地心族：无平动点范围，振幅包络与单轨 RO 一致
         ro = FamilyGenerationRequest.valid_ranges("RO")
         assert "libration_point" not in ro
-        assert ro["min_amplitude_km"].format_interval() == "[145000.0, 340000.0]"
-        assert ro["resonance_p"].format_interval() == "[2, 4]"
+        assert ro["min_amplitude_km"].format_interval() == "[145000.0, 700000.0]"
+        assert ro["resonance_p"].format_interval() == "[1, 4]"
         with pytest.raises(ValueError, match="不绑定平动点"):
             FamilyGenerationRequest.valid_ranges("RO", libration_point=2)
-        assert FamilyGenerationRequest.valid_options("RO")["sampling_mode"] == ("natural-x0",)
+        assert FamilyGenerationRequest.valid_options("RO") == {
+            "resonance_direction": ("prograde", "retrograde"),
+            "sampling_mode": ("natural-x0",),
+        }
 
         options = FamilyGenerationRequest.valid_options("LPO")
         assert options["continuation_direction"] == ("decrease-x0", "increase-x0")
@@ -751,8 +770,16 @@ class TestFamilyGenerationRequest:
             FamilyGenerationRequest(orbit_type="RO", libration_point=1)
         with pytest.raises(ValidationError, match="不适用字段"):
             FamilyGenerationRequest(orbit_type="RO", north_south=1)
-        with pytest.raises(ValidationError, match="共振比 .* 不支持"):
-            FamilyGenerationRequest(orbit_type="RO", resonance_p=1, resonance_q=2)
+        with pytest.raises(ValidationError, match="共振比 1:3（prograde）不支持"):
+            FamilyGenerationRequest(orbit_type="RO", resonance_p=1, resonance_q=3)
+        with pytest.raises(ValidationError, match="共振比 1:2（retrograde）不支持"):
+            FamilyGenerationRequest(
+                orbit_type="RO", resonance_p=1, resonance_q=2, resonance_direction="retrograde"
+            )
+        with pytest.raises(ValidationError, match="resonance_direction"):
+            FamilyGenerationRequest(orbit_type="RO", resonance_direction="sideways")
+        with pytest.raises(ValidationError, match="不适用字段"):
+            FamilyGenerationRequest(orbit_type="DRO", resonance_direction="prograde")
         with pytest.raises(ValidationError, match="min_amplitude_km"):
             FamilyGenerationRequest(orbit_type="RO", min_amplitude_km=110000.0)
         with pytest.raises(ValidationError, match="min_amplitude_km 必须小于"):

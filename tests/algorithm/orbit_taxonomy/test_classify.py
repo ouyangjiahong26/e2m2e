@@ -17,6 +17,7 @@ import numpy as np
 import pytest
 
 from e2m2e.algorithm.orbit_taxonomy import classify_orbit
+from e2m2e.data.catalog.terminology import ResonanceDirection
 
 pytestmark = pytest.mark.theory
 
@@ -172,6 +173,7 @@ def test_synthetic_resonant_interior_and_exterior():
     assert result.primary is not None and result.primary.canonical == "resonant_2_1", (
         result.diagnostics
     )
+    assert result.primary.resonance_direction is ResonanceDirection.PROGRADE
 
     # 外共振 1:2：T = 2·T_moon，w=-1 → n=1/2；远距绕地圆。
     states, t = _closed_curve(
@@ -189,6 +191,30 @@ def test_synthetic_resonant_interior_and_exterior():
     assert result.primary is not None and result.primary.canonical == "resonant_1_2", (
         result.diagnostics
     )
+    assert result.primary.resonance_direction is ResonanceDirection.PROGRADE
+
+
+def test_synthetic_resonant_retrograde_direction():
+    """判据级：逆行 2:1 按 |n| 命中共振标签并记录逆行方向。
+
+    会合系角速率 -3、T = T_moon → 净卷绕 -3，惯性圈数比 n = -2。
+    """
+    states, t = _closed_curve(
+        (
+            lambda t: 0.5 * np.cos(-3.0 * t),
+            lambda t: 0.5 * np.sin(-3.0 * t),
+            lambda t: np.zeros_like(t),
+            lambda t: -0.5 * (-3.0) * np.sin(-3.0 * t),
+            lambda t: 0.5 * (-3.0) * np.cos(-3.0 * t),
+            lambda t: np.zeros_like(t),
+        ),
+        period=2 * np.pi,
+    )
+    result = classify_orbit(states, t)
+    assert result.primary is not None and result.primary.canonical == "resonant_2_1", (
+        result.diagnostics
+    )
+    assert result.primary.resonance_direction is ResonanceDirection.RETROGRADE
 
 
 def test_synthetic_moon_centered_multilabel_with_resonance():

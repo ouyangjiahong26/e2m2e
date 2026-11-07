@@ -55,6 +55,7 @@ fn build_spec(
     match_tolerance_km: Option<f64>,
     resonance_p: Option<u32>,
     resonance_q: Option<u32>,
+    resonance_retrograde: Option<bool>,
     n_periods: usize,
 ) -> Result<Spec, String> {
     match family_type {
@@ -147,6 +148,7 @@ fn build_spec(
         "ro" => Ok(Spec::Ro {
             resonance_p: required(resonance_p, "resonance_p", family_type)?,
             resonance_q: required(resonance_q, "resonance_q", family_type)?,
+            retrograde: resonance_retrograde.unwrap_or(false),
             min_amplitude_km: required(min_amplitude_km, "min_amplitude_km", family_type)?,
             max_amplitude_km: required(max_amplitude_km, "max_amplitude_km", family_type)?,
             member_limit: n_orbits,
@@ -249,6 +251,7 @@ fn generate(context: Context, spec: Spec) -> Result<Outcome, String> {
         Spec::Ro {
             resonance_p,
             resonance_q,
+            retrograde,
             min_amplitude_km,
             max_amplitude_km,
             member_limit,
@@ -256,6 +259,7 @@ fn generate(context: Context, spec: Spec) -> Result<Outcome, String> {
             context,
             resonance_p,
             resonance_q,
+            retrograde,
             min_amplitude_km,
             max_amplitude_km,
             member_limit,
@@ -403,6 +407,7 @@ fn validate_context(
     match_tolerance_km=None,
     resonance_p=None,
     resonance_q=None,
+    resonance_retrograde=None,
     n_periods=3,
     rtol=1e-12,
     atol=1e-12,
@@ -428,6 +433,7 @@ pub fn generate_cr3bp_family_py(
     match_tolerance_km: Option<f64>,
     resonance_p: Option<u32>,
     resonance_q: Option<u32>,
+    resonance_retrograde: Option<bool>,
     n_periods: usize,
     rtol: f64,
     atol: f64,
@@ -459,6 +465,7 @@ pub fn generate_cr3bp_family_py(
         match_tolerance_km,
         resonance_p,
         resonance_q,
+        resonance_retrograde,
         n_periods,
     )
     .map_err(PyValueError::new_err)?;
@@ -504,6 +511,7 @@ pub fn generate_cr3bp_family_py(
     match_tolerance_km=None,
     resonance_p=None,
     resonance_q=None,
+    resonance_retrograde=None,
     n_periods=3,
     rtol=1e-12,
     atol=1e-12,
@@ -530,6 +538,7 @@ pub fn generate_cr3bp_family_windows_py(
     match_tolerance_km: Option<f64>,
     resonance_p: Option<u32>,
     resonance_q: Option<u32>,
+    resonance_retrograde: Option<bool>,
     n_periods: usize,
     rtol: f64,
     atol: f64,
@@ -567,6 +576,7 @@ pub fn generate_cr3bp_family_windows_py(
         match_tolerance_km,
         resonance_p,
         resonance_q,
+        resonance_retrograde,
         n_periods,
     )
     .map_err(PyValueError::new_err)?;
@@ -891,6 +901,7 @@ mod tests {
             Spec::Ro {
                 resonance_p: 4,
                 resonance_q: 1,
+                retrograde: false,
                 min_amplitude_km: 151_000.0,
                 max_amplitude_km: 151_800.0,
                 member_limit: 6,
@@ -931,15 +942,17 @@ mod tests {
 
     #[test]
     fn ro_seed_period_is_exactly_commensurate() {
-        // 精确共振成员：恒星 p:q 约定下会合系周期 T = 2πq（q 个恒星月）
+        // 精确共振成员：恒星 p:q 约定下会合系周期 T = 2πq（q 个恒星月）。
+        // 2:1 族在种子附近即跳出同周期异方向支，窗口取种子邻域、成员上限 1。
         let result = generate(
             context(),
             Spec::Ro {
                 resonance_p: 2,
                 resonance_q: 1,
-                min_amplitude_km: 235_000.0,
-                max_amplitude_km: 250_000.0,
-                member_limit: 2,
+                retrograde: false,
+                min_amplitude_km: 240_000.0,
+                max_amplitude_km: 240_800.0,
+                member_limit: 1,
             },
         )
         .unwrap();
@@ -951,13 +964,47 @@ mod tests {
     }
 
     #[test]
+    fn ro_walk_members_stay_on_requested_direction() {
+        // 2:1 顺行族在种子两侧的名义步长会跳到同周期异方向支；方向闸
+        // 应拒绝这些试探，只把卷绕为 +1 的成员收进窗口。
+        let result = generate(
+            context(),
+            Spec::Ro {
+                resonance_p: 2,
+                resonance_q: 1,
+                retrograde: false,
+                min_amplitude_km: 240_300.0,
+                max_amplitude_km: 240_500.0,
+                member_limit: 2,
+            },
+        )
+        .unwrap();
+        assert_eq!(result.status, "converged", "{}", result.message);
+        assert!(!result.members.is_empty());
+        for member in &result.members {
+            let orbit = super::types::PeriodicOrbit {
+                state: member.states[0],
+                period: member.period.expect("成员有周期"),
+                closure_error: member.closure_error.unwrap_or(f64::INFINITY),
+            };
+            let (_, winding) =
+                super::common::ro_amplitude_and_winding_km(context(), &orbit).unwrap();
+            assert!(
+                (winding - 1.0).abs() < 0.01,
+                "2:1 顺行成员卷绕 {winding:+.4} 不是 +1"
+            );
+        }
+    }
+
+    #[test]
     fn ro_rejects_unsupported_resonance_and_degenerate_window() {
         // 不支持的共振比 → 结构化软失败（invalid_input）
         let result = generate(
             context(),
             Spec::Ro {
                 resonance_p: 1,
-                resonance_q: 2,
+                resonance_q: 3,
+                retrograde: false,
                 min_amplitude_km: 145_000.0,
                 max_amplitude_km: 158_000.0,
                 member_limit: 2,
@@ -967,12 +1014,27 @@ mod tests {
         assert_eq!(result.status, "failed");
         assert_eq!(result.cause, "invalid_input");
         assert!(result.members.is_empty());
+        // 顺行 1:2 与逆行 2:1 是支持集成员，方向不符的组合仍拒绝
+        let wrong_direction = generate(
+            context(),
+            Spec::Ro {
+                resonance_p: 1,
+                resonance_q: 2,
+                retrograde: true,
+                min_amplitude_km: 600_000.0,
+                max_amplitude_km: 620_000.0,
+                member_limit: 2,
+            },
+        )
+        .unwrap();
+        assert_eq!(wrong_direction.cause, "invalid_input");
         // 退化窗口 / 零成员上限 → 硬错误（同 DRO 语义）
         assert!(generate(
             context(),
             Spec::Ro {
                 resonance_p: 3,
                 resonance_q: 1,
+                retrograde: false,
                 min_amplitude_km: 158_000.0,
                 max_amplitude_km: 145_000.0,
                 member_limit: 1,
@@ -984,6 +1046,7 @@ mod tests {
             Spec::Ro {
                 resonance_p: 3,
                 resonance_q: 1,
+                retrograde: false,
                 min_amplitude_km: 145_000.0,
                 max_amplitude_km: 158_000.0,
                 member_limit: 0,
@@ -1028,6 +1091,67 @@ mod tests {
                 (0.2..=0.35).contains(&member.period.unwrap()),
                 "DPO 成员周期越出单圈主族范围"
             );
+        }
+    }
+
+    #[test]
+    fn ro_family_covers_outer_and_retrograde_windows() {
+        // 顺行外共振 1:2：精确成员振幅约 614,908 km，周期 T = 4π
+        let outer = generate(
+            context(),
+            Spec::Ro {
+                resonance_p: 1,
+                resonance_q: 2,
+                retrograde: false,
+                min_amplitude_km: 610_000.0,
+                max_amplitude_km: 620_000.0,
+                member_limit: 3,
+            },
+        )
+        .unwrap();
+        assert_eq!(outer.status, "converged", "{}", outer.message);
+        assert!(outer
+            .members
+            .iter()
+            .all(|member| (610_000.0..=620_000.0).contains(&member.amplitude_km.unwrap())));
+        let outer_period = 2.0 * std::f64::consts::TAU;
+        assert!(
+            outer
+                .members
+                .iter()
+                .any(|member| member
+                    .period
+                    .is_some_and(|period| (period - outer_period).abs() / outer_period < 1e-6)),
+            "members: {:?}",
+            outer
+                .members
+                .iter()
+                .map(|member| (member.amplitude_km, member.period))
+                .collect::<Vec<_>>()
+        );
+        // 逆行 2:1：精确成员振幅约 240,606 km，周期 T = 2π
+        let retro = generate(
+            context(),
+            Spec::Ro {
+                resonance_p: 2,
+                resonance_q: 1,
+                retrograde: true,
+                min_amplitude_km: 235_000.0,
+                max_amplitude_km: 250_000.0,
+                member_limit: 3,
+            },
+        )
+        .unwrap();
+        assert_eq!(retro.status, "converged", "{}", retro.message);
+        let retro_period = std::f64::consts::TAU;
+        assert!(retro
+            .members
+            .iter()
+            .any(|member| member
+                .period
+                .is_some_and(|period| (period - retro_period).abs() / retro_period < 1e-6)));
+        for member in &retro.members {
+            assert!(member.closure_error.is_some_and(|closure| closure <= 1e-6));
         }
     }
 

@@ -474,9 +474,67 @@ pub(crate) fn correct_planar_fixed_x(
     )
 }
 
-/// 支持生成的共振比 (p, q)：顺行内共振五档（与 Python 侧
-/// ``RO_SUPPORTED_RESONANCES`` 同源）；其余比值的初猜不可靠。
-pub(crate) const RO_SUPPORTED_RESONANCES: &[(u32, u32)] = &[(2, 1), (3, 1), (3, 2), (4, 1), (4, 3)];
+/// 支持生成的共振比值 (p, q, 逆行)：与 Python 侧
+/// ``RO_SUPPORTED_RESONANCES`` 同源。p:q = 航天器惯性圈数绝对值:月球
+/// 圈数；净卷绕顺行 ``p−q``、逆行 ``−(p+q)``。前五组为顺行内共振
+/// （锚定偏心族），顺行外共振 1:2 与逆行 2:1 走固定半周期入口。
+pub(crate) const RO_SUPPORTED_RESONANCES: &[(u32, u32, bool)] = &[
+    (2, 1, false),
+    (3, 1, false),
+    (3, 2, false),
+    (4, 1, false),
+    (4, 3, false),
+    (1, 2, false),
+    (2, 1, true),
+];
+
+/// 支持集的人读文本（报错用），按方向分组、比值升序，与集合同源。
+fn ro_supported_text() -> String {
+    let join = |items: &[(u32, u32)]| {
+        items
+            .iter()
+            .map(|(p, q)| format!("{p}:{q}"))
+            .collect::<Vec<_>>()
+            .join("/")
+    };
+    let mut prograde: Vec<(u32, u32)> = RO_SUPPORTED_RESONANCES
+        .iter()
+        .filter(|(_, _, retrograde)| !retrograde)
+        .map(|(p, q, _)| (*p, *q))
+        .collect();
+    prograde.sort_unstable();
+    let mut retrograde: Vec<(u32, u32)> = RO_SUPPORTED_RESONANCES
+        .iter()
+        .filter(|(_, _, retrograde)| *retrograde)
+        .map(|(p, q, _)| (*p, *q))
+        .collect();
+    retrograde.sort_unstable();
+    let mut parts = Vec::new();
+    if !prograde.is_empty() {
+        parts.push(format!("顺行 {}", join(&prograde)));
+    }
+    if !retrograde.is_empty() {
+        parts.push(format!("逆行 {}", join(&retrograde)));
+    }
+    parts.join("，")
+}
+
+/// RO 报错标签：同一 p:q 可能同时存在于顺行与逆行。
+pub(crate) fn ro_label(resonance_p: u32, resonance_q: u32, retrograde: bool) -> String {
+    format!(
+        "RO({resonance_p}:{resonance_q}, {})",
+        if retrograde { "retrograde" } else { "prograde" }
+    )
+}
+
+/// 会合系净卷绕目标：顺行 ``p−q``，逆行 ``−(p+q)``。
+pub(crate) fn ro_winding_target(resonance_p: u32, resonance_q: u32, retrograde: bool) -> f64 {
+    if retrograde {
+        -((resonance_p + resonance_q) as f64)
+    } else {
+        resonance_p as f64 - resonance_q as f64
+    }
+}
 
 /// 恒星 p:q 共振的会合系闭合周期：q 个恒星月（``T = 2πq``）。
 fn ro_period(_resonance_p: u32, resonance_q: u32) -> f64 {
@@ -493,6 +551,7 @@ fn ro_eccentric_seed(
     resonance_q: u32,
     eccentricity: f64,
     apoapsis: bool,
+    retrograde: bool,
 ) -> ([f64; 6], f64, f64) {
     let a = ro_kepler_a(context.mu, resonance_p, resonance_q);
     let radius = a * if apoapsis {
@@ -502,7 +561,9 @@ fn ro_eccentric_seed(
     };
     let x0 = radius - context.mu;
     let inertial_speed = ((1.0 - context.mu) * (2.0 / radius - 1.0 / a)).sqrt();
-    let vy0 = if apoapsis {
+    let vy0 = if retrograde {
+        -inertial_speed - x0
+    } else if apoapsis {
         x0 - inertial_speed
     } else {
         inertial_speed - x0
@@ -560,15 +621,16 @@ fn ro_shape(context: Context, orbit: &PeriodicOrbit) -> Result<(f64, f64, f64), 
     Ok((winding / std::f64::consts::TAU, r_min, r_max))
 }
 
-/// RO 伪支守卫：Kepler 半长轴量级、偏心形态与卷绕数。闭合契约只在
-/// 最终成员处验收（陡峭支的中间试探含不可抛光的积分噪声，逐点验收
-/// 会把合法族成员拒之门外；与 Python `_guard_ro_branch` 同口径）。
+/// RO 伪支守卫：Kepler 半长轴量级、卷绕数与（顺行内共振的）偏心形态。
+/// 闭合契约只在最终成员处验收（陡峭支的中间试探含不可抛光的积分噪声，
+/// 逐点验收会把合法族成员拒之门外；与 Python `_guard_ro_branch` 同口径）。
 fn check_ro_member(
     context: Context,
     resonance_p: u32,
     resonance_q: u32,
     orbit: PeriodicOrbit,
     a_kepler: f64,
+    retrograde: bool,
 ) -> Result<PeriodicOrbit, Failure> {
     let (winding, r_min, r_max) = ro_shape(context, &orbit)?;
     let amplitude = 0.5 * (r_min + r_max);
@@ -578,27 +640,32 @@ fn check_ro_member(
             status: "failed",
             cause: "constraint_violation",
             message: format!(
-                "RO({resonance_p}:{resonance_q}) 偏离 Kepler 半长轴过大：均值={amplitude:.6} DU、a={a_kepler:.6} DU、相对偏差={relative_error:.2}%"
+                "{} 偏离 Kepler 半长轴过大：均值={amplitude:.6} DU、a={a_kepler:.6} DU、相对偏差={relative_error:.2}%",
+                ro_label(resonance_p, resonance_q, retrograde)
             ),
         });
     }
-    if r_max / r_min < 1.2 {
+    // 形态闸只对顺行内共振生效：目录五族是偏心支，近圆 w=1/w=3 诱饵
+    // 支靠它区分；外共振与逆行成员本身接近圆，形态闸会把真解拒之门外。
+    if !retrograde && resonance_p > resonance_q && r_max / r_min < 1.2 {
         return Err(Failure {
             status: "failed",
             cause: "constraint_violation",
             message: format!(
-                "RO({resonance_p}:{resonance_q}) 跳到近圆伪支：r_max/r_min={:.3} < 1.2",
+                "{} 跳到近圆伪支：r_max/r_min={:.3} < 1.2",
+                ro_label(resonance_p, resonance_q, retrograde),
                 r_max / r_min
             ),
         });
     }
-    let target_winding = (resonance_p - resonance_q) as f64;
+    let target_winding = ro_winding_target(resonance_p, resonance_q, retrograde);
     if (winding - target_winding).abs() > 0.01 {
         return Err(Failure {
             status: "failed",
             cause: "constraint_violation",
             message: format!(
-                "RO({resonance_p}:{resonance_q}) 卷绕数 {winding:+.4} 不等于目标 {target_winding:+}"
+                "{} 卷绕数 {winding:+.4} 不等于目标 {target_winding:+}",
+                ro_label(resonance_p, resonance_q, retrograde)
             ),
         });
     }
@@ -606,8 +673,8 @@ fn check_ro_member(
 }
 
 /// 修正族参数 x_try 处的 RO 成员（族行走与割线钉定共用）。
-/// 3:1/4:1 的 x0–vy0 映射在目标邻域很陡，邻点续猜会跳支；这两档按
-/// x_try 重建近心点 Kepler 种子（逐点收敛已实证），其余三档沿用邻点
+/// 3:1/4:1 的 x0–vy0 映射在目标邻域很陡，邻点续猜会跳支；这两个比值按
+/// x_try 重建近心点 Kepler 种子（逐点收敛已实证），其余比值沿用邻点
 /// 续猜。
 pub(crate) fn correct_ro_trial(
     context: Context,
@@ -615,19 +682,27 @@ pub(crate) fn correct_ro_trial(
     resonance_q: u32,
     x_try: f64,
     guess: &PeriodicOrbit,
+    retrograde: bool,
 ) -> Result<PeriodicOrbit, Failure> {
-    if !matches!((resonance_p, resonance_q), (3, 1) | (4, 1)) {
+    if retrograde || !matches!((resonance_p, resonance_q), (3, 1) | (4, 1)) {
         return correct_ro_fixed_x(context, x_try, guess);
     }
     let a_kepler = ro_kepler_a(context.mu, resonance_p, resonance_q);
     let eccentricity = 1.0 - (x_try + context.mu) / a_kepler;
     if !(0.0..1.0).contains(&eccentricity) {
         return Err(invalid_failure(format!(
-            "RO({resonance_p}:{resonance_q}) 试探点超出偏心种子域：x={x_try:.6}"
+            "{} 试探点超出偏心种子域：x={x_try:.6}",
+            ro_label(resonance_p, resonance_q, false)
         )));
     }
-    let (state, period, _) =
-        ro_eccentric_seed(context, resonance_p, resonance_q, eccentricity, false);
+    let (state, period, _) = ro_eccentric_seed(
+        context,
+        resonance_p,
+        resonance_q,
+        eccentricity,
+        false,
+        false,
+    );
     let fresh = PeriodicOrbit {
         state,
         period,
@@ -646,14 +721,15 @@ fn pin_ro_period_secant(
 ) -> Result<PeriodicOrbit, Failure> {
     let target = ro_period(resonance_p, resonance_q);
     let tolerance = 1e-9 * target;
-    let mut left = check_ro_member(context, resonance_p, resonance_q, seed, a_kepler)?;
+    let mut left = check_ro_member(context, resonance_p, resonance_q, seed, a_kepler, false)?;
     let mut x_left = left.state[0];
     let mut right = check_ro_member(
         context,
         resonance_p,
         resonance_q,
-        correct_ro_trial(context, resonance_p, resonance_q, x_left + dx, &left)?,
+        correct_ro_trial(context, resonance_p, resonance_q, x_left + dx, &left, false)?,
         a_kepler,
+        false,
     )?;
     let mut x_right = x_left + dx;
     for _ in 0..8 {
@@ -671,8 +747,9 @@ fn pin_ro_period_secant(
             context,
             resonance_p,
             resonance_q,
-            correct_ro_trial(context, resonance_p, resonance_q, x_try, guess)?,
+            correct_ro_trial(context, resonance_p, resonance_q, x_try, guess, false)?,
             a_kepler,
+            false,
         )?;
         if (candidate.period - target).abs() <= tolerance {
             return Ok(candidate);
@@ -686,7 +763,8 @@ fn pin_ro_period_secant(
         }
     }
     Err(invalid_failure(format!(
-        "RO({resonance_p}:{resonance_q}) 割线周期钉定未命中目标"
+        "{} 割线周期钉定未命中目标",
+        ro_label(resonance_p, resonance_q, false)
     )))
 }
 
@@ -695,7 +773,7 @@ fn correct_ro_fast_21_seed(
     resonance_p: u32,
     resonance_q: u32,
 ) -> Result<PeriodicOrbit, Failure> {
-    let (mut state, period, a_kepler) = ro_eccentric_seed(context, 2, 1, 0.75, false);
+    let (mut state, period, a_kepler) = ro_eccentric_seed(context, 2, 1, 0.75, false, false);
     state[0] += 0.0008;
     state[4] -= 0.025;
     let initial = PeriodicOrbit {
@@ -709,6 +787,7 @@ fn correct_ro_fast_21_seed(
         resonance_q,
         correct_ro_fixed_x(context, state[0], &initial)?,
         a_kepler,
+        false,
     )?;
     pin_ro_period_secant(context, resonance_p, resonance_q, seed, a_kepler, 0.0002)
 }
@@ -720,8 +799,14 @@ fn correct_ro_eccentric_seed(
     eccentricity: f64,
     apoapsis: bool,
 ) -> Result<PeriodicOrbit, Failure> {
-    let (state, period, a_kepler) =
-        ro_eccentric_seed(context, resonance_p, resonance_q, eccentricity, apoapsis);
+    let (state, period, a_kepler) = ro_eccentric_seed(
+        context,
+        resonance_p,
+        resonance_q,
+        eccentricity,
+        apoapsis,
+        false,
+    );
     let initial = PeriodicOrbit {
         state,
         period,
@@ -740,7 +825,7 @@ fn walk_ro_period(
 ) -> Result<PeriodicOrbit, Failure> {
     let target = ro_period(resonance_p, resonance_q);
     let tolerance = 1e-9 * target;
-    let current = check_ro_member(context, resonance_p, resonance_q, seed, a_kepler)?;
+    let current = check_ro_member(context, resonance_p, resonance_q, seed, a_kepler, false)?;
     let p = current.state[0];
     let measure = current.period;
     if (measure - target).abs() <= tolerance {
@@ -748,8 +833,9 @@ fn walk_ro_period(
     }
 
     let dp_init = 0.0025;
-    let probe = correct_ro_fixed_x(context, p + dp_init, &current)
-        .and_then(|orbit| check_ro_member(context, resonance_p, resonance_q, orbit, a_kepler))?;
+    let probe = correct_ro_fixed_x(context, p + dp_init, &current).and_then(|orbit| {
+        check_ro_member(context, resonance_p, resonance_q, orbit, a_kepler, false)
+    })?;
     let slope = (probe.period - measure) / dp_init;
     if slope == 0.0 {
         return Err(invalid_failure(
@@ -768,9 +854,9 @@ fn walk_ro_period(
     let mut bracket: Option<(f64, f64, PeriodicOrbit, PeriodicOrbit)> = None;
     for _ in 0..600 {
         let p_try = p_prev + direction * step;
-        let orbit_new = match correct_ro_fixed_x(context, p_try, &orbit_prev)
-            .and_then(|orbit| check_ro_member(context, resonance_p, resonance_q, orbit, a_kepler))
-        {
+        let orbit_new = match correct_ro_fixed_x(context, p_try, &orbit_prev).and_then(|orbit| {
+            check_ro_member(context, resonance_p, resonance_q, orbit, a_kepler, false)
+        }) {
             Ok(orbit) => orbit,
             Err(_) => {
                 step *= 0.5;
@@ -808,7 +894,9 @@ fn walk_ro_period(
                 &orbit_hi
             },
         )
-        .and_then(|orbit| check_ro_member(context, resonance_p, resonance_q, orbit, a_kepler))?;
+        .and_then(|orbit| {
+            check_ro_member(context, resonance_p, resonance_q, orbit, a_kepler, false)
+        })?;
         let m_mid = orbit_mid.period;
         if (m_mid - target).abs() <= tolerance {
             return Ok(orbit_mid);
@@ -836,8 +924,14 @@ fn correct_ro_plain_seed(
     resonance_q: u32,
     eccentricity: f64,
 ) -> Result<PeriodicOrbit, Failure> {
-    let (state, period, a_kepler) =
-        ro_eccentric_seed(context, resonance_p, resonance_q, eccentricity, false);
+    let (state, period, a_kepler) = ro_eccentric_seed(
+        context,
+        resonance_p,
+        resonance_q,
+        eccentricity,
+        false,
+        false,
+    );
     let initial = PeriodicOrbit {
         state,
         period,
@@ -849,46 +943,92 @@ fn correct_ro_plain_seed(
         resonance_q,
         correct_ro_fixed_x(context, state[0], &initial)?,
         a_kepler,
+        false,
     )?;
     pin_ro_period_secant(context, resonance_p, resonance_q, seed, a_kepler, -0.0025)
 }
 
-/// RO 精确共振种子：p:q 为航天器惯性圈数:月球圈数，闭合条件为 q 个
-/// 恒星月内绕地 p 圈（``T = 2πq``、净卷绕 ``w = p−q``）。五档均从
-/// 偏心族入口上族并把周期钉到目标值；2:1 的入口在数值折返区需局部
-/// 扫描，3:2/4:3 沿固定 x0 行走加周期二分。
-pub(crate) fn correct_ro_seed(
+/// 固定半周期入口：外共振与逆行成员不在文献偏心族上，固定
+/// ``T/2 = πq``、以 (x0, vy0) 为自由变量直接上族，种子只选收敛盆。
+fn correct_ro_fixed_period_seed(
     context: Context,
     resonance_p: u32,
     resonance_q: u32,
+    eccentricity: f64,
+    apoapsis: bool,
+    retrograde: bool,
 ) -> Result<PeriodicOrbit, Failure> {
-    if !RO_SUPPORTED_RESONANCES.contains(&(resonance_p, resonance_q)) {
-        return Err(invalid_failure(format!(
-            "不支持的共振比 {resonance_p}:{resonance_q}（RO 支持 2:1/3:1/3:2/4:1/4:3）"
-        )));
-    }
-    let orbit = match (resonance_p, resonance_q) {
-        (3, 1) => correct_ro_plain_seed(context, resonance_p, resonance_q, 0.93)?,
-        (4, 1) => correct_ro_plain_seed(context, resonance_p, resonance_q, 0.26)?,
-        (2, 1) => correct_ro_fast_21_seed(context, resonance_p, resonance_q)?,
-        (3, 2) => correct_ro_eccentric_seed(context, resonance_p, resonance_q, 0.5, false)?,
-        (4, 3) => correct_ro_eccentric_seed(context, resonance_p, resonance_q, 0.6, true)?,
-        _ => unreachable!(),
-    };
-    let member = check_ro_member(
+    let (state, period, a_kepler) = ro_eccentric_seed(
+        context,
+        resonance_p,
+        resonance_q,
+        eccentricity,
+        apoapsis,
+        retrograde,
+    );
+    let orbit = correct(
+        context,
+        state,
+        period / 2.0,
+        &[1, 3],
+        &[0, 4],
+        false,
+        false,
+        ro_correction_tolerance(context),
+        RO_STAGNATION_LIMIT,
+        100,
+    )?;
+    check_ro_member(
         context,
         resonance_p,
         resonance_q,
         orbit,
-        ro_kepler_a(context.mu, resonance_p, resonance_q),
-    )?;
-    // 最终成员验收闭合契约（中间试探不设此门，见 check_ro_member）。
+        a_kepler,
+        retrograde,
+    )
+}
+
+/// RO 精确共振种子：p:q 为航天器惯性圈数绝对值:月球圈数，闭合条件为
+/// q 个恒星月内绕地 |p| 圈（``T = 2πq``）；净卷绕顺行 ``p−q``、逆行
+/// ``−(p+q)``。顺行内共振从偏心族入口上族并把周期钉到目标值；顺行
+/// 外共振 1:2 与逆行 2:1 走固定半周期入口。
+pub(crate) fn correct_ro_seed(
+    context: Context,
+    resonance_p: u32,
+    resonance_q: u32,
+    retrograde: bool,
+) -> Result<PeriodicOrbit, Failure> {
+    if !RO_SUPPORTED_RESONANCES.contains(&(resonance_p, resonance_q, retrograde)) {
+        let direction = if retrograde { "retrograde" } else { "prograde" };
+        return Err(invalid_failure(format!(
+            "不支持的共振比 {resonance_p}:{resonance_q}（{direction}）；\
+             RO 支持 {}（p:q = 卫星:月球惯性圈数比）",
+            ro_supported_text()
+        )));
+    }
+    let orbit = match (resonance_p, resonance_q, retrograde) {
+        (3, 1, false) => correct_ro_plain_seed(context, resonance_p, resonance_q, 0.93)?,
+        (4, 1, false) => correct_ro_plain_seed(context, resonance_p, resonance_q, 0.26)?,
+        (2, 1, false) => correct_ro_fast_21_seed(context, resonance_p, resonance_q)?,
+        (3, 2, false) => correct_ro_eccentric_seed(context, resonance_p, resonance_q, 0.5, false)?,
+        (4, 3, false) => correct_ro_eccentric_seed(context, resonance_p, resonance_q, 0.6, true)?,
+        (1, 2, false) => {
+            correct_ro_fixed_period_seed(context, resonance_p, resonance_q, 0.1, false, false)?
+        }
+        (2, 1, true) => {
+            correct_ro_fixed_period_seed(context, resonance_p, resonance_q, 0.05, false, true)?
+        }
+        _ => unreachable!(),
+    };
+    let member = orbit;
+    // 最终成员验收闭合契约（各入口的伪支守卫已在中间试探逐个应用）。
     if member.closure_error >= RO_MEMBER_CLOSURE_LIMIT {
         return Err(Failure {
             status: "failed",
             cause: "level1_correction_failed",
             message: format!(
-                "RO({resonance_p}:{resonance_q}) 精确成员闭合误差超限：{:.3e}",
+                "{} 精确成员闭合误差超限：{:.3e}",
+                ro_label(resonance_p, resonance_q, retrograde),
                 member.closure_error
             ),
         });
@@ -943,6 +1083,18 @@ pub(crate) fn ro_amplitude_km(context: Context, orbit: &PeriodicOrbit) -> Result
         4000,
     )?;
     Ok(0.5 * (minimum + maximum) * context.characteristic_length_km)
+}
+
+/// 族行走成员的方向校验：一次传播同时给出振幅（km）与净卷绕数。
+pub(crate) fn ro_amplitude_and_winding_km(
+    context: Context,
+    orbit: &PeriodicOrbit,
+) -> Result<(f64, f64), Failure> {
+    let (winding, r_min, r_max) = ro_shape(context, orbit)?;
+    Ok((
+        0.5 * (r_min + r_max) * context.characteristic_length_km,
+        winding,
+    ))
 }
 
 fn halo_initial_guess(mu: f64, point: u8, z0: f64) -> Result<([f64; 6], f64), Failure> {

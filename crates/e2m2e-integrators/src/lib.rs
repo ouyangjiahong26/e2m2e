@@ -141,6 +141,9 @@ const fn parse_abi_version(s: &str) -> u32 {
 ///   issue #788）。
 /// - **v36**：族生成族名集合新增 ``lyapunov``（``generate_cr3bp_family_py``
 ///   与能量窗口入口接受新族，签名不变，issue #860）。
+/// - **v37**：``generate_cr3bp_family_py`` 与
+///   ``generate_cr3bp_family_windows_py`` 增可选关键字参数
+///   ``resonance_retrograde``（RO 共振方向，缺省 false，issue #862）。
 ///
 /// 1→3 跳号实为 1→2→3 两次单步 bump，分别在上述两 commit；不存在跳过的
 /// 中间版本。ADR 0018 记录的 ∂a/∂v 雅可比接口扩是 Rust 内部签名变更，未 bump。

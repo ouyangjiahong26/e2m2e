@@ -8,7 +8,11 @@ from typing import Any
 
 from pydantic import ConfigDict, Field, model_validator
 
-from e2m2e.data.templates import RO_SUPPORTED_RESONANCES
+from e2m2e.data.templates import (
+    RO_RESONANCE_DIRECTIONS,
+    RO_SUPPORTED_RESONANCES,
+    ro_supported_text,
+)
 from e2m2e.data.templates.seed import _HALO_FIXED_Z0_LIMIT, CHAR_LENGTH_KM
 from e2m2e.data.types.orbit import Orbit, OrbitFamily
 from e2m2e.status import ConvergenceState, FailureCause, ResultStatus
@@ -179,6 +183,7 @@ _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
             {
                 "resonance_p",
                 "resonance_q",
+                "resonance_direction",
                 "min_amplitude_km",
                 "max_amplitude_km",
                 "sampling_mode",
@@ -251,7 +256,12 @@ _FAMILY_OPTION_VALUES: Mapping[str, Mapping[str, tuple[str, ...]]] = MappingProx
                 "sampling_mode": ("natural-x0",),
             }
         ),
-        "RO": MappingProxyType({"sampling_mode": ("natural-x0",)}),
+        "RO": MappingProxyType(
+            {
+                "resonance_direction": RO_RESONANCE_DIRECTIONS,
+                "sampling_mode": ("natural-x0",),
+            }
+        ),
         "FIGURE_EIGHT": MappingProxyType(
             {
                 "continuation_direction": ("increase-x0", "decrease-x0"),
@@ -291,8 +301,8 @@ class FamilyGenerationRequest(_ApiModel):
     - SPO/LPO/HORSESHOE：振幅上下限、延拓方向与 ``match_tolerance_km``
     - DRO/DPO：振幅上下限（距月心距离 min/max 均值，km）
     - DPO 另用 ``continuation_direction``（decrease-x0 或 increase-x0）
-    - RO：``resonance_p``/``resonance_q`` + 振幅上下限（距地心距离
-      min/max 均值，km）
+    - RO：``resonance_p``/``resonance_q``/``resonance_direction`` + 振幅
+      上下限（距地心距离 min/max 均值，km）
     - FIGURE_EIGHT/RING：``north_south``、``min_x0_km``/``max_x0_km``
       （族参数即最大 x 垂直穿越的 x 坐标窗口，km）与 ``continuation_direction``
 
@@ -322,9 +332,16 @@ class FamilyGenerationRequest(_ApiModel):
         "LYAPUNOV 为一个周期内 max|y|",
     )
     resonance_p: int | None = Field(
-        default=None, ge=1, description="共振比卫星侧整数（p:q = 卫星:月球），仅 RO 用"
+        default=None,
+        ge=1,
+        description="共振比卫星侧整数（p:q = 卫星:月球惯性圈数绝对值比），仅 RO 用",
     )
     resonance_q: int | None = Field(default=None, ge=1, description="共振比月球侧整数，仅 RO 用")
+    resonance_direction: str | None = Field(
+        default=None,
+        description="共振方向：prograde/retrograde，仅 RO 用；缺省 prograde。"
+        "逆行净卷绕 w=−(p+q)，顺行 w=p−q",
+    )
     north_south: int | None = Field(
         default=None, ge=1, le=2, description="北/南族：1=北，2=南；仅 NRHO/FIGURE_EIGHT/RING 用"
     )
@@ -442,12 +459,12 @@ class FamilyGenerationRequest(_ApiModel):
             ranges["min_amplitude_km"] = amp_range
             ranges["max_amplitude_km"] = amp_range
         elif selection == "RO":
-            # 与 DesignOrbitRequest 的 RO 包络同源；不同共振比的锚点
+            # 与 DesignOrbitRequest 的 RO 包络同源；不同共振比值的锚点
             # 分布不再取交集，设计者对不可达窗口收到结构化失败。
-            amp_range = NumericRange(145000.0, 340000.0)
+            amp_range = NumericRange(145000.0, 700000.0)
             ranges["min_amplitude_km"] = amp_range
             ranges["max_amplitude_km"] = amp_range
-            ranges["resonance_p"] = NumericRange(2, 4)
+            ranges["resonance_p"] = NumericRange(1, 4)
             ranges["resonance_q"] = NumericRange(1, 3)
         elif selection in ("FIGURE_EIGHT", "RING"):
             # 族参数包络贴各自分岔与已验证段末端（#821，见包络常量注释）
@@ -525,6 +542,15 @@ class FamilyGenerationRequest(_ApiModel):
                     f"{sel} continuation_direction 必须为 {direction_options}，"
                     f"当前 {self.continuation_direction!r}"
                 )
+        resonance_direction_options = options.get("resonance_direction")
+        if resonance_direction_options is not None:
+            if self.resonance_direction is None:
+                self.resonance_direction = resonance_direction_options[0]
+            elif self.resonance_direction not in resonance_direction_options:
+                raise ValueError(
+                    f"{sel} resonance_direction 必须为 {resonance_direction_options}，"
+                    f"当前 {self.resonance_direction!r}"
+                )
         sampling_options = options["sampling_mode"]
         if self.sampling_mode is None:
             self.sampling_mode = sampling_options[0]
@@ -580,16 +606,21 @@ class FamilyGenerationRequest(_ApiModel):
                 self.resonance_p = 3
             if self.resonance_q is None:
                 self.resonance_q = 1
-            if (self.resonance_p, self.resonance_q) not in RO_SUPPORTED_RESONANCES:
+            assert self.resonance_direction is not None
+            if (
+                self.resonance_p,
+                self.resonance_q,
+                self.resonance_direction,
+            ) not in RO_SUPPORTED_RESONANCES:
                 raise ValueError(
-                    f"RO 共振比 {self.resonance_p}:{self.resonance_q} 不支持；"
-                    f"支持 {'/'.join(f'{p}:{q}' for p, q in sorted(RO_SUPPORTED_RESONANCES))}"
-                    "（顺行内共振，p:q = 卫星:月球）"
+                    f"RO 共振比 {self.resonance_p}:{self.resonance_q}"
+                    f"（{self.resonance_direction}）不支持；"
+                    f"支持 {ro_supported_text()}（p:q = 卫星:月球惯性圈数比）"
                 )
             if self.min_amplitude_km is None:
                 self.min_amplitude_km = 145000.0
             if self.max_amplitude_km is None:
-                self.max_amplitude_km = 340000.0
+                self.max_amplitude_km = 700000.0
         elif sel in ("FIGURE_EIGHT", "RING"):
             if self.north_south is None:
                 self.north_south = 1

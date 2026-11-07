@@ -130,12 +130,15 @@ def stamp_taxonomy_labels(
     *,
     periodicity: str = "periodic",
     context: str = "",
+    resonance_direction: str | None = None,
 ) -> tuple[list[str], list[str | None]]:
     """对轨道成员做分类学实测打标（ADR 0042 决策 4）。
 
     期望集为空的族不跑分类器、全体置空；成员 states 为单点时按最小
     形态（须有 period）传播一个周期后分类。实测 primary 不在期望集 →
     记 warning 不失败（两边都保留，设计侧标签是 provenance）。
+    ``resonance_direction`` 给出设计侧请求的方向时，实测方向不符也走
+    同一条告警路径。
 
     Returns:
         （记录级去重排序标签列表，成员级 primary 标签列表——无标签
@@ -166,6 +169,23 @@ def stamp_taxonomy_labels(
                     orbit_family,
                     sorted(expected),
                     label,
+                )
+            measured_direction = (
+                None
+                if result.primary is None or result.primary.resonance_direction is None
+                else result.primary.resonance_direction.value
+            )
+            if (
+                resonance_direction is not None
+                and measured_direction is not None
+                and measured_direction != resonance_direction
+            ):
+                _LOGGER.warning(
+                    "共振方向冲突（%s 成员 %d）：设计侧 %r，实测 %s",
+                    context or orbit_family or "?",
+                    index,
+                    resonance_direction,
+                    measured_direction,
                 )
         member_labels.append(label)
     return sorted(record_labels), member_labels
@@ -204,8 +224,12 @@ def build_design_record(request: Any, result: Any) -> tuple[dict, dict[str, np.n
     correction = result.correction
     taxonomy_labels: list[str] = []
     if cr3bp_orbit is not None:
+        requested_direction = request.resonance_direction if selection == "RO" else None
         taxonomy_labels, _ = stamp_taxonomy_labels(
-            orbit_family, [cr3bp_orbit], context="design_orbit"
+            orbit_family,
+            [cr3bp_orbit],
+            context="design_orbit",
+            resonance_direction=requested_direction,
         )
     meta = _base_meta(
         source_tool="design_orbit",
@@ -238,7 +262,12 @@ def build_design_record(request: Any, result: Any) -> tuple[dict, dict[str, np.n
 
 
 def _family_member_rows(
-    family: Any, members: list[Any], *, periodicity: str, context: str
+    family: Any,
+    members: list[Any],
+    *,
+    periodicity: str,
+    context: str,
+    resonance_direction: str | None = None,
 ) -> tuple[list[str], list[dict[str, Any]]]:
     """逐成员事实：实测标签（去重集合 + 逐成员 primary）与参数表。
 
@@ -247,7 +276,11 @@ def _family_member_rows(
     ``amplitudes``/``parameters``/``taxonomy_label``。
     """
     taxonomy_labels, member_labels = stamp_taxonomy_labels(
-        family.family_type, members, periodicity=periodicity, context=context
+        family.family_type,
+        members,
+        periodicity=periodicity,
+        context=context,
+        resonance_direction=resonance_direction,
     )
     system = family.system
     char_length_km = getattr(system, "characteristic_length", None)
@@ -298,7 +331,11 @@ def build_family_records(
     mu = getattr(system, "mu", None)
     periodicity = family.metadata.get("periodicity", "periodic")
     _, rows = _family_member_rows(
-        family, members, periodicity=periodicity, context="orbit_family_generation"
+        family,
+        members,
+        periodicity=periodicity,
+        context="orbit_family_generation",
+        resonance_direction=(request.resonance_direction if family.family_type == "ro" else None),
     )
     family_id = uuid.uuid4().hex[:12]
     records: list[tuple[dict[str, Any], dict[str, np.ndarray]]] = []
@@ -373,7 +410,11 @@ def build_family_bundle(
     mu = getattr(system, "mu", None)
     periodicity = family.metadata.get("periodicity", "periodic")
     taxonomy_labels, rows = _family_member_rows(
-        family, members, periodicity=periodicity, context="orbit_family_generation"
+        family,
+        members,
+        periodicity=periodicity,
+        context="orbit_family_generation",
+        resonance_direction=(request.resonance_direction if family.family_type == "ro" else None),
     )
 
     arrays: dict[str, np.ndarray] = {}
