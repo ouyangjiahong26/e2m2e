@@ -90,7 +90,7 @@ def test_table1_interval_band_membership():
 
 
 def test_table4_interval_overlapping_bands():
-    """table4 区间规则：跨界区间同时命中 SC/CR 两带，certain 为空。"""
+    """table4 区间规则：跨界区间同时命中 secular_cislunar/cislunar_resonant 两带，certain 为空。"""
     possible, certain = classify_by_semi_major_axis_interval((0.30, 0.40), reference="table4")
     assert possible == (_CI, _CO)
     assert certain == ()

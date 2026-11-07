@@ -68,12 +68,12 @@ def test_primary_label_precedence_on_overlap():
     "x, expected",
     [
         (0.20, [_CI]),
-        (0.34, [_CI, _CO]),  # SC 与 CR 有意重叠带 0.33–0.35
-        (0.86, [_CO, _CU]),  # CR 与 CG 重叠带 0.84–0.89
-        (1.10, [_CU, _TL]),  # CG 与 IT 重叠带 1.08–1.16
-        (1.95, [_TL]),  # IT 与 OT 重叠、同属 translunar，去重后单标签
-        (3.10, [_TL]),  # OT 与 TF 重叠带
-        (4.50, [_H]),  # TF 止于地球 Hill，之外仅 heliocentric
+        (0.34, [_CI, _CO]),  # secular_cislunar 与 cislunar_resonant 有意重叠带 0.33–0.35
+        (0.86, [_CO, _CU]),  # cislunar_resonant 与 circumlunar_gateway 重叠带 0.84–0.89
+        (1.10, [_CU, _TL]),  # circumlunar_gateway 与 inner_translunar 重叠带 1.08–1.16
+        (1.95, [_TL]),  # inner_translunar 与 outer_translunar 重叠、同属 translunar
+        (3.10, [_TL]),  # outer_translunar 与 translunar_fringe 重叠带
+        (4.50, [_H]),  # translunar_fringe 止于地球 Hill，之外仅 heliocentric
     ],
 )
 def test_table4_classification_overlap_bands(x, expected):
@@ -82,10 +82,10 @@ def test_table4_classification_overlap_bands(x, expected):
 
 def test_table4_band_edges_derive_from_primer_constants():
     bands = table4_bands()
-    # SC 下界用解析 r_L/a☾（0.1273）替换表值 0.13：0.128 已在内带。
+    # secular_cislunar 下界用解析 r_L/a☾（0.1273）替换表值 0.13：0.128 已在内带。
     assert 0.127 < bands.lower[0] < 0.128
     assert classify_by_semi_major_axis(bands.lower[0] + 1e-4) == [int(_CI)]
-    # TF 上界用解析地球 Hill（3.9034）替换表值 3.90。
+    # translunar_fringe 上界用解析地球 Hill（3.9034）替换表值 3.90。
     assert bands.upper[-1] == pytest.approx(
         hill_radius_earth() / PRIMER_DEFAULTS.moon_a_km, rel=1e-6
     )

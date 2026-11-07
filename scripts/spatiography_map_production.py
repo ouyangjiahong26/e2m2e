@@ -4,7 +4,7 @@ CI 只跑抽查小网格（tests/algorithm/spatiography/test_cartography.py）�
 全量制图（Table 4 缺省窗 + 生产分辨率）走本脚本手动/发版前执行：
 
     uv run --no-sync python scripts/spatiography_map_production.py \
-        --zone SC --model em --n-a 100 --n-e 50 --out maps/
+        --zone secular_cislunar --model em --n-a 100 --n-e 50 --out maps/
 
 逐区输出 (a, e) 宿命图数据（NPZ：Ȳ 场、宿命场、逃逸时刻场、诊断量场、
 两轴与元数据）与 EM/EMS 对照摘要（JSON）。建议 release 构建

@@ -2,8 +2,8 @@
 
 验收口径（issue #580）：
 - 命名场景统一初值切片（line 1413）：历元、固定角、反 aligned、M=0；
-- 黄金对照：SC 区低倾切片近全 Ȳ ≈ 2（line 1419）；共振竖线位置 =
-  #578 名义中心（Table 4 区带与 Table 1 梯的一致性）；CG 区开放
+- 黄金对照：secular_cislunar 区低倾切片近全 Ȳ ≈ 2（line 1419）；共振竖线位置 =
+  #578 名义中心（Table 4 区带与 Table 1 梯的一致性）；circumlunar_gateway 区开放
   gateway 拓扑（共面 T☾ = 3 低于第一颈口阈值 C1，精确求根口径）；
 - 网格规模抽查取小网格，全量制图归 `scripts/`（ADR 0037 端到端边界）。
 """
@@ -80,6 +80,21 @@ class TestElementsToState:
 
 
 class TestZoneGrid:
+    def test_zone_names_use_long_terms_and_reject_abbreviations(self):
+        """六个代码值与术语逐字对应，旧缩写不再被接受（#859）。"""
+        assert MAP_ZONE_NAMES == (
+            "secular_cislunar",
+            "cislunar_resonant",
+            "circumlunar_gateway",
+            "inner_translunar",
+            "outer_translunar",
+            "translunar_fringe",
+        )
+        with pytest.raises(ValueError, match="zone"):
+            zone_grid("SC", 4, 4)
+        with pytest.raises(ValueError, match="zone"):
+            dynamical_map("SC", n_a=2, n_e=2)
+
     def test_grid_axes_follow_table4_bands(self):
         bands = table4_bands()
         for idx, zone in enumerate(MAP_ZONE_NAMES):
@@ -93,21 +108,24 @@ class TestZoneGrid:
         with pytest.raises(ValueError, match="zone"):
             zone_grid("XX", 4, 4)
         with pytest.raises(ValueError, match="网格"):
-            zone_grid("SC", 1, 4)
+            zone_grid("secular_cislunar", 1, 4)
 
     def test_resonance_verticals_are_nominal_centers_of_ladder(self):
-        """#578 名义中心落在 Table 4 区带内（CR 含内月梯、CG 括住 1:1）。"""
+        """#578 名义中心落在 Table 4 区带内。
+
+        cislunar_resonant 含内月梯，circumlunar_gateway 括住 1:1。
+        """
         bands = table4_bands()
         interior = [c.a_over_a_moon for c in resonance_centers("interior_lunar").centers[:-1]]
         cr_lo, cr_hi = bands.lower[1], bands.upper[1]
         assert all(cr_lo - 0.01 <= a <= cr_hi for a in interior)
         one_to_one = resonance_centers("interior_lunar").centers[-1]
-        assert one_to_one.label == "5:4☾"  # 梯尾；1:1 由 CG 带括住
+        assert one_to_one.label == "5:4☾"  # 梯尾；1:1 由 circumlunar_gateway 带括住
         cg_lo, cg_hi = bands.lower[2], bands.upper[2]
         assert cg_lo < 1.0 < cg_hi
 
     def test_gateway_topology_tisserand_below_first_neck(self):
-        """CG 开放 gateway：共面 T☾(a=a☾, e=0) = 3 < C1（精确求根）。"""
+        """circumlunar_gateway 开放 gateway：共面 T☾(a=a☾, e=0) = 3 < C1（精确求根）。"""
         system = primer_cr3bp_system()
         system.compute_libration_points()
         c1 = jacobi_critical_values(system)["C1"]
@@ -117,50 +135,50 @@ class TestZoneGrid:
 
 
 class TestDynamicalMap:
-    def test_sc_zone_low_inclination_slice_is_regular(self):
-        """论文 line 1419 黄金对照：SC 区低倾切片近全 Ȳ ≈ 2。
+    def test_secular_cislunar_low_inclination_slice_is_regular(self):
+        """论文 line 1419 黄金对照：secular_cislunar 区低倾切片近全 Ȳ ≈ 2。
 
         高偏心率缘（e ≳ 0.9）受月球摄动牵引，Ȳ 需生产窗（19 yr）才
         收敛，不在本断言范围（论文口径 "over much of the sampled
         eccentricity range"）；CI 抽查看 e ≤ 0.6 带。
         """
-        result = dynamical_map("SC", n_a=4, n_e=3, e_max=0.6, span_years=1.5)
+        result = dynamical_map("secular_cislunar", n_a=4, n_e=3, e_max=0.6, span_years=1.5)
         finite = result.ybar_field[np.isfinite(result.ybar_field)]
         assert finite.size >= 8
         # 0.25 带含 5:1 共振缘格（a = 0.35 a☾ 名义中心上的细丝扰动，
-        # 论文 SC 段：filaments "begin to disturb the background"）。
+        # 论文 secular_cislunar 段：filaments "begin to disturb the background"）。
         assert np.all(np.abs(finite - 2.0) < 0.25), result.ybar_field
         # 低偏心率格全部 stable_quasiperiodic（id 0）。
         assert np.all(result.fate_ids[:, 0] == 0)
 
     def test_reentry_band_shortcircuits_without_propagation(self):
         """近点入地的格直接判再入（初值即终端短路），ȳ 为 NaN。"""
-        result = dynamical_map("SC", n_a=3, n_e=4, e_max=0.95, span_years=0.5)
+        result = dynamical_map("secular_cislunar", n_a=3, n_e=4, e_max=0.95, span_years=0.5)
         reentry_id = FATE_CLASSES.index("earth_reentry")
         last_col = result.fate_ids[:, -1]
         assert reentry_id in last_col
-        # SC 下缘 a = 0.13 a☾、e = 0.95 → rp ≈ 2.5e3 km < R⊕：必短路。
+        # secular_cislunar 下缘 a = 0.13 a☾、e = 0.95 → rp ≈ 2.5e3 km < R⊕：必短路。
         assert last_col[0] == reentry_id
         assert np.isnan(result.ybar_field[0, -1])
 
     def test_map_result_carries_scenario_and_thresholds(self):
-        result = dynamical_map("CG", n_a=3, n_e=2, span_years=0.25)
+        result = dynamical_map("circumlunar_gateway", n_a=3, n_e=2, span_years=0.25)
         assert result.scenario.epoch_utc == "2027-08-02T10:06:37"
         assert result.thresholds.ybar_ordered_band == pytest.approx(0.2)
         assert "gateway" in result.diagnostic_focus
         assert result.status.value == "converged"
 
     def test_ems_model_adds_solar_point_mass(self):
-        em = dynamical_map("IT", n_a=2, n_e=2, span_years=0.25, model="em")
-        ems = dynamical_map("IT", n_a=2, n_e=2, span_years=0.25, model="ems")
+        em = dynamical_map("inner_translunar", n_a=2, n_e=2, span_years=0.25, model="em")
+        ems = dynamical_map("inner_translunar", n_a=2, n_e=2, span_years=0.25, model="ems")
         assert em.model == "em" and ems.model == "ems"
         # 短窗下两模型都可积完，且太阳项改变了至少一个诊断量。
         assert np.isfinite(em.ybar_field).all()
         assert np.isfinite(ems.ybar_field).all()
 
     def test_compare_models_summary_fractions(self):
-        em = dynamical_map("CG", n_a=3, n_e=2, span_years=0.5, model="em")
-        ems = dynamical_map("CG", n_a=3, n_e=2, span_years=0.5, model="ems")
+        em = dynamical_map("circumlunar_gateway", n_a=3, n_e=2, span_years=0.5, model="em")
+        ems = dynamical_map("circumlunar_gateway", n_a=3, n_e=2, span_years=0.5, model="ems")
         summary = compare_models(em, ems)
         total = (
             summary["persisted_fraction"]
@@ -172,4 +190,4 @@ class TestDynamicalMap:
 
     def test_invalid_model_rejected(self):
         with pytest.raises(ValueError, match="model"):
-            dynamical_map("SC", model="bogus", n_a=2, n_e=2, span_years=0.1)
+            dynamical_map("secular_cislunar", model="bogus", n_a=2, n_e=2, span_years=0.1)

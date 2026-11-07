@@ -296,9 +296,11 @@ _避免_：命运、结局类型、fate 标签（代码标识符除外）
 _避免_：宿命分布、动力学分区、天图（已统一为宿命图）
 
 ### 制图域（Cartography zone）
-宿命图按论文 Table 4 的 a/a☾ 带切出的六段，SC、CR、CG、IT、OT、TF。
+宿命图按论文 Table 4 的 a/a☾ 带切出的六段，`secular_cislunar`、`cislunar_resonant`、
+`circumlunar_gateway`、`inner_translunar`、`outer_translunar`、`translunar_fringe`。代码值与
+接口枚举逐字使用这六个长名。
 制图域决定图的横向范围、积分窗缺省与诊断侧重点，不是五区分类。
-_避免_：五省。“分区”仅当误指制图域时避免，指区域体系时可用
+_避免_：五省、SC、CR、CG、IT、OT、TF 这六个旧缩写。“分区”仅当误指制图域时避免，指区域体系时可用
 
 ### 五区分类（Five provinces）
 按论文 §5 把地月空间划成五个空间区域：地球区域、地月区域、环月区域、

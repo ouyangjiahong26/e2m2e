@@ -6,8 +6,9 @@
   10:06:37 UTC（日全食）、(Ω, ω, M) = (311.07°, 355.84°, 0°)、
   ω = ω☾ + 180° 反 aligned、M = 0 近点起算、i = 历元月球轨道面——与
   Gallardo atlas / Rawat 近点 Poincaré 图同切片可直接对比。
-- **六制图域**（Table 4，``table4_bands()`` 已有边界）：SC / CR / CG
- （19 yr）→ IT（38 yr）→ OT / TF（57 yr），相邻区 deliberate-overlap。
+- **六制图域**（Table 4，``table4_bands()`` 已有边界）：secular_cislunar、
+  cislunar_resonant、circumlunar_gateway（19 yr），inner_translunar（38 yr），
+  outer_translunar、translunar_fringe（57 yr），相邻区 deliberate-overlap。
 - **EM/EMS 双模型**：EM = 椭圆点质量地月（星历初值后地月孤立演化，
   月球固定开普勒椭圆）；EMS = +太阳点质量（固定日心视椭圆）。
   对照结论按区输出：骨架存续 / 仅提示 / 被重组。
@@ -49,27 +50,34 @@ __all__ = [
     "zone_grid",
 ]
 
-#: 六制图域名（Table 4 行序）。
-MAP_ZONE_NAMES: tuple[str, ...] = ("SC", "CR", "CG", "IT", "OT", "TF")
+#: 六制图域名（Table 4 行序，代码值与术语逐字对应）。
+MAP_ZONE_NAMES: tuple[str, ...] = (
+    "secular_cislunar",
+    "cislunar_resonant",
+    "circumlunar_gateway",
+    "inner_translunar",
+    "outer_translunar",
+    "translunar_fringe",
+)
 
 #: 各区缺省积分窗（Table 4 Span 列，年）。
 _ZONE_SPAN_YEARS: dict[str, float] = {
-    "SC": 19.0,
-    "CR": 19.0,
-    "CG": 19.0,
-    "IT": 38.0,
-    "OT": 57.0,
-    "TF": 57.0,
+    "secular_cislunar": 19.0,
+    "cislunar_resonant": 19.0,
+    "circumlunar_gateway": 19.0,
+    "inner_translunar": 38.0,
+    "outer_translunar": 57.0,
+    "translunar_fringe": 57.0,
 }
 
 #: 各区诊断聚焦（Table 4 Description 列的口径，随区升级）。
 _ZONE_DIAGNOSTIC_FOCUS: dict[str, str] = {
-    "SC": "纯 MEGNO（低倾切片近全 Ȳ ≈ 2，vZLK/Kozai 被抑制）",
-    "CR": "MEGNO + 宿命（共振岛/粘滞/碰撞带交织）",
-    "CG": "两层全开（gateway 混合输运层：逃逸海 + 撞月域 + 再入带）",
-    "IT": "两层 + 首次逃逸时刻（外月共振输运网）",
-    "OT": "生存/逃逸为主（混合日月共振边域）",
-    "TF": "生存/逃逸为主（Hill 界内侧终端 shelf）",
+    "secular_cislunar": "纯 MEGNO（低倾切片近全 Ȳ ≈ 2，vZLK/Kozai 被抑制）",
+    "cislunar_resonant": "MEGNO + 宿命（共振岛/粘滞/碰撞带交织）",
+    "circumlunar_gateway": "两层全开（gateway 混合输运层：逃逸海 + 撞月域 + 再入带）",
+    "inner_translunar": "两层 + 首次逃逸时刻（外月共振输运网）",
+    "outer_translunar": "生存/逃逸为主（混合日月共振边域）",
+    "translunar_fringe": "生存/逃逸为主（Hill 界内侧终端 shelf）",
 }
 
 
@@ -292,8 +300,9 @@ def dynamical_map(
         model: ``"em"``（椭圆点质量地月）或 ``"ems"``（+太阳点质量）。
         n_a / n_e: 网格分辨率（CI 用小网格；全量制图走 scripts/）。
         e_min / e_max: 偏心率范围。
-        span_years: 积分窗；None = Table 4 区带缺省（SC/CR/CG 19、IT 38、
-            OT/TF 57 年）。
+        span_years: 积分窗；None = Table 4 区带缺省
+            （secular_cislunar/cislunar_resonant/circumlunar_gateway 19、
+            inner_translunar 38、outer_translunar/translunar_fringe 57 年）。
         thresholds: 宿命分类阈值（None = Phase 3b 登记缺省）。
         rtol / max_step_hours: 积分器配置（max_step 为近点漏检防护，
             登记自由参数）。
@@ -309,8 +318,8 @@ def dynamical_map(
     require_rust_extension("propagate_geocentric_fate_map_py")
     thresholds = thresholds or FateThresholds()
     scen = scenario or ECLIPSE_EPOCH_SCENARIO
-    span = float(span_years if span_years is not None else _ZONE_SPAN_YEARS[zone])
     a_axis, e_axis = zone_grid(zone, n_a, n_e, e_min=e_min, e_max=e_max, constants=constants)
+    span = float(span_years) if span_years is not None else _ZONE_SPAN_YEARS[zone]
 
     c = constants
     hill_e = hill_radius_earth(c)

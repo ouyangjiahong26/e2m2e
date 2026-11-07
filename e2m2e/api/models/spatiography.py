@@ -211,10 +211,18 @@ class SpatiographyMapRequest(_ApiModel):
     小网格，全量制图走 scripts/ 手动（ADR 0037 的端到端边界）。
     """
 
-    zone: Literal["SC", "CR", "CG", "IT", "OT", "TF"] = Field(
-        description="制图域（Table 4 行序）：SC = secular cislunar；"
-        "CR = cislunar resonant；CG = circumlunar gateway；IT/OT = 内/"
-        "外 translunar；TF = translunar fringe"
+    zone: Literal[
+        "secular_cislunar",
+        "cislunar_resonant",
+        "circumlunar_gateway",
+        "inner_translunar",
+        "outer_translunar",
+        "translunar_fringe",
+    ] = Field(
+        description="制图域（Table 4 行序，代码值与术语逐字对应）："
+        "secular_cislunar = secular cislunar；cislunar_resonant = cislunar resonant；"
+        "circumlunar_gateway = circumlunar gateway；inner_translunar = 内 translunar；"
+        "outer_translunar = 外 translunar；translunar_fringe = translunar fringe"
     )
     model: Literal["em", "ems"] = Field(
         default="em",
@@ -229,7 +237,9 @@ class SpatiographyMapRequest(_ApiModel):
         default=None,
         gt=0.0,
         le=60.0,
-        description="积分窗（年）；None = Table 4 区带缺省（SC/CR/CG 19、IT 38、OT/TF 57）",
+        description="积分窗（年）；None = Table 4 区带缺省"
+        "（secular_cislunar/cislunar_resonant/circumlunar_gateway 19、"
+        "inner_translunar 38、outer_translunar/translunar_fringe 57）",
     )
     rtol: float = Field(default=1e-9, gt=1e-14, lt=1e-4, description="积分相对容差")
     max_step_hours: float = Field(

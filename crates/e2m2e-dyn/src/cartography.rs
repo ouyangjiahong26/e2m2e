@@ -440,7 +440,7 @@ mod tests {
     fn regular_circular_orbit_gives_ybar_two() {
         // Ȳ 收敛速率 ~ 振荡幅度/t：约 50 圈后进入 ±0.05 带内。
         let config = em_config(150.0 * 86_400.0);
-        // 低倾圆轨 a = 0.2 a☾（SC 区内、远离月球）：Ȳ → 2（论文 line 1419）。
+        // 低倾圆轨 a = 0.2 a☾（secular_cislunar 区内、远离月球）：Ȳ → 2（论文 line 1419）。
         let state = circular_state(
             0.2 * 383_397.7725,
             0.09,

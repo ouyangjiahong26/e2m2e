@@ -494,7 +494,7 @@ class Spatiography:
                     ],
                     "gateway_tisserand_note": (
                         f"共面 T☾(a=a☾, e=0) = {t_moon:.3f}，低于第一颈口阈值 "
-                        f"C1 = {crit['C1']:.3f}（精确求根口径）：CG 域为开放"
+                        f"C1 = {crit['C1']:.3f}（精确求根口径）：circumlunar_gateway 域为开放"
                         " gateway 拓扑（论文 §7.3）"
                     ),
                 },

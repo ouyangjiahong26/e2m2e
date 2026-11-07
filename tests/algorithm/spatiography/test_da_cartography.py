@@ -29,9 +29,9 @@ pytestmark = [
 
 @pytest.fixture(scope="module")
 def small_map() -> DaMapResult:
-    """SC 区短窗小网格：2×2 基础格，边界格与内部格都能出现。"""
+    """secular_cislunar 区短窗小网格：2×2 基础格，边界格与内部格都能出现。"""
     return da_dynamical_map(
-        "SC",
+        "secular_cislunar",
         n_a=2,
         n_e=2,
         e_max=0.2,
@@ -78,7 +78,7 @@ def test_reentry_short_circuit_point_queries_match_point_grid():
     未达标下标落在声明的布局内。
     """
     result = da_dynamical_map(
-        "SC",
+        "secular_cislunar",
         n_a=2,
         n_e=2,
         e_max=0.9,
@@ -107,7 +107,7 @@ def test_reentry_short_circuit_point_queries_match_point_grid():
                 if index >= n_times:
                     k, c = divmod(index - n_times, 3)
                     assert 0 <= k < n_times and c in (0, 1, 2)
-    # SC 区下缘 a ≈ 0.135 a☾、e ≈ 0.9：近点约 5 176 km，低于地表。
+    # secular_cislunar 区下缘 a ≈ 0.135 a☾、e ≈ 0.9：近点约 5 176 km，低于地表。
     a_ratio = float(result.a_over_a_moon[0])
     e_ratio = float(result.e_grid[-1])
     assert a_ratio * result.moon_a_km * (1.0 - e_ratio) < result.earth_radius_km
@@ -128,8 +128,12 @@ def test_absolute_tolerance_kind_splits_differently():
         step_seconds=1800.0,
         t_eval_points=5,
     )
-    loose = da_dynamical_map("SC", tolerance=1.0e6, tolerance_kind="absolute", **kwargs)
-    tight = da_dynamical_map("SC", tolerance=1e-3, tolerance_kind="absolute", **kwargs)
+    loose = da_dynamical_map(
+        "secular_cislunar", tolerance=1.0e6, tolerance_kind="absolute", **kwargs
+    )
+    tight = da_dynamical_map(
+        "secular_cislunar", tolerance=1e-3, tolerance_kind="absolute", **kwargs
+    )
 
     assert loose.tolerance_kind == "absolute" and tight.tolerance_kind == "absolute"
     for result in (loose, tight):
@@ -178,7 +182,7 @@ def test_pointwise_verdict_matches_leaf_center(small_map):
 def test_ems_model_runs_and_uses_sun_terms():
     """EMS 模型走通制图入口，分派配置包含太阳项。"""
     result = da_dynamical_map(
-        "SC",
+        "secular_cislunar",
         model="ems",
         n_a=1,
         n_e=1,
@@ -208,7 +212,7 @@ def test_failed_cell_is_preserved(monkeypatch):
 
     monkeypatch.setattr(da_cartography, "propagate_geocentric_fate_da_with_initial_py", boom)
     result = da_cartography.da_dynamical_map(
-        "SC",
+        "secular_cislunar",
         n_a=1,
         n_e=1,
         e_max=0.2,
@@ -231,7 +235,7 @@ def test_failed_cell_is_preserved(monkeypatch):
 def test_tight_tolerance_forces_split_and_budget_metadata():
     """紧容差下必然分裂，深度、传播次数与未达标下标布局可观察。"""
     result = da_dynamical_map(
-        "SC",
+        "secular_cislunar",
         n_a=1,
         n_e=1,
         e_max=0.2,
@@ -258,19 +262,21 @@ def test_tight_tolerance_forces_split_and_budget_metadata():
 def test_parameter_and_domain_errors(small_map):
     """非法参数与域外点明确报错，不静默返回。"""
     with pytest.raises(ValueError, match="model"):
-        da_dynamical_map("SC", model="mars")
+        da_dynamical_map("secular_cislunar", model="mars")
     with pytest.raises(ValueError, match="tolerance"):
-        da_dynamical_map("SC", tolerance=0.0)
+        da_dynamical_map("secular_cislunar", tolerance=0.0)
     with pytest.raises(ValueError, match="max_leaves"):
-        da_dynamical_map("SC", max_leaves=0)
+        da_dynamical_map("secular_cislunar", max_leaves=0)
     with pytest.raises(ValueError, match="t_eval_points"):
-        da_dynamical_map("SC", t_eval_points=1)
+        da_dynamical_map("secular_cislunar", t_eval_points=1)
     with pytest.raises(ValueError, match="偏心率"):
-        da_dynamical_map("SC", e_min=0.2, e_max=0.2)
+        da_dynamical_map("secular_cislunar", e_min=0.2, e_max=0.2)
     with pytest.raises(ValueError, match="偏心率"):
-        da_dynamical_map("SC", e_max=1.0)
+        da_dynamical_map("secular_cislunar", e_max=1.0)
     with pytest.raises(ValueError, match="zone"):
         da_dynamical_map("XX")
+    with pytest.raises(ValueError, match="zone"):
+        da_dynamical_map("SC")
 
     with pytest.raises(ValueError, match="不在制图域"):
         small_map.fate_at(float(small_map.a_over_a_moon[0]) - 0.1, 0.1)
