@@ -35,6 +35,7 @@ _FAMILY_LIBRATION_POINT_RANGES: Mapping[str, tuple[int, ...]] = MappingProxyType
         "HALO": (1, 2),
         "NRHO": (1, 2),
         "AXIAL": (1, 2),
+        "LYAPUNOV": (1, 2),
         "LISSAJOUS": (1, 2, 3),
         "SPO": (4, 5),
         "LPO": (4, 5),
@@ -76,6 +77,7 @@ _FAMILY_DEFAULT_LIBRATION_POINT: Mapping[str, int] = MappingProxyType(
         "HALO": 2,
         "NRHO": 2,
         "AXIAL": 2,
+        "LYAPUNOV": 2,
         "LISSAJOUS": 2,
         "SPO": 4,
         "LPO": 4,
@@ -83,6 +85,19 @@ _FAMILY_DEFAULT_LIBRATION_POINT: Mapping[str, int] = MappingProxyType(
         "FIGURE_EIGHT": 2,
         "RING": 2,
     }
+)
+
+#: Lyapunov 族生成振幅包络（km），按平动点分别标定（ADR 0061）。
+#: 上界取族行走最后稳定成员以下的保守圆整值，与设计侧 5000 到 60000 km
+#: 的星历包络分开：细步标定轨迹 L1 到 271803 km、L2 到 295481 km，公开
+#: 上界分别取 200000 与 210000 km。
+_LYAPUNOV_FAMILY_AMPLITUDE_ENVELOPE_KM: Mapping[int, tuple[float, float]] = MappingProxyType(
+    {1: (5000.0, 200000.0), 2: (5000.0, 210000.0)}
+)
+
+#: Lyapunov 族振幅窗口默认值（km），按平动点取包络内的标定值。
+_LYAPUNOV_DEFAULT_AMPLITUDE_KM: Mapping[int, tuple[float, float]] = MappingProxyType(
+    {1: (5000.0, 40000.0), 2: (5000.0, 50000.0)}
 )
 
 #: Halo 固定 z0 延拓的安全上界（km），按平动点：L1≈26908、L2≈57660
@@ -107,6 +122,14 @@ _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
             }
         ),
         "AXIAL": frozenset({"max_amplitude_km", "continuation_direction", "sampling_mode"}),
+        "LYAPUNOV": frozenset(
+            {
+                "min_amplitude_km",
+                "max_amplitude_km",
+                "continuation_direction",
+                "sampling_mode",
+            }
+        ),
         "LISSAJOUS": frozenset(
             {
                 "amplitude_in_km",
@@ -196,6 +219,12 @@ _FAMILY_OPTION_VALUES: Mapping[str, Mapping[str, tuple[str, ...]]] = MappingProx
                 "sampling_mode": ("fixed-vz0",),
             }
         ),
+        "LYAPUNOV": MappingProxyType(
+            {
+                "continuation_direction": ("increase-amplitude", "decrease-amplitude"),
+                "sampling_mode": ("natural-amplitude",),
+            }
+        ),
         "LISSAJOUS": MappingProxyType({"sampling_mode": ("linear-amplitudes",)}),
         "SPO": MappingProxyType(
             {
@@ -244,17 +273,19 @@ class FamilyGenerationRequest(_ApiModel):
 
     公开参数用平动点统一术语（``libration_point``，1=L1 … 5=L5），由
     Facade 映射到各族算法参数。按 ``orbit_type`` 分派校验取值域
-    （与 ``DesignOrbitRequest`` 同构）：共线族（Halo/NRHO/Axial）仅
-    L1/L2，Lissajous 支持 L1/L2/L3，三角族（SPO/LPO/Horseshoe）仅
+    （与 ``DesignOrbitRequest`` 同构）：共线族（Halo/NRHO/Axial/Lyapunov）
+    仅 L1/L2，Lissajous 支持 L1/L2/L3，三角族（SPO/LPO/Horseshoe）仅
     L4/L5，DRO 与 DPO 是月心族、RO 是地心族，均不绑定平动点（请求不得携带
     ``libration_point``）。周期倍化两族（FIGURE_EIGHT/RING）仅 L2，族参数
-    是成员最大 x 垂直 y=0 穿越点的 x 坐标。十二族均已实现：周期族返回
+    是成员最大 x 垂直 y=0 穿越点的 x 坐标。十三族均已实现：周期族返回
     严格周期成员，Lissajous 返回拟周期有界轨迹的参数采样（族上显式标注
     quasi-periodic）。
 
     按族适用的字段：
 
     - HALO/AXIAL：``max_amplitude_km`` （带符号，区分北/南或上/下族）
+    - LYAPUNOV：振幅上下限（一个周期内 ``max|y|``，km）与
+      ``continuation_direction``（increase-amplitude 或 decrease-amplitude）
     - NRHO：``north_south``、``perilune_height_max_km``、``continuation_direction``
     - LISSAJOUS：``amplitude_in_km``、``amplitude_out_km``、``phase_in``、``phase_out``
     - SPO/LPO/HORSESHOE：振幅上下限、延拓方向与 ``match_tolerance_km``
@@ -270,7 +301,8 @@ class FamilyGenerationRequest(_ApiModel):
     """
 
     orbit_type: str = Field(
-        description=("HALO/NRHO/AXIAL/LISSAJOUS/SPO/LPO/HORSESHOE/DRO/DPO/RO/FIGURE_EIGHT/RING")
+        description="HALO/NRHO/AXIAL/LYAPUNOV/LISSAJOUS/SPO/LPO/HORSESHOE/DRO/DPO/RO/"
+        "FIGURE_EIGHT/RING"
     )
     libration_point: int | None = Field(
         default=None,
@@ -282,11 +314,12 @@ class FamilyGenerationRequest(_ApiModel):
         default=None,
         description="族振幅上限（km）；HALO/AXIAL 带符号区分北/南（上/下）族，"
         "SPO/LPO/HORSESHOE 为正值（距 L4/L5 径向距离 min/max 均值），"
-        "DRO/DPO 为距月心距离 min/max 均值",
+        "DRO/DPO 为距月心距离 min/max 均值，LYAPUNOV 为一个周期内 max|y|",
     )
     min_amplitude_km: float | None = Field(
         default=None,
-        description="族振幅下限（km），仅 SPO/LPO/HORSESHOE/DRO/DPO/RO 用",
+        description="族振幅下限（km），仅 SPO/LPO/HORSESHOE/DRO/DPO/RO/LYAPUNOV 用；"
+        "LYAPUNOV 为一个周期内 max|y|",
     )
     resonance_p: int | None = Field(
         default=None, ge=1, description="共振比卫星侧整数（p:q = 卫星:月球），仅 RO 用"
@@ -323,12 +356,14 @@ class FamilyGenerationRequest(_ApiModel):
     )
     continuation_direction: str | None = Field(
         default=None,
-        description="延拓方向：NRHO=toward-moon、AXIAL=increase-amplitude、"
+        description="延拓方向：NRHO=toward-moon、AXIAL/LYAPUNOV=increase-amplitude"
+        "（LYAPUNOV 另有 decrease-amplitude，两值只决定先收集哪一侧，"
+        "成员集合与族序相同）、"
         "SPO/LPO/HORSESHOE/DPO/FIGURE_EIGHT/RING=decrease-x0 或 increase-x0",
     )
     sampling_mode: str | None = Field(
         default=None,
-        description="采样规则：natural-z0/halo-segment/fixed-vz0/"
+        description="采样规则：natural-z0/halo-segment/fixed-vz0/natural-amplitude/"
         "linear-amplitudes/full-period-pal/bifurcation-pal；按族固定",
     )
     match_tolerance_km: float | None = Field(
@@ -378,6 +413,11 @@ class FamilyGenerationRequest(_ApiModel):
             ranges["perilune_height_max_km"] = NumericRange(1000.0, 40000.0)
         elif selection == "AXIAL":
             ranges["max_amplitude_km"] = NumericRange(-60000.0, 60000.0, excluded_values=(0.0,))
+        elif selection == "LYAPUNOV":
+            assert point is not None
+            amplitude_range = NumericRange(*_LYAPUNOV_FAMILY_AMPLITUDE_ENVELOPE_KM[point])
+            ranges["min_amplitude_km"] = amplitude_range
+            ranges["max_amplitude_km"] = amplitude_range
         elif selection == "LISSAJOUS":
             # 与 DesignOrbitRequest 的 Lissajous 振幅包络一致
             amp_range = (
@@ -509,6 +549,13 @@ class FamilyGenerationRequest(_ApiModel):
                 self.max_amplitude_km = 10000.0
             if self.max_amplitude_km == 0:
                 raise ValueError("max_amplitude_km 不能为 0")
+        elif sel == "LYAPUNOV":
+            assert self.libration_point is not None
+            default_min, default_max = _LYAPUNOV_DEFAULT_AMPLITUDE_KM[self.libration_point]
+            if self.min_amplitude_km is None:
+                self.min_amplitude_km = default_min
+            if self.max_amplitude_km is None:
+                self.max_amplitude_km = default_max
         elif sel == "LISSAJOUS":
             if self.amplitude_in_km is None:
                 self.amplitude_in_km = 2500.0
@@ -565,7 +612,7 @@ class FamilyGenerationRequest(_ApiModel):
                 raise ValueError(
                     f"{sel} {field} 应在 {numeric_range.format_interval()}，实际 {value}"
                 )
-        if sel in ("SPO", "LPO", "HORSESHOE", "DRO", "DPO", "RO"):
+        if sel in ("SPO", "LPO", "HORSESHOE", "DRO", "DPO", "RO", "LYAPUNOV"):
             assert self.min_amplitude_km is not None
             assert self.max_amplitude_km is not None
             if self.min_amplitude_km >= self.max_amplitude_km:

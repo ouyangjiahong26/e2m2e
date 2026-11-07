@@ -133,3 +133,15 @@ never-consumed requirements.
 - First-use import puts non-user-created records into user libraries; marked via
   `baseline` tag + baseline version — identifiable, re-importable.
 - No CI gate leaves staleness windows (decision 6), mitigated by manual process.
+
+## 修订（2026-11-07，#860）：Lyapunov 族生成接口落地
+
+第 4 节把 Lyapunov 排除在族生成之外的理由（ADR 0029 未注册）随 #860 失效：
+`orbit_family_generation` 现接受 `LYAPUNOV`，在 Rust 统一族生成模块内生成
+L1 与 L2 的平面族成员，振幅定义为一个周期内 `max|y|`，成员按振幅升序并
+保留软失败时的部分结果。族生成振幅包络按 ADR 0061 在 L1 与 L2 分别标定，
+见 ADR 0061 的 #860 修订。
+
+本次不重新生成打包的基线数据集，第 4 节的九族基线口径与既有数据维持原样。
+Lyapunov 何时进入基线数据集由后续基线刷新决定，届时补对应生成脚本与
+回归夹具。

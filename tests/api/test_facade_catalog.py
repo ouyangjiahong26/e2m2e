@@ -465,6 +465,24 @@ class TestAutoIngest:
         assert record.jacobi is not None
         assert record.family_id == response.family_id
 
+    def test_lyapunov_family_members_land_in_catalog(self):
+        facade = Facade()
+        response = facade.catalog.orbit_family_generation(
+            orbit_type="LYAPUNOV",
+            libration_point=1,
+            min_amplitude_km=12000.0,
+            max_amplitude_km=20000.0,
+            n_orbits=2,
+        )
+
+        assert response.family_id is not None
+        summaries = facade.catalog.catalog_query(family_id=response.family_id).records
+        assert len(summaries) == len(response.orbits)
+        assert all(summary.orbit_family == "lyapunov" for summary in summaries)
+        assert all(summary.libration_point == 1 for summary in summaries)
+        assert all(summary.has_cr3bp and not summary.has_ephemeris for summary in summaries)
+        assert set(response.taxonomy_labels) == {"lyapunov_l1"}
+
     def test_control_record_points_to_source_record(self, monkeypatch):
         _fake_design(monkeypatch, _make_design_result())
         captured: dict = {}
@@ -690,6 +708,22 @@ class TestSweep:
         assert len(records) == 2
         assert all(r.family_id in set(response.family_ids) for r in records)
 
+    def test_sweep_supports_lyapunov_amplitude_grid(self):
+        facade = Facade()
+        response = facade.catalog.catalog_sweep(
+            orbit_types=["LYAPUNOV"],
+            libration_points=[1],
+            max_amplitudes_km=[15000.0],
+            n_orbits=1,
+        )
+
+        assert response.succeeded == 1
+        assert response.failed == 0
+        assert response.points[0].family_id is not None
+        records = facade.catalog.catalog_query(orbit_family="lyapunov").records
+        assert len(records) == 1
+        assert records[0].libration_point == 1
+
     def test_sweep_rejects_lissajous_with_one_dimensional_grid(self):
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
             Facade().catalog.catalog_sweep(orbit_types=["LISSAJOUS"], max_amplitudes_km=[5000.0])
@@ -766,7 +800,7 @@ class TestSweep:
             "amplitude_ins_km",
             "amplitude_outs_km",
         )
-        for family in ("HALO", "NRHO", "AXIAL", "SPO", "LPO", "HORSESHOE"):
+        for family in ("HALO", "NRHO", "AXIAL", "LYAPUNOV", "SPO", "LPO", "HORSESHOE"):
             dimensions = CatalogSweepRequest.supported_grid_dimensions(family)
             assert "jacobi_windows" in dimensions
             assert "amplitude_ins_km" not in dimensions

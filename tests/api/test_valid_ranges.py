@@ -120,6 +120,45 @@ class TestValidRangesResponse:
         with pytest.raises(ValidationError, match="max_amplitude_km"):
             FamilyGenerationRequest(orbit_type="DPO", max_amplitude_km=27500.1)
 
+    def test_lyapunov_family_envelope_is_calibrated_per_point(self):
+        """#860：Lyapunov 族生成包络按 L1/L2 分别标定，与设计侧分开。"""
+        response = Facade().valid_ranges()
+        l1 = response.family_generation_ranges["LYAPUNOV_L1"]["max_amplitude_km"]
+        l2 = response.family_generation_ranges["LYAPUNOV_L2"]["max_amplitude_km"]
+        assert (l1.minimum, l1.maximum) == (5000.0, 200000.0)
+        assert (l2.minimum, l2.maximum) == (5000.0, 210000.0)
+        design = DesignOrbitRequest.valid_ranges("LYAPUNOV", collinear_point=2)["amplitude"]
+        assert (design.minimum, design.maximum) == (5000.0, 60000.0)
+
+    def test_lyapunov_request_defaults_and_validator_share_ranges(self):
+        request = FamilyGenerationRequest(orbit_type="LYAPUNOV")
+        assert request.libration_point == 2
+        assert (request.min_amplitude_km, request.max_amplitude_km) == (5000.0, 50000.0)
+        assert request.continuation_direction == "increase-amplitude"
+        assert request.sampling_mode == "natural-amplitude"
+        ranges = FamilyGenerationRequest.valid_ranges("LYAPUNOV", libration_point=2)
+        assert ranges["min_amplitude_km"].contains(request.min_amplitude_km)
+        assert ranges["max_amplitude_km"].contains(request.max_amplitude_km)
+        upper = ranges["max_amplitude_km"].maximum
+        l1_ranges = FamilyGenerationRequest.valid_ranges("LYAPUNOV", libration_point=1)
+        accepted = FamilyGenerationRequest(
+            orbit_type="LYAPUNOV",
+            libration_point=1,
+            min_amplitude_km=l1_ranges["min_amplitude_km"].minimum,
+            max_amplitude_km=l1_ranges["max_amplitude_km"].maximum,
+        )
+        assert accepted.max_amplitude_km == l1_ranges["max_amplitude_km"].maximum
+        with pytest.raises(ValidationError, match="libration_point"):
+            FamilyGenerationRequest(orbit_type="LYAPUNOV", libration_point=3)
+        with pytest.raises(ValidationError, match="min_amplitude_km"):
+            FamilyGenerationRequest(
+                orbit_type="LYAPUNOV", min_amplitude_km=30000.0, max_amplitude_km=20000.0
+            )
+        with pytest.raises(ValidationError, match="max_amplitude_km"):
+            FamilyGenerationRequest(orbit_type="LYAPUNOV", max_amplitude_km=upper + 1.0)
+        with pytest.raises(ValidationError, match="sampling_mode"):
+            FamilyGenerationRequest(orbit_type="LYAPUNOV", sampling_mode="natural-x0")
+
     def test_units_are_attached_per_field(self):
         response = Facade().valid_ranges()
         # 单位属于字段：长度量 km，无量纲/计数值缺省

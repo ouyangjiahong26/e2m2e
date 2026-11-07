@@ -1,5 +1,5 @@
-//! 九类轨道族（Axial/DPO/DRO/Halo/NRHO/RO/SPO/LPO/Horseshoe）共享的传播、修正、
-//! 模态和度量实现。
+//! 十类轨道族（Axial/DPO/DRO/Halo/Lyapunov/NRHO/RO/SPO/LPO/Horseshoe）共享的
+//! 传播、修正、模态和度量实现。
 
 use crate::differential_correction::{run_correction, CorrectionRawResult};
 use crate::family::collinear_center_modes;
@@ -7,7 +7,7 @@ use e2m2e_forces::cr3bp::propagate_cr3bp;
 
 use std::f64::consts::{PI, TAU};
 
-use super::types::{Context, PeriodicOrbit};
+use super::types::{Context, Member, Outcome, PeriodicOrbit};
 
 const SAMPLE_COUNT: usize = 1000;
 
@@ -1104,6 +1104,170 @@ pub(crate) fn metric_minmax(
         maximum = maximum.max(value);
     }
     Ok((minimum, maximum))
+}
+
+/// Lyapunov 族成员闭合契约：族生成返回的成员必须满足。
+const LYAPUNOV_MEMBER_CLOSURE_LIMIT: f64 = 1e-8;
+
+/// 相邻 Lyapunov 成员允许的 Jacobi 变化：与 Python 单轨入口的跳支判据
+/// 同一阈值（``design_lyapunov`` 的固定半周期段）。
+const LYAPUNOV_JACOBI_JUMP: f64 = 0.02;
+
+/// Lyapunov 种子：线性模态给出 (x0, 0, 0, 0, vy_seed, 0)，固定 x0 修正
+/// 出首条成员。后续行走用 ``continue_lyapunov_fixed_x0``，不再重建种子。
+pub(crate) fn lyapunov_seed_orbit(
+    context: Context,
+    x0: f64,
+    vy_seed: f64,
+    initial_half_period: f64,
+) -> Result<PeriodicOrbit, Failure> {
+    let state = [x0, 0.0, 0.0, 0.0, vy_seed, 0.0];
+    correct_lyapunov_x0_state(context, state, initial_half_period, None)
+}
+
+/// 固定 x0 自然延拓一条平面 Lyapunov 轨道：自由变量为 y_dot0 与半周期，
+/// 约束半周期处 y=0、x_dot=0，与 Python ``symmetric_2d_fixed_x0`` 同一
+/// 策略。
+pub(crate) fn continue_lyapunov_fixed_x0(
+    context: Context,
+    x0: f64,
+    guess: &PeriodicOrbit,
+) -> Result<PeriodicOrbit, Failure> {
+    let mut state = guess.state;
+    state[0] = x0;
+    state[1] = 0.0;
+    state[2] = 0.0;
+    state[3] = 0.0;
+    state[5] = 0.0;
+    correct_lyapunov_x0_state(context, state, guess.period / 2.0, Some(guess))
+}
+
+fn correct_lyapunov_x0_state(
+    context: Context,
+    state: [f64; 6],
+    half_period: f64,
+    guess: Option<&PeriodicOrbit>,
+) -> Result<PeriodicOrbit, Failure> {
+    let orbit = correct(
+        context,
+        state,
+        half_period,
+        &[1, 3],
+        &[4, 6],
+        false,
+        false,
+        OTHER_FAMILY_CORRECTION_TOLERANCE,
+        OTHER_FAMILY_STAGNATION_LIMIT,
+        150,
+    )?;
+    check_lyapunov_member(&orbit, guess)?;
+    Ok(orbit)
+}
+
+/// 固定半周期修正一条平面 Lyapunov 轨道：自由变量为 x0 与 y_dot0，
+/// 与 Python ``symmetric_2d_fixed_t`` 同一策略。用于越过种子振幅后的
+/// 大振幅段，固定 x0 在该段会因同一 x0 的多解而跳支。
+pub(crate) fn correct_lyapunov_fixed_half_period(
+    context: Context,
+    t_half: f64,
+    guess: &PeriodicOrbit,
+) -> Result<PeriodicOrbit, Failure> {
+    let mut state = guess.state;
+    state[1] = 0.0;
+    state[2] = 0.0;
+    state[3] = 0.0;
+    state[5] = 0.0;
+    let orbit = correct(
+        context,
+        state,
+        t_half,
+        &[1, 3],
+        &[0, 4],
+        false,
+        false,
+        OTHER_FAMILY_CORRECTION_TOLERANCE,
+        OTHER_FAMILY_STAGNATION_LIMIT,
+        150,
+    )?;
+    let jump =
+        (jacobi_constant(context.mu, orbit.state) - jacobi_constant(context.mu, guess.state)).abs();
+    if jump > LYAPUNOV_JACOBI_JUMP {
+        return Err(Failure {
+            status: "diverged",
+            cause: "divergence_detected",
+            message: format!("Lyapunov 固定半周期修正跳支（ΔC={jump:.4}）"),
+        });
+    }
+    check_lyapunov_member(&orbit, Some(guess))?;
+    Ok(orbit)
+}
+
+/// Lyapunov 成员准入：拒绝平动点平凡解、闭合误差越过契约与长周期伪解。
+fn check_lyapunov_member(
+    orbit: &PeriodicOrbit,
+    guess: Option<&PeriodicOrbit>,
+) -> Result<(), Failure> {
+    if orbit.state[4].abs() < 1e-9 {
+        return Err(Failure {
+            status: "diverged",
+            cause: "divergence_detected",
+            message: "Lyapunov 修正收敛到平动点平凡解".to_string(),
+        });
+    }
+    if orbit.closure_error > LYAPUNOV_MEMBER_CLOSURE_LIMIT {
+        return Err(Failure {
+            status: "infeasible",
+            cause: "constraint_violation",
+            message: format!(
+                "Lyapunov 成员闭合误差 {:.2e} 超过 {LYAPUNOV_MEMBER_CLOSURE_LIMIT:.0e}",
+                orbit.closure_error
+            ),
+        });
+    }
+    if let Some(previous) = guess {
+        if orbit.period > 1.2 * previous.period {
+            return Err(Failure {
+                status: "diverged",
+                cause: "divergence_detected",
+                message: "Lyapunov 修正跳到长周期伪解".to_string(),
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Lyapunov 振幅（km）：一个周期内 ``max|y|``，与 Python 单轨入口同一定义。
+pub(crate) fn lyapunov_amplitude_km(
+    context: Context,
+    orbit: &PeriodicOrbit,
+) -> Result<f64, Failure> {
+    let (_, maximum) = metric_minmax(context, orbit.state, orbit.period, "y-amplitude", 0, 1000)?;
+    Ok(maximum * context.characteristic_length_km)
+}
+
+/// 带振幅的周期族成员（DRO 与 Lyapunov 共用）。
+pub(crate) fn member_with_amplitude(orbit: &PeriodicOrbit, amplitude_km: f64) -> Member {
+    let mut result = Member::periodic(orbit.state, orbit.period, orbit.closure_error, None);
+    result.amplitude_km = Some(amplitude_km);
+    result
+}
+
+/// 算法层软失败结局：透传修正器的状态三元组，按族名标注。
+pub(crate) fn failure_outcome(
+    family_type: &'static str,
+    member_limit: usize,
+    members: Vec<Member>,
+    failure: Failure,
+) -> Outcome {
+    Outcome::soft_failure(
+        family_type,
+        "periodic",
+        member_limit,
+        members,
+        failure.status,
+        failure.cause,
+        failure.message,
+    )
 }
 
 pub(crate) fn invalid_failure(message: String) -> Failure {

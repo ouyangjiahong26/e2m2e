@@ -139,6 +139,8 @@ const fn parse_abi_version(s: &str) -> u32 {
 ///   ``evaluate_geocentric_fate_da_at_py`` / ``geocentric_fate_criteria_py``
 ///   （由调用方多项式初值出发的地心宿命 DA 流、任意维求值与判据多项式，
 ///   issue #788）。
+/// - **v36**：族生成族名集合新增 ``lyapunov``（``generate_cr3bp_family_py``
+///   与能量窗口入口接受新族，签名不变，issue #860）。
 ///
 /// 1→3 跳号实为 1→2→3 两次单步 bump，分别在上述两 commit；不存在跳过的
 /// 中间版本。ADR 0018 记录的 ∂a/∂v 雅可比接口扩是 Rust 内部签名变更，未 bump。

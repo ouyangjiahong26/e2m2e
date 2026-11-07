@@ -91,7 +91,7 @@ e2m2e 对外提供一套工具，按职责分给三个类：任务级入口 `Fac
 
 轨道库以 `records/*.json + *.npz` 为事实来源，`catalog.db` 只是可重建索引。
 
-- `orbit_family_generation`：轨道族生成，覆盖 HALO、NRHO、AXIAL、LISSAJOUS、SPO、LPO、HORSESHOE、DRO、DPO、RO 以及周期倍化的 FIGURE_EIGHT、RING。库开启时逐成员入库，可按 `family_id` 整族取回。
+- `orbit_family_generation`：轨道族生成，覆盖 HALO、NRHO、AXIAL、LYAPUNOV、LISSAJOUS、SPO、LPO、HORSESHOE、DRO、DPO、RO 以及周期倍化的 FIGURE_EIGHT、RING。库开启时逐成员入库，可按 `family_id` 整族取回。
 - `catalog_query`：多维过滤查询，返回摘要列表。
 - `catalog_get`：按 `record_id` 取完整记录，含数组段与请求快照。
 - `catalog_tag`：写入教学标签，整体替换原有标签。

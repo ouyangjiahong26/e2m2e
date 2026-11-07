@@ -173,6 +173,74 @@ class TestLissajousGrid:
         assert result.generated_members == 2
 
 
+class TestLyapunovSweep:
+    def test_lyapunov_amplitude_point_generates(self):
+        outcomes = run_family_sweep(
+            [
+                FamilySweepPoint(
+                    orbit_type="LYAPUNOV",
+                    libration_point=1,
+                    n_orbits=2,
+                    kwargs={
+                        "min_amplitude_km": 12000.0,
+                        "max_amplitude_km": 20000.0,
+                        "continuation_direction": "increase-amplitude",
+                    },
+                )
+            ]
+        )
+
+        assert outcomes[0].status is ConvergenceState.CONVERGED
+        result = outcomes[0].result
+        assert result is not None
+        assert result.family.family_type == "lyapunov"
+        assert 1 <= result.generated_members <= 2
+
+    def test_lyapunov_jacobi_windows_filter_members(self):
+        kwargs = {
+            "min_amplitude_km": 12000.0,
+            "max_amplitude_km": 20000.0,
+            "continuation_direction": "increase-amplitude",
+        }
+        probe = run_family_sweep(
+            [
+                FamilySweepPoint(
+                    orbit_type="LYAPUNOV",
+                    libration_point=1,
+                    n_orbits=5,
+                    kwargs=kwargs,
+                )
+            ]
+        )[0]
+        assert probe.result is not None
+        jacobis = probe.result.family.get_jacobi_constants()
+        lower, upper = float(jacobis.min()), float(jacobis.max())
+        middle = 0.5 * (lower + upper)
+        windows = [(lower, middle), (middle, upper)]
+
+        outcomes = run_family_sweep(
+            [
+                FamilySweepPoint(
+                    orbit_type="LYAPUNOV",
+                    libration_point=1,
+                    n_orbits=1,
+                    kwargs=kwargs,
+                    jacobi_window=window,
+                )
+                for window in windows
+            ]
+        )
+
+        assert len(outcomes) == 2
+        for outcome, (window_lo, window_hi) in zip(outcomes, windows, strict=True):
+            assert outcome.status is ConvergenceState.CONVERGED
+            assert outcome.result is not None
+            member_jacobis = outcome.result.family.get_jacobi_constants()
+            assert len(member_jacobis) == 1
+            assert member_jacobis.min() >= window_lo
+            assert member_jacobis.max() <= window_hi
+
+
 class TestJacobiWindows:
     def test_windowed_points_keep_members_inside_window(self):
         lower, upper = _halo_jacobi_bounds()

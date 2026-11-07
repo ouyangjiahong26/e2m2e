@@ -1,4 +1,4 @@
-//! 十类 CR3BP 轨道族的统一 Rust 生成模块。
+//! 十一类 CR3BP 轨道族的统一 Rust 生成模块。
 //!
 //! 该模块的接口是一次请求、一次返回；种子、修正、延拓、步长、筛选和
 //! 结构化终止全部藏在接口后。PyO3 适配器只把已校验参数翻成内部 `Spec`。
@@ -9,6 +9,7 @@ mod dpo;
 mod dro;
 mod halo;
 mod lissajous;
+mod lyapunov;
 mod nrho;
 mod ro;
 mod triangular;
@@ -29,8 +30,13 @@ fn required<T>(value: Option<T>, name: &str, family_type: &str) -> Result<T, Str
 /// 这些族的行走以振幅上限为终点、以成员数为步数上限；预算低于到达
 /// 族默认振幅上限所需步数时 trace 会在中途截断，窗口失去高能量段的
 /// 命中机会。三角族的 walk 步数公式已含按请求范围的步数估计，无需
-/// 下限。
+/// 下限。Lyapunov 按振幅间隔行走，见 `LYAPUNOV_TRACE_MEMBERS`。
 const MIN_TRACE_MEMBERS: usize = 200;
+
+/// Lyapunov 族能量窗口 trace 的成员预算。族行走按振幅间隔推进，默认
+/// 窗口（约 3.5 万 km 跨度）在 80 步内可完整覆盖，无需共线族按振幅
+/// 上限步进的 200 步余量。
+const LYAPUNOV_TRACE_MEMBERS: usize = 80;
 
 #[allow(clippy::too_many_arguments)]
 fn build_spec(
@@ -72,6 +78,20 @@ fn build_spec(
             max_amplitude_km: required(max_amplitude_km, "max_amplitude_km", family_type)?,
             member_limit: n_orbits,
         }),
+        "lyapunov" => {
+            let direction = match continuation_direction.unwrap_or("increase-amplitude") {
+                "increase-amplitude" => "increase-amplitude",
+                "decrease-amplitude" => "decrease-amplitude",
+                value => return Err(format!("未知 continuation_direction {value}")),
+            };
+            Ok(Spec::Lyapunov {
+                point,
+                min_amplitude_km: required(min_amplitude_km, "min_amplitude_km", family_type)?,
+                max_amplitude_km: required(max_amplitude_km, "max_amplitude_km", family_type)?,
+                member_limit: n_orbits,
+                direction,
+            })
+        }
         "lissajous" => Ok(Spec::Lissajous {
             point,
             amplitude_in_km: required(amplitude_in_km, "amplitude_in_km", family_type)?,
@@ -159,6 +179,20 @@ fn generate(context: Context, spec: Spec) -> Result<Outcome, String> {
             max_amplitude_km,
             member_limit,
         } => axial::generate(context, point, max_amplitude_km, member_limit),
+        Spec::Lyapunov {
+            point,
+            min_amplitude_km,
+            max_amplitude_km,
+            member_limit,
+            direction,
+        } => lyapunov::generate(
+            context,
+            point,
+            min_amplitude_km,
+            max_amplitude_km,
+            member_limit,
+            direction,
+        ),
         Spec::Lissajous {
             point,
             amplitude_in_km,
@@ -266,6 +300,7 @@ fn walk_limit_for_windows(
     match family_type {
         "spo" | "lpo" | "horseshoe" => Ok(demand),
         "halo" | "nrho" | "axial" => Ok(demand.max(MIN_TRACE_MEMBERS)),
+        "lyapunov" => Ok(demand.max(LYAPUNOV_TRACE_MEMBERS)),
         "lissajous" => {
             Err("Lissajous 族是参数采样而非延拓 trace，不参与 Jacobi 能量窗口".to_string())
         }
@@ -327,7 +362,7 @@ fn generate_windowed(
         .collect()
 }
 
-/// 一次调用完成十类 CR3BP 轨道族生成。
+/// 一次调用完成十一类 CR3BP 轨道族生成。
 fn validate_context(
     mu: f64,
     characteristic_length_km: f64,
@@ -679,6 +714,10 @@ mod tests {
         assert_eq!(
             walk_limit_for_windows("axial", 4, 2).unwrap(),
             MIN_TRACE_MEMBERS
+        );
+        assert_eq!(
+            walk_limit_for_windows("lyapunov", 4, 2).unwrap(),
+            LYAPUNOV_TRACE_MEMBERS
         );
         // 三角族 walk 步数公式已含范围估计，按成员需求给预算即可
         assert_eq!(walk_limit_for_windows("spo", 4, 2).unwrap(), 8);
@@ -1154,6 +1193,13 @@ mod tests {
                 max_amplitude_km: 12_000.0,
                 member_limit: 1,
                 direction: "decrease-x0",
+            },
+            Spec::Lyapunov {
+                point: 1,
+                min_amplitude_km: 12_000.0,
+                max_amplitude_km: 20_000.0,
+                member_limit: 2,
+                direction: "increase-amplitude",
             },
         ];
 

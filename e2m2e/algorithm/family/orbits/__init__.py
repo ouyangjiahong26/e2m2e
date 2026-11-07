@@ -10,7 +10,7 @@ from .axial import design_axial, design_axial_family
 from .dro import design_dpo, design_dpo_family, design_dro, design_dro_family
 from .halo import design_halo, design_halo_family
 from .lissajous import design_lissajous, design_lissajous_family
-from .lyapunov import design_lyapunov
+from .lyapunov import design_lyapunov, design_lyapunov_family
 from .nrho import design_nrho, design_nrho_family
 from .period_doubling import design_figure_eight_family, design_ring_family
 from .ro import design_ro, design_ro_family
@@ -42,6 +42,7 @@ __all__ = [
     "design_lpo",
     "design_lpo_family",
     "design_lyapunov",
+    "design_lyapunov_family",
     "design_nrho",
     "design_nrho_family",
     "design_figure_eight_family",

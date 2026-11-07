@@ -280,6 +280,7 @@ _SWEEP_GRID_DIMENSIONS: Mapping[str, frozenset[str]] = MappingProxyType(
         "HALO": frozenset({"max_amplitudes_km", "jacobi_windows"}),
         "NRHO": frozenset({"perilune_heights_max_km", "jacobi_windows"}),
         "AXIAL": frozenset({"max_amplitudes_km", "jacobi_windows"}),
+        "LYAPUNOV": frozenset({"max_amplitudes_km", "jacobi_windows"}),
         "LISSAJOUS": frozenset({"amplitude_ins_km", "amplitude_outs_km"}),
         "SPO": frozenset({"max_amplitudes_km", "jacobi_windows"}),
         "LPO": frozenset({"max_amplitudes_km", "jacobi_windows"}),
@@ -294,8 +295,9 @@ class CatalogSweepRequest(_ApiModel):
 
     扫描网格 = 族 × 平动点 × 主参数维度。主参数维度三选一（同传报错）：
 
-    - 一维主参数：HALO/AXIAL/SPO/LPO/HORSESHOE/DPO 扫 ``max_amplitudes_km``，
-      NRHO 扫 ``perilune_heights_max_km``；DPO 是月心族，不带平动点维度；
+    - 一维主参数：HALO/AXIAL/LYAPUNOV/SPO/LPO/HORSESHOE/DPO 扫
+      ``max_amplitudes_km``，NRHO 扫 ``perilune_heights_max_km``；DPO 是
+      月心族，不带平动点维度；
     - 能量（Jacobi）窗口：``jacobi_windows``——同一（族、平动点）只走
       一次延拓 trace（族延拓范围取各族默认），各窗口成员分别成记录，
       记录 jacobi 包络落在窗口内；窗口零成员时该点无记录、结局可查；
@@ -308,7 +310,7 @@ class CatalogSweepRequest(_ApiModel):
 
     orbit_types: list[str] = Field(
         min_length=1,
-        description="族集合：HALO/NRHO/AXIAL/LISSAJOUS/SPO/LPO/HORSESHOE/DPO",
+        description="族集合：HALO/NRHO/AXIAL/LYAPUNOV/LISSAJOUS/SPO/LPO/HORSESHOE/DPO",
     )
     libration_points: list[int] | None = Field(
         default=None,
@@ -317,7 +319,8 @@ class CatalogSweepRequest(_ApiModel):
     max_amplitudes_km: list[float] | None = Field(
         default=None,
         description="族振幅上限网格（km）；HALO/AXIAL 带符号区分北/南（上/下）族；"
-        "SPO/LPO/HORSESHOE/DPO 的下限取各族默认",
+        "LYAPUNOV 为正值（一个周期内 max|y|）；"
+        "SPO/LPO/HORSESHOE/DPO/LYAPUNOV 的下限取各族默认",
     )
     perilune_heights_max_km: list[float] | None = Field(
         default=None, description="近月点高度上限网格（km），仅 NRHO 用"

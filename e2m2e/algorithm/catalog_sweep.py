@@ -24,6 +24,7 @@ from .family import (
     design_horseshoe_family,
     design_lissajous_family,
     design_lpo_family,
+    design_lyapunov_family,
     design_nrho_family,
     design_spo_family,
 )
@@ -40,6 +41,7 @@ _ENTRIES = {
     "HALO": design_halo_family,
     "NRHO": design_nrho_family,
     "AXIAL": design_axial_family,
+    "LYAPUNOV": design_lyapunov_family,
     "LISSAJOUS": design_lissajous_family,
     "SPO": design_spo_family,
     "LPO": design_lpo_family,
