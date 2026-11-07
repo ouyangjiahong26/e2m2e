@@ -1,10 +1,11 @@
-//! 九类 CR3BP 轨道族的统一 Rust 生成模块。
+//! 十类 CR3BP 轨道族的统一 Rust 生成模块。
 //!
 //! 该模块的接口是一次请求、一次返回；种子、修正、延拓、步长、筛选和
 //! 结构化终止全部藏在接口后。PyO3 适配器只把已校验参数翻成内部 `Spec`。
 
 mod axial;
 mod common;
+mod dpo;
 mod dro;
 mod halo;
 mod lissajous;
@@ -110,6 +111,19 @@ fn build_spec(
             max_amplitude_km: required(max_amplitude_km, "max_amplitude_km", family_type)?,
             member_limit: n_orbits,
         }),
+        "dpo" => {
+            let direction = match continuation_direction.unwrap_or("decrease-x0") {
+                "increase-x0" => "increase-x0",
+                "decrease-x0" => "decrease-x0",
+                value => return Err(format!("未知 continuation_direction {value}")),
+            };
+            Ok(Spec::Dpo {
+                min_amplitude_km: required(min_amplitude_km, "min_amplitude_km", family_type)?,
+                max_amplitude_km: required(max_amplitude_km, "max_amplitude_km", family_type)?,
+                member_limit: n_orbits,
+                direction,
+            })
+        }
         "ro" => Ok(Spec::Ro {
             resonance_p: required(resonance_p, "resonance_p", family_type)?,
             resonance_q: required(resonance_q, "resonance_q", family_type)?,
@@ -186,6 +200,18 @@ fn generate(context: Context, spec: Spec) -> Result<Outcome, String> {
             max_amplitude_km,
             member_limit,
         } => dro::generate(context, min_amplitude_km, max_amplitude_km, member_limit),
+        Spec::Dpo {
+            min_amplitude_km,
+            max_amplitude_km,
+            member_limit,
+            direction,
+        } => dpo::generate(
+            context,
+            min_amplitude_km,
+            max_amplitude_km,
+            member_limit,
+            direction,
+        ),
         Spec::Ro {
             resonance_p,
             resonance_q,
@@ -243,6 +269,7 @@ fn walk_limit_for_windows(
         "lissajous" => {
             Err("Lissajous 族是参数采样而非延拓 trace，不参与 Jacobi 能量窗口".to_string())
         }
+        "dpo" => Err("DPO 族没有绑定平动点，不参与 Jacobi 能量窗口".to_string()),
         other => Err(format!("未知 orbit family {other}")),
     }
 }
@@ -300,7 +327,7 @@ fn generate_windowed(
         .collect()
 }
 
-/// 一次调用完成九类 CR3BP 轨道族生成。
+/// 一次调用完成十类 CR3BP 轨道族生成。
 fn validate_context(
     mu: f64,
     characteristic_length_km: f64,
@@ -563,7 +590,7 @@ fn outcome_to_python(py: Python<'_>, outcome: Outcome) -> PyResult<PyObject> {
 
 #[cfg(test)]
 mod tests {
-    use super::common::ro_correction_tolerance;
+    use super::common::{correct_dpo_fixed_x, ro_correction_tolerance, SEED_DPO_X0};
     use super::*;
 
     fn context() -> Context {
@@ -640,6 +667,7 @@ mod tests {
     fn walk_limit_for_windows_rejects_lissajous_and_floors_collinear_walks() {
         assert!(walk_limit_for_windows("lissajous", 4, 2).is_err());
         assert!(walk_limit_for_windows("dro", 4, 2).is_err());
+        assert!(walk_limit_for_windows("dpo", 4, 2).is_err());
         assert_eq!(
             walk_limit_for_windows("halo", 4, 2).unwrap(),
             MIN_TRACE_MEMBERS
@@ -926,6 +954,114 @@ mod tests {
     }
 
     #[test]
+    fn dpo_members_stay_in_window_prograde_and_sorted() {
+        // 种子振幅约 10,007 km，窗口覆盖种子：成员全部落在窗口内、按振幅
+        // 升序，且初始状态满足顺行月心角动量 h_z > 0
+        let result = generate(
+            context(),
+            Spec::Dpo {
+                min_amplitude_km: 8_000.0,
+                max_amplitude_km: 12_000.0,
+                member_limit: 4,
+                direction: "decrease-x0",
+            },
+        )
+        .unwrap();
+        assert_eq!(result.status, "converged", "{}", result.message);
+        assert_eq!(result.members.len(), 4);
+        let amplitudes: Vec<f64> = result
+            .members
+            .iter()
+            .map(|member| member.amplitude_km.unwrap())
+            .collect();
+        assert!(amplitudes.windows(2).all(|pair| pair[0] < pair[1]));
+        assert!(amplitudes
+            .iter()
+            .all(|amp| (8_000.0..=12_000.0).contains(amp)));
+        for member in &result.members {
+            let state = member.states[0];
+            // 近侧穿越点 x0 < 1−μ 时 vy0 < 0 即顺行，与实现无关
+            assert!(state[4] < 0.0, "DPO 成员必须顺行，状态 {state:?}");
+            assert!(member.closure_error.is_some_and(|closure| closure <= 1e-8));
+            // 主族单圈成员在 8,000 到 12,000 km 的周期约 0.2 到 0.35 TU；
+            // 多圈伪解的周期成倍放大
+            assert!(
+                (0.2..=0.35).contains(&member.period.unwrap()),
+                "DPO 成员周期越出单圈主族范围"
+            );
+        }
+    }
+
+    #[test]
+    fn dpo_rejects_multi_revolution_branch() {
+        let (seed, _) = correct_dpo_fixed_x(context(), SEED_DPO_X0, None).unwrap();
+        // 同 x0 附近存在多圈分支：Python 对照在 x0=0.956816 收敛到 2 圈解
+        let failure = correct_dpo_fixed_x(context(), 0.956_816, Some(&seed))
+            .expect_err("多圈分支必须按伪解拒绝");
+        assert!(
+            failure.message.contains("收敛到 2 圈分支"),
+            "拒绝原因应为多圈分支，实际 {}",
+            failure.message
+        );
+    }
+
+    #[test]
+    fn dpo_walks_opposite_direction_then_covers_window() {
+        // 请求方向背离单侧窗口时，先按请求方向走一步即越过边界，再反向
+        // 行走仍应覆盖窗口，不能返回空族
+        let result = generate(
+            context(),
+            Spec::Dpo {
+                min_amplitude_km: 20_000.0,
+                max_amplitude_km: 23_000.0,
+                member_limit: 2,
+                direction: "increase-x0",
+            },
+        )
+        .unwrap();
+        assert_eq!(result.status, "converged", "{}", result.message);
+        assert_eq!(result.members.len(), 2);
+        assert!(result
+            .members
+            .iter()
+            .all(|member| (20_000.0..=23_000.0).contains(&member.amplitude_km.unwrap())));
+    }
+
+    #[test]
+    fn dpo_rejects_degenerate_amplitude_window() {
+        assert!(generate(
+            context(),
+            Spec::Dpo {
+                min_amplitude_km: 20_000.0,
+                max_amplitude_km: 20_000.0,
+                member_limit: 1,
+                direction: "decrease-x0",
+            }
+        )
+        .is_err());
+        assert!(generate(
+            context(),
+            Spec::Dpo {
+                min_amplitude_km: 30_000.0,
+                max_amplitude_km: 20_000.0,
+                member_limit: 1,
+                direction: "decrease-x0",
+            }
+        )
+        .is_err());
+        assert!(generate(
+            context(),
+            Spec::Dpo {
+                min_amplitude_km: 5_000.0,
+                max_amplitude_km: 20_000.0,
+                member_limit: 0,
+                direction: "decrease-x0",
+            }
+        )
+        .is_err());
+    }
+
+    #[test]
     fn dro_rejects_degenerate_amplitude_window() {
         assert!(generate(
             context(),
@@ -1012,6 +1148,12 @@ mod tests {
                 min_amplitude_km: 5000.0,
                 max_amplitude_km: 20_000.0,
                 member_limit: 1,
+            },
+            Spec::Dpo {
+                min_amplitude_km: 8_000.0,
+                max_amplitude_km: 12_000.0,
+                member_limit: 1,
+                direction: "decrease-x0",
             },
         ];
 

@@ -284,6 +284,7 @@ _SWEEP_GRID_DIMENSIONS: Mapping[str, frozenset[str]] = MappingProxyType(
         "SPO": frozenset({"max_amplitudes_km", "jacobi_windows"}),
         "LPO": frozenset({"max_amplitudes_km", "jacobi_windows"}),
         "HORSESHOE": frozenset({"max_amplitudes_km", "jacobi_windows"}),
+        "DPO": frozenset({"max_amplitudes_km"}),
     }
 )
 
@@ -293,28 +294,30 @@ class CatalogSweepRequest(_ApiModel):
 
     扫描网格 = 族 × 平动点 × 主参数维度。主参数维度三选一（同传报错）：
 
-    - 一维主参数：HALO/AXIAL/SPO/LPO/HORSESHOE 扫 ``max_amplitudes_km``，
-      NRHO 扫 ``perilune_heights_max_km``；
+    - 一维主参数：HALO/AXIAL/SPO/LPO/HORSESHOE/DPO 扫 ``max_amplitudes_km``，
+      NRHO 扫 ``perilune_heights_max_km``；DPO 是月心族，不带平动点维度；
     - 能量（Jacobi）窗口：``jacobi_windows``——同一（族、平动点）只走
       一次延拓 trace（族延拓范围取各族默认），各窗口成员分别成记录，
       记录 jacobi 包络落在窗口内；窗口零成员时该点无记录、结局可查；
     - LISSAJOUS 二维振幅网格：``amplitude_ins_km`` × ``amplitude_outs_km``
       笛卡尔积逐点采样（相位取请求默认值）；能量窗口不适用于 LISSAJOUS
-      （其族生成是参数采样而非延拓 trace）。
+      （其族生成是参数采样而非延拓 trace）与 DPO（月心族无平动点）。
 
     部分参数点失败时已产出的记录保留（ADR 0020 软失败语义）。
     """
 
     orbit_types: list[str] = Field(
-        min_length=1, description="族集合：HALO/NRHO/AXIAL/LISSAJOUS/SPO/LPO/HORSESHOE"
+        min_length=1,
+        description="族集合：HALO/NRHO/AXIAL/LISSAJOUS/SPO/LPO/HORSESHOE/DPO",
     )
     libration_points: list[int] | None = Field(
-        default=None, description="平动点集合；缺省按各族默认（共线 L2、三角 L4）"
+        default=None,
+        description="平动点集合；缺省按各族默认（共线 L2、三角 L4）；DPO 不绑定平动点，不得给出",
     )
     max_amplitudes_km: list[float] | None = Field(
         default=None,
         description="族振幅上限网格（km）；HALO/AXIAL 带符号区分北/南（上/下）族；"
-        "SPO/LPO/HORSESHOE 的下限取各族默认",
+        "SPO/LPO/HORSESHOE/DPO 的下限取各族默认",
     )
     perilune_heights_max_km: list[float] | None = Field(
         default=None, description="近月点高度上限网格（km），仅 NRHO 用"
@@ -389,7 +392,7 @@ class CatalogSweepPointOutcome(_ApiModel):
     """扫描单参数点的结局：成功（含软失败）保留 family_id，硬失败保留原因。"""
 
     orbit_type: str
-    libration_point: int
+    libration_point: int | None = Field(description="平动点编号 1–5；月心族 DPO 为空")
     parameter_km: float | None = Field(
         default=None,
         description="网格点主参数值（振幅或近月点高度上限，km）；能量窗口与二维振幅点为 None",

@@ -1,6 +1,6 @@
 //! DRO（远距逆行轨道族）的单次 Rust 生成。
 
-use super::common::{correct_dro_fixed_x, dro_amplitude_km, Failure, SEED_DRO_X0};
+use super::common::{correct_dro_fixed_x, moon_distance_amplitude_km, Failure, SEED_DRO_X0};
 use super::types::{Context, Member, Outcome, PeriodicOrbit};
 
 /// 名义延拓步长（x0 方向）。月球附近轨道小、族参数对振幅敏感，固定步长
@@ -27,7 +27,7 @@ pub(crate) fn generate(
         Ok(seed) => seed,
         Err(failure) => return Ok(failure_outcome(member_limit, Vec::new(), failure)),
     };
-    let seed_amplitude = match dro_amplitude_km(context, &seed) {
+    let seed_amplitude = match moon_distance_amplitude_km(context, &seed) {
         Ok(amplitude) => amplitude,
         Err(failure) => return Ok(failure_outcome(member_limit, Vec::new(), failure)),
     };
@@ -127,7 +127,7 @@ fn step_once(context: Context, direction: f64, current: PeriodicOrbit) -> Step {
     loop {
         let x_try = current.state[0] + direction * step;
         match correct_dro_fixed_x(context, x_try, Some(&current)) {
-            Ok(orbit) => match dro_amplitude_km(context, &orbit) {
+            Ok(orbit) => match moon_distance_amplitude_km(context, &orbit) {
                 Ok(amplitude) => return Step::Orbit(orbit, amplitude),
                 Err(failure) => return Step::Failed(failure),
             },

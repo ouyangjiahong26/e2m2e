@@ -12,7 +12,7 @@ MCP/CLI/sidecar 经单一工具清单到达这些方法；进程内调用方从
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from e2m2e.algorithm.results import FamilyGenerationResult
@@ -204,6 +204,7 @@ _SWEEP_GRID_FIELD = {
     "SPO": "max_amplitude_km",
     "LPO": "max_amplitude_km",
     "HORSESHOE": "max_amplitude_km",
+    "DPO": "max_amplitude_km",
 }
 
 
@@ -212,7 +213,7 @@ class _SweepPlanPoint:
     """展开后的扫描参数点：族请求（已校验、含默认值）与主参数标签。"""
 
     family_request: FamilyGenerationRequest
-    libration_point: int
+    libration_point: int | None
     parameter_km: float | None = None
     jacobi_window: tuple[float, float] | None = None
     amplitudes_km: tuple[float, float] | None = None
@@ -241,6 +242,15 @@ def _sweep_grid_mode(request: CatalogSweepRequest, selection: str) -> str:
     return "amplitude"
 
 
+def _sweep_family_request(
+    selection: str, libration_point: int | None, **kwargs: Any
+) -> FamilyGenerationRequest:
+    """构造扫描点请求；不绑定平动点的族不携带 ``libration_point`` 字段。"""
+    if libration_point is not None:
+        kwargs["libration_point"] = libration_point
+    return FamilyGenerationRequest(orbit_type=selection, **kwargs)
+
+
 def _expand_sweep_points(request: CatalogSweepRequest) -> list[_SweepPlanPoint]:
     """把扫描参数空间展开为参数点序列（族请求 + 主参数标签）。
 
@@ -258,22 +268,31 @@ def _expand_sweep_points(request: CatalogSweepRequest) -> list[_SweepPlanPoint]:
         except ValueError as exc:
             raise ValueError(f"catalog_sweep 不支持的 orbit_type: {orbit_type!r}") from exc
         allowed = _FAMILY_LIBRATION_POINT_RANGES[selection]
-        libration_points = request.libration_points or [_FAMILY_DEFAULT_LIBRATION_POINT[selection]]
-        for libration_point in libration_points:
-            if libration_point not in allowed:
-                raise ValueError(
-                    f"{selection} libration_point 必须为 {sorted(allowed)}，"
-                    f"当前 {libration_point!r}"
-                )
+        libration_points: Sequence[int | None]
+        if allowed:
+            libration_points = request.libration_points or [
+                _FAMILY_DEFAULT_LIBRATION_POINT[selection]
+            ]
+            for libration_point in libration_points:
+                if libration_point not in allowed:
+                    raise ValueError(
+                        f"{selection} libration_point 必须为 {sorted(allowed)}，"
+                        f"当前 {libration_point!r}"
+                    )
+        else:
+            # 月心族（DPO）不绑定平动点：扫描点不带平动点维度
+            if request.libration_points:
+                raise ValueError(f"{selection} 不绑定平动点，libration_points 不得给出")
+            libration_points = [None]
         mode = _sweep_grid_mode(request, selection)
         for libration_point in libration_points:
             if mode == "jacobi":
                 for window in request.jacobi_windows or ():
                     points.append(
                         _SweepPlanPoint(
-                            family_request=FamilyGenerationRequest(
-                                orbit_type=selection,
-                                libration_point=libration_point,
+                            family_request=_sweep_family_request(
+                                selection,
+                                libration_point,
                                 n_orbits=request.n_orbits,
                             ),
                             libration_point=libration_point,
@@ -286,9 +305,9 @@ def _expand_sweep_points(request: CatalogSweepRequest) -> list[_SweepPlanPoint]:
                     for amplitude_out in request.amplitude_outs_km or ():
                         points.append(
                             _SweepPlanPoint(
-                                family_request=FamilyGenerationRequest(
-                                    orbit_type=selection,
-                                    libration_point=libration_point,
+                                family_request=_sweep_family_request(
+                                    selection,
+                                    libration_point,
                                     n_orbits=request.n_orbits,
                                     amplitude_in_km=amplitude_in,
                                     amplitude_out_km=amplitude_out,
@@ -311,9 +330,9 @@ def _expand_sweep_points(request: CatalogSweepRequest) -> list[_SweepPlanPoint]:
                 overrides: dict[str, Any] = {field_name: value}
                 points.append(
                     _SweepPlanPoint(
-                        family_request=FamilyGenerationRequest(
-                            orbit_type=selection,
-                            libration_point=libration_point,
+                        family_request=_sweep_family_request(
+                            selection,
+                            libration_point,
                             n_orbits=request.n_orbits,
                             **overrides,
                         ),
@@ -346,6 +365,12 @@ def _family_entry_kwargs(request: FamilyGenerationRequest) -> dict[str, Any]:
             "amplitude_out_km": request.amplitude_out_km,
             "phase_in": request.phase_in,
             "phase_out": request.phase_out,
+        }
+    if selection == "DPO":
+        return {
+            "min_amplitude_km": request.min_amplitude_km,
+            "max_amplitude_km": request.max_amplitude_km,
+            "continuation_direction": request.continuation_direction,
         }
     return {
         "min_amplitude_km": request.min_amplitude_km,
@@ -551,7 +576,7 @@ class Catalog:
         """轨道族生成（二档）。
 
         Pydantic 模型校验 → 按 orbit_type 分派到算法层族生成入口 →
-        结构化错误。十一族均已实现，成功返回统一容器
+        结构化错误。十二族均已实现，成功返回统一容器
         ``FamilyGenerationResponse``（兼容 ``OrbitFamily`` 读取接口）；
         Lissajous 是拟周期参数采样，族上显式标注
         ``periodicity=quasi-periodic``。软失败使用同一响应保留部分族。
@@ -628,6 +653,19 @@ class Catalog:
                     request.min_amplitude_km,
                     request.max_amplitude_km,
                     n_orbits=request.n_orbits,
+                )
+                response = _family_generation_payload(result)
+            elif sel == "DPO":
+                from e2m2e.algorithm.family import design_dpo_family
+
+                assert request.min_amplitude_km is not None
+                assert request.max_amplitude_km is not None
+                assert request.continuation_direction is not None
+                result = design_dpo_family(
+                    request.min_amplitude_km,
+                    request.max_amplitude_km,
+                    n_orbits=request.n_orbits,
+                    continuation_direction=request.continuation_direction,
                 )
                 response = _family_generation_payload(result)
             elif sel == "RO":
@@ -863,8 +901,9 @@ class Catalog:
         """参数空间扫描批量生成并入库（编排复用 ADR 0029 的 Rust 族生成）。
 
         网格 = 族 × 平动点 × 主参数维度（一维振幅/近月点高度、能量窗口、
-        LISSAJOUS 二维振幅，三选一）；部分参数点失败时已产出的记录
-        保留，失败原因逐点可查（ADR 0020 软失败语义）。
+        LISSAJOUS 二维振幅，三选一）；月心族 DPO 不带平动点维度。部分
+        参数点失败时已产出的记录保留，失败原因逐点可查（ADR 0020 软失败
+        语义）。
         """
         try:
             request = CatalogSweepRequest(**params)

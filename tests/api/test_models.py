@@ -600,6 +600,12 @@ class TestFamilyGenerationRequest:
         assert (dro.min_amplitude_km, dro.max_amplitude_km) == (2000.0, 60000.0)
         assert dro.sampling_mode == "natural-x0"
 
+        dpo = FamilyGenerationRequest(orbit_type="DPO")
+        assert dpo.libration_point is None
+        assert (dpo.min_amplitude_km, dpo.max_amplitude_km) == (2000.0, 27000.0)
+        assert dpo.continuation_direction == "decrease-x0"
+        assert dpo.sampling_mode == "natural-x0"
+
         ro = FamilyGenerationRequest(orbit_type="RO")
         assert ro.libration_point is None
         assert (ro.resonance_p, ro.resonance_q) == (3, 1)
@@ -632,6 +638,18 @@ class TestFamilyGenerationRequest:
         with pytest.raises(ValueError, match="不绑定平动点"):
             FamilyGenerationRequest.valid_ranges("DRO", libration_point=2)
         assert FamilyGenerationRequest.valid_options("DRO")["sampling_mode"] == ("natural-x0",)
+
+        # DPO 是月心族：族生成包络按主族单圈分支标定，与设计侧 27000 km
+        # 上限分开
+        dpo = FamilyGenerationRequest.valid_ranges("DPO")
+        assert "libration_point" not in dpo
+        assert dpo["min_amplitude_km"].format_interval() == "[1737.0, 27500.0]"
+        with pytest.raises(ValueError, match="不绑定平动点"):
+            FamilyGenerationRequest.valid_ranges("DPO", libration_point=2)
+        assert FamilyGenerationRequest.valid_options("DPO")["continuation_direction"] == (
+            "decrease-x0",
+            "increase-x0",
+        )
 
         # RO 是地心族：无平动点范围，振幅包络与单轨 RO 一致
         ro = FamilyGenerationRequest.valid_ranges("RO")
@@ -713,6 +731,22 @@ class TestFamilyGenerationRequest:
             )
         with pytest.raises(ValidationError, match="sampling_mode"):
             FamilyGenerationRequest(orbit_type="DRO", sampling_mode="grid")
+        with pytest.raises(ValidationError, match="不绑定平动点"):
+            FamilyGenerationRequest(orbit_type="DPO", libration_point=1)
+        with pytest.raises(ValidationError, match="不适用字段"):
+            FamilyGenerationRequest(orbit_type="DPO", north_south=1)
+        with pytest.raises(ValidationError, match="min_amplitude_km"):
+            FamilyGenerationRequest(orbit_type="DPO", min_amplitude_km=1700.0)
+        with pytest.raises(ValidationError, match="max_amplitude_km"):
+            FamilyGenerationRequest(orbit_type="DPO", max_amplitude_km=27500.1)
+        with pytest.raises(ValidationError, match="min_amplitude_km 必须小于"):
+            FamilyGenerationRequest(
+                orbit_type="DPO", min_amplitude_km=20000.0, max_amplitude_km=15000.0
+            )
+        with pytest.raises(ValidationError, match="sampling_mode"):
+            FamilyGenerationRequest(orbit_type="DPO", sampling_mode="grid")
+        with pytest.raises(ValidationError, match="continuation_direction"):
+            FamilyGenerationRequest(orbit_type="DPO", continuation_direction="sideways")
         with pytest.raises(ValidationError, match="不绑定平动点"):
             FamilyGenerationRequest(orbit_type="RO", libration_point=1)
         with pytest.raises(ValidationError, match="不适用字段"):

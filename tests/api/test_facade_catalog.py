@@ -772,9 +772,44 @@ class TestSweep:
             assert "amplitude_ins_km" not in dimensions
         with pytest.raises(ValueError, match="不支持的 orbit_type"):
             CatalogSweepRequest.supported_grid_dimensions("DRO")
+        # DPO 是月心族：只有一维振幅网格，无平动点维度（LIBRATION_POINT 由请求缺省）
+        assert CatalogSweepRequest.supported_grid_dimensions("DPO") == ("max_amplitudes_km",)
         # 新维度已由派生工具清单引用的请求模型携带（CLI/MCP 纯派生，ADR 0014）
         by_name = {tool.name: tool for tool in tool_inventory(Facade())}
         assert by_name["catalog_sweep"].request_model is CatalogSweepRequest
+
+    def test_sweep_dpo_generates_moon_centered_records(self):
+        facade = Facade()
+        response = facade.catalog.catalog_sweep(
+            orbit_types=["DPO"],
+            max_amplitudes_km=[15000.0],
+            n_orbits=1,
+        )
+
+        assert response.succeeded == 1
+        assert response.failed == 0
+        point = response.points[0]
+        assert point.orbit_type == "DPO"
+        assert point.libration_point is None
+        assert point.parameter_km == 15000.0
+        records = facade.catalog.catalog_query(orbit_family="dpo").records
+        assert len(records) == 1
+        assert records[0].family_id in set(response.family_ids)
+
+    def test_sweep_rejects_libration_points_for_dpo(self):
+        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
+            Facade().catalog.catalog_sweep(
+                orbit_types=["DPO"],
+                libration_points=[2],
+                max_amplitudes_km=[15000.0],
+            )
+
+    def test_sweep_rejects_jacobi_windows_for_dpo(self):
+        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
+            Facade().catalog.catalog_sweep(
+                orbit_types=["DPO"],
+                jacobi_windows=[[3.1, 3.2]],
+            )
 
     def test_sweep_requires_grid_for_family(self):
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):

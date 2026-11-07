@@ -383,6 +383,12 @@ class TestFacadeCallChains:
                 (5000.0, 20000.0),
             ),
             (
+                "DPO",
+                "design_dpo_family",
+                {"min_amplitude_km": 15000.0, "max_amplitude_km": 22000.0},
+                (15000.0, 22000.0),
+            ),
+            (
                 "RO",
                 "design_ro_family",
                 {
@@ -443,6 +449,8 @@ class TestFacadeCallChains:
                 continuation_direction="decrease-x0",
                 match_tolerance_km=50.0 if orbit_type == "HORSESHOE" else 20.0,
             )
+        elif orbit_type == "DPO":
+            expected_kwargs["continuation_direction"] = "decrease-x0"
         elif orbit_type in ("FIGURE_EIGHT", "RING"):
             expected_kwargs["continuation_direction"] = "increase-x0"
         assert isinstance(result, OrbitFamily)

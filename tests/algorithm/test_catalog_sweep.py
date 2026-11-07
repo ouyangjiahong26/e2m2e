@@ -98,6 +98,54 @@ class TestFamilySweep:
         assert outcomes[0].cause is FailureCause.INVALID_INPUT
 
 
+class TestDpoGrid:
+    def test_jacobi_window_without_libration_point_is_invalid_input(self):
+        outcomes = run_family_sweep(
+            [
+                FamilySweepPoint(
+                    orbit_type="DPO",
+                    libration_point=None,
+                    n_orbits=1,
+                    kwargs={
+                        "min_amplitude_km": 15000.0,
+                        "max_amplitude_km": 20000.0,
+                        "continuation_direction": "decrease-x0",
+                    },
+                    jacobi_window=(3.1, 3.2),
+                )
+            ]
+        )
+        assert outcomes[0].result is None
+        assert outcomes[0].status is ConvergenceState.FAILED
+        assert outcomes[0].cause is FailureCause.INVALID_INPUT
+
+    def test_dpo_point_generates_moon_centered_family(self):
+        outcomes = run_family_sweep(
+            [
+                FamilySweepPoint(
+                    orbit_type="DPO",
+                    libration_point=None,
+                    n_orbits=2,
+                    kwargs={
+                        "min_amplitude_km": 15000.0,
+                        "max_amplitude_km": 20000.0,
+                        "continuation_direction": "decrease-x0",
+                    },
+                )
+            ]
+        )
+
+        assert len(outcomes) == 1
+        outcome = outcomes[0]
+        assert outcome.status is ConvergenceState.CONVERGED, outcome.message
+        assert outcome.result is not None
+        assert outcome.result.family.family_type == "dpo"
+        assert 1 <= outcome.result.generated_members <= 2
+        for orbit in outcome.result.family.orbits:
+            assert "libration_point" not in orbit.parameters
+            assert 15000.0 <= orbit.parameters["amplitude_km"] <= 20000.0
+
+
 class TestLissajousGrid:
     def test_lissajous_grid_point_generates_quasi_periodic_family(self):
         outcomes = run_family_sweep(
