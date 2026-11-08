@@ -15,7 +15,10 @@ GDO 对单连接限速很紧（实测 8 至 36 KB/s），全量下载不可行�
 
 已知口径陷阱，脚本会在输出里复述。描述表的 ``v0`` 列逐行等于 ``r0`` 列，
 初速度只能取 HDF5 的 ``v`` 序列第 0 帧。停算码 ``ejection`` 出现 0 至 4
-五个取值而论文只列了四个标签，编码含义待确认。每条轨道在 HDF5 里占两个
+五个整数，论文只列四个标签与一个 ``near_moon`` 标志，实测 0 为稳定、2 为
+低于 GEO、4 与 1 为越出 2 LD、3 按预测近月点推定为月心遭遇、触发条件
+未确认，映射与样本轨道见
+``docs/plans/llnl-cislunar-dataset-index.md``。每条轨道在 HDF5 里占两个
 组，``<orb_id>`` 组放时间序列，``<orb_id>.0`` 组只放 ``vmin``、``vmax``
 与 ``r_vmin``、``r_vmax``，读的时候两个组都要取。
 
@@ -443,8 +446,8 @@ def report_csv(row: dict[str, str] | None, path: pathlib.Path, orb_id: int) -> N
     )
     print(f"  初始位置 r0（m）：{parse_vector(row['r0']).tolist()}")
     print("  提示：v0 列与 r0 列相同，是本数据集发布表的已知缺陷，初速度取 HDF5 的 v[0]。")
-    if ejection not in {"0", "2", "3", "4"}:
-        print("  提示：该停算码不在本次抽样见过的 0/2/3/4 之列，编码含义待确认。")
+    if ejection not in {"0", "1", "2", "3", "4"}:
+        print("  提示：停算码超出实测的 0 至 4，映射见 docs/plans/llnl-cislunar-dataset-index.md。")
 
 
 def report_h5_metadata(group: Any, companion: Any) -> dict[str, Any]:
