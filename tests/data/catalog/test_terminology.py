@@ -1,7 +1,7 @@
-"""术语清单数据层测试（ADR 0044）：42 标签表、图例结构与闭值集常量。
+"""术语清单数据层测试（ADR 0044）：43 标签表、图例结构与闭值集常量。
 
 标签表自 algorithm/orbit_taxonomy 迁来（决策 2），本文件锁定其结构
-完整性与三份闭值集常量的存在；跨层同步（ingest 映射像 = 族名闭值集）
+完整性与闭值集常量的存在；跨层同步（ingest 映射像 = 族名闭值集）
 在 tests/api/test_catalog_terminology.py 锁定。
 """
 
@@ -24,14 +24,14 @@ pytestmark = pytest.mark.data
 
 
 class TestTaxonomyTable:
-    def test_forty_two_unique_canonical_labels(self):
-        assert len(TAXONOMY) == 42
-        assert len(TAXONOMY_BY_CANONICAL) == 42
+    def test_forty_three_unique_canonical_labels(self):
+        assert len(TAXONOMY) == 43
+        assert len(TAXONOMY_BY_CANONICAL) == 43
 
     def test_category_composition(self):
         categories = [label.category for label in TAXONOMY]
         assert categories.count(TaxonomyCategory.LIBRATION_POINT) == 27
-        assert categories.count(TaxonomyCategory.MOON_CENTERED) == 4
+        assert categories.count(TaxonomyCategory.MOON_CENTERED) == 5
         assert categories.count(TaxonomyCategory.RESONANT) == 11
 
     def test_parse_roundtrip(self):

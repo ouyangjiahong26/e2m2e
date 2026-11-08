@@ -1,4 +1,4 @@
-"""orbit_taxonomy 标签词汇测试：42 标签全集、规范字符串、解析与图例。"""
+"""orbit_taxonomy 标签词汇测试：43 标签全集、规范字符串、解析与图例。"""
 
 from __future__ import annotations
 
@@ -47,6 +47,7 @@ EXPECTED_CANONICAL = (
     "dragonfly_southern",
     # 月球中心轨道
     "distant_retrograde",
+    "low_retrograde",
     "distant_prograde",
     "low_prograde_eastern",
     "low_prograde_western",
@@ -66,20 +67,20 @@ EXPECTED_CANONICAL = (
 
 
 def test_taxonomy_covers_issue_list_verbatim():
-    """42 标签与 issue 清单一一对应，顺序一致。"""
+    """43 标签与 issue 清单一一对应，顺序一致。"""
     assert [label.canonical for label in TAXONOMY] == list(EXPECTED_CANONICAL)
-    assert len(TAXONOMY) == 42
-    assert len(TAXONOMY_BY_CANONICAL) == 42
+    assert len(TAXONOMY) == 43
+    assert len(TAXONOMY_BY_CANONICAL) == 43
 
 
 def test_category_counts():
-    """三大类计数：平动点 27 / 月心 4 / 共振 11。"""
+    """三大类计数：平动点 27 / 月心 5 / 共振 11。"""
     counts = {category: 0 for category in TaxonomyCategory}
     for label in TAXONOMY:
         counts[label.category] += 1
     assert counts == {
         TaxonomyCategory.LIBRATION_POINT: 27,
-        TaxonomyCategory.MOON_CENTERED: 4,
+        TaxonomyCategory.MOON_CENTERED: 5,
         TaxonomyCategory.RESONANT: 11,
     }
 
@@ -123,7 +124,7 @@ def test_structured_fields():
 def test_legend_shape():
     """图例每个条目带七个结构化键，键集与 ADR 0042 一致。"""
     legend = label_legend()
-    assert len(legend) == 42
+    assert len(legend) == 43
     for entry in legend.values():
         assert set(entry) == {
             "category",

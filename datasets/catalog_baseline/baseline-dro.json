@@ -15,7 +15,8 @@
     "has_cr3bp": true,
     "has_ephemeris": false,
     "taxonomy_labels": [
-      "distant_retrograde"
+      "distant_retrograde",
+      "low_retrograde"
     ]
   },
   "status": "converged",
@@ -65,7 +66,7 @@
       "parameters": {
         "amplitude_km": 2052.2991743752677
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 1,
@@ -81,7 +82,7 @@
       "parameters": {
         "amplitude_km": 2172.43497529402
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 2,
@@ -97,7 +98,7 @@
       "parameters": {
         "amplitude_km": 2292.5725424469633
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 3,
@@ -113,7 +114,7 @@
       "parameters": {
         "amplitude_km": 3253.7591555169056
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 4,
@@ -129,7 +130,7 @@
       "parameters": {
         "amplitude_km": 3494.0873437317837
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 5,
@@ -145,7 +146,7 @@
       "parameters": {
         "amplitude_km": 3734.431813647434
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 6,
@@ -161,7 +162,7 @@
       "parameters": {
         "amplitude_km": 3974.7945739877596
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 7,
@@ -177,7 +178,7 @@
       "parameters": {
         "amplitude_km": 4215.17772860281
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 8,
@@ -193,7 +194,7 @@
       "parameters": {
         "amplitude_km": 4455.583472875093
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 9,
@@ -209,7 +210,7 @@
       "parameters": {
         "amplitude_km": 4936.471957220186
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 10,
@@ -225,7 +226,7 @@
       "parameters": {
         "amplitude_km": 5898.626151472615
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 11,
@@ -241,7 +242,7 @@
       "parameters": {
         "amplitude_km": 7825.060322026189
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 12,
@@ -257,7 +258,7 @@
       "parameters": {
         "amplitude_km": 8066.122478895534
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 13,
@@ -273,7 +274,7 @@
       "parameters": {
         "amplitude_km": 8548.454202802193
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 14,
@@ -289,7 +290,7 @@
       "parameters": {
         "amplitude_km": 9514.042958257725
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 15,
@@ -305,7 +306,7 @@
       "parameters": {
         "amplitude_km": 10481.05406223705
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 16,
@@ -321,7 +322,7 @@
       "parameters": {
         "amplitude_km": 11449.72239974983
       },
-      "taxonomy_label": "distant_retrograde"
+      "taxonomy_label": "low_retrograde"
     },
     {
       "index": 17,

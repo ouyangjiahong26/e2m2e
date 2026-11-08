@@ -1,9 +1,9 @@
 """轨道分类学分类器（orbit taxonomy classify）。
 
-42 标签词汇见 ``labels.py``；本模块实现“给一条 CR3BP 会合系周期轨迹
-推断族标签”的解析判据。词汇采自 STK 未发布 CODE 组件，**判据为
+43 标签词汇见 ``labels.py``；本模块实现“给一条轨迹推断周期族标签或
+轨道类别”的解析判据。词汇采自 STK 未发布 CODE 组件，**判据为
 e2m2e 自定**——无公开出处可抄，全部阈值与级联顺序的权威记录是
-ADR 0042，测试以随包 baseline 数据集为回归锚点。
+ADR 0042 与 ADR 0068，测试以随包 baseline 数据集为回归锚点。
 
 输入两种形态（ADR 0042 决策 2）：
 
@@ -18,8 +18,9 @@ ADR 0042，测试以随包 baseline 数据集为回归锚点。
 2. **月心分支**（平面或空间）：绕月净卷绕 ≈ ±2π、月心最大半径 ≤
    ρ_SOI = μ^(2/5)（Chebotarev 口径，Primer §5.4.2）、且月心顺逆可判
    （近月点 h_z 非退化）。SOI 展布闸把深近月 NRHO 端成员（绕月但展布
-   超 SOI）留给平动点分支。逆行 → distant_retrograde；顺行按 ρ_max 分
-   distant_prograde / low_prograde（东西 = 月心会合系近月点方向半平面，
+   超 SOI）留给平动点分支。逆行按 ρ_max 分 low_retrograde /
+   distant_retrograde；顺行分 distant_prograde / low_prograde（东西 =
+   月心会合系近月点方向半平面，
    +y 朝月球公转方向为东）。空间且 SOI 内但月心判据不可判（近月点
    h_z≈0，如极轨/近极地，或面内投影卷绕退化）的输入不进入任何平动点
    分支，显式 unclassified("moon_centered_indeterminate")；卷绕共线 L
@@ -46,6 +47,12 @@ ADR 0042，测试以随包 baseline 数据集为回归锚点。
    符号（``n < 0`` 为逆行），见 :class:`ResonanceDirection`。
 6. 其余 → unclassified("no_matching_label")。
 
+类别分支（ADR 0068 决策 2）：``frame="gcrs_km"`` 的输入不进入上述
+周期族级联，也不要求周期闭合。类别判据用密切根数，先比较全程最小
+月心距与最小地心距决定环月类或近地类，再按固定优先序判 ELFO、低月
+轨与远月轨，或高椭圆、低地与中地轨道。输入须随状态提供等长的月球
+GCRS 状态与时间序列；缺少任一项按非法输入失败。
+
 多标签：月心/L4/L5 命中且周期同时通约 → 追加 resonant 标签
 （primary 取月心/L4/L5 族）。月心/L4/L5 的辅助标签仍使用原
 ``T/T_moon`` 通约语义；绕质心主分支使用卷绕感知的惯性圈数比。设计侧族
@@ -62,12 +69,13 @@ from functools import lru_cache
 import numpy as np
 
 from ...data.catalog.terminology import (
+    ORBIT_CLASSES,
     TAXONOMY_BY_CANONICAL,
     Hemisphere,
     ResonanceDirection,
     TaxonomyLabel,
 )
-from ...data.constants import Datum
+from ...data.constants import SECONDS_PER_JULIAN_YEAR, Datum
 from ...status import ConvergenceState, FailureCause, ResultStatus
 from ..dynamics import CR3BP_Dynamics
 from ..dynamics.cr3bp_system import CR3BP_System
@@ -80,9 +88,39 @@ _WINDING_GATE = 1.5 * math.pi
 #: 月心分支的展布闸指数：ρ_max ≤ μ^(2/5)（Chebotarev SOI）。
 _SOI_EXPONENT = 0.4
 
-#: 顺行月心族的 low/distant 分界（无量纲 ≈12000 km）：仓库低月轨道
-#: 参数域（近月高度 ≤10000 km）上缘加月半径的量级。
-_LOW_PROGRADE_RHO_MAX = 0.031
+#: 月心族 low/distant 分界（无量纲 ≈11917 km，ADR 0068 决策 5）。
+#: 顺行与逆行共用同一阈值；低月轨类别也按该值折算公里。
+_LOW_MOON_RHO_MAX_DU = 0.031
+
+#: LEO 与 MEO 的远地点高度分界（km，ADR 0068 决策 2 的约定值）。
+_LEO_APOGEE_ALTITUDE_MAX_KM = 2000.0
+
+#: HEO 判据的偏心率门槛（Vallado 2013 常用口径）。ADR 0068 允许按
+#: 远地点高度或偏心率标定，本实现取偏心率，避免与 MEO 的高度分档
+#: 互相覆盖。
+_HEO_ECCENTRICITY_GATE = 0.25
+
+#: ELFO 判据的判据级门槛（ADR 0068 决策 2）。设计侧 3000 km 半长轴、
+#: 75° 倾角、200 km 近月点高度的成员实测 e≈0.354、i≈75°、rp≈1938 km，
+#: 一天弧段的 ω 长期漂移约 9°/年，十天弧段约 0.4°/年。
+_ELFO_ECCENTRICITY_MIN = 0.2
+_ELFO_INCLINATION_RANGE_DEG = (55.0, 125.0)
+_ELFO_PERILUNE_ALTITUDE_MAX_KM = 2000.0
+_ELFO_AOP_SECULAR_MAX_DEG_PER_YEAR = 30.0
+
+#: 月参考半径（km），与设计侧 ELFO 管线同源。
+_MOON_REFERENCE_RADIUS_KM = 1738.0
+
+#: 高度分档的浮点容差（km），只吸收同一物理边界的舍入噪声。
+_ALTITUDE_TOL_KM = 1e-6
+
+#: 分类器支持的输入帧。会合系无量纲是既有 CR3BP 口径；gcrs_km 为
+#: 地心惯性位置速度（km、km/s）。
+_FRAME_SYNODIC_ND = "synodic_barycentric_nd"
+_FRAME_GCRS_KM = "gcrs_km"
+_FRAMES = frozenset((_FRAME_SYNODIC_ND, _FRAME_GCRS_KM))
+
+_ORBIT_CLASSES = frozenset(ORBIT_CLASSES)
 
 #: L4/L5 长短周期分界：T/T_moon > 2 为长周期（baseline：spo≈1.05、lpo≈3.36）。
 _LONGPERIOD_T_RATIO = 2.0
@@ -159,6 +197,7 @@ class TaxonomyResult:
     message: str
     labels: tuple[TaxonomyLabel, ...] = ()
     unclassified_reason: str | None = None
+    orbit_class: str | None = None
     diagnostics: dict[str, float | int | str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -370,9 +409,10 @@ def _classify_features(f: _Features, mu: float) -> TaxonomyResult:
     if wind_moon and moon_local and f.moon_prograde is not None:
         labels: list[TaxonomyLabel] = []
         if f.moon_prograde is False:
-            labels.append(TAXONOMY_BY_CANONICAL["distant_retrograde"])
+            key = "low_retrograde" if f.rho_max <= _LOW_MOON_RHO_MAX_DU else "distant_retrograde"
+            labels.append(TAXONOMY_BY_CANONICAL[key])
         else:
-            if f.rho_max > _LOW_PROGRADE_RHO_MAX:
+            if f.rho_max > _LOW_MOON_RHO_MAX_DU:
                 labels.append(TAXONOMY_BY_CANONICAL["distant_prograde"])
             else:
                 east = 0.0 < f.perilune_azimuth < math.pi
@@ -494,6 +534,227 @@ def _collinear_family(f: _Features, point: int, spatial: bool) -> TaxonomyLabel 
     return None
 
 
+def _cart_to_elements(states: np.ndarray, mu: float) -> dict[str, np.ndarray]:
+    """批量笛卡尔状态 → 经典根数（km、km/s 口径）。
+
+    只算类别判据用到的量：半长轴、偏心率、倾角、近月点幅角与近心距。
+    非物理输入（零位置、零角动量）产生非有限值，由调用方按有效样本
+    过滤，不在此抛异常。
+    """
+    r = states[:, :3]
+    v = states[:, 3:]
+    r_norm = np.linalg.norm(r, axis=1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        h = np.cross(r, v)
+        h_norm = np.linalg.norm(h, axis=1)
+        energy = 0.5 * np.einsum("ij,ij->i", v, v) - mu / r_norm
+        a = np.full_like(r_norm, np.inf)
+        bound = np.abs(energy) > 1e-14
+        a[bound] = -mu / (2.0 * energy[bound])
+        e_vec = np.cross(v, h) / mu - r / r_norm[:, None]
+        e = np.linalg.norm(e_vec, axis=1)
+        i = np.degrees(np.arccos(np.clip(h[:, 2] / h_norm, -1.0, 1.0)))
+        n_vec = np.cross(np.array([0.0, 0.0, 1.0]), h)
+        n_norm = np.linalg.norm(n_vec, axis=1)
+        mask_n = n_norm >= 1e-12
+        mask_e = e >= 1e-14
+        aop = np.degrees(np.arctan2(e_vec[:, 1], e_vec[:, 0])) % 360.0
+        denom = np.where(mask_n & mask_e, n_norm * e, 1.0)
+        cos_aop = np.clip(np.einsum("ij,ij->i", n_vec, e_vec) / denom, -1.0, 1.0)
+        aop = np.where(mask_n & mask_e, np.degrees(np.arccos(cos_aop)), aop)
+        aop = np.where(mask_n & mask_e & (e_vec[:, 2] < 0.0), 360.0 - aop, aop)
+        rp = a * (1.0 - e)
+    return {"a": a, "e": e, "i": i, "aop": aop, "rp": rp}
+
+
+def _bound_element_mask(elements: dict[str, np.ndarray]) -> np.ndarray:
+    """椭圆根数有效样本：半长轴与偏心率有限、a>0 且 e<1。"""
+    return (
+        np.isfinite(elements["a"])
+        & np.isfinite(elements["e"])
+        & (elements["a"] > 0.0)
+        & (elements["e"] < 1.0)
+    )
+
+
+def _secular_aop_rate(aop: np.ndarray, times: np.ndarray) -> float | None:
+    """近月点幅角的线性长期漂移率（度/年）；样本少于 3 时返回 None。"""
+    if len(aop) < 3:
+        return None
+    unwrapped = np.unwrap(np.radians(aop))
+    centered = np.asarray(times, dtype=float) - float(times[0])
+    slope_per_sec = float(np.polyfit(centered, np.degrees(unwrapped), 1)[0])
+    return slope_per_sec * SECONDS_PER_JULIAN_YEAR
+
+
+def _category_result(
+    orbit_class: str,
+    diagnostics: dict[str, float | int | str],
+) -> TaxonomyResult:
+    if orbit_class not in _ORBIT_CLASSES:
+        raise ValueError(f"未知轨道类别：{orbit_class!r}")
+    return TaxonomyResult(
+        ConvergenceState.CONVERGED,
+        FailureCause.NONE,
+        "ok",
+        orbit_class=orbit_class,
+        diagnostics=diagnostics,
+    )
+
+
+def _unclassified_category(
+    reason: str,
+    diagnostics: dict[str, float | int | str],
+) -> TaxonomyResult:
+    return TaxonomyResult(
+        ConvergenceState.CONVERGED,
+        FailureCause.NONE,
+        "ok",
+        unclassified_reason=reason,
+        diagnostics=diagnostics,
+    )
+
+
+def _is_elfo(
+    eccentricity: float,
+    inclination_deg: float,
+    perilune_altitude_km: float,
+    secular_aop_rate_deg_per_year: float | None,
+) -> bool:
+    """ELFO 判据（ADR 0068 决策 2 的判据级标定）。"""
+    if eccentricity < _ELFO_ECCENTRICITY_MIN:
+        return False
+    if not (_ELFO_INCLINATION_RANGE_DEG[0] <= inclination_deg <= _ELFO_INCLINATION_RANGE_DEG[1]):
+        return False
+    if perilune_altitude_km > _ELFO_PERILUNE_ALTITUDE_MAX_KM + _ALTITUDE_TOL_KM:
+        return False
+    if secular_aop_rate_deg_per_year is None:
+        return False
+    return abs(secular_aop_rate_deg_per_year) <= _ELFO_AOP_SECULAR_MAX_DEG_PER_YEAR
+
+
+def _classify_earth_category(
+    states: np.ndarray,
+    diagnostics: dict[str, float | int | str],
+) -> TaxonomyResult:
+    """近地类：HEO 按偏心率优先，其后按远地点高度分 LEO 与 MEO。"""
+    elements = _cart_to_elements(states, Datum.DE421.earth_gm)
+    valid = _bound_element_mask(elements)
+    if not valid.any():
+        return _unclassified_category("no_matching_class", diagnostics)
+    eccentricity = float(np.mean(elements["e"][valid]))
+    semi_major_axis = float(np.mean(elements["a"][valid]))
+    apogee_altitude = semi_major_axis * (1.0 + eccentricity) - Datum.WGS84.earth_radius_km
+    diagnostics.update(
+        {
+            "mean_eccentricity": eccentricity,
+            "mean_apogee_altitude_km": apogee_altitude,
+        }
+    )
+    if eccentricity >= _HEO_ECCENTRICITY_GATE:
+        return _category_result("highly_elliptical_orbit", diagnostics)
+    if apogee_altitude <= _LEO_APOGEE_ALTITUDE_MAX_KM + _ALTITUDE_TOL_KM:
+        return _category_result("low_earth_orbit", diagnostics)
+    return _category_result("medium_earth_orbit", diagnostics)
+
+
+def _classify_lunar_category(
+    states: np.ndarray,
+    times: np.ndarray,
+    moon_states: np.ndarray,
+    diagnostics: dict[str, float | int | str],
+) -> TaxonomyResult:
+    """环月类：先判 ELFO，未命中再按全程最大月心距分低月轨与远月轨。"""
+    relative = states - moon_states
+    elements = _cart_to_elements(relative, Datum.DE421.moon_gm)
+    valid = _bound_element_mask(elements)
+    if not valid.any():
+        return _unclassified_category("no_matching_class", diagnostics)
+    eccentricity = float(np.mean(elements["e"][valid]))
+    inclination = float(np.mean(elements["i"][valid]))
+    perilune_altitude = float(np.mean(elements["rp"][valid])) - _MOON_REFERENCE_RADIUS_KM
+    secular_aop = _secular_aop_rate(elements["aop"][valid], times[valid])
+    diagnostics.update(
+        {
+            "mean_eccentricity": eccentricity,
+            "mean_inclination_deg": inclination,
+            "mean_perilune_altitude_km": perilune_altitude,
+        }
+    )
+    if secular_aop is not None:
+        diagnostics["secular_aop_rate_deg_per_year"] = secular_aop
+    if _is_elfo(eccentricity, inclination, perilune_altitude, secular_aop):
+        return _category_result("elliptical_lunar_frozen_orbit", diagnostics)
+    low_lunar_limit_km = _LOW_MOON_RHO_MAX_DU * Datum.DE421.char_length_km
+    if float(diagnostics["max_moon_distance_km"]) <= low_lunar_limit_km:
+        return _category_result("low_lunar_orbit", diagnostics)
+    return _category_result("distant_lunar_orbit", diagnostics)
+
+
+def _classify_gcrs(
+    states: np.ndarray,
+    times: np.ndarray | None,
+    moon_states: np.ndarray | None,
+) -> TaxonomyResult:
+    """``gcrs_km`` 输入的类别分支（ADR 0068 决策 2）。
+
+    类别判定不进入周期族级联，也不要求首末闭合；输入须至少两个状态，
+    并随状态提供等长的月球 GCRS 状态与秒时间序列。
+    """
+    n = states.shape[0]
+    if n < 2:
+        return TaxonomyResult(
+            ConvergenceState.FAILED,
+            FailureCause.INVALID_INPUT,
+            "gcrs_km 输入至少需要两个状态",
+        )
+    if times is None:
+        return TaxonomyResult(
+            ConvergenceState.FAILED,
+            FailureCause.INVALID_INPUT,
+            "gcrs_km 输入必须提供时间序列",
+        )
+    time_array = np.asarray(times, dtype=float)
+    if time_array.shape != (n,) or not np.all(np.isfinite(time_array)):
+        return TaxonomyResult(
+            ConvergenceState.FAILED,
+            FailureCause.INVALID_INPUT,
+            "gcrs_km 时间序列须为与 states 等长的有限值",
+        )
+    if np.any(np.diff(time_array) <= 0.0):
+        return TaxonomyResult(
+            ConvergenceState.FAILED,
+            FailureCause.INVALID_INPUT,
+            "gcrs_km 时间序列须严格递增",
+        )
+    if moon_states is None:
+        return TaxonomyResult(
+            ConvergenceState.FAILED,
+            FailureCause.INVALID_INPUT,
+            "gcrs_km 输入必须提供月球 GCRS 状态",
+        )
+    moon = np.asarray(moon_states, dtype=float)
+    if moon.shape != states.shape or not np.all(np.isfinite(moon)):
+        return TaxonomyResult(
+            ConvergenceState.FAILED,
+            FailureCause.INVALID_INPUT,
+            "月球状态须为与 states 等形的有限值",
+        )
+
+    earth_distance = np.linalg.norm(states[:, :3], axis=1)
+    moon_distance = np.linalg.norm(states[:, :3] - moon[:, :3], axis=1)
+    diagnostics: dict[str, float | int | str] = {
+        "frame": _FRAME_GCRS_KM,
+        "n_states": n,
+        "min_earth_distance_km": float(np.min(earth_distance)),
+        "min_moon_distance_km": float(np.min(moon_distance)),
+        "max_moon_distance_km": float(np.max(moon_distance)),
+    }
+    if float(np.min(moon_distance)) < float(np.min(earth_distance)):
+        return _classify_lunar_category(states, time_array, moon, diagnostics)
+    return _classify_earth_category(states, diagnostics)
+
+
 def classify_orbit(
     states: np.ndarray,
     times: np.ndarray | None = None,
@@ -501,23 +762,35 @@ def classify_orbit(
     period: float | None = None,
     mu: float | None = None,
     periodicity: str = "periodic",
+    frame: str = _FRAME_SYNODIC_ND,
+    moon_states: np.ndarray | None = None,
 ) -> TaxonomyResult:
-    """对一条 CR3BP 会合系周期轨迹做轨道分类学判定。
+    """对一条轨迹做轨道分类学判定或轨道类别判定。
 
     Args:
-        states: 状态序列 (n, 6)（无量纲会合系）。n=1 为最小形态（须给
-            ``period``，内部传播一个周期）；n≥2 按输入原样消费，须覆盖
-            一个周期且首末闭合。
-        times: 时间序列（无量纲），``period`` 缺省时取首末跨度并校验闭合。
-        period: 周期（无量纲）。
-        mu: CR3BP 质量比；缺省取 DE421 地月值。
-        periodicity: 族元数据的周期性标注；非 periodic 取值（如
-            quasi-periodic）直接判 unclassified。
+        states: 状态序列 (n, 6)。``frame="synodic_barycentric_nd"`` 时为
+            无量纲会合系，n=1 是最小形态（须给 ``period``，内部传播一个
+            周期），n≥2 按输入原样消费。``frame="gcrs_km"`` 时为地心惯性
+            位置速度（km、km/s），n≥2，不要求周期闭合。
+        times: ``synodic_barycentric_nd`` 为无量纲时间序列；``gcrs_km``
+            为秒，须严格递增且与 states 等长。
+        period: 会合系周期（无量纲），仅 synodic 口径使用。
+        mu: CR3BP 质量比；缺省取 DE421 地月值，仅 synodic 口径使用。
+        periodicity: 族元数据的周期性标注，仅 synodic 口径使用。
+        frame: 输入帧，取 ``synodic_barycentric_nd`` 或 ``gcrs_km``。
+        moon_states: 月球 GCRS 状态序列 (n, 6)，仅 ``gcrs_km`` 使用且必填。
 
     Returns:
-        :class:`TaxonomyResult`；unclassified 是合法输出（labels 空 +
-        原因），非法输入/最小形态传播失败为 FAILED 状态。
+        :class:`TaxonomyResult`；unclassified 是合法输出（labels 空或
+        ``orbit_class`` 空 + 原因），非法输入/最小形态传播失败为 FAILED
+        状态。
     """
+    if frame not in _FRAMES:
+        return TaxonomyResult(
+            ConvergenceState.FAILED,
+            FailureCause.INVALID_INPUT,
+            f"不支持的 frame={frame!r}，取值为 {sorted(_FRAMES)}",
+        )
     array = np.asarray(states, dtype=float)
     if array.ndim != 2 or array.shape[1] != 6 or array.shape[0] == 0:
         return TaxonomyResult(
@@ -529,6 +802,8 @@ def classify_orbit(
         return TaxonomyResult(
             ConvergenceState.FAILED, FailureCause.INVALID_INPUT, "states 含非有限值"
         )
+    if frame == _FRAME_GCRS_KM:
+        return _classify_gcrs(array, times, moon_states)
     if periodicity != "periodic":
         return TaxonomyResult(
             ConvergenceState.CONVERGED,
