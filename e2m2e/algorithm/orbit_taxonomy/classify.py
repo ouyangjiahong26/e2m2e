@@ -1,9 +1,10 @@
 """轨道分类学分类器（orbit taxonomy classify）。
 
-43 标签词汇见 ``labels.py``；本模块实现“给一条轨迹推断周期族标签或
-轨道类别”的解析判据。词汇采自 STK 未发布 CODE 组件，**判据为
-e2m2e 自定**——无公开出处可抄，全部阈值与级联顺序的权威记录是
-ADR 0042 与 ADR 0068，测试以随包 baseline 数据集为回归锚点。
+43 标签词汇见 ``e2m2e.data.catalog.terminology``（ADR 0044 迁入数据层）；
+本模块实现“给一条轨迹推断周期族标签或轨道类别”的解析判据。词汇采自
+STK 未发布 CODE 组件，**判据为 e2m2e 自定**——无公开出处可抄，全部
+阈值与级联顺序的权威记录是 ADR 0042 与 ADR 0068，测试以随包 baseline
+数据集为回归锚点。
 
 输入两种形态（ADR 0042 决策 2）：
 
@@ -76,10 +77,11 @@ from ...data.catalog.terminology import (
     ResonanceDirection,
     TaxonomyLabel,
 )
-from ...data.constants import MOON, SECONDS_PER_JULIAN_YEAR, Datum
+from ...data.constants import MOON, Datum
 from ...status import ConvergenceState, FailureCause, ResultStatus
 from ..dynamics import CR3BP_Dynamics
 from ..dynamics.cr3bp_system import CR3BP_System
+from ..elements import cartesian_to_elements, secular_rate_deg_per_year
 
 __all__ = ["TaxonomyResult", "classify_orbit"]
 
@@ -536,39 +538,6 @@ def _collinear_family(f: _Features, point: int, spatial: bool) -> TaxonomyLabel 
     return None
 
 
-def _cart_to_elements(states: np.ndarray, mu: float) -> dict[str, np.ndarray]:
-    """批量笛卡尔状态 → 经典根数（km、km/s 口径）。
-
-    只算类别判据用到的量：半长轴、偏心率、倾角、近月点幅角与近心距。
-    非物理输入（零位置、零角动量）产生非有限值，由调用方按有效样本
-    过滤，不在此抛异常。
-    """
-    r = states[:, :3]
-    v = states[:, 3:]
-    r_norm = np.linalg.norm(r, axis=1)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        h = np.cross(r, v)
-        h_norm = np.linalg.norm(h, axis=1)
-        energy = 0.5 * np.einsum("ij,ij->i", v, v) - mu / r_norm
-        a = np.full_like(r_norm, np.inf)
-        bound = np.abs(energy) > 1e-14
-        a[bound] = -mu / (2.0 * energy[bound])
-        e_vec = np.cross(v, h) / mu - r / r_norm[:, None]
-        e = np.linalg.norm(e_vec, axis=1)
-        i = np.degrees(np.arccos(np.clip(h[:, 2] / h_norm, -1.0, 1.0)))
-        n_vec = np.cross(np.array([0.0, 0.0, 1.0]), h)
-        n_norm = np.linalg.norm(n_vec, axis=1)
-        mask_n = n_norm >= 1e-12
-        mask_e = e >= 1e-14
-        aop = np.degrees(np.arctan2(e_vec[:, 1], e_vec[:, 0])) % 360.0
-        denom = np.where(mask_n & mask_e, n_norm * e, 1.0)
-        cos_aop = np.clip(np.einsum("ij,ij->i", n_vec, e_vec) / denom, -1.0, 1.0)
-        aop = np.where(mask_n & mask_e, np.degrees(np.arccos(cos_aop)), aop)
-        aop = np.where(mask_n & mask_e & (e_vec[:, 2] < 0.0), 360.0 - aop, aop)
-        rp = a * (1.0 - e)
-    return {"a": a, "e": e, "i": i, "aop": aop, "rp": rp}
-
-
 def _bound_element_mask(elements: dict[str, np.ndarray]) -> np.ndarray:
     """椭圆根数有效样本：半长轴与偏心率有限、a>0 且 e<1。"""
     return (
@@ -577,16 +546,6 @@ def _bound_element_mask(elements: dict[str, np.ndarray]) -> np.ndarray:
         & (elements["a"] > 0.0)
         & (elements["e"] < 1.0)
     )
-
-
-def _secular_aop_rate(aop: np.ndarray, times: np.ndarray) -> float | None:
-    """近月点幅角的线性长期漂移率（度/年）；样本少于 3 时返回 None。"""
-    if len(aop) < 3:
-        return None
-    unwrapped = np.unwrap(np.radians(aop))
-    centered = np.asarray(times, dtype=float) - float(times[0])
-    slope_per_sec = float(np.polyfit(centered, np.degrees(unwrapped), 1)[0])
-    return slope_per_sec * SECONDS_PER_JULIAN_YEAR
 
 
 def _category_result(
@@ -640,7 +599,7 @@ def _classify_earth_category(
     diagnostics: dict[str, float | int | str],
 ) -> TaxonomyResult:
     """近地类：HEO 按偏心率优先，其后按远地点高度分 LEO 与 MEO。"""
-    elements = _cart_to_elements(states, Datum.DE421.earth_gm)
+    elements = cartesian_to_elements(states, Datum.DE421.earth_gm)
     valid = _bound_element_mask(elements)
     if not valid.any():
         return _unclassified_category("no_matching_class", diagnostics)
@@ -668,14 +627,14 @@ def _classify_lunar_category(
 ) -> TaxonomyResult:
     """环月类：先判 ELFO，未命中再按全程最大月心距分低月轨与远月轨。"""
     relative = states - moon_states
-    elements = _cart_to_elements(relative, Datum.DE421.moon_gm)
+    elements = cartesian_to_elements(relative, Datum.DE421.moon_gm)
     valid = _bound_element_mask(elements)
     if not valid.any():
         return _unclassified_category("no_matching_class", diagnostics)
     eccentricity = float(np.mean(elements["e"][valid]))
     inclination = float(np.mean(elements["i"][valid]))
     perilune_altitude = float(np.mean(elements["rp"][valid])) - _MOON_REFERENCE_RADIUS_KM
-    secular_aop = _secular_aop_rate(elements["aop"][valid], times[valid])
+    secular_aop = secular_rate_deg_per_year(elements["aop"][valid], times[valid])
     diagnostics.update(
         {
             "mean_eccentricity": eccentricity,

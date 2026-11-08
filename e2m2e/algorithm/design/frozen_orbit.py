@@ -6,6 +6,9 @@
    管线不走这条路（初值来自轨道族生成器），ELFO 管线从六根数构造初值。
 2. 月心惯性系根数提取与漂移统计（``_extract_moon_centric_elements`` /
    ``_compute_drift``）——传播在地心系进行，冻结特性看的是月心根数。
+
+批量根数换算与长期漂移拟合的单一实现在 ``e2m2e.algorithm.elements``，
+本模块只保留 ELFO 语义的包装（近月点幅角漂移、首末差统计）。
 """
 
 from __future__ import annotations
@@ -14,7 +17,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from ...data.constants import SECONDS_PER_JULIAN_YEAR
+from ..elements import cartesian_to_elements, secular_rate_deg_per_year
 
 if TYPE_CHECKING:
     from ...data.kernels.manager import SPICEManager
@@ -142,54 +145,13 @@ def _cart2oe(state: np.ndarray, mu: float) -> dict[str, float]:
 
 
 def _cart2oe_batch(rel: np.ndarray, mu: float) -> dict[str, np.ndarray]:
-    """``(n, 6)`` 相对状态 → 经典根数序列（向量化，逐点语义对齐 :func:`_cart2oe`）。
+    """``(n, 6)`` 相对状态 → 经典根数序列（委托共享实现）。
 
-    Args:
-        rel: ``(n, 6)`` 数组 ``[x, y, z, vx, vy, vz]``（中心天体惯性系）。
-        mu: 中心天体引力参数（km³/s²）。
-
-    Returns:
-        各键 → ``(n,)`` 数组的字典，键同 :func:`_cart2oe`。
+    实现随 ADR 0068 类别分支收敛到 ``e2m2e.algorithm.elements``，本函数
+    保留 ELFO 管线与既有测试的导入名。语义见
+    :func:`e2m2e.algorithm.elements.cartesian_to_elements`。
     """
-    rel = np.asarray(rel, dtype=float)
-    n = rel.shape[0]
-    r = rel[:, :3]
-    v = rel[:, 3:]
-    r_norm = np.linalg.norm(r, axis=1)
-
-    h = np.cross(r, v)
-    h_norm = np.linalg.norm(h, axis=1)
-
-    energy = np.einsum("ij,ij->i", v, v) / 2.0 - mu / r_norm
-    a = np.where(np.abs(energy) > 1e-14, -mu / (2.0 * energy), np.inf)
-
-    e_vec = np.cross(v, h) / mu - r / r_norm[:, None]
-    e = np.linalg.norm(e_vec, axis=1)
-
-    inc = np.degrees(np.arccos(np.clip(h[:, 2] / h_norm, -1.0, 1.0)))
-
-    # 升交点矢量与保护除法（n_norm≈0 时分母换 1，分支掩码另行归零）
-    n_vec = np.cross(np.array([0.0, 0.0, 1.0]), h)
-    n_norm = np.linalg.norm(n_vec, axis=1)
-    mask_n = n_norm >= 1e-12
-    mask_e = e >= 1e-14
-
-    raan = np.zeros(n)
-    cos_raan = np.clip(n_vec[:, 0] / np.where(mask_n, n_norm, 1.0), -1.0, 1.0)
-    raan = np.where(mask_n, np.degrees(np.arccos(cos_raan)), 0.0)
-    raan = np.where(mask_n & (n_vec[:, 1] < 0), 360.0 - raan, raan)
-
-    # aop 三分支对齐 _cart2oe：n_norm<1e-12 用 arctan2（与 e 无关），
-    # 否则 e<1e-14 归零，其余走 arccos(dot/(n_norm·e)) 并处理 e_vec[2]<0。
-    aop = np.zeros(n)
-    aop_no_n = np.degrees(np.arctan2(e_vec[:, 1], e_vec[:, 0])) % 360.0
-    aop = np.where(~mask_n, aop_no_n, aop)
-    denom = np.where(mask_n & mask_e, n_norm * e, 1.0)
-    cos_aop = np.clip(np.einsum("ij,ij->i", n_vec, e_vec) / denom, -1.0, 1.0)
-    aop = np.where(mask_n & mask_e, np.degrees(np.arccos(cos_aop)), aop)
-    aop = np.where(mask_n & mask_e & (e_vec[:, 2] < 0), 360.0 - aop, aop)
-
-    return {"a": a, "e": e, "i": inc, "raan": raan, "aop": aop, "rp": a * (1.0 - e)}
+    return cartesian_to_elements(rel, mu)
 
 
 def _extract_moon_centric_elements(
@@ -257,21 +219,16 @@ def _compute_drift(
     drift_e = float(elements["e"][-1] - elements["e"][0])
     drift_rp = float(elements["rp"][-1] - elements["rp"][0])
 
-    # secular 率：对 ω 做 unwrap + 线性拟合，斜率（每点度数）转年率
+    # secular 率：对 ω 做 unwrap + 线性拟合，斜率转年率。等间距网格用
+    # 步长重建采样时间，与旧的逐点斜率换算等价；显式 times 直接进拟合。
     secular_rate = None
     n_pts = len(aop)
     if n_pts >= 3:
-        aop_unwrap = np.unwrap(np.radians(aop))
-        x = np.arange(n_pts, dtype=float)
-        slope_per_point = float(np.polyfit(x, np.degrees(aop_unwrap), 1)[0])
         if output_step_sec is not None and output_step_sec > 0:
-            points_per_year = SECONDS_PER_JULIAN_YEAR / output_step_sec
-            secular_rate = slope_per_point * points_per_year
-        elif times is not None and n_pts >= 2:
-            total_sec = float(times[-1] - times[0])
-            if total_sec > 0:
-                slope_per_sec = slope_per_point * (n_pts - 1) / total_sec
-                secular_rate = slope_per_sec * SECONDS_PER_JULIAN_YEAR
+            sample_times = np.arange(n_pts, dtype=float) * float(output_step_sec)
+            secular_rate = secular_rate_deg_per_year(aop, sample_times)
+        elif times is not None:
+            secular_rate = secular_rate_deg_per_year(aop, times)
 
     return {
         "drift_e": drift_e,
