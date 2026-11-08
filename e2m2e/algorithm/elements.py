@@ -29,8 +29,10 @@ def cartesian_to_elements(states: np.ndarray, mu: float) -> dict[str, np.ndarray
 
     Returns:
         各键 → ``(n,)`` 数组的字典：``a``（km）、``e``、``i``（度）、
-        ``raan``（度）、``aop``（度）、``rp``（km）。近心/远心点退化的
-        分支按 0 填充，与单点换算的三分支语义一致。
+        ``raan``（度）、``aop``（度）、``rp``（km）。``raan`` 与 ``aop``
+        的退化分支（升交点矢量或偏心率近零）按 0 或 ``arctan2`` 分支
+        填充，与单点换算的三分支语义一致；非物理样本的 ``a`` 与 ``rp``
+        可为 inf 或 NaN，由调用方按各自判据过滤。
     """
     rel = np.asarray(states, dtype=float)
     n = rel.shape[0]
