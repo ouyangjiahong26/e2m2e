@@ -6,7 +6,7 @@
 """
 
 from ...solver.differential_correction import CorrectionConfig
-from .axial import axial_fixed_vz0
+from .fixed_vz0 import axial_fixed_vz0, vertical_fixed_vz0
 from .halo import halo_fixed_x0, halo_fixed_z0
 from .lpo import lpo_fixed_x0
 from .spo import spo_fixed_x0
@@ -23,6 +23,7 @@ from .symmetric_3d import (
 
 __all__ = [
     "axial_fixed_vz0",
+    "vertical_fixed_vz0",
     "CorrectionConfig",
     "lpo_fixed_x0",
     "spo_fixed_x0",

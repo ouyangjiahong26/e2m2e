@@ -40,6 +40,7 @@ _FAMILY_LIBRATION_POINT_RANGES: Mapping[str, tuple[int, ...]] = MappingProxyType
         "NRHO": (1, 2),
         "AXIAL": (1, 2),
         "LYAPUNOV": (1, 2, 3),
+        "VERTICAL": (1, 2),
         "LISSAJOUS": (1, 2, 3),
         "SPO": (4, 5),
         "LPO": (4, 5),
@@ -82,6 +83,7 @@ _FAMILY_DEFAULT_LIBRATION_POINT: Mapping[str, int] = MappingProxyType(
         "NRHO": 2,
         "AXIAL": 2,
         "LYAPUNOV": 2,
+        "VERTICAL": 2,
         "LISSAJOUS": 2,
         "SPO": 4,
         "LPO": 4,
@@ -114,6 +116,12 @@ _HALO_FIXED_Z0_LIMIT_KM: Mapping[int, float] = MappingProxyType(
 #: Halo 族振幅上限默认值（km），按平动点取安全上界内的标定值。
 _HALO_DEFAULT_MAX_AMPLITUDE_KM: Mapping[int, float] = MappingProxyType({1: 25000.0, 2: 30000.0})
 
+#: Vertical 族振幅包络（km），按平动点。族参数 |vz0| 增长时面外振幅单调
+#: 增到折叠点后折返（L2 折叠点约 98 000 km，L1 在 80 000 km 处族行走
+#: 不可达），包络取 60 000 km 的保守截断；该段内 z=0 面穿越仍由法向
+#: 速度主导，分类器稳定给出 vertical_l*（标定见 ADR 0042 修订）。
+_VERTICAL_AMPLITUDE_ENVELOPE_KM: Mapping[int, float] = MappingProxyType({1: 60000.0, 2: 60000.0})
+
 _FAMILY_COMMON_FIELDS = frozenset({"orbit_type", "libration_point", "n_orbits"})
 _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
     {
@@ -135,6 +143,7 @@ _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "sampling_mode",
             }
         ),
+        "VERTICAL": frozenset({"max_amplitude_km", "continuation_direction", "sampling_mode"}),
         "LISSAJOUS": frozenset(
             {
                 "amplitude_in_km",
@@ -231,6 +240,12 @@ _FAMILY_OPTION_VALUES: Mapping[str, Mapping[str, tuple[str, ...]]] = MappingProx
                 "sampling_mode": ("natural-amplitude",),
             }
         ),
+        "VERTICAL": MappingProxyType(
+            {
+                "continuation_direction": ("increase-amplitude",),
+                "sampling_mode": ("fixed-vz0",),
+            }
+        ),
         "LISSAJOUS": MappingProxyType({"sampling_mode": ("linear-amplitudes",)}),
         "SPO": MappingProxyType(
             {
@@ -284,17 +299,17 @@ class FamilyGenerationRequest(_ApiModel):
 
     公开参数用平动点统一术语（``libration_point``，1=L1 … 5=L5），由
     Facade 映射到各族算法参数。按 ``orbit_type`` 分派校验取值域
-    （与 ``DesignOrbitRequest`` 同构）：共线族中 Halo/NRHO/Axial 仅 L1/L2，
+    （与 ``DesignOrbitRequest`` 同构）：共线族中 Halo/NRHO/Axial/Vertical 仅 L1/L2，
     Lyapunov 支持 L1/L2/L3，Lissajous 支持 L1/L2/L3，三角族（SPO/LPO/Horseshoe）仅
     L4/L5，DRO 与 DPO 是月心族、RO 是地心族，均不绑定平动点（请求不得携带
     ``libration_point``）。周期倍化两族（FIGURE_EIGHT/RING）仅 L2，族参数
-    是成员最大 x 垂直 y=0 穿越点的 x 坐标。十三族均已实现：周期族返回
+    是成员最大 x 垂直 y=0 穿越点的 x 坐标。十四族均已实现：周期族返回
     严格周期成员，Lissajous 返回拟周期有界轨迹的参数采样（族上显式标注
     quasi-periodic）。
 
     按族适用的字段：
 
-    - HALO/AXIAL：``max_amplitude_km`` （带符号，区分北/南或上/下族）
+    - HALO/AXIAL/VERTICAL：``max_amplitude_km`` （带符号，区分北/南或上/下族）
     - LYAPUNOV：振幅上下限（一个周期内 ``max|y|``，km）与
       ``continuation_direction``（increase-amplitude 或 decrease-amplitude）
     - NRHO：``north_south``、``perilune_height_max_km``、``continuation_direction``
@@ -312,7 +327,7 @@ class FamilyGenerationRequest(_ApiModel):
     """
 
     orbit_type: str = Field(
-        description="HALO/NRHO/AXIAL/LYAPUNOV/LISSAJOUS/SPO/LPO/HORSESHOE/DRO/DPO/RO/"
+        description="HALO/NRHO/AXIAL/LYAPUNOV/VERTICAL/LISSAJOUS/SPO/LPO/HORSESHOE/DRO/DPO/RO/"
         "FIGURE_EIGHT/RING"
     )
     libration_point: int | None = Field(
@@ -323,7 +338,7 @@ class FamilyGenerationRequest(_ApiModel):
     )
     max_amplitude_km: float | None = Field(
         default=None,
-        description="族振幅上限（km）；HALO/AXIAL 带符号区分北/南（上/下）族，"
+        description="族振幅上限（km）；HALO/AXIAL/VERTICAL 带符号区分北/南（上/下）族，"
         "SPO/LPO/HORSESHOE 为正值（距 L4/L5 径向距离 min/max 均值），"
         "DRO/DPO 为距月心距离 min/max 均值，LYAPUNOV 为一个周期内 max|y|",
     )
@@ -374,8 +389,8 @@ class FamilyGenerationRequest(_ApiModel):
     )
     continuation_direction: str | None = Field(
         default=None,
-        description="延拓方向：NRHO=toward-moon、AXIAL/LYAPUNOV=increase-amplitude"
-        "（LYAPUNOV 另有 decrease-amplitude，两值只决定先收集哪一侧，"
+        description="延拓方向：NRHO=toward-moon、AXIAL/VERTICAL=increase-amplitude、"
+        "LYAPUNOV=increase-amplitude 或 decrease-amplitude（两值只决定先收集哪一侧，"
         "成员集合与族序相同）、"
         "SPO/LPO/HORSESHOE/DPO/FIGURE_EIGHT/RING=decrease-x0 或 increase-x0",
     )
@@ -436,6 +451,10 @@ class FamilyGenerationRequest(_ApiModel):
             amplitude_range = NumericRange(*_LYAPUNOV_FAMILY_AMPLITUDE_ENVELOPE_KM[point])
             ranges["min_amplitude_km"] = amplitude_range
             ranges["max_amplitude_km"] = amplitude_range
+        elif selection == "VERTICAL":
+            assert point is not None  # VERTICAL 必绑定平动点
+            limit = _VERTICAL_AMPLITUDE_ENVELOPE_KM[point]
+            ranges["max_amplitude_km"] = NumericRange(-limit, limit, excluded_values=(0.0,))
         elif selection == "LISSAJOUS":
             # 与 DesignOrbitRequest 的 Lissajous 振幅包络一致
             amp_range = (
@@ -583,6 +602,11 @@ class FamilyGenerationRequest(_ApiModel):
                 self.min_amplitude_km = default_min
             if self.max_amplitude_km is None:
                 self.max_amplitude_km = default_max
+        elif sel == "VERTICAL":
+            if self.max_amplitude_km is None:
+                self.max_amplitude_km = 20000.0
+            if self.max_amplitude_km == 0:
+                raise ValueError("max_amplitude_km 不能为 0")
         elif sel == "LISSAJOUS":
             if self.amplitude_in_km is None:
                 self.amplitude_in_km = 2500.0

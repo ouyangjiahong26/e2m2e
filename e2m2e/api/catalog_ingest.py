@@ -54,7 +54,7 @@ __all__ = [
 _LOGGER = logging.getLogger(__name__)
 
 #: design_orbit 的 orbit_type → (orbit_family, libration_point)。
-#: HALO/NRHO/LISSAJOUS/AXIAL 的平动点取请求的 collinear_point，不在此表。
+#: HALO/NRHO/LISSAJOUS/AXIAL/VERTICAL 的平动点取请求的 collinear_point，不在此表。
 _DESIGN_FAMILY_POINT: dict[str, tuple[str, int | None]] = {
     "DRO": ("dro", None),
     "DPO": ("dpo", None),
@@ -91,6 +91,7 @@ _DESIGN_TAXONOMY_EXPECTATIONS: dict[str, set[str]] = {
         "halo_l2_southern",
     },
     "axial": {"axial_l1", "axial_l2", "axial_l3", "axial_l4", "axial_l5"},
+    "vertical": {"vertical_l1", "vertical_l2"},
     "lyapunov": {"lyapunov_l1", "lyapunov_l2", "lyapunov_l3"},
     "dro": {"distant_retrograde"},
     # RO 的期望标签随请求的共振比走（resonant_p_q），静态表取 11 个

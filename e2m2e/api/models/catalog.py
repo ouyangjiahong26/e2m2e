@@ -282,6 +282,7 @@ _SWEEP_GRID_DIMENSIONS: Mapping[str, frozenset[str]] = MappingProxyType(
         "NRHO": frozenset({"perilune_heights_max_km", "jacobi_windows"}),
         "AXIAL": frozenset({"max_amplitudes_km", "jacobi_windows"}),
         "LYAPUNOV": frozenset({"max_amplitudes_km", "jacobi_windows"}),
+        "VERTICAL": frozenset({"max_amplitudes_km"}),
         "LISSAJOUS": frozenset({"amplitude_ins_km", "amplitude_outs_km"}),
         "SPO": frozenset({"max_amplitudes_km", "jacobi_windows"}),
         "LPO": frozenset({"max_amplitudes_km", "jacobi_windows"}),
@@ -296,7 +297,7 @@ class CatalogSweepRequest(_ApiModel):
 
     扫描网格 = 族 × 平动点 × 主参数维度。主参数维度三选一（同传报错）：
 
-    - 一维主参数：HALO/AXIAL/LYAPUNOV/SPO/LPO/HORSESHOE/DPO 扫
+    - 一维主参数：HALO/AXIAL/LYAPUNOV/VERTICAL/SPO/LPO/HORSESHOE/DPO 扫
       ``max_amplitudes_km``，NRHO 扫 ``perilune_heights_max_km``；DPO 是
       月心族，不带平动点维度；
     - 能量（Jacobi）窗口：``jacobi_windows``——同一（族、平动点）只走
@@ -304,14 +305,15 @@ class CatalogSweepRequest(_ApiModel):
       记录 jacobi 包络落在窗口内；窗口零成员时该点无记录、结局可查；
     - LISSAJOUS 二维振幅网格：``amplitude_ins_km`` × ``amplitude_outs_km``
       笛卡尔积逐点采样（相位取请求默认值）；能量窗口不适用于 LISSAJOUS
-      （其族生成是参数采样而非延拓 trace）与 DPO（月心族无平动点）。
+      （其族生成是参数采样而非延拓 trace）、DPO（月心族无平动点）与
+      VERTICAL（族生成未提供窗口筛选入口）。
 
     部分参数点失败时已产出的记录保留（ADR 0020 软失败语义）。
     """
 
     orbit_types: list[str] = Field(
         min_length=1,
-        description="族集合：HALO/NRHO/AXIAL/LYAPUNOV/LISSAJOUS/SPO/LPO/HORSESHOE/DPO",
+        description="族集合：HALO/NRHO/AXIAL/LYAPUNOV/VERTICAL/LISSAJOUS/SPO/LPO/HORSESHOE/DPO",
     )
     libration_points: list[int] | None = Field(
         default=None,
@@ -319,7 +321,7 @@ class CatalogSweepRequest(_ApiModel):
     )
     max_amplitudes_km: list[float] | None = Field(
         default=None,
-        description="族振幅上限网格（km）；HALO/AXIAL 带符号区分北/南（上/下）族；"
+        description="族振幅上限网格（km）；HALO/AXIAL/VERTICAL 带符号区分北/南（上/下）族；"
         "LYAPUNOV 为正值（一个周期内 max|y|）；"
         "SPO/LPO/HORSESHOE/DPO/LYAPUNOV 的下限取各族默认",
     )

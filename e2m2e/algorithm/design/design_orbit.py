@@ -69,6 +69,7 @@ from ..family.orbits import (
     design_ro,
     design_spo,
     design_triangular,
+    design_vertical,
     earth_moon_system,
 )
 from ..results import EphemerisCorrectionResult, StageRecord
@@ -373,6 +374,12 @@ def _cr3bp_orbit_for(
         )
     if sel == "AXIAL":
         return design_axial(
+            int(params["collinear_point"]),
+            params["amplitude"],
+            dynamics=dynamics,
+        )
+    if sel == "VERTICAL":
+        return design_vertical(
             int(params["collinear_point"]),
             params["amplitude"],
             dynamics=dynamics,

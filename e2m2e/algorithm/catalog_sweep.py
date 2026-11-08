@@ -27,6 +27,7 @@ from .family import (
     design_lyapunov_family,
     design_nrho_family,
     design_spo_family,
+    design_vertical_family,
 )
 from .family.rust_generation import generate_rust_family_windows
 from .results import FamilyGenerationResult
@@ -42,6 +43,7 @@ _ENTRIES = {
     "NRHO": design_nrho_family,
     "AXIAL": design_axial_family,
     "LYAPUNOV": design_lyapunov_family,
+    "VERTICAL": design_vertical_family,
     "LISSAJOUS": design_lissajous_family,
     "SPO": design_spo_family,
     "LPO": design_lpo_family,

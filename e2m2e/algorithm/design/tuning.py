@@ -81,8 +81,11 @@ _PATCH_SAMPLING_DROP_NEAR_PERILUNE = "drop_near_perilune"
 #: 2.7e-4 km（18 s）。
 #: Lyapunov 平面轨道同属此病态：面内周期轨道时间平移与沿轨相位旋转简并，
 #: 自由时间打靶雅可比病态；固定时间打靶收敛稳健。
+#: Vertical 同属此病态：低振幅端面内与面外周期几乎重合，时间平移与面外
+#: 相位平移近似简并，按 Axial 同构的固定 vz0 修正与星历链路一律用固定
+#: 时间打靶。
 _FIXED_TIME_ORBIT_TYPES = frozenset(
-    {"HALO", "NRHO", "DPO", "LYAPUNOV", "LISSAJOUS", "L4", "L5", "AXIAL", "RO"}
+    {"HALO", "NRHO", "DPO", "LYAPUNOV", "LISSAJOUS", "L4", "L5", "AXIAL", "VERTICAL", "RO"}
 )
 
 #: two_level 多重打靶的默认最大迭代数，用于未按族覆盖的轨道族。

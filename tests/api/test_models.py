@@ -101,6 +101,7 @@ class TestDesignOrbitRequest:
             ("L4", "amplitude_out", 0.0, 76000.0, False),
             ("L5", "amplitude_out", 0.0, 76000.0, False),
             ("AXIAL", "amplitude", -60000.0, 60000.0, True),
+            ("VERTICAL", "amplitude", -60000.0, 60000.0, True),
             ("LYAPUNOV", "amplitude", 5000.0, 60000.0, True),
             ("L4_SPO", "amplitude", 1737.0, 200000.0, True),
             ("L5_SPO", "amplitude", 1737.0, 200000.0, True),
@@ -147,6 +148,14 @@ class TestDesignOrbitRequest:
             l12 = DesignOrbitRequest.valid_ranges("LYAPUNOV", collinear_point=point)["amplitude"]
             assert (l12.minimum, l12.maximum) == (5000.0, 60000.0)
 
+    def test_vertical_design_range_excludes_zero(self):
+        """#864：VERTICAL 设计域排除 0，下界是声明终点而非可达终点。"""
+        numeric_range = DesignOrbitRequest.valid_ranges("VERTICAL")["amplitude"]
+        assert not numeric_range.contains(0.0)
+        assert numeric_range.contains(-60000.0) and numeric_range.contains(60000.0)
+        with pytest.raises(ValidationError, match="amplitude 不能为 0"):
+            DesignOrbitRequest(orbit_type="VERTICAL", amplitude=0.0)
+
     def test_halo_l1_domain_tightened_to_fixed_z0_limit(self):
         """#643：HALO 振幅域逐平动点分档——L1 止于固定 z0 延拓安全上界 26 908 km。"""
         numeric_range = DesignOrbitRequest.valid_ranges("HALO", collinear_point=1)["amplitude"]
@@ -163,7 +172,7 @@ class TestDesignOrbitRequest:
             request = DesignOrbitRequest(orbit_type=orbit_type)
         assert request.correction_method == "segmented"
 
-    @pytest.mark.parametrize("orbit_type", ["DRO", "LISSAJOUS", "L4", "AXIAL", "RO"])
+    @pytest.mark.parametrize("orbit_type", ["DRO", "LISSAJOUS", "L4", "AXIAL", "VERTICAL", "RO"])
     def test_stable_families_default_to_two_level(self, orbit_type):
         assert DesignOrbitRequest(orbit_type=orbit_type).correction_method == "two_level"
 
@@ -612,6 +621,12 @@ class TestFamilyGenerationRequest:
         assert axial.continuation_direction == "increase-amplitude"
         assert axial.sampling_mode == "fixed-vz0"
 
+        vertical = FamilyGenerationRequest(orbit_type="VERTICAL")
+        assert vertical.libration_point == 2
+        assert vertical.max_amplitude_km == 20000.0
+        assert vertical.continuation_direction == "increase-amplitude"
+        assert vertical.sampling_mode == "fixed-vz0"
+
         lissajous = FamilyGenerationRequest(orbit_type="LISSAJOUS")
         assert lissajous.amplitude_in_km == 2500.0
         assert lissajous.amplitude_out_km == 7500.0
@@ -656,6 +671,11 @@ class TestFamilyGenerationRequest:
         axial = FamilyGenerationRequest.valid_ranges("AXIAL")
         assert axial["max_amplitude_km"].format_interval() == "[-60000.0, 60000.0]"
         assert not axial["max_amplitude_km"].contains(0.0)
+
+        vertical = FamilyGenerationRequest.valid_ranges("VERTICAL")
+        assert vertical["libration_point"].format_interval() == "[1, 2]"
+        assert vertical["max_amplitude_km"].format_interval() == "[-60000.0, 60000.0]"
+        assert FamilyGenerationRequest.valid_options("VERTICAL")["sampling_mode"] == ("fixed-vz0",)
 
         l12 = FamilyGenerationRequest.valid_ranges("LISSAJOUS", libration_point=2)
         assert l12["amplitude_in_km"].maximum == 7600.0
@@ -732,6 +752,12 @@ class TestFamilyGenerationRequest:
             FamilyGenerationRequest(orbit_type="AXIAL", max_amplitude_km=0.0)
         with pytest.raises(ValidationError, match="max_amplitude_km"):
             FamilyGenerationRequest(orbit_type="AXIAL", max_amplitude_km=70000.0)
+        with pytest.raises(ValidationError, match="max_amplitude_km 不能为 0"):
+            FamilyGenerationRequest(orbit_type="VERTICAL", max_amplitude_km=0.0)
+        with pytest.raises(ValidationError, match="max_amplitude_km"):
+            FamilyGenerationRequest(orbit_type="VERTICAL", max_amplitude_km=70000.0)
+        with pytest.raises(ValidationError, match="libration_point"):
+            FamilyGenerationRequest(orbit_type="VERTICAL", libration_point=3)
         with pytest.raises(ValidationError, match="amplitude_in_km"):
             FamilyGenerationRequest(
                 orbit_type="LISSAJOUS", libration_point=2, amplitude_in_km=8000.0

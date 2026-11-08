@@ -53,6 +53,7 @@ from .strategies import (
     symmetric_xz_fixed_z0,
 )
 from .triangular_initial_guess import compute_triangular_initial_guess
+from .vertical_initial_guess import compute_vertical_initial_guess
 
 __all__ = [
     "design_axial",
@@ -77,12 +78,15 @@ __all__ = [
     "design_ro_family",
     "design_lissajous",
     "design_lissajous_family",
+    "design_vertical",
+    "design_vertical_family",
     "design_spo",
     "design_spo_family",
     "design_triangular",
     "earth_moon_system",
     "Cr3bpOrbitError",
     "compute_axial_initial_guess",
+    "compute_vertical_initial_guess",
     "compute_halo_initial_guess",
     "compute_halo_coefficients",
     "halo_third_order_approximation",
@@ -132,6 +136,8 @@ _LAZY_EXPORTS = {
     "design_ro_family": "design_ro_family",
     "design_lissajous": "design_lissajous",
     "design_lissajous_family": "design_lissajous_family",
+    "design_vertical": "design_vertical",
+    "design_vertical_family": "design_vertical_family",
     "design_spo": "design_spo",
     "design_spo_family": "design_spo_family",
     "design_triangular": "design_triangular",
@@ -170,6 +176,7 @@ def _build_registry() -> dict[str, Callable[..., Orbit]]:
         design_ro,
         design_spo,
         design_triangular,
+        design_vertical,
     )
 
     return {
@@ -183,6 +190,7 @@ def _build_registry() -> dict[str, Callable[..., Orbit]]:
         ),
         "LISSAJOUS": design_lissajous,
         "AXIAL": design_axial,
+        "VERTICAL": design_vertical,
         "L4": lambda amplitude_in, amplitude_out, phase_in=0.0, phase_out=0.0, **kw: (
             design_triangular(4, amplitude_in, amplitude_out, phase_in, phase_out, **kw)
         ),

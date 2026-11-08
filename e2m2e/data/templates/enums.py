@@ -81,7 +81,7 @@ class OrbitFamilyType(enum.Enum):
 
     HALO = "halo"
     LYAPUNOV = "lyapunov"
-    VERTICAL = "vertical"  # 待实现
+    VERTICAL = "vertical"  # 垂直 Lyapunov 族（#864）
     AXIAL = "axial"
     BUTTERFLY = "butterfly"  # 待实现
     DRAGONFLY = "dragonfly"  # 待实现

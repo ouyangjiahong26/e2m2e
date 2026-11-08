@@ -774,6 +774,23 @@ class TestSweep:
         assert len(records) == 1
         assert records[0].libration_point == 1
 
+    def test_sweep_ingests_vertical_family_records(self):
+        """#864：VERTICAL 走一维振幅网格，逐成员入库并带 vertical 实测标签。"""
+        facade = Facade()
+        response = facade.catalog.catalog_sweep(
+            orbit_types=["VERTICAL"],
+            libration_points=[2],
+            max_amplitudes_km=[4000.0, 6000.0],
+            n_orbits=1,
+        )
+
+        assert response.succeeded == 2
+        assert response.failed == 0
+        assert all(point.family_id is not None for point in response.points)
+        records = facade.catalog.catalog_query(orbit_family="vertical").records
+        assert len(records) == 2
+        assert {tuple(r.taxonomy_labels or ()) for r in records} == {("vertical_l2",)}
+
     def test_sweep_rejects_lissajous_with_one_dimensional_grid(self):
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
             Facade().catalog.catalog_sweep(orbit_types=["LISSAJOUS"], max_amplitudes_km=[5000.0])

@@ -31,10 +31,13 @@ ADR 0042，测试以随包 baseline 数据集为回归锚点。
    侧别（L1/L2/L3）由轨迹时间平均 x 相对月球的符号定（L3 另加
    x̄ < -0.5 闸）。族形态按穿越几何：
 
+   - 三维、每周期 ≥2 次法向速度主导的 z=0 面穿越（|vz| ≥ 3·面内速度
+     大小，且交点在共线点 0.1 邻域内）→ vertical（先于下面的 halo/axial
+     判定：vertical 轨道的面内投影是小椭圆，常同时带 2 次垂直 x-z 面
+     穿越，仅按 y=0 面计数会误归 halo）；
    - x-z 面垂直穿越（穿越处 vx≈vz≈0）每周期 2/4/6 次 → halo /
      butterfly / dragonfly（南北 = vy<0 穿越处的 z 符号）；
    - 三维、有 x-z 面穿越但非垂直（axial 族种子 vz≠0）→ axial；
-   - 三维、无垂直 x-z 穿越但有垂直 z=0 面穿越 → vertical；
    - 平面且垂直穿越 → lyapunov。
 
 5. **共振分支**：绕质心净卷绕 ≈ ±2π，结合带符号净卷绕圈数与
@@ -91,6 +94,20 @@ _PLANAR_Z_MAX = 1e-7
 #: 垂直穿越判据：穿越处横向速度 |vx|、|vz|（y=0 面）或 |vx|、|vy|
 #: （z=0 面）。halo/lyapunov 穿越处理论为 0；axial 族种子 vz ≥ 1e-3。
 _PERP_V_GATE = 5e-4
+
+#: vertical 判据：z=0 面穿越处法向速度与面内速度之比的门限。垂直
+#: Lyapunov 轨道在穿越点近乎竖直通过（|vz| 远大于面内速度），其面内
+#: 速度随振幅增长，绝对速度门限在高振幅侧必然失效（#864）。标定：vertical
+#: 族实测比值随振幅单调降（L1 5000 km 约 116、60000 km 约 7.8；L2
+#: 60000 km 约 5.1），baseline 的 halo/NRHO/axial 全体成员最大 2.26。
+_VERTICAL_CONE_RATIO = 3.0
+
+#: vertical 判据的锚定闸：法向主导的 z=0 面穿越点还须落在共线点邻域内
+#: （无量纲会合系）。vertical 族在交点处经过 x 轴，到 L 的距离随振幅
+#: 缓增（60000 km 时 L1 约 0.017、L2 约 0.021，判据级合成曲线约 0.058）；
+#: 极轨月心轨道虽同样竖直穿过 z=0 面，但交点距 L1 约 0.16，不得贴平动点
+#: 族标签（#707 的月心不可判闸优先于共线回退）。
+_VERTICAL_ANCHOR_GATE = 0.1
 
 #: 共振通约容差：主分支按惯性圈数比比较，辅助分支为 T/T_moon = q/p。
 _RESONANCE_TOL = 0.01
@@ -230,6 +247,7 @@ class _Features:
     crossings_y0: list[np.ndarray]  # y=0 面穿越状态（线性内插）
     perp_y0: list[np.ndarray]  # 其中垂直穿越（|vx|、|vz| 均小于门）的子集
     perp_z0: list[np.ndarray]  # z=0 面垂直穿越（|vx|、|vy| 均小于门）
+    vertical_z0: list[np.ndarray]  # 法向速度主导的 z=0 面穿越（vertical 判据）
     min_collinear_dist: float
     min_triangular_dist: float
 
@@ -268,8 +286,14 @@ def _extract_features(states: np.ndarray, period: float, mu: float) -> _Features
     h_z = float(rel[perilune, 0] * states[perilune, 4] - rel[perilune, 1] * states[perilune, 3])
     crossings_y0 = _crossings(states, 1)
     perp_y0 = [s for s in crossings_y0 if abs(s[3]) < _PERP_V_GATE and abs(s[5]) < _PERP_V_GATE]
-    perp_z0 = [
-        s for s in _crossings(states, 2) if abs(s[3]) < _PERP_V_GATE and abs(s[4]) < _PERP_V_GATE
+    crossings_z0 = _crossings(states, 2)
+    perp_z0 = [s for s in crossings_z0 if abs(s[3]) < _PERP_V_GATE and abs(s[4]) < _PERP_V_GATE]
+    vertical_z0 = [
+        s
+        for s in crossings_z0
+        if abs(s[5]) >= _VERTICAL_CONE_RATIO * math.hypot(s[3], s[4])
+        and min(float(np.linalg.norm(s[:3] - l_positions[point])) for point in (1, 2, 3))
+        <= _VERTICAL_ANCHOR_GATE
     ]
     return _Features(
         t_ratio=period / (2.0 * math.pi),
@@ -284,6 +308,7 @@ def _extract_features(states: np.ndarray, period: float, mu: float) -> _Features
         crossings_y0=crossings_y0,
         perp_y0=perp_y0,
         perp_z0=perp_z0,
+        vertical_z0=vertical_z0,
         min_collinear_dist=min(
             float(np.min(np.linalg.norm(pos - l_positions[point], axis=1))) for point in (1, 2, 3)
         ),
@@ -305,6 +330,7 @@ def _diagnostics(f: _Features, mu: float, reason: str | None) -> dict[str, float
         "n_crossings_y0": len(f.crossings_y0),
         "n_perp_crossings_y0": len(f.perp_y0),
         "n_perp_crossings_z0": len(f.perp_z0),
+        "n_vertical_crossings_z0": len(f.vertical_z0),
     }
     if reason is not None:
         diag["unclassified_reason"] = reason
@@ -363,11 +389,17 @@ def _classify_features(f: _Features, mu: float) -> TaxonomyResult:
     # 2b. 空间且 SOI 内但月心判据不可判（#707）：近月点 h_z≈0（极轨/
     #     近极地）或面内投影卷绕退化的输入显式 unclassified，不得落入
     #     共线分支误标；卷绕共线 L 的空间轨道（如完全在 SOI 内的小型
-    #     halo）不在此拦截，留给共线分支。
+    #     halo）不在此拦截，留给共线分支。vertical 族在 L1/L2 附近的面内
+    #     投影不绕任何共线点，低振幅段整段落在 SOI 球内（#864；60000 km
+    #     包络边缘的 rho_max 约 0.188 已略超 ρ_SOI，那些成员不经本闸而
+    #     直接走共线分支），按垂直 z=0 面穿越与共线邻域两项放行。卷绕
+    #     月球的空间轨道（如极轨）即使穿越也竖直，仍按本闸显式未分类。
+    vertical_exempt = len(f.vertical_z0) >= 2 and abs(f.winding_moon) < _WINDING_GATE
     if (
         not planar
         and moon_local
         and not any(abs(f.windings_l[point]) >= _WINDING_GATE for point in (1, 2, 3))
+        and not vertical_exempt
     ):
         return _unclassified("moon_centered_indeterminate", f, mu)
 
@@ -401,7 +433,7 @@ def _classify_features(f: _Features, mu: float) -> TaxonomyResult:
     wound = [point for point in (1, 2, 3) if abs(f.windings_l[point]) >= _WINDING_GATE]
     spatial = not planar
     halo_like = spatial and len(f.perp_y0) >= 2
-    vertical_like = spatial and len(f.perp_z0) >= 2
+    vertical_like = spatial and len(f.vertical_z0) >= 2
     near_collinear = f.min_collinear_dist <= _COLLINEAR_EXTENT_GATE
     if near_collinear and (wound or halo_like or vertical_like):
         label = _collinear_family(f, _collinear_side(f, wound), spatial)
@@ -440,6 +472,12 @@ def _hemisphere(crossings: list[np.ndarray]) -> Hemisphere:
 def _collinear_family(f: _Features, point: int, spatial: bool) -> TaxonomyLabel | None:
     """共线平动点族形态判定（穿越几何，ADR 0042 决策 3）。"""
     if spatial:
+        # vertical 族（垂直 Lyapunov 轨道）在穿越 z=0 面时法向速度远大于
+        # 面内速度（判据见 _VERTICAL_CONE_RATIO 与 _VERTICAL_ANCHOR_GATE）。
+        # 其面内投影是小椭圆，常同时带 2 次垂直 y=0 面穿越，若按 y=0 面
+        # 计数会误归 halo，因此 vertical 判定先于穿越计数（#864）。
+        if len(f.vertical_z0) >= 2:
+            return TAXONOMY_BY_CANONICAL[f"vertical_l{point}"]
         by_count = {2: "halo", 4: "butterfly", 6: "dragonfly"}
         family = by_count.get(len(f.perp_y0))
         if family is not None:
@@ -450,8 +488,6 @@ def _collinear_family(f: _Features, point: int, spatial: bool) -> TaxonomyLabel 
         if f.crossings_y0:
             # 三维且有 x-z 面穿越但非垂直（axial 族种子 vz≠0）。
             return TAXONOMY_BY_CANONICAL[f"axial_l{point}"]
-        if f.perp_z0:
-            return TAXONOMY_BY_CANONICAL[f"vertical_l{point}"]
         return None
     if f.perp_y0:
         return TAXONOMY_BY_CANONICAL[f"lyapunov_l{point}"]
