@@ -4,7 +4,7 @@
 
 ## 约定
 
-- **创建 issue**：`glab issue create -R cislunarspace/e2m2e --title "..." --description "..."`。多行正文用 `--description "$(cat <<'EOF' ... EOF)"`。
+- **创建 issue**：`glab issue create -R cislunarspace/e2m2e --title "..." --description "..."`。多行正文用 `--description "$(cat <<'EOF' ... EOF)"`。正文套用 `.gitlab/issue_templates/` 下对应模板时，开头的 `/label` quick action 会自动打 `type/*` 标签。不套模板时用 `--label "type/<类型>"` 显式打标。
 - **AI 贡献标记**：AI 提交的 issue 与 MR 标题以 `[AI Generated][<类型>]` 开头。类型标签、`[BREAKING]` 的加法与各处的分类口径见 `CONTRIBUTING.md` 的标签体系统一表，本文件不重复枚举。AI 写的评论在最后一行加标记，语言跟正文一致，写明 harness 与模型：中文用 `> 本评论由 <Harness> 的 <模型> 完成。` 或 `> 本评论由 <Harness> 的 <模型> 辅助完成。`，英文用 `> Written by <Harness> using <model>.` 或 `> Drafted by <Harness> using <model>, edited by a human.`
 - **读取 issue**：`glab issue view <iid> -R cislunarspace/e2m2e --comments`。
 - **列出 issue**：`glab api "projects/cislunarspace%2Fe2m2e/issues?state=opened&per_page=100"`（state 取 `opened` / `closed` / `all`，输出即 JSON，不依赖 glab 版本）。

@@ -2,7 +2,7 @@
 
 **状态**：已采纳（已实施）
 **日期**：2026-09-04
-**相关**：README.md（贡献节）、CONTRIBUTING.md、`.github/ISSUE_TEMPLATE/`、`.github/PULL_REQUEST_TEMPLATE.md`、`.github/dependabot.yml`。
+**相关**：README.md（贡献节）、CONTRIBUTING.md、`.gitlab/issue_templates/`、`.gitlab/merge_request_templates/`、`docs/agents/issue-tracker.md`。
 
 ## 背景
 
@@ -64,3 +64,4 @@ deepseek-harness 用策略脚本与 workflow 硬校验上述规则，另配专�
 - 2026-09-04：决策 4 的 Project“e2m2e Issue Management”更名为“cislunarspace Issue Management”，并与 transfer-orbit-design 共用（七态、字段与自动化沿用，Repository 字段区分来源）。决策背景与取舍见 transfer-orbit-design ADR 0029。
 - 2026-09-04：决策 2 的“元信息不进标题”废止，Issue/PR 标题改回带标签前缀：Issue 用 [FEAT]/[BUG]/[IDEA]/[RESEARCH]/[TASK]（模板预填），PR 用 [FEAT]/[FIX]/[DOC]/[TEST]/[CLEANUP]/[DEP]。type/* 标签与两轴体系不变。另立新规：AI 生成的 issue 与 PR 标题最前面加 [AI Generated] 标记，正文首行注明工具，未正确标记的不予受理。
 - 2026-11-03：决策 4 的 GitHub Project 七态流水线废止，工作状态改由 Jihulab `status::*` 与 `priority::*` scoped labels 承载，type、kind、area 标签体系不变。决策背景与取舍见 ADR 0064 决策 6。
+- 2026-11-08：模板迁到 `.gitlab/` 后，GitHub 前言的 `labels` 字段不再生效，决策 2 的自动打标改由 Issue 模板开头的 `/label` quick action 承担，无打标权限时由维护者补打。五套 Issue 模板与 MR 模板改用固定小标题，MR 模板增加回退与影响一节。
