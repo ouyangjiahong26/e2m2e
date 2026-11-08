@@ -119,6 +119,7 @@ make clean-tests
 - 注释、docstring、commit、Issue、MR 和 Agent brief 用中文，面向调用方的行为变化更新 `CHANGELOG.md`。ADR 是决策快照，后续变化追加修订或新开递增 ADR，不改写历史结论。
 - Issue/MR 正文、AI 生成的评论、commit body 与 CHANGELOG 条目按 `CONTRIBUTING.md` 的“正文写作约定”写：完整叙述回答固定问题集、平实句子、少特殊符号、细节不进折叠区。开单与 MR 模板已内联固定小标题，Issue 模板开头用 `/label` quick action 自动打 `type/*` 标签。
 - AI 标记的形式照仓库约定（issue/MR 标题 `[AI Generated][<类型>]` 前缀、评论末行 `> 本评论由 <Harness> 的 <模型> 完成。`，见 `docs/agents/issue-tracker.md`）。标记里的执行者身份按**当前**工作环境如实写（如 `omp agent 会话`），不照抄既有 issue / MR / 评论里他次的身份，也不编造工具名。
+- 仓库配置了 bot 自动审查。提交 MR 后，除等待 CI 外还要等待 bot 审查。bot 结论为可合并时，继续等待 CI。结论为不可合并或需要修改时，直接修改并重新推送，不必等 CI。
 - 文档（README、NOTICE、CHANGELOG、GLOSSARY、ADR、`docs/` 与 `.out-of-scope/` 下所有页面，以及代码内中文注释与 docstring）不得使用直角引号「」『』（U+300C/U+300D/U+300E/U+300F），引用词语统一用弯引号“”（U+201C/U+201D），嵌套用弯单引号‘’（U+2018/U+2019），同一文件内保持一致；引号只在确为引用时使用，能直接叙述的就不要加引号；代码示例、行内代码与英文原文引述里的 ASCII 引号属代码语法或原样引述，保持不动。机器门禁为 `scripts/check_doc_quotes.py`，随 `make check` 运行。
 
 ## Important Files
