@@ -18,6 +18,22 @@ stages: [lint, typecheck, test, build, deploy]
 default:
   interruptible: true
 
+# rust-test-windows 的触发面：只有这些输入会改变 Rust 测试结果。常量表由
+# e2m2e-propagation 的 build.rs 读取，属于 Rust 构建输入。Cargo.lock 当前
+# 不入库，列在这里是为了入库后自动生效。
+.rust-inputs: &rust-inputs
+  - crates/**/*
+  - Cargo.toml
+  - Cargo.lock
+  - rust-toolchain.toml
+  - .cargo/**/*
+  - e2m2e/data/constants/constants.toml
+  - kernels/**/*
+  - scripts/download_cspice.py
+  - scripts/download_kernels.py
+  - scripts/python_dll_dir.py
+  - .gitlab-ci.yml
+
 # Linux 侧共用的 Rust 装配：基础镜像取 Docker Hub 的 python:3.13-bookworm
 #（ghcr.io 在 runner 网络不可达），uv 经 pip 安装，Rust 按仓库
 # rust-toolchain.toml 钉住的 1.98.0 安装，bindgen 需要 libclang。
@@ -42,14 +58,21 @@ lint:
   stage: lint
   tags: [local]
   image: python:3.13-bookworm
+  # Rust 侧缓存按 Cargo.toml 锚定，Python 虚拟环境按锁文件锚定。拆成两个缓存，
+  # 依赖变化只让对应的一半失效。
   cache:
-    key:
-      files: [Cargo.toml]
-      prefix: lint-v1
-    paths:
-      - .cargo-home/
-      - target/
-      - .cspice/
+    - key:
+        files: [Cargo.toml]
+        prefix: lint-v1
+      paths:
+        - .cargo-home/
+        - target/
+        - .cspice/
+    - key:
+        files: [pyproject.toml, uv.lock]
+        prefix: lint-venv-v1
+      paths:
+        - .venv/
   before_script:
     - *rust-setup
     - python3 -m pip install --quiet --disable-pip-version-check uv
@@ -70,6 +93,8 @@ typecheck:
   stage: typecheck
   tags: [local]
   image: python:3.13-bookworm
+  # 与 lint 无依赖，不排队等前一 stage。
+  needs: []
   cache:
     key: typecheck-v1
     paths:
@@ -80,27 +105,39 @@ typecheck:
     - uv sync --group dev --no-install-project
     - uv run --no-sync python -m mypy e2m2e/ --ignore-missing-imports
 
-# Windows runner（组内 win-ci-vm）的公共装配：工具链与 cargo 缓存放进项目
-# 目录，随 GitLab cache 跨流水线复用；shell runner 无预装 Python，固定目录
-# C:\Python313 静默安装（仅一次），安装器 URL 由 CI 变量 PYTHON_INSTALLER_URL
-# 覆盖（默认 python.org 官方源）；测试 EXE 运行时加载 python313.dll，PATH 由
-# python_dll_dir.py 探测（#495）。装配与 Makefile test-rust 的 Windows 分支
-# 同口径，rust-test-windows 与发版构建共用这一份。
+# Windows runner（组内 win-ci-vm）的公共装配：Rust 工具链用镜像装配好的
+# 机器级安装（C:\Rust，机器环境本就指向这里），不再随作业压缩与解压。
+# 构建产物与 SPICE 编译包放 C:\ci 下按项目与并发槽位区分的目录，shell
+# 执行器的 git clean 只清构建目录，它们因此跨作业保留。C:\ci 在 Defender
+# 排除项内，热路径不被实时扫描。cache 只留内核（Rust 测试按仓库相对路径
+# 读取 kernels/，不能外移），约 190 MB、11 个文件。键按槽位分，三个槽位
+# 并发时不再互写同一归档。shell runner 无预装 Python，固定目录 C:\Python313
+# 静默安装（仅一次），安装器 URL 由 CI 变量 PYTHON_INSTALLER_URL 覆盖
+# （默认 python.org 官方源）。测试 EXE 运行时加载 python313.dll，PATH 由
+# python_dll_dir.py 探测（#495）。测试命令与 Makefile test-rust 的 Windows
+# 分支一致，工具链与产物目录改用 runner 的常驻位置。rust-test-windows 与
+# 发版构建共用这一份。
 .windows-rust-env:
   variables:
     LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
-    RUSTUP_HOME: '$CI_PROJECT_DIR\.rustup-home'
-    CARGO_HOME: '$CI_PROJECT_DIR\.cargo-home'
+    RUSTUP_HOME: 'C:\Rust\.rustup'
+    CARGO_HOME: 'C:\Rust\.cargo'
   cache:
-    key: rust-win-v1
+    key: rust-win-v2-$CI_CONCURRENT_PROJECT_ID
     paths:
-      - .rustup-home/
-      - .cargo-home/
-      - target/
-      - .cspice/
       - kernels/
   before_script:
-    - $env:PATH = "$env:CARGO_HOME\bin;$env:USERPROFILE\.cargo\bin;$env:PATH"
+    # 同一台 runner 还跑其他项目，常驻目录必须带项目维度。同项目内按并发
+    # 槽位隔离，否则两个作业会同时写同一份增量状态。CI_CONCURRENT_PROJECT_ID
+    # 只有 concurrent 大于 0 时才有值，缺失时直接报错，不静默退化成共享目录。
+    - |
+      if (-not $env:CI_CONCURRENT_PROJECT_ID) {
+        throw 'CI_CONCURRENT_PROJECT_ID 为空：win-ci 的 concurrent 必须大于 0'
+      }
+      $slotDir = "C:\ci\$($env:CI_PROJECT_ID)\$($env:CI_CONCURRENT_PROJECT_ID)"
+      $env:CARGO_TARGET_DIR = "$slotDir\target"
+      Write-Host "CARGO_TARGET_DIR=$env:CARGO_TARGET_DIR"
+    - $env:PATH = "$env:CARGO_HOME\bin;$env:PATH"
     - |
       $pyDir = 'C:\Python313'
       if (-not (Test-Path "$pyDir\python.exe")) {
@@ -113,7 +150,7 @@ typecheck:
       $env:PATH = "$pyDir;$pyDir\Scripts;$env:PATH"
     - python --version
     - rustc --version
-    - $env:CSPICE_DIR = (python scripts/download_cspice.py --print-cspice-dir)
+    - $env:CSPICE_DIR = (python scripts/download_cspice.py --cache-dir "$slotDir\cspice" --print-cspice-dir)
     - python scripts/download_kernels.py
     - $env:PYO3_PYTHON = (python -c "import sys; print(sys.executable)")
     - Write-Host "PYO3_PYTHON=$env:PYO3_PYTHON"
@@ -122,12 +159,21 @@ typecheck:
     - $env:PATH = "$dllDir;$env:PATH"
 
 # Windows 上的 Rust 工作区测试。平台相关的数值差异在 MR 阶段拦截（#816）。
-# CSPICE 有进程级全局状态，--test-threads=1 串行。
+# CSPICE 有进程级全局状态，--test-threads=1 串行。与 lint、typecheck 无依赖，
+# 立即启动。按改动面裁剪，只改文档或 Python 代码的 MR 不付这段耗时（tag
+# 管道保持无条件运行，发版前始终有 Windows 测试覆盖）。
 rust-test-windows:
   extends: .windows-rust-env
   stage: test
   tags: [windows]
   timeout: 45m
+  needs: []
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_COMMIT_BRANCH == "master"
+      changes: *rust-inputs
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes: *rust-inputs
   script:
     - cargo test --workspace -- --test-threads=1
 
@@ -242,6 +288,8 @@ pages:
   stage: deploy
   tags: [local]
   image: python:3.13-bookworm
+  # 与测试无关，master 上立即启动，不再排在 test stage 之后。
+  needs: []
   rules:
     - if: $CI_COMMIT_BRANCH == "master"
   script:
