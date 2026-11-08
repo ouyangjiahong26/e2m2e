@@ -32,6 +32,7 @@ from .record import (
 )
 from .store import CatalogStore
 from .terminology import (
+    ORBIT_CLASSES,
     RECORD_ORBIT_FAMILIES,
     TAXONOMY,
     TAXONOMY_BY_CANONICAL,
@@ -64,6 +65,7 @@ __all__ = [
     "numeric_or_none",
     "parse_taxonomy_label",
     "point_interval",
+    "ORBIT_CLASSES",
     "RECORD_ORBIT_FAMILIES",
     "TAXONOMY",
     "TAXONOMY_BY_CANONICAL",

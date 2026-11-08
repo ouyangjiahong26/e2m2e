@@ -192,6 +192,31 @@ def test_gcrs_rejects_mismatched_moon_states():
     assert result.cause.value == "invalid_input"
 
 
+def test_gcrs_rejects_mismatched_times():
+    states, times, moon = _earth_states(EARTH_RADIUS_KM + 500.0)
+    result = classify_orbit(states, times[:-1], frame="gcrs_km", moon_states=moon)
+    assert result.status.value == "failed"
+    assert result.cause.value == "invalid_input"
+
+
+def test_gcrs_unmatched_class_returns_unclassified():
+    """逃逸速度的地球中心输入无匹配类别：CONVERGED、orbit_class 空与原因。"""
+    position = np.array([EARTH_RADIUS_KM + 500.0, 0.0, 0.0])
+    velocity = np.array([0.0, 12.0, 0.0])
+    states = np.stack(
+        [
+            np.concatenate([position, velocity]),
+            np.concatenate([position + velocity * 60.0, velocity]),
+        ]
+    )
+    times = np.array([0.0, 60.0])
+    result = classify_orbit(states, times, frame="gcrs_km", moon_states=_moon_states(2))
+    assert result.status.value == "converged"
+    assert result.orbit_class is None
+    assert result.labels == ()
+    assert result.unclassified_reason == "no_matching_class"
+
+
 def test_gcrs_rejects_non_monotonic_times():
     states, times, moon = _earth_states(EARTH_RADIUS_KM + 500.0)
     bad_times = times.copy()
@@ -252,6 +277,11 @@ def test_design_elfo_member_is_elliptical_lunar_frozen():
         classified = classify_orbit(states, times, frame="gcrs_km", moon_states=moon)
         assert classified.status.value == "converged", classified.message
         assert classified.orbit_class == "elliptical_lunar_frozen_orbit", classified.diagnostics
+        # 设计侧请求 e=1-(1738+200)/3000=0.354、i=75°、近月点高度 200 km，
+        # 四项 ELFO 判据逐项核对（漂移率阈值之外的三项走平均根数）。
+        assert abs(classified.diagnostics["mean_eccentricity"] - 0.354) < 0.01
+        assert abs(classified.diagnostics["mean_inclination_deg"] - 75.0) < 1.0
+        assert abs(classified.diagnostics["mean_perilune_altitude_km"] - 200.0) < 20.0
         secular = classified.diagnostics["secular_aop_rate_deg_per_year"]
         assert isinstance(secular, float)
         assert abs(secular) < 30.0

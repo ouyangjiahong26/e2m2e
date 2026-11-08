@@ -65,6 +65,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
+from typing import cast
 
 import numpy as np
 
@@ -75,7 +76,7 @@ from ...data.catalog.terminology import (
     ResonanceDirection,
     TaxonomyLabel,
 )
-from ...data.constants import SECONDS_PER_JULIAN_YEAR, Datum
+from ...data.constants import MOON, SECONDS_PER_JULIAN_YEAR, Datum
 from ...status import ConvergenceState, FailureCause, ResultStatus
 from ..dynamics import CR3BP_Dynamics
 from ..dynamics.cr3bp_system import CR3BP_System
@@ -108,8 +109,9 @@ _ELFO_INCLINATION_RANGE_DEG = (55.0, 125.0)
 _ELFO_PERILUNE_ALTITUDE_MAX_KM = 2000.0
 _ELFO_AOP_SECULAR_MAX_DEG_PER_YEAR = 30.0
 
-#: 月参考半径（km），与设计侧 ELFO 管线同源。
-_MOON_REFERENCE_RADIUS_KM = 1738.0
+#: 月重力场参考半径（km），取数据层 MOON 常数（GRGM900C），与设计侧
+#: ELFO 管线的近月点高度口径一致。
+_MOON_REFERENCE_RADIUS_KM = cast(float, MOON.gravity_ref_radius_km)
 
 #: 高度分档的浮点容差（km），只吸收同一物理边界的舍入噪声。
 _ALTITUDE_TOL_KM = 1e-6

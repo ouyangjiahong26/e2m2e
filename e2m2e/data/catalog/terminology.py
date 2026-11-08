@@ -4,8 +4,8 @@
 四份闭值集作为静态参考数据住在这里：43 标签分类学表（自
 ``algorithm/orbit_taxonomy`` 迁入；分类器判据留在算法层、向上读本表，
 依赖方向合法）、``orbit_class`` 类别、记录侧 ``orbit_family`` 族名与
-``transfer_type`` 转移类型。后三者经一个注册工具出库
-（``catalog_terminology``，ADR 0043 决策 6 第二款准入的首例执行），
+``transfer_type`` 转移类型。标签表、族名与转移类型三者经一个注册工具
+出库（``catalog_terminology``，ADR 0043 决策 6 第二款准入的首例执行），
 ``orbit_class`` 的出库随 #876 接入。
 包版本即术语版本：清单随发布冻结，调用方每会话取一次、升级后刷新
 （ADR 0044 决策 4）。
