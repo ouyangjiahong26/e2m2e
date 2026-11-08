@@ -239,10 +239,26 @@ Lyapunov 族的垂直临界分岔点继承面内振幅。分类判据见 ADR 004
 修订。
 _避免_：垂直轨道（与极轨月心轨道混淆）、vertical 与 axial 混称
 
+### 椭圆冻结轨道（Elliptical Lunar Frozen Orbit）
+环月高偏心、高倾角椭圆轨道，近月点低，平均根数在月球非球形引力与地球第三体摄动下长期近乎不变，维持代价低。设计入口为 `design_orbit(orbit_type="ELFO")`，按经典根数加全摄动传播，输出月心根数漂移统计。分类中取 `orbit_class=elliptical_lunar_frozen_orbit`，不属于周期族标签。
+_避免_：月球冻结轨道（范围过宽，也指圆冻结轨道）、ELFO 冻结轨道（缩写未展开）
+
 ## 轨道分类学
 
+### 逆行（Retrograde）
+轨道角动量方向与参考方向相反的运行方向，与顺行相对。参考方向必须写明，单独使用没有确定含义。地月分类学的月心分支与共振方向都以月球绕地球的公转方向为参考，判据分别是近月点月心角动量的 z 分量小于零、带符号惯性圈数比 `n` 小于零。地球轨道的通行用法以地球自转为参考，倾角大于 90 度。月球被潮汐锁定，自转方向与公转方向一致，月心轨道按两种参考得到的方向相同，判据仍取公转方向，因为会合系由公转定义。
+_避免_：无参照的逆行、顺反共振（方向统一写 prograde / retrograde）
+
+### 轨道类别（Orbit class）
+按中心天体与运动区域划分的粗分类，与按动力学族划分的分类标签正交。闭值为 `low_earth_orbit`、`medium_earth_orbit`、`highly_elliptical_orbit`、`elliptical_lunar_frozen_orbit`、`low_lunar_orbit`、`distant_lunar_orbit`。近地类按地心密切根数判定，环月类按月心根数判定。记录与响应同时给出 `orbit_class` 与 `taxonomy_labels`，前者回答哪一类轨道，后者回答哪个周期族。判据与闭值按 ADR 0068，实现随 #878。
+_避免_：轨道类型（与请求字段 `orbit_type` 混淆）
+
+### 环月轨道（Lunar orbit）
+绕月球运行的全部轨道，包括周期轨道、拟周期轨道、冻结轨道。与“月心轨道”区分，后者在分类学中专指由分类判据落入月心分支的周期轨道，判据是绕月净卷绕至少一周、全程月距在月球影响球内、月心顺逆可判。ELFO、低月轨、远月轨都是环月轨道。
+_避免_：月心轨道（分类学专指周期族）
+
 ### 月心分支（Moon-centered branch）
-判据级联中先于共线平动点分支的分支。绕月净卷绕至少一周、全程月距在月球影响球内、且月心顺逆可判的周期轨道（平面或空间）取四个月心标签（`distant_retrograde` / `distant_prograde` / `low_prograde_eastern|western`），周期通约时追加辅助共振标签。空间与平面输入共用同一标签选择。
+判据级联中先于共线平动点分支的分支。绕月净卷绕至少一周、全程月距在月球影响球内、且月心顺逆可判的周期轨道（平面或空间）取五个月心标签（`distant_retrograde` / `distant_prograde` / `low_prograde_eastern|western` / `low_retrograde`，末项随 ADR 0068 增补、实现随 #878），周期通约时追加辅助共振标签。空间与平面输入共用同一标签选择。
 _避免_：平面月心分支（自 #707 起不限平面）
 
 ### 月心不可判（moon_centered_indeterminate）
