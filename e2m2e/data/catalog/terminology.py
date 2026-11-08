@@ -205,6 +205,7 @@ RECORD_ORBIT_FAMILIES: tuple[str, ...] = (
     "ring",
     "ro",
     "spo",
+    "vertical",
 )
 
 

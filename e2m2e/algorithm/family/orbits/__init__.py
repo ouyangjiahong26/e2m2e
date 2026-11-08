@@ -2,7 +2,8 @@
 
 原单文件 ``cr3bp_orbits.py`` 按轨道族拆为子模块：``walk``（族行走、
 错误类型与共享度量）、``dro``、``ro``、``halo``、``nrho``、``axial``、
-``lissajous``、``lyapunov``、``triangular``（SPO/LPO/Horseshoe）。
+``lissajous``、``lyapunov``、``triangular``（SPO/LPO/Horseshoe）、
+``vertical``。
 本包入口 eager re-export 全部公开设计入口，外部导入面与拆分前一致。
 """
 
@@ -23,6 +24,7 @@ from .triangular import (
     design_spo_family,
     design_triangular,
 )
+from .vertical import design_vertical, design_vertical_family
 from .walk import Cr3bpOrbitError, earth_moon_system
 
 __all__ = [
@@ -52,5 +54,7 @@ __all__ = [
     "design_spo",
     "design_spo_family",
     "design_triangular",
+    "design_vertical",
+    "design_vertical_family",
     "earth_moon_system",
 ]

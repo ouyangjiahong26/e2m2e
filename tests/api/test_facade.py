@@ -372,6 +372,12 @@ class TestFacadeCallChains:
                 (1, 5000.0, 20000.0),
             ),
             (
+                "VERTICAL",
+                "design_vertical_family",
+                {"libration_point": 2, "max_amplitude_km": 8000.0},
+                (2, 8000.0),
+            ),
+            (
                 "LISSAJOUS",
                 "design_lissajous_family",
                 {
@@ -466,7 +472,7 @@ class TestFacadeCallChains:
         expected_kwargs = {"n_orbits": 2}
         if orbit_type == "NRHO":
             expected_kwargs["continuation_direction"] = "toward-moon"
-        elif orbit_type in ("AXIAL", "LYAPUNOV"):
+        elif orbit_type in ("AXIAL", "LYAPUNOV", "VERTICAL"):
             expected_kwargs["continuation_direction"] = "increase-amplitude"
         elif orbit_type == "LISSAJOUS":
             expected_kwargs["sampling_mode"] = "linear-amplitudes"

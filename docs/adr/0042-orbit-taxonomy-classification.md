@@ -232,3 +232,58 @@ capability (the #689 DRO vertical critical-scan attempt disproved it; #690
 closed wontfix), so real-trajectory regression is not obtainable. The
 packaged baseline's 392 members across 11 periodic families keep byte-identical
 labels under this revision.
+
+## Revision (2026-11-07, #864)
+
+Decision 3 item 4's vertical criterion is restated and given precedence over
+the halo/axial crossing counts. The vertical Lyapunov family gained design
+capability (`design_vertical` and `design_vertical_family`, amplitude = one
+period's max |z| in km, L1/L2), and three defects of the old wording showed
+up on real members:
+
+1. The old implementation required |vx|, |vy| < 5e-4 at a z = 0 crossing
+   (the same absolute gate as the x-z-plane perpendicular crossings). A
+   vertical member's in-plane velocity grows with amplitude, so the gate
+   stopped counting crossings beyond roughly 8 000 km and the label
+   disappeared.
+2. Vertical members also carry two perpendicular y = 0 crossings (their
+   in-plane projection is a small ellipse), so the old precedence routed
+   them to halo.
+3. At L1/L2 the family winds no collinear point, and its low-amplitude
+   members lie entirely inside the SOI ball (rho_max exceeds the
+   Chebotarev SOI of 0.1713 only near the 60 000 km envelope edge, at
+   about 0.188), so the #707 moon-centered indeterminate gate returned
+   `unclassified` for the low-amplitude part.
+
+New criterion: a 3D orbit is vertical at a collinear point when at least
+two z = 0 crossings (a) have the normal velocity dominating the in-plane
+velocity, |vz| >= 3·sqrt(vx² + vy²), and (b) lie within 0.1 of a collinear
+point (nondimensional synodic). The velocity is judged by direction rather
+than by an absolute gate, which keeps the criterion valid across the
+family's amplitude range. The vertical check now precedes the
+halo/butterfly/dragonfly crossing counts and the axial fallback. The
+moon-centered indeterminate gate exempts orbits that satisfy the vertical
+criterion and do not wind the Moon (winding below 1.5π); moon-winding
+spatial orbits inside the SOI, such as polar lunar orbits, stay explicitly
+unclassified as in #707.
+
+Threshold calibration: measured crossing ratios |vz| / |v_xy| fall
+monotonically with amplitude along the vertical family (L1 ≈ 116 at
+5 000 km, ≈ 7.8 at 60 000 km; L2 ≈ 5.1 at 60 000 km). Baseline halo, NRHO
+and axial members stay at or below 2.26 at their z = 0 crossings. The
+anchor gate is measured as ≤ 0.021 for family members up to the 60 000 km
+envelope, ≈ 0.058 for the criterion-level synthetic vertical curve, and
+≈ 0.16 for the polar lunar orbit that the #707 test pins as unclassified.
+
+Section 4's "(no design capability yet)" parenthetical no longer applies to
+`vertical_l1` and `vertical_l2`; it still applies to `vertical_l3`–`l5`.
+
+Verification status: `vertical_l1` and `vertical_l2` now have
+designer-generated members from the linear normal mode to the 60 000 km
+family envelope, all classified vertical; `vertical_l3`–`vertical_l5`
+remain criteria-level synthetic only. The packaged baseline's 392 members
+across 11 periodic families keep identical labels (no member has a
+vertical crossing under the new criterion). The declared amplitude
+envelope is 60 000 km for both L1 and L2: the family folds at about
+98 000 km on L2, L1 is not reachable by the family walk at 80 000 km, and
+the criteria keep margin on both sides inside the envelope.

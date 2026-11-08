@@ -54,6 +54,16 @@ _HORSESHOE_RANGES = _with_global_amplitude_out(
     _range_map(amplitude=NumericRange(50000.0, 110000.0))
 )
 
+#: Vertical（垂直 Lyapunov 族）振幅包络：族参数 vz0 增长时面外振幅单调
+#: 增到折叠点后折返（L2 折叠点约 98 000 km，L1 在 80 000 km 处族行走
+#: 不可达），包络取 60 000 km 的保守截断；该段内 z=0 面穿越仍由法向
+#: 速度主导，分类器稳定给出 vertical_l*。0 不在域内；下界声明为可设计
+#: 终点而非可达终点，实际可达下限是起链种子振幅（地月 L1 约 340 km、
+#: L2 约 430 km），低于它的目标由算法层显式报错。
+_VERTICAL_RANGES = _with_global_amplitude_out(
+    _range_map(amplitude=NumericRange(-60000.0, 60000.0, excluded_values=(0.0,)))
+)
+
 _ORBIT_TYPE_RANGES: Mapping[str, Mapping[str, NumericRange]] = MappingProxyType(
     {
         "DRO": _DRO_RANGES,
@@ -65,6 +75,7 @@ _ORBIT_TYPE_RANGES: Mapping[str, Mapping[str, NumericRange]] = MappingProxyType(
         "L4": _GLOBAL_AMPLITUDE_OUT_RANGES,
         "L5": _GLOBAL_AMPLITUDE_OUT_RANGES,
         "AXIAL": _with_global_amplitude_out(_range_map(amplitude=NumericRange(-60000.0, 60000.0))),
+        "VERTICAL": _VERTICAL_RANGES,
         "LYAPUNOV": _with_global_amplitude_out(_range_map(amplitude=NumericRange(5000.0, 60000.0))),
         "L4_SPO": _SPO_RANGES,
         "L5_SPO": _SPO_RANGES,
@@ -112,7 +123,7 @@ class DesignOrbitRequest(_ApiModel):
     """
 
     orbit_type: str = Field(
-        description="DRO/DPO/NRHO/HALO/LYAPUNOV/LISSAJOUS/L4/L5/AXIAL/RO/.../ELFO"
+        description="DRO/DPO/NRHO/HALO/LYAPUNOV/LISSAJOUS/L4/L5/AXIAL/VERTICAL/.../ELFO"
     )
     # CR3BP 形状参数（字段约束为跨类型全局上下限；model_validator 内按类型收紧）
     amplitude: float | None = Field(default=None, ge=-110000.0, le=700000.0)
@@ -134,7 +145,7 @@ class DesignOrbitRequest(_ApiModel):
         le=3,
         description=(
             "共线平动点编号：1=L1，2=L2，3=L3。"
-            "HALO 与 NRHO 仅 1、2，LYAPUNOV 与 LISSAJOUS 支持 3，"
+            "HALO、NRHO 与 VERTICAL 仅 1、2，LYAPUNOV 与 LISSAJOUS 支持 3，"
             "AXIAL 的 L3 尚未实现"
         ),
     )
@@ -351,6 +362,19 @@ class DesignOrbitRequest(_ApiModel):
                 self.amplitude = 5000.0
             if self.phase is None:
                 self.phase = 0.0
+        elif sel == "VERTICAL":
+            if self.collinear_point is None:
+                self.collinear_point = 2
+            if self.amplitude is None:
+                self.amplitude = 5000.0
+            if self.phase is None:
+                self.phase = 0.0
+            if self.amplitude == 0.0:
+                raise ValueError("amplitude 不能为 0")
+            if self.collinear_point not in (1, 2):
+                raise ValueError(
+                    f"VERTICAL collinear_point 必须为 1 或 2，当前 {self.collinear_point}"
+                )
         elif sel in ("L4_SPO", "L5_SPO"):
             if self.amplitude is None:
                 self.amplitude = 10000.0
@@ -394,7 +418,7 @@ class DesignOrbitRequest(_ApiModel):
                 self.phase = 0.0
         else:
             raise ValueError(
-                f"orbit_type 必须为 DRO/DPO/NRHO/HALO/LYAPUNOV/LISSAJOUS/L4/L5/AXIAL/RO"
+                f"orbit_type 必须为 DRO/DPO/NRHO/HALO/LYAPUNOV/LISSAJOUS/L4/L5/AXIAL/VERTICAL/RO"
                 f"/L4_SPO/L5_SPO/L4_LPO/L5_LPO/L4_HORSESHOE/L5_HORSESHOE/ELFO，当前 {sel!r}"
             )
         self._dispatch_correction_method(sel)

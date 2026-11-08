@@ -229,6 +229,16 @@ _避免_：任务级振幅包络、统一振幅包络
 记录方向。
 _避免_：顺反共振（方向取 prograde/retrograde）
 
+### 垂直 Lyapunov 轨道（vertical orbit）
+共线平动点线性法向模态延拓出的三维周期族，设计入口为 `design_vertical`
+与 `design_vertical_family`。成员关于 x 轴对称，初始状态在 x 轴上
+(x0, 0, 0, 0, ẏ0, ż0)，每周期两次穿过 z=0 面时法向速度远大于面内速度，
+振幅取一个周期内 |z| 的最大值。与 Axial 的初始条件同构，区别在起链：
+Vertical 从线性垂直模态起链，面内运动只有二阶量级，Axial 从平面
+Lyapunov 族的垂直临界分岔点继承面内振幅。分类判据见 ADR 0042 的 2026-11-07
+修订。
+_避免_：垂直轨道（与极轨月心轨道混淆）、vertical 与 axial 混称
+
 ## 轨道分类学
 
 ### 月心分支（Moon-centered branch）

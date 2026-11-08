@@ -202,6 +202,7 @@ _SWEEP_GRID_FIELD = {
     "NRHO": "perilune_height_max_km",
     "AXIAL": "max_amplitude_km",
     "LYAPUNOV": "max_amplitude_km",
+    "VERTICAL": "max_amplitude_km",
     "SPO": "max_amplitude_km",
     "LPO": "max_amplitude_km",
     "HORSESHOE": "max_amplitude_km",
@@ -355,7 +356,7 @@ def _family_entry_kwargs(request: FamilyGenerationRequest) -> dict[str, Any]:
             "perilune_height_max_km": request.perilune_height_max_km,
             "continuation_direction": request.continuation_direction,
         }
-    if selection == "AXIAL":
+    if selection in ("AXIAL", "VERTICAL"):
         return {
             "max_amplitude_km": request.max_amplitude_km,
             "continuation_direction": request.continuation_direction,
@@ -583,7 +584,7 @@ class Catalog:
         """轨道族生成（二档）。
 
         Pydantic 模型校验 → 按 orbit_type 分派到算法层族生成入口 →
-        结构化错误。十三族均已实现，成功返回统一容器
+        结构化错误。十四族均已实现，成功返回统一容器
         ``FamilyGenerationResponse``（兼容 ``OrbitFamily`` 读取接口）；
         Lissajous 是拟周期参数采样，族上显式标注
         ``periodicity=quasi-periodic``。软失败使用同一响应保留部分族。
@@ -642,6 +643,18 @@ class Catalog:
                 result = design_lyapunov_family(
                     request.libration_point,
                     request.min_amplitude_km,
+                    request.max_amplitude_km,
+                    n_orbits=request.n_orbits,
+                    continuation_direction=request.continuation_direction,
+                )
+                response = _family_generation_payload(result)
+            elif sel == "VERTICAL":
+                from e2m2e.algorithm.family import design_vertical_family
+
+                assert request.max_amplitude_km is not None
+                assert request.continuation_direction is not None
+                result = design_vertical_family(
+                    request.libration_point,
                     request.max_amplitude_km,
                     n_orbits=request.n_orbits,
                     continuation_direction=request.continuation_direction,

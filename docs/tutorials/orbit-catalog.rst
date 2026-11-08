@@ -50,8 +50,8 @@
 输出解读
 --------
 
-- ``orbit_family_generation`` 支持 HALO、NRHO、AXIAL、LYAPUNOV、LISSAJOUS、
-  SPO、LPO、HORSESHOE、DRO、DPO、RO 以及周期倍化的 FIGURE_EIGHT、RING，字段按族适用
+- ``orbit_family_generation`` 支持 HALO、NRHO、AXIAL、LYAPUNOV、VERTICAL、
+  LISSAJOUS、SPO、LPO、HORSESHOE、DRO、DPO、RO 以及周期倍化的 FIGURE_EIGHT、RING，字段按族适用
   （如 NRHO 用 ``north_south``／``perilune_height_max_km``，LISSAJOUS 用
   ``amplitude_in_km``／``amplitude_out_km``，FIGURE_EIGHT 与 RING 用
   ``min_x0_km``／``max_x0_km`` 且仅限 L2）。缺省值由 model_validator 按族

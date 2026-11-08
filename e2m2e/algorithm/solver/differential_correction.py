@@ -29,6 +29,7 @@ _HALO_TIME_RECOVERY_SETUPS = {
     "halo_orbit_fixed_x0",
     "halo_orbit_fixed_z0",
     "axial_orbit_fixed_vz0",
+    "vertical_orbit_fixed_vz0",
 }
 
 
@@ -88,6 +89,7 @@ class DifferentialCorrection:
         "3D_symmetric_xz_fixed_x0",
         "3D_symmetric_xz_fixed_z0",
         "axial_orbit_fixed_vz0",
+        "vertical_orbit_fixed_vz0",
         "halo_orbit_fixed_z0",
         "halo_orbit_fixed_x0",
         "spo_fixed_x0",
@@ -364,11 +366,12 @@ class DifferentialCorrection:
         final_state = prop_result["states"][-1]
         closure_error = float(np.linalg.norm(final_state - initial_state))
 
-        # 非 Halo/Axial/SPO 的轨道可用一次速度微调消除积分截断误差。
+        # 非 Halo/Axial/Vertical/SPO 的轨道可用一次速度微调消除积分截断误差。
         if closure_error > 1e-10 and self.setup_type not in {
             "halo_orbit_fixed_x0",
             "halo_orbit_fixed_z0",
             "axial_orbit_fixed_vz0",
+            "vertical_orbit_fixed_vz0",
             "spo_fixed_x0",
         }:
             closure_error_vector = final_state - initial_state
@@ -407,6 +410,8 @@ class DifferentialCorrection:
     def _infer_family_type(self):
         if self.setup_type and "axial" in self.setup_type:
             return "axial"
+        if self.setup_type and "vertical" in self.setup_type:
+            return "vertical"
         if self.setup_type and ("3D" in self.setup_type or "halo" in self.setup_type):
             return "halo"
         if self.setup_type and "2D" in self.setup_type:
