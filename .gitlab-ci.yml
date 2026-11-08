@@ -28,6 +28,7 @@ default:
   - rust-toolchain.toml
   - .cargo/**/*
   - e2m2e/data/constants/constants.toml
+  - kernels/**/*
   - scripts/download_cspice.py
   - scripts/download_kernels.py
   - scripts/python_dll_dir.py
