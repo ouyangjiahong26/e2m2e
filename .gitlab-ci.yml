@@ -114,8 +114,9 @@ typecheck:
 # 并发时不再互写同一归档。shell runner 无预装 Python，固定目录 C:\Python313
 # 静默安装（仅一次），安装器 URL 由 CI 变量 PYTHON_INSTALLER_URL 覆盖
 # （默认 python.org 官方源）。测试 EXE 运行时加载 python313.dll，PATH 由
-# python_dll_dir.py 探测（#495）。装配与 Makefile test-rust 的 Windows 分支
-# 同口径，rust-test-windows 与发版构建共用这一份。
+# python_dll_dir.py 探测（#495）。测试命令与 Makefile test-rust 的 Windows
+# 分支一致，工具链与产物目录改用 runner 的常驻位置。rust-test-windows 与
+# 发版构建共用这一份。
 .windows-rust-env:
   variables:
     LIBCLANG_PATH: 'C:\Program Files\LLVM\bin'
