@@ -196,6 +196,28 @@ class TestLyapunovSweep:
         assert result.family.family_type == "lyapunov"
         assert 1 <= result.generated_members <= 2
 
+    def test_lyapunov_l3_amplitude_point_generates(self):
+        outcomes = run_family_sweep(
+            [
+                FamilySweepPoint(
+                    orbit_type="LYAPUNOV",
+                    libration_point=3,
+                    n_orbits=2,
+                    kwargs={
+                        "min_amplitude_km": 12000.0,
+                        "max_amplitude_km": 20000.0,
+                        "continuation_direction": "increase-amplitude",
+                    },
+                )
+            ]
+        )
+
+        assert outcomes[0].status is ConvergenceState.CONVERGED
+        result = outcomes[0].result
+        assert result is not None
+        assert result.family.family_type == "lyapunov"
+        assert 1 <= result.generated_members <= 2
+
     def test_lyapunov_jacobi_windows_filter_members(self):
         kwargs = {
             "min_amplitude_km": 12000.0,

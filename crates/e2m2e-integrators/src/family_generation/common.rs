@@ -1341,17 +1341,28 @@ pub(crate) fn correct_lyapunov_fixed_half_period(
         OTHER_FAMILY_STAGNATION_LIMIT,
         150,
     )?;
+    check_lyapunov_jacobi_jump(context, &orbit, guess)?;
+    check_lyapunov_member(&orbit, Some(guess))?;
+    Ok(orbit)
+}
+
+/// 相邻 Lyapunov 成员的 Jacobi 跳支守卫：固定半周期与 L3 固定 x0
+/// 两条大振幅段共用同一阈值。
+pub(crate) fn check_lyapunov_jacobi_jump(
+    context: Context,
+    orbit: &PeriodicOrbit,
+    guess: &PeriodicOrbit,
+) -> Result<(), Failure> {
     let jump =
         (jacobi_constant(context.mu, orbit.state) - jacobi_constant(context.mu, guess.state)).abs();
     if jump > LYAPUNOV_JACOBI_JUMP {
         return Err(Failure {
             status: "diverged",
             cause: "divergence_detected",
-            message: format!("Lyapunov 固定半周期修正跳支（ΔC={jump:.4}）"),
+            message: format!("Lyapunov 修正跳支（ΔC={jump:.4}）"),
         });
     }
-    check_lyapunov_member(&orbit, Some(guess))?;
-    Ok(orbit)
+    Ok(())
 }
 
 /// Lyapunov 成员准入：拒绝平动点平凡解、闭合误差越过契约与长周期伪解。

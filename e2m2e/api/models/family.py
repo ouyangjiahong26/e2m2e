@@ -39,7 +39,7 @@ _FAMILY_LIBRATION_POINT_RANGES: Mapping[str, tuple[int, ...]] = MappingProxyType
         "HALO": (1, 2),
         "NRHO": (1, 2),
         "AXIAL": (1, 2),
-        "LYAPUNOV": (1, 2),
+        "LYAPUNOV": (1, 2, 3),
         "LISSAJOUS": (1, 2, 3),
         "SPO": (4, 5),
         "LPO": (4, 5),
@@ -91,17 +91,18 @@ _FAMILY_DEFAULT_LIBRATION_POINT: Mapping[str, int] = MappingProxyType(
     }
 )
 
-#: Lyapunov 族生成振幅包络（km），按平动点分别标定（ADR 0061）。
-#: 上界取族行走最后稳定成员以下的保守圆整值，与设计侧 5000 到 60000 km
-#: 的星历包络分开：细步标定轨迹 L1 到 271803 km、L2 到 295481 km，公开
-#: 上界分别取 200000 与 210000 km。
+#: Lyapunov 族生成振幅包络（km），按平动点分别标定（ADR 0061、ADR 0067）。
+#: 上界取族行走最后稳定成员以下的保守圆整值，与设计侧星历包络分开：
+#: 细步标定轨迹 L1 到 271803 km、L2 到 295481 km，公开上界分别取 200000
+#: 与 210000 km。L3 的固定 x0 扫描到 500000 km 仍未失效，公开上界取
+#: 200000 km。
 _LYAPUNOV_FAMILY_AMPLITUDE_ENVELOPE_KM: Mapping[int, tuple[float, float]] = MappingProxyType(
-    {1: (5000.0, 200000.0), 2: (5000.0, 210000.0)}
+    {1: (5000.0, 200000.0), 2: (5000.0, 210000.0), 3: (5000.0, 200000.0)}
 )
 
 #: Lyapunov 族振幅窗口默认值（km），按平动点取包络内的标定值。
 _LYAPUNOV_DEFAULT_AMPLITUDE_KM: Mapping[int, tuple[float, float]] = MappingProxyType(
-    {1: (5000.0, 40000.0), 2: (5000.0, 50000.0)}
+    {1: (5000.0, 40000.0), 2: (5000.0, 50000.0), 3: (5000.0, 40000.0)}
 )
 
 #: Halo 固定 z0 延拓的安全上界（km），按平动点：L1≈26908、L2≈57660
@@ -283,8 +284,8 @@ class FamilyGenerationRequest(_ApiModel):
 
     公开参数用平动点统一术语（``libration_point``，1=L1 … 5=L5），由
     Facade 映射到各族算法参数。按 ``orbit_type`` 分派校验取值域
-    （与 ``DesignOrbitRequest`` 同构）：共线族（Halo/NRHO/Axial/Lyapunov）
-    仅 L1/L2，Lissajous 支持 L1/L2/L3，三角族（SPO/LPO/Horseshoe）仅
+    （与 ``DesignOrbitRequest`` 同构）：共线族中 Halo/NRHO/Axial 仅 L1/L2，
+    Lyapunov 支持 L1/L2/L3，Lissajous 支持 L1/L2/L3，三角族（SPO/LPO/Horseshoe）仅
     L4/L5，DRO 与 DPO 是月心族、RO 是地心族，均不绑定平动点（请求不得携带
     ``libration_point``）。周期倍化两族（FIGURE_EIGHT/RING）仅 L2，族参数
     是成员最大 x 垂直 y=0 穿越点的 x 坐标。十三族均已实现：周期族返回

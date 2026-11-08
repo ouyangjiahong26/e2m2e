@@ -75,6 +75,14 @@ _ORBIT_TYPE_RANGES: Mapping[str, Mapping[str, NumericRange]] = MappingProxyType(
         "ELFO": _GLOBAL_AMPLITUDE_OUT_RANGES,
     }
 )
+
+#: L3 Lyapunov 设计域（ADR 0067）。固定 x₀ 延拓在 L3 上扫到 500000 km
+#: 仍未失效，公开上界取 95000 km 的保守圆整值。下界沿用设计侧最小振幅
+#: 5000 km，默认振幅 10000 km 落在区间内。L1/L2 的区间为 5000 到 60000 km。
+_LYAPUNOV_L3_RANGES = _with_global_amplitude_out(
+    _range_map(amplitude=NumericRange(5000.0, 95000.0))
+)
+
 _LISSAJOUS_L1_L2_RANGES = _range_map(
     amplitude_in=NumericRange(0.0, 7600.0, minimum_inclusive=False),
     amplitude_out=NumericRange(0.0, 7600.0, minimum_inclusive=False),
@@ -120,7 +128,16 @@ class DesignOrbitRequest(_ApiModel):
         "逆行净卷绕 w=−(p+q)，顺行 w=p−q",
     )
     phase: float | None = Field(default=None, ge=0.0, le=1.0)
-    collinear_point: int | None = Field(default=None, ge=1, le=3)
+    collinear_point: int | None = Field(
+        default=None,
+        ge=1,
+        le=3,
+        description=(
+            "共线平动点编号：1=L1，2=L2，3=L3。"
+            "HALO 与 NRHO 仅 1、2，LYAPUNOV 与 LISSAJOUS 支持 3，"
+            "AXIAL 的 L3 尚未实现"
+        ),
+    )
     north_south: int | None = Field(default=None, ge=1, le=2)
     amplitude_in: float | None = Field(default=None, gt=0.0, le=100000.0)
     amplitude_out: float | None = Field(default=None, gt=0.0, le=100000.0)
@@ -144,7 +161,8 @@ class DesignOrbitRequest(_ApiModel):
         default=None,
         gt=0.0,
         description=(
-            "传播时长（秒）；None 时按 orbit_type 填默认。DPO 按修正后的单圈周期"
+            "传播时长（秒）；None 时按 orbit_type 填默认。LYAPUNOV 的 L3 默认约"
+            "一个周期（2400000 s），L1/L2 默认一年。DPO 按修正后的单圈周期"
             "取两圈，最多两圈，超过的请求被拒绝"
         ),
     )
@@ -189,6 +207,12 @@ class DesignOrbitRequest(_ApiModel):
                 ranges = _with_global_amplitude_out(
                     _range_map(amplitude=NumericRange(-limit, limit))
                 )
+        elif selection == "LYAPUNOV":
+            if collinear_point not in (None, 1, 2, 3):
+                raise ValueError(
+                    f"LYAPUNOV collinear_point 必须为 1、2 或 3，当前 {collinear_point!r}"
+                )
+            ranges = _LYAPUNOV_L3_RANGES if collinear_point == 3 else _ORBIT_TYPE_RANGES[selection]
         else:
             try:
                 ranges = _ORBIT_TYPE_RANGES[selection]
@@ -200,8 +224,9 @@ class DesignOrbitRequest(_ApiModel):
     def valid_range_contexts(cls) -> tuple[tuple[str, int | None], ...]:
         """全量导出条件值域用的 (orbit_type, collinear_point) 键集。
 
-        无平动点条件的族 point 为 None；HALO 与 LISSAJOUS 逐点展开
-        （HALO 为 L1/L2 两档独立域，LISSAJOUS 1/2 同表、3 独立）。
+        无平动点条件的族 point 为 None。HALO、LISSAJOUS 与 LYAPUNOV 按
+        平动点展开（HALO 为 L1/L2 两档独立域，LISSAJOUS 1/2 同表、3 独立，
+        LYAPUNOV 1/2 同表、3 独立）。
         """
         contexts = [(orbit_type, None) for orbit_type in _ORBIT_TYPE_RANGES]
         return (
@@ -211,6 +236,7 @@ class DesignOrbitRequest(_ApiModel):
             ("LISSAJOUS", 1),
             ("LISSAJOUS", 2),
             ("LISSAJOUS", 3),
+            ("LYAPUNOV", 3),
         )
 
     @classmethod
@@ -236,7 +262,13 @@ class DesignOrbitRequest(_ApiModel):
         # 单圈周期折算默认圈数（见 _resolve_dpo_duration），因为折算依赖
         # 振幅决定的周期，模型层拿不到。
         if self.duration is None and sel != "DPO":
-            self.duration = 5184000.0 if sel == "ELFO" else 31557600.0
+            if sel == "ELFO":
+                self.duration = 5184000.0
+            elif sel == "LYAPUNOV" and self.collinear_point == 3:
+                # L3 默认取约一个周期，与设计包络的星历标定一致。
+                self.duration = 2400000.0
+            else:
+                self.duration = 31557600.0
 
         if sel == "ELFO":
             if self.semi_major_axis is None:
@@ -305,12 +337,12 @@ class DesignOrbitRequest(_ApiModel):
             if self.collinear_point is None:
                 self.collinear_point = 2
             if self.amplitude is None:
-                self.amplitude = 12000.0
+                self.amplitude = 10000.0 if self.collinear_point == 3 else 12000.0
             if self.phase is None:
                 self.phase = 0.0
-            if self.collinear_point not in (1, 2):
+            if self.collinear_point not in (1, 2, 3):
                 raise ValueError(
-                    f"LYAPUNOV collinear_point 必须为 1 或 2，当前 {self.collinear_point}"
+                    f"LYAPUNOV collinear_point 必须为 1、2 或 3，当前 {self.collinear_point}"
                 )
         elif sel == "AXIAL":
             if self.collinear_point is None:

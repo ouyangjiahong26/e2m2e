@@ -14,6 +14,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from e2m2e.api.catalog_ingest import build_design_record
 from e2m2e.api.config import Config
 from e2m2e.api.facade import Facade, mcp_tools, tool_inventory
 from e2m2e.api.models import (
@@ -23,6 +24,7 @@ from e2m2e.api.models import (
     CatalogQueryRequest,
     CatalogSweepRequest,
     CatalogTagRequest,
+    DesignOrbitRequest,
     OrbitError,
 )
 from e2m2e.data.constants import Datum
@@ -482,6 +484,54 @@ class TestAutoIngest:
         assert all(summary.libration_point == 1 for summary in summaries)
         assert all(summary.has_cr3bp and not summary.has_ephemeris for summary in summaries)
         assert set(response.taxonomy_labels) == {"lyapunov_l1"}
+
+    def test_lyapunov_l3_family_members_land_in_catalog(self):
+        facade = Facade()
+        response = facade.catalog.orbit_family_generation(
+            orbit_type="LYAPUNOV",
+            libration_point=3,
+            min_amplitude_km=12000.0,
+            max_amplitude_km=20000.0,
+            n_orbits=2,
+        )
+
+        assert response.family_id is not None
+        summaries = facade.catalog.catalog_query(family_id=response.family_id).records
+        assert len(summaries) == len(response.orbits)
+        assert all(summary.orbit_family == "lyapunov" for summary in summaries)
+        assert all(summary.libration_point == 3 for summary in summaries)
+        assert set(response.taxonomy_labels) == {"lyapunov_l3"}
+
+    def test_lyapunov_l3_design_record_stamps_libration_point_and_label(self):
+        from e2m2e.algorithm.family import design_lyapunov
+
+        request = DesignOrbitRequest(
+            orbit_type="LYAPUNOV",
+            collinear_point=3,
+            amplitude=5000.0,
+            output_step=7200.0,
+        )
+        orbit = design_lyapunov(3, 5000.0)
+        result = SimpleNamespace(
+            cr3bp_orbit=orbit,
+            ephemeris=None,
+            status=ConvergenceState.CONVERGED,
+            cause=FailureCause.NONE,
+            message="任务完成",
+            cr3bp_jacobi=orbit.system.get_jacobi_constant(orbit.states[0]),
+            correction=None,
+            epoch_utc="2024-01-01T00:00:00",
+            duration_day=2_400_000.0 / 86400.0,
+            output_step_sec=7200.0,
+            correction_method="segmented",
+        )
+
+        record = build_design_record(request, result)
+        assert record is not None
+        meta, arrays = record
+        assert meta["classification"]["libration_point"] == 3
+        assert meta["classification"]["taxonomy_labels"] == ["lyapunov_l3"]
+        assert "cr3bp/states" in arrays
 
     def test_control_record_points_to_source_record(self, monkeypatch):
         _fake_design(monkeypatch, _make_design_result())

@@ -73,6 +73,28 @@ def test_design_orbit_lyapunov_ephemeris_correction_smoke():
     assert len(result.ephemeris) > 0
 
 
+def test_design_orbit_lyapunov_l3_ephemeris_correction_smoke():
+    """L3 Lyapunov 默认振幅走通 segmented 修正。"""
+    # L3 默认时长就是一个周期，长弧修正不进默认套件（ADR 0037）。
+    result = design_orbit(
+        make_design_request(
+            orbit_type="LYAPUNOV",
+            collinear_point=3,
+            amplitude=10000.0,
+            duration=2_400_000.0,
+            output_step=7200.0,
+        )
+    )
+
+    assert result.orbit_type == "LYAPUNOV"
+    assert result.cr3bp_orbit is not None
+    assert result.correction is not None
+    assert result.correction.status is ConvergenceState.CONVERGED
+    assert result.correction.max_residual < CORRECTION_TOL_KM
+    assert result.correction_method == "segmented"
+    assert len(result.ephemeris) > 0
+
+
 def test_design_orbit_dpo_default_rev_budget_smoke():
     """#841：DPO 默认请求按两圈折算时长，segmented 星历修正收敛。
 

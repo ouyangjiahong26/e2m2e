@@ -1,9 +1,9 @@
 """Lyapunov 族生成振幅包络标定（issue #860）。
 
 手工诊断脚本，不进 pytest 集合、不被 CI 或 Makefile 调用，不作任何测试
-的 oracle。对 L1 与 L2 各跑一次宽窗口族生成，打印结局、成员数、最后
-三个成员的振幅、周期、x0、闭合误差与 Jacobi 常数，供 ADR 0061 的族
-生成振幅包络标定复跑。
+的 oracle。对 L1、L2 与 L3 各跑一次宽窗口族生成，打印结局、成员数、最后
+三个成员的振幅、周期、x0、闭合误差与 Jacobi 常数，供 ADR 0061 与 ADR 0067
+的族生成振幅包络标定复跑。
 
 用法：
     .venv/bin/python scripts/calibrate_lyapunov_family_envelope.py
@@ -44,7 +44,7 @@ def main() -> int:
     parser.add_argument("--n-orbits", type=int, default=400)
     args = parser.parse_args()
 
-    for point in (1, 2):
+    for point in (1, 2, 3):
         result = design_lyapunov_family(
             point,
             args.min_amplitude_km,

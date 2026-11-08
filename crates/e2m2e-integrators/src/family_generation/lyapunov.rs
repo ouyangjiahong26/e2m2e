@@ -1,17 +1,18 @@
 //! Lyapunov 族：共线点邻域的平面周期轨道族（issue #860）。
 //!
 //! 振幅定义为一个周期内 ``max|y|``（km），与 Python 单轨入口一致。小振
-//! 幅段固定 x0 修正，越过种子振幅后改用固定半周期修正，避免同一 x0 上
-//! 的 Lyapunov/DRO 多解跳支。延拓按振幅间隔推进并在窗口内按成员预算
-//! 采样，而不是把成员预算全部花在窗口一端。
+//! 幅段固定 x0 修正。L1/L2 越过种子振幅后改用固定半周期修正，避免同一
+//! x0 上的 Lyapunov/DRO 多解跳支。L3 的固定半周期修正会收敛到平动点
+//! 平凡解，因此大振幅段继续用固定 x0 小步延拓。延拓按振幅间隔推进并在
+//! 窗口内按成员预算采样，而不是把成员预算全部花在窗口一端。
 
 use std::f64::consts::TAU;
 
 use crate::family::collinear_center_modes;
 
 use super::common::{
-    continue_lyapunov_fixed_x0, correct_lyapunov_fixed_half_period, failure_outcome,
-    lyapunov_amplitude_km, lyapunov_seed_orbit, member_with_amplitude, Failure,
+    check_lyapunov_jacobi_jump, continue_lyapunov_fixed_x0, correct_lyapunov_fixed_half_period,
+    failure_outcome, lyapunov_amplitude_km, lyapunov_seed_orbit, member_with_amplitude, Failure,
 };
 use super::types::{Context, Member, Outcome, PeriodicOrbit};
 
@@ -33,6 +34,10 @@ const STEP_MARGIN: usize = 64;
 /// 窗口远置时按窗口宽度分摊步长导致步数爆炸。
 const TRAVEL_AMPLITUDE_STEP_KM: f64 = 5000.0;
 
+/// 行程步数预算的保守振幅间隔（km/步）。L3 的固定 x0 行程步被
+/// STEP_X0 钳制在约 1500 km/步，这里按更小的 500 km/步估算上限。
+const MIN_TRAVEL_AMPLITUDE_STEP_KM: f64 = 500.0;
+
 /// 窗口内的采样振幅间隔（km）：由成员预算分摊窗口宽度，上限保证相邻
 /// 成员 Jacobi 连续，下限避免极窄窗口把步长压到修正噪声量级。
 const MAX_SAMPLING_AMPLITUDE_STEP_KM: f64 = 1000.0;
@@ -46,8 +51,8 @@ pub(crate) fn generate(
     member_limit: usize,
     direction: &str,
 ) -> Result<Outcome, String> {
-    if point != 1 && point != 2 {
-        return Err("Lyapunov 平动点必须为 L1 或 L2".to_string());
+    if point != 1 && point != 2 && point != 3 {
+        return Err("Lyapunov 平动点必须为 L1、L2 或 L3".to_string());
     }
     if member_limit == 0 {
         return Err("n_orbits 必须大于 0".to_string());
@@ -98,7 +103,16 @@ pub(crate) fn generate(
     // 且成员少的请求也要能走到窗口上端。
     let window_steps =
         ((max_amplitude_km - min_amplitude_km) / MAX_SAMPLING_AMPLITUDE_STEP_KM).ceil() as usize;
-    let step_budget = member_limit.max(window_steps).saturating_add(STEP_MARGIN);
+    // L3 的固定 x0 行程步被 STEP_X0 钳制，远离种子的窗口需要更多步。
+    // 按保守的 500 km/步估算种子到窗口两端的行程，只作步数上限。
+    let travel_km = (max_amplitude_km - seed_amplitude)
+        .abs()
+        .max((seed_amplitude - min_amplitude_km).abs());
+    let travel_steps = (travel_km / MIN_TRAVEL_AMPLITUDE_STEP_KM).ceil() as usize;
+    let step_budget = member_limit
+        .max(window_steps)
+        .max(travel_steps)
+        .saturating_add(STEP_MARGIN);
 
     let mut covered_lower = seed_amplitude <= min_amplitude_km;
     let mut covered_upper = seed_amplitude >= max_amplitude_km;
@@ -130,15 +144,27 @@ pub(crate) fn generate(
             if seed_amplitude >= max_amplitude_km {
                 continue;
             }
-            let (members, covered, branch_failure) = walk_high(
-                context,
-                seed,
-                seed_amplitude,
-                min_amplitude_km,
-                max_amplitude_km,
-                sampling_step,
-                step_budget,
-            );
+            let (members, covered, branch_failure) = if point == 3 {
+                walk_high_fixed_x0(
+                    context,
+                    seed,
+                    seed_amplitude,
+                    min_amplitude_km,
+                    max_amplitude_km,
+                    sampling_step,
+                    step_budget,
+                )
+            } else {
+                walk_high(
+                    context,
+                    seed,
+                    seed_amplitude,
+                    min_amplitude_km,
+                    max_amplitude_km,
+                    sampling_step,
+                    step_budget,
+                )
+            };
             candidates.extend(members);
             covered_upper |= covered;
             if failure.is_none() {
@@ -341,6 +367,88 @@ fn walk_high(
         step = (target / slope).clamp(MIN_STEP_HALF_PERIOD, max_step);
         current = orbit;
         current_t = t_try;
+        current_amplitude = amplitude;
+    }
+    (members, covered, failure)
+}
+
+/// 大振幅段（L3）：固定 x0，向远离平动点方向行走，振幅递增。
+///
+/// L3 的固定半周期修正会收敛到平动点平凡解，因此大振幅段继续用固定
+/// x0 小步延拓。步长按振幅间隔与局部斜率换算，修正失败时减半重试。
+fn walk_high_fixed_x0(
+    context: Context,
+    seed: PeriodicOrbit,
+    seed_amplitude: f64,
+    min_amplitude_km: f64,
+    max_amplitude_km: f64,
+    sampling_step: f64,
+    step_budget: usize,
+) -> (Vec<(PeriodicOrbit, f64)>, bool, Option<Failure>) {
+    let mut members = Vec::new();
+    let mut covered = false;
+    let mut current = seed;
+    let mut current_x0 = seed.state[0];
+    let mut current_amplitude = seed_amplitude;
+    let mut step = MIN_STEP_X0;
+    let mut failure = None;
+
+    for _ in 0..step_budget {
+        let x_try = current_x0 - step;
+        let orbit = match continue_lyapunov_fixed_x0(context, x_try, &current) {
+            Ok(orbit) => orbit,
+            Err(step_failure) => {
+                step *= 0.5;
+                if step < MIN_STEP_X0 {
+                    failure = Some(step_failure);
+                    break;
+                }
+                continue;
+            }
+        };
+        if let Err(jump_failure) = check_lyapunov_jacobi_jump(context, &orbit, &current) {
+            step *= 0.5;
+            if step < MIN_STEP_X0 {
+                failure = Some(jump_failure);
+                break;
+            }
+            continue;
+        }
+        let amplitude = match lyapunov_amplitude_km(context, &orbit) {
+            Ok(amplitude) => amplitude,
+            Err(measure_failure) => {
+                failure = Some(measure_failure);
+                break;
+            }
+        };
+        if amplitude < current_amplitude - 1.0 {
+            failure = Some(stagnated_failure(
+                "Lyapunov L3 大振幅段振幅不再随 x0 单调递增",
+            ));
+            break;
+        }
+        covered |= amplitude >= max_amplitude_km;
+        if (min_amplitude_km..=max_amplitude_km).contains(&amplitude) {
+            members.push((orbit, amplitude));
+        }
+        if amplitude > max_amplitude_km {
+            break;
+        }
+        let slope = (amplitude - current_amplitude) / (x_try - current_x0);
+        if slope >= -1e-12 {
+            failure = Some(stagnated_failure(
+                "Lyapunov L3 大振幅段振幅对 x0 的变化率归零",
+            ));
+            break;
+        }
+        let target = if (min_amplitude_km..=max_amplitude_km).contains(&amplitude) {
+            sampling_step
+        } else {
+            TRAVEL_AMPLITUDE_STEP_KM
+        };
+        step = (target / slope.abs()).clamp(MIN_STEP_X0, STEP_X0);
+        current = orbit;
+        current_x0 = x_try;
         current_amplitude = amplitude;
     }
     (members, covered, failure)

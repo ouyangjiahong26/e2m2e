@@ -94,8 +94,9 @@ class ValidRangesResponse(ResultResponse):
 
     无参数；包版本即值域版本（清单随发布冻结，调用方每会话取一次、
     升级后刷新）。design_orbit 键为 orbit_type（LISSAJOUS 逐平动点拆
-    LISSAJOUS_L1/L2/L3）；family_generation_ranges 键为 族_Ln（DRO 不绑
-    平动点，键不带后缀）；family_generation_options 为族生成的离散选项。
+    LISSAJOUS_L1/L2/L3，LYAPUNOV 拆出 LYAPUNOV_L3，其余 LYAPUNOV 键为
+    L1/L2。family_generation_ranges 键为 族_Ln（DRO 不绑平动点，键不带
+    后缀）；family_generation_options 为族生成的离散选项。
     """
 
     design_orbit: dict[str, dict[str, RangeSpec]] = Field(

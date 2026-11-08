@@ -50,6 +50,11 @@ class TestDesignOrbitRequest:
             0.0,
         )
 
+        lyapunov_l3 = DesignOrbitRequest(orbit_type="LYAPUNOV", collinear_point=3)
+        assert (lyapunov_l3.amplitude, lyapunov_l3.phase) == (10000.0, 0.0)
+        assert lyapunov_l3.duration == 2400000.0
+        assert lyapunov.duration == 31557600.0
+
         elfo = DesignOrbitRequest(orbit_type="ELFO", semi_major_axis=3000.0)
         assert elfo.duration == 5184000.0
         assert elfo.inclination == 75.0
@@ -74,7 +79,11 @@ class TestDesignOrbitRequest:
                 {"orbit_type": "ELFO", "semi_major_axis": 3000.0, "amplitude_out": 80000.0},
                 "amplitude_out",
             ),
-            ({"orbit_type": "LYAPUNOV", "collinear_point": 3}, "collinear_point"),
+            (
+                {"orbit_type": "LYAPUNOV", "collinear_point": 3, "amplitude": 95001.0},
+                "amplitude",
+            ),
+            ({"orbit_type": "LYAPUNOV", "collinear_point": 4}, "collinear_point"),
         ],
     )
     def test_rejects_invalid_input(self, kwargs, field):
@@ -126,6 +135,17 @@ class TestDesignOrbitRequest:
                 DesignOrbitRequest(orbit_type=orbit_type, **{field: minimum})
             accepted = DesignOrbitRequest(orbit_type=orbit_type, **{field: minimum + 1.0})
             assert getattr(accepted, field) == minimum + 1.0
+
+    def test_lyapunov_l3_domain_is_separate_from_l1_l2(self):
+        numeric_range = DesignOrbitRequest.valid_ranges("LYAPUNOV", collinear_point=3)["amplitude"]
+        assert (numeric_range.minimum, numeric_range.maximum) == (5000.0, 95000.0)
+        accepted = DesignOrbitRequest(orbit_type="LYAPUNOV", collinear_point=3, amplitude=95000.0)
+        assert accepted.amplitude == 95000.0
+        with pytest.raises(ValidationError, match="amplitude"):
+            DesignOrbitRequest(orbit_type="LYAPUNOV", collinear_point=3, amplitude=95001.0)
+        for point in (None, 1, 2):
+            l12 = DesignOrbitRequest.valid_ranges("LYAPUNOV", collinear_point=point)["amplitude"]
+            assert (l12.minimum, l12.maximum) == (5000.0, 60000.0)
 
     def test_halo_l1_domain_tightened_to_fixed_z0_limit(self):
         """#643：HALO 振幅域逐平动点分档——L1 止于固定 z0 延拓安全上界 26 908 km。"""
