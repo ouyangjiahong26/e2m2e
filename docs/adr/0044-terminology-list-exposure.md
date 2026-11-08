@@ -73,3 +73,8 @@ ADR 0043 的轨道库类增加 `catalog_terminology`，一个 `mcp_exposed` 方�
 ### 代价
 
 - 工具面上多一个工具，依据准入判据而非数字来接受。
+
+*（修订注 2026-11-08，#866：术语清单增加 `orbit_class` 闭值集，分类学
+标签变为 43 条，记录侧族名增加 `low_earth_orbit`、`medium_earth_orbit`、
+`highly_elliptical_orbit`、`low_lunar_orbit`，`elfo` 按 #872 改名。详见
+ADR 0068。）*

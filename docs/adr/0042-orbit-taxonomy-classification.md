@@ -287,3 +287,12 @@ vertical crossing under the new criterion). The declared amplitude
 envelope is 60 000 km for both L1 and L2: the family folds at about
 98 000 km on L2, L1 is not reachable by the family walk at 80 000 km, and
 the criteria keep margin on both sides inside the envelope.
+
+## Revision (2026-11-08, #866)
+
+分类学拆成两轴。`taxonomy_labels` 只承载周期族标签，新增 `orbit_class`
+承载轨道类别，闭值为 `low_earth_orbit`、`medium_earth_orbit`、
+`highly_elliptical_orbit`、`elliptical_lunar_frozen_orbit`、
+`low_lunar_orbit`、`distant_lunar_orbit`。类别判据按密切根数，在本 ADR 的周期族级联返回 `unclassified` 之后执行，
+周期闭合闸只把输入交给类别分支。月心分支新增 `low_retrograde`，
+判据是月心逆行且 `ρ_max ≤ 0.031` DU，42 标签变为 43。详见 ADR 0068。
