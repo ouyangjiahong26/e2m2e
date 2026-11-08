@@ -1030,7 +1030,7 @@ class Facade:
         合法参数区间及族生成离散选项，无参数。包版本即值域版本：调用方每
         会话取一次、升级后刷新；区间与校验器同源（直接消费请求模型的
         valid_ranges/valid_options，不另存副本）。键为 orbit_type 或 族_Ln
-        （LISSAJOUS 按平动点拆分，DRO 不带后缀）；区间携带字段单位
+        （LISSAJOUS 逐点拆分，LYAPUNOV 另拆出 L3，DRO 不带后缀）。区间携带字段单位
         （unit，如 km；缺省为无量纲或计数值）。"""
 
         def context_key(orbit_type: str, point: int | None) -> str:

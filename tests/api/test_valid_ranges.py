@@ -29,6 +29,9 @@ class TestValidRangesResponse:
         assert response.design_orbit["LISSAJOUS_L1"]["amplitude_in"].maximum == 7600.0
         assert response.design_orbit["LISSAJOUS_L2"]["amplitude_in"].maximum == 7600.0
         assert response.design_orbit["LISSAJOUS_L3"]["amplitude_in"].maximum == 100000.0
+        # LYAPUNOV 逐点拆分：L1/L2 共用 60000 km，L3 独立放宽到 95000 km
+        assert response.design_orbit["LYAPUNOV"]["amplitude"].maximum == 60000.0
+        assert response.design_orbit["LYAPUNOV_L3"]["amplitude"].maximum == 95000.0
 
     def test_ro_resonance_domains(self):
         """#862：RO 键存在且共振比/振幅包络与设计校验器同源。"""
@@ -124,14 +127,18 @@ class TestValidRangesResponse:
             FamilyGenerationRequest(orbit_type="DPO", max_amplitude_km=27500.1)
 
     def test_lyapunov_family_envelope_is_calibrated_per_point(self):
-        """#860：Lyapunov 族生成包络按 L1/L2 分别标定，与设计侧分开。"""
+        """#860、#863：Lyapunov 族生成包络按 L1/L2/L3 分别标定，与设计侧分开。"""
         response = Facade().valid_ranges()
         l1 = response.family_generation_ranges["LYAPUNOV_L1"]["max_amplitude_km"]
         l2 = response.family_generation_ranges["LYAPUNOV_L2"]["max_amplitude_km"]
+        l3 = response.family_generation_ranges["LYAPUNOV_L3"]["max_amplitude_km"]
         assert (l1.minimum, l1.maximum) == (5000.0, 200000.0)
         assert (l2.minimum, l2.maximum) == (5000.0, 210000.0)
+        assert (l3.minimum, l3.maximum) == (5000.0, 200000.0)
         design = DesignOrbitRequest.valid_ranges("LYAPUNOV", collinear_point=2)["amplitude"]
         assert (design.minimum, design.maximum) == (5000.0, 60000.0)
+        design_l3 = DesignOrbitRequest.valid_ranges("LYAPUNOV", collinear_point=3)["amplitude"]
+        assert (design_l3.minimum, design_l3.maximum) == (5000.0, 95000.0)
 
     def test_lyapunov_request_defaults_and_validator_share_ranges(self):
         request = FamilyGenerationRequest(orbit_type="LYAPUNOV")
@@ -151,8 +158,13 @@ class TestValidRangesResponse:
             max_amplitude_km=l1_ranges["max_amplitude_km"].maximum,
         )
         assert accepted.max_amplitude_km == l1_ranges["max_amplitude_km"].maximum
+        l3_request = FamilyGenerationRequest(orbit_type="LYAPUNOV", libration_point=3)
+        assert l3_request.libration_point == 3
+        assert (l3_request.min_amplitude_km, l3_request.max_amplitude_km) == (5000.0, 40000.0)
+        l3_ranges = FamilyGenerationRequest.valid_ranges("LYAPUNOV", libration_point=3)
+        assert l3_ranges["max_amplitude_km"].maximum == 200000.0
         with pytest.raises(ValidationError, match="libration_point"):
-            FamilyGenerationRequest(orbit_type="LYAPUNOV", libration_point=3)
+            FamilyGenerationRequest(orbit_type="LYAPUNOV", libration_point=4)
         with pytest.raises(ValidationError, match="min_amplitude_km"):
             FamilyGenerationRequest(
                 orbit_type="LYAPUNOV", min_amplitude_km=30000.0, max_amplitude_km=20000.0

@@ -10,6 +10,7 @@ from __future__ import annotations
 import pytest
 
 from e2m2e.algorithm.family import design_lyapunov, design_lyapunov_family
+from e2m2e.algorithm.orbit_taxonomy import classify_orbit
 from e2m2e.integrators import orbit_family_metric_py
 from e2m2e.status import ConvergenceState, FailureCause
 
@@ -128,3 +129,72 @@ def test_lyapunov_family_unreachable_window_is_checkable_soft_failure() -> None:
     assert result.cause is FailureCause.CONSTRAINT_VIOLATION
     assert result.generated_members == 0
     assert len(result.family) == 0
+
+
+def test_lyapunov_family_l3_covers_window_and_classifies() -> None:
+    result = design_lyapunov_family(3, 12000.0, 30000.0, n_orbits=5)
+
+    assert result.status is ConvergenceState.CONVERGED
+    assert result.cause is FailureCause.NONE
+    assert result.family.family_type == "lyapunov"
+    assert result.generated_members == 5
+
+    amplitudes = [_amplitude_km(orbit) for orbit in result.family.orbits]
+    assert amplitudes == sorted(amplitudes)
+    assert min(amplitudes) < 16000.0
+    assert max(amplitudes) > 27000.0
+    jacobis = [orbit.system.get_jacobi_constant(orbit.states[0]) for orbit in result.family.orbits]
+    for previous, current in zip(jacobis, jacobis[1:], strict=False):
+        assert abs(current - previous) <= 0.02
+    for orbit in result.family.orbits:
+        assert 12000.0 - 20.0 <= _amplitude_km(orbit) <= 30000.0 + 20.0
+        assert orbit.period is not None
+        assert orbit.closure_error is not None and orbit.closure_error <= 1e-8
+        state = orbit.states[0]
+        assert state[2] == 0.0 and state[5] == 0.0
+        assert abs(state[4]) > 1e-6
+        labels = classify_orbit(orbit.states, period=orbit.period).labels
+        assert [label.canonical for label in labels] == ["lyapunov_l3"]
+
+
+def test_lyapunov_family_l3_default_window_converges() -> None:
+    result = design_lyapunov_family(3, 5000.0, 40000.0, n_orbits=10)
+
+    assert result.status is ConvergenceState.CONVERGED
+    assert result.cause is FailureCause.NONE
+    assert result.generated_members == 10
+    amplitudes = [_amplitude_km(orbit) for orbit in result.family.orbits]
+    assert amplitudes == sorted(amplitudes)
+    assert min(amplitudes) < 8000.0
+    assert max(amplitudes) > 0.85 * 40000.0
+    for orbit in result.family.orbits:
+        assert orbit.closure_error is not None and orbit.closure_error <= 1e-8
+
+
+def test_lyapunov_family_l3_matches_single_orbit_design() -> None:
+    result = design_lyapunov_family(3, 12000.0, 24000.0, n_orbits=4)
+    assert result.status is ConvergenceState.CONVERGED
+    assert len(result.family.orbits) >= 3
+
+    for member in result.family.orbits[:3]:
+        amplitude = _amplitude_km(member)
+        single = design_lyapunov(3, amplitude)
+        assert abs(_amplitude_km(single) - amplitude) <= 20.0
+        assert single.period is not None and member.period is not None
+        assert abs(single.period / member.period - 1.0) <= 1e-3
+
+
+def test_lyapunov_family_l3_far_window_covers_envelope() -> None:
+    # 远窗口需要足够的行程步数预算，不能被窗口宽度预算卡住。
+    result = design_lyapunov_family(3, 150000.0, 200000.0, n_orbits=50)
+
+    assert result.status is ConvergenceState.CONVERGED
+    assert result.cause is FailureCause.NONE
+    # 采样相位可能让成员数比预算少一条，覆盖要求由振幅两端保证。
+    assert result.generated_members >= 45
+    amplitudes = [_amplitude_km(orbit) for orbit in result.family.orbits]
+    assert amplitudes == sorted(amplitudes)
+    # 窗口两端由越过边界的行程成员确认覆盖，窗口内末成员可差一个采样步。
+    assert 150000.0 - 20.0 <= min(amplitudes) < 150000.0 + 1100.0
+    assert 200000.0 - 1100.0 <= max(amplitudes) <= 200000.0 + 20.0
+    assert max(amplitudes) > 190000.0
