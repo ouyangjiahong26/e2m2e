@@ -65,8 +65,7 @@ def test_family_record_stamps_dro():
     family, request = _family_from_baseline("dro", "dro")
     _, records = _record(family, request)
     assert all(
-        meta["classification"]["taxonomy_labels"] == ["distant_retrograde"]
-        for meta, _arrays in records
+        meta["classification"]["taxonomy_labels"] == ["low_retrograde"] for meta, _arrays in records
     )
 
 
@@ -78,7 +77,7 @@ def test_family_record_quasi_periodic_family_gets_empty_labels():
 
 def test_family_record_conflict_warns_and_keeps_measured(caplog):
     """设计侧族与实测不符：记 warning，按实测值入库（两边都保留）。"""
-    family, request = _family_from_baseline("halo-l1", "dro")  # 谎报族：期望 distant_retrograde
+    family, request = _family_from_baseline("halo-l1", "dro")  # 谎报族：期望 low/distant retrograde
     with caplog.at_level(logging.WARNING, logger="e2m2e.api.catalog_ingest"):
         _, records = _record(family, request)
     assert all(
@@ -156,7 +155,7 @@ def test_store_roundtrip_members_carry_labels(tmp_path):
         store.put(meta, arrays)
     summaries = store.query(CatalogFilter())
     assert len(summaries) == len(records)
-    assert all(s["classification"]["taxonomy_labels"] == ["distant_retrograde"] for s in summaries)
+    assert all(s["classification"]["taxonomy_labels"] == ["low_retrograde"] for s in summaries)
     store.close()
 
 

@@ -14,7 +14,7 @@ class TestCatalogTerminology:
     def test_response_carries_the_three_lists(self):
         response = Facade().catalog.catalog_terminology()
         assert response.taxonomy_labels == label_legend()
-        assert len(response.taxonomy_labels) == 42
+        assert len(response.taxonomy_labels) == 43
         assert response.orbit_families == list(RECORD_ORBIT_FAMILIES)
         assert "lyapunov" in response.orbit_families
         assert response.transfer_types == list(TRANSFER_TYPES)

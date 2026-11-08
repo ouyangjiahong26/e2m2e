@@ -93,7 +93,7 @@ _DESIGN_TAXONOMY_EXPECTATIONS: dict[str, set[str]] = {
     "axial": {"axial_l1", "axial_l2", "axial_l3", "axial_l4", "axial_l5"},
     "vertical": {"vertical_l1", "vertical_l2"},
     "lyapunov": {"lyapunov_l1", "lyapunov_l2", "lyapunov_l3"},
-    "dro": {"distant_retrograde"},
+    "dro": {"distant_retrograde", "low_retrograde"},
     # RO 的期望标签随请求的共振比走（resonant_p_q），静态表取 11 个
     # 共振标签的全集；成员周期随振幅漂移出通约容差时实测与期望不符，
     # 走冲突告警路径，不失败。

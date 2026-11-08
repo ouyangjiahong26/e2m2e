@@ -1,11 +1,12 @@
 """轨道库术语清单（ADR 0044）：调用方渲染结果所需的全部闭值集。
 
 
-三份闭值集作为静态参考数据住在这里：42 标签分类学表（自
+四份闭值集作为静态参考数据住在这里：43 标签分类学表（自
 ``algorithm/orbit_taxonomy`` 迁入；分类器判据留在算法层、向上读本表，
-依赖方向合法）、记录侧 ``orbit_family`` 族名、``transfer_type`` 转移
-类型。三者经一个注册工具出库（``catalog_terminology``，ADR 0043 决策 6
-第二款准入的首例执行：内容被响应字段引用且无既有工具可供给）。
+依赖方向合法）、``orbit_class`` 类别、记录侧 ``orbit_family`` 族名与
+``transfer_type`` 转移类型。标签表、族名与转移类型三者经一个注册工具
+出库（``catalog_terminology``，ADR 0043 决策 6 第二款准入的首例执行），
+``orbit_class`` 的出库随 #876 接入。
 包版本即术语版本：清单随发布冻结，调用方每会话取一次、升级后刷新
 （ADR 0044 决策 4）。
 
@@ -30,6 +31,7 @@ from dataclasses import dataclass
 __all__ = [
     "TAXONOMY",
     "TAXONOMY_BY_CANONICAL",
+    "ORBIT_CLASSES",
     "Hemisphere",
     "ResonanceDirection",
     "TaxonomyCategory",
@@ -109,7 +111,7 @@ def _hemispheric(family: str, point: int | None, hemisphere: Hemisphere) -> Taxo
     )
 
 
-#: 42 标签全集，顺序即 issue #581 清单顺序。
+#: 43 标签全集，顺序即 issue #581 清单与 ADR 0068 增补后的清单顺序。
 TAXONOMY: tuple[TaxonomyLabel, ...] = tuple(
     [
         # 平动点轨道（Libration Point Orbits）
@@ -127,6 +129,7 @@ TAXONOMY: tuple[TaxonomyLabel, ...] = tuple(
         *(_hemispheric("dragonfly", None, hemisphere) for hemisphere in _hemis_pair()),
         # 月球中心轨道（Moon Centered Orbits）
         TaxonomyLabel(TaxonomyCategory.MOON_CENTERED, "distant_retrograde"),
+        TaxonomyLabel(TaxonomyCategory.MOON_CENTERED, "low_retrograde"),
         TaxonomyLabel(TaxonomyCategory.MOON_CENTERED, "distant_prograde"),
         TaxonomyLabel(
             TaxonomyCategory.MOON_CENTERED,
@@ -185,6 +188,18 @@ def label_legend() -> dict[str, dict[str, object]]:
             ),
         }
     return legend
+
+
+#: orbit_class 闭值集（ADR 0068 决策 1）：按中心天体与运动区域划分，与
+#: 周期族标签正交。记录与响应只落规范字符串。
+ORBIT_CLASSES: tuple[str, ...] = (
+    "low_earth_orbit",
+    "medium_earth_orbit",
+    "highly_elliptical_orbit",
+    "elliptical_lunar_frozen_orbit",
+    "low_lunar_orbit",
+    "distant_lunar_orbit",
+)
 
 
 #: 记录侧 orbit_family 闭值集（ADR 0044 决策 2）：ingest 能盖到库记录上的

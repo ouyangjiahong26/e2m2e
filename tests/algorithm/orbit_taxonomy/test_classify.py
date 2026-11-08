@@ -37,7 +37,7 @@ EXPECTED_FAMILY_LABELS = {
         "low_prograde_eastern",
         "low_prograde_western",
     },
-    "dro": {"distant_retrograde"},
+    "dro": {"distant_retrograde", "low_retrograde"},
     "halo-l1": {"halo_l1_northern"},
     "halo-l2": {"halo_l2_northern"},
     "lpo-l4": {"longperiod_l4"},
@@ -75,13 +75,24 @@ def test_baseline_family_members_classify(family: str, expected: set[str]):
     assert actual, family
 
 
-def test_baseline_dro_all_members_retrograde():
-    """DRO 全体成员（含深近月小成员）都判 distant_retrograde。"""
+def test_baseline_dro_retrograde_split_at_low_threshold():
+    """DRO 逆行按 ρ_max 分流：小振幅成员 low_retrograde，大振幅 distant_retrograde。"""
+    meta = json.loads((BASELINE_DIR / "baseline-dro.json").read_text(encoding="utf-8"))
     states, periods, _ = _load_family("dro")
-    for state, period in zip(states, periods, strict=True):
+    labels: set[str] = set()
+    for state, period, member in zip(states, periods, meta["members"], strict=True):
         result = classify_orbit(state[None, :], period=period)
         assert result.primary is not None
-        assert result.primary.canonical == "distant_retrograde", result.diagnostics
+        label = result.primary.canonical
+        labels.add(label)
+        amplitude = float(member["parameters"]["amplitude_km"])
+        if amplitude < 11_000.0:
+            assert label == "low_retrograde", (amplitude, result.diagnostics)
+        elif amplitude > 13_000.0:
+            assert label == "distant_retrograde", (amplitude, result.diagnostics)
+        else:
+            assert label in {"low_retrograde", "distant_retrograde"}, result.diagnostics
+    assert labels == {"low_retrograde", "distant_retrograde"}
 
 
 def test_baseline_halo_hemisphere_matches_halo_class():
@@ -321,6 +332,27 @@ def test_synthetic_butterfly_dragonfly_vertical_crossing_patterns():
     assert result.primary is not None and result.primary.canonical == "vertical_l1", (
         result.diagnostics
     )
+
+
+def test_synthetic_low_retrograde_threshold():
+    """判据级：月心逆行按 ρ_max 不超过 0.031 DU 分流。"""
+    mu = 0.012150585350562453
+    moon_x = 1 - mu
+    rate = -2.0 * np.pi / 2.2
+    for radius, expected in ((0.02, "low_retrograde"), (0.033, "distant_retrograde")):
+        states, t = _closed_curve(
+            (
+                lambda t, rr=radius, ww=rate: moon_x + rr * np.cos(ww * t),
+                lambda t, rr=radius, ww=rate: rr * np.sin(ww * t),
+                lambda t: np.zeros_like(t),
+                lambda t, rr=radius, ww=rate: -rr * ww * np.sin(ww * t),
+                lambda t, rr=radius, ww=rate: rr * ww * np.cos(ww * t),
+                lambda t: np.zeros_like(t),
+            ),
+            period=2.2,
+        )
+        result = classify_orbit(states, t)
+        assert result.canonical_labels == (expected,), (radius, result.diagnostics)
 
 
 def test_synthetic_spatial_moon_centered_labels():
