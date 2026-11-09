@@ -44,9 +44,12 @@ import numpy as np
 
 from e2m2e.data.types.trajectory import EphemerisTable
 
-from ...data.constants import SECONDS_PER_DAY
+from ...data.constants import SECONDS_PER_DAY, Datum
 from ...data.kernels.manager import SPICEManager
-from ...data.templates.design import SEGMENTED_CORRECTION_ORBIT_TYPES
+from ...data.templates.design import (
+    EARTH_ORBIT_CLASS_BY_TYPE,
+    SEGMENTED_CORRECTION_ORBIT_TYPES,
+)
 from ...data.templates.perturbations import DEFAULT_PERTURBATION
 from ...data.types.orbit import Orbit
 from ...exceptions import RustExtensionUnavailableError
@@ -118,6 +121,10 @@ if TYPE_CHECKING:
         inclination: float | None
         arg_of_pericenter: float | None
         semi_major_axis: float | None
+        eccentricity: float | None
+        right_ascension_of_ascending_node: float | None
+        argument_of_perigee: float | None
+        true_anomaly: float | None
         epoch: Any
         duration: float | None
         output_step: float
@@ -144,6 +151,14 @@ DEFAULT_DESIGN_PERTURBATION: dict[str, int] = {
     **DEFAULT_PERTURBATION,
     "solar_radiation": 1,
     "coupling": 0,
+}
+
+#: 近地三类名称与期望类别。请求校验已按同一映射拒绝不符组合，算法层
+#: 只在实测结果不同时告警。
+_EARTH_ORBIT_TYPES = frozenset(EARTH_ORBIT_CLASS_BY_TYPE)
+_EXPECTED_ORBIT_CLASS: dict[str, str] = {
+    **EARTH_ORBIT_CLASS_BY_TYPE,
+    "ELFO": "elliptical_lunar_frozen_orbit",
 }
 
 #: body-fixed 帧（ITRF93 / MOON_PA）所需内核文件名，与 tests/kernel_helpers.py 一致。
@@ -203,6 +218,8 @@ class OrbitDesignResult:
         drift_rp_km: 传播弧段 Δrp 首末差（km，仅 ELFO）。
         secular_aop_rate_deg_per_year: ω 线性拟合年漂移率（仅 ELFO）。
         moon_centric_elements: 月心惯性系根数序列（仅 ELFO）。
+        orbit_class: 传播星历的实测轨道类别（近地与 ELFO，ADR 0068）；
+            CR3BP 参考轨道为 None。
     """
 
     orbit_type: str
@@ -229,6 +246,7 @@ class OrbitDesignResult:
     drift_rp_km: float | None = None
     secular_aop_rate_deg_per_year: float | None = None
     moon_centric_elements: dict[str, np.ndarray] | None = None
+    orbit_class: str | None = None
 
     def write_ephemeris(self, path: str | Path) -> None:
         """按文本格式写出标称星历。"""
@@ -550,6 +568,22 @@ def _propagate_design_ephemeris(
         ) from exc
 
 
+def _states_on_grid(out: dict[str, Any], et_grid: np.ndarray, selection: str) -> np.ndarray:
+    """把传播输出截断到时间网格长度，短于网格说明积分提前终止。
+
+    ``ForceModel._prepare_t_eval`` 会在 t_eval 末尾自动追加 t_span 终点，
+    因此输出可能比网格多 1 点。截断保证状态与时间网格逐点对齐，否则
+    ``_build_ephemeris_table`` 的长度一致性断言会拒绝。
+    """
+    states = np.asarray(out["states"], dtype=float)
+    if len(states) < len(et_grid):
+        raise DesignNotConvergedError(
+            f"{selection} 传播输出点数少于时间网格（积分提前终止）",
+            cause=FailureCause.INTEGRATION_FAILED,
+        )
+    return states[: len(et_grid)]
+
+
 def _build_ephemeris_table(
     spice: SPICEManager,
     syn_j2000: SynodicJ2000System,
@@ -602,6 +636,55 @@ def _build_ephemeris_table(
         velocity_mps=states[:, 3:] * 1000.0,
         synodic_position=synodic,
     )
+
+
+def _moon_gcrs_states(times: np.ndarray) -> np.ndarray:
+    """按同一时间网格批量取月球 GCRS 状态，供类别判定使用。"""
+    from e2m2e.integrators import batch_body_states_py, require_rust_extension
+
+    require_rust_extension("batch_body_states_py")
+    moon = batch_body_states_py("MOON", "EARTH", [float(t) for t in times])
+    return np.asarray(moon, dtype=float).reshape(-1, 6)
+
+
+def _warn_if_orbit_class_differs(selection: str, measured: str | None) -> None:
+    """实测类别与请求类型不同时告警，不改写实测结果。"""
+    expected = _EXPECTED_ORBIT_CLASS.get(selection)
+    if expected is None or measured == expected:
+        return
+    warnings.warn(
+        f"{selection} 请求类别为 {expected}，传播后实测为 {measured!r}，响应保留实测类别",
+        UserWarning,
+        stacklevel=3,
+    )
+
+
+def _design_orbit_class(
+    selection: str,
+    states: np.ndarray,
+    times: np.ndarray,
+    moon_states: np.ndarray | None = None,
+) -> str | None:
+    """用同一时间网格的月球状态对传播星历做类别判定。"""
+    from ..orbit_taxonomy import classify_orbit
+
+    if moon_states is None:
+        moon_states = _moon_gcrs_states(times)
+    result = classify_orbit(
+        states,
+        times,
+        frame="gcrs_km",
+        moon_states=moon_states,
+    )
+    if result.status is not ConvergenceState.CONVERGED:
+        warnings.warn(
+            f"{selection} 轨道类别判定失败：{result.message}",
+            UserWarning,
+            stacklevel=2,
+        )
+        return None
+    _warn_if_orbit_class_differs(selection, result.orbit_class)
+    return result.orbit_class
 
 
 def _design_elfo(
@@ -680,28 +763,19 @@ def _design_elfo(
     et_end = et0 + duration_sec
     et_grid = et0 + np.arange(0.0, duration_sec + 0.5 * output_step, output_step)
     out = fm.propagate(state0, (et0, et_end), t_eval=et_grid, max_steps=5_000_000)
-    states = np.asarray(out["states"], dtype=float)
-    # ForceModel._prepare_t_eval 会在 t_eval 末尾自动追加 t_span 终点
-    # （duration 非整小时时 et_end 不在 et_grid 上，输出多 1 点）；截断到
-    # et_grid 长度，保证状态与时间网格逐点对齐（否则位置数组比时间字段
-    # 多 1 点，_build_ephemeris_table 的长度一致性断言会拒绝）。输出短于
-    # et_grid 说明积分提前终止（max_steps 撞上），显式报错而非静默出短星历。
-    if len(states) < len(et_grid):
-        raise DesignNotConvergedError(
-            "ELFO 传播输出点数少于时间网格（积分提前终止）",
-            cause=FailureCause.INTEGRATION_FAILED,
-        )
-    states = states[: len(et_grid)]
+    states = _states_on_grid(out, et_grid, "ELFO")
     times = et_grid[: len(states)]
 
     # 月心根数提取与漂移统计
-    moon_oe = _extract_moon_centric_elements(times, states, spice)
+    moon_states = _moon_gcrs_states(times)
+    moon_oe = _extract_moon_centric_elements(times, states, spice, moon_states=moon_states)
     drift = _compute_drift(moon_oe, times=times, output_step_sec=output_step)
 
     # 星历表（ELFO 仍输出地心惯性系 + 会合系，格式与 CR3BP 一致）
     system = earth_moon_system()
     syn_j2000 = SynodicJ2000System(cr3bp_system=system, spice=spice)
     ephemeris = _build_ephemeris_table(spice, syn_j2000, et0, et_grid, states)
+    orbit_class = _design_orbit_class("ELFO", states, times, moon_states=moon_states)
 
     return OrbitDesignResult(
         orbit_type="ELFO",
@@ -732,6 +806,99 @@ def _design_elfo(
         drift_rp_km=drift["drift_rp_km"],
         secular_aop_rate_deg_per_year=drift["secular_aop_rate_deg_per_year"],
         moon_centric_elements=moon_oe,
+        orbit_class=orbit_class,
+    )
+
+
+def _design_earth_orbit(
+    request: _DesignRequest,
+    spice: SPICEManager,
+    kernel_dir: str,  # noqa: ARG001
+    verbose: bool,  # noqa: ARG001
+) -> OrbitDesignResult:
+    """近地类别管线：经典根数 → 地心初值 → 全摄动传播 → 实测类别。"""
+    from .frozen_orbit import _oe2cart
+
+    assert request.semi_major_axis is not None
+    assert request.eccentricity is not None
+    assert request.inclination is not None
+    assert request.right_ascension_of_ascending_node is not None
+    assert request.argument_of_perigee is not None
+    assert request.true_anomaly is not None
+    assert request.duration is not None
+
+    selection = request.orbit_type.upper()
+    semi_major_axis = float(request.semi_major_axis)
+    eccentricity = float(request.eccentricity)
+    inclination = float(request.inclination)
+    raan = float(request.right_ascension_of_ascending_node)
+    argument_of_perigee = float(request.argument_of_perigee)
+    true_anomaly = float(request.true_anomaly)
+    duration_sec = float(request.duration)
+    output_step = float(request.output_step)
+    perturbation = (
+        request.perturbation if request.perturbation is not None else DEFAULT_DESIGN_PERTURBATION
+    )
+
+    epoch_iso = _epoch_to_iso(request.epoch)
+    et0 = spice.utc_to_et(epoch_iso)
+    state0 = _oe2cart(
+        semi_major_axis,
+        eccentricity,
+        inclination,
+        raan,
+        argument_of_perigee,
+        true_anomaly,
+        float(Datum.DE421.earth_gm),
+    )
+
+    fm, _system, force_config, _bodies = _build_design_force_model(
+        spice,
+        perturbation,
+        earth_degree=request.earth_degree,
+        moon_degree=request.moon_degree,
+        dyb=request.dyb,
+    )
+    et_end = et0 + duration_sec
+    et_grid = et0 + np.arange(0.0, duration_sec + 0.5 * output_step, output_step)
+    out = _propagate_design_ephemeris(fm, state0, (et0, et_end), et_grid, selection)
+    states = _states_on_grid(out, et_grid, selection)
+
+    system = earth_moon_system()
+    syn_j2000 = SynodicJ2000System(cr3bp_system=system, spice=spice)
+    ephemeris = _build_ephemeris_table(spice, syn_j2000, et0, et_grid, states)
+    orbit_class = _design_orbit_class(selection, states, et_grid)
+
+    return OrbitDesignResult(
+        orbit_type=selection,
+        epoch_utc=epoch_iso,
+        duration_day=duration_sec / SECONDS_PER_DAY,
+        output_step_sec=output_step,
+        initial_state=state0,
+        ephemeris=ephemeris,
+        cr3bp_orbit=None,
+        cr3bp_jacobi=float("nan"),
+        correction=None,
+        correction_method=None,
+        force_config=force_config,
+        stages=(
+            StageRecord(
+                "initial_guess",
+                applicable=True,
+                executed=True,
+                result_status=ConvergenceState.CONVERGED,
+            ),
+            StageRecord(
+                "ephemeris_correction", applicable=False, executed=False, result_status=None
+            ),
+            StageRecord(
+                "propagation",
+                applicable=True,
+                executed=True,
+                result_status=ConvergenceState.CONVERGED,
+            ),
+        ),
+        orbit_class=orbit_class,
     )
 
 
@@ -777,13 +944,14 @@ def design_orbit(
     kernel_dir: str | None = None,
     verbose: bool = False,
 ) -> OrbitDesignResult:
-    """端到端设计标称轨道（DRO/DPO/NRHO/Halo/Lyapunov/Lissajous/L4/L5/Axial/RO/.../ELFO）。
+    """端到端设计标称轨道（DRO/DPO/NRHO/Halo/Lyapunov/Lissajous/L4/L5/Axial/RO/.../ELFO/近地三类）。
 
     通过 ``request.orbit_type`` 在内部分派管线：
 
     - **CR3BP 类型** （DRO/NRHO/Halo/Lissajous/…）：CR3BP 初猜 → 星历修正
       （多重打靶）→ 高精度长期预报。
     - **ELFO**：经典开普勒根数构造初值 → 全摄动传播 → 月心根数漂移分析。
+    - **近地三类**：经典地球根数构造初值 → 全摄动传播 → 地心类别判定。
 
     Args:
         request: 请求对象——``api.DesignOrbitRequest``（经 model_validator
@@ -811,6 +979,10 @@ def design_orbit(
     # --- ELFO 管线 ---
     if sel == "ELFO":
         return _design_elfo(request, spice, kernel_dir, verbose)
+
+    # --- 近地类别管线 ---
+    if sel in _EARTH_ORBIT_TYPES:
+        return _design_earth_orbit(request, spice, kernel_dir, verbose)
 
     # --- CR3BP 管线 ---
     # model_validator 已按 orbit_type 填充默认值，此处构建 params dict

@@ -202,8 +202,9 @@ ORBIT_CLASSES: tuple[str, ...] = (
 )
 
 
-#: 记录侧 orbit_family 闭值集（ADR 0044 决策 2）：ingest 能盖到库记录上的
-#: 全部族名 = 映射表像 ∪ 小写生成器类型。与 api/catalog_ingest 的同步由
+#: 记录侧 orbit_family 闭值集（ADR 0044 决策 2，2026-11-08 修订）：ingest 能
+#: 盖到库记录上的全部族名 = 映射表像 ∪ 小写生成器类型 ∪ design_orbit 里不在
+#: 映射表的类型小写回落。与 api/catalog_ingest 的同步由
 #: tests/api/test_catalog_terminology.py 双向锁定（清单漂移即测试失败）。
 RECORD_ORBIT_FAMILIES: tuple[str, ...] = (
     "axial",
@@ -212,10 +213,13 @@ RECORD_ORBIT_FAMILIES: tuple[str, ...] = (
     "elfo",
     "figure_eight",
     "halo",
+    "highly_elliptical_orbit",
     "horseshoe",
     "lissajous",
+    "low_earth_orbit",
     "lpo",
     "lyapunov",
+    "medium_earth_orbit",
     "nrho",
     "ring",
     "ro",

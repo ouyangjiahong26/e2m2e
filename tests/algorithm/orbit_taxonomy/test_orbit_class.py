@@ -13,6 +13,7 @@ from kernel_helpers import requires_spice
 from e2m2e.algorithm.orbit_taxonomy import classify_orbit
 from e2m2e.data.catalog.terminology import ORBIT_CLASSES
 from e2m2e.data.constants import Datum
+from e2m2e.data.templates import EARTH_ORBIT_CLASS_BY_TYPE
 
 pytestmark = pytest.mark.theory
 
@@ -105,6 +106,7 @@ def test_orbit_class_closed_values():
         "low_lunar_orbit",
         "distant_lunar_orbit",
     )
+    assert set(EARTH_ORBIT_CLASS_BY_TYPE.values()) <= set(ORBIT_CLASSES)
 
 
 def test_low_earth_orbit_at_apogee_boundary():
@@ -277,6 +279,7 @@ def test_design_elfo_member_is_elliptical_lunar_frozen():
         classified = classify_orbit(states, times, frame="gcrs_km", moon_states=moon)
         assert classified.status.value == "converged", classified.message
         assert classified.orbit_class == "elliptical_lunar_frozen_orbit", classified.diagnostics
+        assert result.orbit_class == "elliptical_lunar_frozen_orbit"
         # 设计侧请求 e=1-(1738+200)/3000=0.354、i=75°、近月点高度 200 km，
         # 四项 ELFO 判据逐项核对（漂移率阈值之外的三项走平均根数）。
         assert abs(classified.diagnostics["mean_eccentricity"] - 0.354) < 0.01

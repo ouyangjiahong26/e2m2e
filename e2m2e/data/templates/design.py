@@ -1,10 +1,14 @@
 """design_orbit 任务模板：星历修正方法的族级分派。
 
 数据模板层（ADR 0011）：``DesignOrbitRequest`` 的请求校验与算法层
-``design_orbit`` 的防御检查共用此表，保证族→方法映射唯一事实源。
+``design_orbit`` 的防御检查共用此表，保证族→方法映射与近地类别边界
+唯一事实源。
 """
 
 from __future__ import annotations
+
+from collections.abc import Mapping
+from types import MappingProxyType
 
 #: 星历修正强制 segmented 的不稳定轨道族：two_level/standard 的
 #: “修正 1 圈 + 自由外推”对不稳定轨道必发散，只有 segmented（全程
@@ -60,3 +64,49 @@ def ro_supported_text() -> str:
 def ro_direction_name(retrograde: bool) -> str:
     """布尔逆行标记转换为方向闭值字符串。"""
     return "retrograde" if retrograde else "prograde"
+
+
+#: 近地类别的设计边界与分类判据共用同一组常量（ADR 0068 决策 2）。
+#: 2000 km 是 Vallado 2013 与 IADC 空间碎片减缓指南选定的约定值，不是
+#: 物理边界。请求校验与分类器都按这组值判定，避免两侧判据漂移。
+LEO_APOGEE_ALTITUDE_MAX_KM = 2000.0
+HEO_ECCENTRICITY_GATE = 0.25
+EARTH_ORBIT_MIN_PERIGEE_ALTITUDE_KM = 200.0
+
+#: 高度分档的浮点容差（km），只吸收同一物理边界的舍入噪声。
+ORBIT_CLASS_ALTITUDE_TOL_KM = 1e-6
+
+LOW_EARTH_ORBIT = "low_earth_orbit"
+MEDIUM_EARTH_ORBIT = "medium_earth_orbit"
+HIGHLY_ELLIPTICAL_ORBIT = "highly_elliptical_orbit"
+
+#: 设计 orbit_type 到实测 orbit_class 的期望映射。请求校验用它拒绝明显
+#: 不属于目标类别的根数组合，算法层用它决定是否发出类别不符告警。
+EARTH_ORBIT_CLASS_BY_TYPE: Mapping[str, str] = MappingProxyType(
+    {
+        "LOW_EARTH_ORBIT": LOW_EARTH_ORBIT,
+        "MEDIUM_EARTH_ORBIT": MEDIUM_EARTH_ORBIT,
+        "HIGHLY_ELLIPTICAL_ORBIT": HIGHLY_ELLIPTICAL_ORBIT,
+    }
+)
+
+
+def earth_orbit_class(eccentricity: float, apogee_altitude_km: float) -> str:
+    """按密切偏心率与远地点高度判定近地类别。
+
+    先按偏心率判高椭圆，再按远地点高度分低地与中地。分类器对传播
+    轨迹的平均根数调用本函数，请求校验对输入根数调用同一函数。
+
+    Args:
+        eccentricity: 偏心率。
+        apogee_altitude_km: 远地点高度（km，相对 WGS84 地球半径）。
+
+    Returns:
+        ``low_earth_orbit``、``medium_earth_orbit`` 或
+        ``highly_elliptical_orbit``。
+    """
+    if eccentricity >= HEO_ECCENTRICITY_GATE:
+        return HIGHLY_ELLIPTICAL_ORBIT
+    if apogee_altitude_km <= LEO_APOGEE_ALTITUDE_MAX_KM + ORBIT_CLASS_ALTITUDE_TOL_KM:
+        return LOW_EARTH_ORBIT
+    return MEDIUM_EARTH_ORBIT

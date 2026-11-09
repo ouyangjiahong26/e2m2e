@@ -159,6 +159,7 @@ def _extract_moon_centric_elements(
     states: np.ndarray,
     spice: SPICEManager,
     mu: float = MU_MOON,
+    moon_states: np.ndarray | None = None,
 ) -> dict[str, np.ndarray]:
     """从地心传播结果提取月心惯性系轨道根数序列（向量化 + Rust 批量星历）。
 
@@ -171,18 +172,19 @@ def _extract_moon_centric_elements(
         states: ``(n, 6)`` 地心惯性系状态序列。
         spice: 已加载内核的 SPICEManager（保留签名兼容；查询已下沉 Rust 实例）。
         mu: 月球引力参数（km³/s²）。
+        moon_states: 可选的 ``(n, 6)`` 月球 GCRS 状态；给出时直接复用，不再查星历。
 
     Returns:
         各键 → ``(n,)`` 数组的字典，键同 ``_cart2oe``。
     """
-    from e2m2e.integrators import batch_body_states_py, require_rust_extension
-
-    require_rust_extension("batch_body_states_py")
     times = np.asarray(times, dtype=float)
     states = np.asarray(states, dtype=float)
-    moon = np.asarray(
-        batch_body_states_py("MOON", "EARTH", [float(t) for t in times]), dtype=float
-    ).reshape(-1, 6)
+    if moon_states is None:
+        from e2m2e.integrators import batch_body_states_py, require_rust_extension
+
+        require_rust_extension("batch_body_states_py")
+        moon_states = batch_body_states_py("MOON", "EARTH", [float(t) for t in times])
+    moon = np.asarray(moon_states, dtype=float).reshape(-1, 6)
     rel = np.concatenate([states[:, :3] - moon[:, :3], states[:, 3:] - moon[:, 3:]], axis=1)
     return _cart2oe_batch(rel, mu)
 

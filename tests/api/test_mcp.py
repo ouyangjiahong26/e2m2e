@@ -66,6 +66,15 @@ def test_input_schema_derived_from_request_model(facade):
     props = specs["design_orbit"].input_schema["properties"]
     assert props["orbit_type"]["type"] == "string"
     assert props["output_step"]["default"] == 3600.0
+    for field in (
+        "eccentricity",
+        "right_ascension_of_ascending_node",
+        "argument_of_perigee",
+        "true_anomaly",
+    ):
+        assert field in props
+    assert "LOW_EARTH_ORBIT" in props["orbit_type"]["description"]
+    assert "HIGHLY_ELLIPTICAL_ORBIT" in props["orbit_type"]["description"]
     # 无 request_model 的方法以无参 schema 注册
     no_model = [
         i.name

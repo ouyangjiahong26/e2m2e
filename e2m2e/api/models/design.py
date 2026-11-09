@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import warnings
 from collections.abc import Mapping
 from types import MappingProxyType
@@ -9,10 +10,17 @@ from typing import Any
 
 from pydantic import Field, model_validator
 
+from e2m2e.data.constants import Datum
 from e2m2e.data.templates import (
+    EARTH_ORBIT_CLASS_BY_TYPE,
+    EARTH_ORBIT_MIN_PERIGEE_ALTITUDE_KM,
+    HEO_ECCENTRICITY_GATE,
+    LEO_APOGEE_ALTITUDE_MAX_KM,
+    ORBIT_CLASS_ALTITUDE_TOL_KM,
     RO_RESONANCE_DIRECTIONS,
     RO_SUPPORTED_RESONANCES,
     SEGMENTED_CORRECTION_ORBIT_TYPES,
+    earth_orbit_class,
     ro_supported_text,
 )
 
@@ -54,6 +62,73 @@ _HORSESHOE_RANGES = _with_global_amplitude_out(
     _range_map(amplitude=NumericRange(50000.0, 110000.0))
 )
 
+#: 近地三类的设计包络（ADR 0068 决策 4）。三个字段独立给出，远地点
+#: 高度、近地点高度与高椭圆判据由校验器按根数组合强制。半长轴单位为
+#: km，偏心率无量纲，倾角单位为度。低地与中地的偏心率上界取高椭圆
+#: 判据 0.25，不含 0.25；高椭圆的下界含 0.25。MEO 的半长轴下限由近地点
+#: 200 km 与远地点 2000 km 两个约束同时取等号确定，HEO 的下限由近地点 200 km
+#: 与高椭圆判据 0.25 共同确定。两者都只有偏心率落在很窄的联合可行带内才能
+#: 取到，三个独立窗口不能任意组合。
+_EARTH_RADIUS_KM = float(Datum.WGS84.earth_radius_km)
+
+
+def _strict_grid_ceiling(value: float) -> float:
+    """取严格大于 value 的最小 0.001 km 网格值。
+
+    MEO 的半长轴下确界由近地点与远地点约束同时取等号确定，HEO 由近地点
+    与高椭圆判据共同确定，按该值构造的请求会被组合校验拒绝。这里向上取
+    一个网格步，保证公开下限本身可达。
+    """
+    return (math.floor(value * 1000.0 + 1e-6) + 1) / 1000.0
+
+
+_MEO_SMA_MIN_KM = _strict_grid_ceiling(
+    _EARTH_RADIUS_KM + 0.5 * (EARTH_ORBIT_MIN_PERIGEE_ALTITUDE_KM + LEO_APOGEE_ALTITUDE_MAX_KM)
+)
+_HEO_SMA_MIN_KM = _strict_grid_ceiling(
+    (_EARTH_RADIUS_KM + EARTH_ORBIT_MIN_PERIGEE_ALTITUDE_KM) / (1.0 - HEO_ECCENTRICITY_GATE)
+)
+
+# 与 _strict_grid_ceiling 的 0.001 km 网格对齐，避免浮点加法尾差改变公开边界。
+_LEO_SMA_MIN_KM = round(_EARTH_RADIUS_KM + EARTH_ORBIT_MIN_PERIGEE_ALTITUDE_KM, 3)
+_LEO_SMA_MAX_KM = round(_EARTH_RADIUS_KM + LEO_APOGEE_ALTITUDE_MAX_KM, 3)
+
+_LEO_RANGES = _range_map(
+    semi_major_axis=NumericRange(_LEO_SMA_MIN_KM, _LEO_SMA_MAX_KM),
+    eccentricity=NumericRange(0.0, HEO_ECCENTRICITY_GATE, maximum_inclusive=False),
+    inclination=NumericRange(0.0, 180.0),
+)
+_MEO_RANGES = _range_map(
+    semi_major_axis=NumericRange(_MEO_SMA_MIN_KM, 50000.0),
+    eccentricity=NumericRange(0.0, HEO_ECCENTRICITY_GATE, maximum_inclusive=False),
+    inclination=NumericRange(0.0, 180.0),
+)
+_HEO_RANGES = _range_map(
+    semi_major_axis=NumericRange(_HEO_SMA_MIN_KM, 50000.0),
+    eccentricity=NumericRange(HEO_ECCENTRICITY_GATE, 0.85),
+    inclination=NumericRange(0.0, 180.0),
+)
+
+_EARTH_ORBIT_DEFAULTS: Mapping[str, Mapping[str, float]] = MappingProxyType(
+    {
+        "LOW_EARTH_ORBIT": MappingProxyType(
+            {"semi_major_axis": 6878.137, "eccentricity": 0.0, "inclination": 97.4017}
+        ),
+        "MEDIUM_EARTH_ORBIT": MappingProxyType(
+            {"semi_major_axis": 26560.0, "eccentricity": 0.0, "inclination": 55.0}
+        ),
+        "HIGHLY_ELLIPTICAL_ORBIT": MappingProxyType(
+            {
+                "semi_major_axis": 26610.0,
+                "eccentricity": 0.74,
+                "inclination": 63.4349,
+                "argument_of_perigee": 270.0,
+            }
+        ),
+    }
+)
+_EARTH_ORBIT_TYPES = frozenset(_EARTH_ORBIT_DEFAULTS)
+
 #: Vertical（垂直 Lyapunov 族）振幅包络：族参数 vz0 增长时面外振幅单调
 #: 增到折叠点后折返（L2 折叠点约 98 000 km，L1 在 80 000 km 处族行走
 #: 不可达），包络取 60 000 km 的保守截断；该段内 z=0 面穿越仍由法向
@@ -84,6 +159,9 @@ _ORBIT_TYPE_RANGES: Mapping[str, Mapping[str, NumericRange]] = MappingProxyType(
         "L4_HORSESHOE": _HORSESHOE_RANGES,
         "L5_HORSESHOE": _HORSESHOE_RANGES,
         "ELFO": _GLOBAL_AMPLITUDE_OUT_RANGES,
+        "LOW_EARTH_ORBIT": _LEO_RANGES,
+        "MEDIUM_EARTH_ORBIT": _MEO_RANGES,
+        "HIGHLY_ELLIPTICAL_ORBIT": _HEO_RANGES,
     }
 )
 
@@ -110,6 +188,11 @@ _DESIGN_ORBIT_FIELD_UNITS: Mapping[str, str] = MappingProxyType(
         "amplitude_in": "km",
         "amplitude_out": "km",
         "perilune_height": "km",
+        "semi_major_axis": "km",
+        "inclination": "deg",
+        "right_ascension_of_ascending_node": "deg",
+        "argument_of_perigee": "deg",
+        "true_anomaly": "deg",
     }
 )
 
@@ -117,13 +200,17 @@ _DESIGN_ORBIT_FIELD_UNITS: Mapping[str, str] = MappingProxyType(
 class DesignOrbitRequest(_ApiModel):
     """任务轨道设计输入。
 
-    统一覆盖 CR3BP 周期轨道（DRO/NRHO/Halo/Lissajous/…）和 ELFO 冻结轨道。
-    按 orbit_type 分派校验与默认值填充（``model_validator``）。
-    duration 统一用秒。
+    统一覆盖 CR3BP 周期轨道（DRO/NRHO/Halo/Lissajous/…）、ELFO 冻结轨道
+    和近地三类（低地、中地、高椭圆）。按 orbit_type 分派校验与默认值
+    填充（``model_validator``）。duration 统一用秒。
     """
 
     orbit_type: str = Field(
-        description="DRO/DPO/NRHO/HALO/LYAPUNOV/LISSAJOUS/L4/L5/AXIAL/VERTICAL/.../ELFO"
+        description=(
+            "DRO/DPO/NRHO/HALO/LYAPUNOV/LISSAJOUS/L4/L5/AXIAL/VERTICAL/RO"
+            "/L4_SPO/L5_SPO/L4_LPO/L5_LPO/L4_HORSESHOE/L5_HORSESHOE/ELFO"
+            "/LOW_EARTH_ORBIT/MEDIUM_EARTH_ORBIT/HIGHLY_ELLIPTICAL_ORBIT"
+        )
     )
     # CR3BP 形状参数（字段约束为跨类型全局上下限；model_validator 内按类型收紧）
     amplitude: float | None = Field(default=None, ge=-110000.0, le=700000.0)
@@ -158,13 +245,26 @@ class DesignOrbitRequest(_ApiModel):
     perilune_height: float | None = Field(default=None, gt=0.0, le=40000.0)
     # ELFO 形状参数
     inclination: float | None = Field(
-        default=None, ge=0.0, le=180.0, description="倾角（度），ELFO 用"
+        default=None, ge=0.0, le=180.0, description="倾角（度），ELFO 与近地类别用"
     )
     arg_of_pericenter: float | None = Field(
         default=None, ge=0.0, lt=360.0, description="近月点幅角（度），ELFO 用，默认 270"
     )
     semi_major_axis: float | None = Field(
-        default=None, gt=0.0, description="半长轴（km），ELFO 必填"
+        default=None, gt=0.0, description="半长轴（km），ELFO 必填，近地类别有默认值"
+    )
+    # 近地类别形状参数
+    eccentricity: float | None = Field(
+        default=None, ge=0.0, lt=1.0, description="偏心率，仅近地类别用"
+    )
+    right_ascension_of_ascending_node: float | None = Field(
+        default=None, ge=0.0, lt=360.0, description="升交点赤经（度），近地类别用，默认 0"
+    )
+    argument_of_perigee: float | None = Field(
+        default=None, ge=0.0, lt=360.0, description="近地点幅角（度），近地类别用，默认 0"
+    )
+    true_anomaly: float | None = Field(
+        default=None, ge=0.0, lt=360.0, description="真近点角（度），近地类别用，默认 0"
     )
     # 传播参数
     epoch: Any = Field(default=(2024, 1, 1, 0, 0, 0.0), description="[年,月,日,时,分,秒] 或 ISO")
@@ -172,9 +272,10 @@ class DesignOrbitRequest(_ApiModel):
         default=None,
         gt=0.0,
         description=(
-            "传播时长（秒）；None 时按 orbit_type 填默认。LYAPUNOV 的 L3 默认约"
-            "一个周期（2400000 s），L1/L2 默认一年。DPO 按修正后的单圈周期"
-            "取两圈，最多两圈，超过的请求被拒绝"
+            "传播时长（秒）；None 时按 orbit_type 填默认。近地三类默认"
+            "86400 s，ELFO 默认 60 天，LYAPUNOV 的 L3 默认约一个周期"
+            "（2400000 s），L1/L2 默认一年。DPO 按修正后的单圈周期取两圈，"
+            "最多两圈，超过的请求被拒绝"
         ),
     )
     output_step: float = Field(default=3600.0, gt=0.0)
@@ -257,13 +358,17 @@ class DesignOrbitRequest(_ApiModel):
 
     def _validate_conditional_ranges(self, selection: str) -> None:
         """用公开范围接口校验已填充默认值的条件参数。"""
+        units = self.field_units()
         for field, numeric_range in self.valid_ranges(
             selection, collinear_point=self.collinear_point
         ).items():
             value = getattr(self, field)
             if value is not None and not numeric_range.contains(value):
+                unit = units.get(field)
+                suffix = f" {unit}" if unit is not None else ""
                 raise ValueError(
-                    f"{selection} {field} 应在 {numeric_range.format_interval()} km，实际 {value}"
+                    f"{selection} {field} 应在 {numeric_range.format_interval()}{suffix}，"
+                    f"实际 {value}"
                 )
 
     @model_validator(mode="after")
@@ -275,11 +380,19 @@ class DesignOrbitRequest(_ApiModel):
         if self.duration is None and sel != "DPO":
             if sel == "ELFO":
                 self.duration = 5184000.0
+            elif sel in _EARTH_ORBIT_TYPES:
+                self.duration = 86400.0
             elif sel == "LYAPUNOV" and self.collinear_point == 3:
                 # L3 默认取约一个周期，与设计包络的星历标定一致。
                 self.duration = 2400000.0
             else:
                 self.duration = 31557600.0
+
+        if sel in _EARTH_ORBIT_TYPES:
+            self._apply_earth_orbit_defaults(sel)
+            self._validate_conditional_ranges(sel)
+            self._validate_earth_orbit(sel)
+            return self
 
         if sel == "ELFO":
             if self.semi_major_axis is None:
@@ -419,11 +532,53 @@ class DesignOrbitRequest(_ApiModel):
         else:
             raise ValueError(
                 f"orbit_type 必须为 DRO/DPO/NRHO/HALO/LYAPUNOV/LISSAJOUS/L4/L5/AXIAL/VERTICAL/RO"
-                f"/L4_SPO/L5_SPO/L4_LPO/L5_LPO/L4_HORSESHOE/L5_HORSESHOE/ELFO，当前 {sel!r}"
+                f"/L4_SPO/L5_SPO/L4_LPO/L5_LPO/L4_HORSESHOE/L5_HORSESHOE/ELFO"
+                f"/LOW_EARTH_ORBIT/MEDIUM_EARTH_ORBIT/HIGHLY_ELLIPTICAL_ORBIT，当前 {sel!r}"
             )
         self._dispatch_correction_method(sel)
         self._validate_conditional_ranges(sel)
         return self
+
+    def _apply_earth_orbit_defaults(self, selection: str) -> None:
+        """填充近地三类的默认根数。角度未给出时统一默认 0。"""
+        defaults = _EARTH_ORBIT_DEFAULTS[selection]
+        for field, value in defaults.items():
+            if getattr(self, field) is None:
+                setattr(self, field, value)
+        for field in (
+            "right_ascension_of_ascending_node",
+            "argument_of_perigee",
+            "true_anomaly",
+        ):
+            if getattr(self, field) is None:
+                setattr(self, field, 0.0)
+
+    def _validate_earth_orbit(self, selection: str) -> None:
+        """按根数组合核对近地类别条件与近地点高度下限。
+
+        单个字段的包络由 ``valid_ranges`` 校验，这里再核对组合语义。
+        远地点高度分档与分类器共用 ``earth_orbit_class``，避免请求侧与
+        实测判据漂移。
+        """
+        assert self.semi_major_axis is not None
+        assert self.eccentricity is not None
+        semi_major_axis = float(self.semi_major_axis)
+        eccentricity = float(self.eccentricity)
+        earth_radius_km = float(Datum.WGS84.earth_radius_km)
+        perigee_altitude = semi_major_axis * (1.0 - eccentricity) - earth_radius_km
+        if perigee_altitude < EARTH_ORBIT_MIN_PERIGEE_ALTITUDE_KM - ORBIT_CLASS_ALTITUDE_TOL_KM:
+            raise ValueError(
+                f"{selection} 近地点高度 {perigee_altitude:.3f} km 低于 "
+                f"{EARTH_ORBIT_MIN_PERIGEE_ALTITUDE_KM} km 下限"
+            )
+        apogee_altitude = semi_major_axis * (1.0 + eccentricity) - earth_radius_km
+        measured = earth_orbit_class(eccentricity, apogee_altitude)
+        expected = EARTH_ORBIT_CLASS_BY_TYPE[selection]
+        if measured != expected:
+            raise ValueError(
+                f"{selection} 根数组合对应 {measured}，与请求类型不符。"
+                f"远地点高度 {apogee_altitude:.3f} km，偏心率 {eccentricity}"
+            )
 
     def _dispatch_correction_method(self, selection: str) -> None:
         """按族规范化星历修正方法：不稳定族强制 segmented。
@@ -480,6 +635,10 @@ class DesignOrbitResponse(ResultResponse):
         default_factory=list,
         description="分类学标签（ADR 0042）：对 CR3BP 参考轨道的实测多标签"
         "（规范字符串，如 halo_l2_northern）；ELFO 等无 CR3BP 场景为空表",
+    )
+    orbit_class: str | None = Field(
+        default=None,
+        description="实测轨道类别（ADR 0068）；近地与 ELFO 由传播星历判定，CR3BP 参考轨道保持 None",
     )
     times: list[float] = Field(
         default_factory=list,

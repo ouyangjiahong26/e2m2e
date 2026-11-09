@@ -33,6 +33,32 @@ class TestValidRangesResponse:
         assert response.design_orbit["LYAPUNOV"]["amplitude"].maximum == 60000.0
         assert response.design_orbit["LYAPUNOV_L3"]["amplitude"].maximum == 95000.0
 
+    def test_earth_orbit_windows_and_units(self):
+        response = Facade().valid_ranges()
+        expected = {
+            "LOW_EARTH_ORBIT": (6578.137, 8378.137),
+            "MEDIUM_EARTH_ORBIT": (7478.138, 50000.0),
+            "HIGHLY_ELLIPTICAL_ORBIT": (8770.85, 50000.0),
+        }
+        for orbit_type, (minimum, maximum) in expected.items():
+            section = response.design_orbit[orbit_type]
+            assert set(section) == {"semi_major_axis", "eccentricity", "inclination"}
+            assert (section["semi_major_axis"].minimum, section["semi_major_axis"].maximum) == (
+                minimum,
+                maximum,
+            )
+            assert section["semi_major_axis"].unit == "km"
+            assert section["inclination"].unit == "deg"
+            assert section["eccentricity"].unit is None
+            source = DesignOrbitRequest.valid_ranges(orbit_type)
+            assert section["eccentricity"].minimum == source["eccentricity"].minimum
+            assert section["eccentricity"].maximum == source["eccentricity"].maximum
+        assert response.design_orbit["LOW_EARTH_ORBIT"]["eccentricity"].maximum_inclusive is False
+        assert (
+            response.design_orbit["MEDIUM_EARTH_ORBIT"]["eccentricity"].maximum_inclusive is False
+        )
+        assert response.design_orbit["HIGHLY_ELLIPTICAL_ORBIT"]["eccentricity"].minimum == 0.25
+
     def test_ro_resonance_domains(self):
         """#862：RO 键存在且共振比/振幅包络与设计校验器同源。"""
         response = Facade().valid_ranges()

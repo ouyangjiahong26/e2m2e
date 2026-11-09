@@ -58,6 +58,7 @@ def _make_design_result(*, with_system: bool = True):
         drift_aop_deg=None,
         drift_rp_km=None,
         secular_aop_rate_deg_per_year=None,
+        orbit_class=None,
     )
 
 
@@ -268,6 +269,7 @@ class TestDesignResponse:
         assert response.states[1] == [1.0, 1.0, 1.0, 0.1, 0.1, 0.1]
         assert response.times == [0.0, 1.234]
         assert response.mu == pytest.approx(Datum.DE421.mu)
+        assert response.orbit_class is None
         assert response.ephemeris is not None
         assert response.ephemeris["position_km"] == [
             [0.0, 1.0, 2.0],
@@ -319,6 +321,19 @@ class TestDesignResponse:
         response = Facade().design_orbit(orbit_type="DRO")
 
         assert response.correction_method == "segmented"
+
+    def test_translates_measured_orbit_class_for_earth_orbit(self, monkeypatch):
+        import e2m2e.algorithm.design as design
+
+        result = _make_design_result()
+        result.cr3bp_orbit = None
+        result.orbit_class = "low_earth_orbit"
+        monkeypatch.setattr(design, "design_orbit", lambda *args, **kwargs: result)
+        response = Facade().design_orbit(orbit_type="LOW_EARTH_ORBIT")
+
+        assert response.orbit_class == "low_earth_orbit"
+        assert response.taxonomy_labels == []
+        assert response.mu is None
 
 
 class TestControlResponse:
