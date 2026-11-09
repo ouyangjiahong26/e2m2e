@@ -152,6 +152,26 @@ class TestValidRangesResponse:
         with pytest.raises(ValidationError, match="max_amplitude_km"):
             FamilyGenerationRequest(orbit_type="DPO", max_amplitude_km=27500.1)
 
+    def test_low_lunar_envelopes_split_between_design_and_family(self):
+        """#874：低月轨设计包络与族生成包络分别标定，离散选项只有方向。"""
+        response = Facade().valid_ranges()
+        design = response.design_orbit["LOW_LUNAR_ORBIT"]["amplitude"]
+        assert (design.minimum, design.maximum) == (5500.0, 11400.0)
+        family_min = response.family_generation_ranges["LOW_LUNAR_ORBIT"]["min_amplitude_km"]
+        family_max = response.family_generation_ranges["LOW_LUNAR_ORBIT"]["max_amplitude_km"]
+        assert (family_min.minimum, family_min.maximum) == (2100.0, 11400.0)
+        assert (family_max.minimum, family_max.maximum) == (2100.0, 11400.0)
+        assert "libration_point" not in response.family_generation_ranges["LOW_LUNAR_ORBIT"]
+        assert response.family_generation_options["LOW_LUNAR_ORBIT"] == {
+            "direction": ["prograde", "retrograde"],
+        }
+        # 与请求校验器同源：边界取证就是模型实际接受的值
+        assert (
+            DesignOrbitRequest(orbit_type="LOW_LUNAR_ORBIT", amplitude=5500.0).amplitude == 5500.0
+        )
+        accepted = FamilyGenerationRequest(orbit_type="LOW_LUNAR_ORBIT", max_amplitude_km=11400.0)
+        assert accepted.max_amplitude_km == 11400.0
+
     def test_lyapunov_family_envelope_is_calibrated_per_point(self):
         """#860、#863：Lyapunov 族生成包络按 L1/L2/L3 分别标定，与设计侧分开。"""
         response = Facade().valid_ranges()

@@ -486,6 +486,39 @@ class TestAutoIngest:
         assert all(summary.has_cr3bp and not summary.has_ephemeris for summary in summaries)
         assert set(response.taxonomy_labels) == {"lyapunov_l1"}
 
+    def test_low_lunar_family_members_land_in_catalog(self):
+        """#874：低月轨族两个方向都逐成员入库，族名记为 low_lunar_orbit。"""
+        facade = Facade()
+        prograde = facade.catalog.orbit_family_generation(
+            orbit_type="LOW_LUNAR_ORBIT",
+            direction="prograde",
+            min_amplitude_km=4000.0,
+            max_amplitude_km=11000.0,
+            n_orbits=3,
+        )
+        assert prograde.family_type == "low_lunar_orbit"
+        assert set(prograde.taxonomy_labels) == {
+            "low_prograde_eastern",
+            "low_prograde_western",
+        }
+        summaries = facade.catalog.catalog_query(family_id=prograde.family_id).records
+        assert len(summaries) == len(prograde.orbits)
+        assert all(summary.orbit_family == "low_lunar_orbit" for summary in summaries)
+
+        retrograde = facade.catalog.orbit_family_generation(
+            orbit_type="LOW_LUNAR_ORBIT",
+            direction="retrograde",
+            min_amplitude_km=4000.0,
+            max_amplitude_km=11000.0,
+            n_orbits=3,
+        )
+        assert retrograde.family_type == "low_lunar_orbit"
+        assert set(retrograde.taxonomy_labels) == {"low_retrograde"}
+        assert retrograde.family_id is not None
+        retro_summaries = facade.catalog.catalog_query(family_id=retrograde.family_id).records
+        assert len(retro_summaries) == len(retrograde.orbits)
+        assert all(summary.orbit_family == "low_lunar_orbit" for summary in retro_summaries)
+
     def test_lyapunov_l3_family_members_land_in_catalog(self):
         facade = Facade()
         response = facade.catalog.orbit_family_generation(

@@ -44,6 +44,17 @@ _GLOBAL_AMPLITUDE_OUT_RANGES = _with_global_amplitude_out(_range_map())
 #: 设计侧不声明到那里。族生成侧另有独立包络。
 _DRO_RANGES = _with_global_amplitude_out(_range_map(amplitude=NumericRange(1737.0, 200000.0)))
 _DPO_RANGES = _with_global_amplitude_out(_range_map(amplitude=NumericRange(1737.0, 27000.0)))
+#: 低月轨振幅包络（ADR 0068 决策 5，经 #874 修订注补充标定），振幅取一个
+#: 周期内距月心距离最小与最大的均值。上界 11400 km 取顺行与逆行可达窗口
+#: 的交集：顺行 CR3BP 行走在 11886 km 处最大月心距 0.03099 DU 仍判低月轨，
+#: 但逆行 DRO 基线在 11449.7 km 判 low_retrograde、12420.3 km 判
+#: distant_retrograde，设计链路不按月心距过滤，上界须落在逆行仍判低月轨的
+#: 11449.7 km 以下，取保守圆整值 11400 km。下界 5500 km 由逆行 DRO 的星历
+#: 修正可达域决定：10 天弧上 5400 km 的位置残差 0.48 km 不收敛，5450 km
+#: 起收敛。顺行 DPO 能走到更低与更高振幅，包络取两方向的交集。
+_LOW_LUNAR_ORBIT_RANGES = _with_global_amplitude_out(
+    _range_map(amplitude=NumericRange(5500.0, 11400.0))
+)
 _SPO_RANGES = _with_global_amplitude_out(_range_map(amplitude=NumericRange(1737.0, 200000.0)))
 _LPO_RANGES = _with_global_amplitude_out(_range_map(amplitude=NumericRange(1000.0, 110000.0)))
 #: RO（共振轨道）：支持的比值分布在不同偏心族与方向上，不能再用全比例
@@ -143,6 +154,7 @@ _ORBIT_TYPE_RANGES: Mapping[str, Mapping[str, NumericRange]] = MappingProxyType(
     {
         "DRO": _DRO_RANGES,
         "DPO": _DPO_RANGES,
+        "LOW_LUNAR_ORBIT": _LOW_LUNAR_ORBIT_RANGES,
         "NRHO": _with_global_amplitude_out(
             _range_map(perilune_height=NumericRange(100.0, 40000.0))
         ),
@@ -207,7 +219,7 @@ class DesignOrbitRequest(_ApiModel):
 
     orbit_type: str = Field(
         description=(
-            "DRO/DPO/NRHO/HALO/LYAPUNOV/LISSAJOUS/L4/L5/AXIAL/VERTICAL/RO"
+            "DRO/DPO/LOW_LUNAR_ORBIT/NRHO/HALO/LYAPUNOV/LISSAJOUS/L4/L5/AXIAL/VERTICAL/RO"
             "/L4_SPO/L5_SPO/L4_LPO/L5_LPO/L4_HORSESHOE/L5_HORSESHOE/ELFO"
             "/LOW_EARTH_ORBIT/MEDIUM_EARTH_ORBIT/HIGHLY_ELLIPTICAL_ORBIT"
         )
@@ -226,6 +238,10 @@ class DesignOrbitRequest(_ApiModel):
         "逆行净卷绕 w=−(p+q)，顺行 w=p−q",
     )
     phase: float | None = Field(default=None, ge=0.0, le=1.0)
+    direction: str | None = Field(
+        default=None,
+        description="方向：prograde/retrograde，仅 LOW_LUNAR_ORBIT 用；缺省 prograde。",
+    )
     collinear_point: int | None = Field(
         default=None,
         ge=1,
@@ -274,7 +290,7 @@ class DesignOrbitRequest(_ApiModel):
         description=(
             "传播时长（秒）；None 时按 orbit_type 填默认。近地三类默认"
             "86400 s，ELFO 默认 60 天，LYAPUNOV 的 L3 默认约一个周期"
-            "（2400000 s），L1/L2 默认一年。DPO 按修正后的单圈周期取两圈，"
+            "（2400000 s），L1/L2 默认一年。DPO 与顺行低月轨按修正后的单圈周期取两圈，"
             "最多两圈，超过的请求被拒绝"
         ),
     )
@@ -288,8 +304,9 @@ class DesignOrbitRequest(_ApiModel):
         default="two_level",
         description="星历修正方法：standard/two_level（稳定轨道，如 DRO）/segmented（"
         "不稳定轨道，全程分段打靶）。未显式指定时按族分派默认"
-        "（HALO/NRHO/DPO/LYAPUNOV → segmented，其余 CR3BP 族 → two_level）；"
-        "显式传入与族冲突的值时告警并改写为 segmented",
+        "（HALO/NRHO/DPO/LYAPUNOV → segmented，顺行低月轨 → segmented，"
+        "逆行低月轨与其余 CR3BP 族 → two_level）；显式传入与族冲突的值时"
+        "告警并改写",
     )
     correction_revolutions: int = Field(default=1, ge=1)
 
@@ -374,10 +391,16 @@ class DesignOrbitRequest(_ApiModel):
     @model_validator(mode="after")
     def _validate_orbit_type(self) -> DesignOrbitRequest:
         sel = self.orbit_type.upper()
-        # duration 默认：CR3BP 1 年，ELFO 60 天。DPO 由算法层按修正后的
-        # 单圈周期折算默认圈数（见 _resolve_dpo_duration），因为折算依赖
-        # 振幅决定的周期，模型层拿不到。
-        if self.duration is None and sel != "DPO":
+        if self.direction is not None and self.direction not in ("prograde", "retrograde"):
+            raise ValueError(f"direction 必须为 prograde 或 retrograde，当前 {self.direction!r}")
+        if sel == "LOW_LUNAR_ORBIT" and self.direction is None:
+            self.direction = "prograde"
+        # duration 默认：CR3BP 1 年，ELFO 60 天。DPO 与顺行低月轨由算法层按
+        # 修正后的单圈周期折算默认圈数（见 _resolve_dpo_duration），因为折算
+        # 依赖振幅决定的周期，模型层拿不到；逆行低月轨沿用 DRO 的一年。
+        if self.duration is None and not (
+            sel == "DPO" or (sel == "LOW_LUNAR_ORBIT" and self.direction == "prograde")
+        ):
             if sel == "ELFO":
                 self.duration = 5184000.0
             elif sel in _EARTH_ORBIT_TYPES:
@@ -415,6 +438,11 @@ class DesignOrbitRequest(_ApiModel):
         elif sel == "DPO":
             if self.amplitude is None:
                 self.amplitude = 20000.0
+            if self.phase is None:
+                self.phase = 0.5001
+        elif sel == "LOW_LUNAR_ORBIT":
+            if self.amplitude is None:
+                self.amplitude = 8000.0
             if self.phase is None:
                 self.phase = 0.5001
         elif sel == "HALO":
@@ -531,7 +559,8 @@ class DesignOrbitRequest(_ApiModel):
                 self.phase = 0.0
         else:
             raise ValueError(
-                f"orbit_type 必须为 DRO/DPO/NRHO/HALO/LYAPUNOV/LISSAJOUS/L4/L5/AXIAL/VERTICAL/RO"
+                f"orbit_type 必须为 DRO/DPO/LOW_LUNAR_ORBIT"
+                f"/NRHO/HALO/LYAPUNOV/LISSAJOUS/L4/L5/AXIAL/VERTICAL/RO"
                 f"/L4_SPO/L5_SPO/L4_LPO/L5_LPO/L4_HORSESHOE/L5_HORSESHOE/ELFO"
                 f"/LOW_EARTH_ORBIT/MEDIUM_EARTH_ORBIT/HIGHLY_ELLIPTICAL_ORBIT，当前 {sel!r}"
             )
@@ -587,6 +616,18 @@ class DesignOrbitRequest(_ApiModel):
         （不拒绝，兼容既有调用方）。请求对象经此即为事实，算法层只做
         防御检查。
         """
+        if selection == "LOW_LUNAR_ORBIT":
+            if self.direction == "prograde":
+                self._coerce_correction_method(
+                    "segmented",
+                    "顺行低月轨复用 DPO 的不稳定分支，星历修正只支持 segmented",
+                )
+            elif self.correction_method == "segmented":
+                self._coerce_correction_method(
+                    "two_level",
+                    "逆行低月轨复用 DRO 的稳定分支，星历修正不采用 segmented",
+                )
+            return
         if selection not in SEGMENTED_CORRECTION_ORBIT_TYPES:
             return
         if self.correction_method == "segmented":
@@ -600,6 +641,18 @@ class DesignOrbitRequest(_ApiModel):
                 stacklevel=2,
             )
         self.correction_method = "segmented"
+
+    def _coerce_correction_method(self, target: str, reason: str) -> None:
+        """把修正方法改写到目标值；显式冲突时先告警。"""
+        if self.correction_method == target:
+            return
+        if "correction_method" in self.model_fields_set:
+            warnings.warn(
+                f"{reason}：correction_method={self.correction_method!r} 已改写为 {target!r}",
+                UserWarning,
+                stacklevel=3,
+            )
+        self.correction_method = target
 
 
 class DesignOrbitResponse(ResultResponse):

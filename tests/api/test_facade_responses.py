@@ -335,6 +335,26 @@ class TestDesignResponse:
         assert response.taxonomy_labels == []
         assert response.mu is None
 
+    def test_low_lunar_direction_reaches_algorithm(self, monkeypatch):
+        """#874：低月轨方向经请求模型传到算法入口。"""
+        import e2m2e.algorithm.design as design
+
+        captured = {}
+
+        def fake_design(request, **kwargs):
+            captured["request"] = request
+            return _make_design_result()
+
+        monkeypatch.setattr(design, "design_orbit", fake_design)
+        response = Facade().design_orbit(
+            orbit_type="LOW_LUNAR_ORBIT", direction="retrograde", duration=864000.0
+        )
+
+        assert captured["request"].orbit_type == "LOW_LUNAR_ORBIT"
+        assert captured["request"].direction == "retrograde"
+        assert captured["request"].correction_method == "two_level"
+        assert response.status is ConvergenceState.CONVERGED
+
 
 class TestControlResponse:
     @pytest.mark.parametrize(

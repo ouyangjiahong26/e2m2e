@@ -58,6 +58,7 @@ _LOGGER = logging.getLogger(__name__)
 _DESIGN_FAMILY_POINT: dict[str, tuple[str, int | None]] = {
     "DRO": ("dro", None),
     "DPO": ("dpo", None),
+    "LOW_LUNAR_ORBIT": ("low_lunar_orbit", None),
     "L4": ("lissajous", 4),
     "L5": ("lissajous", 5),
     "L4_SPO": ("spo", 4),
@@ -111,6 +112,14 @@ _DESIGN_TAXONOMY_EXPECTATIONS: dict[str, set[str]] = {
         "resonant_4_3",
     },
     "dpo": {"distant_prograde", "low_prograde_eastern", "low_prograde_western"},
+    # 低月轨按请求方向只覆盖一部分标签：顺行给 low_prograde_eastern/
+    # western，逆行给 low_retrograde。期望集取三者的并集，方向专属的
+    # 越界由成员过滤与分类器各自把关。
+    "low_lunar_orbit": {
+        "low_prograde_eastern",
+        "low_prograde_western",
+        "low_retrograde",
+    },
     "spo": {"shortperiod_l4", "shortperiod_l5"},
     "lpo": {"longperiod_l4", "longperiod_l5"},
     # 周期倍化两族（#821）：族名闭值与几何标签并存（裁定不改穿越判据）。

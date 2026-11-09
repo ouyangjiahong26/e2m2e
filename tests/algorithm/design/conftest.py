@@ -52,10 +52,21 @@ def make_design_request(orbit_type: str, **overrides) -> SimpleNamespace:
     segmented，其余 → two_level）：算法入口要求请求已按族规范化，未规范
     化的不稳定族请求会被入口防御检查拒绝（test_correction_method_contract）。
     """
+    selection = orbit_type.upper()
+    direction = overrides.get("direction")
+    if direction is None and selection == "LOW_LUNAR_ORBIT":
+        direction = "prograde"
+    if selection == "LOW_LUNAR_ORBIT":
+        correction_method = "segmented" if direction == "prograde" else "two_level"
+    else:
+        correction_method = (
+            "segmented" if selection in SEGMENTED_CORRECTION_ORBIT_TYPES else "two_level"
+        )
     fields = {
         "orbit_type": orbit_type,
         "amplitude": None,
         "phase": None,
+        "direction": direction,
         "collinear_point": None,
         "north_south": None,
         "amplitude_in": None,
@@ -80,9 +91,7 @@ def make_design_request(orbit_type: str, **overrides) -> SimpleNamespace:
         "dyb": None,
         "earth_degree": 10,
         "moon_degree": 10,
-        "correction_method": (
-            "segmented" if orbit_type.upper() in SEGMENTED_CORRECTION_ORBIT_TYPES else "two_level"
-        ),
+        "correction_method": correction_method,
         "correction_revolutions": 1,
     }
     fields.update(overrides)

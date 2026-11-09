@@ -175,3 +175,45 @@ def test_design_orbit_dpo_default_rev_budget_smoke():
     assert result.correction.max_residual < CORRECTION_TOL_KM
     assert 6.0 < result.duration_day < 7.0
     assert len(result.ephemeris) > 0
+
+
+def _taxonomy_labels(result):
+    from e2m2e.algorithm.orbit_taxonomy import classify_orbit
+
+    orbit = result.cr3bp_orbit
+    assert orbit is not None
+    return set(classify_orbit(orbit.states, orbit.times, mu=orbit.system.mu).canonical_labels)
+
+
+def test_design_orbit_low_lunar_prograde_smoke():
+    """#874：低月轨顺行缺省走 DPO 圈数预算与 segmented，分类为低顺行。"""
+    result = design_orbit(
+        make_design_request(orbit_type="LOW_LUNAR_ORBIT", amplitude=8000.0, phase=0.5001)
+    )
+    assert result.orbit_type == "LOW_LUNAR_ORBIT"
+    assert result.correction is not None
+    assert result.correction.status is ConvergenceState.CONVERGED
+    assert result.correction.max_residual < CORRECTION_TOL_KM
+    assert result.correction_method == "segmented"
+    labels = _taxonomy_labels(result)
+    assert labels
+    assert labels <= {"low_prograde_eastern", "low_prograde_western"}
+
+
+def test_design_orbit_low_lunar_retrograde_smoke():
+    """#874：低月轨逆行走 DRO 修正口径与 two_level，分类为 low_retrograde。"""
+    result = design_orbit(
+        make_design_request(
+            orbit_type="LOW_LUNAR_ORBIT",
+            direction="retrograde",
+            amplitude=8000.0,
+            phase=0.5001,
+            duration=864000.0,
+        )
+    )
+    assert result.orbit_type == "LOW_LUNAR_ORBIT"
+    assert result.correction is not None
+    assert result.correction.status is ConvergenceState.CONVERGED
+    assert result.correction.max_residual < CORRECTION_TOL_KM
+    assert result.correction_method == "two_level"
+    assert _taxonomy_labels(result) == {"low_retrograde"}

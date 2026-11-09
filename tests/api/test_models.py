@@ -290,6 +290,57 @@ class TestDesignOrbitRequest:
         assert ranges["resonance_p"].format_interval() == "[1, 4]"
         assert ranges["resonance_q"].format_interval() == "[1, 3]"
 
+    def test_low_lunar_orbit_design_defaults_and_direction(self):
+        """#874：低月轨设计缺省顺行，振幅与相位取包围盒中点。"""
+        prograde = DesignOrbitRequest(orbit_type="LOW_LUNAR_ORBIT")
+        assert prograde.direction == "prograde"
+        assert prograde.amplitude == 8000.0
+        assert prograde.phase == 0.5001
+        assert prograde.correction_method == "segmented"
+        assert prograde.duration is None
+
+        retrograde = DesignOrbitRequest(orbit_type="LOW_LUNAR_ORBIT", direction="retrograde")
+        assert retrograde.direction == "retrograde"
+        assert retrograde.duration == 31557600.0
+        assert retrograde.correction_method == "two_level"
+
+        with pytest.raises(ValidationError, match="direction"):
+            DesignOrbitRequest(orbit_type="LOW_LUNAR_ORBIT", direction="sideways")
+
+    def test_low_lunar_orbit_design_envelope(self):
+        """低月轨设计振幅包络取顺行与逆行可达窗口的交集。"""
+        numeric_range = DesignOrbitRequest.valid_ranges("LOW_LUNAR_ORBIT")["amplitude"]
+        assert (numeric_range.minimum, numeric_range.maximum) == (5500.0, 11400.0)
+        accepted = DesignOrbitRequest(orbit_type="LOW_LUNAR_ORBIT", amplitude=11400.0)
+        assert accepted.amplitude == 11400.0
+        with pytest.raises(ValidationError, match="amplitude"):
+            DesignOrbitRequest(orbit_type="LOW_LUNAR_ORBIT", amplitude=5499.0)
+        with pytest.raises(ValidationError, match="amplitude"):
+            DesignOrbitRequest(orbit_type="LOW_LUNAR_ORBIT", amplitude=11401.0)
+
+    @pytest.mark.parametrize("method", ["two_level", "standard", "rust"])
+    def test_low_lunar_prograde_conflicting_method_warns_and_rewrites(self, method):
+        with pytest.warns(UserWarning, match="顺行低月轨"):
+            request = DesignOrbitRequest(orbit_type="LOW_LUNAR_ORBIT", correction_method=method)
+        assert request.correction_method == "segmented"
+
+    def test_low_lunar_prograde_explicit_segmented_is_silent(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            request = DesignOrbitRequest(
+                orbit_type="LOW_LUNAR_ORBIT", correction_method="segmented"
+            )
+        assert request.correction_method == "segmented"
+
+    def test_low_lunar_retrograde_segmented_warns_and_rewrites(self):
+        with pytest.warns(UserWarning, match="逆行低月轨"):
+            request = DesignOrbitRequest(
+                orbit_type="LOW_LUNAR_ORBIT",
+                direction="retrograde",
+                correction_method="segmented",
+            )
+        assert request.correction_method == "two_level"
+
     @pytest.mark.parametrize("orbit_type", ["HALO", "NRHO", "DPO", "LYAPUNOV"])
     @pytest.mark.parametrize("method", ["two_level", "standard", "rust"])
     def test_unstable_family_conflicting_method_warns_and_rewrites(self, orbit_type, method):
@@ -815,6 +866,43 @@ class TestFamilyGenerationRequest:
         options = FamilyGenerationRequest.valid_options("RING")
         assert options["continuation_direction"] == ("increase-x0", "decrease-x0")
         assert options["sampling_mode"] == ("bifurcation-pal",)
+
+    def test_low_lunar_family_defaults_and_envelope(self):
+        """#874：低月轨族缺省顺行，振幅窗口与包络分别标定。"""
+        request = FamilyGenerationRequest(orbit_type="LOW_LUNAR_ORBIT")
+        assert request.direction == "prograde"
+        assert (request.min_amplitude_km, request.max_amplitude_km) == (4000.0, 11000.0)
+
+        ranges = FamilyGenerationRequest.valid_ranges("LOW_LUNAR_ORBIT")
+        assert "libration_point" not in ranges
+        assert ranges["min_amplitude_km"].format_interval() == "[2100.0, 11400.0]"
+        assert ranges["max_amplitude_km"].format_interval() == "[2100.0, 11400.0]"
+        # 离散选项只含有方向，采样规则固定为 natural-x0 不对外暴露
+        assert FamilyGenerationRequest.valid_options("LOW_LUNAR_ORBIT") == {
+            "direction": ("prograde", "retrograde"),
+        }
+
+    def test_low_lunar_family_rejects_invalid_requests(self):
+        with pytest.raises(ValidationError, match="direction"):
+            FamilyGenerationRequest(orbit_type="LOW_LUNAR_ORBIT", direction="sideways")
+        with pytest.raises(ValidationError, match="min_amplitude_km"):
+            FamilyGenerationRequest(orbit_type="LOW_LUNAR_ORBIT", min_amplitude_km=2000.0)
+        with pytest.raises(ValidationError, match="max_amplitude_km"):
+            FamilyGenerationRequest(orbit_type="LOW_LUNAR_ORBIT", max_amplitude_km=11500.0)
+        with pytest.raises(ValidationError, match="min_amplitude_km 必须小于"):
+            FamilyGenerationRequest(
+                orbit_type="LOW_LUNAR_ORBIT", min_amplitude_km=9000.0, max_amplitude_km=8000.0
+            )
+        with pytest.raises(ValidationError, match="不绑定平动点"):
+            FamilyGenerationRequest(orbit_type="LOW_LUNAR_ORBIT", libration_point=2)
+        with pytest.raises(ValidationError, match="不适用字段"):
+            FamilyGenerationRequest(
+                orbit_type="LOW_LUNAR_ORBIT", continuation_direction="decrease-x0"
+            )
+        with pytest.raises(ValidationError, match="不适用字段"):
+            FamilyGenerationRequest(orbit_type="LOW_LUNAR_ORBIT", north_south=1)
+        with pytest.raises(ValidationError, match="不适用字段"):
+            FamilyGenerationRequest(orbit_type="LOW_LUNAR_ORBIT", sampling_mode="grid")
 
     def test_rejects_invalid_family_specific_fields(self):
         with pytest.raises(ValidationError, match="perilune_height_max_km"):
