@@ -25,6 +25,7 @@ CREATE TABLE records (
     source_tool TEXT NOT NULL,
     source_record_id TEXT,
     orbit_family TEXT,
+    orbit_class TEXT,
     libration_point INTEGER,
     jacobi_min REAL,
     jacobi_max REAL,
@@ -47,9 +48,9 @@ CREATE TABLE records (
 """
 
 #: 表结构完备性检查列集：存量库缺任一列（如 #574 新增 transfer 维度、
-#: #581 新增分类学标签维度）时整个表废弃重建——索引是派生物（ADR 0031
-#: 决策 5），重建由 ``CatalogStore`` 依据 :attr:`CatalogIndex.schema_reset`
-#: 标记触发。
+#: #581 新增分类学标签维度、#876 新增 orbit_class 维度）时整个表废弃重建，
+#: 索引是派生物（ADR 0031 决策 5），重建由 ``CatalogStore`` 依据
+#: :attr:`CatalogIndex.schema_reset` 标记触发。
 _REQUIRED_COLUMNS = frozenset(
     {
         "record_id",
@@ -57,6 +58,7 @@ _REQUIRED_COLUMNS = frozenset(
         "source_tool",
         "source_record_id",
         "orbit_family",
+        "orbit_class",
         "libration_point",
         "jacobi_min",
         "jacobi_max",
@@ -139,6 +141,7 @@ class CatalogIndex:
     def upsert(self, meta: dict[str, Any]) -> None:
         """按记录元数据写入或更新索引行。"""
         classification = meta["classification"]
+        orbit_class = classification.get("orbit_class")
         jacobi = classification["jacobi"]
         amplitude = classification["amplitude"]
         # transfer 维度（#574）取自 scalars；数值历元才入区间列。
@@ -154,11 +157,11 @@ class CatalogIndex:
                 """
                 INSERT OR REPLACE INTO records (
                     record_id, created_at, source_tool, source_record_id,
-                    orbit_family, libration_point, jacobi_min, jacobi_max,
+                    orbit_family, orbit_class, libration_point, jacobi_min, jacobi_max,
                     amplitude_min, amplitude_max, has_cr3bp, has_ephemeris,
                     taxonomy_labels, transfer_type, delta_v, tli_epoch,
                     status, cause, message, family_id, member_index, tags, note
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     meta["record_id"],
@@ -166,6 +169,7 @@ class CatalogIndex:
                     meta["source_tool"],
                     meta["source_record_id"],
                     classification["orbit_family"],
+                    orbit_class,
                     classification["libration_point"],
                     None if jacobi is None else float(jacobi[0]),
                     None if jacobi is None else float(jacobi[1]),
@@ -285,6 +289,7 @@ class CatalogIndex:
             "source_record_id": row["source_record_id"],
             "classification": {
                 "orbit_family": row["orbit_family"],
+                "orbit_class": row["orbit_class"],
                 "libration_point": row["libration_point"],
                 "jacobi": jacobi,
                 "amplitude": amplitude,

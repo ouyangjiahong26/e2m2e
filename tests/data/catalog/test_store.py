@@ -40,6 +40,27 @@ class TestRoundTrip:
         np.testing.assert_array_equal(record.arrays["cr3bp/states"], arrays["cr3bp/states"])
         np.testing.assert_array_equal(record.arrays["eph/position_km"], arrays["eph/position_km"])
 
+    def test_record_orbit_class_roundtrips_through_query(self, store):
+        """ADR 0068：classification.orbit_class 落库并随摘要透传。"""
+        meta, arrays = make_record(orbit_family="low_earth_orbit")
+        meta["classification"]["orbit_class"] = "low_earth_orbit"
+        record_id = store.put(meta, arrays)
+
+        assert store.get(record_id).meta["classification"]["orbit_class"] == "low_earth_orbit"
+        assert store.query(CatalogFilter())[0]["classification"]["orbit_class"] == "low_earth_orbit"
+
+    def test_records_without_orbit_class_read_as_none(self, store):
+        """升级前记录缺该键：读取、查询与索引重建都按 None 处理，不回填。"""
+        meta, arrays = make_record()
+        assert "orbit_class" not in meta["classification"]
+        record_id = store.put(meta, arrays)
+
+        assert store.get(record_id).meta["classification"].get("orbit_class") is None
+        store.rebuild_index()
+        summaries = store.query(CatalogFilter())
+        assert summaries[0]["classification"]["orbit_class"] is None
+        assert "orbit_class" not in store.get(record_id).meta["classification"]
+
     def test_schema_version_is_two(self, store):
         """schema v2（ADR 0045：一轨一记录）。"""
         record_id = store.put(*make_record())
@@ -359,6 +380,20 @@ class TestExport:
         # 导出包可直接作为库打开（索引派生重建）
         reopened = CatalogStore(dest)
         assert [s["record_id"] for s in reopened.query(CatalogFilter())] == [kept_id]
+
+    def test_export_roundtrip_preserves_orbit_class(self, store, tmp_path):
+        meta, arrays = make_record(orbit_family="low_earth_orbit")
+        meta["classification"]["orbit_class"] = "low_earth_orbit"
+        record_id = store.put(meta, arrays)
+        dest = tmp_path / "export"
+
+        store.export(CatalogFilter(), dest)
+
+        reopened = CatalogStore(dest)
+        assert reopened.get(record_id).meta["classification"]["orbit_class"] == "low_earth_orbit"
+        assert reopened.query(CatalogFilter())[0]["classification"]["orbit_class"] == (
+            "low_earth_orbit"
+        )
 
 
 class TestThreadSafety:

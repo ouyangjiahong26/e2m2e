@@ -129,6 +129,10 @@ class CatalogRecordSummary(_ApiModel):
     source_record_id: str | None
     orbit_family: str | None
     libration_point: int | None
+    orbit_class: str | None = Field(
+        default=None,
+        description="实测轨道类别（ADR 0068：low_earth_orbit 等六类之一）；未分类记录为 None",
+    )
     jacobi: list[float] | None = Field(
         description="记录 Jacobi 包络 [min, max]；无 CR3BP 段为 None"
     )
@@ -251,6 +255,11 @@ class CatalogTerminologyResponse(ResultResponse):
         description="分类学标签图例：规范字符串 → 结构化字段"
         "（category/family/libration_point/hemisphere/resonance_p/resonance_q/"
         "resonance_direction，ADR 0042）"
+    )
+    orbit_classes: list[str] = Field(
+        description="记录侧 orbit_class 闭值集（ADR 0068 决策 1：low_earth_orbit、"
+        "medium_earth_orbit、highly_elliptical_orbit、elliptical_lunar_frozen_orbit、"
+        "low_lunar_orbit、distant_lunar_orbit）"
     )
     orbit_families: list[str] = Field(description="记录侧 orbit_family 闭值集（族名清单）")
     transfer_types: list[str] = Field(description="转移类型闭值集（HMN/LGA/WSB/low_thrust/PCN）")

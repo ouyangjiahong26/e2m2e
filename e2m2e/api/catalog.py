@@ -124,6 +124,7 @@ def _summary_kwargs(
     transfer 维度（#574）两种来源都归一在 identity 顶层：索引行直接带
     列值；记录元数据经 ``_summary_from_meta`` 从 ``scalars`` 提取后合入。
     分类学标签（#581）随 ``classification`` 走，未打标记录为 None。
+    轨道类别（ADR 0068）同走 ``classification``，未分类记录为 None。
     族维度（ADR 0045）：``family_id``/``member_index`` 随 identity 顶层走。
     """
     return {
@@ -135,6 +136,7 @@ def _summary_kwargs(
         "member_index": identity.get("member_index"),
         "orbit_family": classification["orbit_family"],
         "libration_point": classification["libration_point"],
+        "orbit_class": classification.get("orbit_class"),
         "jacobi": classification["jacobi"],
         "amplitude": classification["amplitude"],
         "has_cr3bp": classification["has_cr3bp"],
@@ -923,10 +925,12 @@ class Catalog:
 
     @mcp_exposed
     def catalog_terminology(self) -> CatalogTerminologyResponse:
-        """术语清单（ADR 0044）：分类学标签图例 + orbit_family 闭值集 +
-        transfer_type 闭值集，无参数。包版本即术语版本：调用方每会话取
-        一次、升级后刷新，未知标签按可读规范串原样渲染。"""
+        """术语清单（ADR 0044）：分类学标签图例 + orbit_class 闭值集 +
+        orbit_family 闭值集 + transfer_type 闭值集，无参数。包版本即术语
+        版本：调用方每会话取一次、升级后刷新，未知标签按可读规范串原样
+        渲染。"""
         from e2m2e.data.catalog.terminology import (
+            ORBIT_CLASSES,
             RECORD_ORBIT_FAMILIES,
             TRANSFER_TYPES,
             label_legend,
@@ -938,9 +942,11 @@ class Catalog:
             cause=FailureCause.NONE,
             message=(
                 f"术语清单：{len(legend)} 标签 / "
+                f"{len(ORBIT_CLASSES)} 类别 / "
                 f"{len(RECORD_ORBIT_FAMILIES)} 族名 / {len(TRANSFER_TYPES)} 转移类型"
             ),
             taxonomy_labels=legend,
+            orbit_classes=list(ORBIT_CLASSES),
             orbit_families=list(RECORD_ORBIT_FAMILIES),
             transfer_types=list(TRANSFER_TYPES),
         )

@@ -10,6 +10,9 @@
 不在分类学内的族（拟周期 lissajous、horseshoe、星历冻结 elfo）按映射
 表置空标签，不跑分类器。
 
+轨道类别（ADR 0068）同样是**实测**：``orbit_class`` 取设计结果的
+实测类别（近地三类与 ELFO），CR3BP 周期族与转移记录留空。
+
 无产物时不建记录（返回 ``None``）：族零成员、站保全样本失败（受控
 星历缺失）、转移无轨迹（组装失败或搜索零结果）都不产生记录。
 """
@@ -247,6 +250,7 @@ def build_design_record(request: Any, result: Any) -> tuple[dict, dict[str, np.n
         classification={
             "orbit_family": orbit_family,
             "libration_point": libration_point,
+            "orbit_class": result.orbit_class,
             "jacobi": point_interval(jacobi),
             "amplitude": amplitude,
             "has_cr3bp": cr3bp_orbit is not None,
@@ -358,6 +362,7 @@ def build_family_records(
             classification={
                 "orbit_family": family.family_type,
                 "libration_point": request.libration_point,
+                "orbit_class": None,
                 "jacobi": point_interval(row["jacobi"]),
                 "amplitude": point_interval(row["amplitude_km"]),
                 "has_cr3bp": True,
@@ -444,6 +449,7 @@ def build_family_bundle(
         classification={
             "orbit_family": family.family_type,
             "libration_point": request.libration_point,
+            "orbit_class": None,
             "jacobi": _envelope(jacobis),
             "amplitude": _envelope(amplitudes),
             "has_cr3bp": True,
@@ -501,6 +507,7 @@ def build_control_record(
         classification={
             "orbit_family": source_classification.get("orbit_family"),
             "libration_point": source_classification.get("libration_point"),
+            "orbit_class": None,
             "jacobi": None,
             "amplitude": None,
             "has_cr3bp": False,
@@ -553,6 +560,7 @@ def build_transfer_record(request: Any, result: Any) -> tuple[dict, dict[str, np
         classification={
             "orbit_family": None,
             "libration_point": None,
+            "orbit_class": None,
             "jacobi": None,
             "amplitude": None,
             "has_cr3bp": False,

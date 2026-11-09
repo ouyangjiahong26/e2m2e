@@ -6,7 +6,7 @@
 依赖方向合法）、``orbit_class`` 类别、记录侧 ``orbit_family`` 族名与
 ``transfer_type`` 转移类型。标签表、族名与转移类型三者经一个注册工具
 出库（``catalog_terminology``，ADR 0043 决策 6 第二款准入的首例执行），
-``orbit_class`` 的出库随 #876 接入。
+``orbit_class`` 类别闭值随后一并出库（ADR 0068 决策 1 与 6）。
 包版本即术语版本：清单随发布冻结，调用方每会话取一次、升级后刷新
 （ADR 0044 决策 4）。
 

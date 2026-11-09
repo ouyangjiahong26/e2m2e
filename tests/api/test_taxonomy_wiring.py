@@ -75,6 +75,13 @@ def test_family_record_quasi_periodic_family_gets_empty_labels():
     assert all(meta["classification"]["taxonomy_labels"] is None for meta, _arrays in records)
 
 
+def test_family_records_leave_orbit_class_empty():
+    """CR3BP 周期族记录只带族标签，orbit_class 留空（ADR 0068 决策 6）。"""
+    family, request = _family_from_baseline("dro", "dro")
+    _, records = _record(family, request)
+    assert all(meta["classification"]["orbit_class"] is None for meta, _arrays in records)
+
+
 def test_family_record_conflict_warns_and_keeps_measured(caplog):
     """设计侧族与实测不符：记 warning，按实测值入库（两边都保留）。"""
     family, request = _family_from_baseline("halo-l1", "dro")  # 谎报族：期望 low/distant retrograde
