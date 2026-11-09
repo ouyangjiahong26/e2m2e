@@ -86,7 +86,7 @@ __all__ = [
     "design_short_period_orbit_family",
     "design_triangular",
     "earth_moon_system",
-    "Cr3bpOrbitError",
+    "CR3BPOrbitError",
     "compute_axial_initial_guess",
     "compute_vertical_initial_guess",
     "compute_halo_initial_guess",
@@ -113,7 +113,7 @@ __all__ = [
     "registry",
 ]
 
-#: 惰性导出：orbits/ 子包（六类初猜 + earth_moon_system + Cr3bpOrbitError）
+#: 惰性导出：orbits/ 子包（六类初猜 + earth_moon_system + CR3BPOrbitError）
 #: 依赖 ``algorithm/solver``，经 PEP 562 在首次访问时加载。
 _LAZY_EXPORTS = {
     "design_axial": "design_axial",
@@ -145,7 +145,7 @@ _LAZY_EXPORTS = {
     "design_short_period_orbit_family": "design_short_period_orbit_family",
     "design_triangular": "design_triangular",
     "earth_moon_system": "earth_moon_system",
-    "Cr3bpOrbitError": "Cr3bpOrbitError",
+    "CR3BPOrbitError": "CR3BPOrbitError",
 }
 
 

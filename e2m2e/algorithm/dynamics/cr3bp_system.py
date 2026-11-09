@@ -1,7 +1,7 @@
 """圆型限制性三体问题系统模块。
 
-包含 ``CR3BP_System`` 类与 ``LibrationPoint`` 枚举，用于定义和操作
-圆型限制性三体问题系统。``CR3BP_System`` 继承自 ``System`` 抽象基类。
+包含 ``CR3BPSystem`` 类与 ``LibrationPoint`` 枚举，用于定义和操作
+圆型限制性三体问题系统。``CR3BPSystem`` 继承自 ``System`` 抽象基类。
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ from .potential import pseudo_potential_hessian
 from .system import System
 
 
-class CR3BP_System(System):
+class CR3BPSystem(System):
     """Circular Restricted Three-Body Problem system. / 圆型限制性三体问题系统
 
     Attributes:
@@ -127,10 +127,10 @@ class CR3BP_System(System):
         self.has_L_points: bool = False
         self.is_initialized: bool = False
 
-    def _with_default_scales(self) -> CR3BP_System:
+    def _with_default_scales(self) -> CR3BPSystem:
         """使用默认特征尺度初始化并返回自身。
 
-        典型用法：`CR3BP_System(mu=..., primary=..., secondary=...)._with_default_scales()`。
+        典型用法：`CR3BPSystem(mu=..., primary=..., secondary=...)._with_default_scales()`。
 
         地月系统使用 DE421 基准自洽的特征长度/周期；日地、木日系统保持原
         有近似尺度。
@@ -142,12 +142,12 @@ class CR3BP_System(System):
             )
         elif self.primary_body == "Sun" and self.secondary_body == "Earth":
             self.set_characteristic_scales(
-                distance=CR3BP_System.AU,
+                distance=CR3BPSystem.AU,
                 period=365.25 * _SYSTEM_DAY,
             )
         elif self.primary_body == "Sun" and self.secondary_body == "Jupiter":
             self.set_characteristic_scales(
-                distance=5.2 * CR3BP_System.AU,
+                distance=5.2 * CR3BPSystem.AU,
                 period=11.86 * 365.25 * _SYSTEM_DAY,
             )
         else:
@@ -444,14 +444,14 @@ class CR3BP_System(System):
     def __str__(self):
         """字符串表示"""
         return (
-            f"CR3BP_System(mu={self.mu}, "
+            f"CR3BPSystem(mu={self.mu}, "
             f"primary='{self.primary_body}', secondary='{self.secondary_body}')"
         )
 
     def __repr__(self):
         """详细表示"""
         return (
-            f"CR3BP_System(mu={self.mu}, "
+            f"CR3BPSystem(mu={self.mu}, "
             f"primary='{self.primary_body}', secondary='{self.secondary_body}', "
             f"initialized={self.is_initialized}, has_L_points={self.has_L_points})"
         )

@@ -27,7 +27,7 @@ import sys
 import numpy as np
 
 from e2m2e.algorithm.coordinate.standard_dynamic_axes import lvlh_basis
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family.orbits.dro import _correct_dro
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.algorithm.proximity import FloquetModeSet, floquet_modes
@@ -51,9 +51,9 @@ AMPLITUDE_LADDER = (1e-2, 3e-3, 1e-3, 3e-4, 1e-4)
 LONG_PERIODS = 20
 
 
-def build_case() -> tuple[CR3BP_Dynamics, Orbit, FloquetModeSet]:
+def build_case() -> tuple[CR3BPDynamics, Orbit, FloquetModeSet]:
     """构造 2:1 地月 DRO（月心近侧穿越 −0.192 DU）与 Floquet 模态。"""
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     seed = _correct_dro(dynamics, _DRO_SEED_X0, None)
     orbit = _correct_dro(dynamics, (1.0 - dynamics.system.mu) - 0.192, seed)
     times = np.linspace(orbit.times[0], orbit.times[0] + orbit.period, SAMPLES)
@@ -146,7 +146,7 @@ def lvlh_geometry(
 
 
 def absolute_relative(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     state0: np.ndarray,
     t0: float,
     relative0: np.ndarray,

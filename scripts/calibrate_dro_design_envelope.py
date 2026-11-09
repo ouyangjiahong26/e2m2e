@@ -44,7 +44,7 @@ from e2m2e.algorithm.design.design_orbit import (
     load_design_kernels,
 )
 from e2m2e.algorithm.design.tuning import DRO_EPHEMERIS_ESCAPE_FACTOR
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.api.models import DesignOrbitRequest
 from e2m2e.data.kernels.manager import SPICEManager
 from e2m2e.data.templates import CHAR_LENGTH_KM, CHAR_PERIOD_SEC
@@ -156,7 +156,7 @@ def _verify(record: dict[str, Any]) -> tuple[bool, str]:
     if "cr3bp" not in record:
         return False, "记录缺 cr3bp 字段"
     system = earth_moon_system()
-    dynamics = CR3BP_Dynamics(system)
+    dynamics = CR3BPDynamics(system)
     cr3bp = record["cr3bp"]
     state = np.array([cr3bp["x0"], 0.0, 0.0, 0.0, cr3bp["vy0"], 0.0], dtype=float)
     closure = dynamics.propagate(state, (0.0, cr3bp["period"]), t_eval=[cr3bp["period"]])

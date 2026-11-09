@@ -31,7 +31,7 @@ from ...integrators import (
     manifold_seeds_py,
     require_rust_extension,
 )
-from ..dynamics import CR3BP_Dynamics
+from ..dynamics import CR3BPDynamics
 
 if TYPE_CHECKING:
     from .sections import PoincareSection
@@ -73,7 +73,7 @@ class InvariantManifold:
         kind: 流形类型（稳定/不稳定）
         branch: 扰动分支 ``"+"`` / ``"-"``
         epsilon: 无量纲扰动幅度（位置方向长度，典型取 50 km / DU）
-        dynamics: CR3BP_Dynamics 对象
+        dynamics: CR3BPDynamics 对象
     """
 
     # 传播采样步长（无量纲时间），密采样保证事后截面检测精度
@@ -111,7 +111,7 @@ class InvariantManifold:
         self.kind = ManifoldKind(kind)
         self.branch = branch
         self.epsilon = float(epsilon)
-        self.dynamics = CR3BP_Dynamics(system)
+        self.dynamics = CR3BPDynamics(system)
 
         # 最近一次 seeds 的相位点数（供 propagate 默认 n_points）
         self._cached_n_points: int | None = None

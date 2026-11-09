@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family.orbits.halo import design_halo
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.algorithm.family.resonant_branch import (
@@ -27,7 +27,7 @@ pytestmark = pytest.mark.orchestration
 
 @pytest.fixture(scope="module")
 def dynamics():
-    return CR3BP_Dynamics(earth_moon_system())
+    return CR3BPDynamics(earth_moon_system())
 
 
 @pytest.fixture(scope="module")

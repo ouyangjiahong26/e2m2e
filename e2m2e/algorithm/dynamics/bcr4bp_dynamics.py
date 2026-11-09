@@ -1,8 +1,8 @@
 """双圆限制性四体问题（BCR4BP）动力学模块。
 
-包含 ``BCR4BP_Dynamics`` 类：在 CR3BP 运动方程上叠加太阳直接项与间接项
+包含 ``BCR4BPDynamics`` 类：在 CR3BP 运动方程上叠加太阳直接项与间接项
 摄动。太阳位置由 ``BCR4BPSystem.sun_position(t)`` 解析给出，系统显式含
-时间 t（时间周期系统），``propagate`` 接口语义与 ``CR3BP_Dynamics``
+时间 t（时间周期系统），``propagate`` 接口语义与 ``CR3BPDynamics``
 一致（无量纲时间、无量纲状态）。
 
 运动方程（地月会合旋转系，无量纲）：
@@ -40,7 +40,7 @@ from .dynamics import Dynamics, finalize_rust_propagation
 from .potential import pseudo_potential_hessian
 
 
-class BCR4BP_Dynamics(Dynamics):
+class BCR4BPDynamics(Dynamics):
     """BCR4BP 动力学方程（CR3BP + 太阳质点摄动）
 
     支持 6 维状态向量与 42 维增广状态向量（状态 + 状态转移矩阵）的
@@ -471,10 +471,10 @@ class BCR4BP_Dynamics(Dynamics):
         raise NotImplementedError("BCR4BP 是时间周期系统，无 Jacobi 积分")
 
     def __str__(self):
-        return f"BCR4BP_Dynamics(system={self.system}, integrator='{self.integrator}')"
+        return f"BCR4BPDynamics(system={self.system}, integrator='{self.integrator}')"
 
     def __repr__(self):
         return (
-            f"BCR4BP_Dynamics(system={self.system}, integrator='{self.integrator}', "
+            f"BCR4BPDynamics(system={self.system}, integrator='{self.integrator}', "
             f"rtol={self.rtol}, atol={self.atol}, max_step={self.max_step})"
         )

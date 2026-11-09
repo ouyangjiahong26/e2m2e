@@ -34,7 +34,7 @@ from ...data.constants import SECONDS_PER_DAY
 from ...data.constants.bodies import MOON
 from ...exceptions import PropagationFailure
 from ...status import ConvergenceState, FailureCause, ResultStatus
-from ..dynamics import BCR4BP_Dynamics, BCR4BPSystem, CR3BP_Dynamics, CR3BP_System
+from ..dynamics import BCR4BPDynamics, BCR4BPSystem, CR3BPDynamics, CR3BPSystem
 from ..manifold.sections import PoincareSection, detect_crossings
 from ..results import CandidateSearchResult
 from .arrival_refine import refine_arrival_leg
@@ -488,7 +488,7 @@ def _wsb_worker(
         sun_angular_rate=sun_angular_rate,
         sun_phase0=sun_phase0,
     )
-    dynamics = BCR4BP_Dynamics(bcr4bp_system)
+    dynamics = BCR4BPDynamics(bcr4bp_system)
     # 网格筛选级容差：搜索只需初筛，精度由 _refine_wsb_candidate
     # 的 ThreeBodyLambert 打靶保证；用动力学研究级默认容差会让失败组合
     # 烧到 max_steps 才放弃（单组合秒级），全网格成本不可接受。
@@ -599,8 +599,8 @@ def _wsb_worker(
 
 def _refine_wsb_candidate(
     candidate: WsbCandidate,
-    system: CR3BP_System,
-    dynamics: CR3BP_Dynamics,
+    system: CR3BPSystem,
+    dynamics: CR3BPDynamics,
     target_state: np.ndarray,
 ) -> tuple[WsbCandidate, TransferArc | None]:
     """用 ThreeBodyLambert 打靶精化 WSB 候选。

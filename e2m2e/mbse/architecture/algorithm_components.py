@@ -4,7 +4,7 @@ from .components import Component
 
 ALGORITHM_COMPONENTS = [
     Component(
-        name="CR3BP_System",
+        name="CR3BPSystem",
         module_path="e2m2e.algorithm.dynamics.cr3bp_system",
         layer="algorithm",
         description="CR3BP system definition (mass parameter, libration points, Jacobi constant)",
@@ -16,9 +16,9 @@ ALGORITHM_COMPONENTS = [
         description="Generic dynamics base class",
     ),
     Component(
-        name="CR3BP_Dynamics",
+        name="CR3BPDynamics",
         module_path="e2m2e.algorithm.dynamics.dynamics",
-        dependencies=["Dynamics", "CR3BP_System"],
+        dependencies=["Dynamics", "CR3BPSystem"],
         layer="algorithm",
         description="CR3BP equations of motion and STM computation",
     ),
@@ -39,7 +39,7 @@ ALGORITHM_COMPONENTS = [
     Component(
         name="DifferentialCorrection",
         module_path="e2m2e.algorithm.solver.differential_correction",
-        dependencies=["CR3BP_Dynamics"],
+        dependencies=["CR3BPDynamics"],
         layer="algorithm",
         description="Differential correction problem construction entry",
     ),
@@ -73,14 +73,14 @@ ALGORITHM_COMPONENTS = [
     Component(
         name="MultipleShooting",
         module_path="e2m2e.algorithm.solver.multiple_shooting",
-        dependencies=["CR3BP_Dynamics"],
+        dependencies=["CR3BPDynamics"],
         layer="algorithm",
         description="Multiple shooting problem construction entry",
     ),
     Component(
         name="compute_F_and_dF_symmetric_xz_plane",
         module_path="e2m2e.algorithm.solver.continuation",
-        dependencies=["CR3BP_Dynamics"],
+        dependencies=["CR3BPDynamics"],
         layer="algorithm",
         description="XZ-symmetric constraint function and Jacobian",
     ),

@@ -50,7 +50,7 @@ ALGORITHMS_REQUIREMENTS = [
         category=RequirementCategory.INTERFACE,
         description=(
             "Continuation 模块的 compute_F_and_dF_symmetric_xz_plane"
-            " 必须通过 CR3BP_Dynamics 实例调用运动方程和 Jacobian，"
+            " 必须通过 CR3BPDynamics 实例调用运动方程和 Jacobian，"
             "不得本地复制物理公式。"
         ),
         priority=RequirementPriority.SHALL,

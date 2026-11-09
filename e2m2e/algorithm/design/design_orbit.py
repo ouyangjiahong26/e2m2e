@@ -58,7 +58,7 @@ from ..coordinate.coordinate_system import CoordinateSystem
 from ..coordinate.standard_axes import ICRSAxes
 from ..coordinate.standard_origins import CelestialBodyOrigin
 from ..coordinate.synodic_j2000 import SynodicJ2000System
-from ..dynamics import CR3BP_Dynamics, EphemerisSystem
+from ..dynamics import CR3BPDynamics, EphemerisSystem
 from ..family.orbits import (
     design_axial,
     design_direct_prograde_orbit,
@@ -353,7 +353,7 @@ def _epoch_to_iso(epoch: Sequence[float] | str) -> str:
 def _cr3bp_orbit_for(
     sel: str,
     params: dict[str, float | int],
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     *,
     resonance_direction: str = "prograde",
     direction: str = "prograde",
@@ -1044,7 +1044,7 @@ def design_orbit(
         )
 
     system = earth_moon_system()
-    dynamics = CR3BP_Dynamics(system)
+    dynamics = CR3BPDynamics(system)
     characteristic_length_km = system.characteristic_length
     assert characteristic_length_km is not None
     resonance_direction = "prograde"

@@ -26,7 +26,7 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPSystem
 from e2m2e.algorithm.results import CandidateSearchResult
 from e2m2e.algorithm.transfer import (
     STATE_FRAME_SYNODIC_BARYCENTRIC_KM,
@@ -48,9 +48,9 @@ TOF_SEC = 10.0 * 86400.0
 GRID_TOTAL_DVS = (4.06, 4.60, 5.10)
 
 
-def _canonical_system() -> CR3BP_System:
+def _canonical_system() -> CR3BPSystem:
     """地月 CR3BP 系统（mu 与编排器硬编码值同源，特征尺度 DE421 默认）。"""
-    return CR3BP_System(mu=1.21506683e-2, primary="Earth", secondary="Moon")._with_default_scales()
+    return CR3BPSystem(mu=1.21506683e-2, primary="Earth", secondary="Moon")._with_default_scales()
 
 
 def _make_leo_departure_dim(system):

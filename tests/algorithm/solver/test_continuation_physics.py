@@ -1,13 +1,13 @@
 """Continuation 物理去重测试。
 
-验证 compute_F_and_dF_symmetric_xz_plane 使用 CR3BP_Dynamics 实例而非本地复制公式。
+验证 compute_F_and_dF_symmetric_xz_plane 使用 CR3BPDynamics 实例而非本地复制公式。
 """
 
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_System
-from e2m2e.algorithm.dynamics.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPSystem
+from e2m2e.algorithm.dynamics.dynamics import CR3BPDynamics
 from e2m2e.algorithm.solver.continuation import compute_F_and_dF_symmetric_xz_plane
 from e2m2e.data.constants import Datum
 
@@ -16,15 +16,15 @@ pytestmark = pytest.mark.orchestration
 
 @pytest.fixture
 def earth_moon_dynamics():
-    system = CR3BP_System(
+    system = CR3BPSystem(
         mu=Datum.DE421.mu, primary="Earth", secondary="Moon"
     )._with_default_scales()
-    return CR3BP_Dynamics(system)
+    return CR3BPDynamics(system)
 
 
 class TestComputeFdDF:
     def test_accepts_dynamics_instance(self, earth_moon_dynamics):
-        """函数接受 CR3BP_Dynamics 实例作为参数"""
+        """函数接受 CR3BPDynamics 实例作为参数"""
         X = np.array([0.8, 0.0, 0.5, 0.5])
         SV0 = np.array([0.8, 0.0, 0.0, 0.0, 0.5, 0.0])
         F, dF = compute_F_and_dF_symmetric_xz_plane(X, SV0, earth_moon_dynamics)

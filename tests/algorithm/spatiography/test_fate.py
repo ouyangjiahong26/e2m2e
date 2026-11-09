@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.spatiography import primer_cr3bp_system
 from e2m2e.algorithm.spatiography.fate import (
     FATE_CLASSES,
@@ -99,7 +99,7 @@ class TestCr3bpFateEvents:
     @pytest.fixture(scope="class")
     def setup(self):
         system = primer_cr3bp_system()
-        dynamics = CR3BP_Dynamics(system)
+        dynamics = CR3BPDynamics(system)
         events = build_cr3bp_fate_events(system)
         return system, dynamics, events
 

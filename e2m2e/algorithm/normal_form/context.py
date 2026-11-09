@@ -42,7 +42,7 @@ class NormalFormContext:
     采用固化值，与 qiao ``Global_File.py`` 保持一致。
 
     Attributes:
-        system: 关联的 e2m2e ``System`` （一般 ``CR3BP_System``）。
+        system: 关联的 e2m2e ``System`` （一般 ``CR3BPSystem``）。
         libration_point: 选定平动点。
         epoch: 参考历元儒略日。
         order: 法型展开阶数。
@@ -80,7 +80,7 @@ class NormalFormContext:
         """构造上下文。
 
         Args:
-            system: 关联 ``System``。``CR3BP_System`` 提供 ``mu``；
+            system: 关联 ``System``。``CR3BPSystem`` 提供 ``mu``；
                 其他系统如不显式传入 ``mu`` 参数则取 ``0.0``。
             libration_point: 平动点枚举（L1–L5）。
             epoch: 历元，可为儒略日 ``float`` 或 ``datetime``。
@@ -196,7 +196,7 @@ class NormalFormContext:
 def _system_mu(system: System, fallback: float) -> float:
     """从 System 提取质量比。
 
-    CR3BP_System 暴露 ``mu`` 属性；其他系统若未实现则回退到 ``fallback``。
+    CR3BPSystem 暴露 ``mu`` 属性；其他系统若未实现则回退到 ``fallback``。
     """
     mu = getattr(system, "mu", None)
     if isinstance(mu, (int, float)) and float(mu) > 0:

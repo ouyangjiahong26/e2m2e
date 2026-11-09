@@ -12,7 +12,7 @@ import numpy as np
 
 from ....data.types.orbit import Orbit
 from ....integrators import orbit_family_metric_py
-from ...dynamics import CR3BP_Dynamics
+from ...dynamics import CR3BPDynamics
 from ...results import FamilyGenerationResult
 from ...solver.differential_correction import DifferentialCorrection
 from ..lpo_initial_guess import compute_lpo_initial_guess
@@ -20,7 +20,7 @@ from ..spo_initial_guess import compute_spo_initial_guess
 from ..strategies import long_period_orbit_fixed_x0, short_period_orbit_fixed_x0
 from ..triangular_initial_guess import compute_triangular_initial_guess
 from .walk import (
-    Cr3bpOrbitError,
+    CR3BPOrbitError,
     _generate_rust_family,
     _validate_amplitude_range,
     earth_moon_system,
@@ -28,7 +28,7 @@ from .walk import (
 
 
 def _correct_spo(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     x0: float,
     libration_point: int,
     guess: Orbit | None,
@@ -70,13 +70,13 @@ def _correct_spo(
     result = corrector.iterate_full_period_correction(seed, verbose=False)
     orbit = result.orbit
     if orbit is None:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"short_period_orbit(L{libration_point}, x0={x0:.6f}) "
             f"全周期修正未收敛: {result.message}"
         )
     assert orbit.period is not None
     if orbit.period < 1.0 or orbit.period > 15.0:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"short_period_orbit(L{libration_point}, x0={x0:.6f}) "
             f"周期异常（T={orbit.period:.3f}，预期 1.0-15.0）"
         )
@@ -84,7 +84,7 @@ def _correct_spo(
 
 
 def _l45_distance(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     orbit: Orbit,
     point: int,
     n_points: int = 2000,
@@ -106,7 +106,7 @@ def design_short_period_orbit(
     libration_point: int,
     amplitude_km: float,
     *,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     tol_km: float = 20.0,
 ) -> Orbit:
     r"""生成指定振幅的 L4/L5 short_period_orbit 周期轨道。
@@ -140,7 +140,7 @@ def design_short_period_orbit(
         Moon, and the triangular libration point regions. JGCD.
     """
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     du = dynamics.system.characteristic_length
     assert du is not None
     mu = dynamics.system.mu
@@ -172,7 +172,7 @@ def design_short_period_orbit(
         x_mid = 0.5 * (x_lo + x_hi)
         try:
             orbit_mid = _correct_with_seed(x_mid)
-        except Cr3bpOrbitError:
+        except CR3BPOrbitError:
             x_hi = x_mid
             continue
         amp_mid = measure(orbit_mid)
@@ -202,17 +202,17 @@ def design_short_period_orbit(
                 orbit_try = _correct_spo(dynamics, lp_x + dx, libration_point, None)
                 if abs(measure(orbit_try) - target_du) <= 5 * tol_du:
                     return orbit_try
-            except Cr3bpOrbitError:
+            except CR3BPOrbitError:
                 continue
 
-    raise Cr3bpOrbitError(
+    raise CR3BPOrbitError(
         f"short_period_orbit(L{libration_point}, amp={amplitude_km:.0f} km) 未命中目标"
         f"（最佳误差 {best_err * du:.0f} km）"
     )
 
 
 def _correct_lpo(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     x0: float,
     libration_point: int,
     guess: Orbit | None,
@@ -265,14 +265,14 @@ def _correct_lpo(
         result = corrector.iterate_full_period_correction(seed, verbose=False)
         orbit = result.orbit
         if orbit is None:
-            raise Cr3bpOrbitError(
+            raise CR3BPOrbitError(
                 f"long_period_orbit(L{libration_point}, x0={x0:.6f}) "
                 f"全周期修正未收敛: {result.message}"
             )
         assert orbit.period is not None
         # long_period_orbit 周期范围：极限 21.07 nd（~91 天），大振幅可到 ~30+ nd
         if orbit.period < 10.0 or orbit.period > 50.0:
-            raise Cr3bpOrbitError(
+            raise CR3BPOrbitError(
                 f"long_period_orbit(L{libration_point}, x0={x0:.6f}) 周期异常"
                 f"（T={orbit.period:.3f}，预期 10.0-50.0）"
             )
@@ -285,7 +285,7 @@ def design_long_period_orbit(
     libration_point: int,
     amplitude_km: float,
     *,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     tol_km: float = 20.0,
 ) -> Orbit:
     r"""生成指定振幅的 L4/L5 long_period_orbit 周期轨道。
@@ -322,7 +322,7 @@ def design_long_period_orbit(
             f"long_period_orbit amplitude 应在 1000~110000 km 之间，实际为 {amplitude_km:.0f} km"
         )
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     du = dynamics.system.characteristic_length
     assert du is not None
     mu = dynamics.system.mu
@@ -353,7 +353,7 @@ def design_long_period_orbit(
         for x0 in np.linspace(x_lo, x_hi, n_pts):
             try:
                 orb = _correct_lpo(dynamics, x0, libration_point, seed)
-            except Cr3bpOrbitError:
+            except CR3BPOrbitError:
                 continue
             amp = measure(orb)
             err = abs(amp - target_du)
@@ -369,7 +369,7 @@ def design_long_period_orbit(
     best_x0, best_orbit, best_err = _grid_search(x_lo, x_hi, 30, None)
 
     if best_orbit is None:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"long_period_orbit(L{libration_point}, amp={amplitude_km:.0f} km) 网格搜索无收敛轨道"
         )
     if best_err <= tol_du:
@@ -396,7 +396,7 @@ def design_long_period_orbit(
             x_mid = 0.5 * (refine_lo + refine_hi)
             try:
                 orbit_mid = _correct_lpo(dynamics, x_mid, libration_point, seed_orbit)
-            except Cr3bpOrbitError:
+            except CR3BPOrbitError:
                 break
             amp_mid = measure(orbit_mid)
             err = abs(amp_mid - target_du)
@@ -418,7 +418,7 @@ def design_long_period_orbit(
     if best_err <= fallback_tol:
         return best_orbit
 
-    raise Cr3bpOrbitError(
+    raise CR3BPOrbitError(
         f"long_period_orbit(L{libration_point}, amp={amplitude_km:.0f} km) 未命中目标"
         f"（最佳误差 {best_err * du:.0f} km）"
     )
@@ -428,7 +428,7 @@ def design_horseshoe(
     libration_point: int,
     amplitude_km: float = 100000.0,
     *,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     tol_km: float = 50.0,
 ) -> Orbit:
     r"""生成 L4/L5 Horseshoe 马蹄形周期轨道。
@@ -473,7 +473,7 @@ def design_triangular(
     phase_in: float,
     phase_out: float,
     *,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> Orbit:
     """生成 L4/L5 邻域拟周期轨道初猜（等边三角形平动点）。
 
@@ -482,7 +482,7 @@ def design_triangular(
     无适用对称性。初猜状态直接作星历修正 patch points 的采样基准。
     """
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     state0, nominal_period = compute_triangular_initial_guess(
         dynamics.system,
         point,
@@ -515,7 +515,7 @@ def _design_triangular_family(
     n_orbits: int,
     continuation_direction: str,
     match_tolerance_km: float,
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
 ) -> FamilyGenerationResult:
     """三角平动点周期族（short_period_orbit 与 long_period_orbit）生成。
 
@@ -564,7 +564,7 @@ def design_short_period_orbit_family(
     n_orbits: int = 50,
     continuation_direction: str = "decrease-x0",
     match_tolerance_km: float = 20.0,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> FamilyGenerationResult:
     """生成 L4/L5 short_period_orbit 族：短周期族中振幅落入请求范围的成员。
 
@@ -572,7 +572,7 @@ def design_short_period_orbit_family(
     族生成方法见 ``_design_triangular_family``。
     """
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     return _design_triangular_family(
         "short_period_orbit",
         libration_point,
@@ -593,14 +593,14 @@ def design_long_period_orbit_family(
     n_orbits: int = 50,
     continuation_direction: str = "decrease-x0",
     match_tolerance_km: float = 20.0,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> FamilyGenerationResult:
     """生成 L4/L5 long_period_orbit 族：长周期族中振幅落入请求范围的成员。
 
     振幅定义同 ``design_long_period_orbit``。族生成方法见 ``_design_triangular_family``。
     """
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     return _design_triangular_family(
         "long_period_orbit",
         libration_point,
@@ -621,7 +621,7 @@ def design_horseshoe_family(
     n_orbits: int = 50,
     continuation_direction: str = "decrease-x0",
     match_tolerance_km: float = 50.0,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> FamilyGenerationResult:
     """生成 L4/L5 Horseshoe 族：long_period_orbit 长周期族的大振幅（马蹄形）成员。
 
@@ -630,7 +630,7 @@ def design_horseshoe_family(
     ``horseshoe``。声明范围不得超出已标定的可达包络。
     """
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     return _design_triangular_family(
         "horseshoe",
         libration_point,

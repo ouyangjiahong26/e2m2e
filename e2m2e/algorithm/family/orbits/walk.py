@@ -1,6 +1,6 @@
 """族行走与共享助手：错误类型、地月系统构造、测量与 rust 族生成。
 
-原 ``cr3bp_orbits.py`` 的公共骨架：``Cr3bpOrbitError`` 携带统一状态
+原 ``cr3bp_orbits.py`` 的公共骨架：``CR3BPOrbitError`` 携带统一状态
 三元组；``earth_moon_system`` 构造标准地月 CR3BP 系统；``_walk_family``
 用割线思想沿族行走使命中目标标量（振幅/近月距等）；度量助手
 （距月/距地 min-max、|z|/|y| 振幅）经 ``orbit_family_metric_py`` 统一
@@ -16,11 +16,11 @@ from ....data.templates.seed import CHAR_LENGTH_KM, CHAR_PERIOD_SEC, EARTH_MOON_
 from ....data.types.orbit import Orbit
 from ....integrators import orbit_family_metric_py
 from ....status import ConvergenceState, FailureCause, ResultStatus
-from ...dynamics import CR3BP_Dynamics, CR3BP_System
+from ...dynamics import CR3BPDynamics, CR3BPSystem
 from ...solver.differential_correction import DifferentialCorrection
 
 
-class Cr3bpOrbitError(RuntimeError):
+class CR3BPOrbitError(RuntimeError):
     """CR3BP 轨道生成硬失败，携带统一状态三元组。"""
 
     def __init__(
@@ -37,18 +37,16 @@ class Cr3bpOrbitError(RuntimeError):
         self.message = message
 
 
-def earth_moon_system() -> CR3BP_System:
+def earth_moon_system() -> CR3BPSystem:
     """构造标准地月 CR3BP 系统（含特征尺度与平动点）。"""
-    system = CR3BP_System(
-        mu=EARTH_MOON_MU, primary="Earth", secondary="Moon"
-    )._with_default_scales()
+    system = CR3BPSystem(mu=EARTH_MOON_MU, primary="Earth", secondary="Moon")._with_default_scales()
     system.set_characteristic_scales(CHAR_LENGTH_KM, CHAR_PERIOD_SEC)
     system.compute_libration_points()
     return system
 
 
 def _moon_distance_minmax(
-    dynamics: CR3BP_Dynamics, orbit: Orbit, n_points: int = 4000
+    dynamics: CR3BPDynamics, orbit: Orbit, n_points: int = 4000
 ) -> tuple[float, float]:
     """传播一个周期，返回距月心距离的最小/最大值（无量纲）。
 
@@ -69,7 +67,7 @@ def _moon_distance_minmax(
 
 
 def _earth_distance_minmax(
-    dynamics: CR3BP_Dynamics, orbit: Orbit, n_points: int = 4000
+    dynamics: CR3BPDynamics, orbit: Orbit, n_points: int = 4000
 ) -> tuple[float, float]:
     """传播一个周期，返回距地心距离的最小/最大值（无量纲）。
 
@@ -88,7 +86,7 @@ def _earth_distance_minmax(
     return float(minimum), float(maximum)
 
 
-def _z_amplitude_max(dynamics: CR3BP_Dynamics, orbit: Orbit, n_points: int = 1000) -> float:
+def _z_amplitude_max(dynamics: CR3BPDynamics, orbit: Orbit, n_points: int = 1000) -> float:
     """传播一个周期，返回 |z| 的最大值（无量纲 DU）。"""
     assert orbit.period is not None
     _, maximum = orbit_family_metric_py(
@@ -102,7 +100,7 @@ def _z_amplitude_max(dynamics: CR3BP_Dynamics, orbit: Orbit, n_points: int = 100
     return float(maximum)
 
 
-def _y_amplitude_max(dynamics: CR3BP_Dynamics, orbit: Orbit, n_points: int = 1000) -> float:
+def _y_amplitude_max(dynamics: CR3BPDynamics, orbit: Orbit, n_points: int = 1000) -> float:
     """传播一个周期，返回 |y| 的最大值（无量纲 DU）。"""
     assert orbit.period is not None
     _, maximum = orbit_family_metric_py(
@@ -119,7 +117,7 @@ def _y_amplitude_max(dynamics: CR3BP_Dynamics, orbit: Orbit, n_points: int = 100
 def _correct_or_raise(corrector: DifferentialCorrection, guess: Orbit, label: str) -> Orbit:
     result = corrector.iterate_correction(initial_guess=guess, verbose=False)
     if result.orbit is None:
-        raise Cr3bpOrbitError(f"{label} 微分修正未收敛: {result.message}")
+        raise CR3BPOrbitError(f"{label} 微分修正未收敛: {result.message}")
     return result.orbit
 
 
@@ -165,18 +163,18 @@ def _walk_family(
         try:
             probe = correct_at(p_seed + probe_step, orbit)
             break
-        except Cr3bpOrbitError as exc:
+        except CR3BPOrbitError as exc:
             if step_growth <= 1.0 and not retry_probe:
                 raise
             probe_step *= 0.5
             if probe_step < 1e-4:
-                raise Cr3bpOrbitError(
+                raise CR3BPOrbitError(
                     f"试探步长已减至最小仍修正失败（最后原因：{exc}），无法确定行走方向"
                 ) from exc
     m_probe = measure(probe)
     slope = (m_probe - m) / probe_step
     if slope == 0.0:
-        raise Cr3bpOrbitError("族参数行走停滞：measure 不随参数变化")
+        raise CR3BPOrbitError("族参数行走停滞：measure 不随参数变化")
     direction = 1.0 if (target - m) / slope > 0 else -1.0
 
     # 定步行走，跨过目标即得二分区间。
@@ -191,10 +189,10 @@ def _walk_family(
         p_try = p_prev + direction * step
         try:
             orbit_new = correct_at(p_try, orbit_prev)
-        except Cr3bpOrbitError:
+        except CR3BPOrbitError:
             step *= 0.5
             if step < 1e-4:
-                raise Cr3bpOrbitError(f"族参数行走步长已减至最小仍未跨过目标 {target}") from None
+                raise CR3BPOrbitError(f"族参数行走步长已减至最小仍未跨过目标 {target}") from None
             continue
         m_new = measure(orbit_new)
         if abs(m_new - target) <= tol:
@@ -206,7 +204,7 @@ def _walk_family(
         step = min(step * step_growth, max_step)
 
     if bracket is None:
-        raise Cr3bpOrbitError(f"族参数行走 {max_iter} 步内未跨过目标 {target}")
+        raise CR3BPOrbitError(f"族参数行走 {max_iter} 步内未跨过目标 {target}")
 
     # 二分收敛；中点失败时试 1/4、3/4 点（绕开共振缝隙）
     p_lo, p_hi, orbit_lo, orbit_hi = bracket
@@ -223,10 +221,10 @@ def _walk_family(
                 p_mid = p_try
                 m_mid = measure(orbit_mid)
                 break
-            except Cr3bpOrbitError:
+            except CR3BPOrbitError:
                 continue
         if orbit_mid is None or m_mid is None:
-            raise Cr3bpOrbitError(
+            raise CR3BPOrbitError(
                 f"二分区间内修正均失败（[{p_lo:.4f}, {p_hi:.4f}]），目标 {target} 不可达"
             )
         if abs(m_mid - target) <= tol:
@@ -236,15 +234,15 @@ def _walk_family(
         else:
             p_hi, orbit_hi = p_mid, orbit_mid
 
-    raise Cr3bpOrbitError(f"族参数行走二分 {max_iter} 步内未命中目标 {target}")
+    raise CR3BPOrbitError(f"族参数行走二分 {max_iter} 步内未命中目标 {target}")
 
 
 def _generate_rust_family(family_type, libration_point, n_orbits, dynamics, **parameters):
     """统一 rust_generation 调用：dynamics 缺省构造 + 函数局部导入（保持懒加载，不引入环）。"""
     if dynamics is None:
-        from ...dynamics import CR3BP_Dynamics
+        from ...dynamics import CR3BPDynamics
 
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     from ..rust_generation import generate_rust_family
 
     return generate_rust_family(family_type, libration_point, n_orbits, dynamics, **parameters)

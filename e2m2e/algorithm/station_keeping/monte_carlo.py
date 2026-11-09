@@ -65,9 +65,9 @@ _CHAR_PERIOD_SEC = 2 * 3.141592653589793 * Datum.DE421.char_time_s
 
 def _earth_moon_system():
     """构造标准地月 CR3BP 系统（仅特征尺度，供会合系转换用）。"""
-    from ..dynamics.cr3bp_system import CR3BP_System
+    from ..dynamics.cr3bp_system import CR3BPSystem
 
-    sys_ = CR3BP_System(mu=EARTH_MOON_MU, primary="Earth", secondary="Moon")
+    sys_ = CR3BPSystem(mu=EARTH_MOON_MU, primary="Earth", secondary="Moon")
     sys_.set_characteristic_scales(_CHAR_LENGTH_KM, _CHAR_PERIOD_SEC)
     return sys_
 

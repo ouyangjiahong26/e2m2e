@@ -147,7 +147,7 @@ CORE_REQUIREMENTS = [
         title="EphemerisDynamics unified interface (legacy)",
         category=RequirementCategory.INTERFACE,
         description=(
-            "EphemerisDynamics 必须与 CR3BP_Dynamics 共享 Dynamics 基类接口。"
+            "EphemerisDynamics 必须与 CR3BPDynamics 共享 Dynamics 基类接口。"
             "（遗留实现，仅供 multiple_shooting 内部使用；新代码用 ForceModel。）"
         ),
         priority=RequirementPriority.SHALL,

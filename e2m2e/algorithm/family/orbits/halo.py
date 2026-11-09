@@ -13,13 +13,13 @@ import numpy as np
 from ....data.templates.seed import _HALO_FIXED_Z0_LIMIT, _HALO_SEED_Z0
 from ....data.types.orbit import Orbit, OrbitFamily
 from ....status import ConvergenceState
-from ...dynamics import CR3BP_Dynamics
+from ...dynamics import CR3BPDynamics
 from ...results import FamilyGenerationResult
 from ...solver.differential_correction import DifferentialCorrection
 from ..halo_initial_guess import compute_halo_initial_guess
 from ..strategies import halo_fixed_x0, halo_fixed_z0
 from .walk import (
-    Cr3bpOrbitError,
+    CR3BPOrbitError,
     _correct_or_raise,
     _generate_rust_family,
     _require_orbit,
@@ -34,7 +34,7 @@ _L1_FOLD_Z0 = 0.085
 
 
 def _correct_halo(
-    dynamics: CR3BP_Dynamics, z0: float, libration_point: int, guess: Orbit | None
+    dynamics: CR3BPDynamics, z0: float, libration_point: int, guess: Orbit | None
 ) -> Orbit:
     """在面外振幅 ``z0`` （带符号，无量纲）处修正 Halo 轨道。"""
     if guess is None:
@@ -61,7 +61,7 @@ def _correct_halo(
     if guess is not None and orbit.period > 1.2 * period:
         # 近月 NRHO 段 STM 条件数高，牛顿步易 overshoot 跳到长周期伪解，
         # 判为失败交由族行走退半步重试（同 ``_correct_dro`` 的处理）
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"Halo(L{libration_point}, z0={z0:.6f}) 修正跳到长周期伪解"
             f"（T={orbit.period:.3f}，初猜 {period:.3f}）"
         )
@@ -69,7 +69,7 @@ def _correct_halo(
 
 
 def _correct_halo_x0(
-    dynamics: CR3BP_Dynamics, x0: float, libration_point: int, guess: Orbit
+    dynamics: CR3BPDynamics, x0: float, libration_point: int, guess: Orbit
 ) -> Orbit:
     """固定 x 穿越点 ``x0`` 修正 Halo 族轨道（折叠点附近的族参数）。
 
@@ -88,7 +88,7 @@ def _correct_halo_x0(
 
 
 def _halo_seed_walk(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     libration_point: int,
     z_sign: float,
 ) -> Orbit:
@@ -109,7 +109,7 @@ def design_halo(
     collinear_point: int,
     amplitude_km: float,
     *,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> Orbit:
     """生成指定面外振幅的 Halo 周期轨道。
 
@@ -117,12 +117,12 @@ def design_halo(
     约定一致）。振幅对应 Halo 参考状态（y=0 穿越点）的 z 坐标。
     ``|z0|`` 不超过固定 z0 延拓安全上界 ``_HALO_FIXED_Z0_LIMIT``（折叠点
     前的保守截断）时直接固定 z0 行走；L2 更大振幅先走到安全上界处的族
-    成员，再改用固定 x0 行走逼近目标；L1 超界抛 ``Cr3bpOrbitError``
+    成员，再改用固定 x0 行走逼近目标；L1 超界抛 ``CR3BPOrbitError``
     （族越过折叠点后转入近月 NRHO 段，改经 ``design_nrho`` /
     ``design_nrho_family`` 获取）。
     """
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     du = dynamics.system.characteristic_length
     assert du is not None
     z_target = amplitude_km / du
@@ -143,7 +143,7 @@ def design_halo(
         # 继续延伸：目标振幅的成员存在，只是固定 z0 / 固定 x0 延拓都到不了
         # （固定 x0 在 L1 会误入平面/垂直 Lyapunov 族）；明确报错并指向
         # NRHO 设计路径，而不是返回错误的族
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"L1 Halo 固定 z0 延拓的安全上界约 {_HALO_FIXED_Z0_LIMIT[1] * du:.0f} km"
             f"（无量纲 |z0|≤{_HALO_FIXED_Z0_LIMIT[1]}，折叠点前的保守截断），"
             f"目标 {amplitude_km:.0f} km 超出本路径能力；族折叠点约 "
@@ -172,7 +172,7 @@ def design_halo_family(
     max_amplitude_km: float,
     *,
     n_orbits: int = 50,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> OrbitFamily | FamilyGenerationResult:
     """生成一族 Halo 周期轨道（从种子延拓到指定面外振幅上限）。
 

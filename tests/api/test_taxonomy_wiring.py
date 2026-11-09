@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics.cr3bp_system import CR3BP_System
+from e2m2e.algorithm.dynamics.cr3bp_system import CR3BPSystem
 from e2m2e.api.catalog import _family_generation_payload
 from e2m2e.api.catalog_ingest import build_family_records
 from e2m2e.api.models import FamilyGenerationRequest
@@ -34,7 +34,7 @@ def _family_from_baseline(
     """用 baseline 成员组装族对象与对应请求模型。"""
     meta = json.loads((BASELINE_DIR / f"baseline-{name}.json").read_text(encoding="utf-8"))
     bundle = np.load(BASELINE_DIR / f"baseline-{name}.npz")
-    system = CR3BP_System(mu=Datum.DE421.mu, primary="earth", secondary="moon")
+    system = CR3BPSystem(mu=Datum.DE421.mu, primary="earth", secondary="moon")
     orbits: list[Orbit] = []
     for i, member in enumerate(meta["members"][:max_members]):
         state = bundle[f"cr3bp/members/{i:04d}/states"][0]
@@ -96,12 +96,12 @@ def test_family_record_conflict_warns_and_keeps_measured(caplog):
 
 def test_ro_resonance_direction_conflict_warns(caplog):
     """RO 逆行成员按 |n| 打 resonant_2_1，方向不符时告警不失败。"""
-    from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+    from e2m2e.algorithm.dynamics import CR3BPDynamics
     from e2m2e.algorithm.family import design_resonant_orbit, earth_moon_system
     from e2m2e.api.catalog_ingest import stamp_taxonomy_labels
 
     orbit = design_resonant_orbit(
-        2, 1, direction="retrograde", dynamics=CR3BP_Dynamics(earth_moon_system())
+        2, 1, direction="retrograde", dynamics=CR3BPDynamics(earth_moon_system())
     )
     with caplog.at_level(logging.WARNING, logger="e2m2e.api.catalog_ingest"):
         labels, member_labels = stamp_taxonomy_labels(
@@ -119,11 +119,11 @@ def test_ro_resonance_direction_conflict_warns(caplog):
 
 def test_family_records_forward_ro_direction(caplog):
     """build_family_records 把请求方向交给打标：一致不告警，不一致告警。"""
-    from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+    from e2m2e.algorithm.dynamics import CR3BPDynamics
     from e2m2e.algorithm.family import design_resonant_orbit, earth_moon_system
 
     orbit = design_resonant_orbit(
-        2, 1, direction="retrograde", dynamics=CR3BP_Dynamics(earth_moon_system())
+        2, 1, direction="retrograde", dynamics=CR3BPDynamics(earth_moon_system())
     )
     family = OrbitFamily(orbits=[orbit], family_type="resonant_orbit", system=orbit.system)
     family.metadata = {"periodicity": "periodic"}

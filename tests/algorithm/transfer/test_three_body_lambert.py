@@ -12,7 +12,7 @@ import copy
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family.halo_initial_guess import _compute_gamma, compute_halo_initial_guess
 from e2m2e.algorithm.family.strategies import halo_fixed_z0, symmetric_2d_fixed_x0
 from e2m2e.algorithm.solver.differential_correction import DifferentialCorrection
@@ -33,14 +33,14 @@ _HALO_Z0 = 0.001  # L1 Halo z 振幅（无量纲；Richardson 初猜直接修正
 
 
 def _make_system():
-    from e2m2e.algorithm.dynamics import CR3BP_System
+    from e2m2e.algorithm.dynamics import CR3BPSystem
 
-    return CR3BP_System(mu=MU, primary="Earth", secondary="Moon")._with_default_scales()
+    return CR3BPSystem(mu=MU, primary="Earth", secondary="Moon")._with_default_scales()
 
 
 def _make_l1_lyapunov_orbit(system) -> Orbit:
     """生成地月 L1 小振幅 Lyapunov 轨道（与 tests/algorithm/manifold/test_manifolds.py 同法）。"""
-    dynamics = CR3BP_Dynamics(system)
+    dynamics = CR3BPDynamics(system)
     gamma = _compute_gamma(MU, 1)
     x_l1 = 1 - MU - gamma
 
@@ -64,7 +64,7 @@ def _make_l1_lyapunov_orbit(system) -> Orbit:
 
 def _make_l1_halo_orbit(system) -> Orbit:
     """生成地月 L1 小振幅 Halo 轨道（Richardson 初猜 + 微分修正）。"""
-    dynamics = CR3BP_Dynamics(system)
+    dynamics = CR3BPDynamics(system)
     guess = compute_halo_initial_guess(MU, _HALO_Z0, L=1, halo_class=0)
     corrector = DifferentialCorrection(dynamics)
     corrector.configure(halo_fixed_z0(z0=_HALO_Z0, libration_point=1))
@@ -167,7 +167,7 @@ class TestRendezvous:
     def test_lyapunov_to_halo_converges(self, orbits):
         """L1 Lyapunov 上一点 → L1 Halo 上一点，打靶收敛并命中末端位置"""
         system, lyap, halo = orbits
-        dynamics = CR3BP_Dynamics(system)
+        dynamics = CR3BPDynamics(system)
 
         # Halo 上取半周期处相位点作为目标
         dt_target = 0.5 * halo.period

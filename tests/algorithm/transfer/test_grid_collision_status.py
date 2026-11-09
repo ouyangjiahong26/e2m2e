@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.transfer import TransferSearch
 from e2m2e.data.constants import Datum
 from e2m2e.data.types.orbit import Orbit
@@ -21,13 +21,13 @@ pytestmark = pytest.mark.orchestration
 
 
 @pytest.fixture
-def system() -> CR3BP_System:
-    return CR3BP_System(mu=Datum.DE421.mu, primary="earth", secondary="moon")
+def system() -> CR3BPSystem:
+    return CR3BPSystem(mu=Datum.DE421.mu, primary="earth", secondary="moon")
 
 
 @pytest.fixture
-def dynamics(system: CR3BP_System) -> CR3BP_Dynamics:
-    d = CR3BP_Dynamics(system)
+def dynamics(system: CR3BPSystem) -> CR3BPDynamics:
+    d = CR3BPDynamics(system)
     d.integrator = "DOP853"
     d.rtol = d.atol = 1e-9
     d.max_step = 0.05
@@ -35,7 +35,7 @@ def dynamics(system: CR3BP_System) -> CR3BP_Dynamics:
 
 
 @pytest.fixture
-def searcher(system: CR3BP_System, dynamics: CR3BP_Dynamics) -> TransferSearch:
+def searcher(system: CR3BPSystem, dynamics: CR3BPDynamics) -> TransferSearch:
     s = TransferSearch(dynamics)
     s.alpha_min = 1.0
     s.alpha_max = 1.0

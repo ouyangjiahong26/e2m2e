@@ -1,6 +1,6 @@
 //! CR3BP（圆型限制性三体问题）运动方程、雅可比与 STM 传播的 Rust 实现。
 //!
-//! 从 Python `CR3BP_Dynamics` 迁移，纯数学（无量纲），不依赖 SPICE。
+//! 从 Python `CR3BPDynamics` 迁移，纯数学（无量纲），不依赖 SPICE。
 //!
 //! - `cr3bp_eom`：6 维运动方程右端项（移植 `dynamics.py:414-430`）
 //! - `cr3bp_jacobian_6x6`：状态方程雅可比 A，含科氏块（移植
@@ -28,7 +28,7 @@ const MIN_STEP: f64 = 1e-12;
 
 /// CR3BP 6 维运动方程右端项 `[vx, vy, vz, ax, ay, az]`。
 ///
-/// 移植自 `CR3BP_Dynamics.equations_of_motion`（`dynamics.py:414-430`）。
+/// 移植自 `CR3BPDynamics.equations_of_motion`（`dynamics.py:414-430`）。
 /// 旋转坐标系（主天体角速度 ω=1），两个主天体固定在 x 轴：
 /// 较大天体（质量 1-μ）位于 x=-μ，较小天体（质量 μ）位于 x=1-μ。
 /// 加速度各项：`x`/`y` 离心 + 引力 + `2vy`/`-2vx` 科氏；`z` 仅引力。
@@ -53,7 +53,7 @@ pub fn cr3bp_eom(mu: f64, state: &[f64; 6]) -> [f64; 6] {
 
 /// CR3BP 状态方程的 6×6 雅可比矩阵 A，满足 `dΦ/dt = A·Φ`。
 ///
-/// 移植自 `CR3BP_Dynamics.compute_jacobian_A`（`dynamics.py:432-459`）与
+/// 移植自 `CR3BPDynamics.compute_jacobian_A`（`dynamics.py:432-459`）与
 /// `pseudo_potential_hessian`（`potential.py:14-58`）。
 ///
 /// ```text

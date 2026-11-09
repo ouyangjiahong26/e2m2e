@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 if TYPE_CHECKING:
-    from ..dynamics.cr3bp_system import CR3BP_System
+    from ..dynamics.cr3bp_system import CR3BPSystem
     from .manifolds import ManifoldTube
 
 
@@ -199,7 +199,7 @@ class PoincareSection:
         )
 
     @classmethod
-    def periapsis(cls, center: str, system: CR3BP_System) -> PoincareSection:
+    def periapsis(cls, center: str, system: CR3BPSystem) -> PoincareSection:
         """构造近拱点截面 s = r·v
 
         r 为相对 center 天体的位置。CR3BP 会合系中主天体固定于 x=-μ，
@@ -208,7 +208,7 @@ class PoincareSection:
 
         Args:
             center: 中心天体名称（如 "earth" / "moon"）
-            system: CR3BP_System 对象（提供 mu 与天体名称）
+            system: CR3BPSystem 对象（提供 mu 与天体名称）
 
         Returns:
             PoincareSection 实例

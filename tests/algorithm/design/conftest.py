@@ -21,7 +21,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.family.halo_initial_guess import compute_halo_initial_guess
 from e2m2e.algorithm.family.spo_initial_guess import compute_spo_initial_guess
 from e2m2e.algorithm.family.strategies import (
@@ -100,15 +100,15 @@ def make_design_request(orbit_type: str, **overrides) -> SimpleNamespace:
 
 
 @pytest.fixture(scope="session")
-def earth_moon_system() -> CR3BP_System:
+def earth_moon_system() -> CR3BPSystem:
     """标准地月 CR3BP 系统（session 级，只读复用）。"""
-    return CR3BP_System(mu=EARTH_MOON_MU, primary="Earth", secondary="Moon")._with_default_scales()
+    return CR3BPSystem(mu=EARTH_MOON_MU, primary="Earth", secondary="Moon")._with_default_scales()
 
 
 @pytest.fixture(scope="session")
-def earth_moon_dynamics(earth_moon_system: CR3BP_System) -> CR3BP_Dynamics:
+def earth_moon_dynamics(earth_moon_system: CR3BPSystem) -> CR3BPDynamics:
     """标准地月 CR3BP 动力学（session 级，只读复用）。"""
-    return CR3BP_Dynamics(system=earth_moon_system)
+    return CR3BPDynamics(system=earth_moon_system)
 
 
 # =============================================================================
@@ -121,7 +121,7 @@ def earth_moon_dynamics(earth_moon_system: CR3BP_System) -> CR3BP_Dynamics:
 # =============================================================================
 
 
-def _seed_orbit(dynamics: CR3BP_Dynamics, state: np.ndarray, period: float) -> Orbit:
+def _seed_orbit(dynamics: CR3BPDynamics, state: np.ndarray, period: float) -> Orbit:
     """构造单点种子 Orbit（t=0 初态 + 周期猜测）。"""
     orbit = Orbit(
         states=np.asarray(state, dtype=float).reshape(1, -1),
@@ -132,7 +132,7 @@ def _seed_orbit(dynamics: CR3BP_Dynamics, state: np.ndarray, period: float) -> O
     return orbit
 
 
-def _lyapunov_l1_seed(dynamics: CR3BP_Dynamics) -> tuple[np.ndarray, float]:
+def _lyapunov_l1_seed(dynamics: CR3BPDynamics) -> tuple[np.ndarray, float]:
     """Lyapunov L1 平面种子：面内线性模态构造，满足 y(0)=ẋ(0)=0。
 
     与 ``axial_initial_guess._correct_lyapunov_fixed_x0`` 的 guess=None 分支
@@ -148,7 +148,7 @@ def _lyapunov_l1_seed(dynamics: CR3BP_Dynamics) -> tuple[np.ndarray, float]:
 
 
 @pytest.fixture(scope="session")
-def _corrected_dro_cached(earth_moon_dynamics: CR3BP_Dynamics) -> Orbit:
+def _corrected_dro_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
     """DRO 地月：固定 x0，自由 vy0 与半周期（种子为周期轨道真值）。"""
     dynamics = earth_moon_dynamics
     state = np.array([seeds.DRO_X0, 0.0, 0.0, 0.0, seeds.DRO_VY0, 0.0])
@@ -162,7 +162,7 @@ def _corrected_dro_cached(earth_moon_dynamics: CR3BP_Dynamics) -> Orbit:
 
 
 @pytest.fixture(scope="session")
-def _corrected_halo_l1_cached(earth_moon_dynamics: CR3BP_Dynamics) -> Orbit:
+def _corrected_halo_l1_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
     """Halo L1 北族：固定 z0，自由 x0/vy0/半周期；Richardson 种子。"""
     dynamics = earth_moon_dynamics
     g = compute_halo_initial_guess(
@@ -182,7 +182,7 @@ def _corrected_halo_l1_cached(earth_moon_dynamics: CR3BP_Dynamics) -> Orbit:
 
 
 @pytest.fixture(scope="session")
-def _corrected_halo_l2_cached(earth_moon_dynamics: CR3BP_Dynamics) -> Orbit:
+def _corrected_halo_l2_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
     """Halo L2 北族：固定 z0，自由 x0/vy0/半周期；Richardson 种子。"""
     dynamics = earth_moon_dynamics
     g = compute_halo_initial_guess(
@@ -202,7 +202,7 @@ def _corrected_halo_l2_cached(earth_moon_dynamics: CR3BP_Dynamics) -> Orbit:
 
 
 @pytest.fixture(scope="session")
-def _corrected_lyapunov_l1_cached(earth_moon_dynamics: CR3BP_Dynamics) -> Orbit:
+def _corrected_lyapunov_l1_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
     """Lyapunov L1 平面族：固定 x0，自由 vy0 与半周期；面内线性模态种子。"""
     dynamics = earth_moon_dynamics
     state, period = _lyapunov_l1_seed(dynamics)
@@ -216,7 +216,7 @@ def _corrected_lyapunov_l1_cached(earth_moon_dynamics: CR3BP_Dynamics) -> Orbit:
 
 
 @pytest.fixture(scope="session")
-def _corrected_dpo_cached(earth_moon_dynamics: CR3BP_Dynamics) -> Orbit:
+def _corrected_dpo_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
     """DPO 地月（顺行）：固定 x0，自由 vy0 与半周期；标准种子。"""
     dynamics = earth_moon_dynamics
     state = np.array([seeds.DPO_X0, 0.0, 0.0, 0.0, seeds.DPO_VY0, 0.0])
@@ -230,7 +230,7 @@ def _corrected_dpo_cached(earth_moon_dynamics: CR3BP_Dynamics) -> Orbit:
 
 
 @pytest.fixture(scope="session")
-def _corrected_triangular_l4_cached(earth_moon_dynamics: CR3BP_Dynamics) -> Orbit:
+def _corrected_triangular_l4_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
     """三角平动点区域周期轨道：SPO L4（短周期族），全周期闭合修正。
 
     三模态 Triangular 初猜是拟周期的（无周期修正 setup）；L4/L5 区域可用
@@ -250,7 +250,7 @@ def _corrected_triangular_l4_cached(earth_moon_dynamics: CR3BP_Dynamics) -> Orbi
 
 
 @pytest.fixture(scope="session")
-def _corrected_ro_31_cached(earth_moon_dynamics: CR3BP_Dynamics) -> Orbit:
+def _corrected_ro_31_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
     """RO 3:1 比值的 w=1 近圆支代表解（固定半周期对称修正的机制样本；
     design_resonant_orbit 的 3:1 锚定 resonant.csv 31 族的 w=2 偏心支）。"""
     dynamics = earth_moon_dynamics

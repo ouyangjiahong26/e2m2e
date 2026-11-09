@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family import design_dro_family
 from e2m2e.algorithm.family.orbits.walk import _moon_distance_minmax, earth_moon_system
 from e2m2e.status import ConvergenceState
@@ -21,7 +21,7 @@ pytestmark = pytest.mark.orchestration
 # 门禁已于 2026-10-16 撤回，用例保留在默认套件以锁住 #838 的族生成可达性
 # 与闭合误差，不是遍历性网格。
 def test_dro_family_reaches_480000_km() -> None:
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     system = dynamics.system
     lu = system.characteristic_length
     tu = system.characteristic_time

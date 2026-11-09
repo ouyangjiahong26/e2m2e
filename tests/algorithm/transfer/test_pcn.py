@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPSystem
 from e2m2e.algorithm.transfer import (
     STATE_FRAME_SYNODIC_BARYCENTRIC_KM,
     AsymptoteParams,
@@ -46,11 +46,11 @@ _SMALL = PcnSearchParams(
 )
 
 
-def _system() -> CR3BP_System:
-    return CR3BP_System(mu=1.21506683e-2, primary="Earth", secondary="Moon")._with_default_scales()
+def _system() -> CR3BPSystem:
+    return CR3BPSystem(mu=1.21506683e-2, primary="Earth", secondary="Moon")._with_default_scales()
 
 
-def _moon_fn(system: CR3BP_System):
+def _moon_fn(system: CR3BPSystem):
     return lambda t_sec: _moon_state_gcrs(system, t_sec)
 
 

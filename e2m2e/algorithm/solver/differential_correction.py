@@ -12,7 +12,7 @@ from e2m2e.integrators import differential_correction_cr3bp_py
 
 from ...data.types.orbit import Orbit
 from ...status import ConvergenceState, FailureCause
-from ..dynamics import CR3BP_Dynamics
+from ..dynamics import CR3BPDynamics
 from ..results import DifferentialCorrectionResult
 
 logger = logging.getLogger(__name__)
@@ -98,7 +98,7 @@ class DifferentialCorrection:
 
     def __init__(
         self,
-        dynamic: CR3BP_Dynamics,
+        dynamic: CR3BPDynamics,
         target: dict[str, Any] | None = None,
         free_vars: list[str] | None = None,
         integration_rtol: float | None = None,
@@ -184,9 +184,9 @@ class DifferentialCorrection:
         self._outcome_cause = cause
         self._outcome_message = message
 
-    def _require_cr3bp_dynamics(self) -> CR3BP_Dynamics:
-        if not isinstance(self.dynamics, CR3BP_Dynamics):
-            raise TypeError("DifferentialCorrection 仅支持 CR3BP_Dynamics")
+    def _require_cr3bp_dynamics(self) -> CR3BPDynamics:
+        if not isinstance(self.dynamics, CR3BPDynamics):
+            raise TypeError("DifferentialCorrection 仅支持 CR3BPDynamics")
         return self.dynamics
 
     def _iterate_rust(

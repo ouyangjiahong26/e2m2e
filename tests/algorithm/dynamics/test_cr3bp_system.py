@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 
-from e2m2e.algorithm.dynamics import CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPSystem
 from e2m2e.algorithm.dynamics import LibrationPoint as DynamicsLibrationPoint
 from e2m2e.algorithm.dynamics.cr3bp_system import LibrationPoint as ModuleLibrationPoint
 from e2m2e.data.constants import SECONDS_PER_DAY, Datum
@@ -16,7 +16,7 @@ pytestmark = pytest.mark.theory
 
 @pytest.fixture
 def system():
-    return CR3BP_System(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")._with_default_scales()
+    return CR3BPSystem(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")._with_default_scales()
 
 
 def test_libration_point_legacy_exports_preserve_canonical_identity():
@@ -28,7 +28,7 @@ def test_libration_point_legacy_exports_preserve_canonical_identity():
 @pytest.mark.parametrize("mu", [0.0, -0.01, 0.5, 1.0])
 def test_mass_parameter_must_describe_a_smaller_secondary(mu):
     with pytest.raises(ValueError, match="mu must be in"):
-        CR3BP_System(mu=mu, primary="A", secondary="B")
+        CR3BPSystem(mu=mu, primary="A", secondary="B")
 
 
 def test_default_earth_moon_scales_match_the_selected_datum(system):
@@ -41,7 +41,7 @@ def test_default_earth_moon_scales_match_the_selected_datum(system):
 
 
 def test_characteristic_scales_follow_their_definitions():
-    system = CR3BP_System(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")
+    system = CR3BPSystem(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")
     distance = Datum.DE421.char_length_km
     period = 2.0 * np.pi * Datum.DE421.char_time_s
 
@@ -54,7 +54,7 @@ def test_characteristic_scales_follow_their_definitions():
 
 @pytest.mark.parametrize("distance, period", [(0.0, 1.0), (1.0, 0.0), (-1.0, 1.0), (1.0, -1.0)])
 def test_characteristic_scales_reject_non_positive_inputs(distance, period):
-    system = CR3BP_System(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")
+    system = CR3BPSystem(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")
     with pytest.raises(ValueError):
         system.set_characteristic_scales(distance=distance, period=period)
 
@@ -94,7 +94,7 @@ def test_unit_conversion_is_an_inverse_pair(system):
 
 
 def test_unit_conversion_requires_characteristic_scales():
-    system = CR3BP_System(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")
+    system = CR3BPSystem(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")
     state = np.zeros(6)
     with pytest.raises(ValueError, match="系统未初始化"):
         system.dimensionless_to_physical(state)

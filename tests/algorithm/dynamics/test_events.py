@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import BCR4BP_Dynamics, BCR4BPSystem
+from e2m2e.algorithm.dynamics import BCR4BPDynamics, BCR4BPSystem
 from e2m2e.algorithm.manifold.sections import PoincareSection, detect_crossings
 
 pytestmark = pytest.mark.interface
@@ -13,7 +13,7 @@ pytestmark = pytest.mark.interface
 def dynamics(request, earth_moon_dynamics):
     if request.param == "cr3bp":
         return earth_moon_dynamics
-    return BCR4BP_Dynamics(BCR4BPSystem.earth_moon())
+    return BCR4BPDynamics(BCR4BPSystem.earth_moon())
 
 
 @pytest.fixture

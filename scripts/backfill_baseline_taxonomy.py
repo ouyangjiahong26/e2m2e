@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from e2m2e.algorithm.dynamics.cr3bp_system import CR3BP_System
+from e2m2e.algorithm.dynamics.cr3bp_system import CR3BPSystem
 from e2m2e.api.catalog_ingest import stamp_taxonomy_labels
 from e2m2e.data.types.orbit import Orbit
 
@@ -37,7 +37,7 @@ def backfill_family(json_path: Path) -> tuple[str, list[str]]:
     mu = meta["scalars"].get("mu")
     if mu is None:
         return json_path.stem, []
-    system = CR3BP_System(mu=float(mu), primary="earth", secondary="moon")
+    system = CR3BPSystem(mu=float(mu), primary="earth", secondary="moon")
     orbits = []
     for i, member in enumerate(meta["members"]):
         state = bundle[f"cr3bp/members/{i:04d}/states"][0]

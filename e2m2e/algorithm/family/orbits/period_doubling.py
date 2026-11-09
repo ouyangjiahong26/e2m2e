@@ -74,12 +74,12 @@ import numpy as np
 
 from ....data.types.orbit import Orbit, OrbitFamily
 from ....status import ConvergenceState
-from ...dynamics import CR3BP_Dynamics
+from ...dynamics import CR3BPDynamics
 from ...results import FamilyGenerationResult
 from ...stability import summarize_spectrum
 from ..resonant_branch import monodromy, per_revolution_closure
 from .halo import _correct_halo_x0, _halo_seed_walk
-from .walk import Cr3bpOrbitError, earth_moon_system
+from .walk import CR3BPOrbitError, earth_moon_system
 
 #: 8 字形族定义分岔的参考位置（Grebow 2006 表 3.13 首行，四位小数文献值）。
 FIGURE_EIGHT_BIFURCATION_X0 = 1.0118
@@ -151,7 +151,7 @@ def broucke_period_doubling_f(matrix: np.ndarray) -> float:
 _SYMMETRIC_SLOTS = (0, 2, 4)
 
 
-def reduced_jacobian_sigma(dynamics: CR3BP_Dynamics, state: np.ndarray, period: float) -> float:
+def reduced_jacobian_sigma(dynamics: CR3BPDynamics, state: np.ndarray, period: float) -> float:
     """2T 闭合雅可比对称扇区子块扣除族切向恒零核后的最小奇异值。
 
     子块取 ``M(2T) − I`` 的行列 (x, z, vy) 槽位（XZ 对称形态的自由变
@@ -168,7 +168,7 @@ def reduced_jacobian_sigma(dynamics: CR3BP_Dynamics, state: np.ndarray, period: 
 
 
 def _bifurcation_criteria(
-    dynamics: CR3BP_Dynamics, orbit: Orbit
+    dynamics: CR3BPDynamics, orbit: Orbit
 ) -> tuple[float, np.ndarray, float, float]:
     """成员处的 (f, M, min|λ+1|, 约化奇异值)；M 为单圈单值矩阵。"""
     assert orbit.period is not None
@@ -181,13 +181,13 @@ def _bifurcation_criteria(
 
 
 def _correct_mother_member(
-    dynamics: CR3BP_Dynamics, x0: float, libration_point: int, guess: Orbit
+    dynamics: CR3BPDynamics, x0: float, libration_point: int, guess: Orbit
 ) -> Orbit:
     """固定 x0 修正母 halo 成员，带长周期伪解拒绝（同 ``_correct_halo`` 口径）。"""
     orbit = _correct_halo_x0(dynamics, x0, libration_point, guess)
     assert orbit.period is not None and guess.period is not None
     if orbit.period > 1.2 * guess.period:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"Halo(L{libration_point}, x0={x0:.6f}) 修正跳到长周期伪解"
             f"（T={orbit.period:.3f}，初猜 {guess.period:.3f}）"
         )
@@ -195,7 +195,7 @@ def _correct_mother_member(
 
 
 def _walk_mother_family(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     libration_point: int,
     z_sign: float,
     *,
@@ -216,7 +216,7 @@ def _walk_mother_family(
             try:
                 nxt = _correct_mother_member(dynamics, x0 - step, libration_point, guess)
                 break
-            except Cr3bpOrbitError:
+            except CR3BPOrbitError:
                 step *= 0.5
                 if step < 1e-5:
                     raise
@@ -232,7 +232,7 @@ def _closed_period(orbit: Orbit) -> float:
 
 
 def _bisect_crossing(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     libration_point: int,
     low_x0: float,
     high_x0: float,
@@ -268,7 +268,7 @@ _DIP_MAGNITUDE = 0.5
 
 
 def _locate_crossing_brackets(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     libration_point: int,
     z_sign: float,
     *,
@@ -331,7 +331,7 @@ def _locate_crossing_brackets(
 
 
 def locate_period_doubling_bifurcations(
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     *,
     libration_point: int = 2,
     north_south: int = 1,
@@ -348,10 +348,10 @@ def locate_period_doubling_bifurcations(
     模块 docstring；两条族的定义分岔由族入口按参考值就近选用）。
 
     Raises:
-        Cr3bpOrbitError: 族行走失败或该段未找到任何过零。
+        CR3BPOrbitError: 族行走失败或该段未找到任何过零。
     """
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     if libration_point != 2:
         raise ValueError(f"周期倍化族仅支持 L2，当前 libration_point={libration_point}")
     if north_south not in (1, 2):
@@ -366,7 +366,7 @@ def locate_period_doubling_bifurcations(
         fine_dx0=fine_dx0,
     )
     if not brackets:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"沿 L2 halo 族扫描到 x0={x0_floor} 未发现 Broucke f 过零，周期倍化分岔不在该参数区间内"
         )
     points: list[PeriodDoublingPoint] = []
@@ -378,7 +378,7 @@ def locate_period_doubling_bifurcations(
         vector = eigenvectors[:, index]
         norm = float(np.linalg.norm(vector))
         if norm < 1e-12:
-            raise Cr3bpOrbitError("负一乘子特征向量为零，起链方向退化")
+            raise CR3BPOrbitError("负一乘子特征向量为零，起链方向退化")
         alpha, beta = _broucke_indices(matrix)
         points.append(
             PeriodDoublingPoint(
@@ -401,7 +401,7 @@ def _nearest_point(points: list[PeriodDoublingPoint], reference_x0: float) -> Pe
     return min(points, key=lambda p: abs(p.x0 - reference_x0))
 
 
-def _refine_child_seed(dynamics: CR3BP_Dynamics, state: np.ndarray, closure_period: float):
+def _refine_child_seed(dynamics: CR3BPDynamics, state: np.ndarray, closure_period: float):
     """固定 x0 的 2T 闭合阻尼最小二乘精化（仅精化不行走）。"""
     from ....integrators import spatial_full_period_pal_py
 
@@ -420,7 +420,7 @@ def _refine_child_seed(dynamics: CR3BP_Dynamics, state: np.ndarray, closure_peri
 
 
 def _seed_child_branch(
-    dynamics: CR3BP_Dynamics, point: PeriodDoublingPoint
+    dynamics: CR3BPDynamics, point: PeriodDoublingPoint
 ) -> tuple[np.ndarray, float]:
     """从分岔成员起链子族种子，返回 (种子状态, 闭合周期)。
 
@@ -461,7 +461,7 @@ def _seed_child_branch(
                 if best is None or deviation > best[0]:
                     best = (deviation, seed_state, seed_period)
     if best is None:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             "起链失败：负一特征向量 deflection 的全部组合在 2T 闭合精化后"
             "仍落回母族（单圈末端回到初态），子族未被命中"
         )
@@ -475,7 +475,7 @@ _PERPENDICULAR_GATE = 1e-6
 
 
 def _perpendicular_crossing(
-    dynamics: CR3BP_Dynamics, state: np.ndarray, period: float
+    dynamics: CR3BPDynamics, state: np.ndarray, period: float
 ) -> np.ndarray:
     """成员在最大 x 的垂直 y=0 穿越点处的状态（事件积分精化）。
 
@@ -500,7 +500,7 @@ def _perpendicular_crossing(
         # 为负时事件窗口 (0, T) 漏掉 t=0 处的穿越，这里显式补入初态。
         states = np.vstack([initial.reshape(1, -1), states])
     if len(states) == 0:
-        raise Cr3bpOrbitError("成员周期内没有 y=0 穿越点，垂直穿越形态不可用")
+        raise CR3BPOrbitError("成员周期内没有 y=0 穿越点，垂直穿越形态不可用")
     obliquity = np.abs(states[:, 3]) + np.abs(states[:, 5])
     perpendicular = states[obliquity < _PERPENDICULAR_GATE]
     pool = perpendicular if len(perpendicular) > 0 else states[np.argmin(obliquity)][None, :]
@@ -508,9 +508,7 @@ def _perpendicular_crossing(
     return np.asarray(pool[index], dtype=float).copy()
 
 
-def _stored_state_closure_error(
-    dynamics: CR3BP_Dynamics, state: np.ndarray, period: float
-) -> float:
+def _stored_state_closure_error(dynamics: CR3BPDynamics, state: np.ndarray, period: float) -> float:
     """按存储状态复算一个闭合周期的最大分量偏差。
 
     与 PAL 内核的 ``closure_error`` 同口径（状态分量最大绝对偏差），
@@ -528,7 +526,7 @@ def _stored_state_closure_error(
 
 
 def _generate_period_doubled_family(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     libration_point: int,
     north_south: int,
     *,
@@ -627,7 +625,7 @@ def design_figure_eight_family(
     *,
     n_orbits: int = 50,
     continuation_direction: str = "increase-x0",
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> FamilyGenerationResult:
     """生成 8 字形族：L2 halo 族 x0 约 1.0118 处周期倍化分岔的子族。
 
@@ -674,7 +672,7 @@ def design_ring_family(
     *,
     n_orbits: int = 50,
     continuation_direction: str = "increase-x0",
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> FamilyGenerationResult:
     """生成 0 形族：L2 halo 族 x0 约 1.1093 处周期倍化分岔的子族。
 
@@ -729,12 +727,12 @@ def _design_period_doubled_family(
     *,
     n_orbits: int,
     continuation_direction: str,
-    dynamics: CR3BP_Dynamics | None,
+    dynamics: CR3BPDynamics | None,
     step_size: float,
 ) -> FamilyGenerationResult:
     """参数校验加共用管线的族入口壳。"""
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     if libration_point != 2:
         raise ValueError(f"{family_type} 族仅支持 L2，当前 libration_point={libration_point}")
     if north_south not in (1, 2):

@@ -40,5 +40,5 @@ def test_non_cr3bp_correction_has_no_python_fallback():
     guess = Orbit(states=np.zeros((1, 6)), times=[0.0])
     guess.period = 2.0
 
-    with pytest.raises(TypeError, match="CR3BP_Dynamics"):
+    with pytest.raises(TypeError, match="CR3BPDynamics"):
         corrector.iterate_correction(guess)

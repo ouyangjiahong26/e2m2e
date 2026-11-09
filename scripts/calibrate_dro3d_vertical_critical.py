@@ -40,7 +40,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.family.axial_initial_guess import _vertical_trace
 from e2m2e.algorithm.family.orbits.dro import _correct_dro
 from e2m2e.algorithm.family.orbits.walk import _moon_distance_minmax, _z_amplitude_max
@@ -72,25 +72,25 @@ def _period(orbit: Orbit) -> float:
     return float(orbit.period)
 
 
-def _char_length(dynamics: CR3BP_Dynamics) -> float:
+def _char_length(dynamics: CR3BPDynamics) -> float:
     """特征长度（DU→km；系统必有缩放）。"""
     length = dynamics.system.characteristic_length
     assert length is not None
     return float(length)
 
 
-def _moon_amplitude_km(dynamics: CR3BP_Dynamics, orbit: Orbit) -> float:
+def _moon_amplitude_km(dynamics: CR3BPDynamics, orbit: Orbit) -> float:
     """一个周期内距月心距离 min/max 均值（km），与 ``design_dro`` 同定义。"""
     minimum, maximum = _moon_distance_minmax(dynamics, orbit)
     return 0.5 * (minimum + maximum) * _char_length(dynamics)
 
 
-def _z_amplitude_km(dynamics: CR3BP_Dynamics, orbit: Orbit) -> float:
+def _z_amplitude_km(dynamics: CR3BPDynamics, orbit: Orbit) -> float:
     """一个周期内 ``max|z|``（km）；采样点数用库函数默认值（1000）。"""
     return _z_amplitude_max(dynamics, orbit) * _char_length(dynamics)
 
 
-def _monodromy(dynamics: CR3BP_Dynamics, orbit: Orbit) -> np.ndarray:
+def _monodromy(dynamics: CR3BPDynamics, orbit: Orbit) -> np.ndarray:
     """成员的单圈单值矩阵。"""
     assert orbit.period is not None
     return np.asarray(
@@ -98,7 +98,7 @@ def _monodromy(dynamics: CR3BP_Dynamics, orbit: Orbit) -> np.ndarray:
     )
 
 
-def _member(dynamics: CR3BP_Dynamics, parameter: float, orbit: Orbit) -> FamilyMember:
+def _member(dynamics: CR3BPDynamics, parameter: float, orbit: Orbit) -> FamilyMember:
     """把族成员包装成共享扫描器的输入，传播失败时带上错误记录。"""
     try:
         monodromy = _monodromy(dynamics, orbit)
@@ -112,7 +112,7 @@ def _member(dynamics: CR3BP_Dynamics, parameter: float, orbit: Orbit) -> FamilyM
     return FamilyMember(parameter=parameter, monodromy=monodromy, payload=orbit)
 
 
-def _member_nus(dynamics: CR3BP_Dynamics, orbit: Orbit) -> list[complex] | None:
+def _member_nus(dynamics: CR3BPDynamics, orbit: Orbit) -> list[complex] | None:
     """成员的非平凡稳定性指数，单值矩阵传播或谱组织失败时返回 None。"""
     try:
         summary = summarize_spectrum(_monodromy(dynamics, orbit))
@@ -122,7 +122,7 @@ def _member_nus(dynamics: CR3BP_Dynamics, orbit: Orbit) -> list[complex] | None:
 
 
 def _scan(
-    ordered: list[tuple[float, Orbit]], dynamics: CR3BP_Dynamics, walker: _DroWalker
+    ordered: list[tuple[float, Orbit]], dynamics: CR3BPDynamics, walker: _DroWalker
 ) -> FamilyCriticalScan:
     """沿族扫描交给共享扫描器，精化经链式初猜修正器取成员。"""
     members = [_member(dynamics, parameter, orbit) for parameter, orbit in ordered]
@@ -136,7 +136,7 @@ def _scan(
 class _DroWalker:
     """链式初猜的平面 DRO 族修正器（最近已知成员作 Newton 初猜）。"""
 
-    def __init__(self, dynamics: CR3BP_Dynamics, seed_x0: float) -> None:
+    def __init__(self, dynamics: CR3BPDynamics, seed_x0: float) -> None:
         self.dynamics = dynamics
         self.known: list[tuple[float, Orbit]] = [(seed_x0, _correct_dro(dynamics, seed_x0, None))]
 
@@ -162,7 +162,7 @@ def _walk(
     walker: _DroWalker,
     step: float,
     count: int,
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
 ) -> _WalkResult:
     """自种子沿 ``step``（带符号）定步延拓，返回成员序列与停止原因。
 
@@ -206,7 +206,7 @@ def _walk(
     )
 
 
-def _print_trace(label: str, members: list[tuple[float, Orbit]], dynamics: CR3BP_Dynamics) -> None:
+def _print_trace(label: str, members: list[tuple[float, Orbit]], dynamics: CR3BPDynamics) -> None:
     amplitudes = [_moon_amplitude_km(dynamics, orbit) for _, orbit in members]
     print(
         f"# {label}：x0 ∈ [{members[0][0]:.6f}, {members[-1][0]:.6f}]、{len(members)} 条成员、"
@@ -254,10 +254,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.max_members < 2:
         parser.error(f"--max-members 须 ≥ 2（得到 {args.max_members}）")
 
-    system = CR3BP_System(
+    system = CR3BPSystem(
         mu=Datum.DE421.mu, primary="Earth", secondary="Moon"
     )._with_default_scales()
-    dynamics = CR3BP_Dynamics(system)
+    dynamics = CR3BPDynamics(system)
     print(
         f"# μ = {system.mu!r}（DE421 地月）、DU = {_char_length(dynamics):.1f} km、"
         f"月心 x = {1.0 - system.mu:.6f}"

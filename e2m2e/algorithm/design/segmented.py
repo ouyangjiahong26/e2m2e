@@ -15,7 +15,7 @@ import numpy as np
 
 from ...data.types.orbit import Orbit
 from ...status import ConvergenceState, FailureCause
-from ..dynamics import CR3BP_Dynamics
+from ..dynamics import CR3BPDynamics
 from ..solver.multiple_shooting import (
     sample_patch_points_drop_near_perilune,
     sample_patch_points_perilune_clustered,
@@ -32,7 +32,7 @@ from .tuning import (
 
 
 def _dense_orbit(
-    dynamics: CR3BP_Dynamics, state0: np.ndarray, period: float, n_points: int = 720
+    dynamics: CR3BPDynamics, state0: np.ndarray, period: float, n_points: int = 720
 ) -> Orbit:
     """从 ``state0`` 传播一个周期的稠密轨道（供 patch points 采样）。"""
     t_eval = np.linspace(0.0, period, n_points + 1)
@@ -62,7 +62,7 @@ def _points_per_rev_for(orbit_type: str) -> int:
 
 
 def _sample_patch_points(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     state0: np.ndarray,
     period: float,
     n_revolutions: int,

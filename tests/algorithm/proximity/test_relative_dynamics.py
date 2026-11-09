@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_System
-from e2m2e.algorithm.dynamics.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPSystem
+from e2m2e.algorithm.dynamics.dynamics import CR3BPDynamics
 from e2m2e.algorithm.proximity.relative_dynamics import RelativeDynamics, RelativeState, TargetOrbit
 from e2m2e.data.types.orbit import Orbit
 
@@ -17,8 +17,8 @@ MU_EARTH_MOON = 0.0121505856  # 地月质量比
 @pytest.fixture
 def earth_moon_dynamics():
     """地月 CR3BP 动力学。"""
-    system = CR3BP_System(mu=MU_EARTH_MOON, primary="earth", secondary="moon")
-    return CR3BP_Dynamics(system=system)
+    system = CR3BPSystem(mu=MU_EARTH_MOON, primary="earth", secondary="moon")
+    return CR3BPDynamics(system=system)
 
 
 @pytest.fixture

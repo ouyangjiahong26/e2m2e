@@ -39,7 +39,7 @@ import numpy as np
 from ...status import ConvergenceState, FailureCause
 
 if TYPE_CHECKING:
-    from ..dynamics.cr3bp_system import CR3BP_System
+    from ..dynamics.cr3bp_system import CR3BPSystem
 
 __all__ = [
     "FATE_CLASSES",
@@ -118,7 +118,7 @@ def _event(fn: Callable[[float, np.ndarray], float], terminal: bool, direction: 
 
 
 def build_cr3bp_fate_events(
-    system: CR3BP_System,
+    system: CR3BPSystem,
     *,
     earth_radius_km: float | None = None,
     moon_radius_km: float | None = None,
@@ -199,7 +199,7 @@ def build_cr3bp_fate_events(
 
 def extract_cr3bp_fate(
     result: dict[str, Any],
-    system: CR3BP_System,
+    system: CR3BPSystem,
     *,
     with_escape: bool = True,
     with_moon_hill: bool = True,
@@ -207,7 +207,7 @@ def extract_cr3bp_fate(
     """从 ``Dynamics.propagate`` 结果提取宿命诊断量（物理单位）。
 
     Args:
-        result: ``CR3BP_Dynamics.propagate(events=..., backend="scipy")``
+        result: ``CR3BPDynamics.propagate(events=..., backend="scipy")``
             的返回（含 t_events/y_events；states 为 (n, 6) 无量纲）。
         system: CR3BP 系统（特征尺度换算 km / 天）。
         with_escape / with_moon_hill: 与事件组构造时的开关一致。

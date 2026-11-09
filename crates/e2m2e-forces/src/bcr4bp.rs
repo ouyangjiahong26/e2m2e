@@ -1,6 +1,6 @@
 //! BCR4BP（双圆限制性四体问题）运动方程、雅可比与 STM 传播的 Rust 实现。
 //!
-//! 从 Python `BCR4BP_Dynamics` 迁移，纯数学（无量纲），不依赖 SPICE。在
+//! 从 Python `BCR4BPDynamics` 迁移，纯数学（无量纲），不依赖 SPICE。在
 //! CR3BP 之上叠加太阳质点摄动：太阳在会合系中作共面圆周运动，
 //! `r_s(t) = a_s·(cos θ, sin θ, 0)`，`θ = θ0 + ω_s·t`，由解析公式给出。
 //!
@@ -36,7 +36,7 @@ fn sun_position(sun_distance: f64, sun_angular_rate: f64, sun_phase0: f64, t: f6
 /// BCR4BP 6 维运动方程右端项 `[vx, vy, vz, ax, ay, az]`。
 ///
 /// CR3BP 加速度（离心 + 双天体引力 + 科氏）叠加太阳摄动加速度
-/// （直接项 + 间接项），移植自 `BCR4BP_Dynamics.equations_of_motion` 与
+/// （直接项 + 间接项），移植自 `BCR4BPDynamics.equations_of_motion` 与
 /// `sun_acceleration`（`bcr4bp_dynamics.py:65-114`）：
 ///
 /// ```text

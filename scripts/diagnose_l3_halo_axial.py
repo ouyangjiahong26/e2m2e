@@ -30,7 +30,7 @@ import sys
 
 import numpy as np
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics, LibrationPoint
+from e2m2e.algorithm.dynamics import CR3BPDynamics, LibrationPoint
 from e2m2e.algorithm.family.axial_initial_guess import _vertical_trace
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.algorithm.family.strategies import axial_fixed_vz0, halo_fixed_z0
@@ -62,12 +62,12 @@ HALO_REFERENCE = {"z_max_km": 76880.0, "period": 6.238997627, "jacobi": 2.408447
 AXIAL_REFERENCE = {"z_max_km": 108070.5, "period": 6.261946147, "jacobi": 1.738322642}
 
 
-def _system(dynamics: CR3BP_Dynamics):
+def _system(dynamics: CR3BPDynamics):
     dynamics.system.compute_libration_points()
     return dynamics.system
 
 
-def _seed_orbit(dynamics: CR3BP_Dynamics, state: np.ndarray, period: float) -> Orbit:
+def _seed_orbit(dynamics: CR3BPDynamics, state: np.ndarray, period: float) -> Orbit:
     orbit = Orbit(
         states=np.asarray(state, dtype=float).reshape(1, -1),
         times=np.array([0.0]),
@@ -78,7 +78,7 @@ def _seed_orbit(dynamics: CR3BP_Dynamics, state: np.ndarray, period: float) -> O
 
 
 def _correct(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     kind: str,
     fixed: float,
     period: float,
@@ -95,7 +95,7 @@ def _correct(
 
 
 def _metrics(
-    dynamics: CR3BP_Dynamics, orbit: Orbit, l_positions: dict[int, np.ndarray]
+    dynamics: CR3BPDynamics, orbit: Orbit, l_positions: dict[int, np.ndarray]
 ) -> dict[str, float | str]:
     assert orbit.period is not None
     states = orbit.states
@@ -156,7 +156,7 @@ def _matches_reference(members: list[dict[str, float | str]], reference: dict[st
 
 
 def _continue_family(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     kind: str,
     bifurcation_state: np.ndarray,
     bifurcation_period: float,
@@ -191,7 +191,7 @@ def _continue_family(
 
 
 def main() -> int:
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     system = _system(dynamics)
     mu = float(system.mu)
     x_l, omega_xy, omega_z, _ = collinear_center_modes_py(mu, 3)

@@ -19,7 +19,7 @@ from tqdm.auto import tqdm
 
 from ...data.types.orbit import Orbit
 from ...status import ConvergenceState, FailureCause
-from ..dynamics import CR3BP_Dynamics, CR3BP_System
+from ..dynamics import CR3BPDynamics, CR3BPSystem
 from ..results import TransferCandidateResult
 from .search_progress import (
     AggregatePbarWithSlot,
@@ -62,7 +62,7 @@ def sample_departure_points(
 
 
 def forward_integrate(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     initial_state: np.ndarray,
     transfer_time: float,
     dt: float,
@@ -834,8 +834,8 @@ def process_departure_worker(
     if arrival_period is not None:
         arrival_orbit.period = float(arrival_period)
 
-    system = CR3BP_System(mu=mu, primary="earth", secondary="moon")
-    dynamics = CR3BP_Dynamics(system=system)
+    system = CR3BPSystem(mu=mu, primary="earth", secondary="moon")
+    dynamics = CR3BPDynamics(system=system)
     dynamics.integrator = integrator
     dynamics.rtol = rtol
     dynamics.atol = atol

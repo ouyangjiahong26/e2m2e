@@ -10,7 +10,7 @@
 //! ```
 //!
 //! r1、r2 为到两主星的距离。公式与 e2m2e-forces 的 `cr3bp_eom`
-//! （`CR3BP_Dynamics` 的 Rust 移植）逐项一致，对拍见
+//! （`CR3BPDynamics` 的 Rust 移植）逐项一致，对拍见
 //! `tests/cr3bp_parity.rs`。
 
 use e2m2e_levelset::grid::Grid;

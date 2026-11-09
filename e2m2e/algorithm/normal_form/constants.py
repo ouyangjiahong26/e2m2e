@@ -124,7 +124,7 @@ def compute_libration_position(
     """计算无量纲会合系下平动点位置。
 
     对共线点 (L1/L2/L3)，qiao 使用固化 γ 值；如 ``gamma`` 为 ``None`` 则
-    退回到 ``fsolve`` 求解与 e2m2e 内部 ``CR3BP_System.compute_libration_points``
+    退回到 ``fsolve`` 求解与 e2m2e 内部 ``CR3BPSystem.compute_libration_points``
     一致的非线性方程。三角点 (L4/L5) 给出解析精确位置，与 γ 无关。
 
     Args:

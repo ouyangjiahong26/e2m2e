@@ -64,6 +64,12 @@ def _decode_w_series_key(key: str) -> tuple[str, int, tuple[int, ...]]:
 # ---------------------------------------------------------------------------
 
 
+#: 公开符号改名前的持久化类名，加载旧 ``.npz`` 时按别名迁移。
+_LEGACY_SYSTEM_NAMES = {
+    "CR3BP_System": "CR3BPSystem",
+}
+
+
 def _context_to_dict(ctx: Any) -> dict[str, Any]:
     """NormalFormContext → 扁平字典。"""
     d: dict[str, Any] = {}
@@ -90,7 +96,7 @@ def _context_to_dict(ctx: Any) -> dict[str, Any]:
 def _context_from_dict(d: dict[str, Any]) -> Any:
     """扁平字典 → NormalFormContext。"""
     from ...data.templates.enums import LibrationPoint
-    from ..dynamics import CR3BP_System
+    from ..dynamics import CR3BPSystem
     from .context import NormalFormContext
 
     point_name = str(d["_ctx_point"])
@@ -98,11 +104,12 @@ def _context_from_dict(d: dict[str, Any]) -> Any:
     epoch = float(d["_ctx_epoch"])
     order = int(d["_ctx_order"])
 
-    # 重建 system（CR3BP_System 用 mu 构造）
+    # 重建 system（CR3BPSystem 用 mu 构造）
     mu = float(d["_ctx_mu"])
-    system_name = str(d["_ctx_system"])
-    if system_name == "CR3BP_System":
-        system = CR3BP_System(mu=mu, primary="Earth", secondary="Moon")
+    raw_system_name = str(d["_ctx_system"])
+    system_name = _LEGACY_SYSTEM_NAMES.get(raw_system_name, raw_system_name)
+    if system_name == "CR3BPSystem":
+        system = CR3BPSystem(mu=mu, primary="Earth", secondary="Moon")
     else:
         raise ValueError(f"不支持的 system 类型：{system_name}")
 

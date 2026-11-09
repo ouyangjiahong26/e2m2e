@@ -15,7 +15,7 @@ import numpy as np
 import numpy.typing as npt
 
 from ...data.templates.enums import LibrationPoint
-from ..dynamics import CR3BP_System
+from ..dynamics import CR3BPSystem
 from .triangular_initial_guess import _triangular_modes
 
 #: L4/L5 编号 → LibrationPoint 枚举
@@ -23,7 +23,7 @@ _TRIANGULAR = {4: LibrationPoint.L4, 5: LibrationPoint.L5}
 
 
 def compute_lpo_initial_guess(
-    system: CR3BP_System,
+    system: CR3BPSystem,
     point: int,
     amplitude_km: float,
 ) -> tuple[npt.NDArray[np.floating], float]:

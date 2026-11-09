@@ -25,7 +25,7 @@ import numpy as np
 
 from ...data.templates.enums import LibrationPoint
 from ...status import ConvergenceState, FailureCause, ResultStatus
-from ..dynamics.cr3bp_system import CR3BP_System
+from ..dynamics.cr3bp_system import CR3BPSystem
 from .constants import PRIMER_DEFAULTS, PrimerConstants
 from .scales import hill_radius_earth, laplace_radius_geolunar
 
@@ -130,7 +130,7 @@ def table4_bands(constants: PrimerConstants = PRIMER_DEFAULTS) -> Table4Bands:
     return Table4Bands(lower=lower, upper=upper)
 
 
-def primer_cr3bp_system(constants: PrimerConstants = PRIMER_DEFAULTS) -> CR3BP_System:
+def primer_cr3bp_system(constants: PrimerConstants = PRIMER_DEFAULTS) -> CR3BPSystem:
     """构造 Primer 口径的地月 CR3BP 系统（mu_bar、a☾ 自洽特征尺度）。
 
     与 ``tests/conftest.py`` 的 ``earth_moon_system``（DE421 基准）口径不同：
@@ -140,13 +140,13 @@ def primer_cr3bp_system(constants: PrimerConstants = PRIMER_DEFAULTS) -> CR3BP_S
     """
     mu_bar = constants.moon_mass_parameter
     period_s = 2.0 * math.pi / constants.cr3bp_mean_motion_rad_s
-    system = CR3BP_System(mu=mu_bar, primary="Earth", secondary="Moon")
+    system = CR3BPSystem(mu=mu_bar, primary="Earth", secondary="Moon")
     system.set_characteristic_scales(distance=constants.moon_a_km, period=period_s)
     return system
 
 
 def jacobi_critical_values(
-    system: CR3BP_System | None = None, constants: PrimerConstants = PRIMER_DEFAULTS
+    system: CR3BPSystem | None = None, constants: PrimerConstants = PRIMER_DEFAULTS
 ) -> dict[str, float]:
     """五个平动点处的临界 Jacobi 值 C1..C5（Case I–V 分级用）。
 
@@ -199,7 +199,7 @@ def classify_by_semi_major_axis(
     reference: str = "table1",
     include_overlaps: bool = True,
     constants: PrimerConstants = PRIMER_DEFAULTS,
-    system: CR3BP_System | None = None,
+    system: CR3BPSystem | None = None,
 ) -> list[int]:
     """按 osculating 半长轴（以 a☾ 归一）判定地心轨道所处分区。
 
@@ -299,7 +299,7 @@ def classify_state(
     reference: str = "table1",
     include_overlaps: bool = True,
     constants: PrimerConstants = PRIMER_DEFAULTS,
-    system: CR3BP_System | None = None,
+    system: CR3BPSystem | None = None,
 ) -> StateDiagnostics:
     """对单个会合系状态做完整分区诊断。
 
@@ -418,7 +418,7 @@ def classify_by_semi_major_axis_interval(
     *,
     reference: str = "table1",
     constants: PrimerConstants = PRIMER_DEFAULTS,
-    system: CR3BP_System | None = None,
+    system: CR3BPSystem | None = None,
 ) -> tuple[tuple[int, ...], tuple[int, ...]]:
     """按 osculating 半长轴区间（a/a☾ 口径）判定分区的 possible/certain 双标签。
 
@@ -533,7 +533,7 @@ def classify_state_interval(
     reference: str = "table1",
     truncation_order: int = 3,
     constants: PrimerConstants = PRIMER_DEFAULTS,
-    system: CR3BP_System | None = None,
+    system: CR3BPSystem | None = None,
 ) -> IntervalStateDiagnostics:
     """对标称会合系状态加对角不确定度盒做区间化分区诊断（issue #785）。
 

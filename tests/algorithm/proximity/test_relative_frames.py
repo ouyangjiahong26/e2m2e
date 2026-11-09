@@ -3,8 +3,8 @@
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_System
-from e2m2e.algorithm.dynamics.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPSystem
+from e2m2e.algorithm.dynamics.dynamics import CR3BPDynamics
 from e2m2e.algorithm.proximity.relative_dynamics import RelativeDynamics, TargetOrbit
 from e2m2e.data.templates.enums import LVLHReference
 from e2m2e.data.types.orbit import Orbit
@@ -18,8 +18,8 @@ NEAR_EARTH_RADIUS_KM = 7000.0
 
 @pytest.fixture
 def earth_moon_dynamics():
-    system = CR3BP_System(mu=MU_EARTH_MOON, primary="earth", secondary="moon")
-    return CR3BP_Dynamics(system=system)
+    system = CR3BPSystem(mu=MU_EARTH_MOON, primary="earth", secondary="moon")
+    return CR3BPDynamics(system=system)
 
 
 @pytest.fixture

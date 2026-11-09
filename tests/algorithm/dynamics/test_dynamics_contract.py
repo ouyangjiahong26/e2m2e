@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.dynamics.dynamics import Dynamics, finalize_rust_propagation
 from e2m2e.data.constants import MOON, Datum
 from e2m2e.exceptions import PropagationFailure
@@ -23,7 +23,7 @@ def sample_state():
 
 
 def test_dynamics_initializes_the_default_integrator_contract(dynamics):
-    assert isinstance(dynamics, CR3BP_Dynamics)
+    assert isinstance(dynamics, CR3BPDynamics)
     assert dynamics.rtol == 1e-12
     assert dynamics.atol == 1e-12
 
@@ -52,8 +52,8 @@ def test_cross_section_predicate_uses_the_requested_coordinate(dynamics):
 
 
 def test_collision_detection_requires_injected_body_radii(sample_state):
-    dynamics = CR3BP_Dynamics(
-        CR3BP_System(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")._with_default_scales()
+    dynamics = CR3BPDynamics(
+        CR3BPSystem(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")._with_default_scales()
     )
     with pytest.raises(ValueError, match="body-radius"):
         dynamics.propagate(

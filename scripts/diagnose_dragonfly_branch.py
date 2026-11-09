@@ -28,10 +28,10 @@ import sys
 
 import numpy as np
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family.halo_family import halo_pseudo_arclength_continuation
 from e2m2e.algorithm.family.orbits.halo import _correct_halo, _correct_halo_x0
-from e2m2e.algorithm.family.orbits.walk import Cr3bpOrbitError, earth_moon_system
+from e2m2e.algorithm.family.orbits.walk import CR3BPOrbitError, earth_moon_system
 from e2m2e.algorithm.family.resonant_branch import (
     ResonancePoint,
     classify_multiplier_pairs,
@@ -77,7 +77,7 @@ BRANCH_REFERENCE = {
 PAL_FAILURE_REFERENCE = {"达到最大迭代次数": 4, "秩不足": 2, "得到非正周期": 2}
 
 
-def _walk_halo(dynamics: CR3BP_Dynamics) -> tuple[np.ndarray, np.ndarray]:
+def _walk_halo(dynamics: CR3BPDynamics) -> tuple[np.ndarray, np.ndarray]:
     """沿 L2 南 Halo 族振幅增长支行走，返回成员状态与周期。"""
     seed = _correct_halo(dynamics, -_HALO_SEED_Z0, 2, None)
     seed.family_type = "halo"
@@ -100,9 +100,7 @@ def _walk_halo(dynamics: CR3BP_Dynamics) -> tuple[np.ndarray, np.ndarray]:
     return states, periods
 
 
-def _spectrum_pairs(
-    dynamics: CR3BP_Dynamics, state: np.ndarray, period: float, tangent: np.ndarray
-):
+def _spectrum_pairs(dynamics: CR3BPDynamics, state: np.ndarray, period: float, tangent: np.ndarray):
     matrix = monodromy(dynamics, state, period)
     flow = np.asarray(dynamics.equations_of_motion(0.0, state), dtype=float)
     return classify_multiplier_pairs(matrix, flow, tangent)
@@ -118,12 +116,12 @@ def _tracked_pair(pairs, previous_nu: float):
         pair for pair in pairs if not pair.is_trivial and abs(pair.nu - previous_nu) < 0.4
     ]
     if not candidates:
-        raise Cr3bpOrbitError("辐角跟踪丢失非平凡乘子对")
+        raise CR3BPOrbitError("辐角跟踪丢失非平凡乘子对")
     return min(candidates, key=lambda item: abs(item.nu - previous_nu))
 
 
 def _find_angle_brackets(
-    dynamics: CR3BP_Dynamics, states: np.ndarray, periods: np.ndarray
+    dynamics: CR3BPDynamics, states: np.ndarray, periods: np.ndarray
 ) -> list[tuple[int, float]]:
     """返回辐角跨 120 度的成员对（低端下标、低端 ν）。"""
     brackets: list[tuple[int, float]] = []
@@ -158,7 +156,7 @@ def _find_angle_brackets(
 
 
 def _refine_angle(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     states: np.ndarray,
     periods: np.ndarray,
     low_index: int,
@@ -194,7 +192,7 @@ def _refine_angle(
         middle_x = 0.5 * (low_x + high_x)
         try:
             middle = _correct_halo_x0(dynamics, middle_x, 2, low)
-        except Cr3bpOrbitError:
+        except CR3BPOrbitError:
             middle = _correct_halo_x0(dynamics, middle_x, 2, high)
         pair = _tracked_pair(
             _spectrum_pairs(dynamics, middle.states[0], float(middle.period), tangent),
@@ -222,7 +220,7 @@ def _angle_of_value(eigenvalue: complex) -> float:
 
 
 def _resonance_point(
-    dynamics: CR3BP_Dynamics, orbit: Orbit, angle: float, gap: float
+    dynamics: CR3BPDynamics, orbit: Orbit, angle: float, gap: float
 ) -> ResonancePoint:
     matrix = monodromy(dynamics, np.asarray(orbit.states[0], dtype=float), float(orbit.period))
     eigenvalues, eigenvectors = np.linalg.eig(matrix)
@@ -248,7 +246,7 @@ def _resonance_point(
 
 
 def _crossing_report(
-    dynamics: CR3BP_Dynamics, state: np.ndarray, period: float
+    dynamics: CR3BPDynamics, state: np.ndarray, period: float
 ) -> tuple[int, float]:
     """返回 y=0 穿越的垂直次数与最大横向速度。"""
     out = dynamics.propagate(state, (0.0, period), t_eval=np.linspace(0.0, period, 2161))
@@ -267,7 +265,7 @@ def _crossing_report(
 
 
 def _continue_branch(
-    dynamics: CR3BP_Dynamics, base_state: np.ndarray, base_period: float, target: float
+    dynamics: CR3BPDynamics, base_state: np.ndarray, base_period: float, target: float
 ) -> tuple[np.ndarray, float, float, bool]:
     """以状态 y 的单圈闭合量为参数，做 3T 闭合的振幅参数化打靶。
 
@@ -327,7 +325,7 @@ def _continue_branch(
     )
 
 
-def _print_multiplicity(dynamics: CR3BP_Dynamics, orbit: Orbit) -> list[str]:
+def _print_multiplicity(dynamics: CR3BPDynamics, orbit: Orbit) -> list[str]:
     print("2. 母族成员的周期倍数与分类标签")
     state = np.asarray(orbit.states[0], dtype=float)
     labels = []
@@ -342,7 +340,7 @@ def _print_multiplicity(dynamics: CR3BP_Dynamics, orbit: Orbit) -> list[str]:
 
 
 def main() -> int:
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     checks: dict[str, bool] = {}
 
     print("1. 沿 L2 南 Halo 族定位 1:3 自共振（辐角 120 度）")
@@ -445,7 +443,7 @@ def main() -> int:
                 family_type="dragonfly",
                 spatial=True,
             )
-        except Cr3bpOrbitError as error:
+        except CR3BPOrbitError as error:
             print(f"   生产起链入口 {direction}：{error}")
         else:
             checks["生产入口不能起链"] = False

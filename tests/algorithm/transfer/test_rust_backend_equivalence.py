@@ -26,7 +26,7 @@ from numpy.testing import assert_allclose
 # 扩展未构建时（doc build / 无 spice 构建合法）整模块跳过。
 pytest.importorskip("e2m2e._integrators")
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.transfer import TransferSearch
 from e2m2e.algorithm.transfer.search_parallel import (
     dispatch_grid_search,
@@ -89,13 +89,13 @@ def _circular_orbit(xc: float, r: float, n: int, t_max: float = 6.28) -> Orbit:
 
 
 @pytest.fixture
-def system() -> CR3BP_System:
-    return CR3BP_System(mu=MU, primary="earth", secondary="moon")
+def system() -> CR3BPSystem:
+    return CR3BPSystem(mu=MU, primary="earth", secondary="moon")
 
 
 @pytest.fixture
-def dynamics(system: CR3BP_System) -> CR3BP_Dynamics:
-    d = CR3BP_Dynamics(system)
+def dynamics(system: CR3BPSystem) -> CR3BPDynamics:
+    d = CR3BPDynamics(system)
     d.integrator = "DOP853"
     d.rtol = d.atol = 1e-9
     d.max_step = 0.05
@@ -103,7 +103,7 @@ def dynamics(system: CR3BP_System) -> CR3BP_Dynamics:
 
 
 @pytest.fixture
-def searcher(system: CR3BP_System, dynamics: CR3BP_Dynamics) -> TransferSearch:
+def searcher(system: CR3BPSystem, dynamics: CR3BPDynamics) -> TransferSearch:
     s = TransferSearch(dynamics)
     s.alpha_min = 0.9
     s.alpha_max = 1.1

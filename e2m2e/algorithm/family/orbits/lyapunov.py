@@ -14,14 +14,14 @@ import numpy as np
 
 from ....data.types.orbit import Orbit
 from ....integrators import collinear_center_modes_py
-from ...dynamics import CR3BP_Dynamics
+from ...dynamics import CR3BPDynamics
 from ...results import FamilyGenerationResult
 from ..axial_initial_guess import (
     _correct_lyapunov_fixed_t,
     _correct_lyapunov_fixed_x0,
 )
 from .walk import (
-    Cr3bpOrbitError,
+    CR3BPOrbitError,
     _generate_rust_family,
     _validate_amplitude_range,
     _walk_family,
@@ -39,7 +39,7 @@ def design_lyapunov(
     collinear_point: int,
     amplitude_km: float,
     *,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     tol_km: float = 20.0,
 ) -> Orbit:
     """生成指定共线点和面内振幅的平面 Lyapunov 周期轨道。
@@ -51,7 +51,7 @@ def design_lyapunov(
     延拓。
     """
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     system = dynamics.system
     du = system.characteristic_length
     assert du is not None
@@ -71,7 +71,7 @@ def design_lyapunov(
         T_lin=t_lin,
     )
     if seed is None:
-        raise Cr3bpOrbitError(f"L{collinear_point} Lyapunov 种子修正失败 (x0={seed_x0:.4f})")
+        raise CR3BPOrbitError(f"L{collinear_point} Lyapunov 种子修正失败 (x0={seed_x0:.4f})")
     amp_seed = _y_amplitude_max(dynamics, seed)
 
     # L3 的固定半周期修正会收敛到平动点平凡解，且没有近月 DRO 支竞争，
@@ -90,9 +90,9 @@ def design_lyapunov(
                 T_lin=t_lin,
             )
             if orbit is None:
-                raise Cr3bpOrbitError(f"Lyapunov(L{collinear_point}, x0={x0:.6f}) 修正未收敛")
+                raise CR3BPOrbitError(f"Lyapunov(L{collinear_point}, x0={x0:.6f}) 修正未收敛")
             if collinear_point == 3 and abs(float(orbit.states[0, 4])) < 1e-9:
-                raise Cr3bpOrbitError(
+                raise CR3BPOrbitError(
                     f"Lyapunov(L{collinear_point}, x0={x0:.6f}) 收敛到平动点平凡解"
                 )
             if collinear_point == 3 and guess is not None:
@@ -101,7 +101,7 @@ def design_lyapunov(
                     - float(system.get_jacobi_constant(guess.states[0]))
                 )
                 if jacobi_jump > _LYAPUNOV_JACOBI_JUMP:
-                    raise Cr3bpOrbitError(f"Lyapunov(L{collinear_point}, x0={x0:.6f}) 修正跳支")
+                    raise CR3BPOrbitError(f"Lyapunov(L{collinear_point}, x0={x0:.6f}) 修正跳支")
             return orbit
 
         # L3 的族参数步长必须小步跟随，否则修正器会落到同 x₀ 的另一条解或
@@ -127,9 +127,9 @@ def design_lyapunov(
         assert guess is not None
         orbit = _correct_lyapunov_fixed_t(dynamics, period / 2.0, guess)
         if orbit is None:
-            raise Cr3bpOrbitError(f"Lyapunov(L{collinear_point}, T={period:.6f}) 修正未收敛")
+            raise CR3BPOrbitError(f"Lyapunov(L{collinear_point}, T={period:.6f}) 修正未收敛")
         if abs(float(orbit.states[0, 4])) < 1e-9:
-            raise Cr3bpOrbitError(
+            raise CR3BPOrbitError(
                 f"Lyapunov(L{collinear_point}, T={period:.6f}) 收敛到平动点平凡解"
             )
         jacobi_jump = abs(
@@ -137,7 +137,7 @@ def design_lyapunov(
             - float(system.get_jacobi_constant(guess.states[0]))
         )
         if jacobi_jump > _LYAPUNOV_JACOBI_JUMP:
-            raise Cr3bpOrbitError(f"Lyapunov(L{collinear_point}, T={period:.6f}) 修正跳支")
+            raise CR3BPOrbitError(f"Lyapunov(L{collinear_point}, T={period:.6f}) 修正跳支")
         return orbit
 
     return _walk_family(
@@ -160,7 +160,7 @@ def design_lyapunov_family(
     *,
     n_orbits: int = 50,
     continuation_direction: str = "increase-amplitude",
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> FamilyGenerationResult:
     """生成 Lyapunov 族中振幅落入请求窗口的成员。
 

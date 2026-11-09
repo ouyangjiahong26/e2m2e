@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family.orbits.period_doubling import (
     BROUCKE_F_TOLERANCE,
     MULTIPLIER_GAP_TOLERANCE,
@@ -29,7 +29,7 @@ pytestmark = pytest.mark.orchestration
 
 @pytest.fixture(scope="module")
 def dynamics():
-    return CR3BP_Dynamics(earth_moon_system())
+    return CR3BPDynamics(earth_moon_system())
 
 
 @pytest.fixture(scope="module")

@@ -13,13 +13,13 @@ import numpy as np
 from ....data.templates.seed import _VERTICAL_SEED_VZ0
 from ....data.types.orbit import Orbit, OrbitFamily
 from ....status import ConvergenceState, FailureCause
-from ...dynamics import CR3BP_Dynamics
+from ...dynamics import CR3BPDynamics
 from ...results import FamilyGenerationResult
 from ...solver.differential_correction import DifferentialCorrection
 from ..strategies import vertical_fixed_vz0
 from ..vertical_initial_guess import compute_vertical_initial_guess
 from .walk import (
-    Cr3bpOrbitError,
+    CR3BPOrbitError,
     _correct_or_raise,
     _walk_family,
     _z_amplitude_max,
@@ -28,7 +28,7 @@ from .walk import (
 
 
 def _correct_vertical(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     vz0: float,
     libration_point: int,
     guess: Orbit | None,
@@ -59,7 +59,7 @@ def _correct_vertical(
     orbit = _correct_or_raise(corrector, seed, label)
     assert orbit.period is not None
     if guess is not None and orbit.period > 1.2 * period:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"{label} 修正跳到长周期伪解（T={orbit.period:.3f}，初猜 {period:.3f}）"
         )
     orbit.family_type = "vertical"
@@ -70,7 +70,7 @@ def design_vertical(
     collinear_point: int,
     amplitude_km: float,
     *,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> Orbit:
     """生成指定面外振幅的 Vertical 周期轨道（垂直 Lyapunov 族）。
 
@@ -83,7 +83,7 @@ def design_vertical(
     if amplitude_km == 0.0:
         raise ValueError("amplitude_km 不能为 0")
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     du = dynamics.system.characteristic_length
     assert du is not None
     z_target = abs(amplitude_km) / du
@@ -92,7 +92,7 @@ def design_vertical(
     seed_orbit = _correct_vertical(dynamics, p_seed, collinear_point, None)
     seed_amplitude_km = _z_amplitude_max(dynamics, seed_orbit) * du
     if abs(amplitude_km) < seed_amplitude_km:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"Vertical(L{collinear_point}) 起链振幅 {seed_amplitude_km:.0f} km 高于目标 "
             f"{abs(amplitude_km):.0f} km：本族从线性法向模态向上延拓，不向线性极限回走"
         )
@@ -115,7 +115,7 @@ def design_vertical_family(
     *,
     n_orbits: int = 50,
     continuation_direction: str = "increase-amplitude",
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> FamilyGenerationResult:
     """生成 Vertical 族（垂直 Lyapunov 族）成员。
 
@@ -145,7 +145,7 @@ def design_vertical_family(
     if continuation_direction != "increase-amplitude":
         raise ValueError("Vertical continuation_direction 仅支持 'increase-amplitude'")
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     du = dynamics.system.characteristic_length
     assert du is not None
     sign = 1.0 if max_amplitude_km > 0 else -1.0
@@ -197,7 +197,7 @@ def design_vertical_family(
     step = sign * 0.01
     try:
         raw = _correct_vertical(dynamics, vz0, libration_point, None)
-    except Cr3bpOrbitError as exc:
+    except CR3BPOrbitError as exc:
         return _result(
             ConvergenceState.INFEASIBLE,
             FailureCause.CONSTRAINT_VIOLATION,
@@ -219,7 +219,7 @@ def design_vertical_family(
         try:
             raw_next = _correct_vertical(dynamics, vz0 + step, libration_point, raw)
             amplitude = _z_amplitude_max(dynamics, raw_next) * du
-        except Cr3bpOrbitError:
+        except CR3BPOrbitError:
             step *= 0.5
             if abs(step) < 1e-4:
                 return _result(

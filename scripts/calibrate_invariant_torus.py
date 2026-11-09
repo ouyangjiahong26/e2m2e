@@ -22,14 +22,14 @@ from __future__ import annotations
 import sys
 import time
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family import design_halo
 from e2m2e.algorithm.family.orbits.dro import _correct_dro
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.algorithm.torus import construct_invariant_torus
 
 
-def _run(label: str, orbit, dynamics: CR3BP_Dynamics, amplitude: float, n_points: int) -> bool:
+def _run(label: str, orbit, dynamics: CR3BPDynamics, amplitude: float, n_points: int) -> bool:
     started = time.perf_counter()
     result = construct_invariant_torus(orbit, amplitude, n_points=n_points, dynamics=dynamics)
     elapsed = time.perf_counter() - started
@@ -45,7 +45,7 @@ def _run(label: str, orbit, dynamics: CR3BP_Dynamics, amplitude: float, n_points
 
 
 def main() -> int:
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     halo = design_halo(2, 3000.0, dynamics=dynamics)
     print(f"halo period={float(halo.period):.6f} TU")
     ok = True

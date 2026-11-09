@@ -44,7 +44,7 @@ from e2m2e.exceptions import E2M2EError
 from e2m2e.status import ConvergenceState, FailureCause, ResultStatus
 
 if TYPE_CHECKING:
-    from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+    from e2m2e.algorithm.dynamics import CR3BPDynamics
 
 #: 族切向谱隙判定：次小奇异值至少是最小奇异值的该倍数，才认唯一族方向。
 _TANGENT_GAP_FACTOR = 10.0
@@ -146,7 +146,7 @@ def continue_invariant_torus(
     orbit: Orbit,
     *,
     target_rotation_number: float | None = None,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     tolerance: float = 1e-9,
     max_iterations: int = 50,
     initial_step: float = 1e-3,
@@ -181,7 +181,7 @@ def continue_invariant_torus(
         TorusError: 种子未收敛、周期不一致、步长或成员数配置不合、
             目标旋转数非法等确定性输入错误。
     """
-    from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+    from e2m2e.algorithm.dynamics import CR3BPDynamics
     from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 
     if seed.status is not ConvergenceState.CONVERGED:
@@ -213,7 +213,7 @@ def continue_invariant_torus(
     else:
         target = None
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
 
     state0 = np.asarray(orbit.states[0], dtype=float).copy()
     n_points = seed.curve_states.shape[0]

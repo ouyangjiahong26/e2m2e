@@ -22,11 +22,11 @@ import numpy.typing as npt
 from ...data.templates.enums import LibrationPoint
 from ...integrators import lissajous_bounded_trajectory_py
 from ...status import ConvergenceState
-from ..dynamics import CR3BP_System
+from ..dynamics import CR3BPSystem
 
 
 def compute_lissajous_initial_guess(
-    system: CR3BP_System,
+    system: CR3BPSystem,
     collinear_point: int,
     amplitude_in_km: float,
     amplitude_out_km: float,
@@ -94,7 +94,7 @@ def _rho_from_synodic(
 
 
 def compute_lissajous_bounded_trajectory(
-    system: CR3BP_System,
+    system: CR3BPSystem,
     collinear_point: int,
     amplitude_in_km: float,
     amplitude_out_km: float,
@@ -119,7 +119,7 @@ def compute_lissajous_bounded_trajectory(
     Returns:
         (states, times, nominal_period)：``states`` 形状 (M, 6) synodic 质心
         系无量纲状态，``times`` 形状 (M,) 对应无量纲时间（TU = T/(2π)，与
-        :class:`CR3BP_Dynamics` 一致），``nominal_period`` 面内名义周期。
+        :class:`CR3BPDynamics` 一致），``nominal_period`` 面内名义周期。
 
     Raises:
         RuntimeError: 中心流形约化或参数化传播失败。

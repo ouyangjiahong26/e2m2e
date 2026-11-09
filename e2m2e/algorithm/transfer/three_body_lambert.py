@@ -3,7 +3,7 @@
 以二体 Lambert 解为初猜，在 CR3BP 动力学下用 Newton 打靶修正出发速度，
 使给定飞行时间后的末端位置命中目标。流程（孙俞等 2017、Fossa 等 2022）：
 
-1. 两端物理状态 (km, km/s) 经 ``CR3BP_System.physical_to_dimensionless`` 无量纲化；
+1. 两端物理状态 (km, km/s) 经 ``CR3BPSystem.physical_to_dimensionless`` 无量纲化；
 2. 无量纲几何上以 μ = 1 调 :func:`solve_lambert` 得初猜出发速度；
 3. Newton 迭代：传播 ``with_stm=True``，取末端 STM 的 Φ_rv 块（``Φ[0:3, 3:6]``）
    解修正量，收敛判据为末端位置误差 < 1e-8（无量纲）。
@@ -17,7 +17,7 @@ from typing import Literal
 import numpy as np
 
 from ...status import ConvergenceState, FailureCause
-from ..dynamics import CR3BP_Dynamics
+from ..dynamics import CR3BPDynamics
 from .config import TransferArc, TransferSolution
 from .lambert import solve_lambert
 from .terminal import StateTerminal
@@ -29,7 +29,7 @@ class ThreeBodyLambert:
     """CR3BP 两点边值打靶求解器。
 
     Attributes:
-        dynamics: CR3BP_Dynamics 对象（system 须已初始化特征尺度）
+        dynamics: CR3BPDynamics 对象（system 须已初始化特征尺度）
         tolerance: 末端位置误差收敛判据（无量纲）
         max_iterations: 最大 Newton 迭代次数
     """
@@ -39,11 +39,11 @@ class ThreeBodyLambert:
     # 发散保护：误差超过该值（无量纲长度，约 10 倍地月距离量级）即判失败
     DIVERGENCE_LIMIT = 10.0
 
-    def __init__(self, dynamics: CR3BP_Dynamics) -> None:
+    def __init__(self, dynamics: CR3BPDynamics) -> None:
         """初始化
 
         Args:
-            dynamics: CR3BP_Dynamics 对象
+            dynamics: CR3BPDynamics 对象
 
         Raises:
             ValueError: 系统未初始化特征尺度（物理/无量纲换算不可用）

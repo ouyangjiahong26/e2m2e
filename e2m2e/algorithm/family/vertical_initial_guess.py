@@ -17,11 +17,11 @@ import numpy as np
 import numpy.typing as npt
 
 from ...integrators import collinear_center_modes_py
-from ..dynamics import CR3BP_Dynamics
+from ..dynamics import CR3BPDynamics
 
 
 def compute_vertical_initial_guess(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     collinear_point: int,
     vz0: float,
 ) -> tuple[npt.NDArray[np.floating], float]:

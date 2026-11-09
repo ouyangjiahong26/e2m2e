@@ -5,8 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
-from e2m2e.algorithm.family import Cr3bpOrbitError, design_vertical, design_vertical_family
+from e2m2e.algorithm.dynamics import CR3BPDynamics
+from e2m2e.algorithm.family import CR3BPOrbitError, design_vertical, design_vertical_family
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.algorithm.family.vertical_initial_guess import compute_vertical_initial_guess
 from e2m2e.algorithm.orbit_taxonomy import classify_orbit
@@ -27,7 +27,7 @@ def _z_amplitude_km(orbit) -> float:
 
 
 def test_linear_seed_sits_on_collinear_axis() -> None:
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     x_L, _, omega_z, _ = collinear_center_modes_py(float(dynamics.system.mu), 1)
 
     state0, period = compute_vertical_initial_guess(dynamics, 1, 0.004)
@@ -91,7 +91,7 @@ def test_vertical_family_below_seed_amplitude_is_soft_failure(limit_km: float) -
 
 
 def test_design_vertical_below_seed_amplitude_reports_clear_error() -> None:
-    with pytest.raises(Cr3bpOrbitError, match="起链振幅"):
+    with pytest.raises(CR3BPOrbitError, match="起链振幅"):
         design_vertical(1, 100.0)
 
 

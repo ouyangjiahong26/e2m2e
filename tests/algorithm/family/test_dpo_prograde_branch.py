@@ -12,8 +12,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
-from e2m2e.algorithm.family import Cr3bpOrbitError, design_direct_prograde_orbit, earth_moon_system
+from e2m2e.algorithm.dynamics import CR3BPDynamics
+from e2m2e.algorithm.family import CR3BPOrbitError, design_direct_prograde_orbit, earth_moon_system
 from e2m2e.algorithm.family.orbits.dro import _correct_dpo
 from e2m2e.data.types.orbit import Orbit
 
@@ -26,7 +26,7 @@ def _is_prograde(orbit: Orbit) -> bool:
     return (float(orbit.states[0, 0]) - x_moon) * float(orbit.states[0, 4]) > 0.0
 
 
-def _retrograde_guess(dynamics: CR3BP_Dynamics) -> Orbit:
+def _retrograde_guess(dynamics: CR3BPDynamics) -> Orbit:
     """近月逆行支上的初猜：小逆行月心轨道（打包基线 m0 附近真解的邻域）。"""
     state = np.array([0.9789, 0.0, 0.0, 0.0, 1.17, 0.0])
     orbit = Orbit(states=state.reshape(1, -1), times=np.array([0.0]), system=dynamics.system)
@@ -36,8 +36,8 @@ def _retrograde_guess(dynamics: CR3BP_Dynamics) -> Orbit:
 
 def test_correct_dpo_rejects_retrograde_branch() -> None:
     """逆行支初猜的修正应按伪解同路径拒绝（族行走退半步重试），而非返回逆行轨道。"""
-    dynamics = CR3BP_Dynamics(earth_moon_system())
-    with pytest.raises(Cr3bpOrbitError, match="逆行"):
+    dynamics = CR3BPDynamics(earth_moon_system())
+    with pytest.raises(CR3BPOrbitError, match="逆行"):
         _correct_dpo(dynamics, 0.9789, _retrograde_guess(dynamics))
 
 

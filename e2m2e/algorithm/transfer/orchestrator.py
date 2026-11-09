@@ -447,9 +447,9 @@ def _transfer_orbit_pcn(
     if (bplane_target is None) == (departure_asymptote is None):
         raise ValueError("bplane_target 与 departure_asymptote 必须恰给一个")
 
-    from ..dynamics import CR3BP_System
+    from ..dynamics import CR3BPSystem
 
-    system = CR3BP_System(mu=_MU_EM, primary="Earth", secondary="Moon")._with_default_scales()
+    system = CR3BPSystem(mu=_MU_EM, primary="Earth", secondary="Moon")._with_default_scales()
     params = (
         PcnSearchParams(tof_range_days=(float(tof_range[0]), float(tof_range[1])))
         if tof_range is not None
@@ -647,11 +647,11 @@ def _transfer_orbit_lga(
     if target_ephemeris is None:
         raise ValueError("lunar_gravity_assist 转移需要 target_ephemeris")
 
-    from ..dynamics import CR3BP_Dynamics, CR3BP_System
+    from ..dynamics import CR3BPDynamics, CR3BPSystem
 
     # 地月 CR3BP 系统
-    system = CR3BP_System(mu=_MU_EM, primary="Earth", secondary="Moon")._with_default_scales()
-    cr3bp_dynamics = CR3BP_Dynamics(system)
+    system = CR3BPSystem(mu=_MU_EM, primary="Earth", secondary="Moon")._with_default_scales()
+    cr3bp_dynamics = CR3BPDynamics(system)
 
     # 1. ECI 出发态
     r0, v0 = construct_departure_state(tli_params)
@@ -891,7 +891,7 @@ def _transfer_orbit_wsb(
     if target_ephemeris is None:
         raise ValueError("weak_stability_boundary 转移需要 target_ephemeris")
 
-    from ..dynamics import BCR4BP_Dynamics, CR3BP_Dynamics, CR3BP_System
+    from ..dynamics import BCR4BPDynamics, CR3BPDynamics, CR3BPSystem
     from ..dynamics.bcr4bp_system import BCR4BPSystem
     from .wsb import _refine_wsb_candidate
 
@@ -971,8 +971,8 @@ def _transfer_orbit_wsb(
     best = candidates[0]
 
     # 5. ThreeBodyLambert 打靶精化（CR3BP 到达段）
-    cr3bp_system = CR3BP_System(mu=MU_EM, primary="Earth", secondary="Moon")._with_default_scales()
-    cr3bp_dynamics = CR3BP_Dynamics(cr3bp_system)
+    cr3bp_system = CR3BPSystem(mu=MU_EM, primary="Earth", secondary="Moon")._with_default_scales()
+    cr3bp_dynamics = CR3BPDynamics(cr3bp_system)
     refined, arrival_arc = _refine_wsb_candidate(best, cr3bp_system, cr3bp_dynamics, target_dim)
 
     # 轨迹组装（ADR 0040）：出发段必须用 BCR4BP 重传播（太阳摄动是弱稳定边界
@@ -984,7 +984,7 @@ def _transfer_orbit_wsb(
     trajectory_times: Any = None
     try:
         dep_system = BCR4BPSystem.earth_moon(sun_phase0=refined.sun_phase0)
-        dep_dynamics = BCR4BP_Dynamics(dep_system)
+        dep_dynamics = BCR4BPDynamics(dep_system)
         if arrival_arc is not None:
             dep_states, dep_times = _propagate_synodic_leg(
                 dep_dynamics, dep_system, refined.departure_state, refined.perilune_time_dim
@@ -1077,7 +1077,7 @@ def _transfer_orbit_wsb(
             try:
                 snap_system = BCR4BPSystem.earth_moon(sun_phase0=cand.sun_phase0)
                 snap_states, snap_times = _propagate_synodic_leg(
-                    BCR4BP_Dynamics(snap_system),
+                    BCR4BPDynamics(snap_system),
                     snap_system,
                     cand.departure_state,
                     cand.arrival_time_dim,

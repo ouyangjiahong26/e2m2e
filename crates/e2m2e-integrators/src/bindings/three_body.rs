@@ -7,7 +7,7 @@ use crate::propagate_error_to_pyerr;
 
 /// Python 接口：CR3BP 6 维纯状态传播（PD78）。
 ///
-/// 纯数学（无量纲），不依赖 SPICE。供 `CR3BP_Dynamics` 透明走 Rust。
+/// 纯数学（无量纲），不依赖 SPICE。供 `CR3BPDynamics` 透明走 Rust。
 /// 循环结构与 `propagate_compiled_stm` 一致，保证与带 STM 路径的 states 逐位相同。
 ///
 /// # 参数
@@ -144,7 +144,7 @@ pub fn propagate_cr3bp_stm_py(
 /// 纯数学（无量纲），不依赖 SPICE。在 CR3BP 之上叠加太阳质点摄动，太阳
 /// 位置由解析公式 `r_s(t) = a_s·(cos θ, sin θ, 0)` 、`θ = θ0 + ω_s·t` 给出。
 /// 循环结构与 `propagate_cr3bp_py` 一致；RK callback 把当前步时间传入 EOM
-/// （BCR4BP 显式含时）。供 `BCR4BP_Dynamics` 透明走 Rust。
+/// （BCR4BP 显式含时）。供 `BCR4BPDynamics` 透明走 Rust。
 ///
 /// # 参数
 /// - `mu`: 地月质量参数 μ = m₂/(m₁+m₂)

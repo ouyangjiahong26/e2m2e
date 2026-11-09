@@ -23,7 +23,7 @@ from typing import Any
 import numpy as np
 
 from ...data.types.orbit import Orbit
-from ..dynamics import CR3BP_Dynamics, CR3BP_System
+from ..dynamics import CR3BPDynamics, CR3BPSystem
 from ..results import TransferCandidateResult
 from . import search_geometry, search_parallel
 from .config import TransferConfig, TransferOptimizationResult
@@ -34,7 +34,7 @@ from .transfer_optimization import (
 )
 
 # 100 km 换算为 CR3BP 无量纲单位。
-DEFAULT_MIN_DISTANCE_THRESHOLD_DU = 100.0 / CR3BP_System.EARTH_MOON_DISTANCE_KM
+DEFAULT_MIN_DISTANCE_THRESHOLD_DU = 100.0 / CR3BPSystem.EARTH_MOON_DISTANCE_KM
 
 
 def _default_parallel_backend() -> str:
@@ -76,12 +76,12 @@ class TransferSearch:
 
     def __init__(
         self,
-        dynamics: CR3BP_Dynamics,
+        dynamics: CR3BPDynamics,
         name: str = "TransferSearch",
         config: TransferConfig | None = None,
     ):
         self.system = dynamics.system
-        self.dynamics: CR3BP_Dynamics = dynamics
+        self.dynamics: CR3BPDynamics = dynamics
         self.mu = self.system.mu
         self.name = name
         self._departure_orbit: Orbit | None = None

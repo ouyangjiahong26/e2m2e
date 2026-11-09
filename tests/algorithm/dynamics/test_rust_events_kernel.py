@@ -12,7 +12,7 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import BCR4BP_Dynamics, BCR4BPSystem
+from e2m2e.algorithm.dynamics import BCR4BPDynamics, BCR4BPSystem
 from e2m2e.integrators import solve_ivp_events
 
 pytestmark = pytest.mark.interface
@@ -25,7 +25,7 @@ OFF_PLANE_STATE = np.array([0.8, 0.05, 0.0, 0.0, 0.0, 0.0])
 def dynamics(request, earth_moon_dynamics):
     if request.param == "cr3bp":
         return earth_moon_dynamics
-    return BCR4BP_Dynamics(BCR4BPSystem.earth_moon())
+    return BCR4BPDynamics(BCR4BPSystem.earth_moon())
 
 
 @pytest.fixture
@@ -121,7 +121,7 @@ def test_rust_event_path_with_jacobi_cr3bp(earth_moon_dynamics, events):
 
 def test_bcr4bp_with_jacobi_still_rejected(events):
     """BCR4BP 无 Jacobi 积分：with_jacobi=True 维持 NotImplementedError。"""
-    dyn = BCR4BP_Dynamics(BCR4BPSystem.earth_moon())
+    dyn = BCR4BPDynamics(BCR4BPSystem.earth_moon())
     with pytest.raises(NotImplementedError):
         dyn.propagate(OFF_PLANE_STATE, T_SPAN, with_jacobi=True, events=events, backend="rust")
 

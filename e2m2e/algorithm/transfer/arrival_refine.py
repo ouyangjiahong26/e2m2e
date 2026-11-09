@@ -16,7 +16,7 @@ import numpy as np
 
 from ...exceptions import PropagationFailure
 from ...status import ConvergenceState
-from ..dynamics import CR3BP_Dynamics, CR3BP_System
+from ..dynamics import CR3BPDynamics, CR3BPSystem
 from .config import TransferArc
 
 __all__ = ["refine_arrival_leg"]
@@ -25,8 +25,8 @@ logger = logging.getLogger(__name__)
 
 
 def refine_arrival_leg(
-    system: CR3BP_System,
-    dynamics: CR3BP_Dynamics,
+    system: CR3BPSystem,
+    dynamics: CR3BPDynamics,
     perilune_state: np.ndarray,
     perilune_time_dim: float,
     arrival_time_dim: float,

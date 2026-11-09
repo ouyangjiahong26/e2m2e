@@ -11,7 +11,7 @@ import copy
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family.strategies import symmetric_2d_fixed_x0
 from e2m2e.algorithm.solver.continuation import Continuation
 from e2m2e.algorithm.solver.differential_correction import DifferentialCorrection
@@ -42,7 +42,7 @@ def cr3bp_system():
 @pytest.fixture
 def cr3bp_dynamics(cr3bp_system):
     """CR3BP 动力学"""
-    return CR3BP_Dynamics(system=cr3bp_system)
+    return CR3BPDynamics(system=cr3bp_system)
 
 
 @pytest.fixture(scope="session")
@@ -67,7 +67,7 @@ def _corrected_dro_cached(dro_seed_orbit) -> Orbit:
     function 作用域的 fixture。
     """
     system = _make_earth_moon_system()
-    dynamics = CR3BP_Dynamics(system)
+    dynamics = CR3BPDynamics(system)
     corrector = DifferentialCorrection(dynamics)
     corrector.configure(symmetric_2d_fixed_x0(DRO_X0))
     return corrector.iterate_correction(dro_seed_orbit, verbose=False).orbit
@@ -83,17 +83,17 @@ def corrected_dro(_corrected_dro_cached) -> Orbit:
 def dro_corrector() -> DifferentialCorrection:
     """按标准 DRO 修正配置的全新 DifferentialCorrection。"""
     system = _make_earth_moon_system()
-    dynamics = CR3BP_Dynamics(system)
+    dynamics = CR3BPDynamics(system)
     corrector = DifferentialCorrection(dynamics)
     corrector.configure(symmetric_2d_fixed_x0(DRO_X0))
     return corrector
 
 
 @pytest.fixture
-def dro_dynamics() -> CR3BP_Dynamics:
+def dro_dynamics() -> CR3BPDynamics:
     """DRO 算法测试用的地月 CR3BP 动力学。"""
     system = _make_earth_moon_system()
-    return CR3BP_Dynamics(system)
+    return CR3BPDynamics(system)
 
 
 @pytest.fixture
@@ -109,9 +109,9 @@ def _make_earth_moon_system():
     这里的 session 作用域 fixture 需要一套自有的全新系统；
     本辅助函数是这一决策的唯一落脚点。
     """
-    from e2m2e.algorithm.dynamics import CR3BP_System
+    from e2m2e.algorithm.dynamics import CR3BPSystem
 
-    return CR3BP_System(mu=Datum.DE421.mu, primary="earth", secondary="moon")
+    return CR3BPSystem(mu=Datum.DE421.mu, primary="earth", secondary="moon")
 
 
 # =============================================================================
@@ -120,26 +120,26 @@ def _make_earth_moon_system():
 
 
 @pytest.fixture(scope="session")
-def dro21_raw() -> tuple[Orbit, CR3BP_Dynamics]:
+def dro21_raw() -> tuple[Orbit, CR3BPDynamics]:
     """2:1 地月 DRO（月心近侧穿越 −0.192 LU）与地月动力学，只读缓存。"""
     from e2m2e.algorithm.family.orbits.dro import _correct_dro
     from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     seed = _correct_dro(dynamics, DRO_X0, None)
     orbit = _correct_dro(dynamics, (1.0 - dynamics.system.mu) - 0.192, seed)
     return orbit, dynamics
 
 
 @pytest.fixture
-def dro21(dro21_raw: tuple[Orbit, CR3BP_Dynamics]) -> tuple[Orbit, CR3BP_Dynamics]:
+def dro21(dro21_raw: tuple[Orbit, CR3BPDynamics]) -> tuple[Orbit, CR3BPDynamics]:
     """2:1 地月 DRO 与地月动力学，函数级返回轨道副本。"""
     orbit, dynamics = dro21_raw
     return orbit.copy(), dynamics
 
 
 @pytest.fixture(scope="session")
-def modes21(dro21_raw: tuple[Orbit, CR3BP_Dynamics]):
+def modes21(dro21_raw: tuple[Orbit, CR3BPDynamics]):
     """2:1 DRO 的 Floquet 模态，session 级只读缓存。"""
     from e2m2e.algorithm.proximity import floquet_modes
 
