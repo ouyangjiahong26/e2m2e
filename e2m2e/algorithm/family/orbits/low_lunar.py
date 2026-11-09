@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from ....data.types.orbit import OrbitFamily
 from ....status import ConvergenceState, FailureCause
-from ...dynamics import CR3BP_Dynamics
+from ...dynamics import CR3BPDynamics
 from ...orbit_taxonomy import LOW_MOON_RHO_MAX_DU
 from ...results import FamilyGenerationResult
 from .dro import design_direct_prograde_orbit_family, design_dro_family
@@ -27,7 +27,7 @@ def design_low_lunar_family(
     *,
     direction: str = "prograde",
     n_orbits: int = 50,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> FamilyGenerationResult:
     """生成低月轨族：月心周期族中振幅落入请求范围且贴近月球的成员。
 
@@ -53,7 +53,7 @@ def design_low_lunar_family(
     if dynamics is None:
         from .walk import earth_moon_system
 
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     generate = design_direct_prograde_orbit_family if direction == "prograde" else design_dro_family
     result = generate(
         min_amplitude_km,

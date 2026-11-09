@@ -1,7 +1,7 @@
 """
 三体问题动力学模块
 
-包含通用 Dynamics 基类和 CR3BP_Dynamics 类，用于计算和积分圆型限制性三体问题的动力学方程。
+包含通用 Dynamics 基类和 CR3BPDynamics 类，用于计算和积分圆型限制性三体问题的动力学方程。
 
 物理背景
 --------
@@ -32,7 +32,7 @@ from e2m2e.exceptions import PropagationFailure
 from e2m2e.integrators import require_rust_extension
 
 from ...status import ConvergenceState, FailureCause
-from .cr3bp_system import CR3BP_System
+from .cr3bp_system import CR3BPSystem
 from .potential import pseudo_potential_hessian
 from .system import System
 
@@ -80,7 +80,7 @@ class Dynamics:
         """初始化动力学
 
         Args:
-            system: 系统对象（CR3BP_System 或 EphemerisSystem）
+            system: 系统对象（CR3BPSystem 或 EphemerisSystem）
         """
         self.system = system
 
@@ -346,7 +346,7 @@ class Dynamics:
     def _handle_jacobi(self, states: np.ndarray, out: dict[str, Any]) -> dict[str, Any]:
         """沿轨迹计算 Jacobi 常数的钩子方法。
 
-        基类默认为 no-op。CR3BP_Dynamics 覆写此方法以计算 Jacobi 常数。
+        基类默认为 no-op。CR3BPDynamics 覆写此方法以计算 Jacobi 常数。
         EphemerisDynamics 继承 no-op（N 体问题无 Jacobi 积分）。
 
         Args:
@@ -571,7 +571,7 @@ def finalize_rust_propagation(
     return out
 
 
-class CR3BP_Dynamics(Dynamics):
+class CR3BPDynamics(Dynamics):
     """CR3BP dynamics (propagation orchestrator). / CR3BP动力学方程
 
     封装了CR3BP的动力学模型，提供状态传播、状态转移矩阵计算、
@@ -591,13 +591,13 @@ class CR3BP_Dynamics(Dynamics):
         system: CR3BP 系统对象，提供 mu 等系统常数与 Jacobi 常数计算。
     """
 
-    system: CR3BP_System
+    system: CR3BPSystem
 
-    def __init__(self, system: CR3BP_System) -> None:
+    def __init__(self, system: CR3BPSystem) -> None:
         """初始化CR3BP动力学
 
         Args:
-            system: CR3BP_System对象，包含质量参数μ等系统常数
+            system: CR3BPSystem对象，包含质量参数μ等系统常数
         """
         super().__init__(system)
         # Jacobi 常数监测（仅 CR3BP 有定义，不在基类中）
@@ -1060,11 +1060,11 @@ class CR3BP_Dynamics(Dynamics):
         return out
 
     def __str__(self):
-        return f"CR3BP_Dynamics(system={self.system}, integrator='{self.integrator}')"
+        return f"CR3BPDynamics(system={self.system}, integrator='{self.integrator}')"
 
     def __repr__(self):
         return (
-            f"CR3BP_Dynamics(system={self.system}, integrator='{self.integrator}', "
+            f"CR3BPDynamics(system={self.system}, integrator='{self.integrator}', "
             f"rtol={self.rtol}, atol={self.atol}, max_step={self.max_step})"
         )
 
@@ -1072,10 +1072,10 @@ class CR3BP_Dynamics(Dynamics):
 def propagate_state_at_orbit_time(
     orbit: Any,
     t: float,
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     integration_dt: float = 0.01,
 ) -> npt.NDArray[np.floating]:
-    """委托 :meth:`CR3BP_Dynamics.propagate_orbit_state_at_time`，便于顶层导入兼容
+    """委托 :meth:`CR3BPDynamics.propagate_orbit_state_at_time`，便于顶层导入兼容
 
     Args:
         orbit: 周期轨道数据

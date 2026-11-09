@@ -24,7 +24,7 @@ from __future__ import annotations
 import sys
 import time
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family.orbits.dro import _correct_dro
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.algorithm.proximity import design_bounded_formation
@@ -47,7 +47,7 @@ _HORIZON_DAYS = 60.0
 
 
 def main() -> int:
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     orbit = _correct_dro(dynamics, _DRO_X0, None)
     if orbit.period is None or dynamics.system.characteristic_time is None:
         raise RuntimeError("种子轨道周期或系统特征时间未设置")

@@ -2,7 +2,7 @@
 
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_System, EphemerisSystem, System
+from e2m2e.algorithm.dynamics import CR3BPSystem, EphemerisSystem, System
 from e2m2e.data.constants import Datum
 from e2m2e.data.templates.enums import ReferenceFrame, UnitSystem
 
@@ -27,7 +27,7 @@ class FakeSpiceManager:
 
 @pytest.fixture
 def cr3bp_system():
-    return CR3BP_System(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")
+    return CR3BPSystem(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")
 
 
 @pytest.fixture

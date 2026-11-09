@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family import design_halo, design_lyapunov
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.algorithm.proximity import FloquetModeError, floquet_modes
@@ -221,7 +221,7 @@ class TestErrors:
     def test_hyperbolic_pair_rejected(self) -> None:
         """双曲实对（不稳定周期轨道，L2 Lyapunov）不在本模块形态内，确定性报错。"""
         orbit = design_lyapunov(2, 5000.0)
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
         with pytest.raises(FloquetModeError, match="双曲"):
             floquet_modes(orbit, dynamics)
 
@@ -232,7 +232,7 @@ class TestErrors:
         互相混杂，按支撑排序贴面内与法向标签会静默出错，因此直接拒绝。
         """
         orbit = design_halo(2, 5000.0)
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
         with pytest.raises(FloquetModeError, match="平面"):
             floquet_modes(orbit, dynamics)
 

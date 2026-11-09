@@ -18,7 +18,7 @@ import numpy as np
 import numpy.typing as npt
 
 from ...data.constants import Datum
-from ..dynamics.cr3bp_system import CR3BP_System
+from ..dynamics.cr3bp_system import CR3BPSystem
 from .coordinate_system import CoordinateSystem
 from .eppr_axes import EPPRAxes
 from .eppr_frame import EPPRFrameModel
@@ -31,7 +31,7 @@ class EPPRJ2000System:
 
     def __init__(
         self,
-        cr3bp_system: CR3BP_System,
+        cr3bp_system: CR3BPSystem,
         spice=None,
         *,
         frame_model: EPPRFrameModel | None = None,

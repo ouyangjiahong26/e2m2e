@@ -14,11 +14,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family import design_direct_prograde_orbit
 from e2m2e.algorithm.family.orbits.dro import _correct_dpo, _dpo_winding_number
 from e2m2e.algorithm.family.orbits.walk import (
-    Cr3bpOrbitError,
+    CR3BPOrbitError,
     _moon_distance_minmax,
     earth_moon_system,
 )
@@ -30,7 +30,7 @@ from e2m2e.data.types.orbit import Orbit
 pytestmark = pytest.mark.orchestration
 
 
-def _seed_guess(dynamics: CR3BP_Dynamics, period: float) -> Orbit:
+def _seed_guess(dynamics: CR3BPDynamics, period: float) -> Orbit:
     """种子状态配指定周期，用于构造拒绝分支的初猜。"""
     state = np.array([_DPO_SEED_X0, 0.0, 0.0, 0.0, _DPO_SEED_VY0, 0.0])
     orbit = Orbit(states=state.reshape(1, -1), times=np.array([0.0]), system=dynamics.system)
@@ -40,7 +40,7 @@ def _seed_guess(dynamics: CR3BP_Dynamics, period: float) -> Orbit:
 
 def test_20000_km_returns_single_rev_principal_member() -> None:
     """20000 km 是 DPO 请求默认振幅，必须落在主族单圈分支（#841）。"""
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     lu = dynamics.system.characteristic_length
     assert lu is not None
 
@@ -58,7 +58,7 @@ def test_20000_km_returns_single_rev_principal_member() -> None:
 
 def test_near_upper_bound_27500_km_converges() -> None:
     """族行走在 27500 km 收敛，距折叠极值 27752 km 约 250 km。"""
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     lu = dynamics.system.characteristic_length
     assert lu is not None
 
@@ -79,14 +79,14 @@ def test_multirev_solution_is_rejected_by_winding_guard() -> None:
     对称周期解。先用修正器直接收敛这条解，确认整周期绕月两圈，再断言
     ``_correct_dpo`` 把它按伪解拒绝。
     """
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     guess = _seed_guess(dynamics, 2.0 * _DPO_SEED_PERIOD)
     corrector = DifferentialCorrection(dynamics)
     corrector.configure(symmetric_2d_fixed_x0(x0=_DPO_SEED_X0))
     result = corrector.iterate_correction(initial_guess=guess)
     assert result.orbit is not None
     assert abs(_dpo_winding_number(result.orbit, 1.0 - dynamics.system.mu) - 2.0) < 0.05
-    with pytest.raises(Cr3bpOrbitError, match="圈分支"):
+    with pytest.raises(CR3BPOrbitError, match="圈分支"):
         _correct_dpo(dynamics, _DPO_SEED_X0, guess)
 
 
@@ -96,7 +96,7 @@ def test_period_jump_guess_is_rejected() -> None:
     初猜周期取种子周期的 0.7 倍，初值本身仍在主族单圈解上，修正后周期
     回到种子值，比值 1.43，判为跳到另一条单圈分支。
     """
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     guess = _seed_guess(dynamics, 0.7 * _DPO_SEED_PERIOD)
-    with pytest.raises(Cr3bpOrbitError, match="另一条单圈分支"):
+    with pytest.raises(CR3BPOrbitError, match="另一条单圈分支"):
         _correct_dpo(dynamics, _DPO_SEED_X0, guess)

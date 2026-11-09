@@ -11,7 +11,7 @@ import warnings
 import numpy as np
 
 from ....data.types.orbit import Orbit
-from ...dynamics import CR3BP_Dynamics
+from ...dynamics import CR3BPDynamics
 from ...results import FamilyGenerationResult
 from ..lissajous_initial_guess import (
     compute_lissajous_bounded_trajectory,
@@ -27,7 +27,7 @@ def design_lissajous(
     phase_in: float,
     phase_out: float,
     *,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     n_periods: int = 3,
 ) -> Orbit:
     """生成指定共线点（L1/L2/L3）的 Lissajous 拟周期轨道。
@@ -53,7 +53,7 @@ def design_lissajous(
         单点初猜并发出 :class:`RuntimeWarning` （保下游不崩，但失去有界性）。
     """
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
 
     try:
         states, times, nominal_period = compute_lissajous_bounded_trajectory(
@@ -104,7 +104,7 @@ def design_lissajous_family(
     *,
     n_orbits: int = 50,
     sampling_mode: str = "linear-amplitudes",
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     n_periods: int = 3,
 ) -> FamilyGenerationResult:
     """生成 Lissajous 拟周期轨迹采样族。

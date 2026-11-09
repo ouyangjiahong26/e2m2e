@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.transfer import DEFAULT_MIN_DISTANCE_THRESHOLD_DU, TransferSearch
 from e2m2e.data.constants import Datum
 from e2m2e.data.types.orbit import Orbit
@@ -13,12 +13,12 @@ pytestmark = pytest.mark.orchestration
 
 @pytest.fixture
 def system():
-    return CR3BP_System(mu=Datum.DE421.mu, primary="earth", secondary="moon")
+    return CR3BPSystem(mu=Datum.DE421.mu, primary="earth", secondary="moon")
 
 
 @pytest.fixture
 def dynamics(system):
-    d = CR3BP_Dynamics(system)
+    d = CR3BPDynamics(system)
     d.integrator = "DOP853"
     d.rtol = d.atol = 1e-9
     d.max_step = 0.05

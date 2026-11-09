@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family.orbits.dro import _correct_dro
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.algorithm.proximity import floquet_modes
@@ -31,7 +31,7 @@ PAPER_OUT_OF_PLANE = complex(0.1387, 0.9903)
 
 
 def main() -> None:
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     seed = _correct_dro(dynamics, 0.79188556619742, None)
     orbit = _correct_dro(dynamics, (1.0 - dynamics.system.mu) - 0.192, seed)
     assert orbit.period is not None
@@ -71,7 +71,7 @@ def main() -> None:
     periodicization_long_arc(modes, dynamics)
 
 
-def periodicization_long_arc(modes, dynamics: CR3BP_Dynamics) -> None:
+def periodicization_long_arc(modes, dynamics: CR3BPDynamics) -> None:
     """把两对周期化模态外推到数十圈，验证保持 T 周期。
 
     线性化系统沿周期轨道是周期时变的，传播子按 Φ(kT+τ) = Φ(τ) M^k 组合，

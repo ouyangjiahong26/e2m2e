@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 
-from e2m2e.algorithm.dynamics import BCR4BP_Dynamics, BCR4BPSystem, CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import BCR4BPDynamics, BCR4BPSystem, CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.dynamics.potential import pseudo_potential_hessian
 from e2m2e.data.constants import SECONDS_PER_DAY, Datum
 
@@ -20,22 +20,22 @@ def sample_state():
 
 @pytest.fixture
 def bcr4bp_dynamics():
-    return BCR4BP_Dynamics(BCR4BPSystem.earth_moon())
+    return BCR4BPDynamics(BCR4BPSystem.earth_moon())
 
 
 @pytest.fixture
 def cr3bp_dynamics():
-    system = CR3BP_System(
+    system = CR3BPSystem(
         mu=Datum.DE421.mu, primary="Earth", secondary="Moon"
     )._with_default_scales()
-    return CR3BP_Dynamics(system)
+    return CR3BPDynamics(system)
 
 
 @pytest.fixture
 def zero_sun_dynamics():
     system = BCR4BPSystem.earth_moon()
     system.sun_mass = 0.0
-    return BCR4BP_Dynamics(system)
+    return BCR4BPDynamics(system)
 
 
 def test_zero_solar_mass_reduces_bcr4bp_to_cr3bp(zero_sun_dynamics, cr3bp_dynamics, sample_state):
@@ -160,12 +160,12 @@ class TestBCR4BPEphemerisComparison:
         solar_synodic = spice_syn_j2000.j2000_to_synodic(
             np.concatenate([solar_position, np.zeros(3)]), 0.0, et0
         )
-        bcr4bp = BCR4BP_Dynamics(
+        bcr4bp = BCR4BPDynamics(
             BCR4BPSystem.earth_moon(
                 sun_phase0=float(np.arctan2(solar_synodic[1], solar_synodic[0]))
             )
         )
-        cr3bp = CR3BP_Dynamics(spice_syn_j2000.cr3bp_system)
+        cr3bp = CR3BPDynamics(spice_syn_j2000.cr3bp_system)
         initial_j2000 = spice_syn_j2000.synodic_to_j2000(sample_state, 0.0, et0)
 
         def ephemeris_final_state(days: float) -> np.ndarray:

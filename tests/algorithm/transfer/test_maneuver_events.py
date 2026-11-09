@@ -25,7 +25,7 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPSystem
 from e2m2e.algorithm.results import CandidateSearchResult
 from e2m2e.algorithm.transfer import ManeuverEvent, TransferDesignResult, transfer_orbit
 from e2m2e.algorithm.transfer.hohmann import (
@@ -144,7 +144,7 @@ def _synthetic_lga_candidate(system) -> LgaCandidate:
 class TestLgaManeuverEvents:
     @pytest.fixture
     def result(self, monkeypatch):
-        system = CR3BP_System(mu=MU, primary="Earth", secondary="Moon")._with_default_scales()
+        system = CR3BPSystem(mu=MU, primary="Earth", secondary="Moon")._with_default_scales()
         candidate = _synthetic_lga_candidate(system)
         monkeypatch.setattr(
             "e2m2e.algorithm.transfer.orchestrator.search_lga_trajectories",
@@ -173,7 +173,7 @@ class TestLgaManeuverEvents:
 
     def test_perilune_time_is_candidate_field_times_unit(self, result, monkeypatch):
         """perilune.t_sec = 候选 perilune_time_dim × 特征时间（独立换算真值）。"""
-        system = CR3BP_System(mu=MU, primary="Earth", secondary="Moon")._with_default_scales()
+        system = CR3BPSystem(mu=MU, primary="Earth", secondary="Moon")._with_default_scales()
         expected_perilune_sec = (
             PERILUNE_FRACTION * (TOF_SEC / system.characteristic_time)
         ) * system.characteristic_time
@@ -191,7 +191,7 @@ class TestLgaManeuverEvents:
 
     def test_dv_matches_details_legacy_fields(self, result, monkeypatch):
         """dv_km_s 与 details 旧字段同值；perilune 不计脉冲（dv=0）。"""
-        system = CR3BP_System(mu=MU, primary="Earth", secondary="Moon")._with_default_scales()
+        system = CR3BPSystem(mu=MU, primary="Earth", secondary="Moon")._with_default_scales()
         vu = system.characteristic_velocity
         events = result.maneuver_events
         assert events[0].dv_km_s == pytest.approx(DV_DEPARTURE_DIM * vu, rel=1e-12)
@@ -277,7 +277,7 @@ class TestWsbManeuverEvents:
 
         vu_bcr4 = BCR4BPSystem.earth_moon().characteristic_velocity
         vu_cr3 = (
-            CR3BP_System(mu=MU, primary="Earth", secondary="Moon")
+            CR3BPSystem(mu=MU, primary="Earth", secondary="Moon")
             ._with_default_scales()
             .characteristic_velocity
         )
@@ -302,7 +302,7 @@ class TestEmptyManeuverEvents:
                 (), ConvergenceState.INFEASIBLE, FailureCause.NO_INTERSECTION, "无候选"
             ),
         )
-        system = CR3BP_System(mu=MU, primary="Earth", secondary="Moon")._with_default_scales()
+        system = CR3BPSystem(mu=MU, primary="Earth", secondary="Moon")._with_default_scales()
         target_phys = system.dimensionless_to_physical(np.array([0.5, 0.5, 0.0, 0.0, 1.0, 0.0]))
         result = transfer_orbit(
             "lunar_gravity_assist",

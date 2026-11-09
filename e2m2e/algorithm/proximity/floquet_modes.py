@@ -71,7 +71,7 @@ from ..stability import PairKind, SpectrumError, SpectrumPair, SpectrumSummary, 
 if TYPE_CHECKING:
     import numpy.typing as npt
 
-    from ...algorithm.dynamics import CR3BP_Dynamics
+    from ...algorithm.dynamics import CR3BPDynamics
     from ...data.types.orbit import Orbit
 
 #: 平凡乘子贴近 1 的判定容差（亏损双根的数值分裂在 1e-6 量级）。
@@ -174,7 +174,7 @@ class FloquetModeSet:
 
 def floquet_modes(
     orbit: Orbit,
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     *,
     times: npt.ArrayLike | None = None,
 ) -> FloquetModeSet:
@@ -318,7 +318,7 @@ def dual_basis(modes: FloquetModeSet) -> np.ndarray:
     return invert_modal_basis(modes.basis)
 
 
-def modal_basis_at(modes: FloquetModeSet, t: float, dynamics: CR3BP_Dynamics) -> np.ndarray:
+def modal_basis_at(modes: FloquetModeSet, t: float, dynamics: CR3BPDynamics) -> np.ndarray:
     """任意时刻的模态基 B(t)（在线重算路径）。
 
     从相位原点传播 STM 到 ``t`` 后按定义式重构六列。逐次调用一次传播，
@@ -426,7 +426,7 @@ def _validated_grid(times: npt.ArrayLike | None, t_origin: float, period: float)
 
 
 def _tangent_direction(
-    dynamics: CR3BP_Dynamics, t_origin: float, state0: np.ndarray, monodromy: np.ndarray
+    dynamics: CR3BPDynamics, t_origin: float, state0: np.ndarray, monodromy: np.ndarray
 ) -> np.ndarray:
     """解析相位方向 v1 = ẋ(t₀)，并把关单值矩阵的平凡切向结构。"""
     tangent_raw = np.asarray(dynamics.equations_of_motion(t_origin, state0), dtype=float)

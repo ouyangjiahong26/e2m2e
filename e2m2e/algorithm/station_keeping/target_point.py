@@ -41,7 +41,7 @@ from ..proximity import (
 from .special_point import StmPropagator
 
 if TYPE_CHECKING:
-    from ..dynamics import CR3BP_Dynamics
+    from ..dynamics import CR3BPDynamics
 
 __all__ = [
     "SynodicNominalView",
@@ -299,7 +299,7 @@ class OnlineModalSource:
     """
 
     modes: FloquetModeSet
-    dynamics: CR3BP_Dynamics
+    dynamics: CR3BPDynamics
 
     def dual_basis_at(self, t: float) -> npt.NDArray[np.floating]:
         return invert_modal_basis(modal_basis_at(self.modes, float(t), self.dynamics))

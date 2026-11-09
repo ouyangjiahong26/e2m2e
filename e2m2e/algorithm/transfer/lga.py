@@ -20,7 +20,7 @@ from ...data.constants import SECONDS_PER_DAY
 from ...data.constants.bodies import MOON
 from ...exceptions import PropagationFailure
 from ...status import ConvergenceState, FailureCause, ResultStatus
-from ..dynamics import CR3BP_Dynamics, CR3BP_System
+from ..dynamics import CR3BPDynamics, CR3BPSystem
 from ..manifold.sections import PoincareSection, detect_crossings
 from ..results import CandidateSearchResult
 from .arrival_refine import refine_arrival_leg
@@ -78,7 +78,7 @@ class LgaCandidate:
     飞越段 Δv = 0（仅利用月球引力），总 Δv = 出发脉冲 + 到达脉冲。
 
     dv 字段（dv_departure / dv_arrival / total_dv）均为 CR3BP 无量纲单位；
-    换算 km/s 需乘以 ``CR3BP_System.characteristic_velocity``。
+    换算 km/s 需乘以 ``CR3BPSystem.characteristic_velocity``。
     """
 
     departure_phase: float
@@ -120,8 +120,8 @@ def _compute_jacobi(state: np.ndarray, mu: float) -> float:
 def search_lga_trajectories(
     departure_state: np.ndarray,
     target_state: np.ndarray,
-    system: CR3BP_System,
-    dynamics: CR3BP_Dynamics,
+    system: CR3BPSystem,
+    dynamics: CR3BPDynamics,
     params: LgaSearchParams | None = None,
 ) -> CandidateSearchResult[LgaCandidate]:
     """LGA 弹道网格搜索。
@@ -337,8 +337,8 @@ def search_lga_trajectories(
 
 def _refine_lga_candidate(
     candidate: LgaCandidate,
-    system: CR3BP_System,
-    dynamics: CR3BP_Dynamics,
+    system: CR3BPSystem,
+    dynamics: CR3BPDynamics,
     target_state: np.ndarray,
 ) -> tuple[LgaCandidate, TransferArc | None]:
     """用 ThreeBodyLambert 打靶精化 LGA 候选。

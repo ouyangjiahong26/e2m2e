@@ -123,14 +123,14 @@ class TestStrategyIntegration:
     """策略与 DifferentialCorrection 集成"""
 
     def test_configure_applies_strategy(self):
-        from e2m2e.algorithm.dynamics import CR3BP_System
-        from e2m2e.algorithm.dynamics.dynamics import CR3BP_Dynamics
+        from e2m2e.algorithm.dynamics import CR3BPSystem
+        from e2m2e.algorithm.dynamics.dynamics import CR3BPDynamics
         from e2m2e.algorithm.solver.differential_correction import DifferentialCorrection
 
-        system = CR3BP_System(
+        system = CR3BPSystem(
             mu=Datum.DE421.mu, primary="Earth", secondary="Moon"
         )._with_default_scales()
-        dynamics = CR3BP_Dynamics(system)
+        dynamics = CR3BPDynamics(system)
         dc = DifferentialCorrection(dynamics)
 
         dc.configure(symmetric_2d_fixed_x0(x0=0.5))
@@ -140,14 +140,14 @@ class TestStrategyIntegration:
         assert dc.fixed_parameters.get("x0") == 0.5
 
     def test_configure_halo(self):
-        from e2m2e.algorithm.dynamics import CR3BP_System
-        from e2m2e.algorithm.dynamics.dynamics import CR3BP_Dynamics
+        from e2m2e.algorithm.dynamics import CR3BPSystem
+        from e2m2e.algorithm.dynamics.dynamics import CR3BPDynamics
         from e2m2e.algorithm.solver.differential_correction import DifferentialCorrection
 
-        system = CR3BP_System(
+        system = CR3BPSystem(
             mu=Datum.DE421.mu, primary="Earth", secondary="Moon"
         )._with_default_scales()
-        dynamics = CR3BP_Dynamics(system)
+        dynamics = CR3BPDynamics(system)
         dc = DifferentialCorrection(dynamics)
 
         dc.configure(halo_fixed_z0(z0=0.1, libration_point=1))

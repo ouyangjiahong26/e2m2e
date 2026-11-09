@@ -10,14 +10,14 @@ from __future__ import annotations
 
 import pytest
 
-from e2m2e.algorithm.family import Cr3bpOrbitError, design_halo
+from e2m2e.algorithm.family import CR3BPOrbitError, design_halo
 
 pytestmark = pytest.mark.orchestration
 
 
 def test_l1_beyond_limit_message_distinguishes_bound_from_fold() -> None:
     """超界报错同时给出安全上界与折叠点两个数值，并指向 NRHO 设计路径。"""
-    with pytest.raises(Cr3bpOrbitError) as exc_info:
+    with pytest.raises(CR3BPOrbitError) as exc_info:
         design_halo(1, 40000.0)
     message = str(exc_info.value)
     assert "26908" in message

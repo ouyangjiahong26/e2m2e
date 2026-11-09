@@ -60,11 +60,11 @@ class TestTransferCreation:
 
 @pytest.fixture(scope="module")
 def dynamics():
-    from e2m2e.algorithm.dynamics import CR3BP_Dynamics, CR3BP_System
+    from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
     from e2m2e.data.constants import Datum
 
-    system = CR3BP_System(mu=Datum.DE421.mu, primary="earth", secondary="moon")
-    dyn = CR3BP_Dynamics(system=system)
+    system = CR3BPSystem(mu=Datum.DE421.mu, primary="earth", secondary="moon")
+    dyn = CR3BPDynamics(system=system)
     dyn.integrator = "DOP853"
     # 筛选级容差（ADR 0037 决策 3）：搜索/优化链路在 1e-9 下秒级完成
     dyn.rtol = 1e-9
@@ -93,12 +93,12 @@ def dro_orbit(dynamics):
 @pytest.fixture(scope="module")
 def ro_orbit(dynamics):
     """RO 到达轨道：研究级容差下由 ``design_resonant_orbit`` 生成 3:1 共振轨道。"""
-    from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+    from e2m2e.algorithm.dynamics import CR3BPDynamics
     from e2m2e.algorithm.family import design_resonant_orbit
 
     # 精确成员的闭合守卫为 1e-6；本模块的筛选级容差在 3:1 长弧上
     # 的积分误差约为 5e-6，不能用于构造 RO。搜索阶段仍使用 dynamics。
-    design_dynamics = CR3BP_Dynamics(system=dynamics.system)
+    design_dynamics = CR3BPDynamics(system=dynamics.system)
     return design_resonant_orbit(3, 1, dynamics=design_dynamics)
 
 

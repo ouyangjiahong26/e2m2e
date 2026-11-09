@@ -1,4 +1,4 @@
-"""Earth-Moon EPPR 系内的时空动力学（``EPPR_Dynamics``）。
+"""Earth-Moon EPPR 系内的时空动力学（``EPPRDynamics``）。
 
 状态与 CR3BP 同为无量纲：位置以瞬时地月距离 d(t) 为单位（地球在 (−μ,0,0)、月球
 在 (1−μ,0,0)），时间以 t_c 为单位。运动方程把两主星引力与旋转-脉动系全部惯性项
@@ -19,7 +19,7 @@
 （d≡lstar、ω≡1/t_c、脉冲项为零）时精确退化为 CR3BP。
 
 时变系统无 Jacobi 积分、无可解析变分矩阵：``compute_jacobi_constant`` 与
-``with_stm=True`` 均抛 ``NotImplementedError``（``BCR4BP_Dynamics`` 先例）。
+``with_stm=True`` 均抛 ``NotImplementedError``（``BCR4BPDynamics`` 先例）。
 传播走 ``Dynamics`` 基类 scipy 路径，不接 Rust 后端。
 """
 
@@ -35,7 +35,7 @@ from .dynamics import Dynamics
 from .eppr_system import EPPRSystem
 
 
-class EPPR_Dynamics(Dynamics):
+class EPPRDynamics(Dynamics):
     """EPPR 系内的时空运动方程（无量纲时间 τ）。
 
     Attributes:
@@ -114,10 +114,10 @@ class EPPR_Dynamics(Dynamics):
         raise NotImplementedError("EPPR 是时变系统，无 Jacobi 积分")
 
     def __str__(self):
-        return f"EPPR_Dynamics(system={self.system}, integrator='{self.integrator}')"
+        return f"EPPRDynamics(system={self.system}, integrator='{self.integrator}')"
 
     def __repr__(self):
         return (
-            f"EPPR_Dynamics(system={self.system}, integrator='{self.integrator}', "
+            f"EPPRDynamics(system={self.system}, integrator='{self.integrator}', "
             f"rtol={self.rtol}, atol={self.atol}, max_step={self.max_step})"
         )

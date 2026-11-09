@@ -14,7 +14,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family.orbits.dro import _correct_dro
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.algorithm.proximity import (
@@ -54,7 +54,7 @@ _DRO_X0 = 0.79188556619742
 @pytest.fixture(scope="module")
 def torus_family_raw() -> tuple:
     """标准 DRO 种子与四成员环面族，模块级只读缓存。"""
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     orbit = _correct_dro(dynamics, _DRO_X0, None)
     seed = construct_invariant_torus(orbit, _SEED_AMPLITUDE, n_points=17, dynamics=dynamics)
     family = continue_invariant_torus(seed, orbit, max_members=4, dynamics=dynamics)

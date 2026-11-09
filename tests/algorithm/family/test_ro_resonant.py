@@ -12,7 +12,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family import (
     design_resonant_orbit,
     design_resonant_orbit_family,
@@ -31,7 +31,7 @@ _RO_31_ANCHOR_AMPLITUDE_KM = 180113.0
 _RO_32_ANCHOR_AMPLITUDE_KM = 294506.0
 
 
-def _amplitude_km(dynamics: CR3BP_Dynamics, orbit) -> float:
+def _amplitude_km(dynamics: CR3BPDynamics, orbit) -> float:
     """距地心距离 min/max 均值（km），与设计入口同一测量函数。"""
     d_min, d_max = _earth_distance_minmax(dynamics, orbit)
     return 0.5 * (d_min + d_max) * dynamics.system.characteristic_length
@@ -43,7 +43,7 @@ def _winding_revolutions(orbit) -> float:
     return float((theta[-1] - theta[0]) / (2.0 * np.pi))
 
 
-def _member_winding(dynamics: CR3BP_Dynamics, orbit) -> float:
+def _member_winding(dynamics: CR3BPDynamics, orbit) -> float:
     """族成员只有单点状态：传播一个周期后测量会合系净卷绕。"""
     assert orbit.period is not None
     period = float(orbit.period)
@@ -56,7 +56,7 @@ def _member_winding(dynamics: CR3BP_Dynamics, orbit) -> float:
 @pytest.mark.parametrize(("p", "q", "direction"), sorted(RO_SUPPORTED_RESONANCES))
 def test_design_resonant_orbit_exact_resonance_member(p: int, q: int, direction: str) -> None:
     """精确成员：周期 T=2πq、卷绕按方向、闭合与 Kepler 量级达标。"""
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     orbit = design_resonant_orbit(p, q, direction=direction, dynamics=dynamics)
     expected_period = 2.0 * np.pi * q
     assert orbit.period is not None
@@ -100,7 +100,7 @@ def test_design_resonant_orbit_amplitude_target_walks_family() -> None:
     选 3:2 族（x0–vy0 映射平缓，行走区实测稳定）；3:1/4:1 的陡峭区
     行走由割线逐点重建种子承担，此处只需证明行走机制本身。
     """
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     target_km = _RO_32_ANCHOR_AMPLITUDE_KM - 700.0
     orbit = design_resonant_orbit(3, 2, amplitude_km=target_km, tol_km=100.0, dynamics=dynamics)
     assert orbit.closure_error is not None and orbit.closure_error < 1e-6
@@ -115,7 +115,7 @@ def test_design_resonant_orbit_amplitude_target_walks_family() -> None:
 
 def test_design_resonant_orbit_default_returns_exact_member() -> None:
     """不指定振幅时返回 3:1 精确成员。"""
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     orbit = design_resonant_orbit(3, 1, dynamics=dynamics)
     assert orbit.period is not None
     assert abs(orbit.period - 2.0 * np.pi) / (2.0 * np.pi) < 1e-9
@@ -164,7 +164,7 @@ def test_design_resonant_orbit_family_continuation_chain() -> None:
 
 def test_design_resonant_orbit_family_outer_and_retrograde_windows() -> None:
     """外共振 1:2 与逆行 2:1 的族生成：窗口、周期与实测卷绕方向。"""
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     outer = design_resonant_orbit_family(1, 2, 610000.0, 620000.0, n_orbits=3, dynamics=dynamics)
     assert outer.status is ConvergenceState.CONVERGED, outer.message
     outer_members = list(outer.family.orbits)
@@ -209,7 +209,7 @@ def test_design_resonant_orbit_amplitude_walk_on_new_branches(
     p: int, q: int, direction: str, target_km: float, expected_winding: float
 ) -> None:
     """外共振与逆行成员走 Python 单轨振幅行走：命中振幅且保持卷绕。"""
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     orbit = design_resonant_orbit(
         p,
         q,
@@ -227,7 +227,7 @@ def test_design_resonant_orbit_amplitude_walk_on_new_branches(
 
 def test_design_resonant_orbit_amplitude_walk_retries_probe_on_branch_hop() -> None:
     """2:1 族试探步跳到异方向支时减半步长重试，仍返回同方向成员。"""
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     seed = design_resonant_orbit(2, 1, dynamics=dynamics)
     anchor = _amplitude_km(dynamics, seed)
     orbit = design_resonant_orbit(2, 1, amplitude_km=anchor - 5.0, tol_km=1.0, dynamics=dynamics)
@@ -240,7 +240,7 @@ def test_cr3bp_shape_dispatch_forwards_resonance_direction() -> None:
     """design_orbit 的 CR3BP 形状分派把 direction 传给 design_resonant_orbit。"""
     from e2m2e.algorithm.design.design_orbit import _cr3bp_orbit_for
 
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     params = {"resonance_p": 2, "resonance_q": 1}
     prograde = _cr3bp_orbit_for("resonant_orbit", params, dynamics)
     retrograde = _cr3bp_orbit_for(

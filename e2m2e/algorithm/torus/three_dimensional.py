@@ -55,7 +55,7 @@ from e2m2e.exceptions import E2M2EError
 from e2m2e.status import ConvergenceState, FailureCause, ResultStatus
 
 if TYPE_CHECKING:
-    from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+    from e2m2e.algorithm.dynamics import CR3BPDynamics
     from e2m2e.data.types.orbit import Orbit
 
 __all__ = [
@@ -219,7 +219,7 @@ class _Problem3D:
     frames: tuple[_CenterFrame, _CenterFrame]
     flow: np.ndarray
     tolerance: float
-    dynamics: CR3BP_Dynamics
+    dynamics: CR3BPDynamics
     continuation: _Continuation3D | None = None
 
 
@@ -295,7 +295,7 @@ def _center_frames(matrix: np.ndarray, flow: np.ndarray) -> tuple[_CenterFrame, 
 
 
 def _strobe_images_3d(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     states: np.ndarray,
     tau: float,
     *,
@@ -679,7 +679,7 @@ def _linear_surface(
     return state0[None, None, :] + scales[0] * term1[:, None, :] + scales[1] * term2[None, :, :]
 
 
-def _period_days(period: float, dynamics: CR3BP_Dynamics) -> float | None:
+def _period_days(period: float, dynamics: CR3BPDynamics) -> float | None:
     """TU 周期换算物理时间（天），系统未定尺度时返回 None。"""
     characteristic_time = getattr(dynamics.system, "characteristic_time", None)
     if characteristic_time is None or not math.isfinite(period):
@@ -841,7 +841,7 @@ def construct_invariant_torus_3d(
     amplitudes: tuple[float, float],
     *,
     n_points: tuple[int, int] = (9, 9),
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     tolerance: float = 1e-9,
     max_iterations: int = 50,
 ) -> InvariantTorus3D:
@@ -872,7 +872,7 @@ def construct_invariant_torus_3d(
         TorusError: 周期未设、振幅非正、网格点数不合等确定性输入错误。
             种子中心对数量不为二时以状态三元组拒绝，不抛错。
     """
-    from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+    from e2m2e.algorithm.dynamics import CR3BPDynamics
     from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 
     if orbit.period is None or float(orbit.period) <= 0.0:
@@ -882,7 +882,7 @@ def construct_invariant_torus_3d(
     if max_iterations < 1:
         raise TorusError(f"max_iterations 须为正，当前 {max_iterations}")
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
 
     state0 = np.asarray(orbit.states[0], dtype=float).copy()
     strobe_period = float(orbit.period)
@@ -985,7 +985,7 @@ def continue_invariant_torus_3d(
     orbit: Orbit,
     *,
     direction: tuple[float, float],
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     tolerance: float = 1e-9,
     max_iterations: int = 50,
     initial_step: float = 1e-3,
@@ -1018,7 +1018,7 @@ def continue_invariant_torus_3d(
         TorusError: 种子未收敛、周期不一致、方向为零、步长或成员数配置
             不合等确定性输入错误。
     """
-    from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+    from e2m2e.algorithm.dynamics import CR3BPDynamics
     from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 
     if seed.status is not ConvergenceState.CONVERGED:
@@ -1048,7 +1048,7 @@ def continue_invariant_torus_3d(
     if max_iterations < 1:
         raise TorusError(f"max_iterations 须为正，当前 {max_iterations}")
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
 
     state0 = np.asarray(orbit.states[0], dtype=float).copy()
     n1, n2 = seed.surface_states.shape[0], seed.surface_states.shape[1]
@@ -1182,7 +1182,7 @@ def invariance_residual_3d(
     surface_states: np.ndarray,
     rotation_numbers: tuple[float, float],
     strobe_period: float,
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
 ) -> float:
     """不变性残差：频闪像与旋转后曲面的逐格点偏离（格点最大范数）。
 
@@ -1213,7 +1213,7 @@ def conjugacy_residual_3d(
     surface_states: np.ndarray,
     rotation_numbers: tuple[float, float],
     strobe_period: float,
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
 ) -> float:
     """共轭性残差：各格点频闪像的落点相位推进与两个旋转数的最大偏离。
 
@@ -1254,7 +1254,7 @@ def conjugacy_residual_3d(
 def torus3d_long_time_distance(
     surface_states: np.ndarray,
     strobe_period: float,
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     *,
     n_periods: int = 40,
     sample_index: tuple[int, int] = (0, 0),

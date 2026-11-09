@@ -12,7 +12,7 @@ import numpy as np
 
 from ...data.types.orbit import Orbit, OrbitFamily
 from ...integrators import planar_full_period_pal_py
-from ..dynamics import CR3BP_Dynamics
+from ..dynamics import CR3BPDynamics
 from ..results import ContinuationResult
 
 _VALID_FAMILY_TYPES = {"short_period_orbit", "long_period_orbit"}
@@ -20,7 +20,7 @@ _VALID_DIRECTIONS = {"increase-x0", "decrease-x0"}
 
 
 def generate_planar_periodic_family(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     seed_orbit: Orbit,
     *,
     family_type: str,

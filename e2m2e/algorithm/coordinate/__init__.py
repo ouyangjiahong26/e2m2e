@@ -127,14 +127,14 @@ def spacetime_convert(
     ):
         from ...data.kernels.manager import SPICEManager
         from ..design.design_orbit import load_design_kernels
-        from ..dynamics.cr3bp_system import CR3BP_System
+        from ..dynamics.cr3bp_system import CR3BPSystem
 
         conv: Any
         spice = SPICEManager()
         load_design_kernels(spice, kwargs.get("kernel_dir"))
 
         MU_EM = 1.21506683e-2
-        cr3bp_system = CR3BP_System(
+        cr3bp_system = CR3BPSystem(
             mu=MU_EM, primary="Earth", secondary="Moon"
         )._with_default_scales()
         if transform_type in ("synodic_to_j2000", "j2000_to_synodic"):

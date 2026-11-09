@@ -1,7 +1,7 @@
 //! CR3BP 单段微分修正数值内核。
 //!
 //! Python 侧保留对称性策略、问题构造和 Orbit 编排；本模块负责 STM 传播后的
-//! 残差、雅可比、Newton 修正以及收敛状态机。传播与 `CR3BP_Dynamics` 共用
+//! 残差、雅可比、Newton 修正以及收敛状态机。传播与 `CR3BPDynamics` 共用
 //! `e2m2e-forces::cr3bp::propagate_cr3bp_stm`，保证两条 Rust 路径使用同一数值内核。
 
 use e2m2e_forces::cr3bp::{cr3bp_eom, propagate_cr3bp_stm};

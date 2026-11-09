@@ -425,13 +425,30 @@ def test_fft_components_roundtrip(l1_context, tmp_path):
 # ---------------------------------------------------------------------------
 
 
+def test_load_accepts_legacy_system_class_name(l1_context, tmp_path):
+    """改名前保存的 .npz 仍可加载：旧 system 类名按别名迁移。"""
+    from e2m2e.algorithm.dynamics import CR3BPSystem
+
+    result = _make_normal_form_result(l1_context)
+    path = tmp_path / "legacy_system_name.npz"
+    result.save(path)
+
+    with np.load(path, allow_pickle=False) as saved:
+        payload = {key: saved[key] for key in saved.files}
+    payload["_ctx_system"] = np.frombuffer(b"CR3BP_System", dtype=np.uint8)
+    np.savez(path, **payload)
+
+    loaded = NormalFormResult.load(path)
+    assert isinstance(loaded.context.system, CR3BPSystem)
+
+
 def test_load_rejects_old_format_without_status_fields(l1_context, tmp_path):
     """旧 NPZ 缺少状态三元组时必须要求重新计算。"""
     path = tmp_path / "legacy.npz"
     np.savez(
         path,
         _fmt_version=np.array(1),
-        _ctx_system=np.frombuffer(b"CR3BP_System", dtype=np.uint8),
+        _ctx_system=np.frombuffer(b"CR3BPSystem", dtype=np.uint8),
     )
 
     with pytest.raises(ValueError, match="旧格式"):

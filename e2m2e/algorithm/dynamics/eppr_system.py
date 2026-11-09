@@ -1,6 +1,6 @@
 """EPPR（星历脉动旋转）系统：CR3BP 无量纲槽位 + 星历驱动帧量。
 
-``EPPRSystem`` 与 ``EPPR_Dynamics`` 构成 ADR 0027 模型阶梯的一对新槽位：状态与
+``EPPRSystem`` 与 ``EPPRDynamics`` 构成 ADR 0027 模型阶梯的一对新槽位：状态与
 CR3BP 同为无量纲（时间单位 t_c、长度单位 lstar、总质量 1），但坐标系为真实星历
 驱动的 EPPR（x̂ 地球→月球、ẑ 瞬时轨道角动量、长度尺度 = 瞬时地月距离 d(t)）。
 主星固定在 EPPR 无量纲 (−μ,0,0) 与 (1−μ,0,0)，帧量由 ``EPPRFrameModel`` 从同一
@@ -15,7 +15,7 @@ from __future__ import annotations
 from ...data.constants import Datum
 from ...data.templates.enums import ReferenceFrame, UnitSystem
 from ..coordinate.eppr_frame import EPPRFrameModel
-from .cr3bp_system import CR3BP_System
+from .cr3bp_system import CR3BPSystem
 from .system import System
 
 
@@ -35,7 +35,7 @@ class EPPRSystem(System):
 
     def __init__(
         self,
-        cr3bp_system: CR3BP_System,
+        cr3bp_system: CR3BPSystem,
         spice=None,
         et0: float = 0.0,
         *,

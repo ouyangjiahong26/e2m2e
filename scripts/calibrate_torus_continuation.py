@@ -43,7 +43,7 @@ import time
 
 import numpy as np
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family.orbits.dro import _correct_dro
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.algorithm.torus import (
@@ -80,7 +80,7 @@ def _member_q(member) -> np.ndarray:
 
 
 def _attempt(n_points: int) -> bool:
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     standard = _correct_dro(dynamics, _STANDARD_SEED_X0, None)
     print(f"[n={n_points}] 标准种子 DRO period={float(standard.period):.6f} TU")
 

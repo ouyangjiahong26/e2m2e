@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.family import axial_initial_guess as mod
 from e2m2e.algorithm.family.axial_initial_guess import (
     clear_axial_bifurcation_cache,
@@ -30,7 +30,7 @@ def _clean_cache():
 
 @pytest.fixture
 def dynamics():
-    return CR3BP_Dynamics(CR3BP_System(mu=_MU, primary="Earth", secondary="Moon"))
+    return CR3BPDynamics(CR3BPSystem(mu=_MU, primary="Earth", secondary="Moon"))
 
 
 @pytest.fixture

@@ -27,8 +27,8 @@ import sys
 
 import numpy as np
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
-from e2m2e.algorithm.family.orbits.walk import Cr3bpOrbitError, earth_moon_system
+from e2m2e.algorithm.dynamics import CR3BPDynamics
+from e2m2e.algorithm.family.orbits.walk import CR3BPOrbitError, earth_moon_system
 from e2m2e.algorithm.family.resonant_branch import (
     BRANCH_NULL_GAP_TOLERANCE,
     HaloMergeScan,
@@ -137,7 +137,7 @@ def _print_branch(result: ContinuationResult, direction: str) -> None:
 
 
 def main() -> int:
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     scan = locate_halo_multiplier_merges(dynamics)
     _print_scan(scan)
     _print_trace(scan)
@@ -156,7 +156,7 @@ def main() -> int:
                 family_type="butterfly",
                 spatial=True,
             )
-        except Cr3bpOrbitError as error:
+        except CR3BPOrbitError as error:
             print(f"分岔支方向 {direction} 起链失败：{error}")
             failures += 1
             continue

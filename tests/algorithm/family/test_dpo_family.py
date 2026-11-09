@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family import design_direct_prograde_orbit, design_direct_prograde_orbit_family
 from e2m2e.algorithm.family.orbits.walk import _moon_distance_minmax, earth_moon_system
 from e2m2e.status import ConvergenceState
@@ -13,7 +13,7 @@ from e2m2e.status import ConvergenceState
 pytestmark = pytest.mark.orchestration
 
 
-def _amplitude_km(dynamics: CR3BP_Dynamics, orbit) -> float:
+def _amplitude_km(dynamics: CR3BPDynamics, orbit) -> float:
     lu = dynamics.system.characteristic_length
     assert lu is not None
     d_min, d_max = _moon_distance_minmax(dynamics, orbit)
@@ -21,7 +21,7 @@ def _amplitude_km(dynamics: CR3BP_Dynamics, orbit) -> float:
 
 
 def test_dpo_family_members_are_prograde_in_window() -> None:
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     result = design_direct_prograde_orbit_family(9000.0, 11000.0, n_orbits=3, dynamics=dynamics)
 
     assert result.status is ConvergenceState.CONVERGED
@@ -48,7 +48,7 @@ def test_dpo_family_members_are_prograde_in_window() -> None:
 
 
 def test_dpo_family_members_match_design_direct_prograde_orbit() -> None:
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
     result = design_direct_prograde_orbit_family(9500.0, 10500.0, n_orbits=2, dynamics=dynamics)
     assert result.status is ConvergenceState.CONVERGED
 

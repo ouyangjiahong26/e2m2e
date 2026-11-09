@@ -8,7 +8,7 @@
 //!
 //! - [`porkchop_grid_serial`] / [`porkchop_grid_parallel`]：内置终端
 //!   （[`TerminalSpec`]）规格直接传入，终端传播在 Rust 内逐点进行——
-//!   语义逐行对照 `CR3BP_Dynamics.propagate_orbit_state_at_time`
+//!   语义逐行对照 `CR3BPDynamics.propagate_orbit_state_at_time`
 //!   （周期取模 + 首点重积分，直接调纯 Rust [`propagate_cr3bp`]，
 //!   不绕道持 GIL 的 `propagate_cr3bp_py`）。
 //! - [`porkchop_grid_states_serial`] / [`porkchop_grid_states_parallel`]：

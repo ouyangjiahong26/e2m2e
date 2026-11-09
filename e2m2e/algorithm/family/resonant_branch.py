@@ -46,7 +46,7 @@ from ...data.templates.seed import _HALO_SEED_Z0
 from ...data.types.orbit import Orbit, OrbitFamily
 from ...integrators import planar_full_period_pal_py, spatial_full_period_pal_py
 from ...status import ConvergenceState, FailureCause, ResultStatus
-from ..dynamics import CR3BP_Dynamics
+from ..dynamics import CR3BPDynamics
 from ..results import ContinuationResult
 from ..solver.continuation import Continuation
 from ..solver.differential_correction import DifferentialCorrection
@@ -54,7 +54,7 @@ from ..stability import summarize_spectrum
 from .halo_family import halo_pseudo_arclength_continuation
 from .orbits.dro import _correct_dro
 from .orbits.halo import _correct_halo, _correct_halo_x0
-from .orbits.walk import Cr3bpOrbitError, earth_moon_system
+from .orbits.walk import CR3BPOrbitError, earth_moon_system
 
 #: 共振乘子偏差门限：n 次幂乘子与 1 的差距超过此值时，平凡成员处的分支
 #: 振幅过小且牛顿盆退化加剧，起链按不可行拒绝（标定脚本可复核）。
@@ -88,7 +88,7 @@ class ResonancePoint:
     revolutions: int
 
 
-def monodromy(dynamics: CR3BP_Dynamics, state: np.ndarray, period: float) -> np.ndarray:
+def monodromy(dynamics: CR3BPDynamics, state: np.ndarray, period: float) -> np.ndarray:
     """传播一个周期，返回 6×6 单值矩阵。"""
     out = dynamics.propagate(
         np.asarray(state, dtype=float),
@@ -123,7 +123,7 @@ def _resonant_pair(planar_block: np.ndarray, target_deg: float) -> complex:
         if best is None or distance < best[0]:
             best = (distance, value)
     if best is None:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"平面块未找到辐角贴近 {target_deg:.1f} 度的单位圆乘子对，无法定位共振"
         )
     return complex(best[1])
@@ -136,12 +136,12 @@ def _resonant_eigenvector(matrix: np.ndarray, target: complex) -> np.ndarray:
     vector = eigenvectors[:, index]
     norm = float(np.linalg.norm(vector))
     if norm < 1e-12:
-        raise Cr3bpOrbitError("共振特征向量为零，起链方向退化")
+        raise CR3BPOrbitError("共振特征向量为零，起链方向退化")
     return vector / norm
 
 
 def locate_dro_revolution_resonance(
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     *,
     revolutions: int = 5,
     dx0: float = 0.01,
@@ -155,11 +155,11 @@ def locate_dro_revolution_resonance(
     共振特征向量，供起链使用。
 
     Raises:
-        Cr3bpOrbitError: 走完 ``max_members`` 仍未命中目标辐角，或修正
+        CR3BPOrbitError: 走完 ``max_members`` 仍未命中目标辐角，或修正
             失败。
     """
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     if revolutions < 2:
         raise ValueError(f"revolutions 必须大于 1，当前为 {revolutions}")
     target_deg = 360.0 / revolutions
@@ -192,7 +192,7 @@ def locate_dro_revolution_resonance(
         prev_x0 = x0
         x0 += dx0
     if bracket is None:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"沿 DRO 族走 {max_members} 个成员（x0 步长 {dx0}）未扫到辐角 "
             f"{target_deg:.1f} 度，共振点不在该参数区间内"
         )
@@ -231,7 +231,7 @@ def locate_dro_revolution_resonance(
     )
 
 
-def per_revolution_closure(dynamics: CR3BP_Dynamics, orbit: Orbit, revolutions: int) -> float:
+def per_revolution_closure(dynamics: CR3BPDynamics, orbit: Orbit, revolutions: int) -> float:
     """成员在不足 n 圈处闭合强度的度量：单圈末端状态与初态的最大偏差。
 
     分岔支成员是真正的 n 圈闭合轨道（单圈末端不回到初态）；平凡族成员
@@ -249,7 +249,7 @@ def per_revolution_closure(dynamics: CR3BP_Dynamics, orbit: Orbit, revolutions: 
 
 
 def _branch_nontriviality(
-    dynamics: CR3BP_Dynamics, member: Orbit, resonance: ResonancePoint
+    dynamics: CR3BPDynamics, member: Orbit, resonance: ResonancePoint
 ) -> float:
     """分支成员离开平凡族的程度。
 
@@ -285,7 +285,7 @@ def deflect_resonance_seed(
 
 
 def _refine_branch_seed(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     resonance: ResonancePoint,
     state: np.ndarray,
     closure_period: float,
@@ -313,7 +313,7 @@ def generate_resonant_branch_family(
     n_orbits: int,
     step_size: float,
     initial_direction: str,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     family_type: str = "dro",
     spatial: bool = False,
 ) -> ContinuationResult:
@@ -331,9 +331,9 @@ def generate_resonant_branch_family(
         部分族；软失败保留已收敛成员。
     """
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     if resonance.multiplier_gap > CRITICAL_MULTIPLIER_TOLERANCE:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"共振乘子 n 次幂与 1 的偏差 {resonance.multiplier_gap:.3e} 超过门限 "
             f"{CRITICAL_MULTIPLIER_TOLERANCE}，该平凡成员处起链不可行"
         )
@@ -367,7 +367,7 @@ def generate_resonant_branch_family(
                 if best is None or single > best[0]:
                     best = (single, state)
     if best is None:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             "起链失败：共振平面 deflection 的全部组合在 n 圈闭合精化后仍落回"
             "平凡族（单圈末端回到初态），分岔支未被命中"
         )
@@ -646,7 +646,7 @@ def _merge_pair(pairs: tuple[MultiplierPair, ...], kind: MergeKind) -> Multiplie
 
 
 def _pair_spectrum(
-    dynamics: CR3BP_Dynamics, orbit: Orbit, tangent: np.ndarray
+    dynamics: CR3BPDynamics, orbit: Orbit, tangent: np.ndarray
 ) -> tuple[MultiplierPair, ...]:
     assert orbit.period is not None
     state = np.asarray(orbit.states[0], dtype=float)
@@ -655,7 +655,7 @@ def _pair_spectrum(
     return classify_multiplier_pairs(matrix, flow, tangent)
 
 
-def _tight_halo(dynamics: CR3BP_Dynamics, orbit: Orbit, guess: Orbit | None) -> tuple[Orbit, bool]:
+def _tight_halo(dynamics: CR3BPDynamics, orbit: Orbit, guess: Orbit | None) -> tuple[Orbit, bool]:
     """用固定 x0 微分修正在同一 x0 处把成员收紧到闭合 1e-13 量级。
 
     原始 PAL 成员的闭合只到 1e-7 量级，平凡对的数值分裂可达 1e-3，
@@ -665,7 +665,7 @@ def _tight_halo(dynamics: CR3BP_Dynamics, orbit: Orbit, guess: Orbit | None) -> 
     x0 = float(orbit.states[0, 0])
     try:
         return _correct_halo_x0(dynamics, x0, 2, guess if guess is not None else orbit), True
-    except Cr3bpOrbitError:
+    except CR3BPOrbitError:
         return orbit, False
 
 
@@ -738,12 +738,12 @@ def _pair_eigenvector(pair: MultiplierPair, target: float) -> np.ndarray:
         anti = vector
     length = float(np.linalg.norm(anti))
     if length < 1e-12:
-        raise Cr3bpOrbitError("临界特征向量为零，无法构造合并事件")
+        raise CR3BPOrbitError("临界特征向量为零，无法构造合并事件")
     return anti / length
 
 
 def _build_merge(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     orbit: Orbit,
     pair: MultiplierPair,
     kind: MergeKind,
@@ -807,7 +807,7 @@ def _tracked_pair(pairs: tuple[MultiplierPair, ...], expected_nu: float) -> Mult
 
 
 def _refine_merge(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     low_orbit: Orbit,
     high_orbit: Orbit,
     tangent: np.ndarray,
@@ -847,7 +847,7 @@ def _refine_merge(
             candidate_x0 = low_x0 + fraction * width
             try:
                 candidate = _correct_halo_x0(dynamics, candidate_x0, 2, guess)
-            except Cr3bpOrbitError:
+            except CR3BPOrbitError:
                 continue
             midpoint = (candidate_x0, candidate)
             break
@@ -903,7 +903,7 @@ def _is_startable(event: MultiplierMerge) -> bool:
 
 
 def locate_halo_multiplier_merges(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     *,
     seed_orbit: Orbit | None = None,
     max_members: int = _DEFAULT_MAX_MEMBERS,
@@ -1138,7 +1138,7 @@ def locate_halo_multiplier_merges(
     )
 
 
-def _prepare_halo_seed(dynamics: CR3BP_Dynamics, seed_orbit: Orbit | None) -> Orbit:
+def _prepare_halo_seed(dynamics: CR3BPDynamics, seed_orbit: Orbit | None) -> Orbit:
     """复制并补全 Halo 种子（PAL 需要 libration_point、halo_class 与振幅参数）。"""
     if seed_orbit is None:
         orbit = _correct_halo(dynamics, -_HALO_SEED_Z0, 2, None)

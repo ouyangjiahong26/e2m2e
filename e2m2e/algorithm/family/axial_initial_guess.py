@@ -29,7 +29,7 @@ import numpy.typing as npt
 
 from ...data.types.orbit import Orbit
 from ...integrators import collinear_center_modes_py
-from ..dynamics import CR3BP_Dynamics
+from ..dynamics import CR3BPDynamics
 from ..solver.differential_correction import DifferentialCorrection
 from .strategies import symmetric_2d_fixed_t, symmetric_2d_fixed_x0
 
@@ -52,7 +52,7 @@ def clear_axial_bifurcation_cache() -> None:
 
 
 def _correct_lyapunov_fixed_x0(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     x0: float,
     guess: Orbit | None,
     *,
@@ -88,7 +88,7 @@ def _correct_lyapunov_fixed_x0(
 
 
 def _correct_lyapunov_fixed_t(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     t_half: float,
     guess: Orbit,
 ) -> Orbit | None:
@@ -107,7 +107,7 @@ def _correct_lyapunov_fixed_t(
     return corrector.iterate_correction(initial_guess=seed, verbose=False).orbit
 
 
-def _vertical_trace(dynamics: CR3BP_Dynamics, orbit: Orbit) -> float:
+def _vertical_trace(dynamics: CR3BPDynamics, orbit: Orbit) -> float:
     """计算 monodromy 的 z-vz 块半迹 vt = 0.5*(M[2,2] + M[5,5])。"""
     assert orbit.period is not None
     M = dynamics.compute_state_transition_matrix(orbit.states[0], orbit.period)
@@ -115,7 +115,7 @@ def _vertical_trace(dynamics: CR3BP_Dynamics, orbit: Orbit) -> float:
 
 
 def _find_axial_bifurcation_seed(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     libration_point: int,
 ) -> tuple[npt.NDArray[np.floating], float]:
     """Axial 分岔种子，按 (mu, 平动点) 备忘。
@@ -134,7 +134,7 @@ def _find_axial_bifurcation_seed(
 
 
 def _scan_axial_bifurcation_seed(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     libration_point: int,
 ) -> tuple[npt.NDArray[np.floating], float]:
     """沿 planar Lyapunov 族扫描垂直临界轨道，返回 Axial 分岔种子。
@@ -275,7 +275,7 @@ def _scan_axial_bifurcation_seed(
 
 
 def compute_axial_initial_guess(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     collinear_point: int,
     vz0: float,
 ) -> tuple[npt.NDArray[np.floating], float]:

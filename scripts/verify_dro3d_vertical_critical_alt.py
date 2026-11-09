@@ -44,7 +44,7 @@ from typing import NamedTuple
 
 import numpy as np
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.family.orbits.dro import _correct_dro
 from e2m2e.algorithm.family.orbits.walk import _moon_distance_minmax, _walk_family
 from e2m2e.data.constants import Datum
@@ -99,20 +99,20 @@ def _period(orbit: Orbit) -> float:
     return float(orbit.period)
 
 
-def _char_length(dynamics: CR3BP_Dynamics) -> float:
+def _char_length(dynamics: CR3BPDynamics) -> float:
     """特征长度（DU 转 km，系统必有缩放）。"""
     length = dynamics.system.characteristic_length
     assert length is not None
     return float(length)
 
 
-def _moon_amplitude_km(dynamics: CR3BP_Dynamics, orbit: Orbit) -> float:
+def _moon_amplitude_km(dynamics: CR3BPDynamics, orbit: Orbit) -> float:
     """一个周期内距月心距离 min/max 均值（km），与 ``design_dro`` 同定义。"""
     minimum, maximum = _moon_distance_minmax(dynamics, orbit)
     return 0.5 * (minimum + maximum) * _char_length(dynamics)
 
 
-def _perilune(dynamics: CR3BP_Dynamics, orbit: Orbit) -> tuple[float, float]:
+def _perilune(dynamics: CR3BPDynamics, orbit: Orbit) -> tuple[float, float]:
     """一个周期内距月心最近点的旋转系 x 坐标与月心距（均为 DU）。
 
     最近点从修正器返回的整周期轨迹上取，近月点 x 为该点的 x 坐标，不受修正器
@@ -125,12 +125,12 @@ def _perilune(dynamics: CR3BP_Dynamics, orbit: Orbit) -> tuple[float, float]:
     return float(states[index, 0]), float(distance[index])
 
 
-def _perilune_x(dynamics: CR3BP_Dynamics, orbit: Orbit) -> float:
+def _perilune_x(dynamics: CR3BPDynamics, orbit: Orbit) -> float:
     """延拓变量：近月点 x（DU）。"""
     return _perilune(dynamics, orbit)[0]
 
 
-def _corrector(dynamics: CR3BP_Dynamics) -> Callable[[float, Orbit | None], Orbit]:
+def _corrector(dynamics: CR3BPDynamics) -> Callable[[float, Orbit | None], Orbit]:
     """把 ``_correct_dro`` 包成 ``_walk_family`` 需要的 ``(参数, 初猜)`` 形状。"""
 
     def correct_at(x0: float, guess: Orbit | None) -> Orbit:
@@ -139,7 +139,7 @@ def _corrector(dynamics: CR3BP_Dynamics) -> Callable[[float, Orbit | None], Orbi
     return correct_at
 
 
-def _monodromy(dynamics: CR3BP_Dynamics, orbit: Orbit) -> np.ndarray:
+def _monodromy(dynamics: CR3BPDynamics, orbit: Orbit) -> np.ndarray:
     """成员的单圈单值矩阵。"""
     return np.asarray(
         dynamics.compute_state_transition_matrix(orbit.states[0], _period(orbit)), dtype=float
@@ -219,7 +219,7 @@ class _SideResult(NamedTuple):
     reached_edge: bool
 
 
-def _member(dynamics: CR3BP_Dynamics, orbit: Orbit) -> _Member:
+def _member(dynamics: CR3BPDynamics, orbit: Orbit) -> _Member:
     """由轨道算出成员记录，谱结构不合规时抛 ``ValueError``。"""
     values, coupling, mismatch = _vertical_eigenvalues(_monodromy(dynamics, orbit))
     if coupling > _COUPLING_TOL:
@@ -245,7 +245,7 @@ def _member(dynamics: CR3BP_Dynamics, orbit: Orbit) -> _Member:
 
 
 def _walk_side(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     seed_orbit: Orbit,
     step: float,
     count: int,
@@ -353,7 +353,7 @@ def _is_jump(lower: _Member, upper: _Member) -> bool:
 
 
 def _refine_crossing(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     stable: _Member,
     unstable: _Member,
 ) -> tuple[_Member, float, bool]:
@@ -464,8 +464,8 @@ def _scan_case(
     trace: bool,
 ) -> tuple[int, bool]:
     """扫描一个质量参数，返回 (穿越计数, 扫描是否干净)。"""
-    system = CR3BP_System(mu=mu, primary="Earth", secondary="Moon")._with_default_scales()
-    dynamics = CR3BP_Dynamics(system)
+    system = CR3BPSystem(mu=mu, primary="Earth", secondary="Moon")._with_default_scales()
+    dynamics = CR3BPDynamics(system)
     x_moon = 1.0 - mu
     print(
         f"\n# ===== μ = {mu!r}（{description}）、DU = {_char_length(dynamics):.1f} km、"

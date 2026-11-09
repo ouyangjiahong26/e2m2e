@@ -687,7 +687,7 @@ def main(argv: list[str] | None = None) -> int:
         qiao_param = qiao_param[:: args.stride] if qiao_param is not None else None
         qiao_actions = {name: value[:: args.stride] for name, value in qiao_actions.items()}
 
-    from e2m2e.algorithm.dynamics import CR3BP_System
+    from e2m2e.algorithm.dynamics import CR3BPSystem
     from e2m2e.algorithm.normal_form import NormalFormContext, NormalFormPipeline
     from e2m2e.algorithm.normal_form.constants import MU
 
@@ -715,7 +715,7 @@ def main(argv: list[str] | None = None) -> int:
 
     mu = float(args.mu) if args.mu is not None else MU
     try:
-        system = CR3BP_System(mu=mu, primary="Earth", secondary="Moon")._with_default_scales()
+        system = CR3BPSystem(mu=mu, primary="Earth", secondary="Moon")._with_default_scales()
         context = NormalFormContext(
             system=system,
             libration_point=args.libration_point,

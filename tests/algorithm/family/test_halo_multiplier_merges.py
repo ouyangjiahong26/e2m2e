@@ -8,8 +8,8 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
-from e2m2e.algorithm.family.orbits.walk import Cr3bpOrbitError, earth_moon_system
+from e2m2e.algorithm.dynamics import CR3BPDynamics
+from e2m2e.algorithm.family.orbits.walk import CR3BPOrbitError, earth_moon_system
 from e2m2e.algorithm.family.resonant_branch import (
     BRANCH_NULL_GAP_TOLERANCE,
     CRITICAL_MULTIPLIER_TOLERANCE,
@@ -190,7 +190,7 @@ def test_transverse_direction_rejects_flow_coalescence() -> None:
 
 
 @pytest.mark.orchestration
-def test_null_gap_reaches_zero_at_planar_limit(dynamics: CR3BP_Dynamics) -> None:
+def test_null_gap_reaches_zero_at_planar_limit(dynamics: CR3BPDynamics) -> None:
     """平面极限处 λ = 1 的零空间真到二维，判据在真实族上可达。
 
     小振幅 Halo 成员由平面 Lyapunov 族在面外乘子过 +1 处分岔而来，第二维
@@ -231,14 +231,14 @@ def test_resonance_from_merge_maps_starting_point() -> None:
 
 @pytest.mark.theory
 def test_tight_halo_reports_failure(
-    monkeypatch: pytest.MonkeyPatch, dynamics: CR3BP_Dynamics
+    monkeypatch: pytest.MonkeyPatch, dynamics: CR3BPDynamics
 ) -> None:
     """收紧失败时返回原成员并标记 False，端点不会被记成已达到精化容差。"""
     orbit = Orbit(states=np.zeros((1, 6)), times=np.zeros(1), system=dynamics.system)
     orbit.period = 2.4
 
     def fail(*args: object, **kwargs: object) -> None:
-        raise Cr3bpOrbitError("固定 x0 修正未收敛")
+        raise CR3BPOrbitError("固定 x0 修正未收敛")
 
     monkeypatch.setattr("e2m2e.algorithm.family.resonant_branch._correct_halo_x0", fail)
     tightened_orbit, tightened = _tight_halo(dynamics, orbit, None)
@@ -248,7 +248,7 @@ def test_tight_halo_reports_failure(
 
 
 @pytest.mark.theory
-def test_seed_with_non_l2_libration_point_is_rejected(dynamics: CR3BP_Dynamics) -> None:
+def test_seed_with_non_l2_libration_point_is_rejected(dynamics: CR3BPDynamics) -> None:
     """调用方给 L1 族成员时显式拒绝，不静默按 L2 南族标注。"""
     seed = Orbit(states=np.zeros((1, 6)), times=np.zeros(1), system=dynamics.system)
     seed.period = 2.4
@@ -278,12 +278,12 @@ def test_classifier_separates_trivial_pair_by_projection() -> None:
 
 
 @pytest.fixture(scope="module")
-def dynamics() -> CR3BP_Dynamics:
-    return CR3BP_Dynamics(earth_moon_system())
+def dynamics() -> CR3BPDynamics:
+    return CR3BPDynamics(earth_moon_system())
 
 
 @pytest.fixture(scope="module")
-def scan(dynamics: CR3BP_Dynamics):
+def scan(dynamics: CR3BPDynamics):
     return locate_halo_multiplier_merges(dynamics, max_members=142)
 
 
@@ -324,7 +324,7 @@ def test_scan_reports_plus_one_merge_without_transverse_direction(scan) -> None:
 
 
 @pytest.mark.orchestration
-def test_scan_without_crossing_reports_interval_and_gap(dynamics: CR3BP_Dynamics) -> None:
+def test_scan_without_crossing_reports_interval_and_gap(dynamics: CR3BPDynamics) -> None:
     """成员数不足时如实报告扫描区间与最小乘子偏差，不抛异常。"""
     scan = locate_halo_multiplier_merges(dynamics, max_members=2)
     assert scan.status is ConvergenceState.INFEASIBLE
@@ -338,7 +338,7 @@ def test_scan_without_crossing_reports_interval_and_gap(dynamics: CR3BP_Dynamics
 
 @pytest.mark.orchestration
 def test_scan_reports_walk_without_pairs(
-    monkeypatch: pytest.MonkeyPatch, dynamics: CR3BP_Dynamics
+    monkeypatch: pytest.MonkeyPatch, dynamics: CR3BPDynamics
 ) -> None:
     """PAL 只返回种子成员时如实报告行走中断，不因零族切向抛异常。"""
 

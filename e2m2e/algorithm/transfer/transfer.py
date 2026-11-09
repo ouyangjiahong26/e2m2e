@@ -9,7 +9,7 @@ from __future__ import annotations
 import numpy as np
 
 from ...data.types.orbit import Orbit
-from ..dynamics import CR3BP_Dynamics
+from ..dynamics import CR3BPDynamics
 from . import transfer_optimization
 from .config import TransferConfig, TransferOptimizationResult
 from .propulsion import ImpulsivePropulsion
@@ -32,7 +32,7 @@ class Transfer:
 
     def __init__(
         self,
-        dynamics: CR3BP_Dynamics,
+        dynamics: CR3BPDynamics,
         propulsion: ImpulsivePropulsion | None = None,
     ):
         """初始化转移优化器

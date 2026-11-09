@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family import design_nrho
 from e2m2e.data.templates import MOON_RADIUS_KM
 
@@ -26,7 +26,7 @@ def test_design_nrho_9_2_magnitude_north() -> None:
     assert orbit.period is not None and orbit.period > 0.0
 
     system = orbit.system
-    dynamics = CR3BP_Dynamics(system)
+    dynamics = CR3BPDynamics(system)
     lu = system.characteristic_length
     assert lu is not None
     result = dynamics.propagate(

@@ -10,7 +10,7 @@ import copy
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family.halo_initial_guess import _compute_gamma
 from e2m2e.algorithm.family.strategies import symmetric_2d_fixed_x0
 from e2m2e.algorithm.manifold import InvariantManifold, ManifoldKind, PoincareSection
@@ -35,10 +35,10 @@ def _make_l1_lyapunov_orbit() -> Orbit:
 
     初猜来自 L1 处线性化中心模态特征向量，再由微分修正闭合为精确周期轨道。
     """
-    from e2m2e.algorithm.dynamics import CR3BP_System
+    from e2m2e.algorithm.dynamics import CR3BPSystem
 
-    system = CR3BP_System(mu=MU, primary="earth", secondary="moon")
-    dynamics = CR3BP_Dynamics(system)
+    system = CR3BPSystem(mu=MU, primary="earth", secondary="moon")
+    dynamics = CR3BPDynamics(system)
 
     gamma = _compute_gamma(MU, 1)
     x_l1 = 1 - MU - gamma

@@ -19,12 +19,12 @@ from ....data.templates import (
     ro_supported_text,
 )
 from ....data.types.orbit import Orbit
-from ...dynamics import CR3BP_Dynamics
+from ...dynamics import CR3BPDynamics
 from ...results import FamilyGenerationResult
 from ...solver.differential_correction import DifferentialCorrection
 from ..strategies import symmetric_2d_fixed_t, symmetric_2d_fixed_x0
 from .walk import (
-    Cr3bpOrbitError,
+    CR3BPOrbitError,
     _correct_or_raise,
     _earth_distance_minmax,
     _generate_rust_family,
@@ -63,7 +63,7 @@ def _require_ro_winding(p: int, q: int, orbit: Orbit, retrograde: bool) -> None:
     target = _ro_winding_target(p, q, retrograde)
     winding = _ro_winding(orbit)
     if abs(winding - target) > 0.01:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"{_ro_label(p, q, retrograde)} 跳到异方向支："
             f"卷绕数 {winding:+.4f} 不等于目标 {target:+d}"
         )
@@ -80,7 +80,7 @@ def _ro_shape_gate_applies(p: int, q: int, retrograde: bool) -> bool:
 
 
 def _ro_eccentric_seed(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     p: int,
     q: int,
     e: float,
@@ -117,7 +117,7 @@ def _ro_eccentric_seed(
 
 
 def _guard_ro_branch(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     p: int,
     q: int,
     orbit: Orbit,
@@ -136,12 +136,12 @@ def _guard_ro_branch(
     d_min, d_max = _earth_distance_minmax(dynamics, orbit, n_points=n_points)
     amplitude = 0.5 * (d_min + d_max)
     if abs(amplitude - a_kepler) / a_kepler > 0.1:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"{_ro_label(p, q, retrograde)} 跳到错误振幅支："
             f"均值={amplitude:.6f} DU、a={a_kepler:.6f} DU"
         )
     if _ro_shape_gate_applies(p, q, retrograde) and d_max / d_min < 1.2:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"{_ro_label(p, q, retrograde)} 跳到近圆伪支：r_max/r_min={d_max / d_min:.3f} < 1.2"
         )
     _require_ro_winding(p, q, orbit, retrograde)
@@ -149,7 +149,7 @@ def _guard_ro_branch(
 
 
 def _validate_ro_exact(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     p: int,
     q: int,
     orbit: Orbit,
@@ -157,7 +157,7 @@ def _validate_ro_exact(
 ) -> Orbit:
     """最终验收：闭合契约 + 统一伪支守卫。"""
     if orbit.closure_error is None or orbit.closure_error >= 1e-6:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"{_ro_label(p, q, retrograde)} 精确成员闭合误差超限：{orbit.closure_error}"
         )
     # 割线钉定的最终闭合容差为 1e-9·T，可能略宽于 Orbit 构造器的
@@ -168,7 +168,7 @@ def _validate_ro_exact(
     return _guard_ro_branch(dynamics, p, q, orbit, a_kepler, retrograde=retrograde, n_points=4000)
 
 
-def _ro_fast_21_seed(dynamics: CR3BP_Dynamics, period: float, a_kepler: float) -> Orbit:
+def _ro_fast_21_seed(dynamics: CR3BPDynamics, period: float, a_kepler: float) -> Orbit:
     """构造 2:1 数值折返点附近的局部偏心种子。
 
     2:1 偏心族从 e=0.5 近心点种子沿固定 x0 行走会在折返点附近
@@ -190,16 +190,16 @@ def _ro_fast_21_seed(dynamics: CR3BP_Dynamics, period: float, a_kepler: float) -
             candidate.period = period
             try:
                 orbit = _correct_ro(dynamics, float(candidate_state[0]), candidate)
-            except Cr3bpOrbitError:
+            except CR3BPOrbitError:
                 continue
             try:
                 return _guard_ro_branch(dynamics, 2, 1, orbit, a_kepler)
-            except Cr3bpOrbitError:
+            except CR3BPOrbitError:
                 continue
-    raise Cr3bpOrbitError(f"{_ro_label(2, 1, False)} 局部偏心种子未找到正确振幅支")
+    raise CR3BPOrbitError(f"{_ro_label(2, 1, False)} 局部偏心种子未找到正确振幅支")
 
 
-def _ro_fast_32_seed(dynamics: CR3BP_Dynamics, period: float, a_kepler: float) -> Orbit:
+def _ro_fast_32_seed(dynamics: CR3BPDynamics, period: float, a_kepler: float) -> Orbit:
     """构造 3:2 近心点上族的局部启动成员。"""
     state, _, _ = _ro_eccentric_seed(dynamics, 3, 2, 0.46, "peri")
     seed = Orbit(states=state.reshape(1, -1), times=np.array([0.0]), system=dynamics.system)
@@ -208,7 +208,7 @@ def _ro_fast_32_seed(dynamics: CR3BP_Dynamics, period: float, a_kepler: float) -
     return _guard_ro_branch(dynamics, 3, 2, orbit, a_kepler)
 
 
-def _ro_fast_43_seed(dynamics: CR3BP_Dynamics, period: float, a_kepler: float) -> Orbit:
+def _ro_fast_43_seed(dynamics: CR3BPDynamics, period: float, a_kepler: float) -> Orbit:
     """构造 4:3 远心点上族的局部启动成员。"""
     state, _, _ = _ro_eccentric_seed(dynamics, 4, 3, 0.76, "apo")
     state[4] = -1.125
@@ -225,7 +225,7 @@ _RO_PLAIN_SEED_E: dict[tuple[int, int], float] = {(3, 1): 0.93, (4, 1): 0.26}
 
 
 def _ro_branch_entry(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     p: int,
     q: int,
     period: float,
@@ -251,7 +251,7 @@ def _ro_branch_entry(
 
 
 def _ro_correct_trial(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     p: int,
     q: int,
     x_try: float,
@@ -271,7 +271,7 @@ def _ro_correct_trial(
     a_kepler = ((1.0 - mu) * (q / p) ** 2) ** (1.0 / 3.0)
     eccentricity = 1.0 - (x_try + mu) / a_kepler
     if not 0.0 <= eccentricity < 1.0:
-        raise Cr3bpOrbitError(f"{_ro_label(p, q, False)} 试探点超出偏心种子域：x={x_try:.6f}")
+        raise CR3BPOrbitError(f"{_ro_label(p, q, False)} 试探点超出偏心种子域：x={x_try:.6f}")
     state, _, _ = _ro_eccentric_seed(dynamics, p, q, eccentricity, "peri")
     fresh = Orbit(states=state.reshape(1, -1), times=np.array([0.0]), system=dynamics.system)
     fresh.period = 2.0 * np.pi * q
@@ -279,7 +279,7 @@ def _ro_correct_trial(
 
 
 def _ro_pin_period_secant(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     p: int,
     q: int,
     seed: Orbit,
@@ -325,7 +325,7 @@ def _ro_pin_period_secant(
             right, x_right = candidate, x_try
         else:
             left, x_left = candidate, x_try
-    raise Cr3bpOrbitError(f"{_ro_label(p, q, False)} 割线周期钉定未命中目标")
+    raise CR3BPOrbitError(f"{_ro_label(p, q, False)} 割线周期钉定未命中目标")
 
 
 #: 固定半周期入口的种子配置 (偏心率, apsis)，按支持集三元组登记。
@@ -338,7 +338,7 @@ _RO_FIXED_PERIOD_SEED: dict[tuple[int, int, str], tuple[float, str]] = {
 
 
 def _ro_fixed_period_seed(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     p: int,
     q: int,
     eccentricity: float,
@@ -364,7 +364,7 @@ def _ro_fixed_period_seed(
     return _validate_ro_exact(dynamics, p, q, orbit, retrograde)
 
 
-def _correct_ro_exact(dynamics: CR3BP_Dynamics, p: int, q: int, retrograde: bool) -> Orbit:
+def _correct_ro_exact(dynamics: CR3BPDynamics, p: int, q: int, retrograde: bool) -> Orbit:
     """修正恒星 p:q 共振的精确成员。
 
     闭合条件为 q 个恒星月内绕地 |p| 圈：会合系周期 ``T = 2πq``，净
@@ -387,7 +387,7 @@ def _correct_ro_exact(dynamics: CR3BP_Dynamics, p: int, q: int, retrograde: bool
     return _validate_ro_exact(dynamics, p, q, orbit, retrograde)
 
 
-def _correct_ro(dynamics: CR3BP_Dynamics, x0: float, guess: Orbit) -> Orbit:
+def _correct_ro(dynamics: CR3BPDynamics, x0: float, guess: Orbit) -> Orbit:
     """在 +x 轴穿越点 ``x0`` 处修正 resonant_orbit 族成员（固定 x0，自由 vy0 与半周期）。
 
     族行走沿共振族离开精确通约点时周期随之漂移；伪解判定对照初猜
@@ -408,7 +408,7 @@ def _correct_ro(dynamics: CR3BP_Dynamics, x0: float, guess: Orbit) -> Orbit:
     orbit = _correct_or_raise(corrector, seed, f"resonant_orbit(x0={x0:.6f})")
     assert orbit.period is not None
     if abs(orbit.period - period) > 0.2 * period:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"resonant_orbit(x0={x0:.6f}) 修正跳到异周期伪解"
             f"（T={orbit.period:.3f}，初猜 {period:.3f}）"
         )
@@ -421,7 +421,7 @@ def design_resonant_orbit(
     amplitude_km: float | None = None,
     *,
     direction: str = "prograde",
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     tol_km: float = 20.0,
 ) -> Orbit:
     """生成 p:q 恒星共振轨道（resonant_orbit）：绕地质心的平面周期轨道。
@@ -453,7 +453,7 @@ def design_resonant_orbit(
             "（p:q = 卫星:月球惯性圈数比）"
         )
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     seed = _correct_ro_exact(dynamics, p, q, retrograde)
     if amplitude_km is None:
         return seed
@@ -492,7 +492,7 @@ def design_resonant_orbit_family(
     *,
     direction: str = "prograde",
     n_orbits: int = 50,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> FamilyGenerationResult:
     """生成恒星 p:q resonant_orbit 共振族中振幅落入请求范围的成员。
 

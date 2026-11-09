@@ -12,7 +12,7 @@ from ...data.templates.seed import MOON_RADIUS_KM
 from ...data.types.orbit import Orbit, OrbitFamily
 from ...integrators import generate_cr3bp_family_py, generate_cr3bp_family_windows_py
 from ...status import ConvergenceState, FailureCause
-from ..dynamics import CR3BP_Dynamics
+from ..dynamics import CR3BPDynamics
 from ..results import FamilyGenerationResult
 
 #: 记录族名改用完整词后，Rust 族生成入口仍按旧的短键分派。这里保持
@@ -30,7 +30,7 @@ def generate_rust_family(
     family_type: str,
     libration_point: int,
     n_orbits: int,
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     **parameters: Any,
 ) -> FamilyGenerationResult:
     """单次调用 Rust 生成轨道族，并重包为领域对象。"""
@@ -57,7 +57,7 @@ def generate_rust_family_windows(
     libration_point: int,
     n_orbits: int,
     jacobi_windows: Sequence[Sequence[float]],
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     **parameters: Any,
 ) -> list[FamilyGenerationResult]:
     """按 Jacobi 能量窗口单次调用 Rust 批量生成轨道族（trace 只走一次）。
@@ -69,7 +69,7 @@ def generate_rust_family_windows(
     if dynamics is None:
         from .orbits.walk import earth_moon_system
 
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     characteristic_length = dynamics.system.characteristic_length
     if characteristic_length is None:
         raise ValueError("CR3BP system 尚未设置特征长度")
@@ -96,7 +96,7 @@ def _wrap_outcome(
     family_type: str,
     libration_point: int,
     raw: dict[str, Any],
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     parameters: dict[str, Any],
 ) -> FamilyGenerationResult:
     """Rust 单条族生成结果 dict → 领域对象。"""

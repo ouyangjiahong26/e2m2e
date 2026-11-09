@@ -1,6 +1,6 @@
 """双圆限制性四体问题（BCR4BP）系统模块。
 
-包含 ``BCR4BPSystem`` 类：在 ``CR3BP_System`` （地月会合旋转系）之上叠加
+包含 ``BCR4BPSystem`` 类：在 ``CR3BPSystem`` （地月会合旋转系）之上叠加
 太阳质点摄动。双圆近似下，地月绕公共质心作圆周运动（CR3BP 假设），太阳
 也在会合系中绕质心作共面圆周运动，其位置是时间 t 的解析函数，无需星历。
 
@@ -17,10 +17,10 @@ import numpy.typing as npt
 from ...data.constants import AU_KM as _AU_KM
 from ...data.constants import Datum
 from ...data.constants.bodies import EMB, SUN
-from .cr3bp_system import CR3BP_System
+from .cr3bp_system import CR3BPSystem
 
 
-class BCR4BPSystem(CR3BP_System):
+class BCR4BPSystem(CR3BPSystem):
     """Bicircular Restricted Four-Body Problem system.
 
     双圆限制性四体问题（Bicircular Restricted Four-Body Problem）系统。
@@ -39,7 +39,7 @@ class BCR4BPSystem(CR3BP_System):
         sun_angular_rate: 太阳在会合系中的角速度 ω_s（无量纲，负值表示逆行）
         sun_phase0: t = 0 时刻的太阳相位角 θ0（弧度）
 
-    其余属性（mu、特征尺度、平动点等）继承自 ``CR3BP_System``。
+    其余属性（mu、特征尺度、平动点等）继承自 ``CR3BPSystem``。
     注意：BCR4BP 无 Jacobi 积分，``compute_libration_points`` 给出的是
     对应 CR3BP 的平动点，仅作参考位置使用。
     """
@@ -115,7 +115,7 @@ class BCR4BPSystem(CR3BP_System):
     ) -> BCR4BPSystem:
         """构造标准地月 BCR4BP 系统（含默认特征尺度）
 
-        特征尺度与 ``CR3BP_System._with_default_scales`` 的地月分支一致
+        特征尺度与 ``CR3BPSystem._with_default_scales`` 的地月分支一致
         （DU = 384405 km，周期 27.32 天），太阳参数取 DE440 / 日地平均
         距离推导的无量纲值。地月 μ 默认使用 DE421 基准。
 
@@ -151,7 +151,7 @@ class BCR4BPSystem(CR3BP_System):
         """设置特征尺度，并按特征时间推导默认太阳角速度
 
         若构造时未显式给出 ``sun_angular_rate``，则按太阳公转周期
-        （儒略年，``CR3BP_System.YEAR``）推导：
+        （儒略年，``CR3BPSystem.YEAR``）推导：
 
             n_s = 2π·t* / P_year = P_em / P_year,   ω_s = n_s - 1
 

@@ -20,7 +20,7 @@ from e2m2e.integrators import pal_f_df_tangent_py, pal_newton_step_py, require_r
 
 from ...data.types.orbit import Orbit, OrbitFamily
 from ...status import ConvergenceState, FailureCause
-from ..dynamics import CR3BP_Dynamics
+from ..dynamics import CR3BPDynamics
 from ..results import ContinuationResult
 from .differential_correction import CorrectionConfig, DifferentialCorrection
 
@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 def compute_F_and_dF_symmetric_xz_plane(
     X: np.ndarray,
     SV0: np.ndarray,
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
 ) -> tuple[np.ndarray, np.ndarray]:
     """计算XZ平面对称轨道的约束向量和雅可比矩阵
 
@@ -45,7 +45,7 @@ def compute_F_and_dF_symmetric_xz_plane(
     Args:
         X: 自由变量向量 [rx, rz, vy, tf2]
         SV0: 初始状态向量 [x, y, z, vx, vy, vz]
-        dynamics: CR3BP_Dynamics实例，提供运动方程和雅可比矩阵
+        dynamics: CR3BPDynamics实例，提供运动方程和雅可比矩阵
 
     Returns:
         F: 约束向量 [vx, vz, ry]
@@ -127,7 +127,7 @@ def _pal_newton_step_python(
     ds: float,
     tol: float,
     iter_max: int,
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
 ) -> dict:
     """PAL 牛顿迭代（Python/numpy 参照路径）。
 
@@ -227,7 +227,7 @@ class Continuation:
             step: 初始延拓步长（默认 0.01）
         """
         self.correction = corrector
-        self.dynamics: CR3BP_Dynamics = corrector.dynamics  # type: ignore[assignment]
+        self.dynamics: CR3BPDynamics = corrector.dynamics  # type: ignore[assignment]
 
         self.continuation_parameter: str | None = None
         if corrector.fixed_parameters:

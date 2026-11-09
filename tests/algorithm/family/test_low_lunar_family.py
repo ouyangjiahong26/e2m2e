@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family import design_low_lunar_family
 from e2m2e.algorithm.family.orbits.walk import _moon_distance_minmax, earth_moon_system
 from e2m2e.algorithm.orbit_taxonomy import LOW_MOON_RHO_MAX_DU, classify_orbit
@@ -20,18 +20,18 @@ pytestmark = pytest.mark.orchestration
 
 
 @pytest.fixture(scope="module")
-def dynamics() -> CR3BP_Dynamics:
-    return CR3BP_Dynamics(earth_moon_system())
+def dynamics() -> CR3BPDynamics:
+    return CR3BPDynamics(earth_moon_system())
 
 
-def _amplitude_km(dynamics: CR3BP_Dynamics, orbit) -> float:
+def _amplitude_km(dynamics: CR3BPDynamics, orbit) -> float:
     lu = dynamics.system.characteristic_length
     assert lu is not None
     d_min, d_max = _moon_distance_minmax(dynamics, orbit)
     return 0.5 * (d_min + d_max) * lu
 
 
-def _rho_max(dynamics: CR3BP_Dynamics, orbit) -> float:
+def _rho_max(dynamics: CR3BPDynamics, orbit) -> float:
     _, rho_max = _moon_distance_minmax(dynamics, orbit)
     return rho_max
 

@@ -31,10 +31,10 @@ from .triangular import (
     design_triangular,
 )
 from .vertical import design_vertical, design_vertical_family
-from .walk import Cr3bpOrbitError, earth_moon_system
+from .walk import CR3BPOrbitError, earth_moon_system
 
 __all__ = [
-    "Cr3bpOrbitError",
+    "CR3BPOrbitError",
     "design_axial",
     "design_axial_family",
     "design_direct_prograde_orbit",

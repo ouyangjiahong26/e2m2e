@@ -20,7 +20,7 @@ from e2m2e.algorithm.torus.construction import (
 )
 
 if TYPE_CHECKING:
-    from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+    from e2m2e.algorithm.dynamics import CR3BPDynamics
 
 __all__ = [
     "conjugacy_residual",
@@ -61,7 +61,7 @@ def invariance_residual(
     curve_states: npt.ArrayLike,
     rotation_number: float,
     strobe_period: float,
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
 ) -> float:
     """不变性残差：频闪像与旋转后曲线的逐采样偏离（格点最大范数）。
 
@@ -86,7 +86,7 @@ def conjugacy_residual(
     curve_states: npt.ArrayLike,
     rotation_number: float,
     strobe_period: float,
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
 ) -> float:
     """共轭性残差：各采样点频闪像的落点相位推进与 ρ 的偏离（rad）。
 
@@ -117,7 +117,7 @@ def conjugacy_residual(
 def torus_long_time_distance(
     curve_states: npt.ArrayLike,
     strobe_period: float,
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     *,
     n_periods: int = 40,
     sample_index: int = 0,

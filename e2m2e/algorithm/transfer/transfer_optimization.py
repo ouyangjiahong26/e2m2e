@@ -25,7 +25,7 @@ from ...data.templates.enums import TransferType
 from ...data.types.orbit import Orbit
 from ...exceptions import PropagationFailure
 from ...status import ConvergenceState, FailureCause
-from ..dynamics import CR3BP_Dynamics, CR3BP_System
+from ..dynamics import CR3BPDynamics, CR3BPSystem
 from .config import TransferConfig, TransferOptimizationResult
 
 # 后端以模块级 re-export 形式暴露，保持 ``e2m2e.algorithm.transfer.transfer_optimization.coptpy``
@@ -70,8 +70,8 @@ class DROTRONLPOptimizer:
 
     def __init__(
         self,
-        system: CR3BP_System,
-        dynamics: CR3BP_Dynamics,
+        system: CR3BPSystem,
+        dynamics: CR3BPDynamics,
         *,
         departure_terminal: TerminalCondition | None = None,
         arrival_terminal: TerminalCondition | None = None,
@@ -162,8 +162,8 @@ class DROTRONLPOptimizer:
     @classmethod
     def from_orbits(
         cls,
-        system: CR3BP_System,
-        dynamics: CR3BP_Dynamics,
+        system: CR3BPSystem,
+        dynamics: CR3BPDynamics,
         departure_orbit: Orbit,
         arrival_orbit: Orbit,
         departure_state: np.ndarray | None = None,
@@ -631,8 +631,8 @@ class DROTRONLPOptimizer:
 
 
 def optimize_transfer(
-    system: CR3BP_System,
-    dynamics: CR3BP_Dynamics,
+    system: CR3BPSystem,
+    dynamics: CR3BPDynamics,
     departure_orbit: Orbit,
     arrival_orbit: Orbit,
     departure_state: np.ndarray,

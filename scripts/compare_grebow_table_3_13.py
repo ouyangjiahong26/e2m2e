@@ -59,7 +59,7 @@ TOLERANCE = 5e-3
 
 
 def main() -> int:
-    from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+    from e2m2e.algorithm.dynamics import CR3BPDynamics
     from e2m2e.algorithm.family.orbits.period_doubling import (
         BROUCKE_F_TOLERANCE,
         MULTIPLIER_GAP_TOLERANCE,
@@ -68,7 +68,7 @@ def main() -> int:
     )
     from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 
-    dyn = CR3BP_Dynamics(earth_moon_system())
+    dyn = CR3BPDynamics(earth_moon_system())
 
     # 分岔定位复核：三判据在同一成员上一致（数值进门限），两条定义分岔
     # 与参考值一致。1.109352298816 是 issue #821 记录的库内同基准复算值

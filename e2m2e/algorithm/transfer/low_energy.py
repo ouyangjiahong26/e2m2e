@@ -21,7 +21,7 @@ from typing import Any, Literal
 import numpy as np
 
 from ...data.types.orbit import Orbit
-from ..dynamics import CR3BP_Dynamics, CR3BP_System
+from ..dynamics import CR3BPDynamics, CR3BPSystem
 from ..manifold import InvariantManifold, ManifoldKind, ManifoldTube, PoincareSection
 from .config import TransferArc, TransferSolution
 from .terminal import OrbitTerminal, StateTerminal
@@ -183,7 +183,7 @@ def design_low_energy_transfer(
         logger.info("epoch 参数暂未使用：星历转换未接入（见模块 TODO）")
 
     system = target.system
-    if not isinstance(system, CR3BP_System) or not system.is_initialized:
+    if not isinstance(system, CR3BPSystem) or not system.is_initialized:
         raise ValueError("target 须关联已初始化特征尺度的 CR3BP system")
     if departure.orbit.period is None or target.period is None:
         raise ValueError("出发与目标轨道的 period 须已知")
@@ -191,7 +191,7 @@ def design_low_energy_transfer(
     assert system.characteristic_length is not None
     assert system.characteristic_time is not None
     assert system.characteristic_velocity is not None
-    dynamics = CR3BP_Dynamics(system)
+    dynamics = CR3BPDynamics(system)
     section = PoincareSection.periapsis(system.secondary_body, system)
     epsilon = _SEED_OFFSET_KM / system.characteristic_length
     t_span = 2.0 * max(float(departure.orbit.period), float(target.period))

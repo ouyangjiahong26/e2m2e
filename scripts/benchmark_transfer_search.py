@@ -37,7 +37,7 @@ from typing import Any
 
 import numpy as np
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.transfer import TransferSearch
 from e2m2e.data.types.orbit import Orbit
 
@@ -74,8 +74,8 @@ def _circular_orbit(xc: float, r: float, n: int, t_max: float = 6.28) -> Orbit:
 
 def _make_searcher(n_departure: int, n_alpha: int, max_transfer_time: float) -> TransferSearch:
     """构造配置好的 TransferSearch（与 test_rust_backend_via_search 同参数）。"""
-    system = CR3BP_System(mu=MU, primary="earth", secondary="moon")
-    dynamics = CR3BP_Dynamics(system)
+    system = CR3BPSystem(mu=MU, primary="earth", secondary="moon")
+    dynamics = CR3BPDynamics(system)
     dynamics.integrator = "DOP853"
     dynamics.rtol = dynamics.atol = 1e-9
     dynamics.max_step = 0.05

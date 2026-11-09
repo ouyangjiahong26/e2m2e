@@ -83,8 +83,8 @@ from ...data.templates import (
     earth_orbit_class,
 )
 from ...status import ConvergenceState, FailureCause, ResultStatus
-from ..dynamics import CR3BP_Dynamics
-from ..dynamics.cr3bp_system import CR3BP_System
+from ..dynamics import CR3BPDynamics
+from ..dynamics.cr3bp_system import CR3BPSystem
 from ..elements import cartesian_to_elements, secular_rate_deg_per_year
 
 __all__ = ["LOW_MOON_RHO_MAX_DU", "TaxonomyResult", "classify_orbit"]
@@ -212,15 +212,15 @@ class TaxonomyResult:
 
 
 @lru_cache(maxsize=4)
-def _default_dynamics(mu: float) -> CR3BP_Dynamics:
+def _default_dynamics(mu: float) -> CR3BPDynamics:
     """按 μ 缓存的默认地月 CR3BP 动力学（最小形态传播用）。"""
-    return CR3BP_Dynamics(CR3BP_System(mu=mu, primary="earth", secondary="moon"))
+    return CR3BPDynamics(CR3BPSystem(mu=mu, primary="earth", secondary="moon"))
 
 
 @lru_cache(maxsize=4)
 def _libration_points(mu: float) -> dict[int, np.ndarray]:
     """五平动点位置（解析求根并按 μ 缓存）。"""
-    system = CR3BP_System(mu=mu, primary="earth", secondary="moon")
+    system = CR3BPSystem(mu=mu, primary="earth", secondary="moon")
     points = system.compute_libration_points()
     return {int(point.name[1]): np.asarray(pos, dtype=float) for point, pos in points.items()}
 

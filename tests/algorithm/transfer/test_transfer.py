@@ -8,7 +8,7 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.transfer import Transfer, TransferConfig, TransferOptimizationResult
 from e2m2e.data.types.orbit import Orbit
 from e2m2e.status import ConvergenceState, FailureCause
@@ -25,13 +25,13 @@ def test_transfer_has_no_convert_nlp_result_method(dynamics):
 @pytest.fixture
 def earth_moon_system():
     """地月 CR3BP 系统 fixture。"""
-    return CR3BP_System(mu=0.012150585, primary="earth", secondary="moon")
+    return CR3BPSystem(mu=0.012150585, primary="earth", secondary="moon")
 
 
 @pytest.fixture
 def dynamics(earth_moon_system):
     """CR3BP 动力学 fixture。"""
-    return CR3BP_Dynamics(system=earth_moon_system)
+    return CR3BPDynamics(system=earth_moon_system)
 
 
 @pytest.fixture

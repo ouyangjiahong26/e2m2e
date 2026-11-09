@@ -6,7 +6,7 @@
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.transfer import TransferConfig, TransferOptimizationResult
 from e2m2e.algorithm.transfer.terminal import OrbitTerminal, StateTerminal
 from e2m2e.algorithm.transfer.transfer_optimization import (
@@ -27,12 +27,12 @@ pytestmark = pytest.mark.orchestration
 
 @pytest.fixture
 def earth_moon_system():
-    return CR3BP_System(mu=0.012150585, primary="earth", secondary="moon")
+    return CR3BPSystem(mu=0.012150585, primary="earth", secondary="moon")
 
 
 @pytest.fixture
 def dynamics(earth_moon_system):
-    return CR3BP_Dynamics(system=earth_moon_system)
+    return CR3BPDynamics(system=earth_moon_system)
 
 
 @pytest.fixture

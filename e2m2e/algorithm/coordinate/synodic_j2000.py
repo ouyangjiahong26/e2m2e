@@ -13,7 +13,7 @@ import numpy as np
 import numpy.typing as npt
 
 from ...data.constants import SECONDS_PER_DAY
-from ..dynamics.cr3bp_system import CR3BP_System
+from ..dynamics.cr3bp_system import CR3BPSystem
 from .coordinate_system import CoordinateSystem
 from .standard_axes import ICRSAxes
 from .standard_origins import CelestialBodyOrigin
@@ -25,7 +25,7 @@ _TU_SECONDS_DEFAULT = 4.34811305 * SECONDS_PER_DAY
 class SynodicJ2000System:
     """基于 ``CoordinateSystem`` 的 synodic ↔ J2000 转换器。"""
 
-    def __init__(self, cr3bp_system: CR3BP_System, spice) -> None:
+    def __init__(self, cr3bp_system: CR3BPSystem, spice) -> None:
         self.cr3bp_system = cr3bp_system
         self.spice = spice
         self.synodic_axes = SynodicAxes(spice)

@@ -35,7 +35,7 @@ from e2m2e.exceptions import E2M2EError
 from e2m2e.status import ConvergenceState, FailureCause, ResultStatus
 
 if TYPE_CHECKING:
-    from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+    from e2m2e.algorithm.dynamics import CR3BPDynamics
     from e2m2e.algorithm.family.resonant_branch import MultiplierPair
 
 __all__ = [
@@ -194,7 +194,7 @@ class _Problem:
     os_phases: np.ndarray
     interp: np.ndarray
     tolerance: float
-    dynamics: CR3BP_Dynamics
+    dynamics: CR3BPDynamics
     in_plane_gauge: _InPlaneGauge | None = None
     arc_length: _ArcLength | None = None
     resonance_modes: tuple[int, ...] = ()
@@ -397,7 +397,7 @@ def _wrap_angle(angle: float) -> float:
 
 
 def _strobe_images(
-    dynamics: CR3BP_Dynamics, curve: np.ndarray, tau: float, *, with_stm: bool
+    dynamics: CR3BPDynamics, curve: np.ndarray, tau: float, *, with_stm: bool
 ) -> tuple[np.ndarray, np.ndarray | None]:
     """把曲线各采样传播一个频闪周期，返回终点状态与（可选）单值矩阵。"""
     count = curve.shape[0]
@@ -792,7 +792,7 @@ def construct_invariant_torus(
     amplitude: float,
     *,
     n_points: int = 25,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     tolerance: float = 1e-9,
     max_iterations: int = 50,
     growth_direction: str = "normal",
@@ -834,7 +834,7 @@ def construct_invariant_torus(
             合等确定性输入错误。生长方向无其余中心对可用时以状态三元
             组拒绝（FAILED/INVALID_INPUT），不抛错。
     """
-    from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+    from e2m2e.algorithm.dynamics import CR3BPDynamics
     from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 
     if orbit.period is None or float(orbit.period) <= 0.0:
@@ -848,7 +848,7 @@ def construct_invariant_torus(
     if growth_direction not in ("normal", "in_plane"):
         raise TorusError(f"growth_direction 须为 normal 或 in_plane，当前 {growth_direction}")
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
 
     state0 = np.asarray(orbit.states[0], dtype=float).copy()
     seed_period = float(orbit.period)

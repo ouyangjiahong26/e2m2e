@@ -40,7 +40,7 @@ from .terminal import StateTerminal
 from .three_body_lambert import ThreeBodyLambert
 
 if TYPE_CHECKING:
-    from ..dynamics import CR3BP_Dynamics
+    from ..dynamics import CR3BPDynamics
 
 logger = logging.getLogger(__name__)
 
@@ -152,7 +152,7 @@ def _propagate_two_body(
 ) -> dict[str, np.ndarray]:
     """二体传播器（模块内部用）：主矢量检验与弧段采样的底座。
 
-    项目 Python 层无二体传播器（CR3BP_Dynamics 只含三体模型），此处用
+    项目 Python 层无二体传播器（CR3BPDynamics 只含三体模型），此处用
     scipy solve_ivp 实现最小版本；Lambert 封闭本身不需要它。
     """
     state0_arr = np.asarray(state0, dtype=float)
@@ -208,7 +208,7 @@ class MultiImpulseTransfer:
         term0: 出发终端（位置、速度、时刻固定）
         term1: 到达终端（位置、速度、时刻固定）
         mu: 二体中心天体 GM，km³/s²（二体封闭必填）
-        dynamics: CR3BP_Dynamics（三体封闭必填）
+        dynamics: CR3BPDynamics（三体封闭必填）
         closure: 默认弧段封闭方式
         legs: 当前方案的脉冲/弧段序列；初始为单弧，:meth:`optimize` 后刷新
     """
@@ -219,7 +219,7 @@ class MultiImpulseTransfer:
         term1: StateTerminal,
         *,
         mu: float | None = None,
-        dynamics: CR3BP_Dynamics | None = None,
+        dynamics: CR3BPDynamics | None = None,
     ) -> None:
         if mu is None and dynamics is None:
             raise ValueError("须指定二体 mu 或三体 dynamics 至少其一")

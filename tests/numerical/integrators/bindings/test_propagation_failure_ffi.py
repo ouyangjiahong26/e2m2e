@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import BCR4BPSystem, CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import BCR4BPSystem, CR3BPDynamics, CR3BPSystem
 from e2m2e.data.constants import Datum
 from e2m2e.exceptions import E2M2EError, PropagationFailure
 from e2m2e.integrators import propagate_bcr4bp_py, propagate_cr3bp_py, propagate_with_stm_py
@@ -73,8 +73,8 @@ def test_bcr4bp_rust_ffi_translates_step_collapse_to_propagation_failure():
 
 
 def test_public_cr3bp_propagation_does_not_hide_step_collapse_as_empty_states():
-    dynamics = CR3BP_Dynamics(
-        CR3BP_System(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")._with_default_scales()
+    dynamics = CR3BPDynamics(
+        CR3BPSystem(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")._with_default_scales()
     )
     with pytest.raises(PropagationFailure):
         dynamics.propagate(

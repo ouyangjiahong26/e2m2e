@@ -10,13 +10,13 @@ import numpy as np
 
 from ....data.templates.seed import _AXIAL_SEED_VZ0
 from ....data.types.orbit import Orbit
-from ...dynamics import CR3BP_Dynamics
+from ...dynamics import CR3BPDynamics
 from ...results import FamilyGenerationResult
 from ...solver.differential_correction import DifferentialCorrection
 from ..axial_initial_guess import compute_axial_initial_guess
 from ..strategies import axial_fixed_vz0
 from .walk import (
-    Cr3bpOrbitError,
+    CR3BPOrbitError,
     _correct_or_raise,
     _generate_rust_family,
     _walk_family,
@@ -26,7 +26,7 @@ from .walk import (
 
 
 def _correct_axial(
-    dynamics: CR3BP_Dynamics, vz0: float, libration_point: int, guess: Orbit | None
+    dynamics: CR3BPDynamics, vz0: float, libration_point: int, guess: Orbit | None
 ) -> Orbit:
     """在面外速度 ``vz0`` （带符号，无量纲）处修正 Axial 轨道（Type B）。
 
@@ -53,7 +53,7 @@ def _correct_axial(
     orbit = _correct_or_raise(corrector, seed, f"Axial(L{libration_point}, vz0={vz0:.6f})")
     assert orbit.period is not None
     if guess is not None and orbit.period > 1.2 * period:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"Axial(L{libration_point}, vz0={vz0:.6f}) 修正跳到长周期伪解"
             f"（T={orbit.period:.3f}，初猜 {period:.3f}）"
         )
@@ -64,7 +64,7 @@ def design_axial(
     collinear_point: int,
     amplitude_km: float,
     *,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> Orbit:
     """生成指定面外振幅的 Axial 周期轨道（Gómez Type B 分岔族）。
 
@@ -73,7 +73,7 @@ def design_axial(
     走，从 Lyapunov 分岔邻域的小振幅种子出发逼近目标。
     """
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     du = dynamics.system.characteristic_length
     assert du is not None
     z_target = abs(amplitude_km) / du
@@ -96,7 +96,7 @@ def design_axial_family(
     *,
     n_orbits: int = 50,
     continuation_direction: str = "increase-amplitude",
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> FamilyGenerationResult:
     """生成 Axial 族（Gómez Type B 分岔族）成员。
 

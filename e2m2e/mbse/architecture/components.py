@@ -19,7 +19,7 @@ class Component:
     对应 SysML BDD 中的一个块（Block），记录其接口契约和依赖。
 
     Attributes:
-        name: 组件名称（如 "CR3BP_Dynamics"）
+        name: 组件名称（如 "CR3BPDynamics"）
         module_path: 源代码模块路径（如 "e2m2e.algorithm.dynamics"）
         protocols: 预留字段（ADR 0001 后为空列表）
         dependencies: 该组件依赖的其他组件名称

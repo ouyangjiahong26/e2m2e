@@ -18,10 +18,10 @@ from scipy.integrate import solve_ivp
 from e2m2e.algorithm.coordinate import EPPRJ2000System
 from e2m2e.algorithm.coordinate.eppr_frame import EPPRFrameModel, EPPRFrameState
 from e2m2e.algorithm.dynamics import (
-    CR3BP_Dynamics,
+    CR3BPDynamics,
     EphemerisDynamics,
     EphemerisSystem,
-    EPPR_Dynamics,
+    EPPRDynamics,
     EPPRSystem,
 )
 from e2m2e.data.constants import SECONDS_PER_DAY, Datum
@@ -156,8 +156,8 @@ def test_circular_ephemeris_reduces_to_cr3bp(earth_moon_system):
     """圆形合成星历（d≡lstar、W=(0,0,1)、脉冲项全零）下 EPPR EOM ≡ CR3BP EOM。"""
     model = SyntheticEPPRFrameModel(mu=MU, distance=LSTAR, time_unit=TIME_UNIT)
     system = EPPRSystem(earth_moon_system, et0=0.0, frame_model=model)
-    eppr = EPPR_Dynamics(system)
-    cr3bp = CR3BP_Dynamics(earth_moon_system)
+    eppr = EPPRDynamics(system)
+    cr3bp = CR3BPDynamics(earth_moon_system)
     for state in _SAMPLE_STATES:
         for tau in (0.0, 0.7, 3.3):
             assert_allclose(
@@ -173,7 +173,7 @@ def test_elliptic_inertial_equivalence(earth_moon_system):
         mu=MU, distance=LSTAR, time_unit=TIME_UNIT, eccentricity=0.05, tilt_deg=20.0
     )
     system = EPPRSystem(earth_moon_system, et0=0.0, frame_model=model)
-    dynamics = EPPR_Dynamics(system)
+    dynamics = EPPRDynamics(system)
     dynamics.rtol = 1e-12
     dynamics.atol = 1e-12
     dynamics.max_step = 0.002
@@ -223,7 +223,7 @@ def test_jacobi_rejected(earth_moon_system):
     """时变系统：Jacobi 两条路径都必须显式拒绝。"""
     model = SyntheticEPPRFrameModel(mu=MU, distance=LSTAR, time_unit=TIME_UNIT)
     system = EPPRSystem(earth_moon_system, et0=0.0, frame_model=model)
-    dynamics = EPPR_Dynamics(system)
+    dynamics = EPPRDynamics(system)
     state = _SAMPLE_STATES[0]
     with pytest.raises(NotImplementedError):
         dynamics.compute_jacobi_constant(state)
@@ -246,7 +246,7 @@ class TestEPPREphemerisComparison:
 
     def test_inertial_reference_equivalence(self, spice_manager, earth_moon_system):
         system = self._system(spice_manager, earth_moon_system)
-        dynamics = EPPR_Dynamics(system)
+        dynamics = EPPRDynamics(system)
         dynamics.rtol = 1e-11
         dynamics.atol = 1e-11
         dynamics.max_step = 0.002
@@ -313,7 +313,7 @@ class TestEPPREphemerisComparison:
         ≈½·a_sun·T²（2.1 h ≈ 170 km）。精确等价由合成星历与惯性参照两条腿承担。
         """
         system = self._system(spice_manager, earth_moon_system)
-        dynamics = EPPR_Dynamics(system)
+        dynamics = EPPRDynamics(system)
         dynamics.rtol = 1e-11
         dynamics.atol = 1e-11
         dynamics.max_step = 0.002

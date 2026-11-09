@@ -11,13 +11,13 @@ import numpy as np
 
 from ....data.templates.seed import _HALO_SEED_Z0, MOON_RADIUS_KM
 from ....data.types.orbit import Orbit
-from ...dynamics import CR3BP_Dynamics
+from ...dynamics import CR3BPDynamics
 from ...results import FamilyGenerationResult
 from ...solver.differential_correction import DifferentialCorrection
 from ..halo_family import halo_pseudo_arclength_continuation
 from .halo import _correct_halo, _correct_halo_x0, _halo_seed_walk
 from .walk import (
-    Cr3bpOrbitError,
+    CR3BPOrbitError,
     _generate_rust_family,
     _moon_distance_minmax,
     _require_orbit,
@@ -68,7 +68,7 @@ def _pal_termination_reason(perilunes: list[float], max_orbits: int, target_du: 
 
 
 def _walk_pal_to_perilune(
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     libration_point: int,
     z_sign: float,
     target_du: float,
@@ -84,7 +84,7 @@ def _walk_pal_to_perilune(
     后方向来回翻转，实测分块重启在 z0≈∓0.13（近月距 ≈0.138 DU）处停滞，
     单次调用则可一路走到近月距 0.003 DU 以下。北/南半球都走 positive
     振幅增长支（``halo_class`` 决定目标方向 td），未达目标抛出的
-    ``Cr3bpOrbitError`` 区分族已到尽头、步进停滞与提前中断三种原因。
+    ``CR3BPOrbitError`` 区分族已到尽头、步进停滞与提前中断三种原因。
     """
     from ...solver.continuation import Continuation
 
@@ -127,7 +127,7 @@ def _walk_pal_to_perilune(
             )
         prev_orbit = orb
 
-    raise Cr3bpOrbitError(_pal_termination_reason(perilunes, max_orbits, target_du))
+    raise CR3BPOrbitError(_pal_termination_reason(perilunes, max_orbits, target_du))
 
 
 def design_nrho(
@@ -135,7 +135,7 @@ def design_nrho(
     north_south: int,
     perilune_height_km: float,
     *,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     tol_km: float = 10.0,
 ) -> Orbit:
     """生成指定近月点高度的 NRHO 周期轨道（Halo 族特选成员）。
@@ -147,7 +147,7 @@ def design_nrho(
     ``tol_km`` 内即停。
     """
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     du = dynamics.system.characteristic_length
     assert du is not None
     target_du = (perilune_height_km + MOON_RADIUS_KM) / du
@@ -199,7 +199,7 @@ def design_nrho_family(
     *,
     n_orbits: int = 50,
     continuation_direction: str = "toward-moon",
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> FamilyGenerationResult:
     """生成 NRHO 族：Halo 族折叠点后近月段中近月点高度达标的成员。
 

@@ -152,7 +152,7 @@ class _EphemerisSystemLike(Protocol):
 
 
 class DynamicsLike(Protocol):
-    """鸭子类型协议：描述 ``CR3BP_Dynamics`` / ``EphemerisDynamics`` 的公共接口。
+    """鸭子类型协议：描述 ``CR3BPDynamics`` / ``EphemerisDynamics`` 的公共接口。
 
     相对运动动力学模块通过此协议访问底层绝对动力学对象，不依赖具体类。
     """
@@ -188,7 +188,7 @@ class RelativeDynamics:
         δẋ = A(t) δx
 
     其中 A(t) 由 ``dynamics.compute_jacobian_A(t, state)`` 在目标状态处求值。
-    支持 CR3BP（`CR3BP_Dynamics`）和星历（`EphemerisDynamics`）两套动力学，
+    支持 CR3BP（`CR3BPDynamics`）和星历（`EphemerisDynamics`）两套动力学，
     鸭子类型适配：只要对象有 ``compute_jacobian_A(t, state)`` 和
     ``propagate(..., with_stm=True)`` 即可。
     """
@@ -276,7 +276,7 @@ class RelativeDynamics:
 
         相对 STM Φ_rel(t, t₀) 满足 δx(t) = Φ_rel(t, t₀) δx(t₀)。
         由于线性化在同一会合系下，Φ_rel = Φ_abs（绝对 STM）。
-        本方法复用 :meth:`CR3BP_Dynamics.propagate` 的 with_stm=True，
+        本方法复用 :meth:`CR3BPDynamics.propagate` 的 with_stm=True，
         在目标轨道上传播绝对 STM，即得相对 STM。
 
         Args:

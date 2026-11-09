@@ -13,7 +13,7 @@ import numpy.typing as npt
 
 if TYPE_CHECKING:
     from ...data.types.orbit import Orbit
-    from ..dynamics import CR3BP_Dynamics
+    from ..dynamics import CR3BPDynamics
 
 
 class TerminalCondition(ABC):
@@ -30,7 +30,7 @@ class TerminalCondition(ABC):
 
     @abstractmethod
     def get_arrival_state(
-        self, t_ins: float, dynamics: CR3BP_Dynamics
+        self, t_ins: float, dynamics: CR3BPDynamics
     ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
         """返回到达时刻的位置与速度
 
@@ -63,7 +63,7 @@ class OrbitTerminal(TerminalCondition):
         return np.array(self.orbit.states[0], copy=True)
 
     def get_arrival_state(
-        self, t_ins: float, dynamics: CR3BP_Dynamics
+        self, t_ins: float, dynamics: CR3BPDynamics
     ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
         """通过动力学传播获取到达相位状态"""
         state = dynamics.propagate_orbit_state_at_time(self.orbit, float(t_ins))
@@ -95,7 +95,7 @@ class StateTerminal(TerminalCondition):
         return np.array(self.state, copy=True)
 
     def get_arrival_state(
-        self, t_ins: float, dynamics: CR3BP_Dynamics
+        self, t_ins: float, dynamics: CR3BPDynamics
     ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
         """返回固定状态的位置与速度（忽略 t_ins）"""
         return self.state[:3], self.state[3:6]

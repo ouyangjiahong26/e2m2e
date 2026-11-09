@@ -12,10 +12,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family import design_nrho
 from e2m2e.algorithm.family.orbits.nrho import _pal_termination_reason, _walk_pal_to_perilune
-from e2m2e.algorithm.family.orbits.walk import Cr3bpOrbitError, earth_moon_system
+from e2m2e.algorithm.family.orbits.walk import CR3BPOrbitError, earth_moon_system
 from e2m2e.data.templates import MOON_RADIUS_KM
 
 pytestmark = pytest.mark.orchestration
@@ -29,7 +29,7 @@ def test_design_nrho_l1_hits_perilune(north_south: int) -> None:
     assert orbit.period is not None and orbit.period > 0.0
 
     system = orbit.system
-    dynamics = CR3BP_Dynamics(system)
+    dynamics = CR3BPDynamics(system)
     lu = system.characteristic_length
     assert lu is not None
     result = dynamics.propagate(
@@ -47,11 +47,11 @@ def test_design_nrho_l1_hits_perilune(north_south: int) -> None:
 
 def test_walk_pal_family_end_message() -> None:
     """max_orbits 耗尽且成员单调推进时，错误报族已到尽头而非步进停滞。"""
-    dynamics = CR3BP_Dynamics(system=earth_moon_system())
+    dynamics = CR3BPDynamics(system=earth_moon_system())
     lu = dynamics.system.characteristic_length
     assert lu is not None
     target_du = (5000.0 + MOON_RADIUS_KM) / lu
-    with pytest.raises(Cr3bpOrbitError, match="族已到尽头"):
+    with pytest.raises(CR3BPOrbitError, match="族已到尽头"):
         _walk_pal_to_perilune(dynamics, 1, 1.0, target_du, 10.0 / lu, max_orbits=3)
 
 

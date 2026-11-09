@@ -18,12 +18,12 @@ from ....data.templates.seed import (
     _DRO_SEED_X0,
 )
 from ....data.types.orbit import Orbit
-from ...dynamics import CR3BP_Dynamics
+from ...dynamics import CR3BPDynamics
 from ...results import FamilyGenerationResult
 from ...solver.differential_correction import DifferentialCorrection
 from ..strategies import symmetric_2d_fixed_x0
 from .walk import (
-    Cr3bpOrbitError,
+    CR3BPOrbitError,
     _correct_or_raise,
     _generate_rust_family,
     _moon_distance_minmax,
@@ -33,11 +33,11 @@ from .walk import (
 )
 
 
-def _correct_dro(dynamics: CR3BP_Dynamics, x0: float, guess: Orbit | None) -> Orbit:
+def _correct_dro(dynamics: CR3BPDynamics, x0: float, guess: Orbit | None) -> Orbit:
     """在近侧 x 轴穿越点 ``x0`` 处修正 dro（固定 x0，自由 vy0 与半周期）。"""
     if x0 >= 1.0 - dynamics.system.mu:
         # 穿越点越过月球（对侧），已不在近侧 dro 族参数域内
-        raise Cr3bpOrbitError(f"dro x0={x0:.6f} 越过月心位置，超出族参数域")
+        raise CR3BPOrbitError(f"dro x0={x0:.6f} 越过月心位置，超出族参数域")
     if guess is None:
         state = np.array([x0, 0.0, 0.0, 0.0, _DRO_SEED_VY0, 0.0])
         period = _DRO_SEED_PERIOD
@@ -55,7 +55,7 @@ def _correct_dro(dynamics: CR3BP_Dynamics, x0: float, guess: Orbit | None) -> Or
     if orbit.period > 1.2 * period:
         # 大步长行走时修正器会跳到长周期伪解（多圈对称周期轨道），周期
         # 相对初猜显著变长即判为伪解，交由族行走退半步重试
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"dro(x0={x0:.6f}) 修正跳到长周期伪解（T={orbit.period:.3f}，初猜 {period:.3f}）"
         )
     return orbit
@@ -67,7 +67,7 @@ def _dpo_winding_number(orbit: Orbit, x_moon: float) -> float:
     return float((angle[-1] - angle[0]) / (2.0 * np.pi))
 
 
-def _correct_dpo(dynamics: CR3BP_Dynamics, x0: float, guess: Orbit | None) -> Orbit:
+def _correct_dpo(dynamics: CR3BPDynamics, x0: float, guess: Orbit | None) -> Orbit:
     """在近侧 x 轴穿越点 ``x0`` 处修正 direct_prograde_orbit（固定 x0，自由 vy0 与半周期）。
 
     direct_prograde_orbit 与 dro 使用相同修正策略（``symmetric_2d_fixed_x0``），
@@ -91,7 +91,7 @@ def _correct_dpo(dynamics: CR3BP_Dynamics, x0: float, guess: Orbit | None) -> Or
     """
     if x0 >= 1.0 - dynamics.system.mu:
         # 穿越点越过月球（对侧），已不在近侧 direct_prograde_orbit 族参数域内
-        raise Cr3bpOrbitError(f"direct_prograde_orbit x0={x0:.6f} 越过月心位置，超出族参数域")
+        raise CR3BPOrbitError(f"direct_prograde_orbit x0={x0:.6f} 越过月心位置，超出族参数域")
     if guess is None:
         state = np.array([x0, 0.0, 0.0, 0.0, _DPO_SEED_VY0, 0.0])
         period = _DPO_SEED_PERIOD
@@ -111,13 +111,13 @@ def _correct_dpo(dynamics: CR3BP_Dynamics, x0: float, guess: Orbit | None) -> Or
     # 顺行（近侧 x0 < x_moon 即 vy0 < 0）；逆行支按伪解同路径拒绝
     h_z = (float(orbit.states[0, 0]) - x_moon) * float(orbit.states[0, 4])
     if h_z <= 0.0:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"direct_prograde_orbit(x0={x0:.6f}) 修正收敛到逆行支"
             f"（vy0={float(orbit.states[0, 4]):+.4f}，h_z={h_z:+.5f}）"
         )
     winding = _dpo_winding_number(orbit, x_moon)
     if abs(winding - 1.0) > 0.05:
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"direct_prograde_orbit(x0={x0:.6f}) 修正收敛到 {winding:.0f} 圈分支"
             f"（T={orbit.period:.3f}，主族为单圈）"
         )
@@ -125,7 +125,7 @@ def _correct_dpo(dynamics: CR3BP_Dynamics, x0: float, guess: Orbit | None) -> Or
         # 同一 x0 还存在另一条单圈顺行分支（周期明显更长、偏心率更大），
         # 步长过大时牛顿迭代会跳过去；周期相对初猜突变即判跳支，交由
         # 族行走退半步重试，与多圈伪解同一处理路径
-        raise Cr3bpOrbitError(
+        raise CR3BPOrbitError(
             f"direct_prograde_orbit(x0={x0:.6f}) 修正跳到另一条单圈分支"
             f"（T={orbit.period:.3f}，初猜 {period:.3f}）"
         )
@@ -135,7 +135,7 @@ def _correct_dpo(dynamics: CR3BP_Dynamics, x0: float, guess: Orbit | None) -> Or
 def design_dro(
     amplitude_km: float,
     *,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     tol_km: float = 20.0,
 ) -> Orbit:
     """生成指定振幅的 dro 周期轨道。
@@ -146,7 +146,7 @@ def design_dro(
     为族参数行走，命中 ``tol_km`` 内即停。
     """
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     du = dynamics.system.characteristic_length
     assert du is not None
     target_du = amplitude_km / du
@@ -169,7 +169,7 @@ def design_dro(
 def design_direct_prograde_orbit(
     amplitude_km: float,
     *,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
     tol_km: float = 20.0,
 ) -> Orbit:
     """生成指定振幅的 direct_prograde_orbit（Direct Prograde Orbit）周期轨道。
@@ -187,7 +187,7 @@ def design_direct_prograde_orbit(
         periodic orbits. JGCD.
     """
     if dynamics is None:
-        dynamics = CR3BP_Dynamics(earth_moon_system())
+        dynamics = CR3BPDynamics(earth_moon_system())
     du = dynamics.system.characteristic_length
     assert du is not None
     target_du = amplitude_km / du
@@ -215,7 +215,7 @@ def design_direct_prograde_orbit_family(
     *,
     n_orbits: int = 50,
     continuation_direction: str = "decrease-x0",
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> FamilyGenerationResult:
     """生成 direct_prograde_orbit 族：月心顺行族中振幅落入请求范围的成员。
 
@@ -263,7 +263,7 @@ def design_dro_family(
     max_amplitude_km: float,
     *,
     n_orbits: int = 50,
-    dynamics: CR3BP_Dynamics | None = None,
+    dynamics: CR3BPDynamics | None = None,
 ) -> FamilyGenerationResult:
     """生成 dro 族：月心逆行族中振幅落入请求范围的成员。
 

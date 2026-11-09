@@ -45,7 +45,7 @@ def test_iteration_requires_cr3bp_dynamics():
     corrector = DifferentialCorrection(NonCr3bpDynamics())
     corrector.configure(symmetric_2d_fixed_x0(0.0))
 
-    with pytest.raises(TypeError, match="CR3BP_Dynamics"):
+    with pytest.raises(TypeError, match="CR3BPDynamics"):
         corrector.iterate_correction(_initial_orbit())
 
 

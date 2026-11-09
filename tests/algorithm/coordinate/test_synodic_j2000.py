@@ -8,7 +8,7 @@ import pytest
 from numpy.testing import assert_allclose
 
 from e2m2e.algorithm.coordinate import SynodicJ2000System
-from e2m2e.algorithm.dynamics import CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPSystem
 from e2m2e.data.constants import Datum
 
 pytestmark = [
@@ -30,7 +30,7 @@ MU = Datum.DE421.mu
 @pytest.fixture
 def cr3bp_system():
     """创建地月 CR3BP 系统"""
-    return CR3BP_System(mu=MU, primary="earth", secondary="moon")
+    return CR3BPSystem(mu=MU, primary="earth", secondary="moon")
 
 
 @pytest.fixture

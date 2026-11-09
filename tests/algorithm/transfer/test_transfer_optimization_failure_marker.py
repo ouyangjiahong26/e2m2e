@@ -20,7 +20,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.transfer import DROTRONLPOptimizer
 from e2m2e.data.types.orbit import Orbit
 from e2m2e.status import ConvergenceState, FailureCause
@@ -28,18 +28,18 @@ from e2m2e.status import ConvergenceState, FailureCause
 pytestmark = pytest.mark.orchestration
 
 
-def _make_system() -> CR3BP_System:
-    return CR3BP_System(mu=0.012150585, primary="earth", secondary="moon")
+def _make_system() -> CR3BPSystem:
+    return CR3BPSystem(mu=0.012150585, primary="earth", secondary="moon")
 
 
-def _make_dynamics(max_step: float = 1e-300) -> CR3BP_Dynamics:
-    dyn = CR3BP_Dynamics(system=_make_system())
+def _make_dynamics(max_step: float = 1e-300) -> CR3BPDynamics:
+    dyn = CR3BPDynamics(system=_make_system())
     # 极小 max_step 使积分器步长立即塌缩（Rust 路径抛 PropagationFailure）。
     dyn.max_step = max_step
     return dyn
 
 
-def _make_orbit(system: CR3BP_System) -> Orbit:
+def _make_orbit(system: CR3BPSystem) -> Orbit:
     """构造一条合理初态的周期轨道（非奇异，速度非零）。"""
     state0 = np.array([1.12, 0.0, 0.0, 0.0, 0.2, 0.0])
     orbit = Orbit(
@@ -51,7 +51,7 @@ def _make_orbit(system: CR3BP_System) -> Orbit:
     return orbit
 
 
-def _make_optimizer(dynamics: CR3BP_Dynamics) -> DROTRONLPOptimizer:
+def _make_optimizer(dynamics: CR3BPDynamics) -> DROTRONLPOptimizer:
     system = _make_system()
     dep = _make_orbit(system)
     arr = _make_orbit(system)
@@ -74,7 +74,7 @@ class TestOptimizerPropagationFailureTranslation:
         assert optimizer._last_prop_cause is FailureCause.DIVERGENCE_DETECTED
 
     def test_successful_candidate_keeps_converged_status(self):
-        optimizer = _make_optimizer(CR3BP_Dynamics(system=_make_system()))
+        optimizer = _make_optimizer(CR3BPDynamics(system=_make_system()))
         _, states = optimizer.forward_integrate(
             np.array([0.8, 0.0, 0.0, 0.0, 0.05, 0.0]),
             (0.0, 0.5),

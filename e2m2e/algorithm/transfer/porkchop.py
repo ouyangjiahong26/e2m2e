@@ -26,7 +26,7 @@ import numpy.typing as npt
 
 from e2m2e import integrators
 
-from ..dynamics import CR3BP_Dynamics
+from ..dynamics import CR3BPDynamics
 from .lambert import validate_direction
 from .terminal import OrbitTerminal, StateTerminal, TerminalCondition
 
@@ -468,7 +468,7 @@ def porkchop(
     t_dep_range: npt.ArrayLike,
     tof_range: npt.ArrayLike,
     mu: float,
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
     direction: str = "short",
     revs: int = 0,
 ) -> PorkchopData:
@@ -483,7 +483,7 @@ def porkchop(
 
     - **规格路径**：两端均为内置终端（``OrbitTerminal``/``StateTerminal``
       且未被 monkeypatch）、涉及轨道终端时 dynamics 为未 patch 的
-      ``CR3BP_Dynamics``：终端规格直接交给 Rust，轨道终端的传播在
+      ``CR3BPDynamics``：终端规格直接交给 Rust，轨道终端的传播在
       Rust 内逐点并行进行。
     - **协议路径**：其余情况（自定义 ``TerminalCondition`` 子类、终端
       方法被 patch、动力学不满足上条）由 Python 按 ``get_arrival_state``
@@ -617,12 +617,12 @@ def _terminal_spec(term: TerminalCondition) -> _TerminalSpec | None:
 def _builtin_grid_spec(
     dep: TerminalCondition,
     arr: TerminalCondition,
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
 ) -> _BuiltinGridSpec | None:
     """判断是否可走 Rust 规格路径；可以则返回全部输入规格。
 
     条件：两端均为内置终端且未 patch；涉及轨道终端时 dynamics 是
-    未 patch 的 ``CR3BP_Dynamics``（星历/BCR4BP 动力学或自定义子类
+    未 patch 的 ``CR3BPDynamics``（星历/BCR4BP 动力学或自定义子类
     一律走协议路径，行为与 Python 逐点路径一致）。检测缝限于终端的
     ``get_arrival_state`` 与 dynamics 的 ``propagate_orbit_state_at_time``；
     更深的 ``propagate`` 实现是该公开协议内部细节，不作为 monkeypatch 缝。
@@ -633,10 +633,10 @@ def _builtin_grid_spec(
         return None
     if "orbit" not in (dep_spec.kind, arr_spec.kind):
         return _BuiltinGridSpec(dep_spec, arr_spec, None, None, None, None)
-    if type(dynamics) is not CR3BP_Dynamics:
+    if type(dynamics) is not CR3BPDynamics:
         return None
-    method = CR3BP_Dynamics.propagate_orbit_state_at_time
-    if getattr(method, "__qualname__", None) != "CR3BP_Dynamics.propagate_orbit_state_at_time":
+    method = CR3BPDynamics.propagate_orbit_state_at_time
+    if getattr(method, "__qualname__", None) != "CR3BPDynamics.propagate_orbit_state_at_time":
         return None
     bound = getattr(dynamics, "propagate_orbit_state_at_time", None)
     if getattr(bound, "__func__", None) is not method:
@@ -656,7 +656,7 @@ def _extract_state_grids(
     arr: TerminalCondition,
     t_dep: np.ndarray,
     tof: np.ndarray,
-    dynamics: CR3BP_Dynamics,
+    dynamics: CR3BPDynamics,
 ) -> tuple[np.ndarray, np.ndarray]:
     """按 ``get_arrival_state`` 协议提取出发/到达状态网格（协议路径）。
 

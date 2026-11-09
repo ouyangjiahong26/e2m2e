@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.algorithm.family.resonant_branch import (
     generate_resonant_branch_family,
@@ -34,7 +34,7 @@ DAYS_PER_TU = 4.342479848294297
 
 
 def main() -> None:
-    dynamics = CR3BP_Dynamics(earth_moon_system())
+    dynamics = CR3BPDynamics(earth_moon_system())
 
     resonance = locate_dro_revolution_resonance(dynamics, revolutions=5)
     print("五周期共振成员（库内标定）")

@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPSystem
 from e2m2e.algorithm.normal_form import NormalFormContext
 from e2m2e.algorithm.normal_form.quasi_floquet import (
     J6,
@@ -27,7 +27,7 @@ pytestmark = pytest.mark.theory
 @pytest.fixture
 def l2_M_D():
     """L2 平动点的常数 M(t) 与实标准形 D（CR3BP 线性化）。"""
-    sys_em = CR3BP_System(mu=1.215058560962404e-2, primary="Earth", secondary="Moon")
+    sys_em = CR3BPSystem(mu=1.215058560962404e-2, primary="Earth", secondary="Moon")
     sys_em.set_characteristic_scales(distance=384405.0, period=27.32 * 86400.0)
     ctx = NormalFormContext(
         system=sys_em, libration_point=LibrationPoint.L2, epoch=2451545.0, order=4

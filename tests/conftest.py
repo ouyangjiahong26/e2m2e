@@ -17,7 +17,7 @@ for _var in (
 import pytest  # noqa: E402
 from kernel_helpers import SPICE_KERNEL_DIR  # noqa: E402
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics, CR3BP_System  # noqa: E402
+from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem  # noqa: E402
 from e2m2e.data.constants import Datum  # noqa: E402
 
 # 注：基线首用导入已随 ADR 0047 移除（库不维护默认数据库）；基线导入
@@ -31,13 +31,13 @@ def earth_moon_system():
     normal_form / design 切片以 qiao 文献参数（μ=1.215058560962404e-2、
     地月距 384405 km、周期 27.32 d）局部覆盖本 fixture，见各自 conftest。
     """
-    return CR3BP_System(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")._with_default_scales()
+    return CR3BPSystem(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")._with_default_scales()
 
 
 @pytest.fixture
 def earth_moon_dynamics(earth_moon_system):
     """地月 CR3BP 动力学。"""
-    return CR3BP_Dynamics(system=earth_moon_system)
+    return CR3BPDynamics(system=earth_moon_system)
 
 
 # =============================================================================

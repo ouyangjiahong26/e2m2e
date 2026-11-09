@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import BCR4BP_Dynamics, BCR4BPSystem, CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import BCR4BPDynamics, BCR4BPSystem, CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.results import CandidateSearchResult
 from e2m2e.algorithm.transfer import WsbCandidate, WsbSearchParams, transfer_orbit
 from e2m2e.algorithm.transfer.hohmann import TliParams
@@ -41,8 +41,8 @@ def _make_bcr4bp_system(sun_phase0: float = 0.0):
 
 def _make_cr3bp_system():
     """创建地月 CR3BP 系统并初始化特征尺度。"""
-    system = CR3BP_System(mu=MU, primary="Earth", secondary="Moon")._with_default_scales()
-    dynamics = CR3BP_Dynamics(system)
+    system = CR3BPSystem(mu=MU, primary="Earth", secondary="Moon")._with_default_scales()
+    dynamics = CR3BPDynamics(system)
     return system, dynamics
 
 
@@ -107,7 +107,7 @@ def test_wsb_search_reports_propagation_failure(monkeypatch):
             raise PropagationFailure("step size collapsed")
 
     monkeypatch.setattr(
-        "e2m2e.algorithm.transfer.wsb.BCR4BP_Dynamics",
+        "e2m2e.algorithm.transfer.wsb.BCR4BPDynamics",
         lambda system: FailingDynamics(),
     )
     result = search_wsb_trajectories(departure, target, system, params, backend="python")
@@ -281,7 +281,7 @@ class TestWsbPhysics:
     def test_bcr4bp_no_jacobi(self):
         """BCR4BP 无 Jacobi 积分（时间周期系统）。"""
         system = _make_bcr4bp_system()
-        dynamics = BCR4BP_Dynamics(system)
+        dynamics = BCR4BPDynamics(system)
         dep_state = _make_departure_state(system)
         with pytest.raises(NotImplementedError, match="Jacobi"):
             dynamics.compute_jacobi_constant(dep_state)
@@ -302,10 +302,10 @@ class TestWsbPhysics:
         dep_state = _make_departure_state(_make_bcr4bp_system())
         t_dim = 5.0 * 86400.0 / _make_bcr4bp_system().characteristic_time
 
-        result_0 = BCR4BP_Dynamics(_make_bcr4bp_system(0.0)).propagate(
+        result_0 = BCR4BPDynamics(_make_bcr4bp_system(0.0)).propagate(
             dep_state, (0.0, t_dim), t_eval=np.array([t_dim])
         )
-        result_pi = BCR4BP_Dynamics(_make_bcr4bp_system(math.pi)).propagate(
+        result_pi = BCR4BPDynamics(_make_bcr4bp_system(math.pi)).propagate(
             dep_state, (0.0, t_dim), t_eval=np.array([t_dim])
         )
         state_0 = result_0["states"][-1]
@@ -448,7 +448,7 @@ class TestWsbDvUnits:
             def propagate(self, x0, t_span, t_eval=None):
                 return {"time": times, "states": states}
 
-        monkeypatch.setattr(wsb_module, "BCR4BP_Dynamics", _StubDynamics)
+        monkeypatch.setattr(wsb_module, "BCR4BPDynamics", _StubDynamics)
 
         r0 = np.array([0.05, 0.06, 0.0])
         v_park = np.array([0.0, 0.5, 0.0])

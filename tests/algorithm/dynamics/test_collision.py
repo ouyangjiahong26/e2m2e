@@ -7,7 +7,7 @@
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.data.constants import MOON, Datum
 
 pytestmark = pytest.mark.theory
@@ -20,14 +20,14 @@ EARTH_RADIUS_DU = Datum.WGS84.earth_radius_km / Datum.DE421.char_length_km
 @pytest.fixture
 def dynamics():
     """地月 CR3BP 动力学，注入地球/月球半径（启用碰撞检测所需）。"""
-    system = CR3BP_System(
+    system = CR3BPSystem(
         mu=Datum.DE421.mu,
         primary="Earth",
         secondary="Moon",
         primary_radius_km=Datum.WGS84.earth_radius_km,
         secondary_radius_km=MOON_RADIUS_KM,
     )._with_default_scales()
-    return CR3BP_Dynamics(system)
+    return CR3BPDynamics(system)
 
 
 def _moon_center(mu: float) -> np.ndarray:
@@ -124,10 +124,10 @@ def test_radius_config_affects_termination():
 
     ts = []
     for r in (MOON_RADIUS_KM, MOON_RADIUS_KM * 1.5):
-        system = CR3BP_System(
+        system = CR3BPSystem(
             mu=mu, primary="Earth", secondary="Moon", secondary_radius_km=r
         )._with_default_scales()
-        res = CR3BP_Dynamics(system).propagate(
+        res = CR3BPDynamics(system).propagate(
             y0, (0.0, 0.1), backend="scipy", collision_detection=True
         )
         ts.append(res["collision"]["t"])

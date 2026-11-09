@@ -5,7 +5,7 @@ Jacobi 常数解析点验证与守恒律（单次传播）、搜索失败编排�
 （mock 注入，1×1 网格）、转移弧段拼接契约。驱动真实网格搜索
 与端到端收敛的测试已按维护决策移除（全量耗时远超默认套件可容规模）。
 
-CR3BP 纯数值测试不需要 SPICE，用 CR3BP_System(mu=MU)._with_default_scales() 初始化。
+CR3BP 纯数值测试不需要 SPICE，用 CR3BPSystem(mu=MU)._with_default_scales() 初始化。
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BP_Dynamics, CR3BP_System
+from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.results import CandidateSearchResult
 from e2m2e.algorithm.transfer import LgaSearchParams, transfer_orbit
 from e2m2e.algorithm.transfer.hohmann import TliParams
@@ -41,8 +41,8 @@ DU = 384405.0  # km
 
 def _make_cr3bp_system():
     """创建地月 CR3BP 系统并初始化特征尺度。"""
-    system = CR3BP_System(mu=MU, primary="Earth", secondary="Moon")._with_default_scales()
-    dynamics = CR3BP_Dynamics(system)
+    system = CR3BPSystem(mu=MU, primary="Earth", secondary="Moon")._with_default_scales()
+    dynamics = CR3BPDynamics(system)
     return system, dynamics
 
 
