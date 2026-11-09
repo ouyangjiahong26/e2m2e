@@ -166,7 +166,7 @@ class TestValidRangesResponse:
             FamilyGenerationRequest(orbit_type="direct_prograde_orbit", max_amplitude_km=27500.1)
 
     def test_low_lunar_envelopes_split_between_design_and_family(self):
-        """#874：低月轨设计包络与族生成包络分别标定，离散选项只有方向。"""
+        """#874：低月轨设计包络与族生成包络分别标定，离散选项含方向与固定采样规则。"""
         response = Facade().valid_ranges()
         design = response.design_orbit["low_lunar_orbit"]["amplitude"]
         assert (design.minimum, design.maximum) == (5500.0, 11400.0)
@@ -177,6 +177,7 @@ class TestValidRangesResponse:
         assert "libration_point" not in response.family_generation_ranges["low_lunar_orbit"]
         assert response.family_generation_options["low_lunar_orbit"] == {
             "direction": ["prograde", "retrograde"],
+            "sampling_mode": ["natural-x0"],
         }
         # 与请求校验器同源：边界取证就是模型实际接受的值
         assert (
