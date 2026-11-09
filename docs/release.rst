@@ -26,7 +26,7 @@ e2m2e 不向 PyPI 公开发布（ADR 0065）。wheel 托管在私有项目
      - 说明
    * - linux x86_64
      - 在 Debian 12 容器内构建。maturin 按产物实际需要的 glibc 符号版本打标签，
-       5.9.12 的产物为 ``manylinux_2_35_x86_64``，要求 glibc 2.35 及以上（Ubuntu
+       5.9.13 的产物为 ``manylinux_2_35_x86_64``，要求 glibc 2.35 及以上（Ubuntu
        22.04、Debian 12 起）。标签随依赖与构建机变化，以实际产物文件名为准
    * - windows x86_64
      - 组内 Windows runner 原生构建
