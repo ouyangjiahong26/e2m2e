@@ -13,7 +13,12 @@ import numpy as np
 import pytest
 
 from e2m2e.algorithm.dynamics import CR3BP_Dynamics
-from e2m2e.algorithm.family import design_ro, design_ro_family, earth_moon_system, registry
+from e2m2e.algorithm.family import (
+    design_resonant_orbit,
+    design_resonant_orbit_family,
+    earth_moon_system,
+    registry,
+)
 from e2m2e.algorithm.family.orbits.walk import _earth_distance_minmax
 from e2m2e.data.templates import RO_SUPPORTED_RESONANCES
 from e2m2e.status import ConvergenceState
@@ -49,10 +54,10 @@ def _member_winding(dynamics: CR3BP_Dynamics, orbit) -> float:
 
 
 @pytest.mark.parametrize(("p", "q", "direction"), sorted(RO_SUPPORTED_RESONANCES))
-def test_design_ro_exact_resonance_member(p: int, q: int, direction: str) -> None:
+def test_design_resonant_orbit_exact_resonance_member(p: int, q: int, direction: str) -> None:
     """精确成员：周期 T=2πq、卷绕按方向、闭合与 Kepler 量级达标。"""
     dynamics = CR3BP_Dynamics(earth_moon_system())
-    orbit = design_ro(p, q, direction=direction, dynamics=dynamics)
+    orbit = design_resonant_orbit(p, q, direction=direction, dynamics=dynamics)
     expected_period = 2.0 * np.pi * q
     assert orbit.period is not None
     assert abs(orbit.period - expected_period) / expected_period < 1e-9, (
@@ -79,17 +84,17 @@ def test_design_ro_exact_resonance_member(p: int, q: int, direction: str) -> Non
         assert d_max / d_min >= 1.2
 
 
-def test_design_ro_rejects_unsupported_resonance() -> None:
+def test_design_resonant_orbit_rejects_unsupported_resonance() -> None:
     """不支持（或非法）的共振比与方向组合明确拒绝，不静默改设计别的轨道。"""
     with pytest.raises(ValueError, match="不支持的共振比 1:3"):
-        design_ro(1, 3)
+        design_resonant_orbit(1, 3)
     with pytest.raises(ValueError, match="不支持的共振比 1:2（retrograde）"):
-        design_ro(1, 2, direction="retrograde")
+        design_resonant_orbit(1, 2, direction="retrograde")
     with pytest.raises(ValueError, match="共振方向必须为"):
-        design_ro(2, 1, direction="prograde-ish")
+        design_resonant_orbit(2, 1, direction="prograde-ish")
 
 
-def test_design_ro_amplitude_target_walks_family() -> None:
+def test_design_resonant_orbit_amplitude_target_walks_family() -> None:
     """指定振幅时沿族行走命中目标：振幅在容差内、轨道仍严格闭合。
 
     选 3:2 族（x0–vy0 映射平缓，行走区实测稳定）；3:1/4:1 的陡峭区
@@ -97,7 +102,7 @@ def test_design_ro_amplitude_target_walks_family() -> None:
     """
     dynamics = CR3BP_Dynamics(earth_moon_system())
     target_km = _RO_32_ANCHOR_AMPLITUDE_KM - 700.0
-    orbit = design_ro(3, 2, amplitude_km=target_km, tol_km=100.0, dynamics=dynamics)
+    orbit = design_resonant_orbit(3, 2, amplitude_km=target_km, tol_km=100.0, dynamics=dynamics)
     assert orbit.closure_error is not None and orbit.closure_error < 1e-6
     measured = _amplitude_km(dynamics, orbit)
     assert abs(measured - target_km) <= 100.0, (
@@ -108,10 +113,10 @@ def test_design_ro_amplitude_target_walks_family() -> None:
     assert abs(orbit.period - 4.0 * np.pi) > 0.005
 
 
-def test_design_ro_default_returns_exact_member() -> None:
+def test_design_resonant_orbit_default_returns_exact_member() -> None:
     """不指定振幅时返回 3:1 精确成员。"""
     dynamics = CR3BP_Dynamics(earth_moon_system())
-    orbit = design_ro(3, 1, dynamics=dynamics)
+    orbit = design_resonant_orbit(3, 1, dynamics=dynamics)
     assert orbit.period is not None
     assert abs(orbit.period - 2.0 * np.pi) / (2.0 * np.pi) < 1e-9
     measured = _amplitude_km(dynamics, orbit)
@@ -120,21 +125,21 @@ def test_design_ro_default_returns_exact_member() -> None:
 
 def test_registry_dispatches_ro() -> None:
     """族注册表含 RO 条目，按请求参数形状分发。"""
-    assert "RO" in registry
-    orbit = registry["RO"](resonance_p=3, resonance_q=1)
+    assert "resonant_orbit" in registry
+    orbit = registry["resonant_orbit"](resonance_p=3, resonance_q=1)
     assert orbit.period is not None
     assert abs(orbit.period - 2.0 * np.pi) / (2.0 * np.pi) < 1e-9
 
 
-def test_design_ro_family_continuation_chain() -> None:
+def test_design_resonant_orbit_family_continuation_chain() -> None:
     """RO 族延拓链：窗口内多成员、按振幅升序、相邻成员自然延拓连续。
 
     选 4:1 族的平缓行走区（振幅随 x0 每步约 20 km）。
     """
-    result = design_ro_family(4, 1, 151000.0, 151800.0, n_orbits=4)
+    result = design_resonant_orbit_family(4, 1, 151000.0, 151800.0, n_orbits=4)
     assert result.status is ConvergenceState.CONVERGED, result.message
     family = result.family
-    assert family.family_type == "ro"
+    assert family.family_type == "resonant_orbit"
     members = list(family.orbits)
     assert len(members) >= 3
     amplitudes = [orbit.parameters["amplitude_km"] for orbit in members]
@@ -157,10 +162,10 @@ def test_design_ro_family_continuation_chain() -> None:
     assert all(orbit.parameters["resonance_p"] == 4 for orbit in members)
 
 
-def test_design_ro_family_outer_and_retrograde_windows() -> None:
+def test_design_resonant_orbit_family_outer_and_retrograde_windows() -> None:
     """外共振 1:2 与逆行 2:1 的族生成：窗口、周期与实测卷绕方向。"""
     dynamics = CR3BP_Dynamics(earth_moon_system())
-    outer = design_ro_family(1, 2, 610000.0, 620000.0, n_orbits=3, dynamics=dynamics)
+    outer = design_resonant_orbit_family(1, 2, 610000.0, 620000.0, n_orbits=3, dynamics=dynamics)
     assert outer.status is ConvergenceState.CONVERGED, outer.message
     outer_members = list(outer.family.orbits)
     assert outer_members
@@ -174,7 +179,7 @@ def test_design_ro_family_outer_and_retrograde_windows() -> None:
     for orbit in outer_members:
         assert abs(_member_winding(dynamics, orbit) + 1.0) < 0.01
 
-    retro = design_ro_family(
+    retro = design_resonant_orbit_family(
         2, 1, 235000.0, 250000.0, direction="retrograde", n_orbits=3, dynamics=dynamics
     )
     assert retro.status is ConvergenceState.CONVERGED, retro.message
@@ -200,12 +205,12 @@ def test_design_ro_family_outer_and_retrograde_windows() -> None:
         (2, 1, "retrograde", 240000.0, -3.0),
     ],
 )
-def test_design_ro_amplitude_walk_on_new_branches(
+def test_design_resonant_orbit_amplitude_walk_on_new_branches(
     p: int, q: int, direction: str, target_km: float, expected_winding: float
 ) -> None:
     """外共振与逆行成员走 Python 单轨振幅行走：命中振幅且保持卷绕。"""
     dynamics = CR3BP_Dynamics(earth_moon_system())
-    orbit = design_ro(
+    orbit = design_resonant_orbit(
         p,
         q,
         amplitude_km=target_km,
@@ -220,31 +225,33 @@ def test_design_ro_amplitude_walk_on_new_branches(
     assert orbit.period is not None
 
 
-def test_design_ro_amplitude_walk_retries_probe_on_branch_hop() -> None:
+def test_design_resonant_orbit_amplitude_walk_retries_probe_on_branch_hop() -> None:
     """2:1 族试探步跳到异方向支时减半步长重试，仍返回同方向成员。"""
     dynamics = CR3BP_Dynamics(earth_moon_system())
-    seed = design_ro(2, 1, dynamics=dynamics)
+    seed = design_resonant_orbit(2, 1, dynamics=dynamics)
     anchor = _amplitude_km(dynamics, seed)
-    orbit = design_ro(2, 1, amplitude_km=anchor - 5.0, tol_km=1.0, dynamics=dynamics)
+    orbit = design_resonant_orbit(2, 1, amplitude_km=anchor - 5.0, tol_km=1.0, dynamics=dynamics)
     assert orbit.closure_error is not None and orbit.closure_error < 1e-6
     assert abs(_amplitude_km(dynamics, orbit) - (anchor - 5.0)) <= 1.0
     assert abs(_winding_revolutions(orbit) - 1.0) < 0.01
 
 
 def test_cr3bp_shape_dispatch_forwards_resonance_direction() -> None:
-    """design_orbit 的 CR3BP 形状分派把 direction 传给 design_ro。"""
+    """design_orbit 的 CR3BP 形状分派把 direction 传给 design_resonant_orbit。"""
     from e2m2e.algorithm.design.design_orbit import _cr3bp_orbit_for
 
     dynamics = CR3BP_Dynamics(earth_moon_system())
     params = {"resonance_p": 2, "resonance_q": 1}
-    prograde = _cr3bp_orbit_for("RO", params, dynamics)
-    retrograde = _cr3bp_orbit_for("RO", params, dynamics, resonance_direction="retrograde")
+    prograde = _cr3bp_orbit_for("resonant_orbit", params, dynamics)
+    retrograde = _cr3bp_orbit_for(
+        "resonant_orbit", params, dynamics, resonance_direction="retrograde"
+    )
     assert abs(_winding_revolutions(prograde) - 1.0) < 0.01
     assert abs(_winding_revolutions(retrograde) + 3.0) < 0.01
 
 
-def test_design_ro_family_rejects_unsupported_resonance() -> None:
+def test_design_resonant_orbit_family_rejects_unsupported_resonance() -> None:
     with pytest.raises(ValueError, match="不支持的共振比"):
-        design_ro_family(1, 3, 151000.0, 151800.0)
+        design_resonant_orbit_family(1, 3, 151000.0, 151800.0)
     with pytest.raises(ValueError, match="不支持的共振比"):
-        design_ro_family(1, 2, 610000.0, 620000.0, direction="retrograde")
+        design_resonant_orbit_family(1, 2, 610000.0, 620000.0, direction="retrograde")

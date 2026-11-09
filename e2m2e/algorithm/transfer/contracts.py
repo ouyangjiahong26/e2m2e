@@ -34,10 +34,10 @@ STATE_FRAME_FORCE_MODEL_STATE = "force_model_state"
 STATE_FRAME_GCRS_KM = "gcrs_km"
 
 _STATE_FRAME_BY_TRANSFER_TYPE: dict[str, str] = {
-    "HMN": STATE_FRAME_SYNODIC_BARYCENTRIC_KM,
-    "LGA": STATE_FRAME_SYNODIC_BARYCENTRIC_KM,
-    "WSB": STATE_FRAME_SYNODIC_BARYCENTRIC_KM,
-    "PCN": STATE_FRAME_SYNODIC_BARYCENTRIC_KM,
+    "hohmann": STATE_FRAME_SYNODIC_BARYCENTRIC_KM,
+    "lunar_gravity_assist": STATE_FRAME_SYNODIC_BARYCENTRIC_KM,
+    "weak_stability_boundary": STATE_FRAME_SYNODIC_BARYCENTRIC_KM,
+    "patched_conic": STATE_FRAME_SYNODIC_BARYCENTRIC_KM,
     "low_thrust": STATE_FRAME_FORCE_MODEL_STATE,
 }
 
@@ -79,8 +79,9 @@ class TransferCandidate:
         selected: 是否为选中解（与默认路径最优解一致的那一个）；
             恰有一个候选为 True。
         refined: Δv 口径标记——True 为打靶精化后数值（与顶层同口径），
-            False 为搜索网格估计（精化前）。LGA/WSB 的未精化候选恒为
-            False；HMN/low_thrust 无搜索-精化两级，单候选恒为 True。
+            False 为搜索网格估计（精化前）。lunar_gravity_assist 与
+            weak_stability_boundary 的未精化候选恒为 False；hohmann 与
+            low_thrust 无搜索-精化两级，单候选恒为 True。
     """
 
     delta_v_km_s: float
@@ -98,25 +99,28 @@ class TransferDesignResult:
     """转移轨道设计结果。
 
     Attributes:
-        transfer_type: 转移类型（"HMN"/"LGA"/"WSB"/"low_thrust"/"PCN"）。
+        transfer_type: 转移类型（"hohmann"/"lunar_gravity_assist"/
+            "weak_stability_boundary"/"low_thrust"/"patched_conic"）。
         delta_v: 总 Δv（km/s）。
         trajectory: 转移轨迹 (n, 6)，地月会合旋转系、质心原点、物理单位
-            km / km/s（ADR 0040；HMN 为两体几何的相位对齐显示约定，
+            km / km/s（ADR 0040；hohmann 为两体几何的相位对齐显示约定，
             low_thrust 暂为力模型状态系的已知不一致）。
         trajectory_times: 轨迹时刻 (n,) 秒，TLI 起算（t=0 为出发脉冲），
             与 trajectory 逐行对齐。
         trajectory_gcrs_km: 惯性几何段 (n, 6)（#584，ADR 0040 增补）：
             地心原点、不旋转轴（GCRS 约定）物理 km / km/s，与
             trajectory / trajectory_times 逐行对齐，共享时刻数组（时刻
-            不双份）。HMN 为两体弧构造系原样；LGA/WSB 为会合系几何旋回
+            不双份）。hohmann 为两体弧构造系原样；lunar_gravity_assist 与
+            weak_stability_boundary 为会合系几何旋回
             惯性（速度含 ω×r 牵连项；θ₀=0 约定 TLI 时刻地月连线与惯性
             x 轴重合——理想化方位，无星历语义）；low_thrust 与搜索零
             结果为 None。
         state_frame: trajectory 的数据系标签（ADR 0040 增补）。缺省按
             transfer_type 派生，显式传值可覆盖。
-        maneuver_events: 结构化机动事件列表（#575）。HMN 为
+        maneuver_events: 结构化机动事件列表（#575）。hohmann 为
             departure/arrival 两条（到达点即近月点，不另发 perilune）；
-            LGA/WSB 为 departure/perilune/arrival 三条（perilune 的
+            lunar_gravity_assist 与 weak_stability_boundary 为
+            departure/perilune/arrival 三条（perilune 的
             dv_km_s=0，飞越段无脉冲）；low_thrust 连续推进无脉冲语义，
             恒为空；搜索零结果恒为空。
         details: 设计细节（弹道参数汇总）。
@@ -124,8 +128,8 @@ class TransferDesignResult:
         status: 任务最终状态。
         cause: 导致该状态的原因码。
         message: 人类可读诊断。
-        bplane: 达成的月心 B-plane 参数（#635；仅 PCN 路径填充，其余为 None）。
-        departure_asymptote: 实际使用的出发双曲渐近线（#635；仅 PCN 填充）。
+        bplane: 达成的月心 B-plane 参数（#635；仅 patched_conic 路径填充，其余为 None）。
+        departure_asymptote: 实际使用的出发双曲渐近线（#635；仅 patched_conic 填充）。
     """
 
     transfer_type: str
@@ -192,7 +196,7 @@ class HmnTransferDetails:
 
 @dataclass
 class LgaTransferDetails:
-    """LGA 月球引力辅助转移设计细节。
+    """lunar_gravity_assist 月球引力辅助转移设计细节。
 
     Deprecated 字段：``dv_departure_km_s`` / ``dv_arrival_km_s`` 改用
     ``TransferDesignResult.maneuver_events`` 的 departure/arrival 事件
@@ -221,7 +225,7 @@ class LgaTransferDetails:
 
 @dataclass
 class WsbTransferDetails:
-    """WSB 太阳引力辅助转移设计细节。
+    """weak_stability_boundary 太阳引力辅助转移设计细节。
 
     Deprecated 字段：``dv_departure_km_s`` / ``dv_arrival_km_s`` 改用
     ``TransferDesignResult.maneuver_events`` 的 departure/arrival 事件
@@ -295,7 +299,7 @@ class LowThrustTransferDetails:
 
 @dataclass
 class PcnTransferDetails:
-    """PCN patched-conic 目标参数化转移设计细节（#635）。
+    """patched_conic 目标参数化转移设计细节（#635）。
 
     仅标量/字符串字段（catalog ``_details_block`` 逐字段 JSON 化，保持
     JSON 安全；B-plane 基矢量等 ndarray 不在此携带）。

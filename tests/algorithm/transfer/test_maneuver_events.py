@@ -90,7 +90,7 @@ class TestHmnManeuverEvents:
         dv1, dv2 = hohmann_delta_v(r1, r2)
         tof = hohmann_tof(r1, r2)
 
-        result = transfer_orbit("HMN", tli_params=params, target_orbit_radius_km=r2)
+        result = transfer_orbit("hohmann", tli_params=params, target_orbit_radius_km=r2)
 
         events = result.maneuver_events
         assert all(isinstance(e, ManeuverEvent) for e in events)
@@ -104,7 +104,7 @@ class TestHmnManeuverEvents:
     def test_events_agree_with_legacy_details_fields(self):
         """新旧字段并行期：dv_km_s/t_sec 与 details 旧字段数值一致。"""
         params = TliParams(parking_alt_km=200.0, inclination_deg=0.0)
-        result = transfer_orbit("HMN", tli_params=params, target_orbit_radius_km=384405.0)
+        result = transfer_orbit("hohmann", tli_params=params, target_orbit_radius_km=384405.0)
         events = result.maneuver_events
         assert events[0].dv_km_s == pytest.approx(result.details.dv1_km_s, rel=1e-12)
         assert events[1].dv_km_s == pytest.approx(result.details.dv2_km_s, rel=1e-12)
@@ -159,7 +159,7 @@ class TestLgaManeuverEvents:
         target_phys = system.dimensionless_to_physical(np.array([0.5, 0.5, 0.0, 0.0, 1.0, 0.0]))
         with _ignore_warnings():
             return transfer_orbit(
-                "LGA",
+                "lunar_gravity_assist",
                 tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
                 target_ephemeris=target_phys.reshape(1, 6),
             )
@@ -250,7 +250,7 @@ class TestWsbManeuverEvents:
         target_phys = system.dimensionless_to_physical(np.array([0.5, 0.5, 0.0, 0.0, 1.0, 0.0]))
         with _ignore_warnings():
             return transfer_orbit(
-                "WSB",
+                "weak_stability_boundary",
                 tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
                 target_ephemeris=target_phys.reshape(1, 6),
             )
@@ -305,7 +305,7 @@ class TestEmptyManeuverEvents:
         system = CR3BP_System(mu=MU, primary="Earth", secondary="Moon")._with_default_scales()
         target_phys = system.dimensionless_to_physical(np.array([0.5, 0.5, 0.0, 0.0, 1.0, 0.0]))
         result = transfer_orbit(
-            "LGA",
+            "lunar_gravity_assist",
             tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
             target_ephemeris=target_phys.reshape(1, 6),
         )

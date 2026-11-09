@@ -22,7 +22,7 @@ pytestmark = pytest.mark.orchestration
 
 def _halo_point(max_amplitude_km: float, n_orbits: int = 2) -> FamilySweepPoint:
     return FamilySweepPoint(
-        orbit_type="HALO",
+        orbit_type="halo",
         libration_point=1,
         n_orbits=n_orbits,
         kwargs={"max_amplitude_km": max_amplitude_km},
@@ -31,7 +31,7 @@ def _halo_point(max_amplitude_km: float, n_orbits: int = 2) -> FamilySweepPoint:
 
 def _windowed_halo_point(window: tuple[float, float]) -> FamilySweepPoint:
     return FamilySweepPoint(
-        orbit_type="HALO",
+        orbit_type="halo",
         libration_point=1,
         n_orbits=3,
         kwargs={"max_amplitude_km": 3000.0},
@@ -86,7 +86,7 @@ class TestFamilySweep:
         outcomes = run_family_sweep(
             [
                 FamilySweepPoint(
-                    orbit_type="DRO",
+                    orbit_type="dro",
                     libration_point=2,
                     n_orbits=1,
                     kwargs={},
@@ -103,7 +103,7 @@ class TestDpoGrid:
         outcomes = run_family_sweep(
             [
                 FamilySweepPoint(
-                    orbit_type="DPO",
+                    orbit_type="direct_prograde_orbit",
                     libration_point=None,
                     n_orbits=1,
                     kwargs={
@@ -123,7 +123,7 @@ class TestDpoGrid:
         outcomes = run_family_sweep(
             [
                 FamilySweepPoint(
-                    orbit_type="DPO",
+                    orbit_type="direct_prograde_orbit",
                     libration_point=None,
                     n_orbits=2,
                     kwargs={
@@ -139,7 +139,7 @@ class TestDpoGrid:
         outcome = outcomes[0]
         assert outcome.status is ConvergenceState.CONVERGED, outcome.message
         assert outcome.result is not None
-        assert outcome.result.family.family_type == "dpo"
+        assert outcome.result.family.family_type == "direct_prograde_orbit"
         assert 1 <= outcome.result.generated_members <= 2
         for orbit in outcome.result.family.orbits:
             assert "libration_point" not in orbit.parameters
@@ -151,7 +151,7 @@ class TestLissajousGrid:
         outcomes = run_family_sweep(
             [
                 FamilySweepPoint(
-                    orbit_type="LISSAJOUS",
+                    orbit_type="lissajous",
                     libration_point=2,
                     n_orbits=2,
                     kwargs={
@@ -178,7 +178,7 @@ class TestLyapunovSweep:
         outcomes = run_family_sweep(
             [
                 FamilySweepPoint(
-                    orbit_type="LYAPUNOV",
+                    orbit_type="lyapunov",
                     libration_point=1,
                     n_orbits=2,
                     kwargs={
@@ -200,7 +200,7 @@ class TestLyapunovSweep:
         outcomes = run_family_sweep(
             [
                 FamilySweepPoint(
-                    orbit_type="LYAPUNOV",
+                    orbit_type="lyapunov",
                     libration_point=3,
                     n_orbits=2,
                     kwargs={
@@ -227,7 +227,7 @@ class TestLyapunovSweep:
         probe = run_family_sweep(
             [
                 FamilySweepPoint(
-                    orbit_type="LYAPUNOV",
+                    orbit_type="lyapunov",
                     libration_point=1,
                     n_orbits=5,
                     kwargs=kwargs,
@@ -243,7 +243,7 @@ class TestLyapunovSweep:
         outcomes = run_family_sweep(
             [
                 FamilySweepPoint(
-                    orbit_type="LYAPUNOV",
+                    orbit_type="lyapunov",
                     libration_point=1,
                     n_orbits=1,
                     kwargs=kwargs,
@@ -284,7 +284,7 @@ class TestJacobiWindows:
         probe = run_family_sweep(
             [
                 FamilySweepPoint(
-                    orbit_type="AXIAL",
+                    orbit_type="axial",
                     libration_point=1,
                     n_orbits=5,
                     kwargs={
@@ -303,7 +303,7 @@ class TestJacobiWindows:
         outcomes = run_family_sweep(
             [
                 FamilySweepPoint(
-                    orbit_type="AXIAL",
+                    orbit_type="axial",
                     libration_point=1,
                     n_orbits=3,
                     kwargs={
@@ -401,14 +401,14 @@ class TestJacobiWindows:
         outcomes = run_family_sweep(
             [
                 FamilySweepPoint(
-                    orbit_type="HALO",
+                    orbit_type="halo",
                     libration_point=1,
                     n_orbits=2,
                     kwargs={"max_amplitude_km": 2000.0},
                     jacobi_window=(lower, upper),
                 ),
                 FamilySweepPoint(
-                    orbit_type="HALO",
+                    orbit_type="halo",
                     libration_point=1,
                     n_orbits=2,
                     kwargs={"max_amplitude_km": 8000.0},

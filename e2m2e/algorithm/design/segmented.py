@@ -45,18 +45,18 @@ def _dense_orbit(
 def _patch_sampling_for(orbit_type: str) -> str:
     """按轨道族选择拼接点采样策略（内部策略，不进请求契约）。
 
-    NRHO 与 Halo 解耦：NRHO 默认等时间；Halo 近月点加密。
-    DPO 使用等时间采样，并由 :func:`_points_per_rev_for` 提高节点密度。
+    nrho 与 Halo 解耦：nrho 默认等时间；Halo 近月点加密。
+    direct_prograde_orbit 使用等时间采样，并由 :func:`_points_per_rev_for` 提高节点密度。
     删近月点采样保留在 ``_sample_patch_points`` 分派中供对照，不作生产默认。
     """
-    if orbit_type == "HALO":
+    if orbit_type == "halo":
         return _PATCH_SAMPLING_PERILUNE_CLUSTERED
     return _PATCH_SAMPLING_UNIFORM
 
 
 def _points_per_rev_for(orbit_type: str) -> int:
     """返回轨道族的每圈拼接节点数。"""
-    if orbit_type == "DPO":
+    if orbit_type == "direct_prograde_orbit":
         return _DPO_POINTS_PER_REV
     return _POINTS_PER_REV
 
@@ -76,7 +76,7 @@ def _sample_patch_points(
 
     - ``perilune_clustered``：近月点加密（Halo）
     - ``drop_near_perilune``：删近月点附近节点（对照/研究，非生产默认）
-    - ``uniform``：等时间（NRHO 与其余族默认）
+    - ``uniform``：等时间（nrho 与其余族默认）
     """
     dense = _dense_orbit(dynamics, state0, period)
     if sampling == _PATCH_SAMPLING_PERILUNE_CLUSTERED:
@@ -118,23 +118,23 @@ def _sample_patch_points_from_trajectory(
 def _revs_per_group_for(sel: str, n_rev: int) -> int:
     """第 1 步段长（每组圈数）。Halo 与稳定轨道用多圈/段（上限 3）：
     长段节点密、段内约束强，各段修到正确星历弧（对齐朱彦伟 2026）。
-    NRHO 单独 1 圈/段：默认相位 0.5、约 1 个月弧上
+    nrho 单独 1 圈/段：默认相位 0.5、约 1 个月弧上
     revs_per_group=3 合并层残差可卡在约 10² km；1 圈/段与等时间
-    采样组合下 GUI 默认量级收敛。DPO 默认振幅的主族单圈成员周期约
+    采样组合下 GUI 默认量级收敛。direct_prograde_orbit 默认振幅的主族单圈成员周期约
     3.33 天，使用 64 点/圈时两圈同组可避免逐圈独立修正后的 seam 残差。
     配合 var_time 固定时刻族（``_FIXED_TIME_ORBIT_TYPES``，含
-    Halo/NRHO/DPO、拟周期族与 Axial）。
+    Halo/nrho/direct_prograde_orbit、拟周期族与 Axial）。
 
     对照论文方案：每段 9 圈（对应
     972 圈/15 年量级的 12→3→3 层级拼接），合并层节点稀疏化为每圈 1 个
     远月点。Halo 3 圈/段 + 全节点合并已覆盖 180 天站保基准；年量级
     若段数过多、全节点合并矩阵病态放大，再评估 9 圈/段与远月点稀疏化。
     """
-    if sel == "NRHO":
+    if sel == "nrho":
         return 1
-    elif sel == "DPO":
+    elif sel == "direct_prograde_orbit":
         return min(n_rev, 2)
-    elif sel == "HALO":
+    elif sel == "halo":
         return min(n_rev, 3)
     else:
         return max(1, min(3, n_rev))
@@ -164,9 +164,9 @@ def _design_apolune_segmented(
     打靶（段间独立 rayon 并行）、分层合并（同层配对合并段 rayon 并行）。
     本函数仅做参数装配与结果归一。
 
-    关键配置（实测 Halo/NRHO，对齐文献）：
+    关键配置（实测 Halo/nrho，对齐文献）：
 
-    - **第 1 步段长**：Halo/NRHO 用多圈长段（调用方传 ``min(n_rev, 3)``）。
+    - **第 1 步段长**：Halo/nrho 用多圈长段（调用方传 ``min(n_rev, 3)``）。
       长段节点密、段内约束强，单弧打靶即可收敛且各段不漂离真实动力学；
       1 圈短段各段独立修正后会漂走（seam 跳 ~1e5 km，合并层无法消除——
       STM 条件数分析见 Liu & Liu 2025 §3）。
@@ -180,11 +180,11 @@ def _design_apolune_segmented(
       更良态）：当前全节点合并 180 天 5 段 3 层已收敛到
       1.4e-02 km，说明当前圈数下全节点矩阵病态未显现，不跟进；年量级
       （50+ 圈）时矩阵规模与病态会放大，稀疏化留作该场景的前置评估。
-    - **var_time**：Halo/NRHO 固定节点时刻（False，对齐杨洪伟 2015、
-      刘刚 2017）；稳定轨道（DRO 等）保留自由时刻（True）吸收 CR3BP→星历
+    - **var_time**：Halo/nrho 固定节点时刻（False，对齐杨洪伟 2015、
+      刘刚 2017）；稳定轨道（dro 等）保留自由时刻（True）吸收 CR3BP→星历
       的时间偏差。
 
-    星历下 Halo/NRHO 的圈间漂移是标称轨道的固有准周期特征（星历非严格周期），
+    星历下 Halo/nrho 的圈间漂移是标称轨道的固有准周期特征（星历非严格周期），
     由轨道保持（``algorithm.station_keeping``）处理，不在本转换范围内。
 
     Args:
@@ -194,7 +194,7 @@ def _design_apolune_segmented(
         revs_per_group: 第 1 步每组圈数。短期（≤ 该圈数）单段即收敛；
             长期分段后由分层合并拼接。
         points_per_rev: 每圈节点数（由采样 tile 推断；族策略下可能非整除 8）。
-        var_time: 节点时刻是否作为自由变量。Halo/NRHO 传 False（见上）。
+        var_time: 节点时刻是否作为自由变量。Halo/nrho 传 False（见上）。
 
     Returns:
         ``(t_patch, state_patch, max_residual)`` （J2000），整条连续星历轨迹与

@@ -315,20 +315,23 @@ class TestWsbPhysics:
 
 
 # ---------------------------------------------------------------------------
-# transfer_orbit("WSB") 编排器测试
+# transfer_orbit("weak_stability_boundary") 编排器测试
 # ---------------------------------------------------------------------------
 
 
 class TestWsbTransferOrbit:
-    """transfer_orbit("WSB") 编排器输入校验。"""
+    """transfer_orbit("weak_stability_boundary") 编排器输入校验。"""
 
     def test_wsb_missing_params_raises(self):
-        """transfer_orbit("WSB") 缺少必要参数时报错。"""
+        """transfer_orbit("weak_stability_boundary") 缺少必要参数时报错。"""
         with pytest.raises(ValueError, match="tli_params"):
-            transfer_orbit("WSB", target_ephemeris=np.zeros((1, 6)))
+            transfer_orbit("weak_stability_boundary", target_ephemeris=np.zeros((1, 6)))
 
         with pytest.raises(ValueError, match="target_ephemeris"):
-            transfer_orbit("WSB", tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0))
+            transfer_orbit(
+                "weak_stability_boundary",
+                tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
+            )
 
     def test_unsupported_type_still_raises(self):
         """transfer_orbit("low_thrust") without engine_config 抛出 ValueError。"""
@@ -356,7 +359,7 @@ class TestWsbTransferOrbit:
 
         monkeypatch.setattr(transfer_module, "search_wsb_trajectories", _stub_search)
         result = transfer_orbit(
-            "WSB",
+            "weak_stability_boundary",
             tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
             target_ephemeris=np.zeros((1, 6)),
             **kwargs,
@@ -523,7 +526,7 @@ class TestWsbDvUnits:
 
         target_phys = system.dimensionless_to_physical(_make_target_state(system))
         result = transfer_orbit(
-            "WSB",
+            "weak_stability_boundary",
             tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
             target_ephemeris=target_phys.reshape(1, 6),
         )

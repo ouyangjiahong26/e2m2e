@@ -260,7 +260,7 @@ def test_design_elfo_member_is_elliptical_lunar_frozen():
     try:
         result = design_orbit(
             make_design_request(
-                orbit_type="ELFO",
+                orbit_type="elliptical_lunar_frozen_orbit",
                 semi_major_axis=3000.0,
                 inclination=75.0,
                 arg_of_pericenter=270.0,

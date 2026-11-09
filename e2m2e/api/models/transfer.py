@@ -21,7 +21,7 @@ __all__ = [
 
 
 class BplaneTarget(_ApiModel):
-    """PCN 到达模式目标：月心 B-plane（Vallado 定义，#635）。
+    """patched_conic 到达模式目标：月心 B-plane（Vallado 定义，#635）。
 
     B 平面坐标：``bdot_t_km`` 沿 T̂ = normalize(ẑ×Ŝ)、``bdot_r_km`` 沿
     R̂ = Ŝ×T̂（Ŝ 为入射渐近线速度方向）；``perilune_alt_km`` 为月面以上
@@ -48,32 +48,41 @@ class DepartureAsymptote(_ApiModel):
 class TransferDesignRequest(_ApiModel):
     """转移轨道设计输入（对齐 algorithm/transfer 的 transfer_orbit 参数）。"""
 
-    transfer_type: str = Field(description="HMN/LGA/WSB/low_thrust/PCN（patched-conic 目标参数化）")
+    transfer_type: str = Field(
+        description=(
+            "转移类型：hohmann/lunar_gravity_assist/weak_stability_boundary"
+            "/low_thrust/patched_conic（目标参数化：月心 B 平面或双曲渐近线）"
+        )
+    )
     tli_epoch: Any = Field(description="TLI 历元（UTC ISO 字符串或 JD_TDB 浮点数）")
     parking_alt_km: float = Field(default=200.0, gt=0.0, description="地球停泊轨道高度 (km)")
     incl_deg: float = Field(
-        default=28.5, ge=0.0, le=180.0, description="轨道倾角 (度；PCN 路径不参与构造)"
+        default=28.5, ge=0.0, le=180.0, description="轨道倾角 (度；patched_conic 路径不参与构造)"
     )
     flight_path_deg: float = Field(
-        default=0.0, ge=0.0, le=0.0, description="航迹角 (度，仅支持 0；PCN 路径不参与构造)"
+        default=0.0,
+        ge=0.0,
+        le=0.0,
+        description="航迹角 (度，仅支持 0；patched_conic 路径不参与构造)",
     )
     target_ephemeris: Any = Field(
         default=None,
         description=(
-            "目标星历（EphemerisTable/NominalOrbit/ndarray），LGA/WSB 必需。"
-            "坐标系契约按转移类型区分：LGA/WSB 要求会合旋转系（synodic）物理单位"
+            "目标星历（EphemerisTable/NominalOrbit/ndarray），lunar_gravity_assist"
+            " 与 weak_stability_boundary 必需。"
+            "坐标系契约按转移类型区分：两者要求会合旋转系（synodic）物理单位"
             "（km, km/s）状态，编排器直接无量纲化，不做惯性系→旋转系转换，"
             "orbit_propagation/design_orbit 产出的惯性星历必须先经 "
             "spacetime_transform(j2000_to_synodic) 转换后再传入，否则目标态几何全错；"
-            "HMN/low_thrust 按地心惯性系 km/km/s 状态解释；PCN 不使用（月球取 CR3BP"
-            "圆型理想化几何）。"
+            "hohmann 与 low_thrust 按地心惯性系 km/km/s 状态解释；"
+            "patched_conic 不使用（月球取 CR3BP 圆型理想化几何）。"
         ),
     )
     target_orbit_radius_km: float | None = Field(
         default=None,
         gt=0.0,
         description=(
-            "目标轨道半径 (km)，HMN 必需；地心距——从地心量起的圆轨道半径，"
+            "目标轨道半径 (km)，hohmann 必需；地心距——从地心量起的圆轨道半径，"
             "非月心高度（环月取 ≈384400）"
         ),
     )
@@ -82,14 +91,18 @@ class TransferDesignRequest(_ApiModel):
         min_length=2,
         max_length=2,
         description=(
-            "飞行时间范围 [min, max]（天；须为有限数对且 min < max）：HMN 作 "
-            "Lambert 扫描窗口、WSB 作搜索窗口、PCN 覆盖 "
+            "飞行时间范围 [min, max]（天；须为有限数对且 min < max）：hohmann 作 "
+            "Lambert 扫描窗口、weak_stability_boundary 作搜索窗口、patched_conic 覆盖 "
             "PcnSearchParams.tof_range_days（到达与出发两种模式共用的 tof 搜索网格）；"
-            "LGA/low_thrust 不使用"
+            "lunar_gravity_assist 与 low_thrust 不使用"
         ),
     )
-    lga_search_params: Any = Field(default=None, description="LGA 搜索参数（LgaSearchParams 实例）")
-    wsb_search_params: Any = Field(default=None, description="WSB 搜索参数（WsbSearchParams 实例）")
+    lga_search_params: Any = Field(
+        default=None, description="lunar_gravity_assist 搜索参数（LgaSearchParams 实例）"
+    )
+    wsb_search_params: Any = Field(
+        default=None, description="weak_stability_boundary 搜索参数（WsbSearchParams 实例）"
+    )
     engine_config: dict[str, Any] | None = Field(
         default=None,
         description="推进配置（low_thrust 必需）：{'t_max': 最大推力 N, 'isp': 比冲 s}",
@@ -135,14 +148,14 @@ class TransferDesignRequest(_ApiModel):
     bplane_target: BplaneTarget | None = Field(
         default=None,
         description=(
-            "PCN 到达模式目标：月心 B-plane（#635；与 departure_asymptote 二选一）。"
+            "patched_conic 到达模式目标：月心 B-plane（#635；与 departure_asymptote 二选一）。"
             "给定近月点高度与 B·T/B·R，打靶求解出发渐近线使其命中"
         ),
     )
     departure_asymptote: DepartureAsymptote | None = Field(
         default=None,
         description=(
-            "PCN 出发模式渐近线（#635；与 bplane_target 二选一）。"
+            "patched_conic 出发模式渐近线（#635；与 bplane_target 二选一）。"
             "给定出发双曲渐近线，无迭代解算月心 B-plane 与 LOI 脉冲"
         ),
     )
@@ -194,8 +207,9 @@ class TransferCandidate(_ApiModel):
     trajectory: list[list[float]] | None = Field(
         default=None,
         description=(
-            "轨迹快照 (n, 6)，数据系由 state_frame 标注（LGA/WSB 未精化"
-            "候选为候选自由飞行弧，选中解与顶层 trajectory 同一条）；"
+            "轨迹快照 (n, 6)，数据系由 state_frame 标注"
+            "（lunar_gravity_assist 与 weak_stability_boundary 未精化候选为候选自由飞行弧，"
+            "选中解与顶层 trajectory 同一条）；"
             "快照组装失败为 None"
         ),
     )
@@ -216,13 +230,13 @@ class TransferCandidate(_ApiModel):
     refined: bool = Field(
         description=(
             "Δv 口径：True 为打靶精化后数值（与顶层同口径），False 为搜索"
-            "网格估计（精化前）；HMN/low_thrust 无搜索-精化两级，恒为 True"
+            "网格估计（精化前）；hohmann/low_thrust 无搜索-精化两级，恒为 True"
         )
     )
 
 
 class BplaneInfo(_ApiModel):
-    """达成的月心 B-plane 参数（PCN 响应出口字段，#635）。
+    """达成的月心 B-plane 参数（patched_conic 响应出口字段，#635）。
 
     ``perilune_alt_km`` 为近月点半径 − 月球平均半径；交会解（``CONVERGED``）为月面
     以上正值，撞月解（``COLLISION``，失败路径同样回显几何）为负值。
@@ -270,7 +284,7 @@ class TransferDesignResponse(ResultResponse):
         default=None,
         description=(
             "转移轨迹 (n, 6)：地月会合旋转系、质心原点、物理单位 km / km/s"
-            "（ADR 0040；HMN 为两体几何的相位对齐显示约定，low_thrust 暂为"
+            "（ADR 0040；hohmann 为两体几何的相位对齐显示约定，low_thrust 暂为"
             "力模型状态系的已知不一致）"
         ),
     )
@@ -283,9 +297,10 @@ class TransferDesignResponse(ResultResponse):
         description=(
             "惯性几何段 (n, 6)（#584，ADR 0040 增补）：地心原点、不旋转轴"
             "（GCRS 约定）物理 km / km/s，与 trajectory 逐行对齐、共享"
-            " trajectory_times（时刻不双份）；HMN 为两体弧构造系原样，"
-            "LGA/WSB 为会合几何旋回惯性（θ₀=0 理想化方位，无星历语义），"
-            "PCN 为原生 GCRS 两段弧拼接（月亮段逐行加月球惯性位置），"
+            " trajectory_times（时刻不双份）；hohmann 为两体弧构造系原样，"
+            "lunar_gravity_assist 与 weak_stability_boundary 为会合几何旋回惯性"
+            "（θ₀=0 理想化方位，无星历语义），"
+            "patched_conic 为原生 GCRS 两段弧拼接（月亮段逐行加月球惯性位置），"
             "low_thrust 与零结果为 None。段的数据系即词汇值 gcrs_km"
         ),
     )
@@ -294,7 +309,8 @@ class TransferDesignResponse(ResultResponse):
     state_frame: Literal["synodic_barycentric_km", "force_model_state"] = Field(
         description=(
             "trajectory 的数据系标签（ADR 0040 增补）：synodic_barycentric_km"
-            " = 地月会合旋转系质心原点物理 km/km/s（HMN/LGA/WSB/PCN）；"
+            " = 地月会合旋转系质心原点物理 km/km/s"
+            "（hohmann/lunar_gravity_assist/weak_stability_boundary/patched_conic）；"
             "force_model_state = 力模型状态系（low_thrust，已知不一致）。"
             "词汇 gcrs_km 已由并行惯性段 trajectory_gcrs_km 启用（#584），"
             "synodic_barycentric_nd 待后续批次接入"
@@ -303,9 +319,10 @@ class TransferDesignResponse(ResultResponse):
     maneuver_events: list[ManeuverEvent] = Field(
         default_factory=list,
         description=(
-            "结构化机动事件列表（#575，按 t_sec 升序）：HMN 为 departure/"
-            "arrival 两条（到达点即近月点）；LGA/WSB 含 perilune 旗标"
-            "（dv_km_s=0）；PCN 为 departure/arrival 两条（arrival 即近月点"
+            "结构化机动事件列表（#575，按 t_sec 升序）：hohmann 为 departure/"
+            "arrival 两条（到达点即近月点）；lunar_gravity_assist 与"
+            "weak_stability_boundary 含 perilune 旗标"
+            "（dv_km_s=0）；patched_conic 为 departure/arrival 两条（arrival 即近月点"
             "圆化 LOI 单脉冲）；low_thrust 连续推进恒为空；搜索零结果恒为空。"
             "旧 details Δv 字段保留一个版本后废弃"
         ),
@@ -321,11 +338,13 @@ class TransferDesignResponse(ResultResponse):
     )
     bplane: BplaneInfo | None = Field(
         default=None,
-        description=("达成的月心 B-plane 参数（#635；仅 PCN 路径填充，其余为 None）"),
+        description=("达成的月心 B-plane 参数（#635；仅 patched_conic 路径填充，其余为 None）"),
     )
     departure_asymptote: DepartureAsymptote | None = Field(
         default=None,
-        description=("实际使用的出发双曲渐近线（#635；仅 PCN 填充，与请求同 schema 回显实际值）"),
+        description=(
+            "实际使用的出发双曲渐近线（#635；仅 patched_conic 填充，与请求同 schema 回显实际值）"
+        ),
     )
     details: dict[str, Any]
     record_id: str | None = Field(
@@ -337,7 +356,7 @@ class TransferDesignResponse(ResultResponse):
     def _sanitize_details(self) -> TransferDesignResponse:
         """``details`` 出口统一清洗非有限值（#698）。
 
-        PCN 等后端在缺几何/零结果时以 ``nan``/``inf`` 占位；不清洗会让
+        patched_conic 等后端在缺几何/零结果时以 ``nan``/``inf`` 占位；不清洗会让
         ``model_dump(mode="json")`` 保留它们，信封的 ``json.dumps`` 写出
         ``NaN``/``Infinity`` 记号。清洗只作用于这个自由字段，显式定型的顶层字段
         （如零结果的 ``delta_v=inf``）保持契约不变。

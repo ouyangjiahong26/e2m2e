@@ -4,27 +4,27 @@
 
 1. CR3BP 初猜：按形状参数生成周期轨道（``family/orbits/``）；
 2. 星历修正：周期轨道采样 patch points → synodic→J2000 转换 →
-   星历 N 体模型下多重打靶收敛。稳定轨道（DRO 等）走 two_level
-   （Rust 打靶 + vel_weight），不稳定轨道（Halo/NRHO）走 segmented
+   星历 N 体模型下多重打靶收敛。稳定轨道（dro 等）走 two_level
+   （Rust 打靶 + vel_weight），不稳定轨道（Halo/nrho）走 segmented
    （分段打靶拼接，全程分段约束、不依赖自由外推）；
 3. 标称星历：以修正后状态为初值，在 ``perturbation_to_force_config``
    映射出的高精度力模型下生成——two_level 自由外推整段 duration，
    segmented 逐段积分填满 et_grid。输出文本格式星历（``EphemerisTable``）。
 
 参数语义对齐 MATLAB ``design_orbit.m`` 与 inputs-dac.txt 设计块：
-DRO 振幅+初始相位；Halo 共线点编号+带符号面外振幅+初始相位；
-NRHO 共线点编号+北/南+近月点高度+初始相位。初始相位为周期份额
+dro 振幅+初始相位；Halo 共线点编号+带符号面外振幅+初始相位；
+nrho 共线点编号+北/南+近月点高度+初始相位。初始相位为周期份额
 （0~1），历元时刻的状态 = 周期轨道参考状态沿轨道推进 ``phase × T``；
-相位零点约定：Halo/NRHO 在 y=0 穿越点，DRO 在远侧
-x 轴穿越点（e2m2e 的 DRO 参考状态为近侧穿越点，内部偏移半周期）。
-DRO 振幅取一个周期内距月距离最小/最大值的均值。
+相位零点约定：Halo/nrho 在 y=0 穿越点，dro 在远侧
+x 轴穿越点（e2m2e 的 dro 参考状态为近侧穿越点，内部偏移半周期）。
+dro 振幅取一个周期内距月距离最小/最大值的均值。
 
 已知系统差：
 
 - 参考输出 GCRS，e2m2e 在 ICRF（J2000）下传播，frame bias（~23 mas）
   在月距量级约 0.04 km，计入对比容差；
 - 维持时间按 1 年 = 365.25 天折算；
-- NRHO 近月点高度起算面取月球平均半径 1737.4 km。
+- nrho 近月点高度起算面取月球平均半径 1737.4 km。
 
 星历修正的实验调参常量在 ``tuning.py``；拼接点采样与分段打靶封装在
 ``segmented.py``。
@@ -61,16 +61,16 @@ from ..coordinate.synodic_j2000 import SynodicJ2000System
 from ..dynamics import CR3BP_Dynamics, EphemerisSystem
 from ..family.orbits import (
     design_axial,
-    design_dpo,
+    design_direct_prograde_orbit,
     design_dro,
     design_halo,
     design_horseshoe,
     design_lissajous,
-    design_lpo,
+    design_long_period_orbit,
     design_lyapunov,
     design_nrho,
-    design_ro,
-    design_spo,
+    design_resonant_orbit,
+    design_short_period_orbit,
     design_triangular,
     design_vertical,
     earth_moon_system,
@@ -159,7 +159,7 @@ DEFAULT_DESIGN_PERTURBATION: dict[str, int] = {
 _EARTH_ORBIT_TYPES = frozenset(EARTH_ORBIT_CLASS_BY_TYPE)
 _EXPECTED_ORBIT_CLASS: dict[str, str] = {
     **EARTH_ORBIT_CLASS_BY_TYPE,
-    "ELFO": "elliptical_lunar_frozen_orbit",
+    "elliptical_lunar_frozen_orbit": "elliptical_lunar_frozen_orbit",
 }
 
 #: body-fixed 帧（ITRF93 / MOON_PA）所需内核文件名，与 tests/kernel_helpers.py 一致。
@@ -200,26 +200,27 @@ class OrbitDesignResult:
     """任务轨道设计结果。
 
     Attributes:
-        orbit_type: 轨道类型（``"DRO"`` / ``"HALO"`` / ``"NRHO"`` / ``"ELFO"``）。
+        orbit_type: 轨道类型（``"dro"`` / ``"halo"`` / ``"nrho"`` /
+            ``"elliptical_lunar_frozen_orbit"``）。
         epoch_utc: 起始历元 UTC（ISO 字符串）。
         duration_day: 维持时间（天）。
         output_step_sec: 星历输出间隔（秒）。
         initial_state: 历元时刻惯性系状态（km, km/s），星历修正后首节点。
         ephemeris: 标称星历（文本格式容器：UTC + GCRS 位置 km /
             速度 m/s + 地月会合系无量纲位置）。
-        cr3bp_orbit: CR3BP 周期轨道（参考相位，无量纲）；ELFO 场景为 None。
-        cr3bp_jacobi: CR3BP 周期轨道的 Jacobi 常数；ELFO 场景为 nan。
+        cr3bp_orbit: CR3BP 周期轨道（参考相位，无量纲）；elliptical_lunar_frozen_orbit 场景为 None。
+        cr3bp_jacobi: CR3BP 周期轨道的 Jacobi 常数；elliptical_lunar_frozen_orbit 场景为 nan。
         correction: 星历修正结果（收敛标志、迭代次数、残差历史、修正后
-            patch points）；ELFO 场景为 None。
+            patch points）；elliptical_lunar_frozen_orbit 场景为 None。
         correction_method: 实际执行的星历修正方法（``"segmented"`` /
-            ``"two_level"`` 等）；ELFO 场景（无星历修正）为 None。
+            ``"two_level"`` 等）；elliptical_lunar_frozen_orbit 场景（无星历修正）为 None。
         force_config: 标称预报使用的力模型配置字典。
-        drift_e: 传播弧段 Δe 首末差（仅 ELFO）。
-        drift_aop_deg: 传播弧段 Δω 首末差（度，仅 ELFO）。
-        drift_rp_km: 传播弧段 Δrp 首末差（km，仅 ELFO）。
-        secular_aop_rate_deg_per_year: ω 线性拟合年漂移率（仅 ELFO）。
-        moon_centric_elements: 月心惯性系根数序列（仅 ELFO）。
-        orbit_class: 传播星历的实测轨道类别（近地与 ELFO，ADR 0068）；
+        drift_e: 传播弧段 Δe 首末差（仅 elliptical_lunar_frozen_orbit）。
+        drift_aop_deg: 传播弧段 Δω 首末差（度，仅 elliptical_lunar_frozen_orbit）。
+        drift_rp_km: 传播弧段 Δrp 首末差（km，仅 elliptical_lunar_frozen_orbit）。
+        secular_aop_rate_deg_per_year: ω 线性拟合年漂移率（仅 elliptical_lunar_frozen_orbit）。
+        moon_centric_elements: 月心惯性系根数序列（仅 elliptical_lunar_frozen_orbit）。
+        orbit_class: 传播星历的实测轨道类别（近地与 elliptical_lunar_frozen_orbit，ADR 0068）；
             CR3BP 参考轨道为 None。
     """
 
@@ -358,36 +359,36 @@ def _cr3bp_orbit_for(
     direction: str = "prograde",
 ) -> Orbit:
     """按规范化形状参数生成 CR3BP 周期轨道。"""
-    if sel == "DRO":
+    if sel == "dro":
         return design_dro(params["amplitude"], dynamics=dynamics)
-    if sel == "DPO":
-        return design_dpo(params["amplitude"], dynamics=dynamics)
-    if sel == "LOW_LUNAR_ORBIT":
+    if sel == "direct_prograde_orbit":
+        return design_direct_prograde_orbit(params["amplitude"], dynamics=dynamics)
+    if sel == "low_lunar_orbit":
         if direction == "retrograde":
             return design_dro(params["amplitude"], dynamics=dynamics)
-        return design_dpo(params["amplitude"], dynamics=dynamics)
-    if sel == "RO":
-        return design_ro(
+        return design_direct_prograde_orbit(params["amplitude"], dynamics=dynamics)
+    if sel == "resonant_orbit":
+        return design_resonant_orbit(
             int(params["resonance_p"]),
             int(params["resonance_q"]),
             params.get("amplitude"),
             direction=resonance_direction,
             dynamics=dynamics,
         )
-    if sel == "HALO":
+    if sel == "halo":
         return design_halo(int(params["collinear_point"]), params["amplitude"], dynamics=dynamics)
-    if sel == "LYAPUNOV":
+    if sel == "lyapunov":
         return design_lyapunov(
             int(params["collinear_point"]), params["amplitude"], dynamics=dynamics
         )
-    if sel == "NRHO":
+    if sel == "nrho":
         return design_nrho(
             int(params["collinear_point"]),
             int(params["north_south"]),
             params["perilune_height"],
             dynamics=dynamics,
         )
-    if sel == "LISSAJOUS":
+    if sel == "lissajous":
         return design_lissajous(
             int(params["collinear_point"]),
             params["amplitude_in"],
@@ -396,38 +397,38 @@ def _cr3bp_orbit_for(
             params["phase_out"],
             dynamics=dynamics,
         )
-    if sel == "AXIAL":
+    if sel == "axial":
         return design_axial(
             int(params["collinear_point"]),
             params["amplitude"],
             dynamics=dynamics,
         )
-    if sel == "VERTICAL":
+    if sel == "vertical":
         return design_vertical(
             int(params["collinear_point"]),
             params["amplitude"],
             dynamics=dynamics,
         )
-    if sel in ("L4_SPO", "L5_SPO"):
-        return design_spo(
-            4 if sel == "L4_SPO" else 5,
+    if sel in ("l4_short_period_orbit", "l5_short_period_orbit"):
+        return design_short_period_orbit(
+            4 if sel == "l4_short_period_orbit" else 5,
             params["amplitude"],
             dynamics=dynamics,
         )
-    if sel in ("L4_LPO", "L5_LPO"):
-        return design_lpo(
-            4 if sel == "L4_LPO" else 5,
+    if sel in ("l4_long_period_orbit", "l5_long_period_orbit"):
+        return design_long_period_orbit(
+            4 if sel == "l4_long_period_orbit" else 5,
             params["amplitude"],
             dynamics=dynamics,
         )
-    if sel in ("L4_HORSESHOE", "L5_HORSESHOE"):
+    if sel in ("l4_horseshoe", "l5_horseshoe"):
         return design_horseshoe(
-            4 if sel == "L4_HORSESHOE" else 5,
+            4 if sel == "l4_horseshoe" else 5,
             params["amplitude"],
             dynamics=dynamics,
         )
     return design_triangular(
-        4 if sel == "L4" else 5,
+        4 if sel == "l4" else 5,
         params["amplitude_in"],
         params["amplitude_out"],
         params["phase_in"],
@@ -480,12 +481,12 @@ def _dro_ephemeris_divergence_km(
     ephemeris: EphemerisTable,
     characteristic_length_km: float,
 ) -> float | None:
-    """返回 DRO 长期星历超过有界性阈值的最大月距，未超过或非 DRO 返回 None。
+    """返回 dro 长期星历超过有界性阈值的最大月距，未超过或非 dro 返回 None。
 
     会合系位置按逐点瞬时地月距离归一，这里乘固定的平均特征长度换算成 km，
     数值相对真实月心距的偏差在偏低约 5% 到偏高约 8% 之间，只用于与留有余量
     的阈值比较和结果叙述。"""
-    if orbit_type != "DRO" or amplitude_km is None or amplitude_km <= 0.0:
+    if orbit_type != "dro" or amplitude_km is None or amplitude_km <= 0.0:
         return None
     synodic = np.asarray(ephemeris.synodic_position, dtype=float)
     if synodic.size == 0:
@@ -506,7 +507,7 @@ def _ephemeris_result_status(
     characteristic_length_km: float,
     duration_day: float,
 ) -> tuple[ConvergenceState, FailureCause, str, ConvergenceState]:
-    """判定 DRO 长期星历有界性，返回结果三元组与传播阶段状态。
+    """判定 dro 长期星历有界性，返回结果三元组与传播阶段状态。
 
     星历修正的收敛判据只约束修正弧段内的拼接残差，不约束修正后首状态
     自由外推的长期行为。实测 150000 km 默认设计一年外推后逃逸到
@@ -555,7 +556,7 @@ def _propagate_design_ephemeris(
 
     扩展缺失与符号缺失按 RustExtensionUnavailableError 原类型放行，保留
     make dev 指引，不降级成积分失败。步长崩溃等原生 RuntimeError（实测
-    160000 km 的大振幅 DRO）转成带 INTEGRATION_FAILED 的
+    160000 km 的大振幅 dro）转成带 INTEGRATION_FAILED 的
     DesignNotConvergedError，进程内调用方拿到确定性领域错误。
     """
     try:
@@ -599,7 +600,7 @@ def _build_ephemeris_table(
 ) -> EphemerisTable:
     """把传播结果组装成文本格式星历表（UTC + GCRS + 地月会合系）。
 
-    地月会合系为地心归一（月球在 +x 单位距离处；DRO 轨道在该约定下
+    地月会合系为地心归一（月球在 +x 单位距离处；dro 轨道在该约定下
     关于 x=1 近似对称）；内部转换器输出质心归一（月球在
     1-mu），x 分量加 mu 平移对齐。
     """
@@ -699,7 +700,7 @@ def _design_elfo(
     kernel_dir: str,
     verbose: bool,  # noqa: ARG001
 ) -> OrbitDesignResult:
-    """ELFO 冻结轨道管线：经典根数 → 地心初值 → 全摄动传播 → 月心漂移分析。"""
+    """椭圆冻结轨道管线：经典根数 → 地心初值 → 全摄动传播 → 月心漂移分析。"""
 
     from ..forces import ForceModel
     from ..forces.force_mapping import perturbation_to_force_config  # noqa: I001
@@ -711,7 +712,7 @@ def _design_elfo(
         _oe2cart,
     )
 
-    # model_validator 已确保 ELFO 必填字段非 None
+    # model_validator 已确保 elliptical_lunar_frozen_orbit 必填字段非 None
     assert request.semi_major_axis is not None
     assert request.inclination is not None
     assert request.arg_of_pericenter is not None
@@ -769,7 +770,7 @@ def _design_elfo(
     et_end = et0 + duration_sec
     et_grid = et0 + np.arange(0.0, duration_sec + 0.5 * output_step, output_step)
     out = fm.propagate(state0, (et0, et_end), t_eval=et_grid, max_steps=5_000_000)
-    states = _states_on_grid(out, et_grid, "ELFO")
+    states = _states_on_grid(out, et_grid, "elliptical_lunar_frozen_orbit")
     times = et_grid[: len(states)]
 
     # 月心根数提取与漂移统计
@@ -777,14 +778,16 @@ def _design_elfo(
     moon_oe = _extract_moon_centric_elements(times, states, spice, moon_states=moon_states)
     drift = _compute_drift(moon_oe, times=times, output_step_sec=output_step)
 
-    # 星历表（ELFO 仍输出地心惯性系 + 会合系，格式与 CR3BP 一致）
+    # 星历表（elliptical_lunar_frozen_orbit 仍输出地心惯性系 + 会合系，格式与 CR3BP 一致）
     system = earth_moon_system()
     syn_j2000 = SynodicJ2000System(cr3bp_system=system, spice=spice)
     ephemeris = _build_ephemeris_table(spice, syn_j2000, et0, et_grid, states)
-    orbit_class = _design_orbit_class("ELFO", states, times, moon_states=moon_states)
+    orbit_class = _design_orbit_class(
+        "elliptical_lunar_frozen_orbit", states, times, moon_states=moon_states
+    )
 
     return OrbitDesignResult(
-        orbit_type="ELFO",
+        orbit_type="elliptical_lunar_frozen_orbit",
         epoch_utc=epoch_iso,
         duration_day=duration_sec / SECONDS_PER_DAY,
         output_step_sec=output_step,
@@ -833,7 +836,7 @@ def _design_earth_orbit(
     assert request.true_anomaly is not None
     assert request.duration is not None
 
-    selection = request.orbit_type.upper()
+    selection = request.orbit_type
     semi_major_axis = float(request.semi_major_axis)
     eccentricity = float(request.eccentricity)
     inclination = float(request.inclination)
@@ -909,11 +912,11 @@ def _design_earth_orbit(
 
 
 def _resolve_dpo_duration(
-    period: float, t_c: float, requested: float | None, label: str = "DPO"
+    period: float, t_c: float, requested: float | None, label: str = "direct_prograde_orbit"
 ) -> float:
-    """把 DPO 或顺行低月轨的传播时长换算到圈数预算内（#841）。
+    """把 direct_prograde_orbit 或顺行低月轨的传播时长换算到圈数预算内（#841）。
 
-    DPO 的 segmented 修正把整条 tile 的节点全部作为自由变量组装正规方程，
+    direct_prograde_orbit 的 segmented 修正把整条 tile 的节点全部作为自由变量组装正规方程，
     规模随圈数立方增长。主族单圈成员的周期随振幅从约 1.8 小时变到约 8 天
     量级，固定一年的时长在短周期成员上会展开成上百圈，实测无法完成。
     默认时长取 ``_DPO_DEFAULT_REVS`` 圈，显式请求超过 ``_DPO_MAX_REVS`` 圈
@@ -924,7 +927,7 @@ def _resolve_dpo_duration(
         period: 修正后的单圈周期（无量纲时间单位 TU）。
         t_c: 特征时间（秒）。
         requested: 调用方给出的时长（秒）。``None`` 表示用默认圈数。
-    label: 报错消息里的族名，默认 DPO，顺行低月轨传入本族名。
+        label: 报错消息里的族名，默认 direct_prograde_orbit，顺行低月轨传入本族名。
 
     Returns:
         解析后的传播时长（秒）。
@@ -953,13 +956,13 @@ def design_orbit(
     kernel_dir: str | None = None,
     verbose: bool = False,
 ) -> OrbitDesignResult:
-    """端到端设计标称轨道（DRO/DPO/NRHO/Halo/Lyapunov/Lissajous/L4/L5/Axial/RO/.../ELFO/近地三类）。
+    """端到端设计标称轨道（dro/direct_prograde_orbit/nrho/Halo/Lyapunov/Lissajous/L4/L5/Axial/resonant_orbit/.../elliptical_lunar_frozen_orbit/近地三类）。
 
     通过 ``request.orbit_type`` 在内部分派管线：
 
-    - **CR3BP 类型** （DRO/NRHO/Halo/Lissajous/…）：CR3BP 初猜 → 星历修正
+    - **CR3BP 类型** （dro/nrho/Halo/Lissajous/…）：CR3BP 初猜 → 星历修正
       （多重打靶）→ 高精度长期预报。
-    - **ELFO**：经典开普勒根数构造初值 → 全摄动传播 → 月心根数漂移分析。
+    - **elliptical_lunar_frozen_orbit**：经典开普勒根数构造初值 → 全摄动传播 → 月心根数漂移分析。
     - **近地三类**：经典地球根数构造初值 → 全摄动传播 → 地心类别判定。
 
     Args:
@@ -978,26 +981,26 @@ def design_orbit(
         DesignNotConvergedError: 星历修正未收敛，或修正收敛后长期传播积分失败
             （cause 为 INTEGRATION_FAILED）。
     """
-    sel = request.orbit_type.upper()
+    sel = request.orbit_type
     direction = "prograde"
-    if sel == "LOW_LUNAR_ORBIT":
+    if sel == "low_lunar_orbit":
         direction = str(getattr(request, "direction", None) or "prograde")
         if direction not in ("prograde", "retrograde"):
             raise ValueError(
-                f"LOW_LUNAR_ORBIT direction 必须为 prograde 或 retrograde，当前 {direction!r}"
+                f"low_lunar_orbit direction 必须为 prograde 或 retrograde，当前 {direction!r}"
             )
-    # 低月轨按方向复用 DPO 或 DRO 的星历修正与采样口径，其余族即自身。
+    # 低月轨按方向复用 direct_prograde_orbit 或 dro 的星历修正与采样口径，其余族即自身。
     solver_type = sel
-    if sel == "LOW_LUNAR_ORBIT":
-        solver_type = "DPO" if direction == "prograde" else "DRO"
+    if sel == "low_lunar_orbit":
+        solver_type = "direct_prograde_orbit" if direction == "prograde" else "dro"
 
     if spice is None:
         spice = SPICEManager()
         load_design_kernels(spice, kernel_dir)
     kernel_dir = kernel_dir or default_kernel_dir()
 
-    # --- ELFO 管线 ---
-    if sel == "ELFO":
+    # --- elliptical_lunar_frozen_orbit 管线 ---
+    if sel == "elliptical_lunar_frozen_orbit":
         return _design_elfo(request, spice, kernel_dir, verbose)
 
     # --- 近地类别管线 ---
@@ -1045,7 +1048,7 @@ def design_orbit(
     characteristic_length_km = system.characteristic_length
     assert characteristic_length_km is not None
     resonance_direction = "prograde"
-    if sel == "RO":
+    if sel == "resonant_orbit":
         requested_direction = getattr(request, "resonance_direction", None)
         if requested_direction is not None:
             resonance_direction = requested_direction
@@ -1065,20 +1068,20 @@ def design_orbit(
     period = float(cr3bp_orbit.period)
     t_c = system.characteristic_time
     assert t_c is not None
-    # 传播时长在族行走返回后立即解析：DPO 的圈数预算依赖修正后的单圈周期，
+    # 传播时长在族行走返回后立即解析：direct_prograde_orbit 的圈数预算依赖修正后的单圈周期，
     # 超限请求先于 SynodicJ2000 转换、力模型构建与打靶被拒绝。
-    if solver_type == "DPO":
-        duration_label = "DPO" if sel == "DPO" else "低月轨顺行"
+    if solver_type == "direct_prograde_orbit":
+        duration_label = "direct_prograde_orbit" if sel == "direct_prograde_orbit" else "低月轨顺行"
         duration_sec = _resolve_dpo_duration(
             period, float(t_c), request.duration, label=duration_label
         )
     else:
         assert request.duration is not None  # model_validator 已填默认值
         duration_sec = float(request.duration)
-    if sel in ("LISSAJOUS", "L4", "L5"):
+    if sel in ("lissajous", "l4", "l5"):
         t0_syn = 0.0
     else:
-        phase_offset = 0.5 if solver_type in ("DRO", "DPO") else 0.0
+        phase_offset = 0.5 if solver_type in ("dro", "direct_prograde_orbit") else 0.0
         t0_syn = ((phase + phase_offset) % 1.0) * period
     if t0_syn > 0.0:
         state0_syn = np.asarray(
@@ -1087,7 +1090,7 @@ def design_orbit(
     else:
         state0_syn = np.asarray(cr3bp_orbit.states[0], dtype=float)
 
-    if sel == "LISSAJOUS" and cr3bp_orbit.states.shape[0] > 1:
+    if sel == "lissajous" and cr3bp_orbit.states.shape[0] > 1:
         if float(cr3bp_orbit.times[-1]) < (correction_revolutions - 1e-9) * period:
             cr3bp_orbit = design_lissajous(
                 int(params["collinear_point"]),
@@ -1155,7 +1158,7 @@ def design_orbit(
                 forces_py.append(spec)
         # 覆盖整条 duration 所需圈数（ceil 保证 et_grid 尾部有数据）
         n_rev = max(1, math.ceil(duration_sec / (period * t_c)))
-        if sel == "LISSAJOUS" and cr3bp_orbit.states.shape[0] > 1:
+        if sel == "lissajous" and cr3bp_orbit.states.shape[0] > 1:
             # 准周期 Lissajous：重建覆盖 n_rev 圈的有界轨迹再插值采样
             if float(cr3bp_orbit.times[-1]) < (n_rev - 1e-9) * period:
                 cr3bp_orbit = design_lissajous(
@@ -1172,8 +1175,8 @@ def design_orbit(
             )
         else:
             # 按 n_rev 圈重采样整条 tile（初猜）。采样策略按族覆盖
-            # （见 _patch_sampling_for）：Halo 近月点加密；NRHO 与其余族等时间。
-            # DPO 不稳定，使用 64 点/圈缩短单弧。
+            # （见 _patch_sampling_for）：Halo 近月点加密；nrho 与其余族等时间。
+            # direct_prograde_orbit 不稳定，使用 64 点/圈缩短单弧。
             t_patch_syn_n, state_patch_syn_n = _sample_patch_points(
                 dynamics,
                 state0_syn,
@@ -1227,13 +1230,13 @@ def design_orbit(
                     verbose=verbose,
                 )
             except DesignNotConvergedError:
-                # NRHO n_rev=2 回退：9:2 贴月共振成员（近月高
+                # nrho n_rev=2 回退：9:2 贴月共振成员（近月高
                 # ~1500 km）在 phase=0.5 下两段独立打靶后 seam 失配
                 # ~10² km，合并层不收敛；改为单段 2 圈（无合并层）可收敛。
                 # 反之 phase=0 端点单段不收敛、原路径可收敛，两种策略
                 # 互补，按失败自动切换。仅限 n_rev=2（多圈单段长弧打靶
                 # 另有收敛风险）。
-                if sel != "NRHO" or n_rev != 2 or revs_per_group >= n_rev:
+                if sel != "nrho" or n_rev != 2 or revs_per_group >= n_rev:
                     raise
                 t_patch_long, s_patch_long, max_residual = _design_apolune_segmented(
                     forces_py,
@@ -1336,8 +1339,8 @@ def design_orbit(
             stages=_design_stages(propagation_status=propagation_status),
         )
 
-    # --- 稳定轨道路径（DRO 等）：Rust 多重打靶（速度加权）+ 长期预报 ---
-    # 不稳定族（HALO/NRHO/DPO）已由请求校验层规范化为 segmented，不会到达此路径。
+    # --- 稳定轨道路径（dro 等）：Rust 多重打靶（速度加权）+ 长期预报 ---
+    # 不稳定族（halo/nrho/direct_prograde_orbit）已由请求校验层规范化为 segmented，不会到达此路径。
     # Rust 打靶 + vel_weight（=pos_tol/vel_tol）：速度项加权后在容差尺度
     # 与位置可比，LM 真正压速度连续到 ≤0.01 m/s，修正解落在准周期轨道上，
     # 稳定轨道自由外推有界（不加权则位置项单边主导，产出速度跳变数十 m/s
@@ -1375,7 +1378,7 @@ def design_orbit(
         frame_pairs=[("ITRF93", "J2000"), ("MOON_PA", "J2000")],
     )
     try:
-        # 上限按族取：DRO 需容纳 200000 km 的 109 次慢收敛尾部，未覆盖的
+        # 上限按族取：dro 需容纳 200000 km 的 109 次慢收敛尾部，未覆盖的
         # 族用通用上限。见 tuning.TWO_LEVEL_MAX_ITER_BY_ORBIT_TYPE。
         _ms_max_iter = TWO_LEVEL_MAX_ITER_BY_ORBIT_TYPE.get(solver_type, TWO_LEVEL_MAX_ITER)
         result = _msc(

@@ -289,8 +289,8 @@ def test_injected_config_crosses_worker_boundary(monkeypatch, tmp_path):
 
     facade = Facade(config=Config(catalog_dir=str(injected_dir)))
     with pytest.MonkeyPatch.context() as mp:
-        _fake_design(mp, _make_design_result(orbit_type="DRO"))
-        facade.design_orbit(orbit_type="DRO")
+        _fake_design(mp, _make_design_result(orbit_type="dro"))
+        facade.design_orbit(orbit_type="dro")
     # 前提：记录确实落在注入目录（同 facade 进程内可查）
     assert facade.catalog.catalog_query(orbit_family="dro").records
 
@@ -332,9 +332,9 @@ def test_catalog_records_survive_worker_kill():
     # 经公共缝播种一条记录（fake 算法结果 → facade 自动入库）；fake 只作用于
     # 播种阶段，不影响后续真实路径与 conftest 的 catalog 目录隔离。
     with pytest.MonkeyPatch.context() as mp:
-        _fake_design(mp, _make_design_result(orbit_type="DRO"))
+        _fake_design(mp, _make_design_result(orbit_type="dro"))
         seed_facade = Facade(Config())
-        seed_facade.design_orbit(orbit_type="DRO")
+        seed_facade.design_orbit(orbit_type="dro")
 
     started = time.monotonic()
 

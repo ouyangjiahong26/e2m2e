@@ -33,17 +33,19 @@ __all__ = [
 ]
 
 _GLOBAL_AMPLITUDE_OUT_RANGES = _with_global_amplitude_out(_range_map())
-#: DRO 与 DPO 的轨道设计振幅包络分别标定（ADR 0061）：DRO 的 200000 km
+#: dro 与 direct_prograde_orbit 的轨道设计振幅包络分别标定（ADR 0061）：dro 的 200000 km
 #: 上界来自 150000 到 200000 km、5000 km 步长的标定。175000 km 到
 #: 200000 km 的一年星历有界，150000 km 到 170000 km 属于逃逸带，其中
 #: 160000 km 的长期传播失败直接抛 DesignNotConvergedError，其余点返回
-#: DIVERGED 并发长期有界性告警。150000 km 以下未逐点复核。DPO 的
+#: DIVERGED 并发长期有界性告警。150000 km 以下未逐点复核。direct_prograde_orbit 的
 #: 27000 km 上界是 segmented 星历修正端到端实测到的最高振幅（#841）：
 #: 默认两圈 14.32 天 169 秒收敛，27500 km 成员在同样两圈下分段打靶
 #: 不收敛（残差 2.87e1 km）。CR3BP 族行走可走到 27752 km 的折叠极值，
 #: 设计侧不声明到那里。族生成侧另有独立包络。
 _DRO_RANGES = _with_global_amplitude_out(_range_map(amplitude=NumericRange(1737.0, 200000.0)))
-_DPO_RANGES = _with_global_amplitude_out(_range_map(amplitude=NumericRange(1737.0, 27000.0)))
+_DIRECT_PROGRADE_ORBIT_RANGES = _with_global_amplitude_out(
+    _range_map(amplitude=NumericRange(1737.0, 27000.0))
+)
 #: 低月轨振幅包络（ADR 0068 决策 5，经 #874 修订注补充标定），振幅取一个
 #: 周期内距月心距离最小与最大的均值。上界 11400 km 取顺行与逆行可达窗口
 #: 的交集：顺行 CR3BP 行走在 11886 km 处最大月心距 0.03099 DU 仍判低月轨，
@@ -51,13 +53,17 @@ _DPO_RANGES = _with_global_amplitude_out(_range_map(amplitude=NumericRange(1737.
 #: distant_retrograde，设计链路不按月心距过滤，上界须落在逆行仍判低月轨的
 #: 11449.7 km 以下，取保守圆整值 11400 km。下界 5500 km 由逆行 DRO 的星历
 #: 修正可达域决定：10 天弧上 5400 km 的位置残差 0.48 km 不收敛，5450 km
-#: 起收敛。顺行 DPO 能走到更低与更高振幅，包络取两方向的交集。
+#: 起收敛。顺行 direct_prograde_orbit 能走到更低与更高振幅，包络取两方向的交集。
 _LOW_LUNAR_ORBIT_RANGES = _with_global_amplitude_out(
     _range_map(amplitude=NumericRange(5500.0, 11400.0))
 )
-_SPO_RANGES = _with_global_amplitude_out(_range_map(amplitude=NumericRange(1737.0, 200000.0)))
-_LPO_RANGES = _with_global_amplitude_out(_range_map(amplitude=NumericRange(1000.0, 110000.0)))
-#: RO（共振轨道）：支持的比值分布在不同偏心族与方向上，不能再用全比例
+_SHORT_PERIOD_ORBIT_RANGES = _with_global_amplitude_out(
+    _range_map(amplitude=NumericRange(1737.0, 200000.0))
+)
+_LONG_PERIOD_ORBIT_RANGES = _with_global_amplitude_out(
+    _range_map(amplitude=NumericRange(1000.0, 110000.0))
+)
+#: resonant_orbit（共振轨道）：支持的比值分布在不同偏心族与方向上，不能再用全比例
 #: 交集表达共同可达域。振幅包络取内共振五个锚点、顺行外共振 1:2 与
 #: 逆行 2:1 实测振幅的并集并留余量，设计时若指定振幅而族行走无法命中
 #: 则诚实报错；resonance_p/q 为包围盒粗筛，合法三元组
@@ -122,13 +128,13 @@ _HEO_RANGES = _range_map(
 
 _EARTH_ORBIT_DEFAULTS: Mapping[str, Mapping[str, float]] = MappingProxyType(
     {
-        "LOW_EARTH_ORBIT": MappingProxyType(
+        "low_earth_orbit": MappingProxyType(
             {"semi_major_axis": 6878.137, "eccentricity": 0.0, "inclination": 97.4017}
         ),
-        "MEDIUM_EARTH_ORBIT": MappingProxyType(
+        "medium_earth_orbit": MappingProxyType(
             {"semi_major_axis": 26560.0, "eccentricity": 0.0, "inclination": 55.0}
         ),
-        "HIGHLY_ELLIPTICAL_ORBIT": MappingProxyType(
+        "highly_elliptical_orbit": MappingProxyType(
             {
                 "semi_major_axis": 26610.0,
                 "eccentricity": 0.74,
@@ -152,30 +158,57 @@ _VERTICAL_RANGES = _with_global_amplitude_out(
 
 _ORBIT_TYPE_RANGES: Mapping[str, Mapping[str, NumericRange]] = MappingProxyType(
     {
-        "DRO": _DRO_RANGES,
-        "DPO": _DPO_RANGES,
-        "LOW_LUNAR_ORBIT": _LOW_LUNAR_ORBIT_RANGES,
-        "NRHO": _with_global_amplitude_out(
+        "dro": _DRO_RANGES,
+        "direct_prograde_orbit": _DIRECT_PROGRADE_ORBIT_RANGES,
+        "low_lunar_orbit": _LOW_LUNAR_ORBIT_RANGES,
+        "nrho": _with_global_amplitude_out(
             _range_map(perilune_height=NumericRange(100.0, 40000.0))
         ),
-        "RO": _RO_RANGES,
-        "L4": _GLOBAL_AMPLITUDE_OUT_RANGES,
-        "L5": _GLOBAL_AMPLITUDE_OUT_RANGES,
-        "AXIAL": _with_global_amplitude_out(_range_map(amplitude=NumericRange(-60000.0, 60000.0))),
-        "VERTICAL": _VERTICAL_RANGES,
-        "LYAPUNOV": _with_global_amplitude_out(_range_map(amplitude=NumericRange(5000.0, 60000.0))),
-        "L4_SPO": _SPO_RANGES,
-        "L5_SPO": _SPO_RANGES,
-        "L4_LPO": _LPO_RANGES,
-        "L5_LPO": _LPO_RANGES,
-        "L4_HORSESHOE": _HORSESHOE_RANGES,
-        "L5_HORSESHOE": _HORSESHOE_RANGES,
-        "ELFO": _GLOBAL_AMPLITUDE_OUT_RANGES,
-        "LOW_EARTH_ORBIT": _LEO_RANGES,
-        "MEDIUM_EARTH_ORBIT": _MEO_RANGES,
-        "HIGHLY_ELLIPTICAL_ORBIT": _HEO_RANGES,
+        "resonant_orbit": _RO_RANGES,
+        "l4": _GLOBAL_AMPLITUDE_OUT_RANGES,
+        "l5": _GLOBAL_AMPLITUDE_OUT_RANGES,
+        "axial": _with_global_amplitude_out(_range_map(amplitude=NumericRange(-60000.0, 60000.0))),
+        "vertical": _VERTICAL_RANGES,
+        "lyapunov": _with_global_amplitude_out(_range_map(amplitude=NumericRange(5000.0, 60000.0))),
+        "l4_short_period_orbit": _SHORT_PERIOD_ORBIT_RANGES,
+        "l5_short_period_orbit": _SHORT_PERIOD_ORBIT_RANGES,
+        "l4_long_period_orbit": _LONG_PERIOD_ORBIT_RANGES,
+        "l5_long_period_orbit": _LONG_PERIOD_ORBIT_RANGES,
+        "l4_horseshoe": _HORSESHOE_RANGES,
+        "l5_horseshoe": _HORSESHOE_RANGES,
+        "elliptical_lunar_frozen_orbit": _GLOBAL_AMPLITUDE_OUT_RANGES,
+        "low_earth_orbit": _LEO_RANGES,
+        "medium_earth_orbit": _MEO_RANGES,
+        "highly_elliptical_orbit": _HEO_RANGES,
     }
 )
+
+_ORBIT_TYPE_VALUES: tuple[str, ...] = (
+    "dro",
+    "direct_prograde_orbit",
+    "low_lunar_orbit",
+    "nrho",
+    "halo",
+    "lyapunov",
+    "lissajous",
+    "l4",
+    "l5",
+    "axial",
+    "vertical",
+    "resonant_orbit",
+    "l4_short_period_orbit",
+    "l5_short_period_orbit",
+    "l4_long_period_orbit",
+    "l5_long_period_orbit",
+    "l4_horseshoe",
+    "l5_horseshoe",
+    "elliptical_lunar_frozen_orbit",
+    "low_earth_orbit",
+    "medium_earth_orbit",
+    "highly_elliptical_orbit",
+)
+
+_ORBIT_TYPE_VALUES_TEXT = "/".join(_ORBIT_TYPE_VALUES)
 
 #: L3 Lyapunov 设计域（ADR 0067）。固定 x₀ 延拓在 L3 上扫到 500000 km
 #: 仍未失效，公开上界取 95000 km 的保守圆整值。下界沿用设计侧最小振幅
@@ -212,35 +245,32 @@ _DESIGN_ORBIT_FIELD_UNITS: Mapping[str, str] = MappingProxyType(
 class DesignOrbitRequest(_ApiModel):
     """任务轨道设计输入。
 
-    统一覆盖 CR3BP 周期轨道（DRO/NRHO/Halo/Lissajous/…）、ELFO 冻结轨道
+    统一覆盖 CR3BP 周期轨道（dro/nrho/halo/lissajous/…）、椭圆冻结轨道
+    （elliptical_lunar_frozen_orbit）
     和近地三类（低地、中地、高椭圆）。按 orbit_type 分派校验与默认值
     填充（``model_validator``）。duration 统一用秒。
     """
 
-    orbit_type: str = Field(
-        description=(
-            "DRO/DPO/LOW_LUNAR_ORBIT/NRHO/HALO/LYAPUNOV/LISSAJOUS/L4/L5/AXIAL/VERTICAL/RO"
-            "/L4_SPO/L5_SPO/L4_LPO/L5_LPO/L4_HORSESHOE/L5_HORSESHOE/ELFO"
-            "/LOW_EARTH_ORBIT/MEDIUM_EARTH_ORBIT/HIGHLY_ELLIPTICAL_ORBIT"
-        )
-    )
+    orbit_type: str = Field(description=f"设计类型：{_ORBIT_TYPE_VALUES_TEXT}")
     # CR3BP 形状参数（字段约束为跨类型全局上下限；model_validator 内按类型收紧）
     amplitude: float | None = Field(default=None, ge=-110000.0, le=700000.0)
     resonance_p: int | None = Field(
         default=None,
         ge=1,
-        description="共振比卫星侧整数（p:q = 卫星:月球惯性圈数绝对值比），仅 RO 用",
+        description="共振比卫星侧整数（p:q = 卫星:月球惯性圈数绝对值比），仅 resonant_orbit 用",
     )
-    resonance_q: int | None = Field(default=None, ge=1, description="共振比月球侧整数，仅 RO 用")
+    resonance_q: int | None = Field(
+        default=None, ge=1, description="共振比月球侧整数，仅 resonant_orbit 用"
+    )
     resonance_direction: str | None = Field(
         default=None,
-        description="共振方向：prograde/retrograde，仅 RO 用；缺省 prograde。"
+        description="共振方向：prograde/retrograde，仅 resonant_orbit 用；缺省 prograde。"
         "逆行净卷绕 w=−(p+q)，顺行 w=p−q",
     )
     phase: float | None = Field(default=None, ge=0.0, le=1.0)
     direction: str | None = Field(
         default=None,
-        description="方向：prograde/retrograde，仅 LOW_LUNAR_ORBIT 用；缺省 prograde。",
+        description="方向：prograde/retrograde，仅 low_lunar_orbit 用；缺省 prograde。",
     )
     collinear_point: int | None = Field(
         default=None,
@@ -248,8 +278,8 @@ class DesignOrbitRequest(_ApiModel):
         le=3,
         description=(
             "共线平动点编号：1=L1，2=L2，3=L3。"
-            "HALO、NRHO 与 VERTICAL 仅 1、2，LYAPUNOV 与 LISSAJOUS 支持 3，"
-            "AXIAL 的 L3 尚未实现"
+            "halo、nrho 与 vertical 仅 1、2，lyapunov 与 lissajous 支持 3，"
+            "axial 的 L3 尚未实现"
         ),
     )
     north_south: int | None = Field(default=None, ge=1, le=2)
@@ -259,15 +289,23 @@ class DesignOrbitRequest(_ApiModel):
     phase_out: float | None = Field(default=None, ge=0.0, le=1.0)
     # 共享参数
     perilune_height: float | None = Field(default=None, gt=0.0, le=40000.0)
-    # ELFO 形状参数
+    # elliptical_lunar_frozen_orbit 形状参数
     inclination: float | None = Field(
-        default=None, ge=0.0, le=180.0, description="倾角（度），ELFO 与近地类别用"
+        default=None,
+        ge=0.0,
+        le=180.0,
+        description="倾角（度），elliptical_lunar_frozen_orbit 与近地类别用",
     )
     arg_of_pericenter: float | None = Field(
-        default=None, ge=0.0, lt=360.0, description="近月点幅角（度），ELFO 用，默认 270"
+        default=None,
+        ge=0.0,
+        lt=360.0,
+        description="近月点幅角（度），elliptical_lunar_frozen_orbit 用，默认 270",
     )
     semi_major_axis: float | None = Field(
-        default=None, gt=0.0, description="半长轴（km），ELFO 必填，近地类别有默认值"
+        default=None,
+        gt=0.0,
+        description="半长轴（km），elliptical_lunar_frozen_orbit 必填，近地类别有默认值",
     )
     # 近地类别形状参数
     eccentricity: float | None = Field(
@@ -289,8 +327,9 @@ class DesignOrbitRequest(_ApiModel):
         gt=0.0,
         description=(
             "传播时长（秒）；None 时按 orbit_type 填默认。近地三类默认"
-            "86400 s，ELFO 默认 60 天，LYAPUNOV 的 L3 默认约一个周期"
-            "（2400000 s），L1/L2 默认一年。DPO 与顺行低月轨按修正后的单圈周期取两圈，"
+            "86400 s，elliptical_lunar_frozen_orbit 默认 60 天，lyapunov 的 L3 默认约一个周期"
+            "（2400000 s），L1/L2 默认一年。direct_prograde_orbit 与顺行低月轨按修正后的"
+            "单圈周期取两圈，"
             "最多两圈，超过的请求被拒绝"
         ),
     )
@@ -302,11 +341,10 @@ class DesignOrbitRequest(_ApiModel):
     # 修正参数
     correction_method: str = Field(
         default="two_level",
-        description="星历修正方法：standard/two_level（稳定轨道，如 DRO）/segmented（"
+        description="星历修正方法：standard/two_level（稳定轨道，如 dro）/segmented（"
         "不稳定轨道，全程分段打靶）。未显式指定时按族分派默认"
-        "（HALO/NRHO/DPO/LYAPUNOV → segmented，顺行低月轨 → segmented，"
-        "逆行低月轨与其余 CR3BP 族 → two_level）；显式传入与族冲突的值时"
-        "告警并改写",
+        "（halo/nrho/direct_prograde_orbit/lyapunov → segmented，顺行低月轨 → segmented，"
+        "逆行低月轨与其余 CR3BP 族 → two_level）；显式传入与族冲突的值时告警并改写",
     )
     correction_revolutions: int = Field(default=1, ge=1)
 
@@ -317,29 +355,29 @@ class DesignOrbitRequest(_ApiModel):
         """返回指定轨道类型和上下文下适用的条件数值范围。"""
         if not isinstance(orbit_type, str):
             raise ValueError(f"orbit_type 必须为字符串，当前 {orbit_type!r}")
-        selection = orbit_type.upper()
-        if selection in ("LISSAJOUS", "HALO"):
+        selection = orbit_type
+        if selection in ("lissajous", "halo"):
             point = 2 if collinear_point is None else collinear_point
-            if point not in (1, 2, 3) or (selection == "HALO" and point == 3):
-                allowed = "1、2 或 3" if selection == "LISSAJOUS" else "1 或 2"
+            if point not in (1, 2, 3) or (selection == "halo" and point == 3):
+                allowed = "1、2 或 3" if selection == "lissajous" else "1 或 2"
                 raise ValueError(
                     f"{selection} collinear_point 必须为 {allowed}，当前 {collinear_point!r}"
                 )
-            if selection == "LISSAJOUS":
+            if selection == "lissajous":
                 ranges = _LISSAJOUS_L3_RANGES if point == 3 else _LISSAJOUS_L1_L2_RANGES
             else:
                 # L1 设计域止于固定 z0 延拓安全上界 26 908 km（0.07×特征长度，
                 # 与族生成侧上限同源，#643 探测确认；族折叠点约 32674 km 在其后，
-                # 折叠点后经 NRHO 路径可达）；L2 放宽到 z0 折叠顶 ≈77 787 km 内
+                # 折叠点后经 nrho 路径可达）；L2 放宽到 z0 折叠顶 ≈77 787 km 内
                 # 的 77 000 km
                 limit = 26_908.0 if point == 1 else 77_000.0
                 ranges = _with_global_amplitude_out(
                     _range_map(amplitude=NumericRange(-limit, limit))
                 )
-        elif selection == "LYAPUNOV":
+        elif selection == "lyapunov":
             if collinear_point not in (None, 1, 2, 3):
                 raise ValueError(
-                    f"LYAPUNOV collinear_point 必须为 1、2 或 3，当前 {collinear_point!r}"
+                    f"lyapunov collinear_point 必须为 1、2 或 3，当前 {collinear_point!r}"
                 )
             ranges = _LYAPUNOV_L3_RANGES if collinear_point == 3 else _ORBIT_TYPE_RANGES[selection]
         else:
@@ -353,19 +391,19 @@ class DesignOrbitRequest(_ApiModel):
     def valid_range_contexts(cls) -> tuple[tuple[str, int | None], ...]:
         """全量导出条件值域用的 (orbit_type, collinear_point) 键集。
 
-        无平动点条件的族 point 为 None。HALO、LISSAJOUS 与 LYAPUNOV 按
-        平动点展开（HALO 为 L1/L2 两档独立域，LISSAJOUS 1/2 同表、3 独立，
-        LYAPUNOV 1/2 同表、3 独立）。
+        无平动点条件的族 point 为 None。halo、lissajous 与 lyapunov 按
+        平动点展开（halo 为 L1/L2 两档独立域，lissajous 1/2 同表、3 独立，
+        lyapunov 1/2 同表、3 独立）。
         """
         contexts = [(orbit_type, None) for orbit_type in _ORBIT_TYPE_RANGES]
         return (
             *contexts,
-            ("HALO", 1),
-            ("HALO", 2),
-            ("LISSAJOUS", 1),
-            ("LISSAJOUS", 2),
-            ("LISSAJOUS", 3),
-            ("LYAPUNOV", 3),
+            ("halo", 1),
+            ("halo", 2),
+            ("lissajous", 1),
+            ("lissajous", 2),
+            ("lissajous", 3),
+            ("lyapunov", 3),
         )
 
     @classmethod
@@ -390,22 +428,24 @@ class DesignOrbitRequest(_ApiModel):
 
     @model_validator(mode="after")
     def _validate_orbit_type(self) -> DesignOrbitRequest:
-        sel = self.orbit_type.upper()
+        sel = self.orbit_type
         if self.direction is not None and self.direction not in ("prograde", "retrograde"):
             raise ValueError(f"direction 必须为 prograde 或 retrograde，当前 {self.direction!r}")
-        if sel == "LOW_LUNAR_ORBIT" and self.direction is None:
+        if sel == "low_lunar_orbit" and self.direction is None:
             self.direction = "prograde"
-        # duration 默认：CR3BP 1 年，ELFO 60 天。DPO 与顺行低月轨由算法层按
-        # 修正后的单圈周期折算默认圈数（见 _resolve_dpo_duration），因为折算
-        # 依赖振幅决定的周期，模型层拿不到；逆行低月轨沿用 DRO 的一年。
+        # duration 默认：CR3BP 1 年，椭圆冻结轨道 60 天。direct_prograde_orbit
+        # 与顺行低月轨由算法层按修正后的单圈周期折算默认圈数（见
+        # _resolve_dpo_duration），因为折算依赖振幅决定的周期，模型层拿不到；
+        # 逆行低月轨沿用 dro 的一年。
         if self.duration is None and not (
-            sel == "DPO" or (sel == "LOW_LUNAR_ORBIT" and self.direction == "prograde")
+            sel == "direct_prograde_orbit"
+            or (sel == "low_lunar_orbit" and self.direction == "prograde")
         ):
-            if sel == "ELFO":
+            if sel == "elliptical_lunar_frozen_orbit":
                 self.duration = 5184000.0
             elif sel in _EARTH_ORBIT_TYPES:
                 self.duration = 86400.0
-            elif sel == "LYAPUNOV" and self.collinear_point == 3:
+            elif sel == "lyapunov" and self.collinear_point == 3:
                 # L3 默认取约一个周期，与设计包络的星历标定一致。
                 self.duration = 2400000.0
             else:
@@ -417,9 +457,9 @@ class DesignOrbitRequest(_ApiModel):
             self._validate_earth_orbit(sel)
             return self
 
-        if sel == "ELFO":
+        if sel == "elliptical_lunar_frozen_orbit":
             if self.semi_major_axis is None:
-                raise ValueError("ELFO 必须提供 semi_major_axis")
+                raise ValueError("elliptical_lunar_frozen_orbit 必须提供 semi_major_axis")
             if self.inclination is None:
                 self.inclination = 75.0
             if self.arg_of_pericenter is None:
@@ -430,22 +470,22 @@ class DesignOrbitRequest(_ApiModel):
             return self
 
         # CR3BP 类型：按类型填默认值
-        if sel == "DRO":
+        if sel == "dro":
             if self.amplitude is None:
                 self.amplitude = 10000.0
             if self.phase is None:
                 self.phase = 0.5001
-        elif sel == "DPO":
+        elif sel == "direct_prograde_orbit":
             if self.amplitude is None:
                 self.amplitude = 20000.0
             if self.phase is None:
                 self.phase = 0.5001
-        elif sel == "LOW_LUNAR_ORBIT":
+        elif sel == "low_lunar_orbit":
             if self.amplitude is None:
                 self.amplitude = 8000.0
             if self.phase is None:
                 self.phase = 0.5001
-        elif sel == "HALO":
+        elif sel == "halo":
             if self.collinear_point is None:
                 self.collinear_point = 2
             if self.amplitude is None:
@@ -453,8 +493,8 @@ class DesignOrbitRequest(_ApiModel):
             if self.phase is None:
                 self.phase = 0.0
             if self.collinear_point not in (1, 2):
-                raise ValueError(f"HALO collinear_point 必须为 1 或 2，当前 {self.collinear_point}")
-        elif sel == "NRHO":
+                raise ValueError(f"halo collinear_point 必须为 1 或 2，当前 {self.collinear_point}")
+        elif sel == "nrho":
             if self.collinear_point is None:
                 self.collinear_point = 2
             if self.north_south is None:
@@ -464,8 +504,8 @@ class DesignOrbitRequest(_ApiModel):
             if self.phase is None:
                 self.phase = 0.5
             if self.collinear_point not in (1, 2):
-                raise ValueError(f"NRHO collinear_point 必须为 1 或 2，当前 {self.collinear_point}")
-        elif sel == "LISSAJOUS":
+                raise ValueError(f"nrho collinear_point 必须为 1 或 2，当前 {self.collinear_point}")
+        elif sel == "lissajous":
             if self.collinear_point is None:
                 self.collinear_point = 2
             if self.amplitude_in is None:
@@ -476,7 +516,7 @@ class DesignOrbitRequest(_ApiModel):
                 self.phase_in = 0.01
             if self.phase_out is None:
                 self.phase_out = 0.55
-        elif sel in ("L4", "L5"):
+        elif sel in ("l4", "l5"):
             if self.amplitude_in is None:
                 self.amplitude_in = 8000.0
             if self.amplitude_out is None:
@@ -485,7 +525,7 @@ class DesignOrbitRequest(_ApiModel):
                 self.phase_in = 0.0
             if self.phase_out is None:
                 self.phase_out = 0.0
-        elif sel == "LYAPUNOV":
+        elif sel == "lyapunov":
             if self.collinear_point is None:
                 self.collinear_point = 2
             if self.amplitude is None:
@@ -494,16 +534,16 @@ class DesignOrbitRequest(_ApiModel):
                 self.phase = 0.0
             if self.collinear_point not in (1, 2, 3):
                 raise ValueError(
-                    f"LYAPUNOV collinear_point 必须为 1、2 或 3，当前 {self.collinear_point}"
+                    f"lyapunov collinear_point 必须为 1、2 或 3，当前 {self.collinear_point}"
                 )
-        elif sel == "AXIAL":
+        elif sel == "axial":
             if self.collinear_point is None:
                 self.collinear_point = 2
             if self.amplitude is None:
                 self.amplitude = 5000.0
             if self.phase is None:
                 self.phase = 0.0
-        elif sel == "VERTICAL":
+        elif sel == "vertical":
             if self.collinear_point is None:
                 self.collinear_point = 2
             if self.amplitude is None:
@@ -514,24 +554,24 @@ class DesignOrbitRequest(_ApiModel):
                 raise ValueError("amplitude 不能为 0")
             if self.collinear_point not in (1, 2):
                 raise ValueError(
-                    f"VERTICAL collinear_point 必须为 1 或 2，当前 {self.collinear_point}"
+                    f"vertical collinear_point 必须为 1 或 2，当前 {self.collinear_point}"
                 )
-        elif sel in ("L4_SPO", "L5_SPO"):
+        elif sel in ("l4_short_period_orbit", "l5_short_period_orbit"):
             if self.amplitude is None:
                 self.amplitude = 10000.0
             if self.phase is None:
                 self.phase = 0.0
-        elif sel in ("L4_LPO", "L5_LPO"):
+        elif sel in ("l4_long_period_orbit", "l5_long_period_orbit"):
             if self.amplitude is None:
                 self.amplitude = 50000.0
             if self.phase is None:
                 self.phase = 0.0
-        elif sel in ("L4_HORSESHOE", "L5_HORSESHOE"):
+        elif sel in ("l4_horseshoe", "l5_horseshoe"):
             if self.amplitude is None:
                 self.amplitude = 100000.0
             if self.phase is None:
                 self.phase = 0.0
-        elif sel == "RO":
+        elif sel == "resonant_orbit":
             if self.resonance_p is None:
                 self.resonance_p = 3
             if self.resonance_q is None:
@@ -540,7 +580,8 @@ class DesignOrbitRequest(_ApiModel):
                 self.resonance_direction = "prograde"
             if self.resonance_direction not in RO_RESONANCE_DIRECTIONS:
                 raise ValueError(
-                    f"RO resonance_direction 必须为 {'/'.join(RO_RESONANCE_DIRECTIONS)}，"
+                    f"resonant_orbit resonance_direction 必须为 "
+                    f"{'/'.join(RO_RESONANCE_DIRECTIONS)}，"
                     f"当前 {self.resonance_direction!r}"
                 )
             if (
@@ -549,7 +590,7 @@ class DesignOrbitRequest(_ApiModel):
                 self.resonance_direction,
             ) not in RO_SUPPORTED_RESONANCES:
                 raise ValueError(
-                    f"RO 共振比 {self.resonance_p}:{self.resonance_q}"
+                    f"resonant_orbit 共振比 {self.resonance_p}:{self.resonance_q}"
                     f"（{self.resonance_direction}）不支持；"
                     f"支持 {ro_supported_text()}（p:q = 卫星:月球惯性圈数比）"
                 )
@@ -558,12 +599,7 @@ class DesignOrbitRequest(_ApiModel):
             if self.phase is None:
                 self.phase = 0.0
         else:
-            raise ValueError(
-                f"orbit_type 必须为 DRO/DPO/LOW_LUNAR_ORBIT"
-                f"/NRHO/HALO/LYAPUNOV/LISSAJOUS/L4/L5/AXIAL/VERTICAL/RO"
-                f"/L4_SPO/L5_SPO/L4_LPO/L5_LPO/L4_HORSESHOE/L5_HORSESHOE/ELFO"
-                f"/LOW_EARTH_ORBIT/MEDIUM_EARTH_ORBIT/HIGHLY_ELLIPTICAL_ORBIT，当前 {sel!r}"
-            )
+            raise ValueError(f"orbit_type 必须为 {_ORBIT_TYPE_VALUES_TEXT}，当前 {sel!r}")
         self._dispatch_correction_method(sel)
         self._validate_conditional_ranges(sel)
         return self
@@ -616,11 +652,11 @@ class DesignOrbitRequest(_ApiModel):
         （不拒绝，兼容既有调用方）。请求对象经此即为事实，算法层只做
         防御检查。
         """
-        if selection == "LOW_LUNAR_ORBIT":
+        if selection == "low_lunar_orbit":
             if self.direction == "prograde":
                 self._coerce_correction_method(
                     "segmented",
-                    "顺行低月轨复用 DPO 的不稳定分支，星历修正只支持 segmented",
+                    "顺行低月轨复用 direct_prograde_orbit 的不稳定分支，星历修正只支持 segmented",
                 )
             elif self.correction_method == "segmented":
                 self._coerce_correction_method(
@@ -662,7 +698,7 @@ class DesignOrbitResponse(ResultResponse):
     （画图 / 落盘 / design→control 链式）可仅依赖 Facade，不必穿透 algorithm
     层。``states`` / ``times`` 为 CR3BP 参考周期轨道（无量纲会合系），
     ``ephemeris`` 为标称星历（GCRS km / 速度 m/s + 会合系，``EphemerisTable``
-    全字段）。ELFO 场景下 CR3BP/修正字段为 None/默认值，漂移字段填充。
+    全字段）。elliptical_lunar_frozen_orbit 场景下 CR3BP/修正字段为 None/默认值，漂移字段填充。
     """
 
     orbit_type: str
@@ -673,12 +709,12 @@ class DesignOrbitResponse(ResultResponse):
     correction_iterations: int
     correction_method: str | None = Field(
         default=None,
-        description="实际执行的星历修正方法；ELFO 场景（无星历修正）为 None",
+        description="实际执行的星历修正方法；椭圆冻结轨道场景（无星历修正）为 None",
     )
     force_config: dict[str, Any]
     mu: float | None = Field(
         default=None,
-        description="CR3BP 质量比 μ = m₂/(m₁+m₂)；ELFO 场景为 None",
+        description="CR3BP 质量比 μ = m₂/(m₁+m₂)；椭圆冻结轨道场景为 None",
     )
     states: list[list[float]] = Field(
         default_factory=list,
@@ -687,11 +723,12 @@ class DesignOrbitResponse(ResultResponse):
     taxonomy_labels: list[str] = Field(
         default_factory=list,
         description="分类学标签（ADR 0042）：对 CR3BP 参考轨道的实测多标签"
-        "（规范字符串，如 halo_l2_northern）；ELFO 等无 CR3BP 场景为空表",
+        "（规范字符串，如 halo_l2_northern）；椭圆冻结轨道等无 CR3BP 场景为空表",
     )
     orbit_class: str | None = Field(
         default=None,
-        description="实测轨道类别（ADR 0068）；近地与 ELFO 由传播星历判定，CR3BP 参考轨道保持 None",
+        description="实测轨道类别（ADR 0068）；近地与椭圆冻结轨道由传播星历判定，"
+        "CR3BP 参考轨道保持 None",
     )
     times: list[float] = Field(
         default_factory=list,
@@ -701,11 +738,13 @@ class DesignOrbitResponse(ResultResponse):
         default=None,
         description="标称星历（EphemerisTable 全字段：UTC + GCRS km/m/s + 会合系）",
     )
-    drift_e: float | None = Field(default=None, description="传播弧段 Δe（仅 ELFO）")
-    drift_aop_deg: float | None = Field(default=None, description="传播弧段 Δω 度（仅 ELFO）")
-    drift_rp_km: float | None = Field(default=None, description="传播弧段 Δrp km（仅 ELFO）")
+    drift_e: float | None = Field(default=None, description="传播弧段 Δe（仅椭圆冻结轨道）")
+    drift_aop_deg: float | None = Field(
+        default=None, description="传播弧段 Δω 度（仅椭圆冻结轨道）"
+    )
+    drift_rp_km: float | None = Field(default=None, description="传播弧段 Δrp km（仅椭圆冻结轨道）")
     secular_aop_rate_deg_per_year: float | None = Field(
-        default=None, description="ω 线性拟合年漂移率（仅 ELFO）"
+        default=None, description="ω 线性拟合年漂移率（仅椭圆冻结轨道）"
     )
     record_id: str | None = Field(
         default=None,

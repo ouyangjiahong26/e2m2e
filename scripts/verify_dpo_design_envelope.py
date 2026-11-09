@@ -27,7 +27,7 @@ def _run(amplitude_km: float, *, bypass_validation: bool) -> tuple[OrbitDesignRe
     if bypass_validation:
         # 公开包络之外的点只用于诊断，不能走请求模型
         request = DesignOrbitRequest.model_construct(
-            orbit_type="DPO",
+            orbit_type="direct_prograde_orbit",
             amplitude=amplitude_km,
             phase=0.5001,
             epoch=(2024, 1, 1, 0, 0, 0.0),
@@ -39,7 +39,7 @@ def _run(amplitude_km: float, *, bypass_validation: bool) -> tuple[OrbitDesignRe
             moon_degree=10,
         )
     else:
-        request = DesignOrbitRequest(orbit_type="DPO", amplitude=amplitude_km)
+        request = DesignOrbitRequest(orbit_type="direct_prograde_orbit", amplitude=amplitude_km)
     start = time.perf_counter()
     result = design_orbit(request)
     return result, time.perf_counter() - start

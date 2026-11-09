@@ -32,7 +32,7 @@ def _fake_transfer_result():
         status=ConvergenceState.CONVERGED,
         cause=FailureCause.NONE,
         message="任务完成",
-        transfer_type="WSB",
+        transfer_type="weak_stability_boundary",
         delta_v=3.9,
         trajectory=np.arange(6, dtype=float).reshape(1, 6),
         trajectory_times=np.array([0.0]),
@@ -67,7 +67,7 @@ class TestTransferDesignProgress:
         seen: list[tuple[float, str | None]] = []
 
         Facade().transfer_design(
-            transfer_type="WSB",
+            transfer_type="weak_stability_boundary",
             tli_epoch=2460800.5,
             target_ephemeris=[[1.0] * 6],
             progress_callback=lambda fraction, message=None: seen.append((fraction, message)),
@@ -86,7 +86,7 @@ class TestTransferDesignProgress:
         received = _patch_transfer_orbit(monkeypatch, deltas=[])
 
         response = Facade().transfer_design(
-            transfer_type="HMN", tli_epoch=2460800.5, target_orbit_radius_km=384405.0
+            transfer_type="hohmann", tli_epoch=2460800.5, target_orbit_radius_km=384405.0
         )
 
         assert response.status is ConvergenceState.CONVERGED
@@ -100,7 +100,7 @@ class TestTransferDesignProgress:
             raise RuntimeError("observer boom")
 
         response = Facade().transfer_design(
-            transfer_type="WSB",
+            transfer_type="weak_stability_boundary",
             tli_epoch=2460800.5,
             target_ephemeris=[[1.0] * 6],
             progress_callback=raising,
@@ -113,7 +113,7 @@ class TestTransferDesignProgress:
         seen: list[float] = []
 
         Facade().transfer_design(
-            transfer_type="HMN",
+            transfer_type="hohmann",
             tli_epoch=2460800.5,
             target_orbit_radius_km=384405.0,
             progress_callback=lambda fraction, message=None: seen.append(fraction),
@@ -153,7 +153,7 @@ class TestFamilyGenerationProgress:
         seen: list[float] = []
 
         Facade().catalog.orbit_family_generation(
-            orbit_type="DRO",
+            orbit_type="dro",
             n_orbits=2,
             progress_callback=lambda fraction, message=None: seen.append(fraction),
         )
@@ -169,6 +169,6 @@ class TestFamilyGenerationProgress:
             lambda *args, **kwargs: _FakeFamily(),
         )
 
-        response = Facade().catalog.orbit_family_generation(orbit_type="DRO", n_orbits=2)
+        response = Facade().catalog.orbit_family_generation(orbit_type="dro", n_orbits=2)
 
         assert response.status is ConvergenceState.CONVERGED

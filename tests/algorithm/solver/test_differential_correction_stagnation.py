@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.family.strategies import spo_fixed_x0, symmetric_2d_fixed_x0
+from e2m2e.algorithm.family.strategies import short_period_orbit_fixed_x0, symmetric_2d_fixed_x0
 from e2m2e.algorithm.solver.differential_correction import DifferentialCorrection
 from e2m2e.data.types.orbit import Orbit
 from e2m2e.status import ConvergenceState, FailureCause
@@ -68,7 +68,7 @@ def test_symmetric_correction_reports_stagnation_when_update_is_too_small(
 def test_full_period_correction_reports_stagnation_when_update_is_too_small(
     dro_corrector, dro_seed_orbit
 ):
-    dro_corrector.configure(spo_fixed_x0(float(dro_seed_orbit.states[0, 0])))
+    dro_corrector.configure(short_period_orbit_fixed_x0(float(dro_seed_orbit.states[0, 0])))
     dro_corrector.stagnation_limit = np.finfo(float).max
 
     # 种子即周期解（1 次迭代直接收敛，不触发修正量判断）；扰动 vy0 5%
@@ -95,7 +95,7 @@ def test_rust_result_exposes_convergence_history(dro_corrector, dro_seed_orbit):
 
 def test_periodic_flag_uses_the_corrector_tolerance():
     corrector = DifferentialCorrection(ClosureOffsetDynamics(closure_offset=1e-9))
-    corrector.setup_type = "spo_fixed_x0"
+    corrector.setup_type = "short_period_orbit_fixed_x0"
     corrector.tolerance = 1e-10
 
     orbit = corrector._create_corrected_orbit(

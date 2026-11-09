@@ -199,12 +199,12 @@ class TestLgaPhysics:
 
 
 # ---------------------------------------------------------------------------
-# TestLgaTransferOrbit：transfer_orbit("LGA") 接口契约（不驱动真实搜索）
+# TestLgaTransferOrbit：transfer_orbit("lunar_gravity_assist") 接口契约（不驱动真实搜索）
 # ---------------------------------------------------------------------------
 
 
 class TestLgaTransferOrbit:
-    """transfer_orbit("LGA") 接口契约测试。"""
+    """transfer_orbit("lunar_gravity_assist") 接口契约测试。"""
 
     def _make_target_ephemeris(self):
         system, _ = _make_cr3bp_system()
@@ -236,7 +236,7 @@ class TestLgaTransferOrbit:
             ),
         ):
             result = transfer_orbit(
-                "LGA",
+                "lunar_gravity_assist",
                 tli_params=tli_params,
                 target_ephemeris=self._make_target_ephemeris(),
             )
@@ -254,12 +254,15 @@ class TestLgaTransferOrbit:
             transfer_orbit("low_thrust")
 
     def test_lga_missing_params_raises(self):
-        """transfer_orbit("LGA") 缺少必要参数时报错。"""
+        """transfer_orbit("lunar_gravity_assist") 缺少必要参数时报错。"""
         with pytest.raises(ValueError, match="tli_params"):
-            transfer_orbit("LGA", target_ephemeris=np.zeros((1, 6)))
+            transfer_orbit("lunar_gravity_assist", target_ephemeris=np.zeros((1, 6)))
 
         with pytest.raises(ValueError, match="target_ephemeris"):
-            transfer_orbit("LGA", tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0))
+            transfer_orbit(
+                "lunar_gravity_assist",
+                tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
+            )
 
 
 # ---------------------------------------------------------------------------

@@ -132,7 +132,7 @@ class TestLgaTopNCandidates:
         target_phys = system.dimensionless_to_physical(np.array([0.5, 0.5, 0.0, 0.0, 1.0, 0.0]))
         with _ignore_warnings():
             return transfer_orbit(
-                "LGA",
+                "lunar_gravity_assist",
                 tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
                 target_ephemeris=target_phys.reshape(1, 6),
                 top_n=5,
@@ -207,7 +207,7 @@ class TestTopNContractInvariants:
         target_phys = system.dimensionless_to_physical(np.array([0.5, 0.5, 0.0, 0.0, 1.0, 0.0]))
         with _ignore_warnings():
             return transfer_orbit(
-                "LGA",
+                "lunar_gravity_assist",
                 tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
                 target_ephemeris=target_phys.reshape(1, 6),
                 **kwargs,
@@ -251,7 +251,7 @@ class TestTopNContractInvariants:
         target_phys = system.dimensionless_to_physical(np.array([0.5, 0.5, 0.0, 0.0, 1.0, 0.0]))
         with _ignore_warnings():
             result = transfer_orbit(
-                "LGA",
+                "lunar_gravity_assist",
                 tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
                 target_ephemeris=target_phys.reshape(1, 6),
                 top_n=5,
@@ -310,7 +310,7 @@ class TestWsbTopNCandidates:
         target_phys = system.dimensionless_to_physical(np.array([0.5, 0.5, 0.0, 0.0, 1.0, 0.0]))
         with _ignore_warnings():
             return transfer_orbit(
-                "WSB",
+                "weak_stability_boundary",
                 tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
                 target_ephemeris=target_phys.reshape(1, 6),
                 top_n=5,
@@ -389,7 +389,7 @@ class TestSnapshotFailureDegradation:
         target_phys = system.dimensionless_to_physical(np.array([0.5, 0.5, 0.0, 0.0, 1.0, 0.0]))
         with _ignore_warnings():
             result = transfer_orbit(
-                "LGA",
+                "lunar_gravity_assist",
                 tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
                 target_ephemeris=target_phys.reshape(1, 6),
                 top_n=5,
@@ -419,7 +419,7 @@ class TestSingleCandidateBackends:
 
     def test_hmn_single_candidate_matches_top_level(self):
         result = transfer_orbit(
-            "HMN",
+            "hohmann",
             tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
             target_orbit_radius_km=42164.0,
             top_n=5,
@@ -435,7 +435,7 @@ class TestSingleCandidateBackends:
 
     def test_hmn_default_carries_no_candidates(self):
         result = transfer_orbit(
-            "HMN",
+            "hohmann",
             tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
             target_orbit_radius_km=42164.0,
         )

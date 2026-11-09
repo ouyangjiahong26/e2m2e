@@ -33,8 +33,8 @@ import pytest
 from e2m2e.algorithm.family.lpo_initial_guess import compute_lpo_initial_guess
 from e2m2e.algorithm.family.strategies import (
     halo_fixed_z0,
-    lpo_fixed_x0,
-    spo_fixed_x0,
+    long_period_orbit_fixed_x0,
+    short_period_orbit_fixed_x0,
     symmetric_2d_fixed_x0,
 )
 from e2m2e.algorithm.solver.continuation import Continuation
@@ -160,7 +160,7 @@ def run_halo_l1(seed, dynamics):
 
 def run_spo_l4(seed, dynamics):
     def setup_at(c, x0):
-        c.configure(spo_fixed_x0(x0, seeds.SPO_SEED_POINT))
+        c.configure(short_period_orbit_fixed_x0(x0, seeds.SPO_SEED_POINT))
 
     return _full_period_continuation_5(seed, dynamics, setup_at, step=0.005), 0
 
@@ -175,11 +175,11 @@ def run_lpo_l4(seed, dynamics):
     )
     seed_orbit = _make_seed(dynamics, state, period)
     corrector = _make_corrector(dynamics, SCREENING_TOLERANCE)
-    corrector.configure(lpo_fixed_x0(float(state[0]), seeds.SPO_SEED_POINT))
+    corrector.configure(long_period_orbit_fixed_x0(float(state[0]), seeds.SPO_SEED_POINT))
     lpo_seed = corrector.iterate_full_period_correction(seed_orbit, verbose=False)
 
     def setup_at(c, x0):
-        c.configure(lpo_fixed_x0(x0, seeds.SPO_SEED_POINT))
+        c.configure(long_period_orbit_fixed_x0(x0, seeds.SPO_SEED_POINT))
 
     assert lpo_seed.orbit is not None, "LPO 种子修正未产出轨道"
     return (

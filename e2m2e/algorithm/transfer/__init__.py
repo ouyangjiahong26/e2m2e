@@ -5,14 +5,16 @@ three_body_lambert/multi_impulse）、自然动力学路径（low_energy/manifol
 覆盖引力辅助数学内核）、低推力路径（low_thrust/）、任务层（search/
 optimize/porkchop）。
 
-编排器在 ``orchestrator.py``（接收 transfer_type：HMN/LGA/WSB/
-low_thrust/PCN，按枚举选路径组合底层数学模块）；结果契约 dataclass 与
+编排器在 ``orchestrator.py``（接收 transfer_type：hohmann/
+lunar_gravity_assist/weak_stability_boundary/low_thrust/patched_conic，
+按枚举选路径组合底层数学模块）；结果契约 dataclass 与
 top-N / state_frame 常量在 ``contracts.py``。包入口是纯 re-export 惰性
 门面：子模块按首次访问加载，导入本包不再触发全部 33 个子模块的急切
 加载。
 
-已实现：HMN 霍曼转移、LGA 月球引力辅助、WSB 太阳引力辅助、小推力转移、
-PCN patched-conic 目标参数化（月心 B 平面 / 双曲渐近线）。
+已实现：hohmann 霍曼转移、lunar_gravity_assist 月球引力辅助、
+weak_stability_boundary 弱稳定边界转移、小推力转移、patched_conic 目标参数化
+（月心 B 平面 / 双曲渐近线）。
 """
 
 from __future__ import annotations

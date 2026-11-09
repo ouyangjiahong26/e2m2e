@@ -14,7 +14,9 @@ from types import MappingProxyType
 #: “修正 1 圈 + 自由外推”对不稳定轨道必发散，只有 segmented（全程
 #: 分段打靶）能产出不发散的标称参考轨道。圈间漂移是固有准周期特征，
 #: 由 station_keeping 处理。
-SEGMENTED_CORRECTION_ORBIT_TYPES: frozenset[str] = frozenset({"HALO", "NRHO", "DPO", "LYAPUNOV"})
+SEGMENTED_CORRECTION_ORBIT_TYPES: frozenset[str] = frozenset(
+    {"halo", "nrho", "direct_prograde_orbit", "lyapunov"}
+)
 
 #: 共振方向闭值集：顺行为航天器惯性运动与月球公转同向。
 RO_RESONANCE_DIRECTIONS: tuple[str, str] = ("prograde", "retrograde")
@@ -84,9 +86,9 @@ HIGHLY_ELLIPTICAL_ORBIT = "highly_elliptical_orbit"
 #: 不属于目标类别的根数组合，算法层用它决定是否发出类别不符告警。
 EARTH_ORBIT_CLASS_BY_TYPE: Mapping[str, str] = MappingProxyType(
     {
-        "LOW_EARTH_ORBIT": LOW_EARTH_ORBIT,
-        "MEDIUM_EARTH_ORBIT": MEDIUM_EARTH_ORBIT,
-        "HIGHLY_ELLIPTICAL_ORBIT": HIGHLY_ELLIPTICAL_ORBIT,
+        "low_earth_orbit": LOW_EARTH_ORBIT,
+        "medium_earth_orbit": MEDIUM_EARTH_ORBIT,
+        "highly_elliptical_orbit": HIGHLY_ELLIPTICAL_ORBIT,
     }
 )
 

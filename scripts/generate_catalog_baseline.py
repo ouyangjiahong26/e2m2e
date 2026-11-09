@@ -37,14 +37,14 @@ import numpy as np
 from e2m2e import __version__
 from e2m2e.algorithm.family import (
     design_axial_family,
-    design_dpo_family,
+    design_direct_prograde_orbit_family,
     design_dro_family,
     design_halo_family,
     design_horseshoe_family,
     design_lissajous_family,
-    design_lpo_family,
+    design_long_period_orbit_family,
     design_nrho_family,
-    design_spo_family,
+    design_short_period_orbit_family,
 )
 from e2m2e.algorithm.results import FamilyGenerationResult
 from e2m2e.api.catalog_ingest import build_family_bundle
@@ -63,19 +63,19 @@ N_ORBITS = 100
 #: (orbit_type, libration_point)：共线族按 ADR 0036 决策 4 各生成 L1/L2
 #: 一份；三角族取默认 L4；DRO/DPO 是月心族不绑点。
 BASELINE_SPEC: tuple[tuple[str, int | None], ...] = (
-    ("HALO", 1),
-    ("HALO", 2),
-    ("NRHO", 1),
-    ("NRHO", 2),
-    ("AXIAL", 1),
-    ("AXIAL", 2),
-    ("LISSAJOUS", 1),
-    ("LISSAJOUS", 2),
-    ("DRO", None),
-    ("DPO", None),
-    ("SPO", 4),
-    ("LPO", 4),
-    ("HORSESHOE", 4),
+    ("halo", 1),
+    ("halo", 2),
+    ("nrho", 1),
+    ("nrho", 2),
+    ("axial", 1),
+    ("axial", 2),
+    ("lissajous", 1),
+    ("lissajous", 2),
+    ("dro", None),
+    ("direct_prograde_orbit", None),
+    ("short_period_orbit", 4),
+    ("long_period_orbit", 4),
+    ("horseshoe", 4),
 )
 
 
@@ -84,25 +84,25 @@ def _generate(request: FamilyGenerationRequest) -> tuple[Any, ...]:
 
     返回 ``(family, status, cause, message, requested, generated)``。
     """
-    sel = request.orbit_type.upper()
-    if sel == "HALO":
+    sel = request.orbit_type
+    if sel == "halo":
         result: Any = design_halo_family(
             request.libration_point, request.max_amplitude_km, n_orbits=request.n_orbits
         )
-    elif sel == "NRHO":
+    elif sel == "nrho":
         result = design_nrho_family(
             request.libration_point,
             request.north_south,
             request.perilune_height_max_km,
             n_orbits=request.n_orbits,
         )
-    elif sel == "AXIAL":
+    elif sel == "axial":
         result = design_axial_family(
             request.libration_point,
             request.max_amplitude_km,
             n_orbits=request.n_orbits,
         )
-    elif sel == "LISSAJOUS":
+    elif sel == "lissajous":
         result = design_lissajous_family(
             request.libration_point,
             request.amplitude_in_km,
@@ -111,12 +111,12 @@ def _generate(request: FamilyGenerationRequest) -> tuple[Any, ...]:
             request.phase_out,
             n_orbits=request.n_orbits,
         )
-    elif sel == "DRO":
+    elif sel == "dro":
         result = design_dro_family(
             request.min_amplitude_km, request.max_amplitude_km, n_orbits=request.n_orbits
         )
-    elif sel == "DPO":
-        result = design_dpo_family(
+    elif sel == "direct_prograde_orbit":
+        result = design_direct_prograde_orbit_family(
             request.min_amplitude_km,
             request.max_amplitude_km,
             n_orbits=request.n_orbits,
@@ -124,9 +124,9 @@ def _generate(request: FamilyGenerationRequest) -> tuple[Any, ...]:
         )
     else:
         entry = {
-            "SPO": design_spo_family,
-            "LPO": design_lpo_family,
-            "HORSESHOE": design_horseshoe_family,
+            "short_period_orbit": design_short_period_orbit_family,
+            "long_period_orbit": design_long_period_orbit_family,
+            "horseshoe": design_horseshoe_family,
         }[sel]
         result = entry(
             request.libration_point,
@@ -154,10 +154,22 @@ def _generate(request: FamilyGenerationRequest) -> tuple[Any, ...]:
     )
 
 
+#: 记录族名改用完整词后，基线资产仍沿用旧的短文件名与 record_id，
+#: 避免重写已入库的资产与按 id 对位的导入路径。
+_BASELINE_STEM_BY_FAMILY: dict[str, str] = {
+    "direct_prograde_orbit": "dpo",
+    "elliptical_lunar_frozen_orbit": "elfo",
+    "long_period_orbit": "lpo",
+    "resonant_orbit": "ro",
+    "short_period_orbit": "spo",
+}
+
+
 def baseline_record_id(family_type: str, libration_point: int | None) -> str:
     """确定性 record_id：文件名与记录 id 对位，显式导入按 id 命中。"""
+    stem = _BASELINE_STEM_BY_FAMILY.get(family_type, family_type)
     suffix = "" if libration_point is None else f"-l{libration_point}"
-    return f"baseline-{family_type}{suffix}"
+    return f"baseline-{stem}{suffix}"
 
 
 def _member_amplitude_km(family_type: str, orbit: Orbit) -> float | None:
@@ -181,7 +193,12 @@ def _member_amplitude_km(family_type: str, orbit: Orbit) -> float | None:
             parameters.get("amplitude_in_km", 0.0) or 0.0,
             parameters.get("amplitude_out_km", 0.0) or 0.0,
         )
-    elif family_type in ("spo", "lpo", "horseshoe", "dpo"):
+    elif family_type in (
+        "short_period_orbit",
+        "long_period_orbit",
+        "horseshoe",
+        "direct_prograde_orbit",
+    ):
         value = parameters.get("amplitude_km")
     elif family_type == "dro":
         # DRO 成员不带参数振幅，按族定义现测：距月心距离 min/max 均值

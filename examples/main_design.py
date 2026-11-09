@@ -70,7 +70,7 @@ def main() -> None:
     t0 = time.perf_counter()
     result = design_orbit(
         DesignOrbitRequest(
-            orbit_type="HALO",
+            orbit_type="halo",
             collinear_point=2,
             amplitude=30000.0,
             phase=0.0,

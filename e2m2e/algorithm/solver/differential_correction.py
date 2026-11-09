@@ -92,8 +92,8 @@ class DifferentialCorrection:
         "vertical_orbit_fixed_vz0",
         "halo_orbit_fixed_z0",
         "halo_orbit_fixed_x0",
-        "spo_fixed_x0",
-        "lpo_fixed_x0",
+        "short_period_orbit_fixed_x0",
+        "long_period_orbit_fixed_x0",
     ]
 
     def __init__(
@@ -366,13 +366,13 @@ class DifferentialCorrection:
         final_state = prop_result["states"][-1]
         closure_error = float(np.linalg.norm(final_state - initial_state))
 
-        # 非 Halo/Axial/Vertical/SPO 的轨道可用一次速度微调消除积分截断误差。
+        # 非 Halo/Axial/Vertical/short_period_orbit 的轨道可用一次速度微调消除积分截断误差。
         if closure_error > 1e-10 and self.setup_type not in {
             "halo_orbit_fixed_x0",
             "halo_orbit_fixed_z0",
             "axial_orbit_fixed_vz0",
             "vertical_orbit_fixed_vz0",
-            "spo_fixed_x0",
+            "short_period_orbit_fixed_x0",
         }:
             closure_error_vector = final_state - initial_state
             if (

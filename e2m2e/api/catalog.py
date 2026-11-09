@@ -197,18 +197,18 @@ def _record_to_response(record: Any) -> CatalogRecordResponse:
 
 
 #: sweep 各族一维扫描的主延拓参数字段（FamilyGenerationRequest 术语）。
-#: LISSAJOUS 不在表中：其一维扫描不成立，走 amplitude_ins_km ×
+#: lissajous 不在表中：其一维扫描不成立，走 amplitude_ins_km ×
 #: amplitude_outs_km 二维振幅网格（能量窗口扫描同理不适用）。
 _SWEEP_GRID_FIELD = {
-    "HALO": "max_amplitude_km",
-    "NRHO": "perilune_height_max_km",
-    "AXIAL": "max_amplitude_km",
-    "LYAPUNOV": "max_amplitude_km",
-    "VERTICAL": "max_amplitude_km",
-    "SPO": "max_amplitude_km",
-    "LPO": "max_amplitude_km",
-    "HORSESHOE": "max_amplitude_km",
-    "DPO": "max_amplitude_km",
+    "halo": "max_amplitude_km",
+    "nrho": "perilune_height_max_km",
+    "axial": "max_amplitude_km",
+    "lyapunov": "max_amplitude_km",
+    "vertical": "max_amplitude_km",
+    "short_period_orbit": "max_amplitude_km",
+    "long_period_orbit": "max_amplitude_km",
+    "horseshoe": "max_amplitude_km",
+    "direct_prograde_orbit": "max_amplitude_km",
 }
 
 
@@ -232,11 +232,11 @@ def _sweep_grid_mode(request: CatalogSweepRequest, selection: str) -> str:
     dimensions = CatalogSweepRequest.supported_grid_dimensions(selection)
     if request.amplitude_ins_km is not None:
         if "amplitude_ins_km" not in dimensions:
-            raise ValueError("amplitude_ins_km/amplitude_outs_km 二维振幅网格仅 LISSAJOUS 用")
+            raise ValueError("amplitude_ins_km/amplitude_outs_km 二维振幅网格仅 lissajous 用")
         return "lissajous"
     if "amplitude_ins_km" in dimensions:
         raise ValueError(
-            "LISSAJOUS 振幅为面内/面外二维，只支持 amplitude_ins_km × "
+            "lissajous 振幅为面内/面外二维，只支持 amplitude_ins_km × "
             "amplitude_outs_km 二维振幅网格（不支持一维振幅或能量窗口）"
         )
     if request.jacobi_windows is not None:
@@ -258,15 +258,15 @@ def _sweep_family_request(
 def _expand_sweep_points(request: CatalogSweepRequest) -> list[_SweepPlanPoint]:
     """把扫描参数空间展开为参数点序列（族请求 + 主参数标签）。
 
-    网格 = 族 × 平动点 × 主参数维度：NRHO 一维扫 perilune_heights_max_km，
+    网格 = 族 × 平动点 × 主参数维度：nrho 一维扫 perilune_heights_max_km，
     其余共线/三角族扫 max_amplitudes_km；能量窗口维扫 jacobi_windows（族
-    延拓范围取各族默认值，不叠振幅网格）；LISSAJOUS 扫面内×面外二维振幅
+    延拓范围取各族默认值，不叠振幅网格）；lissajous 扫面内×面外二维振幅
     笛卡尔积（相位取请求默认值）。每点经 ``FamilyGenerationRequest`` 校验，
     非法点在此拒绝（ValueError → 接口层翻译 INVALID_PARAMS）。
     """
     points: list[_SweepPlanPoint] = []
     for orbit_type in request.orbit_types:
-        selection = orbit_type.upper()
+        selection = orbit_type
         try:
             CatalogSweepRequest.supported_grid_dimensions(selection)
         except ValueError as exc:
@@ -284,7 +284,7 @@ def _expand_sweep_points(request: CatalogSweepRequest) -> list[_SweepPlanPoint]:
                         f"当前 {libration_point!r}"
                     )
         else:
-            # 月心族（DPO）不绑定平动点：扫描点不带平动点维度
+            # 月心族（direct_prograde_orbit）不绑定平动点：扫描点不带平动点维度
             if request.libration_points:
                 raise ValueError(f"{selection} 不绑定平动点，libration_points 不得给出")
             libration_points = [None]
@@ -323,10 +323,10 @@ def _expand_sweep_points(request: CatalogSweepRequest) -> list[_SweepPlanPoint]:
                 continue
             grid = (
                 request.perilune_heights_max_km
-                if selection == "NRHO"
+                if selection == "nrho"
                 else request.max_amplitudes_km
             )
-            grid_name = "perilune_heights_max_km" if selection == "NRHO" else "max_amplitudes_km"
+            grid_name = "perilune_heights_max_km" if selection == "nrho" else "max_amplitudes_km"
             if not grid:
                 raise ValueError(f"{selection} 扫描需要 {grid_name} 网格")
             field_name = _SWEEP_GRID_FIELD[selection]
@@ -349,34 +349,34 @@ def _expand_sweep_points(request: CatalogSweepRequest) -> list[_SweepPlanPoint]:
 
 def _family_entry_kwargs(request: FamilyGenerationRequest) -> dict[str, Any]:
     """族请求模型 → 算法层族生成入口的关键字参数。"""
-    selection = request.orbit_type.upper()
-    if selection == "HALO":
+    selection = request.orbit_type
+    if selection == "halo":
         return {"max_amplitude_km": request.max_amplitude_km}
-    if selection == "NRHO":
+    if selection == "nrho":
         return {
             "north_south": request.north_south,
             "perilune_height_max_km": request.perilune_height_max_km,
             "continuation_direction": request.continuation_direction,
         }
-    if selection in ("AXIAL", "VERTICAL"):
+    if selection in ("axial", "vertical"):
         return {
             "max_amplitude_km": request.max_amplitude_km,
             "continuation_direction": request.continuation_direction,
         }
-    if selection == "LYAPUNOV":
+    if selection == "lyapunov":
         return {
             "min_amplitude_km": request.min_amplitude_km,
             "max_amplitude_km": request.max_amplitude_km,
             "continuation_direction": request.continuation_direction,
         }
-    if selection == "LISSAJOUS":
+    if selection == "lissajous":
         return {
             "amplitude_in_km": request.amplitude_in_km,
             "amplitude_out_km": request.amplitude_out_km,
             "phase_in": request.phase_in,
             "phase_out": request.phase_out,
         }
-    if selection == "DPO":
+    if selection == "direct_prograde_orbit":
         return {
             "min_amplitude_km": request.min_amplitude_km,
             "max_amplitude_km": request.max_amplitude_km,
@@ -597,8 +597,8 @@ class Catalog:
         try:
             request = FamilyGenerationRequest(**params)
             _emit_progress(progress_callback, 0.0, f"轨道族生成开始：{request.orbit_type}")
-            sel = request.orbit_type.upper()
-            if sel == "HALO":
+            sel = request.orbit_type
+            if sel == "halo":
                 from e2m2e.algorithm.family import design_halo_family
 
                 result = design_halo_family(
@@ -610,7 +610,7 @@ class Catalog:
                     result,
                     requested_members=request.n_orbits,
                 )
-            elif sel == "NRHO":
+            elif sel == "nrho":
                 from e2m2e.algorithm.family import design_nrho_family
 
                 assert request.north_south is not None
@@ -624,7 +624,7 @@ class Catalog:
                     continuation_direction=request.continuation_direction,
                 )
                 response = _family_generation_payload(result)
-            elif sel == "AXIAL":
+            elif sel == "axial":
                 from e2m2e.algorithm.family import design_axial_family
 
                 assert request.max_amplitude_km is not None
@@ -636,7 +636,7 @@ class Catalog:
                     continuation_direction=request.continuation_direction,
                 )
                 response = _family_generation_payload(result)
-            elif sel == "LYAPUNOV":
+            elif sel == "lyapunov":
                 from e2m2e.algorithm.family import design_lyapunov_family
 
                 assert request.min_amplitude_km is not None
@@ -650,7 +650,7 @@ class Catalog:
                     continuation_direction=request.continuation_direction,
                 )
                 response = _family_generation_payload(result)
-            elif sel == "VERTICAL":
+            elif sel == "vertical":
                 from e2m2e.algorithm.family import design_vertical_family
 
                 assert request.max_amplitude_km is not None
@@ -662,7 +662,7 @@ class Catalog:
                     continuation_direction=request.continuation_direction,
                 )
                 response = _family_generation_payload(result)
-            elif sel == "LISSAJOUS":
+            elif sel == "lissajous":
                 from e2m2e.algorithm.family import design_lissajous_family
 
                 assert request.amplitude_in_km is not None
@@ -680,7 +680,7 @@ class Catalog:
                     sampling_mode=request.sampling_mode,
                 )
                 response = _family_generation_payload(result)
-            elif sel == "DRO":
+            elif sel == "dro":
                 from e2m2e.algorithm.family import design_dro_family
 
                 assert request.min_amplitude_km is not None
@@ -691,20 +691,20 @@ class Catalog:
                     n_orbits=request.n_orbits,
                 )
                 response = _family_generation_payload(result)
-            elif sel == "DPO":
-                from e2m2e.algorithm.family import design_dpo_family
+            elif sel == "direct_prograde_orbit":
+                from e2m2e.algorithm.family import design_direct_prograde_orbit_family
 
                 assert request.min_amplitude_km is not None
                 assert request.max_amplitude_km is not None
                 assert request.continuation_direction is not None
-                result = design_dpo_family(
+                result = design_direct_prograde_orbit_family(
                     request.min_amplitude_km,
                     request.max_amplitude_km,
                     n_orbits=request.n_orbits,
                     continuation_direction=request.continuation_direction,
                 )
                 response = _family_generation_payload(result)
-            elif sel == "LOW_LUNAR_ORBIT":
+            elif sel == "low_lunar_orbit":
                 from e2m2e.algorithm.family import design_low_lunar_family
 
                 assert request.min_amplitude_km is not None
@@ -717,15 +717,15 @@ class Catalog:
                     n_orbits=request.n_orbits,
                 )
                 response = _family_generation_payload(result)
-            elif sel == "RO":
-                from e2m2e.algorithm.family import design_ro_family
+            elif sel == "resonant_orbit":
+                from e2m2e.algorithm.family import design_resonant_orbit_family
 
                 assert request.resonance_p is not None
                 assert request.resonance_q is not None
                 assert request.resonance_direction is not None
                 assert request.min_amplitude_km is not None
                 assert request.max_amplitude_km is not None
-                result = design_ro_family(
+                result = design_resonant_orbit_family(
                     request.resonance_p,
                     request.resonance_q,
                     request.min_amplitude_km,
@@ -734,7 +734,7 @@ class Catalog:
                     n_orbits=request.n_orbits,
                 )
                 response = _family_generation_payload(result)
-            elif sel in ("FIGURE_EIGHT", "RING"):
+            elif sel in ("figure_eight", "ring"):
                 from e2m2e.algorithm.family import (
                     design_figure_eight_family,
                     design_ring_family,
@@ -745,8 +745,8 @@ class Catalog:
                 assert request.max_x0_km is not None
                 assert request.continuation_direction is not None
                 period_doubled_entry = {
-                    "FIGURE_EIGHT": design_figure_eight_family,
-                    "RING": design_ring_family,
+                    "figure_eight": design_figure_eight_family,
+                    "ring": design_ring_family,
                 }[sel]
                 result = period_doubled_entry(
                     request.libration_point,
@@ -760,14 +760,14 @@ class Catalog:
             else:
                 from e2m2e.algorithm.family import (
                     design_horseshoe_family,
-                    design_lpo_family,
-                    design_spo_family,
+                    design_long_period_orbit_family,
+                    design_short_period_orbit_family,
                 )
 
                 triangular_entry = {
-                    "SPO": design_spo_family,
-                    "LPO": design_lpo_family,
-                    "HORSESHOE": design_horseshoe_family,
+                    "short_period_orbit": design_short_period_orbit_family,
+                    "long_period_orbit": design_long_period_orbit_family,
+                    "horseshoe": design_horseshoe_family,
                 }[sel]
                 assert request.min_amplitude_km is not None
                 assert request.max_amplitude_km is not None
@@ -956,7 +956,7 @@ class Catalog:
         """参数空间扫描批量生成并入库（编排复用 ADR 0029 的 Rust 族生成）。
 
         网格 = 族 × 平动点 × 主参数维度（一维振幅/近月点高度、能量窗口、
-        LISSAJOUS 二维振幅，三选一）；月心族 DPO 不带平动点维度。部分
+        lissajous 二维振幅，三选一）；月心族 direct_prograde_orbit 不带平动点维度。部分
         参数点失败时已产出的记录保留，失败原因逐点可查（ADR 0020 软失败
         语义）。
         """
@@ -974,7 +974,7 @@ class Catalog:
 
         sweep_points = [
             FamilySweepPoint(
-                orbit_type=plan.family_request.orbit_type.upper(),
+                orbit_type=plan.family_request.orbit_type,
                 libration_point=plan.libration_point,
                 n_orbits=plan.family_request.n_orbits,
                 kwargs=_family_entry_kwargs(plan.family_request),
@@ -995,7 +995,7 @@ class Catalog:
                 failed += 1
             outcomes.append(
                 CatalogSweepPointOutcome(
-                    orbit_type=plan.family_request.orbit_type.upper(),
+                    orbit_type=plan.family_request.orbit_type,
                     libration_point=plan.libration_point,
                     parameter_km=plan.parameter_km,
                     jacobi_window=(

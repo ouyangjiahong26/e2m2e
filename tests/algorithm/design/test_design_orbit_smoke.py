@@ -30,7 +30,7 @@ def test_design_orbit_elfo_minimal_real_call():
     """最小 ELFO 真实调用：链路连通 + 返回类型契约（ELFO 无星历修正）。"""
     result = design_orbit(
         make_design_request(
-            orbit_type="ELFO",
+            orbit_type="elliptical_lunar_frozen_orbit",
             semi_major_axis=3000.0,
             inclination=75.0,
             arg_of_pericenter=270.0,
@@ -39,7 +39,7 @@ def test_design_orbit_elfo_minimal_real_call():
             output_step=1200.0,
         )
     )
-    assert result.orbit_type == "ELFO"
+    assert result.orbit_type == "elliptical_lunar_frozen_orbit"
     assert result.cr3bp_orbit is None
     assert result.correction is None
     assert result.correction_method is None
@@ -54,7 +54,7 @@ def test_design_orbit_elfo_minimal_real_call():
     ("orbit_type", "options", "orbit_class"),
     [
         (
-            "LOW_EARTH_ORBIT",
+            "low_earth_orbit",
             {
                 "semi_major_axis": 6878.137,
                 "eccentricity": 0.0,
@@ -66,7 +66,7 @@ def test_design_orbit_elfo_minimal_real_call():
             "low_earth_orbit",
         ),
         (
-            "MEDIUM_EARTH_ORBIT",
+            "medium_earth_orbit",
             {
                 "semi_major_axis": 26560.0,
                 "eccentricity": 0.0,
@@ -78,7 +78,7 @@ def test_design_orbit_elfo_minimal_real_call():
             "medium_earth_orbit",
         ),
         (
-            "HIGHLY_ELLIPTICAL_ORBIT",
+            "highly_elliptical_orbit",
             {
                 "semi_major_axis": 26610.0,
                 "eccentricity": 0.74,
@@ -115,7 +115,7 @@ def test_design_orbit_class_mismatch_warns():
     from e2m2e.algorithm.design.design_orbit import _warn_if_orbit_class_differs
 
     with pytest.warns(UserWarning, match="传播后实测为"):
-        _warn_if_orbit_class_differs("LOW_EARTH_ORBIT", "medium_earth_orbit")
+        _warn_if_orbit_class_differs("low_earth_orbit", "medium_earth_orbit")
 
 
 # RO 的星历链路冒烟按 ADR 0037 归属 scripts/design_ro_ephemeris_smoke.py:
@@ -125,14 +125,14 @@ def test_design_orbit_class_mismatch_warns():
 def test_design_orbit_lyapunov_ephemeris_correction_smoke():
     result = design_orbit(
         make_design_request(
-            orbit_type="LYAPUNOV",
+            orbit_type="lyapunov",
             collinear_point=2,
             amplitude=12000.0,
             duration=1_270_000.0,
             output_step=7200.0,
         )
     )
-    assert result.orbit_type == "LYAPUNOV"
+    assert result.orbit_type == "lyapunov"
     assert result.cr3bp_orbit is not None
     assert result.correction is not None
     assert result.correction.status is ConvergenceState.CONVERGED
@@ -146,7 +146,7 @@ def test_design_orbit_lyapunov_l3_ephemeris_correction_smoke():
     # L3 默认时长就是一个周期，长弧修正不进默认套件（ADR 0037）。
     result = design_orbit(
         make_design_request(
-            orbit_type="LYAPUNOV",
+            orbit_type="lyapunov",
             collinear_point=3,
             amplitude=10000.0,
             duration=2_400_000.0,
@@ -154,7 +154,7 @@ def test_design_orbit_lyapunov_l3_ephemeris_correction_smoke():
         )
     )
 
-    assert result.orbit_type == "LYAPUNOV"
+    assert result.orbit_type == "lyapunov"
     assert result.cr3bp_orbit is not None
     assert result.correction is not None
     assert result.correction.status is ConvergenceState.CONVERGED
@@ -169,7 +169,9 @@ def test_design_orbit_dpo_default_rev_budget_smoke():
     主族单圈成员周期约 3.33 天，默认两圈约 6.7 天。固定一年会把圈数推到
     110 圈，实测一小时未完成，见 ADR 0061 的复审修订。
     """
-    result = design_orbit(make_design_request(orbit_type="DPO", amplitude=20000.0))
+    result = design_orbit(
+        make_design_request(orbit_type="direct_prograde_orbit", amplitude=20000.0)
+    )
     assert result.correction is not None
     assert result.correction.status is ConvergenceState.CONVERGED
     assert result.correction.max_residual < CORRECTION_TOL_KM
@@ -188,9 +190,9 @@ def _taxonomy_labels(result):
 def test_design_orbit_low_lunar_prograde_smoke():
     """#874：低月轨顺行缺省走 DPO 圈数预算与 segmented，分类为低顺行。"""
     result = design_orbit(
-        make_design_request(orbit_type="LOW_LUNAR_ORBIT", amplitude=8000.0, phase=0.5001)
+        make_design_request(orbit_type="low_lunar_orbit", amplitude=8000.0, phase=0.5001)
     )
-    assert result.orbit_type == "LOW_LUNAR_ORBIT"
+    assert result.orbit_type == "low_lunar_orbit"
     assert result.correction is not None
     assert result.correction.status is ConvergenceState.CONVERGED
     assert result.correction.max_residual < CORRECTION_TOL_KM
@@ -204,14 +206,14 @@ def test_design_orbit_low_lunar_retrograde_smoke():
     """#874：低月轨逆行走 DRO 修正口径与 two_level，分类为 low_retrograde。"""
     result = design_orbit(
         make_design_request(
-            orbit_type="LOW_LUNAR_ORBIT",
+            orbit_type="low_lunar_orbit",
             direction="retrograde",
             amplitude=8000.0,
             phase=0.5001,
             duration=864000.0,
         )
     )
-    assert result.orbit_type == "LOW_LUNAR_ORBIT"
+    assert result.orbit_type == "low_lunar_orbit"
     assert result.correction is not None
     assert result.correction.status is ConvergenceState.CONVERGED
     assert result.correction.max_residual < CORRECTION_TOL_KM

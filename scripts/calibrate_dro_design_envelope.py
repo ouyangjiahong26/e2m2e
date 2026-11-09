@@ -55,7 +55,7 @@ _DEFAULT_AMPLITUDES = tuple(150000.0 + 5000.0 * step for step in range(11))
 
 def _request(amplitude_km: float) -> DesignOrbitRequest:
     request = DesignOrbitRequest(
-        orbit_type="DRO",
+        orbit_type="dro",
         amplitude=150000.0,
         epoch=(2024, 1, 1, 0, 0, 0.0),
     )

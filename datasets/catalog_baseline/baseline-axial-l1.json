@@ -28,14 +28,14 @@
     "periodicity": "periodic",
     "mu": 0.012150585350562453,
     "char_length_km": 384400.0,
-    "baseline_version": "5.9.0",
+    "baseline_version": "5.9.13",
     "amplitude_envelope_km": [
       249.8150497804224,
       8989.991295171545
     ]
   },
   "request": {
-    "orbit_type": "AXIAL",
+    "orbit_type": "axial",
     "libration_point": 1,
     "max_amplitude_km": 10000.0,
     "min_amplitude_km": null,

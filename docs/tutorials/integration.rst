@@ -65,7 +65,7 @@ Pydantic 模型生成，输出同一个信封 JSON（stdout）：
 
 .. code-block:: bash
 
-   e2m2e design-orbit --orbit-type HALO --collinear-point 2 --amplitude 30000.0
+   e2m2e design-orbit --orbit-type halo --collinear-point 2 --amplitude 30000.0
    e2m2e orbit-propagation --help
    e2m2e valid-ranges
 

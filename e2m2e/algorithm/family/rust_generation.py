@@ -15,6 +15,16 @@ from ...status import ConvergenceState, FailureCause
 from ..dynamics import CR3BP_Dynamics
 from ..results import FamilyGenerationResult
 
+#: 记录族名改用完整词后，Rust 族生成入口仍按旧的短键分派。这里保持
+#: Rust 侧的族名闭值不变（ADR 0070 第 8 节：Rust 符号不在改名范围），
+#: 由 Python 适配层做一次映射。
+_RUST_FAMILY_KEY: dict[str, str] = {
+    "direct_prograde_orbit": "dpo",
+    "long_period_orbit": "lpo",
+    "resonant_orbit": "ro",
+    "short_period_orbit": "spo",
+}
+
 
 def generate_rust_family(
     family_type: str,
@@ -28,7 +38,7 @@ def generate_rust_family(
     if characteristic_length is None:
         raise ValueError("CR3BP system 尚未设置特征长度")
     raw = generate_cr3bp_family_py(
-        family_type=family_type,
+        family_type=_RUST_FAMILY_KEY.get(family_type, family_type),
         mu=float(dynamics.system.mu),
         characteristic_length_km=float(characteristic_length),
         secondary_radius_km=MOON_RADIUS_KM,
@@ -64,7 +74,7 @@ def generate_rust_family_windows(
     if characteristic_length is None:
         raise ValueError("CR3BP system 尚未设置特征长度")
     raw_outcomes = generate_cr3bp_family_windows_py(
-        family_type=family_type,
+        family_type=_RUST_FAMILY_KEY.get(family_type, family_type),
         mu=float(dynamics.system.mu),
         characteristic_length_km=float(characteristic_length),
         secondary_radius_km=MOON_RADIUS_KM,
@@ -135,7 +145,7 @@ def _member_parameters(
     item: dict[str, Any],
     request: dict[str, Any],
 ) -> dict[str, Any]:
-    if family_type in ("dro", "dpo", "ro"):
+    if family_type in ("dro", "direct_prograde_orbit", "resonant_orbit"):
         result: dict[str, Any] = {}  # 月心族/地心族，不绑定平动点
     else:
         result = {"libration_point": libration_point}
@@ -162,7 +172,7 @@ def _member_parameters(
         )
     else:
         result["amplitude_km"] = float(item["amplitude_km"])
-        if family_type == "ro":
+        if family_type == "resonant_orbit":
             result.update(
                 resonance_p=request["resonance_p"],
                 resonance_q=request["resonance_q"],
@@ -215,7 +225,7 @@ def _family_metadata(
             request["min_amplitude_km"],
             request["max_amplitude_km"],
         ]
-    elif family_type == "dpo":
+    elif family_type == "direct_prograde_orbit":
         metadata.update(
             amplitude_range_km=[
                 request["min_amplitude_km"],
@@ -223,7 +233,7 @@ def _family_metadata(
             ],
             continuation_direction=request["continuation_direction"],
         )
-    elif family_type == "ro":
+    elif family_type == "resonant_orbit":
         metadata.update(
             amplitude_range_km=[
                 request["min_amplitude_km"],

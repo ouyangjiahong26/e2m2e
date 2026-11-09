@@ -54,8 +54,8 @@
   （族生成的离散选项），是构造请求前查约束的权威入口。
 
 典型用途：``design_orbit``／``orbit_propagation`` 产出的惯性星历先经
-``j2000_to_synodic`` 转成会合系，再喂给 ``LGA``／``WSB`` 转移搜索或
-``spatiography_classify``。
+``j2000_to_synodic`` 转成会合系，再喂给 ``lunar_gravity_assist`` 或
+``weak_stability_boundary`` 转移搜索或 ``spatiography_classify``。
 
 延伸
 ----

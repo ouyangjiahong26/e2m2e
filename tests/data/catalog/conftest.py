@@ -67,7 +67,7 @@ def make_record(
         "cause": cause,
         "message": message,
         "scalars": {},
-        "request": {"orbit_type": "NRHO"},
+        "request": {"orbit_type": "nrho"},
         "tags": list(tags) if tags else [],
         "note": note,
     }

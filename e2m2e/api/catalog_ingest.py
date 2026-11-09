@@ -7,7 +7,7 @@
 
 分类学标签（ADR 0042）是**实测**：``taxonomy_labels`` 由分类器对轨迹
 判定写入，设计侧族标签保留为 provenance；两者冲突记 warning 不失败。
-不在分类学内的族（拟周期 lissajous、horseshoe、星历冻结 elfo）按映射
+不在分类学内的族（拟周期 lissajous、horseshoe、椭圆冻结轨道）按映射
 表置空标签，不跑分类器。
 
 轨道类别（ADR 0068）同样是**实测**：``orbit_class`` 取设计结果的
@@ -57,28 +57,29 @@ __all__ = [
 _LOGGER = logging.getLogger(__name__)
 
 #: design_orbit 的 orbit_type → (orbit_family, libration_point)。
-#: HALO/NRHO/LISSAJOUS/AXIAL/VERTICAL 的平动点取请求的 collinear_point，不在此表。
+#: halo/nrho/lissajous/axial/vertical 的平动点取请求的 collinear_point，不在此表。
 _DESIGN_FAMILY_POINT: dict[str, tuple[str, int | None]] = {
-    "DRO": ("dro", None),
-    "DPO": ("dpo", None),
-    "LOW_LUNAR_ORBIT": ("low_lunar_orbit", None),
-    "L4": ("lissajous", 4),
-    "L5": ("lissajous", 5),
-    "L4_SPO": ("spo", 4),
-    "L5_SPO": ("spo", 5),
-    "L4_LPO": ("lpo", 4),
-    "L5_LPO": ("lpo", 5),
-    "L4_HORSESHOE": ("horseshoe", 4),
-    "L5_HORSESHOE": ("horseshoe", 5),
-    "ELFO": ("elfo", None),
-    "RO": ("ro", None),
+    "dro": ("dro", None),
+    "direct_prograde_orbit": ("direct_prograde_orbit", None),
+    "low_lunar_orbit": ("low_lunar_orbit", None),
+    "l4": ("lissajous", 4),
+    "l5": ("lissajous", 5),
+    "l4_short_period_orbit": ("short_period_orbit", 4),
+    "l5_short_period_orbit": ("short_period_orbit", 5),
+    "l4_long_period_orbit": ("long_period_orbit", 4),
+    "l5_long_period_orbit": ("long_period_orbit", 5),
+    "l4_horseshoe": ("horseshoe", 4),
+    "l5_horseshoe": ("horseshoe", 5),
+    "elliptical_lunar_frozen_orbit": ("elliptical_lunar_frozen_orbit", None),
+    "resonant_orbit": ("resonant_orbit", None),
 }
 
-#: 设计侧 orbit_family → 分类学期望标签（ADR 0042 映射表）。NRHO 折叠
+#: 设计侧 orbit_family → 分类学期望标签（ADR 0042 映射表）。nrho 折叠
 #: 进 halo（同族高振幅近直线段）；空集 = 该族不在分类学内（拟周期
-#: lissajous、horseshoe、星历冻结 elfo、tadpole），入库直接置空标签。
-#: dpo 期望不含 distant_retrograde——逆行解与 DPO 语义不符（#587 修复
-#: 后族行走不再落在逆行支）；若仍出现实测逆行，冲突告警路径接手。
+#: lissajous、horseshoe、elliptical_lunar_frozen_orbit、tadpole），
+#: 入库直接置空标签。direct_prograde_orbit 的期望不含 distant_retrograde，
+#: 逆行解与该族语义不符（#587 修复后族行走不再落在逆行支）；若仍出现
+#: 实测逆行，冲突告警路径接手。
 _DESIGN_TAXONOMY_EXPECTATIONS: dict[str, set[str]] = {
     "halo": {
         "halo_l1_northern",
@@ -98,10 +99,10 @@ _DESIGN_TAXONOMY_EXPECTATIONS: dict[str, set[str]] = {
     "vertical": {"vertical_l1", "vertical_l2"},
     "lyapunov": {"lyapunov_l1", "lyapunov_l2", "lyapunov_l3"},
     "dro": {"distant_retrograde", "low_retrograde"},
-    # RO 的期望标签随请求的共振比走（resonant_p_q），静态表取 11 个
+    # resonant_orbit 的期望标签随请求的共振比走（resonant_p_q），静态表取 11 个
     # 共振标签的全集；成员周期随振幅漂移出通约容差时实测与期望不符，
     # 走冲突告警路径，不失败。
-    "ro": {
+    "resonant_orbit": {
         "resonant_1_1",
         "resonant_1_2",
         "resonant_1_3",
@@ -114,7 +115,7 @@ _DESIGN_TAXONOMY_EXPECTATIONS: dict[str, set[str]] = {
         "resonant_4_1",
         "resonant_4_3",
     },
-    "dpo": {"distant_prograde", "low_prograde_eastern", "low_prograde_western"},
+    "direct_prograde_orbit": {"distant_prograde", "low_prograde_eastern", "low_prograde_western"},
     # 低月轨按请求方向只覆盖一部分标签：顺行给 low_prograde_eastern/
     # western，逆行给 low_retrograde。期望集取三者的并集，方向专属的
     # 越界由成员过滤与分类器各自把关。
@@ -123,8 +124,8 @@ _DESIGN_TAXONOMY_EXPECTATIONS: dict[str, set[str]] = {
         "low_prograde_western",
         "low_retrograde",
     },
-    "spo": {"shortperiod_l4", "shortperiod_l5"},
-    "lpo": {"longperiod_l4", "longperiod_l5"},
+    "short_period_orbit": {"shortperiod_l4", "shortperiod_l5"},
+    "long_period_orbit": {"longperiod_l4", "longperiod_l5"},
     # 周期倍化两族（#821）：族名闭值与几何标签并存（裁定不改穿越判据）。
     # 成员每周期只有 2 次垂直 y=0 穿越，分类器判 halo 南北；0 形族段内
     # 混有 axial_l2 实测（4 次穿越中 2 次斜穿越的成员形态）。
@@ -132,7 +133,7 @@ _DESIGN_TAXONOMY_EXPECTATIONS: dict[str, set[str]] = {
     "ring": {"halo_l2_northern", "halo_l2_southern", "axial_l2"},
     "lissajous": set(),
     "horseshoe": set(),
-    "elfo": set(),
+    "elliptical_lunar_frozen_orbit": set(),
     "tadpole": set(),
 }
 
@@ -227,7 +228,7 @@ def build_design_record(request: Any, result: Any) -> tuple[dict, dict[str, np.n
     if not arrays:
         return None
 
-    selection = request.orbit_type.upper()
+    selection = request.orbit_type
     if selection in _DESIGN_FAMILY_POINT:
         orbit_family, libration_point = _DESIGN_FAMILY_POINT[selection]
     else:
@@ -237,7 +238,7 @@ def build_design_record(request: Any, result: Any) -> tuple[dict, dict[str, np.n
     correction = result.correction
     taxonomy_labels: list[str] = []
     if cr3bp_orbit is not None:
-        requested_direction = request.resonance_direction if selection == "RO" else None
+        requested_direction = request.resonance_direction if selection == "resonant_orbit" else None
         taxonomy_labels, _ = stamp_taxonomy_labels(
             orbit_family,
             [cr3bp_orbit],
@@ -349,7 +350,9 @@ def build_family_records(
         members,
         periodicity=periodicity,
         context="orbit_family_generation",
-        resonance_direction=(request.resonance_direction if family.family_type == "ro" else None),
+        resonance_direction=(
+            request.resonance_direction if family.family_type == "resonant_orbit" else None
+        ),
     )
     family_id = uuid.uuid4().hex[:12]
     records: list[tuple[dict[str, Any], dict[str, np.ndarray]]] = []
@@ -429,7 +432,9 @@ def build_family_bundle(
         members,
         periodicity=periodicity,
         context="orbit_family_generation",
-        resonance_direction=(request.resonance_direction if family.family_type == "ro" else None),
+        resonance_direction=(
+            request.resonance_direction if family.family_type == "resonant_orbit" else None
+        ),
     )
 
     arrays: dict[str, np.ndarray] = {}
@@ -612,7 +617,7 @@ def _details_block(result: Any) -> dict[str, Any]:
 
 
 def _details_tof_sec(details: Any) -> float | None:
-    """details 里的飞行时间秒；HMN/LGA/WSB/PCN 有、low_thrust 无 → None。"""
+    """details 里的飞行时间秒；四个脉冲后端有、low_thrust 无。"""
     if dataclasses.is_dataclass(details) and not isinstance(details, type):
         return numeric_or_none(getattr(details, "tof_sec", None))
     if isinstance(details, dict):

@@ -2,7 +2,7 @@
   "source_tool": "orbit_family_generation",
   "source_record_id": null,
   "classification": {
-    "orbit_family": "lpo",
+    "orbit_family": "long_period_orbit",
     "libration_point": 4,
     "jacobi": [
       2.988002285194277,
@@ -28,14 +28,14 @@
     "periodicity": "periodic",
     "mu": 0.012150585350562453,
     "char_length_km": 384400.0,
-    "baseline_version": "5.9.0",
+    "baseline_version": "5.9.13",
     "amplitude_envelope_km": [
       3410.027916055293,
       106733.87263825479
     ]
   },
   "request": {
-    "orbit_type": "LPO",
+    "orbit_type": "long_period_orbit",
     "libration_point": 4,
     "max_amplitude_km": 110000.0,
     "min_amplitude_km": 2000.0,

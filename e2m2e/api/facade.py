@@ -176,20 +176,24 @@ def _grid_progress(
 def _wsb_search_progress(
     callback: ProgressCallback | None, request: TransferDesignRequest
 ) -> Callable[[int], None] | None:
-    """WSB 网格搜索 delta 回调 → fraction 适配器（#576）。
+    """weak_stability_boundary 网格搜索 delta 回调 → fraction 适配器（#576）。
 
     WSB 是首个暴露搜索进度回调的转移路径（Rust 侧每完成一个
     ``(sun_phase, tof)`` 网格任务发一次 delta）；非 WSB 或无回调返回 None
     （零开销直通）。
     """
-    if callback is None or request.transfer_type != "WSB":
+    if callback is None or request.transfer_type != "weak_stability_boundary":
         return None
     params = request.wsb_search_params
     if params is None:
         from e2m2e.algorithm.transfer import WsbSearchParams
 
         params = WsbSearchParams()
-    return _grid_progress(callback, params.n_sun_phase * params.n_tof, "WSB 网格搜索")
+    return _grid_progress(
+        callback,
+        params.n_sun_phase * params.n_tof,
+        "weak_stability_boundary 网格搜索",
+    )
 
 
 def _mga_search_progress(
@@ -246,7 +250,7 @@ def _ephemeris_to_dict(ephemeris: EphemerisTable | None) -> dict[str, Any] | Non
 def _design_result_to_response(result: OrbitDesignResult) -> DesignOrbitResponse:
     """把 ``OrbitDesignResult`` 翻译为 ``DesignOrbitResponse``（含几何字段）。
 
-    纯翻译、无副作用、不依赖 SPICE。ELFO 场景下 ``cr3bp_orbit`` /
+    纯翻译、无副作用、不依赖 SPICE。elliptical_lunar_frozen_orbit 场景下 ``cr3bp_orbit`` /
     ``correction`` 为 None，对应字段输出默认值（mu=None、states/times 空、
     correction_iterations=0）。CR3BP 场景下从 ``cr3bp_orbit`` 提取
     ``states`` / ``times`` / ``mu``，并对参考周期轨道做分类学实测打标
@@ -509,11 +513,15 @@ class Facade:
                 else None
             )
             # PCN 目标参数恰一（XOR）；非 PCN 类型传了则拒绝（避免静默忽略）
-            if request.transfer_type == "PCN":
+            if request.transfer_type == "patched_conic":
                 if (pcn_bplane_target is None) == (pcn_departure_asymptote is None):
-                    raise ValueError("PCN 转移须在 bplane_target 与 departure_asymptote 中恰给一个")
+                    raise ValueError(
+                        "patched_conic 转移须在 bplane_target 与 departure_asymptote 中恰给一个"
+                    )
             elif pcn_bplane_target is not None or pcn_departure_asymptote is not None:
-                raise ValueError("bplane_target/departure_asymptote 仅适用于 transfer_type='PCN'")
+                raise ValueError(
+                    "bplane_target/departure_asymptote 仅适用于 transfer_type='patched_conic'"
+                )
             _emit_progress(progress_callback, 0.0, f"转移设计开始：{request.transfer_type}")
             result = transfer_orbit(
                 request.transfer_type,
@@ -1031,7 +1039,7 @@ class Facade:
         合法参数区间及族生成离散选项，无参数。包版本即值域版本：调用方每
         会话取一次、升级后刷新；区间与校验器同源（直接消费请求模型的
         valid_ranges/valid_options，不另存副本）。键为 orbit_type 或 族_Ln
-        （LISSAJOUS 逐点拆分，LYAPUNOV 另拆出 L3，DRO 不带后缀）。区间携带字段单位
+        （lissajous 逐点拆分，lyapunov 另拆出 L3，dro 不带后缀）。区间携带字段单位
         （unit，如 km；缺省为无量纲或计数值）。"""
 
         def context_key(orbit_type: str, point: int | None) -> str:

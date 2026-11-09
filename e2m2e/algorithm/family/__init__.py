@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
 from ...data.types import Orbit
 
@@ -43,8 +44,8 @@ from .strategies import (
     axial_fixed_vz0,
     halo_fixed_x0,
     halo_fixed_z0,
-    lpo_fixed_x0,
-    spo_fixed_x0,
+    long_period_orbit_fixed_x0,
+    short_period_orbit_fixed_x0,
     symmetric_2d_fixed_t,
     symmetric_2d_fixed_x0,
     symmetric_2d_fixed_y0,
@@ -58,31 +59,31 @@ from .vertical_initial_guess import compute_vertical_initial_guess
 __all__ = [
     "design_axial",
     "design_axial_family",
-    "design_dpo",
-    "design_dpo_family",
+    "design_direct_prograde_orbit",
+    "design_direct_prograde_orbit_family",
     "design_dro",
     "design_dro_family",
     "design_halo",
     "design_halo_family",
     "design_horseshoe",
     "design_horseshoe_family",
+    "design_long_period_orbit",
+    "design_long_period_orbit_family",
     "design_low_lunar_family",
-    "design_lpo",
-    "design_lpo_family",
     "design_lyapunov",
     "design_lyapunov_family",
     "design_nrho",
     "design_nrho_family",
     "design_figure_eight_family",
     "design_ring_family",
-    "design_ro",
-    "design_ro_family",
+    "design_resonant_orbit",
+    "design_resonant_orbit_family",
     "design_lissajous",
     "design_lissajous_family",
     "design_vertical",
     "design_vertical_family",
-    "design_spo",
-    "design_spo_family",
+    "design_short_period_orbit",
+    "design_short_period_orbit_family",
     "design_triangular",
     "earth_moon_system",
     "Cr3bpOrbitError",
@@ -107,8 +108,8 @@ __all__ = [
     "halo_fixed_z0",
     "halo_fixed_x0",
     "axial_fixed_vz0",
-    "lpo_fixed_x0",
-    "spo_fixed_x0",
+    "long_period_orbit_fixed_x0",
+    "short_period_orbit_fixed_x0",
     "registry",
 ]
 
@@ -117,31 +118,31 @@ __all__ = [
 _LAZY_EXPORTS = {
     "design_axial": "design_axial",
     "design_axial_family": "design_axial_family",
-    "design_dpo": "design_dpo",
-    "design_dpo_family": "design_dpo_family",
+    "design_direct_prograde_orbit": "design_direct_prograde_orbit",
+    "design_direct_prograde_orbit_family": "design_direct_prograde_orbit_family",
     "design_dro": "design_dro",
     "design_dro_family": "design_dro_family",
     "design_halo": "design_halo",
     "design_halo_family": "design_halo_family",
     "design_horseshoe": "design_horseshoe",
     "design_horseshoe_family": "design_horseshoe_family",
+    "design_long_period_orbit": "design_long_period_orbit",
+    "design_long_period_orbit_family": "design_long_period_orbit_family",
     "design_low_lunar_family": "design_low_lunar_family",
-    "design_lpo": "design_lpo",
-    "design_lpo_family": "design_lpo_family",
     "design_lyapunov": "design_lyapunov",
     "design_lyapunov_family": "design_lyapunov_family",
     "design_nrho": "design_nrho",
     "design_nrho_family": "design_nrho_family",
     "design_figure_eight_family": "design_figure_eight_family",
     "design_ring_family": "design_ring_family",
-    "design_ro": "design_ro",
-    "design_ro_family": "design_ro_family",
+    "design_resonant_orbit": "design_resonant_orbit",
+    "design_resonant_orbit_family": "design_resonant_orbit_family",
     "design_lissajous": "design_lissajous",
     "design_lissajous_family": "design_lissajous_family",
     "design_vertical": "design_vertical",
     "design_vertical_family": "design_vertical_family",
-    "design_spo": "design_spo",
-    "design_spo_family": "design_spo_family",
+    "design_short_period_orbit": "design_short_period_orbit",
+    "design_short_period_orbit_family": "design_short_period_orbit_family",
     "design_triangular": "design_triangular",
     "earth_moon_system": "earth_moon_system",
     "Cr3bpOrbitError": "Cr3bpOrbitError",
@@ -163,46 +164,66 @@ def __getattr__(name: str):  # PEP 562
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+def _design_resonant_orbit(
+    resonance_p: int,
+    resonance_q: int,
+    amplitude: float | None = None,
+    direction: str = "prograde",
+    **kwargs: Any,
+) -> Orbit:
+    """注册表适配：把共振比参数交给 ``design_resonant_orbit``。"""
+    from .orbits import design_resonant_orbit
+
+    return design_resonant_orbit(
+        int(resonance_p), int(resonance_q), amplitude, direction=direction, **kwargs
+    )
+
+
 def _build_registry() -> dict[str, Callable[..., Orbit]]:
     """构建轨道族注册表（函数形态）：orbit_type → design_xxx(params) -> Orbit。"""
     from .orbits import (
         design_axial,
-        design_dpo,
+        design_direct_prograde_orbit,
         design_dro,
         design_halo,
         design_horseshoe,
         design_lissajous,
-        design_lpo,
+        design_long_period_orbit,
         design_lyapunov,
         design_nrho,
-        design_ro,
-        design_spo,
+        design_short_period_orbit,
         design_triangular,
         design_vertical,
     )
 
     return {
-        "DRO": design_dro,
-        "DPO": design_dpo,
-        "HALO": design_halo,
-        "LYAPUNOV": design_lyapunov,
-        "NRHO": design_nrho,
-        "RO": lambda resonance_p, resonance_q, amplitude=None, direction="prograde", **kw: (
-            design_ro(int(resonance_p), int(resonance_q), amplitude, direction=direction, **kw)
-        ),
-        "LISSAJOUS": design_lissajous,
-        "AXIAL": design_axial,
-        "VERTICAL": design_vertical,
-        "L4": lambda amplitude_in, amplitude_out, phase_in=0.0, phase_out=0.0, **kw: (
+        "dro": design_dro,
+        "direct_prograde_orbit": design_direct_prograde_orbit,
+        "halo": design_halo,
+        "lyapunov": design_lyapunov,
+        "nrho": design_nrho,
+        "resonant_orbit": _design_resonant_orbit,
+        "lissajous": design_lissajous,
+        "axial": design_axial,
+        "vertical": design_vertical,
+        "l4": lambda amplitude_in, amplitude_out, phase_in=0.0, phase_out=0.0, **kw: (
             design_triangular(4, amplitude_in, amplitude_out, phase_in, phase_out, **kw)
         ),
-        "L5": lambda amplitude_in, amplitude_out, phase_in=0.0, phase_out=0.0, **kw: (
+        "l5": lambda amplitude_in, amplitude_out, phase_in=0.0, phase_out=0.0, **kw: (
             design_triangular(5, amplitude_in, amplitude_out, phase_in, phase_out, **kw)
         ),
-        "L4_SPO": lambda amplitude, **kw: design_spo(4, amplitude, **kw),
-        "L5_SPO": lambda amplitude, **kw: design_spo(5, amplitude, **kw),
-        "L4_LPO": lambda amplitude, **kw: design_lpo(4, amplitude, **kw),
-        "L5_LPO": lambda amplitude, **kw: design_lpo(5, amplitude, **kw),
-        "L4_HORSESHOE": lambda amplitude=100000.0, **kw: design_horseshoe(4, amplitude, **kw),
-        "L5_HORSESHOE": lambda amplitude=100000.0, **kw: design_horseshoe(5, amplitude, **kw),
+        "l4_short_period_orbit": lambda amplitude, **kw: design_short_period_orbit(
+            4, amplitude, **kw
+        ),
+        "l5_short_period_orbit": lambda amplitude, **kw: design_short_period_orbit(
+            5, amplitude, **kw
+        ),
+        "l4_long_period_orbit": lambda amplitude, **kw: design_long_period_orbit(
+            4, amplitude, **kw
+        ),
+        "l5_long_period_orbit": lambda amplitude, **kw: design_long_period_orbit(
+            5, amplitude, **kw
+        ),
+        "l4_horseshoe": lambda amplitude=100000.0, **kw: design_horseshoe(4, amplitude, **kw),
+        "l5_horseshoe": lambda amplitude=100000.0, **kw: design_horseshoe(5, amplitude, **kw),
     }

@@ -189,14 +189,14 @@ class TestHohmannTof:
 
 
 class TestTransferOrbitHmn:
-    """transfer_orbit("HMN") 端到端测试。"""
+    """transfer_orbit("hohmann") 端到端测试。"""
 
     def test_returns_transfer_design_result(self):
-        """transfer_orbit("HMN") 返回 TransferDesignResult，transfer_type == "HMN"。"""
+        """transfer_orbit("hohmann") 返回 TransferDesignResult，transfer_type == "hohmann"。"""
         params = TliParams(parking_alt_km=200.0, inclination_deg=0.0)
-        result = transfer_orbit("HMN", tli_params=params, target_orbit_radius_km=384405.0)
+        result = transfer_orbit("hohmann", tli_params=params, target_orbit_radius_km=384405.0)
         assert isinstance(result, TransferDesignResult)
-        assert result.transfer_type == "HMN"
+        assert result.transfer_type == "hohmann"
         assert [stage.name for stage in result.stages] == ["search", "refinement", "shooting"]
         for stage in result.stages:
             assert stage.applicable is False
@@ -207,7 +207,7 @@ class TestTransferOrbitHmn:
         """result.delta_v 与 hohmann_delta_v(r1, r2) 之和一致。"""
         params = TliParams(parking_alt_km=200.0, inclination_deg=0.0)
         r2 = 384405.0
-        result = transfer_orbit("HMN", tli_params=params, target_orbit_radius_km=r2)
+        result = transfer_orbit("hohmann", tli_params=params, target_orbit_radius_km=r2)
         r1 = R_EARTH + 200.0
         dv1, dv2 = hohmann_delta_v(r1, r2)
         assert abs(result.delta_v - (dv1 + dv2)) < 1e-10
@@ -216,7 +216,7 @@ class TestTransferOrbitHmn:
         """details 中 tof_sec 与 hohmann_tof(r1, r2) 一致。"""
         params = TliParams(parking_alt_km=200.0, inclination_deg=0.0)
         r2 = 384405.0
-        result = transfer_orbit("HMN", tli_params=params, target_orbit_radius_km=r2)
+        result = transfer_orbit("hohmann", tli_params=params, target_orbit_radius_km=r2)
         r1 = R_EARTH + 200.0
         expected_tof = hohmann_tof(r1, r2)
         assert isinstance(result.details, HmnTransferDetails)
@@ -226,7 +226,7 @@ class TestTransferOrbitHmn:
         """纯霍曼路径（无 tof_range）返回会合系显示轨迹（ADR 0040）。"""
         params = TliParams(parking_alt_km=200.0, inclination_deg=28.5)
         r2 = 384400.0
-        result = transfer_orbit("HMN", tli_params=params, target_orbit_radius_km=r2)
+        result = transfer_orbit("hohmann", tli_params=params, target_orbit_radius_km=r2)
         assert result.trajectory is not None
         assert result.state_frame == STATE_FRAME_SYNODIC_BARYCENTRIC_KM
         traj = np.asarray(result.trajectory)
@@ -251,7 +251,7 @@ class TestTransferOrbitHmn:
         params = TliParams(parking_alt_km=200.0, inclination_deg=0.0)
         r2 = 42164.0  # GEO；霍曼 tof≈0.22 天，扫描范围须覆盖
         result = transfer_orbit(
-            "HMN", tli_params=params, target_orbit_radius_km=r2, tof_range=(0.1, 0.5)
+            "hohmann", tli_params=params, target_orbit_radius_km=r2, tof_range=(0.1, 0.5)
         )
         assert result.trajectory is not None
         traj = np.asarray(result.trajectory)
@@ -272,15 +272,19 @@ class TestTransferOrbitHmn:
     def test_state_frame_derivation(self):
         """state_frame 按 transfer_type 派生（ADR 0040 增补），可显式覆盖。"""
         assert (
-            TransferDesignResult(transfer_type="HMN", delta_v=1.0, trajectory=None).state_frame
+            TransferDesignResult(transfer_type="hohmann", delta_v=1.0, trajectory=None).state_frame
             == STATE_FRAME_SYNODIC_BARYCENTRIC_KM
         )
         assert (
-            TransferDesignResult(transfer_type="LGA", delta_v=1.0, trajectory=None).state_frame
+            TransferDesignResult(
+                transfer_type="lunar_gravity_assist", delta_v=1.0, trajectory=None
+            ).state_frame
             == STATE_FRAME_SYNODIC_BARYCENTRIC_KM
         )
         assert (
-            TransferDesignResult(transfer_type="WSB", delta_v=1.0, trajectory=None).state_frame
+            TransferDesignResult(
+                transfer_type="weak_stability_boundary", delta_v=1.0, trajectory=None
+            ).state_frame
             == STATE_FRAME_SYNODIC_BARYCENTRIC_KM
         )
         assert (
@@ -291,7 +295,7 @@ class TestTransferOrbitHmn:
         )
         assert (
             TransferDesignResult(
-                transfer_type="HMN",
+                transfer_type="hohmann",
                 delta_v=1.0,
                 trajectory=None,
                 state_frame="gcrs_km",
@@ -585,13 +589,13 @@ class TestEphemerisShooting:
         dyn = TwoBodyDynamics(mu=MU_EARTH)
         params = TliParams(parking_alt_km=300.0, inclination_deg=0.0)
         result = transfer_orbit(
-            "HMN",
+            "hohmann",
             tli_params=params,
             target_orbit_radius_km=R_EARTH + 35786.0,
             dynamics=dyn,
         )
         assert isinstance(result, TransferDesignResult)
-        assert result.transfer_type == "HMN"
+        assert result.transfer_type == "hohmann"
         # 打靶成功时 trajectory 应为 (N, 6) 数组
         assert result.trajectory is not None
         assert result.trajectory.ndim == 2

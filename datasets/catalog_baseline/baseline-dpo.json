@@ -4,7 +4,7 @@
   "family_id": null,
   "member_index": null,
   "classification": {
-    "orbit_family": "dpo",
+    "orbit_family": "direct_prograde_orbit",
     "libration_point": null,
     "jacobi": [
       3.186532959366903,
@@ -32,14 +32,14 @@
     "periodicity": "periodic",
     "mu": 0.012150585350562453,
     "char_length_km": 384400.0,
-    "baseline_version": "5.9.12",
+    "baseline_version": "5.9.13",
     "amplitude_envelope_km": [
       8084.470423538626,
       26963.059643327964
     ]
   },
   "request": {
-    "orbit_type": "DPO",
+    "orbit_type": "direct_prograde_orbit",
     "libration_point": null,
     "max_amplitude_km": 27000.0,
     "min_amplitude_km": 2000.0,

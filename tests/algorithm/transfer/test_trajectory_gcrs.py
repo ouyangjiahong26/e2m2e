@@ -187,7 +187,7 @@ class TestHmnGcrsArc:
         params = TliParams(parking_alt_km=200.0, inclination_deg=0.0)
         r1 = R_EARTH + 200.0
         r2 = 42164.0
-        result = transfer_orbit("HMN", tli_params=params, target_orbit_radius_km=r2)
+        result = transfer_orbit("hohmann", tli_params=params, target_orbit_radius_km=r2)
 
         gcrs = np.asarray(result.trajectory_gcrs_km)
         traj = np.asarray(result.trajectory)
@@ -203,7 +203,7 @@ class TestHmnGcrsArc:
     def test_rowwise_norms_match_display_geometry(self):
         """与显示几何同行等长：旋转保范数；HMN 显示无牵连项 → 速度范数相等。"""
         params = TliParams(parking_alt_km=200.0, inclination_deg=0.0)
-        result = transfer_orbit("HMN", tli_params=params, target_orbit_radius_km=42164.0)
+        result = transfer_orbit("hohmann", tli_params=params, target_orbit_radius_km=42164.0)
         traj = np.asarray(result.trajectory)
         gcrs = np.asarray(result.trajectory_gcrs_km)
 
@@ -219,7 +219,7 @@ class TestHmnGcrsArc:
     def test_state_frame_unchanged(self):
         """惯性段是并行数据系；顶层 state_frame 仍标注会合主几何。"""
         params = TliParams(parking_alt_km=200.0, inclination_deg=0.0)
-        result = transfer_orbit("HMN", tli_params=params, target_orbit_radius_km=42164.0)
+        result = transfer_orbit("hohmann", tli_params=params, target_orbit_radius_km=42164.0)
         assert result.state_frame == STATE_FRAME_SYNODIC_BARYCENTRIC_KM
 
 
@@ -270,7 +270,7 @@ class TestLgaGcrsArc:
         target_phys = system.dimensionless_to_physical(np.array([0.5, 0.5, 0.0, 0.0, 1.0, 0.0]))
         with _ignore_warnings():
             return transfer_orbit(
-                "LGA",
+                "lunar_gravity_assist",
                 tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
                 target_ephemeris=target_phys.reshape(1, 6),
             )
@@ -349,7 +349,7 @@ class TestWsbGcrsArc:
         target_phys = system.dimensionless_to_physical(np.array([0.5, 0.5, 0.0, 0.0, 1.0, 0.0]))
         with _ignore_warnings():
             return transfer_orbit(
-                "WSB",
+                "weak_stability_boundary",
                 tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
                 target_ephemeris=target_phys.reshape(1, 6),
             )
@@ -415,7 +415,7 @@ class TestNoGcrsSegments:
         target_phys = system.dimensionless_to_physical(np.array([0.5, 0.5, 0.0, 0.0, 1.0, 0.0]))
         with _ignore_warnings():
             result = transfer_orbit(
-                "LGA",
+                "lunar_gravity_assist",
                 tli_params=TliParams(parking_alt_km=200.0, inclination_deg=0.0),
                 target_ephemeris=target_phys.reshape(1, 6),
             )

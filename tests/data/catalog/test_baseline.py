@@ -53,7 +53,7 @@ def _write_baseline_source(source, *, version: str = "1.0.0", n_members: int = 2
             "char_length_km": 384400.0,
             "baseline_version": version,
         },
-        "request": {"orbit_type": "HALO", "libration_point": 2},
+        "request": {"orbit_type": "halo", "libration_point": 2},
         "members": members,
         "tags": [BASELINE_TAG],
         "note": "",

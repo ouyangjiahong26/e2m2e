@@ -53,7 +53,7 @@ def _make_ephemeris(n: int = 3) -> EphemerisTable:
 
 def _make_design_result(
     *,
-    orbit_type: str = "DRO",
+    orbit_type: str = "dro",
     jacobi: float = 3.16,
     with_cr3bp: bool = True,
     orbit_class: str | None = None,
@@ -140,7 +140,7 @@ class _FakeLowThrustDetails:
 
 def _make_transfer_result(
     *,
-    transfer_type: str = "WSB",
+    transfer_type: str = "weak_stability_boundary",
     delta_v: float = 3.9,
     with_trajectory: bool = True,
     with_gcrs: bool = True,
@@ -207,14 +207,16 @@ class TestTransferRecord:
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
 
         response = facade.transfer_design(
-            transfer_type="WSB", tli_epoch=2460800.5, target_ephemeris=[[1.0] * 6]
+            transfer_type="weak_stability_boundary",
+            tli_epoch=2460800.5,
+            target_ephemeris=[[1.0] * 6],
         )
 
         assert response.record_id is not None
         record = facade.catalog.catalog_get(record_id=response.record_id)
         assert record.source_tool == "transfer_design"
         # 元数据：transfer 专属标量走 scalars，SCHEMA_VERSION 不动
-        assert record.scalars["transfer_type"] == "WSB"
+        assert record.scalars["transfer_type"] == "weak_stability_boundary"
         assert record.scalars["delta_v_km_s"] == pytest.approx(3.9)
         assert record.scalars["tli_epoch"] == pytest.approx(2460800.5)
         assert record.scalars["tof_sec"] == pytest.approx(100.0)
@@ -248,7 +250,7 @@ class TestTransferRecord:
             "note": None,
         }
         # request 快照可追溯
-        assert record.request["transfer_type"] == "WSB"
+        assert record.request["transfer_type"] == "weak_stability_boundary"
 
     def test_transfer_record_carries_gcrs_segment(self, monkeypatch, tmp_path):
         """惯性段入 transfer/ 段（#584）：gcrs 键自带数据系标注，时刻共用不双份。"""
@@ -256,7 +258,9 @@ class TestTransferRecord:
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
 
         response = facade.transfer_design(
-            transfer_type="WSB", tli_epoch=2460800.5, target_ephemeris=[[1.0] * 6]
+            transfer_type="weak_stability_boundary",
+            tli_epoch=2460800.5,
+            target_ephemeris=[[1.0] * 6],
         )
 
         assert response.record_id is not None
@@ -277,7 +281,9 @@ class TestTransferRecord:
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
 
         response = facade.transfer_design(
-            transfer_type="WSB", tli_epoch=2460800.5, target_ephemeris=[[1.0] * 6]
+            transfer_type="weak_stability_boundary",
+            tli_epoch=2460800.5,
+            target_ephemeris=[[1.0] * 6],
         )
 
         record = facade.catalog.catalog_get(record_id=response.record_id)
@@ -289,7 +295,9 @@ class TestTransferRecord:
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
 
         response = facade.transfer_design(
-            transfer_type="WSB", tli_epoch=2460800.5, target_ephemeris=[[1.0] * 6]
+            transfer_type="weak_stability_boundary",
+            tli_epoch=2460800.5,
+            target_ephemeris=[[1.0] * 6],
         )
 
         assert response.record_id is None
@@ -302,7 +310,9 @@ class TestTransferRecord:
         facade = Facade(Config(catalog_dir=str(catalog_dir), catalog_enabled=False))
 
         response = facade.transfer_design(
-            transfer_type="WSB", tli_epoch=2460800.5, target_ephemeris=[[1.0] * 6]
+            transfer_type="weak_stability_boundary",
+            tli_epoch=2460800.5,
+            target_ephemeris=[[1.0] * 6],
         )
 
         assert response.record_id is None
@@ -339,17 +349,28 @@ class TestTransferQuery:
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
         _fake_transfer(monkeypatch, _make_transfer_result())
         facade.transfer_design(
-            transfer_type="WSB", tli_epoch=2460800.5, target_ephemeris=[[1.0] * 6]
+            transfer_type="weak_stability_boundary",
+            tli_epoch=2460800.5,
+            target_ephemeris=[[1.0] * 6],
         )
-        _fake_design(monkeypatch, _make_design_result(orbit_type="DRO"))
-        facade.design_orbit(orbit_type="DRO")
+        _fake_design(monkeypatch, _make_design_result(orbit_type="dro"))
+        facade.design_orbit(orbit_type="dro")
         return facade
 
     def test_filter_by_transfer_type(self, facade_with_transfer):
-        records = facade_with_transfer.catalog.catalog_query(transfer_type="WSB").records
+        records = facade_with_transfer.catalog.catalog_query(
+            transfer_type="weak_stability_boundary"
+        ).records
         assert len(records) == 1
-        assert records[0].transfer_type == "WSB"
-        assert len(facade_with_transfer.catalog.catalog_query(transfer_type="LGA").records) == 0
+        assert records[0].transfer_type == "weak_stability_boundary"
+        assert (
+            len(
+                facade_with_transfer.catalog.catalog_query(
+                    transfer_type="lunar_gravity_assist"
+                ).records
+            )
+            == 0
+        )
 
     def test_filter_by_delta_v_range(self, facade_with_transfer):
         assert (
@@ -386,7 +407,7 @@ class TestTransferQuery:
 
     def test_transfer_summary_fields_present_orbit_records_none(self, facade_with_transfer):
         summaries = {s.source_tool: s for s in facade_with_transfer.catalog.catalog_query().records}
-        assert summaries["transfer_design"].transfer_type == "WSB"
+        assert summaries["transfer_design"].transfer_type == "weak_stability_boundary"
         assert summaries["transfer_design"].delta_v_km_s == pytest.approx(3.9)
         assert summaries["transfer_design"].tli_epoch == pytest.approx(2460800.5)
         assert summaries["design_orbit"].transfer_type is None
@@ -403,20 +424,20 @@ class TestTransferQuery:
 
     def test_combined_transfer_filters(self, facade_with_transfer):
         records = facade_with_transfer.catalog.catalog_query(
-            transfer_type="WSB", delta_v_min_km_s=3.0, tli_epoch_max=2460900.0
+            transfer_type="weak_stability_boundary", delta_v_min_km_s=3.0, tli_epoch_max=2460900.0
         ).records
         assert len(records) == 1
         records = facade_with_transfer.catalog.catalog_query(
-            transfer_type="WSB", delta_v_max_km_s=1.0
+            transfer_type="weak_stability_boundary", delta_v_max_km_s=1.0
         ).records
         assert len(records) == 0
 
 
 class TestAutoIngest:
     def test_design_orbit_record_lands_in_catalog(self, monkeypatch):
-        _fake_design(monkeypatch, _make_design_result(orbit_type="NRHO", jacobi=3.05))
+        _fake_design(monkeypatch, _make_design_result(orbit_type="nrho", jacobi=3.05))
         facade = Facade()
-        response = facade.design_orbit(orbit_type="NRHO")
+        response = facade.design_orbit(orbit_type="nrho")
 
         assert response.record_id is not None
         summaries = facade.catalog.catalog_query().records
@@ -435,11 +456,11 @@ class TestAutoIngest:
         _fake_design(
             monkeypatch,
             _make_design_result(
-                orbit_type="LOW_EARTH_ORBIT", with_cr3bp=False, orbit_class="low_earth_orbit"
+                orbit_type="low_earth_orbit", with_cr3bp=False, orbit_class="low_earth_orbit"
             ),
         )
         facade = Facade()
-        response = facade.design_orbit(orbit_type="LOW_EARTH_ORBIT")
+        response = facade.design_orbit(orbit_type="low_earth_orbit")
 
         assert response.orbit_class == "low_earth_orbit"
         summary = facade.catalog.catalog_query().records[0]
@@ -450,12 +471,12 @@ class TestAutoIngest:
     def test_design_record_keeps_both_segments_and_request_snapshot(self, monkeypatch):
         _fake_design(monkeypatch, _make_design_result())
         facade = Facade()
-        response = facade.design_orbit(orbit_type="DRO")
+        response = facade.design_orbit(orbit_type="dro")
 
         record = facade.catalog.catalog_get(record_id=response.record_id)
         assert "cr3bp/states" in record.arrays
         assert "eph/position_km" in record.arrays
-        assert record.request["orbit_type"] == "DRO"
+        assert record.request["orbit_type"] == "dro"
         assert record.scalars["correction_method"] == "two_level"
         assert record.status is ConvergenceState.CONVERGED
         assert record.cause is FailureCause.NONE
@@ -469,7 +490,7 @@ class TestAutoIngest:
         """族 = 标签（ADR 0045）：成员逐条入库，整族经 family_id 查询。"""
         facade = Facade()
         response = facade.catalog.orbit_family_generation(
-            orbit_type="HALO", libration_point=1, max_amplitude_km=3000.0, n_orbits=2
+            orbit_type="halo", libration_point=1, max_amplitude_km=3000.0, n_orbits=2
         )
 
         assert response.family_id is not None
@@ -489,7 +510,7 @@ class TestAutoIngest:
     def test_lyapunov_family_members_land_in_catalog(self):
         facade = Facade()
         response = facade.catalog.orbit_family_generation(
-            orbit_type="LYAPUNOV",
+            orbit_type="lyapunov",
             libration_point=1,
             min_amplitude_km=12000.0,
             max_amplitude_km=20000.0,
@@ -508,7 +529,7 @@ class TestAutoIngest:
         """#874：低月轨族两个方向都逐成员入库，族名记为 low_lunar_orbit。"""
         facade = Facade()
         prograde = facade.catalog.orbit_family_generation(
-            orbit_type="LOW_LUNAR_ORBIT",
+            orbit_type="low_lunar_orbit",
             direction="prograde",
             min_amplitude_km=4000.0,
             max_amplitude_km=11000.0,
@@ -524,7 +545,7 @@ class TestAutoIngest:
         assert all(summary.orbit_family == "low_lunar_orbit" for summary in summaries)
 
         retrograde = facade.catalog.orbit_family_generation(
-            orbit_type="LOW_LUNAR_ORBIT",
+            orbit_type="low_lunar_orbit",
             direction="retrograde",
             min_amplitude_km=4000.0,
             max_amplitude_km=11000.0,
@@ -540,7 +561,7 @@ class TestAutoIngest:
     def test_lyapunov_l3_family_members_land_in_catalog(self):
         facade = Facade()
         response = facade.catalog.orbit_family_generation(
-            orbit_type="LYAPUNOV",
+            orbit_type="lyapunov",
             libration_point=3,
             min_amplitude_km=12000.0,
             max_amplitude_km=20000.0,
@@ -558,7 +579,7 @@ class TestAutoIngest:
         from e2m2e.algorithm.family import design_lyapunov
 
         request = DesignOrbitRequest(
-            orbit_type="LYAPUNOV",
+            orbit_type="lyapunov",
             collinear_point=3,
             amplitude=5000.0,
             output_step=7200.0,
@@ -591,7 +612,7 @@ class TestAutoIngest:
         captured: dict = {}
         _fake_control(monkeypatch, captured)
         facade = Facade()
-        design_response = facade.design_orbit(orbit_type="DRO")
+        design_response = facade.design_orbit(orbit_type="dro")
 
         control_response = facade.control_orbit(input_record_id=design_response.record_id)
 
@@ -621,7 +642,7 @@ class TestAutoIngest:
         catalog_dir = tmp_path / "catalog"
         facade = Facade(Config(catalog_dir=str(catalog_dir), catalog_enabled=False))
 
-        response = facade.design_orbit(orbit_type="DRO")
+        response = facade.design_orbit(orbit_type="dro")
 
         assert response.record_id is None
         assert not catalog_dir.exists()
@@ -636,7 +657,7 @@ class TestNoImplicitCatalog:
         _fake_design(monkeypatch, _make_design_result())
         facade = Facade()
 
-        response = facade.design_orbit(orbit_type="DRO")
+        response = facade.design_orbit(orbit_type="dro")
 
         assert response.record_id is None
         with pytest.raises(OrbitError, match="CATALOG_NOT_CONFIGURED"):
@@ -657,12 +678,15 @@ class TestQuery:
     @pytest.fixture
     def facade_with_records(self, monkeypatch):
         facade = Facade()
-        _fake_design(monkeypatch, _make_design_result(orbit_type="DRO", jacobi=3.16))
-        facade.design_orbit(orbit_type="DRO")
-        _fake_design(monkeypatch, _make_design_result(orbit_type="NRHO", jacobi=3.05))
-        facade.design_orbit(orbit_type="NRHO")
-        _fake_design(monkeypatch, _make_design_result(orbit_type="ELFO", with_cr3bp=False))
-        facade.design_orbit(orbit_type="ELFO", semi_major_axis=7000.0)
+        _fake_design(monkeypatch, _make_design_result(orbit_type="dro", jacobi=3.16))
+        facade.design_orbit(orbit_type="dro")
+        _fake_design(monkeypatch, _make_design_result(orbit_type="nrho", jacobi=3.05))
+        facade.design_orbit(orbit_type="nrho")
+        _fake_design(
+            monkeypatch,
+            _make_design_result(orbit_type="elliptical_lunar_frozen_orbit", with_cr3bp=False),
+        )
+        facade.design_orbit(orbit_type="elliptical_lunar_frozen_orbit", semi_major_axis=7000.0)
         return facade
 
     def test_filter_by_orbit_family(self, facade_with_records):
@@ -717,7 +741,7 @@ class TestQuery:
         绑定首用线程后，其他线程查询不得报 SQLite 跨线程错误。"""
         _fake_design(monkeypatch, _make_design_result())
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
-        facade.design_orbit(orbit_type="DRO")  # 种一条记录：跨线程有一致可见的数据
+        facade.design_orbit(orbit_type="dro")  # 种一条记录：跨线程有一致可见的数据
         expected = len(facade.catalog.catalog_query().records)  # 首用线程惰性建库
         assert expected == 1
         counts: list[int] = []
@@ -748,7 +772,7 @@ class TestGetDelete:
     def test_delete_removes_record(self, monkeypatch):
         _fake_design(monkeypatch, _make_design_result())
         facade = Facade()
-        record_id = facade.design_orbit(orbit_type="DRO").record_id
+        record_id = facade.design_orbit(orbit_type="dro").record_id
 
         response = facade.catalog.catalog_delete(record_id=record_id)
 
@@ -762,7 +786,7 @@ class TestTagExport:
     def test_tag_is_visible_in_record(self, monkeypatch):
         _fake_design(monkeypatch, _make_design_result())
         facade = Facade()
-        record_id = facade.design_orbit(orbit_type="DRO").record_id
+        record_id = facade.design_orbit(orbit_type="dro").record_id
 
         response = facade.catalog.catalog_tag(
             record_id=record_id, tags=["期中案例"], note="注意近月点高度"
@@ -776,9 +800,9 @@ class TestTagExport:
     def test_export_package_carries_annotation(self, monkeypatch, tmp_path):
         _fake_design(monkeypatch, _make_design_result())
         facade = Facade()
-        record_id = facade.design_orbit(orbit_type="DRO").record_id
+        record_id = facade.design_orbit(orbit_type="dro").record_id
         facade.catalog.catalog_tag(record_id=record_id, tags=["教学"])
-        facade.design_orbit(orbit_type="DRO")
+        facade.design_orbit(orbit_type="dro")
         dest = tmp_path / "案例包"
 
         response = facade.catalog.catalog_export(tags=["教学"], dest=str(dest))
@@ -795,7 +819,7 @@ class TestSweep:
     def test_sweep_generates_records_for_grid(self):
         facade = Facade()
         response = facade.catalog.catalog_sweep(
-            orbit_types=["HALO"],
+            orbit_types=["halo"],
             libration_points=[1],
             max_amplitudes_km=[2000.0, 3000.0],
             n_orbits=1,
@@ -814,7 +838,7 @@ class TestSweep:
     def test_sweep_supports_lyapunov_amplitude_grid(self):
         facade = Facade()
         response = facade.catalog.catalog_sweep(
-            orbit_types=["LYAPUNOV"],
+            orbit_types=["lyapunov"],
             libration_points=[1],
             max_amplitudes_km=[15000.0],
             n_orbits=1,
@@ -831,7 +855,7 @@ class TestSweep:
         """#864：VERTICAL 走一维振幅网格，逐成员入库并带 vertical 实测标签。"""
         facade = Facade()
         response = facade.catalog.catalog_sweep(
-            orbit_types=["VERTICAL"],
+            orbit_types=["vertical"],
             libration_points=[2],
             max_amplitudes_km=[4000.0, 6000.0],
             n_orbits=1,
@@ -846,20 +870,20 @@ class TestSweep:
 
     def test_sweep_rejects_lissajous_with_one_dimensional_grid(self):
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(orbit_types=["LISSAJOUS"], max_amplitudes_km=[5000.0])
+            Facade().catalog.catalog_sweep(orbit_types=["lissajous"], max_amplitudes_km=[5000.0])
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(orbit_types=["LISSAJOUS"], jacobi_windows=[[3.17, 3.18]])
+            Facade().catalog.catalog_sweep(orbit_types=["lissajous"], jacobi_windows=[[3.17, 3.18]])
 
     def test_sweep_rejects_mutually_exclusive_grid_dimensions(self):
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
             Facade().catalog.catalog_sweep(
-                orbit_types=["HALO"],
+                orbit_types=["halo"],
                 max_amplitudes_km=[2000.0],
                 jacobi_windows=[[3.17, 3.18]],
             )
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
             Facade().catalog.catalog_sweep(
-                orbit_types=["HALO"],
+                orbit_types=["halo"],
                 max_amplitudes_km=[2000.0],
                 amplitude_ins_km=[1000.0],
                 amplitude_outs_km=[3000.0],
@@ -867,22 +891,22 @@ class TestSweep:
 
     def test_sweep_rejects_invalid_jacobi_windows(self):
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(orbit_types=["HALO"], jacobi_windows=[[3.18, 3.17]])
+            Facade().catalog.catalog_sweep(orbit_types=["halo"], jacobi_windows=[[3.18, 3.17]])
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
             Facade().catalog.catalog_sweep(
-                orbit_types=["HALO"], jacobi_windows=[[3.17, 3.18, 3.19]]
+                orbit_types=["halo"], jacobi_windows=[[3.17, 3.18, 3.19]]
             )
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(orbit_types=["HALO"], jacobi_windows=[[3.17]])
+            Facade().catalog.catalog_sweep(orbit_types=["halo"], jacobi_windows=[[3.17]])
 
     def test_sweep_lissajous_grid_requires_both_amplitude_lists(self):
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(orbit_types=["LISSAJOUS"], amplitude_ins_km=[1000.0])
+            Facade().catalog.catalog_sweep(orbit_types=["lissajous"], amplitude_ins_km=[1000.0])
 
     def test_sweep_lissajous_grid_creates_records(self):
         facade = Facade()
         response = facade.catalog.catalog_sweep(
-            orbit_types=["LISSAJOUS"],
+            orbit_types=["lissajous"],
             libration_points=[2],
             amplitude_ins_km=[1000.0, 2000.0],
             amplitude_outs_km=[3000.0],
@@ -916,18 +940,28 @@ class TestSweep:
             "amplitude_outs_km",
         } <= field_names
         # 条件取值域公开且同源（ADR 0014 决策 8）：族 × 可用维度经公开接口给出
-        assert CatalogSweepRequest.supported_grid_dimensions("LISSAJOUS") == (
+        assert CatalogSweepRequest.supported_grid_dimensions("lissajous") == (
             "amplitude_ins_km",
             "amplitude_outs_km",
         )
-        for family in ("HALO", "NRHO", "AXIAL", "LYAPUNOV", "SPO", "LPO", "HORSESHOE"):
+        for family in (
+            "halo",
+            "nrho",
+            "axial",
+            "lyapunov",
+            "short_period_orbit",
+            "long_period_orbit",
+            "horseshoe",
+        ):
             dimensions = CatalogSweepRequest.supported_grid_dimensions(family)
             assert "jacobi_windows" in dimensions
             assert "amplitude_ins_km" not in dimensions
         with pytest.raises(ValueError, match="不支持的 orbit_type"):
-            CatalogSweepRequest.supported_grid_dimensions("DRO")
+            CatalogSweepRequest.supported_grid_dimensions("dro")
         # DPO 是月心族：只有一维振幅网格，无平动点维度（LIBRATION_POINT 由请求缺省）
-        assert CatalogSweepRequest.supported_grid_dimensions("DPO") == ("max_amplitudes_km",)
+        assert CatalogSweepRequest.supported_grid_dimensions("direct_prograde_orbit") == (
+            "max_amplitudes_km",
+        )
         # 新维度已由派生工具清单引用的请求模型携带（CLI/MCP 纯派生，ADR 0014）
         by_name = {tool.name: tool for tool in tool_inventory(Facade())}
         assert by_name["catalog_sweep"].request_model is CatalogSweepRequest
@@ -935,7 +969,7 @@ class TestSweep:
     def test_sweep_dpo_generates_moon_centered_records(self):
         facade = Facade()
         response = facade.catalog.catalog_sweep(
-            orbit_types=["DPO"],
+            orbit_types=["direct_prograde_orbit"],
             max_amplitudes_km=[15000.0],
             n_orbits=1,
         )
@@ -943,17 +977,17 @@ class TestSweep:
         assert response.succeeded == 1
         assert response.failed == 0
         point = response.points[0]
-        assert point.orbit_type == "DPO"
+        assert point.orbit_type == "direct_prograde_orbit"
         assert point.libration_point is None
         assert point.parameter_km == 15000.0
-        records = facade.catalog.catalog_query(orbit_family="dpo").records
+        records = facade.catalog.catalog_query(orbit_family="direct_prograde_orbit").records
         assert len(records) == 1
         assert records[0].family_id in set(response.family_ids)
 
     def test_sweep_rejects_libration_points_for_dpo(self):
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
             Facade().catalog.catalog_sweep(
-                orbit_types=["DPO"],
+                orbit_types=["direct_prograde_orbit"],
                 libration_points=[2],
                 max_amplitudes_km=[15000.0],
             )
@@ -961,13 +995,13 @@ class TestSweep:
     def test_sweep_rejects_jacobi_windows_for_dpo(self):
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
             Facade().catalog.catalog_sweep(
-                orbit_types=["DPO"],
+                orbit_types=["direct_prograde_orbit"],
                 jacobi_windows=[[3.1, 3.2]],
             )
 
     def test_sweep_requires_grid_for_family(self):
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(orbit_types=["NRHO"], max_amplitudes_km=[5000.0])
+            Facade().catalog.catalog_sweep(orbit_types=["nrho"], max_amplitudes_km=[5000.0])
 
     def test_sweep_counts_records_and_failures(self, monkeypatch):
         import e2m2e.algorithm.catalog_sweep as sweep_module
@@ -976,7 +1010,7 @@ class TestSweep:
         from e2m2e.data.types.orbit import Orbit, OrbitFamily
 
         def make_point() -> FamilySweepPoint:
-            return FamilySweepPoint(orbit_type="HALO", libration_point=1, n_orbits=1, kwargs={})
+            return FamilySweepPoint(orbit_type="halo", libration_point=1, n_orbits=1, kwargs={})
 
         orbit = Orbit(states=np.zeros((2, 6)), times=np.array([0.0, 1.0]))
         family = OrbitFamily(
@@ -1026,7 +1060,7 @@ class TestSweep:
         monkeypatch.setattr(sweep_module, "run_family_sweep", lambda points: outcomes)
 
         response = Facade().catalog.catalog_sweep(
-            orbit_types=["HALO"],
+            orbit_types=["halo"],
             libration_points=[1],
             max_amplitudes_km=[2000.0, 3000.0, 4000.0],
             n_orbits=1,
@@ -1096,7 +1130,9 @@ class TestToolInventory:
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
 
         response = facade.transfer_design(
-            transfer_type="WSB", tli_epoch=2460800.5, target_ephemeris=[[1.0] * 6]
+            transfer_type="weak_stability_boundary",
+            tli_epoch=2460800.5,
+            target_ephemeris=[[1.0] * 6],
         )
 
         assert response.record_id is not None

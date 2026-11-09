@@ -1,4 +1,4 @@
-"""LPO（Long-Period Orbit）修正策略。
+"""long_period_orbit（Long-Period Orbit）修正策略。
 
 L4/L5 长周期族是 xy 平面内围绕三角平动点的周期轨道，
 不具有 x 轴或 xz 平面对称性。使用通用平面周期修正（全周期闭合）。
@@ -15,10 +15,10 @@ from __future__ import annotations
 from ...solver.differential_correction import CorrectionConfig
 
 
-def lpo_fixed_x0(x0: float, libration_point: int = 5) -> CorrectionConfig:
-    """固定 x₀ 的 LPO 通用平面周期修正。
+def long_period_orbit_fixed_x0(x0: float, libration_point: int = 5) -> CorrectionConfig:
+    """固定 x₀ 的 long_period_orbit 通用平面周期修正。
 
-    LPO 无 x 轴对称性（y₀≠0），与 SPO 使用相同的修正框架。
+    long_period_orbit 无 x 轴对称性（y₀≠0），与 short_period_orbit 使用相同的修正框架。
     直接求解全周期闭合条件：state(T) - state(0) = 0。
 
     自由变量: [y₀, ẋ₀, ẏ₀, T]（4 个，x₀ 固定，z₀=ż₀=0 平面约束）
@@ -30,7 +30,7 @@ def lpo_fixed_x0(x0: float, libration_point: int = 5) -> CorrectionConfig:
         libration_point: 平动点编号（4=L4, 5=L5），默认 5。
     """
     return CorrectionConfig(
-        setup_type="lpo_fixed_x0",
+        setup_type="long_period_orbit_fixed_x0",
         symmetry_condition="none",
         fixed_parameters={"x0": x0, "libration_point": libration_point},
         free_variables=["y0", "vx0", "vy0", "T_full"],

@@ -44,7 +44,7 @@ def _family_from_baseline(
         orbits.append(orbit)
     family = OrbitFamily(orbits=orbits, family_type=family_type, system=system)
     family.metadata = {"periodicity": meta["scalars"].get("periodicity", "periodic")}
-    return family, FamilyGenerationRequest(orbit_type=family_type.upper())
+    return family, FamilyGenerationRequest(orbit_type=family_type)
 
 
 def _record(family: OrbitFamily, request: FamilyGenerationRequest):
@@ -97,32 +97,38 @@ def test_family_record_conflict_warns_and_keeps_measured(caplog):
 def test_ro_resonance_direction_conflict_warns(caplog):
     """RO 逆行成员按 |n| 打 resonant_2_1，方向不符时告警不失败。"""
     from e2m2e.algorithm.dynamics import CR3BP_Dynamics
-    from e2m2e.algorithm.family import design_ro, earth_moon_system
+    from e2m2e.algorithm.family import design_resonant_orbit, earth_moon_system
     from e2m2e.api.catalog_ingest import stamp_taxonomy_labels
 
-    orbit = design_ro(2, 1, direction="retrograde", dynamics=CR3BP_Dynamics(earth_moon_system()))
+    orbit = design_resonant_orbit(
+        2, 1, direction="retrograde", dynamics=CR3BP_Dynamics(earth_moon_system())
+    )
     with caplog.at_level(logging.WARNING, logger="e2m2e.api.catalog_ingest"):
-        labels, member_labels = stamp_taxonomy_labels("ro", [orbit], resonance_direction="prograde")
+        labels, member_labels = stamp_taxonomy_labels(
+            "resonant_orbit", [orbit], resonance_direction="prograde"
+        )
     assert labels == ["resonant_2_1"]
     assert member_labels == ["resonant_2_1"]
     assert any("共振方向冲突" in record.message for record in caplog.records)
 
     caplog.clear()
     with caplog.at_level(logging.WARNING, logger="e2m2e.api.catalog_ingest"):
-        stamp_taxonomy_labels("ro", [orbit], resonance_direction="retrograde")
+        stamp_taxonomy_labels("resonant_orbit", [orbit], resonance_direction="retrograde")
     assert not any("共振方向冲突" in record.message for record in caplog.records)
 
 
 def test_family_records_forward_ro_direction(caplog):
     """build_family_records 把请求方向交给打标：一致不告警，不一致告警。"""
     from e2m2e.algorithm.dynamics import CR3BP_Dynamics
-    from e2m2e.algorithm.family import design_ro, earth_moon_system
+    from e2m2e.algorithm.family import design_resonant_orbit, earth_moon_system
 
-    orbit = design_ro(2, 1, direction="retrograde", dynamics=CR3BP_Dynamics(earth_moon_system()))
-    family = OrbitFamily(orbits=[orbit], family_type="ro", system=orbit.system)
+    orbit = design_resonant_orbit(
+        2, 1, direction="retrograde", dynamics=CR3BP_Dynamics(earth_moon_system())
+    )
+    family = OrbitFamily(orbits=[orbit], family_type="resonant_orbit", system=orbit.system)
     family.metadata = {"periodicity": "periodic"}
     retro = FamilyGenerationRequest(
-        orbit_type="RO",
+        orbit_type="resonant_orbit",
         resonance_p=2,
         resonance_q=1,
         resonance_direction="retrograde",
@@ -135,7 +141,7 @@ def test_family_records_forward_ro_direction(caplog):
     assert not any("共振方向冲突" in record.message for record in caplog.records)
 
     prograde = FamilyGenerationRequest(
-        orbit_type="RO",
+        orbit_type="resonant_orbit",
         resonance_p=2,
         resonance_q=1,
         min_amplitude_km=235000.0,
@@ -148,7 +154,7 @@ def test_family_records_forward_ro_direction(caplog):
 
 
 def test_family_payload_enrichment():
-    family, _ = _family_from_baseline("spo-l4", "spo")
+    family, _ = _family_from_baseline("spo-l4", "short_period_orbit")
     response = _family_generation_payload(family)
     assert response.taxonomy_labels == ["shortperiod_l4"]
 

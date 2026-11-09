@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 
-from e2m2e.algorithm.family import design_dpo
+from e2m2e.algorithm.family import design_direct_prograde_orbit
 
 pytestmark = pytest.mark.theory
 
@@ -57,7 +57,7 @@ def test_jacobi_constant_is_conserved_over_a_periodic_orbit_period(dynamics):
     tol_km 放宽至 1000 只控振幅命中精度，每个 correct_at 仍返回完全收敛
     的周期轨道，守恒语义不变。省下的耗时把 t_eval 采样密度恢复为 1000。
     """
-    orbit = design_dpo(25_000.0, tol_km=1000.0)
+    orbit = design_direct_prograde_orbit(25_000.0, tol_km=1000.0)
     result = dynamics.propagate(
         orbit.states[0],
         (0.0, orbit.period),

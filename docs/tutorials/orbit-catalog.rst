@@ -32,7 +32,7 @@
    facade = Facade(Config(catalog_dir=str(catalog_dir), catalog_enabled=True))
 
    family = facade.catalog.orbit_family_generation(
-       orbit_type="DRO",
+       orbit_type="dro",
        min_amplitude_km=2000.0,
        max_amplitude_km=8000.0,
        n_orbits=3,
@@ -50,12 +50,15 @@
 输出解读
 --------
 
-- ``orbit_family_generation`` 支持 HALO、NRHO、AXIAL、LYAPUNOV、VERTICAL、
-  LISSAJOUS、SPO、LPO、HORSESHOE、DRO、DPO、LOW_LUNAR_ORBIT、RO 以及周期倍化的 FIGURE_EIGHT、RING，字段按族适用
-  （如 NRHO 用 ``north_south``／``perilune_height_max_km``，LISSAJOUS 用
-  ``amplitude_in_km``／``amplitude_out_km``，FIGURE_EIGHT 与 RING 用
-  ``min_x0_km``／``max_x0_km`` 且仅限 L2）。缺省值由 model_validator 按族
-  填充，DRO、DPO、LOW_LUNAR_ORBIT（月心族）与 RO（地心族）不绑定平动点，不得携带
+- ``orbit_family_generation`` 支持 halo、nrho、axial、lyapunov、vertical、
+  lissajous、short_period_orbit、long_period_orbit、horseshoe、dro、
+  direct_prograde_orbit、low_lunar_orbit、resonant_orbit 以及周期倍化的
+  figure_eight、ring，字段按族适用（如 nrho 用 ``north_south``／
+  ``perilune_height_max_km``，lissajous 用 ``amplitude_in_km``／
+  ``amplitude_out_km``，figure_eight 与 ring 用 ``min_x0_km``／
+  ``max_x0_km`` 且仅限 L2）。缺省值由 model_validator 按族填充，dro、
+  direct_prograde_orbit、low_lunar_orbit（月心族）与 resonant_orbit
+  （地心族）不绑定平动点，不得携带
   ``libration_point``。各族参数区间与离散选项经 ``valid_ranges`` 查询
   （包版本即值域版本）。
 - 库开时族产物逐成员入库（一轨一记录），返回批次标识 ``family_id``。

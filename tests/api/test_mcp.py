@@ -73,8 +73,8 @@ def test_input_schema_derived_from_request_model(facade):
         "true_anomaly",
     ):
         assert field in props
-    assert "LOW_EARTH_ORBIT" in props["orbit_type"]["description"]
-    assert "HIGHLY_ELLIPTICAL_ORBIT" in props["orbit_type"]["description"]
+    assert "low_earth_orbit" in props["orbit_type"]["description"]
+    assert "highly_elliptical_orbit" in props["orbit_type"]["description"]
     # 无 request_model 的方法以无参 schema 注册
     no_model = [
         i.name

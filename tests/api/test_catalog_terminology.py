@@ -69,6 +69,12 @@ class TestCatalogTerminology:
             f"闭值集缺 {sorted(expected - set(RECORD_ORBIT_FAMILIES))}"
         )
 
+    def test_transfer_types_mirror_state_frame_keys(self):
+        """闭值集与算法层 state_frame 派生键同源（ADR 0044 决策 2）。"""
+        from e2m2e.algorithm.transfer.contracts import _STATE_FRAME_BY_TRANSFER_TYPE
+
+        assert set(TRANSFER_TYPES) == set(_STATE_FRAME_BY_TRANSFER_TYPE)
+
     def test_tool_is_registered_on_catalog_class(self):
         # ADR 0043 决策 6 第二款准入：内容被响应字段引用且无既有工具可供给
         facade = Facade()
