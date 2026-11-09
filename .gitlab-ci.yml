@@ -209,7 +209,7 @@ release-version:
       PY
 
 # Linux wheel 在 Debian 12 基础镜像里构建，maturin 按产物实际需要的 glibc 符号
-# 版本打标签，5.9.12 的产物是 manylinux_2_35_x86_64。标签随依赖与构建机变化，
+# 版本打标签，5.9.13 的产物是 manylinux_2_35_x86_64。标签随依赖与构建机变化，
 # 安装方 glibc 低于标签要求时 pip 不匹配该 wheel，需要另找构建机或补
 # manylinux_2_28 镜像源（ADR 0065 后果节）。
 build-wheel-linux:
