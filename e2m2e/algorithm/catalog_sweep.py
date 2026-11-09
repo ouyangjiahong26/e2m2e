@@ -19,14 +19,14 @@ from ..data.types.orbit import OrbitFamily
 from ..status import ConvergenceState, FailureCause
 from .family import (
     design_axial_family,
-    design_dpo_family,
+    design_direct_prograde_orbit_family,
     design_halo_family,
     design_horseshoe_family,
     design_lissajous_family,
-    design_lpo_family,
+    design_long_period_orbit_family,
     design_lyapunov_family,
     design_nrho_family,
-    design_spo_family,
+    design_short_period_orbit_family,
     design_vertical_family,
 )
 from .family.rust_generation import generate_rust_family_windows
@@ -36,19 +36,19 @@ __all__ = ["FamilySweepPoint", "SweepPointResult", "run_family_sweep"]
 
 #: orbit_type → 族生成入口（kwargs 调用形式）。
 #: Facade.orbit_family_generation 另有位置参数形式的分派（既有调用契约，
-#: 测试断言精确位置参数）；两处分派新增族时需同步。LISSAJOUS 走面内×
+#: 测试断言精确位置参数）；两处分派新增族时需同步。lissajous 走面内×
 #: 面外二维振幅网格逐点采样（每次调用自成一点，无窗口分组）。
 _ENTRIES = {
-    "HALO": design_halo_family,
-    "NRHO": design_nrho_family,
-    "AXIAL": design_axial_family,
-    "LYAPUNOV": design_lyapunov_family,
-    "VERTICAL": design_vertical_family,
-    "LISSAJOUS": design_lissajous_family,
-    "SPO": design_spo_family,
-    "LPO": design_lpo_family,
-    "HORSESHOE": design_horseshoe_family,
-    "DPO": design_dpo_family,
+    "halo": design_halo_family,
+    "nrho": design_nrho_family,
+    "axial": design_axial_family,
+    "lyapunov": design_lyapunov_family,
+    "vertical": design_vertical_family,
+    "lissajous": design_lissajous_family,
+    "short_period_orbit": design_short_period_orbit_family,
+    "long_period_orbit": design_long_period_orbit_family,
+    "horseshoe": design_horseshoe_family,
+    "direct_prograde_orbit": design_direct_prograde_orbit_family,
 }
 
 

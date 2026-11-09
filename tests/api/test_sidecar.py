@@ -37,7 +37,7 @@ from e2m2e.api.sidecar import handle_request, run_loop  # noqa: E402
 from e2m2e.data.types.orbit import Orbit  # noqa: E402
 from e2m2e.status import ConvergenceState, FailureCause  # noqa: E402
 
-_ARGS = {"orbit_type": "HALO", "libration_point": 1}  # 能过 FamilyGenerationRequest 校验的最小参数
+_ARGS = {"orbit_type": "halo", "libration_point": 1}  # 能过 FamilyGenerationRequest 校验的最小参数
 
 
 def _orbit(seed: float, n: int = 3, period: float | None = None) -> Orbit:
@@ -112,7 +112,7 @@ def _record() -> CatalogRecordResponse:
         tags=[],
         note="",
         scalars={"mu": 0.1},
-        request={"orbit_type": "HALO"},
+        request={"orbit_type": "halo"},
         arrays={
             "cr3bp/members/0/states": np.arange(18.0).reshape(3, 6),
             "cr3bp/members/1/states": np.arange(18.0).reshape(3, 6) + 10.0,
@@ -473,7 +473,7 @@ def test_long_tool_streams_progress_and_result(sidecar_worker, facade):
     worker.start()
     os.write(
         stdin_w,
-        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "HALO", '
+        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
         b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j1"}\n',
     )
     import time as _time
@@ -507,7 +507,7 @@ def test_cancel_line_kills_worker_and_emits_cancelled(sidecar_worker, facade):
     worker.start()
     os.write(
         stdin_w,
-        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "HALO", '
+        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
         b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j1"}\n',
     )
     import time as _time
@@ -580,7 +580,7 @@ def test_worker_frames_pass_through(sidecar_worker, facade):
     worker.start()
     os.write(
         stdin_w,
-        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "HALO", '
+        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
         b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j2"}\n',
     )
     import time as _time

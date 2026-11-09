@@ -23,7 +23,7 @@
    facade = Facade()
 
    result = facade.design_orbit(
-       orbit_type="HALO",
+       orbit_type="halo",
        collinear_point=2,
        amplitude=30000.0,
        epoch=(2024, 1, 1, 0, 0, 0.0),

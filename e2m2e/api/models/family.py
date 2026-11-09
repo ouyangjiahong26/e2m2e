@@ -32,25 +32,25 @@ __all__ = [
 # 保守截断）。
 # ---------------------------------------------------------------------------
 
-#: orbit_type → 允许的平动点取值域。DRO、DPO、LOW_LUNAR_ORBIT（月心族）与 RO（地心族）
-#: 不绑定平动点（空元组）。
+#: orbit_type → 允许的平动点取值域。dro、direct_prograde_orbit、low_lunar_orbit
+#: （月心族）与 resonant_orbit（地心族）不绑定平动点（空元组）。
 _FAMILY_LIBRATION_POINT_RANGES: Mapping[str, tuple[int, ...]] = MappingProxyType(
     {
-        "HALO": (1, 2),
-        "NRHO": (1, 2),
-        "AXIAL": (1, 2),
-        "LYAPUNOV": (1, 2, 3),
-        "VERTICAL": (1, 2),
-        "LISSAJOUS": (1, 2, 3),
-        "SPO": (4, 5),
-        "LPO": (4, 5),
-        "HORSESHOE": (4, 5),
-        "DRO": (),
-        "DPO": (),
-        "LOW_LUNAR_ORBIT": (),
-        "RO": (),
-        "FIGURE_EIGHT": (2,),
-        "RING": (2,),
+        "halo": (1, 2),
+        "nrho": (1, 2),
+        "axial": (1, 2),
+        "lyapunov": (1, 2, 3),
+        "vertical": (1, 2),
+        "lissajous": (1, 2, 3),
+        "short_period_orbit": (4, 5),
+        "long_period_orbit": (4, 5),
+        "horseshoe": (4, 5),
+        "dro": (),
+        "direct_prograde_orbit": (),
+        "low_lunar_orbit": (),
+        "resonant_orbit": (),
+        "figure_eight": (2,),
+        "ring": (2,),
     }
 )
 
@@ -60,7 +60,7 @@ _FAMILY_LIBRATION_POINT_RANGES: Mapping[str, tuple[int, ...]] = MappingProxyType
 #: x0≈1.0704 DU、0 形 T=6.37 TU 于 x0≈1.1791 DU；再往外族参数折返或
 #: 标签漂出已验证口径）。
 _PERIOD_DOUBLING_X0_ENVELOPE_KM: Mapping[str, tuple[float, float]] = MappingProxyType(
-    {"FIGURE_EIGHT": (388900.0, 411600.0), "RING": (426400.0, 453500.0)}
+    {"figure_eight": (388900.0, 411600.0), "ring": (426400.0, 453500.0)}
 )
 
 #: 族生成条件字段的单位（与范围表同住；未列出的字段为无量纲或计数值）。
@@ -80,19 +80,21 @@ _FAMILY_FIELD_UNITS: Mapping[str, str] = MappingProxyType(
 #: orbit_type → libration_point 默认值（共线族取 L2，三角族取 L4）。
 _FAMILY_DEFAULT_LIBRATION_POINT: Mapping[str, int] = MappingProxyType(
     {
-        "HALO": 2,
-        "NRHO": 2,
-        "AXIAL": 2,
-        "LYAPUNOV": 2,
-        "VERTICAL": 2,
-        "LISSAJOUS": 2,
-        "SPO": 4,
-        "LPO": 4,
-        "HORSESHOE": 4,
-        "FIGURE_EIGHT": 2,
-        "RING": 2,
+        "halo": 2,
+        "nrho": 2,
+        "axial": 2,
+        "lyapunov": 2,
+        "vertical": 2,
+        "lissajous": 2,
+        "short_period_orbit": 4,
+        "long_period_orbit": 4,
+        "horseshoe": 4,
+        "figure_eight": 2,
+        "ring": 2,
     }
 )
+
+_FAMILY_TYPE_VALUES_TEXT = "/".join(_FAMILY_LIBRATION_POINT_RANGES)
 
 #: Lyapunov 族生成振幅包络（km），按平动点分别标定（ADR 0061、ADR 0067）。
 #: 上界取族行走最后稳定成员以下的保守圆整值，与设计侧星历包络分开：
@@ -109,8 +111,8 @@ _LYAPUNOV_DEFAULT_AMPLITUDE_KM: Mapping[int, tuple[float, float]] = MappingProxy
 )
 
 #: 低月轨族振幅包络（km，ADR 0068 决策 5），取顺行与逆行可达窗口
-#: 的交集。顺行 DPO 主族单圈分支能到约 1838 km，逆行 DRO 能到约
-#: 1812 km，下界取 2100 km；DRO 族行走在 11449 km 到顶，DPO 在
+#: 的交集。顺行 direct_prograde_orbit 主族单圈分支能到约 1838 km，逆行 DRO 能到约
+#: 1812 km，下界取 2100 km；DRO 族行走在 11449 km 到顶，direct_prograde_orbit 在
 #: 11545 km 以上成员的最大月心距逼近 0.031 DU，上界取 11400 km。
 #: 成员另按最大月心距不超过 0.031 DU 过滤，与分类器判据同源。
 _LOW_LUNAR_FAMILY_AMPLITUDE_ENVELOPE_KM = (2100.0, 11400.0)
@@ -133,8 +135,8 @@ _VERTICAL_AMPLITUDE_ENVELOPE_KM: Mapping[int, float] = MappingProxyType({1: 6000
 _FAMILY_COMMON_FIELDS = frozenset({"orbit_type", "libration_point", "n_orbits"})
 _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
     {
-        "HALO": frozenset({"max_amplitude_km", "sampling_mode"}),
-        "NRHO": frozenset(
+        "halo": frozenset({"max_amplitude_km", "sampling_mode"}),
+        "nrho": frozenset(
             {
                 "north_south",
                 "perilune_height_max_km",
@@ -142,8 +144,8 @@ _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "sampling_mode",
             }
         ),
-        "AXIAL": frozenset({"max_amplitude_km", "continuation_direction", "sampling_mode"}),
-        "LYAPUNOV": frozenset(
+        "axial": frozenset({"max_amplitude_km", "continuation_direction", "sampling_mode"}),
+        "lyapunov": frozenset(
             {
                 "min_amplitude_km",
                 "max_amplitude_km",
@@ -151,8 +153,8 @@ _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "sampling_mode",
             }
         ),
-        "VERTICAL": frozenset({"max_amplitude_km", "continuation_direction", "sampling_mode"}),
-        "LISSAJOUS": frozenset(
+        "vertical": frozenset({"max_amplitude_km", "continuation_direction", "sampling_mode"}),
+        "lissajous": frozenset(
             {
                 "amplitude_in_km",
                 "amplitude_out_km",
@@ -161,7 +163,7 @@ _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "sampling_mode",
             }
         ),
-        "SPO": frozenset(
+        "short_period_orbit": frozenset(
             {
                 "min_amplitude_km",
                 "max_amplitude_km",
@@ -170,7 +172,7 @@ _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "match_tolerance_km",
             }
         ),
-        "LPO": frozenset(
+        "long_period_orbit": frozenset(
             {
                 "min_amplitude_km",
                 "max_amplitude_km",
@@ -179,7 +181,7 @@ _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "match_tolerance_km",
             }
         ),
-        "HORSESHOE": frozenset(
+        "horseshoe": frozenset(
             {
                 "min_amplitude_km",
                 "max_amplitude_km",
@@ -188,8 +190,8 @@ _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "match_tolerance_km",
             }
         ),
-        "DRO": frozenset({"min_amplitude_km", "max_amplitude_km", "sampling_mode"}),
-        "DPO": frozenset(
+        "dro": frozenset({"min_amplitude_km", "max_amplitude_km", "sampling_mode"}),
+        "direct_prograde_orbit": frozenset(
             {
                 "min_amplitude_km",
                 "max_amplitude_km",
@@ -197,8 +199,8 @@ _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "sampling_mode",
             }
         ),
-        "LOW_LUNAR_ORBIT": frozenset({"min_amplitude_km", "max_amplitude_km", "direction"}),
-        "RO": frozenset(
+        "low_lunar_orbit": frozenset({"min_amplitude_km", "max_amplitude_km", "direction"}),
+        "resonant_orbit": frozenset(
             {
                 "resonance_p",
                 "resonance_q",
@@ -208,7 +210,7 @@ _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "sampling_mode",
             }
         ),
-        "FIGURE_EIGHT": frozenset(
+        "figure_eight": frozenset(
             {
                 "north_south",
                 "min_x0_km",
@@ -217,7 +219,7 @@ _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "sampling_mode",
             }
         ),
-        "RING": frozenset(
+        "ring": frozenset(
             {
                 "north_south",
                 "min_x0_km",
@@ -230,71 +232,71 @@ _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
 )
 _FAMILY_OPTION_VALUES: Mapping[str, Mapping[str, tuple[str, ...]]] = MappingProxyType(
     {
-        "HALO": MappingProxyType({"sampling_mode": ("natural-z0",)}),
-        "NRHO": MappingProxyType(
+        "halo": MappingProxyType({"sampling_mode": ("natural-z0",)}),
+        "nrho": MappingProxyType(
             {
                 "continuation_direction": ("toward-moon",),
                 "sampling_mode": ("halo-segment",),
             }
         ),
-        "AXIAL": MappingProxyType(
+        "axial": MappingProxyType(
             {
                 "continuation_direction": ("increase-amplitude",),
                 "sampling_mode": ("fixed-vz0",),
             }
         ),
-        "LYAPUNOV": MappingProxyType(
+        "lyapunov": MappingProxyType(
             {
                 "continuation_direction": ("increase-amplitude", "decrease-amplitude"),
                 "sampling_mode": ("natural-amplitude",),
             }
         ),
-        "VERTICAL": MappingProxyType(
+        "vertical": MappingProxyType(
             {
                 "continuation_direction": ("increase-amplitude",),
                 "sampling_mode": ("fixed-vz0",),
             }
         ),
-        "LISSAJOUS": MappingProxyType({"sampling_mode": ("linear-amplitudes",)}),
-        "SPO": MappingProxyType(
+        "lissajous": MappingProxyType({"sampling_mode": ("linear-amplitudes",)}),
+        "short_period_orbit": MappingProxyType(
             {
                 "continuation_direction": ("decrease-x0", "increase-x0"),
                 "sampling_mode": ("full-period-pal",),
             }
         ),
-        "LPO": MappingProxyType(
+        "long_period_orbit": MappingProxyType(
             {
                 "continuation_direction": ("decrease-x0", "increase-x0"),
                 "sampling_mode": ("full-period-pal",),
             }
         ),
-        "HORSESHOE": MappingProxyType(
+        "horseshoe": MappingProxyType(
             {
                 "continuation_direction": ("decrease-x0", "increase-x0"),
                 "sampling_mode": ("full-period-pal",),
             }
         ),
-        "DRO": MappingProxyType({"sampling_mode": ("natural-x0",)}),
-        "DPO": MappingProxyType(
+        "dro": MappingProxyType({"sampling_mode": ("natural-x0",)}),
+        "direct_prograde_orbit": MappingProxyType(
             {
                 "continuation_direction": ("decrease-x0", "increase-x0"),
                 "sampling_mode": ("natural-x0",),
             }
         ),
-        "LOW_LUNAR_ORBIT": MappingProxyType({"direction": ("prograde", "retrograde")}),
-        "RO": MappingProxyType(
+        "low_lunar_orbit": MappingProxyType({"direction": ("prograde", "retrograde")}),
+        "resonant_orbit": MappingProxyType(
             {
                 "resonance_direction": RO_RESONANCE_DIRECTIONS,
                 "sampling_mode": ("natural-x0",),
             }
         ),
-        "FIGURE_EIGHT": MappingProxyType(
+        "figure_eight": MappingProxyType(
             {
                 "continuation_direction": ("increase-x0", "decrease-x0"),
                 "sampling_mode": ("bifurcation-pal",),
             }
         ),
-        "RING": MappingProxyType(
+        "ring": MappingProxyType(
             {
                 "continuation_direction": ("increase-x0", "decrease-x0"),
                 "sampling_mode": ("bifurcation-pal",),
@@ -309,108 +311,112 @@ class FamilyGenerationRequest(_ApiModel):
 
     公开参数用平动点统一术语（``libration_point``，1=L1 … 5=L5），由
     Facade 映射到各族算法参数。按 ``orbit_type`` 分派校验取值域
-    （与 ``DesignOrbitRequest`` 同构）：共线族中 Halo/NRHO/Axial/Vertical 仅 L1/L2，
-    Lyapunov 支持 L1/L2/L3，Lissajous 支持 L1/L2/L3，三角族（SPO/LPO/Horseshoe）仅
-    L4/L5，DRO、DPO 与 LOW_LUNAR_ORBIT 是月心族、RO 是地心族，均不绑定平动点（请求不得携带
-    ``libration_point``）。周期倍化两族（FIGURE_EIGHT/RING）仅 L2，族参数
+    （与 ``DesignOrbitRequest`` 同构）：共线族中 halo、nrho、axial 与
+    vertical 仅 L1/L2，lyapunov 与 lissajous 支持 L1/L2/L3，三角族
+    （short_period_orbit、long_period_orbit、horseshoe）仅 L4/L5，
+    dro、direct_prograde_orbit 与 low_lunar_orbit 是月心族、resonant_orbit 是
+    地心族，均不绑定平动点（请求不得携带 ``libration_point``）。周期倍化两族
+    （figure_eight/ring）仅 L2，族参数
     是成员最大 x 垂直 y=0 穿越点的 x 坐标。十五族均已实现：周期族返回
     严格周期成员，Lissajous 返回拟周期有界轨迹的参数采样（族上显式标注
     quasi-periodic）。
 
     按族适用的字段：
 
-    - HALO/AXIAL/VERTICAL：``max_amplitude_km`` （带符号，区分北/南或上/下族）
-    - LYAPUNOV：振幅上下限（一个周期内 ``max|y|``，km）与
+    - halo/axial/vertical：``max_amplitude_km`` （带符号，区分北/南或上/下族）
+    - lyapunov：振幅上下限（一个周期内 ``max|y|``，km）与
       ``continuation_direction``（increase-amplitude 或 decrease-amplitude）
-    - NRHO：``north_south``、``perilune_height_max_km``、``continuation_direction``
-    - LISSAJOUS：``amplitude_in_km``、``amplitude_out_km``、``phase_in``、``phase_out``
-    - SPO/LPO/HORSESHOE：振幅上下限、延拓方向与 ``match_tolerance_km``
-    - DRO/DPO：振幅上下限（距月心距离 min/max 均值，km）
-    - DPO 另用 ``continuation_direction``（decrease-x0 或 increase-x0）
-    - LOW_LUNAR_ORBIT：振幅上下限与 ``direction``（prograde 或 retrograde）；
-      顺行复用 DPO、逆行复用 DRO 的低端延拓，采样规则固定 natural-x0
-    - RO：``resonance_p``/``resonance_q``/``resonance_direction`` + 振幅
+    - nrho：``north_south``、``perilune_height_max_km``、``continuation_direction``
+    - lissajous：``amplitude_in_km``、``amplitude_out_km``、``phase_in``、``phase_out``
+    - short_period_orbit/long_period_orbit/horseshoe：振幅上下限、延拓方向与 ``match_tolerance_km``
+    - dro/direct_prograde_orbit：振幅上下限（距月心距离 min/max 均值，km）
+    - direct_prograde_orbit 另用 ``continuation_direction``（decrease-x0 或 increase-x0）
+    - low_lunar_orbit：振幅上下限与 ``direction``（prograde 或 retrograde）；
+      顺行复用 direct_prograde_orbit、逆行复用 dro 的低端延拓，采样规则固定 natural-x0
+    - resonant_orbit：``resonance_p``/``resonance_q``/``resonance_direction`` + 振幅
       上下限（距地心距离 min/max 均值，km）
-    - FIGURE_EIGHT/RING：``north_south``、``min_x0_km``/``max_x0_km``
+    - figure_eight/ring：``north_south``、``min_x0_km``/``max_x0_km``
       （族参数即最大 x 垂直穿越的 x 坐标窗口，km）与 ``continuation_direction``
 
     ``sampling_mode`` 显式登记各族固定的首版采样规则；传入其他规则会
     结构化拒绝，而不是静默改用默认算法。
     """
 
-    orbit_type: str = Field(
-        description="HALO/NRHO/AXIAL/LYAPUNOV/VERTICAL/LISSAJOUS/SPO/LPO/HORSESHOE/DRO/DPO"
-        "/LOW_LUNAR_ORBIT/RO/FIGURE_EIGHT/RING"
-    )
+    orbit_type: str = Field(description=f"族类型：{_FAMILY_TYPE_VALUES_TEXT}")
     libration_point: int | None = Field(
         default=None,
         ge=1,
         le=5,
-        description="平动点编号：1=L1 … 5=L5；缺省按族填默认；DRO/DPO/LOW_LUNAR_ORBIT/RO 不用",
+        description="平动点编号：1=L1 … 5=L5；缺省按族填默认；"
+        "dro、direct_prograde_orbit、low_lunar_orbit 与 resonant_orbit 不用",
     )
     max_amplitude_km: float | None = Field(
         default=None,
-        description="族振幅上限（km）；HALO/AXIAL/VERTICAL 带符号区分北/南（上/下）族，"
-        "SPO/LPO/HORSESHOE 为正值（距 L4/L5 径向距离 min/max 均值），"
-        "DRO/DPO/LOW_LUNAR_ORBIT 为距月心距离 min/max 均值，LYAPUNOV 为一个周期内 max|y|",
+        description="族振幅上限（km）；halo/axial/vertical 带符号区分北/南（上/下）族，"
+        "short_period_orbit/long_period_orbit/horseshoe 为正值（距 L4/L5 径向距离 min/max 均值），"
+        "dro/direct_prograde_orbit/low_lunar_orbit 为距月心距离 min/max 均值，"
+        "lyapunov 为一个周期内 max|y|",
     )
     min_amplitude_km: float | None = Field(
         default=None,
-        description="族振幅下限（km），仅 "
-        "SPO/LPO/HORSESHOE/DRO/DPO/LOW_LUNAR_ORBIT/RO/LYAPUNOV 用；"
-        "LYAPUNOV 为一个周期内 max|y|",
+        description="族振幅下限（km），仅 short_period_orbit、long_period_orbit、"
+        "horseshoe、dro、direct_prograde_orbit、low_lunar_orbit、resonant_orbit 与"
+        "lyapunov 用；lyapunov 为一个周期内 max|y|",
     )
     resonance_p: int | None = Field(
         default=None,
         ge=1,
-        description="共振比卫星侧整数（p:q = 卫星:月球惯性圈数绝对值比），仅 RO 用",
+        description="共振比卫星侧整数（p:q = 卫星:月球惯性圈数绝对值比），仅 resonant_orbit 用",
     )
-    resonance_q: int | None = Field(default=None, ge=1, description="共振比月球侧整数，仅 RO 用")
+    resonance_q: int | None = Field(
+        default=None, ge=1, description="共振比月球侧整数，仅 resonant_orbit 用"
+    )
     resonance_direction: str | None = Field(
         default=None,
-        description="共振方向：prograde/retrograde，仅 RO 用；缺省 prograde。"
+        description="共振方向：prograde/retrograde，仅 resonant_orbit 用；缺省 prograde。"
         "逆行净卷绕 w=−(p+q)，顺行 w=p−q",
     )
     north_south: int | None = Field(
-        default=None, ge=1, le=2, description="北/南族：1=北，2=南；仅 NRHO/FIGURE_EIGHT/RING 用"
+        default=None, ge=1, le=2, description="北/南族：1=北，2=南；仅 nrho/figure_eight/ring 用"
     )
     min_x0_km: float | None = Field(
         default=None,
-        description="族参数窗口下界（km），仅 FIGURE_EIGHT/RING 用；族参数为成员"
+        description="族参数窗口下界（km），仅 figure_eight/ring 用；族参数为成员"
         "最大 x 垂直 y=0 穿越点的 x 坐标，延拓自分岔种子连续行走，链上"
         "早于窗口的成员不收集、种子成员保留",
     )
     max_x0_km: float | None = Field(
         default=None,
-        description="族参数窗口上界（km），仅 FIGURE_EIGHT/RING 用；链走出窗口远端即停",
+        description="族参数窗口上界（km），仅 figure_eight/ring 用；链走出窗口远端即停",
     )
     perilune_height_max_km: float | None = Field(
         default=None,
-        description="族成员近月点高度上限（km），仅 NRHO 用",
+        description="族成员近月点高度上限（km），仅 nrho 用",
     )
     amplitude_in_km: float | None = Field(
-        default=None, gt=0.0, description="面内振幅上限（km），仅 LISSAJOUS 用"
+        default=None, gt=0.0, description="面内振幅上限（km），仅 lissajous 用"
     )
     amplitude_out_km: float | None = Field(
-        default=None, gt=0.0, description="面外振幅上限（km），仅 LISSAJOUS 用"
+        default=None, gt=0.0, description="面外振幅上限（km），仅 lissajous 用"
     )
     phase_in: float | None = Field(
-        default=None, ge=0.0, le=1.0, description="面内初始相位（0~1），仅 LISSAJOUS 用"
+        default=None, ge=0.0, le=1.0, description="面内初始相位（0~1），仅 lissajous 用"
     )
     phase_out: float | None = Field(
-        default=None, ge=0.0, le=1.0, description="面外初始相位（0~1），仅 LISSAJOUS 用"
+        default=None, ge=0.0, le=1.0, description="面外初始相位（0~1），仅 lissajous 用"
     )
     direction: str | None = Field(
         default=None,
-        description="方向：prograde/retrograde，仅 LOW_LUNAR_ORBIT 用；缺省 prograde。"
-        "顺行复用 DPO 低端延拓，逆行复用 DRO 低端延拓",
+        description="方向：prograde/retrograde，仅 low_lunar_orbit 用；缺省 prograde。"
+        "顺行复用 direct_prograde_orbit 低端延拓，逆行复用 dro 低端延拓",
     )
     continuation_direction: str | None = Field(
         default=None,
-        description="延拓方向：NRHO=toward-moon、AXIAL/VERTICAL=increase-amplitude、"
-        "LYAPUNOV=increase-amplitude 或 decrease-amplitude（两值只决定先收集哪一侧，"
+        description="延拓方向：nrho=toward-moon、axial/vertical=increase-amplitude、"
+        "lyapunov=increase-amplitude 或 decrease-amplitude（两值只决定先收集哪一侧，"
         "成员集合与族序相同）、"
-        "SPO/LPO/HORSESHOE/DPO/FIGURE_EIGHT/RING=decrease-x0 或 increase-x0",
+        "short_period_orbit、long_period_orbit、horseshoe、direct_prograde_orbit、"
+        "figure_eight 与 ring=decrease-x0 或 increase-x0",
     )
     sampling_mode: str | None = Field(
         default=None,
@@ -420,7 +426,7 @@ class FamilyGenerationRequest(_ApiModel):
     match_tolerance_km: float | None = Field(
         default=None,
         gt=0.0,
-        description="振幅上限匹配容差（km），仅 SPO/LPO/HORSESHOE 用",
+        description="振幅上限匹配容差（km），仅 short_period_orbit/long_period_orbit/horseshoe 用",
     )
     n_orbits: int = Field(
         default=50,
@@ -435,7 +441,7 @@ class FamilyGenerationRequest(_ApiModel):
         """返回指定族和上下文下适用的条件数值范围。"""
         if not isinstance(orbit_type, str):
             raise ValueError(f"orbit_type 必须为字符串，当前 {orbit_type!r}")
-        selection = orbit_type.upper()
+        selection = orbit_type
         if selection not in _FAMILY_LIBRATION_POINT_RANGES:
             raise ValueError(f"不支持的 orbit_type: {orbit_type!r}")
         allowed = _FAMILY_LIBRATION_POINT_RANGES[selection]
@@ -453,27 +459,28 @@ class FamilyGenerationRequest(_ApiModel):
                     f"{selection} libration_point 必须为 {sorted(allowed)}，当前 {point!r}"
                 )
         elif libration_point is not None:
-            # 月心族（DRO/DPO/LOW_LUNAR_ORBIT）不绑定平动点，显式携带即为跨族字段
+            # 月心族（dro/direct_prograde_orbit/low_lunar_orbit）不绑定平动点，
+            # 显式携带即为跨族字段
             raise ValueError(f"{selection} 不绑定平动点，请求不得携带 libration_point")
-        if selection == "HALO":
-            assert point is not None  # HALO 必有平动点
+        if selection == "halo":
+            assert point is not None  # halo 必有平动点
             limit_km = _HALO_FIXED_Z0_LIMIT_KM[point]
             ranges["max_amplitude_km"] = NumericRange(-limit_km, limit_km, excluded_values=(0.0,))
-        elif selection == "NRHO":
+        elif selection == "nrho":
             ranges["north_south"] = NumericRange(1, 2)
             ranges["perilune_height_max_km"] = NumericRange(1000.0, 40000.0)
-        elif selection == "AXIAL":
+        elif selection == "axial":
             ranges["max_amplitude_km"] = NumericRange(-60000.0, 60000.0, excluded_values=(0.0,))
-        elif selection == "LYAPUNOV":
+        elif selection == "lyapunov":
             assert point is not None
             amplitude_range = NumericRange(*_LYAPUNOV_FAMILY_AMPLITUDE_ENVELOPE_KM[point])
             ranges["min_amplitude_km"] = amplitude_range
             ranges["max_amplitude_km"] = amplitude_range
-        elif selection == "VERTICAL":
-            assert point is not None  # VERTICAL 必绑定平动点
+        elif selection == "vertical":
+            assert point is not None  # vertical 必绑定平动点
             limit = _VERTICAL_AMPLITUDE_ENVELOPE_KM[point]
             ranges["max_amplitude_km"] = NumericRange(-limit, limit, excluded_values=(0.0,))
-        elif selection == "LISSAJOUS":
+        elif selection == "lissajous":
             # 与 DesignOrbitRequest 的 Lissajous 振幅包络一致
             amp_range = (
                 NumericRange(0.0, 100000.0, minimum_inclusive=False)
@@ -484,40 +491,40 @@ class FamilyGenerationRequest(_ApiModel):
             ranges["amplitude_out_km"] = amp_range
             ranges["phase_in"] = NumericRange(0.0, 1.0)
             ranges["phase_out"] = NumericRange(0.0, 1.0)
-        elif selection == "DRO":
+        elif selection == "dro":
             # 族生成按 CR3BP 族覆盖标定（ADR 0061）；轨道设计的振幅包络
             # 另按星历修正可达域标定，两者不共用同一个上限。
             amp_range = NumericRange(1737.0, 480000.0)
             ranges["min_amplitude_km"] = amp_range
             ranges["max_amplitude_km"] = amp_range
-        elif selection == "DPO":
+        elif selection == "direct_prograde_orbit":
             # 族生成按主族单圈分支的 CR3BP 覆盖标定，与设计侧 27000 km
             # 上限分开（ADR 0061 修订，#861）。
             amp_range = NumericRange(1737.0, 27500.0)
             ranges["min_amplitude_km"] = amp_range
             ranges["max_amplitude_km"] = amp_range
-        elif selection == "LOW_LUNAR_ORBIT":
+        elif selection == "low_lunar_orbit":
             amp_range = NumericRange(*_LOW_LUNAR_FAMILY_AMPLITUDE_ENVELOPE_KM)
             ranges["min_amplitude_km"] = amp_range
             ranges["max_amplitude_km"] = amp_range
-        elif selection == "RO":
-            # 与 DesignOrbitRequest 的 RO 包络同源；不同共振比值的锚点
+        elif selection == "resonant_orbit":
+            # 与 DesignOrbitRequest 的 resonant_orbit 包络同源；不同共振比值的锚点
             # 分布不再取交集，设计者对不可达窗口收到结构化失败。
             amp_range = NumericRange(145000.0, 700000.0)
             ranges["min_amplitude_km"] = amp_range
             ranges["max_amplitude_km"] = amp_range
             ranges["resonance_p"] = NumericRange(1, 4)
             ranges["resonance_q"] = NumericRange(1, 3)
-        elif selection in ("FIGURE_EIGHT", "RING"):
+        elif selection in ("figure_eight", "ring"):
             # 族参数包络贴各自分岔与已验证段末端（#821，见包络常量注释）
             envelope = _PERIOD_DOUBLING_X0_ENVELOPE_KM[selection]
             ranges["north_south"] = NumericRange(1, 2)
             ranges["min_x0_km"] = NumericRange(*envelope)
             ranges["max_x0_km"] = NumericRange(*envelope)
-        else:  # SPO/LPO/HORSESHOE：声明范围不得超出可达包络
-            if selection == "SPO":
+        else:  # short_period_orbit/long_period_orbit/horseshoe：声明范围不得超出可达包络
+            if selection == "short_period_orbit":
                 amp_range = NumericRange(1737.0, 75000.0)
-            elif selection == "LPO":
+            elif selection == "long_period_orbit":
                 amp_range = NumericRange(1000.0, 110000.0)
             else:
                 amp_range = NumericRange(50000.0, 110000.0)
@@ -531,7 +538,7 @@ class FamilyGenerationRequest(_ApiModel):
         """返回指定族的公开离散选项（延拓方向与采样规则）。"""
         if not isinstance(orbit_type, str):
             raise ValueError(f"orbit_type 必须为字符串，当前 {orbit_type!r}")
-        selection = orbit_type.upper()
+        selection = orbit_type
         try:
             return dict(_FAMILY_OPTION_VALUES[selection])
         except KeyError as exc:
@@ -541,7 +548,8 @@ class FamilyGenerationRequest(_ApiModel):
     def valid_range_contexts(cls) -> tuple[tuple[str, int | None], ...]:
         """全量导出条件值域用的 (orbit_type, libration_point) 键集。
 
-        绑定平动点的族逐点展开；不绑平动点的族（DRO/DPO/LOW_LUNAR_ORBIT/RO）point 为 None。
+        绑定平动点的族逐点展开；不绑平动点的族（dro、direct_prograde_orbit、
+        low_lunar_orbit、resonant_orbit）point 为 None。
         """
         contexts: list[tuple[str, int | None]] = []
         for family, points in _FAMILY_LIBRATION_POINT_RANGES.items():
@@ -558,7 +566,7 @@ class FamilyGenerationRequest(_ApiModel):
 
     @model_validator(mode="after")
     def _validate_orbit_type(self) -> FamilyGenerationRequest:
-        sel = self.orbit_type.upper()
+        sel = self.orbit_type
         if sel not in _FAMILY_LIBRATION_POINT_RANGES:
             raise ValueError(
                 f"orbit_type 必须为 {'/'.join(_FAMILY_LIBRATION_POINT_RANGES)}，当前 {sel!r}"
@@ -570,7 +578,8 @@ class FamilyGenerationRequest(_ApiModel):
             names = ", ".join(sorted(invalid_fields))
             raise ValueError(f"{sel} 不适用字段：{names}")
         if _FAMILY_LIBRATION_POINT_RANGES[sel] and self.libration_point is None:
-            # 月心族（DRO/DPO/LOW_LUNAR_ORBIT）不填平动点默认值；显式携带由 valid_ranges 拒绝
+            # 月心族（dro/direct_prograde_orbit/low_lunar_orbit）不填平动点默认值；
+            # 显式携带由 valid_ranges 拒绝
             self.libration_point = _FAMILY_DEFAULT_LIBRATION_POINT[sel]
         # 先经公开范围接口校验平动点取值域（越界在此被拒）
         ranges = self.valid_ranges(sel, libration_point=self.libration_point)
@@ -610,35 +619,35 @@ class FamilyGenerationRequest(_ApiModel):
                     f"{sel} sampling_mode 必须为 {sampling_options}，当前 {self.sampling_mode!r}"
                 )
         # 按族填默认值
-        if sel == "HALO":
-            assert self.libration_point is not None  # HALO 必有平动点
+        if sel == "halo":
+            assert self.libration_point is not None  # halo 必有平动点
             if self.max_amplitude_km is None:
                 self.max_amplitude_km = _HALO_DEFAULT_MAX_AMPLITUDE_KM[self.libration_point]
             if self.max_amplitude_km == 0:
                 raise ValueError("max_amplitude_km 不能为 0")
-        elif sel == "NRHO":
+        elif sel == "nrho":
             if self.north_south is None:
                 self.north_south = 2
             if self.perilune_height_max_km is None:
                 self.perilune_height_max_km = 20000.0
-        elif sel == "AXIAL":
+        elif sel == "axial":
             if self.max_amplitude_km is None:
                 self.max_amplitude_km = 10000.0
             if self.max_amplitude_km == 0:
                 raise ValueError("max_amplitude_km 不能为 0")
-        elif sel == "LYAPUNOV":
+        elif sel == "lyapunov":
             assert self.libration_point is not None
             default_min, default_max = _LYAPUNOV_DEFAULT_AMPLITUDE_KM[self.libration_point]
             if self.min_amplitude_km is None:
                 self.min_amplitude_km = default_min
             if self.max_amplitude_km is None:
                 self.max_amplitude_km = default_max
-        elif sel == "VERTICAL":
+        elif sel == "vertical":
             if self.max_amplitude_km is None:
                 self.max_amplitude_km = 20000.0
             if self.max_amplitude_km == 0:
                 raise ValueError("max_amplitude_km 不能为 0")
-        elif sel == "LISSAJOUS":
+        elif sel == "lissajous":
             if self.amplitude_in_km is None:
                 self.amplitude_in_km = 2500.0
             if self.amplitude_out_km is None:
@@ -647,22 +656,22 @@ class FamilyGenerationRequest(_ApiModel):
                 self.phase_in = 0.01
             if self.phase_out is None:
                 self.phase_out = 0.55
-        elif sel == "DRO":
+        elif sel == "dro":
             if self.min_amplitude_km is None:
                 self.min_amplitude_km = 2000.0
             if self.max_amplitude_km is None:
                 self.max_amplitude_km = 60000.0
-        elif sel == "DPO":
+        elif sel == "direct_prograde_orbit":
             if self.min_amplitude_km is None:
                 self.min_amplitude_km = 2000.0
             if self.max_amplitude_km is None:
                 self.max_amplitude_km = 27000.0
-        elif sel == "LOW_LUNAR_ORBIT":
+        elif sel == "low_lunar_orbit":
             if self.min_amplitude_km is None:
                 self.min_amplitude_km = 4000.0
             if self.max_amplitude_km is None:
                 self.max_amplitude_km = 11000.0
-        elif sel == "RO":
+        elif sel == "resonant_orbit":
             if self.resonance_p is None:
                 self.resonance_p = 3
             if self.resonance_q is None:
@@ -674,7 +683,7 @@ class FamilyGenerationRequest(_ApiModel):
                 self.resonance_direction,
             ) not in RO_SUPPORTED_RESONANCES:
                 raise ValueError(
-                    f"RO 共振比 {self.resonance_p}:{self.resonance_q}"
+                    f"resonant_orbit 共振比 {self.resonance_p}:{self.resonance_q}"
                     f"（{self.resonance_direction}）不支持；"
                     f"支持 {ro_supported_text()}（p:q = 卫星:月球惯性圈数比）"
                 )
@@ -682,7 +691,7 @@ class FamilyGenerationRequest(_ApiModel):
                 self.min_amplitude_km = 145000.0
             if self.max_amplitude_km is None:
                 self.max_amplitude_km = 700000.0
-        elif sel in ("FIGURE_EIGHT", "RING"):
+        elif sel in ("figure_eight", "ring"):
             if self.north_south is None:
                 self.north_south = 1
             envelope = _PERIOD_DOUBLING_X0_ENVELOPE_KM[sel]
@@ -690,13 +699,15 @@ class FamilyGenerationRequest(_ApiModel):
                 self.min_x0_km = envelope[0]
             if self.max_x0_km is None:
                 self.max_x0_km = envelope[1]
-        else:  # SPO/LPO/HORSESHOE
+        else:  # short_period_orbit/long_period_orbit/horseshoe
             if self.min_amplitude_km is None:
-                self.min_amplitude_km = 50000.0 if sel == "HORSESHOE" else 2000.0
+                self.min_amplitude_km = 50000.0 if sel == "horseshoe" else 2000.0
             if self.max_amplitude_km is None:
-                self.max_amplitude_km = 110000.0 if sel in ("LPO", "HORSESHOE") else 60000.0
+                self.max_amplitude_km = (
+                    110000.0 if sel in ("long_period_orbit", "horseshoe") else 60000.0
+                )
             if self.match_tolerance_km is None:
-                self.match_tolerance_km = 50.0 if sel == "HORSESHOE" else 20.0
+                self.match_tolerance_km = 50.0 if sel == "horseshoe" else 20.0
         # 用公开范围接口校验取值（ADR 0014 决策 8：校验器与接口共用一份规则）
         for field, numeric_range in ranges.items():
             value = getattr(self, field)
@@ -705,14 +716,14 @@ class FamilyGenerationRequest(_ApiModel):
                     f"{sel} {field} 应在 {numeric_range.format_interval()}，实际 {value}"
                 )
         if sel in (
-            "SPO",
-            "LPO",
-            "HORSESHOE",
-            "DRO",
-            "DPO",
-            "LOW_LUNAR_ORBIT",
-            "RO",
-            "LYAPUNOV",
+            "short_period_orbit",
+            "long_period_orbit",
+            "horseshoe",
+            "dro",
+            "direct_prograde_orbit",
+            "low_lunar_orbit",
+            "resonant_orbit",
+            "lyapunov",
         ):
             assert self.min_amplitude_km is not None
             assert self.max_amplitude_km is not None
@@ -721,7 +732,7 @@ class FamilyGenerationRequest(_ApiModel):
                     f"{sel} min_amplitude_km 必须小于 max_amplitude_km，"
                     f"当前 {self.min_amplitude_km} >= {self.max_amplitude_km}"
                 )
-        if sel in ("FIGURE_EIGHT", "RING"):
+        if sel in ("figure_eight", "ring"):
             assert self.min_x0_km is not None
             assert self.max_x0_km is not None
             if self.min_x0_km >= self.max_x0_km:

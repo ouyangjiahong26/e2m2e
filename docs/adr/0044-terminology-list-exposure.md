@@ -78,3 +78,10 @@ ADR 0043 的轨道库类增加 `catalog_terminology`，一个 `mcp_exposed` 方�
 标签变为 43 条，记录侧族名增加 `low_earth_orbit`、`medium_earth_orbit`、
 `highly_elliptical_orbit`、`low_lunar_orbit`，`elfo` 按 #872 改名。详见
 ADR 0068。）*
+
+*（修订注 2026-11-09，#872：记录侧 `orbit_family` 的 `dpo`、`elfo`、`lpo`、
+`ro`、`spo` 改为 `direct_prograde_orbit`、`elliptical_lunar_frozen_orbit`、
+`long_period_orbit`、`resonant_orbit`、`short_period_orbit`，`dro` 与 `nrho`
+保留。`transfer_type` 的 `HMN`、`LGA`、`WSB`、`PCN` 改为 `hohmann`、
+`lunar_gravity_assist`、`weak_stability_boundary`、`patched_conic`。详见
+ADR 0070。）*

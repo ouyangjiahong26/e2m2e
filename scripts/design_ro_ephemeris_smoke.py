@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""RO 星历链路手工诊断(#627):``design_orbit(RO)`` 端到端真实调用。
+"""resonant_orbit 星历链路手工诊断(#627):``design_orbit(resonant_orbit)`` 端到端真实调用。
 
 按 ADR 0037 的救济路径归属 ``scripts/``:pytest 放不下这条链路——
 ``tests/conftest.py`` 把 Rust rayon/OMP/BLAS 钉单线程(确定性所需),
@@ -31,7 +31,7 @@ from e2m2e.status import ConvergenceState
 
 def main() -> int:
     request = DesignOrbitRequest(
-        orbit_type="RO",
+        orbit_type="resonant_orbit",
         resonance_p=4,
         resonance_q=1,
         phase=0.0,
@@ -45,7 +45,7 @@ def main() -> int:
     print(f"elapsed={elapsed:.1f}s status={result.status} corr={correction_status}")
 
     checks = {
-        "orbit_type": result.orbit_type == "RO",
+        "orbit_type": result.orbit_type == "resonant_orbit",
         "status_converged": result.status is ConvergenceState.CONVERGED,
         "correction_converged": (
             result.correction is not None and result.correction.status is ConvergenceState.CONVERGED

@@ -36,7 +36,7 @@ def _ephemeris() -> EphemerisTable:
 def test_orbit_design_result_rejects_invalid_status_cause(status, cause):
     with pytest.raises(ValueError):
         OrbitDesignResult(
-            orbit_type="DRO",
+            orbit_type="dro",
             epoch_utc="2024-01-01T00:00:00",
             duration_day=1.0,
             output_step_sec=3600.0,

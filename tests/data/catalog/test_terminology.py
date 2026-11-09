@@ -65,4 +65,10 @@ class TestClosedValueSets:
         assert "halo" in RECORD_ORBIT_FAMILIES and "dro" in RECORD_ORBIT_FAMILIES
 
     def test_transfer_types(self):
-        assert set(TRANSFER_TYPES) == {"HMN", "LGA", "WSB", "low_thrust", "PCN"}
+        assert set(TRANSFER_TYPES) == {
+            "hohmann",
+            "lunar_gravity_assist",
+            "weak_stability_boundary",
+            "low_thrust",
+            "patched_conic",
+        }

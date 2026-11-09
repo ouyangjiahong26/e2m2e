@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from e2m2e.algorithm.dynamics import CR3BP_Dynamics
-from e2m2e.algorithm.family import design_dpo
+from e2m2e.algorithm.family import design_direct_prograde_orbit
 from e2m2e.algorithm.family.orbits.dro import _correct_dpo, _dpo_winding_number
 from e2m2e.algorithm.family.orbits.walk import (
     Cr3bpOrbitError,
@@ -44,7 +44,7 @@ def test_20000_km_returns_single_rev_principal_member() -> None:
     lu = dynamics.system.characteristic_length
     assert lu is not None
 
-    orbit = design_dpo(20_000.0, dynamics=dynamics)
+    orbit = design_direct_prograde_orbit(20_000.0, dynamics=dynamics)
     d_min, d_max = _moon_distance_minmax(dynamics, orbit)
     assert abs(0.5 * (d_min + d_max) * lu - 20_000.0) <= 20.0
     assert abs(_dpo_winding_number(orbit, 1.0 - orbit.system.mu) - 1.0) < 0.05
@@ -62,7 +62,7 @@ def test_near_upper_bound_27500_km_converges() -> None:
     lu = dynamics.system.characteristic_length
     assert lu is not None
 
-    orbit = design_dpo(27_500.0, dynamics=dynamics)
+    orbit = design_direct_prograde_orbit(27_500.0, dynamics=dynamics)
     d_min, d_max = _moon_distance_minmax(dynamics, orbit)
     assert abs(0.5 * (d_min + d_max) * lu - 27_500.0) <= 20.0
     assert abs(_dpo_winding_number(orbit, 1.0 - orbit.system.mu) - 1.0) < 0.05

@@ -208,27 +208,33 @@ ORBIT_CLASSES: tuple[str, ...] = (
 #: tests/api/test_catalog_terminology.py 双向锁定（清单漂移即测试失败）。
 RECORD_ORBIT_FAMILIES: tuple[str, ...] = (
     "axial",
-    "dpo",
+    "direct_prograde_orbit",
     "dro",
-    "elfo",
+    "elliptical_lunar_frozen_orbit",
     "figure_eight",
     "halo",
     "highly_elliptical_orbit",
     "horseshoe",
     "lissajous",
+    "long_period_orbit",
     "low_earth_orbit",
     "low_lunar_orbit",
-    "lpo",
     "lyapunov",
     "medium_earth_orbit",
     "nrho",
+    "resonant_orbit",
     "ring",
-    "ro",
-    "spo",
+    "short_period_orbit",
     "vertical",
 )
 
 
 #: 转移类型闭值集：算法层 state_frame 派生键的同源镜像
 #:（同步同样由测试锁定）。
-TRANSFER_TYPES: tuple[str, ...] = ("HMN", "LGA", "WSB", "low_thrust", "PCN")
+TRANSFER_TYPES: tuple[str, ...] = (
+    "hohmann",
+    "lunar_gravity_assist",
+    "weak_stability_boundary",
+    "low_thrust",
+    "patched_conic",
+)

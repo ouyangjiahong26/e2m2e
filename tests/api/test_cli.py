@@ -176,7 +176,7 @@ def test_long_tool_routes_via_worker(fake_worker, facade, capsys):
         [
             "transfer-design",
             "--transfer-type",
-            "HMN",
+            "hohmann",
             "--tli-epoch",
             "2460800.5",
             "--target-orbit-radius-km",
@@ -245,7 +245,7 @@ def test_low_thrust_preliminary_routes_via_worker(fake_worker, facade, capsys):
 
 def test_worker_crash_yields_error_exit(fake_worker, capsys):
     fake_worker.use("crash")
-    rc = main(["transfer-design", "--transfer-type", "HMN", "--tli-epoch", "2460800.5"])
+    rc = main(["transfer-design", "--transfer-type", "hohmann", "--tli-epoch", "2460800.5"])
     assert rc == 1
     env = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert env["error"]["code"] == "WORKER_CRASHED"

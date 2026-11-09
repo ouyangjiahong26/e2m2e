@@ -91,14 +91,14 @@ class OrbitFamilyType(enum.Enum):
     FIGURE_EIGHT = "figure_eight"  # L2 halo 周期倍化 8 字形族（#821）
     RING = "ring"  # L2 halo 周期倍化 0 形族（#821）
     DRO = "dro"  # Distant Retrograde Orbit
-    DPO = "dpo"  # Direct Prograde Orbit
-    SPO = "spo"  # Short Period Orbit
-    LPO = "lpo"  # Long Period Orbit
+    DIRECT_PROGRADE_ORBIT = "direct_prograde_orbit"
+    SHORT_PERIOD_ORBIT = "short_period_orbit"
+    LONG_PERIOD_ORBIT = "long_period_orbit"
     TADPOLE = "tadpole"  # 待实现
     HORSESHOE = "horseshoe"
-    RO = "ro"  # Resonant Orbit
+    RESONANT_ORBIT = "resonant_orbit"
     NRHO = "nrho"  # Near Rectilinear Halo Orbit
-    LYO = "lyo"  # Lissajous Orbit
+    LISSAJOUS = "lissajous"
 
 
 class TransferPhase(enum.Enum):

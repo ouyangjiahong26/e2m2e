@@ -93,7 +93,7 @@ class TestPcnDeparture:
 
     def test_orchestrator_departure_anchors(self):
         """transfer_orbit('PCN', departure) 物理锚点：Δv_TLI 量级与回显。"""
-        result = transfer_orbit("PCN", tli_params=_TLI, departure_asymptote=_DEP_ASYM)
+        result = transfer_orbit("patched_conic", tli_params=_TLI, departure_asymptote=_DEP_ASYM)
         assert result.status is ConvergenceState.CONVERGED
         assert 3.0 < result.details.dv_tli_km_s < 3.6  # 200 km 停泊轨道 TLI 量级
         assert result.details.dv_loi_km_s > 0.0
@@ -141,7 +141,7 @@ class TestPcnDepartureFeasibility:
         asym = AsymptoteParams(rha_deg=20.0, dha_deg=0.0, c3_km2_s2=1.0)
         with pytest.warns(UserWarning, match="未收敛"):
             result = transfer_orbit(
-                "PCN", tli_params=_TLI, departure_asymptote=asym, tof_range=(1.5, 2.0)
+                "patched_conic", tli_params=_TLI, departure_asymptote=asym, tof_range=(1.5, 2.0)
             )
         assert result.status is ConvergenceState.INFEASIBLE
         assert result.departure_asymptote == asym
@@ -184,7 +184,7 @@ class TestPcnTrajectoryContract:
 
     @pytest.fixture(scope="class")
     def result(self):
-        return transfer_orbit("PCN", tli_params=_TLI, departure_asymptote=_DEP_ASYM)
+        return transfer_orbit("patched_conic", tli_params=_TLI, departure_asymptote=_DEP_ASYM)
 
     def test_shapes_and_state_frame(self, result):
         n = len(result.trajectory_times)
@@ -267,7 +267,7 @@ class TestPcnFailurePaths:
 
     def test_top_n_not_supported(self):
         with pytest.raises(NotImplementedError, match="top_n"):
-            transfer_orbit("PCN", tli_params=_TLI, departure_asymptote=_DEP_ASYM, top_n=3)
+            transfer_orbit("patched_conic", tli_params=_TLI, departure_asymptote=_DEP_ASYM, top_n=3)
 
 
 class TestPcnCanonicalization:
@@ -320,7 +320,7 @@ class TestPcnTofRange:
     def test_tof_range_overrides_search_window(self):
         """请求侧 tof_range 覆盖 PCN 搜索窗口（不再静默忽略默认网格）。"""
         result = transfer_orbit(
-            "PCN", tli_params=_TLI, departure_asymptote=_DEP_ASYM, tof_range=(1.7, 1.7)
+            "patched_conic", tli_params=_TLI, departure_asymptote=_DEP_ASYM, tof_range=(1.7, 1.7)
         )
         assert result.status is ConvergenceState.CONVERGED
         assert result.details.earth_leg_tof_sec / 86400.0 == pytest.approx(1.7, abs=1e-6)

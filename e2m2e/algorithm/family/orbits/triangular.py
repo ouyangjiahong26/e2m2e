@@ -1,7 +1,7 @@
-"""三角平动点族：L4/L5 邻域的 SPO/LPO/Horseshoe 周期轨道。
+"""三角平动点族：L4/L5 邻域的 short_period_orbit/long_period_orbit/Horseshoe 周期轨道。
 
-SPO（短周期族）周期约 1 朔望月、近稳定；LPO（长周期族）不稳定，
-大振幅呈马蹄形（Horseshoe 是 LPO 的大振幅成员分类，不获第二套
+short_period_orbit（短周期族）周期约 1 朔望月、近稳定；long_period_orbit（长周期族）不稳定，
+大振幅呈马蹄形（Horseshoe 是 long_period_orbit 的大振幅成员分类，不获第二套
 求解器，ADR 0028）。三者共用 ``_design_triangular_family`` 后端
 （Rust 种子 + 全周期 PAL 行走）。
 """
@@ -17,7 +17,7 @@ from ...results import FamilyGenerationResult
 from ...solver.differential_correction import DifferentialCorrection
 from ..lpo_initial_guess import compute_lpo_initial_guess
 from ..spo_initial_guess import compute_spo_initial_guess
-from ..strategies import lpo_fixed_x0, spo_fixed_x0
+from ..strategies import long_period_orbit_fixed_x0, short_period_orbit_fixed_x0
 from ..triangular_initial_guess import compute_triangular_initial_guess
 from .walk import (
     Cr3bpOrbitError,
@@ -33,9 +33,9 @@ def _correct_spo(
     libration_point: int,
     guess: Orbit | None,
 ) -> Orbit:
-    """在 x₀ 处修正 SPO（通用平面周期修正，无对称性假设）。
+    """在 x₀ 处修正 short_period_orbit（通用平面周期修正，无对称性假设）。
 
-    SPO 是 L4/L5 短周期族成员，xy 平面内周期轨道，不具有 x 轴
+    short_period_orbit 是 L4/L5 短周期族成员，xy 平面内周期轨道，不具有 x 轴
     对称性（y₀≠0）。使用 iterate_full_period_correction 做全周期闭合。
 
     首次调用（guess=None）使用短周期模态线性化初猜（不含长/垂直模态）。
@@ -59,7 +59,7 @@ def _correct_spo(
         period = guess.period
 
     corrector = DifferentialCorrection(dynamics)
-    corrector.configure(spo_fixed_x0(x0=x0, libration_point=libration_point))
+    corrector.configure(short_period_orbit_fixed_x0(x0=x0, libration_point=libration_point))
     seed = Orbit(
         states=state.reshape(1, -1),
         times=np.array([0.0]),
@@ -71,12 +71,14 @@ def _correct_spo(
     orbit = result.orbit
     if orbit is None:
         raise Cr3bpOrbitError(
-            f"SPO(L{libration_point}, x0={x0:.6f}) 全周期修正未收敛: {result.message}"
+            f"short_period_orbit(L{libration_point}, x0={x0:.6f}) "
+            f"全周期修正未收敛: {result.message}"
         )
     assert orbit.period is not None
     if orbit.period < 1.0 or orbit.period > 15.0:
         raise Cr3bpOrbitError(
-            f"SPO(L{libration_point}, x0={x0:.6f}) 周期异常（T={orbit.period:.3f}，预期 1.0-15.0）"
+            f"short_period_orbit(L{libration_point}, x0={x0:.6f}) "
+            f"周期异常（T={orbit.period:.3f}，预期 1.0-15.0）"
         )
     return orbit
 
@@ -100,16 +102,16 @@ def _l45_distance(
     return float(minimum), float(maximum)
 
 
-def design_spo(
+def design_short_period_orbit(
     libration_point: int,
     amplitude_km: float,
     *,
     dynamics: CR3BP_Dynamics | None = None,
     tol_km: float = 20.0,
 ) -> Orbit:
-    r"""生成指定振幅的 L4/L5 SPO 周期轨道。
+    r"""生成指定振幅的 L4/L5 short_period_orbit 周期轨道。
 
-    SPO（Short-Period Orbit）是 CR3BP 中围绕三角平动点的短周期族
+    short_period_orbit（Short-Period Orbit）是 CR3BP 中围绕三角平动点的短周期族
     成员（Gómez vol II, $\mathcal{L}_s$），周期约 1 朔望月（~28 天），
     近稳定（特征值模 ≈ 1.001）。
 
@@ -117,10 +119,10 @@ def design_spo(
     以 x₀ 为族参数，在 L4/L5 附近做二分搜索逼近目标振幅。
 
     实现策略（直接二分，非族行走）：
-    SPO 短周期族在 L4/L5 附近的振幅-×₀ 映射非单调（小振幅区间
+    short_period_orbit 短周期族在 L4/L5 附近的振幅-×₀ 映射非单调（小振幅区间
     步长敏感），_walk_family 假设单调性，不适合此族。改用 x₀
     上的直接二分搜索 + 每步全周期修正，每步都从线性化初猜出发
-    （SPO 近稳定，牛顿收敛可靠）。
+    （short_period_orbit 近稳定，牛顿收敛可靠）。
 
     Args:
         libration_point: 平动点编号（4=L4, 5=L5）。
@@ -129,7 +131,7 @@ def design_spo(
         tol_km: 振幅匹配容差（km），默认 20。
 
     Returns:
-        修正后的 SPO 周期轨道。
+        修正后的 short_period_orbit 周期轨道。
 
     References:
         Gómez et al. (2001). Dynamics and mission design near libration
@@ -204,7 +206,7 @@ def design_spo(
                 continue
 
     raise Cr3bpOrbitError(
-        f"SPO(L{libration_point}, amp={amplitude_km:.0f} km) 未命中目标"
+        f"short_period_orbit(L{libration_point}, amp={amplitude_km:.0f} km) 未命中目标"
         f"（最佳误差 {best_err * du:.0f} km）"
     )
 
@@ -215,12 +217,12 @@ def _correct_lpo(
     libration_point: int,
     guess: Orbit | None,
 ) -> Orbit:
-    """在 x₀ 处修正 LPO（通用平面周期修正，无对称性假设）。
+    """在 x₀ 处修正 long_period_orbit（通用平面周期修正，无对称性假设）。
 
     与 _correct_spo 同构，但使用长周期模态初猜。
-    LPO 不稳定（λ≈1.8），修正器需要更严格的收敛条件。
+    long_period_orbit 不稳定（λ≈1.8），修正器需要更严格的收敛条件。
 
-    大振幅 LPO 呈马蹄形（Horseshoe），跨越 L4-L1-L5
+    大振幅 long_period_orbit 呈马蹄形（Horseshoe），跨越 L4-L1-L5
     （Marchal 1990, Brown 猜想 C.2）。
 
     首次调用（guess=None）使用线性化长周期模态初猜。
@@ -243,7 +245,7 @@ def _correct_lpo(
         assert guess.period is not None
         period = guess.period
 
-    # 搜索阶段放宽积分步长上限：默认 0.01 TU 对长周期 LPO
+    # 搜索阶段放宽积分步长上限：默认 0.01 TU 对长周期 long_period_orbit
     # （~21 TU/圈）意味着每次 STM 传播 ≥2100 步，网格搜索 45 点 × 修正
     # 迭代 ~700 次传播共 ~110s。rtol=1e-12 自适应仍控制积分精度，max_step
     # 只是上限：0.1 TU 下实测 2.5x 加速、收敛产物一致（振幅 49994 vs
@@ -252,7 +254,7 @@ def _correct_lpo(
     dynamics.max_step = max(dynamics.max_step, 0.1)
     try:
         corrector = DifferentialCorrection(dynamics)
-        corrector.configure(lpo_fixed_x0(x0=x0, libration_point=libration_point))
+        corrector.configure(long_period_orbit_fixed_x0(x0=x0, libration_point=libration_point))
         seed = Orbit(
             states=state.reshape(1, -1),
             times=np.array([0.0]),
@@ -264,13 +266,14 @@ def _correct_lpo(
         orbit = result.orbit
         if orbit is None:
             raise Cr3bpOrbitError(
-                f"LPO(L{libration_point}, x0={x0:.6f}) 全周期修正未收敛: {result.message}"
+                f"long_period_orbit(L{libration_point}, x0={x0:.6f}) "
+                f"全周期修正未收敛: {result.message}"
             )
         assert orbit.period is not None
-        # LPO 周期范围：极限 21.07 nd（~91 天），大振幅可到 ~30+ nd
+        # long_period_orbit 周期范围：极限 21.07 nd（~91 天），大振幅可到 ~30+ nd
         if orbit.period < 10.0 or orbit.period > 50.0:
             raise Cr3bpOrbitError(
-                f"LPO(L{libration_point}, x0={x0:.6f}) 周期异常"
+                f"long_period_orbit(L{libration_point}, x0={x0:.6f}) 周期异常"
                 f"（T={orbit.period:.3f}，预期 10.0-50.0）"
             )
         return orbit
@@ -278,24 +281,24 @@ def _correct_lpo(
         dynamics.max_step = _orig_max_step
 
 
-def design_lpo(
+def design_long_period_orbit(
     libration_point: int,
     amplitude_km: float,
     *,
     dynamics: CR3BP_Dynamics | None = None,
     tol_km: float = 20.0,
 ) -> Orbit:
-    r"""生成指定振幅的 L4/L5 LPO 周期轨道。
+    r"""生成指定振幅的 L4/L5 long_period_orbit 周期轨道。
 
-    LPO（Long-Period Orbit）是 CR3BP 中围绕三角平动点的长周期族
+    long_period_orbit（Long-Period Orbit）是 CR3BP 中围绕三角平动点的长周期族
     成员（Gómez vol II, $\mathcal{L}_l$）。小振幅时为椭圆形，大振幅
     时呈马蹄形（Horseshoe），跨越 L4-L1-L5（Marchal 1990, Brown C.2）。
 
-    振幅定义同 SPO：一个周期内距 L4/L5 径向距离最小/最大值的均值（km）。
+    振幅定义同 short_period_orbit：一个周期内距 L4/L5 径向距离最小/最大值的均值（km）。
     以 x₀ 为族参数，用网格搜索 + 局部精化逼近目标振幅。
 
     实现策略（网格搜索 + 局部二分）：
-    LPO 长周期族的振幅-x₀ 映射高度非单调（小振幅椭圆 → 混沌过渡区 →
+    long_period_orbit 长周期族的振幅-x₀ 映射高度非单调（小振幅椭圆 → 混沌过渡区 →
     大振幅马蹄族），简单二分搜索无法收敛。改用两步策略：
     1) 均匀网格采样 x₀，找到振幅最接近目标的候选点；
     2) 在候选点附近做局部二分精化（利用局部单调性）。
@@ -307,7 +310,7 @@ def design_lpo(
         tol_km: 振幅匹配容差（km），默认 20。
 
     Returns:
-        修正后的 LPO 周期轨道（小振幅椭圆 或 大振幅马蹄形）。
+        修正后的 long_period_orbit 周期轨道（小振幅椭圆 或 大振幅马蹄形）。
 
     References:
         Gómez et al. (2001). Vol. II. 长周期族 L_l。
@@ -315,7 +318,9 @@ def design_lpo(
         Taylor (1981). A&A 103, 288. 马蹄周期轨道数值计算。
     """
     if not 1000.0 <= amplitude_km <= 110000.0:
-        raise ValueError(f"LPO amplitude 应在 1000~110000 km 之间，实际为 {amplitude_km:.0f} km")
+        raise ValueError(
+            f"long_period_orbit amplitude 应在 1000~110000 km 之间，实际为 {amplitude_km:.0f} km"
+        )
     if dynamics is None:
         dynamics = CR3BP_Dynamics(earth_moon_system())
     du = dynamics.system.characteristic_length
@@ -330,7 +335,7 @@ def design_lpo(
 
     lp_x = 0.5 - mu
 
-    # LPO 长周期族的振幅-x₀ 映射高度非单调（小振幅椭圆族 → 混沌过渡区 →
+    # long_period_orbit 长周期族的振幅-x₀ 映射高度非单调（小振幅椭圆族 → 混沌过渡区 →
     # 大振幅马蹄族），不能用简单二分搜索。改用分层网格搜索 + 局部精化：
     # 1) 粗网格（20 点）找到振幅最接近目标的候选区间
     # 2) 细网格（10 点）在候选区间内精化
@@ -365,7 +370,7 @@ def design_lpo(
 
     if best_orbit is None:
         raise Cr3bpOrbitError(
-            f"LPO(L{libration_point}, amp={amplitude_km:.0f} km) 网格搜索无收敛轨道"
+            f"long_period_orbit(L{libration_point}, amp={amplitude_km:.0f} km) 网格搜索无收敛轨道"
         )
     if best_err <= tol_du:
         return best_orbit
@@ -406,7 +411,7 @@ def design_lpo(
             else:
                 refine_hi = x_mid
 
-    # LPO 振幅-x₀ 映射高度非单调（混沌过渡区），网格搜索可能无法
+    # long_period_orbit 振幅-x₀ 映射高度非单调（混沌过渡区），网格搜索可能无法
     # 精确命中容差。放宽回退阈值：max(10*tol, 1000 km) 允许大振幅
     # 区域的合理误差。
     fallback_tol = max(10 * tol_du, 1000.0 / du)
@@ -414,7 +419,7 @@ def design_lpo(
         return best_orbit
 
     raise Cr3bpOrbitError(
-        f"LPO(L{libration_point}, amp={amplitude_km:.0f} km) 未命中目标"
+        f"long_period_orbit(L{libration_point}, amp={amplitude_km:.0f} km) 未命中目标"
         f"（最佳误差 {best_err * du:.0f} km）"
     )
 
@@ -428,17 +433,17 @@ def design_horseshoe(
 ) -> Orbit:
     r"""生成 L4/L5 Horseshoe 马蹄形周期轨道。
 
-    Horseshoe 是 LPO 长周期族的大振幅成员，轨道形状呈马蹄形，
+    Horseshoe 是 long_period_orbit 长周期族的大振幅成员，轨道形状呈马蹄形，
     跨越 L4-L1-L5（Marchal 1990, Brown 猜想 C.2, Taylor 1981）。
 
-    本函数是 design_lpo 的便捷封装，默认振幅为 100,000 km。
-    振幅定义同 LPO/SPO：距 L4/L5 径向距离均值（km）。
+    本函数是 design_long_period_orbit 的便捷封装，默认振幅为 100,000 km。
+    振幅定义同 long_period_orbit/short_period_orbit：距 L4/L5 径向距离均值（km）。
 
     Args:
         libration_point: 平动点编号（4=L4, 5=L5）。
         amplitude_km: 目标振幅（km），范围 50,000~110,000，默认 100,000。
         dynamics: CR3BP 动力学对象；缺省构造标准地月系统。
-        tol_km: 振幅匹配容差（km），默认 50（比 LPO 默认 20 宽松，
+        tol_km: 振幅匹配容差（km），默认 50（比 long_period_orbit 默认 20 宽松，
             因为大振幅族行走精度下降）。
 
     Returns:
@@ -453,7 +458,7 @@ def design_horseshoe(
         raise ValueError(
             f"Horseshoe amplitude 应在 50000~110000 km 之间，实际为 {amplitude_km:.0f} km"
         )
-    return design_lpo(
+    return design_long_period_orbit(
         libration_point,
         amplitude_km,
         dynamics=dynamics,
@@ -512,21 +517,24 @@ def _design_triangular_family(
     match_tolerance_km: float,
     dynamics: CR3BP_Dynamics,
 ) -> FamilyGenerationResult:
-    """三角平动点周期族（SPO/LPO）生成：小振幅种子 + 全周期 PAL 行走。
+    """三角平动点周期族（short_period_orbit 与 long_period_orbit）生成。
 
-    Rust 在 L4/L5 邻域构造并修正种子（SPO 短周期模态 / LPO 长周期模态），
+    小振幅种子加全周期 PAL 行走。Rust 在 L4/L5 邻域构造并修正种子
+    （short_period_orbit 短周期模态、long_period_orbit 长周期模态），
     按请求的 increase/decrease-x0 初始方向做平面全周期 PAL（ADR 0028）；
-    收集振幅（距 L4/L5
-    径向距离 min/max
-    均值，与 ``design_spo``/``design_lpo`` 同一定义）落入
-    ``[min_amplitude_km, max_amplitude_km]`` 的成员，至多 ``n_orbits``
-    条。PAL 只调用一次，方向只决定首步切向量；完整扫描该弧长链后再按
+    收集振幅（距 L4/L5 径向距离 min/max 均值，与
+    ``design_short_period_orbit`` 和 ``design_long_period_orbit`` 同一定义）
+    落入 ``[min_amplitude_km, max_amplitude_km]`` 的成员，至多
+    ``n_orbits`` 条。PAL 只调用一次，方向只决定首步切向量；完整扫描该弧长链后再按
     振幅范围和匹配容差筛选，因此不要求 x0、周期或振幅全局单调，也能
     保留转向后重入范围的成员。PAL 链断裂或估算步数未覆盖请求上界时，
     通过 :class:`FamilyGenerationResult` 返回部分族及状态。
     """
-    if family_type not in ("spo", "lpo", "horseshoe"):
-        raise ValueError(f"family_type 必须为 spo、lpo 或 horseshoe，当前为 {family_type!r}")
+    if family_type not in ("short_period_orbit", "long_period_orbit", "horseshoe"):
+        raise ValueError(
+            "family_type 必须为 short_period_orbit、long_period_orbit 或 horseshoe，"
+            f"当前为 {family_type!r}"
+        )
     if libration_point not in (4, 5):
         raise ValueError(f"libration_point 必须为 4 或 5，当前为 {libration_point}")
     if n_orbits < 1:
@@ -548,7 +556,7 @@ def _design_triangular_family(
     )
 
 
-def design_spo_family(
+def design_short_period_orbit_family(
     libration_point: int,
     min_amplitude_km: float,
     max_amplitude_km: float,
@@ -558,15 +566,15 @@ def design_spo_family(
     match_tolerance_km: float = 20.0,
     dynamics: CR3BP_Dynamics | None = None,
 ) -> FamilyGenerationResult:
-    """生成 L4/L5 SPO 族：短周期族中振幅落入请求范围的成员。
+    """生成 L4/L5 short_period_orbit 族：短周期族中振幅落入请求范围的成员。
 
-    振幅定义同 ``design_spo``（距 L4/L5 径向距离 min/max 均值，km）。
+    振幅定义同 ``design_short_period_orbit``（距 L4/L5 径向距离 min/max 均值，km）。
     族生成方法见 ``_design_triangular_family``。
     """
     if dynamics is None:
         dynamics = CR3BP_Dynamics(earth_moon_system())
     return _design_triangular_family(
-        "spo",
+        "short_period_orbit",
         libration_point,
         min_amplitude_km,
         max_amplitude_km,
@@ -577,7 +585,7 @@ def design_spo_family(
     )
 
 
-def design_lpo_family(
+def design_long_period_orbit_family(
     libration_point: int,
     min_amplitude_km: float,
     max_amplitude_km: float,
@@ -587,14 +595,14 @@ def design_lpo_family(
     match_tolerance_km: float = 20.0,
     dynamics: CR3BP_Dynamics | None = None,
 ) -> FamilyGenerationResult:
-    """生成 L4/L5 LPO 族：长周期族中振幅落入请求范围的成员。
+    """生成 L4/L5 long_period_orbit 族：长周期族中振幅落入请求范围的成员。
 
-    振幅定义同 ``design_lpo``。族生成方法见 ``_design_triangular_family``。
+    振幅定义同 ``design_long_period_orbit``。族生成方法见 ``_design_triangular_family``。
     """
     if dynamics is None:
         dynamics = CR3BP_Dynamics(earth_moon_system())
     return _design_triangular_family(
-        "lpo",
+        "long_period_orbit",
         libration_point,
         min_amplitude_km,
         max_amplitude_km,
@@ -615,10 +623,10 @@ def design_horseshoe_family(
     match_tolerance_km: float = 50.0,
     dynamics: CR3BP_Dynamics | None = None,
 ) -> FamilyGenerationResult:
-    """生成 L4/L5 Horseshoe 族：LPO 长周期族的大振幅（马蹄形）成员。
+    """生成 L4/L5 Horseshoe 族：long_period_orbit 长周期族的大振幅（马蹄形）成员。
 
-    Horseshoe 是 LPO 族的成员分类，不获第二套求解器（ADR 0028）：
-    沿 LPO 链行走到大振幅段，收集振幅落入请求范围的成员并标记为
+    Horseshoe 是 long_period_orbit 族的成员分类，不获第二套求解器（ADR 0028）：
+    沿 long_period_orbit 链行走到大振幅段，收集振幅落入请求范围的成员并标记为
     ``horseshoe``。声明范围不得超出已标定的可达包络。
     """
     if dynamics is None:

@@ -1,7 +1,7 @@
 """Transfer 创建与配置契约测试 + DRO→RO 搜索集成（生成轨道，#627）。
 
 轨道来源：DRO 由统一周期轨道真值种子微分修正生成（与
-tests/algorithm/conftest.py 一致）；RO 由 ``design_ro`` 按 3:1 共振生成
+tests/algorithm/conftest.py 一致）；RO 由 ``design_resonant_orbit`` 按 3:1 共振生成
 （替代历史外部数据文件 output/dro|ro/*.json——文件缺失即 skip 的时代
 结束，测试自给自足）。``optimize()`` 全链 NLP 测试维持既有维护决策
 （不进套件，此前因 rtol=1e-12 全链耗时远超套件可容规模移除）：筛选级容差
@@ -92,14 +92,14 @@ def dro_orbit(dynamics):
 
 @pytest.fixture(scope="module")
 def ro_orbit(dynamics):
-    """RO 到达轨道：研究级容差下由 ``design_ro`` 生成 3:1 共振轨道。"""
+    """RO 到达轨道：研究级容差下由 ``design_resonant_orbit`` 生成 3:1 共振轨道。"""
     from e2m2e.algorithm.dynamics import CR3BP_Dynamics
-    from e2m2e.algorithm.family import design_ro
+    from e2m2e.algorithm.family import design_resonant_orbit
 
     # 精确成员的闭合守卫为 1e-6；本模块的筛选级容差在 3:1 长弧上
     # 的积分误差约为 5e-6，不能用于构造 RO。搜索阶段仍使用 dynamics。
     design_dynamics = CR3BP_Dynamics(system=dynamics.system)
-    return design_ro(3, 1, dynamics=design_dynamics)
+    return design_resonant_orbit(3, 1, dynamics=design_dynamics)
 
 
 class TestDroRoTransferIntegration:

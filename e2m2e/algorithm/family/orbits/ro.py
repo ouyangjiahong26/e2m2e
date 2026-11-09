@@ -1,4 +1,4 @@
-"""RO 恒星共振族：绕地质心的平面周期轨道（顺行或逆行）。
+"""resonant_orbit 恒星共振族：绕地质心的平面周期轨道（顺行或逆行）。
 
 p:q = 航天器惯性圈数绝对值:月球圈数，闭合条件为 q 个恒星月内绕地
 |p| 圈：会合系周期 ``T = 2πq``；净卷绕随方向取 ``w = p − q``（顺行）
@@ -48,8 +48,8 @@ def _ro_winding_target(p: int, q: int, retrograde: bool) -> int:
 
 
 def _ro_label(p: int, q: int, retrograde: bool) -> str:
-    """RO 报错标签：同一 p:q 可能同时存在于顺行与逆行。"""
-    return f"RO({p}:{q}, {'retrograde' if retrograde else 'prograde'})"
+    """resonant_orbit 报错标签：同一 p:q 可能同时存在于顺行与逆行。"""
+    return f"resonant_orbit({p}:{q}, {'retrograde' if retrograde else 'prograde'})"
 
 
 def _ro_winding(orbit: Orbit) -> float:
@@ -161,7 +161,7 @@ def _validate_ro_exact(
             f"{_ro_label(p, q, retrograde)} 精确成员闭合误差超限：{orbit.closure_error}"
         )
     # 割线钉定的最终闭合容差为 1e-9·T，可能略宽于 Orbit 构造器的
-    # 研究级 is_periodic 阈值；这里按 RO 的公开闭合契约统一标记。
+    # 研究级 is_periodic 阈值；这里按 resonant_orbit 的公开闭合契约统一标记。
     orbit.is_periodic = True
     mu = float(dynamics.system.mu)
     a_kepler = ((1.0 - mu) * (q / p) ** 2) ** (1.0 / 3.0)
@@ -259,7 +259,7 @@ def _ro_correct_trial(
     *,
     retrograde: bool = False,
 ) -> Orbit:
-    """修正族参数 x_try 处的 RO 成员（族行走与割线钉定共用）。
+    """修正族参数 x_try 处的 resonant_orbit 成员（族行走与割线钉定共用）。
 
     3:1/4:1 的 x0–vy0 映射在目标邻域很陡，邻点续猜会跳支或不收敛；
     这两个比值按 x_try 重建近心点 Kepler 种子（逐点收敛已实证），其余
@@ -388,11 +388,11 @@ def _correct_ro_exact(dynamics: CR3BP_Dynamics, p: int, q: int, retrograde: bool
 
 
 def _correct_ro(dynamics: CR3BP_Dynamics, x0: float, guess: Orbit) -> Orbit:
-    """在 +x 轴穿越点 ``x0`` 处修正 RO 族成员（固定 x0，自由 vy0 与半周期）。
+    """在 +x 轴穿越点 ``x0`` 处修正 resonant_orbit 族成员（固定 x0，自由 vy0 与半周期）。
 
     族行走沿共振族离开精确通约点时周期随之漂移；伪解判定对照初猜
     （上一步成员）周期：跳变超过 ±20% 即视为多圈伪解，交由族行走退
-    半步重试（RO 族周期随 x0 双向变化，故双侧判定，与 DRO 单侧不同）。
+    半步重试（resonant_orbit 族周期随 x0 双向变化，故双侧判定，与 dro 单侧不同）。
     """
     state = guess.states[0].copy()
     state[0] = x0
@@ -405,16 +405,17 @@ def _correct_ro(dynamics: CR3BP_Dynamics, x0: float, guess: Orbit) -> Orbit:
     corrector.stagnation_limit = 1e-16
     seed = Orbit(states=state.reshape(1, -1), times=np.array([0.0]), system=dynamics.system)
     seed.period = period
-    orbit = _correct_or_raise(corrector, seed, f"RO(x0={x0:.6f})")
+    orbit = _correct_or_raise(corrector, seed, f"resonant_orbit(x0={x0:.6f})")
     assert orbit.period is not None
     if abs(orbit.period - period) > 0.2 * period:
         raise Cr3bpOrbitError(
-            f"RO(x0={x0:.6f}) 修正跳到异周期伪解（T={orbit.period:.3f}，初猜 {period:.3f}）"
+            f"resonant_orbit(x0={x0:.6f}) 修正跳到异周期伪解"
+            f"（T={orbit.period:.3f}，初猜 {period:.3f}）"
         )
     return orbit
 
 
-def design_ro(
+def design_resonant_orbit(
     p: int,
     q: int,
     amplitude_km: float | None = None,
@@ -423,7 +424,7 @@ def design_ro(
     dynamics: CR3BP_Dynamics | None = None,
     tol_km: float = 20.0,
 ) -> Orbit:
-    """生成 p:q 恒星共振轨道（RO）：绕地质心的平面周期轨道。
+    """生成 p:q 恒星共振轨道（resonant_orbit）：绕地质心的平面周期轨道。
 
     p:q = 航天器惯性圈数绝对值:月球圈数，满足
     ``p/q = |n_sc|/n_moon = T_moon/|T_sc|``（Vaquero & Howell 2014
@@ -448,7 +449,7 @@ def design_ro(
     retrograde = _direction_is_retrograde(direction)
     if (p, q, direction) not in RO_SUPPORTED_RESONANCES:
         raise ValueError(
-            f"不支持的共振比 {p}:{q}（{direction}）；RO 支持 {ro_supported_text()}"
+            f"不支持的共振比 {p}:{q}（{direction}）；resonant_orbit 支持 {ro_supported_text()}"
             "（p:q = 卫星:月球惯性圈数比）"
         )
     if dynamics is None:
@@ -483,7 +484,7 @@ def design_ro(
     )
 
 
-def design_ro_family(
+def design_resonant_orbit_family(
     p: int,
     q: int,
     min_amplitude_km: float,
@@ -493,12 +494,12 @@ def design_ro_family(
     n_orbits: int = 50,
     dynamics: CR3BP_Dynamics | None = None,
 ) -> FamilyGenerationResult:
-    """生成恒星 p:q RO 共振族中振幅落入请求范围的成员。
+    """生成恒星 p:q resonant_orbit 共振族中振幅落入请求范围的成员。
 
     p:q = 航天器惯性圈数绝对值:月球圈数，精确成员的会合系周期为
     ``T = 2πq``（q 个恒星月），净卷绕随方向取 ``w = p−q``（顺行）或
-    ``w = −(p+q)``（逆行）。振幅定义同 ``design_ro``（一个周期内距
-    地心距离 min/max 均值，km）。RO 不绑定平动点。族参数为 +x 轴穿越
+    ``w = −(p+q)``（逆行）。振幅定义同 ``design_resonant_orbit``（一个周期内距
+    地心距离 min/max 均值，km）。resonant_orbit 不绑定平动点。族参数为 +x 轴穿越
     点 ``x0``，单次自然参数延拓双向行走（修正失败步长减半），收集振幅
     落入 ``[min_amplitude_km, max_amplitude_km]`` 的成员，至多
     ``n_orbits`` 条，按振幅升序排列。行走离开精确通约点，成员周期随
@@ -515,20 +516,20 @@ def design_ro_family(
         dynamics: CR3BP 动力学；缺省构造标准地月系统。
 
     Returns:
-        :class:`FamilyGenerationResult`；``family`` 是 RO 成员组成的
-        ``OrbitFamily``（``family_type="ro"``），软失败时保留部分成员。
+        :class:`FamilyGenerationResult`；``family`` 是 resonant_orbit 成员组成的
+        ``OrbitFamily``（``family_type="resonant_orbit"``），软失败时保留部分成员。
     """
     retrograde = _direction_is_retrograde(direction)
     if (p, q, direction) not in RO_SUPPORTED_RESONANCES:
         raise ValueError(
-            f"不支持的共振比 {p}:{q}（{direction}）；RO 支持 {ro_supported_text()}"
+            f"不支持的共振比 {p}:{q}（{direction}）；resonant_orbit 支持 {ro_supported_text()}"
             "（p:q = 卫星:月球惯性圈数比）"
         )
     if n_orbits < 1:
         raise ValueError(f"n_orbits 必须大于 0，当前为 {n_orbits}")
     _validate_amplitude_range(min_amplitude_km, max_amplitude_km)
     return _generate_rust_family(
-        "ro",
+        "resonant_orbit",
         0,
         n_orbits,
         dynamics,

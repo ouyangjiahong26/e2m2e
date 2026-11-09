@@ -55,7 +55,7 @@ def _status(orbit_type: str, amplitude_km: float, max_moon_dist_km: float):
 
 
 def test_dro_escape_sets_diverged_status():
-    result, caught = _status("DRO", 150000.0, 1.6595e7)
+    result, caught = _status("dro", 150000.0, 1.6595e7)
     assert result[0] is ConvergenceState.DIVERGED
     assert result[1] is FailureCause.DIVERGENCE_DETECTED
     assert "月心距离最大" in result[2]
@@ -65,7 +65,7 @@ def test_dro_escape_sets_diverged_status():
 
 
 def test_dro_bounded_keeps_converged_status():
-    result, caught = _status("DRO", 200000.0, 313089.1)
+    result, caught = _status("dro", 200000.0, 313089.1)
     assert result[0] is ConvergenceState.CONVERGED
     assert result[1] is FailureCause.NONE
     assert result[3] is ConvergenceState.CONVERGED
@@ -73,7 +73,7 @@ def test_dro_bounded_keeps_converged_status():
 
 
 def test_non_dro_keeps_converged_status():
-    result, caught = _status("NRHO", 200000.0, 1.6595e7)
+    result, caught = _status("nrho", 200000.0, 1.6595e7)
     assert result[0] is ConvergenceState.CONVERGED
     assert caught == []
 
@@ -85,14 +85,14 @@ def test_diverged_propagation_stage():
 
 
 def test_divergence_threshold_uses_design_amplitude():
-    assert _dro_ephemeris_divergence_km("DRO", 150000.0, _table(400000.0), CHAR_LENGTH_KM) is None
+    assert _dro_ephemeris_divergence_km("dro", 150000.0, _table(400000.0), CHAR_LENGTH_KM) is None
     assert _dro_ephemeris_divergence_km(
-        "DRO", 150000.0, _table(500000.0), CHAR_LENGTH_KM
+        "dro", 150000.0, _table(500000.0), CHAR_LENGTH_KM
     ) == pytest.approx(500000.0)
     # 阈值随设计振幅缩放：200000 km 的界是 600000 km，冻结常数阈值过不了这两个断言
-    assert _dro_ephemeris_divergence_km("DRO", 200000.0, _table(550000.0), CHAR_LENGTH_KM) is None
+    assert _dro_ephemeris_divergence_km("dro", 200000.0, _table(550000.0), CHAR_LENGTH_KM) is None
     assert _dro_ephemeris_divergence_km(
-        "DRO", 200000.0, _table(650000.0), CHAR_LENGTH_KM
+        "dro", 200000.0, _table(650000.0), CHAR_LENGTH_KM
     ) == pytest.approx(650000.0)
 
 
@@ -110,12 +110,12 @@ def test_long_propagation_error_translation():
     missing = RustExtensionUnavailableError("propagate_compiled 符号缺失")
     with pytest.raises(RustExtensionUnavailableError):
         _propagate_design_ephemeris(
-            _FailingForceModel(missing), np.zeros(6), (0.0, 1.0), np.array([1.0]), "DRO"
+            _FailingForceModel(missing), np.zeros(6), (0.0, 1.0), np.array([1.0]), "dro"
         )
 
     collapsed = RuntimeError("积分器步长崩溃")
     with pytest.raises(DesignNotConvergedError) as caught:
         _propagate_design_ephemeris(
-            _FailingForceModel(collapsed), np.zeros(6), (0.0, 1.0), np.array([1.0]), "DRO"
+            _FailingForceModel(collapsed), np.zeros(6), (0.0, 1.0), np.array([1.0]), "dro"
         )
     assert "星历长期传播失败" in str(caught.value)

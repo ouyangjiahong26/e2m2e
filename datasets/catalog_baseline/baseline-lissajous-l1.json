@@ -26,14 +26,14 @@
     "periodicity": "quasi-periodic",
     "mu": 0.012150585350562453,
     "char_length_km": 384400.0,
-    "baseline_version": "5.9.0",
+    "baseline_version": "5.9.13",
     "amplitude_envelope_km": [
       75.0,
       7500.0
     ]
   },
   "request": {
-    "orbit_type": "LISSAJOUS",
+    "orbit_type": "lissajous",
     "libration_point": 1,
     "max_amplitude_km": null,
     "min_amplitude_km": null,

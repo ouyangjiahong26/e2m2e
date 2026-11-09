@@ -43,7 +43,8 @@ class CatalogQueryRequest(_ApiModel):
 
     orbit_family: str | None = Field(
         default=None,
-        description="轨道族（dro/halo/nrho/lissajous/dpo/axial/spo/lpo/horseshoe/elfo 等）",
+        description="轨道族（dro/direct_prograde_orbit/nrho/halo/lissajous/axial/"
+        "short_period_orbit/long_period_orbit/horseshoe/elliptical_lunar_frozen_orbit 等）",
     )
     family_id: str | None = Field(
         default=None,
@@ -62,7 +63,8 @@ class CatalogQueryRequest(_ApiModel):
     tags: list[str] | None = Field(default=None, description="按标签筛，命中任一即匹配")
     transfer_type: str | None = Field(
         default=None,
-        description="转移类型等值过滤（HMN/LGA/WSB/low_thrust/PCN；#574 transfer record）",
+        description="转移类型等值过滤（hohmann/lunar_gravity_assist/weak_stability_boundary"
+        "/low_thrust/patched_conic；#574 transfer record）",
     )
     delta_v_min_km_s: float | None = Field(
         default=None, ge=0.0, description="转移总 Δv 区间下界（km/s）"
@@ -146,7 +148,9 @@ class CatalogRecordSummary(_ApiModel):
         description="分类学标签（ADR 0042，多标签规范字符串）；未打标为 None",
     )
     transfer_type: str | None = Field(
-        default=None, description="转移类型（HMN/LGA/WSB/low_thrust/PCN）；非 transfer 记录为 None"
+        default=None,
+        description="转移类型（hohmann/lunar_gravity_assist/weak_stability_boundary"
+        "/low_thrust/patched_conic）；非 transfer 记录为 None",
     )
     delta_v_km_s: float | None = Field(
         default=None, description="转移总 Δv（km/s）；非 transfer 记录为 None"
@@ -262,7 +266,10 @@ class CatalogTerminologyResponse(ResultResponse):
         "low_lunar_orbit、distant_lunar_orbit）"
     )
     orbit_families: list[str] = Field(description="记录侧 orbit_family 闭值集（族名清单）")
-    transfer_types: list[str] = Field(description="转移类型闭值集（HMN/LGA/WSB/low_thrust/PCN）")
+    transfer_types: list[str] = Field(
+        description="转移类型闭值集：hohmann/lunar_gravity_assist"
+        "/weak_stability_boundary/low_thrust/patched_conic"
+    )
 
 
 class CatalogExportRequest(CatalogQueryRequest):
@@ -283,22 +290,24 @@ class CatalogExportResponse(ResultResponse):
 
 
 #: catalog_sweep 各族可作主参数维度的请求字段（条件取值域的单一来源，
-#: ADR 0014 决策 8）：LISSAJOUS 只走二维振幅网格（能量窗口不适用），
+#: ADR 0014 决策 8）：lissajous 只走二维振幅网格（能量窗口不适用），
 #: 其余族一维振幅/近月点维度与能量窗口二选一。
 _SWEEP_GRID_DIMENSIONS: Mapping[str, frozenset[str]] = MappingProxyType(
     {
-        "HALO": frozenset({"max_amplitudes_km", "jacobi_windows"}),
-        "NRHO": frozenset({"perilune_heights_max_km", "jacobi_windows"}),
-        "AXIAL": frozenset({"max_amplitudes_km", "jacobi_windows"}),
-        "LYAPUNOV": frozenset({"max_amplitudes_km", "jacobi_windows"}),
-        "VERTICAL": frozenset({"max_amplitudes_km"}),
-        "LISSAJOUS": frozenset({"amplitude_ins_km", "amplitude_outs_km"}),
-        "SPO": frozenset({"max_amplitudes_km", "jacobi_windows"}),
-        "LPO": frozenset({"max_amplitudes_km", "jacobi_windows"}),
-        "HORSESHOE": frozenset({"max_amplitudes_km", "jacobi_windows"}),
-        "DPO": frozenset({"max_amplitudes_km"}),
+        "halo": frozenset({"max_amplitudes_km", "jacobi_windows"}),
+        "nrho": frozenset({"perilune_heights_max_km", "jacobi_windows"}),
+        "axial": frozenset({"max_amplitudes_km", "jacobi_windows"}),
+        "lyapunov": frozenset({"max_amplitudes_km", "jacobi_windows"}),
+        "vertical": frozenset({"max_amplitudes_km"}),
+        "lissajous": frozenset({"amplitude_ins_km", "amplitude_outs_km"}),
+        "short_period_orbit": frozenset({"max_amplitudes_km", "jacobi_windows"}),
+        "long_period_orbit": frozenset({"max_amplitudes_km", "jacobi_windows"}),
+        "horseshoe": frozenset({"max_amplitudes_km", "jacobi_windows"}),
+        "direct_prograde_orbit": frozenset({"max_amplitudes_km"}),
     }
 )
+
+_SWEEP_TYPE_VALUES_TEXT = "/".join(_SWEEP_GRID_DIMENSIONS)
 
 
 class CatalogSweepRequest(_ApiModel):
@@ -306,52 +315,55 @@ class CatalogSweepRequest(_ApiModel):
 
     扫描网格 = 族 × 平动点 × 主参数维度。主参数维度三选一（同传报错）：
 
-    - 一维主参数：HALO/AXIAL/LYAPUNOV/VERTICAL/SPO/LPO/HORSESHOE/DPO 扫
-      ``max_amplitudes_km``，NRHO 扫 ``perilune_heights_max_km``；DPO 是
-      月心族，不带平动点维度；
+    - 一维主参数：halo、axial、lyapunov、vertical、short_period_orbit、
+      long_period_orbit、horseshoe 与 direct_prograde_orbit 扫
+      ``max_amplitudes_km``，nrho 扫 ``perilune_heights_max_km``；
+      direct_prograde_orbit 是月心族，不带平动点维度；
     - 能量（Jacobi）窗口：``jacobi_windows``——同一（族、平动点）只走
       一次延拓 trace（族延拓范围取各族默认），各窗口成员分别成记录，
       记录 jacobi 包络落在窗口内；窗口零成员时该点无记录、结局可查；
-    - LISSAJOUS 二维振幅网格：``amplitude_ins_km`` × ``amplitude_outs_km``
-      笛卡尔积逐点采样（相位取请求默认值）；能量窗口不适用于 LISSAJOUS
-      （其族生成是参数采样而非延拓 trace）、DPO（月心族无平动点）与
-      VERTICAL（族生成未提供窗口筛选入口）。
+    - lissajous 二维振幅网格：``amplitude_ins_km`` × ``amplitude_outs_km``
+      笛卡尔积逐点采样（相位取请求默认值）；能量窗口不适用于 lissajous
+      （其族生成是参数采样而非延拓 trace）、direct_prograde_orbit
+      （月心族无平动点）与 vertical（族生成未提供窗口筛选入口）。
 
     部分参数点失败时已产出的记录保留（ADR 0020 软失败语义）。
     """
 
     orbit_types: list[str] = Field(
         min_length=1,
-        description="族集合：HALO/NRHO/AXIAL/LYAPUNOV/VERTICAL/LISSAJOUS/SPO/LPO/HORSESHOE/DPO",
+        description=f"族集合：{_SWEEP_TYPE_VALUES_TEXT}",
     )
     libration_points: list[int] | None = Field(
         default=None,
-        description="平动点集合；缺省按各族默认（共线 L2、三角 L4）；DPO 不绑定平动点，不得给出",
+        description="平动点集合；缺省按各族默认（共线 L2、三角 L4）；"
+        "direct_prograde_orbit 不绑定平动点，不得给出",
     )
     max_amplitudes_km: list[float] | None = Field(
         default=None,
-        description="族振幅上限网格（km）；HALO/AXIAL/VERTICAL 带符号区分北/南（上/下）族；"
-        "LYAPUNOV 为正值（一个周期内 max|y|）；"
-        "SPO/LPO/HORSESHOE/DPO/LYAPUNOV 的下限取各族默认",
+        description="族振幅上限网格（km）；halo/axial/vertical 带符号区分北/南（上/下）族；"
+        "lyapunov 为正值（一个周期内 max|y|）；"
+        "short_period_orbit、long_period_orbit、horseshoe、direct_prograde_orbit"
+        "与 lyapunov 的下限取各族默认",
     )
     perilune_heights_max_km: list[float] | None = Field(
-        default=None, description="近月点高度上限网格（km），仅 NRHO 用"
+        default=None, description="近月点高度上限网格（km），仅 nrho 用"
     )
     jacobi_windows: list[list[float]] | None = Field(
         default=None,
         min_length=1,
         description="能量（Jacobi）窗口网格 [[min, max], ...]，边界包含；"
-        "与 max_amplitudes_km/perilune_heights_max_km 互斥；LISSAJOUS 不适用",
+        "与 max_amplitudes_km/perilune_heights_max_km 互斥；lissajous 不适用",
     )
     amplitude_ins_km: list[float] | None = Field(
         default=None,
         min_length=1,
-        description="LISSAJOUS 面内振幅网格（km）；须与 amplitude_outs_km 同给，与其他网格维度互斥",
+        description="lissajous 面内振幅网格（km）；须与 amplitude_outs_km 同给，与其他网格维度互斥",
     )
     amplitude_outs_km: list[float] | None = Field(
         default=None,
         min_length=1,
-        description="LISSAJOUS 面外振幅网格（km）；须与 amplitude_ins_km 同给",
+        description="lissajous 面外振幅网格（km）；须与 amplitude_ins_km 同给",
     )
     n_orbits: int = Field(default=20, ge=1, description="每点族成员数量上限")
 
@@ -360,14 +372,14 @@ class CatalogSweepRequest(_ApiModel):
         """返回该族可作为扫描主参数维度的请求字段（条件取值域公开）。
 
         GUI/CLI/MCP 不得解析错误文本或维护本地副本（ADR 0014 决策 8）；
-        Facade 的网格展开与校验共用本接口。LISSAJOUS 的两个振幅字段是
+        Facade 的网格展开与校验共用本接口。lissajous 的两个振幅字段是
         同一维度（须同给）；其余族的 ``jacobi_windows`` 与一维振幅字段
         互斥，由请求级校验器拒绝同传。
         """
         if not isinstance(orbit_type, str):
             raise ValueError(f"orbit_type 必须为字符串，当前 {orbit_type!r}")
         try:
-            return tuple(sorted(_SWEEP_GRID_DIMENSIONS[orbit_type.upper()]))
+            return tuple(sorted(_SWEEP_GRID_DIMENSIONS[orbit_type]))
         except KeyError as exc:
             raise ValueError(f"不支持的 orbit_type: {orbit_type!r}") from exc
 
@@ -391,7 +403,7 @@ class CatalogSweepRequest(_ApiModel):
             raise ValueError(f"扫描主参数维度互斥：{' 与 '.join(given)} 同传；一次调用只选一个维度")
         if (self.amplitude_ins_km is None) != (self.amplitude_outs_km is None):
             raise ValueError(
-                "LISSAJOUS 二维振幅网格须同时给出 amplitude_ins_km 与 amplitude_outs_km"
+                "lissajous 二维振幅网格须同时给出 amplitude_ins_km 与 amplitude_outs_km"
             )
         for window in self.jacobi_windows or ():
             valid_length = len(window) == 2
@@ -407,7 +419,9 @@ class CatalogSweepPointOutcome(_ApiModel):
     """扫描单参数点的结局：成功（含软失败）保留 family_id，硬失败保留原因。"""
 
     orbit_type: str
-    libration_point: int | None = Field(description="平动点编号 1–5；月心族 DPO 为空")
+    libration_point: int | None = Field(
+        description="平动点编号 1–5；月心族 direct_prograde_orbit 为空"
+    )
     parameter_km: float | None = Field(
         default=None,
         description="网格点主参数值（振幅或近月点高度上限，km）；能量窗口与二维振幅点为 None",
@@ -416,7 +430,7 @@ class CatalogSweepPointOutcome(_ApiModel):
         default=None, description="能量窗口点的 [min, max] Jacobi 窗口"
     )
     amplitudes_km: list[float] | None = Field(
-        default=None, description="LISSAJOUS 二维网格点的 [面内, 面外] 振幅（km）"
+        default=None, description="lissajous 二维网格点的 [面内, 面外] 振幅（km）"
     )
     status: ConvergenceState
     cause: FailureCause

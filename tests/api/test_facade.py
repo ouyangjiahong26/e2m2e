@@ -40,9 +40,9 @@ class TestFacadeValidation:
     @pytest.mark.parametrize(
         "call",
         [
-            lambda facade: facade.design_orbit(orbit_type="DRO", duration=0.0),
+            lambda facade: facade.design_orbit(orbit_type="dro", duration=0.0),
             lambda facade: facade.control_orbit(control_mode=9),
-            lambda facade: facade.transfer_design(transfer_type="HMN"),
+            lambda facade: facade.transfer_design(transfer_type="hohmann"),
             lambda facade: facade.orbit_propagation(),
             lambda facade: facade.spacetime_transform(),
             lambda facade: facade.catalog.orbit_family_generation(),
@@ -52,16 +52,26 @@ class TestFacadeValidation:
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
             call(Facade())
 
+    def test_legacy_uppercase_values_are_invalid_params(self):
+        """ADR 0070：旧大写 orbit_type 与 transfer_type 不再解析，按参数错误拒绝。"""
+        facade = Facade()
+        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
+            facade.design_orbit(orbit_type="DRO")
+        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
+            facade.catalog.orbit_family_generation(orbit_type="HALO")
+        with pytest.raises(OrbitError, match=r"(?s)INVALID_PARAMS.*不支持的 transfer_type"):
+            facade.transfer_design(transfer_type="HMN", tli_epoch="2024-01-01T00:00:00")
+
     def test_design_domain_upper_bounds_report_new_limits(self):
         """#643：NRHO 近月高 40000 / HALO 振幅 ±77000 是设计侧新上限。"""
         facade = Facade()
         with pytest.raises(OrbitError, match=r"(?s)INVALID_PARAMS.*77000"):
-            facade.design_orbit(orbit_type="HALO", collinear_point=2, amplitude=77500.0)
+            facade.design_orbit(orbit_type="halo", collinear_point=2, amplitude=77500.0)
         with pytest.raises(OrbitError, match=r"(?s)INVALID_PARAMS.*26908"):
-            facade.design_orbit(orbit_type="HALO", collinear_point=1, amplitude=30000.0)
+            facade.design_orbit(orbit_type="halo", collinear_point=1, amplitude=30000.0)
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
             facade.design_orbit(
-                orbit_type="NRHO",
+                orbit_type="nrho",
                 collinear_point=2,
                 north_south=1,
                 perilune_height=40000.1,
@@ -70,7 +80,7 @@ class TestFacadeValidation:
     def test_earth_orbit_combination_mismatch_is_invalid_params(self):
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
             Facade().design_orbit(
-                orbit_type="LOW_EARTH_ORBIT",
+                orbit_type="low_earth_orbit",
                 semi_major_axis=8378.137,
                 eccentricity=0.01,
             )
@@ -80,7 +90,9 @@ class TestFacadeValidation:
     def test_dpo_duration_over_rev_budget_is_translated_to_invalid_params(self):
         """#841：DPO 超过两圈的时长在族行走后被拒绝，错误带单圈周期与上限。"""
         with pytest.raises(OrbitError, match=r"(?s)INVALID_PARAMS.*最多覆盖 2 圈"):
-            Facade().design_orbit(orbit_type="DPO", amplitude=20000.0, duration=31557600.0)
+            Facade().design_orbit(
+                orbit_type="direct_prograde_orbit", amplitude=20000.0, duration=31557600.0
+            )
 
 
 class TestFacadeDelegation:
@@ -103,25 +115,25 @@ class TestFacadeDelegation:
 
         monkeypatch.setattr("e2m2e.algorithm.design.design_orbit", fail_design)
         with pytest.raises(OrbitError) as exc_info:
-            Facade().design_orbit(orbit_type="DRO")
+            Facade().design_orbit(orbit_type="dro")
         assert exc_info.value.status is ConvergenceState.MAX_ITERATIONS
         assert exc_info.value.cause is FailureCause.MAX_ITERATIONS_REACHED
 
-    def test_design_ro_dispatch_and_taxonomy_labels(self, monkeypatch):
+    def test_design_resonant_orbit_dispatch_and_taxonomy_labels(self, monkeypatch):
         """RO：校验层放行并把共振比传给算法层；响应对参考轨道实测打标（#627）。"""
         import e2m2e.algorithm.design as design_module
         from e2m2e.algorithm.design.design_orbit import OrbitDesignResult
-        from e2m2e.algorithm.family import design_ro
+        from e2m2e.algorithm.family import design_resonant_orbit
         from e2m2e.data.types.trajectory import EphemerisTable
 
-        ro_orbit = design_ro(3, 1)
+        ro_orbit = design_resonant_orbit(3, 1)
         captured: dict[str, Any] = {}
 
         def fake_design(request, **kwargs):
             captured["request"] = request
             n = 1
             return OrbitDesignResult(
-                orbit_type="RO",
+                orbit_type="resonant_orbit",
                 epoch_utc="2024-01-01T00:00:00",
                 duration_day=1.0,
                 output_step_sec=3600.0,
@@ -145,7 +157,7 @@ class TestFacadeDelegation:
             )
 
         monkeypatch.setattr(design_module, "design_orbit", fake_design)
-        response = Facade().design_orbit(orbit_type="RO")
+        response = Facade().design_orbit(orbit_type="resonant_orbit")
 
         request = captured["request"]
         assert (request.resonance_p, request.resonance_q) == (3, 1)
@@ -247,7 +259,7 @@ class TestFacadeCallChains:
 
     def test_hmn_returns_converged_response(self):
         response = Facade().transfer_design(
-            transfer_type="HMN",
+            transfer_type="hohmann",
             tli_epoch="2025-06-21T11:00:00",
             target_orbit_radius_km=42164.0,
         )
@@ -266,8 +278,8 @@ class TestFacadeCallChains:
         assert len(response.trajectory_gcrs_km) == len(response.trajectory)
         assert len(response.trajectory_gcrs_km[0]) == 6
 
-    def test_unknown_transfer_type_is_not_implemented_error(self):
-        with pytest.raises(OrbitError, match="NOT_IMPLEMENTED"):
+    def test_unknown_transfer_type_is_invalid_params(self):
+        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
             Facade().transfer_design(
                 transfer_type="UNKNOWN_TYPE",
                 tli_epoch="2025-06-21T11:00:00",
@@ -312,7 +324,7 @@ class TestFacadeCallChains:
 
     def test_halo_family_delegates_to_algorithm(self):
         family = Facade().catalog.orbit_family_generation(
-            orbit_type="HALO", libration_point=1, max_amplitude_km=3000.0, n_orbits=2
+            orbit_type="halo", libration_point=1, max_amplitude_km=3000.0, n_orbits=2
         )
         assert family.family_type == "halo"
         assert family.status is ConvergenceState.CONVERGED
@@ -322,7 +334,7 @@ class TestFacadeCallChains:
 
     def test_lyapunov_family_delegates_to_algorithm(self):
         response = Facade().catalog.orbit_family_generation(
-            orbit_type="LYAPUNOV",
+            orbit_type="lyapunov",
             libration_point=1,
             min_amplitude_km=12000.0,
             max_amplitude_km=20000.0,
@@ -358,19 +370,19 @@ class TestFacadeCallChains:
         ("orbit_type", "entry_name", "params", "expected_args"),
         [
             (
-                "NRHO",
+                "nrho",
                 "design_nrho_family",
                 {"libration_point": 1, "north_south": 1, "perilune_height_max_km": 30000.0},
                 (1, 1, 30000.0),
             ),
             (
-                "AXIAL",
+                "axial",
                 "design_axial_family",
                 {"libration_point": 1, "max_amplitude_km": -5000.0},
                 (1, -5000.0),
             ),
             (
-                "LYAPUNOV",
+                "lyapunov",
                 "design_lyapunov_family",
                 {
                     "libration_point": 1,
@@ -380,13 +392,13 @@ class TestFacadeCallChains:
                 (1, 5000.0, 20000.0),
             ),
             (
-                "VERTICAL",
+                "vertical",
                 "design_vertical_family",
                 {"libration_point": 2, "max_amplitude_km": 8000.0},
                 (2, 8000.0),
             ),
             (
-                "LISSAJOUS",
+                "lissajous",
                 "design_lissajous_family",
                 {
                     "libration_point": 3,
@@ -398,38 +410,38 @@ class TestFacadeCallChains:
                 (3, 8000.0, 9000.0, 0.1, 0.6),
             ),
             (
-                "SPO",
-                "design_spo_family",
+                "short_period_orbit",
+                "design_short_period_orbit_family",
                 {"libration_point": 4, "min_amplitude_km": 5000.0, "max_amplitude_km": 20000.0},
                 (4, 5000.0, 20000.0),
             ),
             (
-                "LPO",
-                "design_lpo_family",
+                "long_period_orbit",
+                "design_long_period_orbit_family",
                 {"libration_point": 5, "min_amplitude_km": 5000.0, "max_amplitude_km": 30000.0},
                 (5, 5000.0, 30000.0),
             ),
             (
-                "HORSESHOE",
+                "horseshoe",
                 "design_horseshoe_family",
                 {"libration_point": 4, "min_amplitude_km": 50000.0, "max_amplitude_km": 100000.0},
                 (4, 50000.0, 100000.0),
             ),
             (
-                "DRO",
+                "dro",
                 "design_dro_family",
                 {"min_amplitude_km": 5000.0, "max_amplitude_km": 20000.0},
                 (5000.0, 20000.0),
             ),
             (
-                "DPO",
-                "design_dpo_family",
+                "direct_prograde_orbit",
+                "design_direct_prograde_orbit_family",
                 {"min_amplitude_km": 15000.0, "max_amplitude_km": 22000.0},
                 (15000.0, 22000.0),
             ),
             (
-                "RO",
-                "design_ro_family",
+                "resonant_orbit",
+                "design_resonant_orbit_family",
                 {
                     "resonance_p": 2,
                     "resonance_q": 1,
@@ -440,13 +452,13 @@ class TestFacadeCallChains:
                 (2, 1, 235000.0, 250000.0),
             ),
             (
-                "FIGURE_EIGHT",
+                "figure_eight",
                 "design_figure_eight_family",
                 {"north_south": 1, "min_x0_km": 389000.0, "max_x0_km": 392000.0},
                 (2, 1, 389000.0, 392000.0),
             ),
             (
-                "RING",
+                "ring",
                 "design_ring_family",
                 {"north_south": 2, "min_x0_km": 427000.0, "max_x0_km": 430000.0},
                 (2, 2, 427000.0, 430000.0),
@@ -478,22 +490,22 @@ class TestFacadeCallChains:
         )
 
         expected_kwargs = {"n_orbits": 2}
-        if orbit_type == "NRHO":
+        if orbit_type == "nrho":
             expected_kwargs["continuation_direction"] = "toward-moon"
-        elif orbit_type in ("AXIAL", "LYAPUNOV", "VERTICAL"):
+        elif orbit_type in ("axial", "lyapunov", "vertical"):
             expected_kwargs["continuation_direction"] = "increase-amplitude"
-        elif orbit_type == "LISSAJOUS":
+        elif orbit_type == "lissajous":
             expected_kwargs["sampling_mode"] = "linear-amplitudes"
-        elif orbit_type in ("SPO", "LPO", "HORSESHOE"):
+        elif orbit_type in ("short_period_orbit", "long_period_orbit", "horseshoe"):
             expected_kwargs.update(
                 continuation_direction="decrease-x0",
-                match_tolerance_km=50.0 if orbit_type == "HORSESHOE" else 20.0,
+                match_tolerance_km=50.0 if orbit_type == "horseshoe" else 20.0,
             )
-        elif orbit_type == "DPO":
+        elif orbit_type == "direct_prograde_orbit":
             expected_kwargs["continuation_direction"] = "decrease-x0"
-        elif orbit_type in ("FIGURE_EIGHT", "RING"):
+        elif orbit_type in ("figure_eight", "ring"):
             expected_kwargs["continuation_direction"] = "increase-x0"
-        elif orbit_type == "RO":
+        elif orbit_type == "resonant_orbit":
             expected_kwargs["direction"] = params.get("resonance_direction", "prograde")
         assert isinstance(result, OrbitFamily)
         assert result.family_type == sentinel.family_type
@@ -504,7 +516,7 @@ class TestFacadeCallChains:
     def test_soft_failure_preserves_partial_family_and_status(self, monkeypatch):
         import e2m2e.algorithm.family as family_module
 
-        partial = OrbitFamily(family_type="spo")
+        partial = OrbitFamily(family_type="short_period_orbit")
         soft_failure = FamilyGenerationResult(
             status=ConvergenceState.STAGNATED,
             cause=FailureCause.STAGNATION_DETECTED,
@@ -514,11 +526,11 @@ class TestFacadeCallChains:
             generated_members=0,
         )
         monkeypatch.setattr(
-            family_module, "design_spo_family", lambda *args, **kwargs: soft_failure
+            family_module, "design_short_period_orbit_family", lambda *args, **kwargs: soft_failure
         )
 
         result = Facade().catalog.orbit_family_generation(
-            orbit_type="SPO",
+            orbit_type="short_period_orbit",
             libration_point=4,
             min_amplitude_km=5000.0,
             max_amplitude_km=20000.0,
@@ -535,9 +547,9 @@ class TestFacadeCallChains:
         "params",
         [
             {"orbit_type": "NOPE"},
-            {"orbit_type": "HALO", "libration_point": 4},
-            {"orbit_type": "RING", "libration_point": 1},
-            {"orbit_type": "FIGURE_EIGHT", "min_x0_km": 450000.0, "max_x0_km": 452000.0},
+            {"orbit_type": "halo", "libration_point": 4},
+            {"orbit_type": "ring", "libration_point": 1},
+            {"orbit_type": "figure_eight", "min_x0_km": 450000.0, "max_x0_km": 452000.0},
         ],
     )
     def test_invalid_family_input_is_translated_to_orbit_error(self, params):
@@ -546,7 +558,7 @@ class TestFacadeCallChains:
 
     def test_invalid_family_libration_point_type_is_translated_to_orbit_error(self):
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.orbit_family_generation(orbit_type="HALO", libration_point="bad")
+            Facade().catalog.orbit_family_generation(orbit_type="halo", libration_point="bad")
 
 
 class TestFacadeToolInventory:
@@ -702,7 +714,7 @@ class TestFacadeTransferTopN:
     def test_non_positive_top_n_is_invalid_params(self, bad_top_n):
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
             Facade().transfer_design(
-                transfer_type="HMN",
+                transfer_type="hohmann",
                 tli_epoch="2025-06-21T11:00:00",
                 target_orbit_radius_km=42164.0,
                 top_n=bad_top_n,

@@ -8,8 +8,8 @@
 from ...solver.differential_correction import CorrectionConfig
 from .fixed_vz0 import axial_fixed_vz0, vertical_fixed_vz0
 from .halo import halo_fixed_x0, halo_fixed_z0
-from .lpo import lpo_fixed_x0
-from .spo import spo_fixed_x0
+from .lpo import long_period_orbit_fixed_x0
+from .spo import short_period_orbit_fixed_x0
 from .symmetric_2d import (
     symmetric_2d_fixed_t,
     symmetric_2d_fixed_x0,
@@ -25,8 +25,8 @@ __all__ = [
     "axial_fixed_vz0",
     "vertical_fixed_vz0",
     "CorrectionConfig",
-    "lpo_fixed_x0",
-    "spo_fixed_x0",
+    "long_period_orbit_fixed_x0",
+    "short_period_orbit_fixed_x0",
     "symmetric_2d_fixed_x0",
     "symmetric_2d_fixed_t",
     "symmetric_2d_fixed_y0",

@@ -26,7 +26,7 @@ from e2m2e.algorithm.family.halo_initial_guess import compute_halo_initial_guess
 from e2m2e.algorithm.family.spo_initial_guess import compute_spo_initial_guess
 from e2m2e.algorithm.family.strategies import (
     halo_fixed_z0,
-    spo_fixed_x0,
+    short_period_orbit_fixed_x0,
     symmetric_2d_fixed_t,
     symmetric_2d_fixed_x0,
 )
@@ -48,15 +48,16 @@ def make_design_request(orbit_type: str, **overrides) -> SimpleNamespace:
     的字段集与公共默认值：字段或默认值语义变动时，本目录的集成测试会
     立即暴露。形状参数默认 None，由调用方按场景显式给定。
 
-    ``correction_method`` 默认镜像请求校验层的族级分派（HALO/NRHO/DPO/LYAPUNOV →
-    segmented，其余 → two_level）：算法入口要求请求已按族规范化，未规范
-    化的不稳定族请求会被入口防御检查拒绝（test_correction_method_contract）。
+    ``correction_method`` 默认镜像请求校验层的族级分派（halo/nrho/
+    direct_prograde_orbit/lyapunov 与顺行低月轨 → segmented，其余 →
+    two_level）：算法入口要求请求已按族规范化，未规范化的不稳定族请求
+    会被入口防御检查拒绝（test_correction_method_contract）。
     """
-    selection = orbit_type.upper()
+    selection = orbit_type
     direction = overrides.get("direction")
-    if direction is None and selection == "LOW_LUNAR_ORBIT":
+    if direction is None and selection == "low_lunar_orbit":
         direction = "prograde"
-    if selection == "LOW_LUNAR_ORBIT":
+    if selection == "low_lunar_orbit":
         correction_method = "segmented" if direction == "prograde" else "two_level"
     else:
         correction_method = (
@@ -241,7 +242,7 @@ def _corrected_triangular_l4_cached(earth_moon_dynamics: CR3BP_Dynamics) -> Orbi
     )
     seed = _seed_orbit(dynamics, state, period)
     corrector = DifferentialCorrection(dynamics)
-    corrector.configure(spo_fixed_x0(float(state[0]), seeds.SPO_SEED_POINT))
+    corrector.configure(short_period_orbit_fixed_x0(float(state[0]), seeds.SPO_SEED_POINT))
     result = corrector.iterate_full_period_correction(seed, verbose=False)
     orbit = result.orbit
     assert orbit is not None, "SPO L4 修正未收敛"
@@ -251,7 +252,7 @@ def _corrected_triangular_l4_cached(earth_moon_dynamics: CR3BP_Dynamics) -> Orbi
 @pytest.fixture(scope="session")
 def _corrected_ro_31_cached(earth_moon_dynamics: CR3BP_Dynamics) -> Orbit:
     """RO 3:1 比值的 w=1 近圆支代表解（固定半周期对称修正的机制样本；
-    design_ro 的 3:1 锚定 resonant.csv 31 族的 w=2 偏心支）。"""
+    design_resonant_orbit 的 3:1 锚定 resonant.csv 31 族的 w=2 偏心支）。"""
     dynamics = earth_moon_dynamics
     mu = float(dynamics.system.mu)
     a = ((1.0 - mu) * (1.0 / 3.0) ** 2) ** (1.0 / 3.0)

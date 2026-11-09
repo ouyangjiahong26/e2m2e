@@ -10,7 +10,13 @@ from __future__ import annotations
 
 import pytest
 
-from e2m2e.algorithm.family import design_axial, design_dpo, design_lyapunov, design_nrho, registry
+from e2m2e.algorithm.family import (
+    design_axial,
+    design_direct_prograde_orbit,
+    design_lyapunov,
+    design_nrho,
+    registry,
+)
 
 pytestmark = pytest.mark.orchestration
 
@@ -18,22 +24,22 @@ pytestmark = pytest.mark.orchestration
 #: 直绑 design_* 的条目（registry[key] is func）；RO 走 lambda 适配请求
 #: 参数形状（resonance_p/q + direction + amplitude），列下方 _LAMBDA_KEYS。
 _DIRECT_CASES = [
-    ("AXIAL", design_axial),
-    ("DPO", design_dpo),
-    ("LYAPUNOV", design_lyapunov),
-    ("NRHO", design_nrho),
+    ("axial", design_axial),
+    ("direct_prograde_orbit", design_direct_prograde_orbit),
+    ("lyapunov", design_lyapunov),
+    ("nrho", design_nrho),
 ]
 
 #: 绑定平动点的 lambda 包装条目（只验存在与可调用；各族
 #: 端到端行为验证不在 pytest 展开，见文件 docstring）
 _LAMBDA_KEYS = [
-    "RO",
-    "L4_SPO",
-    "L5_SPO",
-    "L4_LPO",
-    "L5_LPO",
-    "L4_HORSESHOE",
-    "L5_HORSESHOE",
+    "resonant_orbit",
+    "l4_short_period_orbit",
+    "l5_short_period_orbit",
+    "l4_long_period_orbit",
+    "l5_long_period_orbit",
+    "l4_horseshoe",
+    "l5_horseshoe",
 ]
 
 

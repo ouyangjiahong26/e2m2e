@@ -85,6 +85,11 @@ class TestEnums:
     def test_orbit_family_type(self):
         assert OrbitFamilyType.DRO.value == "dro"
         assert OrbitFamilyType.NRHO.value == "nrho"
+        assert OrbitFamilyType.DIRECT_PROGRADE_ORBIT.value == "direct_prograde_orbit"
+        assert OrbitFamilyType.SHORT_PERIOD_ORBIT.value == "short_period_orbit"
+        assert OrbitFamilyType.LONG_PERIOD_ORBIT.value == "long_period_orbit"
+        assert OrbitFamilyType.RESONANT_ORBIT.value == "resonant_orbit"
+        assert not hasattr(OrbitFamilyType, "LYO")
 
 
 class TestForceConfigSchema:

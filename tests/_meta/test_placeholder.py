@@ -18,7 +18,7 @@ def test_design_orbit_implemented():
     from e2m2e.api.models import DesignOrbitRequest
 
     with pytest.raises(ValueError):
-        DesignOrbitRequest(orbit_type="DRO", duration=0.0)
+        DesignOrbitRequest(orbit_type="dro", duration=0.0)
 
 
 def test_control_orbit_implemented():
@@ -44,11 +44,11 @@ def test_momentum_management_implemented():
 
 
 def test_transfer_orbit_implemented():
-    """transfer_orbit 已实现：HMN 缺参校验先于占位抛错。"""
+    """transfer_orbit 已实现：hohmann 缺参校验先于占位抛错。"""
     from e2m2e.algorithm.transfer import transfer_orbit
 
-    with pytest.raises(ValueError, match="HMN 转移需要 tli_params"):
-        transfer_orbit("HMN")
+    with pytest.raises(ValueError, match="hohmann 转移需要 tli_params"):
+        transfer_orbit("hohmann")
 
 
 def test_propagate_orbit_implemented():
@@ -102,11 +102,11 @@ def test_facade_placeholder():
     from e2m2e.api.models import OrbitError
 
     with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-        facade.design_orbit(orbit_type="DRO", duration=0.0)
+        facade.design_orbit(orbit_type="dro", duration=0.0)
     with pytest.raises(OrbitError, match="INVALID_PARAMS"):
         facade.control_orbit(control_mode=9)
     with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-        facade.transfer_design(transfer_type="HMN")
+        facade.transfer_design(transfer_type="hohmann")
     with pytest.raises(OrbitError, match="INVALID_PARAMS"):
         facade.orbit_propagation()
     with pytest.raises(OrbitError, match="INVALID_PARAMS"):

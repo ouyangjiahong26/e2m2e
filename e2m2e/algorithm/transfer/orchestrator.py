@@ -1,6 +1,7 @@
 """转移轨道编排器：``transfer_orbit`` 及各转移类型的编排实现。
 
-接收 transfer_type（HMN/LGA/WSB/low_thrust/PCN），按类型组合底层数学
+接收 transfer_type（hohmann/lunar_gravity_assist/weak_stability_boundary/
+low_thrust/patched_conic），按类型组合底层数学
 模块（hohmann/lga/wsb/pcn/lowthrust_*），组装 ADR 0040 轨迹契约与
 结果 dataclass（``contracts.py``）。会合系↔惯性换算（``_synodic_to_gcrs``
 /``_gcrs_to_synodic``）与轨迹拼接助手供各类型编排共用。
@@ -59,7 +60,8 @@ from .wsb import WsbSearchParams, search_wsb_trajectories
 _DEFAULT_TOF_GRID_POINTS: int = 50
 _G0: float = G0_MPS2  # m/s²，标准重力；以 thrust_arcs.G0_MPS2 为准
 
-#: 地月 CR3BP 质量参数 μ = m_moon/(m_earth+m_moon)（LGA/WSB/PCN 共用理想化值）。
+#: 地月 CR3BP 质量参数 μ = m_moon/(m_earth+m_moon)
+#: （月球引力辅助、弱稳定边界与圆锥曲线拼接共用理想化值）。
 _MU_EM: float = 1.21506683e-2
 
 
@@ -106,22 +108,23 @@ def transfer_orbit(
     """端到端转移轨道设计（编排器）。
 
     Args:
-        transfer_type: "HMN"（直接）/ "LGA"（月球引力辅助）/ "WSB"（太阳引力辅助）/
-            "low_thrust"（小推力）/ "PCN"（patched-conic 目标参数化，B-plane /
-            双曲渐近线）。
+        transfer_type: 转移类型闭值。``hohmann``（直接）、
+            ``lunar_gravity_assist``（月球引力辅助）、
+            ``weak_stability_boundary``（弱稳定边界）、``low_thrust``（小推力）、
+            ``patched_conic``（圆锥曲线拼接目标参数化，B-plane / 双曲渐近线）。
         target_ephemeris: 目标轨道星历（FR1 产物）。坐标系契约按转移类型
-            区分：LGA/WSB 要求会合旋转系（synodic）物理单位
+            区分：月球引力辅助与弱稳定边界要求会合旋转系（synodic）物理单位
             （km, km/s）状态，编排器直接无量纲化，不做惯性系→旋转系转换，
-            惯性星历须先经 ``j2000_to_synodic`` 转换；HMN/low_thrust 按地心
+            惯性星历须先经 ``j2000_to_synodic`` 转换；霍曼与小推力按地心
             惯性系 km/km/s 状态解释（与 construct_departure_state 出发态同系）。
         tli_params: 地球停泊轨道参数（TLI 高度/倾角/航迹角）。
-        tof_range: 飞行时间范围（天）。HMN 作 Lambert 扫描窗口、WSB/PCN 作
-            搜索窗口（PCN 覆盖 ``PcnSearchParams.tof_range_days``）；LGA/
-            low_thrust 不使用。
-        target_orbit_radius_km: 目标轨道半径 (km)，HMN 转移必需。
+        tof_range: 飞行时间范围（天）。霍曼作 Lambert 扫描窗口，弱稳定边界与
+            圆锥曲线拼接作搜索窗口（圆锥曲线拼接覆盖
+            ``PcnSearchParams.tof_range_days``）；月球引力辅助与小推力不使用。
+        target_orbit_radius_km: 目标轨道半径 (km)，霍曼转移必需。
         dynamics: 动力学对象（可选），用于 ephemeris 打靶修正。
-        lga_search_params: LGA 搜索参数（可选）。
-        wsb_search_params: WSB 搜索参数（可选）。
+        lga_search_params: 月球引力辅助搜索参数（可选）。
+        wsb_search_params: 弱稳定边界搜索参数（可选）。
         engine_config: 推进配置（小推力转移必需）。
         initial_mass: 初始质量 kg（小推力转移必需）。
         n_segments: 求解器段数（小推力，默认 10）。
@@ -133,28 +136,27 @@ def transfer_orbit(
         system: 动力学系统（小推力可选，默认纯二体）。
         forces: 非推力力模型列表（小推力可选）。
         progress_callback: 搜索进度回调（#576 Phase 1，可选）。形状
-            ``cb(delta: int)``——当前仅 WSB 后端消费：每完成一个
+            ``cb(delta: int)``——当前仅弱稳定边界后端消费：每完成一个
             ``(sun_phase, tof)`` 网格任务发一次 delta；其余后端无搜索
             进度通道，传值被忽略。
         top_n: top-N 可行解契约（#583，ADR 0040 增补，可选）。None
             （默认）行为与单解契约逐字段一致，结果不带候选；传正整数
             N 时收敛结果携带至多 N 个可行候选（按上报 Δv 升序，选中解
             标记），推荐值 ``DEFAULT_TOP_N``。搜索零结果时不携带候选。
-        bplane_target: PCN 到达模式目标（月心 B-plane，#635，可选；与
+        bplane_target: 圆锥曲线拼接到达模式目标（月心 B-plane，#635，可选；与
             ``departure_asymptote`` 二选一）。
-        departure_asymptote: PCN 出发模式渐近线（地球出发双曲，#635，可选；
+        departure_asymptote: 圆锥曲线拼接出发模式渐近线（地球出发双曲，#635，可选；
             与 ``bplane_target`` 二选一）。
 
     Returns:
         TransferDesignResult: 转移轨道设计结果。
 
     Raises:
-        NotImplementedError: 编排器实现未完成（未知的 transfer_type）。
-        ValueError: 转移类型缺少必要参数，或 top_n 非正。
+        ValueError: transfer_type 不在闭值集内、缺少必要参数，或 top_n 非正。
     """
     if top_n is not None and top_n < 1:
         raise ValueError(f"top_n 须为正整数，收到 {top_n}")
-    if transfer_type == "HMN":
+    if transfer_type == "hohmann":
         return _transfer_orbit_hmn(
             tli_params,
             target_orbit_radius_km,
@@ -163,7 +165,7 @@ def transfer_orbit(
             target_ephemeris=target_ephemeris,
             top_n=top_n,
         )
-    if transfer_type == "LGA":
+    if transfer_type == "lunar_gravity_assist":
         return _transfer_orbit_lga(
             tli_params=tli_params,
             target_ephemeris=target_ephemeris,
@@ -171,7 +173,7 @@ def transfer_orbit(
             dynamics=dynamics,
             top_n=top_n,
         )
-    if transfer_type == "WSB":
+    if transfer_type == "weak_stability_boundary":
         return _transfer_orbit_wsb(
             tli_params=tli_params,
             target_ephemeris=target_ephemeris,
@@ -200,7 +202,7 @@ def transfer_orbit(
             forces=forces,
             top_n=top_n,
         )
-    if transfer_type == "PCN":
+    if transfer_type == "patched_conic":
         return _transfer_orbit_pcn(
             tli_params=tli_params,
             bplane_target=bplane_target,
@@ -208,15 +210,19 @@ def transfer_orbit(
             tof_range=tof_range,
             top_n=top_n,
         )
-    raise NotImplementedError(f"transfer_orbit('{transfer_type}') 实现未完成（能力在规划中）")
+    raise ValueError(
+        f"不支持的 transfer_type: {transfer_type!r}；"
+        "取值须为 hohmann/lunar_gravity_assist/weak_stability_boundary/"
+        "low_thrust/patched_conic（ADR 0070）"
+    )
 
 
 def _extract_target_state(target_ephemeris: Any) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """从 target_ephemeris 提取目标位置和速度。
 
     本函数只做格式提取，不解释坐标系；坐标系契约在调用方：
-    LGA/WSB 要求会合旋转系（synodic）物理单位，惯性星历须先经
-    ``spacetime_transform`` 的 ``j2000_to_synodic`` 转换；HMN/low_thrust
+    月球引力辅助与弱稳定边界要求会合旋转系（synodic）物理单位，惯性星历须先经
+    ``spacetime_transform`` 的 ``j2000_to_synodic`` 转换；霍曼与小推力
     按地心惯性系 km/km/s 状态解释。
 
     支持三种输入格式：
@@ -256,7 +262,7 @@ def _propagate_synodic_leg(
 ) -> tuple[np.ndarray, np.ndarray]:
     """会合系无量纲传播一段弧 → 物理单位 + 秒（ADR 0040 轨迹契约）。
 
-    LGA/WSB 拼接轨迹的出发段采样：``dynamics.propagate`` 在无量纲会合
+    月球引力辅助与弱稳定边界拼接轨迹的出发段采样：``dynamics.propagate`` 在无量纲会合
     系积分，输出经特征量换算（位置 ×DU、速度 ×VU、时间 ×TU），时刻
     从 0 起算。
 
@@ -303,10 +309,10 @@ def _join_transfer_legs(
 def _synodic_to_gcrs(states_syn: np.ndarray, times_sec: np.ndarray, system: Any) -> np.ndarray:
     """会合系质心物理 km → 地心惯性（GCRS 约定）km（#584，ADR 0040 增补）。
 
-    LGA/WSB 惯性段的换算内核：位置先平移 +[μ·DU, 0, 0]（地月质心 →
+    月球引力辅助与弱稳定边界惯性段的换算内核：位置先平移 +[μ·DU, 0, 0]（地月质心 →
     地心，会合系中地球位于 [−μ, 0, 0]），随后按 θ(t) = ω·t 绕 z 旋回
     惯性（ω = 会合平均角速度；θ₀=0 约定 TLI 时刻地月连线与惯性 x 轴
-    重合）；速度同旋转并加 ω×r 牵连项——真实系间变换，区别于 HMN 显示
+    重合）；速度同旋转并加 ω×r 牵连项——真实系间变换，区别于霍曼显示
     约定（``eci_to_synodic_display``）的无牵连旋转。
 
     Args:
@@ -384,7 +390,7 @@ def _moon_state_gcrs(system: Any, t_sec: float) -> NDArray[np.float64]:
     """月球 GCRS 状态 (6,)（θ₀=0 约定）。
 
     月球在 CR3BP 会合系中固定于 ``[1−μ, 0, 0]·DU``、速度为零；经
-    :func:`_synodic_to_gcrs` 旋回惯性，与 LGA/WSB/PCN 的会合系→惯性换算
+    :func:`_synodic_to_gcrs` 旋回惯性，与月球引力辅助、弱稳定边界、圆锥曲线拼接的会合系→惯性换算
     约定单一来源。
     """
     mu = system.mu
@@ -420,7 +426,7 @@ def _transfer_orbit_pcn(
     tof_range: tuple[float, float] | None = None,
     top_n: int | None = None,
 ) -> TransferDesignResult:
-    """PCN patched-conic 目标参数化转移编排（#635）。
+    """patched_conic patched-conic 目标参数化转移编排（#635）。
 
     流程：
     1. CR3BP 圆型月球几何（θ₀=0 约定）：``_moon_state_gcrs`` 注入 ``solve_pcn``；
@@ -431,12 +437,13 @@ def _transfer_orbit_pcn(
 
     ``target_ephemeris`` 不参与（月球取圆型理想化）；``tof_range``（天）作
     搜索窗口覆盖 ``PcnSearchParams.tof_range_days``；``progress_callback``
-    与 HMN/LGA 一致忽略（无搜索进度通道）。``top_n`` 暂不支持。
+    与 hohmann 和 lunar_gravity_assist 一致忽略（无搜索进度通道）。
+    ``top_n`` 暂不支持。
     """
     if top_n is not None:
-        raise NotImplementedError("PCN 暂不支持 top_n 候选契约")
+        raise NotImplementedError("patched_conic 暂不支持 top_n 候选契约")
     if tli_params is None:
-        raise ValueError("PCN 转移需要 tli_params")
+        raise ValueError("patched_conic 转移需要 tli_params")
     if (bplane_target is None) == (departure_asymptote is None):
         raise ValueError("bplane_target 与 departure_asymptote 必须恰给一个")
 
@@ -464,12 +471,12 @@ def _transfer_orbit_pcn(
     details = _pcn_details(tli_params, sol, mode)
     stages = _pcn_stages(sol, mode)
 
-    # 失败/非收敛：镜像 LGA 零结果契约（无轨迹、无事件、Δv=inf），但回显
+    # 失败/非收敛：镜像月球引力辅助零结果契约（无轨迹、无事件、Δv=inf），但回显
     # 实际使用的渐近线与达成的 B-plane（诊断需要，字段描述承诺“回显实际值”）。
     if sol.status is not ConvergenceState.CONVERGED or sol.bplane is None:
-        warnings.warn(f"PCN 转移未收敛：{sol.message}", stacklevel=2)
+        warnings.warn(f"patched_conic 转移未收敛：{sol.message}", stacklevel=2)
         return TransferDesignResult(
-            transfer_type="PCN",
+            transfer_type="patched_conic",
             delta_v=float("inf"),
             trajectory=None,
             details=details,
@@ -482,7 +489,7 @@ def _transfer_orbit_pcn(
         )
 
     # 轨迹组装（ADR 0040）：地球段地心二体弧 + 月心段月心二体弧。组装失败
-    # （传播未完整覆盖时刻网格）降级为无轨迹结果（镜像 LGA），数值结果仍返回。
+    # （传播未完整覆盖时刻网格）降级为无轨迹结果（镜像月球引力辅助），数值结果仍返回。
     earth_tof = sol.earth_leg_tof_sec
     moon_tof = sol.moon_leg_tof_sec
     trajectory: Any = None
@@ -493,7 +500,7 @@ def _transfer_orbit_pcn(
         enc_state0 = sol.encounter_state_moon
         peri_state0 = sol.perilune_state_moon
         if dep_state0 is None or enc_state0 is None or peri_state0 is None:
-            raise PropagationFailure("PCN 收敛解缺少几何字段")
+            raise PropagationFailure("patched_conic 收敛解缺少几何字段")
         dep_times = np.linspace(0.0, earth_tof, params.n_trajectory_samples)
         dep_states = _propagate_two_body_checked(dep_state0, dep_times, MU_EARTH)
         if moon_tof > 0.0:
@@ -517,7 +524,7 @@ def _transfer_orbit_pcn(
             trajectory_gcrs, trajectory_times = dep_states, dep_times
         trajectory = _gcrs_to_synodic(trajectory_gcrs, trajectory_times, system)
     except (PropagationFailure, ValueError, IndexError):
-        warnings.warn("PCN 轨迹组装传播失败，返回无轨迹结果", stacklevel=2)
+        warnings.warn("patched_conic 轨迹组装传播失败，返回无轨迹结果", stacklevel=2)
         trajectory = trajectory_times = trajectory_gcrs = None
 
     total_tof = earth_tof + max(moon_tof, 0.0)
@@ -531,7 +538,7 @@ def _transfer_orbit_pcn(
         ),
     )
     return TransferDesignResult(
-        transfer_type="PCN",
+        transfer_type="patched_conic",
         delta_v=sol.dv_tli_km_s + sol.dv_loi_km_s,
         trajectory=trajectory,
         trajectory_times=trajectory_times,
@@ -548,7 +555,7 @@ def _transfer_orbit_pcn(
 
 
 def _pcn_details(tli_params: TliParams, sol: PcnSolution, mode: str) -> PcnTransferDetails:
-    """由 PCN 解构造 details（缺失几何以 NaN 占位，catalog 安全）。"""
+    """由圆锥曲线拼接解构造 details（缺失几何以 NaN 占位，catalog 安全）。"""
     bp = sol.bplane
     asym = sol.departure_asymptote
     r_moon = MOON.require_mean_radius_km()
@@ -578,7 +585,7 @@ def _pcn_details(tli_params: TliParams, sol: PcnSolution, mode: str) -> PcnTrans
 
 
 def _pcn_stages(sol: PcnSolution, mode: str) -> tuple[StageRecord, ...]:
-    """PCN 阶段记录。
+    """patched_conic 阶段记录。
 
     到达模式：``grid_search``（渐近线网格初猜）+ ``newton``；出发模式：仅
     ``grid_search``（tof 网格最近月心距离扫描），``newton`` 不适用。阶段结果
@@ -624,7 +631,7 @@ def _transfer_orbit_lga(
     dynamics: Any = None,
     top_n: int | None = None,
 ) -> TransferDesignResult:
-    """LGA 月球引力辅助转移编排。
+    """lunar_gravity_assist 月球引力辅助转移编排。
 
     流程：
     1. TliParams → ECI 出发态
@@ -636,9 +643,9 @@ def _transfer_orbit_lga(
     7. 物理单位换算 + 结果汇总
     """
     if tli_params is None:
-        raise ValueError("LGA 转移需要 tli_params")
+        raise ValueError("lunar_gravity_assist 转移需要 tli_params")
     if target_ephemeris is None:
-        raise ValueError("LGA 转移需要 target_ephemeris")
+        raise ValueError("lunar_gravity_assist 转移需要 target_ephemeris")
 
     from ..dynamics import CR3BP_Dynamics, CR3BP_System
 
@@ -656,7 +663,7 @@ def _transfer_orbit_lga(
     target_phys = np.concatenate([r_target, v_target])
     target_dim = system.physical_to_dimensionless(target_phys)
 
-    # 3. LGA 搜索
+    # 3. 月球引力辅助搜索
     candidates = search_lga_trajectories(
         departure_dim, target_dim, system, cr3bp_dynamics, search_params
     )
@@ -670,7 +677,7 @@ def _transfer_orbit_lga(
     n_feasible = len(candidates)
 
     if not candidates:
-        warnings.warn("LGA 搜索未找到可行候选，返回零结果", stacklevel=2)
+        warnings.warn("lunar_gravity_assist 搜索未找到可行候选，返回零结果", stacklevel=2)
         details = LgaTransferDetails(
             tli_epoch=tli_params.epoch,
             tof_sec=0.0,
@@ -689,7 +696,7 @@ def _transfer_orbit_lga(
             search_params=params,
         )
         return TransferDesignResult(
-            transfer_type="LGA",
+            transfer_type="lunar_gravity_assist",
             delta_v=float("inf"),
             trajectory=None,
             details=details,
@@ -735,7 +742,7 @@ def _transfer_orbit_lga(
                 cr3bp_dynamics, system, refined.departure_state, refined.arrival_time_dim
             )
     except PropagationFailure:
-        warnings.warn("LGA 轨迹组装传播失败，返回无轨迹结果", stacklevel=2)
+        warnings.warn("lunar_gravity_assist 轨迹组装传播失败，返回无轨迹结果", stacklevel=2)
         trajectory, trajectory_times = None, None
 
     # 惯性段（#584，ADR 0040 增补）：会合弧旋回地心惯性，与主几何共享
@@ -829,7 +836,7 @@ def _transfer_orbit_lga(
         top_n_candidates = tuple(entries)
 
     return TransferDesignResult(
-        transfer_type="LGA",
+        transfer_type="lunar_gravity_assist",
         delta_v=refined.total_dv * vu_km_s,
         trajectory=trajectory,
         trajectory_times=trajectory_times,
@@ -868,7 +875,7 @@ def _transfer_orbit_wsb(
     progress_callback: Any = None,
     top_n: int | None = None,
 ) -> TransferDesignResult:
-    """WSB 太阳引力辅助转移编排。
+    """weak_stability_boundary 太阳引力辅助转移编排。
 
     流程：
     1. TliParams → ECI 出发态
@@ -880,9 +887,9 @@ def _transfer_orbit_wsb(
     7. 物理单位换算 + 结果汇总
     """
     if tli_params is None:
-        raise ValueError("WSB 转移需要 tli_params")
+        raise ValueError("weak_stability_boundary 转移需要 tli_params")
     if target_ephemeris is None:
-        raise ValueError("WSB 转移需要 target_ephemeris")
+        raise ValueError("weak_stability_boundary 转移需要 target_ephemeris")
 
     from ..dynamics import BCR4BP_Dynamics, CR3BP_Dynamics, CR3BP_System
     from ..dynamics.bcr4bp_system import BCR4BPSystem
@@ -907,7 +914,7 @@ def _transfer_orbit_wsb(
     target_phys = np.concatenate([r_target, v_target])
     target_dim = bcr4bp_system.physical_to_dimensionless(target_phys)
 
-    # 3. WSB 搜索（并行；每完成一个 (sun_phase, tof) 网格任务回调一次
+    # 3. 弱稳定边界搜索（并行；每完成一个 (sun_phase, tof) 网格任务回调一次
     # delta，#576 Phase 1）
     candidates = search_wsb_trajectories(
         departure_dim,
@@ -922,7 +929,7 @@ def _transfer_orbit_wsb(
     n_feasible = len(candidates)
 
     if not candidates:
-        warnings.warn("WSB 搜索未找到可行候选，返回零结果", stacklevel=2)
+        warnings.warn("weak_stability_boundary 搜索未找到可行候选，返回零结果", stacklevel=2)
         details = WsbTransferDetails(
             tli_epoch=tli_params.epoch,
             tof_sec=0.0,
@@ -940,7 +947,7 @@ def _transfer_orbit_wsb(
             search_params=params,
         )
         return TransferDesignResult(
-            transfer_type="WSB",
+            transfer_type="weak_stability_boundary",
             delta_v=float("inf"),
             trajectory=None,
             details=details,
@@ -968,7 +975,7 @@ def _transfer_orbit_wsb(
     cr3bp_dynamics = CR3BP_Dynamics(cr3bp_system)
     refined, arrival_arc = _refine_wsb_candidate(best, cr3bp_system, cr3bp_dynamics, target_dim)
 
-    # 轨迹组装（ADR 0040）：出发段必须用 BCR4BP 重传播（太阳摄动是 WSB
+    # 轨迹组装（ADR 0040）：出发段必须用 BCR4BP 重传播（太阳摄动是弱稳定边界
     # 本体，sun_phase0 对齐候选；研究级默认容差，只为取轨迹），到达段用
     # CR3BP 精化弧拼接；精化回退时候选整段都是 BCR4BP 搜索解，整段重传播。
     # 两段特征尺度分属 BCR4BP（DU=384405 km）与 CR3BP（DU=384400 km），
@@ -990,7 +997,7 @@ def _transfer_orbit_wsb(
                 dep_dynamics, dep_system, refined.departure_state, refined.arrival_time_dim
             )
     except PropagationFailure:
-        warnings.warn("WSB 轨迹组装传播失败，返回无轨迹结果", stacklevel=2)
+        warnings.warn("weak_stability_boundary 轨迹组装传播失败，返回无轨迹结果", stacklevel=2)
         trajectory, trajectory_times = None, None
 
     # 惯性段（#584）：拼接后的会合弧统一用 CR3BP 特征尺度旋回惯性——
@@ -1044,7 +1051,7 @@ def _transfer_orbit_wsb(
         ManeuverEvent(kind="arrival", t_sec=refined.tof_sec, dv_km_s=dv_arrival_km_s),
     )
 
-    # top-N 候选（#583，ADR 0040 增补）：与 LGA 同契约——选中解 = 顶层
+    # top-N 候选（#583，ADR 0040 增补）：与月球引力辅助同契约——选中解 = 顶层
     # 精化结果；其余候选 = 网格解原样（Δv 为 BCR4BP 网格估计，#566 口径），
     # 快照为候选 sun_phase0 下的 BCR4BP 自由飞行弧（组装失败降级无轨迹）。
     # 发射按上报 Δv 升序，选中靠标记不靠位置。
@@ -1094,7 +1101,7 @@ def _transfer_orbit_wsb(
         top_n_candidates = tuple(entries)
 
     return TransferDesignResult(
-        transfer_type="WSB",
+        transfer_type="weak_stability_boundary",
         delta_v=dv_departure_km_s + dv_arrival_km_s,
         trajectory=trajectory,
         trajectory_times=trajectory_times,
@@ -1324,7 +1331,7 @@ def _transfer_orbit_hmn(
     target_ephemeris: Any = None,
     top_n: int | None = None,
 ) -> TransferDesignResult:
-    """HMN 霍曼转移编排：解析解 + 出发状态构造。
+    """hohmann 霍曼转移编排：解析解 + 出发状态构造。
 
     当 ``tof_range`` 提供时，用 Lambert 批量扫描最优 tof；
     否则用霍曼公式计算固定 tof。
@@ -1333,9 +1340,9 @@ def _transfer_orbit_hmn(
     模型下修正 Lambert 初猜（多重打靶收敛）。
     """
     if tli_params is None:
-        raise ValueError("HMN 转移需要 tli_params")
+        raise ValueError("hohmann 转移需要 tli_params")
     if target_orbit_radius_km is None:
-        raise ValueError("HMN 转移需要 target_orbit_radius_km")
+        raise ValueError("hohmann 转移需要 target_orbit_radius_km")
 
     r1 = R_EARTH + tli_params.parking_alt_km
     r2 = target_orbit_radius_km
@@ -1419,7 +1426,7 @@ def _transfer_orbit_hmn(
         delta_v_theory=(dv1, dv2),
     )
 
-    # 机动事件（#575）：HMN 到达点即近月点，不另发 perilune 事件
+    # 机动事件（#575）：霍曼到达点即近月点，不另发 perilune 事件
     maneuver_events = (
         ManeuverEvent(kind="departure", t_sec=0.0, dv_km_s=dv1),
         ManeuverEvent(kind="arrival", t_sec=float(tof), dv_km_s=dv2),
@@ -1434,7 +1441,7 @@ def _transfer_orbit_hmn(
         cause = shoot_result.cause
         message = shoot_result.message
 
-    # top-N 候选（#583，ADR 0040 增补）：HMN 无搜索-精化两级——单候选，
+    # top-N 候选（#583，ADR 0040 增补）：霍曼无搜索-精化两级——单候选，
     # 即权威解数值（refined=True 口径）。tof 扫描的多解浮出另行推迟
     # （见 ADR 增补）。
     top_n_candidates: tuple[TransferCandidate, ...] = ()
@@ -1453,7 +1460,7 @@ def _transfer_orbit_hmn(
         )
 
     return TransferDesignResult(
-        transfer_type="HMN",
+        transfer_type="hohmann",
         delta_v=dv1 + dv2,
         trajectory=trajectory,
         trajectory_times=trajectory_times,

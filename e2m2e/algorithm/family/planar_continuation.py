@@ -15,7 +15,7 @@ from ...integrators import planar_full_period_pal_py
 from ..dynamics import CR3BP_Dynamics
 from ..results import ContinuationResult
 
-_VALID_FAMILY_TYPES = {"spo", "lpo"}
+_VALID_FAMILY_TYPES = {"short_period_orbit", "long_period_orbit"}
 _VALID_DIRECTIONS = {"increase-x0", "decrease-x0"}
 
 
@@ -30,10 +30,10 @@ def generate_planar_periodic_family(
     initial_direction: str,
     closure_revolutions: int = 1,
 ) -> ContinuationResult:
-    """从平面 SPO/LPO 种子生成完整周期 PAL 轨道族。
+    """从平面 short_period_orbit/long_period_orbit 种子生成完整周期 PAL 轨道族。
 
     Rust 内核负责传播、STM、相位规范和 Newton 迭代；本函数仅构造问题并将
-    原始成员解释为数据层轨道。Horseshoe 是 LPO 的大振幅成员，复用 ``lpo``。
+    原始成员解释为数据层轨道。Horseshoe 是 long_period_orbit 的大振幅成员，复用同一生成入口。
 
     ``closure_revolutions`` 为闭合圈数 n（默认 1 即 ADR 0028 的单周期
     闭合形式）：闭合残差在 n·T 上求值，用于平面多圈共振分支（#820）。

@@ -1,4 +1,4 @@
-"""SPO（Short-Period Orbit）修正策略。
+"""short_period_orbit（Short-Period Orbit）修正策略。
 
 L4/L5 短周期族是 xy 平面内围绕三角平动点的周期轨道，
 不具有 x 轴或 xz 平面对称性。使用通用平面周期修正（全周期闭合）。
@@ -15,10 +15,10 @@ from __future__ import annotations
 from ...solver.differential_correction import CorrectionConfig
 
 
-def spo_fixed_x0(x0: float, libration_point: int = 5) -> CorrectionConfig:
-    """固定 x₀ 的 SPO 通用平面周期修正。
+def short_period_orbit_fixed_x0(x0: float, libration_point: int = 5) -> CorrectionConfig:
+    """固定 x₀ 的 short_period_orbit 通用平面周期修正。
 
-    SPO 无 x 轴对称性（y₀≠0），不能使用半周期约束。
+    short_period_orbit 无 x 轴对称性（y₀≠0），不能使用半周期约束。
     直接求解全周期闭合条件：state(T) - state(0) = 0。
 
     平面轨道（z₀=ż₀=0）：z 方向解耦，Δz 约束恒为零（雅可比奇异），
@@ -33,7 +33,7 @@ def spo_fixed_x0(x0: float, libration_point: int = 5) -> CorrectionConfig:
         libration_point: 平动点编号（4=L4, 5=L5），默认 5。
     """
     return CorrectionConfig(
-        setup_type="spo_fixed_x0",
+        setup_type="short_period_orbit_fixed_x0",
         symmetry_condition="none",
         fixed_parameters={"x0": x0, "libration_point": libration_point},
         free_variables=["y0", "vx0", "vy0", "T_full"],

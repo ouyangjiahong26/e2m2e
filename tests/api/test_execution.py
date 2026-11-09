@@ -28,7 +28,7 @@ from e2m2e.status import ConvergenceState, FailureCause
 
 pytestmark = pytest.mark.interface
 
-_ARGS = {"orbit_type": "HALO", "libration_point": 1}  # 能过 FamilyGenerationRequest 校验的最小参数
+_ARGS = {"orbit_type": "halo", "libration_point": 1}  # 能过 FamilyGenerationRequest 校验的最小参数
 
 
 class _System:
@@ -92,7 +92,7 @@ def facade(tmp_path, monkeypatch) -> Facade:
                 tags=[],
                 note="",
                 scalars={"mu": 0.1},
-                request={"orbit_type": "HALO"},
+                request={"orbit_type": "halo"},
                 members=[{"index": 0}, {"index": 1}],
                 arrays={
                     "cr3bp/members/0/states": np.arange(18.0).reshape(3, 6),
@@ -226,7 +226,7 @@ def test_progress_callback_reaches_accepting_method(tmp_path, monkeypatch):
     env, _ = execution.execute_tool(
         facade,
         "orbit_family_generation",
-        {"orbit_type": "DRO", "n_orbits": 2},
+        {"orbit_type": "dro", "n_orbits": 2},
         progress_callback=lambda fraction, message=None: seen.append(fraction),
     )
     assert env["status"] == "ok"
