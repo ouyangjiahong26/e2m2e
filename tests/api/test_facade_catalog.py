@@ -56,6 +56,7 @@ def _make_design_result(
     orbit_type: str = "DRO",
     jacobi: float = 3.16,
     with_cr3bp: bool = True,
+    orbit_class: str | None = None,
 ) -> SimpleNamespace:
     cr3bp_orbit = None
     if with_cr3bp:
@@ -76,7 +77,7 @@ def _make_design_result(
         correction=SimpleNamespace(iterations=4) if with_cr3bp else None,
         correction_method="two_level" if with_cr3bp else None,
         force_config={"sun_body": 1},
-        orbit_class=None,
+        orbit_class=orbit_class,
         status=ConvergenceState.CONVERGED,
         cause=FailureCause.NONE,
         message="任务完成",
@@ -429,6 +430,23 @@ class TestAutoIngest:
         assert summary.has_ephemeris is True
         assert summary.status is ConvergenceState.CONVERGED
 
+    def test_design_record_carries_measured_orbit_class(self, monkeypatch):
+        """ADR 0068：近地类别的实测 orbit_class 随记录入库并可查询。"""
+        _fake_design(
+            monkeypatch,
+            _make_design_result(
+                orbit_type="LOW_EARTH_ORBIT", with_cr3bp=False, orbit_class="low_earth_orbit"
+            ),
+        )
+        facade = Facade()
+        response = facade.design_orbit(orbit_type="LOW_EARTH_ORBIT")
+
+        assert response.orbit_class == "low_earth_orbit"
+        summary = facade.catalog.catalog_query().records[0]
+        assert summary.orbit_class == "low_earth_orbit"
+        record = facade.catalog.catalog_get(record_id=response.record_id)
+        assert record.orbit_class == "low_earth_orbit"
+
     def test_design_record_keeps_both_segments_and_request_snapshot(self, monkeypatch):
         _fake_design(monkeypatch, _make_design_result())
         facade = Facade()
@@ -549,6 +567,7 @@ class TestAutoIngest:
         result = SimpleNamespace(
             cr3bp_orbit=orbit,
             ephemeris=None,
+            orbit_class=None,
             status=ConvergenceState.CONVERGED,
             cause=FailureCause.NONE,
             message="任务完成",

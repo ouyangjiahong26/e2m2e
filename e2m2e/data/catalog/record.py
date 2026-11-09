@@ -99,6 +99,8 @@ _META_REQUIRED_KEYS = (
     "note",
 )
 
+#: 分类字段的必备键。``orbit_class``（ADR 0068 决策 1）不在此列：缺失语义
+#: 为未分类，旧记录不回填，读取与索引重建都按 None 处理。
 _CLASSIFICATION_KEYS = (
     "orbit_family",
     "libration_point",

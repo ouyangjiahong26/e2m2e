@@ -5,19 +5,46 @@ from __future__ import annotations
 import pytest
 
 from e2m2e.api.facade import Facade, mcp_tools, tool_inventory
-from e2m2e.data.catalog.terminology import RECORD_ORBIT_FAMILIES, TRANSFER_TYPES, label_legend
+from e2m2e.data.catalog.terminology import (
+    ORBIT_CLASSES,
+    RECORD_ORBIT_FAMILIES,
+    TRANSFER_TYPES,
+    label_legend,
+)
 
 pytestmark = pytest.mark.interface
 
 
 class TestCatalogTerminology:
-    def test_response_carries_the_three_lists(self):
+    def test_response_carries_the_four_lists(self):
         response = Facade().catalog.catalog_terminology()
         assert response.taxonomy_labels == label_legend()
         assert len(response.taxonomy_labels) == 43
+        assert response.orbit_classes == list(ORBIT_CLASSES)
         assert response.orbit_families == list(RECORD_ORBIT_FAMILIES)
         assert "lyapunov" in response.orbit_families
         assert response.transfer_types == list(TRANSFER_TYPES)
+
+    def test_orbit_classes_lock_ingest_measured_values(self):
+        """类别闭值与 ingest 实测来源双向锁定（ADR 0068 决策 1 与 6）。
+
+        术语清单按 ORBIT_CLASSES 原序出库且为六类；设计侧能写入的实测
+        类别必须落在闭值内。
+        """
+        from e2m2e.data.templates.design import (
+            EARTH_ORBIT_CLASS_BY_TYPE,
+            earth_orbit_class,
+        )
+
+        orbit_classes = Facade().catalog.catalog_terminology().orbit_classes
+        assert orbit_classes == list(ORBIT_CLASSES)
+        assert len(orbit_classes) == 6
+        emitted = set(EARTH_ORBIT_CLASS_BY_TYPE.values())
+        emitted.add(earth_orbit_class(0.0, 500.0))
+        emitted.add(earth_orbit_class(0.0, 5000.0))
+        emitted.add(earth_orbit_class(0.3, 500.0))
+        assert emitted <= set(ORBIT_CLASSES)
+        assert "elliptical_lunar_frozen_orbit" in ORBIT_CLASSES
 
     def test_record_families_cover_every_ingestable_family(self):
         """闭值集 = 映射表像 ∪ 小写生成器类型 ∪ 设计回落族名（ADR 0044 决策 2）。

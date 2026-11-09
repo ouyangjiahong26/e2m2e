@@ -67,8 +67,9 @@
   （查询子集打包导出）、``catalog_terminology``（分类学标签图例与闭值集）、
   ``catalog_delete``（不可撤销）、``catalog_sweep``（参数空间批量扫描，
   网格维度三选一）。
-- 术语（``orbit_family`` 取值、``transfer_type`` 闭值集）以
-  ``catalog_terminology`` 与 :doc:`/glossary` 为准。
+- 术语（``orbit_class`` 取值、``orbit_family`` 取值、``transfer_type``
+  闭值集）以 ``catalog_terminology`` 与 :doc:`/glossary` 为准。记录分类里
+  ``orbit_class`` 为可空实测类别，旧记录与 CR3BP 周期族记录读作 ``None``。
 
 延伸
 ----

@@ -60,6 +60,7 @@ def expand_bundle(
             "classification": {
                 "orbit_family": classification["orbit_family"],
                 "libration_point": classification["libration_point"],
+                "orbit_class": classification.get("orbit_class"),
                 "jacobi": point_interval(jacobi),
                 "amplitude": point_interval(geometric_amplitude_km(states, char_length_km)),
                 "has_cr3bp": True,
