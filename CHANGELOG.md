@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.9.13] - 2026-11-10
+
 ### BREAKING
 - **公开符号里缩写的 PascalCase 写法统一为全大写缩写加驼峰词**：旧名到新名：`CR3BP_Dynamics` 改 `CR3BPDynamics`，`CR3BP_System` 改 `CR3BPSystem`，`BCR4BP_Dynamics` 改 `BCR4BPDynamics`，`EPPR_Dynamics` 改 `EPPRDynamics`，`Cr3bpOrbitError` 改 `CR3BPOrbitError`。`BCR4BPSystem`、`EPPRSystem` 等已符合目标写法的类名不变。`repr` 与状态串里的类名同步，公开导入路径不变，Python 导入不保留旧名别名，旧名导入直接失败。改名前的 v2 及以上格式 `.npz` 持久化文件存有旧系统类名，加载时按别名迁移，无需重新计算，v1 格式仍要求重新计算。迁移：把 import 与调用处的旧名按上表替换。(ADR 0070, #882)
 - **记录侧 orbit_family 闭值改用完整词**：`RECORD_ORBIT_FAMILIES` 的族名按 ADR 0070 展开。旧值到新值：`dpo` 改 `direct_prograde_orbit`，`elfo` 改 `elliptical_lunar_frozen_orbit`，`lpo` 改 `long_period_orbit`，`ro` 改 `resonant_orbit`，`spo` 改 `short_period_orbit`。`dro` 与 `nrho` 保留。设计入库映射、分类学期望表、族生成返回的 `family_type`、`catalog_terminology.orbit_families` 与基线元数据同步换值，旧值不再作为族名解析。基线资产沿用旧文件名与 record_id，`scripts/generate_catalog_baseline.py` 用映射保持对位。迁移：把存档脚本与查询里的旧族名按上表替换。基线束的 `baseline_version` 同步提高，`import_baseline` 会按版本不同先删旧成员再导入，已有基线记录的库直接重新导入即可，其余既有记录按新族名重新入库。分类标签与 `dro`、`nrho` 不变。(ADR 0070, #872)
