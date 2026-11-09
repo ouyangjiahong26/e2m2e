@@ -41,7 +41,7 @@ from .multi_impulse import (
     safe_transfer_reference_nodes,
 )
 from .phasing import PhasingManeuver, PhasingSolution, phasing_search
-from .relative_dynamics import RelativeDynamics, RelativeState, TargetOrbit
+from .relative_dynamics import RelativeDynamics, RelativeState, TargetFrame, TargetOrbit
 from .safety import (
     KeepingPoint,
     SafetyRegion,
@@ -66,6 +66,7 @@ __all__ = [
     "FloquetPairKind",
     "RelativeDynamics",
     "RelativeState",
+    "TargetFrame",
     "TargetOrbit",
     "KeepingPoint",
     "MultiImpulseSolution",

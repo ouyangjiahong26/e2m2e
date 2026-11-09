@@ -25,9 +25,12 @@ class ReferenceFrame(enum.Enum):
 class LVLHReference(enum.Enum):
     """LVLH 轴的参考体。
 
-    决定径向从哪个参考点量起、角动量绕哪个参考点计算，不改变相对状态
-    自身的参考原点。``PRIMARY`` 与 ``SECONDARY`` 的位置按 CR3BP 会合系
-    常数取 (-μ, 0, 0) 与 (1-μ, 0, 0)，只适用于会合系状态。
+    决定径向从哪个参考点量起，以及构造法向角动量所用的相对位置，不改变
+    相对状态自身的参考原点。``synodic_barycentric_nd`` 目标帧下 ``PRIMARY`` 与
+    ``SECONDARY`` 的位置按 CR3BP 会合系常数取 (-μ, 0, 0) 与
+    (1-μ, 0, 0)。``gcrs_km`` 目标帧下位置由星历系统给出，``PRIMARY`` 为
+    原点地球的零矢量，``SECONDARY`` 为月球位置，``BARYCENTER`` 为按 GM
+    加权的地月质心位置（ADR 0068 决策 7）。
     """
 
     BARYCENTER = "barycenter"  # 地月质心（默认，径向从质心量起）

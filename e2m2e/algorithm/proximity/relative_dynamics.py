@@ -1,24 +1,30 @@
 """CR3BP 相对运动动力学（主题 3）。
 
 在目标轨道邻域内线性化 CR3BP 动力学，得到时变相对运动方程（RLM）。
-相对状态 ρ = [δr, δv] 在会合系（Synodic）下定义，随目标轨道演化。
+相对状态 ρ = [δr, δv] 在目标帧下定义，默认会合系（Synodic），随目标轨道
+演化。
 
 核心组件：
 - :class:`TargetOrbit`：目标轨道包装，提供任意时刻状态查询
 - :class:`RelativeDynamics`：RLM 线性化 + 相对状态/STM 传播
 
-坐标系约定：相对状态默认在会合系（Synodic）下定义（与 CR3BP 动力学
-同系），LVLH 转换由 :meth:`RelativeDynamics.to_lvlh` 与
+坐标系约定：相对状态的数据帧由 :attr:`TargetOrbit.frame` 声明。默认
+``synodic_barycentric_nd`` 为 CR3BP 会合系无量纲状态，``gcrs_km`` 为
+地心惯性公里与公里每秒，时间坐标为 J2000 起算的 ET 秒。LVLH 转换由
+:meth:`RelativeDynamics.to_lvlh` 与
 :meth:`RelativeDynamics.from_lvlh` 提供，基构造与
 :class:`~e2m2e.algorithm.coordinate.LVLHAxes` 共用
 :func:`~e2m2e.algorithm.coordinate.lvlh_basis`。参考体默认双质心，可选
-地球与月球，只改变轴向，不改变相对状态的参考原点。
+地球与月球，只改变轴向，不改变相对状态的参考原点。会合系的参考体位置
+取 CR3BP 常数，``gcrs_km`` 的参考体位置取星历系统中的天体位置。会合系
+目标法向取会合速度，``gcrs_km`` 目标法向取目标状态自身的惯性速度，不减去
+参考体速度。
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Protocol, overload
+from typing import TYPE_CHECKING, Any, Literal, Protocol, cast, overload
 
 import numpy as np
 import numpy.typing as npt
@@ -32,13 +38,27 @@ if TYPE_CHECKING:
     from ...data.types.orbit import Orbit
 
 
+#: 目标状态的数据帧。``synodic_barycentric_nd`` 是 CR3BP 会合系无量纲
+#: 状态，``gcrs_km`` 是地心惯性公里与公里每秒（ADR 0040 修订词汇）。
+TargetFrame = Literal["synodic_barycentric_nd", "gcrs_km"]
+
+_FRAME_SYNODIC_BARYCENTRIC_ND: TargetFrame = "synodic_barycentric_nd"
+_FRAME_GCRS_KM: TargetFrame = "gcrs_km"
+_TARGET_FRAMES = frozenset((_FRAME_SYNODIC_BARYCENTRIC_ND, _FRAME_GCRS_KM))
+
+
 @dataclass
 class RelativeState:
-    """相对状态（会合系）。
+    """相对状态。
+
+    单位随目标帧变化：会合系为 CR3BP 无量纲单位，``gcrs_km`` 帧为 km 与
+    km/s。
 
     Attributes:
-        rho: 相对位置，形状 ``(3,)``，无量纲（CR3BP DU）
-        rho_dot: 相对速度，形状 ``(3,)``，无量纲（CR3BP DU/TU）
+        rho: 相对位置，形状 ``(3,)``。会合系为无量纲（CR3BP DU），
+            ``gcrs_km`` 帧为 km
+        rho_dot: 相对速度，形状 ``(3,)``。会合系为无量纲（CR3BP DU/TU），
+            ``gcrs_km`` 帧为 km/s
         frame: 坐标系标签，``"Synodic"`` 或 ``"LVLH"``。``"LVLH"`` 不记录
             参考体，参考体由产生该状态的转换调用决定
         epoch: 参考历元（目标轨道时间坐标）
@@ -54,14 +74,37 @@ class TargetOrbit:
     """目标轨道包装：任意时刻状态查询。
 
     线性插值（C⁰ 连续）。对长期高精度需求，后续可升级为三次样条。
+
+    Args:
+        orbit: 目标轨道，``states`` 与 ``times`` 的数据帧由 ``frame`` 声明。
+        frame: 目标状态的数据帧，取 ``synodic_barycentric_nd``（CR3BP 会合系
+            无量纲）或 ``gcrs_km``（地心惯性公里与公里每秒），默认前者。
+            ``gcrs_km`` 的 ``times`` 与查询历元取 J2000 起算的 ET 秒，状态
+            相对原点地球。帧决定 :class:`RelativeDynamics` 的 LVLH 参考体
+            位置来源。
+
+    Raises:
+        ValueError: 帧取值不在允许集合内，或轨道数据点少于 2 个。
     """
 
-    def __init__(self, orbit: Orbit) -> None:
+    def __init__(
+        self,
+        orbit: Orbit,
+        frame: TargetFrame = _FRAME_SYNODIC_BARYCENTRIC_ND,
+    ) -> None:
+        if frame not in _TARGET_FRAMES:
+            raise ValueError(f"不支持的目标帧 {frame!r}，允许取值为 {sorted(_TARGET_FRAMES)}")
+        self._frame: TargetFrame = frame
         self._orbit = orbit
         self._times = np.asarray(orbit.times, dtype=float)
         self._states = np.asarray(orbit.states, dtype=float)
         if self._times.shape[0] < 2:
             raise ValueError("目标轨道至少需要 2 个数据点")
+
+    @property
+    def frame(self) -> TargetFrame:
+        """目标状态的数据帧。"""
+        return self._frame
 
     @property
     def t_span(self) -> tuple[float, float]:
@@ -72,7 +115,7 @@ class TargetOrbit:
         """线性插值取 t 时刻目标状态，形状 ``(6,)``。
 
         Args:
-            t: 时间（与轨道 times 同坐标）
+            t: 时间（与轨道 times 同坐标），``gcrs_km`` 下为 ET 秒
 
         Returns:
             目标状态 ``[x, y, z, vx, vy, vz]``
@@ -95,6 +138,17 @@ class _SystemLike(Protocol):
     """动力学系统协议的最小接口（仅声明 `mu`）。"""
 
     mu: float
+
+
+class _EphemerisSystemLike(Protocol):
+    """``gcrs_km`` 帧所需的星历系统最小接口。"""
+
+    origin: str
+    bodies: list[str]
+
+    def get_body_position(self, body: str, et: float) -> npt.NDArray[np.floating]: ...
+
+    def get_gm(self, body: str) -> float: ...
 
 
 class DynamicsLike(Protocol):
@@ -418,11 +472,21 @@ class RelativeDynamics:
         """返回 t 时刻的 LVLH 旋转矩阵 R，列为径向、切向与法向基矢。
 
         R 的列同 :func:`lvlh_basis` 的约定（``[r̂, V̂, ĥ]``），参考体只
-        决定三根轴的方向。位置由 LVLH 转到会合系用 ``R @ rho_lvlh``，
-        反向用 ``Rᵀ @ rho_syn``。速度变换还须叠加 Ṙ 项。
+        决定三根轴的方向。位置由 LVLH 转到目标帧用 ``R @ rho_lvlh``，
+        反向用 ``Rᵀ @ rho``。速度变换还须叠加 Ṙ 项。
+
+        参考体位置按 :attr:`TargetOrbit.frame` 分派。``synodic_barycentric_nd``
+        取 CR3BP 会合系常数，``gcrs_km`` 取星历系统在 t 时刻的天体位置。
+        天体位置查询使用星历系统自己的参考系，调用方负责让目标状态与该
+        参考系一致，本方法校验星历系统原点为地球。
+
+        法向的构造随目标帧变化。``synodic_barycentric_nd`` 用目标状态的
+        会合速度，参考体在会合系中静止。``gcrs_km`` 用目标状态自身的惯性
+        速度，不减去参考体速度。两种帧下参考体位置都参与径向与法向的
+        相对位置，参考体速度不参与。
 
         Args:
-            t: 参考历元
+            t: 参考历元，``gcrs_km`` 下为 J2000 起算的 ET 秒
             reference: LVLH 参考体，默认双质心
 
         Returns:
@@ -432,27 +496,98 @@ class RelativeDynamics:
             ValueError: 参考体取值无效、参考体位置无法确定，或目标状态相对参考体退化
         """
         target_state = self.target.state_at(t)
-        body_position = self._reference_body_position(reference)
+        body_position = self._reference_body_position(reference, t)
         return lvlh_basis(target_state[:3] - body_position, target_state[3:])
 
-    def _reference_body_position(self, reference: LVLHReference) -> np.ndarray:
-        """返回参考体在会合系中的位置。"""
-        # 星历系统没有 mu，默认双质心路径不访问它。
-        mu = (
-            None
-            if reference is LVLHReference.BARYCENTER
-            else getattr(self.dynamics.system, "mu", None)
-        )
-        return reference_body_position(reference, mu)
+    def _reference_body_position(
+        self,
+        reference: LVLHReference,
+        t: float,
+    ) -> np.ndarray:
+        """返回参考体在目标帧中的位置。
+
+        ``synodic_barycentric_nd`` 用 CR3BP 会合系常数，``gcrs_km`` 用
+        星历系统在 t 时刻的天体位置。
+        """
+        if self.target.frame == _FRAME_SYNODIC_BARYCENTRIC_ND:
+            # 星历系统没有 mu，默认双质心路径不访问它。
+            mu = (
+                None
+                if reference is LVLHReference.BARYCENTER
+                else getattr(self.dynamics.system, "mu", None)
+            )
+            return reference_body_position(reference, mu)
+        return self._ephemeris_reference_body_position(reference, t)
+
+    def _ephemeris_reference_body_position(
+        self,
+        reference: LVLHReference,
+        t: float,
+    ) -> np.ndarray:
+        """返回 ``gcrs_km`` 帧下参考体在 t 时刻的位置。"""
+        frame = self.target.frame
+        if not isinstance(reference, LVLHReference):
+            raise ValueError(
+                f"帧 {frame!r} 的参考体 {reference!r} 无效，"
+                f"取值为 {[member.name for member in LVLHReference]}"
+            )
+        prefix = f"帧 {frame!r} 的参考体 {reference.name}"
+        system = getattr(self.dynamics, "system", None)
+        if system is None:
+            raise ValueError(f"{prefix} 无法解析：动力学对象没有星历系统 system")
+        required = ["origin", "get_body_position"]
+        if reference is LVLHReference.BARYCENTER:
+            required.append("get_gm")
+        missing = [name for name in required if not hasattr(system, name)]
+        if missing:
+            raise ValueError(f"{prefix} 无法解析：动力学对象的星历系统缺少 {', '.join(missing)}")
+        ephemeris = cast(_EphemerisSystemLike, system)
+        origin = str(ephemeris.origin)
+        if origin.upper() != "EARTH":
+            raise ValueError(f"{prefix} 要求星历系统原点为地球，实际为 {origin!r}")
+        if reference is LVLHReference.PRIMARY:
+            return np.zeros(3)
+        bodies = {str(body).upper() for body in getattr(ephemeris, "bodies", ())}
+        if "MOON" not in bodies:
+            raise ValueError(f"{prefix} 需要月球状态，星历系统 bodies {sorted(bodies)} 不含 MOON")
+        try:
+            moon_position = np.asarray(ephemeris.get_body_position("MOON", t), dtype=float)
+        except Exception as exc:
+            raise ValueError(f"{prefix} 查询月球状态失败：{exc}") from exc
+        if moon_position.shape != (3,) or not np.all(np.isfinite(moon_position)):
+            raise ValueError(
+                f"{prefix} 的月球位置非法，形状 {moon_position.shape}，数值 {moon_position!r}"
+            )
+        if reference is LVLHReference.SECONDARY:
+            return moon_position
+        try:
+            earth_gm = float(ephemeris.get_gm("EARTH"))
+            moon_gm = float(ephemeris.get_gm("MOON"))
+        except Exception as exc:
+            raise ValueError(f"{prefix} 需要地球与月球的 GM，查询失败：{exc}") from exc
+        if (
+            not np.isfinite(earth_gm)
+            or not np.isfinite(moon_gm)
+            or earth_gm <= 0.0
+            or moon_gm <= 0.0
+        ):
+            raise ValueError(f"{prefix} 的 GM 非法，地球 {earth_gm!r}，月球 {moon_gm!r}")
+        total_gm = earth_gm + moon_gm
+        return (moon_gm / total_gm) * moon_position
 
     def _lvlh_rotation_rate(self, t: float, reference: LVLHReference) -> np.ndarray:
-        """用中心差分近似 Ṙ（步长 1e-5，与 Axes.rotation_and_rate 一致）。"""
-        body_position = self._reference_body_position(reference)
+        """用中心差分近似 Ṙ（步长 1e-5，与 Axes.rotation_and_rate 一致）。
+
+        参考体位置在差分两端各自的历元求值。会合系的参考体位置为常数，
+        该写法与固定位置逐位一致。
+        """
         dt = 1e-5
         state_plus = self.target.state_at(t + dt)
         state_minus = self.target.state_at(t - dt)
-        R_plus = lvlh_basis(state_plus[:3] - body_position, state_plus[3:])
-        R_minus = lvlh_basis(state_minus[:3] - body_position, state_minus[3:])
+        position_plus = self._reference_body_position(reference, t + dt)
+        position_minus = self._reference_body_position(reference, t - dt)
+        R_plus = lvlh_basis(state_plus[:3] - position_plus, state_plus[3:])
+        R_minus = lvlh_basis(state_minus[:3] - position_minus, state_minus[3:])
         return (R_plus - R_minus) / (2.0 * dt)
 
     def to_lvlh(
@@ -461,7 +596,7 @@ class RelativeDynamics:
         t: float,
         reference: LVLHReference = LVLHReference.BARYCENTER,
     ) -> tuple[np.ndarray, np.ndarray]:
-        """把会合系相对状态转换到 LVLH 系。
+        """把目标帧相对状态转换到 LVLH 系。
 
         LVLH 系定义（`lvlh_basis`）：R = 径向，H = 角动量，V = H × R。
         参考体默认双质心，可选主天体（地月系为地球）或次天体（地月系为
@@ -474,18 +609,24 @@ class RelativeDynamics:
         其中 R 为目标轨道在参考体下的 LVLH 旋转矩阵，Ṙ 用中心差分近似
         （步长 1e-5，与 `Axes.rotation_and_rate` 一致）。
 
-        法向用会合速度，不用惯性相对速度，与论文 L 系的 z 轴定义一致。
-        参考体为月球时会合角动量符号在 2:1 DRO 上全程恒定，月心惯性
-        角动量（速度取相对月球的惯性值）同样不变号，参考体为双质心时
-        同一轨道的会合角动量在 t/T 约 0.21 与 0.79 过零并翻转基矢。
-        公里级编队几何应选月球参考体。
+        会合系目标法向用会合速度，不用惯性相对速度，与论文 L 系的 z 轴
+        定义一致。``gcrs_km`` 目标法向用目标状态自身的惯性速度，不减去
+        参考体速度。参考体位置参与径向与法向的相对位置，参考体速度不参与。
+        会合系下，参考体为月球时会合角动量符号在 2:1 DRO 上全程恒定，
+        月心惯性角动量（速度取相对月球的惯性值）同样不变号，参考体为双质心
+        时同一轨道的会合角动量在 t/T 约 0.21 与 0.79 过零并翻转基矢。公里级
+        编队几何应选月球参考体。
 
-        参考体位置按 CR3BP 会合系常数计算，只适用于会合系状态，星历目标
-        请保持双质心默认。
+        参考体位置按 :attr:`TargetOrbit.frame` 分派。会合系目标用 CR3BP
+        常数，``gcrs_km`` 目标用星历系统在对应历元的天体位置，中心差分
+        两端各用各自历元的参考体位置。``gcrs_km`` 下 PRIMARY 取星历原点
+        地球的零矢量，SECONDARY 取月球位置，BARYCENTER 取按 GM 加权的
+        地月质心位置。天体位置查询使用星历系统自己的参考系，调用方负责
+        让目标状态与该参考系一致，本方法校验星历系统原点为地球。
 
         Args:
-            rho_syn: 会合系相对状态 ``[δr, δv]``，形状 ``(6,)``
-            t: 参考历元
+            rho_syn: 目标帧相对状态 ``[δr, δv]``，默认会合系，形状 ``(6,)``
+            t: 参考历元，``gcrs_km`` 下为 J2000 起算的 ET 秒
             reference: LVLH 参考体，默认双质心
 
         Returns:
@@ -514,10 +655,11 @@ class RelativeDynamics:
         t: float,
         reference: LVLHReference = LVLHReference.BARYCENTER,
     ) -> np.ndarray:
-        """把 LVLH 系相对状态转换回会合系。
+        """把 LVLH 系相对状态转换回目标帧。
 
-        参考体语义与 :meth:`to_lvlh` 相同，只改轴向，不改相对状态的参考
-        原点。逆转换：
+        参考体语义与 :meth:`to_lvlh` 相同，参考体位置按
+        :attr:`TargetOrbit.frame` 分派，只改轴向，不改相对状态的参考原点。
+        逆转换：
 
             δr_syn = R ρ_lvlh
             δv_syn = R ρ̇_lvlh + Ṙ ρ_lvlh
@@ -525,11 +667,11 @@ class RelativeDynamics:
         Args:
             rho_lvlh: LVLH 系相对位置，形状 ``(3,)``
             rho_dot_lvlh: LVLH 系相对速度，形状 ``(3,)``
-            t: 参考历元
+            t: 参考历元，``gcrs_km`` 下为 J2000 起算的 ET 秒
             reference: LVLH 参考体，默认双质心
 
         Returns:
-            会合系相对状态 ``[δr, δv]``，形状 ``(6,)``
+            目标帧相对状态 ``[δr, δv]``，默认会合系，形状 ``(6,)``
 
         Raises:
             ValueError: 参考体取值无效、参考体位置无法确定，或目标状态相对参考体退化
