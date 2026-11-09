@@ -87,7 +87,7 @@ from ..dynamics import CR3BP_Dynamics
 from ..dynamics.cr3bp_system import CR3BP_System
 from ..elements import cartesian_to_elements, secular_rate_deg_per_year
 
-__all__ = ["TaxonomyResult", "classify_orbit"]
+__all__ = ["LOW_MOON_RHO_MAX_DU", "TaxonomyResult", "classify_orbit"]
 
 #: 绕天体/平动点净卷绕判据：|Δθ| ≥ 1.5π 视为环绕一周。
 _WINDING_GATE = 1.5 * math.pi
@@ -97,7 +97,7 @@ _SOI_EXPONENT = 0.4
 
 #: 月心族 low/distant 分界（无量纲 ≈11917 km，ADR 0068 决策 5）。
 #: 顺行与逆行共用同一阈值；低月轨类别也按该值折算公里。
-_LOW_MOON_RHO_MAX_DU = 0.031
+LOW_MOON_RHO_MAX_DU = 0.031
 
 #: ELFO 判据的判据级门槛（ADR 0068 决策 2）。设计侧 3000 km 半长轴、
 #: 75° 倾角、200 km 近月点高度的成员实测 e≈0.354、i≈75°、rp≈1938 km，
@@ -406,10 +406,10 @@ def _classify_features(f: _Features, mu: float) -> TaxonomyResult:
     if wind_moon and moon_local and f.moon_prograde is not None:
         labels: list[TaxonomyLabel] = []
         if f.moon_prograde is False:
-            key = "low_retrograde" if f.rho_max <= _LOW_MOON_RHO_MAX_DU else "distant_retrograde"
+            key = "low_retrograde" if f.rho_max <= LOW_MOON_RHO_MAX_DU else "distant_retrograde"
             labels.append(TAXONOMY_BY_CANONICAL[key])
         else:
-            if f.rho_max > _LOW_MOON_RHO_MAX_DU:
+            if f.rho_max > LOW_MOON_RHO_MAX_DU:
                 labels.append(TAXONOMY_BY_CANONICAL["distant_prograde"])
             else:
                 east = 0.0 < f.perilune_azimuth < math.pi
@@ -635,7 +635,7 @@ def _classify_lunar_category(
         diagnostics["secular_aop_rate_deg_per_year"] = secular_aop
     if _is_elfo(eccentricity, inclination, perilune_altitude, secular_aop):
         return _category_result("elliptical_lunar_frozen_orbit", diagnostics)
-    low_lunar_limit_km = _LOW_MOON_RHO_MAX_DU * Datum.DE421.char_length_km
+    low_lunar_limit_km = LOW_MOON_RHO_MAX_DU * Datum.DE421.char_length_km
     if float(diagnostics["max_moon_distance_km"]) <= low_lunar_limit_km:
         return _category_result("low_lunar_orbit", diagnostics)
     return _category_result("distant_lunar_orbit", diagnostics)

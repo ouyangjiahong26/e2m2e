@@ -23,3 +23,12 @@ def test_unnormalized_unstable_request_fails_fast(method):
     request = make_design_request(orbit_type="HALO", correction_method=method)
     with pytest.raises(ValueError, match="segmented"):
         design_orbit(request, spice=SimpleNamespace())
+
+
+def test_low_lunar_prograde_requires_segmented():
+    """#874：低月轨顺行复用 DPO 口径，入口防御要求 segmented。"""
+    request = make_design_request(
+        orbit_type="LOW_LUNAR_ORBIT", direction="prograde", correction_method="two_level"
+    )
+    with pytest.raises(ValueError, match="segmented"):
+        design_orbit(request, spice=SimpleNamespace())

@@ -217,6 +217,7 @@ RECORD_ORBIT_FAMILIES: tuple[str, ...] = (
     "horseshoe",
     "lissajous",
     "low_earth_orbit",
+    "low_lunar_orbit",
     "lpo",
     "lyapunov",
     "medium_earth_orbit",

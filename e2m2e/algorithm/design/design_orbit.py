@@ -118,6 +118,7 @@ if TYPE_CHECKING:
         resonance_p: int | None
         resonance_q: int | None
         resonance_direction: str | None
+        direction: str | None
         inclination: float | None
         arg_of_pericenter: float | None
         semi_major_axis: float | None
@@ -354,11 +355,16 @@ def _cr3bp_orbit_for(
     dynamics: CR3BP_Dynamics,
     *,
     resonance_direction: str = "prograde",
+    direction: str = "prograde",
 ) -> Orbit:
     """按规范化形状参数生成 CR3BP 周期轨道。"""
     if sel == "DRO":
         return design_dro(params["amplitude"], dynamics=dynamics)
     if sel == "DPO":
+        return design_dpo(params["amplitude"], dynamics=dynamics)
+    if sel == "LOW_LUNAR_ORBIT":
+        if direction == "retrograde":
+            return design_dro(params["amplitude"], dynamics=dynamics)
         return design_dpo(params["amplitude"], dynamics=dynamics)
     if sel == "RO":
         return design_ro(
@@ -902,8 +908,10 @@ def _design_earth_orbit(
     )
 
 
-def _resolve_dpo_duration(period: float, t_c: float, requested: float | None) -> float:
-    """把 DPO 的传播时长换算到圈数预算内（#841）。
+def _resolve_dpo_duration(
+    period: float, t_c: float, requested: float | None, label: str = "DPO"
+) -> float:
+    """把 DPO 或顺行低月轨的传播时长换算到圈数预算内（#841）。
 
     DPO 的 segmented 修正把整条 tile 的节点全部作为自由变量组装正规方程，
     规模随圈数立方增长。主族单圈成员的周期随振幅从约 1.8 小时变到约 8 天
@@ -916,6 +924,7 @@ def _resolve_dpo_duration(period: float, t_c: float, requested: float | None) ->
         period: 修正后的单圈周期（无量纲时间单位 TU）。
         t_c: 特征时间（秒）。
         requested: 调用方给出的时长（秒）。``None`` 表示用默认圈数。
+    label: 报错消息里的族名，默认 DPO，顺行低月轨传入本族名。
 
     Returns:
         解析后的传播时长（秒）。
@@ -929,7 +938,7 @@ def _resolve_dpo_duration(period: float, t_c: float, requested: float | None) ->
         return _DPO_DEFAULT_REVS * period_sec
     if requested > max_sec:
         raise ValueError(
-            f"DPO 星历修正最多覆盖 {_DPO_MAX_REVS} 圈：单圈周期 "
+            f"{label} 星历修正最多覆盖 {_DPO_MAX_REVS} 圈：单圈周期 "
             f"{period_sec / SECONDS_PER_DAY:.3f} 天，duration 上限 "
             f"{max_sec / SECONDS_PER_DAY:.2f} 天，当前请求 "
             f"{requested / SECONDS_PER_DAY:.2f} 天"
@@ -970,6 +979,17 @@ def design_orbit(
             （cause 为 INTEGRATION_FAILED）。
     """
     sel = request.orbit_type.upper()
+    direction = "prograde"
+    if sel == "LOW_LUNAR_ORBIT":
+        direction = str(getattr(request, "direction", None) or "prograde")
+        if direction not in ("prograde", "retrograde"):
+            raise ValueError(
+                f"LOW_LUNAR_ORBIT direction 必须为 prograde 或 retrograde，当前 {direction!r}"
+            )
+    # 低月轨按方向复用 DPO 或 DRO 的星历修正与采样口径，其余族即自身。
+    solver_type = sel
+    if sel == "LOW_LUNAR_ORBIT":
+        solver_type = "DPO" if direction == "prograde" else "DRO"
 
     if spice is None:
         spice = SPICEManager()
@@ -1014,7 +1034,7 @@ def design_orbit(
     correction_revolutions = request.correction_revolutions
     # 修正方法已由请求校验层按族规范化（DesignOrbitRequest）；
     # 此处只拦截绕过校验的请求并抛 ValueError，不静默改写。
-    if sel in SEGMENTED_CORRECTION_ORBIT_TYPES and correction_method != "segmented":
+    if solver_type in SEGMENTED_CORRECTION_ORBIT_TYPES and correction_method != "segmented":
         raise ValueError(
             f"{sel} 属不稳定轨道族，correction_method 必须为 'segmented'，"
             f"当前 {correction_method!r}（请求未经校验层规范化）"
@@ -1034,6 +1054,7 @@ def design_orbit(
         params,
         dynamics,
         resonance_direction=resonance_direction,
+        direction=direction,
     )
     phase = float(params.get("phase", 0.0))
     amplitude_km = float(params["amplitude"]) if params.get("amplitude") is not None else None
@@ -1046,15 +1067,18 @@ def design_orbit(
     assert t_c is not None
     # 传播时长在族行走返回后立即解析：DPO 的圈数预算依赖修正后的单圈周期，
     # 超限请求先于 SynodicJ2000 转换、力模型构建与打靶被拒绝。
-    if sel == "DPO":
-        duration_sec = _resolve_dpo_duration(period, float(t_c), request.duration)
+    if solver_type == "DPO":
+        duration_label = "DPO" if sel == "DPO" else "低月轨顺行"
+        duration_sec = _resolve_dpo_duration(
+            period, float(t_c), request.duration, label=duration_label
+        )
     else:
         assert request.duration is not None  # model_validator 已填默认值
         duration_sec = float(request.duration)
     if sel in ("LISSAJOUS", "L4", "L5"):
         t0_syn = 0.0
     else:
-        phase_offset = 0.5 if sel in ("DRO", "DPO") else 0.0
+        phase_offset = 0.5 if solver_type in ("DRO", "DPO") else 0.0
         t0_syn = ((phase + phase_offset) % 1.0) * period
     if t0_syn > 0.0:
         state0_syn = np.asarray(
@@ -1083,8 +1107,8 @@ def design_orbit(
             state0_syn,
             period,
             correction_revolutions,
-            sampling=_patch_sampling_for(sel),
-            points_per_rev=_points_per_rev_for(sel),
+            sampling=_patch_sampling_for(solver_type),
+            points_per_rev=_points_per_rev_for(solver_type),
         )
 
     epoch_iso = _epoch_to_iso(request.epoch)
@@ -1155,8 +1179,8 @@ def design_orbit(
                 state0_syn,
                 period,
                 n_rev,
-                sampling=_patch_sampling_for(sel),
-                points_per_rev=_points_per_rev_for(sel),
+                sampling=_patch_sampling_for(solver_type),
+                points_per_rev=_points_per_rev_for(solver_type),
             )
         t_patch_j2000_n = et0 + t_patch_syn_n * t_c
         state_patch_j2000_n = syn_j2000.batch_synodic_to_j2000(
@@ -1188,7 +1212,7 @@ def design_orbit(
         )
         try:
             # 第 1 步段长（每组圈数）按族选择：见 segmented._revs_per_group_for。
-            revs_per_group = _revs_per_group_for(sel, n_rev)
+            revs_per_group = _revs_per_group_for(solver_type, n_rev)
             try:
                 t_patch_long, s_patch_long, max_residual = _design_apolune_segmented(
                     forces_py,
@@ -1199,7 +1223,7 @@ def design_orbit(
                     per_rev,
                     max_iter=50,
                     tolerance=CORRECTION_TOL_KM,
-                    var_time=sel not in _FIXED_TIME_ORBIT_TYPES,
+                    var_time=solver_type not in _FIXED_TIME_ORBIT_TYPES,
                     verbose=verbose,
                 )
             except DesignNotConvergedError:
@@ -1220,7 +1244,7 @@ def design_orbit(
                     per_rev,
                     max_iter=50,
                     tolerance=CORRECTION_TOL_KM,
-                    var_time=sel not in _FIXED_TIME_ORBIT_TYPES,
+                    var_time=solver_type not in _FIXED_TIME_ORBIT_TYPES,
                     verbose=verbose,
                 )
 
@@ -1291,7 +1315,7 @@ def design_orbit(
         )
         ephemeris = _build_ephemeris_table(spice, syn_j2000, et0, et_grid, states_dense)
         status, cause, message, propagation_status = _ephemeris_result_status(
-            sel, amplitude_km, ephemeris, float(characteristic_length_km), duration_day
+            solver_type, amplitude_km, ephemeris, float(characteristic_length_km), duration_day
         )
 
         return OrbitDesignResult(
@@ -1353,13 +1377,13 @@ def design_orbit(
     try:
         # 上限按族取：DRO 需容纳 200000 km 的 109 次慢收敛尾部，未覆盖的
         # 族用通用上限。见 tuning.TWO_LEVEL_MAX_ITER_BY_ORBIT_TYPE。
-        _ms_max_iter = TWO_LEVEL_MAX_ITER_BY_ORBIT_TYPE.get(sel, TWO_LEVEL_MAX_ITER)
+        _ms_max_iter = TWO_LEVEL_MAX_ITER_BY_ORBIT_TYPE.get(solver_type, TWO_LEVEL_MAX_ITER)
         result = _msc(
             forces_py,
             "EARTH",
             list(t_patch_j2000),
             [list(map(float, x)) for x in state_patch_j2000],
-            var_time=sel not in _FIXED_TIME_ORBIT_TYPES,
+            var_time=solver_type not in _FIXED_TIME_ORBIT_TYPES,
             fix_first_node=False,
             fixed_node_mask=None,
             max_iter=_ms_max_iter,
@@ -1402,7 +1426,7 @@ def design_orbit(
         spice, syn_j2000, et0, et_grid, np.asarray(out["states"], dtype=float)
     )
     status, cause, message, propagation_status = _ephemeris_result_status(
-        sel, amplitude_km, ephemeris, float(characteristic_length_km), duration_day
+        solver_type, amplitude_km, ephemeris, float(characteristic_length_km), duration_day
     )
 
     return OrbitDesignResult(

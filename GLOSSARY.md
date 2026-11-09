@@ -250,7 +250,7 @@ _避免_：月球冻结轨道（范围过宽，也指圆冻结轨道）、ELFO �
 _避免_：无参照的逆行、顺反共振（方向统一写 prograde / retrograde）
 
 ### 轨道类别（Orbit class）
-按中心天体与运动区域划分的粗分类，与按动力学族划分的分类标签正交。闭值为 `low_earth_orbit`、`medium_earth_orbit`、`highly_elliptical_orbit`、`elliptical_lunar_frozen_orbit`、`low_lunar_orbit`、`distant_lunar_orbit`。近地类按地心密切根数判定，环月类按月心根数判定。记录与响应同时给出 `orbit_class` 与 `taxonomy_labels`，前者回答哪一类轨道，后者回答哪个周期族。判据与闭值按 ADR 0068，实现随 #878。
+按中心天体与运动区域划分的粗分类，与按动力学族划分的分类标签正交。闭值为 `low_earth_orbit`、`medium_earth_orbit`、`highly_elliptical_orbit`、`elliptical_lunar_frozen_orbit`、`low_lunar_orbit`、`distant_lunar_orbit`。近地类按地心密切根数判定，环月类按月心根数判定。记录与响应同时给出 `orbit_class` 与 `taxonomy_labels`，前者回答哪一类轨道，后者回答哪个周期族。判据与闭值按 ADR 0068，实现随 #878。同名 `low_lunar_orbit` 也用作低月轨 CR3BP 族与库记录的族名（#874）。
 _避免_：轨道类型（与请求字段 `orbit_type` 混淆）
 
 ### 环月轨道（Lunar orbit）

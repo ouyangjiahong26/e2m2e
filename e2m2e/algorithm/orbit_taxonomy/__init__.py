@@ -18,9 +18,10 @@ from ...data.catalog.terminology import (
     label_legend,
     parse_taxonomy_label,
 )
-from .classify import TaxonomyResult, classify_orbit
+from .classify import LOW_MOON_RHO_MAX_DU, TaxonomyResult, classify_orbit
 
 __all__ = [
+    "LOW_MOON_RHO_MAX_DU",
     "TAXONOMY",
     "TAXONOMY_BY_CANONICAL",
     "Hemisphere",

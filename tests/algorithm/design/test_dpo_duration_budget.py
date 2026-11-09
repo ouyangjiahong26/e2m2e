@@ -38,3 +38,11 @@ def test_rejects_one_year_request(earth_moon_system):
     t_c = float(earth_moon_system.characteristic_time)
     with pytest.raises(ValueError, match="最多覆盖 2 圈"):
         _resolve_dpo_duration(PERIOD_TU, t_c, 31557600.0)
+
+
+def test_error_message_uses_family_label(earth_moon_system):
+    """顺行低月轨复用 DPO 口径时，超时长报错用本族名而非 DPO。"""
+    t_c = float(earth_moon_system.characteristic_time)
+    with pytest.raises(ValueError, match=r"低月轨顺行\s+星历修正最多覆盖") as exc:
+        _resolve_dpo_duration(PERIOD_TU, t_c, 31557600.0, label="低月轨顺行")
+    assert "DPO 星历修正" not in str(exc.value)
