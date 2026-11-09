@@ -26,6 +26,7 @@ from e2m2e.api.models import (
     TransferDesignResponse,
 )
 from e2m2e.data.constants import Datum
+from e2m2e.data.templates import EARTH_ORBIT_MIN_PERIGEE_ALTITUDE_KM, LEO_APOGEE_ALTITUDE_MAX_KM
 from e2m2e.data.types.orbit import OrbitFamily
 from e2m2e.status import ConvergenceState, FailureCause
 
@@ -60,6 +61,76 @@ class TestDesignOrbitRequest:
         assert elfo.inclination == 75.0
         assert elfo.arg_of_pericenter == 270.0
         assert elfo.perilune_height == 200.0
+
+    @pytest.mark.parametrize(
+        ("orbit_type", "semi_major_axis", "eccentricity", "inclination", "argument"),
+        [
+            ("LOW_EARTH_ORBIT", 6878.137, 0.0, 97.4017, 0.0),
+            ("MEDIUM_EARTH_ORBIT", 26560.0, 0.0, 55.0, 0.0),
+            ("HIGHLY_ELLIPTICAL_ORBIT", 26610.0, 0.74, 63.4349, 270.0),
+        ],
+    )
+    def test_earth_orbit_defaults_fall_inside_ranges(
+        self, orbit_type, semi_major_axis, eccentricity, inclination, argument
+    ):
+        request = DesignOrbitRequest(orbit_type=orbit_type)
+        assert request.semi_major_axis == semi_major_axis
+        assert request.eccentricity == eccentricity
+        assert request.inclination == inclination
+        assert request.argument_of_perigee == argument
+        assert request.right_ascension_of_ascending_node == 0.0
+        assert request.true_anomaly == 0.0
+        assert request.duration == 86400.0
+        ranges = DesignOrbitRequest.valid_ranges(orbit_type)
+        assert set(ranges) == {"semi_major_axis", "eccentricity", "inclination"}
+        for field in ranges:
+            assert ranges[field].contains(getattr(request, field))
+
+    def test_earth_orbit_boundary_and_combination_validation(self):
+        lean = DesignOrbitRequest(
+            orbit_type="LOW_EARTH_ORBIT", semi_major_axis=8378.137, eccentricity=0.0
+        )
+        assert lean.eccentricity == 0.0
+        with pytest.raises(ValidationError, match="medium_earth_orbit"):
+            DesignOrbitRequest(
+                orbit_type="LOW_EARTH_ORBIT", semi_major_axis=8378.137, eccentricity=0.01
+            )
+
+        heo = DesignOrbitRequest(orbit_type="HIGHLY_ELLIPTICAL_ORBIT", eccentricity=0.25)
+        assert heo.eccentricity == 0.25
+        with pytest.raises(ValidationError, match="eccentricity"):
+            DesignOrbitRequest(orbit_type="HIGHLY_ELLIPTICAL_ORBIT", eccentricity=0.2499)
+
+        with pytest.raises(ValidationError, match="近地点高度"):
+            DesignOrbitRequest(
+                orbit_type="LOW_EARTH_ORBIT", semi_major_axis=6600.0, eccentricity=0.1
+            )
+        with pytest.raises(ValidationError, match="low_earth_orbit"):
+            DesignOrbitRequest(
+                orbit_type="MEDIUM_EARTH_ORBIT", semi_major_axis=7478.138, eccentricity=0.0
+            )
+
+    def test_earth_orbit_published_lower_bounds_are_reachable(self):
+        """公开半长轴下限本身能构造出通过组合校验的请求。"""
+        heo_ranges = DesignOrbitRequest.valid_ranges("HIGHLY_ELLIPTICAL_ORBIT")
+        DesignOrbitRequest(
+            orbit_type="HIGHLY_ELLIPTICAL_ORBIT",
+            semi_major_axis=heo_ranges["semi_major_axis"].minimum,
+            eccentricity=heo_ranges["eccentricity"].minimum,
+        )
+
+        meo_ranges = DesignOrbitRequest.valid_ranges("MEDIUM_EARTH_ORBIT")
+        semi_major_axis = meo_ranges["semi_major_axis"].minimum
+        earth_radius_km = float(Datum.WGS84.earth_radius_km)
+        perigee_radius = earth_radius_km + EARTH_ORBIT_MIN_PERIGEE_ALTITUDE_KM
+        apogee_radius = earth_radius_km + LEO_APOGEE_ALTITUDE_MAX_KM
+        eccentricity = (apogee_radius - perigee_radius) / (2.0 * semi_major_axis)
+        meo = DesignOrbitRequest(
+            orbit_type="MEDIUM_EARTH_ORBIT",
+            semi_major_axis=semi_major_axis,
+            eccentricity=eccentricity,
+        )
+        assert meo.eccentricity == pytest.approx(eccentricity)
 
     @pytest.mark.parametrize(
         ("kwargs", "field"),

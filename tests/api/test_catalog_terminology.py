@@ -20,17 +20,23 @@ class TestCatalogTerminology:
         assert response.transfer_types == list(TRANSFER_TYPES)
 
     def test_record_families_cover_every_ingestable_family(self):
-        """闭值集 = 映射表像 ∪ 小写生成器类型（ADR 0044 决策 2 的不变式）。
+        """闭值集 = 映射表像 ∪ 小写生成器类型 ∪ 设计回落族名（ADR 0044 决策 2）。
 
         漂移是静默的（#627 新增 RO 时 ro 就漏在闭值集外）：设计映射表与
-        族生成入口两处能盖上库记录的族名必须落在闭值集内。
+        族生成入口，以及 design_orbit 里不在映射表的类型走的小写回落，
+        三处能盖上库记录的族名必须落在闭值集内。
         """
         from e2m2e.api.catalog_ingest import _DESIGN_FAMILY_POINT
-        from e2m2e.api.models import FamilyGenerationRequest
+        from e2m2e.api.models import DesignOrbitRequest, FamilyGenerationRequest
 
         expected = {family for family, _ in _DESIGN_FAMILY_POINT.values()}
         expected |= {
             orbit_type.lower() for orbit_type, _ in FamilyGenerationRequest.valid_range_contexts()
+        }
+        expected |= {
+            orbit_type.lower()
+            for orbit_type, _ in DesignOrbitRequest.valid_range_contexts()
+            if orbit_type not in _DESIGN_FAMILY_POINT
         }
         assert expected <= set(RECORD_ORBIT_FAMILIES), (
             f"闭值集缺 {sorted(expected - set(RECORD_ORBIT_FAMILIES))}"

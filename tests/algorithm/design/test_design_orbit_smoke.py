@@ -50,6 +50,74 @@ def test_design_orbit_elfo_minimal_real_call():
     assert result.moon_centric_elements is not None
 
 
+@pytest.mark.parametrize(
+    ("orbit_type", "options", "orbit_class"),
+    [
+        (
+            "LOW_EARTH_ORBIT",
+            {
+                "semi_major_axis": 6878.137,
+                "eccentricity": 0.0,
+                "inclination": 97.4017,
+                "right_ascension_of_ascending_node": 0.0,
+                "argument_of_perigee": 0.0,
+                "true_anomaly": 0.0,
+            },
+            "low_earth_orbit",
+        ),
+        (
+            "MEDIUM_EARTH_ORBIT",
+            {
+                "semi_major_axis": 26560.0,
+                "eccentricity": 0.0,
+                "inclination": 55.0,
+                "right_ascension_of_ascending_node": 0.0,
+                "argument_of_perigee": 0.0,
+                "true_anomaly": 0.0,
+            },
+            "medium_earth_orbit",
+        ),
+        (
+            "HIGHLY_ELLIPTICAL_ORBIT",
+            {
+                "semi_major_axis": 26610.0,
+                "eccentricity": 0.74,
+                "inclination": 63.4349,
+                "right_ascension_of_ascending_node": 0.0,
+                "argument_of_perigee": 270.0,
+                "true_anomaly": 0.0,
+            },
+            "highly_elliptical_orbit",
+        ),
+    ],
+)
+def test_design_orbit_earth_category_real_call(orbit_type, options, orbit_class):
+    """近地三类各自可收敛，响应类别由传播星历实测。"""
+    result = design_orbit(
+        make_design_request(
+            orbit_type=orbit_type,
+            duration=86400.0,
+            output_step=3600.0,
+            **options,
+        )
+    )
+    assert result.status is ConvergenceState.CONVERGED
+    assert result.cr3bp_orbit is None
+    assert np.isnan(result.cr3bp_jacobi)
+    assert result.correction is None
+    assert result.correction_method is None
+    assert result.orbit_class == orbit_class
+    assert len(result.ephemeris) > 1
+
+
+def test_design_orbit_class_mismatch_warns():
+    """实测类别与请求类型不同时只告警，不改写实测结果。"""
+    from e2m2e.algorithm.design.design_orbit import _warn_if_orbit_class_differs
+
+    with pytest.warns(UserWarning, match="传播后实测为"):
+        _warn_if_orbit_class_differs("LOW_EARTH_ORBIT", "medium_earth_orbit")
+
+
 # RO 的星历链路冒烟按 ADR 0037 归属 scripts/design_ro_ephemeris_smoke.py:
 # tests/conftest.py 把 Rust rayon 钉单线程, two_level 星历修正单线程实测
 # >600 s(多线程独立进程实测 219 s), 超出 pytest 可容规模。

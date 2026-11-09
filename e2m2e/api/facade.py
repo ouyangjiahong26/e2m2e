@@ -284,6 +284,7 @@ def _design_result_to_response(result: OrbitDesignResult) -> DesignOrbitResponse
         states=states,
         times=times,
         taxonomy_labels=taxonomy_labels,
+        orbit_class=result.orbit_class,
         ephemeris=_ephemeris_to_dict(result.ephemeris),
         drift_e=result.drift_e,
         drift_aop_deg=result.drift_aop_deg,

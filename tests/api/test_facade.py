@@ -67,6 +67,14 @@ class TestFacadeValidation:
                 perilune_height=40000.1,
             )
 
+    def test_earth_orbit_combination_mismatch_is_invalid_params(self):
+        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
+            Facade().design_orbit(
+                orbit_type="LOW_EARTH_ORBIT",
+                semi_major_axis=8378.137,
+                eccentricity=0.01,
+            )
+
     @pytest.mark.spice
     @requires_spice
     def test_dpo_duration_over_rev_budget_is_translated_to_invalid_params(self):

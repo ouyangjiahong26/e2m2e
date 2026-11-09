@@ -78,6 +78,10 @@ from ...data.catalog.terminology import (
     TaxonomyLabel,
 )
 from ...data.constants import MOON, Datum
+from ...data.templates import (
+    ORBIT_CLASS_ALTITUDE_TOL_KM,
+    earth_orbit_class,
+)
 from ...status import ConvergenceState, FailureCause, ResultStatus
 from ..dynamics import CR3BP_Dynamics
 from ..dynamics.cr3bp_system import CR3BP_System
@@ -95,14 +99,6 @@ _SOI_EXPONENT = 0.4
 #: 顺行与逆行共用同一阈值；低月轨类别也按该值折算公里。
 _LOW_MOON_RHO_MAX_DU = 0.031
 
-#: LEO 与 MEO 的远地点高度分界（km，ADR 0068 决策 2 的约定值）。
-_LEO_APOGEE_ALTITUDE_MAX_KM = 2000.0
-
-#: HEO 判据的偏心率门槛（Vallado 2013 常用口径）。ADR 0068 允许按
-#: 远地点高度或偏心率标定，本实现取偏心率，避免与 MEO 的高度分档
-#: 互相覆盖。
-_HEO_ECCENTRICITY_GATE = 0.25
-
 #: ELFO 判据的判据级门槛（ADR 0068 决策 2）。设计侧 3000 km 半长轴、
 #: 75° 倾角、200 km 近月点高度的成员实测 e≈0.354、i≈75°、rp≈1938 km，
 #: 一天弧段的 ω 长期漂移约 9°/年，十天弧段约 0.4°/年。
@@ -114,9 +110,6 @@ _ELFO_AOP_SECULAR_MAX_DEG_PER_YEAR = 30.0
 #: 月重力场参考半径（km），取数据层 MOON 常数（GRGM900C），与设计侧
 #: ELFO 管线的近月点高度口径一致。
 _MOON_REFERENCE_RADIUS_KM = cast(float, MOON.gravity_ref_radius_km)
-
-#: 高度分档的浮点容差（km），只吸收同一物理边界的舍入噪声。
-_ALTITUDE_TOL_KM = 1e-6
 
 #: 分类器支持的输入帧。会合系无量纲是既有 CR3BP 口径；gcrs_km 为
 #: 地心惯性位置速度（km、km/s）。
@@ -587,7 +580,7 @@ def _is_elfo(
         return False
     if not (_ELFO_INCLINATION_RANGE_DEG[0] <= inclination_deg <= _ELFO_INCLINATION_RANGE_DEG[1]):
         return False
-    if perilune_altitude_km > _ELFO_PERILUNE_ALTITUDE_MAX_KM + _ALTITUDE_TOL_KM:
+    if perilune_altitude_km > _ELFO_PERILUNE_ALTITUDE_MAX_KM + ORBIT_CLASS_ALTITUDE_TOL_KM:
         return False
     if secular_aop_rate_deg_per_year is None:
         return False
@@ -612,11 +605,7 @@ def _classify_earth_category(
             "mean_apogee_altitude_km": apogee_altitude,
         }
     )
-    if eccentricity >= _HEO_ECCENTRICITY_GATE:
-        return _category_result("highly_elliptical_orbit", diagnostics)
-    if apogee_altitude <= _LEO_APOGEE_ALTITUDE_MAX_KM + _ALTITUDE_TOL_KM:
-        return _category_result("low_earth_orbit", diagnostics)
-    return _category_result("medium_earth_orbit", diagnostics)
+    return _category_result(earth_orbit_class(eccentricity, apogee_altitude), diagnostics)
 
 
 def _classify_lunar_category(

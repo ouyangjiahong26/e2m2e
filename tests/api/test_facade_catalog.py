@@ -76,6 +76,7 @@ def _make_design_result(
         correction=SimpleNamespace(iterations=4) if with_cr3bp else None,
         correction_method="two_level" if with_cr3bp else None,
         force_config={"sun_body": 1},
+        orbit_class=None,
         status=ConvergenceState.CONVERGED,
         cause=FailureCause.NONE,
         message="任务完成",
