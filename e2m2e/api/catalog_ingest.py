@@ -116,14 +116,6 @@ _DESIGN_TAXONOMY_EXPECTATIONS: dict[str, set[str]] = {
         "resonant_4_3",
     },
     "direct_prograde_orbit": {"distant_prograde", "low_prograde_eastern", "low_prograde_western"},
-    # 低月轨按请求方向只覆盖一部分标签：顺行给 low_prograde_eastern/
-    # western，逆行给 low_retrograde。期望集取三者的并集，方向专属的
-    # 越界由成员过滤与分类器各自把关。
-    "low_lunar_orbit": {
-        "low_prograde_eastern",
-        "low_prograde_western",
-        "low_retrograde",
-    },
     "short_period_orbit": {"shortperiod_l4", "shortperiod_l5"},
     "long_period_orbit": {"longperiod_l4", "longperiod_l5"},
     # 周期倍化两族（#821）：族名闭值与几何标签并存（裁定不改穿越判据）。
@@ -137,6 +129,28 @@ _DESIGN_TAXONOMY_EXPECTATIONS: dict[str, set[str]] = {
     "tadpole": set(),
 }
 
+#: 低月轨族的分类学期望随请求方向收窄（#883）：顺行只覆盖
+#: ``low_prograde_eastern``/``low_prograde_western``，逆行只覆盖
+#: ``low_retrograde``。方向未知时取并集，供未传方向的直接调用方沿用旧行为。
+_LOW_LUNAR_ORBIT_EXPECTATIONS: dict[str, set[str]] = {
+    "prograde": {"low_prograde_eastern", "low_prograde_western"},
+    "retrograde": {"low_retrograde"},
+}
+
+
+def _design_taxonomy_expectations(
+    orbit_family: str | None, direction: str | None
+) -> set[str] | None:
+    """返回族的分类学期望集。None 表示不在分类学内，空集表示已知但置空。
+
+    低月轨族的期望按请求方向收窄；方向未知时取顺行与逆行的并集。
+    """
+    if orbit_family == "low_lunar_orbit":
+        if direction in _LOW_LUNAR_ORBIT_EXPECTATIONS:
+            return _LOW_LUNAR_ORBIT_EXPECTATIONS[direction]
+        return set().union(*_LOW_LUNAR_ORBIT_EXPECTATIONS.values())
+    return _DESIGN_TAXONOMY_EXPECTATIONS.get(orbit_family or "")
+
 
 def stamp_taxonomy_labels(
     orbit_family: str | None,
@@ -145,20 +159,22 @@ def stamp_taxonomy_labels(
     periodicity: str = "periodic",
     context: str = "",
     resonance_direction: str | None = None,
+    direction: str | None = None,
 ) -> tuple[list[str], list[str | None]]:
-    """对轨道成员做分类学实测打标（ADR 0042 决策 4）。
+    """对轨道成员做分类学实测打标（ADR 0042 决策 5）。
 
     期望集为空的族不跑分类器、全体置空；成员 states 为单点时按最小
     形态（须有 period）传播一个周期后分类。实测 primary 不在期望集 →
     记 warning 不失败（两边都保留，设计侧标签是 provenance）。
-    ``resonance_direction`` 给出设计侧请求的方向时，实测方向不符也走
-    同一条告警路径。
+    ``resonance_direction`` 给出设计侧请求的共振方向时，实测方向不符也走
+    同一条告警路径。``direction`` 给出低月轨请求的顺逆行方向时，期望集
+    按方向收窄，方向不符即落在期望集之外，走冲突告警。
 
     Returns:
         （记录级去重排序标签列表，成员级 primary 标签列表——无标签
         成员为 ``None``）。
     """
-    expected = _DESIGN_TAXONOMY_EXPECTATIONS.get(orbit_family or "")
+    expected = _design_taxonomy_expectations(orbit_family, direction)
     if expected is not None and not expected:
         return [], [None] * len(orbits)
     record_labels: set[str] = set()
@@ -239,11 +255,13 @@ def build_design_record(request: Any, result: Any) -> tuple[dict, dict[str, np.n
     taxonomy_labels: list[str] = []
     if cr3bp_orbit is not None:
         requested_direction = request.resonance_direction if selection == "resonant_orbit" else None
+        orbit_direction = request.direction if orbit_family == "low_lunar_orbit" else None
         taxonomy_labels, _ = stamp_taxonomy_labels(
             orbit_family,
             [cr3bp_orbit],
             context="design_orbit",
             resonance_direction=requested_direction,
+            direction=orbit_direction,
         )
     meta = _base_meta(
         source_tool="design_orbit",
@@ -283,6 +301,7 @@ def _family_member_rows(
     periodicity: str,
     context: str,
     resonance_direction: str | None = None,
+    direction: str | None = None,
 ) -> tuple[list[str], list[dict[str, Any]]]:
     """逐成员事实：实测标签（去重集合 + 逐成员 primary）与参数表。
 
@@ -296,6 +315,7 @@ def _family_member_rows(
         periodicity=periodicity,
         context=context,
         resonance_direction=resonance_direction,
+        direction=direction,
     )
     system = family.system
     char_length_km = getattr(system, "characteristic_length", None)
@@ -353,6 +373,7 @@ def build_family_records(
         resonance_direction=(
             request.resonance_direction if family.family_type == "resonant_orbit" else None
         ),
+        direction=request.direction if family.family_type == "low_lunar_orbit" else None,
     )
     family_id = uuid.uuid4().hex[:12]
     records: list[tuple[dict[str, Any], dict[str, np.ndarray]]] = []
@@ -435,6 +456,7 @@ def build_family_bundle(
         resonance_direction=(
             request.resonance_direction if family.family_type == "resonant_orbit" else None
         ),
+        direction=request.direction if family.family_type == "low_lunar_orbit" else None,
     )
 
     arrays: dict[str, np.ndarray] = {}

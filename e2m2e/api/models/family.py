@@ -199,7 +199,9 @@ _FAMILY_SPECIFIC_FIELDS: Mapping[str, frozenset[str]] = MappingProxyType(
                 "sampling_mode",
             }
         ),
-        "low_lunar_orbit": frozenset({"min_amplitude_km", "max_amplitude_km", "direction"}),
+        "low_lunar_orbit": frozenset(
+            {"min_amplitude_km", "max_amplitude_km", "direction", "sampling_mode"}
+        ),
         "resonant_orbit": frozenset(
             {
                 "resonance_p",
@@ -283,7 +285,12 @@ _FAMILY_OPTION_VALUES: Mapping[str, Mapping[str, tuple[str, ...]]] = MappingProx
                 "sampling_mode": ("natural-x0",),
             }
         ),
-        "low_lunar_orbit": MappingProxyType({"direction": ("prograde", "retrograde")}),
+        "low_lunar_orbit": MappingProxyType(
+            {
+                "direction": ("prograde", "retrograde"),
+                "sampling_mode": ("natural-x0",),
+            }
+        ),
         "resonant_orbit": MappingProxyType(
             {
                 "resonance_direction": RO_RESONANCE_DIRECTIONS,
@@ -421,7 +428,7 @@ class FamilyGenerationRequest(_ApiModel):
     sampling_mode: str | None = Field(
         default=None,
         description="采样规则：natural-z0/halo-segment/fixed-vz0/natural-amplitude/"
-        "linear-amplitudes/full-period-pal/bifurcation-pal；按族固定",
+        "natural-x0/linear-amplitudes/full-period-pal/bifurcation-pal；按族固定",
     )
     match_tolerance_km: float | None = Field(
         default=None,
@@ -610,14 +617,13 @@ class FamilyGenerationRequest(_ApiModel):
                 raise ValueError(
                     f"{sel} direction 必须为 {direction_options}，当前 {self.direction!r}"
                 )
-        sampling_options = options.get("sampling_mode")
-        if sampling_options is not None:
-            if self.sampling_mode is None:
-                self.sampling_mode = sampling_options[0]
-            elif self.sampling_mode not in sampling_options:
-                raise ValueError(
-                    f"{sel} sampling_mode 必须为 {sampling_options}，当前 {self.sampling_mode!r}"
-                )
+        sampling_options = options["sampling_mode"]
+        if self.sampling_mode is None:
+            self.sampling_mode = sampling_options[0]
+        elif self.sampling_mode not in sampling_options:
+            raise ValueError(
+                f"{sel} sampling_mode 必须为 {sampling_options}，当前 {self.sampling_mode!r}"
+            )
         # 按族填默认值
         if sel == "halo":
             assert self.libration_point is not None  # halo 必有平动点

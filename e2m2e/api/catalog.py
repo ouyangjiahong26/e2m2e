@@ -394,6 +394,7 @@ def _family_generation_payload(
     result: OrbitFamily | FamilyGenerationResult,
     *,
     requested_members: int | None = None,
+    direction: str | None = None,
 ) -> FamilyGenerationResponse:
     """把算法层成功或软失败统一投影为接口层专属响应。
 
@@ -421,6 +422,7 @@ def _family_generation_payload(
         family.orbits,
         periodicity=family.metadata.get("periodicity", "periodic"),
         context="orbit_family_generation",
+        direction=direction,
     )
     return FamilyGenerationResponse(
         status=status,
@@ -716,7 +718,7 @@ class Catalog:
                     direction=request.direction,
                     n_orbits=request.n_orbits,
                 )
-                response = _family_generation_payload(result)
+                response = _family_generation_payload(result, direction=request.direction)
             elif sel == "resonant_orbit":
                 from e2m2e.algorithm.family import design_resonant_orbit_family
 

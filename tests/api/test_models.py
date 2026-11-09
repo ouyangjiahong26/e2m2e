@@ -901,15 +901,17 @@ class TestFamilyGenerationRequest:
         """#874：低月轨族缺省顺行，振幅窗口与包络分别标定。"""
         request = FamilyGenerationRequest(orbit_type="low_lunar_orbit")
         assert request.direction == "prograde"
+        assert request.sampling_mode == "natural-x0"
         assert (request.min_amplitude_km, request.max_amplitude_km) == (4000.0, 11000.0)
 
         ranges = FamilyGenerationRequest.valid_ranges("low_lunar_orbit")
         assert "libration_point" not in ranges
         assert ranges["min_amplitude_km"].format_interval() == "[2100.0, 11400.0]"
         assert ranges["max_amplitude_km"].format_interval() == "[2100.0, 11400.0]"
-        # 离散选项只含有方向，采样规则固定为 natural-x0 不对外暴露
+        # 采样规则固定为 natural-x0，与其它族一样显式登记并参与严格校验
         assert FamilyGenerationRequest.valid_options("low_lunar_orbit") == {
             "direction": ("prograde", "retrograde"),
+            "sampling_mode": ("natural-x0",),
         }
 
     def test_low_lunar_family_rejects_invalid_requests(self):
@@ -931,8 +933,30 @@ class TestFamilyGenerationRequest:
             )
         with pytest.raises(ValidationError, match="不适用字段"):
             FamilyGenerationRequest(orbit_type="low_lunar_orbit", north_south=1)
-        with pytest.raises(ValidationError, match="不适用字段"):
+        with pytest.raises(ValidationError, match="sampling_mode 必须为"):
             FamilyGenerationRequest(orbit_type="low_lunar_orbit", sampling_mode="grid")
+
+    def test_low_lunar_family_accepts_registered_sampling_mode(self):
+        request = FamilyGenerationRequest(orbit_type="low_lunar_orbit", sampling_mode="natural-x0")
+        assert request.sampling_mode == "natural-x0"
+
+    def test_family_option_registry_matches_allowed_fields(self):
+        """每个离散选项字段都在登记表有条目，每条登记也都是允许字段。"""
+        from e2m2e.api.models.family import _FAMILY_OPTION_VALUES, _FAMILY_SPECIFIC_FIELDS
+
+        discrete_fields = {
+            "sampling_mode",
+            "continuation_direction",
+            "resonance_direction",
+            "direction",
+        }
+        assert set(_FAMILY_OPTION_VALUES) <= set(_FAMILY_SPECIFIC_FIELDS)
+        for family, allowed in _FAMILY_SPECIFIC_FIELDS.items():
+            registered = set(_FAMILY_OPTION_VALUES[family])
+            assert "sampling_mode" in registered, family
+            assert registered <= allowed, family
+            assert (allowed & discrete_fields) <= registered, family
+            assert all(_FAMILY_OPTION_VALUES[family][name] for name in registered), family
 
     def test_rejects_invalid_family_specific_fields(self):
         with pytest.raises(ValidationError, match="perilune_height_max_km"):

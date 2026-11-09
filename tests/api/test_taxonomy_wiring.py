@@ -10,14 +10,15 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from e2m2e.algorithm.dynamics.cr3bp_system import CR3BPSystem
 from e2m2e.api.catalog import _family_generation_payload
-from e2m2e.api.catalog_ingest import build_family_records
-from e2m2e.api.models import FamilyGenerationRequest
+from e2m2e.api.catalog_ingest import build_design_record, build_family_records
+from e2m2e.api.models import DesignOrbitRequest, FamilyGenerationRequest
 from e2m2e.data.catalog import CatalogFilter, CatalogStore
 from e2m2e.data.constants import Datum
 from e2m2e.data.types.orbit import Orbit, OrbitFamily
@@ -26,6 +27,20 @@ from e2m2e.status import ConvergenceState, FailureCause
 pytestmark = pytest.mark.interface
 
 BASELINE_DIR = Path(__file__).resolve().parents[2] / "datasets" / "catalog_baseline"
+
+
+def _baseline_member(name: str) -> Orbit:
+    """取 baseline 的首个成员并补上周期，与生产 ingest 的单点输入同构。"""
+    meta = json.loads((BASELINE_DIR / f"baseline-{name}.json").read_text(encoding="utf-8"))
+    bundle = np.load(BASELINE_DIR / f"baseline-{name}.npz")
+    system = CR3BPSystem(mu=Datum.DE421.mu, primary="earth", secondary="moon")
+    orbit = Orbit(
+        states=bundle["cr3bp/members/0000/states"][0].reshape(1, -1),
+        times=np.array([0.0]),
+        system=system,
+    )
+    orbit.period = meta["members"][0]["period"]
+    return orbit
 
 
 def _family_from_baseline(
@@ -157,6 +172,87 @@ def test_family_payload_enrichment():
     family, _ = _family_from_baseline("spo-l4", "short_period_orbit")
     response = _family_generation_payload(family)
     assert response.taxonomy_labels == ["shortperiod_l4"]
+
+
+def _low_lunar_family(name: str, direction: str) -> tuple[OrbitFamily, FamilyGenerationRequest]:
+    family, _ = _family_from_baseline(name, "low_lunar_orbit")
+    return family, FamilyGenerationRequest(orbit_type="low_lunar_orbit", direction=direction)
+
+
+def test_low_lunar_family_direction_match_has_no_warning(caplog):
+    """顺行请求配顺行成员、逆行请求配逆行成员都不告警。"""
+    prograde_family, prograde_request = _low_lunar_family("dpo", "prograde")
+    with caplog.at_level(logging.WARNING, logger="e2m2e.api.catalog_ingest"):
+        _, records = _record(prograde_family, prograde_request)
+    assert all(
+        meta["classification"]["taxonomy_labels"] == ["low_prograde_western"]
+        for meta, _arrays in records
+    )
+    assert not any("分类学冲突" in record.message for record in caplog.records)
+
+    caplog.clear()
+    retro_family, retro_request = _low_lunar_family("dro", "retrograde")
+    with caplog.at_level(logging.WARNING, logger="e2m2e.api.catalog_ingest"):
+        _, records = _record(retro_family, retro_request)
+    assert all(
+        meta["classification"]["taxonomy_labels"] == ["low_retrograde"] for meta, _arrays in records
+    )
+    assert not any("分类学冲突" in record.message for record in caplog.records)
+
+
+def test_low_lunar_family_direction_mismatch_warns_and_keeps_measured(caplog):
+    """顺行请求配逆行成员、逆行请求配顺行成员都告警，标签按实测保留。"""
+    prograde_family, prograde_request = _low_lunar_family("dro", "prograde")
+    with caplog.at_level(logging.WARNING, logger="e2m2e.api.catalog_ingest"):
+        _, records = _record(prograde_family, prograde_request)
+    assert all(
+        meta["classification"]["taxonomy_labels"] == ["low_retrograde"] for meta, _arrays in records
+    )
+    assert any("分类学冲突" in record.message for record in caplog.records)
+
+    caplog.clear()
+    retro_family, retro_request = _low_lunar_family("dpo", "retrograde")
+    with caplog.at_level(logging.WARNING, logger="e2m2e.api.catalog_ingest"):
+        _, records = _record(retro_family, retro_request)
+    assert all(
+        meta["classification"]["taxonomy_labels"] == ["low_prograde_western"]
+        for meta, _arrays in records
+    )
+    assert any("分类学冲突" in record.message for record in caplog.records)
+
+
+def test_low_lunar_payload_enrichment_uses_request_direction(caplog):
+    """族生成响应富化按请求方向收窄期望集，方向不符走冲突告警。"""
+    family, _ = _low_lunar_family("dro", "prograde")
+    with caplog.at_level(logging.WARNING, logger="e2m2e.api.catalog_ingest"):
+        response = _family_generation_payload(family, direction="prograde")
+    assert response.taxonomy_labels == ["low_retrograde"]
+    assert any("分类学冲突" in record.message for record in caplog.records)
+
+
+def test_low_lunar_design_record_uses_request_direction(caplog):
+    """设计侧入库按请求方向收窄期望集，方向不符走冲突告警并保留实测。"""
+    request = DesignOrbitRequest(orbit_type="low_lunar_orbit", direction="prograde")
+    result = SimpleNamespace(
+        cr3bp_orbit=_baseline_member("dro"),
+        ephemeris=None,
+        orbit_class=None,
+        status=ConvergenceState.CONVERGED,
+        cause=FailureCause.NONE,
+        message="任务完成",
+        cr3bp_jacobi=None,
+        correction=None,
+        epoch_utc="2024-01-01T00:00:00",
+        duration_day=1.0,
+        output_step_sec=7200.0,
+        correction_method="segmented",
+    )
+    with caplog.at_level(logging.WARNING, logger="e2m2e.api.catalog_ingest"):
+        built = build_design_record(request, result)
+    assert built is not None
+    meta, _arrays = built
+    assert meta["classification"]["taxonomy_labels"] == ["low_retrograde"]
+    assert any("分类学冲突" in record.message for record in caplog.records)
 
 
 def test_store_roundtrip_members_carry_labels(tmp_path):
