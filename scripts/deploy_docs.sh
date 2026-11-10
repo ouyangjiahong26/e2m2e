@@ -37,7 +37,8 @@ ssh_base=(ssh "${ssh_opts[@]}" "$remote")
 rsync -a --delete -e "ssh ${ssh_opts[*]}" public/ "$remote:$root/$release/"
 # 原子切换：临时软链改名替换。nginx 每个请求按软链解析，切换瞬间不会读到半套页面
 "${ssh_base[@]}" "ln -sfn '$release' '$root/.current.tmp' && mv -Tf '$root/.current.tmp' '$root/current'"
-# 版本目录按修改时间保留最近 keep 个，current 指向的那版永不删除：
-# rsync 会保留源目录的修改时间，重跑旧流水线时它的版本目录可能看着最旧。
-"${ssh_base[@]}" "cd '$root/releases' && current=\$(readlink ../current | sed 's#^releases/##') && ls -1t | grep -vxF \"\$current\" | tail -n +$((keep)) | xargs -r rm -rf --"
+# 版本目录按修改时间保留最近 keep 个，current 指向的那版永不删除。
+# 软链目标可能被手工改成绝对路径或 ./releases/<sha>，先归一成目录名再比对；
+# 解析不到当前版本时直接报错，宁可少删也不误删线上正在用的目录。
+"${ssh_base[@]}" "cd '$root/releases' && link=\$(readlink -f ../current || true) && [ -n \"\$link\" ] && current=\$(basename \"\$link\") && ls -1t | grep -vxF -- \"\$current\" | tail -n +$((keep)) | xargs -r rm -rf --"
 "${ssh_base[@]}" "readlink '$root/current'"
