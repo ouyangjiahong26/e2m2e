@@ -40,5 +40,5 @@ rsync -a --delete -e "ssh ${ssh_opts[*]}" public/ "$remote:$root/$release/"
 # 版本目录按修改时间保留最近 keep 个，current 指向的那版永不删除。
 # 软链目标可能被手工改成绝对路径或 ./releases/<sha>，先归一成目录名再比对；
 # 解析不到当前版本时直接报错，宁可少删也不误删线上正在用的目录。
-"${ssh_base[@]}" "cd '$root/releases' && link=\$(readlink -f ../current || true) && [ -n \"\$link\" ] && current=\$(basename \"\$link\") && ls -1t | grep -vxF -- \"\$current\" | tail -n +$((keep)) | xargs -r rm -rf --"
+"${ssh_base[@]}" "cd '$root/releases' && link=\$(readlink -f ../current 2>/dev/null || true) && { [ -n \"\$link\" ] && [ -d \"\$link\" ]; } || { echo 'current 软链缺失或指向不存在的目录，跳过清理' >&2; exit 1; } && current=\$(basename \"\$link\") && ls -1t | grep -vxF -- \"\$current\" | tail -n +$((keep)) | xargs -r rm -rf --"
 "${ssh_base[@]}" "readlink '$root/current'"
