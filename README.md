@@ -6,7 +6,7 @@
 [![Python Version](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![CI](https://jihulab.com/cislunarspace/e2m2e/badges/master/pipeline.svg)](https://jihulab.com/cislunarspace/e2m2e/-/pipelines)
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
-[![Docs](https://img.shields.io/badge/docs-在线文档-blue)](https://e2m2e-629edf.pages.jihulab.net)
+[![Docs](https://img.shields.io/badge/docs-在线文档-blue)](https://e2m2e.cislunarspace.cn)
 
 e2m2e 是地月空间算法工具集，覆盖 CR3BP 任务轨道与轨道族、星历传播、转移设计、轨道保持、时空坐标转换、轨道库和地月空间分区分析。数值密集路径由 Rust 与 PyO3 扩展 `e2m2e._integrators` 承担，Python 侧负责问题构造、算法编排和接口边界。
 
@@ -24,7 +24,7 @@ uv pip install e2m2e
 
 `UV_INDEX_URL` 对同一个 shell 里后续的安装命令都生效。
 
-仓库里没有的依赖（numpy、scipy 等）由该实例转发到公开 PyPI，不需要另配索引。发版流程与平台矩阵见文档站的[内部发行](https://e2m2e-629edf.pages.jihulab.net/release.html)页。
+仓库里没有的依赖（numpy、scipy 等）由该实例转发到公开 PyPI，不需要另配索引。发版流程与平台矩阵见文档站的[内部发行](https://e2m2e.cislunarspace.cn/release.html)页。
 
 从源码开发：
 
@@ -148,7 +148,7 @@ uv pip install "e2m2e[mcp]"
 
 ## 文档
 
-在线文档包含教程、示例、API 参考与算法层参考：<https://e2m2e-629edf.pages.jihulab.net>。教程走接口层暴露类，示例脚本走 `algorithm` 层细粒度 API。算法层的收录范围与逐项覆盖审计见文档站的“文档覆盖面与收录范围”页。本地构建：
+在线文档包含教程、示例、API 参考与算法层参考：<https://e2m2e.cislunarspace.cn>，经 `login.cislunarspace.cn` 统一登录访问，master 每次构建后自动部署。教程走接口层暴露类，示例脚本走 `algorithm` 层细粒度 API。算法层的收录范围与逐项覆盖审计见文档站的“文档覆盖面与收录范围”页。本地构建：
 
 ```bash
 uv pip install sphinx myst-parser sphinx-autoapi shibuya

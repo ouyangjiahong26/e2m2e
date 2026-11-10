@@ -77,7 +77,7 @@ e2m2e = "e2m2e.api.cli.main:main"
 Homepage = "https://jihulab.com/cislunarspace/e2m2e"
 Repository = "https://jihulab.com/cislunarspace/e2m2e"
 Issues = "https://jihulab.com/cislunarspace/e2m2e/-/issues"
-Documentation = "https://e2m2e-629edf.pages.jihulab.net"
+Documentation = "https://e2m2e.cislunarspace.cn"
 
 [tool.maturin]
 manifest-path = "crates/e2m2e-integrators/Cargo.toml"
