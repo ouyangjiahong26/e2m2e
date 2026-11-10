@@ -29,7 +29,7 @@
 2. 建分支，分支名建议 `fix/<简述>` 或 `feat/<简述>`。
 3. 本地验证 `make test` 与 `make check` 通过。新增或改变行为要有对应测试。
 4. 开 MR 指向 `master`。标题带意图标签（见标题约定），正文按模板给出的固定小标题与[正文写作约定](#正文写作约定)完整填写。一个 MR 只做一件事。commit message 用中文 conventional commits（如 `fix(catalog): 修正……`），标题不使用破折号（中文长横线）。
-5. CI 的 `lint` 与 `typecheck` 必须通过。`rust-test-windows` 只在 Rust 输入变化时运行，运行后必须通过，tag 管道始终运行该作业。提交后还要等待 bot 自动审查：bot 结论为可合并时继续等 CI，结论为不可合并或需要修改时先改再重推，不必等 CI。评审通过后由维护者合并。
+5. CI 的 `lint`、`typecheck` 与 `docs-check` 必须通过。`docs-check` 在合并请求上做文档零告警构建（`sphinx -W --keep-going`），与 master 的 `pages` 作业共用同一套构建命令。`rust-test-windows` 只在 Rust 输入变化时运行，运行后必须通过，tag 管道始终运行该作业。提交后还要等待 bot 自动审查：bot 结论为可合并时继续等 CI，结论为不可合并或需要修改时先改再重推，不必等 CI。评审通过后由维护者合并。
 6. 正文达到上述要求后再等待合并。评审按写作约定核对正文是否回答完整、行文是否可读，缺项的 MR 由作者在合并前补正。
 
 

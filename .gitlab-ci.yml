@@ -1,7 +1,8 @@
 # CI（Jihulab / GitLab CI）。作业面与原 GitHub Actions 对齐：
 # lint = cargo fmt/clippy + ruff + 三个结构门禁，typecheck = mypy，
 # rust-test-windows = cargo test --workspace 串行（Windows runner），
-# pages = Sphinx 零告警构建并部署 Jihulab Pages。
+# docs-check / pages = Sphinx 零告警构建，前者在合并请求上守门禁，后者在
+# master 上部署 Jihulab Pages。
 # 发版：tag vX.Y.Z 触发 build-wheel-linux、build-wheel-windows 与
 # publish-internal，wheel 上传到项目级 PyPI 包仓库（私有，token 安装），
 # 不再向公开 PyPI 发布（ADR 0065）。
@@ -282,20 +283,34 @@ publish-internal:
       dist/*.whl
 
 # 在线文档（issue #651）：只装文档工具链，不安装 e2m2e 本体，构建机不需要
-# Rust 与 CSPICE。-W 维持零告警门禁。产物经 GitLab Pages 部署到
-# https://e2m2e-629edf.pages.jihulab.net。
-pages:
-  stage: deploy
+# Rust 与 CSPICE。-W 维持零告警门禁。master 上由 pages 构建并部署到
+# https://e2m2e-629edf.pages.jihulab.net，合并请求上由 docs-check 守同一道
+# 门禁（issue #886）。
+.docs-build: &docs-build
   tags: [local]
   image: python:3.13-bookworm
-  # 与测试无关，master 上立即启动，不再排在 test stage 之后。
+  # 与测试无关，立即启动，不排在 test stage 之后。
   needs: []
-  rules:
-    - if: $CI_COMMIT_BRANCH == "master"
   script:
     - python3 -m venv .venv
     - .venv/bin/python -m pip install --quiet --disable-pip-version-check sphinx myst-parser sphinx-autoapi shibuya
     - .venv/bin/python -m sphinx -W --keep-going -b html docs public
+
+docs-check:
+  <<: *docs-build
+  stage: lint
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  artifacts:
+    paths:
+      - public
+    expire_in: 1 week
+
+pages:
+  <<: *docs-build
+  stage: deploy
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master"
   artifacts:
     paths:
       - public

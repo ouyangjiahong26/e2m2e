@@ -78,7 +78,7 @@ e2m2e 对外提供一套工具，按职责分给三个类：任务级入口 `Fac
 
 ### 任务级工具（Facade）
 
-- `design_orbit`：任务轨道设计。`orbit_type` 覆盖 `dro`、`direct_prograde_orbit`、`low_lunar_orbit`、`nrho`、`halo`、`lyapunov`、`lissajous`、`axial`、`vertical`、`resonant_orbit`、`elliptical_lunar_frozen_orbit`，以及 L4、L5 三角平动点的 `short_period_orbit`、`long_period_orbit`、`horseshoe` 细分。含微分修正、多重打靶与延拓，全链路从 CR3BP 初猜经星历修正到高精度预报。
+- `design_orbit`：任务轨道设计。`orbit_type` 覆盖 `dro`、`direct_prograde_orbit`、`low_lunar_orbit`、`nrho`、`halo`、`lyapunov`、`lissajous`、`axial`、`vertical`、`resonant_orbit`、`elliptical_lunar_frozen_orbit`，以及 L4、L5 三角平动点的 `l4`、`l5` 与其 `short_period_orbit`、`long_period_orbit`、`horseshoe` 细分，另有近地三类 `low_earth_orbit`、`medium_earth_orbit`、`highly_elliptical_orbit`。含微分修正、多重打靶与延拓，全链路从 CR3BP 初猜经星历修正到高精度预报。
 - `control_orbit`：轨道保持蒙特卡洛仿真。支持特征点、目标点严格、目标点宽松三种控制律，以及测定轨与推力误差仿真、角动量管理（姿态发动机联合控制）。名义轨道可由轨道库记录或星历对象接入，契约只保证 `NominalOrbit` 等间距状态表。Floquet 基与投影因子预计算不在本仓库范围内，原因见 [.out-of-scope/nominal-orbit-floquet-precompute.md](.out-of-scope/nominal-orbit-floquet-precompute.md)。
 - `transfer_design`：转移轨道设计，覆盖脉冲、低能量、低推力和网格搜索四类方法。脉冲类含 Lambert 求解与 porkchop 扫描、Lawden 主矢量多脉冲优化、霍曼直接转移。低能量类含月球引力辅助、弱稳定边界弹道捕获、不变流形与庞加莱截面拼接。低推力类用 Q-law 初猜加打靶或配点。网格搜索加非线性规划的两步法在 Rust 侧用 Rayon 并行。
 - `mission_architecture_search`：行星际多借力链（MGA）网格搜索。每个转移段（leg）用 Lambert 求解，借力点按无动力飞越等模与近心点约束筛选，再用日心 Tisserand 参数诊断，返回前 N 个候选。
@@ -148,7 +148,7 @@ uv pip install "e2m2e[mcp]"
 
 ## 文档
 
-在线文档包含教程、示例与 API 参考：<https://e2m2e-629edf.pages.jihulab.net>。教程走接口层暴露类，示例脚本走 `algorithm` 层细粒度 API。本地构建：
+在线文档包含教程、示例、API 参考与算法层参考：<https://e2m2e-629edf.pages.jihulab.net>。教程走接口层暴露类，示例脚本走 `algorithm` 层细粒度 API。算法层的收录范围与逐项覆盖审计见文档站的“文档覆盖面与收录范围”页。本地构建：
 
 ```bash
 uv pip install sphinx myst-parser sphinx-autoapi shibuya

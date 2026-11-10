@@ -32,6 +32,8 @@ _configured = False
 def setup_cjk_font() -> None:
     """把系统可用的第一个 CJK 字体加入 matplotlib 回退链（幂等）。"""
     global _configured
+    # 部分中文字体不含 U+2212，坐标轴负号画不出；统一改用 ASCII 减号。
+    matplotlib.rcParams["axes.unicode_minus"] = False
     if _configured:
         return
 

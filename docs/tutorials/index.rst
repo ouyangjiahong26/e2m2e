@@ -7,7 +7,7 @@ CLI 与 MCP 等价入口。示例脚本（``examples/``）走 algorithm 层细�
 :doc:`/examples/index`。
 
 教程按从概念到集成的顺序排列。初次使用先读核心概念，再按轨道设计、预报、
-保持、转移、坐标、轨道库、分区、集成的顺序推进。
+保持、转移、多借力与低推力、坐标、轨道库、分区、集成的顺序推进。
 
 前置约定：代码在装好 e2m2e 的环境里运行（见 :doc:`/install`）。涉及星历的任务
 要求 SPICE 内核在仓库根 ``kernels/`` 或 ``$SPICE_KERNEL_DIR`` 指向的目录。
@@ -22,6 +22,7 @@ CLI 与 MCP 等价入口。示例脚本（``examples/``）走 algorithm 层细�
    orbit-propagation
    station-keeping
    transfer-design
+   mga-low-thrust
    spacetime-transform
    orbit-catalog
    spatiography

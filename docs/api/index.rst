@@ -1,9 +1,11 @@
 API 参考
 ========
 
-API 参考由 `sphinx-autoapi <https://sphinx-autoapi.readthedocs.io/>`_ 从源码
-docstring 静态生成（构建时解析而不导入模块），覆盖 ``e2m2e`` 全部公开
-Python 模块。
+自动 API 参考由 `sphinx-autoapi <https://sphinx-autoapi.readthedocs.io/>`_ 从
+源码 docstring 静态生成（构建时解析而不导入模块），收录接口层、数值门面与
+契约模块与日志工具：``e2m2e.api``、``e2m2e.integrators``、``e2m2e.status``、
+``e2m2e.exceptions``、``e2m2e.spice_ext``、``e2m2e.tools``。算法层与数据层不在这份自动参考
+里，前者见 :doc:`algorithm`，两者的收录范围与逐项审计见 :doc:`coverage`。
 
 阅读顺序建议：
 
@@ -14,9 +16,9 @@ Python 模块。
 - 数值门面：``e2m2e.integrators`` 是 Rust 积分器扩展的公共适配层。
 - 契约：``e2m2e.status`` 给出状态三元组与原因码，``e2m2e.exceptions`` 给出
   异常层次。
-- 编排层：``e2m2e.algorithm`` 是动力学、轨道族、转移、站保等编排器
-  （教程与示例用到时才需要）。
-- 数据层：``e2m2e.data`` 是常数、内核、坐标系、轨道库存储。
+- 编排层：``e2m2e.algorithm`` 是动力学、轨道族、转移、站保等编排器。
+  对外承诺的三块能力与入口见 :doc:`algorithm`，签名以源码 docstring 为准。
+- 数据层：``e2m2e.data`` 是常数、内核、坐标系、轨道库存储，不进站内参考页。
 
 对 MCP、CLI 与 sidecar 而言，工具面的权威清单是
 ``tool_inventory(Facade())``，本站页面与它同源派生，以它为准。
@@ -25,3 +27,5 @@ Python 模块。
    :maxdepth: 2
 
    /autoapi/e2m2e/index
+   algorithm
+   coverage
