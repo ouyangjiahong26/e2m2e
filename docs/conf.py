@@ -38,8 +38,15 @@ myst_heading_anchors = 3
 # 主题：shibuya（明暗双模式、中文排版友好）。构建机只装文档工具链，
 # 不 import 包本体。
 html_theme = "shibuya"
-# 组织 logo 与站点图标（docs/_static/，Sphinx 默认静态目录）
-html_logo = "_static/logo.png"
+# 标志与站点图标（docs/_static/）。Sphinx 的 html_static_path 默认为空，整套
+# 静态目录要显式登记，否则只有被 html_logo 或 html_favicon 点名的文件会复制。
+html_static_path = ["_static"]
+# shibuya 按明暗模式分别取两个标志，模板用 pathto 解析，
+# 取值写相对文档源目录的完整路径。
+html_theme_options = {
+    "light_logo": "_static/logo.png",
+    "dark_logo": "_static/logo-dark.png",
+}
 html_favicon = "_static/favicon.ico"
 
 # autoapi 的静态导入解析无法解析 Rust 扩展符号（e2m2e.integrators.*），
