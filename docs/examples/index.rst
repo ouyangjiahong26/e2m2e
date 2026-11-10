@@ -1,7 +1,7 @@
 示例脚本
 ========
 
-仓库 ``examples/`` 下的四个脚本演示完整任务链路，与教程的差异：
+仓库 ``examples/`` 下的八个脚本演示完整任务链路与算法层能力，与教程的差异：
 
 - 走 algorithm 层细粒度 API（``e2m2e.algorithm.design``、
   ``e2m2e.algorithm.station_keeping`` 等）并直接使用 ``DesignOrbitRequest``
@@ -22,3 +22,7 @@
    propagate
    control
    transfer
+   torus
+   torus-3d
+   formation
+   taxonomy
