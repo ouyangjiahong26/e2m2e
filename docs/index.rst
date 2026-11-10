@@ -48,11 +48,10 @@ e2m2e（Earth to Moon, Moon to Earth）是地月空间算法工具集，覆盖 C
 许可证
 ------
 
-e2m2e 以内部专有许可发布，不是开源软件，条款见仓库 `LICENSE
-<https://jihulab.com/cislunarspace/e2m2e/-/blob/master/LICENSE>`_。2026-11-04
-之前公开发布的版本仍按发布时的 Apache-2.0 授权。二进制发行版包含的第三方
-组件按其各自许可证授权，见仓库 `NOTICE
-<https://jihulab.com/cislunarspace/e2m2e/-/blob/master/NOTICE>`_：
+e2m2e 以内部专有许可发布，不是开源软件，条款见随本站发布的
+:download:`LICENSE <../LICENSE>`。2026-11-04 之前公开发布的版本仍按发布时的
+Apache-2.0 授权。二进制发行版包含的第三方组件按其各自许可证授权，清单见
+:download:`NOTICE <../NOTICE>`：
 
 - CSPICE Toolkit，NASA JPL／NAIF 开发并提供。
 - Lambert 求解器，移植自 Fortran-Astrodynamics-Toolkit（BSD-3-Clause）。

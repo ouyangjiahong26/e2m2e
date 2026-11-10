@@ -283,8 +283,9 @@ publish-internal:
       dist/*.whl
 
 # 在线文档（issue #651）：只装文档工具链，不安装 e2m2e 本体，构建机不需要
-# Rust 与 CSPICE。-W 维持零告警门禁。master 上由 pages 构建并部署到
-# https://e2m2e-629edf.pages.jihulab.net，合并请求上由 docs-check 守同一道
+# Rust 与 CSPICE。-W 维持零告警门禁。master 上由 pages 构建并发布 Jihulab Pages
+# https://e2m2e-629edf.pages.jihulab.net，deploy-docs 再把同一份产物部署到内部
+# 文档站 e2m2e.cislunarspace.cn（issue #887），合并请求上由 docs-check 守同一道
 # 门禁（issue #886）。
 .docs-build: &docs-build
   tags: [local]
@@ -314,3 +315,19 @@ pages:
   artifacts:
     paths:
       - public
+
+# 文档站内部部署（issue #887）：master 的 pages 产物经 rsync 同步到主机的
+# 版本目录并原子切换 current 软链，站点由 login.cislunarspace.cn 统一登录
+# 门控。部署身份是主机上只写文档目录的受限账户，密钥与 known_hosts 经
+# file 类型的保护变量注入，变量缺失时作业失败，不静默跳过。
+deploy-docs:
+  stage: deploy
+  tags: [local]
+  image: python:3.13-bookworm
+  needs:
+    - job: pages
+      artifacts: true
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master"
+  script:
+    - bash scripts/deploy_docs.sh
