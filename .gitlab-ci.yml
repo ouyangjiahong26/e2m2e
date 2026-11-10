@@ -324,6 +324,9 @@ deploy-docs:
   stage: deploy
   tags: [local]
   image: python:3.13-bookworm
+  # 同一时间只跑一个部署，避免两次 master 合并的作业交错切换 current 与清理版本目录
+  resource_group: deploy-docs
+  interruptible: false
   needs:
     - job: pages
       artifacts: true
