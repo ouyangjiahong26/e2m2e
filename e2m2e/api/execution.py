@@ -11,6 +11,7 @@ worker 子进程本体（mcp/worker.py）同样经 :func:`execute_tool` 执行�
 
 from __future__ import annotations
 
+import json
 import sys
 from typing import TYPE_CHECKING, Any
 
@@ -29,8 +30,11 @@ __all__ = [
     "BINARY_FRAME_TOOLS",
     "LONG_RUNNING_TOOLS",
     "WORKER_ARGV",
+    "WORKER_KILL_TIMEOUT_SEC",
     "execute_tool",
+    "parse_worker_line",
     "preflight",
+    "worker_crashed_envelope",
     "worker_request_payload",
 ]
 
@@ -52,6 +56,11 @@ BINARY_DTYPES = ("f32", "f64")
 # worker 子进程命令（#607 起两个传输层共用；测试注入 fake worker 时
 # monkeypatch 此常量）。
 WORKER_ARGV = [sys.executable, "-m", "e2m2e.api.mcp.worker"]
+
+# kill 后等待子进程退出的上限（秒）：Windows TerminateProcess 即时生效，
+# 此为病理情形兜底；超时不再阻塞收尾。MCP 的异步收尾与 sidecar 的读环
+# 退出共用同一时限（#890）。
+WORKER_KILL_TIMEOUT_SEC = 10.0
 
 
 # 大数组走二进制帧的工具→响应帧抽取函数映射。
@@ -213,3 +222,22 @@ def worker_request_payload(tool: str, arguments: dict[str, Any], config: Config)
     解析共用。
     """
     return {"tool": tool, "arguments": arguments, "config": config.to_payload()}
+
+
+def parse_worker_line(raw: bytes | str) -> dict[str, Any] | None:
+    """worker 标准输出的一行 → 消息字典；非 JSON 行与非对象行返回 None。
+
+    worker 的 stdout 与算法层、数据层的 ``print`` 共用一条管道，坏行只
+    表示该行不是协议消息，跳过继续读；流结束由取行方（EOF）判定。MCP、
+    CLI、sidecar 三个适配器共用本判定，坏行的处理不再分叉（#890）。
+    """
+    try:
+        message = json.loads(raw)
+    except ValueError:
+        return None
+    return message if isinstance(message, dict) else None
+
+
+def worker_crashed_envelope(exit_code: int | None) -> envelope.Envelope:
+    """worker 未返回结果行（崩溃或异常退出）时的统一错误信封（#890）。"""
+    return envelope.error_envelope("WORKER_CRASHED", f"worker 进程未返回结果（exit={exit_code}）")

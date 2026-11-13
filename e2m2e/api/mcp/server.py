@@ -58,11 +58,8 @@ _PROGRESS_SEND_TIMEOUT_SEC = 5.0
 # 长任务工具清单（LONG_RUNNING_TOOLS）在执行核心 e2m2e.api.execution：
 # 两个传输层共同消费的单一来源（#601）。本模块只负责“何时 spawn”。
 
-# worker 子进程命令常量在执行核心 execution.WORKER_ARGV（#607 起
-# sidecar 同为 spawn 方，单一来源）；测试注入 fake worker 时 patch 它。
-# 取消后 kill+收尸的时限（秒）：Windows TerminateProcess 即时生效，此为
-# 病理情形兜底，超时也不再阻塞取消收尾。
-_KILL_REAP_TIMEOUT_SEC = 10.0
+# worker 子进程命令与 kill 收尸时限同样来自执行核心（#607、#890）；测试
+# 注入 fake worker 时 patch 前者。
 
 
 def make_progress_reporter(context: Any) -> Any:
@@ -152,21 +149,20 @@ async def run_tool_in_worker(
     proc = await anyio.open_process(
         execution.WORKER_ARGV, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=None
     )
-    assert proc.stdin is not None and proc.stdout is not None  # PIPE 已请求
-    request = execution.worker_request_payload(tool_name, arguments, facade.config)
-    await proc.stdin.send(json.dumps(request, ensure_ascii=True).encode("ascii") + b"\n")
-    await proc.stdin.aclose()
-
-    meta = getattr(context, "meta", None)
-    token = getattr(meta, "progress_token", None)
-    session = getattr(context, "session", None)
     result_env: envelope.Envelope | None = None
     try:
+        assert proc.stdin is not None and proc.stdout is not None  # PIPE 已请求
+        request = execution.worker_request_payload(tool_name, arguments, facade.config)
+        await proc.stdin.send(json.dumps(request, ensure_ascii=True).encode("ascii") + b"\n")
+        await proc.stdin.aclose()
+
+        meta = getattr(context, "meta", None)
+        token = getattr(meta, "progress_token", None)
+        session = getattr(context, "session", None)
         async for line in _iter_lines(proc.stdout):
-            try:
-                message: dict[str, Any] = json.loads(line)
-            except ValueError:
-                continue  # 非法行（非 JSON）忽略：worker 崩溃即无结果行
+            message = execution.parse_worker_line(line)
+            if message is None:
+                continue  # 非法行忽略：worker 崩溃即无结果行
             if message.get("type") == "progress" and token is not None and session is not None:
                 # 事件循环内直投（与线程路径的 make_progress_reporter 互斥：
                 # 那个经 run_coroutine_threadsafe，在循环线程内会死锁）；
@@ -181,16 +177,15 @@ async def run_tool_in_worker(
     except BaseException:
         # 取消（或传输层异常）：kill + 受限时收尸后重抛。shield 保证外层
         # 取消不打断收尾；kill 是唯一可靠打断长计算的手段（线程不可杀）。
+        # 范围从 spawn 之后开始：下发请求与关闭 stdin 阶段的取消同样回收。
         with anyio.CancelScope(shield=True):
             with contextlib.suppress(TimeoutError):
-                with anyio.fail_after(_KILL_REAP_TIMEOUT_SEC):
+                with anyio.fail_after(execution.WORKER_KILL_TIMEOUT_SEC):
                     proc.kill()
                     await proc.wait()
         raise
     if result_env is None:
-        result_env = envelope.error_envelope(
-            "WORKER_CRASHED", f"worker 进程未返回结果（exit={proc.returncode}）"
-        )
+        result_env = execution.worker_crashed_envelope(proc.returncode)
     return _to_result(result_env)
 
 

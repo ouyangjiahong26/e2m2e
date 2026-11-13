@@ -180,10 +180,9 @@ def _run_via_worker(
     env: envelope.Envelope | None = None
     try:
         for raw in proc.stdout:
-            try:
-                message = json.loads(raw)
-            except ValueError:
-                continue
+            message = execution.parse_worker_line(raw)
+            if message is None:
+                continue  # 非法行忽略：worker 崩溃即无结果行
             if message.get("type") == "progress":
                 if progress_callback is not None:
                     progress_callback(message.get("fraction", 0.0), message.get("message"))
@@ -195,9 +194,7 @@ def _run_via_worker(
         proc.wait()
         raise
     if env is None:
-        env = envelope.error_envelope(
-            "WORKER_CRASHED", f"worker 进程未返回结果（exit={proc.returncode}）"
-        )
+        env = execution.worker_crashed_envelope(proc.returncode)
     return env
 
 
