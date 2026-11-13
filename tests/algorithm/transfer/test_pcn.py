@@ -25,6 +25,7 @@ from e2m2e.algorithm.transfer import (
     transfer_orbit,
 )
 from e2m2e.algorithm.transfer.hohmann import MU_EARTH
+from e2m2e.data.templates import EARTH_MOON_MU
 from e2m2e.status import ConvergenceState, FailureCause
 
 pytestmark = pytest.mark.orchestration
@@ -47,7 +48,7 @@ _SMALL = PcnSearchParams(
 
 
 def _system() -> CR3BPSystem:
-    return CR3BPSystem(mu=1.21506683e-2, primary="Earth", secondary="Moon")._with_default_scales()
+    return CR3BPSystem(mu=EARTH_MOON_MU, primary="Earth", secondary="Moon")._with_default_scales()
 
 
 def _moon_fn(system: CR3BPSystem):

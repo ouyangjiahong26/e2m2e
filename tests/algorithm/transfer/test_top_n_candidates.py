@@ -35,6 +35,7 @@ from e2m2e.algorithm.transfer import (
 from e2m2e.algorithm.transfer.hohmann import MU_EARTH, R_EARTH, TliParams
 from e2m2e.algorithm.transfer.lga import LgaCandidate
 from e2m2e.algorithm.transfer.wsb import WsbCandidate
+from e2m2e.data.templates import EARTH_MOON_MU
 from e2m2e.exceptions import PropagationFailure
 from e2m2e.status import ConvergenceState, FailureCause
 
@@ -49,8 +50,8 @@ GRID_TOTAL_DVS = (4.06, 4.60, 5.10)
 
 
 def _canonical_system() -> CR3BPSystem:
-    """地月 CR3BP 系统（mu 与编排器硬编码值同源，特征尺度 DE421 默认）。"""
-    return CR3BPSystem(mu=1.21506683e-2, primary="Earth", secondary="Moon")._with_default_scales()
+    """地月 CR3BP 系统（mu 与编排器同源，特征尺度 DE421 默认）。"""
+    return CR3BPSystem(mu=EARTH_MOON_MU, primary="Earth", secondary="Moon")._with_default_scales()
 
 
 def _make_leo_departure_dim(system):

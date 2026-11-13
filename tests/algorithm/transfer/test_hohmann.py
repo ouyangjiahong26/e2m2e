@@ -28,6 +28,7 @@ from e2m2e.algorithm.transfer.hohmann import (
     keplerian_to_cartesian,
     scan_lambert_delta_v,
 )
+from e2m2e.data.templates import CHAR_LENGTH_KM, EARTH_MOON_MU
 from e2m2e.status import ConvergenceState
 
 pytestmark = pytest.mark.orchestration
@@ -239,7 +240,7 @@ class TestTransferOrbitHmn:
         assert np.all(np.diff(times) > 0)
         # 相位对齐（显示约定）：到达点落在 +x 半平面，端点距地球显示
         # 位置（−μ·DU）分别为 r1（LEO）与 r2（目标半径）
-        earth = np.array([-1.21506683e-2 * 384400.0, 0.0, 0.0])
+        earth = np.array([-EARTH_MOON_MU * CHAR_LENGTH_KM, 0.0, 0.0])
         departure = traj[0, :3] - earth
         arrival = traj[-1, :3] - earth
         assert arrival[0] > 0
@@ -259,7 +260,7 @@ class TestTransferOrbitHmn:
         assert traj.ndim == 2 and traj.shape[1] == 6
         assert times.shape == (traj.shape[0],)
         assert np.all(np.diff(times) > 0)
-        earth = np.array([-1.21506683e-2 * 384400.0, 0.0, 0.0])
+        earth = np.array([-EARTH_MOON_MU * CHAR_LENGTH_KM, 0.0, 0.0])
         arrival = traj[-1, :3] - earth
         assert arrival[0] > 0
         assert np.linalg.norm(arrival) == pytest.approx(r2, rel=1e-3)
@@ -627,7 +628,7 @@ class TestHohmannTransferStates:
 
     def test_display_invariants(self):
         """显示转换不变量：|r|/|v|/z 不变，参考方向入 +x 半平面。"""
-        mu_em, du_km = 1.21506683e-2, 384400.0
+        mu_em, du_km = EARTH_MOON_MU, CHAR_LENGTH_KM
         shift = np.array([mu_em * du_km, 0.0, 0.0])
         states = np.array(
             [
@@ -658,6 +659,6 @@ class TestHohmannTransferStates:
         """地心（ECI 原点）映射到会合系 (−μ·DU, 0, 0)。"""
         states = np.array([[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]])
         out = eci_to_synodic_display(states, np.array([1.0, 0.0, 0.0]))
-        assert out[0, 0] == pytest.approx(-1.21506683e-2 * 384400.0)
+        assert out[0, 0] == pytest.approx(-EARTH_MOON_MU * CHAR_LENGTH_KM)
         assert out[0, 1] == 0.0
         assert out[0, 2] == 0.0

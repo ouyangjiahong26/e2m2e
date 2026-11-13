@@ -20,6 +20,7 @@ from numpy.typing import NDArray
 from ...data.constants import SECONDS_PER_DAY
 from ...data.constants.bodies import MOON
 from ...data.constants.datums import Datum
+from ...data.templates import EARTH_MOON_MU
 from ...exceptions import PropagationFailure
 from ...status import ConvergenceState, FailureCause
 from ..forces import PointMassGravity
@@ -60,9 +61,9 @@ from .wsb import WsbSearchParams, search_wsb_trajectories
 _DEFAULT_TOF_GRID_POINTS: int = 50
 _G0: float = G0_MPS2  # m/s²，标准重力；以 thrust_arcs.G0_MPS2 为准
 
-#: 地月 CR3BP 质量参数 μ = m_moon/(m_earth+m_moon)
-#: （月球引力辅助、弱稳定边界与圆锥曲线拼接共用理想化值）。
-_MU_EM: float = 1.21506683e-2
+#: 地月 CR3BP 质量参数 μ = m_moon/(m_earth+m_moon)，DE421 基准
+#: （ADR 0022；月球引力辅助、弱稳定边界与圆锥曲线拼接共用）。
+_MU_EM: float = EARTH_MOON_MU
 
 
 def _equivalent_delta_v(m0: float, mf: float, isp: float) -> float:
@@ -901,7 +902,6 @@ def _transfer_orbit_wsb(
         search_params = WsbSearchParams(tof_range=tof_range)
 
     # BCR4BP 系统（搜索用，sun_phase0 在 worker 中逐个构造）
-    MU_EM = 1.21506683e-2
     bcr4bp_system = BCR4BPSystem.earth_moon()
 
     # 1. ECI 出发态
@@ -971,15 +971,15 @@ def _transfer_orbit_wsb(
     best = candidates[0]
 
     # 5. ThreeBodyLambert 打靶精化（CR3BP 到达段）
-    cr3bp_system = CR3BPSystem(mu=MU_EM, primary="Earth", secondary="Moon")._with_default_scales()
+    cr3bp_system = CR3BPSystem(mu=_MU_EM, primary="Earth", secondary="Moon")._with_default_scales()
     cr3bp_dynamics = CR3BPDynamics(cr3bp_system)
     refined, arrival_arc = _refine_wsb_candidate(best, cr3bp_system, cr3bp_dynamics, target_dim)
 
     # 轨迹组装（ADR 0040）：出发段必须用 BCR4BP 重传播（太阳摄动是弱稳定边界
     # 本体，sun_phase0 对齐候选；研究级默认容差，只为取轨迹），到达段用
     # CR3BP 精化弧拼接；精化回退时候选整段都是 BCR4BP 搜索解，整段重传播。
-    # 两段特征尺度分属 BCR4BP（DU=384405 km）与 CR3BP（DU=384400 km），
-    # 差 1.3e-5 DU 在画布不可见，不修。
+    # 两段质量比同为 DE421（#893），特征长度仍分属 BCR4BP（DU=384405 km）
+    # 与 CR3BP（DU=384400 km），差 1.3e-5 DU 在画布不可见，不修。
     trajectory: Any = None
     trajectory_times: Any = None
     try:
