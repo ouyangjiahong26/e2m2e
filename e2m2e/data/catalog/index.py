@@ -100,9 +100,9 @@ class CatalogIndex:
     线程契约：mcp-serve 把每个 ``tools/call`` 丢进 anyio 线程池，调用之间
     不保证同线程，而连接由 CatalogStore 惰性创建、跨调用复用（#559）——
     因此连接不绑定创建线程（``check_same_thread=False``），全部访问由
-    ``RLock`` 串行化（SQLite C 层本身线程安全，外部串行即可；锁须可重入，
-    ``rebuild`` 内部复调 ``upsert``）。retain 线程池并发收益：长计算与快速
-    查询可在不同线程重叠，只有落到本索引的操作互斥。
+    ``RLock`` 串行化（SQLite C 层本身线程安全，外部串行即可；``upsert``
+    与 ``rebuild`` 各自持锁，内部只调不加锁的 ``_insert``）。retain 线程池
+    并发收益：长计算与快速查询可在不同线程重叠，只有落到本索引的操作互斥。
     """
 
     @_guard
@@ -140,6 +140,12 @@ class CatalogIndex:
     @_guard
     def upsert(self, meta: dict[str, Any]) -> None:
         """按记录元数据写入或更新索引行。"""
+        with self._lock:
+            self._insert(meta)
+            self._conn.commit()
+
+    def _insert(self, meta: dict[str, Any]) -> None:
+        """写入或更新一行而不提交，由调用方控制事务边界。"""
         classification = meta["classification"]
         orbit_class = classification.get("orbit_class")
         jacobi = classification["jacobi"]
@@ -152,45 +158,43 @@ class CatalogIndex:
         delta_v = numeric_or_none(scalars.get("delta_v_km_s"))
         tli_epoch = numeric_or_none(scalars.get("tli_epoch"))
         taxonomy_labels = classification.get("taxonomy_labels")
-        with self._lock:
-            self._conn.execute(
-                """
-                INSERT OR REPLACE INTO records (
-                    record_id, created_at, source_tool, source_record_id,
-                    orbit_family, orbit_class, libration_point, jacobi_min, jacobi_max,
-                    amplitude_min, amplitude_max, has_cr3bp, has_ephemeris,
-                    taxonomy_labels, transfer_type, delta_v, tli_epoch,
-                    status, cause, message, family_id, member_index, tags, note
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    meta["record_id"],
-                    meta["created_at"],
-                    meta["source_tool"],
-                    meta["source_record_id"],
-                    classification["orbit_family"],
-                    orbit_class,
-                    classification["libration_point"],
-                    None if jacobi is None else float(jacobi[0]),
-                    None if jacobi is None else float(jacobi[1]),
-                    None if amplitude is None else float(amplitude[0]),
-                    None if amplitude is None else float(amplitude[1]),
-                    1 if classification["has_cr3bp"] else 0,
-                    1 if classification["has_ephemeris"] else 0,
-                    None if not taxonomy_labels else ",".join(taxonomy_labels),
-                    transfer_type,
-                    delta_v,
-                    tli_epoch,
-                    meta["status"],
-                    meta["cause"],
-                    meta["message"],
-                    meta.get("family_id"),
-                    meta.get("member_index"),
-                    json.dumps(list(meta["tags"]), ensure_ascii=False),
-                    meta["note"],
-                ),
-            )
-            self._conn.commit()
+        self._conn.execute(
+            """
+            INSERT OR REPLACE INTO records (
+                record_id, created_at, source_tool, source_record_id,
+                orbit_family, orbit_class, libration_point, jacobi_min, jacobi_max,
+                amplitude_min, amplitude_max, has_cr3bp, has_ephemeris,
+                taxonomy_labels, transfer_type, delta_v, tli_epoch,
+                status, cause, message, family_id, member_index, tags, note
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                meta["record_id"],
+                meta["created_at"],
+                meta["source_tool"],
+                meta["source_record_id"],
+                classification["orbit_family"],
+                orbit_class,
+                classification["libration_point"],
+                None if jacobi is None else float(jacobi[0]),
+                None if jacobi is None else float(jacobi[1]),
+                None if amplitude is None else float(amplitude[0]),
+                None if amplitude is None else float(amplitude[1]),
+                1 if classification["has_cr3bp"] else 0,
+                1 if classification["has_ephemeris"] else 0,
+                None if not taxonomy_labels else ",".join(taxonomy_labels),
+                transfer_type,
+                delta_v,
+                tli_epoch,
+                meta["status"],
+                meta["cause"],
+                meta["message"],
+                meta.get("family_id"),
+                meta.get("member_index"),
+                json.dumps(list(meta["tags"]), ensure_ascii=False),
+                meta["note"],
+            ),
+        )
 
     @_guard
     def delete(self, record_id: str) -> None:
@@ -200,13 +204,28 @@ class CatalogIndex:
 
     @_guard
     def rebuild(self, metas: Iterable[dict[str, Any]]) -> None:
-        """清空并全量重建索引。"""
+        """清空并全量重建索引。
+
+        整个重建在单个事务内完成，中途失败回滚，旧索引保持完整。
+        """
         with self._lock:
-            self._conn.execute("DROP TABLE IF EXISTS records")
-            self._conn.execute(_SCHEMA)
-            for meta in metas:
-                self.upsert(meta)
+            self._conn.execute("BEGIN")
+            try:
+                self._conn.execute("DROP TABLE IF EXISTS records")
+                self._conn.execute(_SCHEMA)
+                for meta in metas:
+                    self._insert(meta)
+            except BaseException:
+                self._conn.rollback()
+                raise
             self._conn.commit()
+
+    @_guard
+    def record_count(self) -> int:
+        """索引当前行数，供打开轨道库时与记录文件数对账。"""
+        with self._lock:
+            row = self._conn.execute("SELECT COUNT(*) FROM records").fetchone()
+        return int(row[0])
 
     @_guard
     def query(self, catalog_filter: CatalogFilter) -> list[dict[str, Any]]:

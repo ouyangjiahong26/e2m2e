@@ -322,6 +322,92 @@ class TestIndexRebuild:
         with pytest.raises(CatalogError):
             CatalogStore(root)
 
+    def test_truncated_record_file_error_names_file(self, store):
+        """记录文件被截断时按文件报 CatalogError，不漏裸 JSON 解析异常。"""
+        record_id = store.put(*make_record())
+        record_path = store.records_dir / f"{record_id}.json"
+        record_path.write_text('{"source_tool": "design_', encoding="utf-8")
+        store.close()
+        store.db_path.unlink()
+
+        with pytest.raises(CatalogError) as excinfo:
+            CatalogStore(store.root)
+
+        message = str(excinfo.value)
+        assert f"{record_id}.json" in message
+        assert "删除该文件后重算" in message
+
+    def test_truncated_record_file_error_on_get_meta(self, store):
+        record_id = store.put(*make_record())
+        (store.records_dir / f"{record_id}.json").write_text("{", encoding="utf-8")
+
+        with pytest.raises(CatalogError) as excinfo:
+            store.get_meta(record_id)
+
+        assert f"{record_id}.json" in str(excinfo.value)
+
+    def test_truncated_record_file_inside_multibyte_char(self, store):
+        """截断点落在 UTF-8 多字节字符中间时同样按文件报错。"""
+        record_id = store.put(*make_record(note="近月点高度"))
+        record_path = store.records_dir / f"{record_id}.json"
+        raw = record_path.read_bytes()
+        cut = raw.index("近".encode()) + 1
+        record_path.write_bytes(raw[:cut])
+        store.close()
+        store.db_path.unlink()
+
+        with pytest.raises(CatalogError) as excinfo:
+            CatalogStore(store.root)
+
+        assert f"{record_id}.json" in str(excinfo.value)
+
+    def test_failed_rebuild_keeps_previous_index_intact(self, store, monkeypatch):
+        """重建中途失败（如进程被终止）时旧索引保持完整，不留部分行。"""
+        from e2m2e.data.catalog.index import CatalogIndex
+
+        record_ids = [store.put(*make_record()) for _ in range(8)]
+        original = CatalogIndex._insert
+        calls = {"count": 0}
+
+        def flaky(self, meta):
+            calls["count"] += 1
+            if calls["count"] == 4:
+                raise RuntimeError("模拟进程终止")
+            return original(self, meta)
+
+        monkeypatch.setattr(CatalogIndex, "_insert", flaky)
+        with pytest.raises(RuntimeError):
+            store.rebuild_index()
+
+        assert len(store.query(CatalogFilter())) == len(record_ids)
+
+    def test_open_rebuilds_when_record_files_outnumber_index_rows(self, store):
+        """写入在记录改名后、索引写入前被终止：打开时对账并补全。"""
+        record_ids = [store.put(*make_record()) for _ in range(2)]
+        store.close()
+
+        extra_meta = json.loads(
+            (store.records_dir / f"{record_ids[0]}.json").read_text(encoding="utf-8")
+        )
+        extra_meta["record_id"] = "orphan-record"
+        (store.records_dir / "orphan-record.json").write_text(
+            json.dumps(extra_meta, ensure_ascii=False), encoding="utf-8"
+        )
+
+        reopened = CatalogStore(store.root)
+        found = {summary["record_id"] for summary in reopened.query(CatalogFilter())}
+        assert found == {*record_ids, "orphan-record"}
+
+    def test_open_rebuilds_when_index_rows_outnumber_record_files(self, store):
+        """删除在删除记录文件后、删除索引行前被终止：打开时对账并清掉残留行。"""
+        record_ids = [store.put(*make_record()) for _ in range(2)]
+        store.close()
+        (store.records_dir / f"{record_ids[0]}.json").unlink()
+
+        reopened = CatalogStore(store.root)
+        found = {summary["record_id"] for summary in reopened.query(CatalogFilter())}
+        assert found == {record_ids[1]}
+
 
 class TestDelete:
     def test_delete_removes_files_and_index_entry(self, store):
@@ -357,6 +443,22 @@ class TestTag:
         record_id = store.put(*make_record(note="旧注释"))
         store.tag(record_id, ["t"])
         assert store.get(record_id).meta["note"] == "旧注释"
+
+    def test_tag_failure_keeps_previous_record_file_intact(self, store, monkeypatch):
+        """标注写入失败或中断时，盘上记录仍是上一个完整版本。"""
+        record_id = store.put(*make_record(tags=["旧"]))
+        record_path = store.records_dir / f"{record_id}.json"
+        before = record_path.read_text(encoding="utf-8")
+
+        def crash(*args, **kwargs):
+            raise OSError("模拟进程终止")
+
+        monkeypatch.setattr("e2m2e.data.catalog.store.os.replace", crash)
+        with pytest.raises(OSError):
+            store.tag(record_id, ["新"])
+
+        assert record_path.read_text(encoding="utf-8") == before
+        assert store.get_meta(record_id)["tags"] == ["旧"]
 
     def test_tag_unknown_record_raises(self, store):
         with pytest.raises(RecordNotFoundError):
