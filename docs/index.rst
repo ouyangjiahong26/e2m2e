@@ -34,14 +34,14 @@ e2m2e（Earth to Moon, Moon to Earth）是地月空间算法工具集，覆盖 C
 
 如果 e2m2e 对你的研究有帮助，请引用：
 
-.. code-block:: bibtex
+.. parsed-literal::
 
    @software{e2m2e,
      title = {e2m2e: Earth to Moon, Moon to Earth Transfer Orbit Design Library},
      author = {ouyangjiahong},
      email = {ouyangjiahong22@nudt.edu.cn},
      url = {https://jihulab.com/cislunarspace/e2m2e},
-     version = {5.9.13},
+     version = {|version|},
      year = {2026},
    }
 
