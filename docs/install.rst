@@ -91,6 +91,34 @@ SPICE 星历内核不随包分发。默认内核在公开资产项目 ``cislunar
                               默认关闭，入库是调用方的显式决定
 ===========================  ====================================================
 
-另有个别环境开关不进 ``Config``：``E2M2E_WSB_PARALLEL``、
-``E2M2E_LOW_ENERGY_PARALLEL``、``E2M2E_SEARCH_PARALLEL`` 控制对应 Rust 搜索的
-多线程开关，``RAYON_NUM_THREADS`` 控制 rayon 线程数。
+另有 7 个开关不进 ``Config``，由运行环境直接控制：
+
+.. list-table::
+   :header-rows: 1
+   :widths: 34 66
+
+   * - 环境变量
+     - 含义与默认值
+   * - ``E2M2E_WSB_PARALLEL``
+     - 弱稳定边界搜索是否走多线程。未设置时并行，置 ``0`` 强制串行
+   * - ``E2M2E_LOW_ENERGY_PARALLEL``
+     - 低能转移搜索是否走多线程。未设置时并行，置 ``0`` 强制串行
+   * - ``E2M2E_SEARCH_PARALLEL``
+     - 转移网格搜索是否走多线程。只对底层 ``grid_search_rust`` 生效，未设置时
+       并行，置 ``0`` 强制串行。``TransferSearch`` 的网格搜索总显式传
+       ``parallel=True``，不读该变量
+   * - ``E2M2E_PORKCHOP_PARALLEL``
+     - porkchop 图搜索是否走多线程。未设置时并行，置 ``0`` 强制串行
+   * - ``E2M2E_MS_PARALLEL``
+     - 多重打靶与分段打靶是否走多线程。未设置时并行，置 ``0`` 强制串行
+   * - ``E2M2E_MANIFOLD_PARALLEL``
+     - 流形批量传播是否走多线程。只对底层 ``manifold_propagate_py`` 生效，
+       未设置时串行。``ManifoldTube`` 的批量传播由 ``n_workers`` 决定，不读该
+       变量
+   * - ``E2M2E_TQDM_MULTILINE``
+     - 并行搜索是否按 worker 分行显示进度条。取 ``0``、``false``、``no``、
+       ``off`` 关闭，取 ``1``、``true``、``yes``、``on`` 开启，未设置时
+       worker 数超过 32 关闭，否则随标准错误是否为终端
+
+``RAYON_NUM_THREADS`` 控制 rayon 线程数，与上述开关正交：开关决定是否走多线程
+路径，线程数由 rayon 决定。

@@ -39,8 +39,10 @@ e2m2e 不向 PyPI 公开发布（ADR 0065）。wheel 托管在私有项目
 发版流程
 --------
 
-1. 改版本号：``pyproject.toml`` 的 ``[project] version`` 与 ``Cargo.toml`` 的
-   ``[workspace.package] version`` 同时改，两处必须一致。
+1. 改版本号：``pyproject.toml`` 的 ``[project] version``、``Cargo.toml`` 的
+   ``[workspace.package] version`` 与 ``README.md`` 引用条目里的 ``version``
+   同时改，三处必须一致。文档站的引用条目由 ``docs/conf.py`` 读取
+   ``pyproject.toml`` 的版本，不另改。
 2. 更新 ``CHANGELOG.md``：把 ``Unreleased`` 下的条目整理成新版本节。
 3. 提交并合入 ``master``。
 4. 打 tag 并推送：``git tag vX.Y.Z && git push origin vX.Y.Z``。
