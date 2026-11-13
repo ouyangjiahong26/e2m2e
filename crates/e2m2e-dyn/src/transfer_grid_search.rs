@@ -457,7 +457,7 @@ pub fn transfer_grid_search_parallel(
 mod tests {
     use super::*;
 
-    const MU: f64 = 1.21506683e-2; // 地月质量参数
+    const MU: f64 = e2m2e_propagation::constants::DATUM_DE421_MU; // 地月系质量参数（DE421 生成常量）
 
     fn params() -> GridSearchParams {
         GridSearchParams {
