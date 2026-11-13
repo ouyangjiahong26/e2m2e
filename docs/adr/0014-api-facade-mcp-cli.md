@@ -51,6 +51,11 @@ is where that vision gets delivered.
    logging); physical constants belong to data/templates/. SPICEManager's
    global handles and r2s2's process singleton are known limitations managed
    explicitly via Config.
+   *（修订注 2026-11-13，#898：Config 字段集收缩为 ``kernel_dir``、
+   ``catalog_dir``、``catalog_enabled``。原设想的精度阈值与日志级别
+   从未接线：工具面积分容差按请求模型字段传递，日志级别经
+   ``configure_logging`` 设置。按 #601 的字段集契约，收缩即协议变更，
+   ``from_payload`` 同时开始校验字段齐全性与逐字段类型。）*
 8. **Conditional value domains are public and single-sourced**: input-model
    value domains depending on other fields must be exposed through
    machine-readable public interfaces; validators and those interfaces share
