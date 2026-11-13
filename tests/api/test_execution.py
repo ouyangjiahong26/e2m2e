@@ -248,6 +248,32 @@ def test_config_payload_rejects_unknown_field():
         Config.from_payload([1, 2])
 
 
+def test_config_fields_limited_to_runtime_environment():
+    """Config 只承载运行环境字段：容差与日志级别不进 Config（#898）。"""
+    with pytest.raises(TypeError):
+        Config(rtol=1e-3, atol=1e-3, log_level="DEBUG")
+    assert set(Config().to_payload()) == {"kernel_dir", "catalog_dir", "catalog_enabled"}
+
+
+def test_config_payload_rejects_missing_field():
+    """缺字段的载荷被拒绝：跨进程配置不由 worker 环境补值（#898）。"""
+    with pytest.raises(ValueError, match="catalog_enabled"):
+        Config.from_payload({"kernel_dir": "kernels", "catalog_dir": None})
+
+
+def test_config_payload_rejects_wrong_field_types():
+    """字段类型错误抛 ValueError：字符串真值不得静默改变开关语义（#898）。"""
+    complete = {"kernel_dir": "kernels", "catalog_dir": None, "catalog_enabled": True}
+    with pytest.raises(ValueError, match=r"catalog_enabled.*str"):
+        Config.from_payload({**complete, "catalog_enabled": "false"})
+    with pytest.raises(ValueError, match="catalog_enabled"):
+        Config.from_payload({**complete, "catalog_enabled": 1})
+    with pytest.raises(ValueError, match="kernel_dir"):
+        Config.from_payload({**complete, "kernel_dir": 5})
+    with pytest.raises(ValueError, match="catalog_dir"):
+        Config.from_payload({**complete, "catalog_dir": 3})
+
+
 def test_worker_request_payload_carries_config():
     """worker 请求载荷形状：tool/arguments/config 三键（#601）。"""
     config = Config(catalog_dir="d")

@@ -8,6 +8,7 @@
 
 ### BREAKING
 - **CLI 可选标量选项接收裸值，不再按 JSON 解析**：构建工具子命令选项时，可选注解的拆包只识别 `typing.Union` 写法，而请求模型的 `X | None` 写法在 Python 3.10 至 3.13 上的 origin 是 `types.UnionType`，导致 78 个可选标量字段（含可选枚举）被误归入 JSON 值分支：可选 `str` 必须写成带 JSON 引号的取值，可选 `bool` 失去 `--x` 与 `--no-x` 两种形式，可选枚举失去 `choices`，`--help` 的占位一律显示 `JSON`，同一命令在 Python 3.14 上又能正常解析。现两种联合写法都正确拆包，可选 `str`、`int`、`float` 接收裸值，可选 `bool` 恢复 `--x` 与 `--no-x`，可选枚举与 `Literal` 字段按成员值提供 `choices`，`--help` 对这些选项显示真实类型名。迁移：此前为绕开该问题写的带引号取值改为裸值，如 `--orbit-family '"dro"'` 改为 `--orbit-family dro`，`--backend '"conic"'` 改为 `--backend conic`；带引号旧写法对 `str` 字段会被当成含引号的字符串，对闭值字段会被 `choices` 拒绝。容器、epoch 等复杂类型字段仍按 JSON 值传递，不受影响。(#889)
+- **Config 收缩为运行环境三字段，from_payload 校验字段齐全与类型**：`Config` 删除从未接线的 `rtol`、`atol`、`log_level` 三个字段，它们对任何计算无影响；工具面积分容差按请求模型字段传递，日志级别经 `configure_logging` 设置。`to_payload` 与 `from_payload` 的跨进程字段集随之收缩，属 #601 定义的协议变更。`from_payload` 新增两项拒绝：载荷缺字段不再经 `default_factory` 由 worker 环境变量补值，字段类型不符直接抛 `ValueError`，此前 `catalog_enabled` 传字符串 “false” 会按真值判断为真并静默打开自动入库。迁移：删除 `Config(...)` 构造处的这三个关键字参数，跨进程载荷改为只含 `kernel_dir`、`catalog_dir`、`catalog_enabled` 且类型正确。(#898)
 
 ### DOC
 - **文档站标志补深色模式版本**：新增 `docs/_static/logo-dark.png`，`docs/conf.py` 改用 shibuya 的 `light_logo` 与 `dark_logo` 主题选项，浅色模式沿用原标志，深色模式切换到白色与浅灰笔画的新标志。统一的 `html_logo` 随之删除，`docs/_static` 改为经 `html_static_path` 整体复制，两版标志与图标都落进构建产物。（#888）
