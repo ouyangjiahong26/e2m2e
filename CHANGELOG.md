@@ -36,6 +36,9 @@
 - **积分器门面的符号清单收敛为单一来源，五个同构打靶包装器合为一个工厂**：`e2m2e.integrators` 此前分别维护装载清单、`__all__` 与类型声明三份符号清单，三者互不一致，三个扩展符号与五个被包装覆盖的名字缺类型声明，模块整体关闭未定义名检查所以漏写没有报警。现由一张 `_EXTENSION_SYMBOLS` 表驱动装载循环、公共面与模块属性，只读原始符号另有小集合排除出公共面，模块内直接调用的五个动态名字单独声明，其余公共名字由模块级 `__getattr__` 交给类型检查器当作 `Any`，新增 Rust 符号只改表里一处。五个打靶入口改由带名字参数的工厂生成，判空与报错文案统一走 `spice_ext._ensure_symbols`，不再按被同名包装器覆盖的名字做恒真的预检。装载表里无人引用的 `PlanarPalRustResult` 与 `WsbCandidate` 一并删除。`tests/_meta` 新增元测试守护装载表、公共面与类型声明三者一致。（#911）
 
 
+### TEST
+- **四类测试纪律修正**：`test_dynamical_substitution.py` 的中心流形频率压制用例删除 `except Exception` 转跳过，改为 `spice` 标记加 `requires_spice` 与 `spice_manager` 的短窗口星历冒烟，完整 `0.1·2^16` TU 窗口的压制判定移入 `scripts/diagnose_dynamical_substitution.py` 手工诊断（只打印，不判定）。`test_hamiltonian.py` 删除唯一断言为 `elapsed < 30.0` 的时限用例。`test_itrf.py` 的两条 `pxform`/`sxform` 复制断言改为正交旋转、中心差分变化率与 IERS 角速度模长的定义级验收。`test_indirect_shooting.py` 的 4 处内联跳过与四个模块级 `allow_module_level` 跳过统一改用 `requires_native_symbols`，缺符号环境仍收集用例。ADR 0025 同步追加 2026-11-13 修订，记录验收标准 #3 此后没有自动化断言。(#902)
+
 ## [5.9.13] - 2026-11-10
 
 ### BREAKING

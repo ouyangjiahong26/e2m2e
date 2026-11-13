@@ -18,6 +18,7 @@ from e2m2e.algorithm.coordinate.standard_axes import (
     standard_itrf,
 )
 from e2m2e.algorithm.coordinate.standard_origins import CelestialBodyOrigin, InertialOrigin
+from e2m2e.data.constants import EARTH
 from e2m2e.data.frames.gmat_fixture import CoordinateDataError, gmat_data_dir
 from e2m2e.data.kernels.manager import SPICEManager
 
@@ -133,35 +134,54 @@ class TestITRFSpiceAxes:
         "utc_epoch",
         ["2000-01-01T00:00:00", "2017-01-01T00:00:00", "2026-06-12T00:00:00"],
     )
-    def test_rotation_matrix_matches_spice_itrf93(self, spice_manager, requires_itrf93, utc_epoch):
-        import spiceypy
-
+    def test_rotation_matrix_is_rigid_rotation(self, spice_manager, requires_itrf93, utc_epoch):
+        """ITRF93 旋转矩阵是正交旋转：``R R^T = I`` 且 ``det R = 1``。"""
         axes = ITRFSpiceAxes()
         et = spice_manager.utc_to_et(utc_epoch)
 
         rotation = axes.rotation_matrix(et)
-        expected = spiceypy.pxform("ITRF93", "J2000", et)
 
-        np.testing.assert_allclose(rotation, expected, atol=1e-12)
-        np.testing.assert_allclose(rotation @ rotation.T, np.eye(3), atol=1e-14)
+        np.testing.assert_allclose(rotation @ rotation.T, np.eye(3), atol=1e-12)
+        np.testing.assert_allclose(np.linalg.det(rotation), 1.0, atol=1e-12)
+
+    @pytest.mark.parametrize(
+        "utc_epoch",
+        ["2000-01-02T00:00:00", "2010-01-01T00:00:00", "2017-01-01T00:00:00"],
+    )
+    def test_rotation_rate_matches_finite_difference(
+        self, spice_manager, requires_itrf93, utc_epoch
+    ):
+        """``rotation_and_rate`` 的变化率与旋转矩阵的中心差分一致。
+
+        差分只依赖 ``rotation_matrix``，不重复 ``sxform`` 的实现。
+        """
+        axes = ITRFSpiceAxes()
+        et = spice_manager.utc_to_et(utc_epoch)
+        step = 1.0
+
+        rotation, rate = axes.rotation_and_rate(et)
+        before = axes.rotation_matrix(et - step)
+        after = axes.rotation_matrix(et + step)
+
+        np.testing.assert_allclose(rate, (after - before) / (2.0 * step), atol=1e-11)
+        body_rate = rotation.T @ rate
+        np.testing.assert_allclose(body_rate, -body_rate.T, atol=1e-14)
 
     @pytest.mark.parametrize(
         "utc_epoch",
         ["2000-01-01T00:00:00", "2017-01-01T00:00:00", "2026-06-12T00:00:00"],
     )
-    def test_rotation_and_rate_matches_spice_sxform(
+    def test_angular_velocity_matches_earth_rotation_rate(
         self, spice_manager, requires_itrf93, utc_epoch
     ):
-        import spiceypy
-
+        """变化率导出的角速度模长等于地球自转速率（IERS 常数）。"""
         axes = ITRFSpiceAxes()
         et = spice_manager.utc_to_et(utc_epoch)
 
-        rotation, rate = axes.rotation_and_rate(et)
-        expected = spiceypy.sxform("ITRF93", "J2000", et)
+        omega = axes.angular_velocity(et)
 
-        np.testing.assert_allclose(rotation, expected[:3, :3], atol=1e-12)
-        np.testing.assert_allclose(rate, expected[3:, :3], atol=1e-12)
+        assert omega[2] > 0.0, f"地球东向自转要求 ω_z > 0，实际 {omega[2]:.4e}"
+        np.testing.assert_allclose(np.linalg.norm(omega), EARTH.rotation_rate_iers_rad_s, rtol=1e-6)
 
 
 class TestGMATITRFAxes:

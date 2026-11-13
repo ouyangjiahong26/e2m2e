@@ -7,17 +7,17 @@ UV 二体 Kepler 封闭解内核与 ``propagate_two_body`` 的 DOP853 数值积�
 
 import numpy as np
 import pytest
+from kernel_helpers import requires_native_symbols
 
 pytest.importorskip("e2m2e._integrators")
 
 from e2m2e.algorithm.transfer.multi_impulse import propagate_two_body
 from e2m2e.integrators import propagate_kepler_py
 
-pytestmark = pytest.mark.integrator
-
-
-if propagate_kepler_py is None:
-    pytest.skip("propagate_kepler_py 需要 make dev 构建", allow_module_level=True)
+pytestmark = [
+    pytest.mark.integrator,
+    requires_native_symbols("propagate_kepler_py"),
+]
 
 # 地球 GM（km³/s²），固定值便于复算。
 MU = 398600.4418
