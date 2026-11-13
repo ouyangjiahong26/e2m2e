@@ -376,6 +376,10 @@ class Facade:
 
         薄封装 ``algorithm/design/design_orbit``：Pydantic 校验 → 编排 → 结果
         翻译为 Response。算法层异常翻译为 ``OrbitError``。
+
+        ``orbit_type`` 覆盖 CR3BP 周期族（dro/nrho/halo/lyapunov/…）、共线点
+        李萨如（lissajous）、L4/L5 三频李萨如（l4/l5，三模态一阶初猜加星历
+        固定时刻打靶，ADR 0071）、椭圆冻结轨道与近地三类。
         """
         try:
             request = DesignOrbitRequest(**params)

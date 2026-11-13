@@ -219,3 +219,35 @@ def test_design_orbit_low_lunar_retrograde_smoke():
     assert result.correction.max_residual < CORRECTION_TOL_KM
     assert result.correction_method == "two_level"
     assert _taxonomy_labels(result) == {"low_retrograde"}
+
+
+# L4/L5 三频李萨如的星历链路冒烟：30 天弧（约一个面内短周期名义周期）
+# two_level 固定时刻打靶，conftest 钉单线程 rayon 下实测约 48 s 一例（ADR 0071）。
+@pytest.mark.parametrize("orbit_type", ["l4", "l5"])
+def test_design_orbit_triangular_lissajous_smoke(orbit_type):
+    """#913：L4/L5 三频李萨如默认振幅走通 two_level 固定时刻打靶。"""
+    result = design_orbit(
+        make_design_request(
+            orbit_type=orbit_type,
+            amplitude_in=8000.0,
+            amplitude_out=6000.0,
+            phase_in=0.0,
+            phase_out=0.0,
+            duration=2_592_000.0,  # 30 天，约一个面内短周期名义周期
+            output_step=7200.0,
+        )
+    )
+    assert result.orbit_type == orbit_type
+    assert result.status is ConvergenceState.CONVERGED
+    assert result.cr3bp_orbit is not None
+    assert np.isfinite(result.cr3bp_jacobi)
+    assert result.initial_state.shape == (6,)
+    assert result.correction is not None
+    assert result.correction.status is ConvergenceState.CONVERGED
+    assert result.correction.max_residual < CORRECTION_TOL_KM
+    assert result.correction_method == "two_level"
+    # 30 天弧、7200 s 步长 → 361 个星历点
+    assert len(result.ephemeris) == 361
+    # 初猜锚定在三角点：L4 在 x 轴上方、L5 在下方，振幅扰动不改变象限
+    synodic_y = float(result.ephemeris.synodic_position[0][1])
+    assert (synodic_y > 0.0) if orbit_type == "l4" else (synodic_y < 0.0)
