@@ -219,3 +219,15 @@ Benchmark script: `scripts/benchmark_transfer_search.py`, reproducible.
   trajectories) remains, restricted to test paths (`_geometry_methods_
   monkeypatched` detection); production paths never trigger it (ADR 0020
   decision 4's test-injection seam exemption).
+
+## Revision (2026-11-13, issue #911)
+
+- **Thin wrappers moved out of the shared kernel leaf**: `grid_search_rust`
+  and `grid_search_rust_serial` (plus the result-to-dict conversion) now live
+  in `e2m2e.algorithm.transfer.search_parallel` next to their only caller,
+  instead of `e2m2e.integrators`. The shared leaf keeps the raw extension
+  symbols and the ABI gate; parameter marshalling and result conversion are
+  algorithm-layer concerns. Public import path changes accordingly
+  (CHANGELOG Unreleased, BREAKING). Signatures, returned fields and the
+  monkeypatch fallback detection are unchanged; `dispatch_grid_search` calls
+  the local wrapper directly.

@@ -237,14 +237,14 @@ def test_wsb_rust_progress_reports_each_sun_phase_tof_task() -> None:
 
 def test_wsb_default_rust_failure_does_not_fall_back(monkeypatch: pytest.MonkeyPatch) -> None:
     """默认 Rust 入口的扩展错误直接上抛，绝不偷偷改跑 Python。"""
-    import e2m2e.integrators as integrators
+    from e2m2e.algorithm.transfer import wsb as wsb_backends
 
     system = BCR4BPSystem.earth_moon(mu=Datum.DE421.mu)
 
     def unavailable(*args, **kwargs):  # noqa: ANN002, ANN003
         raise RustExtensionUnavailableError("模拟 Rust 扩展缺失")
 
-    monkeypatch.setattr(integrators, "wsb_search_rust", unavailable)
+    monkeypatch.setattr(wsb_backends, "wsb_search_rust", unavailable)
     with pytest.raises(RustExtensionUnavailableError, match="模拟 Rust 扩展缺失"):
         search_wsb_trajectories(
             _departure_state(system),

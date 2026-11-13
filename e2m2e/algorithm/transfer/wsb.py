@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 import numpy as np
+import numpy.typing as npt
 
 from ...data.constants import SECONDS_PER_DAY
 from ...data.constants.bodies import MOON
@@ -218,6 +219,106 @@ def search_wsb_trajectories(
     )
 
 
+def wsb_search_rust(
+    departure_state: npt.ArrayLike,
+    target_state: npt.ArrayLike,
+    *,
+    mu: float,
+    mu_sun: float,
+    sun_distance: float,
+    sun_angular_rate: float,
+    sun_phase_range: tuple[float, float],
+    n_sun_phase: int,
+    departure_phase_range: tuple[float, float],
+    n_departure_phase: int,
+    tof_range_sec: tuple[float, float],
+    n_tof: int,
+    perilune_alt_range_km: tuple[float, float],
+    max_total_dv: float,
+    h2_energy_threshold: float,
+    tli_speed_factor: float,
+    n_propagation_samples: int,
+    rtol: float,
+    atol: float,
+    max_step: float,
+    max_steps: int,
+    secondary_radius_km: float,
+    characteristic_length_km: float,
+    characteristic_time_sec: float,
+    parallel: bool | None = None,
+    n_workers: int | None = None,
+    progress_callback: Callable[[int], Any] | None = None,
+) -> tuple[list[dict[str, Any]], int, int]:
+    """WSB 三维网格搜索的 Rust 后端。
+
+    参数全部是已无量纲化的 POD 数值；BCR4BP 传播、截面求精和候选筛选均在
+    Rust 内完成。``parallel=None`` 时由 ``E2M2E_WSB_PARALLEL`` 控制 Rayon。
+    """
+    from ...integrators import require_rust_extension, wsb_search_py
+
+    require_rust_extension("wsb_search_py")
+    departure_arr = np.asarray(departure_state, dtype=float).reshape(-1)
+    target_arr = np.asarray(target_state, dtype=float).reshape(-1)
+    if departure_arr.shape != (6,) or target_arr.shape != (6,):
+        raise ValueError("departure_state 与 target_state 必须都是长度 6 的状态")
+
+    raw_candidates, n_propagation_failures, n_perilune_in_window = wsb_search_py(
+        departure_arr.tolist(),
+        target_arr.tolist(),
+        float(mu),
+        float(mu_sun),
+        float(sun_distance),
+        float(sun_angular_rate),
+        float(sun_phase_range[0]),
+        float(sun_phase_range[1]),
+        int(n_sun_phase),
+        float(departure_phase_range[0]),
+        float(departure_phase_range[1]),
+        int(n_departure_phase),
+        float(tof_range_sec[0]),
+        float(tof_range_sec[1]),
+        int(n_tof),
+        float(perilune_alt_range_km[0]),
+        float(perilune_alt_range_km[1]),
+        float(max_total_dv),
+        float(h2_energy_threshold),
+        float(tli_speed_factor),
+        int(n_propagation_samples),
+        float(rtol),
+        float(atol),
+        float(max_step),
+        int(max_steps),
+        float(secondary_radius_km),
+        float(characteristic_length_km),
+        float(characteristic_time_sec),
+        parallel=parallel,
+        n_workers=n_workers,
+        progress_callback=progress_callback,
+    )
+    return (
+        [
+            {
+                "sun_phase0": candidate.sun_phase0,
+                "departure_phase": candidate.departure_phase,
+                "tof_sec": candidate.tof_sec,
+                "departure_state": np.asarray(candidate.departure_state, dtype=float),
+                "perilune_state": np.asarray(candidate.perilune_state, dtype=float),
+                "perilune_alt_km": candidate.perilune_alt_km,
+                "perilune_time_dim": candidate.perilune_time_dim,
+                "arrival_state": np.asarray(candidate.arrival_state, dtype=float),
+                "h2_kepler": candidate.h2_kepler,
+                "dv_departure": candidate.dv_departure,
+                "dv_arrival": candidate.dv_arrival,
+                "total_dv": candidate.total_dv,
+                "arrival_time_dim": candidate.arrival_time_dim,
+            }
+            for candidate in raw_candidates
+        ],
+        int(n_propagation_failures),
+        int(n_perilune_in_window),
+    )
+
+
 def _search_wsb_trajectories_rust(
     departure_state: np.ndarray,
     target_state: np.ndarray,
@@ -229,8 +330,6 @@ def _search_wsb_trajectories_rust(
     progress_callback: Callable[[int], Any] | None,
 ) -> CandidateSearchResult[WsbCandidate]:
     """把 WSB POD 输入交给 Rust 核，再恢复现有领域结果对象。"""
-    from ...integrators import wsb_search_rust
-
     if params is None:
         params = WsbSearchParams()
     if system.characteristic_length is None or system.characteristic_time is None:

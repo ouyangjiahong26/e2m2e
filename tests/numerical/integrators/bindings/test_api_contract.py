@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from e2m2e import integrators
+from e2m2e.exceptions import RustExtensionUnavailableError
 from e2m2e.status import ConvergenceState, FailureCause
 
 pytestmark = pytest.mark.integrator
@@ -74,3 +75,21 @@ def test_shooting_result_rejects_inconsistent_status_and_cause():
 
     with pytest.raises(ValueError, match="状态与原因不一致"):
         integrators._ShootingResult(raw)
+
+
+def test_normalized_binding_reports_missing_extension_symbol(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """扩展原函数缺失时打靶入口抛统一错误，而不是恒真判空后崩在调用上。
+
+    工厂从 ``_RAW_BINDINGS`` 取原始函数，这条用例把某一项置 None 来走缺失
+    分支；报错文案与 ``spice_ext`` 同一实现（#911）。
+    """
+    monkeypatch.setitem(integrators._RAW_BINDINGS, "multiple_shooting_correct_py", None)
+
+    with pytest.raises(RustExtensionUnavailableError) as excinfo:
+        integrators.multiple_shooting_correct_py()
+
+    message = str(excinfo.value)
+    assert "multiple_shooting_correct_py" in message
+    assert "make dev" in message
