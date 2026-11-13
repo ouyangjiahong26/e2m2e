@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from kernel_helpers import requires_native_symbols
 
 from e2m2e.algorithm.transfer import (
     G0_MPS2,
@@ -24,10 +25,11 @@ from e2m2e.algorithm.transfer import (
 )
 from e2m2e.integrators import propagate_kepler_py
 
-pytestmark = [pytest.mark.orchestration, pytest.mark.low_thrust]
-
-if propagate_kepler_py is None:
-    pytest.skip("propagate_kepler_py 需要 make dev 构建", allow_module_level=True)
+pytestmark = [
+    pytest.mark.orchestration,
+    pytest.mark.low_thrust,
+    requires_native_symbols("propagate_kepler_py"),
+]
 
 MU = 398600.435507  # 地球 GM（km³/s²），固定值便于复算
 R0 = 7000.0  # km，圆轨道半径

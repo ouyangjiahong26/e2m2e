@@ -176,3 +176,28 @@ prints differences and frequency and action comparisons without thresholds or
 verdicts, is not collected by pytest, is not invoked by CI or the Makefile,
 ships no qiao data, and remains no oracle. The rest of this revision stands,
 including the ban on qiao intermediates as regression baselines.
+
+## Revision (2026-11-13, #902 long-arc acceptance moved to scripts)
+
+This revision supersedes the 2026-08-16 revision's statement that
+`test_dynamical_substitution.py`'s full-window frequency-suppression acceptance
+stays in pytest with runtime kernel-pool probing.
+
+The full `T_total = 0.1·2^16` TU window is a long arc. The 2026-10-16 revision
+of ADR 0037 withdrew machine-enforced duration ceilings and moved heavy
+validation (long arcs, dense grids, production maps) to `scripts/` diagnostics
+as discipline. #902 applies that route here. The full-window center-manifold
+suppression check now runs through
+`scripts/diagnose_dynamical_substitution.py`, which prints amplitudes and the
+reference threshold without a verdict, is not collected by pytest, and is not
+invoked by CI or the Makefile.
+
+The pytest module keeps a short-window ephemeris smoke test guarded by
+`spice`, `requires_spice`, and `spice_manager`. It verifies that the SPICE path
+runs and returns finite results. Acceptance criterion #3 therefore has no
+automated assertion after this revision. The FFT detection logic that compares
+the center-manifold amplitude with the forced peak remains covered on synthetic
+data by `test_fft.py`. The rest of the 2026-08-16 revision stands: SPICE kernels
+remain the supported runtime dependency, and this acceptance is definition-level
+checking of e2m2e's own ephemeris dynamics rather than external-software
+cross-checking.

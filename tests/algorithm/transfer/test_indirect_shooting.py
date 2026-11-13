@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from kernel_helpers import requires_native_symbols
 
 from e2m2e.algorithm.transfer.indirect_shooting import (
     CartesianTarget,
@@ -17,12 +18,11 @@ from e2m2e.status import ConvergenceState
 pytestmark = [pytest.mark.orchestration, pytest.mark.low_thrust]
 
 
+@requires_native_symbols("propagate_cr3bp_indirect_py")
 def test_cr3bp_indirect_variational_jacobian_matches_perturbed_propagation():
     """CR3BP 变分雅可比与独立扰动轨迹的线性预测一致。"""
     from e2m2e import integrators
 
-    if integrators.propagate_cr3bp_indirect_py is None:
-        pytest.skip("需要重新构建 Rust 扩展")
     state = np.array([0.8, 0.1, 0.02, 0.01, 0.2, -0.01])
     costate = np.array([0.05, -0.04, 0.03, 0.15, 0.1, -0.08])
     kwargs = {
@@ -48,12 +48,11 @@ def test_cr3bp_indirect_variational_jacobian_matches_perturbed_propagation():
     np.testing.assert_allclose(predicted, changed["state"], rtol=1e-7, atol=1e-10)
 
 
+@requires_native_symbols("propagate_indirect_py")
 def test_cartesian_solve_reaches_manufactured_free_transfer():
     """无自然加速度时，从已知协态生成目标并恢复同一物理交会。"""
     from e2m2e import integrators
 
-    if integrators.propagate_indirect_py is None:
-        pytest.skip("需要重新构建 Rust 扩展")
     state0 = np.zeros(6)
     known_costate = np.array([0.05, -0.04, 0.03, 1.2, 0.0, 0.0])
 
@@ -122,12 +121,10 @@ def test_transformed_target_wraps_periodic_angle_on_shortest_branch():
     assert terminal_residual(target_state, nonperiodic)[1] == pytest.approx(-2.0 * np.pi)
 
 
+@requires_native_symbols("propagate_cr3bp_indirect_py")
 def test_failed_coordinate_transform_is_not_reported_as_convergence():
     """目标映射超出定义域时返回失败，不伪造成功末态。"""
-    from e2m2e import integrators
 
-    if integrators.propagate_cr3bp_indirect_py is None:
-        pytest.skip("需要重新构建 Rust 扩展")
     target = TransformedTarget(
         np.zeros(6),
         lambda _state: (_ for _ in ()).throw(ValueError("outside element domain")),
@@ -145,12 +142,11 @@ def test_failed_coordinate_transform_is_not_reported_as_convergence():
     assert not solution.converged
 
 
+@requires_native_symbols("propagate_indirect_py")
 def test_final_iteration_physical_convergence_is_not_missed():
     """最后接受的一步满足物理容差时不得误报迭代上限。"""
     from e2m2e import integrators
 
-    if integrators.propagate_indirect_py is None:
-        pytest.skip("需要重新构建 Rust 扩展")
     known_costate = np.array([0.05, -0.04, 0.03, 1.2, 0.0, 0.0])
 
     def natural(_time, _state):

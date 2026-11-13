@@ -9,6 +9,7 @@ teval / h_init 测试经 ``ForceModel.propagate`` 走 Rust
 
 import numpy as np
 import pytest
+from kernel_helpers import requires_native_symbols
 
 pytest.importorskip("e2m2e._integrators")
 
@@ -17,11 +18,10 @@ from e2m2e.algorithm.forces.point_mass_gravity import PointMassGravity
 from e2m2e.data.constants import Datum
 from e2m2e.integrators import RkMethod, propagate_compiled
 
-pytestmark = pytest.mark.integrator
-
-
-if propagate_compiled is None:
-    pytest.skip("propagate_compiled 需要 spice-feature 构建", allow_module_level=True)
+pytestmark = [
+    pytest.mark.integrator,
+    requires_native_symbols("propagate_compiled"),
+]
 
 # 地球引力参数：WGS-84 基准（Datum.WGS84）。
 EARTH_MU = Datum.WGS84.earth_gm

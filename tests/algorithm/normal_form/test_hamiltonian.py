@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import time
-
 import numpy as np
 import pytest
 from kernel_helpers import requires_spice
@@ -197,18 +195,6 @@ def test_hamiltonian_constant_term_matches_point_mass_definition(
             + params["mu_s"] / params["rs0"]
         )
         assert h0[i] == pytest.approx(expected, rel=1e-9)
-
-
-@pytest.mark.spice
-@requires_spice
-def test_build_evaluate_l1_order4_within_timeout(spice_manager, l1_context):
-    """构造 + 一次 evaluate 不应超过 30 s（SPICE 内核已加载）。"""
-    leg = expand_legendre_1_over_r(4)
-    t0 = time.time()
-    h = build_hamiltonian(l1_context, leg, max_degree=4)
-    _ = evaluate_hamiltonian(h, np.linspace(0.0, 5.0, 5), l1_context)
-    elapsed = time.time() - t0
-    assert elapsed < 30.0, f"耗时 {elapsed:.1f} s 过长"
 
 
 # ---------------------------------------------------------------------------
