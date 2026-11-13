@@ -42,14 +42,30 @@ from .record import (
 __all__ = ["CatalogStore"]
 
 
+def _write_text_atomic(path: Path, text: str) -> None:
+    """同目录临时文件加改名写入，盘上文件始终是完整版本。
+
+    失败时清掉临时文件并原样抛出，旧文件不受影响。
+    """
+    tmp = path.with_name(f".{path.name}.tmp")
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
 class CatalogStore:
     """一个库目录的读写入口。"""
 
     def __init__(self, root: str | Path) -> None:
-        """打开（必要时创建）库目录；catalog.db 缺失时全量重建索引。
+        """打开（必要时创建）库目录；catalog.db 缺失或与记录文件不一致时全量重建。
 
         存量库索引表缺列（schema 演进，如 #574 transfer 维度）时索引
         表废弃并全量重建——记录文件是事实来源，重建后查询结果不变。
+        记录文件数与索引行数不一致（写入或删除路径中途被终止）同样重建，
+        索引是派生物，对账成本只是一次目录计数。
         """
         self.root = Path(root)
         self.records_dir = self.root / "records"
@@ -57,7 +73,11 @@ class CatalogStore:
         self.records_dir.mkdir(parents=True, exist_ok=True)
         rebuild = not self.db_path.exists()
         self._index = CatalogIndex(self.db_path)
-        if rebuild or self._index.schema_reset:
+        if (
+            rebuild
+            or self._index.schema_reset
+            or self._index.record_count() != self._record_file_count()
+        ):
             self.rebuild_index()
 
     # ---- 写入 ----
@@ -89,9 +109,8 @@ class CatalogStore:
         np.savez(npz_tmp, **cast(dict[str, Any], arrays))
         os.replace(npz_tmp, self.records_dir / f"{record_id}.npz")
 
-        json_tmp = self.records_dir / f".{record_id}.json.tmp"
-        json_tmp.write_text(meta_to_json(meta), encoding="utf-8")
-        os.replace(json_tmp, self.records_dir / f"{record_id}.json")
+        json_path = self.records_dir / f"{record_id}.json"
+        _write_text_atomic(json_path, meta_to_json(meta))
 
         self._index.upsert(meta)
         return record_id
@@ -108,8 +127,14 @@ class CatalogStore:
         npz_path = self.records_dir / f"{record_id}.npz"
         arrays: dict[str, np.ndarray] = {}
         if npz_path.exists():
-            with np.load(npz_path) as bundle:
-                arrays = {key: bundle[key] for key in bundle.files}
+            try:
+                with np.load(npz_path) as bundle:
+                    arrays = {key: bundle[key] for key in bundle.files}
+            except (OSError, zipfile.BadZipFile) as exc:
+                raise CatalogError(
+                    f"记录 {record_id} 的数组段文件无法读取：{npz_path.name}（{exc}）。"
+                    "删除该记录后重算，或从备份恢复。"
+                ) from exc
         elif meta["arrays"]:
             raise CatalogError(f"记录 {record_id} 的数组段文件缺失：{npz_path.name}")
         return CatalogRecord(meta=meta, arrays=arrays)
@@ -119,7 +144,7 @@ class CatalogStore:
         json_path = self.records_dir / f"{validate_record_id(record_id)}.json"
         if not json_path.exists():
             raise RecordNotFoundError(f"记录不存在：{record_id}")
-        return meta_from_json(json_path.read_text(encoding="utf-8"))
+        return self._read_meta(json_path)
 
     def query(self, catalog_filter: CatalogFilter) -> list[dict[str, Any]]:
         """多维过滤，返回摘要列表（不含数组段与请求快照）。"""
@@ -147,7 +172,7 @@ class CatalogStore:
         if note is not None:
             meta["note"] = note
         json_path = self.records_dir / f"{record_id}.json"
-        json_path.write_text(meta_to_json(meta), encoding="utf-8")
+        _write_text_atomic(json_path, meta_to_json(meta))
         self._index.upsert(meta)
         return meta
 
@@ -193,18 +218,30 @@ class CatalogStore:
 
     # ---- 维护 ----
 
+    def _record_file_count(self) -> int:
+        return sum(1 for _ in self.records_dir.glob("*.json"))
+
+    @staticmethod
+    def _read_meta(json_path: Path) -> dict[str, Any]:
+        """读一条记录元数据；损坏或不可读时按文件包装成 CatalogError。"""
+        try:
+            meta = meta_from_json(json_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, CatalogError) as exc:
+            raise CatalogError(
+                f"记录 {json_path.name} 无法读取：{exc}。删除该文件后重算，或从备份恢复。"
+            ) from exc
+        return meta
+
     def rebuild_index(self) -> None:
         """扫描记录文件全量重建索引；重建后查询结果不变。
 
-        不合规记录（如 ADR 0045 前的 v1 旧产物）打开即失败；报错按
-        文件包装，带文件名与处置指引，用户可定位到具体文件删除重算。
+        不合规记录（如 ADR 0045 前的 v1 旧产物）或损坏记录打开即失败；
+        报错按文件包装，带文件名与处置指引，用户可定位到具体文件删除重算。
+        重建在单个事务内完成，中途失败时旧索引保持完整。
         """
-        metas = []
-        for json_path in sorted(self.records_dir.glob("*.json")):
-            try:
-                metas.append(meta_from_json(json_path.read_text(encoding="utf-8")))
-            except CatalogError as exc:
-                raise CatalogError(f"记录 {json_path.name} 无法索引：{exc}") from exc
+        metas = [
+            self._read_meta(json_path) for json_path in sorted(self.records_dir.glob("*.json"))
+        ]
         self._index.rebuild(metas)
 
     def close(self) -> None:
