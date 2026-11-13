@@ -18,6 +18,7 @@ import enum
 import json
 import subprocess
 import sys
+import types
 import typing
 from collections.abc import Sequence
 from typing import Any
@@ -41,8 +42,12 @@ def tool_subcommands(facade: Facade) -> dict[str, ToolInfo]:
 
 
 def _unwrap_optional(annotation: Any) -> Any:
-    """ "X | None" → X；其余原样。"""
-    if typing.get_origin(annotation) is typing.Union:
+    """拆出可选注解的唯一非空成员（Optional[X] 与 X | None 两种写法）；其余原样。
+
+    Python 3.14 起两种写法的 origin 统一为 typing.Union，更早版本的
+    X | None 是 types.UnionType，二者都要识别。
+    """
+    if typing.get_origin(annotation) in (typing.Union, types.UnionType):
         args = [a for a in typing.get_args(annotation) if a is not type(None)]
         if len(args) == 1:
             return args[0]
@@ -52,10 +57,10 @@ def _unwrap_optional(annotation: Any) -> Any:
 def _add_field_option(parser: argparse.ArgumentParser, name: str, field: Any) -> None:
     """把请求模型字段映射为命令行选项。
 
-    标量按类型；bool 用 --x/--no-x；Enum 用 choices；容器/任意类型
-    （epoch、target_ephemeris 等）无法自然扁平化，接受 JSON 字符串
-    （--help 中注明），Pydantic 校验仍由模型负责。必填性与默认值、
-    类型名写进帮助文本（--help 契约，#602 故事 2）。
+    标量按类型；bool 用 --x/--no-x；Enum 与 Literal 用 choices；容器/
+    任意类型（epoch、target_ephemeris 等）无法自然扁平化，接受 JSON
+    字符串（--help 中注明），Pydantic 校验仍由模型负责。必填性与默认
+    值、类型名写进帮助文本（--help 契约，#602 故事 2）。
     """
     flag = "--" + name.replace("_", "-")
     description = (field.description or "").strip()
@@ -86,6 +91,13 @@ def _add_field_option(parser: argparse.ArgumentParser, name: str, field: Any) ->
         parser.add_argument(
             flag,
             choices=[member.value for member in ann],
+            default=None,
+            help=f"{description}{hint}",
+        )
+    elif typing.get_origin(ann) is typing.Literal:
+        parser.add_argument(
+            flag,
+            choices=list(typing.get_args(ann)),
             default=None,
             help=f"{description}{hint}",
         )
