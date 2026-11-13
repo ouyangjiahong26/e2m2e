@@ -477,9 +477,12 @@ def design_triangular(
 ) -> Orbit:
     """生成 L4/L5 邻域拟周期轨道初猜（等边三角形平动点）。
 
-    面内振幅默认均分给短/长两模态（拆分比例待 golden 标定）。不做微分
-    修正：现有 ``algorithms/strategies/`` 全基于 x 轴/y 轴镜面对称，L4/L5
-    无适用对称性。初猜状态直接作星历修正 patch points 的采样基准。
+    面内振幅按约定均分给短/长两模态（ADR 0071，不开放独立模态振幅
+    参数）。不做 CR3BP 微分修正：仓内修正器以闭合周期为目标（三角点
+    周期族用 ``e2m2e/algorithm/family/strategies/`` 下对称性无关的全周期
+    闭合修正），三频不可约的李萨如轨道没有闭合周期解可修正。本函数
+    生成单点初猜 ``Orbit``，由 ``design_orbit`` 采样 patch points 并交
+    星历多重打靶精化。
     """
     if dynamics is None:
         dynamics = CR3BPDynamics(earth_moon_system())

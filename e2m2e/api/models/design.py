@@ -79,6 +79,21 @@ _HORSESHOE_RANGES = _with_global_amplitude_out(
     _range_map(amplitude=NumericRange(50000.0, 110000.0))
 )
 
+#: L4/L5 三频李萨如的面内振幅包络（ADR 0071），l4 与 l5 分开声明。边界
+#: 来自 scripts/calibrate_triangular_design_envelope.py 的星历修正收敛域
+#: 扫描：请求缺省参数（l4/l5 的 duration 缺省一年）、amplitude_out 固定
+#: 6000 km、缺省相位与历元，1000 到 100000 km 逐档粗扫。l4 在 100000 km
+#: 仍收敛，上界取字段级上限本身。l5 在 100000 km 修正收敛后长期传播
+#: 步长塌缩（INTEGRATION_FAILED），98000 km 仍收敛，上界取 95000 km 的
+#: 保守圆整值。下界开区间与字段级 gt=0 一致。非缺省时长或更大面外
+#: 振幅不在该扫描口径内。
+_TRIANGULAR_L4_RANGES = _with_global_amplitude_out(
+    _range_map(amplitude_in=NumericRange(0.0, 100000.0, minimum_inclusive=False))
+)
+_TRIANGULAR_L5_RANGES = _with_global_amplitude_out(
+    _range_map(amplitude_in=NumericRange(0.0, 95000.0, minimum_inclusive=False))
+)
+
 #: 近地三类的设计包络（ADR 0068 决策 4）。三个字段独立给出，远地点
 #: 高度、近地点高度与高椭圆判据由校验器按根数组合强制。半长轴单位为
 #: km，偏心率无量纲，倾角单位为度。低地与中地的偏心率上界取高椭圆
@@ -165,8 +180,8 @@ _ORBIT_TYPE_RANGES: Mapping[str, Mapping[str, NumericRange]] = MappingProxyType(
             _range_map(perilune_height=NumericRange(100.0, 40000.0))
         ),
         "resonant_orbit": _RO_RANGES,
-        "l4": _GLOBAL_AMPLITUDE_OUT_RANGES,
-        "l5": _GLOBAL_AMPLITUDE_OUT_RANGES,
+        "l4": _TRIANGULAR_L4_RANGES,
+        "l5": _TRIANGULAR_L5_RANGES,
         "axial": _with_global_amplitude_out(_range_map(amplitude=NumericRange(-60000.0, 60000.0))),
         "vertical": _VERTICAL_RANGES,
         "lyapunov": _with_global_amplitude_out(_range_map(amplitude=NumericRange(5000.0, 60000.0))),
@@ -283,10 +298,33 @@ class DesignOrbitRequest(_ApiModel):
         ),
     )
     north_south: int | None = Field(default=None, ge=1, le=2)
-    amplitude_in: float | None = Field(default=None, gt=0.0, le=100000.0)
-    amplitude_out: float | None = Field(default=None, gt=0.0, le=100000.0)
-    phase_in: float | None = Field(default=None, ge=0.0, le=1.0)
-    phase_out: float | None = Field(default=None, ge=0.0, le=1.0)
+    amplitude_in: float | None = Field(
+        default=None,
+        gt=0.0,
+        le=100000.0,
+        description=(
+            "面内振幅（km）：lissajous 为共线点面内振幅，l4/l5 为距三角点的"
+            "面内振幅，按约定均分给短周期与长周期两个模态（ADR 0071）"
+        ),
+    )
+    amplitude_out: float | None = Field(
+        default=None,
+        gt=0.0,
+        le=100000.0,
+        description=("面外振幅（km）：lissajous 为共线点面外振幅，l4/l5 为垂直模态振幅"),
+    )
+    phase_in: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description=("面内初始相位（0~1 映射到 0~2π）：l4/l5 同时作用于短周期与长周期两个模态"),
+    )
+    phase_out: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description="面外初始相位（0~1 映射到 0~2π），作用于垂直模态",
+    )
     # 共享参数
     perilune_height: float | None = Field(default=None, gt=0.0, le=40000.0)
     # elliptical_lunar_frozen_orbit 形状参数

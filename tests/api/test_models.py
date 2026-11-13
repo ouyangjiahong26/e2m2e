@@ -176,7 +176,8 @@ class TestDesignOrbitRequest:
             ("halo", "amplitude", -77000.0, 77000.0, True),  # 无点默认 L2
             ("nrho", "perilune_height", 100.0, 40000.0, True),
             ("l4", "amplitude_out", 0.0, 76000.0, False),
-            ("l5", "amplitude_out", 0.0, 76000.0, False),
+            ("l4", "amplitude_in", 0.0, 100000.0, False),
+            ("l5", "amplitude_in", 0.0, 95000.0, False),
             ("axial", "amplitude", -60000.0, 60000.0, True),
             ("vertical", "amplitude", -60000.0, 60000.0, True),
             ("lyapunov", "amplitude", 5000.0, 60000.0, True),
@@ -232,6 +233,17 @@ class TestDesignOrbitRequest:
         assert numeric_range.contains(-60000.0) and numeric_range.contains(60000.0)
         with pytest.raises(ValidationError, match="amplitude 不能为 0"):
             DesignOrbitRequest(orbit_type="vertical", amplitude=0.0)
+
+    @pytest.mark.parametrize("orbit_type", ["l4", "l5"])
+    def test_triangular_lissajous_defaults(self, orbit_type):
+        """#913：L4/L5 缺省振幅相位、two_level 修正与一年默认时长。"""
+        request = DesignOrbitRequest(orbit_type=orbit_type)
+        assert request.amplitude_in == 8000.0
+        assert request.amplitude_out == 6000.0
+        assert request.phase_in == 0.0
+        assert request.phase_out == 0.0
+        assert request.correction_method == "two_level"
+        assert request.duration == 31557600.0
 
     def test_halo_l1_domain_tightened_to_fixed_z0_limit(self):
         """#643：HALO 振幅域逐平动点分档——L1 止于固定 z0 延拓安全上界 26 908 km。"""
