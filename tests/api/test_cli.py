@@ -63,9 +63,32 @@ def test_tool_help_shows_options(capsys):
     assert "必填" in out  # orbit_type 无默认：标注必填
     assert "--output-step" in out
     assert "3600.0" in out  # 模型默认值进帮助文本
+    # 可选标量显示真实类型与占位，不再统一 JSON 占位（#889）
+    assert "--amplitude AMPLITUDE" in out
+    phase = [line for line in out.splitlines() if line.strip().startswith("--phase ")]
+    assert phase and "（float）" in phase[0]
     # 复杂类型（epoch 是 Any）按 JSON 值选项暴露
     assert "--epoch" in out
     assert "JSON" in out
+
+
+# ---------------------------------------------------------------------------
+# 可选标量与闭值字段的命令行形态（#889）
+# ---------------------------------------------------------------------------
+
+
+def test_tool_help_shows_closed_value_choices(capsys):
+    """可选枚举与 Literal 字段的 --help 显示 choices（#889）。"""
+    with pytest.raises(SystemExit) as exc_info:
+        main(["catalog-query", "--help"])
+    assert exc_info.value.code == 0
+    out = capsys.readouterr().out
+    assert "--status {iterating,converged,diverged" in out
+    with pytest.raises(SystemExit) as exc_info:
+        main(["low-thrust-preliminary", "--help"])
+    assert exc_info.value.code == 0
+    out = capsys.readouterr().out
+    assert "--backend {conic,ephemeris}" in out
 
 
 # ---------------------------------------------------------------------------
@@ -97,6 +120,35 @@ def test_invalid_params_exit_code(capsys):
     assert rc == 1
     env = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert env["error"]["code"] == "INVALID_PARAMS"
+
+
+def test_optional_str_option_accepts_bare_value(capsys):
+    """`catalog-query --orbit-family dro`：可选 str 接收裸值，不再要求 JSON 引号（#889）。"""
+    rc = main(["catalog-query", "--orbit-family", "dro"])
+    assert rc == 0
+    env = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert env["status"] == "ok"
+    assert env["data"]["records"] == []
+
+
+def test_optional_bool_option_has_flag_forms(capsys):
+    """`--has-cr3bp` 与 `--no-has-cr3bp`：可选 bool 恢复标志形式（#889）。"""
+    for argv in (["catalog-query", "--has-cr3bp"], ["catalog-query", "--no-has-cr3bp"]):
+        rc = main(argv)
+        assert rc == 0
+        env = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+        assert env["status"] == "ok"
+
+
+def test_optional_enum_option_validates_choices(capsys):
+    """`--status converged` 按枚举成员校验：成员值通过，闭值外退出码 2（#889）。"""
+    rc = main(["catalog-query", "--status", "converged"])
+    assert rc == 0
+    env = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert env["status"] == "ok"
+    with pytest.raises(SystemExit) as exc_info:
+        main(["catalog-query", "--status", "bogus"])
+    assert exc_info.value.code == 2
 
 
 def test_unknown_command_exits_2():
@@ -220,7 +272,9 @@ def test_low_thrust_preliminary_routes_via_worker(fake_worker, facade, capsys):
         [
             "low-thrust-preliminary",
             "--backend",
-            '"conic"',
+            "conic",
+            "--guess",
+            "edelbaum",
             "--departure-state",
             "[149597870.7, 0.0, 0.0, 0.0, 29.7847, 0.0]",
             "--nodes",
