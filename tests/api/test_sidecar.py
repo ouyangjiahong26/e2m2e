@@ -404,6 +404,10 @@ mode = os.environ.get("SIDECAKE_MODE", "progress-ok")
 out = sys.stdout.buffer
 def emit(obj):
     out.write((json.dumps(obj) + "\\n").encode()); out.flush()
+if mode == "quiet":
+    time.sleep(60)
+if mode == "noisy":
+    out.write(b"alpha progress 1/10\\n"); out.flush()
 emit({"type": "progress", "fraction": 0.5, "message": "half"})
 if mode == "sleep":
     time.sleep(60)
@@ -601,3 +605,266 @@ def test_worker_frames_pass_through(sidecar_worker, facade):
     arr, dtype, _ = decode_frame(frames[0])
     assert dtype == "f32"
     np.testing.assert_allclose(arr, np.array([1.0, 2.0], dtype=np.float32))
+
+
+def test_non_json_worker_line_is_skipped(sidecar_worker, facade):
+    """worker 标准输出夹带非 JSON 文本行时跳过该行，结果照常转发（#890）。"""
+    sidecar_worker.use("noisy")
+    stdin_r, stdin_w = os.pipe()
+    stdout_r, stdout_w = os.pipe()
+    worker = threading.Thread(
+        target=run_loop,
+        args=(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
+        daemon=True,
+    )
+    worker.start()
+    os.write(
+        stdin_w,
+        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j1"}\n',
+    )
+    import time as _time
+
+    collected = bytearray()
+    collector = threading.Thread(
+        target=lambda: [collected.extend(os.read(stdout_r, 4096)) for _ in iter(int, 1)],
+        daemon=True,
+    )
+    collector.start()
+    deadline = _time.monotonic() + 15
+    while _time.monotonic() < deadline and b'"mode"' not in bytes(collected):
+        _time.sleep(0.05)
+    os.close(stdin_w)
+    worker.join(timeout=10)
+    text = bytes(collected).decode("utf-8", errors="replace")
+    assert '"mode": "noisy"' in text, "非 JSON 行之后的正常结果行必须被转发"
+    assert "WORKER_CRASHED" not in text, "坏行不是 EOF，不得上报 worker 崩溃"
+
+
+def test_stdin_eof_reaps_inflight_worker(sidecar_worker, facade):
+    """标准输入结束后 run_loop 终止并等待在飞 worker，不遗留进程（#890）。"""
+    sidecar_worker.use("sleep")
+    stdin_r, stdin_w = os.pipe()
+    stdout_r, stdout_w = os.pipe()
+    worker = threading.Thread(
+        target=run_loop,
+        args=(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
+        daemon=True,
+    )
+    worker.start()
+    os.write(
+        stdin_w,
+        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j1"}\n',
+    )
+    import time as _time
+
+    deadline = _time.monotonic() + 15
+    while _time.monotonic() < deadline and not sidecar_worker.pidfile.exists():
+        _time.sleep(0.05)
+    pid = int(sidecar_worker.pidfile.read_text(encoding="ascii").strip())
+    os.close(stdin_w)
+    worker.join(timeout=15)
+    assert not worker.is_alive(), "标准输入结束后 run_loop 必须返回"
+    deadline = _time.monotonic() + 15
+    while _time.monotonic() < deadline and _pid_alive(pid):
+        _time.sleep(0.1)
+    assert not _pid_alive(pid), "标准输入结束后在飞 worker 应被终止"
+
+
+def test_completed_job_released_from_registry(sidecar_worker, facade, monkeypatch):
+    """任务正常完成后登记表不持有 _Job，常驻 sidecar 不随任务数泄漏（#890）。"""
+    import gc
+    import time as _time
+    import weakref
+
+    from e2m2e.api import sidecar as sidecar_module
+
+    refs: list = []
+    base = sidecar_module._Job
+
+    class _TrackedJob(base):
+        def __init__(self) -> None:
+            super().__init__()
+            refs.append(weakref.ref(self))
+
+    monkeypatch.setattr(sidecar_module, "_Job", _TrackedJob)
+    stdin_r, stdin_w = os.pipe()
+    stdout_r, stdout_w = os.pipe()
+    worker = threading.Thread(
+        target=run_loop,
+        args=(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
+        daemon=True,
+    )
+    worker.start()
+    os.write(
+        stdin_w,
+        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j1"}\n',
+    )
+    collected = bytearray()
+    collector = threading.Thread(
+        target=lambda: [collected.extend(os.read(stdout_r, 4096)) for _ in iter(int, 1)],
+        daemon=True,
+    )
+    collector.start()
+    deadline = _time.monotonic() + 15
+    while _time.monotonic() < deadline and b'"mode"' not in bytes(collected):
+        _time.sleep(0.05)
+    deadline = _time.monotonic() + 10
+    released = False
+    while _time.monotonic() < deadline:
+        gc.collect()
+        if refs and all(ref() is None for ref in refs):
+            released = True
+            break
+        _time.sleep(0.05)
+    os.close(stdin_w)
+    worker.join(timeout=10)
+    assert refs, "run_loop 应构造 _Job"
+    assert released, "正常完成的任务仍留在登记表里"
+
+
+def test_worker_crash_still_reports_error(sidecar_worker, facade):
+    """worker 异常退出（EOF 且无结果行）仍译为 WORKER_CRASHED（#890 回归）。"""
+    sidecar_worker.use("crash")
+    stdin_r, stdin_w = os.pipe()
+    stdout_r, stdout_w = os.pipe()
+    worker = threading.Thread(
+        target=run_loop,
+        args=(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
+        daemon=True,
+    )
+    worker.start()
+    os.write(
+        stdin_w,
+        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j1"}\n',
+    )
+    import time as _time
+
+    collected = bytearray()
+    collector = threading.Thread(
+        target=lambda: [collected.extend(os.read(stdout_r, 4096)) for _ in iter(int, 1)],
+        daemon=True,
+    )
+    collector.start()
+    deadline = _time.monotonic() + 15
+    while _time.monotonic() < deadline and b"WORKER_CRASHED" not in bytes(collected):
+        _time.sleep(0.05)
+    os.close(stdin_w)
+    worker.join(timeout=10)
+    env = next(
+        line
+        for line in _lines_and_frames([bytes(collected)])
+        if line[0].get("error") and line[0]["error"].get("code") == "WORKER_CRASHED"
+    )
+    assert "exit=3" in env[0]["error"]["message"]
+
+
+def test_stdin_eof_reaps_job_without_id(sidecar_worker, facade):
+    """无 job_id 的长任务不在取消索引里，标准输入结束仍须回收（#890）。"""
+    sidecar_worker.use("sleep")
+    stdin_r, stdin_w = os.pipe()
+    stdout_r, stdout_w = os.pipe()
+    worker = threading.Thread(
+        target=run_loop,
+        args=(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
+        daemon=True,
+    )
+    worker.start()
+    os.write(
+        stdin_w,
+        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'"libration_point": 1}, "binary_dtype": "f32"}\n',
+    )
+    import time as _time
+
+    deadline = _time.monotonic() + 15
+    while _time.monotonic() < deadline and not sidecar_worker.pidfile.exists():
+        _time.sleep(0.05)
+    pid = int(sidecar_worker.pidfile.read_text(encoding="ascii").strip())
+    os.close(stdin_w)
+    worker.join(timeout=15)
+    assert not worker.is_alive(), "标准输入结束后 run_loop 必须返回"
+    deadline = _time.monotonic() + 15
+    while _time.monotonic() < deadline and _pid_alive(pid):
+        _time.sleep(0.1)
+    assert not _pid_alive(pid), "无 job_id 的在飞 worker 同样应被终止"
+
+
+def test_stdin_eof_reaps_overwritten_jobs(sidecar_worker, facade, monkeypatch, tmp_path):
+    """同名 job_id 在飞覆盖后，两个 worker 都要随标准输入结束被终止（#890）。"""
+    sidecar_worker.use("sleep")
+    second_pidfile = tmp_path / "second-worker.pid"
+    stdin_r, stdin_w = os.pipe()
+    stdout_r, stdout_w = os.pipe()
+    worker = threading.Thread(
+        target=run_loop,
+        args=(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
+        daemon=True,
+    )
+    worker.start()
+    request = (
+        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j1"}\n'
+    )
+    os.write(stdin_w, request)
+    import time as _time
+
+    deadline = _time.monotonic() + 15
+    while _time.monotonic() < deadline and not sidecar_worker.pidfile.exists():
+        _time.sleep(0.05)
+    first_pid = int(sidecar_worker.pidfile.read_text(encoding="ascii").strip())
+    monkeypatch.setenv("SIDECAKE_PIDFILE", str(second_pidfile))
+    os.write(stdin_w, request)
+    deadline = _time.monotonic() + 15
+    while _time.monotonic() < deadline and not second_pidfile.exists():
+        _time.sleep(0.05)
+    second_pid = int(second_pidfile.read_text(encoding="ascii").strip())
+    os.close(stdin_w)
+    worker.join(timeout=15)
+    assert not worker.is_alive(), "标准输入结束后 run_loop 必须返回"
+    deadline = _time.monotonic() + 15
+    while _time.monotonic() < deadline and (_pid_alive(first_pid) or _pid_alive(second_pid)):
+        _time.sleep(0.1)
+    assert not _pid_alive(first_pid), "被同名覆盖的在飞 worker 应被终止"
+    assert not _pid_alive(second_pid), "登记表里的在飞 worker 应被终止"
+
+
+def test_stdout_failure_still_reaps_inflight_worker(sidecar_worker, facade):
+    """输出通道断开时 run_loop 异常退出，收尾仍须回收在飞 worker（#890）。"""
+    sidecar_worker.use("quiet")
+    stdin_r, stdin_w = os.pipe()
+    stdout_r, stdout_w = os.pipe()
+    errors: list[BaseException] = []
+
+    def drive() -> None:
+        try:
+            run_loop(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb"))
+        except BaseException as exc:  # noqa: BLE001 - 断言异常类型与收尾
+            errors.append(exc)
+
+    worker = threading.Thread(target=drive, daemon=True)
+    worker.start()
+    os.write(
+        stdin_w,
+        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j1"}\n',
+    )
+    import time as _time
+
+    deadline = _time.monotonic() + 15
+    while _time.monotonic() < deadline and not sidecar_worker.pidfile.exists():
+        _time.sleep(0.05)
+    pid = int(sidecar_worker.pidfile.read_text(encoding="ascii").strip())
+    os.close(stdout_r)
+    os.write(stdin_w, b"not json\n")
+    worker.join(timeout=15)
+    os.close(stdin_w)
+    assert not worker.is_alive(), "输出通道断开后 run_loop 应退出"
+    assert errors and isinstance(errors[0], OSError), "输出通道断开的异常应向外传播"
+    deadline = _time.monotonic() + 15
+    while _time.monotonic() < deadline and _pid_alive(pid):
+        _time.sleep(0.1)
+    assert not _pid_alive(pid), "异常退出时在飞 worker 同样应被终止"

@@ -23,14 +23,18 @@ from __future__ import annotations
 import json
 import subprocess
 import threading
+import time
 from typing import TYPE_CHECKING, Any
 
 from .. import execution
 from ..execution import (
     BINARY_FRAME_TOOLS,
     LONG_RUNNING_TOOLS,
+    WORKER_KILL_TIMEOUT_SEC,
     execute_tool,
+    parse_worker_line,
     preflight,
+    worker_crashed_envelope,
     worker_request_payload,
 )
 from ..frames import FrameError, read_raw_frame
@@ -132,22 +136,21 @@ class _Job:
 def _read_worker_message(stdout: Any) -> tuple[dict[str, Any] | None, list[bytes]]:
     """从 worker stdout 读一条 JSON 行及其后声明的全部原始帧。
 
-    EOF 返回 ``(None, [])``；JSON 行坏则跳过继续读（worker 崩溃即无
-    结果行）。帧按结果行 ``binary_frames`` 声明消费。
+    非 JSON 行跳过继续读（worker 的 stdout 与算法层、数据层的 print 共用
+    一条管道，坏行不是流结束）；EOF 返回 ``(None, [])``，由调用方判定为
+    无结果行。帧按结果行 ``binary_frames`` 声明消费。
     """
-    raw = stdout.readline()
-    if not raw:
-        return None, []
-    try:
-        message = json.loads(raw)
-    except ValueError:
-        return None, []
-    if not isinstance(message, dict):
-        return None, []
-    frames: list[bytes] = []
-    for _ in range(message.get("binary_frames", 0) or 0):
-        frames.append(read_raw_frame(stdout))
-    return message, frames
+    while True:
+        raw = stdout.readline()
+        if not raw:
+            return None, []
+        message = parse_worker_line(raw)
+        if message is None:
+            continue
+        frames: list[bytes] = []
+        for _ in range(message.get("binary_frames", 0) or 0):
+            frames.append(read_raw_frame(stdout))
+        return message, frames
 
 
 def _run_long_job(
@@ -186,7 +189,8 @@ def _run_long_job(
     except Exception as exc:
         proc.kill()
         proc.wait()
-        write(_line(envelope.error_envelope("WORKER_CRASHED", f"worker 请求下发失败：{exc}")))
+        if not job.cancel.is_set():
+            write(_line(envelope.error_envelope("WORKER_CRASHED", f"worker 请求下发失败：{exc}")))
         return
 
     result_sent = False
@@ -217,13 +221,29 @@ def _run_long_job(
             proc.kill()
             proc.wait()
     if not result_sent and not job.cancel.is_set():
-        write(
-            _line(
-                envelope.error_envelope(
-                    "WORKER_CRASHED", f"worker 进程未返回结果（exit={proc.returncode}）"
-                )
-            )
-        )
+        write(_line(worker_crashed_envelope(proc.returncode)))
+
+
+def _run_tracked_job(
+    facade: Facade,
+    request: dict[str, Any],
+    job: _Job,
+    job_id: Any,
+    write: Any,
+    jobs: dict[str, _Job],
+    active: set[_Job],
+) -> None:
+    """worker 泵加在飞集合注销：正常结束、崩溃、取消都释放自己。
+
+    在飞集合按对象登记（无 ``job_id``、同名覆盖都不影响收尾），
+    取消索引按身份比对注销：同名 ``job_id`` 的新任务已覆盖登记时不误删。
+    """
+    try:
+        _run_long_job(facade, request, job, job_id, write)
+    finally:
+        active.discard(job)
+        if isinstance(job_id, str) and jobs.get(job_id) is job:
+            del jobs[job_id]
 
 
 def _handle_cancel(request: dict[str, Any], jobs: dict[str, _Job], write: Any) -> None:
@@ -239,16 +259,66 @@ def _handle_cancel(request: dict[str, Any], jobs: dict[str, _Job], write: Any) -
     write(_cancelled_line(job_id))
 
 
+def _drain_jobs(active: set[_Job], pumps: list[threading.Thread]) -> None:
+    """标准输入结束：终止全部在飞 worker 并等待泵线程收尾。
+
+    收尾对象取自与 ``job_id`` 无关的在飞集合：无 ``job_id`` 的长任务与
+    同名覆盖后的前一个任务同样要被终止。先置取消事件再 kill，使泵线程
+    不再把 EOF 上报为 WORKER_CRASHED。join 共享同一总时限（见执行核心
+    的 kill 收尸常量），病理情形也不无限阻塞 sidecar 退出。
+    """
+    deadline = time.monotonic() + WORKER_KILL_TIMEOUT_SEC
+    # 快照：泵线程收尾时会并发从在飞集合注销。
+    for job in list(active):
+        job.cancel.set()
+        proc = job.proc
+        if proc is not None and proc.poll() is None:
+            proc.kill()
+    for pump in pumps:
+        pump.join(timeout=max(0.0, deadline - time.monotonic()))
+
+
+def _start_long_job(
+    facade: Facade,
+    request: dict[str, Any],
+    write: Any,
+    jobs: dict[str, _Job],
+    active: set[_Job],
+    pumps: list[threading.Thread],
+) -> None:
+    """登记并启动长任务泵线程（读环同步登记：后续取消行必然命中）。
+
+    登记与启动放在独立帧里，读环不持有 ``_Job`` 引用，任务结束即可回收。
+    """
+    job_id = request.get("job_id")
+    job = _Job()
+    active.add(job)
+    if isinstance(job_id, str):
+        jobs[job_id] = job
+    pump = threading.Thread(
+        target=_run_tracked_job,
+        args=(facade, request, job, job_id, write, jobs, active),
+        daemon=True,
+    )
+    pump.start()
+    pumps[:] = [thread for thread in pumps if thread.is_alive()]
+    pumps.append(pump)
+
+
 def run_loop(facade: Facade, stdin: BinaryIO, stdout: BinaryIO) -> None:
     """stdio 主循环：逐行读请求 JSON，写出进度/响应行与二进制帧。
 
     坏 JSON 行返回错误信封并继续，不中断循环。请求处理的任何未预期
     异常（含响应信封化失败）同样兑成 INTERNAL_ERROR 信封。长任务在
-    worker 子进程 + 后台线程执行（读环持续可读取消行）；单 job 的输出
-    字节在锁内原子写出，帧永不交叉。
+    worker 子进程 + 后台线程执行（读环持续可读取消行），任务结束后从
+    登记表注销自身；单 job 的输出字节在锁内原子写出，帧永不交叉。标准
+    输入结束后先终止并等待在飞任务，再返回；收尾放在 finally 里，输出
+    通道断开（调用方先关 stdout）时在飞任务同样不遗留。
     """
     out_lock = threading.Lock()
     jobs: dict[str, _Job] = {}
+    active: set[_Job] = set()
+    pumps: list[threading.Thread] = []
 
     def write(*chunks: bytes) -> None:
         with out_lock:
@@ -256,42 +326,37 @@ def run_loop(facade: Facade, stdin: BinaryIO, stdout: BinaryIO) -> None:
                 stdout.write(chunk)
             stdout.flush()
 
-    for raw in stdin:
-        if not raw.strip():
-            continue
-        try:
-            request = json.loads(raw)
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            write(_line(envelope.error_envelope("INVALID_PARAMS", "请求行不是合法 JSON")))
-            continue
-        if isinstance(request, dict) and "cancel" in request:
-            _handle_cancel(request, jobs, write)
-            continue
-        err = _request_error(facade, request)
-        if err is not None:
-            write(_line(err))
-            continue
-        tool: str = request["tool"]
-        if tool in LONG_RUNNING_TOOLS:
-            job_id = request.get("job_id")
-            job = _Job()
-            if isinstance(job_id, str):
-                jobs[job_id] = job  # 读环同步登记：后续取消行必然命中
-            threading.Thread(
-                target=_run_long_job,
-                args=(facade, request, job, job_id, write),
-                daemon=True,
-            ).start()
-            continue
-        try:
-            chunks = handle_request(facade, request)
-        except Exception as exc:
-            chunks = [
-                _line(
-                    envelope.error_envelope(
-                        "INTERNAL_ERROR",
-                        f"响应处理失败（{type(exc).__name__}）",
+    try:
+        for raw in stdin:
+            if not raw.strip():
+                continue
+            try:
+                request = json.loads(raw)
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                write(_line(envelope.error_envelope("INVALID_PARAMS", "请求行不是合法 JSON")))
+                continue
+            if isinstance(request, dict) and "cancel" in request:
+                _handle_cancel(request, jobs, write)
+                continue
+            err = _request_error(facade, request)
+            if err is not None:
+                write(_line(err))
+                continue
+            tool: str = request["tool"]
+            if tool in LONG_RUNNING_TOOLS:
+                _start_long_job(facade, request, write, jobs, active, pumps)
+                continue
+            try:
+                chunks = handle_request(facade, request)
+            except Exception as exc:
+                chunks = [
+                    _line(
+                        envelope.error_envelope(
+                            "INTERNAL_ERROR",
+                            f"响应处理失败（{type(exc).__name__}）",
+                        )
                     )
-                )
-            ]
-        write(*chunks)
+                ]
+            write(*chunks)
+    finally:
+        _drain_jobs(active, pumps)

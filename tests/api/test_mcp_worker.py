@@ -259,6 +259,28 @@ def test_cancellation_kills_worker(fake_worker, facade):
     assert not _pid_alive(pid), "worker 子进程应已被终止"
 
 
+def test_dispatch_failure_reaps_worker(fake_worker, facade, monkeypatch):
+    """下发请求阶段的异常也回收子进程（#890）：处理窗口从 spawn 之后开始。"""
+    import anyio
+
+    fake_worker.use("sleep")
+
+    def slow_boom(*args: Any, **kwargs: Any) -> dict[str, Any]:
+        deadline = time.monotonic() + 15
+        while time.monotonic() < deadline and not fake_worker.pidfile.exists():
+            time.sleep(0.02)
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(execution, "worker_request_payload", slow_boom)
+    with pytest.raises(RuntimeError):
+        anyio.run(mcp_server.run_tool_in_worker, facade, "transfer_design", {}, _Ctx())
+    pid = _pid_from_file(fake_worker.pidfile)
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline and _pid_alive(pid):
+        time.sleep(0.1)
+    assert not _pid_alive(pid), "下发请求失败后 worker 子进程应被回收"
+
+
 def test_worker_crash_yields_error_envelope(fake_worker, facade):
     """worker 异常退出（无结果行）→ WORKER_CRASHED 结构化错误，不炸穿 handler。"""
     import anyio
