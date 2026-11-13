@@ -104,7 +104,9 @@ SPICE 星历内核不随包分发。默认内核在公开资产项目 ``cislunar
    * - ``E2M2E_LOW_ENERGY_PARALLEL``
      - 低能转移搜索是否走多线程。未设置时并行，置 ``0`` 强制串行
    * - ``E2M2E_SEARCH_PARALLEL``
-     - 转移网格搜索是否走多线程。未设置时并行，置 ``0`` 强制串行
+     - 转移网格搜索是否走多线程。只对底层 ``grid_search_rust`` 生效，未设置时
+       并行，置 ``0`` 强制串行。``TransferSearch`` 的网格搜索总显式传
+       ``parallel=True``，不读该变量
    * - ``E2M2E_PORKCHOP_PARALLEL``
      - porkchop 图搜索是否走多线程。未设置时并行，置 ``0`` 强制串行
    * - ``E2M2E_MS_PARALLEL``
