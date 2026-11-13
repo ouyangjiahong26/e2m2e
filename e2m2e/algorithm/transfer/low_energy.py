@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 import numpy as np
+import numpy.typing as npt
 
 from ...data.types.orbit import Orbit
 from ..dynamics import CR3BPDynamics, CR3BPSystem
@@ -81,6 +82,56 @@ def _patch_manifold_states_python(
     return candidates
 
 
+def low_energy_patch_rust(
+    states_a: npt.ArrayLike,
+    states_b: npt.ArrayLike,
+    weights: tuple[float, float],
+    *,
+    parallel: bool | None = None,
+    n_workers: int | None = None,
+    progress_callback: Callable[[int], Any] | None = None,
+) -> list[dict[str, Any]]:
+    """低能转移流形截面态配对的 Rust 后端。
+
+    输入为两组 ``(n, 6)`` 截面态，Rust 完成全部配对、位置/速度范数、
+    加权代价和稳定排序。``parallel=None`` 时由
+    ``E2M2E_LOW_ENERGY_PARALLEL`` 决定是否使用 Rayon；显式 ``n_workers``
+    为本次调用建立一次性线程池。
+    """
+    from ...integrators import low_energy_patch_py, require_rust_extension
+
+    require_rust_extension("low_energy_patch_py")
+    states_a_arr = np.asarray(states_a, dtype=float)
+    states_b_arr = np.asarray(states_b, dtype=float)
+    if states_a_arr.ndim != 2 or states_a_arr.shape[1:] != (6,):
+        raise ValueError(f"states_a 须为 (n, 6)，得到 {states_a_arr.shape}")
+    if states_b_arr.ndim != 2 or states_b_arr.shape[1:] != (6,):
+        raise ValueError(f"states_b 须为 (n, 6)，得到 {states_b_arr.shape}")
+
+    weight_r, weight_v = (float(weights[0]), float(weights[1]))
+    raw_candidates = low_energy_patch_py(
+        states_a_arr.reshape(-1).tolist(),
+        states_b_arr.reshape(-1).tolist(),
+        weight_r,
+        weight_v,
+        parallel=parallel,
+        n_workers=n_workers,
+        progress_callback=progress_callback,
+    )
+    return [
+        {
+            "i_a": candidate.i_a,
+            "i_b": candidate.i_b,
+            "state_a": np.asarray(candidate.state_a, dtype=float),
+            "state_b": np.asarray(candidate.state_b, dtype=float),
+            "delta_r": candidate.delta_r,
+            "delta_v": candidate.delta_v,
+            "cost": candidate.cost,
+        }
+        for candidate in raw_candidates
+    ]
+
+
 def patch_manifolds(
     m_a: ManifoldTube,
     m_b: ManifoldTube,
@@ -120,8 +171,6 @@ def patch_manifolds(
         return []
     if backend == "python":
         return _patch_manifold_states_python(states_a, states_b, weights)
-
-    from ...integrators import low_energy_patch_rust
 
     return [
         PatchCandidate(

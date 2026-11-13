@@ -30,11 +30,12 @@ from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.transfer import TransferSearch
 from e2m2e.algorithm.transfer.search_parallel import (
     dispatch_grid_search,
+    grid_search_rust,
+    grid_search_rust_serial,
     sample_departure_points,
 )
 from e2m2e.data.constants import Datum
 from e2m2e.data.types.orbit import Orbit
-from e2m2e.integrators import grid_search_rust, grid_search_rust_serial
 
 pytestmark = pytest.mark.orchestration
 

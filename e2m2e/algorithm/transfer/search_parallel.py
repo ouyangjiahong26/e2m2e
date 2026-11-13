@@ -11,14 +11,16 @@ import logging
 import multiprocessing
 import queue
 import threading
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
+import numpy.typing as npt
 from tqdm.auto import tqdm
 
 from ...data.types.orbit import Orbit
-from ...status import ConvergenceState, FailureCause
+from ...status import ConvergenceState, FailureCause, ResultStatus
 from ..dynamics import CR3BPDynamics, CR3BPSystem
 from ..results import TransferCandidateResult
 from .search_progress import (
@@ -30,6 +32,7 @@ from .search_progress import (
 )
 
 if TYPE_CHECKING:
+    from ...integrators import TransferPointResult
     from .transfer_search import TransferSearch
 
 logger = logging.getLogger(__name__)
@@ -324,6 +327,201 @@ def _geometry_methods_monkeypatched(searcher: TransferSearch) -> bool:
     return False
 
 
+def _transfer_point_result_to_dict(r: TransferPointResult) -> dict[str, Any]:
+    """``TransferPointResult`` pyclass → dict，字段对齐 ``search_single_departure``。
+
+    数组字段（``transfer_trajectory``/``intersection_point``/``transfer_times``）
+    还原为 numpy 数组，与 Python sequential 后端返回类型一致。
+    """
+    traj = r.transfer_trajectory
+    traj_arr = np.asarray(traj, dtype=float).reshape(-1, 6) if traj is not None else None
+    times = r.transfer_times
+    times_arr = np.asarray(times, dtype=float) if times is not None else None
+    int_pt = r.intersection_point
+    int_pt_arr = np.asarray(int_pt, dtype=float) if int_pt is not None else None
+    status = ConvergenceState(r.status)
+    cause_value = r.cause
+    if cause_value == "infeasible":
+        cause_value = "no_intersection"
+    cause = FailureCause(cause_value)
+    message = r.message
+    ResultStatus(status, cause, message)
+    return {
+        "status": status,
+        "cause": cause,
+        "message": message,
+        "departure_state": np.asarray(r.departure_state, dtype=float),
+        "departure_time": r.departure_time,
+        "alpha": r.alpha,
+        "transfer_trajectory": traj_arr,
+        "transfer_times": times_arr,
+        "transfer_time": r.transfer_time,
+        "min_distance": r.min_distance,
+        "min_distance_idx": r.min_distance_idx,
+        "min_distance_orbit_idx": r.min_distance_orbit_idx,
+        "dv_departure": r.dv_departure,
+        "dv_insertion": r.dv_insertion,
+        "intersection_found": r.intersection_found,
+        "intersection_point": int_pt_arr,
+        "intersection_idx": r.intersection_idx,
+        "first_intersection_idx": r.first_intersection_idx,
+        "first_intersection_time": r.first_intersection_time,
+        "first_min_distance_idx": r.first_min_distance_idx,
+        "first_min_distance_time": r.first_min_distance_time,
+        "local_minimum_found": r.local_minimum_found,
+        "local_minimum_distance": r.local_minimum_distance,
+        "local_minimum_idx": r.local_minimum_idx,
+        "collision_found": r.collision_found,
+        "collision_body": r.collision_body,
+        "collision_idx": r.collision_idx,
+    }
+
+
+def grid_search_rust_serial(
+    dep_states: npt.ArrayLike,
+    dep_times: npt.ArrayLike,
+    alpha_grid: npt.ArrayLike,
+    arrival_states: npt.ArrayLike,
+    *,
+    mu: float,
+    max_transfer_time: float,
+    integration_dt: float,
+    intersection_threshold: float,
+    min_distance_threshold: float,
+    collision_earth_radius: float,
+    collision_moon_radius: float,
+    rtol: float,
+    atol: float,
+    max_step: float,
+    progress_callback: Callable[[int], Any] | None = None,
+) -> list[dict[str, Any]]:
+    """转移网格搜索 Rust 串行后端（阶段 B）。
+
+    展平 POD 输入 → 调 ``transfer_grid_search_serial_py`` → 转 ``list[dict]``。
+    返回字段对齐 ``search_parallel.grid_search_sequential``，便于逐候选等价
+    对照（整数索引精确相等、浮点 ``allclose``）。
+
+    Args:
+        dep_states: ``(n_dep, 6)`` 或展平 ``n_dep*6`` 出发状态。
+        dep_times: ``(n_dep,)`` 出发时刻。
+        alpha_grid: ``(n_alpha,)`` 切向速度比 α 网格。
+        arrival_states: ``(n_arrival, 6)`` 或展平目标轨道状态。
+        mu / max_transfer_time / integration_dt / intersection_threshold /
+            min_distance_threshold / collision_earth_radius /
+            collision_moon_radius: CR3BP 与搜索标量配置。
+        rtol / atol / max_step: 积分器容差与最大步长。
+        progress_callback: ``cb(delta: int) -> None``，每个 departure 完成
+            调一次（出发粒度）；``None`` 不回调。Rust 端走 channel + drainer
+            线程，释放 GIL 后实时回调。
+
+    Returns:
+        ``list[dict]``，长度 ``n_dep * n_alpha``，顺序为外层 departure、
+        内层 alpha（与 ``grid_search_sequential`` 一致）。
+    """
+    from ...integrators import require_rust_extension, transfer_grid_search_serial_py
+
+    require_rust_extension("transfer_grid_search_serial_py")
+
+    dep_states_arr = np.asarray(dep_states, dtype=float).reshape(-1)
+    dep_times_arr = np.asarray(dep_times, dtype=float).reshape(-1)
+    alpha_arr = np.asarray(alpha_grid, dtype=float).reshape(-1)
+    arrival_arr = np.asarray(arrival_states, dtype=float).reshape(-1)
+
+    results = transfer_grid_search_serial_py(
+        dep_states_arr.tolist(),
+        dep_times_arr.tolist(),
+        alpha_arr.tolist(),
+        arrival_arr.tolist(),
+        float(mu),
+        float(max_transfer_time),
+        float(integration_dt),
+        float(intersection_threshold),
+        float(min_distance_threshold),
+        float(collision_earth_radius),
+        float(collision_moon_radius),
+        float(rtol),
+        float(atol),
+        float(max_step),
+        progress_callback=progress_callback,
+    )
+    return [_transfer_point_result_to_dict(r) for r in results]
+
+
+def grid_search_rust(
+    dep_states: npt.ArrayLike,
+    dep_times: npt.ArrayLike,
+    alpha_grid: npt.ArrayLike,
+    arrival_states: npt.ArrayLike,
+    *,
+    mu: float,
+    max_transfer_time: float,
+    integration_dt: float,
+    intersection_threshold: float,
+    min_distance_threshold: float,
+    collision_earth_radius: float,
+    collision_moon_radius: float,
+    rtol: float,
+    atol: float,
+    max_step: float,
+    parallel: bool | None = None,
+    n_workers: int | None = None,
+    progress_callback: Callable[[int], Any] | None = None,
+) -> list[dict[str, Any]]:
+    """转移网格搜索 Rust 后端（阶段 C，Rayon 并行 + GIL 释放）。
+
+    展平 POD 输入 → 调 ``transfer_grid_search_py`` （``py.allow_threads``
+    释放 GIL + Rayon ``par_iter`` 真并行）→ 转 ``list[dict]``。返回字段与
+    顺序与 :func:`grid_search_rust_serial` 完全一致，并行与串行逐位相同
+    （``par_iter``+``collect`` 保序、``evaluate_point`` 纯函数）。
+    其余参数同 :func:`grid_search_rust_serial`。
+
+    Args:
+        parallel: ``None`` （默认）时由 ``E2M2E_SEARCH_PARALLEL`` 环境变量决定
+            （``"0"``→串行，其余/未设→并行）；显式 ``True``/``False`` 覆盖。
+            串/并一致性对照用 ``parallel=False`` 与 ``parallel=True`` 各跑一遍。
+        n_workers: ``None`` （默认）时用 Rayon 全局线程池，线程数由
+            ``RAYON_NUM_THREADS`` 决定（未设则 cpu 核数）；显式传入时 Rust 端
+            建一次性 ``ThreadPoolBuilder`` 限定 ``max(n_workers, 1)`` 个线程并
+            ``install`` 本次 compute，覆盖 ``RAYON_NUM_THREADS``。串行模式
+            （``parallel=False``）下无线程池，此参数被忽略。
+        progress_callback: ``cb(delta: int) -> None``，每个 departure 完成
+            调一次（出发粒度）；``None`` 不回调。Rust 端走 channel + drainer
+            线程，释放 GIL 后实时回调。
+
+    Returns:
+        ``list[dict]``，长度 ``n_dep * n_alpha``，顺序为外层 departure、内层 alpha。
+    """
+    from ...integrators import require_rust_extension, transfer_grid_search_py
+
+    require_rust_extension("transfer_grid_search_py")
+
+    dep_states_arr = np.asarray(dep_states, dtype=float).reshape(-1)
+    dep_times_arr = np.asarray(dep_times, dtype=float).reshape(-1)
+    alpha_arr = np.asarray(alpha_grid, dtype=float).reshape(-1)
+    arrival_arr = np.asarray(arrival_states, dtype=float).reshape(-1)
+
+    results = transfer_grid_search_py(
+        dep_states_arr.tolist(),
+        dep_times_arr.tolist(),
+        alpha_arr.tolist(),
+        arrival_arr.tolist(),
+        float(mu),
+        float(max_transfer_time),
+        float(integration_dt),
+        float(intersection_threshold),
+        float(min_distance_threshold),
+        float(collision_earth_radius),
+        float(collision_moon_radius),
+        float(rtol),
+        float(atol),
+        float(max_step),
+        parallel=parallel,
+        n_workers=n_workers,
+        progress_callback=progress_callback,
+    )
+    return [_transfer_point_result_to_dict(r) for r in results]
+
+
 def grid_search_rust_dispatch(
     searcher: TransferSearch,
     departure_orbit: Orbit,
@@ -337,7 +535,7 @@ def grid_search_rust_dispatch(
 ) -> list[TransferCandidateResult]:
     """Rust + Rayon 后端网格搜索分发（阶段 D1）。
 
-    展平 POD 输入喂给 :func:`e2m2e.integrators.grid_search_rust` （``py.allow_threads``
+    展平 POD 输入喂给 :func:`grid_search_rust` （``py.allow_threads``
     释放 GIL + Rayon ``par_iter``），拿回候选解后追加 ``departure_time_index`` /
     ``departure_orbit_name`` / ``arrival_orbit_name``，对齐 Python sequential 后端字段。
 
@@ -409,8 +607,6 @@ def grid_search_rust_dispatch(
                 pbar.update(delta)
 
     try:
-        from ...integrators import grid_search_rust
-
         results = grid_search_rust(
             departure_states,
             departure_times,
