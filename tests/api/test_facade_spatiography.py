@@ -52,8 +52,9 @@ class TestSpatiographyClassify:
         diag = response.diagnostics[0]
         assert diag["topology_case"] == 3
 
-    def test_invalid_state_shape_translated(self):
-        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
+    def test_invalid_state_shape_reports_spatiography_failure(self):
+        """状态形状错误经算法层抛裸 ValueError，按算法阶段失败报码（#892）。"""
+        with pytest.raises(OrbitError, match="SPATIOGRAPHY_FAILED"):
             Facade().spatiography.spatiography_classify(
                 states=[[1.0, 2.0, 3.0]], frame="synodic_barycentric_nd"
             )
@@ -82,8 +83,8 @@ class TestSpatiographyBoundaries:
         assert response.state_frame == "element_space_ae"
         assert all(e["kind"] == "vertical_ae" for e in response.elements)
 
-    def test_unknown_boundary_set_translated(self):
-        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
+    def test_unknown_boundary_set_reports_spatiography_failure(self):
+        with pytest.raises(OrbitError, match="SPATIOGRAPHY_FAILED"):
             Facade().spatiography.spatiography_boundaries(boundary_set=["bogus"])
 
     def test_state_frame_description_documents_new_vocabulary(self):

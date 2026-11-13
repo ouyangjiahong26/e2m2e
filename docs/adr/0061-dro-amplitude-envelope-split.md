@@ -188,3 +188,10 @@ Jacobi 2.88961。族生成上界取 210000 km。
 `scripts/calibrate_lyapunov_family_envelope.py` 复跑。公开包络内的窄窗口
 若宽度小于行程振幅间隔，也可能被整段跳过并返回零成员的软失败，请求方
 应按软失败状态改用更宽窗口，或按单轨入口逐点设计。
+
+## 修订（2026-11-13，#892）：超限拒绝用例的期望错误码换为 DESIGN_FAILED
+
+决策更新第 4 节所述 Facade 层拒绝用例（`tests/api/test_facade.py` 的 DPO
+圈数预算超限）随 #892 的 `INVALID_PARAMS` 收窄改报 `DESIGN_FAILED`，并在
+details 携带异常类型名。圈数上限与单圈周期报文不变，超限仍由算法层在
+族行走后拒绝。收窄的背景与决策见 ADR 0014 的 #892 修订。

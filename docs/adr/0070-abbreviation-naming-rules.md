@@ -111,3 +111,5 @@ ADR 0068 决策 1 与决策 6 已经定下方向。类别闭值与新增记录�
 ## 修订
 
 - 2026-11-09：公开符号里缩写的 PascalCase 写法统一为全大写缩写加驼峰词（#882）。`CR3BP_Dynamics`、`CR3BP_System`、`BCR4BP_Dynamics`、`EPPR_Dynamics` 分别改为 `CR3BPDynamics`、`CR3BPSystem`、`BCR4BPDynamics`、`EPPRDynamics`，`Cr3bpOrbitError` 改为 `CR3BPOrbitError`。采用 PEP 8 对 CapWords 中缩写的写法，与仓库多数含缩写的类名一致。公开导入路径不变，Python 导入不保留旧名别名。改名前的 v2 及以上格式 `.npz` 持久化文件里的旧系统类名在加载时按别名迁移，不需要重新计算。v1 格式仍按既有路径要求重新计算。第 8 节把 CR3BP 大小写留给 #882 的悬置项由此落定。
+
+- 2026-11-13：`transfer_type` 旧值经算法层拒绝，错误码随 #892 的 `INVALID_PARAMS` 收窄从 `INVALID_PARAMS` 变为 `TRANSFER_FAILED`，见 ADR 0014 的 #892 修订。`orbit_type` 与记录族名旧值仍在请求模型校验层拒绝，保持 `INVALID_PARAMS`。

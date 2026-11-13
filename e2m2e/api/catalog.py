@@ -15,6 +15,8 @@ import dataclasses
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
+from pydantic import ValidationError
+
 from e2m2e.algorithm.results import FamilyGenerationResult
 from e2m2e.data.catalog import (
     CatalogError,
@@ -51,7 +53,7 @@ from .models import (
     OrbitError,
 )
 from .models.family import _FAMILY_DEFAULT_LIBRATION_POINT, _FAMILY_LIBRATION_POINT_RANGES
-from .serialization import exception_triplet
+from .serialization import exception_details, invalid_params_orbit_error, tool_failure_orbit_error
 
 __all__ = ["Catalog"]
 
@@ -78,6 +80,7 @@ def _catalog_read_failed(exc: Exception) -> OrbitError:
     return OrbitError(
         "CATALOG_READ_FAILED",
         str(exc),
+        details=exception_details(exc),
         status=ConvergenceState.FAILED,
         cause=FailureCause.BACKEND_FAILURE,
     )
@@ -87,6 +90,7 @@ def _catalog_write_failed(exc: Exception) -> OrbitError:
     return OrbitError(
         "CATALOG_WRITE_FAILED",
         str(exc),
+        details=exception_details(exc),
         status=ConvergenceState.FAILED,
         cause=FailureCause.BACKEND_FAILURE,
     )
@@ -232,16 +236,18 @@ def _sweep_grid_mode(request: CatalogSweepRequest, selection: str) -> str:
     dimensions = CatalogSweepRequest.supported_grid_dimensions(selection)
     if request.amplitude_ins_km is not None:
         if "amplitude_ins_km" not in dimensions:
-            raise ValueError("amplitude_ins_km/amplitude_outs_km 二维振幅网格仅 lissajous 用")
+            raise invalid_params_orbit_error(
+                "amplitude_ins_km/amplitude_outs_km 二维振幅网格仅 lissajous 用"
+            )
         return "lissajous"
     if "amplitude_ins_km" in dimensions:
-        raise ValueError(
+        raise invalid_params_orbit_error(
             "lissajous 振幅为面内/面外二维，只支持 amplitude_ins_km × "
             "amplitude_outs_km 二维振幅网格（不支持一维振幅或能量窗口）"
         )
     if request.jacobi_windows is not None:
         if "jacobi_windows" not in dimensions:
-            raise ValueError(f"{selection} 不支持 jacobi_windows 能量窗口扫描")
+            raise invalid_params_orbit_error(f"{selection} 不支持 jacobi_windows 能量窗口扫描")
         return "jacobi"
     return "amplitude"
 
@@ -262,7 +268,8 @@ def _expand_sweep_points(request: CatalogSweepRequest) -> list[_SweepPlanPoint]:
     其余共线/三角族扫 max_amplitudes_km；能量窗口维扫 jacobi_windows（族
     延拓范围取各族默认值，不叠振幅网格）；lissajous 扫面内×面外二维振幅
     笛卡尔积（相位取请求默认值）。每点经 ``FamilyGenerationRequest`` 校验，
-    非法点在此拒绝（ValueError → 接口层翻译 INVALID_PARAMS）。
+    非法点在此抛 ``INVALID_PARAMS`` 的 ``OrbitError``（#892），模型校验失败照常
+    经 ``ValidationError`` 上浮。
     """
     points: list[_SweepPlanPoint] = []
     for orbit_type in request.orbit_types:
@@ -270,7 +277,9 @@ def _expand_sweep_points(request: CatalogSweepRequest) -> list[_SweepPlanPoint]:
         try:
             CatalogSweepRequest.supported_grid_dimensions(selection)
         except ValueError as exc:
-            raise ValueError(f"catalog_sweep 不支持的 orbit_type: {orbit_type!r}") from exc
+            raise invalid_params_orbit_error(
+                f"catalog_sweep 不支持的 orbit_type: {orbit_type!r}"
+            ) from exc
         allowed = _FAMILY_LIBRATION_POINT_RANGES[selection]
         libration_points: Sequence[int | None]
         if allowed:
@@ -279,14 +288,16 @@ def _expand_sweep_points(request: CatalogSweepRequest) -> list[_SweepPlanPoint]:
             ]
             for libration_point in libration_points:
                 if libration_point not in allowed:
-                    raise ValueError(
+                    raise invalid_params_orbit_error(
                         f"{selection} libration_point 必须为 {sorted(allowed)}，"
                         f"当前 {libration_point!r}"
                     )
         else:
             # 月心族（direct_prograde_orbit）不绑定平动点：扫描点不带平动点维度
             if request.libration_points:
-                raise ValueError(f"{selection} 不绑定平动点，libration_points 不得给出")
+                raise invalid_params_orbit_error(
+                    f"{selection} 不绑定平动点，libration_points 不得给出"
+                )
             libration_points = [None]
         mode = _sweep_grid_mode(request, selection)
         for libration_point in libration_points:
@@ -328,7 +339,7 @@ def _expand_sweep_points(request: CatalogSweepRequest) -> list[_SweepPlanPoint]:
             )
             grid_name = "perilune_heights_max_km" if selection == "nrho" else "max_amplitudes_km"
             if not grid:
-                raise ValueError(f"{selection} 扫描需要 {grid_name} 网格")
+                raise invalid_params_orbit_error(f"{selection} 扫描需要 {grid_name} 网格")
             field_name = _SWEEP_GRID_FIELD[selection]
             for value in grid:
                 overrides: dict[str, Any] = {field_name: value}
@@ -555,12 +566,7 @@ class Catalog:
         except RecordNotFoundError as exc:
             raise _record_not_found(exc) from exc
         except CatalogError as exc:
-            raise OrbitError(
-                "CATALOG_READ_FAILED",
-                str(exc),
-                status=ConvergenceState.FAILED,
-                cause=FailureCause.BACKEND_FAILURE,
-            ) from exc
+            raise _catalog_read_failed(exc) from exc
 
     def _ingest_sweep_outcome(self, outcome: Any, family_request: Any) -> str | None:
         """扫描单点结果逐成员入库，返回 family_id；硬失败点（result=None）无记录。"""
@@ -598,6 +604,9 @@ class Catalog:
         """
         try:
             request = FamilyGenerationRequest(**params)
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
+        try:
             _emit_progress(progress_callback, 0.0, f"轨道族生成开始：{request.orbit_type}")
             sel = request.orbit_type
             if sel == "halo":
@@ -786,18 +795,8 @@ class Catalog:
                 response = _family_generation_payload(result)
         except OrbitError:
             raise
-        except (ValueError, TypeError) as exc:
-            raise OrbitError(
-                "INVALID_PARAMS",
-                str(exc),
-                status=ConvergenceState.FAILED,
-                cause=FailureCause.INVALID_INPUT,
-            ) from exc
         except Exception as exc:
-            status, cause, message = exception_triplet(exc)
-            raise OrbitError(
-                "FAMILY_GENERATION_FAILED", message, status=status, cause=cause
-            ) from exc
+            raise tool_failure_orbit_error(exc, "FAMILY_GENERATION_FAILED") from exc
         _emit_progress(progress_callback, 1.0, "轨道族生成完成")
         response.family_id = self.auto_ingest_family(
             lambda: catalog_ingest.build_family_records(
@@ -817,13 +816,8 @@ class Catalog:
         """多维过滤查询，返回摘要列表（不含数组段与请求快照）。"""
         try:
             request = CatalogQueryRequest(**params)
-        except (ValueError, TypeError) as exc:
-            raise OrbitError(
-                "INVALID_PARAMS",
-                str(exc),
-                status=ConvergenceState.FAILED,
-                cause=FailureCause.INVALID_INPUT,
-            ) from exc
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
         try:
             summaries = self._open_catalog().query(_to_catalog_filter(request))
         except CatalogError as exc:
@@ -841,13 +835,8 @@ class Catalog:
         """按 record_id 取完整记录（含数组段）；不存在抛 ``RECORD_NOT_FOUND``。"""
         try:
             request = CatalogGetRequest(**params)
-        except (ValueError, TypeError) as exc:
-            raise OrbitError(
-                "INVALID_PARAMS",
-                str(exc),
-                status=ConvergenceState.FAILED,
-                cause=FailureCause.INVALID_INPUT,
-            ) from exc
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
         record = self._get_record(request.record_id)
         return _record_to_response(record)
 
@@ -861,13 +850,8 @@ class Catalog:
             raise _record_not_found(exc) from exc
         except (CatalogError, OSError) as exc:
             raise _catalog_write_failed(exc) from exc
-        except (ValueError, TypeError) as exc:
-            raise OrbitError(
-                "INVALID_PARAMS",
-                str(exc),
-                status=ConvergenceState.FAILED,
-                cause=FailureCause.INVALID_INPUT,
-            ) from exc
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
         return CatalogDeleteResponse(
             status=ConvergenceState.CONVERGED,
             cause=FailureCause.NONE,
@@ -886,13 +870,8 @@ class Catalog:
             raise _record_not_found(exc) from exc
         except (CatalogError, OSError) as exc:
             raise _catalog_write_failed(exc) from exc
-        except (ValueError, TypeError) as exc:
-            raise OrbitError(
-                "INVALID_PARAMS",
-                str(exc),
-                status=ConvergenceState.FAILED,
-                cause=FailureCause.INVALID_INPUT,
-            ) from exc
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
         return CatalogTagResponse(
             status=ConvergenceState.CONVERGED,
             cause=FailureCause.NONE,
@@ -905,13 +884,8 @@ class Catalog:
         """把查询子集打包导出（标注随包）；包可直接作为库打开。"""
         try:
             request = CatalogExportRequest(**params)
-        except (ValueError, TypeError) as exc:
-            raise OrbitError(
-                "INVALID_PARAMS",
-                str(exc),
-                status=ConvergenceState.FAILED,
-                cause=FailureCause.INVALID_INPUT,
-            ) from exc
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
         try:
             record_ids = self._open_catalog().export(_to_catalog_filter(request), request.dest)
         except (CatalogError, OSError) as exc:
@@ -965,13 +939,8 @@ class Catalog:
         try:
             request = CatalogSweepRequest(**params)
             points = _expand_sweep_points(request)
-        except (ValueError, TypeError) as exc:
-            raise OrbitError(
-                "INVALID_PARAMS",
-                str(exc),
-                status=ConvergenceState.FAILED,
-                cause=FailureCause.INVALID_INPUT,
-            ) from exc
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
         from e2m2e.algorithm.catalog_sweep import FamilySweepPoint, run_family_sweep
 
         sweep_points = [
