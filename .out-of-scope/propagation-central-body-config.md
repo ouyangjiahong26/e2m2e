@@ -42,8 +42,9 @@ fm = ForceModel.from_config(force_config, system)
 **已知边界**（已由 #845 关闭）：`propagate_orbit` 的原点仍写死地心，但 `ForceModel.from_config`
 现在按力类型校验力配置与原点的一致性。`PointMassGravity`、`DragModel` 与
 `RelativisticCorrection.central_body` 必须取原点，`ThirdBodyGravity` 与 `IndirectTerm` 必须取
-非原点天体，违反时抛 `ValueError`，传输层翻译为 `INVALID_PARAMS`。把按非地心意图写的力配置
-交给 `propagate_orbit` 会得到参数错误，不再返回 `CONVERGED` 的错误轨迹。未覆盖的边界有三类：
+非原点天体，违反时抛 `ValueError`，传输层按算法阶段失败翻译为 `PROPAGATION_FAILED`
+并在 details 带异常类型名（#892）。把按非地心意图写的力配置
+交给 `propagate_orbit` 会得到 `PROPAGATION_FAILED`，不再返回 `CONVERGED` 的错误轨迹。未覆盖的边界有三类：
 `origin` 与 `params.body` 的名称与 NAIF ID 混用、绕过 `ForceModel.from_config` 直接装配力模型、
 配置缺少中心项或中心项重复。
 
@@ -57,7 +58,7 @@ fm = ForceModel.from_config(force_config, system)
 - 届时需先决定是否接受第二套默认力模型，否则只能提供字段 + 显式拒绝不匹配配置的组合。
 
 2026-10-30 复核（#845）：维持不给传输层加中心天体字段的结论。守卫落地后，切原点忘改力配置的
-风险已由参数错误拦截，字段只剩便利性。若将来 CLI/MCP 成为月心任务主入口，再按本节路径复议。
+风险已由传播失败拦截，字段只剩便利性。若将来 CLI/MCP 成为月心任务主入口，再按本节路径复议。
 
 ## 过往请求
 

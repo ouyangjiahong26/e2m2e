@@ -1081,8 +1081,9 @@ class TestCatalogErrors:
         (catalog_dir / "records").mkdir(parents=True)
         (catalog_dir / "catalog.db").write_bytes(b"not a sqlite database")
         facade = Facade(Config(catalog_dir=str(catalog_dir)))
-        with pytest.raises(OrbitError, match="CATALOG_READ_FAILED"):
+        with pytest.raises(OrbitError, match="CATALOG_READ_FAILED") as exc_info:
             facade.catalog.catalog_query()
+        assert exc_info.value.details == {"exception": "CatalogError"}
 
     def test_path_traversal_record_id_is_record_not_found(self):
         """record_id 拼路径前的形态校验：路径穿越一律 RECORD_NOT_FOUND。"""

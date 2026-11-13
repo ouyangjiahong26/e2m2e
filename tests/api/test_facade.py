@@ -52,14 +52,17 @@ class TestFacadeValidation:
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
             call(Facade())
 
-    def test_legacy_uppercase_values_are_invalid_params(self):
-        """ADR 0070：旧大写 orbit_type 与 transfer_type 不再解析，按参数错误拒绝。"""
+    def test_legacy_uppercase_values_are_rejected(self):
+        """ADR 0070：旧大写值不再解析。
+
+        orbit_type 按参数错误，transfer_type 经算法层拒绝报转移失败（#892）。
+        """
         facade = Facade()
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
             facade.design_orbit(orbit_type="DRO")
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
             facade.catalog.orbit_family_generation(orbit_type="HALO")
-        with pytest.raises(OrbitError, match=r"(?s)INVALID_PARAMS.*不支持的 transfer_type"):
+        with pytest.raises(OrbitError, match=r"(?s)TRANSFER_FAILED.*不支持的 transfer_type"):
             facade.transfer_design(transfer_type="HMN", tli_epoch="2024-01-01T00:00:00")
 
     def test_design_domain_upper_bounds_report_new_limits(self):
@@ -87,12 +90,13 @@ class TestFacadeValidation:
 
     @pytest.mark.spice
     @requires_spice
-    def test_dpo_duration_over_rev_budget_is_translated_to_invalid_params(self):
-        """#841：DPO 超过两圈的时长在族行走后被拒绝，错误带单圈周期与上限。"""
-        with pytest.raises(OrbitError, match=r"(?s)INVALID_PARAMS.*最多覆盖 2 圈"):
+    def test_dpo_duration_over_rev_budget_reports_design_failed(self):
+        """#841：DPO 超过两圈的时长在族行走后被拒绝。#892 后按算法阶段失败报码。"""
+        with pytest.raises(OrbitError, match=r"(?s)DESIGN_FAILED.*最多覆盖 2 圈") as exc_info:
             Facade().design_orbit(
                 orbit_type="direct_prograde_orbit", amplitude=20000.0, duration=31557600.0
             )
+        assert exc_info.value.details["exception"] == "ValueError"
 
 
 class TestFacadeDelegation:
@@ -213,8 +217,9 @@ class TestFacadeDelegation:
         assert np.allclose(captured["departure_state"], [7000.0, 0.0, 0.0, 0.0, 7.5, 0.0])
         assert np.allclose(captured["target_state"], [8000.0, 0.0, 0.0, 0.0, 7.0, 0.0])
 
-    def test_low_thrust_missing_engine_config_is_invalid_params(self):
-        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
+    def test_low_thrust_missing_engine_config_is_transfer_failed(self):
+        """engine_config 语义要求在算法层拒绝，按算法阶段失败报码（#892）。"""
+        with pytest.raises(OrbitError, match="TRANSFER_FAILED"):
             Facade().transfer_design(
                 transfer_type="low_thrust",
                 tli_epoch="2025-06-21T11:00:00",
@@ -278,16 +283,16 @@ class TestFacadeCallChains:
         assert len(response.trajectory_gcrs_km) == len(response.trajectory)
         assert len(response.trajectory_gcrs_km[0]) == 6
 
-    def test_unknown_transfer_type_is_invalid_params(self):
-        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
+    def test_unknown_transfer_type_is_transfer_failed(self):
+        with pytest.raises(OrbitError, match="TRANSFER_FAILED"):
             Facade().transfer_design(
                 transfer_type="UNKNOWN_TYPE",
                 tli_epoch="2025-06-21T11:00:00",
                 target_orbit_radius_km=42164.0,
             )
 
-    def test_unknown_spacetime_transform_is_translated_to_orbit_error(self):
-        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
+    def test_unknown_spacetime_transform_is_transform_failed(self):
+        with pytest.raises(OrbitError, match="TRANSFORM_FAILED"):
             Facade().spacetime_transform(
                 states=[[1.0] * 6],
                 times=[0.0],
@@ -561,6 +566,100 @@ class TestFacadeCallChains:
             Facade().catalog.orbit_family_generation(orbit_type="halo", libration_point="bad")
 
 
+class TestToolFailureExceptionDetails:
+    """#892：兜底改写保留工具级错误码，details 补异常类型名供调用方机读。"""
+
+    def test_e2m2e_error_keeps_tool_code_with_exception_type(self, monkeypatch):
+        import e2m2e.algorithm.design as design_module
+        from e2m2e.api.mcp import envelope
+        from e2m2e.exceptions import RustExtensionUnavailableError
+
+        def fail_design(*args, **kwargs):
+            raise RustExtensionUnavailableError(
+                "e2m2e._integrators 不可用（Rust 扩展未构建）。请先构建：make dev"
+            )
+
+        monkeypatch.setattr(design_module, "design_orbit", fail_design)
+        env = envelope.invoke_tool(Facade().design_orbit, {"orbit_type": "dro"})
+        assert env["status"] == "error"
+        assert env["error"]["code"] == "DESIGN_FAILED"
+        assert "make dev" in env["error"]["message"]
+        assert env["error"]["details"] == {"exception": "RustExtensionUnavailableError"}
+
+    @pytest.mark.parametrize(
+        ("error_type", "expected_name"),
+        [(ValueError, "ValueError"), (TypeError, "TypeError")],
+    )
+    def test_bare_builtin_error_from_algorithm_is_not_invalid_params(
+        self, monkeypatch, error_type, expected_name
+    ):
+        import e2m2e.algorithm.design as design_module
+        from e2m2e.api.mcp import envelope
+
+        def fail_design(*args, **kwargs):
+            raise error_type("shape mismatch: (10, 3) vs (9, 3)")
+
+        monkeypatch.setattr(design_module, "design_orbit", fail_design)
+        env = envelope.invoke_tool(Facade().design_orbit, {"orbit_type": "dro"})
+        assert env["error"]["code"] == "DESIGN_FAILED"
+        assert env["error"]["details"] == {"exception": expected_name}
+        assert "shape mismatch" in env["error"]["message"]
+
+    def test_exception_own_details_survive_rewrite(self, monkeypatch):
+        import e2m2e.algorithm.design as design_module
+        from e2m2e.api.mcp import envelope
+        from e2m2e.exceptions import E2M2EError
+
+        class ContextBoom(E2M2EError):
+            details = {"target": "MOON", "et": 1000.0}
+
+        def fail_design(*args, **kwargs):
+            raise ContextBoom("查询越界")
+
+        monkeypatch.setattr(design_module, "design_orbit", fail_design)
+        env = envelope.invoke_tool(Facade().design_orbit, {"orbit_type": "dro"})
+        assert env["error"]["code"] == "DESIGN_FAILED"
+        assert env["error"]["details"] == {
+            "target": "MOON",
+            "et": 1000.0,
+            "exception": "ContextBoom",
+        }
+
+    def test_result_contract_violation_is_tool_failure(self, monkeypatch):
+        """响应契约校验失败属算法侧缺陷，不得报参数错误（#892）。"""
+        import numpy as np
+
+        import e2m2e.algorithm.family as family_module
+        from e2m2e.api.mcp import envelope
+        from e2m2e.data.types.orbit import Orbit
+
+        # Result 自身只校验成员数与状态三元组，requested < generated 留给
+        # 响应模型的 validate_result_contract 拦下（lissajous 期望集为空，
+        # 打标跳过分类器）。
+        bad = FamilyGenerationResult(
+            status=ConvergenceState.CONVERGED,
+            cause=FailureCause.NONE,
+            message="计数不一致",
+            family=OrbitFamily(
+                orbits=[
+                    Orbit(states=np.eye(2, 6), times=np.linspace(0.0, 1.0, 2)),
+                    Orbit(states=np.eye(2, 6), times=np.linspace(0.0, 1.0, 2)),
+                ],
+                family_type="lissajous",
+            ),
+            requested_members=1,
+            generated_members=2,
+        )
+
+        monkeypatch.setattr(family_module, "design_halo_family", lambda *args, **kwargs: bad)
+        env = envelope.invoke_tool(
+            Facade().catalog.orbit_family_generation,
+            {"orbit_type": "halo", "libration_point": 1, "max_amplitude_km": 3000.0},
+        )
+        assert env["error"]["code"] == "FAMILY_GENERATION_FAILED"
+        assert env["error"]["details"]["exception"] == "ValidationError"
+
+
 class TestFacadeToolInventory:
     """接口类分家后的工具清单（ADR 0043）：Facade 组合根扫多个暴露类。"""
 
@@ -768,9 +867,12 @@ class TestOrbitPropagationDirection:
 @pytest.mark.spice
 @requires_spice
 class TestOrbitPropagationForceConfig:
-    """力配置与原点不一致时，工具面返回参数错误而不是收敛结果。"""
+    """力配置与原点不一致时，工具面返回传播失败而非收敛结果。
 
-    def test_inconsistent_force_config_is_invalid_params(self):
+    #892：算法阶段抛出的裸 ValueError 不再报参数错误。
+    """
+
+    def test_inconsistent_force_config_reports_propagation_failure(self):
         force_config = {
             "version": 1,
             "forces": [
@@ -788,7 +890,7 @@ class TestOrbitPropagationForceConfig:
                 },
             ],
         }
-        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
+        with pytest.raises(OrbitError, match="PROPAGATION_FAILED"):
             Facade().orbit_propagation(
                 initial_state=[7000.0, 0.0, 0.0, 0.0, 7.7, 0.0],
                 epoch="2025-06-21T11:00:06",

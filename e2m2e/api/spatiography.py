@@ -14,6 +14,7 @@ import dataclasses
 from typing import Any, Literal
 
 import numpy as np
+from pydantic import ValidationError
 
 from e2m2e.status import ConvergenceState, FailureCause
 
@@ -33,7 +34,7 @@ from .models import (
     SpatiographyScalesRequest,
     SpatiographyScalesResponse,
 )
-from .serialization import exception_triplet, serialize_value
+from .serialization import invalid_params_orbit_error, serialize_value, tool_failure_orbit_error
 
 __all__ = ["Spatiography"]
 
@@ -52,6 +53,9 @@ class Spatiography:
         """
         try:
             request = SpatiographyScalesRequest(**params)
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
+        try:
             from e2m2e.algorithm import spatiography as sp
 
             c = sp.PRIMER_DEFAULTS
@@ -76,7 +80,7 @@ class Spatiography:
             }
             unknown = set(request.elements) - set(scales)
             if unknown:
-                raise ValueError(f"未知的尺度名：{sorted(unknown)}")
+                raise invalid_params_orbit_error(f"未知的尺度名：{sorted(unknown)}")
             if request.elements:
                 scales = {k: v for k, v in scales.items() if k in set(request.elements)}
             for key in (
@@ -107,11 +111,8 @@ class Spatiography:
             )
         except OrbitError:
             raise
-        except (ValueError, TypeError) as exc:
-            raise OrbitError("INVALID_PARAMS", str(exc)) from exc
         except Exception as exc:
-            status, cause, message = exception_triplet(exc)
-            raise OrbitError("SPATIOGRAPHY_FAILED", message, status=status, cause=cause) from exc
+            raise tool_failure_orbit_error(exc, "SPATIOGRAPHY_FAILED") from exc
 
     @mcp_exposed(request_model=SpatiographyClassifyRequest)
     def spatiography_classify(self, **params) -> SpatiographyClassifyResponse:
@@ -125,6 +126,9 @@ class Spatiography:
         """
         try:
             request = SpatiographyClassifyRequest(**params)
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
+        try:
             from e2m2e.algorithm import spatiography as sp
 
             system = sp.primer_cr3bp_system()
@@ -151,11 +155,8 @@ class Spatiography:
             )
         except OrbitError:
             raise
-        except (ValueError, TypeError) as exc:
-            raise OrbitError("INVALID_PARAMS", str(exc)) from exc
         except Exception as exc:
-            status, cause, message = exception_triplet(exc)
-            raise OrbitError("SPATIOGRAPHY_FAILED", message, status=status, cause=cause) from exc
+            raise tool_failure_orbit_error(exc, "SPATIOGRAPHY_FAILED") from exc
 
     @mcp_exposed(request_model=SpatiographyIntervalClassifyRequest)
     def spatiography_interval_classify(self, **params) -> SpatiographyIntervalClassifyResponse:
@@ -168,6 +169,9 @@ class Spatiography:
         """
         try:
             request = SpatiographyIntervalClassifyRequest(**params)
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
+        try:
             from e2m2e.algorithm import spatiography as sp
 
             result = sp.classify_state_interval(
@@ -201,11 +205,8 @@ class Spatiography:
             )
         except OrbitError:
             raise
-        except (ValueError, TypeError) as exc:
-            raise OrbitError("INVALID_PARAMS", str(exc)) from exc
         except Exception as exc:
-            status, cause, message = exception_triplet(exc)
-            raise OrbitError("SPATIOGRAPHY_FAILED", message, status=status, cause=cause) from exc
+            raise tool_failure_orbit_error(exc, "SPATIOGRAPHY_FAILED") from exc
 
     @mcp_exposed(request_model=SpatiographyBoundariesRequest)
     def spatiography_boundaries(self, **params) -> SpatiographyBoundariesResponse:
@@ -217,6 +218,9 @@ class Spatiography:
         """
         try:
             request = SpatiographyBoundariesRequest(**params)
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
+        try:
             from e2m2e.algorithm import spatiography as sp
 
             state_frame: Literal["synodic_barycentric_km", "element_space_ae"]
@@ -241,11 +245,8 @@ class Spatiography:
             )
         except OrbitError:
             raise
-        except (ValueError, TypeError) as exc:
-            raise OrbitError("INVALID_PARAMS", str(exc)) from exc
         except Exception as exc:
-            status, cause, message = exception_triplet(exc)
-            raise OrbitError("SPATIOGRAPHY_FAILED", message, status=status, cause=cause) from exc
+            raise tool_failure_orbit_error(exc, "SPATIOGRAPHY_FAILED") from exc
 
     @mcp_exposed(request_model=SpatiographyAtlasRequest)
     def spatiography_resonance_atlas(self, **params) -> SpatiographyAtlasResponse:
@@ -259,14 +260,17 @@ class Spatiography:
         """
         try:
             request = SpatiographyAtlasRequest(**params)
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
+        try:
             from e2m2e.algorithm import spatiography as sp
 
             products = set(request.products)
             unknown = products - {"gallardo_widths", "secular_loci", "vzlk_portrait"}
             if unknown:
-                raise ValueError(f"未知产品名：{sorted(unknown)}")
+                raise invalid_params_orbit_error(f"未知产品名：{sorted(unknown)}")
             if request.e_max <= request.e_min:
-                raise ValueError("e_max 必须大于 e_min")
+                raise invalid_params_orbit_error("e_max 必须大于 e_min")
             elements: list[dict[str, Any]] = []
 
             if "gallardo_widths" in products:
@@ -406,11 +410,8 @@ class Spatiography:
             )
         except OrbitError:
             raise
-        except (ValueError, TypeError) as exc:
-            raise OrbitError("INVALID_PARAMS", str(exc)) from exc
         except Exception as exc:
-            status, cause, message = exception_triplet(exc)
-            raise OrbitError("SPATIOGRAPHY_FAILED", message, status=status, cause=cause) from exc
+            raise tool_failure_orbit_error(exc, "SPATIOGRAPHY_FAILED") from exc
 
     @mcp_exposed(request_model=SpatiographyMapRequest)
     def spatiography_dynamical_map(self, **params) -> SpatiographyMapResponse:
@@ -423,6 +424,9 @@ class Spatiography:
         """
         try:
             request = SpatiographyMapRequest(**params)
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
+        try:
             from e2m2e.algorithm.spatiography import cartography as cart
             from e2m2e.algorithm.spatiography.fate import FATE_CLASSES, FateThresholds
 
@@ -501,8 +505,5 @@ class Spatiography:
             )
         except OrbitError:
             raise
-        except (ValueError, TypeError) as exc:
-            raise OrbitError("INVALID_PARAMS", str(exc)) from exc
         except Exception as exc:
-            status, cause, message = exception_triplet(exc)
-            raise OrbitError("SPATIOGRAPHY_FAILED", message, status=status, cause=cause) from exc
+            raise tool_failure_orbit_error(exc, "SPATIOGRAPHY_FAILED") from exc

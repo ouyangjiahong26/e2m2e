@@ -20,6 +20,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Literal, cast
 
 import numpy as np
+from pydantic import ValidationError
 
 from e2m2e.data.constants import SECONDS_PER_DAY
 from e2m2e.data.constants.bodies import MOON
@@ -56,7 +57,12 @@ from .models import (
     ValidRangesResponse,
     propagation_failure_details,
 )
-from .serialization import exception_triplet, serialize_value
+from .serialization import (
+    exception_triplet,
+    invalid_params_orbit_error,
+    serialize_value,
+    tool_failure_orbit_error,
+)
 
 __all__ = ["Facade", "ToolInfo", "mcp_tools", "tool_inventory"]
 
@@ -373,22 +379,17 @@ class Facade:
         """
         try:
             request = DesignOrbitRequest(**params)
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
+        try:
             from e2m2e.algorithm.design import design_orbit as _design
 
             result = _design(request, kernel_dir=self._config.kernel_dir)
             response = _design_result_to_response(result)
         except OrbitError:
             raise
-        except (ValueError, TypeError) as exc:
-            raise OrbitError(
-                "INVALID_PARAMS",
-                str(exc),
-                status=ConvergenceState.FAILED,
-                cause=FailureCause.INVALID_INPUT,
-            ) from exc
         except Exception as exc:
-            status, cause, message = exception_triplet(exc)
-            raise OrbitError("DESIGN_FAILED", message, status=status, cause=cause) from exc
+            raise tool_failure_orbit_error(exc, "DESIGN_FAILED") from exc
         response.record_id = self.catalog.auto_ingest(
             lambda: catalog_ingest.build_design_record(request, result)
         )
@@ -402,6 +403,9 @@ class Facade:
         """
         try:
             request = ControlOrbitRequest(**params)
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
+        try:
             from e2m2e.algorithm.station_keeping import control_orbit as _control
 
             source_meta: dict[str, Any] | None = None
@@ -453,16 +457,8 @@ class Facade:
             response = _control_result_to_response(result, mu=request.mu)
         except OrbitError:
             raise
-        except (ValueError, TypeError) as exc:
-            raise OrbitError(
-                "INVALID_PARAMS",
-                str(exc),
-                status=ConvergenceState.FAILED,
-                cause=FailureCause.INVALID_INPUT,
-            ) from exc
         except Exception as exc:
-            status, cause, message = exception_triplet(exc)
-            raise OrbitError("CONTROL_FAILED", message, status=status, cause=cause) from exc
+            raise tool_failure_orbit_error(exc, "CONTROL_FAILED") from exc
         response.record_id = self.catalog.auto_ingest(
             lambda: catalog_ingest.build_control_record(request, result, source_meta=source_meta)
         )
@@ -480,6 +476,9 @@ class Facade:
         """
         try:
             request = TransferDesignRequest(**params)
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
+        try:
             from e2m2e.algorithm.transfer import (
                 AsymptoteParams,
                 EngineConfig,
@@ -515,11 +514,11 @@ class Facade:
             # PCN 目标参数恰一（XOR）；非 PCN 类型传了则拒绝（避免静默忽略）
             if request.transfer_type == "patched_conic":
                 if (pcn_bplane_target is None) == (pcn_departure_asymptote is None):
-                    raise ValueError(
+                    raise invalid_params_orbit_error(
                         "patched_conic 转移须在 bplane_target 与 departure_asymptote 中恰给一个"
                     )
             elif pcn_bplane_target is not None or pcn_departure_asymptote is not None:
-                raise ValueError(
+                raise invalid_params_orbit_error(
                     "bplane_target/departure_asymptote 仅适用于 transfer_type='patched_conic'"
                 )
             _emit_progress(progress_callback, 0.0, f"转移设计开始：{request.transfer_type}")
@@ -652,8 +651,6 @@ class Facade:
             )
         except OrbitError:
             raise
-        except (ValueError, TypeError) as exc:
-            raise OrbitError("INVALID_PARAMS", str(exc)) from exc
         except NotImplementedError as exc:
             raise OrbitError(
                 "NOT_IMPLEMENTED",
@@ -662,8 +659,7 @@ class Facade:
                 cause=FailureCause.BACKEND_FAILURE,
             ) from exc
         except Exception as exc:
-            status, cause, message = exception_triplet(exc)
-            raise OrbitError("TRANSFER_FAILED", message, status=status, cause=cause) from exc
+            raise tool_failure_orbit_error(exc, "TRANSFER_FAILED") from exc
         _emit_progress(progress_callback, 1.0, "转移设计完成")
         response.record_id = self.catalog.auto_ingest(
             lambda: catalog_ingest.build_transfer_record(request, result)
@@ -684,6 +680,9 @@ class Facade:
         """
         try:
             request = MissionArchitectureSearchRequest(**params)
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
+        try:
             from e2m2e.algorithm.transfer import search_mga_chains
 
             # 仅字符串窗口端点需要 SPICE 解析；纯 JD_TDB 窗口走算术换算，
@@ -711,7 +710,9 @@ class Facade:
             window_start = endpoint_to_et(request.launch_window[0])
             window_end = endpoint_to_et(request.launch_window[1])
             if window_end <= window_start:
-                raise ValueError(f"launch_window 的终点须晚于起点，得到 {request.launch_window}")
+                raise invalid_params_orbit_error(
+                    f"launch_window 的终点须晚于起点，得到 {request.launch_window}"
+                )
             launch_epochs = _inclusive_step_grid(
                 window_start, window_end, request.launch_window_step_days * SECONDS_PER_DAY
             )
@@ -766,16 +767,8 @@ class Facade:
             )
         except OrbitError:
             raise
-        except (ValueError, TypeError) as exc:
-            raise OrbitError(
-                "INVALID_PARAMS",
-                str(exc),
-                status=ConvergenceState.FAILED,
-                cause=FailureCause.INVALID_INPUT,
-            ) from exc
         except Exception as exc:
-            status, cause, message = exception_triplet(exc)
-            raise OrbitError("MISSION_SEARCH_FAILED", message, status=status, cause=cause) from exc
+            raise tool_failure_orbit_error(exc, "MISSION_SEARCH_FAILED") from exc
         _emit_progress(progress_callback, 1.0, "MGA 链搜索完成")
         return response
 
@@ -795,6 +788,9 @@ class Facade:
         """
         try:
             request = LowThrustPreliminaryRequest(**params)
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
+        try:
             from e2m2e.algorithm.transfer import (
                 SimsFlanaganMultiLegProblem,
                 SimsFlanaganNode,
@@ -898,21 +894,8 @@ class Facade:
             )
         except OrbitError:
             raise
-        except (ValueError, TypeError) as exc:
-            raise OrbitError(
-                "INVALID_PARAMS",
-                str(exc),
-                status=ConvergenceState.FAILED,
-                cause=FailureCause.INVALID_INPUT,
-            ) from exc
         except Exception as exc:
-            status, cause, message = exception_triplet(exc)
-            raise OrbitError(
-                "LOW_THRUST_PRELIMINARY_FAILED",
-                message,
-                status=status,
-                cause=cause,
-            ) from exc
+            raise tool_failure_orbit_error(exc, "LOW_THRUST_PRELIMINARY_FAILED") from exc
         _emit_progress(progress_callback, 1.0, "Sims-Flanagan 预设计完成")
         return response
 
@@ -925,6 +908,9 @@ class Facade:
         """
         try:
             request = PropagationRequest(**params)
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
+        try:
             from e2m2e.algorithm.propagation import propagate_orbit
 
             result = propagate_orbit(
@@ -958,8 +944,6 @@ class Facade:
             )
         except OrbitError:
             raise
-        except (ValueError, TypeError) as exc:
-            raise OrbitError("INVALID_PARAMS", str(exc)) from exc
         except NotImplementedError as exc:
             raise OrbitError(
                 "NOT_IMPLEMENTED",
@@ -969,12 +953,10 @@ class Facade:
             ) from exc
         except Exception as exc:
             status, cause, message = exception_triplet(exc)
-            raise OrbitError(
+            raise tool_failure_orbit_error(
+                exc,
                 "PROPAGATION_FAILED",
-                message,
                 details=propagation_failure_details(message, status, cause),
-                status=status,
-                cause=cause,
             ) from exc
 
     @mcp_exposed(request_model=SpacetimeTransformRequest)
@@ -986,10 +968,13 @@ class Facade:
         """
         try:
             request = SpacetimeTransformRequest(**params)
+        except ValidationError as exc:
+            raise invalid_params_orbit_error(str(exc)) from exc
+        try:
             from e2m2e.algorithm.coordinate import spacetime_convert
 
             if len(request.states) != len(request.times):
-                raise ValueError("states 与 times 长度必须一致")
+                raise invalid_params_orbit_error("states 与 times 长度必须一致")
 
             converted_states: list[list[float]] = []
             converted_times: list[float] = []
@@ -1020,8 +1005,6 @@ class Facade:
             )
         except OrbitError:
             raise
-        except (ValueError, TypeError) as exc:
-            raise OrbitError("INVALID_PARAMS", str(exc)) from exc
         except NotImplementedError as exc:
             raise OrbitError(
                 "NOT_IMPLEMENTED",
@@ -1030,8 +1013,7 @@ class Facade:
                 cause=FailureCause.BACKEND_FAILURE,
             ) from exc
         except Exception as exc:
-            status, cause, message = exception_triplet(exc)
-            raise OrbitError("TRANSFORM_FAILED", message, status=status, cause=cause) from exc
+            raise tool_failure_orbit_error(exc, "TRANSFORM_FAILED") from exc
 
     @mcp_exposed
     def valid_ranges(self) -> ValidRangesResponse:

@@ -152,7 +152,8 @@ def test_invalid_params_yields_error_envelope(facade):
 
 
 def test_orbit_propagation_failure_details_carry_cause(facade, monkeypatch):
-    """#677 验收（真实调用链）：orbit_propagation 传播失败的 cause 进信封 details。"""
+    """#677 验收（真实调用链）：orbit_propagation 传播失败的 cause 进信封 details。
+    #892 后 details 同时携带异常类型名。"""
     from e2m2e.exceptions import PropagationFailure
 
     diagnostic = (
@@ -179,6 +180,7 @@ def test_orbit_propagation_failure_details_carry_cause(facade, monkeypatch):
         "status": "failed",
         "cause": "unknown",
         "diagnostic": diagnostic,
+        "exception": "PropagationFailure",
     }
     json.dumps(env)  # details 全为枚举取值，信封必须可直接 JSON 序列化
     assert frames == []

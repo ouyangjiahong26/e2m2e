@@ -2,7 +2,8 @@
 
 原先以私有名散落在 facade.py（``_exception_triplet``/``_serialize_value``）与
 catalog_ingest.py（``finite_or_none``），被多个 api 模块跨模块导入；现集中为
-公开名。只依赖 data 层模板与 numpy，不依赖 api 内其他模块。
+公开名。只依赖 numpy、e2m2e.status 的 ``ConvergenceState`` 与
+``FailureCause``、api/models 的 ``OrbitError``（#892 兜底改写与参数错误助手）。
 """
 
 from __future__ import annotations
@@ -14,7 +15,16 @@ import numpy as np
 
 from e2m2e.status import ConvergenceState, FailureCause
 
-__all__ = ["exception_triplet", "finite_or_none", "serialize_value"]
+from .models import OrbitError
+
+__all__ = [
+    "exception_details",
+    "exception_triplet",
+    "finite_or_none",
+    "invalid_params_orbit_error",
+    "serialize_value",
+    "tool_failure_orbit_error",
+]
 
 
 def exception_triplet(exc: Exception) -> tuple[ConvergenceState, FailureCause, str]:
@@ -32,6 +42,44 @@ def exception_triplet(exc: Exception) -> tuple[ConvergenceState, FailureCause, s
         ConvergenceState.FAILED,
         FailureCause.UNKNOWN,
         str(exc),
+    )
+
+
+def exception_details(exc: Exception, extra: dict[str, Any] | None = None) -> dict[str, Any]:
+    """兜底改写异常时的 details 载荷（#892）。
+
+    异常自带的 details 原样保留，``extra`` 的键随后并入，最后必补异常类型名：
+    调用方按 ``details.exception`` 机读，不解析随措辞变化的 message。
+    """
+    details = dict(getattr(exc, "details", None) or {})
+    if extra:
+        details.update(extra)
+    details["exception"] = type(exc).__name__
+    return details
+
+
+def tool_failure_orbit_error(
+    exc: Exception, code: str, *, details: dict[str, Any] | None = None
+) -> OrbitError:
+    """把兜底异常统一改写为工具级 ``OrbitError``（#892）。
+
+    错误码与状态三元组照 ``exception_triplet`` 取，工具级错误码保持不变。
+    details 经 ``exception_details`` 构造，被改写异常自带的 details 不丢。
+    """
+    status, cause, message = exception_triplet(exc)
+    return OrbitError(
+        code, message, status=status, cause=cause, details=exception_details(exc, details)
+    )
+
+
+def invalid_params_orbit_error(message: str) -> OrbitError:
+    """请求参数问题的统一 ``OrbitError``（#892：api 层请求一致性检查与
+    进程内直调时的模型再校验失败都用它，不再借道裸 ``ValueError``）。"""
+    return OrbitError(
+        "INVALID_PARAMS",
+        message,
+        status=ConvergenceState.FAILED,
+        cause=FailureCause.INVALID_INPUT,
     )
 
 
