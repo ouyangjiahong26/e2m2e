@@ -17,6 +17,7 @@ from numpy.typing import NDArray
 
 from e2m2e.data.constants.bodies import EARTH
 from e2m2e.data.constants.datums import Datum
+from e2m2e.data.templates import CHAR_LENGTH_KM, EARTH_MOON_MU
 
 from .lambert import solve_lambert_batch
 
@@ -284,8 +285,8 @@ def eci_to_synodic_display(
     states_eci: NDArray[np.float64],
     r_ref_eci: NDArray[np.float64],
     *,
-    mu_em: float = 1.21506683e-2,
-    du_km: float = 384400.0,
+    mu_em: float = EARTH_MOON_MU,
+    du_km: float = CHAR_LENGTH_KM,
 ) -> NDArray[np.float64]:
     """ECI 两体几何 → 会合系显示坐标（HMN 轨迹显示约定，ADR 0040）。
 

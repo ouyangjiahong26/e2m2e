@@ -24,6 +24,7 @@ from e2m2e.api.mcp import (  # noqa: E402
     tool_specs,
 )
 from e2m2e.api.models import DesignOrbitRequest  # noqa: E402
+from e2m2e.data.templates import EARTH_MOON_MU  # noqa: E402
 
 
 @pytest.fixture
@@ -251,7 +252,7 @@ def test_family_response_serializes_orbit_members():
     orbit = Orbit(states=np.eye(6, 6), times=np.linspace(0.0, 1.0, 6))
 
     class SystemStub:
-        mu = 1.21506683e-2
+        mu = EARTH_MOON_MU
 
     class FamTool:
         request_model = None
@@ -277,7 +278,7 @@ def test_family_response_serializes_orbit_members():
     assert member["states"][0] == [1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     assert member["times"][0] == 0.0
     assert member["period"] is None  # eye(6) 非周期轨迹，x 零交叉检测不到周期
-    assert env["data"]["system"] == {"mu": pytest.approx(1.21506683e-2)}
+    assert env["data"]["system"] == {"mu": pytest.approx(EARTH_MOON_MU)}
 
 
 def test_catalog_record_response_serializes_arrays():
@@ -305,7 +306,7 @@ def test_catalog_record_response_serializes_arrays():
         member_index=None,
         tags=[],
         note="",
-        scalars={"mu": 1.21506683e-2},
+        scalars={"mu": EARTH_MOON_MU},
         request={},
         arrays={"cr3bp/states": np.zeros((2, 6)), "cr3bp/times": np.array([0.0, 1.0])},
     )

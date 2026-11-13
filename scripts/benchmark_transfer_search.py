@@ -39,9 +39,10 @@ import numpy as np
 
 from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.transfer import TransferSearch
+from e2m2e.data.templates import EARTH_MOON_MU
 from e2m2e.data.types.orbit import Orbit
 
-MU = 1.21506683e-2  # 地月质量参数
+MU = EARTH_MOON_MU  # 地月质量参数（DE421）
 
 # 三档网格规模：(标签, n_departure, n_alpha, max_transfer_time)。
 GRID_SIZES: list[tuple[str, int, int, float]] = [
@@ -197,9 +198,7 @@ def build_report(
     lines.append("## 配置\n")
     lines.append(f"- 机器 CPU 核数：{cpu}（基准固定并行度 n_workers={workers}，三档统一）")
     lines.append(f"- 每档每 backend 跑 {reps} 次，取中位 wall-time")
-    lines.append(
-        "- 系统：CR3BP 地月（mu=1.21506683e-2），积分器 DOP853，rtol=atol=1e-9，max_step=0.05"
-    )
+    lines.append(f"- 系统：CR3BP 地月（mu={MU}），积分器 DOP853，rtol=atol=1e-9，max_step=0.05")
     lines.append("- 轨道：出发绕 (0.9,0) r=0.08 共 80 点；目标绕 (0.7,0) r=0.12 共 60 点")
     lines.append("- 搜索：α∈[0.9,1.1]，integration_dt=0.02；积分发散候选走惩罚仍计时")
     lines.append("- warm-up：rust 小网格 1 次（初始化 rayon 线程池），不计入计时\n")

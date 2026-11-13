@@ -36,13 +36,15 @@ from e2m2e.algorithm.transfer import (
 from e2m2e.algorithm.transfer.hohmann import MU_EARTH, R_EARTH, TliParams
 from e2m2e.algorithm.transfer.lga import LgaCandidate
 from e2m2e.algorithm.transfer.wsb import WsbCandidate
+from e2m2e.data.templates import CHAR_LENGTH_KM, EARTH_MOON_MU
 from e2m2e.status import ConvergenceState, FailureCause
 
 pytestmark = pytest.mark.orchestration
 
-# eci_to_synodic_display 的默认特征常数（HMN 显示约定，ADR 0040 §3）
-_HMN_MU_EM = 1.21506683e-2
-_HMN_DU_KM = 384400.0
+# eci_to_synodic_display 的默认特征常数（HMN 显示约定，ADR 0040 §3；
+# 与该函数默认参数同源，DE421）
+_HMN_MU_EM = EARTH_MOON_MU
+_HMN_DU_KM = CHAR_LENGTH_KM
 
 #: 合成候选的已知字段（与 test_maneuver_events.py 同款）
 PERILUNE_FRACTION = 0.35
@@ -52,11 +54,10 @@ TOF_SEC = 10.0 * 86400.0
 def _canonical_system() -> CR3BPSystem:
     """惯性换算所用的地月 CR3BP 系统。
 
-    mu 与编排器硬编码值同源（1.21506683e-2——会合几何中地球位于
-       [−μ, 0, 0]，逆变换必须用同一个 μ 才能严格可逆），特征尺度取
-       DE421 默认。
+    mu 与编排器同源（EARTH_MOON_MU，会合几何中地球位于 [−μ, 0, 0]，
+    逆变换必须用同一个 μ 才能严格可逆），特征尺度取 DE421 默认。
     """
-    return CR3BPSystem(mu=1.21506683e-2, primary="Earth", secondary="Moon")._with_default_scales()
+    return CR3BPSystem(mu=EARTH_MOON_MU, primary="Earth", secondary="Moon")._with_default_scales()
 
 
 def _make_leo_departure_dim(system):

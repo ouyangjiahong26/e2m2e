@@ -14,6 +14,7 @@ from typing import Any
 import numpy as np
 
 from ...data.constants import SECONDS_PER_DAY
+from ...data.templates import EARTH_MOON_MU
 from ...status import ConvergenceState, FailureCause
 from .axes import Axes
 from .coordinate_system import CoordinateSystem
@@ -133,9 +134,8 @@ def spacetime_convert(
         spice = SPICEManager()
         load_design_kernels(spice, kwargs.get("kernel_dir"))
 
-        MU_EM = 1.21506683e-2
         cr3bp_system = CR3BPSystem(
-            mu=MU_EM, primary="Earth", secondary="Moon"
+            mu=EARTH_MOON_MU, primary="Earth", secondary="Moon"
         )._with_default_scales()
         if transform_type in ("synodic_to_j2000", "j2000_to_synodic"):
             conv = SynodicJ2000System(cr3bp_system=cr3bp_system, spice=spice)
