@@ -18,7 +18,8 @@
   rst 渲染产生数百条结构告警与对象重复注册（#651）。算法层改用手写参考页
   :doc:`algorithm`，签名与字段表述仍以源码 docstring 为准。
 - ``e2m2e/mbse/*``。独立的系统工程模型子系统，不在调用链上。
-- ``e2m2e/_rust_abi.py``。构建期生成的文件。
+- ``e2m2e/_rust_abi.py``。由 ``build.rs`` 按 ``abi-version.txt`` 生成并入库的
+  常量模块，随 wheel 分发。
 - ``docs/adr/``、``docs/agents/``、``docs/plans/``。决策快照与内部流程说明，
   不作为站点页面。
 

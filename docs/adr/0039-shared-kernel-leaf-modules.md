@@ -131,3 +131,18 @@ imports `ConvergenceState`, `FailureCause`, `ResultStatus` and
 `ImportError`), and the alias-identity meta-test
 `test_status_reexports_preserve_identity` is deleted with them. All other
 clauses of this ADR stand.
+
+## Revision (2026-11-13, issue #895)
+
+`_rust_abi.py` is no longer a build-only artifact. `build.rs` still derives it
+from `abi-version.txt`, but the file is committed to the repository and ships
+in wheels, so the version required by Python no longer depends on whether the
+current checkout has been built; the import-checker exemption now covers an
+in-tree constant module rather than a generated one. Every build-script
+failure path (unreadable or non-numeric version file, unresolvable output
+path, unwritable target) aborts the build instead of emitting a warning, and
+the Python gate compares for equality rather than ordering, rejecting both
+older and newer binaries. The constant-module consistency meta-test no longer
+tolerates a missing constant module, and a source-only meta-test pins the
+constant to `abi-version.txt` without requiring a compiled extension.
+Decision 3's ABI gate semantics are otherwise unchanged.
