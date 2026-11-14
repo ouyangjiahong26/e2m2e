@@ -6,13 +6,14 @@
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.transfer import TransferConfig, TransferOptimizationResult
 from e2m2e.algorithm.transfer.terminal import OrbitTerminal, StateTerminal
 from e2m2e.algorithm.transfer.transfer_optimization import (
     DROTRONLPOptimizer,
     NLPOptimizationVariables,
 )
+from e2m2e.data.constants import Datum
 from e2m2e.data.templates import TransferType
 from e2m2e.data.types.orbit import Orbit
 from e2m2e.status import ConvergenceState, FailureCause
@@ -23,11 +24,6 @@ pytestmark = pytest.mark.orchestration
 # =============================================================================
 # Fixtures
 # =============================================================================
-
-
-@pytest.fixture
-def earth_moon_system():
-    return CR3BPSystem(mu=0.012150585, primary="earth", secondary="moon")
 
 
 @pytest.fixture
@@ -65,7 +61,7 @@ def optimizer(dynamics, dummy_orbit):
 
 def test_nlp_optimizer_initialization(optimizer):
     assert optimizer is not None
-    assert optimizer.mu == 0.012150585
+    assert optimizer.mu == Datum.DE421.mu
     assert optimizer.departure_state is not None
 
 

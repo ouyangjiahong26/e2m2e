@@ -13,6 +13,7 @@ from e2m2e.algorithm.transfer.indirect_shooting import (
     solve_indirect_shooting,
     terminal_residual,
 )
+from e2m2e.data.constants import Datum
 from e2m2e.status import ConvergenceState
 
 pytestmark = [pytest.mark.orchestration, pytest.mark.low_thrust]
@@ -37,12 +38,12 @@ def test_cr3bp_indirect_variational_jacobian_matches_perturbed_propagation():
         "max_step": 0.1,
         "with_jacobian": True,
     }
-    result = integrators.propagate_cr3bp_indirect_py(0.0121505856, **kwargs)
+    result = integrators.propagate_cr3bp_indirect_py(Datum.DE421.mu, **kwargs)
     perturbation = 1e-6
     shifted = costate.copy()
     shifted[3] += perturbation
     changed = integrators.propagate_cr3bp_indirect_py(
-        0.0121505856, **{**kwargs, "lambda0": shifted}
+        Datum.DE421.mu, **{**kwargs, "lambda0": shifted}
     )
     predicted = result["state"] + perturbation * np.asarray(result["jacobian"])[:, 3]
     np.testing.assert_allclose(predicted, changed["state"], rtol=1e-7, atol=1e-10)
@@ -136,7 +137,7 @@ def test_failed_coordinate_transform_is_not_reported_as_convergence():
         np.zeros(6),
         target,
         IndirectShootingConfig(acceleration_max=0.1),
-        cr3bp_mu=0.0121505856,
+        cr3bp_mu=Datum.DE421.mu,
     )
     assert solution.status is ConvergenceState.FAILED
     assert not solution.converged

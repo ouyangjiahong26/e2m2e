@@ -82,15 +82,20 @@ def load_body_fixed_kernels(spice) -> list[str]:
 
     Returns:
         实际加载（furnsh）的内核绝对路径列表。调用方应在 teardown 时对其逆序卸载。
+        装载中途抛错时，已加载的项先逆序卸载再向外抛出。
     """
     loaded: list[str] = []
     if not os.path.isdir(SPICE_KERNEL_DIR):
         return loaded
-    for name in BODY_FIXED_KERNELS:
-        path = os.path.join(SPICE_KERNEL_DIR, name)
-        if os.path.exists(path):
-            spice.load_kernel(path)
-            loaded.append(path)
+    try:
+        for name in BODY_FIXED_KERNELS:
+            path = os.path.join(SPICE_KERNEL_DIR, name)
+            if os.path.exists(path):
+                spice.load_kernel(path)
+                loaded.append(path)
+    except Exception:
+        unload_kernels(spice, loaded)
+        raise
     return loaded
 
 

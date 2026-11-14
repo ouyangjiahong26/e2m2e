@@ -285,7 +285,7 @@ def test_explicit_overrides_take_effect(earth_moon_system):
 
 def test_context_system_mu_preferred_over_default(earth_moon_system):
     """``System.mu``（若存在）应覆盖 constants.py 默认 mu。"""
-    # earth_moon_system 默认 mu=1.215058560962404e-2，与 constants.py MU 一致；
+    # earth_moon_system 取 qiao 口径 mu（与 constants.py 的 MU 同值）；
     # 显式重设 system.mu 后构造 context，应拿到新 mu。
     earth_moon_system.mu = 0.0123
     ctx = NormalFormContext(

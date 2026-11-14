@@ -7,13 +7,14 @@ import pytest
 
 from e2m2e.data.types.orbit import Orbit
 from e2m2e.status import ConvergenceState, FailureCause
+from tests.algorithm.dro_seed import DRO_PERIOD, DRO_VY0, DRO_X0
 
 pytestmark = pytest.mark.orchestration
 
 
 # 公共 fixtures 从 tests/algorithm/conftest.py 导入：
 #   dro_dynamics, dro_corrector, dro_seed_orbit, corrected_dro
-# 种子 x0=0.79188556619742, vy0=0.536819842572739, period=3.472535773770595 来自 conftest。
+# 种子常量来自 tests.algorithm.dro_seed。
 
 
 class TestPeriodValidation:
@@ -22,12 +23,12 @@ class TestPeriodValidation:
     def test_valid_period_accepted(self, dro_corrector):
         """测试有效周期（远大于1e-6）应该被接受"""
         # 创建一个有效的DRO轨道初始猜测
-        x0 = 0.79188556619742
+        x0 = DRO_X0
         valid_orbit = Orbit(
-            states=[[x0, 0.0, 0.0, 0.0, 0.536819842572739, 0.0]],
+            states=[[x0, 0.0, 0.0, 0.0, DRO_VY0, 0.0]],
             times=[0],
         )
-        valid_orbit.period = 3.472535773770595  # 有效周期
+        valid_orbit.period = DRO_PERIOD  # 有效周期
 
         result = dro_corrector.iterate_correction(valid_orbit, verbose=False)
 
@@ -46,9 +47,9 @@ class TestPeriodValidation:
 
     def test_converged_with_valid_period(self, dro_corrector):
         """测试能收敛到有效周期轨道"""
-        x0 = 0.79188556619742
+        x0 = DRO_X0
         orbit = Orbit(
-            states=[[x0, 0.0, 0.0, 0.0, 0.536819842572739, 0.0]],
+            states=[[x0, 0.0, 0.0, 0.0, DRO_VY0, 0.0]],
             times=[0],
         )
         orbit.period = 3.0  # 合理的初始周期猜测
@@ -68,9 +69,9 @@ class TestPeriodValidationEdgeCases:
 
     def test_very_small_initial_period(self, dro_corrector):
         """测试非常小的初始周期（接近1e-6）"""
-        x0 = 0.79188556619742
+        x0 = DRO_X0
         orbit = Orbit(
-            states=[[x0, 0.0, 0.0, 0.0, 0.536819842572739, 0.0]],
+            states=[[x0, 0.0, 0.0, 0.0, DRO_VY0, 0.0]],
             times=[0],
         )
         orbit.period = 1e-5  # 非常小但可能有效的周期
@@ -83,12 +84,12 @@ class TestPeriodValidationEdgeCases:
 
     def test_corrector_tracks_termination_reason(self, dro_corrector):
         """测试修正器能记录终止原因"""
-        x0 = 0.79188556619742
+        x0 = DRO_X0
         orbit = Orbit(
-            states=[[x0, 0.0, 0.0, 0.0, 0.536819842572739, 0.0]],
+            states=[[x0, 0.0, 0.0, 0.0, DRO_VY0, 0.0]],
             times=[0],
         )
-        orbit.period = 3.472535773770595
+        orbit.period = DRO_PERIOD
 
         result = dro_corrector.iterate_correction(orbit, verbose=False)
 
@@ -102,7 +103,7 @@ class TestPeriodValidationFailureMode:
     def test_invalid_period_rejected_with_message(self, dro_corrector):
         """测试无效周期会被拒绝并返回None"""
         # 创建一个初始猜测，其周期非常小
-        x0 = 0.79188556619742
+        x0 = DRO_X0
         orbit = Orbit(
             states=[[x0, 0.0, 0.0, 0.0, 0.1, 0.0]],  # y_dot过小会导致极短周期
             times=[0],
@@ -125,12 +126,12 @@ class TestCorrectionNormTermination:
 
     def test_termination_when_correction_small_and_error_small(self, dro_corrector):
         """测试当修正量过小但误差也已足够小时能正常收敛"""
-        x0 = 0.79188556619742
+        x0 = DRO_X0
         orbit = Orbit(
-            states=[[x0, 0.0, 0.0, 0.0, 0.536819842572739, 0.0]],
+            states=[[x0, 0.0, 0.0, 0.0, DRO_VY0, 0.0]],
             times=[0],
         )
-        orbit.period = 3.472535773770595
+        orbit.period = DRO_PERIOD
 
         result = dro_corrector.iterate_correction(orbit, verbose=False)
 
@@ -143,14 +144,14 @@ class TestCorrectionNormTermination:
 
     def test_correction_history_tracked(self, dro_corrector):
         """测试修正量历史被正确追踪"""
-        x0 = 0.79188556619742
+        x0 = DRO_X0
         # 种子即周期解（1 次迭代收敛，无修正量记录）；扰动 vy0 5% 使牛顿法
         # 走多步，才有修正量历史可追踪
         orbit = Orbit(
-            states=[[x0, 0.0, 0.0, 0.0, 0.536819842572739 * 0.95, 0.0]],
+            states=[[x0, 0.0, 0.0, 0.0, DRO_VY0 * 0.95, 0.0]],
             times=[0],
         )
-        orbit.period = 3.472535773770595
+        orbit.period = DRO_PERIOD
 
         dro_corrector.iterate_correction(orbit, verbose=False)
 
@@ -159,7 +160,7 @@ class TestCorrectionNormTermination:
 
     def test_stagnation_limit_rejected(self, dro_corrector):
         """测试当修正量过小但误差不够小时会被拒绝"""
-        x0 = 0.79188556619742
+        x0 = DRO_X0
         orbit = Orbit(
             states=[[x0, 0.0, 0.0, 0.0, 0.001, 0.0]],  # y_dot很小，可能导致停滞
             times=[0],

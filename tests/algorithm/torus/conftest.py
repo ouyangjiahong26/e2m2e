@@ -8,6 +8,7 @@ from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family import design_halo
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.data.types.orbit import Orbit
+from tests.algorithm.dro_seed import DRO_X0
 
 
 @pytest.fixture(scope="session")
@@ -39,7 +40,7 @@ def dro_seed_raw() -> tuple[Orbit, CR3BPDynamics]:
     from e2m2e.algorithm.family.orbits.dro import _correct_dro
 
     dynamics = CR3BPDynamics(earth_moon_system())
-    orbit = _correct_dro(dynamics, 0.79188556619742, None)
+    orbit = _correct_dro(dynamics, DRO_X0, None)
     return orbit, dynamics
 
 

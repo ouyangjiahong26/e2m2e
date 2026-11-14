@@ -8,9 +8,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.transfer.terminal import OrbitTerminal, StateTerminal, TerminalCondition
 from e2m2e.data.types.orbit import Orbit
+from tests.algorithm.dro_seed import DRO_PERIOD, DRO_VY0, DRO_X0
 
 pytestmark = pytest.mark.orchestration
 
@@ -32,21 +33,16 @@ def test_terminal_condition_is_abstract():
 
 
 @pytest.fixture
-def earth_moon_system():
-    return CR3BPSystem(mu=0.012150585, primary="earth", secondary="moon")
-
-
-@pytest.fixture
 def dynamics(earth_moon_system):
     return CR3BPDynamics(system=earth_moon_system)
 
 
 @pytest.fixture
 def dummy_orbit(earth_moon_system):
-    # DRO 种子初值（同 tests/algorithm/conftest.py）：稳定周期轨道，远离月球，
+    # DRO 种子初值（tests/algorithm/dro_seed.py）：稳定周期轨道，远离月球，
     # CR3BP 积分到任意相位都不发散。测试只用首点与 period，故 50 点填同值即可。
-    state0 = np.array([0.79188556619742, 0.0, 0.0, 0.0, 0.536819842572739, 0.0])
-    period = 3.472535773770595
+    state0 = np.array([DRO_X0, 0.0, 0.0, 0.0, DRO_VY0, 0.0])
+    period = DRO_PERIOD
     n = 50
     states = np.tile(state0, (n, 1))
     t = np.linspace(0, period, n)

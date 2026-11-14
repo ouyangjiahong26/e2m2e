@@ -17,6 +17,7 @@ from e2m2e.algorithm.family.strategies import (
 )
 from e2m2e.algorithm.solver.differential_correction import DifferentialCorrection
 from e2m2e.data.types.orbit import Orbit
+from tests.algorithm.dro_seed import DRO_X0
 
 pytestmark = pytest.mark.orchestration
 
@@ -267,7 +268,7 @@ class TestCorrectedOrbit:
 
     def test_initial_state_x_preserved(self, corrected_dro):
         """修正后初始x坐标应保持不变（固定量）"""
-        np.testing.assert_allclose(corrected_dro.states[0, 0], 0.79188556619742, atol=1e-10)
+        np.testing.assert_allclose(corrected_dro.states[0, 0], DRO_X0, atol=1e-10)
 
     def test_initial_state_symmetry(self, corrected_dro):
         """初始状态应满足x轴对称条件: y=0, x_dot=0"""

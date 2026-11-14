@@ -28,8 +28,10 @@ from e2m2e.algorithm.torus import (
     continue_invariant_torus,
     evaluate_torus_curve,
 )
+from e2m2e.data.constants import Datum
 from e2m2e.exceptions import PropagationFailure
 from e2m2e.status import ConvergenceState, FailureCause
+from tests.algorithm.dro_seed import DRO_X0
 
 pytestmark = pytest.mark.orchestration
 
@@ -38,7 +40,7 @@ class _FailingPropagation:
     """传播必抛 PropagationFailure 的动力学替身，只用于异常翻译用例。"""
 
     class system:
-        mu = 0.012150585
+        mu = Datum.DE421.mu
 
     def propagate(self, *args, **kwargs):
         raise PropagationFailure("测试用的传播失败")
@@ -47,15 +49,12 @@ class _FailingPropagation:
 #: 环面构造的起始振幅（DU），ADR 0063 实测收敛包络内。
 _SEED_AMPLITUDE = 1e-4
 
-#: 标准 DRO 种子（与 tests/algorithm/conftest.py 的 DRO_X0 同值）。
-_DRO_X0 = 0.79188556619742
-
 
 @pytest.fixture(scope="module")
 def torus_family_raw() -> tuple:
     """标准 DRO 种子与四成员环面族，模块级只读缓存。"""
     dynamics = CR3BPDynamics(earth_moon_system())
-    orbit = _correct_dro(dynamics, _DRO_X0, None)
+    orbit = _correct_dro(dynamics, DRO_X0, None)
     seed = construct_invariant_torus(orbit, _SEED_AMPLITUDE, n_points=17, dynamics=dynamics)
     family = continue_invariant_torus(seed, orbit, max_members=4, dynamics=dynamics)
     return orbit, dynamics, family
