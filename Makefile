@@ -65,13 +65,15 @@ setup: cspice kernels  ## 首次拉取：CSPICE 编译包 + SPICE 内核（kerne
 catalog-baseline:  ## 重新生成 CR3BP 基线数据集（仓库回归夹具与分发包资产源，ADR 0047）
 	$(PYTHON) scripts/generate_catalog_baseline.py
 
+# Rust 依赖由入库的 Cargo.lock 固定（ADR 0072）：会解析依赖的 cargo 与 maturin
+# 命令一律带 --locked，锁文件与清单不一致时立即失败，不静默重新解析。
 dev: setup  ## 唯一开发入口：同步依赖 + 拉数据 + 构建安装 Rust 扩展（debug）
 	$(DEV_SYNC)
-	$(UV) maturin develop
+	$(UV) maturin develop --locked
 
 dev-release: setup  ## 同 dev，以 --release 构建（性能基准 / 长期预报用）
 	$(DEV_SYNC)
-	$(UV) maturin develop --release
+	$(UV) maturin develop --release --locked
 
 test: test-rust test-python  ## 全量测试（Rust 工作区 + Python）
 
@@ -84,7 +86,7 @@ ifeq ($(OS),Windows_NT)
 TEST_RUST = set -e; \
 	PYTHON_DLL_DIR="$$($(PYTHON) scripts/python_dll_dir.py $(if $(PYTHON_DLL_DIR),--override '$(PYTHON_DLL_DIR)'))"; \
 	export PATH="$$PYTHON_DLL_DIR;$$PATH"; \
-	cargo test --workspace -- --test-threads=1
+	cargo test --workspace --locked -- --test-threads=1
 else
 # Linux 分支（#495 同理）：cargo test 不经 maturin，pyo3 直接链接 libpython。
 # 一要钉住项目 venv 解释器（PYO3_PYTHON，与 maturin develop 同源）：PATH 上的
@@ -99,7 +101,7 @@ TEST_RUST = set -e; \
         exit 1; \
     fi; \
     PYO3_PYTHON="$(CURDIR)/.venv/bin/python" LD_LIBRARY_PATH="$$LIBDIR$${LD_LIBRARY_PATH:+:$$LD_LIBRARY_PATH}" \
-	cargo test --workspace -- --test-threads=1
+	cargo test --workspace --locked -- --test-threads=1
 endif
 
 test-rust:  ## Rust 工作区测试（spice 默认；串行）
@@ -109,10 +111,11 @@ test-python:  ## Python 测试（默认 xdist 并行；含 spice-gated，需先 
 	$(UV) python -m pytest tests/ -n $(PYTEST_WORKERS) --dist $(PYTEST_DIST)
 
 # 命令集须与 .gitlab-ci.yml 的 lint 与 typecheck 两个作业保持对齐（CI 不调用 make），改动任一边时同步另一边。
-check:  ## 格式 + lint + 类型/层级检查与 ABI 版本一致性（Rust + Python，与 .gitlab-ci.yml 对齐）
+check:  ## 格式 + lint + 类型/层级检查与 ABI、发版版本一致性（Rust + Python，与 .gitlab-ci.yml 对齐）
 	$(UV) python scripts/check_rust_abi_sync.py
+	$(UV) python scripts/check_release_version.py
 	cargo fmt --all -- --check
-	cargo clippy --workspace -- -D warnings
+	cargo clippy --workspace --locked -- -D warnings
 	$(UV) ruff check .
 	$(UV) ruff format --check .
 	$(UV) python scripts/check_layer_imports.py
@@ -138,7 +141,7 @@ docs:  ## 构建在线文档站（Sphinx，零告警；产物 docs/_build/html�
 REGISTRY := https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi
 
 dist:  ## 构建当前平台 wheel（内部发行产物，不发 sdist）
-	$(UV) maturin build --release --out dist
+	$(UV) maturin build --release --locked --out dist
 
 publish: dist  ## 上传 dist/ 的 wheel 到 Jihulab 包仓库（需 JIHULAB_TOKEN）
 	@: $${JIHULAB_TOKEN:?需要 JIHULAB_TOKEN，取 Jihulab 个人或部署令牌}

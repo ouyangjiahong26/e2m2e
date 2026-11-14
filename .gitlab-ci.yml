@@ -20,8 +20,8 @@ default:
   interruptible: true
 
 # rust-test-windows 的触发面：只有这些输入会改变 Rust 测试结果。常量表由
-# e2m2e-propagation 的 build.rs 读取，属于 Rust 构建输入。Cargo.lock 当前
-# 不入库，列在这里是为了入库后自动生效。
+# e2m2e-propagation 的 build.rs 读取，Cargo.lock 是已入库的依赖解析结果，
+# 两者都属于 Rust 构建输入。
 .rust-inputs: &rust-inputs
   - crates/**/*
   - Cargo.toml
@@ -59,11 +59,11 @@ lint:
   stage: lint
   tags: [local]
   image: python:3.13-bookworm
-  # Rust 侧缓存按 Cargo.toml 锚定，Python 虚拟环境按锁文件锚定。拆成两个缓存，
-  # 依赖变化只让对应的一半失效。
+  # Rust 侧缓存按 Cargo.toml 与 Cargo.lock 锚定，Python 虚拟环境按锁文件锚定。
+  # 拆成两个缓存，依赖变化只让对应的一半失效。
   cache:
     - key:
-        files: [Cargo.toml]
+        files: [Cargo.toml, Cargo.lock]
         prefix: lint-v1
       paths:
         - .cargo-home/
@@ -81,10 +81,13 @@ lint:
     # 任何 cargo 构建都会运行 build.rs 并重写入库常量，一致性门禁必须排在它们之前。
     # 脚本只用标准库，uv sync 之前即可运行。
     - python3 scripts/check_rust_abi_sync.py
+    # 发版版本四处一致：tag 由发布作业核对，默认路径核对 pyproject.toml、
+    # Cargo.toml 与 Cargo.lock。脚本只用标准库。
+    - python3 scripts/check_release_version.py
     - cargo fmt --all -- --check
     # 下载脚本只用标准库，资产项目公开匿名可下，导出 CSPICE_DIR 供 cargo 子进程。
     - export CSPICE_DIR="$(python3 scripts/download_cspice.py --print-cspice-dir)"
-    - cargo clippy --workspace -- -D warnings
+    - cargo clippy --workspace --locked -- -D warnings
     # --no-install-project：跳过 Rust 扩展构建，静态检查不需要它。
     - uv sync --group dev --no-install-project
     - uv run --no-sync ruff check .
@@ -179,7 +182,7 @@ rust-test-windows:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
       changes: *rust-inputs
   script:
-    - cargo test --workspace -- --test-threads=1
+    - cargo test --workspace --locked -- --test-threads=1
 
 # ---------- 发版：tag vX.Y.Z 触发，产物进项目级 PyPI 包仓库（ADR 0065） ----------
 #
@@ -190,8 +193,9 @@ rust-test-windows:
 # 平台矩阵只有 x86_64 linux 与 x86_64 windows：组内没有 arm64 runner，aarch64
 # wheel 停发（ADR 0065 后果节）。
 
-# 三处版本必须一致：tag、pyproject.toml、Cargo.toml 的 workspace 版本。
-# 不一致时在 lint 阶段失败，不进入构建。
+# 四处版本必须一致：tag、pyproject.toml、Cargo.toml 的 workspace 版本与
+# Cargo.lock 里各 workspace 成员的版本。不一致时在 lint 阶段失败，不进入构建。
+# 核对逻辑在 scripts/check_release_version.py，本地 make check 跑同一份。
 release-version:
   stage: lint
   tags: [local]
@@ -199,18 +203,7 @@ release-version:
   rules:
     - if: $CI_COMMIT_TAG
   script:
-    - |
-      python3 - <<'PY'
-      import os, pathlib, sys, tomllib
-
-      tag = os.environ["CI_COMMIT_TAG"]
-      want = tag[1:] if tag.startswith("v") else tag
-      py = tomllib.loads(pathlib.Path("pyproject.toml").read_text("utf-8"))["project"]["version"]
-      rs = tomllib.loads(pathlib.Path("Cargo.toml").read_text("utf-8"))["workspace"]["package"]["version"]
-      if py != want or rs != want:
-          sys.exit(f"版本不一致：tag={want} pyproject={py} Cargo={rs}")
-      print(f"版本校验通过：{want}")
-      PY
+    - python3 scripts/check_release_version.py "$CI_COMMIT_TAG"
 
 # Linux wheel 在 Debian 12 基础镜像里构建，maturin 按产物实际需要的 glibc 符号
 # 版本打标签，5.9.13 的产物是 manylinux_2_35_x86_64。标签随依赖与构建机变化，
@@ -224,7 +217,7 @@ build-wheel-linux:
     - if: $CI_COMMIT_TAG
   cache:
     key:
-      files: [Cargo.toml]
+      files: [Cargo.toml, Cargo.lock]
       prefix: wheel-linux-v1
     paths:
       - .cargo-home/
@@ -240,7 +233,7 @@ build-wheel-linux:
     - uv sync --group dev --no-install-project
   script:
     - export CSPICE_DIR="$(python3 scripts/download_cspice.py --print-cspice-dir)"
-    - uv run --no-sync maturin build --release --out dist
+    - uv run --no-sync maturin build --release --locked --out dist
     - ls -l dist
   artifacts:
     paths:
@@ -255,8 +248,12 @@ build-wheel-windows:
   rules:
     - if: $CI_COMMIT_TAG
   script:
-    - python -m pip install --quiet --disable-pip-version-check maturin
-    - python -m maturin build --release --out dist
+    # 构建工具版本取 uv.lock 里记录的 maturin，与 Linux 作业和本地环境同源。
+    - |
+      $tool = (python -c "import pathlib, tomllib; packages = tomllib.loads(pathlib.Path('uv.lock').read_text('utf-8'))['package']; print(next(p['version'] for p in packages if p['name'] == 'maturin'))")
+      Write-Host "maturin==$tool"
+      python -m pip install --quiet --disable-pip-version-check "maturin==$tool"
+    - python -m maturin build --release --locked --out dist
     - Get-ChildItem dist
   artifacts:
     paths:
