@@ -48,20 +48,70 @@ pub fn spice_furnsh(path: &str) -> PyResult<()> {
     ensure_bodies_registered();
     e2m2e_spice::furnish_kernel(path)
         .map_err(|e| pyo3::exceptions::PyRuntimeError::new_err(format!("furnsh failed: {e}")))?;
-    LOADED_KERNELS.lock().unwrap().push(path.to_string());
+    track_loaded(path);
     Ok(())
 }
 
-/// 已通过 [`spice_furnsh`] 加载到 Rust cspice 内核池的内核路径清单。
+/// 已通过 [`spice_furnsh`] 加载到 Rust 内核池的内核路径清单。
 ///
-/// CSPICE `unload_c` 对未加载文件会设置错误信号，而 Python 侧
-/// `SPICEManager.unload_kernel` 的语义是幂等的（重复卸载不抛，见
-/// tests/data/kernels/test_spice_manager.py::test_load_and_unload）。清单保证
-/// [`spice_unload`] 只对确实 furnsh 过的文件调 `unload_c` ，未加载文件静默跳过。
+/// 清单保证 [`spice_unload`] 只对确实 furnsh 过的文件动池，未加载文件静默
+/// 跳过（Python 侧 `SPICEManager.unload_kernel` 的幂等语义）。
 #[cfg(feature = "spice")]
 static LOADED_KERNELS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
-/// 从 Rust cspice 内核池卸载一个内核文件（与 [`spice_furnsh`] 对称）。
+/// 取清单锁。与同 crate 的 native 池一致忽略中毒：本锁只在簿记时短暂持有，
+/// 中毒只可能来自其他路径持锁期间 panic，清单内容本身仍然有效，不该让此后
+/// 每次装卸内核都 panic。
+#[cfg(feature = "spice")]
+fn loaded_kernels() -> std::sync::MutexGuard<'static, Vec<String>> {
+    LOADED_KERNELS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// 把内核路径登记进清单（同一路径重复 furnsh 只占一条）。
+#[cfg(feature = "spice")]
+fn track_loaded(path: &str) {
+    let mut loaded = loaded_kernels();
+    if !loaded.iter().any(|p| p == path) {
+        loaded.push(path.to_string());
+    }
+}
+
+/// 路径是否在清单内。
+#[cfg(feature = "spice")]
+fn is_tracked(path: &str) -> bool {
+    loaded_kernels().iter().any(|p| p == path)
+}
+
+/// cspice 池卸载一个内核，错误文本带上 CSPICE 诊断。
+#[cfg(feature = "spice")]
+fn unload_cspice(path: &str) -> Result<(), String> {
+    cspice_rs::data::unload(path).map_err(|e| format!("unload failed: {e:?}"))
+}
+
+/// 卸载状态机：cspice 池卸载成功后才清 native 三池并从清单移除。
+///
+/// `cspice_unload` 是卸载动作的注入点，测试用它模拟 cspice 一侧失败。native
+/// 三池的卸载不会失败，故只需保证 cspice 在前。调用 cspice 期间不持有清单锁
+/// （见 [`loaded_kernels`] 的中毒说明）。PyO3 入口全程持有 GIL，清单状态不会
+/// 被并发改写。
+#[cfg(feature = "spice")]
+fn unload_impl<F>(path: &str, cspice_unload: F) -> Result<(), String>
+where
+    F: FnOnce(&str) -> Result<(), String>,
+{
+    if !is_tracked(path) {
+        return Ok(());
+    }
+    cspice_unload(path)?;
+    let p = std::path::Path::new(path);
+    e2m2e_spice::native_spk::unload(p);
+    e2m2e_spice::native_frame::unload(p);
+    e2m2e_spice::native_time::unload(p);
+    loaded_kernels().retain(|q| q != path);
+    Ok(())
+}
+
+/// 从 Rust 内核池卸载一个内核文件（与 [`spice_furnsh`] 对称）。
 ///
 /// Rust cspice 与 Python spiceypy 独立（见 [`spice_furnsh`] 文档）。
 /// `SPICEManager.load_kernel` 双 furnsh，卸载必须对称：否则 Rust 内核池残留
@@ -70,21 +120,7 @@ static LOADED_KERNELS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec
 #[cfg(feature = "spice")]
 #[pyfunction]
 pub fn spice_unload(path: &str) -> PyResult<()> {
-    let mut loaded = LOADED_KERNELS.lock().unwrap();
-    if !loaded.iter().any(|p| p == path) {
-        return Ok(());
-    }
-    // 三池卸载（ADR 0051/0052）：native SPK 注册表 + 文本池（FK/TPCK/LSK）
-    // 幂等移除 + cspice 池卸载。
-    let p = std::path::Path::new(path);
-    e2m2e_spice::native_spk::unload(p);
-    e2m2e_spice::native_frame::unload(p);
-    e2m2e_spice::native_time::unload(p);
-    cspice_rs::data::unload(path).map_err(|e| {
-        pyo3::exceptions::PyRuntimeError::new_err(format!("unload failed: {:?}", e))
-    })?;
-    loaded.retain(|p| p != path);
-    Ok(())
+    unload_impl(path, unload_cspice).map_err(pyo3::exceptions::PyRuntimeError::new_err)
 }
 
 /// 诊断用：在 Rust 侧查 spkezr（与 spiceypy.spkezr 同名函数对齐）。
@@ -180,16 +216,136 @@ pub fn disable_ephem_cache() {
     e2m2e_spice::ephem_cache::disable();
 }
 
-/// 返回 cspice FFI 调用计数（验证零 cspice 场景用）。
-#[cfg(feature = "spice")]
-#[pyfunction]
-pub fn ephem_ffi_call_count() -> u64 {
-    e2m2e_spice::spice_ffi::ffi_call_count()
-}
+#[cfg(all(test, feature = "spice"))]
+mod tests {
+    use super::{is_tracked, track_loaded, unload_cspice, unload_impl};
+    use std::path::PathBuf;
+    use std::sync::{Mutex, MutexGuard};
 
-/// 清零 cspice FFI 调用计数。
-#[cfg(feature = "spice")]
-#[pyfunction]
-pub fn reset_ephem_ffi_call_count() {
-    e2m2e_spice::spice_ffi::reset_ffi_call_count();
+    /// 本模块用例串行：cspice 池与内核清单都是进程级状态，裸跑 cargo test
+    /// 默认多线程会串池。
+    static TEST_LOCK: Mutex<()> = Mutex::new(());
+
+    fn lock() -> MutexGuard<'static, ()> {
+        TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// `kernels/` 下的内核路径。未下载内核时返回 None（调用方跳过）。
+    fn kernel(name: &str) -> Option<PathBuf> {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(|p| p.parent())
+            .expect("仓库根目录")
+            .join("kernels")
+            .join(name);
+        path.exists().then_some(path)
+    }
+
+    /// cspice 一侧卸载失败时，native 三池与清单必须保持卸载前状态，重试可成功。
+    #[test]
+    fn unload_failure_keeps_native_pools_and_tracking() {
+        let _g = lock();
+        let Some(lsk) = kernel("naif0012.tls") else {
+            eprintln!("跳过：内核 naif0012.tls 不存在（kernels/ 未下载）");
+            return;
+        };
+        // 三池各取一个内核：LSK 进 native_time，文本 FK 进 native_frame，
+        // SPK 进 native_spk。任一池被提前清空都应被下面的断言逮住。
+        let mut kernels = vec![("naif0012.tls".to_string(), lsk)];
+        for name in ["SPICELunaFrameKernel.tf", "de440s.bsp"] {
+            if let Some(path) = kernel(name) {
+                kernels.push((name.to_string(), path));
+            }
+        }
+        let paths: Vec<String> = kernels
+            .iter()
+            .map(|(_, p)| p.to_string_lossy().into_owned())
+            .collect();
+        // 前置：清掉可能残留的登记，从“已登记且已双登记”开始。
+        for path in &paths {
+            let _ = unload_impl(path, unload_cspice);
+            e2m2e_spice::furnish_kernel(path).expect("双登记内核");
+            track_loaded(path);
+        }
+        assert!(e2m2e_spice::native_time::is_loaded(&kernels[0].1));
+        assert!(paths.iter().all(|p| is_tracked(p)));
+        e2m2e_spice::spice_ffi::et2utc(0.0, 3).expect("前置：闰秒查询可用");
+
+        // 逐个路径注入 cspice 卸载失败：无论哪一个路径被提前清池，都会在
+        // 下一轮断言里暴露。
+        for idx in 0..paths.len() {
+            let err = unload_impl(&paths[idx], |_| Err("注入失败".to_string()))
+                .expect_err("注入失败应上抛");
+            assert_eq!(err, "注入失败");
+            for (i, (name, path)) in kernels.iter().enumerate() {
+                assert!(
+                    is_tracked(&paths[i]),
+                    "cspice 卸载失败后清单不应移除 {name}"
+                );
+                assert!(
+                    kernel_pool_loaded(name, path),
+                    "cspice 卸载失败后 native 池不应清空 {name}"
+                );
+            }
+        }
+        e2m2e_spice::spice_ffi::et2utc(0.0, 3).expect("卸载失败后闰秒查询仍可用");
+
+        for path in &paths {
+            unload_impl(path, unload_cspice).expect("重试卸载应成功");
+        }
+        for (name, path) in &kernels {
+            assert!(
+                !kernel_pool_loaded(name, path),
+                "卸载后 {name} 应离开 native 池"
+            );
+        }
+        assert!(paths.iter().all(|p| !is_tracked(p)));
+        assert!(
+            e2m2e_spice::spice_ffi::et2utc(0.0, 3).is_err(),
+            "卸载后闰秒查询应报缺内核"
+        );
+
+        // 复原：内核池是进程级状态，本用例清空后重装，避免影响同二进制的其他用例。
+        for path in &paths {
+            e2m2e_spice::furnish_kernel(path).expect("复原内核");
+            track_loaded(path);
+        }
+    }
+
+    /// 内核在对应 native 池中的登记状态（按文件类型分派）。
+    fn kernel_pool_loaded(name: &str, path: &std::path::Path) -> bool {
+        if name.ends_with(".tls") {
+            e2m2e_spice::native_time::is_loaded(path)
+        } else if name.ends_with(".tf") {
+            e2m2e_spice::native_frame::is_loaded(path)
+        } else {
+            e2m2e_spice::native_spk::is_loaded(path)
+        }
+    }
+
+    /// 清单锁中毒后，登记与卸载仍必须照常工作。
+    #[test]
+    fn tracking_survives_poisoned_lock() {
+        let _g = lock();
+        // 造中毒：持锁线程 panic。屏蔽 panic 输出，只保留断言失败信息。
+        let hook = std::panic::take_hook();
+        std::panic::set_hook(Box::new(|_| {}));
+        let poisoned = std::thread::spawn(|| {
+            let _guard = super::LOADED_KERNELS.lock().expect("首次加锁");
+            panic!("注入中毒");
+        })
+        .join();
+        std::panic::set_hook(hook);
+        assert!(poisoned.is_err(), "前置：清单锁已中毒");
+
+        track_loaded("__probe__");
+        assert!(is_tracked("__probe__"), "中毒后登记仍应生效");
+        assert!(
+            unload_impl("__probe__", |_| Err("注入失败".to_string())).is_err(),
+            "中毒后卸载失败仍应上抛"
+        );
+        assert!(is_tracked("__probe__"), "失败后仍应保留登记");
+        unload_impl("__probe__", |_| Ok(())).expect("中毒后卸载仍应成功");
+        assert!(!is_tracked("__probe__"));
+    }
 }

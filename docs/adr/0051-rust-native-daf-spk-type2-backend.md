@@ -69,3 +69,7 @@ Rust 侧星历几何查询目前全部跨 CSPICE FFI：`spice_ffi::spkezr` 直�
 1. **引入 anise 作实现**。否：新增依赖违反 Phase A 约束，anise 仅作 oracle。
 2. **各自归算 SSB 再相减**。否：浮点求和顺序与 `spkgeo` 不同，逐位一致不成立。
 3. **Phase A 顺带删 cspice 与 `EphemCache`**。否：pxform/sxform/et2utc 仍需 CSPICE，缓存去留属 #639 第 9.2 节后续评估，本决策只替换星历求值路径。
+
+## 修订
+
+- 2026-11（#897）：`FFI_CALLS` 计数与其两个 Python 导出删除（详见 ADR 0056 修订）。本节“`FFI_CALLS` 不再计入 spkezr 路径”的结论不变：查询路径零 FFI，不再有运行期计数。

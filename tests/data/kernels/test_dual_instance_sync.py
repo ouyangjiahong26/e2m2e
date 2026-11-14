@@ -21,20 +21,12 @@ import numpy as np
 import pytest
 import spiceypy
 
-from e2m2e.integrators import reset_ephem_ffi_call_count, spice_spkezr
+from e2m2e.integrators import spice_spkezr
 
 pytestmark = [
     pytest.mark.data,
     pytest.mark.spice,
 ]
-
-
-@pytest.fixture(autouse=True)
-def _reset_ffi_count():
-    """每个测试前后清零 Rust FFI 调用计数，避免污染其他“零 cspice”测试。"""
-    reset_ephem_ffi_call_count()
-    yield
-    reset_ephem_ffi_call_count()
 
 
 def test_spkezr_dual_consistency_by_id(spice_manager):

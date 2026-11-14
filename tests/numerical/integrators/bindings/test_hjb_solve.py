@@ -185,7 +185,7 @@ class TestParameterValidation:
 class TestEphemerisPlanar:
     """ephemeris_planar 动力学（平面全星历）。
 
-    参数校验与入口契约不依赖内核；求解正确性（粗细模型回归、零 cspice）
+    参数校验与入口契约不依赖内核；求解正确性（粗细模型回归、缓存取数）
     需要 SPICE 内核与星历缓存，标 ``spice`` 在内核缺失时跳过。
     """
 
@@ -271,7 +271,7 @@ class TestEphemerisPlanar:
 
 @pytest.mark.spice
 class TestEphemerisPlanarSolve:
-    """ephemeris_planar 求解：零 cspice 与粗细模型回归对照。"""
+    """ephemeris_planar 求解：缓存取数与粗细模型回归对照。"""
 
     MU_EARTH = 398600.435436
     MU_MOON = 4902.800066
@@ -287,8 +287,8 @@ class TestEphemerisPlanarSolve:
         omega = float(np.linalg.norm(np.cross(r, v))) / length**2
         return et0, length, omega
 
-    def _solve_ephemeris(self, spice, tf_nondim=0.5, n=6):
-        et0, length, omega = self._moon_scale(spice)
+    def _solve_ephemeris(self, spice, tf_nondim=0.5, n=6, scale=None):
+        et0, length, omega = scale if scale is not None else self._moon_scale(spice)
         tf_s = tf_nondim / omega
         # 与 CR3BP 基准同物理量级：a_nd = T/(1000·m0)（km/s²）↔ 无量纲 0.5。
         thrust = 0.5 * omega**2 * 1000.0 * 1000.0
@@ -311,7 +311,6 @@ class TestEphemerisPlanarSolve:
         # （球在混合量纲坐标下不自洽，半径 0.2 会吞掉整条速度轴）。
         axes_nondim = [a / s for a, s in zip(axes, [1.0, 1.0, omega, omega], strict=True)]
         terminal = _terminal_ball(axes_nondim, np.array([1.0, 0.0, 0.0, 0.0]), 0.2)
-        ffi_before = integrators.ephem_ffi_call_count()
         raw = integrators.solve_hjb_py(
             terminal,
             minimum,
@@ -324,8 +323,7 @@ class TestEphemerisPlanarSolve:
             0.5,
             tf_s / 100,
         )
-        ffi_after = integrators.ephem_ffi_call_count()
-        return raw, shape, axes, (ffi_before, ffi_after), omega
+        return raw, shape, axes, omega
 
     def _solve_cr3bp_baseline(self, tf_nondim=0.5, n=6):
         minimum = [0.5, -0.5, -1.0, -1.0]
@@ -345,27 +343,38 @@ class TestEphemerisPlanarSolve:
             tf_nondim / 100,
         ), shape
 
-    def test_zero_cspice_and_cr3bp_regression(self, spice_kernel_path):
+    def test_cache_backed_ephemeris_and_cr3bp_regression(self, spice_kernel_path):
         from e2m2e.data.kernels.manager import SPICEManager
-        from e2m2e.integrators import disable_ephem_cache, enable_ephem_cache
+        from e2m2e.integrators import (
+            disable_ephem_cache,
+            enable_ephem_cache,
+            spice_furnsh,
+            spice_unload,
+        )
 
         spice = SPICEManager()
         spice.load_kernel(spice_kernel_path)
         try:
-            et0, _, omega = self._moon_scale(spice)
+            scale = self._moon_scale(spice)
+            et0, _, omega = scale
             tf_s = 0.5 / omega
             enable_ephem_cache(
                 [("MOON", "EARTH"), ("SUN", "EARTH")], [], et0, et0 + tf_s + 1.0, 3600.0
             )
             try:
-                raw, shape, _, ffi, _ = self._solve_ephemeris(spice)
+                # 预采样完成后从 Rust 内核池卸掉星历内核：求解若在热循环里直接查
+                # 星历会失败，能算完就说明 MOON/SUN 位置取自缓存（#897）。
+                spice_unload(spice_kernel_path)
+                try:
+                    raw, shape, _, _ = self._solve_ephemeris(spice, scale=scale)
+                finally:
+                    # 只在卸载成功后配对补登记：卸载本身报错时内核没离开 cspice 池，
+                    # 再 furnsh 一次会多挂一条实例记录。
+                    spice_furnsh(spice_kernel_path)
             finally:
                 disable_ephem_cache()
         finally:
             spice.unload_kernel(spice_kernel_path)
-
-        # 验收 d：求解全程零 cspice FFI（纯缓存查表）。
-        assert ffi[1] == ffi[0]
 
         values = np.asarray(raw["values"]).reshape((-1, *shape))
         assert np.isfinite(values).all()
