@@ -283,7 +283,9 @@ publish-internal:
       dist/*.whl
 
 # 在线文档（issue #651）：只装文档工具链，不安装 e2m2e 本体，构建机不需要
-# Rust 与 CSPICE。-W 维持零告警门禁。master 上由 pages 构建并发布 Jihulab Pages
+# Rust 与 CSPICE。工具链版本只在 pyproject.toml 的 [dependency-groups].docs
+# 声明，这里按 uv.lock 安装（issue #901）。-W 维持零告警门禁。master 上由 pages
+# 构建并发布 Jihulab Pages
 # https://e2m2e-629edf.pages.jihulab.net，deploy-docs 再把同一份产物部署到内部
 # 文档站 e2m2e.cislunarspace.cn（issue #887），合并请求上由 docs-check 守同一道
 # 门禁（issue #886）。
@@ -293,8 +295,8 @@ publish-internal:
   # 与测试无关，立即启动，不排在 test stage 之后。
   needs: []
   script:
-    - python3 -m venv .venv
-    - .venv/bin/python -m pip install --quiet --disable-pip-version-check sphinx myst-parser sphinx-autoapi shibuya
+    - python3 -m pip install --quiet --disable-pip-version-check uv
+    - uv sync --only-group docs --no-install-project --locked
     - .venv/bin/python -m sphinx -W --keep-going -b html docs public
 
 docs-check:

@@ -124,10 +124,10 @@ fmt:  ## 就地格式化（Rust + Python）
 	$(UV) ruff format .
 	$(UV) ruff check --fix .
 
-# 在线文档站（issue #651）：一次性依赖安装 `uv pip install sphinx myst-parser
-# sphinx-autoapi shibuya`（或 `uv sync --extra docs`，会触发项目 Rust 构建，不装
-# 项目则用前者）。
+# 在线文档站（issue #651）：工具链只在 pyproject.toml 的 [dependency-groups].docs
+# 声明，按 uv.lock 安装（issue #901）。--inexact 保留 make dev 已装好的依赖。
 docs:  ## 构建在线文档站（Sphinx，零告警；产物 docs/_build/html）
+	uv sync --only-group docs --no-install-project --inexact
 	$(UV) python -m sphinx -W --keep-going -b html docs docs/_build/html
 
 # ---------- 内部发行（ADR 0065） ----------
