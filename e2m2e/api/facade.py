@@ -64,7 +64,15 @@ from .serialization import (
     tool_failure_orbit_error,
 )
 
-__all__ = ["Facade", "ToolInfo", "mcp_tools", "tool_inventory"]
+__all__ = [
+    "Facade",
+    "ProgressCallback",
+    "ToolInfo",
+    "mcp_exposed",
+    "mcp_tools",
+    "resolve_tool_method",
+    "tool_inventory",
+]
 
 if TYPE_CHECKING:
     # 仅类型检查用：算法/数据层结果类型（运行时懒加载，见各 Facade 方法内 import）。

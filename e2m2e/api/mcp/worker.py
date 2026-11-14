@@ -1,7 +1,8 @@
 """长任务工具 worker 子进程（#588 / #576 Phase 2，子进程隔离架构）。
 
 ``python -m e2m2e.api.mcp.worker`` 一次性执行一个工具调用，供传输层把
-分钟级长计算（转移搜索、族生成）隔离到可 kill 的子进程：
+``@mcp_exposed(long_running=True)`` 标记的分钟级长计算隔离到可 kill 的
+子进程，清单以执行核心的 ``LONG_RUNNING_TOOLS`` 为准，本模块不列举：
 
 - stdin 读一行 JSON 请求 ``{"tool": name, "arguments": {...}, "config":
   {...}, "binary_dtype": "f32"|"f64"}``——config 缺省时从环境变量重建
@@ -17,8 +18,9 @@
 
 取消 = 父进程 kill 本进程：Rust 族生成在 GIL 释放下整段运行，协作式
 检查点失效，Python 工作线程不可杀——进程 kill 是唯一可靠打断手段。
-数据安全：catalog 落盘是工具方法末尾的一次性原子写（tmp + os.replace），
-kill 只丢当前任务，不损坏已入库记录。
+数据安全：记录写入是原子写（tmp + os.replace），逐点入库的工具（如
+``catalog_sweep``）在循环内逐点落盘，kill 只丢当前任务与当前点，不
+损坏已入库记录。
 
 不 import mcp SDK：worker 只依赖执行核心与 Facade/Config（与 sidecar
 同款约束，缺 ``[mcp]`` extra 也能跑）。
@@ -33,7 +35,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-__all__ = ["run_request", "main"]
+__all__ = ["run_request", "restore_config", "main"]
 
 # 进度行最小发送间隔（秒）：与 server._PROGRESS_MIN_INTERVAL_SEC 同值同义
 # ——高粒度回调（WSB 网格搜索可达数千次）节流成管道可消化的节奏；

@@ -1,11 +1,10 @@
 """空间分区接口类：spatiography 五区分类分析（ADR 0043 决策 3）。
 
-
-``Spatiography`` 是接口层的空间分区类：五个分区分析工具（scales /
-classify / boundaries / resonance atlas / dynamical map，ADR 0041）。
-MCP/CLI/sidecar 经单一工具清单到达这些方法；进程内调用方从
-``Facade().spatiography`` 取实例或直接构造（ADR 0043，ADR 0014 决策 2
-的类分家）。
+``Spatiography`` 是接口层的空间分区类，暴露的分区分析工具由方法上的
+``mcp_exposed`` 标记派生（ADR 0041），名字与数量以 ``tool_inventory()``
+为准，本模块不另行列举。MCP/CLI/sidecar 经单一工具清单到达这些方法；
+进程内调用方从 ``Facade().spatiography`` 取实例或直接构造（ADR 0043，
+ADR 0014 决策 2 的类分家）。
 """
 
 from __future__ import annotations

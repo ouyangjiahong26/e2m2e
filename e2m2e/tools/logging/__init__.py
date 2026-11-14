@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import logging
 
-__all__ = ["configure_logging"]
+__all__ = ["configure_logging", "KeyValueFormatter"]
 
 
 class KeyValueFormatter(logging.Formatter):

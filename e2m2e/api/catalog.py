@@ -927,7 +927,7 @@ class Catalog:
             transfer_types=list(TRANSFER_TYPES),
         )
 
-    @mcp_exposed(request_model=CatalogSweepRequest)
+    @mcp_exposed(request_model=CatalogSweepRequest, long_running=True)
     def catalog_sweep(self, **params) -> CatalogSweepResponse:
         """参数空间扫描批量生成并入库（编排复用 ADR 0029 的 Rust 族生成）。
 
