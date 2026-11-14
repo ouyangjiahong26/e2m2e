@@ -15,6 +15,7 @@ from e2m2e.algorithm.coordinate.standard_dynamic_axes import (
     lvlh_basis,
     reference_body_position,
 )
+from e2m2e.data.constants import Datum
 from e2m2e.data.templates.enums import LVLHReference
 
 pytestmark = pytest.mark.data
@@ -270,7 +271,7 @@ class TestDegenerateStates:
 # 参考体（#834）
 # ---------------------------------------------------------------------------
 
-MU_EARTH_MOON = 0.0121505856
+MU_EARTH_MOON = Datum.DE421.mu
 
 
 class TestLVLHReference:

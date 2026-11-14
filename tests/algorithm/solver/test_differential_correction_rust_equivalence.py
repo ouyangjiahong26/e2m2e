@@ -7,6 +7,7 @@ import pytest
 
 from e2m2e.algorithm.family.strategies import halo_fixed_z0, symmetric_2d_fixed_x0
 from e2m2e.algorithm.solver.differential_correction import DifferentialCorrection
+from e2m2e.data.constants import Datum
 from e2m2e.data.types.orbit import Orbit
 from e2m2e.integrators import differential_correction_cr3bp_py
 from e2m2e.status import ConvergenceState
@@ -57,7 +58,7 @@ def test_rust_ffi_rejects_out_of_range_free_variable():
     """Rust FFI 不应静默忽略非法自由变量索引。"""
     with pytest.raises(ValueError, match="free_variable_indices"):
         differential_correction_cr3bp_py(
-            mu=0.0121505856,
+            mu=Datum.DE421.mu,
             initial_state=[0.8, 0.0, 0.0, 0.0, 0.2, 0.0],
             initial_time=0.1,
             constraint_indices=[1],

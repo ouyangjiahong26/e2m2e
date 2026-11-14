@@ -9,9 +9,7 @@ from __future__ import annotations
 import io
 import json
 import os
-import sys
 import threading
-from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -20,7 +18,7 @@ pytestmark = [pytest.mark.interface]
 
 from kernel_helpers import requires_native_symbols  # noqa: E402
 
-from e2m2e.api import execution  # noqa: E402
+from api.conftest import pid_alive  # noqa: E402
 from e2m2e.api.config import Config  # noqa: E402
 from e2m2e.api.facade import Facade, mcp_exposed  # noqa: E402
 from e2m2e.api.frames import decode_frame  # noqa: E402
@@ -392,80 +390,12 @@ def test_spatiography_dynamical_map_requires_binary_dtype(facade):
 
 # ---------------------------------------------------------------------------
 # 长任务 worker 路由与线级取消（#607）
+#
+# 假 worker 与 pid 探测见 tests/api/conftest.py（三个 api 测试共用一套模式）。
 # ---------------------------------------------------------------------------
 
-_SIDECAKE_FAKE_WORKER = """
-import json, os, struct, sys, time
-pidfile = os.environ.get("SIDECAKE_PIDFILE")
-if pidfile:
-    with open(pidfile, "w") as f:
-        f.write(str(os.getpid()))
-mode = os.environ.get("SIDECAKE_MODE", "progress-ok")
-out = sys.stdout.buffer
-def emit(obj):
-    out.write((json.dumps(obj) + "\\n").encode()); out.flush()
-if mode == "quiet":
-    time.sleep(60)
-if mode == "noisy":
-    out.write(b"alpha progress 1/10\\n"); out.flush()
-emit({"type": "progress", "fraction": 0.5, "message": "half"})
-if mode == "sleep":
-    time.sleep(60)
-if mode == "crash":
-    sys.exit(3)
-if mode == "frame":
-    frame = struct.pack("<IBB", 0x324D3245, 0, 1) + struct.pack("<I", 2)
-    frame += struct.pack("<2f", 1.0, 2.0)
-    emit({"type": "result", "envelope": {"status": "ok", "data": {}, "error": None,
-          "meta": {}}, "binary_frames": 1})
-    out.write(frame); out.flush()
-    sys.exit(0)
-emit({"type": "result", "envelope": {"status": "ok", "data": {"mode": mode},
-      "error": None, "meta": {}}})
-"""
 
-
-@pytest.fixture
-def sidecar_worker(monkeypatch, tmp_path):
-    """sidecar 的 worker 命令换成 fake 脚本，可切模式（#607）。"""
-    pidfile = tmp_path / "sidecar-worker.pid"
-
-    def use(mode: str) -> None:
-        monkeypatch.setenv("SIDECAKE_MODE", mode)
-        monkeypatch.setenv("SIDECAKE_PIDFILE", str(pidfile))
-        monkeypatch.setattr(execution, "WORKER_ARGV", [sys.executable, "-c", _SIDECAKE_FAKE_WORKER])
-
-    use("progress-ok")
-    return SimpleNamespace(pidfile=pidfile, use=use)
-
-
-def _pid_alive(pid: int) -> bool:
-    if sys.platform == "win32":
-        import ctypes
-        from ctypes import wintypes
-
-        kernel32 = ctypes.windll.kernel32
-        handle = kernel32.OpenProcess(0x1000, False, pid)
-        if not handle:
-            return False
-        try:
-            code = wintypes.DWORD()
-            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
-                return False
-            return code.value == 259
-        finally:
-            kernel32.CloseHandle(handle)
-    import errno
-    import os
-
-    try:
-        os.kill(pid, 0)
-    except OSError as exc:
-        return exc.errno == errno.EPERM
-    return True
-
-
-def test_long_tool_streams_progress_and_result(sidecar_worker, facade):
+def test_long_tool_streams_progress_and_result(fake_worker, facade):
     """长任务经 worker：真实进度行（fraction）与结果行依次流出。"""
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
@@ -498,9 +428,9 @@ def test_long_tool_streams_progress_and_result(sidecar_worker, facade):
     assert '"status": "ok"' in text
 
 
-def test_cancel_line_kills_worker_and_emits_cancelled(sidecar_worker, facade):
+def test_cancel_line_kills_worker_and_emits_cancelled(fake_worker, facade):
     """取消行 → 子进程被 kill + cancelled 状态行；循环存活可继续服务。"""
-    sidecar_worker.use("sleep")
+    fake_worker.use("sleep")
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
     worker = threading.Thread(
@@ -517,9 +447,9 @@ def test_cancel_line_kills_worker_and_emits_cancelled(sidecar_worker, facade):
     import time as _time
 
     deadline = _time.monotonic() + 15
-    while _time.monotonic() < deadline and not sidecar_worker.pidfile.exists():
+    while _time.monotonic() < deadline and not fake_worker.pidfile.exists():
         _time.sleep(0.05)
-    pid = int(sidecar_worker.pidfile.read_text(encoding="ascii").strip())
+    pid = int(fake_worker.pidfile.read_text(encoding="ascii").strip())
     os.write(stdin_w, b'{"cancel": "j1"}\n')
     collected = bytearray()
     collector = threading.Thread(
@@ -532,9 +462,9 @@ def test_cancel_line_kills_worker_and_emits_cancelled(sidecar_worker, facade):
         _time.sleep(0.05)
     assert b'"cancelled"' in bytes(collected), "取消后必须回 cancelled 状态行"
     deadline = _time.monotonic() + 15
-    while _time.monotonic() < deadline and _pid_alive(pid):
+    while _time.monotonic() < deadline and pid_alive(pid):
         _time.sleep(0.1)
-    assert not _pid_alive(pid), "取消后 worker 子进程应已被终止"
+    assert not pid_alive(pid), "取消后 worker 子进程应已被终止"
     # 循环存活：后续请求照常处理
     os.write(stdin_w, b'{"tool": "catalog_query", "arguments": {}}\n')
     deadline = _time.monotonic() + 15
@@ -544,7 +474,7 @@ def test_cancel_line_kills_worker_and_emits_cancelled(sidecar_worker, facade):
     assert b'"cancelled"' in bytes(collected)
 
 
-def test_cancel_unknown_job_is_idempotent(sidecar_worker, facade):
+def test_cancel_unknown_job_is_idempotent(fake_worker, facade):
     """对未知 job 的取消：幂等回 cancelled 行，不崩溃。"""
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
@@ -571,9 +501,9 @@ def test_cancel_unknown_job_is_idempotent(sidecar_worker, facade):
     assert line["meta"]["job_id"] == "no-such-job"
 
 
-def test_worker_frames_pass_through(sidecar_worker, facade):
+def test_worker_frames_pass_through(fake_worker, facade):
     """worker 结果行声明的二进制帧原样透传（帧序 = 声明序）。"""
-    sidecar_worker.use("frame")
+    fake_worker.use("frame")
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
     worker = threading.Thread(
@@ -607,9 +537,9 @@ def test_worker_frames_pass_through(sidecar_worker, facade):
     np.testing.assert_allclose(arr, np.array([1.0, 2.0], dtype=np.float32))
 
 
-def test_non_json_worker_line_is_skipped(sidecar_worker, facade):
+def test_non_json_worker_line_is_skipped(fake_worker, facade):
     """worker 标准输出夹带非 JSON 文本行时跳过该行，结果照常转发（#890）。"""
-    sidecar_worker.use("noisy")
+    fake_worker.use("noisy")
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
     worker = threading.Thread(
@@ -641,9 +571,9 @@ def test_non_json_worker_line_is_skipped(sidecar_worker, facade):
     assert "WORKER_CRASHED" not in text, "坏行不是 EOF，不得上报 worker 崩溃"
 
 
-def test_stdin_eof_reaps_inflight_worker(sidecar_worker, facade):
+def test_stdin_eof_reaps_inflight_worker(fake_worker, facade):
     """标准输入结束后 run_loop 终止并等待在飞 worker，不遗留进程（#890）。"""
-    sidecar_worker.use("sleep")
+    fake_worker.use("sleep")
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
     worker = threading.Thread(
@@ -660,19 +590,19 @@ def test_stdin_eof_reaps_inflight_worker(sidecar_worker, facade):
     import time as _time
 
     deadline = _time.monotonic() + 15
-    while _time.monotonic() < deadline and not sidecar_worker.pidfile.exists():
+    while _time.monotonic() < deadline and not fake_worker.pidfile.exists():
         _time.sleep(0.05)
-    pid = int(sidecar_worker.pidfile.read_text(encoding="ascii").strip())
+    pid = int(fake_worker.pidfile.read_text(encoding="ascii").strip())
     os.close(stdin_w)
     worker.join(timeout=15)
     assert not worker.is_alive(), "标准输入结束后 run_loop 必须返回"
     deadline = _time.monotonic() + 15
-    while _time.monotonic() < deadline and _pid_alive(pid):
+    while _time.monotonic() < deadline and pid_alive(pid):
         _time.sleep(0.1)
-    assert not _pid_alive(pid), "标准输入结束后在飞 worker 应被终止"
+    assert not pid_alive(pid), "标准输入结束后在飞 worker 应被终止"
 
 
-def test_completed_job_released_from_registry(sidecar_worker, facade, monkeypatch):
+def test_completed_job_released_from_registry(fake_worker, facade, monkeypatch):
     """任务正常完成后登记表不持有 _Job，常驻 sidecar 不随任务数泄漏（#890）。"""
     import gc
     import time as _time
@@ -725,9 +655,9 @@ def test_completed_job_released_from_registry(sidecar_worker, facade, monkeypatc
     assert released, "正常完成的任务仍留在登记表里"
 
 
-def test_worker_crash_still_reports_error(sidecar_worker, facade):
+def test_worker_crash_still_reports_error(fake_worker, facade):
     """worker 异常退出（EOF 且无结果行）仍译为 WORKER_CRASHED（#890 回归）。"""
-    sidecar_worker.use("crash")
+    fake_worker.use("crash")
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
     worker = threading.Thread(
@@ -762,9 +692,9 @@ def test_worker_crash_still_reports_error(sidecar_worker, facade):
     assert "exit=3" in env[0]["error"]["message"]
 
 
-def test_stdin_eof_reaps_job_without_id(sidecar_worker, facade):
+def test_stdin_eof_reaps_job_without_id(fake_worker, facade):
     """无 job_id 的长任务不在取消索引里，标准输入结束仍须回收（#890）。"""
-    sidecar_worker.use("sleep")
+    fake_worker.use("sleep")
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
     worker = threading.Thread(
@@ -781,21 +711,21 @@ def test_stdin_eof_reaps_job_without_id(sidecar_worker, facade):
     import time as _time
 
     deadline = _time.monotonic() + 15
-    while _time.monotonic() < deadline and not sidecar_worker.pidfile.exists():
+    while _time.monotonic() < deadline and not fake_worker.pidfile.exists():
         _time.sleep(0.05)
-    pid = int(sidecar_worker.pidfile.read_text(encoding="ascii").strip())
+    pid = int(fake_worker.pidfile.read_text(encoding="ascii").strip())
     os.close(stdin_w)
     worker.join(timeout=15)
     assert not worker.is_alive(), "标准输入结束后 run_loop 必须返回"
     deadline = _time.monotonic() + 15
-    while _time.monotonic() < deadline and _pid_alive(pid):
+    while _time.monotonic() < deadline and pid_alive(pid):
         _time.sleep(0.1)
-    assert not _pid_alive(pid), "无 job_id 的在飞 worker 同样应被终止"
+    assert not pid_alive(pid), "无 job_id 的在飞 worker 同样应被终止"
 
 
-def test_stdin_eof_reaps_overwritten_jobs(sidecar_worker, facade, monkeypatch, tmp_path):
+def test_stdin_eof_reaps_overwritten_jobs(fake_worker, facade, monkeypatch, tmp_path):
     """同名 job_id 在飞覆盖后，两个 worker 都要随标准输入结束被终止（#890）。"""
-    sidecar_worker.use("sleep")
+    fake_worker.use("sleep")
     second_pidfile = tmp_path / "second-worker.pid"
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
@@ -813,10 +743,10 @@ def test_stdin_eof_reaps_overwritten_jobs(sidecar_worker, facade, monkeypatch, t
     import time as _time
 
     deadline = _time.monotonic() + 15
-    while _time.monotonic() < deadline and not sidecar_worker.pidfile.exists():
+    while _time.monotonic() < deadline and not fake_worker.pidfile.exists():
         _time.sleep(0.05)
-    first_pid = int(sidecar_worker.pidfile.read_text(encoding="ascii").strip())
-    monkeypatch.setenv("SIDECAKE_PIDFILE", str(second_pidfile))
+    first_pid = int(fake_worker.pidfile.read_text(encoding="ascii").strip())
+    monkeypatch.setenv("FAKE_WORKER_PIDFILE", str(second_pidfile))
     os.write(stdin_w, request)
     deadline = _time.monotonic() + 15
     while _time.monotonic() < deadline and not second_pidfile.exists():
@@ -826,15 +756,15 @@ def test_stdin_eof_reaps_overwritten_jobs(sidecar_worker, facade, monkeypatch, t
     worker.join(timeout=15)
     assert not worker.is_alive(), "标准输入结束后 run_loop 必须返回"
     deadline = _time.monotonic() + 15
-    while _time.monotonic() < deadline and (_pid_alive(first_pid) or _pid_alive(second_pid)):
+    while _time.monotonic() < deadline and (pid_alive(first_pid) or pid_alive(second_pid)):
         _time.sleep(0.1)
-    assert not _pid_alive(first_pid), "被同名覆盖的在飞 worker 应被终止"
-    assert not _pid_alive(second_pid), "登记表里的在飞 worker 应被终止"
+    assert not pid_alive(first_pid), "被同名覆盖的在飞 worker 应被终止"
+    assert not pid_alive(second_pid), "登记表里的在飞 worker 应被终止"
 
 
-def test_stdout_failure_still_reaps_inflight_worker(sidecar_worker, facade):
+def test_stdout_failure_still_reaps_inflight_worker(fake_worker, facade):
     """输出通道断开时 run_loop 异常退出，收尾仍须回收在飞 worker（#890）。"""
-    sidecar_worker.use("quiet")
+    fake_worker.use("quiet")
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
     errors: list[BaseException] = []
@@ -855,9 +785,9 @@ def test_stdout_failure_still_reaps_inflight_worker(sidecar_worker, facade):
     import time as _time
 
     deadline = _time.monotonic() + 15
-    while _time.monotonic() < deadline and not sidecar_worker.pidfile.exists():
+    while _time.monotonic() < deadline and not fake_worker.pidfile.exists():
         _time.sleep(0.05)
-    pid = int(sidecar_worker.pidfile.read_text(encoding="ascii").strip())
+    pid = int(fake_worker.pidfile.read_text(encoding="ascii").strip())
     os.close(stdout_r)
     os.write(stdin_w, b"not json\n")
     worker.join(timeout=15)
@@ -865,6 +795,6 @@ def test_stdout_failure_still_reaps_inflight_worker(sidecar_worker, facade):
     assert not worker.is_alive(), "输出通道断开后 run_loop 应退出"
     assert errors and isinstance(errors[0], OSError), "输出通道断开的异常应向外传播"
     deadline = _time.monotonic() + 15
-    while _time.monotonic() < deadline and _pid_alive(pid):
+    while _time.monotonic() < deadline and pid_alive(pid):
         _time.sleep(0.1)
-    assert not _pid_alive(pid), "异常退出时在飞 worker 同样应被终止"
+    assert not pid_alive(pid), "异常退出时在飞 worker 同样应被终止"

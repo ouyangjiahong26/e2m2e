@@ -15,9 +15,7 @@ LONG_RUNNING_TOOLS（e2m2e.api.execution，#601）——测试用便宜工具直
 from __future__ import annotations
 
 import json
-import sys
 import time
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -31,6 +29,7 @@ pytestmark = [
 
 pytest.importorskip("mcp")  # [mcp] extra 未装时整文件跳过（协议层依赖）
 
+from api.conftest import pid_alive  # noqa: E402
 from e2m2e.api import execution  # noqa: E402
 from e2m2e.api.config import Config  # noqa: E402
 from e2m2e.api.facade import Facade  # noqa: E402
@@ -69,68 +68,7 @@ class _Ctx:
         self.session = session
 
 
-# fake worker：pidfile 报到 → 进度行 → 按 FAKE_WORKER_MODE 收场。
-# ok：结果行后退出；sleep：睡 60s（模拟跑偏的长计算）；crash：exit(3)。
-_FAKE_WORKER_SCRIPT = """
-import json, os, sys, time
-pidfile = os.environ.get("FAKE_WORKER_PIDFILE")
-if pidfile:
-    with open(pidfile, "w") as f:
-        f.write(str(os.getpid()))
-mode = os.environ.get("FAKE_WORKER_MODE", "ok")
-def emit(obj):
-    sys.stdout.write(json.dumps(obj) + "\\n")
-    sys.stdout.flush()
-emit({"type": "progress", "fraction": 0.5, "message": "half"})
-if mode == "crash":
-    sys.exit(3)
-if mode == "sleep":
-    time.sleep(60)
-emit({"type": "result", "envelope": {"status": "ok", "data": {"mode": mode},
-        "error": None, "meta": {}}})
-"""
-
-
-@pytest.fixture
-def fake_worker(monkeypatch, tmp_path):
-    """把 worker 命令换成 ``python -c`` fake 脚本，可切模式。"""
-    pidfile = tmp_path / "fake-worker.pid"
-
-    def use(mode: str) -> None:
-        monkeypatch.setenv("FAKE_WORKER_MODE", mode)
-        monkeypatch.setenv("FAKE_WORKER_PIDFILE", str(pidfile))
-        monkeypatch.setattr(execution, "WORKER_ARGV", [sys.executable, "-c", _FAKE_WORKER_SCRIPT])
-
-    use("ok")
-    return SimpleNamespace(pidfile=pidfile, use=use)
-
-
-def _pid_alive(pid: int) -> bool:
-    """探测进程是否仍在运行（跨平台，不发送信号）。"""
-    if sys.platform == "win32":
-        import ctypes
-        from ctypes import wintypes
-
-        kernel32 = ctypes.windll.kernel32
-        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
-        if not handle:
-            return False
-        try:
-            code = wintypes.DWORD()
-            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
-                return False
-            return code.value == 259  # STILL_ACTIVE
-        finally:
-            kernel32.CloseHandle(handle)
-    import errno
-
-    try:
-        import os
-
-        os.kill(pid, 0)
-    except OSError as exc:
-        return exc.errno == errno.EPERM
-    return True
+# fake worker：见 tests/api/conftest.py 的 fake_worker 夹具（按模式参数化）。
 
 
 def _pid_from_file(path) -> int:
@@ -254,9 +192,9 @@ def test_cancellation_kills_worker(fake_worker, facade):
     assert elapsed < 20, f"取消后须快速收尾（实测 {elapsed:.1f}s）——kill 未生效？"
     pid = _pid_from_file(fake_worker.pidfile)
     deadline = time.monotonic() + 15
-    while time.monotonic() < deadline and _pid_alive(pid):
+    while time.monotonic() < deadline and pid_alive(pid):
         time.sleep(0.1)
-    assert not _pid_alive(pid), "worker 子进程应已被终止"
+    assert not pid_alive(pid), "worker 子进程应已被终止"
 
 
 def test_dispatch_failure_reaps_worker(fake_worker, facade, monkeypatch):
@@ -276,9 +214,9 @@ def test_dispatch_failure_reaps_worker(fake_worker, facade, monkeypatch):
         anyio.run(mcp_server.run_tool_in_worker, facade, "transfer_design", {}, _Ctx())
     pid = _pid_from_file(fake_worker.pidfile)
     deadline = time.monotonic() + 15
-    while time.monotonic() < deadline and _pid_alive(pid):
+    while time.monotonic() < deadline and pid_alive(pid):
         time.sleep(0.1)
-    assert not _pid_alive(pid), "下发请求失败后 worker 子进程应被回收"
+    assert not pid_alive(pid), "下发请求失败后 worker 子进程应被回收"
 
 
 def test_worker_crash_yields_error_envelope(fake_worker, facade):
@@ -404,7 +342,7 @@ async def _wait_pid_dead(pid: int, timeout: float = 20.0) -> None:
 
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if not _pid_alive(pid):
+        if not pid_alive(pid):
             return
         await anyio.sleep(0.1)
     raise AssertionError(f"worker pid={pid} 未被终止")

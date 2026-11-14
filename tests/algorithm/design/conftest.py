@@ -1,12 +1,9 @@
 """tests/orbit_design 共享 fixture。
 
-地月 CR3BP 系统/动力学的 session 级缓存，供初猜及后续阶段（correction/
-continuation/multiple_shooting/ephemeris）测试复用。
-
-注意：本目录的 ``earth_moon_system``/``earth_moon_dynamics`` 覆盖
-``tests/conftest.py`` 的函数级同名 fixture：orbit_design 测试统一采用
-更精确的地月质量比 μ=0.01215058560962404 与默认特征尺度（地月距
-384405 km、周期 27.32 d），与 lissajous/axial 初猜的既有取值一致。
+地月 CR3BP 系统/动力学采用 qiao 文献参数（μ=0.01215058560962404）与
+DE421 默认特征尺度，来源见 ``systems.earth_moon_qiao``。
+系统按 session 缓存，对外夹具返回函数级 deepcopy（测试可安全修改），
+与根 conftest 的同名函数级夹具保持同样的可变性约定。
 
 阶段 2 追加代表轨道的 session 缓存（``_corrected_*_cached``，session
 内只修正一次）+ 函数级 deepcopy 包装（``corrected_*``，供单测安全改写）。
@@ -16,10 +13,12 @@ axial_l1 代表轨道已按 ADR 0037 移出默认套件：单次微分修正固�
 """
 
 import copy
+from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from systems import earth_moon_qiao
 
 from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.family.halo_initial_guess import compute_halo_initial_guess
@@ -30,13 +29,15 @@ from e2m2e.algorithm.family.strategies import (
     symmetric_2d_fixed_t,
     symmetric_2d_fixed_x0,
 )
-from e2m2e.algorithm.solver.differential_correction import DifferentialCorrection
+from e2m2e.algorithm.solver.differential_correction import (
+    DifferentialCorrection,
+    DifferentialCorrectionResult,
+)
 from e2m2e.data.templates import SEGMENTED_CORRECTION_ORBIT_TYPES
 from e2m2e.data.types.orbit import Orbit
 from e2m2e.integrators import collinear_center_modes_py
 from tests.algorithm.design import seeds
-
-EARTH_MOON_MU = 0.01215058560962404
+from tests.algorithm.dro_seed import DRO_PERIOD, DRO_VY0, DRO_X0
 
 
 def make_design_request(orbit_type: str, **overrides) -> SimpleNamespace:
@@ -100,15 +101,27 @@ def make_design_request(orbit_type: str, **overrides) -> SimpleNamespace:
 
 
 @pytest.fixture(scope="session")
-def earth_moon_system() -> CR3BPSystem:
-    """标准地月 CR3BP 系统（session 级，只读复用）。"""
-    return CR3BPSystem(mu=EARTH_MOON_MU, primary="Earth", secondary="Moon")._with_default_scales()
+def _earth_moon_system_cached() -> CR3BPSystem:
+    """qiao 口径地月 CR3BP 系统（session 级，只读复用）。"""
+    return earth_moon_qiao()
+
+
+@pytest.fixture
+def earth_moon_system(_earth_moon_system_cached: CR3BPSystem) -> CR3BPSystem:
+    """每个测试拿到 qiao 口径系统的全新 deepcopy（可安全修改）。"""
+    return copy.deepcopy(_earth_moon_system_cached)
 
 
 @pytest.fixture(scope="session")
-def earth_moon_dynamics(earth_moon_system: CR3BPSystem) -> CR3BPDynamics:
-    """标准地月 CR3BP 动力学（session 级，只读复用）。"""
-    return CR3BPDynamics(system=earth_moon_system)
+def _earth_moon_dynamics_cached(_earth_moon_system_cached: CR3BPSystem) -> CR3BPDynamics:
+    """qiao 口径地月 CR3BP 动力学（session 级，只读复用）。"""
+    return CR3BPDynamics(system=_earth_moon_system_cached)
+
+
+@pytest.fixture
+def earth_moon_dynamics(_earth_moon_dynamics_cached: CR3BPDynamics) -> CR3BPDynamics:
+    """每个测试拿到动力学的全新 deepcopy（含自有 system，可安全修改）。"""
+    return copy.deepcopy(_earth_moon_dynamics_cached)
 
 
 # =============================================================================
@@ -148,13 +161,15 @@ def _lyapunov_l1_seed(dynamics: CR3BPDynamics) -> tuple[np.ndarray, float]:
 
 
 @pytest.fixture(scope="session")
-def _corrected_dro_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
+def _corrected_dro_cached(
+    _earth_moon_dynamics_cached: CR3BPDynamics,
+) -> tuple[Orbit, DifferentialCorrectionResult]:
     """DRO 地月：固定 x0，自由 vy0 与半周期（种子为周期轨道真值）。"""
-    dynamics = earth_moon_dynamics
-    state = np.array([seeds.DRO_X0, 0.0, 0.0, 0.0, seeds.DRO_VY0, 0.0])
-    seed = _seed_orbit(dynamics, state, seeds.DRO_PERIOD)
+    dynamics = _earth_moon_dynamics_cached
+    state = np.array([DRO_X0, 0.0, 0.0, 0.0, DRO_VY0, 0.0])
+    seed = _seed_orbit(dynamics, state, DRO_PERIOD)
     corrector = DifferentialCorrection(dynamics)
-    corrector.configure(symmetric_2d_fixed_x0(seeds.DRO_X0))
+    corrector.configure(symmetric_2d_fixed_x0(DRO_X0))
     result = corrector.iterate_correction(seed, verbose=False)
     orbit = result.orbit
     assert orbit is not None, "DRO 修正未收敛"
@@ -162,9 +177,11 @@ def _corrected_dro_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
 
 
 @pytest.fixture(scope="session")
-def _corrected_halo_l1_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
+def _corrected_halo_l1_cached(
+    _earth_moon_dynamics_cached: CR3BPDynamics,
+) -> tuple[Orbit, DifferentialCorrectionResult]:
     """Halo L1 北族：固定 z0，自由 x0/vy0/半周期；Richardson 种子。"""
-    dynamics = earth_moon_dynamics
+    dynamics = _earth_moon_dynamics_cached
     g = compute_halo_initial_guess(
         mu=dynamics.system.mu,
         z_amplitude=seeds.HALO_SEED_Z0,
@@ -182,9 +199,11 @@ def _corrected_halo_l1_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
 
 
 @pytest.fixture(scope="session")
-def _corrected_halo_l2_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
+def _corrected_halo_l2_cached(
+    _earth_moon_dynamics_cached: CR3BPDynamics,
+) -> tuple[Orbit, DifferentialCorrectionResult]:
     """Halo L2 北族：固定 z0，自由 x0/vy0/半周期；Richardson 种子。"""
-    dynamics = earth_moon_dynamics
+    dynamics = _earth_moon_dynamics_cached
     g = compute_halo_initial_guess(
         mu=dynamics.system.mu,
         z_amplitude=seeds.HALO_SEED_Z0,
@@ -202,9 +221,11 @@ def _corrected_halo_l2_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
 
 
 @pytest.fixture(scope="session")
-def _corrected_lyapunov_l1_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
+def _corrected_lyapunov_l1_cached(
+    _earth_moon_dynamics_cached: CR3BPDynamics,
+) -> tuple[Orbit, DifferentialCorrectionResult]:
     """Lyapunov L1 平面族：固定 x0，自由 vy0 与半周期；面内线性模态种子。"""
-    dynamics = earth_moon_dynamics
+    dynamics = _earth_moon_dynamics_cached
     state, period = _lyapunov_l1_seed(dynamics)
     seed = _seed_orbit(dynamics, state, period)
     corrector = DifferentialCorrection(dynamics)
@@ -216,9 +237,11 @@ def _corrected_lyapunov_l1_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
 
 
 @pytest.fixture(scope="session")
-def _corrected_dpo_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
+def _corrected_dpo_cached(
+    _earth_moon_dynamics_cached: CR3BPDynamics,
+) -> tuple[Orbit, DifferentialCorrectionResult]:
     """DPO 地月（顺行）：固定 x0，自由 vy0 与半周期；标准种子。"""
-    dynamics = earth_moon_dynamics
+    dynamics = _earth_moon_dynamics_cached
     state = np.array([seeds.DPO_X0, 0.0, 0.0, 0.0, seeds.DPO_VY0, 0.0])
     seed = _seed_orbit(dynamics, state, seeds.DPO_PERIOD)
     corrector = DifferentialCorrection(dynamics)
@@ -230,13 +253,15 @@ def _corrected_dpo_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
 
 
 @pytest.fixture(scope="session")
-def _corrected_triangular_l4_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
+def _corrected_triangular_l4_cached(
+    _earth_moon_dynamics_cached: CR3BPDynamics,
+) -> tuple[Orbit, DifferentialCorrectionResult]:
     """三角平动点区域周期轨道：SPO L4（短周期族），全周期闭合修正。
 
     三模态 Triangular 初猜是拟周期的（无周期修正 setup）；L4/L5 区域可用
     全周期闭合修正的周期族是 SPO，故以此代表 Triangular L4 的修正行为。
     """
-    dynamics = earth_moon_dynamics
+    dynamics = _earth_moon_dynamics_cached
     state, period = compute_spo_initial_guess(
         dynamics.system, seeds.SPO_SEED_POINT, seeds.SPO_SEED_AMPLITUDE_KM
     )
@@ -250,10 +275,12 @@ def _corrected_triangular_l4_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit
 
 
 @pytest.fixture(scope="session")
-def _corrected_ro_31_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
+def _corrected_ro_31_cached(
+    _earth_moon_dynamics_cached: CR3BPDynamics,
+) -> tuple[Orbit, DifferentialCorrectionResult]:
     """RO 3:1 比值的 w=1 近圆支代表解（固定半周期对称修正的机制样本；
     design_resonant_orbit 的 3:1 锚定 resonant.csv 31 族的 w=2 偏心支）。"""
-    dynamics = earth_moon_dynamics
+    dynamics = _earth_moon_dynamics_cached
     mu = float(dynamics.system.mu)
     a = ((1.0 - mu) * (1.0 / 3.0) ** 2) ** (1.0 / 3.0)
     x0 = a - mu
@@ -271,43 +298,48 @@ def _corrected_ro_31_cached(earth_moon_dynamics: CR3BPDynamics) -> Orbit:
 # ---- 函数级 deepcopy 包装：单测可安全改写，session 缓存不受影响 ----
 
 
+def _copy_correction(
+    cached: tuple[Orbit, DifferentialCorrectionResult],
+) -> tuple[Orbit, DifferentialCorrectionResult]:
+    """复制缓存结果对；``result.orbit`` 与返回的 orbit 指向同一份副本。
+
+    结果对象是 frozen dataclass，除 orbit 外的字段不可变，``replace`` 返回
+    新对象即可，不必再深拷贝整份结果。
+    """
+    orbit = copy.deepcopy(cached[0])
+    return orbit, replace(cached[1], orbit=orbit)
+
+
 @pytest.fixture
 def corrected_dro(_corrected_dro_cached):
-    orbit, result = _corrected_dro_cached
-    return copy.deepcopy(orbit), result
+    return _copy_correction(_corrected_dro_cached)
 
 
 @pytest.fixture
 def corrected_halo_l1(_corrected_halo_l1_cached):
-    orbit, result = _corrected_halo_l1_cached
-    return copy.deepcopy(orbit), result
+    return _copy_correction(_corrected_halo_l1_cached)
 
 
 @pytest.fixture
 def corrected_halo_l2(_corrected_halo_l2_cached):
-    orbit, result = _corrected_halo_l2_cached
-    return copy.deepcopy(orbit), result
+    return _copy_correction(_corrected_halo_l2_cached)
 
 
 @pytest.fixture
 def corrected_lyapunov_l1(_corrected_lyapunov_l1_cached):
-    orbit, result = _corrected_lyapunov_l1_cached
-    return copy.deepcopy(orbit), result
+    return _copy_correction(_corrected_lyapunov_l1_cached)
 
 
 @pytest.fixture
 def corrected_dpo(_corrected_dpo_cached):
-    orbit, result = _corrected_dpo_cached
-    return copy.deepcopy(orbit), result
+    return _copy_correction(_corrected_dpo_cached)
 
 
 @pytest.fixture
 def corrected_triangular_l4(_corrected_triangular_l4_cached):
-    orbit, result = _corrected_triangular_l4_cached
-    return copy.deepcopy(orbit), result
+    return _copy_correction(_corrected_triangular_l4_cached)
 
 
 @pytest.fixture
 def corrected_ro_31(_corrected_ro_31_cached):
-    orbit, result = _corrected_ro_31_cached
-    return copy.deepcopy(orbit), result
+    return _copy_correction(_corrected_ro_31_cached)

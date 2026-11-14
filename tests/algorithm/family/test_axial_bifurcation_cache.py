@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from systems import earth_moon_de421
 
-from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family import axial_initial_guess as mod
 from e2m2e.algorithm.family.axial_initial_guess import (
     clear_axial_bifurcation_cache,
@@ -17,8 +18,6 @@ from e2m2e.algorithm.family.axial_initial_guess import (
 )
 
 pytestmark = pytest.mark.orchestration
-
-_MU = 1.215058560962404e-2
 
 
 @pytest.fixture(autouse=True)
@@ -30,7 +29,7 @@ def _clean_cache():
 
 @pytest.fixture
 def dynamics():
-    return CR3BPDynamics(CR3BPSystem(mu=_MU, primary="Earth", secondary="Moon"))
+    return CR3BPDynamics(earth_moon_de421())
 
 
 @pytest.fixture

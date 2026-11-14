@@ -11,11 +11,12 @@ from e2m2e.algorithm.family.halo_initial_guess import (
     compute_halo_initial_guess,
     halo_third_order_approximation,
 )
+from e2m2e.data.constants import Datum
 
 pytestmark = pytest.mark.orchestration
 
 
-MU = 0.012150585  # Earth-Moon mass ratio
+MU = Datum.DE421.mu  # 地月质量比（DE421 基准）
 
 
 # =============================================================================

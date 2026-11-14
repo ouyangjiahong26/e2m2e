@@ -6,12 +6,13 @@ import pytest
 from e2m2e.algorithm.dynamics import CR3BPSystem
 from e2m2e.algorithm.dynamics.dynamics import CR3BPDynamics
 from e2m2e.algorithm.proximity.relative_dynamics import RelativeDynamics, RelativeState, TargetOrbit
+from e2m2e.data.constants import Datum
 from e2m2e.data.types.orbit import Orbit
 
 pytestmark = pytest.mark.orchestration
 
 
-MU_EARTH_MOON = 0.0121505856  # 地月质量比
+MU_EARTH_MOON = Datum.DE421.mu  # 地月质量比（DE421 基准）
 
 
 @pytest.fixture

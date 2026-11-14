@@ -1,7 +1,8 @@
 """算法测试共享 fixtures。
 
-包含跨文件共享的通用 fixture（reference_et、cr3bp_system、cr3bp_dynamics）
-以及 DRO 种子轨道修正场景的预配置 fixture。
+包含跨文件共享的通用 fixture（reference_et、cr3bp_system、cr3bp_dynamics）、
+DRO 种子轨道修正场景的预配置 fixture，以及会话级缓存的副本约定：昂贵的
+轨道只按会话缓存一次（``_*_cached``），对外夹具返回函数级副本。
 """
 
 from __future__ import annotations
@@ -10,18 +11,14 @@ import copy
 
 import numpy as np
 import pytest
+from systems import earth_moon_de421
 
 from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family.strategies import symmetric_2d_fixed_x0
 from e2m2e.algorithm.solver.continuation import Continuation
 from e2m2e.algorithm.solver.differential_correction import DifferentialCorrection
-from e2m2e.data.constants import Datum
 from e2m2e.data.types.orbit import Orbit
-
-# DRO 种子参数（x0=0.79188556619742 处修正收敛的周期轨道真值）——整个测试套件统一使用该种子。
-DRO_X0 = 0.79188556619742
-DRO_VY0 = 0.536819842572739
-DRO_PERIOD_GUESS = 3.472535773770595
+from tests.algorithm.dro_seed import DRO_PERIOD, DRO_VY0, DRO_X0
 
 
 # =============================================================================
@@ -35,8 +32,8 @@ def reference_et(spice_manager, reference_epoch):
 
 @pytest.fixture
 def cr3bp_system():
-    """地月 CR3BP 系统"""
-    return _make_earth_moon_system()
+    """地月 CR3BP 系统（DE421 口径，新建实例，测试可随意修改）"""
+    return earth_moon_de421()
 
 
 @pytest.fixture
@@ -46,31 +43,44 @@ def cr3bp_dynamics(cr3bp_system):
 
 
 @pytest.fixture(scope="session")
-def dro_seed_state() -> np.ndarray:
-    """DRO 种子状态向量 [x, y, z, vx, vy, vz]，无量纲 CR3BP 单位。"""
+def _dro_seed_state_cached() -> np.ndarray:
+    """DRO 种子状态向量 [x, y, z, vx, vy, vz]，无量纲 CR3BP 单位（只读缓存）。"""
     return np.array([DRO_X0, 0.0, 0.0, 0.0, DRO_VY0, 0.0])
 
 
+@pytest.fixture
+def dro_seed_state(_dro_seed_state_cached) -> np.ndarray:
+    """每个测试都拿到种子状态向量的独立副本。"""
+    return _dro_seed_state_cached.copy()
+
+
 @pytest.fixture(scope="session")
-def dro_seed_orbit(dro_seed_state) -> Orbit:
-    """DRO 种子 Orbit 对象（单点轨道），可直接用于微分修正。"""
-    orbit = Orbit(states=[dro_seed_state], times=[0])
-    orbit.period = DRO_PERIOD_GUESS
+def _dro_seed_orbit_cached() -> Orbit:
+    """DRO 种子 Orbit（单点轨道），可直接用于微分修正（只读缓存）。"""
+    state = np.array([DRO_X0, 0.0, 0.0, 0.0, DRO_VY0, 0.0])
+    orbit = Orbit(states=[state], times=[0])
+    orbit.period = DRO_PERIOD
     return orbit
 
 
+@pytest.fixture
+def dro_seed_orbit(_dro_seed_orbit_cached) -> Orbit:
+    """每个测试都拿到 DRO 种子轨道的全新 deepcopy（可安全修改）。"""
+    return copy.deepcopy(_dro_seed_orbit_cached)
+
+
 @pytest.fixture(scope="session")
-def _corrected_dro_cached(dro_seed_orbit) -> Orbit:
+def _corrected_dro_cached(_dro_seed_orbit_cached) -> Orbit:
     """每会话计算一次修正后的 DRO；种子即周期解，1 次迭代收敛。
 
     在此处（而非经 dro_corrector）构造修正器，使缓存结果不依赖
     function 作用域的 fixture。
     """
-    system = _make_earth_moon_system()
+    system = earth_moon_de421()
     dynamics = CR3BPDynamics(system)
     corrector = DifferentialCorrection(dynamics)
     corrector.configure(symmetric_2d_fixed_x0(DRO_X0))
-    return corrector.iterate_correction(dro_seed_orbit, verbose=False).orbit
+    return corrector.iterate_correction(copy.deepcopy(_dro_seed_orbit_cached), verbose=False).orbit
 
 
 @pytest.fixture
@@ -82,7 +92,7 @@ def corrected_dro(_corrected_dro_cached) -> Orbit:
 @pytest.fixture
 def dro_corrector() -> DifferentialCorrection:
     """按标准 DRO 修正配置的全新 DifferentialCorrection。"""
-    system = _make_earth_moon_system()
+    system = earth_moon_de421()
     dynamics = CR3BPDynamics(system)
     corrector = DifferentialCorrection(dynamics)
     corrector.configure(symmetric_2d_fixed_x0(DRO_X0))
@@ -92,26 +102,13 @@ def dro_corrector() -> DifferentialCorrection:
 @pytest.fixture
 def dro_dynamics() -> CR3BPDynamics:
     """DRO 算法测试用的地月 CR3BP 动力学。"""
-    system = _make_earth_moon_system()
-    return CR3BPDynamics(system)
+    return CR3BPDynamics(earth_moon_de421())
 
 
 @pytest.fixture
 def dro_continuation(dro_corrector) -> Continuation:
     """为 DRO 族生成配置的 Continuation 实例。"""
     return Continuation(corrector=dro_corrector, step=0.001)
-
-
-def _make_earth_moon_system():
-    """构造与现有测试套件一致的地月 CR3BP 系统。
-
-    根 conftest 的 `earth_moon_system` 是 function 作用域的（测试可随意修改）。
-    这里的 session 作用域 fixture 需要一套自有的全新系统；
-    本辅助函数是这一决策的唯一落脚点。
-    """
-    from e2m2e.algorithm.dynamics import CR3BPSystem
-
-    return CR3BPSystem(mu=Datum.DE421.mu, primary="earth", secondary="moon")
 
 
 # =============================================================================

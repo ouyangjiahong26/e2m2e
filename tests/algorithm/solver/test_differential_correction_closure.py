@@ -16,7 +16,7 @@ pytestmark = pytest.mark.orchestration
 
 # 公共 fixtures 从 tests/algorithm/conftest.py 导入：
 #   dro_dynamics, dro_corrector, dro_seed_orbit, corrected_dro
-# 种子 x0=0.79188556619742, vy0=0.536819842572739, period=3.472535773770595 来自 conftest。
+# 种子 x0/vy0/period 来自 tests.algorithm.dro_seed。
 # 注：corrected_dro 每次返回深拷贝，可安全 mutate。
 
 
@@ -41,7 +41,7 @@ class TestDroSeedIntegrity:
     """DRO 种子常量对必须本身是周期轨道（历史曾把 1:1 共振轨道周期张冠李戴为 DRO 周期）。"""
 
     def test_seed_state_closes_after_one_period(self, dro_dynamics, dro_seed_orbit):
-        """种子状态传播 DRO_PERIOD_GUESS 后应闭合到自身。"""
+        """种子状态传播 DRO_PERIOD 后应闭合到自身。"""
         state0 = np.asarray(dro_seed_orbit.states[0], dtype=float)
         result = dro_dynamics.propagate(
             state0,

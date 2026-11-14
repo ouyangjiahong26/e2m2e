@@ -10,14 +10,12 @@ import pytest
 
 from e2m2e.algorithm.manifold import ManifoldKind, ManifoldTube, PoincareSection, SectionCrossings
 from e2m2e.data.types.orbit import Orbit
+from tests.algorithm.dro_seed import DRO_PERIOD, DRO_VY0, DRO_X0
 
 pytestmark = pytest.mark.orchestration
 
 
-# DRO 种子（与 tests/algorithm/conftest.py 一致），用于绕月弧的近拱点检测
-DRO_X0 = 0.79188556619742
-DRO_VY0 = 0.536819842572739
-DRO_PERIOD = 3.472535773770595
+# DRO 种子来自 tests.algorithm.dro_seed（单一来源），用于绕月弧的近拱点检测
 
 
 def _make_tube(states, times, system) -> ManifoldTube:

@@ -8,14 +8,12 @@ match_inventory）。长任务走 worker 子进程（复用 #588 fake worker 模
 from __future__ import annotations
 
 import json
-import sys
-from types import SimpleNamespace
 
 import pytest
 
 pytestmark = pytest.mark.interface
 
-from e2m2e.api import execution  # noqa: E402
+from api.conftest import pid_alive  # noqa: E402
 from e2m2e.api.cli import main as cli_main  # noqa: E402
 from e2m2e.api.cli.main import main, tool_subcommands  # noqa: E402
 from e2m2e.api.config import Config  # noqa: E402
@@ -158,67 +156,8 @@ def test_unknown_command_exits_2():
 
 
 # ---------------------------------------------------------------------------
-# 长任务：worker 子进程路由（fake worker 模式，同 test_mcp_worker 先例）
+# 长任务：worker 子进程路由（fake worker 与 pid 探测见 tests/api/conftest.py）
 # ---------------------------------------------------------------------------
-
-_FAKE_WORKER_SCRIPT = """
-import json, os, sys, time
-pidfile = os.environ.get("FAKE_WORKER_PIDFILE")
-if pidfile:
-    with open(pidfile, "w") as f:
-        f.write(str(os.getpid()))
-mode = os.environ.get("FAKE_WORKER_MODE", "ok")
-def emit(obj):
-    sys.stdout.write(json.dumps(obj) + "\\n")
-    sys.stdout.flush()
-emit({"type": "progress", "fraction": 0.5, "message": "half"})
-if mode == "crash":
-    sys.exit(3)
-if mode == "sleep":
-    time.sleep(60)
-emit({"type": "result", "envelope": {"status": "ok", "data": {"mode": mode},
-        "error": None, "meta": {}}})
-"""
-
-
-@pytest.fixture
-def fake_worker(monkeypatch, tmp_path):
-    """把 CLI 的 worker 命令换成 fake 脚本，可切模式（先例：test_mcp_worker）。"""
-    pidfile = tmp_path / "fake-worker.pid"
-
-    def use(mode: str) -> None:
-        monkeypatch.setenv("FAKE_WORKER_MODE", mode)
-        monkeypatch.setenv("FAKE_WORKER_PIDFILE", str(pidfile))
-        monkeypatch.setattr(execution, "WORKER_ARGV", [sys.executable, "-c", _FAKE_WORKER_SCRIPT])
-
-    use("ok")
-    return SimpleNamespace(pidfile=pidfile, use=use)
-
-
-def _pid_alive(pid: int) -> bool:
-    if sys.platform == "win32":
-        import ctypes
-        from ctypes import wintypes
-
-        kernel32 = ctypes.windll.kernel32
-        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
-        if not handle:
-            return False
-        try:
-            code = wintypes.DWORD()
-            if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
-                return False
-            return code.value == 259  # STILL_ACTIVE
-        finally:
-            kernel32.CloseHandle(handle)
-    import errno
-    import os
-
-    try:
-        os.kill(pid, 0)
-    except OSError as exc:
-        return exc.errno == errno.EPERM
-    return True
 
 
 def test_long_tool_routes_via_worker(fake_worker, facade, capsys):
@@ -320,6 +259,6 @@ def test_interrupt_kills_worker(fake_worker, facade, tmp_path):
     import time
 
     deadline = time.monotonic() + 15
-    while time.monotonic() < deadline and _pid_alive(pid):
+    while time.monotonic() < deadline and pid_alive(pid):
         time.sleep(0.1)
-    assert not _pid_alive(pid), "KeyboardInterrupt 后 worker 子进程应已被终止"
+    assert not pid_alive(pid), "KeyboardInterrupt 后 worker 子进程应已被终止"

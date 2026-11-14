@@ -13,13 +13,14 @@ import numpy as np
 import numpy.typing as npt
 import pytest
 
+from e2m2e.data.constants import Datum
 from e2m2e.integrators import RkMethod, RustEomKernel, solve_ivp_events
 
 pytestmark = pytest.mark.integrator
 
-# 参照实现与内核标识喂同一组参数——本文件验证的是两条路线的数值一致性，
-# 参数本身只需物理上合理，不绑定仓库系统常量。
-MU = 0.01215058560962404
+# 参照实现与内核标识喂同一组参数，本文件验证两条路线的数值一致性。
+# μ 取仓库默认的地月基准，其余参数只需物理上合理。
+MU = Datum.DE421.mu
 MU_SUN = 328900.5614
 SUN_DISTANCE = 389.1709
 SUN_ANGULAR_RATE = -0.9251959665512

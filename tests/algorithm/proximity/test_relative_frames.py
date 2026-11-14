@@ -6,13 +6,14 @@ import pytest
 from e2m2e.algorithm.dynamics import CR3BPSystem
 from e2m2e.algorithm.dynamics.dynamics import CR3BPDynamics
 from e2m2e.algorithm.proximity.relative_dynamics import RelativeDynamics, TargetOrbit
+from e2m2e.data.constants import Datum
 from e2m2e.data.templates.enums import LVLHReference
 from e2m2e.data.types.orbit import Orbit
 
 pytestmark = pytest.mark.orchestration
 
 
-MU_EARTH_MOON = 0.0121505856
+MU_EARTH_MOON = Datum.DE421.mu
 NEAR_EARTH_RADIUS_KM = 7000.0
 
 

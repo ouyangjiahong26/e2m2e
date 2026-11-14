@@ -16,9 +16,9 @@ for _var in (
 
 import pytest  # noqa: E402
 from kernel_helpers import SPICE_KERNEL_DIR  # noqa: E402
+from systems import earth_moon_de421  # noqa: E402
 
-from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem  # noqa: E402
-from e2m2e.data.constants import Datum  # noqa: E402
+from e2m2e.algorithm.dynamics import CR3BPDynamics  # noqa: E402
 
 # 注：基线首用导入已随 ADR 0047 移除（库不维护默认数据库）；基线导入
 # 自身的测试在 tests/data/catalog/test_baseline.py 显式注入合成源。
@@ -28,10 +28,10 @@ from e2m2e.data.constants import Datum  # noqa: E402
 def earth_moon_system():
     """地月 CR3BP 系统（DE421 基准）。
 
-    normal_form / design 切片以 qiao 文献参数（μ=1.215058560962404e-2、
-    地月距 384405 km、周期 27.32 d）局部覆盖本 fixture，见各自 conftest。
+    normal_form / design 切片用 ``systems.earth_moon_qiao`` 的 qiao 口径局部
+    覆盖本 fixture，见各自 conftest。
     """
-    return CR3BPSystem(mu=Datum.DE421.mu, primary="Earth", secondary="Moon")._with_default_scales()
+    return earth_moon_de421()
 
 
 @pytest.fixture

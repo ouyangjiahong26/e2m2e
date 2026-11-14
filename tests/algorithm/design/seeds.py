@@ -9,9 +9,6 @@ continuation/multiple_shooting/ephemeris 等后续阶段测试统一取用，避
 - Horseshoe 等大振幅星历族种子留待阶段 3。
 """
 
-# 地月 CR3BP 标准质量比（与 conftest.earth_moon_system 一致）
-EARTH_MOON_MU = 0.01215058560962404
-
 # --- Halo: compute_halo_initial_guess(mu, z_amplitude, L, halo_class) ---
 # 北族（halo_class=0）/南族（halo_class=1）在 L1/L2 共用 z_amplitude。
 HALO_POINTS = (1, 2)  # L1、L2
@@ -40,11 +37,8 @@ TRIANGULAR: dict[int, dict[str, float]] = {
 
 # --- 阶段 2：修正/延拓标准种子（来源标注于各条）---
 
-# DRO 地月（x0=0.79188556619742 处修正收敛的周期轨道真值，与 tests/algorithm/conftest 一致；
-# 本目录 μ=0.01215058560962404 下仅作初猜，实测 2 次迭代收敛到本 μ 真解）
-DRO_X0 = 0.79188556619742
-DRO_VY0 = 0.536819842572739
-DRO_PERIOD = 3.472535773770595
+# DRO 地月种子见 tests.algorithm.dro_seed（全套件单一来源）；本目录在
+# qiao 口径 μ 下仅作初猜，实测 2 次迭代收敛到本 μ 真解。
 
 # Halo 族种子面外振幅（无量纲，Richardson 三阶近似在小振幅下精度高；
 # 与 data/templates/seed._HALO_SEED_Z0 一致）。北族 halo_class=0。

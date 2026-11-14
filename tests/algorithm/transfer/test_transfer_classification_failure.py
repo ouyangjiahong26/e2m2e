@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
+from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.transfer.transfer_optimization import DROTRONLPOptimizer
 from e2m2e.data.templates import TransferType
 from e2m2e.data.types.orbit import Orbit
@@ -20,21 +20,16 @@ pytestmark = pytest.mark.orchestration
 
 
 @pytest.fixture
-def system():
-    return CR3BPSystem(mu=0.012150585, primary="earth", secondary="moon")
+def dynamics(earth_moon_system):
+    return CR3BPDynamics(system=earth_moon_system)
 
 
 @pytest.fixture
-def dynamics(system):
-    return CR3BPDynamics(system=system)
-
-
-@pytest.fixture
-def dummy_orbit(system):
+def dummy_orbit(earth_moon_system):
     orbit = Orbit(
         states=np.zeros((10, 6)),
         times=np.linspace(0, 10, 10),
-        system=system,
+        system=earth_moon_system,
     )
     orbit.period = 10.0
     return orbit

@@ -1,7 +1,7 @@
 """Transfer 创建与配置契约测试 + DRO→RO 搜索集成（生成轨道，#627）。
 
 轨道来源：DRO 由统一周期轨道真值种子微分修正生成（与
-tests/algorithm/conftest.py 一致）；RO 由 ``design_resonant_orbit`` 按 3:1 共振生成
+tests/algorithm/dro_seed.py 一致）；RO 由 ``design_resonant_orbit`` 按 3:1 共振生成
 （替代历史外部数据文件 output/dro|ro/*.json——文件缺失即 skip 的时代
 结束，测试自给自足）。``optimize()`` 全链 NLP 测试维持既有维护决策
 （不进套件，此前因 rtol=1e-12 全链耗时远超套件可容规模移除）：筛选级容差
@@ -13,6 +13,8 @@ linesearch" 不可行，链路收敛研究不进 pytest。松弛速度约束的�
 
 import numpy as np
 import pytest
+
+from tests.algorithm.dro_seed import DRO_PERIOD, DRO_VY0, DRO_X0
 
 pytestmark = pytest.mark.orchestration
 
@@ -80,9 +82,9 @@ def dro_orbit(dynamics):
     from e2m2e.algorithm.solver.differential_correction import DifferentialCorrection
     from e2m2e.data.types.orbit import Orbit
 
-    state = np.array([0.79188556619742, 0.0, 0.0, 0.0, 0.536819842572739, 0.0])
+    state = np.array([DRO_X0, 0.0, 0.0, 0.0, DRO_VY0, 0.0])
     seed = Orbit(states=state.reshape(1, -1), times=np.array([0.0]), system=dynamics.system)
-    seed.period = 3.472535773770595
+    seed.period = DRO_PERIOD
     corrector = DifferentialCorrection(dynamics)
     corrector.configure(symmetric_2d_fixed_x0(state[0]))
     result = corrector.iterate_correction(seed, verbose=False)

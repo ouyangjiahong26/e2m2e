@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from systems import earth_moon_de421
 
 from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.transfer import DROTRONLPOptimizer
@@ -29,7 +30,7 @@ pytestmark = pytest.mark.orchestration
 
 
 def _make_system() -> CR3BPSystem:
-    return CR3BPSystem(mu=0.012150585, primary="earth", secondary="moon")
+    return earth_moon_de421()
 
 
 def _make_dynamics(max_step: float = 1e-300) -> CR3BPDynamics:

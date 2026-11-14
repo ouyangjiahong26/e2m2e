@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from systems import QIAO_MU
 
 from e2m2e.algorithm.normal_form import NormalFormContext
 from e2m2e.algorithm.normal_form.constants import LU_KM, MU, TU_S, VU_KMS
@@ -167,4 +168,4 @@ def test_normalization_constants_used_in_round_trip():
     assert pytest.approx(384747.981) == LU_KM
     assert pytest.approx(375699.843898365) == TU_S
     assert pytest.approx(LU_KM / TU_S) == VU_KMS
-    assert pytest.approx(1.215058560962404e-2) == MU
+    assert pytest.approx(QIAO_MU) == MU
