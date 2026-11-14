@@ -80,7 +80,7 @@ class ControlOrbitRequest(_ApiModel):
         default=None,
         description="无量纲摄动开关：sun_body/planets/earth_nonspherical/"
         "moon_nonspherical/atmosphere/relativity/tide/coupling 为 0=关、1=开；"
-        "solar_radiation 另可为 2=ECOM（未实现）。缺省用控制力模型默认值。",
+        "solar_radiation 另可为 2=ECOM（9 分量 DYB 参数化）。缺省用控制力模型默认值。",
     )
     dyb: list[float] | None = Field(
         default=None,

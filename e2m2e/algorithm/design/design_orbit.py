@@ -146,8 +146,8 @@ __all__ = [
 ]
 
 #: 设计链路的默认摄动开关：光压用炮弹模型（``solar_radiation=1``）、关耦合项。
-#: ECOM 光压与地球非球形×大天体耦合项未实现，显式开启时抛
-#: ``NotImplementedError``；约定同 ``control_orbit._DEFAULT_CTRL_PERTURBATION``。
+#: ECOM 与耦合项均已接入力模型（``solar_radiation=2`` 与 ``coupling=1``），
+#: 约定同 ``control_orbit._DEFAULT_CTRL_PERTURBATION``。
 DEFAULT_DESIGN_PERTURBATION: dict[str, int] = {
     **DEFAULT_PERTURBATION,
     "solar_radiation": 1,
@@ -981,7 +981,6 @@ def design_orbit(
 
     Raises:
         ValueError: 形状参数/任务参数超界。
-        NotImplementedError: 摄动开关含 ECOM 光压或耦合项。
         DesignNotConvergedError: 星历修正未收敛，或修正收敛后长期传播积分失败
             （cause 为 INTEGRATION_FAILED）。
     """
