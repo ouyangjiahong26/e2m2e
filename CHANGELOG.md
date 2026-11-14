@@ -31,6 +31,7 @@
 
 
 ### DOC
+- **文档站骨架重排为指南层六页与参考层入口**：站点 toctree 收为指南层六页、参考层入口与术语表，10 篇教程、8 篇示例页与安装页下架，代码块与段落的去向记在 issue #921 的逐页迁移清单。新增的参考层入口与四个分组页取代 `docs/api/index.rst` 与 `docs/api/algorithm.rst`。发版流程、贡献流程与收录审计改用 `exclude_patterns` 移出站点，文件留在仓库且不再生成页面。旧站内路径 `tutorials/*.html`、`examples/*.html`、`install.html` 失效，按 ADR 0073 决策 7 不设重定向。(ADR 0073, #921)
 - **请求字段描述补齐并加元测试守护**：`tool_inventory(Facade())` 的 20 个请求模型共 231 个字段里有 13 个 description 为空，CLI `--help` 的选项说明与 MCP schema 因此只剩类型与数值范围。现为 `design_orbit` 的 10 个形状、传播与修正参数以及 `catalog_get`、`catalog_delete`、`catalog_tag` 的 `record_id` 补上单位、适用族与取值口径，同时删除控制力模型、轨道保持入口与设计默认常量里 ECOM 与耦合项未实现的过期措辞。新增 `tests/_meta/test_request_field_descriptions.py` 按工具面派生遍历请求模型，断言每条字段描述非空。（#904）
 - **文档站标志补深色模式版本**：新增 `docs/_static/logo-dark.png`，`docs/conf.py` 改用 shibuya 的 `light_logo` 与 `dark_logo` 主题选项，浅色模式沿用原标志，深色模式切换到白色与浅灰笔画的新标志。统一的 `html_logo` 随之删除，`docs/_static` 改为经 `html_static_path` 整体复制，两版标志与图标都落进构建产物。（#888）
 - **文档站内部部署到自有域名并接入统一登录**：master 的文档构建新增 `deploy-docs` 作业，把 `pages` 产物经 rsync 同步到主机 `e2m2e.cislunarspace.cn` 的版本目录并原子切换 `current` 软链，同步失败时线上保持上一版，部署身份是只写文档目录的受限账户，密钥走 file 类型保护变量。站点由 `login.cislunarspace.cn` 统一登录门控，许可证节的 `LICENSE`、`NOTICE` 从登录墙后的仓库链接改为随站点发布的可下载文件。README 的在线文档地址同步指向新域名。（#887）

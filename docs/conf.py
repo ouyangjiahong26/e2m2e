@@ -66,6 +66,11 @@ exclude_patterns = [
     # plans/ 是内部评估留档（如 ADR 0052 的基准证据），不面向用户，避免 toctree 告警
     "plans",
     "plans/*",
+    # 维护者内容（ADR 0073 决策 1）：发版流程、贡献流程与收录审计留在仓库，
+    # 不再生成站点页面。:orphan: 只免去孤立页告警、页面仍会生成，故用排除。
+    "release.rst",
+    "contrib.rst",
+    "api/coverage.rst",
     # reference/mbse/generated 是 make mbse 生成的受管产物（模型图表与追溯矩阵），
     # 供仓库内阅读与漂移门禁比对，不作为站点页面
     "reference/mbse",

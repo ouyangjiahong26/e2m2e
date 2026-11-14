@@ -24,7 +24,7 @@ uv pip install e2m2e
 
 `UV_INDEX_URL` 对同一个 shell 里后续的安装命令都生效。
 
-仓库里没有的依赖（numpy、scipy 等）由该实例转发到公开 PyPI，不需要另配索引。发版流程与平台矩阵见文档站的[内部发行](https://e2m2e.cislunarspace.cn/release.html)页。
+仓库里没有的依赖（numpy、scipy 等）由该实例转发到公开 PyPI，不需要另配索引。发版流程与平台矩阵见仓库内 [docs/release.rst](docs/release.rst)。
 
 从源码开发：
 
@@ -148,7 +148,7 @@ uv pip install "e2m2e[mcp]"
 
 ## 文档
 
-在线文档包含教程、示例、API 参考与算法层参考：<https://e2m2e.cislunarspace.cn>，经 `login.cislunarspace.cn` 统一登录访问，master 每次构建后自动部署。教程走接口层暴露类，示例脚本走 `algorithm` 层细粒度 API。算法层的收录范围与逐项覆盖审计见文档站的“文档覆盖面与收录范围”页。本地构建：
+在线文档分指南层与参考层：<https://e2m2e.cislunarspace.cn>，经 `login.cislunarspace.cn` 统一登录访问，master 每次构建后自动部署。指南层按任务组织，参考层由 autoapi 从源码 docstring 生成。本地构建：
 
 ```bash
 make docs
