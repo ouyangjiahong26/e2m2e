@@ -1,5 +1,5 @@
 # CI（Jihulab / GitLab CI）。作业面与原 GitHub Actions 对齐：
-# lint = cargo fmt/clippy + ruff + 四个结构门禁，typecheck = mypy，
+# lint = cargo fmt/clippy + ruff + 五个结构门禁，typecheck = mypy，
 # rust-test-windows = cargo test --workspace 串行（Windows runner），
 # docs-check / pages = Sphinx 零告警构建，前者在合并请求上守门禁，后者在
 # master 上部署 Jihulab Pages。
