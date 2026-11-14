@@ -306,6 +306,7 @@ pub fn propagate_indirect_py(
     };
     // 在进入积分器前检查回调形状，保留 Python 输入错误的原始类型。
     call_natural(natural, t0, &state0)?;
+    // natural 是 Python 回调，每个 RHS 求值都要持 GIL 调用，这里不能释 GIL。
     let result = propagate_indirect(
         t0,
         tf,
@@ -361,32 +362,37 @@ pub fn propagate_cr3bp_indirect_py(
         max_step,
         max_steps,
     };
-    let result = propagate_indirect(
-        t0,
-        tf,
-        &state0,
-        &lambda0,
-        &control,
-        with_jacobian,
-        |_t, state| {
-            let derivative = e2m2e_forces::cr3bp::cr3bp_eom(mu, state);
-            let matrix = e2m2e_forces::cr3bp::cr3bp_jacobian_6x6(mu, state);
-            let mut ar = [0.0; 9];
-            let mut av = [0.0; 9];
-            for i in 0..3 {
-                for j in 0..3 {
-                    ar[3 * i + j] = matrix[3 + i][j];
-                    av[3 * i + j] = matrix[3 + i][3 + j];
-                }
-            }
-            Ok((
-                derivative[3..6].try_into().expect("three accelerations"),
-                ar,
-                av,
-            ))
-        },
-    )
-    .map_err(pyo3::exceptions::PyRuntimeError::new_err)?;
+    // 自然动力学为 Rust 实现（cr3bp_eom/cr3bp_jacobian_6x6），积分核心不回调
+    // Python，释 GIL 段只回传 Result，错误在闭包外转 PyErr。
+    let result = py
+        .allow_threads(move || {
+            propagate_indirect(
+                t0,
+                tf,
+                &state0,
+                &lambda0,
+                &control,
+                with_jacobian,
+                |_t, state| {
+                    let derivative = e2m2e_forces::cr3bp::cr3bp_eom(mu, state);
+                    let matrix = e2m2e_forces::cr3bp::cr3bp_jacobian_6x6(mu, state);
+                    let mut ar = [0.0; 9];
+                    let mut av = [0.0; 9];
+                    for i in 0..3 {
+                        for j in 0..3 {
+                            ar[3 * i + j] = matrix[3 + i][j];
+                            av[3 * i + j] = matrix[3 + i][3 + j];
+                        }
+                    }
+                    Ok((
+                        derivative[3..6].try_into().expect("three accelerations"),
+                        ar,
+                        av,
+                    ))
+                },
+            )
+        })
+        .map_err(pyo3::exceptions::PyRuntimeError::new_err)?;
     let dict = PyDict::new(py);
     dict.set_item("state", result.state.to_vec())?;
     dict.set_item("costate", result.costate.to_vec())?;

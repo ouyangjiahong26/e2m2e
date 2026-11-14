@@ -2,10 +2,16 @@
 
 use pyo3::prelude::*;
 
-/// 校验展平 states 数组长度是 6 的倍数，否则返回 ValueError。
+/// 校验展平 states 数组非空且长度是 6 的倍数，否则返回 ValueError。
 ///
 /// 5 个 transfer_geometry pyfunction 共用：输入是 n×6 行优先展平。
+/// 空数组同样拒绝，几何核的最近点索引在空输入上没有定义。
 fn require_states6(name: &str, states: &[f64]) -> PyResult<()> {
+    if states.is_empty() {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "{name} 不能为空"
+        )));
+    }
     if !states.len().is_multiple_of(6) {
         return Err(pyo3::exceptions::PyValueError::new_err(format!(
             "{name} 展平长度必须是 6 的倍数，得到 {}",
