@@ -31,7 +31,7 @@ import numpy.typing as npt
 from scipy.integrate import solve_ivp
 from scipy.optimize import Bounds, OptimizeResult, minimize
 
-from ...exceptions import PropagationFailure
+from ...exceptions import PropagationFailure, RustExtensionUnavailableError
 from ...status import ConvergenceState, FailureCause
 from ..results import scipy_slsqp_status
 from .config import TransferArc, TransferSolution
@@ -508,9 +508,11 @@ class MultiImpulseTransfer:
             t_eval = self.term0.time + np.concatenate([[0.0], fracs * self._tof])
             res = self._propagate_arc(state0, t_eval, closure, with_stm=False)
             positions = res["states"][1:, :3]
+        except RustExtensionUnavailableError:
+            raise
         except (RuntimeError, ValueError, PropagationFailure) as e:
             # 预期失败（Lambert 无解 / 打靶未收敛 / 传播失败）：回退线性插值
-            # 初猜并标记；编程错误（如参数形状）不被吞
+            # 初猜并标记。Rust 扩展缺失与 TypeError 这类编程错误不被吞
             logger.warning("双脉冲初猜失败，回退端点线性插值：%s", e)
             r0, rf = self.term0.state[:3], self.term1.state[:3]
             positions = np.array([r0 + f * (rf - r0) for f in fracs])
@@ -571,7 +573,11 @@ class MultiImpulseTransfer:
         """目标函数：总 ΔV = 出发脉冲 + 弧间脉冲 + 到达脉冲。"""
         try:
             legs = self._close_velocities(y, closure)
-        except Exception:  # Lambert 不收敛 / 打靶发散 / 退化几何：罚出搜索域
+        except RustExtensionUnavailableError:
+            raise
+        except (RuntimeError, ValueError, PropagationFailure):
+            # 预期失败（Lambert 不收敛 / 打靶发散 / 退化几何）：罚出搜索域。
+            # Rust 扩展缺失与编程错误不被折成罚值。
             return _CLOSURE_PENALTY
         dv = float(np.linalg.norm(legs[0][0] - self.term0.state[3:]))
         dv += sum(float(np.linalg.norm(legs[k][0] - legs[k - 1][1])) for k in range(1, len(legs)))

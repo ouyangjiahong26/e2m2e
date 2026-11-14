@@ -31,6 +31,7 @@ Public API：
 
 from __future__ import annotations
 
+import copy
 import warnings
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -38,6 +39,8 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import numpy.typing as npt
+
+from e2m2e.exceptions import PropagationFailure, RustExtensionUnavailableError
 
 from .. import normal_form
 from .fft import (
@@ -187,7 +190,7 @@ class DynamicalSubstituteCorrector:
         # 初始 X_Q 拷贝到全部节点
         X_Q = np.tile(seed_arr, (n_nodes, 1))
 
-        rhs, provider = self._build_dynamics()
+        rhs, provider, context = self._build_dynamics()
         spice_available = provider is not None
 
         # ``force_cr3bp=True`` 是调用方显式声明的 CR3BP 模型（不需要 SPICE），
@@ -216,14 +219,16 @@ class DynamicalSubstituteCorrector:
         fft_components, backend = self._frequency_analysis(tlist, Xlist)
 
         # ---- 生成函数 W ----
-        W_poly, Wdot_poly = self._build_W(tlist, Xlist, use_cr3bp=not spice_available)
+        W_poly, Wdot_poly = self._build_W(
+            tlist, Xlist, use_cr3bp=not spice_available, context=context
+        )
 
         # ---- 包装成 Orbit ----
         substitute_orbit = Xlist
 
         return DynamicalSubstituteResult(
-            context=self.context,
-            order=int(self.context.order),
+            context=context,
+            order=int(context.order),
             substitute_orbit=substitute_orbit,
             tlist=tlist,
             Xlist=Xlist,
@@ -259,22 +264,25 @@ class DynamicalSubstituteCorrector:
     ) -> tuple[
         Callable[[float, npt.ArrayLike], npt.ArrayLike],
         Callable[[float], tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] | None,
+        NormalFormContext,
     ]:
-        """构造 rho 坐标 ODE 右端项与（可选）SPICE provider。
+        """构造 rho 坐标 ODE 右端项、（可选）SPICE provider 与生效上下文。
 
         探测性求值一次：SPICE 缺失（如未加载 ``naif*.tls``）会在
         ``str2et`` 抛 :class:`SpiceNOLEAPSECONDS`。默认（``spice_optional
         =False``）直接上抛（ADR 0020 决策 4，不隐式降级）；仅显式
-        ``spice_optional=True`` 时降级到纯 CR3BP。
+        ``spice_optional=True`` 时对星历类失败（见 :func:`_is_ephemeris_failure`）
+        降级到纯 CR3BP，并返回一份 ``force_cr3bp=True`` 的上下文副本供后续
+        步骤使用。调用方持有的 context 不被改写，扩展缺失即上抛。
         ``context.force_cr3bp=True`` 时跳过 SPICE 探测，直接用纯 CR3BP rhs。
         """
         if self.context.force_cr3bp:
-            return _build_dynamics_rhs_circular(self.context), None
+            return _build_dynamics_rhs_circular(self.context), None, self.context
         try:
             rhs, provider = _build_dynamics_rhs_spice(self.context)
             _ = rhs(0.0, np.zeros(6))
         except Exception as exc:
-            if not self.spice_optional:
+            if not self.spice_optional or not _is_ephemeris_failure(exc):
                 raise
             warnings.warn(
                 f"SPICE 求值失败（{type(exc).__name__}: {exc}）；"
@@ -282,8 +290,12 @@ class DynamicalSubstituteCorrector:
                 "该退路仅供烟雾测试，不用于生产数据。",
                 stacklevel=3,
             )
-            return _build_dynamics_rhs_circular(self.context), None
-        return rhs, provider
+            # 降级后的整条约化链按纯 CR3BP 解释。返回副本而不是改写调用方
+            # 持有的 context，后续 rho↔em 变换读这份副本，与降级结果一致。
+            degraded = copy.copy(self.context)
+            degraded.force_cr3bp = True
+            return _build_dynamics_rhs_circular(degraded), None, degraded
+        return rhs, provider, self.context
 
     def _dense_output(
         self,
@@ -371,6 +383,7 @@ class DynamicalSubstituteCorrector:
         Xlist: npt.NDArray[np.floating],
         *,
         use_cr3bp: bool,
+        context: NormalFormContext,
     ) -> tuple[
         dict[tuple[int, ...], npt.NDArray[np.floating]],
         dict[tuple[int, ...], npt.NDArray[np.floating]],
@@ -379,9 +392,9 @@ class DynamicalSubstituteCorrector:
 
         ``use_cr3bp`` 为 True（显式 force_cr3bp 或 SPICE 不可用降级）时
         ``_bdot2a`` 走纯 CR3BP 旋转矩阵，不探 SPICE（SPICE 可用时星历
-        失败抛错，不静默退化为纯 CR3BP）。
+        失败抛错，不静默退化为纯 CR3BP）。``context`` 是本次降级后的生效
+        上下文，可能与调用方持有的对象不同。
         """
-        """由 ``Xlist`` 数值微分得 ``W_poly`` / ``Wdot_poly``。"""
         if tlist.size < 2:
             empty: dict[tuple[int, ...], npt.NDArray[np.floating]] = {}
             return empty, empty
@@ -392,7 +405,7 @@ class DynamicalSubstituteCorrector:
         # 二阶导：qiao 风格高阶 Vandermonde 微分系数（#544）
         Bddot = _second_derivative(Bdot, dt)
 
-        A, Adot = _bdot2a(self.context, B, Bdot, Bddot, tlist, use_cr3bp=use_cr3bp)
+        A, Adot = _bdot2a(context, B, Bdot, Bddot, tlist, use_cr3bp=use_cr3bp)
 
         W_poly: dict[tuple[int, ...], npt.NDArray[np.floating]] = {}
         Wdot_poly: dict[tuple[int, ...], npt.NDArray[np.floating]] = {}
@@ -449,6 +462,25 @@ def _second_derivative(y: npt.NDArray[np.floating], dt: float) -> npt.NDArray[np
         [list_deriv(list_deriv(y[:, j], dt), dt) for j in range(y.shape[1])],
         axis=1,
     )
+
+
+def _is_ephemeris_failure(exc: BaseException) -> bool:
+    """判断异常是否属于星历查询的预期失败。
+
+    SPICE 自身错误（``SpiceyError``）与传播层的确定性失败（``PropagationFailure``、
+    ``RuntimeError``）算预期失败。Rust 扩展缺失不算，必须显式排除，因为
+    ``RustExtensionUnavailableError`` 是 ``RuntimeError`` 的子类。非
+    ``RuntimeError`` 的编程错误同样不算。
+    """
+    if isinstance(exc, RustExtensionUnavailableError):
+        return False
+    if isinstance(exc, (PropagationFailure, RuntimeError)):
+        return True
+    try:
+        from spiceypy.utils.exceptions import SpiceyError
+    except ImportError:  # pragma: no cover - spiceypy 是核心依赖
+        return False
+    return isinstance(exc, SpiceyError)
 
 
 def _bdot2a(
@@ -517,6 +549,8 @@ def _bdot2a(
                 Cpq_seq.append(cpq)
                 dCpq_seq.append(dcpq)
         except Exception as exc:
+            if not _is_ephemeris_failure(exc):
+                raise
             # SPICE 可用但星历参数解析失败：不静默退化为纯 CR3BP 旋转矩阵，
             # 退化会用错 C_pq 污染 A/Adot、静默丢星历摄动。纯 CR3BP
             # 应显式走 use_cr3bp=True（该路径不探 SPICE）。

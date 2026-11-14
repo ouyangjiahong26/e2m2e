@@ -18,6 +18,8 @@ from collections.abc import Callable
 import numpy as np
 import numpy.typing as npt
 
+from e2m2e.exceptions import PropagationFailure, RustExtensionUnavailableError
+
 
 class _RustOdeResult:
     """与 ``scipy.optimize.OdeResult`` 兼容的 Rust 积分结果。
@@ -76,6 +78,13 @@ def solve_ivp_rust(
 
     Returns:
         ``_RustOdeResult``，含 ``success``、``message``、``t``、``y`` 属性。
+        预期积分失败（``PropagationFailure``、``RuntimeError``）返回
+        ``success=False``。
+
+    Raises:
+        RustExtensionUnavailableError: Rust 扩展未构建、缺少 ``solve_ivp_py``
+            或二进制 ABI 与源码不一致，消息含 ``make dev`` 指引。
+        TypeError: 其他编程错误（如签名不匹配）原样上抛。
     """
     from e2m2e.integrators import require_rust_extension, solve_ivp_py
 
@@ -117,7 +126,12 @@ def solve_ivp_rust(
             None,  # max_steps
             None,  # state_error_dim
         )
-    except Exception as exc:
+    except RustExtensionUnavailableError:
+        # 扩展缺失或符号缺失：保留 make dev 指引，不降级成积分失败。
+        raise
+    except (PropagationFailure, RuntimeError) as exc:
+        # 预期积分失败（步长塌缩等）：保持 scipy 兼容的失败结果。
+        # PropagationFailure 不继承 RuntimeError，故两者都列。
         return _RustOdeResult(
             success=False,
             message=str(exc),

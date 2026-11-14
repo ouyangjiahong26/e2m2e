@@ -102,12 +102,16 @@ class NormalFormPipeline:
 
         Args:
             orbit: ``(6,)`` rho 坐标初始状态 ``[ρ, ρ̇]`` （无量纲），作为
-                动力学替代 corrector 的种子。默认配置下 SPICE 内核不可用时
-                动力学替代直接抛错，不降级到纯 CR3BP（ADR 0020 决策 4）。
+                动力学替代 corrector 的种子。默认 ``spice_optional=False``
+                时内核不可用直接抛错。仅显式 ``spice_optional=True`` 且发生
+                星历类失败时降级到纯 CR3BP，并使用 ``force_cr3bp=True`` 的
+                上下文副本（ADR 0020 决策 4）。
 
         Returns:
             :class:`NormalFormResult`：聚合了四个子结果句柄与通用化简诊断
             字段。``catalog_transformer`` 字段在四步全部成功后非 ``None``。
+            显式 ``spice_optional=True`` 降级时，结果的 ``context`` 是
+            ``force_cr3bp=True`` 的副本，调用方传入的上下文不被改写。
 
         Notes:
             任一步抛异常时，流水线不向上传播，而是把已完成的子结果填进
@@ -122,6 +126,7 @@ class NormalFormPipeline:
         qf_result: QuasiFloquetResult | None = None
         cm_result: CenterManifoldResult | None = None
         catalog_transformer: LibrationCatalogTransformer | None = None
+        context = self.context
 
         # —— 步骤 1：动力学替代 ——
         # ``spice_optional`` 用 DynamicalSubstituteCorrector 默认值 False：
@@ -134,10 +139,15 @@ class NormalFormPipeline:
         }
         ds_kwargs.update(self.dynamical_kwargs)
         try:
-            ds_corrector = DynamicalSubstituteCorrector(context=self.context, **ds_kwargs)
+            ds_corrector = DynamicalSubstituteCorrector(context=context, **ds_kwargs)
             ds_result = ds_corrector.reduce(seed=x0)
+            # 显式 spice_optional 降级时动力学替代结果携带 CR3BP 上下文副本，
+            # 后续步骤与结果跟随该副本，调用方传入的 context 不被改写。
+            context = ds_result.context
         except Exception as exc:
-            return self._failure("dynamical_substitution", exc, ds_result, qf_result, cm_result)
+            return self._failure(
+                context, "dynamical_substitution", exc, ds_result, qf_result, cm_result
+            )
 
         # —— 步骤 2：quasi-Floquet ——
         try:
@@ -152,11 +162,11 @@ class NormalFormPipeline:
                     "method='constant'（M(t) 常数矩阵）；请显式指定或加载 SPICE 内核。"
                 )
             qf_reducer = QuasiFloquetReducer(
-                context=self.context, method=qf_method, segment=self.qf_segment
+                context=context, method=qf_method, segment=self.qf_segment
             )
             qf_result = qf_reducer.reduce(ds_result)
         except Exception as exc:
-            return self._failure("quasi_floquet", exc, ds_result, qf_result, cm_result)
+            return self._failure(context, "quasi_floquet", exc, ds_result, qf_result, cm_result)
 
         # —— 步骤 3：中心流形化简 ——
         # 注入 CR3BP Hamiltonian 高阶项。星历路径下，动力学替代步骤的 W(t)
@@ -164,38 +174,38 @@ class NormalFormPipeline:
         # 结构对中心流形 Lie 变换同样适用。
         hamiltonian_terms: Mapping[tuple[int, ...], npt.NDArray[np.floating]] | None = None
         try:
-            H_terms = build_cr3bp_hamiltonian(self.context, max_degree=self.center_max_order)
+            H_terms = build_cr3bp_hamiltonian(context, max_degree=self.center_max_order)
             hamiltonian_terms = project_hamiltonian_to_qf(H_terms, qf_result)
         except Exception as exc:
-            return self._failure("hamiltonian_projection", exc, ds_result, qf_result, cm_result)
+            return self._failure(
+                context, "hamiltonian_projection", exc, ds_result, qf_result, cm_result
+            )
 
         try:
-            cm_reducer = CenterManifoldReducer(
-                context=self.context, max_order=self.center_max_order
-            )
+            cm_reducer = CenterManifoldReducer(context=context, max_order=self.center_max_order)
             cm_result = cm_reducer.reduce(
                 qf_result, hamiltonian_terms=hamiltonian_terms, steps=self.center_steps
             )
         except Exception as exc:
-            return self._failure("center_manifold", exc, ds_result, qf_result, cm_result)
+            return self._failure(context, "center_manifold", exc, ds_result, qf_result, cm_result)
 
         # —— 步骤 4：表征参数目录变换器 ——
         try:
             from .catalog import LibrationCatalogData, LibrationCatalogTransformer
 
             data = LibrationCatalogData(
-                context=self.context,
+                context=context,
                 ds_result=ds_result,
                 qf_result=qf_result,
                 cm_result=cm_result,
             )
             catalog_transformer = LibrationCatalogTransformer(data=data)
         except Exception as exc:
-            return self._failure("catalog", exc, ds_result, qf_result, cm_result)
+            return self._failure(context, "catalog", exc, ds_result, qf_result, cm_result)
 
         return NormalFormResult(
-            context=self.context,
-            order=int(self.context.order),
+            context=context,
+            order=int(context.order),
             substitute_residual=float(ds_result.residual_norm),
             status=ConvergenceState.CONVERGED,
             cause=FailureCause.NONE,
@@ -237,6 +247,7 @@ class NormalFormPipeline:
 
     def _failure(
         self,
+        context: NormalFormContext,
         step: str,
         exc: BaseException,
         ds_result: DynamicalSubstituteResult | None,
@@ -245,8 +256,8 @@ class NormalFormPipeline:
     ) -> NormalFormResult:
         """构造失败结果：保留已完成的子结果，记录失败原因。"""
         return NormalFormResult(
-            context=self.context,
-            order=int(self.context.order),
+            context=context,
+            order=int(context.order),
             status=ConvergenceState.FAILED,
             cause=FailureCause.BACKEND_FAILURE,
             message=f"步骤 {step!r} 失败：{type(exc).__name__}: {exc}",

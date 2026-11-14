@@ -20,6 +20,7 @@ import numpy.typing as npt
 from tqdm.auto import tqdm
 
 from ...data.types.orbit import Orbit
+from ...exceptions import PropagationFailure, RustExtensionUnavailableError
 from ...status import ConvergenceState, FailureCause, ResultStatus
 from ..dynamics import CR3BPDynamics, CR3BPSystem
 from ..results import TransferCandidateResult
@@ -36,6 +37,37 @@ if TYPE_CHECKING:
     from .transfer_search import TransferSearch
 
 logger = logging.getLogger(__name__)
+
+
+def _departure_failure_candidate(
+    idx: int,
+    departure_state: npt.ArrayLike,
+    departure_time: float,
+    dep_name: str,
+    arr_name: str,
+    exc: BaseException,
+) -> TransferCandidateResult:
+    """把工作单元异常折成一条可见的 FAILED 候选。
+
+    调用方据此区分“没有可行解”和“工作单元出错”：候选保留出发索引、
+    异常类型与文本，不依赖 ``verbose``。
+    """
+    return TransferCandidateResult(
+        status=ConvergenceState.FAILED,
+        cause=FailureCause.BACKEND_FAILURE,
+        message=f"出发点 {idx} 处理失败（{type(exc).__name__}）：{exc}",
+        departure_state=np.asarray(departure_state, dtype=float),
+        departure_time=float(departure_time),
+        departure_orbit_name=dep_name,
+        arrival_orbit_name=arr_name,
+        departure_time_index=idx,
+        dv_insertion=None,
+        min_distance_orbit_idx=None,
+        first_intersection_idx=None,
+        first_intersection_time=None,
+        first_min_distance_idx=None,
+        first_min_distance_time=None,
+    )
 
 
 def sample_departure_points(
@@ -130,7 +162,11 @@ def search_single_departure(
 
             try:
                 traj_states, traj_times = searcher._forward_integrate(initial_state, mtt, idt)
-            except Exception:
+            except RustExtensionUnavailableError:
+                raise
+            except (PropagationFailure, RuntimeError):
+                # 预期积分失败（步长塌缩、传播失败等）：登记失败候选继续扫描。
+                # 扩展缺失与编程错误（含配置类 ValueError）不被当成积分失败。
                 logger.debug(
                     "积分失败: alpha=%.4f, departure_time=%.4f",
                     alpha,
@@ -821,9 +857,23 @@ def grid_search_parallel_processes(
                 try:
                     results = fut.result()
                     all_results.extend(results)
+                except RustExtensionUnavailableError:
+                    raise
                 except Exception as e:
-                    if verbose:
-                        tqdm.write(f"    出发点 {idx} 处理失败: {e}")
+                    # 工作单元失败的出发点不得静默消失：记日志并登记失败候选。
+                    logger.warning(
+                        "出发点 %d 处理失败（%s）：%s", idx, type(e).__name__, e, exc_info=True
+                    )
+                    all_results.append(
+                        _departure_failure_candidate(
+                            idx,
+                            departure_states[idx],
+                            departure_times[idx],
+                            dep_name,
+                            arr_name,
+                            e,
+                        )
+                    )
     finally:
         if poll_stop is not None:
             poll_stop.set()
@@ -985,9 +1035,23 @@ def grid_search_parallel_threads(
                         r.arrival_orbit_name = arr_name
                         r.departure_time_index = futures[future]
                     all_results.extend(results)
+                except RustExtensionUnavailableError:
+                    raise
                 except Exception as e:
-                    if verbose:
-                        tqdm.write(f"    出发点 {futures[future]} 处理失败: {e}")
+                    idx = futures[future]
+                    logger.warning(
+                        "出发点 %d 处理失败（%s）：%s", idx, type(e).__name__, e, exc_info=True
+                    )
+                    all_results.append(
+                        _departure_failure_candidate(
+                            idx,
+                            departure_states[idx],
+                            departure_times[idx],
+                            dep_name,
+                            arr_name,
+                            e,
+                        )
+                    )
     finally:
         if worker_bars is not None:
             for bar in worker_bars:
