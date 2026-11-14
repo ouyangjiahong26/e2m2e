@@ -82,6 +82,11 @@ def __getattr__(name: str) -> ModuleType:
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
+def __dir__() -> list[str]:
+    """让 dir(e2m2e) 覆盖 __all__（PEP 562），不触发 mbse 的惰性导入。"""
+    return sorted(set(globals()) | set(__all__))
+
+
 # ---- Import-time Rust ABI 校验 / Import-time Rust ABI check ----
 # 若 Rust 扩展已在进程内加载（如用户直引 e2m2e._integrators），立即校验版本，
 # 避免过期二进制静默产生错误结果。扩展未加载时静默跳过（惰性，首次 Rust 使用

@@ -61,6 +61,23 @@ class TestPackageImportBehavior:
         """import e2m2e 不加载非运行时的 mbse 子树。"""
         assert self._run("import sys, e2m2e; print('e2m2e.mbse' in sys.modules)") == "False"
 
+    def test_dir_lists_all_exports_without_loading_mbse(self):
+        """首次访问前 dir() 就覆盖 __all__，且列出 mbse 不触发加载。"""
+        out = self._run(
+            "import sys, e2m2e; "
+            "names = dir(e2m2e); "
+            "print(set(e2m2e.__all__) <= set(names), 'mbse' in names, "
+            "'e2m2e.mbse' in sys.modules)"
+        )
+        assert out == "True True False"
+
+    def test_dir_stable_across_mbse_access(self):
+        """访问 mbse 前后 dir() 结果相同。"""
+        out = self._run(
+            "import e2m2e; before = dir(e2m2e); _ = e2m2e.mbse; print(before == dir(e2m2e))"
+        )
+        assert out == "True"
+
     def test_mbse_resolves_on_explicit_access(self):
         """显式访问、from 导入与星号导入都能拿到 mbse。"""
         assert (
