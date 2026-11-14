@@ -73,3 +73,23 @@ def test_default_components_match_the_current_architecture(mbse_model):
         assert importlib.util.find_spec(component.module_path) is not None
         assert set(component.dependencies) <= component_names
         assert component.protocols == []
+
+
+INTERFACE_SURFACE = {
+    "OrbitDesignFacade": "e2m2e.api.facade",
+    "ToolExecutionCore": "e2m2e.api.execution",
+    "CLI": "e2m2e.api.cli",
+    "MCPServer": "e2m2e.api.mcp",
+    "SidecarTransport": "e2m2e.api.sidecar",
+    "Catalog": "e2m2e.api.catalog",
+    "Spatiography": "e2m2e.api.spatiography",
+}
+
+
+def test_api_layer_registers_every_interface_surface(mbse_model):
+    """接口层登记覆盖 facade、执行核心、三种传输、轨道库与分区分析。"""
+    _, components = mbse_model
+
+    registered = {component.name: component.module_path for component in components.by_layer("api")}
+
+    assert registered == INTERFACE_SURFACE

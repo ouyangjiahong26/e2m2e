@@ -303,7 +303,8 @@ class DiagramGenerator:
             ),
             "api": (
                 "BDD: Interface Layer",
-                "Block definition diagram of Facade, CLI and MCP interfaces.",
+                "Block definition diagram of the interface layer: facade, tool execution"
+                " core, catalog, spatiography and the CLI, MCP and sidecar transports.",
             ),
             "tools": (
                 "BDD: Tools Layer",

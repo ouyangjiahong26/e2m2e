@@ -24,8 +24,9 @@ L1–L5 静止不动，Halo、NRHO、DRO 等周期轨道族围绕它们存在。
    暴露类与 MCP / CLI / sidecar 传输层。
 #. ``e2m2e/tools/``：日志等辅助。
 
-``e2m2e/mbse/`` 是独立顶层子系统，不在调用链上。教程只涉及接口层，algorithm
-层细粒度 API 见 :doc:`/examples/index` 与 API 参考。
+``e2m2e/mbse/`` 是独立顶层子系统，不在调用链上，包根只在首次访问时才加载它。
+它的受管产物提交在仓库内的 ``docs/reference/mbse/generated``，不随文档站发布。
+教程只涉及接口层，algorithm 层细粒度 API 见 :doc:`/examples/index` 与 API 参考。
 
 统一信封与状态三元组
 --------------------

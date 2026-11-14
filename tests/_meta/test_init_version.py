@@ -1,7 +1,13 @@
 """e2m2e 包元数据与子包导入测试。
 
-验证版本号、作者、导出列表与可导入性。
+验证版本号、作者、导出列表与可导入性。mbse 是非运行时文档产物
+（ADR 0039 第 6 条），包根只保留惰性导出，本文件用子进程观察导入后果，
+避免同进程里先前的属性访问掩盖急切加载。
 """
+
+import pathlib
+import subprocess
+import sys
 
 import pytest
 
@@ -37,3 +43,39 @@ class TestPackageMetadata:
         assert hasattr(e2m2e, "tools")
         assert hasattr(e2m2e, "mbse")
         assert hasattr(e2m2e, "integrators")
+
+
+class TestPackageImportBehavior:
+    def _run(self, code: str) -> str:
+        repo_root = pathlib.Path(__file__).resolve().parents[2]
+        result = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return result.stdout.strip()
+
+    def test_mbse_is_not_loaded_by_package_import(self):
+        """import e2m2e 不加载非运行时的 mbse 子树。"""
+        assert self._run("import sys, e2m2e; print('e2m2e.mbse' in sys.modules)") == "False"
+
+    def test_mbse_resolves_on_explicit_access(self):
+        """显式访问、from 导入与星号导入都能拿到 mbse。"""
+        assert (
+            self._run(
+                "import e2m2e; import sys; "
+                "assert e2m2e.mbse.register_default_model; "
+                "print('e2m2e.mbse' in sys.modules)"
+            )
+            == "True"
+        )
+        assert (
+            self._run(
+                "from e2m2e import mbse; "
+                "print(mbse.register_default_model.__name__ == 'register_default_model')"
+            )
+            == "True"
+        )
+        assert self._run("from e2m2e import *; print(mbse.__name__ == 'e2m2e.mbse')") == "True"

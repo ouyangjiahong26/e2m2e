@@ -50,3 +50,32 @@ def test_default_model_generates_documented_artifacts(mbse_model, tmp_path):
     assert "classDiagram" in (tmp_path / "bdd-data.md").read_text(encoding="utf-8")
     assert "requirementDiagram" in (tmp_path / "requirements.md").read_text(encoding="utf-8")
     assert "| Requirement ID |" in (tmp_path / "traceability-matrix.md").read_text(encoding="utf-8")
+
+
+def test_regeneration_is_byte_identical(mbse_model, tmp_path):
+    """同一模型两次生成同名产物，内容逐字节一致。"""
+    requirements, components = mbse_model
+    first, second = tmp_path / "first", tmp_path / "second"
+
+    for target in (first, second):
+        DiagramGenerator(requirements=requirements, components=components).generate_all(str(target))
+
+    names = sorted(path.name for path in first.iterdir())
+    assert names == sorted(path.name for path in second.iterdir())
+    for name in names:
+        assert (first / name).read_bytes() == (second / name).read_bytes()
+
+
+def test_api_block_definition_lists_every_interface_surface(mbse_model):
+    """接口层 BDD 列出执行核心、三种传输、轨道库与分区分析。"""
+    requirements, components = mbse_model
+
+    diagram = DiagramGenerator(requirements=requirements, components=components).generate_bdd("api")
+
+    for name in ("OrbitDesignFacade", "ToolExecutionCore", "Catalog", "Spatiography"):
+        assert f"class {name} {{" in diagram
+    assert "OrbitDesignFacade --> Catalog : uses" in diagram
+    assert "OrbitDesignFacade --> Spatiography : uses" in diagram
+    assert "ToolExecutionCore --> OrbitDesignFacade : uses" in diagram
+    for transport in ("CLI", "MCPServer", "SidecarTransport"):
+        assert f"{transport} --> ToolExecutionCore : uses" in diagram

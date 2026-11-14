@@ -33,7 +33,7 @@
 4. `e2m2e/api/`：Facade、Catalog、Spatiography、Pydantic 边界和传输适配器。
 5. `e2m2e/tools/`：日志等辅助能力。
 
-`e2m2e/mbse/` 是独立的系统工程模型子系统，不属于上述调用链。包根的 `exceptions.py`、`status.py`、`spice_ext.py`、`integrators.py` 是共享叶模块，不得导入任何业务层。
+`e2m2e/mbse/` 是独立的系统工程模型子系统，不属于上述调用链。包根只做惰性导出：`import e2m2e` 不加载它，首次访问 `e2m2e.mbse` 时才导入。模型的受管产物提交在 `docs/reference/mbse/generated`，由 `make mbse` 重新生成，`make check` 的漂移门禁比对产物与模型源文件。包根的 `exceptions.py`、`status.py`、`spice_ext.py`、`integrators.py` 是共享叶模块，不得导入任何业务层。
 
 硬门禁在 `scripts/check_layer_imports.py`：`data` 不得依赖 `algorithm/api/tools/integrators/mbse`，`algorithm` 不得依赖 `api/tools/mbse`，`api` 不得依赖 `tools/mbse`。新增 import 前先检查这一边界。
 
@@ -66,7 +66,7 @@ flowchart LR
 | `e2m2e/algorithm/` | design、family、dynamics、forces、solver、transfer、coordinate、manifold、station_keeping、spatiography 等编排 |
 | `e2m2e/api/` | `facade.py`、`models/`、`execution.py`、MCP、CLI、sidecar 和配置 |
 | `e2m2e/tools/` | 日志等辅助工具 |
-| `e2m2e/mbse/` | 独立的需求、架构、数据和图表模型 |
+| `e2m2e/mbse/` | 独立的需求、架构、数据和图表模型，包根惰性加载；产物在 `docs/reference/mbse/generated` |
 | `crates/` | Rust workspace；`cspice-rs`/`cspice-rs-sys` 绑定来自 git 依赖 cislunarspace/cspice-rs（ADR 0057），无本地 vendor |
 | `tests/` | 按 data、numerical、algorithm、api、tools、mbse、`_meta` 镜像分层 |
 | `scripts/` | 构建资源下载、架构检查、基线生成、benchmark 和手工诊断 |
@@ -88,12 +88,13 @@ make kernels        # 只准备 kernels/
 make test           # Rust workspace + Python 全量测试
 make test-python    # pytest，默认 -n auto --dist loadscope
 make test-rust      # cargo test --workspace，串行运行
-make check          # fmt、clippy、ruff、层级/旧路径检查、mypy
+make check          # fmt、clippy、ruff、层级/旧路径/引号/产物漂移检查、mypy
 make fmt            # Rust/Python 就地格式化
 make docs           # Sphinx 零告警构建到 docs/_build/html
 make dist           # 构建当前平台 wheel 到 dist/（内部发行产物，不发 sdist）
 make publish        # 上传 dist/ 的 wheel 到项目级 PyPI 包仓库（需 JIHULAB_TOKEN）
 make catalog-baseline
+make mbse           # 重新生成 MBSE 受管产物与漂移清单
 make clean-tests
 ```
 
@@ -153,7 +154,7 @@ make clean-tests
 - 默认 pytest 集不放长弧、密网格与生产图，这类重负载验证归 `scripts/` 的手工诊断与 benchmark；套件不设机器强制的单用例时长上限。
 - 按物理定义、解析解、守恒量、对称性和文献公式验收；不把外部软件运行时输出当 oracle。文献数值区分定义性（论文采用的常数、系数、可复算表值，可断言并记录复现陷阱）与结果性（他人仿真输出，仅 docstring 人工对照，禁入断言）；oracle 类别词汇见 ADR 0055。协议字节、闭式公式等固定值可以验证，但不要用脆弱的实现细节或复制同一实现的断言替代行为测试。
 - Python 覆盖率配置为 branch coverage、`fail_under = 55`，需显式运行 `uv run --no-sync python -m pytest --cov` 才启用；`make test` 本身不带 `--cov`。修改行为时先补最小真实调用或回归测试，并运行受影响测试、`make check`；跨层契约变化再扩大到 `make test`。
-- `_meta` 测试守护主标记、层级相关契约、常量来源、Rust ABI、共享叶 re-export、原生符号门和测试残留。`make check` 不会自动运行 `_meta`，完整 pytest 收集时才会覆盖这些门禁。
+- `_meta` 测试守护主标记、层级相关契约、常量来源、Rust ABI、共享叶 re-export、原生符号门、MBSE 产物漂移和测试残留。`make check` 不会自动运行 `_meta`，完整 pytest 收集时才会覆盖这些门禁。
 
 ## 写作要求
 

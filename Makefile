@@ -56,7 +56,7 @@ DEV_SYNC := uv sync --group dev --no-install-project
 
 .DEFAULT_GOAL := help
 
-.PHONY: help setup cspice kernels dev dev-release test test-rust test-python check fmt clean clean-tests docs dist publish
+.PHONY: help setup cspice kernels dev dev-release test test-rust test-python check fmt clean clean-tests docs dist publish mbse
 
 help:  ## 显示本帮助
 	@awk 'BEGIN {FS = ":.*?## "} /^[a-zA-Z_-]+:.*?## / {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -72,6 +72,9 @@ setup: cspice kernels  ## 首次拉取：CSPICE 编译包 + SPICE 内核（kerne
 catalog-baseline:  ## 重新生成 CR3BP 基线数据集（仓库回归夹具与分发包资产源，ADR 0047）
 	@test -x "$(VENV_PYTHON)" || { echo "未找到 $(VENV_PYTHON)，先跑 make dev" >&2; exit 1; }
 	$(VENV_PYTHON) scripts/generate_catalog_baseline.py
+
+mbse:  ## 重新生成 MBSE 受管产物与漂移清单（docs/reference/mbse/generated）
+	$(UV) python scripts/generate_mbse_diagrams.py
 
 # Rust 依赖由入库的 Cargo.lock 固定（ADR 0072）：会解析依赖的 cargo 与 maturin
 # 命令一律带 --locked，锁文件与清单不一致时立即失败，不静默重新解析。
@@ -129,6 +132,7 @@ check:  ## 格式 + lint + 类型/层级检查与 ABI、发版版本一致性（
 	$(UV) python scripts/check_layer_imports.py
 	$(UV) python scripts/check_deleted_dir_refs.py
 	$(UV) python scripts/check_doc_quotes.py
+	$(UV) python scripts/check_mbse_drift.py
 	$(UV) python -m mypy e2m2e/ --ignore-missing-imports
 
 fmt:  ## 就地格式化（Rust + Python）

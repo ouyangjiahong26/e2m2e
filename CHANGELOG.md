@@ -24,6 +24,8 @@
 
 ### FEAT
 - **L4/L5 李萨如单轨设计补齐文档与面内振幅包络**：`design_orbit` 的 `orbit_type=l4/l5` 分支从隐藏路径提升为标准能力。请求字段 `amplitude_in`、`amplitude_out`、`phase_in`、`phase_out` 的描述补充 L4/L5 语义（面内振幅按约定均分给短周期与长周期两个模态、面内相位同时作用于两模态、面外振幅给垂直模态），CLI `--help` 与 MCP schema 随之可见。`valid_ranges` 对 `l4` 与 `l5` 分别新增 `amplitude_in` 包络声明，`l4` 为 (0, 100000] km、`l5` 为 (0, 95000] km，边界来自按请求缺省一年时长标定的星历修正收敛域粗网格扫描（ADR 0071，`l5` 的 100000 km 档长期传播步长塌缩，上界取保守圆整值），`l4` 区间与字段级上限一致，`l5` 上界收窄见 BREAKING 节。术语表新增三角平动点李萨如轨道条目，新 ADR 记录三模态一阶初猜、面内振幅均分约定、不做 CR3BP 微分修正的原因（三频不可约无闭合周期目标）、固定时刻打靶与振幅包络声明五项口径。默认 pytest 补 l4 与 l5 的 30 天弧端到端回归。（ADR 0071, #912, #913）
+- **MBSE 文档模型接回流程，包根不再急切加载它**：`e2m2e.mbse` 此前由包根在 `import e2m2e` 时加载，随 wheel 分发却没有任何流程消费，组件登记也落后于实现。现由模块级 `__getattr__` 惰性导出，`import e2m2e` 不再导入该子树，`e2m2e.mbse` 与 `from e2m2e import mbse` 仍然可用。接口层组件登记补齐工具执行核心、轨道库、分区分析与三种传输适配器。新增 `make mbse` 生成受管产物到 `docs/reference/mbse/generated` 并写入漂移清单，`make check` 与 CI 的 lint 作业用 `scripts/check_mbse_drift.py` 比对模型源文件与产物，文档站按 `exclude_patterns` 排除该目录。AGENTS、GLOSSARY 与文档站的两处说明同步。（#909）
+
 
 ### DOC
 - **文档站标志补深色模式版本**：新增 `docs/_static/logo-dark.png`，`docs/conf.py` 改用 shibuya 的 `light_logo` 与 `dark_logo` 主题选项，浅色模式沿用原标志，深色模式切换到白色与浅灰笔画的新标志。统一的 `html_logo` 随之删除，`docs/_static` 改为经 `html_static_path` 整体复制，两版标志与图标都落进构建产物。（#888）
