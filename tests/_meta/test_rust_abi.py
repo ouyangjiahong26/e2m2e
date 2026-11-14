@@ -7,7 +7,7 @@ import pytest
 from e2m2e import spice_ext as gw
 from e2m2e.exceptions import RustExtensionUnavailableError
 
-pytestmark = [pytest.mark.aux, pytest.mark.spice]
+pytestmark = pytest.mark.aux
 
 _py_abi_version = pytest.importorskip(
     "e2m2e._integrators", reason="compiled Rust extension not available"

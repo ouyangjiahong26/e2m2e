@@ -88,7 +88,7 @@ make kernels        # 只准备 kernels/
 make test           # Rust workspace + Python 全量测试
 make test-python    # pytest，默认 -n auto --dist loadscope
 make test-rust      # cargo test --workspace，串行运行
-make check          # fmt、clippy、ruff、层级/旧路径/引号/产物漂移检查、mypy
+make check          # fmt、clippy、ruff、层级/旧路径/引号/产物漂移检查、tests/_meta 架构门禁、mypy
 make fmt            # Rust/Python 就地格式化
 make docs           # Sphinx 零告警构建到 docs/_build/html
 make dist           # 构建当前平台 wheel 到 dist/（内部发行产物，不发 sdist）
@@ -104,9 +104,9 @@ make clean-tests
 - 定向验证示例：`uv run --no-sync python -m pytest tests/api/test_cli.py::TestWorker::test_cancel`、`uv run --no-sync python -m pytest tests/algorithm -m "not spice"`、`cargo test -p e2m2e-forces srp_jacobian -- --test-threads=1`。
 - 基线生成和回填脚本的 docstring 要求直接使用 `.venv/bin/python`，不要用会触发项目重建的 `uv run`：`.venv/bin/python scripts/generate_catalog_baseline.py`。
 - 文档工具链只在 `pyproject.toml` 的 `[dependency-groups].docs` 声明。`make docs` 按 `uv.lock` 安装后构建（`uv sync --only-group docs --no-install-project --inexact`），CI 的 `.docs-build` 用 `uv sync --only-group docs --no-install-project --locked`，锁文件过期时直接失败。文档构建不需要安装项目本体、Rust 或 SPICE。
-- `make check` 是本地静态总门禁。Jihulab CI 分四块：`lint` 与 `typecheck` 在 Linux 容器内做静态检查，`rust-test-windows` 在组内 Windows runner 上用常驻的工具链与产物目录装配环境，执行与 `make test-rust` 的 Windows 分支相同的命令并串行跑 `cargo test --workspace --locked -- --test-threads=1`，`docs-check` 在合并请求上做文档零告警构建（`sphinx -W --keep-going`，与 master 的 `pages` 共用 `.docs-build` 模板）。`rust-test-windows` 按 `.gitlab-ci.yml` 中 `.rust-inputs` 锚点裁剪，只在该锚点覆盖的输入变化时运行，tag 管道无条件运行。四者都不代替本地 Python 全量测试。修改 Makefile 或 CI 命令时同步检查两边。
+- `make check` 是本地静态总门禁。Jihulab CI 分四块：`lint` 与 `typecheck` 在 Linux 容器内做静态检查，其中 `lint` 还跑 `tests/_meta` 架构门禁（不构建 Rust 扩展、不读内核），`rust-test-windows` 在组内 Windows runner 上用常驻的工具链与产物目录装配环境，执行与 `make test-rust` 的 Windows 分支相同的命令并串行跑 `cargo test --workspace --locked -- --test-threads=1`，`docs-check` 在合并请求上做文档零告警构建（`sphinx -W --keep-going`，与 master 的 `pages` 共用 `.docs-build` 模板）。`rust-test-windows` 按 `.gitlab-ci.yml` 中 `.rust-inputs` 锚点裁剪，只在该锚点覆盖的输入变化时运行，tag 管道无条件运行。合并请求侧都不跑 Python 全量测试。修改 Makefile 或 CI 命令时同步检查两边。
 - Rust 依赖由入库的 `Cargo.lock` 固定（ADR 0072）。会解析依赖的 cargo 与 maturin 命令一律带 `--locked`，锁文件与清单不一致时直接失败。改 workspace 版本后用 `cargo update --workspace` 同步锁文件。`scripts/check_release_version.py` 在 `make check` 与 CI 的 lint 作业核对 `pyproject.toml`、`Cargo.toml` 与 `Cargo.lock` 三处版本，tag 管道再由 `release-version` 带上 tag 复核。
-- 发版走 `tag vX.Y.Z` 流水线：`release-version` 校验 tag、`pyproject.toml`、`Cargo.toml` 与 `Cargo.lock` 四处版本一致，两个构建作业出 linux 与 windows x86_64 wheel，`publish-internal` 用 `CI_JOB_TOKEN` 上传到项目级 PyPI 包仓库。不向公开 PyPI 发布，不发 sdist（ADR 0065，流程见 `docs/release.rst`）。
+- 发版走 `tag vX.Y.Z` 流水线：`release-version` 校验 tag、`pyproject.toml`、`Cargo.toml` 与 `Cargo.lock` 四处版本一致，`rust-test-linux` 在 Linux 上跑 `cargo test --workspace --locked`（与 Windows 侧同一串行口径），两个构建作业出 linux 与 windows x86_64 wheel，`verify-wheel-linux` 在干净虚拟环境里安装 Linux wheel 并校验版本、ABI、工具面与一次不依赖内核的调用，`publish-internal` 随后用 `CI_JOB_TOKEN` 上传到项目级 PyPI 包仓库。不向公开 PyPI 发布，不发 sdist（ADR 0065，流程见 `docs/release.rst`）。
 
 ## Code Conventions & Common Patterns
 
@@ -133,7 +133,7 @@ make clean-tests
 - Python↔Rust 边界：`crates/e2m2e-integrators/src/lib.rs`、`crates/e2m2e-integrators/build.rs`、`crates/e2m2e-integrators/abi-version.txt`、各 crate 的 `Cargo.toml`。
 - 构建与版本：`pyproject.toml`、`Cargo.toml`、`Cargo.lock`、`Makefile`、`rust-toolchain.toml`、`.python-version`、`uv.lock`。
 - 发行与许可：`.gitlab-ci.yml`（tag 发版流水线）、`docs/release.rst`（发版流程与平台矩阵）、`LICENSE`（内部专有许可，ADR 0065）、`NOTICE`（第三方组件声明）。
-- 门禁与测试基础设施：`scripts/check_layer_imports.py`、`scripts/check_deleted_dir_refs.py`、`scripts/check_doc_quotes.py`、`scripts/check_rust_abi_sync.py`、`scripts/check_release_version.py`、`tests/conftest.py`、`tests/kernel_helpers.py`、`tests/_meta/`。
+- 门禁与测试基础设施：`scripts/check_layer_imports.py`、`scripts/check_deleted_dir_refs.py`、`scripts/check_doc_quotes.py`、`scripts/check_rust_abi_sync.py`、`scripts/check_release_version.py`、`tests/conftest.py`、`tests/marker_audit.py`、`tests/kernel_helpers.py`、`tests/_meta/`。
 - 维护规则：`README.md`、`CONTRIBUTING.md`、`GLOSSARY.md`、`CHANGELOG.md`、`docs/adr/README.md`；`docs/agents/` 下的配置见上文“Agent skills”节。
 
 ## Runtime/Tooling Preferences
@@ -149,12 +149,12 @@ make clean-tests
 ## Testing & QA
 
 - Python 使用 pytest、pytest-xdist、pytest-cov；Rust 使用 `cargo test`，测试既有 crate 内 `#[cfg(test)]` 也有 `crates/*/tests/` 集成测试。Rust 全量测试必须 `--test-threads=1`，因为 CSPICE 有进程级全局状态。
-- 每个 pytest 用例恰好一个主功能标记：`theory`、`integrator`、`force`、`data`、`orchestration`、`interface`、`aux`；`spice`、`low_thrust` 是正交标记。不要新增 `slow`、`e2e` 等速度层标记，也不要让一个用例承担多个主类。
+- 每个 pytest 用例恰好一个主功能标记：`theory`、`integrator`、`force`、`data`、`orchestration`、`interface`、`aux`；`spice`、`low_thrust` 是正交标记。不要新增 `slow`、`e2e` 等速度层标记，也不要让一个用例承担多个主类。守恒由 `tests/marker_audit.py` 在每次运行的收集阶段校验，判定基于过滤前的完整收集面，违例即中止运行；`pyproject.toml` 的 `strict_markers` 打开后，未声明的标记名直接报错。
 - 缺少外部能力才 skip：使用 `requires_spice`、`requires_native_symbols`、`pytest.importorskip` 或现有 fixture；代码错误必须 fail。SPICE fixture 用完卸载内核，catalog 测试用 `tmp_path` 隔离目录，昂贵轨道用 session/module 缓存并在函数级返回副本。
 - 默认 pytest 集不放长弧、密网格与生产图，这类重负载验证归 `scripts/` 的手工诊断与 benchmark；套件不设机器强制的单用例时长上限。
 - 按物理定义、解析解、守恒量、对称性和文献公式验收；不把外部软件运行时输出当 oracle。文献数值区分定义性（论文采用的常数、系数、可复算表值，可断言并记录复现陷阱）与结果性（他人仿真输出，仅 docstring 人工对照，禁入断言）；oracle 类别词汇见 ADR 0055。协议字节、闭式公式等固定值可以验证，但不要用脆弱的实现细节或复制同一实现的断言替代行为测试。
 - Python 覆盖率配置为 branch coverage、`fail_under = 55`，需显式运行 `uv run --no-sync python -m pytest --cov` 才启用；`make test` 本身不带 `--cov`。修改行为时先补最小真实调用或回归测试，并运行受影响测试、`make check`；跨层契约变化再扩大到 `make test`。
-- `_meta` 测试守护主标记、层级相关契约、常量来源、Rust ABI、共享叶 re-export、原生符号门、MBSE 产物漂移和测试残留。`make check` 不会自动运行 `_meta`，完整 pytest 收集时才会覆盖这些门禁。
+- `_meta` 测试守护层级相关契约、常量来源、Rust ABI、共享叶 re-export、原生符号门、MBSE 产物漂移和测试残留。它们都是静态检查，`make check` 与 CI 的 `lint` 作业会运行 `tests/_meta`，不需要 Rust 扩展与内核；主标记守恒不在其中，它由收集钩子承担，任何一次运行都生效。
 
 ## 写作要求
 

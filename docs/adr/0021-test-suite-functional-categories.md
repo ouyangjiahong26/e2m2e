@@ -106,3 +106,28 @@ the algorithm layer); conversion **data** (EOP/leap seconds/ephemerides) lives
 in `data/frames`. Directories mirror source, markers follow functional classes
 — two independent axes; don't infer from data-class membership that conversion
 code belongs at the data layer. See ADR 0026.
+
+## Revision (2026-11-14, #899)
+
+Decision 4 left two holes: `tests/_meta` ran only when someone ran the full
+suite locally, and the tag pipeline ran no tests at all.
+
+- **Static gates now include the architecture meta tests.** `tests/_meta`
+  (export declarations, constant sources, the ABI stamp, native-symbol guard,
+  `furnsh` bypass, tool-subset reconciliation) runs in the `lint` job and in
+  `make check`, with the same command in both. Those gates need neither a
+  built Rust extension nor SPICE kernels.
+- **Marker conservation is enforced on every run.** The check moved out of a
+  test that only saw the selected items and into a collection hook that reads
+  the pre-filter collection set, so a partial or filtered run enforces the
+  same rule as a full one. The hook lives in the `tests/marker_audit.py`
+  plugin. The `strict_markers` ini option is enabled (pytest 9 moved the old
+  CLI flag onto that key), so an undeclared marker name fails instead of
+  warning. The Rust ABI test no longer carries `spice`, which it never needed.
+- **The full Python suite stays a manual pre-release step.** It needs kernels
+  and a built extension, so `docs/release.rst` now requires `make test` locally
+  before tagging. The tag pipeline does not run it.
+- **The tag pipeline gains the checks that catch a broken release.** The Rust
+  workspace tests run on Linux as well as Windows, and the built Linux wheel is
+  installed in a clean virtual environment, imported, ABI-checked, and used for
+  one kernel-free tool call before `publish-internal` may upload.
