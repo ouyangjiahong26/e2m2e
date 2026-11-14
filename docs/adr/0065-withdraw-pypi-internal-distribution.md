@@ -63,3 +63,4 @@ PyPI 没有删除 API，以上三步无法脚本化。删除不可恢复，同�
 ## 修订记录
 
 - 2026-11-14：决策 6 的发版版本校验由 tag、`pyproject.toml`、`Cargo.toml` 三处扩展到含 `Cargo.lock` 的四处，构建命令带 `--locked`，见 ADR 0072。
+- 2026-11-14：决策 6 的作业集增加 `rust-test-linux`（Linux 上的 `cargo test --workspace --locked`）与 `verify-wheel-linux`（在干净虚拟环境安装 Linux wheel，依赖按 `uv.lock` 导出的清单安装，校验版本、ABI、工具面并调用一次不依赖内核的工具），新增 `verify` stage，`publish-internal` 依赖该校验作业。Python 全量测试仍由本地 `make test` 承担，见 ADR 0021 修订与 #899。

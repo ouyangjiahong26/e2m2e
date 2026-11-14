@@ -1,11 +1,11 @@
 # CI（Jihulab / GitLab CI）。作业面与原 GitHub Actions 对齐：
-# lint = cargo fmt/clippy + ruff + 六个结构门禁，typecheck = mypy，
-# rust-test-windows = cargo test --workspace 串行（Windows runner），
-# docs-check / pages = Sphinx 零告警构建，前者在合并请求上守门禁，后者在
-# master 上部署 Jihulab Pages。
-# 发版：tag vX.Y.Z 触发 build-wheel-linux、build-wheel-windows 与
-# publish-internal，wheel 上传到项目级 PyPI 包仓库（私有，token 安装），
-# 不再向公开 PyPI 发布（ADR 0065）。
+# lint = cargo fmt/clippy + ruff + 六个结构门禁 + tests/_meta 架构门禁，
+# typecheck = mypy，rust-test-windows = cargo test --workspace 串行（Windows
+# runner），docs-check / pages = Sphinx 零告警构建，前者在合并请求上守门禁，
+# 后者在 master 上部署 Jihulab Pages。
+# 发版：tag vX.Y.Z 触发 rust-test-linux、build-wheel-linux、build-wheel-windows、
+# verify-wheel-linux 与 publish-internal，wheel 经干净环境安装校验后上传到
+# 项目级 PyPI 包仓库（私有，token 安装），不再向公开 PyPI 发布（ADR 0065）。
 # 命令集与 Makefile 的 check 目标保持一致，改动任一边时同步另一边。
 
 workflow:
@@ -14,7 +14,7 @@ workflow:
     - if: $CI_COMMIT_BRANCH == "master"
     - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
 
-stages: [lint, typecheck, test, build, deploy]
+stages: [lint, typecheck, test, build, verify, deploy]
 
 default:
   interruptible: true
@@ -96,6 +96,11 @@ lint:
     - uv run --no-sync python scripts/check_deleted_dir_refs.py
     - uv run --no-sync python scripts/check_doc_quotes.py
     - uv run --no-sync python scripts/check_mbse_drift.py
+    # tests/_meta 是架构契约的静态检查（导出声明、常量来源、furnsh 旁路、
+    # 工具子集对账），不需要 SPICE 内核。其中的 Rust ABI 戳与原生符号门在没装
+    # 扩展的环境里按缺能力跳过，只有装了扩展的本地运行才真正校验。
+    # 与 Makefile 的 check 目标同一条命令（ADR 0021 修订 #899）。
+    - uv run --no-sync python -m pytest tests/_meta
 
 typecheck:
   stage: typecheck
@@ -185,6 +190,48 @@ rust-test-windows:
   script:
     - cargo test --workspace --locked -- --test-threads=1
 
+# Linux 上的 Rust 工作区测试（#899）。迁移前 GitHub 的 release.yml 在 Ubuntu 上
+# 跑过这一步，迁移到 Jihulab 后只剩 Windows 一侧，平台相关的数值差异在 tag 上
+# 没有 Linux 覆盖。只在 tag 上跑：MR 侧由 rust-test-windows 按改动面拦截。
+# CSPICE 有进程级全局状态，--test-threads=1 串行。与 build-wheel-linux 共用
+# CSPICE 装配方式与缓存结构，debug 产物单独一份键。
+rust-test-linux:
+  stage: test
+  tags: [local]
+  image: python:3.13-bookworm
+  timeout: 45m
+  needs: []
+  rules:
+    - if: $CI_COMMIT_TAG
+  cache:
+    key:
+      files: [Cargo.toml, Cargo.lock]
+      prefix: rust-test-linux-v1
+    # .venv 只提供 libpython，由 uv sync 每次重建，内容来自 uv.lock 而非 Rust
+    # 依赖，不进缓存，避免缓存键与实际内容来源不一致。
+    paths:
+      - .cargo-home/
+      - target/
+      - .cspice/
+  before_script:
+    - *rust-setup
+    - python3 -m pip install --quiet --disable-pip-version-check uv
+    - uv sync --group dev --no-install-project
+    - python3 scripts/download_kernels.py
+  script:
+    - export CSPICE_DIR="$(python3 scripts/download_cspice.py --print-cspice-dir)"
+    # cargo test 不经 maturin，pyo3 直接链接 libpython：钉住项目 venv 的解释器，
+    # 并把它的 LIBDIR 注入 loader 路径，与 Makefile 的 test-rust 同一套做法。
+    - export PYO3_PYTHON="$CI_PROJECT_DIR/.venv/bin/python"
+    - |
+      LIBDIR="$("$PYO3_PYTHON" -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR") or "")')"
+      if [ -z "$LIBDIR" ]; then
+        echo "无法从项目 Python 获取 LIBDIR，无法准备 libpython 加载路径" >&2
+        exit 1
+      fi
+      export LD_LIBRARY_PATH="$LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    - cargo test --workspace --locked -- --test-threads=1
+
 # ---------- 发版：tag vX.Y.Z 触发，产物进项目级 PyPI 包仓库（ADR 0065） ----------
 #
 # 目标仓库是私有项目自带的 Python 包仓库：
@@ -261,6 +308,61 @@ build-wheel-windows:
       - dist/*.whl
     expire_in: 1 week
 
+# 发布前校验构建出的 Linux wheel（#899）。在项目目录之外的干净虚拟环境里安装，
+# 导入包、过一遍 Rust ABI 门、读一次工具面并调一个不依赖内核的工具。任一步
+# 失败即中止，上传作业依赖本作业，坏 wheel 不会进包仓库。
+verify-wheel-linux:
+  stage: verify
+  tags: [local]
+  image: python:3.13-bookworm
+  rules:
+    - if: $CI_COMMIT_TAG
+  needs:
+    - job: build-wheel-linux
+      artifacts: true
+  script:
+    - python3 -m pip install --quiet --disable-pip-version-check uv
+    - |
+      set -e
+      # 依赖按 uv.lock 装。pip 不读 [tool.uv.sources]，直接装 wheel 会让 calcephpy
+      # 回落到 PyPI 的 sdist 现场编译（Linux 要 cmake+gcc，本镜像没有），作业会在
+      # 每个 tag 上卡住。导出锁文件里的运行期依赖（含 calcephpy 预编译 wheel 的
+      # 直链）先装依赖，再用 --no-deps 装 wheel 本体。
+      uv export --frozen --no-dev --no-emit-project --no-hashes > /tmp/wheel-deps.txt
+      python3 -m venv /tmp/wheel-verify
+      /tmp/wheel-verify/bin/pip install --quiet --disable-pip-version-check -r /tmp/wheel-deps.txt
+      /tmp/wheel-verify/bin/pip install --quiet --disable-pip-version-check --no-deps dist/*.whl
+      /tmp/wheel-verify/bin/pip check
+      # 换到项目目录之外，确保导入的是装好的 wheel 而不是源码树。
+      cd /tmp
+      /tmp/wheel-verify/bin/python - <<'PY'
+      import os
+      import sys
+
+      import e2m2e
+      from e2m2e import spice_ext
+      from e2m2e.api.facade import Facade, tool_inventory
+      from e2m2e.status import ConvergenceState
+
+      tag = os.environ["CI_COMMIT_TAG"].lstrip("v")
+      if e2m2e.__version__ != tag:
+          sys.exit(f"wheel 版本 {e2m2e.__version__} 与 tag {tag} 不一致")
+
+      spice_ext._check_rust_abi()
+      tools = tool_inventory(Facade())
+      if not tools:
+          sys.exit("工具面为空：接口元数据没有随 wheel 分发")
+
+      response = Facade().valid_ranges()
+      if response.status is not ConvergenceState.CONVERGED:
+          sys.exit(f"valid_ranges 未收敛：{response.message}")
+
+      print(
+          f"wheel 校验通过：{e2m2e.__version__}，{len(tools)} 个工具，"
+          f"ABI v{spice_ext._REQUIRED_RUST_ABI}"
+      )
+      PY
+
 # 两个构建作业的 wheel 汇到一处后统一校验与上传。CI_JOB_TOKEN 只能写本项目
 # 自己的包仓库，不需要额外的令牌变量。
 publish-internal:
@@ -274,6 +376,9 @@ publish-internal:
       artifacts: true
     - job: build-wheel-windows
       artifacts: true
+    - job: verify-wheel-linux
+    # Linux 侧的 Rust 测试同样拦住上传：红了不发版。
+    - job: rust-test-linux
   script:
     - python3 -m pip install --quiet --disable-pip-version-check twine
     - python3 -m twine check dist/*.whl

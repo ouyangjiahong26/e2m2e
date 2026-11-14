@@ -201,3 +201,17 @@ data by `test_fft.py`. The rest of the 2026-08-16 revision stands: SPICE kernels
 remain the supported runtime dependency, and this acceptance is definition-level
 checking of e2m2e's own ephemeris dynamics rather than external-software
 cross-checking.
+
+## Revision (2026-11-15, #899 collection-hook gatekeeper)
+
+Decision 2 described the primary-marker gatekeeper as meta-tests under
+`tests/_meta/` that collect every case and assert one primary class each. That
+form only saw the cases selected for the current run: running a subdirectory,
+or filtering with `-k` or `-m`, made it pass on the remaining subset.
+
+The rule now lives in a collection hook in `tests/marker_audit.py`, which reads
+the pre-filter collection set and aborts the run listing every violator. The
+gatekeeper is no longer a test file in `tests/_meta/`, so the Added list above
+refers to the historical layout. Marker conservation now applies to every run
+instead of only the full suite, which is a strictness increase, not a change of
+the rule. The surrounding decisions stand. See ADR 0021's 2026-11-14 revision.

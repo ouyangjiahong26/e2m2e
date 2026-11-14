@@ -122,7 +122,7 @@ test-python:  ## Python 测试（默认 xdist 并行；含 spice-gated，需先 
 	$(UV) python -m pytest tests/ -n $(PYTEST_WORKERS) --dist $(PYTEST_DIST)
 
 # 命令集须与 .gitlab-ci.yml 的 lint 与 typecheck 两个作业保持对齐（CI 不调用 make），改动任一边时同步另一边。
-check:  ## 格式 + lint + 类型/层级检查与 ABI、发版版本一致性（Rust + Python，与 .gitlab-ci.yml 对齐）
+check:  ## 格式 + lint + 结构/架构门禁 + 类型检查与 ABI、发版版本一致性（Rust + Python，与 .gitlab-ci.yml 对齐）
 	$(UV) python scripts/check_rust_abi_sync.py
 	$(UV) python scripts/check_release_version.py
 	cargo fmt --all -- --check
@@ -133,6 +133,8 @@ check:  ## 格式 + lint + 类型/层级检查与 ABI、发版版本一致性（
 	$(UV) python scripts/check_deleted_dir_refs.py
 	$(UV) python scripts/check_doc_quotes.py
 	$(UV) python scripts/check_mbse_drift.py
+	# tests/_meta 是架构契约的静态检查，不构建扩展也不读内核（ADR 0021 修订 #899）。
+	$(UV) python -m pytest tests/_meta
 	$(UV) python -m mypy e2m2e/ --ignore-missing-imports
 
 fmt:  ## 就地格式化（Rust + Python）

@@ -46,13 +46,21 @@ e2m2e 不向 PyPI 公开发布（ADR 0065）。wheel 托管在私有项目
    ``docs/conf.py`` 读取 ``pyproject.toml`` 的版本，不另改。
 2. 更新 ``CHANGELOG.md``：把 ``Unreleased`` 下的条目整理成新版本节。
 3. 提交并合入 ``master``。
-4. 打 tag 并推送：``git tag vX.Y.Z && git push origin vX.Y.Z``。
-5. 流水线自动执行：``release-version`` 校验 tag、``pyproject.toml``、
-   ``Cargo.toml`` 与 ``Cargo.lock`` 四处版本一致，``build-wheel-linux`` 与
-   ``build-wheel-windows`` 各自构建 wheel，``publish-internal`` 汇总后用
-   ``CI_JOB_TOKEN`` 上传到包仓库。
-6. 验证：按下面的安装命令在干净环境安装，``import e2m2e`` 后调一次
-   ``Facade().design_orbit``。
+4. 在本地运行 ``make test`` 并通过：Rust 工作区测试加 Python 全量测试。Python
+   全量测试只有这一步，tag 流水线不跑 Python 测试（ADR 0021 修订）。
+5. 打 tag 并推送：``git tag vX.Y.Z && git push origin vX.Y.Z``。
+6. 流水线自动执行。``release-version`` 校验 tag、``pyproject.toml``、
+   ``Cargo.toml`` 与 ``Cargo.lock`` 四处版本一致。``rust-test-linux`` 在
+   Linux 上串行跑 ``cargo test --workspace``，``rust-test-windows`` 同样
+   无条件运行。``build-wheel-linux`` 与 ``build-wheel-windows`` 各自构建
+   wheel。``verify-wheel-linux`` 在项目目录之外的干净虚拟环境里安装 Linux
+   wheel，核对版本号、Rust ABI、工具面，并调用一次不依赖内核的工具。
+   ``publish-internal`` 要等两个构建作业、``verify-wheel-linux`` 与
+   ``rust-test-linux`` 全部通过才用 ``CI_JOB_TOKEN`` 上传到包仓库。wheel
+   装不上、导入失败或任一测试红了时，流水线止于对应作业，不会上传。
+7. 验证：按下面的安装命令在干净环境安装，``import e2m2e`` 后调一次
+   ``Facade().design_orbit``。这一步是真实使用面的人工冒烟，流水线里的
+   校验只调不依赖内核的工具。
 
 同一版本号不能重复上传，GitLab 会以文件已存在拒绝。发版后发现 wheel 有问题
 时改版本号重发，不覆盖旧文件。
