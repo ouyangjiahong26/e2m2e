@@ -88,6 +88,7 @@ def _context_to_dict(ctx: Any) -> dict[str, Any]:
     d["_ctx_central_nu1"] = np.array(ctx.central_frequencies[0])
     d["_ctx_central_nu2"] = np.array(ctx.central_frequencies[1])
     d["_ctx_characteristic_exp"] = np.array(ctx.characteristic_exponent)
+    d["_ctx_force_cr3bp"] = np.array(bool(ctx.force_cr3bp))
     if ctx.gamma is not None:
         d["_ctx_gamma"] = np.array(ctx.gamma)
     return d
@@ -124,6 +125,13 @@ def _context_from_dict(d: dict[str, Any]) -> Any:
         mu_e=float(d["_ctx_mu_e"]),
         mu_m=float(d["_ctx_mu_m"]),
         mu_s=float(d["_ctx_mu_s"]),
+        # 旧存档没有 force_cr3bp 键：按存档记录的 spice_available 反推模型，
+        # 避免把已降级的 CR3BP 级数与星历模型混用。
+        force_cr3bp=(
+            bool(d["_ctx_force_cr3bp"])
+            if "_ctx_force_cr3bp" in d
+            else ("_ds_spice_available" in d and not bool(int(d["_ds_spice_available"])))
+        ),
     )
     return ctx
 

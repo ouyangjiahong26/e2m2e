@@ -48,9 +48,10 @@ _abi_ok: bool = False  # 进程级一次性缓存
 def _check_rust_abi() -> None:
     """校验 Rust 扩展 ABI 版本与源码要求一致；不一致或缺失即报，结果进程级缓存。
 
-    在首次使用 Rust 扩展符号时调用（惰性）。扩展不存在时抛
-    :class:`RustExtensionUnavailableError` （带 ``make dev`` 指引），
-    不静默降级。二进制版本与所需版本不等（过旧或过新）抛 ``RuntimeError``。
+    在首次使用 Rust 扩展符号时调用（惰性）。扩展不存在或二进制版本与所需
+    版本不等（过旧或过新）都抛 :class:`RustExtensionUnavailableError`
+    （带 ``make dev`` 指引），不静默降级。该异常继承 ``RuntimeError``，
+    裸 ``except RuntimeError`` 的调用点仍能捕获。
     """
     global _abi_ok
     if _abi_ok:
@@ -68,7 +69,7 @@ def _check_rust_abi() -> None:
         )
     actual = _py_abi_version()
     if actual != _REQUIRED_RUST_ABI:
-        raise RuntimeError(
+        raise RustExtensionUnavailableError(
             "e2m2e._integrators 编译产物与源码不一致"
             f"（ABI v{actual}，所需 v{_REQUIRED_RUST_ABI}）。"
             "请重建 Rust 扩展：make dev"

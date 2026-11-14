@@ -23,31 +23,29 @@ Hamilton 系的共轭动量 ``p``，**不做物理量换算**——``q``、``p``
   DS 段（``em_ds``）由生成函数 ``W`` 完成。
 - ``C``、``Cdot`` 不通过 qiao 的 ``globalparam.data_array`` 二进制表
   暴露，而由 :class:`NormalFormContext` + :mod:`._ephemeris` 在请求时刻
-  重新解析求值（SPICE 不可用时退化到纯 CR3BP 常值旋转）。
+  重新解析求值。
 
-退化（纯 CR3BP）：``C`` 取会合系单位旋转 ``[[0,1,0],[-1,0,0],[0,0,0]]``、
-``Cdot = 0`` （无量纲时间下为常数）。此时动量耦合项消失，
-``p = ρ̇``，即纯 CR3BP 退路；往返误差应在机器精度内。
+纯 CR3BP（``context.force_cr3bp=True``）：``C`` 取会合系单位旋转
+``[[0,1,0],[-1,0,0],[0,0,0]]``、``Cdot = 0`` （无量纲时间下为常数）。
+此时动量耦合项消失，``p = ρ̇``，往返误差在机器精度内。纯 CR3BP 必须
+显式选择。未设置该标志时星历查询失败原样上抛（ADR 0020 决策 4）。
 """
 
 from __future__ import annotations
 
-import logging
 from typing import TYPE_CHECKING
 
 import numpy as np
 import numpy.typing as npt
 
-logger = logging.getLogger(__name__)
-
 if TYPE_CHECKING:
     from ..context import NormalFormContext
 
 # ---------------------------------------------------------------------------
-# 默认（纯 CR3BP 退路）姿态矩阵
+# 显式纯 CR3BP 姿态矩阵
 # ---------------------------------------------------------------------------
 
-#: 纯 CR3BP 退路用的常值 EMR 旋转矩阵 ``C``（无量纲会合系）。
+#: 纯 CR3BP（``force_cr3bp=True``）用的常值 EMR 旋转矩阵 ``C``（无量纲会合系）。
 _CR3BP_C: npt.NDArray[np.floating] = np.array(
     [[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 0.0]], dtype=float
 )
@@ -64,8 +62,8 @@ def _resolve_C_Cdot(
     - ``context.force_cr3bp=True``：**显式纯 CR3BP**——``C`` 取会合系常值
       旋转、``Cdot_dim = 0``，不探 SPICE。这是 CR3BP 中心流形约化的正路
       （动量耦合项消失、``p = ρ̇``），不是降级。
-    - 默认：通过 :mod:`._ephemeris` 取月球瞬时姿态（SPICE）；SPICE 不可用时
-      退化到上述 CR3BP 常值（保留向后兼容）。
+    - 默认：通过 :mod:`._ephemeris` 取月球瞬时姿态（SPICE）。星历查询失败
+      原样上抛，不退化到纯 CR3BP（ADR 0020 决策 4）。
 
     与 :mod:`._ephemeris.eval_params` 一致：``Cpq = Cdot_dimᵀ · C``。
     """
@@ -73,27 +71,23 @@ def _resolve_C_Cdot(
         return _CR3BP_C.copy(), np.zeros((3, 3), dtype=float)
     tu_days = float(context.TU) / 86400.0
     jd = float(context.epoch) + float(t) * tu_days
-    try:
-        from .._ephemeris import _derive_moon_param, _ephemeris_states
+    from .._ephemeris import _derive_moon_param, _ephemeris_states
 
-        r_em, v_em, r_es, v_es = _ephemeris_states(jd)
-        # _derive_moon_param 返回 (C, Cdot, Cdotdot, A_em)（见 _ephemeris.py）
-        C, cdot, _, _ = _derive_moon_param(
-            r_em,
-            v_em,
-            r_es,
-            v_es,
-            mu_e=float(context.mu_e),
-            mu_m=float(context.mu_m),
-            mu_s=float(context.mu_s),
-            lu=float(context.LU),
-            tu=float(context.TU),
-        )
-        cdot_dim = np.asarray(cdot, dtype=float) * float(context.TU)
-        return np.asarray(C, dtype=float), cdot_dim
-    except Exception:
-        logger.warning("EM 参数计算失败，退化到纯 CR3BP（C=常值, Cdot=0）", exc_info=True)
-        return _CR3BP_C.copy(), np.zeros((3, 3), dtype=float)
+    r_em, v_em, r_es, v_es = _ephemeris_states(jd)
+    # _derive_moon_param 返回 (C, Cdot, Cdotdot, A_em)（见 _ephemeris.py）
+    C, cdot, _, _ = _derive_moon_param(
+        r_em,
+        v_em,
+        r_es,
+        v_es,
+        mu_e=float(context.mu_e),
+        mu_m=float(context.mu_m),
+        mu_s=float(context.mu_s),
+        lu=float(context.LU),
+        tu=float(context.TU),
+    )
+    cdot_dim = np.asarray(cdot, dtype=float) * float(context.TU)
+    return np.asarray(C, dtype=float), cdot_dim
 
 
 # ---------------------------------------------------------------------------

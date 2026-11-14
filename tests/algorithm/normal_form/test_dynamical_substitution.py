@@ -24,6 +24,7 @@ from e2m2e.algorithm.normal_form.constants import JD0_J2000
 from e2m2e.algorithm.normal_form.dynamical_substitution import (
     DynamicalSubstituteCorrector,
     DynamicalSubstituteResult,
+    _bdot2a,
     _second_derivative,
 )
 from e2m2e.algorithm.normal_form.substitute_shooting import (
@@ -34,6 +35,7 @@ from e2m2e.algorithm.normal_form.substitute_shooting import (
     solve_block_tridiagonal,
 )
 from e2m2e.data.templates.enums import LibrationPoint
+from e2m2e.exceptions import RustExtensionUnavailableError
 from e2m2e.status import ConvergenceState
 
 pytestmark = pytest.mark.theory
@@ -424,3 +426,59 @@ def test_second_derivative_preserves_shape_contract():
 
     np.testing.assert_array_equal(_second_derivative(np.zeros(1), 0.1), 0.0)
     np.testing.assert_array_equal(_second_derivative(np.zeros((1, 3)), 0.1), 0.0)
+
+
+# ---------------------------------------------------------------------------
+# 星历失败的传播契约（ADR 0020 决策 4）
+# ---------------------------------------------------------------------------
+
+
+def _bdot2a_inputs(n: int = 3):
+    """构造 ``_bdot2a`` 的形状合法输入。"""
+    B = np.tile(np.eye(3), (n, 1, 1))
+    Bdot = np.zeros_like(B)
+    Bddot = np.zeros_like(B)
+    tlist = np.linspace(0.0, 1.0, n)
+    return B, Bdot, Bddot, tlist
+
+
+def test_bdot2a_propagates_extension_unavailable(l1_context, monkeypatch):
+    """扩展缺失原样上抛，不被包装成星历失败的 RuntimeError。"""
+    import e2m2e.algorithm.normal_form._ephemeris as eph
+
+    def _broken(*args, **kwargs):
+        raise RustExtensionUnavailableError("请先构建：make dev")
+
+    monkeypatch.setattr(eph, "eval_params", _broken)
+    B, Bdot, Bddot, tlist = _bdot2a_inputs()
+
+    with pytest.raises(RustExtensionUnavailableError, match="make dev"):
+        _bdot2a(l1_context, B, Bdot, Bddot, tlist, use_cr3bp=False)
+
+
+def test_bdot2a_propagates_programming_errors(l1_context, monkeypatch):
+    """编程错误原样上抛，不被当成星历失败。"""
+    import e2m2e.algorithm.normal_form._ephemeris as eph
+
+    def _broken(*args, **kwargs):
+        raise TypeError("simulated programming error")
+
+    monkeypatch.setattr(eph, "eval_params", _broken)
+    B, Bdot, Bddot, tlist = _bdot2a_inputs()
+
+    with pytest.raises(TypeError, match="simulated programming error"):
+        _bdot2a(l1_context, B, Bdot, Bddot, tlist, use_cr3bp=False)
+
+
+def test_bdot2a_reports_ephemeris_failure_without_degrading(l1_context, monkeypatch):
+    """预期星历失败转成带指引的 RuntimeError，不退化为纯 CR3BP。"""
+    import e2m2e.algorithm.normal_form._ephemeris as eph
+
+    def _broken(*args, **kwargs):
+        raise RuntimeError("simulated ephemeris failure")
+
+    monkeypatch.setattr(eph, "eval_params", _broken)
+    B, Bdot, Bddot, tlist = _bdot2a_inputs()
+
+    with pytest.raises(RuntimeError, match="force_cr3bp=True"):
+        _bdot2a(l1_context, B, Bdot, Bddot, tlist, use_cr3bp=False)

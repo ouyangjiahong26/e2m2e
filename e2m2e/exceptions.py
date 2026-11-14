@@ -32,8 +32,9 @@ class E2M2EError(Exception):
 class RustExtensionUnavailableError(E2M2EError, RuntimeError):
     """需要使用 Rust 扩展但扩展不可用/缺少所需符号时抛出。
 
-    [English] Raised when the Rust extension is required but unavailable or
-    missing needed symbols. spice is the default and only supported feature
+    [English] Raised when the Rust extension is required but unavailable,
+    missing needed symbols, or built with a different ABI version than the
+    source requires. spice is the default and only supported feature
     (ADR 0009): core compute paths must run on the Rust extension with no
     silent fallback to Python/scipy. Message includes a ``make dev`` fix hint.
     Also subclasses :class:`RuntimeError` so bare ``except RuntimeError`` sites
@@ -41,8 +42,8 @@ class RustExtensionUnavailableError(E2M2EError, RuntimeError):
 
     spice 是默认且唯一支持的 feature（ADR 0009）：核心计算路径必须由
     Rust 扩展承载，不允许静默回退到 Python/scipy。扩展未构建、构建
-    不含 spice feature、或符号缺失时在使用处抛本异常，错误信息含
-    ``make dev`` 修复指引。
+    不含 spice feature、符号缺失或二进制 ABI 版本与源码要求不一致时
+    在使用处抛本异常，错误信息含 ``make dev`` 修复指引。
 
     同时继承 :class:`E2M2EError` （库内统一捕获）与 :class:`RuntimeError`
     （兼容裸 ``RuntimeError`` 捕获点）。

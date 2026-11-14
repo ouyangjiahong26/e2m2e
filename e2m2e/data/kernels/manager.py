@@ -53,6 +53,31 @@ if TYPE_CHECKING:
 
 _logger = logging.getLogger(__name__)
 
+
+def _naif_key(spice, body: str) -> str:
+    """单个天体名转 NAIF 编号字符串。未注册的名字用大写名。"""
+    from spiceypy.utils.exceptions import SpiceyError
+
+    try:
+        naif_id = spice.bods2c(body)
+    except SpiceyError:
+        return body.upper()
+    return str(naif_id) if naif_id > 0 else body.upper()
+
+
+def _naif_keys(bodies: list[str]) -> list[str]:
+    """批量转换天体名。``spiceypy`` 缺失时全部退回大写名。
+
+    每个天体独立转换：一个名字未注册只影响它自己，不让整批退回名字。
+    其他异常（编程错误等）原样上抛。
+    """
+    try:
+        spice = get_spiceypy()
+    except ImportError:
+        return [body.upper() for body in bodies]
+    return [_naif_key(spice, body) for body in bodies]
+
+
 # 闰秒内核（.tls 文件）的搜索路径列表。
 # 按优先级依次搜索：项目内置 kernels 目录 → 环境变量 SPICE_KERNEL_DIR。
 # 注意：data/kernels/ 距仓库根三级，仓库根用 parents[3]。
@@ -462,14 +487,9 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
         from e2m2e.spice_ext import require_rust_extension
 
         require_rust_extension("enable_ephem_cache")
-        # 天体名 → NAIF-ID 字符串（与 third_body_gravity.py 的
-        # _name_or_id 一致；失败保留名字）
-        try:
-            import spiceypy as _sp
-
-            id_keys = [str(_sp.bods2c(b)) if _sp.bods2c(b) > 0 else b.upper() for b in bodies]
-        except Exception:
-            id_keys = [b.upper() for b in bodies]
+        # 天体名 → NAIF-ID 字符串。与 third_body_gravity.py 的 _name_or_id
+        # 一样只对 SPICE 未注册的名字退回名字，区别是这里统一转大写。
+        id_keys = _naif_keys(bodies)
 
         frame_pairs = frame_pairs or [(frame, "J2000")]
         sxform_pairs = sxform_pairs or []

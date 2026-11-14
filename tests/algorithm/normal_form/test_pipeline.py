@@ -15,6 +15,7 @@ import warnings
 
 import numpy as np
 import pytest
+from spiceypy.utils.exceptions import SpiceyError
 
 from e2m2e.algorithm.normal_form import (
     NormalFormPipeline,
@@ -26,6 +27,7 @@ from e2m2e.algorithm.normal_form.dynamical_substitution import (
 )
 from e2m2e.algorithm.normal_form.quasi_floquet import QuasiFloquetResult
 from e2m2e.data.templates.enums import LibrationPoint
+from e2m2e.exceptions import RustExtensionUnavailableError
 from e2m2e.status import ConvergenceState
 
 pytestmark = pytest.mark.theory
@@ -123,25 +125,10 @@ def test_catalog_transformer_roundtrip(fast_pipeline):
     np.testing.assert_allclose(back, x0, atol=1e-6)
 
 
-def test_reduce_works_without_spice_kernels(earth_moon_system, monkeypatch):
-    """显式 spice_optional 路径：SPICE 探测失败时回退纯 CR3BP 仍跑通。
-
-    与共享 fixture 的显式 CR3BP 上下文不同，本测试针对回退分支本身，
-    故构造未设 force_cr3bp 的上下文并以 monkeypatch 模拟内核缺失。
-    """
-    import e2m2e.algorithm.normal_form.dynamical_substitution as ds
+def _spice_optional_setup(earth_moon_system):
+    """构造显式 spice_optional 的流水线与未设 force_cr3bp 的上下文。"""
     from e2m2e.algorithm.normal_form import NormalFormContext
     from e2m2e.algorithm.normal_form.constants import JD0_J2000
-
-    def _broken(*args, **kwargs):
-        raise RuntimeError("simulated SPICE missing")
-
-    monkeypatch.setattr(
-        "e2m2e.algorithm.normal_form._ephemeris.eval_params",
-        _broken,
-        raising=False,
-    )
-    monkeypatch.setattr(ds, "_build_dynamics_rhs_spice", _broken)
 
     context = NormalFormContext(
         system=earth_moon_system,
@@ -163,6 +150,39 @@ def test_reduce_works_without_spice_kernels(earth_moon_system, monkeypatch):
             "spice_optional": True,
         },
     )
+    return pipeline, context
+
+
+def _inject_spice_failure(monkeypatch, exc: BaseException) -> None:
+    """让星历探测与动力学右端项构造都抛 ``exc``。"""
+    import e2m2e.algorithm.normal_form.dynamical_substitution as ds
+
+    def _broken(*args, **kwargs):
+        raise exc
+
+    monkeypatch.setattr(
+        "e2m2e.algorithm.normal_form._ephemeris.eval_params",
+        _broken,
+        raising=False,
+    )
+    monkeypatch.setattr(ds, "_build_dynamics_rhs_spice", _broken)
+
+
+@pytest.mark.parametrize(
+    "exc",
+    [RuntimeError("simulated SPICE missing"), SpiceyError("simulated SPICE error")],
+    ids=["runtime_error", "spicey_error"],
+)
+def test_reduce_works_without_spice_kernels(earth_moon_system, monkeypatch, exc):
+    """显式 spice_optional 路径：星历失败时回退纯 CR3BP 仍跑通。
+
+    与共享 fixture 的显式 CR3BP 上下文不同，本测试针对回退分支本身，
+    故构造未设 force_cr3bp 的上下文并以 monkeypatch 模拟内核缺失。
+    两条用例分别覆盖 ``_is_ephemeris_failure`` 的 RuntimeError 与
+    SpiceyError 分支。
+    """
+    pipeline, context = _spice_optional_setup(earth_moon_system)
+    _inject_spice_failure(monkeypatch, exc)
 
     x0 = np.array([1e-3, 0.0, 0.0, 0.0, 0.0, 0.0])
     with warnings.catch_warnings():
@@ -172,6 +192,31 @@ def test_reduce_works_without_spice_kernels(earth_moon_system, monkeypatch):
     assert result.status is ConvergenceState.CONVERGED
     assert result.ds_result.spice_available is False
     assert result.catalog_transformer is not None
+    # 降级只发生在流水线内部的副本上，调用方持有的 context 不被改写。
+    assert context.force_cr3bp is False
+    assert pipeline.context.force_cr3bp is False
+    assert result.context is not context
+    assert result.context.force_cr3bp is True
+    transformer = result.catalog_transformer
+    x = np.array([1e-3, -1e-3, 0.0, 0.0, 1e-4, -1e-4])
+    param = transformer.rho_to_param(x, 1.0)
+    np.testing.assert_allclose(transformer.param_to_rho(param, 1.0), x, atol=1e-6)
+
+
+def test_reduce_does_not_degrade_on_extension_unavailable(earth_moon_system, monkeypatch):
+    """``spice_optional=True`` 也不把扩展缺失当成星历失败降级。"""
+    pipeline, context = _spice_optional_setup(earth_moon_system)
+    _inject_spice_failure(
+        monkeypatch,
+        RustExtensionUnavailableError("e2m2e._integrators 不可用，请先构建：make dev"),
+    )
+
+    result = pipeline.reduce(np.array([1e-3, 0.0, 0.0, 0.0, 0.0, 0.0]))
+
+    assert result.status is not ConvergenceState.CONVERGED
+    assert result.ds_result is None
+    assert "make dev" in result.message
+    assert context.force_cr3bp is False
 
 
 # ---------------------------------------------------------------------------

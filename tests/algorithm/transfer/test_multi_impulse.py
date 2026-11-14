@@ -19,6 +19,7 @@ from e2m2e.algorithm.transfer import (
     StateTerminal,
     TransferSolution,
 )
+from e2m2e.exceptions import RustExtensionUnavailableError
 from e2m2e.status import ConvergenceState
 
 pytestmark = pytest.mark.orchestration
@@ -195,3 +196,54 @@ class TestValidation:
         assert sol.arrival_delta_v < 1e-9
         with pytest.raises(ValueError, match="端点方向"):
             transfer.check_primer_vector(sol)
+
+
+class TestUnexpectedFailurePropagation:
+    """扩展缺失与编程错误上抛，不被当成弧段封闭失败罚出搜索域。"""
+
+    @staticmethod
+    def _patch_lambert(monkeypatch, exc: BaseException) -> None:
+        import e2m2e.algorithm.transfer.multi_impulse as mi
+
+        def _broken(*args, **kwargs):
+            raise exc
+
+        monkeypatch.setattr(mi, "solve_lambert", _broken)
+
+    def test_objective_propagates_programming_error(self, monkeypatch):
+        """目标函数只把预期失败折成罚值，TypeError 原样上抛。"""
+        self._patch_lambert(monkeypatch, TypeError("simulated programming error"))
+        transfer = _make_transfer(TOF_HOHMANN)
+        y = np.array([0.5 * TOF_HOHMANN, R1, 0.0, 0.0])
+        with pytest.raises(TypeError, match="simulated programming error"):
+            transfer._total_dv(y, transfer.closure)
+
+    def test_objective_propagates_extension_unavailable(self, monkeypatch):
+        """目标函数不把扩展缺失折成罚值。"""
+        self._patch_lambert(monkeypatch, RustExtensionUnavailableError("请先构建：make dev"))
+        transfer = _make_transfer(TOF_HOHMANN)
+        y = np.array([0.5 * TOF_HOHMANN, R1, 0.0, 0.0])
+        with pytest.raises(RustExtensionUnavailableError, match="make dev"):
+            transfer._total_dv(y, transfer.closure)
+
+    def test_default_guess_propagates_extension_unavailable(self, monkeypatch):
+        """默认初猜的回退不吞扩展缺失。"""
+        self._patch_lambert(monkeypatch, RustExtensionUnavailableError("请先构建：make dev"))
+        transfer = _make_transfer(TOF_HOHMANN)
+        with pytest.raises(RustExtensionUnavailableError, match="make dev"):
+            transfer._default_x0(1, transfer.closure)
+
+    def test_objective_returns_penalty_for_expected_failure(self, monkeypatch):
+        """预期弧段封闭失败仍折成罚值，搜索继续。"""
+        self._patch_lambert(monkeypatch, RuntimeError("Lambert 不收敛"))
+        transfer = _make_transfer(TOF_HOHMANN)
+        y = np.array([0.5 * TOF_HOHMANN, R1, 0.0, 0.0])
+        assert transfer._total_dv(y, transfer.closure) == 1e3
+
+    def test_default_guess_falls_back_for_expected_failure(self, monkeypatch):
+        """预期弧段封闭失败仍回退端点线性插值初猜。"""
+        self._patch_lambert(monkeypatch, ValueError("退化几何"))
+        transfer = _make_transfer(TOF_HOHMANN)
+        y0 = transfer._default_x0(1, transfer.closure)
+        assert y0.shape == (4,)
+        assert np.all(np.isfinite(y0))

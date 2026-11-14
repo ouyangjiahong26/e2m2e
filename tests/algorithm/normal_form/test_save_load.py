@@ -46,6 +46,7 @@ def l1_context(earth_moon_system):
         libration_point=LibrationPoint.L1,
         epoch=JD0_J2000,
         order=4,
+        force_cr3bp=True,
     )
 
 
@@ -180,9 +181,28 @@ def test_context_scalar_params_match(l1_context, tmp_path):
     assert loaded.context.epoch == pytest.approx(l1_context.epoch, abs=1e-10)
     assert loaded.context.order == l1_context.order
     assert loaded.context.libration_point == l1_context.libration_point
+    assert loaded.context.force_cr3bp is True
     np.testing.assert_allclose(
         loaded.context.libration_position, l1_context.libration_position, atol=1e-14
     )
+
+
+def test_load_legacy_archive_infers_model_from_spice_available(l1_context, tmp_path):
+    """旧存档缺 force_cr3bp 键时按存档的 spice_available 反推模型。"""
+    result = _make_normal_form_result(l1_context)
+    path = tmp_path / "legacy.npz"
+    result.save(path)
+
+    data = dict(np.load(path, allow_pickle=False))
+    del data["_ctx_force_cr3bp"]
+    np.savez(path, **data)
+
+    # 降级产物的 spice_available 为 False：载入后按纯 CR3BP 模型解释。
+    assert NormalFormResult.load(path).context.force_cr3bp is True
+
+    data["_ds_spice_available"] = np.array(1)
+    np.savez(path, **data)
+    assert NormalFormResult.load(path).context.force_cr3bp is False
 
 
 # ---------------------------------------------------------------------------

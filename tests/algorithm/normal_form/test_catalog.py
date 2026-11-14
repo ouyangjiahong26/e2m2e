@@ -12,14 +12,15 @@
 输入三个子结果（DS / QF / CM）的构造沿用 ``test_center_manifold.py`` /
 ``test_quasi_floquet.py`` 的范式：本切片的变换链只读 ``W_poly``、
 ``B_at(t)``、``W_series``，故用 ``B=I`` 的最小 QF 结果 + 注入高阶项的
-CM 结果 + 构造的小 DS 结果。SPICE 不可用时 rho↔em 段退化到纯 CR3BP
-（``p = ρ̇``），往返仍为机器精度。
+CM 结果 + 构造的小 DS 结果。上下文显式设置 ``force_cr3bp=True``，rho↔em
+段走纯 CR3BP（``p = ρ̇``），不依赖 SPICE，往返仍为机器精度。
 """
 
 from __future__ import annotations
 
 import numpy as np
 import pytest
+from kernel_helpers import requires_spice
 
 # sympy 是 normal-form optional dep；未安装时整个文件 skip（不 error）。
 pytest.importorskip("sympy")
@@ -64,7 +65,22 @@ pytestmark = pytest.mark.theory
 
 @pytest.fixture
 def l1_context(earth_moon_system):
-    """L1 共线点上下文。"""
+    """L1 共线点上下文，显式纯 CR3BP（不探 SPICE）。"""
+    from e2m2e.algorithm.normal_form import NormalFormContext
+    from e2m2e.algorithm.normal_form.constants import JD0_J2000
+
+    return NormalFormContext(
+        system=earth_moon_system,
+        libration_point=LibrationPoint.L1,
+        epoch=JD0_J2000,
+        order=4,
+        force_cr3bp=True,
+    )
+
+
+@pytest.fixture
+def l1_context_ephemeris(earth_moon_system):
+    """L1 共线点上下文，默认星历模型（rho↔EM 段查 SPICE）。"""
     from e2m2e.algorithm.normal_form import NormalFormContext
     from e2m2e.algorithm.normal_form.constants import JD0_J2000
 
@@ -213,6 +229,47 @@ def test_rho_em_rejects_bad_shape(l1_context):
         rho_to_em(np.zeros(7), 0.0, l1_context)
     with pytest.raises(ValueError, match="X_em"):
         em_to_rho(np.zeros(3), 0.0, l1_context)
+
+
+def test_rho_em_does_not_degrade_when_ephemeris_fails(l1_context_ephemeris, monkeypatch):
+    """星历查询失败原样上抛，不再返回 CR3BP 常值矩阵。"""
+    import e2m2e.algorithm.normal_form._ephemeris as eph
+
+    def _broken(*args, **kwargs):
+        raise RuntimeError("simulated ephemeris failure")
+
+    monkeypatch.setattr(eph, "_ephemeris_states", _broken)
+
+    with pytest.raises(RuntimeError, match="simulated ephemeris failure"):
+        rho_to_em(np.zeros(6), 0.5, l1_context_ephemeris)
+    with pytest.raises(RuntimeError, match="simulated ephemeris failure"):
+        em_to_rho(np.zeros(6), 0.5, l1_context_ephemeris)
+
+
+def test_rho_em_does_not_swallow_programming_errors(l1_context_ephemeris, monkeypatch):
+    """编程错误原样上抛，不被当成星历失败。"""
+    import e2m2e.algorithm.normal_form._ephemeris as eph
+
+    def _broken(*args, **kwargs):
+        raise TypeError("simulated programming error")
+
+    monkeypatch.setattr(eph, "_ephemeris_states", _broken)
+
+    with pytest.raises(TypeError, match="simulated programming error"):
+        rho_to_em(np.zeros(6), 0.5, l1_context_ephemeris)
+
+
+@pytest.mark.spice
+@requires_spice
+def test_rho_em_roundtrip_with_ephemeris(l1_context_ephemeris, spice_manager):
+    """星历模型的 rho↔EM 往返仍为机器精度（正常路径覆盖）。"""
+    rng = np.random.default_rng(43)
+    X_rho = 1e-3 * rng.standard_normal(6)
+    t = 1.23
+    X_em = rho_to_em(X_rho, t, l1_context_ephemeris)
+    # 星历路径的动量耦合项非零，证明没有走纯 CR3BP 常量。
+    assert not np.allclose(X_em[3:], X_rho[3:])
+    np.testing.assert_allclose(em_to_rho(X_em, t, l1_context_ephemeris), X_rho, atol=1e-14)
 
 
 # ---------------------------------------------------------------------------

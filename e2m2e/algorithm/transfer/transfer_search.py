@@ -23,6 +23,7 @@ from typing import Any
 import numpy as np
 
 from ...data.types.orbit import Orbit
+from ...status import FailureCause
 from ..dynamics import CR3BPDynamics, CR3BPSystem
 from ..results import TransferCandidateResult
 from . import search_geometry, search_parallel
@@ -242,7 +243,20 @@ class TransferSearch:
         if initial_guess is None:
             if self._search_results:
                 feasible = self.get_feasible_results()
-                initial_guess = feasible[0] if feasible else self._search_results[0]
+                if feasible:
+                    initial_guess = feasible[0]
+                else:
+                    # BACKEND_FAILURE 代表工作单元出错，不是“不可行候选”，
+                    # 不能拿来当初始猜测继续优化。逐 α 积分失败属于预期
+                    # 搜索结果，仍可提供出发状态作为初猜。
+                    usable = [
+                        r
+                        for r in self._search_results
+                        if r.cause is not FailureCause.BACKEND_FAILURE
+                    ]
+                    if not usable:
+                        raise ValueError("搜索没有产生可用候选：全部出发点处理失败")
+                    initial_guess = usable[0]
             else:
                 raise ValueError("必须提供 initial_guess 或先运行 search()")
 

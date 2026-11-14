@@ -98,6 +98,10 @@ class NormalFormContext:
                 已全局加载 SPICE 内核也走 CR3BP，避免星历几何进入约化、使
                 quasi-Floquet↔中心流形 Lie 级数 ODE 失稳。是 CR3BP 约化的
                 正路声明，不是 SPICE 不可用→降级。
+                ``DynamicalSubstituteCorrector`` 在显式 ``spice_optional=True``
+                且星历不可用时改用一份本标志为 True 的上下文副本继续，
+                使整条链与降级结果一致，避免 rho↔EM 仍按星历模型求值。
+                调用方持有的对象不被改写。
 
         Raises:
             ValueError: ``order`` 非正整数；``libration_point`` 非法。
