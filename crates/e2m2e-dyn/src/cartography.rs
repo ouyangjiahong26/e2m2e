@@ -129,7 +129,6 @@ pub(crate) fn inv_cube(d2: f64) -> f64 {
 }
 
 /// 地心点质量加速度 + ∂a/∂r（3×3 行优先展平）。
-#[allow(clippy::too_many_arguments)]
 fn accel_and_jacobian(config: &FateMapConfig, r: &[f64; 3], t_s: f64) -> ([f64; 3], [f64; 9]) {
     let mut acc = [0.0_f64; 3];
     let mut jac = [0.0_f64; 9];
