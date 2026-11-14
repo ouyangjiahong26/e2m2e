@@ -729,9 +729,8 @@ class Continuation:
                         _tf2,
                     )
                 X = X_predictor_only.copy()
-                # [FIX] 同步把 Xdot 也回退到预测方向(以欧拉预测结果为基准重新求切向量)
-                # 防止使用 stale Xdot 造成下一轮 PAL 牛顿迭代从错误初值起步
-                # 实际不重新求,因为下面会通过差分修正收敛,这里不动 Xdot
+                # 回退只替换 X；Xdot 保留本轮 PAL 解的切向量，它既是下一步
+                # 欧拉预测的方向，也是下一轮伪弧长约束的切向参考，每轮都会重算。
 
             SV0_corr = SV0i.copy()
             # CR3BP 有 z→−z 镜像对称：目标半球（td·z>0）延拓中 PAL 牛顿

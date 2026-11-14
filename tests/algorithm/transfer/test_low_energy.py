@@ -21,3 +21,9 @@ class TestDesignLowEnergyTransfer:
         dummy = Orbit(states=[[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]], times=[0.0], system=None)
         with pytest.raises(ValueError, match="cr3bp"):
             design_low_energy_transfer(OrbitTerminal(dummy), dummy, model="bcr4bp")
+
+    def test_epoch_raises_before_computation(self):
+        """星历转换未接入时，非 None 的 epoch 明确报错，不返回与历元无关的结果。"""
+        dummy = Orbit(states=[[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]], times=[0.0], system=None)
+        with pytest.raises(ValueError, match="epoch"):
+            design_low_energy_transfer(OrbitTerminal(dummy), dummy, epoch=0.0)

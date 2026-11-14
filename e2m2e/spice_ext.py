@@ -5,9 +5,9 @@ its own kernel pool, separate from the Python spiceypy instance (dual-instance
 bridge, ADR 0016), so kernel load/unload and the ephemeris-cache switches have
 to reach ``spice_furnsh``/``spice_unload``/``enable_ephem_cache``/
 ``disable_ephem_cache`` without routing through the numerics facade
-``e2m2e.integrators`` (which itself reaches the algorithm layer). This
-package-root leaf is that legal channel: importable by every layer, importing
-no layer itself (ADR 0039). It also owns the extension ABI gate shared with
+``e2m2e.integrators``, which sits above this leaf and would invert the
+layer direction. This package-root leaf is that legal channel: importable by
+every layer, importing no layer itself (ADR 0039). It also owns the extension ABI gate shared with
 the facade—``_check_rust_abi``/``_abi_ok``—and a ``require_rust_extension``
 checking its own module-level symbols; the facade keeps a thin shell with the
 same behaviour, checking facade globals.

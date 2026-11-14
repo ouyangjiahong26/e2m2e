@@ -13,6 +13,7 @@
 - **转移网格搜索、弱稳定边界与低能配对的 Rust 后端口入迁到算法层**：`e2m2e.integrators` 的 `grid_search_rust`、`grid_search_rust_serial`、`low_energy_patch_rust`、`wsb_search_rust` 四个名字连同参数整理与结果转换一起迁入 `e2m2e.algorithm.transfer`，分别落在 `search_parallel`、`low_energy`、`wsb` 三个模块，函数签名、参数含义与返回结构不变。门面保留扩展原符号与 ABI 校验，不再导出这四个名字。迁移：`from e2m2e.integrators import grid_search_rust` 改为 `from e2m2e.algorithm.transfer.search_parallel import grid_search_rust`，`grid_search_rust_serial` 同样来自该模块，`low_energy_patch_rust` 来自 `e2m2e.algorithm.transfer.low_energy`，`wsb_search_rust` 来自 `e2m2e.algorithm.transfer.wsb`。(#911)
 - **l5 的 amplitude_in 输入域收窄到 95000 km**：`valid_ranges` 对 `l5` 声明 `amplitude_in` 的 (0, 95000] km 包络，该区间经请求校验成为硬性拒绝边界，`l5` 请求的 `amplitude_in` 落在 (95000, 100000] km 时从接受变为 `INVALID_PARAMS`。收窄依据是请求缺省一年时长下 `l5` 在 100000 km 修正收敛后长期传播步长塌缩（ADR 0071），避免调用方拿到长期发散的产物。`l4` 的包络是 (0, 100000] km，与字段级上限一致，行为不变。迁移：把 `l5` 请求的 `amplitude_in` 降到 95000 km 以内。确需更大振幅的 `l5` 只能在算法层绕过请求校验调用并自行确认长期有界性，或按 ADR 0071 的修订流程扩展包络（补扫显示 98000 km 仍收敛）。(ADR 0071, #913)
 - **文档工具链改由 dependency group 声明，`[docs]` 可选依赖删除**：`[project.optional-dependencies].docs` 删除，文档工具链迁到 `[dependency-groups].docs`，CI 的 `.docs-build` 模板、`make docs`、README 与 AGENTS.md 不再各自列出包名串。CI 先安装 uv 再执行 `uv sync --only-group docs --no-install-project --locked`，本地 `make docs` 用同一命令加 `--inexact` 保留 `make dev` 装好的依赖，两者都按 `uv.lock` 安装 Sphinx 8.1.3，文档门禁不再随上游发布漂移到 Sphinx 9.x。迁移：`pip install e2m2e[docs]` 改为在仓库内运行 `make docs`，或自行安装 `sphinx>=8,<9`、`myst-parser>=4`、`sphinx-autoapi>=3.6`、`shibuya`。文档构建仍不安装项目本体、Rust 或 SPICE。（#901）
+- **低能转移入口拒绝非空的 `epoch` 参数**：`design_low_energy_transfer` 的公开签名接受 `epoch`，但星历转换尚未接入，传入时只记一条 info 日志，返回值与历元无关，调用方会拿到看似与该历元相关的结果。现 `epoch` 非 `None` 即抛 `ValueError`，`None` 的行为不变，模块内过期的 TODO 删除，入口校验新增一条回归用例。仓库内没有调用方传入该参数。迁移：删除调用处的 `epoch` 实参，需要历元相关结果的调用方暂不能使用该入口。（#906）
 
 ### FIX
 - **转移编排与坐标转换入口改用 DE421 地月质量比**：转移编排器的模块常量与弱稳定边界到达段精化、会合系与 J2000/EPPR 互转入口、HMN 显示转换默认参数共四处残留的 1965 年旧值 0.0121506683 字面量统一改为 `EARTH_MOON_MU`（DE421 基准，ADR 0022）。弱稳定边界链路的搜索段与精化段自此使用同一套质量比，不再混用两套动力学参数。受影响链路的数值结果随质量比变化整体微移（两值相差约 8.3e-8，会合系地球质心位置约 32 m），相关测试期望值同步改为与 DE421 同源。常量来源元测试新增两项守护：算法默认值断言扩展到转移编排与显示转换入口，并按 AST 全包扫描退役旧值的数值字面量，docstring 中的废弃历史说明不受影响。转移搜索基准脚本的系统常数一并同源化。（#893）
@@ -37,6 +38,7 @@
 
 ### CLEANUP
 - **积分器门面的符号清单收敛为单一来源，五个同构打靶包装器合为一个工厂**：`e2m2e.integrators` 此前分别维护装载清单、`__all__` 与类型声明三份符号清单，三者互不一致，三个扩展符号与五个被包装覆盖的名字缺类型声明，模块整体关闭未定义名检查所以漏写没有报警。现由一张 `_EXTENSION_SYMBOLS` 表驱动装载循环、公共面与模块属性，只读原始符号另有小集合排除出公共面，模块内直接调用的五个动态名字单独声明，其余公共名字由模块级 `__getattr__` 交给类型检查器当作 `Any`，新增 Rust 符号只改表里一处。五个打靶入口改由带名字参数的工厂生成，判空与报错文案统一走 `spice_ext._ensure_symbols`，不再按被同名包装器覆盖的名字做恒真的预检。装载表里无人引用的 `PlanarPalRustResult` 与 `WsbCandidate` 一并删除。`tests/_meta` 新增元测试守护装载表、公共面与类型声明三者一致。（#911）
+- **代码内注释按当前实现改写，依赖与构建指引统一到现行约定**：四处声称存在 Python、sympy 或纯 CR3BP 回退的注释与当前抛错路径不符，改为说明扩展缺失、SPICE 资源缺失即报错；过期二进制提示区分 `make dev` 与 `make dev-release`，MCP 缺失提示改为 `uv pip install "e2m2e[mcp]"`，转移搜索基准脚本的用法示例去掉机器相关的 `CSPICE_DIR` 与 `LIBCLANG_PATH` 以及失效的 `--features spice` 建议。ADR 0057 之后的旧依赖名 `cspice-sys` 在脚本、Makefile、AGENTS、Rust 源与相关测试的注释里按实际调用层改为 `cspice-rs` 或 `cspice-rs-sys`，并删除对上游 `build.rs` 行号的引用。转移配置、SCipy NLP 约束、模板枚举与延拓回退处的迁移与修正过程叙述删除，只留当前代码的约束与语义。（#906）
 
 
 ### TEST

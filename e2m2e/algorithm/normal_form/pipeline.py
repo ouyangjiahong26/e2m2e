@@ -102,8 +102,8 @@ class NormalFormPipeline:
 
         Args:
             orbit: ``(6,)`` rho 坐标初始状态 ``[ρ, ρ̇]`` （无量纲），作为
-                动力学替代 corrector 的种子。SPICE 内核不可用时底层自动
-                降级到纯 CR3BP（仅供烟雾测试）。
+                动力学替代 corrector 的种子。默认配置下 SPICE 内核不可用时
+                动力学替代直接抛错，不降级到纯 CR3BP（ADR 0020 决策 4）。
 
         Returns:
             :class:`NormalFormResult`：聚合了四个子结果句柄与通用化简诊断

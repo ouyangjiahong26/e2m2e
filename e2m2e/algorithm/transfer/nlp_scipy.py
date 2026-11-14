@@ -148,9 +148,7 @@ def solve_with_scipy(
 
         def ineq_fn(y: np.ndarray) -> np.ndarray:
             # scipy ineq 语义为 fun >= 0：松弛约束是速度夹角不超过
-            # 容差，即 cos_angle >= cos(tol)。此前写反（cos_tol -
-            # cos_angle），SLSQP 会把夹角推离平行且照样“收敛”，
-            # 事后按正确语义报告的违反量可达 ~2。
+            # 容差，故取 cos(夹角) - cos(容差)。
             return np.atleast_1d(optimizer._compute_cos_angle(y) - cos_theta_max)
 
         def eq_fn(y: np.ndarray) -> np.ndarray:

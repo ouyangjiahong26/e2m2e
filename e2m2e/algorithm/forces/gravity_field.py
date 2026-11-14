@@ -205,8 +205,10 @@ class GravityField(PhysicalModel):
     def to_rust_spec(self, system: Any) -> tuple | None:
         """序列化为 Rust propagate_compiled 的 ``("gravity", ...)`` 元组。
 
-        SolidAndPole 档暂不支持（需外部 xp/yp provider），返回 ``None``
-        让 ForceModel 回退 Python 路径。
+        SolidAndPole 档暂不支持（需外部 xp/yp provider），返回 ``None``。
+        :class:`ForceModel` 收到 ``None`` 后按原因报错：``system`` 缺 SPICE
+        资源抛 :class:`RustExtensionUnavailableError`，该档本身无 Rust 实现
+        抛 :class:`NotImplementedError`，不回退 Python 路径。
         """
         if self._tide_mode == "solid_and_pole":
             return None

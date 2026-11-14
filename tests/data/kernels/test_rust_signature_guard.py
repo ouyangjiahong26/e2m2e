@@ -96,7 +96,7 @@ class TestCallRustOrCompatError:
             )
         msg = str(excinfo.value)
         # 必须指向“重建”并点名缺失参数
-        assert "maturin" in msg
+        assert "make dev" in msg
         assert "sxform_pairs" in msg
 
     def test_unrelated_typeerror_propagates_unchanged(self):
@@ -160,7 +160,7 @@ class TestCallRustOrCompatError:
             return _original_sig(obj, **kw)
 
         monkeypatch.setattr(inspect, "signature", _mock_signature)
-        with pytest.raises(RuntimeError, match="maturin"):
+        with pytest.raises(RuntimeError, match="make dev"):
             _call_rust_or_compat_error(
                 _NoSig(),
                 fn_name="enable_ephem_cache",
@@ -181,7 +181,7 @@ class TestCallRustOrCompatError:
                 "enable_ephem_cache() got an unexpected keyword argument 'sxform_pairs'"
             )
 
-        with pytest.raises(RuntimeError, match="maturin"):
+        with pytest.raises(RuntimeError, match="make dev"):
             _call_rust_or_compat_error(
                 lying_fn,
                 [],
@@ -210,7 +210,7 @@ class TestEnableEphemCacheWiring:
         )
 
     def test_stale_binary_raises_runtime_error(self, monkeypatch):
-        """过期二进制下，方法抛 RuntimeError 并提示 maturin 重建。"""
+        """过期二进制下，方法抛 RuntimeError 并提示重建 Rust 扩展。"""
 
         def _stale_enable(targets, frame_pairs, et_start, et_end, dt=3600.0):
             raise AssertionError("过期函数不应被调用")
@@ -218,7 +218,7 @@ class TestEnableEphemCacheWiring:
         monkeypatch.setattr("e2m2e.spice_ext.enable_ephem_cache", _stale_enable)
 
         spice = SPICEManager()
-        with pytest.raises(RuntimeError, match="maturin"):
+        with pytest.raises(RuntimeError, match="make dev"):
             spice.enable_ephem_cache(["EARTH"], 0.0, 100.0, sxform_pairs=[])
 
     def test_absent_extension_raises_unavailable_error(self, monkeypatch):

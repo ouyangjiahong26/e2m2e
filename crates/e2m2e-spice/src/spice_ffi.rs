@@ -1,4 +1,4 @@
-//! cspice-sys FFI 的 safe 包装（仅 `spice` feature 下编译）。
+//! cspice-rs-sys FFI 的 safe 包装（仅 `spice` feature 下编译）。
 //!
 //! 自 ADR 0051/#685 Phase A 起，星历几何查询（spkezr）走纯 Rust 后端
 //! （`native_spk`），不跨 FFI；自 ADR 0056/#685 Phase B 起，

@@ -20,7 +20,7 @@ endif
 # 可能报 "trampoline failed to canonicalize script path"；ruff 为原生 exe 不受影响。
 UV     := uv run --no-sync
 
-# ---------- 环境导出：CSPICE_DIR / LIBCLANG_PATH（cspice-sys 构建依赖） ----------
+# ---------- 环境导出：CSPICE_DIR / LIBCLANG_PATH（cspice-rs-sys 构建依赖） ----------
 
 # CSPICE_DIR：解析编译包目录（未缓存时自动下载）。
 ifeq ($(OS),Windows_NT)

@@ -16,15 +16,15 @@
 运行（勿用 ``uv run``，直接虚拟环境解释器，Windows 为
 ``.venv\\Scripts\\python.exe``，Linux 为 ``.venv/bin/python``）::
 
-    CSPICE_DIR=/tmp/cspice-linux/mice_linux LIBCLANG_PATH=/usr/lib/llvm-21/lib \\
-        .venv/bin/python scripts/benchmark_transfer_search.py [--reps N] [--workers N]
+    .venv/bin/python scripts/benchmark_transfer_search.py [--reps N] [--workers N]
 
 ``--workers``（默认 4，三档统一，保证对照公平）；``--reps``（默认 3，取中位数避免抖动）。
 结果打印到 stdout，并写入 ``docs/plans/transfer-grid-search-rust-benchmark.md``。
 
-注意：``rust`` backend 需 Rust 扩展已构建（``maturin develop --features spice``）。
-未构建或几何方法被 monkeypatch 时，dispatch 内部回退 processes（加速比 ≈ 1，
-脚本会在结论里标注）。
+注意：``rust`` backend 需 Rust 扩展已构建（``make dev-release``：基准比较
+Rust 与进程后端的耗时，debug 扩展会污染加速比）。扩展或符号缺失时
+搜索直接报错，不回退 ``processes``；只有几何方法被 monkeypatch 时该后端才
+改走 Python 路径（测试注入语义）。
 """
 
 from __future__ import annotations

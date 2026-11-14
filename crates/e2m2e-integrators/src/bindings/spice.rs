@@ -87,10 +87,10 @@ pub fn spice_unload(path: &str) -> PyResult<()> {
     Ok(())
 }
 
-/// 诊断用：在 Rust CSPICE 实例上查 spkezr（与 spiceypy.spkezr 同名函数对齐）。
+/// 诊断用：在 Rust 侧查 spkezr（与 spiceypy.spkezr 同名函数对齐）。
 ///
-/// 用于对比 Python（spiceypy）与 Rust（cspice-sys）两个独立 CSPICE 实例的
-/// 查询结果，排查内核加载 / boddef 同步问题。常规查询仍走
+/// 用于对比 Python（spiceypy）与 Rust 侧后端（native_spk，ADR 0051 起不跨
+/// FFI）的查询结果，排查内核加载 / boddef 同步问题。常规查询仍走
 /// ``SPICEManager`` / spiceypy。返回 ``(state[6], lt)`` 。
 #[cfg(feature = "spice")]
 #[pyfunction]
@@ -107,11 +107,11 @@ pub fn spice_spkezr(
     Ok((state.to_vec(), lt))
 }
 
-/// 诊断用：在 Rust CSPICE 实例上查 pxform（与 spiceypy.pxform 同名函数对齐）。
+/// 诊断用：在 Rust 侧查 pxform（与 spiceypy.pxform 同名函数对齐）。
 ///
-/// 用于对比 Python（spiceypy）与 Rust（cspice-sys）两个独立 CSPICE 实例的
-/// 帧旋转查询，排查内核加载同步问题。常规查询仍走 ``SPICEManager`` /
-/// spiceypy。返回 3×3 行优先矩阵。
+/// 用于对比 Python（spiceypy）与 Rust 侧后端（native_frame，ADR 0056 起
+/// 不跨 FFI）的帧旋转查询，排查内核加载同步问题。常规查询仍走
+/// ``SPICEManager`` / spiceypy。返回 3×3 行优先矩阵。
 #[cfg(feature = "spice")]
 #[pyfunction]
 pub fn spice_pxform(from: &str, to: &str, et: f64) -> PyResult<Vec<Vec<f64>>> {
