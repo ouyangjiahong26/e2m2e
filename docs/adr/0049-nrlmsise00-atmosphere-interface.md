@@ -75,7 +75,7 @@ Rust 侧的落点在 `crates/e2m2e-forces/src/forces/drag.rs`：新增 `DragAtmo
 
 - 大气密度能力面从“纯高度”扩为“历元 + 大地坐标 + 空间天气”，Python 与 Rust 接口同步。新增 ABI 版本 25。
 - `DragAtmosphere` 枚举成为 drag 力的大气配置载体，`CompiledForce::Drag` 的字段形态变化（内部 API，非调用方契约）。
-- 与 GMAT 的对拍口径：GMAT 侧最近的大气模型是 `MSISE90`（MSISE-1990），与 NRLMSISE-00 不是同一版本。GMAT 对空间天气做连续样条平滑，而本模型按其原始标定使用离散 3 小时台阶。这两点是模型口径差异，不是实现缺陷。`scripts/generate_gmat_leo_script.py --drag-model MSISE90` 与 `scripts/compare_with_gmat.py --atmosphere nrlmsise00` 用于生成对照脚本与记录本方输出，两者不可期待亚米级一致。
+- 与 GMAT 的对拍口径：GMAT 侧最近的大气模型是 `MSISE90`（MSISE-1990），与 NRLMSISE-00 不是同一版本。GMAT 对空间天气做连续样条平滑，而本模型按其原始标定使用离散 3 小时台阶。这两点是模型口径差异，不是实现缺陷。`scripts/generate_gmat_leo_script.py --drag-model MSISE90` 与 `scripts/compare_with_gmat.py --atmosphere nrlmsise00` 用于生成对照脚本与记录本方输出，两者不可期待亚米级一致。反向传播（#701）的对拍入口是同目录的 `scripts/generate_gmat_backward_script.py` 与 `scripts/compare_gmat_backward.py`，场景与 LEO 正向对拍镜像，力模型换成三体点质量。
 - 对拍工具两侧使用同一组空间天气：GMAT 脚本写入的 `AtmosphereModel.F107` / `.MagneticIndex` 与 e2m2e 侧构造大气所用的值同源于 `generate_gmat_leo_script.DEFAULT_FORCEMODEL`（`compare_with_gmat.py` 直接 import 该常量，不再各写一份），且 Markdown 报告逐值回显两侧实际输入，否则“差异来源”会把输入不齐误记成模型差异。
 - 未引入新的 Python 依赖。Rust 侧未新增 crate 依赖（系数表是常量数据）。
 

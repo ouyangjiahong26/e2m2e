@@ -9,9 +9,10 @@ two_level 星历修正的多段传播在单线程下实测 >600 s;本脚本在�
 已知问题:duration 缩到 50_000 s(短于修正弧)时修正分段失稳狂奔
 (实测 >600 s 未收敛),另行跟进,故本脚本固定用 300_000 s 稳定画像。
 
-用法::
+用法（直接虚拟环境解释器，Windows 为 ``.venv\\Scripts\\python.exe``，
+不要用会触发项目重建的 ``uv run``）::
 
-    uv run --no-sync python scripts/design_ro_ephemeris_smoke.py
+    .venv/bin/python scripts/design_ro_ephemeris_smoke.py
 
 链路断言与 ``tests/algorithm/design/test_design_orbit_smoke.py`` 的
 ELFO 冒烟同口径;任何一条不达标即以非零退出码结束。

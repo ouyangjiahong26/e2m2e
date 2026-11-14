@@ -14,6 +14,13 @@ PYTHON ?= python
 else
 PYTHON ?= python3
 endif
+# 项目虚拟环境解释器：需要 numpy 与已构建扩展的脚本用它，不依赖 shell 里
+# 激活了哪个环境。系统解释器仍供只用标准库的下载脚本使用。
+ifeq ($(OS),Windows_NT)
+VENV_PYTHON ?= .venv/Scripts/python.exe
+else
+VENV_PYTHON ?= .venv/bin/python
+endif
 # --no-sync：uv run 默认先同步环境（触发 editable 构建），与 maturin develop 重复；
 # 依赖由 make dev 显式同步，此处一律跳过（与 CI 的 uv run --no-sync 模式一致）。
 # 注：mypy/pytest 一律经 `python -m` 调用——Windows 上 uv 的 console-script 垫片
@@ -63,7 +70,8 @@ kernels:  ## 下载 SPICE 内核
 setup: cspice kernels  ## 首次拉取：CSPICE 编译包 + SPICE 内核（kernels/）
 
 catalog-baseline:  ## 重新生成 CR3BP 基线数据集（仓库回归夹具与分发包资产源，ADR 0047）
-	$(PYTHON) scripts/generate_catalog_baseline.py
+	@test -x "$(VENV_PYTHON)" || { echo "未找到 $(VENV_PYTHON)，先跑 make dev" >&2; exit 1; }
+	$(VENV_PYTHON) scripts/generate_catalog_baseline.py
 
 dev: setup  ## 唯一开发入口：同步依赖 + 拉数据 + 构建安装 Rust 扩展（debug）
 	$(DEV_SYNC)

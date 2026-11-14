@@ -44,7 +44,7 @@ issue #838 报告 `design_orbit` 与 `orbit_family_generation` 的 DRO 振幅域
 - `orbit_family_generation` 可以返回 18 到 27.3 天的 DRO 成员，`design_orbit` 的 DRO 星历轨道覆盖到 21.25 天量级。调用方需要按能力选择接口，不能假定两者振幅域相同。
 - DPO 的 110000 km 声明远高于实测可达上端 22500 到 23000 km，由 #841 标定并收窄。
 - 大振幅星历修正的后续工作有独立的 #840，不在 #838 内完成。
-- 默认 pytest 只验证请求模型接受新边界与 `valid_ranges` 同源，大振幅星历收敛的长弧验证放在手工诊断脚本，符合 ADR 0037 的测试分层。
+- 默认 pytest 只验证请求模型接受新边界与 `valid_ranges` 同源，大振幅星历收敛的长弧验证放在手工诊断脚本，符合 ADR 0037 的测试分层。复跑入口是 `scripts/verify_dro_amplitude_envelope.py`，默认档 200000 km，`--probe-failures` 追加 250000、300000、400000 km 的算法层探测。
 
 ## 修订（2026-10-29，#840）：修正收敛不等于长期星历有界
 

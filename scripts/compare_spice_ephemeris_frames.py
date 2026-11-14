@@ -19,10 +19,11 @@ EphemCache / SPICEManager 任何实现。
 - 对照路径:Python spiceypy 直连(独立 CSPICE 实例)。
 - 两实例的内核池经 ``SPICEManager.load_kernel`` 双 furnsh 同步(manager.py)。
 
-**用法**::
+**用法**（直接虚拟环境解释器，Windows 为 ``.venv\\Scripts\\python.exe``，
+不要用会触发项目重建的 ``uv run``）::
 
-    uv run --no-sync python scripts/compare_spice_ephemeris_frames.py --smoke
-    uv run --no-sync python scripts/compare_spice_ephemeris_frames.py --step-days 30 \\
+    .venv/bin/python scripts/compare_spice_ephemeris_frames.py --smoke
+    .venv/bin/python scripts/compare_spice_ephemeris_frames.py --step-days 30 \\
         --output report.md
 
 **退出码契约**:

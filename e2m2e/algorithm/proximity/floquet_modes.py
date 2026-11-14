@@ -54,6 +54,10 @@ docstring，不进断言（ADR 0055）：2:1 地月 DRO 取月心近侧穿越 �
 在任意时刻在线重构模态基。``build_nominal_orbit`` 把基表与对偶基表按
 CR3BP 会合系无量纲口径注入 ``NominalOrbit`` 的可选注入点，并做相位
 原点一致性校验。容器保持注入式：设计链路不自动填充，字段默认空。
+
+长弧口径不在默认 pytest 内：``scripts/verify_floquet_modes_dro21.py`` 对
+2:1 地月 DRO 复现成员做数十圈验证，覆盖两对周期化模态保持 T 周期、有界
+子空间内的相对状态量级不变、漂移初值线性发散（#832）。
 """
 
 from __future__ import annotations

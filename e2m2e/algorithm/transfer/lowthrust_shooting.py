@@ -13,6 +13,9 @@
 
 这是航天界低推力先打靶后配点的标准入门路线。详见
 ``docs/plans/lowthrust-shooting-prd.md``。
+
+解析雅可比相对数值差分的求解耗时基准见
+``scripts/benchmark_lowthrust_analytic_jacobian.py``。
 """
 
 from __future__ import annotations
