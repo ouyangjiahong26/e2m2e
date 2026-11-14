@@ -151,11 +151,10 @@ uv pip install "e2m2e[mcp]"
 在线文档包含教程、示例、API 参考与算法层参考：<https://e2m2e.cislunarspace.cn>，经 `login.cislunarspace.cn` 统一登录访问，master 每次构建后自动部署。教程走接口层暴露类，示例脚本走 `algorithm` 层细粒度 API。算法层的收录范围与逐项覆盖审计见文档站的“文档覆盖面与收录范围”页。本地构建：
 
 ```bash
-uv pip install sphinx myst-parser sphinx-autoapi shibuya
 make docs
 ```
 
-产物在 `docs/_build/html/`。文档构建不需要安装项目本体、Rust 或 SPICE。
+`make docs` 按 `pyproject.toml` 的 `docs` 组从 `uv.lock` 安装文档工具链。产物在 `docs/_build/html/`。文档构建不需要安装项目本体、Rust 或 SPICE。
 
 设计决策记录见 [docs/adr/](docs/adr/)，ADR 0043 起以中文书写，更早条目为英文历史存档。接口字段的权威描述在请求与响应模型的字段描述中，CLI `--help` 与 MCP schema 与之同源。
 

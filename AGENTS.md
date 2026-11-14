@@ -102,7 +102,7 @@ make clean-tests
 - 禁止裸跑 `uv sync`；它会触发 editable Rust 扩展构建并与 `make dev` 重复。`uv run` 一律带 `--no-sync`，例如 `uv run --no-sync python -m pytest ...`。
 - 定向验证示例：`uv run --no-sync python -m pytest tests/api/test_cli.py::TestWorker::test_cancel`、`uv run --no-sync python -m pytest tests/algorithm -m "not spice"`、`cargo test -p e2m2e-forces srp_jacobian -- --test-threads=1`。
 - 基线生成和回填脚本的 docstring 要求直接使用 `.venv/bin/python`，不要用会触发项目重建的 `uv run`：`.venv/bin/python scripts/generate_catalog_baseline.py`。
-- 文档工具未随 dev group 安装时，先在虚拟环境安装 `sphinx myst-parser sphinx-autoapi shibuya`，再运行 `make docs`。文档构建不需要安装项目本体、Rust 或 SPICE。
+- 文档工具链只在 `pyproject.toml` 的 `[dependency-groups].docs` 声明。`make docs` 按 `uv.lock` 安装后构建（`uv sync --only-group docs --no-install-project --inexact`），CI 的 `.docs-build` 用 `uv sync --only-group docs --no-install-project --locked`，锁文件过期时直接失败。文档构建不需要安装项目本体、Rust 或 SPICE。
 - `make check` 是本地静态总门禁。Jihulab CI 分四块：`lint` 与 `typecheck` 在 Linux 容器内做静态检查，`rust-test-windows` 在组内 Windows runner 上用常驻的工具链与产物目录装配环境，执行与 `make test-rust` 的 Windows 分支相同的命令并串行跑 `cargo test --workspace -- --test-threads=1`，`docs-check` 在合并请求上做文档零告警构建（`sphinx -W --keep-going`，与 master 的 `pages` 共用 `.docs-build` 模板）。`rust-test-windows` 按 `.gitlab-ci.yml` 中 `.rust-inputs` 锚点裁剪，只在该锚点覆盖的输入变化时运行，tag 管道无条件运行。四者都不代替本地 Python 全量测试。修改 Makefile 或 CI 命令时同步检查两边。
 - 发版走 `tag vX.Y.Z` 流水线：`release-version` 校验 tag、`pyproject.toml` 与 `Cargo.toml` 三处版本一致，两个构建作业出 linux 与 windows x86_64 wheel，`publish-internal` 用 `CI_JOB_TOKEN` 上传到项目级 PyPI 包仓库。不向公开 PyPI 发布，不发 sdist（ADR 0065，流程见 `docs/release.rst`）。
 
@@ -142,7 +142,7 @@ make clean-tests
 - 普通构建的 CSPICE 与 SPICE 内核来自公开资产项目 `cislunarspace/e2m2e-assets` 的 Jihulab 包仓库（`cspice/v1` 与 `kernels/v1`，匿名可下载），不要启用 `cspice-sys` 的官网下载路径。`make` 自动准备 `CSPICE_DIR`，bindgen 需要 `LIBCLANG_PATH`。支持的平台和资产规则以 `scripts/download_cspice.py` 为准。
 - Rust 扩展缺失、ABI 过期或符号缺失时应明确报错并提示 `make dev`，不得静默降级。`crates/e2m2e-integrators/abi-version.txt`、生成的 `e2m2e/_rust_abi.py` 与 Rust `_py_abi_version()` 必须保持一致。
 - 运行时常用配置为 `SPICE_KERNEL_DIR`、`E2M2E_CATALOG_DIR`、`E2M2E_CATALOG_ENABLED`；并行度和测试线程环境变量应遵循 Makefile、Rust 入口及 `tests/conftest.py` 的现有命名，不自行引入同义开关。
-- 可选依赖按功能安装：`[mcp]` 提供 MCP/anyio，`[normal-form]` 提供 SymPy，`[docs]` 提供 Sphinx 文档工具。新增依赖前先复用标准库或现有依赖，并同步 `pyproject.toml` 与 `uv.lock`；Rust 依赖统一放 workspace。
+- 可选依赖按功能安装：`[mcp]` 提供 MCP/anyio，`[normal-form]` 提供 SymPy。文档工具链由 `[dependency-groups].docs` 提供，不随 wheel 安装。新增依赖前先复用标准库或现有依赖，并同步 `pyproject.toml` 与 `uv.lock`；Rust 依赖统一放 workspace。
 
 ## Testing & QA
 
