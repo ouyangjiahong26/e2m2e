@@ -83,6 +83,7 @@ pub(crate) struct Member {
     pub(crate) amplitude_km: Option<f64>,
     pub(crate) perilune_height_km: Option<f64>,
     pub(crate) sampling_fraction: Option<f64>,
+    pub(crate) max_displacement_km: Option<f64>,
     pub(crate) jacobi_drift: Option<f64>,
     pub(crate) newton_iterations: Option<usize>,
     pub(crate) tangent_system_rank: Option<usize>,
@@ -107,6 +108,7 @@ impl Member {
             amplitude_km: None,
             perilune_height_km: None,
             sampling_fraction: None,
+            max_displacement_km: None,
             jacobi_drift,
             newton_iterations: None,
             tangent_system_rank: None,
@@ -127,6 +129,9 @@ pub(crate) struct Outcome {
     pub(crate) message: String,
     pub(crate) requested_members: usize,
     pub(crate) members: Vec<Member>,
+    /// 三角点李萨如的三模态线性频率（短周期、长周期、垂直，rad/TU）。
+    /// 其余族为 None。
+    pub(crate) mode_frequencies: Option<[f64; 3]>,
 }
 
 impl Outcome {
@@ -144,6 +149,7 @@ impl Outcome {
             message: "轨道族生成完成".to_string(),
             requested_members,
             members,
+            mode_frequencies: None,
         }
     }
 
@@ -164,7 +170,13 @@ impl Outcome {
             message: message.into(),
             requested_members,
             members,
+            mode_frequencies: None,
         }
+    }
+
+    pub(crate) fn with_mode_frequencies(mut self, frequencies: [f64; 3]) -> Self {
+        self.mode_frequencies = Some(frequencies);
+        self
     }
 }
 

@@ -216,3 +216,11 @@ compatibility reads.
 - Auto-ingest gives pure computation calls file-I/O side effects; Config-injected
   directory + disable switch keep testing unaffected.
 - SQLite adds a binary file — but derived, never format lock-in.
+
+## 修订（2026-11-13，#914）：族清单补 L4/L5 李萨如
+
+族生成的 `lissajous` 平动点此前只到 L3。现在生成侧也接受 L4/L5，`orbit_family`
+的族名与第 2 节的记录格式不变，记录侧仍用 `orbit_family="lissajous"`，
+区域由 `libration_point` 区分，不新增族名。基线记录新增
+`baseline-lissajous-l4` 与 `baseline-lissajous-l5`，见 ADR 0074 与 ADR
+0036 的修订。

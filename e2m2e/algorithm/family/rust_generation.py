@@ -128,7 +128,7 @@ def _wrap_outcome(
         family_type=family_type,
         system=dynamics.system,
     )
-    family.metadata.update(_family_metadata(family_type, raw["periodicity"], parameters))
+    family.metadata.update(_family_metadata(family_type, raw["periodicity"], parameters, raw))
     return FamilyGenerationResult(
         status=ConvergenceState(raw["status"]),
         cause=FailureCause(raw["cause"]),
@@ -163,13 +163,23 @@ def _member_parameters(
         result["amplitude_z_km"] = float(item["amplitude_km"])
     elif family_type == "lissajous":
         fraction = float(item["sampling_fraction"])
+        # 三角点按选项 A 固定面外振幅、只扫描面内振幅（ADR 0074）。共线点
+        # 两个振幅同步线性缩放。
+        amplitude_out_km = (
+            request["amplitude_out_km"]
+            if libration_point in (4, 5)
+            else fraction * request["amplitude_out_km"]
+        )
         result.update(
             amplitude_in_km=fraction * request["amplitude_in_km"],
-            amplitude_out_km=fraction * request["amplitude_out_km"],
+            amplitude_out_km=amplitude_out_km,
             phase_in=request["phase_in"],
             phase_out=request["phase_out"],
             sampling_fraction=fraction,
         )
+        for key in ("max_displacement_km", "jacobi_drift"):
+            if item[key] is not None:
+                result[key] = float(item[key])
     else:
         result["amplitude_km"] = float(item["amplitude_km"])
         if family_type == "resonant_orbit":
@@ -196,6 +206,7 @@ def _family_metadata(
     family_type: str,
     periodicity: str,
     request: dict[str, Any],
+    raw: dict[str, Any],
 ) -> dict[str, Any]:
     metadata: dict[str, Any] = {"periodicity": periodicity, "backend": "rust"}
     if family_type == "halo":
@@ -220,6 +231,14 @@ def _family_metadata(
         )
     elif family_type == "lissajous":
         metadata["sampling"] = "linear-amplitudes"
+        frequencies = raw.get("mode_frequencies")
+        if frequencies is not None:
+            metadata["mode_frequencies_rad_per_tu"] = {
+                "short_period": float(frequencies[0]),
+                "long_period": float(frequencies[1]),
+                "vertical": float(frequencies[2]),
+            }
+            metadata["boundedness"] = "nonlinear-propagation"
     elif family_type == "dro":
         metadata["amplitude_range_km"] = [
             request["min_amplitude_km"],

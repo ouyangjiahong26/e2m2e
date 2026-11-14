@@ -41,7 +41,7 @@ _FAMILY_LIBRATION_POINT_RANGES: Mapping[str, tuple[int, ...]] = MappingProxyType
         "axial": (1, 2),
         "lyapunov": (1, 2, 3),
         "vertical": (1, 2),
-        "lissajous": (1, 2, 3),
+        "lissajous": (1, 2, 3, 4, 5),
         "short_period_orbit": (4, 5),
         "long_period_orbit": (4, 5),
         "horseshoe": (4, 5),
@@ -125,6 +125,12 @@ _HALO_FIXED_Z0_LIMIT_KM: Mapping[int, float] = MappingProxyType(
 
 #: Halo 族振幅上限默认值（km），按平动点取安全上界内的标定值。
 _HALO_DEFAULT_MAX_AMPLITUDE_KM: Mapping[int, float] = MappingProxyType({1: 25000.0, 2: 30000.0})
+
+#: L4/L5 李萨如族生成振幅包络（km，ADR 0074），l4 与 l5 共用。边界来自
+#: Rust 三角分支的有界性扫描：默认 n_periods=3、最大偏离判据 1.5 倍线性
+#: 振幅和，面内/面外振幅取 40000 km 时相位网格最坏偏离比约 1.20，留有余量。
+#: 面外振幅在 L4/L5 是固定值而非扫描上界，两者共用同一包络。
+_TRIANGULAR_LISSAJOUS_FAMILY_AMPLITUDE_ENVELOPE_KM = (0.0, 40000.0)
 
 #: Vertical 族振幅包络（km），按平动点。族参数 |vz0| 增长时面外振幅单调
 #: 增到折叠点后折返（L2 折叠点约 98 000 km，L1 在 80 000 km 处族行走
@@ -319,8 +325,8 @@ class FamilyGenerationRequest(_ApiModel):
     公开参数用平动点统一术语（``libration_point``，1=L1 … 5=L5），由
     Facade 映射到各族算法参数。按 ``orbit_type`` 分派校验取值域
     （与 ``DesignOrbitRequest`` 同构）：共线族中 halo、nrho、axial 与
-    vertical 仅 L1/L2，lyapunov 与 lissajous 支持 L1/L2/L3，三角族
-    （short_period_orbit、long_period_orbit、horseshoe）仅 L4/L5，
+    vertical 仅 L1/L2，lyapunov 支持 L1/L2/L3，lissajous 支持 L1 到 L5，
+    三角族（short_period_orbit、long_period_orbit、horseshoe）仅 L4/L5，
     dro、direct_prograde_orbit 与 low_lunar_orbit 是月心族、resonant_orbit 是
     地心族，均不绑定平动点（请求不得携带 ``libration_point``）。周期倍化两族
     （figure_eight/ring）仅 L2，族参数
@@ -334,7 +340,8 @@ class FamilyGenerationRequest(_ApiModel):
     - lyapunov：振幅上下限（一个周期内 ``max|y|``，km）与
       ``continuation_direction``（increase-amplitude 或 decrease-amplitude）
     - nrho：``north_south``、``perilune_height_max_km``、``continuation_direction``
-    - lissajous：``amplitude_in_km``、``amplitude_out_km``、``phase_in``、``phase_out``
+    - lissajous：``amplitude_in_km``、``amplitude_out_km``、``phase_in``、``phase_out``。
+      L4/L5 的面内振幅按成员线性扫描，面外振幅固定
     - short_period_orbit/long_period_orbit/horseshoe：振幅上下限、延拓方向与 ``match_tolerance_km``
     - dro/direct_prograde_orbit：振幅上下限（距月心距离 min/max 均值，km）
     - direct_prograde_orbit 另用 ``continuation_direction``（decrease-x0 或 increase-x0）
@@ -401,10 +408,17 @@ class FamilyGenerationRequest(_ApiModel):
         description="族成员近月点高度上限（km），仅 nrho 用",
     )
     amplitude_in_km: float | None = Field(
-        default=None, gt=0.0, description="面内振幅上限（km），仅 lissajous 用"
+        default=None,
+        gt=0.0,
+        description="面内振幅上限（km），仅 lissajous 用。L4/L5 成员按面内振幅线性扫描"
+        "（均分给短周期与长周期模态），记录的播种振幅可能小于非线性传播后的实际面内"
+        "偏离。L1/L2/L3 成员同时线性缩放面内与面外振幅",
     )
     amplitude_out_km: float | None = Field(
-        default=None, gt=0.0, description="面外振幅上限（km），仅 lissajous 用"
+        default=None,
+        gt=0.0,
+        description="面外振幅（km），仅 lissajous 用。L4/L5 为全体成员固定的面外振幅，"
+        "L1/L2/L3 为面外振幅上限",
     )
     phase_in: float | None = Field(
         default=None, ge=0.0, le=1.0, description="面内初始相位（0~1），仅 lissajous 用"
@@ -488,12 +502,18 @@ class FamilyGenerationRequest(_ApiModel):
             limit = _VERTICAL_AMPLITUDE_ENVELOPE_KM[point]
             ranges["max_amplitude_km"] = NumericRange(-limit, limit, excluded_values=(0.0,))
         elif selection == "lissajous":
-            # 与 DesignOrbitRequest 的 Lissajous 振幅包络一致
-            amp_range = (
-                NumericRange(0.0, 100000.0, minimum_inclusive=False)
-                if point == 3
-                else NumericRange(0.0, 7600.0, minimum_inclusive=False)
-            )
+            if point in (4, 5):
+                # 三角点族生成按 CR3BP 有界性扫描标定（ADR 0074），与设计侧
+                # 星历修正包络（ADR 0071）分开。
+                amp_range = NumericRange(
+                    *_TRIANGULAR_LISSAJOUS_FAMILY_AMPLITUDE_ENVELOPE_KM,
+                    minimum_inclusive=False,
+                )
+            elif point == 3:
+                # 共线点与 DesignOrbitRequest 的 Lissajous 振幅包络一致
+                amp_range = NumericRange(0.0, 100000.0, minimum_inclusive=False)
+            else:
+                amp_range = NumericRange(0.0, 7600.0, minimum_inclusive=False)
             ranges["amplitude_in_km"] = amp_range
             ranges["amplitude_out_km"] = amp_range
             ranges["phase_in"] = NumericRange(0.0, 1.0)

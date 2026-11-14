@@ -1,7 +1,8 @@
 """生成 CR3BP 基线轨道族数据集（ADR 0036；ADR 0047 出包）。
 
 九族（HALO/NRHO/AXIAL/LISSAJOUS/DRO/DPO/SPO/HORSESHOE/LPO）× 地月
-DE421，用各族规格的默认参数整族生成，产出 ADR 0031 格式的 catalog
+DE421，用各族规格的默认参数整族生成（共 15 条记录：共线族各 L1/L2，
+LISSAJOUS 另含 L4/L5），产出 ADR 0031 格式的 catalog
 记录（一族一条）写入 ``datasets/catalog_baseline/``：``tags=["baseline"]``、
 ``scalars.baseline_version`` 取包版本、record_id 确定性命名
 （如 ``baseline-halo-l2``），供显式导入按 id 对位。
@@ -71,6 +72,8 @@ BASELINE_SPEC: tuple[tuple[str, int | None], ...] = (
     ("axial", 2),
     ("lissajous", 1),
     ("lissajous", 2),
+    ("lissajous", 4),
+    ("lissajous", 5),
     ("dro", None),
     ("direct_prograde_orbit", None),
     ("short_period_orbit", 4),
@@ -189,9 +192,14 @@ def _member_amplitude_km(family_type: str, orbit: Orbit) -> float | None:
     if family_type == "axial":
         value = parameters.get("amplitude_z_km")
     elif family_type == "lissajous":
-        value = max(
-            parameters.get("amplitude_in_km", 0.0) or 0.0,
-            parameters.get("amplitude_out_km", 0.0) or 0.0,
+        amplitude_in = parameters.get("amplitude_in_km", 0.0) or 0.0
+        amplitude_out = parameters.get("amplitude_out_km", 0.0) or 0.0
+        # 三角点（L4/L5）面内振幅按成员扫描、面外振幅固定，取线性振幅和。
+        # 共线点两个振幅同步缩放，取较大者（族参数振幅的量级）。
+        value = (
+            amplitude_in + amplitude_out
+            if parameters.get("libration_point") in (4, 5)
+            else max(amplitude_in, amplitude_out)
         )
     elif family_type in (
         "short_period_orbit",
@@ -290,6 +298,28 @@ def validate_baseline_record(meta: dict[str, Any]) -> None:
         _fail(f"参数振幅覆盖区间缺失或退化（{envelope!r}）")
     if not meta.get("message"):
         _fail("终止原因 message 缺失")
+    # 三角点李萨如没有闭合残差，改用逐成员有界性指标作为等价的生成侧校验
+    request = meta.get("request") or {}
+    if classification.get("orbit_family") == "lissajous" and request.get("libration_point") in (
+        4,
+        5,
+    ):
+        for member in members:
+            parameters = member.get("parameters") or {}
+            displacement = parameters.get("max_displacement_km")
+            drift = parameters.get("jacobi_drift")
+            if displacement is None or drift is None:
+                _fail(f"三角李萨如成员 {member.get('index')} 缺有界性指标")
+            envelope_km = float(parameters.get("amplitude_in_km", 0.0)) + float(
+                parameters.get("amplitude_out_km", 0.0)
+            )
+            if float(displacement) > 1.5 * envelope_km:
+                _fail(
+                    f"三角李萨如成员 {member.get('index')} 最大偏离 "
+                    f"{float(displacement):.1f} km 超过 1.5 倍线性振幅和"
+                )
+            if not np.isfinite(float(drift)):
+                _fail(f"三角李萨如成员 {member.get('index')} Jacobi 漂移非有限")
 
 
 def main() -> int:

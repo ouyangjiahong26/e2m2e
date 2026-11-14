@@ -13,6 +13,7 @@ mod lyapunov;
 mod nrho;
 mod ro;
 mod triangular;
+mod triangular_lissajous;
 mod types;
 
 use pyo3::exceptions::PyValueError;
@@ -351,6 +352,7 @@ fn generate_windowed(
                     message: full.message.clone(),
                     requested_members: per_window_limit,
                     members,
+                    mode_frequencies: full.mode_frequencies,
                 });
             }
             Ok(Outcome::soft_failure(
@@ -617,6 +619,7 @@ fn outcome_to_python(py: Python<'_>, outcome: Outcome) -> PyResult<PyObject> {
         item.set_item("amplitude_km", member.amplitude_km)?;
         item.set_item("perilune_height_km", member.perilune_height_km)?;
         item.set_item("sampling_fraction", member.sampling_fraction)?;
+        item.set_item("max_displacement_km", member.max_displacement_km)?;
         item.set_item("jacobi_drift", member.jacobi_drift)?;
         item.set_item("newton_iterations", member.newton_iterations)?;
         item.set_item("tangent_system_rank", member.tangent_system_rank)?;
@@ -630,6 +633,10 @@ fn outcome_to_python(py: Python<'_>, outcome: Outcome) -> PyResult<PyObject> {
         members.append(item)?;
     }
     result.set_item("members", members)?;
+    result.set_item(
+        "mode_frequencies",
+        outcome.mode_frequencies.map(|values| values.to_vec()),
+    )?;
     Ok(result.into())
 }
 
@@ -826,6 +833,103 @@ mod tests {
                     .is_some_and(|amp| (5000.0..=20_000.0).contains(&amp)));
             }
         }
+    }
+
+    #[test]
+    fn triangular_lissajous_generates_bounded_members_with_frequencies() {
+        for point in [4, 5] {
+            let result = generate(
+                context(),
+                Spec::Lissajous {
+                    point,
+                    amplitude_in_km: 20_000.0,
+                    amplitude_out_km: 7_500.0,
+                    phase_in: 0.01,
+                    phase_out: 0.55,
+                    member_limit: 3,
+                    n_periods: 3,
+                },
+            )
+            .unwrap();
+            assert_eq!(result.status, "converged", "{}", result.message);
+            assert_eq!(result.periodicity, "quasi-periodic");
+            assert_eq!(result.members.len(), 3);
+            let frequencies = result.mode_frequencies.expect("三角族必须记录模态频率");
+            assert!(frequencies[0] > frequencies[1]);
+            assert!(frequencies[1] > 0.0);
+            assert!((frequencies[2] - 1.0).abs() < 1e-12);
+            let nominal_period = std::f64::consts::TAU / frequencies[0];
+            for (index, member) in result.members.iter().enumerate() {
+                let fraction = (index + 1) as f64 / 3.0;
+                assert_eq!(member.states.len(), 180);
+                assert_eq!(member.times.len(), 180);
+                assert!(member
+                    .states
+                    .iter()
+                    .flatten()
+                    .all(|value| value.is_finite()));
+                assert!((member.period.unwrap() - nominal_period).abs() < 1e-12);
+                let displacement = member.max_displacement_km.expect("必须有界性指标");
+                // 面外振幅固定、面内按 fraction 线性采样
+                let envelope_km = fraction * 20_000.0 + 7_500.0;
+                assert!(displacement <= 1.5 * envelope_km);
+                assert!(member.jacobi_drift.is_some_and(|drift| drift < 1e-6));
+            }
+        }
+    }
+
+    #[test]
+    fn triangular_lissajous_keeps_bounded_members_on_partial_scan() {
+        // 面内振幅跨过有界性边界：低振幅成员保留，高振幅成员被筛掉
+        let result = generate(
+            context(),
+            Spec::Lissajous {
+                point: 4,
+                amplitude_in_km: 65_000.0,
+                amplitude_out_km: 7_500.0,
+                phase_in: 0.01,
+                phase_out: 0.55,
+                member_limit: 4,
+                n_periods: 3,
+            },
+        )
+        .unwrap();
+        assert_eq!(result.status, "infeasible");
+        assert_eq!(result.cause, "constraint_violation");
+        assert!(!result.members.is_empty());
+        assert!(result.members.len() < 4);
+        let fractions: Vec<f64> = result
+            .members
+            .iter()
+            .map(|member| member.sampling_fraction.unwrap())
+            .collect();
+        assert!(fractions.windows(2).all(|pair| pair[0] < pair[1]));
+        for member in &result.members {
+            let envelope_km = member.sampling_fraction.unwrap() * 65_000.0 + 7_500.0;
+            assert!(member.max_displacement_km.unwrap() <= 1.5 * envelope_km);
+        }
+    }
+
+    #[test]
+    fn triangular_lissajous_rejects_unbounded_scan() {
+        // 面内振幅远超有界性包络：全部成员被筛掉，以状态三元组软失败
+        let result = generate(
+            context(),
+            Spec::Lissajous {
+                point: 4,
+                amplitude_in_km: 200_000.0,
+                amplitude_out_km: 7_500.0,
+                phase_in: 0.01,
+                phase_out: 0.55,
+                member_limit: 3,
+                n_periods: 3,
+            },
+        )
+        .unwrap();
+        assert_eq!(result.status, "infeasible");
+        assert_eq!(result.cause, "constraint_violation");
+        assert!(result.members.is_empty());
+        assert!(result.mode_frequencies.is_some());
     }
 
     #[test]

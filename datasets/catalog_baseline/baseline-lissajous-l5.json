@@ -1,0 +1,3671 @@
+{
+  "source_tool": "orbit_family_generation",
+  "source_record_id": null,
+  "family_id": null,
+  "member_index": null,
+  "classification": {
+    "orbit_family": "lissajous",
+    "libration_point": 5,
+    "orbit_class": null,
+    "jacobi": [
+      2.9876157091763313,
+      2.987616522079221
+    ],
+    "amplitude": [
+      7498.010127293442,
+      7499.729205669401
+    ],
+    "has_cr3bp": true,
+    "has_ephemeris": false,
+    "taxonomy_labels": []
+  },
+  "status": "converged",
+  "cause": "none",
+  "message": "轨道族生成完成",
+  "scalars": {
+    "member_count": 100,
+    "requested_members": 100,
+    "generated_members": 100,
+    "periodicity": "quasi-periodic",
+    "mu": 0.012150585350562453,
+    "char_length_km": 384400.0,
+    "baseline_version": "5.9.13",
+    "amplitude_envelope_km": [
+      7525.0,
+      10000.0
+    ]
+  },
+  "request": {
+    "orbit_type": "lissajous",
+    "libration_point": 5,
+    "max_amplitude_km": null,
+    "min_amplitude_km": null,
+    "resonance_p": null,
+    "resonance_q": null,
+    "resonance_direction": null,
+    "north_south": null,
+    "min_x0_km": null,
+    "max_x0_km": null,
+    "perilune_height_max_km": null,
+    "amplitude_in_km": 2500.0,
+    "amplitude_out_km": 7500.0,
+    "phase_in": 0.01,
+    "phase_out": 0.55,
+    "direction": null,
+    "continuation_direction": null,
+    "sampling_mode": "linear-amplitudes",
+    "match_tolerance_km": null,
+    "n_orbits": 100
+  },
+  "tags": [
+    "baseline"
+  ],
+  "note": "CR3BP 基线轨道族（ADR 0036，地月 DE421 默认参数整族）",
+  "members": [
+    {
+      "index": 0,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876164695319942,
+      "amplitude_km": 7498.7999183067295,
+      "amplitudes": {
+        "x": 0.0025676777117581984,
+        "y": 0.00162079618696237,
+        "z": 0.019507804157925936
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 25.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.01,
+        "max_displacement_km": 7571.098579165909,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 1,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876164747578002,
+      "amplitude_km": 7498.778302872089,
+      "amplitudes": {
+        "x": 0.002550829007734262,
+        "y": 0.0016100142884655777,
+        "z": 0.019507747926306163
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 50.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.02,
+        "max_displacement_km": 7570.225023001068,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 2,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616479707807,
+      "amplitude_km": 7498.756752323245,
+      "amplitudes": {
+        "x": 0.002534051367567125,
+        "y": 0.0015992769377029536,
+        "z": 0.019507691863483986
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 75.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.03,
+        "max_displacement_km": 7569.360754814709,
+        "jacobi_drift": 1.3322676295501878e-15
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 3,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876164843823907,
+      "amplitude_km": 7498.735266638461,
+      "amplitudes": {
+        "x": 0.002517344788891346,
+        "y": 0.001588823358191438,
+        "z": 0.019507635969402866
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 100.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.04,
+        "max_displacement_km": 7568.505701549145,
+        "jacobi_drift": 1.3322676295501878e-15
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 4,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616488781934,
+      "amplitude_km": 7498.713845796437,
+      "amplitudes": {
+        "x": 0.002500760421742604,
+        "y": 0.0015786752530371762,
+        "z": 0.01950758024400738
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 125.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.05,
+        "max_displacement_km": 7567.659790459433,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 5,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616492906815,
+      "amplitude_km": 7498.692489775293,
+      "amplitudes": {
+        "x": 0.0024848294925121084,
+        "y": 0.0015685719330243986,
+        "z": 0.019507524687240617
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 150.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.06,
+        "max_displacement_km": 7566.822949094117,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 6,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876164967574135,
+      "amplitude_km": 7498.671198553379,
+      "amplitudes": {
+        "x": 0.0024689697877629535,
+        "y": 0.001558513395790384,
+        "z": 0.019507469299046253
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 175.00000000000003,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.07,
+        "max_displacement_km": 7565.995105318378,
+        "jacobi_drift": 1.3322676295501878e-15
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 7,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876165003341084,
+      "amplitude_km": 7498.649972109213,
+      "amplitudes": {
+        "x": 0.002453181305184099,
+        "y": 0.001548499639016876,
+        "z": 0.0195074140793684
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 200.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.08,
+        "max_displacement_km": 7565.176187304416,
+        "jacobi_drift": 4.440892098500626e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 8,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876165036372817,
+      "amplitude_km": 7498.628810420884,
+      "amplitudes": {
+        "x": 0.002437464042269216,
+        "y": 0.0015385306602724302,
+        "z": 0.019507359028150064
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 225.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.09,
+        "max_displacement_km": 7564.366123528797,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 9,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616506667312,
+      "amplitude_km": 7498.607713466773,
+      "amplitudes": {
+        "x": 0.002421817996662662,
+        "y": 0.0015286064572095914,
+        "z": 0.019507304145334997
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 250.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.1,
+        "max_displacement_km": 7563.564842780526,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 10,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616509424581,
+      "amplitude_km": 7498.586681224877,
+      "amplitudes": {
+        "x": 0.002406243165848143,
+        "y": 0.0015187270273845366,
+        "z": 0.019507249430865965
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 275.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.11,
+        "max_displacement_km": 7562.772274153084,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 11,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616511909469,
+      "amplitude_km": 7498.56571367362,
+      "amplitudes": {
+        "x": 0.0023907395476088222,
+        "y": 0.001508892368548509,
+        "z": 0.019507194884686836
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 300.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.12,
+        "max_displacement_km": 7561.988347067918,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 12,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876165141223567,
+      "amplitude_km": 7498.544810790967,
+      "amplitudes": {
+        "x": 0.0023753071393191605,
+        "y": 0.0014995983385529543,
+        "z": 0.019507140506740288
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 325.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.13,
+        "max_displacement_km": 7561.212991237516,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 13,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616516063625,
+      "amplitude_km": 7498.523972555048,
+      "amplitudes": {
+        "x": 0.0023605021200354404,
+        "y": 0.0014904160129472488,
+        "z": 0.019507086296969428
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 350.00000000000006,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.14,
+        "max_displacement_km": 7560.446136699934,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 14,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616517733656,
+      "amplitude_km": 7498.503198944017,
+      "amplitudes": {
+        "x": 0.002345927403019449,
+        "y": 0.001481290140876279,
+        "z": 0.01950703225531742
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 375.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.15,
+        "max_displacement_km": 7559.687713815745,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 15,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876165191328306,
+      "amplitude_km": 7498.482489935839,
+      "amplitudes": {
+        "x": 0.0023314239198578,
+        "y": 0.0014723185557298235,
+        "z": 0.01950697838172695
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 400.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.16,
+        "max_displacement_km": 7558.937653244024,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 16,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.98761652026153,
+      "amplitude_km": 7498.461845508501,
+      "amplitudes": {
+        "x": 0.002316991668033841,
+        "y": 0.0014633923081764921,
+        "z": 0.019506924676140742
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 425.00000000000006,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.17,
+        "max_displacement_km": 7558.195885968508,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 17,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876165211201364,
+      "amplitude_km": 7498.441265640026,
+      "amplitudes": {
+        "x": 0.00230263064514738,
+        "y": 0.0014545113955061195,
+        "z": 0.01950687113850163
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 450.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.18,
+        "max_displacement_km": 7557.462343292488,
+        "jacobi_drift": 4.440892098500626e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 18,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876165217090325,
+      "amplitude_km": 7498.420750308362,
+      "amplitudes": {
+        "x": 0.00228834084875415,
+        "y": 0.0014457122763523733,
+        "z": 0.01950681776875224
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 475.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.19,
+        "max_displacement_km": 7556.736956836507,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 19,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616522028599,
+      "amplitude_km": 7498.400299491371,
+      "amplitudes": {
+        "x": 0.0022741222763339175,
+        "y": 0.0014375367314701792,
+        "z": 0.01950676456683499
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 500.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.2,
+        "max_displacement_km": 7556.0196585389795,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 20,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616522079221,
+      "amplitude_km": 7498.379913166883,
+      "amplitudes": {
+        "x": 0.0022606833166886053,
+        "y": 0.001429406559945945,
+        "z": 0.019506711532692202
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 525.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.21,
+        "max_displacement_km": 7555.310380654831,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 21,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876165218612787,
+      "amplitude_km": 7498.359591312828,
+      "amplitudes": {
+        "x": 0.002247502752036945,
+        "y": 0.0014264470939374663,
+        "z": 0.019506658666266462
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 550.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.22,
+        "max_displacement_km": 7554.609055771224,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 22,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876165213751555,
+      "amplitude_km": 7498.339333906907,
+      "amplitudes": {
+        "x": 0.002234404360905523,
+        "y": 0.0014254190216127505,
+        "z": 0.019506605967499757
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 575.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.23,
+        "max_displacement_km": 7553.91561678581,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 23,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616520621234,
+      "amplitude_km": 7498.319140926901,
+      "amplitudes": {
+        "x": 0.002241156345222567,
+        "y": 0.0014247330825992166,
+        "z": 0.01950655343633429
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 600.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.24,
+        "max_displacement_km": 7553.229996922537,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 24,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876165195998996,
+      "amplitude_km": 7498.299012350623,
+      "amplitudes": {
+        "x": 0.002264008098858572,
+        "y": 0.0014245802598895074,
+        "z": 0.01950650107271234
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 625.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.25,
+        "max_displacement_km": 7552.552129735022,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 25,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876165183115324,
+      "amplitude_km": 7498.278948155655,
+      "amplitudes": {
+        "x": 0.002286908018729439,
+        "y": 0.0014253112924998979,
+        "z": 0.019506448876575586
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 650.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.26,
+        "max_displacement_km": 7552.59853498072,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 26,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876165167565185,
+      "amplitude_km": 7498.258948319666,
+      "amplitudes": {
+        "x": 0.002310789997730045,
+        "y": 0.0014260849124089758,
+        "z": 0.019506396847865936
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 675.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.27,
+        "max_displacement_km": 7554.748069180549,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 27,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876165149352416,
+      "amplitude_km": 7498.239012820367,
+      "amplitudes": {
+        "x": 0.002334924431046076,
+        "y": 0.0014374683082424289,
+        "z": 0.01950634498652541
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 700.0000000000001,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.28,
+        "max_displacement_km": 7556.945550761342,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 28,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876165128480845,
+      "amplitude_km": 7498.219141635272,
+      "amplitudes": {
+        "x": 0.0023591068408828075,
+        "y": 0.0014543798680736186,
+        "z": 0.019506293292495504
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 725.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.29,
+        "max_displacement_km": 7559.191005341682,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 29,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876165104954313,
+      "amplitude_km": 7498.199334741993,
+      "amplitudes": {
+        "x": 0.002383337227796184,
+        "y": 0.001471835427256929,
+        "z": 0.019506241765717983
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 750.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.3,
+        "max_displacement_km": 7561.484457653789,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 30,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876165078776675,
+      "amplitude_km": 7498.179592118006,
+      "amplitudes": {
+        "x": 0.002407615592259188,
+        "y": 0.0014894918667963108,
+        "z": 0.01950619040613425
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 775.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.31,
+        "max_displacement_km": 7563.825931536689,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 31,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616504995177,
+      "amplitude_km": 7498.159913740805,
+      "amplitudes": {
+        "x": 0.0024324236870310323,
+        "y": 0.001507177423424988,
+        "z": 0.019506139213685755
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 800.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.32,
+        "max_displacement_km": 7566.21544995217,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 32,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616501848345,
+      "amplitude_km": 7498.140299587841,
+      "amplitudes": {
+        "x": 0.002457669222137332,
+        "y": 0.0015248920993067294,
+        "z": 0.01950608818831384
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 825.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.33,
+        "max_displacement_km": 7568.653034962745,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 33,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876164984375557,
+      "amplitude_km": 7498.120749636498,
+      "amplitudes": {
+        "x": 0.00248296235090098,
+        "y": 0.001543144408131858,
+        "z": 0.01950603732995967
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 850.0000000000001,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.34,
+        "max_displacement_km": 7571.138707750843,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 34,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876164947631945,
+      "amplitude_km": 7498.101263864247,
+      "amplitudes": {
+        "x": 0.002508303073805701,
+        "y": 0.001561623030079673,
+        "z": 0.019505986638564638
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 875.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.35,
+        "max_displacement_km": 7573.672488602946,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 35,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876164908256477,
+      "amplitude_km": 7498.081842248391,
+      "amplitudes": {
+        "x": 0.0025336913914451864,
+        "y": 0.0015801305312780345,
+        "z": 0.019505936114069696
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 900.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.36,
+        "max_displacement_km": 7576.254396925814,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 36,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876164866252997,
+      "amplitude_km": 7498.062484766242,
+      "amplitudes": {
+        "x": 0.002580103124920491,
+        "y": 0.001598820412712032,
+        "z": 0.019505885756415823
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 925.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.37,
+        "max_displacement_km": 7578.884451227665,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 37,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876164821625366,
+      "amplitude_km": 7498.0431913950415,
+      "amplitudes": {
+        "x": 0.002631618188896262,
+        "y": 0.0016180997894639226,
+        "z": 0.019505835565543812
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 950.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.38,
+        "max_displacement_km": 7581.562669137769,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 38,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616477437744,
+      "amplitude_km": 7498.023962112013,
+      "amplitudes": {
+        "x": 0.0026835941268100183,
+        "y": 0.001637407711658656,
+        "z": 0.019505785541394413
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 975.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.39,
+        "max_displacement_km": 7584.289067393333,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 39,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616472451309,
+      "amplitude_km": 7498.010127293442,
+      "amplitudes": {
+        "x": 0.0027358903658702693,
+        "y": 0.001656820263465475,
+        "z": 0.019505749550711347
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1000.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.4,
+        "max_displacement_km": 7587.0636618509125,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 40,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876164672036163,
+      "amplitude_km": 7498.038626487359,
+      "amplitudes": {
+        "x": 0.0027882036025775603,
+        "y": 0.0016768966108277605,
+        "z": 0.01950582369013361
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1025.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.41,
+        "max_displacement_km": 7589.886467477725,
+        "jacobi_drift": 4.440892098500626e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 41,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616461695054,
+      "amplitude_km": 7498.067131866447,
+      "amplitudes": {
+        "x": 0.0028405338355479426,
+        "y": 0.0016984162159633942,
+        "z": 0.019505897845646325
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1050.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.42,
+        "max_displacement_km": 7592.757498352361,
+        "jacobi_drift": 4.440892098500626e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 42,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876164559260086,
+      "amplitude_km": 7498.0956433784,
+      "amplitudes": {
+        "x": 0.0028928810633773727,
+        "y": 0.0017331114294786287,
+        "z": 0.019505972017113425
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1075.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.43,
+        "max_displacement_km": 7595.676767679482,
+        "jacobi_drift": 1.3322676295501878e-15
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 43,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876164498968656,
+      "amplitude_km": 7498.124160970884,
+      "amplitudes": {
+        "x": 0.002945279402663481,
+        "y": 0.0017681959172239359,
+        "z": 0.01950604620439876
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1100.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.44,
+        "max_displacement_km": 7598.644287763173,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 44,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616443608014,
+      "amplitude_km": 7498.1526845914705,
+      "amplitudes": {
+        "x": 0.0029982613118611223,
+        "y": 0.0018032856959701582,
+        "z": 0.01950612040736595
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1125.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.45,
+        "max_displacement_km": 7601.6600700501585,
+        "jacobi_drift": 1.3322676295501878e-15
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 45,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876164370598386,
+      "amplitude_km": 7498.18121418771,
+      "amplitudes": {
+        "x": 0.0030512601460545297,
+        "y": 0.0018383807654711593,
+        "z": 0.019506194625878538
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1150.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.46,
+        "max_displacement_km": 7604.724125082872,
+        "jacobi_drift": 4.440892098500626e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 46,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876164302527295,
+      "amplitude_km": 7498.209749707018,
+      "amplitudes": {
+        "x": 0.003104275903794418,
+        "y": 0.0018734811255569084,
+        "z": 0.019506268859799735
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1175.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.47,
+        "max_displacement_km": 7607.83646253503,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 47,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616423187074,
+      "amplitude_km": 7498.238291096794,
+      "amplitudes": {
+        "x": 0.0031573085836431314,
+        "y": 0.0019085867760683106,
+        "z": 0.0195063431089927
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1200.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.48,
+        "max_displacement_km": 7610.997091200758,
+        "jacobi_drift": 1.7763568394002505e-15
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 48,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616415863257,
+      "amplitude_km": 7498.266838304373,
+      "amplitudes": {
+        "x": 0.0032103581841846363,
+        "y": 0.0019436977168587055,
+        "z": 0.019506417373320428
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1225.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.49,
+        "max_displacement_km": 7614.206018994094,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 49,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876164082816703,
+      "amplitude_km": 7498.2953912769835,
+      "amplitudes": {
+        "x": 0.003263424704028156,
+        "y": 0.0019788139478046363,
+        "z": 0.01950649165264564
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1250.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.5,
+        "max_displacement_km": 7617.463252953082,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 50,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616400442701,
+      "amplitude_km": 7498.323949961823,
+      "amplitudes": {
+        "x": 0.0033165081417811937,
+        "y": 0.0020139354687753186,
+        "z": 0.019506565946830964
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1275.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.51,
+        "max_displacement_km": 7620.768799237967,
+        "jacobi_drift": 1.7763568394002505e-15
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 51,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616392346735,
+      "amplitude_km": 7498.352514306087,
+      "amplitudes": {
+        "x": 0.003369608496206822,
+        "y": 0.002049062279741942,
+        "z": 0.01950664025573904
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1300.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.52,
+        "max_displacement_km": 7624.1226631481595,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 52,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616383994165,
+      "amplitude_km": 7498.381084256704,
+      "amplitudes": {
+        "x": 0.003422802544235687,
+        "y": 0.002084194380589599,
+        "z": 0.0195067145792318
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1325.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.53,
+        "max_displacement_km": 7627.524849095361,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 53,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616375385377,
+      "amplitude_km": 7498.409659760816,
+      "amplitudes": {
+        "x": 0.0034763859313711176,
+        "y": 0.002119548223423029,
+        "z": 0.01950678891717174
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1350.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.54,
+        "max_displacement_km": 7630.975360631738,
+        "jacobi_drift": 4.440892098500626e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 54,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876163665207613,
+      "amplitude_km": 7498.438240765247,
+      "amplitudes": {
+        "x": 0.0035299862195597442,
+        "y": 0.0021550382795363365,
+        "z": 0.01950686326942052
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1375.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.55,
+        "max_displacement_km": 7634.474200436839,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 55,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616357400707,
+      "amplitude_km": 7498.466827216888,
+      "amplitudes": {
+        "x": 0.003583603407362246,
+        "y": 0.002190533575432585,
+        "z": 0.01950693763583998
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1400.0000000000002,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.56,
+        "max_displacement_km": 7638.021370330763,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 56,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876163480256026,
+      "amplitude_km": 7498.495419062582,
+      "amplitudes": {
+        "x": 0.0036372374934578733,
+        "y": 0.0022260341110527104,
+        "z": 0.019507012016291837
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1424.9999999999998,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.57,
+        "max_displacement_km": 7641.616871254454,
+        "jacobi_drift": 1.3322676295501878e-15
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 57,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876163383958385,
+      "amplitude_km": 7498.524016249042,
+      "amplitudes": {
+        "x": 0.003690888476616111,
+        "y": 0.002261539886374564,
+        "z": 0.019507086410637465
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1450.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.58,
+        "max_displacement_km": 7645.260703307681,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 58,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616328511803,
+      "amplitude_km": 7498.552618722939,
+      "amplitudes": {
+        "x": 0.0037445563554482086,
+        "y": 0.0022970509012892326,
+        "z": 0.019507160818738135
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1475.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.59,
+        "max_displacement_km": 7648.952865709651,
+        "jacobi_drift": 1.3322676295501878e-15
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 59,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876163183738895,
+      "amplitude_km": 7498.58122643086,
+      "amplitudes": {
+        "x": 0.0037982754611125547,
+        "y": 0.0023325671558045435,
+        "z": 0.01950723524045489
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1500.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.6,
+        "max_displacement_km": 7652.693356836001,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 60,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616307982485,
+      "amplitude_km": 7498.609839319366,
+      "amplitudes": {
+        "x": 0.003852125502746301,
+        "y": 0.002368088649879696,
+        "z": 0.019507309675648715
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1525.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.61,
+        "max_displacement_km": 7656.482174193886,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 61,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876162973379814,
+      "amplitude_km": 7498.638457334926,
+      "amplitudes": {
+        "x": 0.003905992532140856,
+        "y": 0.0024036153835826912,
+        "z": 0.01950738412418035
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1550.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.62,
+        "max_displacement_km": 7660.319314449464,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 62,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876162864407676,
+      "amplitude_km": 7498.66708042399,
+      "amplitudes": {
+        "x": 0.0039598765481380915,
+        "y": 0.002439147356951221,
+        "z": 0.019507458585910485
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1575.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.63,
+        "max_displacement_km": 7664.204773414996,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 63,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616275291237,
+      "amplitude_km": 7498.695708532843,
+      "amplitudes": {
+        "x": 0.004013777549521119,
+        "y": 0.002474684569993002,
+        "z": 0.019507533060699384
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1600.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.64,
+        "max_displacement_km": 7668.138546041878,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 64,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876162638897785,
+      "amplitude_km": 7498.724341607787,
+      "amplitudes": {
+        "x": 0.004067695535219684,
+        "y": 0.0025102270228037904,
+        "z": 0.019507607548407354
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1625.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.65,
+        "max_displacement_km": 7672.591734695619,
+        "jacobi_drift": 1.3322676295501878e-15
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 65,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876162522367835,
+      "amplitude_km": 7498.7529795950795,
+      "amplitudes": {
+        "x": 0.004121630504189455,
+        "y": 0.002545774715500493,
+        "z": 0.019507682048894588
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1650.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.66,
+        "max_displacement_km": 7677.563448633885,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 66,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876162403326436,
+      "amplitude_km": 7498.781622440821,
+      "amplitudes": {
+        "x": 0.004175582455392679,
+        "y": 0.0025813276482023473,
+        "z": 0.019507756562020865
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1675.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.67,
+        "max_displacement_km": 7682.601316764645,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 67,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876162281777505,
+      "amplitude_km": 7498.810270091116,
+      "amplitudes": {
+        "x": 0.004229551387764374,
+        "y": 0.0026168858210139367,
+        "z": 0.019507831087645984
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1700.0000000000002,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.68,
+        "max_displacement_km": 7687.7052534052755,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 68,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876162157724955,
+      "amplitude_km": 7498.838922491979,
+      "amplitudes": {
+        "x": 0.004283537300333207,
+        "y": 0.0026524492341052364,
+        "z": 0.0195079056256295
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1724.9999999999998,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.69,
+        "max_displacement_km": 7692.875171393286,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 69,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616203117271,
+      "amplitude_km": 7498.867579589392,
+      "amplitudes": {
+        "x": 0.004337540192202616,
+        "y": 0.002688017887681471,
+        "z": 0.019507980175830886
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1750.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.7,
+        "max_displacement_km": 7698.110982106463,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 70,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876161902124694,
+      "amplitude_km": 7498.896241329204,
+      "amplitudes": {
+        "x": 0.004391688883720768,
+        "y": 0.0027235917818945188,
+        "z": 0.019508054738109272
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1775.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.71,
+        "max_displacement_km": 7703.412595461005,
+        "jacobi_drift": 1.3322676295501878e-15
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 71,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876161770584817,
+      "amplitude_km": 7498.92490765728,
+      "amplitudes": {
+        "x": 0.0044460203138861065,
+        "y": 0.002759170917002951,
+        "z": 0.01950812931232383
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1800.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.72,
+        "max_displacement_km": 7708.7799199436395,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 72,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876161636557015,
+      "amplitude_km": 7498.953578519372,
+      "amplitudes": {
+        "x": 0.004500368753627665,
+        "y": 0.0027948835800806204,
+        "z": 0.019508203898333434
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1825.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.73,
+        "max_displacement_km": 7714.212862613278,
+        "jacobi_drift": 1.3322676295501878e-15
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 73,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876161500045204,
+      "amplitude_km": 7498.982253861127,
+      "amplitudes": {
+        "x": 0.004554734201894034,
+        "y": 0.0028307122787105676,
+        "z": 0.01950827849599669
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1850.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.74,
+        "max_displacement_km": 7719.711329105644,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 74,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876161361053324,
+      "amplitude_km": 7499.010933628246,
+      "amplitudes": {
+        "x": 0.004609116657837337,
+        "y": 0.002866546217356325,
+        "z": 0.019508353105172335
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1875.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.75,
+        "max_displacement_km": 7725.275223671682,
+        "jacobi_drift": 4.440892098500626e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 75,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616121958531,
+      "amplitude_km": 7499.039617766208,
+      "amplitudes": {
+        "x": 0.004663516120489292,
+        "y": 0.002902385396197693,
+        "z": 0.019508427725718543
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1900.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.76,
+        "max_displacement_km": 7730.904449161527,
+        "jacobi_drift": 1.3322676295501878e-15
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 76,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616107564507,
+      "amplitude_km": 7499.068306220615,
+      "amplitudes": {
+        "x": 0.004717932589074408,
+        "y": 0.002938229815533655,
+        "z": 0.019508502357493795
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1925.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.77,
+        "max_displacement_km": 7736.598907072069,
+        "jacobi_drift": 4.440892098500626e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 77,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876160929236564,
+      "amplitude_km": 7499.096998936872,
+      "amplitudes": {
+        "x": 0.004772366062709893,
+        "y": 0.002974079475599911,
+        "z": 0.01950857700035607
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1950.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.78,
+        "max_displacement_km": 7742.358497522853,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 78,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876160780363716,
+      "amplitude_km": 7499.125695860259,
+      "amplitudes": {
+        "x": 0.0048268165405389585,
+        "y": 0.0030099343766583075,
+        "z": 0.019508651654163003
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 1975.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.79,
+        "max_displacement_km": 7748.183119287823,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 79,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616062903047,
+      "amplitude_km": 7499.154396936179,
+      "amplitudes": {
+        "x": 0.0048812840218710185,
+        "y": 0.0030457945190600633,
+        "z": 0.01950872631877258
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2000.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.8,
+        "max_displacement_km": 7754.072669830761,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 80,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616047524076,
+      "amplitude_km": 7499.183102109847,
+      "amplitudes": {
+        "x": 0.004935768505888394,
+        "y": 0.0030816599030867864,
+        "z": 0.019508800994042265
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2025.0000000000002,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.81,
+        "max_displacement_km": 7760.027045269325,
+        "jacobi_drift": 1.3322676295501878e-15
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 81,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876160318998535,
+      "amplitude_km": 7499.211811326396,
+      "amplitudes": {
+        "x": 0.004990269991906909,
+        "y": 0.003117530529102963,
+        "z": 0.019508875679829334
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2050.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.82,
+        "max_displacement_km": 7766.046140438804,
+        "jacobi_drift": 4.440892098500626e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 82,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987616016030774,
+      "amplitude_km": 7499.240524531026,
+      "amplitudes": {
+        "x": 0.005044788479313361,
+        "y": 0.0031534063975147686,
+        "z": 0.01950895037599122
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2075.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.83,
+        "max_displacement_km": 7772.129848879745,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 83,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987615999917231,
+      "amplitude_km": 7499.269241668693,
+      "amplitudes": {
+        "x": 0.005099323967335145,
+        "y": 0.003189287508638672,
+        "z": 0.019509025082384737
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2100.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.84,
+        "max_displacement_km": 7778.278062846472,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 84,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876159835596194,
+      "amplitude_km": 7499.29796268438,
+      "amplitudes": {
+        "x": 0.005153876455459061,
+        "y": 0.0032251738629511806,
+        "z": 0.019509099798866752
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2125.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.85,
+        "max_displacement_km": 7784.490673348352,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 85,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876159669583355,
+      "amplitude_km": 7499.326687523048,
+      "amplitudes": {
+        "x": 0.005208445943049339,
+        "y": 0.0032610654608402623,
+        "z": 0.01950917452529409
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2150.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.86,
+        "max_displacement_km": 7790.767570136186,
+        "jacobi_drift": 4.440892098500626e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 86,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987615950113774,
+      "amplitude_km": 7499.35541612951,
+      "amplitudes": {
+        "x": 0.005263032429538239,
+        "y": 0.003296962302757278,
+        "z": 0.019509249261523177
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2175.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.87,
+        "max_displacement_km": 7797.108641731778,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 87,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876159330263294,
+      "amplitude_km": 7499.384148448542,
+      "amplitudes": {
+        "x": 0.005317635914437957,
+        "y": 0.0033328643891944454,
+        "z": 0.01950932400741036
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2200.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.88,
+        "max_displacement_km": 7803.513775441117,
+        "jacobi_drift": 1.3322676295501878e-15
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 88,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876159156963977,
+      "amplitude_km": 7499.412884424867,
+      "amplitudes": {
+        "x": 0.005372256397284003,
+        "y": 0.00336877172065847,
+        "z": 0.01950939876281183
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2225.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.89,
+        "max_displacement_km": 7809.982857365897,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 89,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987615898124375,
+      "amplitude_km": 7499.441624003139,
+      "amplitudes": {
+        "x": 0.005426893877546968,
+        "y": 0.00340468429762375,
+        "z": 0.019509473527583608
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2250.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.9,
+        "max_displacement_km": 7816.515772417524,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 90,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987615880310657,
+      "amplitude_km": 7499.4703671279385,
+      "amplitudes": {
+        "x": 0.005481548354818927,
+        "y": 0.0034406021206296877,
+        "z": 0.019509548301581525
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2275.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.91,
+        "max_displacement_km": 7823.112404327512,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 91,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876158622556397,
+      "amplitude_km": 7499.499113743796,
+      "amplitudes": {
+        "x": 0.00553621982869637,
+        "y": 0.003476525190228452,
+        "z": 0.01950962308466128
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2300.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.92,
+        "max_displacement_km": 7829.772635680483,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 92,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.98761584395972,
+      "amplitude_km": 7499.527863795181,
+      "amplitudes": {
+        "x": 0.005590908298910624,
+        "y": 0.0035124535070528706,
+        "z": 0.01950969787667841
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2325.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.93,
+        "max_displacement_km": 7836.4963479137505,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 93,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987615825423293,
+      "amplitude_km": 7499.556617226445,
+      "amplitudes": {
+        "x": 0.005645613765006385,
+        "y": 0.003548387071630521,
+        "z": 0.01950977267748815
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2350.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.94,
+        "max_displacement_km": 7843.28342131874,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 94,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987615806646757,
+      "amplitude_km": 7499.585373981944,
+      "amplitudes": {
+        "x": 0.00570033622670732,
+        "y": 0.003584325884591344,
+        "z": 0.019509847486945744
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2375.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.95,
+        "max_displacement_km": 7850.133735090979,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 95,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876157876305083,
+      "amplitude_km": 7499.614134005862,
+      "amplitudes": {
+        "x": 0.005755075683767291,
+        "y": 0.0036202699465856525,
+        "z": 0.01950992230490599
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2400.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.96,
+        "max_displacement_km": 7857.047167310919,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 96,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987615768374944,
+      "amplitude_km": 7499.6428972425165,
+      "amplitudes": {
+        "x": 0.005809832135982629,
+        "y": 0.0036562192582901276,
+        "z": 0.01950999713122403
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2425.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.97,
+        "max_displacement_km": 7864.023594990842,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 97,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876157488804616,
+      "amplitude_km": 7499.671663635929,
+      "amplitudes": {
+        "x": 0.005864605583051408,
+        "y": 0.0036921738203314347,
+        "z": 0.019510071965754237
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2450.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.98,
+        "max_displacement_km": 7871.062894048792,
+        "jacobi_drift": 4.440892098500626e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 98,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.987615729147458,
+      "amplitude_km": 7499.700433130235,
+      "amplitudes": {
+        "x": 0.005919396024893747,
+        "y": 0.003728133633465913,
+        "z": 0.019510146808351288
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2475.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 0.99,
+        "max_displacement_km": 7878.164939374188,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    },
+    {
+      "index": 99,
+      "period": 6.582692153326867,
+      "closure_error": null,
+      "jacobi": 2.9876157091763313,
+      "amplitude_km": 7499.729205669401,
+      "amplitudes": {
+        "x": 0.005974203461352995,
+        "y": 0.003764098698403384,
+        "z": 0.01951022165886941
+      },
+      "parameters": {
+        "libration_point": 5,
+        "amplitude_in_km": 2500.0,
+        "amplitude_out_km": 7500.0,
+        "phase_in": 0.01,
+        "phase_out": 0.55,
+        "sampling_fraction": 1.0,
+        "max_displacement_km": 7885.3296047962685,
+        "jacobi_drift": 8.881784197001252e-16
+      },
+      "taxonomy_label": null
+    }
+  ],
+  "record_id": "baseline-lissajous-l5",
+  "schema_version": 2,
+  "created_at": "2026-11-14T14:46:21.050711+00:00",
+  "arrays": {
+    "cr3bp/members/0000/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0000/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0001/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0001/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0002/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0002/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0003/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0003/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0004/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0004/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0005/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0005/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0006/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0006/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0007/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0007/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0008/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0008/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0009/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0009/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0010/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0010/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0011/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0011/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0012/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0012/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0013/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0013/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0014/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0014/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0015/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0015/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0016/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0016/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0017/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0017/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0018/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0018/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0019/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0019/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0020/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0020/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0021/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0021/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0022/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0022/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0023/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0023/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0024/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0024/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0025/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0025/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0026/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0026/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0027/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0027/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0028/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0028/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0029/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0029/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0030/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0030/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0031/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0031/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0032/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0032/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0033/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0033/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0034/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0034/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0035/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0035/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0036/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0036/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0037/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0037/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0038/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0038/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0039/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0039/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0040/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0040/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0041/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0041/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0042/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0042/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0043/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0043/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0044/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0044/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0045/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0045/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0046/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0046/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0047/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0047/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0048/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0048/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0049/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0049/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0050/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0050/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0051/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0051/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0052/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0052/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0053/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0053/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0054/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0054/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0055/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0055/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0056/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0056/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0057/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0057/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0058/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0058/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0059/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0059/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0060/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0060/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0061/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0061/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0062/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0062/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0063/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0063/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0064/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0064/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0065/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0065/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0066/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0066/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0067/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0067/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0068/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0068/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0069/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0069/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0070/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0070/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0071/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0071/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0072/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0072/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0073/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0073/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0074/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0074/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0075/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0075/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0076/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0076/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0077/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0077/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0078/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0078/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0079/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0079/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0080/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0080/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0081/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0081/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0082/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0082/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0083/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0083/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0084/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0084/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0085/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0085/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0086/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0086/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0087/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0087/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0088/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0088/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0089/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0089/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0090/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0090/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0091/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0091/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0092/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0092/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0093/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0093/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0094/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0094/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0095/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0095/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0096/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0096/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0097/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0097/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0098/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0098/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0099/states": {
+      "shape": [
+        180,
+        6
+      ],
+      "dtype": "float64"
+    },
+    "cr3bp/members/0099/times": {
+      "shape": [
+        180
+      ],
+      "dtype": "float64"
+    }
+  }
+}

@@ -8,6 +8,8 @@ json+npz，data-baseline 分发包解压后的形态，ADR 0047），校验断�
 from __future__ import annotations
 
 import json
+import shutil
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -15,6 +17,9 @@ import pytest
 from e2m2e.data.catalog import BASELINE_TAG, CatalogFilter, CatalogStore, import_baseline
 
 pytestmark = pytest.mark.data
+
+#: 仓库内基线资产目录（data-baseline 分发包的资产源，ADR 0047、ADR 0064）。
+BASELINE_DIR = Path(__file__).resolve().parents[3] / "datasets" / "catalog_baseline"
 
 
 def _write_baseline_source(source, *, version: str = "1.0.0", n_members: int = 2) -> None:
@@ -134,3 +139,28 @@ class TestImportBaseline:
         """源目录必填（ADR 0047）：路径不存在报错，不静默当空源跳过。"""
         with pytest.raises(FileNotFoundError, match="基线源目录不存在"):
             import_baseline(store, tmp_path / "no-such-release-asset")
+
+
+class TestTriangularLissajousBaseline:
+    @pytest.mark.parametrize("point", [4, 5])
+    def test_shipped_bundle_imports_and_queries_by_family_and_point(self, store, tmp_path, point):
+        """#914：L4/L5 李萨如基线束可导入，并按族与平动点查询。"""
+        source = tmp_path / "baseline"
+        source.mkdir()
+        family_id = f"baseline-lissajous-l{point}"
+        for suffix in (".json", ".npz"):
+            shutil.copy2(BASELINE_DIR / f"{family_id}{suffix}", source)
+
+        assert import_baseline(store, source) == 100
+        summaries = store.query(CatalogFilter(orbit_family="lissajous", libration_point=point))
+        assert len(summaries) == 100
+        meta = store.get_meta(f"{family_id}-m0000")
+        assert meta["scalars"]["periodicity"] == "quasi-periodic"
+        parameters = meta["scalars"]["parameters"]
+        assert parameters["libration_point"] == point
+        assert parameters["amplitude_out_km"] == pytest.approx(7500.0)
+        assert parameters["amplitude_in_km"] == pytest.approx(25.0)
+        displacement = parameters["max_displacement_km"]
+        assert displacement <= 1.5 * (
+            parameters["amplitude_in_km"] + parameters["amplitude_out_km"]
+        )
