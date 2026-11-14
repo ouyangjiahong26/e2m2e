@@ -21,7 +21,7 @@ import struct
 
 import numpy as np
 
-__all__ = ["MAGIC", "FrameError", "encode_frame", "decode_frame"]
+__all__ = ["MAGIC", "FrameError", "encode_frame", "decode_frame", "read_raw_frame"]
 
 # ASCII "E2M2" 的小端 u32。hexdump 可直接认出（ADR 0035 决策）。
 MAGIC = 0x324D3245

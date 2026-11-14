@@ -23,7 +23,7 @@ from .mcp import envelope, tools
 from .serialization import finite_or_none
 
 if TYPE_CHECKING:
-    from ..facade import Facade
+    from .facade import Facade
 
 __all__ = [
     "BINARY_DTYPES",
@@ -47,6 +47,7 @@ LONG_RUNNING_TOOLS = frozenset(
         "orbit_family_generation",
         "mission_architecture_search",
         "low_thrust_preliminary",
+        "catalog_sweep",
     }
 )
 
