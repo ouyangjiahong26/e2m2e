@@ -30,6 +30,7 @@
 
 
 ### DOC
+- **请求字段描述补齐并加元测试守护**：`tool_inventory(Facade())` 的 20 个请求模型共 231 个字段里有 13 个 description 为空，CLI `--help` 的选项说明与 MCP schema 因此只剩类型与数值范围。现为 `design_orbit` 的 10 个形状、传播与修正参数以及 `catalog_get`、`catalog_delete`、`catalog_tag` 的 `record_id` 补上单位、适用族与取值口径，同时删除控制力模型、轨道保持入口与设计默认常量里 ECOM 与耦合项未实现的过期措辞。新增 `tests/_meta/test_request_field_descriptions.py` 按工具面派生遍历请求模型，断言每条字段描述非空。（#904）
 - **文档站标志补深色模式版本**：新增 `docs/_static/logo-dark.png`，`docs/conf.py` 改用 shibuya 的 `light_logo` 与 `dark_logo` 主题选项，浅色模式沿用原标志，深色模式切换到白色与浅灰笔画的新标志。统一的 `html_logo` 随之删除，`docs/_static` 改为经 `html_static_path` 整体复制，两版标志与图标都落进构建产物。（#888）
 - **文档站内部部署到自有域名并接入统一登录**：master 的文档构建新增 `deploy-docs` 作业，把 `pages` 产物经 rsync 同步到主机 `e2m2e.cislunarspace.cn` 的版本目录并原子切换 `current` 软链，同步失败时线上保持上一版，部署身份是只写文档目录的受限账户，密钥走 file 类型保护变量。站点由 `login.cislunarspace.cn` 统一登录门控，许可证节的 `LICENSE`、`NOTICE` 从登录墙后的仓库链接改为随站点发布的可下载文件。README 的在线文档地址同步指向新域名。（#887）
 - **文档站新增算法层参考页与覆盖审计页**：新增“算法层参考”，给出不变环面、邻域相对运动与编队设计、轨道分类三块对外能力的入口表、参数口径与已知边界，内部能力只点名不展开。新增“文档覆盖面与收录范围”，逐个列出 `tool_inventory(Facade())` 的 22 个工具与 `e2m2e.algorithm` 下各公开包的归类与去处，并记录算法层不自动收录、对外承诺范围、文档构建进门禁三项决策。（#886）

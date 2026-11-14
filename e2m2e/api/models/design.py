@@ -268,7 +268,19 @@ class DesignOrbitRequest(_ApiModel):
 
     orbit_type: str = Field(description=f"设计类型：{_ORBIT_TYPE_VALUES_TEXT}")
     # CR3BP 形状参数（字段约束为跨类型全局上下限；model_validator 内按类型收紧）
-    amplitude: float | None = Field(default=None, ge=-110000.0, le=700000.0)
+    amplitude: float | None = Field(
+        default=None,
+        ge=-110000.0,
+        le=700000.0,
+        description=(
+            "振幅（km），带符号规则随族不同：dro、direct_prograde_orbit 与低月轨"
+            "（顺行与逆行）为一个周期内距月心距离最小/最大值的均值。halo 为参考状态 z 坐标，"
+            "正为北族、负为南族。axial 与 vertical 为一个周期内 |z| 的最大值，正为上族、"
+            "负为下族。lyapunov 为 max|y|。resonant_orbit 为距地心距离最小/最大值的均值。"
+            "l4_short_period_orbit 与 l5_short_period_orbit 等短周期、长周期与马蹄轨道类型"
+            "为距 L4/L5 径向距离最小/最大值的均值"
+        ),
+    )
     resonance_p: int | None = Field(
         default=None,
         ge=1,
@@ -282,7 +294,17 @@ class DesignOrbitRequest(_ApiModel):
         description="共振方向：prograde/retrograde，仅 resonant_orbit 用；缺省 prograde。"
         "逆行净卷绕 w=−(p+q)，顺行 w=p−q",
     )
-    phase: float | None = Field(default=None, ge=0.0, le=1.0)
+    phase: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description=(
+            "初始相位（周期份额 0~1），历元状态为参考状态沿轨道推进 phase×T。"
+            "dro、direct_prograde_orbit 与低月轨（顺行与逆行）内部加半周期偏移，零点在远侧 "
+            "x 轴穿越点，halo、nrho 等族零点在 y=0 穿越点。lissajous 与 l4/l5 改用 "
+            "phase_in、phase_out"
+        ),
+    )
     direction: str | None = Field(
         default=None,
         description="方向：prograde/retrograde，仅 low_lunar_orbit 用；缺省 prograde。",
@@ -297,7 +319,12 @@ class DesignOrbitRequest(_ApiModel):
             "axial 的 L3 尚未实现"
         ),
     )
-    north_south: int | None = Field(default=None, ge=1, le=2)
+    north_south: int | None = Field(
+        default=None,
+        ge=1,
+        le=2,
+        description="面外取向：1 为北族、2 为南族，仅 nrho 用。缺省 2，决定面外参考状态的 z 符号",
+    )
     amplitude_in: float | None = Field(
         default=None,
         gt=0.0,
@@ -326,7 +353,15 @@ class DesignOrbitRequest(_ApiModel):
         description="面外初始相位（0~1 映射到 0~2π），作用于垂直模态",
     )
     # 共享参数
-    perilune_height: float | None = Field(default=None, gt=0.0, le=40000.0)
+    perilune_height: float | None = Field(
+        default=None,
+        gt=0.0,
+        le=40000.0,
+        description=(
+            "近月点高度（km）。nrho 以月球平均半径 1737.4 km 起算，"
+            "elliptical_lunar_frozen_orbit 以参考半径 1738.0 km 起算"
+        ),
+    )
     # elliptical_lunar_frozen_orbit 形状参数
     inclination: float | None = Field(
         default=None,
@@ -371,11 +406,41 @@ class DesignOrbitRequest(_ApiModel):
             "最多两圈，超过的请求被拒绝"
         ),
     )
-    output_step: float = Field(default=3600.0, gt=0.0)
-    perturbation: dict[str, int] | None = Field(default=None)
-    dyb: list[float] | None = Field(default=None)
-    earth_degree: int = Field(default=10, ge=2, le=120)
-    moon_degree: int = Field(default=10, ge=2, le=120)
+    output_step: float = Field(
+        default=3600.0,
+        gt=0.0,
+        description="星历输出间隔（秒），缺省 3600",
+    )
+    perturbation: dict[str, int] | None = Field(
+        default=None,
+        description=(
+            "摄动开关字典：sun_body、planets、earth_nonspherical、moon_nonspherical、"
+            "solar_radiation、atmosphere、relativity、tide、coupling，取值为整数。为 None 时"
+            "取设计链路默认，其中 solar_radiation=1（炮弹光压）、coupling=0。给出字典时缺少"
+            "sun_body 或 planets 会报错，其余键缺失时按模板默认补齐。模板默认与设计链路"
+            "默认不同，其 solar_radiation 为 2（ECOM 光压，9 分量 DYB 参数化），"
+            "coupling 与 tide 为 1"
+        ),
+    )
+    dyb: list[float] | None = Field(
+        default=None,
+        description=(
+            "DYB 面质比系数 9 分量：dyb[0] 为等效面质比（m²/kg），炮弹光压与大气阻力共用，"
+            "其余分量在炮弹档忽略。缺省等效面质比 0.01"
+        ),
+    )
+    earth_degree: int = Field(
+        default=10,
+        ge=2,
+        le=120,
+        description="地球非球形引力位的阶次数（degree=order），缺省 10",
+    )
+    moon_degree: int = Field(
+        default=10,
+        ge=2,
+        le=120,
+        description="月球非球形引力位的阶次数（degree=order），缺省 10",
+    )
     # 修正参数
     correction_method: str = Field(
         default="two_level",
@@ -384,7 +449,13 @@ class DesignOrbitRequest(_ApiModel):
         "（halo/nrho/direct_prograde_orbit/lyapunov → segmented，顺行低月轨 → segmented，"
         "逆行低月轨与其余 CR3BP 族 → two_level）；显式传入与族冲突的值时告警并改写",
     )
-    correction_revolutions: int = Field(default=1, ge=1)
+    correction_revolutions: int = Field(
+        default=1,
+        ge=1,
+        description=(
+            "星历修正覆盖的周期圈数，缺省 1。决定 patch point 采样跨度，lissajous 同时用作构造圈数"
+        ),
+    )
 
     @classmethod
     def valid_ranges(

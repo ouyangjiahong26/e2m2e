@@ -182,7 +182,10 @@ class CatalogQueryResponse(ResultResponse):
 class CatalogGetRequest(_ApiModel):
     """按 record_id 取完整记录。"""
 
-    record_id: str = Field(min_length=1)
+    record_id: str = Field(
+        min_length=1,
+        description="记录标识，即 catalog_query 返回的 record_id（文件名即 record_id）",
+    )
 
 
 class CatalogRecordResponse(CatalogRecordSummary):
@@ -224,7 +227,9 @@ class CatalogRecordResponse(CatalogRecordSummary):
 class CatalogDeleteRequest(_ApiModel):
     """按 record_id 删除记录。"""
 
-    record_id: str = Field(min_length=1)
+    record_id: str = Field(
+        min_length=1, description="要删除的记录标识，即 catalog_query 返回的 record_id"
+    )
 
 
 class CatalogDeleteResponse(ResultResponse):
@@ -237,7 +242,9 @@ class CatalogDeleteResponse(ResultResponse):
 class CatalogTagRequest(_ApiModel):
     """写教学标注（随 JSON 记录走）；``tags`` 整体替换，``note=None`` 保留原注释。"""
 
-    record_id: str = Field(min_length=1)
+    record_id: str = Field(
+        min_length=1, description="要写标注的记录标识，即 catalog_query 返回的 record_id"
+    )
     tags: list[str] = Field(default_factory=list, description="标签列表（整体替换）")
     note: str | None = Field(default=None, description="自由文本注释；None 保留原注释")
 
