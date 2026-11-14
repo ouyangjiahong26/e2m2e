@@ -103,12 +103,13 @@ make clean-tests
 - 定向验证示例：`uv run --no-sync python -m pytest tests/api/test_cli.py::TestWorker::test_cancel`、`uv run --no-sync python -m pytest tests/algorithm -m "not spice"`、`cargo test -p e2m2e-forces srp_jacobian -- --test-threads=1`。
 - 基线生成和回填脚本的 docstring 要求直接使用 `.venv/bin/python`，不要用会触发项目重建的 `uv run`：`.venv/bin/python scripts/generate_catalog_baseline.py`。
 - 文档工具链只在 `pyproject.toml` 的 `[dependency-groups].docs` 声明。`make docs` 按 `uv.lock` 安装后构建（`uv sync --only-group docs --no-install-project --inexact`），CI 的 `.docs-build` 用 `uv sync --only-group docs --no-install-project --locked`，锁文件过期时直接失败。文档构建不需要安装项目本体、Rust 或 SPICE。
-- `make check` 是本地静态总门禁。Jihulab CI 分四块：`lint` 与 `typecheck` 在 Linux 容器内做静态检查，`rust-test-windows` 在组内 Windows runner 上用常驻的工具链与产物目录装配环境，执行与 `make test-rust` 的 Windows 分支相同的命令并串行跑 `cargo test --workspace -- --test-threads=1`，`docs-check` 在合并请求上做文档零告警构建（`sphinx -W --keep-going`，与 master 的 `pages` 共用 `.docs-build` 模板）。`rust-test-windows` 按 `.gitlab-ci.yml` 中 `.rust-inputs` 锚点裁剪，只在该锚点覆盖的输入变化时运行，tag 管道无条件运行。四者都不代替本地 Python 全量测试。修改 Makefile 或 CI 命令时同步检查两边。
-- 发版走 `tag vX.Y.Z` 流水线：`release-version` 校验 tag、`pyproject.toml` 与 `Cargo.toml` 三处版本一致，两个构建作业出 linux 与 windows x86_64 wheel，`publish-internal` 用 `CI_JOB_TOKEN` 上传到项目级 PyPI 包仓库。不向公开 PyPI 发布，不发 sdist（ADR 0065，流程见 `docs/release.rst`）。
+- `make check` 是本地静态总门禁。Jihulab CI 分四块：`lint` 与 `typecheck` 在 Linux 容器内做静态检查，`rust-test-windows` 在组内 Windows runner 上用常驻的工具链与产物目录装配环境，执行与 `make test-rust` 的 Windows 分支相同的命令并串行跑 `cargo test --workspace --locked -- --test-threads=1`，`docs-check` 在合并请求上做文档零告警构建（`sphinx -W --keep-going`，与 master 的 `pages` 共用 `.docs-build` 模板）。`rust-test-windows` 按 `.gitlab-ci.yml` 中 `.rust-inputs` 锚点裁剪，只在该锚点覆盖的输入变化时运行，tag 管道无条件运行。四者都不代替本地 Python 全量测试。修改 Makefile 或 CI 命令时同步检查两边。
+- Rust 依赖由入库的 `Cargo.lock` 固定（ADR 0072）。会解析依赖的 cargo 与 maturin 命令一律带 `--locked`，锁文件与清单不一致时直接失败。改 workspace 版本后用 `cargo update --workspace` 同步锁文件。`scripts/check_release_version.py` 在 `make check` 与 CI 的 lint 作业核对 `pyproject.toml`、`Cargo.toml` 与 `Cargo.lock` 三处版本，tag 管道再由 `release-version` 带上 tag 复核。
+- 发版走 `tag vX.Y.Z` 流水线：`release-version` 校验 tag、`pyproject.toml`、`Cargo.toml` 与 `Cargo.lock` 四处版本一致，两个构建作业出 linux 与 windows x86_64 wheel，`publish-internal` 用 `CI_JOB_TOKEN` 上传到项目级 PyPI 包仓库。不向公开 PyPI 发布，不发 sdist（ADR 0065，流程见 `docs/release.rst`）。
 
 ## Code Conventions & Common Patterns
 
-- Python 用 ruff：100 列、`target-version = "py310"`，规则集为 `E F W I UP B SIM`；Rust 用 `cargo fmt` 和 `cargo clippy --workspace -- -D warnings`；类型检查为 `mypy e2m2e/ --ignore-missing-imports`。
+- Python 用 ruff：100 列、`target-version = "py310"`，规则集为 `E F W I UP B SIM`；Rust 用 `cargo fmt` 和 `cargo clippy --workspace --locked -- -D warnings`；类型检查为 `mypy e2m2e/ --ignore-missing-imports`。
 - Python 模块、函数和变量用 `snake_case`，类用 PascalCase；公共模块维护显式 `__all__`。请求/响应成对命名为 `*Request`/`*Response`；错误码用大写下划线。Rust FFI 函数通常以 `*_py` 命名，SPICE 包装以 `spice_*` 命名，但以实际导出表为准，不要强行重命名所有非 `*_py` 符号。
 - 新的公开输入输出模型放 `e2m2e/api/models/` 对应主题子模块，并在 `models/__init__.py` re-export（公开导入路径 `e2m2e.api.models` 不变），继承公共 API 模型并保持 `extra="forbid"`；算法层使用 numpy、dataclass 和领域类型，不把 Pydantic 边界下沉到算法/data。字段描述是 CLI `--help` 和 MCP schema 的权威来源。
 - 确定性错误使用 `E2M2EError` 层次。不可行搜索或部分成功使用 `(ConvergenceState, FailureCause, message)` 状态三元组，不用异常伪装软失败。API 信封把请求校验失败（Pydantic `ValidationError`）映射为 `INVALID_PARAMS`，保留领域 `OrbitError` 的 code、message 与 details。暴露类工具方法的兜底改写保留工具级错误码与状态三元组，details 必带异常类型名，异常自带的 details 原样保留（`orbit_propagation` 的传播诊断字段共存）。未经改写到达信封的 `E2M2EError` 映射为 `E2M2E_ERROR`，保留 message 并在 details 给出异常类型名。算法调用阶段抛出的裸 `ValueError` 与 `TypeError` 不映射为 `INVALID_PARAMS`，按工具级失败码报出（#892）。其余异常映射为 `INTERNAL_ERROR` 且不泄露 traceback。
@@ -129,9 +130,9 @@ make clean-tests
 - 共享内核：`e2m2e/exceptions.py`、`e2m2e/status.py`、`e2m2e/integrators.py`、`e2m2e/spice_ext.py`。
 - 领域实现：`e2m2e/algorithm/design/design_orbit.py`、`algorithm/family/__init__.py`、`algorithm/dynamics/`、`algorithm/forces/`、`algorithm/transfer/`；数据和 catalog 在 `e2m2e/data/`。
 - Python↔Rust 边界：`crates/e2m2e-integrators/src/lib.rs`、`crates/e2m2e-integrators/build.rs`、`crates/e2m2e-integrators/abi-version.txt`、各 crate 的 `Cargo.toml`。
-- 构建与版本：`pyproject.toml`、`Cargo.toml`、`Makefile`、`rust-toolchain.toml`、`.python-version`、`uv.lock`、`Cargo.lock`（若存在，仅以配置和版本锁为准）。
+- 构建与版本：`pyproject.toml`、`Cargo.toml`、`Cargo.lock`、`Makefile`、`rust-toolchain.toml`、`.python-version`、`uv.lock`。
 - 发行与许可：`.gitlab-ci.yml`（tag 发版流水线）、`docs/release.rst`（发版流程与平台矩阵）、`LICENSE`（内部专有许可，ADR 0065）、`NOTICE`（第三方组件声明）。
-- 门禁与测试基础设施：`scripts/check_layer_imports.py`、`scripts/check_deleted_dir_refs.py`、`scripts/check_doc_quotes.py`、`scripts/check_rust_abi_sync.py`、`tests/conftest.py`、`tests/kernel_helpers.py`、`tests/_meta/`。
+- 门禁与测试基础设施：`scripts/check_layer_imports.py`、`scripts/check_deleted_dir_refs.py`、`scripts/check_doc_quotes.py`、`scripts/check_rust_abi_sync.py`、`scripts/check_release_version.py`、`tests/conftest.py`、`tests/kernel_helpers.py`、`tests/_meta/`。
 - 维护规则：`README.md`、`CONTRIBUTING.md`、`GLOSSARY.md`、`CHANGELOG.md`、`docs/adr/README.md`；`docs/agents/` 下的配置见上文“Agent skills”节。
 
 ## Runtime/Tooling Preferences

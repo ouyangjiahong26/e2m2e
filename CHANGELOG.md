@@ -41,6 +41,9 @@
 - **代码内注释按当前实现改写，依赖与构建指引统一到现行约定**：四处声称存在 Python、sympy 或纯 CR3BP 回退的注释与当前抛错路径不符，改为说明扩展缺失、SPICE 资源缺失即报错；过期二进制提示区分 `make dev` 与 `make dev-release`，MCP 缺失提示改为 `uv pip install "e2m2e[mcp]"`，转移搜索基准脚本的用法示例去掉机器相关的 `CSPICE_DIR` 与 `LIBCLANG_PATH` 以及失效的 `--features spice` 建议。ADR 0057 之后的旧依赖名 `cspice-sys` 在脚本、Makefile、AGENTS、Rust 源与相关测试的注释里按实际调用层改为 `cspice-rs` 或 `cspice-rs-sys`，并删除对上游 `build.rs` 行号的引用。转移配置、SCipy NLP 约束、模板枚举与延拓回退处的迁移与修正过程叙述删除，只留当前代码的约束与语义。（#906）
 
 
+### DEP
+- **Rust 依赖锁定，`Cargo.lock` 入库且构建与测试一律 `--locked`**：`Cargo.lock` 此前被 `.gitignore` 以库项目惯例排除，而工作区 `publish = false`、产物是随 wheel 分发的扩展，该惯例不适用。根 `Cargo.toml` 的依赖写成范围，两个发版作业直接 `maturin build --release`，同一 tag 重跑或跨平台可能解析到不同的 crate 小版本，本地已把 `rayon` 定到 1.12.0。现在锁文件入库，`Makefile` 与 `.gitlab-ci.yml` 的 `cargo test`、`cargo clippy`、`maturin develop`、`maturin build` 都带 `--locked`，锁文件与清单不一致时直接失败。`cspice-rs` 与 `cspice-rs-sys` 从 tag 改为固定提交 `cb743de9f1f82735dc3dae22c929b1e9b9f0efec`（对应 v0.1.1），tag 可被重指而提交不会。`lint` 与 `build-wheel-linux` 的缓存键加入 `Cargo.lock`，Windows 发版作业的 maturin 版本改从 `uv.lock` 读取。新增 `scripts/check_release_version.py` 核对 tag、`pyproject.toml`、`Cargo.toml` 与锁文件中各 workspace 成员的版本，接在 `make check` 与 CI 的 `lint`，tag 管道另由 `release-version` 带 tag 复核，改版本号漏更新锁文件不再拖到发版才失败。(ADR 0072, #900)
+
 ### TEST
 - **四类测试纪律修正**：`test_dynamical_substitution.py` 的中心流形频率压制用例删除 `except Exception` 转跳过，改为 `spice` 标记加 `requires_spice` 与 `spice_manager` 的短窗口星历冒烟，完整 `0.1·2^16` TU 窗口的压制判定移入 `scripts/diagnose_dynamical_substitution.py` 手工诊断（只打印，不判定）。`test_hamiltonian.py` 删除唯一断言为 `elapsed < 30.0` 的时限用例。`test_itrf.py` 的两条 `pxform`/`sxform` 复制断言改为正交旋转、中心差分变化率与 IERS 角速度模长的定义级验收。`test_indirect_shooting.py` 的 4 处内联跳过与四个模块级 `allow_module_level` 跳过统一改用 `requires_native_symbols`，缺符号环境仍收集用例。ADR 0025 同步追加 2026-11-13 修订，记录验收标准 #3 此后没有自动化断言。(#902)
 

@@ -41,14 +41,16 @@ e2m2e 不向 PyPI 公开发布（ADR 0065）。wheel 托管在私有项目
 
 1. 改版本号：``pyproject.toml`` 的 ``[project] version``、``Cargo.toml`` 的
    ``[workspace.package] version`` 与 ``README.md`` 引用条目里的 ``version``
-   同时改，三处必须一致。文档站的引用条目由 ``docs/conf.py`` 读取
-   ``pyproject.toml`` 的版本，不另改。
+   同时改。随后运行 ``cargo update --workspace`` 更新 ``Cargo.lock`` 里各
+   workspace 成员的版本，锁文件与清单必须在同一次提交里。文档站的引用条目由
+   ``docs/conf.py`` 读取 ``pyproject.toml`` 的版本，不另改。
 2. 更新 ``CHANGELOG.md``：把 ``Unreleased`` 下的条目整理成新版本节。
 3. 提交并合入 ``master``。
 4. 打 tag 并推送：``git tag vX.Y.Z && git push origin vX.Y.Z``。
-5. 流水线自动执行：``release-version`` 校验 tag 与两处版本号一致，
-   ``build-wheel-linux`` 与 ``build-wheel-windows`` 各自构建 wheel，
-   ``publish-internal`` 汇总后用 ``CI_JOB_TOKEN`` 上传到包仓库。
+5. 流水线自动执行：``release-version`` 校验 tag、``pyproject.toml``、
+   ``Cargo.toml`` 与 ``Cargo.lock`` 四处版本一致，``build-wheel-linux`` 与
+   ``build-wheel-windows`` 各自构建 wheel，``publish-internal`` 汇总后用
+   ``CI_JOB_TOKEN`` 上传到包仓库。
 6. 验证：按下面的安装命令在干净环境安装，``import e2m2e`` 后调一次
    ``Facade().design_orbit``。
 
@@ -66,9 +68,9 @@ CI 不可用或需要补发其他平台时在本机构建并上传。令牌用�
    make dist
    JIHULAB_TOKEN=<令牌> make publish
 
-``make dist`` 用 maturin 以 ``--release`` 构建当前平台 wheel 到 ``dist/``，
-``make publish`` 用 twine 上传同一目录下的 wheel。构建需要 ``CSPICE_DIR``，
-``make`` 已自动导出。
+``make dist`` 用 maturin 以 ``--release --locked`` 构建当前平台 wheel 到
+``dist/``，依赖版本取自入库的 ``Cargo.lock``。``make publish`` 用 twine
+上传同一目录下的 wheel。构建需要 ``CSPICE_DIR``，``make`` 已自动导出。
 
 安装
 ----

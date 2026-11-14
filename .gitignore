@@ -1,8 +1,5 @@
 # Rust 构建产物
 /target/
-# 库项目惯例：Cargo.lock 不入库（构建以 pyproject.toml / uv.lock 为准，
-# 本地 cargo 构建会自动生成）。
-Cargo.lock
 
 # Python 字节码与缓存（无斜杠模式匹配所有层级）
 __pycache__/

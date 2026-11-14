@@ -26,8 +26,9 @@ CODE-core 删除 `[patch.crates-io]` vendor（`crates/cspice/`），改以 git �
 
 - 正面：vendor 目录（约 5 千行第三方代码）出库，LP64 与 aarch64 修复由上游（本组织仓库）统一维护，三平台 CI 门禁不再依赖本仓库。
 - 负面：git 依赖在 crates.io 发布前是唯一渠道（离线构建需 `cargo vendor` 或缓存）。依赖名变更波及三个 crate 的 feature 图与源码 use 路径。
-- 风险控制：tag `v0.1.0` 固定版本。独立仓库分支保护与 CI 已就绪，后续升级走显式 tag 变更。
+- 风险控制：tag `v0.1.0` 固定版本。独立仓库分支保护与 CI 已就绪，后续升级走显式 tag 变更。（2026-11-14 起改为按提交固定，见 ADR 0072）
 
 ## 修订记录
 
 - 2026-10-24：首次记录。
+- 2026-11-14：git 依赖由 tag 改为按提交固定，`Cargo.lock` 入库，见 ADR 0072。
