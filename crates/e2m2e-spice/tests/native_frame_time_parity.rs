@@ -11,7 +11,7 @@
 //! 时本文件用文件级互斥锁串行（先例：`native_spk_parity.rs::FILE_LOCK`）。
 
 use std::ffi::CString;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, Once};
 
 use cspice_rs_sys::{erract_c, errdev_c, failed_c, reset_c};

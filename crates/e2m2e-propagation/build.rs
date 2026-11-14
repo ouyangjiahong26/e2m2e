@@ -143,15 +143,6 @@ impl TomlValue {
             _ => None,
         }
     }
-
-    #[allow(dead_code)]
-    fn as_i64(&self) -> Option<i64> {
-        match self {
-            TomlValue::Int(i) => Some(*i),
-            TomlValue::Float(f) => Some(*f as i64),
-            _ => None,
-        }
-    }
 }
 
 fn value_or_inline(root: &HashMap<String, TomlValue>, key: &str) -> Option<f64> {

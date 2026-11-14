@@ -189,7 +189,6 @@ dependencies = [
 name = "e2m2e-forces"
 version = "5.9.13"
 dependencies = [
- "cspice-rs",
  "e2m2e-propagation",
  "e2m2e-spice",
 ]
@@ -210,7 +209,6 @@ version = "5.9.13"
 dependencies = [
  "crossbeam-channel",
  "cspice-rs",
- "cspice-rs-sys",
  "e2m2e-da",
  "e2m2e-dyn",
  "e2m2e-forces",
