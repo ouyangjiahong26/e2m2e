@@ -132,6 +132,7 @@ _EXTENSION_SYMBOLS: tuple[str, ...] = (
     "solid_tide_step2",
     "solve_ivp_events_py",
     "solve_ivp_events_kernel_py",
+    "solve_ivp_py",
     "solve_hjb_py",
     "solve_planar_lowthrust_hjb_py",
     "spatial_full_period_pal_py",

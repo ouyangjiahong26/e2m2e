@@ -44,7 +44,7 @@ class TestRustExtensionAvailability:
             types.SimpleNamespace(_py_abi_version=lambda: 0),
         )
         monkeypatch.setattr(gw, "_abi_ok", False)
-        monkeypatch.setattr(gw, "_MIN_REQUIRED_RUST_ABI", 1)
+        monkeypatch.setattr(gw, "_REQUIRED_RUST_ABI", 1)
 
         with pytest.raises(RuntimeError, match="make dev"):
             gw._check_rust_abi()

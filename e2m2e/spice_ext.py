@@ -38,21 +38,19 @@ __all__ = [
 
 # ---- Python↔Rust ABI 版本校验 ----
 # 单一来源：crates/e2m2e-integrators/abi-version.txt
-# build.rs 在 maturin develop 时生成 e2m2e/_rust_abi.py；未构建时回落到硬编码默认值。
-try:
-    from e2m2e._rust_abi import _ABI_VERSION as _MIN_REQUIRED_RUST_ABI
-except ImportError:
-    _MIN_REQUIRED_RUST_ABI: int = 1  # type: ignore[no-redef]  # 构建前/无扩展时的安全默认值
+# 入库的 e2m2e/_rust_abi.py 由 build.rs 按该文件生成，随 wheel 分发；
+# 不设回落默认值，缺文件就是安装损坏，必须报错而不是把门关掉。
+from e2m2e._rust_abi import _ABI_VERSION as _REQUIRED_RUST_ABI
 
 _abi_ok: bool = False  # 进程级一次性缓存
 
 
 def _check_rust_abi() -> None:
-    """校验 Rust 扩展 ABI 版本；过期或缺失即报，结果进程级缓存。
+    """校验 Rust 扩展 ABI 版本与源码要求一致；不一致或缺失即报，结果进程级缓存。
 
     在首次使用 Rust 扩展符号时调用（惰性）。扩展不存在时抛
     :class:`RustExtensionUnavailableError` （带 ``make dev`` 指引），
-    不静默降级。过期二进制抛 ``RuntimeError``。
+    不静默降级。二进制版本与所需版本不等（过旧或过新）抛 ``RuntimeError``。
     """
     global _abi_ok
     if _abi_ok:
@@ -69,9 +67,10 @@ def _check_rust_abi() -> None:
             "e2m2e._integrators 缺少所需符号：_py_abi_version。请先构建：make dev"
         )
     actual = _py_abi_version()
-    if actual < _MIN_REQUIRED_RUST_ABI:
+    if actual != _REQUIRED_RUST_ABI:
         raise RuntimeError(
-            f"e2m2e._integrators 编译产物过期（ABI v{actual} < 所需 v{_MIN_REQUIRED_RUST_ABI}）。"
+            "e2m2e._integrators 编译产物与源码不一致"
+            f"（ABI v{actual}，所需 v{_REQUIRED_RUST_ABI}）。"
             "请重建 Rust 扩展：make dev"
         )
     _abi_ok = True

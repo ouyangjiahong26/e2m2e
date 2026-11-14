@@ -1,5 +1,5 @@
 # CI（Jihulab / GitLab CI）。作业面与原 GitHub Actions 对齐：
-# lint = cargo fmt/clippy + ruff + 三个结构门禁，typecheck = mypy，
+# lint = cargo fmt/clippy + ruff + 四个结构门禁，typecheck = mypy，
 # rust-test-windows = cargo test --workspace 串行（Windows runner），
 # docs-check / pages = Sphinx 零告警构建，前者在合并请求上守门禁，后者在
 # master 上部署 Jihulab Pages。
@@ -78,6 +78,9 @@ lint:
     - *rust-setup
     - python3 -m pip install --quiet --disable-pip-version-check uv
   script:
+    # 任何 cargo 构建都会运行 build.rs 并重写入库常量，一致性门禁必须排在它们之前。
+    # 脚本只用标准库，uv sync 之前即可运行。
+    - python3 scripts/check_rust_abi_sync.py
     - cargo fmt --all -- --check
     # 下载脚本只用标准库，资产项目公开匿名可下，导出 CSPICE_DIR 供 cargo 子进程。
     - export CSPICE_DIR="$(python3 scripts/download_cspice.py --print-cspice-dir)"

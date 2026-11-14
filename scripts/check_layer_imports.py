@@ -6,8 +6,8 @@
 - ``data/`` 不 import ``algorithm/``、``api/``、``tools/``、``mbse/``，也不得
   穿数值层门面 ``integrators``（SPICE 桥接走共享内核叶 ``spice_ext``）
 - 包根共享内核叶（``exceptions``/``status``/``spice_ext``）与数值层门面
-  ``integrators`` 自身不 import 任何层（``__init__`` 组合根与构建产物
-  ``_rust_abi`` 豁免；新增包根模块必须在此登记）
+  ``integrators`` 自身不 import 任何层（``__init__`` 组合根与由构建脚本
+  维护的常量模块 ``_rust_abi`` 豁免；新增包根模块必须在此登记）
 - 包内方向：``algorithm.solver`` 不 import ``algorithm.family``（数值层不
   反向依赖领域层，#748）
 
@@ -41,7 +41,7 @@ _ALL_LAYERS = frozenset({"data", "algorithm", "api", "tools", "mbse", "integrato
 # 包根模块：自身不得 import 任何层（共享内核叶 + 数值层门面，ADR 0039）
 _ROOT_NO_LAYER_MODULES = frozenset({"exceptions", "status", "spice_ext", "integrators"})
 
-# 豁免的包根模块：组合根（装配全部层）与 maturin build.rs 生成的产物
+# 豁免的包根模块：组合根（装配全部层）与由 build.rs 维护的入库常量模块
 _ROOT_EXEMPT = frozenset({"__init__", "_rust_abi"})
 
 
