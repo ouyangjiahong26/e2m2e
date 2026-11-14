@@ -135,8 +135,12 @@ pub fn compute_distance_series_chunked(
 /// 移植自 `compute_min_distance`（`search_geometry.py:51-56`）。返回
 /// `(min_dist, step_idx, orbit_idx)`，其中 `step_idx` 为 `d_per_step` 的首个
 /// 最小值索引，`orbit_idx = orbit_idx_per_step[step_idx]`。
+/// 空输入返回 `(+inf, -1, -1)`，不在序列上取下标；绑定层负责报参数错误。
 pub fn compute_min_distance(traj_states: &[f64], orbit_states: &[f64]) -> (f64, i64, i64) {
     let (d_per_step, orbit_idx_per_step) = compute_distance_series(traj_states, orbit_states);
+    if d_per_step.is_empty() {
+        return (f64::INFINITY, -1, -1);
+    }
     let mut best_d = f64::INFINITY;
     let mut best_i: i64 = 0;
     for (i, &v) in d_per_step.iter().enumerate() {
@@ -145,7 +149,11 @@ pub fn compute_min_distance(traj_states: &[f64], orbit_states: &[f64]) -> (f64, 
             best_i = i as i64;
         }
     }
-    (best_d, best_i, orbit_idx_per_step[best_i as usize])
+    let orbit_idx = orbit_idx_per_step
+        .get(best_i as usize)
+        .copied()
+        .unwrap_or(-1);
+    (best_d, best_i, orbit_idx)
 }
 
 /// 相交检测：全局最近点距离 < threshold 时返回该点完整 6 维状态。

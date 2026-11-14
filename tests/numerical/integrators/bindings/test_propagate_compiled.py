@@ -202,3 +202,20 @@ def test_sparse_vs_dense_t_eval_consistency():
         f"Sparse vs dense t_eval position drift: {pos_diff_km:.1f} km > 1 km; "
         "h_init step cap may be missing"
     )
+
+
+def test_degenerate_state_uses_whole_interval_initial_step():
+    """零速度初值的初始步长取整个区间，1 s 传播应完成而不是耗尽步数。
+
+    ``_estimate_initial_step`` 对 |r|=0 或 |v|=0 返回整个区间，该值同时是
+    Rust 主循环的步长上限。改回 ``1e-6 × 区间`` 时本用例会先被拆成上百万步，
+    再撞上主循环的 max_steps 错误。
+    """
+    fm = _build_force_model()
+    y0 = np.array([6778.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+
+    result = fm.propagate(y0, (0.0, 1.0))
+
+    times = np.asarray(result["time"])
+    assert times[-1] == pytest.approx(1.0, abs=1e-9)
+    assert np.all(np.isfinite(result["states"]))

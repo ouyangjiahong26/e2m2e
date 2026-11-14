@@ -904,11 +904,17 @@ class ForceModel:
 
     @staticmethod
     def _estimate_initial_step(y: npt.NDArray[np.floating], t0: float, tf: float) -> float:
-        """从初始状态估算初始步长。"""
+        """从初始状态估算初始步长。
+
+        退化状态（|r|=0 或 |v|=0）没有轨道周期可估，取整个积分区间作首步。
+        步长同时是 Rust 主循环的上限，取极小值会把零加速度或常加速度的
+        传播拆成上百万步并在步数耗尽时报错。首步过大由自适应误差控制拒绝
+        并折半，不会降低精度。
+        """
         r = float(np.linalg.norm(y[:3]))
         v = float(np.linalg.norm(y[3:]))
         if r == 0 or v == 0:
-            return 1e-6 * abs(tf - t0)
+            return abs(tf - t0)
         # Rough orbital period estimate for central motion: 2*pi*r/v
         period = 2.0 * np.pi * r / v
         return float(period / 100.0)
