@@ -132,7 +132,7 @@ make clean-tests
 - Python↔Rust 边界：`crates/e2m2e-integrators/src/lib.rs`、`crates/e2m2e-integrators/build.rs`、`crates/e2m2e-integrators/abi-version.txt`、各 crate 的 `Cargo.toml`。
 - 构建与版本：`pyproject.toml`、`Cargo.toml`、`Cargo.lock`、`Makefile`、`rust-toolchain.toml`、`.python-version`、`uv.lock`。
 - 发行与许可：`.gitlab-ci.yml`（tag 发版流水线）、`docs/release.rst`（发版流程与平台矩阵）、`LICENSE`（内部专有许可，ADR 0065）、`NOTICE`（第三方组件声明）。
-- 门禁与测试基础设施：`scripts/check_layer_imports.py`、`scripts/check_deleted_dir_refs.py`、`scripts/check_doc_quotes.py`、`scripts/check_rust_abi_sync.py`、`tests/conftest.py`、`tests/kernel_helpers.py`、`tests/_meta/`。
+- 门禁与测试基础设施：`scripts/check_layer_imports.py`、`scripts/check_deleted_dir_refs.py`、`scripts/check_doc_quotes.py`、`scripts/check_rust_abi_sync.py`、`scripts/check_release_version.py`、`tests/conftest.py`、`tests/kernel_helpers.py`、`tests/_meta/`。
 - 维护规则：`README.md`、`CONTRIBUTING.md`、`GLOSSARY.md`、`CHANGELOG.md`、`docs/adr/README.md`；`docs/agents/` 下的配置见上文“Agent skills”节。
 
 ## Runtime/Tooling Preferences

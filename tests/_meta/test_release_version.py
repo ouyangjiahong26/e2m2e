@@ -61,12 +61,13 @@ def test_repository_is_consistent():
     assert _load_gate().violations(_REPO_ROOT) == []
 
 
-def test_expected_version_accepts_tag_prefix():
+def test_expected_version_accepts_tag_prefix(tmp_path):
     """显式给出期望版本时按它核对，v 前缀与裸版本都可接受。"""
+    _write_tree(tmp_path, py="9.9.9", cargo="9.9.9", lock="9.9.9")
     gate = _load_gate()
 
-    assert gate.violations(_REPO_ROOT, expect="5.9.13") == []
-    assert gate.violations(_REPO_ROOT, expect="v5.9.13") == []
+    assert gate.violations(tmp_path, expect="9.9.9") == []
+    assert gate.violations(tmp_path, expect="v9.9.9") == []
 
 
 def test_lockfile_drift_is_reported(tmp_path):
