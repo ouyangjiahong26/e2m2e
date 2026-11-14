@@ -71,3 +71,8 @@ Phase A（ADR 0051）把 `spkezr` 换成纯 Rust 后端后，Rust 侧仍跨 CSPI
 9. `ktotal_native_semantics`：装齐计数断言 + 未知 kind 报错。
 10. `text_fk_negative_controls`：class 3 / 环 / 非法 UNITS / 悬空 relative 全部硬报错。
 11. `furnish_unload_text_idempotent`：双 furnsh 幂等 + 逐池 unload 幂等。
+
+## 修订
+
+- 2026-11（#897）：`spice_ffi::FFI_CALLS` 与 `ephem_ffi_call_count`、`reset_ephem_ffi_call_count` 两个 Python 导出删除。纯 Rust 后端接管全部查询后计数没有递增点，零 cspice 断言恒真，改由结构保证：查询路径不存在 FFI 调用，依赖计数的测试换成行为断言。ABI 版本 37 升到 38。
+- 2026-11（#897）：Rust 侧内核卸载改为 cspice 池成功卸载后再清 native 三池与已加载清单，cspice 一侧失败时三处状态保持卸载前并可重试。已加载清单的锁改用忽略中毒的写法，且不在持有清单锁期间调用 cspice（`with_spice_lock_or_panic` 在锁争用时 panic，会毒化清单锁）。

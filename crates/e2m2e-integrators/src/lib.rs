@@ -144,6 +144,9 @@ const fn parse_abi_version(s: &str) -> u32 {
 /// - **v37**：``generate_cr3bp_family_py`` 与
 ///   ``generate_cr3bp_family_windows_py`` 增可选关键字参数
 ///   ``resonance_retrograde``（RO 共振方向，缺省 false，issue #862）。
+/// - **v38**：删除恒为 0 的 ``ephem_ffi_call_count`` 与
+///   ``reset_ephem_ffi_call_count``（纯 Rust 后端接管查询后计数没有递增点，
+///   issue #897）。
 ///
 /// 1→3 跳号实为 1→2→3 两次单步 bump，分别在上述两 commit；不存在跳过的
 /// 中间版本。ADR 0018 记录的 ∂a/∂v 雅可比接口扩是 Rust 内部签名变更，未 bump。
@@ -408,13 +411,6 @@ fn _integrators(m: &Bound<PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(bindings::spice::enable_ephem_cache, m)?)?;
     #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(bindings::spice::disable_ephem_cache, m)?)?;
-    #[cfg(feature = "spice")]
-    m.add_function(wrap_pyfunction!(bindings::spice::ephem_ffi_call_count, m)?)?;
-    #[cfg(feature = "spice")]
-    m.add_function(wrap_pyfunction!(
-        bindings::spice::reset_ephem_ffi_call_count,
-        m
-    )?)?;
     #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         bindings::compiled::augmented_eom_7d_py,

@@ -93,3 +93,15 @@ def test_normalized_binding_reports_missing_extension_symbol(
     message = str(excinfo.value)
     assert "multiple_shooting_correct_py" in message
     assert "make dev" in message
+
+
+def test_ffi_call_counter_symbols_are_gone():
+    """扩展不再提供恒真的 cspice FFI 调用计数（#897）。
+
+    纯 Rust 后端接管全部查询后计数没有递增点，``ephem_ffi_call_count``
+    恒返回 0，零 cspice 断言失去鉴别力。两个名字连同 Rust 导出一起删除，
+    零 cspice 由结构保证，不再有运行期计数。
+    """
+    for name in ("ephem_ffi_call_count", "reset_ephem_ffi_call_count"):
+        with pytest.raises(AttributeError):
+            getattr(integrators, name)

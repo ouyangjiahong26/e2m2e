@@ -4,9 +4,12 @@
 //! （`native_spk`），不跨 FFI；自 ADR 0056/#685 Phase B 起，
 //! `pxform`/`sxform`（BPC Type 2 帧旋转 + FK 帧图 + 文本 PCK）与
 //! `et2utc`（LSK 时间）也改走纯 Rust 后端（`native_frame`/
-//! `native_time`），`ktotal` 改为 native 登记计数。生产入口零 FFI；
+//! `native_time`），`ktotal` 改为 native 登记计数。生产查询入口零 FFI。
 //! 原 FFI 包装保留在 [`ffi_oracle`]（`#[doc(hidden)]`），仅供对拍测试
 //! 当 oracle（先例：`daf::parse_with`）。
+//!
+//! 零 cspice 由结构保证：查询路径不存在 FFI 调用。模块不再提供运行期调用
+//! 计数，本模块残余的直连 FFI 只有初始化与错误取回两类。
 //!
 //! # CSPICE 错误处理（oracle 与残余 FFI 面）
 //!
@@ -18,9 +21,10 @@
 //!
 //! # 线程安全
 //!
-//! CSPICE 全局状态非线程安全。cspice crate 用 `with_spice_lock_or_panic`
-//! 串行化，但本模块直接走 FFI 不加锁。**调用方必须保证单线程使用**（e2m2e
-//! 主循环是单线程 Python，OK）。
+//! CSPICE 全局状态非线程安全。cspice crate 的安全 API（`furnish`/`unload`
+//! 等）用 `with_spice_lock_or_panic` 串行化，本模块残余的直连 FFI 不经那把
+//! 锁，调用方必须保证同一时刻只有一个线程进入。生产查询路径已全部改走纯
+//! Rust 后端，不碰 cspice，并行段积分不受此约束。
 
 #[cfg(test)]
 use cspice_rs_sys::bodn2c_c;
@@ -29,34 +33,14 @@ use cspice_rs_sys::{
 };
 use std::ffi::CString;
 use std::os::raw::c_char;
-use std::sync::atomic::{AtomicU64, Ordering};
-
-/// cspice FFI 调用计数。验证“零 cspice”用：打靶前后读该计数，应为 0
-/// （前提：星历预采样缓存已启用 + strict 模式，力模型查内存样条）。
-///
-/// 自 ADR 0056 起 pxform/sxform/et2utc/ktotal 生产入口不再跨 FFI，
-/// 该计数在生产路径恒为 0；oracle（[`ffi_oracle`]）不入计数——
-/// 计数语义只剩“生产面旁路诊断”。
-pub static FFI_CALLS: AtomicU64 = AtomicU64::new(0);
-
-/// 返回累计 cspice FFI 调用次数。
-///
-/// ADR 0051 后 spkezr、ADR 0056 后 pxform/sxform/et2utc/ktotal 均走纯
-/// Rust 后端、不再计数，生产路径恒 0（“零 cspice”断言方向不受影响）。
-pub fn ffi_call_count() -> u64 {
-    FFI_CALLS.load(Ordering::Relaxed)
-}
-
-/// 清零 cspice FFI 调用计数。
-pub fn reset_ffi_call_count() {
-    FFI_CALLS.store(0, Ordering::Relaxed);
-}
 
 /// 取 CSPICE 指定类别消息（调用前后状态不限）。`option` 为 "SHORT"/"LONG"/
 /// "EXPLAIN" 等（见 getmsg_c 文档）。缓冲在首个 null 处截断。
 fn getmsg(option: &str, len: usize) -> String {
     let opt_c = CString::new(option).expect("CSPICE option contains null byte");
     let mut msg_buf = vec![0i8; len];
+    // SAFETY: `msg_buf` 恰有 `len` 个元素，CSPICE 按 `len` 截断写入并以 null
+    // 结尾。`opt_c` 为存活到调用结束的 C 字符串。
     unsafe {
         getmsg_c(
             opt_c.as_ptr() as *mut ConstSpiceChar,
@@ -70,6 +54,7 @@ fn getmsg(option: &str, len: usize) -> String {
 /// 取 CSPICE traceback（qcktrc_c 包装）。缓冲在首个 null 处截断。
 fn qcktrc(len: usize) -> String {
     let mut trace_buf = vec![0i8; len];
+    // SAFETY: `trace_buf` 恰有 `len` 个元素，CSPICE 在缓冲内截断写入。
     unsafe {
         qcktrc_c(len as SpiceInt, trace_buf.as_mut_ptr() as *mut c_char);
     }
@@ -128,6 +113,8 @@ impl std::error::Error for SpiceFfiError {}
 ///
 /// 调用方应在每次 CSPICE FFI 后调用本函数。
 fn check_spice_error() -> Result<(), SpiceFfiError> {
+    // SAFETY: `failed_c`/`reset_c` 无参数、不接触 Rust 内存，只读写 CSPICE
+    // 自己的错误状态。
     unsafe {
         let failed: bool = failed_c() != 0;
         if failed {
@@ -182,6 +169,7 @@ fn init_error_handling() {
     let set_c = CString::new("SET").unwrap();
     let return_c = CString::new("RETURN").unwrap();
     let null_c = CString::new("NULL").unwrap();
+    // SAFETY: 三个 C 字符串都存活到调用结束，CSPICE 只读它们。
     unsafe {
         erract_c(
             set_c.as_ptr() as *mut ConstSpiceChar,
@@ -217,6 +205,7 @@ pub fn register_bodies() {
     init_error_handling();
     for (name, code) in BODY_ALIASES {
         let name_c = to_cstring(name);
+        // SAFETY: `name_c` 存活到调用结束，CSPICE 只读名字串。`code` 是值拷贝。
         unsafe {
             boddef_c(name_c.as_ptr() as *mut ConstSpiceChar, *code);
         }
@@ -229,6 +218,7 @@ fn bodn2c(name: &str) -> Option<SpiceInt> {
     let name_c = to_cstring(name);
     let mut id: SpiceInt = 0;
     let mut found: SpiceInt = 0;
+    // SAFETY: 输出指针指向本函数栈上的有效 `SpiceInt`，`name_c` 存活到调用结束。
     unsafe {
         bodn2c_c(name_c.as_ptr() as *mut ConstSpiceChar, &mut id, &mut found);
     }
@@ -506,8 +496,7 @@ pub fn mat3_t_mul_vec(m: &[[f64; 3]; 3], v: &[f64; 3]) -> [f64; 3] {
 /// 先例：`daf::parse_with`（ADR 0051）。`pxform`/`sxform`/`et2utc`/`ktotal`
 /// 的生产入口自 ADR 0056 起走纯 Rust 后端，但 cspice crate 的高层 API 没有
 /// 这些函数的包装，对拍测试无处复用——保留直连 `*_c` 的薄包装当 oracle。
-/// oracle 不入 [`FFI_CALLS`] 计数（计数语义 = 生产面旁路诊断，oracle 使用
-/// 不得破坏“生产路径恒 0”断言）。
+/// oracle 只在测试里用，不构成生产查询路径。
 ///
 /// 前置：内核已经理 [`crate::furnish_kernel`] 双登记（oracle 走 cspice 池，
 /// 被测走 native 池）；CSPICE erract 须为 RETURN/NULL（见
@@ -523,6 +512,7 @@ pub mod ffi_oracle {
         let from_c = to_cstring(from);
         let to_c = to_cstring(to);
         let mut rotate = [[0.0_f64; 3]; 3];
+        // SAFETY: 输出指针指向本函数栈上的 3×3 数组，两个 C 字符串存活到调用结束。
         unsafe {
             pxform_c(
                 from_c.as_ptr() as *mut ConstSpiceChar,
@@ -540,6 +530,7 @@ pub mod ffi_oracle {
         let from_c = to_cstring(from);
         let to_c = to_cstring(to);
         let mut xform = [[0.0_f64; 6]; 6];
+        // SAFETY: 输出指针指向本函数栈上的 6×6 数组，两个 C 字符串存活到调用结束。
         unsafe {
             sxform_c(
                 from_c.as_ptr() as *mut ConstSpiceChar,
@@ -556,6 +547,8 @@ pub mod ffi_oracle {
     pub fn et2utc(et: f64, prec: i32) -> Result<String, SpiceFfiError> {
         let fmt_c = to_cstring("ISOC");
         let mut buf = vec![0i8; 64];
+        // SAFETY: 缓冲长度按 `buf.len()` 传入，CSPICE 在缓冲内截断写入。
+        // `fmt_c` 存活到调用结束。
         unsafe {
             et2utc_c(
                 et,
@@ -573,6 +566,7 @@ pub mod ffi_oracle {
     pub fn ktotal(kind: &str) -> Result<i32, SpiceFfiError> {
         let kind_c = to_cstring(kind);
         let mut count: SpiceInt = 0;
+        // SAFETY: 输出指针指向本函数栈上的有效 `SpiceInt`，`kind_c` 存活到调用结束。
         unsafe {
             ktotal_c(kind_c.as_ptr() as *mut ConstSpiceChar, &mut count);
             check_spice_error()?;
