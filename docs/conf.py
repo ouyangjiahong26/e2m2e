@@ -66,6 +66,10 @@ exclude_patterns = [
     # plans/ 是内部评估留档（如 ADR 0052 的基准证据），不面向用户，避免 toctree 告警
     "plans",
     "plans/*",
+    # reference/mbse/generated 是 make mbse 生成的受管产物（模型图表与追溯矩阵），
+    # 供仓库内阅读与漂移门禁比对，不作为站点页面
+    "reference/mbse",
+    "reference/mbse/*",
 ]
 
 # ---- sphinx-autoapi：静态解析源码生成 API 参考，构建机无需可运行的扩展 ----
