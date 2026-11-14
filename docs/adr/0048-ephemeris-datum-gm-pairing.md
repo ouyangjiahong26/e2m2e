@@ -10,7 +10,7 @@
 
 CE-5 精密定轨策略（孔静等 2022，表 1）的第三体引力（太阳、月球与大行星）用 JPL DE421 星历。e2m2e 无法按该口径复算算例，因为存在两处脱节：
 
-1. **拿不到 DE421 内核**：`kernels/` 只有 de440s/de430，`load_design_kernels` 写死 `["de440s.bsp", "de430.bsp"]`，`kernels-v1` release 也没有 de421，而无差别拉取该 release 的 `download_kernels.py` 因此拿不到它。（内核来源已补：NAIF `spk/planets/a_old_versions/de421.bsp` 经 Colab 取回并上传至 `kernels-v1`，见 `scripts/colab_download_de421.py`。）
+1. **拿不到 DE421 内核**：`kernels/` 只有 de440s/de430，`load_design_kernels` 写死 `["de440s.bsp", "de430.bsp"]`，`kernels-v1` release 也没有 de421，而无差别拉取该 release 的 `download_kernels.py` 因此拿不到它。（内核来源已补：NAIF `spk/planets/a_old_versions/de421.bsp` 经 Colab 取回并上传至 `kernels-v1`，取回脚本在资产项目 `cislunarspace/e2m2e-assets` 的 `tools/colab/colab_download_de421.py`。）
 2. **GM 与星历 datum 未配对**：`SPICEManager.get_gm` 对已知天体无条件取 `gm_by_datum["DE440"]`，既无 datum 参数、也不感知已加载口径。于是口径是混合的：位置来自 de440s，GM 来自写死的 DE440 表。
 
 动笔前先核实了一个决定性事实：SPK 内核本身不携带 GM。在 `de421.bsp` + `pck00010.tpc` 下对所有天体调用 `bodvrd(..., "GM")` 一律报 `KERNELVARNOTFOUND`（与仓库既有注释“DE430 bsp 不带 GM 数据”一致）。因此：
@@ -137,7 +137,7 @@ PR #683 评审发现三处与本 ADR 自身声明不符的缺口。一是 datum 
 1. **`kernels/de421.bsp` 按同一条 LFS 规则入库**（16 790 528 字节，sha256 `08b20db2ae22…`，与 `kernels-v1` 的 `de421.bsp` 资产逐字节相同）。`.gitattributes` 无需改动，`kernels/*.bsp` 已覆盖。
 2. **release 路径保留且不是“备用降级”**：CI 的 `actions/checkout` 未开 `lfs: true`（检出的是 LFS 指针文件），任何未拉 LFS 的 clone 也如此，二者仍由 `make kernels`（`scripts/download_kernels.py`）供给，既有指针判据 `_is_lfs_pointer` 已覆盖本文件。两条路径的同名资产须保持同源。
 3. **口径语义与守卫不动**：决策 1（GM 跟随仍加载的末位内核）、决策 3（显式请求 DE421 而内核缺失时 `FileNotFoundError`）以及缺省顺序 `de440s > de430` 逐位不变。本修订只改“de421.bsp 从哪来”，不改“加载后查到什么”。
-4. **`de421.cmt` 不入库**：仓库没有 `.cmt` 消费者，该注释文本的 NAIF 取法仍记在 `scripts/colab_download_de421.py`。
+4. **`de421.cmt` 不入库**：仓库没有 `.cmt` 消费者，该注释文本的 NAIF 取法仍记在资产项目 `cislunarspace/e2m2e-assets` 的 `tools/colab/colab_download_de421.py`。
 
 ### 后果
 

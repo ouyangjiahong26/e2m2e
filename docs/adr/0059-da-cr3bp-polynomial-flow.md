@@ -23,6 +23,7 @@ issue #784 落地了 dace-rs（DACE 2.1 截断 Taylor 多项式的纯 Rust 实�
 - 正面：一条调用链拿到任意阶截断的初值偏差映射。一阶截断与既有 STM 互为对拍（研究级 1e-10）、二阶系数与中心差分 Hessian 抽查一致、Jacobi 常数 DA 展开余项只剩积分误差，三条验收研究级断言进 Rust 测试。Python 侧另有返回契约与错误路径的行为测试。
 - 正面：NRHO 短弧的一致半径与阶数曲线（`scripts/da_uniform_radius_curve.py` 生成 `datasets/da_flow/uniform_radius_nrho_l2.csv`）给出阶数选择的量化依据，曲线随阶数单调不降，研究脚本不进默认 pytest。issue 验收原文写脚本与数据落 scripts/，数据实际按仓库 datasets/ 数据留档惯例改放 datasets/da_flow/ 并提交入库，脚本仍在 scripts/。
 - 负面：固定步长 RK4 在长弧上步数开销线性于弧长乘精度要求。阶数 8 的单次传播在 debug 构建下明显偏慢，脚本引导 `make dev-release`。
+- 制图的预算对照与成本换精度扫描分别由 `scripts/da_cartography_calibration.py`（#788）与 `scripts/da_cartography_cost_sweep.py`（#858）复跑，两者只做量测与报告，不进默认 pytest。
 - 风险控制：截断阶 save/restore 保证内核不污染调用方的线程局部设置。`allow_threads` 不换线程，DA 上下文进程级加截断阶线程局部的组合安全。
 
 ## 修订记录

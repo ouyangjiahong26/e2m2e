@@ -29,6 +29,9 @@
 长期保持量按修正预算报告，即线性解直接飞行到长时窗口末端的偏差折算
 的修正脉冲占插入总脉冲的比例。CR3BP 内严格在环面上的运动不需要保持
 脉冲，这个量度的是线性设计不经修正时的代价。
+
+四颗星、60 天长时窗口的完整算例与逐星数值输出见
+``scripts/diagnose_bounded_formation.py``。
 """
 
 from __future__ import annotations
