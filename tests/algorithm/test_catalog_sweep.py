@@ -172,6 +172,35 @@ class TestLissajousGrid:
         assert result.family.is_quasi_periodic
         assert result.generated_members == 2
 
+    def test_triangular_lissajous_grid_point_keeps_fixed_out_amplitude(self):
+        outcomes = run_family_sweep(
+            [
+                FamilySweepPoint(
+                    orbit_type="lissajous",
+                    libration_point=4,
+                    n_orbits=3,
+                    kwargs={
+                        "amplitude_in_km": 9000.0,
+                        "amplitude_out_km": 3000.0,
+                        "phase_in": 0.01,
+                        "phase_out": 0.55,
+                    },
+                )
+            ]
+        )
+
+        assert len(outcomes) == 1
+        assert outcomes[0].status is ConvergenceState.CONVERGED
+        result = outcomes[0].result
+        assert result is not None
+        assert result.generated_members == 3
+        assert [orbit.parameters["amplitude_out_km"] for orbit in result.family.orbits] == [
+            3000.0,
+            3000.0,
+            3000.0,
+        ]
+        assert result.family.metadata["mode_frequencies_rad_per_tu"]["vertical"] == 1.0
+
 
 class TestLyapunovSweep:
     def test_lyapunov_amplitude_point_generates(self):

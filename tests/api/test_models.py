@@ -825,6 +825,15 @@ class TestFamilyGenerationRequest:
         assert (ro.min_amplitude_km, ro.max_amplitude_km) == (145000.0, 700000.0)
         assert ro.sampling_mode == "natural-x0"
 
+    @pytest.mark.parametrize("point", [4, 5])
+    def test_triangular_lissajous_accepts_l4_l5(self, point):
+        request = FamilyGenerationRequest(
+            orbit_type="lissajous", libration_point=point, amplitude_in_km=2500.0
+        )
+        assert request.libration_point == point
+        assert request.amplitude_out_km == 7500.0
+        assert request.sampling_mode == "linear-amplitudes"
+
     def test_valid_ranges_are_family_specific(self):
         nrho = FamilyGenerationRequest.valid_ranges("nrho")
         assert nrho["perilune_height_max_km"].format_interval() == "[1000.0, 40000.0]"
@@ -844,6 +853,13 @@ class TestFamilyGenerationRequest:
         assert l12["phase_in"].format_interval() == "[0.0, 1.0]"
         l3 = FamilyGenerationRequest.valid_ranges("lissajous", libration_point=3)
         assert l3["amplitude_in_km"].maximum == 100000.0
+        # L4/L5 走 CR3BP 三模态族生成包络，与设计侧星历包络分开（ADR 0074）
+        for point in (4, 5):
+            triangular = FamilyGenerationRequest.valid_ranges("lissajous", libration_point=point)
+            assert triangular["libration_point"].format_interval() == "[1, 5]"
+            assert triangular["amplitude_in_km"].maximum == 40000.0
+            assert triangular["amplitude_out_km"].maximum == 40000.0
+            assert triangular["amplitude_in_km"].minimum_inclusive is False
 
         horseshoe = FamilyGenerationRequest.valid_ranges("horseshoe")
         assert horseshoe["min_amplitude_km"].minimum == 50000.0
@@ -986,6 +1002,14 @@ class TestFamilyGenerationRequest:
         with pytest.raises(ValidationError, match="amplitude_in_km"):
             FamilyGenerationRequest(
                 orbit_type="lissajous", libration_point=2, amplitude_in_km=8000.0
+            )
+        with pytest.raises(ValidationError, match="amplitude_in_km"):
+            FamilyGenerationRequest(
+                orbit_type="lissajous", libration_point=4, amplitude_in_km=50000.0
+            )
+        with pytest.raises(ValidationError, match="amplitude_out_km"):
+            FamilyGenerationRequest(
+                orbit_type="lissajous", libration_point=5, amplitude_out_km=50000.0
             )
         with pytest.raises(ValidationError, match="min_amplitude_km"):
             FamilyGenerationRequest(orbit_type="horseshoe", min_amplitude_km=30000.0)

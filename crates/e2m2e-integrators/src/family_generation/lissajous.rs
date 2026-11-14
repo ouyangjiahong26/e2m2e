@@ -15,9 +15,6 @@ pub(crate) fn generate(
     member_limit: usize,
     n_periods: usize,
 ) -> Result<Outcome, String> {
-    if point != 1 && point != 2 && point != 3 {
-        return Err("Lissajous 平动点必须为 L1、L2 或 L3".to_string());
-    }
     if member_limit == 0 {
         return Err("n_orbits 必须大于 0".to_string());
     }
@@ -29,6 +26,21 @@ pub(crate) fn generate(
     }
     if !(0.0..=1.0).contains(&phase_in) || !(0.0..=1.0).contains(&phase_out) {
         return Err("Lissajous 相位必须在 [0, 1] 内".to_string());
+    }
+    if point == 4 || point == 5 {
+        return super::triangular_lissajous::generate(
+            context,
+            point,
+            amplitude_in_km,
+            amplitude_out_km,
+            phase_in,
+            phase_out,
+            member_limit,
+            n_periods,
+        );
+    }
+    if point != 1 && point != 2 && point != 3 {
+        return Err("Lissajous 平动点必须为 L1、L2、L3、L4 或 L5".to_string());
     }
     let (x_l, omega_xy, omega_z, y_ratio) = match collinear_center_modes(context.mu, point) {
         Ok(modes) => modes,
@@ -91,6 +103,7 @@ pub(crate) fn generate(
             amplitude_km: None,
             perilune_height_km: None,
             sampling_fraction: Some(fraction),
+            max_displacement_km: None,
             jacobi_drift: None,
             newton_iterations: None,
             tangent_system_rank: None,

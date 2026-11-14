@@ -351,6 +351,33 @@ class TestFacadeCallChains:
         assert all(orbit.parameters.get("libration_point") == 1 for orbit in response.orbits)
         assert "lyapunov_l1" in response.taxonomy_labels
 
+    @pytest.mark.parametrize("point", [4, 5])
+    def test_triangular_lissajous_family_delegates_to_algorithm(self, point):
+        """#914：L4/L5 李萨如族经 orbit_family_generation 端到端可用。"""
+        response = Facade().catalog.orbit_family_generation(
+            orbit_type="lissajous",
+            libration_point=point,
+            amplitude_in_km=2500.0,
+            amplitude_out_km=7500.0,
+            phase_in=0.01,
+            phase_out=0.55,
+            n_orbits=3,
+        )
+        assert response.family_type == "lissajous"
+        assert response.status is ConvergenceState.CONVERGED
+        assert response.generated_members == 3
+        assert response.metadata["periodicity"] == "quasi-periodic"
+        frequencies = response.metadata["mode_frequencies_rad_per_tu"]
+        assert 0.0 < frequencies["long_period"] < frequencies["short_period"]
+        assert frequencies["vertical"] == 1.0
+        # 面外振幅固定，面内振幅按成员扫描（ADR 0073）
+        assert [orbit.parameters["amplitude_out_km"] for orbit in response.orbits] == pytest.approx(
+            [7500.0, 7500.0, 7500.0]
+        )
+        amplitudes = [orbit.parameters["amplitude_in_km"] for orbit in response.orbits]
+        assert amplitudes == pytest.approx([2500.0 / 3.0, 5000.0 / 3.0, 2500.0])
+        assert all(orbit.parameters["libration_point"] == point for orbit in response.orbits)
+
     def test_period_doubled_family_returns_converged_response(self):
         """#821：周期倍化两族经 orbit_family_generation 端到端可用。"""
         response = Facade().catalog.orbit_family_generation(
