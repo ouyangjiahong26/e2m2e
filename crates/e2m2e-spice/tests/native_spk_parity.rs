@@ -776,7 +776,7 @@ fn native_beats_ffi_3x() {
     // 阈值 3.0（issue #684 验收口径：≥ batch_body_states_py 的 3×；#639 原型实测
     // 3.6×）。此处基线取逐次 `easier_reader`（同进程、无 PyO3 边界的 FFI 代理），
     // 比 batch_body_states_py 更快，故断言偏保守——release 实测 4.2× 同时覆盖两种口径。
-    // 只在优化构建下断言：cspice-sys 链接的是 NAIF 预编译 -O2 静态库，debug
+    // 只在优化构建下断言：cspice-rs-sys 链接的是 NAIF 预编译 -O2 静态库，debug
     // profile 下 C 侧仍优化而本 crate 的 Clenshaw 未优化，比值失真（debug 实测
     // ~0.4×）。验收证据取 `cargo test --release -p e2m2e-spice`（见 ADR 0051
     // 验证节与 issue #684 运行日志）。

@@ -1,12 +1,12 @@
-"""下载并解压 SPICE 编译包，输出 CSPICE_DIR 供 cspice-sys 构建使用。
+"""下载并解压 SPICE 编译包，输出 CSPICE_DIR 供 cspice-rs-sys 构建使用。
 
-背景：仓库不启用 ``cspice-sys`` 的 ``downloadcspice`` feature（其从 naif.jpl.nasa.gov 下载
+背景：仓库不启用 ``cspice-rs-sys`` 的 ``downloadcspice`` feature（其从 naif.jpl.nasa.gov 下载
 CSPICE 源码就地编译，国内网络常不可达，构建时 TCP 超时），CSPICE 一律经本脚本从
 公开资产项目 ``cislunarspace/e2m2e-assets`` 的 Jihulab 包仓库下载预编译 MICE 工具包
 （generic 包 ``cspice`` 版本 ``v1`` 的文件 ``cspice-windows.zip`` /
 ``cspice-linux.zip`` / ``cspice-linux-aarch64.zip``），解压后把 ``mice_{platform}``
-目录作为 ``CSPICE_DIR`` 输出。``cspice-sys`` 的 build.rs 检测到
-``CSPICE_DIR`` 即使用之；缺 ``CSPICE_DIR`` 时构建直接报错（见 cspice-sys build.rs 第 21-33 行）。
+目录作为 ``CSPICE_DIR`` 输出。``cspice-rs-sys`` 的 build.rs 检测到
+``CSPICE_DIR`` 即使用之；缺 ``CSPICE_DIR`` 且未启用 ``downloadcspice`` 时构建直接报错。
 
 文件按操作系统 × 架构选择：x86_64 Linux 与 aarch64 Linux 各自独立的 zip
 （``cspice-linux.zip`` / ``cspice-linux-aarch64.zip``），aarch64 库由专用流水线从
@@ -168,7 +168,7 @@ def _ensure_extracted(cache_dir: pathlib.Path) -> pathlib.Path:
         raise SystemExit(f"{asset} 解压失败（zip 损坏），已删除该文件，请重试") from None
     if not target.is_dir():
         raise SystemExit(f"解压后未找到 {subdir}/（zip 结构异常）")
-    # 平台修补：cspice-sys 用 ``rustc-link-lib=static=cspice`` 链接，
+    # 平台修补：cspice-rs-sys 用 ``rustc-link-lib=static=cspice`` 链接，
     # Linux 下 cargo 找 ``libcspice.a``，但 MICE 包 lib/ 只带 ``cspice.a``
     # （官方 downloadcspice 分支会重命名，CSPICE_DIR 路径不会）。
     if _platform()[0] == "linux":
@@ -176,13 +176,13 @@ def _ensure_extracted(cache_dir: pathlib.Path) -> pathlib.Path:
         dst = target / "lib" / "libcspice.a"
         if src.is_file() and not dst.is_file():
             shutil.copyfile(src, dst)
-            print(f"已生成 {dst}（cspice-sys 需要 libcspice.a）", file=sys.stderr)
+            print(f"已生成 {dst}（cspice-rs-sys 需要 libcspice.a）", file=sys.stderr)
     return target
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="下载并解压 SPICE 编译包，输出 CSPICE_DIR（供 cspice-sys 构建）"
+        description="下载并解压 SPICE 编译包，输出 CSPICE_DIR（供 cspice-rs-sys 构建）"
     )
     parser.add_argument("--cache-dir", type=pathlib.Path, default=ROOT / ".cspice")
     parser.add_argument(

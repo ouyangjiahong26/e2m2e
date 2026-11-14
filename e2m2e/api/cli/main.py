@@ -219,8 +219,7 @@ def _run_mcp_serve(facade: Facade) -> int:
         from e2m2e.api.mcp import create_server
     except ImportError as exc:
         print(
-            f"MCP 协议层未安装（{exc}）。请安装 [mcp] extra："
-            "uv sync --extra mcp / pip install 'e2m2e[mcp]'",
+            f'MCP 协议层未安装（{exc}）。请安装 [mcp] extra：uv pip install "e2m2e[mcp]"',
             file=sys.stderr,
         )
         return 1

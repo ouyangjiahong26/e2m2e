@@ -13,7 +13,6 @@ Rust 不可用时不自动回退。
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -27,8 +26,6 @@ from ..manifold import InvariantManifold, ManifoldKind, ManifoldTube, PoincareSe
 from .config import TransferArc, TransferSolution
 from .terminal import OrbitTerminal, StateTerminal
 from .three_body_lambert import ThreeBodyLambert
-
-logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -200,7 +197,7 @@ _SEED_OFFSET_KM = 50.0
 def design_low_energy_transfer(
     departure: OrbitTerminal,
     target: Orbit,
-    epoch=None,
+    epoch: None = None,
     model: Literal["cr3bp"] = "cr3bp",
 ) -> TransferSolution:
     """低能转移流水线：流形拼接初猜 + CR3BP 打靶闭合。
@@ -214,22 +211,20 @@ def design_low_energy_transfer(
     Args:
         departure: 出发轨道终端
         target: 目标周期轨道（须关联 system 且 period 已知）
-        epoch: 参考历元（预留；星历转换未接入，见下）
+        epoch: 参考历元。星历转换尚未接入，只接受 ``None``；传入其它值即报错，
+            避免调用方误以为结果与该历元有关
         model: 动力学模型，当前仅支持 ``"cr3bp"``
 
     Returns:
         :class:`TransferSolution`，两段弧（物理单位）
 
     Raises:
-        ValueError: model 不支持，或两流形管在截面上无穿越点
-
-    TODO: 星历转换（CR3BP 闭合解 → 星历模型）未接入；接入时复用设计链路
-        ``e2m2e.algorithm.design`` 的 Rust 多重打靶修正，epoch 参数即为其入口。
+        ValueError: model 不支持，``epoch`` 非 ``None``，或两流形管在截面上无穿越点
     """
     if model != "cr3bp":
         raise ValueError(f"当前仅支持 model='cr3bp'，得到 {model!r}")
     if epoch is not None:
-        logger.info("epoch 参数暂未使用：星历转换未接入（见模块 TODO）")
+        raise ValueError("星历转换尚未接入，epoch 只接受 None")
 
     system = target.system
     if not isinstance(system, CR3BPSystem) or not system.is_initialized:

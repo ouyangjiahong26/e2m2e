@@ -24,9 +24,9 @@ Public API：
 - 复用 :mod:`.fft` 的 NAFF/FFT 后端显式选择；
 - 复用 :func:`.hamiltonian.evaluate_hamiltonian` / 星历参数（与其
   接口保持一致）；
-- 当外部 SPICE 内核不可用时（如 CI 环境），``reduce`` 走 ``Pure
-  CR3BP`` 退路：忽略太阳与三体摄动，使用旋转系下的 Hill 方程；
-  该退路仅供烟雾测试，不用于生产数据。
+- SPICE 内核不可用时默认报错（``spice_optional=False``）；调用方显式传
+  ``spice_optional=True`` 才降级到纯 CR3BP（忽略太阳与三体摄动，仅供诊断），
+  ``context.force_cr3bp=True`` 时直接使用纯 CR3BP。
 """
 
 from __future__ import annotations

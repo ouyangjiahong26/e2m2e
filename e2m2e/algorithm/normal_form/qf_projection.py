@@ -14,9 +14,10 @@ Hamiltonian 高阶项（阶 ≥ 3），经 quasi-Floquet 变换矩阵 ``B(t)`` �
 1. **Rust 数值展开** （默认）：``e2m2e._integrators.project_hamiltonian_qf_py``
    对每个采样时刻做 ``X = B·Y`` 的数值多项式展开（multinomial 组合枚举），
    不依赖符号运算。CR3BP 标量系数路径下毫秒级完成。
-2. **sympy 符号展开** （回退）：扩展未编译、或系数为时间序列（星历路径）
-   时回退到 :func:`_project_hamiltonian_to_qf_sympy` （原实现，符号替换
-   ``x_i → Σ_j B[i,j]·y_j`` + 逐时刻求值，较慢）。
+2. **sympy 符号展开**：系数为时间序列（星历路径）时走
+   :func:`_project_hamiltonian_to_qf_sympy`（符号替换
+   ``x_i → Σ_j B[i,j]·y_j`` + 逐时刻求值，较慢）。标量系数路径要求 Rust
+   扩展可用，扩展缺失即抛，不降级到 sympy。
 """
 
 from __future__ import annotations

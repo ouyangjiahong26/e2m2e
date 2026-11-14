@@ -79,7 +79,7 @@ def _find_leapseconds_kernel(search_paths: list[str] | None = None) -> str | Non
 _STALE_BINARY_HINT = (
     "e2m2e._integrators 编译产物（.pyd/.so）落后于源码："
     "Rust 函数 {fn_name!r} 缺少关键字参数 {missing}。"
-    "请重建 Rust 扩展：make dev（等价于 uv run maturin develop --release）"
+    "请重建 Rust 扩展：make dev（debug）或 make dev-release（release）"
 )
 
 

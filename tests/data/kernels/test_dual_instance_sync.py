@@ -1,4 +1,4 @@
-"""Python（spiceypy）与 Rust（cspice-sys）双 CSPICE 实例一致性测试。
+"""Python（spiceypy）与 Rust（cspice-rs）双 CSPICE 实例一致性测试。
 
 两个实例相互独立（静态链接、内核池/名字表互不共享）。``SPICEManager.load_kernel``
 是唯一在两侧同时 furnsh + boddef 的入口；本测试经诊断 API ``spice_spkezr``
