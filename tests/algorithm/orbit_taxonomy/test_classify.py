@@ -18,6 +18,7 @@ import pytest
 
 from e2m2e.algorithm.orbit_taxonomy import classify_orbit
 from e2m2e.data.catalog.terminology import ResonanceDirection
+from e2m2e.data.constants import Datum
 
 pytestmark = pytest.mark.theory
 
@@ -230,7 +231,7 @@ def test_synthetic_resonant_retrograde_direction():
 
 def test_synthetic_moon_centered_multilabel_with_resonance():
     """判据级：绕月闭合曲线周期通约时多标签（月心族 + resonant）。"""
-    mu = 0.012150585350562453
+    mu = Datum.DE421.mu
     moon_x = 1 - mu
     # 逆行绕月圆，角速率 0.75 → T = (4/3)·T_moon，一周期恰绕月 2π
     r = 0.05
@@ -252,7 +253,7 @@ def test_synthetic_moon_centered_multilabel_with_resonance():
 
 def test_synthetic_low_prograde_east_west():
     """判据级：低月顺行圆按近月点方向半平面分东西。"""
-    mu = 0.012150585350562453
+    mu = Datum.DE421.mu
     moon_x = 1 - mu
     # 月心小圆（ρ_max = 偏置+r ≈0.018 < low/distant 分界，月在圆内），
     # 圆心 −y 偏置 → 近月点落在 +y（东）半平面，反之西
@@ -336,7 +337,7 @@ def test_synthetic_butterfly_dragonfly_vertical_crossing_patterns():
 
 def test_synthetic_low_retrograde_threshold():
     """判据级：月心逆行按 ρ_max 不超过 0.031 DU 分流。"""
-    mu = 0.012150585350562453
+    mu = Datum.DE421.mu
     moon_x = 1 - mu
     rate = -2.0 * np.pi / 2.2
     for radius, expected in ((0.02, "low_retrograde"), (0.033, "distant_retrograde")):
@@ -357,7 +358,7 @@ def test_synthetic_low_retrograde_threshold():
 
 def test_synthetic_spatial_moon_centered_labels():
     """判据级：空间（z≠0）月心曲线与平面月心分支共用同一标签选择（#707）。"""
-    mu = 0.012150585350562453
+    mu = Datum.DE421.mu
     moon_x = 1 - mu
     w = 2 * np.pi / 2.2
 
@@ -411,7 +412,7 @@ def test_synthetic_spatial_moon_centered_labels():
 
 def test_synthetic_spatial_moon_centered_multilabel():
     """判据级：空间月心逆行曲线周期通约时多标签（#707）。"""
-    mu = 0.012150585350562453
+    mu = Datum.DE421.mu
     moon_x = 1 - mu
     r = 0.05
     w = -0.75
@@ -435,7 +436,7 @@ def test_synthetic_polar_moon_orbit_indeterminate():
 
     修复前该输入落入共线回退被误标 halo_l1_northern。
     """
-    mu = 0.012150585350562453
+    mu = Datum.DE421.mu
     moon_x = 1 - mu
     # 极轨：x 恒为 moon_x，近月点（y 极值处）h_z 退化，月心顺逆不可判
     states, t = _closed_curve(

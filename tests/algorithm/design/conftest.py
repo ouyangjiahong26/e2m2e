@@ -2,8 +2,10 @@
 
 地月 CR3BP 系统/动力学采用 qiao 文献参数（μ=0.01215058560962404）与
 DE421 默认特征尺度，来源见 ``systems.earth_moon_qiao``。
-系统按 session 缓存，对外夹具返回函数级 deepcopy（测试可安全修改），
-与根 conftest 的同名函数级夹具保持同样的可变性约定。
+``earth_moon_system`` 直接取 ``systems`` 里的同名夹具定义（函数级新建），
+与 normal_form 切片共用一份；动力学按 session 缓存，对外夹具返回函数级
+deepcopy（测试可安全修改），与根 conftest 的同名函数级夹具保持同样的
+可变性约定。
 
 阶段 2 追加代表轨道的 session 缓存（``_corrected_*_cached``，session
 内只修正一次）+ 函数级 deepcopy 包装（``corrected_*``，供单测安全改写）。
@@ -18,7 +20,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from systems import earth_moon_qiao
+from systems import earth_moon_qiao, earth_moon_system  # noqa: F401
 
 from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.family.halo_initial_guess import compute_halo_initial_guess
@@ -106,10 +108,7 @@ def _earth_moon_system_cached() -> CR3BPSystem:
     return earth_moon_qiao()
 
 
-@pytest.fixture
-def earth_moon_system(_earth_moon_system_cached: CR3BPSystem) -> CR3BPSystem:
-    """每个测试拿到 qiao 口径系统的全新 deepcopy（可安全修改）。"""
-    return copy.deepcopy(_earth_moon_system_cached)
+# ``earth_moon_system`` 从 ``systems`` 导入，与 normal_form 切片共用同一份定义。
 
 
 @pytest.fixture(scope="session")

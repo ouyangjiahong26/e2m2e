@@ -12,6 +12,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from e2m2e.algorithm.dynamics import CR3BPSystem
 from e2m2e.data.constants import Datum
 
@@ -27,3 +29,15 @@ def earth_moon_de421() -> CR3BPSystem:
 def earth_moon_qiao() -> CR3BPSystem:
     """qiao 口径的地月 CR3BP 系统（带默认特征尺度）。"""
     return CR3BPSystem(mu=QIAO_MU, primary="Earth", secondary="Moon")._with_default_scales()
+
+
+@pytest.fixture
+def earth_moon_system() -> CR3BPSystem:
+    """qiao 口径的地月 CR3BP 系统（函数级新建，测试可安全修改）。
+
+    design 与 normal_form 两个切片的同名夹具都由各自 conftest 从这个定义
+    导入，``def earth_moon_system`` 因此只剩根 conftest 的 DE421 与本处的
+    qiao 两处。需要 qiao 文献特征尺度的用例自行调用
+    ``set_characteristic_scales``。
+    """
+    return earth_moon_qiao()
