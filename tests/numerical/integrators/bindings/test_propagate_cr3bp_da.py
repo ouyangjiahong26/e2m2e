@@ -1,13 +1,15 @@
 """CR3BP 多项式流（DA 传播）绑定的行为测试（issue #786、#831）。
 
 覆盖六类事实：返回契约与零偏差求值一致；一阶截断的线性映射与既有 STM
-一致；零推力调用与改动前实现的位模式一致；缺省推力与显式零向量逐位
+一致；零推力调用对冻结参照的偏差在 1e-13 以内；缺省推力与显式零向量逐位
 一致；常值推力的名义状态与同推力 f64 RK4 参照一致；前置校验错误路径抛
 ValueError。DA 上下文是进程级全局状态，每个用例开头各自 da_init_py
 （同时重置线程截断阶），不跨用例持对象。
 """
 
 from __future__ import annotations
+
+import math
 
 import numpy as np
 import pytest
@@ -30,8 +32,8 @@ MU = 0.012150585350562453
 SEED = [1.128103754424342, 0.0, 0.17883236940616654, 0.0, -0.22553424464298827, 0.0]
 
 # 改动前 master 构建上 propagate_cr3bp_da_py(MU, (0.0, 0.5), [0.5], SEED, 1, 1e-3)
-# 的位级结果（浮点用 float.hex() 记录，含 -0.0 的符号位），用于钉住零推力路径
-# 与改动前实现逐位一致。线性系数按 x、y、z、vx、vy、vz 偏差顺序排列。
+# 的结果（浮点用 float.hex() 记录，含 -0.0 的符号位），用于钉住零推力路径。
+# 线性系数按 x、y、z、vx、vy、vz 偏差顺序排列。
 _FROZEN_TIMES = ("0x1.0000000000000p-1",)
 
 _FROZEN_N_STEPS = 500
@@ -99,6 +101,25 @@ _FROZEN_LINEAR = (
 )
 
 
+# 冻结参照的相对容差。同一份实现下浮点结果随构建环境（编译器版本、目标特性、
+# 数学库实现）可差数个 ULP：实测零推力路径的线性系数在本机与记录值差 2 ULP，
+# 且该差异在写下参照值的提交上同样出现（issue #927）。1e-13 远高于这种漂移，
+# 又远低于真实实现改动带来的量级（一阶线性映射的有效改动在 1e-8 以上）。
+_REFERENCE_REL_TOL = 1e-13
+
+
+def _assert_reference_close(
+    actual: tuple[float, ...], expected: tuple[float, ...], label: str
+) -> None:
+    """逐项断言实际值与冻结参照的相对偏差不超过 ``_REFERENCE_REL_TOL``。"""
+    assert len(actual) == len(expected), f"{label} 项数不一致：{len(actual)} 对 {len(expected)}"
+    for index, (got, want) in enumerate(zip(actual, expected, strict=True)):
+        assert math.isclose(got, want, rel_tol=_REFERENCE_REL_TOL, abs_tol=0.0), (
+            f"{label} 第 {index} 项 {got!r} 与冻结参照 {want!r} 的相对偏差超过 "
+            f"{_REFERENCE_REL_TOL:g}"
+        )
+
+
 def _thrust_rhs(mu: float, state: np.ndarray, thrust: np.ndarray) -> np.ndarray:
     """CR3BP 运动方程右端项，会合系常值推力加速度直接加到加速度三分量。"""
     x, y, z, vx, vy, vz = state
@@ -157,14 +178,25 @@ def test_first_order_matches_stm():
 
 
 def test_zero_thrust_matches_prechange_baseline():
-    """零推力调用与改动前实现的位模式逐位一致（基准取自 master 构建）。"""
+    """零推力调用对冻结参照的相对偏差不超过 1e-13，时间点与步数逐位一致。
+
+    参照取自 #839 引入连续推力前的实现，见文件头的常数说明。位级相等不作为
+    判据：同一实现下结果随构建环境差数个 ULP（issue #927）。
+    """
     da_init_py(1, 6)
     result = propagate_cr3bp_da_py(MU, (0.0, 0.5), [0.5], SEED, 1, 1e-3)
     assert tuple(t.hex() for t in result["times"]) == _FROZEN_TIMES
     assert result["n_steps"] == _FROZEN_N_STEPS
-    assert tuple(tuple(x.hex() for x in state) for state in result["states"]) == _FROZEN_STATES
-    linear = tuple(tuple(c.hex() for c in poly.linear()) for poly in result["flows"][-1])
-    assert linear == _FROZEN_LINEAR, "零推力路径的线性系数位模式与改动前实现不一致"
+    _assert_reference_close(
+        tuple(float(x) for state in result["states"] for x in state),
+        tuple(float.fromhex(x) for state in _FROZEN_STATES for x in state),
+        "零推力名义状态",
+    )
+    _assert_reference_close(
+        tuple(float(c) for poly in result["flows"][-1] for c in poly.linear()),
+        tuple(float.fromhex(x) for row in _FROZEN_LINEAR for x in row),
+        "零推力线性系数",
+    )
 
 
 def test_thrust_default_equals_explicit_zero():
