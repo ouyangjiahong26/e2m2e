@@ -32,8 +32,8 @@ from e2m2e.algorithm.dynamics import CR3BPDynamics  # noqa: E402
 def earth_moon_system():
     """地月 CR3BP 系统（DE421 基准）。
 
-    normal_form / design 切片用 ``systems.earth_moon_qiao`` 的 qiao 口径局部
-    覆盖本 fixture，见各自 conftest。
+    normal_form / design 切片改用 ``systems.earth_moon_system`` 的 qiao 口径
+    夹具，由各自 conftest 导入覆盖本 fixture。
     """
     return earth_moon_de421()
 
