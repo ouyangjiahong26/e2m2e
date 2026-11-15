@@ -37,9 +37,8 @@ def earth_moon_qiao() -> CR3BPSystem:
 def earth_moon_system() -> CR3BPSystem:
     """qiao 口径的地月 CR3BP 系统（函数级新建，测试可安全修改）。
 
-    design 与 normal_form 两个切片的同名夹具都由各自 conftest 从这个定义
-    导入，``def earth_moon_system`` 因此只剩根 conftest 的 DE421 与本处的
-    qiao 两处。需要 qiao 文献特征尺度的用例自行调用
+    design 与 normal_form 两个切片的同名夹具都由各自 conftest 从这里导入，
+    免去每个目录各写一份 qiao 口径。需要 qiao 文献特征尺度的用例自行调用
     ``set_characteristic_scales``。
     """
     return earth_moon_qiao()
