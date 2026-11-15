@@ -23,11 +23,10 @@ SPICE 能力 crate，维护 native 与 cspice vendor 两条栈的分工。e2m2e 
 内核池。native 识别不了的文本不进 native 池，但 CSPICE 侧照常 furnsh 校验
 兜底；任一真实错误上抛并回滚 native 侧登记，不静默丢内核。
 
-## feature 门控
+## 编译形态
 
-- `native_spk` 无条件编译（生产星历路径不依赖 CSPICE）。
-- `native_frame` / `native_time` / `spice_ffi` / `spk_accel` / `ephem_cache`
-  门控在 `spice` feature（默认开启）。
+所有模块随 crate 无条件编译，没有可关闭的 feature（ADR 0076）。`native_spk`
+的生产星历路径不依赖 CSPICE。
 
 构建 CSPICE 来自公开资产项目包仓库的 `cspice/v1` 预编译包（`CSPICE_DIR`，由
 `scripts/download_cspice.py` 提供），不启用 cspice-rs 的官网下载路径（ADR 0057）。

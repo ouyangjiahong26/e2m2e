@@ -1,4 +1,4 @@
-//! SPICE 内核装卸、诊断查询与星历缓存开关的 PyO3 绑定（整模块 spice 门控）。
+//! SPICE 内核装卸、诊断查询与星历缓存开关的 PyO3 绑定。
 
 use pyo3::prelude::*;
 use pyo3::types::PyList;
@@ -9,8 +9,7 @@ use pyo3::types::PyList;
 /// 零 cspice FFI；内核须经 `spice_furnsh`（`furnish_kernel`）双登记。
 ///
 /// 用于验证：maturin 链路是否正常、native 注册表与 Python spiceypy 的
-/// 查询是否一致。仅在 `spice` feature 下编译。返回长度 3 的 `Vec<f64>` 。
-#[cfg(feature = "spice")]
+/// 查询是否一致。返回长度 3 的 `Vec<f64>` 。
 #[pyfunction]
 pub fn spice_poc_body_position(et: f64, target: &str, observer: &str) -> PyResult<Vec<f64>> {
     let (state, _lt) = e2m2e_spice::spice_ffi::spkezr(target, et, "J2000", "NONE", observer)
@@ -22,7 +21,6 @@ pub fn spice_poc_body_position(et: f64, target: &str, observer: &str) -> PyResul
 
 /// 首次调用时经 Once 触发 Rust CSPICE 实例的行星名别名注册（对称 Python
 /// 侧 SPICEManager.load_kernel 的 boddef）。幂等。
-#[cfg(feature = "spice")]
 pub(crate) fn ensure_bodies_registered() {
     static REGISTERED: std::sync::Once = std::sync::Once::new();
     REGISTERED.call_once(e2m2e_spice::spice_ffi::register_bodies);
@@ -42,7 +40,6 @@ pub(crate) fn ensure_bodies_registered() {
 /// 实例对 "MARS"/"JUPITER" 等的解析与 Python spiceypy 实例（那边在
 /// manager.load_kernel 里 boddef）以及 DFH 一致，否则 CSPICE 默认表会把
 /// "MARS" 解析成不存在的本体 499。
-#[cfg(feature = "spice")]
 #[pyfunction]
 pub fn spice_furnsh(path: &str) -> PyResult<()> {
     ensure_bodies_registered();
@@ -56,19 +53,16 @@ pub fn spice_furnsh(path: &str) -> PyResult<()> {
 ///
 /// 清单保证 [`spice_unload`] 只对确实 furnsh 过的文件动池，未加载文件静默
 /// 跳过（Python 侧 `SPICEManager.unload_kernel` 的幂等语义）。
-#[cfg(feature = "spice")]
 static LOADED_KERNELS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// 取清单锁。与同 crate 的 native 池一致忽略中毒：本锁只在簿记时短暂持有，
 /// 中毒只可能来自其他路径持锁期间 panic，清单内容本身仍然有效，不该让此后
 /// 每次装卸内核都 panic。
-#[cfg(feature = "spice")]
 fn loaded_kernels() -> std::sync::MutexGuard<'static, Vec<String>> {
     LOADED_KERNELS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
 /// 把内核路径登记进清单（同一路径重复 furnsh 只占一条）。
-#[cfg(feature = "spice")]
 fn track_loaded(path: &str) {
     let mut loaded = loaded_kernels();
     if !loaded.iter().any(|p| p == path) {
@@ -77,13 +71,11 @@ fn track_loaded(path: &str) {
 }
 
 /// 路径是否在清单内。
-#[cfg(feature = "spice")]
 fn is_tracked(path: &str) -> bool {
     loaded_kernels().iter().any(|p| p == path)
 }
 
 /// cspice 池卸载一个内核，错误文本带上 CSPICE 诊断。
-#[cfg(feature = "spice")]
 fn unload_cspice(path: &str) -> Result<(), String> {
     cspice_rs::data::unload(path).map_err(|e| format!("unload failed: {e:?}"))
 }
@@ -94,7 +86,6 @@ fn unload_cspice(path: &str) -> Result<(), String> {
 /// 三池的卸载不会失败，故只需保证 cspice 在前。调用 cspice 期间不持有清单锁
 /// （见 [`loaded_kernels`] 的中毒说明）。PyO3 入口全程持有 GIL，清单状态不会
 /// 被并发改写。
-#[cfg(feature = "spice")]
 fn unload_impl<F>(path: &str, cspice_unload: F) -> Result<(), String>
 where
     F: FnOnce(&str) -> Result<(), String>,
@@ -117,7 +108,6 @@ where
 /// `SPICEManager.load_kernel` 双 furnsh，卸载必须对称：否则 Rust 内核池残留
 /// 已卸载文件，测试结果依赖同进程执行顺序。只卸载清单中
 /// 确已加载的文件，其余静默跳过（保持幂等语义）。
-#[cfg(feature = "spice")]
 #[pyfunction]
 pub fn spice_unload(path: &str) -> PyResult<()> {
     unload_impl(path, unload_cspice).map_err(pyo3::exceptions::PyRuntimeError::new_err)
@@ -128,7 +118,6 @@ pub fn spice_unload(path: &str) -> PyResult<()> {
 /// 用于对比 Python（spiceypy）与 Rust 侧后端（native_spk，ADR 0051 起不跨
 /// FFI）的查询结果，排查内核加载 / boddef 同步问题。常规查询仍走
 /// ``SPICEManager`` / spiceypy。返回 ``(state[6], lt)`` 。
-#[cfg(feature = "spice")]
 #[pyfunction]
 pub fn spice_spkezr(
     target: &str,
@@ -148,7 +137,6 @@ pub fn spice_spkezr(
 /// 用于对比 Python（spiceypy）与 Rust 侧后端（native_frame，ADR 0056 起
 /// 不跨 FFI）的帧旋转查询，排查内核加载同步问题。常规查询仍走
 /// ``SPICEManager`` / spiceypy。返回 3×3 行优先矩阵。
-#[cfg(feature = "spice")]
 #[pyfunction]
 pub fn spice_pxform(from: &str, to: &str, et: f64) -> PyResult<Vec<Vec<f64>>> {
     ensure_bodies_registered();
@@ -173,7 +161,6 @@ pub fn spice_pxform(from: &str, to: &str, et: f64) -> PyResult<Vec<Vec<f64>>> {
 ///   ``[("ITRF93", "J2000")]`` （Lense-Thirring 用）。关键字参数，默认 ``None`` 。
 /// - ``et_start``, ``et_end``: 积分时间范围（SPICE et 秒）
 /// - ``dt``: 网格步长（秒），默认 3600
-#[cfg(feature = "spice")]
 #[pyfunction]
 #[pyo3(signature = (targets, frame_pairs, et_start, et_end, dt=3600.0, *, sxform_pairs=None))]
 pub fn enable_ephem_cache(
@@ -210,13 +197,12 @@ pub fn enable_ephem_cache(
 }
 
 /// 关闭 Rust 星历缓存（回到逐次 cspice 查询）。
-#[cfg(feature = "spice")]
 #[pyfunction]
 pub fn disable_ephem_cache() {
     e2m2e_spice::ephem_cache::disable();
 }
 
-#[cfg(all(test, feature = "spice"))]
+#[cfg(test)]
 mod tests {
     use super::{is_tracked, track_loaded, unload_cspice, unload_impl};
     use std::path::PathBuf;

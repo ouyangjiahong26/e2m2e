@@ -13,7 +13,7 @@ import e2m2e.integrators as _integrators
 from e2m2e.algorithm.normal_form._solve_ivp_rust import solve_ivp_rust
 from e2m2e.exceptions import PropagationFailure, RustExtensionUnavailableError
 
-# 扩展未构建时（doc build / 无 spice 构建合法）整模块跳过。
+# 扩展未构建时（doc build）整模块跳过。
 pytest.importorskip("e2m2e._integrators")
 
 pytestmark = pytest.mark.integrator

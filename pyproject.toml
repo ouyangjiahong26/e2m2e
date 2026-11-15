@@ -80,12 +80,12 @@ include = [
     { path = "e2m2e/data/frames/fixtures/gmat/*", format = "wheel" },
     # 基线数据集不随包分发（ADR 0047）：e2m2e-assets 包仓库资产 + 显式导入
 ]
-# spice 为必选 feature（ crates/*/Cargo.toml 的 default 已含 spice，此处显式
-# 再声明一次作双保险）：maturin build/develop 永远带 CSPICE，不产无 spice 子集。
+# CSPICE 是必选依赖（ADR 0076）：e2m2e-integrators 与 e2m2e-spice 不再有
+# spice feature，maturin build/develop 永远带 CSPICE，不产无 spice 子集。
 # extension-module：pyo3 的 cdylib 链接语义（不链接 libpython，宿主解释器提供
 # 符号），仅 maturin 构建时启用；cargo test 不启用、pyo3 自动链接 libpython。
 # 构建前需 export CSPICE_DIR（见 Makefile / scripts/download_cspice.py）。
-features = ["spice", "extension-module"]
+features = ["extension-module"]
 
 [tool.ruff]
 line-length = 100

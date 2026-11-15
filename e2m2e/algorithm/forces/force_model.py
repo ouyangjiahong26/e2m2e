@@ -263,7 +263,7 @@ class ForceModel:
                 raise ValueError(f"force name {index!r} not found in ForceModel")
         self._entries = tuple(entries)
 
-    # ── Rust propagate_compiled 快速路径（spice feature 启用时） ──
+    # ── Rust propagate_compiled 传播路径（扩展可用时） ──
 
     # Rust STM 路径不支持的力模型类型：`acceleration_and_jacobian` 对
     # RelativisticCorrection 和 VariableMassFiniteBurn 返回 Err（compiled.rs `_ => Err`），
@@ -327,7 +327,7 @@ class ForceModel:
 
         核心传播一律走编译 Rust：扩展不可用（抛
         :class:`RustExtensionUnavailableError`）或某 force 无 ``to_rust_spec``
-        （按原因分流：无 spice → ``RustExtensionUnavailableError``；能力缺失
+        （按原因分流：扩展不可用 → ``RustExtensionUnavailableError``；能力缺失
         → ``NotImplementedError``，ADR 0020 决策 4）时显式报错，
         不允许静默回退到 Python/scipy。
 

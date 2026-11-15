@@ -17,12 +17,11 @@ description = "HJB 结构网格求解器的动力学 Hamiltonian 实现（地月
 # CompiledForce（其 forces 模块门控在 spice feature 下）与 e2m2e-spice 的
 # EphemCache，故引入 CSPICE 构建链；默认不开，纯解析动力学
 # （PlanarDoubleIntegrator / Cr3bpSynodic）保持无 spice 可独立构建。
-# e2m2e-integrators 的 spice feature 启用它。
+# e2m2e-integrators 在依赖声明上无条件启用它（ADR 0076）。
 ephemeris = [
     "dep:e2m2e-forces",
     "dep:e2m2e-spice",
     "e2m2e-forces/spice",
-    "e2m2e-spice/spice",
 ]
 
 [dependencies]

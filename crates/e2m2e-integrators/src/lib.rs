@@ -10,26 +10,21 @@ use pyo3::prelude::*;
 
 pub mod bindings;
 pub mod center_manifold;
-#[cfg(feature = "spice")]
 pub mod differential_correction;
 pub mod family;
 pub mod family_generation;
 pub mod force_parse;
-#[cfg(feature = "spice")]
 pub mod frame_convert;
 
 pub mod hjb;
 pub mod indirect;
-#[cfg(feature = "spice")]
 pub mod lowthrust;
-#[cfg(feature = "spice")]
 pub mod multiple_shooting;
 pub mod normal_form;
 pub mod nsga2;
 mod pal_core;
 pub mod planar_pal;
 pub mod qf_cm;
-#[cfg(feature = "spice")]
 pub mod segmented_shooting;
 pub mod spatial_pal;
 
@@ -312,22 +307,18 @@ fn _integrators(m: &Bound<PyModule>) -> PyResult<()> {
         bindings::qlaw::qlaw_segment_direction_py,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         lowthrust::lowthrust_shooting_evaluate_py,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         lowthrust::lowthrust_collocation_defects_py,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         lowthrust::lowthrust_discrete_collocation_defects_py,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         lowthrust::lowthrust_variable_time_collocation_defects_py,
         m
@@ -365,118 +356,88 @@ fn _integrators(m: &Bound<PyModule>) -> PyResult<()> {
     m.add_class::<bindings::transfer_search::WsbCandidate>()?;
     m.add_class::<bindings::transfer_search::LowEnergyPatchCandidate>()?;
     m.add_class::<bindings::transfer_search::TransferPointResult>()?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         bindings::spice::spice_poc_body_position,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(bindings::spice::spice_furnsh, m)?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(bindings::spice::spice_unload, m)?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(bindings::spice::spice_spkezr, m)?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(bindings::spice::spice_pxform, m)?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         bindings::force_models::third_body_acceleration,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         bindings::force_models::indirect_term_acceleration,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         bindings::force_models::gravity_field_acceleration,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         bindings::force_models::srp_acceleration,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(bindings::compiled::propagate_compiled, m)?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         bindings::compiled::propagate_compiled_lowthrust,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         bindings::compiled::propagate_compiled_lowthrust_sensitivity,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(bindings::spice::enable_ephem_cache, m)?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(bindings::spice::disable_ephem_cache, m)?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         bindings::compiled::augmented_eom_7d_py,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         bindings::compiled::propagate_with_stm_py,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         bindings::compiled::propagate_with_state_py,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         bindings::compiled::propagate_compiled_stm_py,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         bindings::compiled::propagate_compiled_ias15_py,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         bindings::force_models::nrlmsise00_density_py,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         differential_correction::differential_correction_cr3bp_py,
         m
     )?)?;
-    #[cfg(feature = "spice")]
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         multiple_shooting::multiple_shooting_correct_py,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_class::<multiple_shooting::MultipleShootingRustResult>()?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         segmented_shooting::segmented_shooting_correct_py,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_class::<segmented_shooting::SegmentedShootingResult>()?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         frame_convert::batch_synodic_to_j2000_py,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(
         frame_convert::batch_j2000_to_synodic_py,
         m
     )?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(frame_convert::batch_body_states_py, m)?)?;
-    #[cfg(feature = "spice")]
     m.add_function(wrap_pyfunction!(frame_convert::batch_et_to_utc_py, m)?)?;
     m.add_function(wrap_pyfunction!(planar_pal::planar_full_period_pal_py, m)?)?;
     m.add_class::<planar_pal::PlanarPalRustResult>()?;

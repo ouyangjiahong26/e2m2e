@@ -24,14 +24,14 @@
 | 编号 | 标题 | 状态 |
 |---|---|---|
 | 0001 | Withdraw Protocol seams | Adopted |
-| 0002 | Rust integrator core, Python-controlled dynamics | Adopted (with multiple revisions) |
+| 0002 | Rust integrator core, Python-controlled dynamics | Adopted (with multiple revisions; spice feature statements superseded by ADR 0076) |
 | 0003 | Axes, ITRF93 defaults, GMAT-compatible Earth orientation | Adopted |
 | 0004 | ForceModel config-driven | Adopted |
 | 0005 | TwoLevelMultipleShooting as an independent algorithm | Adopted (revoked 2026-08-13: implementation deleted, see revision at end) |
 | 0006 | Unified ephemeris-correction seam with registry dispatch | Adopted (revoked 2026-08-13: implementation deleted, see revision at end) |
 | 0007 | Dynamic-axes state injection scheme | Adopted (decisions 5 and 6 revised by ADR 0062) |
 | 0008 | Revoke runtime freezing of Axes / Origin / CoordinateSystem | Adopted (freezing mechanism rejected and reverted) |
-| 0009 | Enable spice feature for release wheels | Adopted (implemented) |
+| 0009 | Enable spice feature for release wheels | Adopted (implemented; feature made mandatory by ADR 0076) |
 | 0010 | r2s2 integration and TDT+GCRS ↔ TDB+EBCRS spacetime conversion | Adopted (implemented) |
 | 0011 | Five-layer architecture and radical full renaming | Adopted (implemented) |
 | 0012 | Dependency-direction rules with CI import checks | Adopted (implemented; dependency table and enforcement scope revised by ADR 0039) |
@@ -98,3 +98,4 @@
 | 0073 | 文档站按任务组织指南层，参考层由 autoapi 生成并注入字段描述 | 已采纳（已实现：#921 骨架、#922 指南层、#923 参考层，#924 收尾待做） |
 | 0074 | L4/L5 李萨如族生成口径、有界性验证与振幅包络 | 已采纳（已实现，#914） |
 | 0075 | 三频李萨如与三维不变环面构造的统一（研究结论） | 已采纳（研究结论，不排实施，#915） |
+| 0076 | CSPICE 在 e2m2e-integrators 与 e2m2e-spice 中改为必选依赖 | 已采纳（已实现，#917） |

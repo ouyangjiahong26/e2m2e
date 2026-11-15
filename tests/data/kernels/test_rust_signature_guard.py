@@ -7,7 +7,7 @@ argument 'sxform_pairs'"），栈顶远离调用点，用户无从得知只需�
 ``RuntimeError``。
 
 本文件**不**依赖编译扩展或 SPICE 内核——通过注入伪造的“过期”函数覆盖守卫
-逻辑，因此不带 ``pytest.mark.spice``，可在无 spice 构建的环境跑。
+逻辑，因此不带 ``pytest.mark.spice``，可在未构建扩展的环境跑。
 """
 
 from __future__ import annotations

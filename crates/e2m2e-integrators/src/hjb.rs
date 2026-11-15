@@ -22,7 +22,6 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyDict;
 
-#[cfg(feature = "spice")]
 use e2m2e_hjb_dynamics::EphemerisPlanar;
 use e2m2e_hjb_dynamics::{Cr3bpSynodic, PlanarDoubleIntegrator};
 use e2m2e_levelset::derivative::UpwindFirstENO2;
@@ -336,26 +335,15 @@ pub fn solve_hjb_py<'py>(
     // 动力学加入时只动自己的分支（ADR 0032 决策 3 的通用入口定位）。
     let expected_dim = match dynamics {
         "planar_double_integrator" | "cr3bp_synodic" => 4,
-        "ephemeris_planar" => {
-            #[cfg(feature = "spice")]
-            {
-                match params.get("mass_mode") {
-                    Some(v) if *v == 0.0 => 4,
-                    Some(v) if *v == 1.0 => 5,
-                    _ => {
-                        return Err(PyValueError::new_err(
-                            "动力学 ephemeris_planar 缺少或非法参数 mass_mode（0 = 4 维，1 = 5 维含质量）",
-                        ));
-                    }
-                }
-            }
-            #[cfg(not(feature = "spice"))]
-            {
+        "ephemeris_planar" => match params.get("mass_mode") {
+            Some(v) if *v == 0.0 => 4,
+            Some(v) if *v == 1.0 => 5,
+            _ => {
                 return Err(PyValueError::new_err(
-                    "动力学 ephemeris_planar 需要 spice feature（默认构建已启用）",
+                    "动力学 ephemeris_planar 缺少或非法参数 mass_mode（0 = 4 维，1 = 5 维含质量）",
                 ));
             }
-        }
+        },
         other => {
             return Err(PyValueError::new_err(format!(
                 "未知动力学标识 {other}（支持：planar_double_integrator、cr3bp_synodic、ephemeris_planar）"
@@ -406,7 +394,6 @@ pub fn solve_hjb_py<'py>(
             let ham = Cr3bpSynodic::new(mu, params["max_accel"], params["fuel_weight"]);
             py.allow_threads(|| solve_hjb(grid.clone(), terminal_arr, t0, tf, ham, cfl, max_step))
         }
-        #[cfg(feature = "spice")]
         "ephemeris_planar" => {
             let required = [
                 "mu_earth",

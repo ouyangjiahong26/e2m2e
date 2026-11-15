@@ -1,4 +1,4 @@
-//! 星历预采样缓存（仅 `spice` feature 下编译）。
+//! 星历预采样缓存。
 //!
 //! Rust 积分内循环里，`GravityField`/`ThirdBody`/`IndirectTerm` 每个 RK 子步
 //! 都跨界调 cspice FFI（`spkezr`/`pxform`）。本模块在积分前把要用到的天体

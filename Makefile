@@ -115,7 +115,7 @@ TEST_RUST = set -e; \
 	cargo test --workspace --locked -- --test-threads=1
 endif
 
-test-rust:  ## Rust 工作区测试（spice 默认；串行）
+test-rust:  ## Rust 工作区测试（串行）
 	$(TEST_RUST)
 
 test-python:  ## Python 测试（默认 xdist 并行；含 spice-gated，需先 make setup 拉内核）

@@ -106,15 +106,15 @@ def _ensure_symbols(namespace: dict[str, Any], required_symbols: tuple[str, ...]
         raise RustExtensionUnavailableError(
             "e2m2e._integrators 缺少所需符号："
             + ", ".join(missing)
-            + "。spice 是默认且唯一支持的 feature；请用 make dev 重建扩展。"
+            + "。CSPICE 是扩展的必选依赖（ADR 0076）；请用 make dev 重建扩展。"
         )
 
 
 def require_rust_extension(*required_symbols: str) -> None:
     """确保 Rust 扩展可用且指定的模块级符号存在；否则抛 ``RustExtensionUnavailableError``。
 
-    在使用 Rust 扩展符号的每个入口调用。扩展未构建、构建不含 spice
-    feature、或符号缺失时，抛带 ``make dev`` 指引的
+    在使用 Rust 扩展符号的每个入口调用。扩展未构建或符号缺失时，抛带
+    ``make dev`` 指引的
     :class:`RustExtensionUnavailableError`，不允许静默回退到 Python/scipy。
     ``required_symbols`` 是 ``e2m2e.spice_ext`` 模块级
     符号名；扩展缺失时符号为 ``None``。
