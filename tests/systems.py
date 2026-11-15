@@ -1,12 +1,14 @@
-"""测试用的地月 CR3BP 系统工厂。
+"""测试用的地月 CR3BP 系统工厂与共享夹具。
 
-测试里只承认两套质量比口径，各由一个入口提供：
+测试里只承认两套质量比口径，各由一条路径提供：
 
-- ``earth_moon_de421()``：``Datum.DE421.mu``，仓库的默认基准。
-- ``earth_moon_qiao()``：qiao 文献参数，normal_form 与 design 切片使用。
+- ``earth_moon_de421()``：``Datum.DE421.mu``，仓库的默认基准，也是根
+  conftest 的 ``earth_moon_system`` 夹具。
+- ``earth_moon_qiao()`` 与下面的 ``earth_moon_system`` 夹具：qiao 文献参数，
+  design 与 normal_form 两个切片从各自的 conftest 导入使用。
 
-两个入口都带 ``_with_default_scales`` 的特征尺度（DE421 的 384400 km 与
-2π·375190.26 s）。需要 qiao 文献尺度（384405 km、27.32 d）的切片在取用后
+两个工厂都带 ``_with_default_scales`` 的特征尺度（DE421 的 384400 km 与
+2π·375190.26 s）。需要 qiao 文献尺度（384405 km、27.32 d）的用例在取用后
 自行调用 ``set_characteristic_scales``，不再各自写 mu 字面量。
 """
 
