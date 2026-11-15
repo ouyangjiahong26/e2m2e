@@ -51,6 +51,22 @@ def test_top_help_lists_tools_and_deployments(capsys):
     assert "serve-stdio" in out
 
 
+def _option_help_block(out: str, option: str) -> str:
+    """取某个选项的帮助块，跨过 argparse 按列宽折出的续行。"""
+    lines = out.splitlines()
+    start = next(
+        (i for i, line in enumerate(lines) if line.startswith(f"  {option} ")),
+        None,
+    )
+    assert start is not None, f"帮助输出里没有选项 {option}"
+    block = [lines[start]]
+    for line in lines[start + 1 :]:
+        if line.startswith("  --"):
+            break
+        block.append(line)
+    return "\n".join(block)
+
+
 def test_tool_help_shows_options(capsys):
     """`e2m2e design-orbit --help` 展示模型字段的选项、类型与默认值。"""
     with pytest.raises(SystemExit) as exc_info:
@@ -63,8 +79,8 @@ def test_tool_help_shows_options(capsys):
     assert "3600.0" in out  # 模型默认值进帮助文本
     # 可选标量显示真实类型与占位，不再统一 JSON 占位（#889）
     assert "--amplitude AMPLITUDE" in out
-    phase = [line for line in out.splitlines() if line.strip().startswith("--phase ")]
-    assert phase and "（float）" in phase[0]
+    # 长描述会被 argparse 折行，类型后缀落在续行也算（#925）
+    assert "（float）" in _option_help_block(out, "--phase PHASE")
     # 复杂类型（epoch 是 Any）按 JSON 值选项暴露
     assert "--epoch" in out
     assert "JSON" in out
