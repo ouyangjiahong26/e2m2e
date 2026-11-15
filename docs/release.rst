@@ -42,7 +42,10 @@ e2m2e 不向 PyPI 公开发布（ADR 0065）。wheel 托管在私有项目
 1. 改版本号：``pyproject.toml`` 的 ``[project] version``、``Cargo.toml`` 的
    ``[workspace.package] version`` 与 ``README.md`` 引用条目里的 ``version``
    同时改。随后运行 ``cargo update --workspace`` 更新 ``Cargo.lock`` 里各
-   workspace 成员的版本，锁文件与清单必须在同一次提交里。文档站的引用条目由
+   workspace 成员的版本，锁文件与清单必须在同一次提交里。``uv.lock`` 里
+   editable 项目 ``e2m2e`` 的版本号同样要随 ``pyproject.toml`` 改，可用
+   ``uv lock`` 更新并跑 ``uv lock --check`` 校验，否则 ``--locked`` 安装文档
+   依赖时直接失败。文档站的引用条目由
    ``docs/conf.py`` 读取 ``pyproject.toml`` 的版本，不另改。
 2. 更新 ``CHANGELOG.md``：把 ``Unreleased`` 下的条目整理成新版本节。
 3. 提交并合入 ``master``。

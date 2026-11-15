@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.10.0] - 2026-11-15
+
 ### BREAKING
 - **cspice FFI 调用计数删除，Rust 侧内核卸载改为先卸 cspice**：`e2m2e.integrators` 的 `ephem_ffi_call_count` 与 `reset_ephem_ffi_call_count` 连同 Rust 侧导出一起删除。纯 Rust 后端接管全部查询后计数没有递增点，依赖它的零 cspice 断言在任何实现下都成立。零 cspice 改由结构保证，查询路径不存在 FFI 调用，阻力与星历 Hamiltonian 的测试改断言可观察行为：缓存覆盖传播窗时阻力传播成功而缓存窗口不含传播窗时报越界，星历 Hamiltonian 在预采样后从 Rust 池卸掉星历内核仍能求解。Rust 侧内核卸载改为 cspice 池成功卸载后再清 native 三池与已加载清单，cspice 一侧失败时三处状态保持卸载前并可重试，已加载清单的锁改用忽略中毒的写法且不跨 cspice 调用持锁。ABI 版本 37 升到 38。迁移：删除对这两个名字的调用，需要守护零 cspice 时改用缓存行为断言。（#897）
 - **CLI 可选标量选项接收裸值，不再按 JSON 解析**：构建工具子命令选项时，可选注解的拆包只识别 `typing.Union` 写法，而请求模型的 `X | None` 写法在 Python 3.10 至 3.13 上的 origin 是 `types.UnionType`，导致 78 个可选标量字段（含可选枚举）被误归入 JSON 值分支：可选 `str` 必须写成带 JSON 引号的取值，可选 `bool` 失去 `--x` 与 `--no-x` 两种形式，可选枚举失去 `choices`，`--help` 的占位一律显示 `JSON`，同一命令在 Python 3.14 上又能正常解析。现两种联合写法都正确拆包，可选 `str`、`int`、`float` 接收裸值，可选 `bool` 恢复 `--x` 与 `--no-x`，可选枚举与 `Literal` 字段按成员值提供 `choices`，`--help` 对这些选项显示真实类型名。迁移：此前为绕开该问题写的带引号取值改为裸值，如 `--orbit-family '"dro"'` 改为 `--orbit-family dro`，`--backend '"conic"'` 改为 `--backend conic`；带引号旧写法对 `str` 字段会被当成含引号的字符串，对闭值字段会被 `choices` 拒绝。容器、epoch 等复杂类型字段仍按 JSON 值传递，不受影响。(#889)
