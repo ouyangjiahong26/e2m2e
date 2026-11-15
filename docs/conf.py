@@ -9,12 +9,16 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import tomllib
 
 _DOCS = Path(__file__).resolve().parent
 _REPO = _DOCS.parent
+
+# 站点自带的构建扩展（字段描述注入、docutils 告警按路径过滤）。
+sys.path.insert(0, str(_DOCS / "_ext"))
 
 with open(_REPO / "pyproject.toml", "rb") as _f:
     _pyproject = tomllib.load(_f)
@@ -28,6 +32,7 @@ version = release
 extensions = [
     "autoapi.extension",
     "myst_parser",
+    "e2m2e_docs",
 ]
 
 language = "zh_CN"
@@ -50,9 +55,14 @@ html_theme_options = {
 html_favicon = "_static/favicon.ico"
 
 # autoapi 的静态导入解析无法解析 Rust 扩展符号（e2m2e.integrators.*），
-# 告警属预期而非文档缺陷；[docutils] 告警全部来自 autoapi 对 Google 风格
-# docstring 的纯 rst 渲染（定义列表缩进等），本站自写页面已验证无此类问题。
-suppress_warnings = ["autoapi.python_import_resolution", "docutils"]
+# 告警属预期而非文档缺陷。docutils 告警不再全局压制：算法层 docstring 是
+# Google 风格，autoapi 直接当 reST 渲染会断行，这些生成页的告警由
+# e2m2e_docs 扩展按路径过滤；手写页面的 docutils 缺陷照常报告，构建仍零告警。
+suppress_warnings = ["autoapi.python_import_resolution"]
+
+# 模型字段的 Field(description=...) 由 e2m2e_docs 扩展静态解析后注入参考页，
+# 构建机不导入模型。缺失描述的字段在构建末尾汇总告警。
+e2m2e_models_root = str(_REPO / "e2m2e" / "api" / "models")
 
 exclude_patterns = [
     "_build",
@@ -83,17 +93,28 @@ autoapi_dirs = [str(_REPO / "e2m2e")]
 autoapi_type = "python"
 autoapi_add_toctree_entry = False
 autoapi_output_dir = "autoapi"
+# 关闭 imported-members：包级重导出与定义模块会各注册一次同名对象，产生
+# 重复对象描述与歧义交叉引用告警（algorithm 层 6 条）。定义模块保留，包级
+# 重导出只在 toctree 里以模块页形式出现。
+autoapi_options = [
+    "members",
+    "undoc-members",
+    "private-members",
+    "show-inheritance",
+    "show-module-summary",
+    "special-members",
+]
 # mbse 是独立顶层子系统（不在五层依赖链内），不在文档站收录范围。
 # data/kernels 是隐式命名空间子包（无 __init__.py，sphinx-autoapi 的模块名
 # 推导在其下截断出错）。
-# algorithm/ 与 data/ 不入站：其 docstring 为 Google 风格且存在大量跨模块
-# 重导出，autoapi 纯 rst 渲染会产生数百条结构告警与对象重复注册（issue #651
-# 记录）；接口层 / integrators 门面 / 契约模块保持全量收录。
+# algorithm/ 入站（ADR 0073 决策 4）：对外承诺的三块算法能力要给出签名级
+# 参考。跨模块重导出造成的重复对象与歧义交叉引用由 autoapi_options 关闭
+# imported-members 解决；Google 风格 docstring 的渲染告警由 e2m2e_docs 扩展
+# 按路径过滤，内容整编另单处理。
 autoapi_ignore = [
     "*/mbse/*",
     "*/mbse/*/*",
     "*/data/kernels/*",
-    "*/algorithm/*",
     "*/data/*",
     "*/_rust_abi.py",
 ]
