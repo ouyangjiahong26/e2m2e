@@ -78,7 +78,7 @@ e2m2e 对外提供一套工具，按职责分给三个类：任务级入口 `Fac
 
 ### 任务级工具（Facade）
 
-- `design_orbit`：任务轨道设计。`orbit_type` 覆盖 `dro`、`direct_prograde_orbit`、`low_lunar_orbit`、`nrho`、`halo`、`lyapunov`、`lissajous`、`axial`、`vertical`、`resonant_orbit`、`elliptical_lunar_frozen_orbit`，以及 L4、L5 三角平动点的 `l4`、`l5` 与其 `short_period_orbit`、`long_period_orbit`、`horseshoe` 细分，另有近地三类 `low_earth_orbit`、`medium_earth_orbit`、`highly_elliptical_orbit`。含微分修正、多重打靶与延拓，全链路从 CR3BP 初猜经星历修正到高精度预报。
+- `design_orbit`：任务轨道设计。`orbit_type` 覆盖 `dro`、`direct_prograde_orbit`、`low_lunar_orbit`、`nrho`、`halo`、`lyapunov`、`lissajous`、`axial`、`vertical`、`resonant_orbit`、`elliptical_lunar_frozen_orbit`，以及 L4、L5 三角平动点的 `l4`、`l5` 与其 `short_period_orbit`、`long_period_orbit`、`horseshoe` 细分，另有近地三类 `low_earth_orbit`、`medium_earth_orbit`、`highly_elliptical_orbit`。含微分修正、多重打靶与延拓，全链路从 CR3BP 初猜经星历修正到高精度预报。L4/L5 的 `l4`、`l5` 是三频李萨如，面内振幅按均分约定拆给短周期与长周期两个模态，面内振幅包络 `l4` 为 (0, 100000] km、`l5` 为 (0, 95000] km，示例见 `examples/main_triangular_lissajous.py`。
 - `control_orbit`：轨道保持蒙特卡洛仿真。支持特征点、目标点严格、目标点宽松三种控制律，以及测定轨与推力误差仿真、角动量管理（姿态发动机联合控制）。名义轨道可由轨道库记录或星历对象接入，契约只保证 `NominalOrbit` 等间距状态表。Floquet 基与投影因子预计算不在本仓库范围内，原因见 [.out-of-scope/nominal-orbit-floquet-precompute.md](.out-of-scope/nominal-orbit-floquet-precompute.md)。
 - `transfer_design`：转移轨道设计，覆盖脉冲、低能量、低推力和网格搜索四类方法。脉冲类含 Lambert 求解与 porkchop 扫描、Lawden 主矢量多脉冲优化、霍曼直接转移。低能量类含月球引力辅助、弱稳定边界弹道捕获、不变流形与庞加莱截面拼接。低推力类用 Q-law 初猜加打靶或配点。网格搜索加非线性规划的两步法在 Rust 侧用 Rayon 并行。
 - `mission_architecture_search`：行星际多借力链（MGA）网格搜索。每个转移段（leg）用 Lambert 求解，借力点按无动力飞越等模与近心点约束筛选，再用日心 Tisserand 参数诊断，返回前 N 个候选。
@@ -91,7 +91,7 @@ e2m2e 对外提供一套工具，按职责分给三个类：任务级入口 `Fac
 
 轨道库以 `records/*.json + *.npz` 为事实来源，`catalog.db` 只是可重建索引。
 
-- `orbit_family_generation`：轨道族生成，覆盖 `halo`、`nrho`、`axial`、`lyapunov`、`vertical`、`lissajous`、`short_period_orbit`、`long_period_orbit`、`horseshoe`、`dro`、`direct_prograde_orbit`、`low_lunar_orbit`、`resonant_orbit` 以及周期倍化的 `figure_eight`、`ring`。库开启时逐成员入库，可按 `family_id` 整族取回。
+- `orbit_family_generation`：轨道族生成，覆盖 `halo`、`nrho`、`axial`、`lyapunov`、`vertical`、`lissajous`、`short_period_orbit`、`long_period_orbit`、`horseshoe`、`dro`、`direct_prograde_orbit`、`low_lunar_orbit`、`resonant_orbit` 以及周期倍化的 `figure_eight`、`ring`。`lissajous` 在 L4/L5 上固定面外振幅、扫描面内振幅，包络 (0, 40000] km。库开启时逐成员入库，可按 `family_id` 整族取回，随仓库附带的基线数据为 `baseline-lissajous-l4` 与 `baseline-lissajous-l5`，族生成口径与基线导入见文档站“任务轨道全流程”页的 L4/L5 小节。
 - `catalog_query`：多维过滤查询，返回摘要列表。
 - `catalog_get`：按 `record_id` 取完整记录，含数组段与请求快照。
 - `catalog_tag`：写入教学标签，整体替换原有标签。
