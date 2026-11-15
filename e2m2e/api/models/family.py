@@ -783,7 +783,11 @@ class FamilyGenerationResponse(_ApiModel, OrbitFamily):
     orbits: list[Orbit]
     family_type: str | None = None
     system: Any = None
-    metadata: dict[str, Any] = Field(default_factory=dict)
+    metadata: dict[str, Any] = Field(
+        default_factory=dict,
+        description="族级附加元数据，键随族变化（如 ``sampling``、``amplitude_range_km``、"
+        "``mode_frequencies_rad_per_tu``、``boundedness``）",
+    )
     taxonomy_labels: list[str] = Field(
         default_factory=list,
         description="分类学标签（ADR 0042）：全体成员实测 primary 标签的去重集合"
