@@ -142,6 +142,6 @@ def requires_native_symbols(*symbols: str):
         reason=(
             "e2m2e._integrators 缺少所需符号："
             + ", ".join(symbols)
-            + "。spice 是默认且唯一支持的 feature；请用 make dev 重建扩展"
+            + "。CSPICE 是扩展的必选依赖（ADR 0076）；请用 make dev 重建扩展"
         ),
     )

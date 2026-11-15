@@ -197,3 +197,13 @@ choices, not oversights):
 - **Libration point solving and initial-value generation**
   (`scipy.optimize.fsolve`/`brentq`): for L1/L2 position solving, Halo orbit
   initial guesses etc. Single calls, low migration value.
+
+## Revision (2026-11-15, ADR 0076)
+
+The spice-feature statements above are superseded, including the 2026-07
+revision's `maturin develop --features spice` and
+`cargo clippy --workspace --features spice` commands and the 2026-08 revision's
+default-feature and pyproject wording: `e2m2e-integrators` and `e2m2e-spice` no
+longer declare a `spice` feature, CSPICE is an unconditional dependency, and
+pyproject `[tool.maturin]` passes only `extension-module`. The decisions that do
+not hinge on feature gating stand.

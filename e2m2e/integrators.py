@@ -253,8 +253,8 @@ del _symbol, _doc, _transform
 def require_rust_extension(*required_symbols: str) -> None:
     """确保 Rust 扩展可用且指定的模块级符号存在；否则抛 ``RustExtensionUnavailableError``。
 
-    在使用 Rust 扩展符号的每个入口调用。扩展未构建、构建不含 spice
-    feature、符号缺失或二进制 ABI 与源码不一致时，抛带 ``make dev`` 指引的
+    在使用 Rust 扩展符号的每个入口调用。扩展未构建、符号缺失或二进制 ABI
+    与源码不一致时，抛带 ``make dev`` 指引的
     :class:`RustExtensionUnavailableError`，不允许静默回退到 Python/scipy。
     ``required_symbols`` 是 ``e2m2e.integrators`` 模块级
     符号名；扩展缺失时符号为 ``None``。

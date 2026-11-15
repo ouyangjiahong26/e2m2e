@@ -56,6 +56,7 @@
 
 
 ### DEP
+- **CSPICE 在两个 Rust crate 中改为必选依赖，删除 77 处条件编译**：`e2m2e-integrators` 与 `e2m2e-spice` 的 `spice` feature 删除，`cspice-rs` 与 `cspice-rs-sys` 改为无条件依赖，两个 crate 内 67 处与 10 处 spice 条件编译连同 `hjb` 的无 spice 报错分支一并删除。构建命令从不传 `--no-default-features` 或 `--features spice`，该组合也无法整体达成：依赖声明未关闭默认 feature，`compiled` 与 `differential_correction` 的引用在关掉门后编不过。文档与 pyproject 早已按必选表述。默认构建的产物、导出符号与 ABI 版本不变。`e2m2e-forces` 的 `spice` 与 `e2m2e-hjb-dynamics` 的 `ephemeris` 保持可选，只删除对已不存在的 `e2m2e-spice/spice` 的引用。pyproject 的 maturin features 收为 `["extension-module"]`，扩展缺失与符号缺失的报错文案改为说明 CSPICE 是必选依赖。(ADR 0076, #917)
 - **Rust 依赖锁定，`Cargo.lock` 入库且构建与测试一律 `--locked`**：`Cargo.lock` 此前被 `.gitignore` 以库项目惯例排除，而工作区 `publish = false`、产物是随 wheel 分发的扩展，该惯例不适用。根 `Cargo.toml` 的依赖写成范围，两个发版作业直接 `maturin build --release`，同一 tag 重跑或跨平台可能解析到不同的 crate 小版本，本地已把 `rayon` 定到 1.12.0。现在锁文件入库，`Makefile` 与 `.gitlab-ci.yml` 的 `cargo test`、`cargo clippy`、`maturin develop`、`maturin build` 都带 `--locked`，锁文件与清单不一致时直接失败。`cspice-rs` 与 `cspice-rs-sys` 从 tag 改为固定提交 `cb743de9f1f82735dc3dae22c929b1e9b9f0efec`（对应 v0.1.1），tag 可被重指而提交不会。`lint` 与 `build-wheel-linux` 的缓存键加入 `Cargo.lock`，Windows 发版作业的 maturin 版本改从 `uv.lock` 读取。新增 `scripts/check_release_version.py` 核对 tag、`pyproject.toml`、`Cargo.toml` 与锁文件中各 workspace 成员的版本，接在 `make check` 与 CI 的 `lint`，tag 管道另由 `release-version` 带 tag 复核，改版本号漏更新锁文件不再拖到发版才失败。(ADR 0072, #900)
 
 ### TEST

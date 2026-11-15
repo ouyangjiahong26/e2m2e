@@ -127,7 +127,7 @@ def _call_rust_or_compat_error(
     漂移型错误被重映射，余者原样上抛，避免掩盖真实 bug（如 dt 参数类型错误）。
 
     与 :meth:`SPICEManager.enable_ephem_cache` 外层的 ``except ImportError``
-    （覆盖扩展未编译/未开 spice feature）互补，共同覆盖扩展存在但过期
+    （覆盖扩展未编译或符号缺失）互补，共同覆盖扩展存在但过期
     这一会以裸 ``TypeError`` 冒泡的情形。属靶向加固，非 ABI 版本戳（见
     ``docs/plans`` 下 #3 计划）。
     """
@@ -304,7 +304,7 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
                 get_spiceypy().boddef(name, naif_id)
             SPICEManager._bodies_registered = True
         # Rust cspice 与 Python spiceypy 是独立 CSPICE 实例（静态链接，
-        # 内核池不共享）。spice feature 启用时双 furnsh，让下沉到 Rust
+        # 内核池不共享）。扩展可用时双 furnsh，让下沉到 Rust
         # 的力（ThirdBody/Indirect/...）也能查到。桥接经共享内核叶
         # spice_ext 直达 Rust 扩展（ADR 0039）。
         from e2m2e.spice_ext import spice_furnsh

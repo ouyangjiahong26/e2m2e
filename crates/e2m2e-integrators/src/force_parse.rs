@@ -1,7 +1,6 @@
 //! Python force 元组解析为 `CompiledForce`（供 compiled/lowthrust/打靶绑定共用）。
 
 use pyo3::prelude::*;
-#[cfg(feature = "spice")]
 use pyo3::types::PyTuple;
 
 /// 解析单个 Python force 元组为 CompiledForce。
@@ -14,7 +13,6 @@ use pyo3::types::PyTuple;
 /// - `("indirect", body, mu)`
 /// - `("srp", area, mass, cr, shadow_bodies_list)`
 /// - `("uniform_accel", [aR, aT, aN], direction_frame)`，direction_frame 固定为 `"RTN"`
-#[cfg(feature = "spice")]
 pub(crate) fn parse_force_tuple(
     item: &Bound<'_, PyAny>,
 ) -> PyResult<e2m2e_forces::forces::compiled::CompiledForce> {

@@ -124,7 +124,6 @@ pub fn pole_tide(et: f64, xp: f64, yp: f64) -> PyResult<Vec<f64>> {
 ///
 /// # 返回
 /// 长度 3 的加速度 `Vec<f64>` ，单位 km/s²。
-#[cfg(feature = "spice")]
 #[pyfunction]
 pub fn third_body_acceleration(
     et: f64,
@@ -153,7 +152,6 @@ pub fn third_body_acceleration(
 /// 第三体间接项加速度：`a = -μ · r_ob / |r_ob|³` 。
 ///
 /// 移植自 Python `IndirectTerm.compute_acceleration` 。
-#[cfg(feature = "spice")]
 #[pyfunction]
 pub fn indirect_term_acceleration(
     et: f64,
@@ -186,7 +184,6 @@ pub fn indirect_term_acceleration(
 /// - `tide_mode` ：0=None, 1=Solid, 2=SolidAndPole（Pole 档暂不支持，回退 Python）
 /// - `k_love_flat` ：Love 数表 5×5 行优先
 /// - `k_plus_flat` ：弹性 Love 数 5 元素或空
-#[cfg(feature = "spice")]
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
 pub fn gravity_field_acceleration(
@@ -263,7 +260,6 @@ pub fn gravity_field_acceleration(
 /// - `area`/`mass`/`cr` ：SRP cannonball 参数（area m²、mass kg、cr 无量纲）
 /// - `shadow_bodies` ：遮挡体名称列表（如 ["EARTH", "MOON"]），空 = 无阴影
 /// - `observer` ：观察者天体（通常 "EARTH"）
-#[cfg(feature = "spice")]
 #[pyfunction]
 pub fn srp_acceleration(
     et: f64,
@@ -313,7 +309,6 @@ pub fn srp_acceleration(
 ///
 /// # 返回
 /// `(密度 kg/m³, 温度 K)`。
-#[cfg(feature = "spice")]
 #[pyfunction]
 pub fn nrlmsise00_density_py(
     epoch_et: f64,

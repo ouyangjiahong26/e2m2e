@@ -13,34 +13,32 @@ name = "e2m2e_integrators"
 crate-type = ["cdylib", "rlib"]
 
 [features]
-# spice 默认开启：STM 传播/多重打靶/受控动力学等 Rust 快速路径均依赖 CSPICE，
-# 普通构建（cargo build / maturin develop）必须含 spice，不再产无 spice 子集。
-# CSPICE 经 scripts/download_cspice.py 从 cspice-v1 release 取预编译包（设 CSPICE_DIR）；
-# 无 CSPICE_DIR 时构建直接报错（不启用 downloadcspice，杜绝走 NAIF 源码下载）。见 Makefile / README。
-default = ["spice"]
+# CSPICE 是必选依赖，STM 传播/多重打靶/受控动力学等 Rust 快速路径都要它，
+# 不提供无 spice 构建组合（ADR 0076）。CSPICE 经 scripts/download_cspice.py
+# 从 cspice-v1 release 取预编译包（设 CSPICE_DIR）。无 CSPICE_DIR 时构建直接
+# 报错（不启用 downloadcspice，杜绝走 NAIF 源码下载）。见 Makefile / README。
 # 仅 cdylib（maturin）构建启用：pyo3 的 extension-module 使产物不链接
 # libpython（宿主解释器提供符号）。cargo test 不启用该 feature，pyo3
 # 自动链接 libpython，测试二进制可独立运行。pyproject [tool.maturin]
 # features 显式传入。
 extension-module = ["pyo3/extension-module"]
-spice = ["dep:cspice-rs", "e2m2e-forces/spice", "e2m2e-spice/spice", "e2m2e-hjb-dynamics/ephemeris"]
 
 [dependencies]
 pyo3 = { workspace = true }
 rayon = { workspace = true }
-e2m2e-forces = { path = "../e2m2e-forces" }
+e2m2e-forces = { path = "../e2m2e-forces", features = ["spice"] }
 # 非力任务设计模块（porkchop/wsb/流形等）自 e2m2e-forces 拆入 e2m2e-dyn
 # （ADR 0058），PyO3 绑定仍在本 crate。
 e2m2e-dyn = { path = "../e2m2e-dyn" }
 e2m2e-levelset = { path = "../e2m2e-levelset" }
-e2m2e-hjb-dynamics = { path = "../e2m2e-hjb-dynamics", default-features = false }
+e2m2e-hjb-dynamics = { path = "../e2m2e-hjb-dynamics", default-features = false, features = ["ephemeris"] }
 # 微分代数原语（dace-rs 薄封装，issue #784）：本 crate 只做 PyO3 绑定，
 # 生命周期与 panic 边界约定在 e2m2e-da。
 e2m2e-da = { path = "../e2m2e-da" }
 ndarray = { workspace = true }
 e2m2e-propagation = { path = "../e2m2e-propagation", features = ["pyo3"] }
 e2m2e-spice = { path = "../e2m2e-spice" }
-cspice-rs = { workspace = true, optional = true }
+cspice-rs = { workspace = true }
 # 进度回调 drainer：FFI 创建 (tx, rx) 对，rx 由独立 OS 线程排空，
 # reacquire GIL 调 Python callable；tx 传给 e2m2e-dyn 的并行内核。
 crossbeam-channel = { workspace = true }

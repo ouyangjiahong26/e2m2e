@@ -101,3 +101,11 @@ degradation for missing spice bindings was removed: without spice (environment
 not set up) the library raises (issue #378) instead of silently falling back to
 slow paths. Corresponding tests' `importorskip` semantics were adjusted
 likewise.
+
+## Revision (2026-11-15, ADR 0076)
+
+The feature-gating mechanism described above is retired: `e2m2e-integrators` and
+`e2m2e-spice` no longer declare a `spice` feature, so `--features spice` is not a
+build option and pyproject passes only `extension-module`. Wheels still ship with
+CSPICE, and the licensing, attribution and enable-spice-for-releases
+conclusions are unchanged.

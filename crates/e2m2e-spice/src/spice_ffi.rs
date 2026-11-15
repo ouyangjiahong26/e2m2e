@@ -1,4 +1,4 @@
-//! cspice-rs-sys FFI 的 safe 包装（仅 `spice` feature 下编译）。
+//! cspice-rs-sys FFI 的 safe 包装。
 //!
 //! 自 ADR 0051/#685 Phase A 起，星历几何查询（spkezr）走纯 Rust 后端
 //! （`native_spk`），不跨 FFI；自 ADR 0056/#685 Phase B 起，
@@ -502,7 +502,6 @@ pub fn mat3_t_mul_vec(m: &[[f64; 3]; 3], v: &[f64; 3]) -> [f64; 3] {
 /// 被测走 native 池）；CSPICE erract 须为 RETURN/NULL（见
 /// `init_error_handling`，`register_bodies` 触发）。
 #[doc(hidden)]
-#[cfg(feature = "spice")]
 pub mod ffi_oracle {
     use super::{c_chars_to_string, check_spice_error, to_cstring, SpiceFfiError};
     use cspice_rs_sys::{et2utc_c, ktotal_c, pxform_c, sxform_c, ConstSpiceChar, SpiceInt};

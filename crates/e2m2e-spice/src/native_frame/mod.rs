@@ -19,7 +19,7 @@
 //! - **内置帧**：`J2000`（根）、`ECLIPJ2000`（常值偏移，`chgirf` 口径）、
 //!   `ITRF93`（→ class 2 / class_id 3000）。
 //!
-//! 模块与子模块均挂 `cfg(feature = "spice")`（依赖 `spice_ffi::name_to_id`）。
+//! 依赖 `spice_ffi::name_to_id`，随 crate 无条件编译。
 
 pub mod bpc2;
 pub mod euler;

@@ -4,21 +4,15 @@
 //!
 //! 仓库全貌与一条任务链的走读见 README 的仓库怎么读一节。
 
-#[cfg(feature = "spice")]
 pub mod ephem_cache;
-#[cfg(feature = "spice")]
 pub mod native_frame;
 pub mod native_spk;
-#[cfg(feature = "spice")]
 pub mod native_time;
-#[cfg(feature = "spice")]
 pub mod spice_ffi;
-#[cfg(feature = "spice")]
 pub mod spk_accel;
 
 /// 文本内核分派到对应池（ADR 0056）。无法识别的文本返回 `Ok(false)`
 /// （native 侧跳过，CSPICE 侧照常校验）；解析/装载错误上抛。
-#[cfg(feature = "spice")]
 fn furnish_text_kernel(path: &std::path::Path, content: &str) -> Result<bool, String> {
     match native_frame::text::classify(path, content) {
         Some(native_frame::text::TextKind::Fk) => {
@@ -48,7 +42,6 @@ fn furnish_text_kernel(path: &std::path::Path, content: &str) -> Result<bool, St
 /// 行的 `KPL/FK` / `KPL/PCK` / `KPL/LSK` 前缀分派文本池；无法识别的文本
 /// native 侧跳过（CSPICE 侧照常 furnsh 校验）。任一真实错误上抛，不静默
 /// 丢内核。
-#[cfg(feature = "spice")]
 pub fn furnish_kernel(path: &str) -> Result<(), String> {
     let p = std::path::Path::new(path);
     // 内容分类只读 8 字节魔数：`DAF/` → 二进制（native 注册表）；
@@ -103,10 +96,10 @@ pub fn furnish_kernel(path: &str) -> Result<(), String> {
 /// 产品积分走 ``ephem_cache`` 内存表、不碰 cspice，不受此锁约束；本锁仅让
 /// 调 cspice 的单测（spk_accel / spice_ffi 的 sanity test）在 cargo test
 /// 默认多线程下串行执行，避免撞 cspice 全局状态。
-#[cfg(all(test, feature = "spice"))]
+#[cfg(test)]
 pub(crate) static SPICE_TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
-#[cfg(all(test, feature = "spice"))]
+#[cfg(test)]
 pub(crate) fn lock_spice_for_test() -> std::sync::MutexGuard<'static, ()> {
     SPICE_TEST_LOCK.lock().unwrap()
 }

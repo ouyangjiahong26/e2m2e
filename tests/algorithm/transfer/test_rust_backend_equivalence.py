@@ -23,7 +23,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 
-# 扩展未构建时（doc build / 无 spice 构建合法）整模块跳过。
+# 扩展未构建时（doc build）整模块跳过。
 pytest.importorskip("e2m2e._integrators")
 
 from e2m2e.algorithm.dynamics import CR3BPDynamics, CR3BPSystem
