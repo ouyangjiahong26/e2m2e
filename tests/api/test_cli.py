@@ -54,7 +54,11 @@ def test_top_help_lists_tools_and_deployments(capsys):
 def _option_help_block(out: str, option: str) -> str:
     """取某个选项的帮助块，跨过 argparse 按列宽折出的续行。"""
     lines = out.splitlines()
-    start = next(i for i, line in enumerate(lines) if line.startswith(f"  {option} "))
+    start = next(
+        (i for i, line in enumerate(lines) if line.startswith(f"  {option} ")),
+        None,
+    )
+    assert start is not None, f"帮助输出里没有选项 {option}"
     block = [lines[start]]
     for line in lines[start + 1 :]:
         if line.startswith("  --"):
