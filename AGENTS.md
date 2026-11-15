@@ -71,6 +71,7 @@ flowchart LR
 | `tests/` | 按 data、numerical、algorithm、api、tools、mbse、`_meta` 镜像分层 |
 | `scripts/` | 构建资源下载、架构检查、基线生成、benchmark 和手工诊断 |
 | `tools/assets/` | README 品牌资产的矢量母版与位图生成工具链，需要 Node 与 npm，用法见该目录 README |
+| `docs/` | 文档站源。`docs/guide/` 指南层六页按任务组织，`docs/reference/` 参考层四个入口页，模块页由 sphinx-autoapi 从源码 docstring 生成并注入模型字段描述，`make docs` 构建到 `docs/_build/html/` |
 | `docs/adr/` | 不可静默覆盖的架构决策记录；`GLOSSARY.md` 是唯一领域术语表 |
 | `kernels/` | 运行期 SPICE 内核；大型 `.bsp` 由 Git LFS 或 `download_kernels.py` 管理 |
 | `datasets/catalog_baseline/` | 回归夹具和 data-baseline 分发包资产源，不随 wheel 分发，须显式导入 |
