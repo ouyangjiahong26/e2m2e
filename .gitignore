@@ -121,3 +121,11 @@ fort.*
 *.pdb
 
 # 注：.python-version 故意被跟踪（uv 与 CI 用它钉住 Python 3.13）
+
+# 在线文档站（VuePress）构建产物与生成页
+/public/
+docs/.vuepress/.cache/
+docs/.vuepress/.temp/
+docs/.vuepress/dist/
+docs/reference/api/
+docs/glossary.md

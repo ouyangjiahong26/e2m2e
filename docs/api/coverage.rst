@@ -1,265 +1,138 @@
 文档覆盖面与收录范围
 ====================
 
-本页是文档站的覆盖审计：说明自动 API 参考收录什么，再逐个列出
-``tool_inventory(Facade())`` 的工具与 ``e2m2e.algorithm`` 下的公开包，标明
-各项属于对外文档、内部能力还是既有页面覆盖，以及对应页面在哪。
+本页是文档站的覆盖审计，读者是维护者。站点源码在 ``docs/``，构建配置在
+``docs/.vuepress/``，参考层生成脚本是 ``scripts/gen_docs.py``。文中路径相对
+仓库根。
 
-本页留在仓库、不作为站点页面（ADR 0073 决策 1），读者是维护者。文中路径
-相对仓库根，下文表格里 ``docs/`` 下的路径都在站上，``examples/`` 下的是仓库
-脚本。
-
-收录范围
+站点结构
 --------
 
-自动 API 参考由 sphinx-autoapi 静态解析源码生成，收录 ``e2m2e`` 下除下列
-路径以外的模块，含接口层、数值门面、契约模块、日志工具与算法层。algorithm
-层入站是 ADR 0073 决策 4 的结果：``autoapi_options`` 关闭 imported-members
-后，包级重导出不再与定义模块各注册一份，重复对象描述与歧义交叉引用也随之
-消除。
+手写页面在 ``docs/guide/``，按任务组织：
+
+- 安装、快速开始、概念与约定。
+- 轨道设计、星历传播、轨道保持、转移设计。
+- 轨道库、空间分区、坐标转换。
+- 调用方式、研究级能力、排错。
+
+首页是 ``docs/index.md``，参考入口是 ``docs/reference/index.md``。术语表由
+``GLOSSARY.md`` 在构建前生成到 ``docs/glossary.md``，仓库根的术语表是唯一
+来源。
+
+参考层收录范围
+--------------
+
+``scripts/gen_docs.py`` 用 AST 静态解析 ``e2m2e/``，每个模块生成一个
+Markdown 页面，写入 ``docs/reference/api/``。页面渲染真实签名、类与函数
+docstring，以及 Pydantic 字段的名称、类型、缺省值与
+``Field(description=...)`` 文本。构建机不导入项目本体。
 
 以下路径不收录：
 
-- ``e2m2e/data/*`` 与 ``e2m2e/data/kernels/*``。前者是常数、内核、帧与轨道
-  库的数据层，后者是无 ``__init__.py`` 的隐式命名空间子包，autoapi 的模块名
-  推导在其下截断出错。
-- ``e2m2e/mbse/*``。独立的系统工程模型子系统，不在调用链上。它的受管产物提交在
+- ``e2m2e/data/*`` 与 ``e2m2e/data/kernels/*``：常数、内核、帧与轨道库的
+  数据层，参考层不面向调用方。
+- ``e2m2e/mbse/*``：独立的系统工程模型子系统，不在调用链上。受管产物在
   ``docs/reference/mbse/generated``，由 ``make mbse`` 生成，不作为站点页面。
-- ``e2m2e/_rust_abi.py``。由 ``build.rs`` 按 ``abi-version.txt`` 生成并入库的
-  常量模块，随 wheel 分发。
+- ``e2m2e/_rust_abi.py``：由 ``build.rs`` 生成的常量模块。
 
-模型字段的单位、取值与缺省值由 ``docs/_ext/e2m2e_docs.py`` 在构建期静态
-解析 ``e2m2e/api/models`` 的 AST 后注入生成页，构建机不导入模型。字段描述
-同时是参考层、CLI ``--help`` 与 MCP schema 的来源，非空由
-``tests/_meta/test_request_field_descriptions.py`` 守护。
+字段描述同时是参考层、CLI ``--help`` 与 MCP schema 的来源，非空由
+``tests/_meta/test_request_field_descriptions.py`` 守护，静态可解析由
+``tests/_meta/test_gen_docs.py`` 守护。
 
-手写页面中经 ``exclude_patterns`` 移出站点的有 ``docs/release.rst``、
-``docs/contrib.rst`` 与本页，目录有 ``docs/adr/``、``docs/agents/`` 与
-``docs/plans/``。文件都留在仓库，只是不生成页面。
+不进站点的维护者文档是 ``docs/release.rst``、``docs/contrib.rst``、本页，
+目录有 ``docs/adr/``、``docs/agents/`` 与 ``docs/plans/``。它们在
+``docs/.vuepress/config.ts`` 的 ``pagePatterns`` 里排除。
 
 构建门禁
 --------
 
-master 推送的 ``pages`` 作业构建后部署到 Jihulab Pages。合并请求里同样执行
-一次零告警构建（``sphinx -W --keep-going``），页面破损在合并前暴露，本地
-等价命令是 ``make docs``。docutils 告警按路径收口：``e2m2e_docs`` 扩展只
-丢弃 ``docs/autoapi/`` 下生成页的告警，手写页面的缺陷照常报告。
+master 推送的 ``pages`` 作业构建后部署到 Jihulab Pages，再由 ``deploy-docs``
+同步到内部站点。合并请求里 ``docs-check`` 执行同一套命令，页面破损在合并前
+暴露。本地等价命令是 ``make docs``。
 
-两项相关决策记在这里。其一，对外承诺的算法能力限定为不变环面、邻域相对
-运动与编队设计、轨道分类三块，其余算法包按既有页面覆盖或内部能力处理，
-归类见下表。其二，文档构建进入合并请求门禁，代价是每个合并请求多一次文档
-依赖安装与构建。
+构建分三步：``scripts/gen_docs.py`` 生成参考层与术语表，``npm ci`` 按
+``docs/package-lock.json`` 安装依赖，``npm run build`` 输出到 ``public/``。
+文档构建不安装项目本体、Rust 或 SPICE。
 
 工具面覆盖
 ----------
 
 工具名与参数模型以 ``tool_inventory(Facade())`` 为准，共 22 个，分属
-``Facade``、``Catalog``、``Spatiography`` 三个暴露类。
+``Facade``、``Catalog`` 与 ``Spatiography``。
 
 .. list-table:: 工具面文档覆盖
    :header-rows: 1
-   :widths: 24 12 64
+   :widths: 34 16 50
 
    * - 工具
      - 暴露类
-     - 文档去处
+     - 指南页
    * - ``design_orbit``
      - ``Facade``
-     - ``docs/guide/orbit-workflow.rst``，``docs/reference/facade.rst``，
-       ``examples/main_design.py``
-   * - ``orbit_propagation``
-     - ``Facade``
-     - ``docs/guide/orbit-workflow.rst``，``docs/reference/facade.rst``，
-       ``examples/main_propagate.py``
+     - ``docs/guide/orbit-design.md``
    * - ``control_orbit``
      - ``Facade``
-     - ``docs/guide/orbit-workflow.rst``，``docs/reference/facade.rst``，
-       ``examples/main_control.py``
+     - ``docs/guide/station-keeping.md``
    * - ``transfer_design``
      - ``Facade``
-     - ``docs/guide/transfer-design.rst``，``docs/reference/facade.rst``，
-       ``examples/main_transfer.py``
+     - ``docs/guide/transfer.md``
    * - ``mission_architecture_search``
      - ``Facade``
-     - ``docs/guide/transfer-design.rst``，``docs/reference/facade.rst``
+     - ``docs/guide/transfer.md``
    * - ``low_thrust_preliminary``
      - ``Facade``
-     - ``docs/guide/transfer-design.rst``，``docs/reference/facade.rst``
+     - ``docs/guide/transfer.md``
+   * - ``orbit_propagation``
+     - ``Facade``
+     - ``docs/guide/propagation.md``
    * - ``spacetime_transform``
      - ``Facade``
-     - ``docs/guide/catalog-and-spatiography.rst``，``docs/reference/facade.rst``
+     - ``docs/guide/coordinates.md``
    * - ``valid_ranges``
      - ``Facade``
-     - ``docs/guide/orbit-workflow.rst`` 的振幅包络与收敛域节、
-       ``docs/guide/catalog-and-spatiography.rst`` 的族包络说明，
-       ``docs/reference/facade.rst``
+     - ``docs/guide/concepts.md``
    * - ``orbit_family_generation``
      - ``Catalog``
-     - ``docs/guide/catalog-and-spatiography.rst``，``docs/reference/catalog.rst``
+     - ``docs/guide/orbit-design.md``、``docs/guide/catalog.md``
    * - ``catalog_query``
      - ``Catalog``
-     - ``docs/guide/catalog-and-spatiography.rst``，``docs/reference/catalog.rst``
+     - ``docs/guide/catalog.md``
    * - ``catalog_get``
      - ``Catalog``
-     - ``docs/guide/catalog-and-spatiography.rst``，``docs/reference/catalog.rst``
-   * - ``catalog_tag``
-     - ``Catalog``
-     - ``docs/guide/catalog-and-spatiography.rst``，``docs/reference/catalog.rst``
-   * - ``catalog_export``
-     - ``Catalog``
-     - ``docs/guide/catalog-and-spatiography.rst``，``docs/reference/catalog.rst``
+     - ``docs/guide/catalog.md``
    * - ``catalog_delete``
      - ``Catalog``
-     - ``docs/guide/catalog-and-spatiography.rst``，``docs/reference/catalog.rst``
-   * - ``catalog_sweep``
+     - ``docs/guide/catalog.md``
+   * - ``catalog_tag``
      - ``Catalog``
-     - ``docs/guide/catalog-and-spatiography.rst``，``docs/reference/catalog.rst``
+     - ``docs/guide/catalog.md``
+   * - ``catalog_export``
+     - ``Catalog``
+     - ``docs/guide/catalog.md``
    * - ``catalog_terminology``
      - ``Catalog``
-     - ``docs/guide/catalog-and-spatiography.rst``，``docs/reference/catalog.rst``
+     - ``docs/guide/catalog.md``
+   * - ``catalog_sweep``
+     - ``Catalog``
+     - ``docs/guide/catalog.md``
    * - ``spatiography_scales``
      - ``Spatiography``
-     - ``docs/guide/catalog-and-spatiography.rst``，
-       ``docs/reference/spatiography.rst``
+     - ``docs/guide/spatiography.md``
    * - ``spatiography_classify``
      - ``Spatiography``
-     - ``docs/guide/catalog-and-spatiography.rst``，
-       ``docs/reference/spatiography.rst``
+     - ``docs/guide/spatiography.md``
    * - ``spatiography_interval_classify``
      - ``Spatiography``
-     - ``docs/guide/catalog-and-spatiography.rst``，
-       ``docs/reference/spatiography.rst``
+     - ``docs/guide/spatiography.md``
    * - ``spatiography_boundaries``
      - ``Spatiography``
-     - ``docs/guide/catalog-and-spatiography.rst``，
-       ``docs/reference/spatiography.rst``
+     - ``docs/guide/spatiography.md``
    * - ``spatiography_resonance_atlas``
      - ``Spatiography``
-     - ``docs/guide/catalog-and-spatiography.rst``，
-       ``docs/reference/spatiography.rst``
+     - ``docs/guide/spatiography.md``
    * - ``spatiography_dynamical_map``
      - ``Spatiography``
-     - ``docs/guide/catalog-and-spatiography.rst``，
-       ``docs/reference/spatiography.rst``
+     - ``docs/guide/spatiography.md``
 
-算法层覆盖
-----------
-
-列出 ``e2m2e.algorithm`` 下带公开 ``__all__`` 的包，以及有公开定义的独立
-模块。符号数取 ``__all__`` 的条目数，没有 ``__all__`` 的模块取公开定义数，
-随版本变化，只用来说明规模。
-
-归类回答的是文档承诺，不是导入可见性。标为内部能力的包仍可 import，只是
-不承诺接口稳定，也不为它写使用文档。既有页面覆盖指该能力在指南层页面或
-示例脚本里有调用方文档，不要求页面出现包名。
-
-.. list-table:: 算法层文档覆盖
-   :header-rows: 1
-   :widths: 28 12 16 44
-
-   * - 包或模块
-     - 符号数
-     - 归类
-     - 去处
-   * - ``torus``
-     - 18
-     - 对外文档
-     - ``docs/reference/algorithm.rst`` 与 ``docs/guide/research-capabilities.rst``，
-       示例 ``examples/main_torus.py``、``examples/main_torus_3d.py``、
-       ``examples/main_formation.py``
-   * - ``proximity``
-     - 36
-     - 对外文档
-     - ``docs/reference/algorithm.rst`` 与 ``docs/guide/research-capabilities.rst``，
-       示例 ``examples/main_formation.py``
-   * - ``orbit_taxonomy``
-     - 11
-     - 对外文档
-     - ``docs/reference/algorithm.rst`` 与 ``docs/guide/research-capabilities.rst``，
-       示例 ``examples/main_taxonomy.py``
-   * - ``normal_form``
-     - 2
-     - 内部能力
-     - 术语表“标准形”，不写使用文档
-   * - ``normal_form.coord_trans``
-     - 15
-     - 内部能力
-     - 术语表“标准形”，不写使用文档
-   * - ``levelset``
-     - 2
-     - 内部能力
-     - 术语表“水平集值函数”，不写使用文档
-   * - ``manifold``
-     - 6
-     - 内部能力
-     - 术语表“不变流形”，不写使用文档
-   * - ``stability``
-     - 13
-     - 内部能力
-     - 术语表“稳定性指数”，不写使用文档
-   * - ``coordinate``
-     - 34
-     - 既有页面覆盖
-     - ``docs/guide/catalog-and-spatiography.rst`` 的坐标转换节
-   * - ``design``
-     - 6
-     - 既有页面覆盖
-     - ``docs/guide/orbit-workflow.rst``，示例 ``examples/main_design.py``
-   * - ``dynamics``
-     - 13
-     - 既有页面覆盖
-     - ``docs/guide/research-capabilities.rst``，示例 ``examples/main_torus.py``、
-       ``examples/main_formation.py`` 以 ``CR3BPDynamics`` 参数形式使用
-   * - ``family``
-     - 54
-     - 既有页面覆盖
-     - ``docs/guide/catalog-and-spatiography.rst``，示例 ``examples/main_design.py``
-   * - ``family.orbits``
-     - 30
-     - 既有页面覆盖
-     - ``docs/guide/orbit-workflow.rst``
-   * - ``family.strategies``
-     - 13
-     - 内部能力
-     - 族行走策略，由族生成入口内部使用
-   * - ``forces``
-     - 23
-     - 既有页面覆盖
-     - ``docs/guide/orbit-workflow.rst`` 的 ``force_config`` 说明
-   * - ``solver``
-     - 8
-     - 内部能力
-     - 打靶与微分修正内核，由设计入口内部使用
-   * - ``spatiography``
-     - 89
-     - 既有页面覆盖
-     - ``docs/guide/catalog-and-spatiography.rst``
-   * - ``station_keeping``
-     - 24
-     - 既有页面覆盖
-     - ``docs/guide/orbit-workflow.rst``，示例 ``examples/main_control.py``
-   * - ``transfer``
-     - 129
-     - 既有页面覆盖
-     - ``docs/guide/transfer-design.rst``，示例 ``examples/main_transfer.py``
-   * - ``transfer.multisegment``
-     - 13
-     - 内部能力
-     - 多段装配内核，经 ``transfer`` 层公共名转出，对外入口是 ``transfer_design``
-   * - ``propagation``
-     - 3
-     - 既有页面覆盖
-     - ``docs/guide/orbit-workflow.rst``
-   * - ``elements``
-     - 2
-     - 内部能力
-     - 设计侧的椭圆冻结轨道与分类学类别分支共用，由 ``design`` 与
-       ``orbit_taxonomy`` 内部使用
-   * - ``catalog_sweep``
-     - 3
-     - 既有页面覆盖
-     - ``docs/guide/catalog-and-spatiography.rst``
-   * - ``results``
-     - 8 个公开定义
-     - 内部能力
-     - 结果容器类型，随各入口的返回对象说明
+算法层三块对外能力在 ``docs/guide/research.md``，签名与内部结构在生成页
+``docs/reference/api/e2m2e/algorithm/`` 下。

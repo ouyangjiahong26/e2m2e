@@ -1,0 +1,28 @@
+# 指南
+
+指南按任务组织。第一次用从安装开始，已经装好就直接跳到所在阶段。
+
+## 第一次用
+
+1. [安装与内核](/guide/install.html)：装 wheel、下 SPICE 内核、配环境变量，装完有三步自检。
+2. [五分钟跑通第一条轨道](/guide/quickstart.html)：设计一条地月 L2 Halo，读懂状态三元组。
+3. [概念与约定](/guide/concepts.html)：单位口径、状态码、统一信封与请求值域。
+
+## 做具体任务
+
+| 任务 | 页面 |
+| --- | --- |
+| 设计 Halo、NRHO、DRO、李萨如或生成一整族 | [轨道设计](/guide/orbit-design.html) |
+| 用指定力模型外推一条状态 | [星历传播](/guide/propagation.html) |
+| 做站保蒙特卡洛与 Δv 统计 | [轨道保持](/guide/station-keeping.html) |
+| 设计脉冲、借力、低能或低推力转移 | [转移设计](/guide/transfer.html) |
+| 把产物入库、查询、标注、导出 | [轨道库](/guide/catalog.html) |
+| 判断状态落在哪个地月区域 | [空间分区](/guide/spatiography.html) |
+| 在惯性系、会合系与 EPPR 之间转状态 | [坐标转换](/guide/coordinates.html) |
+
+## 集成与深入
+
+- [调用方式](/guide/interfaces.html)：Python、CLI、MCP 与 sidecar 的选择与长任务取消。
+- [研究级能力](/guide/research.html)：不变环面、邻域编队与轨道分类。
+- [排错](/guide/troubleshooting.html)：错误码、常见失败与报 issue 要带的信息。
+- [参考层](/reference/)：签名、字段、单位与取值。

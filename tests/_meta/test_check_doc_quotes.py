@@ -106,7 +106,7 @@ def test_scan_surface_matches_policy():
         "NOTICE",
         ".out-of-scope/stability-bifurcation-analysis.md",
         "docs/adr/0048-ephemeris-datum-gm-pairing.md",
-        "docs/guide/catalog-and-spatiography.rst",
+        "docs/guide/catalog.md",
         "e2m2e/data/kernels/manager.py",
         "tests/data/kernels/test_spice_manager.py",
         "scripts/check_deleted_dir_refs.py",

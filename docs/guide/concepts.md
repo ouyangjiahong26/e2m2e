@@ -1,0 +1,114 @@
+# 概念与约定
+
+读这一页能判读任何工具的返回。只需要记住四件事：状态三元组、单位口径、统一信封、请求值域。
+
+## 状态三元组
+
+每个任务响应都带 `status`、`cause` 与 `message`。成功与失败都走同一组字段，不要用有没有抛异常来判断结果。
+
+进程内返回的是枚举成员，示例打印 `.name` 得到大写的成员名。CLI 与 MCP 信封里序列化为小写取值，例如 `converged` 与 `none`。
+
+`status` 取值：
+
+| 状态 | 含义 |
+| --- | --- |
+| `CONVERGED` | 收敛成功 |
+| `ITERATING` | 迭代中，只出现在中间态 |
+| `DIVERGED` | 发散 |
+| `STAGNATED` | 迭代停滞 |
+| `MAX_ITERATIONS` | 达到迭代上限 |
+| `INFEASIBLE` | 问题不可行，如无交点或约束违反 |
+| `COLLISION` | 撞击天体 |
+| `FAILED` | 其他失败，如积分失败、雅可比奇异 |
+
+`cause` 取值：
+
+| 原因 | 含义 |
+| --- | --- |
+| `NONE` | 无失败，成功路径 |
+| `INTEGRATION_FAILED` | 积分失败 |
+| `SINGULAR_JACOBIAN` | 雅可比奇异 |
+| `INVALID_PERIOD` | 周期不合法 |
+| `MAX_ITERATIONS_REACHED` | 迭代上限 |
+| `STAGNATION_DETECTED` | 检测到停滞 |
+| `DIVERGENCE_DETECTED` | 检测到发散 |
+| `NO_INTERSECTION` | 无交点 |
+| `CONSTRAINT_VIOLATION` | 约束违反 |
+| `BODY_COLLISION` | 撞击天体 |
+| `LEVEL1_CORRECTION_FAILED` | 一级修正失败 |
+| `BACKEND_FAILURE` | 数值后端失败 |
+| `INVALID_INPUT` | 输入不合法 |
+| `UNKNOWN` | 未归类失败 |
+
+`status` 与 `cause` 由库内固定对照表约束，一个原因只对应一个状态，例如 `NONE` 只对应 `CONVERGED`。`message` 给人读，不参与程序判断。
+
+::: tip 判读顺序
+先看 `status` 是否 `CONVERGED`。不是的话按 `status` 与 `cause` 分工处理：`status` 为 `INFEASIBLE` 时换任务条件，`cause` 为 `MAX_ITERATIONS_REACHED` 时调参数，`cause` 为 `BACKEND_FAILURE` 时检查库与内核。
+:::
+
+## 单位口径
+
+| 场景 | 长度 | 时间 | 状态顺序 |
+| --- | --- | --- | --- |
+| CR3BP 会合系 | 无量纲，1 DU 为地月距离 384400 km | 无量纲，1 TU 约 4.342 天 | `[x, y, z, vx, vy, vz]` |
+| 星历态 | km | km/s | 同上 |
+| 请求里带 `_km`、`_km_s` 后缀的字段 | 按后缀 | 按后缀 | 同上 |
+
+会合系以地月质心为原点，随两天体连心线旋转。L1 到 L5 五个平动点在其中静止。
+
+::: warning 两套无量纲不要混用
+设计响应的 `states` 按固定单位 384400 km 与 1.0245 km/s 无量纲化。坐标转换的 `j2000_to_synodic` 输出也无量纲，但长度单位是当刻地月距离，速度单位随历元变化。构造转移目标星历时用设计响应的 `states`。
+:::
+
+## 统一信封
+
+MCP、CLI 与 sidecar 的每次调用都返回：
+
+```json
+{
+  "status": "ok",
+  "data": {},
+  "error": null,
+  "meta": {}
+}
+```
+
+成功时 `status` 为 `"ok"`，`data` 是响应模型。失败时 `status` 为 `"error"`，`error` 带 `code`、`message` 与 `details`。
+
+信封层错误码：
+
+| 错误码 | 含义 |
+| --- | --- |
+| `INVALID_PARAMS` | 请求字段没过校验 |
+| `TOOL_NOT_FOUND` | 工具名不在清单里 |
+| `E2M2E_ERROR` | 领域异常 |
+| `WORKER_CRASHED` | 长任务子进程异常退出 |
+| `INTERNAL_ERROR` | 未预期的内部错误 |
+
+工具级错误码由 `OrbitError` 携带，常见的有 `CATALOG_NOT_CONFIGURED`、`RECORD_NOT_FOUND`、`PROPAGATION_FAILED`、`CONTROL_FAILED`、`TRANSFER_FAILED`、`DESIGN_FAILED`、`TRANSFORM_FAILED`。
+
+进程内调用不套信封，直接拿 Pydantic 响应对象。失败时抛 `OrbitError`，带错误码、`message` 与诊断字段。
+
+## 请求值域
+
+每个请求模型声明自己的条件值域。构造请求前先查一次，比看文档抄区间可靠：
+
+```python
+from e2m2e.api import Facade
+
+ranges = Facade().valid_ranges()
+print(ranges.design_orbit["l4"]["amplitude_in"])
+print(ranges.family_generation_ranges["lissajous_L4"]["amplitude_in_km"])
+```
+
+区间带字段单位。包版本即值域版本，升级后重新取一次。
+
+## 失败处理
+
+- 确定性失败抛异常。进程内经 `Facade` 调用拿到 `OrbitError`。直接调算法层抛 `E2M2EError` 层次。
+- 字段越界在边界处被拒绝，报 `INVALID_PARAMS`，不进入计算。
+- 搜索与迭代问题不可行时不抛异常，返回 `INFEASIBLE` 等状态。
+- Rust 扩展缺失或 ABI 不符时抛 `RustExtensionUnavailableError`，不会静默退回 Python 数值实现。
+- 内核缺失时，需要星历的调用在构造或计算处报错，纯 CR3BP 调用不受影响。
+
+下一步：[轨道设计](/guide/orbit-design.html)。

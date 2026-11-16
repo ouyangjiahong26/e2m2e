@@ -388,22 +388,21 @@ publish-internal:
       --repository-url "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/pypi"
       dist/*.whl
 
-# 在线文档（issue #651）：只装文档工具链，不安装 e2m2e 本体，构建机不需要
-# Rust 与 CSPICE。工具链版本只在 pyproject.toml 的 [dependency-groups].docs
-# 声明，这里按 uv.lock 安装（issue #901）。-W 维持零告警门禁。master 上由 pages
-# 构建并发布 Jihulab Pages
-# https://e2m2e-629edf.pages.jihulab.net，deploy-docs 再把同一份产物部署到内部
-# 文档站 e2m2e.cislunarspace.cn（issue #887），合并请求上由 docs-check 守同一道
-# 门禁（issue #886）。
+# 在线文档（ADR 0077）：VuePress 2 构建，参考层由 scripts/gen_docs.py 静态
+# 生成，不安装 e2m2e 本体，构建机不需要 Rust 与 CSPICE。npm ci 按
+# docs/package-lock.json 安装并拒绝锁文件漂移。master 上由 pages 构建并发布
+# Jihulab Pages https://e2m2e-629edf.pages.jihulab.net，deploy-docs 再把同一份
+# 产物部署到内部文档站 e2m2e.cislunarspace.cn（issue #887），合并请求上由
+# docs-check 守同一道门禁（issue #886）。
 .docs-build: &docs-build
   tags: [local]
-  image: python:3.13-bookworm
+  image: node:22-bookworm
   # 与测试无关，立即启动，不排在 test stage 之后。
   needs: []
   script:
-    - python3 -m pip install --quiet --disable-pip-version-check uv
-    - uv sync --only-group docs --no-install-project --locked
-    - .venv/bin/python -m sphinx -W --keep-going -b html docs public
+    - apt-get update -qq && apt-get install -y -qq python3 > /dev/null
+    - python3 scripts/gen_docs.py
+    - cd docs && npm ci --no-audit --no-fund && npm run build
 
 docs-check:
   <<: *docs-build
