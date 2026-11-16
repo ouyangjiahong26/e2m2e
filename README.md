@@ -148,13 +148,13 @@ uv pip install "e2m2e[mcp]"
 
 ## 文档
 
-在线文档分指南层与参考层：<https://e2m2e.cislunarspace.cn>，经 `login.cislunarspace.cn` 统一登录访问，master 每次构建后自动部署。指南层按任务组织，参考层由 autoapi 从源码 docstring 生成。本地构建：
+在线文档按任务组织：<https://e2m2e.cislunarspace.cn>，经 `login.cislunarspace.cn` 统一登录访问，master 每次构建后自动部署。指南从安装、第一条轨道到设计、传播、保持、转移、轨道库、分区、坐标与排错逐页展开，参考层由 `scripts/gen_docs.py` 从源码 docstring 与字段描述生成。本地构建：
 
 ```bash
 make docs
 ```
 
-`make docs` 按 `pyproject.toml` 的 `docs` 组从 `uv.lock` 安装文档工具链。产物在 `docs/_build/html/`。文档构建不需要安装项目本体、Rust 或 SPICE。
+`make docs` 用 `docs/package-lock.json` 固定的 Node 依赖构建，产物在 `public/`。文档构建不需要安装项目本体、Rust 或 SPICE。
 
 设计决策记录见 [docs/adr/](docs/adr/)，ADR 0043 起以中文书写，更早条目为英文历史存档。接口字段的权威描述在请求与响应模型的字段描述中，CLI `--help` 与 MCP schema 与之同源。
 

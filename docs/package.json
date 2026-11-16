@@ -1,0 +1,21 @@
+{
+  "name": "e2m2e-docs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "e2m2e 在线文档站",
+  "type": "module",
+  "scripts": {
+    "dev": "vuepress dev .",
+    "build": "vuepress build . --dest ../public"
+  },
+  "dependencies": {
+    "@vuepress/bundler-vite": "2.0.0-rc.9",
+    "katex": "^0.16.10",
+    "sass": "^1.77.8",
+    "sass-loader": "^14.2.1",
+    "vue": "^3.4.23",
+    "vuepress": "2.0.0-rc.9",
+    "vuepress-plugin-search-pro": "2.0.0-rc.37",
+    "vuepress-theme-hope": "2.0.0-rc.37"
+  }
+}

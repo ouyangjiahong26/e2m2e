@@ -7,7 +7,7 @@
 | 文件 | 用途 |
 |---|---|
 | `banner.svg` | README 横幅母版（1536×400），右侧三行文字右对齐到 x=1432 |
-| `logo.png` | 标志副本，取自本仓库 `docs/_static/logo.png`，作为横幅里的标志来源 |
+| `logo.png` | 标志副本，取自本仓库 `docs/.vuepress/public/logo.png`，作为横幅里的标志来源 |
 | `build-assets.mjs` | 由母版光栅化 `assets/banner.png` |
 | `package.json` | 光栅化依赖 `@resvg/resvg-js` |
 

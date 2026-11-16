@@ -71,7 +71,7 @@ flowchart LR
 | `tests/` | 按 data、numerical、algorithm、api、tools、mbse、`_meta` 镜像分层 |
 | `scripts/` | 构建资源下载、架构检查、基线生成、benchmark 和手工诊断 |
 | `tools/assets/` | README 品牌资产的矢量母版与位图生成工具链，需要 Node 与 npm，用法见该目录 README |
-| `docs/` | 文档站源。`docs/guide/` 指南层六页按任务组织，`docs/reference/` 参考层四个入口页，模块页由 sphinx-autoapi 从源码 docstring 生成并注入模型字段描述，`make docs` 构建到 `docs/_build/html/` |
+| `docs/` | 文档站源（VuePress 2 + vuepress-theme-hope）。`docs/guide/` 按任务组织，`docs/reference/` 的模块页由 `scripts/gen_docs.py` 从源码 docstring 与字段描述生成，`docs/package-lock.json` 固定 Node 依赖，`make docs` 构建到 `public/`。`docs/` 下的 `adr/`、`agents/`、`plans/`、`release.rst`、`contrib.rst` 与 `api/coverage.rst` 是维护者文档，不入站 |
 | `docs/adr/` | 不可静默覆盖的架构决策记录；`GLOSSARY.md` 是唯一领域术语表 |
 | `kernels/` | 运行期 SPICE 内核；大型 `.bsp` 由 Git LFS 或 `download_kernels.py` 管理 |
 | `datasets/catalog_baseline/` | 回归夹具和 data-baseline 分发包资产源，不随 wheel 分发，须显式导入 |
@@ -91,7 +91,7 @@ make test-python    # pytest，默认 -n auto --dist loadscope
 make test-rust      # cargo test --workspace，串行运行
 make check          # fmt、clippy、ruff、层级/旧路径/引号/产物漂移检查、tests/_meta 架构门禁、mypy
 make fmt            # Rust/Python 就地格式化
-make docs           # Sphinx 零告警构建到 docs/_build/html
+make docs           # 生成参考层并构建 VuePress 站点到 public/
 make dist           # 构建当前平台 wheel 到 dist/（内部发行产物，不发 sdist）
 make publish        # 上传 dist/ 的 wheel 到项目级 PyPI 包仓库（需 JIHULAB_TOKEN）
 make catalog-baseline
@@ -104,8 +104,8 @@ make clean-tests
 - 禁止裸跑 `uv sync`；它会触发 editable Rust 扩展构建并与 `make dev` 重复。`uv run` 一律带 `--no-sync`，例如 `uv run --no-sync python -m pytest ...`。
 - 定向验证示例：`uv run --no-sync python -m pytest tests/api/test_cli.py::TestWorker::test_cancel`、`uv run --no-sync python -m pytest tests/algorithm -m "not spice"`、`cargo test -p e2m2e-forces srp_jacobian -- --test-threads=1`。
 - 基线生成和回填脚本的 docstring 要求直接使用 `.venv/bin/python`，不要用会触发项目重建的 `uv run`：`.venv/bin/python scripts/generate_catalog_baseline.py`。
-- 文档工具链只在 `pyproject.toml` 的 `[dependency-groups].docs` 声明。`make docs` 按 `uv.lock` 安装后构建（`uv sync --only-group docs --no-install-project --inexact`），CI 的 `.docs-build` 用 `uv sync --only-group docs --no-install-project --locked`，锁文件过期时直接失败。文档构建不需要安装项目本体、Rust 或 SPICE。
-- `make check` 是本地静态总门禁。Jihulab CI 分四块：`lint` 与 `typecheck` 在 Linux 容器内做静态检查，其中 `lint` 还跑 `tests/_meta` 架构门禁（不构建 Rust 扩展、不读内核），`rust-test-windows` 在组内 Windows runner 上用常驻的工具链与产物目录装配环境，执行与 `make test-rust` 的 Windows 分支相同的命令并串行跑 `cargo test --workspace --locked -- --test-threads=1`，`docs-check` 在合并请求上做文档零告警构建（`sphinx -W --keep-going`，与 master 的 `pages` 共用 `.docs-build` 模板）。`rust-test-windows` 按 `.gitlab-ci.yml` 中 `.rust-inputs` 锚点裁剪，只在该锚点覆盖的输入变化时运行，tag 管道无条件运行。合并请求侧都不跑 Python 全量测试。修改 Makefile 或 CI 命令时同步检查两边。
+- 文档站用 VuePress 2 与 vuepress-theme-hope（ADR 0077），Node 依赖由 `docs/package-lock.json` 固定，`make docs` 先运行 `scripts/gen_docs.py` 生成参考层，再执行 `npm install` 与 `npm run build`，产物在 `public/`。CI 的 `.docs-build` 用 `node:22-bookworm`，`npm ci` 拒绝锁文件漂移，并用系统 Python 运行生成脚本。文档构建不需要安装项目本体、Rust 或 SPICE。
+- `make check` 是本地静态总门禁。Jihulab CI 分四块：`lint` 与 `typecheck` 在 Linux 容器内做静态检查，其中 `lint` 还跑 `tests/_meta` 架构门禁（不构建 Rust 扩展、不读内核），`rust-test-windows` 在组内 Windows runner 上用常驻的工具链与产物目录装配环境，执行与 `make test-rust` 的 Windows 分支相同的命令并串行跑 `cargo test --workspace --locked -- --test-threads=1`，`docs-check` 在合并请求上做文档构建（`python3 scripts/gen_docs.py` 加 `npm ci` 与 `npm run build`，与 master 的 `pages` 共用 `.docs-build` 模板）。`rust-test-windows` 按 `.gitlab-ci.yml` 中 `.rust-inputs` 锚点裁剪，只在该锚点覆盖的输入变化时运行，tag 管道无条件运行。合并请求侧都不跑 Python 全量测试。修改 Makefile 或 CI 命令时同步检查两边。
 - Rust 依赖由入库的 `Cargo.lock` 固定（ADR 0072）。会解析依赖的 cargo 与 maturin 命令一律带 `--locked`，锁文件与清单不一致时直接失败。改 workspace 版本后用 `cargo update --workspace` 同步锁文件。`scripts/check_release_version.py` 在 `make check` 与 CI 的 lint 作业核对 `pyproject.toml`、`Cargo.toml` 与 `Cargo.lock` 三处版本，tag 管道再由 `release-version` 带上 tag 复核。
 - 发版走 `tag vX.Y.Z` 流水线：`release-version` 校验 tag、`pyproject.toml`、`Cargo.toml` 与 `Cargo.lock` 四处版本一致，`rust-test-linux` 在 Linux 上跑 `cargo test --workspace --locked`（与 Windows 侧同一串行口径），两个构建作业出 linux 与 windows x86_64 wheel，`verify-wheel-linux` 在干净虚拟环境里安装 Linux wheel 并校验版本、ABI、工具面与一次不依赖内核的调用，`publish-internal` 随后用 `CI_JOB_TOKEN` 上传到项目级 PyPI 包仓库。不向公开 PyPI 发布，不发 sdist（ADR 0065，流程见 `docs/release.rst`）。
 
@@ -140,12 +140,12 @@ make clean-tests
 ## Runtime/Tooling Preferences
 
 - 运行时最低 Python `>=3.10`，开发环境由 `.python-version` 固定为 3.13；Rust 由 `rust-toolchain.toml` 固定为 1.98.0，并要求 rustfmt/clippy。包管理使用 uv，锁文件为 `uv.lock`；Python↔Rust 构建使用 maturin。
-- 普通开发不需要 Node、Bun 或 Docker，只有重新生成 README 品牌位图时才用 `tools/assets/` 下的 Node 与 npm 工具链。容器化构建 wheel 属发布实现细节，不改变本地 `make dev` 流程。
+- 普通开发不需要 Node、Bun 或 Docker。文档站构建与 README 品牌位图生成两处例外，分别用 `docs/` 下的 VuePress 工具链与 `tools/assets/` 下的 Node 与 npm 工具链。容器化构建 wheel 属发布实现细节，不改变本地 `make dev` 流程。
 - 发行是内部行为：wheel 只进项目级 PyPI 包仓库，不向公开 PyPI 发布，也不对外提供 sdist。仓库按内部专有许可授权，不是开源项目；依赖仍从公开 PyPI 获取，资产项目继续公开（ADR 0065）。
 - 普通构建的 CSPICE 与 SPICE 内核来自公开资产项目 `cislunarspace/e2m2e-assets` 的 Jihulab 包仓库（`cspice/v1` 与 `kernels/v1`，匿名可下载），不要启用 `cspice-rs-sys` 的官网下载路径。`make` 自动准备 `CSPICE_DIR`，bindgen 需要 `LIBCLANG_PATH`。支持的平台和资产规则以 `scripts/download_cspice.py` 为准。
 - Rust 扩展缺失、ABI 版本不一致或符号缺失时应明确报错并提示 `make dev`，不得静默降级。`crates/e2m2e-integrators/abi-version.txt`、入库的 `e2m2e/_rust_abi.py`（由 `build.rs` 按该文件生成并提交，随 wheel 分发）与 Rust `_py_abi_version()` 必须相等，不是大于等于。
 - 运行时常用配置为 `SPICE_KERNEL_DIR`、`E2M2E_CATALOG_DIR`、`E2M2E_CATALOG_ENABLED`；并行度和测试线程环境变量应遵循 Makefile、Rust 入口及 `tests/conftest.py` 的现有命名，不自行引入同义开关。
-- 可选依赖按功能安装：`[mcp]` 提供 MCP/anyio，`[normal-form]` 提供 SymPy。文档工具链由 `[dependency-groups].docs` 提供，不随 wheel 安装。新增依赖前先复用标准库或现有依赖，并同步 `pyproject.toml` 与 `uv.lock`；Rust 依赖统一放 workspace。
+- 可选依赖按功能安装：`[mcp]` 提供 MCP/anyio，`[normal-form]` 提供 SymPy。文档站的 Node 依赖不进 wheel，也不进 `pyproject.toml`。新增依赖前先复用标准库或现有依赖，并同步 `pyproject.toml` 与 `uv.lock`；Rust 依赖统一放 workspace。
 
 ## Testing & QA
 

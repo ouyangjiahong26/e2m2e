@@ -4,7 +4,7 @@
   <!--
     README 横幅母版（1536×400）。右侧三行文字统一右对齐到 x=1432，
     与左侧标志的左边距 104 对称。改文案或配色后重跑 tools/assets/build-assets.mjs。
-    标志取自本仓库 docs/_static/logo.png，本目录同名文件即其副本。
+    标志取自本仓库 docs/.vuepress/public/logo.png，本目录同名文件即其副本。
   -->
   <rect width="1536" height="400" fill="#ffffff"/>
 

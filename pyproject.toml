@@ -134,16 +134,6 @@ dev = [
     "mypy",
     "maturin>=1.8",
 ]
-# 在线文档（Sphinx）站构建工具：仅构建文档时装，运行时不需要。CI 用
-# `uv sync --only-group docs --no-install-project --locked` 从 uv.lock 安装，
-# 本地 make docs 用同一命令加 --inexact 保留已有依赖，不安装项目本体。
-# sphinx 钉 <9：autoapi 生成页的 rst 渲染口径以 8.x 验证通过，避免大版本漂移。
-docs = [
-    "sphinx>=8,<9",
-    "myst-parser>=4",
-    "sphinx-autoapi>=3.6",
-    "shibuya",
-]
 [tool.uv]
 # 默认包索引：清华 TUNA 镜像；uv.lock 按此源解析锁定，变更此配置需同步重
 # 新生成 uv.lock。

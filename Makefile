@@ -142,11 +142,13 @@ fmt:  ## 就地格式化（Rust + Python）
 	$(UV) ruff format .
 	$(UV) ruff check --fix .
 
-# 在线文档站（issue #651）：工具链只在 pyproject.toml 的 [dependency-groups].docs
-# 声明，按 uv.lock 安装（issue #901）。--inexact 保留 make dev 已装好的依赖。
-docs:  ## 构建在线文档站（Sphinx，零告警；产物 docs/_build/html）
-	uv sync --only-group docs --no-install-project --inexact
-	$(UV) python -m sphinx -W --keep-going -b html docs docs/_build/html
+# 在线文档站（ADR 0077）：VuePress 2 + vuepress-theme-hope。参考层由
+# scripts/gen_docs.py 从源码 docstring 与字段描述静态生成，构建机不导入项目
+# 本体，也不需要 Rust 与 SPICE。Node 版本由 docs/package-lock.json 锁定。
+docs:  ## 构建在线文档站（VuePress；产物 public/）
+	$(PYTHON) scripts/gen_docs.py
+	cd docs && npm install --no-audit --no-fund
+	cd docs && npm run build
 
 # ---------- 内部发行（ADR 0065） ----------
 

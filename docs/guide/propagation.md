@@ -1,0 +1,106 @@
+# 星历传播
+
+`orbit_propagation` 用独立力模型外推一条状态，返回等间隔星历。设计响应的 `ephemeris` 是设计链路内的标称星历，本页的工具用于独立复核、延长弧段与自定义力模型。
+
+## 最小调用
+
+```python
+from e2m2e.api import Facade
+
+result = Facade().orbit_propagation(
+    initial_state=[7000.0, 0.0, 0.0, 0.0, 7.5, 0.0],
+    epoch="2027-08-02T00:00:00",
+    duration=6.0 * 3600.0,
+    output_step=60.0,
+)
+print(result.status.name, result.cause.name, result.n_points)
+print(result.final_state)
+```
+
+- `initial_state`：GCRS 惯性系状态，km 与 km/s，长度 6。
+- `epoch`：UTC，ISO 字符串或 `[年,月,日,时,分,秒]`。
+- `duration`：预报时长，秒，恒为正。方向由 `direction` 给。
+- `output_step`：输出间隔，秒。缺省 3600。
+
+缺省力模型是地球点质量引力加月球与太阳第三体引力，形状为：
+
+```python
+{
+    "version": 1,
+    "forces": [
+        {"name": "gravity_earth", "type": "PointMassGravity",
+         "enabled": True, "params": {"body": "EARTH", "mu": 398600.435507}},
+        {"name": "gravity_moon", "type": "ThirdBodyGravity",
+         "enabled": True, "params": {"body": "MOON"}},
+        {"name": "gravity_sun", "type": "ThirdBodyGravity",
+         "enabled": True, "params": {"body": "SUN"}},
+    ],
+}
+```
+
+## 从设计结果接着传播
+
+设计响应的 `force_config` 与 `initial_state` 可以直接复用，几何与力模型都和设计时一致：
+
+```python
+nominal = Facade().design_orbit(
+    orbit_type="halo",
+    collinear_point=2,
+    amplitude=30000.0,
+    epoch=(2024, 1, 1, 0, 0, 0.0),
+    duration=7.0 * 86400.0,
+)
+
+extended = Facade().orbit_propagation(
+    initial_state=nominal.initial_state,
+    epoch="2024-01-01T00:00:00",
+    duration=14.0 * 86400.0,
+    force_config=nominal.force_config,   # 同一套力模型
+    output_step=600.0,
+)
+```
+
+要加球谐、光压或大气，在 `forces` 里追加或修改条目。配置 schema 是 `{"version": 1, "forces": [...]}`，每条为 `{name, type, enabled, params}`。可用类型见[参考层的力模型](/reference/api/e2m2e/algorithm/forces/index.html)。
+
+## 反向传播
+
+`direction="backward"` 时从 `epoch` 向过去传播，`duration` 仍是正的时长幅值，轨迹终止于 `epoch - duration`。星历表按积分次序排列，时刻递减。
+
+```python
+past = Facade().orbit_propagation(
+    initial_state=nominal.initial_state,
+    epoch="2024-01-01T00:00:00",
+    duration=3.0 * 86400.0,
+    direction="backward",
+)
+```
+
+## 输出判读
+
+| 字段 | 含义 |
+| --- | --- |
+| `n_points` | 输出点个数 |
+| `time_sec` | 相对起始时刻的秒数 |
+| `times_jd_tdb` | 每点的 JD_TDB |
+| `position_km` | (n, 3) 位置，km |
+| `velocity_km_s` | (n, 3) 速度，km/s |
+| `final_state` | 末态 `[x, y, z, vx, vy, vz]` |
+| `direction` | 实际传播方向回显 |
+| `output_step` | 输出间隔回显 |
+
+画图、插值与下游交接都用 `time_sec` 配 `position_km`。要会合系轨迹就先用[坐标转换](/guide/coordinates.html)把星历转过去。
+
+## 精度与采样
+
+- 缺省积分容差是研究级的，适合动力学基准与短弧高精度复核。
+- 长弧预报的误差来源是力模型与初始状态，不是采样间隔。先确认 `force_config` 与任务一致。
+- `output_step` 只影响输出点数。要做频率分析，采样间隔要满足目标频段，不是越小越好。
+
+## 失败处理
+
+- `initial_state` 形状不对、`duration` 非正、`direction` 非法：请求校验或算法层直接报错。
+- 传播过程中步长塌缩等确定性失败：`Facade` 边界抛 `OrbitError`，错误码 `PROPAGATION_FAILED`，`details` 带传播诊断字段与异常类型名。
+- 内核缺失：报错列出缺失文件与查找目录。纯 CR3BP 的族生成不读内核。
+- 扩展缺失：`RustExtensionUnavailableError`，执行 `make dev`。
+
+下一步：[轨道保持](/guide/station-keeping.html)。
