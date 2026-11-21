@@ -1,6 +1,6 @@
 # Lambert 内核迁移 pykep-core 基准（issue #715 / ADR 0052）
 
-porkchop 纯 Lambert+ΔV 热路径（`porkchop_grid_states_py`，串行
+porkchop 纯 Lambert+Delta V 热路径（`porkchop_grid_states_py`，串行
 `parallel=False`）在自维护 FAT 移植内核与 pykep-core 0.1.4 适配层下的耗时
 对照。构造与复现方式见 `scripts/benchmark_lambert_porkchop.py` docstring；
 网格 2400×30 = 72 000 格/次，重复取中位。结论先行：**revs=1 回归超 2× 门限

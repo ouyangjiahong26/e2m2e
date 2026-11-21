@@ -158,9 +158,9 @@ def _quantiles(values: list[float]) -> tuple[float, float, float]:
 def _rot_angle_arcsec(r_rust: np.ndarray, r_py: np.ndarray) -> float:
     """两个 3x3 旋转矩阵的相对旋转角(角秒)。
 
-    用四元数向量的 ``atan2(‖vec‖, cosθ)`` 而非 ``arccos((trace-1)/2)``:
+    用四元数向量的 ``atan2(||vec||, costheta)`` 而非 ``arccos((trace-1)/2)``:
     后者在零附近导数发散——当两矩阵逐位相等时 ``trace`` 因浮点舍入落到
-    ``1 - ε``,``arccos`` 会给出 ~3e-3 角秒的数值噪声地板,高于 1e-3 阈值,
+    ``1 - epsilon``,``arccos`` 会给出 ~3e-3 角秒的数值噪声地板,高于 1e-3 阈值,
     导致假异常。``atan2`` 形式对逐位相等的矩阵精确给出 0。
     """
     d = r_rust @ r_py.T
@@ -269,7 +269,7 @@ def check_ephemeris(
 ) -> tuple[list[dict], list[dict], dict]:
     """被测 Rust ``spice_spkezr`` vs 对照 spiceypy ``spkezr``,全目标对 x NONE/LT。
 
-    注:``SPICEManager.get_body_state`` 无缓存时 ≡ spiceypy 直连同调用,恒等
+    注:``SPICEManager.get_body_state`` 无缓存时 equiv spiceypy 直连同调用,恒等
     不对拍;manager 面由节 C 的挂缓存路径覆盖。
     """
     sp = get_spiceypy()
@@ -631,7 +631,7 @@ def check_time(manager: SPICEManager) -> tuple[list[dict], list[dict], dict]:
         d_ok = abs(_jd_from_utc_fields(y, mo, d, h, mi, s) - jd_ref) <= 1e-7
         rows.append({"utc": utc, "et_ref": et_ref, "a": a_ok, "b": b_ok, "c": c_ok, "d": d_ok})
         for name, ok, detail in (
-            ("utc_to_et", a_ok, f"ΔET={et_got - et_ref:+.3e}s"),
+            ("utc_to_et", a_ok, f"Delta ET={et_got - et_ref:+.3e}s"),
             ("et2utc_roundtrip", b_ok, f"back={back}"),
             ("rust_batch_et2utc", c_ok, "六分量不一致"),
             ("jd_selfconsistent", d_ok, f"ref={jd_ref}"),

@@ -1,13 +1,13 @@
-"""基准：porkchop 纯 Lambert+ΔV 热路径（``porkchop_grid_states_py``）耗时。
+"""基准：porkchop 纯 Lambert+Delta V 热路径（``porkchop_grid_states_py``）耗时。
 
 为 issue #715（Lambert 内核迁移 pykep-core，ADR 0052）提供量化依据：迁移前以
 FAT 移植内核、迁移后以 pykep-core 适配层各跑一次，比对 revs=0 与 revs=1 两档
 中位 wall-time，回归超过 2× 则按 issue 终止条件 #1 否决迁移。
 
 网格为确定性合成状态（解析圆轨道采样，无 SPICE、无 CR3BP 传播——终端状态由
-本脚本直接构造，``porkchop_grid_states_py`` 只做 Lambert + ΔV）：
+本脚本直接构造，``porkchop_grid_states_py`` 只做 Lambert + Delta V）：
 
-- 地心二体（``mu_central = 398600.4418`` km³/s²）。
+- 地心二体（``mu_central = 398600.4418`` km^3/s^2）。
 - 出发：r_dep = 7000 km 圆轨道等角采样 2400 点（状态 = 位置 + 圆速度）。
 - 到达：r_arr = 30000 km 圆轨道，角度由 ``t_dep[i] + tof[j]`` 反推。注意
   ``porkchop_grid_states_py`` 的到达状态与 (i, j) 一一绑定（``n*m*6`` 行优先），
@@ -15,7 +15,7 @@ FAT 移植内核、迁移后以 pykep-core 适配层各跑一次，比对 revs=0
 - tof：5–25 h 线性 30 档（revs=1 在高档位大量可行，覆盖多圈双分支路径）。
 
 规模：2400×30 = 72 000 格/次；``long_way=False``、``parallel=False``（串行
-消除调度噪声）；重复 ≥5 次取中位 wall-time。
+消除调度噪声）；重复 >= 5 次取中位 wall-time。
 
 运行（勿用 ``uv run``，直接虚拟环境解释器，Windows 为
 ``.venv\\Scripts\\python.exe``，Linux 为 ``.venv/bin/python``）::
@@ -42,7 +42,7 @@ import numpy as np
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REPORT_PATH = REPO_ROOT / "docs" / "plans" / "lambert-pykep-core-benchmark.md"
 
-MU_EARTH = 398600.4418  # km³/s²
+MU_EARTH = 398600.4418  # km^3/s^2
 R_DEP = 7000.0  # km
 R_ARR = 30000.0  # km
 N_DEP = 2400
@@ -129,7 +129,7 @@ def write_report(stage: str, medians: dict[int, float], reps: int) -> None:
     header = (
         "# Lambert 内核迁移 pykep-core 基准（issue #715 / ADR 0052）",
         "",
-        "porkchop 纯 Lambert+ΔV 热路径（`porkchop_grid_states_py`，串行）",
+        "porkchop 纯 Lambert+Delta V 热路径（`porkchop_grid_states_py`，串行）",
         "在 FAT 移植内核与 pykep-core 适配层下的耗时对照。",
         "构造与复现方式见 `scripts/benchmark_lambert_porkchop.py` docstring。",
         "",

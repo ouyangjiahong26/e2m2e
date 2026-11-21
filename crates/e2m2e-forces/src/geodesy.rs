@@ -5,7 +5,7 @@
 //! "geodetic latitude / longitude / altitude" 输入。
 //!
 //! 纬度/高度用 Bowring (1985) 闭式解：单次求值在近地空间（0–1000 km）内往返
-//! 残差 ≤ 1e-7 deg（纬度）与 ≤ 1e-4 km（高度），远小于大气密度标高。
+//! 残差 <= 1e-7 deg（纬度）与 <= 1e-4 km（高度），远小于大气密度标高。
 
 use e2m2e_propagation::constants::{DATUM_WGS84_EARTH_FLATTENING, DATUM_WGS84_EARTH_RADIUS_KM};
 
@@ -18,19 +18,19 @@ pub const WGS84_F: f64 = DATUM_WGS84_EARTH_FLATTENING;
 /// WGS84 椭球短半轴（km）。
 const WGS84_B_KM: f64 = WGS84_A_KM * (1.0 - WGS84_F);
 
-/// WGS84 第一偏心率平方 `e² = f(2−f)`。
+/// WGS84 第一偏心率平方 `e^2 = f(2-f)`。
 const WGS84_E2: f64 = WGS84_F * (2.0 - WGS84_F);
 
-/// WGS84 第二偏心率平方 `e'² = e²/(1−e²)`。
+/// WGS84 第二偏心率平方 `e'^2 = e^2/(1-e^2)`。
 const WGS84_EP2: f64 = WGS84_E2 / (1.0 - WGS84_E2);
 
 /// ECEF（ITRF）位置 → 大地坐标 `(lat_deg, lon_deg, alt_km)`。
 ///
-/// - `lon_deg = atan2(y, x)`，东经为正，范围 `(−180, 180]`。
+/// - `lon_deg = atan2(y, x)`，东经为正，范围 `(-180, 180]`。
 /// - `lat_deg` 为大地纬度（WGS84 椭球法线），`alt_km` 为椭球面以上大地高度，
 ///   均用 Bowring 闭式求解。
 /// - 退化输入：`x = y = 0`（极轴）时返回 `lat = ±90`，原点（`|z| = 0`）返回
-///   `lat = 0`；`alt` 按到椭球面的最短距离取 `|z| − b`。
+///   `lat = 0`；`alt` 按到椭球面的最短距离取 `|z| - b`。
 pub fn ecef_to_geodetic(r_ecef_km: &[f64; 3]) -> (f64, f64, f64) {
     let (x, y, z) = (r_ecef_km[0], r_ecef_km[1], r_ecef_km[2]);
     let lon_deg = y.atan2(x).to_degrees();
@@ -48,15 +48,15 @@ pub fn ecef_to_geodetic(r_ecef_km: &[f64; 3]) -> (f64, f64, f64) {
         return (lat_deg, lon_deg, z.abs() - WGS84_B_KM);
     }
 
-    // Bowring 辅助角 θ = atan2(z·a, p·b) 与单步闭式解。Bowring 展开的截断残差
-    // 在近地空间（0–1000 km）内 ≤ 1e-7 deg（纬度）与 ≤ 1e-4 km（高度），
+    // Bowring 辅助角 theta = atan2(z·a, p·b) 与单步闭式解。Bowring 展开的截断残差
+    // 在近地空间（0–1000 km）内 <= 1e-7 deg（纬度）与 <= 1e-4 km（高度），
     // 远小于大气密度标高（数十 km），对阻力流场无可见影响。
     let th = (z * WGS84_A_KM).atan2(p * WGS84_B_KM);
     let (sin_th, cos_th) = th.sin_cos();
     let lat = (z + WGS84_EP2 * WGS84_B_KM * sin_th.powi(3))
         .atan2(p - WGS84_E2 * WGS84_A_KM * cos_th.powi(3));
 
-    // 卯酉圈曲率半径 N，高度沿椭球法线：p/cos(lat) − N（cos(lat)=0 已在上面处理）。
+    // 卯酉圈曲率半径 N，高度沿椭球法线：p/cos(lat) - N（cos(lat)=0 已在上面处理）。
     let sin_lat = lat.sin();
     let n = WGS84_A_KM / (1.0 - WGS84_E2 * sin_lat * sin_lat).sqrt();
     let alt_km = p / lat.cos() - n;
@@ -90,7 +90,7 @@ mod tests {
         assert!(alt.abs() < 1e-9, "alt={alt}");
     }
 
-    /// 北极点：lat=90, alt=0；南极点：lat=−90。
+    /// 北极点：lat=90, alt=0；南极点：lat=-90。
     #[test]
     fn poles() {
         let (lat, _, alt) = ecef_to_geodetic(&[0.0, 0.0, WGS84_B_KM]);
@@ -102,7 +102,7 @@ mod tests {
         assert!(alt_s.abs() < 1e-9, "alt={alt_s}");
     }
 
-    /// 原点退化：lat=0，alt = −b（到椭球面最短距离）。
+    /// 原点退化：lat=0，alt = -b（到椭球面最短距离）。
     #[test]
     fn origin_is_degenerate() {
         let (lat, _, alt) = ecef_to_geodetic(&[0.0, 0.0, 0.0]);

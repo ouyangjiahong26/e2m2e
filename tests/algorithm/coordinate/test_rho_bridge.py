@@ -255,7 +255,7 @@ class TestTimeConversion:
         assert_allclose(et, et_expected)
 
     def test_tu_to_et_step_matches_tu_seconds(self, system, context):
-        """Δt_nd=1 的 ET 差应接近 context.TU（TU 秒 = 一归一化时间单位）。"""
+        """Delta t_nd=1 的 ET 差应接近 context.TU（TU 秒 = 一归一化时间单位）。"""
         from e2m2e.algorithm.coordinate.rho_bridge import tu_to_et
 
         dt_et = tu_to_et(1.0, context, system) - tu_to_et(0.0, context, system)

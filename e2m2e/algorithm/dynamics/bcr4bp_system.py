@@ -27,17 +27,17 @@ class BCR4BPSystem(CR3BPSystem):
 
     地月会合旋转系 + 太阳质点摄动。太阳在会合系中作共面圆周运动：
 
-        r_s(t) = a_s · (cos θ(t), sin θ(t), 0),   θ(t) = θ0 + ω_s · t
+        r_s(t) = a_s · (cos theta(t), sin theta(t), 0),   theta(t) = theta0 + omega_s · t
 
-    其中 ω_s = n_s - 1 < 0：n_s 是太阳公转的无量纲角速度（惯性系），
+    其中 omega_s = n_s - 1 < 0：n_s 是太阳公转的无量纲角速度（惯性系），
     减去会合系自身角速度 1 后即太阳在会合系中的（逆行）角速度。
-    系统是时间周期的，周期 ``T = 2π/|ω_s|``，约一个会合月。
+    系统是时间周期的，周期 ``T = 2 pi/|omega_s|``，约一个会合月。
 
     Attributes:
         sun_mass: 太阳无量纲质量 m_s = GM_sun / (GM_earth + GM_moon)
         sun_distance: 太阳圆周轨道半径 a_s（无量纲，日地平均距离 / DU）
-        sun_angular_rate: 太阳在会合系中的角速度 ω_s（无量纲，负值表示逆行）
-        sun_phase0: t = 0 时刻的太阳相位角 θ0（弧度）
+        sun_angular_rate: 太阳在会合系中的角速度 omega_s（无量纲，负值表示逆行）
+        sun_phase0: t = 0 时刻的太阳相位角 theta0（弧度）
 
     其余属性（mu、特征尺度、平动点等）继承自 ``CR3BPSystem``。
     注意：BCR4BP 无 Jacobi 积分，``compute_libration_points`` 给出的是
@@ -64,7 +64,7 @@ class BCR4BPSystem(CR3BPSystem):
         """初始化 BCR4BP 系统
 
         Args:
-            mu: 质量参数 μ = m2/(m1+m2)。地月系默认使用 DE421 基准
+            mu: 质量参数 mu = m2/(m1+m2)。地月系默认使用 DE421 基准
                 ``Datum.DE421.mu``，废弃 1965 旧值 0.0121506683。
             primary: 主天体名称
             secondary: 次天体名称
@@ -72,7 +72,7 @@ class BCR4BPSystem(CR3BPSystem):
                 （GM_sun / GM_EMB，DE440）
             sun_distance: 太阳圆周轨道半径（无量纲）；None 时取
                 日地平均距离 / 地月距离
-            sun_angular_rate: 太阳会合系角速度 ω_s；None 时按地月系默认值
+            sun_angular_rate: 太阳会合系角速度 omega_s；None 时按地月系默认值
                 （需在 ``set_characteristic_scales`` 之后由
                 ``earth_moon`` 类方法设置，直接构造时请显式给出）
             sun_phase0: t = 0 时刻的太阳相位角（弧度）
@@ -117,7 +117,7 @@ class BCR4BPSystem(CR3BPSystem):
 
         特征尺度与 ``CR3BPSystem._with_default_scales`` 的地月分支一致
         （DU = 384405 km，周期 27.32 天），太阳参数取 DE440 / 日地平均
-        距离推导的无量纲值。地月 μ 默认使用 DE421 基准。
+        距离推导的无量纲值。地月 mu 默认使用 DE421 基准。
 
         Args:
             mu: 地月质量参数，默认 ``Datum.DE421.mu``。
@@ -135,7 +135,7 @@ class BCR4BPSystem(CR3BPSystem):
 
     @property
     def sun_angular_rate(self) -> float:
-        """太阳在会合系中的角速度 ω_s（无量纲，负值表示逆行）"""
+        """太阳在会合系中的角速度 omega_s（无量纲，负值表示逆行）"""
         if self._sun_angular_rate is None:
             raise ValueError(
                 "sun_angular_rate 未设置：请在构造时显式传入，"
@@ -153,9 +153,9 @@ class BCR4BPSystem(CR3BPSystem):
         若构造时未显式给出 ``sun_angular_rate``，则按太阳公转周期
         （儒略年，``CR3BPSystem.YEAR``）推导：
 
-            n_s = 2π·t* / P_year = P_em / P_year,   ω_s = n_s - 1
+            n_s = 2 pi·t* / P_year = P_em / P_year,   omega_s = n_s - 1
 
-        其中 t* = period/(2π) 为特征时间，P_em 为地月轨道周期。
+        其中 t* = period/(2 pi) 为特征时间，P_em 为地月轨道周期。
         显式传入的 ``sun_angular_rate`` 不受本方法影响。
         """
         super().set_characteristic_scales(distance=distance, period=period)
@@ -167,7 +167,7 @@ class BCR4BPSystem(CR3BPSystem):
 
         双圆近似：太阳在会合系中作共面圆周运动，
 
-            r_s(t) = a_s · (cos θ, sin θ, 0),   θ = θ0 + ω_s·t
+            r_s(t) = a_s · (cos theta, sin theta, 0),   theta = theta0 + omega_s·t
 
         Args:
             t: 无量纲时间（以地月会合系特征时间计）

@@ -11,7 +11,7 @@ from e2m2e.algorithm.forces.atmosphere import ExponentialAtmosphere
 pytestmark = pytest.mark.force
 
 
-# USSA76 指数模型基准密度（kg/m³），用于验证误差 < 20%。
+# USSA76 指数模型基准密度（kg/m^3），用于验证误差 < 20%。
 # 这些是 US Standard Atmosphere 1976 分段指数拟合的标准断点值。
 USS76_REFERENCE_DENSITY = {
     0: 1.225e0,
@@ -33,7 +33,7 @@ def test_density_returns_positive_float():
 
 
 def test_density_at_sea_level_matches_uss76():
-    """海平面密度 ≈ 1.225 kg/m³（USSA76 标准值）。"""
+    """海平面密度 approx 1.225 kg/m^3（USSA76 标准值）。"""
     atm = ExponentialAtmosphere()
     rho = atm.density(0.0)
     np.testing.assert_allclose(rho, 1.225, rtol=1e-6)

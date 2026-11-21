@@ -41,7 +41,7 @@ fn triangular_modes(context: Context, point: u8) -> Result<Modes, String> {
     }
     let omega_short = (0.5 * (1.0 + discriminant.sqrt())).sqrt();
     let omega_long = (0.5 * (1.0 - discriminant.sqrt())).sqrt();
-    // 平面线性化耦合项 3√3/4(2μ−1) 在 L4 与 L5 反号（镜面对称）。
+    // 平面线性化耦合项 3 sqrt(3)/4(2 mu-1) 在 L4 与 L5 反号（镜面对称）。
     let coupling =
         if point == 4 { 1.0 } else { -1.0 } * 3.0 * 3.0_f64.sqrt() / 4.0 * (1.0 - 2.0 * context.mu);
     let ratio = |omega: f64| {

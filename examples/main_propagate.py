@@ -51,7 +51,7 @@ def main() -> None:
     from e2m2e.algorithm.family import earth_moon_system
     from e2m2e.api.models import DesignOrbitRequest
 
-    # 1. 设计一条短弧 Halo 作为预报起点（duration=0.02 年 ≈ 7.3 天）
+    # 1. 设计一条短弧 Halo 作为预报起点（duration=0.02 年 approx 7.3 天）
     print("\n1. 设计 L2 Halo 短弧（提供初始状态与力模型）")
     # 摄动开关：太阳第三体引力 + 地月非球形（10 阶）+ 炮弹模型光压
     perturbation = {

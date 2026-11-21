@@ -64,7 +64,7 @@ projection nor closing.
    data (value function magnitude/iso-surface structure vs CR3BP solutions).
    Experiments get their own issue — not elaborated here.
 3. **Time-varying synodic frame construction**: the frame derives from lunar
-   instantaneous ephemeris (rotation + pulsation); `ω(t)`, `ω̇(t)`, pulsation all
+   instantaneous ephemeris (rotation + pulsation); `omega(t)`, `omega_dot(t)`, pulsation all
    derive from cached lunar position/velocity — no second ephemeris query path.
    Solver t ↔ SPICE et epoch mapping, cache coverage of the whole solve window
    (out-of-range hard failure per ADR 0020 semantics), backward-in-time reversal
@@ -117,7 +117,7 @@ projection nor closing.
    fixed-scale frames, destabilizing grid axes' physical meaning; pulsating
    coordinates pin primaries at fixed nondimensional positions — standard for
    elliptical restricted three-body and full-ephemeris models, costing explicit
-   time-varying terms ω̇/pulsation corrections which is exactly this issue's wanted
+   time-varying terms omega_dot/pulsation corrections which is exactly this issue's wanted
    non-autonomy, not extra burden.
 4. **Decision 4's config injection**: `CompiledForce::acceleration` signatures carry
    no cache parameter; query-path injection means touching whole call chains +

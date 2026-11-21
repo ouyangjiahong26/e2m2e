@@ -14,7 +14,7 @@ from .dynamic_axes import DynamicAxes
 
 # 退化态阈值（ADR 0020 决策 5：机器精度正则化保留）。三个阈值均为机器精度
 # 量级，仅防除零 NaN 与产出无意义方向；低于阈值抛 ValueError，实测量与阈值
-# 写入异常信息（阈值可观测）。状态单位由调用方定（星历传播为 km/km·s⁻¹，
+# 写入异常信息（阈值可观测）。状态单位由调用方定（星历传播为 km/km·s^-1，
 # CR3BP 为无量纲），故阈值取绝对机器量级而非物理量纲值。
 VELOCITY_NORM_MIN = 1e-12
 ANGULAR_MOMENTUM_NORM_MIN = 1e-12
@@ -27,7 +27,7 @@ def reference_body_position(
 ) -> npt.NDArray[np.floating]:
     """返回参考体在 CR3BP 会合系中的位置。
 
-    会合系里主天体固定在 (-μ, 0, 0)，次天体固定在 (1-μ, 0, 0)，双质心
+    会合系里主天体固定在 (-mu, 0, 0)，次天体固定在 (1-mu, 0, 0)，双质心
     在原点。参考体位置只用于构造 LVLH 轴向，不改变相对状态的参考原点。
 
     Args:
@@ -61,8 +61,8 @@ def lvlh_basis(
 ) -> npt.NDArray[np.floating]:
     """由参考体相对位置与目标速度构造 LVLH 旋转矩阵。
 
-    旋转矩阵的列为 ``[r̂, V̂, ĥ]``，``r̂`` 为参考体到目标的径向单位向量，
-    ``ĥ = r_rel × v`` 归一化，``V̂ = ĥ × r̂``。``v`` 是构造角动量的目标
+    旋转矩阵的列为 ``[r_hat, V_hat, h_hat]``，``r_hat`` 为参考体到目标的径向单位向量，
+    ``h_hat = r_rel × v`` 归一化，``V_hat = h_hat × r_hat``。``v`` 是构造角动量的目标
     速度，会合系目标取会合速度，``gcrs_km`` 目标取目标自身惯性速度，不减去
     参考体速度。
 
@@ -96,7 +96,7 @@ def lvlh_basis(
     if h_norm < ANGULAR_MOMENTUM_NORM_MIN:
         raise ValueError(
             f"LVLH 轴向退化：角动量为零（|r×v|={h_norm:.3e}，阈值 "
-            f"{ANGULAR_MOMENTUM_NORM_MIN:.1e}，r ∥ v），无法定义法向"
+            f"{ANGULAR_MOMENTUM_NORM_MIN:.1e}，r parallel v），无法定义法向"
         )
     r_hat = r_rel / r_norm
     h_hat = h / h_norm
@@ -113,7 +113,7 @@ class VNBAxes(DynamicAxes):
 
     Raises:
         ValueError: 零速度（``|v| < VELOCITY_NORM_MIN``）或零角动量
-            （``|r×v| < ANGULAR_MOMENTUM_NORM_MIN``，即 r ∥ v 或 r=0）时
+            （``|r×v| < ANGULAR_MOMENTUM_NORM_MIN``，即 r parallel v 或 r=0）时
             轴向奇异（ADR 0007 补白 / ADR 0020 决策 5：退化态显式失败，
             不静默）；异常信息含实测范数与阈值。
     """
@@ -132,7 +132,7 @@ class VNBAxes(DynamicAxes):
         if h_norm < ANGULAR_MOMENTUM_NORM_MIN:
             raise ValueError(
                 f"VNB 轴向退化：角动量为零（|r×v|={h_norm:.3e}，阈值 "
-                f"{ANGULAR_MOMENTUM_NORM_MIN:.1e}，r ∥ v 或 r = 0），无法定义法向"
+                f"{ANGULAR_MOMENTUM_NORM_MIN:.1e}，r parallel v 或 r = 0），无法定义法向"
             )
         v_hat = v / v_norm
         h_hat = h / h_norm

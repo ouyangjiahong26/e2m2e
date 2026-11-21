@@ -1,9 +1,9 @@
 //! 阶段 2 验证：Burgers 方程（对应 `Examples/OsherShu/burgersLF.m`）。
 //!
-//! `φ_t + (φ_x)²/2 = 0`，周期域初值 φ₀ = -cos x。激波形成时刻 t = 1，
+//! `phi_t + (phi_x)^2/2 = 0`，周期域初值 phi_0 = -cos x。激波形成时刻 t = 1，
 //! 在 t = 0.5（光滑解阶段）用 Hopf–Lax 公式构造精确解逐点对比：
-//! `φ(x,t) = min_ξ { (x−ξ)²/(2t) + φ₀(ξ) }`，最小值点满足足点方程
-//! `x = ξ + t·φ₀'(ξ)`（t·max|φ₀''| < 1 时单调，二分求 ξ）。
+//! `phi(x,t) = min_xi { (x-xi)^2/(2t) + phi_0(xi) }`，最小值点满足足点方程
+//! `x = xi + t·phi_0'(xi)`（t·max|phi_0''| < 1 时单调，二分求 xi）。
 
 mod common;
 
@@ -28,7 +28,7 @@ fn burgers_error(n: usize, t_end: f64) -> f64 {
     );
     let result = ode_cfl2(&mut term, 0.0, t_end, phi0.clone(), &mut options);
 
-    // 特征线精确解：g(ξ) = ξ + t·sin ξ - x = 0 在 [0, 2π) 上二分。
+    // 特征线精确解：g(xi) = xi + t·sin xi - x = 0 在 [0, 2 pi) 上二分。
     let mut worst = 0.0f64;
     for (i, x) in grid.axis(0).iter().enumerate() {
         let g = |xi: f64| xi + t_end * xi.sin() - x;
@@ -42,7 +42,7 @@ fn burgers_error(n: usize, t_end: f64) -> f64 {
             }
         }
         let xi = 0.5 * (lo + hi);
-        // Hopf–Lax：φ = (x−ξ)²/(2t) + φ₀(ξ)，其中 (x−ξ)/t = φ₀'(ξ)。
+        // Hopf–Lax：phi = (x-xi)^2/(2t) + phi_0(xi)，其中 (x-xi)/t = phi_0'(xi)。
         let exact = (x - xi).powi(2) / (2.0 * t_end) - xi.cos();
         worst = worst.max((result.y[i] - exact).abs());
     }
@@ -52,7 +52,7 @@ fn burgers_error(n: usize, t_end: f64) -> f64 {
 #[test]
 fn burgers_光滑解特征线对比() {
     let err = burgers_error(401, 0.5);
-    assert!(err < 0.02, "L∞ 误差 {err:.4e}（ENO2 + GLF，N=401）");
+    assert!(err < 0.02, "Linf 误差 {err:.4e}（ENO2 + GLF，N=401）");
 }
 
 #[test]
@@ -67,8 +67,8 @@ fn burgers_网格加密收敛() {
 
 #[test]
 fn burgers_激波后解有界() {
-    // t = 1.5 > 激波时刻，格式应保持 L∞ 稳定（TVD）。
+    // t = 1.5 > 激波时刻，格式应保持 Linf 稳定（TVD）。
     let err = burgers_error(201, 1.5);
-    // 与解析解（含多值截断）不做逐点对比，只确认解保持在 [−1, 1] 量级。
+    // 与解析解（含多值截断）不做逐点对比，只确认解保持在 [-1, 1] 量级。
     assert!(err < 1.5, "t > 激波时刻解应保持有界（误差 {err:.3e}）");
 }

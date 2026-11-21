@@ -535,7 +535,7 @@ def solve_ivp_events(
             零点即事件面；``terminal=True`` 触发即停；``direction`` > 0 只记
             上行穿越（g 由负到正）、< 0 只记下行、0 双向。
         method: RK 方法，默认 PD78（DOP853）。
-        max_step: 最大步长。求精精度受步内线性插值误差（``~h²/8·|ÿ|``）限制，
+        max_step: 最大步长。求精精度受步内线性插值误差（``~h^2/8·|y_ddot|``）限制，
             需要更紧的事件时刻时请设小 max_step。
         max_steps: 最大积分步数。
         state_error_dim: 步长误差控制只统计前 N 维（用于 STM 增广传播）。

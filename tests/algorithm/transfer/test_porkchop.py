@@ -9,7 +9,7 @@ from e2m2e.algorithm.transfer.terminal import TerminalCondition
 pytestmark = pytest.mark.orchestration
 
 
-MU_EARTH = 398600.4418  # km³/s²
+MU_EARTH = 398600.4418  # km^3/s^2
 
 
 class CircularOrbitTerminal(TerminalCondition):
@@ -64,7 +64,7 @@ class TestPorkchopGrid:
         np.testing.assert_allclose(data.total, data.dv1 + data.dv2)
 
     def test_nonnegative_and_has_valley(self, leo_geo):
-        """LEO→GEO 网格：ΔV 非负，且存在明显的低 ΔV 谷区（霍曼附近）。"""
+        """LEO→GEO 网格：Delta V 非负，且存在明显的低 Delta V 谷区（霍曼附近）。"""
         dep, arr = leo_geo
         t_dep = np.linspace(0.0, 3600.0, 8)
         tof = np.linspace(3600.0, 5 * 3600.0, 20)  # 霍曼转移约 5.26 h 附近放宽
@@ -76,7 +76,7 @@ class TestPorkchopGrid:
         assert valid.min() < 0.5 * valid.max()
 
     def test_hohmann_valley_value(self, leo_geo):
-        """最优网格点 ΔV 应接近霍曼转移理论值（约 3.94 km/s）。"""
+        """最优网格点 Delta V 应接近霍曼转移理论值（约 3.94 km/s）。"""
         dep, arr = leo_geo
         r1, r2 = 7000.0, 42164.0
         a_t = (r1 + r2) / 2

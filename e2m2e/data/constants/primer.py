@@ -65,19 +65,19 @@ PRIMER_SUN_A_AU_SOURCE: ConstantSource = _source("sun_a_au")
 PRIMER_SUN_ECC: float = _value("sun_ecc")
 PRIMER_SUN_ECC_SOURCE: ConstantSource = _source("sun_ecc")
 
-# 地球引力参数 GM⊕（km³/s²）。JPL/NAIF SPICE 内核值（论文 §5 引用）。
+# 地球引力参数 GM_earth（km^3/s^2）。JPL/NAIF SPICE 内核值（论文 §5 引用）。
 PRIMER_EARTH_GM: float = _value("earth_gm")
 PRIMER_EARTH_GM_SOURCE: ConstantSource = _source("earth_gm")
 
-# 月球引力参数 GM☾（km³/s²）。JPL/NAIF SPICE 内核值（论文 §5 引用）。
+# 月球引力参数 GM_moon（km^3/s^2）。JPL/NAIF SPICE 内核值（论文 §5 引用）。
 PRIMER_MOON_GM: float = _value("moon_gm")
 PRIMER_MOON_GM_SOURCE: ConstantSource = _source("moon_gm")
 
-# 太阳引力参数 GM☉（km³/s²）。JPL/NAIF SPICE 内核值（论文 §5 引用）。
+# 太阳引力参数 GM_sun（km^3/s^2）。JPL/NAIF SPICE 内核值（论文 §5 引用）。
 PRIMER_SUN_GM: float = _value("sun_gm")
 PRIMER_SUN_GM_SOURCE: ConstantSource = _source("sun_gm")
 
-# 地球参考半径 R⊕（km）。GGM02 归一（论文 §5 采用，Tapley et al. 2005）。
+# 地球参考半径 R_earth（km）。GGM02 归一（论文 §5 采用，Tapley et al. 2005）。
 PRIMER_EARTH_REF_RADIUS_KM: float = _value("earth_ref_radius_km")
 PRIMER_EARTH_REF_RADIUS_KM_SOURCE: ConstantSource = _source("earth_ref_radius_km")
 
@@ -89,5 +89,5 @@ PRIMER_EARTH_SIDEREAL_DAY_S_SOURCE: ConstantSource = _source("earth_sidereal_day
 PRIMER_CITATION = (
     "Rosengren et al. 2026, The Astrodynamics Primer on Cislunar and "
     "Translunar Space, §5 (GM: JPL/NAIF SPICE; lunar elements: Simon et al. "
-    "1994; J2/R⊕: GGM02)"
+    "1994; J2/R_earth: GGM02)"
 )

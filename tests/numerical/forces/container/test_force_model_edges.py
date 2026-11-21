@@ -69,7 +69,7 @@ def test_propagate_backward_rejects_t_eval_out_of_bounds():
 def test_propagate_with_stm_returns_kinematic_stm():
     """with_stm=True 返回 STM；恒力下 STM 为纯运动学 [[I, tI],[0, I]]。
 
-    无外力（自由质点）时 ∂a/∂r = 0、∂a/∂v = 0，STM 退化为
+    无外力（自由质点）时 partial a/partial r = 0、partial a/partial v = 0，STM 退化为
     [[I, t·I], [0, I]]。
     """
     system = FakeSystem()
@@ -82,7 +82,7 @@ def test_propagate_with_stm_returns_kinematic_stm():
     assert "stm" in result
     stm = result["stm"][-1]
     expected = np.eye(6)
-    expected[:3, 3:] = dt * np.eye(3)  # ∂r_f/∂v_0 = t·I
+    expected[:3, 3:] = dt * np.eye(3)  # partial r_f/partial v_0 = t·I
     np.testing.assert_allclose(stm, expected, atol=1e-6)
 
 

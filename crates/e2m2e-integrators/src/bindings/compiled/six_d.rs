@@ -99,7 +99,7 @@ pub fn propagate_compiled(
 /// （strict + 预采样星历缓存，零 cspice FFI）。rayon 保序 collect + 各段
 /// 积分确定 → 并行与串行位级一致（``E2M2E_MS_PARALLEL=0`` 强制串行）。
 ///
-/// 初值步长上限复刻 Python ``ForceModel._estimate_initial_step`` （2πr/v/100）。
+/// 初值步长上限复刻 Python ``ForceModel._estimate_initial_step`` （2 pi r/v/100）。
 /// 退化状态（|r|=0 或 |v|=0）没有轨道周期可估，取整个积分区间，与 Python
 /// 侧一致，避免短段被 1e-6 倍区间的小步上限拆成上百万步。
 /// 与 ``fm.propagate`` 路径的步长控制语义一致。

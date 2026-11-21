@@ -9,7 +9,7 @@
 //! GMAT 存储时间节点 `ai`、RK 矩阵 `bij`、9 阶权重 `cj` 以及误差估计系数 `ee`
 //!（`ee = cj - cj_hat`）。本文的 8 阶嵌入权重 `cj_hat` 由 `b_star = cj - ee`
 //! 重建，并通过 `ee_consistency` 测试与 GMAT 的 `ee` 字面量核对。
-//! √6 项为 Verner 方法族特征。
+//! sqrt(6) 项为 Verner 方法族特征。
 
 use crate::butcher::ButcherTable;
 

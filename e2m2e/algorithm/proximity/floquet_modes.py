@@ -1,22 +1,22 @@
 """周期轨道邻域相对运动的 Floquet 模态基础解集与有界性判据（主题 3）。
 
 给定一条带周期的 CR3BP 周期轨道，沿轨道传播一个周期得到单值矩阵
-M = Φ(T, t₀)，把它的六个特征值组织为模态基础解集：
+M = Phi(T, t_0)，把它的六个特征值组织为模态基础解集：
 
-- 切向链：λ = 1 的二重亏损根。相位方向 v1 = ẋ(t₀) 是 M 的平凡特征向量
-  （精确恒等 M v1 = v1），广义特征向量 v2 由 (M − I) v2 = v1 的最小二乘
+- 切向链：lambda = 1 的二重亏损根。相位方向 v1 = x_dot(t_0) 是 M 的平凡特征向量
+  （精确恒等 M v1 = v1），广义特征向量 v2 由 (M - I) v2 = v1 的最小二乘
   解投影得到。v1 方向的解是周期解（沿轨道的相位平移），v2 方向的解线性
   增长（沿轨道族移动带来的相位漂移）。
-- 面内对与法向对：模在单位圆上的共轭复对 λ = e^(±iα)。由特征向量
+- 面内对与法向对：模在单位圆上的共轭复对 lambda = e^(±ialpha)。由特征向量
   w = a + i b 构造周期化模态::
 
-      u(t) = cos(αt/T) Φ(t, t₀) a + sin(αt/T) Φ(t, t₀) b
-      v(t) = −sin(αt/T) Φ(t, t₀) a + cos(αt/T) Φ(t, t₀) b
+      u(t) = cos(alpha t/T) Phi(t, t_0) a + sin(alpha t/T) Phi(t, t_0) b
+      v(t) = -sin(alpha t/T) Phi(t, t_0) a + cos(alpha t/T) Phi(t, t_0) b
 
   二者均为 T 周期函数，把时变线性相对运动化为常系数旋转。初值为 a 时
-  相对运动满足 x(t) = cos(θ) u(t) − sin(θ) v(t)，初值为 b 时满足
-  x(t) = sin(θ) u(t) + cos(θ) v(t)，θ = αt/T；子空间内一般初值
-  c₁a + c₂b 按这两支线性组合。面内与法向的归属取自分块结构：CR3BP 的
+  相对运动满足 x(t) = cos(theta) u(t) - sin(theta) v(t)，初值为 b 时满足
+  x(t) = sin(theta) u(t) + cos(theta) v(t)，theta = alpha t/T；子空间内一般初值
+  c_1a + c_2b 按这两支线性组合。面内与法向的归属取自分块结构：CR3BP 的
   平面子空间不变，单值矩阵在面内块（x、y、vx、vy）与法向块（z、vz）
   上解耦，两块分别特征分解，块归属即 kind。本模块只支持平面周期轨道：
   跨块耦合超过门限的三维轨道确定性报错，不按分量支撑排序贴标签。
@@ -24,13 +24,13 @@ M = Φ(T, t₀)，把它的六个特征值组织为模态基础解集：
 ``basis[i, :, k]`` 为第 k 个模态在 ``times[i]`` 的取值，列序为
 [切向, 面内 u, 面内 v, 法向 u, 法向 v, 漂移]。前五个模态张成有界子空间，
 第六列为漂移方向；相对运动长期有界的充要条件是初值不含漂移分量，即一
-个线性约束 n·x(t₀) = 0，n 为 ``bounded_normal``（对模态初值矩阵取逆的
+个线性约束 n·x(t_0) = 0，n 为 ``bounded_normal``（对模态初值矩阵取逆的
 漂移对偶行，n·v2 = 1）。
 
 数值口径：亏损的平凡对在 numpy.linalg.eig 下数值分裂为 1 ± 1e-6 量级的
 近实对（``family/resonant_branch`` 记录过同一现象），因此切向方向不取数
-值特征向量，用解析相位方向 ẋ(t₀) 与 |M v1 − v1| 残差把关；偏离单位模的
-复对或 λ ≠ 1 的非平凡实对（不稳定周期轨道的双曲结构）不在本模块形态内，
+值特征向量，用解析相位方向 x_dot(t_0) 与 |M v1 - v1| 残差把关；偏离单位模的
+复对或 lambda != 1 的非平凡实对（不稳定周期轨道的双曲结构）不在本模块形态内，
 确定性报错，留给后续扩展。三维周期轨道同样拒绝：其单值矩阵的面内块与
 法向块不分离，两对特征向量的分量互相混杂，按支撑排序贴标签会静默出错，
 形态内的三维模态构造留给后续工单。
@@ -39,14 +39,14 @@ M = Φ(T, t₀)，把它的六个特征值组织为模态基础解集：
 e3(0) 按论文的随动导数速度变换可独立复算，作为定义性 oracle 由
 ``tests/algorithm/proximity/test_lvlh_reference_dro21.py`` 断言，最大
 残差约 2.0e-4，容差 1e-3。特征值与有界条件属于结果性对照，只进
-docstring，不进断言（ADR 0055）：2:1 地月 DRO 取月心近侧穿越 −0.192 LU
-（会合系 x0 = 1 − μ − 0.192），周期约 14.75 d，面内对
-λ1,2 ≈ −0.7422 ± 0.6702i，法向对 λ5,6 ≈ 0.1387 ± 0.9903i，与本文复现
-成员（λ1,2 = −0.7424 ± 0.6699i、λ5,6 = 0.1392 ± 0.9903i）在前三位小数
+docstring，不进断言（ADR 0055）：2:1 地月 DRO 取月心近侧穿越 -0.192 LU
+（会合系 x0 = 1 - mu - 0.192），周期约 14.75 d，面内对
+lambda1,2 approx -0.7422 ± 0.6702i，法向对 lambda5,6 approx 0.1387 ± 0.9903i，与本文复现
+成员（lambda1,2 = -0.7424 ± 0.6699i、lambda5,6 = 0.1392 ± 0.9903i）在前三位小数
 一致；末位差异属复现陷阱，特征值末位随轨道成员的钉住位置（初值精度）
-漂移，本文钉住月心穿越精确 −0.192 LU，论文成员的收敛位置略有不同。论
-文另给出有界条件 ẋ(0) ≈ −2.04 x(0)；本模块在该成员上给出的充要约束化
-为 δvy = −0.73 δx（δvx 不受约束），与论文数值不属同一初值参数化，
+漂移，本文钉住月心穿越精确 -0.192 LU，论文成员的收敛位置略有不同。论
+文另给出有界条件 x_dot(0) approx -2.04 x(0)；本模块在该成员上给出的充要约束化
+为 delta vy = -0.73 delta x（delta vx 不受约束），与论文数值不属同一初值参数化，
 未作对齐。
 
 投影生产路径（#843）：``dual_basis`` 逐历元取模态基之逆，给出把偏差
@@ -81,7 +81,7 @@ if TYPE_CHECKING:
 #: 平凡乘子贴近 1 的判定容差（亏损双根的数值分裂在 1e-6 量级）。
 _TRIVIAL_EIGENVALUE_TOL = 1e-4
 
-#: 解析相位方向的恒等残差 |M v1 − v1| 门限，超过即非平凡结构。
+#: 解析相位方向的恒等残差 |M v1 - v1| 门限，超过即非平凡结构。
 _TANGENT_RESIDUAL_TOL = 1e-6
 
 #: 非平凡复对的单位模容差，超过视为双曲形态。
@@ -90,7 +90,7 @@ _UNIT_MODULUS_TOL = 1e-3
 #: 非平凡对判为共轭复对的虚部门限，低于此值视为实对。
 _REAL_IMAG_TOL = 1e-9
 
-#: 复对旋转恒等 M a = cosα·a − sinα·b 的校验门限。
+#: 复对旋转恒等 M a = cosalpha·a - sinalpha·b 的校验门限。
 _ROTATION_TOL = 1e-6
 
 #: 对偶基乘积残差门限（后向误差判据，非条件数判据）。
@@ -129,7 +129,7 @@ class FloquetPair:
     Attributes:
         kind: 分类（面内或法向），按单值矩阵的面内块与法向块归属确定。
         eigenvalue: 辐角为正的复乘子。
-        alpha: 每周期转角（rad），等于 eigenvalue 的辐角，落在 (0, π)。
+        alpha: 每周期转角（rad），等于 eigenvalue 的辐角，落在 (0, pi)。
         a: 复特征向量的实部（复向量整体单位化，最大模分量旋为正实）。
         b: 复特征向量的虚部。
     """
@@ -149,16 +149,16 @@ class FloquetModeSet:
         state0: 相位原点处的轨道状态（6 维，无量纲）。
         t_origin: 相位原点（轨道 times 首点）。
         period: 轨道周期（TU）。
-        monodromy: 单值矩阵 Φ(T, t₀)，形状 ``(6, 6)``。
+        monodromy: 单值矩阵 Phi(T, t_0)，形状 ``(6, 6)``。
         eigenvalues: 单值矩阵特征值（面内块与法向块的块序）。
-        tangent: 切向单位向量 v1 = ẋ(t₀)/|ẋ(t₀)|（周期解初值）。
+        tangent: 切向单位向量 v1 = x_dot(t_0)/|x_dot(t_0)|（周期解初值）。
         drift: 漂移单位向量 v2（广义特征向量，线性增长解初值）。
         in_plane: 面内共轭复对。
         out_of_plane: 法向共轭复对。
         times: 采样网格，从 t_origin 到 t_origin + period。
         basis: 模态采样，形状 ``(n, 6, 6)``，列序为
             [切向, 面内 u, 面内 v, 法向 u, 法向 v, 漂移]。
-        bounded_normal: 有界子空间法向量 n，约束 n·x(t₀) = 0 与相对运动
+        bounded_normal: 有界子空间法向量 n，约束 n·x(t_0) = 0 与相对运动
             长期有界互为充要（n·v2 = 1）。
     """
 
@@ -219,8 +219,8 @@ def floquet_modes(
 
     basis = _basis_from_stm(stm, grid - t_origin, tangent, drift, in_plane, out_of_plane, period)
 
-    # 有界子空间法向量：模态初值矩阵（basis[0]，Φ(t₀)=I）的漂移对偶行，
-    # 满足 n·ê_k(t₀) = 0（k 取前五列）且 n·v2 = 1。
+    # 有界子空间法向量：模态初值矩阵（basis[0]，Phi(t_0)=I）的漂移对偶行，
+    # 满足 n·e_hat_k(t_0) = 0（k 取前五列）且 n·v2 = 1。
     bounded_normal = np.linalg.solve(basis[0].T, np.array([0.0, 0, 0, 0, 0, 1.0]))
 
     return FloquetModeSet(
@@ -298,13 +298,13 @@ def dual_basis(modes: FloquetModeSet) -> np.ndarray:
     """对偶基表：模态基 B(t) 逐历元之逆（#843 投影生产路径）。
 
     偏差状态分解到模态坐标（投影因子）的算子表：第 i 行与偏差的点积
-    给出第 i 个模态坐标 αᵢ(t) = [B(t)⁻¹]ᵢ·δx(t)，行序同 ``basis`` 列序
+    给出第 i 个模态坐标 alpha_i(t) = [B(t)^-1]_i·delta x(t)，行序同 ``basis`` 列序
     [切向, 面内 u, 面内 v, 法向 u, 法向 v, 漂移]。定义控制律无关
     （Gómez vol I §8.2.3 投影控制方法学的机械分解层），依赖控制律的
     取行与组合属调用方。单位制同模态集：CR3BP 会合系无量纲。
 
     周期语义：模态基仅切向前的五列 T 周期，漂移列每周期沿单位切向增
-    长 c 个量（c 带符号，取 (basis[-1][:,5] − basis[0][:,5])·basis[0][:,0]，
+    长 c 个量（c 带符号，取 (basis[-1][:,5] - basis[0][:,5])·basis[0][:,0]，
     符号由漂移方向归一化的取向决定，模一般不为 1）。因此对偶基的第
     5 行（漂移对偶行，即有界子空间法向量的逐历元取值）T 周期，可按
     模 T 延拓查表。切向行（第 0 行）跨周期按整圈数修正，每满一圈减去
@@ -331,7 +331,7 @@ def modal_basis_at(modes: FloquetModeSet, t: float, dynamics: CR3BPDynamics) -> 
 
     Args:
         modes: 模态基础解集。
-        t: 求值时刻（TU，``t ≥ t_origin``）。
+        t: 求值时刻（TU，``t >= t_origin``）。
         dynamics: 构造该模态集的 CR3BP 动力学。
 
     Returns:
@@ -432,23 +432,23 @@ def _validated_grid(times: npt.ArrayLike | None, t_origin: float, period: float)
 def _tangent_direction(
     dynamics: CR3BPDynamics, t_origin: float, state0: np.ndarray, monodromy: np.ndarray
 ) -> np.ndarray:
-    """解析相位方向 v1 = ẋ(t₀)，并把关单值矩阵的平凡切向结构。"""
+    """解析相位方向 v1 = x_dot(t_0)，并把关单值矩阵的平凡切向结构。"""
     tangent_raw = np.asarray(dynamics.equations_of_motion(t_origin, state0), dtype=float)
     norm = float(np.linalg.norm(tangent_raw))
     if norm < 1e-12:
-        raise FloquetModeError("相位方向 ẋ(t₀) 为零向量，轨道状态退化")
+        raise FloquetModeError("相位方向 x_dot(t_0) 为零向量，轨道状态退化")
     tangent = tangent_raw / norm
     residual = float(np.linalg.norm(monodromy @ tangent - tangent))
     if residual > _TANGENT_RESIDUAL_TOL:
         raise FloquetModeError(
-            f"切向恒等 |M v1 − v1| = {residual:.2e} 超过门限 {_TANGENT_RESIDUAL_TOL:.0e}，"
+            f"切向恒等 |M v1 - v1| = {residual:.2e} 超过门限 {_TANGENT_RESIDUAL_TOL:.0e}，"
             "单值矩阵无平凡切向结构；确认 period 为该周期解的真值且轨道已收敛"
         )
     return tangent
 
 
 def _drift_direction(monodromy: np.ndarray, tangent: np.ndarray) -> np.ndarray:
-    """广义特征向量 v2：(M − I) v2 = v1 的最小二乘解，投影去 v1 分量。"""
+    """广义特征向量 v2：(M - I) v2 = v1 的最小二乘解，投影去 v1 分量。"""
     identity = np.eye(6)
     solution, *_ = np.linalg.lstsq(monodromy - identity, tangent, rcond=None)
     drift = solution - float(tangent @ solution) * tangent
@@ -467,7 +467,7 @@ def _drift_direction(monodromy: np.ndarray, tangent: np.ndarray) -> np.ndarray:
 def _spectrum_summary(monodromy: np.ndarray) -> SpectrumSummary:
     """用共享谱摘要做分块、平凡对与单位模校验，报错保持本模块口径。
 
-    谱摘要按辛块迹给出三条 ν，块归属即乘子对的类型；本模块只消费面内与
+    谱摘要按辛块迹给出三条 nu，块归属即乘子对的类型；本模块只消费面内与
     法向两对，平凡对与三维轨道按既有条件确定性拒绝。
     """
     try:

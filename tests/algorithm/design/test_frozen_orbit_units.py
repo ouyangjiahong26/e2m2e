@@ -49,14 +49,14 @@ def test_cart2oe_batch_roundtrip():
 
 
 def test_cart2oe_batch_singular_branches():
-    """批量版退化分支：赤道轨道（n_norm≈0）与圆轨道（e≈0）不应产生 NaN。"""
+    """批量版退化分支：赤道轨道（n_norm approx 0）与圆轨道（e approx 0）不应产生 NaN。"""
     from e2m2e.algorithm.design.frozen_orbit import _cart2oe_batch
 
     rel = np.array(
         [
-            # 赤道圆轨道：r 沿 x、v 沿 y → h 沿 z、n_vec≈0 且 e≈0
+            # 赤道圆轨道：r 沿 x、v 沿 y → h 沿 z、n_vec approx 0 且 e approx 0
             [5000.0, 0.0, 0.0, 0.0, np.sqrt(MU_MOON / 5000.0), 0.0],
-            # 近圆极轨道：r 沿 z、v 沿 y → e≈0 但 n_norm>0
+            # 近圆极轨道：r 沿 z、v 沿 y → e approx 0 但 n_norm>0
             [0.0, 0.0, 5000.0, 0.0, np.sqrt(MU_MOON / 5000.0), 0.0],
             # 普通椭圆轨道
             [5000.0, 2000.0, 3000.0, 0.1, 0.5, 0.2],
@@ -67,7 +67,7 @@ def test_cart2oe_batch_singular_branches():
         assert np.all(np.isfinite(oe[key])), f"键 {key} 含 NaN/inf"
     # 退化分支的约定值：赤道轨道 raan=0（升交点未定义）
     assert oe["raan"][0] == 0.0
-    # 近圆轨道（e≈0 但 n_norm>0）aop=0
+    # 近圆轨道（e approx 0 但 n_norm>0）aop=0
     assert oe["aop"][1] == 0.0
 
 
@@ -84,15 +84,15 @@ def test_perilune_constraint():
 
 
 def test_arg_of_pericenter_south_pole():
-    """ω=270° 时近月点位置向量的 z 分量应为负（南极方向）。"""
+    """omega=270° 时近月点位置向量的 z 分量应为负（南极方向）。"""
     from e2m2e.algorithm.design.frozen_orbit import _oe2cart
 
     state = _oe2cart(5000, 0.612, 75.0, 0.0, 270.0, 0.0, MU_MOON)
-    assert state[2] < 0, f"ω=270° 近月点 z={state[2]:.1f} km，应在南极方向（z<0）"
+    assert state[2] < 0, f"omega=270° 近月点 z={state[2]:.1f} km，应在南极方向（z<0）"
 
 
 def test_compute_drift_wraparound():
-    """ω 从 269° 到 271° 经 wraparound，漂移应为 +2°（非 -358°）。"""
+    """omega 从 269° 到 271° 经 wraparound，漂移应为 +2°（非 -358°）。"""
     from e2m2e.algorithm.design.frozen_orbit import _compute_drift
 
     elements = {
@@ -110,11 +110,11 @@ def test_compute_drift_wraparound():
 
 
 def test_compute_drift_secular_rate():
-    """secular ω 漂移率：线性拟合 + 单位转换。"""
+    """secular omega 漂移率：线性拟合 + 单位转换。"""
     from e2m2e.algorithm.design.frozen_orbit import _compute_drift
 
     n = 100
-    # ω 以 0.1°/点 线性增长
+    # omega 以 0.1°/点 线性增长
     aop = np.arange(n, dtype=float) * 0.1
     elements = {
         "a": np.full(n, 3000.0),
@@ -125,7 +125,7 @@ def test_compute_drift_secular_rate():
         "rp": np.full(n, 1938.0),
     }
     drift = _compute_drift(elements, output_step_sec=3600.0)
-    # 0.1°/点 × (365.25*86400 / 3600) 点/年 ≈ 0.1 × 8766 = 876.6°/年
+    # 0.1°/点 × (365.25*86400 / 3600) 点/年 approx 0.1 × 8766 = 876.6°/年
     expected_rate = 0.1 * 365.25 * 86400 / 3600
     assert abs(drift["secular_aop_rate_deg_per_year"] - expected_rate) < 0.1
 

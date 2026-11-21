@@ -685,7 +685,7 @@ class TestTransferDetailsSanitization:
         assert response.details["n_grid_evals"] == 3
 
     def test_json_dump_has_no_non_finite_tokens_in_details(self):
-        """细节字段的 JSON 序列化不含非法记号（据报症状；顶层 Δv 契约见下）。"""
+        """细节字段的 JSON 序列化不含非法记号（据报症状；顶层 Delta v 契约见下）。"""
         response = self._response({"a": float("inf"), "b": [float("nan")]})
         details = response.model_dump(mode="json")["details"]
         assert details == {"a": None, "b": [None]}

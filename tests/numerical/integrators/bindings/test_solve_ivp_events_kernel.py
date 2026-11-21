@@ -19,7 +19,7 @@ from e2m2e.integrators import RkMethod, RustEomKernel, solve_ivp_events
 pytestmark = pytest.mark.integrator
 
 # 参照实现与内核标识喂同一组参数，本文件验证两条路线的数值一致性。
-# μ 取仓库默认的地月基准，其余参数只需物理上合理。
+# mu 取仓库默认的地月基准，其余参数只需物理上合理。
 MU = Datum.DE421.mu
 MU_SUN = 328900.5614
 SUN_DISTANCE = 389.1709

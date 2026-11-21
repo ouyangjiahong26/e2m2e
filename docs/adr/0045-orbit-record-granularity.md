@@ -9,7 +9,7 @@
 
 ADR 0031 决策 4 让一整个轨道族作一条记录，成员参数与数组收在记录里。轨道库因此存在两种容器形态，一捆与一条，却没有任何地方写明如何区分。
 
-四个症状随之而来。`member_count` 承载三义（转移与站保产物为 0、单轨为 1、族为 ≥2），只写在字段描述的散文里。调用方自行重构容器规则：transfer-orbit-design 用 TypeScript 和 Python 各写了一份，靠共享 JSON 用例锁同步。`catalog_promote` 的存在只为把成员从捆里提出来给下游用。转移记录报 `has_cr3bp=False, has_ephemeris=False`，轨迹却躺在 `transfer/` 段里，信标志位的通用读取函数会得出“没有轨迹数据”的结论。
+四个症状随之而来。`member_count` 承载三义（转移与站保产物为 0、单轨为 1、族为 >= 2），只写在字段描述的散文里。调用方自行重构容器规则：transfer-orbit-design 用 TypeScript 和 Python 各写了一份，靠共享 JSON 用例锁同步。`catalog_promote` 的存在只为把成员从捆里提出来给下游用。转移记录报 `has_cr3bp=False, has_ephemeris=False`，轨迹却躺在 `transfer/` 段里，信标志位的通用读取函数会得出“没有轨迹数据”的结论。
 
 打捆当初是为了查询结果不泛滥、族级量有处安放。这两个需要如今都有了别的答案：SQLite 索引过滤记录，一次生成运行可以把它的标识盖在每个成员身上。
 

@@ -2,22 +2,22 @@
 //!
 //! 从 Python `EphemerisDynamics` 迁移，实现：
 //! 1. `compute_nbody_acceleration_and_jacobian`：单次遍历所有天体，同时计算
-//!    加速度 a 和雅可比 ∂a/∂r（从 `_compute_acc_and_jacobian` 迁移）
+//!    加速度 a 和雅可比 partial a/partial r（从 `_compute_acc_and_jacobian` 迁移）
 //! 2. `propagate_with_stm`：42 维增广状态传播（6 状态 + 36 STM 展平），
-//!    使用 `solve_ivp_capped` + STM 变分方程（dΦ/dt = A·Φ）
+//!    使用 `solve_ivp_capped` + STM 变分方程（dPhi/dt = A·Phi）
 //! 3. `propagate_with_state`：6 维纯状态传播，与 `propagate_with_stm` 同用
 //!    `solve_ivp_capped`，保证两条路径 states 前 6 维逐位相等（parity）。
 //!
 //! ## 物理模型
 //! 以 `origin` 为坐标原点的受限 N 体问题：
 //! ```text
-//! a = -μ₀·r/|r|³ - Σᵢ μᵢ·[(r-rᵢ)/|r-rᵢ|³ + rᵢ/|rᵢ|³]
+//! a = -mu_0·r/|r|^3 - Sigma_i mu_i·[(r-r_i)/|r-r_i|^3 + r_i/|r_i|^3]
 //! ```
 //!
 //! ## STM 变分方程
-//! 增广状态：`[r(3), v(3), Φ(36)]`，共 42 维。
+//! 增广状态：`[r(3), v(3), Phi(36)]`，共 42 维。
 //! ```text
-//! dΦ/dt = A · Φ,  A = [0₃ₓ₃  I₃ₓ₃; ∂a/∂r  0₃ₓ₃]
+//! dPhi/dt = A · Phi,  A = [0_3_x_3  I_3_x_3; partial a/partial r  0_3_x_3]
 //! ```
 
 use std::cell::RefCell;
@@ -34,7 +34,7 @@ pub struct NBodyConfig {
     pub bodies: Vec<String>,
     /// 原点天体名称（如 `"EARTH"`）。
     pub origin: String,
-    /// 各天体的 GM（km³/s²），与 `bodies` 一一对应。
+    /// 各天体的 GM（km^3/s^2），与 `bodies` 一一对应。
     pub gm_values: Vec<f64>,
 }
 
@@ -48,8 +48,8 @@ pub struct NBodyConfig {
 /// - `r_sc`: 航天器位置 [x, y, z] km（相对原点天体）
 ///
 /// # 返回
-/// `(acc, jacobian, dadv)`：加速度 [f64; 3]、雅可比 ∂a/∂r [[f64; 3]; 3]、
-/// 以及 ∂a/∂v [[f64; 3]; 3]（纯 N 体模型恒为零矩阵）。
+/// `(acc, jacobian, dadv)`：加速度 [f64; 3]、雅可比 partial a/partial r [[f64; 3]; 3]、
+/// 以及 partial a/partial v [[f64; 3]; 3]（纯 N 体模型恒为零矩阵）。
 pub fn compute_nbody_acceleration_and_jacobian(
     config: &NBodyConfig,
     et: f64,
@@ -61,7 +61,7 @@ pub fn compute_nbody_acceleration_and_jacobian(
 
     for (body, gm) in config.bodies.iter().zip(config.gm_values.iter()) {
         if body == &config.origin {
-            // 中心天体：a = -μ·r/|r|³
+            // 中心天体：a = -mu·r/|r|^3
             let r_norm_sq = r_sc[0] * r_sc[0] + r_sc[1] * r_sc[1] + r_sc[2] * r_sc[2];
             let r_norm = r_norm_sq.sqrt();
             let r_safe = if r_norm < MIN_DISTANCE {
@@ -124,7 +124,7 @@ pub fn compute_nbody_acceleration(
 
     for (body, gm) in config.bodies.iter().zip(config.gm_values.iter()) {
         if body == &config.origin {
-            // 中心天体：a = -μ·r/|r|³（与 compute_nbody_acceleration_and_jacobian 逐位相同）
+            // 中心天体：a = -mu·r/|r|^3（与 compute_nbody_acceleration_and_jacobian 逐位相同）
             let r_norm_sq = r_sc[0] * r_sc[0] + r_sc[1] * r_sc[1] + r_sc[2] * r_sc[2];
             let r_norm = r_norm_sq.sqrt();
             let r_safe = if r_norm < MIN_DISTANCE {
@@ -167,33 +167,33 @@ fn state_eom(config: &NBodyConfig, et: f64, state: &[f64; 6]) -> Result<[f64; 6]
     Ok([v[0], v[1], v[2], acc[0], acc[1], acc[2]])
 }
 
-/// STM 变分方程的右端项：dΦ/dt = A · Φ。
+/// STM 变分方程的右端项：dPhi/dt = A · Phi。
 ///
 /// # 参数
 /// - `stm`: 6×6 状态转移矩阵（展平为 36 维）
 /// - `jac_da_dr`: 加速度对位置的偏导数（3×3）
 ///
 /// # 返回
-/// dΦ/dt（展平为 36 维）
+/// dPhi/dt（展平为 36 维）
 pub fn stm_derivative(
     stm: &[f64; 36],
     jac_da_dr: &[[f64; 3]; 3],
     dadv: &[[f64; 3]; 3],
 ) -> [f64; 36] {
     let mut dstm = [0.0_f64; 36];
-    // dΦ/dt = A · Φ
-    // A = [0, I; ∂a/∂r, ∂a/∂v]
+    // dPhi/dt = A · Phi
+    // A = [0, I; partial a/partial r, partial a/partial v]
     //
-    // 对于 Φ 的第 j 列（col_j），有：
+    // 对于 Phi 的第 j 列（col_j），有：
     //   d(col_j)/dt = A · col_j
     //   前3行：= col_j[3:6]（来自 I 块）
-    //   后3行：= (∂a/∂r) · col_j[0:3] + (∂a/∂v) · col_j[3:6]
+    //   后3行：= (partial a/partial r) · col_j[0:3] + (partial a/partial v) · col_j[3:6]
     for col in 0..6 {
-        // 前 3 行：dstm[row][col] = stm[row+3][col]（即 I·Φ 的上半部分）
+        // 前 3 行：dstm[row][col] = stm[row+3][col]（即 I·Phi 的上半部分）
         for row in 0..3 {
             dstm[row * 6 + col] = stm[(row + 3) * 6 + col];
         }
-        // 后 3 行：dstm[row+3][col] = Σ_k ∂a/∂r[row][k]*stm[k][col] + Σ_k ∂a/∂v[row][k]*stm[(k+3)][col]
+        // 后 3 行：dstm[row+3][col] = Sigma_k partial a/partial r[row][k]*stm[k][col] + Sigma_k partial a/partial v[row][k]*stm[(k+3)][col]
         for row in 0..3 {
             let mut sum = 0.0;
             for k in 0..3 {
@@ -213,10 +213,10 @@ pub fn stm_derivative(
 /// # 增广状态布局
 /// - `[0:3]`：位置 r（km）
 /// - `[3:6]`：速度 v（km/s）
-/// - `[6:42]`：STM Φ（6×6 展平，行优先）
+/// - `[6:42]`：STM Phi（6×6 展平，行优先）
 ///
 /// # 返回
-/// `[v(3), a(3), dΦ/dt(36)]`，共 42 维。
+/// `[v(3), a(3), dPhi/dt(36)]`，共 42 维。
 pub fn augmented_eom(
     config: &NBodyConfig,
     et: f64,
@@ -243,7 +243,7 @@ pub fn augmented_eom(
     result[3] = acc[0];
     result[4] = acc[1];
     result[5] = acc[2];
-    // dΦ/dt
+    // dPhi/dt
     result[6..42].copy_from_slice(&dstm);
 
     Ok(result)
@@ -297,7 +297,7 @@ pub fn propagate_with_stm(
 ) -> Result<PropagationResult, String> {
     use e2m2e_propagation::solve_ivp::solve_ivp_capped;
 
-    // 构造 42 维增广状态：[r(3), v(3), Φ(36)]
+    // 构造 42 维增广状态：[r(3), v(3), Phi(36)]
     let mut augmented0 = [0.0_f64; 42];
     augmented0[..6].copy_from_slice(initial_state);
     // 单位 STM
@@ -689,9 +689,9 @@ mod tests {
 
         let (acc, jac, _dadv) = compute_nbody_acceleration_and_jacobian(&config, et, &r).unwrap();
 
-        // a_x ≈ -μ/r² = -398600/7000² ≈ -8.13e-3 km/s²
+        // a_x approx -mu/r^2 = -398600/7000^2 approx -8.13e-3 km/s^2
         assert!(acc[0] < 0.0, "中心引力应指向 -x");
-        assert!(acc[0].abs() > 1e-3, "LEO 处引力应有量级 1e-3 km/s²");
+        assert!(acc[0].abs() > 1e-3, "LEO 处引力应有量级 1e-3 km/s^2");
         assert!(acc[1].abs() < 1e-14, "对称性：y 方向应为 0");
         assert!(acc[2].abs() < 1e-14, "对称性：z 方向应为 0");
 
@@ -794,11 +794,11 @@ mod tests {
 
         let dstm = stm_derivative(&stm, &jac_da_dr, &dadv);
 
-        // 验证：dΦ/dt = A·Φ = A·I = A
-        // A = [0₃ₓ₃  I₃ₓ₃]
-        //     [U₃ₓ₃  0₃ₓ₃]
+        // 验证：dPhi/dt = A·Phi = A·I = A
+        // A = [0_3_x_3  I_3_x_3]
+        //     [U_3_x_3  0_3_x_3]
         //
-        // 前 3 行：dstm[row][col] = δ(col, row+3)（来自 I 块）
+        // 前 3 行：dstm[row][col] = delta(col, row+3)（来自 I 块）
         for row in 0..3 {
             for col in 0..6 {
                 let expected = if col == row + 3 { 1.0 } else { 0.0 };
@@ -813,7 +813,7 @@ mod tests {
             }
         }
 
-        // 后 3 行：dstm[row+3][col] = U[row][col]（因为 Φ=I，U·I = U，dadv=0）
+        // 后 3 行：dstm[row+3][col] = U[row][col]（因为 Phi=I，U·I = U，dadv=0）
         // 注意：A 的后 3 行前 3 列是 U，后 3 列是 0
         for row in 0..3 {
             for col in 0..6 {
@@ -851,7 +851,7 @@ mod tests {
         // 构造增广状态：LEO 位置 + 圆轨道速度 + 单位 STM
         let mut state = [0.0_f64; 42];
         state[0] = 7000.0; // x = 7000 km
-        state[4] = 7.5; // vy ≈ 圆轨道速度 km/s
+        state[4] = 7.5; // vy approx 圆轨道速度 km/s
                         // 单位 STM
         for i in 0..6 {
             state[6 + i * 6 + i] = 1.0;
@@ -868,9 +868,9 @@ mod tests {
         assert!(result[3] < 0.0, "ax 应为负（指向地心）");
         assert!(result[3].abs() > 1e-3, "LEO 加速度量级");
 
-        // dΦ/dt 应非零（因为 A ≠ 0）
+        // dPhi/dt 应非零（因为 A != 0）
         let dstm_norm: f64 = result[6..42].iter().map(|x| x * x).sum::<f64>().sqrt();
-        assert!(dstm_norm > 0.0, "dΦ/dt 不应全为零");
+        assert!(dstm_norm > 0.0, "dPhi/dt 不应全为零");
     }
 
     // =========================================================
@@ -880,7 +880,7 @@ mod tests {
     /// STM 传播与有限差分对比（端到端）。
     ///
     /// 传播 1 个轨道周期（~5400 秒），让 STM 明显偏离单位矩阵，
-    /// 然后用有限差分验证 STM 的 ∂r(T)/∂r(0) 和 ∂r(T)/∂v(0)。
+    /// 然后用有限差分验证 STM 的 partial r(T)/partial r(0) 和 partial r(T)/partial v(0)。
     #[test]
     fn stm_propagation_vs_finite_difference() {
         let _g = test_lock();
@@ -918,7 +918,7 @@ mod tests {
         let h = 1.0; // km（位置扰动）
         let h_vel = 0.001; // km/s（速度扰动）
 
-        // 验证 ∂r(T)/∂r(0)
+        // 验证 partial r(T)/partial r(0)
         for dim in 0..2 {
             let mut state0_pert = state0;
             state0_pert[dim] += h;
@@ -953,7 +953,7 @@ mod tests {
             }
         }
 
-        // 验证 ∂r(T)/∂v(0)
+        // 验证 partial r(T)/partial v(0)
         for dim in 0..2 {
             let mut state0_pert = state0;
             state0_pert[3 + dim] += h_vel;

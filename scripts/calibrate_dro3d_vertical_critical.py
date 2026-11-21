@@ -9,16 +9,16 @@
 
 1. 从平面 DRO 标准种子出发，沿 x0 双向链式延拓铺族（种子本身已是族上的大
    振幅成员，垂直临界点可能落在振幅增大侧或减小侧，两侧都扫）。
-2. 逐成员的稳定性指数 ν 由库内 ``e2m2e.algorithm.stability`` 按辛块迹的精确
-   口径给出：面外对 ``ν_out = M[2,2] + M[5,5]``（即 ``2·vt``）。面内对由
-   x/y/vx/vy 的 4×4 辛块 ``A_in`` 满足 ``ν² − tr(A_in)·ν + (m_in − 2) = 0``
-   （``m_in`` 为该块特征多项式中间系数 ``(tr² − tr A_in²)/2``），平凡对按
-   块结构剔除。共享扫描器沿 x0 跟踪 ν 轨迹，相邻成员间的乘子位移超
-   ``|Δν| > 0.3·max(1, |ν|)`` 的区间判为跳支、不报穿越。
+2. 逐成员的稳定性指数 nu 由库内 ``e2m2e.algorithm.stability`` 按辛块迹的精确
+   口径给出：面外对 ``nu_out = M[2,2] + M[5,5]``（即 ``2·vt``）。面内对由
+   x/y/vx/vy 的 4×4 辛块 ``A_in`` 满足 ``nu^2 - tr(A_in)·nu + (m_in - 2) = 0``
+   （``m_in`` 为该块特征多项式中间系数 ``(tr^2 - tr A_in^2)/2``），平凡对按
+   块结构剔除。共享扫描器沿 x0 跟踪 nu 轨迹，相邻成员间的乘子位移超
+   ``|Delta nu| > 0.3·max(1, |nu|)`` 的区间判为跳支、不报穿越。
 3. 共享扫描器对每个候选穿越二分精化（分点修正失败依次试 1/2、1/4、3/4 分点），
    并对 SADDLE_NODE 候选用库内 ``_vertical_trace`` 复算 z-vz 块半迹
-   ``vt = 0.5·(M[2,2] + M[5,5])``，打印 ``|vt − 1|``（定义级交叉验证：ν 跨
-   +2 ⟺ vt 过 +1），并以 ``|vt − 1| ≤ _VT_TOL`` 加门控。未过门控的
+   ``vt = 0.5·(M[2,2] + M[5,5])``，打印 ``|vt - 1|``（定义级交叉验证：nu 跨
+   +2 ⟺ vt 过 +1），并以 ``|vt - 1| <= _VT_TOL`` 加门控。未过门控的
    SADDLE_NODE 候选标注为“疑似面内对，非垂直临界”，不计入结论。
 4. 取族曲线上距种子最近的垂直临界点（即从种子出发的第一个），打印可直接粘贴
    进 ``crates/e2m2e-integrators/src/family_generation/dro3d.rs`` 的常量块。
@@ -56,7 +56,7 @@ from e2m2e.data.constants import Datum
 from e2m2e.data.templates.seed import _DRO_SEED_X0
 from e2m2e.data.types.orbit import Orbit
 
-#: 垂直临界判据 ``|vt − 1|`` 容差；与
+#: 垂直临界判据 ``|vt - 1|`` 容差；与
 #: ``e2m2e/algorithm/family/axial_initial_guess.py`` 的
 #: ``abs(vt_mid - 1.0) < 1e-4`` 同口径
 _VT_TOL = 1e-4
@@ -209,20 +209,20 @@ def _walk(
 def _print_trace(label: str, members: list[tuple[float, Orbit]], dynamics: CR3BPDynamics) -> None:
     amplitudes = [_moon_amplitude_km(dynamics, orbit) for _, orbit in members]
     print(
-        f"# {label}：x0 ∈ [{members[0][0]:.6f}, {members[-1][0]:.6f}]、{len(members)} 条成员、"
+        f"# {label}：x0 in [{members[0][0]:.6f}, {members[-1][0]:.6f}]、{len(members)} 条成员、"
         f"振幅 {amplitudes[0]:.1f} → {amplitudes[-1]:.1f} km、"
         f"vt {_vertical_trace(dynamics, members[0][1]):+.6f} → "
         f"{_vertical_trace(dynamics, members[-1][1]):+.6f}"
     )
-    print("#   x0          振幅(km)  max|z|(km)      vt       |vt-1|   ν（剔平凡对后）")
+    print("#   x0          振幅(km)  max|z|(km)      vt       |vt-1|   nu（剔平凡对后）")
     for (x0, orbit), amplitude in zip(members, amplitudes, strict=True):
         vt = float(_vertical_trace(dynamics, orbit))
         nus = _member_nus(dynamics, orbit)
-        # ν 求解失败时显式标注，不得静默少打一条
+        # nu 求解失败时显式标注，不得静默少打一条
         nus_text = (
             " ".join(f"{nu.real:+.6f}{nu.imag:+.6f}i" for nu in nus)
             if nus is not None
-            else "<ν 求解失败>"
+            else "<nu 求解失败>"
         )
         print(
             f"    {x0:.6f}  {amplitude:10.1f}  {_z_amplitude_km(dynamics, orbit):9.3e}"
@@ -246,20 +246,20 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="平面 DRO 族垂直临界点标定（#689）")
     parser.add_argument("--step", type=float, default=0.005, help="x0 延拓步长（无量纲，须 > 0）")
     parser.add_argument(
-        "--max-members", type=int, default=90, help="单方向延拓成员上限（含种子，须 ≥ 2）"
+        "--max-members", type=int, default=90, help="单方向延拓成员上限（含种子，须 >= 2）"
     )
     args = parser.parse_args(argv)
     if not args.step > 0.0:
         parser.error(f"--step 须为正数（得到 {args.step}）")
     if args.max_members < 2:
-        parser.error(f"--max-members 须 ≥ 2（得到 {args.max_members}）")
+        parser.error(f"--max-members 须 >= 2（得到 {args.max_members}）")
 
     system = CR3BPSystem(
         mu=Datum.DE421.mu, primary="Earth", secondary="Moon"
     )._with_default_scales()
     dynamics = CR3BPDynamics(system)
     print(
-        f"# μ = {system.mu!r}（DE421 地月）、DU = {_char_length(dynamics):.1f} km、"
+        f"# mu = {system.mu!r}（DE421 地月）、DU = {_char_length(dynamics):.1f} km、"
         f"月心 x = {1.0 - system.mu:.6f}"
     )
 
@@ -294,7 +294,7 @@ def main(argv: list[str] | None = None) -> int:
     for jump in scan.branch_jumps:
         print(
             f"#   跳支 [{jump.parameter_lo:.6f}, {jump.parameter_hi:.6f}]"
-            f" Δν_max={jump.max_displacement:.6f}"
+            f" Delta nu_max={jump.max_displacement:.6f}"
         )
 
     vertical: list[tuple[CriticalPoint, float, float]] = []  # (点, 振幅, vt)
@@ -315,19 +315,19 @@ def main(argv: list[str] | None = None) -> int:
         if abs(vt - 1.0) <= _VT_TOL:
             vertical.append((point, amplitude, vt))
         else:
-            # ν 跨 +2 但 vt 不过 1：疑似面内对（非垂直临界），不得计入结论
+            # nu 跨 +2 但 vt 不过 1：疑似面内对（非垂直临界），不得计入结论
             gated_out += 1
             print(
-                f"#   ↑ ν=+2 候选（疑似面内对，非垂直临界）："
+                f"#   ↑ nu=+2 候选（疑似面内对，非垂直临界）："
                 f"|vt-1|={abs(vt - 1.0):.3e} > {_VT_TOL:.1e}"
             )
 
     if gated_out:
-        print(f"# 另有 {gated_out} 个 ν=+2 候选未通过 |vt-1| ≤ {_VT_TOL:.1e} 门控（疑似面内对）")
+        print(f"# 另有 {gated_out} 个 nu=+2 候选未通过 |vt-1| <= {_VT_TOL:.1e} 门控（疑似面内对）")
 
     if not vertical:
         clean = not scan.failures and not scan.branch_jumps
-        print("# 未在已覆盖的平面 DRO 族参数域内发现 ν 跨 +2（垂直临界）穿越。", file=sys.stderr)
+        print("# 未在已覆盖的平面 DRO 族参数域内发现 nu 跨 +2（垂直临界）穿越。", file=sys.stderr)
         if decreasing.at_domain_edge and increasing.at_domain_edge and clean:
             print(
                 "# 两侧延拓均走到族参数域边界、扫描无失败点与跳支区间：属物理阻塞，"

@@ -26,7 +26,7 @@ issue #637 要求在地球停泊弧段支持 NRLMSISE-00（Picone et al. 2002）
 
 ### 1. 大气密度接口扩为 `(高度, 历元, 大地坐标)`，两模型统一签名
 
-`ExponentialAtmosphere.density` 增加仅关键字参数 `epoch_et` / `geodetic_lat_deg` / `geodetic_lon_deg`，本模型忽略。“高度”由其自行按球面高度 `|r| − R_EARTH` 解释。`NRLMSISE00Atmosphere.density` 要求同样三个参数（必填）。
+`ExponentialAtmosphere.density` 增加仅关键字参数 `epoch_et` / `geodetic_lat_deg` / `geodetic_lon_deg`，本模型忽略。“高度”由其自行按球面高度 `|r| - R_EARTH` 解释。`NRLMSISE00Atmosphere.density` 要求同样三个参数（必填）。
 
 统一签名让 `DragModel` 与 Rust drag 管线可以按大气模型类型分派而不必分别适配接口，也避免调用方在两条路径间写两套调用代码。
 
@@ -34,7 +34,7 @@ Rust 侧的落点在 `crates/e2m2e-forces/src/forces/drag.rs`：新增 `DragAtmo
 
 ### 2. NRLMSISE-00 数值只在 Rust，Python 经绑定查询
 
-与 ADR 0030 一致：领域数值在 `crates/e2m2e-forces/src/nrlmsise00/`，`e2m2e/algorithm/forces/atmosphere.py` 只做参数校验与编排，经 `nrlmsise00_density_py(epoch_et, alt, lat, lon, f107_daily, f107_avg, ap[7]) -> (ρ, T)` 查询。
+与 ADR 0030 一致：领域数值在 `crates/e2m2e-forces/src/nrlmsise00/`，`e2m2e/algorithm/forces/atmosphere.py` 只做参数校验与编排，经 `nrlmsise00_density_py(epoch_et, alt, lat, lon, f107_daily, f107_avg, ap[7]) -> (rho, T)` 查询。
 
 该 PyO3 接口属 ABI 表面，`crates/e2m2e-integrators/abi-version.txt` 随之加 1（从 24 升到 25），既有安装的扩展与 Python 侧版本不一致时按 ADR 0039 的 ABI 门显式报错并提示 `make dev`，不静默降级。
 
@@ -47,7 +47,7 @@ Rust 侧的落点在 `crates/e2m2e-forces/src/forces/drag.rs`：新增 `DragAtmo
 ### 4. 静态空间天气的输入语义与 Ap 史启用规则
 
 - `ap` 传标量（或 7 元全等序列）时是静态空间天气：Rust 侧用标量日 Ap（`ap[0]`），即参考实现的 `switch 9 = +1` 路径。
-- `ap` 传 7 元非全等序列时是暴时历史：Rust 侧用 3 小时分辨率的 Ap 史先验（`gtd7d` + `switch 9 = −1` 路径，`sg0` 加权的 `apt[0]`）。
+- `ap` 传 7 元非全等序列时是暴时历史：Rust 侧用 3 小时分辨率的 Ap 史先验（`gtd7d` + `switch 9 = -1` 路径，`sg0` 加权的 `apt[0]`）。
 - 判定规则统一为“`ap[1..7]` 是否与 `ap[0]` 不同”，Python 绑定、Python 类与 Rust drag 管线共用同一条规则，避免两侧分歧。
 - 本模型不接任何外部空间天气数据源：F10.7 与 Ap 由调用方显式注入。
 
@@ -61,7 +61,7 @@ Rust 侧的落点在 `crates/e2m2e-forces/src/forces/drag.rs`：新增 `DragAtmo
 
 ### 6. 大地坐标转换用 WGS84 + Bowring，独立成模块
 
-`crates/e2m2e-forces/src/geodesy.rs` 提供 `ecef_to_geodetic`（纯数学、无 SPICE）：WGS84 椭球（a = 6378.137 km、1/f = 298.257223563），Bowring (1985) 单步闭式解。近地空间（0–1000 km）往返残差 ≤ 1e-7 deg 与 ≤ 1e-4 km，远小于大气密度标高，对阻力流场无可见影响。
+`crates/e2m2e-forces/src/geodesy.rs` 提供 `ecef_to_geodetic`（纯数学、无 SPICE）：WGS84 椭球（a = 6378.137 km、1/f = 298.257223563），Bowring (1985) 单步闭式解。近地空间（0–1000 km）往返残差 <= 1e-7 deg 与 <= 1e-4 km，远小于大气密度标高，对阻力流场无可见影响。
 
 ### 7. ET 到 UTC 的换算走星历预采样缓存，保住并行区零 cspice
 
@@ -69,7 +69,7 @@ Rust 侧的落点在 `crates/e2m2e-forces/src/forces/drag.rs`：新增 `DragAtmo
 
 为什么必须进缓存：NRLMSISE-00 是仓库里第一个需要日历量的力模型。若每次求值直接调 `et2utc`，它就绕过了 ADR 0016 用 `StrictGuard` 建立的“并行区零 cspice”保证，而多重打靶、分段打靶、分段积分的并行段积分正是靠该保证避免并发 cspice 损坏内核池（`SPICE(DAFFRNOTFOUND)` 或 panic）。而且 `design_orbit` 会把用户力模型原样传进这些入口，调用方无法自己规避。
 
-精度口径：缓存内 UTC 相对 ET 是斜率为 1 的分段线性函数，插值误差只来自 TDB−UTC 周期项（< 2 ms）。仅当某采样区间内含闰秒跳变时误差可达 1 s（该秒被摊到整个采样区间）。1 s 的 UT 差对应日侧隆起 0.004°，对阻力无可见影响。插值是纯数值且确定性，满足打靶路径“串行与并行逐位一致”的要求。
+精度口径：缓存内 UTC 相对 ET 是斜率为 1 的分段线性函数，插值误差只来自 TDB-UTC 周期项（< 2 ms）。仅当某采样区间内含闰秒跳变时误差可达 1 s（该秒被摊到整个采样区间）。1 s 的 UT 差对应日侧隆起 0.004°，对阻力无可见影响。插值是纯数值且确定性，满足打靶路径“串行与并行逐位一致”的要求。
 
 ## 影响
 

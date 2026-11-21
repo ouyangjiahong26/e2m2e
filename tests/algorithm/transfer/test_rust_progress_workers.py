@@ -33,7 +33,7 @@ MU = Datum.DE421.mu  # 地月质量参数
 def _circular_orbit(xc: float, r: float, n: int, t_max: float = 6.28) -> np.ndarray:
     """绕 (xc, 0) 的平面圆轨道（CR3BP 无量纲），返回 (n, 6) 状态数组。
 
-    速度取逆时针圆周切向，α 缩放切向速度后轨道仍稳定，不触发积分发散。
+    速度取逆时针圆周切向，alpha 缩放切向速度后轨道仍稳定，不触发积分发散。
     """
     t = np.linspace(0.0, t_max, n)
     states = np.zeros((n, 6))
@@ -89,8 +89,8 @@ def test_progress_callback_fires_per_departure() -> None:
         progress_callback=cb,
     )
     assert len(results) == n_dep * n_alpha
-    # 出发粒度：每个 departure 最后一个 α 完成时 send 一次（=1），drainer 可能聚合
-    # 多次 send 为一次 call1（降 GIL 开销），故 len(deltas) ≤ n_dep；但 delta 恒 > 0
+    # 出发粒度：每个 departure 最后一个 alpha 完成时 send 一次（=1），drainer 可能聚合
+    # 多次 send 为一次 call1（降 GIL 开销），故 len(deltas) <= n_dep；但 delta 恒 > 0
     # （completed 单调不减）、sum == n_dep（终值==出发点数）。
     assert sum(deltas) == n_dep
     assert len(deltas) <= n_dep
@@ -147,7 +147,7 @@ def test_trajectory_filtered_for_non_converged() -> None:
         assert r["transfer_times"] is None
 
     # 近场景：arrival 与 dep 同心（xc=0.9），半径 0.12 vs dep 0.08，
-    # 半径差 0.04 < min_distance_threshold=0.05，α=1.0 时轨迹最近距 ≈0.04 → 收敛。
+    # 半径差 0.04 < min_distance_threshold=0.05，alpha=1.0 时轨迹最近距 approx 0.04 → 收敛。
     arrival_near = _circular_orbit(0.9, 0.12, 30)
     r_near = grid_search_rust(**_kwargs(dep_states, dep_times, alpha_grid, arrival_near))
     assert len(r_near) == n_dep * n_alpha

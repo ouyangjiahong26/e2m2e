@@ -1,7 +1,7 @@
 """分区可容纳域可行性诊断（issue #789）。
 
 给定短弧 attributable（角度与角速率，可选距离变率观测），把分区框架自身的
-判据（五区分类 Table 1 半长轴带）当约束，在距离 ρ 与距离变率 ρ̇ 平面上枚举
+判据（五区分类 Table 1 半长轴带）当约束，在距离 rho 与距离变率 rho_dot 平面上枚举
 可容纳域，量化可行域面积、跨分区歧义与距离变率通道的收缩贡献，并给出对
 传感器精度档位的敏感性。结论数字与 `docs/plans/admissible-domain-feasibility.md`
 一一对应，表名以本脚本 stdout 的 T1 到 T6 为准。
@@ -9,18 +9,18 @@
 口径登记（跑数前写死，跑完后不得放宽）：
 
 - 观测锚点取地心（地球中心），惯性轴取历元 t0=0 时的会合系轴。锚点不引入
-  站址、测量方程与估计器，ρ 恰为分区判据的地心距轴，观测平面与判据平面
-  同轴可比。会合系速度按 v_syn = v_inertial − ω×r 归算（月球圆轨道自检）。
+  站址、测量方程与估计器，rho 恰为分区判据的地心距轴，观测平面与判据平面
+  同轴可比。会合系速度按 v_syn = v_inertial - omega×r 归算（月球圆轨道自检）。
 - attributable 的名义值取真值状态的精确几何换算，短弧采样只用于三次多项式
   拟合的估计协方差（传感器敏感性用），不改名义值。
-- 判据复用：网格标签 = `classify_by_semi_major_axis` 在 a/a☾ 轴上的采样表
-  （表界之外按判据本身钳位），a(ρ,ρ̇) 用与 `classify_state` 相同的
+- 判据复用：网格标签 = `classify_by_semi_major_axis` 在 a/a_moon 轴上的采样表
+  （表界之外按判据本身钳位），a(rho,rho_dot) 用与 `classify_state` 相同的
   vis-viva 闭合式，双曲（能量非负）无标签，与 `classify_state` 行为一致。
-- 网格：ρ 对数均匀 [R⊕+200 km, 1.05 r_H⊕]，1440 点，ρ̇ 均匀 ±12 km/s，
-  481 点。面积按格点计数 × 格元面积（非均匀 ρ 网格逐格元计）。
+- 网格：rho 对数均匀 [R_earth+200 km, 1.05 r_H_earth]，1440 点，rho_dot 均匀 ±12 km/s，
+  481 点。面积按格点计数 × 格元面积（非均匀 rho 网格逐格元计）。
 - 弧长档：10 min / 1 h / 6 h，采样步长 30 s / 120 s / 300 s。
-- 多普勒：毫米每秒级条带宽度（±3σ ≤ 6e-5 km/s）远小于 ρ̇ 网格步长
-  （0.05 km/s），消融与扫描一律按 ρ̇ 精确行求值（完美多普勒极限），行平移
+- 多普勒：毫米每秒级条带宽度（±3 sigma <= 6e-5 km/s）远小于 rho_dot 网格步长
+  （0.05 km/s），消融与扫描一律按 rho_dot 精确行求值（完美多普勒极限），行平移
   饱和证据单列。光学 1 到 10 角秒（逐坐标独立高斯），MC 抽样 120 次。
 
 复跑（不依赖网络、SPICE 内核与外部数据，需已构建 Rust 扩展 `make dev`）::
@@ -73,8 +73,8 @@ PROP_RTOL = 1e-12
 PROP_ATOL = 1e-12
 RAD_PER_ARCSEC = math.pi / (180.0 * 3600.0)
 
-# 真值轨道生成参数：名称、根数半长轴 a/a☾（地心惯性二体）、e、i、Ω、ω、
-# 目标分区。会合系元素口径下 a_syn 与根数半长轴不同（v_syn = v − ω×r），
+# 真值轨道生成参数：名称、根数半长轴 a/a_moon（地心惯性二体）、e、i、Omega、omega、
+# 目标分区。会合系元素口径下 a_syn 与根数半长轴不同（v_syn = v - omega×r），
 # 分区隶属以 classify_state 的 a_syn 判定，根数只作生成器。
 TRUTH_CASES: tuple[tuple[str, float, float, float, float, float, RegionId], ...] = (
     ("terrestrial", 0.105, 0.05, 25.0, 40.0, 60.0, RegionId.TERRESTRIAL),
@@ -101,7 +101,7 @@ REGION_CN: dict[int, str] = {
     RegionId.HELIOCENTRIC.value: "日心区域",
 }
 ALL_REGION_IDS: tuple[int, ...] = tuple(REGION_CN)
-#: a/a☾ 超出采样表上界时的判据钳位标签（a > r_H⊕ ⇒ 月外 + 日心）。
+#: a/a_moon 超出采样表上界时的判据钳位标签（a > r_H_earth ⇒ 月外 + 日心）。
 _CLAMP_HI_BITS = (1 << RegionId.TRANSLUNAR.value) | (1 << RegionId.HELIOCENTRIC.value)
 _CLAMP_LO_BITS = 1 << RegionId.TERRESTRIAL.value
 
@@ -120,14 +120,14 @@ class Attributable:
     def perturbed(
         self, d_alpha: float, d_delta: float, d_adot: float, d_ddot: float
     ) -> Attributable:
-        """按 (α, δ, α̇, δ̇) 扰动重建视线基。"""
+        """按 (alpha, delta, alpha_dot, delta_dot) 扰动重建视线基。"""
         return attributable_from_angles(
             self.alpha + d_alpha, self.delta + d_delta, self.adot + d_adot, self.ddot + d_ddot
         )
 
 
 def attributable_from_angles(alpha: float, delta: float, adot: float, ddot: float) -> Attributable:
-    """(α, δ, α̇, δ̇) → 单位视线 u 与视线变率 u̇。"""
+    """(alpha, delta, alpha_dot, delta_dot) → 单位视线 u 与视线变率 u_dot。"""
     ca, sa, cd, sd = math.cos(alpha), math.sin(alpha), math.cos(delta), math.sin(delta)
     u = np.array([cd * ca, cd * sa, sd])
     e_alpha = np.array([-sa, ca, 0.0])
@@ -148,11 +148,12 @@ def attributable_from_state(r_i: np.ndarray, v_i: np.ndarray) -> Attributable:
     e_delta = np.array(
         [-math.sin(delta) * math.cos(alpha), -math.sin(delta) * math.sin(alpha), math.cos(delta)]
     )
-    # 视向投影除以 ρ 才是角速率：α̇cosδ = (v⊥·e_α)/ρ、δ̇ = (v⊥·e_δ)/ρ。
+    # 视向投影除以 rho 才是角速率：alpha_dot cosdelta = (v perp ·e_alpha)/rho、
+    # delta_dot = (v perp ·e_delta)/rho。
     adot = float(v_perp @ e_alpha) / (rho * math.cos(delta))
     ddot = float(v_perp @ e_delta) / rho
     att = attributable_from_angles(alpha, delta, adot, ddot)
-    # 几何自洽：|u|=1、u⊥u̇、|u̇|² = α̇²cos²δ + δ̇²。
+    # 几何自洽：|u|=1、u perp u_dot、|u_dot|^2 = alpha_dot^2 cos^2 delta + delta_dot^2。
     assert abs(float(np.linalg.norm(att.u)) - 1.0) < 1e-12
     assert abs(float(att.u @ att.udot)) < 1e-12
     ud2 = float(np.linalg.norm(att.udot)) ** 2
@@ -231,7 +232,7 @@ def build_truth_cases(c, sys_) -> list[TruthCase]:
 
 
 def build_a_table(sys_) -> tuple[np.ndarray, np.ndarray]:
-    """a/a☾ 轴上按库函数采样分区标签位掩码。"""
+    """a/a_moon 轴上按库函数采样分区标签位掩码。"""
     nodes = np.linspace(A_TABLE_LO, A_TABLE_HI, A_TABLE_N)
     bits = np.zeros(A_TABLE_N, dtype=np.int8)
     for k, a in enumerate(nodes):
@@ -264,11 +265,11 @@ def domain_bits(
     nodes: np.ndarray,
     bits: np.ndarray,
 ) -> np.ndarray:
-    """(ρ, ρ̇) 网格 → 分区标签位掩码矩阵，形状 (N_ρ̇, N_ρ)。
+    """(rho, rho_dot) 网格 → 分区标签位掩码矩阵，形状 (N_rho_dot, N_rho)。
 
-    隐含地心惯性状态：r = ρu、v = ρ̇u + ρu̇。会合系速度 v_syn = v − ω×r，
-    |v_syn|² = ρ̇² + ρ²|u̇ − ω×u|²。a 用 `classify_state` 同款 vis-viva
-    闭合式 a = 1/(2/r − |v_syn|²/GM⊕)。
+    隐含地心惯性状态：r = rho u、v = rho_dot u + rho u_dot。会合系速度 v_syn = v - omega×r，
+    |v_syn|^2 = rho_dot^2 + rho^2|u_dot - omega×u|^2。a 用 `classify_state` 同款 vis-viva
+    闭合式 a = 1/(2/r - |v_syn|^2/GM_earth)。
     """
     q = att.udot - np.cross(omega_vec, att.u)
     q2 = float(q @ q)
@@ -282,7 +283,7 @@ def domain_bits(
 
 
 def rho_weights(rho_grid: np.ndarray) -> np.ndarray:
-    """ρ 格元宽度（km）：非均匀网格取相邻节点中点差，首末半宽外推。"""
+    """rho 格元宽度（km）：非均匀网格取相邻节点中点差，首末半宽外推。"""
     edges = np.empty(rho_grid.size + 1)
     edges[1:-1] = 0.5 * (rho_grid[:-1] + rho_grid[1:])
     edges[0] = rho_grid[0] - 0.5 * (rho_grid[1] - rho_grid[0])
@@ -291,12 +292,12 @@ def rho_weights(rho_grid: np.ndarray) -> np.ndarray:
 
 
 def cell_weights(rho_grid: np.ndarray, rrdot_grid: np.ndarray) -> np.ndarray:
-    """格元面积权重（km·km/s）= ρ 格元宽 × ρ̇ 步长。"""
+    """格元面积权重（km·km/s）= rho 格元宽 × rho_dot 步长。"""
     return rho_weights(rho_grid) * (rrdot_grid[1] - rrdot_grid[0])
 
 
 def mask_area(mask: np.ndarray, w: np.ndarray) -> float:
-    """布尔域面积：mask 取 (N_ρ̇, N_ρ) 掩码或 (N_ρ,) 行向量，权重随 ρ。"""
+    """布尔域面积：mask 取 (N_rho_dot, N_rho) 掩码或 (N_rho,) 行向量，权重随 rho。"""
     return float((mask.astype(np.float64) @ w).sum())
 
 
@@ -308,7 +309,7 @@ def region_areas(masks: np.ndarray, w: np.ndarray) -> dict[int, float]:
 def overlap_index(
     masks: np.ndarray, w: np.ndarray, rid_a: int, rid_b: int
 ) -> tuple[float, float, float]:
-    """分区对 (A,B) 的面积重叠指标 |A∩B|/|A∪B| 与两域面积。"""
+    """分区对 (A,B) 的面积重叠指标 |A cap B|/|A cup B| 与两域面积。"""
     ma = (masks >> rid_a & 1).astype(bool)
     mb = (masks >> rid_b & 1).astype(bool)
     area_a = mask_area(ma, w)
@@ -332,12 +333,12 @@ def boundary_report(masks: np.ndarray, rid: int) -> dict[str, int]:
 def synthesize_arc(
     case: TruthCase, band_s: float, c, sys_
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """真值弧采样：CR3BP 传播 → 地心惯性 (α, δ) 序列（弧中点为 t0=0）。"""
+    """真值弧采样：CR3BP 传播 → 地心惯性 (alpha, delta) 序列（弧中点为 t0=0）。"""
     require_rust_extension("propagate_cr3bp_py")
     step = CADENCE_S[band_s]
     # 初值语义：state0 是 t_span[0] 处的状态。以 t0=0 为中心分正负两腿传播。
     t_pos = np.arange(0.0, 0.5 * band_s + 0.5 * step, step)
-    t_neg_desc = -t_pos[1:]  # [−step, …, −T/2]，降序，span 终点为最负端
+    t_neg_desc = -t_pos[1:]  # [-step, …, -T/2]，降序，span 终点为最负端
     state0 = np.concatenate(
         [
             case.syn_bary_km[:3] / c.moon_a_km,
@@ -358,8 +359,8 @@ def synthesize_arc(
     delta = np.empty(t_s.size)
     for k in range(t_s.size):
         dp_syn = states[k, :3] * c.moon_a_km - p_earth
-        # 会合系绕 z 以 +ω 相对惯性系旋转，分量回惯性系为 r_I = R_z(+ωt) r_syn。
-        # t=0 两系重合，弧中点回代检查在 θ=0 处，方向错误靠本注释与月球绕行
+        # 会合系绕 z 以 +omega 相对惯性系旋转，分量回惯性系为 r_I = R_z(+omega t) r_syn。
+        # t=0 两系重合，弧中点回代检查在 theta=0 处，方向错误靠本注释与月球绕行
         # 方向（逆时针）共同锚定。
         rot = rot_z(c.cr3bp_mean_motion_rad_s * t_s[k])
         r_i = rot @ dp_syn
@@ -368,8 +369,8 @@ def synthesize_arc(
         rho = float(np.linalg.norm(r_i))
         delta[k] = math.asin(r_i[2] / rho)
         alpha[k] = math.atan2(r_i[1], r_i[0])
-    # α 逐点 atan2 在弧不跨分支切割时 unwrap 不改值，跨 ±π 时展开为连续
-    # 序列，避免三次拟合把 2π 跳变误计为模型残差。
+    # alpha 逐点 atan2 在弧不跨分支切割时 unwrap 不改值，跨 ±pi 时展开为连续
+    # 序列，避免三次拟合把 2 pi 跳变误计为模型残差。
     alpha = np.unwrap(alpha)
     return t_s, alpha, delta
 
@@ -381,7 +382,7 @@ def fit_covariance(
     tau_h = (t_s - t_s[t_s.size // 2]) / 3600.0
     van = np.vander(tau_h, FIT_DEGREE + 1, increasing=True)
     ata_inv = np.linalg.inv(van.T @ van) * sigma_rad**2
-    # 值 = c0（τ=0），速率 = c1（rad/h → rad/s 除以 3600）。
+    # 值 = c0（tau=0），速率 = c1（rad/h → rad/s 除以 3600）。
     scale = np.array([1.0, 1.0 / 3600.0])
     cov = ata_inv[:2, :2] * scale[:, None] * scale[None, :]
     coef, *_ = np.linalg.lstsq(van, series, rcond=None)
@@ -390,10 +391,10 @@ def fit_covariance(
 
 
 def mc_draws(att: Attributable, cov_alpha: np.ndarray, cov_delta: np.ndarray, rng) -> np.ndarray:
-    """从拟合协方差联合抽取 (dα, dδ, dα̇, dδ̇) 扰动样本。"""
+    """从拟合协方差联合抽取 (dalpha, ddelta, dalpha_dot, ddelta_dot) 扰动样本。"""
     da = rng.multivariate_normal(np.zeros(2), cov_alpha, size=N_MC)
     dd = rng.multivariate_normal(np.zeros(2), cov_delta, size=N_MC)
-    # 协方差在 (αcosδ)′ 上给出，线性化到 α̇：÷cosδ（二阶项角秒级可忽略）。
+    # 协方差在 (alpha cosdelta)′ 上给出，线性化到 alpha_dot：/ cosdelta（二阶项角秒级可忽略）。
     cd = math.cos(att.delta)
     return np.column_stack([da[:, 0] / cd, dd[:, 0], da[:, 1] / cd, dd[:, 1]])
 
@@ -422,9 +423,9 @@ def main() -> int:
     rho_grid = np.geomspace(rho_min, rho_cap, N_RHO)
     rrdot_grid = np.linspace(-RRDOT_LIMIT_KM_S, RRDOT_LIMIT_KM_S, N_RRDOT)
 
-    # 帧约定自检：月球圆轨道（a=a☾、e=0、i=0）在地心惯性系下的圆速度经
-    # ω×r 扣除后会合系速度应为零，位置应与月球位置重合（残差来自月球平均
-    # 运动用 μ⊕、会合旋转用 μ⊕+μ☾ 的 0.4% 口径差，阈值按此放宽）。
+    # 帧约定自检：月球圆轨道（a=a_moon、e=0、i=0）在地心惯性系下的圆速度经
+    # omega×r 扣除后会合系速度应为零，位置应与月球位置重合（残差来自月球平均
+    # 运动用 mu_earth、会合旋转用 mu_earth+mu_moon 的 0.4% 口径差，阈值按此放宽）。
     moon_state = elements_to_state(c.moon_a_km, 0.0, 0.0, 0.0, 0.0, 0.0, c.earth_gm)
     moon_v_syn = moon_state[3:] - np.cross(omega_vec, moon_state[:3])
     assert float(np.linalg.norm(moon_v_syn)) < 0.01, "月球闭合自检失败"
@@ -455,8 +456,8 @@ def main() -> int:
         fast = domain_bits(att, omega_vec, np.array([rho]), np.array([rrd]), c, nodes, bits)
         fast_ids = {r for r in ALL_REGION_IDS if fast[0, 0] >> r & 1}
         assert fast_ids == lib, (rho, rrd, fast_ids, lib)
-    # 旋转方向自检（t≠0）：合成弧在 t0 处的数值角速率必须等于 attributable
-    # 的 α̇ 与 δ̇，方向转反时该差约为 2ω 量级，远超容差。
+    # 旋转方向自检（t != 0）：合成弧在 t0 处的数值角速率必须等于 attributable
+    # 的 alpha_dot 与 delta_dot，方向转反时该差约为 2 omega 量级，远超容差。
     for case in cases:
         t_chk, a_chk, d_chk = synthesize_arc(case, ARC_BANDS_S[0], c, sys_)
         mid = t_chk.size // 2
@@ -483,7 +484,10 @@ def main() -> int:
 
     # ---- T2 域图与面积（噪声自由） ----
     print("\nT2 可容纳域面积（噪声自由 attributable，单位 km·km/s）与有界性")
-    print("边触计数顺序：ρ 下界与 ρ 上界为触格的 ρ̇ 档数，ρ̇ 下界与上界为触格的 ρ 列数")
+    print(
+        "边触计数顺序：rho 下界与 rho 上界为触格的 rho_dot 档数，"
+        "rho_dot 下界与上界为触格的 rho 列数"
+    )
     domap: dict[str, np.ndarray] = {}
     w = cell_weights(rho_grid, rrdot_grid)
     map_runtime: dict[str, float] = {}
@@ -503,13 +507,13 @@ def main() -> int:
                 )
         print(f"{case.name}（建图 {map_runtime[case.name] * 1e3:.0f} ms）: " + "; ".join(parts))
 
-    # ---- T3 分区对歧义（噪声自由，含全平面与 ρ̇ 精确行） ----
-    print("\nT3 分区对重叠指标 |A∩B|/|A∪B|（噪声自由）")
+    # ---- T3 分区对歧义（噪声自由，含全平面与 rho_dot 精确行） ----
+    print("\nT3 分区对重叠指标 |A cap B|/|A cup B|（噪声自由）")
     print("case, pair, 共存全域, 重叠全域, 共存行, 重叠行")
     w_rho = rho_weights(rho_grid)
 
     def row_of(att: Attributable, rrdot: float) -> np.ndarray:
-        """ρ̇ 精确行标签（整 ρ 网格），即完美多普勒极限。"""
+        """rho_dot 精确行标签（整 rho 网格），即完美多普勒极限。"""
         return domain_bits(att, omega_vec, rho_grid, np.array([rrdot]), c, nodes, bits)[0]
 
     for case in cases:
@@ -528,11 +532,11 @@ def main() -> int:
                     f"{coexist_full}, {ov_full:.4f}, {coexist_row}, {ov_row:.4f}"
                 )
 
-    # ---- T4 距离变率消融（按 ρ̇ 精确行求值） ----
-    # 毫米每秒级条带宽度（±3σ ≤ 6e-5 km/s）远小于 ρ̇ 网格步长（0.05 km/s），
-    # 条带退化为 ρ̇ = ρ̇_meas 的精确行，即完美多普勒极限。
-    print("\nT4 距离变率消融（多普勒按 ρ̇ 精确行求值，即完美多普勒极限）")
-    print("case, region, 全域面积(km·km/s), ρ投影跨度(km), 行跨度(km), 收缩比")
+    # ---- T4 距离变率消融（按 rho_dot 精确行求值） ----
+    # 毫米每秒级条带宽度（±3 sigma <= 6e-5 km/s）远小于 rho_dot 网格步长（0.05 km/s），
+    # 条带退化为 rho_dot = rho_dot_meas 的精确行，即完美多普勒极限。
+    print("\nT4 距离变率消融（多普勒按 rho_dot 精确行求值，即完美多普勒极限）")
+    print("case, region, 全域面积(km·km/s), rho投影跨度(km), 行跨度(km), 收缩比")
     for case in cases:
         masks = domap[case.name]
         row = row_of(case.att, case.rrdot_km_s)
@@ -553,8 +557,8 @@ def main() -> int:
     # 超过时 attributable 模型先于传感器失效，该行标 残差超噪声。
     print("\nT5 光学角精度敏感性（MC 抽样，行求值，报告真值分区）")
     print(
-        "case, band_s, sigma_arcsec, sigma_rate_mas/s, 残差αcosδ(arcsec), "
-        "残差δ(arcsec), 全域面积p10/中位/p90(km·km/s), 行跨度p10/中位/p90(km), "
+        "case, band_s, sigma_arcsec, sigma_rate_mas/s, 残差alpha cosdelta(arcsec), "
+        "残差delta(arcsec), 全域面积p10/中位/p90(km·km/s), 行跨度p10/中位/p90(km), "
         "混淆发生率, 模型"
     )
     for case in cases:
@@ -597,7 +601,7 @@ def main() -> int:
                 )
 
     # ---- T6 多普勒档位（饱和证据 + MC 行重叠） ----
-    print("\nT6 多普勒精度扫描（σ_θ=1 角秒，弧长 6 h，ρ̇ 行求值）")
+    print("\nT6 多普勒精度扫描（sigma_theta=1 角秒，弧长 6 h，rho_dot 行求值）")
     print("case, sigma_mm_s, 行跨度中位(km), 行内分区对最大重叠(中位)")
     band6 = ARC_BANDS_S[-1]
     shift_mm_max = max(SIGMA_RRDOT_SWEEP_MM_S) * STRIP_SIGMA
@@ -635,10 +639,10 @@ def main() -> int:
         payload = {"rho_grid": rho_grid, "rrdot_grid": rrdot_grid}
         for case in cases:
             payload[f"bits_{case.name}"] = domap[case.name]
-            # 精确行随域图一并落盘：真值 ρ̇ 不在网格节点上，行结构表以此为准。
+            # 精确行随域图一并落盘：真值 rho_dot 不在网格节点上，行结构表以此为准。
             payload[f"row_{case.name}"] = row_of(case.att, case.rrdot_km_s)
         np.savez_compressed(args.npz, **payload)
-        print(f"\n域图与 ρ̇ 精确行已写入 {args.npz}")
+        print(f"\n域图与 rho_dot 精确行已写入 {args.npz}")
     print("\nALL CHECKS PASSED")
     return 0
 

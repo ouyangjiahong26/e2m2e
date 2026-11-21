@@ -1,19 +1,19 @@
 """CR3BP 多项式流的一致半径-阶数曲线（issue #786；ADR 0059）。
 
 对北族 L2 NRHO 种子做半周期弧的多项式流传播：逐阶（1..8）把终点
-Taylor 映射编译为 CompiledDa，在 16 个固定伪随机 R⁶ 单位方向上比较
+Taylor 映射编译为 CompiledDa，在 16 个固定伪随机 R^6 单位方向上比较
 映射求值与 PD78 重积分的 ND 状态最大偏差，二分求每方向满足偏差
-≤ TOL 的最大半径 ρ*，一致半径取各方向 ρ* 的最小值，落盘 CSV
+<= TOL 的最大半径 rho*，一致半径取各方向 rho* 的最小值，落盘 CSV
 ``datasets/da_flow/uniform_radius_nrho_l2.csv`` 并打印表格。
 
 一致性判据（ND 状态 max 范数，无量纲）——流多项式的常数项就是名义
 状态，求值结果直接对拍重积分，不再另加名义项：
-    error(ρ, dir) = max | compiled.eval(ρ·dir)
-                            − propagate_cr3bp(SEED + ρ·dir).states[-1] |
+    error(rho, dir) = max | compiled.eval(rho·dir)
+                            - propagate_cr3bp(SEED + rho·dir).states[-1] |
 
 半径区间 [1e-8, 1e-1]，二分 36 次（区间收敛到 ~1e-18 相对宽度）。二分假设
-误差随 ρ 单调增长（Taylor 余项随偏差增大）：先探测区间上界，满足则直接取
-上界，否则二分收敛到满足偏差 ≤ TOL 的最大半径 ρ*。
+误差随 rho 单调增长（Taylor 余项随偏差增大）：先探测区间上界，满足则直接取
+上界，否则二分收敛到满足偏差 <= TOL 的最大半径 rho*。
 重积分容差 1e-13，远低于 TOL=1e-8，不构成瓶颈。
 
 数据集随仓库留档（曲线数据不进默认 pytest；与
@@ -69,7 +69,7 @@ def error_at(compiled: CompiledDa, rho: float, direction: np.ndarray) -> float:
 
 
 def uniform_radius_for_order(order: int) -> tuple[float, float]:
-    """单阶一致半径与该半径处的最大偏差（各方向 ρ* 的最小值口径）。"""
+    """单阶一致半径与该半径处的最大偏差（各方向 rho* 的最小值口径）。"""
     da_init_py(order, 6)
     flow = propagate_cr3bp_da_py(MU, (0.0, ARC), [ARC], SEED.tolist(), order, STEP)
     compiled = CompiledDa.from_das(flow["flows"][-1])

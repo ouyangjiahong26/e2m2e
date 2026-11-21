@@ -1,25 +1,25 @@
 //! Cowell 匀加速精确再现（ADR 0013：按定义验证）。
 //!
-//! 匀加速运动 x'' = a₀ 有解析解 x(t) = x₀ + v₀ t + ½ a₀ t²。
+//! 匀加速运动 x'' = a_0 有解析解 x(t) = x_0 + v_0 t + ½ a_0 t^2。
 //! Cowell 积分的核心特征是对二次多项式的精确再现——若加速度为常数，
-//! 任何阶数 ≥ 2 的 Störmer-Cowell 方法应在机器精度内产生精确结果。
+//! 任何阶数 >= 2 的 Störmer-Cowell 方法应在机器精度内产生精确结果。
 //!
-//! 依据：Cowell 校正器的权重满足 Σᵢ qᵢ = 1 且所有 ⱼ ≥ 1 阶差分
-//! ∇ʲa 在 a=const 时为零，故 h²·q₀·a = h²·a，∑_{j≥1} q_j·∇ʲa = 0。
-//! 结合 x_{n+1} = 2x_n − x_{n-1} + h²a 精确满足匀加速运动的封闭解。
+//! 依据：Cowell 校正器的权重满足 Sigma_i q_i = 1 且所有 j >= 1 阶差分
+//! nabla^j a 在 a=const 时为零，故 h^2·q_0·a = h^2·a，sum_{j >= 1} q_j·nabla^j a = 0。
+//! 结合 x_{n+1} = 2x_n - x_{n-1} + h^2a 精确满足匀加速运动的封闭解。
 //!
 //! # ADR 0013
 //! 匀加速运动的封闭解是二次多项式的“定义”——不依赖任何外部软件或 golden 文件。
 
 use e2m2e_propagation::cowell::{cowell_step, COWELL_HISTORY_LEN};
 
-/// 匀加速运动 1D 测试：a = const，已知 x(t) = x₀ + v₀ t + ½ a t²。
+/// 匀加速运动 1D 测试：a = const，已知 x(t) = x_0 + v_0 t + ½ a t^2。
 ///
 /// 用采样精确 a = const 填充 Cowell 历史缓冲（Cowell 的 a 与 t 无关，
 /// 但与 x 无关也无关）。多次步进后与解析解对比误差应为机器噪声级别。
 #[test]
 fn test_constant_acceleration_exact_reproduction() {
-    let a0 = 5.0; // constant acceleration (m/s²)
+    let a0 = 5.0; // constant acceleration (m/s^2)
     let accel =
         |_t: f64, _x: &[f64]| -> Result<Vec<f64>, std::convert::Infallible> { Ok(vec![a0]) };
 
@@ -28,7 +28,7 @@ fn test_constant_acceleration_exact_reproduction() {
     let h: f64 = 0.01;
 
     // 历史上 a 为 const，所有 8 个加速度采样均为 a0。
-    // x(-h) = x0 − v0·h + ½ a0·h²
+    // x(-h) = x0 - v0·h + ½ a0·h^2
     // x(0)  = x0
     let x_neg_h = x0 - v0 * h + 0.5 * a0 * h * h;
     let mut history: Vec<Vec<f64>> = vec![vec![x_neg_h], vec![x0]];
@@ -44,7 +44,7 @@ fn test_constant_acceleration_exact_reproduction() {
         t += h;
     }
 
-    // 正确答案：x(t) = x₀ + v₀ t + ½ a₀ t² 为匀加速运动二次式
+    // 正确答案：x(t) = x_0 + v_0 t + ½ a_0 t^2 为匀加速运动二次式
     let x_exact = x0 + v0 * t + 0.5 * a0 * t * t;
     let x_cowell = history[1][0]; // Cowell 位置存于 history[1]
     let err = (x_cowell - x_exact).abs();

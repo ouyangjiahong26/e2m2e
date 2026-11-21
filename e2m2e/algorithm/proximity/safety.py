@@ -124,7 +124,7 @@ def check_passive_safety(
         traj_times: 轨迹时间序列，形状 ``(n,)``
         traj_positions: 轨迹位置序列，形状 ``(n, 3)``，km（LVLH 系）
         region: 安全域
-        cov: 相对位置协方差，形状 ``(3, 3)``，km²。None 时不算碰撞概率
+        cov: 相对位置协方差，形状 ``(3, 3)``，km^2。None 时不算碰撞概率
         r_chaser: 追逐器半径，km
         r_target: 目标器半径，km
 
@@ -177,17 +177,17 @@ def max_collision_probability(
     """Chan 最大碰撞概率公式。
 
     最大碰撞概率 = 协方差等比例放大使联合 PDF 等值线切于组合球时的 Pc。
-    组合球半径 R = r_chaser + r_target，相对距离 d，协方差 Σ。
+    组合球半径 R = r_chaser + r_target，相对距离 d，协方差 Sigma。
 
     公式（Chan 2008, 简化球形近似）：
 
-        Pc_max = (R / (2√π σ))³ exp(−d² / (4σ²))
+        Pc_max = (R / (2 sqrt(pi) sigma))^3 exp(-d^2 / (4 sigma^2))
 
-    其中 σ² 为协方差最大特征值（最不利方向）。
+    其中 sigma^2 为协方差最大特征值（最不利方向）。
 
     Args:
         d: 相对距离，km
-        cov: 相对位置协方差，形状 ``(3, 3)``，km²
+        cov: 相对位置协方差，形状 ``(3, 3)``，km^2
         r_chaser: 追逐器半径，km
         r_target: 目标器半径，km
 

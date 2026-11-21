@@ -88,7 +88,7 @@ unchanged; the sole benefit is directory symmetry.
 
 **Flattening to top-level single file/thin module because it resembles
 integrators.** forces is a config-driven domain package (ADR 0004), not a
-binding-layer re-export; similar duty ≠ comparable form.
+binding-layer re-export; similar duty != comparable form.
 
 ## Consequences
 

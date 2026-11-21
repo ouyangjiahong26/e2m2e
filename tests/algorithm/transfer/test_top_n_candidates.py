@@ -2,11 +2,11 @@
 
 契约（opt-in ``top_n``，默认关闭时结果不含候选）：
 
-- 收敛运行返回至多 N 个可行候选，按上报 Δv 升序；每候选携带
-  Δv / tli_epoch / tof_sec / 轨迹快照（含 ADR 0040 ``state_frame`` 词汇
-  的数据系标注）、选中解标记与 Δv 口径（精化后 vs 网格估计）
-- 选中解与默认路径会选出的最优解一致（同 Δv、同轨迹）
-- LGA/WSB 未精化候选的快照 = 搜索候选的自由飞行弧（网格估计 Δv）；
+- 收敛运行返回至多 N 个可行候选，按上报 Delta v 升序；每候选携带
+  Delta v / tli_epoch / tof_sec / 轨迹快照（含 ADR 0040 ``state_frame`` 词汇
+  的数据系标注）、选中解标记与 Delta v 口径（精化后 vs 网格估计）
+- 选中解与默认路径会选出的最优解一致（同 Delta v、同轨迹）
+- LGA/WSB 未精化候选的快照 = 搜索候选的自由飞行弧（网格估计 Delta v）；
   HMN/low_thrust 无搜索-精化两级，单候选（权威解数值）
 - 快照组装失败降级为该候选无轨迹，不影响其余候选与顶层结果
 
@@ -45,7 +45,7 @@ pytestmark = pytest.mark.orchestration
 PERILUNE_FRACTION = 0.35
 TOF_SEC = 10.0 * 86400.0
 
-#: 合成候选的网格 Δv 分档（升序，dimensionless）
+#: 合成候选的网格 Delta v 分档（升序，dimensionless）
 GRID_TOTAL_DVS = (4.06, 4.60, 5.10)
 
 
@@ -144,7 +144,7 @@ class TestLgaTopNCandidates:
         assert len(result.candidates) == 3
 
     def test_exactly_one_selected_and_matches_top_level(self, result):
-        """恰一个选中解；Δv 与轨迹与顶层结果一致（默认路径同一解）。"""
+        """恰一个选中解；Delta v 与轨迹与顶层结果一致（默认路径同一解）。"""
         selected = [c for c in result.candidates if c.selected]
         assert len(selected) == 1
         assert selected[0].delta_v_km_s == pytest.approx(result.delta_v)
@@ -158,7 +158,7 @@ class TestLgaTopNCandidates:
         assert dvs == sorted(dvs)
 
     def test_unrefined_candidates_carry_grid_estimate_and_free_flight_snapshot(self, result):
-        """未精化候选：Δv = 网格估计（total_dv × 特征速度），快照为自由
+        """未精化候选：Delta v = 网格估计（total_dv × 特征速度），快照为自由
         飞行弧（时长换算独立核对：times[-1] = arrival_time_dim × TU）。"""
         system = _canonical_system()
         vu = system.characteristic_velocity
@@ -176,7 +176,7 @@ class TestLgaTopNCandidates:
             assert times[-1] == pytest.approx(TOF_SEC, rel=1e-9)
 
     def test_selected_candidate_refined_flag(self, result):
-        """精化弧在场时选中解标记为已精化（Δv 与顶层同口径）。"""
+        """精化弧在场时选中解标记为已精化（Delta v 与顶层同口径）。"""
         selected = [c for c in result.candidates if c.selected][0]
         assert selected.refined is True
         assert selected.state_frame == STATE_FRAME_SYNODIC_BARYCENTRIC_KM
@@ -326,7 +326,7 @@ class TestWsbTopNCandidates:
         assert selected[0].refined is True
 
     def test_unrefined_candidate_snapshot_is_bcr4bp_free_flight(self, result):
-        """未精化候选：BCR4BP 网格估计 Δv + 自由飞行弧（时长独立核对）。"""
+        """未精化候选：BCR4BP 网格估计 Delta v + 自由飞行弧（时长独立核对）。"""
         from e2m2e.algorithm.dynamics.bcr4bp_system import BCR4BPSystem
 
         vu = BCR4BPSystem.earth_moon().characteristic_velocity

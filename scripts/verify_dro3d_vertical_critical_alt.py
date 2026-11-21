@@ -8,20 +8,20 @@
 本脚本不复用 #689 的扫描口径，用另一套参数化独立复核同一前提：平面 DRO 族上
 不存在面外线性临界点，因而没有可生长的三维周期分岔支。三处参数化与首扫不同：
 
-1. 质量参数取 DE440 的 μ 与 0.01215 各扫一遍。0.01215 是 #847 任务要求给出的
+1. 质量参数取 DE440 的 mu 与 0.01215 各扫一遍。0.01215 是 #847 任务要求给出的
    四位有效数字档，等价于 DE421/DE440 地月质量比 0.012150585…/0.012150584…
-   的四位有效数字截断。首扫只用 DE421 的 μ，结论不得直接外推到其他质量比。
+   的四位有效数字截断。首扫只用 DE421 的 mu，结论不得直接外推到其他质量比。
 2. 延拓变量取近月点 x，即一个周期内距月心最近点的旋转系 x 坐标（DU），用库内
    ``_walk_family`` 按测得值命中目标。首扫以修正器的固定 x0 为延拓变量，
    近月点 x 由轨道几何测得而不是直接取修正参数。
-3. 判据只取单值矩阵的面外特征值模，按 ``max|λ| - 1`` 是否离开零判定，不用
+3. 判据只取单值矩阵的面外特征值模，按 ``max|lambda| - 1`` 是否离开零判定，不用
    z-vz 块半迹。辛结构使稳定侧的特征值严格落在单位圆上，模恒为 1 到积分噪声，
-   所以临界点表现为 ``max|λ| - 1`` 由零跳离，判据按离开零的起始点（onset）
-   定位并在延拓变量上二分精化，与半迹过 +1 是同一事件，λ = +1 处模仍为 1，
-   越过后面外对变为实对，模大于 1。跳支识别用特征值派生的 ν = λ + 1/λ 的
-   相邻位移，ν 不参与判据。
+   所以临界点表现为 ``max|lambda| - 1`` 由零跳离，判据按离开零的起始点（onset）
+   定位并在延拓变量上二分精化，与半迹过 +1 是同一事件，lambda = +1 处模仍为 1，
+   越过后面外对变为实对，模大于 1。跳支识别用特征值派生的 nu = lambda + 1/lambda 的
+   相邻位移，nu 不参与判据。
 
-逐成员记录面外特征值、模间隙 ``max|λ| - 1``、到最近实合并点 ±1 的特征值平面
+逐成员记录面外特征值、模间隙 ``max|lambda| - 1``、到最近实合并点 ±1 的特征值平面
 距离（发生临界时该距离归零）、振幅与周期。输出穿越计数、最近临界距离与两端
 趋势。面外对与面内块、平凡对的解耦逐成员核对，跨块耦合或特征值不匹配时记失败
 点，不计入结论。
@@ -77,9 +77,9 @@ _TARGET_TOL = 1e-6
 #: 延拓步长下限，与生产族行走 ``_walk_family`` 的退半步下限一致。
 _MIN_WALK_STEP = 1e-4
 
-#: 相邻成员稳定性指数 ν = λ + 1/λ 位移的跳支判据，按
-#: |Δν| > threshold·max(1, |ν|) 记跳支。与共享扫描器
-#: ``stability._JUMP_THRESHOLD`` 同口径。判据本身用特征值模，ν 只用于跳支识别。
+#: 相邻成员稳定性指数 nu = lambda + 1/lambda 位移的跳支判据，按
+#: |Delta nu| > threshold·max(1, |nu|) 记跳支。与共享扫描器
+#: ``stability._JUMP_THRESHOLD`` 同口径。判据本身用特征值模，nu 只用于跳支识别。
 _JUMP_THRESHOLD = 0.3
 
 #: 临界点二分精化的延拓变量区间宽与迭代上限。
@@ -168,12 +168,12 @@ def _vertical_eigenvalues(monodromy: np.ndarray) -> tuple[np.ndarray, float, flo
 
 
 def _modulus_gap(values: np.ndarray) -> float:
-    """判据值 max|λ| - 1，稳定侧为零，越过临界后为正。"""
+    """判据值 max|lambda| - 1，稳定侧为零，越过临界后为正。"""
     return float(np.max(np.abs(values)) - 1.0)
 
 
 def _stability_indices(values: tuple[complex, complex]) -> tuple[complex, complex]:
-    """特征值派生的稳定性指数 ν = λ + 1/λ，只用于跳支跟踪，不参与判据。"""
+    """特征值派生的稳定性指数 nu = lambda + 1/lambda，只用于跳支跟踪，不参与判据。"""
     return (
         values[0] + 1.0 / values[0],
         values[1] + 1.0 / values[1],
@@ -359,7 +359,7 @@ def _refine_crossing(
 ) -> tuple[_Member, float, bool]:
     """在近月点 x 上二分临界点，返回 (不稳定侧成员, 区间宽, 是否达标)。
 
-    稳定侧 ``max|λ| - 1`` 恒为零，二分只保留判定变化的分点。区间宽已到
+    稳定侧 ``max|lambda| - 1`` 恒为零，二分只保留判定变化的分点。区间宽已到
     ``_REFINE_TOL`` 时接受当前不稳定侧成员。
     """
     low, high = stable.perilune_x, unstable.perilune_x
@@ -425,20 +425,20 @@ def _report_side(side: _SideResult) -> None:
         f"停止原因：{side.stop_reason}"
     )
     print(
-        f"#   起点 λ = {_format_eigenvalues(first.eigenvalues)}，max|λ| - 1 = "
+        f"#   起点 lambda = {_format_eigenvalues(first.eigenvalues)}，max|lambda| - 1 = "
         f"{first.gap:+.3e}，合并距离 {first.merge_distance:.6e}"
     )
     print(
-        f"#   终点 λ = {_format_eigenvalues(last.eigenvalues)}，max|λ| - 1 = "
+        f"#   终点 lambda = {_format_eigenvalues(last.eigenvalues)}，max|lambda| - 1 = "
         f"{last.gap:+.3e}，合并距离 {last.merge_distance:.6e}"
     )
     print(
-        f"#   max|λ| - 1 最大值 {max(gaps):+.3e}，正值成员 "
+        f"#   max|lambda| - 1 最大值 {max(gaps):+.3e}，正值成员 "
         f"{sum(1 for gap in gaps if gap > _MODULUS_TOL)} 条"
     )
     print(
         f"#   最近临界距离 {distances[nearest]:.6e}（近月点 x={members[nearest].perilune_x:.6f}、"
-        f"振幅 {members[nearest].amplitude_km:.1f} km、λ = "
+        f"振幅 {members[nearest].amplitude_km:.1f} km、lambda = "
         f"{_format_eigenvalues(members[nearest].eigenvalues)}、合并点 "
         f"{_merge_point(members[nearest].eigenvalues):+.0f}）"
     )
@@ -453,7 +453,7 @@ def _report_side(side: _SideResult) -> None:
     if jumps:
         print(f"#   跳支区间 {len(jumps)} 个")
         for lower, upper, displacement in jumps:
-            print(f"#     [{lower:.6f}, {upper:.6f}] Δν_max={displacement:.6f}")
+            print(f"#     [{lower:.6f}, {upper:.6f}] Delta nu_max={displacement:.6f}")
 
 
 def _scan_case(
@@ -468,7 +468,7 @@ def _scan_case(
     dynamics = CR3BPDynamics(system)
     x_moon = 1.0 - mu
     print(
-        f"\n# ===== μ = {mu!r}（{description}）、DU = {_char_length(dynamics):.1f} km、"
+        f"\n# ===== mu = {mu!r}（{description}）、DU = {_char_length(dynamics):.1f} km、"
         f"月心 x = {x_moon:.6f}"
     )
     seed_orbit = _correct_dro(dynamics, _DRO_SEED_X0, None)
@@ -479,7 +479,8 @@ def _scan_case(
         f"{_period(seed_orbit) * _DAYS_PER_TIME_UNIT:.6f} d"
     )
     print(
-        f"# 种子 λ = {_format_eigenvalues(seed.eigenvalues)}，max|λ| - 1 = {seed.gap:+.3e}，"
+        f"# 种子 lambda = {_format_eigenvalues(seed.eigenvalues)}，"
+        f"max|lambda| - 1 = {seed.gap:+.3e}，"
         f"合并距离 {seed.merge_distance:.6e}"
     )
 
@@ -495,7 +496,7 @@ def _scan_case(
     for side in (decreasing, increasing):
         _report_side(side)
         if trace:
-            print("#   x0        近月点 x    振幅(km)   max|λ|-1    合并距离   λ")
+            print("#   x0        近月点 x    振幅(km)   max|lambda|-1    合并距离   lambda")
             for member in side.members:
                 print(
                     f"    {member.x0:.6f}  {member.perilune_x:.6f}  {member.amplitude_km:10.1f}"
@@ -515,27 +516,27 @@ def _scan_case(
         lower, upper = ordered[low_index], ordered[high_index]
         refined, width, converged = _refine_crossing(dynamics, lower, upper)
         print(
-            f"# 穿越：近月点 x ∈ [{lower.perilune_x:.9f}, {upper.perilune_x:.9f}]，"
+            f"# 穿越：近月点 x in [{lower.perilune_x:.9f}, {upper.perilune_x:.9f}]，"
             f"精化后不稳定侧 x={refined.perilune_x:.9f}（区间宽 {width:.3e}，"
-            f"{'已达标' if converged else '未达标'}），λ = "
-            f"{_format_eigenvalues(refined.eigenvalues)}，max|λ| - 1 = {refined.gap:+.3e}，"
+            f"{'已达标' if converged else '未达标'}），lambda = "
+            f"{_format_eigenvalues(refined.eigenvalues)}，max|lambda| - 1 = {refined.gap:+.3e}，"
             f"合并点 {_merge_point(refined.eigenvalues):+.0f}"
         )
     clean = not jumps
     if pairs:
         print(
-            f"# 结论（μ = {mu!r}）：发现 {len(pairs)} 处面外特征值离开单位圆，须另开实现单并复核。"
+            f"# 结论（mu = {mu!r}）：发现 {len(pairs)} 处面外特征值离开单位圆，须另开实现单并复核。"
         )
     elif not clean:
-        print(f"# 结论（μ = {mu!r}）：已覆盖范围内无穿越，但存在跳支区间，结论不可得出。")
+        print(f"# 结论（mu = {mu!r}）：已覆盖范围内无穿越，但存在跳支区间，结论不可得出。")
     elif at_edge:
         print(
-            f"# 结论（μ = {mu!r}）：两侧均走到族参数物理边界、无跳支区间，"
+            f"# 结论（mu = {mu!r}）：两侧均走到族参数物理边界、无跳支区间，"
             f"覆盖范围内无面外特征值离开单位圆，作为 #689 前提的第二条独立证据。"
         )
     else:
         print(
-            f"# 结论（μ = {mu!r}）：已覆盖范围内无面外特征值离开单位圆，"
+            f"# 结论（mu = {mu!r}）：已覆盖范围内无面外特征值离开单位圆，"
             f"延拓在物理边界前停止（停止原因见逐侧输出）、无跳支区间，"
             f"结论只作用于已覆盖范围。"
         )
@@ -551,7 +552,7 @@ def main(argv: list[str] | None = None) -> int:
         help="近月点 x 延拓步长（DU，须 > 0）",
     )
     parser.add_argument(
-        "--max-members", type=int, default=100, help="单方向成员上限（含种子，须 ≥ 2）"
+        "--max-members", type=int, default=100, help="单方向成员上限（含种子，须 >= 2）"
     )
     parser.add_argument(
         "--mu",
@@ -564,7 +565,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.step > 0.0:
         parser.error(f"--step 须为正数（得到 {args.step}）")
     if args.max_members < 2:
-        parser.error(f"--max-members 须 ≥ 2（得到 {args.max_members}）")
+        parser.error(f"--max-members 须 >= 2（得到 {args.max_members}）")
 
     selected = args.mu or [name for name, _, _ in _MU_CASES]
     total = 0

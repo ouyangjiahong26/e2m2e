@@ -6,7 +6,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
-# US Standard Atmosphere 1976 断点密度（kg/m³）。
+# US Standard Atmosphere 1976 断点密度（kg/m^3）。
 # 数据来源：USSA76 标准大气表，覆盖 0-1000 km。
 _USS76_BREAKPOINTS: tuple[tuple[float, float], ...] = (
     (0.0, 1.225e0),
@@ -32,7 +32,7 @@ def _build_layers(
 ) -> list[tuple[float, float, float]]:
     """从断点密度推导自洽标高，构造连续分段层表。
 
-    每层标高 ``H = Δh / ln(ρ₀/ρ₁)`` 确保层间密度连续且单调递减。
+    每层标高 ``H = Delta h / ln(rho_0/rho_1)`` 确保层间密度连续且单调递减。
     """
     layers: list[tuple[float, float, float]] = []
     for i in range(len(breakpoints) - 1):
@@ -43,7 +43,7 @@ def _build_layers(
     return layers
 
 
-# 自洽分段层表：(基准高度 km, 基准密度 kg/m³, 标高 km)。
+# 自洽分段层表：(基准高度 km, 基准密度 kg/m^3, 标高 km)。
 _LAYERS: list[tuple[float, float, float]] = _build_layers(_USS76_BREAKPOINTS)
 
 _CEILING_ALTITUDE_KM = _USS76_BREAKPOINTS[-1][0]
@@ -56,7 +56,7 @@ _AP_SENSITIVITY = 0.1
 class ExponentialAtmosphere:
     """US Standard Atmosphere 1976 分段指数大气密度模型。
 
-    在每个高度层内使用 ``ρ(h) = ρ₀ · exp(-(h - h₀) / H)`` 计算密度。
+    在每个高度层内使用 ``rho(h) = rho_0 · exp(-(h - h_0) / H)`` 计算密度。
     层间标高由相邻断点密度比推导，确保密度连续且单调递减。
     F10.7 太阳射电通量和 Ap 地磁指数通过线性乘法因子对基准密度做一阶修正。
 
@@ -100,7 +100,7 @@ class ExponentialAtmosphere:
             geodetic_lon_deg: 大地经度（deg）。**本模型忽略**，同上。
 
         Returns:
-            大气密度，单位 kg/m³。
+            大气密度，单位 kg/m^3。
         """
         del epoch_et, geodetic_lat_deg, geodetic_lon_deg
         h = max(0.0, float(altitude))
@@ -116,8 +116,8 @@ class ExponentialAtmosphere:
 _NRLMSISE00_DEFAULT_F107 = 150.0
 _NRLMSISE00_DEFAULT_AP = 15.0
 
-# Ap 史固定长度：3 小时分辨率（当前、−3h、−6h、−9h、−12..−33h 平均、
-# −36..−57h 平均），第 0 元是当日 Ap 标量通道。
+# Ap 史固定长度：3 小时分辨率（当前、-3h、-6h、-9h、-12..-33h 平均、
+# -36..-57h 平均），第 0 元是当日 Ap 标量通道。
 _NRLMSISE00_AP_HISTORY_LEN = 7
 
 
@@ -149,12 +149,12 @@ class NRLMSISE00Atmosphere:
 
     空间天气语义（**调用方自行提供，本模型不接任何外部数据源**）：
 
-    - ``f107_daily``：前一日 10.7 cm 太阳射电通量，单位 sfu（10⁻²² W·m⁻²·Hz⁻¹）。
+    - ``f107_daily``：前一日 10.7 cm 太阳射电通量，单位 sfu（10^-22 W·m^-2·Hz^-1）。
     - ``f107_avg``：以目标日为心的 81 日滑动平均 F10.7，单位 sfu；
       ``None`` 时取 ``f107_daily``。
     - ``ap``：3 小时分辨率地磁 Ap 指数史，7 元。第 0 元是当日 Ap 标量通道，
-      第 1–6 元依次为当前、−3 h、−6 h、−9 h 的 3 小时 Ap，以及 −12..−33 h、
-      −36..−57 h 的平均。传标量（或 7 元全等序列）即全时同值的静态空间天气，
+      第 1–6 元依次为当前、-3 h、-6 h、-9 h 的 3 小时 Ap，以及 -12..-33 h、
+      -36..-57 h 的平均。传标量（或 7 元全等序列）即全时同值的静态空间天气，
       模型只用当日 Ap；传 7 元非全等序列则启用 3 小时分辨率的暴时先验。
 
     高度域与 :class:`ExponentialAtmosphere` 一致：0–1000 km，负高度钳到 0，
@@ -230,7 +230,7 @@ class NRLMSISE00Atmosphere:
             geodetic_lon_deg: 大地经度（东经为正），单位 deg。
 
         Returns:
-            大气密度，单位 kg/m³。1000 km 及以上返回 0。
+            大气密度，单位 kg/m^3。1000 km 及以上返回 0。
 
         Raises:
             RustExtensionUnavailableError: Rust 扩展或 ``nrlmsise00_density_py``

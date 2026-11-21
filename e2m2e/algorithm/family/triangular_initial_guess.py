@@ -1,12 +1,12 @@
 """L4/L5 三角平动点邻域的一阶解析初猜。
 
-L4/L5 在纯 CR3BP 下是椭圆型平衡点（地月 μ=0.0122 < μ_Routh≈0.0385），
+L4/L5 在纯 CR3BP 下是椭圆型平衡点（地月 mu=0.0122 < mu_Routh approx 0.0385），
 线性化矩阵只有纯虚特征值，没有双曲方向。邻域运动是三模态拟周期叠加：
 
-- 面内两个模态：短周期（频率 ω_s，高频）与长周期（频率 ω_l，低频）；
-- 面外一个模态：垂直方向独立振动（频率 ω_v）。
+- 面内两个模态：短周期（频率 omega_s，高频）与长周期（频率 omega_l，低频）；
+- 面外一个模态：垂直方向独立振动（频率 omega_v）。
 
-两频率满足特征方程 ω⁴ − ω² + 27μ(1−μ)/4 = 0（无量纲），比值不可约，
+两频率满足特征方程 omega^4 - omega^2 + 27 mu(1-mu)/4 = 0（无量纲），比值不可约，
 因此 L4/L5 邻域本质是拟周期轨道，不强求周期闭合。本模块用线性化特征
 向量构造一阶初猜，面内振幅按约定均分给短/长两模态（ADR 0071，不开放
 独立模态振幅参数）。初猜直接作 patch points 采样基准，交给下游星历
@@ -40,7 +40,7 @@ def _triangular_modes(
     npt.NDArray[np.complexfloating],
     npt.NDArray[np.floating],
 ]:
-    """L4/L5 线性化：返回 (ω_s, v_s, ω_l, v_l, ω_v, v_z, x_L)。
+    """L4/L5 线性化：返回 (omega_s, v_s, omega_l, v_l, omega_v, v_z, x_L)。
 
     对 6×6 线性化矩阵 A 做特征分解，按特征向量方向识别三个纯虚模态：
 
@@ -71,7 +71,7 @@ def _triangular_modes(
             # 椭圆点不应有实部非零的特征值；若有（星历模型下）则跳过
             continue
         key = round(im, 6)
-        if key in seen:  # ±iω 共轭对只取一个
+        if key in seen:  # ±iomega 共轭对只取一个
             continue
         seen.add(key)
         pos = vecs[:3, i]
@@ -115,12 +115,12 @@ def compute_triangular_initial_guess(
         point: 4（L4）或 5（L5）。
         amplitude_in_km: 面内振幅（km）。
         amplitude_out_km: 面外振幅（km）。
-        phase_in: 面内初始相位（0~1，映射到 0~2π）。
-        phase_out: 面外初始相位（0~1，映射到 0~2π）。
+        phase_in: 面内初始相位（0~1，映射到 0~2 pi）。
+        phase_out: 面外初始相位（0~1，映射到 0~2 pi）。
 
     Returns:
         (state0, nominal_period)：t=0 的 6 维状态（无量纲 synodic）与
-        面内短周期名义周期 2π/ω_s（作 patch points 采样基准）。
+        面内短周期名义周期 2 pi/omega_s（作 patch points 采样基准）。
     """
     omega_s, v_s, omega_l, v_l, _omega_v, v_z, x_L = _triangular_modes(system, point)
     l_c = system.characteristic_length

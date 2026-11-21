@@ -5,7 +5,7 @@
 //! 《Revisiting Lambert's Problem》，代码结构参照 jacobwilliams 的
 //! Fortran `lambert_module.f90`（Fortran-Astrodynamics-Toolkit）移植。
 //!
-//! 多圈（revs ≥ 1）时每个 tof 存在左右两个分支解，本模块返回右分支
+//! 多圈（revs >= 1）时每个 tof 存在左右两个分支解，本模块返回右分支
 //! （低能解，x > x_min）。
 //!
 //! ------------------------------------------------------------------------
@@ -43,7 +43,7 @@
 
 use std::f64::consts::PI;
 
-/// 转移方向：短程（转移角 < π）或长程（> π）。
+/// 转移方向：短程（转移角 < pi）或长程（> pi）。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TransferDirection {
     ShortWay,
@@ -58,7 +58,7 @@ const MAX_HOUSEHOLDER_ITERS: u32 = 15;
 const TOL_HALLEY: f64 = 1e-13;
 const MAX_HALLEY_ITERS: u32 = 12;
 
-/// 无量纲几何参数 λ 及其幂次。
+/// 无量纲几何参数 lambda 及其幂次。
 struct Geometry {
     lambda: f64,
     lambda2: f64,
@@ -93,7 +93,7 @@ fn hypergeo(x: f64) -> f64 {
     f
 }
 
-/// 无量纲时间方程 T(x)，按 |x − 1| 分 Lancaster / Lagrange / Battin 三段。
+/// 无量纲时间方程 T(x)，按 |x - 1| 分 Lancaster / Lagrange / Battin 三段。
 fn compute_tof(g: &Geometry, x: f64, n: u32) -> f64 {
     let dist = (x - 1.0).abs();
     if dist < 0.2 && dist > 0.01 {
@@ -173,7 +173,7 @@ fn householder(g: &Geometry, t: f64, mut x: f64, n: u32, eps: f64) -> Option<(f6
 /// 多圈转移的最小无量纲时间 T_min：Halley 迭代定位 dT/dx = 0。
 fn minimum_tof(g: &Geometry, n: u32) -> f64 {
     let mut x = 0.0;
-    let mut t_min = compute_tof(g, 0.0, n); // = acos(λ) + λ√(1−λ²) + nπ
+    let mut t_min = compute_tof(g, 0.0, n); // = acos(lambda) + lambda sqrt(1-lambda^2) + npi
     for _ in 0..MAX_HALLEY_ITERS {
         let (dt, d2t, d3t) = dtdx(g, x, t_min);
         let x_new = if dt != 0.0 {
@@ -197,7 +197,7 @@ pub type LambertResult = Result<([f64; 3], [f64; 3], u32), String>;
 /// Izzo 算法解 Lambert 问题。
 ///
 /// `r0`/`rf` 为出发/到达位置（km），`tof` 飞行时间（s），`mu` 中心天体
-/// GM（km³/s²），`revs` 完整圈数。返回 (v0, vf, n_iter)，速度单位 km/s；
+/// GM（km^3/s^2），`revs` 完整圈数。返回 (v0, vf, n_iter)，速度单位 km/s；
 /// tof 低于 `revs` 圈最小转移时间或迭代不收敛时返回 Err。
 pub fn lambert_izzo(
     r0: &[f64; 3],
@@ -224,7 +224,7 @@ pub fn lambert_izzo(
     let r1_hat = [r0[0] / r1, r0[1] / r1, r0[2] / r1];
     let r2_hat = [rf[0] / r2, rf[1] / r2, rf[2] / r2];
     let h = cross(&r1_hat, &r2_hat);
-    // π 转移时转移面不定，任选一个法向（Fortran 移植同款处理）
+    // pi 转移时转移面不定，任选一个法向（Fortran 移植同款处理）
     let h_hat = if norm(&h) == 0.0 {
         [0.0, 0.0, 1.0]
     } else {

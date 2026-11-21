@@ -103,7 +103,7 @@ impl PostTimestep for PostTimestepReinit {
 /// 最短到达时间记录器（`postTimestepTTR.m`）：不改解，记录零等值面
 /// 越过每个节点的时刻（相邻步之间线性插值），未到达节点保持无穷。
 ///
-/// 与 MATLAB 版一致：初始时刻不算步进结果，若要记录 t₀ 时刻的零等值面，
+/// 与 MATLAB 版一致：初始时刻不算步进结果，若要记录 t_0 时刻的零等值面，
 /// 需在开始积分前手动调用一次 [`PostTimestepTtrRecorder::record`]。
 pub struct PostTimestepTtrRecorder {
     /// 每个节点首次被零等值面穿越的时刻，初值无穷。
@@ -121,7 +121,7 @@ impl PostTimestepTtrRecorder {
         }
     }
 
-    /// 记录初始状态：零等值面内（φ ≤ 0）节点的 TTR 记为 `t`，其余无穷。
+    /// 记录初始状态：零等值面内（phi <= 0）节点的 TTR 记为 `t`，其余无穷。
     pub fn record(&mut self, t: f64, y: &ArrayD<f64>) {
         Zip::from(&mut self.ttr).and(y).for_each(|v, cur| {
             if *cur <= 0.0 {
@@ -141,7 +141,7 @@ impl PostTimestep for PostTimestepTtrRecorder {
             self.record(t, &snapshot);
             return;
         }
-        // 上一步为正、本步 ≤ 0 的节点做线性插值求穿越时刻。
+        // 上一步为正、本步 <= 0 的节点做线性插值求穿越时刻。
         let snapshot = y.clone();
         Zip::from(&mut self.ttr)
             .and(&snapshot)

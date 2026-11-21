@@ -224,9 +224,9 @@ fn write_universal(
         lookup.push((format!("universal.{toml_key}"), rust_name.to_string()));
     }
 
-    // 派生量：1 AU 光压（N/m²）
+    // 派生量：1 AU 光压（N/m^2）
     out.push_str(
-        "/// 1 AU 太阳辐射压（N/m²），由 SOLAR_FLUX_W_M2 / (SPEED_OF_LIGHT_KMS * KM_TO_M) 派生。\n",
+        "/// 1 AU 太阳辐射压（N/m^2），由 SOLAR_FLUX_W_M2 / (SPEED_OF_LIGHT_KMS * KM_TO_M) 派生。\n",
     );
     out.push_str(
         "pub const SOLAR_PRESSURE_1AU: f64 = SOLAR_FLUX_W_M2 / (SPEED_OF_LIGHT_KMS * KM_TO_M);\n\n",

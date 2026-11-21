@@ -104,7 +104,7 @@ def test_build_hamiltonian_sources_are_recorded(l1_hamiltonian):
 
 
 def test_hamiltonian_contains_kinetic_diagonal_terms(l1_hamiltonian):
-    """动能 ½‖p‖² 对角项必为 ½。"""
+    """动能 ½||p||^2 对角项必为 ½。"""
     diag = (
         l1_hamiltonian.coefficients[(0, 0, 0, 2, 0, 0)],
         l1_hamiltonian.coefficients[(0, 0, 0, 0, 2, 0)],
@@ -173,10 +173,10 @@ def test_evaluate_hamiltonian_runs(spice_manager, l1_hamiltonian, l1_context):
 def test_hamiltonian_constant_term_matches_point_mass_definition(
     spice_manager, l1_hamiltonian, l1_context
 ):
-    """常值项 H_0 按定义等于三天体点质量势零阶项之和 ``-(μe/re0 + μm/rm0 + μs/rs0)``。
+    """常值项 H_0 按定义等于三天体点质量势零阶项之和 ``-(mu e/re0 + mu m/rm0 + mu s/rs0)``。
 
     Hamilton 定义中动能/科里奥利/离心项在 ``q=p=0`` 处为零，引力势
-    Legendre 展开的零阶项即 ``-μ/|r|``。参照值由 ``_ephemeris.eval_params``
+    Legendre 展开的零阶项即 ``-mu/|r|``。参照值由 ``_ephemeris.eval_params``
     的星历输入现场计算——输入共享、公式独立：构造装配错误（错号、错幂次
     映射）会使两边分离。这是 ADR 0013 的定义级断言，替代原对外部软件
     输出值的比对。

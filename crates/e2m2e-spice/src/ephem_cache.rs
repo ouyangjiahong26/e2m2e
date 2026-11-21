@@ -11,8 +11,8 @@
 //!
 //! # 为什么用三次样条而非线性插值
 //!
-//! 线性插值 C⁰ 连续，网格点处导数跳变，让自适应积分器（PD45）疯狂缩步长
-//! （实测 93 倍 RHS 调用）。三次样条 C² 连续消除此问题（经验同
+//! 线性插值 C^0 连续，网格点处导数跳变，让自适应积分器（PD45）疯狂缩步长
+//! （实测 93 倍 RHS 调用）。三次样条 C^2 连续消除此问题（经验同
 //! `ephem_cache.py:10-16` 与 qiao `ephem_table.py`）。
 
 use std::collections::HashMap;
@@ -81,7 +81,7 @@ type SxformEntry = ((String, String), Vec<SxformMatrix>);
 
 /// 自然三次样条：预解二阶导数，查询 O(log N) 二分定位 + O(1) 求值。
 ///
-/// 构造时用追赶法解三对角系统求各节点二阶导数 `m`（自然边界 m₀=mₙ=0）。
+/// 构造时用追赶法解三对角系统求各节点二阶导数 `m`（自然边界 m_0=m_n=0）。
 struct CubicSpline {
     xs: Vec<f64>,
     ys: Vec<f64>,
@@ -90,7 +90,7 @@ struct CubicSpline {
 }
 
 impl CubicSpline {
-    /// 由 (xs, ys) 构造自然三次样条。`xs` 须严格递增、长度 ≥ 2。
+    /// 由 (xs, ys) 构造自然三次样条。`xs` 须严格递增、长度 >= 2。
     fn new(xs: Vec<f64>, ys: Vec<f64>) -> Self {
         let n = xs.len();
         debug_assert!(n >= 2, "spline needs >= 2 points");
@@ -179,9 +179,9 @@ impl CubicSpline {
     }
 
     /// 在 t 处求二阶导数。二阶导数形式的样条里 y'' 在区间内是节点二阶
-    /// 导数 `m` 的线性插值（C¹ 连续）；端点越界钳位同 `eval`。
+    /// 导数 `m` 的线性插值（C^1 连续）；端点越界钳位同 `eval`。
     ///
-    /// 供需要天体加速度的使用方（如 HJB 时变会合系的 d̈、ω̇）从同一条
+    /// 供需要天体加速度的使用方（如 HJB 时变会合系的 d_ddot、omega_dot）从同一条
     /// 位置样条取二阶导，避免另建查询路径。
     fn eval_second(&self, t: f64) -> f64 {
         let n = self.xs.len();
@@ -223,7 +223,7 @@ struct FrameSpline {
 /// 单个 (from, to) 帧对的 6×6 状态变换矩阵 36 分量样条（行优先）。
 ///
 /// SPICE `sxform` 返回的 6×6 矩阵分块为 ``[R 0; Rdot R]``——左上 3×3 是
-/// 旋转 R，左下 3×3 是 R·ω（R 对时间导数），右下仍为 R。缓存 36 个分量
+/// 旋转 R，左下 3×3 是 R·omega（R 对时间导数），右下仍为 R。缓存 36 个分量
 /// 可直接插值整个矩阵，供 Lense-Thirring 等需要 Rdot 的力模型使用。
 struct SxformSpline {
     comps: [CubicSpline; 36],
@@ -236,7 +236,7 @@ struct SxformSpline {
 /// 采样点间线性插值。若改存 (年积日, 日内秒)，年/日边界会回绕而无法插值。
 ///
 /// 精度：区间内 UTC 相对 ET 是斜率为 1 的分段线性函数，插值误差只来自
-/// TDB−UTC 周期项（< 2 ms）；仅当某区间内含闰秒跳变时误差可达 1 s（该秒被摊到
+/// TDB-UTC 周期项（< 2 ms）；仅当某区间内含闰秒跳变时误差可达 1 s（该秒被摊到
 /// 整个采样区间）。对阻力应用无可见影响（1 s 的 UT 差对应日侧隆起 0.004°），
 /// 且插值是纯数值、确定性——串行与并行逐位一致。
 struct UtcTable {
@@ -366,7 +366,7 @@ impl EphemCache {
     /// 内核依赖的单元测试，以及未来非 SPICE 星历源（如自定义解析星历）使用。
     ///
     /// # 参数
-    /// - `t_grid`: 采样时刻，须严格递增、长度 ≥ 2；成为缓存覆盖范围。
+    /// - `t_grid`: 采样时刻，须严格递增、长度 >= 2；成为缓存覆盖范围。
     /// - `bodies`: 每个 (target, observer) 在各采样点的 6 维状态 [x,y,z,vx,vy,vz]。
     /// - `frames`: 每个 (from, to) 在各采样点的 3×3 旋转矩阵。
     /// - `sxforms`: 每个 (from, to) 在各采样点的 6×6 状态变换矩阵。
@@ -900,7 +900,7 @@ mod tests {
 
     #[test]
     fn test_cubic_spline_smooth() {
-        // 三次样条对 sin 应有较高精度（C² 连续）。步长 0.3 时精度 ~1e-4，
+        // 三次样条对 sin 应有较高精度（C^2 连续）。步长 0.3 时精度 ~1e-4，
         // 边界附近略差；这里验证整体平顺性，容差取 5e-3。
         let n = 20;
         let xs: Vec<f64> = (0..n).map(|i| i as f64 * 0.3).collect();

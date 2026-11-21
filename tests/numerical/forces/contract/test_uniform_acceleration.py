@@ -1,7 +1,7 @@
 """UniformAcceleration（RTN 常值加速度）编译传播契约。
 
 覆盖：RTN 三分量到惯性轴的映射、沿迹轴垂直径向、径向分量无长期漂移、退化状态
-（|r|≈0、|v|≈0、r∥v）显式报错与全零豁免、常值横向加速度下的半长轴闭式漂移、
+（|r| approx 0、|v| approx 0、r parallel v）显式报错与全零豁免、常值横向加速度下的半长轴闭式漂移、
 法向加速度的面外运动闭式解、STM 与初态中心差分一致性、构造校验。
 """
 
@@ -13,7 +13,7 @@ from tests.numerical.forces.conftest import EARTH_MU, FakeSystem, semi_major_axi
 
 pytestmark = pytest.mark.force
 
-# 赤道圆轨道基准态：R̂=x̂、T̂=ŷ、N̂=ẑ。
+# 赤道圆轨道基准态：R_hat=x_hat、T_hat=y_hat、N_hat=z_hat。
 _R0 = 7000.0
 _CIRCULAR_Y0 = np.array([_R0, 0.0, 0.0, 0.0, np.sqrt(EARTH_MU / _R0), 0.0])
 
@@ -27,7 +27,7 @@ def _propagate(accel_rtn, state, t_span, *, forces_extra=(), with_stm=False):
 
 
 def _delta_v(accel_rtn, state, t_span, *, forces_extra=()):
-    """传播后的速度增量 Δv = v_end − v0。"""
+    """传播后的速度增量 Delta v = v_end - v0。"""
     y0 = np.asarray(state, dtype=float)
     result = _propagate(accel_rtn, y0, t_span, forces_extra=forces_extra)
     return result["states"][-1, 3:6] - y0[3:6]
@@ -43,10 +43,10 @@ def _delta_v(accel_rtn, state, t_span, *, forces_extra=()):
     ],
 )
 def test_rtn_component_direction_mapping(accel_rtn, expected):
-    """RTN 三分量在 R̂=x̂、T̂=ŷ、N̂=ẑ 的基准态上逐一映射到惯性轴。
+    """RTN 三分量在 R_hat=x_hat、T_hat=y_hat、N_hat=z_hat 的基准态上逐一映射到惯性轴。
 
-    容差取 2e-9：1 s 内位置漂移 v·t=7.5 km 使 RTN 基绕 ẑ 转 θ≈1.07e-3 rad，
-    a_T 项因此产生一阶偏差 a_T·θ/2≈1.07e-9（组合向量最大分量），叠加上积分器
+    容差取 2e-9：1 s 内位置漂移 v·t=7.5 km 使 RTN 基绕 z_hat 转 theta approx 1.07e-3 rad，
+    a_T 项因此产生一阶偏差 a_T·theta/2 approx 1.07e-9（组合向量最大分量），叠加上积分器
     噪声 ~1e-11；a_R（二阶 ~1e-12）与 a_N（基倾斜 ~6e-13）无此偏差。各轴符号
     由单轴用例强校验（符号翻转即偏离 2e-6）。
     """
@@ -63,7 +63,7 @@ def test_rtn_along_track_perpendicular_to_radial():
 
 
 def test_zero_acceleration_on_degenerate_state():
-    """三分量全零等价于无该力，退化状态（v=0）下仍正常传播且 Δv=0。"""
+    """三分量全零等价于无该力，退化状态（v=0）下仍正常传播且 Delta v=0。"""
     delta_v = _delta_v([0.0, 0.0, 0.0], [7000.0, 0.0, 0.0, 0.0, 0.0, 0.0], (0.0, 1.0))
     np.testing.assert_allclose(delta_v, np.zeros(3), atol=1e-15)
 
@@ -86,7 +86,7 @@ def test_zero_acceleration_on_degenerate_state():
     ],
 )
 def test_degenerate_state_raises(accel_rtn, state, error):
-    """任一非零分量在退化状态（|r|≈0、|v|≈0 或 r∥v）下明确失败、不丢分量。
+    """任一非零分量在退化状态（|r| approx 0、|v| approx 0 或 r parallel v）下明确失败、不丢分量。
 
     措辞与既有 VNB/LVLH 退化报错同风格；共线时 N 轴与沿迹轴均无定义，故连
     仅有径向分量的加速度也报错。
@@ -96,7 +96,7 @@ def test_degenerate_state_raises(accel_rtn, state, error):
 
 
 def test_zero_acceleration_on_collinear_state():
-    """三分量全零在共线状态（|r×v|≈0）下仍等价于无该力、不报错。"""
+    """三分量全零在共线状态（|r×v| approx 0）下仍等价于无该力、不报错。"""
     delta_v = _delta_v([0.0, 0.0, 0.0], [7000.0, 0.0, 0.0, 7.5, 0.0, 0.0], (0.0, 1.0))
     np.testing.assert_allclose(delta_v, np.zeros(3), atol=1e-15)
 
@@ -123,7 +123,7 @@ def test_radial_component_no_secular_semimajor_axis_drift():
 def test_transverse_semimajor_axis_drift_matches_closed_form():
     """常值横向加速度下的半长轴漂移与 Gauss 行星方程闭式解一致。
 
-    a⁻¹ᐟ²(t) = a₀⁻¹ᐟ² − a_T·t/√μ（Gauss 行星方程 da/dt = 2a^{3/2}a_T/√μ 的积分）。
+    a^-1ᐟ^2(t) = a_0^-1ᐟ^2 - a_T·t/sqrt(mu)（Gauss 行星方程 da/dt = 2a^{3/2}a_T/sqrt(mu) 的积分）。
     """
     a_t = 1e-7
     t_end = 600.0
@@ -141,7 +141,7 @@ def test_transverse_semimajor_axis_drift_matches_closed_form():
 
 
 def test_normal_component_out_of_plane_motion():
-    """常值法向加速度产生的面外运动与解析解 z(t) = a_N(1−cos nt)/n² 一致。"""
+    """常值法向加速度产生的面外运动与解析解 z(t) = a_N(1-cos nt)/n^2 一致。"""
     a_n = 1e-6
     t_end = 60.0
     n = np.sqrt(EARTH_MU / _R0**3)
@@ -159,10 +159,10 @@ def test_normal_component_out_of_plane_motion():
 
 @pytest.mark.parametrize("column", range(6))
 def test_with_stm_matches_initial_state_finite_difference(column):
-    """公开 STM 与独立初态中心差分逐列一致（含 ∂a/∂r 与 ∂a/∂v）。
+    """公开 STM 与独立初态中心差分逐列一致（含 partial a/partial r 与 partial a/partial v）。
 
     扰动步长取 1e-4 km：位置行元素（~1e-4）的量级下，1e-6 km 步长的两点差被
-    状态量（~7e3 km）的双精度相消噪声（~7e-9 km 差 / 2e-6 ≈ 4e-3）淹没；
+    状态量（~7e3 km）的双精度相消噪声（~7e-9 km 差 / 2e-6 approx 4e-3）淹没；
     1e-4 km 处截断误差 ~2e-9 且噪声 ~8e-9 都在容差内。
     """
     t_end = 60.0

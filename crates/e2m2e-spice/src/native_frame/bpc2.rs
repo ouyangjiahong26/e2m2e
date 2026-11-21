@@ -1,7 +1,7 @@
 //! BPC Type 2 段求值（Chebyshev，3 向量仅角度）。
 //!
 //! 行为地面真值：vendored CSPICE 的 `pckr02.c`（记录定位）、`pcke02.c`
-//! （求值 + 第三角 mod 2π）与 `pckmat.c`（角度重排 + `eul2xf`）。
+//! （求值 + 第三角 mod 2 pi）与 `pckmat.c`（角度重排 + `eul2xf`）。
 //! `pckr02.c` 与 `spkr02.c` 同构，记录定位/钳位逻辑直接照搬
 //! [`crate::native_spk::spk2::evaluate`]；Chebyshev–Clenshaw 核复用
 //! [`crate::native_spk::spk2::chbint`]（ADR 0056）。
@@ -18,8 +18,8 @@ use super::euler::pos_mod;
 /// 求 BPC Type 2 段在 `et` 时刻的 Euler 角与角变率
 /// `[角1, 角2, 角3, d角1, d角2, d角3]`（pcke02 语义顺序，弧度、弧度/秒）。
 ///
-/// `pcke02.c` 原样：`spke02` 求值后**仅对第三角**做 `mod 2π`
-/// （Fortran `d_mod`，结果 ∈ [0, 2π)），导数不动。
+/// `pcke02.c` 原样：`spke02` 求值后**仅对第三角**做 `mod 2 pi`
+/// （Fortran `d_mod`，结果 in [0, 2 pi)），导数不动。
 pub(crate) fn evaluate(bytes: &[u8], seg: &DafSegment, et: f64) -> Result<[f64; 6], DafSpkError> {
     let (baddr, eaddr) = seg.data_words;
 
@@ -86,7 +86,7 @@ pub(crate) fn evaluate(bytes: &[u8], seg: &DafSegment, et: f64) -> Result<[f64; 
         eulang[axis + 3] = dp;
     }
 
-    // 仅对第三角做 mod 2π（pcke02.c 原样："We do this because we've
+    // 仅对第三角做 mod 2 pi（pcke02.c 原样："We do this because we've
     // always done this."），导数不动。
     eulang[2] = pos_mod(eulang[2], std::f64::consts::TAU);
     Ok(eulang)

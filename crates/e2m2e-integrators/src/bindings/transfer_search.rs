@@ -9,7 +9,7 @@ fn porkchop_parallel_enabled(parallel: Option<bool>) -> bool {
     parallel.unwrap_or_else(|| std::env::var("E2M2E_PORKCHOP_PARALLEL").map_or(true, |v| v != "0"))
 }
 
-/// porkchop 网格扫描 Rust 后端（规格路径）：终端传播 + Lambert + ΔV 组装。
+/// porkchop 网格扫描 Rust 后端（规格路径）：终端传播 + Lambert + Delta V 组装。
 ///
 /// 照搬 ``transfer_grid_search_py`` 的 ``py.allow_threads`` + Rayon + 环境变量
 /// 开关范式（对称 ``E2M2E_SEARCH_PARALLEL`` ）：默认并行，``parallel=False`` 或
@@ -118,7 +118,7 @@ pub fn porkchop_grid_py(
 }
 
 /// porkchop 网格扫描 Rust 后端（状态网格路径）：终端状态已由 Python
-/// 按 `get_arrival_state` 协议预提取，本入口只做 Lambert + ΔV 组装。
+/// 按 `get_arrival_state` 协议预提取，本入口只做 Lambert + Delta V 组装。
 ///
 /// **参数**
 ///
@@ -384,7 +384,7 @@ fn spawn_progress_drainer(
 
 /// Python 接口：WSB 三维网格搜索。
 ///
-/// BCR4BP 传播、近月点检测、H₂、到达态插值与候选筛选全程在 Rust 执行；
+/// BCR4BP 传播、近月点检测、H_2、到达态插值与候选筛选全程在 Rust 执行；
 /// ``parallel``/``n_workers`` 只控制 Rust 内核，Rust worker 不回调 Python。
 #[pyfunction]
 #[pyo3(signature = (departure_state, target_state, mu, mu_sun, sun_distance, sun_angular_rate, sun_phase_min, sun_phase_max, n_sun_phase, departure_phase_min, departure_phase_max, n_departure_phase, tof_min_sec, tof_max_sec, n_tof, perilune_alt_min, perilune_alt_max, max_total_dv, h2_energy_threshold, tli_speed_factor, n_propagation_samples, rtol, atol, max_step, max_steps, secondary_radius_km, characteristic_length_km, characteristic_time_sec, *, parallel=None, n_workers=None, progress_callback=None))]

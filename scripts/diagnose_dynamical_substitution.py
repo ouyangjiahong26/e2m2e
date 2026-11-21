@@ -2,8 +2,8 @@
 """动力学替代轨道的全窗口中心流形频率压制手工诊断（只打印，不判定）。
 
 完整 ``T_total = 0.1·2^16`` TU 窗口的 FFT 频率分辨率约为
-``2π/T_total ≈ 9.6e-5`` rad/TU，这是分辨受迫频率与中心流形频率
-ν₁/ν₂ 所需的最小窗口。该负载属长弧，按 ADR 0037 的救济路径归
+``2 pi/T_total approx 9.6e-5`` rad/TU，这是分辨受迫频率与中心流形频率
+nu_1/nu_2 所需的最小窗口。该负载属长弧，按 ADR 0037 的救济路径归
 ``scripts/`` 手工诊断；默认 pytest 套件只跑短窗口烟测。
 
 脚本加载一个星历内核（闰秒内核由 ``load_kernel`` 自动就绪），按
@@ -123,7 +123,7 @@ def _print_component(
         nearest = min(non_dc, key=lambda component: abs(component.freq - nu))
         ratio = nearest.amp / max_amp if max_amp > 0.0 else float("nan")
         print(
-            f"    ν={nu:.6f}  最近频点={nearest.freq:.6e}  "
+            f"    nu={nu:.6f}  最近频点={nearest.freq:.6e}  "
             f"幅值={nearest.amp:.6e}  比值={ratio:.6e}  阈值={threshold:.1e}"
         )
 

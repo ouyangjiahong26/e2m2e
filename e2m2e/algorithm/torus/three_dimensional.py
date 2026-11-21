@@ -117,11 +117,11 @@ class InvariantTorus3D:
         cause: 失败原因码，收敛时为 NONE。
         message: 结局说明。
         surface_states: 频闪截面二维不变曲面采样，形状 (N1, N2, 6)。
-        phases_xy: 面内相角网格，0 到 2π 等间距（不含端点）。
-        phases_z: 法向相角网格，0 到 2π 等间距（不含端点）。
+        phases_xy: 面内相角网格，0 到 2 pi 等间距（不含端点）。
+        phases_z: 法向相角网格，0 到 2 pi 等间距（不含端点）。
         rotation_numbers: 两个旋转数（rad），按 (面内, 法向) 排列。
         strobe_period: 频闪周期（TU），固定为种子周期。
-        second_periods: 两个第二周期 T·2π/ρ（TU），按 (面内, 法向) 排列。
+        second_periods: 两个第二周期 T·2 pi/rho（TU），按 (面内, 法向) 排列。
         second_period_days: 两个第二周期换算物理时间（天），系统未定尺度
             时为 None。
         mean_amplitudes: 两个平均振幅（月球距离单位），按 (面内, 法向)
@@ -190,7 +190,7 @@ class _Continuation3D:
     """延拓上下文：方向约束与伪弧长行的参数。
 
     Attributes:
-        direction: 归一化振幅增量方向 (δw_xy, δw_z)。
+        direction: 归一化振幅增量方向 (delta w_xy, delta w_z)。
         reference: 上一步已接受成员的未知量。
         tangent: 族切向（单位化，含两个旋转数列）。
         step: 伪弧长步长。
@@ -859,7 +859,7 @@ def construct_invariant_torus_3d(
         amplitudes: 目标平均振幅对 (w_xy, w_z)（月球距离单位），两者为
             正有限值。
         n_points: 两个相角方向的网格点数，均须为不小于 9 的奇数。稠密最小
-            二乘的矩阵规模按 (n1·n2)² 增长，单次构造的耗时与内存随网格
+            二乘的矩阵规模按 (n1·n2)^2 增长，单次构造的耗时与内存随网格
             加密迅速上升，默认 9 乘 9 之外的大网格主要用于手工标定。
         dynamics: 地月 CR3BP 动力学，缺省用标准地月系统。
         tolerance: 收敛容差：全部残差行的无穷范数上限。
@@ -974,8 +974,8 @@ def _family_tangent3d(problem: _Problem3D, q: np.ndarray) -> np.ndarray:
         raise TorusError("族切向 SVD 出现非有限值")
     if singular[-2] < _TANGENT_GAP_FACTOR * singular[-1]:
         raise TorusError(
-            f"族切向谱隙不足（σ_(−2)={singular[-2]:.3e} < "
-            f"{_TANGENT_GAP_FACTOR:g}×σ_(−1)={singular[-1]:.3e}），族方向不唯一"
+            f"族切向谱隙不足（sigma_(-2)={singular[-2]:.3e} < "
+            f"{_TANGENT_GAP_FACTOR:g}×sigma_(-1)={singular[-1]:.3e}），族方向不唯一"
         )
     return right_t.T[:, -1]
 
@@ -997,12 +997,12 @@ def continue_invariant_torus_3d(
 
     首步沿方向约束归一化定向，此后各步切向与上一步同向，跨折叠不重新
     定向。频闪周期固定为种子周期，两条振幅钉扎行换成方向约束与伪弧长
-    行。方向 (δw_xy, δw_z) 内部归一化，成员振幅增量比跟随该方向。
+    行。方向 (delta w_xy, delta w_z) 内部归一化，成员振幅增量比跟随该方向。
 
     Args:
         seed: 收敛的三维不变环面（status 须为 CONVERGED）。
         orbit: 种子周期轨道，周期须与 seed.strobe_period 一致。
-        direction: 振幅增量方向 (δw_xy, δw_z)，不能同时为零。
+        direction: 振幅增量方向 (delta w_xy, delta w_z)，不能同时为零。
         dynamics: 地月 CR3BP 动力学，缺省用标准地月系统。
         tolerance: 每步牛顿修正的残差容差。
         max_iterations: 每步牛顿迭代上限。
@@ -1188,12 +1188,12 @@ def invariance_residual_3d(
 
     Args:
         surface_states: 二维曲面采样，形状 (N1, N2, 6)。
-        rotation_numbers: 两个旋转数 (ρ_xy, ρ_z)（rad）。
-        strobe_period: 频闪周期 τ（TU）。
+        rotation_numbers: 两个旋转数 (rho_xy, rho_z)（rad）。
+        strobe_period: 频闪周期 tau（TU）。
         dynamics: CR3BP 动力学。
 
     Returns:
-        max_{i,j} ‖P_τ(S_ij) − S(φ_i+ρ_xy, ψ_j+ρ_z)‖_∞。
+        max_{i,j} ||P_tau(S_ij) - S(phi_i+rho_xy, psi_j+rho_z)||_inf。
     """
     surface = np.asarray(surface_states, dtype=float)
     n1, n2 = surface.shape[0], surface.shape[1]
@@ -1222,12 +1222,12 @@ def conjugacy_residual_3d(
 
     Args:
         surface_states: 二维曲面采样，形状 (N1, N2, 6)。
-        rotation_numbers: 两个旋转数 (ρ_xy, ρ_z)（rad）。
-        strobe_period: 频闪周期 τ（TU）。
+        rotation_numbers: 两个旋转数 (rho_xy, rho_z)（rad）。
+        strobe_period: 频闪周期 tau（TU）。
         dynamics: CR3BP 动力学。
 
     Returns:
-        max |wrap(φ' − φ − ρ)|，两个相角方向取最大。
+        max |wrap(phi' - phi - rho)|，两个相角方向取最大。
     """
     surface = np.asarray(surface_states, dtype=float)
     n1, n2 = surface.shape[0], surface.shape[1]
@@ -1263,13 +1263,13 @@ def torus3d_long_time_distance(
 
     Args:
         surface_states: 二维曲面采样，形状 (N1, N2, 6)。
-        strobe_period: 频闪周期 τ（TU）。
+        strobe_period: 频闪周期 tau（TU）。
         dynamics: CR3BP 动力学。
         n_periods: 传播的频闪周期数。
         sample_index: 出发采样点的二维下标。
 
     Returns:
-        max_k ‖S(φ'_k, ψ'_k) − x(kτ)‖₂。
+        max_k ||S(phi'_k, psi'_k) - x(ktau)||_2。
     """
     surface = np.asarray(surface_states, dtype=float)
     tau = float(strobe_period)

@@ -31,7 +31,7 @@ fm = ForceModel.from_config(force_config, system)
   1999.72~2001.03 km，无错误返回；
 - 同一物理初值换地心等价配置（`PointMassGravity(EARTH)` + `GravityField(MOON, 10×10)` +
   `IndirectTerm(MOON)` + `ThirdBodyGravity(SUN)`）外推后逐点减月地状态，1 天弧上
-  `max|Δr| = 5.9e-4 km`、`max|Δv| = 4.0e-7 km/s`。两条路径是同一物理，差异只在积分容差量级
+  `max|Delta r| = 5.9e-4 km`、`max|Delta v| = 4.0e-7 km/s`。两条路径是同一物理，差异只在积分容差量级
   —— 说明手工链路不只是“跑得通”，而是算得对。
 
 **自动化本身是风险项。** 传输层默认力模型是地心模型（`PointMassGravity(EARTH)` +

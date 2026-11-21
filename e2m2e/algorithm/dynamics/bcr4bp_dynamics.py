@@ -7,13 +7,13 @@
 
 运动方程（地月会合旋转系，无量纲）：
 
-    ẍ - 2ẏ = ∂Ω/∂x + a_sun,x
-    ÿ + 2ẋ = ∂Ω/∂y + a_sun,y
-    z̈       = ∂Ω/∂z + a_sun,z
+    x_ddot - 2 y_dot = partial Omega/partial x + a_sun,x
+    y_ddot + 2 x_dot = partial Omega/partial y + a_sun,y
+    z_ddot       = partial Omega/partial z + a_sun,z
 
 其中太阳摄动加速度（与 ``ThirdBodyGravity`` 同一公式）：
 
-    a_sun = ``-m_s · [ (r - r_s)/|r - r_s|³ + r_s/|r_s|³ ]``
+    a_sun = ``-m_s · [ (r - r_s)/|r - r_s|^3 + r_s/|r_s|^3 ]``
 
 第一项为直接项（太阳对航天器的引力），第二项为间接项（扣除太阳对
 系统质心的引力）。
@@ -44,7 +44,7 @@ class BCR4BPDynamics(Dynamics):
     """BCR4BP 动力学方程（CR3BP + 太阳质点摄动）
 
     支持 6 维状态向量与 42 维增广状态向量（状态 + 状态转移矩阵）的
-    数值积分。STM 变分方程 dΦ/dt = A(t)·Φ 中的雅可比 A(t) 显式依赖
+    数值积分。STM 变分方程 dPhi/dt = A(t)·Phi 中的雅可比 A(t) 显式依赖
     时间：太阳项对位置的偏导随 r_s(t) 变化。
 
     BCR4BP 无 Jacobi 积分（太阳项显式含时），``with_jacobi=True`` 会
@@ -73,7 +73,7 @@ class BCR4BPDynamics(Dynamics):
     def sun_acceleration(self, t: float, position: npt.ArrayLike) -> npt.NDArray[np.floating]:
         """太阳摄动加速度（直接项 + 间接项，无量纲）
 
-            a_sun = ``-m_s · [ (r - r_s)/|r - r_s|³ + r_s/|r_s|³ ]``
+            a_sun = ``-m_s · [ (r - r_s)/|r - r_s|^3 + r_s/|r_s|^3 ]``
 
         与 ``ThirdBodyGravity`` 的公式一致（间接项以地月质心为参考点）。
 
@@ -126,15 +126,15 @@ class BCR4BPDynamics(Dynamics):
 
         结构与 CR3BP 相同::
 
-            | 0₃ₓ₃  I₃ₓ₃ |
-            | U_ij   Ω   |
+            | 0_3_x_3  I_3_x_3 |
+            | U_ij   Omega   |
 
         但左下块在 CR3BP 伪势能 Hessian 上叠加太阳项对位置的偏导
         （第三体雅可比，标准公式）：
 
-            J_sun = ``-m_s · ( I/|d|³ - 3·d·dᵀ/|d|⁵ )``,   d = r - r_s(t)
+            J_sun = ``-m_s · ( I/|d|^3 - 3·d·d^T/|d|^5 )``,   d = r - r_s(t)
 
-        间接项 ``-m_s·r_s/|r_s|³`` 不依赖航天器位置，偏导为零。
+        间接项 ``-m_s·r_s/|r_s|^3`` 不依赖航天器位置，偏导为零。
 
         Args:
             t: 无量纲时间（太阳位置随时间变化，A 显式含时）
@@ -293,7 +293,7 @@ class BCR4BPDynamics(Dynamics):
         """Rust 快速路径：调用 propagate_bcr4bp_stm_py 完成 STM 传播。
 
         初始 STM 由 Rust 侧设为单位矩阵，返回的 stm 形状为 (n, 6, 6)，
-        ``stm[k][i][j] = ∂state(t_k)[i]/∂state(t0)[j]``。
+        ``stm[k][i][j] = partial state(t_k)[i]/partial state(t0)[j]``。
         """
         mu = float(self.system.mu)
         if t_eval is not None:
@@ -446,7 +446,7 @@ class BCR4BPDynamics(Dynamics):
     def compute_state_transition_matrix(
         self, initial_state: npt.ArrayLike, t: float, t0: float = 0.0
     ) -> npt.NDArray[np.floating]:
-        """计算状态转移矩阵 Φ(t, t0)
+        """计算状态转移矩阵 Phi(t, t0)
 
         BCR4BP 显式含时，STM 依赖起止时刻（而非仅时间跨度），
         故比 CR3BP 版本多一个 ``t0`` 参数。

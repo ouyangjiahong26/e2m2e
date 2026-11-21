@@ -5,9 +5,9 @@
 //! [`solve_planar_lowthrust_hjb_py`] 保持 geo-nrho `algorithm/dp.py`
 //! 既有调用签名。
 //!
-//! 求解语义：终端代价 ψ 在 tf 给定，值函数满足 −V_t = H\*(x, ∇V)。
-//! levelset 积分器只正向推进 D_τ φ = −H，故本层做时间反转：以
-//! τ = tf − t 正向积分，喂给求解器的 Hamiltonian 取 −H\*（包一层
+//! 求解语义：终端代价 psi 在 tf 给定，值函数满足 -V_t = H\*(x, nabla V)。
+//! levelset 积分器只正向推进 D_tau phi = -H，故本层做时间反转：以
+//! tau = tf - t 正向积分，喂给求解器的 Hamiltonian 取 -H\*（包一层
 //! [`NegHamiltonian`]），返回的时刻换算回 t 并升序排列。
 //!
 //! 数值格式固定为 ENO2 + GLF 耗散 + odeCFL2 + 外插边界（ToolboxLS 示例
@@ -32,15 +32,15 @@ use e2m2e_levelset::integrator::{ode_cfl2, CflOptions, PostTimestep};
 use e2m2e_levelset::term::LaxFriedrichsTerm;
 
 /// 快照占内存的上界：值函数时间序列按快照数降采样，防止高维网格的
-/// 完整时间序列撑爆内存（40⁵ 网格单帧约 0.8 GB）。
+/// 完整时间序列撑爆内存（40^5 网格单帧约 0.8 GB）。
 const MAX_SNAPSHOT_BYTES: usize = 4 << 30;
 /// 快照数上限。
 const MAX_SNAPSHOTS: usize = 64;
 
-/// 时间反转适配器：HJB 反向求解等价于以 τ = tf − t 正向推进 −H\*。
+/// 时间反转适配器：HJB 反向求解等价于以 tau = tf - t 正向推进 -H\*。
 ///
 /// 非自治（时变）Hamiltonian 需同时做时间参数反转：积分器传进的 t
-/// 是 τ，物理时刻为 tf − τ。自治模型对 t 不敏感，该映射是无害恒等。
+/// 是 tau，物理时刻为 tf - tau。自治模型对 t 不敏感，该映射是无害恒等。
 struct NegHamiltonian<H>(H, f64);
 
 impl<H: Hamiltonian> Hamiltonian for NegHamiltonian<H> {
@@ -175,12 +175,12 @@ fn solve_hjb<H: Hamiltonian>(
         .post_timestep
         .push(Box::new(RecorderHandle(recorder.clone())));
 
-    // τ = tf − t：从终端代价正向推进 τ ∈ [0, tf − t0]。
+    // tau = tf - t：从终端代价正向推进 tau in [0, tf - t0]。
     let result = ode_cfl2(&mut term, 0.0, tf - t0, terminal, &mut options);
 
     let recorder = recorder.borrow();
     let count = recorder.taus.len();
-    // τ 升序 ↔ t = tf − τ 降序；时刻与快照一并反转为 t 升序。
+    // tau 升序 ↔ t = tf - tau 降序；时刻与快照一并反转为 t 升序。
     let mut times: Vec<f64> = recorder.taus.iter().map(|tau| tf - tau).collect();
     times.reverse();
     let mut values = vec![0.0; recorder.flat.len()];
@@ -301,13 +301,13 @@ fn build_result_dict<'py>(
 /// - ``"cr3bp_synodic"``：地月会合系无量纲平面 CR3BP，参数 mu、
 ///   max_accel、fuel_weight；
 /// - ``"ephemeris_planar"``（需 spice）：平面全星历脉动会合系
-///   （ADR 0034），参数 mu_earth、mu_moon、mu_sun（km³/s²）、et0（求解器
-///   t=0 对应的 SPICE et）、thrust（N）、isp（s）、g0（m/s²）、fuel_weight、
+///   （ADR 0034），参数 mu_earth、mu_moon、mu_sun（km^3/s^2）、et0（求解器
+///   t=0 对应的 SPICE et）、thrust（N）、isp（s）、g0（m/s^2）、fuel_weight、
 ///   mass_mode（0 = 4 维固定质量，需 fixed_mass；1 = 5 维含质量轴，
 ///   单位 kg）。求解器 t 单位为秒；调用前须 ``enable_ephem_cache`` 覆盖
 ///   [et0+t0, et0+tf]，求解阶段零 cspice。
 ///
-/// `terminal` 为终端代价 ψ 的扁平数组（C 序，长度等于网格节点数）。
+/// `terminal` 为终端代价 psi 的扁平数组（C 序，长度等于网格节点数）。
 /// 返回字典：``times`` 升序时刻、``values`` 逐快照拼接的值函数
 /// （C 序，形状 (len(times), ×shape)）、``axes`` 各维节点坐标、
 /// ``steps`` 实际积分步数。快照按时间近似等距抽样，数量有上界，

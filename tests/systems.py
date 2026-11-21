@@ -8,7 +8,7 @@
   design 与 normal_form 两个切片从各自的 conftest 导入使用。
 
 两个工厂都带 ``_with_default_scales`` 的特征尺度（DE421 的 384400 km 与
-2π·375190.26 s）。需要 qiao 文献尺度（384405 km、27.32 d）的用例在取用后
+2 pi·375190.26 s）。需要 qiao 文献尺度（384405 km、27.32 d）的用例在取用后
 自行调用 ``set_characteristic_scales``，不再各自写 mu 字面量。
 """
 

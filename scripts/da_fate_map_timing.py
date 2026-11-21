@@ -1,6 +1,6 @@
 """地心宿命 DA 多项式流与逐格积分的单位时间对照（issue #826，ADR 0059）。
 
-对同一格（低倾圆轨 0.2 a☾，EM 模型）分别测：
+对同一格（低倾圆轨 0.2 a_moon，EM 模型）分别测：
 
 - DA 路径：``propagate_geocentric_fate_da_py`` 做一次格心传播，得到整格的
   状态与 MEGNO 多项式。
@@ -55,7 +55,7 @@ HILL_MOON = hill_radius_moon(C)
 
 
 def _state() -> list[float]:
-    """低倾圆轨 0.2 a☾（secular_cislunar 区，远离月球），命名场景角度切片。"""
+    """低倾圆轨 0.2 a_moon（secular_cislunar 区，远离月球），命名场景角度切片。"""
     state = elements_to_state(
         0.2 * C.moon_a_km,
         0.0,

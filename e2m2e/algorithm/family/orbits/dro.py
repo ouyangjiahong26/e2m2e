@@ -62,7 +62,7 @@ def _correct_dro(dynamics: CR3BPDynamics, x0: float, guess: Orbit | None) -> Orb
 
 
 def _dpo_winding_number(orbit: Orbit, x_moon: float) -> float:
-    """整周期内绕月方位角的累计变化除以 2π（顺行为正，多圈解为整数倍）。"""
+    """整周期内绕月方位角的累计变化除以 2 pi（顺行为正，多圈解为整数倍）。"""
     angle = np.unwrap(np.arctan2(orbit.states[:, 1], orbit.states[:, 0] - x_moon))
     return float((angle[-1] - angle[0]) / (2.0 * np.pi))
 
@@ -107,7 +107,7 @@ def _correct_dpo(dynamics: CR3BPDynamics, x0: float, guess: Orbit | None) -> Orb
     orbit = _correct_or_raise(corrector, seed, f"direct_prograde_orbit(x0={x0:.6f})")
     assert orbit.period is not None
     x_moon = 1.0 - dynamics.system.mu
-    # 顺行分支校验（#587）：穿越点月心角动量 h_z = (x − x_moon)·vy 必须
+    # 顺行分支校验（#587）：穿越点月心角动量 h_z = (x - x_moon)·vy 必须
     # 顺行（近侧 x0 < x_moon 即 vy0 < 0）；逆行支按伪解同路径拒绝
     h_z = (float(orbit.states[0, 0]) - x_moon) * float(orbit.states[0, 4])
     if h_z <= 0.0:

@@ -179,7 +179,7 @@ def _search_single(searcher, departure_samples, arrival_orbit):
 def test_single_departure_records_expected_integration_failure(
     searcher, departure_samples, arrival_orbit, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """预期积分失败按每个 α 登记一条 FAILED 候选。"""
+    """预期积分失败按每个 alpha 登记一条 FAILED 候选。"""
 
     def _boom(*args, **kwargs):
         raise RuntimeError("step size collapsed")
@@ -246,7 +246,7 @@ def test_optimize_refuses_search_with_only_failed_departures(
 def test_optimize_accepts_expected_integration_failures(
     searcher, arrival_orbit, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """逐 α 积分失败属预期搜索结果，仍提供出发状态作为初猜。"""
+    """逐 alpha 积分失败属预期搜索结果，仍提供出发状态作为初猜。"""
     import e2m2e.algorithm.transfer.transfer_search as ts
     from e2m2e.algorithm.results import TransferCandidateResult
 

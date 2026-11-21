@@ -119,7 +119,7 @@ def test_propagate_compiled_teval0_greater_than_t0():
     # 首个输出时刻应等于 t_eval[0]（200.0），而非 t0（100.5）
     assert times[0] == pytest.approx(200.0, abs=1e-9), (
         f"time[0]={times[0]} 应等于 t_eval[0]=200.0，而非 t0={t0}; "
-        "疑似 propagate_compiled 的 eval_idx 初始化回归（t_eval[0]≠t0）"
+        "疑似 propagate_compiled 的 eval_idx 初始化回归（t_eval[0] != t0）"
     )
     # 首点状态不应是错置的初值：LEO 在 ~200 s 内位置明显移动
     pos0 = states[0, :3]

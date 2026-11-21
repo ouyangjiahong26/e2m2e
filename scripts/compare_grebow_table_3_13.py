@@ -11,8 +11,8 @@ T（无量纲），首行（x0 = 1.0118）是母 halo 分岔成员，对照按�
 
 复现陷阱（口径记录）：
 
-- Grebow 使用 μ = 0.0121505856，库内 DE421 基准 μ = 0.012150585350562453；
-  比较全部在无量纲量（DU、TU）上进行，两侧 μ 差异 2.5e-10 相对量级，
+- Grebow 使用 mu = 0.0121505856，库内 DE421 基准 mu = 0.012150585350562453；
+  比较全部在无量纲量（DU、TU）上进行，两侧 mu 差异 2.5e-10 相对量级，
   对无量纲周期的影响远小于容差。
 - 表值为四位小数文献值，舍入量级 5e-5；验收容差取 5e-3（z0、ydot0、T
   逐行），对应文献舍入并给动力学与参数化差异留两个量级余量。
@@ -77,7 +77,7 @@ def main() -> int:
     points = locate_period_doubling_bifurcations(dyn)
     print(
         f"分岔定位：{len(points)} 处 f 过零（三判据门限 f<{BROUCKE_F_TOLERANCE:g}、"
-        f"σ<{REDUCED_SIGMA_TOLERANCE:g}、乘子距离<{MULTIPLIER_GAP_TOLERANCE:g}）"
+        f"sigma<{REDUCED_SIGMA_TOLERANCE:g}、乘子距离<{MULTIPLIER_GAP_TOLERANCE:g}）"
     )
     for p in points:
         print(
@@ -94,7 +94,7 @@ def main() -> int:
     for label, delta, limit in checks:
         ok = delta <= limit
         failed += 0 if ok else 1
-        print(f"  {label}: Δ={delta:.2e} 容差 {limit:g} {'达标' if ok else '超差'}")
+        print(f"  {label}: Delta={delta:.2e} 容差 {limit:g} {'达标' if ok else '超差'}")
 
     # 生成覆盖表列 x0 区间的北族成员链（L2、北族、步长 0.005）。
     lo = (GREBOW_TABLE_3_13[0][0] - 0.002) * EARTH_MOON_DISTANCE_KM
@@ -109,8 +109,8 @@ def main() -> int:
         print(f"族生成失败：{family.status.name} {family.message}")
         return 1
 
-    print("Grebow 2006 表 3.13 对照（北族，无量纲；Δ = 库内 − 文献）")
-    print(f"{'x0':>8} {'字段':>6} {'文献':>10} {'库内':>12} {'Δ':>10} 判定")
+    print("Grebow 2006 表 3.13 对照（北族，无量纲；Delta = 库内 - 文献）")
+    print(f"{'x0':>8} {'字段':>6} {'文献':>10} {'库内':>12} {'Delta':>10} 判定")
     worst = {"z0": 0.0, "ydot0": 0.0, "T": 0.0}
     table_failed = 0
     for x0_lit, z0_lit, ydot0_lit, t_lit in GREBOW_TABLE_3_13:
@@ -140,8 +140,8 @@ def main() -> int:
             table_failed += 1
     failed += table_failed
     print(
-        f"\n最大偏差：|Δz0|={worst['z0']:.2e} |Δydot0|={worst['ydot0']:.2e} "
-        f"|ΔT|={worst['T']:.2e}（容差 {TOLERANCE:.0e}）"
+        f"\n最大偏差：|Delta z0|={worst['z0']:.2e} |Delta ydot0|={worst['ydot0']:.2e} "
+        f"|Delta T|={worst['T']:.2e}（容差 {TOLERANCE:.0e}）"
     )
     if failed:
         print(f"结论：{failed} 项超差（定位复核或表行），对照未通过")

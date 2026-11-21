@@ -68,7 +68,7 @@ if NlpCallbackBase is not None:
             self.x = None
 
         def EvalObj(self, xdata, outdata):
-            """计算目标函数值 J(y) = Δv1 + Δv2"""
+            """计算目标函数值 J(y) = Delta v1 + Delta v2"""
             x = np.array(xdata)
             self.x = x
             obj = self.optimizer.objective_function(x)
@@ -133,8 +133,8 @@ if NlpCallbackBase is not None:
         def EvalHess(self, xdata, sigma, lam, outdata):
             """拉格朗日函数 Hessian 下三角（与 COPT 文档一致）。
 
-            ``L(x) = σ·f(x) + λᵀc(x)``，须返回 ∇²L 在 ``idxHess`` 指定位置的值；
-            仅 σ·∇²f 而忽略约束曲率会导致错误步长/收敛行为。
+            ``L(x) = sigma·f(x) + lambda^Tc(x)``，须返回 nabla^2L 在 ``idxHess`` 指定位置的值；
+            仅 sigma·nabla^2f 而忽略约束曲率会导致错误步长/收敛行为。
             """
             x = np.asarray(xdata, dtype=np.float64).ravel()
             lam_v = np.asarray(lam, dtype=np.float64).ravel()
@@ -345,12 +345,12 @@ def optimize_with_copt(
     ``cp.Envr`` / ``createModel`` / ``COPT.Param`` / ``solve``）。
 
     数学形式与 :func:`e2m2e.algorithm.transfer.nlp_scipy.solve_with_scipy` 相同
-    （等式约束 + 最小化 Δv）。
+    （等式约束 + 最小化 Delta v）。
 
     Args:
         optimizer: 已设置 ``alpha_range`` / ``transfer_time_range`` / ``t_ins_range`` 的
             :class:`DROTRONLPOptimizer`
-        initial_guess: 初始猜测 ``(α, T, t_ins)``；默认 ``(1, 10, 5)``
+        initial_guess: 初始猜测 ``(alpha, T, t_ins)``；默认 ``(1, 10, 5)``
         fallback_to_scipy: COPT 不可用或求解失败时是否回退 SciPy SLSQP。
             默认 ``False``：COPT 缺失/失败即报错（ADR 0020 决策 4，资源
             缺失不隐式换后端）；显式传 ``True`` 才保留回退。

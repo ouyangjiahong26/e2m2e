@@ -67,10 +67,10 @@ class CatalogQueryRequest(_ApiModel):
         "/low_thrust/patched_conic；#574 transfer record）",
     )
     delta_v_min_km_s: float | None = Field(
-        default=None, ge=0.0, description="转移总 Δv 区间下界（km/s）"
+        default=None, ge=0.0, description="转移总 Delta v 区间下界（km/s）"
     )
     delta_v_max_km_s: float | None = Field(
-        default=None, ge=0.0, description="转移总 Δv 区间上界（km/s）"
+        default=None, ge=0.0, description="转移总 Delta v 区间上界（km/s）"
     )
     tli_epoch_min: float | None = Field(
         default=None,
@@ -153,7 +153,7 @@ class CatalogRecordSummary(_ApiModel):
         "/low_thrust/patched_conic）；非 transfer 记录为 None",
     )
     delta_v_km_s: float | None = Field(
-        default=None, description="转移总 Δv（km/s）；非 transfer 记录为 None"
+        default=None, description="转移总 Delta v（km/s）；非 transfer 记录为 None"
     )
     tli_epoch: float | None = Field(
         default=None, description="TLI 历元（JD_TDB 数值）；UTC 字符串历元或非 transfer 记录为 None"

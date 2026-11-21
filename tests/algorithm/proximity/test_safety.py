@@ -47,7 +47,7 @@ class TestSafetyRegion:
             cone_axis=np.array([1.0, 0.0, 0.0]),
             cone_half_angle=np.pi / 6,  # 30°
         )
-        # 锥内：轴向 1.0，径向 0.3 < 1.0 * tan(30°) ≈ 0.577
+        # 锥内：轴向 1.0，径向 0.3 < 1.0 * tan(30°) approx 0.577
         assert region.contains(np.array([1.0, 0.3, 0.0]))
         # 锥外：径向 0.8 > 0.577
         assert not region.contains(np.array([1.0, 0.8, 0.0]))
@@ -102,7 +102,7 @@ class TestPassiveSafety:
         times = np.linspace(0, 10, 100)
         x = np.linspace(2.0, -2.0, 100)
         positions = np.column_stack([x, np.zeros(100), np.zeros(100)])
-        cov = np.eye(3) * 0.01  # 0.01 km² 协方差
+        cov = np.eye(3) * 0.01  # 0.01 km^2 协方差
         report = check_passive_safety(times, positions, region, cov=cov)
         assert not report.safe
         assert report.collision_probability > 0.0

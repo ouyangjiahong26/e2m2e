@@ -24,7 +24,7 @@ CORRECTION_TOL_KM = 2e-2
 VELOCITY_TOL_KMS = 1e-5
 
 #: 多重打靶速度残差加权 = 位置容差 / 速度容差。Rust 打靶残差向量把位置（km）与
-#: 速度（km/s）混在一起取 ‖F‖²，cislunar 下位置项（几百 km）单边主导，速度项被
+#: 速度（km/s）混在一起取 ||F||^2，cislunar 下位置项（几百 km）单边主导，速度项被
 #: 忽略，求解器停在“位置连续 / 速度跳变数十 m/s”的局部极小。乘以 vel_weight 后
 #: 两者在容差尺度可比，LM 真正压速度连续（见 Rust ``build_residual`` 注释）。
 CORRECTION_VEL_WEIGHT = CORRECTION_TOL_KM / VELOCITY_TOL_KMS
@@ -65,7 +65,7 @@ _PATCH_SAMPLING_DROP_NEAR_PERILUNE = "drop_near_perilune"
 #:
 #: 拟周期族用固定时间的机理：CR3BP 初猜无周期闭合（Lissajous
 #: 面内/面外频率不可约；L4/L5 短/长周期模态耦合），自由时间模式下时间
-#: 自由度与沿流状态自由度近似线性相关（时间平移 δt ≈ 沿轨道移动 δt·f），
+#: 自由度与沿流状态自由度近似线性相关（时间平移 delta t approx 沿轨道移动 delta t·f），
 #: 雅可比列病态，LM 陷入线性收敛卡在 0.5–174 km（实测 L2/L4/L5 迭代到
 #: 80 次上限不收敛）。固定时间下节点时刻保持 CR3BP 名义周期均匀采样，
 #: 位置/速度修正直接吸收星历偏差，Gauss-Newton 二次收敛（实测 4–6 迭代，
@@ -77,7 +77,7 @@ _PATCH_SAMPLING_DROP_NEAR_PERILUNE = "drop_near_perilune"
 #: STAGNATION_DETECTED，15/17 次迭代后位置残差停在 1.5e-01 / 1.1e+01 km）；
 #: 固定时间后两种修正方法均在约 10 s 内收敛到容差内。
 #:
-#: resonant_orbit（共振轨道）同属此病态：近圆轨道时间平移 ≈ 沿轨相位旋转，自由
+#: resonant_orbit（共振轨道）同属此病态：近圆轨道时间平移 approx 沿轨相位旋转，自由
 #: 时间打靶雅可比近似简并——实测 3:1 resonant_orbit var_time 打靶 10 次迭代后
 #: 停滞在位置残差 4.0 km（STAGNATED，554 s）；固定时间 5 次迭代收敛到
 #: 2.7e-4 km（18 s）。

@@ -4,7 +4,7 @@
 //! D（太阳方向）、Y（太阳帆板法向）、B（D×Y）三轴，每个方向用常量+周期项展开。
 //!
 //! DFH 的 DYB 9 系数含义：
-//! - dyb[0] = 等效面质比 (m²/kg)
+//! - dyb[0] = 等效面质比 (m^2/kg)
 //! - dyb[1:5] = D 方向周期项（cos(u), sin(u), cos(2u), sin(2u)）
 //! - dyb[5:7] = Y 方向（cos(u), sin(u)）
 //! - dyb[7:9] = B 方向（常量, cos(u)）
@@ -84,8 +84,8 @@ pub fn ecom_acceleration(
     let b_hat = cross(&d_hat, &y_hat);
 
     // 基础加速度幅值
-    let pressure = P_SRP_1AU * (AU_KM / r).powi(2); // N/m²
-    let a0 = flux * pressure * dyb[0] / KM_TO_M; // km/s²
+    let pressure = P_SRP_1AU * (AU_KM / r).powi(2); // N/m^2
+    let a0 = flux * pressure * dyb[0] / KM_TO_M; // km/s^2
 
     // 太阳平近点角（简化：u=0）
     let u: f64 = 0.0;
@@ -111,14 +111,14 @@ mod tests {
     use super::*;
 
     /// 纯数学验证：dyb[0]=A/m、其余为零时，D 分量应精确等于
-    /// cannonball SRP 的 a = P*(AU/r)²*(A/m)/1000 * d_hat。
+    /// cannonball SRP 的 a = P*(AU/r)^2*(A/m)/1000 * d_hat。
     ///
     /// 不调用 SPICE（绕开内核依赖），验证 ECOM 公式退化正确性。
     #[test]
     fn ecom_degrades_to_cannonball_pure_math() {
         let sc_pos = [150_000_000.0_f64, 0.0, 0.0]; // 1 AU
         let sun_pos = [0.0_f64; 3];
-        let a2m = 0.01_f64; // m²/kg
+        let a2m = 0.01_f64; // m^2/kg
         let dyb = [a2m, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 
         let sun_to_sc = [

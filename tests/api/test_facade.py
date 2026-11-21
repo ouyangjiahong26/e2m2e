@@ -168,7 +168,7 @@ class TestFacadeDelegation:
         assert request.resonance_direction == "prograde"
         assert request.amplitude is None
         assert response.status is ConvergenceState.CONVERGED
-        # 3:1 RO（T = T☾/3）实测分类命中共振标签
+        # 3:1 RO（T = T_moon/3）实测分类命中共振标签
         assert "resonant_3_1" in response.taxonomy_labels
 
     def test_low_thrust_passes_engine_and_solver_params_to_algorithm(self, monkeypatch):

@@ -123,7 +123,7 @@ class TestCr3bpFateEvents:
 
     def test_moon_impact_trajectory_is_terminal(self, setup):
         system, dynamics, events = setup
-        # 近月缓慢下落初态：月心距 0.005（≈1917 km，月面外 180 km）向月漂移，
+        # 近月缓慢下落初态：月心距 0.005（approx 1917 km，月面外 180 km）向月漂移，
         # 引力拉入撞击（月面碰撞判据，非 Hill 判据）。
         state = [1.0 - system.mu - 0.005, 0.0, 0.0, -0.01, 0.0, 0.0]
         result = dynamics.propagate(
@@ -161,7 +161,7 @@ class TestCr3bpFateEvents:
 
     def test_moon_hill_entry_counted_nonterminal(self, setup):
         system, dynamics, events = setup
-        # 远点 ≈ 0.92 a☾ 的地心椭圆（近点 0.3）：扫描起角使远点几何对准月
+        # 远点 approx 0.92 a_moon 的地心椭圆（近点 0.3）：扫描起角使远点几何对准月
         # Hill 界——上行事件计两次（进/出各一次），不终止、不撞月。
         state = [
             0.09045545872776034,

@@ -145,7 +145,7 @@ def _evaluate(
 
 @pytest.fixture(scope="module")
 def baseline():
-    """低倾圆轨（0.2 a☾）6 小时弧的 DA 流，模内复用。"""
+    """低倾圆轨（0.2 a_moon）6 小时弧的 DA 流，模内复用。"""
     da_init_py(ORDER, 6)
     state = _circular_state(0.2 * C.moon_a_km)
     return state, _propagate(state)

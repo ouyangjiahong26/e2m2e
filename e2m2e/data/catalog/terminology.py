@@ -17,7 +17,7 @@
 - 共振比 p:q = 航天器惯性圈数绝对值:月球圈数：主分支满足
   ``|n_sc|/n_moon = p/q``，会合系闭合周期为 q 个恒星月
   （``T/T_moon = q``）；方向是独立修饰，缺省顺行，顺行净卷绕
-  ``w = p−q``，逆行 ``w = −(p+q)``（2:1 内共振、1:2 外共振；
+  ``w = p-q``，逆行 ``w = -(p+q)``（2:1 内共振、1:2 外共振；
   月心/L4/L5 辅助标签另保留其共转小环周期语义，ADR 0042）。
 - 南北（northern/southern）由轨迹 z 极值符号定义，东西
   （eastern/western）由月心会合系近月点方向定义（ADR 0042 判据）。
@@ -203,7 +203,7 @@ ORBIT_CLASSES: tuple[str, ...] = (
 
 
 #: 记录侧 orbit_family 闭值集（ADR 0044 决策 2，2026-11-08 修订）：ingest 能
-#: 盖到库记录上的全部族名 = 映射表像 ∪ 小写生成器类型 ∪ design_orbit 里不在
+#: 盖到库记录上的全部族名 = 映射表像 cup 小写生成器类型 cup design_orbit 里不在
 #: 映射表的类型小写回落。与 api/catalog_ingest 的同步由
 #: tests/api/test_catalog_terminology.py 双向锁定（清单漂移即测试失败）。
 RECORD_ORBIT_FAMILIES: tuple[str, ...] = (

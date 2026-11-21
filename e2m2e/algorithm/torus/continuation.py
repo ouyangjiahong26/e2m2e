@@ -50,7 +50,7 @@ if TYPE_CHECKING:
 _TANGENT_GAP_FACTOR = 10.0
 
 #: 共振流规范触发阈值：k·rho 的旋转因子弦长低于此值时，k 阶流模式是
-#: 不变性块的近零方向（rho = m/k·2π 处精确零化，其整数倍同样回卷），
+#: 不变性块的近零方向（rho = m/k·2 pi 处精确零化，其整数倍同样回卷），
 #: 须加规范行移出最小奇异子空间，否则族切向谱隙消失（3:8 穿越处 8
 #: 与 16、24、32 阶弦长 0.003 至 0.012）。高阶误触发的代价只是把曲线
 #: 偏离中量级约 1e-13 的该阶流分量钉到零，可忽略。DRO 面内族种子处
@@ -97,7 +97,7 @@ class TorusContinuationResult:
 
 
 def _resonance_modes(rho: float, n_points: int) -> tuple[int, ...]:
-    """检测 rho 贴近 m/k·2π 的共振模式（k 从 2 到网格带边）。
+    """检测 rho 贴近 m/k·2 pi 的共振模式（k 从 2 到网格带边）。
 
     rho 精确落在共振上时该模式及其整数倍的流分量都是不变性块的精确
     零方向（k·rho 与 j·k·rho 同时回卷），贴近时为近零方向、逐个顶替
@@ -135,8 +135,8 @@ def _family_tangent(problem: _Problem, q: np.ndarray) -> np.ndarray:
         raise TorusError("族切向 SVD 出现非有限值")
     if singular[-2] < _TANGENT_GAP_FACTOR * singular[-1]:
         raise TorusError(
-            f"族切向谱隙不足（σ_(−2)={singular[-2]:.3e} < "
-            f"{_TANGENT_GAP_FACTOR:g}×σ_(−1)={singular[-1]:.3e}），族方向不唯一"
+            f"族切向谱隙不足（sigma_(-2)={singular[-2]:.3e} < "
+            f"{_TANGENT_GAP_FACTOR:g}×sigma_(-1)={singular[-1]:.3e}），族方向不唯一"
         )
     return right_t.T[:, -1]
 
@@ -158,13 +158,13 @@ def continue_invariant_torus(
 
     首步方向按法向振幅增长定向（曲线偏离种子轨道的方向），此后各步
     切向与上一步同向，跨折叠不重新定向。目标旋转数按连续未取模的
-    求解值判定，避免 2π 卷绕造成假跨越。振幅同伦不重跑：直接从收
+    求解值判定，避免 2 pi 卷绕造成假跨越。振幅同伦不重跑：直接从收
     敛种子出发，振幅只作监控量。
 
     Args:
         seed: 收敛的不变环面（status 须为 CONVERGED）。
         orbit: 种子周期轨道，周期须与 seed.strobe_period 一致。
-        target_rotation_number: 目标旋转数（rad，(0, 2π) 内且不同于种
+        target_rotation_number: 目标旋转数（rad，(0, 2 pi) 内且不同于种
             子旋转数）。None 时生成满 max_members 个成员即成功。
         dynamics: 地月 CR3BP 动力学，缺省用标准地月系统。
         tolerance: 每步牛顿修正的残差容差。
@@ -206,7 +206,7 @@ def continue_invariant_torus(
         target = float(target_rotation_number)
         if not math.isfinite(target) or not 0.0 < target < 2.0 * math.pi:
             raise TorusError(
-                f"target_rotation_number 须为 (0, 2π) 内的有限值，当前 {target_rotation_number}"
+                f"target_rotation_number 须为 (0, 2 pi) 内的有限值，当前 {target_rotation_number}"
             )
         if target == seed.rotation_number:
             raise TorusError(f"target_rotation_number（{target:.6f}）与种子旋转数相同，无须延拓")
@@ -266,9 +266,9 @@ def continue_invariant_torus(
     def _target_reached(rho_now: float) -> bool:
         """连续旋转数沿实际行进方向走过目标的前向回绕距离即到达。
 
-        连续值可越过 2π 继续累积，也可为负，不能与 (0, 2π) 内的目标直
+        连续值可越过 2 pi 继续累积，也可为负，不能与 (0, 2 pi) 内的目标直
         接比差。按行进方向取回绕前向距离比较，向上与向下两个方向各自
-        处理，跨 2π 与跨 0 都不会漏判或提前触发。
+        处理，跨 2 pi 与跨 0 都不会漏判或提前触发。
         """
         if target is None:
             return False

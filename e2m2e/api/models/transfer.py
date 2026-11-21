@@ -23,8 +23,8 @@ __all__ = [
 class BplaneTarget(_ApiModel):
     """patched_conic 到达模式目标：月心 B-plane（Vallado 定义，#635）。
 
-    B 平面坐标：``bdot_t_km`` 沿 T̂ = normalize(ẑ×Ŝ)、``bdot_r_km`` 沿
-    R̂ = Ŝ×T̂（Ŝ 为入射渐近线速度方向）；``perilune_alt_km`` 为月面以上
+    B 平面坐标：``bdot_t_km`` 沿 T_hat = normalize(z_hat×S_hat)、``bdot_r_km`` 沿
+    R_hat = S_hat×T_hat（S_hat 为入射渐近线速度方向）；``perilune_alt_km`` 为月面以上
     近月点高度。
     """
 
@@ -42,7 +42,7 @@ class DepartureAsymptote(_ApiModel):
 
     rha_deg: float = Field(ge=0.0, lt=360.0, description="渐近线赤经 (deg)")
     dha_deg: float = Field(ge=-90.0, le=90.0, description="渐近线赤纬 (deg)")
-    c3_km2_s2: float = Field(gt=0.0, description="C3 能量 (km²/s²)，双曲出发须 >0")
+    c3_km2_s2: float = Field(gt=0.0, description="C3 能量 (km^2/s^2)，双曲出发须 >0")
 
 
 class TransferDesignRequest(_ApiModel):
@@ -83,7 +83,7 @@ class TransferDesignRequest(_ApiModel):
         gt=0.0,
         description=(
             "目标轨道半径 (km)，hohmann 必需；地心距——从地心量起的圆轨道半径，"
-            "非月心高度（环月取 ≈384400）"
+            "非月心高度（环月取 approx 384400）"
         ),
     )
     tof_range: list[float] | None = Field(
@@ -141,7 +141,7 @@ class TransferDesignRequest(_ApiModel):
         le=50,
         description=(
             "top-N 可行解契约（#583，ADR 0040 增补；可选）：返回至多 N 个"
-            "可行候选（按上报 Δv 升序，选中解标记），推荐值 DEFAULT_TOP_N"
+            "可行候选（按上报 Delta v 升序，选中解标记），推荐值 DEFAULT_TOP_N"
             "=5。缺省 None 不开启，行为与单解契约逐字段一致"
         ),
     )
@@ -196,7 +196,7 @@ class TransferCandidate(_ApiModel):
 
     delta_v_km_s: float = Field(
         description=(
-            "该候选的总 Δv (km/s)。选中解与顶层 delta_v 同口径；"
+            "该候选的总 Delta v (km/s)。选中解与顶层 delta_v 同口径；"
             "未精化候选（refined=False）为搜索网格估计（精化前）"
         )
     )
@@ -229,7 +229,7 @@ class TransferCandidate(_ApiModel):
     )
     refined: bool = Field(
         description=(
-            "Δv 口径：True 为打靶精化后数值（与顶层同口径），False 为搜索"
+            "Delta v 口径：True 为打靶精化后数值（与顶层同口径），False 为搜索"
             "网格估计（精化前）；hohmann/low_thrust 无搜索-精化两级，恒为 True"
         )
     )
@@ -238,14 +238,14 @@ class TransferCandidate(_ApiModel):
 class BplaneInfo(_ApiModel):
     """达成的月心 B-plane 参数（patched_conic 响应出口字段，#635）。
 
-    ``perilune_alt_km`` 为近月点半径 − 月球平均半径；交会解（``CONVERGED``）为月面
+    ``perilune_alt_km`` 为近月点半径 - 月球平均半径；交会解（``CONVERGED``）为月面
     以上正值，撞月解（``COLLISION``，失败路径同样回显几何）为负值。
     """
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    v_inf_km_s: float = Field(description="月心到达剩余速度 v∞ (km/s)")
-    c3_km2_s2: float = Field(description="月心到达 C3 = v∞² (km²/s²)")
+    v_inf_km_s: float = Field(description="月心到达剩余速度 vinf (km/s)")
+    c3_km2_s2: float = Field(description="月心到达 C3 = vinf^2 (km^2/s^2)")
     rha_deg: float = Field(description="月心到达渐近线赤经 (deg)")
     dha_deg: float = Field(description="月心到达渐近线赤纬 (deg)")
     bdot_r_km: float = Field(description="达成 B·R (km)")
@@ -253,7 +253,7 @@ class BplaneInfo(_ApiModel):
     b_mag_km: float = Field(description="瞄准距离 |B| (km)")
     theta_deg: float = Field(description="B 矢量角 atan2(B·R, B·T) (deg)")
     perilune_alt_km: float = Field(
-        description="近月点高度 = 近月点半径 − 月球平均半径 (km)：交会解为月面以上正值，撞月解为负"
+        description="近月点高度 = 近月点半径 - 月球平均半径 (km)：交会解为月面以上正值，撞月解为负"
     )
 
 
@@ -299,7 +299,7 @@ class TransferDesignResponse(ResultResponse):
             "（GCRS 约定）物理 km / km/s，与 trajectory 逐行对齐、共享"
             " trajectory_times（时刻不双份）；hohmann 为两体弧构造系原样，"
             "lunar_gravity_assist 与 weak_stability_boundary 为会合几何旋回惯性"
-            "（θ₀=0 理想化方位，无星历语义），"
+            "（theta_0=0 理想化方位，无星历语义），"
             "patched_conic 为原生 GCRS 两段弧拼接（月亮段逐行加月球惯性位置），"
             "low_thrust 与零结果为 None。段的数据系即词汇值 gcrs_km"
         ),
@@ -324,15 +324,15 @@ class TransferDesignResponse(ResultResponse):
             "weak_stability_boundary 含 perilune 旗标"
             "（dv_km_s=0）；patched_conic 为 departure/arrival 两条（arrival 即近月点"
             "圆化 LOI 单脉冲）；low_thrust 连续推进恒为空；搜索零结果恒为空。"
-            "旧 details Δv 字段保留一个版本后废弃"
+            "旧 details Delta v 字段保留一个版本后废弃"
         ),
     )
     candidates: list[TransferCandidate] | None = Field(
         default=None,
         description=(
             "top-N 可行解候选（#583，ADR 0040 增补；opt-in 参数 top_n 开启时"
-            "才下发）：按上报 Δv 升序，恰一个 selected=True 且与顶层结果同"
-            "口径；未精化候选的 Δv 为网格估计（refined=False）。默认（不开）"
+            "才下发）：按上报 Delta v 升序，恰一个 selected=True 且与顶层结果同"
+            "口径；未精化候选的 Delta v 为网格估计（refined=False）。默认（不开）"
             "为 None；搜索零结果不携带"
         ),
     )

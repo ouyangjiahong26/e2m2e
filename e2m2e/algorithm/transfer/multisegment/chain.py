@@ -21,7 +21,7 @@ from .kernels import LegKernel
 
 __all__ = ["ChainLegEval", "ChainLegRequest", "evaluate_chain"]
 
-#: 冲量对 6 维状态的映射矩阵 [[0₃], [I₃]]（冲量只改速度分量）。
+#: 冲量对 6 维状态的映射矩阵 [[0_3], [I_3]]（冲量只改速度分量）。
 _B_IMPULSE: npt.NDArray[np.floating] = np.zeros((6, 3))
 _B_IMPULSE[3:, :] = np.eye(3)
 
@@ -32,7 +32,7 @@ class ChainLegRequest:
 
     Attributes:
         kernel: 本 leg 传播内核（逐 leg 可混档）。
-        n_segments: 段数 ``n ≥ 2``；匹配点取 ``m = n // 2``。
+        n_segments: 段数 ``n >= 2``；匹配点取 ``m = n // 2``。
         imp_offset: 本 leg 冲量块在全局决策向量中的起始列。
         dv: 段中冲量 ``(n, 3)``（km/s），按段升序。
         dt: 段长（s）``= 本 leg TOF / n``。
@@ -40,13 +40,13 @@ class ChainLegRequest:
             游标自 ``t_start + n·dt`` 反向递减；conic 档忽略）。
         tof_col: 本 leg TOF 时长导数落点列（TOF 为决策变量时给定；固定
             TOF 为 ``None``）。
-        anchor_f: 前向锚 ``(6,)``（出发态或节点态 + v∞_out）。
-        anchor_b: 后向锚 ``(6,)``（到达态或节点态 + v∞_in）。
+        anchor_f: 前向锚 ``(6,)``（出发态或节点态 + vinf_out）。
+        anchor_b: 后向锚 ``(6,)``（到达态或节点态 + vinf_in）。
         anchor_sens_f: 前向锚对全局决策变量的灵敏度 ``(6, n_var)``。
         anchor_sens_b: 后向锚对全局决策变量的灵敏度 ``(6, n_var)``。
         shift_cols_f: 前向 pass 窗口平移灵敏度落点列（前序 leg 的 TOF 列）；
             ``None`` 表示无（conic 档与单 leg 恒为 ``None``）。
-        shift_cols_b: 后向 pass 窗口平移灵敏度落点列（前序 leg TOF 列 ∪
+        shift_cols_b: 后向 pass 窗口平移灵敏度落点列（前序 leg TOF 列 cup
             本 leg TOF 列，后向锚随二者平移）；``None`` 表示无。
     """
 
@@ -72,9 +72,9 @@ class ChainLegEval:
     Attributes:
         fwd_states: 前向节点状态 ``(m+1, 6)``（出发锚…匹配点）。
         bwd_states: 后向节点状态 ``(n-m+1, 6)``（匹配点…到达锚）。
-        residual_raw: 匹配点原始残差 ``(6,)`` = ``fwd[-1] − bwd[0]``。
+        residual_raw: 匹配点原始残差 ``(6,)`` = ``fwd[-1] - bwd[0]``。
         eq_jac: 归一化等式约束雅可比 ``(6, n_var)``（位置行除以
-            ``len_scale``、速度行除以 ``vel_scale`` 的 fwd−bwd 灵敏度差，
+            ``len_scale``、速度行除以 ``vel_scale`` 的 fwd-bwd 灵敏度差，
             含窗口平移列贡献）；``with_sens=False`` 时为 ``None``。
         mid_pos: 段中点位置 ``(n, 3)``（前向段升序接后向段升序）。
         r_mid: 段中点半径 ``(n,)``。
@@ -105,17 +105,17 @@ def evaluate_chain(
 
     每 leg 独立前向/后向 pass 至本 leg 匹配点（leg 间经节点锚定解耦，
     位置匹配由锚定结构性满足）；等式约束为归一化 6 维匹配点残差，雅可比
-    为 fwd−bwd 灵敏度差。传播异常（闭式 Kepler 病态能量 ``ValueError``）
+    为 fwd-bwd 灵敏度差。传播异常（闭式 Kepler 病态能量 ``ValueError``）
     向上抛，由调用方惩罚评估兜底。
 
     **窗口平移灵敏度（跨 leg TOF 星历耦合，#726）**：``with_sens`` 且内核
     ``absolute_time`` 且 shift 列非空时，在 pass 循环内维护 6 维向量 ``s``
-    （当前状态对整个 leg 窗口统一平移 δ 的导数，锚态为固定数据故初值
-    为零）。递推：每个半段传播后 ``s ← Φ·s + f(t_out, x_out) − Φ·f(t_in,
+    （当前状态对整个 leg 窗口统一平移 delta 的导数，锚态为固定数据故初值
+    为零）。递推：每个半段传播后 ``s ← Phi·s + f(t_out, x_out) - Phi·f(t_in,
     x_in)``（``x_in`` 取该半段输入态；冲量不改变 ``s``；``half < 0`` 后向
     同式成立）。段中点处记录 ``smid_shift = s[:3]``；落列为
-    ``eq_jac[:, c] += 归一化(s_f) − 归一化(s_b)``、``spos[:, :, c] +=
-    smid_shift``。时间不变动力学下 ``Φ·f_in = f_out`` 恒成立，该项逐位为零
+    ``eq_jac[:, c] += 归一化(s_f) - 归一化(s_b)``、``spos[:, :, c] +=
+    smid_shift``。时间不变动力学下 ``Phi·f_in = f_out`` 恒成立，该项逐位为零
     （退化 parity 不变）；conic 档完全跳过该分支（不引入数值噪声）。TOF
     时长伸缩项（本 leg 段长随 TOF 变化）由 ``tof_col`` 链承担，与窗口平移
     项相加即总导数。
@@ -156,7 +156,7 @@ def _evaluate_leg(
     """单 leg 的前向/后向 pass 与 matchpoint 组装（``_leg_pass`` 的框架化）。"""
     n = int(req.n_segments)
     if n < 2:
-        raise ValueError(f"n_segments 必须为 ≥ 2 的整数，得到 {req.n_segments!r}")
+        raise ValueError(f"n_segments 必须为 >= 2 的整数，得到 {req.n_segments!r}")
     if req.imp_offset < 0 or req.imp_offset + 3 * n > n_var:
         raise ValueError(f"imp_offset={req.imp_offset} 超出决策变量布局 n_var={n_var}")
     if req.tof_col is not None and not 0 <= int(req.tof_col) < n_var:
@@ -214,8 +214,8 @@ def _run_pass(
 ]:
     """单 leg 的前向/后向 pass（Sims-Flanagan ``_leg_pass`` 的框架化）。
 
-    ``forward=True`` 自前向锚接龙段 ``0..m−1``，否则自后向锚反向接龙段
-    ``m..n−1``（内核支持负 dt）。返回 ``(匹配节点灵敏度 (6, n_var), 段中点
+    ``forward=True`` 自前向锚接龙段 ``0..m-1``，否则自后向锚反向接龙段
+    ``m..n-1``（内核支持负 dt）。返回 ``(匹配节点灵敏度 (6, n_var), 段中点
     位置灵敏度 (count, 3, n_var), 窗口平移终值灵敏度 (6,), 节点状态, 段中点
     位置, 段中点半径, 段中点窗口平移灵敏度 (count, 3))``；后向的节点状态按
     ``[匹配节点..锚]`` 排列、段序数组按段升序翻转。
@@ -251,7 +251,8 @@ def _run_pass(
             rhs_mid = kernel.rhs(t_mid, x_mid) if (req.tof_col is not None or track_shift) else None
             if req.tof_col is not None:
                 assert rhs_mid is not None
-                # 半段时长 h = ±TOF/(2n)：∂x_out/∂TOF += RHS(x_out)·∂h/∂TOF。
+                # 半段时长 h = ±TOF/(2n)：partial x_out/partial TOF
+                # += RHS(x_out)·partial h/partial TOF。
                 s_mid[:, req.tof_col] += sign * rhs_mid / (2.0 * n)
             if track_shift:
                 assert rhs_mid is not None

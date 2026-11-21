@@ -1,6 +1,6 @@
 //! 带常值漂移的平面双积分器 HJB Hamiltonian。
 //!
-//! 状态 (x, y, vx, vy)，无控动力学 v̇ = drift（常值漂移加速度），
+//! 状态 (x, y, vx, vy)，无控动力学 v_dot = drift（常值漂移加速度），
 //! 控制与 crate 级文档的 bang-bang 模型一致。这是 geo-nrho 现有
 //! 低维 HJB 管线（`algorithm/dp.py` 的 `LowDimHjbProblem`）所用的动力学，
 //! 经 `solve_planar_lowthrust_hjb_py` 兼容包装暴露。
@@ -17,12 +17,12 @@ pub struct PlanarDoubleIntegrator {
     pub drift: [f64; 2],
     /// 推力加速度上界 a（常值）。
     pub max_accel: f64,
-    /// 燃料权重 w：运行代价 L = w·δ。
+    /// 燃料权重 w：运行代价 L = w·delta。
     pub fuel_weight: f64,
 }
 
 impl PlanarDoubleIntegrator {
-    /// 构造并校验参数。max_accel > 0，fuel_weight ≥ 0。
+    /// 构造并校验参数。max_accel > 0，fuel_weight >= 0。
     pub fn new(drift: [f64; 2], max_accel: f64, fuel_weight: f64) -> Self {
         assert!(drift.iter().all(|v| v.is_finite()), "drift 必须为有限值");
         assert!(

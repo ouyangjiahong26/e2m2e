@@ -30,11 +30,11 @@ Coverage for this task:
 - **Gap 1: EBCRS origin.** r2s2's TDB-side positions are SSB-centered; there
   is no Earth-Moon barycentric frame. EBCRS differs from BCRS only by origin
   translation; fill it from the same ephemeris's EMB position:
-  `x_ebcrs = xs − x_emb(t)`.
+  `x_ebcrs = xs - x_emb(t)`.
 - **Gap 2: velocity.** r2s2 converts position triples only, not velocities.
   This wrapper likewise covers positions only; velocity conversion awaits a
   concrete requirement.
-- **Ephemeris requirement**: a built-in time ephemeris (TT−TDB) is mandatory;
+- **Ephemeris requirement**: a built-in time ephemeris (TT-TDB) is mandatory;
   JPL `de440t.bsp` (`t` suffix variant) recommended. The repo's existing
   `de440s.bsp` and `de430.bsp` lack time ephemerides and raise calceph
   data-missing errors in practice. INPOP21a spice-format pairs (main file +
@@ -78,7 +78,7 @@ Key decisions:
    avoiding cross-ephemeris error contamination by mixing SPICE's de440s.
    calcephpy is r2s2's hard dependency; this introduces nothing new.
 3. **Validate time ephemeris at construction**: when the ephemeris lacks the
-   TT−TDB time ephemeris, raise `CoordinateDataError` immediately naming the
+   TT-TDB time ephemeris, raise `CoordinateDataError` immediately naming the
    de440t variant needed, rather than leaving users to guess calceph internals.
 4. **Known limitation**: `R2S2.init_E` is process-global state; instances built
    with different ephemerides overwrite each other (last constructor wins) —
@@ -90,13 +90,13 @@ Key decisions:
 
 - Bidirectional round-trip consistency (GCRS→EBCRS→GCRS and reverse), position
   tolerance 10 m, time tolerance 1 ms (floor set jointly by r2s2's 1 ns/1 mm
-  iteration precision and ~40 µs resolution of single-segment Julian-date
+  iteration precision and ~40 us resolution of single-segment Julian-date
   floats, with an order of magnitude of margin);
 - Differential quantification against same-ephemeris Newtonian translation
   reference (DFH CoordinateTransform's approach: translate the Earth-center—EMB
   offset, ignoring TT/TDB distinction): the spatial difference is precisely the
   relativistic correction — between millimeters and hundreds of meters at
-  Earth-Moon distances; time difference within TDB−TT's ±1.7 ms envelope
+  Earth-Moon distances; time difference within TDB-TT's ±1.7 ms envelope
   (assertion threshold relaxed to 3 ms);
 - Differential against e2m2e's existing SPICE chain (SPICEManager + de440s),
   tolerance 1 km — meant to catch wiring errors (axes, origins, units), not to
@@ -115,8 +115,8 @@ used IMCCE's mirror of the INPOP21a spice pair instead. Test code prefers
 with the repo's kernel-missing skip convention for SPICE tests).
 
 INPOP21a verification measurements (DFH main.cpp demo position, LEO):
-round-trip position difference < 0.001 mm, time difference < 1 µs; spatial
+round-trip position difference < 0.001 mm, time difference < 1 us; spatial
 difference vs same-ephemeris Newtonian reference (i.e., relativistic
 correction) 0.20 m at LEO and 10.1 m at lunar distance (~365 thousand km);
-TDB−TT ±0.36 ms; difference vs ERFA `dtdb` independent model at the geocenter
-< 0.03 µs.
+TDB-TT ±0.36 ms; difference vs ERFA `dtdb` independent model at the geocenter
+< 0.03 us.

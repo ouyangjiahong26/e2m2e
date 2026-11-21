@@ -9,7 +9,7 @@ use ndarray::ArrayD;
 /// 基础形状，对应 `BasicShapes/shapeSphere/Cylinder/Hyperplane/Rectangle.m`
 /// 与 `OtherShapes/shapeZalesakDisk.m`。
 pub enum Shape {
-    /// 超球（任意维）：`{x : ‖x - center‖ ≤ radius}`。
+    /// 超球（任意维）：`{x : ||x - center|| <= radius}`。
     Sphere { center: Vec<f64>, radius: f64 },
     /// 无限圆柱：沿 `axis` 维无界，其余维距 `center` 不超过 `radius`。
     Cylinder {
@@ -17,7 +17,7 @@ pub enum Shape {
         radius: f64,
         axis: usize,
     },
-    /// 半空间：`{x : (x - point) · normal ≤ 0}`。
+    /// 半空间：`{x : (x - point) · normal <= 0}`。
     Hyperplane { point: Vec<f64>, normal: Vec<f64> },
     /// 轴对齐盒子（二维为矩形）。
     Box { lower: Vec<f64>, upper: Vec<f64> },

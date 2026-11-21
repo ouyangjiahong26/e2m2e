@@ -58,28 +58,28 @@ invalid input and minimal-form propagation failure are FAILED states.
 synodic)
 
 1. `periodicity` gate: quasi-periodic → unclassified.
-2. **Moon-centered**: planar (max |z| ≤ 1e-7), net winding about the Moon
-   ≥ 1.5π, and ρ_max ≤ μ^(2/5) (Chebotarev SOI, Primer §5.4.2 — the extent
+2. **Moon-centered**: planar (max |z| <= 1e-7), net winding about the Moon
+   >= 1.5 pi, and rho_max <= mu^(2/5) (Chebotarev SOI, Primer §5.4.2 — the extent
    gate that keeps deep-perilune NRHO members in the libration branch).
    Retrograde (moon-centered h_z < 0) → `distant_retrograde`; prograde
-   splits at ρ_max = 0.031 (≈12 000 km, the repository's low-lunar-orbit
+   splits at rho_max = 0.031 (approx 12 000 km, the repository's low-lunar-orbit
    parameter ceiling) into `distant_prograde` and
    `low_prograde_{eastern,western}` (east = perilune direction in the +y
    half-plane, the direction of lunar orbital motion).
-3. **L4/L5**: planar, winding about L4 or L5, localization ≤ 0.15;
+3. **L4/L5**: planar, winding about L4 or L5, localization <= 0.15;
    T/T_moon > 2 → `longperiod_l{4,5}`, else `shortperiod_l{4,5}`.
 4. **Collinear points**: winding about an L, or (the no-winding fallback for
    deep-perilune members) 3D with perpendicular x-z-plane crossings and
-   orbit-to-point distance ≤ 0.25. Side: time-mean x relative to the Moon —
-   < −0.5 → L3, < 0 → L1, > 0 → L2 (the four baseline halo/NRHO families
+   orbit-to-point distance <= 0.25. Side: time-mean x relative to the Moon —
+   < -0.5 → L3, < 0 → L1, > 0 → L2 (the four baseline halo/NRHO families
    separate with zero overlap). Family by crossing geometry: 2 / 4 / 6
    perpendicular y = 0 crossings per period → halo / butterfly / dragonfly
    (hemisphere = sign of z at the vy < 0 crossing); 3D with non-perpendicular
-   y = 0 crossings → axial (the axial seed carries vz ≠ 0); 3D with
+   y = 0 crossings → axial (the axial seed carries vz != 0); 3D with
    perpendicular z = 0 crossings only → vertical; planar with perpendicular
    crossings → lyapunov.
-5. **Resonant**: net winding about the barycenter is at least 1.5π and
-   the signed net winding ``w = round(Δθ / 2π)`` is non-zero. Define the
+5. **Resonant**: net winding about the barycenter is at least 1.5 pi and
+   the signed net winding ``w = round(Delta theta / 2 pi)`` is non-zero. Define the
    inertial revolution ratio ``n = 1 + w·T_moon/T``; if ``n`` is within
    0.01 of one of the 11 p:q ratios, return `resonant_p_q` (p:q = satellite
    inertial revolutions: lunar revolutions, as in Vaquero & Howell 2014
@@ -117,8 +117,8 @@ ADR 0044 注册，准入依据 ADR 0043 决策 6（内容被响应字段引用�
 语义。）
 
 （修订注 2026-09-24，#646 续：RO 精确成员的锚定周期原写作
-``T = 2πq/(p-q)``（隐含会合系净卷绕 w=1）；按 V&H 的 ``p`` 圈/``q``
-恒星月定义应为 ``T = 2πq``、``w = p−q``，两者仅在 |p−q|=1 时重合。
+``T = 2 pi q/(p-q)``（隐含会合系净卷绕 w=1）；按 V&H 的 ``p`` 圈/``q``
+恒星月定义应为 ``T = 2 pi q``、``w = p-q``，两者仅在 |p-q|=1 时重合。
 3:1/4:1 已改锚 w=2/w=3 的文献偏心支（与外部 resonant.csv 目录 31/41
 族逐位吻合），分类判据本身不变。）*
 
@@ -127,7 +127,7 @@ ADR 0044 注册，准入依据 ADR 0043 决策 6（内容被响应字段引用�
 ``n < 0`` 逆行）。规范字符串与 42 标签集合不变，同一 canonical 同时
 承载顺行与逆行成员；逆行 2:1 由此命中 `resonant_2_1` 并标注逆行，不再
 落到无标签。设计侧同步补齐：顺行外共振 1:2 与逆行 2:1 进入 RO 支持集，
-净卷绕顺行 ``p−q``、逆行 ``−(p+q)``。）*
+净卷绕顺行 ``p-q``、逆行 ``-(p+q)``。）*
 
 - **Ingest stamps measured labels**: `classification.taxonomy_labels`
   (record-level deduplicated set) and `members[].taxonomy_label` (member
@@ -177,12 +177,12 @@ halo (same family, high-amplitude near-rectilinear arc).
   fold member and the baseline regenerated; geometry, `halo_class`, and
   measured labels now agree (anchored by the baseline hemisphere test).
 - **The horseshoe family overlaps lpo.** Its endpoint members are identical
-  to lpo-l4's largest (large-amplitude tadpoles, libration ≲ 50°). Per the
+  to lpo-l4's largest (large-amplitude tadpoles, libration lesssim 50°). Per the
   mapping they ingest as empty labels, but a bare classifier call on such a
   trajectory returns `longperiod_l4` — the taxonomy simply has no horseshoe
   label.
-- **Deep-perilune NRHO members wind the Moon** (ρ_min down to 2 700 km).
-  Winding alone would misroute them to moon-centered; the ρ_SOI extent gate
+- **Deep-perilune NRHO members wind the Moon** (rho_min down to 2 700 km).
+  Winding alone would misroute them to moon-centered; the rho_SOI extent gate
   is what keeps them in the halo branch.
 
 ## Consequences
@@ -214,13 +214,13 @@ retrograde is determinate" (perilune h_z non-degenerate). Rationale for the
 precedence: within the SOI ball the supremum of the orbit-to-collinear-point
 minimum distance is 0.2335 < the 0.25 gate, so the collinear gate cannot
 separate by distance, and the moon-centered branch must therefore precede
-the collinear fallback. Previously, spatial (z ≠ 0) moon-winding orbits
+the collinear fallback. Previously, spatial (z != 0) moon-winding orbits
 entirely inside the SOI were swallowed by the collinear fallback and
 mislabeled `halo_l*` / `axial_l*` / `vertical_l*`.
 
 Decision 2's `unclassified_reason` list gains `moon_centered_indeterminate`:
 spatial, inside the SOI, winding no collinear point, but moon-centered
-criteria indeterminate (perilune h_z ≈ 0, e.g. polar/near-polar, or
+criteria indeterminate (perilune h_z approx 0, e.g. polar/near-polar, or
 degenerate in-plane projected winding). Such input never receives a
 libration-point label. Spatial orbits that do wind a collinear point —
 including small halos lying wholly inside the SOI — still take the
@@ -257,23 +257,23 @@ up on real members:
 
 New criterion: a 3D orbit is vertical at a collinear point when at least
 two z = 0 crossings (a) have the normal velocity dominating the in-plane
-velocity, |vz| >= 3·sqrt(vx² + vy²), and (b) lie within 0.1 of a collinear
+velocity, |vz| >= 3·sqrt(vx^2 + vy^2), and (b) lie within 0.1 of a collinear
 point (nondimensional synodic). The velocity is judged by direction rather
 than by an absolute gate, which keeps the criterion valid across the
 family's amplitude range. The vertical check now precedes the
 halo/butterfly/dragonfly crossing counts and the axial fallback. The
 moon-centered indeterminate gate exempts orbits that satisfy the vertical
-criterion and do not wind the Moon (winding below 1.5π); moon-winding
+criterion and do not wind the Moon (winding below 1.5 pi); moon-winding
 spatial orbits inside the SOI, such as polar lunar orbits, stay explicitly
 unclassified as in #707.
 
 Threshold calibration: measured crossing ratios |vz| / |v_xy| fall
-monotonically with amplitude along the vertical family (L1 ≈ 116 at
-5 000 km, ≈ 7.8 at 60 000 km; L2 ≈ 5.1 at 60 000 km). Baseline halo, NRHO
+monotonically with amplitude along the vertical family (L1 approx 116 at
+5 000 km, approx 7.8 at 60 000 km; L2 approx 5.1 at 60 000 km). Baseline halo, NRHO
 and axial members stay at or below 2.26 at their z = 0 crossings. The
-anchor gate is measured as ≤ 0.021 for family members up to the 60 000 km
-envelope, ≈ 0.058 for the criterion-level synthetic vertical curve, and
-≈ 0.16 for the polar lunar orbit that the #707 test pins as unclassified.
+anchor gate is measured as <= 0.021 for family members up to the 60 000 km
+envelope, approx 0.058 for the criterion-level synthetic vertical curve, and
+approx 0.16 for the polar lunar orbit that the #707 test pins as unclassified.
 
 Section 4's "(no design capability yet)" parenthetical no longer applies to
 `vertical_l1` and `vertical_l2`; it still applies to `vertical_l3`–`l5`.
@@ -295,4 +295,4 @@ the criteria keep margin on both sides inside the envelope.
 `highly_elliptical_orbit`、`elliptical_lunar_frozen_orbit`、
 `low_lunar_orbit`、`distant_lunar_orbit`。类别判据按密切根数，在本 ADR 的周期族级联返回 `unclassified` 之后执行，
 周期闭合闸只把输入交给类别分支。月心分支新增 `low_retrograde`，
-判据是月心逆行且 `ρ_max ≤ 0.031` DU，42 标签变为 43。详见 ADR 0068。
+判据是月心逆行且 `rho_max <= 0.031` DU，42 标签变为 43。详见 ADR 0068。

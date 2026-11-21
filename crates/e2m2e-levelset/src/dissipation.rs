@@ -12,8 +12,8 @@
 //! ```text
 //! p_min[i] = min(min(derivL[i]), min(derivR[i]))   （全网格标量，广播）
 //! p_max[i] = max(max(derivL[i]), max(derivR[i]))
-//! diss     = Σ_i 0.5 * α_i * (derivR[i] - derivL[i])
-//! stepBound = 1 / Σ_i max(α_i) / dx[i]
+//! diss     = Sigma_i 0.5 * alpha_i * (derivR[i] - derivL[i])
+//! stepBound = 1 / Sigma_i max(alpha_i) / dx[i]
 //! ```
 //!
 //! LLF 只把当前维 `i` 的包络换成节点邻域的逐点 min/max（其余维仍用全局
@@ -49,7 +49,7 @@ fn assemble(
     let mut diss = ArrayD::zeros(grid.shape());
     let mut step_bound_inv = 0.0f64;
     for i in 0..grid.dim() {
-        // diss += 0.5 * α_i * (derivR_i - derivL_i)
+        // diss += 0.5 * alpha_i * (derivR_i - derivL_i)
         Zip::from(&mut diss)
             .and(&alphas[i])
             .and(&deriv_r[i])

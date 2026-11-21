@@ -37,7 +37,7 @@ def _source(key: str) -> ConstantSource:
 SPEED_OF_LIGHT_KMS: float = _value("speed_of_light_kms")
 SPEED_OF_LIGHT_KMS_SOURCE: ConstantSource = _source("speed_of_light_kms")
 
-# 万有引力常数 G（km³ / (kg · s²)）。CODATA 2018 推荐值。
+# 万有引力常数 G（km^3 / (kg · s^2)）。CODATA 2018 推荐值。
 GRAVITATIONAL_CONSTANT: float = _value("gravitational_constant")
 GRAVITATIONAL_CONSTANT_SOURCE: ConstantSource = _source("gravitational_constant")
 
@@ -68,13 +68,13 @@ EARTH_MOON_DISTANCE_KM_SOURCE: ConstantSource = _source("earth_moon_distance_km"
 KM_TO_M: float = _value("km_to_m")
 KM_TO_M_SOURCE: ConstantSource = _source("km_to_m")
 
-# 太阳辐射通量（W/m²）。工程默认值，GMAT/IERS 1996 兼容。
+# 太阳辐射通量（W/m^2）。工程默认值，GMAT/IERS 1996 兼容。
 SOLAR_FLUX_W_M2: float = _value("solar_flux_w_m2")
 SOLAR_FLUX_W_M2_SOURCE: ConstantSource = _source("solar_flux_w_m2")
 
-# 太阳辐射通量（W/m²）。现代 TSI 备选值（Pesce 2023）。
+# 太阳辐射通量（W/m^2）。现代 TSI 备选值（Pesce 2023）。
 SOLAR_FLUX_TSI_W_M2: float = _value("solar_flux_tsi_w_m2")
 SOLAR_FLUX_TSI_W_M2_SOURCE: ConstantSource = _source("solar_flux_tsi_w_m2")
 
-# 1 AU 处太阳辐射压（N/m²）。由 SOLAR_FLUX_W_M2 / (c · 1000) 派生。
+# 1 AU 处太阳辐射压（N/m^2）。由 SOLAR_FLUX_W_M2 / (c · 1000) 派生。
 SOLAR_PRESSURE_1AU: float = SOLAR_FLUX_W_M2 / (SPEED_OF_LIGHT_KMS * KM_TO_M)

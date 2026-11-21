@@ -2,41 +2,41 @@
 //!
 //! 会合系由月球瞬时星历定义（旋转 + 脉动）：长度单位取月地距 d(t)，
 //! 月球与地球钉在无量纲位置 (1, 0) 与原点；时间单位取秒（求解器 t 即
-//! ET 偏移秒，历元映射 et = et0 + t）。帧量 ω(t)、ω̇(t)、ḋ(t)、d̈(t)
-//! 与面内基 (ê_r, ê_θ) 全部由缓存的月球位置/速度/加速度导出，每个 t
+//! ET 偏移秒，历元映射 et = et0 + t）。帧量 omega(t)、omega_dot(t)、d_dot(t)、d_ddot(t)
+//! 与面内基 (e_hat_r, e_hat_theta) 全部由缓存的月球位置/速度/加速度导出，每个 t
 //! 只查一次星历缓存，全网格节点复用，求解阶段零 cspice。
 //!
-//! 动力学推导（惯性系 R = d·(x·ê_r + y·ê_θ)，A 为惯性合力，分量取
+//! 动力学推导（惯性系 R = d·(x·e_hat_r + y·e_hat_theta)，A 为惯性合力，分量取
 //! 旋转基投影）：
 //!
 //! ```text
-//! ẋ = ux,  ẏ = uy
-//! u̇x = A·ê_r + 2ω·uy + ω̇·y + (ω² − d̈/d)·x − 2(ḋ/d)(ux − ω·y)
-//! u̇y = A·ê_θ − 2ω·ux − ω̇·x + (ω² − d̈/d)·y − 2(ḋ/d)(uy + ω·x)
-//! ṁ  = −δ·T/(Isp·g0)          （含质量维时）
+//! x_dot = ux,  y_dot = uy
+//! ux_dot = A·e_hat_r + 2 omega·uy + omega_dot·y + (omega^2 - d_ddot/d)·x - 2(d_dot/d)(ux - omega·y)
+//! uy_dot = A·e_hat_theta - 2 omega·ux - omega_dot·x + (omega^2 - d_ddot/d)·y - 2(d_dot/d)(uy + omega·x)
+//! m_dot  = -delta·T/(Isp·g0)          （含质量维时）
 //! ```
 //!
 //! 平面口径：太阳第三体取星历位置在瞬时轨道面（月球位置 × 速度法向）
 //! 的面内投影（ADR 0034 决策 1），轨道面进动引起的离面修正不在平面
 //! 模型内——这是“时间保真度升级、不撞空间保真度墙”的取舍。
 //!
-//! min-fuel 控制解析消去（û ∈ S¹，δ ∈ [0,1]，L = w·δ）：
-//! û* = −p_v/‖p_v‖；开关函数
-//! `S = w − (T/1000m)·‖p_v‖ − p_m·T/(Isp·g0)`（T/1000m 为 km/s²），
-//! S < 0 时 δ* = 1，否则 0；消去后 `H* = p·f_drift + min(0, S)`。
+//! min-fuel 控制解析消去（u_hat in S^1，delta in [0,1]，L = w·delta）：
+//! u_hat* = -p_v/||p_v||；开关函数
+//! `S = w - (T/1000m)·||p_v|| - p_m·T/(Isp·g0)`（T/1000m 为 km/s^2），
+//! S < 0 时 delta* = 1，否则 0；消去后 `H* = p·f_drift + min(0, S)`。
 //!
 //! `partial_bound` 包络（耗散安全上界）：
-//! ∂H/∂p_x = ux、∂H/∂p_y = uy（精确 |v|）；
-//! ∂H/∂p_v = f_drift 的加速度分量 + 推力项，包络 |u̇_d| + T/(1000m)
+//! partial H/partial p_x = ux、partial H/partial p_y = uy（精确 |v|）；
+//! partial H/partial p_v = f_drift 的加速度分量 + 推力项，包络 |u_dot_d| + T/(1000m)
 //! （m 取节点质量，5 维时为质量轴坐标）；
-//! ∂H/∂p_m 在 δ* = 1 时为常值 −T/(Isp·g0)，包络取其绝对值。
+//! partial H/partial p_m 在 delta* = 1 时为常值 -T/(Isp·g0)，包络取其绝对值。
 //!
 //! 力一致性（验收 b）：本实现的逐点力复刻 `CompiledForce` 的
 //! `PointMass`/`ThirdBody` 公式，第三体位置取缓存查表——与
 //! `compute_total_acceleration` 同源同式，对拍见
 //! `tests/ephemeris_force_parity.rs`。唯一差异在天体中心 1e-6 km 郱域：
 //! HJB 网格会精确命中主星坐标（会合系钉死位置），直接项按物理极限取
-//! 0 而非 `MIN_DISTANCE` 截断（截断会产生 ~μ/ε² 伪加速度压垮 CFL），
+//! 0 而非 `MIN_DISTANCE` 截断（截断会产生 ~mu/epsilon^2 伪加速度压垮 CFL），
 //! 见 `inertial_accel` 内注释。
 
 use e2m2e_forces::forces::compiled::CompiledForce;
@@ -57,13 +57,13 @@ const OBSERVER: &str = "EARTH";
 pub struct FrameState {
     /// 月地距 d(t)（km）。
     pub d: f64,
-    /// ḋ/d（1/s）。
+    /// d_dot/d（1/s）。
     pub d_ratio_dot: f64,
-    /// d̈/d（1/s²）。
+    /// d_ddot/d（1/s^2）。
     pub d_ratio_ddot: f64,
-    /// 会合系角速度 ω(t)（1/s）。
+    /// 会合系角速度 omega(t)（1/s）。
     pub omega: f64,
-    /// ω̇(t)（1/s²）。
+    /// omega_dot(t)（1/s^2）。
     pub omega_dot: f64,
     /// 面内径向单位矢（惯性系分量）。
     pub e_r: [f64; 3],
@@ -80,7 +80,7 @@ pub struct SyntheticEphemeris {
     pub moon_pos: [f64; 3],
     /// 月球相对地球的速度（km/s）。
     pub moon_vel: [f64; 3],
-    /// 月球相对地球的加速度（km/s²）。
+    /// 月球相对地球的加速度（km/s^2）。
     pub moon_accel: [f64; 3],
     /// 各第三体 (body, 惯性位置 km)，位置应取面内（测试自己保证）。
     pub bodies: Vec<(String, [f64; 3])>,
@@ -108,9 +108,9 @@ pub struct EphemerisPlanar {
     pub thrust: f64,
     /// 比冲 Isp（s）。
     pub isp: f64,
-    /// 标准重力 g0（m/s²）。
+    /// 标准重力 g0（m/s^2）。
     pub g0: f64,
-    /// 燃料权重 w：运行代价 L = w·δ。
+    /// 燃料权重 w：运行代价 L = w·delta。
     pub fuel_weight: f64,
     /// 是否含质量维（5 维状态）。
     pub with_mass: bool,
@@ -238,7 +238,7 @@ impl EphemerisPlanar {
         }
     }
 
-    /// 推力加速度上界（km/s²）：T/m 的 m/s² → km/s² 换算。
+    /// 推力加速度上界（km/s^2）：T/m 的 m/s^2 → km/s^2 换算。
     fn max_accel(&self, mass: f64) -> f64 {
         self.thrust / (1000.0 * mass)
     }
@@ -249,7 +249,7 @@ impl EphemerisPlanar {
     }
 
     /// 构造 t（求解器秒）时刻的帧量：查一次缓存（或解析星历），
-    /// 导出 d、ḋ/d、d̈/d、ω、ω̇ 与面内基。
+    /// 导出 d、d_dot/d、d_ddot/d、omega、omega_dot 与面内基。
     pub fn frame(&self, t: f64) -> FrameState {
         let et = self.et0 + t;
         // （月球位置、速度、加速度，第三体原始位置表）。
@@ -316,7 +316,7 @@ impl EphemerisPlanar {
         let d_dot = dot(&r_m, &v_m) / d;
         let d_ddot = (dot(&v_m, &v_m) + dot(&r_m, &a_m)) / d - d_dot * d_dot / d;
         let omega = h / (d * d);
-        // ω = |h|/d²，dω/dt = (ê_h·(r×a))/d² − 2ω·ḋ/d。
+        // omega = |h|/d^2，d omega/dt = (e_hat_h·(r×a))/d^2 - 2 omega·d_dot/d。
         let omega_dot = dot(&cross(&r_m, &a_m), &e_h) / (d * d) - 2.0 * omega * d_dot / d;
 
         // 第三体位置投影到瞬时轨道面（ADR 0034 决策 1 的面内口径）；
@@ -359,7 +359,7 @@ impl EphemerisPlanar {
         }
     }
 
-    /// 惯性合力在面内基下的分量（km/s²）与惯性位置 R（km）。
+    /// 惯性合力在面内基下的分量（km/s^2）与惯性位置 R（km）。
     ///
     /// 公式与 `CompiledForce::acceleration` 的 PointMass/ThirdBody 分支
     /// 逐项一致（含 MIN_DISTANCE 截断）；第三体用帧量中的面内投影位置。
@@ -397,7 +397,7 @@ impl EphemerisPlanar {
                     // 节点落在第三体中心时（网格命中月球 (1,0)），
                     // 直接项的物理极限是 0（保留 indirect 项）；
                     // `third_body_acceleration` 的 MIN_DISTANCE 截断在此处
-                    // 会产生 ~μ/ε² 的伪加速度压垮 CFL，必须取极限而非截断。
+                    // 会产生 ~mu/epsilon^2 的伪加速度压垮 CFL，必须取极限而非截断。
                     let b3 = b_norm * b_norm * b_norm;
                     if d_norm >= MIN_DISTANCE {
                         let inv_d3 = 1.0 / (d_norm * d_norm * d_norm);
@@ -428,7 +428,7 @@ impl EphemerisPlanar {
             .unwrap_or_else(|| panic!("第三体 {body} 的帧量缺失"))
     }
 
-    /// 无控漂移向量场 f_drift(t, state) = (ux, uy, u̇x, u̇y)（质量维不含）。
+    /// 无控漂移向量场 f_drift(t, state) = (ux, uy, ux_dot, uy_dot)（质量维不含）。
     pub fn drift_field(&self, t: f64, state: &[f64]) -> [f64; 4] {
         let fs = self.frame(t);
         self.drift_field_at(&fs, state)
@@ -436,7 +436,7 @@ impl EphemerisPlanar {
 
     fn drift_field_at(&self, fs: &FrameState, state: &[f64]) -> [f64; 4] {
         let [x, y, ux, uy] = [state[0], state[1], state[2], state[3]];
-        // R = d·q，被 R̈ = A 除以脉动尺度 d 得无量纲坐标加速度。
+        // R = d·q，被 R_ddot = A 除以脉动尺度 d 得无量纲坐标加速度。
         let (_, a_rot) = self.inertial_accel(fs, x, y);
         let ar = [a_rot[0] / fs.d, a_rot[1] / fs.d];
         let w = fs.omega;
@@ -543,10 +543,10 @@ impl Hamiltonian for EphemerisPlanar {
         assert_eq!(grid.dim(), self.dim(), "EphemerisPlanar 状态维数不匹配");
         let fs = self.frame(t);
         let ax: Vec<Vec<f64>> = (0..self.dim()).map(|d| grid.axis(d).to_vec()).collect();
-        // 位置维：∂H/∂p_r = v，精确取速度轴坐标。速度维：|无控加速度| +
+        // 位置维：partial H/partial p_r = v，精确取速度轴坐标。速度维：|无控加速度| +
         // 推力项——T/m 取节点质量而非质量轴区间上界（逐点包络更紧，
-        // 正确性与保守性不减）。质量维：∂H/∂p_m 在 δ*=1 时为常值
-        // −T/(Isp·g0)，包络取其绝对值。
+        // 正确性与保守性不减）。质量维：partial H/partial p_m 在 delta*=1 时为常值
+        // -T/(Isp·g0)，包络取其绝对值。
         match dim {
             0 => ArrayD::from_shape_fn(grid.shape(), |idx| ax[2][idx[2]].abs()),
             1 => ArrayD::from_shape_fn(grid.shape(), |idx| ax[3][idx[3]].abs()),
@@ -569,19 +569,19 @@ mod tests {
     use super::*;
     use crate::Cr3bpSynodic;
 
-    /// 地月点质量（km³/s²），与 e2m2e 数据常量同源量级。
+    /// 地月点质量（km^3/s^2），与 e2m2e 数据常量同源量级。
     const MU_EARTH: f64 = 398600.435436;
     const MU_MOON: f64 = 4902.800066;
     const L: f64 = 384400.0;
     const MU_N: f64 = MU_MOON / (MU_EARTH + MU_MOON);
 
-    /// 圆轨道角速度：ω² = (μE+μM)/L³（使退化极限严格满足 CR3BP 量纲）。
+    /// 圆轨道角速度：omega^2 = (mu E+mu M)/L^3（使退化极限严格满足 CR3BP 量纲）。
     fn omega() -> f64 {
         ((MU_EARTH + MU_MOON) / L.powi(3)).sqrt()
     }
 
-    /// 圆化定常合成星历：月理圆轨道（d、ω 恒定，d̈=ω̇=0），太阳取面内
-    /// 定点（μ 取 0，不影响动力学，只覆盖查询路径）。
+    /// 圆化定常合成星历：月理圆轨道（d、omega 恒定，d_ddot=omega_dot=0），太阳取面内
+    /// 定点（mu 取 0，不影响动力学，只覆盖查询路径）。
     fn circular_ephemeris() -> SyntheticEphemeris {
         let moon_pos = [L, 0.0, 0.0];
         let moon_vel = [0.0, L * omega(), 0.0];
@@ -622,7 +622,7 @@ mod tests {
         )
     }
 
-    /// 帧量退化：圆轨道下 d、ω 恒定，ḋ、d̈、ω̇ 全部为零。
+    /// 帧量退化：圆轨道下 d、omega 恒定，d_dot、d_ddot、omega_dot 全部为零。
     #[test]
     fn frame_circular_limit_is_constant() {
         let h = ham4();
@@ -635,7 +635,7 @@ mod tests {
     }
 
     /// 退化对拍（验收 a）：圆化定常星历下，向量场按量纲换算逐项还原
-    /// Cr3bpSynodic——v_n = u/ω，a_n = u̇/ω²（推导见模块文档）。
+    /// Cr3bpSynodic——v_n = u/omega，a_n = u_dot/omega^2（推导见模块文档）。
     #[test]
     fn degenerates_to_cr3bp_synodic() {
         let h = ham4();
@@ -644,8 +644,8 @@ mod tests {
             let s = |i: usize| ((k * 11 + i * 17) % 89) as f64 / 44.0 - 1.0;
             let state = [s(0) + 0.5, s(1), s(2), s(3)];
             let f = h.drift_field(0.0, &state);
-            // 同一物理轨迹的坐标换算：cr3bp 是质心系（地球在 −μ），
-            // 速度维 v_n = u/ω。
+            // 同一物理轨迹的坐标换算：cr3bp 是质心系（地球在 -mu），
+            // 速度维 v_n = u/omega。
             let g = cr3bp.vector_field([
                 state[0] - MU_N,
                 state[1],
@@ -669,7 +669,7 @@ mod tests {
     }
 
     /// 开关函数含质量协态项（5 维）：p_v = 0、p_m 足够大时 S < 0，
-    /// 控制贡献为 w − p_m·T/(Isp·g0)。
+    /// 控制贡献为 w - p_m·T/(Isp·g0)。
     #[test]
     fn switching_function_includes_mass_costate() {
         let h = EphemerisPlanar::with_synthetic_ephemeris(
@@ -694,7 +694,7 @@ mod tests {
         assert!(0.5 - p[4] * mdot < 0.0, "该 p_m 下应满推力");
     }
 
-    /// partial_bound_at 覆盖 |∂H/∂p_dim|（4 维，随机采样，避开开关面）。
+    /// partial_bound_at 覆盖 |partial H/partial p_dim|（4 维，随机采样，避开开关面）。
     #[test]
     fn partial_bound_covers_numerical_derivative() {
         let h = ham4();
@@ -714,14 +714,14 @@ mod tests {
                 let bound = h.partial_bound_at(0.0, &state, dim);
                 assert!(
                     deriv.abs() <= bound + 1e-9,
-                    "dim {dim}：|∂H/∂p| = {} 超过包络 {bound}",
+                    "dim {dim}：|partial H/partial p| = {} 超过包络 {bound}",
                     deriv.abs()
                 );
             }
         }
     }
 
-    /// 5 维质量维包络：∂H/∂p_m = −δ*·T/(Isp·g0)，绝对值不超过流量上界。
+    /// 5 维质量维包络：partial H/partial p_m = -delta*·T/(Isp·g0)，绝对值不超过流量上界。
     #[test]
     fn mass_partial_bound_covers_derivative() {
         let h = EphemerisPlanar::with_synthetic_ephemeris(

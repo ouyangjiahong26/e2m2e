@@ -27,7 +27,7 @@ pytestmark = [
 ]
 
 # DE421 校准地月质量比与北族 L2 NRHO 折叠种子，出处同
-# crates/e2m2e-integrators/src/family_generation/nrho.rs（种子周期在该 μ 下标定）。
+# crates/e2m2e-integrators/src/family_generation/nrho.rs（种子周期在该 mu 下标定）。
 MU = 0.012150585350562453
 SEED = [1.128103754424342, 0.0, 0.17883236940616654, 0.0, -0.22553424464298827, 0.0]
 

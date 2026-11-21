@@ -225,7 +225,7 @@ _ORBIT_TYPE_VALUES: tuple[str, ...] = (
 
 _ORBIT_TYPE_VALUES_TEXT = "/".join(_ORBIT_TYPE_VALUES)
 
-#: L3 Lyapunov 设计域（ADR 0067）。固定 x₀ 延拓在 L3 上扫到 500000 km
+#: L3 Lyapunov 设计域（ADR 0067）。固定 x_0 延拓在 L3 上扫到 500000 km
 #: 仍未失效，公开上界取 95000 km 的保守圆整值。下界沿用设计侧最小振幅
 #: 5000 km，默认振幅 10000 km 落在区间内。L1/L2 的区间为 5000 到 60000 km。
 _LYAPUNOV_L3_RANGES = _with_global_amplitude_out(
@@ -292,7 +292,7 @@ class DesignOrbitRequest(_ApiModel):
     resonance_direction: str | None = Field(
         default=None,
         description="共振方向：prograde/retrograde，仅 resonant_orbit 用；缺省 prograde。"
-        "逆行净卷绕 w=−(p+q)，顺行 w=p−q",
+        "逆行净卷绕 w=-(p+q)，顺行 w=p-q",
     )
     phase: float | None = Field(
         default=None,
@@ -344,13 +344,13 @@ class DesignOrbitRequest(_ApiModel):
         default=None,
         ge=0.0,
         le=1.0,
-        description=("面内初始相位（0~1 映射到 0~2π）：l4/l5 同时作用于短周期与长周期两个模态"),
+        description=("面内初始相位（0~1 映射到 0~2 pi）：l4/l5 同时作用于短周期与长周期两个模态"),
     )
     phase_out: float | None = Field(
         default=None,
         ge=0.0,
         le=1.0,
-        description="面外初始相位（0~1 映射到 0~2π），作用于垂直模态",
+        description="面外初始相位（0~1 映射到 0~2 pi），作用于垂直模态",
     )
     # 共享参数
     perilune_height: float | None = Field(
@@ -425,7 +425,7 @@ class DesignOrbitRequest(_ApiModel):
     dyb: list[float] | None = Field(
         default=None,
         description=(
-            "DYB 面质比系数 9 分量：dyb[0] 为等效面质比（m²/kg），炮弹光压与大气阻力共用，"
+            "DYB 面质比系数 9 分量：dyb[0] 为等效面质比（m^2/kg），炮弹光压与大气阻力共用，"
             "其余分量在炮弹档忽略。缺省等效面质比 0.01"
         ),
     )
@@ -477,7 +477,7 @@ class DesignOrbitRequest(_ApiModel):
             else:
                 # L1 设计域止于固定 z0 延拓安全上界 26 908 km（0.07×特征长度，
                 # 与族生成侧上限同源，#643 探测确认；族折叠点约 32674 km 在其后，
-                # 折叠点后经 nrho 路径可达）；L2 放宽到 z0 折叠顶 ≈77 787 km 内
+                # 折叠点后经 nrho 路径可达）；L2 放宽到 z0 折叠顶 approx 77 787 km 内
                 # 的 77 000 km
                 limit = 26_908.0 if point == 1 else 77_000.0
                 ranges = _with_global_amplitude_out(
@@ -704,7 +704,7 @@ class DesignOrbitRequest(_ApiModel):
                     f"支持 {ro_supported_text()}（p:q = 卫星:月球惯性圈数比）"
                 )
             # amplitude 缺省保持 None：返回精确成员（会合系周期恰为
-            # 2πq，即 q 个恒星月内惯性绕地 p 圈）。
+            # 2 pi q，即 q 个恒星月内惯性绕地 p 圈）。
             if self.phase is None:
                 self.phase = 0.0
         else:
@@ -823,7 +823,7 @@ class DesignOrbitResponse(ResultResponse):
     force_config: dict[str, Any]
     mu: float | None = Field(
         default=None,
-        description="CR3BP 质量比 μ = m₂/(m₁+m₂)；椭圆冻结轨道场景为 None",
+        description="CR3BP 质量比 mu = m_2/(m_1+m_2)；椭圆冻结轨道场景为 None",
     )
     states: list[list[float]] = Field(
         default_factory=list,
@@ -847,13 +847,15 @@ class DesignOrbitResponse(ResultResponse):
         default=None,
         description="标称星历（EphemerisTable 全字段：UTC + GCRS km/m/s + 会合系）",
     )
-    drift_e: float | None = Field(default=None, description="传播弧段 Δe（仅椭圆冻结轨道）")
+    drift_e: float | None = Field(default=None, description="传播弧段 Delta e（仅椭圆冻结轨道）")
     drift_aop_deg: float | None = Field(
-        default=None, description="传播弧段 Δω 度（仅椭圆冻结轨道）"
+        default=None, description="传播弧段 Delta omega 度（仅椭圆冻结轨道）"
     )
-    drift_rp_km: float | None = Field(default=None, description="传播弧段 Δrp km（仅椭圆冻结轨道）")
+    drift_rp_km: float | None = Field(
+        default=None, description="传播弧段 Delta rp km（仅椭圆冻结轨道）"
+    )
     secular_aop_rate_deg_per_year: float | None = Field(
-        default=None, description="ω 线性拟合年漂移率（仅椭圆冻结轨道）"
+        default=None, description="omega 线性拟合年漂移率（仅椭圆冻结轨道）"
     )
     record_id: str | None = Field(
         default=None,

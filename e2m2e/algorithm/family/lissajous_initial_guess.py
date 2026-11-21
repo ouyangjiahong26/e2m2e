@@ -1,11 +1,11 @@
 """Lissajous 轨道一阶解析初猜（共线平动点 L1/L2/L3）。
 
-Lissajous 是围绕共线点的**准周期** 轨道：面内运动（x-y）以频率 ω_xy、
-面外运动（z）以频率 ω_z 独立振荡，两频率不可约（不共振）。Halo 轨道是
+Lissajous 是围绕共线点的**准周期** 轨道：面内运动（x-y）以频率 omega_xy、
+面外运动（z）以频率 omega_z 独立振荡，两频率不可约（不共振）。Halo 轨道是
 其面内/面外锁相（1:1 共振）的周期特例。
 
 本模块通过 Rust 数值内核求解共线点和线性中心模态，统一处理 L1/L2/L3。
-一阶初猜对小振幅（L1/L2 ≤7600 km）精度足够；更大振幅由下游星历修正
+一阶初猜对小振幅（L1/L2 <= 7600 km）精度足够；更大振幅由下游星历修正
 （多重打靶）精化。
 
 References:
@@ -35,14 +35,14 @@ def compute_lissajous_initial_guess(
 ) -> tuple[npt.NDArray[np.floating], float]:
     """构造 Lissajous 轨道一阶初猜状态。
 
-    在共线点邻域，面内运动为椭圆（频率 ω_xy），面外为正弦（频率 ω_z）：
+    在共线点邻域，面内运动为椭圆（频率 omega_xy），面外为正弦（频率 omega_z）：
 
     .. math::
         \\vec x(t) = \\vec x_L
             + \\alpha\\, \\mathrm{Re}[\\vec v_{xy}\\, e^{i(\\omega_{xy} t + \\phi)}]
             + \\beta\\, \\mathrm{Re}[\\vec v_z\\, e^{i(\\omega_z t + \\psi)}]
 
-    其中 α、β 为面内/面外振幅（无量纲），φ、ψ 为相位，v_xy/v_z 为完整 6 维
+    其中 alpha、beta 为面内/面外振幅（无量纲），phi、psi 为相位，v_xy/v_z 为完整 6 维
     复特征向量（含位置+速度，保证位置与速度的相位关系自洽）。
 
     Args:
@@ -50,12 +50,12 @@ def compute_lissajous_initial_guess(
         collinear_point: 共线点编号 1/2/3。
         amplitude_in_km: 面内振幅（km，物理单位）。
         amplitude_out_km: 面外振幅（km，物理单位）。
-        phase_in: 面内初始相位（0~1，映射到 0~2π）。
-        phase_out: 面外初始相位（0~1，映射到 0~2π）。
+        phase_in: 面内初始相位（0~1，映射到 0~2 pi）。
+        phase_out: 面外初始相位（0~1，映射到 0~2 pi）。
 
     Returns:
         (state0, nominal_period)：t=0 的 6 维状态（无量纲 synodic），
-        与面内标称周期 2π/ω_xy（作 patch points 采样基准）。
+        与面内标称周期 2 pi/omega_xy（作 patch points 采样基准）。
     """
     characteristic_length = system.characteristic_length
     if characteristic_length is None:
@@ -118,7 +118,7 @@ def compute_lissajous_bounded_trajectory(
 
     Returns:
         (states, times, nominal_period)：``states`` 形状 (M, 6) synodic 质心
-        系无量纲状态，``times`` 形状 (M,) 对应无量纲时间（TU = T/(2π)，与
+        系无量纲状态，``times`` 形状 (M,) 对应无量纲时间（TU = T/(2 pi)，与
         :class:`CR3BPDynamics` 一致），``nominal_period`` 面内名义周期。
 
     Raises:

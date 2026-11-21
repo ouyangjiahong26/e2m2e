@@ -67,7 +67,7 @@ AE_CURVE_NAMES: tuple[str, ...] = (
     "tisserand_contours",
 )
 
-#: Tisserand 等值线族缺省 T 值（论文 Fig. 3 走廊量级；T☾=3 为 a=a☾ 圆轨
+#: Tisserand 等值线族缺省 T 值（论文 Fig. 3 走廊量级；T_moon=3 为 a=a_moon 圆轨
 #: 参考值，非 gateway 阈值）。
 _DEFAULT_TISSERAND_VALUES: tuple[float, ...] = (2.4, 2.7, 3.0)
 
@@ -81,7 +81,7 @@ class BoundaryElement:
             ``"polyline"``（闭合或开放折线，points_km）/ ``"point"``（点标记）/
             ``"curve_ae"``（(a,e) 根数平面曲线，points_ae）/
             ``"vertical_ae"``（(a,e) 平面竖直线，a_km + points_ae）。
-        label: 显示名（如 ``"Laplace radius r_L"``、``"5:1☾"``）。
+        label: 显示名（如 ``"Laplace radius r_L"``、``"5:1_moon"``）。
         formula_id: 论文式号或表出处（如 ``"Eq.98"``、``"Table1"``）。
         center_km: 圆心（会合系质心原点 km，z=0）；非空间元素为 None。
         radius_km: 圆半径，km；非圆元素为 None。
@@ -274,7 +274,7 @@ def ae_curves(
 
     Returns:
         :class:`BoundarySetResult`。全部曲线为元素空间 crossing diagnostics
-        而非物理面；a 横轴单位 km（换算 a/a☾ 除以 ``constants.moon_a_km``）。
+        而非物理面；a 横轴单位 km（换算 a/a_moon 除以 ``constants.moon_a_km``）。
 
     Raises:
         ValueError: boundary_set 含未知曲线族名。
@@ -382,7 +382,7 @@ def ae_curves(
                 formula_id="Eq.98",
                 a_km=r_l,
                 points_ae=np.array([[r_l, 0.0], [r_l, 1.0]]),
-                note=f"Laplace 半径 {r_l:.1f} km = {r_l / c.moon_a_km:.4f} a☾",
+                note=f"Laplace 半径 {r_l:.1f} km = {r_l / c.moon_a_km:.4f} a_moon",
             )
         )
     if "tisserand_contours" in names:

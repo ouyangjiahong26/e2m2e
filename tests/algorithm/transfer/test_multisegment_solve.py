@@ -31,11 +31,11 @@ from e2m2e.status import ConvergenceState, FailureCause
 
 pytestmark = pytest.mark.theory
 
-MU = 398600.435507  # 地球 GM（km³/s²），与 conic 档测试同源的固定值
+MU = 398600.435507  # 地球 GM（km^3/s^2），与 conic 档测试同源的固定值
 
 
 def _vieta_system():
-    """二元系统 [x0+x1−3, x0·x1−2]：闭式根 (1,2)/(2,1)。"""
+    """二元系统 [x0+x1-3, x0·x1-2]：闭式根 (1,2)/(2,1)。"""
 
     def defect(x):
         return np.array([x[0] + x[1] - 3.0, x[0] * x[1] - 2.0])
@@ -59,9 +59,9 @@ class TestSolveSquare:
         assert result.x[0] * result.x[1] == pytest.approx(2.0, abs=1e-10)
 
     def test_broyden_mechanism_saves_full_jacobians(self):
-        """④ Broyden 机制：全量雅可比次数 ≪ 迭代数。
+        """④ Broyden 机制：全量雅可比次数 << 迭代数。
 
-        6 维温和非线性系统（x·roll(x) − b + 0.05x²），full_jac_every=8：
+        6 维温和非线性系统（x·roll(x) - b + 0.05x^2），full_jac_every=8：
         实测 11 次迭代只重算 2 次全量 J。
         """
         n = 6
@@ -84,7 +84,7 @@ class TestSolveSquare:
         assert result.n_iter >= 6, f"系统须足够非线性以考察 Broyden 机制，n_iter={result.n_iter}"
         assert result.n_jac_evals <= 1 + math.ceil(result.n_iter / 8) + 2
         assert result.n_jac_evals < result.n_iter, (
-            f"Broyden 未生效：n_jac_evals={result.n_jac_evals} ≮ n_iter={result.n_iter}"
+            f"Broyden 未生效：n_jac_evals={result.n_jac_evals} not < n_iter={result.n_iter}"
         )
 
     def test_zero_iterations_when_start_is_root(self):

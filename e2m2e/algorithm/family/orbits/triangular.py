@@ -33,10 +33,10 @@ def _correct_spo(
     libration_point: int,
     guess: Orbit | None,
 ) -> Orbit:
-    """在 x₀ 处修正 short_period_orbit（通用平面周期修正，无对称性假设）。
+    """在 x_0 处修正 short_period_orbit（通用平面周期修正，无对称性假设）。
 
     short_period_orbit 是 L4/L5 短周期族成员，xy 平面内周期轨道，不具有 x 轴
-    对称性（y₀≠0）。使用 iterate_full_period_correction 做全周期闭合。
+    对称性（y_0 != 0）。使用 iterate_full_period_correction 做全周期闭合。
 
     首次调用（guess=None）使用短周期模态线性化初猜（不含长/垂直模态）。
     后续调用保留已收敛轨道状态作初猜。
@@ -48,7 +48,7 @@ def _correct_spo(
             libration_point,
             amplitude_km=1000.0,
         )
-        # 覆盖 x₀ 到族参数指定值
+        # 覆盖 x_0 到族参数指定值
         state[0] = x0
     else:
         state = guess.states[0].copy()
@@ -113,14 +113,14 @@ def design_short_period_orbit(
 
     short_period_orbit（Short-Period Orbit）是 CR3BP 中围绕三角平动点的短周期族
     成员（Gómez vol II, $\mathcal{L}_s$），周期约 1 朔望月（~28 天），
-    近稳定（特征值模 ≈ 1.001）。
+    近稳定（特征值模 approx 1.001）。
 
     振幅定义：一个周期内距 L4/L5 径向距离最小/最大值的均值（km）。
-    以 x₀ 为族参数，在 L4/L5 附近做二分搜索逼近目标振幅。
+    以 x_0 为族参数，在 L4/L5 附近做二分搜索逼近目标振幅。
 
     实现策略（直接二分，非族行走）：
-    short_period_orbit 短周期族在 L4/L5 附近的振幅-×₀ 映射非单调（小振幅区间
-    步长敏感），_walk_family 假设单调性，不适合此族。改用 x₀
+    short_period_orbit 短周期族在 L4/L5 附近的振幅-×_0 映射非单调（小振幅区间
+    步长敏感），_walk_family 假设单调性，不适合此族。改用 x_0
     上的直接二分搜索 + 每步全周期修正，每步都从线性化初猜出发
     （short_period_orbit 近稳定，牛顿收敛可靠）。
 
@@ -160,8 +160,8 @@ def design_short_period_orbit(
         """用种子轨道作初猜的修正（比从线性化初猜快很多）。"""
         return _correct_spo(dynamics, x0, libration_point, seed_orbit)
 
-    # 二分搜索 x₀：x₀ 越远离 L4（向月侧减小），振幅越大
-    # 搜索范围：x₀ ∈ [lp_x - 0.05, lp_x + 0.02]
+    # 二分搜索 x_0：x_0 越远离 L4（向月侧减小），振幅越大
+    # 搜索范围：x_0 in [lp_x - 0.05, lp_x + 0.02]
     x_lo = lp_x - 0.05  # 大振幅端
     x_hi = lp_x + 0.02  # 小振幅端
 
@@ -182,7 +182,7 @@ def design_short_period_orbit(
             best_orbit = orbit_mid
         if err <= tol_du:
             return orbit_mid
-        # 振幅随 x₀ 递减（x₀ 增大 → 更靠近 L4 → 振幅减小）
+        # 振幅随 x_0 递减（x_0 增大 → 更靠近 L4 → 振幅减小）
         if amp_mid > target_du:
             x_lo = x_mid
         else:
@@ -193,10 +193,10 @@ def design_short_period_orbit(
 
     # 回退：小振幅（< 种子振幅）直接从线性化初猜修正
     # 种子轨道在 lp_x 处振幅约 1500 km；目标更小时直接用线性化
-    # 初猜（不含长/垂直模态）在合适 x₀ 处修正
+    # 初猜（不含长/垂直模态）在合适 x_0 处修正
     seed_amp = measure(seed_orbit)
     if target_du < seed_amp:
-        # 在 lp_x 和 lp_x+0.01 之间找合适 x₀
+        # 在 lp_x 和 lp_x+0.01 之间找合适 x_0
         for dx in np.linspace(0.0, 0.010, 11):
             try:
                 orbit_try = _correct_spo(dynamics, lp_x + dx, libration_point, None)
@@ -217,10 +217,10 @@ def _correct_lpo(
     libration_point: int,
     guess: Orbit | None,
 ) -> Orbit:
-    """在 x₀ 处修正 long_period_orbit（通用平面周期修正，无对称性假设）。
+    """在 x_0 处修正 long_period_orbit（通用平面周期修正，无对称性假设）。
 
     与 _correct_spo 同构，但使用长周期模态初猜。
-    long_period_orbit 不稳定（λ≈1.8），修正器需要更严格的收敛条件。
+    long_period_orbit 不稳定（lambda approx 1.8），修正器需要更严格的收敛条件。
 
     大振幅 long_period_orbit 呈马蹄形（Horseshoe），跨越 L4-L1-L5
     （Marchal 1990, Brown 猜想 C.2）。
@@ -235,7 +235,7 @@ def _correct_lpo(
             libration_point,
             amplitude_km=1000.0,
         )
-        # 覆盖 x₀ 到族参数指定值
+        # 覆盖 x_0 到族参数指定值
         state[0] = x0
     else:
         state = guess.states[0].copy()
@@ -246,7 +246,7 @@ def _correct_lpo(
         period = guess.period
 
     # 搜索阶段放宽积分步长上限：默认 0.01 TU 对长周期 long_period_orbit
-    # （~21 TU/圈）意味着每次 STM 传播 ≥2100 步，网格搜索 45 点 × 修正
+    # （~21 TU/圈）意味着每次 STM 传播 >= 2100 步，网格搜索 45 点 × 修正
     # 迭代 ~700 次传播共 ~110s。rtol=1e-12 自适应仍控制积分精度，max_step
     # 只是上限：0.1 TU 下实测 2.5x 加速、收敛产物一致（振幅 49994 vs
     # 50000 km、周期同 21.124 TU）。结束恢复，不污染调用方共享 dynamics。
@@ -295,12 +295,12 @@ def design_long_period_orbit(
     时呈马蹄形（Horseshoe），跨越 L4-L1-L5（Marchal 1990, Brown C.2）。
 
     振幅定义同 short_period_orbit：一个周期内距 L4/L5 径向距离最小/最大值的均值（km）。
-    以 x₀ 为族参数，用网格搜索 + 局部精化逼近目标振幅。
+    以 x_0 为族参数，用网格搜索 + 局部精化逼近目标振幅。
 
     实现策略（网格搜索 + 局部二分）：
-    long_period_orbit 长周期族的振幅-x₀ 映射高度非单调（小振幅椭圆 → 混沌过渡区 →
+    long_period_orbit 长周期族的振幅-x_0 映射高度非单调（小振幅椭圆 → 混沌过渡区 →
     大振幅马蹄族），简单二分搜索无法收敛。改用两步策略：
-    1) 均匀网格采样 x₀，找到振幅最接近目标的候选点；
+    1) 均匀网格采样 x_0，找到振幅最接近目标的候选点；
     2) 在候选点附近做局部二分精化（利用局部单调性）。
 
     Args:
@@ -335,7 +335,7 @@ def design_long_period_orbit(
 
     lp_x = 0.5 - mu
 
-    # long_period_orbit 长周期族的振幅-x₀ 映射高度非单调（小振幅椭圆族 → 混沌过渡区 →
+    # long_period_orbit 长周期族的振幅-x_0 映射高度非单调（小振幅椭圆族 → 混沌过渡区 →
     # 大振幅马蹄族），不能用简单二分搜索。改用分层网格搜索 + 局部精化：
     # 1) 粗网格（20 点）找到振幅最接近目标的候选区间
     # 2) 细网格（10 点）在候选区间内精化
@@ -411,7 +411,7 @@ def design_long_period_orbit(
             else:
                 refine_hi = x_mid
 
-    # long_period_orbit 振幅-x₀ 映射高度非单调（混沌过渡区），网格搜索可能无法
+    # long_period_orbit 振幅-x_0 映射高度非单调（混沌过渡区），网格搜索可能无法
     # 精确命中容差。放宽回退阈值：max(10*tol, 1000 km) 允许大振幅
     # 区域的合理误差。
     fallback_tol = max(10 * tol_du, 1000.0 / du)

@@ -2,9 +2,9 @@
 
 对 :func:`.mga.search_mga_chains` 的网格候选做**变量连续化**精化：决策变量
 为发射历元 + 逐 leg TOF（``multisegment.VariableLayout`` 登记），逐 leg 仍
-解 short-way 零圈 Lambert；每个中间天体的无动力 flyby 约束（V∞ 等模等式
+解 short-way 零圈 Lambert；每个中间天体的无动力 flyby 约束（Vinf 等模等式
 + 转角不等式）复用 :func:`.multisegment.flyby_node_constraints`，目标与
-``MgaCandidate.total_delta_v_km_s`` 同口径（出发 v∞ + 到达 v∞）。求解走
+``MgaCandidate.total_delta_v_km_s`` 同口径（出发 vinf + 到达 vinf）。求解走
 :func:`.nlp_scipy.solve_slsqp`（SLSQP 数值差分，与 DRO 路径同策略）；
 求解结束后不论退出码都过后验闸门（ADR 0020 红线），末点过闸门且求解器
 报成功再经 :func:`.mga.evaluate_flyby` 重建精化候选。节点天体态随历元
@@ -59,7 +59,7 @@ class MgaRefinementResult:
         message: 求解器状态消息（含后验闸门结论）。
         candidate: 精化后的候选；非收敛或闸门未过时为 ``None``。
         n_iter: SLSQP 迭代次数。
-        initial_total_delta_v_km_s: 入参候选的总 ΔV（km/s，精化前的基准）。
+        initial_total_delta_v_km_s: 入参候选的总 Delta V（km/s，精化前的基准）。
     """
 
     status: ConvergenceState
@@ -91,23 +91,23 @@ def refine_mga_chain(
     评估：节点历元 = 发射历元 + TOF 前缀和，天体态经
     ``ephemeris.get_body_state(body, et, "J2000", "SUN")`` 重查（缺省懒加载
     ``SPICEManager``，同 :func:`.mga.search_mga_chains` 模式）；逐 leg 解
-    short-way 零圈 Lambert；flyby j 取 ``v_in = vf_{j−1} − v_B``、
-    ``v_out = v0_j − v_B``，等模等式与转角不等式复用
+    short-way 零圈 Lambert；flyby j 取 ``v_in = vf_{j-1} - v_B``、
+    ``v_out = v0_j - v_B``，等模等式与转角不等式复用
     :func:`.multisegment.flyby_node_constraints`（``vel_scale`` 取候选各
-    flyby V∞ 模的最大值与 1.0 的较大者，固定归一尺度）。目标 = 出发 v∞ +
-    到达 v∞（同 ``MgaCandidate.total_delta_v_km_s`` 口径）。求解：SLSQP
+    flyby Vinf 模的最大值与 1.0 的较大者，固定归一尺度）。目标 = 出发 vinf +
+    到达 vinf （同 ``MgaCandidate.total_delta_v_km_s`` 口径）。求解：SLSQP
     数值差分；评估内 Lambert 抛 ``ValueError`` 时返回惩罚值。求解结束后不论
-    退出码都过后验闸门（等模 ≤ 1e-6 km/s、转角越限 ≥ −1e-6 rad），末点过
+    退出码都过后验闸门（等模 <= 1e-6 km/s、转角越限 >= -1e-6 rad），末点过
     闸门且求解器报成功才用 :func:`.mga.evaluate_flyby`（等模容差 1e-6 km/s）
     重建精化候选。末点过不了闸门（含 Lambert 无解的惩罚评估）一律判不可行，
     求解器的预算告罄不单独构成结论。
 
     Args:
         body_sequence: 天体序列（SPICE 天体名），与候选同链：首项出发体、
-            末项到达体、中间项为飞越体，长度 ≥ 2。
+            末项到达体、中间项为飞越体，长度 >= 2。
         candidate: 待精化的网格候选（历元/TOF 为初猜）。
         min_flyby_pericenter_km: 逐飞越天体最小近心点半径（km），长度 =
-            天体数 − 2（两体序列为空表），元素为正的有限值。
+            天体数 - 2（两体序列为空表），元素为正的有限值。
         launch_epoch_bounds_s: 发射历元搜索区间 ``(lo, hi)``（SPICE et 秒），
             须包含候选历元。
         tof_bounds_s: 逐 leg TOF 界（秒）：``(lb, ub)`` 共用对或逐 leg
@@ -115,7 +115,7 @@ def refine_mga_chain(
         ephemeris: 星历提供者（需 ``get_body_state``/``get_gm``）；缺省
             懒加载 ``SPICEManager()`` 并 ``load_design_kernels``。
         kernel_dir: 缺省星历路径的内核目录；``None`` 用仓库缺省。
-        mu_sun_km3_s2: 太阳 GM（km³/s²）；``None`` 取 ``ephemeris.get_gm("SUN")``。
+        mu_sun_km3_s2: 太阳 GM（km^3/s^2）；``None`` 取 ``ephemeris.get_gm("SUN")``。
         ftol: SLSQP 目标容差。
         maxiter: SLSQP 最大迭代次数。预算耗尽本身不判不可行，只有末点也过不了
             后验闸门时才改判不可行。
@@ -151,7 +151,7 @@ def refine_mga_chain(
     r_p_mins = [float(value) for value in min_flyby_pericenter_km]
     if len(r_p_mins) != n_bodies - 2:
         raise ValueError(
-            f"min_flyby_pericenter_km 长度须为 {n_bodies - 2}（天体序列长度 − 2），"
+            f"min_flyby_pericenter_km 长度须为 {n_bodies - 2}（天体序列长度 - 2），"
             f"得到 {len(r_p_mins)}"
         )
     if any(not np.isfinite(value) or value <= 0.0 for value in r_p_mins):
@@ -310,8 +310,8 @@ def refine_mga_chain(
         ineq_min = min((fe.ineq_val for fe in final.flybys), default=0.0)
         if eq_max > _POST_EQ_TOL_KM_S or ineq_min < -_POST_INEQ_TOL_RAD:
             gate_failure = (
-                f"flyby 等模 max‖Δ|v∞|‖ = {eq_max:.3e}（阈值 {_POST_EQ_TOL_KM_S} km/s），"
-                f"转角裕度 min(δ_max−δ) = {ineq_min:.3e}（阈值 −{_POST_INEQ_TOL_RAD} rad）"
+                f"flyby 等模 max||Delta|vinf||| = {eq_max:.3e}（阈值 {_POST_EQ_TOL_KM_S} km/s），"
+                f"转角裕度 min(delta_max-delta) = {ineq_min:.3e}（阈值 -{_POST_INEQ_TOL_RAD} rad）"
             )
     if gate_failure is not None:
         status = ConvergenceState.INFEASIBLE
@@ -369,7 +369,7 @@ def refine_mga_chain(
         flybys=tuple(flybys),
     )
     message = (
-        f"MGA 链精化收敛：总 ΔV {initial_dv:.6f} → {refined.total_delta_v_km_s:.6f} km/s"
+        f"MGA 链精化收敛：总 Delta V {initial_dv:.6f} → {refined.total_delta_v_km_s:.6f} km/s"
         f"（{n_iter} 次迭代）"
     )
     return MgaRefinementResult(status, cause, message, refined, n_iter, initial_dv)

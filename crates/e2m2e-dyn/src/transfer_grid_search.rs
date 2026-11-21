@@ -1,7 +1,7 @@
 //! 转移网格搜索评估单元（Rust 实现，纯数学，不依赖 SPICE）。
 //!
 //! 从 Python `e2m2e/algorithm/transfer/search_parallel.py` 的
-//! `search_single_departure` 内层 α 循环下沉。6 步评估单元
+//! `search_single_departure` 内层 alpha 循环下沉。6 步评估单元
 //! [`evaluate_point`] + 串行网格分发 [`transfer_grid_search_serial`]。
 //!
 //! 复用阶段 A 的 [`crate::transfer_geometry`] 与
@@ -34,7 +34,7 @@ use e2m2e_forces::cr3bp::propagate_cr3bp;
 /// 积分发散时的 dv 惩罚（与设计文档 transfer-grid-search-rust.md:88 一致）。
 ///
 /// Python `search_single_departure` 失败分支保留真实 `dv_departure`，本下沉
-/// 按设计文档统一走 1e10 惩罚，等价性测试网格选得足够温和（小 α 范围、
+/// 按设计文档统一走 1e10 惩罚，等价性测试网格选得足够温和（小 alpha 范围、
 /// 短 transfer_time），不触发该分支；触发时该字段不参与等价对照。
 pub const DV_PENALTY: f64 = 1e10;
 
@@ -98,7 +98,7 @@ pub struct GridSearchParams {
 
 /// 单候选点 6 步评估（移植 `search_parallel.py:117-222`）。
 ///
-/// 逐行对照 Python `search_single_departure` 的 per-α 内核。积分失败
+/// 逐行对照 Python `search_single_departure` 的 per-alpha 内核。积分失败
 /// （步长塌缩）走 [`DV_PENALTY`] 惩罚分支，不穿透 [`Result::Err`]。
 pub fn evaluate_point(
     departure_state: &[f64; 6],
@@ -214,7 +214,7 @@ pub fn evaluate_point(
         }
     }
     let orbit_idx = orbit_idx_per_step[min_idx] as usize;
-    // dv_insertion = ‖traj[min_idx][3:6] - arrival[orbit_idx][3:6]‖
+    // dv_insertion = ||traj[min_idx][3:6] - arrival[orbit_idx][3:6]||
     let v_tr = [
         traj_flat[min_idx * 6 + 3],
         traj_flat[min_idx * 6 + 4],
@@ -311,7 +311,7 @@ pub fn evaluate_point(
 /// 输入展平约定：`dep_states`/`arrival_states` 为 n×6 行优先，`dep_times`/
 /// `alpha_grid` 一维。
 ///
-/// `progress_tx` 传入时，每个 departure 的最后一个 α 完成后 send `1`
+/// `progress_tx` 传入时，每个 departure 的最后一个 alpha 完成后 send `1`
 /// （出发粒度，与 [`transfer_grid_search_parallel`] 语义一致）；`None` 不发。
 pub fn transfer_grid_search_serial(
     dep_states: &[f64],
@@ -357,7 +357,7 @@ pub fn transfer_grid_search_serial(
             arrival_states,
             params,
         ));
-        // 该 departure 的最后一个 α 完成 → 通知一次（出发粒度进度回调）。
+        // 该 departure 的最后一个 alpha 完成 → 通知一次（出发粒度进度回调）。
         if i_alpha + 1 == n_alpha {
             if let Some(tx) = progress_tx {
                 let _ = tx.send(1);
@@ -376,7 +376,7 @@ pub fn transfer_grid_search_serial(
 /// 不安全状态），故并行与串行结果逐位相同。
 ///
 /// `progress_tx` 传入时，用 per-departure 原子计数实现某 departure 的
-/// 最后一个 α 完成时 send 一次，每个 departure 恰好 send 一次，与
+/// 最后一个 alpha 完成时 send 一次，每个 departure 恰好 send 一次，与
 /// [`transfer_grid_search_serial`] 出发粒度语义一致；`None` 不发。
 ///
 /// # 并行安全前提
@@ -421,7 +421,7 @@ pub fn transfer_grid_search_parallel(
 
     let total = n_dep.checked_mul(n_alpha).expect("n_dep * n_alpha 溢出");
 
-    // per-departure 完成计数：第 i_dep 个 departure 的 α 全部完成时 send 一次。
+    // per-departure 完成计数：第 i_dep 个 departure 的 alpha 全部完成时 send 一次。
     // fetch_add 返回值达到 n_alpha-1 的那个 worker 独占 send 职责，每个 departure
     // 恰好触发一次（与 serial 的 i_alpha+1==n_alpha 语义一致）。Relaxed 序足够：
     // 只读本 departure 的计数，无需跨 departure 同步。
@@ -441,7 +441,7 @@ pub fn transfer_grid_search_parallel(
                 arrival_states,
                 params,
             );
-            // 该 departure 最后一个完成的 α 触发一次 send（与 serial 语义一致）。
+            // 该 departure 最后一个完成的 alpha 触发一次 send（与 serial 语义一致）。
             let prev = done[i_dep].fetch_add(1, Ordering::Relaxed);
             if prev + 1 == n_alpha {
                 if let Some(tx) = progress_tx {

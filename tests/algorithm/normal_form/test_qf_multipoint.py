@@ -72,9 +72,9 @@ class TestSolveQfMultipoint:
     def test_long_window_symplectic_stable(self, l2_M_D):
         """长窗口（T=10 TU）：多点打靶的相对辛误差应稳定在机器精度。
 
-        常数 M 下反向递推的 ``B`` 仍含 ``e^(λt)`` 物理增长（``B_0`` 大），
-        绝对辛误差随 ``max|B|²`` 增长是浮点极限；但**相对辛误差**
-        ``sym_err/max|B|²`` 反映算法精度，应稳定在 ``~1e-16``。
+        常数 M 下反向递推的 ``B`` 仍含 ``e^(lambda t)`` 物理增长（``B_0`` 大），
+        绝对辛误差随 ``max|B|^2`` 增长是浮点极限；但**相对辛误差**
+        ``sym_err/max|B|^2`` 反映算法精度，应稳定在 ``~1e-16``。
         """
         M_at, D, lam = l2_M_D
         tlist = np.linspace(0, 10.0, 100)
@@ -85,7 +85,7 @@ class TestSolveQfMultipoint:
         assert err_rel < 1e-13, f"相对辛误差过大：{err_rel}（绝对 {err_abs}, max|B| {maxB}）"
 
     def test_satisfies_ode(self, l2_M_D):
-        """多点打靶结果应满足 ``Ḃ = M·B − B·D``（节点间 ODE 残差小）。
+        """多点打靶结果应满足 ``B_dot = M·B - B·D``（节点间 ODE 残差小）。
 
         用节点对齐的网格（采样点恰在节点上），避免稠密化插值误差干扰。
         """
@@ -109,12 +109,12 @@ class TestSolveQfMultipoint:
             Bdot_ana = rhs(tlist[i], B_samples[i]).reshape(6, 6)
             scale = np.max(np.abs(Bdot_ana)) + 1e-30
             max_residual = max(max_residual, np.max(np.abs(Bdot_num - Bdot_ana)) / scale)
-        # 常数 M 反向递推下 B 含 e^(λt) 增长，数值差分精度随 B 大小受限。
+        # 常数 M 反向递推下 B 含 e^(lambda t) 增长，数值差分精度随 B 大小受限。
         # 段内 ODE 由 expm 解析满足，数值差分残差反映差分精度而非算法缺陷。
         assert max_residual < 1e-2, f"ODE 相对残差过大：{max_residual}"
 
     def test_continuity_at_nodes(self, l2_M_D):
-        """节点处连续性：``Φ·B(t_node) ≈ B(t_node + node_step)``。
+        """节点处连续性：``Phi·B(t_node) approx B(t_node + node_step)``。
 
         在节点精确对齐的网格上验证（避免 searchsorted 取到非节点点）。
         """
@@ -128,7 +128,7 @@ class TestSolveQfMultipoint:
 
         I6 = np.eye(6)
         M = M_at(0.0)
-        # 行优先向量化：vec(MB−BD) = (M⊗I − I⊗D^T)·vec(B)
+        # 行优先向量化：vec(MB-BD) = (M otimes I - I otimes D^T)·vec(B)
         A = np.kron(M, I6) - np.kron(I6, D.T)
         Phi_seg = expm(A * node_step)
 

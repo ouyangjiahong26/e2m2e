@@ -16,7 +16,7 @@
 | `manifold` | 不变流形种子生成与批量弧传播 |
 | `megno` | CR3BP/BCR4BP MEGNO 传播 |
 | `pal_continuation` | 伪弧长延拓（F/dF/切向量/牛顿迭代） |
-| `porkchop` | porkchop 网格扫描（终端传播 + Lambert + ΔV） |
+| `porkchop` | porkchop 网格扫描（终端传播 + Lambert + Delta V） |
 | `qlaw` | Q-law 低推力反馈积分 |
 | `transfer_geometry` | 转移搜索几何核（最近距离/相交/碰撞） |
 | `transfer_grid_search` | 转移网格搜索（串行/Rayon 并行） |

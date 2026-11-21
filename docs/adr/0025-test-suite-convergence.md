@@ -51,7 +51,7 @@ accumulated:
    skip-placeholder regression tests are deleted; unfinished numeric regressions
    move to issue tracking. Deleted numeric assertions get definition-level
    replacements in the same commit: ephemeris-computed reference values,
-   Hamilton equation structure, symplecticity (`BᵀJB=J`), round-trip identity.
+   Hamilton equation structure, symplecticity (`B^T J B = J`), round-trip identity.
 2. **Primary-marker conservation gatekeeper**. Meta-tests in `tests/_meta/`:
    collect all cases, assert each has exactly one primary-class marker,
    listing violators' paths. ADR 0021 decision 1 turns from slogan into

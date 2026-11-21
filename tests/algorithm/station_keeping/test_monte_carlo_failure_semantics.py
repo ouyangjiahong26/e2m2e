@@ -1,7 +1,7 @@
 """蒙特卡洛控制律失败样本语义测试。
 
 控制律未产出机动（``compute_maneuver`` 返回 None）时，样本必须计为
-失败、其 Δv 不进统计：不得把失败样本当成功处理而压低失败率，
+失败、其 Delta v 不进统计：不得把失败样本当成功处理而压低失败率，
 禁止把失败藏进成功统计。
 
 用确定性假组件（返回 None 的控制律、自由运动假传播器、假工厂/标称视
@@ -38,7 +38,7 @@ class NoManeuverLaw:
 
 
 class FixedManeuverLaw:
-    """控制律假实现：返回固定 Δv（0.01 km/s = 10 m/s，落在执行误差段内）。"""
+    """控制律假实现：返回固定 Delta v（0.01 km/s = 10 m/s，落在执行误差段内）。"""
 
     def compute_maneuver(self, state0, t0, *, propagator, nominal):
         return np.array([0.01, 0.0, 0.0])
@@ -104,7 +104,7 @@ class TestNoManeuverSampleIsFailure:
         assert result.failed is True
 
     def test_no_maneuver_records_no_maneuver_row(self):
-        """失败早退：机动表只有 t0 参考行（Δv=0），无虚假机动记录。"""
+        """失败早退：机动表只有 t0 参考行（Delta v=0），无虚假机动记录。"""
         result = _build_sim(NoManeuverLaw()).run()
         assert result.maneuver_times.tolist() == [0.0]
         assert result.maneuver_dv_mps.tolist() == [0.0]
@@ -132,11 +132,11 @@ class TestNormalManeuverNotAffected:
         assert result.failed is False
 
     def test_orbital_maneuver_delta_v_accumulated_without_momentum_management(self):
-        """回归：无角动量管理时机动 Δv 必须累计并记录。
+        """回归：无角动量管理时机动 Delta v 必须累计并记录。
 
         无角动量管理（``has_mm=False``）时若 ``is_orbital`` 恒为 False，
-        机动 Δv 会既不进统计也不施加于真实轨道（10 m/s 输入下输出统计
-        为 0），统计系统性偏低。本测试锁定机动进入机动表、累计进总 Δv。
+        机动 Delta v 会既不进统计也不施加于真实轨道（10 m/s 输入下输出统计
+        为 0），统计系统性偏低。本测试锁定机动进入机动表、累计进总 Delta v。
         """
         result = _build_sim(FixedManeuverLaw()).run()
         assert result.failed is False

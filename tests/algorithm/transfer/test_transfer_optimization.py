@@ -146,7 +146,7 @@ class TestRelaxedVelocityConstraintSign:
     def test_relaxed_velocity_inequality_is_feasible_iff_cos_above_tolerance(
         self, dynamics, dro_orbit, ro_orbit, monkeypatch
     ):
-        """ineq 约束 fun ≥ 0 与 "cos_angle ≥ cos(tol)" 同向。
+        """ineq 约束 fun >= 0 与 "cos_angle >= cos(tol)" 同向。
 
         符号写反时 SLSQP 会把速度夹角推离平行且照样报“收敛”，事后
         按正确语义报告的违反量可达 ~2（5.9.6 前的真实缺陷）。

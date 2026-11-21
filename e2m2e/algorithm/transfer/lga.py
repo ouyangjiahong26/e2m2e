@@ -1,7 +1,7 @@
 """LGA 月球引力辅助间接转移：弹道搜索 + 近月飞越处理。
 
-无动力 LGA（unpowered lunar gravity assist）：飞越段 Δv = 0，
-总 Δv 仅来自出发脉冲和到达脉冲。
+无动力 LGA（unpowered lunar gravity assist）：飞越段 Delta v = 0，
+总 Delta v 仅来自出发脉冲和到达脉冲。
 
 算法来源：Parker & Anderson (2014) §4.3 + Shi et al. (2025) 搜索编排。
 CR3BP 直接传播穿越（非 patched conic），近月点检测复用
@@ -39,14 +39,14 @@ class LgaSearchParams:
     出发速度大小固定为略超逃逸速度，方向由两个角度参数化：面内角
     （departure_phase，在停泊轨道切向 × 径向平面内）与面外角
     （out-of-plane，绕出发轨道面法向）。面外角网格覆盖经验可行带：
-    其中心随倾角缓慢负移（约 -0.08·δ，实测倾角 0°–90°），否则共面
-    网格下发射倾角 ≥ 20° 时全部候选会被近月高度筛掉。
+    其中心随倾角缓慢负移（约 -0.08·delta，实测倾角 0°–90°），否则共面
+    网格下发射倾角 >= 20° 时全部候选会被近月高度筛掉。
 
     近月点高度由传播自然决定，不作为独立搜索变量，
     仅用于筛选可行候选（Parker & Anderson 2014 §3.4）。
 
     Attributes:
-        departure_phase_range: 出发相位角范围 (min, max)，弧度，[0, 2pi)
+        departure_phase_range: 出发相位角范围 (min, max)，弧度，[0, 2 pi)
         n_departure_phase: 出发相位角网格点数
         out_of_plane_halfwidth_deg: 面外角网格半宽 (deg)，对称展开于经验可行带
             中心（约 -0.08·出发轨道面倾角）两侧
@@ -55,8 +55,8 @@ class LgaSearchParams:
         n_tof: TOF 网格点数
         perilune_alt_min: 近月点高度下限 (km)，低于此值的候选丢弃（避免撞击月面）
         perilune_alt_max: 近月点高度上限 (km)，高于此值的候选丢弃（飞越不够近）
-        max_total_dv: 最大总 Δv 筛选阈值，km/s（超过的候选丢弃；
-            候选的 CR3BP 无量纲 Δv 按特征速度换算到 km/s 后比较）
+        max_total_dv: 最大总 Delta v 筛选阈值，km/s（超过的候选丢弃；
+            候选的 CR3BP 无量纲 Delta v 按特征速度换算到 km/s 后比较）
     """
 
     departure_phase_range: tuple[float, float] = (0.0, 2.0 * math.pi)
@@ -75,7 +75,7 @@ class LgaSearchParams:
 class LgaCandidate:
     """单个 LGA 候选解（无动力 LGA）。
 
-    飞越段 Δv = 0（仅利用月球引力），总 Δv = 出发脉冲 + 到达脉冲。
+    飞越段 Delta v = 0（仅利用月球引力），总 Delta v = 出发脉冲 + 到达脉冲。
 
     dv 字段（dv_departure / dv_arrival / total_dv）均为 CR3BP 无量纲单位；
     换算 km/s 需乘以 ``CR3BPSystem.characteristic_velocity``。
@@ -106,8 +106,8 @@ class LgaCandidate:
 def _compute_jacobi(state: np.ndarray, mu: float) -> float:
     """CR3BP Jacobi 常数（Parker 约定）。
 
-    C = 2·U - v²
-    U = ½(x² + y²) + (1-μ)/r₁ + μ/r₂
+    C = 2·U - v^2
+    U = ½(x^2 + y^2) + (1-mu)/r_1 + mu/r_2
     """
     x, y, z, vx, vy, vz = state
     r1 = np.sqrt((x + mu) ** 2 + y**2 + z**2)
@@ -135,9 +135,9 @@ def search_lga_trajectories(
     2. CR3BP 前向传播 tof 时间，检测近月点（PoincareSection.periapsis("moon")）
     3. 近月点高度在 perilune_alt_range 内的保留
     4. 继续传播，检测轨迹首次到达目标轨道距离（r_target）的时刻
-    5. ``Δv_dep = |v_departure - v_parking|``
-       ``Δv_arr = |v_at_target_distance - v_target|``
-    6. 物理总 Δv（无量纲 Δv × 特征速度）< max_total_dv 的保留为候选
+    5. ``Delta v_dep = |v_departure - v_parking|``
+       ``Delta v_arr = |v_at_target_distance - v_target|``
+    6. 物理总 Delta v（无量纲 Delta v × 特征速度）< max_total_dv 的保留为候选
 
     departure_phase_range 控制出发速度面内方向角范围（弧度）：
     0 = 纯切向（沿停泊轨道切向），pi/2 = 径向向外。
@@ -202,10 +202,10 @@ def search_lga_trajectories(
 
     r_hat = r0 / r0_norm if r0_norm > 1e-12 else np.array([1.0, 0.0, 0.0])
 
-    # 面外角网格：以出发轨道面与月球平面的夹角 δ 为中心对称展开。
-    # 出发轨道面法向 = r_hat × v_hat（v_hat 取停泊轨道切向）；δ = acos(|n_z|)。
+    # 面外角网格：以出发轨道面与月球平面的夹角 delta 为中心对称展开。
+    # 出发轨道面法向 = r_hat × v_hat（v_hat 取停泊轨道切向）；delta = acos(|n_z|)。
     # 可行面外角带的经验中心（实测倾角 0°–90°）：
-    # b ≈ -0.08·δ，带宽约 2°–3°。可行解的出发方向近径向（沿地月连线），
+    # b approx -0.08·delta，带宽约 2°–3°。可行解的出发方向近径向（沿地月连线），
     # 所需面外角由到达几何决定，随倾角缓慢负移，而非把转移面转回月球平面。
     n_hat = np.cross(r_hat, v_hat)
     n_norm = np.linalg.norm(n_hat)
@@ -215,7 +215,7 @@ def search_lga_trajectories(
     halfwidth = math.radians(params.out_of_plane_halfwidth_deg)
     b_grid = np.linspace(b_center - halfwidth, b_center + halfwidth, params.n_out_of_plane)
 
-    # max_total_dv 语义为 km/s：候选 Δv 为无量纲，阈值按特征速度换算
+    # max_total_dv 语义为 km/s：候选 Delta v 为无量纲，阈值按特征速度换算
     vu_km_s = system.characteristic_velocity
     if vu_km_s is None or vu_km_s <= 0.0:
         raise ValueError("system.characteristic_velocity must be set")
@@ -279,7 +279,7 @@ def search_lga_trajectories(
 
                 tof_sec = float(arrival_time_dim * char_time)
 
-                # Δv 计算
+                # Delta v 计算
                 dv_arr = float(np.linalg.norm(arrival_state[3:] - target_state[3:]))
                 total_dv = dv_dep + dv_arr
 
@@ -347,7 +347,7 @@ def _refine_lga_candidate(
 
     分两段打靶：
     1. 到达段：perilune → target（ThreeBodyLambert 打靶修正到达速度）
-    2. 打靶后的到达速度更新 Δv 计算。
+    2. 打靶后的到达速度更新 Delta v 计算。
 
     Returns:
         (精化候选, 到达段弧)。精化成功时弧为打靶重传播的整段
@@ -372,7 +372,7 @@ def _refine_lga_candidate(
         # WSB 侧无守卫、打靶收敛即无条件采纳，差异见 #747。
         if candidate.dv_departure + dv_arr > candidate.total_dv:
             logger.debug(
-                "ThreeBodyLambert 精化未改进 Δv（%.4f → %.4f），保留网格候选",
+                "ThreeBodyLambert 精化未改进 Delta v（%.4f → %.4f），保留网格候选",
                 candidate.total_dv,
                 candidate.dv_departure + dv_arr,
             )

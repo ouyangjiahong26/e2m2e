@@ -2,7 +2,7 @@
 
 - :func:`solve_square`：p = q（方程数 = 变量数）的 Newton-Raphson +
   Broyden 秩一更新档（matchpoint 定向问题的方系统求解器）；
-- :func:`solve_minimax`：p ≠ q 的松弛 minimax 档（``min s  s.t. −s ≤ F ≤ s``，
+- :func:`solve_minimax`：p != q 的松弛 minimax 档（``min s  s.t. -s <= F <= s``，
   经 :func:`..nlp_scipy.solve_slsqp` 求解，无显式成本档）。
 
 状态三元组遵循 :class:`e2m2e.status.ResultStatus` 契约（构造时校验
@@ -45,7 +45,7 @@ class SquareSolveResult:
 
     Attributes:
         x: 末次迭代点（不一定可行）。
-        defect_norm: ``x`` 处的缺陷 ``∞`` 范数。
+        defect_norm: ``x`` 处的缺陷 ``inf `` 范数。
         n_iter: Newton 迭代次数（初值即根时为 0）。
         n_jac_evals: 全量雅可比评估次数（Broyden 秩一更新不计入）。
         status: 算法最终状态。
@@ -71,7 +71,7 @@ class MinimaxSolveResult:
 
     Attributes:
         x: 末次迭代点（不含松弛量 s）。
-        max_defect: ``x`` 处缺陷的 ``∞`` 范数（Chebyshev 目标值）。
+        max_defect: ``x`` 处缺陷的 ``inf `` 范数（Chebyshev 目标值）。
         n_iter: SLSQP 迭代次数。
         status: 算法最终状态。
         cause: 算法最终原因码。
@@ -101,23 +101,23 @@ def solve_square(
 ) -> SquareSolveResult:
     """方系统 ``F(x) = 0`` 的 Newton-Raphson + Broyden 秩一更新求解器。
 
-    迭代：``‖F‖∞ ≤ tol`` 判收敛；解 ``J·δ = −F``（``np.linalg.solve``，
+    迭代：``||F||inf <= tol`` 判收敛；解 ``J·delta = -F``（``np.linalg.solve``，
     ``LinAlgError`` 退 ``np.linalg.lstsq``，最小二乘解仍不满足线性方程
-    （残差不低于 ``‖F‖∞`` 的 ``1e-8`` 倍以上）判 ``FAILED/SINGULAR_JACOBIAN``）；
-    步长回溯 ``α ∈ {1, ½, ¼, …}``（共 ``max_backtrack + 1`` 个试探）要求
-    ``‖F(x + αδ)‖∞`` 严格下降，回溯耗尽接受试探中最好的步、重算全量 J，
+    （残差不低于 ``||F||inf `` 的 ``1e-8`` 倍以上）判 ``FAILED/SINGULAR_JACOBIAN``）；
+    步长回溯 ``alpha in {1, ½, ¼, …}``（共 ``max_backtrack + 1`` 个试探）要求
+    ``||F(x + alpha delta)||inf `` 严格下降，回溯耗尽接受试探中最好的步、重算全量 J，
     连续两次耗尽判 ``STAGNATED/STAGNATION_DETECTED``；接受步后 Broyden 更新
-    ``J ← J + (ΔF − JΔx)·Δxᵀ/(ΔxᵀΔx)``；每 ``full_jac_every`` 次迭代重算
+    ``J ← J + (Delta F - JDelta x)·Delta x^T/(Delta x^TDelta x)``；每 ``full_jac_every`` 次迭代重算
     全量 J；``maxiter`` 耗尽判 ``MAX_ITERATIONS/MAX_ITERATIONS_REACHED``。
 
     Args:
         defect: 缺陷函数 ``x → F(x)``。
-        jac: 全量雅可比函数 ``x → ∂F/∂x``。
+        jac: 全量雅可比函数 ``x → partial F/partial x``。
         x0: 初猜 ``(q,)``（p = q 的方系统）。
-        tol: ``‖F‖∞`` 收敛容差。
+        tol: ``||F||inf `` 收敛容差。
         maxiter: 最大 Newton 迭代次数。
         full_jac_every: 全量雅可比重算周期（迭代数）。
-        max_backtrack: 回溯减半次数上限（α 最小到 ``2^−max_backtrack``）。
+        max_backtrack: 回溯减半次数上限（alpha 最小到 ``2^-max_backtrack``）。
 
     Returns:
         :class:`SquareSolveResult`；初值即根时零迭代收敛。
@@ -132,7 +132,7 @@ def solve_square(
     while norm > tol:
         if n_iter >= maxiter:
             status, cause = ConvergenceState.MAX_ITERATIONS, FailureCause.MAX_ITERATIONS_REACHED
-            message = f"Newton-Broyden 迭代耗尽：maxiter={maxiter}，‖F‖∞ = {norm:.3e}"
+            message = f"Newton-Broyden 迭代耗尽：maxiter={maxiter}，||F||inf = {norm:.3e}"
             return SquareSolveResult(x, norm, n_iter, n_jac_evals, status, cause, message)
         if jac_matrix is None or n_iter % full_jac_every == 0:
             jac_matrix = np.asarray(jac(x), dtype=float)
@@ -145,11 +145,11 @@ def solve_square(
             if not np.all(np.isfinite(delta)) or linear_residual > 1e-8 * max(1.0, norm):
                 status, cause = ConvergenceState.FAILED, FailureCause.SINGULAR_JACOBIAN
                 message = (
-                    f"雅可比奇异：线性最小二乘解残差 {linear_residual:.3e}（‖F‖∞ = {norm:.3e}）"
+                    f"雅可比奇异：线性最小二乘解残差 {linear_residual:.3e}（||F||inf = {norm:.3e}）"
                 )
                 return SquareSolveResult(x, norm, n_iter, n_jac_evals, status, cause, message)
 
-        # 步长回溯：α = 1, 1/2, …, 2^-max_backtrack，要求 ‖F‖∞ 严格下降。
+        # 步长回溯：alpha = 1, 1/2, …, 2^-max_backtrack，要求 ||F||inf 严格下降。
         x_prev, fx_prev = x, fx
         accepted = False
         best_x = x.copy()
@@ -176,7 +176,7 @@ def solve_square(
             if stagnation >= 2:
                 status = ConvergenceState.STAGNATED
                 cause = FailureCause.STAGNATION_DETECTED
-                message = f"回溯连续 {stagnation} 次耗尽：‖F‖∞ = {norm:.3e}"
+                message = f"回溯连续 {stagnation} 次耗尽：||F||inf = {norm:.3e}"
                 return SquareSolveResult(x, norm, n_iter, n_jac_evals, status, cause, message)
         else:
             stagnation = 0
@@ -184,13 +184,13 @@ def solve_square(
             df_vec = fx - fx_prev
             dx2 = float(dx_vec @ dx_vec)
             if dx2 > _DX2_FLOOR:
-                # Broyden 秩一更新：J ← J + (ΔF − JΔx)Δxᵀ/(ΔxᵀΔx)。
+                # Broyden 秩一更新：J ← J + (Delta F - JDelta x)Delta x^T/(Delta x^TDelta x)。
                 assert jac_matrix is not None
                 jac_matrix = jac_matrix + np.outer(df_vec - jac_matrix @ dx_vec, dx_vec) / dx2
         n_iter += 1
     status, cause = ConvergenceState.CONVERGED, FailureCause.NONE
     message = (
-        f"Newton-Broyden 收敛：{n_iter} 次迭代，‖F‖∞ = {norm:.3e}，全量雅可比 {n_jac_evals} 次"
+        f"Newton-Broyden 收敛：{n_iter} 次迭代，||F||inf = {norm:.3e}，全量雅可比 {n_jac_evals} 次"
     )
     return SquareSolveResult(x, norm, n_iter, n_jac_evals, status, cause, message)
 
@@ -203,14 +203,14 @@ def solve_minimax(
     ftol: float = 1e-9,
     maxiter: int = 200,
 ) -> MinimaxSolveResult:
-    """minimax 档：松弛形式 ``min s  s.t. s − Fᵢ(x) ≥ 0, s + Fᵢ(x) ≥ 0``。
+    """minimax 档：松弛形式 ``min s  s.t. s - F_i(x) >= 0, s + F_i(x) >= 0``。
 
     决策变量扩为 ``z = [x, s]``（``s`` 初值取 ``max|F(x0)|``，可行边界），
     经 :func:`..nlp_scipy.solve_slsqp` 求解（SLSQP 数值差分，无解析雅可比；
-    p ≠ q 无显式成本档）。``bounds`` 只约束 ``x`` 部分，``s`` 无界。
+    p != q 无显式成本档）。``bounds`` 只约束 ``x`` 部分，``s`` 无界。
 
     Args:
-        defect: 缺陷函数 ``x → F(x)``（p 维，p 可 ≠ 变量数 q）。
+        defect: 缺陷函数 ``x → F(x)``（p 维，p 可 != 变量数 q）。
         x0: 初猜 ``(q,)``。
         bounds: ``x`` 的变量盒；``None`` 无界。
         ftol: SLSQP 目标容差。

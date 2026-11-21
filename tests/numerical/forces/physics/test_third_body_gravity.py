@@ -51,7 +51,7 @@ def leo_state():
 def _third_body_contribution(dynamics, t, r_sc, body):
     """复现 EphemerisDynamics 单个摄动天体的第三体贡献（直接 + 间接）。
 
-    用同一公式 ``-gm * (r_bsc/|r_bsc|³ + r_ob/|r_ob|³)``，作为
+    用同一公式 ``-gm * (r_bsc/|r_bsc|^3 + r_ob/|r_ob|^3)``，作为
     ``ThirdBodyGravity`` 的独立对照。
     """
     system = dynamics.system
@@ -90,7 +90,7 @@ class TestThirdBodyAccelMatchesEphemeris:
         np.testing.assert_allclose(acc, expected, atol=1e-12)
 
     def test_indirect_term_matches_point_mass_formula(self, spice_eph_dynamics, reference_et):
-        """indirect_term_acceleration("MOON") == -mu·r_ob/|r_ob|³。"""
+        """indirect_term_acceleration("MOON") == -mu·r_ob/|r_ob|^3。"""
         mu = spice_eph_dynamics.system.get_gm("MOON")
         r_ob = np.asarray(spice_eph_dynamics.system.get_body_position("MOON", reference_et))
         expected = -mu / np.linalg.norm(r_ob) ** 3 * r_ob

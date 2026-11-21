@@ -70,7 +70,7 @@ def _derive_moon_param(
         - gm_s / (r_es2 * r_es_n) * r_es
     )
 
-    # J_EM = -Σ GM * (V*|R|^2 - 3*<R,V>*R) / |R|^5
+    # J_EM = -Sigma GM * (V*|R|^2 - 3*<R,V>*R) / |R|^5
     rv_em = float(np.dot(r_em, v_em))
     j_em = -(gm_e + gm_m) / (r_em2 * r_em2 * r_em_n) * (r_em2 * v_em - 3 * rv_em * r_em)
     rv_sm = float(np.dot(r_sm, v_sm))
@@ -133,7 +133,7 @@ def _lp_state(
     cdot: np.ndarray,
     cdotdot: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """平动点位置、速度、加速度（J2000 系，km、km/s、km/s²）。
+    """平动点位置、速度、加速度（J2000 系，km、km/s、km/s^2）。
 
     与 qiao ``Calc_LPstate`` 等价。``c/cdot/cdotdot`` 仅 L4/L5 使用。
     """
@@ -223,7 +223,7 @@ def eval_params(jd_tdb: float, context: NormalFormContext) -> dict[str, float]:
         tu=tu,
     )
 
-    # 平动点（J2000 系，km / km/s / km/s²）；再转无量纲 EMR 坐标。
+    # 平动点（J2000 系，km / km/s / km/s^2）；再转无量纲 EMR 坐标。
     r_lp, v_lp, a_lp = _lp_state(r_em, v_em, a_em, libr, c, cdot, cdotdot)
     cdot_nd = cdot * tu
     cdotdot_nd = cdotdot * tu**2

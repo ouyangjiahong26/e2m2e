@@ -190,7 +190,7 @@ def patch_manifolds(
     ]
 
 
-# 种子扰动幅度对应的物理长度 (km)，除以特征长度得无量纲 ε
+# 种子扰动幅度对应的物理长度 (km)，除以特征长度得无量纲 epsilon
 _SEED_OFFSET_KM = 50.0
 
 
@@ -271,7 +271,7 @@ def design_low_energy_transfer(
     tof_b_s = float(abs(arc_b.times[-1] - arc_b.times[0])) * system.characteristic_time
 
     # 打靶闭合：从拼接点位置射向目标流形种子。初猜取目标侧速度
-    # （该速度沿稳定流形弧本就到达种子，Newton 只需桥接 Δr/Δv 缝隙），
+    # （该速度沿稳定流形弧本就到达种子，Newton 只需桥接 Delta r/Delta v 缝隙），
     # 即 term0 = (state_a 位置, state_b 速度)，guess="orbit"。
     guess_state = np.concatenate([best.state_a[:3], best.state_b[3:]])
     seed_b_phys = system.dimensionless_to_physical(arc_b.states[0])
@@ -283,7 +283,7 @@ def design_low_energy_transfer(
         guess="orbit",
     )
 
-    # 出发脉冲：上不稳定流形种子的脉冲（种子 = 相位态 + ε·v̂，
+    # 出发脉冲：上不稳定流形种子的脉冲（种子 = 相位态 + epsilon·v_hat，
     # 相位时间 = 轨道首点时刻 + 索引/弧数 × 周期）
     phase_time = float(departure.orbit.times[0]) + idx_a / len(tube_a.trajectories) * float(
         departure.orbit.period
@@ -302,12 +302,13 @@ def design_low_energy_transfer(
     times_b = leg2_arc.times[1:] + times_a[-1]
     times_b = np.append(times_b, times_a[-1] + tof_b_s)
 
-    # 拼接脉冲 = 闭合后的出发速度 − 出发侧穿越速度（物理单位）
+    # 拼接脉冲 = 闭合后的出发速度 - 出发侧穿越速度（物理单位）
     state_a_phys = system.dimensionless_to_physical(best.state_a)
     delta_v_patch = float(np.linalg.norm(leg2_arc.states[0][3:] - state_a_phys[3:]))
     total = delta_v1 + delta_v_patch + leg2.arrival_delta_v
     message = leg2.message or (
-        f"拼接代价 {best.cost:.4e}（无量纲）：|Δr|={best.delta_r:.4e}, |Δv|={best.delta_v:.4e}"
+        f"拼接代价 {best.cost:.4e}（无量纲）："
+        f"|Delta r|={best.delta_r:.4e}, |Delta v|={best.delta_v:.4e}"
     )
     return TransferSolution(
         arcs=(

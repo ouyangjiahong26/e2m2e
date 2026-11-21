@@ -3,7 +3,7 @@
 Level-set methods and Hamilton-Jacobi (HJ) reachability solvers, ported from
 Ian M. Mitchell's (UBC) [Toolbox of Level Set
 Methods](https://www.cs.ubc.ca/~mitchell/ToolboxLS/) (ToolboxLS 1.1, MATLAB).
-It solves time-dependent HJ PDEs `D_t φ = -H(x, t, φ, ∇φ)`, providing a grid
+It solves time-dependent HJ PDEs `D_t phi = -H(x, t, phi, nabla phi)`, providing a grid
 PDE kernel for reachability sets, shortest time-to-reach (TTR), and
 pursuit-evasion game computations for low-thrust trajectories.
 
@@ -81,29 +81,29 @@ convergence orders (22 test cases all passing: 10 unit + 12 integration):
 
 | Phase | Content | Verification gates (measured) |
 |---|---|---|
-| 1 | Ghost cells ×5, first-order upwind, `ode_cfl1` | Bit-exact assertions for periodic wrap / constants / slopes / extrapolation; advecting-circle centroid error < 0.02 and area-ratio deviation < 5% (81² grid) |
-| 2 | ENO2/ENO3/WENO5, GLF/LLF/LLLF, `termLaxFriedrichs`, `ode_cfl2/3` | Sin-field derivative convergence-order gates at 0.8/1.8/2.5/4.0 (measured 1.00/2.00/3.00/5.00, see `derivative.rs` unit tests); Burgers equation t=0.5 and Hopf–Lax exact solution L∞ error < 0.02 (ENO2+GLF, N=401) with convergence under refinement |
-| 3 | `ReinitTerm` (with Russo-Smereka subgrid fix), `signed_distance_iterative`, all shapes and set operations | Reinitialization by 0.3× the distance function returns true distances with max error < 2.5 dx and mean < 0.5 dx (81²); Zalesak disk slit topology preserved |
-| 4 | `RestrictUpdateTerm`, `PostTimestepTtrRecorder`, `TerminalEvent`, dual-integrator TTR | Reachable-set boundary misclassification vs analytic solution < 2% (101²); TTR max error < 0.45, visibly reduced at 51→101 resolution; convergence events terminate early |
+| 1 | Ghost cells ×5, first-order upwind, `ode_cfl1` | Bit-exact assertions for periodic wrap / constants / slopes / extrapolation; advecting-circle centroid error < 0.02 and area-ratio deviation < 5% (81^2 grid) |
+| 2 | ENO2/ENO3/WENO5, GLF/LLF/LLLF, `termLaxFriedrichs`, `ode_cfl2/3` | Sin-field derivative convergence-order gates at 0.8/1.8/2.5/4.0 (measured 1.00/2.00/3.00/5.00, see `derivative.rs` unit tests); Burgers equation t=0.5 and Hopf–Lax exact solution Linf error < 0.02 (ENO2+GLF, N=401) with convergence under refinement |
+| 3 | `ReinitTerm` (with Russo-Smereka subgrid fix), `signed_distance_iterative`, all shapes and set operations | Reinitialization by 0.3× the distance function returns true distances with max error < 2.5 dx and mean < 0.5 dx (81^2); Zalesak disk slit topology preserved |
+| 4 | `RestrictUpdateTerm`, `PostTimestepTtrRecorder`, `TerminalEvent`, dual-integrator TTR | Reachable-set boundary misclassification vs analytic solution < 2% (101^2); TTR max error < 0.45, visibly reduced at 51→101 resolution; convergence events terminate early |
 
 The TTR's order-of-0.45 magnitude is inherent LF-family dissipation (the dual
-integrator's ∂H/∂p is p-independent, making GLF/LLF/LLLF equivalent): the
+integrator's partial H/partial p is p-independent, making GLF/LLF/LLLF equivalent): the
 analytic TTR has gradient magnitude about 2–3, so dissipation lag
-∫diss·dt accumulates to exactly this scale; doubling the grid brings it down
+int diss·dt accumulates to exactly this scale; doubling the grid brings it down
 to 0.28, consistent with the MATLAB original at equal resolution. The
 WENO5/odeCFL3 combination can substantially reduce this error at higher cost.
 
 Two error-prone spots fixed during the port (regression-guarded in tests):
-- The third-order mixed-difference scale factor is `Δ²D2 / (3·dx)`, not
-  `dx·Δ²D2 / 3` (coincidentally equal on h=1 grids; convergence-order tests
+- The third-order mixed-difference scale factor is `Delta^2D2 / (3·dx)`, not
+  `dx·Delta^2D2 / 3` (coincidentally equal on h=1 grids; convergence-order tests
   catch this);
-- `termReinit` assembles δ, and the ODE right-hand side must take the sign
+- `termReinit` assembles delta, and the ODE right-hand side must take the sign
   flip (missing it diverges exponentially).
 
 ## Integration path
 
 - Python exposure: through e2m2e-integrators' pyo3 cdylib with a new submodule
   (e.g. `_levelset`), ABI stamp incremented in `abi-version.txt`; large arrays
-  (100³ grid ≈ 8 MB/component) cross as flat `Vec<f64>` + shape, consistent
+  (100^3 grid approx 8 MB/component) cross as flat `Vec<f64>` + shape, consistent
   with `_integrators`, without pyo3-numpy.
 - Visualization: Python-side matplotlib contours, kept out of Rust.

@@ -250,7 +250,7 @@ pub fn segmented_shooting_correct(
     // 每层把当前段序列两两配对（(0,1),(2,3)...），合并出更长的段后各自独立
     // 修正，再进入下一层，直到只剩 1 段。分段首尾相接（共享 seam 节点）保证：
     // 合并后新段的末点时间戳 = 下一段首点时间戳，层间拼接连续。同层配对
-    // 合并段独立（rayon 并行）。层数 log₂(n)，每层修正的段长翻倍但有界，
+    // 合并段独立（rayon 并行）。层数 log_2(n)，每层修正的段长翻倍但有界，
     // 逐层扩大连续弧长。
     let mut current_segments = corrected;
     let mut stage = 1;

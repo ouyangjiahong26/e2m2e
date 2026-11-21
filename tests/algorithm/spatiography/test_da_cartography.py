@@ -107,7 +107,7 @@ def test_reentry_short_circuit_point_queries_match_point_grid():
                 if index >= n_times:
                     k, c = divmod(index - n_times, 3)
                     assert 0 <= k < n_times and c in (0, 1, 2)
-    # secular_cislunar 区下缘 a ≈ 0.135 a☾、e ≈ 0.9：近点约 5 176 km，低于地表。
+    # secular_cislunar 区下缘 a approx 0.135 a_moon、e approx 0.9：近点约 5 176 km，低于地表。
     a_ratio = float(result.a_over_a_moon[0])
     e_ratio = float(result.e_grid[-1])
     assert a_ratio * result.moon_a_km * (1.0 - e_ratio) < result.earth_radius_km

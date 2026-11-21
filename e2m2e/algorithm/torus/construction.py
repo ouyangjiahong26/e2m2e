@@ -2,8 +2,8 @@
 
 以种子周期轨道与其中心乘子对为输入，求解以种子周期为频闪周期的离散
 映射的不变闭曲线与旋转数：曲线上的点经一个频闪周期落到同一曲线的
-φ+ρ 处（invariance），参数化与纯旋转共轭（conjugacy）。未知量为相位
-网格上的曲线采样与旋转数 ρ，φ+ρ 平移用 DFT 在带限插值意义上精确实
+phi+rho 处（invariance），参数化与纯旋转共轭（conjugacy）。未知量为相位
+网格上的曲线采样与旋转数 rho，phi+rho 平移用 DFT 在带限插值意义上精确实
 现，频闪周期固定为种子周期（该离散映射的不变曲线即频闪口径的环面截
 面，不需要把频闪周期当未知量）。
 
@@ -92,7 +92,7 @@ class CenterMultiplier:
 
     Attributes:
         eigenvalue: 辐角为正的单位模复乘子。
-        alpha: 每周期转角（rad），等于 eigenvalue 的辐角，落在 (0, π)。
+        alpha: 每周期转角（rad），等于 eigenvalue 的辐角，落在 (0, pi)。
         a: 复特征向量的实部（单位化）。
         b: 复特征向量的虚部（单位化）。
     """
@@ -112,15 +112,15 @@ class InvariantTorus:
         cause: 失败原因码，收敛时为 NONE。
         message: 结局说明。
         curve_states: 频闪截面闭曲线采样，形状 (n_points, 6)。
-        phases: 采样相位网格，0 到 2π 等间距（不含端点）。
+        phases: 采样相位网格，0 到 2 pi 等间距（不含端点）。
         rotation_number: 旋转数（rad），每频闪周期慢相位推进辐角。
         strobe_period: 频闪周期（TU），本构造固定为种子周期。
-        second_period: 第二周期 T·2π/ρ（TU）。
+        second_period: 第二周期 T·2 pi/rho（TU）。
         second_period_days: 第二周期换算物理时间（天），系统未定尺度时为
             None。
         amplitude: 环面相对种子轨道的最大法向偏离（月球距离单位）。
         multiplier: 中心乘子（辐角正向成员）。
-        multiplier_argument: 中心乘子辐角 α（rad），旋转数的零振幅极限。
+        multiplier_argument: 中心乘子辐角 alpha（rad），旋转数的零振幅极限。
         monodromy: 种子周期轨道的单值矩阵。
         invariance_residual: 不变性残差（不变性行的无穷范数）。
         conjugacy_residual: 共轭性残差（rad，各采样点推进角与旋转数偏离
@@ -175,7 +175,7 @@ class _Problem:
     参数行（第 6m 行）双模式：自然构造为振幅钉扎，环面族延拓为伪弧
     长约束（arc_length 非 None 时）。行序恒为不变性、参数行、慢相位
     规范、快相位切片规范、可选面内规范、共振流规范。共振流规范按
-    模式数逐条钉住曲线偏离沿流方向的该阶余弦分量：rho 贴近 m/k·2π
+    模式数逐条钉住曲线偏离沿流方向的该阶余弦分量：rho 贴近 m/k·2 pi
     时 k 阶流模式是不变性块的精确零方向（流平移对称在共振处逐点复
     现），不钉住则族切向谱隙消失。自然构造恒为空元组。
     """
@@ -288,7 +288,7 @@ def _make_in_plane_gauge(
     其余对实部与虚部分别扣除其在所选对的中心平面（a、b）与流方向张
     成子空间上的最小二乘投影，取剩余范数较大的方向单位化为规范方向。
     两个剩余范数都低于容差说明两对与流方向不可独立判别，确定性报错。
-    规范权重取一阶余弦离散投影 2cos(φ)/N：规范行对沿所选对的线性种
+    规范权重取一阶余弦离散投影 2cos(phi)/N：规范行对沿所选对的线性种
     子严格为零，对未选方向一阶余弦振幅的导数非零。默认构造中未选方
     向即面内对，故名面内规范。
     """
@@ -360,7 +360,7 @@ def evaluate_torus_curve(curve_states: npt.ArrayLike, phases: npt.ArrayLike) -> 
         phases: 求值相位（rad），标量或一维数组。
 
     Returns:
-        形状 (len(phases), 6) 的状态，相位相差 2π 时取值相同。
+        形状 (len(phases), 6) 的状态，相位相差 2 pi 时取值相同。
     """
     curve = np.asarray(curve_states, dtype=float)
     n = curve.shape[0]
@@ -374,7 +374,7 @@ def _interpolation_row(phase: float, n: int) -> np.ndarray:
     """带限插值在相位 phase 处对网格采样的线性权重。
 
     模式集取 fft 序（0 到 n/2，再取负模），与 rfft 的对称重建一致；
-    自然序 0 到 n−1 的和只在网格相位上与它重合，离网格相位会相差
+    自然序 0 到 n-1 的和只在网格相位上与它重合，离网格相位会相差
     相位卷绕，不可用。
     """
     modes = np.fft.fftfreq(n) * n
@@ -576,7 +576,7 @@ def _newton(problem: _Problem, q0: np.ndarray, max_iterations: int) -> _Outcome:
         jac = _jacobian(problem, q, stms)
         left, singular, right_t = np.linalg.svd(jac, full_matrices=False)
         # 丢弃最小的 free_directions 个奇异方向：其余中心对被奴役的振幅
-        # 响应在方程组里是近零奇异方向（数值 σ 极小但非零），按 σ/σ² 放
+        # 响应在方程组里是近零奇异方向（数值 sigma 极小但非零），按 sigma/sigma^2 放
         # 大会把步长爆到该方向上；这些方向不是独立的族参数，显式忽略即
         # 可。
         cutoff = len(singular) - problem.free_directions
@@ -648,12 +648,12 @@ def _initial_curve(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """线性化种子曲线、中心平面投影与慢相位参数化规范方向。
 
-    零振幅极限下不变曲线为 x0 + r(a cosφ − b sinφ)（符号取推进角为
-    +α 的一支），r 按目标振幅标定。种子先整体转相到规范相容参数化：
+    零振幅极限下不变曲线为 x0 + r(a cosphi - b sinphi)（符号取推进角为
+    +alpha 的一支），r 按目标振幅标定。种子先整体转相到规范相容参数化：
     沿规范方向的一阶正弦系数为零，使偏离峰值落在相位 0。不转相时，
     位置部分纯虚的特征向量（平面 DRO 的法向对）与规范相差四分之一
     圈，钉扎行锚在解的近零偏离相位上，最小二乘把差额堆进带边模并
-    落进 rho = π/2 − α/((n−1)/2) 的混叠共振伪解（第二阶段实测）。
+    落进 rho = pi/2 - alpha/((n-1)/2) 的混叠共振伪解（第二阶段实测）。
     """
     a, b = center.a, center.b
     b_perp = b - float(b @ a) * a
@@ -701,7 +701,7 @@ def _amplitude_monitor(
 
 
 def _nearest_resonance(rho: float, *, max_denominator: int = 32) -> tuple[int, int, float] | None:
-    """最邻近的低阶共振 p/q·2π（q 不超过 max_denominator）及其偏差。"""
+    """最邻近的低阶共振 p/q·2 pi（q 不超过 max_denominator）及其偏差。"""
     best: tuple[int, int, float] | None = None
     for denominator in range(2, max_denominator + 1):
         numerator = round(rho * denominator / (2.0 * np.pi))
@@ -755,7 +755,7 @@ def _finalize_result(
             numerator, denominator, gap = resonance
             message = (
                 f"{message}。终止旋转数 {rotation_number % (2.0 * np.pi):.6f} rad，"
-                f"最邻近低阶共振 {numerator}/{denominator}·2π 偏差 {gap:.2e} rad"
+                f"最邻近低阶共振 {numerator}/{denominator}·2 pi 偏差 {gap:.2e} rad"
             )
     if math.isfinite(rotation_number) and rotation_number > 0.0:
         second_period = problem.strobe_period * 2.0 * np.pi / rotation_number
@@ -800,7 +800,7 @@ def construct_invariant_torus(
     """在周期轨道邻域构造二维不变环面。
 
     求解以种子周期为频闪周期的离散映射的不变闭曲线：未知量为相位网格
-    上的曲线采样与旋转数 ρ，方程为两倍过采样相位上的不变性条件、振幅
+    上的曲线采样与旋转数 rho，方程为两倍过采样相位上的不变性条件、振幅
     钉扎条件（细网格最大法向偏离等于目标振幅）与规范条件。中心乘子
     对默认按谱自动选取法向对（平面种子的 z、vz 支撑规则），恰有一个
     其余中心对时规范行固定它被奴役的振幅方向，环面族仍只有一维。选
@@ -900,7 +900,7 @@ def construct_invariant_torus(
     free_directions = max(0, unit_pairs - 1 - int(in_plane_gauge is not None))
     fine_amplitude = _amplitude_monitor(state0, n_points, position_projection)
 
-    # 振幅同伦：近月空间映射的二阶曲率大（等效 |D²P| 在千量级），线性种子
+    # 振幅同伦：近月空间映射的二阶曲率大（等效 |D^2P| 在千量级），线性种子
     # 在目标振幅处已落在牛顿二次收敛域外。从小振幅起沿阶梯爬升，逐级以
     # 已收敛解热启动，每级的修正量保持在收敛域内。
     ladder = [amplitude]

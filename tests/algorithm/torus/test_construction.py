@@ -49,7 +49,7 @@ class TestConstruction:
         assert result.invariance_residual <= 1e-9
         assert 0.0 < result.rotation_number < 2.0 * np.pi
         assert result.amplitude == pytest.approx(_TEST_AMPLITUDE, rel=1e-2)
-        # 频闪周期固定为种子周期，第二周期按 T·2π/ρ 换算物理时间
+        # 频闪周期固定为种子周期，第二周期按 T·2 pi/rho 换算物理时间
         assert result.strobe_period == pytest.approx(float(orbit.period), rel=1e-12)
         expected_days = result.second_period * dynamics.system.TU
         assert result.second_period_days == pytest.approx(expected_days, rel=1e-12)
@@ -153,7 +153,7 @@ class TestDiagnostics:
         assert 0.0 <= residual <= 1e-9
 
     def test_conjugacy_residual_small(self, halo_seed) -> None:
-        """共轭性残差：各采样点的推进角与 ρ 的偏离为小量。"""
+        """共轭性残差：各采样点的推进角与 rho 的偏离为小量。"""
         orbit, dynamics = halo_seed
         result = construct_invariant_torus(orbit, _TEST_AMPLITUDE, n_points=17, dynamics=dynamics)
         residual = conjugacy_residual(

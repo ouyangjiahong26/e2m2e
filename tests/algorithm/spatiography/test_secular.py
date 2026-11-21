@@ -1,8 +1,8 @@
 """长期共振 loci 与 vZLK 相图测试（论文 §4.2–§4.3 式 64–78）。
 
 验收口径（issue #578）：
-- loci 水平线 5cos²I = 1−e²（式 76）与式 78 曲线的两个极限
-  （1/5 与 (1−e²)/5，式 79/81）数值验证；
+- loci 水平线 5cos^2I = 1-e^2（式 76）与式 78 曲线的两个极限
+  （1/5 与 (1-e^2)/5，式 79/81）数值验证；
 - 黄金值可对式号逐一溯源；中文 docstring 全角括号坑不适用于测试断言。
 """
 
@@ -24,7 +24,7 @@ C = PRIMER_DEFAULTS
 
 class TestSecularPrefactors:
     def test_eq47_and_eq56_prefactor_scaling(self):
-        """式 47：ω_ext ∝ a^{3/2}；式 56：ω_int ∝ a^{-7/2}。"""
+        """式 47：omega_ext propto a^{3/2}；式 56：omega_int propto a^{-7/2}。"""
         a1, a2 = 2.0e5, 3.0e5
         ratio_ext = s.secular_prefactor_ext_sun(a2) / s.secular_prefactor_ext_sun(a1)
         assert ratio_ext == pytest.approx((a2 / a1) ** 1.5, rel=1e-12)
@@ -32,13 +32,13 @@ class TestSecularPrefactors:
         assert ratio_int == pytest.approx((a2 / a1) ** -3.5, rel=1e-12)
 
     def test_branches_nearly_continuous_at_lunar_distance(self):
-        """外支/内支前置频率在 a = a☾ 处衔接（Hansen 排布互换的近似恒等）。"""
+        """外支/内支前置频率在 a = a_moon 处衔接（Hansen 排布互换的近似恒等）。"""
         w_ext = s.secular_prefactor_ext_moon(C.moon_a_km)
         w_int = s.secular_prefactor_int_moon(C.moon_a_km)
         assert w_int / w_ext == pytest.approx(1.0, rel=1e-3)
 
     def test_kaula_k_factor_differs_from_laplace_eq96(self):
-        """式 48 的 K = 1 − (3/2)sin²I☾（0.9879）≠ 式 96 的 1 − sin²I☾/2。"""
+        """式 48 的 K = 1 - (3/2)sin^2I_moon（0.9879） != 式 96 的 1 - sin^2I_moon/2。"""
         from e2m2e.algorithm.spatiography.scales import characteristic_rate_lunar_exterior
 
         inc = math.radians(C.moon_inc_deg)
@@ -55,7 +55,7 @@ class TestSecularPrefactors:
 
 class TestApsidalStationaryLoci:
     def test_eq76_horizontal_line_zeros_combined_rate(self):
-        """式 76：5cos²I = 1−e² 处合并拱线率（式 75）为零（任意 a）。"""
+        """式 76：5cos^2I = 1-e^2 处合并拱线率（式 75）为零（任意 a）。"""
         for ecc in (0.0, 0.3, 0.6):
             inc = math.acos(math.sqrt((1.0 - ecc**2) / 5.0))
             for a_km in (6.0e4, 1.5e5, 3.0e5):
@@ -71,15 +71,15 @@ class TestApsidalStationaryLoci:
         assert closed == pytest.approx(root, rel=1e-10)
 
     def test_eq78_limits_interior_lunar_and_solar_exterior(self):
-        """式 79/81 两个极限：月内主导 cos²I → 1/5；日外主导 → (1−e²)/5。"""
+        """式 79/81 两个极限：月内主导 cos^2I → 1/5；日外主导 → (1-e^2)/5。"""
         ecc = 0.3
         near = s.apsidal_stationary_inclination_translunar(1.0001 * C.moon_a_km, ecc)
         far = s.apsidal_stationary_inclination_translunar(30.0 * C.moon_a_km, ecc)
         # 月内主导极限：63.4°/116.6°（式 80）；贴月处日外项仅 ~0.05%，
-        # cos²I 已进入 (0.19, 0.2) 区间单调趋近 1/5。
+        # cos^2I 已进入 (0.19, 0.2) 区间单调趋近 1/5。
         assert 63.4 < math.degrees(near) < 64.2
         assert 0.19 < math.cos(near) ** 2 < 0.2
-        # 日外主导极限：(1−e²)/5（式 81）。
+        # 日外主导极限：(1-e^2)/5（式 81）。
         assert math.cos(far) ** 2 == pytest.approx((1.0 - ecc**2) / 5.0, rel=1e-6)
 
     def test_loci_curves_carry_formula_ids(self):
@@ -92,7 +92,7 @@ class TestApsidalStationaryLoci:
             finite = np.isfinite(curve.inclination_rad)
             assert finite.any()
             # 驻定倾角落在逆 Kozai 带：下界 63.4°（式 80），上界为该 e 切片
-            # 的日外极限 acos(sqrt((1−e²)/5))（式 81）加数值余量。
+            # 的日外极限 acos(sqrt((1-e^2)/5))（式 81）加数值余量。
             degrees = np.degrees(curve.inclination_rad[finite])
             upper_bound = math.degrees(math.acos(math.sqrt((1.0 - curve.eccentricity**2) / 5.0)))
             assert degrees.min() > 63.0
@@ -114,22 +114,22 @@ class TestVzlk:
         t_days = s.vzlk_timescale_days(a_km)
         expected_t = (16.0 / 15.0) * math.sqrt(C.earth_gm) / a_km**1.5 / s.vzlk_tidal_sum(C)
         assert t_days == pytest.approx(expected_t / 86400.0, rel=1e-14)
-        # 式 71 与式 70（1/ν）差固定因子 16/20。
+        # 式 71 与式 70（1/nu）差固定因子 16/20。
         assert t_days * 86400.0 == pytest.approx(0.8 / nu, rel=1e-12)
 
     def test_validity_screening(self):
         inner = s.vzlk_validity(4.0e4)
         outer = s.vzlk_validity(3.0 * C.moon_a_km)
         assert inner.j2_suppressed is True  # r_L 内 J2 抑制
-        assert inner.double_averaging_warning is False  # α = 0.10 远离 a☾
+        assert inner.double_averaging_warning is False  # alpha = 0.10 远离 a_moon
         assert outer.j2_suppressed is False
-        assert outer.double_averaging_warning is True  # α = 3.0 > 0.8，双平均失效
+        assert outer.double_averaging_warning is True  # alpha = 3.0 > 0.8，双平均失效
         assert inner.alpha == pytest.approx(4.0e4 / C.moon_a_km)
         assert inner.j2_rate_ratio > 1.0  # J2 特征频率占优（抑制的量化口径）
 
     def test_portrait_separatrix_geometry(self):
-        """c1 < 3/5：分离线（c2 = 0）在 ω = 90° 达 y = sqrt(5c1/3)，
-        对应最大偏心率 e_max = sqrt(1 − 5c1/3)。"""
+        """c1 < 3/5：分离线（c2 = 0）在 omega = 90° 达 y = sqrt(5c1/3)，
+        对应最大偏心率 e_max = sqrt(1 - 5c1/3)。"""
         portrait = s.vzlk_phase_portrait(0.3)
         assert portrait.has_separatrix
         assert portrait.e_max == pytest.approx(math.sqrt(1.0 - 0.5), rel=1e-12)
@@ -137,7 +137,7 @@ class TestVzlk:
         assert separatrix
         y_expected = math.sqrt(5.0 * 0.3 / 3.0)
         best = min(min(abs(p[0] - 90.0) for p in poly) for poly in separatrix)
-        assert best < 2.0  # 分离线确实穿过 ω ≈ 90° 附近
+        assert best < 2.0  # 分离线确实穿过 omega approx 90° 附近
         y_at_90 = min((abs(p[0] - 90.0), p[1]) for poly in separatrix for p in poly)[1]
         assert y_at_90 == pytest.approx(y_expected, abs=5e-3)
 

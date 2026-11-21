@@ -13,13 +13,13 @@
 
 观测模型：每个采样历元只有一次星间距离测量
 
-    y_k = ||rB(t_k) - rA(t_k)|| + ε_k,  ε_k ~ N(0, sigma_range^2)
+    y_k = ||rB(t_k) - rA(t_k)|| + epsilon_k,  epsilon_k ~ N(0, sigma_range^2)
 
 其线性化观测矩阵为 ``H_k = [-u^T, 0^T, u^T, 0^T]``，``u`` 为两星连线的单
 位矢量。联合状态在相邻历元之间按分块对角的绝对状态转移矩阵传播，两个卫
 星的动力学彼此独立。
 
-递推形式：先验协方差按 ``P^- = Φ P Φ^T`` 预测，再按 Joseph 形式做测量更新
+递推形式：先验协方差按 ``P^- = Phi P Phi^T`` 预测，再按 Joseph 形式做测量更新
 
     K = P^- H^T (H P^- H^T + R)^-1
     P = (I - K H) P^- (I - K H)^T + K R K^T
@@ -82,8 +82,8 @@ class FormationCrlbResult:
     Attributes:
         times: 采样历元，形状 ``(n,)``。
         baseline: 各历元两星星间距离，形状 ``(n,)``，与轨迹同长度单位。
-        position_crlb: 相对位置各分量的 1σ 下界，形状 ``(n, 3)``。
-        velocity_crlb: 相对速度各分量的 1σ 下界，形状 ``(n, 3)``。
+        position_crlb: 相对位置各分量的 1 sigma 下界，形状 ``(n, 3)``。
+        velocity_crlb: 相对速度各分量的 1 sigma 下界，形状 ``(n, 3)``。
         joint_covariance: 各历元更新后的联合协方差，形状 ``(n, 12, 12)``。
         condition_number: 各历元联合协方差的 2 范数条件数，形状 ``(n,)``。
         kind: 结果类型标记，固定为 ``"design-time-crlb"``，提醒调用方这不是
@@ -100,7 +100,7 @@ class FormationCrlbResult:
 
     @property
     def relative_covariance(self) -> npt.NDArray[np.floating]:
-        """相对状态协方差 ``S P Sᵀ`` 的投影，形状 ``(n, 6, 6)``。
+        """相对状态协方差 ``S P S^T`` 的投影，形状 ``(n, 6, 6)``。
 
         ``S = [-I, I]``，展开为 ``P_BB - P_BA - P_AB + P_AA``，即
         ``Cov(x_B - x_A)``。两个分块之差 ``P_B - P_A`` 不是这个量，也不保证
@@ -112,12 +112,12 @@ class FormationCrlbResult:
 
     @property
     def position_rms_crlb(self) -> npt.NDArray[np.floating]:
-        """相对位置三轴合成的 1σ 下界 ``sqrt(trace(P_rr))``，形状 ``(n,)``。"""
+        """相对位置三轴合成的 1 sigma 下界 ``sqrt(trace(P_rr))``，形状 ``(n,)``。"""
         return np.sqrt(np.sum(self.position_crlb**2, axis=1))
 
     @property
     def velocity_rms_crlb(self) -> npt.NDArray[np.floating]:
-        """相对速度三轴合成的 1σ 下界 ``sqrt(trace(P_vv))``，形状 ``(n,)``。"""
+        """相对速度三轴合成的 1 sigma 下界 ``sqrt(trace(P_vv))``，形状 ``(n,)``。"""
         return np.sqrt(np.sum(self.velocity_crlb**2, axis=1))
 
 
@@ -137,12 +137,12 @@ def formation_crlb(
         trajectory_b: 伴随星轨迹，采样历元须与 ``trajectory_a`` 一致。
         dynamics: 动力学对象，提供 ``propagate(..., with_stm=True)``。逐段
             传播返回的六维状态转移矩阵沿各自的轨道线性化。
-        sigma_range: 星间距离测量的标量 1σ 噪声，与轨迹同长度单位。
+        sigma_range: 星间距离测量的标量 1 sigma 噪声，与轨迹同长度单位。
         initial_covariance: 首个历元的联合先验协方差，形状 ``(12, 12)``，
             状态顺序为 ``[rA, vA, rB, vB]``。允许半正定。
 
     Returns:
-        ``FormationCrlbResult``，逐历元给出相对位置与速度的 1σ 下界、联合
+        ``FormationCrlbResult``，逐历元给出相对位置与速度的 1 sigma 下界、联合
         协方差与条件数。``kind`` 固定为 ``"design-time-crlb"``。
 
     Raises:

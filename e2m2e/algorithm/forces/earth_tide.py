@@ -1,11 +1,11 @@
 """固体潮修正（天体无关 Step1 + 地球专用 Step2/极潮/永久潮）。
 
 ``solid_tide_step1`` 天体无关:对任意中心天体,把扰动体位置 + 该天体的 Love
-数表喂进去即可算 ΔC/ΔS(对齐 GMAT ``HarmonicGravity::IncrementSolidTide``)。
+数表喂进去即可算 Delta C/Delta S(对齐 GMAT ``HarmonicGravity::IncrementSolidTide``)。
 Step2(频率相关)、极潮、永久潮修正均为地球专用,保留原样。
 
 公式与系数取自 IERS Technical Note 32 (Conventions 2003)，与 GMAT R2026a
-``HarmonicGravity`` 对齐。单位一致：位置 km、GM km³/s²、参考半径 km。
+``HarmonicGravity`` 对齐。单位一致：位置 km、GM km^3/s^2、参考半径 km。
 """
 
 from __future__ import annotations
@@ -39,8 +39,8 @@ _K_PLUS_EARTH: npt.NDArray[np.floating] = np.array(
 )
 
 # ----------------------------------------------------------------------------
-# 月球 Love 数:从 grgm900c.tide 读取(k 2 m value 格式)。月球只有 k₂=0.024116
-# 三项(m=0,1,2),没有弹性 3 阶位移(k_plus=None)。k₂≈0.024 比地球 0.30 小一阶,
+# 月球 Love 数:从 grgm900c.tide 读取(k 2 m value 格式)。月球只有 k_2=0.024116
+# 三项(m=0,1,2),没有弹性 3 阶位移(k_plus=None)。k_2 approx 0.024 比地球 0.30 小一阶,
 # 潮汐效应是二阶小量。
 # ----------------------------------------------------------------------------
 
@@ -261,7 +261,7 @@ def _legendre_23(s: float, c: float) -> npt.NDArray[np.floating]:
         c: cos(地心纬度)。
 
     Returns:
-        5×5 数组,P[n][m],n,m ∈ {0..4};未计算的项为零。
+        5×5 数组,P[n][m],n,m in {0..4};未计算的项为零。
     """
     P = np.zeros((5, 5), dtype=float)
     sqrt5 = np.sqrt(5.0)
@@ -292,14 +292,14 @@ def solid_tide_step1(
 ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
     """固体潮 Step 1（频率无关，天体无关）。
 
-    对一组扰动天体累加 ΔC/ΔS。公式本身天体无关（IERS TN32 eqn 1, p.59；
+    对一组扰动天体累加 Delta C/Delta S。公式本身天体无关（IERS TN32 eqn 1, p.59；
     eqn 4, p.60），Love 数由调用方按中心天体传入。
 
     对每个扰动天体:
-        ΔC[n][m] += K[n][m]/(2n+1) · (μ_p/μ_c) · (R_c/r)^(n+1) · P_nm(sinφ) · cos(mλ)
-        ΔS[n][m] += K[n][m]/(2n+1) · (μ_p/μ_c) · (R_c/r)^(n+1) · P_nm(sinφ) · sin(mλ)
+        Delta C[n][m] += K[n][m]/(2n+1) · (mu_p/mu_c) · (R_c/r)^(n+1) · P_nm(sinphi) · cos(mlambda)
+        Delta S[n][m] += K[n][m]/(2n+1) · (mu_p/mu_c) · (R_c/r)^(n+1) · P_nm(sinphi) · sin(mlambda)
     n=2 且 ``k_plus`` 非空时额外（弹性 Love 数，3 阶位移，IERS eqn 4）:
-        ΔC[4][m] += KPlus[m]/5 · ... ; ΔS[4][m] += KPlus[m]/5 · ...
+        Delta C[4][m] += KPlus[m]/5 · ... ; Delta S[4][m] += KPlus[m]/5 · ...
 
     与 GMAT ``HarmonicGravity::IncrementEarthTide`` 对齐:其内部对 Sun、Moon
     各调一次 ``IncrementSolidTide`` 并累加;本函数把逐体累加内化,调用方
@@ -308,13 +308,13 @@ def solid_tide_step1(
     Args:
         perturbers: 扰动天体列表 ``[(position, gm), ...]``,``position`` 为扰动
             体相对中心天体的位置(中心天体 body-fixed 系,如 ITRF93/MOON_PA),
-            形状 (3,)、单位 km;``gm`` 为扰动体 GM(km³/s²)。也接受单个
+            形状 (3,)、单位 km;``gm`` 为扰动体 GM(km^3/s^2)。也接受单个
             ``(position, gm)`` 元组以兼容旧调用方。
         k_love: n=2,3 阶位移 Love 数表 ``K[n][m]``,形状 (5,5)(n=0,1,4 行用零
             填充,与 GMAT LoveMax+1=5 对齐)。地球用 ``_K_EARTH``。
         k_plus: n=2 时的弹性 3 阶位移 ``KPlus[m]``,形状 (5,)(m>2 处为零)。
             地球用 ``_K_PLUS_EARTH``;月球等无此贡献时传 ``None``。
-        mu_central: 中心天体 GM,km³/s²。
+        mu_central: 中心天体 GM,km^3/s^2。
         r_central: 中心天体参考半径,km。
 
     Returns:
@@ -370,8 +370,8 @@ def pole_tide(
         xp_bar = 0.054 + ym2000·0.00083  (IERS p.84 mean pole)
         yp_bar = 0.357 + ym2000·0.00395
         m1 = xp - xp_bar;m2 = -(yp - yp_bar)
-        固体极潮:ΔC21 -= 1.333e-9·(m1+0.0115·m2);ΔS21 -= 1.333e-9·(m2-0.0115·m1)
-        海洋极潮:ΔC21 -= 2.2344e-10·(m1-0.01737·m2);ΔS21 -= 1.7680e-10·(m2-0.03351·m1)
+        固体极潮:Delta C21 -= 1.333e-9·(m1+0.0115·m2);Delta S21 -= 1.333e-9·(m2-0.0115·m1)
+        海洋极潮:Delta C21 -= 2.2344e-10·(m1-0.01737·m2);Delta S21 -= 1.7680e-10·(m2-0.03351·m1)
 
     Args:
         et: SPICE et 秒(past J2000)。
@@ -408,8 +408,8 @@ def permanent_tide_correction(
     公式等价。
 
     Args:
-        mu_sun, mu_moon: Sun/Moon GM，km³/s²。
-        mu_earth: 地球 GM，km³/s²。
+        mu_sun, mu_moon: Sun/Moon GM，km^3/s^2。
+        mu_earth: 地球 GM，km^3/s^2。
         r_earth: 地球参考半径，km。
         a_sun, a_moon: Sun/Moon 轨道半长轴，km（时间平均距离近似）。
 

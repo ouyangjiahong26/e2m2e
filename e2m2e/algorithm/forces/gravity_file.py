@@ -211,7 +211,7 @@ def load_cof_file(
 
       - ``NNN``/``MMM`` 各 3 字符，分别为文件中包含的最大 degree 与 order
         （如 ``POTFIELD360360``）。
-      - ``Mu`` 单位 m³/s²×1e9，解析时除以 1e9 得到 km³/s²。
+      - ``Mu`` 单位 m^3/s^2×1e9，解析时除以 1e9 得到 km^3/s^2。
       - ``RefRadius`` 单位 m×1e3，解析时除以 1e3 得到 km。
       - ``Normalized`` 为 1.0 表示系数已完全正规化。
     - 系数行 ``RECOEF <n:3> <m:3> <Cnm:21> <Snm:21>``，按固定列宽解析
@@ -220,7 +220,7 @@ def load_cof_file(
     - 以 ``COMMENT`` 或 ``C`` + 空格开头的行为注释，跳过。
 
     返回结构与 :func:`load_gfc_file` 完全一致。COF 文件不含 dot 项,
-    故 ``dotC``/``dotS`` 全零;COF 通常省略 C₀₀,此处补 1.0。
+    故 ``dotC``/``dotS`` 全零;COF 通常省略 C_00,此处补 1.0。
 
     Args:
         path: 文件路径。

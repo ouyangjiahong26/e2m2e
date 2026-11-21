@@ -1,13 +1,13 @@
 """porkchop Rust 后端：规格路径等价性、串/并位级一致、路由与错误语义。
 
-porkchop 的数值网格评估（Lambert + ΔV + 分发）全部在 Rust；Python 只做
+porkchop 的数值网格评估（Lambert + Delta V + 分发）全部在 Rust；Python 只做
 问题构造：内置终端（``OrbitTerminal``/``StateTerminal``）+ CR3BP 动力学时
 把终端规格直接交给 Rust（终端传播同步下沉）；其余终端经
 ``get_arrival_state`` 协议提取状态网格后交给同一 Rust 评估核。本文件验证：
 
 - 规格路径与协议路径逐点逐位一致——规格路径逐式复现
   ``propagate_orbit_state_at_time`` 的周期取模、`linspace` 与传播参数，
-  两条路径共用同一 Rust Lambert/ΔV 核。
+  两条路径共用同一 Rust Lambert/Delta V 核。
 - ``E2M2E_PORKCHOP_PARALLEL=0`` 强制串行，与并行执行逐位一致。
 - monkeypatch / 自定义子类路由到协议路径，patch 语义生效。
 - 扩展符号缺失抛 ``RustExtensionUnavailableError``（无静默回退）。

@@ -502,7 +502,7 @@ fn assert_misparse_detected(result: Result<daf::DafFile, native_spk::DafSpkError
         Err(e) => println!("{label}: 解析报错（负控生效）: {e}"),
         Ok(f) => {
             println!(
-                "{label}: 未报错但得到 {} 段（≠14，负控生效）",
+                "{label}: 未报错但得到 {} 段（!= 14，负控生效）",
                 f.segments.len()
             );
             assert_ne!(
@@ -702,7 +702,7 @@ fn partial_target_chain_still_finds_common_node() {
 }
 
 // ═════════════════════════════════════════════════════════════════════════
-// 6. 性能：native ≥ 3× easier_reader（同进程相对比较）
+// 6. 性能：native >= 3× easier_reader（同进程相对比较）
 // ═════════════════════════════════════════════════════════════════════════
 
 #[test]
@@ -773,7 +773,7 @@ fn native_beats_ffi_3x() {
     println!(
         "性能：native {native_qps:.3e} qps，easier_reader(FFI) {ffi_qps:.3e} qps，比值 {ratio:.2}×"
     );
-    // 阈值 3.0（issue #684 验收口径：≥ batch_body_states_py 的 3×；#639 原型实测
+    // 阈值 3.0（issue #684 验收口径： >= batch_body_states_py 的 3×；#639 原型实测
     // 3.6×）。此处基线取逐次 `easier_reader`（同进程、无 PyO3 边界的 FFI 代理），
     // 比 batch_body_states_py 更快，故断言偏保守——release 实测 4.2× 同时覆盖两种口径。
     // 只在优化构建下断言：cspice-rs-sys 链接的是 NAIF 预编译 -O2 静态库，debug

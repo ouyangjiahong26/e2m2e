@@ -9,7 +9,7 @@ from e2m2e.algorithm.transfer.terminal import TerminalCondition
 pytestmark = pytest.mark.orchestration
 
 
-MU_EARTH = 398600.4418  # km³/s²
+MU_EARTH = 398600.4418  # km^3/s^2
 
 
 class CircularOrbitTerminal(TerminalCondition):

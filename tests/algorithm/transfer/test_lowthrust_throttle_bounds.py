@@ -15,7 +15,7 @@ from e2m2e.algorithm.transfer import EngineConfig, LowThrustShooting
 
 pytestmark = [pytest.mark.orchestration, pytest.mark.low_thrust]
 
-MU = 398600.435507  # km³/s²
+MU = 398600.435507  # km^3/s^2
 
 
 @pytest.fixture

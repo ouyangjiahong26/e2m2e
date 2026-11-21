@@ -81,7 +81,7 @@ fn perturbers_for_body(body: &str) -> &'static [&'static str] {
 /// # 参数
 /// - `et`: SPICE et 秒
 /// - `r_sc`: 航天器位置 [x, y, z] km（在 propagation frame，origin = propagation_origin）
-/// - `c_flat`/`s_flat`: 球谐系数 (degree+1)² 长度，行优先扁平化
+/// - `c_flat`/`s_flat`: 球谐系数 (degree+1)^2 长度，行优先扁平化
 /// - `mu`/`radius`/`degree`/`order`: 球谐参数
 /// - `input_frame`: body-fixed frame 名（"ITRF93"/"MOON_PA"）
 /// - `propagation_frame`: 传播 frame 名（通常 "J2000"）
@@ -90,7 +90,7 @@ fn perturbers_for_body(body: &str) -> &'static [&'static str] {
 /// - `tide`: 潮汐配置
 ///
 /// # 返回
-/// 加速度 [ax, ay, az] km/s²，在 propagation frame 下。
+/// 加速度 [ax, ay, az] km/s^2，在 propagation frame 下。
 ///
 /// # 坐标变换逻辑（1:1 移植自 Python CoordinateSystem.transform_state）
 ///
@@ -214,14 +214,14 @@ pub fn gravity_field_acceleration(
     Ok(a_prop)
 }
 
-/// 算有效系数 C/S = base + 潮汐 ΔC/ΔS。
+/// 算有效系数 C/S = base + 潮汐 Delta C/Delta S。
 ///
 /// 1:1 移植自 Python ``gravity_field._effective_coefficients``。
 /// 仅支持 ``Solid`` 档（Step1 + Step2 + 永久潮汐），``SolidAndPole`` 档
 /// 需要外部 xp/yp provider，Rust 侧暂不支持（回退到 Python 路径）。
 ///
 /// pub 供集成测试按定义验证（ADR 0013）：
-/// 扰动体位置走 EphemCache 的命中/回退一致性、Love 数 k₂=0 的解析边界条件。
+/// 扰动体位置走 EphemCache 的命中/回退一致性、Love 数 k_2=0 的解析边界条件。
 pub fn effective_coefficients(
     et: f64,
     body: &str,
@@ -289,12 +289,12 @@ pub fn effective_coefficients(
     Ok((c, s))
 }
 
-/// 把 5×5 潮汐 ΔC/ΔS 加到完整 degree 的 C/S 上。
+/// 把 5×5 潮汐 Delta C/Delta S 加到完整 degree 的 C/S 上。
 ///
 /// `delta` 是 5×5 行优先（25 元素），加到 `coeff` 的前 5×5 部分。
 fn add_tide_delta(coeff_c: &mut [f64], coeff_s: &mut [f64], delta_c: &[f64], delta_s: &[f64]) {
     let nn = (coeff_c.len() as f64).sqrt() as usize;
-    debug_assert_eq!(nn * nn, coeff_c.len(), "coeff must be (degree+1)²");
+    debug_assert_eq!(nn * nn, coeff_c.len(), "coeff must be (degree+1)^2");
     let delta_nn = 5usize; // 潮汐表固定 5×5
     for n in 0..delta_nn.min(nn) {
         for m in 0..=n {
@@ -486,7 +486,7 @@ impl GravityFieldContext {
         Ok(a_prop)
     }
 
-    /// 有限差分雅可比 ∂a_prop/∂r_sc（3×3），body-fixed 系差分 + 旋转 sandwich。
+    /// 有限差分雅可比 partial a_prop/partial r_sc（3×3），body-fixed 系差分 + 旋转 sandwich。
     ///
     /// 步长与 Python `_finite_diff_jacobian`（`sqrt(eps) * |r|`）一致。
     /// 潮汐系数随 et 变化但不依赖 r_sc，FD 自动包含其对雅可比的全部贡献。

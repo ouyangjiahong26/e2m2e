@@ -1,6 +1,6 @@
 """tests/orbit_design 共享 fixture。
 
-地月 CR3BP 系统/动力学采用 qiao 文献参数（μ=0.01215058560962404）与
+地月 CR3BP 系统/动力学采用 qiao 文献参数（mu=0.01215058560962404）与
 DE421 默认特征尺度，来源见 ``systems.earth_moon_qiao``。
 ``earth_moon_system`` 直接取 ``systems`` 里的同名夹具定义（函数级新建），
 与 normal_form 切片共用一份；动力学按 session 缓存，对外夹具返回函数级
@@ -145,10 +145,10 @@ def _seed_orbit(dynamics: CR3BPDynamics, state: np.ndarray, period: float) -> Or
 
 
 def _lyapunov_l1_seed(dynamics: CR3BPDynamics) -> tuple[np.ndarray, float]:
-    """Lyapunov L1 平面种子：面内线性模态构造，满足 y(0)=ẋ(0)=0。
+    """Lyapunov L1 平面种子：面内线性模态构造，满足 y(0)=x_dot(0)=0。
 
     与 ``axial_initial_guess._correct_lyapunov_fixed_x0`` 的 guess=None 分支
-    同构：相位 phi 使 y(0)=0，x0 = x_L1 − offset，vy0 由特征向量定出。
+    同构：相位 phi 使 y(0)=0，x0 = x_L1 - offset，vy0 由特征向量定出。
     """
     system = dynamics.system
     x_l, omega_xy, _, y_ratio = collinear_center_modes_py(float(system.mu), seeds.LYAPUNOV_POINT)
@@ -284,7 +284,7 @@ def _corrected_ro_31_cached(
     a = ((1.0 - mu) * (1.0 / 3.0) ** 2) ** (1.0 / 3.0)
     x0 = a - mu
     state = np.array([x0, 0.0, 0.0, 0.0, float(np.sqrt((1.0 - mu) / a)) - x0, 0.0])
-    period = np.pi  # w=1 近圆支的闭合周期 T = 2πq/(p−q)
+    period = np.pi  # w=1 近圆支的闭合周期 T = 2 pi q/(p-q)
     seed = _seed_orbit(dynamics, state, period)
     corrector = DifferentialCorrection(dynamics)
     corrector.configure(symmetric_2d_fixed_t(period / 2.0))

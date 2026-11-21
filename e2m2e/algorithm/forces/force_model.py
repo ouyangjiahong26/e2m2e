@@ -781,9 +781,9 @@ class ForceModel:
         max_steps: int = 100_000,
         method: RkMethod | None = None,
     ) -> dict[str, Any]:
-        """带脉冲机动的传播：coast 段之间在 burn epoch 处施加 Δv。
+        """带脉冲机动的传播：coast 段之间在 burn epoch 处施加 Delta v。
 
-        按 epoch 排序 burns，依次 coast → 施加 Δv → 续传。burn epoch 处
+        按 epoch 排序 burns，依次 coast → 施加 Delta v → 续传。burn epoch 处
         输出行携带 post-burn 速度（丢 pre-burn 行，无重复 epoch）。
         """
         if method is None:

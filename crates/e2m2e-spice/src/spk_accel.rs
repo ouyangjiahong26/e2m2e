@@ -27,7 +27,7 @@ fn fallback_spkezr(target: &str, et: f64, observer: &str) -> Result<[f64; 3], cs
 ///
 /// 公式与 ``third_body_gravity.py:ThirdBodyGravity.compute_acceleration`` 逐字对应：
 /// ```text
-/// a = -μ · [ (r_sc - r_ob) / |r_sc - r_ob|³  +  r_ob / |r_ob|³ ]
+/// a = -mu · [ (r_sc - r_ob) / |r_sc - r_ob|^3  +  r_ob / |r_ob|^3 ]
 /// ```
 /// 第一项为直接项（摄动体对航天器的引力），第二项为间接项（扣除摄动体对原点的引力）。
 ///
@@ -40,7 +40,7 @@ fn fallback_spkezr(target: &str, et: f64, observer: &str) -> Result<[f64; 3], cs
 /// - `target`: 摄动天体名（"MOON"/"SUN"/"5"=JUPITER 等）
 /// - `observer`: 原点天体名（通常 "EARTH"）
 /// - `sc_pos`: 航天器位置 [x, y, z] km（相对 observer）
-/// - `mu`: 摄动天体 GM（km³/s²）
+/// - `mu`: 摄动天体 GM（km^3/s^2）
 /// - `min_distance`: 防除零钳位，默认 1e-6 km
 pub fn third_body_acceleration(
     et: f64,
@@ -92,14 +92,14 @@ pub fn third_body_acceleration(
     ])
 }
 
-/// 第三体摄动加速度 + 雅可比矩阵 ∂a/∂r_sc。
+/// 第三体摄动加速度 + 雅可比矩阵 partial a/partial r_sc。
 ///
 /// 与 `third_body_acceleration` 相同的物理模型，但同时返回加速度对航天器位置
 /// 的偏导数（3×3 矩阵），用于 STM 变分方程。
 ///
 /// 雅可比公式（仅直接项贡献，间接项不依赖 r_sc）：
 /// ```text
-/// ∂a/∂r = -μ · [ I/|r_bsc|³ - 3·(r_bsc⊗r_bsc)/|r_bsc|⁵ ]
+/// partial a/partial r = -mu · [ I/|r_bsc|^3 - 3·(r_bsc otimes r_bsc)/|r_bsc|^5 ]
 /// ```
 pub fn third_body_acceleration_and_jacobian(
     et: f64,
@@ -144,7 +144,7 @@ pub fn third_body_acceleration_and_jacobian(
         -mu * (r_bsc[2] * inv_bsc3 + r_ob[2] * inv_ob3),
     ];
 
-    // 雅可比：∂a/∂r = -μ · [I/|r_bsc|³ - 3·r_bsc⊗r_bsc/|r_bsc|⁵]
+    // 雅可比：partial a/partial r = -mu · [I/|r_bsc|^3 - 3·r_bsc otimes r_bsc/|r_bsc|^5]
     // 间接项不依赖 r_sc，所以只贡献直接项。
     let inv_bsc5 = inv_bsc3 / (r_bsc_safe * r_bsc_safe);
     let mut jac = [[0.0_f64; 3]; 3];
@@ -158,7 +158,7 @@ pub fn third_body_acceleration_and_jacobian(
     Ok((acc, jac))
 }
 
-/// 第三体间接项加速度：``a = -μ · r_ob / |r_ob|³``。
+/// 第三体间接项加速度：``a = -mu · r_ob / |r_ob|^3``。
 ///
 /// 与 ``indirect_term.py:IndirectTerm.compute_acceleration`` 逐字对应。用于
 /// ``GravityField`` 中心天体场景（如月球的 GravityField 已含 degree=0 中心项，
@@ -217,10 +217,10 @@ mod tests {
         }
     }
 
-    /// MOON 第三体加速度应为有限值，量级 ~10⁻⁹ km/s²（地心 LEO 处月球潮汐残差）。
+    /// MOON 第三体加速度应为有限值，量级 ~10^-9 km/s^2（地心 LEO 处月球潮汐残差）。
     ///
-    /// 第三体摄动 = 直接引力 − 间接引力，两项主项（~μ/r_moon² ≈ 3×10⁻⁵ km/s²）
-    /// 几乎抵消，残差是潮汐量级 μ·r_sc/r_moon³ ≈ 6×10⁻¹⁰ km/s²，而非引力主项本身。
+    /// 第三体摄动 = 直接引力 - 间接引力，两项主项（~mu/r_moon^2 approx 3×10^-5 km/s^2）
+    /// 几乎抵消，残差是潮汐量级 mu·r_sc/r_moon^3 approx 6×10^-10 km/s^2，而非引力主项本身。
     #[test]
     fn third_body_moon_finite_and_scale() {
         let _g = crate::lock_spice_for_test();
@@ -231,8 +231,8 @@ mod tests {
         let a = third_body_acceleration(et, "MOON", "EARTH", &sc_pos, mu_moon, 1e-6)
             .expect("third_body_acceleration failed");
         let norm = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
-        // LEO 处月球第三体潮汐残差 ~1e-9 km/s² = 1e-6 m/s²；
-        // 上限 < 1e-7 可捕获间接项漏算/符号错（届时退化为引力主项 ~3e-5 km/s²）。
+        // LEO 处月球第三体潮汐残差 ~1e-9 km/s^2 = 1e-6 m/s^2；
+        // 上限 < 1e-7 可捕获间接项漏算/符号错（届时退化为引力主项 ~3e-5 km/s^2）。
         assert!(
             norm > 1e-11 && norm < 1e-7,
             "moon 3rd body |a|={} out of range",
@@ -240,7 +240,7 @@ mod tests {
         );
     }
 
-    /// SUN 第三体加速度量级 ~10⁻⁷ km/s²。
+    /// SUN 第三体加速度量级 ~10^-7 km/s^2。
     #[test]
     fn third_body_sun_finite() {
         let _g = crate::lock_spice_for_test();
@@ -255,7 +255,7 @@ mod tests {
         assert!(norm > 0.0);
     }
 
-    /// 间接项：MOON 在地心原点的 -μ·r/|r|³ 应有限。
+    /// 间接项：MOON 在地心原点的 -mu·r/|r|^3 应有限。
     #[test]
     fn indirect_term_moon_finite() {
         let _g = crate::lock_spice_for_test();
@@ -265,7 +265,7 @@ mod tests {
         let a = indirect_term_acceleration(et, "MOON", "EARTH", mu_moon, 1e-6)
             .expect("moon indirect failed");
         let norm = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
-        // 在地心，月球 -μ/r² ≈ 4902.8 / 3.84e5² ≈ 3.3e-8 km/s²
+        // 在地心，月球 -mu/r^2 approx 4902.8 / 3.84e5^2 approx 3.3e-8 km/s^2
         assert!(norm.is_finite());
         assert!(norm > 0.0);
     }

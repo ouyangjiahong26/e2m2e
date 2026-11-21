@@ -16,7 +16,7 @@ from ..mga import flyby_turn_angle
 
 __all__ = ["FlybyConstraintEval", "flyby_node_constraints"]
 
-#: 方向/转角梯度退化的模长阈值（km/s）：与 Sims-Flanagan 的 û 阈值同值
+#: 方向/转角梯度退化的模长阈值（km/s）：与 Sims-Flanagan 的 u_hat 阈值同值
 #: （1e-12），低于该值的方向向量与转角梯度按退化处理。
 _UHAT_EPS_KM_S = 1e-12
 
@@ -48,21 +48,21 @@ def flyby_node_constraints(
 ) -> FlybyConstraintEval:
     """flyby 节点的等模等式与转角不等式（值 + 相对 ``[v_in; v_out]`` 的梯度）。
 
-    等模 ``(|v_in|² − |v_out|²)/vel_scale²``；转角 ``g = δ_max − δ``，
-    ``δ = acos(clip(v̂_in·v̂_out))``，``δ_max`` 复用
+    等模 ``(|v_in|^2 - |v_out|^2)/vel_scale^2``；转角 ``g = delta_max - delta``，
+    ``delta = acos(clip(v_hat_in·v_hat_out))``，``delta_max`` 复用
     :func:`.mga.flyby_turn_angle` 在 ``v_eff = (|v_in|+|v_out|)/2`` 处闭式。
-    退化守卫：任一模低于 ``_UHAT_EPS_KM_S`` 时 δ 及其梯度取 0；``v_eff``
-    低于阈值时 ``g ≡ 1.0``（常数可行、梯度 0）。``∂δ/∂v_in =
-    −(v̂_out − cosδ·v̂_in)/(n_in·sinδ)``（``sinδ`` 低于阈值取 0）；
-    ``dδ_max/dv_eff = −4√k/((1+k·v²)·√(2+k·v²))``（``k = r_p_min/μ``，
-    ``1−w²`` 的稳定重排，``k → 0`` 时无 catastrophic cancellation），再链
-    ``∂v_eff/∂v_in = ½·v̂_in``。
+    退化守卫：任一模低于 ``_UHAT_EPS_KM_S`` 时 delta 及其梯度取 0；``v_eff``
+    低于阈值时 ``g equiv 1.0``（常数可行、梯度 0）。``partial delta/partial v_in =
+    -(v_hat_out - cosdelta·v_hat_in)/(n_in·sindelta)``（``sindelta`` 低于阈值取 0）；
+    ``ddelta_max/dv_eff = -4 sqrt(k)/((1+k·v^2)·sqrt(2+k·v^2))``（``k = r_p_min/mu``，
+    ``1-w^2`` 的稳定重排，``k → 0`` 时无 catastrophic cancellation），再链
+    ``partial v_eff/partial v_in = ½·v_hat_in``。
 
     Args:
         v_in: 进入渐近线速度 ``(3,)``（km/s）。
         v_out: 离开渐近线速度 ``(3,)``（km/s）。
         r_p_min_km: 最小近心点半径（km），正有限。
-        mu_km3_s2: 飞越天体引力常数（km³/s²），正有限。
+        mu_km3_s2: 飞越天体引力常数（km^3/s^2），正有限。
         vel_scale: 速度归一化尺度（km/s），正有限。
 
     Returns:

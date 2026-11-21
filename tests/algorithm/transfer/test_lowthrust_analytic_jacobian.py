@@ -1,7 +1,7 @@
 """低推力解析雅可比（灵敏度）有限差分对标。
 
 验证 Rust ``propagate_compiled_lowthrust_sensitivity`` 的解析灵敏度 S(7×3)
-正确：对控制参数 (throttle, θ₁, θ₂) 各做有限差分扰动，末端状态变化应与
+正确：对控制参数 (throttle, theta_1, theta_2) 各做有限差分扰动，末端状态变化应与
 解析 S 预测一致（相对误差 < 1e-6）。这是解析雅可比正确性的根本验证。
 """
 
@@ -58,7 +58,7 @@ def _propagate_segment(
 def _propagate_plain(t0, y0, h, tol, tf, observer, forces_py, t_max, isp, throttle, theta1, theta2):
     """单段无灵敏度传播（用于有限差分），返回末端 state7。
 
-    方向从角度还原：plain 传播接受方向向量，需把 (θ₁,θ₂) 转成向量。
+    方向从角度还原：plain 传播接受方向向量，需把 (theta_1,theta_2) 转成向量。
     """
     alpha = np.array(
         [np.cos(theta1) * np.cos(theta2), np.sin(theta1) * np.cos(theta2), np.sin(theta2)]
@@ -114,7 +114,7 @@ def segment_setup():
 
 
 def test_sensitivity_throttle_finite_difference(segment_setup):
-    """∂末端状态/∂throttle 的解析灵敏度 vs 有限差分，相对误差 < 1e-6。"""
+    """partial 末端状态/partial throttle 的解析灵敏度 vs 有限差分，相对误差 < 1e-6。"""
     s = segment_setup
     state7, _, sens = _propagate_segment(**s)
 
@@ -123,14 +123,14 @@ def test_sensitivity_throttle_finite_difference(segment_setup):
     s_minus = {**s, "throttle": s["throttle"] - eps}
     state_plus = _propagate_plain(**s_plus)
     state_minus = _propagate_plain(**s_minus)
-    fd = (state_plus - state_minus) / (2 * eps)  # 有限差分 ∂state/∂throttle
+    fd = (state_plus - state_minus) / (2 * eps)  # 有限差分 partial state/partial throttle
 
-    analytic = sens[:, 0]  # 解析 ∂state/∂throttle（S 的第 0 列）
+    analytic = sens[:, 0]  # 解析 partial state/partial throttle（S 的第 0 列）
     _assert_sensitivity_match("throttle", analytic, fd, range(7))
 
 
 def test_sensitivity_theta1_finite_difference(segment_setup):
-    """∂末端状态/∂θ₁ 的解析灵敏度 vs 有限差分。"""
+    """partial 末端状态/partial theta_1 的解析灵敏度 vs 有限差分。"""
     s = segment_setup
     state7, _, sens = _propagate_segment(**s)
 
@@ -142,14 +142,14 @@ def test_sensitivity_theta1_finite_difference(segment_setup):
     fd = (state_plus - state_minus) / (2 * eps)
 
     analytic = sens[:, 1]  # S 的第 1 列
-    # θ₁ 不影响质量（∂m/∂θ₁=0），只校验前 6 维（位置速度）
-    _assert_sensitivity_match("θ₁", analytic, fd, range(6))
-    # 质量对 θ₁ 灵敏度应近似 0
-    assert abs(analytic[6]) < 1e-9, f"∂m/∂θ₁ 应≈0, got {analytic[6]}"
+    # theta_1 不影响质量（partial m/partial theta_1=0），只校验前 6 维（位置速度）
+    _assert_sensitivity_match("theta_1", analytic, fd, range(6))
+    # 质量对 theta_1 灵敏度应近似 0
+    assert abs(analytic[6]) < 1e-9, f"partial m/partial theta_1 应 approx 0, got {analytic[6]}"
 
 
 def test_sensitivity_theta2_finite_difference(segment_setup):
-    """∂末端状态/∂θ₂ 的解析灵敏度 vs 有限差分。"""
+    """partial 末端状态/partial theta_2 的解析灵敏度 vs 有限差分。"""
     s = segment_setup
     state7, _, sens = _propagate_segment(**s)
 
@@ -161,18 +161,22 @@ def test_sensitivity_theta2_finite_difference(segment_setup):
     fd = (state_plus - state_minus) / (2 * eps)
 
     analytic = sens[:, 2]  # S 的第 2 列
-    _assert_sensitivity_match("θ₂", analytic, fd, range(6))
-    assert abs(analytic[6]) < 1e-9, f"∂m/∂θ₂ 应≈0, got {analytic[6]}"
+    _assert_sensitivity_match("theta_2", analytic, fd, range(6))
+    assert abs(analytic[6]) < 1e-9, f"partial m/partial theta_2 应 approx 0, got {analytic[6]}"
 
 
 def test_sensitivity_zero_throttle_decouples(segment_setup):
-    """throttle=0 时推力项消失，灵敏度应反映纯二体（推力灵敏度列≈0）。"""
+    """throttle=0 时推力项消失，灵敏度应反映纯二体（推力灵敏度列 approx 0）。"""
     s = {**segment_setup, "throttle": 0.0}
     state7, _, sens = _propagate_segment(**s)
-    # ∂state/∂throttle 在零推力下：质量列 ∂ṁ/∂thr=-T/(Isp g0) 仍非零（瞬时），
-    # 但位置/速度对 θ₁/θ₂ 的灵敏度应为 0（推力=0 时方向无影响）
-    assert np.allclose(sens[:6, 1], 0.0, atol=1e-9), "零推力下 ∂state/∂θ₁ 应≈0"
-    assert np.allclose(sens[:6, 2], 0.0, atol=1e-9), "零推力下 ∂state/∂θ₂ 应≈0"
+    # partial state/partial throttle 在零推力下：质量列 partial m_dot/partial thr=-T/(Isp g0)
+    # 仍非零（瞬时），但位置/速度对 theta_1/theta_2 的灵敏度应为 0（推力=0 时方向无影响）
+    assert np.allclose(sens[:6, 1], 0.0, atol=1e-9), (
+        "零推力下 partial state/partial theta_1 应 approx 0"
+    )
+    assert np.allclose(sens[:6, 2], 0.0, atol=1e-9), (
+        "零推力下 partial state/partial theta_2 应 approx 0"
+    )
 
 
 # ---- 全雅可比链式对标（求解器层）----

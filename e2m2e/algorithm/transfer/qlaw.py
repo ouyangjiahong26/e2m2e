@@ -6,14 +6,14 @@
 
 ## 最简版（控 a, e, i）
 
-只控半长轴、偏心率、倾角，规避 ω̇/Ω̇ 的 1/e、1/sin i 奇异。Q 函数：
+只控半长轴、偏心率、倾角，规避 omega_dot/Omega_dot 的 1/e、1/sin i 奇异。Q 函数：
 
 ```
-Q = Σ_{X∈{a,e,i}} (δ(X, X_T) / max_ν(Ẋ))²
+Q = Sigma_{X in {a,e,i}} (delta(X, X_T) / max_nu(X_dot))^2
 ```
 
-控制律（Holt 式 8，最速下降）：``u_RTN = −f·BᵀMᵀ/||MB||``，其中 f=T/m、
-B 是 Gauss 方程 3×3 子阵、M=∂Q/∂[a,e,i]（中心差分）。油门固定满推。
+控制律（Holt 式 8，最速下降）：``u_RTN = -f·B^TM^T/||MB||``，其中 f=T/m、
+B 是 Gauss 方程 3×3 子阵、M=partial Q/partial [a,e,i]（中心差分）。油门固定满推。
 
 ## 架构：Rust 反馈积分 + Python 初猜组装
 
@@ -42,10 +42,10 @@ if TYPE_CHECKING:
 def rv_to_keplerian(
     r: npt.NDArray[np.floating], v: npt.NDArray[np.floating], mu: float
 ) -> tuple[float, float, float, float, float, float]:
-    """笛卡尔状态 → 经典开普勒根数 ``(a, e, i, Ω, ω, ν)``。
+    """笛卡尔状态 → 经典开普勒根数 ``(a, e, i, Omega, omega, nu)``。
 
     标准算法（Bate-Müller-White）。角度单位弧度，a 单位同 r（km）。
-    圆轨道（e≈0）ω/ν 单独无意义，但 ω+ν（近地点幅角+真近点角=纬度幅角）稳定。
+    圆轨道（e approx 0）omega/nu 单独无意义，但 omega+nu（近地点幅角+真近点角=纬度幅角）稳定。
     """
     r_vec = np.asarray(r, dtype=float)
     v_vec = np.asarray(v, dtype=float)
@@ -68,7 +68,7 @@ def rv_to_keplerian(
     e_vec = ((v_norm**2 - mu / r_norm) * r_vec - np.dot(r_vec, v_vec) * v_vec) / mu
     e = float(np.linalg.norm(e_vec))
 
-    # 升交点赤经 Ω（赤道轨道 n_norm≈0 时未定义，给 0）
+    # 升交点赤经 Omega（赤道轨道 n_norm approx 0 时未定义，给 0）
     if n_norm > 1e-12:
         omega_raan = float(np.arccos(np.clip(n_vec[0] / n_norm, -1.0, 1.0)))
         if n_vec[1] < 0:
@@ -76,7 +76,7 @@ def rv_to_keplerian(
     else:
         omega_raan = 0.0
 
-    # 近地点幅角 ω（圆轨道 e≈0 时未定义，给 0）
+    # 近地点幅角 omega（圆轨道 e approx 0 时未定义，给 0）
     if e > 1e-10 and n_norm > 1e-12:
         argp = float(np.arccos(np.clip(np.dot(n_vec, e_vec) / (n_norm * e), -1.0, 1.0)))
         if e_vec[2] < 0:
@@ -88,13 +88,13 @@ def rv_to_keplerian(
     else:
         argp = 0.0
 
-    # 真近点角 ν
+    # 真近点角 nu
     if e > 1e-10:
         nu = float(np.arccos(np.clip(np.dot(e_vec, r_vec) / (e * r_norm), -1.0, 1.0)))
         if np.dot(r_vec, v_vec) < 0:
             nu = 2 * np.pi - nu
     else:
-        # 圆轨道：用纬度幅角 u = ω + ν 的余弦近似 ν
+        # 圆轨道：用纬度幅角 u = omega + nu 的余弦近似 nu
         if n_norm > 1e-12:
             u = float(np.arccos(np.clip(np.dot(n_vec, r_vec) / (n_norm * r_norm), -1.0, 1.0)))
             if r_vec[2] < 0:
@@ -103,15 +103,17 @@ def rv_to_keplerian(
             u = float(np.arccos(np.clip(r_vec[0] / r_norm, -1.0, 1.0)))
             if r_vec[1] < 0:
                 u = 2 * np.pi - u
-        nu = u  # 圆轨道 ω=0，ν≈纬度幅角
+        nu = u  # 圆轨道 omega=0，nu approx 纬度幅角
 
     return a, e, i, omega_raan, argp, nu
 
 
 def _rtn_to_angles(u_rtn: npt.NDArray[np.floating]) -> tuple[float, float]:
-    """RTN 单位向量 → 角度参数化 (θ₁, θ₂)（与 LowThrustShooting._angles_to_direction 对齐）。
+    """RTN 单位向量 → 角度参数化 (theta_1, theta_2)
+    （与 LowThrustShooting._angles_to_direction 对齐）。
 
-    α(θ₁,θ₂) = [cosθ₁cosθ₂, sinθ₁cosθ₂, sinθ₂]。逆：θ₂=asin(α_z)，θ₁=atan2(α_y,α_x)。
+    alpha(theta_1,theta_2) = [costheta_1costheta_2, sintheta_1costheta_2, sintheta_2]。
+    逆：theta_2=asin(alpha_z)，theta_1=atan2(alpha_y,alpha_x)。
     """
     theta2 = float(np.arcsin(np.clip(u_rtn[2], -1.0, 1.0)))
     theta1 = float(np.arctan2(u_rtn[1], u_rtn[0]))
@@ -227,8 +229,8 @@ def qlaw_guess(
     Rust 轨迹重采样为 ``n_segments`` 段常量控制，喂给求解器。
 
     Args:
-        system: 动力学系统（取 origin 与中心体 μ）。
-        forces: 非推力力模型（PointMassGravity 等，用于查 μ）。
+        system: 动力学系统（取 origin 与中心体 mu）。
+        forces: 非推力力模型（PointMassGravity 等，用于查 mu）。
         engine: 推进配置。
         initial_state: 出发状态 [r,v] (6,)。
         initial_mass: 初始质量 kg。
@@ -263,9 +265,9 @@ def qlaw_guess(
 
 
 def _resolve_mu(system: object, forces: Sequence[PhysicalModel]) -> float:
-    """从 PointMassGravity 或系统查中心体 μ；解析失败时抛异常。
+    """从 PointMassGravity 或系统查中心体 mu；解析失败时抛异常。
 
-    μ 是动力学核心参数，查不到即报错，不默认回退。
+    mu 是动力学核心参数，查不到即报错，不默认回退。
     """
     from ..forces import PointMassGravity
 
@@ -276,7 +278,7 @@ def _resolve_mu(system: object, forces: Sequence[PhysicalModel]) -> float:
         origin = getattr(system, "origin", "EARTH")
         return float(system.gravitational_parameter(origin))  # type: ignore[arg-type]
     raise RuntimeError(
-        "Q-law: 无法解析中心体 μ（forces 无 PointMassGravity.mu，"
+        "Q-law: 无法解析中心体 mu（forces 无 PointMassGravity.mu，"
         "system 无 gravitational_parameter）"
     )
 

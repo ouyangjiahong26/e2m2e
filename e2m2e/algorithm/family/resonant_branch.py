@@ -4,7 +4,7 @@
 （#687 的边界）。
 
 共振起链（#820）：在平凡族上定位 p:n 共振成员（非平凡复数乘子对的辐
-角扫过 2π/n，其 n 次幂落回 1），沿共振平面的实向量扰动出种子，交给全
+角扫过 2 pi/n，其 n 次幂落回 1），沿共振平面的实向量扰动出种子，交给全
 周期 PAL 在 n 圈闭合形式下精化并行走。共振成员处平凡族的 n 圈闭合雅
 可比退化，普通牛顿的收敛盆把有限振幅种子吸回平凡叶。起链用共振特征
 向量的实部与虚部（共振平面的两组基）做 deflection，给出分支切向的一
@@ -13,23 +13,23 @@
 
 乘子合并定位（#825）：沿 L2 南 Halo 族逐成员计算单值矩阵，按特征向量
 与流方向、族切向的投影显式判别平凡乘子对，连续跟踪非平凡对的稳定性
-指数 ν，定位 ν 跨越 +2（乘子过 +1）与 −2（乘子过 −1）的族成员，再用
-固定 x0 微分修正二分精化。+1 合并的临界成员只有在 λ = 1 的零空间为二
+指数 nu，定位 nu 跨越 +2（乘子过 +1）与 -2（乘子过 -1）的族成员，再用
+固定 x0 微分修正二分精化。+1 合并的临界成员只有在 lambda = 1 的零空间为二
 维时才构造 ResonancePoint，供 spatial 起链走 butterfly 类非对称分支。
 
 平凡乘子对是这两件事共同的陷阱。单值矩阵恒有等于 1 的平凡乘子对（流
 方向与族切向），其数值分裂随成员闭合容差放大：PAL 原始成员的闭合只
 到 1e-7 量级时，平凡对可分裂成 1e-3 量级的实对或复对，不比真实临界
 乘子小。判别因此不得用“最接近 1 的乘子”，必须按特征向量投影把平凡
-对显式排除，再在非平凡对上跟踪 ν。逐成员谱直接取 PAL 原始成员的行走
+对显式排除，再在非平凡对上跟踪 nu。逐成员谱直接取 PAL 原始成员的行走
 状态，判别靠投影而不靠乘子接近度，平凡分裂的幅度因此不影响结论，只有
 精化端点用固定 x0 紧修正收紧到 1e-13 量级。
 
-ν 跨越 +2 只是必要条件。分岔还要求 λ = 1 的零空间在流方向之外多出一
+nu 跨越 +2 只是必要条件。分岔还要求 lambda = 1 的零空间在流方向之外多出一
 维：非平凡乘子对的两个特征值都归到 1 时，只有它们的特征向量与流方向
-保持独立，``M − I`` 的次小奇异值才归零。L2 南 Halo 族的非平凡对在
+保持独立，``M - I`` 的次小奇异值才归零。L2 南 Halo 族的非平凡对在
 x0 约 1.08287 处越过 +2，但两个特征向量同时收敛到流方向（夹角趋于
-零），``M − I`` 的次小与最大奇异值之比停在 5e-2 量级，零空间始终一维。
+零），``M - I`` 的次小与最大奇异值之比停在 5e-2 量级，零空间始终一维。
 该碰撞是面内 1:1 退化，乘子对随即转入单位圆上的复对（轨道面内转稳），
 不产生分支，也不产生 butterfly 族。
 """
@@ -80,7 +80,7 @@ class ResonancePoint:
     x0: float
     #: 共振乘子对（取辐角正向成员）的辐角（度）。
     phase_deg: float
-    #: n 次幂乘子与 1 的偏差 |λ^n − 1|（平凡对数值分裂不计入）。
+    #: n 次幂乘子与 1 的偏差 |lambda^n - 1|（平凡对数值分裂不计入）。
     multiplier_gap: float
     #: 共振特征向量（6 维，复数；其实部与虚部张成共振平面）。
     eigenvector: np.ndarray
@@ -421,11 +421,11 @@ def generate_resonant_branch_family(
 #: 乘子对的特征向量与流方向（或族切向）的投影超过此值时，视为平凡方向候选。
 TRIVIAL_PROJECTION_TOLERANCE = 0.9
 
-#: 相邻成员之间同一乘子对 ν 的允许跳变量（相对量）。
+#: 相邻成员之间同一乘子对 nu 的允许跳变量（相对量）。
 _PAIR_JUMP_THRESHOLD = 0.3
 
-#: 精化终止条件：|ν 减目标| 不超过此值，或 x0 区间宽度不超过 _MERGER_PARAMETER_TOL。
-#: 临界成员处 λ = 1 是四重近亏损特征值，特征分解的数值分裂把 ν 的地板压在
+#: 精化终止条件：|nu 减目标| 不超过此值，或 x0 区间宽度不超过 _MERGER_PARAMETER_TOL。
+#: 临界成员处 lambda = 1 是四重近亏损特征值，特征分解的数值分裂把 nu 的地板压在
 #: 1e-5 量级，再收紧参数宽度也换不来更小的指示量。未达容差时事件如实标
 #: `refined=False`，乘子偏差按实测报告。
 _MERGER_INDICATOR_TOL = 1e-6
@@ -439,7 +439,7 @@ _REFINE_FRACTIONS = (0.5, 0.25, 0.75)
 _ANTISYMMETRIC_COMPONENTS = (1, 3, 5)
 
 #: +1 合并处分岔方向的零空间判据：单值矩阵减单位矩阵的次小奇异值与最大
-#: 奇异值之比不超过此值，λ = 1 的零空间才是二维。第二维在反对称分量上非零
+#: 奇异值之比不超过此值，lambda = 1 的零空间才是二维。第二维在反对称分量上非零
 #: 时才解析出横截特征向量，才构成分岔。非平凡乘子对的特征向量在碰撞点与
 #: 流方向合并时，第二个特征值不带来新的零向量，比值停在 1e-2 量级以上，
 #: 该合并只能让乘子对转入单位圆复对，不产生分支。
@@ -457,7 +457,7 @@ class MultiplierPair:
 
     #: 配对的两个特征值（单位圆上的共轭对、实倒数对，或离圆时的一对复倒数）。
     eigenvalues: tuple[complex, complex]
-    #: 稳定性指数 ν = λ + 1/λ（取两成员的平均实部）。
+    #: 稳定性指数 nu = lambda + 1/lambda（取两成员的平均实部）。
     nu: float
     #: 两个特征值对应的特征向量（未归一化，复数）。
     eigenvectors: tuple[np.ndarray, np.ndarray]
@@ -471,7 +471,7 @@ class MultiplierPair:
 
 @dataclass(frozen=True)
 class MultiplierMerge:
-    """一次乘子合并事件（非平凡对合到 +1 或 −1）。"""
+    """一次乘子合并事件（非平凡对合到 +1 或 -1）。"""
 
     #: 合并种类：``"+1"`` 或 ``"-1"``。
     kind: MergeKind
@@ -485,19 +485,19 @@ class MultiplierMerge:
     period: float
     #: 靠近目标的那个特征值（复数）。
     multiplier: complex
-    #: 乘子与目标的偏差：``|λ − 1|`` 或 ``|λ + 1|``。
+    #: 乘子与目标的偏差：``|lambda - 1|`` 或 ``|lambda + 1|``。
     multiplier_gap: float
     #: 该乘子对的稳定性指数。
     nu: float
     #: 横截特征向量（6 维，归一化）。+1 合并能解析出对称破缺方向时取该方向，
-    #: 其余情形（含全部 −1 合并）取所选乘子对特征向量的反对称部分。
+    #: 其余情形（含全部 -1 合并）取所选乘子对特征向量的反对称部分。
     eigenvector: np.ndarray
-    #: +1 合并的横截特征向量是否由 λ = 1 的二维零空间解析得到。为 False 时
-    #: +1 合并不产生对称破缺方向；−1 合并恒为 False。
+    #: +1 合并的横截特征向量是否由 lambda = 1 的二维零空间解析得到。为 False 时
+    #: +1 合并不产生对称破缺方向；-1 合并恒为 False。
     transverse_resolved: bool
     #: 仅 +1 合并有意义：单值矩阵减单位矩阵的次小奇异值与最大奇异值之比。
-    #: 超过 ``BRANCH_NULL_GAP_TOLERANCE`` 时 λ = 1 只有一维零空间，合并不构成
-    #: 分岔。−1 合并记 ``math.inf``。
+    #: 超过 ``BRANCH_NULL_GAP_TOLERANCE`` 时 lambda = 1 只有一维零空间，合并不构成
+    #: 分岔。-1 合并记 ``math.inf``。
     null_gap: float
     #: 横截特征向量与流方向的投影。
     flow_projection: float
@@ -517,7 +517,7 @@ class MultiplierTrace:
     parameter: float
     #: 成员的周期（TU）。
     period: float
-    #: 该成员非平凡乘子对的 ν（升序）。
+    #: 该成员非平凡乘子对的 nu（升序）。
     nus: tuple[float, ...]
 
 
@@ -572,7 +572,7 @@ def classify_multiplier_pairs(
     平凡对的判别不看乘子是否最接近 1，而看特征向量方向：特征向量与
     流方向或族切向的投影超过 ``trivial_projection`` 的乘子对才是平凡对
     候选。候选可能不止一对（非平凡对接近 +1 时其特征向量也贴近流方
-    向），此时取 ν 最接近 2 的那对：平凡对的 ν 恒为 2，接近 +1 的临界
+    向），此时取 nu 最接近 2 的那对：平凡对的 nu 恒为 2，接近 +1 的临界
     非平凡对仍在 2 的一侧。
 
     Args:
@@ -640,7 +640,7 @@ def _sign_changed(previous: float, current: float) -> bool:
 
 
 def _merge_pair(pairs: tuple[MultiplierPair, ...], kind: MergeKind) -> MultiplierPair:
-    """取非平凡对中 ν 最接近目标的一对。"""
+    """取非平凡对中 nu 最接近目标的一对。"""
     nontrivial = [pair for pair in pairs if not pair.is_trivial]
     return min(nontrivial, key=lambda pair: abs(pair.nu - _merge_target(kind)))
 
@@ -659,7 +659,7 @@ def _tight_halo(dynamics: CR3BPDynamics, orbit: Orbit, guess: Orbit | None) -> t
     """用固定 x0 微分修正在同一 x0 处把成员收紧到闭合 1e-13 量级。
 
     原始 PAL 成员的闭合只到 1e-7 量级，平凡对的数值分裂可达 1e-3，
-    与真实临界乘子同量级。精化成员必须先收紧，ν 才有意义。修正失败
+    与真实临界乘子同量级。精化成员必须先收紧，nu 才有意义。修正失败
     时退回原成员并返回 ``False``，调用方据此把该端点记为未达精化容差。
     """
     x0 = float(orbit.states[0, 0])
@@ -675,22 +675,22 @@ class _TransverseDirection:
 
     #: 横截特征向量（6 维，归一化）。零空间不足二维时为 None。
     vector: np.ndarray | None
-    #: ``(M − I)`` 的次小奇异值与最大奇异值之比。
+    #: ``(M - I)`` 的次小奇异值与最大奇异值之比。
     null_gap: float
 
 
 def _transverse_direction(matrix: np.ndarray, flow: np.ndarray) -> _TransverseDirection:
-    """求 +1 合并处分岔支的横截特征向量，并给出 λ = 1 零空间的维数证据。
+    """求 +1 合并处分岔支的横截特征向量，并给出 lambda = 1 零空间的维数证据。
 
-    分岔要求 ``M − I`` 在流方向之外还有一个零向量。判据用奇异值：最大的
-    奇异值量级代表 ``M − I`` 的尺度，``null_gap`` 取次小与最大之比，只有
+    分岔要求 ``M - I`` 在流方向之外还有一个零向量。判据用奇异值：最大的
+    奇异值量级代表 ``M - I`` 的尺度，``null_gap`` 取次小与最大之比，只有
     它低于 ``BRANCH_NULL_GAP_TOLERANCE`` 时零空间才是二维。
 
-    非平凡乘子对在 λ = 1 与流方向合并时（面内 1:1 退化），两个特征向量
+    非平凡乘子对在 lambda = 1 与流方向合并时（面内 1:1 退化），两个特征向量
     重合到流方向上，第二个特征值不带来新的零向量，``null_gap`` 停在 1e-2
     量级，该合并不产生分支。此时返回的 ``vector`` 为 None。
 
-    零空间为二维时，``M − I`` 的次小与最小奇异值都近零，两者的右奇异
+    零空间为二维时，``M - I`` 的次小与最小奇异值都近零，两者的右奇异
     向量张成 span{流方向, 横截特征向量}，具体取哪一组正交基由 SVD 决定。
     对这两个基向量分别投影掉流方向、只留反对称分量（y、vx、vz）再投影一次，
     取残差较大者：XZ 对称的平凡族在反对称分量上恒为零，剩下的一维就是分岔支
@@ -794,12 +794,12 @@ def _build_merge(
 
 
 def _tracked_pair(pairs: tuple[MultiplierPair, ...], expected_nu: float) -> MultiplierPair:
-    """按 ν 的连续预测取同一乘子对。
+    """按 nu 的连续预测取同一乘子对。
 
-    临界点附近非平凡对的两个特征值都贴近 1，判别函数按“ν 最接近 2”
+    临界点附近非平凡对的两个特征值都贴近 1，判别函数按“nu 最接近 2”
     挑时平凡对同样是候选，精化会跳到平凡对并给出假的 ``refined``。
     精化沿族跟踪同一对：候选集限定为非平凡对，与区间端点的
-    :func:`_merge_pair` 一致；区间内按两端的 ν 线性预测取最近的一对，
+    :func:`_merge_pair` 一致；区间内按两端的 nu 线性预测取最近的一对，
     也不按乘子是否最接近 1 选取。
     """
     nontrivial = [pair for pair in pairs if not pair.is_trivial]
@@ -816,8 +816,8 @@ def _refine_merge(
 ) -> MultiplierMerge:
     """在 x0 区间内二分精化一次合并事件。
 
-    乘子对按 ν 的连续预测跟踪：区间两端离临界点较远，非平凡对与平凡对
-    可以分辨，候选集限定非平凡对，区间内用两端 ν 的线性预测锁定同一对。
+    乘子对按 nu 的连续预测跟踪：区间两端离临界点较远，非平凡对与平凡对
+    可以分辨，候选集限定非平凡对，区间内用两端 nu 的线性预测锁定同一对。
     """
     low_orbit, low_tightened = _tight_halo(dynamics, low_orbit, None)
     high_orbit, high_tightened = _tight_halo(dynamics, high_orbit, low_orbit)
@@ -887,7 +887,7 @@ class _Crossing:
 def _is_startable(event: MultiplierMerge) -> bool:
     """判断一个 +1 合并能否用于起链。
 
-    起链要求 λ = 1 的零空间是二维（``null_gap`` 低于
+    起链要求 lambda = 1 的零空间是二维（``null_gap`` 低于
     ``BRANCH_NULL_GAP_TOLERANCE``），横截特征向量由该零空间解析得到且与流
     方向、族切向的投影都低于判别阈值，事件达到精化容差，乘子偏差也在
     ``CRITICAL_MULTIPLIER_TOLERANCE`` 以内：下游
@@ -909,12 +909,12 @@ def locate_halo_multiplier_merges(
     max_members: int = _DEFAULT_MAX_MEMBERS,
     step_size: float = _DEFAULT_SCAN_STEP,
 ) -> HaloMergeScan:
-    """沿 L2 南 Halo 族定位乘子过 +1 与 −1 的族成员。
+    """沿 L2 南 Halo 族定位乘子过 +1 与 -1 的族成员。
 
     从 Richardson 小振幅种子（或调用方给定的族成员）沿振幅增长支单次
     PAL 行走，逐成员计算单值矩阵，按特征向量投影判别平凡乘子对，连续
-    跟踪非平凡对的稳定性指数 ν，记录 ν 跨越 +2（乘子过 +1）与 −2
-    （乘子过 −1）的相邻成员区间，再用固定 x0 微分修正二分精化。首个
+    跟踪非平凡对的稳定性指数 nu，记录 nu 跨越 +2（乘子过 +1）与 -2
+    （乘子过 -1）的相邻成员区间，再用固定 x0 微分修正二分精化。首个
     +1 合并构造 ResonancePoint 供 spatial 起链使用。
 
     种子须位于目标合并沿行走方向之前：行走方向固定为振幅增长支
@@ -930,7 +930,7 @@ def locate_halo_multiplier_merges(
         step_size: PAL 伪弧长步长。
 
     Returns:
-        :class:`HaloMergeScan`。定位到可起链的 +1 合并（``M − I`` 的次小与
+        :class:`HaloMergeScan`。定位到可起链的 +1 合并（``M - I`` 的次小与
         最大奇异值之比低于 ``BRANCH_NULL_GAP_TOLERANCE``，横截特征向量与流
         方向、族切向的投影都低于判别阈值，事件达到精化容差，乘子偏差不
         超过 ``CRITICAL_MULTIPLIER_TOLERANCE``）时状态为 CONVERGED。否则
@@ -1075,8 +1075,8 @@ def locate_halo_multiplier_merges(
             f"[{parameter_interval[0]:.6f}, {parameter_interval[1]:.6f}]），定位到 "
             f"{len(plus_events)} 个乘子过 +1 的临界成员，首个可起链的在 x0="
             f"{first.parameter:.9f}（乘子偏差 {first.multiplier_gap:.3e}，"
-            f"ν={first.nu:.9f}，族切向投影 {first.tangent_projection:.3f}）。"
-            f"沿途记录 {len(minus_events)} 个过 −1 的合并"
+            f"nu={first.nu:.9f}，族切向投影 {first.tangent_projection:.3f}）。"
+            f"沿途记录 {len(minus_events)} 个过 -1 的合并"
         )
         status, cause = ConvergenceState.CONVERGED, FailureCause.NONE
     elif plus_events:
@@ -1091,21 +1091,23 @@ def locate_halo_multiplier_merges(
             if first.multiplier_gap > CRITICAL_MULTIPLIER_TOLERANCE:
                 blockers.append("乘子偏差超过门限")
             zero_space_text = (
-                "λ=1 的零空间为二维并解析出横截特征向量，但"
+                "lambda=1 的零空间为二维并解析出横截特征向量，但"
                 + "、".join(blockers)
                 + "，不构成可起链的合并"
             )
         elif first.null_gap > BRANCH_NULL_GAP_TOLERANCE:
             zero_space_text = (
-                "λ=1 只有一维零空间（流方向），非平凡乘子对的特征向量在碰撞点与流方向合并，"
+                "lambda=1 只有一维零空间（流方向），非平凡乘子对的特征向量在碰撞点与流方向合并，"
                 "该合并只让乘子对转入单位圆复对，不构成分岔"
             )
         else:
-            zero_space_text = "λ=1 的零空间为二维，但第二维落在对称子空间，不构成 XZ 对称破缺方向"
+            zero_space_text = (
+                "lambda=1 的零空间为二维，但第二维落在对称子空间，不构成 XZ 对称破缺方向"
+            )
         message = (
             f"沿 L2 南 Halo 族扫描 {walked} 个成员（x0 区间 "
             f"[{parameter_interval[0]:.6f}, {parameter_interval[1]:.6f}]），定位到 "
-            f"{len(plus_events)} 个乘子过 +1 的成员，但没有可起链的成员：要求 M − I 的"
+            f"{len(plus_events)} 个乘子过 +1 的成员，但没有可起链的成员：要求 M - I 的"
             f"次小与最大奇异值之比低于 {BRANCH_NULL_GAP_TOLERANCE:.0e}，横截特征向量"
             f"与流方向、族切向的投影都低于 {TRIVIAL_PROJECTION_TOLERANCE:.2f}，事件达到精化"
             f"容差，乘子偏差不超过 {CRITICAL_MULTIPLIER_TOLERANCE:.0e}。首个事件在 "
@@ -1113,7 +1115,7 @@ def locate_halo_multiplier_merges(
             f"流方向投影 {first.flow_projection:.3f}，族切向投影 "
             f"{first.tangent_projection:.3f}，精化容差{refined_text}，乘子偏差 "
             f"{first.multiplier_gap:.3e}。非平凡乘子对到 ±1 的最小偏差为 {gap_text}。"
-            f"{termination}。沿途记录 {len(minus_events)} 个过 −1 的合并"
+            f"{termination}。沿途记录 {len(minus_events)} 个过 -1 的合并"
         )
         status, cause = ConvergenceState.INFEASIBLE, FailureCause.NO_INTERSECTION
     else:
@@ -1122,7 +1124,7 @@ def locate_halo_multiplier_merges(
             f"[{parameter_interval[0]:.6f}, {parameter_interval[1]:.6f}]，周期区间 "
             f"[{period_interval[0]:.6f}, {period_interval[1]:.6f}] TU），未定位到乘子过 "
             f"+1 的临界成员，非平凡乘子对到 ±1 的最小偏差为 {gap_text}。"
-            f"{termination}。沿途记录 {len(minus_events)} 个过 −1 的合并"
+            f"{termination}。沿途记录 {len(minus_events)} 个过 -1 的合并"
         )
         status, cause = ConvergenceState.INFEASIBLE, FailureCause.NO_INTERSECTION
     return HaloMergeScan(

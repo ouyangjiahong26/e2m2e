@@ -32,7 +32,7 @@ def propagate_half(
 
     conic 档忽略 ``t_start``（二体时间不变）；星历档在绝对历元
     ``[t_start, t_start + half]`` 上数值传播（``half < 0`` 即后向）。
-    返回 ``(x_out, Φ(6,6) 或 None)``。
+    返回 ``(x_out, Phi(6,6) 或 None)``。
     """
     if dyn is None:
         out = propagate_kepler_py(x.tolist(), [half], mu_km3_s2, with_stm=with_stm)
@@ -56,7 +56,7 @@ def tier_rhs(
     mu_km3_s2: float,
     dyn: EphemerisDynamics | None,
 ) -> npt.NDArray[np.floating]:
-    """TOF 灵敏度链 RHS：conic 二体 ``[v; −μr/|r|³]`` / 星历 ``equations_of_motion(t, x)``。"""
+    """TOF 灵敏度链 RHS：conic 二体 ``[v; -mu r/|r|^3]`` / 星历 ``equations_of_motion(t, x)``。"""
     if dyn is None:
         r = x[:3]
         return np.concatenate([x[3:], -mu_km3_s2 * r / float(np.linalg.norm(r)) ** 3])
@@ -73,7 +73,7 @@ class LegKernel:
     测试可用解析 stub 替换；conic 档 ``dyn=None`` 走闭式 Kepler。
 
     Attributes:
-        mu_km3_s2: 中心天体引力常数（km³/s²），必须为正。
+        mu_km3_s2: 中心天体引力常数（km^3/s^2），必须为正。
         dyn: 星历 N 体动力学；``None`` 为 conic 档（二体封闭解）。
     """
 

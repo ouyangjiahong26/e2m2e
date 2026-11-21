@@ -5,7 +5,7 @@
     偏移  长度     类型      含义
     0     4        u32       magic = 0x324D3245（ASCII "E2M2" 小端；字节 45 32 4D 32）
     4     1        u8        dtype：0 = float32，1 = float64
-    5     1        u8        ndim：维度数，≥ 1
+    5     1        u8        ndim：维度数， >= 1
     6     4·ndim   u32[]     shape：各维元素数（不是字节数）
     6+4·ndim  —   —         原始数组字节：C 连续、小端，长度 = prod(shape) × 元素宽度
 
@@ -50,7 +50,7 @@ def encode_frame(array: np.ndarray, dtype: str) -> bytes:
         raise FrameError(f"未知 dtype {dtype!r}（支持：f32/f64）")
     arr = np.asarray(array)
     if arr.ndim < 1:
-        raise FrameError("ndim 必须 ≥ 1（标量不能单独成帧）")
+        raise FrameError("ndim 必须 >= 1（标量不能单独成帧）")
     arr = np.ascontiguousarray(arr, dtype=_NUMPY_DTYPES[dtype])
     header = _HEADER.pack(MAGIC, _DTYPE_CODES[dtype], arr.ndim)
     shape = b"".join(_U32.pack(dim) for dim in arr.shape)
@@ -74,7 +74,7 @@ def decode_frame(buf: bytes | memoryview) -> tuple[np.ndarray, str, int]:
     if dtype is None:
         raise FrameError(f"未知 dtype 码 {dtype_code}（支持：0=f32, 1=f64）")
     if ndim < 1:
-        raise FrameError(f"ndim 必须 ≥ 1，帧内为 {ndim}")
+        raise FrameError(f"ndim 必须 >= 1，帧内为 {ndim}")
     offset = _HEADER.size
     shape_end = offset + 4 * ndim
     if len(view) < shape_end:
@@ -103,7 +103,7 @@ def read_raw_frame(stream) -> bytes:
     if magic != MAGIC:
         raise FrameError(f"帧 magic 不符：0x{magic:08X}（期望 0x{MAGIC:08X}）")
     if ndim < 1:
-        raise FrameError(f"ndim 必须 ≥ 1，帧内为 {ndim}")
+        raise FrameError(f"ndim 必须 >= 1，帧内为 {ndim}")
     shape_bytes = stream.read(4 * ndim)
     if len(shape_bytes) < 4 * ndim:
         raise FrameError("shape 段不完整")

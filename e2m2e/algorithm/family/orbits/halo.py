@@ -27,7 +27,7 @@ from .walk import (
     earth_moon_system,
 )
 
-#: L1 Halo 族折叠点实测无量纲 |z0|（PAL 越折测试，×特征长度 ≈32674 km）；
+#: L1 Halo 族折叠点实测无量纲 |z0|（PAL 越折测试，×特征长度 approx 32674 km）；
 #: 固定 z0 延拓安全上界 ``_HALO_FIXED_Z0_LIMIT[1]``（0.07）是其前的保守
 #: 截断，二者不是一回事（#773）
 _L1_FOLD_Z0 = 0.085
@@ -74,7 +74,7 @@ def _correct_halo_x0(
     """固定 x 穿越点 ``x0`` 修正 Halo 族轨道（折叠点附近的族参数）。
 
     固定 ``z0`` 的修正在 Halo 族折叠点前失效（实测折叠点 L1 约
-    ``|z0|≈0.085``、L2 约 ``|z0|≈0.20``；固定 z0 行走的安全上界
+    ``|z0| approx 0.085``、L2 约 ``|z0| approx 0.20``；固定 z0 行走的安全上界
     ``_HALO_FIXED_Z0_LIMIT`` 取其前的保守截断值）；折叠前后 ``x0``
     单调，改用它作族参数可一路走到 NRHO。
     """
@@ -139,15 +139,15 @@ def design_halo(
         )
 
     if collinear_point == 1:
-        # L1 族越过折叠点（|z0|≈_L1_FOLD_Z0）后 z0 回落、族转入近月 NRHO 段
+        # L1 族越过折叠点（|z0| approx_L1_FOLD_Z0）后 z0 回落、族转入近月 NRHO 段
         # 继续延伸：目标振幅的成员存在，只是固定 z0 / 固定 x0 延拓都到不了
         # （固定 x0 在 L1 会误入平面/垂直 Lyapunov 族）；明确报错并指向
         # NRHO 设计路径，而不是返回错误的族
         raise CR3BPOrbitError(
             f"L1 Halo 固定 z0 延拓的安全上界约 {_HALO_FIXED_Z0_LIMIT[1] * du:.0f} km"
-            f"（无量纲 |z0|≤{_HALO_FIXED_Z0_LIMIT[1]}，折叠点前的保守截断），"
+            f"（无量纲 |z0| <= {_HALO_FIXED_Z0_LIMIT[1]}，折叠点前的保守截断），"
             f"目标 {amplitude_km:.0f} km 超出本路径能力；族折叠点约 "
-            f"{_L1_FOLD_Z0 * du:.0f} km（|z0|≈{_L1_FOLD_Z0}），越过折叠点后族转入"
+            f"{_L1_FOLD_Z0 * du:.0f} km（|z0| approx {_L1_FOLD_Z0}），越过折叠点后族转入"
             f"近月 NRHO 段继续延伸，更大面外振幅的成员可经 design_nrho / "
             f"design_nrho_family 获得"
         )

@@ -40,7 +40,7 @@ fn checked_n_points(states: &[f64]) -> usize {
 ///
 /// 写入 `d_out[start..end]` 与 `idx_out[start..end]`。argmin 取首个（严格 `<`）。
 /// 与 numpy `np.argmin(distances, axis=1)` 逐位一致：距离平方和按
-/// `(dx²+dy²)+dz²` 顺序累加后开方，与 `np.sum(diff**2, axis=2)` 同序。
+/// `(dx^2+dy^2)+dz^2` 顺序累加后开方，与 `np.sum(diff**2, axis=2)` 同序。
 fn nearest_range(
     traj_states: &[f64],
     orbit_states: &[f64],
@@ -180,7 +180,7 @@ pub fn detect_intersection(
 ///
 /// 移植自 `detect_local_minimum`（`search_geometry.py:68-83`）。先取
 /// [`compute_distance_series`] 的 `d_per_step`（等价 numpy 的
-/// `np.min(distances, axis=1)`），再扫 `i ∈ [1, n-1)`，满足
+/// `np.min(distances, axis=1)`），再扫 `i in [1, n-1)`，满足
 /// `d[i-1] > d[i] < d[i+1]`（两侧严格大于）即为局部极小。所有局部极小中取
 /// 值最小者（严格 `<` 取首个并列），返回 `(found, dist, idx)`；无极小返回
 /// `(false, +inf, -1)`。

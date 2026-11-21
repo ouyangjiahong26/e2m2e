@@ -47,7 +47,7 @@ class System(abc.ABC):
                 星历系统接受 SPICE 天体名称（如 "EARTH"、"MOON"）。
 
         Returns:
-            引力参数。CR3BP 系统返回无量纲值，星历系统返回 km³/s²。
+            引力参数。CR3BP 系统返回无量纲值，星历系统返回 km^3/s^2。
         """
         raise NotImplementedError
 

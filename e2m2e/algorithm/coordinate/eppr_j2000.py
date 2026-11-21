@@ -4,9 +4,9 @@ EPPR 坐标系 = (EPPRAxes, CelestialBodyOrigin("EARTH"))
 J2000 坐标系 = (ICRSAxes, CelestialBodyOrigin("EARTH"))
 
 两系共享同一原点实例，``CoordinateSystem.transform_state`` 的原点项代数对消，
-只剩轴向旋转（含旋转角速度项）；EPPR 独有脉动项（长度尺度 d(t) 与 ḋ/d）在本类
-显式处理。EPPR 位置为**质心原点**无量纲量（地球在 (−μ,0,0)、月球在 (1−μ,0,0)），
-故转换时经偏移 ``[μ,0,0]`` 在地心↔质心间平移；速度的无量纲化因子为 t_c/d(t)。
+只剩轴向旋转（含旋转角速度项）；EPPR 独有脉动项（长度尺度 d(t) 与 d_dot/d）在本类
+显式处理。EPPR 位置为**质心原点**无量纲量（地球在 (-mu,0,0)、月球在 (1-mu,0,0)），
+故转换时经偏移 ``[mu,0,0]`` 在地心↔质心间平移；速度的无量纲化因子为 t_c/d(t)。
 
 无量纲时间与 CR3BP 约定一致：``t_c`` 取 ``cr3bp_system.characteristic_time``，缺省
 回退 ``Datum.DE421.char_time_s``。
@@ -39,7 +39,7 @@ class EPPRJ2000System:
         """初始化转换器。
 
         Args:
-            cr3bp_system: 提供 μ 与特征时间／长度的 CR3BP 系统。
+            cr3bp_system: 提供 mu 与特征时间／长度的 CR3BP 系统。
             spice: ``SPICEManager``；``frame_model`` 未显式给出时必填（否则
                 ``TypeError``），用于推导帧量并为地心原点查询地球状态。
             frame_model: 显式帧量模型（测试注入合成星历用）；给出时 ``spice``
@@ -75,7 +75,7 @@ class EPPRJ2000System:
 
         Args:
             state_j2000: 地心 J2000 状态 [km, km/s]。
-            t_nd: 相对 ``et0`` 的无量纲时间（τ）。
+            t_nd: 相对 ``et0`` 的无量纲时间（tau）。
             et0: 参考历元 SPICE ET 秒。
         """
         state_j2000 = np.asarray(state_j2000, dtype=float)
@@ -83,7 +83,8 @@ class EPPRJ2000System:
         et = et0 + t_nd * t_c
         frame_state = self.frame_model.frame_state(et)
 
-        # 地心系旋转结果：s[:3] = Rᵀ·x = d·x̃；s[3:] = ḋ·x̃ + d·ẋ̃（旋转项代数对消）。
+        # 地心系旋转结果：s[:3] = R^T·x = d·x_tilde；
+        # s[3:] = d_dot·x_tilde + d·x_dot_tilde（旋转项代数对消）。
         s = self.j2000_cs.transform_state(state_j2000, self.j2000_cs, self.eppr_cs, et)
         x_tilde = s[:3] / frame_state.distance
         r_eppr = x_tilde - self._bary_to_earth_offset()
@@ -100,7 +101,7 @@ class EPPRJ2000System:
         frame_state = self.frame_model.frame_state(et)
 
         x_tilde = state_eppr[:3] + self._bary_to_earth_offset()
-        # 轴向位置 d·x̃ 与其时间导数 ḋ·x̃ + d·ẋ̃（ẋ̃ = ξ'/t_c）。
+        # 轴向位置 d·x_tilde 与其时间导数 d_dot·x_tilde + d·x_dot_tilde（x_dot_tilde = xi'/t_c）。
         state_in = np.concatenate(
             [
                 frame_state.distance * x_tilde,

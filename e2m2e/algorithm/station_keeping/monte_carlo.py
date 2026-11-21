@@ -8,11 +8,11 @@
 - **测量轨道**：每个控制时刻相对真实轨道加测定轨扰动（式 5.39），以
   “理论”力模型外推，控制量基于它计算
 
-控制量施加于真实轨道；执行误差按式 5.40 分段（< Δv_min 不开机、小量
-绝对误差、大量相对误差、> Δv_max 判失败）；真实轨道与控制轨道的力模型
+控制量施加于真实轨道；执行误差按式 5.40 分段（< Delta v_min 不开机、小量
+绝对误差、大量相对误差、> Delta v_max 判失败）；真实轨道与控制轨道的力模型
 差异为表 5-3 双配置，其中光压误差每控制弧段重新抽样、弧段内固定（表
 5-3 脚注）。蒙特卡洛对每个样本独立抽样运行（§1.7，DFH 惯例 100 次），
-统计总 Δv、最大 Δv 与失败次数。
+统计总 Delta v、最大 Delta v 与失败次数。
 
 传播全部走 Rust 编译力模型（``propagate_compiled*``），控制律的 STM 由
 42 维增广传播给出。蒙特卡洛的样本并行在 Python 进程池（CSPICE 全局状态非线程安全，rayon
@@ -265,16 +265,16 @@ class SampleResult:
     """单样本蒙特卡洛结果。
 
     Attributes:
-        total_delta_v_mps: 总 Δv（m/s），角动量管理模式含轨道+姿态联合 Δv
-        max_delta_v_mps: 最大单次 Δv（m/s）
-        failed: 是否控制失败（单次 > Δv_max 或累计 > 总上限）
+        total_delta_v_mps: 总 Delta v（m/s），角动量管理模式含轨道+姿态联合 Delta v
+        max_delta_v_mps: 最大单次 Delta v（m/s）
+        failed: 是否控制失败（单次 > Delta v_max 或累计 > 总上限）
         maneuver_times: 控制时刻（et 秒），形状 ``(n,)``
-        maneuver_dv_mps: 各控制时刻施加的 Δv（m/s），形状 ``(n,)``
+        maneuver_dv_mps: 各控制时刻施加的 Delta v（m/s），形状 ``(n,)``
         controlled_times: 受控星历时间（et 秒），形状 ``(m,)``
         controlled_states: 受控真实轨道状态（GCRS，km, km/s），形状 ``(m, 6)``
-        attitude_delta_v_mps: 姿态总 Δv（m/s），仅角动量管理模式非零
-        attitude_delta_v_independent_mps: 姿态不影响轨道时的 Δv（m/s），即
-            纯角动量卸载（不含轨道控制贡献）的 Δv 累计量
+        attitude_delta_v_mps: 姿态总 Delta v（m/s），仅角动量管理模式非零
+        attitude_delta_v_independent_mps: 姿态不影响轨道时的 Delta v（m/s），即
+            纯角动量卸载（不含轨道控制贡献）的 Delta v 累计量
     """
 
     total_delta_v_mps: float
@@ -293,14 +293,14 @@ class MonteCarloResult:
     """蒙特卡洛批量结果（对应 DFH SK_STATISTIC/MANEUVERS/受控星历）。
 
     Attributes:
-        total_delta_v: 每样本总 Δv（m/s），形状 ``(n_samples,)``
-        max_delta_v: 每样本最大 Δv（m/s），形状 ``(n_samples,)``
+        total_delta_v: 每样本总 Delta v（m/s），形状 ``(n_samples,)``
+        max_delta_v: 每样本最大 Delta v（m/s），形状 ``(n_samples,)``
         failed_mask: 每样本失败标记，形状 ``(n_samples,)``
         num_failed: 失败样本数
         maneuvers: 第一个样本的机动序列（et 秒, m/s）
         controlled_ephemeris: 第一个样本的受控星历（可为 None）
-        attitude_delta_v: 每样本姿态总 Δv（m/s），形状 ``(n_samples,)`` （角动量管理）
-        attitude_delta_v_independent: 每样本姿态独立 Δv（m/s），形状 ``(n_samples,)``
+        attitude_delta_v: 每样本姿态总 Delta v（m/s），形状 ``(n_samples,)`` （角动量管理）
+        attitude_delta_v_independent: 每样本姿态独立 Delta v（m/s），形状 ``(n_samples,)``
     """
 
     total_delta_v: npt.NDArray[np.floating]
@@ -317,8 +317,8 @@ class MonteCarloResult:
     def sk_statistic(self) -> SKStatistic:
         """组装 SK_STATISTIC 表（3 列或 5 列版）。
 
-        无角动量管理时 3 列（仿真序号/总 Δv/最大 Δv，序号在写出时追加）；
-        含角动量管理时 5 列（追加姿态总 Δv、姿态独立 Δv）。
+        无角动量管理时 3 列（仿真序号/总 Delta v/最大 Delta v，序号在写出时追加）；
+        含角动量管理时 5 列（追加姿态总 Delta v、姿态独立 Delta v）。
 
         对齐外部工具口径：失败样本不写统计行。
         """
@@ -356,7 +356,7 @@ class SingleSampleSimulation:
         nav_error: 测定轨误差模型
         thrust_error: 分段控制误差模型
         srp_error: 光压弧段误差模型
-        thrust_total_mps: 累计 Δv 上限（超过判失败）
+        thrust_total_mps: 累计 Delta v 上限（超过判失败）
         factory: 传播器工厂（控制/真实力模型由 ``force_config_ctrl/true`` 构造）
         force_config_ctrl: 控制（理论）力模型配置
         force_config_true: 真实（实际）力模型配置
@@ -407,7 +407,7 @@ class SingleSampleSimulation:
 
         prop_ctrl = self.factory.make(self.force_config_ctrl)
 
-        # DFH 惯例（MANEUVERS 结构，golden 实测）：t0 为参考行（Δv=0），
+        # DFH 惯例（MANEUVERS 结构，golden 实测）：t0 为参考行（Delta v=0），
         # 控制动作发生在 t0 + k·间隔（k = 1..NumControls-2，共
         # NumControls-2 次）；总时长 (NumControls-1)·间隔，最后一个控制
         # 时刻（跨度终点）不施加控制。
@@ -490,7 +490,7 @@ class SingleSampleSimulation:
                 if dv_c is not None:
                     V = _solve_joint(layout.E, layout.E_r, dv_c * 1000.0, delta_m_cum, mass)
                     dv_orbital = layout.E @ V
-                    # 姿态独立 Δv：纯卸载需要的 Δv（与联合控制对比用）
+                    # 姿态独立 Delta v：纯卸载需要的 Delta v（与联合控制对比用）
                     dv_att_ind = _solve_unload(layout.E_r, delta_m_cum, mass)
                     attitude_independent_dv += float(np.linalg.norm(layout.E @ dv_att_ind))
                     dv_r_orbital, failed_k = self.thrust_error.apply(dv_orbital, self.sampler)
@@ -569,7 +569,7 @@ class SingleSampleSimulation:
                             x_true = x_true.copy()
                             x_true[3:] += att_applied / 1000.0
 
-            # 累计轨道控制 Δv
+            # 累计轨道控制 Delta v
             mag = 0.0 if dv_r_orbital is None else float(np.linalg.norm(dv_r_orbital))
             if is_orbital:
                 maneuver_times.append(t_k)

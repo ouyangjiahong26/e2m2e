@@ -57,7 +57,7 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-/// 笛卡尔状态转换为经典开普勒根数 `(a, e, i, Ω, ω, ν)`。
+/// 笛卡尔状态转换为经典开普勒根数 `(a, e, i, Omega, omega, nu)`。
 pub fn rv_to_keplerian(r: [f64; 3], v: [f64; 3], mu: f64) -> [f64; 6] {
     let r_norm = norm(r);
     let v_norm = norm(v);

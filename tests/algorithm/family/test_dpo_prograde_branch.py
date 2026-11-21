@@ -1,7 +1,7 @@
 """DPO 顺行分支校验（issue #587）。
 
 DPO 定义为绕月顺行轨道：近侧 x 轴穿越点 vy0 < 0，月心角动量
-h_z = (x0 − x_moon)·vy0 > 0。固定 x0 的对称修正对同一 x0 存在顺行与
+h_z = (x0 - x_moon)·vy0 > 0。固定 x0 的对称修正对同一 x0 存在顺行与
 逆行两支解，收敛到哪支取决于初猜；packaged baseline dpo 曾因此混入
 逆行成员（ADR 0042 Reproduction notes）。本文件钉住：DPO 修正拒绝
 逆行支收敛解，``design_direct_prograde_orbit`` 返回的成员全部顺行。

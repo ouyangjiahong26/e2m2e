@@ -2,9 +2,9 @@
 
 验收口径（issue #580）：
 - 命名场景统一初值切片（line 1413）：历元、固定角、反 aligned、M=0；
-- 黄金对照：secular_cislunar 区低倾切片近全 Ȳ ≈ 2（line 1419）；共振竖线位置 =
+- 黄金对照：secular_cislunar 区低倾切片近全 Y_bar approx 2（line 1419）；共振竖线位置 =
   #578 名义中心（Table 4 区带与 Table 1 梯的一致性）；circumlunar_gateway 区开放
-  gateway 拓扑（共面 T☾ = 3 低于第一颈口阈值 C1，精确求根口径）；
+  gateway 拓扑（共面 T_moon = 3 低于第一颈口阈值 C1，精确求根口径）；
 - 网格规模抽查取小网格，全量制图归 `scripts/`（ADR 0037 端到端边界）。
 """
 
@@ -36,7 +36,7 @@ pytestmark = pytest.mark.theory
 
 class TestScenario:
     def test_eclipse_epoch_slice_follows_line_1413(self):
-        """统一初值切片：历元日全食、(Ω,ω,M) 固定角、M=0、i = 月轨面。"""
+        """统一初值切片：历元日全食、(Omega,omega,M) 固定角、M=0、i = 月轨面。"""
         scen = default_scenario()
         assert scen.epoch_utc == "2027-08-02T10:06:37"
         assert scen.raan_deg == pytest.approx(311.07)
@@ -45,7 +45,7 @@ class TestScenario:
         assert scen.inclination_is_moon_plane is True
 
     def test_anti_aligned_apsidal_convention(self):
-        """反 aligned 拱线：ω = ω☾ + 180°（卫星 355.84° ⇒ 月 175.84°）。"""
+        """反 aligned 拱线：omega = omega_moon + 180°（卫星 355.84° ⇒ 月 175.84°）。"""
         scen = default_scenario()
         moon_omega = math.degrees(scen.moon_elements[4])
         assert scen.argp_deg == pytest.approx((moon_omega + 180.0) % 360.0, abs=1e-9)
@@ -120,12 +120,12 @@ class TestZoneGrid:
         cr_lo, cr_hi = bands.lower[1], bands.upper[1]
         assert all(cr_lo - 0.01 <= a <= cr_hi for a in interior)
         one_to_one = resonance_centers("interior_lunar").centers[-1]
-        assert one_to_one.label == "5:4☾"  # 梯尾；1:1 由 circumlunar_gateway 带括住
+        assert one_to_one.label == "5:4_moon"  # 梯尾；1:1 由 circumlunar_gateway 带括住
         cg_lo, cg_hi = bands.lower[2], bands.upper[2]
         assert cg_lo < 1.0 < cg_hi
 
     def test_gateway_topology_tisserand_below_first_neck(self):
-        """circumlunar_gateway 开放 gateway：共面 T☾(a=a☾, e=0) = 3 < C1（精确求根）。"""
+        """circumlunar_gateway 开放 gateway：共面 T_moon(a=a_moon, e=0) = 3 < C1（精确求根）。"""
         system = primer_cr3bp_system()
         system.compute_libration_points()
         c1 = jacobi_critical_values(system)["C1"]
@@ -136,28 +136,28 @@ class TestZoneGrid:
 
 class TestDynamicalMap:
     def test_secular_cislunar_low_inclination_slice_is_regular(self):
-        """论文 line 1419 黄金对照：secular_cislunar 区低倾切片近全 Ȳ ≈ 2。
+        """论文 line 1419 黄金对照：secular_cislunar 区低倾切片近全 Y_bar approx 2。
 
-        高偏心率缘（e ≳ 0.9）受月球摄动牵引，Ȳ 需生产窗（19 yr）才
+        高偏心率缘（e gtrsim 0.9）受月球摄动牵引，Y_bar 需生产窗（19 yr）才
         收敛，不在本断言范围（论文口径 "over much of the sampled
-        eccentricity range"）；CI 抽查看 e ≤ 0.6 带。
+        eccentricity range"）；CI 抽查看 e <= 0.6 带。
         """
         result = dynamical_map("secular_cislunar", n_a=4, n_e=3, e_max=0.6, span_years=1.5)
         finite = result.ybar_field[np.isfinite(result.ybar_field)]
         assert finite.size >= 8
-        # 0.25 带含 5:1 共振缘格（a = 0.35 a☾ 名义中心上的细丝扰动，
+        # 0.25 带含 5:1 共振缘格（a = 0.35 a_moon 名义中心上的细丝扰动，
         # 论文 secular_cislunar 段：filaments "begin to disturb the background"）。
         assert np.all(np.abs(finite - 2.0) < 0.25), result.ybar_field
         # 低偏心率格全部 stable_quasiperiodic（id 0）。
         assert np.all(result.fate_ids[:, 0] == 0)
 
     def test_reentry_band_shortcircuits_without_propagation(self):
-        """近点入地的格直接判再入（初值即终端短路），ȳ 为 NaN。"""
+        """近点入地的格直接判再入（初值即终端短路），y_bar 为 NaN。"""
         result = dynamical_map("secular_cislunar", n_a=3, n_e=4, e_max=0.95, span_years=0.5)
         reentry_id = FATE_CLASSES.index("earth_reentry")
         last_col = result.fate_ids[:, -1]
         assert reentry_id in last_col
-        # secular_cislunar 下缘 a = 0.13 a☾、e = 0.95 → rp ≈ 2.5e3 km < R⊕：必短路。
+        # secular_cislunar 下缘 a = 0.13 a_moon、e = 0.95 → rp approx 2.5e3 km < R_earth：必短路。
         assert last_col[0] == reentry_id
         assert np.isnan(result.ybar_field[0, -1])
 

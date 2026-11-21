@@ -29,13 +29,13 @@ const MIN_STEP: f64 = 1e-12;
 /// CR3BP 6 维运动方程右端项 `[vx, vy, vz, ax, ay, az]`。
 ///
 /// 移植自 `CR3BPDynamics.equations_of_motion`（`dynamics.py:414-430`）。
-/// 旋转坐标系（主天体角速度 ω=1），两个主天体固定在 x 轴：
-/// 较大天体（质量 1-μ）位于 x=-μ，较小天体（质量 μ）位于 x=1-μ。
+/// 旋转坐标系（主天体角速度 omega=1），两个主天体固定在 x 轴：
+/// 较大天体（质量 1-mu）位于 x=-mu，较小天体（质量 mu）位于 x=1-mu。
 /// 加速度各项：`x`/`y` 离心 + 引力 + `2vy`/`-2vx` 科氏；`z` 仅引力。
 pub fn cr3bp_eom(mu: f64, state: &[f64; 6]) -> [f64; 6] {
     let (x, y, z, vx, vy, vz) = (state[0], state[1], state[2], state[3], state[4], state[5]);
 
-    // r1：到较大天体（x=-μ）的距离；r2：到较小天体（x=1-μ）的距离
+    // r1：到较大天体（x=-mu）的距离；r2：到较小天体（x=1-mu）的距离
     let r1 = ((x + mu).powi(2) + y * y + z * z).sqrt().max(MIN_DISTANCE);
     let r2 = ((x - 1.0 + mu).powi(2) + y * y + z * z)
         .sqrt()
@@ -51,16 +51,16 @@ pub fn cr3bp_eom(mu: f64, state: &[f64; 6]) -> [f64; 6] {
     [vx, vy, vz, ax, ay, az]
 }
 
-/// CR3BP 状态方程的 6×6 雅可比矩阵 A，满足 `dΦ/dt = A·Φ`。
+/// CR3BP 状态方程的 6×6 雅可比矩阵 A，满足 `dPhi/dt = A·Phi`。
 ///
 /// 移植自 `CR3BPDynamics.compute_jacobian_A`（`dynamics.py:432-459`）与
 /// `pseudo_potential_hessian`（`potential.py:14-58`）。
 ///
 /// ```text
-/// A = [ 0₃₃   I₃₃ ]
-///     [ H     Ω   ]
+/// A = [ 0_3_3   I_3_3 ]
+///     [ H     Omega   ]
 /// ```
-/// H 为伪势 Hessian（对称），Ω 为科氏块：`A[3][4]=2`、`A[4][3]=-2`，
+/// H 为伪势 Hessian（对称），Omega 为科氏块：`A[3][4]=2`、`A[4][3]=-2`，
 /// z 行（第 5 行）无科氏项。
 pub fn cr3bp_jacobian_6x6(mu: f64, state: &[f64; 6]) -> [[f64; 6]; 6] {
     let (x, y, z) = (state[0], state[1], state[2]);
@@ -91,7 +91,7 @@ pub fn cr3bp_jacobian_6x6(mu: f64, state: &[f64; 6]) -> [[f64; 6]; 6] {
     let u_yz = 3.0 * xm * y * z * inv_r1_5 + 3.0 * mu * y * z * inv_r2_5;
 
     let mut a = [[0.0_f64; 6]; 6];
-    // 上半：∂(v)/∂(r,v) = [0, I]
+    // 上半：partial (v)/partial (r,v) = [0, I]
     a[0][3] = 1.0;
     a[1][4] = 1.0;
     a[2][5] = 1.0;
@@ -111,13 +111,13 @@ pub fn cr3bp_jacobian_6x6(mu: f64, state: &[f64; 6]) -> [[f64; 6]; 6] {
     a
 }
 
-/// STM 变分方程导数：`dΦ/dt = A·Φ`（完整 6×6 矩阵乘，含科氏块）。
+/// STM 变分方程导数：`dPhi/dt = A·Phi`（完整 6×6 矩阵乘，含科氏块）。
 ///
-/// `stm` 为 6×6 行优先展平（36 维）。返回 `dΦ/dt` 展平。不复用
+/// `stm` 为 6×6 行优先展平（36 维）。返回 `dPhi/dt` 展平。不复用
 /// `nbody_stm::stm_derivative`，因为它硬编码无科氏块，对 CR3BP 会出错。
 ///
 /// 公开给 `e2m2e-integrators` 的事件路径内核分派复用（issue #594）：
-/// `cr3bp-with-stm` / `bcr4bp-with-stm` 内核的 A·Φ 与本实现是同一段代码，
+/// `cr3bp-with-stm` / `bcr4bp-with-stm` 内核的 A·Phi 与本实现是同一段代码，
 /// 不引入第二份矩阵乘。
 pub fn stm_derivative(a: &[[f64; 6]; 6], stm: &[f64; 36]) -> [f64; 36] {
     let mut dstm = [0.0_f64; 36];
@@ -133,7 +133,7 @@ pub fn stm_derivative(a: &[[f64; 6]; 6], stm: &[f64; 36]) -> [f64; 36] {
     dstm
 }
 
-/// 42 维增广状态右端项 `[v(3), a(3), dΦ/dt(36)]`。
+/// 42 维增广状态右端项 `[v(3), a(3), dPhi/dt(36)]`。
 fn augmented_eom(mu: f64, augmented: &[f64]) -> Vec<f64> {
     let mut state6 = [0.0_f64; 6];
     state6.copy_from_slice(&augmented[..6]);
@@ -472,7 +472,7 @@ mod tests {
         let state = [0.5, 0.5, 0.1, 0.1, -0.2, 0.05];
         let a = cr3bp_jacobian_6x6(MU_EARTH_MOON, &state);
 
-        // ∂a/∂r 块（A[3:6][0:3]）用中心差分验证
+        // partial a/partial r 块（A[3:6][0:3]）用中心差分验证
         let h = 1e-7;
         for col in 0..3 {
             let mut sp = state;
@@ -494,7 +494,7 @@ mod tests {
             }
         }
 
-        // 科氏块：A[3][4]=2（∂ax/∂vy）、A[4][3]=-2（∂ay/∂vx）
+        // 科氏块：A[3][4]=2（partial ax/partial vy）、A[4][3]=-2（partial ay/partial vx）
         assert!((a[3][4] - 2.0).abs() < 1e-15);
         assert!((a[4][3] - (-2.0)).abs() < 1e-15);
         // 上半单位阵
@@ -506,7 +506,7 @@ mod tests {
         assert!(a[5][4].abs() < 1e-15);
     }
 
-    /// STM 导数 dΦ/dt = A·Φ 对单位 Φ 等于 A。
+    /// STM 导数 dPhi/dt = A·Phi 对单位 Phi 等于 A。
     #[test]
     fn stm_derivative_identity() {
         let state = [0.5, 0.5, 0.1, 0.1, -0.2, 0.05];
@@ -522,7 +522,7 @@ mod tests {
             for j in 0..6 {
                 assert!(
                     (dstm[i * 6 + j] - a[i][j]).abs() < 1e-14,
-                    "dΦ/dt[{}][{}] = {} vs A = {}",
+                    "dPhi/dt[{}][{}] = {} vs A = {}",
                     i,
                     j,
                     dstm[i * 6 + j],
@@ -535,7 +535,7 @@ mod tests {
     /// 端到端：传播一个短弧，STM 与有限差分一致。
     #[test]
     fn propagate_stm_vs_finite_difference() {
-        // 3D 初值（z/vz 非零）：避免平面轨道下 ∂x/∂z 等交叉项解析为 0、
+        // 3D 初值（z/vz 非零）：避免平面轨道下 partial x/partial z 等交叉项解析为 0、
         // 仅靠二阶非线性效应显现，差分无法准确估计线性偏导。
         let state0 = [0.5, 0.2, 0.1, 0.1, 0.3, 0.05];
         let t_eval = vec![0.0, 1.0];
@@ -555,7 +555,7 @@ mod tests {
         let r1 = result.states[1];
         let stm = &result.stms[1];
 
-        // 位置扰动验证 ∂r(T)/∂r(0)。差分用纯状态路径（无 STM），减小噪声。
+        // 位置扰动验证 partial r(T)/partial r(0)。差分用纯状态路径（无 STM），减小噪声。
         let h = 1e-7;
         for dim in 0..3 {
             let mut sp = state0;

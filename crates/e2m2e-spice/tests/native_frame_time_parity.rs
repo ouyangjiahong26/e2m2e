@@ -2,7 +2,7 @@
 //!
 //! 断言口径：`pxform`/`sxform` 目标**逐位一致**（`f64::to_bits` 相等）；
 //! `et2utc` 字符串全等；`deltet` 可逆性逐位相等。IAU_* 文本 PCK 帧实测在
-//! IAU_MOON 的 9/1186 网格点存在 1–2 ULP 残差（元素级 ≤8.9e-16 ≈
+//! IAU_MOON 的 9/1186 网格点存在 1–2 ULP 残差（元素级 <= 8.9e-16 approx
 //! 2e-10 角秒，其余帧逐位一致）——残差阈值 1e-14 元素 / 1e-6 角秒并在
 //! ADR 0056 记录。CSPICE 侧 oracle 一律直连
 //! [`e2m2e_spice::spice_ffi::ffi_oracle`]（`*_c` 薄包装），绝不经生产入口。
@@ -130,7 +130,7 @@ fn days70(year: i32, month: u32, day: i64) -> i64 {
     era * 146097 + doe - 719468
 }
 
-/// `年-月-日` 0 点（UTC 口径）的近似 ET。网格对拍两侧取同一 et，TDB−UTC
+/// `年-月-日` 0 点（UTC 口径）的近似 ET。网格对拍两侧取同一 et，TDB-UTC
 /// 偏差（~64 s）不影响对拍，只影响覆盖边缘的落点。
 fn et_of(y: i32, m: u32, d: i64) -> f64 {
     (days70(y, m, d) - 10957) as f64 * 86400.0
@@ -157,7 +157,7 @@ fn et_grid() -> Vec<f64> {
     ets
 }
 
-/// 旋转角差（弧度）：θ = acos((tr(Aᵀ·B) − 1)/2)，钳到 [0, π]。
+/// 旋转角差（弧度）：theta = acos((tr(A^T·B) - 1)/2)，钳到 [0, pi]。
 fn rotation_angle(a: &[[f64; 3]; 3], b: &[[f64; 3]; 3]) -> f64 {
     let mut atb = [[0.0_f64; 3]; 3];
     for (i, row) in atb.iter_mut().enumerate() {
@@ -386,7 +386,7 @@ fn itrf93_load_order_later_wins() {
     let Some(history) = require_kernel("earth_latest_high_prec.bpc") else {
         return;
     };
-    // 预测段覆盖内（≈2027；历史段止于 ≈2023-07）。
+    // 预测段覆盖内（approx 2027；历史段止于 approx 2023-07）。
     let et = et_of(2027, 1, 1);
 
     // 先预测后历史：双方同池 → native == oracle。
@@ -418,12 +418,12 @@ fn itrf93_load_order_later_wins() {
 
 /// IAU_MOON 单列阈值（角秒）：本实现以 CSPICE 为 oracle 且逐操作移植，
 /// #638 的 36 角秒是 anise 口径，不适用；实测残差在 1–2 ULP 元素差
-/// （≤8.9e-16 ≈ 2e-10 角秒），阈值留 5 个量级余量。注意 acos 角差度量
+/// （<= 8.9e-16 approx 2e-10 角秒），阈值留 5 个量级余量。注意 acos 角差度量
 /// 对 1-ULP 元素差的噪声地板约 4.35e-3 角秒，阈值必须高于它。
 const IAU_MOON_TOL_ARCSEC: f64 = 1e-2;
 /// 其余 IAU 帧阈值（角秒）；与 IAU_MOON 同（角差度量噪声地板之上）。
 const IAU_TOL_ARCSEC: f64 = 1e-2;
-/// 元素级残差上限（IAU_MOON 实测 ≤8.9e-16；主断言，角差度量仅辅助）。
+/// 元素级残差上限（IAU_MOON 实测 <= 8.9e-16；主断言，角差度量仅辅助）。
 const IAU_TOL_ELEM: f64 = 1e-14;
 
 #[test]

@@ -1,20 +1,20 @@
 //! Izzo Lambert 求解器 Hohmann 转移检验（ADR 0013：按定义验证）。
 //!
 //! # Hohmann 转移的解析解
-//! Hohmann 转移是将两圆轨道之间最快的方法，具有封闭 Δv：
-//! - 内圆轨道半径 R₁，圆轨道速度 v₁ = √(GM / R₁)
-//! - 外圆轨道半径 R₂，圆轨道速度 v₂ = √(GM / R₂)
-//! - 转移椭圆半长轴 aₜ = (R₁ + R₂) / 2
-//! - 入库速度 v_p = √(2 GM / R₁ − GM / aₜ)（近地点）
-//! - 出库速度 v_a = √(2 GM / R₂ − GM / aₜ)（远地点）
-//! - Δv₁ = v_p − v₁, Δv₂ = v₂ − v_a
+//! Hohmann 转移是将两圆轨道之间最快的方法，具有封闭 Delta v：
+//! - 内圆轨道半径 R_1，圆轨道速度 v_1 = sqrt(GM / R_1)
+//! - 外圆轨道半径 R_2，圆轨道速度 v_2 = sqrt(GM / R_2)
+//! - 转移椭圆半长轴 a_t = (R_1 + R_2) / 2
+//! - 入库速度 v_p = sqrt(2 GM / R_1 - GM / a_t)（近地点）
+//! - 出库速度 v_a = sqrt(2 GM / R_2 - GM / a_t)（远地点）
+//! - Delta v_1 = v_p - v_1, Delta v_2 = v_2 - v_a
 //!
-//! 在轨道面内（二维问题），Lambert 的 v₀ v_f 应匹配 Hohmann 解析解；
-//! 远地点目标的转移时间 tof = π √(aₜ³ / GM)（半周期）。
+//! 在轨道面内（二维问题），Lambert 的 v_0 v_f 应匹配 Hohmann 解析解；
+//! 远地点目标的转移时间 tof = pi sqrt(a_t^3 / GM)（半周期）。
 //!
 //! # 其他解析边界
 //! - Parabolic escape：轨道能量低至面摆脱
-//! - 同一点往返（r₀ ≠ r_f）：Lambert 解得出的 v₀ 经二体传播应回到目标位置
+//! - 同一点往返（r_0 != r_f）：Lambert 解得出的 v_0 经二体传播应回到目标位置
 //! - 多圈选项：长 TOF 下多圈右分支低能解应有限且逼近目标
 //!
 //! 所有断言基于二体理论公式（物理定义），不依赖黄金样本或外部软件。
@@ -22,7 +22,7 @@
 use e2m2e_propagation::lambert::{lambert_izzo, TransferDirection};
 use std::f64::consts::PI;
 
-const MU: f64 = 398600.4418; // Earth GM (km³/s²)
+const MU: f64 = 398600.4418; // Earth GM (km^3/s^2)
 
 // ── 二体解析传播（椭圆） ──────────────────────────────────────────────
 
@@ -76,7 +76,7 @@ fn assert_close(a: &[f64; 3], b: &[f64; 3], tol: f64) {
     }
 }
 
-/// Lambert v₀ 经二体传播至 tof 回到 r_f。
+/// Lambert v_0 经二体传播至 tof 回到 r_f。
 fn assert_round_trip(r0: &[f64; 3], rf: &[f64; 3], tof: f64, v0: &[f64; 3]) {
     let r_end = propagate_ellipse(r0, v0, tof, MU);
     let rn = (rf[0].powi(2) + rf[1].powi(2) + rf[2].powi(2)).sqrt();
@@ -90,7 +90,7 @@ fn assert_round_trip(r0: &[f64; 3], rf: &[f64; 3], tof: f64, v0: &[f64; 3]) {
     }
 }
 
-// ── 测试 1：Hohmann 解析 Δv 与 Lambert 一致 ────────────────────────────
+// ── 测试 1：Hohmann 解析 Delta v 与 Lambert 一致 ────────────────────────────
 
 /// 从 LEO (7000 km) 到 GEO (42164 km) 的 Hohmann 转移。
 ///
@@ -109,7 +109,7 @@ fn test_hohmann_transfer_matches_analytic() {
     let _dv2 = v2 - va;
     let tof = PI * (a_t.powi(3) / MU).sqrt();
 
-    // 二维轨道在 xy 面：内圆处 r0 在 +x，外圆处 rf 在 −x
+    // 二维轨道在 xy 面：内圆处 r0 在 +x，外圆处 rf 在 -x
     let r0 = [r1, 0.0, 0.0];
     let rf = [-r2, 0.0, 0.0];
 
@@ -119,7 +119,7 @@ fn test_hohmann_transfer_matches_analytic() {
     let v0_hohmann = [0.0, vp, 0.0];
     assert_close(&v0, &v0_hohmann, 1e-5);
 
-    // Hohmann vf = [0, −va, 0]（纯切线方向，但 r 已反向）
+    // Hohmann vf = [0, -va, 0]（纯切线方向，但 r 已反向）
     let vf_hohmann = [0.0, -va, 0.0];
     assert_close(&vf, &vf_hohmann, 1e-5);
 
@@ -131,7 +131,7 @@ fn test_hohmann_transfer_matches_analytic() {
 
 // ── 测试 2：同一点往返（椭圆型快转移） ────────────────────────────────
 
-/// Lambert 解出 v₀ 经二体传播后应回到 r_f。
+/// Lambert 解出 v_0 经二体传播后应回到 r_f。
 /// 这是 Lambert 求解器“按定义”必须满足的性质。
 #[test]
 fn test_round_trip_for_various_geometries() {
@@ -173,7 +173,7 @@ fn test_long_way_opposite_angular_momentum() {
 
 // ── 测试 4：多圈右分支低能解有限且正确 ─────────────────────────────────
 
-/// 多圈（revs ≥ 1）Lambert 解返回右分支（低能耗），不产生 NaN/Inf。
+/// 多圈（revs >= 1）Lambert 解返回右分支（低能耗），不产生 NaN/Inf。
 #[test]
 fn test_multi_rev_is_finite() {
     let r0 = [7000.0, 0.0, 0.0];

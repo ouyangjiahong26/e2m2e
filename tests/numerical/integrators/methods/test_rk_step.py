@@ -135,7 +135,7 @@ def test_state_error_dim_excludes_stm_components(method):
     r_42_dim6 = rk_step(method, 0.0, y42, 0.01, 1e-10, eom_42, state_error_dim=6)
     r_42_full = rk_step(method, 0.0, y42, 0.01, 1e-10, eom_42)
 
-    # 分段误差 ≈ 纯 6 维误差
+    # 分段误差 approx 纯 6 维误差
     assert abs(r_42_dim6.error - r_6.error) < 1e-12
     # 全状态误差明显更大（STM 分量贡献）
     assert r_42_full.error > r_42_dim6.error

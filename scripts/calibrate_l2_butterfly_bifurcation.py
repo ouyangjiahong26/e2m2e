@@ -1,7 +1,7 @@
 """L2 南 Halo 族乘子过 +1 的临界成员定位与 butterfly 分岔支标定（#825）。
 
 沿 L2 南 Halo 族逐成员计算单值矩阵，按特征向量投影判别平凡乘子对，
-连续跟踪非平凡乘子对的稳定性指数 ν，定位并精化乘子过 +1 与过 −1 的
+连续跟踪非平凡乘子对的稳定性指数 nu，定位并精化乘子过 +1 与过 -1 的
 族成员，再从首个可起链的 +1 合并构造共振点，用三维全周期 PAL 沿分岔
 支双向行走。
 
@@ -10,13 +10,13 @@
     .venv/bin/python scripts/calibrate_l2_butterfly_bifurcation.py
 
 脚本输出是人工复核用的记录，不写入仓库数据文件。Zhang 2022 Fig. 12
-给出的 butterfly 面外振幅量级（z 到 −0.2）只作人工对照，不作断言
+给出的 butterfly 面外振幅量级（z 到 -0.2）只作人工对照，不作断言
 （ADR 0055 的结果性数值口径）。
 
 命中 +1 合并并生成分岔支时退出码为 0，未命中或起链不可行时退出码为
-1，并打印状态三元组、扫描区间、非平凡乘子对到 ±1 的最小偏差、M − I
+1，并打印状态三元组、扫描区间、非平凡乘子对到 ±1 的最小偏差、M - I
 的零空间比值与 PAL 终止情况。零空间比值是分岔方向的定义性判据：只有
-λ = 1 的零空间为二维（流方向之外还有一维，该维未必是横截特征向量）时 +1 合并才产生
+lambda = 1 的零空间为二维（流方向之外还有一维，该维未必是横截特征向量）时 +1 合并才产生
 分支。非平凡乘子对的特征向量在碰撞点与流方向合并时该比值停在 1e-2
 量级，不产生分支。
 """
@@ -60,7 +60,7 @@ def _print_scan(scan: HaloMergeScan) -> None:
     print(
         f"  事件 {len(scan.events)} 个："
         f"+1 合并 {sum(event.kind == '+1' for event in scan.events)} 个，"
-        f"−1 合并 {sum(event.kind == '-1' for event in scan.events)} 个"
+        f"-1 合并 {sum(event.kind == '-1' for event in scan.events)} 个"
     )
     for index, event in enumerate(scan.events):
         _print_event(index, event)
@@ -83,7 +83,7 @@ def _print_event(index: int, event: MultiplierMerge) -> None:
     )
     print(
         f"    乘子 {event.multiplier.real:.12e}{event.multiplier.imag:+.3e}i，"
-        f"偏差 {event.multiplier_gap:.3e}，ν={event.nu:.12f}"
+        f"偏差 {event.multiplier_gap:.3e}，nu={event.nu:.12f}"
     )
     if event.kind == "+1" and event.transverse_resolved:
         direction_label = "横截特征向量"
@@ -95,7 +95,7 @@ def _print_event(index: int, event: MultiplierMerge) -> None:
     if event.kind == "+1":
         print(
             f"    横截特征向量{'已解析' if event.transverse_resolved else '未解析'}，"
-            f"M − I 的次小与最大奇异值之比 {event.null_gap:.3e}"
+            f"M - I 的次小与最大奇异值之比 {event.null_gap:.3e}"
             f"（起链门槛 {BRANCH_NULL_GAP_TOLERANCE:.0e}）"
         )
     print(
@@ -114,7 +114,7 @@ def _print_trace(scan: HaloMergeScan) -> None:
         if index % 10 != 0 and index != len(scan.trace) - 1:
             continue
         nus = "，".join(f"{nu:+.6f}" for nu in trace.nus)
-        print(f"  m{index:4d} x0={trace.parameter:.9f} T={trace.period:.6f} ν=[{nus}]")
+        print(f"  m{index:4d} x0={trace.parameter:.9f} T={trace.period:.6f} nu=[{nus}]")
 
 
 def _print_branch(result: ContinuationResult, direction: str) -> None:

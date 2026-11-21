@@ -14,7 +14,7 @@ from e2m2e.algorithm.transfer.qlaw import qlaw_guess, rv_to_keplerian
 pytestmark = [pytest.mark.orchestration, pytest.mark.low_thrust]
 
 
-MU = 398600.435507  # km³/s²，地球
+MU = 398600.435507  # km^3/s^2，地球
 
 
 def _system_forces():
@@ -31,7 +31,7 @@ def _semi_major_axis(state, mu):
 
 
 def test_rv_to_keplerian_circular_orbit():
-    """rv_to_keplerian 对圆轨道返回 a 正确、e≈0。"""
+    """rv_to_keplerian 对圆轨道返回 a 正确、e approx 0。"""
     r0 = 7000.0
     v0 = np.sqrt(MU / r0)
     a, e, i, _raan, _w, _nu = rv_to_keplerian(

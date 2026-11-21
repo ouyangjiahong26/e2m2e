@@ -6,14 +6,14 @@
 //!
 //! # 阶数与后向差分形式
 //! 8 阶非求和 Störmer-Cowell，后向差分（BD）形式：
-//! - 预测器：`x_{n+1} = 2 x_n − x_{n-1} + h²·Σ_{j=0}^{7} λ_j·∇ʲa_n`
-//! - 校正器：`x_{n+1} = 2 x_n − x_{n-1} + h²·Σ_{j=0}^{7} q_j·∇ʲa_{n+1}`
+//! - 预测器：`x_{n+1} = 2 x_n - x_{n-1} + h^2·Sigma_{j=0}^{7} lambda_j·nabla^j a_n`
+//! - 校正器：`x_{n+1} = 2 x_n - x_{n-1} + h^2·Sigma_{j=0}^{7} q_j·nabla^j a_{n+1}`
 //!
-//! **为何 8 项而非 7 项？** 校正器的全局阶数由其首项截断项 `q_{k+1}·∇^{k+1}a` 决定
+//! **为何 8 项而非 7 项？** 校正器的全局阶数由其首项截断项 `q_{k+1}·nabla^{k+1} a` 决定
 //!（局部截断误差 LTE `O(h^{k+3})` → 全局阶 `k+1`）。经典 4 阶 Störmer-Cowell
-//! 截断于 k=2（3 项），但因 **q_3 = 0** 而免费跳一级，首项残差变为 q_4·∇⁴a。
-//! 这一幸运零值不再复现：q_7 = −19/6048 ≠ 0，因此 7 项方法（k=6）只有 7 阶。
-//! 达到 8 阶需要截断于 k=7（8 项），使首项残差为 q_8·∇⁸a（LTE O(h¹⁰)，全局 8 阶）。
+//! 截断于 k=2（3 项），但因 **q_3 = 0** 而免费跳一级，首项残差变为 q_4·nabla^4 a。
+//! 这一幸运零值不再复现：q_7 = -19/6048 != 0，因此 7 项方法（k=6）只有 7 阶。
+//! 达到 8 阶需要截断于 k=7（8 项），使首项残差为 q_8·nabla^8 a（LTE O(h^10)，全局 8 阶）。
 //! 下方收敛测试（以及项数扫描：5→5、6→6、7→7、8→8）已实证验证。
 //!
 //! # 历史缓冲
@@ -29,19 +29,19 @@
 //! # 来源
 //! 系数转录自 Berry, *A Variable-Step Double-Integration Multi-Step Integrator*,
 //! Virginia Tech PhD thesis, 2004, §2.3.5：
-//! - 校正器 `q_i` —— 式 2.56（`L²` 展开，`q_i = Σ_k c_k c_{i-k}`，其中 `c`
+//! - 校正器 `q_i` —— 式 2.56（`L^2` 展开，`q_i = Sigma_k c_k c_{i-k}`，其中 `c`
 //!   为式 2.39 的 Adams-Moulton 系数）；
-//! - 预测器 `λ_i` —— 式 2.60（`EL²` 展开），满足 `λ_i = Σ_{k≤i} q_k`。
+//! - 预测器 `lambda_i` —— 式 2.60（`EL^2` 展开），满足 `lambda_i = Sigma_{k <= i} q_k`。
 //!
 //! 与 Montenbruck & Gill, *Satellite Orbits* §3.3 及 Henrici,
-//! *Discrete Variable Methods in ODEs* 交叉核对。4 阶截断（λ_0..λ_2 / q_0..q_2）
-//! 展开后即为教科书坐标权重：预测器 `[13/12, −2/12, 1/12]`、校正器 `[1/12, 10/12, 1/12]`。
+//! *Discrete Variable Methods in ODEs* 交叉核对。4 阶截断（lambda_0..lambda_2 / q_0..q_2）
+//! 展开后即为教科书坐标权重：预测器 `[13/12, -2/12, 1/12]`、校正器 `[1/12, 10/12, 1/12]`。
 //!
-//! ⚠️ Berry 的 PDF（网页提取）将若干 `q_i` 误读为 0 —— q_5（实际 −1/240）
-//! 与 q_7（实际 −19/6048）。本文所有 q_i 均通过卷积 `q_i = Σ_k c_k c_{i-k}`
-//! 重新计算，并通过一致性测试 `λ_i = Σ_{k≤i} q_k` 与 λ 表交叉锁定。
+//! ⚠️ Berry 的 PDF（网页提取）将若干 `q_i` 误读为 0 —— q_5（实际 -1/240）
+//! 与 q_7（实际 -19/6048）。本文所有 q_i 均通过卷积 `q_i = Sigma_k c_k c_{i-k}`
+//! 重新计算，并通过一致性测试 `lambda_i = Sigma_{k <= i} q_k` 与 lambda 表交叉锁定。
 
-/// Störmer（显式）预测器后向差分系数 λ_0..λ_7。
+/// Störmer（显式）预测器后向差分系数 lambda_0..lambda_7。
 const PRED_LAMBDA: [f64; 8] = [
     1.0,
     0.0,
@@ -75,11 +75,11 @@ pub const COWELL_EMBEDDED_ORDER: usize = 8;
 /// Cowell 单步返回类型：`(x_{n+1}, milne_error, new_history)`。
 pub type StepResult<T> = Result<(Vec<f64>, f64, Vec<Vec<f64>>), T>;
 
-/// 最新采样处的 `j` 阶后向差分 `∇ʲ`。
+/// 最新采样处的 `j` 阶后向差分 `nabla^j`。
 ///
-/// `samples` 由旧到新；返回 `Σ_{m=0}^{j} C(j,m)·(−1)^m·samples[k−m]`，
-/// 其中 `k = samples.len() − 1` 为最新索引。递推二项式
-/// `C(j,m+1) = C(j,m)·(j−m)/(m+1)` 避免重复计算阶乘。
+/// `samples` 由旧到新；返回 `Sigma_{m=0}^{j} C(j,m)·(-1)^m·samples[k-m]`，
+/// 其中 `k = samples.len() - 1` 为最新索引。递推二项式
+/// `C(j,m+1) = C(j,m)·(j-m)/(m+1)` 避免重复计算阶乘。
 fn backward_diff(samples: &[Vec<f64>], j: usize) -> Vec<f64> {
     let k = samples.len() - 1;
     let n = samples[0].len();
@@ -97,10 +97,10 @@ fn backward_diff(samples: &[Vec<f64>], j: usize) -> Vec<f64> {
 
 /// 一次 Störmer-Cowell 8 阶 PECE 步。
 ///
-/// `history` = `[x_{n−1}, x_n, a_{n−7}, ..., a_n]`（10 个位置维度的向量）。
+/// `history` = `[x_{n-1}, x_n, a_{n-7}, ..., a_n]`（10 个位置维度的向量）。
 /// `accel` 计算 `a(t, x)`。返回 `(x_{n+1}, milne_error, new_history)`，
-/// 其中 `new_history = [x_n, x_{n+1}, a_{n−6}, ..., a_n, a_{n+1}]`，
-/// 误差为 `‖x_corrector − x_predictor‖`（Milne 风格局部估计）。
+/// 其中 `new_history = [x_n, x_{n+1}, a_{n-6}, ..., a_n, a_{n+1}]`，
+/// 误差为 `||x_corrector - x_predictor||`（Milne 风格局部估计）。
 pub fn cowell_step<F, E>(t: f64, h: f64, history: &[Vec<f64>], accel: F) -> StepResult<E>
 where
     F: Fn(f64, &[f64]) -> Result<Vec<f64>, E>,
@@ -149,7 +149,7 @@ where
         }
     }
 
-    // Milne-style error estimate (predictor − corrector norm).
+    // Milne-style error estimate (predictor - corrector norm).
     let error = x_corr
         .iter()
         .zip(x_pred.iter())
@@ -181,14 +181,14 @@ mod tests {
 
     #[test]
     fn lambda_is_cumulative_sum_of_q() {
-        // Berry eq 2.59: λ_i = Σ_{k=0}^{i} q_k. Cross-locks both tables, so a
+        // Berry eq 2.59: lambda_i = Sigma_{k=0}^{i} q_k. Cross-locks both tables, so a
         // transcription error in either is caught.
         let mut acc = 0.0;
         for i in 0..COWELL_N_ACCEL {
             acc += CORR_Q[i];
             assert!(
                 (acc - PRED_LAMBDA[i]).abs() < 1e-14,
-                "λ_{i} = {} but Σ_{{k≤{i}}} q_k = {acc}",
+                "lambda_{i} = {} but Sigma_{{k <= {i}}} q_k = {acc}",
                 PRED_LAMBDA[i]
             );
         }

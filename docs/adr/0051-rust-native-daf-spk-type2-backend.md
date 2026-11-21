@@ -48,7 +48,7 @@ Rust 侧星历几何查询目前全部跨 CSPICE FFI：`spice_ffi::spkezr` 直�
 
 - 只做 SPK Type 2、`frame == 1`（J2000）、`abcorr == NONE`。容器只支持 ND=2 的 SPK（NI=6）与 BPC（NI=5）记录头，其余布局硬报错。
 - 天体名解析覆盖 `BODY_ALIASES`、SSB、数字串。`bodn2c` 内置表的其余名字（"PLUTO"/"LUNA"/各质心名）不在 Phase A 覆盖内。
-- 链深 ≥20 时本实现截断（CSPICE 继续上溯并折叠到第 20 节点，"settle for the last common node"）。真实内核链深 ≤3，不可达，记为已接受简化。
+- 链深 >= 20 时本实现截断（CSPICE 继续上溯并折叠到第 20 节点，"settle for the last common node"）。真实内核链深 <= 3，不可达，记为已接受简化。
 - BPC（DAF `NI=5` 容器）只解析描述符（供对拍与注册表登记，`center: None` 使其天然不参与 `state()` 选段），不求值（Phase B）。
 - 不承诺移除 cspice 依赖：`pxform`/`sxform`/`et2utc`/`ktotal` 仍走 cspice-sys。`EphemCache`/`StrictGuard` 去留另行评估（#639 第 9.2 节）。
 - 不动 Python 侧 `SPICEManager`（继续 spiceypy，Python↔Rust 一致性由 #638 对拍框架守护）。时间语义不变：`et` 为 TDB 秒直接进求值，LSK 继续只服务 CSPICE 侧。

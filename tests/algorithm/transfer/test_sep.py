@@ -62,7 +62,7 @@ class TestPowerModel:
     """⑤ 论文功率模型：SEP 平方反比衰减 + 平台常耗，NEP 常数功率。"""
 
     def test_sep_power_at_1au(self):
-        """1 AU 处可用功率 = P₀ − P_bus。"""
+        """1 AU 处可用功率 = P_0 - P_bus。"""
         assert sep_available_power(5000.0, 800.0, AU_KM) == pytest.approx(4200.0, rel=1e-12)
 
     def test_sep_power_inverse_square_scaling(self):
@@ -75,7 +75,7 @@ class TestPowerModel:
 
     def test_sep_power_clamps_to_zero(self):
         """阵列余额为负时截为 0（供电不足即不可点火）。"""
-        # 2 AU 处 P₀/4 = 250 W < P_bus = 900 W
+        # 2 AU 处 P_0/4 = 250 W < P_bus = 900 W
         assert sep_available_power(1000.0, 900.0, 2.0 * AU_KM) == 0.0
 
     def test_nep_power_constant(self):
@@ -120,7 +120,7 @@ class TestThrustMapping:
         ],
     )
     def test_thrust_from_power_formula(self, power_w, efficiency, isp_s):
-        """T = 2ηP/(Isp·g₀)（① 实现内复算）且喷流功率守恒 ½ṁc_e² = ηP（②）。"""
+        """T = 2 eta P/(Isp·g_0)（① 实现内复算）且喷流功率守恒 ½m_dot c_e^2 = eta P（②）。"""
         expected = 2.0 * efficiency * power_w / (isp_s * G0_MPS2)
         thrust = thrust_from_power(power_w, efficiency, isp_s)
         assert thrust == pytest.approx(expected, rel=1e-12)
@@ -137,8 +137,8 @@ class TestThrustMapping:
         range providing thrust from 19 mN to 92 mN. The specific impulse ranges
         from 1900 s at 0.5 kW to 3100 s at 2.3 kW.”
 
-        陷阱注记：η ≈ 0.61 系由该满功率工况点经本公式反推的总效率
-        （T·Isp·g₀/(2P) = 0.092·3100·9.81/4600 ≈ 0.608）；η 的“总效率 vs 推进
+        陷阱注记：eta approx 0.61 系由该满功率工况点经本公式反推的总效率
+        （T·Isp·g_0/(2P) = 0.092·3100·9.81/4600 approx 0.608）；eta 的“总效率 vs 推进
         效率”与“输入功率进 PPU 还是进推力器”口径随文献而异，±10% 带宽覆盖之。
         """
         thrust = thrust_from_power(2300.0, 0.61, 3100.0)
@@ -149,7 +149,7 @@ class TestThrustMapping:
         [(0.1835, 3000.0), (1.0, 2000.0), (0.02, 4500.0)],
     )
     def test_mass_flow_consistency(self, thrust_n, isp_s):
-        """② ṁ = T/(Isp·g₀)，与 thrust_arcs/Rust 力模型同口径。"""
+        """② m_dot = T/(Isp·g_0)，与 thrust_arcs/Rust 力模型同口径。"""
         assert mass_flow_rate(thrust_n, isp_s) == pytest.approx(
             thrust_n / (isp_s * G0_MPS2), rel=1e-12
         )
@@ -172,7 +172,7 @@ class TestThrustMapping:
         ],
     )
     def test_thrust_mapping_validation(self, power_w, efficiency, isp_s):
-        """非物理参数（η ∉ (0,1]、非正 Isp、负/非有限功率）即报错。"""
+        """非物理参数（eta not in (0,1]、非正 Isp、负/非有限功率）即报错。"""
         with pytest.raises(ValueError):
             thrust_from_power(power_w, efficiency, isp_s)
 
@@ -185,7 +185,7 @@ class TestThrustMapping:
 
 @pytest.mark.theory
 class TestEdelbaum:
-    """① Edelbaum 共面与含倾角 ΔV 闭式。"""
+    """① Edelbaum 共面与含倾角 Delta V 闭式。"""
 
     @pytest.mark.parametrize(
         ("r1_km", "r2_km"),
@@ -197,20 +197,20 @@ class TestEdelbaum:
         ],
     )
     def test_coplanar_circle_to_circle(self, r1_km, r2_km):
-        """共面圆-圆 ΔV = |v₁ − v₂|（速度由 √(μ/r) 独立算出）。"""
+        """共面圆-圆 Delta V = |v_1 - v_2|（速度由 sqrt(mu/r) 独立算出）。"""
         v1 = math.sqrt(MU_EARTH / r1_km)
         v2 = math.sqrt(MU_EARTH / r2_km)
         assert edelbaum_delta_v(v1, v2) == pytest.approx(abs(v1 - v2), rel=1e-12)
 
     def test_coplanar_leo_to_geo_magnitude(self):
-        """LEO→GEO 低推力螺旋 ΔV 约 4.65 km/s（Edelbaum 共面文献量级，带宽 0.02）。"""
+        """LEO→GEO 低推力螺旋 Delta V 约 4.65 km/s（Edelbaum 共面文献量级，带宽 0.02）。"""
         delta_v = edelbaum_delta_v(V_LEO_KM_S, V_GEO_KM_S)
         assert abs(V_LEO_KM_S - 7.7258) < 1e-3
         assert abs(V_GEO_KM_S - 3.0747) < 1e-3
         assert abs(delta_v - 4.651) < 0.02
 
     def test_inclined_form(self):
-        """含倾角闭式带 π/2 因子：实现内复算、零倾角退化、正负对称、序关系。"""
+        """含倾角闭式带 pi/2 因子：实现内复算、零倾角退化、正负对称、序关系。"""
         half_pi = 0.5 * math.pi
         inc_deg = 28.5
         impulse_form = math.sqrt(
@@ -227,10 +227,10 @@ class TestEdelbaum:
         assert delta_v == pytest.approx(expected, rel=1e-12)
         # 序关系（独立于公式实现的物理约束）：面变只能给连续推力螺旋额外加代价，
         # 故含面变值必须高于共面值，也高于冲量单次机动的余弦定理合成值
-        # （后者无 π/2 因子，用它估算含面变小推力螺旋会系统性低估）
+        # （后者无 pi/2 因子，用它估算含面变小推力螺旋会系统性低估）
         assert delta_v > edelbaum_delta_v(V_LEO_KM_S, V_GEO_KM_S)
         assert delta_v > impulse_form
-        # Δi = 0 退化为共面形式
+        # Delta i = 0 退化为共面形式
         assert edelbaum_delta_v_inclined(V_LEO_KM_S, V_GEO_KM_S, 0.0) == pytest.approx(
             edelbaum_delta_v(V_LEO_KM_S, V_GEO_KM_S), rel=1e-12
         )
@@ -247,10 +247,10 @@ class TestEdelbaum:
         ],
     )
     def test_inclined_near_degenerate_cancellation(self, v1_km_s, v2_km_s):
-        """近等速 + Δi = 0 的浮点消去给出极小负值时钳到 0，不抛 math domain error。
+        """近等速 + Delta i = 0 的浮点消去给出极小负值时钳到 0，不抛 math domain error。
 
-        两个输入对是经搜索得到的确定值：朴素式 v₁² + v₂² − 2v₁v₂ 分别为
-        −2.84e-14 与 −5.68e-14（无钳位即抛 ValueError，与参数校验错误同型）。
+        两个输入对是经搜索得到的确定值：朴素式 v_1^2 + v_2^2 - 2v_1v_2 分别为
+        -2.84e-14 与 -5.68e-14（无钳位即抛 ValueError，与参数校验错误同型）。
         """
         assert edelbaum_delta_v_inclined(v1_km_s, v2_km_s, 0.0) == 0.0
         assert edelbaum_delta_v(v1_km_s, v2_km_s) < 1e-12
@@ -292,7 +292,7 @@ class TestConstantThrustClosedForm:
         ],
     )
     def test_transfer_time_closed_form(self, m0_kg, thrust_n, delta_v_km_s, isp_s):
-        """t = (m₀c_e/T)(1 − e^(−ΔV/c_e))（① 复算），且 (m₀ − m_f)/ṁ 同值（②）。"""
+        """t = (m_0c_e/T)(1 - e^(-Delta V/c_e))（① 复算），且 (m_0 - m_f)/m_dot 同值（②）。"""
         exhaust_m_s = isp_s * G0_MPS2
         expected = (m0_kg * exhaust_m_s / thrust_n) * (
             1.0 - math.exp(-delta_v_km_s * 1000.0 / exhaust_m_s)
@@ -313,12 +313,12 @@ class TestConstantThrustClosedForm:
         ],
     )
     def test_final_mass_roundtrip_with_tsiolkovsky(self, m0_kg, mf_kg, isp_s):
-        """② 与 _equivalent_delta_v 正逆互洽：m_f → ΔV → m_f 恒等。"""
+        """② 与 _equivalent_delta_v 正逆互洽：m_f → Delta V → m_f 恒等。"""
         delta_v = _equivalent_delta_v(m0_kg, mf_kg, isp_s)
         assert constant_thrust_final_mass(m0_kg, delta_v, isp_s) == pytest.approx(mf_kg, rel=1e-12)
 
     def test_zero_delta_v_degenerate(self):
-        """ΔV = 0：零耗时、末质量 = 初质量。"""
+        """Delta V = 0：零耗时、末质量 = 初质量。"""
         assert constant_thrust_transfer_time(1000.0, 0.2, 0.0, 3000.0) == 0.0
         assert constant_thrust_final_mass(1000.0, 0.0, 3000.0) == 1000.0
 
@@ -358,12 +358,13 @@ class TestConstantThrustClosedForm:
 class TestSpiralArcGuess:
     """螺旋初猜编排：LEO→GEO 场景量级。
 
-    场景算得：P = 4500 W、T ≈ 0.1835 N、ΔV ≈ 4.651 km/s、t ≈ 2.34e7 s ≈ 271 天、
-    燃料 ≈ 146 kg（末质量 ≈ 854 kg）。仅作量级 sanity，不逐一断言。
+    场景算得：P = 4500 W、T approx 0.1835 N、Delta V approx 4.651 km/s、
+    t approx 2.34e7 s approx 271 天、燃料 approx 146 kg（末质量 approx 854 kg）。
+    仅作量级 sanity，不逐一断言。
     """
 
     def test_raise_guess_shape_and_direction(self):
-        """抬升取 +v̂ 满油门单弧，映射链（功率→推力→时长）自洽。"""
+        """抬升取 +v_hat 满油门单弧，映射链（功率→推力→时长）自洽。"""
         guess = spiral_arc_guess(
             _leo_state(),
             R_GEO_KM,
@@ -386,11 +387,11 @@ class TestSpiralArcGuess:
         assert guess.power_w == pytest.approx(4500.0, rel=1e-12)
         assert guess.thrust_n == pytest.approx(2.0 * ETA * 4500.0 / (ISP_S * G0_MPS2), rel=1e-12)
         assert guess.delta_v_km_s == pytest.approx(abs(V_LEO_KM_S - V_GEO_KM_S), rel=1e-12)
-        # 初猜 ΔV 即 Edelbaum 共面值，带宽防口径漂移
+        # 初猜 Delta V 即 Edelbaum 共面值，带宽防口径漂移
         assert abs(guess.delta_v_km_s - 4.651) < 0.05
 
     def test_guess_magnitudes(self):
-        """时长与末质量落进场景量级（≈271 天、≈854 kg）。"""
+        """时长与末质量落进场景量级（approx 271 天、 approx 854 kg）。"""
         guess = spiral_arc_guess(
             _leo_state(),
             R_GEO_KM,
@@ -405,7 +406,7 @@ class TestSpiralArcGuess:
         assert guess.final_mass_kg < M0_KG
 
     def test_guess_fuel_matches_thrust_arcs(self):
-        """② 跨实现交叉：arcs.fuel_kg 等于 m₀ − 末质量（同一 g₀ 口径）。"""
+        """② 跨实现交叉：arcs.fuel_kg 等于 m_0 - 末质量（同一 g_0 口径）。"""
         guess = spiral_arc_guess(
             _leo_state(),
             R_GEO_KM,
@@ -419,7 +420,7 @@ class TestSpiralArcGuess:
         assert guess.arcs.fuel_kg(engine) == pytest.approx(M0_KG - guess.final_mass_kg, rel=1e-9)
 
     def test_lowering_guess_reverses_direction(self):
-        """降轨（目标速度更大）取 −v̂ 反向推力。"""
+        """降轨（目标速度更大）取 -v_hat 反向推力。"""
         guess = spiral_arc_guess(
             _geo_state(),
             R_LEO_KM,

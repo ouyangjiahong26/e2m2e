@@ -16,13 +16,13 @@ from ...solver.differential_correction import CorrectionConfig
 
 
 def long_period_orbit_fixed_x0(x0: float, libration_point: int = 5) -> CorrectionConfig:
-    """固定 x₀ 的 long_period_orbit 通用平面周期修正。
+    """固定 x_0 的 long_period_orbit 通用平面周期修正。
 
-    long_period_orbit 无 x 轴对称性（y₀≠0），与 short_period_orbit 使用相同的修正框架。
+    long_period_orbit 无 x 轴对称性（y_0 != 0），与 short_period_orbit 使用相同的修正框架。
     直接求解全周期闭合条件：state(T) - state(0) = 0。
 
-    自由变量: [y₀, ẋ₀, ẏ₀, T]（4 个，x₀ 固定，z₀=ż₀=0 平面约束）
-    约束: [Δy=0, Δẋ=0, Δẏ=0]（3 个，全周期闭合）
+    自由变量: [y_0, x_dot_0, y_dot_0, T]（4 个，x_0 固定，z_0=z_dot_0=0 平面约束）
+    约束: [Delta y=0, Delta x_dot=0, Delta y_dot=0]（3 个，全周期闭合）
     → 4 自由 vs 3 约束，欠定系统用最小二乘求解（最小范数修正）。
 
     Args:

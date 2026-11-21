@@ -11,7 +11,7 @@ use crate::propagate_error_to_pyerr;
 /// 循环结构与 `propagate_compiled_stm` 一致，保证与带 STM 路径的 states 逐位相同。
 ///
 /// # 参数
-/// - `mu`: 质量参数 μ = m₂/(m₁+m₂)
+/// - `mu`: 质量参数 mu = m_2/(m_1+m_2)
 /// - `t_span`: `(t_start, t_end)` 积分区间（无量纲时间）
 /// - `t_eval`: 输出时间点数组
 /// - `initial_state`: 初始状态 `[x, y, z, vx, vy, vz]`
@@ -84,7 +84,7 @@ pub fn propagate_cr3bp_py(
 ///
 /// # 返回
 /// Python dict：`{"states": [[6], ...], "stm": [[36], ...], "time": [...],
-/// "n_steps": int, "n_rejected": int}`；`stm[k][i*6+j] = ∂state(t_k)[i]/∂state(t0)[j]` 。
+/// "n_steps": int, "n_rejected": int}`；`stm[k][i*6+j] = partial state(t_k)[i]/partial state(t0)[j]` 。
 #[pyfunction]
 #[pyo3(signature = (mu, t_span, t_eval, initial_state, rtol, atol, max_step=None, max_steps=None))]
 #[allow(clippy::too_many_arguments)]
@@ -142,16 +142,16 @@ pub fn propagate_cr3bp_stm_py(
 /// Python 接口：BCR4BP 6 维纯状态传播（PD78）。
 ///
 /// 纯数学（无量纲），不依赖 SPICE。在 CR3BP 之上叠加太阳质点摄动，太阳
-/// 位置由解析公式 `r_s(t) = a_s·(cos θ, sin θ, 0)` 、`θ = θ0 + ω_s·t` 给出。
+/// 位置由解析公式 `r_s(t) = a_s·(cos theta, sin theta, 0)` 、`theta = theta0 + omega_s·t` 给出。
 /// 循环结构与 `propagate_cr3bp_py` 一致；RK callback 把当前步时间传入 EOM
 /// （BCR4BP 显式含时）。供 `BCR4BPDynamics` 透明走 Rust。
 ///
 /// # 参数
-/// - `mu`: 地月质量参数 μ = m₂/(m₁+m₂)
+/// - `mu`: 地月质量参数 mu = m_2/(m_1+m_2)
 /// - `mu_sun`: 太阳无量纲质量 m_s = GM_sun / GM_EMB
 /// - `sun_distance`: 太阳圆周轨道半径 a_s（无量纲）
-/// - `sun_angular_rate`: 太阳会合系角速度 ω_s（无量纲，负值表示逆行）
-/// - `sun_phase0`: t = 0 时刻的太阳相位角 θ0（弧度）
+/// - `sun_angular_rate`: 太阳会合系角速度 omega_s（无量纲，负值表示逆行）
+/// - `sun_phase0`: t = 0 时刻的太阳相位角 theta0（弧度）
 /// - `t_span`: `(t_start, t_end)` 积分区间（无量纲时间）
 /// - `t_eval`: 输出时间点数组
 /// - `initial_state`: 初始状态 `[x, y, z, vx, vy, vz]`
@@ -235,7 +235,7 @@ pub fn propagate_bcr4bp_py(
 ///
 /// # 返回
 /// Python dict：`{"states": [[6], ...], "stm": [[36], ...], "time": [...],
-/// "n_steps": int, "n_rejected": int}`；`stm[k][i*6+j] = ∂state(t_k)[i]/∂state(t0)[j]` 。
+/// "n_steps": int, "n_rejected": int}`；`stm[k][i*6+j] = partial state(t_k)[i]/partial state(t0)[j]` 。
 #[pyfunction]
 #[pyo3(signature = (mu, mu_sun, sun_distance, sun_angular_rate, sun_phase0, t_span, t_eval, initial_state, rtol, atol, max_step=None, max_steps=None))]
 #[allow(clippy::too_many_arguments)]
@@ -307,8 +307,8 @@ pub fn propagate_bcr4bp_stm_py(
 
 /// Python 接口：CR3BP MEGNO 传播（14 维：状态 + 切变分 + 两累加器）。
 ///
-/// 纯数学（无量纲），不依赖 SPICE。返回式 142 的 Y(t) 与 Ȳ(t)；正则
-/// 轨迹 Ȳ → 2，混沌轨迹线性增长（斜率 ∝ 最大 Lyapunov 指数）。
+/// 纯数学（无量纲），不依赖 SPICE。返回式 142 的 Y(t) 与 Y_bar(t)；正则
+/// 轨迹 Y_bar → 2，混沌轨迹线性增长（斜率 propto 最大 Lyapunov 指数）。
 ///
 /// # 参数
 /// 同 `propagate_cr3bp_stm_py` ，另加 `initial_delta`（切向量初值，
@@ -509,7 +509,7 @@ pub(crate) fn fate_map_config(
 /// 宿命事件在积分循环内检测（终端早停可关）。
 ///
 /// # 参数
-/// - `earth_gm` / `moon_gm` / `sun_gm`：GM，km³/s²；`sun_gm = 0` 表示 EM 模型。
+/// - `earth_gm` / `moon_gm` / `sun_gm`：GM，km^3/s^2；`sun_gm = 0` 表示 EM 模型。
 /// - `moon_elements` / `sun_elements`：`[a_km, ecc, inc_rad, raan_rad, argp_rad, m0_rad]`；
 ///   EM 模型下 `sun_elements` 忽略（可传 None）。
 /// - `earth_radius_km` / `moon_radius_km`：几何半径（再入/撞月判据）。

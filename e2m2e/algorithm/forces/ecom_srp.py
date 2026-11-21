@@ -4,7 +4,7 @@ ECOM（Empirical CODE Orbit Model）将光压加速度分解到卫星本体坐�
 D（太阳方向）、Y（太阳帆板法向）、B（D×Y）三轴，每个方向用常量+周期项展开。
 
 DFH 的 DYB 9 系数含义：
-- dyb[0] = 等效面质比 (m²/kg)
+- dyb[0] = 等效面质比 (m^2/kg)
 - dyb[1:5] = D 方向周期项（cos(u), sin(u), cos(2u), sin(2u)）
 - dyb[5:7] = Y 方向（cos(u), sin(u)）
 - dyb[7:9] = B 方向（常量, cos(u)）
@@ -31,7 +31,7 @@ class EcomSolarRadiationPressure(PhysicalModel):
 
     Args:
         dyb: DYB 系数列表（长度 9）。
-            - dyb[0] = 等效面质比 (m²/kg)
+            - dyb[0] = 等效面质比 (m^2/kg)
             - dyb[1:5] = D 方向周期项（cos(u), sin(u), cos(2u), sin(2u)）
             - dyb[5:7] = Y 方向（cos(u), sin(u)）
             - dyb[7:9] = B 方向（常量, cos(u)）

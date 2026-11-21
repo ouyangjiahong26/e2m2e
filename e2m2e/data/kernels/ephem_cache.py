@@ -3,13 +3,13 @@
 ForceModel 满配直推的性能瓶颈在于每步每力调
 ``SPICEManager.get_body_position`` / ``get_body_state``：无缓存、每次跨
 Python↔C 边界查 SPICE。本模块在积分前用 SPICE 在均匀网格上预采样所有
-相关天体的 (R, V)，建 ``scipy.interpolate.CubicSpline`` （C² 连续），之后
+相关天体的 (R, V)，建 ``scipy.interpolate.CubicSpline`` （C^2 连续），之后
 查询走样条插值（纯数值）。源：``core/ephem_cache.py`` （ADR 0011 迁移，
 数据层自足）。
 
-为什么用三次样条而不是线性插值：线性插值 C⁰ 连续，网格点处导数不连续，
+为什么用三次样条而不是线性插值：线性插值 C^0 连续，网格点处导数不连续，
 会让自适应积分器的误差估计器不断缩步长。三次样条
-C² 连续消除此问题（参考 qiao 仓库
+C^2 连续消除此问题（参考 qiao 仓库
 ``Python/crtbp/subfunction/ephfunc/ephem_table.py:10-12``）。
 """
 

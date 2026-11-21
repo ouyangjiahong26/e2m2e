@@ -106,7 +106,7 @@ fn d_nint(x: f64) -> f64 {
     x.round()
 }
 
-/// `deltet(epoch, 'UTC'|'ET')`：ET − UTC。`utc_in = true` 表示
+/// `deltet(epoch, 'UTC'|'ET')`：ET - UTC。`utc_in = true` 表示
 /// `epoch` 为 UTC 秒（'UTC'），否则为 ET 秒（'ET'）。诊断/对拍用；
 /// 可逆性断言（D1 == D2）由对拍测试承担。
 pub fn deltet(epoch: f64, utc_in: bool) -> Result<f64, NativeTimeError> {
@@ -132,7 +132,7 @@ pub fn deltet_with(epoch: f64, utc_in: bool, lsk: &Lsk) -> Result<f64, NativeTim
         ));
     }
 
-    // leaps 初值 = dleap[0] - 1（deltet.c 原样：首项 DELTA_AT − 1）。
+    // leaps 初值 = dleap[0] - 1（deltet.c 原样：首项 DELTA_AT - 1）。
     let mut leaps = lsk.leap[0].1 - 1;
 
     if utc_in {
@@ -169,7 +169,7 @@ pub fn deltet_with(epoch: f64, utc_in: bool, lsk: &Lsk) -> Result<f64, NativeTim
 }
 
 /// `unitim(et, "TDB", "TAI")`（unitim.c 原样）：TDT 与 TDB 间的周期项
-/// 三次不动点迭代后减 ΔT_A。
+/// 三次不动点迭代后减 Delta T_A。
 fn tdb_to_tai(et: f64, lsk: &Lsk) -> f64 {
     let mut tdt = et;
     for _ in 0..3 {
@@ -184,7 +184,7 @@ fn tdb_to_tai(et: f64, lsk: &Lsk) -> f64 {
 // TTRANS("TAI", "YMD")（ttrans.c TAI→formal 路径移植）
 // ---------------------------------------------------------------------------
 
-/// `lstled`：taitab 中 ≤ tai 的最后下标（0 基；无 → −1）。
+/// `lstled`：taitab 中 <= tai 的最后下标（0 基；无 → -1）。
 fn lstled(tai: f64, taitab: &[f64]) -> i64 {
     let mut j: i64 = -1;
     for (i, v) in taitab.iter().enumerate() {
@@ -197,7 +197,7 @@ fn lstled(tai: f64, taitab: &[f64]) -> i64 {
     j
 }
 
-/// `lstlei`：daytab 中 ≤ daynum 的最后下标（0 基；无 → −1）。
+/// `lstlei`：daytab 中 <= daynum 的最后下标（0 基；无 → -1）。
 fn lstlei(daynum: f64, daytab: &[f64]) -> i64 {
     let mut j: i64 = -1;
     for (i, v) in daytab.iter().enumerate() {
@@ -291,7 +291,7 @@ fn ttrans_tai_to_ymd(tai_whole: f64, lsk: &Lsk) -> (f64, f64, f64, f64, f64, f64
 /// 400/100/4/1 分解与之等价）。
 fn civil_from_noon_jd(daynum: f64) -> (f64, f64, f64) {
     // daynum 为正午 12:00 的整数 JD；1970-01-01 = JD 2440587.5 →
-    // days70 = daynum − 2440588。
+    // days70 = daynum - 2440588。
     let days70 = (daynum - 2440588.0) as i64;
     let (y, m, d) = crate::spice_ffi::civil_from_days(days70);
     (y as f64, m as f64, d as f64)
@@ -303,7 +303,7 @@ fn civil_from_noon_jd(daynum: f64) -> (f64, f64, f64) {
 
 /// `et2utc(et, "ISOC", prec)`：ET → UTC ISO 串
 /// `"YYYY-MM-DDTHH:MM:SS[.fff]"`。只支持 ISOC（仓库调用面）；
-/// `prec` ∈ 0..=9，超界 → [`NativeTimeError::UnsupportedPrec`]。
+/// `prec` in 0..=9，超界 → [`NativeTimeError::UnsupportedPrec`]。
 pub fn et2utc_isoc(et: f64, prec: i32) -> Result<String, NativeTimeError> {
     et2utc_isoc_with(et, prec, snapshot()?.as_ref())
 }
@@ -363,7 +363,7 @@ mod tests {
     use super::*;
 
     /// naif0012.tls 实测常量：32.184 / 1.657e-3 / 1.671e-2 / M 对 /
-    /// 28 项闰秒（首项 @1972-JAN-1 = −883656000 s）。
+    /// 28 项闰秒（首项 @1972-JAN-1 = -883656000 s）。
     #[test]
     fn lsk_parses_naif0012_values() {
         let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -399,7 +399,7 @@ mod tests {
         let pool = text::parse_pool(&content).expect("解析");
         let lsk = Lsk::from_pool(&pool).expect("LSK");
         // 2017-01-01 闰秒边界（spiceypy str2et 实测 ET 值）：
-        //   et0−2 → 23:59:59 / et0−1 → 23:59:60 / et0 → 00:00:00。
+        //   et0-2 → 23:59:59 / et0-1 → 23:59:60 / et0 → 00:00:00。
         let et0 = 536500869.1839298_f64;
         assert_eq!(
             et2utc_isoc_with(et0 - 2.0, 3, &lsk).unwrap(),

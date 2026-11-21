@@ -29,7 +29,7 @@ class ThirdBodyGravity(PhysicalModel):
 
     Args:
         body: 摄动天体名称（如 ``'MOON'``、``'SUN'``）。
-        mu: 引力参数（km³/s²）。为 ``None`` 时，在 ``to_rust_spec`` 中
+        mu: 引力参数（km^3/s^2）。为 ``None`` 时，在 ``to_rust_spec`` 中
             从 ``system.gravitational_parameter(body)`` 获取。
     """
 

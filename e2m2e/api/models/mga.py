@@ -21,7 +21,7 @@ class MissionArchitectureSearchRequest(_ApiModel):
 
     纯网格搜索：发射窗口按 ``launch_window_step_days`` 进给，逐 leg TOF 区间按
     ``leg_tof_step_days`` 进给，两者笛卡尔积的全部组合逐格求解。中间天体即飞越
-    体（无动力 V∞ 旋转）。
+    体（无动力 Vinf 旋转）。
     """
 
     body_sequence: list[str] = Field(
@@ -41,7 +41,7 @@ class MissionArchitectureSearchRequest(_ApiModel):
     )
     leg_tof_ranges: list[list[float]] = Field(
         min_length=1,
-        description="逐 leg 飞行时间范围 [[min, max], ...]（天；长度 = 天体序列长度 − 1）",
+        description="逐 leg 飞行时间范围 [[min, max], ...]（天；长度 = 天体序列长度 - 1）",
     )
     leg_tof_step_days: float = Field(
         default=1.0, gt=0.0, description="逐 leg TOF 网格步长（天，全 leg 共用）"
@@ -49,16 +49,16 @@ class MissionArchitectureSearchRequest(_ApiModel):
     min_flyby_pericenter_km: list[float] = Field(
         default_factory=list,
         description=(
-            "逐飞越天体最小近心点半径 (km)，长度 = 天体序列长度 − 2（两体序列为"
+            "逐飞越天体最小近心点半径 (km)，长度 = 天体序列长度 - 2（两体序列为"
             "空表；体半径倍数换算由调用方负责）"
         ),
     )
     v_inf_match_tol_km_s: float = Field(
         default=0.1,
         ge=0.0,
-        description=("无动力 flyby 的 |v∞in|=|v∞out| 等模筛选容差 (km/s)，超差格剔除"),
+        description=("无动力 flyby 的 |vinf in|=|vinf out| 等模筛选容差 (km/s)，超差格剔除"),
     )
-    top_n: int = Field(default=5, ge=1, le=50, description="返回候选数上限（按总 ΔV 升序）")
+    top_n: int = Field(default=5, ge=1, le=50, description="返回候选数上限（按总 Delta V 升序）")
 
     @model_validator(mode="after")
     def _validate_grid_consistency(self) -> MissionArchitectureSearchRequest:
@@ -67,7 +67,7 @@ class MissionArchitectureSearchRequest(_ApiModel):
         n_legs = n_bodies - 1
         if len(self.leg_tof_ranges) != n_legs:
             raise ValueError(
-                f"leg_tof_ranges 长度须为 {n_legs}（天体序列长度 − 1），"
+                f"leg_tof_ranges 长度须为 {n_legs}（天体序列长度 - 1），"
                 f"得到 {len(self.leg_tof_ranges)}"
             )
         for k, leg_range in enumerate(self.leg_tof_ranges):
@@ -80,7 +80,7 @@ class MissionArchitectureSearchRequest(_ApiModel):
                 raise ValueError(f"leg {k} 的 TOF 范围须满足 min < max，得到 {leg_range}")
         if len(self.min_flyby_pericenter_km) != n_bodies - 2:
             raise ValueError(
-                f"min_flyby_pericenter_km 长度须为 {n_bodies - 2}（天体序列长度 − 2），"
+                f"min_flyby_pericenter_km 长度须为 {n_bodies - 2}（天体序列长度 - 2），"
                 f"得到 {len(self.min_flyby_pericenter_km)}"
             )
         if any(
@@ -114,11 +114,11 @@ class MgaFlybyInfo(_ApiModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     body: str = Field(description="飞越天体名")
-    v_inf_km_s: float = Field(description="进入/离开双曲段 V∞ 模 (km/s)")
-    turn_angle_deg: float = Field(description="flyby 转角 δ（度）")
+    v_inf_km_s: float = Field(description="进入/离开双曲段 Vinf 模 (km/s)")
+    turn_angle_deg: float = Field(description="flyby 转角 delta（度）")
     pericenter_radius_km: float | None = Field(
         default=None,
-        description="近心点半径 (km)；δ=0（零退化）时为 null，避免 JSON 非有限值（#698 口径）",
+        description="近心点半径 (km)；delta=0（零退化）时为 null，避免 JSON 非有限值（#698 口径）",
     )
     tisserand_before: float = Field(
         description="借力前日心 Tisserand 参数（参考体 = 该飞越天体半长轴）"
@@ -129,19 +129,19 @@ class MgaFlybyInfo(_ApiModel):
 
 
 class MgaChainCandidate(_ApiModel):
-    """一条可行 MGA 链候选（按总 ΔV 升序排列）。"""
+    """一条可行 MGA 链候选（按总 Delta V 升序排列）。"""
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     launch_epoch_jd_tdb: float = Field(description="发射历元（JD_TDB）")
-    leg_tofs_days: list[float] = Field(description="逐 leg 飞行时间（天），长度 = 天体数 − 1")
+    leg_tofs_days: list[float] = Field(description="逐 leg 飞行时间（天），长度 = 天体数 - 1")
     departure_v_inf_km_s: float = Field(description="出发双曲剩余速度模 (km/s)")
     arrival_v_inf_km_s: float = Field(description="到达双曲剩余速度模 (km/s)")
     total_delta_v_km_s: float = Field(
-        description="总 ΔV = 出发 v∞ + 到达 v∞ (km/s)（MGA 快筛惯例，无中途冲量）"
+        description="总 Delta V = 出发 vinf + 到达 vinf (km/s)（MGA 快筛惯例，无中途冲量）"
     )
     flybys: list[MgaFlybyInfo] = Field(
-        default_factory=list, description="逐中间天体的飞越评估，长度 = 天体数 − 2"
+        default_factory=list, description="逐中间天体的飞越评估，长度 = 天体数 - 2"
     )
 
 
@@ -153,7 +153,7 @@ class MissionArchitectureSearchResponse(ResultResponse):
     candidates: list[MgaChainCandidate] = Field(
         default_factory=list,
         description=(
-            "可行候选（按总 ΔV 升序，至多 top_n 条）：无候选时为空表，"
+            "可行候选（按总 Delta V 升序，至多 top_n 条）：无候选时为空表，"
             "状态三元组给出原因（Lambert 无解 / flyby 约束全剔）"
         ),
     )

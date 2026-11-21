@@ -8,27 +8,27 @@
     \\dot{B}(t) = M(t)\\,B(t) - B(t)\\,D,\\qquad B^{T} J B = J,
 
 其中 ``M(t)`` 是替代轨道邻域的时变线性化矩阵，``D`` 是实标准形矩阵
-（一双曲方向 ``±λ``，两中心方向 ``±i ω_p``、``±i ω_v``），``J`` 是 6 维
-辛矩阵。``B(t)`` 把受迫线性化系统化为常系数的 ``Ẏ = D·Y``。
+（一双曲方向 ``±lambda``，两中心方向 ``±i omega_p``、``±i omega_v``），``J`` 是 6 维
+辛矩阵。``B(t)`` 把受迫线性化系统化为常系数的 ``Y_dot = D·Y``。
 
 两种实现：
 
 - **矩阵法** （``method="matrix"``）：把 ``B`` 展平为 36 维状态直接积分
-  ``Ḃ = M·B − B·D``，事后用 Newton 迭代把每个采样点的 ``B`` 投影到
+  ``B_dot = M·B - B·D``，事后用 Newton 迭代把每个采样点的 ``B`` 投影到
   最近的辛矩阵（qiao ``Code08_QuasiFloquet``）；
-- **李代数法** （``method="lie_algebra"``）：参数化 ``B = B₀·exp(ξ)``，
-  ``ξ ∈ sp(6, R)`` （21 维），在李代数里做修正，``B`` 自动保辛（qiao
+- **李代数法** （``method="lie_algebra"``）：参数化 ``B = B_0·exp(xi)``，
+  ``xi in sp(6, R)`` （21 维），在李代数里做修正，``B`` 自动保辛（qiao
   ``Code08_QuasiFloquet_LA``）；
 - **常数法** （``method="constant"``）：CR3BP 下 ``M`` 是常数矩阵，
-  方程 ``Ḃ = M·B − B·D`` 有常数解 ``B = V`` （把 ``M`` 化到实标准形
-  ``D`` 的变换矩阵）。``V`` 的元素 O(1)、不随 ``e^{λt}`` 增长，投影到
+  方程 ``B_dot = M·B - B·D`` 有常数解 ``B = V`` （把 ``M`` 化到实标准形
+  ``D`` 的变换矩阵）。``V`` 的元素 O(1)、不随 ``e^{lambda t}`` 增长，投影到
   QF 坐标的 Hamiltonian 系数保持常数，中心流形化简的同调方程退化为
   代数除法（Gómez vol III §2.7.1），无需 FFT 频域求解。矩阵法/多点
   打靶在 CR3BP 下解出的时变解（``B(0)=I`` 前向或 ``B(T)=I`` 末端）使
   系数随窗口变化，短窗口下 FFT 求解器因频率分辨率不足产生系统偏差。
 
 辛保持性的数值保证：当 ``M(t)`` 与 ``D`` 都是 Hamilton 矩阵
-（``MᵀJ + JM = 0``）时，``BᵀJB`` 是 ``Ḃ`` 方程的精确首次积分，因此
+（``M^TJ + JM = 0``）时，``B^TJB`` 是 ``B_dot`` 方程的精确首次积分，因此
 本模块刻意构造 ``M(t) = J·S(t)`` （``S`` 对称）以保证辛约束在
 ``<1e-12`` 量级成立；矩阵法仍在末尾做一次辛投影兜底。
 
@@ -61,7 +61,7 @@ if TYPE_CHECKING:
 # 辛结构与实标准形
 # ---------------------------------------------------------------------------
 
-#: 6 维辛矩阵 ``J = [[0, I₃], [-I₃, 0]]`` （位置在前、动量在后）。
+#: 6 维辛矩阵 ``J = [[0, I_3], [-I_3, 0]]`` （位置在前、动量在后）。
 J6: npt.NDArray[np.floating] = np.block(
     [[np.zeros((3, 3)), np.eye(3)], [-np.eye(3), np.zeros((3, 3))]]
 )
@@ -70,15 +70,15 @@ J6: npt.NDArray[np.floating] = np.block(
 def real_normal_form_matrix(lam: float, wp: float, wv: float) -> npt.NDArray[np.floating]:
     """构造 6×6 实标准形矩阵 ``D``。
 
-    对应 qiao ``Global_File`` 中固化的 ``Mat_D``：一双曲方向 ``±λ``、
-    平面内中心方向 ``±i ω_p``、垂直中心方向 ``±i ω_v``。基底顺序与
-    qiao 一致：``[p₁, q₁, q₂, p₂, ...]``，指数 0 双曲、指数 1/4 平面
+    对应 qiao ``Global_File`` 中固化的 ``Mat_D``：一双曲方向 ``±lambda``、
+    平面内中心方向 ``±i omega_p``、垂直中心方向 ``±i omega_v``。基底顺序与
+    qiao 一致：``[p_1, q_1, q_2, p_2, ...]``，指数 0 双曲、指数 1/4 平面
     中心对、指数 2/5 垂直中心对。
 
     Args:
-        lam: 双曲特征指数 λ（>0）。
-        wp: 平面内中心频率 ω_p（>0）。
-        wv: 垂直中心频率 ω_v（>0）。
+        lam: 双曲特征指数 lambda（>0）。
+        wp: 平面内中心频率 omega_p（>0）。
+        wv: 垂直中心频率 omega_v（>0）。
 
     Returns:
         ``(6, 6)`` 实标准形矩阵 ``D``。
@@ -98,24 +98,24 @@ def real_normal_form_transform(
 ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
     """CR3BP 常数 QF 变换矩阵 ``V``：``X = V·Y`` 把常数 ``M`` 化为实标准形。
 
-    ``M`` 必须是**常数 Hamilton 矩阵** （``MᵀJ + JM = 0``，如
+    ``M`` 必须是**常数 Hamilton 矩阵** （``M^TJ + JM = 0``，如
     :func:`_cr3bp_hamiltonian_linearization` 的输出）：Hamilton 矩阵的
     特征向量满足 J 正交性，实标准形基 ``V`` 才能同时辛归一化与对角化
-    （速度框架 ``[[0,I],[S,−2Ω×]]`` 不是 Hamilton 矩阵，其基无法辛
+    （速度框架 ``[[0,I],[S,-2 Omega×]]`` 不是 Hamilton 矩阵，其基无法辛
     归一化，``symplectic_project`` 会破坏对角化）。特征值为一对实
-    ``±λ`` 与两对纯虚 ``±i·ω_p``、``±i·ω_v``。``V`` 的列按
+    ``±lambda`` 与两对纯虚 ``±i·omega_p``、``±i·omega_v``。``V`` 的列按
     :func:`real_normal_form_matrix` 的基底顺序取实标准形基：
 
     .. math::
 
-        V = [v_λ,\\ \\mathrm{Re}(v_{ω_p}),\\ \\mathrm{Re}(v_{ω_v}),
-             v_{-λ},\\ \\mathrm{Im}(v_{ω_p}),\\ \\mathrm{Im}(v_{ω_v})]
+        V = [v_lambda,\\ \\mathrm{Re}(v_{omega_p}),\\ \\mathrm{Re}(v_{omega_v}),
+             v_{-lambda},\\ \\mathrm{Im}(v_{omega_p}),\\ \\mathrm{Im}(v_{omega_v})]
 
-    并做辛归一化（``v_iᵀJv_{i+3} = 1`` 的列缩放 + 符号）与
-    :func:`symplectic_project` 精修，使 ``VᵀJV = J``、``V⁻¹MV = D``。
-    注：``ω_p`` 与 ``ω_v`` 按频率升序无法区分面内/面外（L1/L2 面内
+    并做辛归一化（``v_i^TJv_{i+3} = 1`` 的列缩放 + 符号）与
+    :func:`symplectic_project` 精修，使 ``V^TJV = J``、``V^-1MV = D``。
+    注：``omega_p`` 与 ``omega_v`` 按频率升序无法区分面内/面外（L1/L2 面内
     频率更大），本函数按**特征向量的 z 分量占优** 区分：z 占优为
-    ``ω_v`` （垂直）、x/y 占优为 ``ω_p`` （平面）。
+    ``omega_v`` （垂直）、x/y 占优为 ``omega_p`` （平面）。
 
     Args:
         M: ``(6, 6)`` 常数 Hamilton 线性化矩阵。
@@ -128,24 +128,24 @@ def real_normal_form_transform(
     eigvals, eigvecs = np.linalg.eig(M)
     tol = 1e-8 * max(1.0, float(np.max(np.abs(eigvals))))
 
-    v_pos: npt.NDArray[np.complexfloating] | None = None  # +λ
-    v_neg: npt.NDArray[np.complexfloating] | None = None  # -λ
-    v_imag: list[tuple[float, npt.NDArray[np.complexfloating]]] = []  # +iω 族
+    v_pos: npt.NDArray[np.complexfloating] | None = None  # +lambda
+    v_neg: npt.NDArray[np.complexfloating] | None = None  # -lambda
+    v_imag: list[tuple[float, npt.NDArray[np.complexfloating]]] = []  # +iomega 族
     for ev, vec in zip(eigvals, eigvecs.T, strict=True):
-        if abs(ev.imag) <= tol:  # 实特征值 ±λ
+        if abs(ev.imag) <= tol:  # 实特征值 ±lambda
             if ev.real > 0 and v_pos is None:
                 v_pos = vec
             elif ev.real < 0 and v_neg is None:
                 v_neg = vec
-        elif abs(ev.real) <= tol and ev.imag > 0:  # 正虚特征值 +iω
+        elif abs(ev.real) <= tol and ev.imag > 0:  # 正虚特征值 +iomega
             v_imag.append((float(ev.imag), vec))
     if v_pos is None or v_neg is None or len(v_imag) < 2:
         raise ValueError(
-            f"M 的特征值结构不符合共线平动点（需要 ±λ、±iω_p、±iω_v），"
+            f"M 的特征值结构不符合共线平动点（需要 ±lambda、±iomega_p、±iomega_v），"
             f"实际谱：{sorted(round(abs(ev), 6) for ev in eigvals)}"
         )
 
-    # 面内/面外按特征向量方向区分：z 占优 = 垂直（ω_v），x/y 占优 = 平面（ω_p）
+    # 面内/面外按特征向量方向区分：z 占优 = 垂直（omega_v），x/y 占优 = 平面（omega_p）
     def _z_dominance(v: npt.NDArray[np.complexfloating]) -> float:
         return float(np.abs(v[2]) / (np.abs(v).max() + 1e-300))
 
@@ -154,7 +154,8 @@ def real_normal_form_transform(
     else:
         v_wp, v_wv = v_imag[0][1], v_imag[1][1]
 
-    # 列顺序：[q1, q2, q3, p1, p2, p3] = [v_λ, Re(v_ωp), Re(v_ωv), v_-λ, Im(v_ωp), Im(v_ωv)]
+    # 列顺序：[q1, q2, q3, p1, p2, p3] = [v_lambda, Re(v_omega p), Re(v_omega v),
+    #   v_-lambda, Im(v_omega p), Im(v_omega v)]
     V = np.zeros((6, 6), dtype=float)
     V[:, 0] = np.real(v_pos)
     V[:, 3] = np.real(v_neg)
@@ -163,8 +164,8 @@ def real_normal_form_transform(
     V[:, 2] = np.real(v_wv)
     V[:, 5] = np.imag(v_wv)
 
-    # 辛归一化：每对 (q_i, p_i) 的 J 内积 s_i = v_qiᵀ J v_pi 应非零；
-    # 缩放 v_qi·a、v_pi·a（a = 1/√|s_i|），符号取正。
+    # 辛归一化：每对 (q_i, p_i) 的 J 内积 s_i = v_qi^T J v_pi 应非零；
+    # 缩放 v_qi·a、v_pi·a（a = 1/sqrt|s_i|），符号取正。
     for i in range(3):
         s = float(V[:, i] @ J6 @ V[:, i + 3])
         if abs(s) < 1e-14:
@@ -176,7 +177,7 @@ def real_normal_form_transform(
             V[:, i + 3] *= -1.0
 
     V = symplectic_project(V)
-    D = np.linalg.solve(V, M @ V)  # V⁻¹MV
+    D = np.linalg.solve(V, M @ V)  # V^-1MV
     return V, D
 
 
@@ -186,27 +187,27 @@ def _cr3bp_hamiltonian_linearization(
 ) -> npt.NDArray[np.floating]:
     """CR3BP 共线平动点处的 Hamiltonian 框架线性化矩阵（Hamilton 矩阵）。
 
-    动量坐标 ``(q, p)`` 下 ``H₂ = ½‖p‖² + pᵀ·C·q − ½qᵀ·S_grav·q``
-    （``C = Ω×`` 为旋转耦合、``S_grav`` 为纯引力势 Hessian，无离心），
+    动量坐标 ``(q, p)`` 下 ``H_2 = ½||p||^2 + p^T·C·q - ½q^T·S_grav·q``
+    （``C = Omega×`` 为旋转耦合、``S_grav`` 为纯引力势 Hessian，无离心），
     正则方程线性化：
 
     .. math::
 
         M_H = \\begin{pmatrix} C & I \\\\ S_{grav} & C \\end{pmatrix}
 
-    满足 ``M_HᵀJ + J·M_H = 0`` （Hamilton 矩阵），其特征向量具有
+    满足 ``M_H^TJ + J·M_H = 0`` （Hamilton 矩阵），其特征向量具有
     J 正交性，可构造同时辛归一化与对角化的实标准形变换
     （:func:`real_normal_form_transform`）。速度框架
-    ``[[0, I], [S_eff, −2Ω×]]`` 不是 Hamilton 矩阵，不可用于此。
+    ``[[0, I], [S_eff, -2 Omega×]]`` 不是 Hamilton 矩阵，不可用于此。
 
     Args:
-        r_lp: 平动点位置（地心会合系，如 ``(1+γ, 0, 0)``）。
+        r_lp: 平动点位置（地心会合系，如 ``(1+gamma, 0, 0)``）。
         mu: 系统质量比。
 
     Returns:
         ``(6, 6)`` Hamilton 线性化矩阵 ``M_H``。
     """
-    C = np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 0.0]])  # Ω×
+    C = np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 0.0]])  # Omega×
     S = _cr3bp_hessian_symmetric(np.asarray(r_lp, dtype=float).ravel(), mu)
     S_grav = S - np.diag([1.0, 1.0, 0.0])  # 去掉有效势离心（动量框架不含离心）
     M = np.zeros((6, 6), dtype=float)
@@ -225,7 +226,7 @@ def _cr3bp_hamiltonian_linearization(
 def build_sp6_basis() -> list[npt.NDArray[np.floating]]:
     """构造 sp(6, R) 的 21 维正交基 ``{E_k}`` （Frobenius 归一）。
 
-    三块结构：``A`` 块 ``n²=9`` （``E_ij = e_i e_jᵀ − e_{n+j} e_{n+i}ᵀ``）、
+    三块结构：``A`` 块 ``n^2=9`` （``E_ij = e_i e_j^T - e_{n+j} e_{n+i}^T``）、
     ``B`` 块 ``n(n+1)/2=6`` （右上对称）、``C`` 块 ``n(n+1)/2=6``
     （左下对称）。对应 qiao ``_build_sp6_basis``。
     """
@@ -264,7 +265,7 @@ def sp6_to_vector(
 def vector_to_sp6(
     xi: npt.ArrayLike, basis: list[npt.NDArray[np.floating]]
 ) -> npt.NDArray[np.floating]:
-    """21 维系数向量 → sp(6) 矩阵 ``M = Σ ξ_k E_k``。"""
+    """21 维系数向量 → sp(6) 矩阵 ``M = Sigma xi_k E_k``。"""
     xi_arr = np.asarray(xi, dtype=float).ravel()
     out = np.zeros((6, 6), dtype=float)
     for k, E_k in enumerate(basis):
@@ -304,7 +305,7 @@ class QuasiFloquetResult:
 
     @property
     def max_symplectic_error(self) -> float:
-        """所有采样点上 ``‖BᵀJB − J‖∞`` 的最大值。"""
+        """所有采样点上 ``||B^TJB - J||inf `` 的最大值。"""
         if self.B_samples.shape[0] == 0:
             return float("nan")
         err = 0.0
@@ -341,14 +342,14 @@ class QuasiFloquetResult:
 
 
 def _cr3bp_hessian_symmetric(r: npt.NDArray[np.floating], mu: float) -> npt.NDArray[np.floating]:
-    """地心会合系下有效势 ``Ω`` 的对称 Hessian（无量纲）。
+    """地心会合系下有效势 ``Omega`` 的对称 Hessian（无量纲）。
 
     坐标系与 qiao ``Dynfunc_rho`` 一致：地心会合系（地球在原点、月球在
-    ``(1,0,0)``）。``r`` 为该系下的位置（如 ``ρ + 平动点位置``）。
+    ``(1,0,0)``）。``r`` 为该系下的位置（如 ``rho + 平动点位置``）。
 
-    有效势 ``Ω = ½(x²+y²) + (1−μ)/r₁ + μ/r₂`` （离心绕地心，仅 x-y 平面），
-    其 Hessian 对角为 ``(1+2c₂, 1−c₂, −c₂)``，其中
-    ``c₂ = (1−μ)/r₁³ + μ/r₂³``，``r₁=|r|`` （到地球）、``r₂=|r−(1,0,0)|`` （到月球）。
+    有效势 ``Omega = ½(x^2+y^2) + (1-mu)/r_1 + mu/r_2`` （离心绕地心，仅 x-y 平面），
+    其 Hessian 对角为 ``(1+2c_2, 1-c_2, -c_2)``，其中
+    ``c_2 = (1-mu)/r_1^3 + mu/r_2^3``，``r_1=|r|`` （到地球）、``r_2=|r-(1,0,0)|`` （到月球）。
     """
     mu1 = 1.0 - mu
     r1 = r  # 到地球（地心会合系地球在原点）
@@ -378,21 +379,21 @@ def _build_M_at(
 
     ``M(t)`` 是**动量框架** （Hamiltonian 正则坐标 ``(q, p)``）的线性化
     （:func:`_cr3bp_hamiltonian_linearization` 同款，Hamilton 矩阵，
-    ``MᵀJ + JM = 0``）：
+    ``M^TJ + JM = 0``）：
 
-    ``M = [[C, I₃], [S_grav, C]]``，``C = Ω×`` （旋转耦合）、
+    ``M = [[C, I_3], [S_grav, C]]``，``C = Omega×`` （旋转耦合）、
     ``S_grav`` 为纯引力势 Hessian（无离心）。
 
-    选动量框架而非速度框架 ``[[0, I], [S_eff, −2Ω×]]`` 的原因：
+    选动量框架而非速度框架 ``[[0, I], [S_eff, -2 Omega×]]`` 的原因：
     (1) QF 变换 ``B`` 的消费方是 Hamiltonian（:func:`build_cr3bp_hamiltonian`
     的 ``(q,p)`` 坐标），``B`` 必须与 H 同框架；(2) 动量框架是 Hamilton
     矩阵，特征向量具有 J 正交性，实标准形变换 ``V`` 可同时辛归一化与
-    对角化，且 ``BᵀJB`` 是 ``Ḃ`` 方程的首次积分（速度框架两者皆不成立）。
+    对角化，且 ``B^TJB`` 是 ``B_dot`` 方程的首次积分（速度框架两者皆不成立）。
 
     关键：返回的求值器 ``M_at(t)`` 在任意 ``t`` 上**重新解析地** 计算
     ``S_grav`` （先对轨道位置线性插值，再算对称 Hessian），因此在 ODE 的
     每个自适应步上 ``M(t)`` 都是精确的 Hamilton 矩阵。这避免了先预计算
-    ``M`` 再线性插值导致 ``MᵀJ+JM=0`` 在节点之间失效、从而破坏辛
+    ``M`` 再线性插值导致 ``M^TJ+JM=0`` 在节点之间失效、从而破坏辛
     守恒的问题。
 
     返回 ``(M_at, M_stack)``：``M_at`` 为连续求值器，``M_stack`` 为
@@ -406,7 +407,7 @@ def _build_M_at(
     r_lp = np.asarray(ds_result.context.libration_position, dtype=float).ravel()
     t_arr = np.asarray(ds_result.tlist, dtype=float).ravel()
 
-    # 旋转耦合张量 C = Ω×（[[0,-1,0],[1,0,0],[0,0,0]]）
+    # 旋转耦合张量 C = Omega×（[[0,-1,0],[1,0,0],[0,0,0]]）
     omega_x = np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
 
     def assemble(rho: npt.NDArray[np.floating]) -> npt.NDArray[np.floating]:
@@ -446,7 +447,7 @@ def symplectic_project(
 ) -> npt.NDArray[np.floating]:
     """把 ``B`` 投影到最近的辛矩阵（Newton 迭代，qiao 风格）。
 
-    迭代 ``B ← B − ½ B (Jᵀ S)``，其中 ``S = BᵀJB − J``。
+    迭代 ``B ← B - ½ B (J^T S)``，其中 ``S = B^TJB - J``。
     """
     B = np.array(B, dtype=float)
     for _ in range(max_iter):
@@ -458,7 +459,7 @@ def symplectic_project(
 
 
 # ---------------------------------------------------------------------------
-# 矩阵法：直接积分 Ḃ = M·B − B·D
+# 矩阵法：直接积分 B_dot = M·B - B·D
 # ---------------------------------------------------------------------------
 
 
@@ -466,10 +467,10 @@ def _qf_rhs_factory(
     M_at: Callable[[float], npt.NDArray[np.floating]],
     D: npt.NDArray[np.floating],
 ) -> Callable[[float, npt.ArrayLike], npt.NDArray[np.floating]]:
-    """构造 36 维 QF 右端项 ``Ḃ = M(t)·B − B·D``。
+    """构造 36 维 QF 右端项 ``B_dot = M(t)·B - B·D``。
 
     ``M_at`` 在 ODE 自适应步的任意时刻重新计算 Hamilton 矩阵，从而
-    ``MᵀJ+JM=0`` 在整个积分区间精确成立。
+    ``M^TJ+JM=0`` 在整个积分区间精确成立。
     """
 
     def rhs(t: float, X: npt.ArrayLike) -> npt.NDArray[np.floating]:
@@ -490,25 +491,25 @@ def _solve_qf_matrix(
     atol: float = 1e-13,
     segment: float | None = None,
 ) -> npt.NDArray[np.floating]:
-    """矩阵法：从 ``B(t_0)=I`` 出发 DOP853 积分 ``Ḃ = M·B − B·D``。
+    """矩阵法：从 ``B(t_0)=I`` 出发 DOP853 积分 ``B_dot = M·B - B·D``。
 
     qiao ``Code08`` 在 36 维空间做多点打靶 + Newton；对 smoke 级小窗口，
     单次初值积分 + 末尾辛投影即可：``M``、``D`` 都是 Hamilton 矩阵，
-    ``BᵀJB=J`` 是精确首次积分，前向积分的辛误差仅由 ODE 容差累积，
+    ``B^TJB=J`` 是精确首次积分，前向积分的辛误差仅由 ODE 容差累积，
     ``symplectic_project`` 把残余误差拉回 ``<1e-13``。
 
     Args:
         segment: 分段辛重投影的段长（归一化 TU）。``None`` 时单次积分到底
-            （仅适合 ``λT < 10`` 的小窗口）。非 ``None`` 时把积分区间按
+            （仅适合 ``lambda T < 10`` 的小窗口）。非 ``None`` 时把积分区间按
             ``segment`` 分短段，每段末用 :func:`symplectic_project` 把 ``B``
-            拉回辛群，抑制双曲方向 ``e^(λt)`` 增长导致的辛误差累积。
+            拉回辛群，抑制双曲方向 ``e^(lambda t)`` 增长导致的辛误差累积。
             段长取 ``0.4``~``0.8`` （与 qiao ``node_step`` 一致，使单段
-            ``e^(λ·segment)`` 有限）。这避免长窗口的 overflow，但 ``B`` 的
-            双曲分量仍按 ``e^(λt)`` 物理增长（中心流形约化本就如此）。
+            ``e^(lambda·segment)`` 有限）。这避免长窗口的 overflow，但 ``B`` 的
+            双曲分量仍按 ``e^(lambda t)`` 物理增长（中心流形约化本就如此）。
 
             .. note::
                分段 + 投影是 ``qiao`` 完整多点打靶（块三对角 Newton）的最小
-               替代。对 ``λT ≳ 40`` （如 L2 的 30 天窗口）仍可能精度不足，
+               替代。对 ``lambda T gtrsim 40`` （如 L2 的 30 天窗口）仍可能精度不足，
                需完整多点打靶。
     """
     from ._solve_ivp_rust import solve_ivp_rust
@@ -543,11 +544,11 @@ def _solve_qf_segmented(
     rtol: float,
     atol: float,
 ) -> npt.NDArray[np.floating]:
-    """分段积分 ``Ḃ = M·B − B·D``，每段末辛投影。
+    """分段积分 ``B_dot = M·B - B·D``，每段末辛投影。
 
     段边界为 ``segment`` 的整数倍（夹在 ``[t_arr[0], t_arr[-1]]`` 之间）。
     每段独立 DOP853 积分，段末用 :func:`symplectic_project` 把 ``B`` 拉回
-    辛群，抑制 ``e^(λt)`` 增长导致的辛误差累积。段内对 ``t_arr`` 的采样点
+    辛群，抑制 ``e^(lambda t)`` 增长导致的辛误差累积。段内对 ``t_arr`` 的采样点
     用段积分的 ``t_eval`` 直接输出（Rust ``solve_ivp_py`` 无稠密输出插值器，
     故把采样点与段末 ``t_hi`` 一并纳入 ``t_eval`` 网格，确保段末投影用的
     ``B`` 位于精确段边界时刻）。
@@ -631,23 +632,23 @@ def _solve_qf_multipoint(
     """多点打靶法求 quasi-Floquet 变换 ``B(t)`` （qiao Code08 路径）。
 
     把区间 ``[t0, tf]`` 按 ``node_step`` 分短段，每段用 36 维向量化 STM
-    ``Φ_i = expm((I⊗M − D^T⊗I)·node_step)`` （短弧 ``e^(λ·node_step)`` 有限，
-    不 overflow），再解节点连续性方程 ``Φ_i·B_i = B_{i+1}`` （边界 ``B_N=I``）
+    ``Phi_i = expm((I otimes M - D^T otimes I)·node_step)`` （短弧 ``e^(lambda·node_step)`` 有限，
+    不 overflow），再解节点连续性方程 ``Phi_i·B_i = B_{i+1}`` （边界 ``B_N=I``）
     得各节点 ``B_i``，节点间用段 STM 单步稠密化。
 
     与单次积分 (:func:`_solve_qf_matrix`) 的根本区别：长窗口下 ``B(t)`` 的
-    双曲分量 ``e^(λt)`` 物理增长不可避免，但单次积分在 ``e^(λt)`` 大时浮点
+    双曲分量 ``e^(lambda t)`` 物理增长不可避免，但单次积分在 ``e^(lambda t)`` 大时浮点
     精度累积丢失（辛性破坏）；多点打靶把长积分换成短弧 STM 的代数连锁，
     每段 STM 精度保持，连锁求解是纯线性代数，辛误差不随窗口增长。
 
     对 CR3BP（``M`` 常数），所有段 STM 相同，连续性方程有显式解
-    ``B_i = Φ^{-(N-i)}·B_N`` （反向递推）；对时变 ``M``，逐段算 STM 后用
+    ``B_i = Phi^{-(N-i)}·B_N`` （反向递推）；对时变 ``M``，逐段算 STM 后用
     块三对角 Thomas 算法求解。
 
     Args:
         node_step: 节点间距（TU），默认 ``0.8`` （与 qiao ``Code08`` 一致，
-            使 ``e^(λ·node_step)`` 有限）。L2 ``λ≈2.16`` 时 ``0.8`` 给
-            ``e^1.73≈5.6``。
+            使 ``e^(lambda·node_step)`` 有限）。L2 ``lambda approx 2.16`` 时 ``0.8`` 给
+            ``e^1.73 approx 5.6``。
         rtol/atol: 段 STM 数值积分容差（时变 ``M`` 用；常数 ``M`` 用
             ``expm`` 解析）。
 
@@ -668,7 +669,7 @@ def _solve_qf_multipoint(
     n_nodes = t_nodes.size
 
     # 检测 M 是否常数（解析 CR3BP 线性化）：多点采样比较。
-    # 注意 DS 替代轨道让 M(t)=J·S(ρ(t)) 随轨道位置变化，即使底层是 CR3BP，
+    # 注意 DS 替代轨道让 M(t)=J·S(rho(t)) 随轨道位置变化，即使底层是 CR3BP，
     # 此时 M 非常数，须走时变分支（块三对角 Thomas）。
     M0 = np.asarray(M_at(t0), dtype=float)
     M_const = all(
@@ -681,8 +682,9 @@ def _solve_qf_multipoint(
     if M_const:
         # CR3BP：段 STM 解析，反向递推求节点 B。
         # 用 expm(-A36·dt) 作段逆（比 inv(expm(A36·dt)) 精确，避免大条件数求逆）。
-        # A36 是 vec(Ḃ)=vec(MB−BD) 的矩阵形式；numpy ravel 行优先，故
-        # vec(MB)=(M⊗I)vec(B)、vec(BD)=(I⊗D^T)vec(B)，A36 = M⊗I − I⊗D^T。
+        # A36 是 vec(B_dot)=vec(MB-BD) 的矩阵形式；numpy ravel 行优先，故
+        # vec(MB)=(M otimes I)vec(B)、vec(BD)=(I otimes D^T)vec(B)，
+        # A36 = M otimes I - I otimes D^T。
         A36 = np.kron(M0, I6) - np.kron(I6, D.T)
         Phi_inv_equal = expm(-A36 * node_step)
 
@@ -710,8 +712,8 @@ def _multipoint_thomas(
 ) -> list[npt.NDArray[np.floating]]:
     """时变 M 的块三对角多点打靶（qiao Code08:251-329 路径）。
 
-    高斯-牛顿迭代解连续性 ``Φ_i·B_i − B_{i+1} = 0`` （边界 ``B_N=I``），
-    正则化 ``D_i = I + Φ_i·Φ_i^T`` 保证可逆（Levenberg-Marquardt 式）。
+    高斯-牛顿迭代解连续性 ``Phi_i·B_i - B_{i+1} = 0`` （边界 ``B_N=I``），
+    正则化 ``D_i = I + Phi_i·Phi_i^T`` 保证可逆（Levenberg-Marquardt 式）。
     """
     from ._solve_ivp_rust import solve_ivp_rust
 
@@ -719,14 +721,14 @@ def _multipoint_thomas(
     n_nodes = t_nodes.size
     I36 = np.eye(36)
 
-    # 逐段算 36×36 STM Φ_i：积分 vec(Φ) 的 1296 维流，Φ̇ = A36(t)·Φ，Φ(t0)=I36。
+    # 逐段算 36×36 STM Phi_i：积分 vec(Phi) 的 1296 维流，Phi_dot = A36(t)·Phi，Phi(t0)=I36。
     # 对应 qiao Calc_Phi_QF 的 Dynfunc_Phi_QF（reshape X 为 36×36 再乘 A）。
     Phi_list: list[npt.NDArray[np.floating]] = []
     for k in range(n_nodes - 1):
 
         def rhs_phi(t: float, X1296: npt.ArrayLike) -> npt.NDArray[np.floating]:
             Phi = np.asarray(X1296, dtype=float).reshape(36, 36)
-            # A36(t) = M(t)⊗I − I⊗D^T（行优先 vec(B)）；Ḃ 各列 = A36·Φ 各列
+            # A36(t) = M(t) otimes I - I otimes D^T（行优先 vec(B)）；B_dot 各列 = A36·Phi 各列
             Mt = M_at(t)
             A36_t = np.kron(Mt, I6) - np.kron(I6, D.T)
             return (A36_t @ Phi).ravel()
@@ -810,7 +812,7 @@ def _densify_b_multipoint(
     B_out = np.zeros((n, 6, 6), dtype=float)
     rhs36 = _qf_rhs_factory(M_at, D)
 
-    # 预计算常数 M 的 36×36 矩阵（CR3BP 加速）。行优先：A36 = M⊗I − I⊗D^T。
+    # 预计算常数 M 的 36×36 矩阵（CR3BP 加速）。行优先：A36 = M otimes I - I otimes D^T。
     A36_const = np.kron(M0, I6) - np.kron(I6, D.T) if M_const else None
 
     for i, t in enumerate(t_arr):
@@ -836,7 +838,7 @@ def _densify_b_multipoint(
             B_out[i] = (phi_t @ B_nodes[k].ravel()).reshape(6, 6)
         else:
             # 时变 M：从节点 B_nodes[k] 积分 36 维 vec(B) 到 t。
-            # rhs36(t, B_6x6) 返回 Ḃ 的 6×6，这里对 vec(B)（36 维）操作。
+            # rhs36(t, B_6x6) 返回 B_dot 的 6×6，这里对 vec(B)（36 维）操作。
             def rhs_vec(tt: float, X36: npt.ArrayLike) -> npt.NDArray[np.floating]:
                 return rhs36(tt, np.asarray(X36).ravel().reshape(6, 6)).ravel()
 
@@ -852,7 +854,7 @@ def _densify_b_multipoint(
 
 
 # ---------------------------------------------------------------------------
-# 李代数法：B = B0·exp(ξ)
+# 李代数法：B = B0·exp(xi)
 # ---------------------------------------------------------------------------
 
 
@@ -867,21 +869,21 @@ def _solve_qf_lie(
 ) -> npt.NDArray[np.floating]:
     """李代数法：在辛群 ``Sp(6)`` 上推进 ``B(t)``，自动保辛。
 
-    参数化 ``B = exp(ξ)``、``ξ ∈ sp(6, R)``。要解 ``Ḃ = M B − B D``，
-    不能简单令 ``ξ̇ = B⁻¹ Ḃ``：``d/dt exp(ξ) = exp(ξ)·ξ̇`` 仅当
-    ``[ξ, ξ̇] = 0`` 时成立，一般情形需带 ``dexp`` 修正项
-    ``ξ̇ = ad_ξ/(1−e^{−ad_ξ})(B⁻¹Ḃ)``。该项的 Bernoulli 级数在
-    ``‖ξ‖ ≳ 2π`` （双曲方向 ``e^{λT}`` 增长后）发散，矩阵函数法在
-    ``1−e^{−ad_ξ}`` 奇异处失效，二者均不可靠。
+    参数化 ``B = exp(xi)``、``xi in sp(6, R)``。要解 ``B_dot = M B - B D``，
+    不能简单令 ``xi_dot = B^-1 B_dot``：``d/dt exp(xi) = exp(xi)·xi_dot`` 仅当
+    ``[xi, xi_dot] = 0`` 时成立，一般情形需带 ``dexp`` 修正项
+    ``xi_dot = ad_xi/(1-e^{-ad_xi})(B^-1B_dot)``。该项的 Bernoulli 级数在
+    ``||xi|| gtrsim 2 pi`` （双曲方向 ``e^{lambda T}`` 增长后）发散，矩阵函数法在
+    ``1-e^{-ad_xi}`` 奇异处失效，二者均不可靠。
 
     改用 **commutator-free 4 阶 Lie group 积分器** （每步
-    ``B ← B·exp(h·ξ_k)``，``ξ_k`` 由 RK4 加权的体速度
-    ``B⁻¹Ḃ`` 的 sp(6) 投影给出）：``B·exp(sp(6))`` 恒辛，且 RK4
-    以 ``h⁴`` 收敛到 ``Ḃ = M B − B D`` 的真解。这是数值稳健、
+    ``B ← B·exp(h·xi_k)``，``xi_k`` 由 RK4 加权的体速度
+    ``B^-1B_dot`` 的 sp(6) 投影给出）：``B·exp(sp(6))`` 恒辛，且 RK4
+    以 ``h^4`` 收敛到 ``B_dot = M B - B D`` 的真解。这是数值稳健、
     自动保辛（无需末尾投影）、忠实于 qiao 李代数法意图的实现。
 
     Args:
-        n_substeps: 相邻采样点之间的均匀子步数；``h⁴`` 误差随其增大
+        n_substeps: 相邻采样点之间的均匀子步数；``h^4`` 误差随其增大
             而下降，``40`` 对 smoke 级窗口给出与矩阵法 ``<1e-5`` 的
             一致性。非公开调参，保留在签名内仅供测试覆盖。
     """
@@ -892,7 +894,7 @@ def _solve_qf_lie(
     n = t_arr.size
 
     def body_velocity(t: float, B: npt.NDArray[np.floating]) -> npt.NDArray[np.floating]:
-        """体速度 ``B⁻¹ Ḃ`` 投影到 sp(6)（``M``、``D`` Hamilton 时无损）。"""
+        """体速度 ``B^-1 B_dot`` 投影到 sp(6)（``M``、``D`` Hamilton 时无损）。"""
         Bdot = M_at(t) @ B - B @ D
         return vector_to_sp6(sp6_to_vector(np.linalg.solve(B, Bdot), basis), basis)
 
@@ -927,19 +929,19 @@ class QuasiFloquetReducer:
     """quasi-Floquet 变换 reducer（上下文绑定）。
 
     通过 :meth:`reduce` 从一条 :class:`DynamicalSubstituteResult` 提取
-    时变线性化 ``M(t)``、求解 ``Ḃ = M·B − B·D``，并施加辛约束，
+    时变线性化 ``M(t)``、求解 ``B_dot = M·B - B·D``，并施加辛约束，
     输出可插值的 :class:`QuasiFloquetResult`。
 
     Args:
-        context: 归一化上下文（提供频率 ``ω_p``/``ω_v``、特征指数 λ）。
+        context: 归一化上下文（提供频率 ``omega_p``/``omega_v``、特征指数 lambda）。
         method: ``"matrix"`` （默认，36 维直接积分 + 辛投影）或
             ``"lie_algebra"`` （21 维 sp(6) 参数化，自动保辛）。
         project: 矩阵法是否在末尾做辛投影兜底（默认 ``True``）。
         rtol: ODE 相对容差。
         atol: ODE 绝对容差。
         segment: 矩阵法分段辛重投影的段长（TU）。``None`` （默认）单次积分，
-            适合 ``λT < 10`` 的小窗口；非 ``None`` 时分短段 + 每段辛投影，
-            抑制双曲方向 ``e^(λt)`` 增长导致的 overflow（详见
+            适合 ``lambda T < 10`` 的小窗口；非 ``None`` 时分短段 + 每段辛投影，
+            抑制双曲方向 ``e^(lambda t)`` 增长导致的 overflow（详见
             :func:`_solve_qf_matrix`）。
     """
 
@@ -973,7 +975,7 @@ class QuasiFloquetReducer:
 
         # 实标准形 D
         # 非 constant 方法用 qiao Global_File 固化频率；constant 方法（CR3BP）
-        # 在下方用 V 还原的 V⁻¹MV（M 特征值），保证 D 与 B 严格自洽。
+        # 在下方用 V 还原的 V^-1MV（M 特征值），保证 D 与 B 严格自洽。
         nu1, nu2 = self.context.central_frequencies
         lam = float(self.context.characteristic_exponent)
         D = real_normal_form_matrix(lam, float(nu1), float(nu2))

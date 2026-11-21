@@ -7,7 +7,7 @@
    ``b(t) = (rho, rhodot)``；
 2. **频域分解**：对 ``b(t)`` 做频率分析（NAFF/FFT），把受迫分量与
    中心流形分量分离；
-3. **生成函数 ``W(t)``**：对动量分量数值微分得 ``B̈``，由 ``Bdot2A``
+3. **生成函数 ``W(t)``**：对动量分量数值微分得 ``B_ddot``，由 ``Bdot2A``
    公式把 ``B`` 与 ``A`` 拼起来，组装 ``W_poly`` / ``Wdot_poly``。
 
 Public API：
@@ -339,7 +339,7 @@ class DynamicalSubstituteCorrector:
                 # 稠密输出失败即抛错，不用 2 点线性近似顶替：线性近似会
                 # 污染下游 FFT 频率分析；改由 pipeline 统一降级为 FAILED 结果。
                 raise RuntimeError(
-                    f"稠密输出积分失败（段 {i}: t∈[{t_lo:.6g}, {t_hi:.6g}]）：{sol.message}"
+                    f"稠密输出积分失败（段 {i}: t in [{t_lo:.6g}, {t_hi:.6g}]）：{sol.message}"
                 )
             # 段 i 的末时刻 = 段 i+1 的初时刻，避免 tlist 出现重复点
             if i < n_seg - 1 and sol.t.size > 1:
@@ -580,16 +580,16 @@ def _build_dynamics_rhs_circular(
 
     运动方程（平动点平衡项已消去，使 ``rho=0`` 是平衡点）::
 
-        ρ̈ = −μ_e·[(r0+ρ)/|r0+ρ|³ − r0/|r0|³]
-            −μ_m·[(r0+ρ−r_m)/|r0+ρ−r_m|³ − (r0−r_m)/|r0−r_m|³]
-            −2ω×ρ̇
+        rho_ddot = -mu_e·[(r0+rho)/|r0+rho|^3 - r0/|r0|^3]
+            -mu_m·[(r0+rho-r_m)/|r0+rho-r_m|^3 - (r0-r_m)/|r0-r_m|^3]
+            -2 omega×rho_dot
 
-    其中 ``r0`` 是平动点在地心会合系的位置（如 L2 = 1+γ）、``r_m=(1,0,0)``
-    是月球位置、``ω=ẑ``。此形式由 qiao ``Dynfunc_rho`` 第 69 行的
-    ``−μ_m·rm/|rm|³ − r0dotdot`` （平动点平衡条件）消去常数项得到。
+    其中 ``r0`` 是平动点在地心会合系的位置（如 L2 = 1+gamma）、``r_m=(1,0,0)``
+    是月球位置、``omega=z_hat``。此形式由 qiao ``Dynfunc_rho`` 第 69 行的
+    ``-mu_m·rm/|rm|^3 - r0dotdot`` （平动点平衡条件）消去常数项得到。
     """
-    mu_e = float(context.mu_e)  # 归一化地球引力常数（≈1−μ）
-    mu_m = float(context.mu_m)  # 归一化月球引力常数（≈μ）
+    mu_e = float(context.mu_e)  # 归一化地球引力常数（approx 1-mu）
+    mu_m = float(context.mu_m)  # 归一化月球引力常数（approx mu）
     r0 = np.asarray(context.libration_position, dtype=float).ravel()
     rm = np.array([1.0, 0.0, 0.0])  # 月球在地心会合系
     omega = np.array([0.0, 0.0, 1.0])

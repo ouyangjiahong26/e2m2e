@@ -21,10 +21,10 @@ from e2m2e.data.constants import Datum
 from e2m2e.data.kernels.manager import SPICEManager
 
 # 地球引力参数与赤道半径：WGS-84 基准（近地场景默认基准）。
-EARTH_MU = Datum.WGS84.earth_gm  # km³/s²
+EARTH_MU = Datum.WGS84.earth_gm  # km^3/s^2
 EARTH_RE = Datum.WGS84.earth_radius_km  # km
 # 月球引力参数：DE421 基准（地月系统默认基准）。
-MOON_MU = Datum.DE421.moon_gm  # km³/s²
+MOON_MU = Datum.DE421.moon_gm  # km^3/s^2
 
 # 哨兵：区分“未传 spice”（默认有 SPICE）与“显式传 None”（模拟资源缺失）。
 _SPICE_UNSET = object()

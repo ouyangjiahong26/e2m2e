@@ -131,7 +131,7 @@ where
                             * normal.transpose());
             }
 
-            // 协态变分还含 -(∂A/∂x)^T λ 对 δx 的直接贡献。对一般自然
+            // 协态变分还含 -(partial A/partial x)^T lambda 对 delta x 的直接贡献。对一般自然
             // 动力学回调，此处对 A 做中心差分，不要求调用方推导三阶张量。
             let mut da_dx = [[[0.0_f64; 6]; 6]; 3];
             for j in 0..6 {
@@ -180,7 +180,7 @@ where
                     y[12 + 11 + 12 * column],
                 );
                 let dposition = velocity_variation;
-                // 状态变分包含 A·δx 和控制的 B·(∂a/∂λv)·δλv。
+                // 状态变分包含 A·delta x 和控制的 B·(partial a/partial lambda v)·delta lambda v。
                 let dvelocity =
                     ar * position_variation + av * velocity_variation + dcontrol * lv_variation;
                 let (dc_lr, dc_lv) = costate_derivative(&lr_variation, &lv_variation, &ar, &av);

@@ -1,18 +1,18 @@
 """角动量管理联合控制（《控制方案.md》§1.6）。
 
 太阳光压力矩导致姿态角动量累积，需周期性卸载。姿态发动机布局由安装位置
-``rᵢ`` （相对质心，m）与喷气方向 ``eᵢ`` （单位矢量）描述，构造常数矩阵：
+``r_i`` （相对质心，m）与喷气方向 ``e_i`` （单位矢量）描述，构造常数矩阵：
 
-- ``E`` （3×N）：力臂矩阵，``E[:,i] = rᵢ × eᵢ``
-- ``E_r`` （3×N）：力矩方向矩阵，``E_r[:,i] = eᵢ``
+- ``E`` （3×N）：力臂矩阵，``E[:,i] = r_i × e_i``
+- ``E_r`` （3×N）：力矩方向矩阵，``E_r[:,i] = e_i``
 
 两种求解场景：
 
-1. **纯角动量卸载** （mode 4-6 的角动量事件）：``min ‖V‖²  s.t.  m·E_r·V = ΔM``
-2. **联合控制** （轨道控制 + 角动量卸载一次开机）：``min ‖V‖²  s.t.
-   E·V = Δv_orbital,  m·E_r·V = ΔM``
+1. **纯角动量卸载** （mode 4-6 的角动量事件）：``min ||V||^2  s.t.  m·E_r·V = Delta M``
+2. **联合控制** （轨道控制 + 角动量卸载一次开机）：``min ||V||^2  s.t.
+   E·V = Delta v_orbital,  m·E_r·V = Delta M``
 
-发动机数 N ≥ 6（6 维约束需 N 维自由度保证可解性）。
+发动机数 N >= 6（6 维约束需 N 维自由度保证可解性）。
 
 用户输入参考：MATLAB ``fmt_inputs_control.m`` 角动量块、控制方案 §1.6 图 5-38
 发动机安装示意（仅示意，布局必须作为用户输入）。
@@ -43,8 +43,8 @@ class EngineLayout:
     Attributes:
         positions_m: 安装位置（N×3，m，航天器本体坐标系质心为原点）
         directions: 喷气方向（N×3，单位矢量，构造时自动归一化）
-        E: 力臂矩阵（3×N），``E[:,i] = rᵢ × eᵢ``
-        E_r: 力矩方向矩阵（3×N），``E_r[:,i] = eᵢ``
+        E: 力臂矩阵（3×N），``E[:,i] = r_i × e_i``
+        E_r: 力矩方向矩阵（3×N），``E_r[:,i] = e_i``
     """
 
     positions_m: npt.NDArray[np.floating]
@@ -69,7 +69,7 @@ class EngineLayout:
         if np.any(norms < 1e-12):
             raise ValueError("directions 存在零矢量（无法归一化）")
         direc = direc / norms
-        # E[:,i] = rᵢ × eᵢ（力臂叉积）；E_r[:,i] = eᵢ
+        # E[:,i] = r_i × e_i（力臂叉积）；E_r[:,i] = e_i
         E = np.cross(pos, direc).T  # (3, N)
         E_r = direc.T  # (3, N)
         # frozen=True 需要 object.__setattr__
@@ -89,7 +89,7 @@ def validate_engine_layout(layout: EngineLayout) -> None:
     检查项（全部抛 ``ValueError``，附中文信息）：
 
     1. E_r 秩 < 3：角动量管理无解（三维角动量变化需 E_r 行满秩）
-    2. 增广 [E; E_r] 秩 < 6：联合控制不可解（存在 Δv_o + ΔM 组合无法同时满足）
+    2. 增广 [E; E_r] 秩 < 6：联合控制不可解（存在 Delta v_o + Delta M 组合无法同时满足）
 
     发动机数 N < 6 的检查在 ``EngineLayout.__post_init__`` 中完成。
     """
@@ -103,7 +103,7 @@ def validate_engine_layout(layout: EngineLayout) -> None:
     aug = np.vstack([E, E_r])
     if np.linalg.matrix_rank(aug, tol=1e-10) < 6:
         raise ValueError(
-            "增广矩阵 [E; E_r] 秩不足 6（联合控制不可解）：存在 Δv_o 与 ΔM 的"
+            "增广矩阵 [E; E_r] 秩不足 6（联合控制不可解）：存在 Delta v_o 与 Delta M 的"
             "组合无法同时满足。请检查发动机布局的力臂与方向配置。"
         )
 
@@ -130,14 +130,14 @@ def compute_delta_m(
     torque_nm: npt.ArrayLike,
     dt_sec: float,
 ) -> npt.NDArray[np.floating]:
-    """角动量卸载需求：ΔM = τ × Δt。
+    """角动量卸载需求：Delta M = tau × Delta t。
 
     Args:
         torque_nm: 3 矢量（N·m），SRP 力矩
         dt_sec: 自上次卸载以来的时间间隔（秒）
 
     Returns:
-        3 矢量（kg·m²/s）
+        3 矢量（kg·m^2/s）
     """
     tau = np.asarray(torque_nm, dtype=float)
     return tau * float(dt_sec)
@@ -150,11 +150,11 @@ def solve_momentum_unload(
 ) -> npt.NDArray[np.floating]:
     """纯角动量卸载求解。
 
-    ``min ‖V‖²  s.t.  m · E_r · V = ΔM``
+    ``min ||V||^2  s.t.  m · E_r · V = Delta M``
 
     Args:
         E_r: 力矩方向矩阵（3×N）
-        delta_m: 角动量需求（3 矢量，kg·m²/s）
+        delta_m: 角动量需求（3 矢量，kg·m^2/s）
         mass_kg: 航天器质量（kg）
 
     Returns:
@@ -175,15 +175,15 @@ def solve_joint_control(
 ) -> npt.NDArray[np.floating]:
     """联合控制求解（轨道控制 + 角动量卸载一次开机）。
 
-    ``min ‖V‖²  s.t.  E·V = Δv_orbital,  m·E_r·V = ΔM``
+    ``min ||V||^2  s.t.  E·V = Delta v_orbital,  m·E_r·V = Delta M``
 
-    增广线性方程组 ``A·V = b``，``A = [E; m·E_r]`` （6×N，N≥6）。
+    增广线性方程组 ``A·V = b``，``A = [E; m·E_r]`` （6×N，N >= 6）。
 
     Args:
         E: 力臂矩阵（3×N）
         E_r: 力矩方向矩阵（3×N）
         dv_orbital_mps: 轨道控制速度增量（3 矢量，m/s）
-        delta_m: 角动量需求（3 矢量，kg·m²/s）
+        delta_m: 角动量需求（3 矢量，kg·m^2/s）
         mass_kg: 航天器质量（kg）
 
     Returns:

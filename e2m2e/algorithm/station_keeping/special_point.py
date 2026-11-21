@@ -1,18 +1,19 @@
 """特征点控制（《控制方案.md》§1.2）。
 
-L3 点 Lissajous 轨道穿越地月连线坐标系的 x-z 平面时近似满足 ẋ=0（式
-5.31）；NRHO/Halo 作为晕轨道的特殊成员还满足 ż=0（式 5.32）。控制过程：
-在当前控制时刻 t₀ 施加 Δv，使轨道在第 1 次（或第 N 次）穿越 x-z 平面
-（y=0）时满足上述约束，牛顿迭代（式 5.33/5.34）求解，雅可比为从 t₀ 至
+L3 点 Lissajous 轨道穿越地月连线坐标系的 x-z 平面时近似满足 x_dot=0（式
+5.31）；NRHO/Halo 作为晕轨道的特殊成员还满足 z_dot=0（式 5.32）。控制过程：
+在当前控制时刻 t_0 施加 Delta v，使轨道在第 1 次（或第 N 次）穿越 x-z 平面
+（y=0）时满足上述约束，牛顿迭代（式 5.33/5.34）求解，雅可比为从 t_0 至
 穿越时刻状态转移矩阵的子矩阵；解不唯一时取最小范数解（本项目做法）。
 
 实现要点：
 
 - 传播在 GCRS 惯性系进行（Rust 42 维 STM 传播），约束在会合系评估：
   穿越检测用会合系 y 分量符号变化，约束残差用会合系速度分量
-- 雅可比：``∂ẋ_syn/∂v₀ = e1ᵀ·Φ[3:6,3:6]``、``∂ż_syn/∂v₀ = e3ᵀ·Φ[3:6,3:6]``
-  （会合系基向量 e1/e3 在穿越时刻求值；旋转/平移项不依赖 v₀，对雅可比
-  无贡献，穿越时刻随 v₀ 的变化项按 §1.2 的 STM 子矩阵处理忽略）
+- 雅可比：``partial x_dot_syn/partial v_0 = e1^T·Phi[3:6,3:6]``、
+  ``partial z_dot_syn/partial v_0 = e3^T·Phi[3:6,3:6]``
+  （会合系基向量 e1/e3 在穿越时刻求值；旋转/平移项不依赖 v_0，对雅可比
+  无贡献，穿越时刻随 v_0 的变化项按 §1.2 的 STM 子矩阵处理忽略）
 - 牛顿迭代每次重传播：初迭代粗网格全弧段找第 N 次穿越区间，后续迭代
   只在上次穿越时刻 ± 窗口内传播（穿越时刻收敛过程中移动很小）
 
@@ -73,8 +74,8 @@ class SpecialPointLaw:
     """特征点控制律。
 
     Attributes:
-        special_mode: 特征点控制模式——1=Lissajous 类型（约束 ẋ=0）；
-            2=halo/NRHO 类型（约束 ẋ=0 且 ż=0）
+        special_mode: 特征点控制模式——1=Lissajous 类型（约束 x_dot=0）；
+            2=halo/NRHO 类型（约束 x_dot=0 且 z_dot=0）
         crossings: 目标穿越次数 N（第 N 次穿越 x-z 平面），DFH 默认 3
         tolerance: 约束残差容差（无量纲会合系速度，1e-6 约合 1e-3 m/s）
         max_iter: 牛顿迭代上限
@@ -102,7 +103,7 @@ class SpecialPointLaw:
             raise ValueError(f"crossings 必须 >= 1，当前 {self.crossings}")
 
     def _constraint(self, v_syn: npt.NDArray[np.floating]) -> npt.NDArray[np.floating]:
-        """约束残差 g：mode 1 为 [ẋ]，mode 2 为 [ẋ, ż]（无量纲）。"""
+        """约束残差 g：mode 1 为 [x_dot]，mode 2 为 [x_dot, z_dot]（无量纲）。"""
         if self.special_mode == 1:
             return np.array([v_syn[0]])
         return np.array([v_syn[0], v_syn[2]])
@@ -113,10 +114,10 @@ class SpecialPointLaw:
         rotation: npt.NDArray[np.floating],
         v_c: float = 1.0,
     ) -> npt.NDArray[np.floating]:
-        """约束雅可比 ∂g/∂v₀：e1ᵀ·Φ_vv（mode 1）或 [e1ᵀ; e3ᵀ]·Φ_vv（mode 2）。
+        """约束雅可比 partial g/partial v_0：e1^T·Phi_vv（mode 1）或 [e1^T; e3^T]·Phi_vv（mode 2）。
 
         ``rotation`` 为会合系旋转矩阵 R（列 = e1/e2/e3），
-        ``stm_vv`` 为 Φ(t*,t₀) 的 3×3 速度块，
+        ``stm_vv`` 为 Phi(t*,t_0) 的 3×3 速度块，
         ``v_c`` 为特征速度（km/s，l_c/t_c），用于无量纲化（默认 1.0）。
         """
         e1 = rotation[:, 0]
@@ -199,7 +200,7 @@ class SpecialPointLaw:
         nominal: NominalOrbitView | None = None,
         grid_sec: float = 600.0,
     ) -> npt.NDArray[np.floating] | None:
-        """计算控制量 Δv（GCRS，km/s）。
+        """计算控制量 Delta v（GCRS，km/s）。
 
         Args:
             state0: 控制时刻状态（GCRS，km, km/s；通常为测量轨道状态）
@@ -209,7 +210,7 @@ class SpecialPointLaw:
             grid_sec: 首迭代粗网格间隔（秒）
 
         Returns:
-            Δv 矢量（km/s）；找不到穿越（弧段内不足 N 次）或未收敛时
+            Delta v 矢量（km/s）；找不到穿越（弧段内不足 N 次）或未收敛时
             返回 None
         """
         if self.synodic is None or self.horizon_sec is None:

@@ -2,11 +2,11 @@
 
 对应 qiao ``Code02_Legendre_expr.py``。思路：
 
-- 对单位矢量夹角的余弦 ``cos θ = (qv · r0v) / (q · r0)``，用 Legendre
-  多项式递推 ``P_{n+1} = ((2n+1)/(n+1)) x P_n − (n/(n+1)) P_{n-1}``
-  展开 ``1/|r - q| = (1/r0) Σ (q/r0)^n P_n(cos θ)``；
-- 每一项代回 ``q = sqrt(q1² + q2² + q3²)``，使展开式成为 ``q1, q2, q3``
-  的纯多项式（``P_n`` 是 ``cos θ`` 的多项式，因此 ``P_n((qv · r0v)/(q·r0))``
+- 对单位矢量夹角的余弦 ``cos theta = (qv · r0v) / (q · r0)``，用 Legendre
+  多项式递推 ``P_{n+1} = ((2n+1)/(n+1)) x P_n - (n/(n+1)) P_{n-1}``
+  展开 ``1/|r - q| = (1/r0) Sigma (q/r0)^n P_n(cos theta)``；
+- 每一项代回 ``q = sqrt(q1^2 + q2^2 + q3^2)``，使展开式成为 ``q1, q2, q3``
+  的纯多项式（``P_n`` 是 ``cos theta`` 的多项式，因此 ``P_n((qv · r0v)/(q·r0))``
   乘 ``(q/r0)^n`` 后得到以 ``q`` 为分母的各阶齐次多项式，乘 ``r0`` 后
   的总幂次恰为 ``n``，但符号上每阶仍含分母，待 ``r0`` 替换回符号后分母消去）；
 - 最后用 sympy 的 ``Poly`` 提取幂次 → 系数字典，再 ``trim_degree`` 截断
@@ -15,9 +15,9 @@
 API：
 
 - :class:`LegendreExpansionResult` —— 展开产物：幂次 → sympy 系数字典
-  （``Le`` 标量场，其它天体调用方负责乘 ``-μ``）、``term_count``、``max_degree``。
+  （``Le`` 标量场，其它天体调用方负责乘 ``-mu``）、``term_count``、``max_degree``。
 - :func:`expand_legendre_1_over_r` —— 入口函数，构造标量场。
-- :func:`expand_legendre_for_body` —— 给已构造好的 ``Le`` 标上 ``-μ``
+- :func:`expand_legendre_for_body` —— 给已构造好的 ``Le`` 标上 ``-mu``
   乘子，按幂次直接给到 ``hamiltonian.build_hamiltonian`` 使用。
 
 本模块中 ``sympy`` 仅在函数内部惰性导入，``e2m2e.algorithm.normal_form``
@@ -63,10 +63,10 @@ class LegendreExpansionResult:
 def expand_legendre_1_over_r(
     max_degree: int = DEFAULT_COLLINEAR_ORDER,
 ) -> LegendreExpansionResult:
-    r"""对 1/\|(rx, ry, rz) − (q1, q2, q3)\| 做 Legendre 多项式展开。
+    r"""对 1/\|(rx, ry, rz) - (q1, q2, q3)\| 做 Legendre 多项式展开。
 
     返回 sympy 系数多项式 dict：键为 ``(n1, n2, n3, n4, n5, n6)``，
-    值为 sympy 系数（标量场不带 ``μ`` 乘子；乘子由调用方在
+    值为 sympy 系数（标量场不带 ``mu`` 乘子；乘子由调用方在
     :func:`expand_legendre_for_body` 或 ``hamiltonian`` 中补上）。
 
     Args:
@@ -77,7 +77,7 @@ def expand_legendre_1_over_r(
         :class:`LegendreExpansionResult`。
     """
     if max_degree < 1:
-        raise ValueError(f"max_degree 必须 ≥ 1，得到 {max_degree}")
+        raise ValueError(f"max_degree 必须 >= 1，得到 {max_degree}")
 
     # 局部导入：保持 ``import e2m2e.algorithm.normal_form`` 不强制依赖 sympy。
     from sympy import Integer, Matrix, expand, simplify, sqrt, symbols
@@ -109,7 +109,7 @@ def expand_legendre_1_over_r(
         total += term
     total = simplify(total / r0)
 
-    # q = sqrt(q1² + q2² + q3²)，分母的 q 与 r0 经乘除后抵消
+    # q = sqrt(q1^2 + q2^2 + q3^2)，分母的 q 与 r0 经乘除后抵消
     q_expr = sqrt(q1**2 + q2**2 + q3**2)
     total = simplify(total.subs(q, q_expr))
 
@@ -136,7 +136,7 @@ def expand_legendre_for_body(
     expansion: LegendreExpansionResult,
     mu: float,
 ) -> dict[tuple[int, ...], object]:
-    """把 ``-μ · Le`` 形式应用到 Legendre 标量场，输出 ``hamiltonian`` 用 dict。
+    """把 ``-mu · Le`` 形式应用到 Legendre 标量场，输出 ``hamiltonian`` 用 dict。
 
     Args:
         expansion: :func:`expand_legendre_1_over_r` 的结果。
@@ -144,7 +144,7 @@ def expand_legendre_for_body(
 
     Returns:
         与 ``expansion.polynomial`` 同形状、键相同的 dict；每个系数
-        变为原系数乘 ``-μ``。
+        变为原系数乘 ``-mu``。
     """
     result: dict[tuple[int, ...], object] = {}
     for pow_tuple, coef in expansion.polynomial.items():

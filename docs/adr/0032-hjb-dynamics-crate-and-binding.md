@@ -33,7 +33,7 @@ docs/architecture/hjb-subsystem.md; this entry only fixes decisions.
    problems (six dims + time) belong to downstream two-level neural-network
    tiers, never solved on structured grids.
 5. State semantics documented: standard nondimensional synodic frame; angular
-   speed identically 1, not a parameter; μ fixed at construction; state order
+   speed identically 1, not a parameter; mu fixed at construction; state order
    (x, y, vx, vy); four-dimensional states lift to three-dimensional as z = vz = 0
    sections.
 

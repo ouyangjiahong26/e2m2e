@@ -14,7 +14,7 @@ pytestmark = pytest.mark.force
 
 
 def test_single_impulsive_burn_changes_velocity_and_energy():
-    """单脉冲 @ t0、零外力：末速度 = 初速度 + Δv；比动能变化 = v·Δv + 0.5|Δv|²。"""
+    """单脉冲 @ t0、零外力：末速度 = 初速度 + Delta v；比动能变化 = v·Delta v + 0.5|Delta v|^2。"""
     system = FakeSystem()
     fm = ForceModel(system)  # 无力模型 → 零加速度
 
@@ -27,10 +27,10 @@ def test_single_impulsive_burn_changes_velocity_and_energy():
 
     final = result["states"][-1]
 
-    # 零外力下 coast 不改速度；末速度 = 初速度 + Δv
+    # 零外力下 coast 不改速度；末速度 = 初速度 + Delta v
     np.testing.assert_allclose(final[3:6], v0 + dv, rtol=1e-12)
 
-    # 比动能变化 = v·Δv + 0.5|Δv|²
+    # 比动能变化 = v·Delta v + 0.5|Delta v|^2
     delta_energy = 0.5 * (np.dot(final[3:6], final[3:6]) - np.dot(v0, v0))
     expected = np.dot(v0, dv) + 0.5 * np.dot(dv, dv)
     np.testing.assert_allclose(delta_energy, expected, rtol=1e-12)

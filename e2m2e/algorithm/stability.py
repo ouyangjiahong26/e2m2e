@@ -1,6 +1,6 @@
 """稳定性与分岔的内部谱运算（#846）。
 
-本模块是单值矩阵乘子配对、稳定性指数 ν = λ + 1/λ 与临界判据在库内的
+本模块是单值矩阵乘子配对、稳定性指数 nu = lambda + 1/lambda 与临界判据在库内的
 唯一实现：平凡对判别、稳定类型、到临界事件的距离，以及沿族临界点的
 跟踪、判据与二分精化。它属于算法层内部能力，不进接口面、不进 ``valid_ranges``，
 调用方直接 import。
@@ -8,18 +8,18 @@
 谱摘要按两条路径组织：
 
 - 分块路径。平面 CR3BP 单值矩阵的面内块（x、y、vx、vy）与法向块
-  （z、vz）解耦时，ν 由辛块迹的精确等式给出：面外 ``ν_out = M[2,2] +
-  M[5,5]``，面内由 ``ν² − tr(A_in)·ν + (m_in − 2) = 0`` 求根，其中
-  ``m_in = (tr(A_in)² − tr(A_in²)) / 2``。块归属即乘子对的类型，平凡对
-  取面内块中 ν ≡ 2 的那一对，不按乘子是否最接近 1 判别。
+  （z、vz）解耦时，nu 由辛块迹的精确等式给出：面外 ``nu_out = M[2,2] +
+  M[5,5]``，面内由 ``nu^2 - tr(A_in)·nu + (m_in - 2) = 0`` 求根，其中
+  ``m_in = (tr(A_in)^2 - tr(A_in^2)) / 2``。块归属即乘子对的类型，平凡对
+  取面内块中 nu equiv 2 的那一对，不按乘子是否最接近 1 判别。
 - 通用路径。分块不成立时按特征值倒数配对，平凡性只按特征向量对流动
   方向、族切向的投影判别。两个方向都未给出时退化为“两个成员都贴近 +1”
   的结构判据。分块不成立意味着乘子的面内与面外归属不可分，摘要不贴
   这两类标签。
 
-沿族扫描把成员谱组织成 ν 轨迹（相邻成员按最小位移保身份，不逐成员
-重新排序），检出三类穿越：ν 过 +2（+1 合并）、ν 过 −2（−1 合并）、
-复对离开单位圆（|Im ν| 由零变正）。跳支区间与成员分析失败单独记录，
+沿族扫描把成员谱组织成 nu 轨迹（相邻成员按最小位移保身份，不逐成员
+重新排序），检出三类穿越：nu 过 +2（+1 合并）、nu 过 -2（-1 合并）、
+复对离开单位圆（|Im nu| 由零变正）。跳支区间与成员分析失败单独记录，
 不产生穿越点。穿越区间可用调用方给出的采样器二分精化。
 
 复现对照（结果性数值，按 ADR 0055 只作人工对照，不进断言）：2:1 地月 DRO
@@ -65,7 +65,7 @@ __all__ = [
 _PLANAR_COMPONENTS = (0, 1, 3, 4)
 _NORMAL_COMPONENTS = (2, 5)
 
-#: 平凡对 ν 与 2 的容差。自治 Hamilton 流的平凡对 ν 恒为 2，数值噪声在 1e-11 量级。
+#: 平凡对 nu 与 2 的容差。自治 Hamilton 流的平凡对 nu 恒为 2，数值噪声在 1e-11 量级。
 _TRIVIAL_NU_TOL = 1e-6
 
 #: 倒数对的乘积容差，超过视为谱未组织成辛乘子对。
@@ -74,7 +74,7 @@ _PAIR_PRODUCT_TOL = 1e-2
 #: 配对代价里特征向量平凡性不一致的平局惩罚。
 _CLASS_MISMATCH_PENALTY = 1e-6
 
-#: 分块路径中块内 ν 与特征对 ν 的一致性容差。
+#: 分块路径中块内 nu 与特征对 nu 的一致性容差。
 _PAIR_CONSISTENCY_TOL = 1e-6
 
 #: 默认面内与法向块的跨块耦合门限（平面轨道两块精确解耦）。
@@ -89,10 +89,10 @@ _TRIVIAL_EIGENVALUE_TOL = 1e-4
 #: 默认非平凡对的单位模容差，超过视为双曲形态。
 _UNIT_MODULUS_TOL = 1e-3
 
-#: 默认判据的 |Im ν| 容差，区分实对与离圆复对。
+#: 默认判据的 |Im nu| 容差，区分实对与离圆复对。
 _IMAG_TOL = 1e-6
 
-#: 默认合并点容差：非平凡对落在 ν = ±2 的该邻域判为临界。
+#: 默认合并点容差：非平凡对落在 nu = ±2 的该邻域判为临界。
 _MERGE_TOL = 1e-6
 
 #: 精化默认阈值与迭代上限，与 #688 扫描器同口径。
@@ -101,7 +101,7 @@ _INDICATOR_TOL = 1e-6
 _MAX_REFINE_ITER = 50
 _REFINE_FRACTIONS = (0.5, 0.25, 0.75)
 
-#: 跳支默认阈值：|Δν| > threshold·max(1, |ν_lo|, |ν_hi|)。
+#: 跳支默认阈值：|Delta nu| > threshold·max(1, |nu_lo|, |nu_hi|)。
 _JUMP_THRESHOLD = 0.3
 
 
@@ -133,7 +133,7 @@ class CriticalEvent(Enum):
     TORUS = "torus"
 
 
-#: 实轴合并判据的零点偏移：判据 = Re ν + offset，过零即合并。
+#: 实轴合并判据的零点偏移：判据 = Re nu + offset，过零即合并。
 _CRITERION_OFFSETS: tuple[tuple[CriticalEvent, float], ...] = (
     (CriticalEvent.SADDLE_NODE, -2.0),
     (CriticalEvent.PERIOD_DOUBLING, 2.0),
@@ -146,12 +146,12 @@ class SpectrumPair:
 
     Attributes:
         eigenvalues: 配成一体的两个乘子。
-        nu: 稳定性指数 ν = λ + 1/λ（两个成员的平均），实对为实数，
+        nu: 稳定性指数 nu = lambda + 1/lambda（两个成员的平均），实对为实数，
             离圆复对为复数。
         modulus: 两个成员中较大的模，辛对数恒不小于 1。
         is_trivial: 是否为自治流的平凡乘子对。
         kind: 分块归属，分块不成立时为 None。
-        distance_to_critical: 到最近临界事件的 ν 空间距离，平凡对为 inf。
+        distance_to_critical: 到最近临界事件的 nu 空间距离，平凡对为 inf。
         critical_event: 最近临界事件的类别，平凡对为 None。
     """
 
@@ -227,7 +227,7 @@ def _match_eigenvalues(
 ) -> tuple[tuple[int, int], ...]:
     """把特征值配成倒数对，同时最小化平凡性不一致的配对。
 
-    代价以倒数接近度 ``|λ₁ − 1/λ₂| + |λ₂ − 1/λ₁|`` 为主，特征向量平凡性
+    代价以倒数接近度 ``|lambda_1 - 1/lambda_2| + |lambda_2 - 1/lambda_1|`` 为主，特征向量平凡性
     不一致只作平局惩罚。乘子点数固定为 6 或 4，穷举完美匹配。
     """
     count = len(eigenvalues)
@@ -252,14 +252,14 @@ def _match_eigenvalues(
 
 
 def _stability_index(first: complex, second: complex) -> complex:
-    """一对乘子的稳定性指数 ν = λ + 1/λ（两成员平均）。"""
+    """一对乘子的稳定性指数 nu = lambda + 1/lambda（两成员平均）。"""
     if abs(first) < 1e-12 or abs(second) < 1e-12:
         raise SpectrumError("乘子对包含零特征值，稳定性指数无定义")
     return complex(0.5 * ((first + 1.0 / first) + (second + 1.0 / second)))
 
 
 def _pair_distance(nu: complex, *, imag_tol: float) -> tuple[float, CriticalEvent]:
-    """一对非平凡乘子到最近临界事件的 ν 空间距离与类别。"""
+    """一对非平凡乘子到最近临界事件的 nu 空间距离与类别。"""
     if abs(nu.imag) > imag_tol:
         return abs(nu.imag), CriticalEvent.TORUS
     plus = abs(nu - 2.0)
@@ -341,7 +341,7 @@ def _block_spectrum(
     unit_modulus_tol: float,
     merge_tol: float,
 ) -> SpectrumSummary:
-    """分块路径：ν 由辛块迹的精确等式给出。"""
+    """分块路径：nu 由辛块迹的精确等式给出。"""
     planar_block = monodromy[np.ix_(_PLANAR_COMPONENTS, _PLANAR_COMPONENTS)]
     normal_block = monodromy[np.ix_(_NORMAL_COMPONENTS, _NORMAL_COMPONENTS)]
     planar_values = np.asarray(np.linalg.eigvals(planar_block), dtype=complex)
@@ -358,7 +358,7 @@ def _block_spectrum(
         roots = [complex(0.5 * trace, 0.5 * root), complex(0.5 * trace, -0.5 * root)]
     if min(abs(value - 2.0) for value in roots) > trivial_nu_tol:
         raise SpectrumError(
-            f"面内块没有 ν ≡ 2 的平凡根（根为 {roots[0]:.6f} 与 {roots[1]:.6f}），"
+            f"面内块没有 nu equiv 2 的平凡根（根为 {roots[0]:.6f} 与 {roots[1]:.6f}），"
             "单值矩阵面内块不是标准辛块"
         )
     trivial_root = min(roots, key=lambda value: abs(value - 2.0))
@@ -375,7 +375,7 @@ def _block_spectrum(
     for value in planar_nus:
         if min(abs(value - trivial_root), abs(value - in_plane_root)) > _PAIR_CONSISTENCY_TOL:
             raise SpectrumError(
-                f"面内块的乘子对 ν={value:.6f} 与辛块迹等式不符，单值矩阵面内块不是标准辛块"
+                f"面内块的乘子对 nu={value:.6f} 与辛块迹等式不符，单值矩阵面内块不是标准辛块"
             )
 
     normal_group = _match_eigenvalues(normal_values)
@@ -386,7 +386,7 @@ def _block_spectrum(
     normal_trace = complex(float(np.trace(normal_block)), 0.0)
     if abs(normal_nu - normal_trace) > _PAIR_CONSISTENCY_TOL:
         raise SpectrumError(
-            f"法向块的乘子对 ν={normal_nu:.6f} 与块迹 {normal_trace:.6f} 不符，"
+            f"法向块的乘子对 nu={normal_nu:.6f} 与块迹 {normal_trace:.6f} 不符，"
             "单值矩阵法向块不是标准辛块"
         )
 
@@ -530,8 +530,8 @@ def summarize_spectrum(
         trivial_projection: 特征向量对流动方向或族切向的投影门限。
         trivial_eigenvalue_tol: 两个成员都贴近 +1 时的平凡对结构判据门限。
         trivial_nu_tol: 分块路径中平凡根与 2 的容差。
-        imag_tol: 判据的 |Im ν| 容差。
-        merge_tol: 非平凡对判为临界合并的 ν 距离容差。
+        imag_tol: 判据的 |Im nu| 容差。
+        merge_tol: 非平凡对判为临界合并的 nu 距离容差。
         unit_modulus_tol: 非平凡对偏离单位模的不稳定门限。
         force_generic: 分块成立时仍走通用路径，供要求按特征向量投影判别
             平凡对的调用方使用。
@@ -541,7 +541,7 @@ def summarize_spectrum(
 
     Raises:
         SpectrumError: 矩阵不是 6×6、含非有限值、特征值未组成三对倒数对、
-            或分块路径的乘子对 ν 与辛块迹等式不符。
+            或分块路径的乘子对 nu 与辛块迹等式不符。
     """
     matrix = np.asarray(monodromy, dtype=float)
     if matrix.shape != (6, 6):
@@ -662,8 +662,8 @@ class FamilyCriticalScan:
 def _indicator(kind: CriticalEvent, nu: complex, imag_tol: float) -> float:
     """穿越判据的标量形式，过零即穿越。
 
-    环面判据取 |Im ν| 减去容差：单位圆上为负，离圆超过容差后为正。
-    实轴判据按 Re ν 加零点偏移。
+    环面判据取 |Im nu| 减去容差：单位圆上为负，离圆超过容差后为正。
+    实轴判据按 Re nu 加零点偏移。
     """
     if kind is CriticalEvent.TORUS:
         return abs(nu.imag) - imag_tol
@@ -678,10 +678,10 @@ def _crossing_kind(
     *,
     nu_before: complex | None = None,
 ) -> CriticalEvent | None:
-    """单区间、单条 ν 轨迹上的穿越判据。
+    """单区间、单条 nu 轨迹上的穿越判据。
 
     实轴穿越要求判据在两端严格异号，或判据恰为零的左端点成员确为符号
-    变化点（``nu_before`` 与右端点异号）。复对离圆的判据是 |Im ν| 由
+    变化点（``nu_before`` 与右端点异号）。复对离圆的判据是 |Im nu| 由
     容差内升到容差外。
     """
     if abs(nu_lo.imag) <= imag_tol and abs(nu_hi.imag) <= imag_tol:
@@ -706,7 +706,7 @@ def _nontrivial(summary: SpectrumSummary) -> list[SpectrumPair]:
 def _select_pair(
     pairs: Sequence[SpectrumPair], pair_kind: PairKind | None, reference: complex
 ) -> SpectrumPair:
-    """在成员的非平凡对中认领被跟踪的那一对：优先同类，其后按 ν 最近。"""
+    """在成员的非平凡对中认领被跟踪的那一对：优先同类，其后按 nu 最近。"""
     if pair_kind is not None and pair_kind is not PairKind.TRIVIAL:
         matching = [pair for pair in pairs if pair.kind is pair_kind]
         if matching:
@@ -865,8 +865,8 @@ def locate_family_critical_points(
             两端判据线性插值给出参数，不做精化。
         parameter_tol: 精化结束的族参数区间宽阈值。
         indicator_tol: 精化结束的判据绝对值阈值。
-        imag_tol: 判据的 |Im ν| 容差。
-        jump_threshold: 跳支判据的 |Δν| 阈值，按 ν 量级缩放。
+        imag_tol: 判据的 |Im nu| 容差。
+        jump_threshold: 跳支判据的 |Delta nu| 阈值，按 nu 量级缩放。
         max_refine_iter: 二分精化迭代上限。
         block_coupling_tol: 面内块与法向块的跨块耦合门限。
         trivial_projection: 通用路径的平凡对投影门限。

@@ -6,7 +6,7 @@ Holman et al. 2023 ASSIST）经 ``ForceModel.propagate(integrator="ias15")``
 
 - 圆轨道二体：解析旋转解；
 - e=0.9 椭圆：整圈闭合（近拱点步长自适应）；
-- 二体 Hamilton 流的 STM 是辛矩阵：det Φ = 1；
+- 二体 Hamilton 流的 STM 是辛矩阵：det Phi = 1；
 - 长弧段能量守恒（补偿求和抑制舍入积累）。
 """
 
@@ -78,14 +78,14 @@ class TestIas15Kepler:
         assert diff < 1e-6, f"两后端末态差异 {diff:.3e} km"
 
     def test_stm_det_is_one(self):
-        """二体 Hamilton 流的变分矩阵是辛矩阵：det Φ = 1。"""
+        """二体 Hamilton 流的变分矩阵是辛矩阵：det Phi = 1。"""
         y0 = _circular_y0()
         period = 2.0 * np.pi * np.sqrt(y0[0] ** 3 / EARTH_MU)
         result = _make_fm().propagate(
             y0, (0.0, period), t_eval=[period], integrator="ias15", with_stm=True
         )
         det = np.linalg.det(result["stm"][-1])
-        assert abs(det - 1.0) < 1e-8, f"det Φ = {det}"
+        assert abs(det - 1.0) < 1e-8, f"det Phi = {det}"
 
     def test_long_run_energy_drift(self):
         """100 圈能量漂移：补偿求和使舍入按 Brouwer 律 n^(1/2) 积累。

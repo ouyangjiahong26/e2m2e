@@ -29,7 +29,7 @@ The most typical:
   magnitude relaxation.
 - **Failures hidden inside success statistics**: `monte_carlo.py:484-511`, when
   the control law returns None (no convergence / no crossing found), records
-  `failed_k = False`; station-keeping Δv statistics skew systematically low.
+  `failed_k = False`; station-keeping Delta v statistics skew systematically low.
 - **Six incompatible failure-flag dialects**:
   `MultipleShootingResult.converged` /
   `TransferSolution.converged` /
@@ -37,7 +37,7 @@ The most typical:
   `Orbit.correction_success` (bool|None tri-state) / DC's implicit None /
   grid search's `success:bool + free-string status`. Consequence:
   `search_parallel.py:189-198` hardcodes collision cells' `success=True`,
-  and collision cells get plotted as valid solutions on the Δv-Time chart
+  and collision cells get plotted as valid solutions on the Delta v-Time chart
   (`tools/viz/transfer.py:78`).
 - **Resource degradation chains**: the `spice_optional=True` three-tier chain
   (`normal_form/pipeline` → `dynamical_substitution` → `quasi_floquet`)
@@ -178,15 +178,15 @@ Naively removing distance clamps would delete two unrelated things together,
 blowing up Hessians. Refined:
 
 - **Machine-precision regularization kept**:
-  `MIN_DISTANCE ≈ 1e-10 LU` (≈3.8 cm, far inside any body radius) prevents
-  divide-by-zero NaNs at gravity's 1/rⁿ singularity — present in
+  `MIN_DISTANCE approx 1e-10 LU` (approx 3.8 cm, far inside any body radius) prevents
+  divide-by-zero NaNs at gravity's 1/r^n singularity — present in
   `potential.py:11`, `dynamics.py:76`, `cr3bp.rs:19`, `bcr4bp.rs:22`
   (all 1e-10 nondimensional), and `nbody_stm.rs:27` at 1e-6 km for the same
-  purpose. Hessians contain 1/r⁵ terms (`potential.py:42-50`); deleting these
+  purpose. Hessians contain 1/r^5 terms (`potential.py:42-50`); deleting these
   yields inf/NaN near primaries. Numerical guards, not physical falsehoods.
   **All retained.**
 - **Physical-magnitude clamps become collision termination**: intersecting a
-  body radius (Earth ≈6378 km, Moon ≈1737 km) → event detection
+  body radius (Earth approx 6378 km, Moon approx 1737 km) → event detection
   `g = |r| - R_body`, `terminal=True`, or raise. `transfer_geometry.rs:211`'s
   `check_collision` already post-hoc scans; core propagation needs the
   event-based version.
@@ -229,10 +229,10 @@ blowing up Hessians. Refined:
    via adversarial verification.**
    - Raise-on-any-collapse would ban adaptive reject-shrink-retry (standard RK)
      and, combined with de-clamping, legitimate low-altitude lunar flybys
-     (r₂≈1e-3, 384 km from lunar center, missing the surface — a legal gravity
+     (r_2 approx 1e-3, 384 km from lunar center, missing the surface — a legal gravity
      assist) would be reported as integration failure. Decision 2's tiering
      excludes it.
-   - Deleting 1e-10 LU regularization makes Hessians (1/r⁵ terms) inf/NaN near
+   - Deleting 1e-10 LU regularization makes Hessians (1/r^5 terms) inf/NaN near
      bodies. Decision 5's split excludes it.
    - Flagless converged=False returns already let grid-search collision cells
      lie success=True (`tools/viz/transfer.py:78` plotting collisions as valid
@@ -271,7 +271,7 @@ blowing up Hessians. Refined:
 3. Decision 1 red lines: fix lying/hiding (DC stall shortcut, MC controller
   None treated as success, `propagate_orbit_state_at_time` empty-states
   interpolation retreat, grid-search collision success=True, qlaw idle spin,
-  qlaw `_resolve_mu` silent Earth μ).
+  qlaw `_resolve_mu` silent Earth mu).
 4. Decision 2: `_propagate_state_only` empty states → flagged failure; sync
   `transfer_optimization.py`'s len==0 sniffing and NLP's dv=1e10 double
   penalty (drop objective penalty, keep constraint-conflict flags).
@@ -283,7 +283,7 @@ blowing up Hessians. Refined:
 
 ### Unchanged
 
-- Machine-precision regularization (MIN_DISTANCE ≈ 1e-10 LU, NaN guards).
+- Machine-precision regularization (MIN_DISTANCE approx 1e-10 LU, NaN guards).
 - Adaptive integration's reject-shrink-retry standard behavior.
 - Machine-precision step floors (loop guards).
 - Test injection seam (ADR 0017 monkeypatch fallback, test paths only).

@@ -74,10 +74,10 @@ class RelativisticCorrection(PhysicalModel):
 
     @property
     def angular_momentum_vector(self) -> npt.NDArray[np.floating] | None:
-        """Lense-Thirring 角动量矢量（覆盖值），单位 km²/s。
+        """Lense-Thirring 角动量矢量（覆盖值），单位 km^2/s。
 
-        注意：这里的 ``J`` 与 GMAT 约定一致，是 ``(2/5) * R² * spin_rate``
-        形式的归一化量，不是 SI 物理角动量（kg·m²/s）。
+        注意：这里的 ``J`` 与 GMAT 约定一致，是 ``(2/5) * R^2 * spin_rate``
+        形式的归一化量，不是 SI 物理角动量（kg·m^2/s）。
         """
         return self._angular_momentum_vector
 

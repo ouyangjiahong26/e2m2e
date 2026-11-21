@@ -4,7 +4,7 @@
 
 - :class:`QuasiFloquetReducer` 可用，``reduce`` 返回
   :class:`QuasiFloquetResult`；
-- ``B(t)`` 在采样点上 ``Bᵀ J B = J`` 误差 ``< 1e-12``：矩阵法与
+- ``B(t)`` 在采样点上 ``B^T J B = J`` 误差 ``< 1e-12``：矩阵法与
   李代数法各一个硬性数值断言；
 - 实标准形 ``D`` 与登记的基础频率一致；
 - sp(6) 基构造、往返 ``sp6_to_vector``/``vector_to_sp6`` 数值正确。
@@ -12,7 +12,7 @@
 输入 :class:`DynamicalSubstituteResult` 的构造思路与
 ``test_dynamical_substitution.py`` 一致（复用其 ``NormalFormContext`` /
 ``earth_moon_system`` fixture、纯 CR3BP 退路），但 quasi-Floquet 对输入
-轨道的良态性敏感：发散轨道会让 ``B(t)`` 沿双曲方向 ``exp(λT)`` 爆
+轨道的良态性敏感：发散轨道会让 ``B(t)`` 沿双曲方向 ``exp(lambda T)`` 爆
 炸，辛投影退化。因此这里用 **L1 线性化复特征向量** 构造一条物理意义
 明确的小 Lyapunov 轨道作为输入：这正是 quasi-Floquet 变换的设计场景。
 """
@@ -60,7 +60,7 @@ def l1_context(earth_moon_system):
 
 
 def _cr3bp_hessian(r, mu):
-    """会合系 Ω 的对称 Hessian（与 quasi_floquet._cr3bp_hessian_symmetric 同式）。"""
+    """会合系 Omega 的对称 Hessian（与 quasi_floquet._cr3bp_hessian_symmetric 同式）。"""
     mu1 = 1.0 - mu
     r1 = r - np.array([-mu, 0.0, 0.0])
     r2 = r - np.array([1.0 - mu, 0.0, 0.0])
@@ -75,10 +75,10 @@ def _cr3bp_hessian(r, mu):
 def _small_lyapunov_orbit(l1_context, *, amp: float = 1e-3, T: float = 0.6, n: int = 31):
     """构造一条围绕 L1 的小 Lyapunov 轨道作为 quasi-Floquet 输入。
 
-    从 L1 线性化矩阵 ``M₀`` 的**平面中心方向**（最大纯虚特征值）取实
+    从 L1 线性化矩阵 ``M_0`` 的**平面中心方向**（最大纯虚特征值）取实
     特征向量作为初始扰动，在纯 CR3BP 下积分 ``T``，得到一条振幅 ``O(amp)``
     的有界小轨道。这是 quasi-Floquet 变换的设计场景（围绕平动点的小
-    振幅中心运动），避免了发散轨道导致 ``B(t)`` 沿双曲方向 ``exp(λT)``
+    振幅中心运动），避免了发散轨道导致 ``B(t)`` 沿双曲方向 ``exp(lambda T)``
     爆炸、辛投影退化的数值病态。
 
     返回 ``(tlist, Xlist)``，``Xlist`` 形状 ``(n, 6)``。
@@ -215,10 +215,10 @@ def test_reduce_returns_result_with_required_fields(matrix_reducer, small_orbit_
 
 
 def test_matrix_method_preserves_symplecticity(matrix_reducer, small_orbit_ds_result):
-    """矩阵法：``B(t)`` 在所有采样点上 ``‖Bᵀ J B − J‖∞ < 1e-12``。
+    """矩阵法：``B(t)`` 在所有采样点上 ``||B^T J B - J||inf < 1e-12``。
 
-    数学保证：``M(t)`` 与 ``D`` 都是 Hamilton 矩阵，``Bᵀ J B`` 是
-    ``Ḃ = M·B − B·D`` 的精确首次积分；末尾再做一次辛投影兜底，把
+    数学保证：``M(t)`` 与 ``D`` 都是 Hamilton 矩阵，``B^T J B`` 是
+    ``B_dot = M·B - B·D`` 的精确首次积分；末尾再做一次辛投影兜底，把
     ODE 容差累积的残余误差（~1e-11）拉回机器精度。
     """
     result = matrix_reducer.reduce(small_orbit_ds_result)
@@ -228,9 +228,9 @@ def test_matrix_method_preserves_symplecticity(matrix_reducer, small_orbit_ds_re
 
 
 def test_lie_algebra_method_preserves_symplecticity(lie_reducer, small_orbit_ds_result):
-    """李代数法：``B(t)`` 在所有采样点上 ``‖Bᵀ J B − J‖∞ < 1e-12``。
+    """李代数法：``B(t)`` 在所有采样点上 ``||B^T J B - J||inf < 1e-12``。
 
-    ``B=exp(ξ)``、``ξ ∈ sp(6)`` 自动保辛，无需投影。
+    ``B=exp(xi)``、``xi in sp(6)`` 自动保辛，无需投影。
     """
     result = lie_reducer.reduce(small_orbit_ds_result)
     assert result.max_symplectic_error < 1e-12, (
@@ -254,10 +254,10 @@ def test_both_methods_share_same_normal_form(l1_context, small_orbit_ds_result):
 
 
 def test_both_methods_agree_on_B(l1_context, small_orbit_ds_result):
-    """矩阵法与李代数法应解同一个方程 ``Ḃ = M·B − B·D``，给出一致的 ``B(t)``。
+    """矩阵法与李代数法应解同一个方程 ``B_dot = M·B - B·D``，给出一致的 ``B(t)``。
 
     两条入口可共用一套测试的实质要求：两条入口都是对
-    ``Ḃ = M·B − B·D`` 的等价数值实现（矩阵法 36 维直接积分 + 辛投影，
+    ``B_dot = M·B - B·D`` 的等价数值实现（矩阵法 36 维直接积分 + 辛投影，
     李代数法 commutator-free Lie group RK4、自动保辛），故 ``B(t)`` 在
     采样点上须数值一致。容差放宽到 ``1e-4``：李代数法用固定子步 4 阶
     格式（~5e-6 误差），矩阵法用 DOP853（~1e-11），二者之差由李代数法
@@ -298,7 +298,7 @@ def test_B_interpolation_round_trips(matrix_reducer, small_orbit_ds_result):
 
 
 def test_D_is_hamiltonian(l1_context):
-    """实标准形 ``D`` 应满足 ``Dᵀ J + J D = 0``（Hamilton 矩阵）。"""
+    """实标准形 ``D`` 应满足 ``D^T J + J D = 0``（Hamilton 矩阵）。"""
     D = real_normal_form_matrix(
         float(l1_context.characteristic_exponent),
         float(l1_context.central_frequencies[0]),
@@ -351,9 +351,9 @@ def test_constant_method_is_symplectic_and_diagonalizes_cr3bp(l1_context, small_
 
 
 def test_cr3bp_hamiltonian_linearization_is_hamiltonian(l1_context):
-    """动量框架线性化 ``M_H`` 应为 Hamilton 矩阵（``MᵀJ + JM = 0``）。
+    """动量框架线性化 ``M_H`` 应为 Hamilton 矩阵（``M^TJ + JM = 0``）。
 
-    速度框架 ``[[0,I],[S,−2Ω×]]`` 不满足此性质（特征向量无 J 正交性，
+    速度框架 ``[[0,I],[S,-2 Omega×]]`` 不满足此性质（特征向量无 J 正交性，
     无法构造同时辛归一化与对角化的实标准形变换）；动量框架
     ``[[C,I],[S_grav,C]]`` 满足且特征值等于物理频率。
     """
@@ -363,7 +363,7 @@ def test_cr3bp_hamiltonian_linearization_is_hamiltonian(l1_context):
 
     M_H = _cr3bp_hamiltonian_linearization(l1_context.libration_position, l1_context.mu)
     assert np.linalg.norm(M_H.T @ J6 + J6 @ M_H) < 1e-10
-    # 特征值与登记的基础频率一致（1% 内；γ/μ 数值舍入引起的小偏差）
+    # 特征值与登记的基础频率一致（1% 内；gamma/mu 数值舍入引起的小偏差）
     ev = np.linalg.eigvals(M_H)
     lam_num = max(abs(e.real) for e in ev)
     om_num = sorted(abs(e.imag) for e in ev if abs(e.real) < 1e-8)
@@ -382,7 +382,7 @@ def test_cr3bp_hamiltonian_linearization_is_hamiltonian(l1_context):
 
 
 def test_real_normal_form_transform_is_symplectic_diagonalizing(l1_context):
-    """``V`` 辛归一化且 ``V⁻¹MV = D``（实标准形结构、频率正确）。"""
+    """``V`` 辛归一化且 ``V^-1MV = D``（实标准形结构、频率正确）。"""
     from e2m2e.algorithm.normal_form.quasi_floquet import (
         _cr3bp_hamiltonian_linearization,
         real_normal_form_transform,
@@ -392,14 +392,14 @@ def test_real_normal_form_transform_is_symplectic_diagonalizing(l1_context):
     V, D = real_normal_form_transform(M_H)
     # 辛性
     assert np.linalg.norm(V.T @ J6 @ V - J6) < 1e-10
-    # 对角化：V⁻¹MV = D（实标准形结构，非对角块仅 ±ω 位置）
+    # 对角化：V^-1MV = D（实标准形结构，非对角块仅 ±omega 位置）
     D_check = np.linalg.solve(V, M_H @ V)
     mask = np.zeros((6, 6), dtype=bool)
     mask[0, 0] = mask[3, 3] = True
     mask[1, 4] = mask[4, 1] = True
     mask[2, 5] = mask[5, 2] = True
     assert np.abs(D_check[~mask]).max() < 1e-10
-    # 频率：λ > 0、ωp > ωv > 0（L1/L2 面内频率更大）
+    # 频率：lambda > 0、omega p > omega v > 0（L1/L2 面内频率更大）
     assert D_check[0, 0] > 0
     assert D_check[1, 4] > D_check[2, 5] > 0
     # 还原的 D 与登记频率一致（1% 内）
@@ -423,7 +423,7 @@ def test_real_normal_form_transform_is_symplectic_diagonalizing(l1_context):
 
 
 def test_sp6_basis_has_21_elements():
-    """sp(6, R) 维度 ``2n² + n = 21``。"""
+    """sp(6, R) 维度 ``2n^2 + n = 21``。"""
     basis = build_sp6_basis()
     assert len(basis) == 21
 

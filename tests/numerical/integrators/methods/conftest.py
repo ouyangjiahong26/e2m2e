@@ -18,7 +18,7 @@ import numpy as np
 from e2m2e.data.constants import Datum
 
 # 地球引力参数与赤道半径：WGS-84 基准（Datum.WGS84）。
-EARTH_MU = Datum.WGS84.earth_gm  # km³/s²
+EARTH_MU = Datum.WGS84.earth_gm  # km^3/s^2
 EARTH_RE = Datum.WGS84.earth_radius_km  # km
 # WGS-84/EGM96 带谐系数 J2（项目常量层暂无 J2 字段，见 docstring 说明）。
 EARTH_J2 = 1.0826261e-3
@@ -53,7 +53,7 @@ def normalized_leo_j2(altitude_du: float = 400.0 / EARTH_RE, days: float = 1.0):
     归一化使 ||y|| ~ O(1)，让相对容差直接控制误差，不被 km/s 量纲下
     ~7000 km 的状态量级放大。
 
-    返回 ``(rhs, y0, t_span)``，``t_span`` 为归一化时间单位（1 天 ≈ 107.2 TU）。
+    返回 ``(rhs, y0, t_span)``，``t_span`` 为归一化时间单位（1 天 approx 107.2 TU）。
     """
     tu_per_second = np.sqrt(EARTH_MU / EARTH_RE**3)  # 每秒的 TU 数
     t_span = (0.0, days * 86400.0 * tu_per_second)

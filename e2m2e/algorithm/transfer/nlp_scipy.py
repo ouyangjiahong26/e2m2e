@@ -93,7 +93,7 @@ def solve_with_scipy(
     Args:
         optimizer: 已设置 ``alpha_range`` / ``transfer_time_range`` / ``t_ins_range``
             的 :class:`DROTRONLPOptimizer`。
-        initial_guess: 初始猜测 ``(α, T, t_ins)``；默认 ``(1, 10, 5)``。
+        initial_guess: 初始猜测 ``(alpha, T, t_ins)``；默认 ``(1, 10, 5)``。
         alpha_range: 覆盖 ``optimizer.alpha_range``。
         transfer_time_range: 覆盖 ``optimizer.transfer_time_range``。
         t_ins_range: 覆盖 ``optimizer.t_ins_range``。
@@ -135,8 +135,8 @@ def solve_with_scipy(
     # 5. verbose 输出
     if verbose:
         print("\n开始NLP优化:")
-        print(f"  初始猜测: α={alpha0:.4f}, T={T0:.4f}, t_ins={t_ins0:.4f}")
-        print(f"  α范围: [{optimizer.alpha_range[0]}, {optimizer.alpha_range[1]}]")
+        print(f"  初始猜测: alpha={alpha0:.4f}, T={T0:.4f}, t_ins={t_ins0:.4f}")
+        print(f"  alpha范围: [{optimizer.alpha_range[0]}, {optimizer.alpha_range[1]}]")
         print(f"  T范围: [{optimizer.transfer_time_range[0]}, {optimizer.transfer_time_range[1]}]")
         print(f"  t_ins范围: [{optimizer.t_ins_range[0]}, {optimizer.t_ins_range[1]}]")
 
@@ -228,11 +228,11 @@ def solve_with_scipy(
         print("\n优化结果:")
         print(f"  状态: {opt_result.status.value}")
         print(f"  消息: {opt_result.message}")
-        print(f"  α={opt_result.departure_alpha:.6f}")
+        print(f"  alpha={opt_result.departure_alpha:.6f}")
         print(f"  T={opt_result.transfer_time:.6f}")
         print(f"  t_ins={opt_result.t_ins:.6f}")
-        print(f"  ΔV1={opt_result.delta_v1:.6f}")
-        print(f"  ΔV2={opt_result.delta_v2:.6f}")
-        print(f"  总ΔV={opt_result.total_delta_v:.6f}")
+        print(f"  Delta V1={opt_result.delta_v1:.6f}")
+        print(f"  Delta V2={opt_result.delta_v2:.6f}")
+        print(f"  总Delta V={opt_result.total_delta_v:.6f}")
 
     return opt_result

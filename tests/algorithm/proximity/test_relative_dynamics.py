@@ -120,7 +120,7 @@ class TestRelativeDynamics:
         assert np.max(np.abs(rhos)) < 1e-3
 
     def test_propagate_with_stm(self, circular_orbit):
-        """相对 STM：Φ(t0,t0)=I，且与绝对 STM 一致。"""
+        """相对 STM：Phi(t0,t0)=I，且与绝对 STM 一致。"""
         orbit, dynamics = circular_orbit
         target = TargetOrbit(orbit)
         rd = RelativeDynamics(target, dynamics)
@@ -134,7 +134,7 @@ class TestRelativeDynamics:
         np.testing.assert_allclose(stms[0], np.eye(6), atol=1e-10)
 
     def test_stm_propagates_perturbation(self, circular_orbit):
-        """用 STM 传播扰动：δx(t) = Φ(t,t0) δx(t0)，与直接传播一致。"""
+        """用 STM 传播扰动：delta x(t) = Phi(t,t0) delta x(t0)，与直接传播一致。"""
         orbit, dynamics = circular_orbit
         target = TargetOrbit(orbit)
         rd = RelativeDynamics(target, dynamics)

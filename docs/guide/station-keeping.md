@@ -1,6 +1,6 @@
 # 轨道保持
 
-`control_orbit` 做蒙特卡洛站保仿真：用一条标称星历，按控制策略与误差模型生成逐次机动，统计总 Δv 与各样本结局。
+`control_orbit` 做蒙特卡洛站保仿真：用一条标称星历，按控制策略与误差模型生成逐次机动，统计总 Delta v 与各样本结局。
 
 ## 两种输入
 
@@ -52,7 +52,7 @@ print(control.record_id)
 | `control_mode` | 1 目标点宽松、2 目标点严格、3 特征点、4 到 6 为对应模式加角动量管理 |
 | `control_interval` | 控制间隔，天 |
 | `feedback_arc` | 目标点模式的反馈弧长，天，缺省 28 |
-| `special_mode` | 特征点模式：1 李萨如（ẋ=0），2 Halo/NRHO（ẋ=0 且 ż=0） |
+| `special_mode` | 特征点模式：1 李萨如（x_dot=0），2 Halo/NRHO（x_dot=0 且 z_dot=0） |
 | `special_crossings` | 特征点目标穿越 x-z 平面次数 |
 | `num_controls` | 控制次数，总时长等于 (N-1) 乘间隔 |
 | `num_monte_carlo` | 蒙特卡洛样本数，惯例 100，本页用 5 演示 |
@@ -80,7 +80,7 @@ print(control.record_id)
 ## 输出判读
 
 - `num_failed`：蒙特卡洛失败样本数。
-- `sk_statistic["rows"]`：每行一个样本，前两列是总 Δv 与最大单次 Δv，单位 m/s。
+- `sk_statistic["rows"]`：每行一个样本，前两列是总 Delta v 与最大单次 Delta v，单位 m/s。
 - `maneuvers`：逐次机动的时刻与脉冲，键为 `mjd_tdb` 与 `delta_v_mps`。
 - `controlled_ephemeris`：受控真实星历。全部样本失败时为 `None`。
 - `record_id`：站保产物入库 id。

@@ -4,21 +4,21 @@
 //! **固定开普勒椭圆**（星历初值后孤立演化，论文 EM/EMS 定义）：
 //!
 //! ```text
-//! a_sc = −μ⊕·r/|r|³ + Σ_b μ_b·[(r_b−r)/|r_b−r|³ − r_b/|r_b|³]
+//! a_sc = -mu_earth·r/|r|^3 + Sigma_b mu_b·[(r_b-r)/|r_b-r|^3 - r_b/|r_b|^3]
 //! ```
 //!
-//! 增广 16 维：`[r(3), v(3), δr(3), δv(3), I₁, I₂]`——MEGNO 切变分取
-//! **局部切向量**（δv̇ = J·δr，J = ∂a/∂r；天体不随航天器变，REBOUND
+//! 增广 16 维：`[r(3), v(3), delta r(3), delta v(3), I_1, I_2]`——MEGNO 切变分取
+//! **局部切向量**（delta v_dot = J·delta r，J = partial a/partial r；天体不随航天器变，REBOUND
 //! variational particle 同款语义），累加器与 `megno.rs` 逐项一致
-//!（δ·δ̇ 为全相空间 6 维内积、步边界重归一化免补偿）。
+//!（delta·delta_dot 为全相空间 6 维内积、步边界重归一化免补偿）。
 //!
 //! 宿命事件在积分循环内检测（步端点符号变化 + 线性插值定位，地图诊断
 //! 精度口径；终端事件早停为登记自由参数，缺省开）：
 //!
-//! - 再入：``|r| ≤ R⊕``（终端）；
-//! - 撞月：``|r − r_☾| ≤ R☾``（终端；月面碰撞判据，Phase 3b 登记）；
-//! - 逃逸：``|r| ≥ (r_H)^⊕``（终端）；
-//! - 月 Hill 进入：``|r − r_☾| ≤ ρ_H`` 上行计数（非终端）；
+//! - 再入：``|r| <= R_earth``（终端）；
+//! - 撞月：``|r - r_moon| <= R_moon``（终端；月面碰撞判据，Phase 3b 登记）；
+//! - 逃逸：``|r| >= r_H_earth``（终端）；
+//! - 月 Hill 进入：``|r - r_moon| <= rho_H`` 上行计数（非终端）；
 //! - 全程最小地心/月心距逐步跟踪。
 //!
 //! 缺省 max_step = 6 小时：保证近点偶极（下潜-回升）不被步端点采样
@@ -30,7 +30,7 @@ use e2m2e_propagation::rk_methods::RkMethod;
 /// 最小步长（s），防步长坍缩。
 const MIN_STEP_S: f64 = 1e-6;
 
-/// δ 模长重归一化界（与 megno.rs 一致）。
+/// delta 模长重归一化界（与 megno.rs 一致）。
 const DELTA_NORM_LO: f64 = 1e-100;
 const DELTA_NORM_HI: f64 = 1e100;
 
@@ -40,7 +40,7 @@ pub const DEFAULT_MAX_STEP_S: f64 = 21_600.0;
 /// 摄动天体（固定开普勒椭圆，地心）。
 #[derive(Clone, Copy)]
 pub struct KeplerBody {
-    /// 天体 GM（km³/s²）。
+    /// 天体 GM（km^3/s^2）。
     pub gm: f64,
     /// 半长轴 km / 偏心率 / 倾角 rad / 升交点 rad / 近点幅角 rad / 历元平近点角 rad。
     pub a_km: f64,
@@ -66,7 +66,7 @@ impl KeplerBody {
         let cos_f = (e_anom.cos() - self.ecc) / (1.0 - self.ecc * e_anom.cos());
         let sin_f =
             (1.0 - self.ecc * self.ecc).sqrt() * e_anom.sin() / (1.0 - self.ecc * e_anom.cos());
-        // 近点焦坐标 → 参考系（Ω、i、ω 常规旋转）。
+        // 近点焦坐标 → 参考系（Omega、i、omega 常规旋转）。
         let (mut x_p, mut y_p) = (r * cos_f, r * sin_f);
         if x_p.abs() > 1e300 || y_p.abs() > 1e300 {
             x_p = 0.0;
@@ -97,7 +97,7 @@ pub struct FateMapConfig {
     pub span_s: f64,
     /// 终端事件早停（缺省开，Phase 3c 登记自由参数）。
     pub stop_on_terminal: bool,
-    /// 输出状态数（≥ 2 时含首末；诊断用）。
+    /// 输出状态数（>= 2 时含首末；诊断用）。
     pub n_out: usize,
 }
 
@@ -128,12 +128,12 @@ pub(crate) fn inv_cube(d2: f64) -> f64 {
     1.0 / (d * d * d)
 }
 
-/// 地心点质量加速度 + ∂a/∂r（3×3 行优先展平）。
+/// 地心点质量加速度 + partial a/partial r（3×3 行优先展平）。
 fn accel_and_jacobian(config: &FateMapConfig, r: &[f64; 3], t_s: f64) -> ([f64; 3], [f64; 9]) {
     let mut acc = [0.0_f64; 3];
     let mut jac = [0.0_f64; 9];
 
-    // 中心引力：a = −μ⊕ r/r³，J = −μ⊕(I/r³ − 3rr^T/r⁵)。
+    // 中心引力：a = -mu_earth r/r^3，J = -mu_earth(I/r^3 - 3rr^T/r^5)。
     let r2 = r[0] * r[0] + r[1] * r[1] + r[2] * r[2];
     let ir3 = inv_cube(r2);
     let ir5 = ir3 / r2.max(1e-18);
@@ -437,9 +437,9 @@ mod tests {
 
     #[test]
     fn regular_circular_orbit_gives_ybar_two() {
-        // Ȳ 收敛速率 ~ 振荡幅度/t：约 50 圈后进入 ±0.05 带内。
+        // Y_bar 收敛速率 ~ 振荡幅度/t：约 50 圈后进入 ±0.05 带内。
         let config = em_config(150.0 * 86_400.0);
-        // 低倾圆轨 a = 0.2 a☾（secular_cislunar 区内、远离月球）：Ȳ → 2（论文 line 1419）。
+        // 低倾圆轨 a = 0.2 a_moon（secular_cislunar 区内、远离月球）：Y_bar → 2（论文 line 1419）。
         let state = circular_state(
             0.2 * 383_397.7725,
             0.09,
@@ -456,8 +456,8 @@ mod tests {
     #[test]
     fn reentry_orbit_is_terminal() {
         let config = em_config(30.0 * 86_400.0);
-        // 掠地椭圆：a = 0.4 a☾、e = 0.9 → 近点 ≈ 0.04 a☾ = 15,300 km > R⊕；
-        // e = 0.985 → 近点 2,290 km < R⊕（再入）。
+        // 掠地椭圆：a = 0.4 a_moon、e = 0.9 → 近点 approx 0.04 a_moon = 15,300 km > R_earth；
+        // e = 0.985 → 近点 2,290 km < R_earth（再入）。
         let a = 0.4 * 383_397.7725;
         let e = 0.985;
         let rp = a * (1.0 - e);

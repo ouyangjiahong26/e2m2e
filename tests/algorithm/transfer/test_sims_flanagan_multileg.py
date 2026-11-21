@@ -1,7 +1,7 @@
 """Sims-Flanagan 多 leg + flyby 节点与成本函数集验证（issue #741）。
 
 oracle 口径（ADR 0055）：④ 机制（同一转录既是生成器又是模型：合成可行链在
-真值处等式残差为传播噪声级；解析雅可比对中心差分逐列对照，覆盖冲量、v∞ 锚、
+真值处等式残差为传播噪声级；解析雅可比对中心差分逐列对照，覆盖冲量、vinf 锚、
 TOF 三类变量与四种成本）、② 不变量（flyby 等模与近心点下界、跨 leg 全局时序
 质量链段界）、③ 退化（弹道多交会链零解、r_p_min → 0 无约束极限、单 leg 形状
 与 MVP 同输入一致）、① 闭式（flyby_turn_angle 与解报告的转角/近心点互逆）。
@@ -31,7 +31,7 @@ pytestmark = [
     requires_native_symbols("propagate_kepler_py"),
 ]
 
-MU = 398600.435507  # 地球 GM（km³/s²），固定值便于复算
+MU = 398600.435507  # 地球 GM（km^3/s^2），固定值便于复算
 R0 = 7000.0  # km，圆轨道半径
 V0 = float(np.sqrt(MU / R0))
 DEP = np.array([R0, 0.0, 0.0, 0.0, V0, 0.0])
@@ -45,7 +45,7 @@ _W0 = np.tile(np.array([0.0, 1.5e-3, 0.0]), (_N_SEG, 1))  # leg0 合成冲量
 _W1 = np.tile(np.array([1.0e-3, 0.0, 0.5e-3]), (_N_SEG, 1))  # leg1 合成冲量
 _V_IN = 2.0 * np.array([0.0, 0.0, 1.0])
 _V_OUT = 2.0 * np.array([np.sin(np.radians(30.0)), 0.0, np.cos(np.radians(30.0))])
-# r_p_min=250000 km、v_eff≈2 km/s → δ_max≈33.2° > 合成转角 30°：可行且非退化。
+# r_p_min=250000 km、v_eff approx 2 km/s → delta_max approx 33.2° > 合成转角 30°：可行且非退化。
 _R_P_MIN = 250000.0
 
 
@@ -70,10 +70,10 @@ def _segmented_propagate(departure: np.ndarray, impulses: np.ndarray, dt: float)
 def _flyby_chain(
     r_p_min_km: float = _R_P_MIN, thrust_n: float = 5.0
 ) -> SimsFlanaganMultiLegProblem:
-    """合成可行 2 leg + 1 flyby 链（转角 30° < δ_max）。
+    """合成可行 2 leg + 1 flyby 链（转角 30° < delta_max）。
 
-    leg0 自 DEP 以 _W0 传播到 ``[r_B; v_B + v∞_in]``，leg1 自
-    ``[r_B; v_B + v∞_out]`` 以 _W1 传播到终点交会态；真值决策向量由
+    leg0 自 DEP 以 _W0 传播到 ``[r_B; v_B + vinf_in]``，leg1 自
+    ``[r_B; v_B + vinf_out]`` 以 _W1 传播到终点交会态；真值决策向量由
     :func:`_flyby_chain_truth` 按同一布局拼接。默认初猜收敛需要高推力档
     （5000 N），真值初猜在 5 N 档即可收敛。
     """
@@ -97,7 +97,7 @@ def _flyby_chain(
 
 
 def _flyby_chain_truth(problem: SimsFlanaganMultiLegProblem) -> np.ndarray:
-    """合成链真值决策向量 [ΔV leg0, ΔV leg1, v∞_in, v∞_out]（TOF 固定档）。"""
+    """合成链真值决策向量 [Delta V leg0, Delta V leg1, vinf_in, vinf_out]（TOF 固定档）。"""
     layout = problem._make_layout([_N_SEG, _N_SEG], "min_fuel", None, tof_free=False)
     return np.concatenate([_W0.reshape(-1), _W1.reshape(-1), _V_IN, _V_OUT])[: layout.n_var]
 
@@ -107,7 +107,7 @@ def _ml_segment_caps_km_s(
 ) -> np.ndarray:
     """从多 leg 解的字段精确复算各段 cap（全局时序质量链，跨 leg 版 MVP helper）。
 
-    ``reset_each_leg=True`` 时每 leg 质量链重置回 m₀（对照组：证明求解器
+    ``reset_each_leg=True`` 时每 leg 质量链重置回 m_0（对照组：证明求解器
     实际执行的是全局时序链，早 leg 耗燃后晚 leg 段界更紧）。
     """
     impulses = [np.asarray(leg.impulses_km_s, dtype=float) for leg in sol.legs]
@@ -203,7 +203,7 @@ def test_multileg_input_validation():
     # solve 参数。
     problem = SimsFlanaganMultiLegProblem(*args, backend="conic")
     with pytest.raises(ValueError, match="n_segments"):
-        problem.solve([2, 2])  # 序列长度 ≠ 节点数 1
+        problem.solve([2, 2])  # 序列长度 != 节点数 1
     with pytest.raises(ValueError, match="n_segments"):
         problem.solve(1)
     with pytest.raises(ValueError, match="n_segments"):
@@ -238,9 +238,9 @@ def test_mechanism_synthetic_flyby_chain():
     """合成可行链的转录复现（④ 机制：同一转录既是生成器又是模型）。
 
     直接评估证明真值决策向量处等式残差为闭式 Kepler 传播噪声级、flyby
-    转角裕度非负；从真值出发求解收敛、残差 ≈ 0 且燃料不劣于合成控制。
-    可行流形为 5 维（18 变量 − 13 等式），SLSQP 会沿流形降燃料，故不复制
-    MVP 孤立可行点用例的 nit ≤ 3 断言。
+    转角裕度非负；从真值出发求解收敛、残差 approx 0 且燃料不劣于合成控制。
+    可行流形为 5 维（18 变量 - 13 等式），SLSQP 会沿流形降燃料，故不复制
+    MVP 孤立可行点用例的 nit <= 3 断言。
     """
     problem = _flyby_chain()
     x_true = _flyby_chain_truth(problem)
@@ -267,8 +267,8 @@ def test_mechanism_synthetic_flyby_chain():
 
 
 def test_ballistic_chain_and_single_leg_equivalence():
-    """③ 退化 + 跨类一致：弹道链零解；单 leg 形状 ≡ MVP 同输入。"""
-    # 弹道多交会链：x0=0 已是全局最优，一步收敛、ΔV ≈ 0。
+    """③ 退化 + 跨类一致：弹道链零解；单 leg 形状 equiv MVP 同输入。"""
+    # 弹道多交会链：x0=0 已是全局最优，一步收敛、Delta V approx 0。
     chain = _ballistic_chain()
     sol = chain.solve(6)
     assert sol.status.name == "CONVERGED", sol.message
@@ -315,8 +315,8 @@ def test_flyby_invariants_and_global_mass_chain():
     assert fb.pericenter_radius_km >= _R_P_MIN - 1e-6
     assert fb.turn_angle_rad < float(np.pi)
 
-    # 全局时序质量链：解满足全局链段界；且晚 leg 的 cap 按 ``T/m̄·dt`` 精确
-    # 承接早 leg 耗燃——m̄ = m₀·exp(−p/c) 随全局前缀耗损 → cap 比每 leg 质量
+    # 全局时序质量链：解满足全局链段界；且晚 leg 的 cap 按 ``T/m_bar·dt`` 精确
+    # 承接早 leg 耗燃——m_bar = m_0·exp(-p/c) 随全局前缀耗损 → cap 比每 leg 质量
     # 重置的对照放松 exp(p_early/c) 因子（耗燃使加速度上升），差值恰为火箭
     # 方程因子，证明质量链跨 leg 传递而非逐 leg 重置。
     prop = problem._propulsion
@@ -335,7 +335,7 @@ def test_flyby_invariants_and_global_mass_chain():
 
 
 def test_analytic_jacobian_matches_finite_difference():
-    """④ 机制：eq/ineq/目标解析雅可比对中心差分逐列对照（冲量、v∞、TOF 三类）。"""
+    """④ 机制：eq/ineq/目标解析雅可比对中心差分逐列对照（冲量、vinf 、TOF 三类）。"""
     n, dt = 4, 1500.0
     w0 = np.tile(np.array([1.0e-3, -0.8e-3, 0.5e-3]), (n, 1))
     w1 = np.tile(np.array([0.6e-3, 0.3e-3, -0.4e-3]), (n, 1))
@@ -409,7 +409,7 @@ def test_cost_functions():
     assert tof_heavy.status.name == "CONVERGED", tof_heavy.message
     assert float(np.sum(tof_heavy.leg_tofs_s)) < float(np.sum(tof_light.leg_tofs_s)) - 1.0
 
-    # gtoc 单终点交会（L=1 形状）与 min_fuel 同 argmin：ΔV 总量一致。
+    # gtoc 单终点交会（L=1 形状）与 min_fuel 同 argmin：Delta V 总量一致。
     n1, dt1 = 6, 1500.0
     w = np.tile(np.array([0.0, 2.0e-3, 0.0]), (n1, 1))
     arrival = _segmented_propagate(DEP, w, dt1)
@@ -428,7 +428,7 @@ def test_cost_functions():
     assert sol_g.status.name == "CONVERGED", sol_g.message
     assert sol_f.status.name == "CONVERGED", sol_f.message
     assert sol_g.delta_v_total_km_s == pytest.approx(sol_f.delta_v_total_km_s, abs=1e-6)
-    # 单终点口径 J = −exp(−Σ‖ΔV‖/c)。
+    # 单终点口径 J = -exp(-Sigma||Delta V||/c)。
     assert sol_g.objective_value == pytest.approx(
         -float(np.exp(-sol_g.delta_v_total_km_s / C_KMS)), rel=1e-9
     )
@@ -462,13 +462,13 @@ def test_cost_functions():
 
 def test_flyby_degenerate_and_closed_form():
     """③/①：r_p_min → 0 无约束极限可收敛；转角/近心点与 mga 闭式互逆。"""
-    # r_p_min → 0：δ_max → π（近无约束），真值初猜下收敛且转角自由实现。
+    # r_p_min → 0：delta_max → pi（近无约束），真值初猜下收敛且转角自由实现。
     problem = _flyby_chain(r_p_min_km=1.0)
     sol = problem.solve(_N_SEG, x0=_flyby_chain_truth(problem))
     assert sol.status.name == "CONVERGED", sol.message
     assert sol.flybys[0].pericenter_radius_km >= 1.0 - 1e-6
 
-    # ① 闭式互逆：解的 (δ, v_eff) 反解 r_p，再正算转角应回到 δ。
+    # ① 闭式互逆：解的 (delta, v_eff) 反解 r_p，再正算转角应回到 delta。
     problem = _flyby_chain()
     sol = problem.solve(_N_SEG, x0=_flyby_chain_truth(problem), maxiter=400)
     assert sol.status.name == "CONVERGED", sol.message

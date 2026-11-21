@@ -1,7 +1,7 @@
 """``NormalFormContext`` 构造与字段正确性测试。
 
 覆盖：L1–L5 均能成功构造；关键字段（LU/TU/VU、mu/mu_e/mu_m/mu_s、JD0、
-平动点位置、γ、基础频率、中心流形频率、特征指数、历元、阶数）符合
+平动点位置、gamma、基础频率、中心流形频率、特征指数、历元、阶数）符合
 qiao 约定与物理直觉。
 """
 
@@ -113,7 +113,7 @@ def test_central_frequencies_vary_with_point(earth_moon_system):
 
 
 def test_characteristic_exponent_per_point(earth_moon_system):
-    """特征指数 λ 与 constants.py 登记值一致；L1 最大、L3 最小。"""
+    """特征指数 lambda 与 constants.py 登记值一致；L1 最大、L3 最小。"""
     lambdas = {}
     for point in LibrationPoint:
         ctx = NormalFormContext(
@@ -147,7 +147,9 @@ def test_characteristic_exponent_per_point(earth_moon_system):
     ],
 )
 def test_collinear_libration_positions(earth_moon_system, point, expected_x):
-    """共线点位置用 constants.py 登记的 γ 值给出，符合 ``(1 ± γ, 0, 0)`` / ``(-γ, 0, 0)``。"""
+    """共线点位置用 constants.py 登记的 gamma 值给出，
+    符合 ``(1 ± gamma, 0, 0)`` / ``(-gamma, 0, 0)``。
+    """
     ctx = NormalFormContext(
         system=earth_moon_system,
         libration_point=point,
@@ -166,7 +168,7 @@ def test_collinear_libration_positions(earth_moon_system, point, expected_x):
     ],
 )
 def test_triangular_libration_positions(earth_moon_system, point, expected_y):
-    """三角点位置为等边三角形顶点 ``(1/2 - mu, ±√3/2, 0)``，γ 为 None。"""
+    """三角点位置为等边三角形顶点 ``(1/2 - mu, ±sqrt(3)/2, 0)``，gamma 为 None。"""
     ctx = NormalFormContext(
         system=earth_moon_system,
         libration_point=point,
@@ -179,9 +181,9 @@ def test_triangular_libration_positions(earth_moon_system, point, expected_y):
 
 
 def test_lp_state_uses_registered_gamma_values(earth_moon_system):
-    """`_ephemeris._lp_state` 的共线点位置与 constants 登记的 γ 同源（#800）。
+    """`_ephemeris._lp_state` 的共线点位置与 constants 登记的 gamma 同源（#800）。
 
-    `_ephemeris` 曾复制一份 γ 表，收敛为 `libration_gamma` 后由本断言钉住
+    `_ephemeris` 曾复制一份 gamma 表，收敛为 `libration_gamma` 后由本断言钉住
     两条路径逐位一致。
     """
     from e2m2e.algorithm.normal_form._ephemeris import _lp_state

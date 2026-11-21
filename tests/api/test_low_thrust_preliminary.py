@@ -35,7 +35,7 @@ from e2m2e.status import ConvergenceState, FailureCause
 
 pytestmark = pytest.mark.interface
 
-MU_SUN = 1.32712440018e11  # 太阳 GM（km³/s²），DE421 口径
+MU_SUN = 1.32712440018e11  # 太阳 GM（km^3/s^2），DE421 口径
 AU_KM = 1.495978707e8  # IAU 2012 天文单位（km）
 
 _MISSING = object()  # 参数化中表达“该字段缺省”
@@ -139,7 +139,7 @@ class TestResponseMapping:
                     v_inf_out_km_s=np.array([3.0 * math.cos(0.5), 3.0 * math.sin(0.5), 0.0]),
                     v_inf_km_s=3.0,
                     turn_angle_rad=0.5,
-                    pericenter_radius_km=math.inf,  # δ≠0 时实际有限；此处钉 inf→None 映射
+                    pericenter_radius_km=math.inf,  # delta != 0 时实际有限；此处钉 inf→None 映射
                 )
             ],
             leg_tofs_s=np.array([2.2e7]),

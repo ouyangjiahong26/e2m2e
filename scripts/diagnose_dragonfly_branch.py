@@ -3,9 +3,9 @@
 复现研究纪要 docs/plans/dragonfly-family-feasibility.md 的全部数字，分五段。
 
 1. 沿地月 L2 南 Halo 族行走，逐成员计算单值矩阵，定位非平凡乘子对辐角
-   跨越 120 度（1:3 自共振，λ = e^(±2πi/3)）的族成员。
+   跨越 120 度（1:3 自共振，lambda = e^(±2 pi i/3)）的族成员。
 2. 在两个共振点用固定 x0 的微分修正二分精化，报告 x0、周期、辐角、
-   |λ^3 − 1| 与稳定性指数 ν。
+   |lambda^3 - 1| 与稳定性指数 nu。
 3. 同一母族成员分别按 1、2、3 倍周期送入分类器，检查穿越计数判据对
    传入周期的尺度敏感性。
 4. 用现有共振起链口径（沿复特征向量实部或虚部扰动，交三维全周期 PAL
@@ -123,7 +123,7 @@ def _tracked_pair(pairs, previous_nu: float):
 def _find_angle_brackets(
     dynamics: CR3BPDynamics, states: np.ndarray, periods: np.ndarray
 ) -> list[tuple[int, float]]:
-    """返回辐角跨 120 度的成员对（低端下标、低端 ν）。"""
+    """返回辐角跨 120 度的成员对（低端下标、低端 nu）。"""
     brackets: list[tuple[int, float]] = []
     previous: list[tuple[float, float]] = []
     for index in range(len(states)):
@@ -359,7 +359,7 @@ def main() -> int:
         print(
             f"   共振点 x0={orbit.states[0, 0]:.12f}，T={float(orbit.period):.9f} TU "
             f"（{float(orbit.period) * DAYS_PER_TU:.4f} 天），辐角 {angle:.9f} 度，"
-            f"|λ^3−1|={gap:.3e}，ν={nu:.9f}，z0={orbit.states[0, 2]:.6f}"
+            f"|lambda^3-1|={gap:.3e}，nu={nu:.9f}，z0={orbit.states[0, 2]:.6f}"
         )
         resonances.append((orbit, angle, gap, nu))
     checks["共振点精化到 1e-8"] = all(gap < 1e-8 for _, _, gap, _ in resonances)
@@ -417,7 +417,7 @@ def main() -> int:
                     if separation > 1e-8:
                         escaped += 1
                         print(
-                            f"   {part} ε={epsilon:.0e} 符号 {sign:+.0f}：离开平凡族，"
+                            f"   {part} epsilon={epsilon:.0e} 符号 {sign:+.0f}：离开平凡族，"
                             f"单圈闭合 {separation:.3e}"
                         )
                     else:
@@ -500,7 +500,7 @@ def main() -> int:
     )
 
     print("5. 结论")
-    print("   起链来源是 Halo 族非平凡乘子对的 1:3 自共振，λ = e^(±2πi/3)。")
+    print("   起链来源是 Halo 族非平凡乘子对的 1:3 自共振，lambda = e^(±2 pi i/3)。")
     print("   固定 x0 的三维全周期 PAL 在共振点不能离开平凡族。")
     print("   dragonfly 标签只在 3T 分支的小振幅窗口成立。非对称穿越的横向")
     print("   速度随振幅增长，按本次实测斜率估计，越过 5e-4 门限的位置在单圈")

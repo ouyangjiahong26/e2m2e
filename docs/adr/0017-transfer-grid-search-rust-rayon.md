@@ -9,7 +9,7 @@ strategy), ADR 0016 (EphemCache architecture)
 ## Context
 
 The DRO→RO transfer search+optimize two-step method (Cui et al. 2025): step
-one forward-integrates point-by-point over an α (tangential velocity ratio) ×
+one forward-integrates point-by-point over an alpha (tangential velocity ratio) ×
 n_departure (departure epoch) grid with geometric feasibility screening,
 producing a candidate set. Each grid point in the search phase is fully
 independent with no cross-point state — a textbook pure-numerics kernel that
@@ -22,7 +22,7 @@ Search previously parallelized with Python `ProcessPoolExecutor` /
 1. **Cross-process pickling**: the `processes` backend pickles config tuples +
    `departure_state` + `arrival_states` arrays into every subprocess, growing
    linearly with departure count.
-2. **Per-α Python loop overhead**: inside `search_single_departure`'s inner α
+2. **Per-alpha Python loop overhead**: inside `search_single_departure`'s inner alpha
    loop, `detect_local_minimum`'s Python for-loops, `dict` assembly,
    `np.concatenate`/`np.linalg.norm` per-point overhead are the real burden of
    the `threads` backend: they hold the GIL, so threads never truly
@@ -34,7 +34,7 @@ switching cost); see benchmark data at the end.
 
 ## Decision
 
-Sink the search phase's **6-step evaluation unit** (once per α, purely
+Sink the search phase's **6-step evaluation unit** (once per alpha, purely
 numerical, no domain knowledge) plus **grid distribution** wholesale into
 Rust, replacing Python process/thread pools with Rayon `par_iter`.
 
@@ -42,7 +42,7 @@ Rust, replacing Python process/thread pools with Rayon `par_iter`.
 
 | Step | Content | Sinking notes |
 |---|---|---|
-| 1 Departure velocity composition | `v_mag`, tangential/normal unit vectors, `alpha·v_mag·t_hat` | nalgebra; precompute/cache α-independent quantities |
+| 1 Departure velocity composition | `v_mag`, tangential/normal unit vectors, `alpha·v_mag·t_hat` | nalgebra; precompute/cache alpha-independent quantities |
 | 2 Forward propagation | `propagate_cr3bp` | **direct pure-Rust call** (not via GIL-holding `propagate_cr3bp_py`) |
 | 3 Collision detection | distance to earth/moon centers | vectorized |
 | 4 Distance series | n_traj×n_orbit broadcast + argmin | ndarray parallel |
@@ -157,7 +157,7 @@ Three scales uniformly `n_workers=4`; each scale/backend runs 3 times taking
 median wall-time (48-core machine, CR3BP Earth-Moon, DOP853 rtol=atol=1e-9).
 Benchmark script: `scripts/benchmark_transfer_search.py`, reproducible.
 
-| Scale (dep×α) | Evals | processes(s) | threads(s) | rust(s) | rust vs processes |
+| Scale (dep×alpha) | Evals | processes(s) | threads(s) | rust(s) | rust vs processes |
 |---|---|---|---|---|---|
 | Small (2×3)   | 6   | 0.028 | 0.029 | 0.005 | 5.50× |
 | Medium (8×10)  | 80  | 0.112 | 0.202 | 0.015 | 7.52× |
@@ -165,11 +165,11 @@ Benchmark script: `scripts/benchmark_transfer_search.py`, reproducible.
 
 **Readings**:
 
-- Rust speedup grows with grid size (5.5× → 7.5× → 10.4×). Python's per-α
+- Rust speedup grows with grid size (5.5× → 7.5× → 10.4×). Python's per-alpha
   loop overhead grows linearly with points while rayon scheduling is near-zero
   overhead and loop-free — more points, more absolute time saved.
 - `threads` slower than even `processes` at medium/large grids (0.55× / 0.48×):
-  per-α Python loops hold the GIL, so threads never truly parallelize while
+  per-alpha Python loops hold the GIL, so threads never truly parallelize while
   adding switching cost. Confirms the bottleneck is Python loops, not
   integration.
 
@@ -203,8 +203,8 @@ Benchmark script: `scripts/benchmark_transfer_search.py`, reproducible.
   stay equivalent to numpy references (guarded by
   `test_geometry_rust_vs_numpy`).
 - **Progress granularity regression**: the rust backend callbacks at departure
-  granularity (per completed departure, not per α), unlike processes/threads'
-  per-α tqdm: per-α FFI crossings would negate throughput.
+  granularity (per completed departure, not per alpha), unlike processes/threads'
+  per-alpha tqdm: per-alpha FFI crossings would negate throughput.
 
 ## Revision (2026-08-12, ADR 0020 decision 4)
 

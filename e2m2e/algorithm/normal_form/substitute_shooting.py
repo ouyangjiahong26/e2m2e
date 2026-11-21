@@ -5,7 +5,7 @@
 
 对应 qiao ``Code05_DynSubs_Gfunc.py`` 的多重打靶 Newton 迭代部分：
 
-- 在 ``t_Q`` 节点上每段独立积分并组装状态转移矩阵 ``Φ_i``；
+- 在 ``t_Q`` 节点上每段独立积分并组装状态转移矩阵 ``Phi_i``；
 - 用块三对角消元（``L``/``D``/``X_d`` 前代 + 回代）解连续性残差
   ``Xf_i - X_Q_{i+1}``；
 - 在多次迭代中收敛，得到只含受迫频率的动力学替代轨道 ``b(t)``。
@@ -17,7 +17,7 @@
 - 不使用工作池并行（qiao 流水线单进程即可，下游 ``fft``/``w_func``
   也是单线程串行）；
 - 暴露 :class:`SubstituteSolver` 协议，把“如何积分一段弧并给出
-  ``(Xf, Φ)``”留给调用方注入，便于：
+  ``(Xf, Phi)``”留给调用方注入，便于：
 
   1. 单元测试注入假动力学；
   2. 未来把现有 :class:`MultipleShooting` 适配到本接口
@@ -44,7 +44,7 @@ from ...status import ConvergenceState, FailureCause, ResultStatus
 
 #: ``(N, 6)`` 节点状态数组；每行 ``[q1, q2, q3, p1, p2, p3]`` （rho 坐标）。
 PatchStates = npt.NDArray[np.floating]
-#: ``(N-1, 6, 6)`` 状态转移矩阵 ``Φ_i = Φ(t_{i+1}; t_i, X_i)``。
+#: ``(N-1, 6, 6)`` 状态转移矩阵 ``Phi_i = Phi(t_{i+1}; t_i, X_i)``。
 STMStack = npt.NDArray[np.floating]
 
 
@@ -55,7 +55,7 @@ class SubstituteSolver(Protocol):
     给定 ``(t0, tf, X0)``，返回 ``(Xf, Phi)``：
 
     - ``Xf``: ``(6,)`` 段终端状态；
-    - ``Phi``: ``(6, 6)`` 段状态转移矩阵 ``∂Xf/∂X0``。
+    - ``Phi``: ``(6, 6)`` 段状态转移矩阵 ``partial Xf/partial X0``。
     """
 
     def propagate_segment(
@@ -91,7 +91,7 @@ class MultipleShootingResult:
     Attributes:
         t_Q: 收敛后节点时间数组。
         X_Q: 收敛后节点状态数组，形状 ``(N, 6)``。
-        max_residual: 最终迭代最大连续性残差 ``max_i ‖Xf_i − X_Q_{i+1}‖``。
+        max_residual: 最终迭代最大连续性残差 ``max_i ||Xf_i - X_Q_{i+1}||``。
         mean_residual: 平均连续性残差。
         iterations: 实际迭代轮数。
         status: 算法最终状态。
@@ -182,7 +182,7 @@ def solve_block_tridiagonal(
     # 末段：Y_{n_seg-1} = D_{n_seg-1}^{-1} X_d_{n_seg-1}
     Y[n_seg - 1] = np.linalg.solve(D[n_seg - 1], X_d[n_seg - 1])
     for i in range(n_seg - 2, -1, -1):
-        # L[i+1] 对应 i+1 ∈ [1, n_seg-1]，前代循环已全部赋为非 None 矩阵；
+        # L[i+1] 对应 i+1 in [1, n_seg-1]，前代循环已全部赋为非 None 矩阵；
         # 仅 L[0]（前代首段）为 None，本循环不触及。
         l_next: npt.NDArray[np.floating] = L[i + 1]  # type: ignore[assignment]
         Y[i] = np.linalg.solve(D[i], X_d[i]) - l_next.T @ Y[i + 1]
@@ -217,14 +217,14 @@ def multiple_shooting_newton(
 
     与 qiao 主循环等价的策略：
 
-    1. 对每段调用 ``solver.propagate_segment`` 得到 ``(Xf, Φ)``；
+    1. 对每段调用 ``solver.propagate_segment`` 得到 ``(Xf, Phi)``；
     2. 用 :func:`solve_block_tridiagonal` 算修正量 ``delta_Q``；
     3. 若 ``max_residual < tolerance`` 或超过 ``min_iter`` 且残差平稳则退出；
     4. 否则 ``X_Q += delta_Q`` 继续迭代。
 
     Args:
         initial: 初始 :class:`ShootingPatch` （包含 ``t_Q`` 与 ``X_Q``）。
-        solver: :class:`SubstituteSolver` 实现，给出每段 ``(Xf, Φ)``。
+        solver: :class:`SubstituteSolver` 实现，给出每段 ``(Xf, Phi)``。
         max_iter: 最大迭代轮数。
         tolerance: 收敛容差（最大连续性残差）。
         min_iter: 最少迭代轮数；早于此值不接受早停。
@@ -238,7 +238,7 @@ def multiple_shooting_newton(
         残差历史。
     """
     if max_iter < 1:
-        raise ValueError(f"max_iter 必须 ≥ 1，得到 {max_iter}")
+        raise ValueError(f"max_iter 必须 >= 1，得到 {max_iter}")
     if tolerance <= 0:
         raise ValueError(f"tolerance 必须 > 0，得到 {tolerance}")
 
@@ -282,7 +282,7 @@ def multiple_shooting_newton(
             message = f"连续性残差 {max_residual:.3e} 已满足容差 {tolerance:.3e}"
             break
 
-        # 平整整轮：连续 3 轮残差下降 < 1% 且 it ≥ min_iter
+        # 平整整轮：连续 3 轮残差下降 < 1% 且 it >= min_iter
         if (
             early_stop
             and it >= min_iter

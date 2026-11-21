@@ -71,7 +71,7 @@ class TestPolySubs:
     def test_symbolic_matrix_B_substitution(self):
         """符号矩阵 B 的 ``X=B·Y`` 替换（Code09 核心场景）。
 
-        ``H = x1^2·x2``，``x_i = Σ_j B[i,j]·y_j``，y 用 q..p 命名。
+        ``H = x1^2·x2``，``x_i = Sigma_j B[i,j]·y_j``，y 用 q..p 命名。
         替换后应是 3 次齐次多项式，系数为 B 元素的符号表达式。
         """
         x1, x2, x3, x4, x5, x6 = sp.symbols("x1 x2 x3 x4 x5 x6", real=True)

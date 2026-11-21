@@ -1,10 +1,10 @@
 """六域两层宿命图制图管线（Primer §7.3 / Table 4，ADR 0041 Phase 3c）。
 
-把 Phase 3a（解析骨架）与 3b（MEGNO + fate）组装成 (a/a☾, e) 网格宿命图：
+把 Phase 3a（解析骨架）与 3b（MEGNO + fate）组装成 (a/a_moon, e) 网格宿命图：
 
 - **统一初始条件切片**（论文 line 1413，命名场景）：历元 2027-08-02
-  10:06:37 UTC（日全食）、(Ω, ω, M) = (311.07°, 355.84°, 0°)、
-  ω = ω☾ + 180° 反 aligned、M = 0 近点起算、i = 历元月球轨道面——与
+  10:06:37 UTC（日全食）、(Omega, omega, M) = (311.07°, 355.84°, 0°)、
+  omega = omega_moon + 180° 反 aligned、M = 0 近点起算、i = 历元月球轨道面——与
   Gallardo atlas / Rawat 近点 Poincaré 图同切片可直接对比。
 - **六制图域**（Table 4，``table4_bands()`` 已有边界）：secular_cislunar、
   cislunar_resonant、circumlunar_gateway（19 yr），inner_translunar（38 yr），
@@ -15,8 +15,8 @@
 
 自由参数（承接 #579，ADR 0041 Phase 3c 登记）：
 
-- 月/日初始相位缺省值：月球 (Ω☾, ω☾) = (311.07°, 175.84°)（论文
-  反 aligned 约定反推）、M☾ = 0；太阳真黄经 = 历元月球真黄经（日全食
+- 月/日初始相位缺省值：月球 (Omega_moon, omega_moon) = (311.07°, 175.84°)（论文
+  反 aligned 约定反推）、M_moon = 0；太阳真黄经 = 历元月球真黄经（日全食
   合）；可用 SPICE 星历初值覆盖。
 - 终端事件早停（缺省开）；积分 max_step = 6 小时（近点偶极漏检防护）。
 - 各区网格分辨率（Table 4 只给 a 范围与圈数；分辨率由调用方定，
@@ -72,7 +72,7 @@ _ZONE_SPAN_YEARS: dict[str, float] = {
 
 #: 各区诊断聚焦（Table 4 Description 列的口径，随区升级）。
 _ZONE_DIAGNOSTIC_FOCUS: dict[str, str] = {
-    "secular_cislunar": "纯 MEGNO（低倾切片近全 Ȳ ≈ 2，vZLK/Kozai 被抑制）",
+    "secular_cislunar": "纯 MEGNO（低倾切片近全 Y_bar approx 2，vZLK/Kozai 被抑制）",
     "cislunar_resonant": "MEGNO + 宿命（共振岛/粘滞/碰撞带交织）",
     "circumlunar_gateway": "两层全开（gateway 混合输运层：逃逸海 + 撞月域 + 再入带）",
     "inner_translunar": "两层 + 首次逃逸时刻（外月共振输运网）",
@@ -88,11 +88,11 @@ class Scenario:
     Attributes:
         epoch_utc: 历元（2027-08-02 日全食）。
         raan_deg / argp_deg / mean_anom_deg: 卫星初始角根数（反 aligned
-            约定：Ω = Ω☾、ω = ω☾ + 180°、M = 0 近点起算）。
+            约定：Omega = Omega_moon、omega = omega_moon + 180°、M = 0 近点起算）。
         inclination_is_moon_plane: True 表示 i 取历元月球轨道面（黄道
-            参考的 Simon 1994 平均值 ≈ 5.157°，论文 "ecliptic-referenced
-            ≈ 5°"）。
-        moon_elements: 月球地心开普勒根数 [a_km, e, i_rad, Ω_rad, ω_rad,
+            参考的 Simon 1994 平均值 approx 5.157°，论文 "ecliptic-referenced
+            approx 5°"）。
+        moon_elements: 月球地心开普勒根数 [a_km, e, i_rad, Omega_rad, omega_rad,
             M0_rad]（缺省 Simon 1994 + 论文反推相位）。
         sun_elements: 太阳地心视轨道根数（同形；EMS 模型用）。
         provenance: 各初值的出处注记（SPICE 或论文推定）。
@@ -111,8 +111,8 @@ class Scenario:
 def default_scenario(constants: PrimerConstants = PRIMER_DEFAULTS) -> Scenario:
     """缺省场景：论文固定角 + Simon 1994 月根数 + 日全食合相位。
 
-       月球 (Ω☾, ω☾) = (311.07°, 175.84°) 由反 aligned 约定反推
-    （ω = ω☾ + 180° = 355.84°、Ω = Ω☾）；M☾ = 0 与太阳真黄经 = 历元
+       月球 (Omega_moon, omega_moon) = (311.07°, 175.84°) 由反 aligned 约定反推
+    （omega = omega_moon + 180° = 355.84°、Omega = Omega_moon）；M_moon = 0 与太阳真黄经 = 历元
        月球真黄经（日全食合）为登记的缺省自由参数（可用 SPICE 覆盖）。
     """
     inc_rad = math.radians(constants.moon_inc_deg)
@@ -128,7 +128,7 @@ def default_scenario(constants: PrimerConstants = PRIMER_DEFAULTS) -> Scenario:
     )
     # 太阳：视轨道黄道共面（i = 0），真黄经与历元月球真黄经重合（日全食合）。
     sun_argp = math.radians(103.0)  # 近日点黄经（一月初）量级，登记缺省
-    moon_true_long = raan_rad + argp_rad  # M = 0 → 真黄经 = ϖ☾
+    moon_true_long = raan_rad + argp_rad  # M = 0 → 真黄经 = varpi_moon
     sun_m0 = moon_true_long - sun_argp
     sun_elements = (constants.sun_a_km, constants.sun_ecc, 0.0, 0.0, sun_argp, sun_m0)
     return Scenario(
@@ -141,7 +141,7 @@ def default_scenario(constants: PrimerConstants = PRIMER_DEFAULTS) -> Scenario:
         sun_elements=sun_elements,
         provenance=(
             "卫星角根数 = 论文 line 1413 固定值；月根数 = Simon 1994 + 论文"
-            "反 aligned 约定反推 (Ω☾, ω☾)；M☾ = 0 与太阳相位 = 日全食合为"
+            "反 aligned 约定反推 (Omega_moon, omega_moon)；M_moon = 0 与太阳相位 = 日全食合为"
             "登记缺省自由参数（ADR 0041 Phase 3c）"
         ),
     )
@@ -209,7 +209,7 @@ def zone_grid(
     e_max: float = 0.9,
     constants: PrimerConstants = PRIMER_DEFAULTS,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """制图域网格：a/a☾ 在 Table 4 区带内线性、e 线性。
+    """制图域网格：a/a_moon 在 Table 4 区带内线性、e 线性。
 
     Args:
         zone: :data:`MAP_ZONE_NAMES` 之一。
@@ -239,7 +239,7 @@ class MapResult:
     Attributes:
         zone / model: 制图域与模型（"em" / "ems"）。
         a_over_a_moon / e_grid: 两轴。
-        ybar_field: Ȳ 场 (n_a, n_e)。
+        ybar_field: Y_bar 场 (n_a, n_e)。
         fate_ids: 宿命类 id 场 (n_a, n_e)，索引 :data:`FATE_CLASSES`。
         t_escape_years_field: 首次逃逸时刻场 (n_a, n_e)，未逃逸 NaN。
         min_r_sel_km_field / min_r_geo_km_field: 最小距离场。
@@ -430,7 +430,7 @@ def compare_models(em: MapResult, ems: MapResult) -> dict[str, Any]:
     - ``redirected``：终端结局互换（如撞月→逃逸）；
     - ``reorganized``：其余换类（含反向）。
 
-    按 :data:`FATE_CLASSES` 给出逐类占比差（EMS − EM）。
+    按 :data:`FATE_CLASSES` 给出逐类占比差（EMS - EM）。
     """
     if em.zone != ems.zone or em.a_over_a_moon.shape != ems.a_over_a_moon.shape:
         raise ValueError("compare_models 需要同域同网格的两张图")

@@ -55,8 +55,8 @@ def _bisect_root(
     前提：``f(a)`` 与 ``f(b)`` 异号或其一为零（调用方
     :func:`detect_crossings` 已保证截面函数在采样区间端点变号）。支持
     时间递增或递减采样（``a`` 与 ``b`` 任意大小关系）。
-    bisection 线性收敛，50 次迭代区间缩至 2⁻⁵⁰ ≈ 9e-16，远超截面残差
-    1e-10 的需求；求精精度瓶颈是分段线性插值误差（~h²·|ÿ|/8），非求根
+    bisection 线性收敛，50 次迭代区间缩至 2^-50 approx 9e-16，远超截面残差
+    1e-10 的需求；求精精度瓶颈是分段线性插值误差（~h^2·|y_ddot|/8），非求根
     器本身。
     """
 
@@ -202,8 +202,8 @@ class PoincareSection:
     def periapsis(cls, center: str, system: CR3BPSystem) -> PoincareSection:
         """构造近拱点截面 s = r·v
 
-        r 为相对 center 天体的位置。CR3BP 会合系中主天体固定于 x=-μ，
-        次天体固定于 x=1-μ。center 与 system 的主/次天体名称
+        r 为相对 center 天体的位置。CR3BP 会合系中主天体固定于 x=-mu，
+        次天体固定于 x=1-mu。center 与 system 的主/次天体名称
         （不区分大小写）匹配，"earth"/"moon" 分别回退为主/次天体。
 
         Args:

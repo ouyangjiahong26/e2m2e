@@ -8,9 +8,9 @@
 
     rho → EM → DS → QF → CM → param
 
-- **rho ↔ EM** (:mod:`.rho_em`)：纯动量耦合 ``p = ρ̇ − Cdot_dimᵀ·C·ρ``；
+- **rho ↔ EM** (:mod:`.rho_em`)：纯动量耦合 ``p = rho_dot - Cdot_dim^T·C·rho``；
 - **EM ↔ DS** (:mod:`.em_ds`)：平移 ``W(t) = [A, B]`` （动力学替代）；
-- **DS ↔ QF** (:mod:`.ds_qf`)：矩阵变换 ``X_QF = B(t)⁻¹·X_DS``；
+- **DS ↔ QF** (:mod:`.ds_qf`)：矩阵变换 ``X_QF = B(t)^-1·X_DS``；
 - **QF ↔ CM** (:mod:`.qf_cm`)：高阶 Lie 级数（生成函数 ``W_series``）；
 - **CM ↔ param** (:mod:`.cm_param`)：复→极坐标（作用量-角变量）。
 
@@ -139,10 +139,10 @@ def rho_to_param(
     """完整逆链 ``rho → EM → DS → QF → CM → param``。
 
     对应 qiao ``rho2param``。输入 rho 坐标状态，输出表征参数
-    ``[q1, p1, I2, θ2, I3, θ3]``。
+    ``[q1, p1, I2, theta2, I3, theta3]``。
 
     Args:
-        X_rho: ``(6,)`` rho 状态 ``[ρ, ρ̇]``，无量纲。
+        X_rho: ``(6,)`` rho 状态 ``[rho, rho_dot]``，无量纲。
         t: 归一化时间 TU。
         context: 归一化上下文（提供 LU/TU/平动点/历元）。
         ds_result: 动力学替代结果（提供 ``W_poly`` 与 ``tlist``）。
@@ -150,7 +150,7 @@ def rho_to_param(
         cm_result: 中心流形化简结果（提供 ``W_series``）。
 
     Returns:
-        ``(6,)`` 表征参数 ``[q1, p1, I2, θ2, I3, θ3]``，无量纲。
+        ``(6,)`` 表征参数 ``[q1, p1, I2, theta2, I3, theta3]``，无量纲。
     """
     # rho → EM
     X_em = rho_to_em(X_rho, t, context)
@@ -181,7 +181,7 @@ def param_to_rho(
     是 :func:`rho_to_param` 的精确逆。
 
     Args:
-        X_param: ``(6,)`` 表征参数 ``[q1, p1, I2, θ2, I3, θ3]``，无量纲。
+        X_param: ``(6,)`` 表征参数 ``[q1, p1, I2, theta2, I3, theta3]``，无量纲。
         t: 归一化时间 TU。
         context: 归一化上下文。
         ds_result: 动力学替代结果。
@@ -189,7 +189,7 @@ def param_to_rho(
         cm_result: 中心流形化简结果。
 
     Returns:
-        ``(6,)`` rho 状态 ``[ρ, ρ̇]``，无量纲。
+        ``(6,)`` rho 状态 ``[rho, rho_dot]``，无量纲。
     """
     # param → CM
     X_cm = param_to_cm(X_param)

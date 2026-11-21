@@ -129,8 +129,8 @@ pub fn propagate_compiled_lowthrust(
 /// 7D 可变质量低推力 + 灵敏度传播（64D 增广状态）。
 ///
 /// 在 ``propagate_compiled_lowthrust`` （7D 受控）基础上，同时积分：
-/// - Φ（6×6 状态对初值 STM，链式接龙用）
-/// - S（7×3 状态对控制参数 (throttle, θ₁, θ₂) 的灵敏度）
+/// - Phi（6×6 状态对初值 STM，链式接龙用）
+/// - S（7×3 状态对控制参数 (throttle, theta_1, theta_2) 的灵敏度）
 ///
 /// 一次传播同时产出末端状态、STM、灵敏度，供低推力求解器组装解析雅可比
 /// （替代 SLSQP 数值差分）。详见 ``docs/plans/lowthrust-analytic-jacobian-prd.md`` 。
@@ -144,7 +144,7 @@ pub fn propagate_compiled_lowthrust(
 /// - ``t_eval``: 评估时刻数组，须非空且从 ``t0`` 单调递增
 /// - ``observer``: 传播系 origin
 /// - ``forces_py``: 非推力 force 元组列表
-/// - ``thrust_spec``: ``(t_max, isp, throttle, θ₁, θ₂)``
+/// - ``thrust_spec``: ``(t_max, isp, throttle, theta_1, theta_2)``
 /// - ``max_steps``: 最大步数
 ///
 /// **返回**
@@ -194,7 +194,7 @@ pub fn propagate_compiled_lowthrust_sensitivity(
         t_max,
         isp,
         throttle,
-        // 方向由 (θ₁,θ₂) 在 EOM 内部参数化，这里给占位单位向量
+        // 方向由 (theta_1,theta_2) 在 EOM 内部参数化，这里给占位单位向量
         direction: [1.0, 0.0, 0.0],
     };
 
@@ -203,11 +203,11 @@ pub fn propagate_compiled_lowthrust_sensitivity(
         forces.push(crate::force_parse::parse_force_tuple(&item)?);
     }
 
-    // 初始 64D 增广状态：[x₇, Φ=I₆, S=0]
+    // 初始 64D 增广状态：[x_7, Phi=I_6, S=0]
     let mut state64 = vec![0.0_f64; 64];
     state64[..7].copy_from_slice(&y0);
     for i in 0..6 {
-        state64[7 + i * 6 + i] = 1.0; // Φ(0) = I₆
+        state64[7 + i * 6 + i] = 1.0; // Phi(0) = I_6
     }
 
     let result = py
@@ -252,17 +252,17 @@ pub fn propagate_compiled_lowthrust_sensitivity(
 /// 7D 受控动力学单点求值（配点法用）。
 ///
 /// 包装 `augmented_eom_7d` ：给定状态 `[r,v,m]` 与控制参数
-/// `(t_max, isp, throttle, θ₁, θ₂)` ，返回 7D 导数。方向由角度参数化还原。
+/// `(t_max, isp, throttle, theta_1, theta_2)` ，返回 7D 导数。方向由角度参数化还原。
 ///
 /// # 参数
 /// - `forces_py`: 非推力 force 元组列表（格式同 `propagate_compiled` ）
 /// - `observer`: 传播系 origin
 /// - `et`: 历元时刻（SPICE et 秒）
 /// - `state7`: 状态 `[x,y,z,vx,vy,vz,m]`
-/// - `thrust_spec`: `(t_max, isp, throttle, θ₁, θ₂)`
+/// - `thrust_spec`: `(t_max, isp, throttle, theta_1, theta_2)`
 ///
 /// # 返回
-/// 7D 导数 `[vx,vy,vz, ax,ay,az, ṁ]`
+/// 7D 导数 `[vx,vy,vz, ax,ay,az, m_dot]`
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
 pub fn augmented_eom_7d_py(

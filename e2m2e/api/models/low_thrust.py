@@ -35,7 +35,9 @@ class LowThrustPropulsionSpec(_ApiModel):
         description="SEP 模式 1 AU 处推进阵列功率（W）；与 t_max_n 恰一指定",
     )
     p_bus_w: float = Field(default=0.0, ge=0.0, description="平台常耗功率（W，仅 SEP 模式）")
-    efficiency: float = Field(default=1.0, gt=0.0, le=1.0, description="功率-推力映射效率 η∈(0,1]")
+    efficiency: float = Field(
+        default=1.0, gt=0.0, le=1.0, description="功率-推力映射效率 eta in (0,1]"
+    )
     r_helio_km: float | None = Field(
         default=None,
         gt=0.0,
@@ -51,7 +53,7 @@ class LowThrustPropulsionSpec(_ApiModel):
 
 
 class LowThrustNodeSpec(_ApiModel):
-    """多 leg 链节点（rendezvous 位置+速度匹配 / flyby V∞ 旋转）。
+    """多 leg 链节点（rendezvous 位置+速度匹配 / flyby Vinf 旋转）。
 
     节点级语义（flyby 必填 mu/r_p、rendezvous 须为 None、末节点必须
     rendezvous 等）由算法层 ``SimsFlanaganNode``/``SimsFlanaganMultiLegProblem``
@@ -69,7 +71,7 @@ class LowThrustNodeSpec(_ApiModel):
     mu_km3_s2: float | None = Field(
         default=None,
         gt=0.0,
-        description="flyby 天体引力常数（km³/s²）；flyby 必填、rendezvous 须为 None",
+        description="flyby 天体引力常数（km^3/s^2）；flyby 必填、rendezvous 须为 None",
     )
     r_p_min_km: float | None = Field(
         default=None,
@@ -125,13 +127,13 @@ class LowThrustPreliminaryRequest(_ApiModel):
     )
     mu_km3_s2: float = Field(
         gt=0.0,
-        description="中心天体引力常数（km³/s²）；日心问题取 e2m2e.data.constants 的 SUN.gm",
+        description="中心天体引力常数（km^3/s^2）；日心问题取 e2m2e.data.constants 的 SUN.gm",
     )
     initial_mass_kg: float = Field(gt=0.0, description="初始质量（kg）")
     propulsion: LowThrustPropulsionSpec = Field(description="推进配置（常推力/SEP 二选一）")
     n_segments: int | list[int] = Field(
         default=20,
-        description="每 leg 段数（≥2；统一整数或逐 leg 列表，长度 = 节点数）",
+        description="每 leg 段数（>= 2；统一整数或逐 leg 列表，长度 = 节点数）",
     )
     cost: Literal["min_fuel", "min_time", "weighted", "gtoc"] = Field(
         default="min_fuel",
@@ -172,7 +174,7 @@ class LowThrustPreliminaryRequest(_ApiModel):
                 raise ValueError(f"leg_tofs_s[{k}] 必须为正的有限数，得到 {tof!r}")
         if isinstance(self.n_segments, int):
             if self.n_segments < 2:
-                raise ValueError(f"n_segments 须 ≥ 2，得到 {self.n_segments}")
+                raise ValueError(f"n_segments 须 >= 2，得到 {self.n_segments}")
         elif len(self.n_segments) != n_nodes:
             raise ValueError(
                 f"n_segments 列表长度须为 {n_nodes}（节点数），得到 {len(self.n_segments)}"
@@ -180,7 +182,7 @@ class LowThrustPreliminaryRequest(_ApiModel):
         else:
             for k, n_seg in enumerate(self.n_segments):
                 if n_seg < 2:
-                    raise ValueError(f"n_segments[{k}] 须为 ≥ 2 的整数，得到 {n_seg}")
+                    raise ValueError(f"n_segments[{k}] 须为 >= 2 的整数，得到 {n_seg}")
         if self.cost == "weighted":
             if self.cost_weights is None:
                 raise ValueError("cost='weighted' 必须提供 cost_weights=[w_dv, w_t]")
@@ -233,16 +235,18 @@ class LowThrustLegInfo(_ApiModel):
 
 
 class LowThrustFlybyInfo(_ApiModel):
-    """flyby 节点的解报告（V∞ 等模约束下的进入/离开渐近线速度）。"""
+    """flyby 节点的解报告（Vinf 等模约束下的进入/离开渐近线速度）。"""
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
-    v_inf_in_km_s: list[float] = Field(description="进入 V∞ 向量 (3,)（km/s）")
-    v_inf_out_km_s: list[float] = Field(description="离开 V∞ 向量 (3,)（km/s）")
-    v_inf_km_s: float = Field(description="V∞ 幅值（km/s），取进入模（等模约束下与离开一致）")
-    turn_angle_deg: float = Field(description="实现转角 δ（度）")
+    v_inf_in_km_s: list[float] = Field(description="进入 Vinf 向量 (3,)（km/s）")
+    v_inf_out_km_s: list[float] = Field(description="离开 Vinf 向量 (3,)（km/s）")
+    v_inf_km_s: float = Field(description="Vinf 幅值（km/s），取进入模（等模约束下与离开一致）")
+    turn_angle_deg: float = Field(description="实现转角 delta（度）")
     pericenter_radius_km: float | None = Field(
-        description="由 (δ, v_eff) 反解的近心点半径 (km)；δ=0（零退化）时为 null（#698 口径）"
+        description=(
+            "由 (delta, v_eff) 反解的近心点半径 (km)；delta=0（零退化）时为 null（#698 口径）"
+        )
     )
 
 
@@ -256,9 +260,9 @@ class LowThrustPreliminaryResponse(ResultResponse):
         description="逐 flyby 节点的报告（仅 flyby 节点，按节点序）"
     )
     leg_tofs_s: list[float] = Field(description="优化后逐 leg 飞行时间（s）")
-    delta_v_total_km_s: float = Field(description="全部段 Σ‖ΔVᵢ‖（km/s）")
-    final_mass_kg: float = Field(description="末态质量（kg），m₀·exp(−Σ‖ΔVᵢ‖/c)")
-    fuel_kg: float = Field(description="燃料消耗（kg），m₀ − final_mass_kg")
+    delta_v_total_km_s: float = Field(description="全部段 Sigma||Delta V_i||（km/s）")
+    final_mass_kg: float = Field(description="末态质量（kg），m_0·exp(-Sigma||Delta V_i||/c)")
+    fuel_kg: float = Field(description="燃料消耗（kg），m_0 - final_mass_kg")
     objective_value: float = Field(description="求解所用成本函数在解处的值")
     cost: str = Field(description="求解所用成本函数名")
     n_iter: int = Field(description="SLSQP 迭代次数")

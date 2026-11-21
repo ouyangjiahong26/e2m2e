@@ -1,7 +1,7 @@
 """``_solve_qf_matrix`` 的数值稳定性测试（分段辛重投影）。
 
-QF 步 ``Ḃ = M·B − B·D`` 单次 DOP853 积分沿双曲方向 ``e^(λt)`` 无界增长，
-长窗口（``λT > 10``）数值 overflow、辛性破坏。本测试覆盖分段辛重投影
+QF 步 ``B_dot = M·B - B·D`` 单次 DOP853 积分沿双曲方向 ``e^(lambda t)`` 无界增长，
+长窗口（``lambda T > 10``）数值 overflow、辛性破坏。本测试覆盖分段辛重投影
 修复：把积分区间按 ``segment`` 分短段，每段末用 ``symplectic_project``
 把 ``B`` 拉回辛群，抑制误差累积。
 
@@ -53,7 +53,7 @@ def l2_M_D():
 
 
 def _max_symplectic_error(B_samples: np.ndarray) -> float:
-    """所有采样点上 ``‖BᵀJB − J‖∞`` 的最大值。"""
+    """所有采样点上 ``||B^TJB - J||inf `` 的最大值。"""
     err = 0.0
     for B in B_samples:
         e = float(np.max(np.abs(B.T @ J6 @ B - J6)))
@@ -83,11 +83,11 @@ class TestSolveQfMatrixStability:
         assert diff < 1e-3, f"短窗口分段与单积分差异过大：{diff}"
 
     def test_medium_window_segmented_better_symplectic(self, l2_M_D):
-        """中窗口（T≈10 TU，e^λT≈3e9）：分段辛误差应显著小于单积分。
+        """中窗口（T approx 10 TU，e^lambda T approx 3e9）：分段辛误差应显著小于单积分。
 
-        单次积分在 ``λT≈20`` 时辛误差 ~1e-2（辛性已破坏）；
+        单次积分在 ``lambda T approx 20`` 时辛误差 ~1e-2（辛性已破坏）；
         分段 + 每段投影把辛误差控制在 ~1e-2 以下（受 symplectic_project
-        精度与 ``e^(λt)`` 增长双重限制），是完整多点打靶方案下的
+        精度与 ``e^(lambda t)`` 增长双重限制），是完整多点打靶方案下的
         最小可行修复，端到端 Lissajous 有界性的实际效果由
         ``test_pipeline_lissajous`` 验证。
         """
@@ -102,7 +102,7 @@ class TestSolveQfMatrixStability:
         assert err_seg < 2e-2, f"分段辛误差过大：{err_seg}"
 
     def test_segmented_satisfies_ode_within_segment(self, l2_M_D):
-        """分段结果在段内部应满足 ``Ḃ = M·B − B·D``（段内 ODE 残差小）。
+        """分段结果在段内部应满足 ``B_dot = M·B - B·D``（段内 ODE 残差小）。
 
         段边界处 B 因辛投影有跳变，故只在段内部（避开 ``segment`` 整数倍点）
         验 ODE 残差。

@@ -2,7 +2,7 @@
 //!
 //! 从 Python `BCR4BPDynamics` 迁移，纯数学（无量纲），不依赖 SPICE。在
 //! CR3BP 之上叠加太阳质点摄动：太阳在会合系中作共面圆周运动，
-//! `r_s(t) = a_s·(cos θ, sin θ, 0)`，`θ = θ0 + ω_s·t`，由解析公式给出。
+//! `r_s(t) = a_s·(cos theta, sin theta, 0)`，`theta = theta0 + omega_s·t`，由解析公式给出。
 //!
 //! - `bcr4bp_eom`：6 维运动方程右端项（移植 `bcr4bp_dynamics.py` 的
 //!   `equations_of_motion` + `sun_acceleration`）
@@ -12,7 +12,7 @@
 //!   `cr3bp::propagate_cr3bp(_stm)` 一致，保证 with_stm/纯状态 states 逐位相同
 //!
 //! 与 CR3BP 的区别：方程显式含时（太阳位置随 t 变化），RK callback 必须把
-//! 当前步时间 `t` 传入 EOM；STM 变分方程 `dΦ/dt = A(t)·Φ` 中的 A 显式含时。
+//! 当前步时间 `t` 传入 EOM；STM 变分方程 `dPhi/dt = A(t)·Phi` 中的 A 显式含时。
 
 use e2m2e_propagation::butcher::{explicit_rk_step, suggest_next_step};
 use e2m2e_propagation::rk_methods::RkMethod;
@@ -24,7 +24,7 @@ pub const MIN_DISTANCE: f64 = 1e-10;
 /// 最小步长（相对于积分区间），防止步长坍缩。与 `cr3bp.rs` 一致。
 const MIN_STEP: f64 = 1e-12;
 
-/// 太阳在会合系中的解析位置 `[a_s·cos θ, a_s·sin θ, 0]`，`θ = θ0 + ω_s·t`。
+/// 太阳在会合系中的解析位置 `[a_s·cos theta, a_s·sin theta, 0]`，`theta = theta0 + omega_s·t`。
 ///
 /// 双圆近似：太阳绕地月质心作共面圆周运动，半径恒为 `sun_distance`。
 /// 与 `BCR4BPSystem.sun_position`（`bcr4bp_system.py:149-169`）逐项一致。
@@ -40,12 +40,12 @@ fn sun_position(sun_distance: f64, sun_angular_rate: f64, sun_phase0: f64, t: f6
 /// `sun_acceleration`（`bcr4bp_dynamics.py:65-114`）：
 ///
 /// ```text
-/// a_sun = -m_s · [ (r - r_s)/|r - r_s|³ + r_s/|r_s|³ ]
+/// a_sun = -m_s · [ (r - r_s)/|r - r_s|^3 + r_s/|r_s|^3 ]
 /// ```
 ///
 /// 第一项为太阳对航天器的引力（直接项），第二项扣除太阳对系统质心的
 /// 引力（间接项）。`|r_s| = sun_distance`（圆周运动，常数），间接项分母
-/// 用 `sun_distance³`，与 Python 逐项等价。
+/// 用 `sun_distance^3`，与 Python 逐项等价。
 pub fn bcr4bp_eom(
     mu: f64,
     mu_sun: f64,
@@ -77,7 +77,7 @@ pub fn bcr4bp_eom(
     let dz = z - rs[2];
     let d_norm = (dx * dx + dy * dy + dz * dz).sqrt().max(MIN_DISTANCE);
     let inv_d3 = 1.0 / d_norm.powi(3);
-    // |r_s| ≡ sun_distance（圆周运动），间接项分母用 sun_distance³
+    // |r_s| equiv sun_distance（圆周运动），间接项分母用 sun_distance^3
     let inv_as3 = 1.0 / sun_distance.powi(3);
     let ax_sun = -mu_sun * (dx * inv_d3 + rs[0] * inv_as3);
     let ay_sun = -mu_sun * (dy * inv_d3 + rs[1] * inv_as3);
@@ -86,16 +86,16 @@ pub fn bcr4bp_eom(
     [vx, vy, vz, ax + ax_sun, ay + ay_sun, az + az_sun]
 }
 
-/// BCR4BP 状态方程的 6×6 雅可比矩阵 A(t)，满足 `dΦ/dt = A(t)·Φ`。
+/// BCR4BP 状态方程的 6×6 雅可比矩阵 A(t)，满足 `dPhi/dt = A(t)·Phi`。
 ///
 /// 结构与 CR3BP 相同，左下块在伪势 Hessian 上叠加太阳第三体 Hessian
 /// （移植 `compute_jacobian_A`，`bcr4bp_dynamics.py:116-153`）：
 ///
 /// ```text
-/// J_sun = -m_s · ( I/|d|³ - 3·d·dᵀ/|d|⁵ ),   d = r - r_s(t)
+/// J_sun = -m_s · ( I/|d|^3 - 3·d·d^T/|d|^5 ),   d = r - r_s(t)
 /// ```
 ///
-/// 间接项 `-m_s·r_s/|r_s|³` 不依赖航天器位置，偏导为零。科氏块
+/// 间接项 `-m_s·r_s/|r_s|^3` 不依赖航天器位置，偏导为零。科氏块
 /// `A[3][4]=2`、`A[4][3]=-2` 同 CR3BP。
 pub fn bcr4bp_jacobian_6x6(
     mu: f64,
@@ -133,7 +133,7 @@ pub fn bcr4bp_jacobian_6x6(
     let u_xz = 3.0 * xm * dx1 * z * inv_r1_5 + 3.0 * mu * dx2 * z * inv_r2_5;
     let u_yz = 3.0 * xm * y * z * inv_r1_5 + 3.0 * mu * y * z * inv_r2_5;
 
-    // --- 太阳第三体 Hessian：J_sun[i][j] = -m_s·(δ_ij/d³ - 3·d_i·d_j/d⁵) ---
+    // --- 太阳第三体 Hessian：J_sun[i][j] = -m_s·(delta_ij/d^3 - 3·d_i·d_j/d^5) ---
     let rs = sun_position(sun_distance, sun_angular_rate, sun_phase0, t);
     let d = [x - rs[0], y - rs[1], z - rs[2]];
     let d_norm = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
@@ -150,7 +150,7 @@ pub fn bcr4bp_jacobian_6x6(
     let js_yz = coef * (0.0 - 3.0 * d[1] * d[2] * inv_d5);
 
     let mut a = [[0.0_f64; 6]; 6];
-    // 上半：∂(v)/∂(r,v) = [0, I]
+    // 上半：partial (v)/partial (r,v) = [0, I]
     a[0][3] = 1.0;
     a[1][4] = 1.0;
     a[2][5] = 1.0;
@@ -170,10 +170,10 @@ pub fn bcr4bp_jacobian_6x6(
     a
 }
 
-/// STM 变分方程导数：`dΦ/dt = A·Φ`（完整 6×6 矩阵乘，含科氏块）。
+/// STM 变分方程导数：`dPhi/dt = A·Phi`（完整 6×6 矩阵乘，含科氏块）。
 ///
 /// `stm` 为 6×6 行优先展平（36 维）。与 `cr3bp::stm_derivative` 同一纯数学
-/// （`dΦ/dt = A·Φ` 与力模型无关），此处照搬而非跨模块复用，保持两个力
+/// （`dPhi/dt = A·Phi` 与力模型无关），此处照搬而非跨模块复用，保持两个力
 /// 模型模块相互独立（重复远比错误抽象便宜）。
 fn stm_derivative(a: &[[f64; 6]; 6], stm: &[f64; 36]) -> [f64; 36] {
     let mut dstm = [0.0_f64; 36];
@@ -189,7 +189,7 @@ fn stm_derivative(a: &[[f64; 6]; 6], stm: &[f64; 36]) -> [f64; 36] {
     dstm
 }
 
-/// 42 维增广状态右端项 `[v(3), a(3), dΦ/dt(36)]`。A(t) 显式含时，故传入 `t`。
+/// 42 维增广状态右端项 `[v(3), a(3), dPhi/dt(36)]`。A(t) 显式含时，故传入 `t`。
 fn augmented_eom(
     mu: f64,
     mu_sun: f64,
@@ -603,7 +603,7 @@ mod tests {
             t,
         );
 
-        // ∂f/∂state 6 列全部用中心差分（太阳项对速度偏导为零，但统一验证）
+        // partial f/partial state 6 列全部用中心差分（太阳项对速度偏导为零，但统一验证）
         let h = 1e-7;
         for col in 0..6 {
             let mut sp = state;
@@ -634,7 +634,7 @@ mod tests {
         assert!((a[2][5] - 1.0).abs() < 1e-15);
     }
 
-    /// STM 导数 dΦ/dt = A·Φ 对单位 Φ 等于 A。
+    /// STM 导数 dPhi/dt = A·Phi 对单位 Phi 等于 A。
     #[test]
     fn stm_derivative_identity() {
         let state = [0.5, 0.5, 0.1, 0.1, -0.2, 0.05];
@@ -659,7 +659,7 @@ mod tests {
             for j in 0..6 {
                 assert!(
                     (dstm[i * 6 + j] - a[i][j]).abs() < 1e-12,
-                    "dΦ/dt[{}][{}] = {} vs A = {}",
+                    "dPhi/dt[{}][{}] = {} vs A = {}",
                     i,
                     j,
                     dstm[i * 6 + j],
@@ -694,7 +694,7 @@ mod tests {
         let r1 = result.states[1];
         let stm = &result.stms[1];
 
-        // 位置扰动验证 ∂r(T)/∂r(0)。差分用纯状态路径（固定 t0=0，扰动不改起算时刻）
+        // 位置扰动验证 partial r(T)/partial r(0)。差分用纯状态路径（固定 t0=0，扰动不改起算时刻）
         let h = 1e-7;
         for dim in 0..3 {
             let mut sp = state0;

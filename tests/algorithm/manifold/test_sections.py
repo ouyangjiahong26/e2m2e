@@ -125,5 +125,5 @@ class TestPeriapsisCrossings:
 
         moon_pos = np.array([1.0 - cr3bp_system.mu, 0.0, 0.0])
         distances = np.linalg.norm(crossings.states[:, :3] - moon_pos, axis=1)
-        # 种子 DRO 距月范围 75,328~106,244 km，近/远月点距离比实测 ≈1.41；阈值留余量
+        # 种子 DRO 距月范围 75,328~106,244 km，近/远月点距离比实测 approx 1.41；阈值留余量
         assert distances.max() / distances.min() > 1.2, "应同时检出近月点与远月点"

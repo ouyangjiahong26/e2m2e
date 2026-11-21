@@ -2,7 +2,7 @@
 
 合成单值矩阵由解析辛分块构造：面内 4×4 块是 (x, vx) 的 2×2 辛子块与
 (y, vy) 单位块的直和，法向块是 (z, vz) 的 2×2 辛块。断言按定义给出
-（ν = λ + 1/λ、辛块迹等式、穿越判据与精化容差），不引用论文数值。
+（nu = lambda + 1/lambda、辛块迹等式、穿越判据与精化容差），不引用论文数值。
 离圆复四元组用稠密 6×6 合成矩阵（正交特征基）覆盖，走通用配对路径。
 """
 
@@ -98,7 +98,7 @@ class TestSpectrumSummary:
     """单轨谱摘要：分块、稳定性与到临界距离。"""
 
     def test_block_spectrum_matches_symplectic_trace(self) -> None:
-        """面内 ν 与辛块迹等式一致，法向 ν 等于 z-vz 块迹。"""
+        """面内 nu 与辛块迹等式一致，法向 nu 等于 z-vz 块迹。"""
         angle_in = 2.0
         angle_out = 1.2
         monodromy = _block_monodromy(2.0 * math.cos(angle_in), 2.0 * math.cos(angle_out))
@@ -132,7 +132,7 @@ class TestSpectrumSummary:
         assert summary.stability is StabilityType.STABLE
 
     def test_stable_member_distance_is_nearest_merger(self) -> None:
-        """稳定成员的距离取非平凡对到最近合并点的 ν 距离。"""
+        """稳定成员的距离取非平凡对到最近合并点的 nu 距离。"""
         monodromy = _block_monodromy(2.0 * math.cos(2.0), 2.0 * math.cos(1.2))
         summary = summarize_spectrum(monodromy)
 
@@ -145,7 +145,7 @@ class TestSpectrumSummary:
         assert _pair(summary, PairKind.TRIVIAL).distance_to_critical == math.inf
 
     def test_hyperbolic_pair_is_unstable(self) -> None:
-        """实互倒数对离圆超过容差即判不稳定，距离取到 +1 合并的 ν 距离。"""
+        """实互倒数对离圆超过容差即判不稳定，距离取到 +1 合并的 nu 距离。"""
         monodromy = _block_monodromy(2.0 * math.cos(2.0), 2.5)
         summary = summarize_spectrum(monodromy)
 
@@ -266,7 +266,7 @@ class TestFamilyCriticalScan:
     """沿族临界点定位：三类穿越、跳支、失败与端点认领。"""
 
     def test_detects_saddle_node_crossing(self) -> None:
-        """ν 由小于 +2 变到大于 +2 时报 +1 合并并精化到零判据。"""
+        """nu 由小于 +2 变到大于 +2 时报 +1 合并并精化到零判据。"""
         parameters = [-0.2, -0.1, 0.05, 0.1, 0.2]
 
         def nu_of(value: float) -> float:
@@ -285,7 +285,7 @@ class TestFamilyCriticalScan:
         assert point.member.payload == pytest.approx(point.parameter)
 
     def test_detects_period_doubling_crossing(self) -> None:
-        """ν 由小于 −2 变到大于 −2 时报 −1 合并。"""
+        """nu 由小于 -2 变到大于 -2 时报 -1 合并。"""
         parameters = [-0.2, -0.1, 0.05, 0.1, 0.2]
 
         def nu_of(value: float) -> float:

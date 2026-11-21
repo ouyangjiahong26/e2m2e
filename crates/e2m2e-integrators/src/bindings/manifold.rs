@@ -5,7 +5,7 @@ use pyo3::types::{PyDict, PyList};
 
 /// Python 接口：不变流形种子生成。
 ///
-/// 相位扫掠（STM）、单值矩阵双曲实特征选取、转运归一化与 ±ε 扰动均在 Rust
+/// 相位扫掠（STM）、单值矩阵双曲实特征选取、转运归一化与 ±epsilon 扰动均在 Rust
 /// 完成；全程 ``py.allow_threads`` ，无 Python 数值回退。
 #[pyfunction]
 #[pyo3(signature = (mu, initial_state, period, kind, branch_sign, epsilon, n_points, rtol, atol, max_step=None))]

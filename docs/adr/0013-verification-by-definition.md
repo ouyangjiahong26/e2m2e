@@ -22,7 +22,7 @@ software.
 
 1. **Correctness is adjudicated by physical definition**: analytic-solution
    comparisons (two-body propagation closure, constant circular-orbit radius,
-   Jacobi conservation, STM determinant = 1 symplectic property, Hohmann Δv
+   Jacobi conservation, STM determinant = 1 symplectic property, Hohmann Delta v
    matching theory) + physical invariants. These are definitions; a correct
    computation satisfies them naturally.
 2. **Test criteria allow literature formulas/analytic values, not other

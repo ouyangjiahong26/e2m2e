@@ -22,7 +22,7 @@
 
 - axial_l1 延拓链耗时过长，移出默认套件：axial 族周期随 vz0 急剧增长，
   减步/缩步长/放宽到筛查级容差均无法把耗时压下来（实测 >120s）。
-- lpo_l4 长弧（T≈21）全周期传播成本高，缩为 3 步 + 修正容差放宽到
+- lpo_l4 长弧（T approx 21）全周期传播成本高，缩为 3 步 + 修正容差放宽到
   筛查级 1e-9（散度筛查判据 ``DIVERGENCE_LIMIT`` 对此有充分余量）。
 - dpo/halo/spo 链维持 5 步与默认 1e-12 研究级容差不动。
 """
@@ -46,7 +46,7 @@ pytestmark = pytest.mark.orchestration
 
 #: 每族默认要走的延拓步数
 N_STEPS = 5
-#: lpo_l4 链的缩参步数：长弧（T≈21）全周期传播 × 多步迭代耗时可观，
+#: lpo_l4 链的缩参步数：长弧（T approx 21）全周期传播 × 多步迭代耗时可观，
 #: 减步 + 筛查级容差（1e-9）把耗时压下来；链不断/单调/不发散三点
 #: 验证语义不变。
 N_STEPS_SLOW = 3
@@ -55,10 +55,10 @@ SCREENING_TOLERANCE = 1e-9
 #: 筛查级 Newton 迭代内积分容差。须与 ``SCREENING_TOLERANCE`` 配套：
 #: 收敛判据低于 100×integration_rtol 时 Newton 会因积分噪声停滞
 #: （盘整跑满 max_iterations，见 DifferentialCorrection.__init__ 注释），
-#: tolerance=1e-9 要求 rtol ≤ 1e-11。
+#: tolerance=1e-9 要求 rtol <= 1e-11。
 SCREENING_INTEGRATION_RTOL = 1e-11
 #: 延拓链散度上界。区别于修正测试的 1e-6 精度检查：SPO/LPO 用 3 约束全周期
-#: 修正器（不强制 dx 闭合），长弧 LPO（T≈21）成员的全 6D closure 地板约 1e-5；
+#: 修正器（不强制 dx 闭合），长弧 LPO（T approx 21）成员的全 6D closure 地板约 1e-5；
 #: 此处只判链不发散（远低于轨道量级 1 DU），精度由修正测试单独把关。
 DIVERGENCE_LIMIT = 1e-3
 
@@ -169,7 +169,7 @@ def run_lpo_l4(seed, dynamics):
     # LPO 不在 7 类修正组合内，无 session 缓存代表轨道；在此用线性化长周期
     # 模态种子修正一次作为延拓起点（同 cr3bp_orbits._correct_lpo 的 guess=None 分支）。
     # 缩参（ADR 0037）：3 步 + 筛查级容差（种子修正同容差，仅作延拓起点），
-    # 长弧（T≈21）全周期传播的耗时随之下降。
+    # 长弧（T approx 21）全周期传播的耗时随之下降。
     state, period = compute_lpo_initial_guess(
         dynamics.system, seeds.SPO_SEED_POINT, seeds.SPO_SEED_AMPLITUDE_KM
     )

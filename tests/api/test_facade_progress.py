@@ -1,6 +1,6 @@
 """长任务进度回调测试（#576 Phase 1）：Facade 进度形参 + 语义。
 
-进度契约：``progress_callback(fraction, message=None)``，fraction ∈ [0, 1]
+进度契约：``progress_callback(fraction, message=None)``，fraction in [0, 1]
 单调不减（0 = 开始，1 = 完成）；WSB 后端把既有网格 delta 回调映射到
 (0.1, 0.9) 区间；回调异常不得中断计算；不传回调时签名向后兼容。
 """

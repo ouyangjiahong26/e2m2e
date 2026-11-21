@@ -1,6 +1,6 @@
 """LPO（Long-Period Orbit）初猜模块。
 
-从 L4/L5 线性化动力学中提取长周期模态（频率 ω_l），构造仅含
+从 L4/L5 线性化动力学中提取长周期模态（频率 omega_l），构造仅含
 长周期分量的平面初猜。不含短周期和垂直模态——它们会导致拟周期
 运动，阻碍全周期闭合修正的收敛。
 
@@ -42,7 +42,7 @@ def compute_lpo_initial_guess(
 
     Returns:
         (state0, nominal_period)：t=0 的 6 维状态（无量纲 synodic）与
-        长周期名义周期 2π/ω_l。
+        长周期名义周期 2 pi/omega_l。
     """
     if point not in _TRIANGULAR:
         raise ValueError(f"point 必须为 4（L4）或 5（L5），当前 {point}")

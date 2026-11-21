@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+### BREAKING
+- **运行期数学符号文案改用 ASCII 名称**：CLI `--help` 与 MCP schema 的文本随之变化，分区与共振结果的天体标签由符号改为 `earth`、`moon`、`sun`，例如 `5:1_moon`。依赖旧标签字符串的调用方需要同步。（#929）
+
+### CLEANUP
+- **代码与文档的数学符号统一改写为 ASCII 名称**：注释、docstring、文档注释与 Markdown 正文里的希腊字母、数学运算符、上下标、组合附标与天体符号按 `GLOSSARY.md` 的符号写法一节改写，例如 `mu`、`Delta v`、`partial`、`rho_dot`、`a_moon`、`m^2`。新增门禁 `scripts/check_math_symbols.py`，扫描范围与引号门禁一致，`CHANGELOG.md` 只检查未发布段，接入 `make check` 与 CI 的 lint 作业，并以 `tests/_meta` 守护。（#929）
+
 ### DOC
 - **文档站改用 VuePress 重制，按使用任务重写页面，参考层由脚本从 docstring 生成**：Sphinx、myst-parser、sphinx-autoapi 与 shibuya 主题退役，`pyproject.toml` 的 `docs` 依赖组删除，站点改用 VuePress 2 与 `vuepress-theme-hope`，依赖由 `docs/package-lock.json` 固定。手写页面从六页扩为安装、快速开始、概念、轨道设计、传播、保持、转移、轨道库、分区、坐标、调用方式、研究级能力与排错，每页先给任务与前置，再给代码、参数来源、结果判读与失败处理。参考层改由 `scripts/gen_docs.py` 用 AST 静态生成 Markdown，渲染真实签名、docstring 与 Pydantic 字段描述，产物不入库。`make docs` 与 CI 的 `.docs-build` 改为先运行生成脚本再 `npm ci` 与 `npm run build`，产物在 `public/`，`pages` 与 `deploy-docs` 的部署链路不变。上一版站点的页面路径全部失效，不设重定向。（ADR 0077）
 

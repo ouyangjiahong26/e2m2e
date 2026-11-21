@@ -14,7 +14,7 @@
 | --- | --- |
 | 设计 Halo、NRHO、DRO、李萨如或生成一整族 | [轨道设计](/guide/orbit-design.html) |
 | 用指定力模型外推一条状态 | [星历传播](/guide/propagation.html) |
-| 做站保蒙特卡洛与 Δv 统计 | [轨道保持](/guide/station-keeping.html) |
+| 做站保蒙特卡洛与 Delta v 统计 | [轨道保持](/guide/station-keeping.html) |
 | 设计脉冲、借力、低能或低推力转移 | [转移设计](/guide/transfer.html) |
 | 把产物入库、查询、标注、导出 | [轨道库](/guide/catalog.html) |
 | 判断状态落在哪个地月区域 | [空间分区](/guide/spatiography.html) |

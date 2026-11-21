@@ -1,9 +1,9 @@
 """Lyapunov 族：共线点邻域的平面周期轨道。
 
-以 ``max|y|``（km）为振幅定义。小振幅区用固定 ``x₀`` 和独立线性
+以 ``max|y|``（km）为振幅定义。小振幅区用固定 ``x_0`` 和独立线性
 模态种子匹配。L1/L2 越过种子振幅后改用固定半周期自然延拓，避免同一
-``x₀`` 上的 Lyapunov/DRO 多解跳支。L3 没有近月 DRO 支竞争，但固定
-半周期修正会收敛到平动点平凡解，因此全程沿用固定 ``x₀`` 延拓。
+``x_0`` 上的 Lyapunov/DRO 多解跳支。L3 没有近月 DRO 支竞争，但固定
+半周期修正会收敛到平动点平凡解，因此全程沿用固定 ``x_0`` 延拓。
 ``design_lyapunov`` 是单轨入口，``design_lyapunov_family`` 是面向
 Facade 的窗口收集入口（Rust 单次延拓）。
 """
@@ -31,7 +31,7 @@ from .walk import (
 
 _LYAPUNOV_SEED_DX = 0.01
 
-#: L3 固定 x₀ 延拓与 L1/L2 固定半周期段共用的 Jacobi 跳支阈值。
+#: L3 固定 x_0 延拓与 L1/L2 固定半周期段共用的 Jacobi 跳支阈值。
 _LYAPUNOV_JACOBI_JUMP = 0.02
 
 
@@ -45,9 +45,9 @@ def design_lyapunov(
     """生成指定共线点和面内振幅的平面 Lyapunov 周期轨道。
 
     振幅定义为一个周期内 ``max|y|``（km）。支持 L1/L2/L3。小振幅区用固定
-    ``x₀`` 和独立线性模态种子匹配。L1/L2 越过种子振幅后改用固定半周期自然
-    延拓，避免同一 ``x₀`` 上的 Lyapunov/DRO 多解跳支。L3 没有近月 DRO 支
-    竞争，但固定半周期修正会收敛到平动点平凡解，因此全程沿用固定 ``x₀``
+    ``x_0`` 和独立线性模态种子匹配。L1/L2 越过种子振幅后改用固定半周期自然
+    延拓，避免同一 ``x_0`` 上的 Lyapunov/DRO 多解跳支。L3 没有近月 DRO 支
+    竞争，但固定半周期修正会收敛到平动点平凡解，因此全程沿用固定 ``x_0``
     延拓。
     """
     if dynamics is None:
@@ -75,7 +75,7 @@ def design_lyapunov(
     amp_seed = _y_amplitude_max(dynamics, seed)
 
     # L3 的固定半周期修正会收敛到平动点平凡解，且没有近月 DRO 支竞争，
-    # 因此全程用固定 x₀ 延拓。L1/L2 保持小振幅固定 x₀、越界后固定半周期。
+    # 因此全程用固定 x_0 延拓。L1/L2 保持小振幅固定 x_0、越界后固定半周期。
     use_fixed_x0 = collinear_point == 3 or target_du <= amp_seed
     if use_fixed_x0:
 
@@ -104,7 +104,7 @@ def design_lyapunov(
                     raise CR3BPOrbitError(f"Lyapunov(L{collinear_point}, x0={x0:.6f}) 修正跳支")
             return orbit
 
-        # L3 的族参数步长必须小步跟随，否则修正器会落到同 x₀ 的另一条解或
+        # L3 的族参数步长必须小步跟随，否则修正器会落到同 x_0 的另一条解或
         # 平凡解。L1/L2 的小振幅段用 0.002/0.004 步长。
         dp_init = 0.0005 if collinear_point == 3 else 0.002
         max_step = 0.001 if collinear_point == 3 else 0.004

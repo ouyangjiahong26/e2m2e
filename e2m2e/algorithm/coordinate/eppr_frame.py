@@ -1,20 +1,20 @@
 """星历脉动旋转坐标系（Earth-Moon EPPR）的帧量推导。
 
-EPPR（Ephemeris Pulsing Rotating frame）：x̂ 沿地球→月球瞬时连线、ẑ 沿瞬时
-地月轨道角动量、ŷ 右手补全；长度尺度取瞬时地月距离 d(t)（脉动）。无量纲时间
+EPPR（Ephemeris Pulsing Rotating frame）：x_hat 沿地球→月球瞬时连线、z_hat 沿瞬时
+地月轨道角动量、y_hat 右手补全；长度尺度取瞬时地月距离 d(t)（脉动）。无量纲时间
 与 CR3BP 约定一致（t_c = ``Datum.DE421.char_time_s``，lstar =
-``Datum.DE421.char_length_km``）；地球固定在 EPPR 无量纲 (−μ, 0, 0)，月球固定在
-(1−μ, 0, 0)。
+``Datum.DE421.char_length_km``）；地球固定在 EPPR 无量纲 (-mu, 0, 0)，月球固定在
+(1-mu, 0, 0)。
 
 ``EPPRFrameState`` 汇集某时刻的全部帧量，``EPPRFrameModel`` 负责从唯一星历
 查询路径（``SPICEManager.get_body_state``，cache-aware）解析推导并缓存。轴向
 约定与 ``SynodicAxes`` 同定义：``r_icrf = R @ r_eppr_axes``。
 
 公式沿用并三维推广 ``crates/e2m2e-hjb-dynamics/src/ephemeris.rs`` 的
-``EphemerisPlanar::frame``（d、ḋ、d̈ 与角速度解析式）；角速度的解析形式（而非
-``SynodicAxes.rotation_and_rate`` 的中心差分）是必需的——Ẇ 需要在 ω 上再差分
-一次，数值 Ṙ 的舍入基底（~1e-16/s）经 t_c² ≈ 1.4e11 放大到 ~1e-5 无量纲，会
-污染 Euler 项；解析 ω 的舍入基底差分后仅 ~1e-7 无量纲。
+``EphemerisPlanar::frame``（d、d_dot、d_ddot 与角速度解析式）；角速度的解析形式（而非
+``SynodicAxes.rotation_and_rate`` 的中心差分）是必需的——W_dot 需要在 omega 上再差分
+一次，数值 R_dot 的舍入基底（~1e-16/s）经 t_c^2 approx 1.4e11 放大到 ~1e-5 无量纲，会
+污染 Euler 项；解析 omega 的舍入基底差分后仅 ~1e-7 无量纲。
 """
 
 from __future__ import annotations
@@ -34,13 +34,13 @@ class EPPRFrameState:
     Attributes:
         et: 快照对应的 SPICE 历书时（秒）。
         distance: 瞬时地月距离 d(t)，km。
-        distance_rate: ḋ，km/s。
-        distance_accel: d̈，km/s²（速度中心差分求取）。
+        distance_rate: d_dot，km/s。
+        distance_accel: d_ddot，km/s^2（速度中心差分求取）。
         rotation: R (3, 3)，``r_icrf = R @ r_eppr_axes``。
-        rotation_rate: Ṙ (3, 3)，1/s（解析，非数值微分）。
-        angular_velocity: W (3,)，帧分量角速度，1/s（``skew(W) = RᵀṘ``）。
-        angular_acceleration: Ẇ (3,)，帧分量角加速度，1/s²。
-        barycenter_accel: a_bc (3,)，地月质心平动加速度，J2000 惯性分量 km/s²。
+        rotation_rate: R_dot (3, 3)，1/s（解析，非数值微分）。
+        angular_velocity: W (3,)，帧分量角速度，1/s（``skew(W) = R^TR_dot``）。
+        angular_acceleration: W_dot (3,)，帧分量角加速度，1/s^2。
+        barycenter_accel: a_bc (3,)，地月质心平动加速度，J2000 惯性分量 km/s^2。
     """
 
     et: float
@@ -64,7 +64,7 @@ class EPPRFrameModel:
     #: 速度中心差分求加速度的步长（秒）。与 ``SynodicAxes._DEFAULT_RATE_STEP``
     #: 同口径：1.0s 处于舍入-截断平衡平台。
     _ACCEL_STEP = 1.0
-    #: ω 中心差分求 Ẇ 的步长（秒）。100s 使 ω 的二阶差商误差低于 Ẇ 的目标
+    #: omega 中心差分求 W_dot 的步长（秒）。100s 使 omega 的二阶差商误差低于 W_dot 的目标
     #: 量级（~1e-7 无量纲）。
     _OMEGA_RATE_STEP = 100.0
     #: ``frame_state`` 缓存容量（FIFO 淘汰）。
@@ -100,7 +100,7 @@ class EPPRFrameModel:
         float,
         npt.NDArray[np.floating],
     ]:
-        """返回 ``(R, Ṙ, d, ḋ, d̈, 月球相对地球加速度 a)``。"""
+        """返回 ``(R, R_dot, d, d_dot, d_ddot, 月球相对地球加速度 a)``。"""
         moon_state = self._moon_rel_state(et)
         r = moon_state[:3]
         v = moon_state[3:]
@@ -134,7 +134,7 @@ class EPPRFrameModel:
     def _omega_from_rate(
         rotation: npt.NDArray[np.floating], rotation_rate: npt.NDArray[np.floating]
     ) -> npt.NDArray[np.floating]:
-        """由 ``(R, Ṙ)`` 取帧分量角速度向量（``skew(W) = RᵀṘ``）。"""
+        """由 ``(R, R_dot)`` 取帧分量角速度向量（``skew(W) = R^TR_dot``）。"""
         skew = rotation.T @ rotation_rate
         return np.array([skew[2, 1], skew[0, 2], skew[1, 0]])
 
@@ -154,7 +154,7 @@ class EPPRFrameModel:
         a_earth = (self._earth_abs_state(et + step)[3:] - self._earth_abs_state(et - step)[3:]) / (
             2.0 * step
         )
-        # a_bc = (1−μ)Ẍ_E + μ(Ẍ_E + r̈_rel) = Ẍ_E + μ·r̈_rel
+        # a_bc = (1-mu)X_ddot_E + mu(X_ddot_E + r_ddot_rel) = X_ddot_E + mu·r_ddot_rel
         barycenter_accel = a_earth + self._mu * a_rel
 
         return EPPRFrameState(

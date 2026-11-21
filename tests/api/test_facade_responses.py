@@ -208,7 +208,7 @@ class TestTransferResponse:
         assert response.details["mjd_tdb"] == [60000.0]
 
     def test_maps_pcn_bplane_and_asymptote(self, monkeypatch):
-        """PCN 出口字段逐字段映射（#635）；perilune_alt = r_p − R_moon。"""
+        """PCN 出口字段逐字段映射（#635）；perilune_alt = r_p - R_moon。"""
         import e2m2e.algorithm.transfer as transfer
 
         r_moon = MOON.require_mean_radius_km()

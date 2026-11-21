@@ -5,7 +5,7 @@
 //! HJ PDE 为
 //!
 //! ```text
-//! D_t φ = -H(x, t, φ, ∇φ)
+//! D_t phi = -H(x, t, phi, nabla phi)
 //! ```
 //!
 //! MATLAB 中这两个回调配合弱类型 `schemeData` 使用（用户把动力学参数
@@ -17,7 +17,7 @@
 use crate::grid::Grid;
 use ndarray::ArrayD;
 
-/// 解析哈密顿量 `H(x, t, φ, p)` 及其代价导数包络。
+/// 解析哈密顿量 `H(x, t, phi, p)` 及其代价导数包络。
 pub trait Hamiltonian: Send + Sync {
     /// 在全部网格节点上计算 `H(t, x, p)`，返回形状与网格相同。
     ///
@@ -30,12 +30,12 @@ pub trait Hamiltonian: Send + Sync {
     /// 第 `dim` 维的耗散系数包络（逐节点，形状与网格相同）：
     ///
     /// ```text
-    /// α_dim(x) = max_{p ∈ [p_min, p_max]} |∂H/∂p_dim|
+    /// alpha_dim(x) = max_{p in [p_min, p_max]} |partial H/partial p_dim|
     /// ```
     ///
     /// `p_min` / `p_max` 是耗散格式选定的梯度上下界——GLF 为全网格极值
     /// 的广播，LLF/LLLF 为节点邻域极值（见各 `artificialDissipation*.m`）。
-    /// 线性哈密顿量（∂H/∂p 与 p 无关）可直接返回常值场。
+    /// 线性哈密顿量（partial H/partial p 与 p 无关）可直接返回常值场。
     fn partial_bound(
         &self,
         t: f64,
@@ -47,7 +47,7 @@ pub trait Hamiltonian: Send + Sync {
     ) -> ArrayD<f64>;
 }
 
-/// 常速平流 `H = Σᵢ vᵢ·pᵢ`（PDE 为 `φ_t + v·∇φ = 0`），
+/// 常速平流 `H = Sigma_i v_i·p_i`（PDE 为 `phi_t + v·nabla phi = 0`），
 /// 最简单实用的 [`Hamiltonian`] 实现。
 pub struct Advection {
     /// 各维速度。

@@ -39,7 +39,7 @@ def design_lissajous(
     与 patch-point 采样直接使用——原生 CR3BP 重传播会重新激发不稳定方向
     而发散，下游不得用 ``states[0]`` 重传播。
 
-    ``period`` 取面内名义周期 2π/ω_xy；``states[0]`` 为历元参考状态。
+    ``period`` 取面内名义周期 2 pi/omega_xy；``states[0]`` 为历元参考状态。
 
     Args:
         collinear_point: 共线点编号 1/2/3。

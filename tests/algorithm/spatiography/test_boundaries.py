@@ -44,7 +44,7 @@ def test_circles_carry_radius_and_center_in_barycentric_km():
     earth_x = -PRIMER_DEFAULTS.moon_mass_parameter * PRIMER_DEFAULTS.moon_a_km
     assert element.center_km[0] == pytest.approx(earth_x, rel=1e-9)
     assert element.points_km.shape == (32, 3)
-    # 闭合：首尾相接（sin(2π) 有 ~1e-11 三角尾差，用绝对容差）。
+    # 闭合：首尾相接（sin(2 pi) 有 ~1e-11 三角尾差，用绝对容差）。
     assert element.points_km[0] == pytest.approx(element.points_km[-1], abs=1e-6)
 
 
@@ -127,7 +127,7 @@ def test_ae_tisserand_contour_passes_near_moon_circular_point():
     result = ae_curves(n_points=400, boundary_set=["tisserand_contours"])
     t3 = [element for element in result.elements if element.label == "Tisserand T_M=3"][0]
     idx = int((t3.points_ae[:, 0] - K.moon_a_km).__abs__().argmin())
-    assert t3.points_ae[idx, 1] < 0.01  # T=3 等值线过 (a☾, e≈0) 参考点
+    assert t3.points_ae[idx, 1] < 0.01  # T=3 等值线过 (a_moon, e approx 0) 参考点
 
 
 def test_resolution_validation():

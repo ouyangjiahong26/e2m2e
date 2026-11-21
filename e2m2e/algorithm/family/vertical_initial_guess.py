@@ -4,11 +4,11 @@ Vertical 族是共线平动点线性垂直模态的周期延拓：小振幅端�
 平动点附近近乎竖直地穿过 z=0 面，面内运动只有二阶量级。与 Axial
 （从平面 Lyapunov 族垂直临界点分岔，继承面内振幅）的初始条件同构：
 
-- Halo: 初始 (x₀, 0, z₀, 0, ẏ₀, 0)：从 xz 平面出发，ż₀=0
-- Axial / Vertical: 初始 (x₀, 0, 0, 0, ẏ₀, ż₀)：从 xy 平面出发，z₀=0
+- Halo: 初始 (x_0, 0, z_0, 0, y_dot_0, 0)：从 xz 平面出发，z_dot_0=0
+- Axial / Vertical: 初始 (x_0, 0, 0, 0, y_dot_0, z_dot_0)：从 xy 平面出发，z_0=0
 
-初猜取线性化结果：x₀ 取共线平动点横坐标，ẏ₀=0，ż₀ 给出振幅，
-周期取法向模态周期 2π/ω_z。非线性修正求解 x₀、ẏ₀ 与半周期。
+初猜取线性化结果：x_0 取共线平动点横坐标，y_dot_0=0，z_dot_0 给出振幅，
+周期取法向模态周期 2 pi/omega_z。非线性修正求解 x_0、y_dot_0 与半周期。
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ def compute_vertical_initial_guess(
         vz0: 初始 z 方向速度（无量纲 DU/TU），带符号区分上/下族。
 
     Returns:
-        (state0, period)：t=0 的 6 维状态 (x_L, 0, 0, 0, 0, ż₀) 与
+        (state0, period)：t=0 的 6 维状态 (x_L, 0, 0, 0, 0, z_dot_0) 与
         线性法向模态周期（无量纲 TU）。
     """
     x_L, _, omega_z, _ = collinear_center_modes_py(float(dynamics.system.mu), collinear_point)

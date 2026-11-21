@@ -203,7 +203,7 @@ class TestSynodicJ2000RoundTrip:
         assert_allclose(state_back, dro_synodic_state, atol=1e-8)
 
     def test_round_trip_at_nonzero_time(self, spice_syn_j2000, reference_et, dro_synodic_state):
-        """synodic → J2000 → synodic 在 t≠0 应恢复原始状态"""
+        """synodic → J2000 → synodic 在 t != 0 应恢复原始状态"""
         t_syn = 1.0475  # 约半 DRO 周期
         state_j2000 = spice_syn_j2000.synodic_to_j2000(
             state_syn=dro_synodic_state, t_syn=t_syn, et0=reference_et
@@ -264,7 +264,7 @@ class TestBatchConversion:
         assert_allclose(states_back, states_syn, atol=1e-8)
 
     def test_batch_moon_position_definition(self, spice_syn_j2000, reference_et):
-        """会合系月球位置 (1-μ,0,0) 批量转 J2000 应落在 SPICE 月球位置上。
+        """会合系月球位置 (1-mu,0,0) 批量转 J2000 应落在 SPICE 月球位置上。
 
         地月连线即会合轴 x 向（物理定义），批量版与逐点版共享该定义。
         """

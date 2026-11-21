@@ -153,7 +153,7 @@ class TestITRFSpiceAxes:
 
         omega = axes.angular_velocity(et)
 
-        assert omega[2] > 0.0, f"地球东向自转要求 ω_z > 0，实际 {omega[2]:.4e}"
+        assert omega[2] > 0.0, f"地球东向自转要求 omega_z > 0，实际 {omega[2]:.4e}"
         np.testing.assert_allclose(np.linalg.norm(omega), EARTH.rotation_rate_iers_rad_s, rtol=1e-6)
 
 
@@ -197,7 +197,7 @@ class TestITRFApproxAxes:
         np.testing.assert_allclose(rotation @ rotation.T, np.eye(3), atol=1e-12)
 
     def test_angular_velocity_z_is_positive_earth_rotation(self, itrf_spice):
-        """角速度 z 分量应为正（地球东向自转，ω_z ≈ +7.292e-5 rad/s）。
+        """角速度 z 分量应为正（地球东向自转，omega_z approx +7.292e-5 rad/s）。
 
         角速度符号错误会连带大气阻力相对速度计算错误，本测试守护方向正确。
         """
@@ -206,7 +206,7 @@ class TestITRFApproxAxes:
 
         omega = axes.angular_velocity(et)
 
-        assert omega[2] > 0.0, f"地球东向自转要求 ω_z > 0，实际 {omega[2]:.4e}"
+        assert omega[2] > 0.0, f"地球东向自转要求 omega_z > 0，实际 {omega[2]:.4e}"
         np.testing.assert_allclose(omega[2], 7.2921150e-5, rtol=1e-3)
 
 
@@ -266,7 +266,7 @@ class TestITRFApproxAxesConsistencyWithITRF93:
     近似实现(忽略极移 + 简化章动 + GMST 公式)与 ITRF93 不完全吻合:
     主要差异来自被忽略的极移(量级 ~0.3-1 角秒/轴 → 累计可达 ~1000 角秒,
     ~5e-3 rad)。因此本测试不断言亚角秒一致,而是验证方向正确:
-    二者均为正交旋转,且近似旋转是精确旋转的小扰动(R^T R' ≈ I)。
+    二者均为正交旋转,且近似旋转是精确旋转的小扰动(R^T R' approx I)。
     """
 
     def test_rotation_matrix_approximately_matches_itrf93(self, itrf_spice, requires_itrf93):
@@ -281,7 +281,7 @@ class TestITRFApproxAxesConsistencyWithITRF93:
         # 二者均为正交旋转(行列式 = 1)
         np.testing.assert_allclose(np.linalg.det(R_approx), 1.0, atol=1e-9)
         np.testing.assert_allclose(np.linalg.det(R_precise), 1.0, atol=1e-9)
-        # 近似是精确的小扰动:R_approx^T @ R_precise ≈ I,偏离角 ~极移量级(< 0.02 rad)
+        # 近似是精确的小扰动:R_approx^T @ R_precise approx I,偏离角 ~极移量级(< 0.02 rad)
         relative = R_approx.T @ R_precise
         np.testing.assert_allclose(relative, np.eye(3), atol=2e-2)
 

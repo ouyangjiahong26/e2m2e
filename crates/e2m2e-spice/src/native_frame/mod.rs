@@ -12,7 +12,7 @@
 //!   （`xpose`）或 6×6 块转置（`invstm`）折入 `from` 链。乘加顺序逐操作
 //!   一致——逐位一致的前提。
 //! - **PCK 类帧**（class 2）：`tisbod` 语义——先搜 BPC 段
-//!   （`pckmat`/`pcke02`：Type 2 + 第三角 mod 2π + `eul2xf(3,1,3)` 重排），
+//!   （`pckmat`/`pcke02`：Type 2 + 第三角 mod 2 pi + `eul2xf(3,1,3)` 重排），
 //!   无段则文本 PCK IAU 多项式 + NUT_PREC 级数（`tisbod.c` 逐操作移植）。
 //! - **TK 类帧**（class 4）：`tkfram` 语义——MATRIX 原样或 ANGLES
 //!   `eul2m` 因子化（单位换算口径与 `convrt` 一致）。
@@ -33,7 +33,7 @@ use crate::native_spk::DafSpkError;
 
 use euler::{eul2m, eul2xf, invstm, msxf, mxm, rotate, xpose};
 
-/// SPICELIB `rpd()`：π/180。
+/// SPICELIB `rpd()`：pi/180。
 const RPD: f64 = std::f64::consts::PI / 180.0;
 /// SPICELIB `halfpi()`。
 const HALFPI: f64 = std::f64::consts::FRAC_PI_2;
@@ -46,7 +46,7 @@ const SPC: f64 = SPD * 36525.0;
 /// ECLIPJ2000 黄赤交角（角秒，chgirf 内置定义）。
 const OBLIQUITY_ARCSEC: f64 = 84381.448;
 /// `convrt(角度, "ARCSECONDS", "RADIANS")` 的算子口径：预乘因子
-/// π/648000 后一次乘（与 CSPICE 逐位一致的实测口径）。
+/// pi/648000 后一次乘（与 CSPICE 逐位一致的实测口径）。
 const ARCSEC_TO_RAD: f64 = std::f64::consts::PI / 648000.0;
 
 /// 帧图求值错误。全部硬失败——不存在回退 CSPICE 的路径。
@@ -352,8 +352,8 @@ fn node_leg(node: &Node, et: f64) -> Result<(Leg, String), NativeFrameError> {
             "J2000 是惯性根，无上行腿".into(),
         )),
         Node::EclipJ2000 => {
-            // chgirf：trans(17) = R(1, +ε)（“J2000 → 帧”）；irfrot(17, 1)
-            // = trans(17)ᵀ = X(ECLIPJ2000 → J2000)（et=0 oracle 实测钉死）。
+            // chgirf：trans(17) = R(1, +epsilon)（“J2000 → 帧”）；irfrot(17, 1)
+            // = trans(17)^T = X(ECLIPJ2000 → J2000)（et=0 oracle 实测钉死）。
             let eps = OBLIQUITY_ARCSEC * ARCSEC_TO_RAD;
             Ok((Leg::constant(xpose(&rotate(1, eps))), "J2000".into()))
         }
@@ -418,8 +418,8 @@ fn pck_tsipm(class_id: i32, name: &str, et: f64) -> Result<[[f64; 6]; 6], Native
                     frame_id: seg.frame,
                 });
             }
-            // irfrot(1, 17) = trans(17)·trans(1)ᵀ = X(J2000 → ECLIPJ2000)
-            // = rotate(1, +ε)（未转置）。
+            // irfrot(1, 17) = trans(17)·trans(1)^T = X(J2000 → ECLIPJ2000)
+            // = rotate(1, +epsilon)（未转置）。
             let eps = OBLIQUITY_ARCSEC * ARCSEC_TO_RAD;
             let req2pc = rotate(1, eps);
             let mut tipm = [[0.0_f64; 3]; 3];
@@ -509,8 +509,8 @@ fn text_pck_tsipm(class_id: i32, name: &str, et: f64) -> Result<[[f64; 6]; 6], N
     let mut ddec = (body.dec[1] + (tc * 2.) * body.dec[2]) / SPC;
     let mut dw = (body.pm[1] + (td * 2.) * body.pm[2]) / SPD;
 
-    // 相位角（nphsco = 2 的公共分支）：θ = (a + tc·b)·rpd，
-    // dθ = b/t·rpd；正弦/余弦及其导数入表。
+    // 相位角（nphsco = 2 的公共分支）：theta = (a + tc·b)·rpd，
+    // dtheta = b/t·rpd；正弦/余弦及其导数入表。
     let mut sinth = vec![0.0_f64; nphase];
     let mut costh = vec![0.0_f64; nphase];
     let mut dsinth = vec![0.0_f64; nphase];
@@ -566,7 +566,7 @@ fn text_pck_tsipm(class_id: i32, name: &str, et: f64) -> Result<[[f64; 6]; 6], N
         dw += ddot;
     }
 
-    // 度 → 弧度，W mod 2π，转 Euler（φ = RA + π/2，δ = π/2 − DEC）。
+    // 度 → 弧度，W mod 2 pi，转 Euler（phi = RA + pi/2，delta = pi/2 - DEC）。
     let ra = ra * RPD;
     let dec = dec * RPD;
     let mut w = w * RPD;
@@ -577,7 +577,7 @@ fn text_pck_tsipm(class_id: i32, name: &str, et: f64) -> Result<[[f64; 6]; 6], N
     let phi = ra + HALFPI;
     let delta = HALFPI - dec;
 
-    // Euler 状态包 = [w, δ, φ, dw, dδ, dφ]（vpack 原样），3-1-3 因子化。
+    // Euler 状态包 = [w, delta, phi, dw, d delta, d phi]（vpack 原样），3-1-3 因子化。
     let eulsta = [w, delta, phi, dw, -ddec, dra];
     Ok(eul2xf(&eulsta, 3, 1, 3))
 }

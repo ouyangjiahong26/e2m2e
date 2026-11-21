@@ -219,7 +219,7 @@ pub fn multistep_step(
 
 /// 执行一次 Cowell (Störmer-Cowell) 8 阶单步，用于 x'' = a(t, x)。
 ///
-/// `history` = `[x_{n−1}, x_n, a_{n−7}, ..., a_n]` （10 个向量：2 个位置采样
+/// `history` = `[x_{n-1}, x_n, a_{n-7}, ..., a_n]` （10 个向量：2 个位置采样
 /// + 8 个加速度采样，由旧到新）。`accel` 计算 a(t, x)。
 /// 输出仅含位置。固定步长；改变 `h` 需重新初始化历史缓冲。
 #[pyfunction]
@@ -357,7 +357,7 @@ pub fn solve_ivp_py(
         state_error_dim,
     );
 
-    let n_steps = states.len(); // 近似：实际步数 ≥ 输出点数
+    let n_steps = states.len(); // 近似：实际步数 >= 输出点数
 
     // 构造输出时间戳
     let out_times: Vec<f64> = t_eval[..states.len()].to_vec();
@@ -477,7 +477,7 @@ type KernelRhs = Box<dyn Fn(f64, &[f64]) -> Result<Vec<f64>, String> + Send>;
 /// 事件路径内核分派：由动力学标识 + 参数表构造纯 Rust RHS 闭包（issue #594）。
 ///
 /// EOM/STM 复用 `e2m2e-forces` 的 CR3BP/BCR4BP 实现（与 `propagate_cr3bp_stm`
-/// / `propagate_bcr4bp_stm` 背后同一内核），不引入第二份 EOM；`A·Φ` 矩阵乘
+/// / `propagate_bcr4bp_stm` 背后同一内核），不引入第二份 EOM；`A·Phi` 矩阵乘
 /// 复用 `e2m2e_forces::cr3bp::stm_derivative`。
 ///
 /// 返回 `(增广状态维数, RHS 闭包)`；维数供调用方校验 `y0` 长度。

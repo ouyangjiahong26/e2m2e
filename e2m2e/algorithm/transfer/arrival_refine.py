@@ -32,7 +32,7 @@ def refine_arrival_leg(
     arrival_time_dim: float,
     target_state: np.ndarray,
 ) -> tuple[TransferArc, float] | None:
-    """打靶精化到达段（perilune → target），返回 (弧, 到达 Δv) 或 None。
+    """打靶精化到达段（perilune → target），返回 (弧, 到达 Delta v) 或 None。
 
     ThreeBodyLambert 在物理单位（km / km/s / s）下解 perilune → target
     的到达段；返回的 ``dv_arr`` 已按特征速度换算回 CR3BP 无量纲。
@@ -46,7 +46,7 @@ def refine_arrival_leg(
         target_state: 目标状态（无量纲）。
 
     Returns:
-        ``(到达段弧, 到达 Δv 无量纲)``；打靶未收敛或失败时返回 None
+        ``(到达段弧, 到达 Delta v 无量纲)``；打靶未收敛或失败时返回 None
         （由调用方决定保留原候选还是重建失败状态）。
 
     Raises:

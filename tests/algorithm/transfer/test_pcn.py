@@ -34,7 +34,7 @@ _TLI = TliParams(parking_alt_km=200.0, inclination_deg=28.5)
 _DEP_ASYM = AsymptoteParams(rha_deg=32.0, dha_deg=0.0, c3_km2_s2=1.0)
 
 #: 极小网格：rha 为相对月球方向的偏移（0..20°）；出发渐近线 (32°, 0°, 1.0)
-#: 在出发模式选定的 tof 上对应偏移 ≈ 9°，落在网格内，保证往返目标可行。
+#: 在出发模式选定的 tof 上对应偏移 approx 9°，落在网格内，保证往返目标可行。
 _SMALL = PcnSearchParams(
     tof_range_days=(1.5, 2.0),
     n_tof=3,
@@ -81,7 +81,7 @@ class TestPcnDeparture:
         assert sol.dv_tli_km_s > 0.0
 
     def test_departure_produces_hyperbolic_lunar_encounter(self):
-        """出发模式给出真实月交会（月心 v∞>0、近月点高度有限、月心段为正）。"""
+        """出发模式给出真实月交会（月心 vinf >0、近月点高度有限、月心段为正）。"""
         sol = _solve_departure()
         assert sol.bplane is not None
         assert sol.bplane.v_inf_km_s > 0.0
@@ -93,7 +93,7 @@ class TestPcnDeparture:
         assert 0.0 < alt < 50000.0
 
     def test_orchestrator_departure_anchors(self):
-        """transfer_orbit('PCN', departure) 物理锚点：Δv_TLI 量级与回显。"""
+        """transfer_orbit('PCN', departure) 物理锚点：Delta v_TLI 量级与回显。"""
         result = transfer_orbit("patched_conic", tli_params=_TLI, departure_asymptote=_DEP_ASYM)
         assert result.status is ConvergenceState.CONVERGED
         assert 3.0 < result.details.dv_tli_km_s < 3.6  # 200 km 停泊轨道 TLI 量级
@@ -152,7 +152,7 @@ class TestPcnDepartureFeasibility:
 
 class TestPcnArrivalRoundTrip:
     def test_round_trip_converges_to_constructed_target(self):
-        """出发模式达成 B-plane → 作为到达目标 → 打靶收敛（残差 ≤ 容差）。"""
+        """出发模式达成 B-plane → 作为到达目标 → 打靶收敛（残差 <= 容差）。"""
         dep = _solve_departure()
         assert dep.bplane is not None
         bp = dep.bplane
@@ -288,7 +288,7 @@ class TestPcnCanonicalization:
             )
 
     def test_arrival_echo_within_response_domain(self):
-        """到达模式回显的出发渐近线落在响应模型域内（RHA∈[0,360), DHA∈[-90,90]）。"""
+        """到达模式回显的出发渐近线落在响应模型域内（RHA in [0,360), DHA in [-90,90]）。"""
         from e2m2e.api.models import DepartureAsymptote
 
         dep = _solve_departure()

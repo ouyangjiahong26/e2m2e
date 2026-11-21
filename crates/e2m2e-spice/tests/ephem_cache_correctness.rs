@@ -4,12 +4,12 @@
 //! 通过 [`EphemCache::from_raw_grids`] 用合成数据构造缓存，验证：
 //!
 //! 1. **三次样条插值误差界**：通过缓存体的 lookup_body_position 验证已知解析函数
-//!    （sin/cos）在网格点和内部中间点的插值精度。自然三次样条（自然边界 m₀=mₙ=0）
-//!    在边界附近降为 O(h²)，因此中间点查询避开首尾各两个子区间。
+//!    （sin/cos）在网格点和内部中间点的插值精度。自然三次样条（自然边界 m_0=m_n=0）
+//!    在边界附近降为 O(h^2)，因此中间点查询避开首尾各两个子区间。
 //! 2. **EphemCache 往返**：from_raw_grids → lookup_body_position/lookup_frame_matrix
 //!    在采样点上的精确恢复。
-//! 3. **帧旋转矩阵正交性**：参数化 Rz(θ) 的旋转矩阵经缓存插值后，
-//!    在采样点满足 RᵀR = I、det(R) = 1（机器精度内）。
+//! 3. **帧旋转矩阵正交性**：参数化 Rz(theta) 的旋转矩阵经缓存插值后，
+//!    在采样点满足 R^TR = I、det(R) = 1（机器精度内）。
 //!
 //! **并发安全**：本测试通过 `e2m2e_spice::lock_spice_for_test()` 串行化
 //! cache enable/disable，避免平行测试之间全局缓存的冲突。
@@ -22,10 +22,10 @@ use e2m2e_spice::ephem_cache::{
 };
 use std::f64::consts::PI;
 
-/// 自然三次样条内部子区间的误差理论界：|f−s| ≤ (5/384)·h⁴·max|f⁽⁴⁾|。
+/// 自然三次样条内部子区间的误差理论界：|f-s| <= (5/384)·h^4·max|f^(4)|。
 ///
-/// 注意：此界在自然边界（m₀=mₙ=0）附近不成立——边界附近误差量级为
-/// O(h²) 而非 O(h⁴)。本模块的中间点测试避开首末各两个子区间。
+/// 注意：此界在自然边界（m_0=m_n=0）附近不成立——边界附近误差量级为
+/// O(h^2) 而非 O(h^4)。本模块的中间点测试避开首末各两个子区间。
 fn spline_interior_bound(h: f64, max_f4: f64) -> f64 {
     (5.0 / 384.0) * h.powi(4) * max_f4
 }
@@ -117,7 +117,7 @@ fn test_cubic_spline_exact_at_nodes() {
 #[test]
 fn test_cubic_spline_sin_interior_error_bound() {
     let _guard = lock();
-    // h=0.5, 21 格点 → 内部中间点避开首两/末两个子区间（自然边界 O(h²) 区域）。
+    // h=0.5, 21 格点 → 内部中间点避开首两/末两个子区间（自然边界 O(h^2) 区域）。
     let t_grid: Vec<f64> = (0..=20).map(|i| i as f64 * 0.5).collect();
     let pos_fn = |t: f64| -> [f64; 3] { [t.sin(), 0.0, 0.0] };
     let vel_fn = |_t: f64| -> [f64; 3] { [0.0, 0.0, 0.0] };
@@ -167,7 +167,7 @@ fn test_cubic_spline_cos_interior_error_bound() {
     disable();
 }
 
-/// 常数函数（f⁽⁴⁾ ≡ 0）应被样条精确再现：边界条件对常数无影响。
+/// 常数函数（f^(4) equiv 0）应被样条精确再现：边界条件对常数无影响。
 #[test]
 fn test_cubic_spline_constant_exact() {
     let _guard = lock();
@@ -270,7 +270,7 @@ fn test_frame_orthogonality_at_nodes() {
             .expect("lookup failed")
             .expect("frame cache miss");
 
-        // RᵀR = I
+        // R^TR = I
         for i in 0..3 {
             for j in 0..3 {
                 let mut rtr = 0.0;
@@ -280,7 +280,7 @@ fn test_frame_orthogonality_at_nodes() {
                 let expected = if i == j { 1.0 } else { 0.0 };
                 assert!(
                     (rtr - expected).abs() < 1e-12,
-                    "t={t}: (RᵀR)[{i}][{j}]={rtr} ≠ {expected}"
+                    "t={t}: (R^TR)[{i}][{j}]={rtr} != {expected}"
                 );
             }
         }
@@ -289,15 +289,15 @@ fn test_frame_orthogonality_at_nodes() {
         let det = r[0][0] * (r[1][1] * r[2][2] - r[1][2] * r[2][1])
             - r[0][1] * (r[1][0] * r[2][2] - r[1][2] * r[2][0])
             + r[0][2] * (r[1][0] * r[2][1] - r[1][1] * r[2][0]);
-        assert!((det - 1.0).abs() < 1e-12, "t={t}: det(R)={det} ≠ 1");
+        assert!((det - 1.0).abs() < 1e-12, "t={t}: det(R)={det} != 1");
     }
     disable();
 }
 
 /// 中间点的正交性有偏差但应控制在合理量级内。
 ///
-/// Rz(θ) 的分量 cos/sin 在自然三次样条内各自插值，在网格点上分量值精确，
-/// 中间点分量误差量级 ~h⁴，导致 RᵀR 偏离 I 的量级同阶。
+/// Rz(theta) 的分量 cos/sin 在自然三次样条内各自插值，在网格点上分量值精确，
+/// 中间点分量误差量级 ~h^4，导致 R^TR 偏离 I 的量级同阶。
 #[test]
 fn test_frame_orthogonality_off_grid_bounded() {
     let _guard = lock();
@@ -313,8 +313,8 @@ fn test_frame_orthogonality_off_grid_bounded() {
     let cache = build_frame_cache(&t_grid, mat_fn);
     enable(cache);
 
-    // h=1，中间点处样条误差量级 ~h⁴ = 1 导致正交性偏离约 2e-2。
-    // 容差按 (5/384)·h⁴·4 = 0.05 取。
+    // h=1，中间点处样条误差量级 ~h^4 = 1 导致正交性偏离约 2e-2。
+    // 容差按 (5/384)·h^4·4 = 0.05 取。
     let bound = 0.05;
     let test_points = interior_midpoints(&t_grid, 2);
     for &t in &test_points {
@@ -331,7 +331,7 @@ fn test_frame_orthogonality_off_grid_bounded() {
                 let expected = if i == j { 1.0 } else { 0.0 };
                 assert!(
                     (rtr - expected).abs() < bound,
-                    "off-grid t={t}: (RᵀR)[{i}][{j}] = {rtr} ≠ {expected}, err = {:.2e}",
+                    "off-grid t={t}: (R^TR)[{i}][{j}] = {rtr} != {expected}, err = {:.2e}",
                     (rtr - expected).abs()
                 );
             }

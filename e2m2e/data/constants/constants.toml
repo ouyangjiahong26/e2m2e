@@ -159,7 +159,7 @@ DE440 = { value = 975.500000, source = "DE440" }
 #
 # Rosengren et al. 2026《The Astrodynamics Primer on Cislunar and Translunar
 # Space》§5 采用的自洽常数集（GM 取 JPL/NAIF SPICE，月球平均根数取 Simon et al.
-# 1994，J2/R⊕ 取 GGM02 归一）。论文全部黄金值（Laplace 半径、Hill 球、SOI 族、
+# 1994，J2/R_earth 取 GGM02 归一）。论文全部黄金值（Laplace 半径、Hill 球、SOI 族、
 # 共振梯、tidal parity）以这一套数复现——**不得与 [datum.*] 的 GM 或
 # [universal] 的地月距离混搭**，否则分区尺度系统性漂移（月球平均半长轴
 # 383397.7725 km 是太阳视轨道意义下的月球轨道根数，与 DE421 特征长度

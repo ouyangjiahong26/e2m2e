@@ -10,7 +10,7 @@
 - 地心处纯时间尺度转换与 ERFA ``dtdb`` 独立模型对比；
 - 历表缺时间星历时的报错。
 
-历表要求：含内置时间星历（TT−TDB）。优先 ``de440t.bsp``（JPL 带 t 变体，
+历表要求：含内置时间星历（TT-TDB）。优先 ``de440t.bsp``（JPL 带 t 变体，
 https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440t.bsp），缺省时退到
 INPOP21a spice 格式历表对（主文件 + 时间星历 ``*_time.bsp``，
 https://ftp.imcce.fr/pub/ephem/planets/inpop21a/ 的
@@ -46,7 +46,7 @@ _CASES = [
 ]
 
 # 往返容差。r2s2 迭代收敛到 1 ns / 1 mm，但公开 API 用单精度儒略日
-# （双精度 float 在 JD≈2.46e6 处分辨率约 40 µs），地月质心绕太阳系质心
+# （双精度 float 在 JD approx 2.46e6 处分辨率约 40 us），地月质心绕太阳系质心
 # 约 30 km/s，折合约毫米级位置抖动；容差在此基础上留一个量级余量。
 _ROUNDTRIP_POS_TOL_KM = 1e-2
 _ROUNDTRIP_TIME_TOL_S = 1e-3
@@ -112,8 +112,8 @@ class TestVsNewtonianReference:
 
     DFH CoordinateTransform 把 GCRS 位置平移 ``r_earth - r_emb`` 得到地月
     质心位置，且不区分 TT/TDB。r2s2 封装与其差即相对论修正：空间上主要
-    是 (L_B−L_G) 尺度项与 c⁻² 项（地月距离量级下约米级），时间上是
-    TDB−TT（±1.7 ms 周期项）。容差围绕这两个量级设置。
+    是 (L_B-L_G) 尺度项与 c^-2 项（地月距离量级下约米级），时间上是
+    TDB-TT（±1.7 ms 周期项）。容差围绕这两个量级设置。
     """
 
     @pytest.mark.parametrize(("utc", "position"), _CASES)
@@ -132,7 +132,7 @@ class TestVsNewtonianReference:
         delta_pos = np.linalg.norm(pos_ebcrs - pos_newtonian)
         # 相对论修正应存在且不超过百米量级
         assert 1e-6 < delta_pos < 0.1
-        # TDB−TT 应在 ±1.7 ms 周期项包络内
+        # TDB-TT 应在 ±1.7 ms 周期项包络内
         assert abs(jd_tdb - jd_tt) * 86400.0 < 3e-3
 
 
@@ -163,7 +163,7 @@ class TestTimeScale:
 
     @pytest.mark.parametrize(("utc", "position"), _CASES)
     def test_geocenter_tdb_minus_tt_vs_erfa(self, system, utc, position):
-        """地心处 TDB−TT 应与 erfa.dtdb 一致（亚毫秒）。
+        """地心处 TDB-TT 应与 erfa.dtdb 一致（亚毫秒）。
 
         地心处 r2s2 的位置相关项为零，时间差即历表时间星历给出的
         位置无关项；erfa.dtdb 是 Fairhead & Bretagnon 解析模型加行星项，

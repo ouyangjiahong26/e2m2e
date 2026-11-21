@@ -1,11 +1,11 @@
 //! QF ↔ CM：quasi-Floquet 坐标 ↔ 中心流形坐标（高阶 Lie 级数）。
 //!
 //! 对应 Python ``e2m2e.algorithm.normal_form.coord_trans.qf_cm`` 与 qiao
-//! ``qpQF2qpCM`` / ``qpCM2qpQF``。复值 Hamilton 流 ``dX/dt = J·∇W`` 用
+//! ``qpQF2qpCM`` / ``qpCM2qpQF``。复值 Hamilton 流 ``dX/dt = J·nabla W`` 用
 //! **12 实维分裂**（``[Re X, Im X]``）走现有实值 DOP853 ``solve_ivp``，
 //! 语义与 scipy 对复 ``y0`` 的内部分裂等价。
 //!
-//! 完整链：实→复基底 ``D⁻¹`` → 逐阶 Lie 流（正向 W 取反升序；反向不取反降序）
+//! 完整链：实→复基底 ``D^-1`` → 逐阶 Lie 流（正向 W 取反升序；反向不取反降序）
 //! → 复→实基底 ``D`` 取实部。阶集合由输入决定，不硬编码截断。
 
 use e2m2e_propagation::pd78::PD78_TABLE as DOP853;
@@ -93,7 +93,7 @@ fn d_matrix() -> [[C64; 6]; 6] {
     let mut d = [[C64::ZERO; 6]; 6];
     d[0][0] = C64::from_real(1.0);
     d[1][1] = C64::from_real(s);
-    d[1][4] = C64::new(0.0, s); // +i/√2
+    d[1][4] = C64::new(0.0, s); // +i/sqrt(2)
     d[2][2] = C64::from_real(s);
     d[2][5] = C64::new(0.0, s);
     d[3][3] = C64::from_real(1.0);
@@ -104,16 +104,16 @@ fn d_matrix() -> [[C64; 6]; 6] {
     d
 }
 
-/// ``D⁻¹``（预计算解析形式，避免运行时求逆漂移）。
+/// ``D^-1``（预计算解析形式，避免运行时求逆漂移）。
 ///
 /// ``D`` 块对角：双曲 1×1 单位块 + 两个 2×2 中心块
-/// ``M = (1/√2) [[1, i], [i, 1]]``，其逆 ``M⁻¹ = (1/√2) [[1, -i], [-i, 1]]``。
+/// ``M = (1/sqrt(2)) [[1, i], [i, 1]]``，其逆 ``M^-1 = (1/sqrt(2)) [[1, -i], [-i, 1]]``。
 fn d_inv_matrix() -> [[C64; 6]; 6] {
     let s = 1.0 / 2.0_f64.sqrt();
     let mut inv = [[C64::ZERO; 6]; 6];
     inv[0][0] = C64::from_real(1.0);
     inv[1][1] = C64::from_real(s);
-    inv[1][4] = C64::new(0.0, -s); // -i/√2
+    inv[1][4] = C64::new(0.0, -s); // -i/sqrt(2)
     inv[2][2] = C64::from_real(s);
     inv[2][5] = C64::new(0.0, -s);
     inv[3][3] = C64::from_real(1.0);
@@ -155,11 +155,11 @@ fn im_to_re(x_im: &[C64; 6]) -> [f64; 6] {
 }
 
 // ---------------------------------------------------------------------------
-// Hamilton 流 dX/dt = J·∇W
+// Hamilton 流 dX/dt = J·nabla W
 // ---------------------------------------------------------------------------
 
 /// 输出方向 out_j ← (求导坐标 coord, 符号 sign)。
-/// dq_i/dt = +∂W/∂p_i；dp_i/dt = −∂W/∂q_i。
+/// dq_i/dt = +partial W/partial p_i；dp_i/dt = -partial W/partial q_i。
 const DERIV: [(usize, f64); 6] = [
     (3, 1.0),
     (4, 1.0),
@@ -201,16 +201,16 @@ fn hamilton_flow_rhs(x: &[C64; 6], poly: &WPoly) -> [C64; 6] {
         for ((exp, coef), bk) in poly.exps.iter().zip(poly.coefs.iter()).zip(b.iter()) {
             let e_col = exp[*coord];
             if e_col == 0 {
-                continue; // 该项对 ∂/∂coord 贡献 0
+                continue; // 该项对 partial/partial coord 贡献 0
             }
-            // Π_{m≠coord} x_m^{n_m}
+            // Pi_{m != coord} x_m^{n_m}
             let mut prod_excl = C64::ONE;
             for (m, bm) in bk.iter().enumerate() {
                 if m != *coord {
                     prod_excl = prod_excl.mul(*bm);
                 }
             }
-            // x_coord^(n_coord-1)，n≥1 时 max(n-1,0)=n-1
+            // x_coord^(n_coord-1)，n >= 1 时 max(n-1,0)=n-1
             let red_pow = (e_col - 1).max(0);
             let qp_red = x[*coord].powi_nonneg(red_pow);
             let term = coef.scale(e_col as f64).mul(prod_excl).mul(qp_red);
@@ -487,7 +487,7 @@ mod tests {
     fn d_inv_is_left_inverse() {
         let d = d_matrix();
         let inv = d_inv_matrix();
-        // inv · D ≈ I
+        // inv · D approx I
         for (i, inv_row) in inv.iter().enumerate() {
             #[allow(clippy::needless_range_loop)] // j 同时用于索引与 i==j 判别，迭代器化反而绕
             for j in 0..6 {
@@ -583,7 +583,7 @@ mod tests {
 
     #[test]
     fn complex_oscillator_via_12_real() {
-        // ż = i z，z(0)=1 → z(t)=e^{it}；用 12 维中的前 1 复维验证积分能力
+        // z_dot = i z，z(0)=1 → z(t)=e^{it}；用 12 维中的前 1 复维验证积分能力
         let y0 = vec![1.0, 0.0]; // re, im of scalar complex
         let t_eval: Vec<f64> = (0..=10).map(|k| k as f64 * 0.1).collect();
         let rhs = |_t: f64, y: &[f64]| -> Result<Vec<f64>, String> {

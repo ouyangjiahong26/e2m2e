@@ -68,7 +68,7 @@ class SpatiographyClassifyRequest(_ApiModel):
     frame: Literal["synodic_barycentric_km", "synodic_barycentric_nd"] = Field(
         description="状态的数据系标签（ADR 0040 state_frame 词汇，本工具首批启用"
         " synodic_barycentric_nd）：synodic_barycentric_km = 地月会合旋转系、质心原点、"
-        "物理单位 km/km/s；synodic_barycentric_nd = 同系无量纲（长度 a☾、速度 a☾·n，"
+        "物理单位 km/km/s；synodic_barycentric_nd = 同系无量纲（长度 a_moon、速度 a_moon·n，"
         "Primer 常数口径）"
     )
     reference: Literal["table1", "table4"] = Field(
@@ -113,13 +113,13 @@ class SpatiographyIntervalClassifyRequest(_ApiModel):
         min_length=6,
         max_length=6,
         description="对角盒各分量半宽 [hx,hy,hz,hvx,hvy,hvz]，与 state 同 frame"
-        " 同单位；各分量 ≥ 0，全零时退化为点判定（与 spatiography_classify"
+        " 同单位；各分量 >= 0，全零时退化为点判定（与 spatiography_classify"
         " 逐位一致）",
     )
     frame: Literal["synodic_barycentric_km", "synodic_barycentric_nd"] = Field(
         description="状态的数据系标签（ADR 0040 state_frame 词汇，本工具首批启用"
         " synodic_barycentric_nd）：synodic_barycentric_km = 地月会合旋转系、质心原点、"
-        "物理单位 km/km/s；synodic_barycentric_nd = 同系无量纲（长度 a☾、速度 a☾·n，"
+        "物理单位 km/km/s；synodic_barycentric_nd = 同系无量纲（长度 a_moon、速度 a_moon·n，"
         "Primer 常数口径）"
     )
     reference: Literal["table1", "table4"] = Field(
@@ -144,7 +144,7 @@ class SpatiographyIntervalClassifyResponse(ResultResponse):
     a_geocentric_km: list[float] = Field(
         description="地心 osculating 半长轴区间 [lo, hi]（km）；inf 表示含逃逸态"
     )
-    a_over_a_moon: list[float] = Field(description="a/a☾ 区间 [lo, hi]；inf 表示含逃逸态")
+    a_over_a_moon: list[float] = Field(description="a/a_moon 区间 [lo, hi]；inf 表示含逃逸态")
     jacobi_constant: list[float] = Field(description="Jacobi 常数区间 [lo, hi]")
     topology_case_min: int = Field(description="Hill 拓扑 Case 区间下界（1..5）")
     topology_case_max: int = Field(description="Hill 拓扑 Case 区间上界（1..5）")
@@ -205,7 +205,7 @@ class SpatiographyBoundariesResponse(ResultResponse):
 class SpatiographyMapRequest(_ApiModel):
     """六域两层宿命图输入（Primer §7.3 / Table 4，ADR 0041 Phase 3c）。
 
-    网格初值按命名场景（2027-08-02 日全食历元、(Ω,ω,M) 固定角、
+    网格初值按命名场景（2027-08-02 日全食历元、(Omega,omega,M) 固定角、
     i = 月轨面、反 aligned 拱线）生成；逐格传播 EM/EMS 点质量模型
     （MEGNO + 宿命两层）。网格分辨率与积分窗按需收缩——CI 走抽查
     小网格，全量制图走 scripts/ 手动（ADR 0037 的端到端边界）。
@@ -229,7 +229,7 @@ class SpatiographyMapRequest(_ApiModel):
         description="动力学模型：em = 椭圆点质量地月（星历初值后孤立"
         "演化）；ems = +太阳点质量（架构持续性检验）",
     )
-    n_a: int = Field(default=12, ge=2, le=400, description="a/a☾ 轴格点数")
+    n_a: int = Field(default=12, ge=2, le=400, description="a/a_moon 轴格点数")
     n_e: int = Field(default=8, ge=2, le=400, description="e 轴格点数")
     e_min: float = Field(default=0.0, ge=0.0, lt=1.0, description="偏心率下限")
     e_max: float = Field(default=0.9, gt=0.0, lt=1.0, description="偏心率上限")
@@ -247,23 +247,23 @@ class SpatiographyMapRequest(_ApiModel):
     )
     stop_on_terminal: bool = Field(default=True, description="终端事件（再入/撞月/逃逸）早停")
     ybar_ordered_band: float = Field(
-        default=0.2, gt=0.0, description="|Ȳ−2| ≤ 带内记 ordered（Phase 3b 定标）"
+        default=0.2, gt=0.0, description="|Y_bar-2| <= 带内记 ordered（Phase 3b 定标）"
     )
     ybar_chaotic_excess: float = Field(
-        default=1.0, gt=0.0, description="Ȳ ≥ 2+excess 记 chaotic（Phase 3b 定标）"
+        default=1.0, gt=0.0, description="Y_bar >= 2+excess 记 chaotic（Phase 3b 定标）"
     )
 
 
 class SpatiographyMapResponse(ResultResponse):
-    """六域两层宿命图输出（Ȳ 场 + 宿命场 + 诊断量；大数组可走 sidecar 帧）。"""
+    """六域两层宿命图输出（Y_bar 场 + 宿命场 + 诊断量；大数组可走 sidecar 帧）。"""
 
     zone: str = Field(description="制图域名")
     model: str = Field(description="动力学模型（em/ems）")
     span_years: float = Field(description="实际积分窗（年）")
-    a_over_a_moon: list[float] = Field(description="a/a☾ 轴（升序）")
+    a_over_a_moon: list[float] = Field(description="a/a_moon 轴（升序）")
     e_grid: list[float] = Field(description="偏心率轴（升序）")
     ybar_field: list[list[float | None]] | None = Field(
-        description="Ȳ 场（n_a×n_e，行序 = a 轴）；终端短路格为 None；"
+        description="Y_bar 场（n_a×n_e，行序 = a 轴）；终端短路格为 None；"
         "sidecar 帧路径下为 None 占位（帧序第 1 帧）"
     )
     fate_ids: list[list[int]] | None = Field(
@@ -309,23 +309,23 @@ class SpatiographyAtlasRequest(_ApiModel):
         "与 §7.3 制图切片同约定）",
     )
     n_sigma: int = Field(default=72, ge=12, le=720, description="共振角采样点数")
-    n_lambda: int = Field(default=180, ge=24, le=1440, description="λ☾ 每 2π 的采样数")
+    n_lambda: int = Field(default=180, ge=24, le=1440, description="lambda_moon 每 2 pi 的采样数")
     locus_e_slices: list[float] = Field(
         default_factory=lambda: [0.0, 0.3, 0.6],
         description="secular loci 的偏心率切片",
     )
     a_over_a_moon_min: float = Field(
-        default=1.02, gt=1.0, description="translunar loci 半长轴下限（a/a☾）"
+        default=1.02, gt=1.0, description="translunar loci 半长轴下限（a/a_moon）"
     )
     a_over_a_moon_max: float = Field(
-        default=3.9, gt=1.0, description="translunar loci 半长轴上限（a/a☾，地球 Hill 界内）"
+        default=3.9, gt=1.0, description="translunar loci 半长轴上限（a/a_moon，地球 Hill 界内）"
     )
     n_locus: int = Field(default=73, ge=5, le=1001, description="loci 半长轴采样数")
     vzlk_c1: float = Field(
         default=0.3,
         gt=0.0,
         le=1.0,
-        description="vZLK 相图第一积分 c1 = (1−e²)cos²I（式 67）；c1 < 0.6 存在分离线",
+        description="vZLK 相图第一积分 c1 = (1-e^2)cos^2I（式 67）；c1 < 0.6 存在分离线",
     )
 
 
@@ -336,7 +336,7 @@ class SpatiographyAtlasResponse(ResultResponse):
         description="曲线元素：kind=envelope_ae（points=[a_km,e]，半宽包络上下沿）|"
         " vertical_ae（a_km，名义中心竖线）| locus_ai（points=[a_km,I_deg]，"
         "拱线驻定 loci）| portrait_curve（points=[omega_deg,y]，c2 等值线，"
-        "y=sqrt(1−e²)；附带 c2 等值）"
+        "y=sqrt(1-e^2)；附带 c2 等值）"
     )
     state_frames: dict[str, str] = Field(
         description="kind → 数据系标签：envelope_ae/vertical_ae = element_space_ae；"
@@ -345,6 +345,6 @@ class SpatiographyAtlasResponse(ResultResponse):
     )
     vzlk: dict[str, float] = Field(
         description="vZLK 标量：critical_inclination_deg（式 64）、nu_vzlk_rad_s 与"
-        " t_vzlk_days（式 69/71，取 a=a☾ 处）等"
+        " t_vzlk_days（式 69/71，取 a=a_moon 处）等"
     )
     details: dict[str, Any]

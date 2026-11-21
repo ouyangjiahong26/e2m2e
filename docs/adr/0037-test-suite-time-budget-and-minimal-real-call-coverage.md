@@ -43,13 +43,13 @@ generation straight into pytest.
      smoke test** proving chain connectivity and return-type contracts;
    - Minimal calls must pick the **cheapest parameter combinations** (small-
      amplitude Halo, planar Lyapunov, loose-perilune NRHO); horseshoe (months-long
-     periods), long-arc LPO (T≈21) etc. are strictly forbidden as smoke samples;
+     periods), long-arc LPO (T approx 21) etc. are strictly forbidden as smoke samples;
    - Exhaustive multi-family generation and grid-density-sensitive physical
      searches aren't smoke material and never enter default suites.
 
 3. **Test tolerance orthogonal to production tolerance**:
    - Default suites uniformly use **screening tolerances**
-     (`rtol/atol ≈ 1e-9–1e-10`), never dynamics-benchmark integration's
+     (`rtol/atol approx 1e-9–1e-10`), never dynamics-benchmark integration's
      `DEFAULT_TOLERANCE = 1e-12`;
    - Correctors & search entries should support overriding propagation tolerance
      via parameters (#536's landing scope).
@@ -92,7 +92,7 @@ math-derivation core this ADR intends.
 
 **Outcome**: `2164 passed / 29 min` → `1981 passed / 31 skipped / ~37 s`
 (xdist `-n auto --dist loadscope`); 49 files changed (19 deleted, 30
-surgically shrunk), net −5304 lines. After the wave, **no default-suite test
+surgically shrunk), net -5304 lines. After the wave, **no default-suite test
 exceeds the 10 s per-test ceiling** (slowest: NSGA-II parallel-consistency at
 ~9.6 s, dominated by Windows `ProcessPoolExecutor` spawn — irreducible without
 dropping the parallel path the test exists to exercise).
@@ -127,7 +127,7 @@ tests in the same directories.
 
 **Production-side floors found (flagged, deliberately NOT changed — out of
 test-surgery scope)**: `MIN_TRACE_MEMBERS = 200` and the 25000 km / 1e-12
-defaults in the Rust family-generation path force ≥200-member traces, giving
+defaults in the Rust family-generation path force >= 200-member traces, giving
 every catalog window/sweep test a ~5–6 s floor regardless of how few members
 the test requests. If the per-test budget tightens further, these knobs (not
 the tests) are the lever — they need a maintainer decision on whether tests
@@ -168,7 +168,7 @@ test job at all). The budget is now enforced by the suite itself
 - Overrides are part of the contract but must carry an inline comment citing
   the reason. First use: the NSGA-II parallel-consistency test
   (`time_budget(30)`; Windows `ProcessPoolExecutor` spawn, irreducible per the
-  amendment above; 30 s ≥ 2× its worst observed run). Overrides without a
+  amendment above; 30 s >= 2× its worst observed run). Overrides without a
   usable seconds argument fail usage checks at collection.
 - The audit aggregates across xdist workers (per-test durations ride the
   serialized test reports; the controller-side session finish evaluates once

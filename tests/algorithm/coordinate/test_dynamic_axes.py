@@ -196,7 +196,7 @@ class TestDegenerateStates:
 
     # 零速度：v = 0
     STATE_ZERO_VELOCITY = np.array([1.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-    # 零角动量：r ∥ v（径向运动）
+    # 零角动量：r parallel v（径向运动）
     STATE_ZERO_ANGULAR_MOMENTUM = np.array([1.0, 0.0, 0.0, 1.0, 0.0, 0.0])
     # 零位置：r = 0
     STATE_ZERO_POSITION = np.array([0.0, 0.0, 0.0, 0.0, 1.0, 0.0])
@@ -208,7 +208,7 @@ class TestDegenerateStates:
             axes.update(0.0, self.STATE_ZERO_VELOCITY)
 
     def test_vnb_zero_angular_momentum_raises(self):
-        """VNB：零角动量（r ∥ v）时无法定义法向，抛 ValueError。"""
+        """VNB：零角动量（r parallel v）时无法定义法向，抛 ValueError。"""
         axes = VNBAxes()
         with pytest.raises(ValueError, match="角动量为零"):
             axes.update(0.0, self.STATE_ZERO_ANGULAR_MOMENTUM)
@@ -220,7 +220,7 @@ class TestDegenerateStates:
             axes.update(0.0, self.STATE_ZERO_POSITION)
 
     def test_lvlh_zero_angular_momentum_raises(self):
-        """LVLH：零角动量（r ∥ v）时无法定义法向，抛 ValueError。"""
+        """LVLH：零角动量（r parallel v）时无法定义法向，抛 ValueError。"""
         axes = LVLHAxes()
         with pytest.raises(ValueError, match="角动量为零"):
             axes.update(0.0, self.STATE_ZERO_ANGULAR_MOMENTUM)

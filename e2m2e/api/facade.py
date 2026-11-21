@@ -147,7 +147,7 @@ def _details_to_dict(details: Any) -> dict[str, Any]:
 
 # ---- 长任务进度（#576 Phase 1）----
 
-#: 长任务 Facade 进度回调形状：``cb(fraction, message=None)``，fraction ∈
+#: 长任务 Facade 进度回调形状：``cb(fraction, message=None)``，fraction in
 #: [0, 1] 单调不减（0.0 = 开始，1.0 = 完成）。MCP 层经 progressToken 把
 #: 它桥接到 ``notifications/progress``；进度语义按任务定义：转移搜索按
 #: 网格任务（WSB 与 MGA 两条搜索暴露 delta 回调），族生成为阶段级（单次
@@ -221,7 +221,7 @@ def _mga_search_progress(
     return _grid_progress(callback, total, "MGA 网格搜索")
 
 
-#: J2000 历元（2000-01-01 12:00:00 TDB）的 JD_TDB。ET 秒 = (JD_TDB − 该值)·86400
+#: J2000 历元（2000-01-01 12:00:00 TDB）的 JD_TDB。ET 秒 = (JD_TDB - 该值)·86400
 #: （ADR 0015：ET 即 TDB 秒；与 algorithm/propagation 的 JD 口径同源）。
 #: ``SPICEManager`` 未实现 ``EphemerisProvider.jd_tdb_to_et``，故此处纯算术换算，
 #: 不依赖已加载内核。

@@ -5,8 +5,8 @@ gcrs_km 段 = 与 ``trajectory``（会合系质心 km，ADR 0040 §1）逐行对
 ``trajectory_times``（时刻数组不双份）。填充规则：
 
 - HMN：两体弧构造系原样（ECI → synodic 显示变换前的地心惯性态）
-- LGA/WSB：会合系几何旋回惯性——地心平移 +[μ·DU, 0, 0]、Rz(θ(t))
-  （θ = ω·t，ω = 会合平均角速度）、速度加 ω×r 牵连项（真实系间变换，
+- LGA/WSB：会合系几何旋回惯性——地心平移 +[mu·DU, 0, 0]、Rz(theta(t))
+  （theta = omega·t，omega = 会合平均角速度）、速度加 omega×r 牵连项（真实系间变换，
   区别于 HMN 显示约定的无牵连旋转）
 - low_thrust / 搜索零结果：None（无惯性对应段）
 
@@ -54,8 +54,8 @@ TOF_SEC = 10.0 * 86400.0
 def _canonical_system() -> CR3BPSystem:
     """惯性换算所用的地月 CR3BP 系统。
 
-    mu 与编排器同源（EARTH_MOON_MU，会合几何中地球位于 [−μ, 0, 0]，
-    逆变换必须用同一个 μ 才能严格可逆），特征尺度取 DE421 默认。
+    mu 与编排器同源（EARTH_MOON_MU，会合几何中地球位于 [-mu, 0, 0]，
+    逆变换必须用同一个 mu 才能严格可逆），特征尺度取 DE421 默认。
     """
     return CR3BPSystem(mu=EARTH_MOON_MU, primary="Earth", secondary="Moon")._with_default_scales()
 
@@ -88,7 +88,7 @@ def _ignore_warnings():
 def _inverse_to_synodic(states_gcrs: np.ndarray, times_sec: np.ndarray, system) -> np.ndarray:
     """手写逆变换（独立参考实现）：GCRS 惯性 → 会合系质心 km。
 
-    r_syn = Rz(−θ)·r_gcrs − [μ·DU, 0, 0]；v_syn = Rz(−θ)·(v_gcrs − ω×r_gcrs)。
+    r_syn = Rz(-theta)·r_gcrs - [mu·DU, 0, 0]；v_syn = Rz(-theta)·(v_gcrs - omega×r_gcrs)。
     """
     theta = system.mean_motion * np.asarray(times_sec, dtype=float)
     c, s = np.cos(theta), np.sin(theta)
@@ -114,7 +114,7 @@ def _inverse_to_synodic(states_gcrs: np.ndarray, times_sec: np.ndarray, system) 
 
 class TestSynodicToGcrsConverter:
     def test_corotating_point_gets_tangential_velocity(self):
-        """会合系中静止的点（v_syn=0）在惯性系中共旋：|v| = ω·r，纯切向。"""
+        """会合系中静止的点（v_syn=0）在惯性系中共旋：|v| = omega·r，纯切向。"""
         system = _canonical_system()
         du = system.characteristic_length
         r_geo = np.array([0.3 * du, 0.0, 0.0])  # 地心位置，固定在会合系
@@ -124,11 +124,11 @@ class TestSynodicToGcrsConverter:
 
         gcrs = _synodic_to_gcrs(states, times, system)
 
-        # θ0=0：t=0 时惯性位置即地心原位置
+        # theta0=0：t=0 时惯性位置即地心原位置
         assert np.allclose(gcrs[0, :3], r_geo, rtol=1e-12)
         # 地心半径守恒（旋转不改长度）
         assert np.allclose(np.linalg.norm(gcrs[:, :3], axis=1), 0.3 * du, rtol=1e-12)
-        # 速度纯切向、大小 ω·r（牵连项存在性检验）
+        # 速度纯切向、大小 omega·r（牵连项存在性检验）
         assert np.allclose(
             np.linalg.norm(gcrs[:, 3:], axis=1), system.mean_motion * 0.3 * du, rtol=1e-12
         )

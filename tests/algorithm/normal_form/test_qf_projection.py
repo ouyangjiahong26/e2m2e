@@ -44,7 +44,7 @@ class TestProjectHamiltonianToQf:
     """``project_hamiltonian_to_qf`` 的投影语义。"""
 
     def test_identity_B_preserves_hamiltonian(self):
-        """单位 B(t)=I：投影后的多项式应与输入一致（仅 ≥3 阶项）。"""
+        """单位 B(t)=I：投影后的多项式应与输入一致（仅 >= 3 阶项）。"""
         tlist = np.array([0.0, 0.5, 1.0])
         B_samples = np.stack([np.eye(6)] * 3)  # 恒等
         qf = _make_qf_result(B_samples, tlist)
@@ -76,7 +76,7 @@ class TestProjectHamiltonianToQf:
     def test_coefficient_length_matches_tlist(self):
         """输出系数长度应与 ``qf_result.tlist`` 一致。"""
         tlist = np.linspace(0, 2 * np.pi, 50)
-        # 时变 B：B(t) = I + ε·sin(t)·E_{12}（小幅时变）
+        # 时变 B：B(t) = I + epsilon·sin(t)·E_{12}（小幅时变）
         eps = 0.01
         B_samples = np.stack([np.eye(6) for _ in tlist])
         for i, t in enumerate(tlist):
@@ -87,7 +87,7 @@ class TestProjectHamiltonianToQf:
         result = project_hamiltonian_to_qf(H, qf)
         for pow_tuple, arr in result.items():
             arr = np.asarray(arr)
-            assert arr.shape == (50,), f"pow={pow_tuple} 长度 {arr.shape}≠(50,)"
+            assert arr.shape == (50,), f"pow={pow_tuple} 长度 {arr.shape} != (50,)"
 
     def test_drops_below_third_order(self):
         """阶 < 3 的项一律丢弃（CM reducer 自加二阶实标准形）。"""
@@ -105,7 +105,7 @@ class TestProjectHamiltonianToQf:
             assert sum(pow_tuple) >= 3
 
     def test_scaling_B_scales_coefficient(self):
-        """B 缩放 α：``x1^3`` 经 ``x1=α·y1`` → ``α^3·y1^3``。"""
+        """B 缩放 alpha：``x1^3`` 经 ``x1=alpha·y1`` → ``alpha^3·y1^3``。"""
         tlist = np.array([0.0])
         alpha = 2.0
         B = alpha * np.eye(6)

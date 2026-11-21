@@ -2,11 +2,11 @@
 
 oracle 口径（ADR 0055）：
 
-- ② 不变量：一致传播态（出发/到达共 conic 弧）下匹配点原始残差 ≈ 0；
+- ② 不变量：一致传播态（出发/到达共 conic 弧）下匹配点原始残差 approx 0；
 - ③ 退化：conic 内核 + shift 列时窗口平移项逐位为零（时间不变动力学）；
   退化单天体星历系下逐 leg 混档与全 conic 参考一致；
 - ④ 机制：归一化等式雅可比对冲量列中心差分；窗口平移列对非自治解析
-  stub（仿射系统 ẋ = [v; a·sin(ωt)]，闭式状态 + STM [[I, tI],[0, I]]，
+  stub（仿射系统 x_dot = [v; a·sin(omega t)]，闭式状态 + STM [[I, tI],[0, I]]，
   鸭子类型直插 LegKernel）的窗口平移中心差分。
 """
 
@@ -22,7 +22,7 @@ from e2m2e.integrators import propagate_kepler_py
 
 pytestmark = [pytest.mark.orchestration, requires_native_symbols("propagate_kepler_py")]
 
-MU = 398600.435507  # 地球 GM（km³/s²），固定值便于复算
+MU = 398600.435507  # 地球 GM（km^3/s^2），固定值便于复算
 
 _LEN_SCALE = 7000.0
 _VEL_SCALE = 8.0
@@ -71,10 +71,10 @@ def eph_earth_only(spice_manager):
 
 
 class _SineDynamics:
-    """非自治仿射动力学 stub：``ẋ = [v; a·sin(ωt)]``（a 固定向量）。
+    """非自治仿射动力学 stub：``x_dot = [v; a·sin(omega t)]``（a 固定向量）。
 
-    闭式解：``v(t) = v0 + a·(cos ωt0 − cos ωt)/ω``、
-    ``r(t) = r0 + v0·h + a·[h·cos ωt0/ω + (sin ωt0 − sin ωt)/ω²]``；
+    闭式解：``v(t) = v0 + a·(cos omega t0 - cos omega t)/omega``、
+    ``r(t) = r0 + v0·h + a·[h·cos omega t0/omega + (sin omega t0 - sin omega t)/omega^2]``；
     STM 恒为 ``[[I, hI],[0, I]]``（加速度与状态无关）。
     ``propagate``/``equations_of_motion`` 鸭子类型兼容 LegKernel 星历档协议。
     """
@@ -105,7 +105,7 @@ class _SineDynamics:
 
 class TestConicChain:
     def test_consistent_propagation_residual_zero(self):
-        """② 一致传播态（零冲量、共 conic 弧）下 residual_raw ≈ 0。"""
+        """② 一致传播态（零冲量、共 conic 弧）下 residual_raw approx 0。"""
         departure = _leo_departure()
         tof = 5400.0
         arrival = np.asarray(
@@ -209,8 +209,8 @@ class TestWindowShiftSensitivity:
     def test_shift_columns_match_finite_difference(self):
         """④ 窗口平移列对非自治解析 stub 的窗口平移中心差分（atol 1e-6）。
 
-        雅可比第 6 列（shift 列）应等于“整个 leg 窗口统一平移 δ（锚态固定
-        为数据）”时归一化匹配点残差对 δ 的导数——FD 直接平移 t_start 复算。
+        雅可比第 6 列（shift 列）应等于“整个 leg 窗口统一平移 delta（锚态固定
+        为数据）”时归一化匹配点残差对 delta 的导数——FD 直接平移 t_start 复算。
         """
         dyn = _SineDynamics(a_vec=np.array([2.0, -1.0, 0.5]), omega=0.05)
         kernel = LegKernel(MU, dyn=dyn)

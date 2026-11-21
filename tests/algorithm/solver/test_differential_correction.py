@@ -277,15 +277,15 @@ class TestCorrectedOrbit:
         np.testing.assert_allclose(state0[3], 0.0, atol=1e-10)  # x_dot = 0
 
     def test_half_period_crossing_condition(self, dro_corrector, dro_seed_orbit):
-        """半周期处应满足垂直穿越条件: y(T/2)≈0, x_dot(T/2)≈0"""
+        """半周期处应满足垂直穿越条件: y(T/2) approx 0, x_dot(T/2) approx 0"""
         dro_corrector.iterate_correction(dro_seed_orbit)
 
         history = dro_corrector.convergence_history
         final_entry = history[-1]
         final_state = final_entry["final_state"]
 
-        np.testing.assert_allclose(final_state[1], 0.0, atol=1e-10)  # y(T/2) ≈ 0
-        np.testing.assert_allclose(final_state[3], 0.0, atol=1e-10)  # x_dot(T/2) ≈ 0
+        np.testing.assert_allclose(final_state[1], 0.0, atol=1e-10)  # y(T/2) approx 0
+        np.testing.assert_allclose(final_state[3], 0.0, atol=1e-10)  # x_dot(T/2) approx 0
 
     def test_orbit_period_positive(self, dro_corrector, dro_seed_orbit):
         """修正后的轨道周期应为正数"""

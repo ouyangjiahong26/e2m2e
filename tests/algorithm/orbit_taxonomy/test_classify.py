@@ -29,7 +29,7 @@ BASELINE_DIR = Path(__file__).resolve().parents[3] / "datasets" / "catalog_basel
 #: lissajous 是拟周期采样（成员不闭合）；horseshoe 不在分类学内
 #: （ADR 0042 映射表：入库按设计侧覆写为空标签）——两者不进本表。
 #: dpo 全体成员应为顺行（#587 修复后族行走不落在逆行支）；小振幅
-#: 近月成员按 ρ_max 分入 low_prograde_*，大振幅成员为 distant_prograde。
+#: 近月成员按 rho_max 分入 low_prograde_*，大振幅成员为 distant_prograde。
 EXPECTED_FAMILY_LABELS = {
     "axial-l1": {"axial_l1"},
     "axial-l2": {"axial_l2"},
@@ -77,7 +77,7 @@ def test_baseline_family_members_classify(family: str, expected: set[str]):
 
 
 def test_baseline_dro_retrograde_split_at_low_threshold():
-    """DRO 逆行按 ρ_max 分流：小振幅成员 low_retrograde，大振幅 distant_retrograde。"""
+    """DRO 逆行按 rho_max 分流：小振幅成员 low_retrograde，大振幅 distant_retrograde。"""
     meta = json.loads((BASELINE_DIR / "baseline-dro.json").read_text(encoding="utf-8"))
     states, periods, _ = _load_family("dro")
     labels: set[str] = set()
@@ -233,7 +233,7 @@ def test_synthetic_moon_centered_multilabel_with_resonance():
     """判据级：绕月闭合曲线周期通约时多标签（月心族 + resonant）。"""
     mu = Datum.DE421.mu
     moon_x = 1 - mu
-    # 逆行绕月圆，角速率 0.75 → T = (4/3)·T_moon，一周期恰绕月 2π
+    # 逆行绕月圆，角速率 0.75 → T = (4/3)·T_moon，一周期恰绕月 2 pi
     r = 0.05
     w = -0.75
     states, t = _closed_curve(
@@ -255,8 +255,8 @@ def test_synthetic_low_prograde_east_west():
     """判据级：低月顺行圆按近月点方向半平面分东西。"""
     mu = Datum.DE421.mu
     moon_x = 1 - mu
-    # 月心小圆（ρ_max = 偏置+r ≈0.018 < low/distant 分界，月在圆内），
-    # 圆心 −y 偏置 → 近月点落在 +y（东）半平面，反之西
+    # 月心小圆（rho_max = 偏置+r approx 0.018 < low/distant 分界，月在圆内），
+    # 圆心 -y 偏置 → 近月点落在 +y（东）半平面，反之西
     for offset_y, expected in ((-0.006, "low_prograde_eastern"), (0.006, "low_prograde_western")):
         r = 0.012
         w = 2 * np.pi / 2.2
@@ -336,7 +336,7 @@ def test_synthetic_butterfly_dragonfly_vertical_crossing_patterns():
 
 
 def test_synthetic_low_retrograde_threshold():
-    """判据级：月心逆行按 ρ_max 不超过 0.031 DU 分流。"""
+    """判据级：月心逆行按 rho_max 不超过 0.031 DU 分流。"""
     mu = Datum.DE421.mu
     moon_x = 1 - mu
     rate = -2.0 * np.pi / 2.2
@@ -357,12 +357,12 @@ def test_synthetic_low_retrograde_threshold():
 
 
 def test_synthetic_spatial_moon_centered_labels():
-    """判据级：空间（z≠0）月心曲线与平面月心分支共用同一标签选择（#707）。"""
+    """判据级：空间（z != 0）月心曲线与平面月心分支共用同一标签选择（#707）。"""
     mu = Datum.DE421.mu
     moon_x = 1 - mu
     w = 2 * np.pi / 2.2
 
-    # 空间顺行大圆：ρ_max ≈0.07 < SOI；修复前落入共线回退误标 halo_l2_southern
+    # 空间顺行大圆：rho_max approx 0.07 < SOI；修复前落入共线回退误标 halo_l2_southern
     states, t = _closed_curve(
         (
             lambda t: moon_x + 0.05 * np.cos(w * t),
@@ -392,7 +392,7 @@ def test_synthetic_spatial_moon_centered_labels():
     result = classify_orbit(states, t)
     assert result.canonical_labels == ("distant_retrograde",), result.diagnostics
 
-    # 低月小圆（ρ_max ≈0.02 < low/distant 分界），圆心 ∓y 偏置 → 东西半平面
+    # 低月小圆（rho_max approx 0.02 < low/distant 分界），圆心 -+ y 偏置 → 东西半平面
     for offset_y, expected in ((-0.006, "low_prograde_eastern"), (0.006, "low_prograde_western")):
         r = 0.012
         states, t = _closed_curve(

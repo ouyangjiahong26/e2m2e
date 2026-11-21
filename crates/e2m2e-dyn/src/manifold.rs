@@ -3,7 +3,7 @@
 //! 对应 Python `InvariantManifold` 的数值部分：
 //! - 沿周期轨道相位扫掠（STM 传播）
 //! - 单值矩阵双曲实特征向量选取
-//! - STM 转运 + 位置归一化 + ±ε 扰动得种子
+//! - STM 转运 + 位置归一化 + ±epsilon 扰动得种子
 //! - 多种子批量传播（串行 / Rayon），单弧失败跳过
 //!
 //! 截面事后截断仍在 Python（`sections.py` 有意留 Python）。
@@ -94,10 +94,10 @@ fn mat_vec(m: &Matrix6<f64>, v: &[f64; 6]) -> [f64; 6] {
 
 /// 从单值矩阵提取流形方向对应的实特征向量（轨道首点处）。
 ///
-/// CR3BP 周期轨道的单值矩阵通常有一对实双曲乘子（|λ|>1 与 1/|λ|，互为
-/// 倒数）和单位圆上的中心乘子。病态条件下数 |λ| 可达 10³ 以上，全谱
+/// CR3BP 周期轨道的单值矩阵通常有一对实双曲乘子（|lambda|>1 与 1/|lambda|，互为
+/// 倒数）和单位圆上的中心乘子。病态条件下数 |lambda| 可达 10^3 以上，全谱
 /// Schur/`eig` 易失败；幂法直接锁定模最大/最小的实方向，与 Python 原
-/// 实现（稳定取 |λ|<1 中最小、不稳定取 |λ|>1 中最大）在单双曲对情形
+/// 实现（稳定取 |lambda|<1 中最小、不稳定取 |lambda|>1 中最大）在单双曲对情形
 /// 下等价（CR3BP 周期轨道的标准结构）。
 pub fn select_eigenvector(monodromy: &[f64; 36], kind: ManifoldKind) -> Result<[f64; 6], String> {
     let m = stm_from_flat(monodromy);
@@ -105,16 +105,16 @@ pub fn select_eigenvector(monodromy: &[f64; 36], kind: ManifoldKind) -> Result<[
         ManifoldKind::Unstable => {
             let (lambda, vec) = power_iteration(&m)?;
             if lambda.abs() <= 1.0 + UNIT_MARGIN {
-                return Err("单值矩阵无 |λ|>1 的实特征值，不稳定流形不存在".to_string());
+                return Err("单值矩阵无 |lambda|>1 的实特征值，不稳定流形不存在".to_string());
             }
-            // 虚部检测：残差 ||Mv - λv|| 应小；幂法收敛到复模主导时残差大
+            // 虚部检测：残差 ||Mv - lambda v|| 应小；幂法收敛到复模主导时残差大
             if !is_real_eigenpair(&m, lambda, &vec) {
                 return Err("单值矩阵主导特征非实，不稳定流形不存在".to_string());
             }
             Ok(vec)
         }
         ManifoldKind::Stable => {
-            // 对 M⁻¹ 做幂法 → 得到 1/λ_min 方向，即最小模特征值方向
+            // 对 M^-1 做幂法 → 得到 1/lambda_min 方向，即最小模特征值方向
             let m_inv = m
                 .try_inverse()
                 .ok_or_else(|| "单值矩阵奇异，无法提取稳定流形特征向量".to_string())?;
@@ -124,7 +124,7 @@ pub fn select_eigenvector(monodromy: &[f64; 36], kind: ManifoldKind) -> Result<[
             }
             let lambda = 1.0 / inv_lambda;
             if lambda.abs() >= 1.0 - UNIT_MARGIN {
-                return Err("单值矩阵无 |λ|<1 的实特征值，稳定流形不存在".to_string());
+                return Err("单值矩阵无 |lambda|<1 的实特征值，稳定流形不存在".to_string());
             }
             if !is_real_eigenpair(&m, lambda, &vec) {
                 return Err("单值矩阵最小模特征非实，稳定流形不存在".to_string());
@@ -134,7 +134,7 @@ pub fn select_eigenvector(monodromy: &[f64; 36], kind: ManifoldKind) -> Result<[
     }
 }
 
-/// 幂法：返回 (Rayleigh 商 λ, 单位特征向量)。
+/// 幂法：返回 (Rayleigh 商 lambda, 单位特征向量)。
 fn power_iteration(m: &Matrix6<f64>) -> Result<(f64, [f64; 6]), String> {
     let mut v = Vector6::from_column_slice(&[1.0, 0.1, 0.01, 0.001, 0.0001, 0.00001]);
     let n0 = v.norm();
@@ -379,7 +379,7 @@ mod tests {
 
     #[test]
     fn select_diagonal_hyperbolic() {
-        // diag(2, 0.5, 1, 1, 1, 1) → 不稳定取 λ=2，稳定取 λ=0.5
+        // diag(2, 0.5, 1, 1, 1, 1) → 不稳定取 lambda=2，稳定取 lambda=0.5
         let mut m = [0.0_f64; 36];
         let diags = [2.0, 0.5, 1.0, 1.0, 1.0, 1.0];
         for i in 0..6 {
@@ -388,7 +388,7 @@ mod tests {
         let v_u = select_eigenvector(&m, ManifoldKind::Unstable).unwrap();
         let v_s = select_eigenvector(&m, ManifoldKind::Stable).unwrap();
         // 特征向量应接近 e0 / e1
-        assert!(v_u[0].abs() > 0.9, "unstable vec ≈ e0, got {v_u:?}");
-        assert!(v_s[1].abs() > 0.9, "stable vec ≈ e1, got {v_s:?}");
+        assert!(v_u[0].abs() > 0.9, "unstable vec approx e0, got {v_u:?}");
+        assert!(v_s[1].abs() > 0.9, "stable vec approx e1, got {v_s:?}");
     }
 }

@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 class NLPOptimizationVariables:
     """NLP 优化变量
 
-    优化变量: ``y = (α, T, t_ins)``，分别表示切向速度比、转移时间与
+    优化变量: ``y = (alpha, T, t_ins)``，分别表示切向速度比、转移时间与
     目标轨道上的插入时间。
 
     Attributes:

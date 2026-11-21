@@ -191,7 +191,7 @@ pub fn flux_factor(
 /// SRP 加速度（含阴影）。
 ///
 /// 与 Python SolarRadiationPressure.compute_acceleration 一致。
-/// 返回 [ax, ay, az] km/s²，在 observer 系（通常 J2000 地心）下。
+/// 返回 [ax, ay, az] km/s^2，在 observer 系（通常 J2000 地心）下。
 pub fn srp_acceleration(
     et: f64,
     sc_pos: &[f64; 3],
@@ -221,9 +221,9 @@ pub fn srp_acceleration(
     };
 
     // SRP 加速度公式（与 Python _compute_srp_acceleration 一致）
-    let pressure = P_SRP_1AU * (AU_KM / r).powi(2); // N/m²
-    let mag_si = flux * pressure * cr * area / mass; // m/s²
-    let mag_km = mag_si / KM_TO_M; // km/s²
+    let pressure = P_SRP_1AU * (AU_KM / r).powi(2); // N/m^2
+    let mag_si = flux * pressure * cr * area / mass; // m/s^2
+    let mag_km = mag_si / KM_TO_M; // km/s^2
     Ok([
         mag_km * sun_to_sc[0] / r,
         mag_km * sun_to_sc[1] / r,

@@ -3,20 +3,20 @@
 Rosengren et al. 2026 §4.2–§4.3 的解析骨架（ADR 0041 Phase 3a 第二、
 三件交付）：
 
-- **长期前置频率**（式 47/48、56/57）：外支 ω_ext^b(a) 与月内支
-  ω_int^☾(a)。注意与 ``scales.characteristic_rate_*``（式 95–97，Laplace
-  半径用的倾角因子 ``1 − sin²I/2``）是**不同式号**：本模块用 K_b =
-  1 − (3/2)sin²I_b（式 48/57），勿混用。
+- **长期前置频率**（式 47/48、56/57）：外支 omega_ext^b(a) 与月内支
+  omega_int^moon(a)。注意与 ``scales.characteristic_rate_*``（式 95–97，Laplace
+  半径用的倾角因子 ``1 - sin^2I/2``）是**不同式号**：本模块用 K_b =
+  1 - (3/2)sin^2I_b（式 48/57），勿混用。
 - **拱线驻定 loci**（式 75–78）：cislunar 侧日月同为外支、角结构可合并，
-  驻定条件 5cos²I = 1 − e²（式 76，(a,I) 平面水平线）；translunar 侧
+  驻定条件 5cos^2I = 1 - e^2（式 76，(a,I) 平面水平线）；translunar 侧
   月内支 + 日外支混合，驻定倾角随 a 弯曲（式 78 闭式），两个极限：月内
-  主导 cos²I → 1/5（式 79，逆 Kozai 63.4°/116.6°，式 80）、日外主导
-  cos²I → (1−e²)/5（式 81）。
+  主导 cos^2I → 1/5（式 79，逆 Kozai 63.4°/116.6°，式 80）、日外主导
+  cos^2I → (1-e^2)/5（式 81）。
 - **vZLK 相图与时间尺度**（式 64–71）：日月理想化（K=1、共参考面）
   四极 Hamiltonian（式 65）的可积流；第一积分 c1（式 67）、c2（式 68）
-  的等值线即 (ω, sqrt(1−e²)) 平面的经典 vZLK 图；临界倾角 39.2°/
-  140.8°（式 64）；特征频率 ν_vZLK（式 69）与时间尺度（式 70/71）；
-  有效性筛选（J2 在 r_L 内抑制、a→a☾ 破坏双平均）。
+  的等值线即 (omega, sqrt(1-e^2)) 平面的经典 vZLK 图；临界倾角 39.2°/
+  140.8°（式 64）；特征频率 nu_vZLK（式 69）与时间尺度（式 70/71）；
+  有效性筛选（J2 在 r_L 内抑制、a→a_moon 破坏双平均）。
 
 这些 loci 是**最低阶 spatiographic 骨架**（论文 §4.3 结尾的定性声明），
 不是月距附近的精确局部共振位置。
@@ -63,14 +63,14 @@ VZLK_CRITICAL_INCLINATION_DEG = math.degrees(math.acos(math.sqrt(3.0 / 5.0)))
 
 
 def secular_prefactor_ext_moon(a_km: float, constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
-    """月球外支四极长期前置频率 ω_ext^☾(a)（式 47 + 48），rad/s。
+    """月球外支四极长期前置频率 omega_ext^moon(a)（式 47 + 48），rad/s。
 
     .. math:: \\omega_{\\mathrm{ext}}^{\\mathbb{C}}(a) = \\frac{3}{4}
         \\frac{\\mu_\\mathbb{C}}{\\sqrt{\\mu_\\oplus}} K_\\mathbb{C}
         \\frac{a^{3/2}}{a_\\mathbb{C}^3 (1-e_\\mathbb{C}^2)^{3/2}}
 
-    倾角因子 K☾ = 1 − (3/2)sin²I☾（式 48）≈ 0.9879。与 Laplace 半径的
-    特征频率（式 96，因子 1 − sin²I/2）不是同一式，勿混用。
+    倾角因子 K_moon = 1 - (3/2)sin^2I_moon（式 48） approx 0.9879。与 Laplace 半径的
+    特征频率（式 96，因子 1 - sin^2I/2）不是同一式，勿混用。
     """
     c = constants
     k_moon = 1.0 - 1.5 * math.sin(math.radians(c.moon_inc_deg)) ** 2
@@ -84,7 +84,7 @@ def secular_prefactor_ext_moon(a_km: float, constants: PrimerConstants = PRIMER_
 
 
 def secular_prefactor_ext_sun(a_km: float, constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
-    """太阳外支四极长期前置频率 ω_ext^☉(a)（式 47，K_☉ = 1），rad/s。"""
+    """太阳外支四极长期前置频率 omega_ext^sun(a)（式 47，K_sun = 1），rad/s。"""
     c = constants
     return (
         0.75
@@ -95,14 +95,14 @@ def secular_prefactor_ext_sun(a_km: float, constants: PrimerConstants = PRIMER_D
 
 
 def secular_prefactor_int_moon(a_km: float, constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
-    """月球内支（translunar）四极长期前置频率 ω_int^☾(a)（式 56 + 57），rad/s。
+    """月球内支（translunar）四极长期前置频率 omega_int^moon(a)（式 56 + 57），rad/s。
 
     .. math:: \\omega_{\\mathrm{int}}^{\\mathbb{C}}(a) = \\frac{3}{4}
         \\frac{\\mu_\\mathbb{C}}{\\sqrt{\\mu_\\oplus}} K_\\mathbb{C}
         \\left(1+\\tfrac{3}{2}e_\\mathbb{C}^2\\right)
         \\frac{a_\\mathbb{C}^2}{a^{7/2}}
 
-    与外支在 a = a☾ 处近似衔接（差 (1+3/2 e☾²)(1−e☾²)^{3/2} ≈ 1.0000），
+    与外支在 a = a_moon 处近似衔接（差 (1+3/2 e_moon^2)(1-e_moon^2)^{3/2} approx 1.0000），
     回归测试锁定该连续性。
     """
     c = constants
@@ -120,7 +120,7 @@ def secular_prefactor_int_moon(a_km: float, constants: PrimerConstants = PRIMER_
 def nodal_rate_ext_moon(
     a_km: float, ecc: float, inc_rad: float, constants: PrimerConstants = PRIMER_DEFAULTS
 ) -> float:
-    """月球外支交点进动率 Ω̇_ext^☾（式 54），rad/s（长期诊断量）。"""
+    """月球外支交点进动率 Omega_dot_ext^moon（式 54），rad/s（长期诊断量）。"""
     w_ext = secular_prefactor_ext_moon(a_km, constants)
     return -w_ext * (1.0 + 1.5 * ecc**2) / math.sqrt(1.0 - ecc**2) * math.cos(inc_rad)
 
@@ -128,7 +128,7 @@ def nodal_rate_ext_moon(
 def nodal_rate_int_moon(
     a_km: float, ecc: float, inc_rad: float, constants: PrimerConstants = PRIMER_DEFAULTS
 ) -> float:
-    """月球内支交点进动率 Ω̇_int^☾（式 63），rad/s（长期诊断量）。"""
+    """月球内支交点进动率 Omega_dot_int^moon（式 63），rad/s（长期诊断量）。"""
     w_int = secular_prefactor_int_moon(a_km, constants)
     return -w_int * math.cos(inc_rad) / (1.0 - ecc**2) ** 2
 
@@ -141,10 +141,10 @@ def nodal_rate_int_moon(
 def apsidal_rate_cislunar(
     a_km: float, ecc: float, inc_rad: float, constants: PrimerConstants = PRIMER_DEFAULTS
 ) -> float:
-    """cislunar 侧合并拱线进动率 ω̇（式 75），rad/s。
+    """cislunar 侧合并拱线进动率 omega_dot（式 75），rad/s。
 
-    日月同为外支、角结构相同可合并：ω̇ = (ω_ext^☾ + ω_ext^☉)/2 ·
-    (5cos²I − 1 + e²)/sqrt(1−e²)。零点即式 76 的水平线 5cos²I = 1−e²。
+    日月同为外支、角结构相同可合并：omega_dot = (omega_ext^moon + omega_ext^sun)/2 ·
+    (5cos^2I - 1 + e^2)/sqrt(1-e^2)。零点即式 76 的水平线 5cos^2I = 1-e^2。
     """
     w_sum = secular_prefactor_ext_moon(a_km, constants) + secular_prefactor_ext_sun(a_km, constants)
     return 0.5 * w_sum * (5.0 * math.cos(inc_rad) ** 2 - 1.0 + ecc**2) / math.sqrt(1.0 - ecc**2)
@@ -153,10 +153,10 @@ def apsidal_rate_cislunar(
 def apsidal_rate_translunar(
     a_km: float, ecc: float, inc_rad: float, constants: PrimerConstants = PRIMER_DEFAULTS
 ) -> float:
-    """translunar 侧混合拱线进动率 ω̇（式 77），rad/s。
+    """translunar 侧混合拱线进动率 omega_dot（式 77），rad/s。
 
-    月内支 + 日外支：ω̇ = ω_int^☾/2 · (5cos²I − 1)/(1−e²)² + ω_ext^☉/2 ·
-    (5cos²I − 1 + e²)/sqrt(1−e²)。零点给随 a 弯曲的驻定倾角（式 78）。
+    月内支 + 日外支：omega_dot = omega_int^moon/2 · (5cos^2I - 1)/(1-e^2)^2 + omega_ext^sun/2 ·
+    (5cos^2I - 1 + e^2)/sqrt(1-e^2)。零点给随 a 弯曲的驻定倾角（式 78）。
     """
     w_int = secular_prefactor_int_moon(a_km, constants)
     w_sun = secular_prefactor_ext_sun(a_km, constants)
@@ -169,7 +169,7 @@ def apsidal_rate_translunar(
 def apsidal_stationary_inclination_translunar(
     a_km: float, ecc: float, constants: PrimerConstants = PRIMER_DEFAULTS
 ) -> float | None:
-    """translunar 侧拱线驻定倾角 I_ω̇=0(a; e)（式 78 闭式），rad。
+    """translunar 侧拱线驻定倾角 I_omega_dot=0(a; e)（式 78 闭式），rad。
 
     .. math:: \\cos^2 I = \\frac{\\omega_{\\mathrm{int}}^{\\mathbb{C}}
         + \\omega_{\\mathrm{ext}}^{\\odot}(1-e^2)^{5/2}}
@@ -219,7 +219,7 @@ def secular_loci_curves(
     """拱线驻定 loci 曲线族（式 76 水平线 + 式 78 弯曲线）。
 
     Args:
-        a_grid_km: translunar 支的半长轴采样；None = 1.02–3.90 a☾ 共 73 点
+        a_grid_km: translunar 支的半长轴采样；None = 1.02–3.90 a_moon 共 73 点
             （地球 Hill 界内）。cislunar 支为水平线，不受 a 网格影响，
             沿同一网格展开便于统一绘制。
         e_slices: 偏心率切片。
@@ -242,7 +242,7 @@ def secular_loci_curves(
         for e in e_slices:
             ecc = float(e)
             if branch == "cislunar":
-                # 式 76：5cos²I = 1 − e²，水平线（与 a 无关）。
+                # 式 76：5cos^2I = 1 - e^2，水平线（与 a 无关）。
                 ratio = (1.0 - ecc**2) / 5.0
                 inc = math.acos(math.sqrt(ratio)) if 0.0 < ratio <= 1.0 else math.nan
                 incs = np.full_like(grid, inc)
@@ -282,12 +282,12 @@ def secular_loci_curves(
 
 
 def vzlk_tidal_sum(constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
-    """理想化日月合并四极潮汐系数 Σ（式 65/69 方括号首项），1/s²。
+    """理想化日月合并四极潮汐系数 Sigma（式 65/69 方括号首项），1/s^2。
 
     .. math:: \\Sigma = \\frac{\\mu_\\odot}{a_\\odot^3(1-e_\\odot^2)^{3/2}}
         + \\frac{\\mu_\\mathbb{C}}{a_\\mathbb{C}^3(1-e_\\mathbb{C}^2)^{3/2}}
 
-    口径：K_☉ = K_☾ = 1（月轨面与黄道共面的理想化，论文 §4.2 的声明）。
+    口径：K_sun = K_moon = 1（月轨面与黄道共面的理想化，论文 §4.2 的声明）。
     """
     c = constants
     return c.sun_gm / (c.sun_a_km**3 * (1.0 - c.sun_ecc**2) ** 1.5) + c.moon_gm / (
@@ -296,7 +296,7 @@ def vzlk_tidal_sum(constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
 
 
 def vzlk_frequency_rad_s(a_km: float, constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
-    """vZLK 特征四极频率 ν_vZLK(a)（式 69），rad/s。"""
+    """vZLK 特征四极频率 nu_vZLK(a)（式 69），rad/s。"""
     return 0.75 * a_km**1.5 / math.sqrt(constants.earth_gm) * vzlk_tidal_sum(constants)
 
 
@@ -306,7 +306,7 @@ def vzlk_timescale_days(a_km: float, constants: PrimerConstants = PRIMER_DEFAULT
     .. math:: t_{\\mathrm{vZLK}} \\sim \\frac{16}{15}
         \\frac{\\sqrt{\\mu_\\oplus}}{a^{3/2}} \\Sigma^{-1}
 
-    与式 70（t ~ ν^{-1}）差一个 16/20 固定因子，两式都是论文给出的
+    与式 70（t ~ nu^{-1}）差一个 16/20 固定因子，两式都是论文给出的
     量级估计；本函数取式 71 口径，式 70 可由 :func:`vzlk_frequency_rad_s`
     取倒数得到。
     """
@@ -321,11 +321,11 @@ class VzlkValidity:
 
     Attributes:
         a_km: 评估半长轴。
-        alpha: 展开比 a/a☾。
+        alpha: 展开比 a/a_moon。
         j2_suppressed: True 表示 a < r_L，地球扁率进动抑制经典 vZLK
-            （特征频率口径：ω^⊕(a) > Σ·a^{3/2} 侧）。
-        j2_rate_ratio: J2 特征频率（式 95）与 ν_vZLK（式 69）之比。
-        double_averaging_warning: True 表示 α > 0.8，双平均展开快速失效
+            （特征频率口径：omega^earth(a) > Sigma·a^{3/2} 侧）。
+        j2_rate_ratio: J2 特征频率（式 95）与 nu_vZLK（式 69）之比。
+        double_averaging_warning: True 表示 alpha > 0.8，双平均展开快速失效
             （阈值登记于 ADR 0041 Phase 3 增补，实现者定标）。
     """
 
@@ -337,7 +337,7 @@ class VzlkValidity:
 
 
 def vzlk_validity(a_km: float, constants: PrimerConstants = PRIMER_DEFAULTS) -> VzlkValidity:
-    """vZLK 骨架有效性筛选：J2 抑制（r_L 内）与双平均失效（a→a☾）。"""
+    """vZLK 骨架有效性筛选：J2 抑制（r_L 内）与双平均失效（a→a_moon）。"""
     c = constants
     alpha = a_km / c.moon_a_km
     ratio = characteristic_rate_j2(a_km, c) / vzlk_frequency_rad_s(a_km, c)
@@ -352,14 +352,14 @@ def vzlk_validity(a_km: float, constants: PrimerConstants = PRIMER_DEFAULTS) -> 
 
 @dataclass(frozen=True)
 class VzlkPortrait:
-    """vZLK 相图（(ω, sqrt(1−e²)) 平面的 c2 等值线族，式 65–68）。
+    """vZLK 相图（(omega, sqrt(1-e^2)) 平面的 c2 等值线族，式 65–68）。
 
     Attributes:
-        c1: 第一积分 (1−e²)cos²I（式 67）。
+        c1: 第一积分 (1-e^2)cos^2I（式 67）。
         levels: 等值线 c2 值（式 68）。
-        curves: 每条折线带其 c2 等值，点为 (ω_deg, sqrt(1−e²))。
-        e_max: 分离线上最大偏心率 sqrt(1 − 5c1/3)（c1 < 3/5 时有限，
-            在 ω = 90° 处达到；c1 ≥ 3/5 时全相图为环流量，取 NaN）。
+        curves: 每条折线带其 c2 等值，点为 (omega_deg, sqrt(1-e^2))。
+        e_max: 分离线上最大偏心率 sqrt(1 - 5c1/3)（c1 < 3/5 时有限，
+            在 omega = 90° 处达到；c1 >= 3/5 时全相图为环流量，取 NaN）。
     """
 
     c1: float
@@ -369,15 +369,15 @@ class VzlkPortrait:
 
     @property
     def has_separatrix(self) -> bool:
-        """c1 < 3/5 时存在分离线（ω 可振荡区）。"""
+        """c1 < 3/5 时存在分离线（omega 可振荡区）。"""
         return self.c1 < 0.6
 
 
 def _c2_field(c1: float, omega_grid: np.ndarray, y_grid: np.ndarray) -> np.ndarray:
-    """c2(ω, y) 场（式 68，y = sqrt(1−e²)）。
+    """c2(omega, y) 场（式 68，y = sqrt(1-e^2)）。
 
-    由式 67 反解 cos²I = c1/y²（有效区 y ≥ sqrt(c1)），
-    c2 = (1−y²)·(2/5 − (1 − c1/y²)·sin²ω)；y < sqrt(c1) 处 NaN。
+    由式 67 反解 cos^2I = c1/y^2（有效区 y >= sqrt(c1)），
+    c2 = (1-y^2)·(2/5 - (1 - c1/y^2)·sin^2 omega)；y < sqrt(c1) 处 NaN。
     """
     sin2_i = 1.0 - c1 / y_grid**2
     valid = (y_grid >= math.sqrt(c1)) & (y_grid <= 1.0)
@@ -463,19 +463,19 @@ def vzlk_phase_portrait(
     n_omega: int = 181,
     n_inc: int = 161,
 ) -> VzlkPortrait:
-    """vZLK 相图：固定 c1 的 c2 等值线族（式 67/68，(ω, sqrt(1−e²)) 平面）。
+    """vZLK 相图：固定 c1 的 c2 等值线族（式 67/68，(omega, sqrt(1-e^2)) 平面）。
 
     理想化合并日月四极 Hamiltonian（式 65，K=1）可积，第一积分 c1、c2
-    （式 67/68）沿轨迹守恒，故 c2 的等值线即轨迹。场在 (ω, y) 直接建：
-    y = sqrt(1−e²) ∈ [sqrt(c1), 1]，cos²I = c1/y²（式 67 反解）。
+    （式 67/68）沿轨迹守恒，故 c2 的等值线即轨迹。场在 (omega, y) 直接建：
+    y = sqrt(1-e^2) in [sqrt(c1), 1]，cos^2I = c1/y^2（式 67 反解）。
 
     Args:
-        c1: 第一积分 (1−e²)cos²I ∈ (0, 1]。c1 < 3/5 存在分离线。
+        c1: 第一积分 (1-e^2)cos^2I in (0, 1]。c1 < 3/5 存在分离线。
         levels: c2 等值线值；None = 在场值域内取 9 条（含分离线 c2 = 0）。
-        n_omega: ω 采样（0–360°）；n_y: y = sqrt(1−e²) 采样。
+        n_omega: omega 采样（0–360°）；n_y: y = sqrt(1-e^2) 采样。
 
     Returns:
-        :class:`VzlkPortrait`；curves 的每条折线点为 (ω_deg, sqrt(1−e²))。
+        :class:`VzlkPortrait`；curves 的每条折线点为 (omega_deg, sqrt(1-e^2))。
 
     Raises:
         ValueError: c1 不在 (0, 1]。

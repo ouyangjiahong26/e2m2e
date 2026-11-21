@@ -69,7 +69,7 @@ def test_initialize_cowell_history_fills_ten_samples():
     assert len(history) == 10
     assert all(len(sample) == 1 for sample in history)
     assert abs(t - 7 * h) < 1e-12
-    # 谐振运动 7 步后 x ≈ cos(7h)。
+    # 谐振运动 7 步后 x approx cos(7h)。
     assert abs(x[0] - np.cos(7 * h)) < 1e-8
 
 

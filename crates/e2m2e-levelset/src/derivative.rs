@@ -265,13 +265,13 @@ impl UpwindDerivative for UpwindFirstENO3 {
 }
 
 /// 五阶 WENO（`upwindFirstWENO5.m` → `upwindFirstWENO5a.m`）：三个 ENO3
-/// 候选按光滑度加权。ε 采用源码第 63 行实际启用的 `maxOverGrid` 方案：
-/// `1e-6 * max(D1²) + 1e-99`。
+/// 候选按光滑度加权。epsilon 采用源码第 63 行实际启用的 `maxOverGrid` 方案：
+/// `1e-6 * max(D1^2) + 1e-99`。
 fn weno5_1d(dx: f64, n: usize, g: &[f64], dl: &mut [f64], dr: &mut [f64]) {
     let c = eno3_candidates(dx, n, g);
     let eps = 1e-6 * c.d1f.iter().map(|v| v * v).fold(0.0, f64::max) + 1e-99;
 
-    // 光滑度指示子（源码第 107-123 行），p 为 v₁ = D1f[p] 的下标。
+    // 光滑度指示子（源码第 107-123 行），p 为 v_1 = D1f[p] 的下标。
     let smooth = |p: usize| -> [f64; 3] {
         let (v1, v2, v3, v4, v5) = (
             c.d1f[p],
@@ -366,7 +366,7 @@ mod tests {
             *v = x.sin() + y.cos();
         }
         let (dl, _) = UpwindFirstFirst.deriv(&grid, &data, 0);
-        // 一阶格式在 32 节点下误差应小于 dx = 2π/32 ≈ 0.2。
+        // 一阶格式在 32 节点下误差应小于 dx = 2 pi/32 approx 0.2。
         let mut worst = 0.0f64;
         for (idx, v) in dl.indexed_iter() {
             let x = grid.axis(0)[idx[0]];
