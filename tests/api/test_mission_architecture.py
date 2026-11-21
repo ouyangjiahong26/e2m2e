@@ -170,7 +170,7 @@ class TestProgressAndResponseMapping:
         assert candidate.total_delta_v_km_s == pytest.approx(6.4)
         assert candidate.flybys[0].turn_angle_deg == pytest.approx(30.0)
         assert candidate.flybys[0].pericenter_radius_km == 8000.0
-        # δ == 0 的零退化：非有限 r_p 以 null 表达（#698 口径），JSON 全程合法
+        # delta == 0 的零退化：非有限 r_p 以 null 表达（#698 口径），JSON 全程合法
         assert candidate.flybys[1].pericenter_radius_km is None
         revived = MissionArchitectureSearchResponse.model_validate_json(response.model_dump_json())
         assert revived == response

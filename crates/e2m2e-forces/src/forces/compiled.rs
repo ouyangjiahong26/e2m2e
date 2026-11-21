@@ -12,10 +12,10 @@ use crate::forces::relativistic;
 use crate::forces::srp;
 use e2m2e_spice::spk_accel;
 
-/// 加速度 + 雅可比（∂a/∂r + ∂a/∂v）三元组的返回类型：纯状态/STM 传播共用。
+/// 加速度 + 雅可比（partial a/partial r + partial a/partial v）三元组的返回类型：纯状态/STM 传播共用。
 pub type AccelJacobiResult = Result<([f64; 3], [[f64; 3]; 3], [[f64; 3]; 3]), String>;
 
-/// RTN/LVLH（RSW）基返回类型：(R̂, T̂, N̂)。共线退化（|r×v|≈0）时 N̂ 为 None。
+/// RTN/LVLH（RSW）基返回类型：(R_hat, T_hat, N_hat)。共线退化（|r×v| approx 0）时 N_hat 为 None。
 type RtnBasis = ([f64; 3], [f64; 3], Option<[f64; 3]>);
 
 /// 编译后的 force（enum，dispatch 用 match）。
@@ -79,7 +79,7 @@ pub enum CompiledForce {
     },
     /// 恒质量连续推力模型。
     ///
-    /// 推力加速度 = (T / m) * α。推力可常开，也可仅在时段
+    /// 推力加速度 = (T / m) * alpha。推力可常开，也可仅在时段
     /// ``[t_start, t_end)`` 内开启；关机端点处关机以避免 RK stage 把单点开关
     /// 误算成有限冲量。方向在惯性、VNB 或 LVLH 系中给出。
     LowThrust {
@@ -103,10 +103,10 @@ pub enum CompiledForce {
     /// （`rtn_lvlh_basis`）。方向帧标签当前仅 "RTN"。
     ///
     /// 退化策略对调用方可见（与 LVLH 推力方向分支不同）：三分量全零合法，
-    /// 等价于无该力、不报错；任一非零分量遇退化状态（|r|≈0、|v|≈0，或 r∥v
-    /// 使 |r×v|≈0）显式报错，不静默丢弃分量（ADR 0020）。
+    /// 等价于无该力、不报错；任一非零分量遇退化状态（|r| approx 0、|v| approx 0，或 r parallel v
+    /// 使 |r×v| approx 0）显式报错，不静默丢弃分量（ADR 0020）。
     UniformAcceleration {
-        /// RTN 三轴常值加速度分量 (aR, aT, aN)（km/s²）
+        /// RTN 三轴常值加速度分量 (aR, aT, aN)（km/s^2）
         acceleration_rtn: [f64; 3],
         /// 方向解释坐标系标签（当前仅 "RTN"）
         direction_frame: String,
@@ -145,11 +145,11 @@ fn vec_cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-/// RTN/LVLH（RSW）基：R = r̂，N = ĥ，T = N×R（沿迹轴垂直于径向，不取速度
+/// RTN/LVLH（RSW）基：R = r_hat，N = h_hat，T = N×R（沿迹轴垂直于径向，不取速度
 /// 方向，与 LVLHAxes / ADR 0007 决策 5 一致）。
 ///
 /// 退化语义与既有 LVLH 推力方向分支逐位一致：|r| < 1e-12 或 |v| < 1e-12
-/// 报错（消息以 `frame` 为标签）；共线（|r×v| < 1e-12）时 T 退化为 v̂、
+/// 报错（消息以 `frame` 为标签）；共线（|r×v| < 1e-12）时 T 退化为 v_hat、
 /// N 返回 None。调用方对 None 的处理各不相同：LVLH 推力方向丢弃 N 分量，
 /// `UniformAcceleration` 显式报错（加速度分量无法如实交付）。
 fn rtn_lvlh_basis(r: [f64; 3], v: [f64; 3], frame: &str) -> Result<RtnBasis, String> {
@@ -364,7 +364,7 @@ impl CompiledForce {
                 }
                 let direction =
                     resolve_thrust_direction(direction, direction_frame.as_deref(), state)?;
-                // N / kg = m/s²，传播状态使用 km/s，故除以 1000。
+                // N / kg = m/s^2，传播状态使用 km/s，故除以 1000。
                 let accel_mag_km_s2 = thrust / mass / 1000.0;
                 Ok([
                     accel_mag_km_s2 * direction[0],
@@ -386,7 +386,7 @@ impl CompiledForce {
                     [state[3], state[4], state[5]],
                     direction_frame,
                 )?;
-                // 共线（|r×v|≈0）时 N 轴与沿迹轴均无定义（轨道面无定义），任何
+                // 共线（|r×v| approx 0）时 N 轴与沿迹轴均无定义（轨道面无定义），任何
                 // 非零分量都无法如实交付，故显式报错而非静默丢分量（与 LVLH 推力
                 // 方向分支的区别：那里只解释单位方向向量，丢弃 N 仍有确定语义）。
                 let Some(n_hat) = n_hat else {
@@ -438,7 +438,7 @@ impl CompiledForce {
         }
     }
 
-    /// 当前质量对该力加速度的偏导 `∂a/∂m`。
+    /// 当前质量对该力加速度的偏导 `partial a/partial m`。
     pub fn mass_derivative(
         &self,
         et: f64,
@@ -537,7 +537,7 @@ pub fn compute_total_acceleration_with_mass(
     Ok(total)
 }
 
-/// 计算所有质量相关力的 `∂a/∂m`。
+/// 计算所有质量相关力的 `partial a/partial m`。
 pub fn compute_total_mass_derivative(
     forces: &[CompiledForce],
     et: f64,
@@ -574,7 +574,7 @@ pub fn supports_jacobian(force: &CompiledForce) -> bool {
 
 /// 计算单个 force 的加速度 + 雅可比（3×3）。
 ///
-/// - PointMass：解析 `-μ(I/r³ − 3rrᵀ/r⁵)`
+/// - PointMass：解析 `-mu(I/r^3 - 3rr^T/r^5)`
 /// - GravityField：用 `GravityFieldContext` 做 body-fixed 有限差分
 /// - ThirdBody：spk_accel 解析
 /// - IndirectTerm：零矩阵（不依赖航天器位置）
@@ -841,14 +841,14 @@ pub fn compute_total_acceleration_and_jacobian(
 
 /// 变分方程参数敏感列的种类（ASSIST 式一阶变分方程对力模型参数的偏导）。
 ///
-/// 每条敏感列 `S_p = ∂[r,v]/∂p` 满足 `Ṡ_p = A·S_p + [0; ∂a/∂p]`。
-/// 当前只收与加速度严格线性的参数（∂a/∂p = a/p 解析给出）：
+/// 每条敏感列 `S_p = partial [r,v]/partial p` 满足 `S_dot_p = A·S_p + [0; partial a/partial p]`。
+/// 当前只收与加速度严格线性的参数（partial a/partial p = a/p 解析给出）：
 /// SRP 的 `Cr`、大气阻力的 `Cd`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SensParam {
-    /// cannonball SRP 反射系数（`a ∝ Cr`）
+    /// cannonball SRP 反射系数（`a propto Cr`）
     Cr,
-    /// 大气阻力系数（`a ∝ Cd`）
+    /// 大气阻力系数（`a propto Cd`）
     Cd,
 }
 
@@ -863,7 +863,7 @@ impl SensParam {
     }
 }
 
-/// 单个力对指定参数的 `∂a/∂p`（加速度对参数线性，故 `∂a/∂p = a/p`）。
+/// 单个力对指定参数的 `partial a/partial p`（加速度对参数线性，故 `partial a/partial p = a/p`）。
 ///
 /// 参数恰为 0 时改用参数 = 1 求值（线性力的极限值）。不支持参数敏感列的
 /// 力/参数组合返回 `Err`（如 ``PointMass`` 无对应参数）。
@@ -975,7 +975,7 @@ mod tests {
         }
     }
 
-    /// 逐分量绝对容差比对（R̂/T̂/N̂ 归一化含浮点舍入，不能要求逐位相等）。
+    /// 逐分量绝对容差比对（R_hat/T_hat/N_hat 归一化含浮点舍入，不能要求逐位相等）。
     fn assert_close(got: [f64; 3], expected: [f64; 3]) {
         for (g, e) in got.iter().zip(expected) {
             assert!((g - e).abs() < 1e-18, "got {got:?}, expected {expected:?}");
@@ -984,7 +984,7 @@ mod tests {
 
     #[test]
     fn uniform_acceleration_rtn_basis_mapping() {
-        // sample_state 的 R̂=x̂、T̂=ŷ、N̂=ẑ，三分量应逐一映射到惯性轴。
+        // sample_state 的 R_hat=x_hat、T_hat=y_hat、N_hat=z_hat，三分量应逐一映射到惯性轴。
         let acc = uniform_acceleration([1e-6, 2e-6, 3e-6])
             .acceleration(0.0, &sample_state(), "EARTH")
             .unwrap();
@@ -1003,7 +1003,7 @@ mod tests {
 
     #[test]
     fn uniform_acceleration_zero_skips_degenerate_state() {
-        // 全零加速度在退化状态（|v|=0 与 r∥v 共线）下也返回零，不触发退化报错。
+        // 全零加速度在退化状态（|v|=0 与 r parallel v 共线）下也返回零，不触发退化报错。
         for state in [
             [7000.0, 0.0, 0.0, 0.0, 0.0, 0.0],
             [7000.0, 0.0, 0.0, 7.5, 0.0, 0.0],
@@ -1035,7 +1035,7 @@ mod tests {
 
     #[test]
     fn uniform_acceleration_collinear_state_errors() {
-        // r∥v 共线退化（|r×v|≈0）：N 轴与沿迹轴都无定义，任一非零分量显式报错，
+        // r parallel v 共线退化（|r×v| approx 0）：N 轴与沿迹轴都无定义，任一非零分量显式报错，
         // 不得静默丢弃（措辞与 VNB 的角动量退化同风格）。
         let state = [7000.0, 0.0, 0.0, 7.5, 0.0, 0.0];
         for components in [[1e-6, 2e-6, 3e-6], [1e-6, 0.0, 0.0], [0.0, 0.0, 1e-6]] {
@@ -1051,7 +1051,7 @@ mod tests {
 
     #[test]
     fn uniform_acceleration_jacobian_is_state_dependent() {
-        // 沿迹加速度方向随 r、v 转动：∂a/∂r 与 ∂a/∂v 均非零。
+        // 沿迹加速度方向随 r、v 转动：partial a/partial r 与 partial a/partial v 均非零。
         let force = uniform_acceleration([0.0, 1e-6, 0.0]);
         let (acc, jac, dadv) = acceleration_and_jacobian(&force, 0.0, &sample_state(), "EARTH")
             .expect("UniformAcceleration supports jacobian");

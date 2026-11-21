@@ -61,7 +61,7 @@ class ControlOrbitResult:
     Attributes:
         sk_statistic: SK_STATISTIC 表（3 列或 5 列，m/s；角动量管理时含姿态列）
         num_failed: 蒙特卡洛失败样本数
-        maneuvers: MANEUVERS 机动序列（MJD(TDB) + Δv，m/s）
+        maneuvers: MANEUVERS 机动序列（MJD(TDB) + Delta v，m/s）
         controlled_ephemeris: 最后一次样本的受控真实轨道星历
             （None 表示所有样本均失败提前退出）
     """
@@ -149,8 +149,8 @@ def control_orbit(
         control_mode: 1=目标点宽松、2=目标点严格、3=特征点、
             4=目标点宽松+角动量管理、5=目标点严格+角动量管理、6=特征点+角动量管理
         is_nrho: 目标轨道是否 NRHO（1=是；特征点模式的约束随之取
-            ẋ=0 且 ż=0 由 ``special_mode`` 决定，本参数保留作输入对齐）
-        special_mode: 特征点模式 1=Lissajous（ẋ=0）、2=Halo/NRHO（ẋ=0 且 ż=0）
+            x_dot=0 且 z_dot=0 由 ``special_mode`` 决定，本参数保留作输入对齐）
+        special_mode: 特征点模式 1=Lissajous（x_dot=0）、2=Halo/NRHO（x_dot=0 且 z_dot=0）
         control_interval: 控制时间间隔（天）
         feedback_arc: 目标点模式反馈弧段（天）
         special_crossings: 特征点目标穿越 x-z 平面次数
@@ -176,7 +176,7 @@ def control_orbit(
         momentum_interval: 角动量卸载间隔（天），0 表示与轨道控制同步
         srp_offset_m: SRP 压心相对质心偏移 ``[x,y,z]`` （m），常值
         spacecraft_mass: 航天器质量（kg）
-        srp_torque: 常值 SRP 力矩 ``[τx,τy,τz]`` （N·m）
+        srp_torque: 常值 SRP 力矩 ``[tau x,tau y,tau z]`` （N·m）
         tight_tolerance_km: TIGHT 模式位置重合容差（km，默认 0.1）
         tight_max_iter: TIGHT 模式微分修正迭代上限（默认 6）
         special_damping_factor: SPECIAL 模式牛顿迭代阻尼因子（<1 时启用回溯，默认 1.0 不阻尼）

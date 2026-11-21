@@ -14,18 +14,18 @@ pytestmark = pytest.mark.orchestration
 
 class TestTriangularModes:
     def test_frequencies_satisfy_characteristic_equation(self, earth_moon_system):
-        """纯 CR3BP 下 ω_s/ω_l 满足 ω⁴ − ω² + 27μ(1−μ)/4 = 0。"""
+        """纯 CR3BP 下 omega_s/omega_l 满足 omega^4 - omega^2 + 27 mu(1-mu)/4 = 0。"""
         mu = earth_moon_system.mu
         for point in (4, 5):
             omega_s, _, omega_l, _, _omega_v, _, x_L = _triangular_modes(earth_moon_system, point)
             for omega in (omega_s, omega_l):
                 residual = omega**4 - omega**2 + 27.0 * mu * (1.0 - mu) / 4.0
-                assert abs(residual) < 1e-6, f"L{point} ω={omega} 残差 {residual}"
+                assert abs(residual) < 1e-6, f"L{point} omega={omega} 残差 {residual}"
             # 短周期频率高于长周期
             assert omega_s > omega_l
 
     def test_anchor_is_triangular_point(self, earth_moon_system):
-        """锚点是等边三角形顶点 (0.5−μ, ±√3/2, 0)。"""
+        """锚点是等边三角形顶点 (0.5-mu, ±sqrt(3)/2, 0)。"""
         mu = earth_moon_system.mu
         _, _, _, _, _, _, x_L4 = _triangular_modes(earth_moon_system, 4)
         _, _, _, _, _, _, x_L5 = _triangular_modes(earth_moon_system, 5)

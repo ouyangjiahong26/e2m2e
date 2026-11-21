@@ -70,7 +70,7 @@ fn load_cases() -> Vec<Case> {
         .collect()
 }
 
-/// 逐点对拍：密度与温度的相对误差均 ≤ [`REL_TOL`]。
+/// 逐点对拍：密度与温度的相对误差均 <= [`REL_TOL`]。
 #[test]
 fn matches_nyx_validation_fixture() {
     let cases = load_cases();
@@ -88,7 +88,7 @@ fn matches_nyx_validation_fixture() {
         worst_temp = worst_temp.max(rel_t);
         if rel_d > REL_TOL || rel_t > REL_TOL {
             failures.push(format!(
-                "行 {i}: alt={} lat={} doy={} ut={} storm={} | ρ got={:.17e} want={:.17e} rel={rel_d:e} | T got={:.17e} want={:.17e} rel={rel_t:e}",
+                "行 {i}: alt={} lat={} doy={} ut={} storm={} | rho got={:.17e} want={:.17e} rel={rel_d:e} | T got={:.17e} want={:.17e} rel={rel_t:e}",
                 c.input.altitude_km,
                 c.input.geodetic_lat_deg,
                 c.input.day_of_year,
@@ -104,7 +104,7 @@ fn matches_nyx_validation_fixture() {
 
     assert!(
         failures.is_empty(),
-        "{} / 72 工况超差（max rel ρ = {worst_density:e}, T = {worst_temp:e}）:\n{}",
+        "{} / 72 工况超差（max rel rho = {worst_density:e}, T = {worst_temp:e}）:\n{}",
         failures.len(),
         failures.join("\n"),
     );

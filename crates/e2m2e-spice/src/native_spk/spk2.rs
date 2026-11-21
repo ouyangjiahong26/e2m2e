@@ -67,7 +67,7 @@ pub fn evaluate(bytes: &[u8], seg: &DafSegment, et: f64) -> Result<[f64; 6], Daf
     }
 
     // recno = (integer)((et - INIT) / INTLEN) + 1，仅 min 钳位（spkr02.c 原样：
-    // Fortran INT() 向零截断；et ≥ INIT 时与 floor 一致，覆盖性由选段层保证）。
+    // Fortran INT() 向零截断；et >= INIT 时与 floor 一致，覆盖性由选段层保证）。
     let recno = (((et - init) / intlen) as i64 + 1).min(nrec);
     let recadr = (recno - 1)
         .checked_mul(rsize)

@@ -94,7 +94,7 @@ def test_body_flux_factor_umbra_boundary_cone_tip_is_zero() -> None:
 
 
 def test_body_flux_factor_anteumbra_matches_one_minus_b2_over_a2() -> None:
-    """环形食（遮挡体小于太阳、c≤a−b）→ 1−(b/a)²。"""
+    """环形食（遮挡体小于太阳、c <= a-b）→ 1-(b/a)^2。"""
     model = ConicalShadowModel()
     # 小天体（R=1000 km）置于 SC 与太阳之间、在日盘内 → annular
     sun_pos = np.array([0.0, 0.0, 0.0])
@@ -113,7 +113,7 @@ def test_body_flux_factor_anteumbra_matches_one_minus_b2_over_a2() -> None:
 
 
 def test_body_flux_factor_sunny_side_is_full_sun() -> None:
-    """SC 在遮挡体向日侧（体在 SC 背后）→ 全光照 1.0（c=π ≫ a+b）。"""
+    """SC 在遮挡体向日侧（体在 SC 背后）→ 全光照 1.0（c=pi >> a+b）。"""
     model = ConicalShadowModel()
     sun_pos = np.array([0.0, 0.0, 0.0])
     body_pos = np.array([AU_KM, 0.0, 0.0])
@@ -125,11 +125,11 @@ def test_body_flux_factor_sunny_side_is_full_sun() -> None:
 
 
 def test_body_flux_factor_guard_sun_radius_ge_dsun() -> None:
-    """守卫：sun_radius ≥ satToSunDist（SC 在日冕内）→ 1.0，避免 arcsin 定义域错。"""
+    """守卫：sun_radius >= satToSunDist（SC 在日冕内）→ 1.0，避免 arcsin 定义域错。"""
     model = ConicalShadowModel()
     sun_pos = np.array([0.0, 0.0, 0.0])
     body_pos = np.array([AU_KM, 0.0, 0.0])
-    # SC 距太阳 1e5 km ≪ sun_radius(695700) → 触发守卫
+    # SC 距太阳 1e5 km << sun_radius(695700) → 触发守卫
     sc_pos = np.array([1.0e5, 0.0, 0.0])
 
     flux = model._body_flux_factor(sc_pos, body_pos, sun_pos, _R_EARTH, _R_SUN)
@@ -137,11 +137,11 @@ def test_body_flux_factor_guard_sun_radius_ge_dsun() -> None:
 
 
 def test_body_flux_factor_guard_body_radius_ge_dbody() -> None:
-    """守卫：body_radius ≥ satToBodyDist（SC 在遮挡体内）→ 0.0。"""
+    """守卫：body_radius >= satToBodyDist（SC 在遮挡体内）→ 0.0。"""
     model = ConicalShadowModel()
     sun_pos = np.array([0.0, 0.0, 0.0])
     body_pos = np.array([AU_KM, 0.0, 0.0])
-    # SC 距地心 1000 km ≪ R_EARTH → 触发守卫
+    # SC 距地心 1000 km << R_EARTH → 触发守卫
     sc_pos = np.array([AU_KM + 1000.0, 0.0, 0.0])
 
     flux = model._body_flux_factor(sc_pos, body_pos, sun_pos, _R_EARTH, _R_SUN)
@@ -172,7 +172,7 @@ def test_combine_any_umbra_short_circuits_to_zero() -> None:
 
 
 def test_combine_two_partials_non_overlapping_inclusion_exclusion() -> None:
-    """两体部分阴影、日盘上不重叠（a1+a2 < c12）→ f1+f2−1（包容排斥）。"""
+    """两体部分阴影、日盘上不重叠（a1+a2 < c12）→ f1+f2-1（包容排斥）。"""
     model = ConicalShadowModel()
     # a1+a2 = 0.02 < c12 = 0.05 → 不重叠
     flux = _combine(model, [0.7, 0.8], [0.01, 0.01], [0.0, 0.05])
@@ -180,7 +180,7 @@ def test_combine_two_partials_non_overlapping_inclusion_exclusion() -> None:
 
 
 def test_combine_two_partials_overlapping_takes_min() -> None:
-    """两体部分阴影、日盘上重叠（a1+a2 ≥ c12）→ min(f1, f2)。"""
+    """两体部分阴影、日盘上重叠（a1+a2 >= c12）→ min(f1, f2)。"""
     model = ConicalShadowModel()
     # a1+a2 = 0.02 >= c12 = 0.01 → 重叠
     flux = _combine(model, [0.7, 0.8], [0.01, 0.01], [0.0, 0.01])

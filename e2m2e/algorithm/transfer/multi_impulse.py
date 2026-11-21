@@ -10,13 +10,13 @@
 主矢量检验的公式出处：
 
 - Prussing《Optimal Spacecraft Trajectories》(SIAM, 2019) 第 3 章：Lawden 主矢量
-  p(t) 的最优性必要条件——全程 ``|p(t)| ≤ 1``；脉冲点 ``|p| = 1`` 且脉冲方向与 p 共线。
-- 同书第 4 章：给定脉冲转移的主矢量由端点横截条件 p(t0) = Δv̂₀、p(tf) = Δv̂_f
-  确定。协态 z = [−ṗ; p] 沿轨迹按 z(t) = Φ(t, t0)^{-T} z(t0) 携载（Φ 为状态转移
-  矩阵，固定脉冲不改变变分映射，故 Φ 在脉冲点连续、可跨弧链接）；先由 p(tf) 条件
-  解出 ṗ(t0)（3×3 线性系统），再逐采样点携载得 p(t) 曲线。
+  p(t) 的最优性必要条件——全程 ``|p(t)| <= 1``；脉冲点 ``|p| = 1`` 且脉冲方向与 p 共线。
+- 同书第 4 章：给定脉冲转移的主矢量由端点横截条件 p(t0) = Delta v_hat_0、p(tf) = Delta v_hat_f
+  确定。协态 z = [-p_dot; p] 沿轨迹按 z(t) = Phi(t, t0)^{-T} z(t0) 携载（Phi 为状态转移
+  矩阵，固定脉冲不改变变分映射，故 Phi 在脉冲点连续、可跨弧链接）；先由 p(tf) 条件
+  解出 p_dot(t0)（3×3 线性系统），再逐采样点携载得 p(t) 曲线。
 - Lion & Handelsman (1968)：``|p|`` 在弧内超过 1 是转移非最优的判据，在峰值处插入
-  中途脉冲可降低总 ΔV；Grossi et al. (2024) 用它驱动地月三脉冲转移设计。
+  中途脉冲可降低总 Delta V；Grossi et al. (2024) 用它驱动地月三脉冲转移设计。
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
 Closure = Literal["two_body", "three_body"]
 
 # 目标函数在弧段封闭失败（Lambert 不收敛、打靶发散、几何退化）时返回的罚值。
-# 正常 ΔV 量级为 km/s，1e3 足以把这类点逐出搜索域。
+# 正常 Delta V 量级为 km/s，1e3 足以把这类点逐出搜索域。
 _CLOSURE_PENALTY = 1e3
 
 # SLSQP 单次优化相对初猜的改善低于该值（km/s）视为卡住：目标函数在
@@ -101,7 +101,7 @@ class PrimerVectorReport:
         primer: 主矢量 p(t)，形状 ``(n, 3)``，无量纲
         primer_magnitude: ``|p(t)|``，形状 ``(n,)``
         max_magnitude: 全程最大 ``|p|``
-        lawden_satisfied: Lawden 必要条件是否满足（弧内 ``|p|≤1`` 且中途脉冲
+        lawden_satisfied: Lawden 必要条件是否满足（弧内 ``|p| <= 1`` 且中途脉冲
             与 p 共线、``|p|=1``，均在容差内）
         impulse_times: 各脉冲时刻（含出发与到达脉冲），形状 ``(k,)``，s
         impulse_magnitudes: 脉冲点 ``|p|``，形状 ``(k,)``
@@ -129,7 +129,7 @@ class PrimerVectorReport:
 def _two_body_rhs_stm(t: float, y: np.ndarray, mu: float) -> np.ndarray:
     """二体运动方程 + 变分方程（42 维增广状态）。
 
-    重力梯度 G = μ(3rrᵀ/r⁵ − I/r³)，雅可比 A = [[0, I], [G, 0]]。
+    重力梯度 G = mu(3rr^T/r^5 - I/r^3)，雅可比 A = [[0, I], [G, 0]]。
     """
     del t  # 自治系统
     r = y[:3]
@@ -193,7 +193,7 @@ def propagate_two_body(
     Args:
         state0: 出发状态 (6,)，km / km/s，与中心天体固连的惯性系。
         t_eval: 采样时刻（秒，单调）；首末时刻定义积分区间。
-        mu: 中心天体 GM，km³/s²。
+        mu: 中心天体 GM，km^3/s^2。
 
     Returns:
         ``{"time": (n,), "states": (n, 6)}``（DOP853，同内部精度常量）。
@@ -207,7 +207,7 @@ class MultiImpulseTransfer:
     Attributes:
         term0: 出发终端（位置、速度、时刻固定）
         term1: 到达终端（位置、速度、时刻固定）
-        mu: 二体中心天体 GM，km³/s²（二体封闭必填）
+        mu: 二体中心天体 GM，km^3/s^2（二体封闭必填）
         dynamics: CR3BPDynamics（三体封闭必填）
         closure: 默认弧段封闭方式
         legs: 当前方案的脉冲/弧段序列；初始为单弧，:meth:`optimize` 后刷新
@@ -248,15 +248,15 @@ class MultiImpulseTransfer:
         min_dt: float = 1e-3,
         verbose: bool = False,
     ) -> TransferSolution:
-        """优化 n_impulses 脉冲转移，最小化总 ΔV。
+        """优化 n_impulses 脉冲转移，最小化总 Delta V。
 
         决策变量为各中途脉冲节点的时刻与位置 ``[t_1..t_m, r_1..r_m]``
-        （m = n_impulses − 2；时刻为相对 term0.time 的秒数，位置为 km），
+        （m = n_impulses - 2；时刻为相对 term0.time 的秒数，位置为 km），
         弧段按 closure 封闭，脉冲为封闭速度差。n_impulses=2 时无自由变量，
         直接封闭单弧返回。
 
         Args:
-            n_impulses: 脉冲总数（含出发与到达脉冲），≥ 2
+            n_impulses: 脉冲总数（含出发与到达脉冲）， >= 2
             bounds: 中途节点界限 ``{"t": (lo, hi), "r": (lo3, hi3)}``；
                 ``"t"`` 为相对 term0.time 的秒数区间，``"r"`` 为位置分量盒
                 （km），对所有中途节点统一适用；None 时用默认界限
@@ -267,17 +267,17 @@ class MultiImpulseTransfer:
             verbose: 是否打印 SLSQP 迭代信息
 
         Returns:
-            :class:`TransferSolution`，弧段数 = n_impulses − 1
+            :class:`TransferSolution`，弧段数 = n_impulses - 1
 
         Note:
             SLSQP 对零脉冲初猜（目标值恰为双脉冲成本的弧上点）数值敏感：目标函数
             在该平坦走廊上梯度极小，收敛判据可能提前触发、一步即停。首次
-            优化相对初猜改善不足时，自动从微扰初猜重试，取总 ΔV 最小者。
+            优化相对初猜改善不足时，自动从微扰初猜重试，取总 Delta V 最小者。
         """
         if backend != "scipy":
             raise ValueError(f"当前仅支持 backend='scipy'，得到 {backend!r}")
         if n_impulses < 2:
-            raise ValueError(f"n_impulses 须 ≥ 2，得到 {n_impulses}")
+            raise ValueError(f"n_impulses 须 >= 2，得到 {n_impulses}")
         closure = self._resolve_closure(closure)
         n_mid = n_impulses - 2
         if n_mid == 0:
@@ -294,7 +294,7 @@ class MultiImpulseTransfer:
         if y0.shape != (4 * n_mid,):
             raise ValueError(f"x0 形状须为 ({4 * n_mid},)，得到 {y0.shape}")
 
-        # 中途脉冲时刻递增约束：t_{i+1} − t_i ≥ min_dt
+        # 中途脉冲时刻递增约束：t_{i+1} - t_i >= min_dt
         constraints = [
             {"type": "ineq", "fun": lambda y, i=i: y[i + 1] - y[i] - min_dt}
             for i in range(n_mid - 1)
@@ -316,7 +316,7 @@ class MultiImpulseTransfer:
 
         # SLSQP 对零脉冲初猜数值敏感：目标函数在双脉冲弧附近梯度极小，
         # 收敛判据可能提前触发、一步即停。首次优化改善不足时从微扰初猜重试，
-        # 取总 ΔV 最小者。
+        # 取总 Delta V 最小者。
         candidates = [_solve(y0)]
         if self._total_dv(y0, closure) - candidates[0][0].fun < _STALLED_IMPROVEMENT:
             logger.info("多脉冲优化相对初猜无改善（零脉冲平坦区），微扰初猜重试")
@@ -343,14 +343,14 @@ class MultiImpulseTransfer:
     ) -> PrimerVectorReport:
         """对给定转移解做主矢量检验（Lawden 必要条件）。
 
-        端点横截条件 p(t0) = Δv̂₀、p(tf) = Δv̂_f，协态 z = [−ṗ; p] 经
-        z(t) = Φ(t, t0)^{-T} z(t0) 携载（公式出处见模块 docstring）。
+        端点横截条件 p(t0) = Delta v_hat_0、p(tf) = Delta v_hat_f，协态 z = [-p_dot; p] 经
+        z(t) = Phi(t, t0)^{-T} z(t0) 携载（公式出处见模块 docstring）。
 
         Args:
             solution: 待检验的转移解（弧段初态须为脉冲后状态）
             n_samples: 每弧采样点数
-            tol: Lawden 判据容差（``|p|≤1+tol``、脉冲点 ``|p|∈1±tol``、
-                共线 ``|cos|≥1−tol``）
+            tol: Lawden 判据容差（``|p| <= 1+tol``、脉冲点 ``|p| in 1±tol``、
+                共线 ``|cos| >= 1-tol``）
             closure: 弧段重传播所用动力学；None 时取实例默认，须与产生
                 solution 时的封闭方式一致
 
@@ -379,8 +379,8 @@ class MultiImpulseTransfer:
         p0 = dvs[0] / dv_mags[0]
         pf = dvs[-1] / dv_mags[-1]
 
-        # 2. 逐弧传播（含 STM），链接全程 Φ(t, t0)；固定脉冲的变分映射为
-        #    单位阵，故 Φ 在脉冲点连续，可直接相乘
+        # 2. 逐弧传播（含 STM），链接全程 Phi(t, t0)；固定脉冲的变分映射为
+        #    单位阵，故 Phi 在脉冲点连续，可直接相乘
         all_times: list[float] = []
         all_states: list[np.ndarray] = []
         all_phi: list[np.ndarray] = []
@@ -400,7 +400,7 @@ class MultiImpulseTransfer:
         junction_idx.append(len(all_times) - 1)
         junction_all.extend(junction_idx)
 
-        # 3. 由 p(tf) = pf 解 ṗ(t0)：z(tf) = Φ^{-T} z(t0)，z = [−ṗ; p]
+        # 3. 由 p(tf) = pf 解 p_dot(t0)：z(tf) = Phi^{-T} z(t0)，z = [-p_dot; p]
         jac = np.linalg.inv(phi_chain).T
         j21, j22 = jac[3:6, :3], jac[3:6, 3:6]
         pdot0 = np.linalg.solve(j21, j22 @ p0 - pf)
@@ -570,7 +570,7 @@ class MultiImpulseTransfer:
         return legs
 
     def _total_dv(self, y: np.ndarray, closure: Closure) -> float:
-        """目标函数：总 ΔV = 出发脉冲 + 弧间脉冲 + 到达脉冲。"""
+        """目标函数：总 Delta V = 出发脉冲 + 弧间脉冲 + 到达脉冲。"""
         try:
             legs = self._close_velocities(y, closure)
         except RustExtensionUnavailableError:

@@ -98,7 +98,7 @@ class TestPeriodicOrbitTransfer:
     """周期轨道上两相位点间转移：解须收敛且脉冲为小量"""
 
     def test_dro_phase_points_converge(self, earth_moon_system, earth_moon_dynamics):
-        """3:1 DRO 上取两点，tof 取真实相位差，打靶收敛且 ΔV 接近零"""
+        """3:1 DRO 上取两点，tof 取真实相位差，打靶收敛且 Delta V 接近零"""
         x0 = np.array([1.1202109158830986, 0.0, 0.0, 0.0, -0.46178983697629084, 0.0])
         dt = 0.5  # 无量纲相位差
         result = earth_moon_dynamics.propagate(x0, (0.0, dt), t_eval=np.linspace(0, dt, 50))
@@ -117,7 +117,7 @@ class TestPeriodicOrbitTransfer:
         # 端点在同一轨道上：出发/到达脉冲为小量
         assert sol.arcs[0].delta_v < 1e-6  # km/s
         assert sol.arrival_delta_v < 1e-6
-        # 末端位置命中（1e-8 无量纲 ≈ 4e-3 km）
+        # 末端位置命中（1e-8 无量纲 approx 4e-3 km）
         pos_err = np.linalg.norm(sol.arcs[0].states[-1][:3] - s1[:3])
         assert pos_err < 1e-2  # km
 

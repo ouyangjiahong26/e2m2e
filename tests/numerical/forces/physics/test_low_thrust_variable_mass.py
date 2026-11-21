@@ -83,7 +83,7 @@ def test_variable_mass_thrust_semi_major_axis_rate(earth_icrf_system):
 
 @pytest.mark.spice
 def test_variable_mass_consumption_matches_analytic(earth_icrf_system):
-    """质量消耗对标解析值 Δm = −T·t_f/(Isp·g0)，误差 < 1e-6 kg。"""
+    """质量消耗对标解析值 Delta m = -T·t_f/(Isp·g0)，误差 < 1e-6 kg。"""
     system = earth_icrf_system
 
     thrust = 0.5  # N

@@ -1,12 +1,12 @@
 //! 地月会合系无量纲平面 CR3BP 的 HJB Hamiltonian。
 //!
-//! 标准无量纲化：长度单位为主星间距，时间单位使会合系角速度 ω = 1。
-//! 质量比 μ 为唯一动力学参数；主星（质量 1−μ）固定在 x = −μ，
-//! 次星（质量 μ）固定在 x = 1−μ。状态 (x, y, vx, vy)，无控动力学：
+//! 标准无量纲化：长度单位为主星间距，时间单位使会合系角速度 omega = 1。
+//! 质量比 mu 为唯一动力学参数；主星（质量 1-mu）固定在 x = -mu，
+//! 次星（质量 mu）固定在 x = 1-mu。状态 (x, y, vx, vy)，无控动力学：
 //!
 //! ```text
-//! v̇x = 2·vy + x − (1−μ)(x+μ)/r1³ − μ(x−1+μ)/r2³
-//! v̇y = −2·vx + y − (1−μ)·y/r1³ − μ·y/r2³
+//! vx_dot = 2·vy + x - (1-mu)(x+mu)/r1^3 - mu(x-1+mu)/r2^3
+//! vy_dot = -2·vx + y - (1-mu)·y/r1^3 - mu·y/r2^3
 //! ```
 //!
 //! r1、r2 为到两主星的距离。公式与 e2m2e-forces 的 `cr3bp_eom`
@@ -24,19 +24,22 @@ const MIN_DISTANCE: f64 = 1e-10;
 
 /// 平面 CR3BP 会合系 Hamiltonian。构造参数构造时固定，求值无内部状态。
 pub struct Cr3bpSynodic {
-    /// 质量比 μ = m₂/(m₁+m₂)，地月取 DE421 的 0.012150585350562453
+    /// 质量比 mu = m_2/(m_1+m_2)，地月取 DE421 的 0.012150585350562453
     /// （与 e2m2e 数据常量 constants.toml 的默认地月质量比同源）。
     pub mu: f64,
     /// 推力加速度上界 a（常值）。
     pub max_accel: f64,
-    /// 燃料权重 w：运行代价 L = w·δ。
+    /// 燃料权重 w：运行代价 L = w·delta。
     pub fuel_weight: f64,
 }
 
 impl Cr3bpSynodic {
-    /// 构造并校验参数。μ ∈ (0, 1)，max_accel > 0，fuel_weight ≥ 0。
+    /// 构造并校验参数。mu in (0, 1)，max_accel > 0，fuel_weight >= 0。
     pub fn new(mu: f64, max_accel: f64, fuel_weight: f64) -> Self {
-        assert!(mu.is_finite() && mu > 0.0 && mu < 1.0, "μ 必须在 (0, 1) 内");
+        assert!(
+            mu.is_finite() && mu > 0.0 && mu < 1.0,
+            "mu 必须在 (0, 1) 内"
+        );
         assert!(
             max_accel.is_finite() && max_accel > 0.0,
             "max_accel 必须为正的有限值"
@@ -82,8 +85,8 @@ impl Cr3bpSynodic {
 
     /// 第 `dim` 维的耗散包络（与 p 无关的保守上界）。
     ///
-    /// 位置维（0、1）：∂H/∂p_r = v，包络 |v|，精确。
-    /// 速度维（2、3）：∂H/∂p_v = g(x) + u\*，‖u\*‖ ≤ a，
+    /// 位置维（0、1）：partial H/partial p_r = v，包络 |v|，精确。
+    /// 速度维（2、3）：partial H/partial p_v = g(x) + u\*，||u\*|| <= a，
     /// 包络 |g_d(x)| + a；不要求 p 的取值盒覆盖全部推力方向，
     /// 是比真实逐盒极大值略保守的上界，耗散安全。
     pub fn partial_bound_at(&self, state: [f64; 4], dim: usize) -> f64 {
@@ -159,7 +162,7 @@ mod tests {
         Cr3bpSynodic::new(MU_EARTH_MOON, 0.5, 0.1)
     }
 
-    /// 三角平动点 L4/L5：(0.5−μ, ±√3/2) 处无控加速度为零。
+    /// 三角平动点 L4/L5：(0.5-mu, ±sqrt(3)/2) 处无控加速度为零。
     #[test]
     fn triangular_libration_points_are_equilibria() {
         let h = ham();
@@ -173,7 +176,7 @@ mod tests {
         }
     }
 
-    /// 共线平动点 L1/L2/L3：在 y = 0 轴上一分法求 ∂Ω/∂x = 0 的根
+    /// 共线平动点 L1/L2/L3：在 y = 0 轴上一分法求 partial Omega/partial x = 0 的根
     /// （括号区间取 DE421 地月质量比下文献位置的邻域），该点无控加速度为零。
     /// y = 0 时 ay 自动为零，只需验证 ax。
     #[test]
@@ -202,23 +205,23 @@ mod tests {
     }
 
     /// 控制项的开关结构：p_v = 0 时不推力（贡献 0），
-    /// a·‖p_v‖ > w 时满推力（贡献 w − a·‖p_v‖）。
+    /// a·||p_v|| > w 时满推力（贡献 w - a·||p_v||）。
     #[test]
     fn control_term_switching() {
         let h = ham();
         let state = [0.8, 0.1, 0.2, -0.3];
-        // p_v = 0：min(0, w) = 0（w ≥ 0）。
+        // p_v = 0：min(0, w) = 0（w >= 0）。
         let h_off = h.hamiltonian_at(state, [1.0, 1.0, 0.0, 0.0]);
         let f = h.vector_field(state);
         assert!((h_off - (f[0] + f[1])).abs() < 1e-15);
-        // 大 p_v：控制贡献 w − a·‖p_v‖ < 0。
+        // 大 p_v：控制贡献 w - a·||p_v|| < 0。
         let p = [0.0, 0.0, 3.0, 4.0];
         let h_on = h.hamiltonian_at(state, p);
         let expect = 3.0 * f[2] + 4.0 * f[3] + (h.fuel_weight - h.max_accel * 5.0);
         assert!((h_on - expect).abs() < 1e-12);
     }
 
-    /// partial_bound_at 是 |∂H/∂p_dim| 的上界：随机状态与协态采样下
+    /// partial_bound_at 是 |partial H/partial p_dim| 的上界：随机状态与协态采样下
     /// 中心差分不超过包络（避开开关面邻域，那里导数有折点）。
     #[test]
     fn partial_bound_covers_numerical_derivative() {
@@ -238,7 +241,7 @@ mod tests {
                     (h.hamiltonian_at(state, p_up) - h.hamiltonian_at(state, p_dn)) / (2.0 * eps);
                 assert!(
                     deriv.abs() <= h.partial_bound_at(state, dim) + 1e-6,
-                    "dim {dim}：|∂H/∂p| = {} 超过包络 {}",
+                    "dim {dim}：|partial H/partial p| = {} 超过包络 {}",
                     deriv.abs(),
                     h.partial_bound_at(state, dim)
                 );

@@ -18,7 +18,7 @@ generation takes ~1 s (halo L2 full family 1.5 s, DRO 0.7 s); nine families
 total <15 s. `Orbit` members never carry whole trajectories anyway (`states` is
 the (1,6) initial state); serializing all nine families by initial-state +
 period + scalar diagnostics costs only ~120 KB. Generation is fast, data small —
-but fast ≠ offline-available and version-consistent, and small makes packaging
+but fast != offline-available and version-consistent, and small makes packaging
 free.
 
 ## Decision
@@ -55,7 +55,7 @@ member count, termination reason — fully auditable rather than verbally claime
 HALO, NRHO, AXIAL, LISSAJOUS, DRO, DPO, SPO, HORSESHOE, LPO. Lyapunov has no
 standalone family interface (ADR 0029 unregistered) — explicitly excluded;
 NRHO/Axial calibrated seeds bind DE421 Earth-Moon, consistent with defaults of
-other families. Other μ values await ADR 0029's calibration extension — out of
+other families. Other mu values await ADR 0029's calibration extension — out of
 scope here.
 
 ### 5. Shape: standard catalog records; first-use import into user library

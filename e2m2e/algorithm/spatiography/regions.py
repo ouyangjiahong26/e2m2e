@@ -8,7 +8,7 @@
 属 system equilibria。
 
 多标签设计（论文校验结论）：分区边界存在 deliberate overlap——Table 1 自身
-中 5:4ζ（0.86）落在 circumlunar 包络 [L1, L2] 内、L2 与 4:5ζ 同值、a_TP 与
+中 5:4 zeta（0.86）落在 circumlunar 包络 [L1, L2] 内、L2 与 4:5 zeta 同值、a_TP 与
 地球 SOI 落在 translunar 带内部，circumlunar "cuts across the sequence"。
 因此分类器返回**有序标签列表**而非单值；``include_overlaps=False`` 时按
 优先序（terrestrial > 内带 > circumlunar > 外带 > translunar > heliocentric）
@@ -68,8 +68,8 @@ REGION_LEGEND: dict[int, str] = {
     int(RegionId.HELIOCENTRIC): "heliocentric",
 }
 
-#: Table 4 制图分区带（a/a☾，附录 B；区限为 Gallardo separatrix-edge 包络，
-#: 相邻区端部有意重叠）。secular_cislunar 上缘 0.35 与 Table 1 的 5:1ζ=0.34
+#: Table 4 制图分区带（a/a_moon，附录 B；区限为 Gallardo separatrix-edge 包络，
+#: 相邻区端部有意重叠）。secular_cislunar 上缘 0.35 与 Table 1 的 5:1 zeta=0.34
 #: 差 0.01 属两表口径差，分类器按所选 reference 各自忠实复现。
 _TABLE4_BANDS: tuple[tuple[float, float], ...] = (
     (0.13, 0.35),  # secular_cislunar → CISLUNAR_INNER_SECULAR
@@ -101,7 +101,7 @@ _PRIMARY_PRECEDENCE: tuple[RegionId, ...] = (
 
 @dataclass(frozen=True)
 class Table4Bands:
-    """Table 4 六制图分区的实际边界（a/a☾），由 Primer 常数解析派生。"""
+    """Table 4 六制图分区的实际边界（a/a_moon），由 Primer 常数解析派生。"""
 
     lower: tuple[float, ...]
     upper: tuple[float, ...]
@@ -131,12 +131,12 @@ def table4_bands(constants: PrimerConstants = PRIMER_DEFAULTS) -> Table4Bands:
 
 
 def primer_cr3bp_system(constants: PrimerConstants = PRIMER_DEFAULTS) -> CR3BPSystem:
-    """构造 Primer 口径的地月 CR3BP 系统（mu_bar、a☾ 自洽特征尺度）。
+    """构造 Primer 口径的地月 CR3BP 系统（mu_bar、a_moon 自洽特征尺度）。
 
     与 ``tests/conftest.py`` 的 ``earth_moon_system``（DE421 基准）口径不同：
-    此处 mu_bar = GM☾/(GM⊕+GM☾)、特征长度 a☾ = 383397.7725 km、特征周期
-    2π/n（n = sqrt((GM⊕+GM☾)/a☾³)）。Jacobi 常数约定为 Parker 式
-    C = 2U − v²（无常数项），与论文 §6.1 一致。
+    此处 mu_bar = GM_moon/(GM_earth+GM_moon)、特征长度 a_moon = 383397.7725 km、特征周期
+    2 pi/n（n = sqrt((GM_earth+GM_moon)/a_moon^3)）。Jacobi 常数约定为 Parker 式
+    C = 2U - v^2（无常数项），与论文 §6.1 一致。
     """
     mu_bar = constants.moon_mass_parameter
     period_s = 2.0 * math.pi / constants.cr3bp_mean_motion_rad_s
@@ -151,7 +151,7 @@ def jacobi_critical_values(
     """五个平动点处的临界 Jacobi 值 C1..C5（Case I–V 分级用）。
 
     平动点用现有精确求根（``compute_libration_points``，scipy fsolve）。
-    论文 §5 标称值 57868/64347 km 为级数近似口径（且质量参数取 GM☾/GM⊕），
+    论文 §5 标称值 57868/64347 km 为级数近似口径（且质量参数取 GM_moon/GM_earth），
     与精确求根差 1.2–2.3%；本库以精确值为准，论文值作文档注记（ADR 0041）。
     """
     sys = system if system is not None else primer_cr3bp_system(constants)
@@ -175,7 +175,7 @@ def jacobi_topology_case(
     """Hill 区域五拓扑分级（论文 §3.2 Case I–V）。
 
     Returns:
-        (case, open_necks)：case ∈ 1..5；open_necks 为已开启颈口列表
+        (case, open_necks)：case in 1..5；open_necks 为已开启颈口列表
         （元素取 ``"L1"``/``"L2"``，Case IV 起外加 ``"L3"`` 语义上的外域
         连通，论文按 C4=C5 处理，这里只报告 L1/L2 颈）。
     """
@@ -201,10 +201,10 @@ def classify_by_semi_major_axis(
     constants: PrimerConstants = PRIMER_DEFAULTS,
     system: CR3BPSystem | None = None,
 ) -> list[int]:
-    """按 osculating 半长轴（以 a☾ 归一）判定地心轨道所处分区。
+    """按 osculating 半长轴（以 a_moon 归一）判定地心轨道所处分区。
 
     Args:
-        a_over_a_moon: a/a☾（地心 osculating 半长轴，月球平均半长轴归一）。
+        a_over_a_moon: a/a_moon（地心 osculating 半长轴，月球平均半长轴归一）。
         reference: ``"table1"``（分区语义，论文 Table 1 口径）或
             ``"table4"``（附录 B 六制图带口径，含 deliberate-overlap）。
         include_overlaps: False 时只返回主标签（优先序见模块 docstring）。
@@ -307,15 +307,15 @@ def classify_state(
         state: 6 维状态 [x, y, z, vx, vy, vz]。
             ``frame="synodic_barycentric_km"``：地月会合旋转系、质心原点、
             物理单位 km / km/s（ADR 0040 同款措辞）。
-            ``frame="synodic_barycentric_nd"``：同系无量纲（长度 a☾、速度
-            a☾·n，n = sqrt((GM⊕+GM☾)/a☾³)）。
+            ``frame="synodic_barycentric_nd"``：同系无量纲（长度 a_moon、速度
+            a_moon·n，n = sqrt((GM_earth+GM_moon)/a_moon^3)）。
         reference / include_overlaps / constants: 同
             :func:`classify_by_semi_major_axis`。
         system: 复用 Primer CR3BP 系统（缺省自建）。
 
     Returns:
-        :class:`StateDiagnostics`：地心距/月心距、osculating a（绕 GM⊕ 二体
-        闭合式 a = 1/(2/r − v²/GM⊕)）、Jacobi 值与 Case、分区多标签。
+        :class:`StateDiagnostics`：地心距/月心距、osculating a（绕 GM_earth 二体
+        闭合式 a = 1/(2/r - v^2/GM_earth)）、Jacobi 值与 Case、分区多标签。
 
     Raises:
         ValueError: frame 不受支持或状态维数不对。
@@ -420,7 +420,7 @@ def classify_by_semi_major_axis_interval(
     constants: PrimerConstants = PRIMER_DEFAULTS,
     system: CR3BPSystem | None = None,
 ) -> tuple[tuple[int, ...], tuple[int, ...]]:
-    """按 osculating 半长轴区间（a/a☾ 口径）判定分区的 possible/certain 双标签。
+    """按 osculating 半长轴区间（a/a_moon 口径）判定分区的 possible/certain 双标签。
 
     点版判据（:func:`classify_by_semi_major_axis`）逐条区间化：possible 为
     区间与带相交，certain 为区间整体含于带；阈值与点版同式重算（L1/L2 由
@@ -552,9 +552,9 @@ def classify_state_interval(
         state: 标称 6 维状态 [x, y, z, vx, vy, vz]，frame 语义同
             :func:`classify_state`（synodic_barycentric_km / _nd）。
         half_widths: 对角盒各分量半宽 [hx, hy, hz, hvx, hvy, hvz]，与
-            state 同 frame 同单位，各分量 ≥ 0。
+            state 同 frame 同单位，各分量 >= 0。
         reference: 同 :func:`classify_by_semi_major_axis`。
-        truncation_order: DA 截断阶，≥ 1；每次调用重建进程级 DA 上下文
+        truncation_order: DA 截断阶， >= 1；每次调用重建进程级 DA 上下文
             （当前 Python 侧无跨调用持有 Da 对象的其他路径）。
         constants: Primer 常数集。
         system: 复用 Primer CR3BP 系统（缺省自建）。
@@ -580,9 +580,9 @@ def classify_state_interval(
     if widths.shape != (6,):
         raise ValueError(f"half_widths 须为 6 维各分量半宽，得到 shape={widths.shape}")
     if bool(np.any(widths < 0.0)):
-        raise ValueError("half_widths 各分量须 ≥ 0（对角盒半宽）")
+        raise ValueError("half_widths 各分量须 >= 0（对角盒半宽）")
     if truncation_order < 1:
-        raise ValueError(f"truncation_order 须 ≥ 1，得到 {truncation_order}")
+        raise ValueError(f"truncation_order 须 >= 1，得到 {truncation_order}")
 
     c = constants
     sys = system if system is not None else primer_cr3bp_system(constants)
@@ -647,7 +647,7 @@ def classify_state_interval(
     r2 = r2_sq.sqrt()
     v2 = vx * vx + vy * vy + vz * vz
     # Jacobi（Parker 约定，同 sys.get_jacobi_constant）与无量纲半长轴分母
-    # （a/a☾ = 1/(2/r1 − v²/γ)，γ = 1−μ）。
+    # （a/a_moon = 1/(2/r1 - v^2/gamma)，gamma = 1-mu）。
     cj_da = x * x + y * y + 2.0 * (1.0 - mu) / r1 + 2.0 * mu / r2 - v2
     denom = 2.0 / r1 - v2 / gamma
 

@@ -1,7 +1,7 @@
 """Earth-Moon EPPR 系内的时空动力学（``EPPRDynamics``）。
 
-状态与 CR3BP 同为无量纲：位置以瞬时地月距离 d(t) 为单位（地球在 (−μ,0,0)、月球
-在 (1−μ,0,0)），时间以 t_c 为单位。运动方程把两主星引力与旋转-脉动系全部惯性项
+状态与 CR3BP 同为无量纲：位置以瞬时地月距离 d(t) 为单位（地球在 (-mu,0,0)、月球
+在 (1-mu,0,0)），时间以 t_c 为单位。运动方程把两主星引力与旋转-脉动系全部惯性项
 一并写出（帧量由 ``EPPRFrameModel`` 从真实星历供给）：
 
 .. math::
@@ -14,9 +14,9 @@
 其中 :math:`\\rho = d/l^*`、:math:`v_s = -2 t_c \\dot d / d`、
 :math:`r_s = -t_c^2 \\ddot d / d`、:math:`W = t_c \\omega`、
 :math:`\\dot W = t_c^2 \\dot\\omega`、:math:`a_{bc} = -(t_c^2/d) R^\\top a_{bc}^{\\rm J2000}`，
-:math:`g` 为两主星在 ξ 单位下的牛顿引力。平面退化（W=(0,0,ω)）时逐项化为
+:math:`g` 为两主星在 xi 单位下的牛顿引力。平面退化（W=(0,0,omega)）时逐项化为
 ``crates/e2m2e-hjb-dynamics`` 的 ``EphemerisPlanar`` 平面漂移项；圆形星历
-（d≡lstar、ω≡1/t_c、脉冲项为零）时精确退化为 CR3BP。
+（d equiv lstar、omega equiv 1/t_c、脉冲项为零）时精确退化为 CR3BP。
 
 时变系统无 Jacobi 积分、无可解析变分矩阵：``compute_jacobi_constant`` 与
 ``with_stm=True`` 均抛 ``NotImplementedError``（``BCR4BPDynamics`` 先例）。
@@ -36,10 +36,10 @@ from .eppr_system import EPPRSystem
 
 
 class EPPRDynamics(Dynamics):
-    """EPPR 系内的时空运动方程（无量纲时间 τ）。
+    """EPPR 系内的时空运动方程（无量纲时间 tau）。
 
     Attributes:
-        system: ``EPPRSystem``，提供 μ、特征尺度与帧量模型。
+        system: ``EPPRSystem``，提供 mu、特征尺度与帧量模型。
     """
 
     system: EPPRSystem
@@ -61,10 +61,10 @@ class EPPRDynamics(Dynamics):
     def equations_of_motion(
         self, t: float, state: npt.NDArray[np.floating]
     ) -> npt.NDArray[np.floating]:
-        """六维状态向量的运动方程（显式含时间 τ）。
+        """六维状态向量的运动方程（显式含时间 tau）。
 
         Args:
-            t: 无量纲时间 τ（帧量随 τ 变化，不能忽略）。
+            t: 无量纲时间 tau（帧量随 tau 变化，不能忽略）。
             state: 状态向量 ``[x, y, z, vx, vy, vz]``（无量纲，EPPR 系）。
 
         Returns:

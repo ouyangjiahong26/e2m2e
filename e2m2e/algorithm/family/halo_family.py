@@ -278,7 +278,8 @@ def halo_dc_config_selector(
 
     返回闭包 ``(sv0_corr, x0_last, z0_last, retry=False) -> CorrectionConfig | None``：
     - ``matlab_halo_type1``：首试固定 x0（halo_fixed_x0）；首试失败重试固定 z0。
-    - ``matlab_halo_type2``：按 |Δx0| 与 |Δz0| 较大者切 halo_fixed_x0 / halo_fixed_z0；无重试。
+    - ``matlab_halo_type2``：按 |Delta x0| 与 |Delta z0| 较大者
+      切 halo_fixed_x0 / halo_fixed_z0；无重试。
     - 其余（含 ``adaptive``，未知 scheme 同此）：切 symmetric_3d_fixed_x0 /
       symmetric_xz_fixed_z0；无重试。
     """

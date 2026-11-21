@@ -365,7 +365,7 @@ def test_spatiography_dynamical_map_binary_roundtrip(facade):
     data = line["data"]
     assert data["ybar_field"] is None and data["fate_ids"] is None
     assert len(data["a_over_a_moon"]) == 3 and len(data["e_grid"]) == 2
-    # 帧 1 = Ȳ 场 (n_a, n_e)；终端短路格 NaN 保留。
+    # 帧 1 = Y_bar 场 (n_a, n_e)；终端短路格 NaN 保留。
     ybar, dtype, _ = decode_frame(frames[0])
     assert dtype == "f64" and ybar.shape == (3, 2)
     assert np.any(np.isfinite(ybar))

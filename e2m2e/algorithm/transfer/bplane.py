@@ -4,10 +4,10 @@
 中心天体的二体惯性状态（GCRS 约定、km / km/s），解析地给出
 
 - 双曲渐近线参数化 ``AsymptoteParams``：赤经 RHA、赤纬 DHA、C3 能量
-  （``C3 = v∞²``）；
-- B 平面参数化 ``BPlaneParams``：Vallado 定义——Ŝ 为入射渐近线速度方向，
-  T̂ = normalize(ẑ×Ŝ)，R̂ = Ŝ×T̂，B 矢量为从焦点指向入射渐近线与 B 平面交点
-  的向量（模为瞄准距离 b），B·R/B·T 为其沿 R̂/T̂ 的分量，θ 为 B 矢量角
+  （``C3 = vinf^2``）；
+- B 平面参数化 ``BPlaneParams``：Vallado 定义——S_hat 为入射渐近线速度方向，
+  T_hat = normalize(z_hat×S_hat)，R_hat = S_hat×T_hat，B 矢量为从焦点指向入射渐近线与 B 平面交点
+  的向量（模为瞄准距离 b），B·R/B·T 为其沿 R_hat/T_hat 的分量，theta 为 B 矢量角
   ``atan2(B·R, B·T)``；
 - 正向映射 ``bplane_from_state`` 与解析雅可比
   ``bplane_jacobian_from_state``（打靶残差约束接口，#642）；
@@ -15,8 +15,8 @@
 - 近心距闭式 ``perilune_radius_closed_form`` 与近心点时间
   ``hyperbolic_time_to_periapsis``。
 
-符号约定（入射双曲线分支）：航天器沿 −Ŝ 方向逼近，逐渐升高到近心点；
-``state_from_bplane`` 给出的状态真近点角 ν<0，``hyperbolic_time_to_periapsis``
+符号约定（入射双曲线分支）：航天器沿 -S_hat 方向逼近，逐渐升高到近心点；
+``state_from_bplane`` 给出的状态真近点角 nu<0，``hyperbolic_time_to_periapsis``
 返回正的“到近心点时间”。
 
 公式出处：Vallado《Fundamentals of Astrodynamics and Applications》双曲线
@@ -46,10 +46,10 @@ __all__ = [
     "vinf_vector_from_asymptote",
 ]
 
-#: 参考 z 轴（T̂ = normalize(ẑ×Ŝ) 的基准方向）。
+#: 参考 z 轴（T_hat = normalize(z_hat×S_hat) 的基准方向）。
 _Z_HAT = np.array([0.0, 0.0, 1.0])
 
-#: T̂ 构造的退化判据（|ẑ×Ŝ| 低于此视为 Ŝ∥ẑ）。
+#: T_hat 构造的退化判据（|z_hat×S_hat| 低于此视为 S_hat parallel z_hat）。
 _BASIS_DEGENERATE_EPS = 1e-12
 
 
@@ -60,7 +60,7 @@ class AsymptoteParams:
     Attributes:
         rha_deg: 渐近线赤经 RHA [0, 360)（deg）。
         dha_deg: 渐近线赤纬 DHA [-90, 90]（deg）。
-        c3_km2_s2: C3 能量 = v∞²（km²/s²）；双曲须 > 0。
+        c3_km2_s2: C3 能量 = vinf^2（km^2/s^2）；双曲须 > 0。
     """
 
     rha_deg: float
@@ -73,19 +73,19 @@ class BPlaneParams:
     """月心/地心 B-plane 参数化（Vallado 定义，GCRS 惯性系）。
 
     Attributes:
-        mu_km3_s2: 中心天体引力参数 (km³/s²)。
-        v_inf_km_s: 双曲剩余速度 v∞ (km/s)。
-        c3_km2_s2: C3 = v∞² (km²/s²)。
-        rha_deg: 渐近线 Ŝ 赤经 [0, 360)（deg）。
-        dha_deg: 渐近线 Ŝ 赤纬 [-90, 90]（deg）。
+        mu_km3_s2: 中心天体引力参数 (km^3/s^2)。
+        v_inf_km_s: 双曲剩余速度 vinf (km/s)。
+        c3_km2_s2: C3 = vinf^2 (km^2/s^2)。
+        rha_deg: 渐近线 S_hat 赤经 [0, 360)（deg）。
+        dha_deg: 渐近线 S_hat 赤纬 [-90, 90]（deg）。
         bdot_r_km: B·R (km)。
         bdot_t_km: B·T (km)。
         b_mag_km: 瞄准距离 |B| (km)。
         theta_deg: B 矢量角 atan2(B·R, B·T)（deg）。
         perilune_radius_km: 近心距 r_p (km)。
-        s_hat: 渐近线向 Ŝ (3,)（B-plane 基，响应/details 不携带）。
-        t_hat: B-plane 基 T̂ = normalize(ẑ×Ŝ) (3,)。
-        r_hat: B-plane 基 R̂ = Ŝ×T̂ (3,)。
+        s_hat: 渐近线向 S_hat (3,)（B-plane 基，响应/details 不携带）。
+        t_hat: B-plane 基 T_hat = normalize(z_hat×S_hat) (3,)。
+        r_hat: B-plane 基 R_hat = S_hat×T_hat (3,)。
     """
 
     mu_km3_s2: float
@@ -131,14 +131,14 @@ def _unit_from_rha_dha(rha_deg: float, dha_deg: float) -> NDArray[np.float64]:
 def _rha_dha_from_unit(u: NDArray[np.float64]) -> tuple[float, float]:
     """单位球面方向（GCRS）→ (RHA [0,360), DHA [-90,90])。"""
     rha = math.degrees(math.atan2(float(u[1]), float(u[0]))) % 360.0
-    if rha >= 360.0:  # 归一到 [0, 360)：−ε 经取模可能落在 360.0
+    if rha >= 360.0:  # 归一到 [0, 360)：-epsilon 经取模可能落在 360.0
         rha = 0.0
     dha = math.degrees(math.asin(float(np.clip(u[2], -1.0, 1.0))))
     return rha, dha
 
 
 def _bplane_basis(s_hat: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-    """由渐近线方向 Ŝ 构造 B-plane 基 (T̂, R̂)。"""
+    """由渐近线方向 S_hat 构造 B-plane 基 (T_hat, R_hat)。"""
     t_vec = np.cross(_Z_HAT, s_hat)
     tn = float(np.linalg.norm(t_vec))
     if tn < _BASIS_DEGENERATE_EPS:
@@ -154,7 +154,7 @@ def _bplane_basis(s_hat: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDAr
 
 
 def vinf_vector_from_asymptote(a: AsymptoteParams) -> NDArray[np.float64]:
-    """渐近线参数化 → 双曲剩余速度矢量 v⃗∞ = v∞·Ŝ (3,)，km/s。"""
+    """渐近线参数化 → 双曲剩余速度矢量 v_vec_inf = vinf ·S_hat (3,)，km/s。"""
     if a.c3_km2_s2 <= 0.0:
         raise ValueError(f"C3 须 > 0（双曲），得到 {a.c3_km2_s2}")
     return _unit_from_rha_dha(a.rha_deg, a.dha_deg) * math.sqrt(a.c3_km2_s2)
@@ -165,7 +165,7 @@ def asymptote_from_vinf_vector(v: ArrayLike) -> AsymptoteParams:
     arr = np.asarray(v, dtype=np.float64).reshape(3)
     n = float(np.linalg.norm(arr))
     if n == 0.0:
-        raise ValueError("v∞ 矢量模为零，无法参数化")
+        raise ValueError("vinf 矢量模为零，无法参数化")
     rha, dha = _rha_dha_from_unit(arr / n)
     return AsymptoteParams(rha_deg=rha, dha_deg=dha, c3_km2_s2=n * n)
 
@@ -176,13 +176,13 @@ def asymptote_from_vinf_vector(v: ArrayLike) -> AsymptoteParams:
 
 
 def perilune_radius_closed_form(v_inf_km_s: float, b_mag_km: float, mu: float) -> float:
-    """闭式近心距 r_p = (μ/v∞²)(√(1+(b·v∞²/μ)²) − 1)。
+    """闭式近心距 r_p = (mu/vinf^2)(sqrt(1+(b·vinf^2/mu)^2) - 1)。
 
-    等价于教科书形式 ``a(|e|−1)``（双曲 a<0），其中
-    ``e = √(1+(b·v∞²/μ)²)``。
+    等价于教科书形式 ``a(|e|-1)``（双曲 a<0），其中
+    ``e = sqrt(1+(b·vinf^2/mu)^2)``。
     """
     if v_inf_km_s <= 0.0:
-        raise ValueError(f"v∞ 须 > 0（双曲），得到 {v_inf_km_s}")
+        raise ValueError(f"vinf 须 > 0（双曲），得到 {v_inf_km_s}")
     e = math.sqrt(1.0 + (b_mag_km * v_inf_km_s**2 / mu) ** 2)
     return (mu / v_inf_km_s**2) * (e - 1.0)
 
@@ -197,13 +197,13 @@ def bplane_from_state(state: ArrayLike, mu: float) -> BPlaneParams:
 
     Args:
         state: 相对中心天体的惯性状态 (6,)，km / km/s。
-        mu: 中心天体引力参数 (km³/s²)。
+        mu: 中心天体引力参数 (km^3/s^2)。
 
     Returns:
         :class:`BPlaneParams`。
 
     Raises:
-        ValueError: 到达轨道非双曲（v∞² ≤ 0 或 e ≤ 1）或 Ŝ∥ẑ 退化。
+        ValueError: 到达轨道非双曲（vinf^2 <= 0 或 e <= 1）或 S_hat parallel z_hat 退化。
     """
     x = np.asarray(state, dtype=np.float64).reshape(6)
     if not np.all(np.isfinite(x)):
@@ -216,13 +216,13 @@ def bplane_from_state(state: ArrayLike, mu: float) -> BPlaneParams:
     v2 = float(v_vec @ v_vec)
     vinf2 = v2 - 2.0 * mu / r
     if vinf2 <= 0.0:
-        raise ValueError(f"到达轨道非双曲（v∞²={vinf2:.6e} ≤ 0）")
+        raise ValueError(f"到达轨道非双曲（vinf^2={vinf2:.6e} <= 0）")
     v_inf = math.sqrt(vinf2)
 
     e_vec = ((v2 - mu / r) * r_vec - float(r_vec @ v_vec) * v_vec) / mu
     e = float(np.linalg.norm(e_vec))
     if e <= 1.0:
-        raise ValueError(f"到达轨道偏心率 e={e:.6f} ≤ 1，非双曲")
+        raise ValueError(f"到达轨道偏心率 e={e:.6f} <= 1，非双曲")
     e_hat = e_vec / e
 
     h_vec = np.cross(r_vec, v_vec)
@@ -233,7 +233,7 @@ def bplane_from_state(state: ArrayLike, mu: float) -> BPlaneParams:
     q_hat = np.cross(h_hat, e_hat)
 
     s = math.sqrt(e * e - 1.0)
-    s_hat = e_hat / e + (s / e) * q_hat  # 入射渐近线方向 Ŝ
+    s_hat = e_hat / e + (s / e) * q_hat  # 入射渐近线方向 S_hat
     t_hat, r_hat = _bplane_basis(s_hat)
 
     b = mu * s / vinf2
@@ -264,20 +264,20 @@ def bplane_from_state(state: ArrayLike, mu: float) -> BPlaneParams:
 def bplane_jacobian_from_state(state: ArrayLike, mu: float) -> NDArray[np.float64]:
     """正向映射 ``(B·R, B·T, r_p)`` 对状态 ``(r, v)`` 的**解析**雅可比 (3, 6)。
 
-    ``#642`` 并入的打靶残差约束接口：返回 ``∂[B·R, B·T, r_p]/∂[r⃗, v⃗]``。
+    ``#642`` 并入的打靶残差约束接口：返回 ``partial [B·R, B·T, r_p]/partial [r_vec, v_vec]``。
     逐链对 :func:`bplane_from_state` 的公式求导（每步均为初等向量代数），
-    非有限差分。行顺序与残差 ``R = (B·R − B·R*, B·T − B·T*, r_p − r_p*)``
+    非有限差分。行顺序与残差 ``R = (B·R - B·R*, B·T - B·T*, r_p - r_p*)``
     一致。
 
     Args:
         state: 相对中心天体的惯性状态 (6,)，km / km/s。
-        mu: 中心天体引力参数 (km³/s²)。
+        mu: 中心天体引力参数 (km^3/s^2)。
 
     Returns:
         (3, 6) 雅可比矩阵。
 
     Raises:
-        ValueError: 到达轨道非双曲（v∞² ≤ 0）或 Ŝ∥ẑ 退化。
+        ValueError: 到达轨道非双曲（vinf^2 <= 0）或 S_hat parallel z_hat 退化。
     """
     x = np.asarray(state, dtype=np.float64).reshape(6)
     r_vec = x[:3].copy()
@@ -289,7 +289,7 @@ def bplane_jacobian_from_state(state: ArrayLike, mu: float) -> NDArray[np.float6
     v2 = float(v_vec @ v_vec)
     vinf2 = v2 - 2.0 * mu / r
     if vinf2 <= 0.0:
-        raise ValueError(f"到达轨道非双曲（v∞²={vinf2:.6e} ≤ 0），雅可比无定义")
+        raise ValueError(f"到达轨道非双曲（vinf^2={vinf2:.6e} <= 0），雅可比无定义")
 
     def row(pos: NDArray[np.float64], vel: NDArray[np.float64]) -> NDArray[np.float64]:
         out = np.zeros(6)
@@ -310,7 +310,7 @@ def bplane_jacobian_from_state(state: ArrayLike, mu: float) -> NDArray[np.float6
     e_vec = (a_energy * r_vec - bc * v_vec) / mu
     e = float(np.linalg.norm(e_vec))
     if e <= 1.0:
-        raise ValueError(f"到达轨道偏心率 e={e:.6f} ≤ 1，非双曲")
+        raise ValueError(f"到达轨道偏心率 e={e:.6f} <= 1，非双曲")
     e_hat = e_vec / e
     de_vec_dx = (
         np.outer(r_vec, d_a_dx) + a_energy * i36_r - np.outer(v_vec, d_bc_dx) - bc * i36_v
@@ -330,7 +330,7 @@ def bplane_jacobian_from_state(state: ArrayLike, mu: float) -> NDArray[np.float6
     q_hat = np.cross(h_hat, e_hat)
     d_q_hat_dx = -_skew(e_hat) @ d_hhat_dx + _skew(h_hat) @ d_e_hat_dx
 
-    # --- 入射渐近线方向 Ŝ ---
+    # --- 入射渐近线方向 S_hat ---
     s = math.sqrt(e * e - 1.0)
     d_s_dx = (e / s) * de_dx
     pcoef = s / e
@@ -345,7 +345,7 @@ def bplane_jacobian_from_state(state: ArrayLike, mu: float) -> NDArray[np.float6
         + pcoef * d_q_hat_dx
     )
 
-    # --- B-plane 基 T̂, R̂ ---
+    # --- B-plane 基 T_hat, R_hat ---
     t_vec = np.cross(_Z_HAT, s_hat)
     tn = float(np.linalg.norm(t_vec))
     if tn < _BASIS_DEGENERATE_EPS:
@@ -424,14 +424,14 @@ def state_from_bplane(
         a: 渐近线参数化。
         bdot_r_km: B·R (km)。
         bdot_t_km: B·T (km)。
-        mu: 中心天体引力参数 (km³/s²)。
+        mu: 中心天体引力参数 (km^3/s^2)。
         radius_km: 目标状态的球心距 (km)，须 > 近心距。
 
     Returns:
         (6,) 惯性状态，km / km/s。
 
     Raises:
-        ValueError: B 矢量模为零（退化）或 radius_km ≤ 近心距。
+        ValueError: B 矢量模为零（退化）或 radius_km <= 近心距。
     """
     s_hat, _t_hat, _r_hat, _b_hat, e, e_hat, q_hat, rp = _hyperbolic_elements_from_bplane(
         a, bdot_r_km, bdot_t_km, mu
@@ -441,7 +441,7 @@ def state_from_bplane(
     vinf2 = a.c3_km2_s2
     p = mu * (e * e - 1.0) / vinf2
     cos_nu = float(np.clip((p / radius_km - 1.0) / e, -1.0, 1.0))
-    sin_nu = -math.sqrt(max(0.0, 1.0 - cos_nu * cos_nu))  # 入射分支（ν < 0）
+    sin_nu = -math.sqrt(max(0.0, 1.0 - cos_nu * cos_nu))  # 入射分支（nu < 0）
     r_vec = radius_km * (cos_nu * e_hat + sin_nu * q_hat)
     v_vec = math.sqrt(mu / p) * (-sin_nu * e_hat + (e + cos_nu) * q_hat)
     return np.concatenate([r_vec, v_vec])
@@ -452,8 +452,8 @@ def perilune_state_from_bplane(
 ) -> NDArray[np.float64]:
     """B-plane 目标 → 闭式近心点惯性状态 (6,)，km / km/s。
 
-    近心点位置沿 ê、速度沿 q̂（运动方向），速度模
-    ``√(v∞² + 2μ/r_p)``。
+    近心点位置沿 e_hat、速度沿 q_hat（运动方向），速度模
+    ``sqrt(vinf^2 + 2 mu/r_p)``。
     """
     _s_hat, _t_hat, _r_hat, _b_hat, _e, e_hat, q_hat, rp = _hyperbolic_elements_from_bplane(
         a, bdot_r_km, bdot_t_km, mu
@@ -472,16 +472,16 @@ def perilune_state_from_bplane(
 def hyperbolic_time_to_periapsis(state: ArrayLike, mu: float) -> float:
     """双曲状态 → 到近心点的飞行时间 (s)（入射分支，返回正值）。
 
-    双曲开普勒方程：``tanh(H/2) = √((e−1)/(e+1))·tan(ν/2)``，
-    ``M = e·sinh(H) − H``，``n = √(μ/|a|³)``，``t = M/n``；入射分支 ν<0
-    ⇒ M<0 ⇒ 到近心点时间 ``−M/n > 0``。
+    双曲开普勒方程：``tanh(H/2) = sqrt((e-1)/(e+1))·tan(nu/2)``，
+    ``M = e·sinh(H) - H``，``n = sqrt(mu/|a|^3)``，``t = M/n``；入射分支 nu<0
+    ⇒ M<0 ⇒ 到近心点时间 ``-M/n > 0``。
 
     Args:
         state: 相对中心天体的惯性状态 (6,)，km / km/s（双曲）。
-        mu: 中心天体引力参数 (km³/s²)。
+        mu: 中心天体引力参数 (km^3/s^2)。
 
     Returns:
-        到近心点时间 (s)，≥ 0。
+        到近心点时间 (s)， >= 0。
     """
     x = np.asarray(state, dtype=np.float64).reshape(6)
     r_vec = x[:3]
@@ -490,7 +490,7 @@ def hyperbolic_time_to_periapsis(state: ArrayLike, mu: float) -> float:
     v2 = float(v_vec @ v_vec)
     vinf2 = v2 - 2.0 * mu / r
     if vinf2 <= 0.0:
-        raise ValueError(f"状态非双曲（v∞²={vinf2:.6e} ≤ 0）")
+        raise ValueError(f"状态非双曲（vinf^2={vinf2:.6e} <= 0）")
     e_vec = ((v2 - mu / r) * r_vec - float(r_vec @ v_vec) * v_vec) / mu
     e = float(np.linalg.norm(e_vec))
     e_hat = e_vec / e
@@ -504,7 +504,7 @@ def hyperbolic_time_to_periapsis(state: ArrayLike, mu: float) -> float:
     tanh_half = math.sqrt((e - 1.0) / (e + 1.0)) * math.tan(nu / 2.0)
     tanh_half = float(np.clip(tanh_half, -1.0 + 1e-15, 1.0 - 1e-15))
     hyp_anomaly = 2.0 * math.atanh(tanh_half)
-    a_hyp = -mu / vinf2  # a = −μ/v∞²（双曲，负）
+    a_hyp = -mu / vinf2  # a = -mu/vinf^2（双曲，负）
     n = math.sqrt(mu / abs(a_hyp) ** 3)
     mean_anomaly = e * math.sinh(hyp_anomaly) - hyp_anomaly
     return -mean_anomaly / n

@@ -2,7 +2,7 @@
 
 对应 qiao ``Subfunction/fft_operator`` 与 ``Subfunction/fft2num``：
 
-- :class:`FFTComponent` —— 一个频域分量 ``s·sin(ωt) + c·cos(ωt)``；
+- :class:`FFTComponent` —— 一个频域分量 ``s·sin(omega t) + c·cos(omega t)``；
 - :func:`naff_available` —— 通过 ``shutil.which`` 探测外部 ``naff_uv``
   Fortran 可执行文件；
 - :func:`detect_naff` —— 调用外部 NAFF；不可用时抛 :class:`RuntimeError`；
@@ -36,13 +36,13 @@ NAFF_TIMEOUT_S: float = 300.0
 
 @dataclass(frozen=True)
 class FFTComponent:
-    """单个频域分量 ``s·sin(ωt) + c·cos(ωt)``。
+    """单个频域分量 ``s·sin(omega t) + c·cos(omega t)``。
 
     Attributes:
-        freq: 角频率 ``ω``。
+        freq: 角频率 ``omega``。
         amp_s: 正弦振幅 ``s``。
         amp_c: 余弦振幅 ``c``。
-        amp: 总振幅 ``sqrt(s² + c²)``。
+        amp: 总振幅 ``sqrt(s^2 + c^2)``。
         match_freq: 在基频表上最近邻匹配频率（``frequency_match`` 写入）。
         coef: 与 ``match_freq`` 对应的整数系数向量。
         err: 频率匹配误差 ``|freq - match_freq|``。
@@ -101,7 +101,7 @@ def detect_naff(
         timeout: NAFF 调用超时（秒）。
 
     Returns:
-        按振幅降序排列的 :class:`FFTComponent` 列表；直流分量（``ω=0``）
+        按振幅降序排列的 :class:`FFTComponent` 列表；直流分量（``omega=0``）
         始终位于首位。
 
     Raises:
@@ -219,8 +219,8 @@ def fft_extract(
     个最大幅值 → 二次谱插值校正（提高频率估计精度）→ 构造
     :class:`FFTComponent`。
 
-    与真正的 NAFF 相比，FFT 路径的频率估计误差量级为 ``Δf / N``，在
-    典型采样配置（``T_total = 0.1·2^16 TU``、``N ≈ 6554``）下足以分辨受迫
+    与真正的 NAFF 相比，FFT 路径的频率估计误差量级为 ``Delta f / N``，在
+    典型采样配置（``T_total = 0.1·2^16 TU``、``N approx 6554``）下足以分辨受迫
     频率与中心流形频率。
 
     Args:
@@ -385,7 +385,7 @@ def frequency_match(
 def reconstruct_signal(
     t: npt.ArrayLike, components: list[FFTComponent]
 ) -> npt.NDArray[np.floating]:
-    """从 FFT 频域表示重构时域信号 ``X(t) = Σ s·sin(ωt) + c·cos(ωt)``。
+    """从 FFT 频域表示重构时域信号 ``X(t) = Sigma s·sin(omega t) + c·cos(omega t)``。
 
     对应 qiao ``FFT_X``。当所有 ``amp_s == 0`` （FFT 路径常见情况）时，
     该函数退化为余弦和；一般配合 :func:`least_squares_sin_cos_fit`
@@ -414,7 +414,7 @@ def reconstruct_derivative(
 ) -> npt.NDArray[np.floating]:
     """从 FFT 频域表示重构时域信号的一阶导数 ``dX/dt``。
 
-    对应 qiao ``FFT_dX``。``d(sin)/dt = ω·cos``，``d(cos)/dt = -ω·sin``。
+    对应 qiao ``FFT_dX``。``d(sin)/dt = omega·cos``，``d(cos)/dt = -omega·sin``。
     """
     if not components:
         return np.zeros_like(np.asarray(t, dtype=float), dtype=float)
@@ -436,7 +436,7 @@ def least_squares_sin_cos_fit(
     *,
     subtract_mean: bool = True,
 ) -> list[FFTComponent]:
-    """对给定频率集合用最小二乘拟合 ``s·sin(ωt) + c·cos(ωt)``。
+    """对给定频率集合用最小二乘拟合 ``s·sin(omega t) + c·cos(omega t)``。
 
     当频率由 :func:`fft_extract` 得到但 ``amp_s == 0`` 时，本函数可
     给出更精确的正弦/余弦振幅分配：每个频率解一个 ``2×2`` 正规方程。
@@ -478,7 +478,7 @@ def least_squares_sin_cos_fit(
         s_cos = np.cos(phase)
         s_sin = np.sin(phase)
         # Normal equations for s·sin + c·cos = y
-        # A = [[Σ sin², Σ sin·cos], [Σ sin·cos, Σ cos²]]
+        # A = [[Sigma sin^2, Sigma sin·cos], [Sigma sin·cos, Sigma cos^2]]
         a11 = float(np.dot(s_sin, s_sin))
         a12 = float(np.dot(s_sin, s_cos))
         a22 = float(np.dot(s_cos, s_cos))

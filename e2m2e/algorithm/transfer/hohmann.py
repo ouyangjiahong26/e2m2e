@@ -2,7 +2,7 @@
 
 算法来源：
 - 开普勒根数→笛卡尔：Curtis (2008) Algorithm 4.2
-- 霍曼转移 Δv：Curtis §6.1 / Vallado
+- 霍曼转移 Delta v：Curtis §6.1 / Vallado
 - 航迹角语义：Curtis Eq. 2.132
 """
 
@@ -32,7 +32,7 @@ class TliParams:
     语义参照 Curtis (2008) Algorithm 4.2 + Lu et al. (2021) Eqs. 1-10。
 
     Attributes:
-        parking_alt_km: 停泊轨道高度 (km)，圆轨道假设 (γ=0)
+        parking_alt_km: 停泊轨道高度 (km)，圆轨道假设 (gamma=0)
         inclination_deg: 停泊轨道倾角 (deg)
         flight_path_angle_deg: 航迹角 (deg)，霍曼转移出发条件为 0
         raan_deg: 升交点赤经 (deg)
@@ -49,7 +49,7 @@ class TliParams:
 
 
 def _rotation_matrix(i_deg: float, omega_deg: float, raan_deg: float) -> NDArray[np.float64]:
-    """Perifocal → ECI 旋转矩阵 R = R₃(-Ω)·R₁(-i)·R₃(-ω)。
+    """Perifocal → ECI 旋转矩阵 R = R_3(-Omega)·R_1(-i)·R_3(-omega)。
 
     Curtis (2008) Algorithm 4.2, Step 3-5.
     """
@@ -61,11 +61,13 @@ def _rotation_matrix(i_deg: float, omega_deg: float, raan_deg: float) -> NDArray
     cw, sw = math.cos(omega), math.sin(omega)
     co, so = math.cos(raan), math.sin(raan)
 
-    # R₃(-ω) · R₁(-i) · R₃(-Ω)  — 先绕 z 轴转 -ω，再绕 x 轴转 -i，再绕 z 轴转 -Ω
+    # R_3(-omega) · R_1(-i) · R_3(-Omega)  — 先绕 z 轴转 -omega，再绕 x 轴转 -i，再绕 z 轴转 -Omega
     # 等价于 R = [col1 | col2 | col3] 其中
-    # col1 = [cosΩcosω - sinΩsinωcosi,  sinΩcosω + cosΩsinωcosi,  sinωsini]
-    # col2 = [-cosΩsinω - sinΩcosωcosi, -sinΩsinω + cosΩcosωcosi, cosωsini]
-    # col3 = [sinΩsini,                  -cosΩsini,                 cosi    ]
+    # col1 = [cosOmega cosomega - sinOmega sinomega cosi,
+    #         sinOmega cosomega + cosOmega sinomega cosi,  sinomega sini]
+    # col2 = [-cosOmega sinomega - sinOmega cosomega cosi,
+    #         -sinOmega sinomega + cosOmega cosomega cosi, cosomega sini]
+    # col3 = [sinOmega sini,                  -cosOmega sini,                 cosi    ]
     r = np.array(
         [
             [
@@ -107,7 +109,7 @@ def keplerian_to_cartesian(
         omega_deg: 近地点幅角 (deg)
         raan_deg: 升交点赤经 (deg)
         nu_deg: 真近点角 (deg)
-        mu: 引力参数 (km³/s²)
+        mu: 引力参数 (km^3/s^2)
 
     Returns:
         (r_eci, v_eci) in (km, km/s)，shape 均为 (3,)
@@ -140,18 +142,18 @@ def construct_departure_state(
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """TLI 参数 → ECI 出发状态向量。
 
-    简化路径（γ=0，圆停泊轨道，霍曼转移标准出发条件）：
+    简化路径（gamma=0，圆停泊轨道，霍曼转移标准出发条件）：
     1. r_park = r_earth + parking_alt_km
-    2. v_park = √(mu_earth / r_park)
-    3. r_pf = [r_park, 0, 0]ᵀ;  v_pf = [0, v_park, 0]ᵀ
-    4. R = R₃(-Ω)·R₁(-i)·R₃(-ω)
+    2. v_park = sqrt(mu_earth / r_park)
+    3. r_pf = [r_park, 0, 0]^T;  v_pf = [0, v_park, 0]^T
+    4. R = R_3(-Omega)·R_1(-i)·R_3(-omega)
     5. r_eci = R·r_pf;  v_eci = R·v_pf
 
-    非零航迹角路径（γ≠0）：尚未实现，抛出 NotImplementedError。
+    非零航迹角路径（gamma != 0）：尚未实现，抛出 NotImplementedError。
 
     Args:
         params: TLI 出发参数
-        mu_earth: 地球引力参数 (km³/s²)
+        mu_earth: 地球引力参数 (km^3/s^2)
         r_earth: 地球赤道半径 (km)
 
     Returns:
@@ -160,7 +162,7 @@ def construct_departure_state(
     r_park = r_earth + params.parking_alt_km
 
     if abs(params.flight_path_angle_deg) < 1e-10:
-        # γ=0：圆轨道，简化路径
+        # gamma=0：圆轨道，简化路径
         v_park = math.sqrt(mu_earth / r_park)
         r_pf = np.array([r_park, 0.0, 0.0])
         v_pf = np.array([0.0, v_park, 0.0])
@@ -170,12 +172,12 @@ def construct_departure_state(
 
 
 def hohmann_delta_v(r1: float, r2: float, mu: float = MU_EARTH) -> tuple[float, float]:
-    """经典霍曼转移 Δv（Curtis §6.1 / Vallado）。
+    """经典霍曼转移 Delta v（Curtis §6.1 / Vallado）。
 
     Args:
         r1: 出发轨道半径 (km)
         r2: 到达轨道半径 (km)
-        mu: 引力参数 (km³/s²)
+        mu: 引力参数 (km^3/s^2)
 
     Returns:
         (dv1, dv2) in km/s
@@ -191,7 +193,7 @@ def hohmann_tof(r1: float, r2: float, mu: float = MU_EARTH) -> float:
     Args:
         r1: 出发轨道半径 (km)
         r2: 到达轨道半径 (km)
-        mu: 引力参数 (km³/s²)
+        mu: 引力参数 (km^3/s^2)
 
     Returns:
         飞行时间 (秒)
@@ -211,7 +213,7 @@ def scan_lambert_delta_v(
     """用 Lambert 批量扫描找最优 tof。
 
     对每个 tof 调用 solve_lambert_batch，计算总
-    ``Δv = |v0_lambert - v0_park| + |vf_lambert - v_target|``，
+    ``Delta v = |v0_lambert - v0_park| + |vf_lambert - v_target|``，
     返回 (最优 tof, 最优 v0_lambert, 最优 vf_lambert)。
 
     Args:
@@ -220,7 +222,7 @@ def scan_lambert_delta_v(
         r_target: 到达位置 (3,) km
         v_target: 目标轨道速度 (3,) km/s
         tof_grid: tof 网格 (M,) 秒
-        mu: 引力参数 (km³/s²)
+        mu: 引力参数 (km^3/s^2)
 
     Returns:
         (最优 tof, 最优 v0_lambert, 最优 vf_lambert)
@@ -267,7 +269,7 @@ def hohmann_transfer_states(
         r0: 出发位置 (3,) km（地心惯性系）。
         v0_dep: 出发速度 (3,) km/s（TLI 脉冲后）。
         tof_sec: 飞行时间（秒）。
-        mu: 中心天体引力参数 (km³/s²)。
+        mu: 中心天体引力参数 (km^3/s^2)。
         n_samples: 采样点数。
 
     Returns:
@@ -290,16 +292,16 @@ def eci_to_synodic_display(
 ) -> NDArray[np.float64]:
     """ECI 两体几何 → 会合系显示坐标（HMN 轨迹显示约定，ADR 0040）。
 
-    相位对齐：绕 z 轴旋转 −θ（θ 为参考方向经度）使参考方向（转移弧
+    相位对齐：绕 z 轴旋转 -theta（theta 为参考方向经度）使参考方向（转移弧
     到达点）落入 +x 半平面（z 分量保留，倾斜转移的展宽不抹平）；随后
-    位置平移 −[μ·DU, 0, 0]（地心 → 地月质心）。速度同旋转、不受平移
-    影响，不加 ω×r 牵连项——真星历一致的转换需要真实历元语义，HMN
+    位置平移 -[mu·DU, 0, 0]（地心 → 地月质心）。速度同旋转、不受平移
+    影响，不加 omega×r 牵连项——真星历一致的转换需要真实历元语义，HMN
     简化路径（几何搜索，epoch 仅记录）不支持，此处只是显示约定。
 
     Args:
         states_eci: (n, 6) 地心惯性系 km / km/s。
         r_ref_eci: (3,) 相位对齐参考方向（取转移弧末行位置）。
-        mu_em: 地月质量比 μ。
+        mu_em: 地月质量比 mu。
         du_km: 特征长度 (km)。
 
     Returns:

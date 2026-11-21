@@ -4,17 +4,17 @@
 //! 36 维 STM）与两个时间积分累加器：
 //!
 //! ```text
-//! Y(t)  = (2/t)·∫₀ᵗ (δ̇/δ)·s ds ,   dI₁/dt = t·(δ·δ̇)/|δ|²
-//! Ȳ(t)  = (1/t)·∫₀ᵗ Y(s) ds     ,   dI₂/dt = 2·I₁/t   (t > 0)
+//! Y(t)  = (2/t)·int_0^t (delta_dot/delta)·s ds ,   dI_1/dt = t·(delta·delta_dot)/|delta|^2
+//! Y_bar(t)  = (1/t)·int_0^t Y(s) ds     ,   dI_2/dt = 2·I_1/t   (t > 0)
 //! ```
 //!
-//! 增广状态 14 维：`[r(3), v(3), δr(3), δv(3), I₁, I₂]`。
-//! 切向量 δ̇ = A·δ 的 A 复用 `cr3bp_jacobian_6x6` /
+//! 增广状态 14 维：`[r(3), v(3), delta r(3), delta v(3), I_1, I_2]`。
+//! 切向量 delta_dot = A·delta 的 A 复用 `cr3bp_jacobian_6x6` /
 //! `bcr4bp_jacobian_6x6`（`propagate_cr3bp_stm` 同源雅可比）。
 //!
-//! 归一化：被积函数 (δ·δ̇)/|δ|² 对 δ 的整体缩放不变，故长弧积分中
-//! δ 越界（|δ| ∉ [1e-100, 1e100]）时在步边界重归一为单位向量，
-//! I₁/I₂ 无需补偿（式 142 的数值稳定化，REBOUND 同款做法）。
+//! 归一化：被积函数 (delta·delta_dot)/|delta|^2 对 delta 的整体缩放不变，故长弧积分中
+//! delta 越界（|delta| not in [1e-100, 1e100]）时在步边界重归一为单位向量，
+//! I_1/I_2 无需补偿（式 142 的数值稳定化，REBOUND 同款做法）。
 //!
 //! 步长误差控制只统计前 6 维（与 `propagate_cr3bp_stm` 的
 //! `error_dim = Some(6)` 同一口径），避免变分分量主导步长。
@@ -28,7 +28,7 @@ use e2m2e_forces::cr3bp::{cr3bp_eom, cr3bp_jacobian_6x6};
 /// 最小步长（相对于积分区间），与 `cr3bp.rs` 一致。
 const MIN_STEP: f64 = 1e-12;
 
-/// δ 模长的重归一化界（越界即在步边界缩回单位向量）。
+/// delta 模长的重归一化界（越界即在步边界缩回单位向量）。
 const DELTA_NORM_LO: f64 = 1e-100;
 const DELTA_NORM_HI: f64 = 1e100;
 
@@ -36,11 +36,11 @@ const DELTA_NORM_HI: f64 = 1e100;
 pub struct MegnoResult {
     /// 各 `t_eval` 时刻的状态 `[x, y, z, vx, vy, vz]`。
     pub states: Vec<[f64; 6]>,
-    /// 各 `t_eval` 时刻的切向量 `[δr(3), δv(3)]`（含重归一化史）。
+    /// 各 `t_eval` 时刻的切向量 `[delta r(3), delta v(3)]`（含重归一化史）。
     pub deltas: Vec<[f64; 6]>,
     /// 各 `t_eval` 时刻的 Y(t)（式 142 上式）。
     pub y: Vec<f64>,
-    /// 各 `t_eval` 时刻的 Ȳ(t)（式 142 下式；正则轨迹 → 2）。
+    /// 各 `t_eval` 时刻的 Y_bar(t)（式 142 下式；正则轨迹 → 2）。
     pub ybar: Vec<f64>,
     pub times: Vec<f64>,
     pub n_steps: usize,
@@ -56,9 +56,9 @@ fn cr3bp_megno_eom(mu: f64, t: f64, y: &[f64]) -> Vec<f64> {
 
     let mut out = vec![0.0_f64; 14];
     out[..6].copy_from_slice(&deriv);
-    // δ̇ = A·δ（只取 A 的速度行 3..6）
+    // delta_dot = A·delta（只取 A 的速度行 3..6）
     for i in 0..3 {
-        out[6 + i] = y[9 + i]; // δṙ = δv
+        out[6 + i] = y[9 + i]; // delta r_dot = delta v
         let mut s = 0.0;
         for k in 0..6 {
             s += a[3 + i][k] * y[6 + k];
@@ -66,7 +66,7 @@ fn cr3bp_megno_eom(mu: f64, t: f64, y: &[f64]) -> Vec<f64> {
         out[9 + i] = s;
     }
     let delta_sq: f64 = y[6..12].iter().map(|v| v * v).sum();
-    // δ·δ̇ 全相空间 6 维：δr·δv + δv·δv̇（δv̇ 已在 out[9..12]）。
+    // delta·delta_dot 全相空间 6 维：delta r·delta v + delta v·delta v_dot（delta v_dot 已在 out[9..12]）。
     let delta_dot: f64 = y[6..9]
         .iter()
         .zip(y[9..12].iter())
@@ -78,8 +78,8 @@ fn cr3bp_megno_eom(mu: f64, t: f64, y: &[f64]) -> Vec<f64> {
             .map(|(v, a)| v * a)
             .sum::<f64>();
     if delta_sq > 0.0 {
-        out[12] = t * delta_dot / delta_sq; // dI₁/dt
-        out[13] = if t > 0.0 { 2.0 * y[12] / t } else { 0.0 }; // dI₂/dt
+        out[12] = t * delta_dot / delta_sq; // dI_1/dt
+        out[13] = if t > 0.0 { 2.0 * y[12] / t } else { 0.0 }; // dI_2/dt
     }
     out
 }
@@ -127,7 +127,7 @@ fn bcr4bp_megno_eom(
         out[9 + i] = s;
     }
     let delta_sq: f64 = y[6..12].iter().map(|v| v * v).sum();
-    // δ·δ̇ 全相空间 6 维（同 cr3bp 版）。
+    // delta·delta_dot 全相空间 6 维（同 cr3bp 版）。
     let delta_dot: f64 = y[6..9]
         .iter()
         .zip(y[9..12].iter())
@@ -145,7 +145,7 @@ fn bcr4bp_megno_eom(
     out
 }
 
-/// 步边界 δ 重归一化（式 142 数值稳定化；被积函数缩放不变 ⇒ 累加器免补偿）。
+/// 步边界 delta 重归一化（式 142 数值稳定化；被积函数缩放不变 ⇒ 累加器免补偿）。
 fn renormalize_delta(y: &mut [f64]) {
     let norm: f64 = y[6..12].iter().map(|v| v * v).sum::<f64>().sqrt();
     if !(DELTA_NORM_LO..=DELTA_NORM_HI).contains(&norm) && norm > 0.0 && norm.is_finite() {
@@ -155,7 +155,7 @@ fn renormalize_delta(y: &mut [f64]) {
     }
 }
 
-/// 由 14 维增广状态在 t 处换算 (Y, Ȳ)。
+/// 由 14 维增广状态在 t 处换算 (Y, Y_bar)。
 fn megno_values(t: f64, y: &[f64]) -> (f64, f64) {
     if t > 0.0 {
         (2.0 * y[12] / t, y[13] / t)
@@ -438,8 +438,8 @@ mod tests {
 
     #[test]
     fn regular_near_keplerian_orbit_converges_to_two() {
-        // 主天体近旁小振幅圆轨道（r ≈ 0.02，v = sqrt(1/r)）：运动近似开普勒，
-        // Ȳ → 2（式 142 的正则基准）。
+        // 主天体近旁小振幅圆轨道（r approx 0.02，v = sqrt(1/r)）：运动近似开普勒，
+        // Y_bar → 2（式 142 的正则基准）。
         let state = [-(MU_EM) + 0.02, 0.0, 0.0, 0.0, (1.0f64 / 0.02).sqrt(), 0.0];
         let t_eval: Vec<f64> = (0..=200).map(|i| i as f64 * 1.0).collect();
         let result = propagate_cr3bp_megno(
@@ -468,8 +468,8 @@ mod tests {
 
     #[test]
     fn chaotic_gateway_state_grows_ybar() {
-        // L1 附近 gateway 带采样（mu 地月）：已知混沌初值，Ȳ 单调抬升 > 2.5。
-        // L1 ≈ x = 0.8369。
+        // L1 附近 gateway 带采样（mu 地月）：已知混沌初值，Y_bar 单调抬升 > 2.5。
+        // L1 approx x = 0.8369。
         let state = [0.8369, 0.0, 0.0, 0.0, 0.0, 0.35];
         let t_eval: Vec<f64> = (0..=400).map(|i| i as f64 * 0.5).collect();
         let result = propagate_cr3bp_megno(
@@ -492,7 +492,7 @@ mod tests {
 
     #[test]
     fn bcr4bp_megno_runs_and_conserves_cr3bp_part_far_from_sun() {
-        // 太阳质量置零时 BCR4BP ≡ CR3BP：Ȳ 与 CR3BP 版一致。
+        // 太阳质量置零时 BCR4BP equiv CR3BP：Y_bar 与 CR3BP 版一致。
         let state = [-(MU_EM) + 0.02, 0.0, 0.0, 0.0, (1.0f64 / 0.02).sqrt(), 0.0];
         let t_eval: Vec<f64> = (0..=100).map(|i| i as f64 * 1.0).collect();
         let r1 = propagate_cr3bp_megno(

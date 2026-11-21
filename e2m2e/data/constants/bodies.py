@@ -74,7 +74,7 @@ def _gm_sources(section: dict[str, object]) -> dict[str, ConstantSource]:
 class Body:
     """天体参数。
 
-    ``gm_by_datum`` 为各基准下的引力参数（km³/s²）；``mean_radius_km`` 为
+    ``gm_by_datum`` 为各基准下的引力参数（km^3/s^2）；``mean_radius_km`` 为
     几何/制图平均半径；``gravity_ref_radius_km`` 为重力场系数文件给出的
     参考半径；``naif_id`` 为 SPICE/NAIF 整数 ID；``rotation_rate_rad_s`` 为
     自转角速度（rad/s），按场景分别命名。

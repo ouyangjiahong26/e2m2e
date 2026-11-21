@@ -1,14 +1,14 @@
 """轨道转移搜索编排类。
 
 实现论文 Cui et al. (2025) 中搜索-优化两步法的搜索阶段：
-平面转移轨道设计，搜索变量: 出发点位置、α（切向速度比）。
+平面转移轨道设计，搜索变量: 出发点位置、alpha（切向速度比）。
 
 本文件只负责高层编排：参数管理、``search()`` / ``optimize()`` 入口、
 可行性过滤、对外公共 API。实际的
 
 - 几何核（碰撞 / 距离 / 相交 / 局部极小）    → :mod:`search_geometry`
 - tqdm 进度条封装                            → :mod:`search_progress`
-- 进程 / 线程后端 + per-α 积分内核 + worker → :mod:`search_parallel`
+- 进程 / 线程后端 + per-alpha 积分内核 + worker → :mod:`search_parallel`
 
 为保持向后兼容（测试 ``monkeypatch.setattr(TransferSearch, "_forward_integrate", ...)``、
 ``searcher._private_method(...)`` 等调用），``TransferSearch`` 仍以 thin-wrapper
@@ -51,7 +51,7 @@ class TransferSearch:
     """通用轨道转移搜索算法。
 
     1. 从出发点轨道等时间间隔采样
-    2. 对每个出发点，网格化搜索 α
+    2. 对每个出发点，网格化搜索 alpha
     3. 前向积分获取转移轨迹
     4. 筛选与目标轨道相交或距离局部最小的候选解
 
@@ -210,7 +210,7 @@ class TransferSearch:
             print(f"{'=' * 60}")
             print(f"出发点: {dep_orbit}")
             print(f"目标: {arr_orbit}")
-            print(f"α范围: [{self.alpha_min}, {self.alpha_max}], n={self.n_alpha}")
+            print(f"alpha范围: [{self.alpha_min}, {self.alpha_max}], n={self.n_alpha}")
             print(f"出发点数量: {self.n_departure}")
             print(f"{'=' * 60}\n")
 
@@ -247,7 +247,7 @@ class TransferSearch:
                     initial_guess = feasible[0]
                 else:
                     # BACKEND_FAILURE 代表工作单元出错，不是“不可行候选”，
-                    # 不能拿来当初始猜测继续优化。逐 α 积分失败属于预期
+                    # 不能拿来当初始猜测继续优化。逐 alpha 积分失败属于预期
                     # 搜索结果，仍可提供出发状态作为初猜。
                     usable = [
                         r

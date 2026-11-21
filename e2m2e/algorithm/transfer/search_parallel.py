@@ -1,6 +1,6 @@
-"""轨道搜索的并行/串行后端与 per-α 积分内核。
+"""轨道搜索的并行/串行后端与 per-alpha 积分内核。
 
-per-α 积分内核 :func:`search_single_departure` 通过 ``searcher`` 上的几何方法
+per-alpha 积分内核 :func:`search_single_departure` 通过 ``searcher`` 上的几何方法
 分发（``searcher._forward_integrate`` / ``_check_collision`` / ``_compute_distance_series`` 等），
 便于 ``monkeypatch.setattr(TransferSearch, "_x", ...)`` 注入合成行为。
 """
@@ -126,7 +126,7 @@ def search_single_departure(
     departure_index: int | None = None,
     progress_queue: Any | None = None,
 ) -> list[TransferCandidateResult]:
-    """对单出发点执行 α 网格搜索。"""
+    """对单出发点执行 alpha 网格搜索。"""
     a0 = searcher.alpha_min
     a1 = searcher.alpha_max
     na = searcher.n_alpha
@@ -155,7 +155,7 @@ def search_single_departure(
         try:
             if verbose:
                 pct = i_alpha / n_alpha * 100
-                print(f"    α 进度: {i_alpha}/{n_alpha} ({pct:.1f}%)", flush=True)
+                print(f"    alpha 进度: {i_alpha}/{n_alpha} ({pct:.1f}%)", flush=True)
             new_vel = searcher._compute_departure_velocity(departure_state, alpha)
             dv_departure = float(np.linalg.norm(new_vel - departure_state[3:6]))
             initial_state = np.concatenate([departure_state[:3], new_vel])
@@ -276,7 +276,7 @@ def search_single_departure(
             if pbar is not None:
                 pbar.update(1)
                 if departure_index is not None:
-                    pbar.set_postfix_str(f"dep={departure_index} α={alpha:.4f}")
+                    pbar.set_postfix_str(f"dep={departure_index} alpha={alpha:.4f}")
             if progress_queue is not None:
                 progress_queue.put(1)
     return results
@@ -440,7 +440,7 @@ def grid_search_rust_serial(
     Args:
         dep_states: ``(n_dep, 6)`` 或展平 ``n_dep*6`` 出发状态。
         dep_times: ``(n_dep,)`` 出发时刻。
-        alpha_grid: ``(n_alpha,)`` 切向速度比 α 网格。
+        alpha_grid: ``(n_alpha,)`` 切向速度比 alpha 网格。
         arrival_states: ``(n_arrival, 6)`` 或展平目标轨道状态。
         mu / max_transfer_time / integration_dt / intersection_threshold /
             min_distance_threshold / collision_earth_radius /
@@ -706,7 +706,7 @@ def grid_search_sequential(
     if verbose and total_steps > 0:
         pbar = open_search_progress_bar(total_steps, "网格搜索")
     if verbose and total_steps <= 0:
-        print(f"  总迭代步数: {total_steps}（出发点 × α），无进度条", flush=True)
+        print(f"  总迭代步数: {total_steps}（出发点 × alpha），无进度条", flush=True)
 
     try:
         for i, (dep_state, dep_time) in enumerate(
@@ -905,7 +905,7 @@ def _run_departure_with_worker_slot(
     aggregate_pbar: Any | None,
     aggregate_lock: threading.Lock | None,
 ) -> list[TransferCandidateResult]:
-    """取槽 → 跑单出发点 α 网格 → 还槽。"""
+    """取槽 → 跑单出发点 alpha 网格 → 还槽。"""
     slot = slot_queue.get()
     try:
         if worker_bars is not None:

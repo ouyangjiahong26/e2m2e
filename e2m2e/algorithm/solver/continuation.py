@@ -40,7 +40,7 @@ def compute_F_and_dF_symmetric_xz_plane(
     SV0 = [rx, ry, rz, vx, vy, vz] - 初始状态向量
 
     F = [vx; vz; ry] - 约束向量（半周期终点状态）
-    dF = ∂F/∂X - 约束雅可比矩阵 (3x4)
+    dF = partial F/partial X - 约束雅可比矩阵 (3x4)
 
     Args:
         X: 自由变量向量 [rx, rz, vy, tf2]
@@ -78,24 +78,24 @@ def compute_F_and_dF_symmetric_xz_plane(
 
     dF = np.zeros((3, 4))
     # 列0: 对rx的偏导 (STM第0列)
-    dF[0, 0] = final_stm[3, 0]  # ∂vx/∂rx
-    dF[1, 0] = final_stm[5, 0]  # ∂vz/∂rx
-    dF[2, 0] = final_stm[1, 0]  # ∂ry/∂rx
+    dF[0, 0] = final_stm[3, 0]  # partial vx/partial rx
+    dF[1, 0] = final_stm[5, 0]  # partial vz/partial rx
+    dF[2, 0] = final_stm[1, 0]  # partial ry/partial rx
 
     # 列1: 对rz的偏导 (STM第2列)
-    dF[0, 1] = final_stm[3, 2]  # ∂vx/∂rz
-    dF[1, 1] = final_stm[5, 2]  # ∂vz/∂rz
-    dF[2, 1] = final_stm[1, 2]  # ∂ry/∂rz
+    dF[0, 1] = final_stm[3, 2]  # partial vx/partial rz
+    dF[1, 1] = final_stm[5, 2]  # partial vz/partial rz
+    dF[2, 1] = final_stm[1, 2]  # partial ry/partial rz
 
     # 列2: 对vy的偏导 (STM第4列)
-    dF[0, 2] = final_stm[3, 4]  # ∂vx/∂vy
-    dF[1, 2] = final_stm[5, 4]  # ∂vz/∂vy
-    dF[2, 2] = final_stm[1, 4]  # ∂ry/∂vy
+    dF[0, 2] = final_stm[3, 4]  # partial vx/partial vy
+    dF[1, 2] = final_stm[5, 4]  # partial vz/partial vy
+    dF[2, 2] = final_stm[1, 4]  # partial ry/partial vy
 
     # 列3: 对tf2的偏导 (状态导数)
-    dF[0, 3] = dSV[3]  # ∂vx/∂t
-    dF[1, 3] = dSV[5]  # ∂vz/∂t
-    dF[2, 3] = dSV[1]  # ∂ry/∂t
+    dF[0, 3] = dSV[3]  # partial vx/partial t
+    dF[1, 3] = dSV[5]  # partial vz/partial t
+    dF[2, 3] = dSV[1]  # partial ry/partial t
 
     return F, dF
 
@@ -528,7 +528,7 @@ class Continuation:
         """伪弧长延拓（对应 MATLAB ``continuation_PAL_CR3BP``，plane=13 / XZ 对称）
 
         自由变量 ``X = [rx, rz, vy, T/2]``，``Xdot = null(dF)``，PAL 约束
-        ``G = [F; (Xnew-X)·Xdot - ΔS]``，其中 ``ΔS`` 是带符号步长
+        ``G = [F; (Xnew-X)·Xdot - Delta S]``，其中 ``Delta S`` 是带符号步长
         ``dir_sign * step_size``（方向契约见 ``directional_increment`` 参数）；
         内层用 ``Xnew`` 计算 ``F`` （与 MATLAB 中仅用固定 ``X`` 相比更一致）。
         每步后用微分修正闭合。
@@ -536,7 +536,7 @@ class Continuation:
         Args:
             seed_orbit: 种子轨道（Orbit 对象）。
             n_orbits: 本支要生成的新轨道条数（与 MATLAB 中 N 一致）。
-            step_size: 伪弧长步长 ΔS 的模长（正数；direction 决定符号）。
+            step_size: 伪弧长步长 Delta S 的模长（正数；direction 决定符号）。
             direction: 延拓方向，取 positive 或 negative；双侧延拓请调用两次，
                 或改用 halo_pseudo_arclength_continuation(direction='both')。
             dc_config_selector: PAL 每步微分修正配置选择器，闭包契约
@@ -546,11 +546,11 @@ class Continuation:
                 见 ``family.halo_family.halo_dc_config_selector``。
             target_vector: 与 MATLAB TargetVector 对应的 0 基下标
                 （0=rx, 1=rz, 2=vy, 3=T/2）。
-            target_direction: 目标变量 tv 的期望符号方向（+1/−1），仅在
+            target_direction: 目标变量 tv 的期望符号方向（+1/-1），仅在
                 ``directional_increment`` 为真时用于定首步方向。
             directional_increment: 为真时在延拓起点按种子切向量与
                 ``(target_vector, target_direction)`` 定一次符号 ``dir_sign``，
-                该符号同时缩放欧拉预测步与 PAL 弧长约束 ΔS（两者必须一致，
+                该符号同时缩放欧拉预测步与 PAL 弧长约束 Delta S（两者必须一致，
                 见函数内方向契约注释）；此后不再重判。为假时恒为 +1。
             backend: 数值内核后端。``"rust"``（默认）走 Rust PAL 内核
                 （``pal_newton_step_py`` / ``pal_f_df_tangent_py``）；
@@ -620,7 +620,7 @@ class Continuation:
         # dir_sign 同时缩放欧拉预测步与 PAL 弧长约束。两处必须一致：只缩放
         # 预测时，牛顿迭代被弧长约束拉向族的另一侧，解落在 z 镜像支再被
         # 镜像回正，叠加方向反馈的误翻转形成双能级 2-周期振荡（L1 北族
-        # 600 步停滞在 z0≈1400/3100 km）。折叠点不靠方向翻转穿越：切向量
+        # 600 步停滞在 z0 approx 1400/3100 km）。折叠点不靠方向翻转穿越：切向量
         # 逐步同向化保持定向连续，恒定符号步长沿弧长单调推进，PAL 天然
         # 越过折叠（目标变量 tv 过折后自然反向，不再强制方向）。
         def _initial_dir_sign() -> float:
@@ -707,11 +707,11 @@ class Continuation:
 
             # [FIX] PAL 牛顿迭代解本身已满足 PAL 约束 + F=0 物理约束,正常
             # 情况下它就在 Halo 流形上。仅检查绝对物理范围:
-            #  - x ∈ (0.75, 1.05) : L1 halo 平面 Lyapunov 分岔附近的 x 范围
-            #  - |z| ∈ (1e-3, 0.55) : z 振幅的非平凡物理范围
-            #  - T/2 ∈ (0.35, π/2) : 周期下界 0.7(短周期近似),上界
-            #    π ≈ 3.14 即 T/2 < π/2 ≈ 1.57(物理上 2:1 共振周期,实际
-            #    L1 halo T/2 ≤ 1.38)
+            #  - x in (0.75, 1.05) : L1 halo 平面 Lyapunov 分岔附近的 x 范围
+            #  - |z| in (1e-3, 0.55) : z 振幅的非平凡物理范围
+            #  - T/2 in (0.35, pi/2) : 周期下界 0.7(短周期近似),上界
+            #    pi approx 3.14 即 T/2 < pi/2 approx 1.57(物理上 2:1 共振周期,实际
+            #    L1 halo T/2 <= 1.38)
             # 过紧的 T/2 上界（如 1.35）会把折叠点附近的合法轨道误判触发
             # 回退，表现为“延拓到某范围不再继续”。
             # **不要**再检查与欧拉预测的距离:PAL Newton 解是物理正解,
@@ -733,7 +733,7 @@ class Continuation:
                 # 欧拉预测的方向，也是下一轮伪弧长约束的切向参考，每轮都会重算。
 
             SV0_corr = SV0i.copy()
-            # CR3BP 有 z→−z 镜像对称：目标半球（td·z>0）延拓中 PAL 牛顿
+            # CR3BP 有 z→-z 镜像对称：目标半球（td·z>0）延拓中 PAL 牛顿
             # 可能收敛到镜像解，按对称性把 z 镜像回目标半球，保持支连续
             # （镜像解与原解同为精确解，周期不变）。
             if directional_increment and td * X[1] < 0.0:
@@ -786,7 +786,7 @@ class Continuation:
                             new_step = current_step_size * 0.5
                             if verbose:
                                 logger.warning(
-                                    "  轨道 %d: 连续 %d 步无实质进展 (Δ=%.2e),"
+                                    "  轨道 %d: 连续 %d 步无实质进展 (Delta=%.2e),"
                                     " 步长从 %.5f 缩至 %.5f",
                                     n + 1,
                                     stagnation_count,

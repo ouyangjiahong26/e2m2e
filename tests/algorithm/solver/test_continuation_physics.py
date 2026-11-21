@@ -54,5 +54,5 @@ class TestComputeFdDF:
         SV0 = np.array([0.8, 0.0, 0.01, 0.0, 0.5, 0.0])
         F, dF = compute_F_and_dF_symmetric_xz_plane(X, SV0, earth_moon_dynamics)
         # dF 列应与 STM 行对应
-        # 列0: ∂(vx,vz,ry)/∂rx → STM[3,0], STM[5,0], STM[1,0]
+        # 列0: partial (vx,vz,ry)/partial rx → STM[3,0], STM[5,0], STM[1,0]
         assert dF.shape == (3, 4)

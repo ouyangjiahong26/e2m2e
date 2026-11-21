@@ -2,16 +2,16 @@
 
 迁移自 qiao ``Subfunction/coord_trans/rho2qpEM.py`` /
 ``qpEM2rho.py``。本模块对应变换链的第一段：rho（无量纲平动点相对
-坐标 ``[ρ, ρ̇]``）与星历模型 Hamilton 坐标 ``(q, p)`` 之间的**纯动量
+坐标 ``[rho, rho_dot]``）与星历模型 Hamilton 坐标 ``(q, p)`` 之间的**纯动量
 耦合**层。
 
 数学关系（qiao ``CONTEXT.md`` §二）：
 
-    q   = ρ
-    p   = ρ̇ − Cdot_dimᵀ · C · ρ
+    q   = rho
+    p   = rho_dot - Cdot_dim^T · C · rho
 
 其中 ``C`` 是 EMR 旋转矩阵（月球瞬时姿态），``Cdot_dim = Cdot · TU``
-是其无量纲时间导数。该耦合把会合系下的速度 ``ρ̇`` 投影到非惯性
+是其无量纲时间导数。该耦合把会合系下的速度 ``rho_dot`` 投影到非惯性
 Hamilton 系的共轭动量 ``p``，**不做物理量换算**——``q``、``p`` 仍在
 无量纲 rho 单位下。
 
@@ -27,7 +27,7 @@ Hamilton 系的共轭动量 ``p``，**不做物理量换算**——``q``、``p``
 
 纯 CR3BP（``context.force_cr3bp=True``）：``C`` 取会合系单位旋转
 ``[[0,1,0],[-1,0,0],[0,0,0]]``、``Cdot = 0`` （无量纲时间下为常数）。
-此时动量耦合项消失，``p = ρ̇``，往返误差在机器精度内。纯 CR3BP 必须
+此时动量耦合项消失，``p = rho_dot``，往返误差在机器精度内。纯 CR3BP 必须
 显式选择。未设置该标志时星历查询失败原样上抛（ADR 0020 决策 4）。
 """
 
@@ -57,15 +57,15 @@ def _resolve_C_Cdot(
     """在时刻 ``t`` （归一化 TU）求值 EMR 旋转矩阵 ``C`` 与 ``Cdot_dim``。
 
     返回 ``C`` 与无量纲化时间导数 ``Cdot_dim = Cdot · TU``——这是
-    动量耦合公式 ``p = ρ̇ − Cdot_dimᵀ · C · ρ`` 直接需要的形式。
+    动量耦合公式 ``p = rho_dot - Cdot_dim^T · C · rho`` 直接需要的形式。
 
     - ``context.force_cr3bp=True``：**显式纯 CR3BP**——``C`` 取会合系常值
       旋转、``Cdot_dim = 0``，不探 SPICE。这是 CR3BP 中心流形约化的正路
-      （动量耦合项消失、``p = ρ̇``），不是降级。
+      （动量耦合项消失、``p = rho_dot``），不是降级。
     - 默认：通过 :mod:`._ephemeris` 取月球瞬时姿态（SPICE）。星历查询失败
       原样上抛，不退化到纯 CR3BP（ADR 0020 决策 4）。
 
-    与 :mod:`._ephemeris.eval_params` 一致：``Cpq = Cdot_dimᵀ · C``。
+    与 :mod:`._ephemeris.eval_params` 一致：``Cpq = Cdot_dim^T · C``。
     """
     if context.force_cr3bp:
         return _CR3BP_C.copy(), np.zeros((3, 3), dtype=float)
@@ -102,11 +102,11 @@ def rho_to_em(
 ) -> npt.NDArray[np.floating]:
     """rho 状态 → EM 坐标 ``(q, p)`` （无量纲）。
 
-    对应 qiao ``rho2param`` 第一段：``q = ρ``，
-    ``p = ρ̇ − Cdot_dimᵀ · C · ρ``。
+    对应 qiao ``rho2param`` 第一段：``q = rho``，
+    ``p = rho_dot - Cdot_dim^T · C · rho``。
 
     Args:
-        X_rho: ``(6,)`` rho 状态 ``[ρ_x, ρ_y, ρ_z, ρ̇_x, ρ̇_y, ρ̇_z]``，
+        X_rho: ``(6,)`` rho 状态 ``[rho_x, rho_y, rho_z, rho_dot_x, rho_dot_y, rho_dot_z]``，
             无量纲。
         t: 归一化时间 TU。
         context: 归一化上下文。
@@ -132,8 +132,8 @@ def em_to_rho(
 ) -> npt.NDArray[np.floating]:
     """EM 坐标 ``(q, p)`` → rho 状态（无量纲）。
 
-    对应 qiao ``param2rho`` 末段（逆动量耦合）：``ρ = q``，
-    ``ρ̇ = p + Cdot_dimᵀ · C · q``。是 :func:`rho_to_em` 的精确逆。
+    对应 qiao ``param2rho`` 末段（逆动量耦合）：``rho = q``，
+    ``rho_dot = p + Cdot_dim^T · C · q``。是 :func:`rho_to_em` 的精确逆。
 
     Args:
         X_em: ``(6,)`` EM 状态 ``[q, p]``，无量纲。
@@ -141,7 +141,7 @@ def em_to_rho(
         context: 归一化上下文。
 
     Returns:
-        ``(6,)`` rho 状态 ``[ρ, ρ̇]``，无量纲。
+        ``(6,)`` rho 状态 ``[rho, rho_dot]``，无量纲。
     """
     X = np.asarray(X_em, dtype=float).ravel()
     if X.shape != (6,):

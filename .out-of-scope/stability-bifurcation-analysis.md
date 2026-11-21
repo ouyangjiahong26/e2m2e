@@ -12,7 +12,7 @@ e2m2e 不提供稳定性与分岔分析的接口层能力：CLI、MCP、GUI side
 
 ## 复核结论（2026-11-02，#846）
 
-#687 以零生产消费者为由整体删除该能力，前提是算法层也没有消费者。这个前提在 `floquet_modes`、标定脚本与族生成链路落地后不再成立：`algorithm/proximity/floquet_modes.py` 需要谱分类与报错，`scripts/calibrate_dro3d_vertical_critical.py` 需要沿族扫描与精化，`algorithm/family/resonant_branch.py` 与 `algorithm/family/orbits/period_doubling.py` 各自实现了乘子配对与 ν 计算。
+#687 以零生产消费者为由整体删除该能力，前提是算法层也没有消费者。这个前提在 `floquet_modes`、标定脚本与族生成链路落地后不再成立：`algorithm/proximity/floquet_modes.py` 需要谱分类与报错，`scripts/calibrate_dro3d_vertical_critical.py` 需要沿族扫描与精化，`algorithm/family/resonant_branch.py` 与 `algorithm/family/orbits/period_doubling.py` 各自实现了乘子配对与 nu 计算。
 
 维护者裁定恢复算法层内部能力，按现有口径重新实现，不恢复 #687 删除的历史代码。接口层结论维持不开放：工具面、响应字段与 `valid_ranges` 都不新增。实现与验收记录见 #846，决策修订见 ADR 0043 的 2026-11-02 修订。
 
@@ -23,7 +23,7 @@ e2m2e 不提供稳定性与分岔分析的接口层能力：CLI、MCP、GUI side
 - 触发条件是出现具体接口层消费场景，例如 GUI 需报稳定性标签、站保需按稳定性筛参考轨道、外部调用方要求“这条族在哪个族参数上分岔”，并且该调用会被重复使用。
 - 复议时按 ADR 0043 决策 6 的准入判据重新评估，先写任务描述再定归属。判定反转的标志是有接口消费者，不是能力缺口本身。
 - 接口层开放时按当时的接口规则决定字段与粒度。稳定性类型与临界事件类别跨边界前，先按 ADR 0044 登记术语并补双向锁定测试。
-- 算法层能力的当前实现与验收口径见 ADR 0043 的 2026-11-02 修订。平面 CR3BP 的 ν 由辛块迹的精确等式给出，不得以特征值排序或“最接近 1 的乘子”替代，通用路径按特征值倒数配对，平凡对由特征向量对流动方向、族切向的投影判别。
+- 算法层能力的当前实现与验收口径见 ADR 0043 的 2026-11-02 修订。平面 CR3BP 的 nu 由辛块迹的精确等式给出，不得以特征值排序或“最接近 1 的乘子”替代，通用路径按特征值倒数配对，平凡对由特征向量对流动方向、族切向的投影判别。
 - 不得以此记录为由拒绝站保的拟周期参考轨道语义（`.out-of-scope/invariant-torus-qpit.md`）或 NominalOrbit 契约变更（`.out-of-scope/nominal-orbit-floquet-precompute.md`），三者边界独立。
 
 ## 过往请求

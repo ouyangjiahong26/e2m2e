@@ -27,7 +27,7 @@ _DRO_SEED_PERIOD = 3.472535773770595
 _HALO_SEED_Z0 = 0.001
 
 #: 固定 z0 延拓的安全上界（按平动点，无量纲 |z0|）：Halo 族折叠点实测在
-#: L1 |z0|≈0.085、L2 |z0|≈0.20（PAL 越折测试），固定 z0 的修正接近折叠点
+#: L1 |z0| approx 0.085、L2 |z0| approx 0.20（PAL 越折测试），固定 z0 的修正接近折叠点
 #: 即失效；本表取折叠点前的保守截断值（不是折叠点本身），超过此值 L2 改用
 #: 固定 x0 行走、L1 报错（族越过折叠点后转入近月 NRHO 段，经 NRHO 路径
 #: 继续）
@@ -51,20 +51,20 @@ _DPO_SEED_PERIOD = 0.24919405111373913
 
 #: SPO（Short-Period Orbit）族标准种子
 #: 来源：Capdevila & Howell (2018), JGCD, Table 1
-#: L4/L5 三角平动点短周期族成员，xy 平面内周期轨道（z₀=ż₀=0）。
+#: L4/L5 三角平动点短周期族成员，xy 平面内周期轨道（z_0=z_dot_0=0）。
 #: 坐标为质心会合系无量纲值。L5 种子由 CR3BP 对称性得到
-#: （y₀→-y₀, ẋ₀→-ẋ₀）。
+#: （y_0→-y_0, x_dot_0→-x_dot_0）。
 _SPO_L4_SEED_X0 = -0.2255
 _SPO_L4_SEED_Y0 = 0.8660
 _SPO_L4_SEED_VX0 = -0.2384
 _SPO_L4_SEED_VY0 = 0.2494
-#: 周期 28.3488 天，无量纲：T_days / (CHAR_PERIOD_SEC / 86400) * 2π
-#: CHAR_PERIOD_SEC = 2π * char_time_s，T* ≈ 4.3423 天/TU
+#: 周期 28.3488 天，无量纲：T_days / (CHAR_PERIOD_SEC / 86400) * 2 pi
+#: CHAR_PERIOD_SEC = 2 pi * char_time_s，T* approx 4.3423 天/TU
 _SPO_SEED_PERIOD = 6.529
 
 #: LPO（Long-Period Orbit）族标准种子
 #: 来源：Gómez et al. (2001) Vol. II, Orbit F
-#: 中间方程 Orbit F：大振幅 LPO，周期 3T_S ≈ 88 天
+#: 中间方程 Orbit F：大振幅 LPO，周期 3T_S approx 88 天
 #: 坐标以 L5 为中心的相对坐标（无量纲）
 _LPO_SEED_F_DX = 0.4100071795043306
 _LPO_SEED_F_DY = -0.1028862236602286

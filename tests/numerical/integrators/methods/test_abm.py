@@ -53,7 +53,7 @@ def test_initialize_abm_history_fills_four_samples():
     assert len(history) == 4
     assert all(len(sample) == 2 for sample in history)
     assert abs(t - 3 * h) < 1e-12
-    # 谐振运动 3 步后 y ≈ [cos(3h), -sin(3h)]。
+    # 谐振运动 3 步后 y approx [cos(3h), -sin(3h)]。
     assert abs(y[0] - np.cos(3 * h)) < 1e-6
 
 

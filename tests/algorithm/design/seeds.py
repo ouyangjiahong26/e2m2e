@@ -38,7 +38,7 @@ TRIANGULAR: dict[int, dict[str, float]] = {
 # --- 阶段 2：修正/延拓标准种子（来源标注于各条）---
 
 # DRO 地月种子见 tests.algorithm.dro_seed（全套件单一来源）；本目录在
-# qiao 口径 μ 下仅作初猜，实测 2 次迭代收敛到本 μ 真解。
+# qiao 口径 mu 下仅作初猜，实测 2 次迭代收敛到本 mu 真解。
 
 # Halo 族种子面外振幅（无量纲，Richardson 三阶近似在小振幅下精度高；
 # 与 data/templates/seed._HALO_SEED_Z0 一致）。北族 halo_class=0。
@@ -58,11 +58,11 @@ DPO_X0 = 0.96181641
 DPO_VY0 = -0.6578695709297038
 DPO_PERIOD = 0.24919405111373913
 
-# Lyapunov L1 平面族：种子由共线点面内线性模态构造（x0 = x_L1 − 偏移，
-# vy0 由特征向量相位定出使 y(0)=ẋ(0)=0；构造方式与
+# Lyapunov L1 平面族：种子由共线点面内线性模态构造（x0 = x_L1 - 偏移，
+# vy0 由特征向量相位定出使 y(0)=x_dot(0)=0；构造方式与
 # axial_initial_guess._correct_lyapunov_fixed_x0 的 guess=None 分支一致）。
 LYAPUNOV_POINT = 1
-LYAPUNOV_OFFSET = 0.01  # x0 = x_L1 − offset（DU）
+LYAPUNOV_OFFSET = 0.01  # x0 = x_L1 - offset（DU）
 
 # 三角平动点区域的周期族：三模态 Triangular 初猜（TRIANGULAR 的 amplitude_in/out）
 # 是拟周期的，无周期修正 setup；修正/延拓测试改用 SPO（L4/L5 短周期族，

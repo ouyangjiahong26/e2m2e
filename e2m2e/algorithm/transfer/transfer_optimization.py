@@ -2,8 +2,8 @@
 
 实现论文 Cui et al. (2025) 搜索-优化两步法中的优化阶段：
 
-- 优化变量：``y = (α, T, t_ins)``
-- 目标函数：``J(y) = Δv1 + Δv2``
+- 优化变量：``y = (alpha, T, t_ins)``
+- 目标函数：``J(y) = Delta v1 + Delta v2``
 - 约束：位置连续性、速度平行性（或松弛形式）、撞星规避
 
 本模块只承载高层编排：构造优化器、计算目标/约束、组装结果。
@@ -49,7 +49,7 @@ class DROTRONLPOptimizer:
         departure_orbit: 出发点轨道
         arrival_orbit: 目标轨道
         departure_state: 出发点状态
-        alpha_range: α 搜索范围
+        alpha_range: alpha 搜索范围
         velocity_angle_tolerance: 速度平行性容差（弧度）
         earth_radius: 地球半径（无量纲）
         moon_radius: 月球半径（无量纲）
@@ -274,7 +274,7 @@ class DROTRONLPOptimizer:
             dv1 = cost.dv1
             dv2 = cost.dv2
         else:
-            # 传播失败无 Δv 值：不用 1e10 惩罚污染目标（ADR 0020 决策 2），
+            # 传播失败无 Delta v 值：不用 1e10 惩罚污染目标（ADR 0020 决策 2），
             # 不可行由约束冲突（pos_violation/vel_constraint）与 INFEASIBLE 表达。
             dv1 = float("nan")
             dv2 = float("nan")
@@ -323,7 +323,7 @@ class DROTRONLPOptimizer:
     def compute_departure_velocity(
         self, state: np.ndarray, alpha: float, beta: float = 0.0
     ) -> np.ndarray:
-        """根据 α 和 β 计算出发注入速度。
+        """根据 alpha 和 beta 计算出发注入速度。
 
         委托给 ``self.propulsion.compute_departure_velocity``，保留方法签名以兼容外部调用。
 
@@ -396,7 +396,7 @@ class DROTRONLPOptimizer:
         return self.arrival_terminal.get_arrival_state(float(t_ins), self.dynamics)
 
     def objective_function(self, y: np.ndarray) -> float:
-        """目标函数 ``J(y) = Δv1 + Δv2``
+        """目标函数 ``J(y) = Delta v1 + Delta v2``
 
         Args:
             y: 优化变量 ``[alpha, T, t_ins]``
@@ -618,12 +618,12 @@ class DROTRONLPOptimizer:
 
         x_max_traj = np.max(states[:, 0])
 
-        # 20.0 无量纲时间 ≈ 地月系中短时间转移阈值
-        # 1.5 无量纲距离 ≈ 月球轨道半径（地月距离单位），限制轨迹在月球以内
+        # 20.0 无量纲时间 approx 地月系中短时间转移阈值
+        # 1.5 无量纲距离 approx 月球轨道半径（地月距离单位），限制轨迹在月球以内
         if transfer_time < 20.0 and x_max_traj < 1.5:
             return TransferType.DIRECT
 
-        # 3.0 无量纲距离 ≈ 远超月球轨道，表明轨迹绕到地月系统外侧
+        # 3.0 无量纲距离 approx 远超月球轨道，表明轨迹绕到地月系统外侧
         if x_max_traj > 3.0:
             return TransferType.EXTERNAL
 

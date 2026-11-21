@@ -3,9 +3,9 @@
 几何均为二体圆轨道间转移（地球，km/s）：
 
 - 霍曼转移（7000 → 42164 km，tof 取霍曼时间）：最优双脉冲，主矢量检验
-  应判定满足 Lawden 必要条件（弧内 |p|≤1、无插入建议）
+  应判定满足 Lawden 必要条件（弧内 |p| <= 1、无插入建议）
 - 同端点但 tof 取 0.5 倍霍曼时间的双脉冲转移：明显非最优，弧内 |p|>1，
-  应给出中途脉冲插入建议；以建议点为零脉冲初猜做三脉冲优化，总 ΔV 应下降
+  应给出中途脉冲插入建议；以建议点为零脉冲初猜做三脉冲优化，总 Delta V 应下降
 - 三脉冲 optimize 的收敛性与 TransferSolution/legs 结构校验
 """
 
@@ -25,7 +25,7 @@ from e2m2e.status import ConvergenceState
 pytestmark = pytest.mark.orchestration
 
 
-MU_EARTH = 398600.4418  # km³/s²
+MU_EARTH = 398600.4418  # km^3/s^2
 
 R1 = 7000.0  # km
 R2 = 42164.0  # km（GEO）
@@ -56,7 +56,7 @@ class TestHohmannPrimer:
         transfer = _make_transfer(TOF_HOHMANN)
         sol = transfer.optimize(2)
         assert sol.status is ConvergenceState.CONVERGED
-        # 霍曼 ΔV 基准（LEO→GEO 量级，解析值 3.7708 km/s）
+        # 霍曼 Delta V 基准（LEO→GEO 量级，解析值 3.7708 km/s）
         assert sol.total_delta_v == pytest.approx(3.7708, abs=1e-3)
 
         report = transfer.check_primer_vector(sol, n_samples=200)
@@ -104,7 +104,7 @@ class TestNonOptimalGeometry:
         """零脉冲初猜使 SLSQP 提前收敛时，微扰重试仍应找到三脉冲降本。
 
         建议插入点落在双脉冲弧上的位置随主矢量检验采样密度而变；n_samples=200
-        的建议点处于目标函数平坦走廊，SLSQP 一步即停（单次优化改善 ≈ 0）。
+        的建议点处于目标函数平坦走廊，SLSQP 一步即停（单次优化改善 approx 0）。
         optimize 检测到改善不足后从微扰初猜重试，仍应显著降本。
         """
         transfer = _make_transfer(0.5 * TOF_HOHMANN)
@@ -147,7 +147,7 @@ class TestThreeImpulseStructure:
         assert kinds == [Impulse, CoastArc, Impulse, CoastArc, Impulse]
 
     def test_optimal_three_impulse_costs_no_more_than_two(self):
-        """三脉冲解总 ΔV 不超过双脉冲解（脉冲集包含双脉冲为特例）"""
+        """三脉冲解总 Delta V 不超过双脉冲解（脉冲集包含双脉冲为特例）"""
         transfer = _make_transfer(TOF_HOHMANN)
         sol2 = transfer.optimize(2)
         sol3 = transfer.optimize(3)

@@ -4,8 +4,8 @@
 使给定飞行时间后的末端位置命中目标。流程（孙俞等 2017、Fossa 等 2022）：
 
 1. 两端物理状态 (km, km/s) 经 ``CR3BPSystem.physical_to_dimensionless`` 无量纲化；
-2. 无量纲几何上以 μ = 1 调 :func:`solve_lambert` 得初猜出发速度；
-3. Newton 迭代：传播 ``with_stm=True``，取末端 STM 的 Φ_rv 块（``Φ[0:3, 3:6]``）
+2. 无量纲几何上以 mu = 1 调 :func:`solve_lambert` 得初猜出发速度；
+3. Newton 迭代：传播 ``with_stm=True``，取末端 STM 的 Phi_rv 块（``Phi[0:3, 3:6]``）
    解修正量，收敛判据为末端位置误差 < 1e-8（无量纲）。
 """
 
@@ -129,7 +129,7 @@ class ThreeBodyLambert:
     ) -> tuple[np.ndarray, float, int, ConvergenceState, FailureCause]:
         """阻尼 Newton 打靶：修正 v0 使传播 tof_dim 后位置命中 rf。
 
-        雅各比取末端 STM 的 Φ_rv 块；奇异时回退最小二乘；整步使误差增大时
+        雅各比取末端 STM 的 Phi_rv 块；奇异时回退最小二乘；整步使误差增大时
         步长减半（初猜离解较远时整步 Newton 易跑出收敛域）。
         发散保护：误差非有限、超过 DIVERGENCE_LIMIT 或线搜索失败时中止。
         """

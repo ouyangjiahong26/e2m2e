@@ -133,16 +133,16 @@ def build_hamiltonian(
 ) -> Hamiltonian:
     r"""组装符号 Hamilton 量。
 
-    Hamilton = f·q + ½‖p‖² + pᵀ C_pq q + ½ qᵀ C_qq q
-              − μ_e / \|r_e − q_LP − q\| − μ_m / \|r_m − q_LP − q\| − μ_s / \|r_s − q_LP − q\|
+    Hamilton = f·q + ½||p||^2 + p^T C_pq q + ½ q^T C_qq q
+              - mu_e / \|r_e - q_LP - q\| - mu_m / \|r_m - q_LP - q\| - mu_s / \|r_s - q_LP - q\|
 
-    三个引力势分别用 Legendre 标量场乘 ``-μ`` 替换 ``(rx, ry, rz, r0)``
+    三个引力势分别用 Legendre 标量场乘 ``-mu`` 替换 ``(rx, ry, rz, r0)``
     成对应天体的观测向量后加入。
 
     Args:
         context: 归一化上下文。
         legendre_result: :func:`e2m2e.algorithm.normal_form.legendre.expand_legendre_1_over_r`
-            输出。标量场 ``Le`` 已被本函数乘上 ``-μ_e/μ_m/μ_s`` 后并入
+            输出。标量场 ``Le`` 已被本函数乘上 ``-mu_e/mu_m/mu_s`` 后并入
             Hamilton 多项式。
         max_degree: 额外截断阶数；``None`` 时使用 ``context.order``。
         store_sources: 若为 ``True``，把动能 / Coriolis / 离心 / f·q /
@@ -156,7 +156,7 @@ def build_hamiltonian(
 
     deg = int(max_degree) if max_degree is not None else int(context.order)
     if deg < 1:
-        raise ValueError(f"max_degree 必须 ≥ 1，得到 {deg}")
+        raise ValueError(f"max_degree 必须 >= 1，得到 {deg}")
 
     q1, q2, q3 = symbols("q1 q2 q3", real=True)
     p1, p2, p3 = symbols("p1 p2 p3", real=True)
@@ -264,7 +264,7 @@ def _add_body(
     sources: dict[str, dict[tuple[int, ...], object]],
     max_degree: int,
 ) -> dict[tuple[int, ...], object]:
-    """把 ``-μ · Le(rx*, ry*, rz*, r0*)`` 加到 Hamilton 多项式。
+    """把 ``-mu · Le(rx*, ry*, rz*, r0*)`` 加到 Hamilton 多项式。
 
     Args:
         h_poly: 已构造的 Hamilton 多项式 dict（被原地更新）。
@@ -477,7 +477,7 @@ def build_cr3bp_hamiltonian(
 
     deg = int(max_degree) if max_degree is not None else int(context.order)
     if deg < 1:
-        raise ValueError(f"max_degree 必须 ≥ 1，得到 {deg}")
+        raise ValueError(f"max_degree 必须 >= 1，得到 {deg}")
 
     # 以 mu_s=0 重新构造上下文，消去太阳项（_add_body 已把 -mu_s 乘进系数）。
     ctx_cr3bp = NormalFormContext(
@@ -503,7 +503,7 @@ def build_cr3bp_hamiltonian(
         require_rust_extension("build_cr3bp_hamiltonian_py")
         gamma = float(ctx_cr3bp.gamma)
         mu_val = float(ctx_cr3bp.mu)
-        rho_e_ratio = gamma / (1.0 + gamma)  # 地球项 γ/(1+γ)
+        rho_e_ratio = gamma / (1.0 + gamma)  # 地球项 gamma/(1+gamma)
         pows, coefs = build_cr3bp_hamiltonian_py(mu_val, gamma, rho_e_ratio, deg)
         numeric_rust: dict[tuple[int, ...], float] = {
             tuple(int(p) for p in pow_t): float(c) for pow_t, c in zip(pows, coefs, strict=True)
@@ -517,14 +517,14 @@ def build_cr3bp_hamiltonian(
     legendre = expand_legendre_1_over_r(max_degree=deg)
     H_sym = build_hamiltonian(ctx_cr3bp, legendre, max_degree=deg, store_sources=False)
 
-    # CR3BP 常数参数（会合系，角速度 ω=ẑ 无量纲化为 1）。
+    # CR3BP 常数参数（会合系，角速度 omega=z_hat 无量纲化为 1）。
     x_lp = float(np.asarray(ctx_cr3bp.libration_position, dtype=float).ravel()[0])
 
-    # 科里奥利 C_pq = [[0,1,0],[-1,0,0],[0,0,0]]（对应 yp_x − xp_y，论文 3 式 4-5）。
-    # 离心 C_qq = 零矩阵：H = ½‖p‖² + yp_x − xp_y − Σc_nρⁿP_n（Jorba-Masdemont /
-    # Gómez vol I 标准形）。离心效应已通过 H = ½‖ṙ‖² − Ω 的 Legendre 变换
-    # 被吸收进 ½‖p‖² + yp_x − xp_y，不作为独立项出现。引力势的完整 Legendre
-    # 展开（build_hamiltonian 的 -μ/|r-q|）已包含全部二阶信息。
+    # 科里奥利 C_pq = [[0,1,0],[-1,0,0],[0,0,0]]（对应 yp_x - xp_y，论文 3 式 4-5）。
+    # 离心 C_qq = 零矩阵：H = ½||p||^2 + yp_x - xp_y - Sigma c_nrho^nP_n（Jorba-Masdemont /
+    # Gómez vol I 标准形）。离心效应已通过 H = ½||r_dot||^2 - Omega 的 Legendre 变换
+    # 被吸收进 ½||p||^2 + yp_x - xp_y，不作为独立项出现。引力势的完整 Legendre
+    # 展开（build_hamiltonian 的 -mu/|r-q|）已包含全部二阶信息。
     cpq = np.array([[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
     cqq = np.zeros((3, 3))
 
@@ -533,9 +533,9 @@ def build_cr3bp_hamiltonian(
     rm = np.array([1.0 - x_lp, 0.0, 0.0])
 
     # 力项 f：星历模型里 f 是受迫频率（使平动点保持拟周期运动的额外力）。
-    # CR3BP 自治、平动点是真实平衡点，故 f 应令 q=0 处 Hamilton 方程的 ṗ=0，
+    # CR3BP 自治、平动点是真实平衡点，故 f 应令 q=0 处 Hamilton 方程的 p_dot=0，
     # 即 f 恰好抵消引力势在原点的一阶梯度。这里先置 0，数值化后删一阶项
-    # （等价于令 f = -∂(引力势)/∂q|₀，强制平衡条件）。
+    # （等价于令 f = -partial (引力势)/partial q|_0，强制平衡条件）。
     params: dict[str, float] = {}
     for i in range(3):
         for j in range(3):
@@ -560,20 +560,20 @@ def build_cr3bp_hamiltonian(
         if val != 0.0:
             numeric[tuple(int(p) for p in pow_tuple)] = val
 
-    # 强制平动点平衡：删除一阶项（CR3BP 下 q=0 是平衡点，ṗ=0 要求一阶项为零）。
+    # 强制平动点平衡：删除一阶项（CR3BP 下 q=0 是平衡点，p_dot=0 要求一阶项为零）。
     # 这等价于令 f 等于引力势在原点的负梯度，与 DS 的 _build_dynamics_rhs_circular
     # 把平动点当原点的约定一致。
     numeric = {k: v for k, v in numeric.items() if sum(k) != 1}
 
-    # γ 缩放坐标下的引力势（Jorba-Masdemont c_n 形式）
-    # 标准 expand_legendre 展开的 -μ/|r-q| 在月球附近 (r=γ) 使 (q/r)^n 急剧放大
-    # （阶6 达 3.6e4）。改用 JM 的 c_n·ρ^n·P_n(x/ρ) 形式：c_n 含 (γ/r)^{n+1}
-    # 因子，月球 r=γ 使其=1，系数降到 O(1)~O(10)。
-    # 动能 ½‖p‖² 与科里奥利 yp_x-xp_y 保持原值（系数 1）。
+    # gamma 缩放坐标下的引力势（Jorba-Masdemont c_n 形式）
+    # 标准 expand_legendre 展开的 -mu/|r-q| 在月球附近 (r=gamma) 使 (q/r)^n 急剧放大
+    # （阶6 达 3.6e4）。改用 JM 的 c_n·rho^n·P_n(x/rho) 形式：c_n 含 (gamma/r)^{n+1}
+    # 因子，月球 r=gamma 使其=1，系数降到 O(1)~O(10)。
+    # 动能 ½||p||^2 与科里奥利 yp_x-xp_y 保持原值（系数 1）。
     if ctx_cr3bp.gamma is not None:
         gamma = float(ctx_cr3bp.gamma)
         mu_val = float(ctx_cr3bp.mu)
-        rho_e_ratio = gamma / (1.0 + gamma)  # 地球项 γ/(1+γ)
+        rho_e_ratio = gamma / (1.0 + gamma)  # 地球项 gamma/(1+gamma)
 
         # 保留动能 + 科里奥利（含 p 项），删原引力势（纯 q 项）用 c_n 重构
         kinetic_coriolis = {k: v for k, v in numeric.items() if sum(k[3:]) > 0}
@@ -588,10 +588,10 @@ def build_cr3bp_hamiltonian(
 def _legendre_sum_cn(
     mu: float, gamma: float, rho_e_ratio: float, max_degree: int
 ) -> dict[tuple[int, ...], float]:
-    """用 Jorba-Masdemont c_n·ρ^n·P_n(x/ρ) 构造 γ 缩放引力势。
+    """用 Jorba-Masdemont c_n·rho^n·P_n(x/rho) 构造 gamma 缩放引力势。
 
-    ``H_grav = -Σ_{n≥2} c_n·ρ^n·P_n(x/ρ)``，其中 ``ρ²=x²+y²+z²``、
-    ``P_n`` 是 Legendre 多项式。``c_n = (-1)^n/γ³·[μ+(1-μ)(γ/(1+γ))^{n+1}]``
+    ``H_grav = -Sigma_{n >= 2} c_n·rho^n·P_n(x/rho)``，其中 ``rho^2=x^2+y^2+z^2``、
+    ``P_n`` 是 Legendre 多项式。``c_n = (-1)^n/gamma^3·[mu+(1-mu)(gamma/(1+gamma))^{n+1}]``
     （L2，JM 式1）。返回 ``{pow_tuple: coef}`` 的多项式 dict。
     """
     # c_n（L2）
@@ -599,15 +599,15 @@ def _legendre_sum_cn(
     for n in range(2, max_degree + 1):
         cn[n] = ((-1) ** n / gamma**3) * (mu + (1 - mu) * rho_e_ratio ** (n + 1))
 
-    # ρ^n·P_n(x/ρ) = ρ^n·P_n(x/ρ)。用 P_n 递推展开为 x,y,z 多项式。
-    # P_0=1, P_1=u, P_{n} = ((2n-1)/n)·u·P_{n-1} - ((n-1)/n)·P_{n-2}, u=x/ρ
-    # ρ^n·P_n(x/ρ): 用 Q_n = ρ^n·P_n(x/ρ) 递推（避免 ρ 分母）
-    # Q_0=1, Q_1=x, Q_n = ((2n-1)/n)·x·Q_{n-1} - ((n-1)/n)·ρ²·Q_{n-2}
+    # rho^n·P_n(x/rho) = rho^n·P_n(x/rho)。用 P_n 递推展开为 x,y,z 多项式。
+    # P_0=1, P_1=u, P_{n} = ((2n-1)/n)·u·P_{n-1} - ((n-1)/n)·P_{n-2}, u=x/rho
+    # rho^n·P_n(x/rho): 用 Q_n = rho^n·P_n(x/rho) 递推（避免 rho 分母）
+    # Q_0=1, Q_1=x, Q_n = ((2n-1)/n)·x·Q_{n-1} - ((n-1)/n)·rho^2·Q_{n-2}
     # Q_n 是 x,y,z 的 n 次齐次多项式，存为 {(i,j,k): coef}
     Q: dict[int, dict[tuple[int, int, int], float]] = {0: {(0, 0, 0): 1.0}, 1: {(1, 0, 0): 1.0}}
-    rho_sq_terms = {(2, 0, 0): 1.0, (0, 2, 0): 1.0, (0, 0, 2): 1.0}  # x²+y²+z²
+    rho_sq_terms = {(2, 0, 0): 1.0, (0, 2, 0): 1.0, (0, 0, 2): 1.0}  # x^2+y^2+z^2
     for n in range(2, max_degree + 1):
-        # Q_n = ((2n-1)/n)·x·Q_{n-1} - ((n-1)/n)·(x²+y²+z²)·Q_{n-2}
+        # Q_n = ((2n-1)/n)·x·Q_{n-1} - ((n-1)/n)·(x^2+y^2+z^2)·Q_{n-2}
         a = (2 * n - 1) / n
         b = (n - 1) / n
         qn: dict[tuple[int, int, int], float] = {}
@@ -620,7 +620,7 @@ def _legendre_sum_cn(
                 qn[new_pow] = qn.get(new_pow, 0.0) - b * rs_coef * coef
         Q[n] = {k: v for k, v in qn.items() if abs(v) > 1e-15}
 
-    # H_grav = -Σ c_n·Q_n
+    # H_grav = -Sigma c_n·Q_n
     result: dict[tuple[int, ...], float] = {}
     for n in range(2, max_degree + 1):
         c = cn[n]

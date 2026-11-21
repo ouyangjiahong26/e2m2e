@@ -94,7 +94,7 @@ class TestCircularReferenceNodes:
         np.testing.assert_allclose(np.linalg.norm(offset, axis=1), radius, rtol=1e-12)
         np.testing.assert_allclose(offset @ normal, 0.0, atol=1e-14)
 
-        # 9 个节点覆盖一整圈，相邻节点夹角为 2π/8。
+        # 9 个节点覆盖一整圈，相邻节点夹角为 2 pi/8。
         dots = np.sum(offset[:-1] * offset[1:], axis=1) / radius**2
         np.testing.assert_allclose(dots, np.cos(np.pi / 4.0), rtol=1e-12)
 

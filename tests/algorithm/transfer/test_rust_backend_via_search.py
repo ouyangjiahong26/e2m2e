@@ -225,7 +225,7 @@ def test_search_rust_falls_back_when_monkeypatched(
         call_count["n"] += 1
         n = 30
         traj = np.zeros((n, 6))
-        # 远离 arrival_orbit（x≈0.7）与天体，确保 no_intersection 且不碰撞。
+        # 远离 arrival_orbit（x approx 0.7）与天体，确保 no_intersection 且不碰撞。
         traj[:, 0] = 50.0 + np.linspace(0.0, 10.0, n)
         times = np.linspace(0.0, float(t_end), n)
         return traj, times
@@ -240,7 +240,7 @@ def test_search_rust_falls_back_when_monkeypatched(
         parallel_backend="rust",
     )
 
-    # 回退到 sequential，fake 被调用 n_departure * n_alpha 次（每个 α 一次）。
+    # 回退到 sequential，fake 被调用 n_departure * n_alpha 次（每个 alpha 一次）。
     assert call_count["n"] == int(searcher.n_departure) * int(searcher.n_alpha)
     n_expected = int(searcher.n_departure) * int(searcher.n_alpha)
     assert len(results) == n_expected

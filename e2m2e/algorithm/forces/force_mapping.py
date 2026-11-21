@@ -108,9 +108,9 @@ def perturbation_to_force_config(
             ``DEFAULT_PERTURBATION``）；缺省项取默认值。
         earth_degree: 地球非球形引力位阶次数（degree=order）。
         moon_degree: 月球非球形引力位阶次数（degree=order）。
-        dyb: DYB 面质比系数 9 分量；``dyb[0]`` 为等效面质比（m²/kg），
+        dyb: DYB 面质比系数 9 分量；``dyb[0]`` 为等效面质比（m^2/kg），
             炮弹光压与大气阻力共用；其余分量在炮弹档忽略。
-        area_to_mass: 显式等效面质比（m²/kg），给出时覆盖 ``dyb[0]``。
+        area_to_mass: 显式等效面质比（m^2/kg），给出时覆盖 ``dyb[0]``。
 
     Returns:
         ``{"version": 1, "forces": [...]}`` 配置字典，可直接交给

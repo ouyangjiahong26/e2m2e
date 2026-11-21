@@ -13,7 +13,7 @@ oracle 口径（ADR 0055）：
 
 ⑦ 类文献结果性数值禁入 CI 断言。
 
-μ 一致性（③ 的定义性前提）：conic 参考问题的 ``mu_km3_s2`` 一律取
+mu 一致性（③ 的定义性前提）：conic 参考问题的 ``mu_km3_s2`` 一律取
 ``spice_manager.get_gm("EARTH")``（与星历档同一内核 GM），不用旧测试的
 硬编码值——相对失配会在弧上放大为位置差，淹没待测的积分级差异。
 """
@@ -111,7 +111,7 @@ def test_degenerate_fixed_vector_matches_conic(spice_manager, eph_earth_only, re
 
 
 def test_degenerate_solve_matches_conic(spice_manager, eph_earth_only, reference_et):
-    """求解级退化对照：星历档 NLP 收敛且 ΔV 与 conic 档一致（③）。"""
+    """求解级退化对照：星历档 NLP 收敛且 Delta V 与 conic 档一致（③）。"""
     mu = float(spice_manager.get_gm("EARTH"))
     departure = _leo_circular_departure(mu)
     arrival = np.asarray(
@@ -134,7 +134,7 @@ def test_degenerate_solve_matches_conic(spice_manager, eph_earth_only, reference
     sol_eph = eph.solve(6)
     assert sol_eph.status.name == "CONVERGED", sol_eph.message
     assert sol_conic.status.name == "CONVERGED", sol_conic.message
-    # 弹道可达问题：两档都收敛到零燃料附近，ΔV 差只含 SLSQP 路径噪声。
+    # 弹道可达问题：两档都收敛到零燃料附近，Delta V 差只含 SLSQP 路径噪声。
     assert abs(sol_eph.delta_v_total_km_s - sol_conic.delta_v_total_km_s) < 1e-4
     assert float(np.max(np.abs(sol_eph.matchpoint_residual))) < 1e-6
     assert float(np.max(np.abs(sol_conic.matchpoint_residual))) < 1e-6
@@ -190,9 +190,9 @@ def test_absolute_epoch_wiring_ballistic(spice_manager, spice_eph_system, refere
     """绝对历元接线：零冲量下 pass 端点与直接星历传播逐点对齐（④）。
 
     真实 3 体系（非退化）：前向 pass 覆盖前 ``m = n//2`` 段、后向 pass 覆盖
-    后 ``n−m`` 段，两链在**同一绝对历元**（匹配点 ``et0 + m·dt``）会合——
+    后 ``n-m`` 段，两链在**同一绝对历元**（匹配点 ``et0 + m·dt``）会合——
     前向链末态对直接前向传播、后向链匹配点对直接后向传播（自 leg 末历元），
-    双向共同验证绝对历元游标。参考传播收紧 max_step（10 s）使其截断 ≪
+    双向共同验证绝对历元游标。参考传播收紧 max_step（10 s）使其截断 <<
     pass 链；容差 1e-6 km 取 pass 链积分噪声（实测 ~2e-7 km）的余量。
     """
     mu = float(spice_manager.get_gm("EARTH"))
@@ -250,9 +250,9 @@ def test_ephemeris_analytic_jacobian_fd(spice_manager, spice_eph_system, referen
         ephemeris_system=spice_eph_system,
     )
     x_test = np.tile(np.array([1.5e-3, -1.0e-3, 0.5e-3]), n)
-    # FD 步长 1e-4 km/s：星历档逐评估积分噪声 ~1e-6 km 且 FD 误差 ∝1/h
-    # （h=1e-6 时噪声 ~2e-4 超 atol），h=1e-4 实测 |fd−解析| ~1.6e-6 ≪ 1e-5，
-    # 非线性截断 O(h²) 仍可忽略。
+    # FD 步长 1e-4 km/s：星历档逐评估积分噪声 ~1e-6 km 且 FD 误差 propto 1/h
+    # （h=1e-6 时噪声 ~2e-4 超 atol），h=1e-4 实测 |fd-解析| ~1.6e-6 << 1e-5，
+    # 非线性截断 O(h^2) 仍可忽略。
     h = 1e-4
     ev = problem._evaluate(x_test, n_segments=n, with_sens=True)
     assert ev.eq_jac is not None and ev.ineq_jac is not None

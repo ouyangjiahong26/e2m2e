@@ -52,7 +52,7 @@ def test_zero_saddle_coordinate_rejects_undefined_logarithmic_angle():
 
 
 def test_angle_difference_takes_shortest_periodic_branch():
-    """跨零的角度误差不产生接近 2π 的伪大残差。"""
+    """跨零的角度误差不产生接近 2 pi 的伪大残差。"""
     assert shortest_angle_error(0.01, 2 * np.pi - 0.01) == pytest.approx(0.02)
     assert shortest_angle_error(2 * np.pi - 0.01, 0.01) == pytest.approx(-0.02)
 

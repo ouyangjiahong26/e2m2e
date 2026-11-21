@@ -84,6 +84,6 @@ def test_propagate_maneuvers_method_param():
     burn = ImpulsiveBurn(epoch=0.5, delta_v=dv)
     result = fm.propagate_maneuvers(y0, (0.0, 1.0), burns=[burn], method=RkMethod.PD78)
 
-    # 零外力下末速度 = 初速度 + Δv
+    # 零外力下末速度 = 初速度 + Delta v
     final = result["states"][-1]
     np.testing.assert_allclose(final[3:6], v0 + dv, rtol=1e-12)

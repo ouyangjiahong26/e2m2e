@@ -2,7 +2,7 @@
 //!
 //! 每个 `(sun_phase, tof)` 任务内部遍历出发相位角，直接调用 BCR4BP Rust
 //! 传播器，再复刻 Python 的密采样截面检测与候选筛选。任务结果先按网格
-//! 字典序收集，再稳定按总 Δv 排序，保持现有 Python 搜索的确定性。
+//! 字典序收集，再稳定按总 Delta v 排序，保持现有 Python 搜索的确定性。
 
 use std::cmp::Ordering;
 
@@ -219,7 +219,7 @@ fn evaluate_task(
     let tof_dim = tof_sec / params.characteristic_time_sec;
     let t_eval = linspace_inclusive(0.0, tof_dim, params.n_propagation_samples);
     let moon_x = 1.0 - mu;
-    // max_total_dv 语义为 km/s（Python 侧 WsbSearchParams 文档）：候选 Δv 为
+    // max_total_dv 语义为 km/s（Python 侧 WsbSearchParams 文档）：候选 Delta v 为
     // 无量纲，阈值按特征速度换算到无量纲域再比较（与 Python 参照后端对齐，#566）。
     let max_total_dv_dim =
         params.max_total_dv * params.characteristic_time_sec / params.characteristic_length_km;
@@ -395,7 +395,7 @@ fn sort_candidates(candidates: &mut [WsbCandidate]) {
     });
 }
 
-/// 串行 WSB 网格搜索，结果按现有网格顺序收集后稳定按总 Δv 排序。
+/// 串行 WSB 网格搜索，结果按现有网格顺序收集后稳定按总 Delta v 排序。
 #[allow(clippy::too_many_arguments)]
 pub fn wsb_search_serial(
     departure_state: &[f64; 6],

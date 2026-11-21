@@ -52,7 +52,7 @@ multi-byte integers little-endian):
 Offset Length Type      Meaning
 0     4    u32   magic = 0x324D3245 (ASCII "E2M2" as LE u32; bytes 45 32 4D 32)
 4     1    u8    dtype: 0 = float32, 1 = float64
-5     1    u8    ndim: array dimension count, ≥ 1
+5     1    u8    ndim: array dimension count, >= 1
 6     4·ndim  u32[]  shape: element counts per dim (not bytes), LE
 6+4·ndim  var  var    raw array bytes: C-contiguous (row-major), LE,
                   length = prod(shape) · element width

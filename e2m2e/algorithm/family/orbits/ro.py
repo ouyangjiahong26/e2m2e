@@ -1,8 +1,8 @@
 """resonant_orbit 恒星共振族：绕地质心的平面周期轨道（顺行或逆行）。
 
 p:q = 航天器惯性圈数绝对值:月球圈数，闭合条件为 q 个恒星月内绕地
-|p| 圈：会合系周期 ``T = 2πq``；净卷绕随方向取 ``w = p − q``（顺行）
-或 ``w = −(p+q)``（逆行）。精确成员从文献偏心族入口上族并割线钉定
+|p| 圈：会合系周期 ``T = 2 pi q``；净卷绕随方向取 ``w = p - q``（顺行）
+或 ``w = -(p+q)``（逆行）。精确成员从文献偏心族入口上族并割线钉定
 目标周期，外共振与逆行分支用固定半周期对称修正直接上族；指定振幅时
 以 +x 轴穿越点 ``x0`` 为族参数沿族行走命中目标。振幅定义：一个周期内
 距地心距离 min/max 均值（km）。
@@ -43,7 +43,7 @@ def _direction_is_retrograde(direction: str) -> bool:
 
 
 def _ro_winding_target(p: int, q: int, retrograde: bool) -> int:
-    """会合系净卷绕目标：顺行 ``p−q``，逆行 ``−(p+q)``。"""
+    """会合系净卷绕目标：顺行 ``p-q``，逆行 ``-(p+q)``。"""
     return -(p + q) if retrograde else p - q
 
 
@@ -53,7 +53,7 @@ def _ro_label(p: int, q: int, retrograde: bool) -> str:
 
 
 def _ro_winding(orbit: Orbit) -> float:
-    """会合系净卷绕数（绕质心，单位 2π），从修正轨迹采样直接测量。"""
+    """会合系净卷绕数（绕质心，单位 2 pi），从修正轨迹采样直接测量。"""
     theta = np.unwrap(np.arctan2(orbit.states[:, 1], orbit.states[:, 0]))
     return float((theta[-1] - theta[0]) / (2.0 * np.pi))
 
@@ -72,7 +72,7 @@ def _require_ro_winding(p: int, q: int, orbit: Orbit, retrograde: bool) -> None:
 def _ro_shape_gate_applies(p: int, q: int, retrograde: bool) -> bool:
     """近圆伪支闸只对顺行内共振生效。
 
-    目录五族是偏心支（r_max/r_min ≥ 1.2），近圆 w=1/w=3 诱饵支靠形态
+    目录五族是偏心支（r_max/r_min >= 1.2），近圆 w=1/w=3 诱饵支靠形态
     闸区分；顺行外共振 1:2 与逆行族本身接近圆（约 1.15 与 1.01），
     形态闸对它们会把真解拒之门外，只保留 Kepler 量级与卷绕闸。
     """
@@ -92,7 +92,7 @@ def _ro_eccentric_seed(
 
     p:q = 航天器惯性圈数绝对值:月球圈数（Vaquero & Howell 2014 式
     （7）、（13）），闭合条件为 q 个恒星月内绕地 |p| 圈：会合系周期
-    ``T = 2πq``。``apsis`` 为 ``"peri"`` 时取 +x 近心点，为 ``"apo"``
+    ``T = 2 pi q``。``apsis`` 为 ``"peri"`` 时取 +x 近心点，为 ``"apo"``
     时取 +x 远心点。状态速度先按地心二体问题计算，再减去会合系旋转
     速度；远心点路径采用上族的正 ``vy0`` 符号。``retrograde`` 为真时
     惯性速度取负号，种子落在逆行支。
@@ -128,9 +128,9 @@ def _guard_ro_branch(
 ) -> Orbit:
     """拒绝伪支：振幅量级、卷绕数与（顺行内共振的）偏心形态。
 
-    顺行内共振五族为偏心轨道（r_max/r_min ≥ 1.2）：近圆 w=1/w=3 诱饵
+    顺行内共振五族为偏心轨道（r_max/r_min >= 1.2）：近圆 w=1/w=3 诱饵
     支由形态闸拒绝；外共振与逆行成员接近圆，形态闸不适用。微型自旋与
-    跨支伪解由卷绕闸（顺行 w = p−q，逆行 w = −(p+q)）拒绝。卷绕从
+    跨支伪解由卷绕闸（顺行 w = p-q，逆行 w = -(p+q)）拒绝。卷绕从
     修正轨迹的采样直接测量，不额外传播。
     """
     d_min, d_max = _earth_distance_minmax(dynamics, orbit, n_points=n_points)
@@ -219,7 +219,7 @@ def _ro_fast_43_seed(dynamics: CR3BPDynamics, period: float, a_kepler: float) ->
 
 
 #: 3:1/4:1 的偏心 Kepler 种子偏心率：取值使近心点 x0 落在目录精确
-#: 成员穿越点的邻域（3:1 x0≈0.021、4:1 x0≈0.280），固定 x0 修正
+#: 成员穿越点的邻域（3:1 x0 approx 0.021、4:1 x0 approx 0.280），固定 x0 修正
 #: 直接落在目标偏心支上。
 _RO_PLAIN_SEED_E: dict[tuple[int, int], float] = {(3, 1): 0.93, (4, 1): 0.26}
 
@@ -286,7 +286,7 @@ def _ro_pin_period_secant(
     a_kepler: float,
     dx: float,
 ) -> Orbit:
-    """在局部偏心上族用割线法钉定目标周期 ``T = 2πq``。
+    """在局部偏心上族用割线法钉定目标周期 ``T = 2 pi q``。
 
     只服务顺行内共振：外共振与逆行组合登记在 ``_RO_FIXED_PERIOD_SEED``，
     走固定半周期入口，不经过本函数。
@@ -347,7 +347,7 @@ def _ro_fixed_period_seed(
 ) -> Orbit:
     """以固定半周期对称修正构造精确成员（外共振与逆行入口）。
 
-    闭合条件为 q 个恒星月内绕地 |p| 圈：固定 ``T/2 = πq``，自由变量
+    闭合条件为 q 个恒星月内绕地 |p| 圈：固定 ``T/2 = pi q``，自由变量
     为 +x 穿越点 ``x0`` 与 ``vy0``，约束为半周期处的 y 与 x_dot 归零。
     与割线路径相比不需要族上迭代，种子落在目标收敛盆即直接得到精确
     通约成员；伪支由统一守卫拒绝。
@@ -367,8 +367,8 @@ def _ro_fixed_period_seed(
 def _correct_ro_exact(dynamics: CR3BPDynamics, p: int, q: int, retrograde: bool) -> Orbit:
     """修正恒星 p:q 共振的精确成员。
 
-    闭合条件为 q 个恒星月内绕地 |p| 圈：会合系周期 ``T = 2πq``，净
-    卷绕顺行 ``w = p − q``、逆行 ``w = −(p+q)``（p:q 与净卷绕的约定与
+    闭合条件为 q 个恒星月内绕地 |p| 圈：会合系周期 ``T = 2 pi q``，净
+    卷绕顺行 ``w = p - q``、逆行 ``w = -(p+q)``（p:q 与净卷绕的约定与
     resonant.csv 目录族的精确成员同源，与 Vaquero & Howell 2014 的
     p:q 定义一致）。
     顺行内共振走偏心族入口加割线钉定周期；外共振与逆行走固定半周期
@@ -429,8 +429,8 @@ def design_resonant_orbit(
     p:q = 航天器惯性圈数绝对值:月球圈数，满足
     ``p/q = |n_sc|/n_moon = T_moon/|T_sc|``（Vaquero & Howell 2014
     式（7）、（13））。闭合条件为 q 个恒星月内绕地 |p| 圈：会合系周期
-    ``T = 2πq``；净卷绕随 ``direction`` 取 ``w = p−q``（顺行）或
-    ``w = −(p+q)``（逆行）。不指定 ``amplitude_km`` 时返回精确共振
+    ``T = 2 pi q``；净卷绕随 ``direction`` 取 ``w = p-q``（顺行）或
+    ``w = -(p+q)``（逆行）。不指定 ``amplitude_km`` 时返回精确共振
     成员；指定振幅时以 +x 轴穿越点 ``x0`` 为族参数，从精确成员出发
     沿族行走命中目标（命中 ``tol_km`` 内即停）；行走离开精确通约点，
     周期随振幅漂移。
@@ -497,8 +497,8 @@ def design_resonant_orbit_family(
     """生成恒星 p:q resonant_orbit 共振族中振幅落入请求范围的成员。
 
     p:q = 航天器惯性圈数绝对值:月球圈数，精确成员的会合系周期为
-    ``T = 2πq``（q 个恒星月），净卷绕随方向取 ``w = p−q``（顺行）或
-    ``w = −(p+q)``（逆行）。振幅定义同 ``design_resonant_orbit``（一个周期内距
+    ``T = 2 pi q``（q 个恒星月），净卷绕随方向取 ``w = p-q``（顺行）或
+    ``w = -(p+q)``（逆行）。振幅定义同 ``design_resonant_orbit``（一个周期内距
     地心距离 min/max 均值，km）。resonant_orbit 不绑定平动点。族参数为 +x 轴穿越
     点 ``x0``，单次自然参数延拓双向行走（修正失败步长减半），收集振幅
     落入 ``[min_amplitude_km, max_amplitude_km]`` 的成员，至多

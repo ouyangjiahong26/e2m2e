@@ -146,7 +146,7 @@ class TestLissajousBoundedTrajectoryContract:
         assert states.shape[1] == 6
         assert states.shape[0] > 1
 
-        # times 形状 (M,)、首元素≈0、非负且单调递增
+        # times 形状 (M,)、首元素 approx 0、非负且单调递增
         assert times.shape == (states.shape[0],)
         assert times[0] == pytest.approx(0.0, abs=1e-9)
         assert np.all(times >= 0.0)

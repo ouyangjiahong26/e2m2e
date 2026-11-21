@@ -118,7 +118,7 @@ def dro_continuation(dro_corrector) -> Continuation:
 
 @pytest.fixture(scope="session")
 def dro21_raw() -> tuple[Orbit, CR3BPDynamics]:
-    """2:1 地月 DRO（月心近侧穿越 −0.192 LU）与地月动力学，只读缓存。"""
+    """2:1 地月 DRO（月心近侧穿越 -0.192 LU）与地月动力学，只读缓存。"""
     from e2m2e.algorithm.family.orbits.dro import _correct_dro
     from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 

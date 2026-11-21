@@ -11,10 +11,10 @@ Rust 内核（``integrators.propagate_cr3bp_megno_py`` /
   ``Dynamics.propagate`` 的事件 backend 约定同款：不允许隐式回退。
 
 数学口径（与 Rust 内核逐项一致，测试锁定）：
-``Y(t) = (2/t)·I₁``、``Ȳ(t) = I₂/t``，其中
-``dI₁/dt = t·(δ·δ̇)/|δ|²``、``dI₂/dt = 2·I₁/t``（t > 0）；
-``δ·δ̇`` 是**全相空间 6 维**内积（δr·δv + δv·δv̇）——正则轨迹的
-Ȳ → 2 正是来自切向量沿流方向的线性增长项。
+``Y(t) = (2/t)·I_1``、``Y_bar(t) = I_2/t``，其中
+``dI_1/dt = t·(delta·delta_dot)/|delta|^2``、``dI_2/dt = 2·I_1/t``（t > 0）；
+``delta·delta_dot`` 是**全相空间 6 维**内积（delta r·delta v + delta v·delta v_dot）——正则轨迹的
+Y_bar → 2 正是来自切向量沿流方向的线性增长项。
 """
 
 from __future__ import annotations

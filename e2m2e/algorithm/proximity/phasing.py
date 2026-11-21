@@ -1,14 +1,14 @@
 """调相设计：同轨道不同相位间转移（主题 3）。
 
 基于 STM 的两脉冲调相（Fossa 2022 NRHO 范式）：在目标周期轨道上，
-从相位 φ₀ 到相位 φ₁ = φ₀ + Δφ，用两脉冲完成转移。
+从相位 phi_0 到相位 phi_1 = phi_0 + Delta phi，用两脉冲完成转移。
 
 算法：对每个飞行时间 tof，用相对 STM 解两点边值：
-    δr_f = Φ_rr δr₀ + Φ_rv (δv₀ + Δv₁)
-    0    = Φ_vr δr₀ + Φ_vv (δv₀ + Δv₁) + Δv₂
+    delta r_f = Phi_rr delta r_0 + Phi_rv (delta v_0 + Delta v_1)
+    0    = Phi_vr delta r_0 + Phi_vv (delta v_0 + Delta v_1) + Delta v_2
 
-其中 δr₀/δv₀ 是初始相对状态（由相位差决定），δr_f = 0（到达目标相位），
-Δv₁/Δv₂ 是待求脉冲。
+其中 delta r_0/delta v_0 是初始相对状态（由相位差决定），delta r_f = 0（到达目标相位），
+Delta v_1/Delta v_2 是待求脉冲。
 """
 
 from __future__ import annotations
@@ -72,14 +72,14 @@ def phasing_search(
     """调相搜索：在 tof 网格上求两脉冲调相解。
 
     对周期轨道，相位差 dphase 对应目标轨道上的时间差
-    ``dt = dphase / (2π) * period``。初始相对状态由目标轨道在
+    ``dt = dphase / (2 pi) * period``。初始相对状态由目标轨道在
     ``t0`` 与 ``t0 + dt`` 的状态差给出。
 
     对每个 tof，用相对 STM 解两点边值求两脉冲。
 
     Args:
         orbit: 目标周期轨道
-        dphase: 相位差（rad），``2π`` 为一整圈
+        dphase: 相位差（rad），``2 pi`` 为一整圈
         tof_grid: 飞行时间网格，形状 ``(m,)``，与轨道时间坐标一致
         dynamics: CR3BP 动力学
         t0: 出发时刻，None 时取轨道起点
@@ -101,7 +101,7 @@ def phasing_search(
     # 初始相对状态：目标相位 vs 出发相位
     state_dep = target.state_at(t0)
     state_arr = target.state_at(t0 + dt_phase)
-    rho0 = state_arr - state_dep  # [δr, δv]
+    rho0 = state_arr - state_dep  # [delta r, delta v]
 
     solutions = []
     for tof in tof_grid:
@@ -123,12 +123,12 @@ def _solve_two_impulse(
 
     方程：
 
-        ``δr_f = Φ_rr δr₀ + Φ_rv (δv₀ + Δv₁) = 0``
-        ``解出 Δv₁ = -Φ_rv⁻¹ (Φ_rr δr₀ + Φ_rv δv₀)``
-        ``       = -Φ_rv⁻¹ Φ_rr δr₀ - δv₀``
+        ``delta r_f = Phi_rr delta r_0 + Phi_rv (delta v_0 + Delta v_1) = 0``
+        ``解出 Delta v_1 = -Phi_rv^-1 (Phi_rr delta r_0 + Phi_rv delta v_0)``
+        ``       = -Phi_rv^-1 Phi_rr delta r_0 - delta v_0``
 
     第二脉冲在末端消除剩余速度：
-        Δv₂ = -Φ_vr δr₀ - Φ_vv (δv₀ + Δv₁)
+        Delta v_2 = -Phi_vr delta r_0 - Phi_vv (delta v_0 + Delta v_1)
     """
     t_span = (t0, t0 + tof)
     _, _, stms = rd.propagate_with_stm(rho0, t_span)
@@ -143,8 +143,8 @@ def _solve_two_impulse(
     dv0 = rho0[3:]
 
     # 第一脉冲：使末端位置为零
-    # Φ_rr δr₀ + Φ_rv (δv₀ + Δv₁) = 0
-    # Δv₁ = -Φ_rv⁻¹ (Φ_rr δr₀ + Φ_rv δv₀)
+    # Phi_rr delta r_0 + Phi_rv (delta v_0 + Delta v_1) = 0
+    # Delta v_1 = -Phi_rv^-1 (Phi_rr delta r_0 + Phi_rv delta v_0)
     try:
         Phi_rv_inv = np.linalg.inv(Phi_rv)
         dv1 = -Phi_rv_inv @ (Phi_rr @ dr0 + Phi_rv @ dv0)
@@ -159,8 +159,8 @@ def _solve_two_impulse(
         )
 
     # 第二脉冲：消除末端速度
-    # δv_f = Φ_vr δr₀ + Φ_vv (δv₀ + Δv₁)
-    # Δv₂ = -δv_f
+    # delta v_f = Phi_vr delta r_0 + Phi_vv (delta v_0 + Delta v_1)
+    # Delta v_2 = -delta v_f
     dv_f = Phi_vr @ dr0 + Phi_vv @ (dv0 + dv1)
     dv2 = -dv_f
 

@@ -108,7 +108,7 @@ fn syn_to_j2000(
     t_c: f64,
     s: &[f64; 6],
 ) -> [f64; 6] {
-    // position_in = (r_syn + [μ,0,0])·l_c；velocity_in = v_syn·l_c / t_c
+    // position_in = (r_syn + [mu,0,0])·l_c；velocity_in = v_syn·l_c / t_c
     let p = [(s[0] + mu) * lc, s[1] * lc, s[2] * lc];
     let v = [s[3] * lc / t_c, s[4] * lc / t_c, s[5] * lc / t_c];
     let pos = mat3_mul_vec(rot, &p);
@@ -135,9 +135,9 @@ fn j2000_to_syn(
 ) -> [f64; 6] {
     let p_j = [s[0], s[1], s[2]];
     let v_j = [s[3], s[4], s[5]];
-    // 原点同为地球：平移项抵消，position_out = Rᵀ @ p_j
+    // 原点同为地球：平移项抵消，position_out = R^T @ p_j
     let p_out = mat3_t_mul_vec(rot, &p_j);
-    // velocity_out = Rᵀ @ (v_j - Rdot @ p_out)
+    // velocity_out = R^T @ (v_j - Rdot @ p_out)
     let rdot_p = mat3_mul_vec(rate, &p_out);
     let v_out = mat3_t_mul_vec(
         rot,
@@ -157,8 +157,8 @@ fn j2000_to_syn(
 /// 批量 synodic（无量纲）→ J2000（km, km/s）状态转换。
 ///
 /// 语义对齐 ``SynodicJ2000System.synodic_to_j2000``（逐点）：
-/// ``et = et0 + t_syn·t_c``，``pos = R @ ((r_syn + [μ,0,0])·l_c)``，
-/// ``vel = R @ (v_syn·l_c/t_c) + Rdot @ ((r_syn + [μ,0,0])·l_c)``。
+/// ``et = et0 + t_syn·t_c``，``pos = R @ ((r_syn + [mu,0,0])·l_c)``，
+/// ``vel = R @ (v_syn·l_c/t_c) + Rdot @ ((r_syn + [mu,0,0])·l_c)``。
 #[pyfunction]
 #[pyo3(signature = (states_syn, t_syn, et0, mu, t_c))]
 pub fn batch_synodic_to_j2000_py(
@@ -184,8 +184,8 @@ pub fn batch_synodic_to_j2000_py(
 /// 批量 J2000（km, km/s）→ synodic（无量纲）状态转换。
 ///
 /// 语义对齐 ``SynodicJ2000System.j2000_to_synodic``（逐点）：
-/// ``pos_syn = Rᵀ @ r_j2000 / l_c - [μ,0,0]``，
-/// ``vel_syn = (Rᵀ @ (v_j2000 - Rdot @ (Rᵀ @ r_j2000)))·t_c / l_c``。
+/// ``pos_syn = R^T @ r_j2000 / l_c - [mu,0,0]``，
+/// ``vel_syn = (R^T @ (v_j2000 - Rdot @ (R^T @ r_j2000)))·t_c / l_c``。
 #[pyfunction]
 #[pyo3(signature = (states_j2000, t_syn, et0, mu, t_c))]
 pub fn batch_j2000_to_synodic_py(
@@ -323,7 +323,7 @@ mod tests {
         }
     }
 
-    /// 尺度恒等式（定义）：月球位置 (1-μ,0,0) 转 J2000 的位置范数应为地月距离 l_c。
+    /// 尺度恒等式（定义）：月球位置 (1-mu,0,0) 转 J2000 的位置范数应为地月距离 l_c。
     #[test]
     fn moon_position_scale_identity() {
         let r = [1.0_f64, 2.0, 3.0];
@@ -338,7 +338,7 @@ mod tests {
             (norm - lc).abs() < 1e-6,
             "月球位置范数 {norm} 应等于特征长度 {lc}"
         );
-        // 反向：J2000 月球位置应回到 (1-μ, 0, 0)
+        // 反向：J2000 月球位置应回到 (1-mu, 0, 0)
         let back = j2000_to_syn(&rot, &rate, lc, mu, t_c, &j2000);
         assert!((back[0] - (1.0 - mu)).abs() < 1e-12);
         assert!(back[1].abs() < 1e-12 && back[2].abs() < 1e-12);

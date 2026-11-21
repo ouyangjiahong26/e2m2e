@@ -233,7 +233,7 @@ class EphemerisDynamics(Dynamics):
         Args:
             t: 历元时刻（ephemeris seconds past J2000）。
             r_sc: 航天器位置向量，形状 ``(3,)``。
-            need_jacobian: 是否同时计算 ∂a/∂r。
+            need_jacobian: 是否同时计算 partial a/partial r。
 
         Returns:
             (acc, dacc_dr) 元组。acc 形状 (3,)，dacc_dr 形状 (3,3) 或 None。
@@ -271,8 +271,8 @@ class EphemerisDynamics(Dynamics):
                 if r_ob_norm < self.MIN_DISTANCE:
                     r_ob_norm = float(self.MIN_DISTANCE)
                 acc -= gm * (r_bsc / r_bsc_norm**3 + r_ob / r_ob_norm**3)
-                # 间接项 r_ob/r_ob_norm³ 不依赖于航天器位置，故 ∂/∂r_sc = 0，
-                # 仅对主项 r_bsc/r_bsc_norm³ 求偏导
+                # 间接项 r_ob/r_ob_norm^3 不依赖于航天器位置，故 partial/partial r_sc = 0，
+                # 仅对主项 r_bsc/r_bsc_norm^3 求偏导
                 if dacc_dr is not None:
                     dacc_dr -= gm * (
                         np.eye(3) / r_bsc_norm**3 - 3.0 * np.outer(r_bsc, r_bsc) / r_bsc_norm**5
@@ -287,8 +287,8 @@ class EphemerisDynamics(Dynamics):
 
         对每个天体分别处理：
 
-        - **原点天体**：中心引力 ``-μ₀ r/|r|³``。
-        - **摄动天体**：第三体摄动 ``-μᵢ [(r-rᵢ)/|r-rᵢ|³ + rᵢ/|rᵢ|³]``；
+        - **原点天体**：中心引力 ``-mu_0 r/|r|^3``。
+        - **摄动天体**：第三体摄动 ``-mu_i [(r-r_i)/|r-r_i|^3 + r_i/|r_i|^3]``；
           第二项为间接项（扣除摄动天体对原点的引力）。
 
         Args:
@@ -310,11 +310,11 @@ class EphemerisDynamics(Dynamics):
     ) -> npt.NDArray[np.floating]:
         """计算星历 N 体状态方程的雅可比矩阵 A(t)。
 
-        A = | 0₃ₓ₃  I₃ₓ₃ |
-            | U₃ₓ₃  0₃ₓ₃ |
+        A = | 0_3_x_3  I_3_x_3 |
+            | U_3_x_3  0_3_x_3 |
 
-        其中 U = ∂a/∂r 是加速度对位置的偏导数 (3x3)。
-        N 体问题中无速度相关力，因此 ∂a/∂v = 0。
+        其中 U = partial a/partial r 是加速度对位置的偏导数 (3x3)。
+        N 体问题中无速度相关力，因此 partial a/partial v = 0。
 
         Args:
             t: 历元时刻（ephemeris seconds past J2000）。
@@ -337,15 +337,15 @@ class EphemerisDynamics(Dynamics):
     ) -> npt.NDArray[np.floating]:
         """计算含状态转移矩阵 (STM) 的增广运动方程右端项。
 
-        增广状态向量布局：``[r(3), v(3), Φ(36)]``，共 42 维。
-        其中 Φ 为 6×6 状态转移矩阵按行展平。
+        增广状态向量布局：``[r(3), v(3), Phi(36)]``，共 42 维。
+        其中 Phi 为 6×6 状态转移矩阵按行展平。
 
         Args:
             t: 历元时刻（ephemeris seconds past J2000）。
             augmented_state: 增广状态向量，形状 ``(42,)``。
 
         Returns:
-            增广状态导数向量，形状 ``(42,)``，即 ``[v, a, dΦ/dt_flat]``。
+            增广状态导数向量，形状 ``(42,)``，即 ``[v, a, dPhi/dt_flat]``。
         """
         state = augmented_state[:6]
         r_sc = state[:3]

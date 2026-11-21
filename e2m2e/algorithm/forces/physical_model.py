@@ -27,7 +27,7 @@ class PhysicalModel:
     _body: str
 
     def _resolve_mu(self, system: System | None) -> float:
-        """返回该力模型的引力参数 μ。
+        """返回该力模型的引力参数 mu。
 
         显式设过 ``self._mu`` 就用它；否则从 ``system.gravitational_parameter``
         查。``system`` 在隔离测试时可为 ``None`` （只给 ``mu``、不查星历）；

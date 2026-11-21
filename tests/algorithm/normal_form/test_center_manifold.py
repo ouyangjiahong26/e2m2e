@@ -91,9 +91,9 @@ def _hyper_center_terms(tlist, scale: float = 0.1):
     """
     ones = np.ones_like(tlist)
     return {
-        (2, 1, 0, 1, 0, 0): scale * ones,  # q1²·q2·p1（pow1=2≠pow4=1）
-        (1, 2, 0, 2, 0, 0): scale * 0.5 * ones,  # q1·q2²·p1²（pow1=1≠pow4=2）
-        (1, 0, 1, 2, 0, 0): scale * 0.3 * ones,  # q1·q3·p1²（双曲-垂直交叉）
+        (2, 1, 0, 1, 0, 0): scale * ones,  # q1^2·q2·p1（pow1=2 != pow4=1）
+        (1, 2, 0, 2, 0, 0): scale * 0.5 * ones,  # q1·q2^2·p1^2（pow1=1 != pow4=2）
+        (1, 0, 1, 2, 0, 0): scale * 0.3 * ones,  # q1·q3·p1^2（双曲-垂直交叉）
     }
 
 
@@ -105,8 +105,8 @@ def _center_cross_terms(tlist, scale: float = 0.08):
     """
     ones = np.ones_like(tlist)
     return {
-        (0, 3, 0, 0, 1, 0): scale * ones,  # q2³·p2（pow2=3≠pow5=1）
-        (0, 1, 2, 0, 1, 2): scale * 0.5 * ones,  # q2·q3²·p2·p3²
+        (0, 3, 0, 0, 1, 0): scale * ones,  # q2^3·p2（pow2=3 != pow5=1）
+        (0, 1, 2, 0, 1, 2): scale * 0.5 * ones,  # q2·q3^2·p2·p3^2
     }
 
 
@@ -190,7 +190,7 @@ def test_invariant_step_reduces_hyperbolic_center_coupling(l1_context):
     注入 ``q_1``/``p_1`` 与中心方向耦合的项后，化简结果中 3+ 阶不得含
     双曲方向不平衡项（``pow(1)!=pow(4)``）：这是 qiao ``Code10`` 的
     删除判据（只消双曲不平衡项）。双曲平衡但中心不平衡的项（如
-    ``q1²·q2·q3·p1²``）是 Step 2（``center``）的目标，Step 1 保留。
+    ``q1^2·q2·q3·p1^2``）是 Step 2（``center``）的目标，Step 1 保留。
     """
     reducer = CenterManifoldReducer(context=l1_context, max_order=6)
     qf = _make_qf_result(l1_context)
@@ -212,10 +212,10 @@ def test_center_step_leaves_only_action_terms(l1_context):
     """Step 1 + Step 2 后 Hamiltonian 只剩作用量项。
 
     两步完成后，把化简后的实坐标 Hamiltonian 虚变换回复坐标，所有
-    ≥3 阶项必须满足三对共轭全部平衡（``pow1==pow4 && pow2==pow5 &&
+    >= 3 阶项必须满足三对共轭全部平衡（``pow1==pow4 && pow2==pow5 &&
     pow3==pow6``）：即仅依赖作用量 ``I_1``、``I_2``、``I_3``。注意
-    必须在**复坐标**断言：实坐标下作用量 ``I_2=(q2²+p2²)/2`` 的展开项
-    （如 ``q2⁶``）本身不满足幂次平衡。
+    必须在**复坐标**断言：实坐标下作用量 ``I_2=(q2^2+p2^2)/2`` 的展开项
+    （如 ``q2^6``）本身不满足幂次平衡。
     """
     reducer = CenterManifoldReducer(context=l1_context, max_order=6)
     qf = _make_qf_result(l1_context)
@@ -296,7 +296,7 @@ def test_center_step_produces_nonzero_complex_W(l1_context):
 
     回归守卫：注入双曲方向已平衡（``pow1==pow4==0``）但中心方向不平衡
     （``pow2!=pow5``）的纯中心项，Step 2 必须对它们求解同调方程、产出
-    非零 W。中心方向特征频率为纯虚 ``iω``，故 W 为纯虚（实部≈0）。
+    非零 W。中心方向特征频率为纯虚 ``iomega``，故 W 为纯虚（实部 approx 0）。
 
     已知退化模式都会让本测试失败：``_limit_fft_outliers_mad`` 在
     ``MAD=0``（常系数输入）时会把唯一非零的零频当离群点缩到 0，使 W 归零；
@@ -308,8 +308,8 @@ def test_center_step_produces_nonzero_complex_W(l1_context):
     ones = np.ones_like(qf.tlist)
     # 纯中心非共振项：双曲平衡，中心不平衡 → 仅 Step 2 处理
     center_terms = {
-        (0, 3, 0, 0, 1, 0): 0.08 * ones,  # pow2=3 ≠ pow5=1
-        (0, 2, 1, 0, 1, 1): 0.05 * ones,  # pow2=2 ≠ pow5=1
+        (0, 3, 0, 0, 1, 0): 0.08 * ones,  # pow2=3 != pow5=1
+        (0, 2, 1, 0, 1, 1): 0.05 * ones,  # pow2=2 != pow5=1
     }
     result = reducer.reduce(qf, hamiltonian_terms=center_terms, steps=("center",))
     # W_series["center"] 必须含至少一个非零项
@@ -330,7 +330,7 @@ def test_center_step_reduces_center_coupling(l1_context):
     """Step 2 消去中心方向间非共振耦合，使 Hamiltonian 只剩作用量项。
 
     回归守卫：注入纯中心非共振项后，Step 2 化简结果（虚变换回复坐标
-    后）中 ≥3 阶项必须全部满足三对共轭平衡（``pow1==pow4 &&
+    后）中 >= 3 阶项必须全部满足三对共轭平衡（``pow1==pow4 &&
     pow2==pow5 && pow3==pow6``），即仅依赖作用量 ``I_2``/``I_3``。
     本测试直接断言化简效果本身，不依赖正逆相消。
     """
@@ -380,7 +380,7 @@ def test_coefficient_length_mismatch_raises(l1_context):
     """``hamiltonian_terms`` 系数长度与 ``tlist`` 不一致时报错。"""
     reducer = CenterManifoldReducer(context=l1_context, max_order=4)
     qf = _make_qf_result(l1_context)
-    bad_terms = {(2, 1, 0, 1, 0, 0): np.ones(7)}  # 长度 7 ≠ tlist 长度
+    bad_terms = {(2, 1, 0, 1, 0, 0): np.ones(7)}  # 长度 7 != tlist 长度
     with pytest.raises(ValueError, match="不一致"):
         reducer.reduce(qf, hamiltonian_terms=bad_terms)
 
@@ -391,9 +391,9 @@ def test_coefficient_length_mismatch_raises(l1_context):
 
 
 def test_solve_wfunc_fft_recovers_exponential_forcing():
-    """``_solve_wfunc_fft`` 对 ``f(t)=e^{αt}``、``k=-α`` 应近似恢复 ``t+c``。
+    """``_solve_wfunc_fft`` 对 ``f(t)=e^{alpha t}``、``k=-alpha`` 应近似恢复 ``t+c``。
 
-    ``ẏ = -α·y + e^{αt}`` 的一个特解是 ``y = e^{αt}/(2α)``；此处只验证
+    ``y_dot = -alpha·y + e^{alpha t}`` 的一个特解是 ``y = e^{alpha t}/(2 alpha)``；此处只验证
     求解器返回有限复值数组、且与解析特解量级一致。
     """
     from e2m2e.algorithm.normal_form.center_manifold import _solve_wfunc_fft
@@ -423,7 +423,7 @@ def test_virtual_real_transform_roundtrip():
     ones = np.ones(4)
     H = {
         3: {
-            (0, 3, 0, 0, 0, 0): ones,  # q2³
+            (0, 3, 0, 0, 0, 0): ones,  # q2^3
             (1, 1, 0, 1, 0, 0): 0.5 * ones,  # q1·q2·p1
             (0, 1, 1, 0, 1, 1): 0.3 * ones,  # q2·q3·p2·p3
         }
@@ -436,10 +436,10 @@ def test_virtual_real_transform_roundtrip():
 
 
 def test_virtual_transform_makes_complex_diagonal(l1_context):
-    """H₂ 实正规形虚变换后成复对角形。
+    """H_2 实正规形虚变换后成复对角形。
 
-    ``(ω_p/2)(q2²+p2²)`` 与 ``(ω_v/2)(q3²+p3²)`` 各自合成单项
-    ``i·ω_p·y2·y5``、``i·ω_v·y3·y6``；双曲项 ``λ·q1·p1`` 不变。这是
+    ``(omega_p/2)(q2^2+p2^2)`` 与 ``(omega_v/2)(q3^2+p3^2)`` 各自合成单项
+    ``i·omega_p·y2·y5``、``i·omega_v·y3·y6``；双曲项 ``lambda·q1·p1`` 不变。这是
     Gómez vol III §2.7.1 "put in complex form" 一步（qiao Code10 虚变换）。
     """
     from e2m2e.algorithm.normal_form.center_manifold import _D, _linear_basis_change
@@ -470,9 +470,9 @@ def test_virtual_transform_makes_complex_diagonal(l1_context):
 
 
 def test_homological_equation_residual(l1_context):
-    """同调方程残差：``{H₂c, W} + H_elim ≈ 0``（复坐标下谱公式匹配）。
+    """同调方程残差：``{H_2c, W} + H_elim approx 0``（复坐标下谱公式匹配）。
 
-    在复对角形 ``H₂c = λ·y1·y4 + i·ω_p·y2·y5 + i·ω_v·y3·y6`` 下，
+    在复对角形 ``H_2c = lambda·y1·y4 + i·omega_p·y2·y5 + i·omega_v·y3·y6`` 下，
     对常数系数 ``H_elim`` 用频域求解器解 ``W``，泊松括号必须精确抵消
     ``H_elim``。在实正规形下用复值 ``k`` 直接求解会留下 O(h) 量级
     残留耦合，必须走复对角坐标下的谱公式路径。
@@ -495,9 +495,9 @@ def test_homological_equation_residual(l1_context):
         (0, 0, 1, 0, 0, 1): 1j * wv * ones,
     }
     elim_terms = {
-        (1, 2, 0, 0, 0, 0): 0.1 * ones,  # y1·y2²，k = -λ + 2i·ω_p
-        (0, 1, 0, 2, 0, 0): 0.05 * ones,  # y2·y4²，k = 2λ - i·ω_p
-        (1, 0, 1, 0, 0, 1): 0.03 * ones,  # y1·y3·y6，k = -λ + i·ω_v - i·ω_v
+        (1, 2, 0, 0, 0, 0): 0.1 * ones,  # y1·y2^2，k = -lambda + 2i·omega_p
+        (0, 1, 0, 2, 0, 0): 0.05 * ones,  # y2·y4^2，k = 2 lambda - i·omega_p
+        (1, 0, 1, 0, 0, 1): 0.03 * ones,  # y1·y3·y6，k = -lambda + i·omega_v - i·omega_v
     }
     for pow_t, h in elim_terms.items():
         k = _characteristic_freq(pow_t, lam, wp, wv)
@@ -540,14 +540,14 @@ def test_keep_criteria_predicates():
 
     # invariant：只看 pow(1)==pow(4)
     assert _is_invariant_term((2, 1, 0, 2, 0, 0))  # pow1==pow4==2，保留
-    assert not _is_invariant_term((2, 1, 0, 1, 0, 0))  # pow1=2≠pow4=1，消去
+    assert not _is_invariant_term((2, 1, 0, 1, 0, 0))  # pow1=2 != pow4=1，消去
     # center：三对共轭全部平衡
     assert _is_center_term((2, 1, 0, 2, 1, 0))  # 全平衡
-    assert not _is_center_term((2, 1, 0, 2, 0, 0))  # pow2=1≠pow5=0
-    assert not _is_center_term((2, 1, 0, 1, 1, 0))  # pow1=2≠pow4=1
+    assert not _is_center_term((2, 1, 0, 2, 0, 0))  # pow2=1 != pow5=0
+    assert not _is_center_term((2, 1, 0, 1, 1, 0))  # pow1=2 != pow4=1
     # invariant 保留的项未必满足 center（center 更严）
     assert _is_invariant_term((0, 3, 0, 0, 1, 0))  # pow1==pow4==0
-    assert not _is_center_term((0, 3, 0, 0, 1, 0))  # 但 pow2=3≠pow5=1
+    assert not _is_center_term((0, 3, 0, 0, 1, 0))  # 但 pow2=3 != pow5=1
 
 
 # ---------------------------------------------------------------------------
@@ -617,7 +617,7 @@ def test_rust_matches_python_reference(l1_context):
 def test_rust_high_max_order_path(l1_context):
     """高 max_order（默认 10）路径可跑通，且与 Python 参照一致。
 
-    拒绝 ``max_order≤4 当完成`` 的简化交付。
+    拒绝 ``max_order <= 4 当完成`` 的简化交付。
     """
     qf = _make_qf_result(l1_context, n=48)
     terms = {}

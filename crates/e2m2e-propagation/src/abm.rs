@@ -1,7 +1,7 @@
 //! Adams-Bashforth-Moulton 4 步预测-校正（PECE）。
 //!
 //! 4 阶方法：Adams-Bashforth 预测器 + Adams-Moulton 校正器，
-//! 附带 Milne 误差估计 `|19/270·(c−p)|`。固定步长 —— 历史缓冲存储等间距 `h` 的导数采样；
+//! 附带 Milne 误差估计 `|19/270·(c-p)|`。固定步长 —— 历史缓冲存储等间距 `h` 的导数采样；
 //! 改变 `h` 需要重新初始化历史缓冲（Python 侧见 `initialize_abm_history`）。
 //!
 //! # 来源
@@ -10,7 +10,7 @@
 //! Milne 因子 `eeFactor = 19/270` 来自第 70 行。
 
 /// Adams-Bashforth 4 步预测器权重，由旧到新
-/// (`history[0]·(−9/24) + … + history[3]·(55/24)`)。
+/// (`history[0]·(-9/24) + … + history[3]·(55/24)`)。
 const PWEIGHTS: [f64; 4] = [-9.0 / 24.0, 37.0 / 24.0, -59.0 / 24.0, 55.0 / 24.0];
 
 /// Adams-Moulton 4 步校正器权重。`CWEIGHTS[0..2]` 乘 `history[1..3]`；
@@ -43,7 +43,7 @@ where
     let n = y.len();
     debug_assert_eq!(history.len(), ABM_STEPS);
 
-    // Predict (Adams-Bashforth): y_p = y + h · Σ pweights[i]·f_{n-3+i}
+    // Predict (Adams-Bashforth): y_p = y + h · Sigma pweights[i]·f_{n-3+i}
     let mut predict = y.to_vec();
     for i in 0..ABM_STEPS {
         for l in 0..n {
@@ -54,7 +54,7 @@ where
     // Evaluate f at the predictor (PECE: first Evaluate).
     let f_pred = f(t + h, &predict)?;
 
-    // Correct (Adams-Moulton): y_c = y + h·(cweights[3]·f_pred + Σ_{i=1..3} cweights[i-1]·history[i])
+    // Correct (Adams-Moulton): y_c = y + h·(cweights[3]·f_pred + Sigma_{i=1..3} cweights[i-1]·history[i])
     let mut correct = y.to_vec();
     for l in 0..n {
         correct[l] += h * CWEIGHTS[3] * f_pred[l];
@@ -90,15 +90,15 @@ mod tests {
 
     #[test]
     fn predictor_weights_sum_to_one() {
-        // Convergence: a consistent linear multistep method has Σ weights = 1.
+        // Convergence: a consistent linear multistep method has Sigma weights = 1.
         let s: f64 = PWEIGHTS.iter().sum();
-        assert!((s - 1.0).abs() < 1e-15, "∑pweights = {s} != 1");
+        assert!((s - 1.0).abs() < 1e-15, "sum pweights = {s} != 1");
     }
 
     #[test]
     fn corrector_weights_sum_to_one() {
         let s: f64 = CWEIGHTS.iter().sum();
-        assert!((s - 1.0).abs() < 1e-15, "∑cweights = {s} != 1");
+        assert!((s - 1.0).abs() < 1e-15, "sum cweights = {s} != 1");
     }
 
     #[test]

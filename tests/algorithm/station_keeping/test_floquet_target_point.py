@@ -2,7 +2,7 @@
 
 合成场景（固定对偶基）按定义断言清零与最小范数性质，并用时变来源与
 时变标称钉住偏差与时刻的取值链。真实 2:1 DRO 上断言注入表与在线数值
-投影两种模态量来源的等价（积分容差量级）与端到端 Δv 序列一致。论文
+投影两种模态量来源的等价（积分容差量级）与端到端 Delta v 序列一致。论文
 数值属结果性对照，不进断言（ADR 0055）。
 """
 
@@ -111,9 +111,9 @@ class TestFloquetTargetPointLaw:
         dv = law.compute_maneuver(
             deviation, 0.0, nominal=ConstantNominal(np.zeros(6)), modal=StubModalSource(dual)
         )
-        # 可行性：机动后漂移坐标为零（约束 n_v·Δv = −α）。
+        # 可行性：机动后漂移坐标为零（约束 n_v·Delta v = -alpha）。
         np.testing.assert_allclose(n_v @ dv, -float(n @ deviation), atol=1e-15)
-        # 共线：Δv 落在 n_v 张成的一维子空间。
+        # 共线：Delta v 落在 n_v 张成的一维子空间。
         np.testing.assert_allclose(np.cross(n_v, dv), np.zeros(3), atol=1e-18)
         # 最小性：任意可行解（本解加零空间扰动）的范数不小于本解。
         null = np.array([n_v[1], -n_v[0], 0.0])
@@ -164,7 +164,7 @@ class TestFloquetTargetPointLaw:
     def test_degenerate_normal_velocity_rejected(self) -> None:
         """速度分块相对全行退化且漂移坐标非零时确定性报错。
 
-        相对判据：‖n_v‖² 低于 ‖n‖² 的 1e-16（相对范数 1e-8）即退化，
+        相对判据：||n_v||^2 低于 ||n||^2 的 1e-16（相对范数 1e-8）即退化，
         绝对值不小但占比可忽略的速度分块同样被拦下。
         """
         dual = np.eye(6)
@@ -179,7 +179,7 @@ class TestFloquetTargetPointLaw:
             )
 
     def test_degenerate_normal_with_zero_drift_gives_zero(self) -> None:
-        """速度分块退化但漂移坐标已为零时，零 Δv 是最小范数解。"""
+        """速度分块退化但漂移坐标已为零时，零 Delta v 是最小范数解。"""
         dual = np.eye(6)
         dual[5] = np.array([0.1, 0.2, 0.0, 0.0, 0.0, 0.0])
         law = FloquetTargetPointLaw()
@@ -367,7 +367,7 @@ class TestSourceEquivalence:
         """非节点查表误差随网格加密按二阶收敛（对拍在线重算值）。
 
         探针取粗网格（101 点）首区间中点：它同时是细网格（301 点）第二
-        区间的中点，两张表在同相位比例位置插值，误差比应为 9（(1/3)²
+        区间的中点，两张表在同相位比例位置插值，误差比应为 9（(1/3)^2
         的倒数），容差放宽到 7 至 11 吸收曲率起伏。
         """
         orbit, dynamics = dro21

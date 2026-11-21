@@ -64,7 +64,7 @@ pub fn rotmat(m: &[[f64; 3]; 3], angle: f64, axis: i32) -> [[f64; 3]; 3] {
 /// SPICELIB `eul2m`：`r = [a3]_ax3 · [a2]_ax2 · [a1]_ax1`。
 ///
 /// `eul2m.c` 逐操作移植：`r = rotate(ax1, a1)` 后连续 `rotmat` 左乘。
-/// 相邻轴号不等（ax1≠ax2 且 ax2≠ax3，ax1 与 ax3 可同，如 3-1-3）由调用方
+/// 相邻轴号不等（ax1 != ax2 且 ax2 != ax3，ax1 与 ax3 可同，如 3-1-3）由调用方
 /// 保证（CSPICE 在此报 SPICE(BADAXISNUMBERS)；本仓调用面 axes 均合法，
 /// 非法轴按 `panic` 快速失败）。
 pub fn eul2m(a1: f64, a2: f64, a3: f64, ax1: i32, ax2: i32, ax3: i32) -> [[f64; 3]; 3] {
@@ -155,12 +155,12 @@ pub fn eul2xf(eulang: &[f64; 6], axisa: i32, axisb: i32, axisc: i32) -> [[f64; 6
 
 /// Fortran `d_mod(x, y)`——**mice 编译版**（`IEEE_drem` 未定义，走 f2c
 /// 兜底分支）：`q = trunc(x/y)`（商来自**舍入后的除法**），结果
-/// `x − y·q`，符号随 x。
+/// `x - y·q`，符号随 x。
 ///
 /// 注意不能用 Rust 的 `%`（= 精确 IEEE fmod，商精确）：对大角度
 /// （IAU W 多项式、BPC 第三角累积角）两者相差 1e-13 量级，破坏与
 /// CSPICE 的逐位一致（tisbod/pcke02 实测钉死）。`pcke02.c` 的第三角
-/// `mod 2π` 与 `tisbod.c` 的 `w = d_mod(w, twopi)` 用。
+/// `mod 2 pi` 与 `tisbod.c` 的 `w = d_mod(w, twopi)` 用。
 pub fn pos_mod(x: f64, y: f64) -> f64 {
     let mut quotient = x / y;
     if quotient >= 0.0 {
@@ -192,7 +192,7 @@ pub(crate) fn xpose(m: &[[f64; 3]; 3]) -> [[f64; 3]; 3] {
 }
 
 /// 6×6 状态变换矩阵的逆（SPICELIB `invstm` = `xposbl`）：仅对角 3×3 块
-/// 转置，零块原样。`[[r,0],[drdt,r]]⁻¹ = [[rᵀ,0],[drdtᵀ,rᵀ]]`。
+/// 转置，零块原样。`[[r,0],[drdt,r]]^-1 = [[r^T,0],[drdt^T,r^T]]`。
 pub(crate) fn invstm(m: &[[f64; 6]; 6]) -> [[f64; 6]; 6] {
     let mut out = [[0.0_f64; 6]; 6];
     for i in 0..3 {
@@ -250,12 +250,12 @@ mod tests {
         let v = crate::spice_ffi::mat3_mul_vec(&r, &[1.0, 0.0, 0.0]);
         assert_close(v[0], 0.0, 1e-15, "x'");
         assert_close(v[1], -1.0, 1e-15, "y'");
-        // 正交：r·rᵀ = I。
+        // 正交：r·r^T = I。
         let rt = xpose(&r);
         let p = mxm(&r, &rt);
         for (i, row) in p.iter().enumerate() {
             for (j, x) in row.iter().enumerate() {
-                assert_close(*x, if i == j { 1.0 } else { 0.0 }, 1e-14, "r·rᵀ");
+                assert_close(*x, if i == j { 1.0 } else { 0.0 }, 1e-14, "r·r^T");
             }
         }
     }

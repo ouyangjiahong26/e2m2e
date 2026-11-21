@@ -24,7 +24,7 @@ baselines must be distinguished from model-carried constants.**
 
 Ordered by impact; all real in current code:
 
-1. **Earth-Moon mass ratio μ forks across languages (worst)**. Python
+1. **Earth-Moon mass ratio mu forks across languages (worst)**. Python
    production default `data/templates/seed.py` = `0.0121506683`
    (Szebehely's 1965 value); Rust `cr3bp.rs` = `0.0121505856`; Python
    `normal_form/constants.py` = `0.012150585609624` (qiao convention). Within
@@ -49,17 +49,17 @@ Ordered by impact; all real in current code:
    (relativistic_correction.py). Rust `relativistic.rs` and Python
    `relativistic_correction.py` are both relativistic corrections yet each uses
    its own.
-8. **Solar constant/SRP pressure only in comments**: 1367 W/m² appears only in
+8. **Solar constant/SRP pressure only in comments**: 1367 W/m^2 appears only in
    `srp.py`/`ecom_srp.py` comments; light speed `2.998e8` is a comment
    approximation, true values only inside Rust `relativistic.rs` and parameter
    defaults.
-9. **Time constants repeatedly defined**: `86400` ≥9 places, `365.25` ≥7,
-   `36525` ≥4, all independent.
+9. **Time constants repeatedly defined**: `86400` >= 9 places, `365.25` >= 7,
+   `36525` >= 4, all independent.
 
 Also: `systems.py` defines `MU_EARTH` but `data/templates/__init__.py` doesn't
 export it; `hohmann.py` bypasses the top-level package to import directly.
 
-### Key fact: none of μ's three values is computed
+### Key fact: none of mu's three values is computed
 
 - `0.0121506683`: recorded in Szebehely (1967)'s appendix as the 1965 value;
   historical inheritance.
@@ -91,7 +91,7 @@ nobody can say which set is the baseline.
 
 3. **Multiple baselines coexist; programs choose per scenario.** This is the
    fundamental difference from hard unification: don't anoint a single value;
-   provide several **self-consistent baseline sets** (within each set GM, μ,
+   provide several **self-consistent baseline sets** (within each set GM, mu,
    characteristic length are mutually consistent and share provenance);
    callers pick per mission. Baselines include at least:
    - `DE440`: current SPICE ephemeris — the default for ephemeris dynamics.
@@ -103,15 +103,15 @@ nobody can say which set is the baseline.
      are **not merged into baselines**; they stay with their force models.
 
 4. **Default baseline selection**:
-   - EM mass ratio μ, characteristic length/time: **unify on DE ephemeris
+   - EM mass ratio mu, characteristic length/time: **unify on DE ephemeris
      values**, retiring the 1965 value `0.0121506683`. CR3BP orbit families
-     default to `DE421` (μ = 0.012150585350562453), matching mainstream
+     default to `DE421` (mu = 0.012150585350562453), matching mainstream
      literature (Folta 2022, Topputo 2013, revised Szebehely); ephemeris
      dynamics defaults to `DE440`.
    - Earth geometric parameters (radius, flattening, J2): near-Earth scenes
      default `WGS84`.
    - Solar radiation/SRP: defaults to traditional engineering value
-     1367 W/m² (GMAT-compatible), with modern TSI 1361 W/m² as alternative.
+     1367 W/m^2 (GMAT-compatible), with modern TSI 1361 W/m^2 as alternative.
 
 5. **Single source + generated alignment; Python/Rust never hand-copy their
    own.**
@@ -132,40 +132,40 @@ nobody can say which set is the baseline.
 
 7. **Verification**: new constants-consistency tests: same quantity asserted
    equal across Python/Rust; within-baseline self-consistency assertions
-   (μ == GM_moon/(GM_earth+GM_moon); t* == sqrt(l³/GM_total)); rewrite
+   (mu == GM_moon/(GM_earth+GM_moon); t* == sqrt(l^3/GM_total)); rewrite
    `systems.py`'s "already unified" comments to this layer's true state.
 
 ## Recommended value choices
 
 The table below gives recommended baseline values per quantity plus retained
-alternatives. Units uniformly km/s/kg (GM in km³/s²).
+alternatives. Units uniformly km/s/kg (GM in km^3/s^2).
 
 ### Universal physical constants (one set repo-wide)
 
 | Constant | Value | Unit | Source |
 |---|---|---|---|
 | Light speed c | 299792.458 | km/s | defined (SI) |
-| Gravitational constant G | 6.67430e-20 | km³/(kg·s²) | CODATA 2018 (already used in systems.py; keep) |
+| Gravitational constant G | 6.67430e-20 | km^3/(kg·s^2) | CODATA 2018 (already used in systems.py; keep) |
 | Astronomical unit AU | 149597870.7 | km | IAU 2012 Resolution B2 (already used; keep) |
 | Seconds per day | 86400 | s | defined |
 | Julian year | 365.25 | day | defined |
 | Julian century | 36525 | day | defined |
-| Solar constant (flux) | 1367 (default) / 1361 (modern TSI alt.) | W/m² | GMAT IERS 1996 / Pesce 2023 |
-| SRP pressure at 1 AU | derived flux/c | N/m² | derived; not separately defined |
+| Solar constant (flux) | 1367 (default) / 1361 (modern TSI alt.) | W/m^2 | GMAT IERS 1996 / Pesce 2023 |
+| SRP pressure at 1 AU | derived flux/c | N/m^2 | derived; not separately defined |
 
 ### Earth-Moon system baseline (CR3BP/BCR4BP characteristic scales)
 
-| Baseline | μ | Characteristic length l* (km) | Characteristic time t* (s) | Source |
+| Baseline | mu | Characteristic length l* (km) | Characteristic time t* (s) | Source |
 |---|---|---|---|---|
 | `DE421` (orbit-family default) | 0.012150585350562453 | 384400.0 | 375190.2588926273 | Folta 2022 Table 2 |
 | `DE440` (ephemeris default) | 0.012150584394709708 | derived from GMs & ephemeris | derived from GMs | JPL DE440 |
 | ~~1965 legacy~~ | ~~0.0121506683~~ | — | — | **retired** (Szebehely 1965) |
 
-Note: t*, l*, GM satisfy `t* = sqrt(l*³ / GM_total)`; in-set consistency via
+Note: t*, l*, GM satisfy `t* = sqrt(l*^3 / GM_total)`; in-set consistency via
 assertions, never filled independently. DE421's t* equals Folta 2022's
 3.751902588926273e5 s.
 
-### Body GMs (km³/s², by baseline)
+### Body GMs (km^3/s^2, by baseline)
 
 | Body | DE440 | DE421 | WGS-84 |
 |---|---|---|---|
@@ -208,7 +208,7 @@ GMAT itself carries both for different purposes; e2m2e follows suit per scene.
 e2m2e/data/constants/
 ├── __init__.py          # unified export entry
 ├── universal.py         # universal constants (c/G/AU/time/solar constant)
-├── datums.py            # baseline definitions (DE421/DE440/WGS84: GM/μ/l*/t*)
+├── datums.py            # baseline definitions (DE421/DE440/WGS84: GM/mu/l*/t*)
 ├── bodies.py            # body catalog (radii/flattening/NAIF ID/rotation)
 └── sources.py           # datum/source enums & metadata (provenance per value)
 ```
@@ -229,25 +229,25 @@ e2m2e/data/constants/
    WGS-84 split, are **each correct in their own scenario**; hard unification
    breaks model self-consistency. Today's mess isn't too many values but
    nobody saying which set a value belongs to and where it applies.
-2. **Baseline sets over loose values**: μ, l*, t*, GM must share provenance to
-   be self-consistent (mixing CR3BP's μ and l* across sources desyncs orbit
+2. **Baseline sets over loose values**: mu, l*, t*, GM must share provenance to
+   be self-consistent (mixing CR3BP's mu and l* across sources desyncs orbit
    families from literature). Packaging one source's values as a baseline beats
    managing constants one-by-one for internal consistency.
 3. **Single source + generated alignment**: GMAT's lesson — centralization is
    necessary but insufficient: it centralized yet still grew three AU values.
    e2m2e spans Python/Rust; it needs an added cross-language single-origin
    enforcement (generation or alignment tests), or post-merge it forks again.
-4. **Provenance is documentation**: μ's three-value lesson shows constants
+4. **Provenance is documentation**: mu's three-value lesson shows constants
    without stated sources equal no constants. Every value annotated with origin;
    later disputes have paper trails.
 
 ## Consequences
 
 - New `data/constants/` layer, peer to `data/templates/`.
-- μ defaults switch from 1965 legacy to DE values. **This changes CR3BP orbit
+- mu defaults switch from 1965 legacy to DE values. **This changes CR3BP orbit
   family/libration point numerical results** — flag prominently in CHANGELOG
   and update affected test baselines uniformly (conftest, examples, normal-form).
-- μ fork between Rust `cr3bp.rs` and Python `seed.py` eliminated; solar-radius
+- mu fork between Rust `cr3bp.rs` and Python `seed.py` eliminated; solar-radius
   fork between `relativistic.rs` and `relativistic_correction.py` eliminated.
 - `manager.py`'s GM queries route through baselines.
 
@@ -259,7 +259,7 @@ e2m2e/data/constants/
    toward starting with tests.
 2. **Fate of `systems.py`**: keep re-export compatibility after migration, or
    repoint all imports directly? Leaning direct repoint, no double layer.
-3. **μ switch compatibility**: retain an explicit `datum="legacy1965"` option
+3. **mu switch compatibility**: retain an explicit `datum="legacy1965"` option
    on CR3BP_System to reproduce old results, or clean cut? Leaning clean cut +
    CHANGELOG note; old value unsupported.
 

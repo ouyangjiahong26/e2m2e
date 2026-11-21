@@ -55,10 +55,10 @@ class NormalFormContext:
         mu_s: 归一化太阳引力常数（无量纲）。
         jd0: 参考历元儒略日。
         libration_position: 平动点在无量纲会合系下的 ``(3,)`` 坐标。
-        gamma: 共线平动点的 γ 值；L4/L5 为 ``None``。
+        gamma: 共线平动点的 gamma 值；L4/L5 为 ``None``。
         base_frequencies: 基础频率 ``(omega_1, ..., omega_4)``。
         central_frequencies: 中心流形频率 ``(nu_1, nu_2)``。
-        characteristic_exponent: 特征指数 λ。
+        characteristic_exponent: 特征指数 lambda。
     """
 
     def __init__(
@@ -145,8 +145,8 @@ class NormalFormContext:
             self.libration_point, self.mu, gamma=self.gamma
         )
 
-        # 频率体系（可选 frequency_scale 缩放，用于 γ 缩放坐标：t'=t/γ^{3/2}
-        # 使频率变为 ω·γ^{3/2}，让 Hamiltonian 高阶系数 c_n=O(1)）
+        # 频率体系（可选 frequency_scale 缩放，用于 gamma 缩放坐标：t'=t/gamma^{3/2}
+        # 使频率变为 omega·gamma^{3/2}，让 Hamiltonian 高阶系数 c_n=O(1)）
         self.frequency_scale: float = float(frequency_scale)
         # CR3BP 模式声明（见 __init__ docstring）：整条约化路径不探 SPICE。
         self.force_cr3bp: bool = bool(force_cr3bp)

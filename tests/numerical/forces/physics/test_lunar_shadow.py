@@ -20,7 +20,7 @@ def _anti_sun_sc_near_moon(system, et: float, alt_km: float = 100.0) -> np.ndarr
     """月球反日侧、月面高度 ``alt_km`` 处的 SC 状态（地心 ICRF）。
 
     SC 置于月球 → 太阳连线的反方向，距月心 ``R_moon + alt_km``。此点处于月球
-    本影锥内（月球视角径 ≫ 太阳视角径）。速度取月球地心速度（shadow 仅用位置）。
+    本影锥内（月球视角径 >> 太阳视角径）。速度取月球地心速度（shadow 仅用位置）。
     """
     spice = system.spice
     moon = spice.get_body_state("MOON", et, "J2000", "EARTH")
@@ -38,10 +38,10 @@ def test_lunar_umbra_shadow_comes_from_moon_not_earth(earth_icrf_system) -> None
     """月球反日侧低轨 SC 应被月球本影遮挡，且该处地球不遮挡。
 
     三联断言用真实星历几何证明“月影”：
-    1. ``bodies=["MOON"]`` → flux ≈ 0（月球投下本影）；
-    2. ``bodies=["EARTH"]`` → flux ≈ 1（该处地球不在 SC-太阳线上，不遮挡——
+    1. ``bodies=["MOON"]`` → flux approx 0（月球投下本影）；
+    2. ``bodies=["EARTH"]`` → flux approx 1（该处地球不在 SC-太阳线上，不遮挡——
        从而排除“阴影其实来自地球”的可能）；
-    3. ``bodies=["EARTH", "MOON"]`` → flux ≈ 0（GMT-6543 合成：任一本影→0，
+    3. ``bodies=["EARTH", "MOON"]`` → flux approx 0（GMT-6543 合成：任一本影→0，
        多遮挡体循环 + 合成在真实双体几何下端到端运行）。
 
     历元取 2025-09-22，远离 2025-09-07 月全食，确保月球不在地影中。
@@ -55,8 +55,10 @@ def test_lunar_umbra_shadow_comes_from_moon_not_earth(earth_icrf_system) -> None
     flux_earth = ConicalShadowModel(bodies=["EARTH"]).flux_factor(et, state, system)
     flux_both = ConicalShadowModel(bodies=["EARTH", "MOON"]).flux_factor(et, state, system)
 
-    assert flux_moon < 1e-6, f"月球应投本影 flux≈0，实际 {flux_moon:.3e}"
-    assert flux_earth > 0.99, f"该处地球不应遮挡 flux≈1（证明阴影源是月球），实际 {flux_earth:.4f}"
+    assert flux_moon < 1e-6, f"月球应投本影 flux approx 0，实际 {flux_moon:.3e}"
+    assert flux_earth > 0.99, (
+        f"该处地球不应遮挡 flux approx 1（证明阴影源是月球），实际 {flux_earth:.4f}"
+    )
     assert flux_both < 1e-6, (
-        f"地+月合成应为本影 flux≈0（GMT-6543 任一本影→0），实际 {flux_both:.3e}"
+        f"地+月合成应为本影 flux approx 0（GMT-6543 任一本影→0），实际 {flux_both:.3e}"
     )

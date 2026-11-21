@@ -139,7 +139,7 @@ class Transfer:
 
         Args:
             initial_guess: 初始猜测，包含 'alpha'、'transfer_time'、't_ins'
-            alpha_range: α 参数范围 (min, max)
+            alpha_range: alpha 参数范围 (min, max)
             departure_state: 手动指定出发点状态 [6]；None 时自动从 DRO 采样
             t_ins_range: RO 上的插入时间范围，默认为完整 RO 周期
             use_relaxed_velocity: 覆盖配置中的 use_relaxed_velocity
@@ -183,7 +183,7 @@ class Transfer:
             period = self._get_ro_period()
             t_ins_range = (t0, t0 + period)
 
-        # 构造 NLP 优化变量（α、转移时间、插入时间）
+        # 构造 NLP 优化变量（alpha、转移时间、插入时间）
         ig = NLPOptimizationVariables(
             alpha=initial_guess["alpha"],
             transfer_time=initial_guess["transfer_time"],

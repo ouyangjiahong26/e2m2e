@@ -3,17 +3,17 @@
 Axial 轨道从 planar Lyapunov 轨道通过 pitchfork 分岔产生（Gómez Type B），
 关于 x 轴对称。与 Halo（Type A, xz 平面对称）的区别：
 
-- Halo: 初始 (x₀, 0, z₀, 0, ẏ₀, 0)：从 xz 平面出发，ż₀=0
-- Axial: 初始 (x₀, 0, 0, 0, ẏ₀, ż₀)：从 xy 平面出发，z₀=0，ż₀≠0
+- Halo: 初始 (x_0, 0, z_0, 0, y_dot_0, 0)：从 xz 平面出发，z_dot_0=0
+- Axial: 初始 (x_0, 0, 0, 0, y_dot_0, z_dot_0)：从 xy 平面出发，z_0=0，z_dot_0 != 0
 
 分岔机制：沿 planar Lyapunov 族行走，在垂直临界轨道处（monodromy 的
 z-vz 块半迹 vt = +1），Lyapunov 轨道的面内振幅不再为零。Axial 族从此
-分岔，继承面内振幅，并叠加面外速度 ż₀。
+分岔，继承面内振幅，并叠加面外速度 z_dot_0。
 
 初猜构造：
 1. 沿 Lyapunov 族扫描，找到 vt = +1 且 Jacobi 在 Haapala 区间的轨道
-2. 取该 Lyapunov 轨道的初始状态 (x₀, 0, 0, 0, ẏ₀, 0)
-3. 叠加小 ż₀ 扰动：(x₀, 0, 0, 0, ẏ₀, ż₀_seed)
+2. 取该 Lyapunov 轨道的初始状态 (x_0, 0, 0, 0, y_dot_0, 0)
+3. 叠加小 z_dot_0 扰动：(x_0, 0, 0, 0, y_dot_0, z_dot_0_seed)
 
 References:
     Gómez, G., et al. (2001). Dynamics and mission design near libration
@@ -61,7 +61,7 @@ def _correct_lyapunov_fixed_x0(
     vy_factor: float,
     T_lin: float,
 ) -> Orbit | None:
-    """固定 x₀ 修正一条 planar Lyapunov 轨道（x 轴对称）。
+    """固定 x_0 修正一条 planar Lyapunov 轨道（x 轴对称）。
 
     首次调用（guess=None）时用线性化特征向量构造种子；后续调用用上一条
     轨道做自然延拓。
@@ -94,7 +94,7 @@ def _correct_lyapunov_fixed_t(
 ) -> Orbit | None:
     """固定半周期修正一条 planar Lyapunov 轨道。
 
-    固定 T_half 时自由变量为 x₀ 和 ẏ₀，绕开了固定 x₀ 步进时在同一 x₀
+    固定 T_half 时自由变量为 x_0 和 y_dot_0，绕开了固定 x_0 步进时在同一 x_0
     处存在多个周期解（Lyapunov vs DRO）导致跳支的问题。
     """
     state = guess.states[0].copy()
@@ -141,10 +141,10 @@ def _scan_axial_bifurcation_seed(
 
     扫描策略：
 
-    1. **种子**：在平动点附近 (x₀ = x_L - 0.01) 用线性化特征向量构造
+    1. **种子**：在平动点附近 (x_0 = x_L - 0.01) 用线性化特征向量构造
        种子，修正出第一条 Lyapunov 轨道。
-    2. **T 延拓**：固定半周期 T_half（自由变量 x₀ 和 ẏ₀），逐步增加 T，
-       用上一条轨道做自然延拓。这绕开了固定 x₀ 步进时在同一 x₀ 处存在
+    2. **T 延拓**：固定半周期 T_half（自由变量 x_0 和 y_dot_0），逐步增加 T，
+       用上一条轨道做自然延拓。这绕开了固定 x_0 步进时在同一 x_0 处存在
        多个周期解（Lyapunov vs DRO）导致跳支的问题。
 
     每条轨道计算 monodromy 的 z-vz 块半迹 vt。找到 vt 跨过 +1 且
@@ -152,7 +152,7 @@ def _scan_axial_bifurcation_seed(
 
     Returns:
         (state0, period)：分岔点处 Lyapunov 轨道的初始状态
-        (x₀, 0, 0, 0, ẏ₀, 0) 与周期。
+        (x_0, 0, 0, 0, y_dot_0, 0) 与周期。
     """
     system = dynamics.system
     if not system.has_L_points:
@@ -167,7 +167,7 @@ def _scan_axial_bifurcation_seed(
     # Jacobi 筛选区间
     C_lo, C_hi = _AXIAL_C_RANGES.get(libration_point, (2.5, 3.5))
 
-    # ---- 种子轨道：x₀ = x_L - 0.01 修正一条 Lyapunov 轨道 ----
+    # ---- 种子轨道：x_0 = x_L - 0.01 修正一条 Lyapunov 轨道 ----
     x0_seed = x_L - 0.01
     seed_orbit = _correct_lyapunov_fixed_x0(
         dynamics,
@@ -179,7 +179,7 @@ def _scan_axial_bifurcation_seed(
         T_lin=T_lin,
     )
     if seed_orbit is None:
-        raise RuntimeError(f"L{libration_point} Lyapunov 种子轨道修正失败 (x₀={x0_seed:.4f})")
+        raise RuntimeError(f"L{libration_point} Lyapunov 种子轨道修正失败 (x_0={x0_seed:.4f})")
 
     # ---- T 延拓扫描 ----
     scan: list[tuple[float, Orbit, float, float]] = []  # (T, orbit, vt, C)
@@ -282,7 +282,7 @@ def compute_axial_initial_guess(
     """构造 Axial 轨道初猜状态。
 
     从 planar Lyapunov 族的垂直临界轨道（Gómez Type B 分岔点）出发，
-    继承 Lyapunov 轨道的面内振幅 (x₀, ẏ₀)，叠加小 ż₀ 扰动。
+    继承 Lyapunov 轨道的面内振幅 (x_0, y_dot_0)，叠加小 z_dot_0 扰动。
 
     Args:
         dynamics: CR3BP 动力学对象（用于 Lyapunov 族扫描）。
@@ -290,14 +290,14 @@ def compute_axial_initial_guess(
         vz0: 初始 z 方向速度（无量纲 DO/TU），带符号区分上/下族。
 
     Returns:
-        (state0, period)：t=0 的 6 维状态 (x₀, 0, 0, 0, ẏ₀, ż₀)
+        (state0, period)：t=0 的 6 维状态 (x_0, 0, 0, 0, y_dot_0, z_dot_0)
         与分岔 Lyapunov 轨道的周期（无量纲 TU）。
     """
     lyapunov_state, lyapunov_period = _find_axial_bifurcation_seed(dynamics, collinear_point)
 
-    # Axial 种子 = Lyapunov 状态 + ż₀ 扰动
+    # Axial 种子 = Lyapunov 状态 + z_dot_0 扰动
     state0 = lyapunov_state.copy()
-    state0[2] = 0.0  # z₀ = 0（xy 平面出发）
-    state0[5] = vz0  # ż₀ 扰动
+    state0[2] = 0.0  # z_0 = 0（xy 平面出发）
+    state0[5] = vz0  # z_dot_0 扰动
 
     return state0, lyapunov_period

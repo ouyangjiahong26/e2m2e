@@ -1,7 +1,7 @@
 """GMAT ``.cof`` 重力场文件解析测试。
 
 覆盖:
-- 头行（POTFIELD）解析与单位换算（Mu m³/s²×1e9 -> km³/s², R m×1e3 -> km）。
+- 头行（POTFIELD）解析与单位换算（Mu m^3/s^2×1e9 -> km^3/s^2, R m×1e3 -> km）。
 - RECOEF 固定列解析（含 m=0 无 Snm 列、负值紧贴等边界）。
 - 注释行（COMMENT / ``C ``）跳过、END 终止。
 - 系数截断（requested_degree）。
@@ -55,7 +55,7 @@ def _rec_line(n: int, m: int, c: float, s: float | None = None) -> str:
 def _minimal_cof_content() -> str:
     """一个最小但列对齐完整的 COF 文件。
 
-    POTFIELD 头：NNN=005, MMM=005, flag=0, Mu=4.9028e12 (m³/s²×1e9),
+    POTFIELD 头：NNN=005, MMM=005, flag=0, Mu=4.9028e12 (m^3/s^2×1e9),
     RefRadius=1.738e6 (m×1e3), Normalized=1.0。
     系数：含 C00、C10、C20、C21、C22（m=0/1/2 各一例）。
     """
@@ -75,14 +75,14 @@ def _minimal_cof_content() -> str:
 
 
 def test_load_cof_file_parses_header_units(tmp_path):
-    """头行 Mu/RefRadius 单位换算：Mu 除 1e9 得 km³/s², R 除 1e3 得 km。"""
+    """头行 Mu/RefRadius 单位换算：Mu 除 1e9 得 km^3/s^2, R 除 1e3 得 km。"""
     path = tmp_path / "mini.cof"
     path.write_text(_minimal_cof_content())
 
     data = load_cof_file(path)
 
     assert data.model_name == "mini"
-    # 4.9028e12 / 1e9 = 4902.8 km³/s²
+    # 4.9028e12 / 1e9 = 4902.8 km^3/s^2
     assert data.mu == pytest.approx(4902.8)
     # 1.738e6 / 1e3 = 1738.0 km
     assert data.radius == pytest.approx(1738.0)
@@ -236,7 +236,7 @@ def test_load_gravity_file_rejects_unknown_extension(tmp_path):
 
 
 def test_grgm900c_header_gm_radius_degree():
-    """GRGM900C: GM≈4902.8 km³/s², R_ref=1738.0 km, max_degree=360, normalized。"""
+    """GRGM900C: GM approx 4902.8 km^3/s^2, R_ref=1738.0 km, max_degree=360, normalized。"""
     data = load_cof_file(_grgm900c_path())
 
     assert data.mu == pytest.approx(4902.8, rel=1e-4)
@@ -247,7 +247,7 @@ def test_grgm900c_header_gm_radius_degree():
 
 
 def test_grgm900c_coefficients_match_file():
-    """GRGM900C 若干系数与文件原始值一致（C20 ≈ -9.09e-5）。"""
+    """GRGM900C 若干系数与文件原始值一致（C20 approx -9.09e-5）。"""
     data = load_cof_file(_grgm900c_path())
 
     np.testing.assert_allclose(data.C[0, 0], 1.0)

@@ -107,7 +107,7 @@ class KernelQueryMixin:
     # ---- GM 查询（ADR 0048 口径配对）----
 
     def get_gm(self, body: str, datum: str | None = None) -> float:
-        """获取天体的引力参数 GM（km³/s²）。
+        """获取天体的引力参数 GM（km^3/s^2）。
 
         GM 基准默认取 :attr:`ephemeris_datum`（跟随已加载星历内核，ADR 0048）；
         可用 ``datum`` 显式覆盖。该基准下无记录时回退 DE440 并按

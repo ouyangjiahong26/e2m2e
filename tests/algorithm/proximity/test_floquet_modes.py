@@ -1,6 +1,6 @@
 """Floquet 模态基础解集与有界性判据测试（主题 3）。
 
-测试轨道为 2:1 地月 DRO（月心近侧穿越 −0.192 LU，会合系 x0 = 1−μ−0.192，
+测试轨道为 2:1 地月 DRO（月心近侧穿越 -0.192 LU，会合系 x0 = 1-mu-0.192，
 周期约 14.75 d）。论文特征值属结果性对照，只进 docstring，不进断言。
 式(13) 的切向基础解初值可按论文定义独立复算，作为定义性 oracle 在
 test_lvlh_reference_dro21.py 中断言。本文件的断言一律按物理定义
@@ -21,7 +21,7 @@ from e2m2e.data.types.orbit import Orbit
 
 pytestmark = pytest.mark.orchestration
 
-#: 复现的 2:1 DRO 特征值（月心近侧穿越精确取 −0.192 LU；结果性对照不进断言，
+#: 复现的 2:1 DRO 特征值（月心近侧穿越精确取 -0.192 LU；结果性对照不进断言，
 #: 此处仅用于回归钉住收敛轨道本身）。
 _EIGENVALUE_IN_PLANE = complex(-0.742423, 0.669932)
 _EIGENVALUE_OUT_OF_PLANE = complex(0.139176, 0.990268)
@@ -64,7 +64,7 @@ class TestClassification:
             assert support > 0.999
 
     def test_alpha_is_argument(self, modes21) -> None:
-        """每周期转角等于特征值辐角，落在 (0, π)。"""
+        """每周期转角等于特征值辐角，落在 (0, pi)。"""
         for pair in (modes21.in_plane, modes21.out_of_plane):
             assert abs(pair.alpha - float(np.angle(pair.eigenvalue))) < 1e-12
             assert 0.0 < pair.alpha < np.pi
@@ -82,7 +82,7 @@ class TestBasis:
         assert modes.basis.shape == (modes.times.shape[0], 6, 6)
 
     def test_first_grid_point_is_modal_initials(self, modes21) -> None:
-        """网格首点的基矩阵列为各模态初值（Φ(0) = I）。"""
+        """网格首点的基矩阵列为各模态初值（Phi(0) = I）。"""
         modes = modes21
         expected = np.column_stack(
             [
@@ -111,8 +111,8 @@ class TestBasis:
         目标轨迹密网格线性插值后经 RelativeDynamics 逐点线性化积分，
         与单值矩阵路径的差异在登记容差（rtol 2e-4，目标插值主导）内。
         切向与漂移直接对拍，两对中心模态按 a、b 两支复原式覆盖六列中的
-        其余四列：初值 a 对应 cos θ u − sin θ v，初值 b 对应
-        sin θ u + cos θ v。
+        其余四列：初值 a 对应 cos theta u - sin theta v，初值 b 对应
+        sin theta u + cos theta v。
         """
         orbit, dynamics = dro21
         state0 = orbit.states[0]
@@ -179,8 +179,8 @@ class TestBoundedNormal:
         """有界初值的相对状态量级保持不变，漂移初值线性发散。
 
         中心模态初值是有界振荡（不必回到初态），断言其相对状态在六个
-        周期后仍在初始量级；漂移初值的相对状态按每周期约 8 倍 ε 线性
-        增长（ε 为初始扰动幅度）。
+        周期后仍在初始量级；漂移初值的相对状态按每周期约 8 倍 epsilon 线性
+        增长（epsilon 为初始扰动幅度）。
         """
         orbit, dynamics = dro21
         modes = modes21

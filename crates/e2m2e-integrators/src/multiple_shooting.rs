@@ -5,10 +5,10 @@
 //!
 //! ## 算法概述
 //!
-//! 1. 残差向量构建：F_i = φ(t_{i+1}; t_i, x_i) - x_{i+1}
-//! 2. 雅可比矩阵组装：DF[i] = [Φ_i, -I_6]（固定时间）或 [Φ_i, -I_6, -f_i, f_{i+1}]（自由时间）
+//! 1. 残差向量构建：F_i = phi(t_{i+1}; t_i, x_i) - x_{i+1}
+//! 2. 雅可比矩阵组装：DF[i] = [Phi_i, -I_6]（固定时间）或 [Phi_i, -I_6, -f_i, f_{i+1}]（自由时间）
 //! 3. 最小二乘求解：dX = -(DF^T DF)^{-1} DF^T F
-//! 4. 更新：x_new = x_old + α * dX
+//! 4. 更新：x_new = x_old + alpha * dX
 
 use e2m2e_forces::forces::compiled::{compute_total_acceleration_and_jacobian, CompiledForce};
 use e2m2e_forces::forces::compiled_stm::propagate_compiled_stm;
@@ -117,11 +117,11 @@ impl MultipleShootingRustResult {
 
 /// 构建残差向量 F。
 ///
-/// 残差定义：F_i = φ(t_{i+1}; t_i, x_i) - x_{i+1}
+/// 残差定义：F_i = phi(t_{i+1}; t_i, x_i) - x_{i+1}
 /// 即第 i 段积分终端状态与第 i+1 个节点状态的差值。
 ///
 /// **速度加权**：位置分量（j=0..2，km）原值，速度分量（j=3..5，km/s）× vel_weight。
-/// 不加权时位置残差（cislunar 量级几百 km）主导 LM 的 ‖F‖²，速度残差（~0.04 km/s）
+/// 不加权时位置残差（cislunar 量级几百 km）主导 LM 的 ||F||^2，速度残差（~0.04 km/s）
 /// 被忽略，求解器停在位置连续但速度跳变数十 m/s 的局部极小，轨迹实质是需脉冲
 /// 拼接的断弧而非光滑轨道。vel_weight = pos_tol/vel_tol 使两者在容差尺度可比，
 /// LM 真正压速度连续（如 pos_tol=2e-2 km、vel_tol=1e-5 km/s → vel_weight=2000）。
@@ -164,9 +164,9 @@ fn position_velocity_residual(
 ///
 /// 自由变量列块 j 对应第 j 个**自由节点**（由 ``free_pos`` 映射：
 /// ``free_pos[i]`` = 节点 i 在自由变量序列中的位置，固定节点为 ``None``）。
-/// 残差 F_i = φ(x_i) - x_{i+1}，故：
-///   ∂F_i/∂x_i     = Φ_i，列块 = free_pos[i]（i 自由时存在）
-///   ∂F_i/∂x_{i+1} = -I_6，列块 = free_pos[i+1]（i+1 自由时存在）
+/// 残差 F_i = phi(x_i) - x_{i+1}，故：
+///   partial F_i/partial x_i     = Phi_i，列块 = free_pos[i]（i 自由时存在）
+///   partial F_i/partial x_{i+1} = -I_6，列块 = free_pos[i+1]（i+1 自由时存在）
 /// 固定节点的列块整块省略（对自由变量雅可比无贡献）。
 fn build_jacobian_fixed_time(
     stms: &[[f64; 36]],
@@ -180,7 +180,7 @@ fn build_jacobian_fixed_time(
 
     for i in 0..n_seg {
         let r_start = i * 6;
-        // ∂F_i/∂x_i = Φ_i（仅当 x_i 是自由变量）
+        // partial F_i/partial x_i = Phi_i（仅当 x_i 是自由变量）
         if let Some(col_block) = free_pos[i] {
             for row in 0..6 {
                 let w = if row >= 3 { vel_weight } else { 1.0 };
@@ -189,7 +189,7 @@ fn build_jacobian_fixed_time(
                 }
             }
         }
-        // ∂F_i/∂x_{i+1} = -I_6（仅当 x_{i+1} 是自由变量）
+        // partial F_i/partial x_{i+1} = -I_6（仅当 x_{i+1} 是自由变量）
         if let Some(col_block) = free_pos[i + 1] {
             for j in 0..6 {
                 let w = if j >= 3 { vel_weight } else { 1.0 };
@@ -204,10 +204,10 @@ fn build_jacobian_fixed_time(
 ///
 /// 自由变量列块 j 对应第 j 个自由节点（``free_pos`` 映射）；时间变量接在
 /// 状态变量之后，从 ``n_free_nodes*6`` 开始。
-///   ∂F_i/∂x_i     = Φ_i，列块 = free_pos[i]
-///   ∂F_i/∂x_{i+1} = -I_6，列块 = free_pos[i+1]
-///   ∂F_i/∂t_i     = -f(t_i, x_i)
-///   ∂F_i/∂t_{i+1} = f(t_{i+1}, φ_i)
+///   partial F_i/partial x_i     = Phi_i，列块 = free_pos[i]
+///   partial F_i/partial x_{i+1} = -I_6，列块 = free_pos[i+1]
+///   partial F_i/partial t_i     = -f(t_i, x_i)
+///   partial F_i/partial t_{i+1} = f(t_{i+1}, phi_i)
 #[allow(clippy::too_many_arguments)]
 fn build_jacobian_variable_time(
     stms: &[[f64; 36]],
@@ -224,7 +224,7 @@ fn build_jacobian_variable_time(
 
     for i in 0..n_seg {
         let r_start = i * 6;
-        // ∂F_i/∂x_i = Φ_i（仅当 x_i 是自由变量）
+        // partial F_i/partial x_i = Phi_i（仅当 x_i 是自由变量）
         if let Some(col_block) = free_pos[i] {
             for row in 0..6 {
                 let w = if row >= 3 { vel_weight } else { 1.0 };
@@ -233,19 +233,19 @@ fn build_jacobian_variable_time(
                 }
             }
         }
-        // ∂F_i/∂x_{i+1} = -I_6（仅当 x_{i+1} 是自由变量）
+        // partial F_i/partial x_{i+1} = -I_6（仅当 x_{i+1} 是自由变量）
         if let Some(col_block) = free_pos[i + 1] {
             for j in 0..6 {
                 let w = if j >= 3 { vel_weight } else { 1.0 };
                 df[(r_start + j) * n_vars + col_block * 6 + j] = -w;
             }
         }
-        // ∂F_i/∂t_i = -f(t_i, x_i)
+        // partial F_i/partial t_i = -f(t_i, x_i)
         for j in 0..6 {
             let w = if j >= 3 { vel_weight } else { 1.0 };
             df[(r_start + j) * n_vars + n_free_nodes * 6 + i] = -w * f_starts[i][j];
         }
-        // ∂F_i/∂t_{i+1} = f(t_{i+1}, φ_i)
+        // partial F_i/partial t_{i+1} = f(t_{i+1}, phi_i)
         for j in 0..6 {
             let w = if j >= 3 { vel_weight } else { 1.0 };
             df[(r_start + j) * n_vars + n_free_nodes * 6 + i + 1] = w * f_ends[i][j];
@@ -254,17 +254,17 @@ fn build_jacobian_variable_time(
     df
 }
 
-/// 阻尼最小二乘求解：dX = (D^T D + λ I)^{-1} D^T (-F)
+/// 阻尼最小二乘求解：dX = (D^T D + lambda I)^{-1} D^T (-F)
 ///
 /// 用正规方程 + 高斯消元（部分主元）解：
-///   (D^T D + λ I) dX = -D^T F
-/// λ 为 Levenberg-Marquardt 阻尼项：
-/// - 恰定/过定系统 λ≈0 退化为 Gauss-Newton 最小二乘；
+///   (D^T D + lambda I) dX = -D^T F
+/// lambda 为 Levenberg-Marquardt 阻尼项：
+/// - 恰定/过定系统 lambda approx 0 退化为 Gauss-Newton 最小二乘；
 /// - 欠定系统（节点全自由，6N 变量 > 6(N-1) 约束，论文式13 语义）
-///   D^T D 半正定奇异，加 λI 正定化后解是
-///   min ‖D dX + F‖² + λ‖dX‖²，即最小范数偏好，解停留在初猜附近，
+///   D^T D 半正定奇异，加 lambda I 正定化后解是
+///   min ||D dX + F||^2 + lambda||dX||^2，即最小范数偏好，解停留在初猜附近，
 ///   这正是“保形”的数学来源（论文 `C_{k+1}=C_k-D^T(DD^T)^{-1}F`）。
-///   λ 随线搜索失败增大（见 `multiple_shooting_correct`），成功时趋小。
+///   lambda 随线搜索失败增大（见 `multiple_shooting_correct`），成功时趋小。
 fn least_squares_solve(
     df: &[f64],
     f: &[f64],
@@ -280,7 +280,7 @@ fn least_squares_solve(
         }
     }
 
-    // 计算 DF^T DF + λI
+    // 计算 DF^T DF + lambda I
     let mut dtd = vec![0.0_f64; n_vars * n_vars];
     for i in 0..n_vars {
         for j in 0..n_vars {
@@ -293,7 +293,7 @@ fn least_squares_solve(
         dtd[i * n_vars + i] += lam;
     }
 
-    // 求解 (DF^T DF + λI) dX = DF^T (-F)
+    // 求解 (DF^T DF + lambda I) dX = DF^T (-F)
     // 使用高斯消元法（简化版，适合小规模问题）
     let mut augmented = vec![0.0_f64; n_vars * (n_vars + 1)];
     for i in 0..n_vars {
@@ -356,7 +356,7 @@ fn least_squares_solve(
 /// 轨道设计方法》式(13)：**阻尼最小二乘 + 回溯线搜索**。
 /// - 欠定系统（节点全自由，6N 变量 > 6(N-1) 约束）下 LM 阻尼项使解趋
 ///   向**最小范数**（停留在初猜附近），即“保形”的数学来源；
-/// - 回溯线搜索（α 递减到残差下降）防止不稳定轨道全步长 Gauss-Newton
+/// - 回溯线搜索（alpha 递减到残差下降）防止不稳定轨道全步长 Gauss-Newton
 ///   一步发散（STM 谱半径 ~1e7/圈）。
 ///
 /// # Arguments
@@ -373,7 +373,7 @@ fn least_squares_solve(
 /// * `tolerance` - 收敛容差（加权 max 残差：max(pos_res, vel_weight·vel_res)）
 /// * `rtol` - 积分相对容差
 /// * `max_step` - 积分最大步长（可选）
-/// * `vel_weight` - 速度残差加权（位置分量原值、速度分量 × vel_weight 进 ‖F‖²）。
+/// * `vel_weight` - 速度残差加权（位置分量原值、速度分量 × vel_weight 进 ||F||^2）。
 ///   默认建议 pos_tol/vel_tol：使位置与速度在容差尺度可比，避免 LM 偏废速度连续。
 ///   1.0 退化为原混合单位行为（cislunar 下速度被位置主导）。
 /// * `verbose` - 是否输出进度
@@ -590,7 +590,7 @@ pub fn multiple_shooting_correct(
             }
         }
 
-        // 第三步：构建雅可比矩阵（速度行同步加权，保持 DF = W·DF₀ 与加权残差一致）
+        // 第三步：构建雅可比矩阵（速度行同步加权，保持 DF = W·DF_0 与加权残差一致）
         let df = if var_time {
             build_jacobian_variable_time(
                 &stms,
@@ -607,14 +607,14 @@ pub fn multiple_shooting_correct(
         };
 
         // 第四步：LM 阻尼最小二乘 + 回溯线搜索。
-        // 阻尼项 λ 跨迭代保留：成功时减小（朝 Gauss-Newton），失败时增大
+        // 阻尼项 lambda 跨迭代保留：成功时减小（朝 Gauss-Newton），失败时增大
         // （朝 min-norm/最速下降）。全步长 Gauss-Newton 对不稳定轨道（STM
         // 谱半径 1e7/圈）一步就发散，线搜索 + 阻尼是收敛的工程必需。
         let mut accepted = false;
         for _ in 0..8 {
             let ls_result = least_squares_solve(&df, &f, n_seg * 6, n_vars, lam);
 
-            // 第五步：更新变量（回溯线搜索，从 α=1 减半，直到残差下降）
+            // 第五步：更新变量（回溯线搜索，从 alpha=1 减半，直到残差下降）
             let mut alpha = 1.0_f64;
             for _ in 0..16 {
                 let t_try = apply_dx_t(&t_work, &ls_result.dx, n_free_nodes, var_time, alpha);
@@ -716,7 +716,7 @@ fn apply_dx_t(
 
 /// 试算一组状态/时间节点下的最大残差（供回溯线搜索验收）。积分失败视为不下降。
 /// 速度加权与主循环一致，保证线搜索比较的是同一加权目标。
-/// `parallel` 与主循环段积分同开关：线搜索每次 α 试算都全段重积分，是每迭代
+/// `parallel` 与主循环段积分同开关：线搜索每次 alpha 试算都全段重积分，是每迭代
 /// 主要开销之一，段间独立、与主循环段积分同安全前提（strict + 预采样缓存），
 /// rayon 并行与串行位级一致。
 #[allow(clippy::too_many_arguments)]
@@ -867,16 +867,16 @@ mod tests {
         let free_pos = [Some(0usize), Some(1), Some(2)];
         let df = build_jacobian_fixed_time(&stms, 2, 18, &free_pos, 1.0);
         assert_eq!(df.len(), 12 * 18);
-        // 验证结构：DF[0:6, 0:6] = Φ_0 = 0（stms 全 0）
-        // DF[0:6, 6:12] = -I_6（∂F_0/∂x_1）
+        // 验证结构：DF[0:6, 0:6] = Phi_0 = 0（stms 全 0）
+        // DF[0:6, 6:12] = -I_6（partial F_0/partial x_1）
         for i in 0..6 {
             assert!((df[i * 18 + 6 + i] - (-1.0)).abs() < 1e-15);
         }
-        // DF[6:12, 6:12] = Φ_1 = 0（∂F_1/∂x_1）
+        // DF[6:12, 6:12] = Phi_1 = 0（partial F_1/partial x_1）
         for i in 0..6 {
             assert!((df[6 * 18 + 6 + i] - 0.0).abs() < 1e-15);
         }
-        // DF[6:12, 12:18] = -I_6（∂F_1/∂x_2，对角线为 -1）
+        // DF[6:12, 12:18] = -I_6（partial F_1/partial x_2，对角线为 -1）
         for i in 0..6 {
             assert!((df[(6 + i) * 18 + 12 + i] - (-1.0)).abs() < 1e-15);
         }
@@ -890,15 +890,15 @@ mod tests {
         let free_pos = [None, Some(0usize), Some(1)];
         let df = build_jacobian_fixed_time(&stms, 2, 12, &free_pos, 1.0);
         assert_eq!(df.len(), 12 * 12);
-        // DF[0:6, 0:6] = -I_6（∂F_0/∂x_1，x_0 固定无列）
+        // DF[0:6, 0:6] = -I_6（partial F_0/partial x_1，x_0 固定无列）
         for i in 0..6 {
             assert!((df[i * 12 + i] - (-1.0)).abs() < 1e-15);
         }
-        // DF[6:12, 0:6] = Φ_1 = 0（∂F_1/∂x_1）
+        // DF[6:12, 0:6] = Phi_1 = 0（partial F_1/partial x_1）
         for i in 0..6 {
             assert!((df[6 * 12 + i] - 0.0).abs() < 1e-15);
         }
-        // DF[6:12, 6:12] = -I_6（∂F_1/∂x_2，对角线为 -1）
+        // DF[6:12, 6:12] = -I_6（partial F_1/partial x_2，对角线为 -1）
         for i in 0..6 {
             assert!((df[(6 + i) * 12 + 6 + i] - (-1.0)).abs() < 1e-15);
         }
@@ -912,17 +912,17 @@ mod tests {
         let free_pos = [None, Some(0usize), Some(1), None];
         let df = build_jacobian_fixed_time(&stms, 3, 12, &free_pos, 1.0);
         assert_eq!(df.len(), 18 * 12);
-        // DF[0:6, 0:6] = -I_6（∂F_0/∂x_1，x_0 固定、x_1 自由）
+        // DF[0:6, 0:6] = -I_6（partial F_0/partial x_1，x_0 固定、x_1 自由）
         for i in 0..6 {
             assert!((df[i * 12 + i] - (-1.0)).abs() < 1e-15);
         }
-        // DF[6:12, 0:6] = Φ_1 = 0（∂F_1/∂x_1，stms 全 0）
-        // DF[6:12, 6:12] = -I_6（∂F_1/∂x_2）
+        // DF[6:12, 0:6] = Phi_1 = 0（partial F_1/partial x_1，stms 全 0）
+        // DF[6:12, 6:12] = -I_6（partial F_1/partial x_2）
         for i in 0..6 {
             assert!((df[(6 + i) * 12 + 6 + i] - (-1.0)).abs() < 1e-15);
         }
-        // 第三段（i=2）：∂F_2/∂x_2 = Φ_2 = 0（stms 全 0），
-        // ∂F_2/∂x_3 = -I 但 x_3 固定 → 无列。故 DF[12:18, :] 整块全 0。
+        // 第三段（i=2）：partial F_2/partial x_2 = Phi_2 = 0（stms 全 0），
+        // partial F_2/partial x_3 = -I 但 x_3 固定 → 无列。故 DF[12:18, :] 整块全 0。
         for i in 0..6 {
             for j in 0..12 {
                 assert!((df[(12 + i) * 12 + j] - 0.0).abs() < 1e-15);
@@ -932,7 +932,7 @@ mod tests {
 
     #[test]
     fn test_least_squares_solve() {
-        // 求解 (DF^T DF + λI) dX = DF^T (-F)，λ=0 退化为最小二乘
+        // 求解 (DF^T DF + lambda I) dX = DF^T (-F)，lambda=0 退化为最小二乘
         // DF = [[1, 1], [1, -1]], F = [3, 1]
         // -F = [-3, -1]
         // 解：dX = [-2, -1]（因为 [[1,1],[1,-1]] [-2,-1] = [-3, -1]）

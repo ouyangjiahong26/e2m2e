@@ -41,7 +41,7 @@ class EngineConfig:
     """推进配置：最大推力与比冲。
 
     与 :class:`~e2m2e.algorithm.forces.VariableMassFiniteBurn` 的常量推力语义对齐：
-    打靶求解器在各段用满油门或部分油门（``throttle ∈ [0,1]``）施加推力。
+    打靶求解器在各段用满油门或部分油门（``throttle in [0,1]``）施加推力。
 
     Args:
         t_max: 最大推力（N）。
@@ -63,7 +63,7 @@ class LowThrustSegment:
     """单段常量控制：throttle + 惯性系方向（归一化后的单位向量）。
 
     Args:
-        throttle: 推力幅值系数，``∈ [0, 1]``。
+        throttle: 推力幅值系数，`` in [0, 1]``。
         direction: 推力方向单位向量，惯性系，``(3,)``。
     """
 
@@ -193,7 +193,7 @@ class LowThrustShooting:
         Args:
              n_segments: 段数 N（Q-law 重采样 + 求解器决策变量数 = 3N）。
              target_oe: Q-law 目标 ``(a_T, e_T, i_T)`` （只控 a,e,i）。
-             forces: 非推力力模型（与构造时一致，Q-law 用于查 μ）。
+             forces: 非推力力模型（与构造时一致，Q-law 用于查 mu）。
              step: Q-law 前向积分步长（秒）。
              use_analytic_jac: 打磨阶段用解析雅可比。
              maxiter: SLSQP 最大迭代。
@@ -232,7 +232,7 @@ class LowThrustShooting:
         """求解 min-fuel 低推力打靶。
 
         Args:
-            n_segments: 段数 N，``≥ 1``。决策变量每段 ``(throttle, θ₁, θ₂)``，
+            n_segments: 段数 N，`` >= 1``。决策变量每段 ``(throttle, theta_1, theta_2)``，
                 总数 ``3N`` （角度参数化方向，Du 2024 式 5）。
             x0: 初猜决策向量 ``(3N,)``；None 时 throttle 全满、方向角对齐初速。
             throttle_bounds: throttle 上下界，默认 ``(0, 1)``。
@@ -295,7 +295,7 @@ class LowThrustShooting:
         """默认初猜：throttle 全满，方向角对齐初速方向。"""
         v0 = self._initial_state[3:6]
         v_hat = v0 / np.linalg.norm(v0)
-        # 反推初速方向的 (θ₁, θ₂)：θ₁=atan2(vy,vx)，θ₂=asin(vz)
+        # 反推初速方向的 (theta_1, theta_2)：theta_1=atan2(vy,vx)，theta_2=asin(vz)
         theta1 = float(np.arctan2(v_hat[1], v_hat[0]))
         theta2 = float(np.arcsin(v_hat[2]))
         seg = np.array([1.0, theta1, theta2])
@@ -306,14 +306,14 @@ class LowThrustShooting:
         n_segments: int,
         throttle_bounds: tuple[float, float],
     ) -> tuple[np.ndarray, np.ndarray]:
-        """组装决策变量上下界：[throttle_i, θ₁_i, θ₂_i] × N。"""
+        """组装决策变量上下界：[throttle_i, theta_1_i, theta_2_i] × N。"""
         t_lo, t_hi = throttle_bounds
         seg_lb = np.array([t_lo, -np.pi, -np.pi / 2])
         seg_ub = np.array([t_hi, np.pi, np.pi / 2])
         return np.tile(seg_lb, n_segments), np.tile(seg_ub, n_segments)
 
     def _decode_segments(self, y: npt.NDArray[np.floating]) -> list[tuple[float, float, float]]:
-        """决策向量 -> 各段 (throttle, θ₁, θ₂) 列表。
+        """决策向量 -> 各段 (throttle, theta_1, theta_2) 列表。
 
         油门越出物理范围 [0, 1] 时抛 ``ValueError``：SLSQP 受 bounds
         约束输出本不应越界，越界说明约束未生效或决策非法；静默 clip 会掩盖
@@ -388,7 +388,7 @@ class LowThrustShooting:
         """带灵敏度的接龙传播，返回 (末态质量, 末态[r,v] 6D, 全雅可比 6×3N)。
 
         每段调 ``propagate_compiled_lowthrust_sensitivity``，收末端灵敏度 S(7×3)
-        与 STM Φ(6×6)。全局末端对段 i 控制的雅可比 = 复合 STM(段 i+1..N) · S_i
+        与 STM Phi(6×6)。全局末端对段 i 控制的雅可比 = 复合 STM(段 i+1..N) · S_i
         的前 6 行。复合 STM 从后往前累积。
         """
         from e2m2e.integrators import RkMethod, propagate_compiled_lowthrust_sensitivity
@@ -400,7 +400,7 @@ class LowThrustShooting:
         t_max = self._engine.t_max
         isp = self._engine.isp
 
-        # 先正向接龙，收集每段末端 state7、Φ(6×6)、S(7×3)
+        # 先正向接龙，收集每段末端 state7、Phi(6×6)、S(7×3)
         seg_ends: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
         state = np.concatenate([self._initial_state, [self._initial_mass]])
         for i, (throttle, theta1, theta2) in enumerate(segs):
@@ -424,14 +424,14 @@ class LowThrustShooting:
             state = end_state  # 下段初态
 
         final_state7 = seg_ends[-1][0]
-        # 链式雅可比：从后往前累积复合 STM，J_i = Φ_{i+1..N} · S_i（前 6 行）
+        # 链式雅可比：从后往前累积复合 STM，J_i = Phi_{i+1..N} · S_i（前 6 行）
         jac = np.zeros((6, 3 * n_segments))
         composite_phi = np.eye(6)  # 末端到末端
         for i in range(n_segments - 1, -1, -1):
             end_state_i, end_stm_i, end_sens_i = seg_ends[i]
             # J_i（段 i 控制对全局末端的灵敏度）= composite_phi · S_i[:6, :]
             jac[:, i * 3 : (i + 1) * 3] = composite_phi @ end_sens_i[:6, :]
-            # 更新复合 STM：composite_phi = Φ_{i+1..N} → Φ_{i..N} = composite_phi · Φ_i
+            # 更新复合 STM：composite_phi = Phi_{i+1..N} → Phi_{i..N} = composite_phi · Phi_i
             composite_phi = composite_phi @ end_stm_i
 
         final_mass = float(final_state7[6])
@@ -498,14 +498,14 @@ class LowThrustShooting:
         return -float(states[-1][6])
 
     def _fuel_jacobian(self, y: npt.NDArray[np.floating]) -> npt.NDArray[np.floating]:
-        """目标解析雅可比：∂(-m_f)/∂y。
+        """目标解析雅可比：partial (-m_f)/partial y。
 
-        ∂m_f/∂(段 i 控制) = 末态质量对段 i 控制的灵敏度 = 复合 STM 的质量行
-        与 S_i 质量行的复合。质量不进 6×6 STM（ṁ 只依赖 throttle），故段 i 之后
-        的质量变化只来自段 i 自身的 ∂m_f/∂(段 i throttle) = S_i[6, 0]·dt... 但
-        实际上质量是单调累积：末态质量 = 初态 - Σ 燃料消耗，燃料消耗只依赖各段
-        throttle 与段长。因此 ∂m_f/∂(段 i throttle) = -T_max·dt/(Isp·g0)，
-        ∂m_f/∂θ = 0。
+        partial m_f/partial (段 i 控制) = 末态质量对段 i 控制的灵敏度 = 复合 STM 的质量行
+        与 S_i 质量行的复合。质量不进 6×6 STM（m_dot 只依赖 throttle），故段 i 之后
+        的质量变化只来自段 i 自身的 partial m_f/partial (段 i throttle) = S_i[6, 0]·dt... 但
+        实际上质量是单调累积：末态质量 = 初态 - Sigma 燃料消耗，燃料消耗只依赖各段
+        throttle 与段长。因此 partial m_f/partial (段 i throttle) = -T_max·dt/(Isp·g0)，
+        partial m_f/partial theta = 0。
         """
         from e2m2e.integrators import propagate_compiled_lowthrust_sensitivity  # noqa: F401
 
@@ -514,7 +514,11 @@ class LowThrustShooting:
         dm_dthr = -self._engine.t_max * dt / (self._engine.isp * g0)
         jac = np.zeros(len(y))
         for i in range(len(y) // 3):
-            jac[i * 3] = -dm_dthr  # ∂(-m_f)/∂throttle = -∂m_f/∂thr = +(T dt/Isp g0)
+            jac[
+                i * 3
+            ] = (
+                -dm_dthr
+            )  # partial (-m_f)/partial throttle = -partial m_f/partial thr = +(T dt/Isp g0)
         return jac
 
     def _terminal_constraint(self, y: npt.NDArray[np.floating]) -> npt.NDArray[np.floating]:

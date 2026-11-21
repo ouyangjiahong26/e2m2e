@@ -253,7 +253,7 @@ class Spatiography:
 
         Primer §4.2–§4.4 / §5.3 的共振与长期解析骨架：Gallardo 半解析
         共振半宽包络（式 100–104，计算设置对齐 Fig. 8：共面切片、
-        Simon 1994 月根数、2ρ_H 近遇截断）、拱线驻定 loci（式 75–78）、
+        Simon 1994 月根数、2 rho_H 近遇截断）、拱线驻定 loci（式 75–78）、
         vZLK 相图与时间尺度（式 64–71）。1:1 共振带宽系统性高估
         （论文 §5.3 声明），不得当 gateway 边界用。
         """
@@ -290,7 +290,7 @@ class Spatiography:
                     n_lambda=request.n_lambda,
                 )
                 caveat = (
-                    "Gallardo 半解析包络（式 100–104），共面切片 + 2ρ_H 近遇截断；"
+                    "Gallardo 半解析包络（式 100–104），共面切片 + 2 rho_H 近遇截断；"
                     "crossing diagnostic 而非物理边界。1:1 带系统性高估（论文 §5.3）"
                 )
                 for env in result.envelopes:
@@ -418,7 +418,7 @@ class Spatiography:
 
         Primer §7.3 (a, e) 宿命图管线：Table 4 六制图域网格 × 命名场景
         （2027-08-02 日全食历元统一初值切片），逐格传播 EM/EMS 点质量
-        模型，输出 MEGNO Ȳ 场与八类宿命场 + 诊断量。大数组建议走
+        模型，输出 MEGNO Y_bar 场与八类宿命场 + 诊断量。大数组建议走
         sidecar 二进制帧（E2M2 帧，ADR 0035）。
         """
         try:
@@ -496,7 +496,7 @@ class Spatiography:
                         )
                     ],
                     "gateway_tisserand_note": (
-                        f"共面 T☾(a=a☾, e=0) = {t_moon:.3f}，低于第一颈口阈值 "
+                        f"共面 T_moon(a=a_moon, e=0) = {t_moon:.3f}，低于第一颈口阈值 "
                         f"C1 = {crit['C1']:.3f}（精确求根口径）：circumlunar_gateway 域为开放"
                         " gateway 拓扑（论文 §7.3）"
                     ),

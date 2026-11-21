@@ -49,7 +49,7 @@ class ControlOrbitRequest(_ApiModel):
         default=1,
         ge=1,
         le=2,
-        description="特征点模式：1=Lissajous（ẋ=0）、2=Halo/NRHO（ẋ=0 且 ż=0）",
+        description="特征点模式：1=Lissajous（x_dot=0）、2=Halo/NRHO（x_dot=0 且 z_dot=0）",
     )
     control_interval: float = Field(default=30.0, gt=0.0, description="控制时间间隔（天）")
     feedback_arc: float = Field(default=28.0, gt=0.0, description="目标点模式反馈弧段（天）")
@@ -86,7 +86,7 @@ class ControlOrbitRequest(_ApiModel):
         default=None,
         min_length=9,
         max_length=9,
-        description="DYB 系数（9 元素）：元素 1=等效面质比（m²/kg），其余为相对比值",
+        description="DYB 系数（9 元素）：元素 1=等效面质比（m^2/kg），其余为相对比值",
     )
     earth_degree: int = Field(default=2, ge=2, le=120, description="地球引力场阶数（控制力模型）")
     moon_degree: int = Field(default=2, ge=2, le=120, description="月球引力场阶数（控制力模型）")
@@ -100,7 +100,7 @@ class ControlOrbitRequest(_ApiModel):
         default=None,
         min_length=9,
         max_length=9,
-        description="真实力模型 DYB 系数（9 元素）：元素 1=等效面质比（m²/kg），其余为相对比值",
+        description="真实力模型 DYB 系数（9 元素）：元素 1=等效面质比（m^2/kg），其余为相对比值",
     )
     real_earth_degree: int = Field(
         default=10, ge=2, le=120, description="地球引力场阶数（真实力模型）"
@@ -122,7 +122,7 @@ class ControlOrbitRequest(_ApiModel):
         default=None,
         min_length=3,
         max_length=3,
-        description="常值 SRP 力矩 [τx,τy,τz]（N·m），逐元素：x/y/z 分量力矩",
+        description="常值 SRP 力矩 [tau x,tau y,tau z]（N·m），逐元素：x/y/z 分量力矩",
     )
     # TIGHT/SPECIAL 模式迭代参数
     tight_tolerance_km: float = Field(
@@ -153,7 +153,7 @@ class ControlOrbitRequest(_ApiModel):
 
     mu: float | None = Field(
         default=None,
-        description="CR3BP 质量比 μ（透传到响应，画地月/L 点标注用）；算法层不产 mu",
+        description="CR3BP 质量比 mu（透传到响应，画地月/L 点标注用）；算法层不产 mu",
     )
 
     @model_validator(mode="after")
@@ -181,7 +181,7 @@ class ControlOrbitResponse(ResultResponse):
     )
     mu: float | None = Field(
         default=None,
-        description="CR3BP 质量比 μ（请求透传，画地月/L 点标注用）",
+        description="CR3BP 质量比 mu（请求透传，画地月/L 点标注用）",
     )
     record_id: str | None = Field(
         default=None,

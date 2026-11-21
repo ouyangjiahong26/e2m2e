@@ -5,7 +5,7 @@
 拟合长期漂移率。两个消费者曾各自持有一份逐行等价的实现，任一侧修
 数值问题都会漏掉另一侧，本模块把这两件事收敛为单一实现。
 
-输入为惯性系位置速度（km、km/s），中心天体引力参数单位 km³/s²。
+输入为惯性系位置速度（km、km/s），中心天体引力参数单位 km^3/s^2。
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ def cartesian_to_elements(states: np.ndarray, mu: float) -> dict[str, np.ndarray
 
     Args:
         states: ``(n, 6)`` 数组 ``[x, y, z, vx, vy, vz]``（中心天体惯性系）。
-        mu: 中心天体引力参数（km³/s²）。
+        mu: 中心天体引力参数（km^3/s^2）。
 
     Returns:
         各键 → ``(n,)`` 数组的字典：``a``（km）、``e``、``i``（度）、
@@ -52,7 +52,7 @@ def cartesian_to_elements(states: np.ndarray, mu: float) -> dict[str, np.ndarray
 
         inc = np.degrees(np.arccos(np.clip(h[:, 2] / h_norm, -1.0, 1.0)))
 
-        # 升交点矢量与保护除法（n_norm≈0 时分母换 1，分支掩码另行归零）
+        # 升交点矢量与保护除法（n_norm approx 0 时分母换 1，分支掩码另行归零）
         n_vec = np.cross(np.array([0.0, 0.0, 1.0]), h)
         n_norm = np.linalg.norm(n_vec, axis=1)
         mask_n = n_norm >= 1e-12

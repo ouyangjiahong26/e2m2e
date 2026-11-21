@@ -1,7 +1,7 @@
 """分区解析尺度（spatiography scales）。
 
 Rosengren et al. 2026《The Astrodynamics Primer on Cislunar and Translunar
-Space》§5 的全部闭式边界尺度，物理单位（km、km³/s²、rad/s）。纯函数形态：
+Space》§5 的全部闭式边界尺度，物理单位（km、km^3/s^2、rad/s）。纯函数形态：
 显式数值参数 + 可选 ``PrimerConstants`` 缺省，无传播、无迭代（照
 ``algorithm/dynamics/potential.py`` 范式）。属 ADR 0014 二档查询；
 分层契约与复现陷阱见 ADR 0041。
@@ -54,13 +54,13 @@ def characteristic_rate_j2(a_km: float, constants: PrimerConstants = PRIMER_DEFA
 def characteristic_rate_lunar_exterior(
     a_km: float, constants: PrimerConstants = PRIMER_DEFAULTS
 ) -> float:
-    """月球外支四极长期特征频率 omega^☾（论文式 96），rad/s。
+    """月球外支四极长期特征频率 omega^moon（论文式 96），rad/s。
 
     .. math:: \\omega^\\mathbb{C} = \\frac{3}{4}\\frac{\\mu_\\mathbb{C}}{\\sqrt{\\mu_\\oplus}}
         \\frac{1-\\sin^2 I_\\mathbb{C}/2}{a_\\mathbb{C}^3(1-e_\\mathbb{C}^2)^{3/2}}\\, a^{3/2}
 
-    倾角因子按原文取 ``1 - sin²I☾/2``（= 0.99596）。原文此处存在排版歧义
-    （另一读法 ``1 - 3/2 sin²I☾`` = 0.98788），两者经五次方根阻尼后对
+    倾角因子按原文取 ``1 - sin^2I_moon/2``（= 0.99596）。原文此处存在排版歧义
+    （另一读法 ``1 - 3/2 sin^2I_moon`` = 0.98788），两者经五次方根阻尼后对
     r_L 的影响仅 +0.11%（48812.40 → 48866.98 km）；本实现取字面读法以
     逐位复现论文 Table 1 值，见 ADR 0041 陷阱注记。
     """
@@ -79,7 +79,7 @@ def characteristic_rate_lunar_exterior(
 def characteristic_rate_solar_exterior(
     a_km: float, constants: PrimerConstants = PRIMER_DEFAULTS
 ) -> float:
-    """太阳外支四极长期特征频率 omega^☉（论文式 97），rad/s。"""
+    """太阳外支四极长期特征频率 omega^sun（论文式 97），rad/s。"""
     c = constants
     return (
         0.75
@@ -100,7 +100,8 @@ def laplace_radius_geolunar(constants: PrimerConstants = PRIMER_DEFAULTS) -> flo
         \\frac{1}{(1-e_\\odot^2)^{3/2}}
 
     terrestrial / cislunar 分界：日月力矩与地球扁率长期效应相当之处。
-    黄金值 48812.40 km = 7.6531 R⊕ = 0.12732 a☾（论文 "≈7.7 R⊕ ≈ 0.13 a☾"）。
+    黄金值 48812.40 km = 7.6531 R_earth = 0.12732 a_moon
+    （论文 " approx 7.7 R_earth approx 0.13 a_moon"）。
     r_L 是纯系统常数——式 95/96/97 均不含卫星根数，与所考察轨道无关。
     """
     c = constants
@@ -118,7 +119,7 @@ def laplace_radius_selenocentric(constants: PrimerConstants = PRIMER_DEFAULTS) -
     """月心 Laplace 半径 rho_L（论文式 124/125），km。
 
     月球扁率力矩与地日四极潮汐相当之处（轴对称小倾角近似，外力矩对月
-    赤道平均、保留 e☾/e☉）。黄金值 3846 km = 2.21 R☾（高约 2109 km）。
+    赤道平均、保留 e_moon/e_sun）。黄金值 3846 km = 2.21 R_moon（高约 2109 km）。
     """
     c = constants
     numerator = 2.0 * c.moon_gm * c.moon_j2 * c.moon_radius_km**2
@@ -134,8 +135,8 @@ def hill_radius_moon(constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
         (\\rho_H)^\\mathbb{C} = a_\\mathbb{C}
         \\left(\\frac{\\mu_\\mathbb{C}}{3\\mu_\\oplus}\\right)^{1/3}
 
-    复现陷阱：论文数值 61364 km（= 35.32 R☾）**只由近似式复现**；完整式
-    ``a☾(μ☾/(3(μ⊕+μ☾)))^{1/3}`` 给 61114 km（差 −250 km）。一阶意义下
+    复现陷阱：论文数值 61364 km（= 35.32 R_moon）**只由近似式复现**；完整式
+    ``a_moon(mu_moon/(3(mu_earth+mu_moon)))^{1/3}`` 给 61114 km（差 -250 km）。一阶意义下
     L1/L2 位于距月 ±rho_H。
     """
     c = constants
@@ -145,7 +146,7 @@ def hill_radius_moon(constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
 def hill_radius_earth(constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
     """地球（Sun–(Earth+Moon) 问题）Hill 尺度 r_H（论文式 111 近似式），km。
 
-    黄金值 ≈ 1.4966e6 km = 3.9034 a☾（T = 210.88 d，论文表值 3.90）。
+    黄金值 approx 1.4966e6 km = 3.9034 a_moon（T = 210.88 d，论文表值 3.90）。
     """
     c = constants
     return c.sun_a_km * (c.earth_gm / (3.0 * c.sun_gm)) ** (1.0 / 3.0)
@@ -154,7 +155,7 @@ def hill_radius_earth(constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
 def soi_laplace_moon(constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
     """月球 Laplace–Tisserand 球形 SOI 代理 rho_SOI（论文式 116），km。
 
-    黄金值 66010 km = 37.99 R☾。角依赖活动面（式 115）在方照 psi=π/2 处
+    黄金值 66010 km = 37.99 R_moon。角依赖活动面（式 115）在方照 psi=pi/2 处
     取该最大值。
     """
     c = constants
@@ -177,8 +178,8 @@ def activity_surface_moon(psi_rad: float, constants: PrimerConstants = PRIMER_DE
 def chebotarev_radius_moon(constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
     """月球 Chebotarev 直接力对等球 rho_Ch（论文式 117），km。
 
-    直接力平衡 mu☾/rho² = mu⊕/a☾²。复算 42520.9 km = 24.47 R☾；
-    论文 km 值 42499 差 0.05%（论文内部舍入），R☾ 比值一致。
+    直接力平衡 mu_moon/rho^2 = mu_earth/a_moon^2。复算 42520.9 km = 24.47 R_moon；
+    论文 km 值 42499 差 0.05%（论文内部舍入），R_moon 比值一致。
     """
     c = constants
     return c.moon_a_km * math.sqrt(c.moon_gm / c.earth_gm)
@@ -193,7 +194,7 @@ def battin_soi_moon(psi_rad: float, constants: PrimerConstants = PRIMER_DEFAULTS
         - \\tfrac{2}{5}\\cos\\psi\\tfrac{1+6\\cos^2\\psi}{1+3\\cos^2\\psi}\\right]^{-1}
 
     **角度约定（陷阱④）**：psi 从反地方向量起——psi=0（背地）给最大
-    64201 km，psi=π（朝地）给最小 52009 km。论文正文行内定义与数值矛盾，
+    64201 km，psi=pi（朝地）给最小 52009 km。论文正文行内定义与数值矛盾，
     按数值复现约定实现（详见模块 docstring 与 ADR 0041）。
     """
     c = constants
@@ -205,13 +206,13 @@ def battin_soi_moon(psi_rad: float, constants: PrimerConstants = PRIMER_DEFAULTS
 
 
 def soi_laplace_earth(constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
-    """地球 Laplace–Tisserand SOI（论文式 120），km。黄金值 ≈ 2.41 a☾。"""
+    """地球 Laplace–Tisserand SOI（论文式 120），km。黄金值 approx 2.41 a_moon。"""
     c = constants
     return c.sun_a_km * (c.earth_gm / c.sun_gm) ** 0.4
 
 
 def chebotarev_radius_earth(constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
-    """地球 Chebotarev 直接力对等球（论文式 121），km。黄金值 0.68 a☾。"""
+    """地球 Chebotarev 直接力对等球（论文式 121），km。黄金值 0.68 a_moon。"""
     c = constants
     return c.sun_a_km * math.sqrt(c.earth_gm / c.sun_gm)
 
@@ -219,7 +220,7 @@ def chebotarev_radius_earth(constants: PrimerConstants = PRIMER_DEFAULTS) -> flo
 def battin_soi_earth(psi_rad: float, constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
     """地球 Battin 一阶 SOI 面（论文式 122），km。
 
-    psi 从反日方向量起（太阳在 psi=π）；日地质量比下变形微弱，方照处
+    psi 从反日方向量起（太阳在 psi=pi）；日地质量比下变形微弱，方照处
     回到 :func:`soi_laplace_earth`。
     """
     c = constants
@@ -239,8 +240,8 @@ def tidal_parity_radius(constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
         \\left(1-\\tfrac{3}{2}\\sin^2 i_\\mathbb{C}\\right)
         \\left(1+\\tfrac{3}{2}e_\\mathbb{C}^2\\right)(1-e_\\odot^2)^{3/2}
 
-    黄金值 447948 km = 1.1684 a☾（T = 34.53 d）。注意本式用月球**内支**
-    因子 ``1 - 3/2 sin²i``，与 r_L 的外支因子 ``1 - sin²I/2`` 不同，勿混用。
+    黄金值 447948 km = 1.1684 a_moon（T = 34.53 d）。注意本式用月球**内支**
+    因子 ``1 - 3/2 sin^2i``，与 r_L 的外支因子 ``1 - sin^2I/2`` 不同，勿混用。
     论文三条 caveat：非 gateway/零速度面/切换面；与 L2 距离贴近纯属巧合；
     非瞬时第三体加速度交接半径。
     """
@@ -262,13 +263,13 @@ def tisserand_parameter(
     inc_rel_moon_rad: float = 0.0,
     constants: PrimerConstants = PRIMER_DEFAULTS,
 ) -> float:
-    """月球 Tisserand 参数 T☾（论文式 140）。
+    """月球 Tisserand 参数 T_moon（论文式 140）。
 
     .. math:: T_\\mathbb{C} = \\frac{a_\\mathbb{C}}{a}
         + 2\\cos I^\\mathbb{C}\\sqrt{\\frac{a}{a_\\mathbb{C}}(1-e^2)}}
 
     Jacobi 常数的轨道根数空间类比（共面退化即论文 Fig. 3 等值线）。
-    参考值：共面 a=a☾ 圆轨道 T☾=3——它**低于**第一个地月颈口开启阈值，
+    参考值：共面 a=a_moon 圆轨道 T_moon=3——它**低于**第一个地月颈口开启阈值，
     是参考值而非阈值本身。
     """
     c = constants
@@ -280,7 +281,7 @@ def geo_radius_km(constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
     """地球静止轨道半径（地心 Kepler，恒星日自转），km。
 
     供 (a,e) 图 GEO 穿越线使用（论文 Fig. 8/11 走廊曲线，横轴量 r_GEO
-    未给数值，此处按恒星日派生，≈42164 km）。GEO 在本框架中**不是**
+    未给数值，此处按恒星日派生， approx 42164 km）。GEO 在本框架中**不是**
     分区判据（论文 §2.3 明确批评以 GEO 为界），仅作走廊参考线。
     """
     c = constants

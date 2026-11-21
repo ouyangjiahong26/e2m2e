@@ -1,7 +1,7 @@
 """InvariantManifold 不变流形计算测试。
 
 用地月 L1 小振幅 Lyapunov 轨道（线性化初猜 + 微分修正生成）验证：
-- 种子生成（形状、只存首点的轨道、ε 线性缩放）
+- 种子生成（形状、只存首点的轨道、epsilon 线性缩放）
 - 稳定流形反向积分后末端比种子更靠近主天体
 """
 
@@ -79,7 +79,7 @@ def l1_lyapunov(_l1_lyapunov_cached) -> Orbit:
 
 @pytest.fixture
 def stable_manifold(l1_lyapunov) -> InvariantManifold:
-    """L1 Lyapunov 稳定流形（ε = 50 km / DU）。"""
+    """L1 Lyapunov 稳定流形（epsilon = 50 km / DU）。"""
     return InvariantManifold(l1_lyapunov, ManifoldKind.STABLE, "-", 50.0 / DU)
 
 
@@ -118,7 +118,7 @@ class TestSeeds:
         assert seeds.shape == (12, 6)
 
     def test_seeds_position_offset_equals_epsilon(self, stable_manifold):
-        """首点种子的位置偏移幅度恰为 ε（位置部分归一化）
+        """首点种子的位置偏移幅度恰为 epsilon（位置部分归一化）
 
         n_points=1 时相位点即轨道首点，种子偏移可直接对照。
         """
@@ -136,7 +136,7 @@ class TestSeeds:
         assert np.all(np.isfinite(seeds))
 
     def test_epsilon_halving_halves_offset(self, l1_lyapunov):
-        """ε 减半时种子初始偏差减半（线性区验证）"""
+        """epsilon 减半时种子初始偏差减半（线性区验证）"""
         epsilon = 100.0 / DU
         m_full = InvariantManifold(l1_lyapunov, ManifoldKind.UNSTABLE, "+", epsilon)
         m_half = InvariantManifold(l1_lyapunov, ManifoldKind.UNSTABLE, "+", epsilon / 2)
@@ -186,7 +186,7 @@ class TestPropagate:
         """稳定流形反向积分后末端比种子更靠近主天体（定性基准）
 
         地月 L1 Lyapunov 稳定流形 "-" 分支反向积分后走向地球；
-        主天体位于会合系 x = -μ。
+        主天体位于会合系 x = -mu。
         """
         earth_pos = np.array([-MU, 0.0, 0.0])
         tube = stable_manifold.propagate(4.0)

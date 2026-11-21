@@ -98,7 +98,7 @@ class EphemerisSystem(System):
             body: 天体名称。
 
         Returns:
-            GM 值，单位 km³/s²。
+            GM 值，单位 km^3/s^2。
         """
         return self.spice.get_gm(body)
 
@@ -137,7 +137,7 @@ class EphemerisSystem(System):
             body: 天体名称。
 
         Returns:
-            GM 值，单位 km³/s²。
+            GM 值，单位 km^3/s^2。
         """
         return self.spice.get_gm(body)
 
@@ -145,6 +145,6 @@ class EphemerisSystem(System):
         """获取所有管理天体的引力常数 (GM) 值。
 
         Returns:
-            与 self.bodies 顺序对应的 GM 值数组，单位通常为 km³/s²。
+            与 self.bodies 顺序对应的 GM 值数组，单位通常为 km^3/s^2。
         """
         return np.array([self.spice.get_gm(body) for body in self.bodies])

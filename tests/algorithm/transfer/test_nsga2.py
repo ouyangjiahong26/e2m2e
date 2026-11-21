@@ -29,7 +29,7 @@ pytestmark = pytest.mark.orchestration
 def zdt1(x: np.ndarray) -> tuple[np.ndarray, float]:
     """ZDT1 经典双目标测试问题。
 
-    Pareto 前沿：f2 = 1 - sqrt(f1)，f1 ∈ [0, 1]。
+    Pareto 前沿：f2 = 1 - sqrt(f1)，f1 in [0, 1]。
     """
     f1 = x[0]
     g = 1.0 + 9.0 * np.sum(x[1:]) / (x.shape[0] - 1)
@@ -40,13 +40,13 @@ def zdt1(x: np.ndarray) -> tuple[np.ndarray, float]:
 def schaffer(x: np.ndarray) -> tuple[np.ndarray, float]:
     """Schaffer N.1 单变量双目标。
 
-    Pareto 前沿：f2 = (sqrt(f1) - 2)^2，f1 ∈ [0, 4]。
+    Pareto 前沿：f2 = (sqrt(f1) - 2)^2，f1 in [0, 4]。
     """
     return np.array([x[0] ** 2, (x[0] - 2.0) ** 2]), 0.0
 
 
 def constrained_sphere(x: np.ndarray) -> tuple[np.ndarray, float]:
-    """带约束球面：min x² + y² 与 (x-1)² + (y-1)²，s.t. x + y >= 1。"""
+    """带约束球面：min x^2 + y^2 与 (x-1)^2 + (y-1)^2，s.t. x + y >= 1。"""
     f1 = x[0] ** 2 + x[1] ** 2
     f2 = (x[0] - 1.0) ** 2 + (x[1] - 1.0) ** 2
     viol = max(0.0, 1.0 - x[0] - x[1])

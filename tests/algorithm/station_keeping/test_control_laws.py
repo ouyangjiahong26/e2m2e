@@ -78,11 +78,11 @@ class TestStrictTargetPointLaw:
         law = StrictTargetPointLaw(feedback_arc_days=28.0, tolerance_km=1.0)
         dv = law.compute_maneuver(state0, t0, propagator=FreeMotionPropagator(), nominal=nominal)
 
-        # 施加 Δv 后外推：r(t_j) = r0 + (v0+dv)·t_j = 标称位置（线性场景下精确）
+        # 施加 Delta v 后外推：r(t_j) = r0 + (v0+dv)·t_j = 标称位置（线性场景下精确）
         v_new = state0[3:] + dv
         r_new = state0[:3] + v_new * t_j
         np.testing.assert_allclose(r_new, nominal.state_at(t_j)[:3], atol=1e-6)
-        # 解析解：Δv = (r_target - r0)/t_j - v0
+        # 解析解：Delta v = (r_target - r0)/t_j - v0
         expected = (nominal.state_at(t_j)[:3] - state0[:3]) / t_j - state0[3:]
         np.testing.assert_allclose(dv, expected, atol=1e-9)
 
@@ -95,7 +95,7 @@ class TestStrictTargetPointLaw:
 
 class TestLooseTargetPointLaw:
     def test_analytic_solution_matches_hand_calc(self):
-        """宽松控制：Δv* 与式 5.36 单节点解析解逐分量一致（当前偏差 p₀/v₀）。"""
+        """宽松控制：Delta v* 与式 5.36 单节点解析解逐分量一致（当前偏差 p_0/v_0）。"""
         t0 = 0.0
         t_j = 28.0 * _SECONDS_PER_DAY
         # 测量状态相对标称有偏差（p0, v0）
@@ -108,7 +108,7 @@ class TestLooseTargetPointLaw:
         law = LooseTargetPointLaw(feedback_arc_days=28.0, q=1.0, r=1.0, s=1e-2)
         dv = law.compute_maneuver(state0, t0, propagator=FreeMotionPropagator(), nominal=nominal)
 
-        # 手算：Φ = [I, t_j·I; 0, I] → A=D=I, B=t_j·I, C=0
+        # 手算：Phi = [I, t_j·I; 0, I] → A=D=I, B=t_j·I, C=0
         stm = _free_flight_stm(t_j)
         a, b, c, d = stm[:3, :3], stm[:3, 3:], stm[3:6, :3], stm[3:6, 3:]
         q = np.eye(3)
@@ -134,10 +134,10 @@ class TestLooseTargetPointLaw:
 
 class TestSpecialPointLaw:
     def test_crossing_constraint_free_motion(self):
-        """自由运动 + 恒等会合系：约束 ẋ(t*)=0，一步收敛 Δv = (-vx, 0, 0)。
+        """自由运动 + 恒等会合系：约束 x_dot(t*)=0，一步收敛 Delta v = (-vx, 0, 0)。
 
         轨道沿 +x 匀速运动、y 以 vy 穿越 y=0（x-z 平面）。穿越时刻 t* 处
-        ẋ = vx 为常数，约束 ẋ=0 需要把 vx 清零。
+        x_dot = vx 为常数，约束 x_dot=0 需要把 vx 清零。
         """
         t0 = 0.0
         state0 = np.array([0.0, 10.0, 0.0, 0.05, -0.01, 0.0])  # vy < 0 → 将穿越 y=0
@@ -152,7 +152,7 @@ class TestSpecialPointLaw:
         np.testing.assert_allclose(dv, np.array([-0.05, 0.0, 0.0]), atol=1e-6)
 
     def test_halo_mode_constrains_vz(self):
-        """mode 2（Halo）：约束 [ẋ, ż]，两步各清零。"""
+        """mode 2（Halo）：约束 [x_dot, z_dot]，两步各清零。"""
         t0 = 0.0
         state0 = np.array([0.0, 10.0, 0.0, 0.05, -0.01, 0.02])
         law = SpecialPointLaw(
@@ -194,7 +194,7 @@ class TestSpecialPointLaw:
             max_iter=1,  # 只看单步 Newton 修正量，不要求收敛
         )
         dv = law.compute_maneuver(state0, t0, propagator=FreeMotionPropagator())
-        # jac = [1,0,0]/v_c = [0.5,0,0] → Δv_x = -g/jac = -0.05/0.5 = -0.1
+        # jac = [1,0,0]/v_c = [0.5,0,0] → Delta v_x = -g/jac = -0.05/0.5 = -0.1
         # v_c=2.0 使步长放大2×（自由运动线性场景下过冲，不收敛，返回 None 亦可接受）
         if dv is not None:
             np.testing.assert_allclose(dv, np.array([-0.1, 0.0, 0.0]), atol=1e-6)

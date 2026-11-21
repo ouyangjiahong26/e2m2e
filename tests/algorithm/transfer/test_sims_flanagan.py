@@ -2,11 +2,11 @@
 
 对照 issue #740 验收清单：后验闸门与入参校验（接口）、合成控制转录复现（④
 机制）、匹配点连续性与段可行域（② 不变量）、零推力退化（③）、日心 Hohmann
-ΔV 带（① 带）、解析雅可比对中心差分（④ 机制，守 #739 STM 推导链）。
+Delta V 带（① 带）、解析雅可比对中心差分（④ 机制，守 #739 STM 推导链）。
 
 oracle 口径（ADR 0055）：① 带下界为 Hohmann 双脉冲闭式、上界为 Edelbaum
 闭式（① 定义性公式，容差 2% 离散裕度）；② 为不变量复算；③ 为退化对照；
-④ 为机制/守恒与 FD 交叉验证。⑦ 类结果性数值（文献算例收敛 ΔV）禁入断言。
+④ 为机制/守恒与 FD 交叉验证。⑦ 类结果性数值（文献算例收敛 Delta V）禁入断言。
 
 纯 conic 档二体，无需 SPICE 内核。
 """
@@ -33,8 +33,8 @@ pytestmark = [
     requires_native_symbols("propagate_kepler_py"),
 ]
 
-MU = 398600.435507  # 地球 GM（km³/s²），固定值便于复算
-MU_SUN = 1.32712440018e11  # 太阳 GM（km³/s²），DE421 口径
+MU = 398600.435507  # 地球 GM（km^3/s^2），固定值便于复算
+MU_SUN = 1.32712440018e11  # 太阳 GM（km^3/s^2），DE421 口径
 AU_KM = 1.495978707e8  # IAU 2012 天文单位（km）
 
 
@@ -43,7 +43,7 @@ def _helio_150_problem(prop: SimsFlanaganPropulsion) -> SimsFlanaganProblem:
     r1, r2 = AU_KM, 1.5 * AU_KM
     v1, v2 = float(np.sqrt(MU_SUN / r1)), float(np.sqrt(MU_SUN / r2))
     departure = np.array([r1, 0.0, 0.0, 0.0, v1, 0.0])
-    arrival = np.array([-r2, 0.0, 0.0, 0.0, -v2, 0.0])  # 顺行：θ=π 处速度为 −v₂·ŷ
+    arrival = np.array([-r2, 0.0, 0.0, 0.0, -v2, 0.0])  # 顺行：theta=pi 处速度为 -v_2·y_hat
     tof = hohmann_tof(r1, r2, MU_SUN)
     return SimsFlanaganProblem(departure, arrival, tof, prop, 1000.0, MU_SUN, backend="conic")
 
@@ -62,10 +62,10 @@ def _segmented_propagate(
 
 
 def _segment_caps_km_s(sol, prop: SimsFlanaganPropulsion, m0_kg: float, mu: float) -> np.ndarray:
-    """从解的暴露字段精确复算各段 cap_k = T(r̄ₖ)/m̄ₖ·Δt（N/kg·s → km/s）。
+    """从解的暴露字段精确复算各段 cap_k = T(r_bar_k)/m_bar_k·Delta t（N/kg·s → km/s）。
 
-    r̄ₖ 取求解器同一来源：前向段自 forward_states[k] 顺推半段、后向段自
-    backward_states[k-m+1] 逆推半段；m̄ₖ = m₀·exp(−Σ_{j<k}‖ΔVⱼ‖/c)。
+    r_bar_k 取求解器同一来源：前向段自 forward_states[k] 顺推半段、后向段自
+    backward_states[k-m+1] 逆推半段；m_bar_k = m_0·exp(-Sigma_{j<k}||Delta V_j||/c)。
     """
     impulses = np.asarray(sol.impulses_km_s, dtype=float)
     n = impulses.shape[0]
@@ -146,7 +146,7 @@ def test_mechanism_known_control_reproduction():
     """合成冲量控制的转录复现（④ 机制：同一转录既是生成器又是模型）。
 
     n=2：6 维等式约束对 6 维决策变量在合成点附近非奇异，可行集退化为孤立
-    点——求解器必须逐位收回合成控制（nit ≤ 3、末质量火箭方程闭式）。
+    点——求解器必须逐位收回合成控制（nit <= 3、末质量火箭方程闭式）。
     n=6：合成控制只是可行点而非最优，SLSQP 应收敛到更低燃料的可行解；
     断言收敛、末质量恒等式与“不劣于合成控制”。
     """
@@ -197,7 +197,7 @@ def test_matchpoint_continuity_invariant():
     """匹配点连续性：两 pass 状态一致、匹配点质量为恒等式（② 不变量）。
 
     n=6 交会解的前向/后向 pass 在匹配节点的位置/速度差为 SLSQP 收敛残差；
-    质量维由 m̄ₖ = m₀·exp(−Σ_{j<k}‖ΔVⱼ‖/c) 的同一公式保证连续（恒等式）。
+    质量维由 m_bar_k = m_0·exp(-Sigma_{j<k}||Delta V_j||/c) 的同一公式保证连续（恒等式）。
     """
     r0 = 7000.0
     v0 = float(np.sqrt(MU / r0))
@@ -215,7 +215,7 @@ def test_matchpoint_continuity_invariant():
     assert float(np.max(np.abs(fwd_match[:3] - bwd_match[:3]))) < 1e-6  # km
     assert float(np.max(np.abs(fwd_match[3:] - bwd_match[3:]))) < 1e-9  # km/s
 
-    # 匹配点质量恒等式：前向 m₀·exp(−Σ_{j<m}/c) ≡ 末质量·exp(Σ_{j≥m}/c)。
+    # 匹配点质量恒等式：前向 m_0·exp(-Sigma_{j<m}/c) equiv 末质量·exp(Sigma_{j >= m}/c)。
     c_kms = 3000.0 * G0_MPS2 / 1000.0
     norms = np.linalg.norm(sol.impulses_km_s, axis=1)
     m_match_fwd = 1000.0 * float(np.exp(-float(np.sum(norms[:3])) / c_kms))
@@ -224,10 +224,10 @@ def test_matchpoint_continuity_invariant():
 
 
 def test_segment_feasibility_bound():
-    """段可行域 |ΔVₖ| ≤ capₖ 双模式验证（② 不变量）。
+    """段可行域 |Delta V_k| <= cap_k 双模式验证（② 不变量）。
 
     常推力 0.5 N：段界全激活的推力饥饿解，压力测试 SLSQP 激活约束的
-    贴合精度；SEP 7.4e4 W（T(1AU)≈5 N）：段界不激活的普通解，另断言
+    贴合精度；SEP 7.4e4 W（T(1AU) approx 5 N）：段界不激活的普通解，另断言
     推力随日心距平方反比衰减（功率衰减分支被走到）。
     """
     for prop in (
@@ -269,12 +269,12 @@ def test_zero_thrust_degeneration():
 
 
 def test_delta_v_sanity_band():
-    """日心 1→1.5 AU 的 ΔV 带宽（① 带：Hohmann 下界、Edelbaum 上界）。
+    """日心 1→1.5 AU 的 Delta V 带宽（① 带：Hohmann 下界、Edelbaum 上界）。
 
-    ΔV_SF ≥ dv1+dv2（双脉冲 Hohmann 是同 tof 任务的冲量下界）；有限推力
+    Delta V_SF >= dv1+dv2（双脉冲 Hohmann 是同 tof 任务的冲量下界）；有限推力
     离散解不超过 Edelbaum 螺旋闭式的 1.02 倍。推力取 5 N（段界远不激活、
     近脉冲品质）：0.5 N 档在 Hohmann tof 内属推力饥饿工况（离散可达域
-    收缩，总 ΔV 收敛到 ~2×Edelbaum，见 n=64/128 实测趋势），带宽断言
+    收缩，总 Delta V 收敛到 ~2×Edelbaum，见 n=64/128 实测趋势），带宽断言
     不成立于该参数化，故本用例取近脉冲推力档。细化对照取 n=16→32：n=8
     解（5.9182）已超上界带宽（近脉冲档下 n=16 才进入带宽），依计划
     contingency 记录离散化理由；细化不减质断言（n=32 对照）保持。
@@ -302,7 +302,7 @@ def test_analytic_jacobian_matches_finite_difference():
 
     等式约束（6 维，位置/速度混合量纲已按问题尺度归一）逐元素对照
     atol 1e-5；段界不等式约束（n 维，原始量纲）atol 1e-4。三种参数化：
-    常推力（质量链 + δ 项）；SEP 固定 ``r_helio_km``（非日心问题显式传
+    常推力（质量链 + delta 项）；SEP 固定 ``r_helio_km``（非日心问题显式传
     常数，``dT/dr`` 恒为零——验证零链不引入伪导数）；SEP 日心语义
     （瞬时 |r|，真覆盖 ``dT/dr`` 功率衰减梯度链）。
     """

@@ -79,7 +79,7 @@ enum UpwindKind {
 #[test]
 fn 一阶格式平流圆的质心与面积() {
     let (cx, cy, area_ratio) = advection_case(UpwindKind::First, 81);
-    // 期望圆心 (0.5, 0.5)，一阶耗散下质心误差允许约 1.5 dx（dx ≈ 0.0123）。
+    // 期望圆心 (0.5, 0.5)，一阶耗散下质心误差允许约 1.5 dx（dx approx 0.0123）。
     assert!((cx - 0.5).abs() < 0.02, "x 质心 {cx}");
     assert!((cy - 0.5).abs() < 1e-12, "y 质心 {cy}（无 y 向速度）");
     assert!(

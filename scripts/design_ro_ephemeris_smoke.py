@@ -56,7 +56,7 @@ def main() -> int:
     orbit = result.cr3bp_orbit
     checks["cr3bp_orbit_present"] = orbit is not None and orbit.period is not None
     if orbit is not None:
-        # 闭合残差(无量纲)达标 + 周期精确通约(T = 2πq = 2π)
+        # 闭合残差(无量纲)达标 + 周期精确通约(T = 2 pi q = 2 pi)
         checks["closure_within_contract"] = (
             orbit.closure_error is not None and orbit.closure_error < 1e-6
         )

@@ -14,8 +14,8 @@
 //!   `dfa`、`apdf`、`apt`、局地时三角量）。本实现把这份状态收进每次调用新建的
 //!   [`Ctx`]，等价于参考实现的“首次调用”行为；参考实现在 72.5 km 以下依赖上一次
 //!   调用的残留值，本实现不复制这处未定义行为（对阻力应用的高度域无影响）。
-//! - 只支持标准开关集：switch 0 = 0（内部用 cgs 密度，[`density`] 换算为 kg/m³），
-//!   switch 1–23 全开；switch 9 取 `+1`（标量 Ap）或 `−1`（Ap 史）由
+//! - 只支持标准开关集：switch 0 = 0（内部用 cgs 密度，[`density`] 换算为 kg/m^3），
+//!   switch 1–23 全开；switch 9 取 `+1`（标量 Ap）或 `-1`（Ap 史）由
 //!   `storm_time` 决定。参考实现里所有 `swc[i] = 1`、`|sw[i]| = 1` 的乘法与
 //!   分支已按恒等式去掉。
 //!
@@ -34,22 +34,22 @@ const CEILING_ALTITUDE_KM: f64 = 1000.0;
 /// 度 → 弧度（参考实现 `dgtr`）。
 const DGTR: f64 = 1.74533E-2;
 
-/// 2π/365，年积日相位用（参考实现 `dr`）。
+/// 2 pi/365，年积日相位用（参考实现 `dr`）。
 const DR: f64 = 1.72142E-2;
 
-/// 2π/24，局地时相位用（参考实现 `hr`）。
+/// 2 pi/24，局地时相位用（参考实现 `hr`）。
 const HR: f64 = 0.2618;
 
-/// 2π/86400，UT 秒相位用（参考实现 `sr`）。
+/// 2 pi/86400，UT 秒相位用（参考实现 `sr`）。
 const SR: f64 = 7.2722E-5;
 
 /// 通用气体常数（参考实现内部的 `rgas`）。
 const RGAS: f64 = 831.4;
 
-/// 分子量（amu）→ 质量的换算常数，配合 cm⁻³ 数密度得 g/cm³。
+/// 分子量（amu）→ 质量的换算常数，配合 cm^-3 数密度得 g/cm^3。
 const AMU_G: f64 = 1.66E-24;
 
-/// g/cm³ → kg/m³。
+/// g/cm^3 → kg/m^3。
 const G_CM3_TO_KG_M3: f64 = 1000.0;
 
 /// gts7 的 spline 节点高度（km），索引 0 由 `pdl[1][15]` 覆盖。
@@ -94,7 +94,7 @@ pub struct Nrlmsise00Input {
 /// NRLMSISE-00 输出。
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Nrlmsise00Output {
-    /// drag 有效总质量密度（kg/m³，含异常氧，即 `gtd7d` 的 `d[5]`）。
+    /// drag 有效总质量密度（kg/m^3，含异常氧，即 `gtd7d` 的 `d[5]`）。
     pub density_kg_m3: f64,
     /// 该高度处温度（K）。
     pub temperature_k: f64,
@@ -164,12 +164,12 @@ pub fn et_to_utc_doy(et: f64) -> Result<(i32, u16, f64), e2m2e_spice::spice_ffi:
 // （drag 在传播中可能被 Rayon 并行调用，不能有全局可变状态）。
 
 struct Ctx {
-    /// 本次评估是否使用 Ap 史（switch 9 = −1）。
+    /// 本次评估是否使用 Ap 史（switch 9 = -1）。
     storm_time: bool,
     /// 纬度相关重力与有效地球半径（`glatf`）。
     gsurf: f64,
     re: f64,
-    /// 物种数密度（cm⁻³，索引 5 为 g/cm³ 总质量密度）与温度（K）。
+    /// 物种数密度（cm^-3，索引 5 为 g/cm^3 总质量密度）与温度（K）。
     d: [f64; 9],
     t: [f64; 2],
     /// 湍流层混合密度（`gts7` 内跨物种共享）。
@@ -748,7 +748,7 @@ impl Ctx {
                         * self.c3tloc);
         }
 
-        // 磁活动：Ap 史（switch 9 = −1）或标量日 Ap（switch 9 = +1）。
+        // 磁活动：Ap 史（switch 9 = -1）或标量日 Ap（switch 9 = +1）。
         if self.storm_time {
             if p[51] != 0.0 {
                 let p24 = if p[24] < 1.0E-4 { 1.0E-4 } else { p[24] };
@@ -1337,7 +1337,7 @@ mod tests {
         assert_eq!(a, b);
         assert!(
             (b.density_kg_m3 - 1.225).abs() < 0.1,
-            "海平面密度应约 1.2 kg/m³，got {}",
+            "海平面密度应约 1.2 kg/m^3，got {}",
             b.density_kg_m3
         );
     }

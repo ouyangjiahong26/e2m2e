@@ -260,7 +260,7 @@ def poly_subs(
 
     用于 H→QF 映射（Code09）：``subs_map`` 把旧坐标 ``(x1..x6)`` 映到
     新坐标 ``(q1..p3)`` 的线性组合 ``X = B·Y``，即
-    ``subs_map[x_i] = Σ_j B[i,j]·y_j``，其中 ``y_j`` **必须命名为**
+    ``subs_map[x_i] = Sigma_j B[i,j]·y_j``，其中 ``y_j`` **必须命名为**
     ``q1, q2, q3, p1, p2, p3``。替换后展开、按这套新变量的幂次重排系数。
 
     系数可以是 sympy 表达式（含 B 元素符号）或数值/ndarray（此时
@@ -322,11 +322,12 @@ def poly_poisson(
 
     6-DOF 辛流形 (q1, q2, q3, p1, p2, p3) 的泊松括号：
 
-        {f, g} = Σ_{k=1}^{3} (∂f/∂q_k · ∂g/∂p_k − ∂f/∂p_k · ∂g/∂q_k)
+        {f, g} = Sigma_{k=1}^{3} (partial f/partial q_k · partial g/partial p_k
+                                 - partial f/partial p_k · partial g/partial q_k)
 
-    对单项式 ``f = c₁ ∏ x_i^{a_i}``, ``g = c₂ ∏ x_i^{b_i}``：
+    对单项式 ``f = c_1 prod x_i^{a_i}``, ``g = c_2 prod x_i^{b_i}``：
 
-        {f, g} = c₁ c₂ Σ_k (a_k b_{k+3} - b_k a_{k+3}) x^{a+b-e_k-e_{k+3}}
+        {f, g} = c_1 c_2 Sigma_k (a_k b_{k+3} - b_k a_{k+3}) x^{a+b-e_k-e_{k+3}}
 
     默认 ``backend='rust'`` 走数值核（标量/时间序列、实/复）；含 sympy
     符号系数时自动走 Python。``backend='python'`` 仅作显式等价性对照，
@@ -538,7 +539,7 @@ def _pack_numeric_poly(
     """把数值多项式打包为 Rust 核输入。
 
     返回 ``(pows, flat_re_im, series_len, meta)``。``meta`` 记录输出形态：
-    ``kind`` ∈ {``scalar_real``, ``scalar_complex``, ``series_real``, ``series_complex``}。
+    ``kind`` in {``scalar_real``, ``scalar_complex``, ``series_real``, ``series_complex``}。
     """
     if not poly:
         return [], [], series_len or 1, {"kind": "scalar_real", "series_len": series_len or 1}
@@ -555,7 +556,7 @@ def _pack_numeric_poly(
     if series_len is None:
         series_len = inferred
     if series_len < 1:
-        raise ValueError(f"series_len 必须 ≥ 1，得到 {series_len}")
+        raise ValueError(f"series_len 必须 >= 1，得到 {series_len}")
 
     is_series = series_len > 1 or any(length > 1 for length in lengths)
     if has_complex:
@@ -624,7 +625,7 @@ def _unpack_numeric_poly(
 
 
 def _align_series_len(len1: int, len2: int) -> int:
-    """两侧 series_len 对齐：允许 1 与 N 广播，禁止 N≠M。"""
+    """两侧 series_len 对齐：允许 1 与 N 广播，禁止 N != M。"""
     if len1 == len2:
         return len1
     if len1 == 1:

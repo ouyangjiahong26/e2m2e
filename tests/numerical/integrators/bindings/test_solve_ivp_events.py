@@ -14,12 +14,12 @@ pytestmark = pytest.mark.integrator
 
 
 def _falling(t, state):  # noqa: ARG001
-    """y'' = -1：y(t) = 1 - t²/2，v(t) = -t。"""
+    """y'' = -1：y(t) = 1 - t^2/2，v(t) = -t。"""
     return np.array([state[1], -1.0])
 
 
 def _falling_ground(t, state):  # noqa: ARG001
-    """地面事件：y = 0 → t = √2。"""
+    """地面事件：y = 0 → t = sqrt(2)。"""
     return state[0]
 
 
@@ -65,8 +65,8 @@ def test_nonterminal_event_continues_to_tf():
 def test_direction_filter_records_only_upward_crossings():
     """direction=+1 只记上行穿越（g 由负到正）。
 
-    谐振子 y = cos t 在 [0, 2π] 内两次过零：π/2 下行（正→负）、
-    3π/2 上行（负→正）。direction=+1 应只记 3π/2。
+    谐振子 y = cos t 在 [0, 2 pi] 内两次过零：pi/2 下行（正→负）、
+    3 pi/2 上行（负→正）。direction=+1 应只记 3 pi/2。
     """
 
     def harmonic(t, state):  # noqa: ARG001

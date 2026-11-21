@@ -121,7 +121,7 @@ def main() -> None:
     ax3d.set_xlabel("X（归一化）")
     ax3d.set_ylabel("Y（归一化）")
     ax3d.set_zlabel("Z（归一化）")
-    ax3d.set_title(f"二体 Lambert 转移  TOF=5 天  Δv≈{np.linalg.norm(sol.v0):.3f} km/s")
+    ax3d.set_title(f"二体 Lambert 转移  TOF=5 天  Delta v approx {np.linalg.norm(sol.v0):.3f} km/s")
     ax3d.legend()
 
     if args.save:

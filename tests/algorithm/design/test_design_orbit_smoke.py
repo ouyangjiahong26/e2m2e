@@ -35,7 +35,7 @@ def test_design_orbit_elfo_minimal_real_call():
             inclination=75.0,
             arg_of_pericenter=270.0,
             perilune_height=200.0,
-            duration=14400.0,  # ≈1 个轨道周期（a=3000 km 绕月），最短有效弧段
+            duration=14400.0,  # approx 1 个轨道周期（a=3000 km 绕月），最短有效弧段
             output_step=1200.0,
         )
     )

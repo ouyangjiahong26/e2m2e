@@ -82,8 +82,8 @@ class TestPolyPoissonRust:
         rs = poly_poisson(f, g, backend="rust")
         _assert_poly_close(rs, py)
 
-        # 非零：f = λ·q1·p1, g = q1^2 → {f,g} = λ·(-2)·q1^2? 见公式
-        # {q1 p1, q1^2} = Σ_k (a_k b_{k+3} - b_k a_{k+3}) with a=(1,0,0,1,0,0), b=(2,0,0,0,0,0)
+        # 非零：f = lambda·q1·p1, g = q1^2 → {f,g} = lambda·(-2)·q1^2? 见公式
+        # {q1 p1, q1^2} = Sigma_k (a_k b_{k+3} - b_k a_{k+3}) with a=(1,0,0,1,0,0), b=(2,0,0,0,0,0)
         # k=0: a0*b3 - b0*a3 = 1*0 - 2*1 = -2 → new_pow = (1+2-1, 0,0, 1+0-1,0,0)=(2,0,0,0,0,0)
         f2 = {(1, 0, 0, 1, 0, 0): 1j}
         g2 = {(2, 0, 0, 0, 0, 0): 1.0}
@@ -172,7 +172,7 @@ class TestPolySimplifyRust:
     def test_scalar_complex_threshold(self) -> None:
         """复标量按模长阈值：近零剔除，两侧一致。"""
         poly = {
-            (1, 0, 0, 0, 0, 0): 1e-14 + 1e-14j,  # |z|≈1.4e-14 ≤ 1e-12
+            (1, 0, 0, 0, 0, 0): 1e-14 + 1e-14j,  # |z| approx 1.4e-14 <= 1e-12
             (0, 1, 0, 0, 0, 0): 0.5 + 0.5j,
         }
         py = poly_simplify(poly, eps=1e-12, backend="python")

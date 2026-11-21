@@ -90,9 +90,9 @@ class TestModalBasisAt:
     def test_columns_match_nonlinear_difference(self, dro21, modes21) -> None:
         """非节点时刻：切向、漂移与两对中心列与非线性传播有限差分一致。
 
-        偏差 ε·v 的非线性传播减标称传播，除以 ε 是 STM 作用在 v 上的
-        有限差分近似（线性化误差 O(ε)，ε 取 1e-7，对照容差 1e-4 相对量）。
-        中心对的复原式：初值 a 给出 cosθ·u − sinθ·v，θ 为该对的转角。
+        偏差 epsilon·v 的非线性传播减标称传播，除以 epsilon 是 STM 作用在 v 上的
+        有限差分近似（线性化误差 O(epsilon)，epsilon 取 1e-7，对照容差 1e-4 相对量）。
+        中心对的复原式：初值 a 给出 costheta·u - sintheta·v，theta 为该对的转角。
         """
         orbit, dynamics = dro21
         t = modes21.t_origin + 0.37 * modes21.period

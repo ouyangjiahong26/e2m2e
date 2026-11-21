@@ -1,7 +1,7 @@
 //! Butcher 表系数检验（ADR 0013：按定义验证，不用 golden file）。
 //!
 //! 对 e2m2e-propagation 的所有嵌入 RK 方法（PD45、PD78、RK89）
-//! 做一致性校验：行和下三角、c = Σa₍ᵢⱼ₎、Σb = Σb* = 1、阶数元数据。
+//! 做一致性校验：行和下三角、c = Sigma a_i_j、Sigma b = Sigma b* = 1、阶数元数据。
 //!
 //! 依据：这些是 Runge-Kutta 方法“按定义”必须满足的基本性质；
 //! 不满足则表系数有误。
@@ -38,7 +38,7 @@ fn all_tables() -> Vec<(&'static str, RkMethod, &'static ButcherTable)> {
 /// RK 矩阵 a[i] 的长度必须等于 i（严格下三角）。
 ///
 /// 依据（ADR 0013 / Butcher 表定义）：显式 RK 方法中，第 i 行非零元素
-/// 只涉及 k₀..k_{i-1}，因此行长度必须为 i。
+/// 只涉及 k_0..k_{i-1}，因此行长度必须为 i。
 #[test]
 fn test_a_row_lengths_are_lower_triangular() {
     for (_name, method, table) in all_tables() {
@@ -53,9 +53,9 @@ fn test_a_row_lengths_are_lower_triangular() {
     }
 }
 
-// ── 测试 2：c 节点 = Σⱼ aᵢⱼ（行和条件） ──────────────────────────────────
+// ── 测试 2：c 节点 = Sigma_j a_i_j（行和条件） ──────────────────────────────────
 
-/// 每行的 RK 系数之和应等于对应的时间节点：c[i] = Σⱼ a[i][j]。
+/// 每行的 RK 系数之和应等于对应的时间节点：c[i] = Sigma_j a[i][j]。
 ///
 /// 依据（ADR 0013 / Butcher 简化假设 C(1)）：这是 Runge-Kutta 方法
 /// 的基本一致性条件，确保每个阶段的截断误差至少 O(h)。
@@ -67,7 +67,7 @@ fn test_butcher_rows_sum_to_c_nodes() {
             let diff = (row_sum - table.c[i]).abs();
             assert!(
                 diff < 1e-10,
-                "{method:?} row {i}: Σa = {row_sum}, c = {}, diff = {diff:.2e}",
+                "{method:?} row {i}: Sigma a = {row_sum}, c = {}, diff = {diff:.2e}",
                 table.c[i]
             );
         }
@@ -79,7 +79,7 @@ fn test_butcher_rows_sum_to_c_nodes() {
 /// 主解权重 b 与嵌入解权重 b* 之和均为 1。
 ///
 /// 依据（ADR 0013 / Butcher 表定义）：显式 RK 方法的 b 与 b* 必须各自
-/// 满足 Σbᵢ = 1、Σb*ᵢ = 1，否则方法不具有相应阶数。
+/// 满足 Sigma b_i = 1、Sigma b*_i = 1，否则方法不具有相应阶数。
 #[test]
 fn test_weights_sum_to_one() {
     for (_name, method, table) in all_tables() {
@@ -87,11 +87,11 @@ fn test_weights_sum_to_one() {
         let b_star_sum: f64 = table.b_star.iter().sum();
         assert!(
             (b_sum - 1.0).abs() < 1e-12,
-            "{method:?} b sum = {b_sum} ≠ 1"
+            "{method:?} b sum = {b_sum} != 1"
         );
         assert!(
             (b_star_sum - 1.0).abs() < 1e-12,
-            "{method:?} b* sum = {b_star_sum} ≠ 1"
+            "{method:?} b* sum = {b_star_sum} != 1"
         );
     }
 }

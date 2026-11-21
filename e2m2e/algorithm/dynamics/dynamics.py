@@ -11,8 +11,8 @@
 
 坐标系约定：
   - 原点：系统质心
-  - x 轴：从质心指向较大天体（质量 1-μ）的方向
-  - 较大天体位于 x = -μ，较小天体（质量 μ）位于 x = 1-μ
+  - x 轴：从质心指向较大天体（质量 1-mu）的方向
+  - 较大天体位于 x = -mu，较小天体（质量 mu）位于 x = 1-mu
   - y 轴在轨道平面内垂直于 x 轴
   - z 轴与 x-y 平面正交
 
@@ -246,7 +246,7 @@ class Dynamics:
     ) -> dict[str, Any]:
         """增广状态积分（含 STM）
 
-        初始 STM 设为单位矩阵，拼接为 STATE_DIM + STATE_DIM² 维增广状态后积分。
+        初始 STM 设为单位矩阵，拼接为 STATE_DIM + STATE_DIM^2 维增广状态后积分。
         ``backend`` 由子类的 Rust 快速路径在 events 场景下使用；基类 scipy
         实现忽略（事件积分只有 scipy 这一条实现）。
         """
@@ -579,13 +579,13 @@ class CR3BPDynamics(Dynamics):
     42维增广状态向量（状态+状态转移矩阵）的数值积分。
 
     CR3BP 运动方程（旋转坐标系中）：
-        ẍ - 2ẏ = ∂Ω/∂x
-        ÿ + 2ẋ = ∂Ω/∂y
-        z̈       = ∂Ω/∂z
+        x_ddot - 2 y_dot = partial Omega/partial x
+        y_ddot + 2 x_dot = partial Omega/partial y
+        z_ddot       = partial Omega/partial z
 
-    其中 Ω 为伪势能（见 equations_of_motion 方法的详细注释），
-    等号左侧的 2ẏ、-2ẋ 项为科里奥利力（Coriolis），伪势能中
-    已包含离心力项 x²/2 + y²/2。
+    其中 Omega 为伪势能（见 equations_of_motion 方法的详细注释），
+    等号左侧的 2 y_dot、-2 x_dot 项为科里奥利力（Coriolis），伪势能中
+    已包含离心力项 x^2/2 + y^2/2。
 
     Attributes:
         system: CR3BP 系统对象，提供 mu 等系统常数与 Jacobi 常数计算。
@@ -597,7 +597,7 @@ class CR3BPDynamics(Dynamics):
         """初始化CR3BP动力学
 
         Args:
-            system: CR3BPSystem对象，包含质量参数μ等系统常数
+            system: CR3BPSystem对象，包含质量参数mu等系统常数
         """
         super().__init__(system)
         # Jacobi 常数监测（仅 CR3BP 有定义，不在基类中）
@@ -616,23 +616,23 @@ class CR3BPDynamics(Dynamics):
         """6维状态向量的运动方程
 
         实现 CR3BP 在旋转坐标系中的运动方程。旋转坐标系以两个主天体的
-        公共质心为原点，与主天体同步旋转（角速度 ω = 1），因此两个主天体
+        公共质心为原点，与主天体同步旋转（角速度 omega = 1），因此两个主天体
         在坐标系中固定不动。
 
         在旋转坐标系中，运动方程为：
-            ẍ - 2ẏ = ∂Ω/∂x    (x 方向：离心力 + 引力 + 科里奥利力)
-            ÿ + 2ẋ = ∂Ω/∂y    (y 方向：离心力 + 引力 + 科里奥利力)
-            z̈       = ∂Ω/∂z    (z 方向：仅引力，无科里奥利力)
+            x_ddot - 2 y_dot = partial Omega/partial x    (x 方向：离心力 + 引力 + 科里奥利力)
+            y_ddot + 2 x_dot = partial Omega/partial y    (y 方向：离心力 + 引力 + 科里奥利力)
+            z_ddot       = partial Omega/partial z    (z 方向：仅引力，无科里奥利力)
 
-        伪势能 Ω = (x² + y²)/2 + (1-μ)/r₁ + μ/r₂，其偏导数为：
-            ∂Ω/∂x = x - (1-μ)(x+μ)/r₁³ - μ(x-1+μ)/r₂³
-            ∂Ω/∂y = y - (1-μ)y/r₁³     - μy/r₂³
-            ∂Ω/∂z =   - (1-μ)z/r₁³     - μz/r₂³
+        伪势能 Omega = (x^2 + y^2)/2 + (1-mu)/r_1 + mu/r_2，其偏导数为：
+            partial Omega/partial x = x - (1-mu)(x+mu)/r_1^3 - mu(x-1+mu)/r_2^3
+            partial Omega/partial y = y - (1-mu)y/r_1^3     - mu y/r_2^3
+            partial Omega/partial z =   - (1-mu)z/r_1^3     - mu z/r_2^3
 
         因此加速度各项的物理含义：
           - "x" / "y" 项：离心力（伪势能中的二次项贡献）
-          - "(1-μ)(x+μ)/r₁³" 等：较大天体（如地球）的引力加速度
-          - "μ(x-1+μ)/r₂³" 等：较小天体（如月球）的引力加速度
+          - "(1-mu)(x+mu)/r_1^3" 等：较大天体（如地球）的引力加速度
+          - "mu(x-1+mu)/r_2^3" 等：较小天体（如月球）的引力加速度
           - "2vy" / "-2vx"：科里奥利力（旋转坐标系中的虚拟力）
 
         Args:
@@ -642,13 +642,13 @@ class CR3BPDynamics(Dynamics):
         Returns:
             状态导数 [vx, vy, vz, ax, ay, az]
         """
-        mu = self.system.mu  # 质量参数 μ = m₂/(m₁+m₂)，m₂ 为较小天体质量
+        mu = self.system.mu  # 质量参数 mu = m_2/(m_1+m_2)，m_2 为较小天体质量
 
         x, y, z, vx, vy, vz = state
 
-        # r₁：航天器到较大天体（质量 1-μ，位于 x=-μ）的距离
+        # r_1：航天器到较大天体（质量 1-mu，位于 x=-mu）的距离
         r1 = max(np.sqrt((x + mu) ** 2 + y**2 + z**2), self.MIN_DISTANCE)
-        # r₂：航天器到较小天体（质量 μ，位于 x=1-μ）的距离
+        # r_2：航天器到较小天体（质量 mu，位于 x=1-mu）的距离
         r2 = max(np.sqrt((x - 1 + mu) ** 2 + y**2 + z**2), self.MIN_DISTANCE)
 
         # --- x 方向加速度 ---
@@ -663,11 +663,11 @@ class CR3BPDynamics(Dynamics):
     def compute_jacobian_A(self, state: npt.NDArray[np.floating]) -> np.ndarray:
         """计算 CR3BP 状态方程的雅可比矩阵 A(t)
 
-        A(t) 是 6x6 矩阵，满足 dΦ/dt = A(t)·Φ。
+        A(t) 是 6x6 矩阵，满足 dPhi/dt = A(t)·Phi。
         结构如下::
 
-            | 0₃ₓ₃  I₃ₓ₃ |    位置方程的雅可比：∂(v)/∂(r,v) = [0, I]
-            | U_ij   Ω   |    速度方程的雅可比：∂(a)/∂(r,v) = [U, Ω]
+            | 0_3_x_3  I_3_x_3 |    位置方程的雅可比：partial (v)/partial (r,v) = [0, I]
+            | U_ij   Omega   |    速度方程的雅可比：partial (a)/partial (r,v) = [U, Omega]
 
         此方法提取自 equations_with_stm，供 Continuation 等模块复用（REQ-103）。
 
@@ -694,12 +694,12 @@ class CR3BPDynamics(Dynamics):
     ) -> npt.NDArray[np.floating]:
         """42维增广状态向量的运动方程（包含状态转移矩阵）
 
-        同时积分状态向量和状态转移矩阵(STM)，满足 dΦ/dt = A(t)·Φ。
+        同时积分状态向量和状态转移矩阵(STM)，满足 dPhi/dt = A(t)·Phi。
 
-        状态转移矩阵 Φ(t, t₀) 将初始状态的微小扰动映射到当前时刻：
-            δx(t) = Φ(t, t₀) · δx(t₀)
+        状态转移矩阵 Phi(t, t_0) 将初始状态的微小扰动映射到当前时刻：
+            delta x(t) = Phi(t, t_0) · delta x(t_0)
 
-        通过将 Φ 拉伸为 36 维向量并与 6 维状态拼接为 42 维增广状态，
+        通过将 Phi 拉伸为 36 维向量并与 6 维状态拼接为 42 维增广状态，
         可以用标准的 ODE 积分器同时求解轨道和 STM。
 
         Args:
@@ -819,7 +819,7 @@ class CR3BPDynamics(Dynamics):
         """Rust 快速路径：调用 propagate_cr3bp_stm_py 完成 STM 传播。
 
         初始 STM 由 Rust 侧设为单位矩阵，返回的 stm 形状为 (n, 6, 6)，
-        ``stm[k][i][j] = ∂state(t_k)[i]/∂state(t0)[j]``。
+        ``stm[k][i][j] = partial state(t_k)[i]/partial state(t0)[j]``。
         """
         mu = float(self.system.mu)
         if t_eval is not None:

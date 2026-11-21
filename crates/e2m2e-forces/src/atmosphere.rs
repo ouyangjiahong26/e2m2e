@@ -4,14 +4,14 @@
 //! 为后续 drag 力 Rust 化铺路；drag.rs 将内部调用 [`density`]，不暴露 Python。
 //!
 //! - 14 段 USSA76 断点（[`USSA76_BREAKPOINTS`]），层内自洽标高
-//!   `H = Δh / ln(ρ₀/ρ₁)`，保证层间密度连续且单调递减。
+//!   `H = Delta h / ln(rho_0/rho_1)`，保证层间密度连续且单调递减。
 //! - F10.7 太阳射电通量、Ap 地磁指数通过线性乘法因子对基准密度做一阶修正。
 //!
 //! 与 Python `ExponentialAtmosphere.density` 同公式同断点，密度逐位一致。
 
 use std::sync::LazyLock;
 
-/// US Standard Atmosphere 1976 断点密度（km, kg/m³）。
+/// US Standard Atmosphere 1976 断点密度（km, kg/m^3）。
 ///
 /// 数据来源：USSA76 标准大气表，覆盖 0–1000 km。移植自 `atmosphere.py:9-25`。
 const USSA76_BREAKPOINTS: [(f64, f64); 15] = [
@@ -47,7 +47,7 @@ const F107_SENSITIVITY: f64 = 0.5;
 /// Ap 敏感系数。对应 `_AP_SENSITIVITY`。
 const AP_SENSITIVITY: f64 = 0.1;
 
-/// 一段高度层：(基准高度 km, 基准密度 kg/m³, 自洽标高 km)。
+/// 一段高度层：(基准高度 km, 基准密度 kg/m^3, 自洽标高 km)。
 struct Layer {
     h_base: f64,
     rho_base: f64,
@@ -56,7 +56,7 @@ struct Layer {
 
 /// 从断点密度推导自洽标高，构造连续分段层表。
 ///
-/// 每层标高 `H = Δh / ln(ρ₀/ρ₁)` 确保层间密度连续且单调递减。
+/// 每层标高 `H = Delta h / ln(rho_0/rho_1)` 确保层间密度连续且单调递减。
 /// 移植自 `atmosphere.py:28-41`。
 fn build_layers() -> Vec<Layer> {
     let mut layers = Vec::with_capacity(USSA76_BREAKPOINTS.len() - 1);
@@ -79,16 +79,16 @@ static LAYERS: LazyLock<Vec<Layer>> = LazyLock::new(build_layers);
 /// 查找包含给定高度的层（最大 `h_base <= altitude`）。
 ///
 /// 二分实现，结果与 Python `_lookup_layer` 的线性扫描一致：返回基高度不超过
-/// `altitude` 的最后一层。调用方保证 `altitude ∈ [0, CEILING_ALTITUDE_KM)`，
+/// `altitude` 的最后一层。调用方保证 `altitude in [0, CEILING_ALTITUDE_KM)`，
 /// 故 `LAYERS[0].h_base == 0 <= altitude`，`partition_point` 至少返回 1。
 fn lookup_layer(altitude: f64) -> &'static Layer {
     let idx = LAYERS.partition_point(|l| l.h_base <= altitude);
     &LAYERS[idx - 1]
 }
 
-/// 计算指定高度处的大气密度（kg/m³）。
+/// 计算指定高度处的大气密度（kg/m^3）。
 ///
-/// 层内 `ρ(h) = ρ₀ · exp(-(h - h₀) / H)`，再乘 F10.7/Ap 一阶修正因子。
+/// 层内 `rho(h) = rho_0 · exp(-(h - h_0) / H)`，再乘 F10.7/Ap 一阶修正因子。
 /// 高度超出模型范围时：`h >= 1000 km` 返回 0（阻力可忽略），`h < 0` 钳到
 /// 0 km（用地表密度，避免负高度导致 exp 爆炸）。
 ///
@@ -108,7 +108,7 @@ pub fn density(altitude_km: f64, f107: f64, ap: f64) -> f64 {
 
 /// F10.7 和 Ap 的一阶线性密度修正因子。
 ///
-/// `f_factor = 1 + 0.5·(f107 − 150)/150`、`a_factor = 1 + 0.1·(ap − 15)/15`，
+/// `f_factor = 1 + 0.5·(f107 - 150)/150`、`a_factor = 1 + 0.1·(ap - 15)/15`，
 /// 两者相乘。移植自 `_solar_activity_factor`（`atmosphere.py:113-117`）。
 fn solar_activity_factor(f107: f64, ap: f64) -> f64 {
     let f_factor = 1.0 + F107_SENSITIVITY * (f107 - DEFAULT_F107) / DEFAULT_F107;
@@ -249,7 +249,7 @@ mod tests {
     }
 
     /// 层界连续性：断点两侧（±1e-9 km）密度逼近断点密度，相对差 < 1e-7。
-    /// 由自洽标高 `H = Δh/ln(ρ₀/ρ₁)` 保证：下层在 h=h₀ 恰等于上层 ρ₀。
+    /// 由自洽标高 `H = Delta h/ln(rho_0/rho_1)` 保证：下层在 h=h_0 恰等于上层 rho_0。
     #[test]
     fn layer_continuity_at_breakpoints() {
         let eps = 1e-9_f64;

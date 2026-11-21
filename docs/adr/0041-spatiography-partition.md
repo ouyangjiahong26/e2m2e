@@ -47,8 +47,8 @@ Per Primer §2.6:
 ### 2. Self-consistent `[primer]` constants section (ADR 0022)
 
 The Primer's golden values reproduce only from its own adopted set — SPICE
-GMs, Simon et al. 1994 lunar mean elements (a☾ = 383397.7725 km), GGM02
-J2/R⊕, IAU au. Mixing them with `Datum.DE421` GMs or
+GMs, Simon et al. 1994 lunar mean elements (a_moon = 383397.7725 km), GGM02
+J2/R_earth, IAU au. Mixing them with `Datum.DE421` GMs or
 `EARTH_MOON_DISTANCE_KM` (384405/384400 km, different quantities) shifts
 scales systematically. New `constants.toml` section `[primer]` +
 `data/constants/primer.py` (+ `ConstantSource` members `SIMON1994`,
@@ -59,9 +59,9 @@ the Primer's implied value).
 
 ### 3. L1/L2 use exact root-finding; Primer values are a documented note
 
-The Primer's tabulated (L1)^☾ = 57868 km, (L2)^☾ = 64347 km match a series
-approximation γ = α(1∓α/3−α²/9) with the mass parameter taken as
-GM☾/GM⊕ — not exact CR3BP roots (which differ by 1.2–2.3%). e2m2e keeps its
+The Primer's tabulated (L1)^moon = 57868 km, (L2)^moon = 64347 km match a series
+approximation gamma = alpha(1 -+ alpha/3 - alpha^2/9) with the mass parameter taken as
+GM_moon/GM_earth — not exact CR3BP roots (which differ by 1.2–2.3%). e2m2e keeps its
 exact `compute_libration_points()` (scipy fsolve) as authoritative for
 gateway/Jacobi analysis; Primer values are cited in docs/tests as
 literature values. Exact critical Jacobi values C1..C5 (Parker convention,
@@ -69,20 +69,20 @@ matching Primer §6.1) come from `2U` at the exact points.
 
 ### 4. Reproduction traps (verified numerically; encoded in tests)
 
-1. T☾ must be derived: 2π√(a☾³/GM⊕) = 27.34460 d. Hardcoding 27.346 breaks
+1. T_moon must be derived: 2 pi sqrt(a_moon^3/GM_earth) = 27.34460 d. Hardcoding 27.346 breaks
    Table 1's period column.
-2. Moon Hill radius 61364 km (35.32 R☾) reproduces only from the
-   approximate form a☾(GM☾/3GM⊕)^{1/3} (complete form: 61114 km).
+2. Moon Hill radius 61364 km (35.32 R_moon) reproduces only from the
+   approximate form a_moon(GM_moon/3GM_earth)^{1/3} (complete form: 61114 km).
 3. Table 2's 16 exterior-terrestrial resonances (selenocentric) reproduce
-   only with mass factor (GM☾/GM⊕)^{1/3}; the literal Eq. (126) μ̄^{1/3} is
+   only with mass factor (GM_moon/GM_earth)^{1/3}; the literal Eq. (126) mu_bar^{1/3} is
    systematically 0.4% low.
-4. Battin Eq. (118): the ψ zero-point must be the anti-Earthward direction
+4. Battin Eq. (118): the psi zero-point must be the anti-Earthward direction
    to reproduce 52009 km (Earthward) / 64201 km (anti-Earthward); the
    Primer's in-text angle definition contradicts its own numbers.
-   The curve's global maximum (~66.4 Mm near ψ ≈ 78°) is not quoted in the
+   The curve's global maximum (~66.4 Mm near psi approx 78°) is not quoted in the
    Primer; only axial values are.
-5. Overlap is deliberate: Table 1 itself interleaves (5:4ζ at 0.86 inside
-   the L1–L2 envelope; L2 coincides with 4:5ζ; a_TP and Earth SOI lie inside
+5. Overlap is deliberate: Table 1 itself interleaves (5:4 zeta at 0.86 inside
+   the L1–L2 envelope; L2 coincides with 4:5 zeta; a_TP and Earth SOI lie inside
    the translunar band; Table 1's SC edge 0.34 differs from Table 4's 0.35).
    Classifiers return ordered multi-labels; `include_overlaps=False`
    selects a primary label by documented precedence.
@@ -142,7 +142,7 @@ adversarial verification.
 - The `[primer]` section is load-bearing for golden tests; changing any
   value shifts the whole partition — the tests pin each value with its
   `ConstantSource`.
-- Table 1's 1:3☾ period (82.00 d) is internally inconsistent with its own
+- Table 1's 1:3_moon period (82.00 d) is internally inconsistent with its own
   caption formula (82.03 d); tests tolerate 0.05 d on that single row.
 
 ## Amendment: Phase 3 cartography batch (#578/#579/#580)
@@ -155,19 +155,19 @@ below as they land.
 Delivered in `resonances.py` (width half of the module) and the new
 `secular.py`, exposed as `spatiography_resonance_atlas`.
 
-1. **γ-invariance of the coplanar width.** The resonant angle is
-   σ = k☾λ − kλ☾ + γ (Eq. 100). For the coplanar slice, shifting γ only
-   translates the numerically averaged R(σ) horizontally, so ΔR (Eq. 103)
-   and the half-width (Eq. 104) are γ-invariant; the implementation fixes
-   γ = 0 and documents it. The satellite–Moon **apsidal offset**
+1. **gamma-invariance of the coplanar width.** The resonant angle is
+   sigma = k_moon·lambda - k·lambda_moon + gamma (Eq. 100). For the coplanar slice, shifting gamma only
+   translates the numerically averaged R(sigma) horizontally, so Delta R (Eq. 103)
+   and the half-width (Eq. 104) are gamma-invariant; the implementation fixes
+   gamma = 0 and documents it. The satellite–Moon **apsidal offset**
    (varpi_offset_deg, default 180° anti-aligned, the §7.3 map convention)
-   is a physical parameter and does change ΔR.
+   is a physical parameter and does change Delta R.
 2. **Stable/unstable equilibria convention** (derived, test-locked): the
    a-Hessian of the semi-secular Hamiltonian K (Eq. 102) is
-   K_aa = −(3/4)μ⊕/a³ < 0, so the stable equilibrium σ_s sits at the
-   **minimum** of R(σ) and σ_u at its maximum; ΔR = R_max − R_min ≥ 0.
-3. **Encounter truncation** (2ρ_H per Fig. 8 caption / Gallardo et al.
-   2021): samples with |r − r☾| < 2ρ_H are excluded and the average is
+   K_aa = -(3/4)mu_earth/a^3 < 0, so the stable equilibrium sigma_s sits at the
+   **minimum** of R(sigma) and sigma_u at its maximum; Delta R = R_max - R_min >= 0.
+3. **Encounter truncation** (2 rho_H per Fig. 8 caption / Gallardo et al.
+   2021): samples with |r - r_moon| < 2 rho_H are excluded and the average is
    renormalized over the kept samples. `truncated_fraction` is reported
    per profile; near-Moon/exterior slices where it is large are
    encounter-dominated and their widths are not trustworthy as island
@@ -175,13 +175,13 @@ Delivered in `resonances.py` (width half of the module) and the new
    959 — is the canonical example; the tool response carries the caveat).
 4. **New state_frame vocabulary** registered: `element_space_ai`
    (apsidal-stationary loci, a in km, I in deg) and `vzlk_phase_plane`
-   (ω in deg, y = √(1−e²)); `envelope_ae`/`vertical_ae` reuse
+   (omega in deg, y = sqrt(1-e^2)); `envelope_ae`/`vertical_ae` reuse
    `element_space_ae`.
 5. **Eq. 96 vs Eq. 47 factor discipline**: the secular prefactors
-   (ω_ext, ω_int, Eqs. 47/56) use K = 1 − (3/2)sin²I☾ (Eq. 48), distinct
+   (omega_ext, omega_int, Eqs. 47/56) use K = 1 - (3/2)sin^2 I_moon (Eq. 48), distinct
    from the Laplace-radius characteristic rates (Eq. 96, factor
-   1 − sin²I☾/2); a test pins the two apart.
-6. vZLK double-averaging warning threshold α = a/a☾ > 0.8 is an
+   1 - sin^2 I_moon/2); a test pins the two apart.
+6. vZLK double-averaging warning threshold alpha = a/a_moon > 0.8 is an
    implementer calibration (registered free parameter).
 
 ### Phase 3b — MEGNO kernel + fate diagnostics/classifier (#579)
@@ -191,22 +191,22 @@ Delivered in `crates/e2m2e-forces/src/megno.rs` (Rust kernel),
 and `fate.py` (diagnostics + 8-class classifier).
 
 1. **MEGNO formulation details** (Eq. 142): augmented 14-dim state
-   [state(6), tangent(6), I₁, I₂]; the integrand's inner product
-   δ·δ̇ is the **full phase-space** 6-dim inner product (δr·δv +
-   δv·δv̇) — the Ȳ → 2 benchmark for regular motion hinges on the
+   [state(6), tangent(6), I_1, I_2]; the integrand's inner product
+   delta·delta_dot is the **full phase-space** 6-dim inner product (delta r·delta v +
+   delta v·delta v_dot) — the Y_bar → 2 benchmark for regular motion hinges on the
    linear-in-t growth of the flow-aligned tangent component. Tangent
-   renormalization at step boundaries (|δ| ∉ [1e-100, 1e100]) needs no
+   renormalization at step boundaries (|delta| not in [1e-100, 1e100]) needs no
    accumulator compensation (integrand is scale-invariant). Step error
    control counts only the first 6 dims (same convention as
    `propagate_cr3bp_stm`).
 2. **Free parameters registered** (trap ⑥ resolution, implementer
    calibration, subject to revisit):
-   - MEGNO ordered/chaotic bands: |Ȳ − 2| ≤ 0.2 ordered,
-     Ȳ ≥ 2 + 1.0 chaotic, in-between unclassified. Calibration
+   - MEGNO ordered/chaotic bands: |Y_bar - 2| <= 0.2 ordered,
+     Y_bar >= 2 + 1.0 chaotic, in-between unclassified. Calibration
      cross-check: #578 resonance positions (SC low-inclination slice
-     nearly all Ȳ ≈ 2, Primer line 1419).
+     nearly all Y_bar approx 2, Primer line 1419).
    - Lunar-impact geometric criterion: surface collision
-     r_sel ≤ R☾ (distinct from Moon-Hill entry, which is counted,
+     r_sel <= R_moon (distinct from Moon-Hill entry, which is counted,
      non-terminal).
    - Terminal-event priority: earth reentry → moon impact → escape.
 3. BCR4BP MEGNO shares the loop structure; its Python reference is not
@@ -219,7 +219,7 @@ Delivered in `crates/e2m2e-forces/src/cartography.rs` (geocentric
 EM/EMS kernel), `e2m2e/algorithm/spatiography/cartography.py`
 (scenario/grid/comparison orchestration), and the
 `spatiography_dynamical_map` tool (sidecar `_BINARY_TOOLS`, five E2M2
-frames: Ȳ / fate ids / t_escape / min selenocentric / min geocentric).
+frames: Y_bar / fate ids / t_escape / min selenocentric / min geocentric).
 
 1. **EM/EMS model**: geocentric point-mass; perturbers (Moon; Sun for
    EMS) on **fixed Kepler ellipses** initialized from the scenario
@@ -227,17 +227,17 @@ frames: Ȳ / fate ids / t_escape / min selenocentric / min geocentric).
    regression is therefore absent — a documented deviation accepted for
    the architectural-persistence test (solar tide topology, not
    encounter phasing, is what the comparison isolates).
-2. **MEGNO tangent in the map kernel is local** (δv̇ = J·δr; bodies
+2. **MEGNO tangent in the map kernel is local** (delta v_dot = J·delta r; bodies
    fixed-model, REBOUND variational-particle semantics).
 3. **Free parameters registered** (inheriting Phase 3b's, issue #580's
-   own gaps): body initial phases (Moon (Ω☾, ω☾) = (311.07°, 175.84°)
-   from the paper's anti-aligned convention, M☾ = 0; solar true
+   own gaps): body initial phases (Moon (Omega_moon, omega_moon) = (311.07°, 175.84°)
+   from the paper's anti-aligned convention, M_moon = 0; solar true
    longitude = lunar at the eclipse epoch), terminal early-stop
    (default on), max_step = 6 h (pericentre-dip miss guard at
    step-end-only event detection), per-zone grid resolutions (CI uses
    probe grids within ADR 0037 budget; production maps run manually via
    `scripts/spatiography_map_production.py`).
-4. Golden checks test-locked: SC low-inclination slice Ȳ ≈ 2 (Primer
+4. Golden checks test-locked: SC low-inclination slice Y_bar approx 2 (Primer
    line 1419, probe window), Table 4 bands bracket the #578 nominal
-   resonance ladder, CG open-gateway note T☾(a☾, 0) = 3 < C1 (exact
+   resonance ladder, CG open-gateway note T_moon(a_moon, 0) = 3 < C1 (exact
    root-finding convention).

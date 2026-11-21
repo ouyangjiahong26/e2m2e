@@ -105,11 +105,11 @@ class LibrationCatalogTransformer:
         对应 qiao ``rho2param``：``rho → EM → DS → QF → CM → param``。
 
         Args:
-            X_rho: ``(6,)`` rho 状态 ``[ρ, ρ̇]``，无量纲。
+            X_rho: ``(6,)`` rho 状态 ``[rho, rho_dot]``，无量纲。
             t: 归一化时间 TU。
 
         Returns:
-            ``(6,)`` 表征参数 ``[q1, p1, I2, θ2, I3, θ3]``，无量纲。
+            ``(6,)`` 表征参数 ``[q1, p1, I2, theta2, I3, theta3]``，无量纲。
         """
         return rho_to_param(
             X_rho,
@@ -127,11 +127,11 @@ class LibrationCatalogTransformer:
         是 :meth:`rho_to_param` 的精确逆。
 
         Args:
-            X_param: ``(6,)`` 表征参数 ``[q1, p1, I2, θ2, I3, θ3]``，无量纲。
+            X_param: ``(6,)`` 表征参数 ``[q1, p1, I2, theta2, I3, theta3]``，无量纲。
             t: 归一化时间 TU。
 
         Returns:
-            ``(6,)`` rho 状态 ``[ρ, ρ̇]``，无量纲。
+            ``(6,)`` rho 状态 ``[rho, rho_dot]``，无量纲。
         """
         return param_to_rho(
             X_param,

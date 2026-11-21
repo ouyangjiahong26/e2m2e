@@ -111,7 +111,7 @@ def propagate_orbit(
         force_config: 力模型配置（缺省用默认三体力模型）。
         output_step: 输出间隔（秒）。
         direction: 传播方向：``"forward"`` 自 epoch 正向预报，``"backward"``
-            自 epoch 反向回溯 ``duration``，轨迹终止于 ``epoch − duration``。
+            自 epoch 反向回溯 ``duration``，轨迹终止于 ``epoch - duration``。
             星历表按积分次序排列，反向时时刻递减。
         kwargs: 传给 ForceModel 的额外配置（如 system/spice 等）。
 

@@ -6,11 +6,11 @@
 
 数学关系（qiao ``CONTEXT.md`` §三“quasi-Floquet 变换”）：
 
-    X_QF = B(t)⁻¹ · X_DS        （正向 DS → QF）
+    X_QF = B(t)^-1 · X_DS        （正向 DS → QF）
     X_DS = B(t) · X_QF           （反向 QF → DS）
 
 其中 ``B(t)`` 是 quasi-Floquet 变换求解得到的变换矩阵（6×6 辛矩阵），
-把受迫时变线性化系统化为常系数的 ``Ẏ = D·Y``。本段是纯线性变换，
+把受迫时变线性化系统化为常系数的 ``Y_dot = D·Y``。本段是纯线性变换，
 无量纲、无单位换算。
 
 与 qiao 的差异：
@@ -33,7 +33,7 @@ def ds_to_qf(
 ) -> npt.NDArray[np.floating]:
     """动力学替代坐标 → quasi-Floquet 坐标（矩阵变换）。
 
-    ``X_QF = B⁻¹ · X_DS``。对应 qiao ``qpDS2qpQF``。
+    ``X_QF = B^-1 · X_DS``。对应 qiao ``qpDS2qpQF``。
 
     Args:
         X_ds: ``(6,)`` DS 状态 ``[Q, P]``，无量纲。

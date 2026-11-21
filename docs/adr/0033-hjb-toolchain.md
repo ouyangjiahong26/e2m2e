@@ -165,10 +165,10 @@ here; this entry only guarantees engineering architecture doesn't block them.
    Decision 3's ingestion ownership unchanged.
 3. **Decision 4 implementation form**: tensor-product splines assembled via
    per-axis not-a-knot cubic solves into `NdBSpline`; gradients via analytic `nu`
-   derivatives, C² continuous (excluding local sliding stencils: their gradients jump
+   derivatives, C^2 continuous (excluding local sliding stencils: their gradients jump
    at cell boundaries while closed-loop control consumes gradients directly for
    direction & switching functions). Cost: stateless function contract rebuilds
-   splines per touched time snapshot per call (~0.5 s/snapshot at 41⁴-scale grids);
+   splines per touched time snapshot per call (~0.5 s/snapshot at 41^4-scale grids);
    acceptable at control-period query rates. If dense closed-loop sims bottleneck,
    introducing a coefficient-cached interpolator object is independent — contract
    unchanged.

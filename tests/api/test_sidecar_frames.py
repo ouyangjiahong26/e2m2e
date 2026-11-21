@@ -96,7 +96,7 @@ def test_decode_truncated():
 def test_encode_rejects_zero_dim_and_unknown_dtype():
     scalar = np.float64(1.0)
     with pytest.raises(FrameError, match="ndim"):
-        encode_frame(scalar, "f64")  # 标量 ndim=0，契约要求 ≥1
+        encode_frame(scalar, "f64")  # 标量 ndim=0，契约要求 >= 1
     with pytest.raises(FrameError, match="dtype"):
         encode_frame(np.zeros(2), "f16")
 

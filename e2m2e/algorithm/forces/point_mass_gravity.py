@@ -17,7 +17,7 @@ class PointMassGravity(PhysicalModel):
 
     Args:
         body: 中心天体名称（如 ``'EARTH'``）。
-        mu: 引力参数（km³/s²）。为 ``None`` 时，
+        mu: 引力参数（km^3/s^2）。为 ``None`` 时，
             在 ``to_rust_spec`` 中从 ``system.gravitational_parameter(body)`` 获取。
     """
 

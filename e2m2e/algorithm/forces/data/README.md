@@ -12,7 +12,7 @@ sufficient for the J2 propagation validation in issue #63.
 
 ## Parameters
 
-- `earth_gravity_constant`: 398600.4415 km³/s²
+- `earth_gravity_constant`: 398600.4415 km^3/s^2
 - `radius`: 6378.1363 km
 - `max_degree`: 10
 - `norm`: fully_normalized

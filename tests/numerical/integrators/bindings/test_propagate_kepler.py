@@ -2,7 +2,7 @@
 
 UV 二体 Kepler 封闭解内核与 ``propagate_two_body`` 的 DOP853 数值积分是
 两条独立实现路径，互为交叉验证（非 oracle 复制）；解析 STM 的正确性由
-辛性（det Φ = 1，机器精度）与中心差分对照共同钉住。
+辛性（det Phi = 1，机器精度）与中心差分对照共同钉住。
 """
 
 import numpy as np
@@ -19,10 +19,10 @@ pytestmark = [
     requires_native_symbols("propagate_kepler_py"),
 ]
 
-# 地球 GM（km³/s²），固定值便于复算。
+# 地球 GM（km^3/s^2），固定值便于复算。
 MU = 398600.4418
 
-# 椭圆（|v0| ≈ 7.57 < v_esc ≈ 10.67，e ≈ 0.0075）与双曲（v0 > v_esc）两组初态。
+# 椭圆（|v0| approx 7.57 < v_esc approx 10.67，e approx 0.0075）与双曲（v0 > v_esc）两组初态。
 ELLIPTIC = [7000.0, 0.0, 0.0, 0.0, 7.5, 1.0]
 HYPERBOLIC = [7000.0, 0.0, 0.0, 0.0, 11.0, 0.0]
 
@@ -41,7 +41,7 @@ def test_against_dop853():
     multi_impulse 内部常量（rtol 1e-11 / atol 1e-12），两路径独立。
     注意参照实现 ``propagate_two_body`` 的语义是 state0 位于 ``t_eval[0]``
     并沿单调时间轴向前积分；本内核语义是 state0 位于历元、t_eval 为
-    逐点流逝秒（可负）。正向对照用非负轴；后向分支从 −3600 s 历元状态
+    逐点流逝秒（可负）。正向对照用非负轴；后向分支从 -3600 s 历元状态
     续推参照积分，独立核对负 dt 的正确性。
     """
     for state0 in (ELLIPTIC, HYPERBOLIC):
@@ -64,8 +64,8 @@ def test_against_dop853():
         )
         np.testing.assert_allclose(out["time"], ref["time"])
 
-        # 后向：内核在 −3600/−1800/0 的状态，对照从 −3600 状态续推的
-        # DOP853（参照轴 0/1800/3600 对应内核轴 −3600/−1800/0）。
+        # 后向：内核在 -3600/-1800/0 的状态，对照从 -3600 状态续推的
+        # DOP853（参照轴 0/1800/3600 对应内核轴 -3600/-1800/0）。
         back0 = propagate_kepler_py(state0, [-3600.0], MU)["states"][0]
         out_neg = np.asarray(propagate_kepler_py(state0, [-3600.0, -1800.0, 0.0], MU)["states"])
         ref_neg = propagate_two_body(back0, [0.0, 1800.0, 3600.0], MU)["states"]
@@ -94,7 +94,7 @@ def test_circular_orbit_closure():
 
 
 def test_stm_symplectic():
-    """解析 STM 辛性：椭圆与双曲、正负多个 Δt，det Φ = 1（机器精度）。"""
+    """解析 STM 辛性：椭圆与双曲、正负多个 Delta t，det Phi = 1（机器精度）。"""
     cases = [
         (ELLIPTIC, [600.0, -1800.0, 3600.0]),
         (HYPERBOLIC, [600.0, -1800.0, 1800.0]),
@@ -103,13 +103,13 @@ def test_stm_symplectic():
         out = propagate_kepler_py(state0, t_eval, MU, with_stm=True)
         for row in out["stm"]:
             det = float(np.linalg.det(np.asarray(row).reshape(6, 6)))
-            assert abs(det - 1.0) < 1e-12, f"det Φ − 1 = {det - 1.0}"
+            assert abs(det - 1.0) < 1e-12, f"det Phi - 1 = {det - 1.0}"
 
 
 def test_stm_vs_finite_difference():
-    """解析 STM 各列与初始状态中心差分对照（椭圆弧单 Δt）。
+    """解析 STM 各列与初始状态中心差分对照（椭圆弧单 Delta t）。
 
-    差分步长按量纲取：位置 1e-3 km、速度 1e-6 km/s；Δt 取短弧压低
+    差分步长按量纲取：位置 1e-3 km、速度 1e-6 km/s；Delta t 取短弧压低
     中心差分三阶截断误差，使差分自身精度高于 1e-5 断言门限。
     """
     state0 = np.asarray(ELLIPTIC, dtype=float)

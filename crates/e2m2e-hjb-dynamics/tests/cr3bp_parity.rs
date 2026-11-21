@@ -32,9 +32,9 @@ fn vector_field_matches_cr3bp_eom_planar_slice() {
         let f6 = cr3bp_eom(MU_EARTH_MOON, &state6);
         let planar6 = [f6[0], f6[1], f6[3], f6[4]];
         for d in 0..4 {
-            // 两实现公式相同，但浮点运算次序不同（x1*x1 对 powi(2)、r³ 连乘
-            // 对 powi(3)），允许 ulp 级相对差。纯 atol=1e-14 在 |f|≈68 的维
-            // 度相当于要求逐位相等（1 ulp ≈ 7e-15），超出跨实现运算次序差异
+            // 两实现公式相同，但浮点运算次序不同（x1*x1 对 powi(2)、r^3 连乘
+            // 对 powi(3)），允许 ulp 级相对差。纯 atol=1e-14 在 |f| approx 68 的维
+            // 度相当于要求逐位相等（1 ulp approx 7e-15），超出跨实现运算次序差异
             // 所能保证的精度，故按参考值幅值缩放容差。
             let tol = 1e-14 * planar6[d].abs().max(1.0);
             assert!(
@@ -47,7 +47,7 @@ fn vector_field_matches_cr3bp_eom_planar_slice() {
     }
 }
 
-/// μ 取值敏感性：不同 μ 下两实现仍逐项一致（防止参数位置写反）。
+/// mu 取值敏感性：不同 mu 下两实现仍逐项一致（防止参数位置写反）。
 #[test]
 fn vector_field_parity_across_mu() {
     for mu in [MU_EARTH_MOON, 0.1, 0.3] {
@@ -56,13 +56,13 @@ fn vector_field_parity_across_mu() {
         let state6 = [state4[0], state4[1], 0.0, state4[2], state4[3], 0.0];
         let f4 = h.vector_field(state4);
         let f6 = cr3bp_eom(mu, &state6);
-        assert!((f4[2] - f6[3]).abs() < 1e-14, "μ = {mu}");
-        assert!((f4[3] - f6[4]).abs() < 1e-14, "μ = {mu}");
+        assert!((f4[2] - f6[3]).abs() < 1e-14, "mu = {mu}");
+        assert!((f4[3] - f6[4]).abs() < 1e-14, "mu = {mu}");
     }
 }
 
 /// 无控轨迹对拍（验收：轨道周期对照）。同一初值传播一个会合
-/// 周期 2π：本 crate 四维向量场用固定步长 RK4 积分，参考为
+/// 周期 2 pi：本 crate 四维向量场用固定步长 RK4 积分，参考为
 /// propagate_cr3bp（PD78 自适应，传播器实际使用的动力学路径），
 /// 末态应一致。
 #[test]
@@ -85,7 +85,7 @@ fn uncontrolled_trajectory_matches_propagator() {
     .expect("参考传播应成功");
     let ref_state = reference.states.last().expect("至少一个输出点");
 
-    // 固定步长 RK4，步长 2π/100000 ≈ 6.3e-5，全局截断误差远低于容差。
+    // 固定步长 RK4，步长 2 pi/100000 approx 6.3e-5，全局截断误差远低于容差。
     let steps = 100_000usize;
     let dt = t_final / steps as f64;
     let mut s = state0;
@@ -123,7 +123,7 @@ fn rk4_step(h: &Cr3bpSynodic, s: [f64; 4], dt: f64) -> [f64; 4] {
 }
 
 /// 从初值传播到下一次穿越 x 轴（y 变号），步内二分细化穿越点，
-/// 返回 (τ, 穿越状态)。t_max 内无穿越返回 None。
+/// 返回 (tau, 穿越状态)。t_max 内无穿越返回 None。
 fn to_x_axis_crossing(
     h: &Cr3bpSynodic,
     s0: [f64; 4],
@@ -157,7 +157,7 @@ fn to_x_axis_crossing(
 
 /// 真周期轨道的周期对照。镜像对称打靶：x 轴初值
 /// (x0, 0, 0, vy0)，扫描加二分调整 vy0 使下一次过 x 轴时 vx = 0，
-/// 得周期 T = 2τ（镜像定理）。随后以同初值用 propagate_cr3bp（PD78）
+/// 得周期 T = 2 tau（镜像定理）。随后以同初值用 propagate_cr3bp（PD78）
 /// 传播 T，应回到初态——同时验证本 crate 动力学的轨道周期与传播器一致。
 /// 全部数据在测试内自生，不依赖外部文献初值。
 #[test]

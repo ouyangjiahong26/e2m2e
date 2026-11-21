@@ -44,7 +44,7 @@ def test_shadow_flux_factor_matches_manual(earth_icrf_system) -> None:
 
 @pytest.mark.spice
 def test_shadow_flux_factor_umbra_for_anti_sun_leo(earth_icrf_system) -> None:
-    """反日点 LEO（400 km）→ 系统路径 flux_factor ≈ 0（地影）。"""
+    """反日点 LEO（400 km）→ 系统路径 flux_factor approx 0（地影）。"""
     system = earth_icrf_system
     et = system.spice.utc_to_et("2025-06-21T11:00:06")
 

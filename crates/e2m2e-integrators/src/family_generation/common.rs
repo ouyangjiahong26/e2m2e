@@ -404,7 +404,7 @@ pub(crate) fn correct_dpo_fixed_x(
     Ok((orbit, amplitude_km))
 }
 
-/// DPO 度量：振幅（km）与整周期绕月方位角累计变化除以 2π（顺行为正）。
+/// DPO 度量：振幅（km）与整周期绕月方位角累计变化除以 2 pi（顺行为正）。
 /// 一次传播同时给出两者，与 Python ``_dpo_winding_number`` 的整周期
 /// 方位角累计口径一致。
 pub(crate) fn dpo_metrics(context: Context, orbit: &PeriodicOrbit) -> Result<(f64, f64), Failure> {
@@ -476,7 +476,7 @@ pub(crate) fn correct_planar_fixed_x(
 
 /// 支持生成的共振比值 (p, q, 逆行)：与 Python 侧
 /// ``RO_SUPPORTED_RESONANCES`` 同源。p:q = 航天器惯性圈数绝对值:月球
-/// 圈数；净卷绕顺行 ``p−q``、逆行 ``−(p+q)``。前五组为顺行内共振
+/// 圈数；净卷绕顺行 ``p-q``、逆行 ``-(p+q)``。前五组为顺行内共振
 /// （锚定偏心族），顺行外共振 1:2 与逆行 2:1 走固定半周期入口。
 pub(crate) const RO_SUPPORTED_RESONANCES: &[(u32, u32, bool)] = &[
     (2, 1, false),
@@ -527,7 +527,7 @@ pub(crate) fn ro_label(resonance_p: u32, resonance_q: u32, retrograde: bool) -> 
     )
 }
 
-/// 会合系净卷绕目标：顺行 ``p−q``，逆行 ``−(p+q)``。
+/// 会合系净卷绕目标：顺行 ``p-q``，逆行 ``-(p+q)``。
 pub(crate) fn ro_winding_target(resonance_p: u32, resonance_q: u32, retrograde: bool) -> f64 {
     if retrograde {
         -((resonance_p + resonance_q) as f64)
@@ -536,7 +536,7 @@ pub(crate) fn ro_winding_target(resonance_p: u32, resonance_q: u32, retrograde: 
     }
 }
 
-/// 恒星 p:q 共振的会合系闭合周期：q 个恒星月（``T = 2πq``）。
+/// 恒星 p:q 共振的会合系闭合周期：q 个恒星月（``T = 2 pi q``）。
 fn ro_period(_resonance_p: u32, resonance_q: u32) -> f64 {
     std::f64::consts::TAU * resonance_q as f64
 }
@@ -575,7 +575,7 @@ fn ro_eccentric_seed(
     )
 }
 
-/// 一次传播测出 RO 形状特征：净卷绕数（绕质心，单位 2π）与地心距包络。
+/// 一次传播测出 RO 形状特征：净卷绕数（绕质心，单位 2 pi）与地心距包络。
 fn ro_shape(context: Context, orbit: &PeriodicOrbit) -> Result<(f64, f64, f64), Failure> {
     let count = 2000usize;
     let dt = orbit.period / (count - 1) as f64;
@@ -916,8 +916,8 @@ fn walk_ro_period(
 }
 
 /// 3:1/4:1 的偏心 Kepler 种子入口：偏心率取值使近心点 x0 落在目录
-/// 精确成员穿越点邻域（3:1 x0≈0.021、4:1 x0≈0.280），固定 x0 修正
-/// 直接落在目标偏心支，再割线钉定 ``T = 2πq``。
+/// 精确成员穿越点邻域（3:1 x0 approx 0.021、4:1 x0 approx 0.280），固定 x0 修正
+/// 直接落在目标偏心支，再割线钉定 ``T = 2 pi q``。
 fn correct_ro_plain_seed(
     context: Context,
     resonance_p: u32,
@@ -949,7 +949,7 @@ fn correct_ro_plain_seed(
 }
 
 /// 固定半周期入口：外共振与逆行成员不在文献偏心族上，固定
-/// ``T/2 = πq``、以 (x0, vy0) 为自由变量直接上族，种子只选收敛盆。
+/// ``T/2 = pi q``、以 (x0, vy0) 为自由变量直接上族，种子只选收敛盆。
 fn correct_ro_fixed_period_seed(
     context: Context,
     resonance_p: u32,
@@ -989,8 +989,8 @@ fn correct_ro_fixed_period_seed(
 }
 
 /// RO 精确共振种子：p:q 为航天器惯性圈数绝对值:月球圈数，闭合条件为
-/// q 个恒星月内绕地 |p| 圈（``T = 2πq``）；净卷绕顺行 ``p−q``、逆行
-/// ``−(p+q)``。顺行内共振从偏心族入口上族并把周期钉到目标值；顺行
+/// q 个恒星月内绕地 |p| 圈（``T = 2 pi q``）；净卷绕顺行 ``p-q``、逆行
+/// ``-(p+q)``。顺行内共振从偏心族入口上族并把周期钉到目标值；顺行
 /// 外共振 1:2 与逆行 2:1 走固定半周期入口。
 pub(crate) fn correct_ro_seed(
     context: Context,
@@ -1189,7 +1189,7 @@ pub(crate) fn closure_error(context: Context, state: [f64; 6], period: f64) -> R
     Ok(diff.iter().map(|value| value.abs()).fold(0.0, f64::max))
 }
 
-/// CR3BP Jacobi 常数（Parker 约定，不含 ½μ(1−μ) 常数项）：C = 2U − v²。
+/// CR3BP Jacobi 常数（Parker 约定，不含 ½mu(1-mu) 常数项）：C = 2U - v^2。
 /// 与 Python 侧 ``CR3BPSystem.get_jacobi_constant`` 同一定义，保证能量
 /// 窗口筛选与库内 jacobi 包络逐位一致。
 pub(crate) fn jacobi_constant(mu: f64, state: [f64; 6]) -> f64 {
@@ -1359,7 +1359,7 @@ pub(crate) fn check_lyapunov_jacobi_jump(
         return Err(Failure {
             status: "diverged",
             cause: "divergence_detected",
-            message: format!("Lyapunov 修正跳支（ΔC={jump:.4}）"),
+            message: format!("Lyapunov 修正跳支（Delta C={jump:.4}）"),
         });
     }
     Ok(())

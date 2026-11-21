@@ -1,7 +1,7 @@
 """离散推力工况与连续油门映射（ADR 0032 决策 5）。
 
 低推力配点/打靶求解器（``LowThrustCollocation`` / ``LowThrustShooting``）
-的决策变量是连续油门 ``δ ∈ [0,1]`` 加方向角 ``(θ₁, θ₂)``；真实推力器
+的决策变量是连续油门 ``delta in [0,1]`` 加方向角 ``(theta_1, theta_2)``；真实推力器
 只有若干固定档位，且每次点火不短于最短弧时长。本模块提供：
 
 - :class:`ThrustArc` / :class:`ThrustArcSequence`：离散工况弧段数据模型
@@ -13,7 +13,7 @@
 映射只生成离散弧段序列，不声称映射后轨迹仍命中终端约束；验证由调用方
 重传播完成（不满足时触发重新传播或以其为初值的离散配点）。
 
-质量流率口径与 Rust 力模型一致：``g0 = 9.81 m/s²``
+质量流率口径与 Rust 力模型一致：``g0 = 9.81 m/s^2``
 （见 e2m2e-forces ``augmented_state.rs``）。
 """
 
@@ -44,7 +44,7 @@ __all__ = [
 #: 默认档位（油门比）：滑行 / 60% / 全推
 DEFAULT_THRUST_LEVELS: tuple[float, ...] = (0.0, 0.6, 1.0)
 
-#: 标准重力加速度（m/s²），与 Rust 力模型质量流率口径一致
+#: 标准重力加速度（m/s^2），与 Rust 力模型质量流率口径一致
 G0_MPS2 = 9.81
 
 #: 弧段拼接的时间容差（秒）：浮点累积误差的吸收带
@@ -121,7 +121,7 @@ class ThrustArcSequence:
         return self.t_end - self.t_start
 
     def fuel_kg(self, engine: EngineConfig) -> float:
-        """按推进配置累计燃料消耗（kg）：``ṁ = δ·T_max / (Isp·g0)``。"""
+        """按推进配置累计燃料消耗（kg）：``m_dot = delta·T_max / (Isp·g0)``。"""
         mass_flow_full = engine.t_max / (engine.isp * G0_MPS2)
         return sum(arc.throttle * arc.duration_s * mass_flow_full for arc in self.arcs)
 
@@ -135,7 +135,7 @@ def level_from_throttle(throttle: float, levels: tuple[float, ...]) -> float:
 
 
 def direction_from_angles(theta1: float, theta2: float) -> npt.NDArray[np.floating]:
-    """(θ₁, θ₂) 方向角 → 惯性系单位向量（与低推力求解器控制口径一致）。"""
+    """(theta_1, theta_2) 方向角 → 惯性系单位向量（与低推力求解器控制口径一致）。"""
     return np.array(
         [
             np.cos(theta1) * np.cos(theta2),
@@ -146,7 +146,7 @@ def direction_from_angles(theta1: float, theta2: float) -> npt.NDArray[np.floati
 
 
 def angles_from_direction(direction: npt.ArrayLike) -> tuple[float, float]:
-    """惯性系单位向量 → (θ₁, θ₂) 方向角，:func:`direction_from_angles` 的逆。"""
+    """惯性系单位向量 → (theta_1, theta_2) 方向角，:func:`direction_from_angles` 的逆。"""
     d = np.asarray(direction, dtype=float).reshape(-1)
     if d.size != 3 or not np.all(np.isfinite(d)):
         raise ValueError("direction 须为有限三维向量")
@@ -164,7 +164,7 @@ def sequence_from_controls(
     levels: tuple[float, ...] = DEFAULT_THRUST_LEVELS,
     min_duration_s: float,
 ) -> ThrustArcSequence:
-    """将分段 ``(throttle, θ₁, θ₂)`` 控制序列映射为离散弧段序列。
+    """将分段 ``(throttle, theta_1, theta_2)`` 控制序列映射为离散弧段序列。
 
     流程：逐段取最近档位 → 同档相邻段合并为弧 → 贪心合并短弧直到所有弧
     满足最短弧约束。短弧并入档位更近的邻居（等距取时长更长者，再等距取
@@ -178,7 +178,7 @@ def sequence_from_controls(
             ``[times[k], times[k+1]]``。均匀分段（打靶/配点求解器的节点
             口径）传 ``np.linspace(t0, tf, N+1)`` 即可，非均匀时间节点
             同样接受。
-        controls: 控制数组，形状 ``(N, 3)``，每行 ``(throttle, θ₁, θ₂)``。
+        controls: 控制数组，形状 ``(N, 3)``，每行 ``(throttle, theta_1, theta_2)``。
         levels: 档位集合（油门比，含 0.0），默认 0/60/100%。
         min_duration_s: 最短弧时长（s）。
 
@@ -217,20 +217,20 @@ def sequence_from_controls(
 def controls_from_sequence(
     sequence: ThrustArcSequence, n_segments: int
 ) -> npt.NDArray[np.floating]:
-    """把离散弧段序列展开回均匀分段的 ``(throttle, θ₁, θ₂)`` 控制数组。
+    """把离散弧段序列展开回均匀分段的 ``(throttle, theta_1, theta_2)`` 控制数组。
 
     每段取其中点所在弧的档位与方向；用于以 ``LowThrustShooting`` 等
     均匀分段传播器重传播验证映射结果。
 
     Args:
         sequence: 离散弧段序列。
-        n_segments: 展开段数 ``N ≥ 1``。
+        n_segments: 展开段数 ``N >= 1``。
 
     Returns:
         形状 ``(N, 3)`` 的控制数组。
     """
     if n_segments < 1:
-        raise ValueError(f"n_segments 须 ≥ 1，当前 {n_segments}")
+        raise ValueError(f"n_segments 须 >= 1，当前 {n_segments}")
     dt = sequence.total_duration_s / n_segments
     out = np.empty((n_segments, 3))
     for k in range(n_segments):

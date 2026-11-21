@@ -1,7 +1,7 @@
 //! 阶段 4 验证：双积分器最短到达时间（对应
 //! `Examples/TimeToReach/doubleIntegratorTTR.m`）。
 //!
-//! 复刻示例的缺省流程：域 [-1,1]²、101 节点、Extrapolate 边界、
+//! 复刻示例的缺省流程：域 [-1,1]^2、101 节点、Extrapolate 边界、
 //! 目标半径 0.2、GLF 耗散、ENO2 格式、odeCFL2、factorCFL = 0.75、
 //! 解析初值、termRestrictUpdate(positive=0) 包裹、postTimestepTTR 记录，
 //! 积分到 t = 2 后与解析解逐点对比。
@@ -35,8 +35,8 @@ fn run_ttr(n: usize, llf: bool) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     let t_max = 2.0;
 
     // 解析初值（示例 whichIC = 'analytic'，第 99 行最终生效的取值）：
-    // φ₀ = τ_analytic − r。TTR 后处理要求初值是 TTR 的平移——此时
-    // φ(x,t) = τ(x) − r − t 是精确解，零等值面按真实到达时刻传播。
+    // phi_0 = tau_analytic - r。TTR 后处理要求初值是 TTR 的平移——此时
+    // phi(x,t) = tau(x) - r - t 是精确解，零等值面按真实到达时刻传播。
     // 圆形初值下集合位置最终正确，但各节点穿越时刻无意义。
     let data0 = ArrayD::from_shape_fn(grid.shape(), |idx| {
         analytic_double_integrator_ttr(grid.axis(0)[idx[0]], grid.axis(1)[idx[1]]) - target_radius
@@ -106,7 +106,7 @@ fn ttr_error_stats(n: usize) -> (f64, f64, usize) {
 
 #[test]
 fn 双积分器_ttr_对比解析解() {
-    // 双积分器的 ∂H/∂p 与 p 无关，GLF/LLF/LLLF 三种耗散等价；
+    // 双积分器的 partial H/partial p 与 p 无关，GLF/LLF/LLLF 三种耗散等价；
     // LF 类格式的固有耗散使 TTR 误差随网格一阶收敛（101 节点实测
     // 最大 ~0.41、201 节点 ~0.28），与 MATLAB 原版行为一致。
     let (worst, _median, count) = ttr_error_stats(101);
@@ -125,7 +125,7 @@ fn 双积分器_ttr_对比解析解() {
 #[test]
 fn 双积分器_可达集边界对比解析解() {
     let (_, attr, phi) = run_ttr(101, false);
-    // t = 2 时刻的可达集（φ ≤ 0）应与解析解 attr ≤ 2 的集合基本重合。
+    // t = 2 时刻的可达集（phi <= 0）应与解析解 attr <= 2 的集合基本重合。
     let (mut mismatch, mut boundary) = (0usize, 0usize);
     for (attr, phi) in attr.iter().zip(&phi) {
         let reached_numeric = *phi <= 0.0;
@@ -139,7 +139,10 @@ fn 双积分器_可达集边界对比解析解() {
     }
     let _ = boundary;
     let frac = mismatch as f64 / attr.len() as f64;
-    assert!(frac < 0.02, "集合错分比例 {frac:.4}（排除 t≈2 边界带）");
+    assert!(
+        frac < 0.02,
+        "集合错分比例 {frac:.4}（排除 t approx 2 边界带）"
+    );
 }
 
 #[test]

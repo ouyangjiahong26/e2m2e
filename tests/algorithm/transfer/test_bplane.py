@@ -30,7 +30,7 @@ _MU = Datum.DE421.moon_gm
 
 class TestAsymptoteRoundTrip:
     def test_vinf_vector_round_trip(self):
-        """(RHA, DHA, C3) → v⃗∞ → (RHA, DHA, C3) 闭合。"""
+        """(RHA, DHA, C3) → v_vecinf → (RHA, DHA, C3) 闭合。"""
         for rha in (0.0, 123.0, 359.0):
             for dha in (-80.0, -10.0, 40.0):
                 a = AsymptoteParams(rha_deg=rha, dha_deg=dha, c3_km2_s2=2.5)
@@ -70,7 +70,7 @@ class TestBplaneStateRoundTrip:
         assert worst < 1e-10
 
     def test_perilune_state_is_hyperbolic_periapsis(self):
-        """perilune_state_from_bplane 的月心距 = r_p，速度 ⊥ 位置。"""
+        """perilune_state_from_bplane 的月心距 = r_p，速度 perp 位置。"""
         a = AsymptoteParams(60.0, 12.0, 1.21)
         st = perilune_state_from_bplane(a, 1500.0, -2500.0, _MU)
         r = float(np.linalg.norm(st[:3]))
@@ -107,12 +107,12 @@ class TestBplaneJacobian:
     def test_bound_state_rejected(self):
         st = state_from_bplane(AsymptoteParams(30.0, -5.0, 1.0), 1000.0, 1000.0, _MU, 9000.0)
         with pytest.raises(ValueError, match="非双曲"):
-            bplane_jacobian_from_state(st, _MU * 1e6)  # 抬高 μ ⇒ v∞² ≤ 0
+            bplane_jacobian_from_state(st, _MU * 1e6)  # 抬高 mu ⇒ vinf^2 <= 0
 
 
 class TestPeriluneClosedForm:
     def test_closed_form_matches_state_and_textbook(self):
-        """r_p 闭式 == 状态反演值 == 教科书 μ/v∞²·(√(1+(bv∞²/μ)²)−1)。"""
+        """r_p 闭式 == 状态反演值 == 教科书 mu/vinf^2·(sqrt(1+(bvinf^2/mu)^2)-1)。"""
         for v_inf in (0.5, 1.0, 1.5):
             for b in (1000.0, 5000.0):
                 a = AsymptoteParams(30.0, 5.0, v_inf**2)
@@ -124,13 +124,13 @@ class TestPeriluneClosedForm:
                 assert abs(closed - textbook) < 1e-9
 
     def test_zero_v_inf_rejected(self):
-        with pytest.raises(ValueError, match="v∞"):
+        with pytest.raises(ValueError, match="vinf "):
             perilune_radius_closed_form(0.0, 1000.0, _MU)
 
 
 class TestBplaneInvariants:
     def test_basis_and_impact_parameter(self):
-        """基矢量单位正交、R̂=Ŝ×T̂、B⃗⊥Ŝ、|h|=b·v∞（守恒量）。"""
+        """基矢量单位正交、R_hat=S_hat×T_hat、B_vec perp S_hat、|h|=b·vinf （守恒量）。"""
         a = AsymptoteParams(200.0, -20.0, 1.44)
         st = state_from_bplane(a, 2500.0, 1500.0, _MU, 10000.0)
         bp = bplane_from_state(st, _MU)
@@ -146,7 +146,7 @@ class TestBplaneInvariants:
 
 class TestBplaneDegenerate:
     def test_bound_arrival_rejected(self):
-        """束缚到达（v∞²≤0，圆轨道）→ ValueError。"""
+        """束缚到达（vinf^2 <= 0，圆轨道）→ ValueError。"""
         r = 2000.0
         v_circ = np.sqrt(_MU / r)
         st = np.array([r, 0.0, 0.0, 0.0, v_circ, 0.0])
@@ -162,7 +162,7 @@ class TestBplaneDegenerate:
             bplane_from_state(bad, _MU)
 
     def test_asymptote_parallel_to_z_rejected(self):
-        """Ŝ∥ẑ 时 T 矢量退化 → ValueError。"""
+        """S_hat parallel z_hat 时 T 矢量退化 → ValueError。"""
         with pytest.raises(ValueError, match="退化"):
             state_from_bplane(AsymptoteParams(0.0, 90.0, 1.0), 1000.0, 0.0, _MU, 20000.0)
 

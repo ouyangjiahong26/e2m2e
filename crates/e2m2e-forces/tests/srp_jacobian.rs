@@ -4,7 +4,7 @@
 //!
 //! 验证 `acceleration_and_jacobian` 对 SRP 力模型返回的 3×3 雅可比矩阵：
 //! - 非全零（FD 差分在非退化几何下必产生非零导数）
-//! - 雅可比量级与前向差分参考一致（`dF/dx` ≈ `[F(x+h)-F(x)]/h`，精度
+//! - 雅可比量级与前向差分参考一致（`dF/dx` approx `[F(x+h)-F(x)]/h`，精度
 //!   由 `sqrt(eps)*|r|` 步长保证）
 
 use e2m2e_forces::forces::compiled::{acceleration_and_jacobian, CompiledForce};
@@ -49,8 +49,8 @@ fn load_kernels() {
 
 /// SRP 力模型的 `acceleration_and_jacobian` 在非阴影区返回非零 3×3 雅可比。
 ///
-/// 物理依据：SRP 加速度方向与 `sc → sun` 一致，大小 ∝ `1/r²`，位置导数
-/// 在非退化几何下（`r_sun ≠ r_sc`）必为非零。本测试在 J2000 时刻采样一个
+/// 物理依据：SRP 加速度方向与 `sc → sun` 一致，大小 propto `1/r^2`，位置导数
+/// 在非退化几何下（`r_sun != r_sc`）必为非零。本测试在 J2000 时刻采样一个
 /// 明确不在阴影中的航天器位置，验证雅可比矩阵不为零矩阵。
 ///
 /// 回归目标：确认 SRP 已纳入 STM 传播雅可比。
@@ -63,11 +63,11 @@ fn test_srp_jacobian_nonzero() {
 
     // 航天器在 GEO 轨道附近（~42164 km x 轴），远离地球阴影。
     // 太阳也在 x 轴附近（J2000），SRP 力方向近似反平行 x 轴，雅可比量级
-    // 受距离抑制（~1 AU），Frobenius² ~1e-36 但仍非零。
+    // 受距离抑制（~1 AU），Frobenius^2 ~1e-36 但仍非零。
     let state: [f64; 6] = [42164.0, 0.0, 0.0, 0.0, 3.07, 0.0];
 
     let force = CompiledForce::SRP {
-        area: 10.0,            // m²
+        area: 10.0,            // m^2
         mass: 1000.0,          // kg
         cr: 1.5,               // 典型反射系数
         shadow_bodies: vec![], // 无阴影 → 纯光照，避免阴影边界不连续
@@ -84,12 +84,12 @@ fn test_srp_jacobian_nonzero() {
     );
 
     // 雅可比不能是全零矩阵（阈值取 1e-45：GEO 距离 ~42164 km、日距 ~1 AU，
-    // SRP 雅可比量级 ∝ F/r ~ 1e-11/42164 ~ 1e-15，Frobenius² ~ 9*(1e-15)² ~ 1e-29；
+    // SRP 雅可比量级 propto F/r ~ 1e-11/42164 ~ 1e-15，Frobenius^2 ~ 9*(1e-15)^2 ~ 1e-29；
     // 实测 ~1e-36，留充足余量）
     let jac_frobenius_sq: f64 = jac.iter().flatten().map(|v| v * v).sum();
     assert!(
         jac_frobenius_sq > 1e-45,
-        "SRP Jacobian Frobenius² {jac_frobenius_sq} unexpectedly zero; \
+        "SRP Jacobian Frobenius^2 {jac_frobenius_sq} unexpectedly zero; \
          SRP Jacobian may not be included in STM"
     );
 }
@@ -97,9 +97,9 @@ fn test_srp_jacobian_nonzero() {
 /// SRP 雅可比与前向差分参考的相对误差 < 10%。
 ///
 /// 本测试对 `acceleration_and_jacobian` 返回的雅可比做独立前向差分校验：
-/// `jac_fd[i][j] ≈ (F(state + h*e_j)[i] - F(state)[i]) / h`，步长 h 取
+/// `jac_fd[i][j] approx (F(state + h*e_j)[i] - F(state)[i]) / h`，步长 h 取
 /// 与 `compiled.rs` 同公式（`sqrt(eps)*|r|`）。10% 容差覆盖 central-vs-forward
-/// 差分的固有差异（O(h) vs O(h²)）及 SRP 阴影几何对位置的非线性贡献。
+/// 差分的固有差异（O(h) vs O(h^2)）及 SRP 阴影几何对位置的非线性贡献。
 #[test]
 fn test_srp_jacobian_matches_fd_reference() {
     load_kernels();

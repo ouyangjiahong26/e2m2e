@@ -10,7 +10,7 @@ ADR 0013 (four-slot visualization contract)
 ## Context
 
 `transfer_design` converged for HMN/LGA/WSB yet returned `trajectory=None`
-(only low_thrust filled it). Consumers (tod GUI canvas, MCP sidebar) got Δv
+(only low_thrust filled it). Consumers (tod GUI canvas, MCP sidebar) got Delta v
 numbers but no geometry, so a designed transfer could not be drawn. Meanwhile
 the internals already propagated the geometry and threw it away:
 
@@ -19,7 +19,7 @@ the internals already propagated the geometry and threw it away:
 - LGA/WSB refinement (`_refine_*_candidate`) runs `ThreeBodyLambert.solve()`,
   which re-propagates the full arrival leg (200 points, synodic rotating frame,
   physical km via `dimensionless_to_physical`), then keeps only the terminal
-  velocity for the Δv update.
+  velocity for the Delta v update.
 
 The `trajectory` field existed in the response model all along — the contract
 was there, the producers were not wired.
@@ -33,7 +33,7 @@ was there, the producers were not wired.
 physical units km / km/s**; new sibling `trajectory_times` is (n,) seconds
 since TLI (t=0 is the departure pulse), row-aligned. This matches the
 `target_ephemeris` input contract (synodic physical, e2m2e#516) on the output
-side, and is the frame tod's canvas natively renders (after ÷DU).
+side, and is the frame tod's canvas natively renders (after / DU).
 
 ### 2. Producers per transfer type
 
@@ -53,14 +53,14 @@ side, and is the frame tod's canvas natively renders (after ÷DU).
   system — a known inconsistency, tracked separately).
 
 Trajectory assembly failures (PropagationFailure) degrade to
-`trajectory=None` with a warning; numeric results (Δv, details) still return.
+`trajectory=None` with a warning; numeric results (Delta v, details) still return.
 
 ### 3. HMN display convention (phase alignment)
 
-`eci_to_synodic_display` rotates the ECI two-body scene by Rz(−θ) so the
+`eci_to_synodic_display` rotates the ECI two-body scene by Rz(-theta) so the
 arrival direction lands in the +x half-plane (z preserved), then translates
-positions by −[μ·DU, 0, 0] (geocentric → barycentric). Velocities rotate but
-get **no ω×r transport term**. This is a *display convention*, not an
+positions by -[mu·DU, 0, 0] (geocentric → barycentric). Velocities rotate but
+get **no omega×r transport term**. This is a *display convention*, not an
 ephemeris-consistent transformation: HMN's geometric path has no real epoch
 semantics (epoch is record-keeping only). A truly consistent frame conversion
 requires `spacetime_transform` with real epochs — out of scope by design.
@@ -69,14 +69,14 @@ requires `spacetime_transform` with real epochs — out of scope by design.
 
 - Join at perilune: positions are continuous (guarded by test, <10 km
   tolerance from integrator/interpolation error); the **velocity kink** is the
-  refinement's implicit correction impulse, which the Δv accounting does not
+  refinement's implicit correction impulse, which the Delta v accounting does not
   include — recorded, not asserted.
 - WSB legs use their own systems' scales (BCR4BP DU=384405 vs CR3BP
   DU=384400, a pre-existing 1.3e-5 DU split); each converts with its own
   characteristic quantities, the canvas normalizes by 384400 — invisible, not
   fixed.
 - No catalog ingestion: ADR 0031 scoped auto-ingestion to orbit products;
-  transfer records (departure/arrival, Δv events, no period/family) need their
+  transfer records (departure/arrival, Delta v events, no period/family) need their
   own record type — deliberately deferred again, tracked in tod's discovery
   notes.
 - `_refine_lga_candidate` / `_refine_wsb_candidate` now return
@@ -122,7 +122,7 @@ parallel inertial segment, not a new value of this field.)
 ### Context
 
 Two follow-ups to §4's deliberately-deferred items. (a) Consumers needed the
-Δv events *structured* — tod rendered "2 maneuvers" as prose because the
+Delta v events *structured* — tod rendered "2 maneuvers" as prose because the
 response carried only a scalar total; the perilune time was buried in
 backend-specific `details`. (b) Transfer products still bypassed the catalog
 (ADR 0031 scoped auto-ingestion to orbit products), so designed transfers were
@@ -142,8 +142,8 @@ Per backend:
   that leg's characteristic time — the same quantity the trajectory join uses,
   so event time and geometry stay consistent by construction) + arrival.
   Perilune `dv_km_s=0.0`: the velocity kink there is refinement's implicit
-  correction (§4), not part of the Δv accounting — recorded honestly as a
-  zero-Δv waypoint rather than papered over.
+  correction (§4), not part of the Delta v accounting — recorded honestly as a
+  zero-Delta v waypoint rather than papered over.
 - **low_thrust**: empty list. Its burn schedule lives on SPICE ET, a different
   time basis than TLI-seconds; converting without a shared epoch would
   fabricate precision. Revisit when low_thrust adopts the contract.
@@ -169,7 +169,7 @@ index as NULL (exact value still readable from the record).
 ### Consequences
 
 - tod renders maneuvers structurally (timeline markers at `t_sec`) instead of
-  parsing prose; total Δv remains the scalar sum of nonzero events.
+  parsing prose; total Delta v remains the scalar sum of nonzero events.
 - `catalog_query(transfer_type="WSB", delta_v_min_km_s=…)` works alongside
   orbit filters; summaries expose `transfer_type`/`delta_v_km_s`/`tli_epoch`.
 - Zero breaking change: new response fields default empty/None; old catalogs
@@ -218,19 +218,19 @@ double geometry in the response and record.
   convention with no ephemeris orientation semantics — same idealization as
   §3, named honestly as GCRS-convention km.
 - **LGA/WSB**: the joined synodic arc rotated back to inertial — translate
-  barycentric → geocentric (`+[μ·DU, 0, 0]`), rotate Rz(θ(t)) with
-  θ(t) = ω·t (ω = synodic mean motion), and **add the ω×r transport term to
+  barycentric → geocentric (`+[mu·DU, 0, 0]`), rotate Rz(theta(t)) with
+  theta(t) = omega·t (omega = synodic mean motion), and **add the omega×r transport term to
   velocities**. Unlike §3's display rotation (which deliberately omits the
   transport term), this is a real frame change: without it the states are not
   inertial and velocity-bearing consumers would be wrong.
 - **WSB scale note**: the joined arc already mixes BCR4BP (departure) and
   CR3BP (arrival) characteristic quantities (§4's 1.3e-5 DU split); the
   conversion applies the canonical CR3BP scales uniformly rather than a
-  two-system scheme — the residual is invisible next to the θ₀ idealization.
+  two-system scheme — the residual is invisible next to the theta_0 idealization.
 - **low_thrust / zero-result runs**: `trajectory_gcrs_km=None` (no synodic
   geometry to mirror; the force-model states stay out of the contract).
 
-**Orientation convention (θ₀ = 0).** At TLI the synodic +x axis (Earth→Moon
+**Orientation convention (theta_0 = 0).** At TLI the synodic +x axis (Earth→Moon
 line) coincides with the GCRS x axis. This is the only non-arbitrary choice:
 LGA/WSB's synodic geometry has no ephemeris orientation semantics (the
 constructed ECI departure state is *interpreted* as synodic at ingestion, not
@@ -254,7 +254,7 @@ no new index columns or filters.
   map; the inertial array serializes inline JSON like `trajectory` (payload
   roughly doubles for converged impulse transfers — the accepted cost).
 - Round-trip guarantee (test-guarded): applying the inverse rotation
-  (translate −[μ·DU, 0, 0], Rz(−θ), subtract ω×r) to `trajectory_gcrs_km`
+  (translate -[mu·DU, 0, 0], Rz(-theta), subtract omega×r) to `trajectory_gcrs_km`
   recovers the synodic `trajectory` row-for-row.
 
 ## Amendment (2026-08-30): top-N feasible candidates (#583)
@@ -262,10 +262,10 @@ no new index columns or filters.
 ### Context
 
 `transfer_design` exposed a single best solution while the search stage
-already collected every feasible candidate sorted by Δv — LGA sorts the grid
+already collected every feasible candidate sorted by Delta v — LGA sorts the grid
 candidates (`total_dv` ascending) and WSB sorts `all_candidates` before the
 orchestrator keeps only `[0]`. tod #430 (方案对比 on the dual-layer canvas —
-current solution in the result layer, alternatives in the fixed layer, Δv
+current solution in the result layer, alternatives in the fixed layer, Delta v
 chips per solution) needs multiple solutions in one response; the canvas is
 ready upstream, only the contract lacks a channel. Today consumers must
 re-run narrowed searches to see alternatives.
@@ -284,15 +284,15 @@ self-activates; the recommended candidate count is `DEFAULT_TOP_N = 5`
 `tli_epoch`, `tof_sec`, a `trajectory` + `trajectory_times` snapshot
 annotated with this ADR's `state_frame` vocabulary, and two markers:
 `selected` — exactly one candidate, the same solution the default path
-picks, with Δv and trajectory identical to the top-level fields — and
-`refined` — Δv provenance (True: shooting-refined, top-level grade; False:
+picks, with Delta v and trajectory identical to the top-level fields — and
+`refined` — Delta v provenance (True: shooting-refined, top-level grade; False:
 grid estimate, pre-refinement). The provenance marker is the honest-labeling
 requirement: mixed calibers coexist in one list only if each entry declares
 its own.
 
-**Decision 1 — refinement policy: refine only the selected.** The N−1
+**Decision 1 — refinement policy: refine only the selected.** The N-1
 non-selected candidates return exactly as the search produced them (grid
-Δv, `refined=False`). Refining all N would multiply ThreeBodyLambert
+Delta v, `refined=False`). Refining all N would multiply ThreeBodyLambert
 shooting cost by N; consumers comparing alternatives need ranked raw
 solutions, not N fully-refined trajectories, and the selected solution
 remains refinement-grade.
@@ -312,8 +312,8 @@ untouched: a top-N run ingests exactly the selected solution's record from
 the top-level result. Candidate snapshots and grid estimates never enter
 the catalog; `SCHEMA_VERSION` stays 1, no new index columns or filters.
 
-**Emission order is reported-Δv ascending; selection is a marker, not a
-position.** Refinement changes the selected solution's Δv, so grid order
+**Emission order is reported-Delta v ascending; selection is a marker, not a
+position.** Refinement changes the selected solution's Delta v, so grid order
 does not guarantee reported order; the emitted list is sorted by
 `delta_v_km_s`. Truncation to N always keeps the selected solution; fewer
 feasible candidates emit the actual count; a zero-result search emits no
@@ -324,16 +324,16 @@ with `top_n` it returns exactly one candidate (selected, `refined=True`, its
 `force_model_state` trajectory, no `trajectory_times`, `tli_epoch=None` on
 the direct-`departure_state` path). HMN likewise returns one candidate; its
 `tof_range` Lambert sweep already scans multiple TOFs, but surfacing
-per-TOF candidates is deliberately deferred — it needs its own Δv
+per-TOF candidates is deliberately deferred — it needs its own Delta v
 accounting decision (each TOF changes dv1/dv2) and is not required by
 tod #430.
 
 ### Consequences
 
 - tod #430 renders 方案对比 from one `transfer_design` call: selected into
-  the result layer, the rest into the fixed layer, per-candidate Δv chips
+  the result layer, the rest into the fixed layer, per-candidate Delta v chips
   driven by `delta_v_km_s` + `selected`/`refined`.
-- Response payload grows by ≤N snapshots (~200×6 floats each); transfer
+- Response payload grows by <= N snapshots (~200×6 floats each); transfer
   tools remain inline-JSON outside the sidecar `_BINARY_TOOLS` frame map
   (ADR 0035), as with §#584's parallel segment.
 - The candidate vocabulary (`TransferCandidate` + provenance markers) is
@@ -355,11 +355,11 @@ the Moon and the hyperbolic asymptote (RHA/DHA/C3) at Earth.
 
 **New backend.** `transfer_type="PCN"` coexists with HMN/LGA/WSB/low_thrust and
 does not alter their paths. Moon geometry uses the CR3BP circular idealization
-with the θ₀=0 convention (§#584); `target_ephemeris` is **not** consumed.
+with the theta_0=0 convention (§#584); `target_ephemeris` is **not** consumed.
 
 **Contract fields.** `TransferDesignResult` / `TransferDesignResponse` gain two
-optional fields filled only by PCN: `bplane` (`BplaneInfo`: v∞/C3/RHA/DHA/
-B·R/B·T/|B|/θ/perilune_alt) and `departure_asymptote` (the achieved launch
+optional fields filled only by PCN: `bplane` (`BplaneInfo`: vinf /C3/RHA/DHA/
+B·R/B·T/|B|/theta/perilune_alt) and `departure_asymptote` (the achieved launch
 asymptote, same shape as the request's). `TransferDesignRequest` /
 `transfer_orbit` gain `bplane_target` and `departure_asymptote`, mutually
 exclusive (XOR); exactly one is required for `transfer_type="PCN"` and either
@@ -374,19 +374,19 @@ inverse of §#584's converter (`_gcrs_to_synodic`); `trajectory` is synodic,
 `trajectory_gcrs_km` is the native GCRS leg join, `trajectory_times` monotonic,
 TLI-based.
 
-**Events.** Exactly two: `departure` (t=0, Δv_TLI, note "TLI") and `arrival`
-(t=tof_total, Δv_LOI, note “LOI（近月点圆化）”). LOI is a single circularization
+**Events.** Exactly two: `departure` (t=0, Delta v_TLI, note "TLI") and `arrival`
+(t=tof_total, Delta v_LOI, note “LOI（近月点圆化）”). LOI is a single circularization
 pulse at perilune; a multi-burn LOI decomposition is scenario-layer and out of
 this contract.
 
 **Idealizations (recorded, not papered over).**
 
-- Coplanar TLI: the launch hyperbola plane is the one containing Ŝ and closest
-  to the reference z axis (`ĥ = normalize(ẑ − (ẑ·Ŝ)Ŝ)`); `incl_deg` /
-  `flight_path_deg` do not participate in the PCN construction. Δv_TLI is the
+- Coplanar TLI: the launch hyperbola plane is the one containing S_hat and closest
+  to the reference z axis (`h_hat = normalize(z_hat - (z_hat·S_hat)S_hat)`); `incl_deg` /
+  `flight_path_deg` do not participate in the PCN construction. Delta v_TLI is the
   speed difference from a circular parking orbit in that plane.
 - C3 > 0 only: the asymptote parameterization is defined for hyperbolic
-  departure; slightly-bound (C3 ≤ 0) TLI is out of scope.
+  departure; slightly-bound (C3 <= 0) TLI is out of scope.
 - Departure mode hands off at the inbound (pre-perilune) closest-approach tof
   from the search grid, so the Moon leg has a non-negative duration; the
   osculating B-plane evaluated there approximates the at-perilune value.

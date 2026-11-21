@@ -27,7 +27,7 @@ class DragModel(PhysicalModel):
         atmosphere: 大气密度模型（依赖注入）。
         body: 中心天体名称，默认 ``'EARTH'``。
         cd: 阻力系数，默认 2.2。
-        area: 航天器迎风截面积，单位 m²。
+        area: 航天器迎风截面积，单位 m^2。
         mass: 航天器质量，单位 kg。
     """
 
@@ -68,7 +68,7 @@ class DragModel(PhysicalModel):
 
     @property
     def area(self) -> float:
-        """迎风截面积，单位 m²。"""
+        """迎风截面积，单位 m^2。"""
         return self._area
 
     @property
@@ -78,7 +78,7 @@ class DragModel(PhysicalModel):
 
     @property
     def ballistic_coefficient(self) -> float:
-        """弹道系数 ``Cd·A/m``，单位 m²/kg。"""
+        """弹道系数 ``Cd·A/m``，单位 m^2/kg。"""
         return self._cd * self._area / self._mass
 
     def to_rust_spec(self, system: Any) -> tuple | None:

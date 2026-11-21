@@ -13,7 +13,7 @@
 ``test_quasi_floquet.py`` 的范式：本切片的变换链只读 ``W_poly``、
 ``B_at(t)``、``W_series``，故用 ``B=I`` 的最小 QF 结果 + 注入高阶项的
 CM 结果 + 构造的小 DS 结果。上下文显式设置 ``force_cr3bp=True``，rho↔em
-段走纯 CR3BP（``p = ρ̇``），不依赖 SPICE，往返仍为机器精度。
+段走纯 CR3BP（``p = rho_dot``），不依赖 SPICE，往返仍为机器精度。
 """
 
 from __future__ import annotations
@@ -214,7 +214,7 @@ def _interp_W_series_at_t(cm_result, qf_result, t):
 
 
 def test_rho_em_roundtrip_machine_precision(l1_context):
-    """rho → EM → rho 在纯 CR3BP 退路下为机器精度（p = ρ̇）。"""
+    """rho → EM → rho 在纯 CR3BP 退路下为机器精度（p = rho_dot）。"""
     rng = np.random.default_rng(42)
     X_rho = 1e-3 * rng.standard_normal(6)
     t = 1.23
@@ -293,7 +293,7 @@ def test_em_ds_roundtrip_machine_precision(l1_context):
 
 
 def test_em_ds_translation_correctness():
-    """平移关系正确：Q = q − B、P = p + A，[A,B]=W。"""
+    """平移关系正确：Q = q - B、P = p + A，[A,B]=W。"""
     W = np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6])  # A=[.1,.2,.3], B=[.4,.5,.6]
     X_em = np.array([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
     X_ds = em_to_ds(X_em, W)
@@ -331,7 +331,7 @@ def test_ds_qf_roundtrip_general_matrix():
 
 
 def test_ds_qf_relation_correctness():
-    """X_QF = B⁻¹·X_DS 数学关系正确。"""
+    """X_QF = B^-1·X_DS 数学关系正确。"""
     B = 2.0 * np.eye(6)
     X_ds = np.ones(6)
     X_qf = ds_to_qf(X_ds, B)
@@ -379,7 +379,7 @@ def test_qf_cm_roundtrip_with_high_order(l1_context):
 
 
 def test_qf_cm_re_basis_change_is_involution():
-    """实/复基底变换 D 是对合：D⁻¹·D = I（逐元素验证）。"""
+    """实/复基底变换 D 是对合：D^-1·D = I（逐元素验证）。"""
     from e2m2e.algorithm.normal_form.coord_trans.qf_cm import _D, _D_INV
 
     np.testing.assert_allclose(_D @ _D_INV, np.eye(6), atol=1e-14)
@@ -533,7 +533,7 @@ def test_w_series_interp_uses_real_tlist(l1_context):
     assert target is not None, "W_series 应有随时间变化的项"
 
     order, pow_tuple, arr = target
-    # 非采样点：真实网格 dt≈0.0316，兜底 dt=0.1，t=1.0 上两者插值明显不同
+    # 非采样点：真实网格 dt approx 0.0316，兜底 dt=0.1，t=1.0 上两者插值明显不同
     t = 1.0
     tlist = np.asarray(qf.tlist, dtype=float).ravel()
     expected = complex(
@@ -573,7 +573,7 @@ def test_cm_param_roundtrip_machine_precision():
 
 
 def test_cm_param_action_angle_correctness():
-    """作用量-角变量公式正确：I2=(q2²+p2²)/2, θ2=atan2(p2,q2)。"""
+    """作用量-角变量公式正确：I2=(q2^2+p2^2)/2, theta2=atan2(p2,q2)。"""
     X_cm = np.array([1.0, 0.3, -0.4, 2.0, 0.5, 0.6])
     q1, q2, q3, p1, p2, p3 = X_cm
     X_param = cm_to_param(X_cm)
@@ -597,7 +597,7 @@ def test_cm_param_rejects_bad_shape():
 
 
 def test_param_to_cm_zero_action():
-    """I2=I3=0 时中心对还原为 0（√(2I)·cos/sin = 0）。"""
+    """I2=I3=0 时中心对还原为 0（sqrt(2I)·cos/sin = 0）。"""
     X_param = np.array([1.0, 2.0, 0.0, 0.5, 0.0, 0.7])
     X_cm = param_to_cm(X_param)
     np.testing.assert_allclose(X_cm[1], 0.0)

@@ -101,7 +101,7 @@ class NormalFormPipeline:
         """对 rho 坐标初值跑完整标准形化简流水线。
 
         Args:
-            orbit: ``(6,)`` rho 坐标初始状态 ``[ρ, ρ̇]`` （无量纲），作为
+            orbit: ``(6,)`` rho 坐标初始状态 ``[rho, rho_dot]`` （无量纲），作为
                 动力学替代 corrector 的种子。默认 ``spice_optional=False``
                 时内核不可用直接抛错。仅显式 ``spice_optional=True`` 且发生
                 星历类失败时降级到纯 CR3BP，并使用 ``force_cr3bp=True`` 的

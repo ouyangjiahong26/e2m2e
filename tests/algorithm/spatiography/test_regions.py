@@ -1,8 +1,8 @@
 """五区分类器的理论与边界情形测试。
 
 设计依据（论文校验结论，ADR 0041）：分区边界 deliberate overlap——互斥区间
-设计已被 Table 1/4 的实际结构否定（5:4ζ=0.86 在 circumlunar 包络内、L2 与
-4:5ζ 同值、a_TP/SOI 落在 translunar 带内部）。
+设计已被 Table 1/4 的实际结构否定（5:4 zeta=0.86 在 circumlunar 包络内、L2 与
+4:5 zeta 同值、a_TP/SOI 落在 translunar 带内部）。
 """
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ def test_legend_has_no_umbrella_cislunar():
         (0.05, [_T]),
         (0.20, [_CI]),
         (0.50, [_CO]),
-        (0.86, [_CO, _CU]),  # 5:4ζ 与 circumlunar 包络交叠
+        (0.86, [_CO, _CU]),  # 5:4 zeta 与 circumlunar 包络交叠
         (0.90, [_CU]),
         (1.00, [_CU]),
         (1.30, [_TL]),
@@ -82,7 +82,7 @@ def test_table4_classification_overlap_bands(x, expected):
 
 def test_table4_band_edges_derive_from_primer_constants():
     bands = table4_bands()
-    # secular_cislunar 下界用解析 r_L/a☾（0.1273）替换表值 0.13：0.128 已在内带。
+    # secular_cislunar 下界用解析 r_L/a_moon（0.1273）替换表值 0.13：0.128 已在内带。
     assert 0.127 < bands.lower[0] < 0.128
     assert classify_by_semi_major_axis(bands.lower[0] + 1e-4) == [int(_CI)]
     # translunar_fringe 上界用解析地球 Hill（3.9034）替换表值 3.90。

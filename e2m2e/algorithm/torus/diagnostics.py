@@ -67,12 +67,12 @@ def invariance_residual(
 
     Args:
         curve_states: 闭曲线网格采样，形状 (n_points, 6)。
-        rotation_number: 旋转数 ρ（rad）。
-        strobe_period: 频闪周期 τ（TU）。
+        rotation_number: 旋转数 rho（rad）。
+        strobe_period: 频闪周期 tau（TU）。
         dynamics: CR3BP 动力学（积分容差随 dynamics 实例）。
 
     Returns:
-        max_j ‖P_τ(C_j) − C(φ_j+ρ)‖_∞。
+        max_j ||P_tau(C_j) - C(phi_j+rho)||_inf。
     """
     curve = np.asarray(curve_states, dtype=float)
     n = curve.shape[0]
@@ -88,19 +88,19 @@ def conjugacy_residual(
     strobe_period: float,
     dynamics: CR3BPDynamics,
 ) -> float:
-    """共轭性残差：各采样点频闪像的落点相位推进与 ρ 的偏离（rad）。
+    """共轭性残差：各采样点频闪像的落点相位推进与 rho 的偏离（rad）。
 
     落点相位取曲线上距频闪像最近的相位（粗扫描加牛顿加细），残差为偏离
     的最大绝对值（相位差取主值）。
 
     Args:
         curve_states: 闭曲线网格采样，形状 (n_points, 6)。
-        rotation_number: 旋转数 ρ（rad）。
-        strobe_period: 频闪周期 τ（TU）。
+        rotation_number: 旋转数 rho（rad）。
+        strobe_period: 频闪周期 tau（TU）。
         dynamics: CR3BP 动力学。
 
     Returns:
-        max_j |wrap(φ'(P_τ(C_j)) − φ_j − ρ)|。
+        max_j |wrap(phi'(P_tau(C_j)) - phi_j - rho)|。
     """
     curve = np.asarray(curve_states, dtype=float)
     n = curve.shape[0]
@@ -131,13 +131,13 @@ def torus_long_time_distance(
 
     Args:
         curve_states: 闭曲线网格采样，形状 (n_points, 6)。
-        strobe_period: 频闪周期 τ（TU）。
+        strobe_period: 频闪周期 tau（TU）。
         dynamics: CR3BP 动力学。
         n_periods: 传播的频闪周期数。
         sample_index: 出发采样点下标。
 
     Returns:
-        max_k ‖C(φ'_k) − x(kτ)‖₂，x(0) 为出发采样点。
+        max_k ||C(phi'_k) - x(ktau)||_2，x(0) 为出发采样点。
     """
     curve = np.asarray(curve_states, dtype=float)
     tau = float(strobe_period)

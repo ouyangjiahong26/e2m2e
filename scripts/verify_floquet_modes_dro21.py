@@ -1,11 +1,11 @@
 """长弧验证 2:1 地月 DRO 的 Floquet 模态与有界性判据（#832）。
 
 默认 pytest 只做短弧与单周期验证（tests/algorithm/proximity/
-test_floquet_modes.py），本脚本补多圈长弧：构造月心近侧穿越 −0.192 LU 的
+test_floquet_modes.py），本脚本补多圈长弧：构造月心近侧穿越 -0.192 LU 的
 2:1 DRO 复现成员，报告单值矩阵特征值与论文对照（结果性，人工判读），
 再把中心模态初值与漂移初值各传播数十个周期，验证有界子空间内的相对
 状态量级不变、漂移初值线性发散；另用单值矩阵幂把两对周期化模态外推到
-数十圈，验证它们保持 T 周期（Φ(kT+τ) = M^k Φ(τ)）。
+数十圈，验证它们保持 T 周期（Phi(kT+tau) = M^k Phi(tau)）。
 
 用法（不要用会触发项目重建的 uv run）::
 
@@ -52,14 +52,14 @@ def main() -> None:
 
     bounded = relative_norms(EPSILON * modes.basis[0][:, 1])
     drift = relative_norms(EPSILON * modes.drift)
-    print(f"\n{REVOLUTIONS} 圈长弧（ε = {EPSILON:.0e}）：")
+    print(f"\n{REVOLUTIONS} 圈长弧（epsilon = {EPSILON:.0e}）：")
     print(
         f"  中心模态初值：相对状态范数首末 {bounded[0]:.3e} / {bounded[-1]:.3e}，"
         f"全程最大 {bounded.max():.3e}"
     )
     print(f"  漂移初值    ：相对状态范数首末 {drift[0]:.3e} / {drift[-1]:.3e}")
     growth_slope = np.polyfit(samples / period, drift, 1)[0] / EPSILON
-    print(f"  漂移增长斜率 {growth_slope:+.3f} ε/圈（线性增长判读）")
+    print(f"  漂移增长斜率 {growth_slope:+.3f} epsilon/圈（线性增长判读）")
 
     bounded_ok = bounded.max() < 10.0 * EPSILON
     drift_ok = drift[-1] > 10.0 * drift[0]
@@ -74,15 +74,15 @@ def main() -> None:
 def periodicization_long_arc(modes, dynamics: CR3BPDynamics) -> None:
     """把两对周期化模态外推到数十圈，验证保持 T 周期。
 
-    线性化系统沿周期轨道是周期时变的，传播子按 Φ(kT+τ) = Φ(τ) M^k 组合，
-    不能写成 M^k Φ(τ)。取轨道内相位点 τ，模态的旋转因子按 α(kT+τ)/T
-    推进。若周期化构造正确，u(kT+τ) 与 u(τ) 相等，v 同理，偏差只来自
-    M^k 与 Φ(τ) 的累积舍入。
+    线性化系统沿周期轨道是周期时变的，传播子按 Phi(kT+tau) = Phi(tau) M^k 组合，
+    不能写成 M^k Phi(tau)。取轨道内相位点 tau，模态的旋转因子按 alpha(kT+tau)/T
+    推进。若周期化构造正确，u(kT+tau) 与 u(tau) 相等，v 同理，偏差只来自
+    M^k 与 Phi(tau) 的累积舍入。
     """
     tau = 0.37 * modes.period
     result = dynamics.propagate(modes.state0, (0.0, tau), t_eval=[tau], with_stm=True)
     phi_tau = np.asarray(result["stm"], dtype=float)[-1]
-    print(f"\n周期化长弧（τ = 0.37T，{REVOLUTIONS} 圈）：")
+    print(f"\n周期化长弧（tau = 0.37T，{REVOLUTIONS} 圈）：")
     power = np.eye(6)
     powers = [power]
     for _ in range(REVOLUTIONS):

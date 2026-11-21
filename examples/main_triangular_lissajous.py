@@ -17,9 +17,9 @@ Rust 扩展已随 ``make dev`` 构建。
 固定时刻打靶，不是长期有界保证。20000 km 面内振幅、6000 km 面外振幅的 L4 轨迹
 相对 L4 的最大偏离从首月的约 18000 km 涨到末月的约 250000 km（730 天弧），长弧
 漂移会把谱峰淹没。频率结构属于三模态线性叠加本身，因此诊断用纯 CR3BP 长弧。
-弧长决定频率分辨率：面内长周期峰 ω_l≈0.2982 与零频只隔约两个频点，窗泄漏会把
+弧长决定频率分辨率：面内长周期峰 omega_l approx 0.2982 与零频只隔约两个频点，窗泄漏会把
 峰位抬偏，L4 实测 180 天弧 +0.17%、365 天 +0.07%、730 天 +0.02%（分辨率依次
-0.15、0.075、0.037 rad/TU）。诊断弧因此设 180 天下限。近 1:1 共振（ω_v 比 ω_s
+0.15、0.075、0.037 rad/TU）。诊断弧因此设 180 天下限。近 1:1 共振（omega_v 比 omega_s
 高 4.77%）是动力学风险，收窄 KAM 收敛域（ADR 0075），与谱分辨无关。
 """
 
@@ -41,8 +41,8 @@ OUTPUT_STEP_SEC = 3600.0
 def linear_mode_frequencies(mu: float) -> dict[str, float]:
     """三角点三个线性模态频率（rad/TU）。
 
-    面内两模态由特征方程 ω⁴ − ω² + 27μ(1−μ)/4 = 0 给出，垂直模态为
-    ω_v=1（无量纲会合系）。地月 μ=0.01215 时约为 0.9545、0.2982、1.0。
+    面内两模态由特征方程 omega^4 - omega^2 + 27 mu(1-mu)/4 = 0 给出，垂直模态为
+    omega_v=1（无量纲会合系）。地月 mu=0.01215 时约为 0.9545、0.2982、1.0。
     """
     discriminant = 1.0 - 27.0 * mu * (1.0 - mu)
     root = float(np.sqrt(discriminant))
@@ -125,7 +125,7 @@ def design_arc(
 
     system = earth_moon_system()
     synodic = np.array(result.ephemeris.synodic_position, dtype=float)
-    synodic[:, 0] -= system.mu  # 地心归一改为质心归一，月球在 1−μ
+    synodic[:, 0] -= system.mu  # 地心归一改为质心归一，月球在 1-mu
     libration = LibrationPoint.L4 if point == "l4" else LibrationPoint.L5
     offset_km = (
         np.linalg.norm(synodic - system.L_points[libration], axis=1) * system.characteristic_length
@@ -209,9 +209,9 @@ def diagnose_spectrum(
         f"频率分辨率 {resolution:.4f} rad/TU"
     )
     for name, expected, source, half_width in (
-        ("面内短周期 ω_s", mode_frequencies["short"], in_plane, in_plane_width),
-        ("面内长周期 ω_l", mode_frequencies["long"], in_plane, in_plane_width),
-        ("垂直 ω_v", mode_frequencies["vertical"], vertical, vertical_width),
+        ("面内短周期 omega_s", mode_frequencies["short"], in_plane, in_plane_width),
+        ("面内长周期 omega_l", mode_frequencies["long"], in_plane, in_plane_width),
+        ("垂直 omega_v", mode_frequencies["vertical"], vertical, vertical_width),
     ):
         peak_frequency, peak_amplitude = measure_peak(
             *source, expected, half_width, 0.5 * resolution
@@ -296,7 +296,7 @@ def plot_point(
                 color="red",
                 linestyle="--",
                 linewidth=0.8,
-                label=f"线性 ω={mode_frequencies[key]:.4f}",
+                label=f"线性 omega={mode_frequencies[key]:.4f}",
             )
         panel.legend(loc="upper right", fontsize=8)
 
@@ -308,9 +308,9 @@ def plot_point(
         (
             f"振幅：面内 {amplitude_in:.0f} km（均分给短周期与长周期模态）\n"
             f"      面外 {amplitude_out:.0f} km\n"
-            f"线性频率：ω_s={mode_frequencies['short']:.5f}、"
-            f"ω_l={mode_frequencies['long']:.5f}、"
-            f"ω_v={mode_frequencies['vertical']:.5f} rad/TU\n"
+            f"线性频率：omega_s={mode_frequencies['short']:.5f}、"
+            f"omega_l={mode_frequencies['long']:.5f}、"
+            f"omega_v={mode_frequencies['vertical']:.5f} rad/TU\n"
             "三频不可约，谱峰落在三个模态频率上即为三频拟周期\n"
             "（没有周期闭合，谱上也没有倍频梳）\n"
             f"设计弧取 {design_days:.0f} 天，是有限弧长的星历修正，\n"
@@ -403,7 +403,7 @@ def main() -> None:
         "两者共用 amplitude_out 的 (0, 76000] km（ADR 0071）。"
     )
     print(
-        "近 1:1 共振（ω_v 比 ω_s 高 4.77%）收窄 KAM 收敛域（ADR 0075），是动力学风险，"
+        "近 1:1 共振（omega_v 比 omega_s 高 4.77%）收窄 KAM 收敛域（ADR 0075），是动力学风险，"
         "与频率谱分辨无关。"
     )
 

@@ -7,17 +7,17 @@
 
 算法（qiao ``CONTEXT.md`` §三“化简到中心流形”）：
 
-1. **实→复基底变换** ``Re2Im``：用对角化矩阵 ``D⁻¹`` 把实 QF 坐标
+1. **实→复基底变换** ``Re2Im``：用对角化矩阵 ``D^-1`` 把实 QF 坐标
    ``(q, p)`` 映到复坐标。``D`` 把双曲/中心方向拆成纯实/复分量：
    双曲方向 ``(q1, p1)`` 不变，平面/垂直中心方向
-   ``(q2, p2)``/``(q3, p3)`` 各组合成 ``±i`` 模式（``√2`` 归一）。
-2. **逐阶 Lie 流**：对每个阶 ``order ≥ 2`` （qiao ``W_series{3..N}``），
+   ``(q2, p2)``/``(q3, p3)`` 各组合成 ``±i`` 模式（``sqrt(2)`` 归一）。
+2. **逐阶 Lie 流**：对每个阶 ``order >= 2`` （qiao ``W_series{3..N}``），
    用生成函数 ``W_order(q,p)`` 的 Hamilton 流
-   ``dX/dt = J·∇W_order`` 从 ``t=0`` 积到 ``t=1`` （一步近恒等变换）。
+   ``dX/dt = J·nabla W_order`` 从 ``t=0`` 积到 ``t=1`` （一步近恒等变换）。
    正向（QF→CM）取 ``W`` 系数取反；反向（CM→QF）不取反、阶序倒序。
 3. **复→实基底变换** ``Im2Re``：用 ``D`` 映回实坐标，取实部。
 
-Hamilton 流的右端 ``dX/dt = J·∇W`` 用向量化实现
+Hamilton 流的右端 ``dX/dt = J·nabla W`` 用向量化实现
 （:func:`_hamilton_flow_rhs`），与 qiao ``_dynfunc_wtrans_vec`` 逐位一致；
 ``0^0=1`` 边界用降幂写法（``qp^(n-1)``）天然正确，避免除法写法的
 ``0/0=nan``。
@@ -53,7 +53,7 @@ import numpy.typing as npt
 
 # 6×6 复对角化矩阵 D（与 qiao _complex_basis._D 逐元素一致）。
 # 双曲方向 q1/p1（位 0/3）保持实；平面中心对 q2/p2（位 1/4）、垂直中心
-# 对 q3/p3（位 2/5）通过 (1/√2, ±i/√2) 组合拆成 ±i 模式。
+# 对 q3/p3（位 2/5）通过 (1/sqrt(2), ±i/sqrt(2)) 组合拆成 ±i 模式。
 _D: npt.NDArray[np.complex128] = np.zeros((6, 6), dtype=complex)
 _D[0, 0] = 1.0
 _D[1, 1] = 1.0 / np.sqrt(2.0)
@@ -71,7 +71,7 @@ _D_INV: npt.NDArray[np.complex128] = cast("npt.NDArray[np.complex128]", np.linal
 
 
 def _re_to_im(X_real: npt.NDArray[np.floating]) -> npt.NDArray[np.complex128]:
-    """实数基 → 复数基：``X_im = D⁻¹ · X_real`` （qiao ``Re2Im``）。"""
+    """实数基 → 复数基：``X_im = D^-1 · X_real`` （qiao ``Re2Im``）。"""
     return _D_INV @ np.asarray(X_real, dtype=float)
 
 
@@ -84,12 +84,12 @@ def _im_to_re(X_im: npt.NDArray[np.complex128]) -> npt.NDArray[np.floating]:
 
 
 # ---------------------------------------------------------------------------
-# Hamilton 流右端 dX/dt = J·∇W（迁移自 qiao _dynfunc_wtrans_vec）
+# Hamilton 流右端 dX/dt = J·nabla W（迁移自 qiao _dynfunc_wtrans_vec）
 # ---------------------------------------------------------------------------
 
-# J·∇W 结构：输出方向 out_j 由 (求导坐标 coord, 符号 sign) 决定。
-# dq_i/dt = +∂W/∂p_i（coord=3,4,5，符号 +1），
-# dp_i/dt = -∂W/∂q_i（coord=0,1,2，符号 -1）。
+# J·nabla W 结构：输出方向 out_j 由 (求导坐标 coord, 符号 sign) 决定。
+# dq_i/dt = +partial W/partial p_i（coord=3,4,5，符号 +1），
+# dp_i/dt = -partial W/partial q_i（coord=0,1,2，符号 -1）。
 _DERIV: tuple[tuple[int, float], ...] = (
     (3, 1.0),
     (4, 1.0),
@@ -127,7 +127,7 @@ def _hamilton_flow_rhs(
     exps: npt.NDArray[np.int_],
     coefs: npt.NDArray[np.complex128],
 ) -> npt.NDArray[np.complex128]:
-    """Hamilton 流右端 ``dX/dt = J·∇W(X)``，向量化。
+    """Hamilton 流右端 ``dX/dt = J·nabla W(X)``，向量化。
 
     迁移自 qiao ``_dynfunc_wtrans_vec``：降幂写法不做除法，在
     ``qp_j=0, n_j=1`` 处 ``qp^(n-1)=0^0=1`` （numpy 天然），与逐项版
@@ -137,7 +137,7 @@ def _hamilton_flow_rhs(
     dX = np.zeros(6, dtype=complex)
     for out_j, (coord, sign) in enumerate(_DERIV):
         e_col = exps[:, coord]
-        prod_excl = np.prod(B[:, _OTHERS[out_j]], axis=1)  # Π_{k≠coord} qp_k^n_k
+        prod_excl = np.prod(B[:, _OTHERS[out_j]], axis=1)  # Pi_{k != coord} qp_k^n_k
         qp_red = X[coord] ** np.maximum(e_col - 1, 0)  # qp_coord^(n_coord-1)
         dX[out_j] = sign * (coefs * e_col * prod_excl * qp_red).sum()
     return dX

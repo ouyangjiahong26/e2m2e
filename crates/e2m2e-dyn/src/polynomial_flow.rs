@@ -1,8 +1,8 @@
 //! CR3BP 多项式流（微分代数传播）内核（issue #786；ADR 0059）。
 //!
-//! 多项式流：把初值六分量偏差 δ 作为 DA 变量（变量 1..=6 对应
-//! δx, δy, δz, δvx, δvy, δvz），初值多项式取恒等映射
-//! `yᵢ = constant(y₀ᵢ) + variable(i)`，在 DA 算术下用**固定步长经典 RK4**
+//! 多项式流：把初值六分量偏差 delta 作为 DA 变量（变量 1..=6 对应
+//! delta x, delta y, delta z, delta vx, delta vy, delta vz），初值多项式取恒等映射
+//! `y_i = constant(y_0_i) + variable(i)`，在 DA 算术下用**固定步长经典 RK4**
 //! 积分 CR3BP 运动方程；各求值时刻的状态是初值偏差的 k 阶截断
 //! Taylor 多项式（多项式流映射），可经 `Da::eval` / `CompiledDa` 在任意
 //! 偏差处快速求值。骨架同 Losacco 等人 2022 年的 DA 多项式流做法：
@@ -25,7 +25,7 @@
 //! # 上下文约定
 //!
 //! DA 上下文是进程级全局状态，由调用方初始化（Python 侧 `da_init_py`）；
-//! 本内核只校验（已初始化、变量数 ≥ 6、截断阶在 1..=上下文阶数内）并
+//! 本内核只校验（已初始化、变量数 >= 6、截断阶在 1..=上下文阶数内）并
 //! 临时切换线程局部截断阶，返回前恢复旧值，绝不自行 re-init。
 
 use e2m2e_da::{catch_da_panic, sqrt, Da};
@@ -39,7 +39,7 @@ pub struct DaFlowResult {
     pub times: Vec<f64>,
     /// 各时刻名义状态（多项式常数项）。
     pub states: Vec<[f64; 6]>,
-    /// 各时刻 6 个多项式：初值偏差 δ → 状态偏差。
+    /// 各时刻 6 个多项式：初值偏差 delta → 状态偏差。
     pub flows: Vec<Vec<Da>>,
     /// RK4 步数（含对齐事件时刻的截短步）。
     pub n_steps: usize,
@@ -59,15 +59,15 @@ pub enum DaFlowError {
 
 /// CR3BP 运动方程的 DA 版右端项，逐项转写自 `cr3bp_eom`，并叠加段常值推力。
 ///
-/// 公式：x″ = 2vy + x − (1−μ)(x+μ)/r1³ − μ(x−1+μ)/r2³ + thrust[0]，y″ 与 z″
-/// 依此类推（y 方程含 −2vx，z 方程无旋转项），推力的三分量依次作用于 x、y、z
+/// 公式：x″ = 2vy + x - (1-mu)(x+mu)/r1^3 - mu(x-1+mu)/r2^3 + thrust[0]，y″ 与 z″
+/// 依此类推（y 方程含 -2vx，z 方程无旋转项），推力的三分量依次作用于 x、y、z
 /// 加速度，单位为 CR3BP 无量纲加速度；r1、r2 为到较大/较小天体的距离。
 /// **不设 MIN_DISTANCE 钳制**（见模块文档的口径差异说明）。
 fn cr3bp_eom_da(mu: f64, y: [Da; 6], thrust: &[f64; 3]) -> [Da; 6] {
     let [x, py, pz, vx, vy, vz] = y;
     let xm = 1.0 - mu; // 较大天体质量
-    let dx1 = x.clone() + mu; // 航天器 - 较大天体（x=-μ）
-    let dx2 = x.clone() + (mu - 1.0); // 航天器 - 较小天体（x=1-μ）
+    let dx1 = x.clone() + mu; // 航天器 - 较大天体（x=-mu）
+    let dx2 = x.clone() + (mu - 1.0); // 航天器 - 较小天体（x=1-mu）
     let r1 = sqrt(&(dx1.clone() * dx1.clone() + py.clone() * py.clone() + pz.clone() * pz.clone()));
     let r2 = sqrt(&(dx2.clone() * dx2.clone() + py.clone() * py.clone() + pz.clone() * pz.clone()));
     let inv_r1_3 = r1.powi(-3);
@@ -122,8 +122,8 @@ fn rk4_step_da(mu: f64, h: f64, y: &[Da; 6], thrust: &[f64; 3]) -> [Da; 6] {
 
 /// CR3BP 多项式流传播（固定步长 RK4 + DA 算术，可叠加段常值推力）。
 ///
-/// 初值多项式为恒等映射 `constant(y₀ᵢ) + variable(i+1)`；事件序列为
-/// `t_eval` 逐点 + `t_end`：对每个事件按 `h_eff = min(step, |event−t|)·方向`
+/// 初值多项式为恒等映射 `constant(y_0_i) + variable(i+1)`；事件序列为
+/// `t_eval` 逐点 + `t_end`：对每个事件按 `h_eff = min(step, |event-t|)·方向`
 /// 步进到事件时刻（含对齐用的截短步），属 `t_eval` 的时刻记录名义状态与
 /// 多项式映射。传播中临时把线程截断阶切到 `order`，返回前恢复旧值。
 ///
@@ -289,7 +289,7 @@ mod tests {
     use super::*;
 
     /// DE421 校准地月质量比（与 family_generation/nrho.rs 的
-    /// `DE421_EARTH_MOON_MU` 同值，种子周期在该 μ 下标定）。
+    /// `DE421_EARTH_MOON_MU` 同值，种子周期在该 mu 下标定）。
     const MU: f64 = 0.012_150_585_350_562_453;
     /// 北族 L2 NRHO 折叠种子（`family_generation/nrho.rs` 的 `L2_SEED_STATE`）。
     const SEED: [f64; 6] = [
@@ -301,7 +301,7 @@ mod tests {
         0.0,
     ];
 
-    /// 进程级 DA 上下文按需重建到（阶 ≥ order、变量 ≥ 6）。
+    /// 进程级 DA 上下文按需重建到（阶 >= order、变量 >= 6）。
     fn ensure_context(order: u32) {
         if !e2m2e_da::initialized()
             || e2m2e_da::max_order() < order
@@ -327,7 +327,7 @@ mod tests {
         *r.states.last().unwrap()
     }
 
-    /// Jacobi 常数的 DA 展开C = x²+y² + 2(1−μ)/r1 + 2μ/r2 − (vx²+vy²+vz²)。
+    /// Jacobi 常数的 DA 展开C = x^2+y^2 + 2(1-mu)/r1 + 2 mu/r2 - (vx^2+vy^2+vz^2)。
     fn jacobi_da(mu: f64, y: &[Da; 6]) -> Da {
         let r1 = sqrt(&((y[0].clone() + mu).powi(2) + y[1].clone().powi(2) + y[2].clone().powi(2)));
         let r2 = sqrt(
@@ -384,7 +384,7 @@ mod tests {
             repropagate_final(MU, arc, &seed)
         };
 
-        // x_f 对 δxδx：j=k 时多项式系数 = H_jj/2（Taylor 展开含 1/2!）
+        // x_f 对 delta x·delta x：j=k 时多项式系数 = H_jj/2（Taylor 展开含 1/2!）
         let fpp = e(0, 2.0)[0];
         let f0 = repropagate_final(MU, arc, &SEED)[0];
         let fmm = e(0, -2.0)[0];
@@ -397,7 +397,7 @@ mod tests {
             h_xx
         );
 
-        // y_f 对 δxδy：j≠k 时多项式系数 = H_jk（混合项展开无因子）
+        // y_f 对 delta x·delta y：j != k 时多项式系数 = H_jk（混合项展开无因子）
         let mixed = |sx: f64, sy: f64| {
             let mut seed = SEED;
             seed[0] += sx * h;
@@ -658,7 +658,7 @@ mod tests {
             .unwrap();
         let f0 = propagate_f64_with_thrust(MU, arc, &SEED, step, &THRUST);
 
-        // x_f 对 δx²：j=k 时多项式系数 = H_jj/2（Taylor 展开含 1/2!）
+        // x_f 对 delta x^2：j=k 时多项式系数 = H_jj/2（Taylor 展开含 1/2!）
         let fpp = perturbed_f64(MU, arc, step, &THRUST, &[(0, 2.0 * h)]);
         let fmm = perturbed_f64(MU, arc, step, &THRUST, &[(0, -2.0 * h)]);
         let h_xx = (fpp[0] - 2.0 * f0[0] + fmm[0]) / (4.0 * h * h);
@@ -670,7 +670,7 @@ mod tests {
             h_xx
         );
 
-        // y_f 对 δxδy：j≠k 时多项式系数 = H_jk（混合项展开无因子）
+        // y_f 对 delta x·delta y：j != k 时多项式系数 = H_jk（混合项展开无因子）
         let mixed = |deltas: &[(usize, f64)]| perturbed_f64(MU, arc, step, &THRUST, deltas)[1];
         let h_xy =
             (mixed(&[(0, h), (1, h)]) - mixed(&[(0, h), (1, -h)]) - mixed(&[(0, -h), (1, h)])

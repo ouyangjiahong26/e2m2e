@@ -96,7 +96,7 @@ def main() -> None:
     print(f"   失败样本数 = {ctl.num_failed}")
     rows = np.asarray(ctl.sk_statistic.rows)
     if rows.size:
-        print(f"   总 Δv = {rows[0, 0]:.3f} m/s，最大 Δv = {rows[0, 1]:.3f} m/s")
+        print(f"   总 Delta v = {rows[0, 0]:.3f} m/s，最大 Delta v = {rows[0, 1]:.3f} m/s")
     else:
         print("   统计为空（无有效样本）")
 

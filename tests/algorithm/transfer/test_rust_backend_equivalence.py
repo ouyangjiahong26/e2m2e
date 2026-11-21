@@ -10,7 +10,7 @@
 - 布尔领域事实（intersection_found / ...）：精确相等
 - 浮点字段（min_distance / dv_departure / ...）：``assert_allclose(rtol=1e-9, atol=1e-12)``
 
-网格选得温和（窄 α 范围、短 transfer_time），不触发积分发散分支；若触发，
+网格选得温和（窄 alpha 范围、短 transfer_time），不触发积分发散分支；若触发，
 该候选 status=="integration_failed" 单独跳过 dv_departure 对照（Rust 走 1e10
 惩罚，Python 保留真实 dv，设计文档 transfer-grid-search-rust.md:88 约定）。
 """
@@ -78,7 +78,7 @@ def _circular_orbit(xc: float, r: float, n: int, t_max: float = 6.28) -> Orbit:
     """构造绕 (xc, 0) 的平面圆轨道（CR3BP 无量纲），n 点等间隔采样。
 
     速度取逆时针圆周切向（与 test_dro_ro_search._simple_orbit 同范式），
-    α 缩放切向速度后轨道仍稳定，不触发积分发散。
+    alpha 缩放切向速度后轨道仍稳定，不触发积分发散。
     """
     t = np.linspace(0.0, t_max, n)
     states = np.zeros((n, 6))

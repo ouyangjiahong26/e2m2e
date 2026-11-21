@@ -15,7 +15,7 @@ issue #784 落地了 dace-rs（DACE 2.1 截断 Taylor 多项式的纯 Rust 实�
 2. **内核落 `e2m2e-dyn`（`polynomial_flow` 模块），不放 `e2m2e-da`**。沿 MEGNO 先例：dyn 收 CR3BP 之上的传播内核，da 保持纯封装。dyn 依赖 da 取用 `initialized`/`max_order`/`max_variables` 校验调用方上下文。
 3. **积分器为经典固定步长 RK4，不做 DA 自适应、不做 Rayon 并行**。单条多项式流本征串行，自适应与域分裂留给后续工单。骨架同 Losacco 等人 2022 年的 DA 多项式流做法：一条名义轨迹加高阶偏差映射。
 4. **DA 版 EOM 不设 `MIN_DISTANCE` 钳制**（f64 版 `cr3bp_eom` 有）。多项式的求值域不可先验钳制，近碰撞轨迹在 DA 算术下表现为域错误（r1 常数部分过零触发 645/641），按 `Runtime` 错误上抛。这是口径差异而非缺陷。
-5. **上下文归调用方**。内核只校验（已初始化、变量数 ≥ 6、截断阶在 1..=上下文阶数内，因为 dace 对超界变量静默给零多项式、对超高截断阶静默钳制，必须前置挡住）并临时切换线程局部截断阶（save/restore），绝不自行 re-init，避免跨代次混用 panic。
+5. **上下文归调用方**。内核只校验（已初始化、变量数 >= 6、截断阶在 1..=上下文阶数内，因为 dace 对超界变量静默给零多项式、对超高截断阶静默钳制，必须前置挡住）并临时切换线程局部截断阶（save/restore），绝不自行 re-init，避免跨代次混用 panic。
 6. **Python 侧返回既有 `Da` pyclass 列表**，系数读取复用 `cons`/`linear`/`coefficient`/`monomials`，编译求值复用 `CompiledDa`，不新建机制。绑定 `propagate_cr3bp_da_py` 注册于 e2m2e-integrators，ABI 升至 v29（v28 已被先落地 master 的 `da_ads_split` 入口占用）。
 
 ## 后果

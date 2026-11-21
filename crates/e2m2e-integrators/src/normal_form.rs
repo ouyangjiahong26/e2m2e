@@ -14,7 +14,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 /// 6 维幂次向量（q1, q2, q3, p1, p2, p3）。
 type Pow = [i64; 6];
 
-/// 组合数 C(n, k)（n ≤ 20 的表驱动）。
+/// 组合数 C(n, k)（n <= 20 的表驱动）。
 fn binom(n: usize, k: usize) -> usize {
     if k > n {
         return 0;
@@ -27,11 +27,11 @@ fn binom(n: usize, k: usize) -> usize {
     r
 }
 
-/// 把 ``(Σ_j m_j·y_j)^n`` 的展开乘进 ``terms`` （合并同幂次）。
+/// 把 ``(Sigma_j m_j·y_j)^n`` 的展开乘进 ``terms`` （合并同幂次）。
 ///
 /// ``row`` 是变换矩阵一行的非零 ``(列号 j, 系数 m_j)`` 列表；``terms``
 /// 是当前部分展开表 ``{pow: coef}`` 。枚举 ``n`` 个因子分配到 ``row``
-/// 各列的 multinomial 组合（``C(n; s_0..s_{k-1})·∏ m_j^{s_j}`` ）。
+/// 各列的 multinomial 组合（``C(n; s_0..s_{k-1})·prod m_j^{s_j}`` ）。
 fn expand_row(terms: &mut HashMap<Pow, f64>, row: &[(usize, f64)], n: usize) {
     let k = row.len();
     if k == 0 || n == 0 {
@@ -59,7 +59,7 @@ fn expand_row(terms: &mut HashMap<Pow, f64>, row: &[(usize, f64)], n: usize) {
             v
         })
         .collect();
-    // 递归枚举组合 (s_0, ..., s_{k-1})，Σ = n；acc 累积 multinomial
+    // 递归枚举组合 (s_0, ..., s_{k-1})，Sigma = n；acc 累积 multinomial
     let mut combos: Vec<(Vec<usize>, f64)> = Vec::new();
     let mut combo = vec![0usize; k];
     enumerate_combos(0, n, k, &mut combo, 1.0, &mut combos);
@@ -80,7 +80,7 @@ fn expand_row(terms: &mut HashMap<Pow, f64>, row: &[(usize, f64)], n: usize) {
     *terms = new_terms;
 }
 
-/// 递归枚举 ``n`` 个球分到 ``k`` 个箱子的全部组合（组合数 ≤ 3003）。
+/// 递归枚举 ``n`` 个球分到 ``k`` 个箱子的全部组合（组合数 <= 3003）。
 fn enumerate_combos(
     depth: usize,
     remaining: usize,
@@ -205,25 +205,25 @@ pub fn project_hamiltonian_qf_py(
     Ok((out_pows.iter().map(|p| p.to_vec()).collect(), out_coefs))
 }
 
-/// CR3BP Hamiltonian 构造（Jorba-Masdemont ``c_n·ρⁿ·P_n(x/ρ)`` 形式）。
+/// CR3BP Hamiltonian 构造（Jorba-Masdemont ``c_n·rho^n·P_n(x/rho)`` 形式）。
 ///
-/// ``H = ½‖p‖² + y·p_x − x·p_y − Σ_{n≥2} c_n·ρⁿ·P_n(x/ρ)`` （地心会合系、
-/// 平动点偏移坐标），``c_n = (-1)ⁿ/γ³·[μ + (1−μ)·rho_e_ratioⁿ⁺¹]``
-/// （JM 1999 式 1）。``Q_n = ρⁿ·P_n(x/ρ)`` 用递推
-/// ``Q_n = ((2n−1)/n)·x·Q_{n−1} − ((n−1)/n)·ρ²·Q_{n−2}`` 展开为
+/// ``H = ½||p||^2 + y·p_x - x·p_y - Sigma_{n >= 2} c_n·rho^n·P_n(x/rho)`` （地心会合系、
+/// 平动点偏移坐标），``c_n = (-1)^n/gamma^3·[mu + (1-mu)·rho_e_ratio^(n+1)]``
+/// （JM 1999 式 1）。``Q_n = rho^n·P_n(x/rho)`` 用递推
+/// ``Q_n = ((2n-1)/n)·x·Q_{n-1} - ((n-1)/n)·rho^2·Q_{n-2}`` 展开为
 /// ``(x, y, z)`` 的多项式（纯数值，不依赖 sympy）。
 ///
 /// **参数**
 ///
-/// - ``mu``: 质量比 μ。
-/// - ``gamma``: 共线平动点的 γ。
-/// - ``rho_e_ratio``: ``γ/(1+γ)`` （L2 的 JM 展开比）。
-/// - ``max_degree``: 截断阶数（≥2）。
+/// - ``mu``: 质量比 mu。
+/// - ``gamma``: 共线平动点的 gamma。
+/// - ``rho_e_ratio``: ``gamma/(1+gamma)`` （L2 的 JM 展开比）。
+/// - ``max_degree``: 截断阶数（>= 2）。
 ///
 /// **返回**
 ///
 /// ``(pows, coefs)`` ：``(K, 6)`` 幂次（后 3 位动量为 0）与 ``(K,)``
-/// 系数。动能与科里奥利项（``½‖p‖²`` 、``y·p_x − x·p_y`` ）已包含。
+/// 系数。动能与科里奥利项（``½||p||^2`` 、``y·p_x - x·p_y`` ）已包含。
 #[pyfunction]
 #[pyo3(signature = (mu, gamma, rho_e_ratio, max_degree))]
 pub fn build_cr3bp_hamiltonian_py(
@@ -235,12 +235,12 @@ pub fn build_cr3bp_hamiltonian_py(
     let deg = max_degree;
     if deg < 2 {
         return Err(PyValueError::new_err(format!(
-            "max_degree 必须 ≥ 2，得到 {deg}"
+            "max_degree 必须 >= 2，得到 {deg}"
         )));
     }
     let mut terms: HashMap<Pow, f64> = HashMap::new();
 
-    // 动能 ½‖p‖² + 科里奥利 y·p_x − x·p_y（系数与平动点无关）
+    // 动能 ½||p||^2 + 科里奥利 y·p_x - x·p_y（系数与平动点无关）
     terms.insert([0, 0, 0, 2, 0, 0], 0.5);
     terms.insert([0, 0, 0, 0, 2, 0], 0.5);
     terms.insert([0, 0, 0, 0, 0, 2], 0.5);
@@ -248,7 +248,7 @@ pub fn build_cr3bp_hamiltonian_py(
     terms.insert([1, 0, 0, 0, 1, 0], -1.0);
 
     // Q_n 递推：Q_0 = 1, Q_1 = x,
-    // Q_n = a·x·Q_{n-1} − b·ρ²·Q_{n-2}, a=(2n−1)/n, b=(n−1)/n
+    // Q_n = a·x·Q_{n-1} - b·rho^2·Q_{n-2}, a=(2n-1)/n, b=(n-1)/n
     let mut q: Vec<HashMap<[i64; 3], f64>> = Vec::with_capacity(deg as usize + 1);
     let mut q0: HashMap<[i64; 3], f64> = HashMap::new();
     q0.insert([0, 0, 0], 1.0);
@@ -266,7 +266,7 @@ pub fn build_cr3bp_hamiltonian_py(
             let np = [p[0] + 1, p[1], p[2]];
             *qn.entry(np).or_insert(0.0) += a * c;
         }
-        // −b·ρ²·Q_{n-2}, ρ² = x²+y²+z²
+        // -b·rho^2·Q_{n-2}, rho^2 = x^2+y^2+z^2
         for (p, c) in &q[n as usize - 2] {
             for (dp, dc) in [([2, 0, 0], 1.0), ([0, 2, 0], 1.0), ([0, 0, 2], 1.0)] {
                 let np = [p[0] + dp[0], p[1] + dp[1], p[2] + dp[2]];
@@ -277,7 +277,7 @@ pub fn build_cr3bp_hamiltonian_py(
         q.push(qn);
     }
 
-    // H_grav = −Σ c_n·Q_n, c_n = (−1)ⁿ/γ³·[μ + (1−μ)·rho_e_ratioⁿ⁺¹]
+    // H_grav = -Sigma c_n·Q_n, c_n = (-1)^n/gamma^3·[mu + (1-mu)·rho_e_ratio^(n+1)]
     for n in 2..=deg {
         let cn = ((-1.0f64).powi(n as i32) / gamma.powi(3))
             * (mu + (1.0 - mu) * rho_e_ratio.powi(n as i32 + 1));
@@ -405,7 +405,7 @@ fn parse_poly(
     series_len: usize,
 ) -> PyResult<Vec<(Pow, CSeries)>> {
     if series_len == 0 {
-        return Err(PyValueError::new_err("series_len 必须 ≥ 1"));
+        return Err(PyValueError::new_err("series_len 必须 >= 1"));
     }
     let n = pows.len();
     let expected = n * series_len * 2;
@@ -517,7 +517,7 @@ pub fn poly_poisson_py(
     Ok(pack_poly(&ordered))
 }
 
-/// 标量系数 simplify：合并同幂次，剔除模长 ≤ eps 的项（``|coef| ≤ eps``）。
+/// 标量系数 simplify：合并同幂次，剔除模长 <= eps 的项（``|coef| <= eps``）。
 ///
 /// 与 Python ``poly_simplify`` 数值路径一致；``series_len`` 通常为 1，
 /// 但接口允许序列（按任一分量模阈值，同 ``_is_zero`` ）。
@@ -550,7 +550,7 @@ pub fn poly_simplify_py(
     Ok(pack_poly(&result))
 }
 
-/// 时间序列 simplify：合并同幂次，剔除 ``mean(|coef|) ≤ eps`` 的项。
+/// 时间序列 simplify：合并同幂次，剔除 ``mean(|coef|) <= eps`` 的项。
 ///
 /// 与 Python ``polylist_simplify`` 一致。
 #[pyfunction]

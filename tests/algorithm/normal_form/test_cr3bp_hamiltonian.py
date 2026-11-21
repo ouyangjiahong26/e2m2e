@@ -53,9 +53,9 @@ class TestBuildCr3bpHamiltonian:
                 assert abs(float(coef)) < 1e-14, f"一阶项 {pow_tuple} 非零：{coef}"
 
     def test_kinetic_quadratic(self, l2_context):
-        """动能为 ½(p1²+p2²+p3²)，系数恰为 1/2。"""
+        """动能为 ½(p1^2+p2^2+p3^2)，系数恰为 1/2。"""
         H = build_cr3bp_hamiltonian(l2_context, max_degree=2)
-        # p1², p2², p3² 对应 (0,0,0,2,0,0), (0,0,0,0,2,0), (0,0,0,0,0,2)
+        # p1^2, p2^2, p3^2 对应 (0,0,0,2,0,0), (0,0,0,0,2,0), (0,0,0,0,0,2)
         assert abs(float(H.get((0, 0, 0, 2, 0, 0), 0)) - 0.5) < 1e-14
         assert abs(float(H.get((0, 0, 0, 0, 2, 0), 0)) - 0.5) < 1e-14
         assert abs(float(H.get((0, 0, 0, 0, 0, 2), 0)) - 0.5) < 1e-14
@@ -64,7 +64,7 @@ class TestBuildCr3bpHamiltonian:
         """二阶 q-q 块（离心 + 引力势二阶）应为有限数值。
 
         不对精确值断言——build_hamiltonian 的 C_qq 含星历旋转矩阵语义，
-        其二阶项最终由 CM reducer 的实标准形二阶项覆盖（注入时只取 ≥3 阶）。
+        其二阶项最终由 CM reducer 的实标准形二阶项覆盖（注入时只取 >= 3 阶）。
         此处只验证数值有限、无 NaN/Inf，且对角项非零（平动点处引力梯度）。
         """
         H = build_cr3bp_hamiltonian(l2_context, max_degree=2)
@@ -75,7 +75,7 @@ class TestBuildCr3bpHamiltonian:
         assert all(abs(v) > 0.1 for v in qq_terms), f"q-q 对角项过小：{qq_terms}"
 
     def test_coriolis_quadratic_finite(self, l2_context):
-        """科里奥利 pᵀC_pq·q 的交叉项应为有限非零数值。
+        """科里奥利 p^TC_pq·q 的交叉项应为有限非零数值。
 
         不断言精确正负号（C_pq 来自星历旋转矩阵约定，符号随约定），
         只验数值有限且交叉项存在（q1·p2 或 q2·p1 至少一个非零）。
@@ -93,7 +93,7 @@ class TestBuildCr3bpHamiltonian:
         assert {3, 4}.issubset(orders_present), f"缺失高阶：{orders_present}"
 
     def test_sun_term_zero(self, l2_context):
-        """CR3BP 只含两个主天体，太阳项应为零（无 μ_s 贡献）。"""
+        """CR3BP 只含两个主天体，太阳项应为零（无 mu_s 贡献）。"""
         # 用 L2、低阶看：把 mu_s 设大，若系数不变则说明太阳项未混入
         H_base = build_cr3bp_hamiltonian(l2_context, max_degree=3)
         # mu_s 在 CR3BP 路径应被忽略；这里间接验证——系数不含太阳相关结构

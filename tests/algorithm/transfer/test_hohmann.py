@@ -38,7 +38,7 @@ class TestRotationMatrix:
     """旋转矩阵单元测试。"""
 
     def test_identity_when_all_zero(self):
-        """i=0, ω=0, Ω=0 时 R = I。"""
+        """i=0, omega=0, Omega=0 时 R = I。"""
         r = _rotation_matrix(0.0, 0.0, 0.0)
         np.testing.assert_allclose(r, np.eye(3), atol=1e-14)
 
@@ -51,7 +51,7 @@ class TestRotationMatrix:
     def test_90deg_inclination(self):
         """i=90° 时 z 轴翻转。"""
         r = _rotation_matrix(90.0, 0.0, 0.0)
-        # R₁(-90°): [1,0,0; 0,0,1; 0,-1,0] 的转置形式
+        # R_1(-90°): [1,0,0; 0,0,1; 0,-1,0] 的转置形式
         expected = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], dtype=float)
         np.testing.assert_allclose(r, expected, atol=1e-14)
 
@@ -60,7 +60,7 @@ class TestKeplerianToCartesian:
     """开普勒根数→笛卡尔状态 单元测试。"""
 
     def test_circular_orbit_speed(self):
-        """圆轨道速度 = √(μ/r)，误差 < 0.01%。"""
+        """圆轨道速度 = sqrt(mu/r)，误差 < 0.01%。"""
         r_park = R_EARTH + 200.0
         r_eci, v_eci = keplerian_to_cartesian(
             a_km=r_park,
@@ -102,7 +102,7 @@ class TestConstructDepartureState:
     """TLI 出发状态构造测试。"""
 
     def test_zero_inclination_circular(self):
-        """i=0, γ=0 时：r 在 xy 平面，v 沿 y 方向。"""
+        """i=0, gamma=0 时：r 在 xy 平面，v 沿 y 方向。"""
         params = TliParams(parking_alt_km=200.0, inclination_deg=0.0)
         r, v = construct_departure_state(params)
         r_park = R_EARTH + 200.0
@@ -110,7 +110,7 @@ class TestConstructDepartureState:
         assert abs(np.linalg.norm(r) - r_park) < 1e-6
         assert abs(np.linalg.norm(v) - expected_v) / expected_v < 1e-6
         assert abs(r[2]) < 1e-10  # z = 0
-        assert abs(v[0]) < 1e-10  # vx ≈ 0
+        assert abs(v[0]) < 1e-10  # vx approx 0
 
     def test_inclination_90_deg(self):
         """i=90° 时，速度有 z 分量。"""
@@ -127,14 +127,14 @@ class TestConstructDepartureState:
         assert abs(np.linalg.norm(v) - expected_v) / expected_v < 1e-10
 
     def test_nonzero_flight_path_angle_raises(self):
-        """γ≠0 时应抛出 NotImplementedError。"""
+        """gamma != 0 时应抛出 NotImplementedError。"""
         params = TliParams(parking_alt_km=200.0, inclination_deg=0.0, flight_path_angle_deg=5.0)
         with pytest.raises(NotImplementedError, match="非零航迹角"):
             construct_departure_state(params)
 
 
 class TestHohmannDeltaV:
-    """霍曼转移 Δv 验证。"""
+    """霍曼转移 Delta v 验证。"""
 
     def test_leo_to_geo(self):
         """LEO 300km -> GEO: Delta-v via Hohmann formula (Curtis Sec.6.1)."""
@@ -147,7 +147,7 @@ class TestHohmannDeltaV:
         assert abs(dv2 - 1.467) < 0.01
 
     def test_leo_to_moon(self):
-        """LEO 200km → 月球轨道：Δv ~ 3.13 / 0.83 km/s。"""
+        """LEO 200km → 月球轨道：Delta v ~ 3.13 / 0.83 km/s。"""
         r1 = R_EARTH + 200.0
         r2 = 384405.0  # 地月平均距离
         dv1, dv2 = hohmann_delta_v(r1, r2)
@@ -155,7 +155,7 @@ class TestHohmannDeltaV:
         assert abs(dv2 - 0.83) < 0.05
 
     def test_symmetric_circular(self):
-        """相同半径的圆轨道间：Δv = 0。"""
+        """相同半径的圆轨道间：Delta v = 0。"""
         dv1, dv2 = hohmann_delta_v(42164.0, 42164.0)
         assert abs(dv1) < 1e-10
         assert abs(dv2) < 1e-10
@@ -173,7 +173,7 @@ class TestHohmannTof:
         assert abs(tof_days - 4.98) < 0.1
 
     def test_leo_to_geo_tof(self):
-        """LEO 300km → GEO：TOF ≈ 5.26 小时。"""
+        """LEO 300km → GEO：TOF approx 5.26 小时。"""
         r1 = R_EARTH + 300.0
         r2 = 42164.0
         tof = hohmann_tof(r1, r2)
@@ -181,7 +181,7 @@ class TestHohmannTof:
         assert abs(tof_hours - 5.26) < 0.1
 
     def test_half_ellipse_period(self):
-        """TOF = π·√(a_t³/μ)，其中 a_t = (r1+r2)/2。"""
+        """TOF = pi·sqrt(a_t^3/mu)，其中 a_t = (r1+r2)/2。"""
         r1 = R_EARTH + 200.0
         r2 = 384405.0
         a_t = (r1 + r2) / 2.0
@@ -239,7 +239,7 @@ class TestTransferOrbitHmn:
         assert times[-1] == pytest.approx(hohmann_tof(r1, r2), rel=1e-9)
         assert np.all(np.diff(times) > 0)
         # 相位对齐（显示约定）：到达点落在 +x 半平面，端点距地球显示
-        # 位置（−μ·DU）分别为 r1（LEO）与 r2（目标半径）
+        # 位置（-mu·DU）分别为 r1（LEO）与 r2（目标半径）
         earth = np.array([-EARTH_MOON_MU * CHAR_LENGTH_KM, 0.0, 0.0])
         departure = traj[0, :3] - earth
         arrival = traj[-1, :3] - earth
@@ -248,9 +248,9 @@ class TestTransferOrbitHmn:
         assert np.linalg.norm(arrival) == pytest.approx(r2, rel=1e-5)
 
     def test_trajectory_lambert_scan_path(self):
-        """tof_range Lambert 路径同样返回轨迹与时刻，端点距地球 ≈ r2。"""
+        """tof_range Lambert 路径同样返回轨迹与时刻，端点距地球 approx r2。"""
         params = TliParams(parking_alt_km=200.0, inclination_deg=0.0)
-        r2 = 42164.0  # GEO；霍曼 tof≈0.22 天，扫描范围须覆盖
+        r2 = 42164.0  # GEO；霍曼 tof approx 0.22 天，扫描范围须覆盖
         result = transfer_orbit(
             "hohmann", tli_params=params, target_orbit_radius_km=r2, tof_range=(0.1, 0.5)
         )
@@ -321,7 +321,7 @@ class TestHmnTransferPhysics:
         dv1, _ = hohmann_delta_v(r1, r2)
         v_circ = math.sqrt(MU_EARTH / r1)
         v1 = v_circ + dv1  # 出发点速度（切向加速后）
-        # 从 vis-viva 反算半长轴: 1/a = 2/r - v²/μ
+        # 从 vis-viva 反算半长轴: 1/a = 2/r - v^2/mu
         a_t_actual = 1.0 / (2.0 / r1 - v1**2 / MU_EARTH)
         assert abs(a_t_actual - a_t_expected) / a_t_expected < 0.001
 
@@ -330,7 +330,7 @@ class TestHmnTransferPhysics:
         r1, r2 = self._r1, self._r2
         dv1, _ = hohmann_delta_v(r1, r2)
         v1 = math.sqrt(MU_EARTH / r1) + dv1  # 出发点速度
-        # 活力公式求到达点速度: v² = 2μ/r2 + v1² - 2μ/r1
+        # 活力公式求到达点速度: v^2 = 2 mu/r2 + v1^2 - 2 mu/r1
         v2 = math.sqrt(2.0 * MU_EARTH / r2 + v1**2 - 2.0 * MU_EARTH / r1)
         eps1 = v1**2 / 2.0 - MU_EARTH / r1
         eps2 = v2**2 / 2.0 - MU_EARTH / r2
@@ -352,7 +352,7 @@ class TestHmnTransferPhysics:
         r1, r2 = self._r1, self._r2
         _, dv2 = hohmann_delta_v(r1, r2)
         a_t = (r1 + r2) / 2.0
-        # vis-viva: v = sqrt(μ * (2/r - 1/a))
+        # vis-viva: v = sqrt(mu * (2/r - 1/a))
         v2_vis_viva = math.sqrt(MU_EARTH * (2.0 / r2 - 1.0 / a_t))
         # 与圆轨道速度 - dv2 比较: dv2 = v_circ2 - v2 => v2 = v_circ2 - dv2
         v_circ2 = math.sqrt(MU_EARTH / r2)
@@ -361,7 +361,7 @@ class TestHmnTransferPhysics:
 
 
 class TestLambertBatchScan:
-    """Lambert 批量扫描 Δv 测试。"""
+    """Lambert 批量扫描 Delta v 测试。"""
 
     def test_scan_finds_hohmann_tof(self):
         """对 LEO→月球场景，扫描 [3, 7] 天的 tof 网格，最优 tof 接近 hohmann_tof。"""
@@ -388,7 +388,7 @@ class TestLambertBatchScan:
         assert abs(optimal_tof_days - expected_tof_days) < 0.5
 
     def test_scan_dv_less_than_fixed(self):
-        """扫描的 Δv ≤ 固定 tof 的 Δv（扫描不会更差）。"""
+        """扫描的 Delta v <= 固定 tof 的 Delta v（扫描不会更差）。"""
         r1 = R_EARTH + 200.0
         r2 = 384405.0
 
@@ -656,7 +656,7 @@ class TestHohmannTransferStates:
         assert ref_out[1] == pytest.approx(0.0, abs=1e-9)
 
     def test_earth_mapped_to_minus_mu_du(self):
-        """地心（ECI 原点）映射到会合系 (−μ·DU, 0, 0)。"""
+        """地心（ECI 原点）映射到会合系 (-mu·DU, 0, 0)。"""
         states = np.array([[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]])
         out = eci_to_synodic_display(states, np.array([1.0, 0.0, 0.0]))
         assert out[0, 0] == pytest.approx(-EARTH_MOON_MU * CHAR_LENGTH_KM)

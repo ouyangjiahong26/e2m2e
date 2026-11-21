@@ -1,7 +1,7 @@
 //! porkchop 网格扫描评估单元（Rust 实现，纯数学，不依赖 SPICE）。
 //!
 //! 从 Python `e2m2e/algorithm/transfer/porkchop.py` 的网格循环下沉
-//! （ADR 0017 边界条目）：终端状态传播 + Lambert 求解 + ΔV 组装 + 网格分发
+//! （ADR 0017 边界条目）：终端状态传播 + Lambert 求解 + Delta V 组装 + 网格分发
 //! 全部在 Rust 完成，Python 只做问题构造与结果解释（架构设计文档 §2/§3）。
 //!
 //! 两条入口对应 Python 侧的两种问题构造方式：
@@ -13,7 +13,7 @@
 //!   不绕道持 GIL 的 `propagate_cr3bp_py`）。
 //! - [`porkchop_grid_states_serial`] / [`porkchop_grid_states_parallel`]：
 //!   终端状态网格由 Python 按 `get_arrival_state` 协议预提取（自定义
-//!   `TerminalCondition` 子类场景），Rust 只做 Lambert + ΔV 组装。
+//!   `TerminalCondition` 子类场景），Rust 只做 Lambert + Delta V 组装。
 //!
 //! 并行照搬 `transfer_grid_search` 的 Rayon 范式：`par_iter` + `collect`
 //! 保序，串/并逐位一致（`E2M2E_PORKCHOP_PARALLEL=0` 强制串行对照，
@@ -50,7 +50,7 @@ pub struct PropagationParams {
 /// Lambert 求解配置。
 #[derive(Clone, Copy, Debug)]
 pub struct LambertParams {
-    /// 中心天体 GM（km³/s²）。
+    /// 中心天体 GM（km^3/s^2）。
     pub mu_central: f64,
     pub long_way: bool,
     pub revs: u32,
@@ -109,7 +109,7 @@ pub fn terminal_state_at(
     }
 }
 
-/// 单网格点评估：Lambert 求解 + 双脉冲 ΔV。
+/// 单网格点评估：Lambert 求解 + 双脉冲 Delta V。
 ///
 /// 无解组合（Lambert Err）返回 `(NaN, NaN)`，与 Python 侧
 /// `solve_lambert_batch` 的 NaN 占位语义一致。
@@ -237,7 +237,7 @@ fn build_state_grids_parallel(
     Ok((dep_states, arr_states?))
 }
 
-/// 规格路径网格扫描（串行）：终端传播 + Lambert + ΔV 组装。
+/// 规格路径网格扫描（串行）：终端传播 + Lambert + Delta V 组装。
 ///
 /// 返回展平的 `(dv1, dv2)`，长度 `n * m`，行优先（i 主序）。
 /// 传播失败（步长塌缩等）整调用报错——与 Python 协议路径中

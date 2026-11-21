@@ -159,12 +159,12 @@ class TestWsbSearchParams:
 
     # S6: __post_init__ 参数验证
     def test_invalid_sun_phase_range_raises(self):
-        """sun_phase_range 超出 [0, 2π) 报错。"""
+        """sun_phase_range 超出 [0, 2 pi) 报错。"""
         with pytest.raises(ValueError, match="sun_phase_range"):
             WsbSearchParams(sun_phase_range=(-0.1, math.pi))
 
     def test_invalid_departure_phase_range_raises(self):
-        """departure_phase_range 超出 [0, 2π) 报错。"""
+        """departure_phase_range 超出 [0, 2 pi) 报错。"""
         with pytest.raises(ValueError, match="departure_phase_range"):
             WsbSearchParams(departure_phase_range=(0.0, 7.0))
 
@@ -188,7 +188,7 @@ class TestComputeKeplerEnergyMoon:
     """compute_kepler_energy_moon H2 计算验证。"""
 
     def test_circular_orbit_near_moon_negative_energy(self):
-        """月球附近圆轨道 H₂ < 0（受月球约束）。"""
+        """月球附近圆轨道 H_2 < 0（受月球约束）。"""
         mu = MU
         r_orbit = 2000.0 / DU  # 2000 km 高度（月球上方）
         moon_x = 1.0 - mu
@@ -208,7 +208,7 @@ class TestComputeKeplerEnergyMoon:
         assert h2 < 0, f"静止近月态 H2 应为负，得到 {h2}"
 
     def test_fast_flyby_positive_energy(self):
-        """高速飞越：H₂ > 0（超逃逸速度，双曲飞越）。"""
+        """高速飞越：H_2 > 0（超逃逸速度，双曲飞越）。"""
         mu = MU
         moon_x = 1.0 - mu
         r_flyby = 5000.0 / DU  # 远处飞越
@@ -240,7 +240,7 @@ class TestComputeKeplerEnergyMoon:
         assert h2 > pe_only, "旋转系静止态应有正的动能贡献"
 
     def test_far_from_moon_approaches_zero(self):
-        """远离月球时 H2 → 0⁻（逃逸速度处恰好为 0）。"""
+        """远离月球时 H2 → 0^-（逃逸速度处恰好为 0）。"""
         mu = MU
         moon_x = 1.0 - mu
         r_far = 50000.0 / DU
@@ -388,7 +388,7 @@ class TestWsbTransferOrbit:
 
 
 class TestWsbDvUnits:
-    """#566 单位一致性回归：候选 Δv 全程无量纲，阈值与汇总按特征速度换算 km/s。
+    """#566 单位一致性回归：候选 Delta v 全程无量纲，阈值与汇总按特征速度换算 km/s。
 
     两处验证都打桩避免真实网格搜索（快，且不依赖参数空间有解）：
     - 阈值域：stub 传播器给 _wsb_worker 喂一条确定轨迹，直接验证换算比较；
@@ -420,7 +420,7 @@ class TestWsbDvUnits:
         )
 
     def test_worker_max_total_dv_threshold_in_km_s_domain(self, monkeypatch):
-        """max_total_dv 是 km/s 语义：阈值取候选物理总 Δv 的 99% 应过滤，
+        """max_total_dv 是 km/s 语义：阈值取候选物理总 Delta v 的 99% 应过滤，
         修复前按无量纲比较（有效阈值偏松 × 特征速度）会漏过。"""
         from e2m2e.algorithm.transfer import wsb as wsb_module
 
@@ -485,7 +485,7 @@ class TestWsbDvUnits:
         tight = replace(loose, max_total_dv=0.99 * best_physical_km_s)
         candidates_tight, _ = wsb_module._wsb_worker(tight, **kwargs)
         assert candidates_tight == [], (
-            f"阈值 0.99×物理 Δv（{0.99 * best_physical_km_s:.3f} km/s）应过滤该候选"
+            f"阈值 0.99×物理 Delta v（{0.99 * best_physical_km_s:.3f} km/s）应过滤该候选"
         )
 
     @pytest.mark.parametrize(
@@ -499,7 +499,7 @@ class TestWsbDvUnits:
     def test_transfer_orbit_delta_v_matches_details_km_s_components(
         self, monkeypatch, refine_status, refine_cause
     ):
-        """编排器汇总一致性：delta_v ≈ dv_departure_km_s + dv_arrival_km_s。
+        """编排器汇总一致性：delta_v approx dv_departure_km_s + dv_arrival_km_s。
         dv_departure 恒 ×BCR4BP 特征速度；dv_arrival 按精化来源取 CR3BP
         （成功）或 BCR4BP（回退）特征速度。修复前是无量纲混合值。"""
         import e2m2e.algorithm.transfer.orchestrator as transfer_pkg
@@ -558,7 +558,7 @@ class _StubShooter:
 class TestWsbRefineAdoption:
     """#747 守卫差异回归：WSB 无“未改进保留网格候选”守卫，打靶收敛即采纳。
 
-    与 LGA（test_lga.TestLgaRefineGuard）对照：同样打靶到达 Δv 巨大的
+    与 LGA（test_lga.TestLgaRefineGuard）对照：同样打靶到达 Delta v 巨大的
     场景，LGA 返回原候选对象，WSB 无条件重建采纳。用替身替换数值打靶器，
     采纳分支本身是被测真实代码。
     """
@@ -586,7 +586,7 @@ class TestWsbRefineAdoption:
         )
 
     def test_refine_adopts_the_shooting_solution_even_without_improvement(self, monkeypatch):
-        """打靶到达 Δv 劣于网格解（100 km/s → Δv 巨大）时仍无条件采纳。"""
+        """打靶到达 Delta v 劣于网格解（100 km/s → Delta v 巨大）时仍无条件采纳。"""
         monkeypatch.setattr(
             "e2m2e.algorithm.transfer.three_body_lambert.ThreeBodyLambert", _StubShooter
         )

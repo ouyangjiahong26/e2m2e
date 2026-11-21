@@ -45,7 +45,7 @@ ADR 0042 的 42 标签按周期族分类，`classify_orbit` 要求会合系首�
 
 ELFO 保持类别入口，记录写 `orbit_class=elliptical_lunar_frozen_orbit`，不写族标签。新增低月轨 CR3BP 族，`design_orbit` 与 `orbit_family_generation` 都可进入，记录族名 `low_lunar_orbit`，族标签由分类器判出。
 
-低月轨逆行新增 `low_retrograde` 标签。判据是月心逆行且 `ρ_max ≤ 0.031` DU。现有 `distant_retrograde` 继续覆盖更大月心距的逆行轨道。
+低月轨逆行新增 `low_retrograde` 标签。判据是月心逆行且 `rho_max <= 0.031` DU。现有 `distant_retrograde` 继续覆盖更大月心距的逆行轨道。
 
    *（修订注 2026-11-09，#874：低月轨族的振幅包络按入口分别标定，设计侧取 5500 到 11400 km，族生成侧取 2100 到 11400 km，两条都取顺行与逆行可达窗口的交集。设计侧上界取 11400 km，是因为逆行 DRO 基线在 11449.7 km 判 low_retrograde、12420.3 km 判 distant_retrograde，设计链路不按月心距过滤，上界须落在逆行仍判低月轨的区间内，顺行 CR3BP 行走虽能到 11886 km 仍判低月轨，取交集后压到 11400 km。下界 5500 km 由逆行 DRO 星历修正在 10 天弧上 5450 km 起收敛决定。顺行分支复用 DPO 主族单圈低端延拓，逆行分支复用 DRO 低端延拓。）*
 

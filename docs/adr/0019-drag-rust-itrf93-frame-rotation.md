@@ -3,7 +3,7 @@
 **Status**: Adopted
 **Date**: 2026-08-07
 **Related**: ADR 0003 (ITRF93 defaults & GMAT compatibility), ADR 0018
-(Jacobian ∂a/∂v), issue #315, issue #317
+(Jacobian partial a/partial v), issue #315, issue #317
 **Related code**: `crates/e2m2e-forces/src/forces/drag.rs`,
 `e2m2e/algorithm/forces/drag.py`
 
@@ -43,7 +43,7 @@ of ``ITRFApproxAxes``.
      ephemeris pre-sampling cache (ADR 0016), falling back to
      ``pxform("ITRF93", propagation_frame, et)``.
    - Same pattern as `GravityField`'s `pxform` usage
-     (``r_itrf = Rᵀ·r_j2000``, ``a_j2000 = R·a_itrf``).
+     (``r_itrf = R^T·r_j2000``, ``a_j2000 = R·a_itrf``).
 
 2. **Python path unchanged.**
    - `DragModel.compute_acceleration` keeps `ITRFApproxAxes`. Under current
@@ -52,8 +52,8 @@ of ``ITRFApproxAxes``.
      missing, `ForceModel` falls back to the Python path, and without SPICE
      there is no `ITRF93`; `ITRFApproxAxes` is a reasonable degradation.
 
-3. **`∂a/∂v` is orthogonal to frames.**
-   - Drag's velocity dependence (``a ∝ |v|·v``) is physics, independent of the
+3. **`partial a/partial v` is orthogonal to frames.**
+   - Drag's velocity dependence (``a propto |v|·v``) is physics, independent of the
      rotation choice. The triple-extension interface lives in ADR 0018, out of
      scope here.
 
@@ -105,7 +105,7 @@ of ``ITRFApproxAxes``.
 
 - Python `DragModel.compute_acceleration`'s `ITRFApproxAxes` path (sans-SPICE
   degradation).
-- Drag physics formulas, density interface, `∂a/∂v` Jacobian (ADR 0018).
+- Drag physics formulas, density interface, `partial a/partial v` Jacobian (ADR 0018).
 - All ADR 0003 decisions (this ADR specializes them for drag without revising
   the parent).
 

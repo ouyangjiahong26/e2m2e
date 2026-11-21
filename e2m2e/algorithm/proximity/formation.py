@@ -229,7 +229,7 @@ class TorusReference:
         torus: 环面成员。
         orbit: 构造该环面的种子周期轨道。
         dynamics: CR3BP 动力学。
-        phase: 截面相位（rad），规范到 ``[0, 2π)``。
+        phase: 截面相位（rad），规范到 ``[0, 2 pi)``。
         epoch: 时间零点，缺省取种子轨道首点时刻。
     """
 
@@ -344,7 +344,7 @@ def design_bounded_formation(
         n_satellites: 卫星数量，至少 2。
         target_distance: 目标相对距离量级（DU），决定所选成员的振幅跨度。
         dynamics: 地月 CR3BP 动力学。
-        phases: 各星的截面相位（rad），长度等于星数，缺省在 ``[0, 2π)``
+        phases: 各星的截面相位（rad），长度等于星数，缺省在 ``[0, 2 pi)``
             上均分。
         transfer_time: 总转移时间（TU），缺省取 0.1 个种子周期。
         node_times: 转移节点时刻（TU），首点须为种子轨道历元，末点决定
@@ -732,7 +732,7 @@ def _resolve_horizon(horizon: float | None, dynamics: DynamicsLike) -> float | N
 
 
 def _resolve_phases(phases: npt.ArrayLike | None, n: int) -> np.ndarray | None:
-    """解析相位分布，缺省在 [0, 2π) 上均分。"""
+    """解析相位分布，缺省在 [0, 2 pi) 上均分。"""
     if phases is None:
         return np.linspace(0.0, 2.0 * np.pi, n, endpoint=False)
     values = np.asarray(phases, dtype=float)

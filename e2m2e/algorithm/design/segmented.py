@@ -119,7 +119,7 @@ def _revs_per_group_for(sel: str, n_rev: int) -> int:
     """第 1 步段长（每组圈数）。Halo 与稳定轨道用多圈/段（上限 3）：
     长段节点密、段内约束强，各段修到正确星历弧（对齐朱彦伟 2026）。
     nrho 单独 1 圈/段：默认相位 0.5、约 1 个月弧上
-    revs_per_group=3 合并层残差可卡在约 10² km；1 圈/段与等时间
+    revs_per_group=3 合并层残差可卡在约 10^2 km；1 圈/段与等时间
     采样组合下 GUI 默认量级收敛。direct_prograde_orbit 默认振幅的主族单圈成员周期约
     3.33 天，使用 64 点/圈时两圈同组可避免逐圈独立修正后的 seam 残差。
     配合 var_time 固定时刻族（``_FIXED_TIME_ORBIT_TYPES``，含
@@ -191,7 +191,7 @@ def _design_apolune_segmented(
         forces_py: 全摄动 Rust forces 序列（与长期预报同模型）。
         observer: 坐标系原点（"EARTH"）。
         t_patch_j2000 / state_patch_j2000: 整条 CR3BP tile（J2000, km/km/s）。
-        revs_per_group: 第 1 步每组圈数。短期（≤ 该圈数）单段即收敛；
+        revs_per_group: 第 1 步每组圈数。短期（<= 该圈数）单段即收敛；
             长期分段后由分层合并拼接。
         points_per_rev: 每圈节点数（由采样 tile 推断；族策略下可能非整除 8）。
         var_time: 节点时刻是否作为自由变量。Halo/nrho 传 False（见上）。

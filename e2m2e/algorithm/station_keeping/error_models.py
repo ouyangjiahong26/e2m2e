@@ -4,9 +4,9 @@
 
 - §1.5.1 轨道误差仿真：式 5.37-5.39 的测定轨高斯扰动（位置/速度 1-sigma
   可配），标准正态样本用式 5.37 下方的 Marsaglia 极坐标 Box-Muller 构造
-- §1.5.2 控制误差仿真：式 5.40 分段模型——``Δv < Δv_min`` 不开机；
-  ``Δv_min ≤ Δv < Δv_mid`` 绝对误差（大小 1-sigma + 球面角 α/β 误差）；
-  ``Δv_mid ≤ Δv ≤ Δv_max`` 相对误差；``Δv > Δv_max`` 判控制失败
+- §1.5.2 控制误差仿真：式 5.40 分段模型——``Delta v < Delta v_min`` 不开机；
+  ``Delta v_min <= Delta v < Delta v_mid`` 绝对误差（大小 1-sigma + 球面角 alpha/beta 误差）；
+  ``Delta v_mid <= Delta v <= Delta v_max`` 相对误差；``Delta v > Delta v_max`` 判控制失败
 - §1.5.3 力模型误差仿真：真实轨道与控制轨道的光压差异每控制弧段随机
   生成、弧段内固定（表 5-3 脚注）
 
@@ -32,8 +32,8 @@ __all__ = [
 class BoxMullerSampler:
     """Marsaglia 极坐标 Box-Muller 标准正态采样器（§1.5.1 构造）。
 
-    ``u1, u2 ∈ (0,1)`` → ``v = 2u - 1``，``r² = v1² + v2² < 1`` 时
-    ``z1 = v1·sqrt(-2·ln(r²)/r²)``、``z2 = v2·sqrt(-2·ln(r²)/r²)`` 为
+    ``u1, u2 in (0,1)`` → ``v = 2u - 1``，``r^2 = v1^2 + v2^2 < 1`` 时
+    ``z1 = v1·sqrt(-2·ln(r^2)/r^2)``、``z2 = v2·sqrt(-2·ln(r^2)/r^2)`` 为
     两个独立标准正态数。可设种子复现（蒙特卡洛回归要求同种子同结果）。
     """
 
@@ -96,9 +96,9 @@ class ThrustExecutionError:
     """轨控发动机执行误差模型（式 5.40 分段）。
 
     Attributes:
-        dv_min: 最小开机速度增量（m/s）；``Δv < dv_min`` 完全不开机
+        dv_min: 最小开机速度增量（m/s）；``Delta v < dv_min`` 完全不开机
         dv_mid: 中点值（m/s）；小量段（绝对误差）与大量段（相对误差）分界
-        dv_max: 最大开机速度增量（m/s）；``Δv > dv_max`` 判控制失败
+        dv_max: 最大开机速度增量（m/s）；``Delta v > dv_max`` 判控制失败
         abs_sigma_mps: 小量段大小 1-sigma（m/s，DFH 默认 0.033）
         rel_sigma: 大量段相对 1-sigma（DFH 默认 0.003）
         angle_sigma_deg: 推力方向球面角 1-sigma（deg，DFH 默认 0.333）
@@ -114,17 +114,17 @@ class ThrustExecutionError:
     def apply(
         self, dv_c: npt.ArrayLike, sampler: BoxMullerSampler
     ) -> tuple[npt.NDArray[np.floating] | None, bool]:
-        """施加执行误差，返回（实际 Δv 矢量 m/s，是否控制失败）。
+        """施加执行误差，返回（实际 Delta v 矢量 m/s，是否控制失败）。
 
-        理论控制量 ``Δv_c`` 为 3 矢量（m/s）。结果约定：
+        理论控制量 ``Delta v_c`` 为 3 矢量（m/s）。结果约定：
 
-        - 不开机（``|Δv_c| < dv_min``）：返回 ``None`` （零矢量），非失败
-        - 绝对误差段：大小 ``Δv + N(0, abs_sigma)``、方向角加高斯误差
-        - 相对误差段：大小 ``Δv·(1 + N(0, rel_sigma))``、方向角加高斯误差
-        - 失败（``|Δv_c| > dv_max``）：返回 ``(None, True)``
+        - 不开机（``|Delta v_c| < dv_min``）：返回 ``None`` （零矢量），非失败
+        - 绝对误差段：大小 ``Delta v + N(0, abs_sigma)``、方向角加高斯误差
+        - 相对误差段：大小 ``Delta v·(1 + N(0, rel_sigma))``、方向角加高斯误差
+        - 失败（``|Delta v_c| > dv_max``）：返回 ``(None, True)``
 
-        方向误差按式 5.40 的球面角模型：``α`` （方位角）与 ``β`` （仰角）
-        各加高斯误差，实际方向为 (cosβ'cosα', cosβ'sinα', sinβ')。
+        方向误差按式 5.40 的球面角模型：``alpha`` （方位角）与 ``beta`` （仰角）
+        各加高斯误差，实际方向为 (cosbeta'cosalpha', cosbeta'sinalpha', sinbeta')。
         """
         dv_c = np.asarray(dv_c, dtype=float)
         mag = float(np.linalg.norm(dv_c))
@@ -134,7 +134,7 @@ class ThrustExecutionError:
             return None, True
 
         z = sampler.standard_normal(3)
-        # 理论方向球面角（β 仰角、α 方位角）
+        # 理论方向球面角（beta 仰角、alpha 方位角）
         beta = np.arcsin(np.clip(dv_c[2] / mag, -1.0, 1.0))
         alpha = np.arctan2(dv_c[1], dv_c[0])
         ang_sigma = np.deg2rad(self.angle_sigma_deg)
@@ -142,10 +142,10 @@ class ThrustExecutionError:
         alpha_p = alpha + ang_sigma * z[2]
 
         if mag < self.dv_mid:
-            # 绝对误差段：大小 = Δv + N(0, abs_sigma)
+            # 绝对误差段：大小 = Delta v + N(0, abs_sigma)
             mag_p = mag + self.abs_sigma_mps * z[0]
         else:
-            # 相对误差段：大小 = Δv·(1 + N(0, rel_sigma))
+            # 相对误差段：大小 = Delta v·(1 + N(0, rel_sigma))
             mag_p = mag * (1.0 + self.rel_sigma * z[0])
 
         dv_r = np.array(

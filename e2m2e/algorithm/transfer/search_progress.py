@@ -73,7 +73,7 @@ def open_parallel_worker_progress_bars(n_workers: int, n_alpha: int) -> list[Any
             position=i,
             desc=f"W{i}",
             leave=True,
-            unit="α",
+            unit="alpha",
             file=sys.stderr,
             dynamic_ncols=True,
             mininterval=0.1,

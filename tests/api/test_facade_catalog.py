@@ -151,7 +151,7 @@ def _make_transfer_result(
     candidates = None
     if with_candidates:
         # top-N 候选（#583）：选中解与顶层同口径，另带一个网格估计候选——
-        # 两者 Δv 均不同于顶层值，入库守护据此区分“只 ingest 选中解”
+        # 两者 Delta v 均不同于顶层值，入库守护据此区分“只 ingest 选中解”
         candidates = (
             TransferCandidate(
                 delta_v_km_s=delta_v,
@@ -928,7 +928,7 @@ class TestSweep:
         assert all(r.family_id is not None for r in records)
 
     # jacobi 窗口 sweep 的 Facade 集成用例已移出默认套件（ADR 0037：窗口
-    # 模式共享的 Rust trace 有 200 成员兜底，单次 ≥30s；窗口编排便过语义
+    # 模式共享的 Rust trace 有 200 成员兜底，单次 >= 30s；窗口编排便过语义
     # 由 tests/algorithm/test_catalog_sweep.py 的小规模真实扫描覆盖，
     # Facade 落库粘合由 test_sweep_generates_records_for_grid 覆盖）。
 
@@ -1125,7 +1125,7 @@ class TestToolInventory:
             assert by_name[name].request_model is model
 
     def test_top_n_run_ingests_selected_solution_only(self, monkeypatch, tmp_path):
-        """top-N 运行（#583）入库的仍是选中解单条记录：Δv 为顶层口径，
+        """top-N 运行（#583）入库的仍是选中解单条记录：Delta v 为顶层口径，
         候选快照不产生额外段或记录。"""
         _fake_transfer(monkeypatch, _make_transfer_result(with_candidates=True))
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))

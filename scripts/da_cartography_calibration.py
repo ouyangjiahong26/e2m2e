@@ -11,7 +11,7 @@
 3. 参考网格：均匀点网格按 ``REFERENCE_FACTOR`` 加密，作为边界定位与共点
    对照的基准。参考边界点取相邻标签不同的边中点。
 4. 量测：边界定位误差为参考边界点到方法边界点的最近距离在归一化
-   ``(a/a☾, e)`` 平面上的中位数与 p90。参考边界取参考网格相邻标签不同的
+   ``(a/a_moon, e)`` 平面上的中位数与 p90。参考边界取参考网格相邻标签不同的
    边中点；均匀基线取自身网格的边中点；DA 路径在参考网格加密
    ``DA_BOUNDARY_REFINE`` 倍的节点网格上由多项式求值得到标签再取边中点，
    两套边中点不重合，避免把标签一致误算成零定位误差。共点 fate 一致率与
@@ -386,7 +386,8 @@ def main() -> int:
     )
     print(f"边界误差 p90: DA {da_p90:.5f} / 均匀 {baseline_p90:.5f}")
     print(
-        f"共点 fate 一致率 {agreement:.4f}，MEGNO |Δ| 中位 {megno_median:.3e}、p95 {megno_p95:.3e}"
+        f"共点 fate 一致率 {agreement:.4f}，MEGNO |Delta| 中位 {megno_median:.3e}、"
+        f"p95 {megno_p95:.3e}"
     )
     verdicts = "，".join(f"{name}={'通过' if ok else '未通过'}" for name, ok in checks.items())
     print(f"验收项: {verdicts}")

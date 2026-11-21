@@ -39,7 +39,7 @@ pytestmark = pytest.mark.theory
 def _make_single_tone(
     omega: float, amp_s: float, amp_c: float, n: int = 256, t_end: float = 32.0
 ) -> tuple[np.ndarray, np.ndarray]:
-    """构造 ``s·sin(ωt) + c·cos(ωt)`` 时间序列。"""
+    """构造 ``s·sin(omega t) + c·cos(omega t)`` 时间序列。"""
     t = np.linspace(0.0, t_end, n, endpoint=False)
     y = amp_s * np.sin(omega * t) + amp_c * np.cos(omega * t)
     return t, y
@@ -201,7 +201,7 @@ def test_least_squares_fit_rejects_shape_mismatch():
 
 
 def test_reconstruct_signal_recovers_synthetic_combo():
-    """``reconstruct_signal`` 应回放 ``Σ s·sin + c·cos``。"""
+    """``reconstruct_signal`` 应回放 ``Sigma s·sin + c·cos``。"""
     omega1, omega2 = 1.1, 2.3
     t = np.linspace(0.0, 6.0, 200)
 
@@ -238,7 +238,7 @@ def test_reconstruct_derivative_matches_analytical():
         - 0.4 * omega * np.sin(omega * t) * 0.0
         + (0.3 * omega * np.cos(omega * t) - 0.4 * omega * np.sin(omega * t))
     )
-    # 重写 expected = s·ω·cos − c·ω·sin
+    # 重写 expected = s·omega·cos - c·omega·sin
     s, c = 0.3, 0.4
     expected = s * omega * np.cos(omega * t) - c * omega * np.sin(omega * t)
     np.testing.assert_allclose(reconstruct_derivative(t, components), expected, atol=1e-12)
@@ -253,9 +253,9 @@ def test_fft_extract_detects_suppressed_center_manifold_frequency():
     """验收标准 #3 的检测逻辑：强受迫频率 + 弱中心流形频率时，
     FFT 能定位到中心流形频率且其幅值远低于受迫主峰。
 
-    合成信号 ``cos(ω_forced·t) + ε·cos(ω_cm·t)``，其中 ``ω_cm`` 取
-    L1 中心流形频率 ν₁≈2.3377，受迫分量幅值是中心流形的 100 倍。
-    FFT 提取后，离 ν₁ 最近的分量幅值应低于主峰的 5%（即中心流形
+    合成信号 ``cos(omega_forced·t) + epsilon·cos(omega_cm·t)``，其中 ``omega_cm`` 取
+    L1 中心流形频率 nu_1 approx 2.3377，受迫分量幅值是中心流形的 100 倍。
+    FFT 提取后，离 nu_1 最近的分量幅值应低于主峰的 5%（即中心流形
     频率被压制）。该测试覆盖“幅值低于阈值”的判定逻辑本身。端到端
     的动力学替代轨道 FFT 检查（依赖 e2m2e + SPICE + 完整窗口）按
     ADR 0025 的 2026-11-13 修订移入手工诊断
@@ -263,7 +263,7 @@ def test_fft_extract_detects_suppressed_center_manifold_frequency():
     星历冒烟。
     """
     omega_forced = 0.9  # 受迫基频量级
-    omega_cm = 2.33774371420711  # L1 中心流形频率 ν₁
+    omega_cm = 2.33774371420711  # L1 中心流形频率 nu_1
     amp_forced, amp_cm = 1.0, 0.01  # 中心流形被压制 100 倍
 
     t = np.linspace(0.0, 200.0, 4000, endpoint=False)

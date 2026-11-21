@@ -38,7 +38,7 @@ _MOON_RADIUS_KM = 1737.4  # IAU2015（论文表值反推一致）
 
 
 def test_laplace_radius_geolunar_golden_value():
-    """式(98/99)：r_L = 48812.40 km = 7.6531 R+ = 0.12732 a☾。"""
+    """式(98/99)：r_L = 48812.40 km = 7.6531 R+ = 0.12732 a_moon。"""
     r_l = laplace_radius_geolunar()
     assert r_l == pytest.approx(48812.40, rel=1e-4)
     assert r_l / PRIMER_DEFAULTS.earth_ref_radius_km == pytest.approx(7.6531, rel=1e-3)
@@ -46,7 +46,7 @@ def test_laplace_radius_geolunar_golden_value():
 
 
 def test_laplace_radius_satisfies_the_characteristic_rate_balance():
-    """式(98) 与式(95/96/97) 自洽：a = r_L 处 omega^+ = omega^☾ + omega^☉。"""
+    """式(98) 与式(95/96/97) 自洽：a = r_L 处 omega^+ = omega^moon + omega^sun。"""
     r_l = laplace_radius_geolunar()
     balance = (
         characteristic_rate_j2(r_l)
@@ -57,15 +57,15 @@ def test_laplace_radius_satisfies_the_characteristic_rate_balance():
 
 
 def test_laplace_radius_selenocentric_golden_value():
-    """式(124/125)：rho_L = 3846 km = 2.21 R☾（高约 2109 km）。"""
+    """式(124/125)：rho_L = 3846 km = 2.21 R_moon（高约 2109 km）。"""
     rho_l = laplace_radius_selenocentric()
     assert rho_l == pytest.approx(3846.0, rel=1e-3)
     assert rho_l / _MOON_RADIUS_KM == pytest.approx(2.21, rel=1e-2)
 
 
 def test_moon_hill_radius_requires_the_approximate_form():
-    """陷阱⑤：论文 61364 km（35.32 R☾）只由近似式 a☾(μ☾/3μ⊕)^{1/3} 复现；
-    完整式（分母 3(μ⊕+μ☾)）给 61114 km，差约 -250 km，不得混用。"""
+    """陷阱⑤：论文 61364 km（35.32 R_moon）只由近似式 a_moon(mu_moon/3 mu_earth)^{1/3} 复现；
+    完整式（分母 3(mu_earth+mu_moon)）给 61114 km，差约 -250 km，不得混用。"""
     rho_h = hill_radius_moon()
     assert rho_h == pytest.approx(61364.0, rel=1e-4)
     assert rho_h / _MOON_RADIUS_KM == pytest.approx(35.32, rel=1e-3)
@@ -121,7 +121,7 @@ def test_earth_scales_golden_values_in_lunar_units():
 
 
 def test_tidal_parity_radius_golden_value():
-    """式(127/128)：a_TP = 447948 km = 1.1684 a☾，T = 34.53 天（表值 34.6 为
+    """式(127/128)：a_TP = 447948 km = 1.1684 a_moon，T = 34.53 天（表值 34.6 为
     按舍入 1.17 重算值，容差按陷阱注记放宽）。"""
     a_tp = tidal_parity_radius()
     assert a_tp == pytest.approx(447948.0, rel=1e-4)
@@ -131,14 +131,14 @@ def test_tidal_parity_radius_golden_value():
 
 
 def test_moon_period_is_derived_not_hardcoded():
-    """陷阱①：T☾ 必须解析派生（27.34460 天），不得硬编码 27.346。"""
+    """陷阱①：T_moon 必须解析派生（27.34460 天），不得硬编码 27.346。"""
     t_moon = PRIMER_DEFAULTS.moon_period_days
     assert t_moon == pytest.approx(27.34460, rel=1e-5)
     assert abs(t_moon - 27.346) > 1.0e-3
 
 
 def test_tisserand_circular_coplanar_reference_value():
-    """式(140)：共面 a=a☾ 圆轨道 T☾=3——参考值而非 gateway 阈值。"""
+    """式(140)：共面 a=a_moon 圆轨道 T_moon=3——参考值而非 gateway 阈值。"""
     assert tisserand_parameter(PRIMER_DEFAULTS.moon_a_km, 0.0, 0.0) == pytest.approx(3.0, rel=1e-9)
 
 

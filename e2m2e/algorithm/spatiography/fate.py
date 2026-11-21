@@ -10,12 +10,12 @@
 
 论文未给出的自由参数（ADR 0041 Phase 3 增补登记，实现者定标）：
 
-- **MEGNO 阈值带**：``|Ȳ − 2| ≤ ybar_ordered_band`` 记 ordered、
-  ``Ȳ ≥ 2 + ybar_chaotic_excess`` 记 chaotic、之间记 unclassified。
+- **MEGNO 阈值带**：``|Y_bar - 2| <= ybar_ordered_band`` 记 ordered、
+  ``Y_bar >= 2 + ybar_chaotic_excess`` 记 chaotic、之间记 unclassified。
   缺省 0.2 / 1.0，定标口径：#578 的共振位置交叉验证（secular_cislunar
-  区低倾切片近全 Ȳ ≈ 2，论文 line 1419）。
-- **撞月几何判据**：月面碰撞 ``r_sel ≤ R☾``（月心距触月面），区别于
-  进月球 Hill 区（``r_sel ≤ ρ_H``，非终端、只计数）——三选一取月面
+  区低倾切片近全 Y_bar approx 2，论文 line 1419）。
+- **撞月几何判据**：月面碰撞 ``r_sel <= R_moon``（月心距触月面），区别于
+  进月球 Hill 区（``r_sel <= rho_H``，非终端、只计数）——三选一取月面
   碰撞，与 CR3BP ``collision_detection`` 的半径语义一致。
 - **终端检查优先序**：reentry → impact → escape（再入带最常见且几何
   上最先触发，论文 Fig. 13 的黑色带）。
@@ -69,8 +69,8 @@ class FateThresholds:
     """MEGNO 有序/混沌阈值带（自由参数，ADR 0041 Phase 3 登记）。
 
     Attributes:
-        ybar_ordered_band: |Ȳ − 2| ≤ band 判 ordered。
-        ybar_chaotic_excess: Ȳ ≥ 2 + excess 判 chaotic。
+        ybar_ordered_band: |Y_bar - 2| <= band 判 ordered。
+        ybar_chaotic_excess: Y_bar >= 2 + excess 判 chaotic。
             两带之间为 unclassified（几何结局已知、变分特征未分辨）。
     """
 
@@ -88,9 +88,9 @@ class FateDiagnostics:
     Attributes:
         escaped: 是否越出地球 Hill 球（外边界判据）。
         t_escape_days: 首次逃逸时刻（越出 Hill 界），天；未逃逸为 None。
-        earth_reentry: 是否再入（地心距 ≤ R⊕）。
+        earth_reentry: 是否再入（地心距 <= R_earth）。
         t_reentry_days: 再入时刻，天；未再入为 None。
-        moon_impact: 是否撞月（月心距 ≤ R☾）。
+        moon_impact: 是否撞月（月心距 <= R_moon）。
         t_impact_days: 撞月时刻，天；未撞为 None。
         min_geocentric_km: 全程最小地心距，km。
         min_selenocentric_km: 全程最小月心距，km。
@@ -129,13 +129,13 @@ def build_cr3bp_fate_events(
 ) -> list[Callable[[float, np.ndarray], float]]:
     """CR3BP 会合系宿命事件函数组（供 ``Dynamics.propagate(events=...)``）。
 
-    事件面（无量纲会合系；月球固定于 x = 1−μ）：
+    事件面（无量纲会合系；月球固定于 x = 1-mu）：
 
-    - 再入：``|r_⊕| − R⊕``，terminal、下行；
-    - 撞月：``|r_☾| − R☾``，terminal、下行（判据=月面碰撞，见模块
+    - 再入：``|r_earth| - R_earth``，terminal、下行；
+    - 撞月：``|r_moon| - R_moon``，terminal、下行（判据=月面碰撞，见模块
       docstring 自由参数）；
-    - 逃逸：``(r_H)^⊕ − |r_⊕|``，terminal、下行（越出地球 Hill 球）；
-    - 月 Hill 进入：``ρ_H − |r_☾|``，非终端、上行（只计数）。
+    - 逃逸：``(r_H)^earth - |r_earth|``，terminal、下行（越出地球 Hill 球）；
+    - 月 Hill 进入：``rho_H - |r_moon|``，非终端、上行（只计数）。
 
     Args:
         system: CR3BP 系统（特征长度换算到无量纲会合系）。
@@ -287,17 +287,17 @@ def classify_fate(
     elif diagnostics.escaped:
         if ordered:
             label = "orderly_escape"
-            message = "规则逃逸：越出地球 Hill 界且 Ȳ 保持正则带"
+            message = "规则逃逸：越出地球 Hill 界且 Y_bar 保持正则带"
         elif chaotic:
             label = "chaotic_escape"
-            message = "混沌逃逸：越出地球 Hill 界且 Ȳ 强增长"
+            message = "混沌逃逸：越出地球 Hill 界且 Y_bar 强增长"
         else:
             label = "escape_unclassified"
             message = "逃逸但变分特征在窗内未干净分辨"
     else:
         if ordered:
             label = "stable_quasiperiodic"
-            message = "有界正则：Ȳ 在正则带内"
+            message = "有界正则：Y_bar 在正则带内"
         elif chaotic:
             label = "sticky_resident"
             message = "粘滞驻留：有界但变分增长（有界混沌）"

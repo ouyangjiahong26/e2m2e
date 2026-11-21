@@ -40,7 +40,7 @@
 | 0015 | NominalOrbit contract and coordinate-conversion abstraction | Adopted (decision 1 revised 2026-09-26 and 2026-10-31: fields stay injectable, producers in `proximity`) |
 | 0016 | EphemCache ephemeris cache architecture | Adopted |
 | 0017 | Transfer grid search: purely numerical kernel pushed down to Rayon | Adopted |
-| 0018 | Jacobian interface extended with ∂a/∂v; STM covers velocity dependence | Adopted |
+| 0018 | Jacobian interface extended with partial a/partial v; STM covers velocity dependence | Adopted |
 | 0019 | Drag Rust port uses ITRF93 pxform frame rotation (replacing ITRFApproxAxes) | Adopted |
 | 0020 | Failure policy: deterministic failures raise, infeasible searches return flags, no implicit degradation | Adopted (decision 3 revised by ADR 0024) |
 | 0021 | Test suite organized by functional categories; speed tiering abolished | Adopted |
@@ -89,7 +89,7 @@
 | 0064 | 仓库迁移 Jihulab，资产与 CI 脱离 GitHub | 已采纳（已实施，修订 ADR 0046、ADR 0047） |
 | 0065 | 撤回 PyPI 公开发布，改为 Jihulab 内部发行与专有许可 | 已采纳（已实施，修订 ADR 0047、ADR 0064） |
 | 0066 | qiao normal-form 对拍登记为离线诊断入口 | 已采纳（已实现，修订 ADR 0013、ADR 0025 的对拍脚本排除条款） |
-| 0067 | L3 Lyapunov 设计域与固定 x₀ 延拓 | 已采纳（已实现，#863） |
+| 0067 | L3 Lyapunov 设计域与固定 x_0 延拓 | 已采纳（已实现，#863） |
 | 0068 | 低轨设计、分类与相对运动接入口径 | 已采纳（已实现，#878 实现栈与 #873 至 #877，修订 ADR 0042、ADR 0044、ADR 0062 决策 6） |
 | 0069 | 三维不变环面的频闪构造（双振幅族，第一阶段） | 已采纳（已实现，#884，修订 ADR 0063） |
 | 0070 | 缩写取舍与命名规则 | 已采纳（已实现，#872） |

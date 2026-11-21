@@ -357,7 +357,7 @@ class TestLgaRefineGuard:
         )
 
     def test_refine_keeps_the_grid_candidate_when_shooting_does_not_improve(self, monkeypatch):
-        """打靶到达 Δv 劣于网格解（100 km/s → Δv 巨大）时，原候选对象
+        """打靶到达 Delta v 劣于网格解（100 km/s → Delta v 巨大）时，原候选对象
         原样返回且弧为 None——守卫路径不重建、不改状态。"""
         monkeypatch.setattr(
             "e2m2e.algorithm.transfer.three_body_lambert.ThreeBodyLambert", _StubShooter
@@ -373,7 +373,7 @@ class TestLgaRefineGuard:
         assert arc is None
 
     def test_refine_adopts_the_shooting_solution_when_it_improves(self, monkeypatch):
-        """打靶到达速度与目标一致（dv_arr≈0）时采纳打靶解并返回打靶弧。"""
+        """打靶到达速度与目标一致（dv_arr approx 0）时采纳打靶解并返回打靶弧。"""
         monkeypatch.setattr(
             "e2m2e.algorithm.transfer.three_body_lambert.ThreeBodyLambert", _StubShooter
         )

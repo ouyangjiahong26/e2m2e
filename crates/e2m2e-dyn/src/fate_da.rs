@@ -2,8 +2,8 @@
 //!
 //! 制图内核 `cartography` 逐格做一次 PD78 传播，得到该格的 MEGNO 与宿命。
 //! 本模块把同一套地心 EM/EMS 动力学连同 MEGNO 累加量一起多项式化：以格心
-//! 初值的六分量偏差为 DA 变量（变量 1..=6 对应 δx, δy, δz, δvx, δvy, δvz），
-//! 初值多项式取恒等映射 `yᵢ = constant(y₀ᵢ) + variable(i)`，在 DA 算术下用
+//! 初值的六分量偏差为 DA 变量（变量 1..=6 对应 delta x, delta y, delta z, delta vx, delta vy, delta vz），
+//! 初值多项式取恒等映射 `y_i = constant(y_0_i) + variable(i)`，在 DA 算术下用
 //! 固定步长经典 RK4 积分增广系统，各求值时刻给出格内任意初值偏差的状态、
 //! MEGNO 瞬时值与 MEGNO 均值。
 //!
@@ -12,27 +12,27 @@
 //! 与 `cartography::fate_map_eom` 的 16 维 f64 增广一致，DA 侧为 14 个多项式：
 //!
 //! ```text
-//! [r(3), v(3), δr(3), δv(3), I₁, I₂]
+//! [r(3), v(3), delta r(3), delta v(3), I_1, I_2]
 //! ```
 //!
-//! 切向量 δ 是独立积分的辅助多项式（初值单位 x 向量，常数多项式），走变分
-//! 方程 `δṙ = δv`、`δv̇ = J(r)·δr`。`J(r)` 由解析雅可比在 DA 算术下求值，
-//! 因此 δ 的初值偏差依赖保留到完整截断阶，MEGNO 的格内变化与状态同阶。
-//! 步边界按常数模长重归一化 δ（与 `cartography` 同款阈值），重归一化只乘
+//! 切向量 delta 是独立积分的辅助多项式（初值单位 x 向量，常数多项式），走变分
+//! 方程 `delta r_dot = delta v`、`delta v_dot = J(r)·delta r`。`J(r)` 由解析雅可比在 DA 算术下求值，
+//! 因此 delta 的初值偏差依赖保留到完整截断阶，MEGNO 的格内变化与状态同阶。
+//! 步边界按常数模长重归一化 delta（与 `cartography` 同款阈值），重归一化只乘
 //! 常数因子，不改变 MEGNO 的比值。
 //!
 //! MEGNO 累加量逐项照抄 f64 内核：
 //!
 //! ```text
-//! I₁̇ = t·(δ·δ̇)/|δ|²,  I₂̇ = 2·I₁/t
+//! I_1_dot = t·(delta·delta_dot)/|delta|^2,  I_2_dot = 2·I_1/t
 //! ```
 //!
-//! 求值时刻给出 `Y = 2·I₁/t` 与 `Ȳ = I₂/t` 的多项式。t = 0 时两者取常数零。
+//! 求值时刻给出 `Y = 2·I_1/t` 与 `Y_bar = I_2/t` 的多项式。t = 0 时两者取常数零。
 //!
 //! # 宿命判据
 //!
-//! 判据与 `cartography` 一致：再入 `|r| ≤ R⊕`、撞月 `|r − r☾| ≤ R☾`、
-//! 逃逸 `|r| ≥ r_H⊕`，优先序再入、撞月、逃逸。多项式流不提前停止，整窗
+//! 判据与 `cartography` 一致：再入 `|r| <= R_earth`、撞月 `|r - r_moon| <= R_moon`、
+//! 逃逸 `|r| >= r_H_earth`，优先序再入、撞月、逃逸。多项式流不提前停止，整窗
 //! 积分完成后由 [`evaluate_fate_da`] 在求值时刻序列上求点和判据：
 //!
 //! - 点求值：给定格内偏差，求各时刻状态与 MEGNO，按相邻求值时刻的判据
@@ -54,7 +54,7 @@
 //! # 上下文约定
 //!
 //! DA 上下文是进程级全局状态，由调用方初始化（Python 侧 `da_init_py`）。
-//! 数值初值入口只校验（已初始化、变量数 ≥ 6、截断阶在 1..=上下文阶数内）
+//! 数值初值入口只校验（已初始化、变量数 >= 6、截断阶在 1..=上下文阶数内）
 //! 并临时切换线程局部截断阶，返回前恢复旧值，绝不自行 re-init。接受多项式
 //! 初值的入口不限制变量数：状态变量由调用方决定，切向量与 MEGNO 累加量取
 //! 常数初值，不额外占用变量。
@@ -63,7 +63,7 @@ use crate::cartography::{inv_cube, FateMapConfig, KeplerBody};
 use crate::polynomial_flow::DaFlowError;
 use e2m2e_da::{catch_da_panic, sqrt, Da};
 
-/// δ 模长重归一化界（与 `cartography` 一致）。
+/// delta 模长重归一化界（与 `cartography` 一致）。
 const DELTA_NORM_LO: f64 = 1e-100;
 const DELTA_NORM_HI: f64 = 1e100;
 
@@ -108,7 +108,7 @@ pub struct FateDaResult {
     pub n_steps: usize,
 }
 
-/// 判据在偏差盒上的状态。met 表示整盒满足判据函数 g ≤ 0，unmet 表示整盒
+/// 判据在偏差盒上的状态。met 表示整盒满足判据函数 g <= 0，unmet 表示整盒
 /// g > 0，mixed 表示盒内两者皆有。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CriterionStatus {
@@ -162,7 +162,7 @@ pub struct FatePointVerdict {
 /// 地心点质量加速度及其对位置的雅可比，全部为 DA 多项式。
 ///
 /// 逐项转写 `cartography::accel_and_jacobian` 的公式，只是把 f64 换成 `Da`：
-/// 中心项 `−μ⊕r/r³`，摄动天体直接项与间接项。雅可比只含直接项。
+/// 中心项 `-mu_earth r/r^3`，摄动天体直接项与间接项。雅可比只含直接项。
 fn accel_and_jacobian_da(config: &FateDaConfig, r: &[Da; 3], t_s: f64) -> ([Da; 3], [[Da; 3]; 3]) {
     let r2 = r[0].clone().powi(2) + r[1].clone().powi(2) + r[2].clone().powi(2);
     let inv_r3 = sqrt(&r2).powi(-3);
@@ -364,7 +364,7 @@ fn validate_t_eval(span_s: f64, t_eval: &[f64]) -> Result<(), DaFlowError> {
 
 /// 地心 EM/EMS 宿命的 DA 多项式流传播。
 ///
-/// 初值多项式为恒等映射 `constant(y₀ᵢ) + variable(i+1)`，切向量取单位 x
+/// 初值多项式为恒等映射 `constant(y_0_i) + variable(i+1)`，切向量取单位 x
 /// 向量，MEGNO 累加量取常数零。事件序列为 `t_eval` 逐点加积分窗右端，
 /// 每个事件按 `h = min(step, 事件间隔)` 步进。求值时刻记录名义状态、
 /// 六分量多项式、MEGNO 瞬时值与均值多项式。
@@ -568,8 +568,8 @@ fn validate_flow_rows(times: &[f64], flows: &[Vec<Da>]) -> Result<(), DaFlowErro
 
 /// 判据函数多项式：逐求值时刻给出 `[g_re, g_im, g_es]`（issue #788）。
 ///
-/// 判据函数为 `g_re = |r| − R⊕`、`g_im = |r − r☾(t)| − R☾`、
-/// `g_es = r_H⊕ − |r|`。返回的多项式与 `flows` 在同一组 DA 变量上，既可用
+/// 判据函数为 `g_re = |r| - R_earth`、`g_im = |r - r_moon(t)| - R_moon`、
+/// `g_es = r_H_earth - |r|`。返回的多项式与 `flows` 在同一组 DA 变量上，既可用
 /// `Da::bound` 在单位盒上取包围，也可直接作为 ADS 的目标分量。
 ///
 /// 构造判据多项式时临时把线程截断阶切到 `flow_order` 并返回前恢复，避免被
@@ -618,7 +618,7 @@ pub fn fate_da_criterion_polys(
 
 /// 格内判据报告：逐求值时刻给出再入、撞月、逃逸判据函数的保守包围。
 ///
-/// met 表示整盒满足 `g ≤ 0`。包围是针对 1..=flow_order 阶截断多项式在
+/// met 表示整盒满足 `g <= 0`。包围是针对 1..=flow_order 阶截断多项式在
 /// `[-h, +h]` 上的保守范围，不含截断余项。它只在 `times` 各点构造，相邻
 /// 求值时刻之间没有保证。
 ///
@@ -661,7 +661,7 @@ pub fn fate_da_cell_bounds(
 /// 在给定初值偏差处求值多项式流，得到该点的状态、MEGNO 与宿命判定。
 ///
 /// 判据按相邻求值时刻的 `g` 符号变化判定穿越（起点须在判据外，`g > 0`），
-/// 时刻按 `g₀/(g₀−g₁)` 线性插值，与 `cartography::check_events` 同口径。
+/// 时刻按 `g_0/(g_0-g_1)` 线性插值，与 `cartography::check_events` 同口径。
 /// 终端码取最早穿越步的优先序事件。
 ///
 /// # 错误
@@ -830,7 +830,7 @@ mod tests {
         }
     }
 
-    /// 进程级 DA 上下文按需重建到（阶 ≥ order、变量 ≥ 6）。
+    /// 进程级 DA 上下文按需重建到（阶 >= order、变量 >= 6）。
     fn ensure_context(order: u32) {
         if !e2m2e_da::initialized()
             || e2m2e_da::max_order() < order
@@ -1017,7 +1017,7 @@ mod tests {
         }
         assert!(
             (da.megno_mean.last().unwrap().cons() - direct.ybar).abs() < 1e-9,
-            "Ȳ: DA {} 对直接积分 {}",
+            "Y_bar: DA {} 对直接积分 {}",
             da.megno_mean.last().unwrap().cons(),
             direct.ybar
         );

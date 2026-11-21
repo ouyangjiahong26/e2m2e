@@ -92,7 +92,7 @@ def test_cartesian_solve_reaches_manufactured_free_transfer():
 
 
 def test_transformed_target_wraps_periodic_angle_on_shortest_branch():
-    """同一物理目标在角度跨 2π 分支时取最短角差。"""
+    """同一物理目标在角度跨 2 pi 分支时取最短角差。"""
     target_state = np.array([0.1, -0.2, 0.05, 0.02, 0.01, -0.03])
 
     def state_map(state):

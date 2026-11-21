@@ -61,7 +61,7 @@ class TestClassifyTransferEmptyTrajectory:
     def test_normal_classification_unchanged(self, optimizer):
         """回归：正常轨迹分类不受影响（近地直达仍 DIRECT）。"""
         states = np.zeros((10, 6))
-        states[:, 0] = np.linspace(0.5, 1.0, 10)  # x ∈ [0.5, 1.0] < 1.5
+        states[:, 0] = np.linspace(0.5, 1.0, 10)  # x in [0.5, 1.0] < 1.5
         ttype = optimizer._classify_transfer(
             transfer_time=10.0,
             times=np.linspace(0.0, 10.0, 10),

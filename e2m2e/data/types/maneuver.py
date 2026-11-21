@@ -61,7 +61,7 @@ def read_maneuvers(path: str | Path) -> ManeuverTable:
 
 
 def _format_delta_v(v: float) -> str:
-    """文本样式脉冲大小：|v| ≥ 0.1 用定点 15 位小数，否则科学计数。"""
+    """文本样式脉冲大小：|v| >= 0.1 用定点 15 位小数，否则科学计数。"""
     if abs(v) < 0.1:
         return f"{v:>22.15E}"
     return f"{v:>22.15f}"

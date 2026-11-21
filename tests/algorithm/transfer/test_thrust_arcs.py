@@ -2,7 +2,7 @@
 
 契约要点：数据模型自 geo-nrho 迁入、档位集合参数化、
 最短弧约束经合并/切分满足（段密不报错）、与低推力求解器共享
-(throttle, θ₁, θ₂) 控制口径。
+(throttle, theta_1, theta_2) 控制口径。
 """
 
 from __future__ import annotations

@@ -3,8 +3,8 @@
 oracle 口径（ADR 0055）：
 
 - ① 带定义性公式：从候选历元/TOF 出发独立解 Lambert 重建 flyby 观测量
-  （等模残差、总 ΔV、近心点半径），与精化候选逐项对照；
-- ② 不变量：精化后总 ΔV 不增（可行流形上的局部最优 ≤ 近可行起点）；
+  （等模残差、总 Delta V、近心点半径），与精化候选逐项对照；
+- ② 不变量：精化后总 Delta V 不增（可行流形上的局部最优 <= 近可行起点）；
 - 接口：不可行以软失败三元组表达（不抛异常），入参非法抛 ``ValueError``。
 - 状态口径：末点过不了 flyby 后验闸门即 ``INFEASIBLE``，与求解器是否耗尽
   预算无关，``MAX_ITERATIONS`` 只留给末点已满足约束、仅目标容差未达的情形。
@@ -32,7 +32,7 @@ from e2m2e.status import ConvergenceState, FailureCause
 
 pytestmark = pytest.mark.orchestration
 
-MU_SUN = 1.32712440018e11  # km³/s²
+MU_SUN = 1.32712440018e11  # km^3/s^2
 
 #: 合成行星 GM 与轨道（与 test_mga_search.py 同源）。
 _GM = {"SUN": MU_SUN, "EARTH": 3.986004418e5, "VENUS": 3.24859e5}
@@ -111,9 +111,9 @@ def _refine(cand, *, min_rp=_MIN_RP, **overrides):
 
 class TestRefineConvergence:
     def test_refinement_tightens_equality_and_keeps_delta_v(self, candidate):
-        """①+② 收敛：等模残差 ≤ 1e-6 km/s、总 ΔV 不增、近心点不低于下限。
+        """①+② 收敛：等模残差 <= 1e-6 km/s、总 Delta V 不增、近心点不低于下限。
 
-        观测量（等模/ΔV/近心点）从精化候选的历元/TOF 出发独立解 Lambert
+        观测量（等模/Delta V/近心点）从精化候选的历元/TOF 出发独立解 Lambert
         重建，不复用被测路径内部的任何中间值。
         """
         result = _refine(candidate)

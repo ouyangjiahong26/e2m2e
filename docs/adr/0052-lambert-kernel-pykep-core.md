@@ -7,13 +7,13 @@
 
 ## 背景
 
-`crates/e2m2e-propagation/src/lambert.rs` 自维护一份 Izzo (2015) Lambert 实现（代码结构移植自 Fortran-Astrodynamics-Toolkit，BSD-3-Clause，文件头与 NOTICE 携带署名）。#715 提议替换为 crates.io 依赖 `pykep-core`（0.1.4，MPL-2.0，上游血统 ESA pykep/kep3 v3.0.1，pinned commit 53b1ca3ce5f8c223f96819b2ea9ba16c3719e63e），对外契约（FFI/Python/porkchop）保持，并设定评估门：对拍解一致、性能回归 ≤2×、许可兼容，任一失败即按 issue 终止条件保留自实现。
+`crates/e2m2e-propagation/src/lambert.rs` 自维护一份 Izzo (2015) Lambert 实现（代码结构移植自 Fortran-Astrodynamics-Toolkit，BSD-3-Clause，文件头与 NOTICE 携带署名）。#715 提议替换为 crates.io 依赖 `pykep-core`（0.1.4，MPL-2.0，上游血统 ESA pykep/kep3 v3.0.1，pinned commit 53b1ca3ce5f8c223f96819b2ea9ba16c3719e63e），对外契约（FFI/Python/porkchop）保持，并设定评估门：对拍解一致、性能回归 <= 2×、许可兼容，任一失败即按 issue 终止条件保留自实现。
 
 ## 评估过程（全部实测）
 
 ### 对拍（通过，硬判据为解一致）
 
-同一工况分别调用旧 FAT 内核与 pykep-core 适配原型（方向映射 `clockwise = (cross_z > 0) == (direction == LongWay)`，按圈数与 Right 挑右分支）：Vallado 短程、76min、长程、Hohmann 型、多圈 revs=1 与 revs=2、cross_z<0 双方向几何、批量 4 几何 × 5 tof 网格。v0/vf 逐分量差 ≤ 1.8e-15 km/s（机器精度级），Householder 迭代次数逐格相同。tof 不足时两侧错误文案逐字一致。多圈右分支与旧实现一致。方向语义评估确认：本仓库 `TransferDirection` 是弧长参照（θ<π / θ>π），pykep `clockwise` 是 +z 参照（先按转移面法向 z 分量自动翻转，再按 `clockwise` 翻转），两参照在 cross_z < 0 的几何上相差一次额外翻转，朴素映射会静默给出相反弧。
+同一工况分别调用旧 FAT 内核与 pykep-core 适配原型（方向映射 `clockwise = (cross_z > 0) == (direction == LongWay)`，按圈数与 Right 挑右分支）：Vallado 短程、76min、长程、Hohmann 型、多圈 revs=1 与 revs=2、cross_z<0 双方向几何、批量 4 几何 × 5 tof 网格。v0/vf 逐分量差 <= 1.8e-15 km/s（机器精度级），Householder 迭代次数逐格相同。tof 不足时两侧错误文案逐字一致。多圈右分支与旧实现一致。方向语义评估确认：本仓库 `TransferDirection` 是弧长参照（theta<pi / theta>pi），pykep `clockwise` 是 +z 参照（先按转移面法向 z 分量自动翻转，再按 `clockwise` 翻转），两参照在 cross_z < 0 的几何上相差一次额外翻转，朴素映射会静默给出相反弧。
 
 ### 许可（通过）
 
@@ -21,7 +21,7 @@ MPL-2.0 为文件级 copyleft，以未修改的 crates.io 依赖（库引用）�
 
 ### 性能（未过门，否决主因）
 
-基准：`scripts/benchmark_lambert_porkchop.py`（`porkchop_grid_states_py` 纯 Lambert+ΔV 热路径，确定性合成圆轨道网格 2400×30 = 72 000 格，串行 `parallel=False`，多次重复取中位。debug 与 release 两档构建各测一轮，数据与复现方式见 `docs/plans/lambert-pykep-core-benchmark.md`）。
+基准：`scripts/benchmark_lambert_porkchop.py`（`porkchop_grid_states_py` 纯 Lambert+Delta V 热路径，确定性合成圆轨道网格 2400×30 = 72 000 格，串行 `parallel=False`，多次重复取中位。debug 与 release 两档构建各测一轮，数据与复现方式见 `docs/plans/lambert-pykep-core-benchmark.md`）。
 
 | 档位 | FAT 基线 | pykep | 比值 | 门限 2× |
 | --- | --- | --- | --- | --- |

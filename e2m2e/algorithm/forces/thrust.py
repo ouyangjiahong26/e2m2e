@@ -2,7 +2,7 @@ r"""推力与机动模型。
 
 提供两种推力/机动表示：
 
-- ``ImpulsiveBurn``：瞬时 Δv 机动事件，由 ``ForceModel.propagate_maneuvers``
+- ``ImpulsiveBurn``：瞬时 Delta v 机动事件，由 ``ForceModel.propagate_maneuvers``
   在指定 epoch 处中断传播并施加速度增量。
 - ``FiniteBurn``：连续推力加速度力模型，继承 ``PhysicalModel``，
   在传播过程中实时参与加速度计算。
@@ -14,7 +14,7 @@ r"""推力与机动模型。
 内部归一化为单位向量。质量为常量（不支持推进剂消耗）。
 
 :py:class:`VariableMassFiniteBurn` 是其可变质量对应物：质量作为状态量
-``state[6]`` 随推力消耗（``ṁ = −T/(Isp·g₀)``），是低推力最优控制与
+``state[6]`` 随推力消耗（``m_dot = -T/(Isp·g_0)``），是低推力最优控制与
 月面动力下降的受控动力学基座。详见
 ``docs/plans/lowthrust-foundation-prd.md``。
 
@@ -44,7 +44,7 @@ from .physical_model import PhysicalModel
 
 @dataclass(frozen=True)
 class ImpulsiveBurn:
-    """瞬时 Δv 机动事件。
+    """瞬时 Delta v 机动事件。
 
     ``delta_v`` 在传播（惯性）坐标系内解释，由
     :meth:`e2m2e.algorithm.forces.force_model.ForceModel.propagate_maneuvers`
@@ -174,7 +174,7 @@ class VariableMassFiniteBurn(PhysicalModel):
 
     与 :class:`FiniteBurn` 的唯一区别：质量不是常量，而是状态量
     ``state[6]``。低推力转移与月面动力下降等最优控制问题中，质量演化
-    是燃耗最优的基本变量（``ṁ = −T/(Isp·g₀)``），必须纳入状态向量。
+    是燃耗最优的基本变量（``m_dot = -T/(Isp·g_0)``），必须纳入状态向量。
 
     配套的 7D 传播在 :class:`~e2m2e.algorithm.forces.force_model.ForceModel.propagate`
     中走 Rust 快速路径 ``propagate_compiled_lowthrust``：状态
@@ -279,7 +279,7 @@ class BurnApplication:
     Args:
         index: post-burn 行在输出 ``states`` 中的行号。
         epoch: 施加时刻，SPICE et 秒。
-        delta_v: 施加的 Δv，传播坐标系，``(3,)``。
+        delta_v: 施加的 Delta v，传播坐标系，``(3,)``。
         velocity_before: 施加前速度，``(3,)``。
         velocity_after: 施加后速度，``(3,)``。
     """

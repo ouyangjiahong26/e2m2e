@@ -149,8 +149,8 @@ class TestSpatiographyDynamicalMap:
         assert len(response.ybar_field) == 3 and len(response.ybar_field[0]) == 2
         assert set(response.fate_legend.values()) >= {"stable_quasiperiodic", "earth_reentry"}
         assert response.scenario["epoch_utc"] == "2027-08-02T10:06:37"
-        # circumlunar_gateway 开放 gateway 拓扑注记（T☾ = 3 < C1 精确口径）。
-        assert "T☾" in response.details["gateway_tisserand_note"]
+        # circumlunar_gateway 开放 gateway 拓扑注记（T_moon = 3 < C1 精确口径）。
+        assert "T_moon" in response.details["gateway_tisserand_note"]
         assert "3.188" in response.details["gateway_tisserand_note"]
 
     def test_invalid_zone_and_model_rejected(self):

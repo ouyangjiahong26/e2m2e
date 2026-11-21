@@ -64,7 +64,7 @@ chart = spatiography.spatiography_dynamical_map(
 print(chart.span_years, len(chart.fate_legend), len(chart.fate_ids))
 ```
 
-按六域在 (a/a☾, e) 网格上传播点质量模型，输出 MEGNO 场与八类宿命场。示例取最小网格，全量制图走仓库 `scripts/` 下的手工诊断脚本。
+按六域在 (a/a_moon, e) 网格上传播点质量模型，输出 MEGNO 场与八类宿命场。示例取最小网格，全量制图走仓库 `scripts/` 下的手工诊断脚本。
 
 ## 常见用法
 

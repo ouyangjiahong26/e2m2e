@@ -253,8 +253,8 @@ pub(crate) fn name_to_id(name: &str) -> Option<SpiceInt> {
 /// 当前已加载内核的 native 计数（`ktotal_c` 语义的纯 Rust 版）。
 ///
 /// 自 ADR 0056 起不再跨 FFI：`"ALL"` = native 登记的文件总数（DAF + 文本
-/// 池 + LSK）；`"SPK"` = 含 ≥1 个 SPK 段（`center: Some`）的 DAF 文件数；
-/// `"PCK"` = 含 ≥1 个 BPC 段的 DAF 文件数；`"FK"`/`"LSK"`/`"TEXT"` =
+/// 池 + LSK）；`"SPK"` = 含 >= 1 个 SPK 段（`center: Some`）的 DAF 文件数；
+/// `"PCK"` = 含 >= 1 个 BPC 段的 DAF 文件数；`"FK"`/`"LSK"`/`"TEXT"` =
 /// 对应文本池计数（TEXT = FK + 文本 PCK + LSK）。其他 kind → `Err`
 /// （`NATIVE_KTOTAL_UNSUPPORTED_KIND`）。生产唯一调用点
 /// `nbody_stm.rs::spk_kernels_loaded` 用 `"SPK"`，语义保持。
@@ -377,7 +377,7 @@ pub fn spkezr(
 /// 等价于 Python spiceypy.et2utc(et, "ISOC", prec)。供批量 ET→UTC 转换
 /// （星历表组装）下沉 Rust 用。自 ADR 0056 起走纯 Rust 后端
 /// [`crate::native_time::et2utc_isoc`]（deltet/tunitim/ttrans 语义移植）；
-/// 只支持 ISOC（仓库两个调用点均为 ISOC），`prec` ∈ 0..=9。
+/// 只支持 ISOC（仓库两个调用点均为 ISOC），`prec` in 0..=9。
 pub fn et2utc(et: f64, prec: i32) -> Result<String, SpiceFfiError> {
     // 入口预检同 spkezr：LSK 池空（leapsecond 缺失）时直接报项目语境错误。
     if crate::native_time::is_empty() {

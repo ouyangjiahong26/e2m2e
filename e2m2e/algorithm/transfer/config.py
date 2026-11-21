@@ -31,8 +31,8 @@ class TransferConfig:
 
     Search-stage fields (default ``None``):
 
-        search_alpha_min / search_alpha_max: α 网格上下界
-        search_n_alpha: α 方向网格点数
+        search_alpha_min / search_alpha_max: alpha 网格上下界
+        search_n_alpha: alpha 方向网格点数
         search_n_departure: 出发点采样数量
         search_max_transfer_time: 最大转移时间（CR3BP 无量纲时间）
         search_intersection_threshold: 相交判定距离阈值（无量纲距离）
@@ -43,7 +43,7 @@ class TransferConfig:
 
     NLP-stage fields (with engineering defaults):
 
-        nlp_alpha_min / nlp_alpha_max: 优化阶段 α 范围
+        nlp_alpha_min / nlp_alpha_max: 优化阶段 alpha 范围
         nlp_earth_radius / nlp_moon_radius: 优化阶段碰撞检测半径（无量纲距离）
         nlp_use_relaxed_velocity: 是否使用松弛速度约束
         nlp_velocity_angle_tol: 松弛速度约束角度容差（弧度）
@@ -81,7 +81,7 @@ class TransferConfig:
 
     @property
     def nlp_alpha_range(self) -> tuple[float, float]:
-        """由 nlp_alpha_min / nlp_alpha_max 导出的优化阶段 α 范围。"""
+        """由 nlp_alpha_min / nlp_alpha_max 导出的优化阶段 alpha 范围。"""
         return (self.nlp_alpha_min, self.nlp_alpha_max)
 
 

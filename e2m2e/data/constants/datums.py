@@ -1,12 +1,12 @@
 """基准集定义。
 
-以“基准（datum）”为一等概念，每套基准内部 GM、μ、特征长度、特征时间
+以“基准（datum）”为一等概念，每套基准内部 GM、mu、特征长度、特征时间
 来自同一来源，保持自洽。数值由包内 ``constants.toml`` 加载。
 
 基准按字段形状分成三类，类型上精确区分“必有值”与“可选值”：
 
-- ``_FullEarthMoonDatumSpec``：DE421，μ、GM 表、特征长度/时间齐备；
-- ``_EarthMoonDatumSpec``：DE440/DE430，μ 与 GM 表必有值，特征尺度未提供
+- ``_FullEarthMoonDatumSpec``：DE421，mu、GM 表、特征长度/时间齐备；
+- ``_EarthMoonDatumSpec``：DE440/DE430，mu 与 GM 表必有值，特征尺度未提供
   （避免编造），为合法 ``None``；
 - ``_ShapeDatumSpec``：WGS-84，只定义地球形状/地球 GM。
 
@@ -64,7 +64,7 @@ def _datum_source(datum: str, key: str) -> ConstantSource | None:
 class _DatumSpec:
     """基准集公共字段：来源标识与逐字段出处元数据。
 
-    所有 GM 量单位均为 km³/s²；特征长度单位为 km；特征时间单位为 s。
+    所有 GM 量单位均为 km^3/s^2；特征长度单位为 km；特征时间单位为 s。
     """
 
     source: ConstantSource
@@ -73,20 +73,20 @@ class _DatumSpec:
 
 @dataclass(frozen=True)
 class _EarthMoonDatumSpec(_DatumSpec):
-    """地月 CR3BP 基准（DE440/DE430）：μ 与 GM 表必有值，特征尺度未提供。
+    """地月 CR3BP 基准（DE440/DE430）：mu 与 GM 表必有值，特征尺度未提供。
 
     特征长度/特征时间由 GM 与星历历元推导，当前阶段未提供，为合法 None。
     """
 
     # 地月系统质量比（无量纲）。
     mu: float
-    # 地球引力参数（km³/s²）。
+    # 地球引力参数（km^3/s^2）。
     earth_gm: float
-    # 月球引力参数（km³/s²）。
+    # 月球引力参数（km^3/s^2）。
     moon_gm: float
-    # 太阳引力参数（km³/s²）。
+    # 太阳引力参数（km^3/s^2）。
     sun_gm: float
-    # 地月系质心（EMB）引力参数（km³/s²）。
+    # 地月系质心（EMB）引力参数（km^3/s^2）。
     emb_gm: float
     # 地月特征长度 l*（km）。
     char_length_km: float | None = None
@@ -110,7 +110,7 @@ class _FullEarthMoonDatumSpec(_EarthMoonDatumSpec):
 class _ShapeDatumSpec(_DatumSpec):
     """地球形状基准（WGS-84）：地球 GM、赤道半径、扁率必有值。"""
 
-    # 地球引力参数（km³/s²）。
+    # 地球引力参数（km^3/s^2）。
     earth_gm: float
     # 地球赤道半径（km）。
     earth_radius_km: float
@@ -122,11 +122,11 @@ class _ShapeDatumSpec(_DatumSpec):
     char_length_km: float | None = None
     # 地月特征时间 t*（s）。
     char_time_s: float | None = None
-    # 月球引力参数（km³/s²）。
+    # 月球引力参数（km^3/s^2）。
     moon_gm: float | None = None
-    # 太阳引力参数（km³/s²）。
+    # 太阳引力参数（km^3/s^2）。
     sun_gm: float | None = None
-    # 地月系质心（EMB）引力参数（km³/s²）。
+    # 地月系质心（EMB）引力参数（km^3/s^2）。
     emb_gm: float | None = None
 
 

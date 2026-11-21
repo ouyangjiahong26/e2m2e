@@ -64,7 +64,7 @@ class TransferCandidate:
     """top-N 可行解契约的单个候选（#583，ADR 0040 增补）。
 
     Attributes:
-        delta_v_km_s: 该候选的总 Δv (km/s)。选中解与顶层
+        delta_v_km_s: 该候选的总 Delta v (km/s)。选中解与顶层
             ``TransferDesignResult.delta_v`` 同口径；未精化候选为搜索
             网格估计（精化前口径）。
         tli_epoch: 出发历元（UTC 字符串或 JD_TDB 浮点，原样透传）；
@@ -78,7 +78,7 @@ class TransferCandidate:
         state_frame: 快照的数据系标签（ADR 0040 ``state_frame`` 词汇）。
         selected: 是否为选中解（与默认路径最优解一致的那一个）；
             恰有一个候选为 True。
-        refined: Δv 口径标记——True 为打靶精化后数值（与顶层同口径），
+        refined: Delta v 口径标记——True 为打靶精化后数值（与顶层同口径），
             False 为搜索网格估计（精化前）。lunar_gravity_assist 与
             weak_stability_boundary 的未精化候选恒为 False；hohmann 与
             low_thrust 无搜索-精化两级，单候选恒为 True。
@@ -101,7 +101,7 @@ class TransferDesignResult:
     Attributes:
         transfer_type: 转移类型（"hohmann"/"lunar_gravity_assist"/
             "weak_stability_boundary"/"low_thrust"/"patched_conic"）。
-        delta_v: 总 Δv（km/s）。
+        delta_v: 总 Delta v（km/s）。
         trajectory: 转移轨迹 (n, 6)，地月会合旋转系、质心原点、物理单位
             km / km/s（ADR 0040；hohmann 为两体几何的相位对齐显示约定，
             low_thrust 暂为力模型状态系的已知不一致）。
@@ -112,7 +112,7 @@ class TransferDesignResult:
             trajectory / trajectory_times 逐行对齐，共享时刻数组（时刻
             不双份）。hohmann 为两体弧构造系原样；lunar_gravity_assist 与
             weak_stability_boundary 为会合系几何旋回
-            惯性（速度含 ω×r 牵连项；θ₀=0 约定 TLI 时刻地月连线与惯性
+            惯性（速度含 omega×r 牵连项；theta_0=0 约定 TLI 时刻地月连线与惯性
             x 轴重合——理想化方位，无星历语义）；low_thrust 与搜索零
             结果为 None。
         state_frame: trajectory 的数据系标签（ADR 0040 增补）。缺省按
@@ -175,13 +175,13 @@ class HmnTransferDetails:
         tof_sec: 飞行时间 (秒)。
         r1_km: 出发轨道半径 (km)。
         r2_km: 目标轨道半径 (km)。
-        dv1_km_s: 出发 Δv (km/s)。Deprecated: 改用
+        dv1_km_s: 出发 Delta v (km/s)。Deprecated: 改用
             ``TransferDesignResult.maneuver_events`` 的 departure 事件（#575）；
             本字段保留一个版本不变。
-        dv2_km_s: 到达 Δv (km/s)。Deprecated: 改用 maneuver_events 的
+        dv2_km_s: 到达 Delta v (km/s)。Deprecated: 改用 maneuver_events 的
             arrival 事件（#575）；本字段保留一个版本不变。
         departure_state: ECI 出发状态 (6,)。
-        delta_v_theory: 理论 Δv (dv1, dv2)。
+        delta_v_theory: 理论 Delta v (dv1, dv2)。
     """
 
     tli_epoch: float | str
@@ -260,7 +260,7 @@ class LowThrustTransferDetails:
         initial_mass: 初始质量 (kg)。
         final_mass: 末态质量 (kg)。
         fuel_consumed: 燃料消耗 (kg)。
-        equivalent_delta_v: 等效 Δv (km/s)，Tsiolkovsky 方程反算。
+        equivalent_delta_v: 等效 Delta v (km/s)，Tsiolkovsky 方程反算。
         n_segments: 求解器段数。
         solver_method: 求解方法 ("shooting" / "collocation")。
         status: 求解最终状态。
@@ -312,10 +312,10 @@ class PcnTransferDetails:
         parking_alt_km: 地球停泊轨道高度 (km)。
         dv_tli_km_s: TLI 出发脉冲 (km/s)。
         dv_loi_km_s: 近月点圆化脉冲 (km/s)。
-        perilune_alt_km: 近月点高度 (km；近月点半径 − 月平均半径)。交会解为月面以上
+        perilune_alt_km: 近月点高度 (km；近月点半径 - 月平均半径)。交会解为月面以上
             正值；撞月等非交会解为诊断值（可为负）。
-        v_inf_moon_km_s: 月心到达剩余速度 v∞ (km/s)。
-        c3_departure_km2_s2: 出发 C3 能量 (km²/s²)。
+        v_inf_moon_km_s: 月心到达剩余速度 vinf (km/s)。
+        c3_departure_km2_s2: 出发 C3 能量 (km^2/s^2)。
         rha_deg: 出发渐近线赤经 (deg)。
         dha_deg: 出发渐近线赤纬 (deg)。
         bdot_r_km: 达成 B·R (km)。

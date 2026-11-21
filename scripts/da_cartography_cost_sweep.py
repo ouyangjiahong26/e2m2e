@@ -1,7 +1,7 @@
 """DA 制图成本换精度的边界定位扫描（issue #858，ADR 0059 谱系）。
 
 与 da_cartography_calibration 的固定叶预算对照不同，本脚本按目标精度找
-两侧最低成本：目标精度是边界定位误差（归一化 (a/a☾, e) 平面中位）的三档，
+两侧最低成本：目标精度是边界定位误差（归一化 (a/a_moon, e) 平面中位）的三档，
 DA 侧沿 ADS 容差与叶预算阶梯收紧，均匀侧沿分辨率阶梯加密，各取首个达标
 档，报告成本比（DA 点当量比均匀点当量）。
 
@@ -130,7 +130,7 @@ MAP_CONFIG = (
 
 
 def _band() -> tuple[float, float]:
-    """制图域的 a/a☾ 带宽（随常数集自洽派生，不写死表值）。"""
+    """制图域的 a/a_moon 带宽（随常数集自洽派生，不写死表值）。"""
     from e2m2e.algorithm.spatiography.regions import table4_bands
 
     bands = table4_bands(C)

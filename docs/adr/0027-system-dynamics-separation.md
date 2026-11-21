@@ -12,7 +12,7 @@ audit)
 
 While auditing the test suite, ADR 0026 raised a question: two kinds of things
 mix inside `e2m2e/algorithm/dynamics/` — the System side
-(`CR3BP_System`/`EphemerisSystem`, physical system definitions: μ, bodies,
+(`CR3BP_System`/`EphemerisSystem`, physical system definitions: mu, bodies,
 characteristic scales) looks close to the data layer, while the Dynamics side
 (`CR3BP_Dynamics`/`EphemerisDynamics`, constructing and integrating equations
 of motion) is quintessential algorithm layer. #430 filed it: should System move
@@ -53,7 +53,7 @@ main chain (CR3BP design → ephemeris multiple shooting → nominal ephemeris) 
 this path in code form.
 
 Each ladder rung is a System+Dynamics pair: System is the model's context
-(CR3BP's μ/characteristic scales/libration points, BCR4BP's solar parameters,
+(CR3BP's mu/characteristic scales/libration points, BCR4BP's solar parameters,
 ephemeris's body list/SPICE/frames); Dynamics is equations and integration
 under that model. The System/Dynamics split isn't directory tidiness — it
 mirrors domain structure in code.
@@ -108,7 +108,7 @@ for hosting computational objects. Also `compute_stability_index` shares
 `pseudo_potential_hessian` with Dynamics' `compute_jacobian_A` — moving System
 drags potential along, creating new ownership questions. Same root as ADR 0026
 decision 1's coordinate ruling: "system definitions feel like data" is
-functional-class intuition, and functional class ≠ code layer.
+functional-class intuition, and functional class != code layer.
 
 **Merging the two**: each structural fact inverts into cost: context-only
 consumers forced onto propagation machinery; multi-consumer shared objects

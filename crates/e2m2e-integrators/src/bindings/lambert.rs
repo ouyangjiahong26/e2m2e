@@ -8,9 +8,9 @@ use pyo3::types::{PyDict, PyList};
 /// # 参数
 /// - `r0`/`rf` ：出发/到达位置 [x, y, z]（km）
 /// - `tof` ：飞行时间（s）
-/// - `mu` ：中心天体 GM（km³/s²）
-/// - `long_way` ：True 取长程解（转移角 > π）
-/// - `revs` ：完整圈数（≥ 1 时返回右分支低能解）
+/// - `mu` ：中心天体 GM（km^3/s^2）
+/// - `long_way` ：True 取长程解（转移角 > pi）
+/// - `revs` ：完整圈数（>= 1 时返回右分支低能解）
 ///
 /// # 返回
 /// Python dict：`{"v0": [3], "vf": [3], "n_iter": int}` ；无解/不收敛抛 ValueError。
@@ -60,7 +60,7 @@ pub fn lambert_izzo_py(
 /// # 参数
 /// - `state0`：初始状态 [x, y, z, vx, vy, vz]（km, km/s）
 /// - `t_eval`：采样时刻（s）；各元素为相对 state0 历元的流逝秒，可为负
-/// - `mu`：中心天体 GM（km³/s²）
+/// - `mu`：中心天体 GM（km^3/s^2）
 /// - `with_stm`：True 时返回逐点 6×6 行主序解析 STM
 ///
 /// # 返回

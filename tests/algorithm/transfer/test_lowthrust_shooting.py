@@ -82,7 +82,7 @@ def test_lowthrust_shooting_segment_continuity(earth_ephemeris_system):
     init = np.array([r0, 0.0, 0.0, 0.0, v0, 0.0])
     shooter = _make_shooter(system, init, init, 5400.0)  # 约 1.5 圈
 
-    # 零推力接龙（throttle=0, θ₁=0, θ₂=0）
+    # 零推力接龙（throttle=0, theta_1=0, theta_2=0）
     y = np.tile(np.array([0.0, 0.0, 0.0]), 4)
     _, states = shooter._propagate_chain(y)
 
@@ -95,7 +95,7 @@ def test_lowthrust_shooting_segment_continuity(earth_ephemeris_system):
 
 @pytest.mark.spice
 def test_lowthrust_shooting_decision_variable_size(earth_ephemeris_system):
-    """决策变量数 = 3N（throttle+θ₁+θ₂），等式约束数 = 6。"""
+    """决策变量数 = 3N（throttle+theta_1+theta_2），等式约束数 = 6。"""
     system = earth_ephemeris_system
     mu = system.gravitational_parameter("EARTH")
     r0 = 6378.137 + 300.0
@@ -126,7 +126,7 @@ def test_lowthrust_shooting_zero_thrust_constraint_violation(earth_ephemeris_sys
     y_zero = np.tile(np.array([0.0, 0.0, 0.0]), 4)
     residual = shooter._terminal_constraint(y_zero)
     # 约束已归一化（速度残差 / v_ref）。逆行目标与顺行末态速度差 ~2*v0，
-    # 归一化后 ≈ 2.0
+    # 归一化后 approx 2.0
     vel_residual = np.linalg.norm(residual[3:6])
     assert vel_residual > 1.0, (
         f"零推力末态速度应与逆行目标显著不符, 归一化速度残差={vel_residual:.3f}"
@@ -137,7 +137,7 @@ def test_lowthrust_shooting_zero_thrust_constraint_violation(earth_ephemeris_sys
 def test_lowthrust_shooting_known_control_reproduction(earth_ephemeris_system):
     """求解器机制验证：给定一组控制传播得到末态，再以该末态为目标求解。
 
-    初猜即用那组已知控制，SLSQP 应几乎立即收敛（约束残差 ≈ 0）。这验证
+    初猜即用那组已知控制，SLSQP 应几乎立即收敛（约束残差 approx 0）。这验证
     接龙传播、末端约束、目标函数、雅可比组装全部正确。文献低推力算例
     （SMART-1 200 天、Conway LEO→GEO 199 天）都需数百天，不适合做单元测试；
     本测试用短弧验证机制，min-fuel 行为另测。
@@ -165,7 +165,7 @@ def test_lowthrust_shooting_known_control_reproduction(earth_ephemeris_system):
         t0=et0,
         tf=et0 + duration,
     )
-    # throttle=0.7 沿 y 方向（θ₁=π/2, θ₂=0）
+    # throttle=0.7 沿 y 方向（theta_1=pi/2, theta_2=0）
     known_y = np.tile(np.array([0.7, np.pi / 2, 0.0]), 4)
     _, known_states = known_shooter._propagate_chain(known_y)
     target_state = known_states[-1][:6].copy()
@@ -190,7 +190,7 @@ def test_lowthrust_shooting_known_control_reproduction(earth_ephemeris_system):
     # 已知控制 throttle=0.7，min-fuel 会尝试降低油门省燃料（若可行域允许）
     assert sol.status is ConvergenceState.CONVERGED or residual < 1e-2, f"应收敛: {sol.message}"
     assert sol.fuel_consumed > 0.0
-    # 燃料消耗 ≤ 已知满推力上限
+    # 燃料消耗 <= 已知满推力上限
     g0 = 9.81
     dm_max = 0.5 * 0.7 * duration / (3000.0 * g0)
     assert sol.fuel_consumed <= dm_max * 1.01 + 1e-9
@@ -201,7 +201,7 @@ def test_lowthrust_shooting_min_fuel_throttle_reduction(earth_ephemeris_system):
     """min-fuel 行为：求解器倾向于降低油门以省燃料（文献参数量级）。
 
     用 Zhang 2025 的推进参数量级（T=0.02N/20mN, Isp=3000s, m0=500kg，与
-    SMART-1、Caillau 0.3N/1500kg 同加速度量级 ~4e-5 m/s²）。短弧下目标设为
+    SMART-1、Caillau 0.3N/1500kg 同加速度量级 ~4e-5 m/s^2）。短弧下目标设为
     略低于满推力可达的末态，验证 min-fuel 解的油门低于满推力。
     """
     system = earth_ephemeris_system

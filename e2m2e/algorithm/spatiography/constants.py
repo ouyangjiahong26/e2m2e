@@ -45,11 +45,11 @@ class PrimerConstants:
         moon_inc_deg: 月球平均轨道倾角，deg（相对黄道）。
         sun_a_au: 太阳视地心轨道半长轴，au（Simon et al. 1994）。
         sun_ecc: 太阳视地心轨道偏心率。
-        earth_gm: GM⊕，km³/s²（JPL/NAIF SPICE）。
-        moon_gm: GM☾，km³/s²（JPL/NAIF SPICE）。
-        sun_gm: GM☉，km³/s²（JPL/NAIF SPICE）。
-        earth_ref_radius_km: 地球参考半径 R⊕，km（GGM02 归一）。
-        moon_radius_km: 月球参考半径 R☾，km（IAU2015，与论文反推值一致）。
+        earth_gm: GM_earth，km^3/s^2（JPL/NAIF SPICE）。
+        moon_gm: GM_moon，km^3/s^2（JPL/NAIF SPICE）。
+        sun_gm: GM_sun，km^3/s^2（JPL/NAIF SPICE）。
+        earth_ref_radius_km: 地球参考半径 R_earth，km（GGM02 归一）。
+        moon_radius_km: 月球参考半径 R_moon，km（IAU2015，与论文反推值一致）。
         earth_sidereal_day_s: 地球恒星日，s（IERS；供 GEO 派生线）。
         au_km: 天文单位，km（IAU2012；太阳视轨道换算用）。
     """
@@ -71,7 +71,7 @@ class PrimerConstants:
 
     @property
     def moon_mass_parameter(self) -> float:
-        """地月 CR3BP 质量参数 mu_bar = GM☾ / (GM⊕ + GM☾)。"""
+        """地月 CR3BP 质量参数 mu_bar = GM_moon / (GM_earth + GM_moon)。"""
         return self.moon_gm / (self.earth_gm + self.moon_gm)
 
     @property
@@ -81,16 +81,16 @@ class PrimerConstants:
 
     @property
     def moon_mean_motion_rad_s(self) -> float:
-        """月球（地心 Kepler，绕 μ⊕）平均运动 n☾ = sqrt(GM⊕ / a☾³)，rad/s。
+        """月球（地心 Kepler，绕 mu_earth）平均运动 n_moon = sqrt(GM_earth / a_moon^3)，rad/s。
 
-        注意：这是 Table 1 周期列 T = 2π/n 的口径（绕地球二体）；与 CR3BP
-        会合系旋转角速度（绕 GM⊕+GM☾）相差约 0.4%，两者不可混用。
+        注意：这是 Table 1 周期列 T = 2 pi/n 的口径（绕地球二体）；与 CR3BP
+        会合系旋转角速度（绕 GM_earth+GM_moon）相差约 0.4%，两者不可混用。
         """
         return (self.earth_gm / self.moon_a_km**3) ** 0.5
 
     @property
     def moon_period_days(self) -> float:
-        """月球轨道恒星周期 T☾ = 2π/n☾，天。
+        """月球轨道恒星周期 T_moon = 2 pi/n_moon，天。
 
         由常数解析派生（约 27.34460 天）。**禁止硬编码 27.346**——Table 1
         周期列的逐位复现依赖本派生值（论文校验结论，见 ADR 0041）。
@@ -101,7 +101,7 @@ class PrimerConstants:
 
     @property
     def cr3bp_mean_motion_rad_s(self) -> float:
-        """地月 CR3BP 会合系角速度 n = sqrt((GM⊕+GM☾)/a☾³)，rad/s。"""
+        """地月 CR3BP 会合系角速度 n = sqrt((GM_earth+GM_moon)/a_moon^3)，rad/s。"""
         return ((self.earth_gm + self.moon_gm) / self.moon_a_km**3) ** 0.5
 
 

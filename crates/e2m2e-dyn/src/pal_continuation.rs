@@ -86,7 +86,7 @@ pub fn f_df_symmetric_xz_plane(
 
     let f = [final_state[3], final_state[5], final_state[1]];
 
-    // stm 为 6×6 行优先展平：stm[i*6+j] = ∂state[i]/∂state0[j]。
+    // stm 为 6×6 行优先展平：stm[i*6+j] = partial state[i]/partial state0[j]。
     let mut df = [[0.0_f64; 4]; 3];
     // 输出行顺序 [vx=3, vz=5, ry=1]，输入列顺序 [rx=0, rz=2, vy=4]。
     let rows = [3_usize, 5, 1];
@@ -212,7 +212,7 @@ fn solve4(a: [[f64; 4]; 4], b: [f64; 4]) -> Option<[f64; 4]> {
 ///
 /// 从预测点 `x_start` 出发，迭代解 `G = [F; (Xnew - x_ref)·tangent_ref - ds] = 0`。
 /// 每迭代：在当前 `x_new` 处算 F/dF 与切向量（与 `tangent_ref` 同向化），
-/// **先判收敛**（`‖F‖ < tol` 即停，与 numpy 参照次序一致），再解 4×4
+/// **先判收敛**（`||F|| < tol` 即停，与 numpy 参照次序一致），再解 4×4
 /// 牛顿步、按 [`NEWTON_STEP_CLIP`] 裁剪后更新。
 #[allow(clippy::too_many_arguments)]
 pub fn pal_newton_step(

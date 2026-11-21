@@ -55,7 +55,7 @@ def test_design_lyapunov_hits_amplitude_and_closes_planar_orbit() -> None:
 
 @pytest.mark.parametrize("target_km", [5000.0, 12000.0, 30000.0, 95000.0])
 def test_design_lyapunov_l3_hits_amplitude_across_envelope(target_km: float) -> None:
-    """L3 的固定 x₀ 延拓覆盖标定包络内的多个振幅点。"""
+    """L3 的固定 x_0 延拓覆盖标定包络内的多个振幅点。"""
     orbit = design_lyapunov(3, target_km)
 
     assert orbit.period is not None

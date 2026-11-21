@@ -61,7 +61,7 @@ _SECONDS_PER_DAY = 86400.0
 
 
 def _solve_kepler_da(mean_anom_rad: float, ecc: Any) -> Any:
-    """在 DA 算术下解 Kepler 方程 ``E − e·sin E = M``（牛顿迭代）。
+    """在 DA 算术下解 Kepler 方程 ``E - e·sin E = M``（牛顿迭代）。
 
     收敛判据只看常数部分的残差。e < 1 时迭代在多项式系数上同样收缩，
     60 次上限覆盖本仓库制图域的偏心率范围。
@@ -138,7 +138,7 @@ class DaMapLeaf:
 
     Attributes:
         cell: 基础格的 (a 索引, e 索引)。
-        a_center / e_center: 叶中心（a/a☾ 与偏心率）。
+        a_center / e_center: 叶中心（a/a_moon 与偏心率）。
         a_half_width / e_half_width: 叶半宽。
         depth: 两轴各自的二分次数。
         ybar: 叶中心的 MEGNO 均值。初值近点入地时为 NaN，与点网格口径一致。
@@ -147,7 +147,7 @@ class DaMapLeaf:
         t_escape_years: 首次逃逸时刻，年；未逃逸为 NaN。
         mixed_fate: 至少一个判据在某个求值时刻于叶内跨零。
         criteria: 再入、撞月、逃逸三个判据在全部求值时刻上的聚合状态
-            （met 表示整盒满足 g ≤ 0，unmet 表示整盒 g > 0）。
+            （met 表示整盒满足 g <= 0，unmet 表示整盒 g > 0）。
         met: ADS 报告的目标分量全部满足容差。
         unmet_targets: 未满足容差的目标分量下标。布局为前 ``n_times`` 个是
             各求值时刻的 MEGNO 均值，其后每时刻依次是再入、撞月、逃逸判据，
@@ -239,7 +239,7 @@ class DaMapResult:
         return self._leaf_index.get(cell, ())
 
     def leaf_at(self, a_ratio: float, e_ratio: float) -> DaMapLeaf:
-        """包含给定 (a/a☾, e) 的叶子。"""
+        """包含给定 (a/a_moon, e) 的叶子。"""
         if (
             a_ratio < self.a_over_a_moon[0]
             or a_ratio > self.a_over_a_moon[-1]

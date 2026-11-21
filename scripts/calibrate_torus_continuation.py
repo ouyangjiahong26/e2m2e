@@ -7,10 +7,10 @@
     .venv/bin/python scripts/calibrate_torus_continuation.py [--n-points {33,65,129}]
 
 族、方向与种子的依据（实测修正计划前提，详见 ADR 0063 修订 5 至 7）：
-3:8 共振（rho = 3π/4，第二周期约 40 天）在平面 DRO 面内族的旋转数区
+3:8 共振（rho = 3 pi/4，第二周期约 40 天）在平面 DRO 面内族的旋转数区
 间上，法向族辐角 1.416 rad 距共振 0.94 rad 且扭转极缓，任何网格都到
 不了共振，故走行取面内生长种子（growth_direction="in_plane"），目
-标设为共振下方 0.05 rad（3π/4 − 0.05），穿越在先、到达在后。标准种
+标设为共振下方 0.05 rad（3 pi/4 - 0.05），穿越在先、到达在后。标准种
 子（x0=0.79188556619742，面内辐角 2.417 rad）的面内族要到振幅约
 0.113 才到达共振，该处 3:8 KAM 间隙宽于任何直线跃步（65 点实测：
 走行止于共振上方 3.7e-4，跃步 5e-3 至 0.15 均停在 1.7e-7 至 2.4e-5
@@ -19,8 +19,8 @@
 该处间隙与曲线振幅同阶收窄，可被伪弧长延拓（必要时共振跃步）穿
 越。网格阶梯实测：默认 33 点在共振邻接种子上以成员 22 与 23 穿越共
 振（rho 2.356274 与 2.356088）、残差门与长弧门全过，但走行止步于
-rho 2.312167（A≈0.077 的带宽地板，步长缩至最小仍不收敛），到不了
-目标 3π/4 − 0.05，退出码 1。65 点覆盖全程并到达目标，退出码 0。
+rho 2.312167（A approx 0.077 的带宽地板，步长缩至最小仍不收敛），到不了
+目标 3 pi/4 - 0.05，退出码 1。65 点覆盖全程并到达目标，退出码 0。
 
 内容：标准种子 DRO 先按默认法向生长构造 1e-4、17 点小环面验证面内
 规范收敛，再对共振邻接种子按所选网格以面内生长构造 1e-4 收敛种子
@@ -28,7 +28,7 @@ rho 2.312167（A≈0.077 的带宽地板，步长缩至最小仍不收敛），�
 成员段长（q 空间距离，其切向分量即伪弧长步长）。
 
 退出码 0 要求：小振幅构造收敛、PAL 到达目标、存在相邻收敛成员严格
-夹住 3π/4、全部已接受成员不变性残差不超过 1e-8 且共轭残差不超过
+夹住 3 pi/4、全部已接受成员不变性残差不超过 1e-8 且共轭残差不超过
 1e-4（面内族贴近 3:8 共振时共轭残差由共振除数主导，门槛按实测放
 宽并如实报告最大值）、共振后首个成员 40 周期长弧距离不超过 1e-6。
 否则退出码 1 并保留部分族输出。
@@ -52,7 +52,7 @@ from e2m2e.algorithm.torus import (
     torus_long_time_distance,
 )
 
-#: DRO 的 3:8 共振旋转数 p/q·2π = 3/8·2π。
+#: DRO 的 3:8 共振旋转数 p/q·2 pi = 3/8·2 pi。
 RESONANCE = 3.0 * math.pi / 4.0
 
 #: 延拓目标：越过共振 0.05 rad（面内族沿振幅增长方向 rho 下降，目标在
@@ -75,7 +75,7 @@ _LONG_ARC_LIMIT = 1e-6
 
 
 def _member_q(member) -> np.ndarray:
-    """成员到求解未知量空间的映射（rho 取连续报告值，本走行不跨 2π）。"""
+    """成员到求解未知量空间的映射（rho 取连续报告值，本走行不跨 2 pi）。"""
     return np.concatenate([member.curve_states.ravel(), [member.rotation_number]])
 
 
@@ -103,7 +103,7 @@ def _attempt(n_points: int) -> bool:
         f"[n={n_points}] 面内生长种子(1e-4, {n_points}点): {seed.status.value} "
         f"inv={seed.invariance_residual:.2e} conj={seed.conjugacy_residual:.2e} "
         f"amp={seed.amplitude:.4e} rho={seed.rotation_number:.6f} "
-        f"(距 3π/4 {seed.rotation_number - RESONANCE:+.6f} rad)"
+        f"(距 3 pi/4 {seed.rotation_number - RESONANCE:+.6f} rad)"
     )
     if seed.status.value != "converged":
         print(f"  {seed.message}")
@@ -162,12 +162,12 @@ def _attempt(n_points: int) -> bool:
         f"{'通过' if residuals_ok else '未通过'}（最差 inv={worst_inv:.2e} conj={worst_conj:.2e}）"
     )
     if crossing is None:
-        print(f"[n={n_points}] 未找到严格夹住 3π/4 的相邻成员对")
+        print(f"[n={n_points}] 未找到严格夹住 3 pi/4 的相邻成员对")
         return False
     low, high = crossing
     print(
         f"[n={n_points}] 3:8 前后成员 [{low}] rho={result.members[low].rotation_number:.6f}、"
-        f"[{high}] rho={result.members[high].rotation_number:.6f}（3π/4={RESONANCE:.6f}）"
+        f"[{high}] rho={result.members[high].rotation_number:.6f}（3 pi/4={RESONANCE:.6f}）"
     )
     after = result.members[high]
     distance = torus_long_time_distance(

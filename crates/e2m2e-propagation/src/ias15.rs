@@ -3,13 +3,13 @@
 //! 算法描述见 Rein & Spiegel (2015, MNRAS 446, 1424) 与 Everhart (1985)。
 //! 本实现按论文公开的算法自行编写（REBOUND/ASSIST 为 GPL，不引用其代码）：
 //!
-//! - 状态分两段：位置/速度按二阶系统处理（x 由加速度经 `(s−u)` 权重的
+//! - 状态分两段：位置/速度按二阶系统处理（x 由加速度经 `(s-u)` 权重的
 //!   二重积分更新），额外一阶分量（STM 列、参数敏感列）走单积分。
 //! - 加速度在 8 个左 Radau 节点上用 Newton 基插值多项式表示
-//!   `a(s) = Σ G_j·P_j(s)`，`P_j(s) = ∏_{i<j}(s−s_i)`。逐步外加上一步的
+//!   `a(s) = Sigma G_j·P_j(s)`，`P_j(s) = prod_{i<j}(s-s_i)`。逐步外加上一步的
 //!   多项式作为预测，逐节点 Gauss-Seidel 校正（节点 k 的残差只改 `G_k`，
 //!   因为 `P_j(s_k)=0` 对 `j>k` 成立），迭代至收敛即 15 阶方法。
-//! - 无嵌入对：误差用最高阶项 `G_7` 估计（`G_7 ∝ h⁷`，步长指数 1/7）。
+//! - 无嵌入对：误差用最高阶项 `G_7` 估计（`G_7 propto h^7`，步长指数 1/7）。
 //! - 全局状态累加用 Neumaier-Kahan 补偿求和，长弧段误差增长趋近
 //!   Brouwer 律 `n^(1/2)`（Rein & Spiegel 2015 §2）。
 //!
@@ -19,7 +19,7 @@
 
 use std::sync::OnceLock;
 
-/// 左 Radau 节点（含端点 0）：勒让德多项式 `P₇+P₈` 在 `[-1,1]` 上的根
+/// 左 Radau 节点（含端点 0）：勒让德多项式 `P_7+P_8` 在 `[-1,1]` 上的根
 /// 映射到 `[0,1]`。与 Everhart (1985) RADAU-15 的 spacing 一致
 /// （已用 numpy.polynomial.legroots 数值核对到机器精度）。
 #[allow(clippy::excessive_precision)]
@@ -49,21 +49,21 @@ struct Coeff {
     peval: [[f64; 8]; 8],
     /// `pval[k] = P_k(S[k])`：校正器分母；index 0 不使用。
     pval: [f64; 8],
-    /// `ip[k][j] = ∫₀^{s_k} P_j(u) du`；行 1..=7 对应节点 `S[k]`，行 8 对应 `s=1`。
+    /// `ip[k][j] = int_0^{s_k} P_j(u) du`；行 1..=7 对应节点 `S[k]`，行 8 对应 `s=1`。
     ip: [[f64; 8]; 9],
-    /// `iip[k][j] = ∫₀^{s_k} (s_k−u)·P_j(u) du`（二重积分核），行序同 `ip`。
+    /// `iip[k][j] = int_0^{s_k} (s_k-u)·P_j(u) du`（二重积分核），行序同 `ip`。
     iip: [[f64; 8]; 9],
 }
 
-/// Newton 基多项式 `P_j(s) = ∏_{i<j}(s − S[i])`（连乘形式，避免单项展开相消）。
+/// Newton 基多项式 `P_j(s) = prod_{i<j}(s - S[i])`（连乘形式，避免单项展开相消）。
 fn eval_p(j: usize, s: f64) -> f64 {
     S[..j].iter().fold(1.0, |acc, &si| acc * (s - si))
 }
 
-/// 16 点 Gauss-Legendre 节点与权重（`[-1,1]`，Newton 迭代求 P₁₆ 的根）。
+/// 16 点 Gauss-Legendre 节点与权重（`[-1,1]`，Newton 迭代求 P_16 的根）。
 ///
-/// 对次数 ≤ 31 的多项式积分精确到舍入；本模块被积函数最高 8 次
-/// （`(s−u)·P₇(u)`），故 `ip`/`iip` 常数精确到机器精度。
+/// 对次数 <= 31 的多项式积分精确到舍入；本模块被积函数最高 8 次
+/// （`(s-u)·P_7(u)`），故 `ip`/`iip` 常数精确到机器精度。
 fn gauss_legendre_16() -> ([f64; 16], [f64; 16]) {
     const N: usize = 16;
     let mut x = [0.0_f64; N];
@@ -174,7 +174,7 @@ fn accum(y: &mut f64, comp: &mut f64, d: f64) {
     *y = sum;
 }
 
-/// 步长控制：`G_7 ∝ h⁷`，故误差按 `(tol/eps)^(1/7)` 回调。
+/// 步长控制：`G_7 propto h^7`，故误差按 `(tol/eps)^(1/7)` 回调。
 fn next_h(h: f64, eps: f64, tol: f64) -> f64 {
     if eps == 0.0 {
         return h * 10.0;
@@ -319,13 +319,13 @@ where
         }
         if h.abs() < MIN_STEP_REL * span && (t_next - t) * dir > 1e-9 {
             // 剩余区间大于输出记录 slack（1e-9 s）才算坍缩；落点截断的
-            // 浮点残余（≤1 ulp）走一步即达，不算失败。
+            // 浮点残余（<= 1 ulp）走一步即达，不算失败。
             return Err(E::from(format!(
                 "ias15: step size collapsed below minimum after {n_steps} steps"
             )));
         }
 
-        // 节点 0 采样并重锚定 G_0（P_j(0)=0 对 j≥1 成立，故多项式过 (0, G_0)）
+        // 节点 0 采样并重锚定 G_0（P_j(0)=0 对 j >= 1 成立，故多项式过 (0, G_0)）
         let dy0 = f(t, &y)?;
         if dy0.len() != n {
             return Err(E::from(format!(
@@ -396,11 +396,11 @@ where
             }
         }
 
-        // 误差估计：最高阶项 G_7 对*状态更新*的贡献。P₇ 在 [0,1] 上有 7 个
+        // 误差估计：最高阶项 G_7 对*状态更新*的贡献。P_7 在 [0,1] 上有 7 个
         // 零点，其积分权重 ip[8][7]/iip[8][7] 因相消远小于节点值 pval[7]，
         // 用积分权重标定的误差不会被节点值的噪声地板淹没（本仓 Newton 基
         // 实现与 IAS15 论文的 b 系数基只差基变换，误差语义一致）。
-        // 分母取各阶项对更新贡献的最大值（量级参照，h 无关），故 eps ∝ h⁷。
+        // 分母取各阶项对更新贡献的最大值（量级参照，h 无关），故 eps propto h^7。
         let ip87 = coeff.ip[8][7].abs();
         let iip87 = coeff.iip[8][7].abs();
         let mut eps = 0.0_f64;
@@ -485,7 +485,7 @@ mod tests {
 
     #[test]
     fn coeff_sanity() {
-        // P_0 = 1：IP(s)=s，IIP(s)=s²/2；P_1 = s：IP(s)=s²/2，IIP(s)=s³/6
+        // P_0 = 1：IP(s)=s，IIP(s)=s^2/2；P_1 = s：IP(s)=s^2/2，IIP(s)=s^3/6
         let c = coeff();
         for (row, &sk) in S.iter().enumerate().skip(1) {
             assert!((c.ip[row][0] - sk).abs() < 1e-15, "ip row {row}");
@@ -511,7 +511,7 @@ mod tests {
 
     #[test]
     fn kepler_circular_ten_periods() {
-        // 圆轨道 μ=1, r=1, v=1，周期 2π。tol=1e-13 时 10 圈末态与解析解比较。
+        // 圆轨道 mu=1, r=1, v=1，周期 2 pi。tol=1e-13 时 10 圈末态与解析解比较。
         let f = kepler_rhs(1.0);
         let y0 = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
         let t1 = 10.0 * 2.0 * std::f64::consts::PI;
@@ -544,7 +544,7 @@ mod tests {
         let r_a = 1.0 + e;
         let v_a = ((1.0 - e) / (1.0 + e)).sqrt();
         let y0 = [r_a, 0.0, 0.0, 0.0, v_a, 0.0];
-        let period = 2.0 * std::f64::consts::PI; // a=1 → T=2π
+        let period = 2.0 * std::f64::consts::PI; // a=1 → T=2 pi
         let f = kepler_rhs(mu);
         let res =
             propagate_ias15(f, (0.0, period), &[period], &y0, 1e-12, None, None, &[]).unwrap();
@@ -562,7 +562,7 @@ mod tests {
 
     #[test]
     fn first_order_extra_component() {
-        // 额外一阶分量 q' = −q（单积分路径），q(t) = e^{−t}
+        // 额外一阶分量 q' = -q（单积分路径），q(t) = e^{-t}
         let f = |_: f64, y: &[f64]| -> Result<Vec<f64>, String> {
             let r = (y[0] * y[0] + y[1] * y[1] + y[2] * y[2]).sqrt();
             let f = -1.0 / (r * r * r);
@@ -601,7 +601,7 @@ mod tests {
     #[test]
     fn long_run_energy_growth_sublinear() {
         // 补偿求和的效果：100 圈圆轨道，能量误差应远小于朴素累加的线性增长。
-        // 宽松上界：tol=1e-13 时 100 圈 |ΔE| < 1e-10。
+        // 宽松上界：tol=1e-13 时 100 圈 |Delta E| < 1e-10。
         let f = kepler_rhs(1.0);
         let y0 = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0];
         let t1 = 100.0 * 2.0 * std::f64::consts::PI;

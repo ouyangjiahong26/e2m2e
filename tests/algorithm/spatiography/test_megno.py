@@ -1,10 +1,10 @@
 """MEGNO 混沌指标测试（Primer §7.1 式 142；Rust 内核 + python 参照）。
 
 验收口径（issue #579）：
-- 规则轨迹解析对照：开普勒圆轨 Ȳ → 2（rel 容差）；
+- 规则轨迹解析对照：开普勒圆轨 Y_bar → 2（rel 容差）；
 - 已知混沌初值（gateway 带采样）单调增长；
 - 积分器守恒律回归不回退（theory marker：Jacobi 常数）；
-- 变分方程与有限差分 δ̇/δ 对照。
+- 变分方程与有限差分 delta_dot/delta 对照。
 """
 
 from __future__ import annotations
@@ -22,9 +22,9 @@ from e2m2e.integrators import propagate_cr3bp_py
 pytestmark = pytest.mark.theory
 
 MU = PRIMER_DEFAULTS.moon_mass_parameter
-#: 主天体近旁近圆轨迹（r ≈ 0.05：准开普勒、远离次天体）。
+#: 主天体近旁近圆轨迹（r approx 0.05：准开普勒、远离次天体）。
 _REGULAR_STATE = [-(MU) + 0.05, 0.0, 0.0, 0.0, (1.0 / 0.05) ** 0.5, 0.0]
-#: L1 gateway 带混沌采样（地月 mu，L1 ≈ 0.8369）。
+#: L1 gateway 带混沌采样（地月 mu，L1 approx 0.8369）。
 _CHAOTIC_STATE = [0.8369, 0.0, 0.0, 0.0, 0.0, 0.35]
 
 
@@ -86,7 +86,7 @@ class TestMegnoChaotic:
 
 class TestVariationalConsistency:
     def test_tangent_matches_finite_difference(self):
-        """切变分 δ(t) 与双轨迹有限差分（Φ·δ₀）方向一致、长度重标后吻合。"""
+        """切变分 delta(t) 与双轨迹有限差分（Phi·delta_0）方向一致、长度重标后吻合。"""
         t_eval = np.array([0.0, 20.0])
         delta0 = np.array([1e-8, 0.0, 0.0, 0.0, 0.0, 0.0])
         result = propagate_cr3bp_megno(
@@ -151,7 +151,7 @@ class TestVariationalConsistency:
 
         y = np.zeros(14)
         y[:6] = _REGULAR_STATE
-        y[6 + 4] = 0.3  # δv_y
+        y[6 + 4] = 0.3  # delta v_y
         deriv = _cr3bp_megno_eom(MU)(1.0, y)
-        # δv̇_x 含 +2·δv_y；其余为零时 δṙ = δv 直接锁定索引关系。
+        # delta v_dot_x 含 +2·delta v_y；其余为零时 delta r_dot = delta v 直接锁定索引关系。
         assert deriv[9] == pytest.approx(2.0 * 0.3, rel=1e-12)

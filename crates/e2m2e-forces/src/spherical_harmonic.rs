@@ -11,20 +11,20 @@
 /// 球谐引力加速度（body-fixed 系）。
 ///
 /// 与 ``gravity_field.py:_compute_acceleration_in_input_frame`` 逐字对应：
-/// 1. 球坐标 (r, s=sinφ, u=cosφ, lon)
+/// 1. 球坐标 (r, s = sin phi, u = cos phi, lon)
 /// 2. 完全正规化 associated Legendre 递推（vertical m=0 / 对角 / 次对角）
 /// 3. 纬度偏导 dP
-/// 4. 三轴加速度分量 dUdr / dUdφ / dUdλ 累加
+/// 4. 三轴加速度分量 dU/dr / dU/dphi / dU/dlambda 累加
 /// 5. 球坐标 → 笛卡尔
 ///
 /// # 参数
 /// - `r`：位置 (3,)，body-fixed 系
 /// - `c_flat`：球谐系数 C，行优先扁平化的 (degree+1)*(degree+1) 数组
 /// - `s_flat`：球谐系数 S，同上
-/// - `mu`：中心天体引力参数 (km³/s²)
+/// - `mu`：中心天体引力参数 (km^3/s^2)
 /// - `radius`：参考半径 (km)
 /// - `degree`：最大阶 n
-/// - `order`：最大次 m（≤ degree）
+/// - `order`：最大次 m（<= degree）
 pub fn spherical_harmonic_accel(
     r: &[f64],
     c_flat: &[f64],
@@ -154,7 +154,7 @@ pub fn spherical_harmonic_accel(
 mod tests {
     use super::*;
 
-    /// 中心质量（degree=0）应等价于点质量：a = -μ r / |r|³。
+    /// 中心质量（degree=0）应等价于点质量：a = -mu r / |r|^3。
     #[test]
     fn test_central_term_matches_point_mass() {
         let r = [70000.0_f64, 0.0, 0.0];
@@ -164,7 +164,7 @@ mod tests {
         let mu = 4902.8; // 月球 GM
         let radius = 1737.1;
         let a = spherical_harmonic_accel(&r, &c, &s, mu, radius, 0, 0);
-        let point = -mu / (r[0] * r[0]); // -μ/r²
+        let point = -mu / (r[0] * r[0]); // -mu/r^2
         assert!(
             (a[0] - point).abs() < 1e-9,
             "a_x={} expected={}",

@@ -269,7 +269,7 @@ fn generate(context: Context, spec: Spec) -> Result<Outcome, String> {
 }
 
 /// 把 Python 传入的窗口列表翻成 (min, max) 对；空列表、长度不为 2、
-/// 非有限值或 min ≥ max 均为非法输入。
+/// 非有限值或 min >= max 均为非法输入。
 fn parse_windows(raw: Vec<Vec<f64>>) -> Result<Vec<(f64, f64)>, String> {
     if raw.is_empty() {
         return Err("jacobi_windows 不能为空".to_string());
@@ -651,7 +651,7 @@ mod tests {
             characteristic_length_km: 384_400.0,
             secondary_radius_km: 1737.4,
             // 测试套件用筛选级容差（ADR 0021 #536 精神），不用研究级 1e-12：
-            // 契约断言只要求 closure ≤ 1e-8，1e-9 下全部满足且套件快约 25%。
+            // 契约断言只要求 closure <= 1e-8，1e-9 下全部满足且套件快约 25%。
             rtol: 1e-9,
             atol: 1e-9,
             // 0.05 与 0.01 的契约断言结果一致，整组测试约快 2 倍（max_step
@@ -991,7 +991,7 @@ mod tests {
         assert!(amplitudes
             .iter()
             .all(|amp| (85_000.0..=100_000.0).contains(amp)));
-        // 双向覆盖：种子（≈90,786 km）两侧都有成员
+        // 双向覆盖：种子（approx 90,786 km）两侧都有成员
         assert!(amplitudes.first().unwrap() < &90_000.0);
         assert!(amplitudes.last().unwrap() > &91_000.0);
     }
@@ -1046,7 +1046,7 @@ mod tests {
 
     #[test]
     fn ro_seed_period_is_exactly_commensurate() {
-        // 精确共振成员：恒星 p:q 约定下会合系周期 T = 2πq（q 个恒星月）。
+        // 精确共振成员：恒星 p:q 约定下会合系周期 T = 2 pi q（q 个恒星月）。
         // 2:1 族在种子附近即跳出同周期异方向支，窗口取种子邻域、成员上限 1。
         let result = generate(
             context(),
@@ -1061,7 +1061,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(result.status, "converged", "{}", result.message);
-        let seed_period = std::f64::consts::TAU; // 2:1 → T = 2π
+        let seed_period = std::f64::consts::TAU; // 2:1 → T = 2 pi
         assert!(result.members.iter().any(|member| member
             .period
             .is_some_and(|period| { (period - seed_period).abs() / seed_period < 1e-6 })));
@@ -1186,7 +1186,7 @@ mod tests {
             .all(|amp| (8_000.0..=12_000.0).contains(amp)));
         for member in &result.members {
             let state = member.states[0];
-            // 近侧穿越点 x0 < 1−μ 时 vy0 < 0 即顺行，与实现无关
+            // 近侧穿越点 x0 < 1-mu 时 vy0 < 0 即顺行，与实现无关
             assert!(state[4] < 0.0, "DPO 成员必须顺行，状态 {state:?}");
             assert!(member.closure_error.is_some_and(|closure| closure <= 1e-8));
             // 主族单圈成员在 8,000 到 12,000 km 的周期约 0.2 到 0.35 TU；
@@ -1200,7 +1200,7 @@ mod tests {
 
     #[test]
     fn ro_family_covers_outer_and_retrograde_windows() {
-        // 顺行外共振 1:2：精确成员振幅约 614,908 km，周期 T = 4π
+        // 顺行外共振 1:2：精确成员振幅约 614,908 km，周期 T = 4 pi
         let outer = generate(
             context(),
             Spec::Ro {
@@ -1233,7 +1233,7 @@ mod tests {
                 .map(|member| (member.amplitude_km, member.period))
                 .collect::<Vec<_>>()
         );
-        // 逆行 2:1：精确成员振幅约 240,606 km，周期 T = 2π
+        // 逆行 2:1：精确成员振幅约 240,606 km，周期 T = 2 pi
         let retro = generate(
             context(),
             Spec::Ro {

@@ -59,9 +59,9 @@ class TestDoubleIntegratorSolve:
         np.testing.assert_allclose(values[-1], terminal, rtol=0, atol=1e-15)
 
     def test_value_minimum_near_terminal_center(self):
-        """原点已在终端集内且可零燃料停留，真值 V(origin, t0) = −0.2。
+        """原点已在终端集内且可零燃料停留，真值 V(origin, t0) = -0.2。
 
-        LF 耗散使粗网格偏离真值，断言落在合理带内（9 节点实测约 −0.10）。
+        LF 耗散使粗网格偏离真值，断言落在合理带内（9 节点实测约 -0.10）。
         """
         raw, shape, _ = _solve_double_integrator(9)
         values = np.asarray(raw["values"]).reshape((-1, *shape))
@@ -278,7 +278,7 @@ class TestEphemerisPlanarSolve:
     MU_SUN = 1.32712440018e11
 
     def _moon_scale(self, spice):
-        """et0 处月地距 L 与会合角速度 ω，用于与 CR3BP 无量纲对齐。"""
+        """et0 处月地距 L 与会合角速度 omega，用于与 CR3BP 无量纲对齐。"""
         et0 = spice.utc_to_et("2025-06-21T11:00:06")
         state, _ = integrators.spice_spkezr("MOON", et0, "J2000", "NONE", "EARTH")
         r = np.asarray(state[:3])
@@ -290,7 +290,7 @@ class TestEphemerisPlanarSolve:
     def _solve_ephemeris(self, spice, tf_nondim=0.5, n=6, scale=None):
         et0, length, omega = scale if scale is not None else self._moon_scale(spice)
         tf_s = tf_nondim / omega
-        # 与 CR3BP 基准同物理量级：a_nd = T/(1000·m0)（km/s²）↔ 无量纲 0.5。
+        # 与 CR3BP 基准同物理量级：a_nd = T/(1000·m0)（km/s^2）↔ 无量纲 0.5。
         thrust = 0.5 * omega**2 * 1000.0 * 1000.0
         params = {
             "mu_earth": self.MU_EARTH,
@@ -307,7 +307,7 @@ class TestEphemerisPlanarSolve:
         minimum = [0.5, -0.5, -omega, -omega]
         maximum = [1.5, 0.5, omega, omega]
         shape, axes = _grid(minimum, maximum, n)
-        # 终端代价与 CR3BP 基准同一物理函数：速度维 u/ω 换算回无量纲
+        # 终端代价与 CR3BP 基准同一物理函数：速度维 u/omega 换算回无量纲
         # （球在混合量纲坐标下不自洽，半径 0.2 会吞掉整条速度轴）。
         axes_nondim = [a / s for a, s in zip(axes, [1.0, 1.0, omega, omega], strict=True)]
         terminal = _terminal_ball(axes_nondim, np.array([1.0, 0.0, 0.0, 0.0]), 0.2)
@@ -385,7 +385,7 @@ class TestEphemerisPlanarSolve:
 
         # 粗细模型回归：星历版与 CR3BP 版值函数量级与等值面
         # 结构一致。剩余差异是物理性的（真实月距 370000 km vs 标称
-        # 384400 km、瞬时 ω vs 标称 ω、太阳第三体），随窗长增长；实现
+        # 384400 km、瞬时 omega vs 标称 omega、太阳第三体），随窗长增长；实现
         # 错误由退化对拍（Rust）与力一致性（逐点）锤死，不靠此断言。
         raw_c, shape_c = self._solve_cr3bp_baseline()
         v_e = values[0].ravel()

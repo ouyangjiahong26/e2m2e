@@ -6,7 +6,7 @@
 //! （`lookup_body_position` + `lookup_frame_matrix`），
 //! 本文件按物理定义验证三项正确性：
 //!
-//! 1. `test_tide_delta_zero_when_k_love_zero`：k_love=0 时 ΔC/ΔS 全零
+//! 1. `test_tide_delta_zero_when_k_love_zero`：k_love=0 时 Delta C/Delta S 全零
 //!    （解析边界条件：Love 数为零等价于无潮汐）
 //! 2. `test_perturber_position_cache_hit_consistency`：EphemCache 样条插值
 //!    与 cspice spkezr 直接查的位置误差 < 1e-6 km（亚米级）
@@ -71,7 +71,7 @@ fn enable_moon_tide_cache(et_start: f64, et_end: f64, dt: f64) {
 /// k_love 全零时，effective_coefficients 应返回与 base 系数完全相同的 C/S。
 ///
 /// 依据：solid_tide_step1 是 k_love 的线性函数（`kn = k_love[n][m] / (2n+1)`），
-/// k_love=0 ⇒ ΔC=ΔS=0。月球场景无 Step2，因此全路径线性。
+/// k_love=0 ⇒ Delta C=Delta S=0。月球场景无 Step2，因此全路径线性。
 ///
 /// 按 ADR 0013：这是解析解边界条件，不是黄金样本比对。
 #[test]
@@ -91,7 +91,7 @@ fn test_tide_delta_zero_when_k_love_zero() {
     };
 
     let (c_eff, s_eff) = effective_coefficients(
-        et, "MOON", &base_c, &base_s, 4902.8001, // mu_moon (km³/s²)
+        et, "MOON", &base_c, &base_s, 4902.8001, // mu_moon (km^3/s^2)
         1738.0,    // radius_moon (km)
         &tide,
     )

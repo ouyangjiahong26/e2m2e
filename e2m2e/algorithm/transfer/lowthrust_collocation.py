@@ -7,11 +7,11 @@
 ## Hermite-Simpson 配点
 
 把 ``[t0,tf]`` 分 N 段（N+1 节点），决策变量 = 节点状态 ``{x_i}`` （7D）+
-节点控制 ``{p_i=(throttle,θ₁,θ₂)}`` （3D），共 ``10(N+1)``。缺陷约束（每段 7 维）：
+节点控制 ``{p_i=(throttle,theta_1,theta_2)}`` （3D），共 ``10(N+1)``。缺陷约束（每段 7 维）：
 
 ```text
-x_c = (x_i + x_{i+1})/2 + (dt/8)(f_i − f_{i+1})
-缺陷_i = x_{i+1} − x_i − (dt/6)(f_i + 4·f(x_c, p_c) + f_{i+1})
+x_c = (x_i + x_{i+1})/2 + (dt/8)(f_i - f_{i+1})
+缺陷_i = x_{i+1} - x_i - (dt/6)(f_i + 4·f(x_c, p_c) + f_{i+1})
 ```
 
 缺陷为零 ⟺ 节点间动力学连续（Simpson 三阶积分与状态差一致）。
@@ -352,13 +352,13 @@ class LowThrustCollocation:
         return np.concatenate([states.ravel(), controls.ravel()])
 
     def _bounds(self, n_segments: int) -> tuple[np.ndarray, np.ndarray]:
-        """决策变量上下界：状态自由（大开区间）、throttle∈[0,1]、θ 自由。"""
+        """决策变量上下界：状态自由（大开区间）、throttle in [0,1]、theta 自由。"""
         n_nodes = n_segments + 1
         # 状态：位置速度大开区间，质量 > 0
         big = 1e7
         state_lb = np.tile([-big, -big, -big, -big, -big, -big, 1.0], n_nodes)
         state_ub = np.tile([big, big, big, big, big, big, self._initial_mass * 1.01], n_nodes)
-        # 控制：throttle∈[0,1]，θ 自由
+        # 控制：throttle in [0,1]，theta 自由
         ctrl_lb = np.tile([0.0, -np.pi, -np.pi / 2], n_nodes)
         ctrl_ub = np.tile([1.0, np.pi, np.pi / 2], n_nodes)
         return np.concatenate([state_lb, ctrl_lb]), np.concatenate([state_ub, ctrl_ub])

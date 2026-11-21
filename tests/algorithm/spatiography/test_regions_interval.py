@@ -117,7 +117,7 @@ def test_topology_case_interval_boundaries():
 
 
 def test_end_to_end_band_crossing_ambiguity():
-    """标称 a/a☾ 落在 5:1 共振界、速度半宽跨界的盒：INNER/OUTER 均可能、均不确证。"""
+    """标称 a/a_moon 落在 5:1 共振界、速度半宽跨界的盒：INNER/OUTER 均可能、均不确证。"""
     gamma = 1.0 - _SYS.mu
     r = math.hypot(0.5 + _SYS.mu, 0.1)
     v = math.sqrt(gamma * (2.0 / r - 1.0 / 0.342))
@@ -234,7 +234,7 @@ def test_interval_input_validation():
         classify_state_interval(state[:5], widths, frame="synodic_barycentric_nd")
     with pytest.raises(ValueError, match="half_widths"):
         classify_state_interval(state, widths[:5], frame="synodic_barycentric_nd")
-    with pytest.raises(ValueError, match="≥ 0"):
+    with pytest.raises(ValueError, match=" >= 0"):
         classify_state_interval(state, [-1e-3] + widths[1:], frame="synodic_barycentric_nd")
     with pytest.raises(ValueError, match="truncation_order"):
         classify_state_interval(state, widths, frame="synodic_barycentric_nd", truncation_order=0)

@@ -81,7 +81,7 @@ def test_expand_legendre_does_not_depend_on_p():
 
 
 def test_expand_legendre_constant_term_is_inverse_r0():
-    """常数项应为 ``1/r0``（无量纲距离 ``r0 = |r|`` 的 L₀ 项）。"""
+    """常数项应为 ``1/r0``（无量纲距离 ``r0 = |r|`` 的 L_0 项）。"""
     import sympy as sp
 
     res = expand_legendre_1_over_r(3)
@@ -113,10 +113,10 @@ def _build_subs(coef, rx, ry, rz, r0_val) -> dict:
 
 @pytest.mark.parametrize("max_degree", [3, 4])
 def test_legendre_reproduces_1_over_r_numerically(max_degree):
-    """对一系列参考点，多项式重建必须逼近闭式 ``1/|r − q|``。
+    """对一系列参考点，多项式重建必须逼近闭式 ``1/|r - q|``。
 
     q 在 L1 附近的 ``~0.05 LU`` 量级小偏移下，3 阶 Legendre 截断即可
-    提供 ``|recon − exact| < 1e-4`` 的精度；4 阶进一步收敛。
+    提供 ``|recon - exact| < 1e-4`` 的精度；4 阶进一步收敛。
     """
     res = expand_legendre_1_over_r(max_degree)
     rx, ry, rz = 1.0, 0.0, 0.0

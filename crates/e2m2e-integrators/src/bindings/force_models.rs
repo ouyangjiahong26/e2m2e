@@ -51,7 +51,7 @@ pub fn spherical_harmonic_accel(
 /// **参数**
 ///
 /// - ``perturbers_flat`` ：扁平化扰动体列表，每 4 个一组 ``[px, py, pz, gm]`` （位置 km、
-///   gm km³/s²）。长度必须是 4 的倍数。
+///   gm km^3/s^2）。长度必须是 4 的倍数。
 /// - ``k_love_flat`` ：Love 数表 5×5 行优先扁平化，长度 25。
 /// - ``k_plus_flat`` ：弹性 Love 数 5 元素，或 ``None`` （无贡献）。
 /// - ``mu_central`` 、``r_central`` ：中心天体 GM 与参考半径。
@@ -120,10 +120,10 @@ pub fn pole_tide(et: f64, xp: f64, yp: f64) -> PyResult<Vec<f64>> {
 /// - `target` ：摄动天体名（"MOON"/"SUN"/"5"=JUPITER 等）
 /// - `observer` ：原点天体名（通常 "EARTH"）
 /// - `sc_pos` ：航天器位置 [x, y, z] km（相对 observer），长度 3
-/// - `mu` ：摄动天体 GM（km³/s²）
+/// - `mu` ：摄动天体 GM（km^3/s^2）
 ///
 /// # 返回
-/// 长度 3 的加速度 `Vec<f64>` ，单位 km/s²。
+/// 长度 3 的加速度 `Vec<f64>` ，单位 km/s^2。
 #[pyfunction]
 pub fn third_body_acceleration(
     et: f64,
@@ -149,7 +149,7 @@ pub fn third_body_acceleration(
     Ok(vec![a[0], a[1], a[2]])
 }
 
-/// 第三体间接项加速度：`a = -μ · r_ob / |r_ob|³` 。
+/// 第三体间接项加速度：`a = -mu · r_ob / |r_ob|^3` 。
 ///
 /// 移植自 Python `IndirectTerm.compute_acceleration` 。
 #[pyfunction]
@@ -176,7 +176,7 @@ pub fn indirect_term_acceleration(
 /// # 参数
 /// - `et` ：SPICE et 秒
 /// - `r_sc`: 航天器位置 [x, y, z] km（propagation frame 下，通常 J2000 地心）
-/// - `c_flat`/`s_flat` ：球谐系数 (degree+1)² 长度
+/// - `c_flat`/`s_flat` ：球谐系数 (degree+1)^2 长度
 /// - `mu`/`radius`/`degree`/`order` ：球谐参数
 /// - `input_frame` ：body-fixed frame 名（"ITRF93"/"MOON_PA"）
 /// - `propagation_frame` ：传播 frame 名（通常 "J2000"）
@@ -257,7 +257,7 @@ pub fn gravity_field_acceleration(
 /// # 参数
 /// - `et` ：SPICE et 秒
 /// - `sc_pos` ：航天器位置 [x, y, z] km（observer 系下）
-/// - `area`/`mass`/`cr` ：SRP cannonball 参数（area m²、mass kg、cr 无量纲）
+/// - `area`/`mass`/`cr` ：SRP cannonball 参数（area m^2、mass kg、cr 无量纲）
 /// - `shadow_bodies` ：遮挡体名称列表（如 ["EARTH", "MOON"]），空 = 无阴影
 /// - `observer` ：观察者天体（通常 "EARTH"）
 #[pyfunction]
@@ -308,7 +308,7 @@ pub fn srp_acceleration(
 /// - `ap` ：3 小时分辨率地磁 Ap 指数史（7 元）
 ///
 /// # 返回
-/// `(密度 kg/m³, 温度 K)`。
+/// `(密度 kg/m^3, 温度 K)`。
 #[pyfunction]
 pub fn nrlmsise00_density_py(
     epoch_et: f64,

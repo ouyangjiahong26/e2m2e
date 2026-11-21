@@ -1,7 +1,7 @@
 """9:2 量级大振幅北族 NRHO 单轨设计回归（issue #643）。
 
 近月高 14 870 km 的 L2 北族成员此前被设计侧 10 000 km 上限拒绝（该量级
-对应 9:2 共振 NRHO，z0≈77 787 km 恰在 Halo 族 z0 折叠顶附近，只能经
+对应 9:2 共振 NRHO，z0 approx 77 787 km 恰在 Halo 族 z0 折叠顶附近，只能经
 NRHO 近月高路径逼近）。上限放宽到 40 000 km 后，此用例锁住算法层可达
 性：近月高命中容差、周期为正、一个周期传播闭合。
 """
@@ -21,7 +21,7 @@ pytestmark = pytest.mark.orchestration
 # debug 构建实测约 29.8 s，耗时大头是 9:2 大振幅单轨的设计侧近月高二分搜索
 # 与单周期传播。
 def test_design_nrho_9_2_magnitude_north() -> None:
-    """L2 北族近月高 14 870 km：命中 ±10 km、周期为正、闭合残差 ≤ 0.1 m。"""
+    """L2 北族近月高 14 870 km：命中 ±10 km、周期为正、闭合残差 <= 0.1 m。"""
     orbit = design_nrho(2, 1, 14870.0)
     assert orbit.period is not None and orbit.period > 0.0
 

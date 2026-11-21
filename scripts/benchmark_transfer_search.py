@@ -5,7 +5,7 @@
 ``TransferSearch.search()``，取中位 wall-time，算 rust 相对 processes 的加速比。
 
 构造与 ``tests/transfer/test_rust_backend_via_search.py`` 同范式：CR3BP 地月系统
-+ 两条平面圆轨道（绕偏心点逆时针，α 缩放切向速度后轨道稳定）。α ∈ [0.9, 1.1]
++ 两条平面圆轨道（绕偏心点逆时针，alpha 缩放切向速度后轨道稳定）。alpha in [0.9, 1.1]
 窄范围，积分发散候选（若有）走惩罚分支仍照常计时，不影响对照。
 
 三档网格规模：
@@ -61,7 +61,7 @@ REPORT_PATH = (
 def _circular_orbit(xc: float, r: float, n: int, t_max: float = 6.28) -> Orbit:
     """构造绕 (xc, 0) 的平面圆轨道（CR3BP 无量纲），n 点等间隔采样。
 
-    速度取逆时针圆周切向，与 test_rust_backend_* 同范式：α 缩放切向速度后轨道
+    速度取逆时针圆周切向，与 test_rust_backend_* 同范式：alpha 缩放切向速度后轨道
     仍稳定，不触发积分发散。
     """
     t = np.linspace(0.0, t_max, n)
@@ -163,7 +163,7 @@ def run_benchmark(reps: int, workers: int) -> dict[str, dict[str, dict[str, Any]
 
 def print_table(results: dict[str, dict[str, dict[str, Any]]], workers: int, reps: int) -> None:
     header = [
-        "规模 (dep×α)",
+        "规模 (dep×alpha)",
         "backend",
         "rep 时间(s)",
         "中位(s)",
@@ -200,10 +200,10 @@ def build_report(
     lines.append(f"- 每档每 backend 跑 {reps} 次，取中位 wall-time")
     lines.append(f"- 系统：CR3BP 地月（mu={MU}），积分器 DOP853，rtol=atol=1e-9，max_step=0.05")
     lines.append("- 轨道：出发绕 (0.9,0) r=0.08 共 80 点；目标绕 (0.7,0) r=0.12 共 60 点")
-    lines.append("- 搜索：α∈[0.9,1.1]，integration_dt=0.02；积分发散候选走惩罚仍计时")
+    lines.append("- 搜索：alpha in [0.9,1.1]，integration_dt=0.02；积分发散候选走惩罚仍计时")
     lines.append("- warm-up：rust 小网格 1 次（初始化 rayon 线程池），不计入计时\n")
     lines.append("## 数据\n")
-    lines.append("| 规模 (dep×α) | backend | 中位时间(s) | 加速比(vs processes) | 候选数 |")
+    lines.append("| 规模 (dep×alpha) | backend | 中位时间(s) | 加速比(vs processes) | 候选数 |")
     lines.append("|---|---|---|---|---|")
     for label, n_dep, n_alpha, _ in GRID_SIZES:
         med_proc = results[label]["processes"]["median"]
@@ -228,7 +228,8 @@ def build_report(
             f"（{med_proc_big:.2f}s → {med_rust_big:.2f}s）。"
         )
         lines.append(
-            "差距随网格规模增大——processes 的人进程 pickle + Python per-α 循环开销按点数线性增长，"
+            "差距随网格规模增大——processes 的人进程 pickle + Python per-alpha "
+            "循环开销按点数线性增长，"
             "rust 的 rayon par_iter 零调度开销、无 Python 循环。"
         )
     lines.append("")

@@ -215,10 +215,10 @@ class OrbitDesignResult:
         correction_method: 实际执行的星历修正方法（``"segmented"`` /
             ``"two_level"`` 等）；elliptical_lunar_frozen_orbit 场景（无星历修正）为 None。
         force_config: 标称预报使用的力模型配置字典。
-        drift_e: 传播弧段 Δe 首末差（仅 elliptical_lunar_frozen_orbit）。
-        drift_aop_deg: 传播弧段 Δω 首末差（度，仅 elliptical_lunar_frozen_orbit）。
-        drift_rp_km: 传播弧段 Δrp 首末差（km，仅 elliptical_lunar_frozen_orbit）。
-        secular_aop_rate_deg_per_year: ω 线性拟合年漂移率（仅 elliptical_lunar_frozen_orbit）。
+        drift_e: 传播弧段 Delta e 首末差（仅 elliptical_lunar_frozen_orbit）。
+        drift_aop_deg: 传播弧段 Delta omega 首末差（度，仅 elliptical_lunar_frozen_orbit）。
+        drift_rp_km: 传播弧段 Delta rp 首末差（km，仅 elliptical_lunar_frozen_orbit）。
+        secular_aop_rate_deg_per_year: omega 线性拟合年漂移率（仅 elliptical_lunar_frozen_orbit）。
         moon_centric_elements: 月心惯性系根数序列（仅 elliptical_lunar_frozen_orbit）。
         orbit_class: 传播星历的实测轨道类别（近地与 elliptical_lunar_frozen_orbit，ADR 0068）；
             CR3BP 参考轨道为 None。
@@ -1235,7 +1235,7 @@ def design_orbit(
             except DesignNotConvergedError:
                 # nrho n_rev=2 回退：9:2 贴月共振成员（近月高
                 # ~1500 km）在 phase=0.5 下两段独立打靶后 seam 失配
-                # ~10² km，合并层不收敛；改为单段 2 圈（无合并层）可收敛。
+                # ~10^2 km，合并层不收敛；改为单段 2 圈（无合并层）可收敛。
                 # 反之 phase=0 端点单段不收敛、原路径可收敛，两种策略
                 # 互补，按失败自动切换。仅限 n_rev=2（多圈单段长弧打靶
                 # 另有收敛风险）。
@@ -1345,7 +1345,7 @@ def design_orbit(
     # --- 稳定轨道路径（dro 等）：Rust 多重打靶（速度加权）+ 长期预报 ---
     # 不稳定族（halo/nrho/direct_prograde_orbit）已由请求校验层规范化为 segmented，不会到达此路径。
     # Rust 打靶 + vel_weight（=pos_tol/vel_tol）：速度项加权后在容差尺度
-    # 与位置可比，LM 真正压速度连续到 ≤0.01 m/s，修正解落在准周期轨道上，
+    # 与位置可比，LM 真正压速度连续到 <= 0.01 m/s，修正解落在准周期轨道上，
     # 稳定轨道自由外推有界（不加权则位置项单边主导，产出速度跳变数十 m/s
     # 的断弧）。同时全程预制星历表（cspice 缓存）代替逐次 FFI。
     if correction_method not in ("two_level", "standard", "rust"):

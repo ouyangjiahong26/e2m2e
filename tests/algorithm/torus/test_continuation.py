@@ -96,7 +96,7 @@ class TestContinuation:
 
     def test_resonance_mode_detection(self) -> None:
         """共振模式检测谓词的合成输入直测（与中心对合成谱测试同口径）：
-        贴近 m/k·2π 的模式与其倍频触发，非共振 rho（DRO 法向对辐角
+        贴近 m/k·2 pi 的模式与其倍频触发，非共振 rho（DRO 法向对辐角
         1.4159）不触发。"""
         from e2m2e.algorithm.torus.continuation import _resonance_modes
 

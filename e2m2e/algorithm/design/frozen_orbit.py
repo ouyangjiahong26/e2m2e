@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
 # GRGM900C 月球引力场模型常数
 R_MOON = 1738.0  # km（参考半径）
-MU_MOON = 4902.799967088639  # km³/s²
+MU_MOON = 4902.799967088639  # km^3/s^2
 
 
 def _oe2cart(
@@ -45,10 +45,10 @@ def _oe2cart(
         raan: 升交点赤经（度）。
         aop: 近月点幅角（度）。
         nu: 真近点角（度）。
-        mu: 中心天体引力参数（km³/s²）。
+        mu: 中心天体引力参数（km^3/s^2）。
 
     Returns:
-        ``(6,)`` 数组 ``[x, y, z, vx, vy, vz]``，单位 km / km·s⁻¹。
+        ``(6,)`` 数组 ``[x, y, z, vx, vy, vz]``，单位 km / km·s^-1。
     """
     i_rad = np.radians(i)
     raan_rad = np.radians(raan)
@@ -101,7 +101,7 @@ def _cart2oe(state: np.ndarray, mu: float) -> dict[str, float]:
 
     Args:
         state: ``(6,)`` 数组 ``[x, y, z, vx, vy, vz]``。
-        mu: 中心天体引力参数（km³/s²）。
+        mu: 中心天体引力参数（km^3/s^2）。
 
     Returns:
         包含 ``a`` （km）、``e``、``i`` （度）、``raan`` （度）、
@@ -171,7 +171,7 @@ def _extract_moon_centric_elements(
         times: ``(n,)`` ET 时间序列（秒）。
         states: ``(n, 6)`` 地心惯性系状态序列。
         spice: 已加载内核的 SPICEManager（保留签名兼容；查询已下沉 Rust 实例）。
-        mu: 月球引力参数（km³/s²）。
+        mu: 月球引力参数（km^3/s^2）。
         moon_states: 可选的 ``(n, 6)`` 月球 GCRS 状态；给出时直接复用，不再查星历。
 
     Returns:
@@ -205,10 +205,10 @@ def _compute_drift(
     Returns:
         包含以下键的字典：
 
-        - ``drift_e``: 首末差 Δe。
-        - ``drift_aop_deg``: 首末差 Δω（度，已处理 ±180° wraparound）。
-        - ``drift_rp_km``: 首末差 Δrp（km）。
-        - ``secular_aop_rate_deg_per_year``: ω 线性拟合年漂移率（剔除短周期）。
+        - ``drift_e``: 首末差 Delta e。
+        - ``drift_aop_deg``: 首末差 Delta omega（度，已处理 ±180° wraparound）。
+        - ``drift_rp_km``: 首末差 Delta rp（km）。
+        - ``secular_aop_rate_deg_per_year``: omega 线性拟合年漂移率（剔除短周期）。
             无法计算时为 ``None``。
     """
     aop = elements["aop"]
@@ -221,7 +221,7 @@ def _compute_drift(
     drift_e = float(elements["e"][-1] - elements["e"][0])
     drift_rp = float(elements["rp"][-1] - elements["rp"][0])
 
-    # secular 率：对 ω 做 unwrap + 线性拟合，斜率转年率。等间距网格用
+    # secular 率：对 omega 做 unwrap + 线性拟合，斜率转年率。等间距网格用
     # 步长重建采样时间，与旧的逐点斜率换算等价；显式 times 直接进拟合。
     secular_rate = None
     n_pts = len(aop)

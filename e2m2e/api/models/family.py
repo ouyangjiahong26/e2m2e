@@ -57,7 +57,7 @@ _FAMILY_LIBRATION_POINT_RANGES: Mapping[str, tuple[int, ...]] = MappingProxyType
 #: 周期倍化两族（#821）的族参数包络（km）。族参数是成员最大 x 垂直
 #: y=0 穿越点的 x 坐标：下界贴各自分岔（8 字形 1.011829 DU、0 形
 #: 1.109352 DU × 384405 km），上界为已验证段末端（8 字形 T=3.42 TU 于
-#: x0≈1.0704 DU、0 形 T=6.37 TU 于 x0≈1.1791 DU；再往外族参数折返或
+#: x0 approx 1.0704 DU、0 形 T=6.37 TU 于 x0 approx 1.1791 DU；再往外族参数折返或
 #: 标签漂出已验证口径）。
 _PERIOD_DOUBLING_X0_ENVELOPE_KM: Mapping[str, tuple[float, float]] = MappingProxyType(
     {"figure_eight": (388900.0, 411600.0), "ring": (426400.0, 453500.0)}
@@ -117,7 +117,7 @@ _LYAPUNOV_DEFAULT_AMPLITUDE_KM: Mapping[int, tuple[float, float]] = MappingProxy
 #: 成员另按最大月心距不超过 0.031 DU 过滤，与分类器判据同源。
 _LOW_LUNAR_FAMILY_AMPLITUDE_ENVELOPE_KM = (2100.0, 11400.0)
 
-#: Halo 固定 z0 延拓的安全上界（km），按平动点：L1≈26908、L2≈57660
+#: Halo 固定 z0 延拓的安全上界（km），按平动点：L1 approx 26908、L2 approx 57660
 #: （折叠点前的保守截断，不是折叠点本身）。
 _HALO_FIXED_Z0_LIMIT_KM: Mapping[int, float] = MappingProxyType(
     {lp: _HALO_FIXED_Z0_LIMIT[lp] * CHAR_LENGTH_KM for lp in (1, 2)}
@@ -388,7 +388,7 @@ class FamilyGenerationRequest(_ApiModel):
     resonance_direction: str | None = Field(
         default=None,
         description="共振方向：prograde/retrograde，仅 resonant_orbit 用；缺省 prograde。"
-        "逆行净卷绕 w=−(p+q)，顺行 w=p−q",
+        "逆行净卷绕 w=-(p+q)，顺行 w=p-q",
     )
     north_south: int | None = Field(
         default=None, ge=1, le=2, description="北/南族：1=北，2=南；仅 nrho/figure_eight/ring 用"

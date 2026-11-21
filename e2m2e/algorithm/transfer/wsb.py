@@ -1,9 +1,9 @@
 """WSB 太阳引力辅助间接转移：BCR4BP 弹道搜索 + 到达段精化。
 
 弱稳定边界（Weak Stability Boundary）转移利用地月 BCR4BP 动力学中的
-太阳引力摄动，在近月点附近使航天器的相对月球 Kepler 能量 H₂ < 0
+太阳引力摄动，在近月点附近使航天器的相对月球 Kepler 能量 H_2 < 0
 （弹道捕获判据——无需制动脉冲即被月球束缚），自然被月球捕获后可由
-小量圆化脉冲稳定。总 Δv 仅来自出发脉冲和到达脉冲。
+小量圆化脉冲稳定。总 Delta v 仅来自出发脉冲和到达脉冲。
 
 搜索空间：sun_phase × departure_phase × tof 三维网格。默认 Rust 后端把
 候选参数化、BCR4BP 传播、截面检测和筛选交给 Rayon；Python 实现只在调用方
@@ -11,10 +11,10 @@
 
 BCR4BP 旋转系→惯性系速度修正：
 
-    ``v_rel_moon = (vx - y, vy + x - (1-μ), vz)``
+    ``v_rel_moon = (vx - y, vy + x - (1-mu), vz)``
 
-其中 (1-μ, 0, 0) 为月球在旋转系中的位置，减去月球惯性速度
-``ω × r_moon = (0, 1-μ, 0)`` 得到相对月球的惯性系速度。
+其中 (1-mu, 0, 0) 为月球在旋转系中的位置，减去月球惯性速度
+``omega × r_moon = (0, 1-mu, 0)`` 得到相对月球的惯性系速度。
 """
 
 from __future__ import annotations
@@ -53,12 +53,12 @@ class WsbSearchParams:
 
     搜索空间：太阳相位角 × 出发相位角 × 飞行时间（TOF）。
     近月点高度由传播自然决定，不作为独立搜索变量。
-    弹道捕获由 H₂ < 0 判定（Belbruno & Miller 1993）。
+    弹道捕获由 H_2 < 0 判定（Belbruno & Miller 1993）。
 
     Attributes:
-        sun_phase_range: 太阳相位角范围 (min, max)，弧度，[0, 2pi)
+        sun_phase_range: 太阳相位角范围 (min, max)，弧度，[0, 2 pi)
         n_sun_phase: 太阳相位角网格点数
-        departure_phase_range: 出发相位角范围 (min, max)，弧度，[0, 2pi)，
+        departure_phase_range: 出发相位角范围 (min, max)，弧度，[0, 2 pi)，
             即出发点在停泊轨道上的滑行角（绕地球旋转，改变月地几何）
         n_departure_phase: 出发相位角网格点数
         tof_range: 飞行时间范围 (min, max)，天（WSB 典型 90-150 天）
@@ -73,8 +73,8 @@ class WsbSearchParams:
         n_propagation_samples: 传播采样点数
         perilune_alt_min: 近月点高度下限 (km)
         perilune_alt_max: 近月点高度上限 (km)
-        max_total_dv: 最大总 Δv 筛选阈值 (km/s)
-        h2_energy_threshold: H₂ 能量阈值（无量纲），H₂ < 此值的候选保留（弹道捕获）
+        max_total_dv: 最大总 Delta v 筛选阈值 (km/s)
+        h2_energy_threshold: H_2 能量阈值（无量纲），H_2 < 此值的候选保留（弹道捕获）
         n_propagation_samples: 传播采样点数
     """
 
@@ -102,7 +102,7 @@ class WsbSearchParams:
         ]:
             lo, hi = range_val
             if lo < 0.0 or hi > 2.0 * math.pi:
-                raise ValueError(f"{name} 必须在 [0, 2π) 内，得到 ({lo}, {hi})")
+                raise ValueError(f"{name} 必须在 [0, 2 pi) 内，得到 ({lo}, {hi})")
         if self.tof_range[0] >= self.tof_range[1]:
             raise ValueError(f"tof_range[0] < tof_range[1] 必须成立，得到 {self.tof_range}")
         if self.tli_speed_factor <= 0.0:
@@ -118,7 +118,7 @@ class WsbSearchParams:
 class WsbCandidate:
     """单个 WSB 候选解（无动力月球飞越 + BCR4BP 太阳摄动）。
 
-    飞越段 Δv = 0，总 Δv = 出发脉冲 + 到达脉冲。
+    飞越段 Delta v = 0，总 Delta v = 出发脉冲 + 到达脉冲。
     ``dv_departure`` / ``dv_arrival`` / ``total_dv`` 均为无量纲
     （× 系统特征速度得 km/s；产自 BCR4BP 搜索）。
     """
@@ -149,14 +149,14 @@ def compute_kepler_energy_moon(state: np.ndarray, mu: float) -> float:
 
     速度从旋转系转换到惯性系并减去月球惯性速度，得到相对月球的速度：
 
-        ``v_rel = (vx - y, vy + x - (1-μ), vz)``
+        ``v_rel = (vx - y, vy + x - (1-mu), vz)``
 
-    ``H₂ = 0.5 * |v_rel|² - μ / |r - r_moon|``
+    ``H_2 = 0.5 * |v_rel|^2 - mu / |r - r_moon|``
 
     符号约定（Belbruno 2010 Eq 2.8）：
-        H₂ < 0: 弹道捕获（束缚轨道，无需制动脉冲即被月球束缚）
-        H₂ = 0: WSB 边界（抛物线）
-        H₂ > 0: 双曲飞越（超逃逸速度）
+        H_2 < 0: 弹道捕获（束缚轨道，无需制动脉冲即被月球束缚）
+        H_2 = 0: WSB 边界（抛物线）
+        H_2 > 0: 双曲飞越（超逃逸速度）
 
     Args:
         state: 旋转系无量纲状态 (6,)，[x, y, z, vx, vy, vz]
@@ -170,7 +170,7 @@ def compute_kepler_energy_moon(state: np.ndarray, mu: float) -> float:
     rx, ry, rz = x - moon_x, y, z
     r_moon = math.sqrt(rx * rx + ry * ry + rz * rz)
 
-    # 旋转系→惯性系速度修正，减去月球惯性速度 (0, 1-μ, 0)
+    # 旋转系→惯性系速度修正，减去月球惯性速度 (0, 1-mu, 0)
     rel_vx = vx - y
     rel_vy = vy + x - moon_x
     rel_vz = vz
@@ -394,11 +394,11 @@ def _search_wsb_trajectories_rust(
         )
     # 筛选漏斗诊断：零候选时报告卡在哪一环，而非笼统的
     # “未找到可行候选”。近月点高度窗无命中是几何/参数化问题；
-    # 有命中但零候选则是 H₂/Δv 筛选拦截。
+    # 有命中但零候选则是 H_2/Delta v 筛选拦截。
     funnel = (
         f"搜索未找到可行候选：传播失败 {n_propagation_failures}/{n_tasks}，"
         f"近月点高度窗命中 {n_perilune_in_window}，"
-        f"最终候选 0（后续 H₂/Δv 筛选拦截）"
+        f"最终候选 0（后续 H_2/Delta v 筛选拦截）"
         if n_perilune_in_window > 0
         else (
             f"搜索未找到可行候选：传播失败 {n_propagation_failures}/{n_tasks}，"
@@ -433,8 +433,8 @@ def _search_wsb_trajectories_python(
     1. 构造 BCR4BP 系统（sun_phase0 = sun_phase）
     2. 从停泊轨道出发，沿 departure_phase 方向施加 TLI 脉冲
     3. BCR4BP 前向传播 tof 时间，检测近月点
-    4. 计算 H₂（相对月球开普勒能量），H₂ < threshold 的保留（弹道捕获候选）
-    5. Δv_dep + Δv_arr < max_total_dv 的保留为候选
+    4. 计算 H_2（相对月球开普勒能量），H_2 < threshold 的保留（弹道捕获候选）
+    5. Delta v_dep + Delta v_arr < max_total_dv 的保留为候选
 
     Args:
         departure_state: 旋转系无量纲出发态 (6,)
@@ -455,7 +455,7 @@ def _search_wsb_trajectories_python(
     # 出发态速度参数化：departure_phase 是出发点在停泊轨道上的
     # 滑行角（绕地球旋转 r0 与 v_park，改变月地几何），TLI 脉冲沿切向施加，
     # 速度大小 v_esc * tli_speed_factor。若把 departure_phase 用作 TLI
-    # 方向角，切向发射的远地点背向月球，无法以低 Δv 命中低空近月点。
+    # 方向角，切向发射的远地点背向月球，无法以低 Delta v 命中低空近月点。
     r0 = departure_state[:3].copy()
     v_park = departure_state[3:].copy()
     r0_norm = np.linalg.norm(r0)
@@ -605,7 +605,7 @@ def _wsb_worker(
     )
     n_samples = params.n_propagation_samples
     tof_dim = tof_sec / char_time
-    # max_total_dv 语义为 km/s（WsbSearchParams 文档）：候选 Δv 为无量纲，
+    # max_total_dv 语义为 km/s（WsbSearchParams 文档）：候选 Delta v 为无量纲，
     # 阈值按特征速度换算到无量纲域再比较（对齐 LGA，lga._search 的做法）。
     max_total_dv_dim = params.max_total_dv / (du_km / char_time)
     candidates: list[WsbCandidate] = []

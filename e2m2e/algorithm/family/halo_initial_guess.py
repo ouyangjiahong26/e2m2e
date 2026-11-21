@@ -48,12 +48,12 @@ def _compute_gamma(mu: float, L: int) -> float:
     """
     if L == 1:
         # L1 五次方程：由 L1 处引力加速度与旋转坐标系离心加速度平衡条件导出
-        # gamma^5 - (3-mu)*gamma^4 + (3-2mu)*gamma^3 - mu*gamma^2 + 2*mu*gamma - mu = 0
+        # gamma^5 - (3-mu)*gamma^4 + (3-2 mu)*gamma^3 - mu*gamma^2 + 2*mu*gamma - mu = 0
         def eq(g: float) -> float:
             return g**5 - (3 - mu) * g**4 + (3 - 2 * mu) * g**3 - mu * g**2 + 2 * mu * g - mu
     else:
         # L2 五次方程：由 L2 处引力加速度与旋转坐标系离心加速度平衡条件导出
-        # gamma^5 + (3-mu)*gamma^4 + (3-2mu)*gamma^3 - mu*gamma^2 - 2*mu*gamma - mu = 0
+        # gamma^5 + (3-mu)*gamma^4 + (3-2 mu)*gamma^3 - mu*gamma^2 - 2*mu*gamma - mu = 0
         def eq(g: float) -> float:
             return g**5 + (3 - mu) * g**4 + (3 - 2 * mu) * g**3 - mu * g**2 - 2 * mu * g - mu
 
@@ -150,8 +150,8 @@ def compute_halo_coefficients(mu: float, L: int) -> dict[str, float]:
     abs_gamma = abs(gamma)
 
     # Legendre 系数：来自有效引力势在平动点处的 Taylor 展开
-    # c_n = (1/gamma^3) * [(-1)^n * (1-mu) * (gamma/(1∓gamma))^{n+1} + mu]
-    # 其中 ∓ 对应 L1/L2
+    # c_n = (1/gamma^3) * [(-1)^n * (1-mu) * (gamma/(1 -+ gamma))^{n+1} + mu]
+    # 其中 -+ 对应 L1/L2
     c1 = 1.0 - mu - (1 - 2 * mu) * abs_gamma**3 / (1 - abs_gamma) ** 3
     if L == 1:
         c2_c = (1 - mu) / (1 - abs_gamma) ** 3 + mu / abs_gamma**3
@@ -204,7 +204,7 @@ def compute_halo_coefficients(mu: float, L: int) -> dict[str, float]:
         delta = 1.0
 
     # 频率修正系数：用于计算非线性效应对轨道周期的修正
-    # 周期公式 T = 2π / (omega_p + kappa1*Au^2 + kappa2*Aw^2)
+    # 周期公式 T = 2 pi / (omega_p + kappa1*Au^2 + kappa2*Aw^2)
     l1 = -1.0 / (2 * gamma)
     l2 = (3 * gamma**2 + 3 * gamma + 1) / (4 * gamma**2)
     l3 = (3 * gamma**2 + 9 * gamma + 4) / (32 * gamma**3)
@@ -304,7 +304,7 @@ def halo_third_order_approximation(
 
     omega_p = coeffs["omega_p"]
 
-    # 周期公式：T = 2π/(omega_p + 频率修正)
+    # 周期公式：T = 2 pi/(omega_p + 频率修正)
     T = 2 * np.pi / (omega_p + kappa1 * Au**2 + kappa2 * Aw**2)
     tau = np.linspace(0, 2 * np.pi, N)
     t = np.linspace(0, tf, N)
@@ -392,7 +392,7 @@ def compute_halo_initial_guess(
     # 平动点位置
     L_position = 1 - mu - gamma  # L1: gamma>0, L2: gamma<0
 
-    # 振幅关系：Au ∝ sqrt(Aw)（Richardson 三阶非线性耦合）
+    # 振幅关系：Au propto sqrt(Aw)（Richardson 三阶非线性耦合）
     Au = np.sqrt(z_amplitude) * 0.5
     Aw = z_amplitude
 

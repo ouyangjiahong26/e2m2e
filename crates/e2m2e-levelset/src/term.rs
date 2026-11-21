@@ -22,7 +22,7 @@ use ndarray::{ArrayD, Zip};
 
 /// 一个时间步的右端项求值结果。
 pub struct TermRhs {
-    /// `D_t φ`，形状与网格相同。
+    /// `D_t phi`，形状与网格相同。
     pub dphi_dt: ArrayD<f64>,
     /// CFL 步长上界，实际步长由积分器乘以 `factor_cfl` 决定。
     pub step_bound: f64,
@@ -34,7 +34,7 @@ pub trait Term {
 }
 
 /// 一般哈密顿量项（`termLaxFriedrichs.m`），求解
-/// `D_t φ = -H(x, t, φ, ∇φ)`。
+/// `D_t phi = -H(x, t, phi, nabla phi)`。
 ///
 /// MATLAB `schemeData` 必备字段（第 31-49 行）与本体字段的对应：
 /// `.grid → grid`，`.derivFunc → deriv`，`.dissFunc → dissipation`，
@@ -99,7 +99,7 @@ where
 }
 
 /// 法向速度项（`termNormal.m`），求解
-/// `D_t φ + a(x,t) ‖∇φ‖ = 0`（O&F 第 6.2 节的 Godunov 格式）。
+/// `D_t phi + a(x,t) ||nabla phi|| = 0`（O&F 第 6.2 节的 Godunov 格式）。
 pub struct NormalTerm {
     pub grid: Grid,
     pub deriv: Box<dyn UpwindDerivative>,
@@ -191,13 +191,13 @@ impl Term for NormalTerm {
 }
 
 /// 重初始化项（`termReinit.m`），求解
-/// `D_t φ = -sign(φ₀) (‖∇φ‖ - 1)`（Godunov 格式，Sussman-Smereka-Osher
+/// `D_t phi = -sign(phi_0) (||nabla phi|| - 1)`（Godunov 格式，Sussman-Smereka-Osher
 /// 1994），把隐式表面函数修复为符号距离函数。亚网格修正采用 Russo &
 /// Smereka (JCP 2000) 的鲁棒变体（源码第 114-120 行的 robust_subcell）。
 pub struct ReinitTerm {
     pub grid: Grid,
     pub deriv: Box<dyn UpwindDerivative>,
-    /// 冻结的初值 φ₀（对应 `schemeData.initial`）。
+    /// 冻结的初值 phi_0（对应 `schemeData.initial`）。
     pub initial: ArrayD<f64>,
     /// Russo-Smereka 亚网格修正开关（`schemeData.subcell_fix_order`，
     /// 0 关闭 / 1 开启，默认开启）。
@@ -255,7 +255,7 @@ impl ReinitTerm {
                 }
             });
             // 短差分（整节点间距）的平方与长差分取 max，写入左右两个节点
-            // 位置，并抬底 robust_eps²（源码第 283-294 行）。先收集再写，
+            // 位置，并抬底 robust_eps^2（源码第 283-294 行）。先收集再写，
             // 避免在同一数组上边读边写。
             let mut updates: Vec<(ndarray::IxDyn, f64)> = Vec::new();
             for (idx, v) in diff2.indexed_iter() {
@@ -287,7 +287,7 @@ impl Term for ReinitTerm {
         self.grid.check_data(phi);
         let dim = self.grid.dim();
         // 符号函数：开启亚网格修正时用纯 sign（远离界面无需平滑），
-        // 否则用平滑近似 smearedSign = φ/sqrt(φ² + max(dx)²)（O&F 7.5）。
+        // 否则用平滑近似 smearedSign = phi/sqrt(phi^2 + max(dx)^2)（O&F 7.5）。
         let s: ArrayD<f64> = if self.subcell_fix {
             self.initial.mapv(matlab_sign)
         } else {
@@ -363,7 +363,7 @@ impl Term for ReinitTerm {
                 });
         }
 
-        // MATLAB 末行 `ydot = -delta(:)`：组装的是 δ，右端项取负。
+        // MATLAB 末行 `ydot = -delta(:)`：组装的是 delta，右端项取负。
         delta.mapv_inplace(|v: f64| -v);
         TermRhs {
             dphi_dt: delta,
@@ -373,7 +373,7 @@ impl Term for ReinitTerm {
 }
 
 /// 项之和（`termSum.m`）：`dphi_dt` 逐项相加，步长上界取调和组合
-/// `1 / Σ(1/step_bound_i)`。
+/// `1 / Sigma(1/step_bound_i)`。
 pub struct SumTerm(pub Vec<Box<dyn Term>>);
 
 impl Term for SumTerm {
@@ -409,7 +409,7 @@ impl Term for SumTerm {
 /// （`positive = true`，可达集只增长的常用设置）或非正，使积分单调。
 pub struct RestrictUpdateTerm {
     pub inner: Box<dyn Term>,
-    /// true 时更新钳为 ≥ 0，false 时钳为 ≤ 0（MATLAB 默认 true）。
+    /// true 时更新钳为 >= 0，false 时钳为 <= 0（MATLAB 默认 true）。
     pub positive: bool,
 }
 

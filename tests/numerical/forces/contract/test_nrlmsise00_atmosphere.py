@@ -257,7 +257,7 @@ _NYX_CASES = [
 @pytest.mark.spice
 @pytest.mark.parametrize("case", _NYX_CASES, ids=lambda c: f"nyx_row{c[0]}")
 def test_density_matches_nyx_validation(case, earth_icrf_system):
-    """密度与温度对拍 nyx 公开夹具（相对误差 ≤ 1e-5，夹具为 f32 精度）。"""
+    """密度与温度对拍 nyx 公开夹具（相对误差 <= 1e-5，夹具为 f32 精度）。"""
     _, utc, alt_km, lat_deg, lon_deg, ap, want_rho, want_temp = case
     spice = earth_icrf_system.spice
     epoch_et = spice.utc_to_et(utc)

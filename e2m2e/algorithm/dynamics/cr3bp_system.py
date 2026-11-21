@@ -40,7 +40,7 @@ class CR3BPSystem(System):
     """Circular Restricted Three-Body Problem system. / 圆型限制性三体问题系统
 
     Attributes:
-        mu: 质量参数 μ = m2/(m1+m2)
+        mu: 质量参数 mu = m2/(m1+m2)
         primary_body: 主天体名称
         secondary_body: 次天体名称
         L_points: 平动点位置字典
@@ -79,7 +79,7 @@ class CR3BPSystem(System):
         """初始化系统参数
 
         Args:
-            mu: 质量参数 μ = m2/(m1+m2)
+            mu: 质量参数 mu = m2/(m1+m2)
             primary: 主天体名称
             secondary: 次天体名称
             primary_radius_km: 主天体半径（km），供碰撞终止（ADR 0020 决策 5）
@@ -243,7 +243,7 @@ class CR3BPSystem(System):
         mu = self.mu
 
         # L1点：位于两天体之间，引力与离心力平衡
-        # 平衡方程: x - (1-μ)/(x+μ)² + μ/(x-1+μ)² = 0
+        # 平衡方程: x - (1-mu)/(x+mu)^2 + mu/(x-1+mu)^2 = 0
         def f1(x):
             return x - (1 - mu) / (x + mu) ** 2 + mu / (x - 1 + mu) ** 2
 
@@ -256,9 +256,9 @@ class CR3BPSystem(System):
             return x + (1 - mu) / (x + mu) ** 2 + mu / (x - 1 + mu) ** 2
 
         # 初始猜测值：基于级数展开的近似解
-        L1_guess = 1 - mu ** (1 / 3)  # L1 约在 1 - μ^(1/3) 处
-        L2_guess = 1 + mu ** (1 / 3)  # L2 约在 1 + μ^(1/3) 处
-        L3_guess = -1 - (5 / 12) * mu  # L3 约在 -1 - 5μ/12 处（级数展开首项）
+        L1_guess = 1 - mu ** (1 / 3)  # L1 约在 1 - mu^(1/3) 处
+        L2_guess = 1 + mu ** (1 / 3)  # L2 约在 1 + mu^(1/3) 处
+        L3_guess = -1 - (5 / 12) * mu  # L3 约在 -1 - 5 mu/12 处（级数展开首项）
 
         # 使用 scipy.fsolve 迭代求解非线性方程
         L1_x = fsolve(f1, L1_guess)[0]
@@ -319,10 +319,10 @@ class CR3BPSystem(System):
     def get_jacobi_constant(self, state: npt.ArrayLike) -> float:
         """计算Jacobi常数（Parker 约定）
 
-        C = 2U - V²，其中 U = ½(x²+y²) + (1-μ)/r₁ + μ/r₂（不含常数项 ½μ(1-μ)）。
+        C = 2U - V^2，其中 U = ½(x^2+y^2) + (1-mu)/r_1 + mu/r_2（不含常数项 ½mu(1-mu)）。
 
-        注意：Belbruno/Gómez 文献使用含常数项的 Ω = U + ½μ(1-μ)，
-        对应 C_Belbruno = C_Parker + μ(1-μ) ≈ C_Parker + 0.012。
+        注意：Belbruno/Gómez 文献使用含常数项的 Omega = U + ½mu(1-mu)，
+        对应 C_Belbruno = C_Parker + mu(1-mu) approx C_Parker + 0.012。
         两种约定给出相同运动方程（常数项梯度为零），仅 Jacobi 绝对值不同。
         参见 Gómez 2001 Vol. I §2.1.1 Convention A/B。
 
@@ -418,7 +418,8 @@ class CR3BPSystem(System):
         A = np.zeros((6, 6))
         A[:3, 3:] = np.eye(3)
         A[3:, :3] = H
-        # 科里奥利力耦合项：ẍ 含 +2ẏ，ÿ 含 -2ẋ（旋转系中 ω=1 的 Coriolis 加速度）
+        # 科里奥利力耦合项：x_ddot 含 +2 y_dot，y_ddot 含 -2 x_dot
+        # （旋转系中 omega=1 的 Coriolis 加速度）
         A[3, 4] = 2.0
         A[4, 3] = -2.0
 
@@ -467,7 +468,7 @@ class CR3BPSystem(System):
         print("CR3BP 系统信息")
         print("=" * 60)
         print(f"系统名称：{self.primary_body}-{self.secondary_body}")
-        print(f"质量参数 μ: {self.mu:.6e}")
+        print(f"质量参数 mu: {self.mu:.6e}")
         print(f"主天体：{self.primary_body}")
         print(f"次天体：{self.secondary_body}")
 

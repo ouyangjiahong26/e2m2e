@@ -63,7 +63,7 @@ class TestHaloCoefficients:
 
     @pytest.mark.parametrize("L", [1, 2])
     def test_omega_p_reasonable_range(self, L: int):
-        """omega_p 应在合理范围内（L1 ≈ 2.33, L2 ≈ 1.86, Lyapunov 频率）。"""
+        """omega_p 应在合理范围内（L1 approx 2.33, L2 approx 1.86, Lyapunov 频率）。"""
         coeffs = compute_halo_coefficients(MU, L)
         if L == 1:
             assert 2.0 < coeffs["omega_p"] < 2.6
@@ -71,7 +71,7 @@ class TestHaloCoefficients:
             assert 1.5 < coeffs["omega_p"] < 2.2
 
     def test_l1_gamma_close_to_hill_approximation(self):
-        """L1 gamma 应为正值，接近 Hill 球近似 (μ/3)^(1/3)。"""
+        """L1 gamma 应为正值，接近 Hill 球近似 (mu/3)^(1/3)。"""
         coeffs = compute_halo_coefficients(MU, L=1)
         expected = (MU / 3) ** (1 / 3)
         np.testing.assert_allclose(coeffs["gamma"], expected, rtol=0.06)
@@ -220,7 +220,7 @@ class TestHaloThirdOrderApproximation:
         assert np.min(sv[:, 2]) < 0 or np.max(sv[:, 2]) > 0
 
     def test_north_south_third_order_z_opposite_phase(self):
-        """北和南 Halo z 坐标相位应相差 π。"""
+        """北和南 Halo z 坐标相位应相差 pi。"""
         Au = 0.01
         Aw = 0.01
         sv_north, _, _ = halo_third_order_approximation(
@@ -290,7 +290,7 @@ class TestHaloInitialGuess:
             assert guess["vy0"] < 0
 
     def test_l1_l2_different_period(self):
-        """L2 Halo 半周期应比 L1 长（因 ω_p 更小）。"""
+        """L2 Halo 半周期应比 L1 长（因 omega_p 更小）。"""
         guess_l1 = compute_halo_initial_guess(mu=MU, z_amplitude=0.05, L=1, halo_class=0)
         guess_l2 = compute_halo_initial_guess(mu=MU, z_amplitude=0.05, L=2, halo_class=0)
         assert guess_l2["T_half"] > guess_l1["T_half"]

@@ -1,4 +1,4 @@
-"""闰秒表（TAI−UTC）文件解析。
+"""闰秒表（TAI-UTC）文件解析。
 
 数据层（ADR 0011 迁移，源：``core/coordinate/gmat_eop.py`` 的闰秒部分）。
 只留**数据解析**；时间尺度转换（UTC→TAI→TT→TDB）在

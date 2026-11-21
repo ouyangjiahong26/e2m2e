@@ -9,7 +9,7 @@ use e2m2e_levelset::grid::Grid;
 use e2m2e_levelset::hamiltonian::Hamiltonian;
 use ndarray::{ArrayD, Zip};
 
-/// 一维无粘 Burgers `H = p²/2`（OsherShu burgersLF 的哈密顿量）。
+/// 一维无粘 Burgers `H = p^2/2`（OsherShu burgersLF 的哈密顿量）。
 pub struct Burgers1d;
 
 impl Hamiltonian for Burgers1d {
@@ -33,7 +33,7 @@ impl Hamiltonian for Burgers1d {
         dim: usize,
     ) -> ArrayD<f64> {
         assert_eq!(dim, 0, "一维 Burgers 只有第 0 维");
-        // ∂H/∂p = p，在 [p_min, p_max] 上的极值为两端绝对值的最大者。
+        // partial H/partial p = p，在 [p_min, p_max] 上的极值为两端绝对值的最大者。
         let lo = p_min[0].mapv(f64::abs);
         let hi = p_max[0].mapv(f64::abs);
         Zip::from(&lo).and(&hi).map_collect(|a, b| (*a).max(*b))
@@ -41,7 +41,7 @@ impl Hamiltonian for Burgers1d {
 }
 
 /// 双积分器（doubleIntegratorTTR.m 第 356-384 行）：
-/// `H = -(x₂·p₁ - inputBound·|p₂|)`。
+/// `H = -(x_2·p_1 - inputBound·|p_2|)`。
 pub struct DoubleIntegrator {
     pub input_bound: f64,
 }
@@ -54,8 +54,8 @@ impl Hamiltonian for DoubleIntegrator {
         _phi: &ArrayD<f64>,
         p: &[ArrayD<f64>],
     ) -> ArrayD<f64> {
-        // x₂ 场：各节点第 1 维坐标。
-        // hamValue = -(x₂·p₁ - a·|p₂|) = -x₂·p₁ + a·|p₂|
+        // x_2 场：各节点第 1 维坐标。
+        // hamValue = -(x_2·p_1 - a·|p_2|) = -x_2·p_1 + a·|p_2|
         // （doubleIntegratorTTR.m 第 383-384 行）。
         let x2 = ArrayD::from_shape_fn(grid.shape(), |idx| grid.axis(1)[idx[1]]);
         Zip::from(&x2).and(&p[0]).map_collect(|v, p1| -(v * p1))
@@ -72,9 +72,9 @@ impl Hamiltonian for DoubleIntegrator {
         dim: usize,
     ) -> ArrayD<f64> {
         match dim {
-            // ∂H/∂p₁ = -x₂ → |α| = |x₂|。
+            // partial H/partial p_1 = -x_2 → |alpha| = |x_2|。
             0 => ArrayD::from_shape_fn(grid.shape(), |idx| grid.axis(1)[idx[1]].abs()),
-            // ∂H/∂p₂ = ±inputBound。
+            // partial H/partial p_2 = ±inputBound。
             1 => ArrayD::from_elem(grid.shape(), self.input_bound.abs()),
             _ => panic!("双积分器只有两维"),
         }
@@ -82,7 +82,7 @@ impl Hamiltonian for DoubleIntegrator {
 }
 
 /// 双积分器到原点的最短时间解析解（analyticDoubleIntegratorTTR.m）。
-/// `ttr = -0.5·x₂·|x₂|` 为切换曲线。
+/// `ttr = -0.5·x_2·|x_2|` 为切换曲线。
 pub fn analytic_double_integrator_ttr(x1: f64, x2: f64) -> f64 {
     let switch = -0.5 * x2 * x2.abs();
     if x1 > switch {

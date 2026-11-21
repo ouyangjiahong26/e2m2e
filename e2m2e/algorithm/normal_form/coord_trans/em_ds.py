@@ -10,8 +10,8 @@
     A = DS[:3]
     B = DS[3:]
     q = Q + B        （正向 EM = DS + W 平移）
-    p = P − A
-    Q = q − B        （反向 DS = EM − W 平移）
+    p = P - A
+    Q = q - B        （反向 DS = EM - W 平移）
     P = p + A
 
 即 DS 是 EM 减去替代轨道的平移 ``W(t) = [A(t), B(t)]``——把坐标原点从
@@ -78,7 +78,7 @@ def em_to_ds(
 ) -> npt.NDArray[np.floating]:
     """EM 坐标 → 动力学替代坐标（平移）。
 
-    ``Q = q − B``、``P = p + A``，其中 ``[A, B] = W(t)``。对应 qiao
+    ``Q = q - B``、``P = p + A``，其中 ``[A, B] = W(t)``。对应 qiao
     ``qpEM2qpDS``。
 
     Args:
@@ -105,7 +105,7 @@ def ds_to_em(
 ) -> npt.NDArray[np.floating]:
     """动力学替代坐标 → EM 坐标（平移）。
 
-    ``q = Q + B``、``p = P − A``，其中 ``[A, B] = W(t)``。对应 qiao
+    ``q = Q + B``、``p = P - A``，其中 ``[A, B] = W(t)``。对应 qiao
     ``qpDS2qpEM``。是 :func:`em_to_ds` 的精确逆。
 
     Args:

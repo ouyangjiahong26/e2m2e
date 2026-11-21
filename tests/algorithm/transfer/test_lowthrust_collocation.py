@@ -46,9 +46,9 @@ def test_defect_constraint_vanishes_on_true_trajectory():
     engine = EngineConfig(t_max=0.5, isp=3000.0)
     tf = 100.0  # 短弧
 
-    # 真实传播：满推沿初速方向（θ₁=π/2, θ₂=0）
+    # 真实传播：满推沿初速方向（theta_1=pi/2, theta_2=0）
     state0 = np.concatenate([init, [1000.0]])
-    tf = 50.0  # 短弧；HS 三阶精度随弧长 O(dt⁴) 下降（100s→1.4e-4，50s→4.4e-6）
+    tf = 50.0  # 短弧；HS 三阶精度随弧长 O(dt^4) 下降（100s→1.4e-4，50s→4.4e-6）
     res = propagate_compiled_lowthrust(
         RkMethod.PD45,
         0.0,
@@ -71,7 +71,7 @@ def test_defect_constraint_vanishes_on_true_trajectory():
 
     defects = coll._defect_constraints(z, n_segments=1)
     max_defect = np.max(np.abs(defects))
-    # HS 三阶在 50s 弧缺陷 ~4e-6（随弧长 O(dt⁴) 下降，已验证收敛阶）
+    # HS 三阶在 50s 弧缺陷 ~4e-6（随弧长 O(dt^4) 下降，已验证收敛阶）
     assert max_defect < 1e-5, f"HS 缺陷应 < 1e-5（50s 弧）, got {max_defect:.3e}"
 
 

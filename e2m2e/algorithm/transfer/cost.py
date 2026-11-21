@@ -1,6 +1,6 @@
 """转移轨道脉冲代价计算模块。
 
-提供 ΔV 出发/插入脉冲及总代价的计算。
+提供 Delta V 出发/插入脉冲及总代价的计算。
 """
 
 from typing import NamedTuple
@@ -28,7 +28,7 @@ def compute_transfer_cost(
     final_velocity: np.ndarray,
     insertion_velocity: np.ndarray,
 ) -> TransferCost:
-    """计算两脉冲转移代价 Δv₁ + Δv₂。
+    """计算两脉冲转移代价 Delta v_1 + Delta v_2。
 
     Args:
         departure_state: 出发点六维状态 [x,y,z,vx,vy,vz]。

@@ -47,7 +47,7 @@ class TestCatalogTerminology:
         assert "elliptical_lunar_frozen_orbit" in ORBIT_CLASSES
 
     def test_record_families_cover_every_ingestable_family(self):
-        """闭值集 = 映射表像 ∪ 小写生成器类型 ∪ 设计回落族名（ADR 0044 决策 2）。
+        """闭值集 = 映射表像 cup 小写生成器类型 cup 设计回落族名（ADR 0044 决策 2）。
 
         漂移是静默的（#627 新增 RO 时 ro 就漏在闭值集外）：设计映射表与
         族生成入口，以及 design_orbit 里不在映射表的类型走的小写回落，

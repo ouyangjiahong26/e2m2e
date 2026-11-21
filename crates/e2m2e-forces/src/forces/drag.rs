@@ -4,8 +4,8 @@
 //! - ITRF93 pxform 帧旋转（替代原 ITRFApproxAxes，见 ADR 0019；Python 路径仍用
 //!   ITRFApproxAxes，差异由 ADR 0019 记录）
 //! - 密度：`atmosphere::density(altitude_km, f107, ap)`
-//! - 雅可比：中心差分 FD，扰动 J2000 状态 6 分量计算 ∂a/∂r 与 ∂a/∂v
-//!   （drag 依赖速度，∂a/∂v ≠ 0，接口扩三元组见 ADR 0018）
+//! - 雅可比：中心差分 FD，扰动 J2000 状态 6 分量计算 partial a/partial r 与 partial a/partial v
+//!   （drag 依赖速度，partial a/partial v != 0，接口扩三元组见 ADR 0018）
 
 use crate::atmosphere;
 use crate::geodesy;
@@ -54,10 +54,10 @@ pub enum DragAtmosphere {
 }
 
 impl DragAtmosphere {
-    /// 该高度域内的大气密度（kg/m³），在 ITRF 系位置/历元上求值。
+    /// 该高度域内的大气密度（kg/m^3），在 ITRF 系位置/历元上求值。
     fn density(&self, et: f64, r_itrf: &[f64; 3]) -> Result<f64, SpiceFfiError> {
         match self {
-            // 指数模型只看球面高度（|r| − R_EARTH），逐位与 Python 路径一致。
+            // 指数模型只看球面高度（|r| - R_EARTH），逐位与 Python 路径一致。
             DragAtmosphere::Exponential { f107, ap } => {
                 let r_norm =
                     (r_itrf[0] * r_itrf[0] + r_itrf[1] * r_itrf[1] + r_itrf[2] * r_itrf[2]).sqrt();
@@ -95,8 +95,8 @@ impl DragAtmosphere {
 /// 公式（与 Python `_compute_drag_in_itrf` 逐位一致）：
 /// ```text
 /// v_si = v * 1000
-/// a_km = [-1/2 * ρ * BC * |v_si| * v_si] / 1000
-///      = -1/2 * ρ * BC * 1000 * |v| * v
+/// a_km = [-1/2 * rho * BC * |v_si| * v_si] / 1000
+///      = -1/2 * rho * BC * 1000 * |v| * v
 /// ```
 /// 运算顺序原样保留（`factor` 一次乘出后逐分量相乘），供指数模型与
 /// NRLMSISE-00 两条密度来源共用。
@@ -106,20 +106,20 @@ pub fn drag_from_density(rho: f64, v_bf: &[f64; 3], area: f64, mass: f64, cd: f6
         return [0.0; 3];
     }
 
-    let bc = cd * area / mass; // m²/kg
+    let bc = cd * area / mass; // m^2/kg
 
-    // a_km = −½·ρ·BC·1000·|v_km|·v_km
+    // a_km = -½·rho·BC·1000·|v_km|·v_km
     // 推导（与 Python drag.py:128-140 一致）：
     //   v_si = v_km·1000, |v_si| = |v_km|·1000
-    //   a_si = −½·ρ·BC·|v_si|·v_si = −½·ρ·BC·1000²·|v_km|·v_km
-    //   a_km = a_si / 1000 = −½·ρ·BC·1000·|v_km|·v_km
+    //   a_si = -½·rho·BC·|v_si|·v_si = -½·rho·BC·1000^2·|v_km|·v_km
+    //   a_km = a_si / 1000 = -½·rho·BC·1000·|v_km|·v_km
     let factor = -0.5 * rho * bc * KM_TO_M * v_mag;
     [factor * v_bf[0], factor * v_bf[1], factor * v_bf[2]]
 }
 
 /// 在 body-fixed 系中计算阻力加速度（USSA76 指数密度 + 纯物理公式）。
 ///
-/// 高度取球面高度 `|r| − R_EARTH`（指数模型口径），`f107`/`ap` 为太阳活动参数
+/// 高度取球面高度 `|r| - R_EARTH`（指数模型口径），`f107`/`ap` 为太阳活动参数
 /// （对应 Python `ExponentialAtmosphere.f107`/`.ap`），由调用方从 `DragModel`
 /// 注入的大气模型透传，避免在此硬编码默认值导致与 Python 路径静默分歧。
 ///
@@ -137,7 +137,7 @@ pub fn drag_accel_in_body_fixed(
 ) -> [f64; 3] {
     let r_norm = (r_bf[0] * r_bf[0] + r_bf[1] * r_bf[1] + r_bf[2] * r_bf[2]).sqrt();
     let altitude_km = r_norm - EARTH_RADIUS_KM;
-    let rho = atmosphere::density(altitude_km, f107, ap); // kg/m³
+    let rho = atmosphere::density(altitude_km, f107, ap); // kg/m^3
     drag_from_density(rho, v_bf, area, mass, cd)
 }
 
@@ -183,7 +183,7 @@ pub fn drag_accel(
     Ok(a_prop)
 }
 
-/// 计算 drag 加速度 + 有限差分雅可比矩阵（∂a/∂r, ∂a/∂v）。
+/// 计算 drag 加速度 + 有限差分雅可比矩阵（partial a/partial r, partial a/partial v）。
 ///
 /// FD 在 J2000 分量上实施中心差分、封装完整管线（12 次 accel 评估）。
 #[allow(clippy::too_many_arguments)]
@@ -198,10 +198,10 @@ pub fn drag_accel_and_jacobian(
 ) -> Result<AccelDrag, SpiceFfiError> {
     let acc0 = drag_accel(et, state, area, mass, cd, atmosphere, propagation_frame)?;
 
-    // 中心差分步长：√ε · max(1, |component|)，与 GravityField/SRP 统一
+    // 中心差分步长：sqrt(epsilon) · max(1, |component|)，与 GravityField/SRP 统一
     let h_step = |val: f64| -> f64 { (f64::EPSILON.sqrt() * val.abs().max(1.0)).max(1e-6) };
 
-    // ∂a/∂r：扰动 state[0:3]
+    // partial a/partial r：扰动 state[0:3]
     let mut jac_da_dr = [[0.0_f64; 3]; 3];
     for dim in 0..3 {
         let h = h_step(state[dim]);
@@ -216,7 +216,7 @@ pub fn drag_accel_and_jacobian(
         }
     }
 
-    // ∂a/∂v：扰动 state[3:6]
+    // partial a/partial v：扰动 state[3:6]
     let mut jac_da_dv = [[0.0_f64; 3]; 3];
     for dim in 0..3 {
         let h = h_step(state[3 + dim]);
@@ -342,7 +342,7 @@ mod tests {
 
     /// f107/ap 必须真正透传到 density，而非硬编码默认值。
     ///
-    /// 阻力加速度 ∝ ρ ∝ solar_activity_factor(f107, ap)，故非默认配置下的加速度
+    /// 阻力加速度 propto rho propto solar_activity_factor(f107, ap)，故非默认配置下的加速度
     /// 应严格等于默认配置加速度乘以因子比。若函数仍硬编码 150/15，两组结果会
     /// 完全相同，比例恒为 1，本测试即失败。
     #[test]
@@ -372,7 +372,7 @@ mod tests {
             }
         }
 
-        // sanity：非默认配置下加速度确实不同（因子比 ≠ 1）
+        // sanity：非默认配置下加速度确实不同（因子比 != 1）
         let mag_default =
             (acc_default[0].powi(2) + acc_default[1].powi(2) + acc_default[2].powi(2)).sqrt();
         let mag_hot = (acc_hot[0].powi(2) + acc_hot[1].powi(2) + acc_hot[2].powi(2)).sqrt();

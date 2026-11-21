@@ -13,7 +13,7 @@ Hamilton 正则方程右端项（避免 qiao 原版的除法 0/0）。
 
 参考：
 - qiao ``propagate_parametric`` / ``_eval_hamiltonian_rhs``
-- Gómez vol III 2.7：约化 H⁰ 在 ``(ξ, η)`` 中心坐标上的流
+- Gómez vol III 2.7：约化 H^0 在 ``(xi, eta)`` 中心坐标上的流
 - ``run_nrho_normal_form.py`` 的约定注释（CM 坐标、降幂写法、双曲钳制）
 """
 
@@ -44,13 +44,13 @@ def _eval_hamiltonian_rhs(
 
         \\dot q_i = \\partial H/\\partial p_i, \\quad \\dot p_i = -\\partial H/\\partial q_i
 
-    偏导用**降幂写法**：对单项式先算完整幂 ``m = c·∏x_k^{n_k}``，再对方向 k
+    偏导用**降幂写法**：对单项式先算完整幂 ``m = c·prod x_k^{n_k}``，再对方向 k
     乘 ``n_k`` 并降一次幂（``x_k^{n_k} = x_k^{n_k-1} \\cdot x_k``，故
-    ``∂/∂x_k (c·x_k^{n_k}·...) = c·n_k·x_k^{n_k-1}·...``）。实现上先算
+    ``partial/partial x_k (c·x_k^{n_k}·...) = c·n_k·x_k^{n_k-1}·...``）。实现上先算
     ``m``，再乘 ``n_k / x_k`` 等价于乘 ``n_k`` 并把 ``x_k`` 的幂降一次
     但直接 ``m / x_k`` 在 ``x_k=0`` 时除零。改用：先算不含 ``x_k`` 的部分
     ``m_{\\bar k} = m / x_k^{n_k}`` （解析地，不真的除），再
-    ``∂/∂x_k = c·n_k·x_k^{n_k-1}·m_{\\bar k}``。
+    ``partial/partial x_k = c·n_k·x_k^{n_k-1}·m_{\\bar k}``。
 
     本实现用逐项累积 + 降幂的方式：对每项先算 ``m`` （完整幂积），再对每个
     非零指数方向，贡献 ``n_k · m / x_k``：但为避免除零，改写成
@@ -65,7 +65,7 @@ def _eval_hamiltonian_rhs(
         tlist: 系数时间序列的网格（``np.interp`` 用）。
 
     Returns:
-        ``(6,)`` 右端项 ``[q̇1,q̇2,q̇3,ṗ1,ṗ2,ṗ3]``。
+        ``(6,)`` 右端项 ``[q_dot1,q_dot2,q_dot3,p_dot1,p_dot2,p_dot3]``。
     """
     X_arr = np.asarray(X, dtype=float).ravel()
     dX = np.zeros(6, dtype=float)
@@ -79,10 +79,10 @@ def _eval_hamiltonian_rhs(
         if val == 0.0:
             continue
 
-        # q̇_i = ∂H/∂p_i：对 p_i 降幂。p_i 指数对应 n4(p1), n5(p2), n6(p3)。
+        # q_dot_i = partial H/partial p_i：对 p_i 降幂。p_i 指数对应 n4(p1), n5(p2), n6(p3)。
         # m = val · q1^n1 · q2^n2 · q3^n3 · p1^n4 · p2^n5 · p3^n6
-        # ∂H/∂p_i = val · n_{p_i} · (其余不变) · p_i^{n_{p_i}-1}
-        # 用降幂：先算 m，再 ∂H/∂p_i = m · n_{p_i} / p_i。
+        # partial H/partial p_i = val · n_{p_i} · (其余不变) · p_i^{n_{p_i}-1}
+        # 用降幂：先算 m，再 partial H/partial p_i = m · n_{p_i} / p_i。
         # 为避免除零，直接按幂重组：对 p_i 方向，幂积用 p_i^(n-1) 而非 p_i^n / p_i。
         q1, q2, q3, p1, p2, p3 = X_arr
 
@@ -95,8 +95,8 @@ def _eval_hamiltonian_rhs(
                 return 0.0  # 0^n (n>0) = 0
             return base**exp
 
-        # q̇_i = ∂H/∂p_i：p_i 指数降 1，乘 n_{p_i}
-        if n4 > 0:  # ∂/∂p1
+        # q_dot_i = partial H/partial p_i：p_i 指数降 1，乘 n_{p_i}
+        if n4 > 0:  # partial/partial p1
             dX[0] += (
                 val
                 * n4
@@ -109,7 +109,7 @@ def _eval_hamiltonian_rhs(
                     * _pow(p3, n6)
                 )
             )
-        if n5 > 0:  # ∂/∂p2
+        if n5 > 0:  # partial/partial p2
             dX[1] += (
                 val
                 * n5
@@ -122,7 +122,7 @@ def _eval_hamiltonian_rhs(
                     * _pow(p3, n6)
                 )
             )
-        if n6 > 0:  # ∂/∂p3
+        if n6 > 0:  # partial/partial p3
             dX[2] += (
                 val
                 * n6
@@ -136,8 +136,8 @@ def _eval_hamiltonian_rhs(
                 )
             )
 
-        # ṗ_i = -∂H/∂q_i：q_i 指数降 1，乘 -n_{q_i}
-        if n1 > 0:  # -∂/∂q1
+        # p_dot_i = -partial H/partial q_i：q_i 指数降 1，乘 -n_{q_i}
+        if n1 > 0:  # -partial/partial q1
             dX[3] -= (
                 val
                 * n1
@@ -150,7 +150,7 @@ def _eval_hamiltonian_rhs(
                     * _pow(p3, n6)
                 )
             )
-        if n2 > 0:  # -∂/∂q2
+        if n2 > 0:  # -partial/partial q2
             dX[4] -= (
                 val
                 * n2
@@ -163,7 +163,7 @@ def _eval_hamiltonian_rhs(
                     * _pow(p3, n6)
                 )
             )
-        if n3 > 0:  # -∂/∂q3
+        if n3 > 0:  # -partial/partial q3
             dX[5] -= (
                 val
                 * n3
@@ -194,11 +194,11 @@ def propagate_parametric(
     """表征参数链外推（M0 流：Hamilton 正则方程，DOP853 积分器）。
 
     在中心流形上积分 Hamilton 正则方程（钳制双曲方向 ``q1/p1=0``），逐时刻
-    转回 rho。这是约化 Hamilton ``H⁰`` 的流：Lissajous 轨道。
+    转回 rho。这是约化 Hamilton ``H^0`` 的流：Lissajous 轨道。
 
     **坐标约定**：积分在 **CM 笛卡尔坐标** ``[q1,q2,q3,p1,p2,p3]`` 上进行
     （:func:`_eval_hamiltonian_rhs` 的正则方程），输入输出端经
-    ``param_to_cm``/``cm_to_param`` 与表征参数 ``(q1,p1,I2,θ2,I3,θ3)``
+    ``param_to_cm``/``cm_to_param`` 与表征参数 ``(q1,p1,I2,theta2,I3,theta3)``
     互转。不要直接把 param 当笛卡尔积分：作用量-角变量不是正则坐标。
 
     Args:

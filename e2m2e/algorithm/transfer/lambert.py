@@ -65,9 +65,9 @@ def solve_lambert(
         r0: 出发位置 ``[x, y, z]``，km
         rf: 到达位置 ``[x, y, z]``，km
         tof: 飞行时间，s
-        mu: 中心天体 GM，km³/s²
-        direction: ``"short"`` 表示转移角 < π，``"long"`` 表示 > π
-        revs: 完整圈数；≥ 1 时返回右分支（低能）解
+        mu: 中心天体 GM，km^3/s^2
+        direction: ``"short"`` 表示转移角 < pi，``"long"`` 表示 > pi
+        revs: 完整圈数； >= 1 时返回右分支（低能）解
 
     Returns:
         :class:`LambertSolution`
@@ -112,7 +112,7 @@ def solve_lambert_batch(
         r0_list: 出发位置列表，形状 ``(N, 3)``，km
         rf_list: 到达位置列表，形状 ``(N, 3)``，km
         tof_grid: 飞行时间网格，形状 ``(M,)``，s
-        mu: 中心天体 GM，km³/s²
+        mu: 中心天体 GM，km^3/s^2
         direction: ``"short"`` 或 ``"long"``
         revs: 完整圈数
 

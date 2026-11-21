@@ -15,7 +15,7 @@ use e2m2e_propagation::rk_methods::RkMethod;
 ///
 /// - ``bodies``: 天体名称列表（如 ``["EARTH", "MOON", "SUN"]`` ）
 /// - ``origin``: 原点天体名称（如 ``"EARTH"`` ）
-/// - ``gm_values``: 各天体的 GM（km³/s²），与 ``bodies`` 一一对应
+/// - ``gm_values``: 各天体的 GM（km^3/s^2），与 ``bodies`` 一一对应
 /// - ``t_span``: ``(t_start, t_end)`` 积分区间（SPICE et 秒）
 /// - ``t_eval``: 输出时间点数组
 /// - ``initial_state``: 初始状态 ``[x, y, z, vx, vy, vz]`` （km, km/s）
@@ -182,7 +182,7 @@ pub fn propagate_with_state_py(
 /// - ``max_steps``: 最大步数，``None`` 则用默认上限
 /// - ``sens_params``: 可选，``[(force_index, "cr"|"cd"), ...]`` 参数敏感列。
 ///   ``force_index`` 是 ``forces_py`` 中的下标；每条参数追加
-///   ``∂[r,v]/∂p`` 敏感列（ASSIST 式一阶变分方程）。
+///   ``partial [r,v]/partial p`` 敏感列（ASSIST 式一阶变分方程）。
 ///
 /// **返回**
 ///

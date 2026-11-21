@@ -1,7 +1,7 @@
 """Normal-form 归一化常数与平动点几何工具。
 
 集中存放 qiao ``Global_File.py`` / ``Calc_LPstate.py`` 中固化下来的物理
-与几何常量，以及从给定质量比反解平动点无量纲坐标、共线点 γ 值的辅助函数。
+与几何常量，以及从给定质量比反解平动点无量纲坐标、共线点 gamma 值的辅助函数。
 
 本模块刻意保持为零依赖（仅依赖 ``numpy``），方便上层模块在 ``__init__``
 阶段按需加载。``sympy`` / ``joblib`` 只在各化简器内部惰性导入。
@@ -53,9 +53,9 @@ BASE_FREQUENCIES: tuple[float, ...] = (
     1.00402177967,
 )
 
-#: 共线平动点 L1/L2/L3 的 γ 值（qiao Calc_LPstate.py 中固化）。
-#: 物理含义：r_LP = (1 ± γ) * R_EM (L1/L2) 或 r_LP = -γ * R_EM (L3)，
-#: 其中 γ 在 CR3BP 无量纲坐标下表示平动点距最近大天体的归一化距离。
+#: 共线平动点 L1/L2/L3 的 gamma 值（qiao Calc_LPstate.py 中固化）。
+#: 物理含义：r_LP = (1 ± gamma) * R_EM (L1/L2) 或 r_LP = -gamma * R_EM (L3)，
+#: 其中 gamma 在 CR3BP 无量纲坐标下表示平动点距最近大天体的归一化距离。
 _COLLINEAR_GAMMAS: dict[LibrationPoint, float] = {
     LibrationPoint.L1: 0.150934288618019,
     LibrationPoint.L2: 0.167832751054508,
@@ -64,7 +64,7 @@ _COLLINEAR_GAMMAS: dict[LibrationPoint, float] = {
 
 #: qiao 中心流形频率与特征指数（按平动点分别给出）。
 #: 对共线点 (L1/L2/L3) 分别对应 (nu1, nu2, lambda)；三角点 (L4/L5) 在
-#: 严格 CR3BP 下 lambda≈0，但 qiao 在太阳扰动下给出微小正值。
+#: 严格 CR3BP 下 lambda approx 0，但 qiao 在太阳扰动下给出微小正值。
 _CENTRAL_PARAMS: dict[LibrationPoint, tuple[float, float, float]] = {
     LibrationPoint.L1: (2.33774371420711, 2.27427342163957, 2.93924602471),
     LibrationPoint.L2: (1.86464967793235, 1.79093984309149, 2.16475967850),
@@ -123,14 +123,14 @@ def compute_libration_position(
 ) -> npt.NDArray[np.floating]:
     """计算无量纲会合系下平动点位置。
 
-    对共线点 (L1/L2/L3)，qiao 使用固化 γ 值；如 ``gamma`` 为 ``None`` 则
+    对共线点 (L1/L2/L3)，qiao 使用固化 gamma 值；如 ``gamma`` 为 ``None`` 则
     退回到 ``fsolve`` 求解与 e2m2e 内部 ``CR3BPSystem.compute_libration_points``
-    一致的非线性方程。三角点 (L4/L5) 给出解析精确位置，与 γ 无关。
+    一致的非线性方程。三角点 (L4/L5) 给出解析精确位置，与 gamma 无关。
 
     Args:
         point: 平动点枚举。
         mu: 系统质量比。
-        gamma: 共线点的 γ 值；为 ``None`` 时自动求解。
+        gamma: 共线点的 gamma 值；为 ``None`` 时自动求解。
 
     Returns:
         形状 ``(3,)`` 的无量纲会合系坐标 ``[x, y, z]``。
@@ -168,12 +168,12 @@ def compute_libration_position(
         return np.array([1.0 - gamma, 0.0, 0.0], dtype=float)
     if point is LibrationPoint.L2:
         return np.array([1.0 + gamma, 0.0, 0.0], dtype=float)
-    # L3（地球外侧，距地球 γ；地心会合系地球在原点）
+    # L3（地球外侧，距地球 gamma；地心会合系地球在原点）
     return np.array([-gamma, 0.0, 0.0], dtype=float)
 
 
 def libration_gamma(point: LibrationPoint) -> float:
-    """返回共线平动点的 qiao 固化 γ 值。
+    """返回共线平动点的 qiao 固化 gamma 值。
 
     Args:
         point: 必须是 ``LibrationPoint.L1``/``L2``/``L3`` 之一。
@@ -184,7 +184,7 @@ def libration_gamma(point: LibrationPoint) -> float:
     try:
         return _COLLINEAR_GAMMAS[point]
     except KeyError as exc:
-        raise ValueError(f"γ 仅对共线平动点 (L1/L2/L3) 有定义，得到 {point!r}") from exc
+        raise ValueError(f"gamma 仅对共线平动点 (L1/L2/L3) 有定义，得到 {point!r}") from exc
 
 
 def central_frequencies(
@@ -200,7 +200,7 @@ def central_frequencies(
 
 
 def characteristic_exponent(point: LibrationPoint) -> float:
-    """返回 qiao 特征指数 λ。
+    """返回 qiao 特征指数 lambda。
 
     Args:
         point: 平动点枚举。

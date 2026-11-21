@@ -323,7 +323,7 @@ class MultipleShooting:
             prev_res: float | None = None
             for iteration in range(_max_iter):
                 # === 第一步：逐段积分，收集 STM、终端状态和端点处的状态导数 ===
-                stms = []  # 各段的状态转移矩阵 Φ(t_{i+1}; t_i)
+                stms = []  # 各段的状态转移矩阵 Phi(t_{i+1}; t_i)
                 final_states = []  # 各段积分终端状态
                 f_starts = []  # 各段起始点处的状态导数 f(t_i, x_i)
                 f_ends = []  # 各段终止点处的状态导数 f(t_{i+1}, x_{i+1})
@@ -402,7 +402,7 @@ class MultipleShooting:
                     f_ends.append(self.dynamics.equations_of_motion(t_work[i + 1], final_state))
 
                 # === 第二步：构建残差向量 F ===
-                # 残差定义：F_i = φ(t_{i+1}; t_i, x_i) - x_{i+1}
+                # 残差定义：F_i = phi(t_{i+1}; t_i, x_i) - x_{i+1}
                 # 即第 i 段积分终端状态与第 i+1 个节点状态的差值
                 F = np.zeros(n_seg * 6)
                 for i in range(n_seg):
@@ -460,13 +460,15 @@ class MultipleShooting:
                     for i in range(n_seg):
                         r_start = i * 6
                         r_end = (i + 1) * 6
-                        # 对 x_i 的偏导：∂F_i/∂x_i = Φ_i（状态转移矩阵）
+                        # 对 x_i 的偏导：partial F_i/partial x_i = Phi_i（状态转移矩阵）
                         DF[r_start:r_end, i * 6 : (i + 1) * 6] = stms[i]
-                        # 对 x_{i+1} 的偏导：∂F_i/∂x_{i+1} = -I_6
+                        # 对 x_{i+1} 的偏导：partial F_i/partial x_{i+1} = -I_6
                         DF[r_start:r_end, (i + 1) * 6 : (i + 2) * 6] = -I6
-                        # 对 t_i 的偏导：∂F_i/∂t_i = -f(t_i, x_i)（缩短起始时间的影响）
+                        # 对 t_i 的偏导：partial F_i/partial t_i = -f(t_i, x_i)
+                        # （缩短起始时间的影响）
                         DF[r_start:r_end, N * 6 + i] = -f_starts[i]
-                        # 对 t_{i+1} 的偏导：∂F_i/∂t_{i+1} = f(t_{i+1}, φ_i)（延长终止时间的影响）
+                        # 对 t_{i+1} 的偏导：partial F_i/partial t_{i+1} = f(t_{i+1}, phi_i)
+                        # （延长终止时间的影响）
                         DF[r_start:r_end, N * 6 + i + 1] = f_ends[i]
                 else:
                     # 固定时间修正：变量仅为 [x_0, x_1, ..., x_{N-1}]
@@ -477,9 +479,9 @@ class MultipleShooting:
                     for i in range(n_seg):
                         r_start = i * 6
                         r_end = (i + 1) * 6
-                        # 对 x_i 的偏导：∂F_i/∂x_i = Φ_i
+                        # 对 x_i 的偏导：partial F_i/partial x_i = Phi_i
                         DF[r_start:r_end, i * 6 : (i + 1) * 6] = stms[i]
-                        # 对 x_{i+1} 的偏导：∂F_i/∂x_{i+1} = -I_6
+                        # 对 x_{i+1} 的偏导：partial F_i/partial x_{i+1} = -I_6
                         DF[r_start:r_end, (i + 1) * 6 : (i + 2) * 6] = -I6
 
                 # === 第四步：最小二乘求解修正量并更新变量 ===
@@ -651,7 +653,7 @@ def sample_patch_points_drop_near_perilune(
 
     NRHO 近月点速度大、STM 条件数高。把节点加密到近月点附近（
     :func:`sample_patch_points_perilune_clustered`）或让节点落在近月点上，
-    会让星历多重打靶残差卡在约 10² km。秦理民等 2024 的多点打靶离散策略
+    会让星历多重打靶残差卡在约 10^2 km。秦理民等 2024 的多点打靶离散策略
     是**删除**近月点附近的离散点，让节点落在条件数较好的弧段。
 
     实现：先积分一圈定位近月点，再在窗口 ``[t_p - w, t_p + w]`` 之外的

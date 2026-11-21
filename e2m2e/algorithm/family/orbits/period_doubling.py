@@ -19,15 +19,15 @@
 
 三条分岔判据（同一成员上同时成立，逐条返回数值）：
 
-1. Broucke 图判据 ``f = 2 + β − 2α`` 归零。α、β 为单值矩阵 M 的两个
+1. Broucke 图判据 ``f = 2 + beta - 2 alpha`` 归零。alpha、beta 为单值矩阵 M 的两个
    Broucke 稳定性标量（Broucke 1969；本文口径取 Li、Tao、Jiang 2022，
-   Aerospace 9:454，表 1）：``α = 2 − tr(M)``、
-   ``β = ½[α² + 2 − tr(M²)]``。可分解为
-   ``f = (s₂ + 2)(s₃ + 2)``（``sᵢ = λᵢ + 1/λᵢ`` 为两个非平凡乘子对
+   Aerospace 9:454，表 1）：``alpha = 2 - tr(M)``、
+   ``beta = ½[alpha^2 + 2 - tr(M^2)]``。可分解为
+   ``f = (s_2 + 2)(s_3 + 2)``（``s_i = lambda_i + 1/lambda_i`` 为两个非平凡乘子对
    的迹型指数），任一非平凡乘子对到达负一即严格归零；周期倍化线即
-   Broucke 图中的 ``β + 2 = 2α``。f 有符号且跨分岔变号，定位二分直接
+   Broucke 图中的 ``beta + 2 = 2 alpha``。f 有符号且跨分岔变号，定位二分直接
    用它。
-2. 约化雅可比最小奇异值归零。约化雅可比取 2T 闭合雅可比 ``M(2T) − I``
+2. 约化雅可比最小奇异值归零。约化雅可比取 2T 闭合雅可比 ``M(2T) - I``
    的对称扇区 3×3 子块（行列取 XZ 对称形态的自由槽位 x、z、vy；两条子
    族都保持 XZ 对称，分岔方向落在该扇区）。母族切向恒在该子块的核中
    （族在对称扇区内演化），故判据取扣除该恒零核后的最小奇异值（三个
@@ -35,10 +35,10 @@
    因子族方向并入核而归零；反称（面内）扇区在相关成员处谱条件数可达
    1e3，直接用全 6×6 或反称扇区会把成员数值噪声放大到 1e-2 量级，对称
    扇区子块无此问题。
-3. 单值矩阵存在特征值负一：``min |λ(M) + 1|`` 归零（平凡乘子对贴着
+3. 单值矩阵存在特征值负一：``min |lambda(M) + 1|`` 归零（平凡乘子对贴着
    +1，不干扰）。
 
-数值口径（地月 DE421 基准，μ = 0.012150585350562453）：
+数值口径（地月 DE421 基准，mu = 0.012150585350562453）：
 
 - 0 形族分岔位置高精度复算值为 x0 = 1.109352298816（issue #821 记录，
   库内同基准复核一致，母 halo 周期 2.7653 TU 即 12.0 d）；本实现定位
@@ -46,7 +46,7 @@
 - 8 字形族分岔位置文献值为 x0 = 1.0118（Grebow 2006 表 3.13 首行，四
   位小数，对应舍入量级 5e-5）；本实现定位值 1.011829，与文献值相差
   2.9e-5，在文献舍入量级内但不满足 1e-6 逐位一致（Grebow 使用的
-  μ = 0.0121505856 与特征尺度同库内 DE421 基准存在微小差异，四位小数
+  mu = 0.0121505856 与特征尺度同库内 DE421 基准存在微小差异，四位小数
   文献值本身不承载更高精度，不调参凑数）。
 - 定位成员处的三判据实测：f 在 4e-10 到 2e-9、约化奇异值在 3e-11 到
   5e-9、乘子距离在 4e-6 到 4e-5（乘子以 sqrt(参数距离) 速率趋近负一，
@@ -114,16 +114,16 @@ class PeriodDoublingPoint:
     period: float
     #: 分岔成员的族参数 x0。
     x0: float
-    #: Broucke 图判据 f = 2 + β − 2α（分岔处为零）。
+    #: Broucke 图判据 f = 2 + beta - 2 alpha（分岔处为零）。
     broucke_f: float
-    #: Broucke 稳定性标量 α = 2 − tr(M)。
+    #: Broucke 稳定性标量 alpha = 2 - tr(M)。
     broucke_alpha: float
-    #: Broucke 稳定性标量 β = ½[α² + 2 − tr(M²)]。
+    #: Broucke 稳定性标量 beta = ½[alpha^2 + 2 - tr(M^2)]。
     broucke_beta: float
     #: 约化雅可比（2T 闭合雅可比对称扇区子块）扣除族切向恒零核后的
     #: 最小奇异值。
     reduced_sigma: float
-    #: 单值矩阵最接近负一的特征值距离 min |λ + 1|。
+    #: 单值矩阵最接近负一的特征值距离 min |lambda + 1|。
     multiplier_gap: float
     #: 负一乘子的特征向量（6 维复向量；实部与虚部张分岔平面，起链
     #: deflection 两个待试方向）。
@@ -131,16 +131,16 @@ class PeriodDoublingPoint:
 
 
 def _broucke_indices(matrix: np.ndarray) -> tuple[float, float]:
-    """Broucke 稳定性标量 (α, β) = (2 − tr M, ½[α² + 2 − tr M²])。"""
+    """Broucke 稳定性标量 (alpha, beta) = (2 - tr M, ½[alpha^2 + 2 - tr M^2])。"""
     alpha = 2.0 - float(np.trace(matrix))
     beta = 0.5 * (alpha * alpha + 2.0 - float(np.trace(matrix @ matrix)))
     return alpha, beta
 
 
 def broucke_period_doubling_f(matrix: np.ndarray) -> float:
-    """Broucke 图周期倍化判据 f = 2 + β − 2α（任一乘子对到负一即归零）。
+    """Broucke 图周期倍化判据 f = 2 + beta - 2 alpha（任一乘子对到负一即归零）。
 
-    f = (s₂ + 2)(s₃ + 2)，sᵢ 为两个非平凡乘子对的迹型指数；跨分岔变
+    f = (s_2 + 2)(s_3 + 2)，s_i 为两个非平凡乘子对的迹型指数；跨分岔变
     号，可直接作二分判据。
     """
     alpha, beta = _broucke_indices(matrix)
@@ -154,7 +154,7 @@ _SYMMETRIC_SLOTS = (0, 2, 4)
 def reduced_jacobian_sigma(dynamics: CR3BPDynamics, state: np.ndarray, period: float) -> float:
     """2T 闭合雅可比对称扇区子块扣除族切向恒零核后的最小奇异值。
 
-    子块取 ``M(2T) − I`` 的行列 (x, z, vy) 槽位（XZ 对称形态的自由变
+    子块取 ``M(2T) - I`` 的行列 (x, z, vy) 槽位（XZ 对称形态的自由变
     量）。母族在对称扇区内演化，族切向恒为该子块零向量，最小奇异值恒
     近零；返回三个奇异值的第二小者，分岔成员处因子族起链方向并入核而
     归零（正则成员 O(0.1) 以上）。``period`` 为成员单圈周期，内部由
@@ -170,7 +170,7 @@ def reduced_jacobian_sigma(dynamics: CR3BPDynamics, state: np.ndarray, period: f
 def _bifurcation_criteria(
     dynamics: CR3BPDynamics, orbit: Orbit
 ) -> tuple[float, np.ndarray, float, float]:
-    """成员处的 (f, M, min|λ+1|, 约化奇异值)；M 为单圈单值矩阵。"""
+    """成员处的 (f, M, min|lambda+1|, 约化奇异值)；M 为单圈单值矩阵。"""
     assert orbit.period is not None
     matrix = monodromy(dynamics, orbit.states[0], float(orbit.period))
     f = broucke_period_doubling_f(matrix)
@@ -547,7 +547,7 @@ def _generate_period_doubled_family(
     point = _nearest_point(points, reference_x0)
     seed_state, seed_period = _seed_child_branch(dynamics, point)
     # PAL 行走器返回种子加 n 条新成员；n_orbits 是含种子的总数上限
-    # （与响应契约 generated ≤ requested 一致），故行走请求 n−1 条。
+    # （与响应契约 generated <= requested 一致），故行走请求 n-1 条。
     raw = spatial_full_period_pal_py(
         float(dynamics.system.mu),
         seed_state.tolist(),
@@ -679,7 +679,7 @@ def design_ring_family(
     族参数为成员最大 x 垂直 y=0 穿越点的 x 坐标（km，会合系 DU × 特征
     长度）。母 halo 周期约 2.765 TU（约 12.0 d），子族成员在 2T 上闭合，
     出生成员周期 5.527 TU，已验证段周期 5.53 到 6.37 TU；x-y 投影为椭圆、
-    y-z 投影为闭合圆环（成员跨越南北半球，北族成员也南探到 z 约 −0.06）。
+    y-z 投影为闭合圆环（成员跨越南北半球，北族成员也南探到 z 约 -0.06）。
 
     穿越形态口径（与 issue #821 预期的差异，如实记录）：成员每周期 4 次
     y=0 穿越，其中 2 次垂直、2 次斜穿越。出生极限成员即母 halo 的倍周

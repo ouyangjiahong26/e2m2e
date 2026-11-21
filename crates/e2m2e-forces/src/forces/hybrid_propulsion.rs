@@ -53,7 +53,7 @@ impl Default for ElectricPropulsion {
 /// 混合推进系统（化学 + 电推进）。
 ///
 /// 支持两种推进方式的组合使用：
-/// - 化学推进：瞬时速度改变（impulsive Δv）
+/// - 化学推进：瞬时速度改变（impulsive Delta v）
 /// - 电推进：连续小推力（continuous low-thrust）
 #[derive(Debug, Clone, Copy, Default)]
 pub struct HybridPropulsion {
@@ -73,13 +73,13 @@ impl HybridPropulsion {
     ///
     /// # 参数
     /// - `mass`: 航天器质量（kg）
-    /// - `chemical_throttle`: 化学推进推力幅值 ∈ [0, 1]
-    /// - `electric_throttle`: 电推进推力幅值 ∈ [0, 1]
+    /// - `chemical_throttle`: 化学推进推力幅值 in [0, 1]
+    /// - `electric_throttle`: 电推进推力幅值 in [0, 1]
     /// - `chemical_direction`: 化学推进方向单位向量
     /// - `electric_direction`: 电推进方向单位向量
     ///
     /// # 返回
-    /// 总加速度（km/s²）
+    /// 总加速度（km/s^2）
     pub fn acceleration(
         &self,
         mass: f64,
@@ -131,7 +131,7 @@ impl HybridPropulsion {
     /// # 返回
     /// 质量流率（kg/s）
     pub fn mass_flow_rate(&self, chemical_throttle: f64, electric_throttle: f64) -> f64 {
-        let g0 = 9.81; // m/s²
+        let g0 = 9.81; // m/s^2
 
         // 化学推进质量流率
         let mdot_chem = if chemical_throttle > 0.0 {
@@ -150,19 +150,19 @@ impl HybridPropulsion {
         mdot_chem + mdot_elec
     }
 
-    /// 计算化学推进脉冲 Δv。
+    /// 计算化学推进脉冲 Delta v。
     ///
     /// # 参数
     /// - `mass_before`: 脉冲前质量（kg）
     /// - `propellant_mass`: 燃料质量（kg）
     ///
     /// # 返回
-    /// 速度增量 Δv（km/s）
+    /// 速度增量 Delta v（km/s）
     pub fn chemical_delta_v(&self, mass_before: f64, propellant_mass: f64) -> f64 {
-        let g0 = 9.81; // m/s²
+        let g0 = 9.81; // m/s^2
         let mass_after = mass_before - propellant_mass;
 
-        // 火箭方程：Δv = Isp * g0 * ln(m_before / m_after)
+        // 火箭方程：Delta v = Isp * g0 * ln(m_before / m_after)
         let dv_m_s = self.chemical.isp * g0 * (mass_before / mass_after).ln();
         dv_m_s / 1000.0 // 转换为 km/s
     }
@@ -176,10 +176,10 @@ impl HybridPropulsion {
     /// # 返回
     /// 燃料质量（kg）
     pub fn electric_propellant_mass(&self, delta_v: f64, mass_before: f64) -> f64 {
-        let g0 = 9.81; // m/s²
+        let g0 = 9.81; // m/s^2
         let dv_m_s = delta_v * 1000.0;
 
-        // 火箭方程：m_prop = m_before * (1 - exp(-Δv / (Isp * g0)))
+        // 火箭方程：m_prop = m_before * (1 - exp(-Delta v / (Isp * g0)))
         mass_before * (1.0 - (-dv_m_s / (self.electric.isp * g0)).exp())
     }
 }
@@ -216,7 +216,7 @@ mod tests {
             &[1.0, 0.0, 0.0],
         );
 
-        // 电推进加速度：a = T/m = 1.0 N / 1500 kg = 6.67e-4 m/s² = 6.67e-7 km/s²
+        // 电推进加速度：a = T/m = 1.0 N / 1500 kg = 6.67e-4 m/s^2 = 6.67e-7 km/s^2
         let expected = 1.0 / 1500.0 / 1000.0;
         assert!((a[0] - expected).abs() < 1e-10);
     }
@@ -241,7 +241,7 @@ mod tests {
 
         let dv = hybrid.chemical_delta_v(mass_before, propellant_mass);
 
-        // Δv = Isp * g0 * ln(m_before / m_after) = 400 * 9.81 * ln(1500/1400) ≈ 268 m/s ≈ 0.268 km/s
+        // Delta v = Isp * g0 * ln(m_before / m_after) = 400 * 9.81 * ln(1500/1400) approx 268 m/s approx 0.268 km/s
         assert!(dv > 0.26 && dv < 0.28);
     }
 
@@ -253,8 +253,8 @@ mod tests {
 
         let prop = hybrid.electric_propellant_mass(delta_v, mass_before);
 
-        // m_prop = m_before * (1 - exp(-Δv / (Isp * g0)))
-        // = 1500 * (1 - exp(-1000 / (3000 * 9.81))) ≈ 50 kg
+        // m_prop = m_before * (1 - exp(-Delta v / (Isp * g0)))
+        // = 1500 * (1 - exp(-1000 / (3000 * 9.81))) approx 50 kg
         assert!(prop > 45.0 && prop < 55.0);
     }
 }

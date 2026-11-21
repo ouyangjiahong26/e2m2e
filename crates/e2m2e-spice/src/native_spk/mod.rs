@@ -116,7 +116,7 @@ pub fn daf_file_count() -> usize {
     store().len()
 }
 
-/// (含 ≥1 个 SPK 段的 DAF 文件数, 含 ≥1 个 BPC 段的 DAF 文件数)
+/// (含 >= 1 个 SPK 段的 DAF 文件数, 含 >= 1 个 BPC 段的 DAF 文件数)
 /// （ktotal "SPK"/"PCK" 语义：SPK 段 `center: Some`，BPC 段 `center: None`）。
 pub fn daf_file_segment_counts() -> (usize, usize) {
     let store = store();
@@ -205,9 +205,9 @@ pub fn state(target: i32, et: f64, observer: i32) -> Result<[f64; 6], DafSpkErro
     let kernels: Vec<Arc<LoadedKernel>> = store().to_vec(); // 读锁下克隆 Arc 快照，随即释放
 
     // ── target 链（spkgeo.c：ctarg/starg，至多 20 个节点）──
-    // 链深 ≥20 时 CSPICE 走 `if (i__ == 20)` 分支继续上溯并把新腿折入
+    // 链深 >= 20 时 CSPICE 走 `if (i__ == 20)` 分支继续上溯并把新腿折入
     // STARG(20)（"settle for the last common node"），本实现到此截断（真实
-    // 内核链深 ≤3，不可达；ADR 0051 记为已接受简化）。
+    // 内核链深 <= 3，不可达；ADR 0051 记为已接受简化）。
     let mut nodes: Vec<i32> = vec![target];
     let mut starg: Vec<[f64; 6]> = vec![[0.0; 6]]; // STARG(1) 恒为零向量
     let mut found = true;

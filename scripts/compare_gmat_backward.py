@@ -244,7 +244,7 @@ def main() -> None:
     print("Aligning time and computing errors...")
     gmat_et = _utc_to_et(gmat_data["utc"], e2m2e_data["spice"])
     gmat_at_e2m2e = _interpolate_states(gmat_et, gmat_data["states"], e2m2e_data["time"])
-    # 两侧状态均为 km/km·s⁻¹，np.linalg.norm 得 km；报告与打印口径为 m，故 ×1000。
+    # 两侧状态均为 km/km·s^-1，np.linalg.norm 得 km；报告与打印口径为 m，故 ×1000。
     pos_err_m = np.linalg.norm(gmat_at_e2m2e[:, :3] - e2m2e_data["states"][:, :3], axis=1) * 1000.0
 
     print("Writing report...")

@@ -52,7 +52,7 @@ LONG_PERIODS = 20
 
 
 def build_case() -> tuple[CR3BPDynamics, Orbit, FloquetModeSet]:
-    """构造 2:1 地月 DRO（月心近侧穿越 −0.192 DU）与 Floquet 模态。"""
+    """构造 2:1 地月 DRO（月心近侧穿越 -0.192 DU）与 Floquet 模态。"""
     dynamics = CR3BPDynamics(earth_moon_system())
     seed = _correct_dro(dynamics, _DRO_SEED_X0, None)
     orbit = _correct_dro(dynamics, (1.0 - dynamics.system.mu) - 0.192, seed)
@@ -64,8 +64,8 @@ def build_case() -> tuple[CR3BPDynamics, Orbit, FloquetModeSet]:
 def modal_trajectory(modes: FloquetModeSet, coefficients: np.ndarray, t0: float) -> np.ndarray:
     """周期化模态的解析重构，形状 ``(n, 6)``。
 
-    面内与法向两对按 ``x = c1(cos θ u − sin θ v) + c2(sin θ u + cos θ v)``
-    复原，θ = α(t − t0)/T。切向与漂移按常系数线性组合。
+    面内与法向两对按 ``x = c1(cos theta u - sin theta v) + c2(sin theta u + cos theta v)``
+    复原，theta = alpha(t - t0)/T。切向与漂移按常系数线性组合。
     """
     times = np.asarray(modes.times)
     period = float(modes.period)
@@ -95,7 +95,7 @@ def ellipse_geometry(
 ) -> tuple[float, float, float, float]:
     """返回面内半轴、主轴朝向（度）与法向半宽。
 
-    ``in_plane_vector`` 与 ``in_plane_perpendicular`` 为 u(t) 与 −v(t) 的
+    ``in_plane_vector`` 与 ``in_plane_perpendicular`` 为 u(t) 与 -v(t) 的
     面内位置分量（2 维），法向半宽由 u_z(t) 与 v_z(t) 的范数给出。
     """
     matrix = np.column_stack([in_plane_vector, in_plane_perpendicular])
@@ -108,8 +108,8 @@ def ellipse_geometry(
 def ellipse_stm_residual(modes: FloquetModeSet, stm: np.ndarray, t0: float) -> float:
     """在若干相位上比较解析椭圆点与模态初值的 STM 传播，返回最大偏差。
 
-    初始状态取 cos φ a_in + sin φ b_in，解析解为
-    cos(θ − φ) u(t) − sin(θ − φ) v(t)，其中 θ = α(t − t0)/T。
+    初始状态取 cos phi a_in + sin phi b_in，解析解为
+    cos(theta - phi) u(t) - sin(theta - phi) v(t)，其中 theta = alpha(t - t0)/T。
     """
     period = float(modes.period)
     phases = np.linspace(0.0, 2.0 * np.pi, 9)[:-1]
@@ -421,7 +421,7 @@ def main() -> int:
     convergents = continued_fraction_ratio(ratio)[:6]
     for p, q in convergents:
         residual_phase = q * alpha_in - p * alpha_out
-        print(f"   收敛子 {p}/{q} = {p / q:.10f}，q·alpha_in − p·alpha_out = {residual_phase:+.6e}")
+        print(f"   收敛子 {p}/{q} = {p / q:.10f}，q·alpha_in - p·alpha_out = {residual_phase:+.6e}")
     recurrence, residual = best_simultaneous_return(alpha_in, alpha_out)
     print(
         f"   不超过 1000 个周期的两频率同时近回归：{recurrence} 周，"

@@ -89,7 +89,7 @@ fn inertial_accel_matches_compute_total_acceleration() {
             a_ref[0] * fs.e_r[0] + a_ref[1] * fs.e_r[1] + a_ref[2] * fs.e_r[2],
             a_ref[0] * fs.e_theta[0] + a_ref[1] * fs.e_theta[1] + a_ref[2] * fs.e_theta[2],
         ];
-        // 差异只剩样条采样误差（600s 网格下 << 1e-9 km/s²）。
+        // 差异只剩样条采样误差（600s 网格下 << 1e-9 km/s^2）。
         for d in 0..2 {
             assert!(
                 (a_rot[d] - ref_rot[d]).abs() < 1e-9,

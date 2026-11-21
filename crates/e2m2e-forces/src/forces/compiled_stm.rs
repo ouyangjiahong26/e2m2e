@@ -7,7 +7,7 @@
 //! 复用 `nbody_stm` 的 `stm_derivative`。
 //!
 //! 参数敏感列（ASSIST 式变分方程对力模型参数的一阶偏导）：在 42 维之后
-//! 每条参数追加 6 维 `S_p = ∂[r,v]/∂p`，满足 `Ṡ_p = A·S_p + [0; ∂a/∂p]`，
+//! 每条参数追加 6 维 `S_p = partial [r,v]/partial p`，满足 `S_dot_p = A·S_p + [0; partial a/partial p]`，
 //! 初值 `S_p(0) = 0`。`sens` 为空时行为与旧 42 维路径逐位一致。
 
 use super::compiled::{
@@ -33,7 +33,7 @@ pub struct CompiledStmResult {
     pub n_rejected: usize,
 }
 
-/// 增广右端项：`[v(3), a(3), dΦ/dt(36), dS/dt(6*n_params)]`。
+/// 增广右端项：`[v(3), a(3), dPhi/dt(36), dS/dt(6*n_params)]`。
 fn augmented_eom(
     forces: &[CompiledForce],
     observer: &str,
@@ -66,7 +66,7 @@ fn augmented_eom(
     result[5] = acc[2];
     result[6..42].copy_from_slice(&dstm);
 
-    // 每条敏感列：Ṡ_r = S_v，Ṡ_v = ∂a/∂r·S_r + ∂a/∂v·S_v + ∂a/∂p
+    // 每条敏感列：S_dot_r = S_v，S_dot_v = partial a/partial r·S_r + partial a/partial v·S_v + partial a/partial p
     for (j, &(force_idx, param)) in sens.iter().enumerate() {
         let base = 42 + 6 * j;
         let s = &augmented[base..base + 6];
@@ -308,7 +308,7 @@ mod tests {
     }
 
     /// 反向传播回归（#640）：以正向末态为初值反向积分应还原初值，
-    /// 且 STM_bwd ⊠ STM_fwd ≈ I₆（反向变分方程正确性不变量）。
+    /// 且 STM_bwd boxtimes STM_fwd approx I_6（反向变分方程正确性不变量）。
     #[test]
     fn backward_propagation_roundtrip_point_mass() {
         let forces = vec![CompiledForce::PointMass { mu: 398600.4418 }];
@@ -362,7 +362,7 @@ mod tests {
                 "backward roundtrip state[{i}] = {got} vs {want}"
             );
         }
-        // 反向 STM ⊠ 正向 STM ≈ I₆。
+        // 反向 STM boxtimes 正向 STM approx I_6。
         let stm_bwd = bwd.stms[1];
         for i in 0..6 {
             for j in 0..6 {

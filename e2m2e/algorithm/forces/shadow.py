@@ -88,7 +88,7 @@ class ConicalShadowModel:
             sun_radius: 太阳半径，km。
 
         Returns:
-            光照份额 ∈ [0, 1]。
+            光照份额 in [0, 1]。
         """
         sc = np.asarray(sc_pos, dtype=float)
         body = np.asarray(body_pos, dtype=float)
@@ -134,7 +134,7 @@ class ConicalShadowModel:
         """多遮挡体光照份额合成（GMAT GMT-6543 规范，纯函数）。
 
         - 任一遮挡体本影（factor=0）→ 0
-        - 恰两体部分阴影且日盘上不重叠（a1+a2 < c12）→ f1+f2−1（包容排斥）
+        - 恰两体部分阴影且日盘上不重叠（a1+a2 < c12）→ f1+f2-1（包容排斥）
         - 恰两体部分阴影且日盘上重叠 → min(f1, f2)
         - 其余（1 体或 3+ 体）→ min(所有 factor)
 
@@ -144,7 +144,7 @@ class ConicalShadowModel:
             body_directions: 各遮挡体相对 SC 的方向单位向量。
 
         Returns:
-            合成光照份额 ∈ [0, 1]。
+            合成光照份额 in [0, 1]。
         """
         if any(f == 0.0 for f in factors):
             return 0.0

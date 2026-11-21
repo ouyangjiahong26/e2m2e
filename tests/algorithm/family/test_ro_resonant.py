@@ -2,7 +2,7 @@
 
 RO = 绕地质心的平面周期轨道，p:q = 航天器惯性圈数绝对值:月球圈数：
 q 个恒星月内绕地 |p| 圈（Vaquero & Howell 2014 式（7）），会合系周期
-T = 2πq；净卷绕顺行 w = p−q、逆行 w = −(p+q)，与 resonant.csv 目录
+T = 2 pi q；净卷绕顺行 w = p-q、逆行 w = -(p+q)，与 resonant.csv 目录
 各族的精确成员同支。顺行内共振走偏心族入口加割线钉定周期，外共振与
 逆行走固定半周期入口；指定振幅时再以 +x 轴穿越点 x0 沿族行走。
 """
@@ -38,7 +38,7 @@ def _amplitude_km(dynamics: CR3BPDynamics, orbit) -> float:
 
 
 def _winding_revolutions(orbit) -> float:
-    """会合系净卷绕数（绕质心，单位 2π），从修正轨迹采样直接测量。"""
+    """会合系净卷绕数（绕质心，单位 2 pi），从修正轨迹采样直接测量。"""
     theta = np.unwrap(np.arctan2(orbit.states[:, 1], orbit.states[:, 0]))
     return float((theta[-1] - theta[0]) / (2.0 * np.pi))
 
@@ -55,7 +55,7 @@ def _member_winding(dynamics: CR3BPDynamics, orbit) -> float:
 
 @pytest.mark.parametrize(("p", "q", "direction"), sorted(RO_SUPPORTED_RESONANCES))
 def test_design_resonant_orbit_exact_resonance_member(p: int, q: int, direction: str) -> None:
-    """精确成员：周期 T=2πq、卷绕按方向、闭合与 Kepler 量级达标。"""
+    """精确成员：周期 T=2 pi q、卷绕按方向、闭合与 Kepler 量级达标。"""
     dynamics = CR3BPDynamics(earth_moon_system())
     orbit = design_resonant_orbit(p, q, direction=direction, dynamics=dynamics)
     expected_period = 2.0 * np.pi * q
@@ -156,7 +156,7 @@ def test_design_resonant_orbit_family_continuation_chain() -> None:
         assert orbit.period is not None
     # 精确共振成员在链上（窗口跨种子振幅）
     assert any(abs(orbit.period - 2.0 * np.pi) < 1e-6 for orbit in members), (
-        "族链应包含 4:1 精确共振成员（T = 2πq = 2π）"
+        "族链应包含 4:1 精确共振成员（T = 2 pi q = 2 pi）"
     )
     # 成员参数携带共振比 provenance
     assert all(orbit.parameters["resonance_p"] == 4 for orbit in members)

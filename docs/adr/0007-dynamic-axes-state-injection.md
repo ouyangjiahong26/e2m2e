@@ -9,7 +9,7 @@
 Slice 12 needs two dynamic axes types — VNB (Velocity-Normal-Binormal) and
 LVLH (Local Vertical Local Horizontal) — for:
 1. Specifying `FiniteBurn` thrust direction in the VNB/LVLH frame;
-2. Specifying `ImpulsiveBurn` Δv in VNB/LVLH before conversion to inertial.
+2. Specifying `ImpulsiveBurn` Delta v in VNB/LVLH before conversion to inertial.
 
 The fundamental difference between dynamic and static axes (ICRS, ITRF,
 etc.): their rotation matrices depend not only on epoch `et` but also on
@@ -123,7 +123,7 @@ untouched.
 
    Revision (2026-10-30, ADR 0062): the LVLH reference-body option is
    implemented as a constructor parameter of `LVLHAxes` (reference body and
-   μ), not as a separate `ObjectReferencedAxes` class or an extended `update`
+   mu), not as a separate `ObjectReferencedAxes` class or an extended `update`
    signature. CR3BP body positions are fixed and the proximity layer has no
    body-state object. See ADR 0062 for the convention and the sign boundary.
 

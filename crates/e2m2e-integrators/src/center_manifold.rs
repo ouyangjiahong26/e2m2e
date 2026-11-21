@@ -28,7 +28,7 @@ const EPS_SIMPLIFY: f64 = 1e-15;
 const M_ROW_TOL: f64 = 1e-12;
 
 // ---------------------------------------------------------------------------
-// 复基底 D / D⁻¹（与 Python center_manifold._D 逐元素一致）
+// 复基底 D / D^-1（与 Python center_manifold._D 逐元素一致）
 // ---------------------------------------------------------------------------
 
 fn inv_sqrt2() -> f64 {
@@ -113,7 +113,7 @@ fn series_mul(a: &[Complex64], b: &[Complex64]) -> Vec<Complex64> {
     (0..n).map(|i| a[i] * b[i]).collect()
 }
 
-/// 6-DOF 辛 Poisson：`{f,g} = Σ_k (∂f/∂q_k ∂g/∂p_k − ∂f/∂p_k ∂g/∂q_k)`。
+/// 6-DOF 辛 Poisson：`{f,g} = Sigma_k (partial f/partial q_k partial g/partial p_k - partial f/partial p_k partial g/partial q_k)`。
 fn poly_poisson(poly1: &Poly, poly2: &Poly, n_samples: usize) -> Poly {
     let mut result: Poly = HashMap::new();
     for (pow1, coef1) in poly1 {
@@ -718,7 +718,7 @@ fn lie_transform_step(
             }
         }
 
-        // 加 Ẇ
+        // 加 W_dot
         {
             let target = h_by_order.entry(order).or_default();
             for (kk, v) in &wd_temp {

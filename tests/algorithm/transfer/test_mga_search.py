@@ -24,7 +24,7 @@ from e2m2e.status import ConvergenceState, FailureCause
 
 pytestmark = pytest.mark.orchestration
 
-MU_SUN = 1.32712440018e11  # km³/s²
+MU_SUN = 1.32712440018e11  # km^3/s^2
 AU = 1.495978707e8  # km
 SECONDS_PER_DAY = 86400.0
 
@@ -103,7 +103,7 @@ def _run(body_sequence, launch_epochs, tof_grids, min_rp, *, ephemeris=None, **k
 
 class TestSearchConvergence:
     def test_earth_venus_chain_converges_sorted_and_truncated(self):
-        """两体链：全格可行 → CONVERGED、按总 ΔV 升序、top_n 截断。"""
+        """两体链：全格可行 → CONVERGED、按总 Delta V 升序、top_n 截断。"""
         result = _run(
             ["EARTH", "VENUS"],
             [0.0, 5.0 * SECONDS_PER_DAY],
@@ -238,7 +238,7 @@ class TestFlybyAssemblyOracle:
                 expected_angle = math.acos(float(np.dot(v_in, v_out)) / (norm_in * norm_out))
                 assert flyby.turn_angle_rad == pytest.approx(expected_angle, rel=1e-12)
                 a_ref, *_ = rv_to_keplerian(state[:3], state[3:], MU_SUN)
-                # Tisserand 参考面 = 飞越天体轨道面（此处合成天体在 x-y 面内，n̂ = ẑ）
+                # Tisserand 参考面 = 飞越天体轨道面（此处合成天体在 x-y 面内，n_hat = z_hat）
                 ref_normal = np.cross(state[:3], state[3:])
                 ref_normal = ref_normal / np.linalg.norm(ref_normal)
                 expected_radius = flyby_pericenter_radius(

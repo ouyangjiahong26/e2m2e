@@ -171,13 +171,13 @@ def test_reduce_prefer_naff_raises_when_naff_unavailable(
 
 
 def _toy_rhs(t: float, X):
-    """纯衰减动力学：``ρ̇ = 0``，``ρ̈ = -ρ``。解可解析。"""
+    """纯衰减动力学：``rho_dot = 0``，``rho_ddot = -rho``。解可解析。"""
     X = np.asarray(X, dtype=float).ravel()
     return np.concatenate([X[3:6], -X[:3]])
 
 
 def test_multiple_shooting_newton_converges_on_toy_dynamics():
-    """玩具动力学 ``ρ̈ = -ρ`` 上 Newton 多重打靶应让残差低于初始值。"""
+    """玩具动力学 ``rho_ddot = -rho`` 上 Newton 多重打靶应让残差低于初始值。"""
     n_nodes = 11
     t_Q = np.linspace(0.0, 2.0 * np.pi, n_nodes)
     X0 = np.array([1.0, 0.0, 0.0, 0.0, 1.0, 0.0])
@@ -281,7 +281,7 @@ def test_ode_substitute_solver_matches_direct_integration_for_toy_rhs():
 
     sol = solve_ivp(_toy_rhs, (0.0, np.pi / 2), x0, method="DOP853", rtol=1e-12, atol=1e-14)
     np.testing.assert_allclose(xf, sol.y[:, -1], atol=1e-9)
-    # STM 在 ρ̈=-ρ 问题上应当近似 [[cos, 0, sin], ...]
+    # STM 在 rho_ddot=-rho 问题上应当近似 [[cos, 0, sin], ...]
     expected_phi = np.array(
         [
             [0.0, 0.0, 0.0, 1.0, 0.0, 0.0],
@@ -356,8 +356,8 @@ def test_substitute_orbit_runs_with_ephemeris(l1_context, spice_manager):
     """星历模型下短窗口 ``reduce`` 走通 SPICE 路径并返回有限结果。
 
     完整 ``T_total = 0.1·2^16`` 窗口的中心流形频率压制判定需要
-    ``2π/T_total ≈ 9.6e-5`` rad/TU 的频率分辨率才能分辨受迫频率与
-    ν₁/ν₂，属长弧负载。该判定归
+    ``2 pi/T_total approx 9.6e-5`` rad/TU 的频率分辨率才能分辨受迫频率与
+    nu_1/nu_2，属长弧负载。该判定归
     ``scripts/diagnose_dynamical_substitution.py`` 手工诊断；默认套件只
     验证星历路径可用、结果有限。FFT 检测逻辑本身由
     ``test_fft.test_fft_extract_detects_suppressed_center_manifold_frequency``

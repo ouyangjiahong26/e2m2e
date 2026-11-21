@@ -70,8 +70,8 @@ fn crossed(g_prev: f64, g_curr: f64, direction: f64) -> bool {
 /// 在接受步内对线性插值态二分求精事件零点。
 ///
 /// 不做稠密输出：以 `(t0, y0)`→`(t1, y1)` 的线性插值近似步内状态，
-/// 在插值权重 w ∈ [0, 1] 上二分 `g = 0`。求精精度受线性插值误差
-/// （量级 h²/8 · |ÿ|）限制，需更紧时请减小 `max_step`。
+/// 在插值权重 w in [0, 1] 上二分 `g = 0`。求精精度受线性插值误差
+/// （量级 h^2/8 · |y_ddot|）限制，需更紧时请减小 `max_step`。
 fn refine_crossing<G, E>(
     ev: &EventSpec<G>,
     t0: f64,
@@ -520,14 +520,14 @@ mod tests {
         // 这个测试不强制要求提前退出，但验证两种模式都不 panic
     }
 
-    /// 谐振子 y = cos(t)，事件 g = y[0] 的零点有解析解 t = π/2 + kπ。
+    /// 谐振子 y = cos(t)，事件 g = y[0] 的零点有解析解 t = pi/2 + kpi。
     fn harmonic_rhs(_t: f64, y: &[f64]) -> Result<Vec<f64>, String> {
         Ok(vec![y[1], -y[0]])
     }
 
     #[test]
     fn event_terminal_stops_at_zero_crossing() {
-        // terminal + direction=-1：应在首个下行零点 t = π/2 处截断。
+        // terminal + direction=-1：应在首个下行零点 t = pi/2 处截断。
         let events = [EventSpec::new(
             |_t: f64, y: &[f64]| -> Result<f64, String> { Ok(y[0]) },
             true,
@@ -545,7 +545,7 @@ mod tests {
             &t_eval,
             1e-10,
             1e-10,
-            0.01, // max_step：把步内线性插值误差压到 ~h²/8 ≈ 1e-5
+            0.01, // max_step：把步内线性插值误差压到 ~h^2/8 approx 1e-5
             usize::MAX,
             None,
             &events,
@@ -556,7 +556,7 @@ mod tests {
         let t_ev = result.t_events[0][0];
         assert!(
             (t_ev - std::f64::consts::FRAC_PI_2).abs() < 1e-4,
-            "t_ev={t_ev}, 期望 ≈ π/2"
+            "t_ev={t_ev}, 期望 approx pi/2"
         );
         // 末点为求精后的事件点，积分被截断
         assert_eq!(result.t.last(), Some(&t_ev));
@@ -566,7 +566,7 @@ mod tests {
 
     #[test]
     fn event_direction_filtering() {
-        // g = y[0] = cos(t)：下行零点 π/2, 5π/2（10s 内），上行零点 3π/2。
+        // g = y[0] = cos(t)：下行零点 pi/2, 5 pi/2（10s 内），上行零点 3 pi/2。
         let mk_event = |direction: f64| {
             EventSpec::new(
                 |_t: f64, y: &[f64]| -> Result<f64, String> { Ok(y[0]) },
@@ -609,13 +609,19 @@ mod tests {
         let expected_down = [0.5 * PI, 2.5 * PI];
         assert_eq!(down.t_events[0].len(), expected_down.len());
         for (got, want) in down.t_events[0].iter().zip(expected_down.iter()) {
-            assert!((got - want).abs() < 1e-4, "下行穿越 t={got}, 期望 ≈ {want}");
+            assert!(
+                (got - want).abs() < 1e-4,
+                "下行穿越 t={got}, 期望 approx {want}"
+            );
         }
 
         let expected_up = [1.5 * PI];
         assert_eq!(up.t_events[0].len(), expected_up.len());
         for (got, want) in up.t_events[0].iter().zip(expected_up.iter()) {
-            assert!((got - want).abs() < 1e-4, "上行穿越 t={got}, 期望 ≈ {want}");
+            assert!(
+                (got - want).abs() < 1e-4,
+                "上行穿越 t={got}, 期望 approx {want}"
+            );
         }
 
         // 非 terminal 事件不截断积分

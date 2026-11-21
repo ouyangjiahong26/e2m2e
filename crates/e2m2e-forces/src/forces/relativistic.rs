@@ -42,8 +42,8 @@ fn body_fixed_frame(body: &str) -> &str {
 /// - `state`: 航天器状态 [x, y, z, vx, vy, vz] km, km/s（observer 系下）
 /// - `central_body`: 中心天体名（如 "EARTH"）
 /// - `primary_body`: de Sitter 项的主导天体（通常 "SUN"），或 None 跳过 de Sitter
-/// - `mu_central`: 中心天体 GM（km³/s²）
-/// - `mu_primary`: 主导天体 GM（km³/s²），de Sitter 用
+/// - `mu_central`: 中心天体 GM（km^3/s^2）
+/// - `mu_primary`: 主导天体 GM（km^3/s^2），de Sitter 用
 /// - `enable_schwarzschild` / `enable_lt` / `enable_de_sitter`: 三项开关
 /// - `angular_momentum_vector`: 用户显式传入的 J 向量，或 None 自动算（LT 用）
 /// - `body_radius_override`: 用户传入的天体半径，或 None 用默认表
@@ -124,7 +124,7 @@ pub fn relativistic_acceleration(
 /// 1. sxform(body_frame, J2000) → 6×6 矩阵（含 R 和 Rdot）
 /// 2. body_spin_vector 3 个分量
 /// 3. body_spin_rate = |spin|
-/// 4. J1 = [0, 0, (2/5)·R²·spin_rate]
+/// 4. J1 = [0, 0, (2/5)·R^2·spin_rate]
 /// 5. J = R @ J1（旋转到 J2000）
 fn compute_angular_momentum(
     et: f64,
@@ -167,7 +167,7 @@ fn compute_angular_momentum(
     ];
     let spin_rate = norm(&spin);
 
-    // J1 = [0, 0, (2/5)·R²·spin_rate]
+    // J1 = [0, 0, (2/5)·R^2·spin_rate]
     let j1 = [0.0, 0.0, (2.0 / 5.0) * radius * radius * spin_rate];
     // J = R @ J1
     Ok(mat3_mul_vec(&r, &j1))
@@ -175,7 +175,7 @@ fn compute_angular_momentum(
 
 /// de Sitter omega 向量。
 ///
-/// `omega = (3/2 v) × (-mu_primary/(c²r³) r)`
+/// `omega = (3/2 v) × (-mu_primary/(c^2r^3) r)`
 fn compute_de_sitter_omega(
     et: f64,
     central_body: &str,

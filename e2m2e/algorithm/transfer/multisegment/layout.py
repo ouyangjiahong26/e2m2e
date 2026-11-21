@@ -8,7 +8,7 @@ __all__ = ["VariableLayout"]
 class VariableLayout:
     """按登记顺序分配决策变量块偏移的登记器。
 
-    框架与具体问题（SF 的冲量/v∞/TOF 块、MGA 精化的历元/TOF 块）共享的
+    框架与具体问题（SF 的冲量/vinf /TOF 块、MGA 精化的历元/TOF 块）共享的
     变量布局原语：``register`` 顺序切分 ``[0, n_var)``，返回各块的切片；
     成本函数、权重等转录语义由调用方自持，不在本类。
 

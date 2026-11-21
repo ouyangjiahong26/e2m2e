@@ -1,6 +1,6 @@
 """基于目标轨道的目标点控制（《控制方案.md》§1.3-1.4）。
 
-两种模式都以标称轨道（FR1 设计产物）为目标参照，在控制节点施加 Δv 使
+两种模式都以标称轨道（FR1 设计产物）为目标参照，在控制节点施加 Delta v 使
 受控轨道贴近标称：
 
 - **严格控制** （§1.3，式 5.35）：受控轨道外推至目标节点时刻的位置与
@@ -8,15 +8,15 @@
   ``feedback_arc`` 天处的标称轨道节点（1 月内距当前最远的节点的
   DFH 参数化）。
 - **宽松控制** （§1.4，式 5.36）：不要求重合，最小化
-  ``J = ΔvᵀQΔv + ΣpᵢᵀRᵢpᵢ + ΣvᵢᵀSᵢvᵢ`` （位置/速度偏差加权），
+  ``J = Delta v^TQDelta v + Sigma p_i^TR_ip_i + Sigma v_i^TS_iv_i`` （位置/速度偏差加权），
   用标称轨道 STM 线性传递偏差，解析最优（默认单节点反馈，Q=R=I、
   S=1e-2·I）。
 
-STM 在 GCRS 惯性系传播，偏差 ``p₀/v₀`` 也在惯性系计算（与标称轨道同为
+STM 在 GCRS 惯性系传播，偏差 ``p_0/v_0`` 也在惯性系计算（与标称轨道同为
 GCRS 表达，无需转会合系）。控制量输出 GCRS 速度增量（km/s）。
 
 Floquet 投影变体（#843，Gómez vol I §8.2.3 方法学）例外：它在 CR3BP
-会合系无量纲口径下工作，偏差分解到 Floquet 模态坐标，最小范数 Δv 清零
+会合系无量纲口径下工作，偏差分解到 Floquet 模态坐标，最小范数 Delta v 清零
 漂移分量。模态量来源（注入表或在线数值投影）显式注入，既有严格、宽松
 两律零改动。
 """
@@ -75,7 +75,7 @@ class StrictTargetPointLaw:
     """
 
     feedback_arc_days: float = 28.0
-    tolerance_km: float = 0.1  # 比测定轨精度（1.5 km 1σ）小一个量级
+    tolerance_km: float = 0.1  # 比测定轨精度（1.5 km 1 sigma）小一个量级
     max_iter: int = 6  # NRHO 非线性效应需多次迭代
 
     def compute_maneuver(
@@ -86,7 +86,7 @@ class StrictTargetPointLaw:
         propagator: StmPropagator,
         nominal: NominalOrbitView,
     ) -> npt.NDArray[np.floating]:
-        """计算控制量 Δv（km/s）。
+        """计算控制量 Delta v（km/s）。
 
         Args:
             state0: 控制时刻状态（GCRS，km, km/s；通常为测量轨道状态）
@@ -95,17 +95,17 @@ class StrictTargetPointLaw:
             nominal: 标称轨道视图
 
         Returns:
-            Δv 矢量（km/s）
+            Delta v 矢量（km/s）
         """
         state0 = np.asarray(state0, dtype=float)
         t_j = t0 + self.feedback_arc_days * SECONDS_PER_DAY
         r_target = nominal.state_at(t_j)[:3]
 
-        # 用 STM 一次传播取线性初值 Δv₀ = -B⁻¹·dr_free（自由外推偏差），省去
-        # 从 Δv=0 起的多轮冷启动传播（NRHO 上 2-3 次收敛）
+        # 用 STM 一次传播取线性初值 Delta v_0 = -B^-1·dr_free（自由外推偏差），省去
+        # 从 Delta v=0 起的多轮冷启动传播（NRHO 上 2-3 次收敛）
         res = propagator.propagate_with_stm(state0, t0, np.array([t_j]))
         stm = np.asarray(res["stm"])[0]
-        b = stm[:3, 3:]  # B 块：∂r(t_j)/∂v₀
+        b = stm[:3, 3:]  # B 块：partial r(t_j)/partial v_0
         dr_free = np.asarray(res["states"])[0, :3] - r_target
         dv_init, *_ = np.linalg.lstsq(b, -dr_free, rcond=None)
         v = state0[3:] + dv_init
@@ -119,8 +119,8 @@ class StrictTargetPointLaw:
             dr = r_pred - r_target
             if float(np.linalg.norm(dr)) < self.tolerance_km:
                 break
-            b = np.asarray(res["stm"])[0, :3, 3:]  # B 块：∂r(t_j)/∂v₀
-            # 式 5.35 的微分修正：Δv = -B⁻¹·dr（B 奇异时取最小范数解）
+            b = np.asarray(res["stm"])[0, :3, 3:]  # B 块：partial r(t_j)/partial v_0
+            # 式 5.35 的微分修正：Delta v = -B^-1·dr（B 奇异时取最小范数解）
             dv, *_ = np.linalg.lstsq(b, -dr, rcond=None)
             v = v + dv
 
@@ -132,14 +132,14 @@ class LooseTargetPointLaw:
     """目标点宽松控制律（§1.4，单节点反馈解析解，式 5.36）。
 
     偏差取**当前偏差**：变轨前测量状态与目标（标称）轨道在控制时刻的
-    状态差 p₀/v₀（式 5.36 原文语义）；Φ(t_k, t₀) 分块 A/B/C/D 由 STM
-    传播给出，控制后的目标节点偏差经线性传递 p_k = Φ·(p₀, v₀+Δv)。
-    最小化 J = ΔvᵀQΔv + pᵀRp + vᵀSv 得解析最优：
+    状态差 p_0/v_0（式 5.36 原文语义）；Phi(t_k, t_0) 分块 A/B/C/D 由 STM
+    传播给出，控制后的目标节点偏差经线性传递 p_k = Phi·(p_0, v_0+Delta v)。
+    最小化 J = Delta v^TQDelta v + p^TRp + v^TSv 得解析最优：
 
-    Δv* = -(Q + BᵀRB + DᵀSD)⁻¹·[(BᵀRB + DᵀSD)·v₀ + (BᵀRA + DᵀSC)·p₀]
+    Delta v* = -(Q + B^TRB + D^TSD)^-1·[(B^TRB + D^TSD)·v_0 + (B^TRA + D^TSC)·p_0]
 
-    对 NRHO 这类强不稳定轨道，A 块（位置-位置）放大巨大，BᵀRA·p₀ 项
-    主导控制量（实测 p₀~90 km 时 Δv 达 m/s 量级）。
+    对 NRHO 这类强不稳定轨道，A 块（位置-位置）放大巨大，B^TRA·p_0 项
+    主导控制量（实测 p_0~90 km 时 Delta v 达 m/s 量级）。
 
     Attributes:
         feedback_arc_days: 反馈弧段长度（天），目标节点时间偏移
@@ -161,10 +161,10 @@ class LooseTargetPointLaw:
         propagator: StmPropagator,
         nominal: NominalOrbitView,
     ) -> npt.NDArray[np.floating]:
-        """计算控制量 Δv（km/s）。
+        """计算控制量 Delta v（km/s）。
 
-        单节点反馈（N=1，式 5.36 的解析解）。p₀/v₀ 为控制时刻测量状态
-        相对标称的偏差；A/B/C/D 为 Φ(t_j, t₀) 的四块。
+        单节点反馈（N=1，式 5.36 的解析解）。p_0/v_0 为控制时刻测量状态
+        相对标称的偏差；A/B/C/D 为 Phi(t_j, t_0) 的四块。
         """
         state0 = np.asarray(state0, dtype=float)
         t_j = t0 + self.feedback_arc_days * SECONDS_PER_DAY
@@ -193,7 +193,7 @@ class SynodicNominalView(Protocol):
 
     与 ``NominalOrbitView`` 结构相同（仅 ``state_at``），口径只体现在
     题名与文档：结构化类型检查分辨不了数值口径，两协议互相可赋值，
-    GCRS km 视图传入本律不会报错、只会得到无意义的 Δv。题名单列是
+    GCRS km 视图传入本律不会报错、只会得到无意义的 Delta v。题名单列是
     为了在签名与文档层面把口径说清，混用由调用方负责。
     """
 
@@ -207,11 +207,11 @@ class FloquetModalSource(Protocol):
 
     两种实现：``InjectedModalSource`` 查注入 ``NominalOrbit`` 的对偶基
     表（生产路径），``OnlineModalSource`` 按需传播重算（等价验证）。
-    两者在任意时刻（含跨整圈）都给出 B(t)⁻¹，跨圈语义一致。
+    两者在任意时刻（含跨整圈）都给出 B(t)^-1，跨圈语义一致。
     """
 
     def dual_basis_at(self, t: float) -> npt.NDArray[np.floating]:
-        """t 时刻的模态对偶基 B(t)⁻¹（CR3BP 会合系无量纲）。"""
+        """t 时刻的模态对偶基 B(t)^-1（CR3BP 会合系无量纲）。"""
         ...
 
 
@@ -309,12 +309,12 @@ class OnlineModalSource:
 class FloquetTargetPointLaw:
     """Floquet 投影目标点律（Gómez vol I §8.2.3 方法学，漂移分量清零）。
 
-    把控制时刻偏差 δx 分解到 Floquet 模态坐标，取唯一无界的漂移分量
-    α_drift = n(t)·δx（n 为漂移对偶行，即有界子空间法向量的逐历元取
+    把控制时刻偏差 delta x 分解到 Floquet 模态坐标，取唯一无界的漂移分量
+    alpha_drift = n(t)·delta x（n 为漂移对偶行，即有界子空间法向量的逐历元取
     值），施加最小范数速度增量使机动后偏差的漂移坐标归零（投回有界
     子空间）：
 
-        Δv = −α_drift·n_v/‖n_v‖²，n_v = n[3:]
+        Delta v = -alpha_drift·n_v/||n_v||^2，n_v = n[3:]
 
     面内与法向中心分量有界振荡、切向分量是相位偏移，均不修正。模态量
     经 ``modal`` 来源显式注入（注入表或在线数值投影），不靠属性嗅探。
@@ -331,7 +331,7 @@ class FloquetTargetPointLaw:
         nominal: SynodicNominalView,
         modal: FloquetModalSource,
     ) -> npt.NDArray[np.floating]:
-        """计算控制量 Δv（与输入状态同单位制）。
+        """计算控制量 Delta v（与输入状态同单位制）。
 
         Args:
             state0: 控制时刻测量状态（与标称视图同口径）。

@@ -4,14 +4,14 @@
 （月心二体双曲到达）两段，用 B-plane / 双曲渐近线参数化连接：
 
 - **到达模式**（``bplane_target``）：决策变量为地球出发渐近线
-  ``(RHA, DHA, C3)``，打靶残差 ``R = (B·R − B·R*, B·T − B·T*, r_p − r_p*)``
+  ``(RHA, DHA, C3)``，打靶残差 ``R = (B·R - B·R*, B·T - B·T*, r_p - r_p*)``
   使地球段传播 tof 后的月心相对态命中给定 B-plane 目标（近月点高度 +
   B·T，B·R 默认 0）。残差雅可比 = :func:`bplane_jacobian_from_state`（解析）
-  × ``∂月心态/∂x``（中心差分），阻尼 Newton + 线搜索。
+  × ``partial 月心态/partial x``（中心差分），阻尼 Newton + 线搜索。
 - **出发模式**（``departure_asymptote``）：给定出发渐近线，无迭代；构造地球
   出发双曲态、传播到 tof、解月心 B-plane，近月点与 LOI 由闭式给出。
 
-月球几何采用 CR3BP 圆型理想化（θ₀=0 约定，与 ADR 0040 的 HMN 先例一致），
+月球几何采用 CR3BP 圆型理想化（theta_0=0 约定，与 ADR 0040 的 HMN 先例一致），
 ``moon_state_fn`` 由编排器注入（``(t_sec) → (6,)`` 月球 GCRS 状态），本模块
 不反向导入 ``__init__``（防循环导入）。
 
@@ -57,7 +57,7 @@ __all__ = [
     "solve_pcn",
 ]
 
-#: 月球引力参数 GM☾ (km³/s²)，DE421 基准（与编排器 CR3BP 特征尺度同源）。
+#: 月球引力参数 GM_moon (km^3/s^2)，DE421 基准（与编排器 CR3BP 特征尺度同源）。
 _MU_MOON: float = Datum.DE421.moon_gm
 #: 月球平均半径 (km)。
 _R_MOON_KM: float = MOON.require_mean_radius_km()
@@ -65,7 +65,7 @@ _R_MOON_KM: float = MOON.require_mean_radius_km()
 #: ``soi_laplace_moon``，与 atlas 的 "Moon SOI (Laplace-Tisserand)" 同口径；
 #: 黄金值 66010 km）。出发模式用它判定交接点是否落在月交会可行域内（#698）。
 _R_SOI_MOON_KM: float = soi_laplace_moon()
-#: 地球引力参数 GM⊕ (km³/s²)。
+#: 地球引力参数 GM_earth (km^3/s^2)。
 _MU_EARTH: float = Datum.WGS84.earth_gm
 
 #: 参考 z 轴（出发平面退化时的回退基准）。
@@ -77,9 +77,9 @@ _PLANE_DEGENERATE_EPS = 1e-12
 #: 线搜索最大回退次数（阻尼 Newton：整步增大残差时步长减半）。
 _LINE_SEARCH_STEPS = 10
 
-#: 残差雅可比中 ∂月心态/∂(RHA, DHA) 的中心差分步长（deg）。
+#: 残差雅可比中 partial 月心态/partial (RHA, DHA) 的中心差分步长（deg）。
 _ANGLE_FD_STEP_DEG = 1e-6
-#: 残差雅可比中 ∂月心态/∂C3 的中心差分步长（km²/s²）。
+#: 残差雅可比中 partial 月心态/partial C3 的中心差分步长（km^2/s^2）。
 _C3_FD_STEP = 1e-6
 
 
@@ -109,7 +109,7 @@ class PcnSearchParams:
         n_rha: 赤经网格点数。
         dha_grid_deg: 出发渐近线赤纬网格范围 (deg)。
         n_dha: 赤纬网格点数。
-        c3_grid_km2_s2: 出发 C3 网格范围 (km²/s²)，仅双曲（下界须 > 0）。
+        c3_grid_km2_s2: 出发 C3 网格范围 (km^2/s^2)，仅双曲（下界须 > 0）。
         n_c3: C3 网格点数。
         tolerance_km: 打靶残差 ``max|·|`` 收敛容差 (km)。
         max_iterations: 最大 Newton 迭代次数。
@@ -138,12 +138,12 @@ class PcnSolution:
         status: 最终状态。
         cause: 原因码。
         message: 人类可读诊断。
-        departure_state_gcrs: 地球出发态 (6,)，地心惯性 km / km s⁻¹。
+        departure_state_gcrs: 地球出发态 (6,)，地心惯性 km / km s^-1。
         dv_tli_km_s: TLI 出发脉冲 (km/s)。
         departure_asymptote: 实际使用的出发渐近线（arrival 模式为收敛值）。
-        encounter_state_moon: handoff 月心惯性态 (6,)，km / km s⁻¹。
+        encounter_state_moon: handoff 月心惯性态 (6,)，km / km s^-1。
         bplane: 达成的月心 B-plane。
-        perilune_state_moon: 月心惯性近月点态 (6,)，km / km s⁻¹。
+        perilune_state_moon: 月心惯性近月点态 (6,)，km / km s^-1。
         dv_loi_km_s: 近月点圆化脉冲 (km/s)。
         earth_leg_tof_sec: 地球段飞行时间 (s)。
         moon_leg_tof_sec: 月心段（handoff → 近月点）飞行时间 (s)。
@@ -177,11 +177,11 @@ class PcnSolution:
 
 
 def _canonical_rha_dha(rha_deg: float, dha_deg: float) -> tuple[float, float]:
-    """把渐近线角归一到规范域 RHA ∈ [0°360)、DHA ∈ [−90°, 90°]。
+    """把渐近线角归一到规范域 RHA in [0°360)、DHA in [-90°, 90°]。
 
     Newton 决策变量按连续分支步进，可能落到区间外的等价角；回显/入库前
     归一，避免响应模型（``ge``/``lt`` 约束）把成功解误判为非法入参。
-    ``|DHA| > 90°`` 的等价方向为 ``(±180° − DHA, RHA + 180°)``。
+    ``|DHA| > 90°`` 的等价方向为 ``(±180° - DHA, RHA + 180°)``。
     """
     rha = math.fmod(float(rha_deg), 360.0)
     if rha < 0.0:
@@ -201,13 +201,14 @@ def _departure_state_from_asymptote(
 ) -> tuple[np.ndarray, float]:
     """地心出发双曲态（出射分支）与 TLI 脉冲。
 
-    停泊轨道按圆轨道理想化（γ=0），双曲轨道面法向取“含 Ŝ 且最接近参考
-    z 轴的平面”——``ĥ = normalize(ẑ − (ẑ·Ŝ)Ŝ)``（Ŝ∥ẑ 时回退 x̂ 投影）。
-    该构造不依赖月球相位（稳定），且严格满足出射渐近线 = Ŝ 的近心点方向
-    ``ê = −(Ŝ + √(e²−1)·(ĥ×Ŝ))/e``。
+    停泊轨道按圆轨道理想化（gamma=0），双曲轨道面法向取“含 S_hat 且最接近参考
+    z 轴的平面”——``h_hat = normalize(z_hat - (z_hat·S_hat)S_hat)``
+    （S_hat parallel z_hat 时回退 x_hat 投影）。
+    该构造不依赖月球相位（稳定），且严格满足出射渐近线 = S_hat 的近心点方向
+    ``e_hat = -(S_hat + sqrt(e^2-1)·(h_hat×S_hat))/e``。
 
     Returns:
-        (地心惯性出发态 (6,)，Δv_TLI (km/s))。
+        (地心惯性出发态 (6,)，Delta v_TLI (km/s))。
     """
     c3 = asym.c3_km2_s2
     if not math.isfinite(c3) or c3 <= 0.0:
@@ -222,7 +223,9 @@ def _departure_state_from_asymptote(
     s = math.sqrt(e_dep * e_dep - 1.0)
 
     h_vec = _Z_HAT - float(_Z_HAT @ s_hat) * s_hat
-    if float(np.linalg.norm(h_vec)) < _PLANE_DEGENERATE_EPS:  # Ŝ∥ẑ，回退 x̂ 投影
+    if (
+        float(np.linalg.norm(h_vec)) < _PLANE_DEGENERATE_EPS
+    ):  # S_hat parallel z_hat，回退 x_hat 投影
         x_hat = np.array([1.0, 0.0, 0.0])
         h_vec = x_hat - float(x_hat @ s_hat) * s_hat
     h_norm = float(np.linalg.norm(h_vec))
@@ -267,7 +270,7 @@ def _moon_encounter_state(
 
 
 def _dv_loi(bplane: BPlaneParams) -> float:
-    """近月点圆化脉冲：``√(v∞² + 2μ/r_p) − √(μ/r_p)`` (km/s)。"""
+    """近月点圆化脉冲：``sqrt(vinf^2 + 2 mu/r_p) - sqrt(mu/r_p)`` (km/s)。"""
     rp = bplane.perilune_radius_km
     return math.sqrt(bplane.v_inf_km_s**2 + 2.0 * _MU_MOON / rp) - math.sqrt(_MU_MOON / rp)
 
@@ -279,7 +282,7 @@ def _departure_feasibility(
 
     Patched-conic 口径下，出发模式只有落在月交会可行域内才是解：
 
-    - 近月点半径 ``r_p ≤ R_moon``：可达近月点在地面以下，轨迹撞月，
+    - 近月点半径 ``r_p <= R_moon``：可达近月点在地面以下，轨迹撞月，
       报 ``COLLISION``/``BODY_COLLISION``；
     - 网格最近月心距离超过月球影响球 ``_R_SOI_MOON_KM``：只是远距离飞越，
       月心段交接不成立，报 ``INFEASIBLE``/``CONSTRAINT_VIOLATION``。
@@ -292,7 +295,7 @@ def _departure_feasibility(
             ConvergenceState.COLLISION,
             FailureCause.BODY_COLLISION,
             f"出发模式最近月心距离处近月点半径 {bplane.perilune_radius_km:.1f} km "
-            f"≤ 月球半径 {_R_MOON_KM:.1f} km：轨迹撞月，非月交会",
+            f" <= 月球半径 {_R_MOON_KM:.1f} km：轨迹撞月，非月交会",
         )
     if closest_km > _R_SOI_MOON_KM:
         return (
@@ -372,7 +375,7 @@ def _solve_departure_mode(
     dep_state, dv_tli = _departure_state_from_asymptote(departure_asymptote, tli_params)
 
     tof_grid = np.linspace(p.tof_range_days[0], p.tof_range_days[1], p.n_tof) * SECONDS_PER_DAY
-    # 交接点须在入射分支（到近月点时间 ≥ 0）；在满足该条件的 tof 中取最近月心距离，
+    # 交接点须在入射分支（到近月点时间 >= 0）；在满足该条件的 tof 中取最近月心距离，
     # 得真实月交会（而非远距离飞越）。
     best: tuple[float, float, np.ndarray, BPlaneParams, float] | None = None
     for tof in tof_grid:
@@ -444,7 +447,7 @@ def _solve_departure_mode(
 
 
 def _residual(bplane: BPlaneParams, target: PcnBplaneTarget, rp_target_km: float) -> np.ndarray:
-    """残差 ``(B·R − B·R*, B·T − B·T*, r_p − r_p*)`` (km)。"""
+    """残差 ``(B·R - B·R*, B·T - B·T*, r_p - r_p*)`` (km)。"""
     return np.array(
         [
             bplane.bdot_r_km - target.bdot_r_km,
@@ -470,7 +473,7 @@ def _solve_arrival_mode(
             dep, _ = _departure_state_from_asymptote(asym, tli_params)
             enc = _moon_encounter_state(dep, tof, moon_state_fn)
             bplane = bplane_from_state(enc, _MU_MOON)
-            # 仅接受入射分支（到近月点时间 ≥ 0）：交接点须在近月点之前
+            # 仅接受入射分支（到近月点时间 >= 0）：交接点须在近月点之前
             if hyperbolic_time_to_periapsis(enc, _MU_MOON) < 0.0:
                 return None
             return enc, bplane
@@ -522,7 +525,7 @@ def _solve_arrival_mode(
             return None, None
         return res[0], res[1]
 
-    # 2. 阻尼 Newton（雅可比 = 解析 B-plane 雅可比 × ∂月心态/∂x 中心差分）
+    # 2. 阻尼 Newton（雅可比 = 解析 B-plane 雅可比 × partial 月心态/partial x 中心差分）
     x_cur = x.copy()
     bplane_cur = bplane_best
     res_cur = _residual(bplane_cur, target, rp_target)
@@ -660,8 +663,8 @@ def _residual_jacobian(
 ) -> np.ndarray | None:
     """残差对决策变量的雅可比 (3, 3)。
 
-    ``∂R/∂x = ∂(B·R,B·T,r_p)/∂(月心态) @ ∂月心态/∂x``，前者为解析
-    :func:`bplane_jacobian_from_state`，后者为 3 列中心差分。任一侧失败返回 None。
+    ``partial R/partial x = partial (B·R,B·T,r_p)/partial (月心态) @ partial 月心态/partial x``，
+    前者为解析 :func:`bplane_jacobian_from_state`，后者为 3 列中心差分。任一侧失败返回 None。
     """
     enc0, _ = ensure_feasible(x)
     if enc0 is None:

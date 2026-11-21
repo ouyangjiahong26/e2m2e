@@ -4,7 +4,7 @@
 1. 圆形合成星历 → EPPR EOM 精确退化为 CR3BP EOM；
 2. 椭圆合成星历（含倾角）→ EPPR 传播经解析逆变换到惯性，与惯性二体参照等价；
 3. 真实星历 → EPPR 传播与惯性二体参照等价；与 ``EphemerisDynamics`` 的差
-   落在帧锚定模型误差尺度内（~½ a_sun T²）。
+   落在帧锚定模型误差尺度内（~½ a_sun T^2）。
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from e2m2e.data.constants import SECONDS_PER_DAY, Datum
 
 pytestmark = pytest.mark.theory
 
-#: 与 CR3BP 无量纲约定一致的物理尺度（EPPR 隐含的 GM_总 = lstar³/t_c²）。
+#: 与 CR3BP 无量纲约定一致的物理尺度（EPPR 隐含的 GM_总 = lstar^3/t_c^2）。
 MU = Datum.DE421.mu
 LSTAR = Datum.DE421.char_length_km
 TIME_UNIT = Datum.DE421.char_time_s
@@ -60,8 +60,8 @@ class SyntheticEPPRFrameModel(EPPRFrameModel):
 
     月球相对地球走开普勒轨道（半长轴 ``distance``、偏心率 ``eccentricity``、
     倾角 ``tilt_deg``），两主星绕惯性中静止的质心对称分布，故
-    ``barycenter_accel ≡ 0``。``distance`` 与 ``time_unit`` 满足
-    ``n = sqrt(GM_eff/a³) = 1/time_unit``，即圆形模式下 W_nd = (0,0,1)，
+    ``barycenter_accel equiv 0``。``distance`` 与 ``time_unit`` 满足
+    ``n = sqrt(GM_eff/a^3) = 1/time_unit``，即圆形模式下 W_nd = (0,0,1)，
     与 CR3BP 口径逐位对齐。
     """
 
@@ -116,7 +116,7 @@ class SyntheticEPPRFrameModel(EPPRFrameModel):
         e3 = h_vec / h_norm
         e2 = np.cross(e3, e1)
         e1_rate = v / distance - r * (float(np.dot(r, v)) / distance**3)
-        # 平面开普勒轨道：角动量方向恒定 → ė3 = 0、ė2 = e3 × ė1。
+        # 平面开普勒轨道：角动量方向恒定 → e_dot_3 = 0、e_dot_2 = e3 × e_dot_1。
         e2_rate = np.cross(e3, e1_rate)
         rotation = np.column_stack([e1, e2, e3])
         rotation_rate = np.column_stack([e1_rate, e2_rate, np.zeros(3)])
@@ -153,7 +153,7 @@ _SAMPLE_STATES = [
 
 
 def test_circular_ephemeris_reduces_to_cr3bp(earth_moon_system):
-    """圆形合成星历（d≡lstar、W=(0,0,1)、脉冲项全零）下 EPPR EOM ≡ CR3BP EOM。"""
+    """圆形合成星历（d equiv lstar、W=(0,0,1)、脉冲项全零）下 EPPR EOM equiv CR3BP EOM。"""
     model = SyntheticEPPRFrameModel(mu=MU, distance=LSTAR, time_unit=TIME_UNIT)
     system = EPPRSystem(earth_moon_system, et0=0.0, frame_model=model)
     eppr = EPPRDynamics(system)
@@ -168,7 +168,7 @@ def test_circular_ephemeris_reduces_to_cr3bp(earth_moon_system):
 
 
 def test_elliptic_inertial_equivalence(earth_moon_system):
-    """椭圆（e=0.05、i=20°）合成星历：EPPR 传播 ≡ 惯性二体参照。"""
+    """椭圆（e=0.05、i=20°）合成星历：EPPR 传播 equiv 惯性二体参照。"""
     model = SyntheticEPPRFrameModel(
         mu=MU, distance=LSTAR, time_unit=TIME_UNIT, eccentricity=0.05, tilt_deg=20.0
     )
@@ -308,9 +308,9 @@ class TestEPPREphemerisComparison:
         """与 EphemerisDynamics(E+M) 的差落在帧锚定模型误差尺度内（<250 km）。
 
         EPPR 锚定真实地月质心，``barycenter_accel`` 含太阳对质心的加速
-        （≈6e-6 km/s²）；``EphemerisDynamics(bodies=[EARTH, MOON])`` 的隐含
+        （approx 6e-6 km/s^2）；``EphemerisDynamics(bodies=[EARTH, MOON])`` 的隐含
         地心按二体模型积分，未含太阳对地球的加速，故两模型的差为
-        ≈½·a_sun·T²（2.1 h ≈ 170 km）。精确等价由合成星历与惯性参照两条腿承担。
+        approx ½·a_sun·T^2（2.1 h approx 170 km）。精确等价由合成星历与惯性参照两条腿承担。
         """
         system = self._system(spice_manager, earth_moon_system)
         dynamics = EPPRDynamics(system)

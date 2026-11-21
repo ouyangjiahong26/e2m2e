@@ -21,8 +21,8 @@ pytestmark = pytest.mark.force
 
 
 # 物理常量(量级参考用)
-_MOON_MU = 4902.8001  # km³/s²
-_EARTH_MU = 398600.4415  # km³/s²
+_MOON_MU = 4902.8001  # km^3/s^2
+_EARTH_MU = 398600.4415  # km^3/s^2
 _EARTH_R = 6378.1363  # km
 _MOON_DIST = 384400.0  # km(近似)
 
@@ -42,26 +42,26 @@ class TestSolidTideStep1:
     """固体潮 Step 1(天体无关,Love 数 K/KPlus 由调用方传入)。
 
     公式(IERS TN32 eqn 1):n=2..3, m=0..n,
-    ΔC[n][m] += K[n][m]/(2n+1) * (μ_perturber/μ_central) * (R/r)^(n+1) * P_nm * cos(mλ)
-    n=2 时额外 ΔC[4][m] += KPlus[m]/5 * ... (弹性 Love 数 3 阶位移)。
+    Delta C[n][m] += K[n][m]/(2n+1) * (mu_perturber/mu_central) * (R/r)^(n+1) * P_nm * cos(mlambda)
+    n=2 时额外 Delta C[4][m] += KPlus[m]/5 * ... (弹性 Love 数 3 阶位移)。
     """
 
     def test_delta_c20_magnitude_for_moon_on_x_axis(self):
-        """月球在 x 轴(lat=0, lon=0)时 ΔC20 量级 ~1e-9。
+        """月球在 x 轴(lat=0, lon=0)时 Delta C20 量级 ~1e-9。
 
-        解析:ΔC20 = K20/5 * (μ_Moon/μ_Earth) * (R/r)³ * P20(0) * cos(0)
-        P20(sinθ=0) = √5*(1.5*0-0.5) = -√5/2 < 0,故 ΔC20 < 0。
+        解析:Delta C20 = K20/5 * (mu_Moon/mu_Earth) * (R/r)^3 * P20(0) * cos(0)
+        P20(sintheta=0) = sqrt(5)*(1.5*0-0.5) = -sqrt(5)/2 < 0,故 Delta C20 < 0。
         """
         pos = np.array([_MOON_DIST, 0.0, 0.0])
         deltaC, deltaS = _earth_step1_single(pos, _MOON_MU)
 
         # 量级 sanity:1e-10 到 1e-7
         assert 1e-10 < abs(deltaC[2, 0]) < 1e-7
-        # P20(lat=0) < 0 → ΔC20 < 0
+        # P20(lat=0) < 0 → Delta C20 < 0
         assert deltaC[2, 0] < 0.0
 
     def test_delta_s20_zero_for_m_zero(self):
-        """m=0 时 ΔS[2][0]=0(sin(0·λ)=0)。"""
+        """m=0 时 Delta S[2][0]=0(sin(0·lambda)=0)。"""
         pos = np.array([_MOON_DIST, 0.0, 0.0])
         _, deltaS = _earth_step1_single(pos, _MOON_MU)
 
@@ -76,18 +76,18 @@ class TestSolidTideStep1:
         assert deltaS.shape == (5, 5)
 
     def test_delta_c22_nonzero_for_off_axis_moon(self):
-        """月球偏离 x 轴(有经度)时 ΔC22 非零。"""
+        """月球偏离 x 轴(有经度)时 Delta C22 非零。"""
         pos = np.array([_MOON_DIST * 0.7, _MOON_DIST * 0.7, 0.0])  # lon=45°
         deltaC, deltaS = _earth_step1_single(pos, _MOON_MU)
 
-        # lon=45°, m=2: cos(2·45°)=cos(90°)=0 → ΔC22≈0; sin(90°)=1 → ΔS22≠0
+        # lon=45°, m=2: cos(2·45°)=cos(90°)=0 → Delta C22 approx 0; sin(90°)=1 → Delta S22 != 0
         assert abs(deltaS[2, 2]) > 1e-12
 
     def test_delta_scales_with_perturber_mass_ratio(self):
-        """ΔC 与扰动天体 GM 成正比(Sun 比 Moon 贡献大但距离远)。"""
+        """Delta C 与扰动天体 GM 成正比(Sun 比 Moon 贡献大但距离远)。"""
         pos = np.array([_MOON_DIST, 0.0, 0.0])
         deltaC_moon, _ = _earth_step1_single(pos, _MOON_MU)
-        # GM 翻倍 → ΔC 翻倍(线性)
+        # GM 翻倍 → Delta C 翻倍(线性)
         deltaC_double, _ = _earth_step1_single(pos, 2.0 * _MOON_MU)
 
         np.testing.assert_allclose(deltaC_double[2, 0], 2.0 * deltaC_moon[2, 0], rtol=1e-12)
@@ -146,15 +146,15 @@ class TestSolidTideStep1:
 
 
 # ----------------------------------------------------------------------------
-# 月球固体潮:Love 数从 grgm900c.tide 读取(k₂=0.024116)
+# 月球固体潮:Love 数从 grgm900c.tide 读取(k_2=0.024116)
 # ----------------------------------------------------------------------------
 
 _MOON_R = 1738.0  # km(月球参考半径)
-_K_MOON_2 = 0.024116  # grgm900c.tide 中 k₂₀=k₂₁=k₂₂
+_K_MOON_2 = 0.024116  # grgm900c.tide 中 k_20=k_21=k_22
 
 
 def _moon_k_love():
-    """构造月球 Love 数表(仅 k₂₀=k₂₁=k₂₂=0.024116)。"""
+    """构造月球 Love 数表(仅 k_20=k_21=k_22=0.024116)。"""
     k = np.zeros((5, 5), dtype=float)
     k[2, 0] = k[2, 1] = k[2, 2] = _K_MOON_2
     return k
@@ -164,7 +164,7 @@ class TestMoonLoveNumberFile:
     """``load_love_number_file`` 解析 grgm900c.tide 格式。"""
 
     def test_load_grgm900c_tide(self, tmp_path):
-        """读取包内 grgm900c.tide 得到 k₂=0.024116 三项。"""
+        """读取包内 grgm900c.tide 得到 k_2=0.024116 三项。"""
         content = "% GMAT solid lunar tide model\nk 2 0 0.024116\nk 2 1 0.024116\nk 2 2 0.024116\n"
         path = tmp_path / "moon.tide"
         path.write_text(content)
@@ -186,21 +186,21 @@ class TestMoonLoveNumberFile:
 
 
 class TestMoonSolidTideStep1:
-    """月球固体潮 Step1:扰动体=地球(相对月球),Love 数 k₂=0.024116。
+    """月球固体潮 Step1:扰动体=地球(相对月球),Love 数 k_2=0.024116。
 
-    量级 ~1e-10(k₂ 是地球 0.30 的 ~1/12,且地球 GM 大但距离远)。
+    量级 ~1e-10(k_2 是地球 0.30 的 ~1/12,且地球 GM 大但距离远)。
     """
 
     def test_moon_delta_c20_magnitude(self):
-        """地球在月球 x 轴(赤道,经度 0)时 ΔC20 量级 ~1e-8。
+        """地球在月球 x 轴(赤道,经度 0)时 Delta C20 量级 ~1e-8。
 
-        解析:ΔC20 = k20/5 * (μ_Earth/μ_Moon) * (R_Moon/r)³ * P20(0)
-        μ_Earth/μ_Moon ≈ 81.3, R_Moon/r ≈ 1738/384400 ≈ 0.00452,
-        k20/5 ≈ 0.0048, P20(0) = -√5/2 ≈ -1.118。
-        全式 ≈ 0.0048 * 81.3 * 9.2e-8 * (-1.118) ≈ -4e-8。
-        注:虽然 k₂ 月球(0.024)是地球(0.30)的 ~1/12,但地球作为月球扰动体
-        时 massratio μ_Earth/μ_Moon ≈ 81 远大于地球潮汐的 μ_Moon/μ_Earth ≈ 0.012,
-        故月球潮汐 ΔC 绝对量级仍可观(~1e-8)。
+        解析:Delta C20 = k20/5 * (mu_Earth/mu_Moon) * (R_Moon/r)^3 * P20(0)
+        mu_Earth/mu_Moon approx 81.3, R_Moon/r approx 1738/384400 approx 0.00452,
+        k20/5 approx 0.0048, P20(0) = -sqrt(5)/2 approx -1.118。
+        全式 approx 0.0048 * 81.3 * 9.2e-8 * (-1.118) approx -4e-8。
+        注:虽然 k_2 月球(0.024)是地球(0.30)的 ~1/12,但地球作为月球扰动体
+        时 massratio mu_Earth/mu_Moon approx 81 远大于地球潮汐的 mu_Moon/mu_Earth approx 0.012,
+        故月球潮汐 Delta C 绝对量级仍可观(~1e-8)。
         """
         # 地球相对月球的位置(月心系,沿 +x)
         earth_pos = np.array([_MOON_DIST, 0.0, 0.0])
@@ -211,7 +211,7 @@ class TestMoonSolidTideStep1:
             mu_central=_MOON_MU,
             r_central=_MOON_R,
         )
-        # ΔC20 应非零且 < 0(P20(0)<0)
+        # Delta C20 应非零且 < 0(P20(0)<0)
         assert dC[2, 0] != 0.0
         assert dC[2, 0] < 0.0
         # 量级:1e-9 到 1e-7
@@ -219,7 +219,7 @@ class TestMoonSolidTideStep1:
 
     def test_moon_delta_smaller_than_earth_by_love_ratio(self):
         """控制变量:固定扰动体 GM + 中心天体 GM/R,仅换 Love 数表,
-        月球 ΔC20 / 地球 ΔC20 = k₂_Moon / k₂_Earth ≈ 0.024/0.30 ≈ 0.08。"""
+        月球 Delta C20 / 地球 Delta C20 = k_2_Moon / k_2_Earth approx 0.024/0.30 approx 0.08。"""
         pos = np.array([_MOON_DIST, 0.0, 0.0])
         # 同样扰动体/中心天体,仅 Love 数不同
         dC_earth, _ = solid_tide_step1(
@@ -237,7 +237,7 @@ class TestMoonSolidTideStep1:
             r_central=_EARTH_R,
         )
         ratio = abs(dC_moon_love[2, 0]) / abs(dC_earth[2, 0])
-        # k₂比例 ≈ 0.024116/0.30190 ≈ 0.0799
+        # k_2比例 approx 0.024116/0.30190 approx 0.0799
         expected_ratio = 0.024116 / 0.30190
         np.testing.assert_allclose(ratio, expected_ratio, rtol=1e-6)
 
@@ -255,7 +255,7 @@ class TestMoonSolidTideStep1:
         assert np.all(dS[4, :] == 0.0)
 
     def test_moon_hand_computed_c20(self):
-        """手算验证:ΔC20 = k20/5 * massratio * rho³ * P20(0) * cos(0)。"""
+        """手算验证:Delta C20 = k20/5 * massratio * rho^3 * P20(0) * cos(0)。"""
         earth_pos = np.array([_MOON_DIST, 0.0, 0.0])
         r = _MOON_DIST
         massratio = _EARTH_MU / _MOON_MU
@@ -282,7 +282,7 @@ class TestSolidTideStep2:
     """
 
     def test_delta_c20_nonzero_and_reasonable_at_j2000(self):
-        """J2000 时刻 ΔC20(频率相关)非零,量级在 1e-12 到 1e-9。"""
+        """J2000 时刻 Delta C20(频率相关)非零,量级在 1e-12 到 1e-9。"""
         deltaC, _ = solid_tide_step2(et=0.0)
 
         assert deltaC[2, 0] != 0.0
@@ -331,14 +331,14 @@ class TestPoleTide:
                     assert deltaS[n, m] == 0.0
 
     def test_delta_21_reasonable_magnitude(self):
-        """ΔC21/ΔS21 量级在 1e-11 到 1e-8。"""
+        """Delta C21/Delta S21 量级在 1e-11 到 1e-8。"""
         deltaC, deltaS = pole_tide(et=0.0, xp=0.1, yp=0.3)
 
         assert 1e-12 < abs(deltaC[2, 1]) < 1e-8
         assert 1e-12 < abs(deltaS[2, 1]) < 1e-8
 
     def test_nonzero_even_when_xp_yp_zero(self):
-        """xp=yp=0 时仍有长期漂移贡献(xp_bar≈0.054, yp_bar≈0.357 非零)。"""
+        """xp=yp=0 时仍有长期漂移贡献(xp_bar approx 0.054, yp_bar approx 0.357 非零)。"""
         deltaC, deltaS = pole_tide(et=0.0, xp=0.0, yp=0.0)
 
         assert deltaS[2, 1] != 0.0
@@ -350,7 +350,7 @@ class TestPoleTide:
 
 
 # 永久潮汐修正用物理常量(Sun/Moon 半长轴)
-_SUN_MU = 1.32712440018e11  # km³/s²
+_SUN_MU = 1.32712440018e11  # km^3/s^2
 _A_SUN = 1.495978707e8  # km
 _A_MOON = _MOON_DIST  # km
 
@@ -376,7 +376,7 @@ class TestPermanentTideCorrection:
         assert dC[2, 0] != 0.0
 
     def test_c20_magnitude_reasonable(self):
-        """永久潮汐 ΔC20 量级 ~1e-9(Sun+Moon 在平均位置)。"""
+        """永久潮汐 Delta C20 量级 ~1e-9(Sun+Moon 在平均位置)。"""
         dC, _ = permanent_tide_correction(
             mu_sun=_SUN_MU,
             mu_moon=_MOON_MU,

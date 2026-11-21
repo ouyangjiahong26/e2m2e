@@ -1,4 +1,4 @@
-"""porkchop 图扫描：二体 Lambert 双脉冲 ΔV 网格。
+"""porkchop 图扫描：二体 Lambert 双脉冲 Delta V 网格。
 
 对出发时间 × 飞行时间网格逐点解 Lambert 问题，得到出发/到达脉冲
 及其总和的网格数据（porkchop 图的数据层）。终端（出发/到达天体或
@@ -9,7 +9,7 @@
 
 - **SQLite 存档**：:meth:`PorkchopData.to_sqlite` / :meth:`PorkchopData.from_sqlite`
   把网格落盘为关系表，多次扫描可累积、可查询（stdlib sqlite3，无新增依赖）。
-- **ΔV-TOF Pareto 前沿**：:func:`pareto_front` 用经典非支配排序（Deb 2002）
+- **Delta V-TOF Pareto 前沿**：:func:`pareto_front` 用经典非支配排序（Deb 2002）
   从网格中提取 Pareto 前沿（Topputo 2013 双目标范式）。
 """
 
@@ -53,7 +53,7 @@ class PorkchopData:
     total: np.ndarray
 
     def plot(self, ax: Axes | None = None, levels: int | npt.ArrayLike | None = None) -> Axes:
-        """画总 ΔV 等值线图（porkchop 图）。
+        """画总 Delta V 等值线图（porkchop 图）。
 
         Args:
             ax: 目标坐标轴，None 时新建
@@ -208,7 +208,7 @@ class PorkchopData:
     # ------------------------------------------------------------------
 
     def query(self, t_dep: float, tof: float) -> float:
-        """双线性插值查询转移代价（总 ΔV）。
+        """双线性插值查询转移代价（总 Delta V）。
 
         在规则网格上定位 ``(t_dep, tof)`` 所在的单元格，用四角点双线性
         插值估计 ``total``。若四角点含 NaN（无解组合），返回 NaN，调用方
@@ -222,7 +222,7 @@ class PorkchopData:
             tof: 飞行时间（须在本网格 ``tof`` 范围内）
 
         Returns:
-            插值得到的总 ΔV（km/s），或 NaN（格点含无解组合）。
+            插值得到的总 Delta V（km/s），或 NaN（格点含无解组合）。
 
         Raises:
             ValueError: 查询点超出网格范围。
@@ -254,7 +254,7 @@ class PorkchopData:
             t_dep, tof: 查询点（同 :meth:`query`）。
 
         Returns:
-            插值得到的总 ΔV（km/s），或 NaN。
+            插值得到的总 Delta V（km/s），或 NaN。
         """
         return cls.from_sqlite(path, scan_id).query(t_dep, tof)
 
@@ -284,9 +284,9 @@ CREATE INDEX IF NOT EXISTS idx_points_grid ON design_points(scan_id, t_dep, tof)
 
 
 def _grid_locate(axis: np.ndarray, x: float) -> tuple[int, float]:
-    """在单调递增坐标轴上定位 x，返回 (i, dx) 使 x ∈ [axis[i], axis[i+1]]。
+    """在单调递增坐标轴上定位 x，返回 (i, dx) 使 x in [axis[i], axis[i+1]]。
 
-    dx ∈ [0, 1] 为归一化偏移。x 恰好等于末端点时返回 (n-2, 1.0)。
+    dx in [0, 1] 为归一化偏移。x 恰好等于末端点时返回 (n-2, 1.0)。
     """
     n = axis.shape[0]
     if n < 2:
@@ -307,7 +307,7 @@ def _nan_to_none(x: float) -> float | None:
 
 
 # ----------------------------------------------------------------------
-# Pareto 前沿：ΔV-TOF 双目标非支配排序
+# Pareto 前沿：Delta V-TOF 双目标非支配排序
 # ----------------------------------------------------------------------
 
 
@@ -332,7 +332,7 @@ class ParetoFront:
     rank: np.ndarray
 
     def plot(self, ax: Axes | None = None) -> Axes:
-        """画 Pareto 前沿（TOF vs 总 ΔV 散点 + 连线）。
+        """画 Pareto 前沿（TOF vs 总 Delta V 散点 + 连线）。
 
         Args:
             ax: 目标坐标轴，None 时新建
@@ -347,7 +347,7 @@ class ParetoFront:
         order = np.argsort(self.tof)
         ax.plot(self.tof[order], self.total[order], "o-", markersize=4)
         ax.set_xlabel("time of flight")
-        ax.set_ylabel("total ΔV (km/s)")
+        ax.set_ylabel("total Delta V (km/s)")
         return ax
 
 
@@ -356,7 +356,7 @@ def pareto_front(
     *,
     objectives: tuple[str, str] = ("total", "tof"),
 ) -> ParetoFront:
-    """从 porkchop 网格提取 ΔV-TOF Pareto 前沿（经典非支配排序）。
+    """从 porkchop 网格提取 Delta V-TOF Pareto 前沿（经典非支配排序）。
 
     点 A 支配点 B 当且仅当 A 在两个目标上都不劣于 B、且至少一个目标
     严格更优。前沿（rank 0）即不被任何有效点支配的点集。仅对有效点
@@ -366,7 +366,7 @@ def pareto_front(
     也支持 ``("dv1", "tof")`` 等其它字段组合；字段名必须是
     :class:`PorkchopData` 的 ndarray 字段。
 
-    复杂度 O(M·N²)，N 为有效点数。porkchop 网格通常数百至数千点，
+    复杂度 O(M·N^2)，N 为有效点数。porkchop 网格通常数百至数千点，
     纯 Python 足够；万级以上解集再考虑下沉 Rust。
 
     Args:
@@ -421,7 +421,7 @@ def pareto_front(
 def _non_dominated_sort(pts: np.ndarray) -> np.ndarray:
     """经典非支配排序（Deb 2002），返回各点的 rank（0 = 前沿）。
 
-    目标均为最小化。复杂度 O(M·N²)，M=2。
+    目标均为最小化。复杂度 O(M·N^2)，M=2。
     """
     k = pts.shape[0]
     # domination_count[p] = 支配 p 的点数
@@ -458,7 +458,7 @@ def _non_dominated_sort(pts: np.ndarray) -> np.ndarray:
 
 
 def _dominates(a: np.ndarray, b: np.ndarray) -> bool:
-    """a 支配 b：a 所有目标 ≤ b 且至少一个 < b（最小化）。"""
+    """a 支配 b：a 所有目标 <= b 且至少一个 < b（最小化）。"""
     return bool(np.all(a <= b) and np.any(a < b))
 
 
@@ -472,13 +472,13 @@ def porkchop(
     direction: str = "short",
     revs: int = 0,
 ) -> PorkchopData:
-    """扫描出发时间 × 飞行时间网格，计算双脉冲 ΔV。
+    """扫描出发时间 × 飞行时间网格，计算双脉冲 Delta V。
 
     对网格点 ``(t_dep, tof)``：出发终端状态取 ``t_dep`` 时刻，到达终端
     状态取 ``t_dep + tof`` 时刻，解二体 Lambert 得转移速度，脉冲为转移
     速度与终端轨道速度之差。
 
-    数值网格评估（终端传播 + Lambert + ΔV 组装 + 分发）全部在 Rust
+    数值网格评估（终端传播 + Lambert + Delta V 组装 + 分发）全部在 Rust
     （ADR 0017 范式）；Python 只做问题构造与结果解释：
 
     - **规格路径**：两端均为内置终端（``OrbitTerminal``/``StateTerminal``
@@ -490,7 +490,7 @@ def porkchop(
       协议逐点提取状态网格，再交给同一 Rust 评估核。patch 语义因此
       保持有效。
 
-    两条路径共用同一 Rust Lambert/ΔV 核，无 Python 数值回退；扩展缺失
+    两条路径共用同一 Rust Lambert/Delta V 核，无 Python 数值回退；扩展缺失
     抛 ``RustExtensionUnavailableError``。并行由 Rayon 执行，
     ``E2M2E_PORKCHOP_PARALLEL=0`` 可强制串行（与并行逐位一致）。
 
@@ -499,7 +499,7 @@ def porkchop(
         arr: 到达终端
         t_dep_range: 出发时间网格 ``(n,)``，与终端时间坐标一致
         tof_range: 飞行时间网格 ``(m,)``，s
-        mu: 中心天体 GM，km³/s²
+        mu: 中心天体 GM，km^3/s^2
         dynamics: 传播对象，透传给终端的 ``get_arrival_state``
         direction: ``"short"`` 或 ``"long"``
         revs: 完整圈数

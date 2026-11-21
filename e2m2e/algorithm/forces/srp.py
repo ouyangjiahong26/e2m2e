@@ -2,10 +2,10 @@
 
 实现 Montenbruck & Gill eq. 3.75 的 cannonball SRP 模型：
 
-    a = flux_factor · P · (1 AU / r)² · Cr · A / m · û
+    a = flux_factor · P · (1 AU / r)^2 · Cr · A / m · u_hat
 
-其中 ``û`` 为 Sun→SC 单位向量（指向远离太阳），``P = 4.56e-6 N/m²`` 为 1 AU
-处的太阳光压常数。``flux_factor ∈ [0, 1]`` 由阴影模型给出（全光照=1，本影=0）。
+其中 ``u_hat`` 为 Sun→SC 单位向量（指向远离太阳），``P = 4.56e-6 N/m^2`` 为 1 AU
+处的太阳光压常数。``flux_factor in [0, 1]`` 由阴影模型给出（全光照=1，本影=0）。
 
 加速度计算全部由 Rust 编译路径承载（``("srp", ...)`` 力元组，
 ``crates/e2m2e-forces/src/forces/srp.rs``），Python 侧不保留参考实现。
@@ -29,7 +29,7 @@ class SolarRadiationPressure(PhysicalModel):
     """基础 Cr 系数太阳光压模型（cannonball）。
 
     Args:
-        area: 航天器迎风截面积，单位 m²。
+        area: 航天器迎风截面积，单位 m^2。
         mass: 航天器质量，单位 kg。
         cr: 辐射反射系数（1=全吸收，2=全反射），默认 1.5。
         shadow: 阴影模型（注入）。``None`` 表示全光照（flux_factor 恒为 1）。
@@ -53,7 +53,7 @@ class SolarRadiationPressure(PhysicalModel):
 
     @property
     def area(self) -> float:
-        """截面积（m²）。"""
+        """截面积（m^2）。"""
         return self._area
 
     @property
@@ -81,12 +81,12 @@ class VariableMassSolarRadiationPressure(PhysicalModel):
     """质量由增广状态提供的 cannonball 光压模型。
 
     小推力任务质量在线衰减，固定质量的 :class:`SolarRadiationPressure` 会
-    在整个传播区间用同一初始质量。本类只存截面积 ``area``（m²）与 ``cr``，
-    质量在每个增广状态里取出，因此 ``a = flux·P·(1AU/r)²·cr·area/m`` 随
+    在整个传播区间用同一初始质量。本类只存截面积 ``area``（m^2）与 ``cr``，
+    质量在每个增广状态里取出，因此 ``a = flux·P·(1AU/r)^2·cr·area/m`` 随
     推进耗质量自动更新。
 
     Args:
-        area: 航天器迎风截面积，单位 m²。
+        area: 航天器迎风截面积，单位 m^2。
         cr: 辐射反射系数，默认 1.5。
         shadow: 阴影模型（注入）；``None`` 表示全光照。
     """

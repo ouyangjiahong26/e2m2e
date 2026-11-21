@@ -6,7 +6,7 @@
 //! 由 Python 侧经 PyO3 单次调用。
 //!
 //! 公式与系数取自 IERS Technical Note 32 (Conventions 2003)，与 GMAT R2026a
-//! ``HarmonicGravity`` 对齐。单位一致：位置 km、GM km³/s²、参考半径 km。
+//! ``HarmonicGravity`` 对齐。单位一致：位置 km、GM km^3/s^2、参考半径 km。
 //! 数值与 Python 版逐项一致，精度回归 < 1e-15（机器精度）。
 //!
 //! 输出布局：返回长度 50 的 Vec<f64> = C(25) ++ S(25)，对应两个 5×5 矩阵的
@@ -250,9 +250,9 @@ fn legendre_23(s: f64, c: f64) -> [[f64; 5]; 5] {
 
 /// 固体潮 Step 1（频率无关，天体无关）。返回长度 50 的 `Vec<f64>`（C25 + S25）。
 ///
-/// 对一组扰动天体累加 ΔC/ΔS。Love 数由调用方按中心天体传入。
+/// 对一组扰动天体累加 Delta C/Delta S。Love 数由调用方按中心天体传入。
 /// - `perturbers_flat`：扁平化的扰动体列表，每 4 个元素一组 = `[px, py, pz, gm]`
-///   （位置 km，gm km³/s²），故总长度 = `n_perturbers * 4`
+///   （位置 km，gm km^3/s^2），故总长度 = `n_perturbers * 4`
 /// - `k_love_flat`：Love 数表扁平化，长度 25（5×5 行优先）
 /// - `k_plus_flat`：弹性 Love 数扁平化，长度 5；空表示无贡献（如月球）
 pub fn solid_tide_step1(
@@ -299,7 +299,7 @@ pub fn solid_tide_step1(
             panic!("perturber position must be non-zero");
         }
 
-        // 中心纬度 φ、经度 λ
+        // 中心纬度 phi、经度 lambda
         let xy = (px * px + py * py).sqrt();
         let lat = pz.atan2(xy);
         let lon = py.atan2(px);

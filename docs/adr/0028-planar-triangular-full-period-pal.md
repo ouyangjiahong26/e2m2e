@@ -124,7 +124,7 @@ Python.
 
 ### 3. Explicit failure & accuracy contract
 
-Successful members must satisfy full six-dimensional closure infinity norm ≤
+Successful members must satisfy full six-dimensional closure infinity norm <=
 `1e-8`, planar constraints `z=vz=0`, and pass the CR3BP Jacobi drift check.
 When the augmented system can't hold effective rank 5 → return
 `FAILED/SINGULAR_JACOBIAN`; when steps shrink to the floor without a converged
