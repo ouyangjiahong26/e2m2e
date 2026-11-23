@@ -1,6 +1,6 @@
-# Issue tracker: Jihulab
+# Issue tracker: 自建 GitLab
 
-本仓库的 issue 和任务要求存放在 Jihulab（GitLab）Issues 中，项目为 `cislunarspace/e2m2e`。所有操作使用 `glab` CLI（须已 `glab auth login --hostname jihulab.com`）。仓库已完全脱离 GitHub：代码、issue、MR、CI、Release 资产与 cspice-rs 依赖都在 Jihulab 上。
+本仓库的 issue 和任务要求存放在自建 GitLab（gitlab.cislunarspace.cn）Issues 中，项目为 `cislunarspace/e2m2e`。所有操作使用 `glab` CLI（须已 `glab auth login --hostname gitlab.cislunarspace.cn`）。代码、issue、MR、CI 与 Release 都在自建实例上；二进制资产仍在极狐的公开资产项目 `cislunarspace/e2m2e-assets`，`cspice-rs` 的 git 依赖仍在极狐的公开项目，两者只读保留（ADR 0078）。
 
 ## 约定
 
@@ -14,7 +14,7 @@
 
 从 `git remote -v` 推导仓库，`glab` 在 clone 内运行时自动识别。脚本化场景仍建议显式 `-R cislunarspace/e2m2e`。
 
-GitLab 的 issue 与 MR 各有独立的 iid 序列，`#42` 与 `!42` 不是同一编号。查 MR 用 `glab mr view 42`，查 issue 用 `glab issue view 42`。迁移自 GitHub 的存量编号在两边一致（GitHub #N 对应 Jihulab issue iid N），历史 CHANGELOG 与 `.out-of-scope/` 里的纯编号引用不需换算。
+GitLab 的 issue 与 MR 各有独立的 iid 序列，`#42` 与 `!42` 不是同一编号。查 MR 用 `glab mr view 42`，查 issue 用 `glab issue view 42`。迁移自 GitHub 的存量编号在两边一致（GitHub #N 对应 issue iid N），历史 CHANGELOG 与 `.out-of-scope/` 里的纯编号引用不需换算。
 
 ## Merge request 作为分诊渠道
 
@@ -28,7 +28,7 @@ GitLab 的 issue 与 MR 各有独立的 iid 序列，`#42` 与 `!42` 不是同�
 
 ## 当技能说“发布到 issue tracker”时
 
-创建一个 Jihulab issue。
+创建一个 GitLab issue。
 
 ## 当技能说“获取相关工单”时
 
@@ -63,7 +63,7 @@ GitLab Release 的 notes 无论由流水线自动生成还是随 Release 手动�
 2. **中英双语，一个正文里两块**。版本节头之后先写中文块，以粗体行 `**中文**` 起始，空行后 `---`，再空行，以粗体行 `**English**` 起始写英文块。kind 小标题在两个语言块内各写一次，语言名用粗体行而不是标题，小标题只留给 kind。两块覆盖同一组事实与条目，一一对应，数值、符号名与引用完全一致。英文用简明书面英语，术语照抄 CHANGELOG 的英文写法，不是逐字直译但不得增删事实。
 3. **发布说明是 CHANGELOG 对应节的提炼稿，不是逐字照搬**。CHANGELOG 条目为留底而写、允许长。发布说明去粗取精，把同一主题的多条归并叙述，`BREAKING` 节逐条给出旧路径到新路径的迁移写法。事实以 CHANGELOG 为准，不虚构、不改数值。
 4. **条目末尾附编号**：issue 号照抄 CHANGELOG 条目段尾的既有引用，MR 号从 Release 的自动 MR 列表按内容对应取得。写法为条目末尾一个括号内按数字升序列出 ADR 引用与编号，例如 `(ADR 0054, #725, !762)`。无法确证对应关系的条目宁缺 MR 号、不得猜，中英两块同一组编号。GitLab 的 MR 编号用 `!` 前缀与 issue 的 `#` 区分。
-5. 节尾追加空行、`---`、空行与 `**Full Changelog**: https://jihulab.com/cislunarspace/e2m2e/-/compare/<上一版本>...<本版本>`。
+5. 节尾追加空行、`---`、空行与 `**Full Changelog**: https://gitlab.cislunarspace.cn/cislunarspace/e2m2e/-/compare/<上一版本>...<本版本>`。
 6. 写回用 API：`glab api "projects/cislunarspace%2Fe2m2e/releases/<tag>" --method PUT -f description="$(cat <file>)"`（glab 1.128 的 release 子命令没有 edit），写回后核验远端 body 与稿件一致。
 
 禁止把 MR 列表、commit 列表或自动生成 notes 当作最终发布说明。发布说明过长（读者读不完）与遗漏破坏性变更（升级者踩坑）同为不合格。
@@ -76,7 +76,7 @@ Release 的二进制资产（wheel、CSPICE 包、SPICE 内核、catalog 基线 
 
 - **地图**：一个带 `wayfinder:map` 标签的 issue，承载 Notes / Decisions-so-far / Fog 正文。`glab issue create -R cislunarspace/e2m2e --label wayfinder:map`。
 - **子工单**：一个 issue，链接到地图的正文 task list，并在子工单正文顶部放 `Part of #<地图iid>`。标签：`wayfinder:<type>`（`research` / `prototype` / `grilling` / `task`）。一旦被认领，工单指派给驱动的 dev。
-- **阻塞**：GitLab 原生 issue 关系。加边：`glab api "projects/cislunarspace%2Fe2m2e/issues/<被阻塞iid>/links" --method POST -f target_project_id=383769 -f target_issue_iid=<阻塞方iid> -f link_type=is_blocked_by`（`target_project_id` 是 e2m2e 的数字项目 id，本实例不接受 `target_iid` 或路径形式的项目标识）。查边：`glab api "projects/cislunarspace%2Fe2m2e/issues/<iid>/links"`，返回条目里 `link_type` 为 `is_blocked_by` 的对端是阻塞方，`state` 为 `opened` 即未解除。
+- **阻塞**：GitLab 原生 issue 关系。加边：`glab api "projects/cislunarspace%2Fe2m2e/issues/<被阻塞iid>/links" --method POST -f target_project_id=7 -f target_issue_iid=<阻塞方iid> -f link_type=is_blocked_by`（`target_project_id` 是 e2m2e 的数字项目 id，本实例不接受 `target_iid` 或路径形式的项目标识）。查边：`glab api "projects/cislunarspace%2Fe2m2e/issues/<iid>/links"`，返回条目里 `link_type` 为 `is_blocked_by` 的对端是阻塞方，`state` 为 `opened` 即未解除。
 - **前沿查询**：列出地图正文 task list 中未关闭的子工单，丢弃有未关闭阻塞方（`links` 里 `is_blocked_by` 对端 `opened`，或正文 `Blocked by: #<n>` 行指向未关闭 issue）或有 assignee 的。按地图中的顺序，第一个胜出。
 - **认领**：`glab issue update <iid> -R cislunarspace/e2m2e --assignee @me`：会话的第一次写操作。
 - **解决**：`glab issue comment <iid> -R cislunarspace/e2m2e -m "<answer>"`，然后 `glab issue close <iid>`，然后在地图的 Decisions-so-far 中追加一条上下文指针（gist + 链接）。

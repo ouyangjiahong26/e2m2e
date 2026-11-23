@@ -50,4 +50,4 @@ features:
 ## 版本与反馈
 
 本站随仓库 `master` 构建，版本号与 `pyproject.toml` 一致。问题与需求走
-[Jihulab issue](https://jihulab.com/cislunarspace/e2m2e/-/issues)。
+[GitLab issue](https://gitlab.cislunarspace.cn/cislunarspace/e2m2e/-/issues)。

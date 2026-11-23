@@ -89,4 +89,4 @@ MCP、CLI 与 sidecar 把长任务交给 worker 子进程。取消是 kill 子�
 - 返回的状态三元组、错误码与 `details`。
 - 运行环境：操作系统、Python 版本、内核目录文件列表。
 
-仓库 issue 地址：<https://jihulab.com/cislunarspace/e2m2e/-/issues>。
+仓库 issue 地址：<https://gitlab.cislunarspace.cn/cislunarspace/e2m2e/-/issues>。

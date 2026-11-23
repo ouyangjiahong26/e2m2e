@@ -18,8 +18,8 @@ edition = "2021"
 # 防止误发布。
 license = "LicenseRef-Proprietary"
 publish = false
-homepage = "https://jihulab.com/cislunarspace/e2m2e"
-repository = "https://jihulab.com/cislunarspace/e2m2e"
+homepage = "https://gitlab.cislunarspace.cn/cislunarspace/e2m2e"
+repository = "https://gitlab.cislunarspace.cn/cislunarspace/e2m2e"
 
 [workspace.dependencies]
 # extension-module 不在此处硬编码：该 feature 使 Linux 上所有构建目标

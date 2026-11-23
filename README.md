@@ -4,7 +4,7 @@
 
 [![License: 内部专有](https://img.shields.io/badge/License-%E5%86%85%E9%83%A8%E4%B8%93%E6%9C%89-red.svg)](LICENSE)
 [![Python Version](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
-[![CI](https://jihulab.com/cislunarspace/e2m2e/badges/master/pipeline.svg)](https://jihulab.com/cislunarspace/e2m2e/-/pipelines)
+[![CI](https://gitlab.cislunarspace.cn/cislunarspace/e2m2e/badges/master/pipeline.svg)](https://gitlab.cislunarspace.cn/cislunarspace/e2m2e/-/pipelines)
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![Docs](https://img.shields.io/badge/docs-在线文档-blue)](https://e2m2e.cislunarspace.cn)
 
@@ -14,11 +14,11 @@ e2m2e 是地月空间算法工具集，覆盖 CR3BP 任务轨道与轨道族、�
 
 ## 安装
 
-项目为内部发行，wheel 托管在 Jihulab 私有项目的 Python 包仓库，装包需要 Jihulab 访问令牌：
+项目为内部发行，wheel 托管在自建 GitLab（gitlab.cislunarspace.cn）私有项目的 Python 包仓库，装包需要该实例的访问令牌：
 
 ```bash
-export JIHULAB_TOKEN=<令牌>
-export UV_INDEX_URL="https://token:${JIHULAB_TOKEN}@jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi/simple"
+export GITLAB_TOKEN=<令牌>
+export UV_INDEX_URL="https://token:${GITLAB_TOKEN}@gitlab.cislunarspace.cn/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi/simple"
 uv pip install e2m2e
 ```
 
@@ -29,7 +29,7 @@ uv pip install e2m2e
 从源码开发：
 
 ```bash
-git clone https://jihulab.com/cislunarspace/e2m2e.git
+git clone https://gitlab.cislunarspace.cn/cislunarspace/e2m2e.git
 cd e2m2e
 make dev
 ```
@@ -180,7 +180,7 @@ make check   # 格式、lint、类型与架构门禁
   title = {e2m2e: Earth to Moon, Moon to Earth Transfer Orbit Design Library},
   author = {ouyangjiahong},
   email = {ouyangjiahong22@nudt.edu.cn},
-  url = {https://jihulab.com/cislunarspace/e2m2e},
+  url = {https://gitlab.cislunarspace.cn/cislunarspace/e2m2e},
   version = {5.10.0},
   year = {2026},
 }

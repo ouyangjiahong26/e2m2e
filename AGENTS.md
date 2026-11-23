@@ -6,7 +6,7 @@
 
 工程技能在会话中读取 `docs/agents/` 下的仓库级配置；改动这些文件即改变技能行为，需同步本文件。配置本身用中文书写，遵循本文件的语言约定。
 
-- `docs/agents/issue-tracker.md`：issue 与任务要求的存放位置（Jihulab）、`glab` 操作约定、AI 贡献标记、MR 是否作为请求渠道、发布说明的起草要求（以调用方为受众，把 CHANGELOG 对应节提炼成稿，中英双语单正文，条目末尾附 issue 与 MR 编号，小标题取 `CONTRIBUTING.md` 的分类统一表，禁止自动生成 notes 直接交付），以及工作状态的 scoped labels 约定（`status::*` 与 `priority::*`）。由 `/code-review`、`/github-project`、`/merge-pr`、`/open-pr` 按路径读取，`/triage` 读取其中的渠道标记与标签约定。
+- `docs/agents/issue-tracker.md`：issue 与任务要求的存放位置（自建 GitLab）、`glab` 操作约定、AI 贡献标记、MR 是否作为请求渠道、发布说明的起草要求（以调用方为受众，把 CHANGELOG 对应节提炼成稿，中英双语单正文，条目末尾附 issue 与 MR 编号，小标题取 `CONTRIBUTING.md` 的分类统一表，禁止自动生成 notes 直接交付），以及工作状态的 scoped labels 约定（`status::*` 与 `priority::*`）。由 `/code-review`、`/github-project`、`/merge-pr`、`/open-pr` 按路径读取，`/triage` 读取其中的渠道标记与标签约定。
 - `docs/agents/triage-labels.md`：分类角色（`type/*` 轴）与五个分诊角色到本仓库标签字符串的映射，供分诊流程按角色取用；映射缺失时 `/triage` 会要求运行 `/setup-ouyangjiahong-skills`。
 - `docs/agents/domain.md`：探索代码库时如何读 `GLOSSARY.md` 与 `docs/adr/`、如何按术语表用词、如何标注 ADR 冲突。供探索代码库的技能使用；术语与决策落定时由 `/domain-modeling` 更新 `GLOSSARY.md` 与 ADR。
 - `docs/agents/multi-session-concurrency.md`：多会话并发约定。
@@ -93,7 +93,7 @@ make check          # fmt、clippy、ruff、层级/旧路径/引号/产物漂移
 make fmt            # Rust/Python 就地格式化
 make docs           # 生成参考层并构建 VuePress 站点到 public/
 make dist           # 构建当前平台 wheel 到 dist/（内部发行产物，不发 sdist）
-make publish        # 上传 dist/ 的 wheel 到项目级 PyPI 包仓库（需 JIHULAB_TOKEN）
+make publish        # 上传 dist/ 的 wheel 到项目级 PyPI 包仓库（需 GITLAB_TOKEN）
 make catalog-baseline
 make mbse           # 重新生成 MBSE 受管产物与漂移清单
 make clean-tests
@@ -105,7 +105,7 @@ make clean-tests
 - 定向验证示例：`uv run --no-sync python -m pytest tests/api/test_cli.py::TestWorker::test_cancel`、`uv run --no-sync python -m pytest tests/algorithm -m "not spice"`、`cargo test -p e2m2e-forces srp_jacobian -- --test-threads=1`。
 - 基线生成和回填脚本的 docstring 要求直接使用 `.venv/bin/python`，不要用会触发项目重建的 `uv run`：`.venv/bin/python scripts/generate_catalog_baseline.py`。
 - 文档站用 VuePress 2 与 vuepress-theme-hope（ADR 0077），Node 依赖由 `docs/package-lock.json` 固定，`make docs` 先运行 `scripts/gen_docs.py` 生成参考层，再执行 `npm install` 与 `npm run build`，产物在 `public/`。CI 的 `.docs-build` 用 `node:22-bookworm`，`npm ci` 拒绝锁文件漂移，并用系统 Python 运行生成脚本。文档构建不需要安装项目本体、Rust 或 SPICE。
-- `make check` 是本地静态总门禁。Jihulab CI 分四块：`lint` 与 `typecheck` 在 Linux 容器内做静态检查，其中 `lint` 还跑 `tests/_meta` 架构门禁（不构建 Rust 扩展、不读内核），`rust-test-windows` 在组内 Windows runner 上用常驻的工具链与产物目录装配环境，执行与 `make test-rust` 的 Windows 分支相同的命令并串行跑 `cargo test --workspace --locked -- --test-threads=1`，`docs-check` 在合并请求上做文档构建（`python3 scripts/gen_docs.py` 加 `npm ci` 与 `npm run build`，与 master 的 `pages` 共用 `.docs-build` 模板）。`rust-test-windows` 按 `.gitlab-ci.yml` 中 `.rust-inputs` 锚点裁剪，只在该锚点覆盖的输入变化时运行，tag 管道无条件运行。合并请求侧都不跑 Python 全量测试。修改 Makefile 或 CI 命令时同步检查两边。
+- `make check` 是本地静态总门禁。自建 GitLab CI 分四块：`lint` 与 `typecheck` 在 Linux 容器内做静态检查，其中 `lint` 还跑 `tests/_meta` 架构门禁（不构建 Rust 扩展、不读内核），`rust-test-windows` 在组内 Windows runner 上用常驻的工具链与产物目录装配环境，执行与 `make test-rust` 的 Windows 分支相同的命令并串行跑 `cargo test --workspace --locked -- --test-threads=1`，`docs-check` 在合并请求上做文档构建（`python3 scripts/gen_docs.py` 加 `npm ci` 与 `npm run build`，与 master 的 `build-docs` 共用 `.docs-build` 模板）。`rust-test-windows` 按 `.gitlab-ci.yml` 中 `.rust-inputs` 锚点裁剪，只在该锚点覆盖的输入变化时运行，tag 管道无条件运行。合并请求侧都不跑 Python 全量测试。修改 Makefile 或 CI 命令时同步检查两边。
 - Rust 依赖由入库的 `Cargo.lock` 固定（ADR 0072）。会解析依赖的 cargo 与 maturin 命令一律带 `--locked`，锁文件与清单不一致时直接失败。改 workspace 版本后用 `cargo update --workspace` 同步锁文件。`scripts/check_release_version.py` 在 `make check` 与 CI 的 lint 作业核对 `pyproject.toml`、`Cargo.toml` 与 `Cargo.lock` 三处版本，tag 管道再由 `release-version` 带上 tag 复核。
 - 发版走 `tag vX.Y.Z` 流水线：`release-version` 校验 tag、`pyproject.toml`、`Cargo.toml` 与 `Cargo.lock` 四处版本一致，`rust-test-linux` 在 Linux 上跑 `cargo test --workspace --locked`（与 Windows 侧同一串行口径），两个构建作业出 linux 与 windows x86_64 wheel，`verify-wheel-linux` 在干净虚拟环境里安装 Linux wheel 并校验版本、ABI、工具面与一次不依赖内核的调用，`publish-internal` 随后用 `CI_JOB_TOKEN` 上传到项目级 PyPI 包仓库。不向公开 PyPI 发布，不发 sdist（ADR 0065，流程见 `docs/release.rst`）。
 
@@ -122,7 +122,7 @@ make clean-tests
 - 注释、docstring、commit、Issue、MR 和 Agent brief 用中文，面向调用方的行为变化更新 `CHANGELOG.md`。ADR 是决策快照，后续变化追加修订或新开递增 ADR，不改写历史结论。
 - Issue/MR 正文、AI 生成的评论、commit body 与 CHANGELOG 条目按 `CONTRIBUTING.md` 的“正文写作约定”写：完整叙述回答固定问题集、平实句子、少特殊符号、细节不进折叠区。开单与 MR 模板已内联固定小标题，Issue 模板开头用 `/label` quick action 自动打 `type/*` 标签。
 - AI 标记的形式照仓库约定（issue/MR 标题 `[AI Generated][<类型>]` 前缀、评论末行 `> 本评论由 <Harness> 的 <模型> 完成。`，见 `docs/agents/issue-tracker.md`）。标记里的执行者身份按**当前**工作环境如实写（如 `omp agent 会话`），不照抄既有 issue / MR / 评论里他次的身份，也不编造工具名。
-- 仓库配置了 bot 自动审查。提交 MR 后，除等待 CI 外还要等待 bot 审查。bot 结论为可合并时，继续等待 CI。结论为不可合并或需要修改时，直接修改并重新推送，不必等 CI。
+- 仓库没有评审 bot，也没有自动审批规则。提交 MR 后等待 CI 通过并确认所有讨论已解决，再由维护者人工看 diff 与评论后合并。
 - 文档（README、NOTICE、CHANGELOG、GLOSSARY、ADR、`docs/` 与 `.out-of-scope/` 下所有页面，以及代码内中文注释与 docstring）不得使用直角引号「」『』（U+300C/U+300D/U+300E/U+300F），引用词语统一用弯引号“”（U+201C/U+201D），嵌套用弯单引号‘’（U+2018/U+2019），同一文件内保持一致；引号只在确为引用时使用，能直接叙述的就不要加引号；代码示例、行内代码与英文原文引述里的 ASCII 引号属代码语法或原样引述，保持不动。机器门禁为 `scripts/check_doc_quotes.py`，随 `make check` 运行。
 
 ## Important Files

@@ -15,6 +15,9 @@
 ### DOC
 - **文档站改用 VuePress 重制，按使用任务重写页面，参考层由脚本从 docstring 生成**：Sphinx、myst-parser、sphinx-autoapi 与 shibuya 主题退役，`pyproject.toml` 的 `docs` 依赖组删除，站点改用 VuePress 2 与 `vuepress-theme-hope`，依赖由 `docs/package-lock.json` 固定。手写页面从六页扩为安装、快速开始、概念、轨道设计、传播、保持、转移、轨道库、分区、坐标、调用方式、研究级能力与排错，每页先给任务与前置，再给代码、参数来源、结果判读与失败处理。参考层改由 `scripts/gen_docs.py` 用 AST 静态生成 Markdown，渲染真实签名、docstring 与 Pydantic 字段描述，产物不入库。`make docs` 与 CI 的 `.docs-build` 改为先运行生成脚本再 `npm ci` 与 `npm run build`，产物在 `public/`，`pages` 与 `deploy-docs` 的部署链路不变。上一版站点的页面路径全部失效，不设重定向。（ADR 0077）
 
+### CHORE
+- **仓库迁移到自建 GitLab（ADR 0078）**：代码、issue、MR、标签、Release 与 CI 从 jihulab 迁到 `https://gitlab.cislunarspace.cn/cislunarspace/e2m2e`（项目 id 7），源项目归档只读。项目级 PyPI 包仓库随项目重建，3 个版本重新上传，安装地址与 `Makefile` 的 `REGISTRY` 换到新实例，安装与发布用的令牌变量改为 `GITLAB_TOKEN`。公开依赖项目 `cislunarspace/e2m2e-assets` 与 `cislunarspace/cspice-rs` 不迁移，继续在极狐只读，calcephpy 直链与 cspice-rs git 依赖不变。实例未启用 GitLab Pages，`pages` 作业改为 `build-docs`，`deploy-docs` 的产物来源随之改名。开发机需要把 `~/.netrc` 的 machine 条目、`glab` 登录主机与令牌换成新实例。
+
 ## [5.10.0] - 2026-11-15
 
 ### BREAKING
