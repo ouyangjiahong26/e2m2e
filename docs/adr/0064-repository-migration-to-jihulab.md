@@ -34,4 +34,4 @@ Jihulab 平台的两个事实约束方案：generic 包仓库的文件列表 API
 
 ## 修订（2026-11-23，ADR 0078）：平台迁移
 
-决策 1 的平台选择由 ADR 0078 取代：代码、issue、MR、CI 与 Release 迁到自建 GitLab（gitlab.cislunarspace.cn），公开资产项目 `cislunarspace/e2m2e-assets` 与 `cislunarspace/cspice-rs` 留在极狐只读，本 ADR 的资产与包仓库地址随之换主机。
+决策 1 的平台选择由 ADR 0078 取代：代码、issue、MR、CI 与 Release 迁到自建 GitLab（gitlab.cislunarspace.cn），公开资产项目 `cislunarspace/e2m2e-assets` 与 `cislunarspace/cspice-rs` 留在极狐只读，本 ADR 的资产与包仓库地址随之换主机。决策 2 的 `CI_JOB_TOKEN` 鉴权通道随之删除，只保留 `JIHULAB_TOKEN`，因为本仓 CI 的 job token 属于自建实例，对极狐无效。
