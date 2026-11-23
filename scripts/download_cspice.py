@@ -25,9 +25,9 @@ source，或经 ``artifacts:reports:dotenv`` 传递。
 
 默认缓存目录：仓库根 ``.cspice/``（gitignore 已忽略）。
 
-鉴权：资产项目公开，匿名即可下载。``JIHULAB_TOKEN``（个人访问令牌）与
-``CI_JOB_TOKEN`` 存在时仍走鉴权通道，供资产项目转为私有时复用
-（与 download_kernels.py 同）。
+鉴权：资产项目公开，匿名即可下载。资产项目转为私有后设 ``JIHULAB_TOKEN``
+（极狐个人访问令牌）走 ``PRIVATE-TOKEN`` 通道；本仓 CI 在自建实例上运行，
+``CI_JOB_TOKEN`` 对极狐无效，不使用（与 download_kernels.py 同）。
 """
 
 from __future__ import annotations
@@ -94,13 +94,10 @@ def _project_ref() -> str:
 
 
 def _auth_headers() -> dict[str, str]:
-    """Jihulab 鉴权头（可选）：``JIHULAB_TOKEN`` 或 CI 内 ``CI_JOB_TOKEN``。"""
+    """极狐鉴权头（可选）：仅 ``JIHULAB_TOKEN``；``CI_JOB_TOKEN`` 属于本仓 CI 实例，对极狐无效。"""
     pat = os.environ.get("JIHULAB_TOKEN")
     if pat:
         return {"PRIVATE-TOKEN": pat}
-    job = os.environ.get("CI_JOB_TOKEN")
-    if job:
-        return {"Job-Token": job}
     return {}
 
 
