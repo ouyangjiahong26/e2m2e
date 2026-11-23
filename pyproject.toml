@@ -66,9 +66,9 @@ mcp = [
 e2m2e = "e2m2e.api.cli.main:main"
 
 [project.urls]
-Homepage = "https://jihulab.com/cislunarspace/e2m2e"
-Repository = "https://jihulab.com/cislunarspace/e2m2e"
-Issues = "https://jihulab.com/cislunarspace/e2m2e/-/issues"
+Homepage = "https://gitlab.cislunarspace.cn/cislunarspace/e2m2e"
+Repository = "https://gitlab.cislunarspace.cn/cislunarspace/e2m2e"
+Issues = "https://gitlab.cislunarspace.cn/cislunarspace/e2m2e/-/issues"
 Documentation = "https://e2m2e.cislunarspace.cn"
 
 [tool.maturin]

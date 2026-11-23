@@ -17,6 +17,6 @@ export default navbar([
   },
   {
     text: "源码仓库",
-    link: "https://jihulab.com/cislunarspace/e2m2e",
+    link: "https://gitlab.cislunarspace.cn/cislunarspace/e2m2e",
   },
 ]);

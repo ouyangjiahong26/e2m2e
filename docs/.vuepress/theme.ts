@@ -12,7 +12,7 @@ export default hopeTheme({
   },
   logo: "/logo.png",
   logoDark: "/logo-dark.png",
-  repo: "https://jihulab.com/cislunarspace/e2m2e",
+  repo: "https://gitlab.cislunarspace.cn/cislunarspace/e2m2e",
   docsDir: "docs",
   docsBranch: "master",
   editLink: false,

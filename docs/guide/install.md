@@ -4,11 +4,11 @@
 
 ## 只用发行版
 
-e2m2e 不发 sdist，wheel 在项目级 PyPI 包仓库，匿名不可读。安装需要 Jihulab 访问令牌（个人访问令牌或部署令牌均可）。
+e2m2e 不发 sdist，wheel 在项目级 PyPI 包仓库，匿名不可读。安装需要自建 GitLab 实例（gitlab.cislunarspace.cn）的访问令牌（个人访问令牌或部署令牌均可）。
 
 ```bash
-export JIHULAB_TOKEN=<令牌>
-export UV_INDEX_URL="https://token:${JIHULAB_TOKEN}@jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi/simple"
+export GITLAB_TOKEN=<令牌>
+export UV_INDEX_URL="https://token:${GITLAB_TOKEN}@gitlab.cislunarspace.cn/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi/simple"
 uv pip install e2m2e
 ```
 
@@ -44,7 +44,7 @@ done
 ## 从源码开发
 
 ```bash
-git clone https://jihulab.com/cislunarspace/e2m2e.git
+git clone https://gitlab.cislunarspace.cn/cislunarspace/e2m2e.git
 cd e2m2e
 make dev
 ```
@@ -121,6 +121,6 @@ python -c "from e2m2e.api import Facade; r = Facade().design_orbit(orbit_type='h
 | `RustExtensionUnavailableError` | `e2m2e._integrators` 缺失或 ABI 版本不一致 | 源码环境执行 `make dev`，发行版重装同版本 wheel |
 | 报错列出缺失的内核文件与目录 | `SPICE_KERNEL_DIR` 未设或文件不全 | 按上一节补齐内核文件 |
 | `CATALOG_NOT_CONFIGURED` | 库操作没有配目录 | 设 `E2M2E_CATALOG_DIR`，或在 `Config` 里给 `catalog_dir` |
-| 装包时 401 或 404 | 索引地址里的令牌无效 | 重新生成 Jihulab 令牌，确认变量已导出 |
+| 装包时 401 或 404 | 索引地址里的令牌无效 | 重新生成自建 GitLab 实例令牌，确认变量已导出 |
 
 下一步：[五分钟跑通第一条轨道](/guide/quickstart.html)。

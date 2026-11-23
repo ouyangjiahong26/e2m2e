@@ -5,13 +5,14 @@
 --------
 
 e2m2e 不向 PyPI 公开发布（ADR 0065）。wheel 托管在私有项目
-``cislunarspace/e2m2e`` 自带的 Python 包仓库，装包需要 Jihulab 访问令牌，
-匿名不可读。仓库只发 wheel，不发 sdist，源码留在仓库内。
+``cislunarspace/e2m2e`` 自带的 Python 包仓库，装包需要自建 GitLab 实例
+（gitlab.cislunarspace.cn）的访问令牌，匿名不可读。仓库只发 wheel，不发
+sdist，源码留在仓库内。
 
 包仓库地址按用途分两个：
 
-- 上传：``https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi``
-- 安装：``https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi/simple``
+- 上传：``https://gitlab.cislunarspace.cn/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi``
+- 安装：``https://gitlab.cislunarspace.cn/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi/simple``
 
 仓库里没有的依赖由实例转发到公开 PyPI，安装方不需要另配索引。
 
@@ -77,7 +78,7 @@ CI 不可用或需要补发其他平台时在本机构建并上传。令牌用�
 .. code-block:: bash
 
    make dist
-   JIHULAB_TOKEN=<令牌> make publish
+   GITLAB_TOKEN=<令牌> make publish
 
 ``make dist`` 用 maturin 以 ``--release --locked`` 构建当前平台 wheel 到
 ``dist/``，依赖版本取自入库的 ``Cargo.lock``。``make publish`` 用 twine
@@ -88,6 +89,6 @@ CI 不可用或需要补发其他平台时在本机构建并上传。令牌用�
 
 .. code-block:: bash
 
-   export JIHULAB_TOKEN=<令牌>
-   export UV_INDEX_URL="https://token:${JIHULAB_TOKEN}@jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi/simple"
+   export GITLAB_TOKEN=<令牌>
+   export UV_INDEX_URL="https://token:${GITLAB_TOKEN}@gitlab.cislunarspace.cn/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi/simple"
    uv pip install e2m2e

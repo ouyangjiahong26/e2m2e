@@ -1,8 +1,9 @@
-# CI（Jihulab / GitLab CI）。作业面与原 GitHub Actions 对齐：
+# CI（自建 GitLab / GitLab CI）。作业面与原 GitHub Actions 对齐：
 # lint = cargo fmt/clippy + ruff + 六个结构门禁 + tests/_meta 架构门禁，
 # typecheck = mypy，rust-test-windows = cargo test --workspace 串行（Windows
-# runner），docs-check / pages = Sphinx 零告警构建，前者在合并请求上守门禁，
-# 后者在 master 上部署 Jihulab Pages。
+# runner），docs-check / build-docs = 文档站构建，前者在合并请求上守门禁，
+# 后者在 master 上产出 public/ 供 deploy-docs 部署到内部文档站（实例未启用
+# GitLab Pages）。
 # 发版：tag vX.Y.Z 触发 rust-test-linux、build-wheel-linux、build-wheel-windows、
 # verify-wheel-linux 与 publish-internal，wheel 经干净环境安装校验后上传到
 # 项目级 PyPI 包仓库（私有，token 安装），不再向公开 PyPI 发布（ADR 0065）。
@@ -236,7 +237,7 @@ rust-test-linux:
 # ---------- 发版：tag vX.Y.Z 触发，产物进项目级 PyPI 包仓库（ADR 0065） ----------
 #
 # 目标仓库是私有项目自带的 Python 包仓库：
-#   https://jihulab.com/api/v4/projects/<项目>/packages/pypi
+#   https://gitlab.cislunarspace.cn/api/v4/projects/<项目>/packages/pypi
 # 安装方用个人或部署令牌经 basic auth 拉取，匿名不可读。只发布 wheel，不发布
 # sdist：源码留在仓库内，内部发行不公开源码包。
 # 平台矩阵只有 x86_64 linux 与 x86_64 windows：组内没有 arm64 runner，aarch64
@@ -391,10 +392,10 @@ publish-internal:
 
 # 在线文档（ADR 0077）：VuePress 2 构建，参考层由 scripts/gen_docs.py 静态
 # 生成，不安装 e2m2e 本体，构建机不需要 Rust 与 CSPICE。npm ci 按
-# docs/package-lock.json 安装并拒绝锁文件漂移。master 上由 pages 构建并发布
-# Jihulab Pages https://e2m2e-629edf.pages.jihulab.net，deploy-docs 再把同一份
-# 产物部署到内部文档站 e2m2e.cislunarspace.cn（issue #887），合并请求上由
-# docs-check 守同一道门禁（issue #886）。
+# docs/package-lock.json 安装并拒绝锁文件漂移。目标实例未启用 GitLab Pages，
+# master 上由 build-docs 构建 public/ 产物，deploy-docs 再把同一份产物部署到
+# 内部文档站 e2m2e.cislunarspace.cn（issue #887），合并请求上由 docs-check
+# 守同一道门禁（issue #886）。
 .docs-build: &docs-build
   tags: [local]
   image: node:22-bookworm
@@ -415,7 +416,7 @@ docs-check:
       - public
     expire_in: 1 week
 
-pages:
+build-docs:
   <<: *docs-build
   stage: deploy
   rules:
@@ -424,7 +425,7 @@ pages:
     paths:
       - public
 
-# 文档站内部部署（issue #887）：master 的 pages 产物经 rsync 同步到主机的
+# 文档站内部部署（issue #887）：master 的 build-docs 产物经 rsync 同步到主机的
 # 版本目录并原子切换 current 软链，站点由 login.cislunarspace.cn 统一登录
 # 门控。部署身份是主机上只写文档目录的受限账户，密钥与 known_hosts 经
 # file 类型的保护变量注入，变量缺失时作业失败，不静默跳过。
@@ -436,7 +437,7 @@ deploy-docs:
   resource_group: deploy-docs
   interruptible: false
   needs:
-    - job: pages
+    - job: build-docs
       artifacts: true
   rules:
     - if: $CI_COMMIT_BRANCH == "master"

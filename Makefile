@@ -155,14 +155,14 @@ docs:  ## 构建在线文档站（VuePress；产物 public/）
 
 # 上传目标是项目级 PyPI 包仓库（私有）：安装方用令牌经 basic auth 拉取，
 # 匿名不可读。twine 的用户名任意，密码取个人或部署令牌。
-REGISTRY := https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi
+REGISTRY := https://gitlab.cislunarspace.cn/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi
 
 dist:  ## 构建当前平台 wheel（内部发行产物，不发 sdist）
 	$(UV) maturin build --release --locked --out dist
 
-publish: dist  ## 上传 dist/ 的 wheel 到 Jihulab 包仓库（需 JIHULAB_TOKEN）
-	@: $${JIHULAB_TOKEN:?需要 JIHULAB_TOKEN，取 Jihulab 个人或部署令牌}
-	TWINE_USERNAME=$${JIHULAB_USER:-token} TWINE_PASSWORD=$${JIHULAB_TOKEN} \
+publish: dist  ## 上传 dist/ 的 wheel 到自建 GitLab 包仓库（需 GITLAB_TOKEN）
+	@: $${GITLAB_TOKEN:?需要 GITLAB_TOKEN，取自建 GitLab 实例的个人或部署令牌}
+	TWINE_USERNAME=$${GITLAB_USER:-token} TWINE_PASSWORD=$${GITLAB_TOKEN} \
 		$(UV) --with twine python -m twine upload --repository-url $(REGISTRY) dist/*.whl
 
 clean:  ## 清理 Rust 构建产物（保留 .cspice / kernels 缓存）
