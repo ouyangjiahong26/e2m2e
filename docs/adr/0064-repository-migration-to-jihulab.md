@@ -31,3 +31,7 @@ Jihulab 平台的两个事实约束方案：generic 包仓库的文件列表 API
 ## 修订（2026-11-04，ADR 0065）：发版流水线与发布渠道
 
 决策 5 留待的 tag 触发的发版流水线已由 ADR 0065 补齐，同时不再向 PyPI 公开发布：wheel 经 GitLab CI 构建后上传到项目级 PyPI 包仓库，只发 linux x86_64 与 windows x86_64，不发 sdist，仓库许可证同期改为内部专有。后果节末条描述的临时手工链路随之结束。
+
+## 修订（2026-11-23，ADR 0078）：平台迁移
+
+决策 1 的平台选择由 ADR 0078 取代：代码、issue、MR、CI 与 Release 迁到自建 GitLab（gitlab.cislunarspace.cn），公开资产项目 `cislunarspace/e2m2e-assets` 与 `cislunarspace/cspice-rs` 留在极狐只读，本 ADR 的资产与包仓库地址随之换主机。
