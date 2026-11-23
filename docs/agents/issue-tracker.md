@@ -1,6 +1,6 @@
 # Issue tracker: 自建 GitLab
 
-本仓库的 issue 和任务要求存放在自建 GitLab（gitlab.cislunarspace.cn）Issues 中，项目为 `cislunarspace/e2m2e`。所有操作使用 `glab` CLI（须已 `glab auth login --hostname gitlab.cislunarspace.cn`）。代码、issue、MR、CI 与 Release 都在自建实例上；二进制资产仍在极狐的公开资产项目 `cislunarspace/e2m2e-assets`，`cspice-rs` 的 git 依赖仍在极狐的公开项目，两者只读保留（ADR 0078）。
+本仓库的 issue 和任务要求存放在自建 GitLab（gitlab.cislunarspace.cn）Issues 中，项目为 `cislunarspace/e2m2e`。所有操作使用 `glab` CLI（须已 `glab auth login --hostname gitlab.cislunarspace.cn`）。代码、issue、MR、CI 与 Release 都在自建实例上。二进制资产仍在极狐的公开资产项目 `cislunarspace/e2m2e-assets`，`cspice-rs` 的 git 依赖仍在极狐的公开项目，两者只读保留（ADR 0078）。
 
 ## 约定
 

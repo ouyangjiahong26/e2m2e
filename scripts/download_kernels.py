@@ -18,7 +18,7 @@
 ``SPICE_KERNEL_DIR`` 默认一致）。
 
 鉴权：资产项目公开，匿名即可下载。资产项目转为私有后设 ``JIHULAB_TOKEN``
-（极狐个人访问令牌）走 ``PRIVATE-TOKEN`` 通道；本仓 CI 在自建实例上运行，
+（极狐个人访问令牌）走 ``PRIVATE-TOKEN`` 通道。本仓 CI 在自建实例上运行，
 ``CI_JOB_TOKEN`` 对极狐无效，不使用（与 download_cspice.py 同）。
 """
 
@@ -94,7 +94,7 @@ def _project_ref() -> str:
 
 
 def _auth_headers() -> dict[str, str]:
-    """极狐鉴权头（可选）：仅 ``JIHULAB_TOKEN``；``CI_JOB_TOKEN`` 属于本仓 CI 实例，对极狐无效。"""
+    """极狐鉴权头（可选）：仅 ``JIHULAB_TOKEN``。``CI_JOB_TOKEN`` 属于本仓 CI 实例，对极狐无效。"""
     pat = os.environ.get("JIHULAB_TOKEN")
     if pat:
         return {"PRIVATE-TOKEN": pat}
