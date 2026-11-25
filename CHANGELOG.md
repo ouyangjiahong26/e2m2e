@@ -19,6 +19,7 @@
 
 ### DOC
 - **文档站改用 VuePress 重制，按使用任务重写页面，参考层由脚本从 docstring 生成**：Sphinx、myst-parser、sphinx-autoapi 与 shibuya 主题退役，`pyproject.toml` 的 `docs` 依赖组删除，站点改用 VuePress 2 与 `vuepress-theme-hope`，依赖由 `docs/package-lock.json` 固定。手写页面从六页扩为安装、快速开始、概念、轨道设计、传播、保持、转移、轨道库、分区、坐标、调用方式、研究级能力与排错，每页先给任务与前置，再给代码、参数来源、结果判读与失败处理。参考层改由 `scripts/gen_docs.py` 用 AST 静态生成 Markdown，渲染真实签名、docstring 与 Pydantic 字段描述，产物不入库。`make docs` 与 CI 的 `.docs-build` 改为先运行生成脚本再 `npm ci` 与 `npm run build`，产物在 `public/`，`build-docs` 与 `deploy-docs` 的部署链路不变。上一版站点的页面路径全部失效，不设重定向。（ADR 0077）
+- **星历受限 N 体的原点加速度口径写入模块文档，并补同口径校核与回归测试**：`EphemerisDynamics` 的间接项取所列摄动天体对原点天体的点质量引力之和，运动方程与数值不变。issue #931 把它与在太阳系质心系按地月日积分再减去星历地球状态的参照之间一个会合周期 492 km 的差值归因于原点加速度，核实后差值来自参照本身，星历地球的加速度含行星而参照里的航天器不受行星引力，差值等于未列入行星对航天器的直接引力。把原点加速度改取星历二阶导不会减小误差：地月日列表漏掉的只有行星潮汐项，一个会合周期的位置影响为 0.15 km 到 2.9 km（地月日列表与加行星列表两次传播之差），而按该参照的口径，地月日列表一个会合周期偏离全部行星模型 490 km（两种太阳系质心系参照之差）。模块文档新增口径一节，写明未列入的天体只以潮汐项进入误差，两侧天体列表一致时的残余差值来自相对论修正，以及跨口径差值的来源与量级（1 AU 附近 2e-10 km/s^2，一个会合周期 1.5e2 km 到 6.3e2 km，八个历元的实测），不作误差或验收指标。新增 `scripts/verify_ephemeris_origin_term.py` 复算这些数值并在同口径差值达到 1 km 时非零退出，`tests/algorithm/dynamics/test_ephemeris_origin_term.py` 把间接项钉在点质量口径上。（#931）
 
 ## [5.10.0] - 2026-11-15
 
