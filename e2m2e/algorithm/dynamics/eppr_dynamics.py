@@ -14,7 +14,20 @@
 其中 :math:`\\rho = d/l^*`、:math:`v_s = -2 t_c \\dot d / d`、
 :math:`r_s = -t_c^2 \\ddot d / d`、:math:`W = t_c \\omega`、
 :math:`\\dot W = t_c^2 \\dot\\omega`、:math:`a_{bc} = -(t_c^2/d) R^\\top a_{bc}^{\\rm J2000}`，
-:math:`g` 为两主星在 xi 单位下的牛顿引力。平面退化（W=(0,0,omega)）时逐项化为
+:math:`g` 为两主星与各第三体在 xi 单位下的牛顿引力：
+
+.. math::
+
+    g = -\\frac{1-\\mu}{|\\xi - \\xi_E|^3}(\\xi - \\xi_E)
+        - \\frac{\\mu}{|\\xi - \\xi_M|^3}(\\xi - \\xi_M)
+        - \\sum_k \\frac{\\mu_k}{|\\xi - x_k|^3}(\\xi - x_k)
+
+其中 :math:`\\mu_k = GM_k t_c^2/l^{*3}`，:math:`x_k` 为第三体相对地月质心的帧坐标
+除以瞬时地月距离。第三体默认取太阳，可由 ``EPPRSystem`` 配置；配置为空时方程退回
+两主星模型，它与完整三体模型在一个会合周期相差约
+:math:`\\frac{1}{2} a_{sun} \\tau^2`（1e7 km 量级），真实星历的长弧不要用空配置。
+
+平面退化（W=(0,0,omega)）时逐项化为
 ``crates/e2m2e-hjb-dynamics`` 的 ``EphemerisPlanar`` 平面漂移项；圆形星历
 （d equiv lstar、omega equiv 1/t_c、脉冲项为零）时精确退化为 CR3BP。
 
@@ -63,6 +76,9 @@ class EPPRDynamics(Dynamics):
     ) -> npt.NDArray[np.floating]:
         """六维状态向量的运动方程（显式含时间 tau）。
 
+        两主星与各配置第三体的直接引力同尺度进入方程（先按 rho^-3 缩放），帧量由
+        系统帧量模型在 tau 对应时刻给出。
+
         Args:
             t: 无量纲时间 tau（帧量随 tau 变化，不能忽略）。
             state: 状态向量 ``[x, y, z, vx, vy, vz]``（无量纲，EPPR 系）。
@@ -94,6 +110,11 @@ class EPPRDynamics(Dynamics):
         r1_norm = max(float(np.linalg.norm(r1)), self.MIN_DISTANCE)
         r2_norm = max(float(np.linalg.norm(r2)), self.MIN_DISTANCE)
         gravity = -(1.0 - mu) * r1 / r1_norm**3 - mu * r2 / r2_norm**3
+        for third_body in frame_state.third_bodies:
+            mu_third = third_body.gm * t_c * t_c / lstar**3
+            offset = position - third_body.position / frame_state.distance
+            offset_norm = max(float(np.linalg.norm(offset)), self.MIN_DISTANCE)
+            gravity -= mu_third * offset / offset_norm**3
 
         acceleration = (
             g_scale * gravity

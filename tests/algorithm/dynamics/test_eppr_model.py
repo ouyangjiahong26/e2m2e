@@ -3,8 +3,8 @@
 覆盖三层证据：
 1. 圆形合成星历 → EPPR EOM 精确退化为 CR3BP EOM；
 2. 椭圆合成星历（含倾角）→ EPPR 传播经解析逆变换到惯性，与惯性二体参照等价；
-3. 真实星历 → EPPR 传播与惯性二体参照等价；与 ``EphemerisDynamics`` 的差
-   落在帧锚定模型误差尺度内（~½ a_sun T^2）。
+3. 真实星历 → EPPR 传播与同一物理模型的惯性参照等价，第三体为空时退回地月两体
+   模型；一个会合周期的一致性由 ``scripts/verify_eppr_synodic_period.py`` 校核。
 """
 
 from __future__ import annotations
@@ -19,8 +19,6 @@ from e2m2e.algorithm.coordinate import EPPRJ2000System
 from e2m2e.algorithm.coordinate.eppr_frame import EPPRFrameModel, EPPRFrameState
 from e2m2e.algorithm.dynamics import (
     CR3BPDynamics,
-    EphemerisDynamics,
-    EphemerisSystem,
     EPPRDynamics,
     EPPRSystem,
 )
@@ -74,7 +72,7 @@ class SyntheticEPPRFrameModel(EPPRFrameModel):
         eccentricity: float = 0.0,
         tilt_deg: float = 0.0,
     ) -> None:
-        super().__init__(None, mu)
+        super().__init__(None, mu, third_bodies=())
         self.distance = float(distance)
         self.time_unit = float(time_unit)
         self.eccentricity = float(eccentricity)
@@ -236,102 +234,116 @@ def test_jacobi_rejected(earth_moon_system):
 @pytest.mark.spice
 @requires_spice
 class TestEPPREphemerisComparison:
-    """真实星历下的 EPPR 与惯性参照 / EphemerisDynamics 对比。"""
+    """真实星历下的 EPPR 与同一物理模型的惯性参照对比。
+
+    参照取太阳系质心系里地月日点质量三体的直接积分。它与 EPPR 的运动方程是同一
+    力模型在不同参考系中的表示，比较前把 EPPR 末态换算到同一惯性系。
+    """
 
     ET0 = (2459000.0 - 2451545.0) * SECONDS_PER_DAY
     INITIAL_J2000 = np.array([380000.0, 0.0, 0.0, 0.0, 1.0, 0.0])
 
-    def _system(self, spice_manager, earth_moon_system):
-        return EPPRSystem(earth_moon_system, spice_manager, et0=self.ET0)
+    def _system(self, spice_manager, earth_moon_system, **kwargs):
+        return EPPRSystem(earth_moon_system, spice_manager, et0=self.ET0, **kwargs)
 
-    def test_inertial_reference_equivalence(self, spice_manager, earth_moon_system):
-        system = self._system(spice_manager, earth_moon_system)
-        dynamics = EPPRDynamics(system)
+    @staticmethod
+    def _configure(dynamics, max_step):
         dynamics.rtol = 1e-11
         dynamics.atol = 1e-11
-        dynamics.max_step = 0.002
-        converter = EPPRJ2000System(cr3bp_system=earth_moon_system, spice=spice_manager)
+        dynamics.max_step = max_step
 
-        state_eppr0 = converter.j2000_to_eppr(self.INITIAL_J2000, 0.0, self.ET0)
+    def _inertial_reference(self, spice_manager, bodies, tau_end):
+        """太阳系质心系里所列天体的点质量直接积分，返回末态 (6,)。"""
+        gms = {body: spice_manager.get_gm(body) for body in bodies}
         earth0 = spice_manager.get_body_state("EARTH", self.ET0, "J2000", "SOLAR SYSTEM BARYCENTER")
-        inertial0 = earth0 + self.INITIAL_J2000
-
-        gm_total = LSTAR**3 / TIME_UNIT**2
-        gm_primary = (1.0 - MU) * gm_total
-        gm_secondary = MU * gm_total
 
         def rhs(t_seconds: float, state: np.ndarray) -> np.ndarray:
-            earth = spice_manager.get_body_state(
-                "EARTH", t_seconds, "J2000", "SOLAR SYSTEM BARYCENTER"
-            )
-            moon = spice_manager.get_body_state(
-                "MOON", t_seconds, "J2000", "SOLAR SYSTEM BARYCENTER"
-            )
-            position = state[:3]
-            to_earth = position - earth[:3]
-            to_moon = position - moon[:3]
-            acceleration = (
-                -gm_primary * to_earth / np.linalg.norm(to_earth) ** 3
-                - gm_secondary * to_moon / np.linalg.norm(to_moon) ** 3
-            )
+            acceleration = np.zeros(3)
+            for body in bodies:
+                body_position = spice_manager.get_body_state(
+                    body, t_seconds, "J2000", "SOLAR SYSTEM BARYCENTER"
+                )[:3]
+                offset = state[:3] - body_position
+                acceleration -= gms[body] * offset / np.linalg.norm(offset) ** 3
             return np.concatenate([state[3:], acceleration])
 
-        tau_end = 0.05
-        reference = solve_ivp(
+        solution = solve_ivp(
             rhs,
             (self.ET0, self.ET0 + tau_end * TIME_UNIT),
-            inertial0,
+            earth0 + self.INITIAL_J2000,
             method="DOP853",
             rtol=1e-12,
             atol=1e-9,
         )
-        assert reference.success
+        assert solution.success
+        return solution.y[:, -1]
 
+    def _eppr_inertial_final(self, spice_manager, earth_moon_system, tau_end, **kwargs):
+        """EPPR 传播末态换算到太阳系质心系，返回 (6,)。"""
+        dynamics = EPPRDynamics(self._system(spice_manager, earth_moon_system, **kwargs))
+        self._configure(dynamics, max_step=0.002)
+        converter = EPPRJ2000System(cr3bp_system=earth_moon_system, spice=spice_manager)
+        state_eppr0 = converter.j2000_to_eppr(self.INITIAL_J2000, 0.0, self.ET0)
         result = dynamics.propagate(
             state_eppr0, (0.0, tau_end), t_eval=np.linspace(0.0, tau_end, 6)
         )
-        et_end = self.ET0 + tau_end * TIME_UNIT
         geocentric = converter.eppr_to_j2000(result["states"][-1], tau_end, self.ET0)
         earth_end = spice_manager.get_body_state(
-            "EARTH", et_end, "J2000", "SOLAR SYSTEM BARYCENTER"
+            "EARTH", self.ET0 + tau_end * TIME_UNIT, "J2000", "SOLAR SYSTEM BARYCENTER"
         )
-        inertial_final = earth_end + geocentric
+        return earth_end + geocentric
 
-        assert_allclose(inertial_final[:3] / LSTAR, reference.y[:3, -1] / LSTAR, atol=1e-6)
+    def test_inertial_reference_equivalence(self, spice_manager, earth_moon_system):
+        """0.05 TU：EPPR 与地月日点质量惯性参照在 1e-6 DU 内一致。"""
+        tau_end = 0.05
+        eppr_final = self._eppr_inertial_final(spice_manager, earth_moon_system, tau_end)
+        reference = self._inertial_reference(spice_manager, ("EARTH", "MOON", "SUN"), tau_end)
+
+        assert_allclose(eppr_final[:3] / LSTAR, reference[:3] / LSTAR, atol=1e-6)
         assert_allclose(
-            inertial_final[3:] * TIME_UNIT / LSTAR,
-            reference.y[3:, -1] * TIME_UNIT / LSTAR,
+            eppr_final[3:] * TIME_UNIT / LSTAR,
+            reference[3:] * TIME_UNIT / LSTAR,
             atol=1e-6,
         )
 
-    def test_ephemeris_dynamics_model_difference_bound(self, spice_manager, earth_moon_system):
-        """与 EphemerisDynamics(E+M) 的差落在帧锚定模型误差尺度内（<250 km）。
-
-        EPPR 锚定真实地月质心，``barycenter_accel`` 含太阳对质心的加速
-        （approx 6e-6 km/s^2）；``EphemerisDynamics(bodies=[EARTH, MOON])`` 的隐含
-        地心按二体模型积分，未含太阳对地球的加速，故两模型的差为
-        approx ½·a_sun·T^2（2.1 h approx 170 km）。精确等价由合成星历与惯性参照两条腿承担。
-        """
-        system = self._system(spice_manager, earth_moon_system)
-        dynamics = EPPRDynamics(system)
-        dynamics.rtol = 1e-11
-        dynamics.atol = 1e-11
-        dynamics.max_step = 0.002
-        converter = EPPRJ2000System(cr3bp_system=earth_moon_system, spice=spice_manager)
-
-        state_eppr0 = converter.j2000_to_eppr(self.INITIAL_J2000, 0.0, self.ET0)
-        tau_end = 0.02
-        result = dynamics.propagate(state_eppr0, (0.0, tau_end))
-        eppr_geocentric = converter.eppr_to_j2000(result["states"][-1], tau_end, self.ET0)
-
-        ephemeris_session = EphemerisSystem(
-            bodies=["EARTH", "MOON"], spice=spice_manager, origin="EARTH"
+    def test_two_body_configuration_matches_inertial_reference(
+        self, spice_manager, earth_moon_system
+    ):
+        """第三体为空：EPPR 与地月两体惯性参照在 1e-6 DU 内一致。"""
+        tau_end = 0.05
+        eppr_final = self._eppr_inertial_final(
+            spice_manager, earth_moon_system, tau_end, third_bodies=()
         )
-        ephemeris = EphemerisDynamics(ephemeris_session)
-        ephemeris.rtol = 1e-11
-        ephemeris.atol = 1e-11
-        reference = ephemeris.propagate(
-            self.INITIAL_J2000, (self.ET0, self.ET0 + tau_end * TIME_UNIT)
+        reference = self._inertial_reference(spice_manager, ("EARTH", "MOON"), tau_end)
+
+        assert_allclose(eppr_final[:3] / LSTAR, reference[:3] / LSTAR, atol=1e-6)
+        assert_allclose(
+            eppr_final[3:] * TIME_UNIT / LSTAR,
+            reference[3:] * TIME_UNIT / LSTAR,
+            atol=1e-6,
         )
-        difference = np.linalg.norm(eppr_geocentric[:3] - reference["states"][-1][:3])
-        assert difference < 250.0
+
+    def test_default_includes_solar_perturbation(self, spice_manager, earth_moon_system):
+        """默认配置与第三体为空配置的差在 0.05 TU 超过 100 km（缺项时逐位相同）。"""
+        tau_end = 0.05
+        with_sun = self._eppr_inertial_final(spice_manager, earth_moon_system, tau_end)
+        without_sun = self._eppr_inertial_final(
+            spice_manager, earth_moon_system, tau_end, third_bodies=()
+        )
+        separation_km = np.linalg.norm(with_sun[:3] - without_sun[:3])
+        assert separation_km > 100.0
+
+
+@pytest.mark.spice
+@requires_spice
+def test_third_body_roles_rejected(spice_manager, earth_moon_system):
+    """两主星、重复与大小写重复的第三体配置都被拒绝。"""
+    for name in ("EARTH", "MOON"):
+        with pytest.raises(ValueError):
+            EPPRFrameModel(spice_manager, MU, third_bodies=(name,))
+    with pytest.raises(ValueError):
+        EPPRFrameModel(spice_manager, MU, third_bodies=("SUN", "sun"))
+    with pytest.raises(TypeError):
+        EPPRFrameModel(spice_manager, MU, third_bodies="SUN")
+    with pytest.raises(ValueError):
+        EPPRSystem(earth_moon_system, spice_manager, third_bodies=("Earth",))

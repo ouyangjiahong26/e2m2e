@@ -12,6 +12,8 @@ CR3BP 同为无量纲（时间单位 t_c、长度单位 lstar、总质量 1）�
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 from ...data.constants import Datum
 from ...data.templates.enums import ReferenceFrame, UnitSystem
 from ..coordinate.eppr_frame import EPPRFrameModel
@@ -21,6 +23,9 @@ from .system import System
 
 class EPPRSystem(System):
     """Earth-Moon EPPR 系统（星历脉动旋转系，无量纲）。
+
+    第三体（默认太阳）只进入 ``EPPRDynamics`` 的直接引力项，位置与 GM 由帧量模型
+    给出；配置为空时方程退回两主星模型。
 
     不实现 ``get_body_position``（基类契约：非星历系统不提供，调用抛
     ``NotImplementedError``）：EPPR 状态下主／次天体固定于无量纲 (-mu,0,0) 与
@@ -40,6 +45,7 @@ class EPPRSystem(System):
         et0: float = 0.0,
         *,
         frame_model: EPPRFrameModel | None = None,
+        third_bodies: Sequence[str] | None = None,
     ) -> None:
         """初始化 EPPR 系统。
 
@@ -48,17 +54,46 @@ class EPPRSystem(System):
             spice: ``SPICEManager``；``frame_model`` 未给出时必填（否则
                 ``TypeError``）。
             et0: 参考历元 SPICE ET 秒（无因次时间 tau = 0 对应时刻）。
-            frame_model: 显式帧量模型（测试注入合成星历用）。
+            frame_model: 显式帧量模型（测试注入合成星历用）；给出时第三体由该
+                模型确定。
+            third_bodies: 纳入直接引力的第三体名称，默认太阳；空序列回到两主星
+                模型。
+
+        Raises:
+            TypeError: 同时给出 ``frame_model`` 与 ``third_bodies``。
+            ValueError: ``third_bodies`` 含主星或次星。
         """
         if frame_model is None:
             if spice is None:
                 raise TypeError("EPPRSystem 需要 spice，或显式提供 frame_model")
-            frame_model = EPPRFrameModel(spice, cr3bp_system.mu)
+            if third_bodies is not None:
+                primaries = {
+                    str(cr3bp_system.primary_body).upper(),
+                    str(cr3bp_system.secondary_body).upper(),
+                }
+                invalid = sorted({str(name).upper() for name in third_bodies} & primaries)
+                if invalid:
+                    raise ValueError(
+                        f"third_bodies 不能包含主星或次星：{', '.join(invalid)}，"
+                        "它们已由两主星引力项表示"
+                    )
+            frame_model = EPPRFrameModel(
+                spice,
+                cr3bp_system.mu,
+                third_bodies=("SUN",) if third_bodies is None else third_bodies,
+            )
+        elif third_bodies is not None:
+            raise TypeError("传入 frame_model 时第三体由帧量模型确定，不能再传 third_bodies")
 
         self.cr3bp_system = cr3bp_system
         self.spice = spice
         self.et0 = float(et0)
         self.frame_model = frame_model
+
+    @property
+    def third_bodies(self) -> tuple[str, ...]:
+        """纳入直接引力的第三体名称，由帧量模型确定。"""
+        return self.frame_model.third_bodies
 
     # ---- System 抽象接口 ----
 

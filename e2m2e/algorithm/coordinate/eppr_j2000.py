@@ -49,7 +49,8 @@ class EPPRJ2000System:
         if frame_model is None:
             if spice is None:
                 raise TypeError("EPPRJ2000System 需要 spice，或显式提供 frame_model")
-            frame_model = EPPRFrameModel(spice, cr3bp_system.mu)
+            # 转换只消费帧量与地球状态，不查询第三体星历。
+            frame_model = EPPRFrameModel(spice, cr3bp_system.mu, third_bodies=())
 
         self.cr3bp_system = cr3bp_system
         self.spice = spice
