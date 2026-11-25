@@ -12,6 +12,7 @@
 
 ### FIX
 - **EPPR 动力学补上第三体直接引力**：`EPPRDynamics` 的运动方程此前只有地球与月球对航天器的直接引力。质心平动项 `a_bc` 是地月质心原点的运动学换算量，不是第三体对航天器的引力。现在方程按 `rho^-3` 同尺度加入各第三体的直接引力，默认纳入太阳，`EPPRSystem` 的 `third_bodies` 可增删天体，空序列退回两主星模型并在模块文档写明适用边界。第三体的位置与 GM 由 `EPPRFrameModel` 随帧量一次给出，地心 J2000 与 EPPR 的纯转换路径不查询第三体星历。修复后 EPPR 传播与同一物理模型的地月日点质量惯性参照在一个会合周期内相差低于 1 km，缺项时该对比为 1e7 km 量级，合成星历的圆形退化与椭圆惯性等价测试不变。（#930）
+- **EPPR 两主星的 GM 跟随已加载星历内核**：`EPPRDynamics` 的运动方程此前把地球与月球的无量纲 GM 写死为 `1 - mu` 与 `mu`，隐含的 GM 总量是 DE421 的地月之和，而星历位置与第三体 GM 取已加载内核的口径，默认内核 de440s 下两代 GM 并存，相对差 1.6e-8。现在两主星的 GM 与第三体走同一条路径，由 `EPPRFrameModel` 经 `SPICEManager.get_gm` 随帧量给出，运动方程按 `t_c^2/lstar^3` 换算，`EPPRSystem.gravitational_parameter` 返回同一个值。`mu` 仍只决定两主星的无量纲位置与质心偏移，不带 SPICE 的合成帧量模型退回 `1 - mu` 与 `mu`，加载 de421 时数值不变。加载 de440s 时传播一个会合周期的末态移动约 0.08 km，此前它与取 de440s 口径 GM 的地月日点质量惯性参照相差 0.088 km，现在相差 0.004 km，在传播自收敛的底噪以内。`scripts/verify_eppr_synodic_period.py` 的阈值从 1 km 收到 0.05 km，并打印两主星取 CR3BP 约定的参照差值。（#934）
 
 ### CLEANUP
 - **代码与文档的数学符号统一改写为 ASCII 名称**：注释、docstring、文档注释与 Markdown 正文里的希腊字母、数学运算符、上下标、组合附标与天体符号按 `GLOSSARY.md` 的符号写法一节改写，例如 `mu`、`Delta v`、`partial`、`rho_dot`、`a_moon`、`m^2`。新增门禁 `scripts/check_math_symbols.py`，扫描范围与引号门禁一致，`CHANGELOG.md` 只检查未发布段，接入 `make check` 与 CI 的 lint 作业，并以 `tests/_meta` 守护。（#929）

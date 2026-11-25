@@ -1,10 +1,10 @@
 """EPPR（星历脉动旋转）系统：CR3BP 无量纲槽位 + 星历驱动帧量。
 
 ``EPPRSystem`` 与 ``EPPRDynamics`` 构成 ADR 0027 模型阶梯的一对新槽位：状态与
-CR3BP 同为无量纲（时间单位 t_c、长度单位 lstar、总质量 1），但坐标系为真实星历
+CR3BP 同为无量纲（时间单位 t_c、长度单位 lstar），但坐标系为真实星历
 驱动的 EPPR（x_hat 地球→月球、z_hat 瞬时轨道角动量、长度尺度 = 瞬时地月距离 d(t)）。
-主星固定在 EPPR 无量纲 (-mu,0,0) 与 (1-mu,0,0)，帧量由 ``EPPRFrameModel`` 从同一
-星历查询路径供给。
+主星固定在 EPPR 无量纲 (-mu,0,0) 与 (1-mu,0,0)，帧量与各天体的 GM 由
+``EPPRFrameModel`` 从同一星历查询路径供给。
 
 帧量推导复用 ``algorithm/coordinate/eppr_frame.py``（该模块不 import dynamics，
 无环）。
@@ -25,7 +25,14 @@ class EPPRSystem(System):
     """Earth-Moon EPPR 系统（星历脉动旋转系，无量纲）。
 
     第三体（默认太阳）只进入 ``EPPRDynamics`` 的直接引力项，位置与 GM 由帧量模型
-    给出；配置为空时方程退回两主星模型。
+    给出，配置为空时方程退回两主星模型。
+
+    两主星的 GM 与第三体同口径，都取已加载星历内核的基准（ADR 0048 决策 1），由
+    帧量模型经 ``SPICEManager.get_gm`` 给出，运动方程按 ``t_c^2/lstar^3`` 换算成
+    无量纲系数。``mu`` 只决定两主星的无量纲位置与质心偏移，不随内核改变。默认内核
+    de440s 的口径是 DE440，与 CR3BP 的 DE421 基准并存时两主星无量纲 GM 之和不再是
+    1，相对差 -1.6e-8。不带 SPICE 的合成帧量模型没有星历 GM，两主星退回 ``1 - mu``
+    与 ``mu``。
 
     不实现 ``get_body_position``（基类契约：非星历系统不提供，调用抛
     ``NotImplementedError``）：EPPR 状态下主／次天体固定于无量纲 (-mu,0,0) 与
@@ -108,14 +115,33 @@ class EPPRSystem(System):
         return UnitSystem.DIMENSIONLESS
 
     def gravitational_parameter(self, body: str) -> float:
-        """无量纲引力参数（委托 ``cr3bp_system``）。"""
-        return self.cr3bp_system.gravitational_parameter(body)
+        """获取两主星的无量纲引力参数，与运动方程使用的值一致。
+
+        Args:
+            body: ``"primary"`` 或 ``"secondary"``。
+
+        Returns:
+            无量纲引力参数。帧量模型带 SPICE 时取已加载星历口径的 GM 乘
+            ``t_c^2/lstar^3``，与运动方程使用的值一致，否则为 CR3BP 约定的 ``1 - mu``
+            与 ``mu``。
+
+        Raises:
+            ValueError: ``body`` 不是 ``"primary"`` 或 ``"secondary"``。
+        """
+        names = ("primary", "secondary")
+        if body not in names:
+            raise ValueError(f"EPPR 系统的 body 须为 'primary' 或 'secondary'，得到 {body!r}")
+        primaries_gm = self.frame_model.primaries_gm()
+        if primaries_gm is None:
+            return self.cr3bp_system.gravitational_parameter(body)
+        scale = self.characteristic_time**2 / self.characteristic_length**3
+        return primaries_gm[names.index(body)] * scale
 
     # ---- 委托属性 ----
 
     @property
     def mu(self) -> float:
-        """质量参数 mu。"""
+        """质量参数 mu，只决定两主星的无量纲位置与质心偏移，不随星历内核改变。"""
         return self.cr3bp_system.mu
 
     @property

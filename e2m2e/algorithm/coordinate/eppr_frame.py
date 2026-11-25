@@ -8,7 +8,7 @@ EPPR（Ephemeris Pulsing Rotating frame）：x_hat 沿地球→月球瞬时连�
 
 ``EPPRFrameState`` 汇集某时刻的全部帧量，``EPPRFrameModel`` 负责从星历查询面解析
 推导并缓存。查询面为 ``SPICEManager.get_body_state`` 与 ``get_body_position``
-（cache-aware），第三体 GM 取 ``get_gm``。轴向约定与 ``SynodicAxes`` 同定义：
+（cache-aware），两主星与第三体的 GM 取 ``get_gm``。轴向约定与 ``SynodicAxes`` 同定义：
 ``r_icrf = R @ r_eppr_axes``。
 
 公式沿用并三维推广 ``crates/e2m2e-hjb-dynamics/src/ephemeris.rs`` 的
@@ -20,6 +20,14 @@ EPPR（Ephemeris Pulsing Rotating frame）：x_hat 沿地球→月球瞬时连�
 各第三体（默认太阳）的直接引力所需数据也在快照里给出：position 取该天体相对地月
 质心的 J2000 位置左乘旋转矩阵，即 EPPR 帧分量，单位 km，除以瞬时地月距离即得运动
 方程使用的无量纲坐标；gm 与帧量取自同一星历口径。
+
+两主星的 GM 与第三体走同一条路径：带 SPICE 的帧量模型经 ``SPICEManager.get_gm`` 取
+已加载星历内核口径的地球与月球 GM，随快照一并给出（``primary_gm`` 与
+``secondary_gm``），运动方程按 ``GM t_c^2/lstar^3`` 换算成无量纲系数（ADR 0048 决策
+1）。不带 SPICE 的合成帧量模型没有星历 GM，两项为 ``None``，运动方程退回 CR3BP 约定
+的 ``(1 - mu, mu)``。``mu`` 只决定两主星的无量纲位置与质心偏移，不随内核改变。默认
+内核 de440s 的口径是 DE440，与 DE421 的 CR3BP 尺度并存时两主星无量纲 GM 之和不再是
+1，相对差 -1.6e-8。
 """
 
 from __future__ import annotations
@@ -65,6 +73,10 @@ class EPPRFrameState:
         barycenter_accel: a_bc (3,)，地月质心平动加速度，J2000 惯性分量 km/s^2。
         third_bodies: 各第三体相对地月质心的帧分量位置与 GM；空元组表示方程不纳入
             第三体直接引力。
+        primary_gm: 地球的引力参数，km^3/s^2，取已加载星历内核口径。帧量模型不带星历
+            GM（合成星历）时为 ``None``。任一项为 ``None`` 时两主星都按 CR3BP 约定
+            ``1 - mu`` 与 ``mu`` 处理，判据见 ``ephemeris_primaries_gm``。
+        secondary_gm: 月球的引力参数，km^3/s^2，口径同 ``primary_gm``。
     """
 
     et: float
@@ -77,14 +89,31 @@ class EPPRFrameState:
     angular_acceleration: npt.NDArray[np.floating]
     barycenter_accel: npt.NDArray[np.floating]
     third_bodies: tuple[EPPRThirdBody, ...] = ()
+    primary_gm: float | None = None
+    secondary_gm: float | None = None
+
+    def ephemeris_primaries_gm(self) -> tuple[float, float] | None:
+        """两主星星历口径的引力参数 ``(地球, 月球)``，km^3/s^2。
+
+        任一项为 ``None`` 时返回 ``None``，调用方退回 CR3BP 约定的 ``1 - mu`` 与
+        ``mu``。运动方程用这一条判据。``EPPRSystem.gravitational_parameter`` 不推导
+        帧量，取 ``EPPRFrameModel.primaries_gm`` 的当前查询值，快照的两项由它填入。
+
+        Returns:
+            ``(gm_earth, gm_moon)``，或 ``None``。
+        """
+        if self.primary_gm is None or self.secondary_gm is None:
+            return None
+        return self.primary_gm, self.secondary_gm
 
 
 class EPPRFrameModel:
     """由 SPICE 星历推导 EPPR 帧量并缓存。
 
     ``frame_state(et)`` 的推导依赖 ``_moon_rel_state``、``_earth_abs_state`` 与
-    ``_body_geocentric_position`` 三个星历查询 seam，配置的第三体还查询其 GM；测试
-    可用合成星历子类化这些方法，或传 ``third_bodies=()`` 关闭第三体（无需 SPICE）。
+    ``_body_geocentric_position`` 三个星历查询 seam，两主星与配置的第三体的 GM 都经
+    ``get_gm`` 查询。测试可用合成星历子类化这些方法，或传 ``third_bodies=()`` 关闭
+    第三体（无需 SPICE）。
     """
 
     #: 速度中心差分求加速度的步长（秒）。与 ``SynodicAxes._DEFAULT_RATE_STEP``
@@ -100,7 +129,7 @@ class EPPRFrameModel:
         """初始化帧量模型。
 
         Args:
-            spice: ``SPICEManager``；查询第三体星历与 GM 时必填。
+            spice: ``SPICEManager``。两主星的 GM 经它查询，配置了第三体时必填。
             mu: 地月质量比，用于把地球相对位置换算到地月质心。
             third_bodies: 纳入直接引力的第三体名称，默认太阳；空序列回到两主星模型。
 
@@ -132,6 +161,20 @@ class EPPRFrameModel:
     def third_bodies(self) -> tuple[str, ...]:
         """纳入直接引力的第三体名称。"""
         return self._third_bodies
+
+    def primaries_gm(self) -> tuple[float, float] | None:
+        """两主星的引力参数 ``(地球, 月球)``，km^3/s^2，取 ``get_gm`` 的当前口径。
+
+        不推导帧量，只查 GM 表。``_derive`` 用它填快照的 ``primary_gm`` 与
+        ``secondary_gm``，覆写 ``frame_state`` 的子类自行保证快照与这里一致。
+
+        Returns:
+            ``(gm_earth, gm_moon)``。不带 ``spice`` 时为 ``None``，表示帧量模型不携带
+            星历 GM。
+        """
+        if self._spice is None:
+            return None
+        return float(self._spice.get_gm("EARTH")), float(self._spice.get_gm("MOON"))
 
     # ---- 星历查询 seam（合成星历测试子类化用） ----
 
@@ -230,6 +273,8 @@ class EPPRFrameModel:
             for name in self._third_bodies
         )
 
+        primaries_gm = self.primaries_gm()
+
         return EPPRFrameState(
             et=et,
             distance=d,
@@ -241,6 +286,8 @@ class EPPRFrameModel:
             angular_acceleration=omega_dot,
             barycenter_accel=barycenter_accel,
             third_bodies=third_bodies,
+            primary_gm=None if primaries_gm is None else primaries_gm[0],
+            secondary_gm=None if primaries_gm is None else primaries_gm[1],
         )
 
     def _evict_oldest(self) -> None:

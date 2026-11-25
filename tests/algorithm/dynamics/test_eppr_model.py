@@ -1,32 +1,38 @@
 """EPPR 帧量与动力学：解析退化、惯性参照等价与 Jacobi 拒绝。
 
-覆盖三层证据：
+覆盖四层证据：
 1. 圆形合成星历 → EPPR EOM 精确退化为 CR3BP EOM；
 2. 椭圆合成星历（含倾角）→ EPPR 传播经解析逆变换到惯性，与惯性二体参照等价；
 3. 真实星历 → EPPR 传播与同一物理模型的惯性参照等价，第三体为空时退回地月两体
    模型；一个会合周期的一致性由 ``scripts/verify_eppr_synodic_period.py`` 校核。
+4. 两主星的 GM 跟随已加载星历内核，与第三体同口径，不带星历 GM 的合成帧量模型
+   退回 CR3BP 约定。
 """
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
-from kernel_helpers import requires_spice
+from kernel_helpers import SPICE_KERNEL_DIR, requires_de421, requires_spice
 from numpy.testing import assert_allclose
 from scipy.integrate import solve_ivp
 
 from e2m2e.algorithm.coordinate import EPPRJ2000System
 from e2m2e.algorithm.coordinate.eppr_frame import EPPRFrameModel, EPPRFrameState
+from e2m2e.algorithm.design.design_orbit import load_design_kernels
 from e2m2e.algorithm.dynamics import (
     CR3BPDynamics,
     EPPRDynamics,
     EPPRSystem,
 )
 from e2m2e.data.constants import SECONDS_PER_DAY, Datum
+from e2m2e.data.kernels.manager import SPICEManager
 
 pytestmark = pytest.mark.theory
 
-#: 与 CR3BP 无量纲约定一致的物理尺度（EPPR 隐含的 GM_总 = lstar^3/t_c^2）。
+#: 合成帧量模型的物理尺度，与 CR3BP 无量纲约定一致（两主星 GM 之和 lstar^3/t_c^2）。
 MU = Datum.DE421.mu
 LSTAR = Datum.DE421.char_length_km
 TIME_UNIT = Datum.DE421.char_time_s
@@ -347,3 +353,142 @@ def test_third_body_roles_rejected(spice_manager, earth_moon_system):
         EPPRFrameModel(spice_manager, MU, third_bodies="SUN")
     with pytest.raises(ValueError):
         EPPRSystem(earth_moon_system, spice_manager, third_bodies=("Earth",))
+
+
+def _documented_acceleration(
+    spice_manager, system: EPPRSystem, tau: float, state: np.ndarray
+) -> np.ndarray:
+    """按模块文档的运动方程从帧量快照重新组装加速度，GM 取 ``get_gm`` 的口径。
+
+    期望值不经被测的运动方程：帧量取公开的 ``EPPRFrameState`` 快照，地球、月球与
+    第三体的 GM 各自查询 ``get_gm``，再按文档公式逐项相加。
+    """
+    t_c = system.characteristic_time
+    lstar = system.characteristic_length
+    frame_state = system.frame_model.frame_state(system.et0 + tau * t_c)
+    scale = t_c**2 / lstar**3
+    v_scale = -2.0 * (t_c * frame_state.distance_rate) / frame_state.distance
+    r_scale = -(t_c**2 * frame_state.distance_accel) / frame_state.distance
+    omega = t_c * frame_state.angular_velocity
+    omega_dot = t_c**2 * frame_state.angular_acceleration
+    barycenter_accel = -(frame_state.rotation.T @ frame_state.barycenter_accel) * (
+        t_c**2 / frame_state.distance
+    )
+
+    position, velocity = state[:3], state[3:]
+    mu = float(system.mu)
+    to_primary = position - np.array([-mu, 0.0, 0.0])
+    to_secondary = position - np.array([1.0 - mu, 0.0, 0.0])
+    gravity = (
+        -spice_manager.get_gm("EARTH") * scale * to_primary / np.linalg.norm(to_primary) ** 3
+        - spice_manager.get_gm("MOON") * scale * to_secondary / np.linalg.norm(to_secondary) ** 3
+    )
+    for third_body in frame_state.third_bodies:
+        offset = position - third_body.position / frame_state.distance
+        gm = spice_manager.get_gm(third_body.name)
+        gravity -= gm * scale * offset / np.linalg.norm(offset) ** 3
+    return (
+        (frame_state.distance / lstar) ** -3.0 * gravity
+        + np.cross(omega, -2.0 * velocity + v_scale * position + np.cross(position, omega))
+        + np.cross(position, omega_dot)
+        + barycenter_accel
+        + r_scale * position
+        + v_scale * velocity
+    )
+
+
+class TestEPPRPrimariesGmSynthetic:
+    """不带 SPICE 的合成帧量模型没有星历 GM，两主星退回 CR3BP 约定。"""
+
+    def test_synthetic_frame_has_no_ephemeris_gm(self, earth_moon_system):
+        """合成帧量快照的两项为 None，星历口径的 GM 对也取不到。"""
+        model = SyntheticEPPRFrameModel(mu=MU, distance=LSTAR, time_unit=TIME_UNIT)
+        frame_state = model.frame_state(0.3)
+        assert frame_state.primary_gm is None
+        assert frame_state.secondary_gm is None
+        assert frame_state.ephemeris_primaries_gm() is None
+        assert model.primaries_gm() is None
+
+    def test_partial_primaries_gm_counts_as_missing(self, earth_moon_system):
+        """两项一有一无的快照同样取不到星历口径的 GM 对，两主星一起退回 CR3BP 约定。"""
+        model = SyntheticEPPRFrameModel(mu=MU, distance=LSTAR, time_unit=TIME_UNIT)
+        partial = replace(model.frame_state(0.3), primary_gm=398600.4415)
+        assert partial.ephemeris_primaries_gm() is None
+
+    def test_gravitational_parameter_falls_back_without_spice(self, earth_moon_system):
+        """合成帧量模型下返回 CR3BP 约定的 1 - mu 与 mu。"""
+        model = SyntheticEPPRFrameModel(mu=MU, distance=LSTAR, time_unit=TIME_UNIT)
+        system = EPPRSystem(earth_moon_system, et0=0.0, frame_model=model)
+        assert system.gravitational_parameter("primary") == pytest.approx(1.0 - MU)
+        assert system.gravitational_parameter("secondary") == pytest.approx(MU)
+
+
+@pytest.mark.spice
+@requires_spice
+class TestEPPRPrimariesGm:
+    """带 SPICE 时两主星的 GM 跟随已加载星历内核，与位置和第三体 GM 同口径（#934）。
+
+    默认内核 de440s 的口径是 DE440。CR3BP 约定给两主星 ``1 - mu`` 与 ``mu``，隐含的
+    GM 总量是 DE421 的地月之和，与 DE440 相对差 -1.6e-8。
+    """
+
+    ET0 = (2459000.0 - 2451545.0) * SECONDS_PER_DAY
+    #: 近月点的采样状态，月球引力项大，GM 口径的差别在这里最明显。
+    STATE = np.array([1.0 - MU + 0.02, 0.01, -0.03, 0.1, -0.2, 0.05])
+
+    def _system(self, spice_manager, earth_moon_system) -> EPPRSystem:
+        return EPPRSystem(earth_moon_system, spice_manager, et0=self.ET0)
+
+    def test_frame_state_carries_kernel_primaries_gm(self, spice_manager, earth_moon_system):
+        """带 SPICE 的帧量快照给出 get_gm 口径的地球与月球 GM，即 DE440 基准值。"""
+        model = self._system(spice_manager, earth_moon_system).frame_model
+        frame_state = model.frame_state(self.ET0)
+        assert frame_state.primary_gm == spice_manager.get_gm("EARTH") == Datum.DE440.earth_gm
+        assert frame_state.secondary_gm == spice_manager.get_gm("MOON") == Datum.DE440.moon_gm
+        assert model.primaries_gm() == (
+            spice_manager.get_gm("EARTH"),
+            spice_manager.get_gm("MOON"),
+        )
+        assert frame_state.ephemeris_primaries_gm() == model.primaries_gm()
+
+    def test_eom_uses_kernel_primaries_gm(self, spice_manager, earth_moon_system):
+        """运动方程的加速度等于按 get_gm 口径独立组装的文档方程，相对容差 1e-12。"""
+        system = self._system(spice_manager, earth_moon_system)
+        tau = 0.4
+        expected = _documented_acceleration(spice_manager, system, tau, self.STATE)
+        derivative = EPPRDynamics(system).equations_of_motion(tau, self.STATE)
+        assert_allclose(
+            derivative, np.concatenate([self.STATE[3:], expected]), rtol=1e-12, atol=1e-12
+        )
+
+    def test_gravitational_parameter_matches_eom(self, spice_manager, earth_moon_system):
+        """gravitational_parameter 返回 get_gm 口径的无量纲 GM，其余 body 名报错。"""
+        system = self._system(spice_manager, earth_moon_system)
+        scale = TIME_UNIT**2 / LSTAR**3
+        assert_allclose(
+            system.gravitational_parameter("primary"),
+            spice_manager.get_gm("EARTH") * scale,
+            rtol=1e-15,
+        )
+        assert_allclose(
+            system.gravitational_parameter("secondary"),
+            spice_manager.get_gm("MOON") * scale,
+            rtol=1e-15,
+        )
+        with pytest.raises(ValueError):
+            system.gravitational_parameter("EARTH")
+
+    @requires_de421
+    def test_de421_kernel_matches_cr3bp_convention(self, earth_moon_system):
+        """加载 de421 时两主星的无量纲 GM 与 CR3BP 约定一致，数值行为不变。"""
+        spice = SPICEManager()
+        loaded = load_design_kernels(spice, SPICE_KERNEL_DIR, datum="DE421")
+        try:
+            system = EPPRSystem(earth_moon_system, spice, et0=self.ET0)
+            primary = system.gravitational_parameter("primary")
+            secondary = system.gravitational_parameter("secondary")
+        finally:
+            for path in reversed(loaded):
+                spice.unload_kernel(path)
+        assert primary == pytest.approx(1.0 - MU, rel=1e-12)
+        assert secondary == pytest.approx(MU, rel=1e-12)
