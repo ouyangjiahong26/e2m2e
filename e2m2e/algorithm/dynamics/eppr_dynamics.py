@@ -18,18 +18,25 @@
 
 .. math::
 
-    g = -\\frac{1-\\mu}{|\\xi - \\xi_E|^3}(\\xi - \\xi_E)
-        - \\frac{\\mu}{|\\xi - \\xi_M|^3}(\\xi - \\xi_M)
+    g = -\\frac{\\mu_E}{|\\xi - \\xi_E|^3}(\\xi - \\xi_E)
+        - \\frac{\\mu_M}{|\\xi - \\xi_M|^3}(\\xi - \\xi_M)
         - \\sum_k \\frac{\\mu_k}{|\\xi - x_k|^3}(\\xi - x_k)
 
-其中 :math:`\\mu_k = GM_k t_c^2/l^{*3}`，:math:`x_k` 为第三体相对地月质心的帧坐标
-除以瞬时地月距离。第三体默认取太阳，可由 ``EPPRSystem`` 配置；配置为空时方程退回
+其中 :math:`\\mu_E = GM_E t_c^2/l^{*3}`、:math:`\\mu_M = GM_M t_c^2/l^{*3}` 与
+:math:`\\mu_k = GM_k t_c^2/l^{*3}`，GM 一律取已加载星历内核的口径（ADR 0048 决策
+1），由 ``EPPRFrameModel`` 经 ``SPICEManager.get_gm`` 随帧量给出。帧量模型不带 SPICE
+时没有星历 GM，取 CR3BP 约定 :math:`GM_E t_c^2/l^{*3} = 1 - \\mu`、
+:math:`GM_M t_c^2/l^{*3} = \\mu`。``mu`` 只决定两主星的无量纲位置与质心偏移，不定
+GM。默认内核 de440s 的口径是 DE440，与 CR3BP 的 DE421 基准并存时两主星无量纲 GM
+之和不再是 1，相对差 -1.6e-8。:math:`x_k` 为第三体相对地月质心的帧坐标除以瞬时
+地月距离。第三体默认取太阳，可由 ``EPPRSystem`` 配置。配置为空时方程退回
 两主星模型，它与完整三体模型在一个会合周期相差约
 :math:`\\frac{1}{2} a_{sun} \\tau^2`（1e7 km 量级），真实星历的长弧不要用空配置。
 
 平面退化（W=(0,0,omega)）时逐项化为
-``crates/e2m2e-hjb-dynamics`` 的 ``EphemerisPlanar`` 平面漂移项；圆形星历
-（d equiv lstar、omega equiv 1/t_c、脉冲项为零）时精确退化为 CR3BP。
+``crates/e2m2e-hjb-dynamics`` 的 ``EphemerisPlanar`` 平面漂移项。两主星 GM 取 CR3BP
+约定，且圆形星历（d equiv lstar、omega equiv 1/t_c、脉冲项为零）时精确退化为
+CR3BP。
 
 时变系统无 Jacobi 积分、无可解析变分矩阵：``compute_jacobi_constant`` 与
 ``with_stm=True`` 均抛 ``NotImplementedError``（``BCR4BPDynamics`` 先例）。
@@ -77,7 +84,8 @@ class EPPRDynamics(Dynamics):
         """六维状态向量的运动方程（显式含时间 tau）。
 
         两主星与各配置第三体的直接引力同尺度进入方程（先按 rho^-3 缩放），帧量由
-        系统帧量模型在 tau 对应时刻给出。
+        系统帧量模型在 tau 对应时刻给出。GM 一律取帧量快照携带的已加载星历口径，
+        快照不带两主星 GM 时（合成帧量模型）退回 1 - mu 与 mu。
 
         Args:
             t: 无量纲时间 tau（帧量随 tau 变化，不能忽略）。
@@ -104,17 +112,24 @@ class EPPRDynamics(Dynamics):
         position = np.asarray(state[:3], dtype=float)
         velocity = np.asarray(state[3:], dtype=float)
         mu = float(system.mu)
+        scale = t_c * t_c / lstar**3
 
         r1 = position - np.array([-mu, 0.0, 0.0])
         r2 = position - np.array([1.0 - mu, 0.0, 0.0])
         r1_norm = max(float(np.linalg.norm(r1)), self.MIN_DISTANCE)
         r2_norm = max(float(np.linalg.norm(r2)), self.MIN_DISTANCE)
-        gravity = -(1.0 - mu) * r1 / r1_norm**3 - mu * r2 / r2_norm**3
+        # 两主星的 GM 跟随已加载星历口径（ADR 0048 决策 1），与第三体同式换算。
+        # 帧量快照不带星历 GM 时退回 CR3BP 约定。mu 只定两主星的位置，不定 GM。
+        primaries_gm = frame_state.ephemeris_primaries_gm()
+        if primaries_gm is None:
+            gm_primary, gm_secondary = 1.0 - mu, mu
+        else:
+            gm_primary, gm_secondary = primaries_gm[0] * scale, primaries_gm[1] * scale
+        gravity = -gm_primary * r1 / r1_norm**3 - gm_secondary * r2 / r2_norm**3
         for third_body in frame_state.third_bodies:
-            mu_third = third_body.gm * t_c * t_c / lstar**3
             offset = position - third_body.position / frame_state.distance
             offset_norm = max(float(np.linalg.norm(offset)), self.MIN_DISTANCE)
-            gravity -= mu_third * offset / offset_norm**3
+            gravity -= third_body.gm * scale * offset / offset_norm**3
 
         acceleration = (
             g_scale * gravity
