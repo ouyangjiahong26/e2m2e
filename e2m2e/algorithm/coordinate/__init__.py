@@ -20,7 +20,7 @@ from .axes import Axes
 from .coordinate_system import CoordinateSystem
 from .dynamic_axes import DynamicAxes
 from .eppr_axes import EPPRAxes
-from .eppr_frame import EPPRFrameModel, EPPRFrameState
+from .eppr_frame import EPPRFrameModel, EPPRFrameState, EPPRThirdBody
 from .eppr_j2000 import EPPRJ2000System
 from .gcrs_ebcrs import GCRSEBCRSSystem
 from .gmat_itrf import GmatItrfReduction
@@ -73,6 +73,7 @@ __all__ = [
     "EPPRAxes",
     "EPPRFrameModel",
     "EPPRFrameState",
+    "EPPRThirdBody",
     "EPPRJ2000System",
     "GCRSEBCRSSystem",
     "GmatItrfReduction",

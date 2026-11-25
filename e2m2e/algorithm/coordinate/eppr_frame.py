@@ -6,25 +6,47 @@ EPPR（Ephemeris Pulsing Rotating frame）：x_hat 沿地球→月球瞬时连�
 ``Datum.DE421.char_length_km``）；地球固定在 EPPR 无量纲 (-mu, 0, 0)，月球固定在
 (1-mu, 0, 0)。
 
-``EPPRFrameState`` 汇集某时刻的全部帧量，``EPPRFrameModel`` 负责从唯一星历
-查询路径（``SPICEManager.get_body_state``，cache-aware）解析推导并缓存。轴向
-约定与 ``SynodicAxes`` 同定义：``r_icrf = R @ r_eppr_axes``。
+``EPPRFrameState`` 汇集某时刻的全部帧量，``EPPRFrameModel`` 负责从星历查询面解析
+推导并缓存。查询面为 ``SPICEManager.get_body_state`` 与 ``get_body_position``
+（cache-aware），第三体 GM 取 ``get_gm``。轴向约定与 ``SynodicAxes`` 同定义：
+``r_icrf = R @ r_eppr_axes``。
 
 公式沿用并三维推广 ``crates/e2m2e-hjb-dynamics/src/ephemeris.rs`` 的
 ``EphemerisPlanar::frame``（d、d_dot、d_ddot 与角速度解析式）；角速度的解析形式（而非
 ``SynodicAxes.rotation_and_rate`` 的中心差分）是必需的——W_dot 需要在 omega 上再差分
 一次，数值 R_dot 的舍入基底（~1e-16/s）经 t_c^2 approx 1.4e11 放大到 ~1e-5 无量纲，会
 污染 Euler 项；解析 omega 的舍入基底差分后仅 ~1e-7 无量纲。
+
+各第三体（默认太阳）的直接引力所需数据也在快照里给出：position 取该天体相对地月
+质心的 J2000 位置左乘旋转矩阵，即 EPPR 帧分量，单位 km，除以瞬时地月距离即得运动
+方程使用的无量纲坐标；gm 与帧量取自同一星历口径。
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
 import numpy.typing as npt
 
 from .synodic_axes import SynodicAxes
+
+
+@dataclass(frozen=True)
+class EPPRThirdBody:
+    """第三体直接引力的帧量快照（长度 km、时间 s、GM km^3/s^2）。
+
+    Attributes:
+        name: SPICE 天体名称，如 "SUN"。
+        gm: 引力参数，km^3/s^2，与帧量取自同一星历口径。
+        position: 相对地月质心的 EPPR 帧分量位置 (3,)，km，除以瞬时地月距离即得
+            运动方程使用的无量纲坐标。
+    """
+
+    name: str
+    gm: float
+    position: npt.NDArray[np.floating]
 
 
 @dataclass(frozen=True)
@@ -41,6 +63,8 @@ class EPPRFrameState:
         angular_velocity: W (3,)，帧分量角速度，1/s（``skew(W) = R^TR_dot``）。
         angular_acceleration: W_dot (3,)，帧分量角加速度，1/s^2。
         barycenter_accel: a_bc (3,)，地月质心平动加速度，J2000 惯性分量 km/s^2。
+        third_bodies: 各第三体相对地月质心的帧分量位置与 GM；空元组表示方程不纳入
+            第三体直接引力。
     """
 
     et: float
@@ -52,13 +76,15 @@ class EPPRFrameState:
     angular_velocity: npt.NDArray[np.floating]
     angular_acceleration: npt.NDArray[np.floating]
     barycenter_accel: npt.NDArray[np.floating]
+    third_bodies: tuple[EPPRThirdBody, ...] = ()
 
 
 class EPPRFrameModel:
     """由 SPICE 星历推导 EPPR 帧量并缓存。
 
-    ``frame_state(et)`` 的推导只依赖 ``_moon_rel_state`` / ``_earth_abs_state``
-    两个查询 seam：测试可用合成星历子类化这两个方法（无需 SPICE）。
+    ``frame_state(et)`` 的推导依赖 ``_moon_rel_state``、``_earth_abs_state`` 与
+    ``_body_geocentric_position`` 三个星历查询 seam，配置的第三体还查询其 GM；测试
+    可用合成星历子类化这些方法，或传 ``third_bodies=()`` 关闭第三体（无需 SPICE）。
     """
 
     #: 速度中心差分求加速度的步长（秒）。与 ``SynodicAxes._DEFAULT_RATE_STEP``
@@ -70,10 +96,42 @@ class EPPRFrameModel:
     #: ``frame_state`` 缓存容量（FIFO 淘汰）。
     _CACHE_CAPACITY = 256
 
-    def __init__(self, spice, mu: float) -> None:
+    def __init__(self, spice, mu: float, *, third_bodies: Sequence[str] = ("SUN",)) -> None:
+        """初始化帧量模型。
+
+        Args:
+            spice: ``SPICEManager``；查询第三体星历与 GM 时必填。
+            mu: 地月质量比，用于把地球相对位置换算到地月质心。
+            third_bodies: 纳入直接引力的第三体名称，默认太阳；空序列回到两主星模型。
+
+        Raises:
+            TypeError: ``third_bodies`` 是单个字符串，或非空但没有 ``spice``。
+            ValueError: ``third_bodies`` 含两主星或重复项。
+        """
+        if isinstance(third_bodies, str):
+            raise TypeError("third_bodies 请传名称序列，例如 ('SUN',)")
+        if third_bodies and spice is None:
+            raise TypeError(
+                "EPPRFrameModel 查询第三体星历与 GM 需要 spice；合成帧量模型请传 third_bodies=()"
+            )
+        names = tuple(str(name).upper() for name in third_bodies)
+        duplicated = [name for name in dict.fromkeys(names) if names.count(name) > 1]
+        if duplicated:
+            raise ValueError(f"third_bodies 不能重复：{', '.join(duplicated)}")
+        primaries = sorted(set(names) & {"EARTH", "MOON"})
+        if primaries:
+            raise ValueError(
+                f"third_bodies 不能包含两主星：{', '.join(primaries)}，它们已由两主星引力项表示"
+            )
         self._spice = spice
         self._mu = float(mu)
+        self._third_bodies = names
         self._cache: dict[float, EPPRFrameState] = {}
+
+    @property
+    def third_bodies(self) -> tuple[str, ...]:
+        """纳入直接引力的第三体名称。"""
+        return self._third_bodies
 
     # ---- 星历查询 seam（合成星历测试子类化用） ----
 
@@ -87,6 +145,10 @@ class EPPRFrameModel:
             self._spice.get_body_state("EARTH", et, "J2000", "SOLAR SYSTEM BARYCENTER"),
             dtype=float,
         )
+
+    def _body_geocentric_position(self, name: str, et: float) -> npt.NDArray[np.floating]:
+        """第三体相对地球的 J2000 位置 (3,)：[km]。"""
+        return np.asarray(self._spice.get_body_position(name, et, "J2000", "EARTH"), dtype=float)
 
     # ---- 帧量推导 ----
 
@@ -156,6 +218,17 @@ class EPPRFrameModel:
         )
         # a_bc = (1-mu)X_ddot_E + mu(X_ddot_E + r_ddot_rel) = X_ddot_E + mu·r_ddot_rel
         barycenter_accel = a_earth + self._mu * a_rel
+        # 月球相对地球位置取帧基第一列乘脉动尺度（e1 = r/d），用于质心偏移换算。
+        moon_relative = rotation[:, 0] * d
+        third_bodies = tuple(
+            EPPRThirdBody(
+                name=name,
+                gm=float(self._spice.get_gm(name)),
+                position=rotation.T
+                @ (self._body_geocentric_position(name, et) - self._mu * moon_relative),
+            )
+            for name in self._third_bodies
+        )
 
         return EPPRFrameState(
             et=et,
@@ -167,6 +240,7 @@ class EPPRFrameModel:
             angular_velocity=omega,
             angular_acceleration=omega_dot,
             barycenter_accel=barycenter_accel,
+            third_bodies=third_bodies,
         )
 
     def _evict_oldest(self) -> None:

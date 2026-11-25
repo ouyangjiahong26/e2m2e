@@ -10,6 +10,9 @@
 - **仓库迁移到自建 GitLab，安装地址与令牌变量改名**：wheel 的 PyPI 索引改为 `https://gitlab.cislunarspace.cn/api/v4/projects/7/packages/pypi/simple`，安装与发布用的令牌变量由 `JIHULAB_TOKEN` 改为 `GITLAB_TOKEN`。既有安装脚本、`make publish` 调用与 CI 配置里的旧地址与变量需要同步更新，极狐令牌对新实例无效。（ADR 0078）
 - **运行期数学符号文案改用 ASCII 名称**：CLI `--help` 与 MCP schema 的文本随之变化，分区与共振结果的天体标签由符号改为 `earth`、`moon`、`sun`，例如 `5:1_moon`。依赖旧标签字符串的调用方需要同步。（#929）
 
+### FIX
+- **EPPR 动力学补上第三体直接引力**：`EPPRDynamics` 的运动方程此前只有地球与月球对航天器的直接引力。质心平动项 `a_bc` 是地月质心原点的运动学换算量，不是第三体对航天器的引力。现在方程按 `rho^-3` 同尺度加入各第三体的直接引力，默认纳入太阳，`EPPRSystem` 的 `third_bodies` 可增删天体，空序列退回两主星模型并在模块文档写明适用边界。第三体的位置与 GM 由 `EPPRFrameModel` 随帧量一次给出，地心 J2000 与 EPPR 的纯转换路径不查询第三体星历。修复后 EPPR 传播与同一物理模型的地月日点质量惯性参照在一个会合周期内相差低于 1 km，缺项时该对比为 1e7 km 量级，合成星历的圆形退化与椭圆惯性等价测试不变。（#930）
+
 ### CLEANUP
 - **代码与文档的数学符号统一改写为 ASCII 名称**：注释、docstring、文档注释与 Markdown 正文里的希腊字母、数学运算符、上下标、组合附标与天体符号按 `GLOSSARY.md` 的符号写法一节改写，例如 `mu`、`Delta v`、`partial`、`rho_dot`、`a_moon`、`m^2`。新增门禁 `scripts/check_math_symbols.py`，扫描范围与引号门禁一致，`CHANGELOG.md` 只检查未发布段，接入 `make check` 与 CI 的 lint 作业，并以 `tests/_meta` 守护。（#929）
 - **仓库迁移到自建 GitLab（ADR 0078）**：代码、issue、MR、标签、Release 与 CI 从 jihulab 迁到 `https://gitlab.cislunarspace.cn/cislunarspace/e2m2e`（项目 id 7），源项目归档只读。项目级 PyPI 包仓库随项目重建并重新上传 3 个版本。公开依赖项目 `cislunarspace/e2m2e-assets` 与 `cislunarspace/cspice-rs` 不迁移，继续在极狐只读，calcephpy 直链与 cspice-rs git 依赖不变。实例未启用 GitLab Pages，`pages` 作业改为 `build-docs`，`deploy-docs` 的产物来源随之改名。开发机需要把 `~/.netrc` 的 machine 条目、`glab` 登录主机与令牌换成新实例。
