@@ -118,7 +118,7 @@ print(result.status.name, result.delta_v_total_km_s, result.fuel_kg, result.n_it
 ## 失败处理
 
 - 搜索类不可行：返回 `INFEASIBLE` 等状态，不抛异常。
-- 序列长度与区间长度对不上：请求校验拒绝，报 `INVALID_PARAMS`。
+- 序列长度与区间长度不一致：请求校验拒绝，报 `INVALID_PARAMS`。
 - 低推力不收敛或约束冲突：返回状态三元组，`message` 说明结局。
 - 目标星历类型不对：报 `TRANSFER_FAILED`。
 - 缺内核：`lunar_gravity_assist`、`weak_stability_boundary` 与 MGA 的 GM 与天体状态需要内核，报错会列出缺失文件。

@@ -7,7 +7,7 @@
 
 工具面派生、执行策略（``LONG_RUNNING_TOOLS``）、帧契约的单一来源在执行核心
 ``e2m2e.api.execution``（#601）：不依赖 ``[mcp]`` extra 的消费方（sidecar、
-worker）直接从那里导入，不经本包转口——本包的惰性导出会拽起 server 的
+worker）直接从那里导入，不经本包转口——本包的惰性导出会带入 server 的
 SDK 依赖。
 
 ``server`` 惰性导出：sidecar（ADR 0035）复用 envelope/tools 但不依赖

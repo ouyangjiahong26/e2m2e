@@ -97,6 +97,7 @@ lint:
     - uv run --no-sync python scripts/check_deleted_dir_refs.py
     - uv run --no-sync python scripts/check_doc_quotes.py
     - uv run --no-sync python scripts/check_math_symbols.py
+    - uv run --no-sync python scripts/check_doc_style.py
     - uv run --no-sync python scripts/check_mbse_drift.py
     # tests/_meta 是架构契约的静态检查（导出声明、常量来源、furnsh 旁路、
     # 工具子集对账），不需要 SPICE 内核。其中的 Rust ABI 戳与原生符号门在没装

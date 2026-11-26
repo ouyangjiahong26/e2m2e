@@ -209,7 +209,7 @@ def test_degenerate_state_uses_whole_interval_initial_step():
 
     ``_estimate_initial_step`` 对 |r|=0 或 |v|=0 返回整个区间，该值同时是
     Rust 主循环的步长上限。改回 ``1e-6 × 区间`` 时本用例会先被拆成上百万步，
-    再撞上主循环的 max_steps 错误。
+    再触发主循环的 max_steps 错误。
     """
     fm = _build_force_model()
     y0 = np.array([6778.0, 0.0, 0.0, 0.0, 0.0, 0.0])

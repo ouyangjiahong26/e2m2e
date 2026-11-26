@@ -47,7 +47,7 @@ Issue #721 提出行星际多借力（MGA）与 Sims-Flanagan（SF）预设计�
 
 - **A 扩 `transfer_type`（`transfer_design` 下加 MGA/SF 档）**：复用面最大，但契约语义不兼容（理由 1）且冻结清单不容扩值（理由 2）。否决。
 - **C 暂不暴露（仅算法层内部）**：调用方无入口、占位悬置。否决。
-- **顺手扩 ADR 0040 契约以兼容日心语义**：动收敛契约波及全部既有 `transfer_design` 调用方，换来与本决策无关的破坏。否决，日心语义另立契约。
+- **顺带扩 ADR 0040 契约以兼容日心语义**：动收敛契约波及全部既有 `transfer_design` 调用方，换来与本决策无关的破坏。否决，日心语义另立契约。
 
 *（修订注 2026-11-09，#872：`TRANSFER_TYPES` 的 `HMN`、`LGA`、`WSB`、
 `PCN` 按 ADR 0070 改为 `hohmann`、`lunar_gravity_assist`、
