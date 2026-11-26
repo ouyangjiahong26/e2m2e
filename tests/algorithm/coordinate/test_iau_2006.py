@@ -1,11 +1,14 @@
 """简化岁差章动模块的同模型测试。
 
 岁差角与章动角的期望值只能取模块多项式在 T = 1 处的字面值，作为回归基准值锁住系数与
-角秒换算。模块的岁差角多项式不含模块文档引用的 IAU 2006 的 Fukushima-Williams 参数
-里正负 2.650545 角秒的常数项，二次与三次项系数也与它不同，章动只取月球升交点项，两者
-都没有第二份独立实现可作参照。平黄赤交角的多项式是 IAU 2006 的多项式截断到三次项，
-按已发表系数核对。矩阵与模块文档给出的旋转合成比较，另核对正交性与行列式。不与 SOFA
-的完整级数比较，两侧不是同一模型（#932）。
+角秒换算。与 IAU 2006 的 Fukushima-Williams 参数相比，模块的岁差角多项式不含正负
+2.650545 角秒的常数项，zeta_A 的二次与三次项、theta_A 的三次项系数也不同，章动只取
+月球升交点项，两者都没有第二份独立实现可作参照。平黄赤交角的多项式是 IAU 2006 的
+多项式截断到三次项，按已发表系数核对。矩阵与模块文档给出的旋转合成比较，另核对正交性
+与行列式。岁差矩阵不含帧偏差，在 J2000 为单位阵，该契约由
+test_mean_equator_matrix_has_no_frame_bias 固定。不与 SOFA 的完整级数比较，两侧不是
+同一模型（#932）。章动矩阵的合成与同一组角度的真赤道到平赤道旋转相差 13.7 角秒，
+记在模块文档与 ADR 0003 的 #942 修订小节。
 """
 
 from __future__ import annotations
@@ -33,11 +36,11 @@ SECONDS_PER_JULIAN_CENTURY = DAYS_PER_JULIAN_CENTURY * SECONDS_PER_DAY
 #: 测试历元的儒略世纪数，对应 2100 年。
 T_TEST = 1.0
 #: 三个岁差角 (zeta, theta, z) 在 T_TEST 的回归基准值，角秒，即模块多项式在该历元的字面值。
-#: 与模块文档引用的 IAU 2006 的 Fukushima-Williams 参数相比，模块的 zeta 与 z 不含正负
-#: 2.650545 角秒的常数项，zeta 的二次与三次项、theta 的三次项系数也不同。T_TEST 处
-#: zeta 与 z 各差约 2.65 角秒，来自常数项，theta 差约 3e-5 角秒。两个常数项在矩阵合成
+#: 与 IAU 2006 的 Fukushima-Williams 参数相比，模块的 zeta 与 z 不含正负 2.650545 角秒
+#: 的常数项，zeta 的二次与三次项、theta 的三次项系数也不同。T_TEST 处 zeta 与 z 各差
+#: 约 2.65 角秒，来自常数项，theta 差约 2.2e-5 角秒。两个常数项在矩阵合成
 #: R3(-z) R2(theta) R3(-zeta) 中大部分抵消，用 IAU 2006 的参数合成岁差矩阵，保留常数项
-#: 时与模块矩阵的元素差是 1.2e-7，去掉常数项后是 2.6e-10。
+#: 时与模块矩阵的元素差是 1.25e-7，去掉常数项后是 1.07e-10。
 EXPECTED_PRECESSION_ARCSEC = (2306.40011428, 2003.72060896, 2307.18818417)
 #: 平黄赤交角在 T_TEST 的期望值，角秒，IAU 2006 的多项式截断到三次项：
 #: 84381.406 - 46.836769 - 0.0001831 + 0.00200340。
@@ -100,6 +103,10 @@ class TestMatrices:
         expected = _rotate_about_x(-(eps0 + deps)) @ _rotate_about_z(-dpsi) @ _rotate_about_x(eps0)
 
         assert_allclose(nutation_matrix(T_TEST), expected, rtol=0.0, atol=1e-15)
+
+    def test_mean_equator_matrix_has_no_frame_bias(self):
+        """iau2000eq_matrix 不含帧偏差，在 J2000 为单位阵，输出指向 J2000 平赤道。"""
+        assert_allclose(iau2000eq_matrix(0.0), np.eye(3), rtol=0.0, atol=0.0)
 
     def test_mean_equator_matrix_equals_precession_matrix(self):
         """iau2000eq_matrix 只含岁差，等于同一历元的岁差矩阵。"""
