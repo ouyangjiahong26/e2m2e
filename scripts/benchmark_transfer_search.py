@@ -242,7 +242,7 @@ def main() -> None:
     parser.add_argument(
         "--workers", type=int, default=4, help="并行度（三档 backend 统一，保证对照公平）"
     )
-    parser.add_argument("--no-report", action="store_true", help="不写 docs/plans/...benchmark.md")
+    parser.add_argument("--no-report", action="store_true", help="不写基准报告文件")
     args = parser.parse_args()
 
     print(f"基准：reps={args.reps} workers={args.workers} cpu={os.cpu_count()}")

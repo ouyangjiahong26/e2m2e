@@ -712,7 +712,7 @@ class ForceModel:
         # ── 可变质量低推力 7D 路径 ──
         # 当 force 列表含 VariableMassFiniteBurn 时，状态为 7D [r, v, m]，质量
         # 随推力消耗，走 Rust propagate_compiled_lowthrust。与 6D 主路径隔离，
-        # 不参与 STM/事件分派。详见 docs/plans/lowthrust-foundation-prd.md。
+        # 不参与 STM/事件分派。
         if self._has_variable_mass_thrust():
             if tf < t0:
                 raise NotImplementedError(

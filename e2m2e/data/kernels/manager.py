@@ -188,8 +188,7 @@ def _call_rust_or_compat_error(
 
     与 :meth:`SPICEManager.enable_ephem_cache` 外层的 ``except ImportError``
     （覆盖扩展未编译或符号缺失）互补，共同覆盖扩展存在但过期
-    这一会以裸 ``TypeError`` 冒泡的情形。属靶向加固，非 ABI 版本戳（见
-    ``docs/plans`` 下 #3 计划）。
+    这一会以裸 ``TypeError`` 冒泡的情形。属靶向加固，非 ABI 版本戳。
     """
     # 主路径：签名内省预检。
     try:

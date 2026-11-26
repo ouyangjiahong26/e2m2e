@@ -11,8 +11,7 @@
 为接龙：段 i 在段内常量控制下积分，段末 7D 状态作段 i+1 初态，串行到末态。
 目标为最大化末态质量（min-fuel）；约束为末态位置速度匹配目标（6 条等式）。
 
-这是航天界低推力先打靶后配点的标准入门路线。详见
-``docs/plans/lowthrust-shooting-prd.md``。
+这是航天界低推力先打靶后配点的标准入门路线。
 
 解析雅可比相对数值差分的求解耗时基准见
 ``scripts/benchmark_lowthrust_analytic_jacobian.py``。

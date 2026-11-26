@@ -15,8 +15,7 @@ r"""推力与机动模型。
 
 :py:class:`VariableMassFiniteBurn` 是其可变质量对应物：质量作为状态量
 ``state[6]`` 随推力消耗（``m_dot = -T/(Isp·g_0)``），是低推力最优控制与
-月面动力下降的受控动力学基座。详见
-``docs/plans/lowthrust-foundation-prd.md``。
+月面动力下降的受控动力学基座。
 
 ``direction_frame`` 支持 ``"VNB"``、``"LVLH"`` 与 ``None``：
 
@@ -179,7 +178,7 @@ class VariableMassFiniteBurn(PhysicalModel):
     配套的 7D 传播在 :class:`~e2m2e.algorithm.forces.force_model.ForceModel.propagate`
     中走 Rust 快速路径 ``propagate_compiled_lowthrust``：状态
     ``[x, y, z, vx, vy, vz, m]``，受控动力学在 Rust 侧（``augmented_state``
-    的 ``augmented_eom_7d``）。详见 ``docs/plans/lowthrust-foundation-prd.md``。
+    的 ``augmented_eom_7d``）。
 
     推力大小与方向解耦，语义同 :class:`FiniteBurn`。``direction`` 支持
     固定向量或 ``(t, state) -> (3,)`` 可调用；``state`` 为 7D 时可调用方向
