@@ -35,3 +35,7 @@ Jihulab 平台的两个事实约束方案：generic 包仓库的文件列表 API
 ## 修订（2026-11-23，ADR 0078）：平台迁移
 
 本 ADR 的平台选择由 ADR 0078 取代，决策 1 的资产项目留在极狐只读且地址不变，ADR 0065 决策 2 的 wheel 包仓库地址随之换主机。本 ADR 决策 2 的 `CI_JOB_TOKEN` 鉴权通道随之删除，只保留 `JIHULAB_TOKEN`，因为本仓 CI 的 job token 属于自建实例，对极狐无效。
+
+## 修订（2026-11-26，#943）：内核包升到 v2
+
+内核包由 `kernels/v1` 升到 `kernels/v2`。v2 是 v1 的文件集加上 INPOP21a 的 spice 格式历表对（主文件与时间星历），供 `GCRSEBCRSSystem` 使用，`scripts/download_kernels.py` 的内置清单按 v2 登记。v1 冻结保留，既有调用方与既有内核目录不受影响。`cspice/v1`、`calcephpy/v1` 与 `data-baseline/<版本>` 不变，资产项目仍在极狐。

@@ -22,18 +22,21 @@ uv pip install "e2m2e[mcp]"
 
 ## 准备 SPICE 内核
 
-星历内核不随包分发。默认内核在公开资产项目 `cislunarspace/e2m2e-assets` 的 `kernels/v1` 包里，匿名可下载：
+星历内核不随包分发。默认内核在公开资产项目 `cislunarspace/e2m2e-assets` 的 `kernels/v2` 包里，匿名可下载：
 
 ```bash
 export SPICE_KERNEL_DIR="$HOME/e2m2e-kernels"
-export ASSETS="https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/kernels/v1"
+export ASSETS="https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/kernels/v2"
 mkdir -p "$SPICE_KERNEL_DIR"
 for f in de440s.bsp pck00010.tpc naif0012.tls earth_latest_high_prec.bpc \
          SPICEEarthPredictedKernel.bpc SPICELunaCurrentKernel.bpc \
-         SPICELunaFrameKernel.tf; do
+         SPICELunaFrameKernel.tf inpop21a_TDB_m100_p100_spice.bsp \
+         inpop21a_TDB_m100_p100_spice_time.bsp; do
   curl -fL "$ASSETS/$f" -o "$SPICE_KERNEL_DIR/$f"
 done
 ```
+
+包内还有 `de421.bsp`、`de430.bsp`、`de421.cmt`、`naif0011.tls`，按口径需要再补。`inpop21a` 那两份是带时间星历的历表对，门面的 `ephemeris_path` 只收单个历表，经门面调用 `gcrs_to_ebcrs` 要用 `de440t.bsp` 这类单文件历表，历表对只能在算法层按列表传给 `GCRSEBCRSSystem`。`de440t.bsp` 不在资产包内，需要时自行从 JPL（`https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440t.bsp`）下载。
 
 从源码开发时这一步由 `make dev` 完成，内核落在仓库根 `kernels/`，不用设变量。
 

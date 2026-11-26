@@ -147,3 +147,19 @@ the plain Earth-to-EMB translation of the ephemeris. It needs the time-ephemeris
 kernel and was not verified here, so it is left for later. The INPOP21a
 measurements in the Remarks section are historical records, not acceptance
 criteria.
+
+## Revision (2026-11-26, #943 time-ephemeris kernel in the asset set)
+
+The time-ephemeris requirement recorded above is now met in the standard
+development environment. The INPOP21a spice pair
+(`inpop21a_TDB_m100_p100_spice.bsp` and
+`inpop21a_TDB_m100_p100_spice_time.bsp`, 22318080 and 5694464 bytes) was
+placed in the asset project's `kernels/v2` package and added to the download
+manifest, so `make kernels` fetches it. The pair is also committed through
+git-lfs, so an LFS checkout has it without the download step. The nine
+round-trip and time-scale cases run instead of skipping. `de440t.bsp` stays
+first in the probe order and JPL was still unreachable when this revision was
+written. The geocenter
+degeneracy check left for later in the previous revision is still open. The
+INPOP21a measurements in the Remarks section remain historical records, not
+acceptance criteria.

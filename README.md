@@ -47,7 +47,7 @@ make dev
   ```
 </details>
 
-SPICE 星历内核不随包分发，默认内核在公开资产项目 [cislunarspace/e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) 的 `kernels/v1` 包中，匿名下载走 API 路径，包仓库的网页入口 `/-/packages` 须登录。`make dev` 会自动下载到 `kernels/`。装发行版后，从该包仓库下载所需内核文件到任意目录，再用 `SPICE_KERNEL_DIR` 指向该目录。纯 CR3BP 的族生成与分区分析不需要内核，涉及星历的设计、传播与坐标转换需要。
+SPICE 星历内核不随包分发，默认内核在公开资产项目 [cislunarspace/e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) 的 `kernels/v2` 包中，匿名下载走 API 路径，包仓库的网页入口 `/-/packages` 须登录。`make dev` 会自动下载到 `kernels/`。装发行版后，从该包仓库下载所需内核文件到任意目录，再用 `SPICE_KERNEL_DIR` 指向该目录。纯 CR3BP 的族生成与分区分析不需要内核，涉及星历的设计、传播与坐标转换需要。
 
 ## 快速开始
 

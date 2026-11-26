@@ -126,7 +126,7 @@ typecheck:
 # 构建产物与 SPICE 编译包放 C:\ci 下按项目与并发槽位区分的目录，shell
 # 执行器的 git clean 只清构建目录，它们因此跨作业保留。C:\ci 在 Defender
 # 排除项内，热路径不被实时扫描。cache 只留内核（Rust 测试按仓库相对路径
-# 读取 kernels/，不能外移），约 190 MB、11 个文件。键按槽位分，三个槽位
+# 读取 kernels/，不能外移），约 223 MB、13 个文件。键按槽位分，三个槽位
 # 并发时不再互写同一归档。shell runner 无预装 Python，固定目录 C:\Python313
 # 静默安装（仅一次），安装器 URL 由 CI 变量 PYTHON_INSTALLER_URL 覆盖
 # （默认 python.org 官方源）。测试 EXE 运行时加载 python313.dll，PATH 由

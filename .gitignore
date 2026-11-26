@@ -105,8 +105,8 @@ examples/main_*.png
 # SPICE 运行期生成的注释内核（de421.cmt 等，非仓库资产）
 kernels/*.cmt
 
-# SPICE 行星星历内核（de430/de440s/de421.bsp，经 git-lfs 入库，见 .gitattributes）
-# 下载方式（不用 LFS 时可手动下载）：https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/
+# SPICE 行星星历内核（de430/de440s/de421.bsp 与 INPOP21a 时间星历对，经 git-lfs 入库，见 .gitattributes）
+# 下载方式（不用 LFS 时可手动下载）：行星历见 https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/，INPOP21a 历表对见 https://ftp.imcce.fr/pub/ephem/planets/inpop21a/
 # 本地 CSPICE 库与下载缓存（scripts/download_cspice.py 生成）
 # 只忽略仓库根目录的 cspice/（手动解压的 CSPICE 源码包；vendor 已移除）
 /cspice/

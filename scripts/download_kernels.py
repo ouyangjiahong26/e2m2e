@@ -2,14 +2,14 @@
 
 与 :mod:`scripts.download_cspice` 对称：后者取 CSPICE 编译包（构建期），
 本脚本取星历/姿态/闰秒等内核（运行期）。来源为公开资产项目
-``cislunarspace/e2m2e-assets`` 的 generic 包 ``kernels``（版本 ``v1``），
+``cislunarspace/e2m2e-assets`` 的 generic 包 ``kernels``（版本 ``v2``），
 国内网络可达（NAIF 官方源常不可达）。
 
 仓库已提交体积小的内核（.tls/.tpc/.bpc/.tf），星历 ``.bsp``（百 MB 级、
 由 git-lfs 跟踪）在无 LFS 的检出中仅为指针文件，本脚本识别并重下。脚本
 按内置清单拉取包内全部内核文件，已存在的真实文件跳过（幂等），故重复
-运行零下载。包为冻结资产，清单与包内容一一对应，补文件须同步改
-``FILES``。
+运行零下载。包为冻结资产，清单与包内容一一对应，补文件须新开包版本并
+同步改 ``VERSION`` 与 ``FILES``。
 
 用法：
     python scripts/download_kernels.py [--kernel-dir DIR]
@@ -36,15 +36,18 @@ import urllib.request
 JIHULAB = "https://jihulab.com"
 PROJECT_PATH = "cislunarspace/e2m2e-assets"
 PACKAGE = "kernels"
-VERSION = "v1"
+VERSION = "v2"
 # 包内文件清单（file_name, size）。Jihulab 的包文件列表 API 不可用，
-# 清单随冻结的 v1 资产集内置。
+# 清单随冻结的 v2 资产集内置。
 FILES: tuple[tuple[str, int], ...] = (
     ("de421.bsp", 16790528),
     ("de421.cmt", 1385),
     ("de430.bsp", 119741440),
     ("de440s.bsp", 32726016),
     ("earth_latest_high_prec.bpc", 5037056),
+    # INPOP21a 的 spice 格式历表对：主文件加时间星历，供 GCRSEBCRSSystem 使用。
+    ("inpop21a_TDB_m100_p100_spice.bsp", 22318080),
+    ("inpop21a_TDB_m100_p100_spice_time.bsp", 5694464),
     ("naif0011.tls", 5086),
     ("naif0012.tls", 5255),
     ("pck00010.tpc", 130204),
@@ -134,7 +137,7 @@ def _is_lfs_pointer(path: pathlib.Path) -> bool:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="从 Jihulab 包仓库 kernels/v1 下载 SPICE 内核到 kernels/（幂等）"
+        description=f"从 Jihulab 包仓库 kernels/{VERSION} 下载 SPICE 内核到 kernels/（幂等）"
     )
     parser.add_argument("--kernel-dir", type=pathlib.Path, default=ROOT / "kernels")
     args = parser.parse_args()
