@@ -15,8 +15,6 @@ x_c = (x_i + x_{i+1})/2 + (dt/8)(f_i - f_{i+1})
 ```
 
 缺陷为零 ⟺ 节点间动力学连续（Simpson 三阶积分与状态差一致）。
-
-详见 ``docs/plans/lowthrust-collocation-prd.md``。
 """
 
 from __future__ import annotations

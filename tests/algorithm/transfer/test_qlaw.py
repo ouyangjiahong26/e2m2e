@@ -1,6 +1,6 @@
 """Q-law 低推力初猜生成器验证。
 
-对照 ``docs/plans/qlaw-prd.md``：Q 值下降与轨道根数朝目标收敛。纯二体
+覆盖 Q 值下降与轨道根数朝目标收敛。纯二体
 （PointMassGravity，无需 SPICE）。
 """
 

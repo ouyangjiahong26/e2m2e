@@ -189,7 +189,7 @@ fn direction_from_angles(theta1: f64, theta2: f64) -> [f64; 3] {
 /// 控制参数。S(0)=0、Phi(0)=I。
 ///
 /// 灵敏度方程 `dS/dt = A·S + B`，其中 A 是 7×7 动力学雅可比、B 是 7×3 控制
-/// 雅可比。详见 `docs/plans/lowthrust-analytic-jacobian-prd.md`。
+/// 雅可比。
 pub fn augmented_eom_7d_with_sensitivity(
     forces: &[CompiledForce],
     observer: &str,

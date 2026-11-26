@@ -4,7 +4,7 @@
 产物），按控制模式（特征点/目标点严格/目标点宽松，可选角动量管理）施加
 脉冲控制，以三轨道结构（目标/真实/测量）仿真测定轨与控制误差，蒙特卡洛
 批量评估，输出 SK_STATISTIC / MANEUVERS / 受控星历。算法以《控制方案.md》
-（hybrid_auto 版）为准，规格见 ``docs/plans/dfh-parity-prd.md`` FR2。
+（hybrid_auto 版）为准，FR2 的任务要求见 issue #257 与 #261。
 
 参数与 MATLAB ``control_orbit.m`` 对齐（关键字参数 + dataclass 结果）。
 角动量管理模式（control_mode 4-6）通过 ``engine_layout`` 参数激活，

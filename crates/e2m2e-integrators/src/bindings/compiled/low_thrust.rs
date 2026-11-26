@@ -133,7 +133,7 @@ pub fn propagate_compiled_lowthrust(
 /// - S（7×3 状态对控制参数 (throttle, theta_1, theta_2) 的灵敏度）
 ///
 /// 一次传播同时产出末端状态、STM、灵敏度，供低推力求解器组装解析雅可比
-/// （替代 SLSQP 数值差分）。详见 ``docs/plans/lowthrust-analytic-jacobian-prd.md`` 。
+/// （替代 SLSQP 数值差分）。
 ///
 /// **参数**
 ///
