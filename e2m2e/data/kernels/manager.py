@@ -31,6 +31,7 @@ from __future__ import annotations
 import inspect
 import logging
 import os
+import re
 import threading
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -89,16 +90,75 @@ _LEAPSECOND_SEARCH_PATHS: list[str] = [
 
 
 def _find_leapseconds_kernel(search_paths: list[str] | None = None) -> str | None:
-    """在预定义的搜索路径中查找闰秒内核文件（.tls）。"""
+    """在预定义的搜索路径中查找闰秒内核文件（.tls）。
+
+    前一个含 ``.tls`` 的搜索路径优先，不跨路径比较。同一路径内有多份时，
+    选 ``DELTET/DELTA_AT`` 覆盖最新生效日期的那份（naif0012 优先于
+    naif0011），不依赖目录枚举顺序；日期相同或都解析不出时取路径字典序
+    最后一份，保证结果确定。
+    """
     paths = _LEAPSECOND_SEARCH_PATHS if search_paths is None else search_paths
     for search_dir in paths:
         if not search_dir or not os.path.isdir(search_dir):
             continue
-        for root, _dirs, files in os.walk(search_dir):
-            for f in files:
-                if f.endswith(".tls"):
-                    return os.path.join(root, f)
+        candidates = [
+            os.path.join(root, f)
+            for root, _dirs, files in os.walk(search_dir)
+            for f in files
+            if f.endswith(".tls")
+        ]
+        if candidates:
+            return _select_latest_leapseconds(candidates)
     return None
+
+
+_MONTHS = {
+    "JAN": 1,
+    "FEB": 2,
+    "MAR": 3,
+    "APR": 4,
+    "MAY": 5,
+    "JUN": 6,
+    "JUL": 7,
+    "AUG": 8,
+    "SEP": 9,
+    "OCT": 10,
+    "NOV": 11,
+    "DEC": 12,
+}
+_DELTA_AT_BLOCK = re.compile(r"DELTET/DELTA_AT\s*=\s*\((.*?)\)", re.DOTALL)
+_LEAPSECOND_DATE = re.compile(r"@\s*(\d{4})-([A-Za-z]{3})-(\d{1,2})")
+
+
+def _latest_leapsecond_date(path: str) -> tuple[int, int, int] | None:
+    """解析 LSK 的 ``DELTET/DELTA_AT``，返回表中最后生效的日期。
+
+    读不到文件或没有日期条目时返回 ``None``，由调用方排到可解析候选之后。
+    """
+    try:
+        with open(path, encoding="utf-8", errors="ignore") as fh:
+            content = fh.read()
+    except OSError:
+        return None
+    block = _DELTA_AT_BLOCK.search(content)
+    if block is None:
+        return None
+    dates = [
+        (int(year), _MONTHS[month.upper()], int(day))
+        for year, month, day in _LEAPSECOND_DATE.findall(block.group(1))
+        if month.upper() in _MONTHS
+    ]
+    return max(dates) if dates else None
+
+
+def _select_latest_leapseconds(candidates: list[str]) -> str:
+    """在候选 ``.tls`` 中选闰秒表覆盖最新的一份，排序键保证结果确定。"""
+
+    def rank(path: str) -> tuple[bool, tuple[int, int, int], str]:
+        date = _latest_leapsecond_date(path)
+        return (date is not None, date or (0, 0, 0), path)
+
+    return max(candidates, key=rank)
 
 
 _STALE_BINARY_HINT = (

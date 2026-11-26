@@ -58,6 +58,108 @@ class TestFindLeapsecondsKernel:
             assert result is None
 
 
+def _write_lsk(path, *entries: str) -> None:
+    """写一份只保留 DELTET/DELTA_AT 的最小 LSK，entries 按内核列表原样拼接。"""
+    body = "\n                    ".join(entries)
+    path.write_text(
+        f"KPL/LSK\n\n\\begindata\nDELTET/DELTA_AT = ( {body} )\n\n\\begintext\n",
+        encoding="utf-8",
+    )
+
+
+class TestFindLeapsecondsKernelSelection:
+    """同目录多份 .tls 时选闰秒表覆盖最新的一份，而非第一个命中的文件。"""
+
+    def test_picks_kernel_with_latest_leap_second(self, tmp_path):
+        from e2m2e.data.kernels.manager import _find_leapseconds_kernel
+
+        _write_lsk(tmp_path / "naif0011.tls", "36, @2015-JUL-1")
+        _write_lsk(tmp_path / "naif0012.tls", "36, @2015-JUL-1", "37, @2017-JAN-1")
+
+        assert _find_leapseconds_kernel([str(tmp_path)]) == str(tmp_path / "naif0012.tls")
+
+    def test_selection_independent_of_file_name_order(self, tmp_path):
+        from e2m2e.data.kernels.manager import _find_leapseconds_kernel
+
+        latest = tmp_path / "a_latest.tls"
+        older = tmp_path / "z_older.tls"
+        _write_lsk(latest, "36, @2015-JUL-1", "37, @2017-JAN-1")
+        _write_lsk(older, "36, @2015-JUL-1")
+
+        assert _find_leapseconds_kernel([str(tmp_path)]) == str(latest)
+
+    def test_single_kernel_unchanged(self, tmp_path):
+        from e2m2e.data.kernels.manager import _find_leapseconds_kernel
+
+        only = tmp_path / "naif0011.tls"
+        _write_lsk(only, "36, @2015-JUL-1")
+
+        assert _find_leapseconds_kernel([str(tmp_path)]) == str(only)
+
+    def test_search_path_priority_not_crossing_directories(self, tmp_path):
+        from e2m2e.data.kernels.manager import _find_leapseconds_kernel
+
+        first = tmp_path / "first"
+        second = tmp_path / "second"
+        first.mkdir()
+        second.mkdir()
+        older = first / "naif0011.tls"
+        _write_lsk(older, "36, @2015-JUL-1")
+        _write_lsk(second / "naif0012.tls", "37, @2017-JAN-1")
+
+        assert _find_leapseconds_kernel([str(first), str(second)]) == str(older)
+
+    def test_unparseable_candidates_are_deterministic(self, tmp_path):
+        from e2m2e.data.kernels.manager import _find_leapseconds_kernel
+
+        (tmp_path / "a.tls").write_text("fake tls", encoding="utf-8")
+        (tmp_path / "b.tls").write_text("fake tls", encoding="utf-8")
+
+        # 都解析不出闰秒表时按路径字典序取最后一份，不抛异常。
+        assert _find_leapseconds_kernel([str(tmp_path)]) == str(tmp_path / "b.tls")
+
+
+class TestRepoLeapsecondsEndToEnd:
+    """仓库 kernels/ 下 naif0011 与 naif0012 并存时按最新闰秒表换算。"""
+
+    @pytest.mark.spice
+    def test_repo_kernels_use_latest_leapsecond_table(self, isolated_leapsecond_state):
+        import spiceypy as sp
+
+        from e2m2e.data.kernels import manager as manager_mod
+
+        kernels = manager_mod._REPO_ROOT / "kernels"
+        if not (kernels / "naif0011.tls").is_file() or not (kernels / "naif0012.tls").is_file():
+            pytest.skip(f"repo leapseconds kernels not found: {kernels}")
+
+        assert manager_mod._find_leapseconds_kernel([str(kernels)]) == str(kernels / "naif0012.tls")
+
+        SPICEManager()._ensure_leapseconds(search_dir=str(kernels))
+        assert SPICEManager._leapseconds_loaded is True
+
+        et_2017 = sp.str2et("2017-01-01T00:00:00")
+        assert abs(sp.deltet(et_2017, "ET") - 69.184) < 0.01
+        assert sp.et2utc(et_2017, "ISOC", 3) == "2017-01-01T00:00:00.000"
+        # 2017 年闰秒生效之前仍是 36 秒口径。
+        assert abs(sp.deltet(sp.str2et("2016-12-31T00:00:00"), "ET") - 68.184) < 0.01
+
+        from e2m2e.spice_ext import spice_furnsh
+
+        if spice_furnsh is None:
+            pytest.skip("Rust spice_ext extension not available")
+        from e2m2e.integrators import batch_et_to_utc_py
+
+        year, month, day, hour, minute, second = batch_et_to_utc_py([et_2017])
+        assert (year[0], month[0], day[0], hour[0], minute[0], second[0]) == (
+            2017,
+            1,
+            1,
+            0,
+            0,
+            0.0,
+        )
+
+
 @pytest.fixture
 def isolated_leapsecond_state():
     """隔离闰秒加载状态与仓库 kernels/ 目录，避免类变量跨测试串扰。"""
