@@ -754,7 +754,7 @@ pub fn transfer_grid_search_py(
 
     // 仅并行模式 + 显式 n_workers 时建一次性线程池（install 覆盖 RAYON_NUM_THREADS）。
     // 在 allow_threads 之前构建，build 失败走 PyResult 而非 FFI 边界 panic（线程创建
-    // OOM/OS 限制极少见，但 panic 会拖垮整个 Python 进程）；串行模式不建池（install
+    // 受 OOM/OS 限制而失败的情况极少见）；串行模式不建池（install
     // 对单线程 work 无意义，省一次线程创建）。
     let pool = match n_workers {
         Some(n) if use_parallel => Some(

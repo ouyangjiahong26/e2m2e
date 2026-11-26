@@ -133,6 +133,7 @@ check:  ## 格式 + lint + 结构/架构门禁 + 类型检查与 ABI、发版版
 	$(UV) python scripts/check_deleted_dir_refs.py
 	$(UV) python scripts/check_doc_quotes.py
 	$(UV) python scripts/check_math_symbols.py
+	$(UV) python scripts/check_doc_style.py
 	$(UV) python scripts/check_mbse_drift.py
 	# tests/_meta 是架构契约的静态检查，不构建扩展也不读内核（ADR 0021 修订 #899）。
 	$(UV) python -m pytest tests/_meta

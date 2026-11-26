@@ -36,7 +36,7 @@ GitLab 的 issue 与 MR 各有独立的 iid 序列，`#42` 与 `!42` 不是同�
 
 ## 工作状态：scoped labels
 
-工作状态由 issue 上的 scoped label 承载，不再使用外部项目面板。同一前缀的 scoped label 在 GitLab 内互斥，打上新值自动顶掉旧值，看板按标签自动分列，无需维护面板 ID。
+工作状态由 issue 上的 scoped label 承载，不再使用外部项目面板。同一前缀的 scoped label 在 GitLab 内互斥，打上新值自动取代旧值，看板按标签自动分列，无需维护面板 ID。
 
 - 状态标签（前缀 `status::`）与流转：
 
@@ -66,7 +66,7 @@ GitLab Release 的 notes 无论由流水线自动生成还是随 Release 手动�
 5. 节尾追加空行、`---`、空行与 `**Full Changelog**: https://gitlab.cislunarspace.cn/cislunarspace/e2m2e/-/compare/<上一版本>...<本版本>`。
 6. 写回用 API：`glab api "projects/cislunarspace%2Fe2m2e/releases/<tag>" --method PUT -f description="$(cat <file>)"`（glab 1.128 的 release 子命令没有 edit），写回后核验远端 body 与稿件一致。
 
-禁止把 MR 列表、commit 列表或自动生成 notes 当作最终发布说明。发布说明过长（读者读不完）与遗漏破坏性变更（升级者踩坑）同为不合格。
+禁止把 MR 列表、commit 列表或自动生成 notes 当作最终发布说明。发布说明过长（读者读不完）与遗漏破坏性变更（升级者遇到问题）同为不合格。
 
 Release 的二进制资产（wheel、CSPICE 包、SPICE 内核、catalog 基线 zip）放在公开资产项目 `cislunarspace/e2m2e-assets` 的 generic 包仓库（ADR 0064）：`kernels/v1`、`cspice/v1`、`calcephpy/v1`、`data-baseline/<版本>`。匿名下载经 API 路径 `https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/<包>/<版本>/<文件>`，Web 端 `/-/packages` 路径须登录，脚本一律走 API 路径。
 
