@@ -26,6 +26,33 @@ GitLab 的 issue 与 MR 各有独立的 iid 序列，`#42` 与 `!42` 不是同�
 - **列出待分诊的外部 MR**：`glab api "projects/cislunarspace%2Fe2m2e/merge_requests?state=opened&per_page=100"`，按作者与仓库成员关系人工过滤。
 - **评论 / 打标签 / 关闭**：`glab mr comment`、`glab mr update --label` / `--unlabel`、`glab mr close`。
 
+## MR 评审 bot 约定
+
+MR 由用户名为 `cislunarspace-bot` 的评审 bot 评审。它的结论是一条评论，第一行非空内容是 `## 结论`，标题行之后的第一行非空内容是摘要行，通过时写 `可以合并。`，阻塞时写 `改掉 N 条<分项>后可合并。`，分项按阻塞项与应改项分别计数，例如 `改掉 1 条阻塞、1 条应改后可合并。`，只有一类时写 `改掉 2 条阻塞后可合并。` 或 `改掉 1 条应改后可合并。`。逐条意见另按条目发出讨论，前缀为 `阻塞项`、`应改项` 或 `建议`。正确性、安全与契约类缺陷用 `阻塞项`，约定、缺测试与回归类用 `应改项`，两类都阻塞合并，`建议` 不阻塞。讨论内容不参与结论判定。bot 另外提交审批记录，审批状态从 MR 的审批接口读取。
+
+`merge-pr` 的 `scripts/mr-status.js` 与 `scripts/mr-wait.js` 用四个取值判定结论，缺任一项时状态脚本的 `bot_config_complete` 为 false，结论记为 null，由调用方读新增评论原文判断。
+
+| 参数 | 取值 |
+| --- | --- |
+| `--bot` | `cislunarspace-bot` |
+| `--conclusion-heading` | `## 结论` |
+| `--mergeable` | `可以合并` |
+| `--blocking` | `改掉` |
+
+匹配口径：
+
+- 标题行按整行相等比较。评论取第一行非空内容并去掉首尾空白，与给定的标题行相同才算结论，作者不是 bot 的评论不计，多条结论取最新一条。
+- 判定词只对摘要行做子串匹配，评论其余部分不参与。正文或逐条讨论里出现 `改掉` 或 `可以合并` 不改变结论。
+- 阻塞词先于可合并词判断。每条阻塞结论的摘要行都以 `改掉` 开头并含 `可以合并`，通过结论只写 `可以合并。`，顺序反过来会把阻塞判成可合并。
+
+## 合并约定
+
+MR 以 squash 方式合并，源分支的提交压成一条。项目设置是 merge commit 加按 MR 启用 squash，master 上的合并记录有两种形状。多数 MR 留下一条 `Merge branch '<源分支>' into 'master'` 合并提交，其下是一条 squash 提交。有的合并提交标题直接改写成本节约定的 squash 标题，其下是标题按缺省值生成的 squash 提交。核对历史时取标题带 conventional commits 前缀与关联 issue 编号的那条提交，它在多数 MR 上是 squash 提交，在改写过合并提交标题的 MR 上是合并提交。
+
+squash 提交标题用中文 conventional commits 的单行格式，形如 `docs(agents): 补评审 bot 约定与合并约定（#940）`，末尾用全角括号附关联 issue 编号，标题不使用破折号。标题之外写 body 时按 `CONTRIBUTING.md` 的正文写作约定。GitLab 缺省的 squash 提交信息取 MR 标题，MR 标题以 `[类型]` 意图标签开头，AI 提交时最前面还有 `[AI Generated]`，都不符合本节约定的标题格式。合并时要在 squash 提交信息里显式改写，不能沿用 MR 标题。
+
+`merge-pr` 依次从调用参数、本节、缺省值 `squash` 取合并方式。本节是没有调用参数时的仓库来源，改合并方式时同时改这里。
+
 ## 当技能说“发布到 issue tracker”时
 
 创建一个 GitLab issue。

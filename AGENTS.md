@@ -6,7 +6,7 @@
 
 工程技能在会话中读取 `docs/agents/` 下的仓库级配置；改动这些文件即改变技能行为，需同步本文件。配置本身用中文书写，遵循本文件的语言约定。
 
-- `docs/agents/issue-tracker.md`：issue 与任务要求的存放位置（自建 GitLab）、`glab` 操作约定、AI 贡献标记、MR 是否作为请求渠道、发布说明的起草要求（以调用方为受众，把 CHANGELOG 对应节提炼成稿，中英双语单正文，条目末尾附 issue 与 MR 编号，小标题取 `CONTRIBUTING.md` 的分类统一表，禁止自动生成 notes 直接交付），以及工作状态的 scoped labels 约定（`status::*` 与 `priority::*`）。由 `/code-review`、`/github-project`、`/merge-pr`、`/open-pr` 按路径读取，`/triage` 读取其中的渠道标记与标签约定。
+- `docs/agents/issue-tracker.md`：issue 与任务要求的存放位置（自建 GitLab）、`glab` 操作约定、AI 贡献标记、MR 是否作为请求渠道、MR 评审 bot 的结论判定约定（bot 用户名、结论标题行、判定词与匹配口径）、合并约定（squash 与 squash 提交标题）、发布说明的起草要求（以调用方为受众，把 CHANGELOG 对应节提炼成稿，中英双语单正文，条目末尾附 issue 与 MR 编号，小标题取 `CONTRIBUTING.md` 的分类统一表，禁止自动生成 notes 直接交付），以及工作状态的 scoped labels 约定（`status::*` 与 `priority::*`）。由 `/code-review`、`/github-project`、`/merge-pr`、`/open-pr` 按路径读取，`/triage` 读取其中的渠道标记与标签约定。
 - `docs/agents/triage-labels.md`：分类角色（`type/*` 轴）与五个分诊角色到本仓库标签字符串的映射，供分诊流程按角色取用；映射缺失时 `/triage` 会要求运行 `/setup-ouyangjiahong-skills`。
 - `docs/agents/domain.md`：探索代码库时如何读 `GLOSSARY.md` 与 `docs/adr/`、如何按术语表用词、如何标注 ADR 冲突。供探索代码库的技能使用；术语与决策落定时由 `/domain-modeling` 更新 `GLOSSARY.md` 与 ADR。
 - `docs/agents/multi-session-concurrency.md`：多会话并发约定。
@@ -122,7 +122,7 @@ make clean-tests
 - 注释、docstring、commit、Issue、MR 和 Agent brief 用中文，面向调用方的行为变化更新 `CHANGELOG.md`。ADR 是决策快照，后续变化追加修订或新开递增 ADR，不改写历史结论。
 - Issue/MR 正文、AI 生成的评论、commit body 与 CHANGELOG 条目按 `CONTRIBUTING.md` 的“正文写作约定”写：完整叙述回答固定问题集、平实句子、少特殊符号、细节不进折叠区。开单与 MR 模板已内联固定小标题，Issue 模板开头用 `/label` quick action 自动打 `type/*` 标签。
 - AI 标记的形式照仓库约定（issue/MR 标题 `[AI Generated][<类型>]` 前缀、评论末行 `> 本评论由 <Harness> 的 <模型> 完成。`，见 `docs/agents/issue-tracker.md`）。标记里的执行者身份按**当前**工作环境如实写（如 `omp agent 会话`），不照抄既有 issue / MR / 评论里他次的身份，也不编造工具名。
-- 仓库没有评审 bot，也没有自动审批规则。提交 MR 后等待 CI 通过并确认所有讨论已解决，再由维护者人工看 diff 与评论后合并。
+- 仓库有评审 bot `cislunarspace-bot`。MR 提交后它会评审，按条目给出阻塞项、应改项与建议，给出一条结论评论，并提交审批记录。CI 通过、结论为可以合并且所有讨论已解决后，由维护者复核 diff 与评论并合并，合并方式按 `docs/agents/issue-tracker.md` 的合并约定取 squash。
 - 文档（README、NOTICE、CHANGELOG、GLOSSARY、ADR、`docs/` 与 `.out-of-scope/` 下所有页面，以及代码内中文注释与 docstring）不得使用直角引号「」『』（U+300C/U+300D/U+300E/U+300F），引用词语统一用弯引号“”（U+201C/U+201D），嵌套用弯单引号‘’（U+2018/U+2019），同一文件内保持一致；引号只在确为引用时使用，能直接叙述的就不要加引号；代码示例、行内代码与英文原文引述里的 ASCII 引号属代码语法或原样引述，保持不动。机器门禁为 `scripts/check_doc_quotes.py`，随 `make check` 运行。
 
 ## Important Files
