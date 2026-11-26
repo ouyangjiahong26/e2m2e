@@ -7,7 +7,7 @@ import erfa
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.coordinate.gmat_itrf import GmatItrfReduction
+from e2m2e.algorithm.coordinate.gmat_itrf import J2000_JD, J2000_MJD, GmatItrfReduction
 from e2m2e.algorithm.coordinate.gmat_time import TimeSystemConverter
 from e2m2e.algorithm.coordinate.iau_2006 import nutation_angles
 from e2m2e.algorithm.coordinate.standard_axes import (
@@ -242,8 +242,10 @@ class TestITRFApproxAxes:
         """旋转矩阵由岁差矩阵右乘绕 z 轴的恒星时角合成。
 
         左乘 ``IAU2000EqAxes`` 岁差矩阵的转置消去岁差后，残余是绕 z 轴的纯旋转，转角
-        是 GMST82 公式加黄经章动在赤道上的投影 ``dpsi cos eps0``。转角与 GMST82 公式
-        之差与模块自己的章动角逐位一致，恒星时角里丢掉这一项时用例失败。
+        是以 TDB 日数代入的 GMST82 多项式加黄经章动在赤道上的投影 ``dpsi cos eps0``。
+        转角与同口径多项式之差与模块自己的章动角逐位一致，恒星时角里丢掉这一项时用例
+        失败。本用例不核对以 UT1 日为自变量的已发表 GMST82 公式，两者的差由
+        ``test_rotation_angle_takes_tdb_days`` 核对。
         """
         et = itrf_spice.utc_to_et("2024-01-01T00:00:00")
 
@@ -268,6 +270,41 @@ class TestITRFApproxAxes:
         wrapped = (angle - expected + np.pi) % (2.0 * np.pi) - np.pi
         dpsi, _deps, eps0 = nutation_angles(centuries)
         assert wrapped == pytest.approx(dpsi * np.cos(eps0), abs=1e-12)
+
+    @pytest.mark.parametrize("utc_epoch", ["2000-01-01T12:00:00", "2017-01-01T12:00:00"])
+    def test_rotation_angle_takes_tdb_days(self, itrf_spice, utc_epoch):
+        """自转角按 TDB 日数代入多项式，与 UT1 口径的差等于时间差折算的转角。
+
+        ``erfa.gmst82`` 是已发表公式的独立实现。删去黄经章动投影后，实现角与代 UT1 日
+        的公式之差，应等于同一公式代 TDB 日与代 UT1 日之差，也等于 360.98564736629 度
+        每天乘 TDB 与 UT1 的时间差。实测 2000-01-01 为 0.2667 度，2017-01-01 为 0.2866
+        度，即 ``ITRFApproxAxes`` 文档记录的约 0.29 度。实现改取 UT1 日时本用例失败，
+        类文档与 ADR 0003 的修订小节须随之改写。
+        """
+        et = itrf_spice.utc_to_et(utc_epoch)
+        converter = TimeSystemConverter(TaiUtcTable.from_file(gmat_fixture_path("tai-utc.dat")))
+        eop = EopFile.from_file(gmat_fixture_path("eopc04_08.62-now.trimmed"))
+        reduction = GmatItrfReduction(converter, eop, ErfaXysProvider(), eop_extrapolation="raise")
+        sample = reduction.eop_sample_for_et(et)
+        ut1_jd = converter.et_to_utc_mjd(et) + sample.ut1_utc / SECONDS_PER_DAY + 2400000.5
+        ut1_days = ut1_jd - J2000_JD
+        tdb_days = converter.et_to_tdb_mjd(et) - J2000_MJD
+
+        rotation = ITRFApproxAxes().rotation_matrix(et)
+        residual = IAU2000EqAxes().rotation_matrix(et).T @ rotation
+        angle = np.arctan2(residual[1, 0], residual[0, 0])
+        centuries = et / (DAYS_PER_JULIAN_CENTURY * SECONDS_PER_DAY)
+        dpsi, _deps, eps0 = nutation_angles(centuries)
+        gmst = angle - dpsi * np.cos(eps0)
+
+        measured = np.angle(np.exp(1j * (gmst - erfa.gmst82(J2000_JD, ut1_days))))
+        expected = np.angle(
+            np.exp(1j * (erfa.gmst82(J2000_JD, tdb_days) - erfa.gmst82(J2000_JD, ut1_days)))
+        )
+        assert measured == pytest.approx(expected, abs=1e-8)
+        assert measured == pytest.approx(
+            np.deg2rad(360.98564736629 * (tdb_days - ut1_days)), abs=1e-8
+        )
 
 
 class TestICRFITRFIntegrationWithSpice:
