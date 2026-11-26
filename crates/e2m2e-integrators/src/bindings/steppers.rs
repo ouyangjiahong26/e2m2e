@@ -293,8 +293,9 @@ pub fn cowell_step(
 /// - `t_span`: `(t_start, t_end)` 积分区间
 /// - `y0`: 初始状态向量
 /// - `t_eval`: 输出时间点数组
-/// - `rtol`: 相对容差
-/// - `atol`: 绝对容差
+/// - `rtol`: 相对容差，与 `atol` 一起进入每步误差判据
+/// - `atol`: 绝对容差，与 `rtol` 一起进入每步误差判据：主解与嵌入解之差除以
+///   `atol + rtol * max(|y|, |y_new|)` 后取均方根，不超过 1 时接受该步
 /// - `f`: Python callable `f(t, y) -> dy/dt`
 /// - `max_step`: 最大步长（默认 `f64::INFINITY` ）
 /// - `max_steps`: 最大步数（默认 `MAX_ADAPTIVE_STEPS` ）
@@ -380,7 +381,9 @@ pub fn solve_ivp_py(
 ///   ``g(t, y) -> float`` ；``terminal=True`` 触发即停；``direction`` > 0 只记
 ///   上行穿越、< 0 只记下行、0 双向（scipy ``solve_ivp`` 语义）
 /// - ``method``: RK 方法（默认 ``Pd78`` ，即 DOP853）
-/// - 其余参数同 ``solve_ivp_py``
+/// - 其余参数同 ``solve_ivp_py``。每步误差判据按 ``rtol`` 与 ``atol`` 归一化：
+///   主解与嵌入解之差除以 ``atol + rtol * max(|y|, |y_new|)`` 后取均方根，
+///   不超过 1 时接受该步
 ///
 /// **返回**
 ///
@@ -593,7 +596,9 @@ pub(crate) fn build_event_kernel_rhs(
 ///   `"bcr4bp"` / `"bcr4bp-with-stm"`（with-stm 变体要求 42 维增广初值）
 /// - `params`: 该动力学的无量纲参数表；`cr3bp` 需 `mu`，`bcr4bp` 另需
 ///   `mu_sun` / `sun_distance` / `sun_angular_rate` / `sun_phase0`
-/// - 其余参数同 [`solve_ivp_events_py`]
+/// - 其余参数同 [`solve_ivp_events_py`]。每步误差判据按 `rtol` 与 `atol`
+///   归一化：主解与嵌入解之差除以 `atol + rtol * max(|y|, |y_new|)` 后取
+///   均方根，不超过 1 时接受该步
 #[pyfunction]
 #[pyo3(signature = (t_span, y0, t_eval, rtol, atol, kernel, params, events, method=None, max_step=None, max_steps=None, state_error_dim=None))]
 #[allow(clippy::too_many_arguments)]

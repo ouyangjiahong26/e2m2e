@@ -9,9 +9,12 @@ EOM 内核标识（``cr3bp`` / ``cr3bp-with-stm`` / ``bcr4bp`` / ``bcr4bp-with-s
 ``tests/algorithm/dynamics/test_rust_events_kernel.py``。
 """
 
+import functools
+
 import numpy as np
 import numpy.typing as npt
 import pytest
+from scipy.integrate import solve_ivp
 
 from e2m2e.data.constants import Datum
 from e2m2e.integrators import RkMethod, RustEomKernel, solve_ivp_events
@@ -32,6 +35,12 @@ T_EVAL = np.linspace(0.0, 3.0, 31)
 RTOL = 1e-12
 ATOL = 1e-12
 MAX_STEP = 0.05
+
+#: 事件时刻与独立参照的容差。事件时刻在接受步内按线性插值二分求精，误差是
+#: 步长平方的量级。rtol 取 1e-12 时步长划分对舍入噪声敏感，初值 1e-15 的相对
+#: 扰动就能改变它，两条路线的事件时刻因此只在上述误差量级上可重复，各自对照
+#: 参照比较，不比较彼此之差。
+EVENT_TIME_ATOL = 1e-4
 
 
 def _cr3bp_parts(t, y):
@@ -118,15 +127,49 @@ def _run(f, events, y0, state_error_dim=None):
     )
 
 
+@functools.cache
+def _reference_event_time(model):
+    """用 SciPy 的稠密输出定位 y = 0 的首个下行穿越，作为事件时刻的独立参照。
+
+    ``model`` 取 ``"cr3bp"`` 或 ``"bcr4bp"``，同一模型的参照在本文件内只算一次。
+    """
+    f = {"cr3bp": _cr3bp_ref, "bcr4bp": _bcr4bp_ref}[model](False)
+
+    def crossing(t, y):
+        return y[1]
+
+    crossing.terminal = False
+    crossing.direction = -1
+    sol = solve_ivp(
+        f,
+        T_SPAN,
+        np.asarray(Y0_6D, dtype=float),
+        method="DOP853",
+        rtol=1e-13,
+        atol=1e-14,
+        events=[crossing],
+    )
+    return sol.t_events[0][0]
+
+
+def _assert_event_time_matches_reference(t_events, model):
+    """事件恰好一次，事件时刻落在独立参照的 EVENT_TIME_ATOL 内。"""
+    assert len(t_events) == 1
+    t_reference = _reference_event_time(model)
+    assert abs(t_events[0] - t_reference) < EVENT_TIME_ATOL, (
+        f"t_event={t_events[0]!r}，参照 {t_reference!r}"
+    )
+
+
 def test_cr3bp_kernel_matches_python_callback_route():
-    """cr3bp 内核与 Python 回调参照：states 与事件时刻在容差内一致。"""
+    """cr3bp 内核与 Python 回调参照：states 一致，两条路线的事件时刻各自与独立参照一致。"""
     kernel = RustEomKernel("cr3bp", {"mu": MU})
     ref = _run(_cr3bp_ref(False), [(_crossing_y, False, -1.0)], Y0_6D)
     got = _run(kernel, [(_crossing_y, False, -1.0)], Y0_6D)
 
     np.testing.assert_allclose(got["states"], ref["states"], rtol=1e-9, atol=1e-12)
-    np.testing.assert_allclose(got["t_events"][0], ref["t_events"][0], rtol=0, atol=1e-8)
-    assert len(got["t_events"][0]) > 0
+    _assert_event_time_matches_reference(ref["t_events"][0], "cr3bp")
+    _assert_event_time_matches_reference(got["t_events"][0], "cr3bp")
 
 
 def test_cr3bp_with_stm_kernel_matches_python_callback_route():
@@ -142,7 +185,8 @@ def test_cr3bp_with_stm_kernel_matches_python_callback_route():
     ref_stm = ref_states[:, 6:].reshape(-1, 6, 6)
     np.testing.assert_allclose(got_states[:, :6], ref_states[:, :6], rtol=1e-9, atol=1e-12)
     np.testing.assert_allclose(got_stm, ref_stm, rtol=1e-8, atol=1e-12)
-    np.testing.assert_allclose(got["t_events"][0], ref["t_events"][0], rtol=0, atol=1e-8)
+    _assert_event_time_matches_reference(ref["t_events"][0], "cr3bp")
+    _assert_event_time_matches_reference(got["t_events"][0], "cr3bp")
 
 
 def test_bcr4bp_kernel_matches_python_callback_route():
@@ -161,7 +205,8 @@ def test_bcr4bp_kernel_matches_python_callback_route():
     got = _run(kernel, [(_crossing_y, False, -1.0)], Y0_6D)
 
     np.testing.assert_allclose(got["states"], ref["states"], rtol=1e-9, atol=1e-12)
-    np.testing.assert_allclose(got["t_events"][0], ref["t_events"][0], rtol=0, atol=1e-8)
+    _assert_event_time_matches_reference(ref["t_events"][0], "bcr4bp")
+    _assert_event_time_matches_reference(got["t_events"][0], "bcr4bp")
     assert len(got["t_events"][0]) > 0
 
 
@@ -187,7 +232,8 @@ def test_bcr4bp_with_stm_kernel_matches_python_callback_route():
     ref_stm = ref_states[:, 6:].reshape(-1, 6, 6)
     np.testing.assert_allclose(got_states[:, :6], ref_states[:, :6], rtol=1e-9, atol=1e-12)
     np.testing.assert_allclose(got_stm, ref_stm, rtol=1e-8, atol=1e-12)
-    np.testing.assert_allclose(got["t_events"][0], ref["t_events"][0], rtol=0, atol=1e-8)
+    _assert_event_time_matches_reference(ref["t_events"][0], "bcr4bp")
+    _assert_event_time_matches_reference(got["t_events"][0], "bcr4bp")
 
 
 def test_kernel_terminal_event_contract():

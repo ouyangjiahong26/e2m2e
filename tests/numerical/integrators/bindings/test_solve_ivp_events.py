@@ -134,3 +134,70 @@ def test_no_events_behaves_like_plain_integration():
     assert len(result["t_events"]) == 0
     assert len(result["y_events"]) == 0
     assert result["time"][-1] == pytest.approx(5.0)
+
+
+def _oscillator(t, state):  # noqa: ARG001
+    """y'' = -y：y(t) = A cos t，v(t) = -A sin t。"""
+    return np.array([state[1], -state[0]])
+
+
+def _oscillator_step_count_and_error(amplitude, rtol, atol, method, max_step=10.0):
+    """积分区间 0 到 10 的谐振子，返回 ``(步数, 末态误差的 L2 范数)``。"""
+    t_end = 10.0
+    result = solve_ivp_events(
+        (0.0, t_end),
+        [amplitude, 0.0],
+        [0.0, t_end],
+        rtol,
+        atol,
+        _oscillator,
+        [],
+        method=method,
+        max_step=max_step,
+    )
+    exact = amplitude * np.array([np.cos(t_end), -np.sin(t_end)])
+    error = np.linalg.norm(np.asarray(result["states"][-1]) - exact)
+    return result["n_steps"], error
+
+
+@pytest.mark.parametrize("method", [RkMethod.RK89, RkMethod.PD78])
+def test_step_count_grows_as_rtol_tightens(method):
+    """每步误差判据含 rtol：rtol 收紧时步数逐档增加。"""
+    steps = [
+        _oscillator_step_count_and_error(1.0, rtol, 1e-14, method)[0]
+        for rtol in (1e-2, 1e-6, 1e-10)
+    ]
+
+    assert steps[0] < steps[1] < steps[2], f"步数未随 rtol 收紧而增加：{steps}"
+
+
+@pytest.mark.parametrize("method", [RkMethod.RK89, RkMethod.PD78])
+def test_tighter_rtol_lowers_end_state_error(method):
+    """rtol 取 1e-10 的末态误差比取 1e-2 时至少小两个数量级。"""
+    _, loose = _oscillator_step_count_and_error(1.0, 1e-2, 1e-14, method)
+    _, tight = _oscillator_step_count_and_error(1.0, 1e-10, 1e-14, method)
+
+    assert tight < loose / 100.0, f"末态误差未随 rtol 收紧而下降：{loose=:.3e} {tight=:.3e}"
+
+
+def test_step_count_grows_as_atol_tightens_when_atol_governs():
+    """每步误差判据含 atol：atol 支配判据时步数随 atol 收紧而增加。
+
+    振幅 1e-6 下 rtol * |y| 约为 1e-16，远小于两个 atol 取值，判据由 atol 决定。
+    """
+    steps = [
+        _oscillator_step_count_and_error(1e-6, 1e-10, atol, RkMethod.RK89)[0]
+        for atol in (1e-12, 1e-14)
+    ]
+
+    assert steps[0] < steps[1], f"步数未随 atol 收紧而增加：{steps}"
+
+
+def test_small_amplitude_error_does_not_depend_on_max_step():
+    """小量级解的精度由容差控制而不依赖 max_step：相对末态误差不超过 1e-8。"""
+    amplitude = 1e-6
+    _, error = _oscillator_step_count_and_error(
+        amplitude, 1e-10, 1e-18, RkMethod.RK89, max_step=None
+    )
+
+    assert error / amplitude < 1e-8, f"相对末态误差 {error / amplitude:.3e}"
