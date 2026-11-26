@@ -221,9 +221,9 @@ def _jd_from_utc_fields(y: int, mo: int, d: int, h: int, mi: int, s: float) -> f
 def load_base_kernels(manager: SPICEManager, kernel_dir: str) -> list[str]:
     """按 ``_BODY_FIXED_KERNELS`` 顺序加载帧内核,并以 naif0012.tls 收尾。
 
-    naif0011.tls 与 naif0012.tls 常同处 kernels/;``_ensure_leapseconds`` 取
-    先找到者,而 CSPICE 内核池后 furnsh 的 LSK 生效。必须让 naif0012 最后加载,
-    否则 2022+ 回归点相对 naif0011 会差 1 s(2017 闰秒)——正是回归点要守的行为。
+    naif0011.tls 与 naif0012.tls 常同处 kernels/，``_ensure_leapseconds`` 现在
+    按 DELTET/DELTA_AT 选覆盖最新的一份(即 naif0012),这里仍显式再加载一次,
+    把回归点的闰秒口径钉死在 2017 闰秒,不随搜索路径内容变化。
     """
     loaded: list[str] = []
     for name in _BODY_FIXED_KERNELS:
