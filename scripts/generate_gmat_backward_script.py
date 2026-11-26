@@ -8,9 +8,9 @@
 模型类别；Mission Sequence 用 GMAT backward induction 语法，自 epoch
 反向积分 1 天。
 
-残差源：GMAT 与 e2m2e 的 GM 与行星/月球星历口径不同（GMAT 默认 DE405
-vs e2m2e DE440），1 天 LEO 位置残差约 10–100 m 量级属正常。本脚本不在
-脚本里覆盖 GM 以强行对齐。
+残差源：GMAT 与 e2m2e 的 GM 与行星、月球星历口径不同（GMAT 默认 DE405，
+e2m2e DE440）。两侧不是同一星历口径，残差只作诊断，没有正常量级。本脚本
+不在脚本里覆盖 GM 以强行对齐。
 """
 
 from __future__ import annotations

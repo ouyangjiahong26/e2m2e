@@ -62,7 +62,7 @@ DE421 GM 仍只写在 `constants.toml`：`[datum.DE421]` 是聚合视图，`[bod
 - 加载 `de421.bsp` 后，第三体位置与 GM 同时为 DE421 口径，无需调用方手工配对。`Datum.DE421`（CR3BP/族生成默认）与星历动力学的口径自此可对齐。
 - **行为变化**：`kernels/` 里存在 de421 且显式加载时，同一套代码的 GM 会从 DE440 切到 DE421（例：月球 GM 从 4902.800118 变为 4902.8005821478，相对差 9.5e-8）。未加载 de421 的环境行为逐位不变。
 - GM 现在依赖运行环境里存在哪个内核。这是自动配对的固有代价，用“缺省不降级、未收录内核告警、测试守卫缺省路径”三重约束把意外面收窄。
-- 口径差异可量化并固化在测试中（`tests/algorithm/design/test_de421_datum.py`）：2020–2026 弧段上 de421 与 de440s 的月球位置差米级（实测均值 3 m / 最大 4 m）、太阳百米级（均值 150 m / 最大 220 m），与两代星历的精度声明相符。
+- 口径差异可量化并固化在测试中（`tests/algorithm/design/test_de421_datum.py`）：2020–2026 弧段上 de421 与 de440s 的月球位置差米级（实测均值 3 m / 最大 4 m）、太阳百米级（均值 150 m / 最大 220 m），与两代星历的精度声明相符。（2026-11-26 修订：位置差量级守卫不再作验收，见文末 #932 修订。）
 - 外行星在 DE421 口径下仍回退 DE440（有告警）。凡要用于论文口径复算的外行星项，必须先把权威 GM 补进 `constants.toml`（#670）。
 
 ## 被否方案
@@ -74,7 +74,7 @@ DE421 GM 仍只写在 `constants.toml`：`[datum.DE421]` 是聚合视图，`[bod
 
 ## 验证
 
-- `tests/algorithm/design/test_de421_datum.py`：口径选择契约（显式加载、缺失报错、未知基准报错、缺省顺序不变）、GM 一致性（DE421 已发布值）、body 与 datum 表同值、`ThirdBodyGravity.to_rust_spec` 真的携带 DE421 GM、位置差量级守卫。
+- `tests/algorithm/design/test_de421_datum.py`：口径选择契约（显式加载、缺失报错、未知基准报错、缺省顺序不变）、GM 一致性（DE421 已发布值）、body 与 datum 表同值、`ThirdBodyGravity.to_rust_spec` 真的携带 DE421 GM、位置差量级守卫（2026-11-26 撤回，见文末 #932 修订）。
 - `tests/data/kernels/test_spice_manager.py`：GM 默认口径、显式覆盖、缺失回退告警一次、加载与卸载切换口径、多内核“后加载者胜”。
 - `tests/data/constants/test_constants.py`：body 表与 datum 表 DE421 GM 同值，外行星有意无 DE421 行（把“留空”钉成决定而非疏忽）。
 - `tests/algorithm/design/test_kernel_future_coverage.py`：`kernels/` 存在 de421 时缺省口径仍为 de440s。
@@ -163,3 +163,19 @@ PR #683 评审发现三处与本 ADR 自身声明不符的缺口。一是 datum 
 ## 修订（2026-11-15，ADR 0076）
 
 上文 2026-09-26（c）修订第 4 条把 `spice_furnsh`/`spice_unload` 为 `None` 的情形括注为“扩展未含 spice feature”。ADR 0076 之后两个 Rust crate 不再有 spice feature，该情形只来自扩展缺失或符号缺失。第 4 条以符号是否为 `None` 为条件的接缝不变。
+
+## 修订（2026-11-26，#932）：撤回位置差量级守卫，位置改按同一内核核对
+
+### 背景
+
+后果一节与验证一节把 de421 与 de440s 的位置差写成量级守卫并固化在测试里，月球差小于 1 km，太阳差小于 5 km，上界用来抓住内核没有真正切换或换成了别的基准。两个星历基准是两份不同的星历产品，它们的差是两种口径之差，不是任何一侧实现的误差。拿它设上界，通过只说明差异没有超出两代星历之间的距离，既不能说明加载的就是请求的那一份内核，也不能说明位置查询正确。#932 确认了这一点，维护者决定撤回。
+
+### 决策
+
+1. `TestDe421PositionDifference` 改为 `TestDe421PositionSource`。位置是否来自已加载的内核，由 `SPICEManager.get_body_position` 与 Rust 侧纯 Rust SPK 后端直接查询同一内核的结果一致来判定，两侧是同一份内核数据经 spiceypy 与纯 Rust 后端两条独立实现读出。内核切换是否生效只判别 de421 与 de440s 的位置差大于 0，不设上界，也不把差值当作精度。
+2. 后果一节记录的位置差数值是历史记录，原文保留并加了修订标记，不再作为验收口径。两代星历相差多少属于两份星历产品之间的差异，需要时由脚本量取。
+
+### 后果
+
+- 决策 1 到 6 不变，GM 跟随已加载内核的规则不变。
+- 两个星历基准之间的差此后不作任何验收。

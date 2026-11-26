@@ -185,8 +185,9 @@ class TestParameterValidation:
 class TestEphemerisPlanar:
     """ephemeris_planar 动力学（平面全星历）。
 
-    参数校验与入口契约不依赖内核；求解正确性（粗细模型回归、缓存取数）
-    需要 SPICE 内核与星历缓存，标 ``spice`` 在内核缺失时跳过。
+    参数校验与入口契约不依赖内核；缓存取数需要 SPICE 内核与星历缓存，标
+    ``spice`` 在内核缺失时跳过。求解正确性由 Rust 侧的退化对拍与逐点力一致性
+    验证，见 ADR 0034 决策 6(a) 与 6(b)。
     """
 
     MU_EARTH = 398600.435436
@@ -271,14 +272,14 @@ class TestEphemerisPlanar:
 
 @pytest.mark.spice
 class TestEphemerisPlanarSolve:
-    """ephemeris_planar 求解：缓存取数与粗细模型回归对照。"""
+    """ephemeris_planar 求解：缓存取数。"""
 
     MU_EARTH = 398600.435436
     MU_MOON = 4902.800066
     MU_SUN = 1.32712440018e11
 
     def _moon_scale(self, spice):
-        """et0 处月地距 L 与会合角速度 omega，用于与 CR3BP 无量纲对齐。"""
+        """et0 处的月地距与会合角速度，用来定网格速度轴的范围与求解窗长。"""
         et0 = spice.utc_to_et("2025-06-21T11:00:06")
         state, _ = integrators.spice_spkezr("MOON", et0, "J2000", "NONE", "EARTH")
         r = np.asarray(state[:3])
@@ -290,7 +291,7 @@ class TestEphemerisPlanarSolve:
     def _solve_ephemeris(self, spice, tf_nondim=0.5, n=6, scale=None):
         et0, length, omega = scale if scale is not None else self._moon_scale(spice)
         tf_s = tf_nondim / omega
-        # 与 CR3BP 基准同物理量级：a_nd = T/(1000·m0)（km/s^2）↔ 无量纲 0.5。
+        # 推力量级：a_nd = T/(1000·m0) 取无量纲 0.5。
         thrust = 0.5 * omega**2 * 1000.0 * 1000.0
         params = {
             "mu_earth": self.MU_EARTH,
@@ -307,7 +308,7 @@ class TestEphemerisPlanarSolve:
         minimum = [0.5, -0.5, -omega, -omega]
         maximum = [1.5, 0.5, omega, omega]
         shape, axes = _grid(minimum, maximum, n)
-        # 终端代价与 CR3BP 基准同一物理函数：速度维 u/omega 换算回无量纲
+        # 终端代价取到小球面的距离，速度维 u/omega 换算回无量纲
         # （球在混合量纲坐标下不自洽，半径 0.2 会吞掉整条速度轴）。
         axes_nondim = [a / s for a, s in zip(axes, [1.0, 1.0, omega, omega], strict=True)]
         terminal = _terminal_ball(axes_nondim, np.array([1.0, 0.0, 0.0, 0.0]), 0.2)
@@ -325,25 +326,7 @@ class TestEphemerisPlanarSolve:
         )
         return raw, shape, axes, omega
 
-    def _solve_cr3bp_baseline(self, tf_nondim=0.5, n=6):
-        minimum = [0.5, -0.5, -1.0, -1.0]
-        maximum = [1.5, 0.5, 1.0, 1.0]
-        shape, axes = _grid(minimum, maximum, n)
-        terminal = _terminal_ball(axes, np.array([1.0, 0.0, 0.0, 0.0]), 0.2)
-        return integrators.solve_hjb_py(
-            terminal,
-            minimum,
-            maximum,
-            shape,
-            0.0,
-            tf_nondim,
-            "cr3bp_synodic",
-            {"mu": MU_EARTH_MOON, "max_accel": 0.5, "fuel_weight": 0.1},
-            0.5,
-            tf_nondim / 100,
-        ), shape
-
-    def test_cache_backed_ephemeris_and_cr3bp_regression(self, spice_kernel_path):
+    def test_solve_reads_ephemeris_from_cache(self, spice_kernel_path):
         from e2m2e.data.kernels.manager import SPICEManager
         from e2m2e.integrators import (
             disable_ephem_cache,
@@ -383,24 +366,6 @@ class TestEphemerisPlanarSolve:
         assert times[0] == pytest.approx(0.0, abs=1e-6 * tf_s)
         assert times[-1] == pytest.approx(tf_s)
 
-        # 粗细模型回归：星历版与 CR3BP 版值函数量级与等值面
-        # 结构一致。剩余差异是物理性的（真实月距 370000 km vs 标称
-        # 384400 km、瞬时 omega vs 标称 omega、太阳第三体），随窗长增长；实现
-        # 错误由退化对拍（Rust）与力一致性（逐点）锤死，不靠此断言。
-        raw_c, shape_c = self._solve_cr3bp_baseline()
-        v_e = values[0].ravel()
-        v_c = np.asarray(raw_c["values"]).reshape((-1, *shape_c))[0].ravel()
-        # 剔除月球邻域节点：会合系把月球钉在 (1, 0)（奇数网格的单元中心
-        # 恰命中钉住点，此处防护任何网格）；两模型在天体中心邻域均无物理
-        # 意义（CR3BP 截断垃圾 / 星历版取物理极限）。
-        x_ax, y_ax = np.meshgrid(raw["axes"][0], raw["axes"][1], indexing="ij")
-        dist = np.broadcast_to(np.hypot(x_ax - 1.0, y_ax)[..., None, None], tuple(shape)).ravel()
-        keep = dist > 0.1
-        diff = np.abs(v_e[keep] - v_c[keep])
-        scale = np.abs(v_c[keep]).max()
-        assert diff.max() < 0.6 * scale, f"值函数最大偏差 {diff.max():.4f} 超过 0.6×{scale:.4f}"
-        # 量级：正负端点相对差在 15% 内（真实星历与标称参数的物理差异水平）。
-        assert v_e[keep].max() == pytest.approx(v_c[keep].max(), rel=0.15)
-        assert v_e[keep].min() == pytest.approx(v_c[keep].min(), abs=0.1)
-        corr = np.corrcoef(v_e[keep], v_c[keep])[0, 1]
-        assert corr > 0.96, f"等值面结构相关性 {corr:.5f} 过低"
+        # 值函数随时间演化：步数非零，首个快照不等于终端快照，否则求解没有推进。
+        assert raw["steps"] > 0
+        assert not np.array_equal(values[0], values[-1])

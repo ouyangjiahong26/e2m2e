@@ -3,11 +3,16 @@
 覆盖 ITRF93/GMAT 近似/ICRF 集成与标准预设工厂。
 """
 
+import erfa
 import numpy as np
 import pytest
 
+from e2m2e.algorithm.coordinate.gmat_itrf import GmatItrfReduction
+from e2m2e.algorithm.coordinate.gmat_time import TimeSystemConverter
+from e2m2e.algorithm.coordinate.iau_2006 import nutation_angles
 from e2m2e.algorithm.coordinate.standard_axes import (
     GMATITRFAxes,
+    IAU2000EqAxes,
     ICRSAxes,
     ITRFApproxAxes,
     ITRFAxes,
@@ -16,8 +21,11 @@ from e2m2e.algorithm.coordinate.standard_axes import (
     standard_itrf,
 )
 from e2m2e.algorithm.coordinate.standard_origins import CelestialBodyOrigin, InertialOrigin
-from e2m2e.data.constants import EARTH
-from e2m2e.data.frames.gmat_fixture import CoordinateDataError
+from e2m2e.algorithm.coordinate.xys import ErfaXysProvider
+from e2m2e.data.constants import DAYS_PER_JULIAN_CENTURY, EARTH, SECONDS_PER_DAY
+from e2m2e.data.frames.eop import EopFile
+from e2m2e.data.frames.gmat_fixture import CoordinateDataError, gmat_fixture_path
+from e2m2e.data.frames.leap_seconds import TaiUtcTable
 
 pytestmark = pytest.mark.data
 
@@ -158,6 +166,14 @@ class TestITRFSpiceAxes:
 
 
 class TestGMATITRFAxes:
+    @pytest.fixture
+    def gmat_reduction(self):
+        """由公开工厂组装的 GMAT 原生 ITRF 约化与它的时间换算器。"""
+        converter = TimeSystemConverter(TaiUtcTable.from_file(gmat_fixture_path("tai-utc.dat")))
+        eop = EopFile.from_file(gmat_fixture_path("eopc04_08.62-now.trimmed"))
+        reduction = GmatItrfReduction(converter, eop, ErfaXysProvider(), eop_extrapolation="clamp")
+        return converter, reduction
+
     def test_explicit_gmat_itrf_runs_with_committed_fixtures(self):
         axes = GMATITRFAxes(eop_extrapolation="clamp")
 
@@ -166,17 +182,37 @@ class TestGMATITRFAxes:
         np.testing.assert_allclose(rotation @ rotation.T, np.eye(3), atol=1e-14)
         assert rate.shape == (3, 3)
 
-    def test_explicit_gmat_itrf_can_be_sanity_checked_against_itrf93(
-        self, itrf_spice, requires_itrf93
+    @pytest.mark.parametrize(
+        "utc_epoch",
+        ["2000-01-01T00:00:00", "2017-01-01T00:00:00", "2026-06-12T00:00:00"],
+    )
+    def test_rotation_matches_the_cio_reduction_of_its_inputs(
+        self, spice_manager, gmat_reduction, utc_epoch
     ):
-        axes = GMATITRFAxes(eop_extrapolation="clamp")
-        et = itrf_spice.utc_to_et("2000-01-01T00:00:00")
+        """旋转矩阵等于约化各阶段的同一组输入经 ERFA ``c2t06a`` 组出的矩阵的转置。
 
-        rotation = axes.rotation_matrix(et)
-        import spiceypy
+        约化由时间换算给出的 TT 与 UT1、EOP 给出的极移、IAU 2006/2000A 的 ``X,Y,s``
+        与地球自转角组成。``c2t06a`` 用同一组 TT、UT1 与极移按同一模型组出天球到
+        地球的矩阵，是这条链路的定义性参照。两侧是同一模型，比较只看合成是否正确
+        （#932）。
+        """
+        converter, reduction = gmat_reduction
+        et = spice_manager.utc_to_et(utc_epoch)
+        sample = reduction.eop_sample_for_et(et)
+        tt_jd = converter.et_to_tt_mjd(et) + 2400000.5
+        ut1_jd = converter.et_to_utc_mjd(et) + sample.ut1_utc / SECONDS_PER_DAY + 2400000.5
+        tt1, tt2 = float(np.floor(tt_jd)), tt_jd - float(np.floor(tt_jd))
+        ut11, ut12 = float(np.floor(ut1_jd)), ut1_jd - float(np.floor(ut1_jd))
+        expected = np.asarray(erfa.c2t06a(tt1, tt2, ut11, ut12, sample.x_rad, sample.y_rad)).T
 
-        expected = spiceypy.pxform("ITRF93", "J2000", et)
-        assert np.max(np.abs(rotation - expected)) < 1e-7
+        rotation, _rate = reduction.rotation_and_rate(et)
+        np.testing.assert_allclose(rotation, expected, rtol=0.0, atol=1e-10)
+        np.testing.assert_allclose(
+            GMATITRFAxes(eop_extrapolation="clamp").rotation_matrix(et),
+            expected,
+            rtol=0.0,
+            atol=1e-10,
+        )
 
 
 class TestITRFApproxAxes:
@@ -187,14 +223,7 @@ class TestITRFApproxAxes:
         rotation = axes.rotation_matrix(et)
 
         np.testing.assert_allclose(rotation @ rotation.T, np.eye(3), atol=1e-12)
-
-    def test_approx_is_low_fidelity_and_not_precise_itrf(self, itrf_spice):
-        approx = ITRFApproxAxes()
-        et = itrf_spice.utc_to_et("2024-01-01T00:00:00")
-
-        rotation = approx.rotation_matrix(et)
-
-        np.testing.assert_allclose(rotation @ rotation.T, np.eye(3), atol=1e-12)
+        np.testing.assert_allclose(np.linalg.det(rotation), 1.0, atol=1e-12)
 
     def test_angular_velocity_z_is_positive_earth_rotation(self, itrf_spice):
         """角速度 z 分量应为正（地球东向自转，omega_z approx +7.292e-5 rad/s）。
@@ -208,6 +237,37 @@ class TestITRFApproxAxes:
 
         assert omega[2] > 0.0, f"地球东向自转要求 omega_z > 0，实际 {omega[2]:.4e}"
         np.testing.assert_allclose(omega[2], 7.2921150e-5, rtol=1e-3)
+
+    def test_rotation_applies_gmst_after_precession(self, itrf_spice):
+        """旋转矩阵由岁差矩阵右乘绕 z 轴的恒星时角合成。
+
+        左乘 ``IAU2000EqAxes`` 岁差矩阵的转置消去岁差后，残余是绕 z 轴的纯旋转，转角
+        是 GMST82 公式加黄经章动在赤道上的投影 ``dpsi cos eps0``。转角与 GMST82 公式
+        之差与模块自己的章动角逐位一致，恒星时角里丢掉这一项时用例失败。
+        """
+        et = itrf_spice.utc_to_et("2024-01-01T00:00:00")
+
+        rotation = ITRFApproxAxes().rotation_matrix(et)
+        residual = IAU2000EqAxes().rotation_matrix(et).T @ rotation
+        angle = np.arctan2(residual[1, 0], residual[0, 0])
+        cos_angle, sin_angle = np.cos(angle), np.sin(angle)
+        about_z = np.array(
+            [[cos_angle, -sin_angle, 0.0], [sin_angle, cos_angle, 0.0], [0.0, 0.0, 1.0]]
+        )
+        np.testing.assert_allclose(residual, about_z, rtol=0.0, atol=1e-12)
+
+        days = et / SECONDS_PER_DAY
+        centuries = et / (DAYS_PER_JULIAN_CENTURY * SECONDS_PER_DAY)
+        gmst_deg = (
+            280.46061837
+            + 360.98564736629 * days
+            + 0.000387933 * centuries**2
+            - centuries**3 / 38710000.0
+        )
+        expected = np.deg2rad(gmst_deg % 360.0)
+        wrapped = (angle - expected + np.pi) % (2.0 * np.pi) - np.pi
+        dpsi, _deps, eps0 = nutation_angles(centuries)
+        assert wrapped == pytest.approx(dpsi * np.cos(eps0), abs=1e-12)
 
 
 class TestICRFITRFIntegrationWithSpice:
@@ -258,32 +318,6 @@ class TestICRFITRFIntegrationWithSpice:
 
         np.testing.assert_allclose(R_icrf @ R_icrf.T, np.eye(3), atol=1e-14)
         np.testing.assert_allclose(R_itrf @ R_itrf.T, np.eye(3), atol=1e-14)
-
-
-class TestITRFApproxAxesConsistencyWithITRF93:
-    """ITRFApproxAxes 与 SPICE-backed ITRF93 的方向一致性验证。
-
-    近似实现(忽略极移 + 简化章动 + GMST 公式)与 ITRF93 不完全吻合:
-    主要差异来自被忽略的极移(量级 ~0.3-1 角秒/轴 → 累计可达 ~1000 角秒,
-    ~5e-3 rad)。因此本测试不断言亚角秒一致,而是验证方向正确:
-    二者均为正交旋转,且近似旋转是精确旋转的小扰动(R^T R' approx I)。
-    """
-
-    def test_rotation_matrix_approximately_matches_itrf93(self, itrf_spice, requires_itrf93):
-        """ITRFApproxAxes 与 ITRFSpiceAxes 方向一致:均为正交,且互为小扰动。"""
-        approx = ITRFApproxAxes()
-        precise = ITRFSpiceAxes()
-        et = itrf_spice.utc_to_et("2024-01-01T00:00:00")
-
-        R_approx = approx.rotation_matrix(et)
-        R_precise = precise.rotation_matrix(et)
-
-        # 二者均为正交旋转(行列式 = 1)
-        np.testing.assert_allclose(np.linalg.det(R_approx), 1.0, atol=1e-9)
-        np.testing.assert_allclose(np.linalg.det(R_precise), 1.0, atol=1e-9)
-        # 近似是精确的小扰动:R_approx^T @ R_precise approx I,偏离角 ~极移量级(< 0.02 rad)
-        relative = R_approx.T @ R_precise
-        np.testing.assert_allclose(relative, np.eye(3), atol=2e-2)
 
 
 class TestStandardCoordinateSystems:

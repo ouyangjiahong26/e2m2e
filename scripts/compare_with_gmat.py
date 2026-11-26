@@ -3,6 +3,9 @@
 当前环境未安装可运行的 GMAT 二进制，因此本脚本默认读取由
 ``generate_gmat_leo_script.py`` 生成、并经 GMAT 运行后产出的报告文件。
 若报告文件不存在，脚本会提示运行 GMAT 的命令并退出。
+
+两侧口径不同：GMAT 脚本不写星历文件与 GM，用默认星历与自带 GM，e2m2e 用 de440s 与
+``constants.toml`` 的 GM。残差只作诊断量打印，不设目标，也不据此判定对错（#932）。
 """
 
 from __future__ import annotations
@@ -114,11 +117,11 @@ def _state_to_elements(
     return spiceypy.oscltx(state.copy(), et, mu)
 
 
-def _rtn_error(
+def _rtn_residual(
     ref_state: npt.NDArray[np.floating],
     test_state: npt.NDArray[np.floating],
 ) -> npt.NDArray[np.floating]:
-    """把位置/速度差异投影到 RTN 框架（以 ref_state 为基准）。"""
+    """把位置残差投影到 RTN 框架（以 ref_state 为基准）。"""
     r_vec = ref_state[:3]
     v_vec = ref_state[3:6]
     h_vec = np.cross(r_vec, v_vec)
@@ -262,58 +265,58 @@ def _interpolate_states(
     return out
 
 
-def _compute_errors(
+def _compute_residuals(
     gmat_time: npt.NDArray[np.floating],
     gmat_states: npt.NDArray[np.floating],
     e2m2e_time: npt.NDArray[np.floating],
     e2m2e_states: npt.NDArray[np.floating],
 ) -> dict[str, npt.NDArray[np.floating]]:
-    """计算 GMAT 与 e2m2e 之间的误差序列。"""
+    """计算 GMAT 与 e2m2e 之间的残差序列。"""
     e2m2e_at_gmat = _interpolate_states(e2m2e_time, e2m2e_states, gmat_time)
 
-    pos_err = np.linalg.norm(gmat_states[:, :3] - e2m2e_at_gmat[:, :3], axis=1)
-    vel_err = np.linalg.norm(gmat_states[:, 3:6] - e2m2e_at_gmat[:, 3:6], axis=1)
+    pos_residual = np.linalg.norm(gmat_states[:, :3] - e2m2e_at_gmat[:, :3], axis=1)
+    vel_residual = np.linalg.norm(gmat_states[:, 3:6] - e2m2e_at_gmat[:, 3:6], axis=1)
 
     rtn = np.array(
-        [_rtn_error(gmat_states[i], e2m2e_at_gmat[i]) for i in range(gmat_states.shape[0])]
+        [_rtn_residual(gmat_states[i], e2m2e_at_gmat[i]) for i in range(gmat_states.shape[0])]
     )
 
     return {
         "time": gmat_time,
-        "position_error_km": pos_err,
-        "velocity_error_km_s": vel_err,
-        "rtn_error_km": rtn,
+        "position_residual_km": pos_residual,
+        "velocity_residual_km_s": vel_residual,
+        "rtn_residual_km": rtn,
     }
 
 
-def _plot_errors(errors: dict[str, npt.NDArray[np.floating]], output_dir: Path) -> list[Path]:
-    """生成误差曲线图。"""
+def _plot_residuals(residuals: dict[str, npt.NDArray[np.floating]], output_dir: Path) -> list[Path]:
+    """生成残差曲线图。"""
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    time_hours = (errors["time"] - errors["time"][0]) / 3600.0
+    time_hours = (residuals["time"] - residuals["time"][0]) / 3600.0
     figures: list[Path] = []
 
     fig, ax = plt.subplots(figsize=(10, 5))
-    ax.plot(time_hours, errors["position_error_km"] * 1000.0)
+    ax.plot(time_hours, residuals["position_residual_km"] * 1000.0)
     ax.set_xlabel("Elapsed Time (hours)")
-    ax.set_ylabel("Position Error (m)")
-    ax.set_title("LEO Position Error: GMAT vs e2m2e")
+    ax.set_ylabel("Position Residual (m)")
+    ax.set_title("LEO Position Residual: GMAT vs e2m2e")
     ax.grid(True)
-    path = output_dir / "position_error.png"
+    path = output_dir / "position_residual.png"
     fig.savefig(path, dpi=150)
     plt.close(fig)
     figures.append(path)
 
     fig, ax = plt.subplots(figsize=(10, 5))
-    ax.plot(time_hours, errors["velocity_error_km_s"] * 1000.0)
+    ax.plot(time_hours, residuals["velocity_residual_km_s"] * 1000.0)
     ax.set_xlabel("Elapsed Time (hours)")
-    ax.set_ylabel("Velocity Error (m/s)")
-    ax.set_title("LEO Velocity Error: GMAT vs e2m2e")
+    ax.set_ylabel("Velocity Residual (m/s)")
+    ax.set_title("LEO Velocity Residual: GMAT vs e2m2e")
     ax.grid(True)
-    path = output_dir / "velocity_error.png"
+    path = output_dir / "velocity_residual.png"
     fig.savefig(path, dpi=150)
     plt.close(fig)
     figures.append(path)
@@ -321,13 +324,13 @@ def _plot_errors(errors: dict[str, npt.NDArray[np.floating]], output_dir: Path) 
     fig, ax = plt.subplots(figsize=(10, 5))
     labels = ["Radial", "Transverse", "Normal"]
     for idx, label in enumerate(labels):
-        ax.plot(time_hours, errors["rtn_error_km"][:, idx] * 1000.0, label=label)
+        ax.plot(time_hours, residuals["rtn_residual_km"][:, idx] * 1000.0, label=label)
     ax.set_xlabel("Elapsed Time (hours)")
-    ax.set_ylabel("RTN Error (m)")
-    ax.set_title("LEO RTN Error: GMAT vs e2m2e")
+    ax.set_ylabel("RTN Residual (m)")
+    ax.set_title("LEO RTN Residual: GMAT vs e2m2e")
     ax.legend()
     ax.grid(True)
-    path = output_dir / "rtn_error.png"
+    path = output_dir / "rtn_residual.png"
     fig.savefig(path, dpi=150)
     plt.close(fig)
     figures.append(path)
@@ -336,7 +339,7 @@ def _plot_errors(errors: dict[str, npt.NDArray[np.floating]], output_dir: Path) 
 
 
 def _write_report(
-    errors: dict[str, npt.NDArray[np.floating]],
+    residuals: dict[str, npt.NDArray[np.floating]],
     figure_paths: list[Path],
     output_dir: Path,
     atmosphere: str = "exponential",
@@ -344,21 +347,23 @@ def _write_report(
     gmat_script_cfg: dict[str, str | None] | None = None,
     include_drag: bool = True,
 ) -> Path:
-    """写 Markdown 报告。"""
+    """写 Markdown 报告，残差只作诊断。"""
     report_path = output_dir / "comparison_report.md"
-    max_pos_m = float(np.max(errors["position_error_km"])) * 1000.0
-    final_pos_m = float(errors["position_error_km"][-1]) * 1000.0
-    max_vel_mm_s = float(np.max(errors["velocity_error_km_s"])) * 1e6
+    max_pos_m = float(np.max(residuals["position_residual_km"])) * 1000.0
+    final_pos_m = float(residuals["position_residual_km"][-1]) * 1000.0
+    max_vel_mm_s = float(np.max(residuals["velocity_residual_km_s"])) * 1e6
 
     lines: list[str] = []
     lines.append("# LEO 传播对比报告：GMAT vs e2m2e")
     lines.append("")
     lines.append("## 摘要")
     lines.append("")
-    lines.append(f"- 最大位置误差：{max_pos_m:.3f} m")
-    lines.append(f"- 1 天末位置误差：{final_pos_m:.3f} m")
-    lines.append(f"- 最大速度误差：{max_vel_mm_s:.3f} mm/s")
-    lines.append("- 目标（参考性）：1 天末位置误差 < 100 m")
+    lines.append(f"- 最大位置残差：{max_pos_m:.3f} m")
+    lines.append(f"- 1 天末位置残差：{final_pos_m:.3f} m")
+    lines.append(f"- 最大速度残差：{max_vel_mm_s:.3f} mm/s")
+    note = "- 残差只作诊断：GMAT 用默认星历与自带 GM，e2m2e 用 de440s 与 "
+    note += "constants.toml 的 GM，两侧口径不同，不设目标"
+    lines.append(note)
     lines.append("")
     lines.append("## 配置")
     lines.append("")
@@ -577,16 +582,18 @@ def main() -> None:
         atmosphere=args.atmosphere,
     )
 
-    print("Computing errors...")
+    print("Computing residuals...")
     gmat_et = _utc_to_et(gmat_data["utc"], e2m2e_data["spice"])
-    errors = _compute_errors(gmat_et, gmat_data["states"], e2m2e_data["time"], e2m2e_data["states"])
+    residuals = _compute_residuals(
+        gmat_et, gmat_data["states"], e2m2e_data["time"], e2m2e_data["states"]
+    )
 
     print("Generating plots...")
-    figures = _plot_errors(errors, output_dir)
+    figures = _plot_residuals(residuals, output_dir)
 
     print("Writing report...")
     report_path = _write_report(
-        errors,
+        residuals,
         figures,
         output_dir,
         atmosphere=args.atmosphere,
@@ -596,8 +603,10 @@ def main() -> None:
     )
 
     print(f"Done. Report: {report_path}")
-    print(f"Max position error: {float(np.max(errors['position_error_km'])) * 1000.0:.3f} m")
-    print(f"Final position error: {float(errors['position_error_km'][-1]) * 1000.0:.3f} m")
+    print(
+        f"Max position residual: {float(np.max(residuals['position_residual_km'])) * 1000.0:.3f} m"
+    )
+    print(f"Final position residual: {float(residuals['position_residual_km'][-1]) * 1000.0:.3f} m")
 
 
 if __name__ == "__main__":

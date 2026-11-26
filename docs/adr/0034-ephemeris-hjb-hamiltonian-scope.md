@@ -92,7 +92,8 @@ projection nor closing.
        transform forces match direct `compute_total_acceleration` calls pointwise;
    (c) Coarse-fine regression (verification tier 3): small grids solve both
        ephemeris & CR3BP value functions; magnitude & iso-surface structure agree;
-       exceeding tolerance = implementation error.
+       exceeding tolerance = implementation error. (Withdrawn 2026-11-26 by #932,
+       see the revision at the end.)
    Closed-loop replay (tier 4) runs manually on geo-nrho side, never entering
    e2m2e pytest (acceptance independent of external repo code).
 7. **Crate ownership, binding entry, product contract, time interpolation**:
@@ -140,3 +141,27 @@ projection nor closing.
   `crates/e2m2e-forces`.)
 - Harmonics/SRP section-projection experiments (decision 2), if started, track via
   new issue; their conclusions may revise decision 2.
+
+## Revision (2026-11-26, #932 cross-model comparisons)
+
+Decision 6(c) is withdrawn. It defined an acceptance oracle by agreement
+between two different physical models, the ephemeris force-model value function
+and the CR3BP value function, and named disagreement beyond a tolerance an
+implementation error. The two sides differ by the real lunar distance, the
+instantaneous angular rate and the solar third body, so their difference
+measures modeling rather than implementation correctness. In the Python binding
+test the measured statistics sat far inside the thresholds, and the test's own
+comment already stated that implementation errors are caught elsewhere. The
+cross-model assertions are removed from
+`tests/numerical/integrators/bindings/test_hjb_solve.py`. The test now checks
+that the solve reads the ephemeris from the cache, returns finite values on the
+expected time grid, and produces a value function that evolves in time.
+
+Decisions 6(a) and 6(b) are unchanged and remain the correctness tiers. The
+degradation cross-check to `Cr3bpSynodic` under circularized stationary inputs
+and the pointwise force consistency are verified in the Rust tests of
+`e2m2e-hjb-dynamics`. No same-model substitute for tier 3 exists at the Python
+binding level, because the solver reads body states from the SPICE cache and the
+degradation is exercised below the binding. Decision 2's reference to tier-3
+data is read as diagnostic output for a future retention decision, not as an
+acceptance oracle.
