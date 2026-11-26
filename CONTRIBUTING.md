@@ -29,7 +29,7 @@
 2. 建分支，分支名建议 `fix/<简述>` 或 `feat/<简述>`。
 3. 本地验证 `make test` 与 `make check` 通过。新增或改变行为要有对应测试。
 4. 开 MR 指向 `master`。标题带意图标签（见标题约定），正文按模板给出的固定小标题与[正文写作约定](#正文写作约定)完整填写。一个 MR 只做一件事。commit message 用中文 conventional commits（如 `fix(catalog): 修正……`），标题不使用破折号（中文长横线）。
-5. CI 的 `lint`、`typecheck` 与 `docs-check` 必须通过。`lint` 除格式、lint 与结构门禁外还跑 `tests/_meta` 架构门禁，本地等价命令是 `make check`。`docs-check` 在合并请求上做文档构建（VuePress 加参考层生成），与 master 的 `build-docs` 作业共用同一套构建命令。`rust-test-windows` 只在 Rust 输入变化时运行，运行后必须通过，tag 管道始终运行该作业。tag 管道还会在 Linux 上跑 `cargo test --workspace`，并对构建出的 Linux wheel 做干净环境安装与导入校验，发版前另需在本地通过 `make test`。目标实例没有评审 bot，MR 提交后等待 CI 与人工评审，所有讨论解决后由维护者合并。
+5. CI 的 `lint`、`typecheck` 与 `docs-check` 必须通过。`lint` 除格式、lint 与结构门禁外还跑 `tests/_meta` 架构门禁，本地等价命令是 `make check`。`docs-check` 在合并请求上做文档构建（VuePress 加参考层生成），与 master 的 `build-docs` 作业共用同一套构建命令。`rust-test-windows` 只在 Rust 输入变化时运行，运行后必须通过，tag 管道始终运行该作业。tag 管道还会在 Linux 上跑 `cargo test --workspace`，并对构建出的 Linux wheel 做干净环境安装与导入校验，发版前另需在本地通过 `make test`。MR 提交后由评审 bot `cislunarspace-bot` 评审，它按条目给出阻塞项、应改项与建议，给出一条结论评论，并提交审批记录。CI 通过、结论为可以合并、所有讨论解决后，由维护者复核 diff 与评论并合并，合并方式见 `docs/agents/issue-tracker.md` 的合并约定。
 6. 正文达到上述要求后再等待合并。评审按写作约定核对正文是否回答完整、行文是否可读，缺项的 MR 由作者在合并前补正。
 
 
