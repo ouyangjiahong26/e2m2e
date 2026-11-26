@@ -311,7 +311,7 @@ pub fn propagate_geocentric_fate_map(
         let callback =
             |ti: f64, yi: &[f64]| -> Result<Vec<f64>, String> { Ok(fate_map_eom(config, ti, yi)) };
         let (y_new, error) = explicit_rk_step(method.table(), t, &y, h_try, callback, Some(6))
-            .map_err(|e| format!("RK step error at t={}: {}", t, e))?;
+            .map_err(|f| format!("RK step error at t={}: {}", t, f.cause))?;
 
         if error <= tol {
             let t_new = t + h_try;

@@ -338,7 +338,7 @@ pub fn propagate(
             |_, y| Ok::<Vec<f64>, String>(eom_7d(y, target, mu, t_max, isp)),
             Some(6),
         )
-        .map_err(QlawError::Diverged)?;
+        .map_err(|f| QlawError::Diverged(f.cause))?;
         if new_state.iter().any(|value| !value.is_finite()) || !error.is_finite() {
             return Err(QlawError::StepCollapsed(
                 "Q-law propagation produced non-finite values".to_owned(),

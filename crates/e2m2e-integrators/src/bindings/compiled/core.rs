@@ -168,7 +168,7 @@ where
         }
 
         let (y_new, error) = explicit_rk_step(table, t, &y, h, &rhs, None)
-            .map_err(|msg| format!("RK step force error: {msg}"))?;
+            .map_err(|f| format!("RK step force error: {}", f.cause))?;
 
         if error <= tol {
             t += h;

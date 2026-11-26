@@ -5,6 +5,8 @@
 经 Dynamics 编排层的事件测试见 ``tests/algorithm/dynamics/test_events.py``。
 """
 
+import sys
+
 import numpy as np
 import pytest
 
@@ -201,3 +203,69 @@ def test_small_amplitude_error_does_not_depend_on_max_step():
     )
 
     assert error / amplitude < 1e-8, f"相对末态误差 {error / amplitude:.3e}"
+
+
+def _bounded_oscillator(t, state):
+    """y'' = -y，右端只在 t <= 1 时有效（issue #937 的复现脚本）。"""
+    if t > 1.0:
+        raise ValueError(f"右端在 t={t!r} 被求值，超出 [0, 1]")
+    return np.array([state[1], -state[0]])
+
+
+def _unit_interval_t_eval():
+    return np.linspace(0.0, 1.0, 11)
+
+
+def test_rk89_rhs_failure_raises_instead_of_truncating():
+    """RK89 末步越过区间终点时抛出右端异常，不静默返回 10 / 11 个点（#937）。"""
+    with pytest.raises(ValueError, match=r"超出 \[0, 1\]") as excinfo:
+        solve_ivp_events(
+            (0.0, 1.0),
+            [1.0, 0.0],
+            _unit_interval_t_eval(),
+            1e-10,
+            1e-12,
+            _bounded_oscillator,
+            [],
+            method=RkMethod.RK89,
+            max_step=0.1,
+        )
+
+    # 3.11 起把失败时刻写进异常说明，调用方不必再靠比较返回点数发现问题。
+    if sys.version_info >= (3, 11):
+        notes = excinfo.value.__notes__
+        assert any("t=" in note for note in notes), notes
+
+
+def test_rhs_failure_at_initial_point_raises():
+    """右端在初值处失败时抛出，不返回只含初值的结果。"""
+
+    def broken(t, state):  # noqa: ARG001
+        raise RuntimeError("初值处不可用")
+
+    with pytest.raises(RuntimeError, match="初值处不可用"):
+        solve_ivp_events((0.0, 1.0), [1.0, 0.0], _unit_interval_t_eval(), 1e-10, 1e-12, broken, [])
+
+
+def test_pd78_never_evaluates_rhs_outside_interval():
+    """节点不超过 1 的 PD78 在区间终点收步，右端求值不越界，返回全部输出点。"""
+    evaluated = []
+
+    def recording(t, state):
+        evaluated.append(t)
+        return np.array([state[1], -state[0]])
+
+    result = solve_ivp_events(
+        (0.0, 1.0),
+        [1.0, 0.0],
+        _unit_interval_t_eval(),
+        1e-10,
+        1e-12,
+        recording,
+        [],
+        method=RkMethod.PD78,
+        max_step=0.1,
+    )
+
+    assert len(result["time"]) == 11
+    assert max(evaluated) <= 1.0

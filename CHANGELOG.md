@@ -9,6 +9,7 @@
 ### BREAKING
 - **仓库迁移到自建 GitLab，安装地址与令牌变量改名**：wheel 的 PyPI 索引改为 `https://gitlab.cislunarspace.cn/api/v4/projects/7/packages/pypi/simple`，安装与发布用的令牌变量由 `JIHULAB_TOKEN` 改为 `GITLAB_TOKEN`。既有安装脚本、`make publish` 调用与 CI 配置里的旧地址与变量需要同步更新，极狐令牌对新实例无效。（ADR 0078）
 - **运行期数学符号文案改用 ASCII 名称**：CLI `--help` 与 MCP schema 的文本随之变化，分区与共振结果的天体标签由符号改为 `earth`、`moon`、`sun`，例如 `5:1_moon`。依赖旧标签字符串的调用方需要同步。（#929）
+- **`solve_ivp_events` 的右端回调失败改为抛出，RK89 的越界求值写入文档，`RelativeDynamics` 改用 PD78**：`solve_ivp_events_impl` 与 `solve_ivp_impl` 此前在右端回调返回错误时直接退出循环，把已到达的 `t_eval` 前缀当完整解返回，`terminal_event` 为 `None`，失败原因丢失。RK89 表的主解权重用到时间节点 4/3 的那一级，每个 RK89 步都在 `t + 4h/3` 处求一次右端，落在积分区间终点的末步会在终点之外最多再求 h/3，右端只在区间内有效时末步失败，末个输出点随之丢失。现在两个函数返回 `Result`，错误带级求值的失败时刻与原始错误，Python 侧 `solve_ivp_events` 与 `solve_ivp_py` 抛出回调的原始异常，3.11 起附一条记录失败时刻的说明。依赖截断前缀判断失败的调用方需要改为捕获异常。RK89 的节点 4/3 与适用边界写进文档，`RelativeDynamics.propagate` 与 `propagate_nonlinear` 改用节点都不超过 1 的 PD78，目标轨道覆盖 `[0, T]` 时区间 `(0, T)` 不再丢末点，这两条传播路径的数值结果在容差内变化。步数耗尽与步长塌缩仍返回文档化的前缀解。（#937）
 
 ### FIX
 - **闰秒内核选择改为覆盖最新闰秒的一份**：`_find_leapseconds_kernel` 此前按目录遍历顺序返回第一个 `.tls`，`kernels/` 下 `naif0011.tls` 与 `naif0012.tls` 并存时命中前者，2017-01-01 及之后的历元在 UTC 与 ET 之间稳定少 1 秒，`deltet` 给出 68.184 而非 69.184，`et2utc` 用同一张表往返自洽，既有测试看不到。现在同一搜索目录内按 `DELTET/DELTA_AT` 的最晚生效日期选文件，与枚举顺序无关；搜索路径优先级不变，日期相同或都解析不出时按路径字典序取最后一份。`kernels/` 下两份并存时 `_ensure_leapseconds` 加载 `naif0012.tls`，Python 与 Rust 两个内核池同表。（#945）

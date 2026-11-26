@@ -15,7 +15,7 @@ use super::compiled::{
     prev_force_discontinuity, CompiledForce, SensParam,
 };
 use super::nbody_stm;
-use e2m2e_propagation::butcher::{explicit_rk_step, suggest_next_step};
+use e2m2e_propagation::butcher::{explicit_rk_step, suggest_next_step, CallbackFailure};
 use e2m2e_propagation::rk_methods::RkMethod;
 
 /// 最小步长（秒），防止步长坍缩。
@@ -253,7 +253,9 @@ pub fn propagate_compiled_stm_sens(
         };
 
         let (y_new, error) = explicit_rk_step(method.table(), t, &y, h, callback, Some(6))
-            .map_err(|e: String| format!("RK step error at t={}: {}", t, e))?;
+            .map_err(|f: CallbackFailure<String>| {
+                format!("RK step error at t={}: {}", t, f.cause)
+            })?;
 
         if error <= tol {
             t += h;

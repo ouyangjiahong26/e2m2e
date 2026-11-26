@@ -536,7 +536,10 @@ def solve_ivp_events(
         events: ``[(g, terminal, direction), ...]``，``g(t, y) -> float``，
             零点即事件面；``terminal=True`` 触发即停；``direction`` > 0 只记
             上行穿越（g 由负到正）、< 0 只记下行、0 双向。
-        method: RK 方法，默认 PD78（DOP853）。
+        method: RK 方法，默认 PD78（DOP853）。RK89 的时间节点有 4/3，每一步在
+            ``t + 4h/3`` 处求一次右端，落在区间终点的末步会在终点之外最多
+            再求 h/3。右端只在积分区间内有效时（例如按轨道表插值的目标轨道）
+            用 PD78。
         max_step: 最大步长。求精精度受步内线性插值误差（``~h^2/8·|y_ddot|``）限制，
             需要更紧的事件时刻时请设小 max_step。
         max_steps: 最大积分步数。
@@ -546,6 +549,11 @@ def solve_ivp_events(
         dict：``states``/``time`` （t_eval 前缀，terminal 截断时末点为求精后的
         事件点）、``t_events``/``y_events`` （逐事件的触发时刻与状态列表）、
         ``terminal_event`` （触发终止的事件索引或 None）、``n_steps``。
+        步数耗尽与步长塌缩仍返回前缀解。
+
+    Raises:
+        Exception: 右端回调抛出的异常原样抛出，不再返回截断到失败前的解。
+            3.11 起异常附一条记录失败时刻的说明。
     """
     y0_arr = np.asarray(y0, dtype=float)
 

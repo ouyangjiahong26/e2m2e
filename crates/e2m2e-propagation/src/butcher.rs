@@ -6,6 +6,8 @@
 //! [`suggest_next_step`] 启发式，各具体方法只需贡献一个
 //! [`ButcherTable`] 常量。
 
+use std::fmt;
+
 /// 显式嵌入 Runge-Kutta 方法的 Butcher 表。
 ///
 /// 所有系数切片均为 `&'static` —— 表为编译期常量，来源为 GMAT / 文献。
@@ -60,12 +62,36 @@ impl ButcherTable {
     }
 }
 
+/// 一次级回调失败：回调被调用的时刻与回调返回的原始错误。
+///
+/// 级时间按 `t + c[i]·h` 计算。节点超过 1 的表（如 RK89 的 4/3）会在步区间
+/// 终点之外求值（`h > 0` 时高于 `t + h`，`h < 0` 时低于 `t + h`），失败时刻
+/// 因此可能落在步区间之外。
+#[derive(Debug)]
+pub struct CallbackFailure<E> {
+    /// 回调被调用的时刻。
+    pub at: f64,
+    /// 回调返回的原始错误。
+    pub cause: E,
+}
+
+impl<E: fmt::Display> fmt::Display for CallbackFailure<E> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "callback failed at t={}: {}", self.at, self.cause)
+    }
+}
+
 /// 使用 `table` 执行一次显式 Runge-Kutta 单步。
 ///
 /// 返回主解（高阶解）与局部误差估计。误差为主解与嵌入解之差的 L2 范数，
 /// 仅统计前 ``error_dim`` 个分量（``error_dim`` 为 ``None`` 时统计全部）。
 /// 这个范数没有按容差归一化，调用方拿它与自己的绝对阈值比较。按 ``rtol``
 /// 与 ``atol`` 归一化的步长控制用 [`explicit_rk_step_scaled`]。
+///
+/// 级时间按 `t + c[i]·h` 计算，回调失败时返回 [`CallbackFailure`]，带失败
+/// 时刻。表的节点可以超过 1（RK89 的 4/3），此时级时间越过步终点（`h > 0`
+/// 时高于 `t + h`，`h < 0` 时低于 `t + h`），右端只在步区间内有效时不能使用
+/// 这样的表。
 ///
 /// STM 增广传播时，物理状态占前 6 维、状态转移矩阵展平占后 36 维。后者不
 /// 参与步长误差控制（与 GMAT 一致：STM 元素禁用误差控制），否则 STM 分量
@@ -77,7 +103,7 @@ pub fn explicit_rk_step<F, E>(
     h: f64,
     f: F,
     error_dim: Option<usize>,
-) -> Result<(Vec<f64>, f64), E>
+) -> Result<(Vec<f64>, f64), CallbackFailure<E>>
 where
     F: Fn(f64, &[f64]) -> Result<Vec<f64>, E>,
 {
@@ -103,7 +129,7 @@ pub fn explicit_rk_step_scaled<F, E>(
     error_dim: Option<usize>,
     rtol: f64,
     atol: f64,
-) -> Result<(Vec<f64>, f64), E>
+) -> Result<(Vec<f64>, f64), CallbackFailure<E>>
 where
     F: Fn(f64, &[f64]) -> Result<Vec<f64>, E>,
 {
@@ -124,7 +150,7 @@ fn rk_step_reduced<F, E, R>(
     f: F,
     error_dim: Option<usize>,
     reduce: impl FnOnce(&[f64], &[f64]) -> R,
-) -> Result<(Vec<f64>, R), E>
+) -> Result<(Vec<f64>, R), CallbackFailure<E>>
 where
     F: Fn(f64, &[f64]) -> Result<Vec<f64>, E>,
 {
@@ -137,7 +163,7 @@ where
     debug_assert_eq!(table.a.len(), s);
 
     let mut k = vec![vec![0.0; n]; s];
-    k[0] = f(t, y)?;
+    k[0] = f(t, y).map_err(|cause| CallbackFailure { at: t, cause })?;
 
     for i in 1..s {
         let ti = t + h * table.c[i];
@@ -148,7 +174,7 @@ where
                 yi[l] += h * aij * k[j][l];
             }
         }
-        k[i] = f(ti, &yi)?;
+        k[i] = f(ti, &yi).map_err(|cause| CallbackFailure { at: ti, cause })?;
     }
 
     let mut y_high = vec![0.0; n];
