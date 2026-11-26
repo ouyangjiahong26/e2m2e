@@ -14,10 +14,11 @@ EphemCache / SPICEManager 任何实现。
 
 **对拍拓扑**:
 
-- 被测链路:Rust cspice 实例——``e2m2e._integrators`` 的 ``spice_spkezr`` /
-  ``spice_pxform`` / ``batch_et_to_utc_py``,以及挂缓存后的 ``SPICEManager``。
-- 对照路径:Python spiceypy 直连(独立 CSPICE 实例)。
-- 两实例的内核池经 ``SPICEManager.load_kernel`` 双 furnsh 同步(manager.py)。
+- 被测链路:Rust 侧内核后端(native 星历、帧与时间池,ADR 0051/0056)——
+  ``e2m2e._integrators`` 的 ``spice_spkezr`` / ``spice_pxform`` /
+  ``batch_et_to_utc_py``,以及挂缓存后的 ``SPICEManager``。
+- 对照路径:Python spiceypy 直连(CSPICE 实现)。
+- 两侧内核池经 ``SPICEManager.load_kernel`` 双 furnsh 同步(manager.py)。
 
 **用法**（直接虚拟环境解释器，Windows 为 ``.venv\\Scripts\\python.exe``，
 不要用会触发项目重建的 ``uv run``）::
@@ -73,7 +74,7 @@ LT_VEL_TOL_KMS = 1e-8
 # 旋转:同 CSPICE 对照,预期机器精度级(实测 0.0)。
 ROT_TOL_ARCSEC = 1e-3
 # IAU 月球帧特例:10 millidegree。anise 记录 IAU 月球帧存在 ~1 millidegree
-# 系统差(浮点世纪数舍入所致),10x 余量。本仓与对照同为 CSPICE 实例,
+# 系统差(浮点世纪数舍入所致),10x 余量。两侧读同一份内核数据,
 # 是否复现该特例由本脚本实测;阈值单列以便区分。
 ROT_TOL_IAU_MOON_ARCSEC = 36.0
 # 样条查表为**筛选级**精度(本节产出即 ADR 0016 / ephem_cache.py 注释记载的
@@ -735,11 +736,12 @@ def render_report(
     out.append(f"- --step-days: {meta['step_days']}  --smoke: {meta['smoke']}")
     out.append(f"- 耗时: {meta['elapsed']:.1f}s")
     out.append(
-        "- 口径: 被测=Rust cspice 实例(e2m2e._integrators FFI / 挂缓存 SPICEManager);"
-        " 对照=spiceypy 直连;两侧为**独立** CSPICE 实例,内核池由 load_kernel 双 furnsh 同步。"
+        "- 口径: 被测=Rust 侧内核后端(e2m2e._integrators / 挂缓存 SPICEManager);"
+        " 对照=spiceypy 直连;两侧内核池由 load_kernel 双 furnsh 同步,查询实现互相独立。"
     )
     out.append(
-        "  - 因对拍两侧同为 CSPICE(仅实例/版本入口不同),星历与旋转阈值贴近机器精度(实测 0.0)。"
+        "  - 因两侧查询实现互相独立(spiceypy 走 CSPICE,被测链路走 native DAF 与 BPC 解析),"
+        "星历与旋转阈值贴近机器精度(实测 0.0)。"
     )
     out.append(
         "  - anise 参照值(平移 2e-16、LT q99 2e-5 km、旋转 < 2 角秒、"

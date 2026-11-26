@@ -73,3 +73,4 @@ Rust 侧星历几何查询目前全部跨 CSPICE FFI：`spice_ffi::spkezr` 直�
 ## 修订
 
 - 2026-11（#897）：`FFI_CALLS` 计数与其两个 Python 导出删除（详见 ADR 0056 修订）。本节“`FFI_CALLS` 不再计入 spkezr 路径”的结论不变：查询路径零 FFI，不再有运行期计数。
+- 2026-11（#938）：`spice_unload` 改为按实例清单卸载，与 CSPICE `unload` 抹掉最近一次 `furnsh` 的语义一致。同一内核重复加载后，前 N-1 次卸载只减少实例并重排 native 池的优先级，末次卸载才清 cspice 池与 native 三池。决策 2 的“`spice_unload` 对称双卸载（native 侧幂等）”一句由本修订取代：登记与移除仍按实例数对称。详见 ADR 0048 修订（#938）。

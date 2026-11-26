@@ -322,6 +322,57 @@ class TestEphemerisDatumGM:
             mgr.unload_kernel(de440s)
             mgr.unload_kernel(de421)
 
+    @requires_de421
+    def test_repeated_load_keeps_datum_until_last_unload(self, monkeypatch):
+        """同一星历内核加载两次卸载一次，池里仍有实例，口径不得回落（#938）。
+
+        CSPICE 按实例计数，卸载一次只去掉一条；若此时就删簿记条目，位置仍按
+        de421、GM 却回落到 DE440，正是 ADR 0048 决策 1 要消除的静默错配。
+        """
+        import e2m2e.spice_ext as spice_ext
+
+        monkeypatch.setattr(spice_ext, "spice_furnsh", None, raising=False)
+        monkeypatch.setattr(spice_ext, "spice_unload", None, raising=False)
+        path = de421_kernel_file()
+        mgr = SPICEManager()
+        try:
+            mgr.load_kernel(path)
+            mgr.load_kernel(path)
+            assert mgr.ephemeris_datum == "DE421"
+            mgr.unload_kernel(path)
+            assert mgr.ephemeris_datum == "DE421", "池里仍有实例，口径不应回落"
+        finally:
+            mgr.unload_kernel(path)
+        assert mgr.ephemeris_datum == "DE440"
+
+    @requires_de421
+    def test_interleaved_reload_priority_follows_pool(self, monkeypatch):
+        """交错重载后卸载一次，GM 跟随池内生效者而非该内核的旧末位（#938）。
+
+        先加载 de421、再加载 de440s、再加载 de421，然后卸载 de421 一次：CSPICE
+        池去掉最近那条 de421，剩下的 de421 在 de440s 之前，位置查询按 de440s，
+        GM 也须按 de440s（ADR 0048 决策 1）。
+        """
+        import e2m2e.spice_ext as spice_ext
+
+        monkeypatch.setattr(spice_ext, "spice_furnsh", None, raising=False)
+        monkeypatch.setattr(spice_ext, "spice_unload", None, raising=False)
+        de440s = os.path.join(SPICE_KERNEL_DIR, "de440s.bsp")
+        if not os.path.isfile(de440s):
+            pytest.skip("de440s.bsp not available")
+        de421 = de421_kernel_file()
+        mgr = SPICEManager()
+        try:
+            mgr.load_kernel(de421)
+            mgr.load_kernel(de440s)
+            mgr.load_kernel(de421)
+            assert mgr.ephemeris_datum == "DE421"
+            mgr.unload_kernel(de421)
+            assert mgr.ephemeris_datum == "DE440", "剩下的 de421 在 de440s 之前，口径应按 de440s"
+        finally:
+            mgr.unload_kernel(de421)
+            mgr.unload_kernel(de440s)
+
 
 class TestDatumBookkeepingScope:
     """口径簿记与告警的作用域（#683 评审修复，ADR 0048）。
@@ -384,6 +435,15 @@ class _RecordingSpicePy:
     def unload(self, path: str) -> None:
         """记录一次 unload。"""
         self._record("unload", path)
+
+
+class _UnqueryablePoolSpice(_RecordingSpicePy):
+    """spiceypy 桩：内核池查询抛出 SPICE 层错误，用于覆盖簿记保留路径。"""
+
+    def ktotal(self, kind: str) -> int:
+        from spiceypy.utils.exceptions import SpiceyError
+
+        raise SpiceyError("ktotal failed")
 
 
 class TestKernelBookkeepingAtomicity:
@@ -472,6 +532,32 @@ class TestKernelBookkeepingAtomicity:
         abspath = os.path.abspath(path)
         assert stub.calls == [("furnsh", abspath, True), ("unload", abspath, True)]
         assert SPICEManager._loaded_ephemeris == []
+
+    @requires_de421
+    def test_pool_query_failure_keeps_bookkeeping(self, monkeypatch, caplog):
+        """池查询失败时保留现有簿记并告警，不静默改写 GM 口径（#938）。
+
+        ``unload_kernel`` 成功后按池状态重建簿记；查询本身失败时若顺带清空
+        条目，GM 口径会在诊断失败时静默回落，位置与口径再次失配。
+        """
+        import e2m2e.data.kernels.manager as manager_module
+        import e2m2e.spice_ext as spice_ext
+
+        path = de421_kernel_file()
+        abspath = os.path.abspath(path)
+        stub = _UnqueryablePoolSpice()
+        monkeypatch.setattr(manager_module, "get_spiceypy", lambda: stub)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_bodies_registered", True)
+        monkeypatch.setattr(SPICEManager, "_loaded_ephemeris", [(abspath, "DE421")])
+        monkeypatch.setattr(spice_ext, "spice_unload", None, raising=False)
+
+        with caplog.at_level("WARNING", logger="e2m2e.data.kernels.manager"):
+            SPICEManager().unload_kernel(path)
+
+        assert stub.calls == [("unload", abspath, True)]
+        assert SPICEManager._loaded_ephemeris == [(abspath, "DE421")]
+        assert any("查询内核池失败" in record.getMessage() for record in caplog.records)
 
     @requires_de421
     def test_unload_restores_python_kernel_when_rust_fails(self, monkeypatch):

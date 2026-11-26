@@ -42,9 +42,10 @@ _worker_dynamics = None  # 进程全局：仅在子进程中被 _worker_init 赋
 def _load_worker_kernels(spice: SPICEManager, kernel_dir: str) -> str:
     """子进程内核加载：闰秒 + 星历，统一走 ``SPICEManager.load_kernel`` 。
 
-    ``load_kernel`` 在 Python spiceypy 与 Rust cspice 两个独立 CSPICE 实例**双侧**
-    furnsh，并对称注册行星名别名（类级 once）。多进程 worker 是新进程、内核池为空，
-    必须经此入口加载，否则下沉到 Rust 的力模型查询会因 Rust 实例无内核报错。
+    ``load_kernel`` 在 Python 的 spiceypy 池与 Rust 侧内核后端（native 池加
+    自有 cspice 池）**双侧** furnsh，并对称注册行星名别名（类级 once）。多进程
+    worker 是新进程、两侧内核池都为空，必须经此入口加载，否则下沉到 Rust 的
+    力模型查询会因 Rust 侧无内核报错。
 
     Returns:
         实际加载的 ``.bsp`` 内核路径。

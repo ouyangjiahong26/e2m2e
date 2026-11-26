@@ -178,9 +178,33 @@ pub fn unload(path: &Path) {
         .retain(|(p, _)| p != path);
 }
 
+/// 按给定路径次序重排两个文本池，次序即优先级（末位最高）。
+///
+/// 与 [`crate::native_spk::reorder`] 同一动机：部分卸载后 CSPICE 池里该文件的
+/// 生效位置可能前移，文本池须跟着重排，否则帧名解析的优先级与 Python 池分叉。
+/// 未列入 `order` 的条目保持相对次序并排在最前。
+pub fn reorder(order: &[PathBuf]) {
+    fn reorder_store<T>(store: &mut [(PathBuf, Arc<T>)], order: &[PathBuf]) {
+        store.sort_by_key(|(p, _)| order.iter().position(|q| q == p).map_or(0, |i| i + 1));
+    }
+    reorder_store(
+        &mut FK_STORE.write().unwrap_or_else(|e| e.into_inner()),
+        order,
+    );
+    reorder_store(
+        &mut TPCK_STORE.write().unwrap_or_else(|e| e.into_inner()),
+        order,
+    );
+}
+
 /// 指定路径是否已在任一文本池（furnish 回滚区分“本次新增”用）。
 pub fn is_loaded(path: &Path) -> bool {
     fk_store().iter().any(|(p, _)| p == path) || tpck_store().iter().any(|(p, _)| p == path)
+}
+
+/// 已加载 FK 的路径，按注册次序（优先级由低到高）。顺序用例与诊断用。
+pub fn fk_paths() -> Vec<PathBuf> {
+    fk_store().iter().map(|(p, _)| p.clone()).collect()
 }
 
 /// 两个文本池是否全空（pxform/et2utc 入口预检用）。

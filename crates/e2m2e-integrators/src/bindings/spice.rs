@@ -19,7 +19,7 @@ pub fn spice_poc_body_position(et: f64, target: &str, observer: &str) -> PyResul
     Ok(state[..3].to_vec())
 }
 
-/// 首次调用时经 Once 触发 Rust CSPICE 实例的行星名别名注册（对称 Python
+/// 首次调用时经 Once 触发 Rust 侧内核后端的行星名别名注册（对称 Python
 /// 侧 SPICEManager.load_kernel 的 boddef）。幂等。
 pub(crate) fn ensure_bodies_registered() {
     static REGISTERED: std::sync::Once = std::sync::Once::new();
@@ -29,12 +29,16 @@ pub(crate) fn ensure_bodies_registered() {
 /// 在 Rust 侧加载一个内核文件（ADR 0051 双登记：native SPK 注册表 +
 /// cspice 内核池）。
 ///
-/// Rust cspice 与 Python spiceypy 是**独立的 CSPICE 实例** （静态链接，全局状态
-/// 不共享）。Python 侧 furnsh 的内核，Rust 看不见；反之亦然。要让 Rust 查询
-/// 可用，必须用本函数在 Rust 侧再 furnsh 一次（同一份文件，两边独立加载）。
-/// native SPK 注册表与 CSPICE 池由 [`e2m2e_spice::furnish_kernel`] 一次性
-/// 双登记：二进制 DAF 内核进 native 注册表（`spkezr` 求值路径），文本内核
-/// 只进 CSPICE 池；任一真实错误上抛。
+/// Rust 侧内核后端与 Python 的 spiceypy 池互不共享：查询走纯 Rust 的 native
+/// 星历、帧与时间池（ADR 0051、ADR 0056，不跨 cspice FFI），Rust 侧另有一份
+/// cspice 池只用于内核注册与校验。Python 侧 furnsh 的内核，Rust 看不见；
+/// 要让 Rust 查询可用，必须用本函数在 Rust 侧再 furnsh 一次（同一份文件，
+/// 两边独立加载）。native 池与 cspice 池由 [`e2m2e_spice::furnish_kernel`]
+/// 一次性双登记：二进制 DAF 内核进 native 注册表（`spkezr` 求值路径），
+/// 文本内核只进 cspice 池；任一真实错误上抛。
+///
+/// 与 CSPICE 一致按实例计数：同一路径重复加载各登记一条，[`spice_unload`]
+/// 一次只撤销一条，最后一次卸载才把内核从两侧整体移除。
 ///
 /// 同时在首次加载时把行星名注册到质心/本体 ID（`register_bodies` ），使本
 /// 实例对 "MARS"/"JUPITER" 等的解析与 Python spiceypy 实例（那边在
@@ -49,10 +53,15 @@ pub fn spice_furnsh(path: &str) -> PyResult<()> {
     Ok(())
 }
 
-/// 已通过 [`spice_furnsh`] 加载到 Rust 内核池的内核路径清单。
+/// 已通过 [`spice_furnsh`] 加载到 Rust 内核池的实例清单，按 furnsh 次序，允许
+/// 同一路径重复出现。
 ///
-/// 清单保证 [`spice_unload`] 只对确实 furnsh 过的文件动池，未加载文件静默
-/// 跳过（Python 侧 `SPICEManager.unload_kernel` 的幂等语义）。
+/// 与 CSPICE 内核池同构：重复 furnsh 追加一条，`unload` 抹掉最近的一条（最近
+/// 一次 furnsh）。同一文件的生效位置是它最近一条实例的位置，故部分卸载后该
+/// 文件的优先级可能前移，native 三池须按剩余实例的次序重排，否则 Rust 查询的
+/// 优先级与 Python 池分叉。清单同时保证 [`spice_unload`] 只对确实 furnsh 过的
+/// 文件动池，未加载文件静默跳过（Python 侧 `SPICEManager.unload_kernel` 的
+/// 幂等语义）。
 static LOADED_KERNELS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// 取清单锁。与同 crate 的 native 池一致忽略中毒：本锁只在簿记时短暂持有，
@@ -62,12 +71,9 @@ fn loaded_kernels() -> std::sync::MutexGuard<'static, Vec<String>> {
     LOADED_KERNELS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// 把内核路径登记进清单（同一路径重复 furnsh 只占一条）。
+/// 追加一条实例登记（每次成功的 furnsh 各一条）。
 fn track_loaded(path: &str) {
-    let mut loaded = loaded_kernels();
-    if !loaded.iter().any(|p| p == path) {
-        loaded.push(path.to_string());
-    }
+    loaded_kernels().push(path.to_string());
 }
 
 /// 路径是否在清单内。
@@ -75,17 +81,41 @@ fn is_tracked(path: &str) -> bool {
     loaded_kernels().iter().any(|p| p == path)
 }
 
+/// 按实例清单排出各路径的优先级次序（末位最高）。
+///
+/// 同一路径取它最后一次出现的位置，与 CSPICE 池里该文件的生效位置一致。
+fn priority_order(instances: &[String]) -> Vec<std::path::PathBuf> {
+    let mut order: Vec<&String> = Vec::new();
+    for path in instances {
+        if let Some(position) = order.iter().position(|q| *q == path) {
+            order.remove(position);
+        }
+        order.push(path);
+    }
+    order.into_iter().map(std::path::PathBuf::from).collect()
+}
+
+/// 按剩余实例重排 native 三池，使优先级与 CSPICE 内核池一致。
+fn sync_native_order(instances: &[String]) {
+    let order = priority_order(instances);
+    e2m2e_spice::native_spk::reorder(&order);
+    e2m2e_spice::native_frame::reorder(&order);
+    e2m2e_spice::native_time::reorder(&order);
+}
+
 /// cspice 池卸载一个内核，错误文本带上 CSPICE 诊断。
 fn unload_cspice(path: &str) -> Result<(), String> {
     cspice_rs::data::unload(path).map_err(|e| format!("unload failed: {e:?}"))
 }
 
-/// 卸载状态机：cspice 池卸载成功后才清 native 三池并从清单移除。
+/// 卸载状态机：先调 cspice 池卸载一条，成功后才抹掉最近一条实例；失败时清单
+/// 与三池保持卸载前状态。剩余实例归零才清 native 三池，否则按剩余实例重排
+/// 三池的优先级次序。
 ///
 /// `cspice_unload` 是卸载动作的注入点，测试用它模拟 cspice 一侧失败。native
-/// 三池的卸载不会失败，故只需保证 cspice 在前。调用 cspice 期间不持有清单锁
-/// （见 [`loaded_kernels`] 的中毒说明）。PyO3 入口全程持有 GIL，清单状态不会
-/// 被并发改写。
+/// 三池的重排与卸载不会失败，故只需保证 cspice 在前。调用 cspice 期间不持有
+/// 清单锁（见 [`loaded_kernels`] 的中毒说明）。PyO3 入口全程持有 GIL，清单
+/// 状态不会被并发改写。
 fn unload_impl<F>(path: &str, cspice_unload: F) -> Result<(), String>
 where
     F: FnOnce(&str) -> Result<(), String>,
@@ -94,20 +124,38 @@ where
         return Ok(());
     }
     cspice_unload(path)?;
-    let p = std::path::Path::new(path);
-    e2m2e_spice::native_spk::unload(p);
-    e2m2e_spice::native_frame::unload(p);
-    e2m2e_spice::native_time::unload(p);
-    loaded_kernels().retain(|q| q != path);
+    // 在锁内只做清单更新，重排 native 三池放到锁外，避免与 furnish 路径的
+    // 锁次序交叉。
+    let remaining = {
+        let mut instances = loaded_kernels();
+        if let Some(index) = instances.iter().rposition(|p| p == path) {
+            instances.remove(index);
+        }
+        if instances.iter().any(|p| p == path) {
+            Some(instances.clone())
+        } else {
+            None
+        }
+    };
+    match remaining {
+        Some(instances) => sync_native_order(&instances),
+        None => {
+            let p = std::path::Path::new(path);
+            e2m2e_spice::native_spk::unload(p);
+            e2m2e_spice::native_frame::unload(p);
+            e2m2e_spice::native_time::unload(p);
+        }
+    }
     Ok(())
 }
 
 /// 从 Rust 内核池卸载一个内核文件（与 [`spice_furnsh`] 对称）。
 ///
-/// Rust cspice 与 Python spiceypy 独立（见 [`spice_furnsh`] 文档）。
 /// `SPICEManager.load_kernel` 双 furnsh，卸载必须对称：否则 Rust 内核池残留
-/// 已卸载文件，测试结果依赖同进程执行顺序。只卸载清单中
-/// 确已加载的文件，其余静默跳过（保持幂等语义）。
+/// 已卸载文件，测试结果依赖同进程执行顺序。按实例计数卸载，与 CSPICE 和
+/// Python 池一致：同一路径加载几次就要卸载几次，末次卸载才清 native 三池；
+/// 尚有实例时按剩余实例的次序重排 native 三池，保持“末次加载者生效”的优先级。
+/// 只卸载清单中确已加载的文件，其余静默跳过（保持幂等语义）。
 #[pyfunction]
 pub fn spice_unload(path: &str) -> PyResult<()> {
     unload_impl(path, unload_cspice).map_err(pyo3::exceptions::PyRuntimeError::new_err)
@@ -247,9 +295,11 @@ mod tests {
             .iter()
             .map(|(_, p)| p.to_string_lossy().into_owned())
             .collect();
-        // 前置：清掉可能残留的登记，从“已登记且已双登记”开始。
+        // 前置：清掉可能残留的登记（含多实例），从“已登记且已双登记”开始。
         for path in &paths {
-            let _ = unload_impl(path, unload_cspice);
+            while is_tracked(path) {
+                unload_impl(path, unload_cspice).expect("清理残留实例");
+            }
             e2m2e_spice::furnish_kernel(path).expect("双登记内核");
             track_loaded(path);
         }
@@ -296,6 +346,186 @@ mod tests {
             e2m2e_spice::furnish_kernel(path).expect("复原内核");
             track_loaded(path);
         }
+    }
+
+    /// 同一内核重复加载按实例计数：一次卸载只撤销一条，末次卸载才清 native 池。
+    #[test]
+    fn repeated_load_keeps_kernel_until_last_unload() {
+        let _g = lock();
+        let Some(spk) = kernel("de440s.bsp") else {
+            eprintln!("跳过：内核 de440s.bsp 不存在（kernels/ 未下载）");
+            return;
+        };
+        let path = spk.to_string_lossy().into_owned();
+        while is_tracked(&path) {
+            unload_impl(&path, unload_cspice).expect("清理残留实例");
+        }
+        for _ in 0..2 {
+            e2m2e_spice::furnish_kernel(&path).expect("双登记内核");
+            track_loaded(&path);
+        }
+        assert!(e2m2e_spice::native_spk::is_loaded(&spk));
+
+        unload_impl(&path, unload_cspice).expect("第一次卸载");
+        assert!(is_tracked(&path), "还留一条实例，清单不应清空");
+        assert!(
+            e2m2e_spice::native_spk::is_loaded(&spk),
+            "还留一条实例，native 星历池不应清空"
+        );
+
+        unload_impl(&path, unload_cspice).expect("第二次卸载");
+        assert!(!is_tracked(&path), "实例归零后清单应清空");
+        assert!(
+            !e2m2e_spice::native_spk::is_loaded(&spk),
+            "实例归零后 native 星历池应清空"
+        );
+        // 未登记路径再卸载静默返回（幂等语义）。
+        unload_impl(&path, unload_cspice).expect("未登记卸载应静默");
+    }
+
+    /// 优先级次序取每条路径的最后一次加载（与 CSPICE 池里该文件的生效位置一致）。
+    #[test]
+    fn priority_order_uses_last_occurrence() {
+        // 先 a、再 b、再 a：b 的生效位置在第一条 a 之后，a 的最后一条在末尾。
+        let instances: Vec<String> = ["a", "b", "a"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(
+            super::priority_order(&instances),
+            vec![std::path::PathBuf::from("b"), std::path::PathBuf::from("a")]
+        );
+    }
+
+    /// 交错重载后部分卸载，native 星历池的优先级次序须跟随剩余实例前移。
+    #[test]
+    fn partial_unload_reorders_native_pools() {
+        let _g = lock();
+        let (Some(first), Some(second)) = (kernel("de421.bsp"), kernel("de440s.bsp")) else {
+            eprintln!("跳过：内核 de421.bsp 或 de440s.bsp 不存在（kernels/ 未下载）");
+            return;
+        };
+        let paths: Vec<String> = [&first, &second]
+            .iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect();
+        // 记住进入时的实例数，结束时按数量复原：本二进制里其他用例共享这两池。
+        let before = [instance_count(&paths[0]), instance_count(&paths[1])];
+
+        // 依次加载 A、B、A：A 的生效位置在 B 之后。
+        for path in [&paths[0], &paths[1], &paths[0]] {
+            e2m2e_spice::furnish_kernel(path).expect("双登记内核");
+            track_loaded(path);
+        }
+        assert_eq!(
+            relative_spk_order(&first, &second),
+            vec![second.clone(), first.clone()]
+        );
+
+        // 卸载 A 一次：剩余 A 是更早的那条实例，优先级落到 B 之后。
+        unload_impl(&paths[0], unload_cspice).expect("第一次卸载");
+        assert_eq!(
+            relative_spk_order(&first, &second),
+            vec![first.clone(), second.clone()]
+        );
+
+        // 复原：把本次增加的实例逐个卸掉，回到进入时的数量。
+        for (path, count) in paths.iter().zip(before) {
+            while instance_count(path) > count {
+                unload_impl(path, unload_cspice).expect("复原实例数");
+            }
+        }
+    }
+
+    /// 交错重载后部分卸载，帧池与时间池的次序同样跟随剩余实例。
+    #[test]
+    fn partial_unload_reorders_text_pools() {
+        let _g = lock();
+        let (Some(fk), Some(lsk_old), Some(lsk_new)) = (
+            kernel("SPICELunaFrameKernel.tf"),
+            kernel("naif0011.tls"),
+            kernel("naif0012.tls"),
+        ) else {
+            eprintln!("跳过：帧或闰秒内核不存在（kernels/ 未下载）");
+            return;
+        };
+        // 第二份帧内核：同一内容的临时副本，用来观察两份 FK 的注册次序。
+        let fk_copy = std::env::temp_dir().join("e2m2e-reorder-probe.tf");
+        std::fs::copy(&fk, &fk_copy).expect("复制帧内核");
+        let paths: Vec<String> = [&fk, &fk_copy, &lsk_old, &lsk_new]
+            .iter()
+            .map(|p| p.to_string_lossy().into_owned())
+            .collect();
+        let before: Vec<usize> = paths.iter().map(|p| instance_count(p)).collect();
+        let supply = |path: &str| {
+            e2m2e_spice::furnish_kernel(path).expect("双登记内核");
+            track_loaded(path);
+        };
+
+        // 帧池：依次加载 A、B、A，再卸载 A 一次，A 的生效位置回到 B 之前。
+        supply(&paths[0]);
+        supply(&paths[1]);
+        supply(&paths[0]);
+        unload_impl(&paths[0], unload_cspice).expect("卸载帧内核一次");
+        assert_eq!(
+            filtered(&e2m2e_spice::native_frame::fk_paths(), &fk, &fk_copy),
+            vec![fk.clone(), fk_copy.clone()]
+        );
+
+        // 时间池：依次加载旧表、新表、旧表，再卸载旧表一次，生效者回到新表。
+        supply(&paths[2]);
+        supply(&paths[3]);
+        supply(&paths[2]);
+        unload_impl(&paths[2], unload_cspice).expect("卸载闰秒内核一次");
+        assert_eq!(
+            filtered(&e2m2e_spice::native_time::lsk_paths(), &lsk_old, &lsk_new),
+            vec![lsk_old.clone(), lsk_new.clone()]
+        );
+        let delta = e2m2e_spice::native_time::deltet(540_000_000.0, false).expect("闰秒表可用");
+        assert!(
+            (delta - 69.184).abs() < 0.01,
+            "2017 年及以后应取 naif0012 的闰秒表，实际 {delta}"
+        );
+
+        for (path, count) in paths.iter().zip(before) {
+            while instance_count(path) > count {
+                unload_impl(path, unload_cspice).expect("复原实例数");
+            }
+        }
+        let _ = std::fs::remove_file(&fk_copy);
+    }
+
+    /// 给定池次序里这两个路径的相对次序。
+    fn filtered(paths: &[PathBuf], first: &PathBuf, second: &PathBuf) -> Vec<PathBuf> {
+        paths
+            .iter()
+            .filter(|p| *p == first || *p == second)
+            .cloned()
+            .collect()
+    }
+
+    /// 清单里某路径的实例数。
+    fn instance_count(path: &str) -> usize {
+        super::loaded_kernels()
+            .iter()
+            .filter(|p| *p == path)
+            .count()
+    }
+
+    /// native 星历池里这两个内核的相对次序（由低到高），过滤掉其他用例的内核。
+    fn relative_spk_order(first: &PathBuf, second: &PathBuf) -> Vec<PathBuf> {
+        spk_order()
+            .into_iter()
+            .filter(|p| p == first || p == second)
+            .collect()
+    }
+
+    /// native 星历池里各文件的次序（按首次出现去重，即优先级由低到高）。
+    fn spk_order() -> Vec<PathBuf> {
+        let mut order: Vec<PathBuf> = Vec::new();
+        for (path, _) in e2m2e_spice::native_spk::segments() {
+            if !order.contains(&path) {
+                order.push(path);
+            }
+        }
+        order
     }
 
     /// 内核在对应 native 池中的登记状态（按文件类型分派）。

@@ -44,8 +44,8 @@ def de421_datum_env():
     两个星历基准下的位置在 :class:`TestDe421PositionSource` 里用“换内核再查一次”
     的顺序方式取得。
 
-    卸载一律走 ``SPICEManager.unload_kernel``，保证 Python/Rust 双实例对称卸载
-    （见 manager.unload_kernel 注释）。
+    卸载一律走 ``SPICEManager.unload_kernel``，保证 Python 池与 Rust 侧内核后端
+    按同一份实例清单对称卸载（见 manager.unload_kernel 注释）。
     """
     de421 = SPICEManager()
     de440s = SPICEManager()
@@ -173,8 +173,8 @@ class TestDe421PositionSource:
     ) -> dict[str, tuple[np.ndarray, np.ndarray]]:
         """按星历基准返回 ``(manager 位置, Rust 后端位置)``。
 
-        第二遍只装星历内核，不重复装模块 fixture 已经装过的共享内核。Rust 侧的
-        卸载按路径整体移除内核，不按实例计数，重复装卸会让共享内核在 Rust 侧消失。
+        第二遍只装星历内核，不重复装模块 fixture 已经装过的共享内核：本用例只
+        切换星历口径，重复装卸只会无谓地改变池内次序与 GM 簿记。
         """
         spice_421 = de421_datum_env["de421"]
         spice_440 = de421_datum_env["de440s"]

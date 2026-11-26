@@ -179,3 +179,21 @@ PR #683 评审发现三处与本 ADR 自身声明不符的缺口。一是 datum 
 
 - 决策 1 到 6 不变，GM 跟随已加载内核的规则不变。
 - 两个星历基准之间的差此后不作任何验收。
+
+## 修订（2026-11-26，#938）：装卸按实例清单簿记，Rust 侧清单与 GM 簿记随池同步
+
+### 背景
+
+上文 2026-09-26（c）第 3 条把“一次 `unload` 恰为本次 `furnsh` 的逆操作”写在 Python 池的回滚论证里。该性质来自 CSPICE 的按实例计数：同一文件重复 `furnsh` 使池内多一条，`unload` 抹掉最近的一条。Rust 侧的内核清单自始按路径去重，`spice_unload` 第一次调用就把内核从 native 星历、帧、时间三池与清单整体移除，cspice 池只少一条（剩下的那条因清单已删而此后再也卸不到）。`load_kernel` 每次都双 furnsh，于是同一内核加载两次再卸载一次之后，Python 侧仍能查询，Rust 侧报 `NATIVE_FRAME_UNKNOWN_FRAME` 或找不到数据。同一场景下 GM 簿记也在第一次卸载就删去条目，`ephemeris_datum` 提前回落，而位置仍来自该内核，位置与 GM 口径失配，违反决策 1。
+
+### 决策
+
+1. **两侧都按实例清单簿记。** Rust 侧清单与 CSPICE 池同构：`spice_furnsh` 追加一条实例，`spice_unload` 抹掉最近的一条，cspice 卸载失败时清单与三池保持卸载前状态。同一文件的生效位置是它最近一条实例的位置，故部分卸载后优先级可能前移：尚有实例时按剩余实例的末次出现次序重排 native 星历、帧与时间三池，计数归零才清池。语义与 CSPICE `unload` 抹掉最近一次 `furnsh` 一致。
+2. **GM 簿记是池的投影。** `unload_kernel` 成功后按 CSPICE 池的实际状态重建星历簿记：扫描池内加载次序，按文件末次出现去重并映射到 datum。这样部分卸载既不会误删仍生效的口径，也不会把内核留在它的旧末位（交错重载时它的生效位置会前移到更早那条实例之后）。查询池失败时保留现有簿记并告警。
+3. **记录措辞跟随实现。** Rust 侧自 ADR 0051 与 ADR 0056 起是纯 Rust 后端（native 星历、帧与时间池）加一份自有 cspice 池（只用于内核注册与校验），`load_kernel` 注释、Rust 绑定文档与相关测试文档不再称其为独立的 CSPICE 实例。决策 1 到 6 与修订（c）的锁和回滚契约不变。
+
+### 后果
+
+- 同一内核加载 N 次，前 N-1 次卸载不改变两侧的可查询性，第 N 次卸载才使两侧都查不到该内核，卸载未加载内核仍静默跳过。
+- 部分卸载后的口径与位置一致，包括与其他星历内核交错重载的情形：先加载 A、再加载 B、再加载 A，随后卸载 A 一次，CSPICE 池去掉最近那条 A，池内生效者回到 B，两侧的查询与 GM 都按 B。
+- 守卫：`tests/data/kernels/test_dual_instance_sync.py::test_repeated_load_survives_until_last_unload`、`tests/data/kernels/test_spice_manager.py::TestEphemerisDatumGM::test_repeated_load_keeps_datum_until_last_unload`、Rust 单测 `repeated_load_keeps_kernel_until_last_unload` 与 `partial_unload_reorders_native_pools`。
