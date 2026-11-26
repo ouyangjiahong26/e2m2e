@@ -273,15 +273,20 @@ def test_delta_v_does_not_worsen_with_refinement():
     16 段与 32 段是同一模型的两次离散，细化后的解不应比粗离散更费。推力取 5 N
     的近脉冲档，段界远不激活。Hohmann 冲量下界与 Edelbaum 连续上界是另外两个
     模型，不再用它们给离散解设带（#932）。
+
+    实测 16 段解 5.538573 km/s，32 段解 5.442363 km/s，细化差值 -0.096210 km/s。
+    maxiter 从 200 到 2000、ftol 从 1e-7 到 1e-12 与颠倒两次求解次序，差值落在
+    -0.096076 到 -0.096210 km/s（maxiter=200 时 32 段用完迭代次数，差值仍为负），
+    始终远离零，收敛噪声不需要余量（#939）。
     """
     problem = _helio_150_problem(SimsFlanaganPropulsion.constant(5.0, 3000.0))
     sol16 = problem.solve(16, guess="edelbaum")
     assert sol16.status.name == "CONVERGED", sol16.message
 
-    # 细化不离散变差（n=32 需更多 SLSQP 迭代：96 变量解析雅可比收敛耗时）。
+    # n=32 有 96 个变量，maxiter=200 会用完迭代次数，给到 800 才收敛。
     sol32 = problem.solve(32, guess="edelbaum", maxiter=800)
     assert sol32.status.name == "CONVERGED", sol32.message
-    assert sol32.delta_v_total_km_s <= sol16.delta_v_total_km_s + 0.3
+    assert sol32.delta_v_total_km_s <= sol16.delta_v_total_km_s
 
 
 def test_analytic_jacobian_matches_finite_difference():
