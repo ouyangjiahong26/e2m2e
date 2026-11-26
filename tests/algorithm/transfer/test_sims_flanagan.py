@@ -1,12 +1,13 @@
 """Sims-Flanagan 单 leg rendezvous 预设计求解器验证（issue #740）。
 
 对照 issue #740 验收清单：后验闸门与入参校验（接口）、合成控制转录复现（④
-机制）、匹配点连续性与段可行域（② 不变量）、零推力退化（③）、日心 Hohmann
-Delta V 带（① 带）、解析雅可比对中心差分（④ 机制，守 #739 STM 推导链）。
+机制）、匹配点连续性与段可行域（② 不变量）、零推力退化（③）、日心算例的
+分段细化比较、解析雅可比对中心差分（④ 机制，守 #739 STM 推导链）。
 
-oracle 口径（ADR 0055）：① 带下界为 Hohmann 双脉冲闭式、上界为 Edelbaum
-闭式（① 定义性公式，容差 2% 离散裕度）；② 为不变量复算；③ 为退化对照；
-④ 为机制/守恒与 FD 交叉验证。⑦ 类结果性数值（文献算例收敛 Delta V）禁入断言。
+oracle 口径（ADR 0055）：② 为不变量复算；③ 为退化对照；④ 为机制/守恒与 FD
+交叉验证；分段细化是同一模型两次离散之间的比较。Hohmann 冲量下界与 Edelbaum
+连续上界是另外两个模型，不再给离散解设带（#932）。⑦ 类结果性数值（文献算例
+收敛 Delta V）禁入断言。
 
 纯 conic 档二体，无需 SPICE 内核。
 """
@@ -21,8 +22,6 @@ from e2m2e.algorithm.transfer import (
     G0_MPS2,
     SimsFlanaganProblem,
     SimsFlanaganPropulsion,
-    edelbaum_delta_v,
-    hohmann_delta_v,
     hohmann_tof,
 )
 from e2m2e.integrators import propagate_kepler_py
@@ -268,28 +267,16 @@ def test_zero_thrust_degeneration():
     np.testing.assert_allclose(sol.forward_states[-1], direct, atol=1e-9)
 
 
-def test_delta_v_sanity_band():
-    """日心 1→1.5 AU 的 Delta V 带宽（① 带：Hohmann 下界、Edelbaum 上界）。
+def test_delta_v_does_not_worsen_with_refinement():
+    """日心 1 AU → 1.5 AU 算例加密分段后总 Delta V 不变差。
 
-    Delta V_SF >= dv1+dv2（双脉冲 Hohmann 是同 tof 任务的冲量下界）；有限推力
-    离散解不超过 Edelbaum 螺旋闭式的 1.02 倍。推力取 5 N（段界远不激活、
-    近脉冲品质）：0.5 N 档在 Hohmann tof 内属推力饥饿工况（离散可达域
-    收缩，总 Delta V 收敛到 ~2×Edelbaum，见 n=64/128 实测趋势），带宽断言
-    不成立于该参数化，故本用例取近脉冲推力档。细化对照取 n=16→32：n=8
-    解（5.9182）已超上界带宽（近脉冲档下 n=16 才进入带宽），依计划
-    contingency 记录离散化理由；细化不减质断言（n=32 对照）保持。
+    16 段与 32 段是同一模型的两次离散，细化后的解不应比粗离散更费。推力取 5 N
+    的近脉冲档，段界远不激活。Hohmann 冲量下界与 Edelbaum 连续上界是另外两个
+    模型，不再用它们给离散解设带（#932）。
     """
-    r1, r2 = AU_KM, 1.5 * AU_KM
-    v1 = float(np.sqrt(MU_SUN / r1))
-    v2 = float(np.sqrt(MU_SUN / r2))
-    dv1, dv2 = hohmann_delta_v(r1, r2, MU_SUN)
-    edelbaum = edelbaum_delta_v(v1, v2)
-
     problem = _helio_150_problem(SimsFlanaganPropulsion.constant(5.0, 3000.0))
     sol16 = problem.solve(16, guess="edelbaum")
     assert sol16.status.name == "CONVERGED", sol16.message
-    assert dv1 + dv2 <= sol16.delta_v_total_km_s
-    assert sol16.delta_v_total_km_s <= 1.02 * edelbaum + 1e-6
 
     # 细化不离散变差（n=32 需更多 SLSQP 迭代：96 变量解析雅可比收敛耗时）。
     sol32 = problem.solve(32, guess="edelbaum", maxiter=800)

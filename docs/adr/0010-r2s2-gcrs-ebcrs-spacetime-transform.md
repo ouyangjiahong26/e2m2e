@@ -97,10 +97,11 @@ Key decisions:
   offset, ignoring TT/TDB distinction): the spatial difference is precisely the
   relativistic correction — between millimeters and hundreds of meters at
   Earth-Moon distances; time difference within TDB-TT's ±1.7 ms envelope
-  (assertion threshold relaxed to 3 ms);
+  (assertion threshold relaxed to 3 ms) (withdrawn 2026-11-26 by #932, see the
+  revision at the end);
 - Differential against e2m2e's existing SPICE chain (SPICEManager + de440s),
   tolerance 1 km — meant to catch wiring errors (axes, origins, units), not to
-  grade accuracy;
+  grade accuracy (withdrawn 2026-11-26 by #932, see the revision at the end);
 - Pure timescale conversion at the geocenter vs ERFA `dtdb` (Fairhead &
   Bretagnon analytic model): sub-millisecond agreement;
 - Two error paths: ephemeris missing time ephemeris (de440s.bsp) and file
@@ -120,3 +121,29 @@ difference vs same-ephemeris Newtonian reference (i.e., relativistic
 correction) 0.20 m at LEO and 10.1 m at lunar distance (~365 thousand km);
 TDB-TT ±0.36 ms; difference vs ERFA `dtdb` independent model at the geocenter
 < 0.03 us.
+
+## Revision (2026-11-26, #932 cross-model comparisons)
+
+The two differential bullets in the Verification section are withdrawn. Both
+set thresholds on the difference between the r2s2 relativistic transformation
+and a different model. The same-ephemeris Newtonian translation bounds the
+relativistic correction from below and above and bounds the time difference at
+3 ms. The SPICE chain comparison bounds the position difference at 1 km.
+Neither reference is the same physical model as r2s2, so the differences
+measure the relativistic correction and the ephemeris mismatch, not the
+correctness of the wrapper. The classes `TestVsNewtonianReference` and
+`TestVsSpiceChain` are removed from
+`tests/algorithm/coordinate/test_gcrs_ebcrs.py`.
+
+What remains is the bidirectional round-trip closure, the pure time-scale
+conversion at the geocenter against ERFA `dtdb` (an independent realization of
+the same defined quantity), and the two error paths.
+
+Coverage that is given up: the round trip cannot detect an axis or origin error
+that is consistent in both directions, and no same-model absolute reference for
+the GCRS to EBCRS orientation is available at the Python level. A geocenter
+check is a candidate if the transformation of the zero GCRS position reduces to
+the plain Earth-to-EMB translation of the ephemeris. It needs the time-ephemeris
+kernel and was not verified here, so it is left for later. The INPOP21a
+measurements in the Remarks section are historical records, not acceptance
+criteria.

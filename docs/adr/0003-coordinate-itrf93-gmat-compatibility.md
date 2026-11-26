@@ -53,7 +53,8 @@ optional clamping outside EOP coverage.
      `<1e-12` when high-precision kernels are available.
    - `GMATITRFAxes` initially sanity-checks against SPICE `ITRF93` at about
      `1e-7`; main native-chain verification is carried by parser/time/EOP/
-     per-stage tests.
+     per-stage tests. (The sanity check against SPICE `ITRF93` was withdrawn
+     2026-11-26 by #932, see the revision at the end.)
 
 6. **Test fixtures and data strategy are explicit.**
    - Committed slim text fixtures cover J2000, the 2017 leap-second boundary,
@@ -107,4 +108,49 @@ optional clamping outside EOP coverage.
 - If exact agreement with GMAT XYS interpolation is required later, implement
   a GMAT-table-backed `XysProvider`.
 - Tighten native-vs-SPICE tolerances only after equivalence of data sources,
-  interpolation, and model versions is proven.
+  interpolation, and model versions is proven. (Moot after the 2026-11-26
+  revision: agreement with SPICE `ITRF93` is no longer an acceptance criterion
+  for the native chain.)
+
+## Revision (2026-11-26, #932 cross-model comparisons)
+
+The second tier of decision 5 is withdrawn, together with two related tests
+that were not recorded in this ADR. `TestITRFApproxAxesConsistencyWithITRF93`
+compared the approximate axes with SPICE `ITRF93` at 2e-2, and
+`tests/algorithm/coordinate/test_iau_2006_pyerfa.py` compared the truncated
+precession and nutation series with the SOFA routines at 5e-5. In each case the
+two sides are different Earth-orientation models: the native GMAT chain against
+the SPICE realization, the approximate axes against `ITRF93`, and the truncated
+series against the full IAU 2006/2000A series. A bound on such a difference
+only shows that one approximation stays near another model. It cannot show that
+the chain is assembled correctly, and a loose bound hides real defects.
+
+The replacement checks are as follows:
+
+- `GmatItrfReduction.rotation_and_rate` equals the transpose of the ERFA
+  `c2t06a` matrix built from the same TT, UT1 and polar-motion inputs, and
+  `GMATITRFAxes.rotation_matrix` exposes that rotation. This verifies the CIO
+  reduction from its own stages. The parser, time and EOP stages keep their
+  tests.
+- `ITRFApproxAxes.rotation_matrix` is the `IAU2000EqAxes` precession matrix
+  multiplied on the right by a pure rotation about z. Its angle equals the
+  published GMST82 formula plus the projection of the nutation in longitude on
+  the equator, `dpsi cos eps0`, taken from the module's own `nutation_angles`,
+  and the test checks that term to 1e-12. Proper rotation is asserted for both
+  classes.
+- The obliquity of `iau_2006` equals the IAU 2006 polynomial truncated to cubic
+  terms. The precession and nutation angles are regression-pinned at T = 1 to
+  the literal values of the module's own polynomials, because no same-model
+  reference exists for them: relative to the IAU 2006 Fukushima-Williams angles
+  that the module documentation cites, the module's zeta and z polynomials omit
+  the constant terms of plus and minus 2.65 arcsec and differ in some quadratic
+  and cubic coefficients (at T = 1 the constants account for 2.65 arcsec per
+  angle and the coefficients for 3e-5 arcsec; the constants cancel largely but
+  not exactly in the matrix composition), the nutation keeps only the lunar
+  node term, and neither has a second independent implementation. The pins lock
+  the coefficients and the arcsecond conversion. The matrices equal the
+  composition documented in the module, and the four matrices are proper
+  rotations.
+
+Decision 1 is unchanged. `ITRF93` remains the default high-precision frame and
+`ITRFApproxAxes` remains low-precision and educational.

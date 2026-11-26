@@ -1,14 +1,15 @@
-"""BCR4BP 方程、变分方程及其相对 CR3BP 的退化测试。"""
+"""BCR4BP 方程、变分方程、相对 CR3BP 的退化测试，以及与同一模型惯性参照的等价。"""
 
 from __future__ import annotations
 
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose
+from scipy.integrate import solve_ivp
 
 from e2m2e.algorithm.dynamics import BCR4BPDynamics, BCR4BPSystem, CR3BPDynamics, CR3BPSystem
 from e2m2e.algorithm.dynamics.potential import pseudo_potential_hessian
-from e2m2e.data.constants import SECONDS_PER_DAY, Datum
+from e2m2e.data.constants import Datum
 
 pytestmark = pytest.mark.theory
 
@@ -134,72 +135,62 @@ def test_bcr4bp_rejects_jacobi_constant(bcr4bp_dynamics, sample_state):
         bcr4bp_dynamics.compute_jacobi_constant(sample_state)
 
 
-@pytest.mark.spice
-class TestBCR4BPEphemerisComparison:
-    """双圆模型与含地月日点质量星历模型的短期能力对照。"""
+def _rotate_about_z(angle: float) -> np.ndarray:
+    """绕 z 轴的旋转矩阵。"""
+    cos_angle, sin_angle = np.cos(angle), np.sin(angle)
+    return np.array([[cos_angle, -sin_angle, 0.0], [sin_angle, cos_angle, 0.0], [0.0, 0.0, 1.0]])
 
-    def test_short_propagation_stays_within_the_bicircular_model_error_scale(
-        self,
-        spice_manager,
-        spice_eph_system,
-        spice_syn_j2000,
-        reference_epoch,
-        sample_state,
-    ):
-        from e2m2e.algorithm.coordinate.coordinate_system import CoordinateSystem
-        from e2m2e.algorithm.coordinate.standard_axes import ICRSAxes
-        from e2m2e.algorithm.coordinate.standard_origins import CelestialBodyOrigin
-        from e2m2e.algorithm.forces import ForceModel, PointMassGravity, ThirdBodyGravity
 
-        et0 = spice_manager.utc_to_et(reference_epoch)
-        spice_eph_system.coordinate_system = CoordinateSystem(
-            axes=ICRSAxes(),
-            origin=CelestialBodyOrigin(body="EARTH", spice=spice_manager),
-        )
-        solar_position = np.asarray(spice_eph_system.get_body_position("SUN", et0), dtype=float)
-        solar_synodic = spice_syn_j2000.j2000_to_synodic(
-            np.concatenate([solar_position, np.zeros(3)]), 0.0, et0
-        )
-        bcr4bp = BCR4BPDynamics(
-            BCR4BPSystem.earth_moon(
-                sun_phase0=float(np.arctan2(solar_synodic[1], solar_synodic[0]))
-            )
-        )
-        cr3bp = CR3BPDynamics(spice_syn_j2000.cr3bp_system)
-        initial_j2000 = spice_syn_j2000.synodic_to_j2000(sample_state, 0.0, et0)
+def _inertial_reference(system: BCR4BPSystem, state: np.ndarray, tau_end: float) -> np.ndarray:
+    """同一双圆模型在惯性系积分的末态，换算回会合系。
 
-        def ephemeris_final_state(days: float) -> np.ndarray:
-            force_model = ForceModel(
-                spice_eph_system,
-                forces=[
-                    PointMassGravity("EARTH"),
-                    ThirdBodyGravity("MOON"),
-                    ThirdBodyGravity("SUN"),
-                ],
-            )
-            force_model.max_step = 600.0
-            return np.asarray(
-                force_model.propagate(
-                    initial_j2000, (et0, et0 + days * SECONDS_PER_DAY), max_steps=1_000_000
-                )["states"][-1]
-            )
+    地球与月球沿圆轨道绕地月质心运动，角速度为 1，太阳在惯性系的角速度是会合系
+    角速度 ``omega_s`` 加 1。航天器受三个天体的引力，并扣除太阳对质心的引力。末态经
+    绕 z 轴的反向旋转与科氏速度项换回会合系。参照只用 ``BCR4BPSystem`` 的公开参数，
+    是同一物理模型在另一参考系中的表示。
+    """
+    mu = system.mu
+    sun_mass = system.sun_mass
+    sun_distance = system.sun_distance
+    sun_rate = system.sun_angular_rate + 1.0
+    sun_phase0 = system.sun_phase0
+    angular_velocity = np.array([0.0, 0.0, 1.0])
 
-        def model_final_state(dynamics, days: float) -> np.ndarray:
-            final_time = days * SECONDS_PER_DAY / bcr4bp.system.characteristic_time
-            result = dynamics.propagate(sample_state, (0.0, final_time))
-            return spice_syn_j2000.synodic_to_j2000(result["states"][-1], final_time, et0)
+    def rhs(tau: float, inertial_state: np.ndarray) -> np.ndarray:
+        rotation = _rotate_about_z(tau)
+        earth = rotation @ np.array([-mu, 0.0, 0.0])
+        moon = rotation @ np.array([1.0 - mu, 0.0, 0.0])
+        sun_phase = sun_phase0 + sun_rate * tau
+        sun = sun_distance * np.array([np.cos(sun_phase), np.sin(sun_phase), 0.0])
+        position = inertial_state[:3]
+        acceleration = -(1.0 - mu) * (position - earth) / np.linalg.norm(position - earth) ** 3
+        acceleration = acceleration - mu * (position - moon) / np.linalg.norm(position - moon) ** 3
+        acceleration = (
+            acceleration - sun_mass * (position - sun) / np.linalg.norm(position - sun) ** 3
+        )
+        acceleration = acceleration + sun_mass * (-sun) / np.linalg.norm(sun) ** 3
+        return np.concatenate([inertial_state[3:], acceleration])
 
-        ephemeris_one_day = ephemeris_final_state(1.0)
-        bcr4bp_one_day_error = float(
-            np.linalg.norm(model_final_state(bcr4bp, 1.0)[:3] - ephemeris_one_day[:3])
-        )
-        assert bcr4bp_one_day_error < 2_000.0
+    inertial_initial = np.concatenate(
+        [state[:3], state[3:] + np.cross(angular_velocity, state[:3])]
+    )
+    solution = solve_ivp(
+        rhs, (0.0, tau_end), inertial_initial, method="DOP853", rtol=1e-12, atol=1e-12
+    )
+    assert solution.success
+    back_rotation = _rotate_about_z(-tau_end)
+    position = back_rotation @ solution.y[:3, -1]
+    velocity = back_rotation @ solution.y[3:, -1] - np.cross(angular_velocity, position)
+    return np.concatenate([position, velocity])
 
-        ephemeris_two_days = ephemeris_final_state(2.0)
-        bcr4bp_two_day_error = float(
-            np.linalg.norm(model_final_state(bcr4bp, 2.0)[:3] - ephemeris_two_days[:3])
-        )
-        cr3bp_two_day_error = float(
-            np.linalg.norm(model_final_state(cr3bp, 2.0)[:3] - ephemeris_two_days[:3])
-        )
-        assert bcr4bp_two_day_error < cr3bp_two_day_error
+
+@pytest.mark.parametrize("sun_phase0", [0.0, 1.0, np.pi])
+def test_propagation_matches_inertial_reference_of_the_same_model(sun_phase0, sample_state):
+    """双圆模型在会合系的传播与同一模型在惯性系的参照等价。"""
+    system = BCR4BPSystem.earth_moon(sun_phase0=sun_phase0)
+    tau_end = 2.0
+
+    result = BCR4BPDynamics(system).propagate(sample_state, (0.0, tau_end))
+
+    reference = _inertial_reference(system, sample_state, tau_end)
+    assert_allclose(result["states"][-1], reference, rtol=0.0, atol=1e-9)

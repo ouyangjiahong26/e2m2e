@@ -25,14 +25,14 @@
 |---|---|---|
 | 0001 | Withdraw Protocol seams | Adopted |
 | 0002 | Rust integrator core, Python-controlled dynamics | Adopted (with multiple revisions; spice feature statements superseded by ADR 0076) |
-| 0003 | Axes, ITRF93 defaults, GMAT-compatible Earth orientation | Adopted |
+| 0003 | Axes, ITRF93 defaults, GMAT-compatible Earth orientation | Adopted (decision 5's sanity check against SPICE `ITRF93` withdrawn 2026-11-26, #932) |
 | 0004 | ForceModel config-driven | Adopted |
 | 0005 | TwoLevelMultipleShooting as an independent algorithm | Adopted (revoked 2026-08-13: implementation deleted, see revision at end) |
 | 0006 | Unified ephemeris-correction seam with registry dispatch | Adopted (revoked 2026-08-13: implementation deleted, see revision at end) |
 | 0007 | Dynamic-axes state injection scheme | Adopted (decisions 5 and 6 revised by ADR 0062) |
 | 0008 | Revoke runtime freezing of Axes / Origin / CoordinateSystem | Adopted (freezing mechanism rejected and reverted) |
 | 0009 | Enable spice feature for release wheels | Adopted (implemented; feature made mandatory by ADR 0076) |
-| 0010 | r2s2 integration and TDT+GCRS ↔ TDB+EBCRS spacetime conversion | Adopted (implemented) |
+| 0010 | r2s2 integration and TDT+GCRS ↔ TDB+EBCRS spacetime conversion | Adopted (implemented; the two differential checks against other models withdrawn 2026-11-26, #932) |
 | 0011 | Five-layer architecture and radical full renaming | Adopted (implemented) |
 | 0012 | Dependency-direction rules with CI import checks | Adopted (implemented; dependency table and enforcement scope revised by ADR 0039) |
 | 0013 | Verification strategy: complete tasks by definition | Adopted (test-tiering clause superseded by ADR 0021) |
@@ -56,7 +56,7 @@
 | 0031 | Orbit catalog: record format, storage layout, query interface | Adopted (decision 4 overturned by ADR 0045; decisions 1, 2, 5 revised by ADR 0045; decision 7 revised by ADR 0043) |
 | 0032 | HJB dynamics in a new crate plus binding-layer generic entry | Adopted |
 | 0033 | HJB low-thrust toolchain: value-function product contract and online query interface | Adopted |
-| 0034 | Scope of the ephemeris force-model Hamiltonian | Adopted |
+| 0034 | Scope of the ephemeris force-model Hamiltonian | Adopted (decision 6(c) withdrawn 2026-11-26, #932) |
 | 0035 | GUI sidecar stdio protocol: shared Facade envelope, large arrays over binary frames | Adopted |
 | 0036 | CR3BP baseline orbit-family dataset: precomputed full-family data shipped with the package | Adopted |
 | 0037 | Test suite time budget, minimal real-call coverage, and e2e test boundaries | Adopted (per-test and per-file time ceilings and their machine gate withdrawn 2026-10-16, decisions 2 to 4 stand) |
@@ -70,14 +70,14 @@
 | 0045 | 轨道记录粒度，一轨一记录，族为标签 | 已采纳（已实现） |
 | 0046 | 贡献流程，模板、type/kind/area 标签与 Project 流水线 | 已采纳（已实施，决策 4 经 ADR 0064 修订） |
 | 0047 | 轨道库归属，库不维护数据库，提供建库基础设施 | 已采纳（已实现，决策 4 分发位置经 ADR 0064 修订） |
-| 0048 | 星历 datum 与 GM 的配对，GM 跟随已加载星历内核 | 已采纳（已实现，修订 ADR 0022 决策 4） |
+| 0048 | 星历 datum 与 GM 的配对，GM 跟随已加载星历内核 | 已采纳（已实现，修订 ADR 0022 决策 4，位置差量级守卫于 2026-11-26 撤回，见 #932） |
 | 0049 | NRLMSISE-00 大气密度模型与大气接口的历元/地理位置扩展 | 已采纳（已实现） |
 | 0050 | Sims-Flanagan 工具链双档保真度，问题级 backend，conic 快筛档先交付 | 已采纳（conic 档随 #725 实施，星历档另开切片） |
 | 0051 | 纯 Rust DAF + SPK Type 2 星历读取后端（#639 Phase A） | 已采纳（已实现） |
 | 0052 | Lambert 内核迁移 pykep-core（评估后否决） | 已否决（性能门 revs=1 未过） |
 | 0053 | 通用多段参数优化框架，后置归纳，三个具体模块交付后一次性抽象回迁 | 已采纳 |
 | 0054 | 行星际 MGA 与 Sims-Flanagan 预设计以独立 Facade 任务级工具暴露 | 已采纳（决策记录，实现随 #725/#726） |
-| 0055 | 验收 oracle 类别化与文献数值边界，①–⑥ 断言、⑦ 仅注释 | 已采纳（断言实践随迁移切片交付） |
+| 0055 | 验收 oracle 类别化与文献数值边界，①–⑥ 断言、⑦ 仅注释 | 已采纳（断言实践随迁移切片交付，Sims-Flanagan 的 Delta V sanity 带于 2026-11-26 撤回，见 #932） |
 | 0056 | 纯 Rust BPC Type 2 帧旋转 + FK/文本 PCK/LSK 内核后端（#685 Phase B） | 已采纳（已实现） |
 | 0057 | cspice 依赖从本地 vendor 切换至 cislunarspace/cspice-rs | 已采纳（已实现） |
 | 0058 | e2m2e-forces 拆出 e2m2e-dyn，非力任务设计模块迁出 | 已采纳（已实现） |

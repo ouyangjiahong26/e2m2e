@@ -8,8 +8,10 @@ GMAT 的命令并退出（退出码 0，与 ``compare_with_gmat.py`` 一致）�
 场景：400 km / 51.6° LEO，三体点质量力模型（Earth + Luna/Sun），自历元
 2025-06-21T11:00:06 UTC 反向积分 1 天。两侧时刻均递减，按时刻插值对齐。
 
-预期量级：星历口径差（GMAT DE405 vs e2m2e DE440 月/日位置差）主导，
-1 天 LEO 约 10–100 m 量级为正常；数量级异常（km 级）即说明反向路径有问题。
+残差的来源：GMAT 默认用 DE405，e2m2e 用 DE440，两侧的月球与太阳位置不是同一
+星历口径，位置残差由这项口径差主导。脚本只把残差序列打印出来作诊断，不设正常
+量级，也不据此判断反向传播是否正确（#932）。反向路径的正确性由同模型的检验
+覆盖，见 ``tests/algorithm/propagation/test_propagation.py`` 的反向再正向闭合。
 """
 
 from __future__ import annotations
@@ -179,26 +181,28 @@ def _propagate_e2m2e_backward(output_dir: Path) -> dict[str, Any]:
 
 def _write_report(
     e2m2e_time: npt.NDArray[np.floating],
-    pos_err_m: npt.NDArray[np.floating],
+    pos_residual_m: npt.NDArray[np.floating],
     output_dir: Path,
 ) -> Path:
-    """写纯文本对比报告。"""
+    """写纯文本对比报告，残差只作诊断。"""
     report_path = output_dir / "backward_comparison_report.txt"
-    max_pos_m = float(np.max(pos_err_m))
-    final_pos_m = float(pos_err_m[-1])
+    max_pos_m = float(np.max(pos_residual_m))
+    final_pos_m = float(pos_residual_m[-1])
     et0 = float(e2m2e_time[0])
+    note = "残差由两侧星历口径不同主导（GMAT DE405，e2m2e DE440），只作诊断，不判定对错。"
 
     lines: list[str] = []
     lines.append("# 反向传播对比报告：GMAT vs e2m2e")
     lines.append("")
-    lines.append(f"- 最大位置误差：{max_pos_m:.3f} m")
-    lines.append(f"- 末位置误差：{final_pos_m:.3f} m")
-    lines.append("- 预期量级：星历口径差主导，1 天 LEO 约 10–100 m 为正常")
+    lines.append(note)
     lines.append("")
-    lines.append("| elapsed_h | position_error_m |")
+    lines.append(f"- 最大位置残差：{max_pos_m:.3f} m")
+    lines.append(f"- 末位置残差：{final_pos_m:.3f} m")
+    lines.append("")
+    lines.append("| elapsed_h | position_residual_m |")
     lines.append("|---|---|")
-    for et, err in zip(e2m2e_time, pos_err_m, strict=True):
-        lines.append(f"| {(et - et0) / 3600.0:.4f} | {err:.6f} |")
+    for et, residual in zip(e2m2e_time, pos_residual_m, strict=True):
+        lines.append(f"| {(et - et0) / 3600.0:.4f} | {residual:.6f} |")
     lines.append("")
 
     report_path.write_text("\n".join(lines), encoding="utf-8")
@@ -241,18 +245,20 @@ def main() -> None:
     print("Running e2m2e backward propagation...")
     e2m2e_data = _propagate_e2m2e_backward(output_dir)
 
-    print("Aligning time and computing errors...")
+    print("Aligning time and computing residuals...")
     gmat_et = _utc_to_et(gmat_data["utc"], e2m2e_data["spice"])
     gmat_at_e2m2e = _interpolate_states(gmat_et, gmat_data["states"], e2m2e_data["time"])
     # 两侧状态均为 km/km·s^-1，np.linalg.norm 得 km；报告与打印口径为 m，故 ×1000。
-    pos_err_m = np.linalg.norm(gmat_at_e2m2e[:, :3] - e2m2e_data["states"][:, :3], axis=1) * 1000.0
+    pos_residual_m = (
+        np.linalg.norm(gmat_at_e2m2e[:, :3] - e2m2e_data["states"][:, :3], axis=1) * 1000.0
+    )
 
     print("Writing report...")
-    report_path = _write_report(e2m2e_data["time"], pos_err_m, output_dir)
+    report_path = _write_report(e2m2e_data["time"], pos_residual_m, output_dir)
 
     print(f"Done. Report: {report_path}")
-    print(f"Max position error: {float(np.max(pos_err_m)):.3f} m")
-    print(f"Final position error: {float(pos_err_m[-1]):.3f} m")
+    print(f"Max position residual: {float(np.max(pos_residual_m)):.3f} m")
+    print(f"Final position residual: {float(pos_residual_m[-1]):.3f} m")
 
 
 if __name__ == "__main__":

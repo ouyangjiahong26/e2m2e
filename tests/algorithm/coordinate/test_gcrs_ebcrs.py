@@ -3,10 +3,6 @@
 覆盖 ``GCRSEBCRSSystem``（r2s2 后端）：
 
 - 双向往返一致性（位置 + 时间）；
-- 与两条参照链路的差分量化：
-  1. 同一历表下的牛顿式平移参照（DFH CoordinateTransform 的做法：
-     GCRS 位置加上地心-地月质心偏移，时间尺度不区分 TT/TDB）；
-  2. e2m2e 现有 SPICE 链路（SPICEManager + DE440s）。
 - 地心处纯时间尺度转换与 ERFA ``dtdb`` 独立模型对比；
 - 历表缺时间星历时的报错。
 
@@ -22,7 +18,6 @@ import os
 import erfa
 import numpy as np
 import pytest
-from calcephpy import Constants, NaifId
 from kernel_helpers import SPICE_KERNEL_DIR
 
 from e2m2e.algorithm.coordinate import GCRSEBCRSSystem
@@ -32,8 +27,6 @@ pytestmark = [
     pytest.mark.data,
     pytest.mark.spice,
 ]
-
-_CONSTANTS_KMS = Constants.UNIT_KM | Constants.UNIT_SEC | Constants.USE_NAIFID
 
 # 参照历元：(UTC 字符串, GCRS 地心位置 km)
 # 第一、三个取自仓库公共参考历元；第二个取自 DFH CoordinateTransformAndJPLEPH
@@ -105,57 +98,6 @@ class TestRoundtrip:
 
         assert abs(jd_tdb_back - jd_tdb) * 86400.0 < _ROUNDTRIP_TIME_TOL_S
         assert np.linalg.norm(pos_ebcrs_back - position) < _ROUNDTRIP_POS_TOL_KM
-
-
-class TestVsNewtonianReference:
-    """与同历表牛顿式平移参照（DFH 做法）的差分量化。
-
-    DFH CoordinateTransform 把 GCRS 位置平移 ``r_earth - r_emb`` 得到地月
-    质心位置，且不区分 TT/TDB。r2s2 封装与其差即相对论修正：空间上主要
-    是 (L_B-L_G) 尺度项与 c^-2 项（地月距离量级下约米级），时间上是
-    TDB-TT（±1.7 ms 周期项）。容差围绕这两个量级设置。
-    """
-
-    @pytest.mark.parametrize(("utc", "position"), _CASES)
-    def test_relativistic_correction_magnitude(self, system, utc, position):
-        jd_tt = _utc_to_tt_jd(utc)
-        jd_tdb, pos_ebcrs = system.gcrs_to_ebcrs(jd_tt, position)
-
-        # 牛顿式参照：同一历表、同一时刻（不区分 TT/TDB）
-        jd1 = float(np.floor(jd_tdb))
-        jd2 = jd_tdb - jd1
-        earth = system._eph.compute_unit(
-            jd1, jd2, NaifId.EARTH, NaifId.EARTH_MOON_BARYCENTER, _CONSTANTS_KMS
-        )
-        pos_newtonian = position + np.array(earth[:3], dtype=float)
-
-        delta_pos = np.linalg.norm(pos_ebcrs - pos_newtonian)
-        # 相对论修正应存在且不超过百米量级
-        assert 1e-6 < delta_pos < 0.1
-        # TDB-TT 应在 ±1.7 ms 周期项包络内
-        assert abs(jd_tdb - jd_tt) * 86400.0 < 3e-3
-
-
-class TestVsSpiceChain:
-    """与 e2m2e 现有 SPICE 链路（SPICEManager + DE440s）的差分。
-
-    SPICE 链路为牛顿式：r_ebcrs = r_gcrs + r(EARTH wrt EMB)，et 由 TDB
-    儒略日直接换算。差值来源：相对论修正（米级）、DE440s 与转换所用历表
-    的差异（de440t 时亚米级；INPOP 时可达数十米）、J2000/ICRS 轴向微差
-    （EMB-SSB 距离上约十米）。容差取 1 km，用于抓接线性错误（轴向反、
-    原点错、单位错），不用于评定精度。
-    """
-
-    @pytest.mark.parametrize(("utc", "position"), _CASES)
-    def test_vs_spice_manager(self, system, utc, position, spice_manager):
-        jd_tt = _utc_to_tt_jd(utc)
-        jd_tdb, pos_ebcrs = system.gcrs_to_ebcrs(jd_tt, position)
-
-        et = (jd_tdb - 2451545.0) * 86400.0
-        earth_rel_emb = spice_manager.get_body_state("EARTH", et, "J2000", "EMB")[:3]
-        pos_spice_chain = position + earth_rel_emb
-
-        assert np.linalg.norm(pos_ebcrs - pos_spice_chain) < 1.0
 
 
 class TestTimeScale:
