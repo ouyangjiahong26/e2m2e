@@ -25,7 +25,7 @@
 |---|---|---|
 | 0001 | Withdraw Protocol seams | Adopted |
 | 0002 | Rust integrator core, Python-controlled dynamics | Adopted (with multiple revisions; spice feature statements superseded by ADR 0076) |
-| 0003 | Axes, ITRF93 defaults, GMAT-compatible Earth orientation | Adopted (decision 5's sanity check against SPICE `ITRF93` withdrawn 2026-11-26, #932; approximate-axes GMST82 argument corrected 2026-11-26, #944) |
+| 0003 | Axes, ITRF93 defaults, GMAT-compatible Earth orientation | Adopted (decision 5's sanity check against SPICE `ITRF93` withdrawn 2026-11-26, #932; approximate-axes GMST82 argument corrected 2026-11-26, #944; `iau_2006` provenance, accuracy and frame bias documented 2026-11-26, #942) |
 | 0004 | ForceModel config-driven | Adopted |
 | 0005 | TwoLevelMultipleShooting as an independent algorithm | Adopted (revoked 2026-08-13: implementation deleted, see revision at end) |
 | 0006 | Unified ephemeris-correction seam with registry dispatch | Adopted (revoked 2026-08-13: implementation deleted, see revision at end) |

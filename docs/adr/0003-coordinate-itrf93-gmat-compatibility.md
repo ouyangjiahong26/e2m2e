@@ -185,3 +185,44 @@ with the rotation implied by the TDB minus UT1 interval.
 Taking UT1 days instead stays open. It would move the low-precision Earth-fixed
 axes by 0.29 degree for every caller of these axes. `ITRFApproxAxes` remains
 low-precision and educational until a maintainer decides.
+
+## Revision (2026-11-26, #942 precession-nutation provenance and accuracy)
+
+The `iau_2006` module documentation called the implementation a simplified IAU
+2006 theory and cited Capitaine et al. 2003. The implementation does not match
+the precession part of that model, and the documented nutation accuracy of
+0.1 arcsec is an order of magnitude optimistic.
+
+- The precession angles are cubic polynomials. `zeta_A` and `z_A` omit the
+  plus and minus 2.650545 arcsec constant terms of the IAU 2006
+  Fukushima-Williams angles, the `zeta_A` quadratic and cubic coefficients and
+  the `theta_A` cubic coefficient differ from them, and no published source
+  for the coefficient set has been identified. At T = 1 the missing constants
+  place `zeta_A` and `z_A` 2.65 arcsec from the Fukushima-Williams values and
+  the coefficient differences place `theta_A` 2.2e-5 arcsec from its value.
+  Composing the matrix from the Fukushima-Williams parameters leaves a maximum
+  element difference of 1.25e-7 with the constants and 1.07e-10 without them,
+  so the constants cancel largely but not exactly.
+- Nutation keeps one lunar-node term, a small term at twice the same argument,
+  and one cosine term for the obliquity, and is not IAU 2000A. Against ERFA
+  `nut06a` over T from -0.25 to 0.25, the nutation in longitude differs by up
+  to 1.85 arcsec and the obliquity by up to 0.76 arcsec.
+- `nutation_matrix` composes `R1(-(eps0 + deps)) R3(-dpsi) R1(eps0)` with
+  active rotation matrices. The exact rotation from the true to the mean
+  equator built from the same angles is `R1(eps0) R3(-dpsi) R1(-(eps0 +
+  deps))`, which places `eps0 + deps` on the inner R1. The two differ by up to
+  13.7 arcsec. `iau2000eq_true_matrix` therefore differs from the transpose of
+  ERFA `pnm06a` by up to about 14 arcsec, of which about 1.7 arcsec comes from
+  the truncated angles and the rest from the composition.
+- The precession matrix is the identity at J2000 and carries no frame bias, so
+  `iau2000eq_matrix` and `iau2000eq_true_matrix` map to the J2000 mean equator
+  rather than to the ICRF. The frame bias has a maximum matrix element of
+  0.017 arcsec.
+
+The module, function and `IAU2000EqAxes` documentation now state these facts,
+and `test_mean_equator_matrix_has_no_frame_bias` pins the absence of frame
+bias. The coefficients, the nutation terms, the composition, and the reference
+frame are unchanged. Replacing the polynomial with the IAU 2006 series,
+extending the nutation series, correcting the composition, and deciding whether
+the matrices carry frame bias each change the output of the low-precision axes.
+Those remain maintainer decisions.
