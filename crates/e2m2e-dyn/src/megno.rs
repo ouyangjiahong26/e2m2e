@@ -244,7 +244,7 @@ pub fn propagate_cr3bp_megno(
         let callback =
             |ti: f64, yi: &[f64]| -> Result<Vec<f64>, String> { Ok(cr3bp_megno_eom(mu, ti, yi)) };
         let (y_new, error) = explicit_rk_step(method.table(), t, &y, h, callback, Some(6))
-            .map_err(|e| format!("RK step error at t={}: {}", t, e))?;
+            .map_err(|f| format!("RK step error at t={}: {}", t, f.cause))?;
 
         if error <= tol {
             t += h;
@@ -377,7 +377,7 @@ pub fn propagate_bcr4bp_megno(
             ))
         };
         let (y_new, error) = explicit_rk_step(method.table(), t, &y, h, callback, Some(6))
-            .map_err(|e| format!("RK step error at t={}: {}", t, e))?;
+            .map_err(|f| format!("RK step error at t={}: {}", t, f.cause))?;
 
         if error <= tol {
             t += h;

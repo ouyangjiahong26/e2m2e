@@ -4,7 +4,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
 use std::collections::HashMap;
 
-use e2m2e_propagation::butcher::{explicit_rk_step, suggest_next_step};
+use e2m2e_propagation::butcher::{explicit_rk_step, suggest_next_step, CallbackFailure};
 use e2m2e_propagation::multistep_methods::MultistepMethod;
 use e2m2e_propagation::rk_methods::RkMethod;
 use e2m2e_propagation::{abm, cowell};
@@ -90,6 +90,19 @@ fn call_python_rhs(f: &Bound<PyAny>, n: usize, t: f64, y: &[f64]) -> PyResult<Ve
     Ok(vals)
 }
 
+/// 把一次回调失败转成 Python 异常。
+///
+/// 抛回调的原始异常，类型与消息不变。3.11 起用 `BaseException.add_note` 附上
+/// 失败时刻，3.10 没有这个 API，原样抛出。
+fn raise_callback_failure(py: Python<'_>, tool: &str, failure: CallbackFailure<PyErr>) -> PyErr {
+    let CallbackFailure { at, cause } = failure;
+    if py.version_info() >= (3, 11) {
+        let note = format!("{tool}: 右端回调在 t={at} 处失败");
+        let _ = cause.value(py).call_method1("add_note", (note,));
+    }
+    cause
+}
+
 /// 执行一次显式 Runge-Kutta 单步。
 ///
 /// ``state_error_dim`` ：步长误差控制只统计前 N 维（``None`` 时统计全部）。
@@ -135,7 +148,8 @@ pub fn rk_step(
     let callback = |ti: f64, yi: &[f64]| -> PyResult<Vec<f64>> { call_python_rhs(f, n, ti, yi) };
 
     let table = method.table();
-    let (y_new, error) = explicit_rk_step(table, t, &y, h, callback, state_error_dim)?;
+    let (y_new, error) =
+        explicit_rk_step(table, t, &y, h, callback, state_error_dim).map_err(|f| f.cause)?;
 
     if y_new.iter().any(|v| v.is_nan() || v.is_infinite()) {
         return Err(pyo3::exceptions::PyValueError::new_err(
@@ -303,6 +317,8 @@ pub fn cowell_step(
 ///
 /// # 返回
 /// Python dict：`{"states": [[...]], "time": [...], "n_steps": int}`
+///
+/// 右端回调抛出的异常原样抛出，不返回截断的解（3.11 起附失败时刻）。
 #[pyfunction]
 #[pyo3(signature = (t_span, y0, t_eval, rtol, atol, f, max_step=None, max_steps=None, state_error_dim=None))]
 #[allow(clippy::too_many_arguments)]
@@ -338,14 +354,12 @@ pub fn solve_ivp_py(
     }
 
     let n = y0.len();
-    let callback = |ti: f64, yi: &[f64]| -> Result<Vec<f64>, String> {
-        call_python_rhs(f, n, ti, yi).map_err(|e| e.to_string())
-    };
+    let callback = |ti: f64, yi: &[f64]| -> PyResult<Vec<f64>> { call_python_rhs(f, n, ti, yi) };
 
     let h_max = max_step.unwrap_or(f64::INFINITY);
     let s_max = max_steps.unwrap_or(MAX_ADAPTIVE_STEPS);
 
-    let states = solve_ivp_impl(
+    let states = match solve_ivp_impl(
         &DOP853,
         callback,
         t_span,
@@ -356,7 +370,10 @@ pub fn solve_ivp_py(
         h_max,
         s_max,
         state_error_dim,
-    );
+    ) {
+        Ok(states) => states,
+        Err(failure) => return Err(raise_callback_failure(py, "solve_ivp", failure)),
+    };
 
     let n_steps = states.len(); // 近似：实际步数 >= 输出点数
 
@@ -390,6 +407,8 @@ pub fn solve_ivp_py(
 /// Python dict：``{"states", "time", "n_steps", "t_events", "y_events", "terminal_event"}`` ；
 /// terminal 截断时 ``time``/``states`` 末点为求精后的事件点，
 /// ``terminal_event`` 为触发终止的事件索引（未终止为 None）。
+///
+/// 右端回调抛出的异常原样抛出，不返回截断的解（3.11 起附失败时刻）。
 #[pyfunction]
 #[pyo3(signature = (t_span, y0, t_eval, rtol, atol, f, events, method=None, max_step=None, max_steps=None, state_error_dim=None))]
 #[allow(clippy::too_many_arguments)]
@@ -426,20 +445,17 @@ pub fn solve_ivp_events_py<'py>(
     }
 
     let n = y0.len();
-    let rhs = |ti: f64, yi: &[f64]| -> Result<Vec<f64>, String> {
-        call_python_rhs(f, n, ti, yi).map_err(|e| e.to_string())
-    };
+    let rhs = |ti: f64, yi: &[f64]| -> PyResult<Vec<f64>> { call_python_rhs(f, n, ti, yi) };
 
-    type PyEvent<'a> = Box<dyn Fn(f64, &[f64]) -> Result<f64, String> + 'a>;
+    type PyEvent<'a> = Box<dyn Fn(f64, &[f64]) -> PyResult<f64> + 'a>;
     let specs: Vec<EventSpec<PyEvent<'py>>> = events
         .into_iter()
         .map(|(g, terminal, direction)| {
-            let closure: PyEvent<'py> =
-                Box::new(move |ti: f64, yi: &[f64]| -> Result<f64, String> {
-                    let yi_list = PyList::new(g.py(), yi).map_err(|e| e.to_string())?;
-                    let value = g.call1((ti, yi_list)).map_err(|e| e.to_string())?;
-                    value.extract::<f64>().map_err(|e| e.to_string())
-                });
+            let closure: PyEvent<'py> = Box::new(move |ti: f64, yi: &[f64]| -> PyResult<f64> {
+                let yi_list = PyList::new(g.py(), yi)?;
+                let value = g.call1((ti, yi_list))?;
+                value.extract::<f64>()
+            });
             EventSpec::new(closure, terminal, direction)
         })
         .collect();
@@ -448,7 +464,7 @@ pub fn solve_ivp_events_py<'py>(
     let h_max = max_step.unwrap_or(f64::INFINITY);
     let s_max = max_steps.unwrap_or(MAX_ADAPTIVE_STEPS);
 
-    let result = solve_ivp_events_impl(
+    let result = match solve_ivp_events_impl(
         table,
         rhs,
         t_span,
@@ -460,7 +476,10 @@ pub fn solve_ivp_events_py<'py>(
         s_max,
         state_error_dim,
         &specs,
-    );
+    ) {
+        Ok(result) => result,
+        Err(failure) => return Err(raise_callback_failure(py, "solve_ivp_events", failure)),
+    };
 
     let dict = PyDict::new(py);
     dict.set_item("states", result.states)?;
@@ -473,8 +492,8 @@ pub fn solve_ivp_events_py<'py>(
 }
 
 /// 事件路径内核 RHS 闭包类型：`(t, y) -> Result<dy/dt, String>`。纯 Rust 闭包
-/// 不会失败，`Err` 分支不可达；错误类型取 `String` 与 Python 事件回调闭包在
-/// `solve_ivp_events_impl` 的统一 `E` 上对齐。
+/// 不会失败，`Err` 分支不可达；错误类型 `String` 只为满足
+/// `solve_ivp_events_impl` 的右端签名，事件回调一侧用 `PyErr`。
 type KernelRhs = Box<dyn Fn(f64, &[f64]) -> Result<Vec<f64>, String> + Send>;
 
 /// 事件路径内核分派：由动力学标识 + 参数表构造纯 Rust RHS 闭包（issue #594）。
@@ -644,16 +663,15 @@ pub fn solve_ivp_events_kernel_py<'py>(
         )));
     }
 
-    type PyEvent<'a> = Box<dyn Fn(f64, &[f64]) -> Result<f64, String> + 'a>;
+    type PyEvent<'a> = Box<dyn Fn(f64, &[f64]) -> PyResult<f64> + 'a>;
     let specs: Vec<EventSpec<PyEvent<'py>>> = events
         .into_iter()
         .map(|(g, terminal, direction)| {
-            let closure: PyEvent<'py> =
-                Box::new(move |ti: f64, yi: &[f64]| -> Result<f64, String> {
-                    let yi_list = PyList::new(g.py(), yi).map_err(|e| e.to_string())?;
-                    let value = g.call1((ti, yi_list)).map_err(|e| e.to_string())?;
-                    value.extract::<f64>().map_err(|e| e.to_string())
-                });
+            let closure: PyEvent<'py> = Box::new(move |ti: f64, yi: &[f64]| -> PyResult<f64> {
+                let yi_list = PyList::new(g.py(), yi)?;
+                let value = g.call1((ti, yi_list))?;
+                value.extract::<f64>()
+            });
             EventSpec::new(closure, terminal, direction)
         })
         .collect();
@@ -662,7 +680,7 @@ pub fn solve_ivp_events_kernel_py<'py>(
     let h_max = max_step.unwrap_or(f64::INFINITY);
     let s_max = max_steps.unwrap_or(MAX_ADAPTIVE_STEPS);
 
-    let result = solve_ivp_events_impl(
+    let result = match solve_ivp_events_impl(
         table,
         rhs,
         t_span,
@@ -674,7 +692,15 @@ pub fn solve_ivp_events_kernel_py<'py>(
         s_max,
         state_error_dim,
         &specs,
-    );
+    ) {
+        Ok(result) => result,
+        // 内核右端是纯 Rust 闭包，失败分支不可达；真出现时按内部错误报出。
+        Err(CallbackFailure { at, cause }) => {
+            return Err(pyo3::exceptions::PyRuntimeError::new_err(format!(
+                "solve_ivp_events: kernel RHS failed at t={at}: {cause}"
+            )))
+        }
+    };
 
     let dict = PyDict::new(py);
     dict.set_item("states", result.states)?;

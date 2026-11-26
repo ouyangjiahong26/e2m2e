@@ -20,8 +20,6 @@
 //! dPhi/dt = A · Phi,  A = [0_3_x_3  I_3_x_3; partial a/partial r  0_3_x_3]
 //! ```
 
-use std::cell::RefCell;
-
 use super::compiled::AccelJacobiResult;
 use e2m2e_spice::spk_accel;
 
@@ -278,12 +276,13 @@ pub struct PropagationResult {
 ///
 /// # 错误
 /// - 初值处右端项求值失败（如 SPICE 内核缺失导致第三体位置查询失败）；
-/// - 积分提前退出导致输出点数少于 `t_eval.len()`（如步长塌缩、中途力模型失败）。
+/// - 积分途中右端项求值失败（失败时刻附在消息里）；
+/// - 积分提前退出导致输出点数少于 `t_eval.len()`（步长塌缩、步数上限）。
 ///
-/// 两类错误的消息都带 `cause:` 段，分类由状态查询得出（缓存窗口外 / 缓存键
-/// 未注册 / strict 区缓存未启用 / 内核未加载 / 内核覆盖不足；力模型未报错时归
-/// 为步长塌缩或步数上限），覆盖与缓存类附带底层定位信息（见
-/// `truncation_cause`）。
+/// 三类错误的消息都带 `cause:` 段，分类由状态查询得出（缓存窗口外 / 缓存键
+/// 未注册 / strict 区缓存未启用 / 内核未加载 / 内核覆盖不足），覆盖与缓存类
+/// 附带底层定位信息（见 `truncation_cause`）。截断一类在力模型未报错时归为
+/// 步长塌缩或步数上限。
 #[allow(clippy::too_many_arguments)]
 pub fn propagate_with_stm(
     config: &NBodyConfig,
@@ -313,26 +312,13 @@ pub fn propagate_with_stm(
     let h_max = max_step.unwrap_or(f64::INFINITY);
     let s_max = max_steps.unwrap_or(500_000);
 
-    // 力模型回调错误经 `RefCell` 捕获：`solve_ivp_capped` 在回调 `Err` 时
-    // `break` 并丢弃原始错误（见 `solve_ivp.rs`），只有在此处留底才能在
-    // 完整性校验失败时给出真实 cause，而不是笼统的"likely cause"。
-    let eom_error: RefCell<Option<EomFailure>> = RefCell::new(None);
-
-    // 积分
-    let sol = solve_ivp_capped(
+    // 力模型回调失败时 `solve_ivp_capped` 返回错误，失败时刻与原始错误由
+    // 积分器带回，不再需要回调侧留底。
+    let sol = match solve_ivp_capped(
         |t: f64, y: &[f64]| -> Result<Vec<f64>, String> {
             let mut arr = [0.0_f64; 42];
             arr.copy_from_slice(y);
-            match augmented_eom(config, t, &arr) {
-                Ok(result) => Ok(result.to_vec()),
-                Err(e) => {
-                    *eom_error.borrow_mut() = Some(EomFailure {
-                        et: t,
-                        message: e.clone(),
-                    });
-                    Err(e)
-                }
-            }
+            augmented_eom(config, t, &arr).map(|out| out.to_vec())
         },
         t_span,
         &augmented0,
@@ -342,18 +328,23 @@ pub fn propagate_with_stm(
         h_max,
         s_max,
         Some(6), // 只统计前 6 维误差
-    );
+    ) {
+        Ok(sol) => sol,
+        Err(failure) => {
+            return Err(rhs_failure_message(
+                &EomFailure {
+                    et: failure.at,
+                    message: failure.cause,
+                },
+                t_span,
+            ))
+        }
+    };
 
-    // 完整性校验：solve_ivp_capped 在力模型失败/步长塌缩时会提前退出，
-    // 输出点数不足即视为传播失败，不允许静默截断。cause 由回调留底的
-    // 力模型错误与当前进程状态共同分类（见 `truncation_cause`）。
+    // 完整性校验：步长塌缩或步数耗尽时 `solve_ivp_capped` 返回前缀解，
+    // 输出点数不足即视为传播失败，不允许静默截断。
     if sol.len() != t_eval.len() {
-        return Err(truncation_failure_message(
-            sol.len(),
-            t_eval.len(),
-            t_span,
-            eom_error.borrow().as_ref(),
-        ));
+        return Err(truncation_failure_message(sol.len(), t_eval.len(), t_span));
     }
 
     // 分离状态和 STM
@@ -416,12 +407,13 @@ pub struct StatePropagationResult {
 ///
 /// # 错误
 /// - 初值处右端项求值失败（如 SPICE 内核缺失）；
-/// - 积分提前退出导致输出点数少于 `t_eval.len()`（不允许静默截断）。
+/// - 积分途中右端项求值失败（失败时刻附在消息里）；
+/// - 积分提前退出导致输出点数少于 `t_eval.len()`（步长塌缩、步数上限，不允许静默截断）。
 ///
-/// 两类错误的消息都带 `cause:` 段，分类由状态查询得出（缓存窗口外 / 缓存键
-/// 未注册 / strict 区缓存未启用 / 内核未加载 / 内核覆盖不足；力模型未报错时归
-/// 为步长塌缩或步数上限），覆盖与缓存类附带底层定位信息（见
-/// `truncation_cause`）。
+/// 三类错误的消息都带 `cause:` 段，分类由状态查询得出（缓存窗口外 / 缓存键
+/// 未注册 / strict 区缓存未启用 / 内核未加载 / 内核覆盖不足），覆盖与缓存类
+/// 附带底层定位信息（见 `truncation_cause`）。截断一类在力模型未报错时归为
+/// 步长塌缩或步数上限。
 #[allow(clippy::too_many_arguments)]
 pub fn propagate_with_state(
     config: &NBodyConfig,
@@ -441,23 +433,11 @@ pub fn propagate_with_state(
     let h_max = max_step.unwrap_or(f64::INFINITY);
     let s_max = max_steps.unwrap_or(500_000);
 
-    // 力模型回调错误经 `RefCell` 捕获（与 propagate_with_stm 一致）。
-    let eom_error: RefCell<Option<EomFailure>> = RefCell::new(None);
-
-    let sol = solve_ivp_capped(
+    let sol = match solve_ivp_capped(
         |t: f64, y: &[f64]| -> Result<Vec<f64>, String> {
             let mut s = [0.0_f64; 6];
             s.copy_from_slice(&y[..6]);
-            match state_eom(config, t, &s) {
-                Ok(result) => Ok(result.to_vec()),
-                Err(e) => {
-                    *eom_error.borrow_mut() = Some(EomFailure {
-                        et: t,
-                        message: e.clone(),
-                    });
-                    Err(e)
-                }
-            }
+            state_eom(config, t, &s).map(|out| out.to_vec())
         },
         t_span,
         initial_state,
@@ -467,16 +447,22 @@ pub fn propagate_with_state(
         h_max,
         s_max,
         Some(6), // 全 6 维统计误差，与 propagate_with_stm 的前 6 维语义一致
-    );
+    ) {
+        Ok(sol) => sol,
+        Err(failure) => {
+            return Err(rhs_failure_message(
+                &EomFailure {
+                    et: failure.at,
+                    message: failure.cause,
+                },
+                t_span,
+            ))
+        }
+    };
 
     // 完整性校验（与 propagate_with_stm 一致）。
     if sol.len() != t_eval.len() {
-        return Err(truncation_failure_message(
-            sol.len(),
-            t_eval.len(),
-            t_span,
-            eom_error.borrow().as_ref(),
-        ));
+        return Err(truncation_failure_message(sol.len(), t_eval.len(), t_span));
     }
 
     let mut states = Vec::with_capacity(sol.len());
@@ -544,6 +530,10 @@ impl FailureContext {
     }
 }
 
+/// 力模型未报错时积分器提前退出的原因文本（步长塌缩或步数上限）。
+const NO_RHS_ERROR_CAUSE: &str = "step size collapsed or max steps reached \
+     (integrator exited early, force model reported no error)";
+
 /// 把一次传播提前退出分类成带定位信息的 cause 文本。
 ///
 /// 分类**只看进程状态查询**，不匹配错误文本（ADR 0020：不用错误码字符串
@@ -553,9 +543,7 @@ impl FailureContext {
 /// 从未报错（步长塌缩或步数上限）。
 fn truncation_cause(failure: Option<&EomFailure>, ctx: &FailureContext) -> String {
     let Some(failure) = failure else {
-        return "step size collapsed or max steps reached \
-                (integrator exited early, force model reported no error)"
-            .to_string();
+        return NO_RHS_ERROR_CAUSE.to_string();
     };
     let cause = match (ctx.cache_window, ctx.cache_strict) {
         // 缓存已启用：窗口内的查询不会越界，只可能是键未注册；窗口外一律越界
@@ -593,19 +581,23 @@ fn initial_failure_message(et: f64, message: String) -> String {
     )
 }
 
-/// 完整性校验失败的完整消息（两个 propagate 函数共用，保证口径一致）。
-fn truncation_failure_message(
-    got: usize,
-    expected: usize,
-    t_span: (f64, f64),
-    failure: Option<&EomFailure>,
-) -> String {
+/// 积分途中力模型回调失败的完整消息（两个 propagate 函数共用）。
+fn rhs_failure_message(failure: &EomFailure, t_span: (f64, f64)) -> String {
     format!(
-        "propagation truncated: got {got} of {expected} time points \
-         (t_span=({:.3}, {:.3})); cause: {}",
+        "RHS evaluation failed at t={:.3} (t_span=({:.3}, {:.3})); cause: {}",
+        failure.et,
         t_span.0,
         t_span.1,
-        classify_failure(failure)
+        classify_failure(Some(failure))
+    )
+}
+
+/// 完整性校验失败的完整消息（两个 propagate 函数共用，保证口径一致）。
+fn truncation_failure_message(got: usize, expected: usize, t_span: (f64, f64)) -> String {
+    format!(
+        "propagation truncated: got {got} of {expected} time points \
+         (t_span=({:.3}, {:.3})); cause: {NO_RHS_ERROR_CAUSE}",
+        t_span.0, t_span.1
     )
 }
 

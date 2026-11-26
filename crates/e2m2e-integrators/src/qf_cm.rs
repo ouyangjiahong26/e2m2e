@@ -272,7 +272,8 @@ fn integrate_lie_order(
         f64::INFINITY,
         MAX_ADAPTIVE_STEPS,
         None,
-    );
+    )
+    .map_err(|failure| format!("Lie 流积分失败：{failure}"))?;
     if states.len() != t_eval.len() {
         return Err(format!(
             "Lie 流积分未完成：输出 {}/{} 点（步长塌缩或步数耗尽）",
@@ -601,7 +602,8 @@ mod tests {
             f64::INFINITY,
             MAX_ADAPTIVE_STEPS,
             None,
-        );
+        )
+        .unwrap();
         assert_eq!(sol.len(), t_eval.len());
         for (i, &t) in t_eval.iter().enumerate() {
             let re_ex = t.cos();

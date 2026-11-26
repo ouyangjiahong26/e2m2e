@@ -223,7 +223,8 @@ where
         control.max_step,
         control.max_steps,
         Some(12),
-    );
+    )
+    .map_err(|failure| format!("indirect state-costate propagation failed: {failure}"))?;
     if output.len() != 2 {
         return Err("indirect state-costate propagation failed before tf".into());
     }

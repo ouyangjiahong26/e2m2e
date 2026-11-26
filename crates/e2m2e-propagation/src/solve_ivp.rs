@@ -6,7 +6,7 @@
 //!
 //! 使用 Prince-Dormand 8(7)13M (DOP853) 方法。
 
-use crate::butcher::{explicit_rk_step_scaled, suggest_next_step, ButcherTable};
+use crate::butcher::{explicit_rk_step_scaled, suggest_next_step, ButcherTable, CallbackFailure};
 use crate::pd78::PD78_TABLE as DOP853;
 
 /// 自适应积分步数上限（防止发散/塌缩轨迹死循环的兜底值）。
@@ -35,6 +35,7 @@ impl<G> EventSpec<G> {
 }
 
 /// 带事件检测的积分结果。
+#[derive(Debug)]
 pub struct EventSolveResult {
     /// 输出时间点：`t_eval` 的前缀；terminal 事件截断时末点为事件时刻。
     pub t: Vec<f64>,
@@ -128,10 +129,12 @@ where
 /// - `events`: 事件规格列表，见 [`EventSpec`]
 ///
 /// # 返回
-/// [`EventSolveResult`]。若积分因步数耗尽或步长塌缩提前退出，返回的解
-/// 可能不完整（长度 < `t_eval.len()`）。
+/// `Ok(EventSolveResult)`。若积分因步数耗尽或步长塌缩提前退出，返回的解
+/// 可能不完整（长度 < `t_eval.len()`，文档化的两种不完整解）。右端回调
+/// 失败时返回 `Err`，带失败时刻与原始错误，不返回截断的解。事件回调失败
+/// 不产生 `Err`，仍按原有语义提前返回既有解（不在 #937 的范围内）。
 #[allow(clippy::too_many_arguments)]
-pub fn solve_ivp_events_impl<F, G, E>(
+pub fn solve_ivp_events_impl<F, G, ER, EG>(
     table: &ButcherTable,
     f: F,
     t_span: (f64, f64),
@@ -143,10 +146,10 @@ pub fn solve_ivp_events_impl<F, G, E>(
     max_steps: usize,
     error_dim: Option<usize>,
     events: &[EventSpec<G>],
-) -> EventSolveResult
+) -> Result<EventSolveResult, CallbackFailure<ER>>
 where
-    F: Fn(f64, &[f64]) -> Result<Vec<f64>, E>,
-    G: Fn(f64, &[f64]) -> Result<f64, E>,
+    F: Fn(f64, &[f64]) -> Result<Vec<f64>, ER>,
+    G: Fn(f64, &[f64]) -> Result<f64, EG>,
 {
     let mut t = t_span.0;
     let mut y = y0.to_vec();
@@ -166,12 +169,7 @@ where
     let span = (t_span.1 - t_span.0).abs();
     let f0 = match f(t, &y) {
         Ok(v) => v,
-        Err(_) => {
-            // 力模型在初值处失败，只返回初值
-            result.t.push(t);
-            result.states.push(y.clone());
-            return result;
-        }
+        Err(cause) => return Err(CallbackFailure { at: t, cause }),
     };
     let scale_vec: Vec<f64> = y
         .iter()
@@ -200,7 +198,8 @@ where
     };
     let mut h = dir * h0.min(span).min(max_step);
 
-    // 事件函数在初值处的取值；任一失败只返回初值（与力模型失败一致）。
+    // 事件函数在初值处的取值；任一失败按原有语义只返回初值（事件回调失败
+    // 的上报不在 #937 范围内）。
     let mut g_values: Vec<f64> = Vec::with_capacity(events.len());
     for ev in events {
         match (ev.g)(t, &y) {
@@ -208,7 +207,7 @@ where
             Err(_) => {
                 result.t.push(t);
                 result.states.push(y.clone());
-                return result;
+                return Ok(result);
             }
         }
     }
@@ -237,12 +236,9 @@ where
         }
 
         // RK 单步。误差是按 rtol、atol 归一化的均方根范数，不超过 1 即满足
-        // 容差，接受判断与步长建议都以 1 为阈值。
-        let step_result = explicit_rk_step_scaled(table, t, &y, h, &f, error_dim, rtol, atol);
-        let (y_new, error) = match step_result {
-            Ok(r) => r,
-            Err(_) => break, // 力模型回调失败，提前退出
-        };
+        // 容差，接受判断与步长建议都以 1 为阈值。右端回调失败时带上失败
+        // 时刻返回，不返回截断的解。
+        let (y_new, error) = explicit_rk_step_scaled(table, t, &y, h, &f, error_dim, rtol, atol)?;
 
         // 步长已塌缩到机器精度仍无法满足容差 → 轨迹发散/近奇异，积分失败。
         // NaN 误差（如 0/0 动力学）立即退出。
@@ -288,7 +284,7 @@ where
                 result.states.push(y_ev);
                 result.terminal_event = Some(i);
                 result.n_steps = steps;
-                return result;
+                return Ok(result);
             }
 
             while eval_idx < t_eval.len() && (t_eval[eval_idx] - t).abs() < 1e-14 * (1.0 + t.abs())
@@ -306,7 +302,7 @@ where
     }
 
     result.n_steps = steps;
-    result
+    Ok(result)
 }
 
 /// 纯 Rust solve_ivp：接受 Rust 闭包作为力模型回调。
@@ -325,8 +321,9 @@ where
 /// - `error_dim`: 步长误差控制只统计前 N 维（`None` = 统计全部，用于 STM 增广传播）
 ///
 /// # 返回
-/// `Vec<Vec<f64>>`：每个 `t_eval` 对应的状态向量。
-/// 若积分因步数耗尽或步长塌缩提前退出，返回的解可能不完整（长度 < `t_eval.len()`）。
+/// `Ok(Vec<Vec<f64>>)`：每个 `t_eval` 对应的状态向量。若积分因步数耗尽或
+/// 步长塌缩提前退出，返回的解可能不完整（长度 < `t_eval.len()`）。右端回调
+/// 失败时返回 `Err`，带失败时刻与原始错误。
 #[allow(clippy::too_many_arguments)]
 pub fn solve_ivp_impl<F, E>(
     table: &ButcherTable,
@@ -339,12 +336,12 @@ pub fn solve_ivp_impl<F, E>(
     max_step: f64,
     max_steps: usize,
     error_dim: Option<usize>,
-) -> Vec<Vec<f64>>
+) -> Result<Vec<Vec<f64>>, CallbackFailure<E>>
 where
     F: Fn(f64, &[f64]) -> Result<Vec<f64>, E>,
 {
     type NoEvent<E> = fn(f64, &[f64]) -> Result<f64, E>;
-    solve_ivp_events_impl::<F, NoEvent<E>, E>(
+    solve_ivp_events_impl::<F, NoEvent<E>, E, E>(
         table,
         f,
         t_span,
@@ -357,7 +354,7 @@ where
         error_dim,
         &[],
     )
-    .states
+    .map(|result| result.states)
 }
 
 /// 纯 Rust solve_ivp：使用 DOP853，无步长/步数限制。
@@ -369,7 +366,7 @@ pub fn solve_ivp<F, E>(
     rtol: f64,
     atol: f64,
     error_dim: Option<usize>,
-) -> Vec<Vec<f64>>
+) -> Result<Vec<Vec<f64>>, CallbackFailure<E>>
 where
     F: Fn(f64, &[f64]) -> Result<Vec<f64>, E>,
 {
@@ -399,7 +396,7 @@ pub fn solve_ivp_capped<F, E>(
     max_step: f64,
     max_steps: usize,
     error_dim: Option<usize>,
-) -> Vec<Vec<f64>>
+) -> Result<Vec<Vec<f64>>, CallbackFailure<E>>
 where
     F: Fn(f64, &[f64]) -> Result<Vec<f64>, E>,
 {
@@ -420,7 +417,7 @@ mod tests {
         let t_eval: Vec<f64> = (0..=100).map(|i| i as f64 * 0.1).collect();
         let y0 = vec![1.0, 0.0];
 
-        let sol = solve_ivp(f, (0.0, 10.0), &y0, &t_eval, 1e-10, 1e-10, None);
+        let sol = solve_ivp(f, (0.0, 10.0), &y0, &t_eval, 1e-10, 1e-10, None).unwrap();
 
         assert_eq!(sol.len(), t_eval.len());
 
@@ -458,7 +455,8 @@ mod tests {
             0.01,
             MAX_ADAPTIVE_STEPS,
             None,
-        );
+        )
+        .unwrap();
 
         assert!(
             sol.len() < t_eval.len(),
@@ -496,7 +494,8 @@ mod tests {
             f64::INFINITY,
             100, // 限制步数，防止死循环
             None,
-        );
+        )
+        .unwrap();
 
         // 用 error_dim=Some(2)：只统计前 2 维，步长正常
         let sol_with_dim = solve_ivp_capped(
@@ -509,7 +508,8 @@ mod tests {
             f64::INFINITY,
             100,
             Some(2),
-        );
+        )
+        .unwrap();
 
         // error_dim=Some(2) 应该能完整积分
         assert_eq!(
@@ -551,7 +551,8 @@ mod tests {
             usize::MAX,
             None,
             &events,
-        );
+        )
+        .unwrap();
 
         assert_eq!(result.terminal_event, Some(0));
         assert_eq!(result.t_events[0].len(), 1);
@@ -592,7 +593,8 @@ mod tests {
             usize::MAX,
             None,
             &[mk_event(-1.0)],
-        );
+        )
+        .unwrap();
         let up = solve_ivp_events_impl(
             &DOP853,
             harmonic_rhs,
@@ -605,7 +607,8 @@ mod tests {
             usize::MAX,
             None,
             &[mk_event(1.0)],
-        );
+        )
+        .unwrap();
 
         use std::f64::consts::PI;
         let expected_down = [0.5 * PI, 2.5 * PI];
@@ -656,12 +659,99 @@ mod tests {
             usize::MAX,
             None,
             &events,
-        );
-        let plain = solve_ivp(harmonic_rhs, (0.0, 10.0), &y0, &t_eval, 1e-10, 1e-10, None);
+        )
+        .unwrap();
+        let plain = solve_ivp(harmonic_rhs, (0.0, 10.0), &y0, &t_eval, 1e-10, 1e-10, None).unwrap();
 
         assert_eq!(result.terminal_event, None);
         assert!(result.t_events[0].is_empty());
         assert_eq!(result.states.len(), t_eval.len());
         assert_eq!(result.states, plain);
+    }
+
+    /// 右端只在闭区间内有效时，RK89 末步（节点 4/3）越过终点求值并失败，
+    /// 错误带上了级求值时刻（#937）。
+    #[test]
+    fn rk89_rhs_failure_returns_error_with_stage_time() {
+        use crate::rk89::RK89_TABLE;
+
+        let f = |t: f64, y: &[f64]| -> Result<Vec<f64>, String> {
+            if t > 1.0 {
+                Err(format!("evaluated at t={t}"))
+            } else {
+                Ok(vec![y[1], -y[0]])
+            }
+        };
+        let t_eval: Vec<f64> = (0..=10).map(|i| f64::from(i) * 0.1).collect();
+        let no_events: [EventSpec<fn(f64, &[f64]) -> Result<f64, String>>; 0] = [];
+
+        let err = solve_ivp_events_impl(
+            &RK89_TABLE,
+            f,
+            (0.0, 1.0),
+            &[1.0, 0.0],
+            &t_eval,
+            1e-10,
+            1e-12,
+            0.1,
+            usize::MAX,
+            None,
+            &no_events,
+        )
+        .unwrap_err();
+
+        assert!(err.at > 1.0, "失败时刻 {} 应越过区间终点", err.at);
+        assert!(err.cause.contains("evaluated at"), "{}", err.cause);
+    }
+
+    /// DOP853 的节点不超过 1，右端只在区间内被求值并返回全部输出点（#937）。
+    #[test]
+    fn pd78_keeps_rhs_inside_span() {
+        use std::cell::Cell;
+
+        let max_t = Cell::new(f64::NEG_INFINITY);
+        let f = |t: f64, y: &[f64]| -> Result<Vec<f64>, String> {
+            max_t.set(max_t.get().max(t));
+            Ok(vec![y[1], -y[0]])
+        };
+        let t_eval: Vec<f64> = (0..=10).map(|i| f64::from(i) * 0.1).collect();
+
+        let states = solve_ivp_capped(
+            f,
+            (0.0, 1.0),
+            &[1.0, 0.0],
+            &t_eval,
+            1e-10,
+            1e-12,
+            0.1,
+            MAX_ADAPTIVE_STEPS,
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(states.len(), t_eval.len());
+        assert!(max_t.get() <= 1.0, "右端被求值到 {}", max_t.get());
+    }
+
+    /// 初值处右端失败同样返回错误，不返回只含初值的结果。
+    #[test]
+    fn initial_rhs_failure_returns_error() {
+        let f = |_t: f64, _y: &[f64]| -> Result<Vec<f64>, String> { Err("broken".to_string()) };
+
+        let err = solve_ivp_capped(
+            f,
+            (0.0, 1.0),
+            &[1.0, 0.0],
+            &[0.0, 1.0],
+            1e-10,
+            1e-12,
+            f64::INFINITY,
+            MAX_ADAPTIVE_STEPS,
+            None,
+        )
+        .unwrap_err();
+
+        assert_eq!(err.at, 0.0);
+        assert_eq!(err.cause, "broken");
     }
 }

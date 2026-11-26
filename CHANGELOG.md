@@ -9,6 +9,7 @@
 ### BREAKING
 - **仓库迁移到自建 GitLab，安装地址与令牌变量改名**：wheel 的 PyPI 索引改为 `https://gitlab.cislunarspace.cn/api/v4/projects/7/packages/pypi/simple`，安装与发布用的令牌变量由 `JIHULAB_TOKEN` 改为 `GITLAB_TOKEN`。既有安装脚本、`make publish` 调用与 CI 配置里的旧地址与变量需要同步更新，极狐令牌对新实例无效。（ADR 0078）
 - **运行期数学符号文案改用 ASCII 名称**：CLI `--help` 与 MCP schema 的文本随之变化，分区与共振结果的天体标签由符号改为 `earth`、`moon`、`sun`，例如 `5:1_moon`。依赖旧标签字符串的调用方需要同步。（#929）
+- **`solve_ivp_events` 的右端回调失败改为抛出，RK89 的越界求值写入文档，`RelativeDynamics` 改用 PD78**：`solve_ivp_events_impl` 与 `solve_ivp_impl` 此前在右端回调返回错误时直接退出循环，把已到达的 `t_eval` 前缀当完整解返回，`terminal_event` 为 `None`，失败原因丢失。RK89 表的主解权重用到时间节点 4/3 的那一级，每个 RK89 步都在 `t + 4h/3` 处求一次右端，落在积分区间终点的末步会在终点之外最多再求 h/3，右端只在区间内有效时末步失败，末个输出点随之丢失。现在两个函数返回 `Result`，错误带级求值的失败时刻与原始错误，Python 侧 `solve_ivp_events` 与 `solve_ivp_py` 抛出回调的原始异常，3.11 起附一条记录失败时刻的说明。依赖截断前缀判断失败的调用方需要改为捕获异常。RK89 的节点 4/3 与适用边界写进文档，`RelativeDynamics.propagate` 与 `propagate_nonlinear` 改用节点都不超过 1 的 PD78，目标轨道覆盖 `[0, T]` 时区间 `(0, T)` 不再丢末点，这两条传播路径的数值结果在容差内变化。步数耗尽与步长塌缩仍返回文档化的前缀解。（#937）
 
 ### FIX
 - **EPPR 动力学补上第三体直接引力**：`EPPRDynamics` 的运动方程此前只有地球与月球对航天器的直接引力。质心平动项 `a_bc` 是地月质心原点的运动学换算量，不是第三体对航天器的引力。现在方程按 `rho^-3` 同尺度加入各第三体的直接引力，默认纳入太阳，`EPPRSystem` 的 `third_bodies` 可增删天体，空序列退回两主星模型并在模块文档写明适用边界。第三体的位置与 GM 由 `EPPRFrameModel` 随帧量一次给出，地心 J2000 与 EPPR 的纯转换路径不查询第三体星历。修复后 EPPR 传播与同一物理模型的地月日点质量惯性参照在一个会合周期内相差低于 1 km，缺项时该对比为 1e7 km 量级，合成星历的圆形退化与椭圆惯性等价测试不变。（#930）

@@ -86,6 +86,24 @@ class TestEncke:
         assert times.shape[0] == rhos.shape[0]
         assert rhos.shape[1] == 6
 
+    @pytest.mark.parametrize("method", ["propagate", "propagate_nonlinear"])
+    def test_reaches_target_orbit_range_end(self, circular_orbit, method):
+        """目标轨道覆盖 [0, T] 时能传播到 T：右端越界求值会让 state_at 抛错（#937）。"""
+        orbit, dynamics = circular_orbit
+        target = TargetOrbit(orbit)
+        rd = RelativeDynamics(target, dynamics)
+        t0, t1 = target.t_span
+
+        rho0 = np.array([1e-6, 0.0, 0.0, 0.0, 1e-6, 0.0])
+        max_step = (t1 - t0) / 20.0
+        if method == "propagate":
+            times, _ = rd.propagate(rho0, (t0, t1), max_step=max_step)
+        else:
+            times, _ = rd.propagate_nonlinear(rho0, (t0, t1), max_step=max_step)
+
+        assert times.shape[0] == 21
+        assert times[-1] == pytest.approx(t1)
+
     def test_encke_vs_linear(self, circular_orbit):
         """Encke 与线性化在小扰动下接近。"""
         orbit, dynamics = circular_orbit

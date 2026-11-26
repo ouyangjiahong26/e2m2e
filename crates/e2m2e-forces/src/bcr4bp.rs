@@ -14,7 +14,7 @@
 //! 与 CR3BP 的区别：方程显式含时（太阳位置随 t 变化），RK callback 必须把
 //! 当前步时间 `t` 传入 EOM；STM 变分方程 `dPhi/dt = A(t)·Phi` 中的 A 显式含时。
 
-use e2m2e_propagation::butcher::{explicit_rk_step, suggest_next_step};
+use e2m2e_propagation::butcher::{explicit_rk_step, suggest_next_step, CallbackFailure};
 use e2m2e_propagation::rk_methods::RkMethod;
 
 /// 最小距离钳位（无量纲），防止在天体/太阳位置处除零（对应
@@ -342,8 +342,9 @@ pub fn propagate_bcr4bp(
             .to_vec())
         };
 
-        let (y_new, error) = explicit_rk_step(method.table(), t, &y, h, callback, None)
-            .map_err(|e: String| format!("RK step error at t={}: {}", t, e))?;
+        let (y_new, error) = explicit_rk_step(method.table(), t, &y, h, callback, None).map_err(
+            |f: CallbackFailure<String>| format!("RK step error at t={}: {}", t, f.cause),
+        )?;
 
         if error <= tol {
             t += h;
@@ -480,7 +481,9 @@ pub fn propagate_bcr4bp_stm(
         };
 
         let (y_new, error) = explicit_rk_step(method.table(), t, &y, h, callback, Some(6))
-            .map_err(|e: String| format!("RK step error at t={}: {}", t, e))?;
+            .map_err(|f: CallbackFailure<String>| {
+                format!("RK step error at t={}: {}", t, f.cause)
+            })?;
 
         if error <= tol {
             t += h;

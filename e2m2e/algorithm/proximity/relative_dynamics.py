@@ -222,7 +222,9 @@ class RelativeDynamics:
     ) -> tuple[np.ndarray, np.ndarray]:
         """传播相对状态（6 维）。
 
-        在目标轨道上逐点线性化，用变步长 RK89 积分 delta x_dot = A(t)delta x。
+        在目标轨道上逐点线性化，用变步长 PD78（DOP853）积分
+        delta x_dot = A(t)delta x。PD78 的时间节点都不超过 1，不会在目标
+        轨道的时间范围之外求目标状态。
 
         Args:
             rho0: 初始相对状态 ``[delta r, delta v]``，形状 ``(6,)``
@@ -253,7 +255,7 @@ class RelativeDynamics:
             atol,
             eom,
             events=[],
-            method=RkMethod.RK89,
+            method=RkMethod.PD78,
             max_step=max_step,
         )
         times = np.asarray(result["time"], dtype=float)
@@ -400,6 +402,9 @@ class RelativeDynamics:
     ) -> tuple[np.ndarray, np.ndarray]:
         """传播相对状态（非线性方程）。
 
+        积分用变步长 PD78（DOP853），时间节点都不超过 1，不会在目标轨道的
+        时间范围之外求目标状态。
+
         Args:
             rho0: 初始相对状态 ``[delta r, delta v]``，形状 ``(6,)``
             t_span: 传播区间
@@ -426,7 +431,7 @@ class RelativeDynamics:
             atol,
             eom,
             events=[],
-            method=RkMethod.RK89,
+            method=RkMethod.PD78,
             max_step=max_step,
         )
         times = np.asarray(result["time"], dtype=float)

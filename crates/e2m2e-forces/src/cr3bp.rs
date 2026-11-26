@@ -12,7 +12,7 @@
 //! 与 `nbody_stm` 的区别：CR3BP 的 A 含科氏块（A[3][4]=2、A[4][3]=-2），
 //! 不能复用 `nbody_stm::stm_derivative`（它假设 A[3:6][3:6]=0，会漏掉科氏项）。
 
-use e2m2e_propagation::butcher::{explicit_rk_step, suggest_next_step};
+use e2m2e_propagation::butcher::{explicit_rk_step, suggest_next_step, CallbackFailure};
 use e2m2e_propagation::rk_methods::RkMethod;
 
 /// 最小距离钳位（无量纲），防止在天体位置处除零（对应 `dynamics.py:66`）。
@@ -262,10 +262,11 @@ pub fn propagate_cr3bp(
             Ok(cr3bp_eom(mu, &s).to_vec())
         };
 
-        let (y_new, error) =
-            explicit_rk_step(method.table(), t, &y, h, callback, None).map_err(|e: String| {
-                crate::PropagateError::Other(format!("RK step error at t={}: {}", t, e))
-            })?;
+        let (y_new, error) = explicit_rk_step(method.table(), t, &y, h, callback, None).map_err(
+            |f: CallbackFailure<String>| {
+                crate::PropagateError::Other(format!("RK step error at t={}: {}", t, f.cause))
+            },
+        )?;
 
         if error <= tol {
             t += h;
@@ -390,7 +391,9 @@ pub fn propagate_cr3bp_stm(
             |_: f64, yi: &[f64]| -> Result<Vec<f64>, String> { Ok(augmented_eom(mu, yi)) };
 
         let (y_new, error) = explicit_rk_step(method.table(), t, &y, h, callback, Some(6))
-            .map_err(|e: String| format!("RK step error at t={}: {}", t, e))?;
+            .map_err(|f: CallbackFailure<String>| {
+                format!("RK step error at t={}: {}", t, f.cause)
+            })?;
 
         if error <= tol {
             t += h;
