@@ -1,8 +1,9 @@
 //! 显式 Runge-Kutta 通用驱动器，由 Butcher 表参数化。
 //!
 //! 所有显式嵌入 RK 方法（PD45、PD78、RK89 等）共享同样的单步结构；
-//! 仅 Butcher 系数不同。本模块存放共享的 [`explicit_rk_step`] 驱动器
-//! 与阶数感知的 [`suggest_next_step`] 启发式，各具体方法只需贡献一个
+//! 仅 Butcher 系数不同。本模块存放共享的 [`explicit_rk_step`] 驱动器、
+//! 按容差归一化的 [`explicit_rk_step_scaled`] 与阶数感知的
+//! [`suggest_next_step`] 启发式，各具体方法只需贡献一个
 //! [`ButcherTable`] 常量。
 
 /// 显式嵌入 Runge-Kutta 方法的 Butcher 表。
@@ -63,6 +64,8 @@ impl ButcherTable {
 ///
 /// 返回主解（高阶解）与局部误差估计。误差为主解与嵌入解之差的 L2 范数，
 /// 仅统计前 ``error_dim`` 个分量（``error_dim`` 为 ``None`` 时统计全部）。
+/// 这个范数没有按容差归一化，调用方拿它与自己的绝对阈值比较。按 ``rtol``
+/// 与 ``atol`` 归一化的步长控制用 [`explicit_rk_step_scaled`]。
 ///
 /// STM 增广传播时，物理状态占前 6 维、状态转移矩阵展平占后 36 维。后者不
 /// 参与步长误差控制（与 GMAT 一致：STM 元素禁用误差控制），否则 STM 分量
@@ -75,6 +78,53 @@ pub fn explicit_rk_step<F, E>(
     f: F,
     error_dim: Option<usize>,
 ) -> Result<(Vec<f64>, f64), E>
+where
+    F: Fn(f64, &[f64]) -> Result<Vec<f64>, E>,
+{
+    rk_step_reduced(table, t, y, h, f, error_dim, |err, _| {
+        err.iter().map(|e| e * e).sum::<f64>().sqrt()
+    })
+}
+
+/// 使用 `table` 执行一次显式 Runge-Kutta 单步，误差估计按容差归一化。
+///
+/// 返回主解（高阶解）与 SciPy `solve_ivp` 默认口径的误差范数。对参与步长
+/// 控制的前 ``error_dim`` 个分量，逐分量取
+/// ``scale = atol + rtol * max(|y_i|, |y_new_i|)``，误差范数是
+/// ``(y_high_i - y_low_i) / scale`` 的均方根，不超过 1 表示该步满足容差。
+/// 分量的统计范围与 STM 的处理同 [`explicit_rk_step`]。
+#[allow(clippy::too_many_arguments)]
+pub fn explicit_rk_step_scaled<F, E>(
+    table: &ButcherTable,
+    t: f64,
+    y: &[f64],
+    h: f64,
+    f: F,
+    error_dim: Option<usize>,
+    rtol: f64,
+    atol: f64,
+) -> Result<(Vec<f64>, f64), E>
+where
+    F: Fn(f64, &[f64]) -> Result<Vec<f64>, E>,
+{
+    rk_step_reduced(table, t, y, h, f, error_dim, |err, y_new| {
+        scaled_error_norm(err, y, y_new, rtol, atol)
+    })
+}
+
+/// 单步的共享实现：级求值与主解组合只写一份，误差估计由 `reduce` 给出。
+///
+/// `reduce` 收到两个切片，都只含参与步长控制的前 ``error_dim`` 个分量：
+/// 主解与嵌入解之差，以及主解。
+fn rk_step_reduced<F, E, R>(
+    table: &ButcherTable,
+    t: f64,
+    y: &[f64],
+    h: f64,
+    f: F,
+    error_dim: Option<usize>,
+    reduce: impl FnOnce(&[f64], &[f64]) -> R,
+) -> Result<(Vec<f64>, R), E>
 where
     F: Fn(f64, &[f64]) -> Result<Vec<f64>, E>,
 {
@@ -113,15 +163,37 @@ where
     }
 
     // 误差只统计前 error_dim 维（默认全部），让 STM 分量不主导步长控制。
+    // 嵌入解缓冲区的前 dim 个分量就地改存逐分量误差，不另分配。
     let dim = error_dim.unwrap_or(n).min(n);
-    let error = y_high[..dim]
-        .iter()
-        .zip(y_low[..dim].iter())
-        .map(|(hi, lo)| (hi - lo).powi(2))
-        .sum::<f64>()
-        .sqrt();
+    for (err, hi) in y_low[..dim].iter_mut().zip(&y_high[..dim]) {
+        *err = hi - *err;
+    }
+    let error = reduce(&y_low[..dim], &y_high[..dim]);
 
     Ok((y_high, error))
+}
+
+/// SciPy `solve_ivp` 默认口径的归一化误差范数。
+///
+/// `err`、`y`、`y_new` 是同一步的嵌入误差、步初态与主解，按分量一一对应。
+/// `y` 可以比 `err` 长，STM 增广传播时后 36 维不参与。
+fn scaled_error_norm(err: &[f64], y: &[f64], y_new: &[f64], rtol: f64, atol: f64) -> f64 {
+    if err.is_empty() {
+        return 0.0;
+    }
+    let sum = err
+        .iter()
+        .zip(y.iter())
+        .zip(y_new.iter())
+        .map(|((e, yi), yni)| {
+            let scale = atol + rtol * yi.abs().max(yni.abs());
+            // atol 为零且该分量在步首与步末都为零时 scale 为零。这样的分量
+            // 按误差为零计入误差统计，避免 0 除 0 得到 NaN。
+            let scaled = if scale == 0.0 { 0.0 } else { e / scale };
+            scaled * scaled
+        })
+        .sum::<f64>();
+    (sum / err.len() as f64).sqrt()
 }
 
 /// 由局部误差估计建议下一步步长。
@@ -136,4 +208,33 @@ pub fn suggest_next_step(h: f64, error: f64, tol: f64, embedded_order: usize) ->
     let p = embedded_order as f64;
     let factor = 0.9 * ratio.powf(1.0 / (p + 1.0));
     h * factor.clamp(0.1, 5.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 平面谐振子外加一个恒为零的分量：y'' = -y，z' = 0。
+    fn planar_oscillator(_t: f64, y: &[f64]) -> Result<Vec<f64>, String> {
+        Ok(vec![y[1], -y[0], 0.0])
+    }
+
+    #[test]
+    fn scaled_error_stays_finite_with_zero_atol_and_zero_component() {
+        // atol 为零而某分量恒为零时，该分量的 scale 为零，误差范数不能变成 NaN。
+        let y0 = [1.0, 0.0, 0.0];
+        let (_, error) = explicit_rk_step_scaled(
+            &crate::rk89::RK89_TABLE,
+            0.0,
+            &y0,
+            0.1,
+            planar_oscillator,
+            None,
+            1e-10,
+            0.0,
+        )
+        .unwrap();
+
+        assert!(error.is_finite(), "error={error}");
+    }
 }

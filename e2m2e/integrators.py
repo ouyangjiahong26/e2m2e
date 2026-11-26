@@ -524,8 +524,10 @@ def solve_ivp_events(
         t_span: 积分区间 ``(t0, tf)``。
         y0: 初始状态向量。
         t_eval: 输出时间点数组。
-        rtol: 相对容差。
-        atol: 绝对容差。
+        rtol: 相对容差。与 ``atol`` 一起进入每步误差判据：主解与嵌入解之差
+            逐分量除以 ``atol + rtol * max(|y|, |y_new|)`` 后取均方根，不超过 1
+            时接受该步，与 SciPy ``solve_ivp`` 的默认口径一致。
+        atol: 绝对容差，见 ``rtol``。
         f: ODE 右端，两种形态二选一：Python callable
             ``f(t, y) -> dy/dt``（每步求值跨语言回调），或
             :class:`RustEomKernel` 内核标识（每步 RHS 求值留在 Rust 内，

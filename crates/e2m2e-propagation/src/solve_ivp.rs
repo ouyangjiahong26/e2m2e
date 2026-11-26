@@ -2,11 +2,11 @@
 //!
 //! 从 qiao 仓库的 `qiao-propagation` crate 迁移，改造为：
 //! - 去掉 `Complex<f64>` 泛化，只保留 `f64`
-//! - 复用 e2m2e 已有的 `explicit_rk_step`（返回标量误差）
+//! - 复用 e2m2e 的 `explicit_rk_step_scaled`（返回按容差归一化的标量误差）
 //!
 //! 使用 Prince-Dormand 8(7)13M (DOP853) 方法。
 
-use crate::butcher::{explicit_rk_step, suggest_next_step, ButcherTable};
+use crate::butcher::{explicit_rk_step_scaled, suggest_next_step, ButcherTable};
 use crate::pd78::PD78_TABLE as DOP853;
 
 /// 自适应积分步数上限（防止发散/塌缩轨迹死循环的兜底值）。
@@ -236,8 +236,9 @@ where
             h = t_next - t;
         }
 
-        // RK 单步
-        let step_result = explicit_rk_step(table, t, &y, h, &f, error_dim);
+        // RK 单步。误差是按 rtol、atol 归一化的均方根范数，不超过 1 即满足
+        // 容差，接受判断与步长建议都以 1 为阈值。
+        let step_result = explicit_rk_step_scaled(table, t, &y, h, &f, error_dim, rtol, atol);
         let (y_new, error) = match step_result {
             Ok(r) => r,
             Err(_) => break, // 力模型回调失败，提前退出
@@ -316,8 +317,9 @@ where
 /// - `t_span`: 积分区间 `(t_start, t_end)`
 /// - `y0`: 初始状态
 /// - `t_eval`: 输出时间点（必须在 `t_span` 内且单调递增）
-/// - `rtol`: 相对容差
-/// - `atol`: 绝对容差
+/// - `rtol`: 相对容差，与 `atol` 一起进入每步误差判据，口径见
+///   `e2m2e_propagation::butcher::explicit_rk_step_scaled`
+/// - `atol`: 绝对容差，与 `rtol` 一起进入每步误差判据
 /// - `max_step`: 最大步长（`f64::INFINITY` = 无限制）
 /// - `max_steps`: 最大步数（`usize::MAX` = 无限制）
 /// - `error_dim`: 步长误差控制只统计前 N 维（`None` = 统计全部，用于 STM 增广传播）
