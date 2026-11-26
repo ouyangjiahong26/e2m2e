@@ -38,7 +38,7 @@ def de421_kernel_file() -> str | None:
 
     DE421 是可选口径（ADR 0048）：内核随仓库经 git-lfs 入库
     （``kernels/de421.bsp``，见 ADR 0048 修订 (d)），未拉 LFS 的环境由资产
-    项目 e2m2e-assets 的 kernels/v1 包经 ``make kernels`` 分发（ADR 0064）。
+    项目 e2m2e-assets 的 kernels/v2 包经 ``make kernels`` 分发（ADR 0064）。
     它是**特定资源**，故本探测独立于 :func:`spice_kernels_available`
     （后者只管通用 .tls/.bsp 齐备性）。
     """
@@ -51,7 +51,7 @@ requires_de421 = pytest.mark.skipif(
     de421_kernel_file() is None,
     reason=(
         "DE421 kernel (de421.bsp) not available; pull git-lfs or run make kernels "
-        "to fetch it from the kernels/v1 package"
+        "to fetch it from the kernels/v2 package"
     ),
 )
 

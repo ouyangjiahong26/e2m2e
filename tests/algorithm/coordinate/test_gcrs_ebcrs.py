@@ -8,9 +8,9 @@
 
 历表要求：含内置时间星历（TT-TDB）。优先 ``de440t.bsp``（JPL 带 t 变体，
 https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440t.bsp），缺省时退到
-INPOP21a spice 格式历表对（主文件 + 时间星历 ``*_time.bsp``，
-https://ftp.imcce.fr/pub/ephem/planets/inpop21a/ 的
-``inpop21a_TDB_m100_p100_spice.tar.gz`` 内）。两者都没有则跳过。
+INPOP21a spice 格式历表对（主文件 + 时间星历 ``*_time.bsp``）。INPOP21a
+那两份由 ``make kernels`` 从资产项目 ``kernels/v2`` 包取到，标准开发环境下
+这组用例会真实运行；两者都没有则跳过。
 """
 
 import os

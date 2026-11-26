@@ -52,7 +52,7 @@ print(result.times)
 
 ## 内核要求
 
-会合系与 EPPR 转换按参考历元读星历，需要 SPICE 内核。`gcrs_to_ebcrs` 需要 `ephemeris_path` 指向星历文件。内核缺失时报错列出缺失文件与查找目录。
+会合系与 EPPR 转换按参考历元读星历，需要 SPICE 内核。`gcrs_to_ebcrs` 与 `ebcrs_to_gcrs` 的 `ephemeris_path` 是必填项，指向自带时间星历的历表，首选 JPL 的 `de440t.bsp`（`https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440t.bsp`），这份不在资产包里，要自行从 JPL 下载。门面、CLI 与 MCP 的 `ephemeris_path` 只接受单个路径，经它们调用时要用这类单文件历表。INPOP21a 的 spice 历表对是主文件加时间星历两份，只能在算法层按列表传给 `GCRSEBCRSSystem([主文件, 时间文件])`。这对内核由 `make kernels` 从资产项目 `kernels/v2` 包取到，也随仓库经 git-lfs 入库。内核缺失或历表不含时间星历时报错列出缺失文件与查找目录。
 
 ## 失败处理
 

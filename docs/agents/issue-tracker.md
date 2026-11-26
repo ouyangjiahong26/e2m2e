@@ -68,7 +68,7 @@ GitLab Release 的 notes 无论由流水线自动生成还是随 Release 手动�
 
 禁止把 MR 列表、commit 列表或自动生成 notes 当作最终发布说明。发布说明过长（读者读不完）与遗漏破坏性变更（升级者遇到问题）同为不合格。
 
-Release 的二进制资产（wheel、CSPICE 包、SPICE 内核、catalog 基线 zip）放在公开资产项目 `cislunarspace/e2m2e-assets` 的 generic 包仓库（ADR 0064）：`kernels/v1`、`cspice/v1`、`calcephpy/v1`、`data-baseline/<版本>`。匿名下载经 API 路径 `https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/<包>/<版本>/<文件>`，Web 端 `/-/packages` 路径须登录，脚本一律走 API 路径。
+Release 的二进制资产（wheel、CSPICE 包、SPICE 内核、catalog 基线 zip）放在公开资产项目 `cislunarspace/e2m2e-assets` 的 generic 包仓库（ADR 0064）：`kernels/v2`、`cspice/v1`、`calcephpy/v1`、`data-baseline/<版本>`。匿名下载经 API 路径 `https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/<包>/<版本>/<文件>`，Web 端 `/-/packages` 路径须登录，脚本一律走 API 路径。
 
 ## Wayfinding 操作
 
