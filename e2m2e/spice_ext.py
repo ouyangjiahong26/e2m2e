@@ -1,9 +1,11 @@
 """Thin shared-kernel binding for the Rust extension's SPICE surface.
 
-The data layer must drive the Rust-side cspice instance directly: it keeps
-its own kernel pool, separate from the Python spiceypy instance (dual-instance
-bridge, ADR 0016), so kernel load/unload and the ephemeris-cache switches have
-to reach ``spice_furnsh``/``spice_unload``/``enable_ephem_cache``/
+The data layer must drive the Rust-side kernel backend directly: queries on
+that side run on its native ephemeris, frame and time pools (ADR 0051,
+ADR 0056), and it keeps a separate cspice pool used only for kernel
+registration and validation, so its kernel state is not shared with the
+Python spiceypy instance. Kernel load/unload and the ephemeris-cache switches
+have to reach ``spice_furnsh``/``spice_unload``/``enable_ephem_cache``/
 ``disable_ephem_cache`` without routing through the numerics facade
 ``e2m2e.integrators``, which sits above this leaf and would invert the
 layer direction. This package-root leaf is that legal channel: importable by

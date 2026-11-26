@@ -139,9 +139,9 @@ fn to_cstring(s: &str) -> CString {
 /// （499/599/…）。但 CSPICE 内置默认表把 "MARS" 解析成 499、把 "MARS
 /// BARYCENTER" 解析成 4。DFH（qiao 版 README:308-321）与天体力学惯例对
 /// 大行星第三体摄动一律用**质心**（含卫星总质量）；e2m2e 所有非 STM 路径
-/// 与 GM 值也已统一用质心。本表把这些名字注册到质心/本体 ID，使本（Rust）
-/// CSPICE 实例的解析与 Python spiceypy 实例（那边在 manager.load_kernel 里做同样
-/// 的 boddef）以及与 DFH 一致。
+/// 与 GM 值也已统一用质心。本表把这些名字注册到质心/本体 ID，使 Rust 侧
+/// 内核后端的名字解析与 Python spiceypy 实例（那边在 manager.load_kernel 里做同样的
+/// boddef）以及与 DFH 一致。
 const BODY_ALIASES: &[(&str, SpiceInt)] = &[
     ("MERCURY", 1),
     ("VENUS", 2),
@@ -292,7 +292,7 @@ pub fn ktotal(kind: &str) -> Result<i32, SpiceFfiError> {
 
 /// 无内核可用时的项目语境错误信息。pxform 判“native 三池全空”、
 /// et2utc 判 LSK 池空、spkezr 判 native 注册表空时复用。
-const NO_KERNEL_MSG: &str = "Rust CSPICE 实例无内核加载——请经 SPICEManager.load_kernel 加载";
+const NO_KERNEL_MSG: &str = "Rust 侧内核后端无内核加载，请经 SPICEManager.load_kernel 加载";
 
 /// `from → to` 在 `et` 时刻的 3×3 旋转矩阵（行主序）。
 ///

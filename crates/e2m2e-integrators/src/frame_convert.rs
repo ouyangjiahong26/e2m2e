@@ -28,7 +28,7 @@ type Mat3 = [[f64; 3]; 3];
 /// 批量 ET→UTC 的输出：年/月/日/时/分/秒六分量数组。
 type UtcFields = (Vec<i32>, Vec<i32>, Vec<i32>, Vec<i32>, Vec<i32>, Vec<f64>);
 
-/// Rust cspice 实例的行星名注册（Once 保护，见 bindings/spice.rs::ensure_bodies_registered）。
+/// Rust 侧内核后端的行星名注册（Once 保护，见 bindings/spice.rs::ensure_bodies_registered）。
 fn spkezr_or_err(target: &str, et: f64, observer: &str) -> PyResult<[f64; 6]> {
     crate::bindings::spice::ensure_bodies_registered();
     spkezr(target, et, "J2000", "NONE", observer)

@@ -81,7 +81,7 @@ def _datum_for_kernel(path: str) -> str | None:
 #: 行星名→质心/本体 NAIF ID 别名表。de440s/de430/de440 全本只含行星**质心**
 #: 段 + 地球族本体 + 月球 + 太阳，不含行星本体段（499/599/…）；CSPICE 默认表
 #: 把 "MARS" 解析成本体 499（de440s 不含）而非质心 4。本表把这些名字注册到
-#: 质心/本体 ID，使 Python spiceypy 实例与 Rust cspice 实例（那边在
+#: 质心/本体 ID，使 Python spiceypy 实例与 Rust 侧内核后端（那边在
 #: ``spice_ffi::register_bodies`` 注册同一份表）解析一致。
 #:
 #: 单一归属 registry 模块。两份表（Python 这里 +

@@ -34,7 +34,7 @@ impl std::fmt::Display for NativeTimeError {
         match self {
             NativeTimeError::NoLsk => write!(
                 f,
-                "Rust CSPICE 实例无内核加载——请经 SPICEManager.load_kernel 加载"
+                "Rust 侧内核后端无内核加载，请经 SPICEManager.load_kernel 加载"
             ),
             NativeTimeError::BadKernel(msg) => write!(f, "NATIVE_TIME_BAD_KERNEL: {msg}"),
             NativeTimeError::UnsupportedPrec(p) => write!(
@@ -71,9 +71,26 @@ pub fn unload(path: &Path) {
         .retain(|(p, _)| p != path);
 }
 
+/// 按给定路径次序重排 LSK 池，次序即优先级（末位最高）。
+///
+/// 与 [`crate::native_spk::reorder`] 同一动机：部分卸载后 CSPICE 池里该文件的
+/// 生效位置可能前移，LSK 池须跟着重排，否则闰秒表的优先级与 Python 池分叉。
+/// 未列入 `order` 的条目保持相对次序并排在最前。
+pub fn reorder(order: &[PathBuf]) {
+    LSK_STORE
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .sort_by_key(|(p, _)| order.iter().position(|q| q == p).map_or(0, |i| i + 1));
+}
+
 /// 指定路径是否已在 LSK 池。
 pub fn is_loaded(path: &Path) -> bool {
     lsk_store().iter().any(|(p, _)| p == path)
+}
+
+/// 已加载 LSK 的路径，按注册次序（优先级由低到高）。顺序用例与诊断用。
+pub fn lsk_paths() -> Vec<PathBuf> {
+    lsk_store().iter().map(|(p, _)| p.clone()).collect()
 }
 
 /// LSK 池是否为空（et2utc 入口预检用）。

@@ -224,7 +224,7 @@ class TestLoadKernelAutoLoadsLeapseconds:
 
 
 class TestSpiceFurnshSmoke:
-    """spice_furnsh 将内核文件加载到 Rust cspice 内核池（与 Python spiceypy 独立）。"""
+    """spice_furnsh 将内核文件加载到 Rust 侧内核后端（与 Python 的 spiceypy 池独立）。"""
 
     @pytest.mark.spice
     def test_furnsh_loads_kernel_successfully(self):

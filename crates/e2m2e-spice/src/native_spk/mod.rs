@@ -100,6 +100,17 @@ pub fn unload(path: &Path) {
     store.retain(|k| k.path != path);
 }
 
+/// 按给定路径次序重排注册表，次序即优先级（末位最高）。
+///
+/// `SPICEManager` 按实例计数装卸内核，CSPICE 池里同一文件的生效位置是它最近
+/// 一条实例的位置；部分卸载后该位置可能前移，注册表须跟着重排，否则 Rust
+/// 查询的优先级与 Python 池分叉。未列入 `order` 的条目保持相对次序并排在最前
+/// （正常流程不会出现，它们不是经 `furnish_kernel` 登记的路径）。
+pub fn reorder(order: &[PathBuf]) {
+    let mut store = STORE.write().unwrap_or_else(|e| e.into_inner());
+    store.sort_by_key(|k| order.iter().position(|p| p == &k.path).map_or(0, |i| i + 1));
+}
+
 /// 注册表是否为空（`spkezr` 入口预检用）。
 pub fn is_empty() -> bool {
     store().is_empty()

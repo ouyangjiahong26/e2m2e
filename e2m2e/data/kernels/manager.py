@@ -22,8 +22,8 @@ SPICE 内核文件说明：
    :meth:`SPICEManager.load_kernel` 加载。
 
 依赖方向：数据层只依赖外部库（numpy/spiceypy/scipy）与包根共享内核叶
-（exceptions/spice_ext，ADR 0039）——SPICE 双实例桥接经 spice_ext 直达
-Rust 扩展，不穿数值层门面。
+（exceptions/spice_ext，ADR 0039）——Rust 侧内核后端（native 池加自有
+cspice 池）的桥接经 spice_ext 直达 Rust 扩展，不穿数值层门面。
 """
 
 from __future__ import annotations
@@ -77,6 +77,39 @@ def _naif_keys(bodies: list[str]) -> list[str]:
     except ImportError:
         return [body.upper() for body in bodies]
     return [_naif_key(spice, body) for body in bodies]
+
+
+#: ``kdata`` 文件名缓冲长度。Windows 长路径（含 ``\\?\`` 前缀）留足余量。
+_KDATA_NAME_LEN = 1024
+
+
+def _ephemeris_entries_in_pool(spice) -> list[tuple[str, str]] | None:
+    """按 CSPICE 池的加载次序排出星历内核簿记，无星历内核时为空列表。
+
+    池按实例计数并保留加载次序，同一文件的生效位置是它最近一条实例的位置，
+    所以池状态就是“重叠覆盖段取后加载者”的事实来源。重复加载的文件按末次出现
+    去重，与 :attr:`SPICEManager.ephemeris_datum` 取末位的口径一致。
+
+    查询失败返回 None，调用方保持既有簿记并告警：诊断失败不应改写 GM 口径。
+    """
+    from spiceypy.utils.exceptions import SpiceyError
+
+    try:
+        total = spice.ktotal("ALL")
+        entries: list[tuple[str, str]] = []
+        for index in range(total):
+            path = os.path.abspath(spice.kdata(index, "ALL", _KDATA_NAME_LEN, 16)[0])
+            datum = _datum_for_kernel(path)
+            if datum is None:
+                continue
+            entries[:] = [entry for entry in entries if entry[0] != path]
+            entries.append((path, datum))
+    except SpiceyError:
+        # 只接住 SPICE 层失败（如 kdata 的 NotFoundError）。属性缺失、签名
+        # 不符这类代码缺陷照常上抛，不当作“查询池失败”吞掉。
+        _logger.warning("查询内核池失败，保留现有 GM 簿记", exc_info=True)
+        return None
+    return entries
 
 
 # 闰秒内核（.tls 文件）的搜索路径列表。
@@ -282,10 +315,10 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
             path = _find_leapseconds_kernel(search_paths)
             if path:
                 get_spiceypy().furnsh(path)
-                # Rust cspice 与 Python spiceypy 是独立 CSPICE 实例（内核池
-                # 不共享，见 load_kernel 注释）。下沉到 Rust 的批量 ET→UTC
-                # （frame_convert.batch_et_to_utc_py）在 Rust 实例查闰秒表，
-                # 缺 LSK 报 MISSINGTIMEINFO；此处双 furnsh 补齐。
+                # 下沉到 Rust 的批量 ET→UTC（frame_convert.batch_et_to_utc_py）
+                # 在 Rust 侧的时间池查闰秒表（ADR 0056，不跨 cspice FFI），与
+                # Python 池不共享（见 load_kernel 注释）。缺 LSK 报
+                # MISSINGTIMEINFO；此处双 furnsh 补齐。
                 from e2m2e.spice_ext import spice_furnsh
 
                 if spice_furnsh is not None:
@@ -334,6 +367,12 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
         GM 口径（:attr:`ephemeris_datum`），配对规则见 registry 模块的
         ``_KERNEL_DATUM_BY_SPK``。
 
+        装卸按实例计数：同一路径重复加载时，Python 池与 Rust 后端各多一条
+        （与 CSPICE ``unload`` 抹掉最近一次 ``furnsh`` 的语义一致），
+        :meth:`unload_kernel` 一次只撤销一条，最后一次卸载才让两侧都查不到
+        该内核。重复加载会把该内核在池内与 GM 簿记中都挪到末位，与 SPICE
+        后加载者生效的优先级规则一致。
+
         并发契约：Python ``furnsh``（spiceypy）、Rust ``furnsh``（spice_ext）
         与 ``_loaded_ephemeris`` 更新在**同一个** ``_bookkeeping_lock`` 临界区
         内，故簿记顺序与内核池的实际生效顺序一致——并发加载不同内核时，簿记
@@ -362,10 +401,11 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
             for name, naif_id in _BODY_ID_ALIASES:
                 get_spiceypy().boddef(name, naif_id)
             SPICEManager._bodies_registered = True
-        # Rust cspice 与 Python spiceypy 是独立 CSPICE 实例（静态链接，
-        # 内核池不共享）。扩展可用时双 furnsh，让下沉到 Rust
-        # 的力（ThirdBody/Indirect/...）也能查到。桥接经共享内核叶
-        # spice_ext 直达 Rust 扩展（ADR 0039）。
+        # 查询下沉到 Rust 时走纯 Rust 后端（native 星历、帧与时间池，ADR 0051、
+        # ADR 0056），与 Python 的 spiceypy 池互不共享；Rust 侧另有一份 cspice
+        # 池只用于内核注册与校验。扩展可用时双 furnsh，让下沉到 Rust 的力
+        # （ThirdBody/Indirect/...）也能查到。桥接经共享内核叶 spice_ext 直达
+        # Rust 扩展（ADR 0039）。两侧都按实例计数，重复加载各多一条。
         from e2m2e.spice_ext import spice_furnsh
 
         # 纯计算放锁外；下面的临界区只包“双 furnsh + 簿记”三步。
@@ -410,8 +450,12 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
     def unload_kernel(self, path: str) -> None:
         """卸载一个已加载的 SPICE 内核文件，释放相关资源。
 
-        卸载星历内核后，当前 GM 口径回落到仍加载的最后一个星历内核；
-        无星历内核时回到默认 DE440。
+        按实例计数卸载，与 :meth:`load_kernel` 对称：同一路径加载几次就要卸载
+        几次，卸载一次只撤销一条，最后一次卸载才让两侧都查不到该内核。卸载
+        星历内核后当前 GM 口径按池内实际生效的末位内核取值：该内核仍有实例时
+        取它剩余实例的位置（可能前移到更早那条实例，交错重载时即落到其它内核
+        之后），实例清零后回落到仍加载的最后一个星历内核，无星历内核时回到
+        默认 DE440。
 
         并发契约：与 :meth:`load_kernel` 对称——Python ``unload``、
         Rust ``unload`` 与簿记条目移除在**同一个** ``_bookkeeping_lock``
@@ -463,8 +507,13 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
                                 loaded[:] = [entry for entry in loaded if entry[0] != abspath]
                                 loaded.append((abspath, datum))
                     raise
-            loaded = SPICEManager._loaded_ephemeris
-            loaded[:] = [entry for entry in loaded if entry[0] != abspath]
+            # 按池的实际状态重建星历簿记：卸载一次只去掉一条实例，同一内核
+            # 重复加载后仍生效，且它的生效位置可能前移到更早的那条实例，
+            # GM 口径必须跟着池走（ADR 0048 决策 1）。重建不另立计数器，
+            # 调用方绕过 manager 直接 furnsh 也不会让簿记与池分叉。
+            entries = _ephemeris_entries_in_pool(get_spiceypy())
+            if entries is not None:
+                SPICEManager._loaded_ephemeris[:] = entries
 
     @property
     def ephemeris_datum(self) -> str:
