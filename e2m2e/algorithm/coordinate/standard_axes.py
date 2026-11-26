@@ -124,7 +124,12 @@ class GMATITRFAxes(Axes):
 
 
 class ITRFApproxAxes(Axes):
-    """低精度/教学用途的近似 ITRF 坐标轴。"""
+    """低精度/教学用途的近似 ITRF 坐标轴。
+
+    自转角是 GMST82 多项式加黄经章动在赤道上的投影 ``dpsi cos eps0``，多项式按 TDB
+    日数代入。已发表的 GMST82 公式以 UT1 日为自变量，两者相差约 0.29 度，量级是 TDB
+    与 UT1 的时间差乘地球自转角速度，岁差章动的截断另贡献角秒量级。
+    """
 
     _DEFAULT_TIME_STEP = 1.0
 
@@ -157,6 +162,12 @@ def standard_icrf() -> CoordinateSystem:
 
 
 def _greenwich_apparent_sidereal_time(et: float) -> float:
+    """返回绕 z 轴的自转角，单位 rad。
+
+    角值取 GMST82 多项式加黄经章动在赤道上的投影 ``dpsi cos eps0``。多项式与它的二次、
+    三次项都以 TDB 秒数折算的日数与世纪数代入，不是 UT1。已发表的 GMST82 公式以 UT1
+    日为自变量，两者相差约 0.29 度，成因见 ``ITRFApproxAxes``。
+    """
     from .iau_2006 import _seconds_to_julian_centuries, nutation_angles
 
     t = _seconds_to_julian_centuries(et)

@@ -137,7 +137,8 @@ The replacement checks are as follows:
   published GMST82 formula plus the projection of the nutation in longitude on
   the equator, `dpsi cos eps0`, taken from the module's own `nutation_angles`,
   and the test checks that term to 1e-12. Proper rotation is asserted for both
-  classes.
+  classes. (The GMST82 argument convention stated in this bullet is superseded
+  by the #944 revision below.)
 - The obliquity of `iau_2006` equals the IAU 2006 polynomial truncated to cubic
   terms. The precession and nutation angles are regression-pinned at T = 1 to
   the literal values of the module's own polynomials, because no same-model
@@ -154,3 +155,33 @@ The replacement checks are as follows:
 
 Decision 1 is unchanged. `ITRF93` remains the default high-precision frame and
 `ITRFApproxAxes` remains low-precision and educational.
+
+## Revision (2026-11-26, #944 GMST82 argument of the approximate axes)
+
+The `ITRFApproxAxes` item above is corrected on one point of fact. The pure z
+rotation that the class applies after the `IAU2000EqAxes` precession matrix
+takes the GMST82 polynomial evaluated at TDB days from J2000, not at UT1 days
+as the published formula requires, plus the projection of the nutation in
+longitude on the equator. Every term of the polynomial uses the TDB count.
+
+TDB and UT1 differ by 63 to 69 seconds over the epochs covered by the committed
+EOP fixture, and the Earth turns 360.98564736629 degree per day, so the angle
+exceeds a GMST82 evaluation on UT1 by 0.26 to 0.29 degree. With the committed
+fixtures the difference is 0.2667 degree at 2000-01-01T12:00:00 and 0.2866
+degree at 2017-01-01T12:00:00. That term is the largest single deviation of
+these axes from `ITRF93`, larger than the truncation of the precession and
+nutation series noted above and far larger than polar motion, which stays below
+half an arcsecond.
+
+Two statements in the previous revision are withdrawn. The angle does not equal
+the published GMST82 formula, it equals that formula evaluated with the TDB
+day count. `test_rotation_applies_gmst_after_precession` does not check the
+published formula, it checks that the residual after precession is a pure z
+rotation and that its angle carries the `dpsi cos eps0` term. The argument
+convention is pinned separately by `test_rotation_angle_takes_tdb_days`, which
+compares the angle with ERFA `gmst82` evaluated on UT1 days and on TDB days and
+with the rotation implied by the TDB minus UT1 interval.
+
+Taking UT1 days instead stays open. It would move the low-precision Earth-fixed
+axes by 0.29 degree for every caller of these axes. `ITRFApproxAxes` remains
+low-precision and educational until a maintainer decides.
