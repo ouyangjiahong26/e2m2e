@@ -28,6 +28,11 @@ EPPR（Ephemeris Pulsing Rotating frame）：x_hat 沿地球→月球瞬时连�
 的 ``(1 - mu, mu)``。``mu`` 只决定两主星的无量纲位置与质心偏移，不随内核改变。默认
 内核 de440s 的口径是 DE440，与 DE421 的 CR3BP 尺度并存时两主星无量纲 GM 之和不再是
 1，相对差 -1.6e-8。
+
+``barycenter_accel`` 是地月质心相对太阳系质心的平动加速度：地球相对太阳系质心的速度
+与月球相对地球的速度各取中心差分得到两个加速度，后者乘 ``mu`` 加到前者上。它是帧量的
+运动学换算量，含星历里的全部天体，不是所配置第三体对地月质心的点质量引力之和。口径与
+代价见 ``e2m2e.algorithm.dynamics.eppr_dynamics`` 的模块文档。
 """
 
 from __future__ import annotations
@@ -70,7 +75,8 @@ class EPPRFrameState:
         rotation_rate: R_dot (3, 3)，1/s（解析，非数值微分）。
         angular_velocity: W (3,)，帧分量角速度，1/s（``skew(W) = R^TR_dot``）。
         angular_acceleration: W_dot (3,)，帧分量角加速度，1/s^2。
-        barycenter_accel: a_bc (3,)，地月质心平动加速度，J2000 惯性分量 km/s^2。
+        barycenter_accel: a_bc (3,)，地月质心平动加速度，J2000 惯性分量 km/s^2，即星历
+            地月质心的绝对加速度，含星历里的全部天体。
         third_bodies: 各第三体相对地月质心的帧分量位置与 GM；空元组表示方程不纳入
             第三体直接引力。
         primary_gm: 地球的引力参数，km^3/s^2，取已加载星历内核口径。帧量模型不带星历
