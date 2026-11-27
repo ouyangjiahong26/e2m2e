@@ -46,8 +46,8 @@ sdist，源码留在仓库内。
    workspace 成员的版本，锁文件与清单必须在同一次提交里。``uv.lock`` 里
    editable 项目 ``e2m2e`` 的版本号同样要随 ``pyproject.toml`` 改，可用
    ``uv lock`` 更新并跑 ``uv lock --check`` 校验，否则 ``--locked`` 安装文档
-   依赖时直接失败。文档站的引用条目由
-   ``docs/conf.py`` 读取 ``pyproject.toml`` 的版本，不另改。
+   依赖时直接失败。文档站页脚显示的版本号由
+   ``docs/.vuepress/version.ts`` 在构建时读取 ``pyproject.toml`` 的版本，不另改。
 2. 更新 ``CHANGELOG.md``：把 ``Unreleased`` 下的条目整理成新版本节。
 3. 提交并合入 ``master``。
 4. 在本地运行 ``make test`` 并通过：Rust 工作区测试加 Python 全量测试。Python
