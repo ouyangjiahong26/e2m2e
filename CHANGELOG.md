@@ -6,6 +6,9 @@
 
 ## [Unreleased]
 
+### CLEANUP
+- **贡献流程与正文格式对齐技能约定，撤销统一语言要求**：MR 模板由七节改为四节，`关联 issue`、`Summary`、`Evidence`、`Merge Danger`，后三者字面取 `open-pr` 技能，改动脉络与关键文件指路并入 `Summary`，回退代价与影响范围并入 `Merge Danger`。Issue 模板中 bug 与 feature 两类改按 `file-issue` 技能的事实结构，分别为背景、复现、证据、影响、建议方向与背景、期望、边界。idea、research、task 三类技能没有口径，保留原有小标题，并继续在正文承载任务要求，因为实现类技能直接从 issue 正文取用。标题类型标签收缩为 `[FEAT]`、`[FIX]`、`[DOCS]`、`[TEST]`、`[REFACTOR]`、`[CHORE]`、`[STYLE]`，`[CLEANUP]` 不再使用，清理类标题按 commit 语义写 `[REFACTOR]`、`[CHORE]` 或 `[STYLE]`，`[DOC]` 改为 `[DOCS]`，`kind/dependency` 与 CHANGELOG 的 `DEP` 分节废止，依赖与构建更新的标题写 `[CHORE]`，commit 前缀用 `build` 或 `ci`，条目并入 `CLEANUP`。MR 的关联写法统一为 `Closes #NN` 与 `Related to #NN`，`Fixes` 不再使用。`AGENTS.md` 的写作要求与 `CONTRIBUTING.md` 的正文写作约定撤销统一中文的要求，改为同一篇文档内语言一致、作者按篇自选，口语化用词门禁按中文词表匹配，英文正文不受这一项约束。格式没有新增机器门禁，仍由评审把关，存量 issue、MR 与已发布条目不回改。维护者需在 GitLab 删除 `kind/dependency` 标签。（ADR 0046）
+
 ## [5.11.0] - 2026-11-27
 
 ### BREAKING

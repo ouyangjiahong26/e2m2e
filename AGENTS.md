@@ -4,7 +4,7 @@
 
 ## Agent skills
 
-工程技能在会话中读取 `docs/agents/` 下的仓库级配置；改动这些文件即改变技能行为，需同步本文件。配置本身用中文书写，遵循本文件的语言约定。
+工程技能在会话中读取 `docs/agents/` 下的仓库级配置；改动这些文件即改变技能行为，需同步本文件。配置本身用中文书写，与本文档语言一致。
 
 - `docs/agents/issue-tracker.md`：issue 与任务要求的存放位置（自建 GitLab）、`glab` 操作约定、AI 贡献标记、MR 是否作为请求渠道、MR 评审 bot 的结论判定约定（bot 用户名、结论标题行、判定词与匹配口径）、合并约定（squash 与 squash 提交标题）、发布说明的起草要求（以调用方为受众，把 CHANGELOG 对应节提炼成稿，中英双语单正文，条目末尾附 issue 与 MR 编号，小标题取 `CONTRIBUTING.md` 的分类统一表，禁止自动生成 notes 直接交付），以及工作状态的 scoped labels 约定（`status::*` 与 `priority::*`）。由 `/code-review`、`/github-project`、`/merge-pr`、`/open-pr` 按路径读取，`/triage` 读取其中的渠道标记与标签约定。
 - `docs/agents/triage-labels.md`：分类角色（`type/*` 轴）与五个分诊角色到本仓库标签字符串的映射，供分诊流程按角色取用；映射缺失时 `/triage` 会要求运行 `/setup-ouyangjiahong-skills`。
@@ -119,11 +119,11 @@ make clean-tests
 - 通过 `Config` 注入运行环境，不新增全局单例。`Config.to_payload/from_payload` 是 worker 跨进程契约，未知字段必须拒绝。catalog 的 `records/*.json + *.npz` 是事实来源，`catalog.db` 是可重建索引；目录配置和自动入库都必须由调用方显式开启。
 - 物理常量只改 `e2m2e/data/constants/constants.toml`，让 Python loader 和 Rust build script 同步生成；动力学基准使用研究级容差，筛选和测试使用筛选级容差，不把长弧/密网格塞入默认 pytest。
 - 新增工具的顺序是：算法实现 → `Facade`/`Catalog`/`Spatiography` 方法加 `@mcp_exposed(request_model=...)` → 检查 `tool_inventory()` 派生面 → 补接口行为测试。不要在 MCP、CLI、sidecar 中复制业务逻辑。
-- 注释、docstring、commit、Issue、MR 和 Agent brief 用中文，面向调用方的行为变化更新 `CHANGELOG.md`。ADR 是决策快照，后续变化追加修订或新开递增 ADR，不改写历史结论。
+- 注释、docstring、commit、Issue、MR 和 Agent brief 的语言由作者按篇自选，同一篇内一致，面向调用方的行为变化更新 `CHANGELOG.md`。ADR 是决策快照，后续变化追加修订或新开递增 ADR，不改写历史结论。
 - Issue/MR 正文、AI 生成的评论、commit body 与 CHANGELOG 条目按 `CONTRIBUTING.md` 的“正文写作约定”写：完整叙述回答固定问题集、平实句子、少特殊符号、细节不进折叠区。开单与 MR 模板已内联固定小标题，Issue 模板开头用 `/label` quick action 自动打 `type/*` 标签。
 - AI 标记的形式照仓库约定（issue/MR 标题 `[AI Generated][<类型>]` 前缀、评论末行 `> 本评论由 <Harness> 的 <模型> 完成。`，见 `docs/agents/issue-tracker.md`）。标记里的执行者身份按**当前**工作环境如实写（如 `omp agent 会话`），不照抄既有 issue / MR / 评论里他次的身份，也不编造工具名。
 - 仓库有评审 bot `cislunarspace-bot`。MR 提交后它会评审，按条目给出阻塞项、应改项与建议，给出一条结论评论，并提交审批记录。CI 通过、结论为可以合并且所有讨论已解决后，由维护者复核 diff 与评论并合并，合并方式按 `docs/agents/issue-tracker.md` 的合并约定取 squash。
-- 文档（README、NOTICE、CHANGELOG、GLOSSARY、ADR、`docs/` 与 `.out-of-scope/` 下所有页面，以及代码内中文注释与 docstring）不得使用直角引号「」『』（U+300C/U+300D/U+300E/U+300F），引用词语统一用弯引号“”（U+201C/U+201D），嵌套用弯单引号‘’（U+2018/U+2019），同一文件内保持一致；引号只在确为引用时使用，能直接叙述的就不要加引号；代码示例、行内代码与英文原文引述里的 ASCII 引号属代码语法或原样引述，保持不动。机器门禁为 `scripts/check_doc_quotes.py`，随 `make check` 运行。
+- 文档（README、NOTICE、CHANGELOG、GLOSSARY、ADR、`docs/` 与 `.out-of-scope/` 下所有页面，以及代码内注释与 docstring）不得使用直角引号「」『』（U+300C/U+300D/U+300E/U+300F），引用词语统一用弯引号“”（U+201C/U+201D），嵌套用弯单引号‘’（U+2018/U+2019），同一文件内保持一致；引号只在确为引用时使用，能直接叙述的就不要加引号；代码示例、行内代码与英文原文引述里的 ASCII 引号属代码语法或原样引述，保持不动。机器门禁为 `scripts/check_doc_quotes.py`，随 `make check` 运行。
 
 ## Important Files
 
@@ -164,7 +164,7 @@ make clean-tests
 - 准确、清楚、简洁。先理解材料，再提炼结论。
 - 按逻辑组织，区分相近概念。不用空泛、夸大的修饰语。
 - 面向实际读者，从已知事实推到陌生结论。用分析说服，不装腔作势，不堆砌辞藻。
-- 语言统一中文，不中英混用。命令、代码、路径、专有名词保留原文。
+- 同一篇文档内语言一致，作者按篇自选。命令、代码、路径、专有名词保留原文。固定小标题名与发布说明的双语块不参与这一判断。
 - 概念不直译。没有通行译名的概念用功能描述，不生造译名。同一概念全文只用一个词：用“标准”不用“规范”，用“任务要求”不用“规格”，测试结果用“通过、失败”不用“红、绿”。
 - 不用生活化比喻。技术关系直接写出来，概念按术语表用词，不用日常动作或物品作比喻，例如把“记账”写成“簿记”或“坐标变换”。机器门禁为 `scripts/check_doc_style.py`，只匹配词表里的词，词表与准入规则在 `scripts/doc_style_terms.json`，随 `make check` 运行。
 - 标点符号：中文语境用全角中文标点（句号“。”、逗号“，”、顿号“、”）。纯英文句子用英文标点。行内代码、文件名、命令后的标点根据所在句子语境选择。引号：中文用弯引号“”，英文用直引号""。列举用顿号（“、”）分隔，最后一项前不加“和”或“与”。

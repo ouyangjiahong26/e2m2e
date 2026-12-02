@@ -49,7 +49,7 @@ MR 由用户名为 `cislunarspace-bot` 的评审 bot 评审。它的结论是一
 
 MR 以 squash 方式合并，源分支的提交压成一条。项目设置是 merge commit 加按 MR 启用 squash，master 上的合并记录有两种形状。多数 MR 留下一条 `Merge branch '<源分支>' into 'master'` 合并提交，其下是一条 squash 提交。有的合并提交标题直接改写成本节约定的 squash 标题，其下是标题按缺省值生成的 squash 提交。核对历史时取标题带 conventional commits 前缀与关联 issue 编号的那条提交，它在多数 MR 上是 squash 提交，在改写过合并提交标题的 MR 上是合并提交。
 
-squash 提交标题用中文 conventional commits 的单行格式，形如 `docs(agents): 补评审 bot 约定与合并约定（#940）`，末尾用全角括号附关联 issue 编号，标题不使用破折号。标题之外写 body 时按 `CONTRIBUTING.md` 的正文写作约定。GitLab 缺省的 squash 提交信息取 MR 标题，MR 标题以 `[类型]` 意图标签开头，AI 提交时最前面还有 `[AI Generated]`，都不符合本节约定的标题格式。合并时要在 squash 提交信息里显式改写，不能沿用 MR 标题。
+squash 提交标题用 conventional commits 的单行格式，形如 `docs(agents): 补评审 bot 约定与合并约定（#940）`，末尾用全角括号附关联 issue 编号，标题不使用破折号。标题之外写 body 时按 `CONTRIBUTING.md` 的正文写作约定。GitLab 缺省的 squash 提交信息取 MR 标题，MR 标题以 `[类型]` 意图标签开头，AI 提交时最前面还有 `[AI Generated]`，都不符合本节约定的标题格式。合并时要在 squash 提交信息里显式改写，不能沿用 MR 标题。
 
 `merge-pr` 依次从调用参数、本节、缺省值 `squash` 取合并方式。本节是没有调用参数时的仓库来源，改合并方式时同时改这里。
 
@@ -86,7 +86,7 @@ squash 提交标题用中文 conventional commits 的单行格式，形如 `docs
 
 GitLab Release 的 notes 无论由流水线自动生成还是随 Release 手动填写，都不是可交付格式，Agent 必须重写发布说明，写法遵循 `CONTRIBUTING.md` 的正文写作约定。现状是 tag 触发的流水线只构建 wheel 并上传到项目级 PyPI 包仓库（ADR 0065），Release 与发行说明仍由维护者按 `docs/release.rst` 手工创建：
 
-1. **受众是升级到本版本的调用方**。他们最关心三件事：有什么新能力、升级会不会破坏现有代码、坏了改哪里。开头一段交代版本主题并指路。小标题用英文，取 `CONTRIBUTING.md` 标签体系统一表的发布说明小标题列，`BREAKING` 置最前，其后依次 `FEAT`、`FIX`、`CLEANUP`、`DEP`、`DOC`、`TEST`，用到的才出现。各节的取舍：`FEAT` 收新增与有意改变行为，`FIX` 收修复，`CLEANUP` 收不改行为的整理，`DEP` 收依赖与构建更新，`DOC`、`TEST` 各收文档与测试。破坏性变更只进 `BREAKING`，不在 `FEAT` 或 `CLEANUP` 里重复。
+1. **受众是升级到本版本的调用方**。他们最关心三件事：有什么新能力、升级会不会破坏现有代码、坏了改哪里。开头一段交代版本主题并指路。小标题用英文，取 `CONTRIBUTING.md` 标签体系统一表的发布说明小标题列，`BREAKING` 置最前，其后依次 `FEAT`、`FIX`、`CLEANUP`、`DOC`、`TEST`，用到的才出现。各节的取舍：`FEAT` 收新增与有意改变行为，`FIX` 收修复，`CLEANUP` 收不改行为的整理与依赖构建更新，`DOC`、`TEST` 各收文档与测试。破坏性变更只进 `BREAKING`，不在 `FEAT` 或 `CLEANUP` 里重复。
 2. **中英双语，一个正文里两块**。版本节头之后先写中文块，以粗体行 `**中文**` 起始，空行后 `---`，再空行，以粗体行 `**English**` 起始写英文块。kind 小标题在两个语言块内各写一次，语言名用粗体行而不是标题，小标题只留给 kind。两块覆盖同一组事实与条目，一一对应，数值、符号名与引用完全一致。英文用简明书面英语，术语照抄 CHANGELOG 的英文写法，不是逐字直译但不得增删事实。
 3. **发布说明是 CHANGELOG 对应节的提炼稿，不是逐字照搬**。CHANGELOG 条目为留底而写、允许长。发布说明去粗取精，把同一主题的多条归并叙述，`BREAKING` 节逐条给出旧路径到新路径的迁移写法。事实以 CHANGELOG 为准，不虚构、不改数值。
 4. **条目末尾附编号**：issue 号照抄 CHANGELOG 条目段尾的既有引用，MR 号从 Release 的自动 MR 列表按内容对应取得。写法为条目末尾一个括号内按数字升序列出 ADR 引用与编号，例如 `(ADR 0054, #725, !762)`。无法确证对应关系的条目宁缺 MR 号、不得猜，中英两块同一组编号。GitLab 的 MR 编号用 `!` 前缀与 issue 的 `#` 区分。
