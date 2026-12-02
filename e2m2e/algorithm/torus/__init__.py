@@ -28,6 +28,14 @@ from e2m2e.algorithm.torus.diagnostics import (
     invariance_residual,
     torus_long_time_distance,
 )
+from e2m2e.algorithm.torus.quasi_dro import (
+    QuasiDroContinuationResult,
+    QuasiDroTrajectory,
+    construct_normal_quasi_dro,
+    continue_normal_quasi_dro,
+    evaluate_quasi_dro,
+    sample_normal_quasi_dro,
+)
 from e2m2e.algorithm.torus.three_dimensional import (
     InvariantTorus3D,
     TorusContinuation3DResult,
@@ -42,6 +50,8 @@ __all__ = [
     "CenterMultiplier",
     "InvariantTorus",
     "InvariantTorus3D",
+    "QuasiDroContinuationResult",
+    "QuasiDroTrajectory",
     "TorusContinuation3DResult",
     "TorusContinuationResult",
     "TorusError",
@@ -50,11 +60,15 @@ __all__ = [
     "conjugacy_residual_3d",
     "construct_invariant_torus",
     "construct_invariant_torus_3d",
+    "construct_normal_quasi_dro",
     "continue_invariant_torus",
     "continue_invariant_torus_3d",
+    "continue_normal_quasi_dro",
+    "evaluate_quasi_dro",
     "evaluate_torus_curve",
     "invariance_residual",
     "invariance_residual_3d",
+    "sample_normal_quasi_dro",
     "torus3d_long_time_distance",
     "torus_long_time_distance",
 ]

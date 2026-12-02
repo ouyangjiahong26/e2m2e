@@ -146,6 +146,7 @@ def continue_invariant_torus(
     orbit: Orbit,
     *,
     target_rotation_number: float | None = None,
+    target_amplitude: float | None = None,
     dynamics: CR3BPDynamics | None = None,
     tolerance: float = 1e-9,
     max_iterations: int = 50,
@@ -166,6 +167,9 @@ def continue_invariant_torus(
         orbit: 种子周期轨道，周期须与 seed.strobe_period 一致。
         target_rotation_number: 目标旋转数（rad，(0, 2 pi) 内且不同于种
             子旋转数）。None 时生成满 max_members 个成员即成功。
+        target_amplitude: 目标最大法向振幅（月球距离单位）。到达第一个
+            振幅不低于该值的收敛成员即成功；种子已达目标时直接返回种子。
+            None 时不按振幅判定。
         dynamics: 地月 CR3BP 动力学，缺省用标准地月系统。
         tolerance: 每步牛顿修正的残差容差。
         max_iterations: 每步牛顿迭代上限。
@@ -212,6 +216,19 @@ def continue_invariant_torus(
             raise TorusError(f"target_rotation_number（{target:.6f}）与种子旋转数相同，无须延拓")
     else:
         target = None
+    if target_amplitude is not None:
+        target_amp = float(target_amplitude)
+        if not math.isfinite(target_amp) or target_amp <= 0.0:
+            raise TorusError(f"target_amplitude 须为正有限值，当前 {target_amplitude}")
+        if target_amp <= float(seed.amplitude):
+            return TorusContinuationResult(
+                ConvergenceState.CONVERGED,
+                FailureCause.NONE,
+                f"种子振幅 {float(seed.amplitude):.6f} 已达目标 {target_amp:.6f}，无须延拓",
+                (seed,),
+            )
+    else:
+        target_amp = None
     if dynamics is None:
         dynamics = CR3BPDynamics(earth_moon_system())
 
@@ -295,6 +312,13 @@ def continue_invariant_torus(
             step = min(step * _STEP_GROW_FACTOR, max_step)
         elif outcome.iterations >= _STEP_SHRINK_AT:
             step = max(step * 0.5, min_step)
+        if target_amp is not None and float(member.amplitude) >= target_amp:
+            return TorusContinuationResult(
+                ConvergenceState.CONVERGED,
+                FailureCause.NONE,
+                f"到达目标振幅 {target_amp:.6f}，共 {len(members)} 个成员（含种子）",
+                tuple(members),
+            )
         if _target_reached(float(q_ref[-1])):
             return TorusContinuationResult(
                 ConvergenceState.CONVERGED,
@@ -382,17 +406,23 @@ def continue_invariant_torus(
         if reached is not None:
             return reached
 
-    if target is None:
+    if target is None and target_amp is None:
         return TorusContinuationResult(
             ConvergenceState.CONVERGED,
             FailureCause.NONE,
             f"已沿族生成 {max_members} 个成员（含种子）",
             tuple(members),
         )
+    goals: list[str] = []
+    if target is not None:
+        goals.append(f"目标旋转数 {target:.6f} rad")
+    if target_amp is not None:
+        goals.append(f"目标振幅 {target_amp:.6f}")
     return TorusContinuationResult(
         ConvergenceState.MAX_ITERATIONS,
         FailureCause.MAX_ITERATIONS_REACHED,
-        f"耗尽 {max_members} 个成员仍未到达目标旋转数 {target:.6f} rad"
-        f"（终止旋转数 {float(q_ref[-1]):.6f} rad）",
+        f"耗尽 {max_members} 个成员仍未到达{'、'.join(goals)}"
+        f"（终止旋转数 {float(q_ref[-1]):.6f} rad，"
+        f"达成振幅 {float(members[-1].amplitude):.6f}）",
         tuple(members),
     )
