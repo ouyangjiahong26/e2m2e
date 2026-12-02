@@ -29,6 +29,7 @@ from .record import (
     point_interval,
     transfer_segment_arrays,
     validate_meta,
+    validate_record_id,
 )
 from .store import CatalogStore
 from .terminology import (
@@ -76,4 +77,5 @@ __all__ = [
     "TaxonomyLabel",
     "transfer_segment_arrays",
     "validate_meta",
+    "validate_record_id",
 ]
