@@ -86,3 +86,12 @@ L4/L5 邻域的对象是三模态线性叠加的拟周期轨道（ADR 0071）。
 文献对照按 ADR 0055 的 oracle 纪律，只用口径对照，不引结果性数值。ADR 0069 的文献 [1] 在 2:1-DRO 上直接构造了三维拟 DRO，[2] 至 [5] 给出直接或间接支持，说明周期种子加二维截面曲面加两个旋转数的口径有实践先例，本篇不重复其算例数值。L4/L5 三模态分解与特征方程沿用 ADR 0071 的数值与 Gómez 等 2001 三角点卷的线性化口径（Vol. II 第 1 章 §1.1）。本文的频率、旋转数、别名与振幅对比都是可由仓内常量与既有字段复算的定义性数值。
 
 Gómez G, Llibre J, Martínez R, Simó C. Dynamics and Mission Design Near Libration Points, Vol. II: Fundamentals: The Case of Triangular Libration Points[M]. Singapore: World Scientific, 2001.
+
+## 修订（2026-12-03，#948）
+
+ADR 0080 复核了 CR3BP 环面在星历高保真流下的保持性。结论是 2:1 DRO 的
+二维法向环面不是高保真频闪映射的不变曲线，ADR 0075 关于环面构造只对
+CR3BP 对象成立的限定保持不变，不需要改写。高保真模型下的扰动预算、
+帧链证据、适用包络与失败诊断见 ADR 0080 与
+`docs/plans/quasi-dro-high-fidelity.md`。本 ADR 的 L4/L5 三频李萨如结论
+不受影响。
