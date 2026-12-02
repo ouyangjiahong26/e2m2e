@@ -5,6 +5,12 @@ J2000 坐标系   = (ICRSAxes,      CelestialBodyOrigin("EARTH"))
 
 二者原点相同 (地心) 因此 ``CoordinateSystem.transform_state`` 仅旋转轴向；
 无量纲 synodic 状态在调用前后通过 ``l_c`` / ``t_c`` 量纲化与无量纲化。
+
+长度尺度取瞬时地月距 ``l_c(t) = |r_moon(t)|``，不是常数。地心位置
+``p(t) = (r_syn + [mu,0,0]) · l_c(t)`` 的时间导数为
+``dp/dt = v_syn · l_c / t_c + (r_syn + [mu,0,0]) · dl_c/dt``；后半项即
+长度尺度脉动项，转换时必须计入（正向）或扣除（反向），否则惯性速度
+与位置的时间导数不一致。
 """
 
 from __future__ import annotations
@@ -52,11 +58,13 @@ class SynodicJ2000System:
         mu = self.cr3bp_system.mu
         t_c = self._get_time_unit()
         et = et0 + t_syn * t_c
-        l_c = self.synodic_axes.characteristic_length(et)
+        l_c, l_c_dot = self.synodic_axes.characteristic_length_and_rate(et)
         # 把无量纲“质心系”位置先平移到“地心 + moon-earth 轴”位置描述
         offset = self._bary_to_earth_offset(mu)
-        position_in = (state_syn[:3] + offset) * l_c
-        velocity_in = state_syn[3:] * l_c / t_c
+        position_syn = state_syn[:3] + offset
+        position_in = position_syn * l_c
+        # 速度含长度尺度脉动项 (r_syn + [mu,0,0]) · dl_c/dt，与位置的时间导数一致
+        velocity_in = state_syn[3:] * l_c / t_c + position_syn * l_c_dot
         state_in = np.concatenate([position_in, velocity_in])
         return self.j2000_cs.transform_state(state_in, self.synodic_cs, self.j2000_cs, et)
 
@@ -67,13 +75,14 @@ class SynodicJ2000System:
         mu = self.cr3bp_system.mu
         t_c = self._get_time_unit()
         et = et0 + t_syn * t_c
-        l_c = self.synodic_axes.characteristic_length(et)
+        l_c, l_c_dot = self.synodic_axes.characteristic_length_and_rate(et)
         state_earth_syn = self.synodic_cs.transform_state(
             state_j2000, self.j2000_cs, self.synodic_cs, et
         )
         offset = self._bary_to_earth_offset(mu)
         r_syn = state_earth_syn[:3] / l_c - offset
-        v_syn = state_earth_syn[3:] * t_c / l_c
+        # 扣除长度尺度脉动项，恢复到无量纲 synodic 速度
+        v_syn = (state_earth_syn[3:] - (r_syn + offset) * l_c_dot) * t_c / l_c
         return np.concatenate([r_syn, v_syn])
 
     def batch_synodic_to_j2000(

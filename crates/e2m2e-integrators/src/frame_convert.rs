@@ -8,7 +8,8 @@
 //!   构造：e1 地月连线、e3 轨道角动量、e2 右手补齐；
 //! - 轴速率 ``Rdot = (R(et+1s) - R(et-1s)) / 2``（数值差分，
 //!   对齐 ``SynodicAxes._DEFAULT_RATE_STEP = 1.0``）；
-//! - 特征长度 ``l_c = |r_moon_earth|``；
+//! - 特征长度 ``l_c = |r_moon_earth|`` 取瞬时值，其时间导数
+//!   ``dl_c/dt = (r_moon · v_moon) / l_c`` 参与速度转换的脉动项；
 //! - 两个坐标系原点同为地球，``transform_state`` 的平移项抵消，只余旋转。
 //!
 //! 线程模型：CSPICE 全局状态非单线程不安全，本模块与其余 spice_* 入口
@@ -64,10 +65,12 @@ fn synodic_rotation(r: [f64; 3], v: [f64; 3]) -> Mat3 {
     ]
 }
 
-/// 查询时刻 ``et`` 的会合轴旋转矩阵、轴速率与地月距离。
-fn rotation_and_rate(et: f64) -> PyResult<(Mat3, Mat3, f64)> {
+/// 查询时刻 ``et`` 的会合轴旋转矩阵、轴速率、地月距离与距离变化率。
+fn rotation_and_rate(et: f64) -> PyResult<(Mat3, Mat3, f64, f64)> {
     let s = spkezr_or_err("MOON", et, "EARTH")?;
     let lc = (s[0] * s[0] + s[1] * s[1] + s[2] * s[2]).sqrt();
+    // dl_c/dt = (r_moon · v_moon) / l_c，与 Python 逐点版同口径
+    let lc_dot = (s[0] * s[3] + s[1] * s[4] + s[2] * s[5]) / lc;
     let r_now = synodic_rotation([s[0], s[1], s[2]], [s[3], s[4], s[5]]);
     let s_before = spkezr_or_err("MOON", et - RATE_STEP, "EARTH")?;
     let s_after = spkezr_or_err("MOON", et + RATE_STEP, "EARTH")?;
@@ -85,7 +88,7 @@ fn rotation_and_rate(et: f64) -> PyResult<(Mat3, Mat3, f64)> {
             *cell = (r_after[i][j] - r_before[i][j]) / (2.0 * RATE_STEP);
         }
     }
-    Ok((r_now, rate, lc))
+    Ok((r_now, rate, lc, lc_dot))
 }
 
 /// 校验批量输入形状：状态数组长度必须为时间点数的 6 倍。
@@ -104,13 +107,20 @@ fn syn_to_j2000(
     rot: &[[f64; 3]; 3],
     rate: &[[f64; 3]; 3],
     lc: f64,
+    lc_dot: f64,
     mu: f64,
     t_c: f64,
     s: &[f64; 6],
 ) -> [f64; 6] {
-    // position_in = (r_syn + [mu,0,0])·l_c；velocity_in = v_syn·l_c / t_c
-    let p = [(s[0] + mu) * lc, s[1] * lc, s[2] * lc];
-    let v = [s[3] * lc / t_c, s[4] * lc / t_c, s[5] * lc / t_c];
+    // position_in = (r_syn + [mu,0,0])·l_c
+    // velocity_in = v_syn·l_c / t_c + (r_syn + [mu,0,0])·dl_c/dt
+    let p_scaled = [s[0] + mu, s[1], s[2]];
+    let p = [p_scaled[0] * lc, p_scaled[1] * lc, p_scaled[2] * lc];
+    let v = [
+        s[3] * lc / t_c + p_scaled[0] * lc_dot,
+        s[4] * lc / t_c + p_scaled[1] * lc_dot,
+        s[5] * lc / t_c + p_scaled[2] * lc_dot,
+    ];
     let pos = mat3_mul_vec(rot, &p);
     let rp = mat3_mul_vec(rot, &v);
     let rdot_p = mat3_mul_vec(rate, &p);
@@ -129,6 +139,7 @@ fn j2000_to_syn(
     rot: &[[f64; 3]; 3],
     rate: &[[f64; 3]; 3],
     lc: f64,
+    lc_dot: f64,
     mu: f64,
     t_c: f64,
     s: &[f64; 6],
@@ -143,14 +154,21 @@ fn j2000_to_syn(
         rot,
         &[v_j[0] - rdot_p[0], v_j[1] - rdot_p[1], v_j[2] - rdot_p[2]],
     );
-    // 无量纲化：r_syn = p_out / lc - offset；v_syn = v_out·t_c / l_c
+    // 无量纲化：r_syn = p_out / lc - offset
+    // v_syn = (v_out - (r_syn + offset)·dl_c/dt)·t_c / l_c
+    let r_syn = [p_out[0] / lc - mu, p_out[1] / lc, p_out[2] / lc];
+    let v_puls = [
+        v_out[0] - (r_syn[0] + mu) * lc_dot,
+        v_out[1] - r_syn[1] * lc_dot,
+        v_out[2] - r_syn[2] * lc_dot,
+    ];
     [
-        p_out[0] / lc - mu,
-        p_out[1] / lc,
-        p_out[2] / lc,
-        v_out[0] * t_c / lc,
-        v_out[1] * t_c / lc,
-        v_out[2] * t_c / lc,
+        r_syn[0],
+        r_syn[1],
+        r_syn[2],
+        v_puls[0] * t_c / lc,
+        v_puls[1] * t_c / lc,
+        v_puls[2] * t_c / lc,
     ]
 }
 
@@ -158,7 +176,9 @@ fn j2000_to_syn(
 ///
 /// 语义对齐 ``SynodicJ2000System.synodic_to_j2000``（逐点）：
 /// ``et = et0 + t_syn·t_c``，``pos = R @ ((r_syn + [mu,0,0])·l_c)``，
-/// ``vel = R @ (v_syn·l_c/t_c) + Rdot @ ((r_syn + [mu,0,0])·l_c)``。
+/// ``vel = R @ (v_syn·l_c/t_c + (r_syn + [mu,0,0])·dl_c/dt)
+/// + Rdot @ ((r_syn + [mu,0,0])·l_c)``。
+/// ``l_c`` 取瞬时地月距，``dl_c/dt`` 为长度尺度脉动项。
 #[pyfunction]
 #[pyo3(signature = (states_syn, t_syn, et0, mu, t_c))]
 pub fn batch_synodic_to_j2000_py(
@@ -173,9 +193,9 @@ pub fn batch_synodic_to_j2000_py(
     let mut out = vec![0.0_f64; 6 * n];
     for i in 0..n {
         let et = et0 + t_syn[i] * t_c;
-        let (rot, rate, lc) = rotation_and_rate(et)?;
+        let (rot, rate, lc, lc_dot) = rotation_and_rate(et)?;
         let s: [f64; 6] = states_syn[6 * i..6 * i + 6].try_into().expect("len 6");
-        let res = syn_to_j2000(&rot, &rate, lc, mu, t_c, &s);
+        let res = syn_to_j2000(&rot, &rate, lc, lc_dot, mu, t_c, &s);
         out[6 * i..6 * i + 6].copy_from_slice(&res);
     }
     Ok(out)
@@ -185,7 +205,8 @@ pub fn batch_synodic_to_j2000_py(
 ///
 /// 语义对齐 ``SynodicJ2000System.j2000_to_synodic``（逐点）：
 /// ``pos_syn = R^T @ r_j2000 / l_c - [mu,0,0]``，
-/// ``vel_syn = (R^T @ (v_j2000 - Rdot @ (R^T @ r_j2000)))·t_c / l_c``。
+/// ``vel_syn = (R^T @ (v_j2000 - Rdot @ (R^T @ r_j2000))
+/// - (pos_syn + [mu,0,0])·dl_c/dt)·t_c / l_c``。
 #[pyfunction]
 #[pyo3(signature = (states_j2000, t_syn, et0, mu, t_c))]
 pub fn batch_j2000_to_synodic_py(
@@ -200,9 +221,9 @@ pub fn batch_j2000_to_synodic_py(
     let mut out = vec![0.0_f64; 6 * n];
     for i in 0..n {
         let et = et0 + t_syn[i] * t_c;
-        let (rot, rate, lc) = rotation_and_rate(et)?;
+        let (rot, rate, lc, lc_dot) = rotation_and_rate(et)?;
         let s: [f64; 6] = states_j2000[6 * i..6 * i + 6].try_into().expect("len 6");
-        let res = j2000_to_syn(&rot, &rate, lc, mu, t_c, &s);
+        let res = j2000_to_syn(&rot, &rate, lc, lc_dot, mu, t_c, &s);
         out[6 * i..6 * i + 6].copy_from_slice(&res);
     }
     Ok(out)
@@ -309,10 +330,10 @@ mod tests {
             [0.0005, 0.001, -0.001],
             [0.0, 0.002, 0.0003],
         ];
-        let (lc, mu, t_c) = (3.8e5_f64, 0.012, 3.7e5_f64);
+        let (lc, lc_dot, mu, t_c) = (3.8e5_f64, -0.017, 0.012, 3.7e5_f64);
         let s = [1.05_f64, 0.03, -0.02, 0.001, -0.3, 0.002];
-        let fwd = syn_to_j2000(&rot, &rate, lc, mu, t_c, &s);
-        let back = j2000_to_syn(&rot, &rate, lc, mu, t_c, &fwd);
+        let fwd = syn_to_j2000(&rot, &rate, lc, lc_dot, mu, t_c, &s);
+        let back = j2000_to_syn(&rot, &rate, lc, lc_dot, mu, t_c, &fwd);
         for k in 0..6 {
             assert!(
                 (back[k] - s[k]).abs() < 1e-9,
@@ -332,15 +353,48 @@ mod tests {
         let rate = [[0.0_f64; 3]; 3];
         let (lc, mu, t_c) = (3.8e5_f64, 0.012, 3.7e5_f64);
         let moon_syn = [1.0 - mu, 0.0, 0.0, 0.0, 0.0, 0.0];
-        let j2000 = syn_to_j2000(&rot, &rate, lc, mu, t_c, &moon_syn);
+        // 脉动项为 0 时，月球位置仍应落在 l_c 上（位置定义与速度脉动无关）
+        let j2000 = syn_to_j2000(&rot, &rate, lc, 0.0, mu, t_c, &moon_syn);
         let norm = (j2000[0] * j2000[0] + j2000[1] * j2000[1] + j2000[2] * j2000[2]).sqrt();
         assert!(
             (norm - lc).abs() < 1e-6,
             "月球位置范数 {norm} 应等于特征长度 {lc}"
         );
         // 反向：J2000 月球位置应回到 (1-mu, 0, 0)
-        let back = j2000_to_syn(&rot, &rate, lc, mu, t_c, &j2000);
+        let back = j2000_to_syn(&rot, &rate, lc, 0.0, mu, t_c, &j2000);
         assert!((back[0] - (1.0 - mu)).abs() < 1e-12);
         assert!(back[1].abs() < 1e-12 && back[2].abs() < 1e-12);
+    }
+
+    /// 脉动项定义：轴不旋转时，会合系中固定的月球点速度应为 dl_c/dt·e1。
+    #[test]
+    fn moon_velocity_includes_pulsation() {
+        let r = [1.0_f64, 2.0, 3.0];
+        let v = [0.1_f64, -0.2, 0.05];
+        let rot = synodic_rotation(r, v);
+        let rate = [[0.0_f64; 3]; 3];
+        let (lc, lc_dot, mu, t_c) = (3.8e5_f64, -0.017, 0.012, 3.7e5_f64);
+        let moon_syn = [1.0 - mu, 0.0, 0.0, 0.0, 0.0, 0.0];
+        let j2000 = syn_to_j2000(&rot, &rate, lc, lc_dot, mu, t_c, &moon_syn);
+        // e1 = r/|r|；速度 = lc_dot·e1
+        let rn = (r[0] * r[0] + r[1] * r[1] + r[2] * r[2]).sqrt();
+        for k in 0..3 {
+            let expect = lc_dot * r[k] / rn;
+            assert!(
+                (j2000[3 + k] - expect).abs() < 1e-12,
+                "分量 {k}: {} vs {}",
+                j2000[3 + k],
+                expect
+            );
+        }
+        // 反向应恢复到零速度
+        let back = j2000_to_syn(&rot, &rate, lc, lc_dot, mu, t_c, &j2000);
+        for k in 0..3 {
+            assert!(
+                back[3 + k].abs() < 1e-15,
+                "反向速度分量 {k}: {}",
+                back[3 + k]
+            );
+        }
     }
 }
