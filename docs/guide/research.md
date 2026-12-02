@@ -45,6 +45,53 @@ print(family.status.name, [member.amplitude for member in family.members])
 
 前两项是构造验收量，第三项区分环面不变性误差与种子轨道的双曲放大。
 
+### 二维法向拟 DRO
+
+以 2:1 DRO（月心近侧穿越 0.192 LU，周期约 3.397136 TU）为种子，按
+ADR 0079 的口径构造二维法向分支。`w_z` 是拟 DRO 族的法向模态振幅，
+入口把环面相对种子的最大法向偏离钉到 `w_z`。调用方相位 `phase_z` 与
+现有曲线相位的映射为 `phi = pi/2 - phase_z`。现有 `phases` 的相位 0
+沿内部 gauge 方向取法向偏离峰值，物理 z 符号由中心特征向量的相位
+决定。对本仓 2:1 DRO 种子，`phase_z=1.5 pi` 落在物理 +z 峰值。
+
+```python
+import math
+
+from e2m2e.algorithm.family.orbits.dro import _correct_dro
+from e2m2e.algorithm.torus import (
+    construct_normal_quasi_dro,
+    sample_normal_quasi_dro,
+)
+
+standard = _correct_dro(dynamics, 0.79188556619742, None)
+orbit = _correct_dro(dynamics, (1.0 - dynamics.system.mu) - 0.192, standard)
+torus = construct_normal_quasi_dro(orbit, 0.029, n_points=161, dynamics=dynamics)
+print(torus.status.name, torus.amplitude, torus.invariance_residual)
+
+trajectory = sample_normal_quasi_dro(
+    torus, orbit, phase_z=1.5 * math.pi, n_periods=10, dynamics=dynamics
+)
+print(
+    trajectory.normal_amplitude_km,
+    trajectory.lunar_distance_min_km,
+    trajectory.lunar_distance_max_km,
+)
+```
+
+示例用仓内测试种子配方的私有 `_correct_dro` 构造 2:1 DRO，属研究级
+内部入口，没有公开稳定性约定。调用方应使用自己的 2:1 DRO 种子轨道。
+
+网格密度须随目标振幅放大。同一 2:1 DRO 种子在 33 点目标 0.029 未收敛，
+通用固定阶梯构造的末迭代在 0.02647，新入口的自适应同伦停在约
+0.025575。153 点与 161 点可以到达 0.029，161 点是默认验收网格。161
+点单次构造属研究级调用，耗时以小时计，不进入默认测试。标定脚本
+`scripts/calibrate_quasi_dro.py` 并列记录 33 点的如实失败与 153、161
+点的结果。调用方的 11184 km 与 73200 至 109000 km 属结果性数值，按
+ADR 0055 只记录并人工对照。`torus.amplitude` 是截面最大法向偏离，
+`trajectory.normal_amplitude` 是 10 周期轨迹的瞬时 max |z|，两者口径
+不同。0.029 LU 约 11148 km，11184 km 约 0.0291 LU。本仓 161 点 0.029
+环面的 10 周期 max |z| 为 15979 km，月心距 69203 至 118468 km。
+
 ## 邻域相对运动与编队
 
 ```python

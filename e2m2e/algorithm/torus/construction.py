@@ -23,7 +23,9 @@ GLOSSARY.md 的拟周期不变环面一节，决策与口径见 ADR 0063。
 from __future__ import annotations
 
 import math
+import os
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
@@ -80,6 +82,10 @@ _MAX_LINE_SEARCH = 24
 
 #: 振幅细网格的过采样倍数。
 _FINE_OVERSAMPLE = 8
+
+#: 频闪传播的线程数上限。Rust 积分路径释放 GIL，按点并行；实际线程数
+#: 取本值、CPU 数与曲线点数的较小者（与三维模块同口径）。
+_PROPAGATION_THREADS = 8
 
 
 class TorusError(E2M2EError, ValueError):
@@ -399,15 +405,34 @@ def _wrap_angle(angle: float) -> float:
 def _strobe_images(
     dynamics: CR3BPDynamics, curve: np.ndarray, tau: float, *, with_stm: bool
 ) -> tuple[np.ndarray, np.ndarray | None]:
-    """把曲线各采样传播一个频闪周期，返回终点状态与（可选）单值矩阵。"""
+    """把曲线各采样传播一个频闪周期，返回终点状态与（可选）单值矩阵。
+
+    Rust 积分路径释放 GIL，按点用线程池并行，终止状态的顺序与输入一致。
+    各传播只读动力学参数，共享的 last_trajectory 与 last_stm 诊断字段不
+    参与本模块计算。
+    """
+
+    def propagate(index: int) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
+        out = dynamics.propagate(curve[index], (0.0, tau), t_eval=[tau], with_stm=with_stm)
+        image = np.asarray(out["states"])[-1]
+        if with_stm:
+            return image, np.asarray(out["stm"])[-1]
+        return image
+
     count = curve.shape[0]
+    workers = min(_PROPAGATION_THREADS, os.cpu_count() or 1, count)
+    if workers <= 1:
+        results = [propagate(index) for index in range(count)]
+    else:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(propagate, range(count)))
+    if not with_stm:
+        return np.asarray(results, dtype=float), None
     images = np.empty((count, 6))
-    stms = np.empty((count, 6, 6)) if with_stm else None
-    for j in range(count):
-        out = dynamics.propagate(curve[j], (0.0, tau), t_eval=[tau], with_stm=with_stm)
-        images[j] = np.asarray(out["states"])[-1]
-        if stms is not None:
-            stms[j] = np.asarray(out["stm"])[-1]
+    stms = np.empty((count, 6, 6))
+    for index, (state, stm) in enumerate(results):
+        images[index] = state
+        stms[index] = stm
     return images, stms
 
 
