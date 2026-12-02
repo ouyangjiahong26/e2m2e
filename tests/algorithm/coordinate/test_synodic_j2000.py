@@ -45,6 +45,16 @@ def dro_synodic_state():
     return np.array([1.1202109158830986, 0.0, 0.0, 0.0, -0.46178983697629084, 0.0])
 
 
+@pytest.fixture
+def varying_epoch(spice_manager, spice_syn_j2000):
+    """返回地月距变化率非零的历元 (2026-01-01T00:00:00)。"""
+    et = spice_manager.utc_to_et("2026-01-01T00:00:00")
+    l_c, l_c_dot = spice_syn_j2000.synodic_axes.characteristic_length_and_rate(et)
+    assert l_c > 0.0
+    assert abs(l_c_dot) > 1e-3, "所选历元地月距变化率应显著非零"
+    return et
+
+
 # =============================================================================
 # 测试 SynodicJ2000System 初始化
 # =============================================================================
@@ -225,6 +235,82 @@ class TestSynodicJ2000RoundTrip:
             state_syn=state_syn, t_syn=0.0, et0=reference_et
         )
         assert_allclose(state_back, spice_state, atol=1e-3)
+
+
+# =============================================================================
+# 测试长度尺度脉动项（l_c 为瞬时地月距）
+# =============================================================================
+class TestPulsationTerm:
+    """l_c 随时间变化时，速度转换必须含 (r_syn + mu)·dl_c/dt 脉动项。"""
+
+    def test_moon_position_maps_to_moon_velocity(self, spice_syn_j2000, varying_epoch):
+        """会合系固定的月球点 (1-mu,0,0,0,0,0) 应转出 SPICE 月球速度。
+
+        月球在会合系中坐标不变，其 J2000 速度完全来自轴旋转与长度尺度
+        脉动。缺脉动项时速度会少 dl_c/dt·e1。
+        """
+        mu = spice_syn_j2000.cr3bp_system.mu
+        moon_syn = np.array([1 - mu, 0.0, 0.0, 0.0, 0.0, 0.0])
+        state_j2000 = spice_syn_j2000.synodic_to_j2000(
+            state_syn=moon_syn, t_syn=0.0, et0=varying_epoch
+        )
+        moon_spice = spice_syn_j2000.spice.get_body_state("MOON", varying_epoch, "J2000", "EARTH")
+        assert_allclose(state_j2000[:3], moon_spice[:3], atol=1e-3)
+        assert_allclose(state_j2000[3:], moon_spice[3:], atol=1e-6)
+
+    def test_moon_velocity_maps_to_zero_synodic_velocity(self, spice_syn_j2000, varying_epoch):
+        """SPICE 月球状态反向转换后应为 (1-mu,0,0) 且 synodic 速度为零。"""
+        mu = spice_syn_j2000.cr3bp_system.mu
+        moon_spice = spice_syn_j2000.spice.get_body_state("MOON", varying_epoch, "J2000", "EARTH")
+        state_syn = spice_syn_j2000.j2000_to_synodic(
+            state_j2000=moon_spice, t_syn=0.0, et0=varying_epoch
+        )
+        assert_allclose(state_syn[:3], [1 - mu, 0.0, 0.0], atol=1e-9)
+        assert_allclose(state_syn[3:], np.zeros(3), atol=1e-6)
+
+    @pytest.mark.parametrize("transform", ["pointwise", "batch"])
+    def test_round_trip_machine_precision(
+        self, spice_syn_j2000, varying_epoch, dro_synodic_state, transform
+    ):
+        """dl_c/dt 非零历元上往返残差应为机器精度量级。"""
+        t_syn = 1.0475
+        if transform == "pointwise":
+            state_j2000 = spice_syn_j2000.synodic_to_j2000(dro_synodic_state, t_syn, varying_epoch)
+            state_back = spice_syn_j2000.j2000_to_synodic(state_j2000, t_syn, varying_epoch)
+        else:
+            t_arr = np.array([t_syn])
+            state_j2000 = spice_syn_j2000.batch_synodic_to_j2000(
+                dro_synodic_state.reshape(1, 6), t_arr, varying_epoch
+            )[0]
+            state_back = spice_syn_j2000.batch_j2000_to_synodic(
+                state_j2000.reshape(1, 6), t_arr, varying_epoch
+            )[0]
+        assert_allclose(state_back, dro_synodic_state, atol=1e-12)
+
+    def test_batch_matches_pointwise(self, spice_syn_j2000, varying_epoch, dro_synodic_state):
+        """批量路径与逐点路径在脉动项上一致（两个方向）。"""
+        t_syn_arr = np.linspace(0.0, 2.095, 9)
+        # 每个历元用不同的 synodic 状态，避免仅在同一状态下抵消误差
+        states_syn = np.array([dro_synodic_state * (1.0 + 0.01 * i) for i in range(len(t_syn_arr))])
+        pointwise_j2000 = np.array(
+            [
+                spice_syn_j2000.synodic_to_j2000(states_syn[i], t_syn_arr[i], varying_epoch)
+                for i in range(len(t_syn_arr))
+            ]
+        )
+        batch_j2000 = spice_syn_j2000.batch_synodic_to_j2000(states_syn, t_syn_arr, varying_epoch)
+        assert_allclose(batch_j2000, pointwise_j2000, rtol=1e-12, atol=1e-9)
+
+        pointwise_syn = np.array(
+            [
+                spice_syn_j2000.j2000_to_synodic(pointwise_j2000[i], t_syn_arr[i], varying_epoch)
+                for i in range(len(t_syn_arr))
+            ]
+        )
+        batch_syn = spice_syn_j2000.batch_j2000_to_synodic(batch_j2000, t_syn_arr, varying_epoch)
+        assert_allclose(batch_syn, pointwise_syn, rtol=1e-12, atol=1e-12)
+        # 反向逐点应回到原始 synodic 状态
+        assert_allclose(pointwise_syn, states_syn, atol=1e-12)
 
 
 # =============================================================================

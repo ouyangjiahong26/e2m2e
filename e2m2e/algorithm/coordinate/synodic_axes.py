@@ -79,6 +79,24 @@ class SynodicAxes(Axes):
         return rotation, rate
 
     def characteristic_length(self, et: float) -> float:
-        """返回当前时刻的地月距离 (km)。"""
+        """返回当前时刻的地月距离 (km)。
+
+        只给出长度尺度。速度换算还需要同一历元的 ``dl_c/dt``，必须改用
+        :meth:`characteristic_length_and_rate`，否则会漏掉长度尺度脉动项。
+        """
         moon_state = self._spice.get_body_state("MOON", et, "J2000", "EARTH")
         return float(np.linalg.norm(moon_state[:3]))
+
+    def characteristic_length_and_rate(self, et: float) -> tuple[float, float]:
+        """返回当前时刻的地月距离 (km) 与其时间导数 (km/s)。
+
+        长度尺度取瞬时值 ``l_c(t) = |r_moon(t)|``，其导数为
+        ``dl_c/dt = (r_moon · v_moon) / l_c``。两者必须由同一历元的
+        月球状态计算，保证长度与脉动项口径一致。
+        """
+        moon_state = self._spice.get_body_state("MOON", et, "J2000", "EARTH")
+        r_moon = moon_state[:3]
+        v_moon = moon_state[3:]
+        l_c = float(np.linalg.norm(r_moon))
+        l_c_dot = float(np.dot(r_moon, v_moon) / l_c)
+        return l_c, l_c_dot

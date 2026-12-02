@@ -90,3 +90,27 @@ class TestSynodicAxesCacheEviction:
         spice = _make_mock_spice()
         axes = SynodicAxes(spice, cache_capacity=0)
         assert axes._CACHE_CAPACITY == 1
+
+
+class TestCharacteristicLengthRate:
+    """瞬时地月距及其变化率的定义。"""
+
+    def test_zero_radial_velocity(self):
+        """纯切向速度时地月距不变，变化率为零。"""
+        spice = _make_mock_spice(
+            moon_pos=np.array([384400.0, 0.0, 0.0]),
+            moon_vel=np.array([0.0, 1.022, 0.0]),
+        )
+        l_c, l_c_dot = SynodicAxes(spice).characteristic_length_and_rate(0.0)
+        assert l_c == pytest.approx(384400.0)
+        assert l_c_dot == pytest.approx(0.0)
+
+    def test_radial_velocity_matches_distance_rate(self):
+        """径向速度 v_r 时 dl_c/dt = v_r。"""
+        spice = _make_mock_spice(
+            moon_pos=np.array([384400.0, 0.0, 0.0]),
+            moon_vel=np.array([-1.022, 0.0, 0.0]),
+        )
+        l_c, l_c_dot = SynodicAxes(spice).characteristic_length_and_rate(0.0)
+        assert l_c == pytest.approx(384400.0)
+        assert l_c_dot == pytest.approx(-1.022)
