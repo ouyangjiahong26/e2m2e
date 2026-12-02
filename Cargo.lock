@@ -168,14 +168,14 @@ dependencies = [
 
 [[package]]
 name = "e2m2e-da"
-version = "5.11.0"
+version = "5.12.0"
 dependencies = [
  "dace-rs",
 ]
 
 [[package]]
 name = "e2m2e-dyn"
-version = "5.11.0"
+version = "5.12.0"
 dependencies = [
  "crossbeam-channel",
  "e2m2e-da",
@@ -187,7 +187,7 @@ dependencies = [
 
 [[package]]
 name = "e2m2e-forces"
-version = "5.11.0"
+version = "5.12.0"
 dependencies = [
  "e2m2e-propagation",
  "e2m2e-spice",
@@ -195,7 +195,7 @@ dependencies = [
 
 [[package]]
 name = "e2m2e-hjb-dynamics"
-version = "5.11.0"
+version = "5.12.0"
 dependencies = [
  "e2m2e-forces",
  "e2m2e-levelset",
@@ -205,7 +205,7 @@ dependencies = [
 
 [[package]]
 name = "e2m2e-integrators"
-version = "5.11.0"
+version = "5.12.0"
 dependencies = [
  "crossbeam-channel",
  "cspice-rs",
@@ -227,21 +227,21 @@ dependencies = [
 
 [[package]]
 name = "e2m2e-levelset"
-version = "5.11.0"
+version = "5.12.0"
 dependencies = [
  "ndarray",
 ]
 
 [[package]]
 name = "e2m2e-propagation"
-version = "5.11.0"
+version = "5.12.0"
 dependencies = [
  "pyo3",
 ]
 
 [[package]]
 name = "e2m2e-spice"
-version = "5.11.0"
+version = "5.12.0"
 dependencies = [
  "cspice-rs",
  "cspice-rs-sys",
