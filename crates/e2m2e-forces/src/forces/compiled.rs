@@ -54,6 +54,8 @@ pub enum CompiledForce {
         mass: f64,
         cr: f64,
         shadow_bodies: Vec<String>,
+        shadow_radii: Vec<(String, f64)>,
+        reference_irradiance_w_m2: Option<f64>,
     },
     /// 随增广状态质量变化的 cannonball 光压模型。
     SRPVariableMass {
@@ -64,6 +66,8 @@ pub enum CompiledForce {
     EcomSrp {
         dyb: [f64; 9],
         shadow_bodies: Vec<String>,
+        shadow_radii: Vec<(String, f64)>,
+        reference_irradiance_w_m2: Option<f64>,
     },
     Relativistic {
         central_body: String,
@@ -304,18 +308,43 @@ impl CompiledForce {
                 mass,
                 cr,
                 shadow_bodies,
+                shadow_radii,
+                reference_irradiance_w_m2,
             } => {
                 let sc_pos = [state[0], state[1], state[2]];
-                srp::srp_acceleration(et, &sc_pos, *area, *mass, *cr, shadow_bodies, observer)
-                    .map_err(|e| format!("{:?}", e))
+                srp::srp_acceleration_with_params(
+                    et,
+                    &sc_pos,
+                    *area,
+                    *mass,
+                    *cr,
+                    shadow_bodies,
+                    shadow_radii,
+                    *reference_irradiance_w_m2,
+                    observer,
+                )
+                .map_err(|e| format!("{:?}", e))
             }
             Self::SRPVariableMass { .. } => {
                 Err("SRPVariableMass requires acceleration_with_mass".to_string())
             }
-            Self::EcomSrp { dyb, shadow_bodies } => {
+            Self::EcomSrp {
+                dyb,
+                shadow_bodies,
+                shadow_radii,
+                reference_irradiance_w_m2,
+            } => {
                 let sc_pos = [state[0], state[1], state[2]];
-                ecom::ecom_acceleration(et, &sc_pos, dyb, shadow_bodies, observer)
-                    .map_err(|e| format!("{:?}", e))
+                ecom::ecom_acceleration_with_params(
+                    et,
+                    &sc_pos,
+                    dyb,
+                    shadow_bodies,
+                    shadow_radii,
+                    *reference_irradiance_w_m2,
+                    observer,
+                )
+                .map_err(|e| format!("{:?}", e))
             }
             Self::Relativistic {
                 central_body,
@@ -881,6 +910,8 @@ pub fn param_accel_derivative(
                 mass,
                 cr,
                 shadow_bodies,
+                shadow_radii,
+                reference_irradiance_w_m2,
             },
             SensParam::Cr,
         ) => {
@@ -893,6 +924,8 @@ pub fn param_accel_derivative(
                     mass: *mass,
                     cr: 1.0,
                     shadow_bodies: shadow_bodies.clone(),
+                    shadow_radii: shadow_radii.clone(),
+                    reference_irradiance_w_m2: *reference_irradiance_w_m2,
                 }
                 .acceleration(et, state, observer)
             }

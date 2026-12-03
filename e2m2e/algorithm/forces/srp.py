@@ -17,7 +17,11 @@ References:
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
+
+import numpy as np
+import numpy.typing as npt
 
 from .physical_model import PhysicalModel
 
@@ -33,6 +37,8 @@ class SolarRadiationPressure(PhysicalModel):
         mass: 航天器质量，单位 kg。
         cr: 辐射反射系数（1=全吸收，2=全反射），默认 1.5。
         shadow: 阴影模型（注入）。``None`` 表示全光照（flux_factor 恒为 1）。
+        reference_irradiance_w_m2: 1 AU 参考太阳辐照度，单位 W/m^2。
+            ``None`` 表示使用项目常量（当前由 1367 W/m^2 派生）。
     """
 
     def __init__(
@@ -41,11 +47,18 @@ class SolarRadiationPressure(PhysicalModel):
         mass: float,
         cr: float = 1.5,
         shadow: ConicalShadowModel | None = None,
+        *,
+        reference_irradiance_w_m2: float | None = None,
     ) -> None:
         self._area = float(area)
         self._mass = float(mass)
         self._cr = float(cr)
         self._shadow = shadow
+        if reference_irradiance_w_m2 is not None:
+            reference_irradiance_w_m2 = float(reference_irradiance_w_m2)
+            if not math.isfinite(reference_irradiance_w_m2) or reference_irradiance_w_m2 <= 0.0:
+                raise ValueError("reference_irradiance_w_m2 must be positive and finite")
+        self._reference_irradiance_w_m2 = reference_irradiance_w_m2
         if self._area <= 0:
             raise ValueError("area must be positive")
         if self._mass <= 0:
@@ -71,10 +84,64 @@ class SolarRadiationPressure(PhysicalModel):
         """注入的阴影模型，``None`` 表示全光照。"""
         return self._shadow
 
-    def to_rust_spec(self, system) -> tuple | None:
-        """序列化为 ``("srp", area, mass, cr, shadow_bodies)``。"""
+    @property
+    def reference_irradiance_w_m2(self) -> float | None:
+        """1 AU 参考太阳辐照度（W/m^2），``None`` 表示使用项目常量。"""
+        return self._reference_irradiance_w_m2
+
+    def compute_acceleration(
+        self,
+        et: float,
+        state: npt.ArrayLike,
+        observer: str = "EARTH",
+    ) -> npt.NDArray[np.float64]:
+        """查询给定状态的光压加速度，单位 km/s^2。
+
+        单点查询与传播共用同一份力规格，包含面积、质量、反射系数、
+        遮挡体、自定义半径与参考辐照度。
+
+        Args:
+            et: SPICE et 秒。
+            state: 状态矢量，至少含前三个位置分量（km）。
+            observer: 观察者天体，通常为传播原点。
+
+        Returns:
+            加速度矢量 ``[ax, ay, az]``（km/s^2）。
+        """
+        from e2m2e.integrators import require_rust_extension, srp_acceleration
+
+        require_rust_extension("srp_acceleration")
+        state_arr = np.asarray(state, dtype=float)
+        if state_arr.ndim != 1 or state_arr.size < 3:
+            raise ValueError("state must be a 1-D array with at least 3 elements")
         shadow_bodies = list(self._shadow.bodies) if self._shadow is not None else []
-        return ("srp", self._area, self._mass, self._cr, shadow_bodies)
+        shadow_radii = self._shadow.radii if self._shadow is not None else None
+        acceleration = srp_acceleration(
+            float(et),
+            state_arr[:3].tolist(),
+            self._area,
+            self._mass,
+            self._cr,
+            shadow_bodies,
+            observer,
+            shadow_radii,
+            self._reference_irradiance_w_m2,
+        )
+        return np.asarray(acceleration, dtype=float)
+
+    def to_rust_spec(self, system) -> tuple | None:
+        """序列化为 ``("srp", area, mass, cr, shadow_bodies, radii, irradiance)``。"""
+        shadow_bodies = list(self._shadow.bodies) if self._shadow is not None else []
+        shadow_radii = self._shadow.radii if self._shadow is not None else None
+        return (
+            "srp",
+            self._area,
+            self._mass,
+            self._cr,
+            shadow_bodies,
+            shadow_radii,
+            self._reference_irradiance_w_m2,
+        )
 
 
 class VariableMassSolarRadiationPressure(PhysicalModel):

@@ -34,7 +34,7 @@ class TestEcomConstruction:
             shadow=ConicalShadowModel(bodies=["EARTH", "MOON"]),
         )
 
-        assert ecom.to_rust_spec() == ("ecom_srp", dyb, ["EARTH", "MOON"])
+        assert ecom.to_rust_spec() == ("ecom_srp", dyb, ["EARTH", "MOON"], None, None)
         assert (
             EcomSolarRadiationPressure.from_config(ecom.to_config()).to_config() == ecom.to_config()
         )

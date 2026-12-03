@@ -66,6 +66,7 @@ _EXTENSION_SYMBOLS: tuple[str, ...] = (
     "detect_intersection_py",
     "detect_local_minimum_py",
     "disable_ephem_cache",
+    "ecom_acceleration",
     "enable_ephem_cache",
     "evaluate_geocentric_fate_da_at_py",
     "evaluate_geocentric_fate_da_py",

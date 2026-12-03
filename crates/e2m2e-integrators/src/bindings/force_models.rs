@@ -1,4 +1,6 @@
-//! 力模型（球谐/固体潮/极潮/第三体/间接项/SRP/NRLMSISE-00）的 PyO3 绑定。
+//! 力模型（球谐/固体潮/极潮/第三体/间接项/SRP/ECOM/NRLMSISE-00）的 PyO3 绑定。
+
+use std::collections::HashMap;
 
 use pyo3::prelude::*;
 
@@ -260,7 +262,11 @@ pub fn gravity_field_acceleration(
 /// - `area`/`mass`/`cr` ：SRP cannonball 参数（area m^2、mass kg、cr 无量纲）
 /// - `shadow_bodies` ：遮挡体名称列表（如 ["EARTH", "MOON"]），空 = 无阴影
 /// - `observer` ：观察者天体（通常 "EARTH"）
+/// - `shadow_radii` ：可选的自定义天体半径 `{body: km}`
+/// - `reference_irradiance_w_m2` ：可选的 1 AU 参考辐照度（W/m^2）
 #[pyfunction]
+#[pyo3(signature = (et, sc_pos, area, mass, cr, shadow_bodies, observer, shadow_radii=None, reference_irradiance_w_m2=None))]
+#[allow(clippy::too_many_arguments)]
 pub fn srp_acceleration(
     et: f64,
     sc_pos: Vec<f64>,
@@ -269,6 +275,8 @@ pub fn srp_acceleration(
     cr: f64,
     shadow_bodies: Vec<String>,
     observer: &str,
+    shadow_radii: Option<HashMap<String, f64>>,
+    reference_irradiance_w_m2: Option<f64>,
 ) -> PyResult<Vec<f64>> {
     if sc_pos.len() != 3 {
         return Err(pyo3::exceptions::PyValueError::new_err(format!(
@@ -276,20 +284,103 @@ pub fn srp_acceleration(
             sc_pos.len()
         )));
     }
+    let shadow_radii = validate_shadow_radii(shadow_radii)?;
+    validate_reference_irradiance(reference_irradiance_w_m2)?;
     let pos_arr = [sc_pos[0], sc_pos[1], sc_pos[2]];
-    let a = e2m2e_forces::forces::srp::srp_acceleration(
+    let a = e2m2e_forces::forces::srp::srp_acceleration_with_params(
         et,
         &pos_arr,
         area,
         mass,
         cr,
         &shadow_bodies,
+        &shadow_radii,
+        reference_irradiance_w_m2,
         observer,
     )
     .map_err(|e| {
         pyo3::exceptions::PyRuntimeError::new_err(format!("srp_acceleration failed: {:?}", e))
     })?;
     Ok(vec![a[0], a[1], a[2]])
+}
+
+/// ECOM 加速度（含阴影）。
+///
+/// # 参数
+/// - `et` ：SPICE et 秒
+/// - `sc_pos` ：航天器位置 [x, y, z] km（observer 系下）
+/// - `dyb` ：9 分量 DYB 系数
+/// - `shadow_bodies` ：遮挡体名称列表，空 = 无阴影
+/// - `observer` ：观察者天体（通常 "EARTH"）
+/// - `shadow_radii` ：可选的自定义天体半径 `{body: km}`
+/// - `reference_irradiance_w_m2` ：可选的 1 AU 参考辐照度（W/m^2）
+#[pyfunction]
+#[pyo3(signature = (et, sc_pos, dyb, shadow_bodies, observer, shadow_radii=None, reference_irradiance_w_m2=None))]
+#[allow(clippy::too_many_arguments)]
+pub fn ecom_acceleration(
+    et: f64,
+    sc_pos: Vec<f64>,
+    dyb: Vec<f64>,
+    shadow_bodies: Vec<String>,
+    observer: &str,
+    shadow_radii: Option<HashMap<String, f64>>,
+    reference_irradiance_w_m2: Option<f64>,
+) -> PyResult<Vec<f64>> {
+    if sc_pos.len() != 3 {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "sc_pos must have length 3, got {}",
+            sc_pos.len()
+        )));
+    }
+    if dyb.len() != 9 {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "dyb must have 9 elements, got {}",
+            dyb.len()
+        )));
+    }
+    let shadow_radii = validate_shadow_radii(shadow_radii)?;
+    validate_reference_irradiance(reference_irradiance_w_m2)?;
+    let mut dyb_array = [0.0_f64; 9];
+    dyb_array.copy_from_slice(&dyb);
+    let pos_arr = [sc_pos[0], sc_pos[1], sc_pos[2]];
+    let a = e2m2e_forces::forces::ecom::ecom_acceleration_with_params(
+        et,
+        &pos_arr,
+        &dyb_array,
+        &shadow_bodies,
+        &shadow_radii,
+        reference_irradiance_w_m2,
+        observer,
+    )
+    .map_err(|e| {
+        pyo3::exceptions::PyRuntimeError::new_err(format!("ecom_acceleration failed: {:?}", e))
+    })?;
+    Ok(vec![a[0], a[1], a[2]])
+}
+
+fn validate_shadow_radii(
+    shadow_radii: Option<HashMap<String, f64>>,
+) -> PyResult<Vec<(String, f64)>> {
+    let shadow_radii = shadow_radii.unwrap_or_default();
+    for (body, radius) in &shadow_radii {
+        if !radius.is_finite() || *radius <= 0.0 {
+            return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                "shadow radius for {body:?} must be positive and finite"
+            )));
+        }
+    }
+    Ok(shadow_radii.into_iter().collect())
+}
+
+fn validate_reference_irradiance(reference_irradiance_w_m2: Option<f64>) -> PyResult<()> {
+    if let Some(irradiance) = reference_irradiance_w_m2 {
+        if !irradiance.is_finite() || irradiance <= 0.0 {
+            return Err(pyo3::exceptions::PyValueError::new_err(
+                "reference_irradiance_w_m2 must be positive and finite",
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// NRLMSISE-00 大气密度与温度查询。

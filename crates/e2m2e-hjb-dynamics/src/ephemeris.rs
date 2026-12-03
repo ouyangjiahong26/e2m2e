@@ -782,6 +782,8 @@ mod tests {
                     mass: 100.0,
                     cr: 1.3,
                     shadow_bodies: vec![],
+                    shadow_radii: vec![],
+                    reference_irradiance_w_m2: None,
                 },
             ],
             circular_ephemeris(),

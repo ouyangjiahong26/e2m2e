@@ -1,5 +1,7 @@
 //! Python force 元组解析为 `CompiledForce`（供 compiled/lowthrust/打靶绑定共用）。
 
+use std::collections::HashMap;
+
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
 
@@ -12,6 +14,10 @@ use pyo3::types::PyTuple;
 /// - `("third_body", body, mu)`
 /// - `("indirect", body, mu)`
 /// - `("srp", area, mass, cr, shadow_bodies_list)`
+/// - `("srp", area, mass, cr, shadow_bodies_list, shadow_radii_or_none,
+///     reference_irradiance_or_none)`
+/// - `("ecom_srp", dyb, shadow_bodies_list, shadow_radii_or_none,
+///     reference_irradiance_or_none)`
 /// - `("uniform_accel", [aR, aT, aN], direction_frame)`，direction_frame 固定为 `"RTN"`
 pub(crate) fn parse_force_tuple(
     item: &Bound<'_, PyAny>,
@@ -97,11 +103,15 @@ pub(crate) fn parse_force_tuple(
             let mass: f64 = tuple.get_item(2)?.extract()?;
             let cr: f64 = tuple.get_item(3)?.extract()?;
             let shadow_bodies: Vec<String> = tuple.get_item(4)?.extract()?;
+            let shadow_radii = parse_shadow_radii(tuple, 5)?;
+            let reference_irradiance_w_m2 = parse_reference_irradiance(tuple, 6)?;
             Ok(CompiledForce::SRP {
                 area,
                 mass,
                 cr,
                 shadow_bodies,
+                shadow_radii,
+                reference_irradiance_w_m2,
             })
         }
         "srp_variable_mass" => {
@@ -127,7 +137,14 @@ pub(crate) fn parse_force_tuple(
             let mut dyb = [0.0_f64; 9];
             dyb.copy_from_slice(&dyb_vec);
             let shadow_bodies: Vec<String> = tuple.get_item(2)?.extract()?;
-            Ok(CompiledForce::EcomSrp { dyb, shadow_bodies })
+            let shadow_radii = parse_shadow_radii(tuple, 3)?;
+            let reference_irradiance_w_m2 = parse_reference_irradiance(tuple, 4)?;
+            Ok(CompiledForce::EcomSrp {
+                dyb,
+                shadow_bodies,
+                shadow_radii,
+                reference_irradiance_w_m2,
+            })
         }
         "relativistic" => {
             // 元组格式：
@@ -324,4 +341,48 @@ pub(crate) fn parse_force_tuple(
             tag
         ))),
     }
+}
+
+/// 解析 SRP/ECOM 元组尾部的自定义阴影半径（dict[str, float] 或 None）。
+fn parse_shadow_radii(tuple: &Bound<'_, PyTuple>, index: usize) -> PyResult<Vec<(String, f64)>> {
+    if tuple.len() <= index {
+        return Ok(Vec::new());
+    }
+    let value = tuple.get_item(index)?;
+    if value.is_none() {
+        return Ok(Vec::new());
+    }
+    let radii: HashMap<String, f64> = value.extract().map_err(|_| {
+        pyo3::exceptions::PyTypeError::new_err(
+            "shadow_radii must be a dict of body name to radius in km",
+        )
+    })?;
+    for (body, radius) in &radii {
+        if !radius.is_finite() || *radius <= 0.0 {
+            return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                "shadow radius for {body:?} must be positive and finite"
+            )));
+        }
+    }
+    Ok(radii.into_iter().collect())
+}
+
+/// 解析 SRP/ECOM 元组尾部的参考辐照度（float 或 None）。
+fn parse_reference_irradiance(tuple: &Bound<'_, PyTuple>, index: usize) -> PyResult<Option<f64>> {
+    if tuple.len() <= index {
+        return Ok(None);
+    }
+    let value = tuple.get_item(index)?;
+    if value.is_none() {
+        return Ok(None);
+    }
+    let irradiance: f64 = value.extract().map_err(|_| {
+        pyo3::exceptions::PyTypeError::new_err("reference_irradiance_w_m2 must be a float or None")
+    })?;
+    if !irradiance.is_finite() || irradiance <= 0.0 {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "reference_irradiance_w_m2 must be positive and finite",
+        ));
+    }
+    Ok(Some(irradiance))
 }

@@ -71,6 +71,8 @@ fn test_srp_jacobian_nonzero() {
         mass: 1000.0,          // kg
         cr: 1.5,               // 典型反射系数
         shadow_bodies: vec![], // 无阴影 → 纯光照，避免阴影边界不连续
+        shadow_radii: vec![],
+        reference_irradiance_w_m2: None,
     };
 
     let (acc, jac, _dadv) = acceleration_and_jacobian(&force, et, &state, "EARTH")
@@ -112,6 +114,8 @@ fn test_srp_jacobian_matches_fd_reference() {
         mass: 1000.0,
         cr: 1.5,
         shadow_bodies: vec![],
+        shadow_radii: vec![],
+        reference_irradiance_w_m2: None,
     };
 
     let (_, jac, _dadv) = acceleration_and_jacobian(&force, et, &state, "EARTH")

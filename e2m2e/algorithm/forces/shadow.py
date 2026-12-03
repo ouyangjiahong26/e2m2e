@@ -12,6 +12,7 @@ References:
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING, cast
 
 import numpy as np
@@ -36,8 +37,10 @@ class ConicalShadowModel:
 
     Args:
         bodies: 遮挡体名称列表（大写），默认 ``["EARTH"]``。需显式列出所有
-            想计算阴影的天体（含传播原点天体，若其阴影相关）。
-        radii: 天体半径覆盖字典（km），用于补充默认表外的天体。
+            想计算阴影的天体（含传播原点天体，若其阴影相关）。SUN 是光源，
+            不能作为遮挡体。
+        radii: 天体半径覆盖字典（km），用于补充默认表外的天体。半径必须为
+            正的有限值。未在默认表内且未给半径的天体在构造时报错。
     """
 
     def __init__(
@@ -46,12 +49,19 @@ class ConicalShadowModel:
         radii: dict[str, float] | None = None,
     ) -> None:
         self._bodies: tuple[str, ...] = tuple(b.upper() for b in bodies)
-        self._radii_arg: dict[str, float] | None = (
-            {k.upper(): float(v) for k, v in radii.items()} if radii else None
-        )
-        self._radii: dict[str, float] = dict(_BODY_RADII_KM)
+        if "SUN" in self._bodies:
+            raise ValueError("SUN is the light source and cannot be used as an occulting body")
+        self._radii_arg: dict[str, float] | None = None
         if radii:
-            self._radii.update({k.upper(): float(v) for k, v in radii.items()})
+            self._radii_arg = {}
+            for key, value in radii.items():
+                radius_km = float(value)
+                if not math.isfinite(radius_km) or radius_km <= 0.0:
+                    raise ValueError(f"shadow radius for {key!r} must be positive and finite")
+                self._radii_arg[key.upper()] = radius_km
+        self._radii: dict[str, float] = dict(_BODY_RADII_KM)
+        if self._radii_arg is not None:
+            self._radii.update(self._radii_arg)
         for body in self._bodies:
             if body not in self._radii:
                 raise ValueError(f"unknown shadow body {body!r}; provide a radii override")

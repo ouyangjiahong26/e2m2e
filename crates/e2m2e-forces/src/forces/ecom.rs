@@ -12,10 +12,9 @@
 //! 当仅 dyb[0] 非零时，模型退化为标准 cannonball SRP。
 
 use crate::forces::srp;
-use e2m2e_propagation::constants::{AU_KM as AU_KM_CONST, KM_TO_M, SOLAR_PRESSURE_1AU};
+use e2m2e_propagation::constants::{AU_KM as AU_KM_CONST, KM_TO_M};
 use e2m2e_spice::spice_ffi::SpiceFfiError;
 
-const P_SRP_1AU: f64 = SOLAR_PRESSURE_1AU;
 const AU_KM: f64 = AU_KM_CONST;
 
 fn cross(a: &[f64; 3], b: &[f64; 3]) -> [f64; 3] {
@@ -45,6 +44,27 @@ pub fn ecom_acceleration(
     shadow_bodies: &[String],
     observer: &str,
 ) -> Result<[f64; 3], SpiceFfiError> {
+    ecom_acceleration_with_params(et, sc_pos, dyb, shadow_bodies, &[], None, observer)
+}
+
+/// 带自定义阴影半径与参考辐照度的 ECOM 加速度。
+#[allow(clippy::too_many_arguments)]
+pub fn ecom_acceleration_with_params(
+    et: f64,
+    sc_pos: &[f64; 3],
+    dyb: &[f64; 9],
+    shadow_bodies: &[String],
+    shadow_radii: &[(String, f64)],
+    reference_irradiance_w_m2: Option<f64>,
+    observer: &str,
+) -> Result<[f64; 3], SpiceFfiError> {
+    if let Some(irradiance) = reference_irradiance_w_m2 {
+        if !irradiance.is_finite() || irradiance <= 0.0 {
+            return Err(SpiceFfiError::Failed(
+                "reference irradiance must be positive and finite".to_string(),
+            ));
+        }
+    }
     let sun_pos = srp::body_position_cached("SUN", observer, et)?;
 
     let sun_to_sc = [
@@ -57,7 +77,7 @@ pub fn ecom_acceleration(
         return Ok([0.0, 0.0, 0.0]);
     }
 
-    let flux = srp::flux_factor(et, sc_pos, shadow_bodies, observer)?;
+    let flux = srp::flux_factor_with_radii(et, sc_pos, shadow_bodies, shadow_radii, observer)?;
 
     // D-Y-B 坐标系
     let d_hat = [sun_to_sc[0] / r, sun_to_sc[1] / r, sun_to_sc[2] / r];
@@ -84,7 +104,7 @@ pub fn ecom_acceleration(
     let b_hat = cross(&d_hat, &y_hat);
 
     // 基础加速度幅值
-    let pressure = P_SRP_1AU * (AU_KM / r).powi(2); // N/m^2
+    let pressure = srp::pressure_1au(reference_irradiance_w_m2) * (AU_KM / r).powi(2); // N/m^2
     let a0 = flux * pressure * dyb[0] / KM_TO_M; // km/s^2
 
     // 太阳平近点角（简化：u=0）
@@ -129,7 +149,7 @@ mod tests {
         let r = norm(&sun_to_sc);
         let d_hat = [sun_to_sc[0] / r, sun_to_sc[1] / r, sun_to_sc[2] / r];
 
-        let pressure = P_SRP_1AU * (AU_KM / r).powi(2);
+        let pressure = srp::pressure_1au(None) * (AU_KM / r).powi(2);
         let expected = pressure * a2m / KM_TO_M;
 
         let a0 = 1.0 * pressure * dyb[0] / KM_TO_M; // flux=1, u=0
