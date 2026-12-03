@@ -62,6 +62,8 @@ extended = Facade().orbit_propagation(
 
 要加球谐、光压或大气，在 `forces` 里追加或修改条目。配置 schema 是 `{"version": 1, "forces": [...]}`，每条为 `{name, type, enabled, params}`。可用类型见[参考层的力模型](/reference/api/e2m2e/algorithm/forces/index.html)。
 
+光压实验可以在进程内直接查询单点加速度。`SolarRadiationPressure` 与 `EcomSolarRadiationPressure` 的 `compute_acceleration(et, state, observer)` 接受 SPICE et 与状态，返回 km/s^2。实验规格可以带 `reference_irradiance_w_m2` 与 `ConicalShadowModel` 的自定义半径，单点查询与传播使用同一份力规格。
+
 ## 反向传播
 
 `direction="backward"` 时从 `epoch` 向过去传播，`duration` 仍是正的时长幅值，轨迹终止于 `epoch - duration`。星历表按积分次序排列，时刻递减。

@@ -55,7 +55,10 @@ class PhysicalModel:
           k_love_flat, k_plus_flat_or_none)``
         - ThirdBody: ``("third_body", naif_id_str, mu)``
         - Indirect: ``("indirect", naif_id_str, mu)``
-        - SRP: ``("srp", area, mass, cr, shadow_bodies_list)``
+        - SRP: ``("srp", area, mass, cr, shadow_bodies_list,
+          shadow_radii_or_none, reference_irradiance_or_none)``
+        - ECOM: ``("ecom_srp", dyb, shadow_bodies_list,
+          shadow_radii_or_none, reference_irradiance_or_none)``
 
         Args:
             system: 当前动力学系统（用于查 origin / frame 等运行时参数）。

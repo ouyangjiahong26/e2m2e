@@ -380,6 +380,10 @@ fn _integrators(m: &Bound<PyModule>) -> PyResult<()> {
         bindings::force_models::srp_acceleration,
         m
     )?)?;
+    m.add_function(wrap_pyfunction!(
+        bindings::force_models::ecom_acceleration,
+        m
+    )?)?;
     m.add_function(wrap_pyfunction!(bindings::compiled::propagate_compiled, m)?)?;
     m.add_function(wrap_pyfunction!(
         bindings::compiled::propagate_compiled_lowthrust,

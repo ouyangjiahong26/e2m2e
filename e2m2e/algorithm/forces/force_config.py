@@ -118,6 +118,7 @@ def _serialize_srp(force: SolarRadiationPressure) -> dict[str, Any]:
         "mass": force.mass,
         "cr": force.cr,
         "shadow": _serialize_shadow(force.shadow) if force.shadow is not None else None,
+        "reference_irradiance_w_m2": force.reference_irradiance_w_m2,
     }
 
 
@@ -258,6 +259,7 @@ def _serialize_ecom(force: EcomSolarRadiationPressure) -> dict[str, Any]:
     return {
         "dyb": force.dyb,
         "shadow": _serialize_shadow(force.shadow) if force.shadow is not None else None,
+        "reference_irradiance_w_m2": force.reference_irradiance_w_m2,
     }
 
 

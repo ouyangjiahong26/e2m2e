@@ -244,8 +244,7 @@ class PropagatorFactory:
             if spec is None:
                 continue
             if spec[0] == "srp":
-                area, mass, cr, shadows = spec[1], spec[2], spec[3], spec[4]
-                spec = ("srp", area, mass, cr * srp_cr_scale, shadows)
+                spec = ("srp", spec[1], spec[2], spec[3] * srp_cr_scale, *spec[4:])
             out.append(spec)
         return out
 

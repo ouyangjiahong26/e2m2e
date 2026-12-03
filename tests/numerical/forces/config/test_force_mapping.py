@@ -99,7 +99,13 @@ class TestSingleSwitches:
         cfg = perturbation_to_force_config(_on(solar_radiation=1), dyb=dyb)
         (srp,) = _entries_by_type(cfg, "SolarRadiationPressure")
         # 等效面质比已含 Cr：cr=1、area/mass=dyb[0]、无阴影模型
-        assert srp["params"] == {"area": 0.02, "mass": 1.0, "cr": 1.0, "shadow": None}
+        assert srp["params"] == {
+            "area": 0.02,
+            "mass": 1.0,
+            "cr": 1.0,
+            "shadow": None,
+            "reference_irradiance_w_m2": None,
+        }
 
     def test_area_to_mass_override(self):
         dyb = [0.02] + [0.0] * 8

@@ -1,9 +1,8 @@
 """SolarRadiationPressure 力模型测试。
 
-Python 单点 ``compute_acceleration`` 与 ``_compute_srp_acceleration`` 已删除；
-SRP 物理行为由 Rust ``propagate_compiled`` 与
-``srp_acceleration`` 绑定承载。本文件保留构造校验与 ``to_rust_spec``
-序列化契约。
+Python 单点 ``compute_acceleration`` 走 Rust ``srp_acceleration`` 绑定。
+SRP 物理行为由 Rust ``propagate_compiled`` 与 ``srp_acceleration`` 承载。
+本文件保留构造校验与 ``to_rust_spec`` 序列化契约。
 """
 
 from __future__ import annotations
@@ -35,20 +34,20 @@ def test_srp_rejects_nonpositive_mass() -> None:
 
 
 def test_srp_to_rust_spec_without_shadow() -> None:
-    """无阴影时 to_rust_spec 返回 ("srp", area, mass, cr, [])。"""
+    """无阴影时 to_rust_spec 返回 ("srp", area, mass, cr, [], None, None)。"""
     srp = SolarRadiationPressure(area=10.0, mass=1000.0, cr=1.5)
     spec = srp.to_rust_spec(None)
-    assert spec == ("srp", 10.0, 1000.0, 1.5, [])
+    assert spec == ("srp", 10.0, 1000.0, 1.5, [], None, None)
 
 
 def test_srp_to_rust_spec_with_shadow() -> None:
-    """含阴影时 to_rust_spec 把 shadow bodies 带进元组。"""
+    """含阴影时 to_rust_spec 把 shadow bodies 与半径覆盖带进元组。"""
     from e2m2e.algorithm.forces.shadow import ConicalShadowModel
 
-    shadow = ConicalShadowModel(bodies=["EARTH", "MOON"])
+    shadow = ConicalShadowModel(bodies=["EARTH", "MOON"], radii={"MOON": 1800.0})
     srp = SolarRadiationPressure(area=5.0, mass=500.0, cr=1.2, shadow=shadow)
     spec = srp.to_rust_spec(None)
-    assert spec == ("srp", 5.0, 500.0, 1.2, ["EARTH", "MOON"])
+    assert spec == ("srp", 5.0, 500.0, 1.2, ["EARTH", "MOON"], {"MOON": 1800.0}, None)
 
 
 def test_srp_stores_injected_shadow() -> None:

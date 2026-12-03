@@ -190,13 +190,23 @@ def perturbation_to_force_config(
     if sw["solar_radiation"] == 1:
         add(
             "SolarRadiationPressure",
-            {"area": a2m, "mass": 1.0, "cr": 1.0, "shadow": None},
+            {
+                "area": a2m,
+                "mass": 1.0,
+                "cr": 1.0,
+                "shadow": None,
+                "reference_irradiance_w_m2": None,
+            },
         )
     if sw["solar_radiation"] == 2:
         dyb_full = list(dyb) if dyb is not None else list(DEFAULT_DYB)
         add(
             "EcomSolarRadiationPressure",
-            {"dyb": dyb_full, "shadow": None},
+            {
+                "dyb": dyb_full,
+                "shadow": None,
+                "reference_irradiance_w_m2": None,
+            },
         )
     if sw["atmosphere"] == 1:
         add(

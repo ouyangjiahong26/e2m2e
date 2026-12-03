@@ -5,12 +5,22 @@
 //! - 阴影用 M&G §3.4.2 圆锥几何（视角径 a/b、角距 c、四分支判定 + 精确圆面
 //!   重叠面积），多遮挡体按 GMAT GMT-6543 合成
 
-use e2m2e_propagation::constants::{AU_KM as AU_KM_CONST, KM_TO_M, SOLAR_PRESSURE_1AU};
+use e2m2e_propagation::constants::{
+    AU_KM as AU_KM_CONST, KM_TO_M, SOLAR_PRESSURE_1AU, SPEED_OF_LIGHT_KMS,
+};
 use e2m2e_spice::spice_ffi::{spkezr, SpiceFfiError};
 
 /// SRP 常量（与 Python srp.py 一致）。
 const P_SRP_1AU: f64 = SOLAR_PRESSURE_1AU;
 const AU_KM: f64 = AU_KM_CONST;
+
+/// 1 AU 光压（N/m^2）。`None` 用项目常量，`Some(S)` 由辐照度 S（W/m^2）派生。
+pub fn pressure_1au(reference_irradiance_w_m2: Option<f64>) -> f64 {
+    match reference_irradiance_w_m2 {
+        Some(irradiance) => irradiance / (SPEED_OF_LIGHT_KMS * KM_TO_M),
+        None => P_SRP_1AU,
+    }
+}
 
 use e2m2e_propagation::constants::{
     EARTH_GRAVITY_REF_RADIUS_KM, JUPITER_MEAN_RADIUS_KM, MARS_MEAN_RADIUS_KM,
@@ -155,25 +165,47 @@ pub fn flux_factor(
     shadow_bodies: &[String],
     observer: &str,
 ) -> Result<f64, SpiceFfiError> {
+    flux_factor_with_radii(et, sc_pos, shadow_bodies, &[], observer)
+}
+
+/// 带自定义天体半径的阴影通量。
+///
+/// `shadow_radii` 是 `(天体名, 半径 km)` 覆盖表；未列出的天体回退到内置
+/// 半径表。SUN 半径也可以覆盖，用于实验对照。SUN 不能作为遮挡体，未知
+/// 天体没有半径覆盖时返回错误，不静默当作全光照。
+pub fn flux_factor_with_radii(
+    et: f64,
+    sc_pos: &[f64; 3],
+    shadow_bodies: &[String],
+    shadow_radii: &[(String, f64)],
+    observer: &str,
+) -> Result<f64, SpiceFfiError> {
     if shadow_bodies.is_empty() {
         return Ok(1.0);
     }
     // 查太阳 + 各遮挡体相对 observer 的 J2000 位置
     let sun_pos = body_position_cached("SUN", observer, et)?;
-    // SUN 在半径表中是静态常量项，直接引用常量，不做 Option 解包。
-    let sun_radius = SUN_MEAN_RADIUS_KM;
+    let sun_radius = resolve_shadow_radius("SUN", shadow_radii)?.unwrap_or(SUN_MEAN_RADIUS_KM);
 
     let mut factors: Vec<f64> = Vec::with_capacity(shadow_bodies.len());
     let mut angular_radii: Vec<f64> = Vec::with_capacity(shadow_bodies.len());
     let mut directions: Vec<[f64; 3]> = Vec::with_capacity(shadow_bodies.len());
 
     for body in shadow_bodies {
-        let body_radius = match body_radius(body) {
-            Some(r) => r,
-            None => continue,
-        };
+        if body.eq_ignore_ascii_case("SUN") {
+            return Err(SpiceFfiError::Failed(
+                "SUN is the light source and cannot be used as an occulting body".to_string(),
+            ));
+        }
+        let radius_km = resolve_shadow_radius(body, shadow_radii)?
+            .or_else(|| body_radius(body))
+            .ok_or_else(|| {
+                SpiceFfiError::Failed(format!(
+                    "unknown shadow body {body:?}; provide a radii override"
+                ))
+            })?;
         let body_pos = body_position_cached(body, observer, et)?;
-        let f = body_flux_factor(sc_pos, &body_pos, &sun_pos, body_radius, sun_radius);
+        let f = body_flux_factor(sc_pos, &body_pos, &sun_pos, radius_km, sun_radius);
         factors.push(f);
 
         let sc_to_body = [
@@ -182,10 +214,29 @@ pub fn flux_factor(
             body_pos[2] - sc_pos[2],
         ];
         let d = norm(&sc_to_body);
-        angular_radii.push((body_radius / d).min(1.0).asin());
+        angular_radii.push((radius_km / d).min(1.0).asin());
         directions.push([sc_to_body[0] / d, sc_to_body[1] / d, sc_to_body[2] / d]);
     }
     Ok(combine_body_fluxes(&factors, &angular_radii, &directions))
+}
+
+/// 在覆盖表中查天体半径，并校验为正的有限值。
+fn resolve_shadow_radius(
+    body: &str,
+    shadow_radii: &[(String, f64)],
+) -> Result<Option<f64>, SpiceFfiError> {
+    let Some((_, radius)) = shadow_radii
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case(body))
+    else {
+        return Ok(None);
+    };
+    if !radius.is_finite() || *radius <= 0.0 {
+        return Err(SpiceFfiError::Failed(format!(
+            "shadow radius for {body:?} must be positive and finite"
+        )));
+    }
+    Ok(Some(*radius))
 }
 
 /// SRP 加速度（含阴影）。
@@ -201,6 +252,42 @@ pub fn srp_acceleration(
     shadow_bodies: &[String],
     observer: &str,
 ) -> Result<[f64; 3], SpiceFfiError> {
+    srp_acceleration_with_params(
+        et,
+        sc_pos,
+        area,
+        mass,
+        cr,
+        shadow_bodies,
+        &[],
+        None,
+        observer,
+    )
+}
+
+/// 带自定义阴影半径与参考辐照度的 SRP 加速度。
+///
+/// `reference_irradiance_w_m2` 为 `Some(S)` 时用 S 派生 1 AU 光压，
+/// `None` 用项目常量。返回 [ax, ay, az] km/s^2。
+#[allow(clippy::too_many_arguments)]
+pub fn srp_acceleration_with_params(
+    et: f64,
+    sc_pos: &[f64; 3],
+    area: f64,
+    mass: f64,
+    cr: f64,
+    shadow_bodies: &[String],
+    shadow_radii: &[(String, f64)],
+    reference_irradiance_w_m2: Option<f64>,
+    observer: &str,
+) -> Result<[f64; 3], SpiceFfiError> {
+    if let Some(irradiance) = reference_irradiance_w_m2 {
+        if !irradiance.is_finite() || irradiance <= 0.0 {
+            return Err(SpiceFfiError::Failed(
+                "reference irradiance must be positive and finite".to_string(),
+            ));
+        }
+    }
     let sun_pos = body_position_cached("SUN", observer, et)?;
 
     // sun → sc 向量
@@ -217,11 +304,11 @@ pub fn srp_acceleration(
     let flux = if shadow_bodies.is_empty() {
         1.0
     } else {
-        flux_factor(et, sc_pos, shadow_bodies, observer)?
+        flux_factor_with_radii(et, sc_pos, shadow_bodies, shadow_radii, observer)?
     };
 
     // SRP 加速度公式（与 Python _compute_srp_acceleration 一致）
-    let pressure = P_SRP_1AU * (AU_KM / r).powi(2); // N/m^2
+    let pressure = pressure_1au(reference_irradiance_w_m2) * (AU_KM / r).powi(2); // N/m^2
     let mag_si = flux * pressure * cr * area / mass; // m/s^2
     let mag_km = mag_si / KM_TO_M; // km/s^2
     Ok([
@@ -242,6 +329,15 @@ fn dot(a: &[f64; 3], b: &[f64; 3]) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pressure_1au_scales_with_reference_irradiance() {
+        let legacy = pressure_1au(Some(1367.0));
+        let tsi = pressure_1au(Some(1361.0));
+        assert!((legacy - P_SRP_1AU).abs() < 1e-18);
+        assert!((tsi / legacy - 1361.0 / 1367.0).abs() < 1e-15);
+        assert!((pressure_1au(None) - P_SRP_1AU).abs() < f64::EPSILON);
+    }
 
     #[test]
     fn flux_no_shadow() {
