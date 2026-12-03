@@ -22,9 +22,12 @@ inputs-dac.txt（第 9~17 行 + 阶次/DYB 行）的力模型是“地球+月球
 - ``sun_body=1``：``ThirdBodyGravity(SUN)``。
 - ``planets=1``：七大行星（水星~海王星）各一个 ``ThirdBodyGravity``。
 - ``solar_radiation=1`` （炮弹模型）：``SolarRadiationPressure``，
-  ``area=等效面质比, mass=1, cr=1``——输入侧等效面质比（dyb[0]）已把
-  Cr 折进去，故 cr 取 1；无阴影模型（阴影行为未确认）。
-- ``solar_radiation=2`` （ECOM）：``EcomSolarRadiationPressure``，9 分量 DYB 参数化。
+  ``area=等效面质比, mass=1, cr=1``——输入侧等效面质比（``dyb[0]`` 或显式
+  ``area_to_mass``）已把 Cr 折进去，故 cr 取 1；无阴影模型（阴影行为未确认）。
+  ``area_to_mass`` 只在炮弹档与大气阻力使用。
+- ``solar_radiation=2`` （ECOM）：``EcomSolarRadiationPressure``，9 分量 DYB
+  参数化；``area_to_mass`` 与 ``dyb[0]`` 的覆盖关系不适用，光压参数全部取自
+  9 分量 DYB。
 - ``atmosphere=1``：``DragModel`` （ExponentialAtmosphere 默认 f107/ap，
   cd=2.2，面积同取等效面质比；输入侧 Cd/大气模型参数不可见）。
 - ``relativity=1``：``RelativisticCorrection(EARTH)``，仅 Schwarzschild
@@ -109,8 +112,10 @@ def perturbation_to_force_config(
         earth_degree: 地球非球形引力位阶次数（degree=order）。
         moon_degree: 月球非球形引力位阶次数（degree=order）。
         dyb: DYB 面质比系数 9 分量；``dyb[0]`` 为等效面质比（m^2/kg），
-            炮弹光压与大气阻力共用；其余分量在炮弹档忽略。
-        area_to_mass: 显式等效面质比（m^2/kg），给出时覆盖 ``dyb[0]``。
+            炮弹光压与大气阻力共用；其余分量在炮弹档忽略，ECOM 档 9 个
+            分量全部作为 ECOM 系数。
+        area_to_mass: 显式等效面质比（m^2/kg），仅炮弹光压与大气阻力使用，
+            给出时覆盖 ``dyb[0]``；ECOM 档忽略该参数。
 
     Returns:
         ``{"version": 1, "forces": [...]}`` 配置字典，可直接交给

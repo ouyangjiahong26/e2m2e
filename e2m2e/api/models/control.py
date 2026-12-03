@@ -80,13 +80,15 @@ class ControlOrbitRequest(_ApiModel):
         default=None,
         description="无量纲摄动开关：sun_body/planets/earth_nonspherical/"
         "moon_nonspherical/atmosphere/relativity/tide/coupling 为 0=关、1=开；"
-        "solar_radiation 另可为 2=ECOM（9 分量 DYB 参数化）。缺省用控制力模型默认值。",
+        "solar_radiation 另可为 2=ECOM（9 分量 DYB 参数化）。缺省用控制力模型默认值"
+        "（solar_radiation=1 炮弹光压、coupling=0），部分字典按该默认补齐。",
     )
     dyb: list[float] | None = Field(
         default=None,
         min_length=9,
         max_length=9,
-        description="DYB 系数（9 元素）：元素 1=等效面质比（m^2/kg），其余为相对比值",
+        description="DYB 系数（9 元素，长度恰为 9）：元素 1=等效面质比（m^2/kg），"
+        "炮弹光压与大气阻力共用，光压为 ECOM 档时 9 个分量直接作为 ECOM 系数",
     )
     earth_degree: int = Field(default=2, ge=2, le=120, description="地球引力场阶数（控制力模型）")
     moon_degree: int = Field(default=2, ge=2, le=120, description="月球引力场阶数（控制力模型）")
@@ -100,7 +102,8 @@ class ControlOrbitRequest(_ApiModel):
         default=None,
         min_length=9,
         max_length=9,
-        description="真实力模型 DYB 系数（9 元素）：元素 1=等效面质比（m^2/kg），其余为相对比值",
+        description="真实力模型 DYB 系数（9 元素，长度恰为 9）：元素 1=等效面质比"
+        "（m^2/kg），炮弹光压与大气阻力共用，光压为 ECOM 档时 9 个分量直接作为 ECOM 系数",
     )
     real_earth_degree: int = Field(
         default=10, ge=2, le=120, description="地球引力场阶数（真实力模型）"

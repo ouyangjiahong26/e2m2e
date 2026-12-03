@@ -154,6 +154,18 @@ DEFAULT_DESIGN_PERTURBATION: dict[str, int] = {
     "coupling": 0,
 }
 
+
+def _resolve_design_perturbation(perturbation: dict[str, int] | None) -> dict[str, int]:
+    """按设计链路默认补齐部分摄动开关字典。
+
+    ``None`` 与部分字典都从 ``DEFAULT_DESIGN_PERTURBATION`` 补齐缺省键，
+    缺 ``solar_radiation`` 时保持炮弹光压，缺 ``coupling`` 时保持关闭，
+    不回落到 ``DEFAULT_PERTURBATION`` 的 ECOM 与耦合项默认。站保链路对部分
+    字典采用同样的合并语义。
+    """
+    return {**DEFAULT_DESIGN_PERTURBATION, **(perturbation or {})}
+
+
 #: 近地三类名称与期望类别。请求校验已按同一映射拒绝不符组合，算法层
 #: 只在实测结果不同时告警。
 _EARTH_ORBIT_TYPES = frozenset(EARTH_ORBIT_CLASS_BY_TYPE)
@@ -447,8 +459,9 @@ def _build_design_force_model(
 ) -> tuple[Any, EphemerisSystem, dict[str, Any], list[str]]:
     """构建设计链路的星历力模型，修正与长期预报共用同一份配置。
 
-    返回 ``(ForceModel, EphemerisSystem, force_config, bodies)``。``bodies``
-    是星历预采样缓存需要注册的天体名单，含摄动体。
+    ``perturbation`` 须是经 ``_resolve_design_perturbation`` 补齐的完整开关
+    字典。返回 ``(ForceModel, EphemerisSystem, force_config, bodies)``。
+    ``bodies`` 是星历预采样缓存需要注册的天体名单，含摄动体。
     """
     from ..forces import ForceModel
     from ..forces.force_mapping import perturbation_to_force_config
@@ -726,9 +739,7 @@ def _design_elfo(
     aop_deg = float(request.arg_of_pericenter)
     duration_sec = float(request.duration)
     output_step = float(request.output_step)
-    perturbation = (
-        request.perturbation if request.perturbation is not None else DEFAULT_DESIGN_PERTURBATION
-    )
+    perturbation = _resolve_design_perturbation(request.perturbation)
 
     epoch_iso = _epoch_to_iso(request.epoch)
     et0 = spice.utc_to_et(epoch_iso)
@@ -845,9 +856,7 @@ def _design_earth_orbit(
     true_anomaly = float(request.true_anomaly)
     duration_sec = float(request.duration)
     output_step = float(request.output_step)
-    perturbation = (
-        request.perturbation if request.perturbation is not None else DEFAULT_DESIGN_PERTURBATION
-    )
+    perturbation = _resolve_design_perturbation(request.perturbation)
 
     epoch_iso = _epoch_to_iso(request.epoch)
     et0 = spice.utc_to_et(epoch_iso)
@@ -1032,7 +1041,7 @@ def design_orbit(
             params[attr] = v
 
     output_step = float(request.output_step)
-    perturbation = request.perturbation
+    perturbation = _resolve_design_perturbation(request.perturbation)
     earth_degree = request.earth_degree
     moon_degree = request.moon_degree
     dyb = request.dyb
@@ -1126,8 +1135,6 @@ def design_orbit(
     t_patch_j2000 = et0 + t_patch_syn * t_c
 
     # --- 力模型构建（修正 + 长期预报共用） ---
-    if perturbation is None:
-        perturbation = DEFAULT_DESIGN_PERTURBATION
     fm, full_system, force_config, bodies = _build_design_force_model(
         spice,
         perturbation,

@@ -35,10 +35,10 @@ import numpy as np
 
 from e2m2e.algorithm.coordinate.synodic_j2000 import SynodicJ2000System
 from e2m2e.algorithm.design.design_orbit import (
-    DEFAULT_DESIGN_PERTURBATION,
     DesignNotConvergedError,
     _build_design_force_model,
     _build_ephemeris_table,
+    _resolve_design_perturbation,
     design_orbit,
     earth_moon_system,
     load_design_kernels,
@@ -111,9 +111,7 @@ def _design(amplitude_km: float) -> tuple[dict[str, Any], float]:
     orbit = result.cr3bp_orbit
     assert orbit is not None and orbit.period is not None
     assert result.correction is not None
-    perturbation = dict(
-        DEFAULT_DESIGN_PERTURBATION if request.perturbation is None else request.perturbation
-    )
+    perturbation = _resolve_design_perturbation(request.perturbation)
     record = {
         "amplitude_km": float(amplitude_km),
         "epoch_utc": result.epoch_utc,
