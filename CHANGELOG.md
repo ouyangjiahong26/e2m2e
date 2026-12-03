@@ -8,6 +8,7 @@
 
 ### FEAT
 - **光压实验规格与单点加速度查询**：`SolarRadiationPressure` 与 `EcomSolarRadiationPressure` 新增 `reference_irradiance_w_m2` 与 `compute_acceleration`。力元组携带自定义阴影半径与参考辐照度，`srp_acceleration` 绑定新增可选参数，新增 `ecom_acceleration` 绑定。自定义阴影半径在编译传播路径生效，空遮挡体、未知遮挡体与 SUN 作为遮挡体的行为显式化。面积、质量、反射系数、遮挡体、半径与参考辐照度的单点查询与传播共用同一规格。默认参考辐照度仍由项目常量给出，基准选择见 #971。（#980）
+- **ECOM 周期项按状态幅角变化**：`ecom_acceleration` 的幅角改为几何定义 `u = atan2(r·b, r·d)`，Y 取轨道法向 `normalize(r×v)`，B 取 `D×Y`，u 覆盖完整的 2 pi，dyb[1..8] 的 cos、sin 与倍频项随轨道相位变化。太阳方向与轨道面法向重合时 B 退化，u 取 0，加速度保持有限。单点查询 `ecom_acceleration` 新增速度入参，ABI 升至 41，速度雅可比 dadv 纳入 STM。仅 dyb[0] 非零时仍退化为 cannonball。新增 dyb[2] 相位依赖与整轨轨迹分离测试、dyb[1] 半轨符号翻转测试、太阳方向接近轨道法向与穿越太阳原点连线的算例，补充外部 ECOM 系数到相对 dyb 的换算公式与算例，并修正模块注释中的幅角与 Y 轴描述。（#982）
 
 ### FIX
 - **闰秒加载簿记按 Python 池与 Rust 时间池分别维护**：`SPICEManager` 原先用一个进程级布尔标志记录闰秒内核已加载，Rust 桥不可用时只向 Python 池 furnsh 也会置真，显式卸载闰秒内核后也不复位。此后同进程的批量 ET 转 UTC、星历预采样缓存与 NRLMSISE-00 阻力传播一直报 Rust 侧无内核加载。现在两个池分别簿记并记录已加载的闰秒内核路径，只缺一侧时复用同一份表补齐。卸载后按两池的剩余实例更新簿记，池内已无该表时复位，下一次 `load_kernel` 重新加载。（#965）

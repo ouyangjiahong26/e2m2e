@@ -1,11 +1,13 @@
 #![cfg(feature = "spice")]
 
-//! SRP 力模型雅可比回归测试（ADR 0013：按物理定义验证，不用 golden file）。
+//! 光压力模型雅可比回归测试（ADR 0013：按物理定义验证，不用 golden file）。
 //!
-//! 验证 `acceleration_and_jacobian` 对 SRP 力模型返回的 3×3 雅可比矩阵：
+//! 验证 `acceleration_and_jacobian` 对 SRP 与 ECOM 力模型返回的 3×3 雅可比：
 //! - 非全零（FD 差分在非退化几何下必产生非零导数）
-//! - 雅可比量级与前向差分参考一致（`dF/dx` approx `[F(x+h)-F(x)]/h`，精度
-//!   由 `sqrt(eps)*|r|` 步长保证）
+//! - 位置雅可比与独立前向差分参考一致（`dF/dx` approx `[F(x+h)-F(x)]/h`，
+//!   精度由 `sqrt(eps)*|r|` 步长保证）
+//! - ECOM 的 Y 轴取轨道法向，加速度随速度变化，速度雅可比 dadv 非零并与
+//!   独立中央差分对拍
 
 use e2m2e_forces::forces::compiled::{acceleration_and_jacobian, CompiledForce};
 
@@ -149,6 +151,68 @@ fn test_srp_jacobian_matches_fd_reference() {
                      rel_err = {rel_err} > 10%"
                 );
             }
+        }
+    }
+}
+
+/// ECOM 的速度雅可比 dadv 非零，并与独立的中央差分参考一致。
+///
+/// ECOM 的 Y 轴取轨道法向 `normalize(r×v)`，dyb 的周期项通过 u 与 Y 依赖
+/// 速度。dadv 必须进入 STM，否则速度敏感项缺失。
+#[test]
+fn test_ecom_dadv_nonzero_and_matches_fd_reference() {
+    load_kernels();
+
+    let et = 0.0;
+    let state: [f64; 6] = [42164.0, 0.0, 0.0, 0.0, 3.07, 0.0];
+    let dyb = [0.01, 0.5, 0.3, 0.2, 0.1, 0.4, 0.2, 0.3, 0.1];
+    let force = CompiledForce::EcomSrp {
+        dyb,
+        shadow_bodies: vec![],
+        shadow_radii: vec![],
+        reference_irradiance_w_m2: None,
+    };
+
+    let (acc, _jac, dadv) = acceleration_and_jacobian(&force, et, &state, "EARTH")
+        .expect("ECOM acceleration_and_jacobian failed");
+
+    let acc_mag = (acc[0] * acc[0] + acc[1] * acc[1] + acc[2] * acc[2]).sqrt();
+    assert!(
+        acc_mag > 1e-20,
+        "ECOM acceleration magnitude {acc_mag} unexpectedly near zero"
+    );
+
+    let dadv_frobenius_sq: f64 = dadv.iter().flatten().map(|v| v * v).sum();
+    assert!(
+        dadv_frobenius_sq > 1e-45,
+        "ECOM dadv Frobenius^2 {dadv_frobenius_sq} unexpectedly zero; \
+         ECOM velocity Jacobian may not be included in STM"
+    );
+
+    // 独立中央差分用比实现更大的步长，避免与 compiled.rs 的步长完全一致。
+    let v_norm = (state[3] * state[3] + state[4] * state[4] + state[5] * state[5]).sqrt();
+    let h_ref = (1e-5 * v_norm).max(1e-9);
+    for dim in 0..3 {
+        let mut plus = state;
+        let mut minus = state;
+        plus[dim + 3] += h_ref;
+        minus[dim + 3] -= h_ref;
+        let a_plus = force
+            .acceleration(et, &plus, "EARTH")
+            .expect("ECOM plus acceleration failed");
+        let a_minus = force
+            .acceleration(et, &minus, "EARTH")
+            .expect("ECOM minus acceleration failed");
+        for row in 0..3 {
+            let fd_ref = (a_plus[row] - a_minus[row]) / (2.0 * h_ref);
+            let dadv_val = dadv[row][dim];
+            let denom = fd_ref.abs().max(dadv_val.abs()).max(1e-30);
+            let rel_err = (dadv_val - fd_ref).abs() / denom;
+            assert!(
+                rel_err < 1e-4,
+                "ECOM dadv[{row}][{dim}] = {dadv_val}, fd_ref = {fd_ref}, \
+                 rel_err = {rel_err} > 1e-4"
+            );
         }
     }
 }

@@ -309,17 +309,19 @@ pub fn srp_acceleration(
 /// # 参数
 /// - `et` ：SPICE et 秒
 /// - `sc_pos` ：航天器位置 [x, y, z] km（observer 系下）
+/// - `sc_vel` ：航天器速度 [vx, vy, vz] km/s（observer 系下）
 /// - `dyb` ：9 分量 DYB 系数
 /// - `shadow_bodies` ：遮挡体名称列表，空 = 无阴影
 /// - `observer` ：观察者天体（通常 "EARTH"）
 /// - `shadow_radii` ：可选的自定义天体半径 `{body: km}`
 /// - `reference_irradiance_w_m2` ：可选的 1 AU 参考辐照度（W/m^2）
 #[pyfunction]
-#[pyo3(signature = (et, sc_pos, dyb, shadow_bodies, observer, shadow_radii=None, reference_irradiance_w_m2=None))]
+#[pyo3(signature = (et, sc_pos, sc_vel, dyb, shadow_bodies, observer, shadow_radii=None, reference_irradiance_w_m2=None))]
 #[allow(clippy::too_many_arguments)]
 pub fn ecom_acceleration(
     et: f64,
     sc_pos: Vec<f64>,
+    sc_vel: Vec<f64>,
     dyb: Vec<f64>,
     shadow_bodies: Vec<String>,
     observer: &str,
@@ -330,6 +332,12 @@ pub fn ecom_acceleration(
         return Err(pyo3::exceptions::PyValueError::new_err(format!(
             "sc_pos must have length 3, got {}",
             sc_pos.len()
+        )));
+    }
+    if sc_vel.len() != 3 {
+        return Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "sc_vel must have length 3, got {}",
+            sc_vel.len()
         )));
     }
     if dyb.len() != 9 {
@@ -343,9 +351,11 @@ pub fn ecom_acceleration(
     let mut dyb_array = [0.0_f64; 9];
     dyb_array.copy_from_slice(&dyb);
     let pos_arr = [sc_pos[0], sc_pos[1], sc_pos[2]];
+    let vel_arr = [sc_vel[0], sc_vel[1], sc_vel[2]];
     let a = e2m2e_forces::forces::ecom::ecom_acceleration_with_params(
         et,
         &pos_arr,
+        &vel_arr,
         &dyb_array,
         &shadow_bodies,
         &shadow_radii,
