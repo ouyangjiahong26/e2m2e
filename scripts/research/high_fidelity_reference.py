@@ -18,20 +18,24 @@
 ``SynodicFrame`` 换回会合系，闭环段再把终点映射到 ``et0`` 时刻的会合系，
 因此闭环条件是惯性系闭合，而不是会合系状态周期。
 
-未知量比连续方程多一个。最低阶延拓级默认用位置 km 与速度 mm/s 缩放的
-最小二乘信赖域求解，残差范数小于 1 表示 1 km 与 1 mm/s 两个判据同时
-满足。``--gauge-z`` 追加一行固定初始点法向坐标，把欠定系统变成方阵。
-高阶延拓级改用阻尼牛顿，牛顿步取缩放后的最小范数解并用信赖域限制单步
-范数。周期只通过最后一段的时长进入方程，内部节点时间在一次求解内固定，
-最后一段吸收周期变化。
+最低阶延拓级默认用位置 km 与速度 mm/s 缩放的最小二乘信赖域求解，
+残差范数小于 1 表示 1 km 与 1 mm/s 两个判据同时满足。默认固定周期，
+未知量与连续方程都是 6n，此时 ``--gauge-z`` 追加一行固定初始点法向
+坐标，形成 6n+1 个残差对 6n 个未知量的超定软约束。``--free-period``
+把周期也作为未知量，未知量变为 6n+1。同时启用 ``--gauge-z`` 时，规范行
+与连续方程构成方阵，对周期加下界，拒绝末段时长为负的周期。高阶延拓级
+改用阻尼牛顿，牛顿步
+取缩放后的最小范数解并用信赖域限制单步范数。周期只通过最后一段的时长
+进入方程，内部节点时间在一次求解内固定，最后一段吸收周期变化。
 
 收敛判据
 --------
 
-位置闭合不超过 1 km，速度闭合不超过 1 mm/s，连续残差也必须同时满足这
+位置闭合不超过 1 km，速度闭合不超过 1 mm/s，连续残差也必须同时满足
 两个判据。求解默认把残差目标压到 1 m 与 0.1 mm/s 以下，再把实际残差
-写进结果。没有达到判据时状态三元组如实报告 FAILED、STAGNATED 或
-MAX_ITERATIONS，不把未收敛结果标成收敛。
+写进结果。没有达到判据时状态三元组如实报告 FAILED、STAGNATED、
+INFEASIBLE 或 MAX_ITERATIONS，不把未收敛结果标成收敛。自由周期不大于
+末段起点时以 INFEASIBLE 与 INVALID_PERIOD 拒绝。
 
 力模型
 ------
@@ -45,6 +49,14 @@ DE440s 的地球、月球、太阳质点引力，EGM96 地球非球形至少 10 
 
     .venv/bin/python scripts/research/high_fidelity_reference.py \\
         --epochs 2026-01-01T00:00:00 --nodes 16 --output /tmp/ref.md
+
+四历元全模型复现命令：
+
+    .venv/bin/python scripts/research/high_fidelity_reference.py \\
+        --epochs 2026-01-01T00:00:00,2026-04-01T00:00:00,\\
+2026-07-01T00:00:00,2026-10-01T00:00:00 \\
+        --nodes 16 --solver least-squares --gauge-z --gauge-weight 100 \\
+        --max-nfev 200 --max-iterations 2 --output /tmp/ref.md
 
 ``--output`` 给出 Markdown 路径，JSON 默认写到同名 ``.json``。四个历元默认
 并行，每个进程各自加载 SPICE。全模型很贵，调试时可用 ``--earth-degree``
@@ -92,6 +104,7 @@ from e2m2e.algorithm.torus import construct_normal_quasi_dro
 from e2m2e.algorithm.torus.construction import evaluate_torus_curve
 from e2m2e.data.kernels.manager import SPICEManager
 from e2m2e.data.templates.seed import _DRO_SEED_X0
+from e2m2e.exceptions import E2M2EError, PropagationFailure, RustExtensionUnavailableError
 from e2m2e.status import ConvergenceState, FailureCause, ResultStatus
 
 
@@ -122,11 +135,14 @@ class SynodicFrameLike(Protocol):
 __all__ = [
     "DEFAULT_EPOCHS",
     "EpochResult",
+    "InvalidPeriodError",
+    "QuasiDroSeed",
     "ReferenceSolution",
     "build_quasi_dro_seed",
     "build_reference_model",
     "cr3bp_node_guess",
     "solve_periodic_reference",
+    "solve_periodic_reference_least_squares",
 ]
 
 #: 默认四个季节历元，单位 UTC。
@@ -216,8 +232,11 @@ class ReferenceSolution:
         initial_synodic: 修正后的会合系初始状态，形状 ``(6,)``。
         node_states_synodic: 修正后的各节点会合系状态，形状 ``(n_nodes, 6)``。
         period_tu: 修正后的周期，单位 TU。
-        iterations: 牛顿迭代次数。
-        residual_history: 每次迭代后的物理二范数残差指标。
+        iterations: 求解次数。牛顿路径是接受的迭代步数，最小二乘路径
+            是函数评估次数。
+        residual_history: 物理二范数残差指标，位置按 km、速度按 km/s
+            换算。牛顿路径按接受的迭代步记录，最小二乘路径按函数评估
+            记录，两条路径的量纲一致但采样点不同。
         closure_position_km: 惯性闭环位置残差，单位 km。
         closure_velocity_km_s: 惯性闭环速度残差，单位 km/s。
         max_continuity_position_km: 各分段连续位置残差的最大值，单位 km。
@@ -287,6 +306,68 @@ class _Evaluation:
     closure_velocity_km_s: float
     max_continuity_position_km: float
     max_continuity_velocity_km_s: float
+
+
+class _ModelEvaluationError(Exception):
+    """模型求值失败，携带精确的状态三元组。"""
+
+    def __init__(
+        self,
+        status: ConvergenceState,
+        cause: FailureCause,
+        message: str,
+    ) -> None:
+        self.status = status
+        self.cause = cause
+        self.message = message
+        super().__init__(message)
+
+
+def _propagation_failure_status(
+    error: BaseException,
+) -> tuple[ConvergenceState, FailureCause, str]:
+    """把传播、能力与输入异常映射成状态三元组。
+
+    ``PropagationFailure`` 只继承 ``E2M2EError``，不继承 ``RuntimeError``，
+    必须专门捕获。``NotImplementedError`` 与 ``RustExtensionUnavailableError``
+    表示传播能力不可用。其它 ``E2M2EError``、``ValueError`` 与 ``TypeError``
+    按输入或配置错误处理。``RuntimeError`` 归为传播失败。
+    """
+    name = type(error).__name__
+    if isinstance(error, PropagationFailure):
+        return (
+            ConvergenceState.FAILED,
+            FailureCause.INTEGRATION_FAILED,
+            f"传播失败（{name}）：{error}",
+        )
+    if isinstance(error, (RustExtensionUnavailableError, NotImplementedError)):
+        return (
+            ConvergenceState.FAILED,
+            FailureCause.BACKEND_FAILURE,
+            f"传播能力不可用（{name}）：{error}",
+        )
+    if isinstance(error, (E2M2EError, ValueError, TypeError)):
+        return (
+            ConvergenceState.FAILED,
+            FailureCause.INVALID_INPUT,
+            f"输入或配置错误（{name}）：{error}",
+        )
+    return (
+        ConvergenceState.FAILED,
+        FailureCause.INTEGRATION_FAILED,
+        f"传播失败（{name}）：{error}",
+    )
+
+
+_MODEL_EXCEPTION_TYPES: tuple[type[BaseException], ...] = (
+    PropagationFailure,
+    RustExtensionUnavailableError,
+    NotImplementedError,
+    E2M2EError,
+    ValueError,
+    TypeError,
+    RuntimeError,
+)
 
 
 class _FrameCache:
@@ -489,6 +570,27 @@ def _flow_rate(model: Any, state: np.ndarray, et: float, time_unit_s: float) -> 
     return np.concatenate([state[3:], acceleration])
 
 
+class InvalidPeriodError(ValueError):
+    """自由周期不大于末段起点时抛出。
+
+    节点时间按 ``i * period_guess / nodes`` 铺开，末段从第 ``nodes - 1``
+    个节点走到 ``et0 + period``。周期不大于 ``minimum_period_tu`` 时末段
+    时长为零或负，反向积分可以凑出很小的残差，必须拒绝并报 INFEASIBLE。
+
+    Attributes:
+        period_tu: 被拒绝的周期，单位 TU。
+        min_period_tu: 允许的最小周期，单位 TU。
+    """
+
+    def __init__(self, period_tu: float, min_period_tu: float) -> None:
+        self.period_tu = float(period_tu)
+        self.min_period_tu = float(min_period_tu)
+        super().__init__(
+            f"周期 {self.period_tu:.9f} TU 须大于末段起点 {self.min_period_tu:.9f} TU，"
+            "末段时长为零或负"
+        )
+
+
 class _PeriodicShooting:
     """在一个固定节点时间网格上做一周期多重打靶。
 
@@ -582,10 +684,13 @@ class _PeriodicShooting:
         unknowns = np.asarray(unknowns, dtype=float)
         states = unknowns[: 6 * self.nodes].reshape(self.nodes, 6)
         period = float(unknowns[-1]) if self.free_period else self.period_guess
-        if not math.isfinite(period) or period <= 0.0:
-            raise ValueError(f"周期须为正有限值，当前 {period}")
-        if self.free_period and period <= self.minimum_period_tu:
-            raise ValueError(f"自由周期须大于末段起点 {self.minimum_period_tu}，当前 {period}")
+        min_period = self.minimum_period_tu if self.free_period else 0.0
+        if (
+            not math.isfinite(period)
+            or period <= 0.0
+            or (self.free_period and period <= self.minimum_period_tu)
+        ):
+            raise InvalidPeriodError(period, min_period)
         residual = np.zeros(6 * self.nodes)
         columns = 6 * self.nodes + (1 if self.free_period else 0)
         jacobian = np.zeros((6 * self.nodes, columns)) if with_stm else None
@@ -696,7 +801,31 @@ def solve_periodic_reference(
         max_steps=max_steps,
     )
     unknowns = shooting.initial_unknowns()
-    current = shooting.evaluate(unknowns, with_stm=True)
+    try:
+        current = shooting.evaluate(unknowns, with_stm=True)
+    except InvalidPeriodError as error:
+        return _solution_from_evaluation(
+            shooting,
+            unknowns,
+            _failed_evaluation(shooting),
+            ConvergenceState.INFEASIBLE,
+            FailureCause.INVALID_PERIOD,
+            str(error),
+            0,
+            [],
+        )
+    except _MODEL_EXCEPTION_TYPES as error:
+        status, cause, message = _propagation_failure_status(error)
+        return _solution_from_evaluation(
+            shooting,
+            unknowns,
+            _failed_evaluation(shooting),
+            status,
+            cause,
+            message,
+            0,
+            [],
+        )
     history = [current.metric]
     iterations = 0
     attempts = 0
@@ -731,14 +860,21 @@ def solve_periodic_reference(
 
         accepted: _Evaluation | None = None
         accepted_unknowns: np.ndarray | None = None
+        invalid_period: InvalidPeriodError | None = None
+        propagation_failure: BaseException | None = None
+        valid_candidate_seen = False
         for index, damping in enumerate((1.0, 0.5, 0.25, 0.125, 0.0625, 0.02, 0.005, 1e-3)):
             candidate = unknowns + damping * step
-            if candidate[-1] <= 0.0:
-                continue
             try:
                 evaluation = shooting.evaluate(candidate, with_stm=index == 0)
-            except (ValueError, RuntimeError):
+            except InvalidPeriodError as error:
+                invalid_period = error
                 continue
+            except _MODEL_EXCEPTION_TYPES as error:
+                if propagation_failure is None:
+                    propagation_failure = error
+                continue
+            valid_candidate_seen = True
             if evaluation.metric < current.metric or shooting.meets(
                 evaluation, target_position_km, target_velocity_km_s
             ):
@@ -746,6 +882,40 @@ def solve_periodic_reference(
                 accepted_unknowns = candidate
                 break
         if accepted is None or accepted_unknowns is None:
+            if not valid_candidate_seen and propagation_failure is not None:
+                status, cause, message = _propagation_failure_status(propagation_failure)
+                return _solution_from_evaluation(
+                    shooting,
+                    unknowns,
+                    _failed_evaluation(shooting),
+                    status,
+                    cause,
+                    message,
+                    iterations,
+                    history,
+                )
+            if not valid_candidate_seen and invalid_period is not None:
+                return _solution_from_evaluation(
+                    shooting,
+                    unknowns,
+                    _failed_evaluation(shooting),
+                    ConvergenceState.INFEASIBLE,
+                    FailureCause.INVALID_PERIOD,
+                    str(invalid_period),
+                    iterations,
+                    history,
+                )
+            if attempts >= 10 * int(max_iterations):
+                return _solution_from_evaluation(
+                    shooting,
+                    unknowns,
+                    current,
+                    ConvergenceState.STAGNATED,
+                    FailureCause.STAGNATION_DETECTED,
+                    f"{attempts} 次尝试中只接受 {iterations} 步，尝试预算耗尽",
+                    iterations,
+                    history,
+                )
             trust *= _TRUST_SHRINK
             if trust < _TRUST_RADIUS_MIN:
                 return _solution_from_evaluation(
@@ -765,16 +935,46 @@ def solve_periodic_reference(
         trust = min(_TRUST_RADIUS_MAX, trust * _TRUST_GROWTH)
         history.append(current.metric)
         if current.jacobian is None:
-            current = shooting.evaluate(unknowns, with_stm=True)
+            try:
+                current = shooting.evaluate(unknowns, with_stm=True)
+            except _MODEL_EXCEPTION_TYPES as error:
+                status, cause, message = _propagation_failure_status(error)
+                return _solution_from_evaluation(
+                    shooting,
+                    unknowns,
+                    current,
+                    status,
+                    cause,
+                    message,
+                    iterations,
+                    history,
+                )
 
+    budget_exhausted = iterations < int(max_iterations) and attempts >= 10 * int(max_iterations)
     met = shooting.meets(current, target_position_km, target_velocity_km_s)
     if met:
         status, cause = ConvergenceState.CONVERGED, FailureCause.NONE
+    elif budget_exhausted:
+        status, cause = ConvergenceState.STAGNATED, FailureCause.STAGNATION_DETECTED
+        message = f"{attempts} 次尝试中只接受 {iterations} 步，尝试预算耗尽"
     else:
         status, cause = ConvergenceState.MAX_ITERATIONS, FailureCause.MAX_ITERATIONS_REACHED
         message = f"{iterations} 次迭代后未达到残差目标"
     return _solution_from_evaluation(
         shooting, unknowns, current, status, cause, message, iterations, history
+    )
+
+
+def _failed_evaluation(shooting: _PeriodicShooting) -> _Evaluation:
+    """构造拒绝周期时的占位评估，闭合与连续残差记为 NaN。"""
+    return _Evaluation(
+        residual=np.full(6 * shooting.nodes, np.nan),
+        jacobian=None,
+        metric=float("inf"),
+        closure_position_km=float("nan"),
+        closure_velocity_km_s=float("nan"),
+        max_continuity_position_km=float("nan"),
+        max_continuity_velocity_km_s=float("nan"),
     )
 
 
@@ -837,8 +1037,11 @@ def solve_periodic_reference_least_squares(
 
     残差按位置 km 与速度 mm/s 缩放，交给 ``scipy.optimize.least_squares``
     的 ``trf`` 信赖域求解。``gauge_z`` 非空时追加一行
-    ``(x0_z - gauge_z) * l_c``，固定初始点法向坐标。默认固定周期，节点
-    网格按该周期均匀铺开，避免自由周期把末段压成负时长。
+    ``(x0_z - gauge_z) * l_c``，固定初始点法向坐标。默认固定周期，此时
+    未知量与连续方程都是 ``6n``，追加规范行后是 ``6n+1`` 个残差对 ``6n``
+    个未知量的超定软约束。``free_period=True`` 时未知量为 ``6n+1``，
+    同时启用 ``gauge_z`` 时规范行与连续方程一起构成方阵，同时对周期加
+    下界，拒绝末段时长为负的周期。
 
     Args:
         model: 提供 ``propagate(..., with_stm=...)`` 的力模型。
@@ -866,6 +1069,24 @@ def solve_periodic_reference_least_squares(
         free_period=free_period,
     )
     unknowns = shooting.initial_unknowns()
+    initial_period = float(period_guess_tu)
+    min_period = shooting.minimum_period_tu if free_period else 0.0
+    if (
+        not math.isfinite(initial_period)
+        or initial_period <= 0.0
+        or (free_period and initial_period <= shooting.minimum_period_tu)
+    ):
+        error = InvalidPeriodError(initial_period, min_period)
+        return _solution_from_evaluation(
+            shooting,
+            unknowns,
+            _failed_evaluation(shooting),
+            ConvergenceState.INFEASIBLE,
+            FailureCause.INVALID_PERIOD,
+            str(error),
+            0,
+            [],
+        )
     scale = _physical_residual_scale(shooting.nodes, shooting.l_c0, shooting.time_unit_s)
     cache: dict[bytes, _Evaluation] = {}
     history: list[float] = []
@@ -880,8 +1101,26 @@ def solve_periodic_reference_least_squares(
         cache[key] = evaluation
         return evaluation
 
+    def model_evaluate(candidate: np.ndarray, with_stm: bool) -> _Evaluation:
+        """求值并区分周期、传播、能力与输入异常。"""
+        try:
+            return evaluate(candidate, with_stm=with_stm)
+        except InvalidPeriodError:
+            raise
+        except (
+            PropagationFailure,
+            RustExtensionUnavailableError,
+            NotImplementedError,
+            E2M2EError,
+            ValueError,
+            TypeError,
+            RuntimeError,
+        ) as error:
+            status, cause, message = _propagation_failure_status(error)
+            raise _ModelEvaluationError(status, cause, message) from error
+
     def fun(candidate: np.ndarray) -> np.ndarray:
-        evaluation = evaluate(candidate, with_stm=False)
+        evaluation = model_evaluate(candidate, with_stm=False)
         residual = scale * evaluation.residual
         if gauge_z is not None:
             residual = np.concatenate(
@@ -890,11 +1129,11 @@ def solve_periodic_reference_least_squares(
                     [(float(candidate[2]) - float(gauge_z)) * shooting.l_c0 * float(gauge_weight)],
                 ]
             )
-        history.append(0.5 * float(residual @ residual))
+        history.append(shooting._metric(evaluation.residual))
         return residual
 
     def jac(candidate: np.ndarray) -> np.ndarray:
-        evaluation = evaluate(candidate, with_stm=True)
+        evaluation = model_evaluate(candidate, with_stm=True)
         assert evaluation.jacobian is not None
         jacobian = scale[:, None] * evaluation.jacobian
         if gauge_z is not None:
@@ -909,19 +1148,89 @@ def solve_periodic_reference_least_squares(
         # 下界取严格大于末段起点，避免试探点落在 evaluate 的拒绝区间。
         lower[-1] = np.nextafter(shooting.minimum_period_tu, np.inf)
         bounds = (lower, np.full(unknowns.size, np.inf))
-    result = least_squares(
-        fun,
-        unknowns,
-        jac=jac,
-        method="trf",
-        bounds=bounds,
-        x_scale="jac",
-        max_nfev=int(max_nfev),
-        ftol=1e-12,
-        xtol=1e-12,
-        gtol=1e-12,
-    )
-    evaluation = evaluate(result.x, with_stm=True)
+    try:
+        result = least_squares(
+            fun,
+            unknowns,
+            jac=jac,
+            method="trf",
+            bounds=bounds,
+            x_scale="jac",
+            max_nfev=int(max_nfev),
+            ftol=1e-12,
+            xtol=1e-12,
+            gtol=1e-12,
+        )
+    except InvalidPeriodError as error:
+        return _solution_from_evaluation(
+            shooting,
+            unknowns,
+            _failed_evaluation(shooting),
+            ConvergenceState.INFEASIBLE,
+            FailureCause.INVALID_PERIOD,
+            str(error),
+            0,
+            history,
+        )
+    except _ModelEvaluationError as error:
+        return _solution_from_evaluation(
+            shooting,
+            unknowns,
+            _failed_evaluation(shooting),
+            error.status,
+            error.cause,
+            error.message,
+            0,
+            history,
+        )
+    except (ValueError, TypeError) as error:
+        name = type(error).__name__
+        return _solution_from_evaluation(
+            shooting,
+            unknowns,
+            _failed_evaluation(shooting),
+            ConvergenceState.FAILED,
+            FailureCause.UNKNOWN,
+            f"least_squares 失败（{name}）：{error}",
+            0,
+            history,
+        )
+    except RuntimeError as error:
+        name = type(error).__name__
+        return _solution_from_evaluation(
+            shooting,
+            unknowns,
+            _failed_evaluation(shooting),
+            ConvergenceState.FAILED,
+            FailureCause.UNKNOWN,
+            f"least_squares 失败（{name}）：{error}",
+            0,
+            history,
+        )
+    try:
+        evaluation = model_evaluate(result.x, with_stm=True)
+    except InvalidPeriodError as error:
+        return _solution_from_evaluation(
+            shooting,
+            unknowns,
+            _failed_evaluation(shooting),
+            ConvergenceState.INFEASIBLE,
+            FailureCause.INVALID_PERIOD,
+            str(error),
+            0,
+            history,
+        )
+    except _ModelEvaluationError as error:
+        return _solution_from_evaluation(
+            shooting,
+            unknowns,
+            _failed_evaluation(shooting),
+            error.status,
+            error.cause,
+            error.message,
+            0,
+            history,
+        )
     if shooting.meets(evaluation, target_position_km, target_velocity_km_s):
         status, cause, message = ConvergenceState.CONVERGED, FailureCause.NONE, "达到残差目标"
     elif result.status == 0:
@@ -1106,6 +1415,7 @@ def _run_epoch(payload: dict[str, Any]) -> dict[str, Any]:
                 max_nfev=int(payload["max_nfev"]),
                 gauge_z=float(seed_synodic[2]) if payload["gauge_z"] else None,
                 gauge_weight=float(payload["gauge_weight"]),
+                free_period=bool(payload["free_period"]),
                 target_position_km=float(payload["target_position_km"]),
                 target_velocity_km_s=float(payload["target_velocity_km_s"]),
                 max_steps=int(payload["max_steps"]),
@@ -1193,12 +1503,23 @@ def _format_markdown(results: list[EpochResult], config: dict[str, Any]) -> str:
         f"- 验收判据：位置不超过 {REQUIRED_POSITION_KM:.0f} km，"
         f"速度不超过 {REQUIRED_VELOCITY_KM_S * 1e6:.3f} mm/s"
     )
+    lines.append(
+        "- 求解配置："
+        f"solver={config.get('solver', 'newton')}，"
+        f"free_period={config.get('free_period', False)}，"
+        f"gauge_z={config.get('gauge_z', False)}，"
+        f"gauge_weight={config.get('gauge_weight', 0.0)}，"
+        f"max_iterations={config.get('max_iterations', 0)}，"
+        f"max_nfev={config.get('max_nfev', 0)}，"
+        f"max_steps={config.get('max_steps', 0)}"
+    )
     lines.append("")
     lines.append("## 结果")
     lines.append("")
     header = [
         "历元",
         "状态",
+        "判据",
         "闭合 dr km",
         "闭合 dv mm/s",
         "连续 dr km",
@@ -1223,6 +1544,7 @@ def _format_markdown(results: list[EpochResult], config: dict[str, Any]) -> str:
             + " | ".join(
                 [
                     result.epoch,
+                    f"{result.status}/{result.cause}",
                     "已闭合" if result.meets_requirement else "未闭合",
                     f"{result.closure_position_km:.3e}",
                     f"{result.closure_velocity_km_s * 1e6:.3e}",
@@ -1249,12 +1571,16 @@ def _format_markdown(results: list[EpochResult], config: dict[str, Any]) -> str:
         "与下一节点差的最大值。初值修正是修正后初始状态相对 CR3BP 种子在"
         "J2000 下的位置与速度差。弧段差是各节点相对 CR3BP 种子在同一批"
         "节点历元上的最大位置与速度差，种子按节点历元对应的 CR3BP 时间"
-        "重新采样，不把相位差重复计入。各节点历元写在 JSON 的 node_epochs"
+        "重新采样，不把相位差重复计入。各节点历元写在 JSON 的 node_epochs "
         "字段。"
     )
     lines.append("")
     lines.append("周期变化相对种子频闪周期乘当拍地月距的长度尺度换算值。")
     lines.append("求解次数在最小二乘路径是函数评估次数，在牛顿路径是接受的迭代步数。")
+    lines.append(
+        "残差历史两条路径都记录物理二范数指标（位置 km、速度 km/s），"
+        "牛顿按接受步记录，最小二乘按函数评估记录。"
+    )
     lines.append("")
     if not all(result.meets_requirement for result in results):
         lines.append("至少一个历元未达到闭合判据，残差与状态原样列出，不标成收敛。")
@@ -1262,6 +1588,31 @@ def _format_markdown(results: list[EpochResult], config: dict[str, Any]) -> str:
         lines.append("全部历元达到闭合判据。")
     lines.append("")
     return "\n".join(lines)
+
+
+def _exit_code(results: list[EpochResult]) -> int:
+    """全部历元达到验收判据返回 0，否则返回 1。"""
+    return 0 if all(result.meets_requirement for result in results) else 1
+
+
+def _json_safe(value: Any) -> Any:
+    """把非有限浮点转成 ``None``，保证输出是严格 JSON。"""
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, np.floating):
+        number = float(value)
+        return number if math.isfinite(number) else None
+    if isinstance(value, np.integer):
+        return int(value)
+    if isinstance(value, np.bool_):
+        return bool(value)
+    if isinstance(value, np.ndarray):
+        return [_json_safe(item) for item in value.tolist()]
+    if isinstance(value, dict):
+        return {key: _json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    return value
 
 
 def _json_payload(results: list[EpochResult], config: dict[str, Any]) -> dict[str, Any]:
@@ -1274,6 +1625,12 @@ def _json_payload(results: list[EpochResult], config: dict[str, Any]) -> dict[st
         },
         "results": [asdict(result) for result in results],
     }
+
+
+def _dump_json(results: list[EpochResult], config: dict[str, Any]) -> str:
+    """序列化结果，非有限值写 null，拒绝 NaN 字面量。"""
+    payload = _json_safe(_json_payload(results, config))
+    return json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
 
 
 def _parse_epochs(value: str) -> list[str]:
@@ -1328,6 +1685,11 @@ def main(argv: list[str] | None = None) -> int:
         help="最小二乘固定初始点法向坐标到种子值",
     )
     parser.add_argument("--gauge-weight", type=float, default=100.0, help="法向规范行权重")
+    parser.add_argument(
+        "--free-period",
+        action="store_true",
+        help="最小二乘级把周期作为自由变量，默认固定周期",
+    )
     parser.add_argument("--target-position-km", type=float, default=DEFAULT_TARGET_POSITION_KM)
     parser.add_argument("--target-velocity-km-s", type=float, default=DEFAULT_TARGET_VELOCITY_KM_S)
     parser.add_argument("--output", default=None, help="Markdown 输出路径")
@@ -1369,6 +1731,7 @@ def main(argv: list[str] | None = None) -> int:
         "max_nfev": args.max_nfev,
         "gauge_z": args.gauge_z,
         "gauge_weight": args.gauge_weight,
+        "free_period": args.free_period,
         "target_position_km": args.target_position_km,
         "target_velocity_km_s": args.target_velocity_km_s,
     }
@@ -1398,10 +1761,13 @@ def main(argv: list[str] | None = None) -> int:
         "rtol": args.rtol,
         "atol": args.atol,
         "max_step": args.max_step,
+        "max_steps": args.max_steps,
+        "max_iterations": args.max_iterations,
         "solver": args.solver,
         "max_nfev": args.max_nfev,
         "gauge_z": args.gauge_z,
         "gauge_weight": args.gauge_weight,
+        "free_period": args.free_period,
         "target_position_km": args.target_position_km,
         "target_velocity_km_s": args.target_velocity_km_s,
         "total_elapsed_s": time.perf_counter() - started,
@@ -1412,20 +1778,14 @@ def main(argv: list[str] | None = None) -> int:
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(text + "\n", encoding="utf-8")
         json_path = Path(args.json_output) if args.json_output else output.with_suffix(".json")
-        json_path.write_text(
-            json.dumps(_json_payload(results, config), ensure_ascii=False, indent=2) + "\n",
-            encoding="utf-8",
-        )
+        json_path.write_text(_dump_json(results, config), encoding="utf-8")
         print(f"写入 {output} 与 {json_path}")
     else:
         print(text)
         if args.json_output:
-            Path(args.json_output).write_text(
-                json.dumps(_json_payload(results, config), ensure_ascii=False, indent=2) + "\n",
-                encoding="utf-8",
-            )
+            Path(args.json_output).write_text(_dump_json(results, config), encoding="utf-8")
             print(f"写入 {args.json_output}")
-    return 0 if all(result.meets_requirement for result in results) else 1
+    return _exit_code(results)
 
 
 if __name__ == "__main__":
