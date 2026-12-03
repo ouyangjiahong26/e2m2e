@@ -1,8 +1,8 @@
 """ConicalShadowModel 圆锥阴影模型的几何物理验证。
 
-覆盖纯几何路径：全光照、深本影、半影（透镜公式对照）、环食、守卫分支，
-以及多遮挡体合成（GMT-6543）与多体误差界。构造与半径表契约见
-``contract/test_shadow.py``。
+覆盖纯几何路径：全光照、深本影、半影（透镜公式对照）、环食、守卫分支、
+解析边界时刻与双遮挡时域区间，以及多遮挡体合成（GMT-6543）与多体误差界。
+构造与半径表契约见 ``contract/test_shadow.py``。
 """
 
 from __future__ import annotations
@@ -126,6 +126,66 @@ def test_body_flux_factor_sunny_side_is_full_sun() -> None:
 
     flux = model._body_flux_factor(sc_pos, body_pos, sun_pos, _R_EARTH, _R_SUN)
     assert flux == pytest.approx(1.0)
+
+
+def _shadow_boundary_half_widths(distance_behind_earth: float) -> tuple[float, float]:
+    """背日侧固定轴向距离处的本影与半影边界横向偏移，单位 km。
+
+    取太阳在原点、地球在 (AU_KM, 0)，两者都按圆盘处理。本影边界是同时与两圆
+    同侧相切的外公切线，半影边界是在两圆之间穿过的内公切线。对背日侧竖直线
+    x = AU_KM + d，设公切线为 n·x = R_sun，n 为单位法向，则交点纵坐标为
+    (R_sun - n_x (AU_KM + d)) / n_y。外公切线取 n_x = (R_sun - R_earth) / AU_KM，
+    内公切线取 n_x = (R_sun + R_earth) / AU_KM。化简后本影半宽为
+    (R_earth - n_x d) / n_y，半影半宽为 (R_earth + n_x d) / n_y。推导只用公切线
+    几何，不调用被测实现的角径或透镜面积公式。
+    """
+    n_umbra_x = (_R_SUN - _R_EARTH) / AU_KM
+    n_umbra_y = math.sqrt(1.0 - n_umbra_x * n_umbra_x)
+    umbra = (_R_EARTH - n_umbra_x * distance_behind_earth) / n_umbra_y
+    n_penumbra_x = (_R_SUN + _R_EARTH) / AU_KM
+    n_penumbra_y = math.sqrt(1.0 - n_penumbra_x * n_penumbra_x)
+    penumbra = (_R_EARTH + n_penumbra_x * distance_behind_earth) / n_penumbra_y
+    return umbra, penumbra
+
+
+@pytest.mark.parametrize("distance_behind_earth", [1.0e5, 5.0e5])
+def test_body_flux_factor_analytic_shadow_boundary_times(
+    distance_behind_earth: float,
+) -> None:
+    """横向匀速穿越时，四个阴影边界时刻的通量与解析公切线一致。
+
+    航天器在 Earth 背日侧固定轴向距离 d 处沿 y 方向以 1 km/s 运动，
+    y(t) = r_penumbra - t。解析公切线给出本影半宽 r_umbra 与半影半宽
+    r_penumbra。半影进入、本影进入、本影离开、半影离开的时刻依次为
+    0、(r_p - r_u)、(r_p + r_u)、2 r_p，单位秒。边界通量取值为本影边界 0，
+    半影外边界 1。
+    """
+    model = ConicalShadowModel()
+    sun_pos = np.zeros(3)
+    earth_pos = np.array([AU_KM, 0.0, 0.0])
+    umbra, penumbra = _shadow_boundary_half_widths(distance_behind_earth)
+    assert 0.0 < umbra < penumbra
+
+    def flux_at(elapsed: float) -> float:
+        sc_pos = np.array([AU_KM + distance_behind_earth, penumbra - elapsed, 0.0])
+        return model._body_flux_factor(sc_pos, earth_pos, sun_pos, _R_EARTH, _R_SUN)
+
+    t_umbra_entry = penumbra - umbra
+    t_umbra_exit = penumbra + umbra
+    t_penumbra_exit = 2.0 * penumbra
+    assert 0.0 < t_umbra_entry < t_umbra_exit < t_penumbra_exit
+
+    assert flux_at(-1.0) == pytest.approx(1.0, abs=1e-12)
+    assert flux_at(0.0) == pytest.approx(1.0, abs=1e-9)
+    assert flux_at(t_umbra_entry) == pytest.approx(0.0, abs=1e-6)
+    assert flux_at(t_umbra_exit) == pytest.approx(0.0, abs=1e-6)
+    assert flux_at(t_penumbra_exit) == pytest.approx(1.0, abs=1e-9)
+    assert flux_at(t_penumbra_exit + 1.0) == pytest.approx(1.0, abs=1e-12)
+
+    for elapsed in (0.5 * t_umbra_entry, 0.5 * (t_umbra_exit + t_penumbra_exit)):
+        flux = flux_at(elapsed)
+        assert 0.0 < flux < 1.0
+    assert flux_at(0.5 * (t_umbra_entry + t_umbra_exit)) == pytest.approx(0.0, abs=1e-15)
 
 
 def test_body_flux_factor_guard_sun_radius_ge_dsun() -> None:
@@ -378,3 +438,106 @@ def test_combine_earth_moon_simultaneous_occultation_against_disk_grid() -> None
     assert flux == pytest.approx(min(factors))
     assert flux >= grid_visible
     assert flux - grid_visible == pytest.approx(0.408, abs=1e-3)
+
+
+# --------------------------- 双遮挡时域区间 ---------------------------
+
+
+def _partial_coverage(
+    sc_pos: np.ndarray,
+    body_pos: np.ndarray,
+    sun_pos: np.ndarray,
+    body_radius: float,
+) -> tuple[bool, float, float, float]:
+    """独立角度几何：返回是否部分遮挡、太阳角径、天体角径与角距。
+
+    部分遮挡指两个圆盘相交但谁也没有完全遮住对方，即
+    |a - b| < c < a + b。这里只用 asin 与 acos 的角径定义，不调用被测实现。
+    """
+    sc_to_body = body_pos - sc_pos
+    sc_to_sun = sun_pos - sc_pos
+    d_body = float(np.linalg.norm(sc_to_body))
+    d_sun = float(np.linalg.norm(sc_to_sun))
+    a = math.asin(_R_SUN / d_sun)
+    b = math.asin(body_radius / d_body)
+    c = math.acos(float(np.dot(sc_to_body, sc_to_sun)) / (d_body * d_sun))
+    return abs(a - b) < c < a + b, a, b, c
+
+
+def test_dual_occlusion_partial_coverage_duration_at_one_km_per_second() -> None:
+    """地球与月球同时部分遮挡日面的合成直线穿越时长。
+
+    场景取 #983 的角几何：日面角半径 0.00465 rad，地球 0.0166 rad，月球
+    0.0248 rad，两者中心相对日心偏移 +0.0166 rad 与 -0.0240 rad。航天器在
+    场景原点沿 +y 方向以 1 km/s 直线运动。用独立的角径与角距公式求两盘同时
+    部分遮挡的时间区间，得到约 -269.8 s 到 381.9 s，时长约 651.7 s。
+    这是合成算例，不是具体任务轨道，速度取 DRO 量级的 1 km/s。
+    """
+    sun_angular_radius = 0.00465
+    earth_angular_radius = 0.0166
+    moon_angular_radius = 0.0248
+    earth_offset = 0.0166
+    moon_offset = -0.0240
+    speed = 1.0
+
+    sun_pos = np.array([_R_SUN / math.sin(sun_angular_radius), 0.0, 0.0])
+    earth_pos = (_R_EARTH / math.sin(earth_angular_radius)) * np.array(
+        [math.cos(earth_offset), math.sin(earth_offset), 0.0]
+    )
+    moon_pos = (_R_MOON / math.sin(moon_angular_radius)) * np.array(
+        [math.cos(moon_offset), math.sin(moon_offset), 0.0]
+    )
+
+    # 构造把天体放在方向角 offset 上，盘心角距应等于声明的偏移。
+    assert _partial_coverage(np.zeros(3), earth_pos, sun_pos, _R_EARTH)[3] == pytest.approx(
+        earth_offset, abs=1e-12
+    )
+    assert _partial_coverage(np.zeros(3), moon_pos, sun_pos, _R_MOON)[3] == pytest.approx(
+        abs(moon_offset), abs=1e-12
+    )
+
+    def both_partial(elapsed: float) -> bool:
+        sc_pos = np.array([0.0, speed * elapsed, 0.0])
+        earth_partial = _partial_coverage(sc_pos, earth_pos, sun_pos, _R_EARTH)[0]
+        moon_partial = _partial_coverage(sc_pos, moon_pos, sun_pos, _R_MOON)[0]
+        return earth_partial and moon_partial
+
+    times = np.linspace(-2000.0, 2000.0, 4001)
+    inside = np.array([both_partial(elapsed) for elapsed in times], dtype=bool)
+    indices = np.flatnonzero(inside)
+    assert indices.size > 0
+    assert np.all(np.diff(indices) == 1)
+
+    def refine(outside: float, inside_time: float) -> float:
+        for _ in range(60):
+            mid = 0.5 * (outside + inside_time)
+            if both_partial(mid):
+                inside_time = mid
+            else:
+                outside = mid
+        return 0.5 * (outside + inside_time)
+
+    entry = refine(times[indices[0] - 1], times[indices[0]])
+    exit_time = refine(times[indices[-1] + 1], times[indices[-1]])
+    duration = exit_time - entry
+
+    assert entry == pytest.approx(-269.8, abs=1.0)
+    assert exit_time == pytest.approx(381.9, abs=1.0)
+    assert duration == pytest.approx(651.7, abs=1.0)
+
+    model = ConicalShadowModel()
+    sc_mid = np.array([0.0, speed * 0.5 * (entry + exit_time), 0.0])
+    earth_flux = model._body_flux_factor(sc_mid, earth_pos, sun_pos, _R_EARTH, _R_SUN)
+    moon_flux = model._body_flux_factor(sc_mid, moon_pos, sun_pos, _R_MOON, _R_SUN)
+    assert 0.0 < earth_flux < 1.0
+    assert 0.0 < moon_flux < 1.0
+
+    sc_to_earth = earth_pos - sc_mid
+    sc_to_moon = moon_pos - sc_mid
+    separation = math.acos(
+        float(np.dot(sc_to_earth, sc_to_moon))
+        / (float(np.linalg.norm(sc_to_earth)) * float(np.linalg.norm(sc_to_moon)))
+    )
+    _, _, earth_radius_angle, _ = _partial_coverage(sc_mid, earth_pos, sun_pos, _R_EARTH)
+    _, _, moon_radius_angle, _ = _partial_coverage(sc_mid, moon_pos, sun_pos, _R_MOON)
+    assert earth_radius_angle + moon_radius_angle > separation
