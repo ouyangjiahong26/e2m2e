@@ -436,6 +436,16 @@ class TestDesignOrbitRequest:
         with pytest.raises(ValidationError, match=field):
             DesignOrbitRequest(orbit_type="lissajous", collinear_point=1, **{field: 80000.0})
 
+    @pytest.mark.parametrize("length", [8, 10])
+    def test_rejects_dyb_with_wrong_length(self, length):
+        """#985：dyb 非 9 分量在请求校验层拒绝，不等到力模型映射。"""
+        with pytest.raises(ValidationError, match="dyb"):
+            DesignOrbitRequest(orbit_type="dro", dyb=[0.0] * length)
+
+    def test_accepts_nine_component_dyb(self):
+        request = DesignOrbitRequest(orbit_type="dro", dyb=[0.01] + [0.0] * 8)
+        assert request.dyb == [0.01] + [0.0] * 8
+
     @pytest.mark.parametrize("orbit_type", ["DRO", "DPO", "HALO", "L4_SPO", "ELFO"])
     def test_uppercase_orbit_type_is_rejected(self, orbit_type):
         """ADR 0070：orbit_type 按精确值匹配小写闭值，旧大写代码直接失败。"""

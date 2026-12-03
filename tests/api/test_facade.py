@@ -41,6 +41,7 @@ class TestFacadeValidation:
         "call",
         [
             lambda facade: facade.design_orbit(orbit_type="dro", duration=0.0),
+            lambda facade: facade.design_orbit(orbit_type="dro", dyb=[0.0] * 8),
             lambda facade: facade.control_orbit(control_mode=9),
             lambda facade: facade.transfer_design(transfer_type="hohmann"),
             lambda facade: facade.orbit_propagation(),

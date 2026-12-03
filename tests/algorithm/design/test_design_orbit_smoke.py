@@ -50,6 +50,31 @@ def test_design_orbit_elfo_minimal_real_call():
     assert result.moon_centric_elements is not None
 
 
+def test_design_orbit_partial_perturbation_uses_design_defaults():
+    """#985：部分字典缺 solar_radiation 与 coupling 时保持炮弹光压与关闭耦合。"""
+    result = design_orbit(
+        make_design_request(
+            orbit_type="elliptical_lunar_frozen_orbit",
+            semi_major_axis=3000.0,
+            inclination=75.0,
+            arg_of_pericenter=270.0,
+            perilune_height=200.0,
+            duration=14400.0,
+            output_step=1200.0,
+            perturbation={"tide": 0},
+        )
+    )
+    types = [force["type"] for force in result.force_config["forces"]]
+    assert "SolarRadiationPressure" in types
+    assert "EcomSolarRadiationPressure" not in types
+    earth_field = next(
+        force
+        for force in result.force_config["forces"]
+        if force["type"] == "GravityField" and force["params"]["body"] == "EARTH"
+    )
+    assert earth_field["params"]["tide_mode"] == "none"
+
+
 @pytest.mark.parametrize(
     ("orbit_type", "options", "orbit_class"),
     [

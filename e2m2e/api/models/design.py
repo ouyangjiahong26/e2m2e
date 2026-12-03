@@ -416,17 +416,19 @@ class DesignOrbitRequest(_ApiModel):
         description=(
             "摄动开关字典：sun_body、planets、earth_nonspherical、moon_nonspherical、"
             "solar_radiation、atmosphere、relativity、tide、coupling，取值为整数。为 None 时"
-            "取设计链路默认，其中 solar_radiation=1（炮弹光压）、coupling=0。给出字典时缺少"
-            "sun_body 或 planets 会报错，其余键缺失时按模板默认补齐。模板默认与设计链路"
-            "默认不同，其 solar_radiation 为 2（ECOM 光压，9 分量 DYB 参数化），"
-            "coupling 与 tide 为 1"
+            "取设计链路默认，其中 solar_radiation=1（炮弹光压）、coupling=0。给出部分字典时"
+            "按设计链路默认补齐缺省键，缺 solar_radiation 仍为炮弹光压，缺 coupling 仍关闭，"
+            "显式给出的键覆盖默认"
         ),
     )
     dyb: list[float] | None = Field(
         default=None,
+        min_length=9,
+        max_length=9,
         description=(
-            "DYB 面质比系数 9 分量：dyb[0] 为等效面质比（m^2/kg），炮弹光压与大气阻力共用，"
-            "其余分量在炮弹档忽略。缺省等效面质比 0.01"
+            "DYB 面质比系数，长度恰为 9：dyb[0] 为等效面质比（m^2/kg），炮弹光压与大气"
+            "阻力共用，其余分量在炮弹档忽略；光压为 ECOM 档（solar_radiation=2）时 9 个"
+            "分量直接作为 ECOM 系数。缺省等效面质比 0.01"
         ),
     )
     earth_degree: int = Field(

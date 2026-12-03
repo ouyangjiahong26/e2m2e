@@ -157,6 +157,14 @@ class TestUnsupported:
         (ecom,) = _entries_by_type(cfg, "EcomSolarRadiationPressure")
         assert ecom["params"]["dyb"] == [0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
+    def test_ecom_ignores_area_to_mass(self):
+        """area_to_mass 只对炮弹档与阻力生效，ECOM 档 9 分量 DYB 原样传入。"""
+        dyb = [0.02, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
+        cfg = perturbation_to_force_config(_on(solar_radiation=2), dyb=dyb, area_to_mass=0.03)
+        (ecom,) = _entries_by_type(cfg, "EcomSolarRadiationPressure")
+        assert ecom["params"]["dyb"] == dyb
+        assert "SolarRadiationPressure" not in _types(cfg)
+
     def test_coupling_enables_solid_tide(self):
         """coupling=1 强制启用 tide_mode='solid'（IERS TN32 固体潮）。"""
         cfg = perturbation_to_force_config(
