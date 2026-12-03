@@ -50,3 +50,7 @@ issue #948 问两件事。第一，CR3BP 内构造的二维与三维拟 DRO 不�
 [2] Rosengren A, et al. The Resonant Structure of xGEO and Implications for Cislunar Domain Awareness[C]. AMOS 2024.
 
 [3] The Astrodynamics Primer on Cislunar and Translunar Space. arXiv:2606.26367.
+
+## 修订
+
+- 2026-12-03：决策第 2 条与第 5 条引用的扰动预算数值是 #950 修复前的会合系转换器口径，已被按修复后 `SynodicJ2000System` 重算的当前口径取代。决策第 2 条的 33 点十周期位置差改为光压 26322 km、月球非球形引力 373.8 km、地球非球形引力 181.4 km、木星 55.1 km、金星 1.6 km、相对论修正 1.1 km，月球固体潮净增量改为约 0.2 km。决策第 5 条的面质比差 0.01 m2/kg 时，1 km 与 10 km 初始间隔的十周期相对漂移改为约 1.9e4 km 与 3.4e4 km。当前值见 `docs/plans/quasi-dro-high-fidelity.md` 的当前口径表，本 ADR 原有结论不变。（#981）
