@@ -1,22 +1,26 @@
 """ConicalShadowModel 圆锥阴影模型的几何物理验证。
 
 覆盖纯几何路径：全光照、深本影、半影（透镜公式对照）、环食、守卫分支，
-以及多遮挡体合成（GMT-6543）。构造与半径表契约见 ``contract/test_shadow.py``。
+以及多遮挡体合成（GMT-6543）与多体误差界。构造与半径表契约见
+``contract/test_shadow.py``。
 """
 
 from __future__ import annotations
+
+import math
 
 import numpy as np
 import pytest
 
 from e2m2e.algorithm.forces.shadow import ConicalShadowModel
 from e2m2e.data.constants import AU_KM
-from e2m2e.data.constants.bodies import EARTH, SUN
+from e2m2e.data.constants.bodies import EARTH, MOON, SUN
 
 pytestmark = pytest.mark.force
 
 # 遮挡体半径与阴影模型内部表同源（shadow._BODY_RADII_KM 亦取这些常量）。
 _R_EARTH = EARTH.gravity_ref_radius_km
+_R_MOON = MOON.mean_radius_km
 _R_SUN = SUN.mean_radius_km
 
 
@@ -192,3 +196,185 @@ def test_combine_one_full_one_partial_takes_min() -> None:
     model = ConicalShadowModel()
     flux = _combine(model, [1.0, 0.6], [0.01, 0.01], [0.0, 0.05])
     assert flux == pytest.approx(0.6)
+
+
+# --------------------------- 多体合成误差界 ---------------------------
+
+
+def _circle_overlap_area(radius_a: float, radius_b: float, distance: float) -> float:
+    """两圆交叠面积的解析式，独立于被测实现的透镜面积公式。
+
+    圆心距不小于半径和时不相交，不大于半径差时小圆完全包含，其余用两段
+    扇形面积减去两个三角形合成的四边形面积，三角形面积用海伦公式。
+    """
+    if distance >= radius_a + radius_b:
+        return 0.0
+    if distance <= abs(radius_a - radius_b):
+        return math.pi * min(radius_a, radius_b) ** 2
+    cos_a = (distance * distance + radius_a * radius_a - radius_b * radius_b) / (
+        2.0 * distance * radius_a
+    )
+    cos_b = (distance * distance + radius_b * radius_b - radius_a * radius_a) / (
+        2.0 * distance * radius_b
+    )
+    triangle_twice = 0.5 * math.sqrt(
+        max(
+            0.0,
+            (-distance + radius_a + radius_b)
+            * (distance + radius_a - radius_b)
+            * (distance - radius_a + radius_b)
+            * (distance + radius_a + radius_b),
+        )
+    )
+    return (
+        radius_a * radius_a * math.acos(cos_a)
+        + radius_b * radius_b * math.acos(cos_b)
+        - triangle_twice
+    )
+
+
+def _scene(
+    model: ConicalShadowModel,
+    sun_angular_radius: float,
+    entries: list[tuple[float, float, float]],
+) -> tuple[list[float], list[float], list[np.ndarray]]:
+    """构造 SC 在原点、日心在 +x 的 3D 场景。
+
+    ``entries`` 每项为 (天体半径 km, 视角径 rad, 与日心的角距 rad)。角距取负
+    表示遮挡体位于日心的另一侧。返回单体光照份额、视角径与方向单位向量。
+    """
+    sun_distance = _R_SUN / math.sin(sun_angular_radius)
+    sun_pos = np.array([sun_distance, 0.0, 0.0])
+    factors: list[float] = []
+    angular_radii: list[float] = []
+    directions: list[np.ndarray] = []
+    for body_radius, angular_radius, offset in entries:
+        body_distance = body_radius / math.sin(angular_radius)
+        direction = np.array([math.cos(offset), math.sin(offset), 0.0])
+        body_pos = body_distance * direction
+        factor = model._body_flux_factor(np.zeros(3), body_pos, sun_pos, body_radius, _R_SUN)
+        factors.append(float(factor))
+        angular_radii.append(angular_radius)
+        directions.append(direction)
+    return factors, angular_radii, directions
+
+
+def test_combine_two_overlapping_discs_inside_sun_matches_area_bound() -> None:
+    """两体小圆都完全落在日面内且互相重叠时的精确并集对照。
+
+    单体份额为 1-(b/a)^2。合成取 min，与精确并集之差等于（较小遮挡面积减两圆
+    交叠面积）除以日面面积。
+    """
+    model = ConicalShadowModel()
+    sun_angular_radius = 0.005
+    earth_angular_radius = 0.0012
+    earth_offset = 0.0020
+    moon_angular_radius = 0.0009
+    moon_offset = 0.0032
+
+    factors, angular_radii, directions = _scene(
+        model,
+        sun_angular_radius,
+        [
+            (_R_EARTH, earth_angular_radius, earth_offset),
+            (_R_MOON, moon_angular_radius, moon_offset),
+        ],
+    )
+    flux = model._combine_body_fluxes(factors, angular_radii, directions)
+
+    sun_area = math.pi * sun_angular_radius**2
+    earth_area = math.pi * earth_angular_radius**2
+    moon_area = math.pi * moon_angular_radius**2
+    overlap = _circle_overlap_area(
+        earth_angular_radius, moon_angular_radius, abs(earth_offset - moon_offset)
+    )
+    exact_visible = 1.0 - (earth_area + moon_area - overlap) / sun_area
+    bound = (min(earth_area, moon_area) - overlap) / sun_area
+
+    assert factors[0] == pytest.approx(1.0 - (earth_angular_radius / sun_angular_radius) ** 2)
+    assert factors[1] == pytest.approx(1.0 - (moon_angular_radius / sun_angular_radius) ** 2)
+    assert flux == pytest.approx(min(factors))
+    assert flux - exact_visible == pytest.approx(bound, rel=1e-12)
+
+
+def test_combine_three_disjoint_discs_inside_sun_gives_worst_case_bound() -> None:
+    """三体不相交小圆：min 与精确并集的差等于两个非最大遮挡面积之和除以日面面积。
+
+    固定各遮挡面积时，互不相交使并集面积最大，因此不相交是 min 上界的最坏偏差，
+    此处约 0.034。
+    """
+    model = ConicalShadowModel()
+    sun_angular_radius = 0.005
+    angular_radii = [0.0008, 0.0007, 0.0006]
+    offsets = [0.0010, 0.0026, 0.0041]
+
+    for index in range(3):
+        assert offsets[index] + angular_radii[index] < sun_angular_radius
+        for other in range(index):
+            assert offsets[index] - offsets[other] > (angular_radii[index] + angular_radii[other])
+
+    factors, body_radii, directions = _scene(
+        model,
+        sun_angular_radius,
+        [
+            (_R_EARTH, angular_radii[0], offsets[0]),
+            (_R_MOON, angular_radii[1], offsets[1]),
+            (_R_EARTH, angular_radii[2], offsets[2]),
+        ],
+    )
+    flux = model._combine_body_fluxes(factors, body_radii, directions)
+
+    sun_area = math.pi * sun_angular_radius**2
+    areas = [math.pi * radius * radius for radius in angular_radii]
+    exact_visible = 1.0 - sum(areas) / sun_area
+    non_largest = sum(areas) - max(areas)
+
+    assert flux == pytest.approx(min(factors))
+    assert flux - exact_visible == pytest.approx(non_largest / sun_area, rel=1e-12)
+
+
+def test_combine_earth_moon_simultaneous_occultation_against_disk_grid() -> None:
+    """地球与月球同时部分遮挡日面的合成算例，用日面网格作独立 oracle。
+
+    日面角半径 0.00465 rad，地球 0.0166 rad，月球 0.0248 rad。两遮挡圆都与日面
+    部分相交，彼此交叠宽度约 0.0008 rad，中心角距约 0.0406 rad。400x400 网格
+    给出精确可见份额约 0.003，min 给出约 0.410，高估约 0.408。网格加密到
+    800x800 时该差变化小于 5e-5。
+    """
+    model = ConicalShadowModel()
+    sun_angular_radius = 0.00465
+    earth_angular_radius = 0.0166
+    moon_angular_radius = 0.0248
+    earth_offset = 0.0166
+    moon_offset = -0.0240
+
+    factors, angular_radii, directions = _scene(
+        model,
+        sun_angular_radius,
+        [
+            (_R_EARTH, earth_angular_radius, earth_offset),
+            (_R_MOON, moon_angular_radius, moon_offset),
+        ],
+    )
+    flux = model._combine_body_fluxes(factors, angular_radii, directions)
+
+    # 每个遮挡体单独看都是半影，且两圆在日面上重叠。
+    for factor in factors:
+        assert 0.0 < factor < 1.0
+    assert earth_angular_radius + moon_angular_radius > abs(earth_offset - moon_offset)
+
+    grid_size = 400
+    axis = (np.arange(grid_size) + 0.5) * (
+        2.0 * sun_angular_radius / grid_size
+    ) - sun_angular_radius
+    x, y = np.meshgrid(axis, axis)
+    inside_sun = x * x + y * y <= sun_angular_radius**2
+    covered = ((x - earth_offset) ** 2 + y * y <= earth_angular_radius**2) | (
+        (x - moon_offset) ** 2 + y * y <= moon_angular_radius**2
+    )
+    grid_visible = 1.0 - np.count_nonzero(covered & inside_sun) / np.count_nonzero(inside_sun)
+
+    assert grid_visible < 0.01
+    assert flux == pytest.approx(min(factors))
+    assert flux >= grid_visible
+    assert flux - grid_visible == pytest.approx(0.408, abs=1e-3)
