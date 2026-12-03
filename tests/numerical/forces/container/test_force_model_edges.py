@@ -94,6 +94,30 @@ def test_propagate_rejects_with_jacobi():
         fm.propagate(np.zeros(6), (0.0, 1.0), with_jacobi=True)
 
 
+def test_propagate_stm_t_eval_first_point_one_ulp_after_t0():
+    """t_eval 首点比 t0 大一个 ulp 时仍按 t0 输出（#988）。
+
+    2026-07-01T00:00:00 UTC 的 SPICE et 经 ``_prepare_t_eval`` 取整后比
+    t0 高一个 ulp（约 1.2e-7 s）。STM 路径须把该点当作 t0，不能裁出 ulp
+    量级的首步后触发与弧长成正比的步长坍缩。
+    """
+    system = FakeSystem()
+    fm = ForceModel(system, forces=[PointMassGravity("EARTH", mu=398600.4415)])
+    fm.rtol = 1e-8
+    fm.atol = 1e-8
+    et0 = 836136069.1841229
+    tf = et0 + 2.0e5
+    y0 = np.array([42164.0, 0.0, 0.0, 0.0, 3.0747, 0.0])
+
+    result = fm.propagate(y0, (et0, tf), t_eval=[et0, tf], with_stm=True)
+
+    assert result["time"].shape == (2,)
+    assert result["time"][0] == pytest.approx(et0, abs=1e-6)
+    np.testing.assert_allclose(result["states"][0], y0)
+    np.testing.assert_allclose(result["stm"][0], np.eye(6))
+    assert result["n_steps"] > 0
+
+
 def test_propagate_rejects_t_eval_out_of_bounds():
     """t_eval 超出 t_span 时抛 ValueError。"""
     system = FakeSystem()
