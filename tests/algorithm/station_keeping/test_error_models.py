@@ -9,6 +9,7 @@ from e2m2e.algorithm.station_keeping.error_models import (
     SrpErrorModel,
     ThrustExecutionError,
 )
+from e2m2e.algorithm.station_keeping.monte_carlo import PropagatorFactory
 
 pytestmark = pytest.mark.orchestration
 
@@ -121,3 +122,63 @@ class TestSrpErrorModel:
         a = model.sample_cr_scale(BoxMullerSampler(seed=4))
         b = model.sample_cr_scale(BoxMullerSampler(seed=4))
         assert a == b
+
+
+class _StubSystem:
+    """仅提供 ForceModel 构造所需字段的假系统。"""
+
+    origin = "EARTH"
+    coordinate_system = object()
+
+
+_ECOM_DYB = [0.02, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
+
+
+def _force_config(entry: dict) -> dict:
+    return {"version": 1, "forces": [entry]}
+
+
+class TestPropagatorFactorySrpScale:
+    def test_ecom_scale_multiplies_dyb0_only(self):
+        """ECOM 真实模型：乘子进入 ecom_srp 的 dyb[0]，周期项与尾部字段不变。"""
+        factory = PropagatorFactory(_StubSystem())
+        config = _force_config(
+            {
+                "name": "ecom_srp",
+                "type": "EcomSolarRadiationPressure",
+                "params": {"dyb": list(_ECOM_DYB)},
+            }
+        )
+        spec = factory._forces_py(config, srp_cr_scale=1.25)[0]
+        assert spec[0] == "ecom_srp"
+        assert spec[1][0] == pytest.approx(_ECOM_DYB[0] * 1.25)
+        assert spec[1][1:] == _ECOM_DYB[1:]
+        assert spec[2:] == ([], None, None)
+
+    def test_ecom_scale_one_keeps_dyb(self):
+        factory = PropagatorFactory(_StubSystem())
+        config = _force_config(
+            {
+                "name": "ecom_srp",
+                "type": "EcomSolarRadiationPressure",
+                "params": {"dyb": list(_ECOM_DYB)},
+            }
+        )
+        spec = factory._forces_py(config)[0]
+        assert spec[1] == _ECOM_DYB
+
+    def test_cannonball_scale_multiplies_cr(self):
+        """回归：cannonball 真实模型乘子仍乘 Cr，不改面积与质量。"""
+        factory = PropagatorFactory(_StubSystem())
+        config = _force_config(
+            {
+                "name": "srp",
+                "type": "SolarRadiationPressure",
+                "params": {"area": 20.0, "mass": 1000.0, "cr": 1.5},
+            }
+        )
+        spec = factory._forces_py(config, srp_cr_scale=0.8)[0]
+        assert spec[0] == "srp"
+        assert spec[1] == pytest.approx(20.0)
+        assert spec[2] == pytest.approx(1000.0)
+        assert spec[3] == pytest.approx(1.2)

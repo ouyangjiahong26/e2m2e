@@ -35,7 +35,7 @@ from ..design.design_orbit import default_kernel_dir, load_design_kernels
 from ..dynamics import EphemerisSystem
 from ..forces.force_mapping import perturbation_to_force_config
 from ..results import StageRecord
-from .monte_carlo import MonteCarloResult, run_monte_carlo
+from .monte_carlo import MonteCarloResult, _validate_srp_offset, run_monte_carlo
 
 if TYPE_CHECKING:
     from .momentum_management import EngineLayout
@@ -174,9 +174,10 @@ def control_orbit(
         seed: 随机种子（同种子同结果）
         engine_layout: ``EngineLayout`` 实例（角动量管理模式 4-6 必填）
         momentum_interval: 角动量卸载间隔（天），0 表示与轨道控制同步
-        srp_offset_m: SRP 压心相对质心偏移 ``[x,y,z]`` （m），常值
+        srp_offset_m: SRP 压心相对质心偏移 ``[x,y,z]`` （m），当前不受支持，
+            只给该值而不给 ``srp_torque`` 时抛出 ``ValueError``
         spacecraft_mass: 航天器质量（kg）
-        srp_torque: 常值 SRP 力矩 ``[tau x,tau y,tau z]`` （N·m）
+        srp_torque: 常值 SRP 力矩 ``[tau x,tau y,tau z]`` （N·m），SRP 力矩的唯一来源
         tight_tolerance_km: TIGHT 模式位置重合容差（km，默认 0.1）
         tight_max_iter: TIGHT 模式微分修正迭代上限（默认 6）
         special_damping_factor: SPECIAL 模式牛顿迭代阻尼因子（<1 时启用回溯，默认 1.0 不阻尼）
@@ -207,6 +208,7 @@ def control_orbit(
     ]:
         if v <= 0:
             raise ValueError(f"{name} 必须为正数，当前 {v}")
+    _validate_srp_offset(srp_offset_m, srp_torque)
 
     # 角动量管理时校验发动机布局
     if engine_layout is not None:

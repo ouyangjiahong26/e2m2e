@@ -118,14 +118,17 @@ class ControlOrbitRequest(_ApiModel):
         default=None,
         min_length=3,
         max_length=3,
-        description="SRP 压心相对质心偏移 [x,y,z]（m），逐元素：x/y/z 分量",
+        description="SRP 压心相对质心偏移 [x,y,z]（m），逐元素：x/y/z 分量。"
+        "当前不受支持：只给该字段而不给 srp_torque 时请求失败，"
+        "请改用 srp_torque 直接给常值力矩",
     )
     spacecraft_mass: float = Field(default=1000.0, gt=0.0, description="航天器质量（kg）")
     srp_torque: list[float] | None = Field(
         default=None,
         min_length=3,
         max_length=3,
-        description="常值 SRP 力矩 [tau x,tau y,tau z]（N·m），逐元素：x/y/z 分量力矩",
+        description="常值 SRP 力矩 [tau x,tau y,tau z]（N·m），逐元素：x/y/z 分量力矩。"
+        "压心偏移产生的力矩请在此直接给出",
     )
     # TIGHT/SPECIAL 模式迭代参数
     tight_tolerance_km: float = Field(

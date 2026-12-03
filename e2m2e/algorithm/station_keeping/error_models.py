@@ -163,11 +163,13 @@ class SrpErrorModel:
     """光压弧段随机误差（表 5-3 脚注）。
 
     真实轨道与控制轨道的光压模型差异每控制弧段随机生成、弧段内固定。
-    实现为真实轨道光压系数乘子 ``1 + error_level·z``，每弧段抽一次。
+    实现为真实轨道光压乘子 ``1 + error_level·z``，每弧段抽一次。乘子作用于
+    真实力模型的等效面质比：cannonball 模型乘 ``cr``，ECOM 模型乘
+    ``dyb[0]``，ECOM 其余周期项系数不变。
     """
 
     error_level: float = 0.10
 
     def sample_cr_scale(self, sampler: BoxMullerSampler) -> float:
-        """抽样当前弧段的光压系数乘子。"""
+        """抽样当前弧段的光压乘子（cannonball 乘 ``cr``，ECOM 乘 ``dyb[0]``）。"""
         return 1.0 + self.error_level * float(sampler.standard_normal(1)[0])
