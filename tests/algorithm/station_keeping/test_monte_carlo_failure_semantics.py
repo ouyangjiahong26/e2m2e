@@ -13,6 +13,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from e2m2e.algorithm.station_keeping.controller import control_orbit
 from e2m2e.algorithm.station_keeping.error_models import (
     BoxMullerSampler,
     NavigationErrorModel,
@@ -22,6 +23,7 @@ from e2m2e.algorithm.station_keeping.error_models import (
 from e2m2e.algorithm.station_keeping.monte_carlo import (
     MonteCarloResult,
     SingleSampleSimulation,
+    run_monte_carlo,
 )
 from e2m2e.data.types import SKStatistic
 
@@ -64,6 +66,17 @@ class FakeFactory:
         return FreeMotionPropagator()
 
 
+class RecordingFactory(FakeFactory):
+    """记录每次工厂调用的力配置与光压乘子。"""
+
+    def __init__(self):
+        self.calls = []
+
+    def make(self, force_config, srp_cr_scale=1.0):
+        self.calls.append((force_config, srp_cr_scale))
+        return FreeMotionPropagator()
+
+
 class NominalStub:
     """标称轨道视图假实现（t_start 固定、常值状态）。"""
 
@@ -78,7 +91,7 @@ class NominalStub:
         return self._state.copy()
 
 
-def _build_sim(law) -> SingleSampleSimulation:
+def _build_sim(law, factory=None, seed=7, srp_offset_m=None, srp_torque_nm=None):
     """纯轨道控制（无角动量管理）单样本仿真，单个控制事件。"""
     return SingleSampleSimulation(
         nominal=NominalStub(),
@@ -90,10 +103,12 @@ def _build_sim(law) -> SingleSampleSimulation:
         thrust_error=ThrustExecutionError(),
         srp_error=SrpErrorModel(),
         thrust_total_mps=1000.0,
-        factory=FakeFactory(),
-        force_config_ctrl={},
-        force_config_true={},
-        sampler=BoxMullerSampler(seed=7),
+        factory=FakeFactory() if factory is None else factory,
+        force_config_ctrl={"role": "ctrl"},
+        force_config_true={"role": "true"},
+        sampler=BoxMullerSampler(seed=seed),
+        srp_offset_m=srp_offset_m,
+        srp_torque_nm=srp_torque_nm,
     )
 
 
@@ -143,3 +158,60 @@ class TestNormalManeuverNotAffected:
         assert result.total_delta_v_mps > 0.0
         assert len(result.maneuver_dv_mps) == 2  # t0 参考行 + 一次机动
         assert result.maneuver_dv_mps[1] > 0.0
+
+
+class TestSrpErrorReproducibility:
+    @staticmethod
+    def _run(seed):
+        factory = RecordingFactory()
+        result = _build_sim(FixedManeuverLaw(), factory=factory, seed=seed).run()
+        true_scales = [s for cfg, s in factory.calls if cfg.get("role") == "true"]
+        ctrl_scales = [s for cfg, s in factory.calls if cfg.get("role") == "ctrl"]
+        return result, true_scales, ctrl_scales
+
+    def test_fixed_seed_reproduces_srp_scales(self):
+        """同种子下真实轨道的逐弧段光压乘子与结果可复现。"""
+        result1, true1, _ = self._run(21)
+        result2, true2, _ = self._run(21)
+        assert len(true1) == 1
+        assert true1 == true2
+        assert result1.total_delta_v_mps == result2.total_delta_v_mps
+        assert result1.max_delta_v_mps == result2.max_delta_v_mps
+        assert result1.failed == result2.failed
+
+    def test_control_track_keeps_unit_srp_scale(self):
+        """控制轨道不加光压误差：工厂以默认乘子 1.0 构造控制传播器。"""
+        _, _, ctrl_scales = self._run(21)
+        assert ctrl_scales == [1.0]
+
+
+class TestUnsupportedSrpOffset:
+    def test_control_orbit_rejects_offset_without_torque(self):
+        """只给 srp_offset_m 时入口显式报错，不再静默得到零力矩。"""
+        with pytest.raises(ValueError, match="srp_offset_m"):
+            control_orbit("unused", srp_offset_m=[0.2, 0.0, 0.0])
+
+    def test_run_monte_carlo_rejects_offset_without_torque(self):
+        with pytest.raises(ValueError, match="srp_offset_m"):
+            run_monte_carlo(
+                None,
+                spice=None,
+                system=None,
+                force_config_ctrl={},
+                force_config_true={},
+                srp_offset_m=[0.2, 0.0, 0.0],
+            )
+
+    def test_single_sample_rejects_offset_without_torque(self):
+        """直接构造导出的 SingleSampleSimulation 也不能静默丢弃压心偏移。"""
+        with pytest.raises(ValueError, match="srp_offset_m"):
+            _build_sim(FixedManeuverLaw(), srp_offset_m=[0.2, 0.0, 0.0])
+
+    def test_single_sample_accepts_offset_with_torque(self):
+        """同时给常值力矩时压心偏移被接受，力矩取 srp_torque_nm。"""
+        sim = _build_sim(
+            FixedManeuverLaw(),
+            srp_offset_m=[0.2, 0.0, 0.0],
+            srp_torque_nm=[1e-6, 0.0, 0.0],
+        )
+        assert sim.srp_offset_m is not None

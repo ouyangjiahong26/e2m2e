@@ -234,7 +234,7 @@ class PropagatorFactory:
     def _forces_py(
         self, force_config: dict[str, Any], srp_cr_scale: float = 1.0
     ) -> list[tuple[Any, ...]]:
-        """力配置 → Rust 元组列表；srp 的 cr 乘上光压弧段误差乘子。"""
+        """力配置 → Rust 元组列表；光压乘子乘到 srp 的 cr 或 ecom_srp 的 dyb[0]。"""
         fm = ForceModel.from_config(force_config, self._system)
         out: list[tuple[Any, ...]] = []
         for entry in fm._entries:  # noqa: SLF001  # 与 force_model 内部一致
@@ -245,6 +245,11 @@ class PropagatorFactory:
                 continue
             if spec[0] == "srp":
                 spec = ("srp", spec[1], spec[2], spec[3] * srp_cr_scale, *spec[4:])
+            elif spec[0] == "ecom_srp":
+                # dyb[0] 是等效面质比，乘子作用于它，周期项系数保持不变。
+                dyb = list(spec[1])
+                dyb[0] *= srp_cr_scale
+                spec = ("ecom_srp", dyb, *spec[2:])
             out.append(spec)
         return out
 
@@ -362,9 +367,10 @@ class SingleSampleSimulation:
         sampler: 标准正态采样器
         engine_layout: 姿态发动机布局（None 表示无角动量管理）
         momentum_interval_sec: 角动量卸载间隔（秒），0 表示与轨道控制同步
-        srp_offset_m: SRP 压心相对质心偏移（m），None 表示无 SRP 力矩
+        srp_offset_m: SRP 压心相对质心偏移（m），当前不受支持，只给该值而不给
+            ``srp_torque_nm`` 时在入口报错
         spacecraft_mass_kg: 航天器质量（kg）
-        srp_torque_nm: 常值 SRP 力矩（N·m），None 时由 srp_offset_m 和 SRP 力模型计算
+        srp_torque_nm: 常值 SRP 力矩（N·m），SRP 力矩的唯一来源
     """
 
     nominal: NominalOrbit
@@ -385,6 +391,9 @@ class SingleSampleSimulation:
     srp_offset_m: npt.NDArray[np.floating] | None = None
     spacecraft_mass_kg: float = 1000.0
     srp_torque_nm: npt.NDArray[np.floating] | None = None
+
+    def __post_init__(self) -> None:
+        _validate_srp_offset(self.srp_offset_m, self.srp_torque_nm)
 
     def run(self) -> SampleResult:
         from .momentum_management import (
@@ -768,6 +777,22 @@ def _build_simulation(
     )
 
 
+def _validate_srp_offset(
+    srp_offset_m: npt.ArrayLike | None, srp_torque_nm: npt.ArrayLike | None
+) -> None:
+    """拒绝尚未接通的压心偏移输入。
+
+    站保的 SRP 力矩只读取常值 ``srp_torque_nm``，压心偏移没有进入力矩计算。
+    只给 ``srp_offset_m`` 时无法得到力矩，显式报错而不是静默按零力矩处理。
+    """
+    if srp_offset_m is not None and srp_torque_nm is None:
+        raise ValueError(
+            "srp_offset_m 当前不受支持：站保只支持常值 SRP 力矩。"
+            "请改用 srp_torque（control_orbit）或 srp_torque_nm（run_monte_carlo）"
+            "直接给出压心偏移对应的常值力矩（N·m），或省略 srp_offset_m。"
+        )
+
+
 def run_monte_carlo(
     nominal_ephemeris: EphemerisTable,
     *,
@@ -830,13 +855,15 @@ def run_monte_carlo(
         kernel_dir: SPICE 内核目录（``n_workers>1`` 时必填）
         engine_layout: ``EngineLayout`` 实例（None 表示无角动量管理）
         momentum_interval_days: 角动量卸载间隔（天），0 表示与轨道控制同步
-        srp_offset_m: SRP 压心相对质心偏移（m）
+        srp_offset_m: SRP 压心相对质心偏移（m），当前不受支持，只给该值而不给
+            ``srp_torque_nm`` 时抛出 ``ValueError``
         spacecraft_mass_kg: 航天器质量（kg）
-        srp_torque_nm: 常值 SRP 力矩（N·m）
+        srp_torque_nm: 常值 SRP 力矩（N·m），SRP 力矩的唯一来源
 
     Returns:
         :class:`MonteCarloResult` （含 SK_STATISTIC/MANEUVERS 组装方法）
     """
+    _validate_srp_offset(srp_offset_m, srp_torque_nm)
     nominal = NominalOrbit(nominal_ephemeris, spice)
     observer = getattr(system, "origin", "EARTH")
 

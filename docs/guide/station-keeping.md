@@ -71,7 +71,7 @@ print(control.record_id)
 
 控制力模型与真实力模型分开给：`perturbation`、`dyb`、`earth_degree`、`moon_degree`，真实侧对应 `real_perturbation`、`real_dyb`、`real_earth_degree`、`real_moon_degree`，真实侧阶数缺省 10。
 
-模式 4 到 6 需要 `engine_layout`（角动量管理布局），并可用 `momentum_interval`、`srp_offset_m`、`spacecraft_mass` 配卸载与光压参数。
+模式 4 到 6 需要 `engine_layout`（角动量管理布局），并可用 `momentum_interval`、`spacecraft_mass` 配卸载与光压参数。`srp_offset_m` 当前不受支持，只给该字段而不给 `srp_torque` 时请求失败，压心偏移对应的常值力矩请用 `srp_torque` 直接给出。
 
 ::: tip feedback_arc 要落在可传播范围
 `feedback_arc` 缺省 28 天。控制间隔短于缺省值时把它压到同一量级，否则单次反馈传播会因弧段过长失败。
