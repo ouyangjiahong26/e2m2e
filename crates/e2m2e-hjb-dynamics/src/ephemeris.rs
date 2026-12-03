@@ -20,6 +20,12 @@
 //! 的面内投影（ADR 0034 决策 1），轨道面进动引起的离面修正不在平面
 //! 模型内——这是“时间保真度升级、不撞空间保真度墙”的取舍。
 //!
+//! 光压（#977）按 z=0 截面投影加入：在节点对应的三维惯性位置计算
+//! cannonball SRP 加速度，再投影到 (e_hat_r, e_hat_theta)。SRP 是
+//! 非保守项，投影只保留面内分量，面外分量与面外速度耦合不在平面
+//! 模型内。SRP 依赖 EphemCache 的太阳与遮挡体位置，故只支持
+//! [`EphemerisPlanar::new`] 的缓存星历，合成星历模式在构造期拒绝。
+//!
 //! min-fuel 控制解析消去（u_hat in S^1，delta in [0,1]，L = w·delta）：
 //! u_hat* = -p_v/||p_v||；开关函数
 //! `S = w - (T/1000m)·||p_v|| - p_m·T/(Isp·g0)`（T/1000m 为 km/s^2），
@@ -55,6 +61,8 @@ const OBSERVER: &str = "EARTH";
 /// 一个 t 时刻的全部星历派生量。每个 RK 子步构造一次，全节点复用。
 #[derive(Debug, Clone)]
 pub struct FrameState {
+    /// 该帧对应的 SPICE et（秒）。SRP 等依赖星历的力按此查询。
+    pub et: f64,
     /// 月地距 d(t)（km）。
     pub d: f64,
     /// d_dot/d（1/s）。
@@ -96,7 +104,7 @@ enum EphemerisSource {
 /// 平面全星历脉动会合系 Hamiltonian。
 ///
 /// 状态 `(x, y, vx, vy)`（`with_mass` 时追加质量维 m，单位 kg）。
-/// 构造参数：力模型列表（限 `PointMass` 与 `ThirdBody`）、历元映射
+/// 构造参数：力模型列表（限 `PointMass`、`ThirdBody` 与 `SRP`）、历元映射
 /// et0（求解器 t = 0 对应的 SPICE et）、求解窗（求解器 t，用于构造时
 /// 对照已启用缓存区间校验）与发动机参数。线程安全：求值只读缓存
 /// （EphemCache 读锁），无内部可变状态。
@@ -171,6 +179,12 @@ impl EphemerisPlanar {
         fixed_mass: f64,
     ) -> Self {
         Self::validate(&forces, thrust, isp, g0, fuel_weight, with_mass, fixed_mass);
+        assert!(
+            !forces
+                .iter()
+                .any(|f| matches!(f, CompiledForce::SRP { .. })),
+            "SRP 需要启用 EphemCache，合成星历模式不支持"
+        );
         Self {
             forces,
             et0,
@@ -198,9 +212,11 @@ impl EphemerisPlanar {
             assert!(
                 matches!(
                     f,
-                    CompiledForce::PointMass { .. } | CompiledForce::ThirdBody { .. }
+                    CompiledForce::PointMass { .. }
+                        | CompiledForce::ThirdBody { .. }
+                        | CompiledForce::SRP { .. }
                 ),
-                "EphemerisPlanar 只接受 PointMass 与 ThirdBody"
+                "EphemerisPlanar 只接受 PointMass、ThirdBody 与 SRP"
             );
         }
         assert!(
@@ -217,6 +233,18 @@ impl EphemerisPlanar {
             assert!(
                 fixed_mass.is_finite() && fixed_mass > 0.0,
                 "4 维模式 fixed_mass 必须为正的有限值"
+            );
+            for f in forces {
+                if let CompiledForce::SRP { mass, .. } = f {
+                    assert!(*mass == fixed_mass, "SRP 质量必须与 fixed_mass 一致");
+                }
+            }
+        } else {
+            assert!(
+                !forces
+                    .iter()
+                    .any(|f| matches!(f, CompiledForce::SRP { .. })),
+                "SRP 只支持固定质量 4 维模式"
             );
         }
     }
@@ -348,6 +376,7 @@ impl EphemerisPlanar {
             .collect();
 
         FrameState {
+            et,
             d,
             d_ratio_dot: d_dot / d,
             d_ratio_ddot: d_ddot / d,
@@ -408,6 +437,30 @@ impl EphemerisPlanar {
                         for k in 0..3 {
                             acc[k] -= mu * rb[k] / b3;
                         }
+                    }
+                }
+                CompiledForce::SRP {
+                    area,
+                    mass,
+                    cr,
+                    shadow_bodies,
+                    shadow_radii,
+                    reference_irradiance_w_m2,
+                } => {
+                    let a_srp = e2m2e_forces::forces::srp::srp_acceleration_with_params(
+                        fs.et,
+                        &r_vec,
+                        *area,
+                        *mass,
+                        *cr,
+                        shadow_bodies,
+                        shadow_radii,
+                        *reference_irradiance_w_m2,
+                        OBSERVER,
+                    )
+                    .unwrap_or_else(|e| panic!("SRP 加速度计算失败：{e}"));
+                    for k in 0..3 {
+                        acc[k] += a_srp[k];
                     }
                 }
                 _ => unreachable!("构造期已校验力模型类型"),
@@ -777,9 +830,35 @@ mod tests {
         EphemerisPlanar::with_synthetic_ephemeris(
             vec![
                 CompiledForce::PointMass { mu: MU_EARTH },
+                CompiledForce::EcomSrp {
+                    dyb: [0.0; 9],
+                    shadow_bodies: vec![],
+                    shadow_radii: vec![],
+                    reference_irradiance_w_m2: None,
+                },
+            ],
+            circular_ephemeris(),
+            0.0,
+            1.0,
+            300.0,
+            9.80665,
+            0.5,
+            false,
+            1000.0,
+        );
+    }
+
+    /// 合成星历没有 EphemCache，SRP 的太阳与遮挡体查询会落到 cspice。
+    /// 构造期直接拒绝，避免测试在无内核环境里隐式依赖 SPICE。
+    #[test]
+    #[should_panic(expected = "合成星历模式不支持")]
+    fn synthetic_rejects_srp() {
+        EphemerisPlanar::with_synthetic_ephemeris(
+            vec![
+                CompiledForce::PointMass { mu: MU_EARTH },
                 CompiledForce::SRP {
-                    area: 1.0,
-                    mass: 100.0,
+                    area: 10.0,
+                    mass: 1000.0,
                     cr: 1.3,
                     shadow_bodies: vec![],
                     shadow_radii: vec![],
@@ -792,6 +871,62 @@ mod tests {
             300.0,
             9.80665,
             0.5,
+            false,
+            1000.0,
+        );
+    }
+
+    /// 5 维模式的质量来自状态轴，SRP 力仍持有固定 mass 字段，
+    /// 两者混用会静默用错质量，构造期直接拒绝。
+    #[test]
+    #[should_panic(expected = "固定质量")]
+    fn mass_mode_rejects_srp() {
+        EphemerisPlanar::new(
+            vec![
+                CompiledForce::PointMass { mu: MU_EARTH },
+                CompiledForce::SRP {
+                    area: 10.0,
+                    mass: 1000.0,
+                    cr: 1.3,
+                    shadow_bodies: vec![],
+                    shadow_radii: vec![],
+                    reference_irradiance_w_m2: None,
+                },
+            ],
+            0.0,
+            (0.0, 1.0),
+            1.0,
+            300.0,
+            9.80665,
+            0.1,
+            true,
+            1000.0,
+        );
+    }
+
+    /// 4 维模式只有一个固定质量。直接构造 EphemerisPlanar 时也必须保持
+    /// SRP 质量与 fixed_mass 一致，不能只依赖 Python 入口的校验。
+    #[test]
+    #[should_panic(expected = "SRP 质量必须与 fixed_mass 一致")]
+    fn srp_mass_must_match_fixed_mass() {
+        EphemerisPlanar::new(
+            vec![
+                CompiledForce::PointMass { mu: MU_EARTH },
+                CompiledForce::SRP {
+                    area: 10.0,
+                    mass: 100.0,
+                    cr: 1.3,
+                    shadow_bodies: vec![],
+                    shadow_radii: vec![],
+                    reference_irradiance_w_m2: None,
+                },
+            ],
+            0.0,
+            (0.0, 1.0),
+            1.0,
+            300.0,
+            9.80665,
+            0.1,
             false,
             1000.0,
         );

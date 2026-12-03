@@ -165,3 +165,18 @@ binding level, because the solver reads body states from the SPICE cache and the
 degradation is exercised below the binding. Decision 2's reference to tier-3
 data is read as diagnostic output for a future retention decision, not as an
 acceptance oracle.
+
+## Revision (2026-12-03, #977)
+
+Decision 2's deferred SRP experiment is closed by ADR 0081. Section-projected
+cannonball SRP is not retained in the planar full-ephemeris HJB value-function
+experiment. The study measured the on/off value-function difference against the
+grid-refinement residual on the same Hamiltonian. The SRP difference stays three
+to four orders of magnitude below the 9-to-11-node grid residual for the
+nominal area-to-mass ratio, and remains below it even at one thousand times the
+nominal area-to-mass ratio, approaching the residual at the longest window. The section projection also drops the out-of-plane force
+component and the `z`-dependent shadow geometry, so refining the planar grid
+cannot recover the real off-plane behaviour. The opt-in `srp_*` parameters in
+`solve_hjb_py` are diagnostic only and are not a recommended task-analysis
+path. Harmonics remain deferred under decision 2. Details are in
+`docs/plans/hjb-srp-section-projection.md`.
