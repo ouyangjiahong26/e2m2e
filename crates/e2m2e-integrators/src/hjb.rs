@@ -304,7 +304,11 @@ fn build_result_dict<'py>(
 ///   （ADR 0034），参数 mu_earth、mu_moon、mu_sun（km^3/s^2）、et0（求解器
 ///   t=0 对应的 SPICE et）、thrust（N）、isp（s）、g0（m/s^2）、fuel_weight、
 ///   mass_mode（0 = 4 维固定质量，需 fixed_mass；1 = 5 维含质量轴，
-///   单位 kg）。求解器 t 单位为秒；调用前须 ``enable_ephem_cache`` 覆盖
+///   单位 kg）。可选 srp_enabled（0/1）打开 z=0 截面投影 cannonball
+///   光压，打开时需 srp_area（m^2）、srp_mass（kg）、srp_cr，可选
+///   srp_shadow_earth、srp_shadow_moon（0/1）与
+///   srp_reference_irradiance（W/m^2）。SRP 只支持 4 维固定质量。
+///   求解器 t 单位为秒；调用前须 ``enable_ephem_cache`` 覆盖
 ///   [et0+t0, et0+tf]，求解阶段零 cspice。
 ///
 /// `terminal` 为终端代价 psi 的扁平数组（C 序，长度等于网格节点数）。
@@ -407,6 +411,23 @@ pub fn solve_hjb_py<'py>(
                 "mass_mode",
             ];
             let with_mass = params["mass_mode"] == 1.0;
+            let srp_enabled = match params.get("srp_enabled") {
+                None => false,
+                Some(v) if *v == 0.0 => false,
+                Some(v) if *v == 1.0 => true,
+                Some(_) => {
+                    return Err(PyValueError::new_err("srp_enabled 必须为 0 或 1"));
+                }
+            };
+            let srp_keys = [
+                "srp_enabled",
+                "srp_area",
+                "srp_mass",
+                "srp_cr",
+                "srp_shadow_earth",
+                "srp_shadow_moon",
+                "srp_reference_irradiance",
+            ];
             for key in required {
                 if !params.contains_key(key) {
                     return Err(PyValueError::new_err(format!(
@@ -415,7 +436,10 @@ pub fn solve_hjb_py<'py>(
                 }
             }
             for key in params.keys() {
-                let ok = required.contains(&key.as_str()) || (!with_mass && key == "fixed_mass");
+                let ok = required.contains(&key.as_str())
+                    || (!with_mass && key == "fixed_mass")
+                    || key == "srp_enabled"
+                    || (srp_enabled && srp_keys.contains(&key.as_str()));
                 if !ok {
                     return Err(PyValueError::new_err(format!(
                         "动力学 {dynamics} 不接受参数 {key}"
@@ -448,6 +472,48 @@ pub fn solve_hjb_py<'py>(
             if !with_mass && (!fixed_mass.is_finite() || fixed_mass <= 0.0) {
                 return Err(PyValueError::new_err("fixed_mass 必须为正的有限值"));
             }
+            if srp_enabled {
+                if with_mass {
+                    return Err(PyValueError::new_err(
+                        "SRP 只支持 4 维固定质量（mass_mode = 0）",
+                    ));
+                }
+                for key in ["srp_area", "srp_mass"] {
+                    let v = params.get(key).copied().ok_or_else(|| {
+                        PyValueError::new_err(format!("srp_enabled = 1 需要参数 {key}"))
+                    })?;
+                    if !v.is_finite() || v <= 0.0 {
+                        return Err(PyValueError::new_err(format!("{key} 必须为正的有限值")));
+                    }
+                }
+                // 4 维模式只有一个固定质量。推力按 fixed_mass 计算，SRP 若按
+                // 另一个质量计算，同一航天器会同时有两个质量，光压与推力的
+                // 相对强度不再对应同一物理对象。
+                if params["srp_mass"] != fixed_mass {
+                    return Err(PyValueError::new_err("srp_mass 必须与 fixed_mass 一致"));
+                }
+                let cr = params
+                    .get("srp_cr")
+                    .copied()
+                    .ok_or_else(|| PyValueError::new_err("srp_enabled = 1 需要参数 srp_cr"))?;
+                if !cr.is_finite() || cr < 0.0 {
+                    return Err(PyValueError::new_err("srp_cr 必须为非负有限值"));
+                }
+                for key in ["srp_shadow_earth", "srp_shadow_moon"] {
+                    if let Some(v) = params.get(key) {
+                        if *v != 0.0 && *v != 1.0 {
+                            return Err(PyValueError::new_err(format!("{key} 必须为 0 或 1")));
+                        }
+                    }
+                }
+                if let Some(v) = params.get("srp_reference_irradiance") {
+                    if !v.is_finite() || *v <= 0.0 {
+                        return Err(PyValueError::new_err(
+                            "srp_reference_irradiance 必须为正的有限值",
+                        ));
+                    }
+                }
+            }
             // 缓存前置校验：把求解热循环里的硬失败提前到入口。
             let et0 = params["et0"];
             match e2m2e_spice::ephem_cache::enabled_span() {
@@ -466,7 +532,26 @@ pub fn solve_hjb_py<'py>(
                     }
                 }
             }
-            let forces = vec![
+            if srp_enabled {
+                // SRP 的太阳位置走 EphemCache。缓存区间够但没预采样 SUN 时，
+                // 热循环会回退到 cspice 或直接 panic，在入口先给出可读错误。
+                for et in [et0 + t0, et0 + tf] {
+                    match e2m2e_spice::ephem_cache::lookup_body_position("SUN", "EARTH", et) {
+                        Ok(Some(_)) => {}
+                        Ok(None) => {
+                            return Err(PyValueError::new_err(
+                                "SRP 需要 EphemCache 覆盖 SUN，请在 enable_ephem_cache 的 targets 中加入 (\"SUN\", \"EARTH\")",
+                            ));
+                        }
+                        Err(e) => {
+                            return Err(PyValueError::new_err(format!(
+                                "SRP 查询 SUN 星历失败：{e}"
+                            )));
+                        }
+                    }
+                }
+            }
+            let mut forces = vec![
                 e2m2e_forces::forces::compiled::CompiledForce::PointMass {
                     mu: params["mu_earth"],
                 },
@@ -479,6 +564,23 @@ pub fn solve_hjb_py<'py>(
                     mu: params["mu_sun"],
                 },
             ];
+            if srp_enabled {
+                let mut shadow_bodies = Vec::new();
+                if params.get("srp_shadow_earth").copied().unwrap_or(0.0) == 1.0 {
+                    shadow_bodies.push("EARTH".to_string());
+                }
+                if params.get("srp_shadow_moon").copied().unwrap_or(0.0) == 1.0 {
+                    shadow_bodies.push("MOON".to_string());
+                }
+                forces.push(e2m2e_forces::forces::compiled::CompiledForce::SRP {
+                    area: params["srp_area"],
+                    mass: params["srp_mass"],
+                    cr: params["srp_cr"],
+                    shadow_bodies,
+                    shadow_radii: Vec::new(),
+                    reference_irradiance_w_m2: params.get("srp_reference_irradiance").copied(),
+                });
+            }
             let ham = EphemerisPlanar::new(
                 forces,
                 et0,

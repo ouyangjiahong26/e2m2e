@@ -269,6 +269,67 @@ class TestEphemerisPlanar:
         finally:
             integrators.disable_ephem_cache()
 
+    def test_srp_requires_area_mass_cr(self):
+        """打开 SRP 后面积、质量与 Cr 都是必填参数。"""
+        with pytest.raises(ValueError, match="srp_area"):
+            self._call(self._params(srp_enabled=1.0, srp_mass=1000.0, srp_cr=1.3))
+        with pytest.raises(ValueError, match="srp_mass"):
+            self._call(self._params(srp_enabled=1.0, srp_area=10.0, srp_cr=1.3))
+        with pytest.raises(ValueError, match="srp_cr"):
+            self._call(self._params(srp_enabled=1.0, srp_area=10.0, srp_mass=1000.0))
+
+    def test_srp_rejects_mass_axis(self):
+        """SRP 当前只支持固定质量 4 维模式。"""
+        params = self._params(
+            mass_mode=1,
+            srp_enabled=1.0,
+            srp_area=10.0,
+            srp_mass=1000.0,
+            srp_cr=1.3,
+        )
+        params.pop("fixed_mass")
+        with pytest.raises(ValueError, match="mass_mode"):
+            self._call(params)
+
+    def test_srp_mass_must_match_fixed_mass(self):
+        """4 维模式只有一个固定质量，SRP 质量不能另取一个值。"""
+        with pytest.raises(ValueError, match="srp_mass"):
+            self._call(
+                self._params(
+                    srp_enabled=1.0,
+                    srp_area=10.0,
+                    srp_mass=100.0,
+                    srp_cr=1.3,
+                )
+            )
+
+    def test_srp_rejects_bad_shadow_and_irradiance(self):
+        """阴影开关只取 0 或 1，参考辐照度必须为正。"""
+        base = self._params(
+            srp_enabled=1.0,
+            srp_area=10.0,
+            srp_mass=1000.0,
+            srp_cr=1.3,
+        )
+        with pytest.raises(ValueError, match="srp_shadow_earth"):
+            self._call({**base, "srp_shadow_earth": 2.0})
+        with pytest.raises(ValueError, match="srp_reference_irradiance"):
+            self._call({**base, "srp_reference_irradiance": 0.0})
+
+    def test_srp_keys_rejected_when_disabled(self):
+        """未打开 SRP 时不允许携带 SRP 参数。"""
+        with pytest.raises(ValueError, match="srp_area"):
+            self._call(self._params(srp_area=10.0))
+
+    def test_srp_disabled_is_accepted(self):
+        """显式传 srp_enabled=0 是合法关闭，不应被当成未知参数。"""
+        integrators.disable_ephem_cache()
+        try:
+            with pytest.raises(ValueError, match="enable_ephem_cache"):
+                self._call(self._params(srp_enabled=0.0))
+        finally:
+            integrators.disable_ephem_cache()
+
 
 @pytest.mark.spice
 class TestEphemerisPlanarSolve:
