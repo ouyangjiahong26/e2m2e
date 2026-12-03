@@ -135,7 +135,7 @@ class TestRepoLeapsecondsEndToEnd:
         assert manager_mod._find_leapseconds_kernel([str(kernels)]) == str(kernels / "naif0012.tls")
 
         SPICEManager()._ensure_leapseconds(search_dir=str(kernels))
-        assert SPICEManager._leapseconds_loaded is True
+        assert SPICEManager._leapseconds_python_loaded is True
 
         et_2017 = sp.str2et("2017-01-01T00:00:00")
         assert abs(sp.deltet(et_2017, "ET") - 69.184) < 0.01
@@ -147,6 +147,8 @@ class TestRepoLeapsecondsEndToEnd:
 
         if spice_furnsh is None:
             pytest.skip("Rust spice_ext extension not available")
+        assert SPICEManager._leapseconds_native_loaded is True
+        assert SPICEManager._leapseconds_native_instances == 1
         from e2m2e.integrators import batch_et_to_utc_py
 
         year, month, day, hour, minute, second = batch_et_to_utc_py([et_2017])
@@ -163,14 +165,22 @@ class TestRepoLeapsecondsEndToEnd:
 @pytest.fixture
 def isolated_leapsecond_state():
     """隔离闰秒加载状态与仓库 kernels/ 目录，避免类变量跨测试串扰。"""
-    SPICEManager._leapseconds_loaded = False
+    _reset_leapsecond_state()
     # 把默认搜索路径指向不存在的目录，确保只依赖测试自造的文件。
     with patch(
         "e2m2e.data.kernels.manager._LEAPSECOND_SEARCH_PATHS",
         ["", "/nonexistent/isolated"],
     ):
         yield
-    SPICEManager._leapseconds_loaded = False
+    _reset_leapsecond_state()
+
+
+def _reset_leapsecond_state() -> None:
+    """清空两池的闰秒加载簿记。"""
+    SPICEManager._leapseconds_python_loaded = False
+    SPICEManager._leapseconds_native_loaded = False
+    SPICEManager._leapseconds_native_instances = 0
+    SPICEManager._leapseconds_path = None
 
 
 class TestLoadKernelAutoLoadsLeapseconds:
@@ -191,8 +201,10 @@ class TestLoadKernelAutoLoadsLeapseconds:
             mgr = SPICEManager()
             mgr.load_kernel(str(bsp_path))
 
-        # 闰秒内核（同级目录）应先于 .bsp 被 furnsh。
-        assert SPICEManager._leapseconds_loaded is True
+        # 闰秒内核（同级目录）应先于 .bsp 被 furnsh。Rust 桥被屏蔽时只加载 Python 池。
+        assert SPICEManager._leapseconds_python_loaded is True
+        assert SPICEManager._leapseconds_native_loaded is False
+        assert SPICEManager._leapseconds_native_instances == 0
         loaded = [call.args[0] for call in fake_spice.furnsh.call_args_list]
         assert str(tls_path) in loaded
         assert loaded[0] == str(tls_path)
@@ -216,7 +228,8 @@ class TestLoadKernelAutoLoadsLeapseconds:
                 mgr.load_kernel(str(bsp_path))
 
         # 未找到 .tls：标志保持 False（允许重试），仅 .bsp 被 furnsh。
-        assert SPICEManager._leapseconds_loaded is False
+        assert SPICEManager._leapseconds_python_loaded is False
+        assert SPICEManager._leapseconds_native_loaded is False
         loaded = [call.args[0] for call in fake_spice.furnsh.call_args_list]
         assert loaded == [str(bsp_path)]
         assert any("naif0012.tls" in r.message for r in caplog.records)

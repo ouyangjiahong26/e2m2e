@@ -5,6 +5,7 @@
 """
 
 import datetime
+import logging
 import os
 
 import pytest
@@ -436,6 +437,10 @@ class _RecordingSpicePy:
         """记录一次 unload。"""
         self._record("unload", path)
 
+    def ktotal(self, kind: str) -> int:
+        """空池：本桩不模拟已加载内容，供卸载后按池重建簿记。"""
+        return 0
+
 
 class _UnqueryablePoolSpice(_RecordingSpicePy):
     """spiceypy 桩：内核池查询抛出 SPICE 层错误，用于覆盖簿记保留路径。"""
@@ -444,6 +449,21 @@ class _UnqueryablePoolSpice(_RecordingSpicePy):
         from spiceypy.utils.exceptions import SpiceyError
 
         raise SpiceyError("ktotal failed")
+
+
+class _PoolWithLeapseconds(_RecordingSpicePy):
+    """spiceypy 桩：池里仍有指向给定路径的闰秒内核实例。"""
+
+    def __init__(self, leapseconds_path: str) -> None:
+        super().__init__()
+        self.leapseconds_path = leapseconds_path
+        self.remaining = True
+
+    def ktotal(self, kind: str) -> int:
+        return 1 if self.remaining else 0
+
+    def kdata(self, index: int, kind: str, file_len: int, type_len: int):
+        return (self.leapseconds_path, "TEXT", "LSK")
 
 
 class TestKernelBookkeepingAtomicity:
@@ -463,7 +483,8 @@ class TestKernelBookkeepingAtomicity:
         import e2m2e.data.kernels.manager as manager_module
         import e2m2e.spice_ext as spice_ext
 
-        monkeypatch.setattr(SPICEManager, "_leapseconds_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_python_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_native_loaded", True)
         monkeypatch.setattr(SPICEManager, "_bodies_registered", True)
         monkeypatch.setattr(SPICEManager, "_loaded_ephemeris", [])
         stub = _RecordingSpicePy()
@@ -487,7 +508,8 @@ class TestKernelBookkeepingAtomicity:
         import e2m2e.data.kernels.manager as manager_module
         import e2m2e.spice_ext as spice_ext
 
-        monkeypatch.setattr(SPICEManager, "_leapseconds_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_python_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_native_loaded", True)
         monkeypatch.setattr(SPICEManager, "_bodies_registered", True)
         monkeypatch.setattr(SPICEManager, "_loaded_ephemeris", [])
         stub = _RecordingSpicePy()
@@ -514,7 +536,8 @@ class TestKernelBookkeepingAtomicity:
         import e2m2e.data.kernels.manager as manager_module
         import e2m2e.spice_ext as spice_ext
 
-        monkeypatch.setattr(SPICEManager, "_leapseconds_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_python_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_native_loaded", True)
         monkeypatch.setattr(SPICEManager, "_bodies_registered", True)
         monkeypatch.setattr(SPICEManager, "_loaded_ephemeris", [])
         stub = _RecordingSpicePy()
@@ -547,7 +570,8 @@ class TestKernelBookkeepingAtomicity:
         abspath = os.path.abspath(path)
         stub = _UnqueryablePoolSpice()
         monkeypatch.setattr(manager_module, "get_spiceypy", lambda: stub)
-        monkeypatch.setattr(SPICEManager, "_leapseconds_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_python_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_native_loaded", True)
         monkeypatch.setattr(SPICEManager, "_bodies_registered", True)
         monkeypatch.setattr(SPICEManager, "_loaded_ephemeris", [(abspath, "DE421")])
         monkeypatch.setattr(spice_ext, "spice_unload", None, raising=False)
@@ -626,7 +650,8 @@ class TestKernelBookkeepingAtomicity:
 
         path = de421_kernel_file()
         abspath = os.path.abspath(path)
-        monkeypatch.setattr(SPICEManager, "_leapseconds_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_python_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_native_loaded", True)
         monkeypatch.setattr(SPICEManager, "_bodies_registered", True)
         monkeypatch.setattr(SPICEManager, "_loaded_ephemeris", [(abspath, "DE421")])
         stub = _RecordingSpicePy()
@@ -642,6 +667,258 @@ class TestKernelBookkeepingAtomicity:
 
         assert stub.calls == [("furnsh", abspath, True), ("unload", abspath, True)]
         assert SPICEManager._loaded_ephemeris == [(abspath, "DE421")]
+
+
+class TestLeapsecondPoolBookkeeping:
+    """闰秒加载簿记按 Python 池与 Rust 时间池分别维护（#965）。"""
+
+    def test_python_only_load_backfills_native_pool(self, monkeypatch, tmp_path):
+        """首次加载时 Rust 桥不可用，恢复后只补 Rust 池，不重复加载 Python 池。"""
+        import e2m2e.data.kernels.manager as manager_module
+        import e2m2e.spice_ext as spice_ext
+
+        tls = tmp_path / "naif0012.tls"
+        tls.write_text("fake tls")
+        stub = _RecordingSpicePy()
+        native_calls: list[str] = []
+
+        def _native_furnsh(path: str) -> None:
+            native_calls.append(path)
+
+        monkeypatch.setattr(manager_module, "get_spiceypy", lambda: stub)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_python_loaded", False)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_native_loaded", False)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_native_instances", 0)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_path", None)
+        monkeypatch.setattr(spice_ext, "spice_furnsh", None, raising=False)
+
+        mgr = SPICEManager()
+        mgr._ensure_leapseconds(search_dir=str(tmp_path))
+
+        assert [call[0] for call in stub.calls] == ["furnsh"]
+        assert SPICEManager._leapseconds_python_loaded is True
+        assert SPICEManager._leapseconds_native_loaded is False
+        assert SPICEManager._leapseconds_native_instances == 0
+
+        monkeypatch.setattr(spice_ext, "spice_furnsh", _native_furnsh, raising=False)
+        mgr._ensure_leapseconds(search_dir=str(tmp_path))
+
+        assert native_calls == [str(tls)]
+        assert len(stub.calls) == 1
+        assert SPICEManager._leapseconds_native_loaded is True
+        assert SPICEManager._leapseconds_native_instances == 1
+
+        # 两侧都就绪后再调用不产生新的加载。
+        mgr._ensure_leapseconds(search_dir=str(tmp_path))
+        assert native_calls == [str(tls)]
+        assert len(stub.calls) == 1
+        assert SPICEManager._leapseconds_native_instances == 1
+
+    def test_unload_leapseconds_resets_bookkeeping(self, monkeypatch, tmp_path):
+        """卸载闰秒内核复位两侧簿记，下一次调用重新补齐两个池。"""
+        import e2m2e.data.kernels.manager as manager_module
+        import e2m2e.spice_ext as spice_ext
+
+        tls = tmp_path / "naif0012.tls"
+        tls.write_text("fake tls")
+        stub = _RecordingSpicePy()
+        native_calls: list[str] = []
+
+        def _native_furnsh(path: str) -> None:
+            native_calls.append(path)
+
+        def _native_unload(path: str) -> None:
+            native_calls.append("unload:" + path)
+
+        monkeypatch.setattr(manager_module, "get_spiceypy", lambda: stub)
+        monkeypatch.setattr(spice_ext, "spice_furnsh", _native_furnsh, raising=False)
+        monkeypatch.setattr(spice_ext, "spice_unload", _native_unload, raising=False)
+        monkeypatch.setattr(SPICEManager, "_loaded_ephemeris", [])
+        monkeypatch.setattr(SPICEManager, "_leapseconds_python_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_native_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_native_instances", 1)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_path", str(tls))
+
+        SPICEManager().unload_kernel(str(tls))
+
+        assert stub.calls == [("unload", os.path.abspath(str(tls)), True)]
+        assert native_calls == ["unload:" + str(tls)]
+        assert SPICEManager._leapseconds_python_loaded is False
+        assert SPICEManager._leapseconds_native_loaded is False
+        assert SPICEManager._leapseconds_native_instances == 0
+        assert SPICEManager._leapseconds_path is None
+
+        SPICEManager()._ensure_leapseconds(search_dir=str(tmp_path))
+
+        assert stub.calls[-1] == ("furnsh", os.path.abspath(str(tls)), False)
+        assert native_calls[-1] == str(tls)
+        assert SPICEManager._leapseconds_python_loaded is True
+        assert SPICEManager._leapseconds_native_loaded is True
+        assert SPICEManager._leapseconds_native_instances == 1
+
+    def test_unload_keeps_bookkeeping_while_instances_remain(self, monkeypatch, tmp_path):
+        """池里仍有同表实例时卸载一次不复位，避免每轮装卸净增一条。"""
+        import e2m2e.data.kernels.manager as manager_module
+        import e2m2e.spice_ext as spice_ext
+
+        tls = tmp_path / "naif0012.tls"
+        tls.write_text("fake tls")
+        stub = _PoolWithLeapseconds(str(tls))
+
+        def _native_unload(path: str) -> None:
+            pass
+
+        monkeypatch.setattr(manager_module, "get_spiceypy", lambda: stub)
+        monkeypatch.setattr(spice_ext, "spice_unload", _native_unload, raising=False)
+        monkeypatch.setattr(SPICEManager, "_loaded_ephemeris", [])
+        monkeypatch.setattr(SPICEManager, "_leapseconds_python_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_native_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_native_instances", 2)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_path", str(tls))
+
+        SPICEManager().unload_kernel(str(tls))
+
+        assert SPICEManager._leapseconds_python_loaded is True
+        assert SPICEManager._leapseconds_native_loaded is True
+        assert SPICEManager._leapseconds_native_instances == 1
+        assert SPICEManager._leapseconds_path == str(tls)
+
+        # 最后一条实例也卸掉后才复位两侧。
+        stub.remaining = False
+        SPICEManager().unload_kernel(str(tls))
+
+        assert SPICEManager._leapseconds_python_loaded is False
+        assert SPICEManager._leapseconds_native_loaded is False
+        assert SPICEManager._leapseconds_native_instances == 0
+        assert SPICEManager._leapseconds_path is None
+
+    def test_missing_recorded_table_switches_to_another(self, monkeypatch, tmp_path):
+        """记录的表文件消失后重新搜索，新表补进两池并接管簿记。"""
+        import e2m2e.data.kernels.manager as manager_module
+        import e2m2e.spice_ext as spice_ext
+
+        old = tmp_path / "old.tls"
+        old.write_text("old tls")
+        new = tmp_path / "naif0012.tls"
+        new.write_text("new tls")
+        stub = _RecordingSpicePy()
+        native_calls: list[str] = []
+
+        def _native_furnsh(path: str) -> None:
+            native_calls.append(path)
+
+        monkeypatch.setattr(manager_module, "get_spiceypy", lambda: stub)
+        monkeypatch.setattr(spice_ext, "spice_furnsh", _native_furnsh, raising=False)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_python_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_native_loaded", False)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_native_instances", 0)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_path", str(old))
+        old.unlink()
+
+        SPICEManager()._ensure_leapseconds(search_dir=str(tmp_path))
+
+        assert stub.calls == [("furnsh", os.path.abspath(str(new)), False)]
+        assert native_calls == [str(new)]
+        assert SPICEManager._leapseconds_python_loaded is True
+        assert SPICEManager._leapseconds_native_loaded is True
+        assert SPICEManager._leapseconds_native_instances == 1
+        assert SPICEManager._leapseconds_path == str(new)
+
+    def test_pool_query_failure_keeps_leapsecond_bookkeeping(self, monkeypatch, tmp_path, caplog):
+        """卸载时池查询失败：保留 Python 侧簿记，不因诊断失败误判表已卸掉。"""
+        import e2m2e.data.kernels.manager as manager_module
+        import e2m2e.spice_ext as spice_ext
+
+        tls = tmp_path / "naif0012.tls"
+        tls.write_text("fake tls")
+        stub = _UnqueryablePoolSpice()
+
+        def _native_unload(path: str) -> None:
+            pass
+
+        monkeypatch.setattr(manager_module, "get_spiceypy", lambda: stub)
+        monkeypatch.setattr(spice_ext, "spice_unload", _native_unload, raising=False)
+        monkeypatch.setattr(SPICEManager, "_loaded_ephemeris", [])
+        monkeypatch.setattr(SPICEManager, "_leapseconds_python_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_native_loaded", True)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_native_instances", 1)
+        monkeypatch.setattr(SPICEManager, "_leapseconds_path", str(tls))
+
+        with caplog.at_level(logging.WARNING, logger="e2m2e.data.kernels.manager"):
+            SPICEManager().unload_kernel(str(tls))
+
+        assert SPICEManager._leapseconds_python_loaded is True
+        assert SPICEManager._leapseconds_native_loaded is False
+        assert SPICEManager._leapseconds_native_instances == 0
+        assert SPICEManager._leapseconds_path == str(tls)
+        assert any("查询 Python 内核池失败" in record.getMessage() for record in caplog.records)
+
+
+class TestLeapsecondPoolRecovery:
+    """闰秒簿记与两侧池分叉后的恢复（#965），在独立进程中验证。"""
+
+    def test_split_pools_recover_within_process(self, spice_kernel_path):
+        """首次加载只进 Python 池、以及卸载闰秒内核后，同进程都能恢复。
+
+        两套内核池是进程级全局状态，共享 worker 里前序用例可能已经加载过
+        闰秒表，进程内构造不出“Rust 时间池为空”的起点。子进程给出干净的
+        初态，脚本按 issue 的两条复现路径各验证一次。
+        """
+        import subprocess
+        import sys
+        from pathlib import Path
+
+        import e2m2e.spice_ext as spice_ext
+
+        if spice_ext.spice_furnsh is None or spice_ext.spice_unload is None:
+            pytest.skip("Rust spice_ext extension not available")
+        repo_root = Path(__file__).resolve().parents[3]
+        script = """
+import os
+
+import e2m2e.spice_ext as spice_ext
+from e2m2e.data.kernels.manager import SPICEManager
+from e2m2e.integrators import batch_et_to_utc_py
+
+kernel = os.environ["E2M2E_TEST_EPHEMERIS_KERNEL"]
+mgr = SPICEManager()
+real_furnsh = spice_ext.spice_furnsh
+assert real_furnsh is not None
+
+# 路径一：进程内首次加载时 Rust 桥不可用，恢复后补齐 Rust 时间池。
+spice_ext.spice_furnsh = None
+mgr.load_kernel(kernel)
+assert SPICEManager._leapseconds_python_loaded
+assert not SPICEManager._leapseconds_native_loaded
+spice_ext.spice_furnsh = real_furnsh
+mgr.load_kernel(kernel)
+assert SPICEManager._leapseconds_native_loaded
+year = batch_et_to_utc_py([0.0])[0][0]
+assert year == 2000, year
+
+# 路径二：卸载闰秒内核后再次加载星历内核，两侧重新补齐。
+tracked = SPICEManager._leapseconds_path
+assert tracked is not None
+mgr.unload_kernel(tracked)
+assert not SPICEManager._leapseconds_python_loaded
+assert not SPICEManager._leapseconds_native_loaded
+mgr.load_kernel(kernel)
+assert SPICEManager._leapseconds_python_loaded
+assert SPICEManager._leapseconds_native_loaded
+year = batch_et_to_utc_py([0.0])[0][0]
+assert year == 2000, year
+"""
+        env = os.environ.copy()
+        env["E2M2E_TEST_EPHEMERIS_KERNEL"] = spice_kernel_path
+        result = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=repo_root,
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=180,
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
 
 
 class TestKernelDatumWarnings:
