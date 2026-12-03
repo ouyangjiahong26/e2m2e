@@ -335,9 +335,11 @@ impl CompiledForce {
                 reference_irradiance_w_m2,
             } => {
                 let sc_pos = [state[0], state[1], state[2]];
+                let sc_vel = [state[3], state[4], state[5]];
                 ecom::ecom_acceleration_with_params(
                     et,
                     &sc_pos,
+                    &sc_vel,
                     dyb,
                     shadow_bodies,
                     shadow_radii,
@@ -771,23 +773,35 @@ fn acceleration_and_jacobian_with_optional_mass(
             Ok((acc0, jac, dadv))
         }
         CompiledForce::EcomSrp { .. } => {
-            // 数值差分（与 SRP 同模式）。
+            // 数值差分。位置三列固定速度，速度三列固定位置。Y 取轨道法向
+            // normalize(r×v)，ECOM 加速度随速度变化，dadv 不能置零。
             let r_norm = (state[0] * state[0] + state[1] * state[1] + state[2] * state[2]).sqrt();
-            let h = (f64::EPSILON.sqrt() * r_norm).max(1e-6);
+            let v_norm = (state[3] * state[3] + state[4] * state[4] + state[5] * state[5]).sqrt();
+            let h_r = (f64::EPSILON.sqrt() * r_norm).max(1e-6);
+            let h_v = (f64::EPSILON.sqrt() * v_norm).max(1e-9);
             let acc0 = force.acceleration(et, state, observer)?;
             let mut jac = [[0.0_f64; 3]; 3];
+            let mut dadv = [[0.0_f64; 3]; 3];
             for dim in 0..3 {
-                let mut state_plus = *state;
-                let mut state_minus = *state;
-                state_plus[dim] += h;
-                state_minus[dim] -= h;
-                let a_plus = force.acceleration(et, &state_plus, observer)?;
-                let a_minus = force.acceleration(et, &state_minus, observer)?;
-                for i in 0..3 {
-                    jac[i][dim] = (a_plus[i] - a_minus[i]) / (2.0 * h);
+                let mut plus = *state;
+                let mut minus = *state;
+                plus[dim] += h_r;
+                minus[dim] -= h_r;
+                let a_plus = force.acceleration(et, &plus, observer)?;
+                let a_minus = force.acceleration(et, &minus, observer)?;
+                for row in 0..3 {
+                    jac[row][dim] = (a_plus[row] - a_minus[row]) / (2.0 * h_r);
+                }
+                let mut plus_v = *state;
+                let mut minus_v = *state;
+                plus_v[dim + 3] += h_v;
+                minus_v[dim + 3] -= h_v;
+                let a_plus_v = force.acceleration(et, &plus_v, observer)?;
+                let a_minus_v = force.acceleration(et, &minus_v, observer)?;
+                for row in 0..3 {
+                    dadv[row][dim] = (a_plus_v[row] - a_minus_v[row]) / (2.0 * h_v);
                 }
             }
-            let dadv = [[0.0_f64; 3]; 3];
             Ok((acc0, jac, dadv))
         }
         CompiledForce::LowThrust { .. } | CompiledForce::UniformAcceleration { .. } => {
