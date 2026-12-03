@@ -154,10 +154,8 @@ def _propagate_e2m2e_backward(output_dir: Path) -> dict[str, Any]:
     kernel_dir = _find_kernel_dir(output_dir)
     spice = SPICEManager()
     ephem_kernel = spice.find_ephemeris_kernel(str(kernel_dir))
-    # load_kernel 内部 _ensure_leapseconds 会把闰秒内核 furnsh 进进程级内核池
-    # （类级 _leapseconds_loaded 标志守门，此后再不会重新 furnsh）。utc_to_et 依赖
-    # 该池，故不显式 load/unload .tls——卸载后池与标志不一致，本函数返回的
-    # manager 再做 UTC→ET 会失败。
+    # load_kernel 内部 _ensure_leapseconds 会把闰秒内核 furnsh 进 Python 与 Rust
+    # 两套池并分别簿记。utc_to_et 依赖 Python 池，这里不额外装卸 .tls。
     spice.load_kernel(ephem_kernel)
 
     try:

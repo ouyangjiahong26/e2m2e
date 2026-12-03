@@ -194,6 +194,32 @@ def _select_latest_leapseconds(candidates: list[str]) -> str:
     return max(candidates, key=rank)
 
 
+def _same_kernel_path(left: str, right: str) -> bool:
+    """两个内核路径字符串是否指向同一文件（按规范化的绝对路径比较）。"""
+    return os.path.normcase(os.path.abspath(left)) == os.path.normcase(os.path.abspath(right))
+
+
+def _leapseconds_in_python_pool(spice, path: str) -> bool | None:
+    """Python 池里是否仍有指向 ``path`` 的闰秒内核实例。
+
+    与 :func:`_ephemeris_entries_in_pool` 同款扫描，按实例计数语义判断：同一
+    文件加载多次时卸载一次只抹掉一条，池里可能仍有该表。查询失败返回 None，
+    调用方保持既有簿记并告警。
+    """
+    from spiceypy.utils.exceptions import SpiceyError
+
+    try:
+        total = spice.ktotal("ALL")
+        for index in range(total):
+            loaded = spice.kdata(index, "ALL", _KDATA_NAME_LEN, 16)[0]
+            if _same_kernel_path(loaded, path):
+                return True
+    except SpiceyError:
+        _logger.warning("查询 Python 内核池失败，保留闰秒加载簿记", exc_info=True)
+        return None
+    return False
+
+
 _STALE_BINARY_HINT = (
     "e2m2e._integrators 编译产物（.pyd/.so）落后于源码："
     "Rust 函数 {fn_name!r} 缺少关键字参数 {missing}。"
@@ -268,10 +294,19 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
         mgr.unload_kernel(kernel)
 
     Attributes:
-        _leapseconds_loaded: 标记闰秒内核是否已加载，避免重复加载。
+        _leapseconds_python_loaded: Python spiceypy 池是否已加载闰秒内核。
+        _leapseconds_native_loaded: Rust 时间池是否已加载闰秒内核。两池分别
+            簿记，一侧成功、另一侧为空时不会被误判为已整体就绪。
+        _leapseconds_native_instances: Rust 侧当前闰秒内核的实例数。Rust 池
+            在尚有实例时保留该表，只在计数归零时复位 ``_leapseconds_native_loaded``。
+        _leapseconds_path: 已加载闰秒内核的路径，只缺一侧时复用同一份表，
+            保证两池口径一致。
     """
 
-    _leapseconds_loaded: bool = False
+    _leapseconds_python_loaded: bool = False
+    _leapseconds_native_loaded: bool = False
+    _leapseconds_native_instances: int = 0
+    _leapseconds_path: str | None = None
     _leapseconds_lock = threading.Lock()
     _bodies_registered: bool = False
 
@@ -295,35 +330,59 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
         self._kernel_datum_warned: set[str] = set()
 
     def _ensure_leapseconds(self, search_dir: str | None = None):
-        """确保闰秒内核已加载（线程安全）。
+        """确保闰秒内核已加载到实际启用的内核池（线程安全）。
+
+        Python spiceypy 池与 Rust 时间池分别簿记：Rust 桥不可用时只加载
+        Python 池，之后桥恢复可用，或调用方卸载了闰秒内核，下一次调用都会
+        把缺的一侧补齐，而不是被进程级一次标志短路。
 
         Args:
             search_dir: 额外的搜索目录（如被加载内核的同级目录），优先级
                 高于 ``_LEAPSECOND_SEARCH_PATHS``。传 None 或空串时仅搜索
                 默认路径。找不到时发告警但不 raise（保留用户自行 furnsh 的
-                可能），``_leapseconds_loaded`` 保持 False 以便后续重试。
+                可能），两个标志保持原值以便后续重试。
         """
-        if SPICEManager._leapseconds_loaded:
+        # 下沉到 Rust 的批量 ET→UTC（frame_convert.batch_et_to_utc_py）在
+        # Rust 侧的时间池查闰秒表（ADR 0056，不跨 cspice FFI），与 Python 池
+        # 不共享（见 load_kernel 注释）。缺 LSK 报 MISSINGTIMEINFO，两侧都要补。
+        from e2m2e.spice_ext import spice_furnsh
+
+        native_ready = spice_furnsh is None or SPICEManager._leapseconds_native_loaded
+        if SPICEManager._leapseconds_python_loaded and native_ready:
             return
         with SPICEManager._leapseconds_lock:
-            if SPICEManager._leapseconds_loaded:
+            native_ready = spice_furnsh is None or SPICEManager._leapseconds_native_loaded
+            if SPICEManager._leapseconds_python_loaded and native_ready:
                 return
-            # search_dir 优先级最高，置列表首位；空串回退默认搜索路径。
-            search_paths = (
-                [search_dir, *_LEAPSECOND_SEARCH_PATHS] if search_dir else _LEAPSECOND_SEARCH_PATHS
-            )
-            path = _find_leapseconds_kernel(search_paths)
+            need_python = not SPICEManager._leapseconds_python_loaded
+            need_native = spice_furnsh is not None and not SPICEManager._leapseconds_native_loaded
+            # 已有池加载过的表优先复用，避免只缺一侧时换用另一份 LSK 造成
+            # 两池口径分叉。记录的文件已不可用时重新搜索，并把新表补进两池。
+            tracked = SPICEManager._leapseconds_path
+            path = tracked if tracked is not None and os.path.isfile(tracked) else None
+            if path is None:
+                # search_dir 优先级最高，置列表首位；空串回退默认搜索路径。
+                search_paths = (
+                    [search_dir, *_LEAPSECOND_SEARCH_PATHS]
+                    if search_dir
+                    else _LEAPSECOND_SEARCH_PATHS
+                )
+                path = _find_leapseconds_kernel(search_paths)
+                if path is not None and tracked is not None:
+                    # 旧表文件已不可用：新表同时补进两池，旧实例因表不同不再计入。
+                    need_python = True
+                    need_native = spice_furnsh is not None
+                    SPICEManager._leapseconds_native_instances = 0
             if path:
-                get_spiceypy().furnsh(path)
-                # 下沉到 Rust 的批量 ET→UTC（frame_convert.batch_et_to_utc_py）
-                # 在 Rust 侧的时间池查闰秒表（ADR 0056，不跨 cspice FFI），与
-                # Python 池不共享（见 load_kernel 注释）。缺 LSK 报
-                # MISSINGTIMEINFO；此处双 furnsh 补齐。
-                from e2m2e.spice_ext import spice_furnsh
-
-                if spice_furnsh is not None:
+                if need_python:
+                    get_spiceypy().furnsh(path)
+                    SPICEManager._leapseconds_python_loaded = True
+                    SPICEManager._leapseconds_path = path
+                if need_native:
                     spice_furnsh(path)
-                SPICEManager._leapseconds_loaded = True
+                    SPICEManager._leapseconds_native_loaded = True
+                    SPICEManager._leapseconds_native_instances += 1
+                    SPICEManager._leapseconds_path = path
             else:
                 _logger.warning(
                     "未找到闰秒内核（.tls）：UTC↔ET 时间转换将失败"
@@ -436,6 +495,12 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
                             exc_info=True,
                         )
                     raise
+                # 显式加载的若是当前闰秒内核，Rust 池多一条实例，簿记供
+                # unload_kernel 判断“池内是否仍有该表”时使用。
+                tracked = SPICEManager._leapseconds_path
+                if tracked is not None and _same_kernel_path(tracked, path):
+                    with SPICEManager._leapseconds_lock:
+                        SPICEManager._leapseconds_native_instances += 1
             if datum is not None:
                 loaded = SPICEManager._loaded_ephemeris
                 loaded[:] = [entry for entry in loaded if entry[0] != abspath]
@@ -461,6 +526,11 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
         Rust ``unload`` 与簿记条目移除在**同一个** ``_bookkeeping_lock``
         临界区内，故簿记顺序与池的生效顺序一致；本锁不串行化也不承担 CSPICE
         池内部状态的线程安全（ADR 0048）。
+
+        闰秒内核：卸载的若是当前簿记的闰秒内核，按两池实际状态更新簿记，
+        池内已无该表时复位标志，下一次 :meth:`load_kernel` 会重新补上，不让
+        进程停留在只有 Python 池有表、Rust 时间池为空的状态。同表仍有其它
+        实例时保持标志，避免每轮装卸净增一条永不释放的实例。
 
         失败回滚：Python ``unload`` 成功后若 Rust ``unload`` 抛错，则用
         Python ``furnsh`` 把 Python 侧恢复（成员回到两池）、把该内核的簿记条目
@@ -514,6 +584,26 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
             entries = _ephemeris_entries_in_pool(get_spiceypy())
             if entries is not None:
                 SPICEManager._loaded_ephemeris[:] = entries
+            # 闰秒内核：装卸按实例计数，一次卸载可能只抹掉一条。Python 侧按
+            # 池内实际条目判断，Rust 侧按剩余实例数判断，只有该表确实不在池内
+            # 时才复位标志。下一次 load_kernel 会补齐缺的一侧。
+            tracked = SPICEManager._leapseconds_path
+            if tracked is not None and _same_kernel_path(tracked, path):
+                with SPICEManager._leapseconds_lock:
+                    python_left = _leapseconds_in_python_pool(get_spiceypy(), tracked)
+                    if python_left is not None:
+                        SPICEManager._leapseconds_python_loaded = python_left
+                    if spice_unload is not None:
+                        SPICEManager._leapseconds_native_instances = max(
+                            0, SPICEManager._leapseconds_native_instances - 1
+                        )
+                        if SPICEManager._leapseconds_native_instances == 0:
+                            SPICEManager._leapseconds_native_loaded = False
+                    if (
+                        not SPICEManager._leapseconds_python_loaded
+                        and not SPICEManager._leapseconds_native_loaded
+                    ):
+                        SPICEManager._leapseconds_path = None
 
     @property
     def ephemeris_datum(self) -> str:
