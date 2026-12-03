@@ -21,6 +21,16 @@ use e2m2e_propagation::rk_methods::RkMethod;
 /// 最小步长（秒），防止步长坍缩。
 const MIN_STEP: f64 = 1e-12;
 
+/// `t_eval` 首点与 `t0` 的同一时刻判定容差，单位 s。
+///
+/// SPICE et 约 1e9 s 时双精度 ulp 约 1.2e-7 s，阈值小于 ulp 会把同一历元
+/// 的不同浮点表示当成独立输出点，首步被裁到 ulp 量级后触发步长坍缩判定。
+/// 取 64 个 ulp，下限 1e-6 s，与编译型 6D 主循环的 `t_eval_tolerance`
+/// 同口径。
+fn t_eval_tolerance(t0: f64, t_final: f64) -> f64 {
+    (64.0 * f64::EPSILON * t0.abs().max(t_final.abs())).max(1e-6)
+}
+
 /// 传播结果：状态轨迹 + STM 序列 + 参数敏感列序列。
 pub struct CompiledStmResult {
     pub states: Vec<[f64; 6]>,
@@ -195,7 +205,8 @@ pub fn propagate_compiled_stm_sens(
     let mut states: Vec<[f64; 6]> = Vec::with_capacity(t_eval.len());
     let mut stms: Vec<[f64; 36]> = Vec::with_capacity(t_eval.len());
     let mut sensitivities: Vec<Vec<f64>> = Vec::with_capacity(t_eval.len());
-    if (t_span.0 - t_eval[0]).abs() <= 1e-9 {
+    let t_final = t_eval[t_eval.len() - 1];
+    if (t_span.0 - t_eval[0]).abs() <= t_eval_tolerance(t_span.0, t_final) {
         times.push(t_span.0);
         states.push([
             initial_state[0],
@@ -377,6 +388,43 @@ mod tests {
                     (acc - expect).abs() < 1e-6,
                     "stm_bwd*stm_fwd[{i}][{j}] = {acc} vs {expect}"
                 );
+            }
+        }
+    }
+
+    /// `t_eval` 首点比 `t0` 大一个 ulp 时按同一时刻处理（#988）。
+    ///
+    /// SPICE et 约 1e9 s 时 ulp 约 1.2e-7 s，首点只比 `t0` 大一个 ulp 时
+    /// 仍应视为同一时刻。弧长取两天，使首步裁到 ulp 量级后落入步长坍缩
+    /// 判定的阈值。
+    #[test]
+    fn first_t_eval_one_ulp_after_t0_is_treated_as_t0() {
+        let forces = vec![CompiledForce::PointMass { mu: 398600.4418 }];
+        let et0 = 836_136_069.184_122_9_f64;
+        let tf = et0 + 2.0 * 86_400.0;
+        let t_eval = [et0.next_up(), tf];
+        assert!(t_eval[0] > et0 + 1e-9, "构造的首点须超出旧容差");
+
+        let result = propagate_compiled_stm(
+            &forces,
+            "EARTH",
+            (et0, tf),
+            &t_eval,
+            &geo_y0(),
+            1e-12,
+            1e-12,
+            Some(1800.0),
+            None,
+            RkMethod::Pd45,
+        )
+        .expect("同历元首点不应触发步长坍缩");
+
+        assert_eq!(result.times.len(), t_eval.len());
+        assert!((result.times[0] - et0).abs() < 1e-9);
+        for i in 0..6 {
+            for j in 0..6 {
+                let expect = if i == j { 1.0 } else { 0.0 };
+                assert_eq!(result.stms[0][i * 6 + j], expect);
             }
         }
     }
