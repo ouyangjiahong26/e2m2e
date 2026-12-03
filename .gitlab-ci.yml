@@ -403,7 +403,7 @@ publish-internal:
   # 与测试无关，立即启动，不排在 test stage 之后。
   needs: []
   script:
-    - apt-get update -qq && apt-get install -y -qq python3 > /dev/null
+    - python3 --version
     - python3 scripts/gen_docs.py
     - cd docs && npm ci --no-audit --no-fund && npm run build
 
