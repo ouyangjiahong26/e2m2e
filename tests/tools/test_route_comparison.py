@@ -307,10 +307,10 @@ def test_default_cases_cover_three_routes_with_source_fields() -> None:
 
 
 def test_closed_loop_missing_metrics_have_explicit_semantics() -> None:
-    """闭环最好档未报告的指标以 None 表示，不按零处理。"""
+    """闭环最好档已报告的指标不为 None，未报告的分阶段口径保持 None。"""
     closed_loop = next(case for case in DEFAULT_CASES if case.key == "closed_loop_best")
-    assert closed_loop.keep_out_violation_fraction is None
-    assert closed_loop.corridor_visibility_60deg is None
+    assert closed_loop.keep_out_violation_fraction is not None
+    assert closed_loop.corridor_visibility_60deg is not None
     assert closed_loop.phase_dv_m_s is None
     assert closed_loop.pulse_protocol == PROTOCOL_FOUR_IMPULSE
     assert closed_loop.open_loop_dv_m_s == pytest.approx(FOUR_IMPULSE_OPEN_LOOP_DV_M_S)
