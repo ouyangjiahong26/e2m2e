@@ -234,16 +234,16 @@ REFERENCE_OBSERVATIONS: dict[str, tuple[Observation, ...]] = {
     ),
     "modal_coefficient_drift": (
         Observation(
-            0.3803,
-            "1 km 径向探针 k=1 幅值比向量漂移",
+            1.766381,
+            "1 km 径向探针 k=1 全体系数相对 CR3BP 漂移",
             SOURCE_955,
-            "相对 k=0 的幅值比向量漂移",
+            "系数向量相对 CR3BP 的范数漂移",
         ),
         Observation(
-            0.5965,
-            "1 km 径向探针 k=10 幅值比向量漂移",
+            35.957265,
+            "1 km 径向探针 k=10 全体系数相对 CR3BP 漂移",
             SOURCE_955,
-            "十周期幅值比向量漂移",
+            "十周期系数向量相对 CR3BP 的范数漂移",
         ),
     ),
 }
