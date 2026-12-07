@@ -1,0 +1,507 @@
+"""星历 DRO 短弧参考轨道与长窗口频谱的回归（#991）。
+
+参考轨道按 2 天节点网格上的锚定多点打靶构造，频谱在 0.5 天采样上做解调、低通、
+抽样与格点最小二乘。默认 pytest 只跑短弧与合成信号，不跑 ±20 年的长弧。
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+_ROOT = Path(__file__).resolve().parents[2]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
+
+from kernel_helpers import de430_kernel_file, requires_de430  # noqa: E402
+
+from scripts.research.ephem_dro_kernel import (  # noqa: E402
+    DAY_S,
+    EXTERNAL_MU,
+    LU,
+    MU_EARTH,
+    S46M_X0,
+    TU,
+    BatchIntegrator,
+    De430Ephemeris,
+    PointMassForceModel,
+)
+from scripts.research.ephem_dro_reference import (  # noqa: E402
+    S46M_PRESET,
+    SpectrumBand,
+    build_reference_orbit,
+    danger_indices,
+    fit_band_lines,
+    lattice_lines,
+    main,
+    measure_spectrum,
+    naff,
+    write_products,
+)
+
+_SYMPLECTIC_J = np.block([[np.zeros((3, 3)), np.eye(3)], [-np.eye(3), np.zeros((3, 3))]])
+
+
+def _axes(position: np.ndarray, velocity: np.ndarray) -> np.ndarray:
+    """月球地心状态给出的旋转系 C = [e_x e_y e_z]，e_x 沿地月连线，e_z 沿轨道面法向。"""
+    ex = position / np.linalg.norm(position)
+    normal = np.cross(position, velocity)
+    ez = normal / np.linalg.norm(normal)
+    return np.column_stack([ex, np.cross(ez, ex), ez])
+
+
+def _symplectic_defect(phi: np.ndarray) -> np.ndarray:
+    """辛缺陷 ``||Phi^T J Phi - J||_F``，按末两维逐个计算。"""
+    defect = np.einsum("...ji,jk,...kl->...il", phi, _SYMPLECTIC_J, phi) - _SYMPLECTIC_J
+    return np.linalg.norm(defect, axis=(-2, -1))
+
+
+@pytest.fixture(scope="module")
+def ephemeris() -> De430Ephemeris:
+    """DE430 记录，内核缺失时整模块跳过。"""
+    path = de430_kernel_file()
+    if path is None:
+        pytest.skip("DE430 kernel (de430.bsp) not available")
+    return De430Ephemeris.from_file(path)
+
+
+@pytest.fixture(scope="module")
+def short_orbit(ephemeris: De430Ephemeris):
+    """±0.1 年（约 36 天）的短弧参考轨道。"""
+    return build_reference_orbit(S46M_PRESET, ephemeris=ephemeris, years_back=0.1, years_fwd=0.1)
+
+
+# ---------------------------------------------------------------------------
+# 预设
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.data
+def test_preset_carries_research_inputs() -> None:
+    """S46m 预设的初值与频率猜测取自研究包 pipeline/dm_presets.m。"""
+    assert S46M_PRESET.name == "S46m"
+    assert np.array_equal(S46M_PRESET.x0, S46M_X0)
+    assert S46M_PRESET.nu_p == 0.9446989242308904
+    assert S46M_PRESET.nu_v == 0.7248694651392693
+    assert S46M_PRESET.mean_moon_distance_km == 46087.0
+
+
+# ---------------------------------------------------------------------------
+# 参考轨道：锚定多点打靶
+# ---------------------------------------------------------------------------
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_short_arc_converges_below_continuity_tolerance(short_orbit) -> None:
+    """短弧上锚定打靶收敛，节点连续性缺陷不超过 1e-14。"""
+    assert short_orbit.converged
+    assert [entry.iteration for entry in short_orbit.history] == list(
+        range(1, len(short_orbit.history) + 1)
+    )
+    assert short_orbit.history[-1].max_defect < 1e-14
+    assert np.max(np.linalg.norm(short_orbit.defects, axis=1)) <= 1e-14
+    assert all(entry.seconds >= 0.0 for entry in short_orbit.history)
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_anchor_node_is_the_initial_state_half_day_back(short_orbit, ephemeris) -> None:
+    """ET -0.5 天的锚定节点等于初值后退 0.5 天的状态。"""
+    integrator = BatchIntegrator(PointMassForceModel(MU_EARTH, EXTERNAL_MU), ephemeris)
+    xa, _phi = integrator.integrate(S46M_X0, 0.0, -0.5 * DAY_S / TU)
+
+    assert short_orbit.node_et[short_orbit.anchor_index] == -0.5 * DAY_S
+    assert np.array_equal(short_orbit.node_states[short_orbit.anchor_index], xa[0])
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_samples_join_nodes_every_half_day(short_orbit) -> None:
+    """0.5 天采样等间隔，各段末采样与下一节点相接。"""
+    orbit = short_orbit
+    segments = orbit.node_et.size - 1
+
+    assert orbit.sample_et.size == 4 * segments + 1
+    assert np.all(np.diff(orbit.sample_et) == 0.5 * DAY_S)
+    assert orbit.sample_et[0] == orbit.node_et[0]
+    assert np.array_equal(orbit.sample_states[0], orbit.node_states[0])
+    assert np.max(np.abs(orbit.sample_states[4::4] - orbit.node_states[1:])) <= 1e-14
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_rotating_stm_is_symplectic(short_orbit) -> None:
+    """旋转系 STM 保持辛结构，段辛缺陷中位数不超过 1e-14。"""
+    orbit = short_orbit
+
+    assert orbit.stm_rotating.shape == (orbit.node_et.size - 1, 4, 6, 6)
+    assert np.median(orbit.segment_symplectic_defect) <= 1e-14
+    rotating = _symplectic_defect(orbit.stm_rotating)
+    assert np.median(rotating) <= 1e-14
+    assert rotating.max() <= 1e-13
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_rotating_axes_follow_the_moon(short_orbit, ephemeris) -> None:
+    """旋转系第一轴沿地月连线，三轴正交归一，月心相对位置在该系下给出。"""
+    orbit = short_orbit
+    segments = orbit.node_et.size - 1
+    node = np.concatenate([[orbit.node_et[0]], np.repeat(orbit.node_et[:-1], 4)])
+    offset = np.concatenate([[0.0], np.tile([0.5, 1.0, 1.5, 2.0], segments)]) * DAY_S
+    moon = ephemeris.evaluate_split(node, offset).positions[:, 0]
+    axes = orbit.sample_axes
+
+    assert np.allclose(np.einsum("nij,nik->njk", axes, axes), np.eye(3), atol=1e-14)
+    unit = moon / np.linalg.norm(moon, axis=1, keepdims=True)
+    assert np.allclose(axes[:, :, 0], unit, atol=1e-14)
+    relative = np.einsum("nji,nj->ni", axes, orbit.sample_states[:, :3] - moon)
+    assert np.allclose(relative, orbit.moon_relative_position, atol=1e-14)
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_moon_distance_stays_in_the_dro_range(short_orbit) -> None:
+    """月心距落在 DRO 的 42,000 到 51,000 km 范围内。
+
+    上界取 51,000 km 的依据是研究包记录的同尺寸 S46 月心距 42,284 到 50,278 km，
+    以及 ±20 年窗口的实跑结果 42,294.7 到 50,268.9 km，两组都略高于 50,000 km。
+    """
+    distance = np.linalg.norm(short_orbit.moon_relative_position, axis=1) * LU
+
+    assert distance.min() >= 42000.0
+    assert distance.max() <= 51000.0
+
+
+# ---------------------------------------------------------------------------
+# 频率分析：NAFF 与频带拟合
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.theory
+def test_naff_recovers_lines_of_a_synthetic_signal() -> None:
+    """NAFF 恢复合成信号各谱线的频率、幅度与常数项，按幅度降序给出。"""
+    t = np.arange(-200, 201) * 0.25
+    y = 0.3 + 1.5 * np.exp(2j * t) + 0.4 * np.exp(-0.7j * t) + 0.05 * np.exp(5j * t)
+
+    result = naff(t, y, 3)
+
+    assert np.allclose(result.omega, [2.0, -0.7, 5.0], atol=1e-7)
+    assert np.allclose(result.amplitude, [1.5, 0.4, 0.05], rtol=1e-7)
+    assert result.constant == pytest.approx(0.3, abs=1e-9)
+    assert result.rayleigh == pytest.approx(2.0 * np.pi / 100.0)
+    assert result.residual_rms < 1e-6
+
+
+@pytest.mark.theory
+def test_naff_stops_at_the_noise_floor_and_validates_input() -> None:
+    """残差低于阈值时提前停止，常数信号没有谱线，时间网格不合法时报错。"""
+    t = np.arange(-50, 51) * 0.5
+    result = naff(t, 0.2 + 1.0 * np.exp(1j * t), 5, tolerance=1e-8)
+
+    assert result.omega.size == 1
+    assert result.omega[0] == pytest.approx(1.0, abs=1e-7)
+    assert naff(t, np.full(t.size, 2.0 + 1.0j), 3).omega.size == 0
+
+    with pytest.raises(ValueError, match="等间距"):
+        naff(np.array([0.0, 1.0, 3.0]), np.ones(3), 1)
+    with pytest.raises(ValueError, match="不少于"):
+        naff(np.array([0.0]), np.ones(1), 1)
+
+
+@pytest.mark.theory
+def test_band_fit_recovers_free_line_and_line_amplitudes() -> None:
+    """解调、低通、抽样后的最小二乘恢复载频处的自由线与各偏移线的幅度。"""
+    day = DAY_S / TU
+    t = np.arange(-150, 151) * day
+    carrier = -0.9447
+    offsets = np.array([0.4, -1.3, 4.5])
+    lines = np.array([1.0, 0.25, 2.0]) * (1.0 + 0.3j)
+    free = 0.7 * np.exp(-0.2j)
+    signal = free * np.exp(1j * carrier * t) + sum(
+        a * np.exp(1j * (carrier + f) * t) for f, a in zip(offsets, lines, strict=True)
+    )
+
+    fit = fit_band_lines(t, signal, carrier, offsets, lowpass_years=0.02, decimation_days=2.0)
+
+    assert abs(fit.free_line) == pytest.approx(abs(free), rel=1e-6)
+    assert np.allclose(fit.amplitude, np.abs(lines), rtol=1e-6)
+    assert fit.attenuation[2] < 0.5
+    assert fit.condition < 100.0
+    assert fit.sample_count == 144
+
+
+@pytest.mark.theory
+def test_band_fit_rejects_unusable_windows() -> None:
+    """窗口容不下低通核、时间网格不等间距或参数不为正时报错。"""
+    day = DAY_S / TU
+    t = np.arange(-5, 5) * day
+
+    with pytest.raises(ValueError, match="低通"):
+        fit_band_lines(t, np.ones(t.size, dtype=complex), 0.0, np.zeros(0), lowpass_years=0.02)
+    with pytest.raises(ValueError, match="等间距"):
+        fit_band_lines(np.array([0.0, 1.0, 3.0]), np.ones(3), 0.0, np.zeros(0))
+    with pytest.raises(ValueError, match="须为正"):
+        fit_band_lines(t, np.ones(t.size, dtype=complex), 0.0, np.zeros(0), lowpass_years=0.0)
+
+
+# ---------------------------------------------------------------------------
+# 长窗口频谱
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, eq=False)
+class _SyntheticOrbit:
+    """频谱测量所需的最小轨道接口：预设、采样历元与月心旋转系位置。"""
+
+    preset: object
+    sample_et: np.ndarray
+    moon_relative_position: np.ndarray
+
+
+@pytest.mark.theory
+def test_lattice_lines_follow_the_definition() -> None:
+    """格点线取 m*omega_D + k.omega_E，遵守宇称、阶数与半宽，偏移按升序给出。"""
+    omega_d = S46M_PRESET.expect["omega_d"]
+    carrier = -S46M_PRESET.nu_p
+
+    lines = lattice_lines(carrier, omega_d, 0, max_order=8)
+
+    # 两条线按定义手算：2l - 2l' - 3D 与 -omega_D - 2l + 5D，再减去载频。
+    assert lines.offsets == pytest.approx([-0.0004220376091096, 0.0025980241308904], abs=1e-15)
+    assert lines.m.tolist() == [-1, 0]
+    assert lines.k.tolist() == [[-2, 0, 5, 0], [2, -2, -3, 0]]
+    assert lines.order.tolist() == [8, 7]
+
+    # 面外频带只取 k_F 为奇数的线：omega_D + 2l' - 3F 与 omega_D + l - l' - 3D - F。
+    vertical = lattice_lines(S46M_PRESET.nu_v, omega_d, 1, max_order=7)
+    assert vertical.offsets == pytest.approx([0.0002781978707307, 0.0006844909507307], abs=1e-15)
+    assert vertical.m.tolist() == [1, 1]
+    assert vertical.k.tolist() == [[1, -1, -3, -1], [0, 2, 0, -3]]
+
+
+@pytest.mark.theory
+def test_spectrum_defines_six_bands_on_a_synthetic_orbit() -> None:
+    """频谱给出六个频带，载频、宇称与研究包一致，扭转频带的自由线按代码置零。"""
+    day = DAY_S / TU
+    t = np.arange(-300, 301) * 0.5 * day
+    omega_d = S46M_PRESET.expect["omega_d"]
+    rho = np.zeros((t.size, 3))
+    rho[:, 0] = 0.12 * np.cos(omega_d * t)
+    rho[:, 1] = -0.12 * np.sin(omega_d * t)
+    orbit = _SyntheticOrbit(S46M_PRESET, t * TU, rho)
+
+    spectrum = measure_spectrum(orbit, lowpass_years=0.02, decimation_days=2.0)
+
+    assert spectrum.omega_d == pytest.approx(omega_d, abs=1e-7)
+    assert spectrum.main_line_km == pytest.approx(0.12 * LU, rel=1e-6)
+    assert [band.name for band in spectrum.bands] == [
+        "in-plane -nuP",
+        "in-plane +nuP",
+        "vertical nuV",
+        "vertical wD-nuV",
+        "vertical wD+nuV",
+        "twist (main line)",
+    ]
+    assert [band.signal for band in spectrum.bands] == [
+        "in-plane",
+        "in-plane",
+        "vertical",
+        "vertical",
+        "vertical",
+        "in-plane",
+    ]
+    assert [band.parity for band in spectrum.bands] == [0, 0, 1, 1, 1, 0]
+    nu_p, nu_v = S46M_PRESET.nu_p, S46M_PRESET.nu_v
+    assert [band.carrier for band in spectrum.bands] == pytest.approx(
+        [-nu_p, nu_p, nu_v, omega_d - nu_v, omega_d + nu_v, -omega_d]
+    )
+    assert spectrum.bands[5].free_line_km == 0.0
+    assert spectrum.sample_count == 144
+    assert spectrum.span_tu == pytest.approx(286 * day)
+    assert spectrum.rayleigh == pytest.approx(2.0 * np.pi / (286 * day))
+    # 面外信号恒为零，面外指数为零。面内与扭转频带的格点线在短窗口上分不开，
+    # 最小二乘条件数很大，这里只要求指数有限。
+    assert spectrum.i_v == pytest.approx(0.0, abs=1e-9)
+    assert all(np.isfinite(value) and value >= 0.0 for value in (spectrum.i_p, spectrum.i_t))
+
+    # 带内格点线多于窗口能分辨的自由度，频带标记为未分辨。不带格点线时可分辨。
+    assert spectrum.bands[0].degrees_of_freedom == pytest.approx(
+        3e-3 * spectrum.span_tu / np.pi + 1.0
+    )
+    assert spectrum.bands[0].offsets.size > 1
+    assert not spectrum.bands[0].resolved
+    without_lines = measure_spectrum(orbit, lowpass_years=0.02, decimation_days=2.0, max_order=0)
+    assert all(band.offsets.size == 0 and band.resolved for band in without_lines.bands)
+
+
+@pytest.mark.theory
+def test_danger_indices_follow_band_definitions() -> None:
+    """I_P 只累加 -nu_p 频带，I_V 累加三个面外频带，I_T 忽略 |f| < 2e-5 的边带。"""
+
+    def band(name: str, offsets: list[float], m: list[int], amplitude_km: list[float]):
+        return SpectrumBand(
+            name=name,
+            signal="x",
+            carrier=0.0,
+            parity=0,
+            free_line_km=0.0,
+            condition=1.0,
+            degrees_of_freedom=10.0,
+            resolved=True,
+            sample_count=0,
+            offsets=np.array(offsets),
+            m=np.array(m),
+            order=np.abs(np.array(m)),
+            k=np.zeros((len(offsets), 4), dtype=int),
+            amplitude_km=np.array(amplitude_km),
+            coefficient=np.array(amplitude_km, dtype=complex),
+        )
+
+    bands = (
+        band("in-plane -nuP", [1e-3, 2e-3], [1, 0], [2.0, 4.0]),
+        band("in-plane +nuP", [1e-3], [1], [100.0]),
+        band("vertical nuV", [1e-3], [2], [1.0]),
+        band("vertical wD-nuV", [1e-3], [0], [3.0]),
+        band("vertical wD+nuV", [1e-3], [-1], [2.0]),
+        band("twist (main line)", [1e-5, 1e-4, 2e-3], [0, 1, 2], [1.0, 2.0, 3.0]),
+    )
+
+    i_p, i_v, i_t = danger_indices(bands, 10.0)
+
+    # sqrt((1.85*2)^2 + (0.10*4)^2)、sqrt(1.85^2 + 0.30^2 + 3.70^2)、sqrt(2000^2 + 150^2)
+    assert i_p == pytest.approx(3.721558813185679, rel=1e-12)
+    assert i_v == pytest.approx(4.147589661478098, rel=1e-12)
+    assert i_t == pytest.approx(2005.617112013158, rel=1e-12)
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_spectrum_runs_on_the_short_arc(short_orbit) -> None:
+    """短弧上频谱测量可运行，主线频率等于月心旋转系位置矢量的平均角速率。"""
+    spectrum = measure_spectrum(short_orbit, lowpass_years=0.02, decimation_days=2.0)
+
+    # 位置矢量 z = rho_x + i rho_y 每个周期绕月球一周，主线频率是它的平均角速率。
+    t = short_orbit.sample_et / TU
+    rho = short_orbit.moon_relative_position
+    rate = -np.polyfit(t, np.unwrap(np.angle(rho[:, 0] + 1j * rho[:, 1])), 1)[0]
+
+    assert spectrum.omega_d == pytest.approx(rate, abs=5e-3)
+    assert spectrum.main_line_km > 0.0
+    assert all(np.isfinite(band.free_line_km) for band in spectrum.bands)
+    assert all(np.all(np.isfinite(band.amplitude_km)) for band in spectrum.bands)
+    assert all(band.sample_count == spectrum.sample_count for band in spectrum.bands)
+
+
+# ---------------------------------------------------------------------------
+# 数据产物与命令行
+# ---------------------------------------------------------------------------
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_products_carry_a_manifest_with_checksums(short_orbit, tmp_path) -> None:
+    """产物目录含参考轨道、频谱与 manifest，manifest 记录输入、诊断与文件校验和。"""
+    spectrum = measure_spectrum(short_orbit, lowpass_years=0.02, decimation_days=2.0)
+
+    manifest_path = write_products(tmp_path, short_orbit, spectrum)
+
+    assert manifest_path == tmp_path / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["reference_orbit"] == "S46m"
+    assert manifest["window"]["node_count"] == short_orbit.node_count
+    assert manifest["window"]["sample_count"] == short_orbit.sample_et.size
+    assert manifest["window"]["sample_interval_s"] == 0.5 * DAY_S
+    assert manifest["constants"]["LU_km"] == LU
+    assert manifest["constants"]["TU_s"] == TU
+    assert manifest["constants"]["external_bodies"][0]["name"] == "Moon"
+    assert manifest["input"]["x0"] == S46M_X0.tolist()
+    assert manifest["input"]["nu_p"] == S46M_PRESET.nu_p
+    assert manifest["convergence"]["converged"] is True
+    assert manifest["convergence"]["max_defect"] <= 1e-14
+    assert manifest["convergence"]["iterations"][-1]["max_defect"] < 1e-14
+    assert manifest["spectrum"]["omega_d"] == pytest.approx(spectrum.omega_d)
+    assert manifest["spectrum"]["free_lines_km"].keys() == {band.name for band in spectrum.bands}
+    assert len(manifest["spectrum"]["band_notes"]) == 7
+    assert {entry["name"] for entry in manifest["files"]} == {
+        "reference_orbit.npz",
+        "spectrum.json",
+    }
+    for entry in manifest["files"]:
+        data = (tmp_path / entry["name"]).read_bytes()
+        assert entry["bytes"] == len(data)
+        assert entry["sha256"] == hashlib.sha256(data).hexdigest()
+    with np.load(tmp_path / "reference_orbit.npz") as stored:
+        assert np.array_equal(stored["node_states"], short_orbit.node_states)
+        assert np.array_equal(stored["stm_rotating"], short_orbit.stm_rotating)
+        assert np.array_equal(stored["moon_relative_position"], short_orbit.moon_relative_position)
+    stored_spectrum = json.loads((tmp_path / "spectrum.json").read_text(encoding="utf-8"))
+    assert stored_spectrum["bands"][5]["free_line_km"] == 0.0
+    assert len(stored_spectrum["bands"][0]["lines"]) == spectrum.bands[0].offsets.size
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_cli_writes_products_for_a_short_window(tmp_path, capsys) -> None:
+    """命令行在短窗口上跑通，写出 manifest 并打印六个频带。"""
+    code = main(
+        [
+            "--years-back",
+            "0.1",
+            "--years-fwd",
+            "0.1",
+            "--lowpass-years",
+            "0.02",
+            "--decimation-days",
+            "2",
+            "--output",
+            str(tmp_path),
+        ]
+    )
+
+    assert code == 0
+    assert (tmp_path / "manifest.json").is_file()
+    out = capsys.readouterr().out
+    assert "S46m" in out
+    for name in (
+        "in-plane -nuP",
+        "in-plane +nuP",
+        "vertical nuV",
+        "vertical wD-nuV",
+        "vertical wD+nuV",
+        "twist (main line)",
+    ):
+        assert name in out
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_rotating_stm_maps_from_node_axes_to_sample_axes(short_orbit, ephemeris) -> None:
+    """旋转系 STM 的输入端是节点处的旋转系，输出端是各采样处的旋转系。"""
+    orbit = short_orbit
+    integrator = BatchIntegrator(PointMassForceModel(MU_EARTH, EXTERNAL_MU), ephemeris)
+    keep = (4, 8, 12, 16)
+    for j in (0, 5, orbit.node_et.size - 2):
+        node = orbit.node_et[j]
+        result = integrator.integrate_segments(node, orbit.node_states[j], with_stm=True, keep=keep)
+        assert result.sample_stm is not None
+        start = ephemeris.evaluate_split(node, 0.0)
+        c0 = _axes(start.positions[0, 0], start.velocities[0, 0])
+        for k in range(4):
+            end = ephemeris.evaluate_split(node, (k + 1) * 0.5 * DAY_S)
+            ck = _axes(end.positions[0, 0], end.velocities[0, 0])
+            phi = result.sample_stm[k, 0]
+            expected = np.block(
+                [
+                    [ck.T @ phi[:3, :3] @ c0, ck.T @ phi[:3, 3:] @ c0],
+                    [ck.T @ phi[3:, :3] @ c0, ck.T @ phi[3:, 3:] @ c0],
+                ]
+            )
+            assert np.allclose(orbit.stm_rotating[j, k], expected, atol=1e-12)

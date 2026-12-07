@@ -101,6 +101,8 @@ docs/autoapi/
 temp.py
 scripts/*.png
 examples/main_*.png
+# 研究脚本的数据产物（带 manifest 的 npz 与 json，由脚本重算生成）
+/scripts/research/output/
 
 # SPICE 运行期生成的注释内核（de421.cmt 等，非仓库资产）
 kernels/*.cmt
