@@ -150,6 +150,8 @@ __all__ = [
     "main",
     "measure_spectrum",
     "naff",
+    "rotating_axes",
+    "to_rotating",
     "write_products",
 ]
 
@@ -949,10 +951,10 @@ def _finalize(
     sample_et = sample_node + sample_offset
     sample_states = np.concatenate([[states[0]], samples.transpose(1, 0, 2).reshape(-1, 6)])
     moon = ephemeris.evaluate_split(sample_node, sample_offset)
-    axes = _rotating_axes(moon.positions[:, 0], moon.velocities[:, 0])
+    axes = rotating_axes(moon.positions[:, 0], moon.velocities[:, 0])
     segment_axes = axes[1:].reshape(segments, SAMPLES_PER_SEGMENT, 3, 3)
     node_axes = axes[::SAMPLES_PER_SEGMENT][:segments, None]
-    stm_rotating = _to_rotating(sample_stm.transpose(1, 0, 2, 3), segment_axes, node_axes)
+    stm_rotating = to_rotating(sample_stm.transpose(1, 0, 2, 3), segment_axes, node_axes)
     segment_defect = _symplectic_defect(end_stm)
     log(
         f"末一遍完成，{time.perf_counter() - started:.0f} s：最大缺陷 |d| {max_defect:.2e}，"
@@ -1158,7 +1160,7 @@ def _anchored_correction(stm: np.ndarray, defects: np.ndarray, anchor: int) -> n
     return delta
 
 
-def _rotating_axes(position: np.ndarray, velocity: np.ndarray) -> np.ndarray:
+def rotating_axes(position: np.ndarray, velocity: np.ndarray) -> np.ndarray:
     """月球地心状态给出的旋转系 ``C = [e_x e_y e_z]``，形状 ``(N, 3, 3)``。
 
     ``e_x`` 沿地月连线，``e_z`` 沿月球轨道面法向，``e_y`` 在轨道面内。
@@ -1170,7 +1172,7 @@ def _rotating_axes(position: np.ndarray, velocity: np.ndarray) -> np.ndarray:
     return np.stack([ex, ey, ez], axis=-1)
 
 
-def _to_rotating(phi: np.ndarray, axes_end: np.ndarray, axes_start: np.ndarray) -> np.ndarray:
+def to_rotating(phi: np.ndarray, axes_end: np.ndarray, axes_start: np.ndarray) -> np.ndarray:
     """把惯性系 STM 换到两端的旋转系：``blkdiag(A, A) Phi blkdiag(B, B)``。
 
     ``A`` 是段末旋转系的转置，``B`` 是段初旋转系。
