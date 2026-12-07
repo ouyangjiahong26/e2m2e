@@ -2,11 +2,11 @@
 
 本指南面向 AI 助手与贡献者，记录当前代码、构建和验证契约。先读本文件、`GLOSSARY.md` 与相关 ADR，再改动；以源码和配置为准，不以旧文档中的工具数量或版本示例为准。
 
-## Agent skills
+## Agent 协议
 
-工程技能在会话中读取 `docs/agents/` 下的仓库级配置；改动这些文件即改变技能行为，需同步本文件。配置本身用中文书写，与本文档语言一致。
+本仓库工程技能的配置入口。`triage`、`code-review`、`open-pr`、`merge-pr` 等技能运行时读取 `docs/agents/` 下的仓库级配置。改动这些文件即改变技能行为，需同步本文件。配置本身用中文书写，与本文档语言一致。
 
-- `docs/agents/issue-tracker.md`：issue 与任务要求的存放位置（自建 GitLab）、`glab` 操作约定、AI 贡献标记、MR 是否作为请求渠道、MR 评审 bot 的结论判定约定（bot 用户名、结论标题行、判定词与匹配口径）、合并约定（squash 与 squash 提交标题）、发布说明的起草要求（以调用方为受众，把 CHANGELOG 对应节提炼成稿，中英双语单正文，条目末尾附 issue 与 MR 编号，小标题取 `CONTRIBUTING.md` 的分类统一表，禁止自动生成 notes 直接交付），以及工作状态的 scoped labels 约定（`status::*` 与 `priority::*`）。由 `/code-review`、`/github-project`、`/merge-pr`、`/open-pr` 按路径读取，`/triage` 读取其中的渠道标记与标签约定。
+- `docs/agents/issue-tracker.md`：issue 与任务要求的存放位置（自建 GitLab）、`glab` 操作约定、AI 贡献标记、MR 是否作为请求渠道、MR 评审 bot 的结论判定约定（bot 用户名、结论标题行、判定词与匹配口径）、合并约定（squash 与 squash 提交标题）、预览环境约定、发布说明的起草要求（以调用方为受众，把 CHANGELOG 对应节提炼成稿，中英双语单正文，条目末尾附 issue 与 MR 编号，小标题取 `CONTRIBUTING.md` 的分类统一表，禁止自动生成 notes 直接交付），以及工作状态的 scoped labels 约定（`status::*` 与 `priority::*`）。由 `/code-review`、`/github-project`、`/merge-pr`、`/open-pr` 按路径读取，`/triage` 读取其中的渠道标记与标签约定。
 - `docs/agents/triage-labels.md`：分类角色（`type/*` 轴）与五个分诊角色到本仓库标签字符串的映射，供分诊流程按角色取用；映射缺失时 `/triage` 会要求运行 `/setup-ouyangjiahong-skills`。
 - `docs/agents/domain.md`：探索代码库时如何读 `GLOSSARY.md` 与 `docs/adr/`、如何按术语表用词、如何标注 ADR 冲突。供探索代码库的技能使用；术语与决策落定时由 `/domain-modeling` 更新 `GLOSSARY.md` 与 ADR。
 - `docs/agents/multi-session-concurrency.md`：多会话并发约定。
@@ -136,7 +136,7 @@ make clean-tests
 - 构建与版本：`pyproject.toml`、`Cargo.toml`、`Cargo.lock`、`Makefile`、`rust-toolchain.toml`、`.python-version`、`uv.lock`。
 - 发行与许可：`.gitlab-ci.yml`（tag 发版流水线）、`docs/release.rst`（发版流程与平台矩阵）、`LICENSE`（内部专有许可，ADR 0065）、`NOTICE`（第三方组件声明）。
 - 门禁与测试基础设施：`scripts/check_layer_imports.py`、`scripts/check_deleted_dir_refs.py`、`scripts/check_doc_quotes.py`、`scripts/check_doc_style.py`、`scripts/check_rust_abi_sync.py`、`scripts/check_release_version.py`、`tests/conftest.py`、`tests/marker_audit.py`、`tests/kernel_helpers.py`、`tests/_meta/`。
-- 维护规则：`README.md`、`CONTRIBUTING.md`、`GLOSSARY.md`、`CHANGELOG.md`、`docs/adr/README.md`；`docs/agents/` 下的配置见上文“Agent skills”节。
+- 维护规则：`README.md`、`CONTRIBUTING.md`、`GLOSSARY.md`、`CHANGELOG.md`、`docs/adr/README.md`。`docs/agents/` 下的配置见上文“Agent 协议”节。
 
 ## Runtime/Tooling Preferences
 
@@ -160,14 +160,13 @@ make clean-tests
 
 ## 写作要求
 
-所有供人阅读的文本（注释、GLOSSARY.md、ADR、issue 评论、MR 描述、agent brief、分诊记录、文档、Agent 回复）应当：
+所有供人阅读的文本（注释、GLOSSARY.md、ADR、issue 评论、PR 描述、agent brief、分诊记录、文档、Agent 回复）应当：
 
 - 准确、清楚、简洁。先理解材料，再提炼结论。
 - 按逻辑组织，区分相近概念。不用空泛、夸大的修饰语。
 - 面向实际读者，从已知事实推到陌生结论。用分析说服，不装腔作势，不堆砌辞藻。
-- 同一篇文档内语言一致，作者按篇自选。命令、代码、路径、专有名词保留原文。固定小标题名与发布说明的双语块不参与这一判断。
+- 语言统一中文，不中英混用。命令、代码、路径、专有名词保留原文。
 - 概念不直译。没有通行译名的概念用功能描述，不生造译名。同一概念全文只用一个词：用“标准”不用“规范”，用“任务要求”不用“规格”，测试结果用“通过、失败”不用“红、绿”。
-- 不用生活化比喻。技术关系直接写出来，概念按术语表用词，不用日常动作或物品作比喻，例如把“记账”写成“簿记”或“坐标变换”。机器门禁为 `scripts/check_doc_style.py`，只匹配词表里的词，词表与准入规则在 `scripts/doc_style_terms.json`，随 `make check` 运行。
 - 标点符号：中文语境用全角中文标点（句号“。”、逗号“，”、顿号“、”）。纯英文句子用英文标点。行内代码、文件名、命令后的标点根据所在句子语境选择。引号：中文用弯引号“”，英文用直引号""。列举用顿号（“、”）分隔，最后一项前不加“和”或“与”。
 - 不用破折号（“——”、“—”）、分号、箭头（“→”）、markdown 加粗和表情符号。补充说明用括号，并列与分支写成独立句子，顺序与对应关系用文字表达。
 - 单位用国标：带单位的数值用 GB 3100～3102 的法定计量单位。写单位符号时，数值与符号之间留一个空格（`200 ms`、`5 min`、`64 MB`），不写 `200MS`、`64MB` 这类变体。中文行文里用汉字单位名称（30 秒、5 分钟）同样合规。
@@ -184,3 +183,11 @@ make clean-tests
 - 验证行为：按影响范围运行相关检查。测试可观察行为、边界和错误路径，不测试实现细节。无法测试时说明原因并做可行的烟雾验证。
 - 审慎依赖：优先现有依赖和标准库。新增依赖前确认必要性、维护状态和成本，并说明理由。
 - 清楚沟通：说明做了什么、为什么、验证结果和已知风险。对不确定性给出具体事实，提交信息描述实际改动。
+
+## 仓库写作约定
+
+以下约定在标准节之外保留，标准节每次同步整节替换时不动这些内容。
+
+- 写作要求中的“语言统一中文，不中英混用”在本仓库不适用。按 ADR 0046 的 2026-12-02 修订，同一篇文档内语言一致，语言由作者按篇选择，固定小标题名与发布说明的中英双语块同样按此处理。
+- 本仓库的 PR 指 GitLab merge request。标准节里的“PR 描述”按“MR 描述”理解，本仓库正文一律写 MR。
+- 不用生活化比喻。技术关系直接写出来，概念按术语表用词，不用日常动作或物品作比喻，例如把“记账”写成“簿记”或“坐标变换”。机器门禁为 `scripts/check_doc_style.py`，只匹配词表里的词，词表与准入规则在 `scripts/doc_style_terms.json`，随 `make check` 运行。
