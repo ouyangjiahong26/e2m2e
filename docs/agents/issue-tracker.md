@@ -45,6 +45,12 @@ MR 由用户名为 `cislunarspace-bot` 的评审 bot 评审。它的结论是一
 - 判定词只对摘要行做子串匹配，评论其余部分不参与。正文或逐条讨论里出现 `改掉` 或 `可以合并` 不改变结论。
 - 阻塞词先于可合并词判断。每条阻塞结论的摘要行都以 `改掉` 开头并含 `可以合并`，通过结论只写 `可以合并。`，顺序反过来会把阻塞判成可合并。
 
+### 批准后启动 CI
+
+bot 对当前 head 给出可合并结论并提交审批后，调用 `POST /projects/cislunarspace%2Fe2m2e/pipeline`，`ref` 取 MR 源分支，变量为 `MR_IID`、`HEAD_SHA` 与 `BOT_APPROVED=true`。只有 robomp 的 `ROBOMP_PIPELINE_ON_APPROVE_REPOS` 含 `cislunarspace/e2m2e` 时才执行。
+
+CI 的 `verify-approval` 作业读 `merge_requests/<iid>`、`merge_requests/<iid>/approvals`、`merge_requests/<iid>/notes` 与 `repository/commits/<sha>`，要求 MR 打开、非草稿、head 等于管线 SHA、源分支一致、bot 在审批人名单，且 bot 的最新结论评论为可合并并晚于 head 提交时间。`BOT_GATED_CI` 项目变量为 `true` 时 `.gitlab-ci.yml` 不再接受 `merge_request_event`，只接受 bot 创建的 `api` 管线。令牌优先用 `BOT_GATE_TOKEN`（`read_api` 范围），未设置时用 `CI_JOB_TOKEN`。
+
 ## 合并约定
 
 MR 以 squash 方式合并，源分支的提交压成一条。项目设置是 merge commit 加按 MR 启用 squash，master 上的合并记录有两种形状。多数 MR 留下一条 `Merge branch '<源分支>' into 'master'` 合并提交，其下是一条 squash 提交。有的合并提交标题直接改写成本节约定的 squash 标题，其下是标题按缺省值生成的 squash 提交。核对历史时取标题带 conventional commits 前缀与关联 issue 编号的那条提交，它在多数 MR 上是 squash 提交，在改写过合并提交标题的 MR 上是合并提交。

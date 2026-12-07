@@ -19,6 +19,7 @@
 
 ### CLEANUP
 - **AI 标记只保留在 issue 与 MR 标题**：正文首行不再写生成工具与执行者身份，评论不再写署名，提交标题不加标记。`CONTRIBUTING.md`、`AGENTS.md`、`docs/agents/issue-tracker.md` 与 `.gitlab` 的 issue 与 MR 模板同步。
+- **合并请求 CI 改为 bot 批准后启动**：新增 `BOT_GATED_CI` 项目变量与 `.pre` 的 `verify-approval` 作业。打开该变量后，push 不再启动 MR 管线，bot 对当前 head 的可合并结论与审批会创建带 `MR_IID`、`HEAD_SHA` 的 `api` 管线。门禁核对管线 SHA、MR head、源分支与 bot 结论时间，任一不符即停在 `.pre`。robomp 新增 `ROBOMP_PIPELINE_ON_APPROVE_REPOS`，只对列出的仓库触发。关闭变量即回到 push 触发。（#994）
 
 ### DOC
 - **相对运动模型适用性六章报告与 ADR**：新增 `docs/plans/relative-motion-applicability.md` 与 ADR 0082，汇总 #954 至 #967 的高保真参考闭合、频闪 Floquet 模态漂移、线性有效域、差分力项预算、差分光压与过程噪声、逐段修正频率、闭环 UKF 与三路线对比结果。结论是 CR3BP 时周期相对运动模型不能作为十周期抵近观测的主路线，满足全部硬门限的适用包络为空，绑定约束前四项依次为参考闭合速度、参考闭合位置、特征值模相对误差、速度增量增加。报告给出模型可用的弧长、分离量、振幅条件，以及高保真开环参考加逐段修正、闭环 UKF、在高保真相对动力学下重新设计标称转移、短弧 CR3BP 模板四条替代路线。GLOSSARY 新增适用包络、线性有效域、逐段修正频率、差分光压过程噪声、高保真参考轨迹五个术语。（#968）
