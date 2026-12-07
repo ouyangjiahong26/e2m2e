@@ -121,7 +121,7 @@ make clean-tests
 - 新增工具的顺序是：算法实现 → `Facade`/`Catalog`/`Spatiography` 方法加 `@mcp_exposed(request_model=...)` → 检查 `tool_inventory()` 派生面 → 补接口行为测试。不要在 MCP、CLI、sidecar 中复制业务逻辑。
 - 注释、docstring、commit、Issue、MR 和 Agent brief 的语言由作者按篇自选，同一篇内一致，面向调用方的行为变化更新 `CHANGELOG.md`。ADR 是决策快照，后续变化追加修订或新开递增 ADR，不改写历史结论。
 - Issue/MR 正文、AI 生成的评论、commit body 与 CHANGELOG 条目按 `CONTRIBUTING.md` 的“正文写作约定”写：完整叙述回答固定问题集、平实句子、少特殊符号、细节不进折叠区。开单与 MR 模板已内联固定小标题，Issue 模板开头用 `/label` quick action 自动打 `type/*` 标签。
-- AI 标记的形式照仓库约定（issue/MR 标题 `[AI Generated][<类型>]` 前缀、评论末行 `> 本评论由 <Harness> 的 <模型> 完成。`，见 `docs/agents/issue-tracker.md`）。标记里的执行者身份按**当前**工作环境如实写（如 `omp agent 会话`），不照抄既有 issue / MR / 评论里他次的身份，也不编造工具名。
+- AI 标记只加在 issue 与 MR 的标题上，形式为 `[AI Generated][<类型>]` 前缀，见 `docs/agents/issue-tracker.md`。提交标题不加标记，评论不写署名。
 - 仓库有评审 bot `cislunarspace-bot`。MR 提交后它会评审，按条目给出阻塞项、应改项与建议，给出一条结论评论，并提交审批记录。CI 通过、结论为可以合并且所有讨论已解决后，由维护者复核 diff 与评论并合并，合并方式按 `docs/agents/issue-tracker.md` 的合并约定取 squash。
 - 文档（README、NOTICE、CHANGELOG、GLOSSARY、ADR、`docs/` 与 `.out-of-scope/` 下所有页面，以及代码内注释与 docstring）不得使用直角引号「」『』（U+300C/U+300D/U+300E/U+300F），引用词语统一用弯引号“”（U+201C/U+201D），嵌套用弯单引号‘’（U+2018/U+2019），同一文件内保持一致；引号只在确为引用时使用，能直接叙述的就不要加引号；代码示例、行内代码与英文原文引述里的 ASCII 引号属代码语法或原样引述，保持不动。机器门禁为 `scripts/check_doc_quotes.py`，随 `make check` 运行。
 
