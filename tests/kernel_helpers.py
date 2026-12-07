@@ -46,11 +46,37 @@ def de421_kernel_file() -> str | None:
     return os.path.abspath(path) if os.path.isfile(path) else None
 
 
+def de430_kernel_file() -> str | None:
+    """``kernels/de430.bsp`` 的绝对路径；不存在或仍是 LFS 指针时返回 ``None``。
+
+    DE430 随仓库经 git-lfs 入库，未拉 LFS 的环境由资产项目 e2m2e-assets 的
+    kernels/v2 包经 ``make kernels`` 分发（ADR 0064）。指针文件不是 DAF，
+    按缺失处理，避免读指针的代码报出无关的格式错误。
+    """
+    path = os.path.join(SPICE_KERNEL_DIR, "de430.bsp")
+    if not os.path.isfile(path):
+        return None
+    with open(path, "rb") as handle:
+        if handle.read(8) != b"DAF/SPK ":
+            return None
+    return os.path.abspath(path)
+
+
 #: DE421 口径专项 skip 标记：内核缺失时跳过（附获取指引），不硬失败。
 requires_de421 = pytest.mark.skipif(
     de421_kernel_file() is None,
     reason=(
         "DE421 kernel (de421.bsp) not available; pull git-lfs or run make kernels "
+        "to fetch it from the kernels/v2 package"
+    ),
+)
+
+
+#: DE430 口径专项 skip 标记：内核缺失时跳过（附获取指引），不硬失败。
+requires_de430 = pytest.mark.skipif(
+    de430_kernel_file() is None,
+    reason=(
+        "DE430 kernel (de430.bsp) not available; pull git-lfs or run make kernels "
         "to fetch it from the kernels/v2 package"
     ),
 )
