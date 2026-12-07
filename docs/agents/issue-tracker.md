@@ -30,6 +30,14 @@ GitLab 的 issue 与 MR 各有独立的 iid 序列，`#42` 与 `!42` 不是同�
 
 MR 由用户名为 `cislunarspace-bot` 的评审 bot 评审。它的结论是一条评论，第一行非空内容是 `## 结论`，标题行之后的第一行非空内容是摘要行，通过时写 `可以合并。`，阻塞时写 `改掉 N 条<分项>后可合并。`，分项按阻塞项与应改项分别计数，例如 `改掉 1 条阻塞、1 条应改后可合并。`，只有一类时写 `改掉 2 条阻塞后可合并。` 或 `改掉 1 条应改后可合并。`。逐条意见另按条目发出讨论，前缀为 `阻塞项`、`应改项` 或 `建议`。正确性、安全与契约类缺陷用 `阻塞项`，约定、缺测试与回归类用 `应改项`，两类都阻塞合并，`建议` 不阻塞。讨论内容不参与结论判定。bot 另外提交审批记录，审批状态从 MR 的审批接口读取。
 
+评审状态的数据来源：
+
+- 结论：`merge_requests/<iid>/notes` 中 bot 发布的非系统评论，标题行是正文第一行非空内容，判定词取标题行之后的第一行非空内容。
+- 审批：`merge_requests/<iid>/approvals` 的 `approvals_required`、`approvals_left`。
+- MR 关联管线：`merge_requests/<iid>` 的 `head_pipeline.status`，不按分支查 `pipelines?ref=`。
+- 未解决会话：`merge_requests/<iid>/discussions` 中任一可解决评论未解决的会话数。
+- CI 触发：MR 检查默认由 bot 批准当前 head 后创建的 `api` 管线启动。`BOT_GATED_CI` 关闭时才回到 `merge_request_event`。
+
 `merge-pr` 的 `scripts/mr-status.js` 与 `scripts/mr-wait.js` 用四个取值判定结论，缺任一项时状态脚本的 `bot_config_complete` 为 false，结论记为 null，由调用方读新增评论原文判断。
 
 | 参数 | 取值 |
@@ -53,11 +61,11 @@ CI 的 `verify-approval` 作业读 `merge_requests/<iid>`、`merge_requests/<iid
 
 ## 合并约定
 
-MR 以 squash 方式合并，源分支的提交压成一条。项目设置是 merge commit 加按 MR 启用 squash，master 上的合并记录有两种形状。多数 MR 留下一条 `Merge branch '<源分支>' into 'master'` 合并提交，其下是一条 squash 提交。有的合并提交标题直接改写成本节约定的 squash 标题，其下是标题按缺省值生成的 squash 提交。核对历史时取标题带 conventional commits 前缀与关联 issue 编号的那条提交，它在多数 MR 上是 squash 提交，在改写过合并提交标题的 MR 上是合并提交。
+合并方式：`squash`。`/merge-pr` 与 `/issue-pipeline` 先取调用参数，没给时读本行，两者都没有就用 `squash`。改合并方式时同时改这里。
+
+MR 合并时源分支的提交压成一条。平台设置为 `merge_method=merge`、`squash_option=default_off`、`remove_source_branch_after_merge=true`、`only_allow_merge_if_all_discussions_are_resolved=true`、`only_allow_merge_if_pipeline_succeeds=false`，squash 在每次合并时显式启用。master 上的合并记录有两种形状。多数 MR 留下一条 `Merge branch '<源分支>' into 'master'` 合并提交，其下是一条 squash 提交。有的合并提交标题直接改写成本节约定的 squash 标题，其下是标题按缺省值生成的 squash 提交。核对历史时取标题带 conventional commits 前缀与关联 issue 编号的那条提交，它在多数 MR 上是 squash 提交，在改写过合并提交标题的 MR 上是合并提交。
 
 squash 提交标题用 conventional commits 的单行格式，形如 `docs(agents): 补评审 bot 约定与合并约定（#940）`，末尾用全角括号附关联 issue 编号，标题不使用破折号。标题之外写 body 时按 `CONTRIBUTING.md` 的正文写作约定。GitLab 缺省的 squash 提交信息取 MR 标题，MR 标题以 `[类型]` 意图标签开头，AI 提交时最前面还有 `[AI Generated]`，都不符合本节约定的标题格式。合并时要在 squash 提交信息里显式改写，不能沿用 MR 标题。
-
-`merge-pr` 依次从调用参数、本节、缺省值 `squash` 取合并方式。本节是没有调用参数时的仓库来源，改合并方式时同时改这里。
 
 ## 当技能说“发布到 issue tracker”时
 
@@ -113,3 +121,9 @@ Release 的二进制资产（wheel、CSPICE 包、SPICE 内核、catalog 基线 
 - **前沿查询**：列出地图正文 task list 中未关闭的子工单，丢弃有未关闭阻塞方（`links` 里 `is_blocked_by` 对端 `opened`，或正文 `Blocked by: #<n>` 行指向未关闭 issue）或有 assignee 的。按地图中的顺序，第一个胜出。
 - **认领**：`glab issue update <iid> -R cislunarspace/e2m2e --assignee @me`：会话的第一次写操作。
 - **解决**：`glab issue comment <iid> -R cislunarspace/e2m2e -m "<answer>"`，然后 `glab issue close <iid>`，然后在地图的 Decisions-so-far 中追加一条上下文指针（gist + 链接）。
+
+## 预览环境
+
+`qa-loop` 与 `issue-pipeline` 从这里取产品验证的地址。本仓库没有按 MR 的预览部署，URL 模板、读取命令、健康检查与构建标识均未配置。
+
+没有预览环境时，`qa-loop` 无法完成验证，`issue-pipeline` 遇到需要产品验证的改动会停在停止点 6，由人验证。
