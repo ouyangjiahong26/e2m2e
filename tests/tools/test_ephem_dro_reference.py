@@ -1,7 +1,7 @@
-"""星历 DRO 短弧参考轨道与长窗口频谱的回归（#991）。
+"""星历 DRO 短弧参考轨道与长窗口频谱的回归（#991，#996）。
 
 参考轨道按 2 天节点网格上的锚定多点打靶构造，频谱在 0.5 天采样上做解调、低通、
-抽样与格点最小二乘。默认 pytest 只跑短弧与合成信号，不跑 ±20 年的长弧。
+抽样与格点最小二乘。默认 pytest 只跑短弧与合成信号，不跑 ±20 年与 ±140 年的长弧。
 """
 
 from __future__ import annotations
@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 import numpy as np
@@ -21,6 +21,7 @@ if str(_ROOT) not in sys.path:
 
 from kernel_helpers import de430_kernel_file, requires_de430  # noqa: E402
 
+from scripts.research import ephem_dro_reference  # noqa: E402
 from scripts.research.ephem_dro_kernel import (  # noqa: E402
     DAY_S,
     EXTERNAL_MU,
@@ -33,10 +34,14 @@ from scripts.research.ephem_dro_kernel import (  # noqa: E402
     PointMassForceModel,
 )
 from scripts.research.ephem_dro_reference import (  # noqa: E402
+    BLOCK_TOLERANCE,
+    GUESS_FAST,
+    GUESS_STRICT,
     S46M_PRESET,
     SpectrumBand,
     build_reference_orbit,
     danger_indices,
+    extend_reference_orbit,
     fit_band_lines,
     lattice_lines,
     main,
@@ -54,6 +59,37 @@ def _axes(position: np.ndarray, velocity: np.ndarray) -> np.ndarray:
     normal = np.cross(position, velocity)
     ez = normal / np.linalg.norm(normal)
     return np.column_stack([ex, np.cross(ez, ex), ez])
+
+
+#: 参考轨道里逐位比较的数组。
+_ORBIT_ARRAYS = (
+    "node_states",
+    "defects",
+    "sample_states",
+    "sample_axes",
+    "moon_relative_position",
+    "moon_relative_velocity",
+    "stm_rotating",
+    "segment_symplectic_defect",
+)
+
+
+def _block_records(blocks):
+    """各块除耗时以外的诊断量。"""
+    return [
+        (
+            block.direction,
+            block.block,
+            block.start_index,
+            block.end_index,
+            block.iterations,
+            block.max_defect,
+            block.tolerance,
+            block.converged,
+            block.guess,
+        )
+        for block in blocks
+    ]
 
 
 def _symplectic_defect(phi: np.ndarray) -> np.ndarray:
@@ -75,6 +111,12 @@ def ephemeris() -> De430Ephemeris:
 def short_orbit(ephemeris: De430Ephemeris):
     """±0.1 年（约 36 天）的短弧参考轨道。"""
     return build_reference_orbit(S46M_PRESET, ephemeris=ephemeris, years_back=0.1, years_fwd=0.1)
+
+
+@pytest.fixture(scope="module")
+def extended_orbit(ephemeris: De430Ephemeris, short_orbit):
+    """±0.1 年短弧按 0.1 年一块推进到 ±0.5 年的参考轨道。"""
+    return extend_reference_orbit(short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1)
 
 
 # ---------------------------------------------------------------------------
@@ -178,6 +220,293 @@ def test_moon_distance_stays_in_the_dro_range(short_orbit) -> None:
 
     assert distance.min() >= 42000.0
     assert distance.max() <= 51000.0
+
+
+# ---------------------------------------------------------------------------
+# 参考轨道：10 年分块推进
+# ---------------------------------------------------------------------------
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_block_extension_covers_the_target_window(extended_orbit) -> None:
+    """分块推进覆盖目标窗口，锚定节点留在 ET -0.5 天，连续性与辛缺陷达标。"""
+    orbit = extended_orbit
+
+    assert orbit.node_et.size == 184
+    assert orbit.node_et[0] == (2 * -91 - 0.5) * DAY_S
+    assert orbit.node_et[-1] == (2 * 92 - 0.5) * DAY_S
+    assert orbit.anchor_index == 91
+    assert orbit.node_et[orbit.anchor_index] == -0.5 * DAY_S
+    assert orbit.converged
+    assert np.max(np.linalg.norm(orbit.defects, axis=1)) <= 1e-14
+    assert np.median(orbit.segment_symplectic_defect) <= 1e-14
+    assert orbit.sample_et.size == 4 * 183 + 1
+    assert orbit.stm_rotating.shape == (183, 4, 6, 6)
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_block_extension_keeps_the_existing_nodes(short_orbit, extended_orbit) -> None:
+    """推进保留已有节点，锚定节点逐位不变，其余已有节点只在舍入量级上被修正。"""
+    known = np.searchsorted(extended_orbit.node_et, short_orbit.node_et)
+
+    assert np.array_equal(extended_orbit.node_et[known], short_orbit.node_et)
+    assert np.array_equal(
+        extended_orbit.node_states[extended_orbit.anchor_index],
+        short_orbit.node_states[short_orbit.anchor_index],
+    )
+    assert np.allclose(
+        extended_orbit.node_states[known], short_orbit.node_states, rtol=0.0, atol=1e-12
+    )
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_block_extension_history_marches_block_by_block(short_orbit, extended_orbit) -> None:
+    """推进历史按方向逐块给出，块与块首尾相接，直到窗口两端。"""
+    orbit = extended_orbit
+    history = orbit.extension
+    assert history is not None
+    assert history.half_years == 0.5
+    assert history.block_years == 0.1
+
+    known = np.searchsorted(orbit.node_et, short_orbit.node_et)
+    forward = [block for block in history.blocks if block.direction == 1]
+    backward = [block for block in history.blocks if block.direction == -1]
+
+    assert [block.block for block in forward] == list(range(1, len(forward) + 1))
+    assert [block.block for block in backward] == list(range(1, len(backward) + 1))
+    assert forward[0].start_index == known[-1]
+    assert forward[-1].end_index == orbit.node_et.size - 1
+    assert backward[0].start_index == known[0]
+    assert backward[-1].end_index == 0
+    assert all(a.end_index == b.start_index for a, b in zip(forward, forward[1:], strict=False))
+    assert all(a.end_index == b.start_index for a, b in zip(backward, backward[1:], strict=False))
+    for block in history.blocks:
+        span = block.end_index - block.start_index
+        assert span * block.direction > 0
+        assert 1 <= abs(span) <= 18
+        assert block.end_et_s == orbit.node_et[block.end_index]
+        assert 1 <= block.iterations <= 8
+        assert np.isfinite(block.max_defect) and block.max_defect >= 0.0
+        assert block.tolerance == BLOCK_TOLERANCE
+        assert block.converged == (block.max_defect < BLOCK_TOLERANCE)
+        assert block.guess == GUESS_STRICT
+        assert block.workers == 1
+        assert block.seconds >= 0.0
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_block_extension_matches_one_shot_construction(ephemeris, extended_orbit) -> None:
+    """分块推进与一次性锚定打靶给出同一条轨道。"""
+    direct = build_reference_orbit(S46M_PRESET, ephemeris=ephemeris, years_back=0.5, years_fwd=0.5)
+
+    assert np.array_equal(extended_orbit.node_et, direct.node_et)
+    assert np.allclose(extended_orbit.node_states, direct.node_states, rtol=0.0, atol=1e-11)
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_parallel_extension_matches_serial_bitwise(ephemeris, short_orbit) -> None:
+    """进程池并行与就地计算按同一批划分给出逐位相同的轨道，各块的收敛记录也相同。"""
+    serial = extend_reference_orbit(
+        short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1, chunk=8
+    )
+    parallel = extend_reference_orbit(
+        short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1, chunk=8, workers=2
+    )
+
+    assert parallel.extension is not None and serial.extension is not None
+    assert all(block.workers == 2 for block in parallel.extension.blocks)
+    for name in _ORBIT_ARRAYS:
+        assert np.array_equal(getattr(parallel, name), getattr(serial, name)), name
+    assert _block_records(parallel.extension.blocks) == _block_records(serial.extension.blocks)
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_batch_size_does_not_change_the_orbit(ephemeris, short_orbit, extended_orbit) -> None:
+    """批大小不改变结果：末批只剩 1 段的划分并入前一批后与整段一批逐位相同。"""
+    batched = extend_reference_orbit(
+        short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1, chunk=91
+    )
+
+    for name in _ORBIT_ARRAYS:
+        assert np.array_equal(getattr(batched, name), getattr(extended_orbit, name)), name
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_parallel_construction_matches_serial_bitwise(ephemeris, short_orbit) -> None:
+    """参考轨道构造在进程池并行下与就地计算逐位相同。"""
+    parallel = build_reference_orbit(
+        S46M_PRESET,
+        ephemeris=ephemeris,
+        years_back=0.1,
+        years_fwd=0.1,
+        chunk=8,
+        workers=2,
+    )
+
+    for name in _ORBIT_ARRAYS:
+        assert np.array_equal(getattr(parallel, name), getattr(short_orbit, name)), name
+    assert [
+        (entry.iteration, entry.max_defect, entry.max_correction_km) for entry in parallel.history
+    ] == [
+        (entry.iteration, entry.max_defect, entry.max_correction_km)
+        for entry in short_orbit.history
+    ]
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_failing_direction_stops_the_other(ephemeris, short_orbit, monkeypatch) -> None:
+    """一个方向的猜测失败时异常向上传播，另一个方向不再开始新的块。"""
+    real = ephem_dro_reference._submit_guess
+    started: list[float] = []
+
+    def flaky(integrator, t0, x0, target, *, guess, pool):
+        started.append(t0)
+        if t0 > 0.0:
+            raise RuntimeError("猜测失败")
+        return real(integrator, t0, x0, target, guess=guess, pool=pool)
+
+    monkeypatch.setattr(ephem_dro_reference, "_submit_guess", flaky)
+
+    with pytest.raises(RuntimeError, match="猜测失败"):
+        extend_reference_orbit(
+            short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1, workers=2
+        )
+
+    assert len(started) <= 2
+    assert sum(1 for t0 in started if t0 < 0.0) <= 1
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_fast_guess_converges_to_the_same_orbit(ephemeris, short_orbit, extended_orbit) -> None:
+    """放宽容差的猜测各块仍收敛到块内判据，收敛后的轨道与严格设置一致。"""
+    fast = extend_reference_orbit(
+        short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1, guess=GUESS_FAST
+    )
+
+    assert fast.extension is not None
+    assert all(block.guess == GUESS_FAST for block in fast.extension.blocks)
+    assert fast.converged
+    assert all(block.converged for block in fast.extension.blocks)
+    assert np.array_equal(
+        fast.node_states[fast.anchor_index],
+        extended_orbit.node_states[extended_orbit.anchor_index],
+    )
+    assert np.allclose(fast.node_states, extended_orbit.node_states, rtol=0.0, atol=1e-11)
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_block_extension_of_the_same_window_changes_nothing(short_orbit, ephemeris) -> None:
+    """目标窗口与已有轨道相同时不推进，节点状态逐位不变。"""
+    orbit = extend_reference_orbit(
+        short_orbit, ephemeris=ephemeris, half_years=0.1, block_years=0.1
+    )
+
+    assert orbit.extension is None
+    assert np.array_equal(orbit.node_states, short_orbit.node_states)
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_chained_extension_keeps_the_whole_history(ephemeris, extended_orbit) -> None:
+    """在已推进的轨道上继续推进时，历史保留此前的块，下标换到新网格，块序号接着编。"""
+    history = extended_orbit.extension
+    assert history is not None
+
+    wider = extend_reference_orbit(
+        extended_orbit, ephemeris=ephemeris, half_years=1.0, block_years=0.1, guess=GUESS_FAST
+    )
+    again = extend_reference_orbit(
+        extended_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1
+    )
+
+    assert wider.extension is not None
+    assert wider.extension.half_years == 1.0
+    shift = int(np.searchsorted(wider.node_et, extended_orbit.node_et[0]))
+    assert shift > 0
+    assert _block_records(wider.extension.blocks[: len(history.blocks)]) == _block_records(
+        replace(block, start_index=block.start_index + shift, end_index=block.end_index + shift)
+        for block in history.blocks
+    )
+    # ±0.5 年到 ±1.0 年每个方向再推进 91 个节点：5 个整块加 1 个尾块。
+    assert len(wider.extension.blocks) == len(history.blocks) + 12
+    forward = [block.block for block in wider.extension.blocks if block.direction == 1]
+    assert forward == list(range(1, len(forward) + 1))
+    for block in wider.extension.blocks:
+        assert wider.node_et[block.end_index] == block.end_et_s
+    assert all(block.guess == GUESS_FAST for block in wider.extension.blocks[len(history.blocks) :])
+    assert wider.converged
+    assert again.extension is not None
+    assert _block_records(again.extension.blocks) == _block_records(history.blocks)
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_block_iteration_limit_leaves_a_verified_block(ephemeris, short_orbit) -> None:
+    """块内判据不可达时块在上限那一遍停下，记录的是复核后的缺陷，全时段打靶仍兜底。"""
+    orbit = extend_reference_orbit(
+        short_orbit,
+        ephemeris=ephemeris,
+        half_years=0.5,
+        block_years=0.1,
+        block_tolerance=1e-30,
+        max_iterations=2,
+    )
+
+    assert orbit.extension is not None
+    assert all(block.iterations == 2 for block in orbit.extension.blocks)
+    # 记录的是第二遍复核后的缺陷，第一遍的缺陷在 8e-15 到 1e-12 之间。
+    assert all(block.max_defect < 5e-15 for block in orbit.extension.blocks)
+    # 正向尾块只有一段，修正后缺陷恰好为零，按判据也算收敛，其余各块停在上限。
+    assert any(not block.converged for block in orbit.extension.blocks)
+    assert np.array_equal(
+        orbit.node_states[orbit.anchor_index], short_orbit.node_states[short_orbit.anchor_index]
+    )
+    assert orbit.converged
+    assert np.max(np.linalg.norm(orbit.defects, axis=1)) <= 1e-14
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_block_extension_rejects_unusable_requests(short_orbit, ephemeris) -> None:
+    """目标窗口容不下已有轨道、节点不在网格上或分块参数不合法时报错。"""
+    with pytest.raises(ValueError, match="不超出目标窗口"):
+        extend_reference_orbit(short_orbit, ephemeris=ephemeris, half_years=0.05, block_years=0.1)
+    with pytest.raises(ValueError, match="须为正"):
+        extend_reference_orbit(short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.0)
+    with pytest.raises(ValueError, match="须为正"):
+        extend_reference_orbit(
+            short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1, max_iterations=0
+        )
+    with pytest.raises(ValueError, match="须为正"):
+        extend_reference_orbit(
+            short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1, workers=0
+        )
+    with pytest.raises(ValueError, match="不小于 2"):
+        extend_reference_orbit(
+            short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1, chunk=1
+        )
+    with pytest.raises(ValueError, match="不小于 2"):
+        build_reference_orbit(S46M_PRESET, ephemeris=ephemeris, years_back=0.1, chunk=1)
+    shifted = replace(short_orbit, node_et=short_orbit.node_et + 1.0)
+    with pytest.raises(ValueError, match="节点网格"):
+        extend_reference_orbit(shifted, ephemeris=ephemeris, half_years=0.5, block_years=0.1)
+    with pytest.raises(ValueError, match="连续"):
+        gapped = replace(
+            short_orbit,
+            node_et=np.delete(short_orbit.node_et, 3),
+            node_states=np.delete(short_orbit.node_states, 3, axis=0),
+        )
+        extend_reference_orbit(gapped, ephemeris=ephemeris, half_years=0.5, block_years=0.1)
 
 
 # ---------------------------------------------------------------------------
@@ -341,6 +670,14 @@ def test_spectrum_defines_six_bands_on_a_synthetic_orbit() -> None:
     without_lines = measure_spectrum(orbit, lowpass_years=0.02, decimation_days=2.0, max_order=0)
     assert all(band.offsets.size == 0 and band.resolved for band in without_lines.bands)
 
+    # 每个频带自带瑞利分辨率、条件数与 resolved 标记，六个频带共用同一拟合窗口。
+    assert all(band.rayleigh == pytest.approx(spectrum.rayleigh) for band in spectrum.bands)
+    assert all(band.condition > 1.0 and np.isfinite(band.condition) for band in spectrum.bands)
+    assert all(
+        band.resolved == (band.offsets.size + 1 <= band.degrees_of_freedom)
+        for band in spectrum.bands
+    )
+
 
 @pytest.mark.theory
 def test_danger_indices_follow_band_definitions() -> None:
@@ -354,6 +691,7 @@ def test_danger_indices_follow_band_definitions() -> None:
             parity=0,
             free_line_km=0.0,
             condition=1.0,
+            rayleigh=1.0,
             degrees_of_freedom=10.0,
             resolved=True,
             sample_count=0,
@@ -415,6 +753,8 @@ def test_products_carry_a_manifest_with_checksums(short_orbit, tmp_path) -> None
 
     assert manifest_path == tmp_path / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["schema"] == "e2m2e.ephem_dro_reference/2"
+    assert "extension" not in manifest
     assert manifest["reference_orbit"] == "S46m"
     assert manifest["window"]["node_count"] == short_orbit.node_count
     assert manifest["window"]["sample_count"] == short_orbit.sample_et.size
@@ -449,6 +789,41 @@ def test_products_carry_a_manifest_with_checksums(short_orbit, tmp_path) -> None
 
 @requires_de430
 @pytest.mark.orchestration
+def test_products_record_the_extension_history(extended_orbit, tmp_path) -> None:
+    """扩展轨道的 manifest 记录逐块推进历史，并按频带给出瑞利分辨率、条件数与 resolved。"""
+    spectrum = measure_spectrum(extended_orbit, lowpass_years=0.02, decimation_days=2.0)
+    history = extended_orbit.extension
+    assert history is not None
+
+    manifest_path = write_products(tmp_path, extended_orbit, spectrum)
+
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    assert manifest["schema"] == "e2m2e.ephem_dro_reference/2"
+    assert manifest["extension"]["half_years"] == 0.5
+    assert manifest["extension"]["block_years"] == 0.1
+    assert manifest["extension"]["block_count"] == len(history.blocks)
+    assert manifest["extension"]["all_blocks_converged"] is all(
+        block.converged for block in history.blocks
+    )
+    assert manifest["extension"]["blocks"] == [asdict(block) for block in history.blocks]
+    assert manifest["spectrum"]["bands"] == [
+        {
+            "name": band.name,
+            "free_line_km": band.free_line_km,
+            "rayleigh_rad_per_tu": band.rayleigh,
+            "condition": band.condition,
+            "resolved": band.resolved,
+        }
+        for band in spectrum.bands
+    ]
+    stored_spectrum = json.loads((tmp_path / "spectrum.json").read_text(encoding="utf-8"))
+    assert [band["rayleigh_rad_per_tu"] for band in stored_spectrum["bands"]] == [
+        band.rayleigh for band in spectrum.bands
+    ]
+
+
+@requires_de430
+@pytest.mark.orchestration
 def test_cli_writes_products_for_a_short_window(tmp_path, capsys) -> None:
     """命令行在短窗口上跑通，写出 manifest 并打印六个频带。"""
     code = main(
@@ -461,6 +836,7 @@ def test_cli_writes_products_for_a_short_window(tmp_path, capsys) -> None:
             "0.02",
             "--decimation-days",
             "2",
+            "--serial",
             "--output",
             str(tmp_path),
         ]
@@ -468,8 +844,11 @@ def test_cli_writes_products_for_a_short_window(tmp_path, capsys) -> None:
 
     assert code == 0
     assert (tmp_path / "manifest.json").is_file()
+    manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["spectrum"]["settings"]["max_order"] == 14
     out = capsys.readouterr().out
     assert "S46m" in out
+    assert "最近格点线离载频" in out
     for name in (
         "in-plane -nuP",
         "in-plane +nuP",
@@ -479,6 +858,48 @@ def test_cli_writes_products_for_a_short_window(tmp_path, capsys) -> None:
         "twist (main line)",
     ):
         assert name in out
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_cli_extends_a_short_window_block_by_block(tmp_path) -> None:
+    """命令行在短窗口上分块推进到更宽的窗口，写出的 manifest 带推进历史。"""
+    code = main(
+        [
+            "--years-back",
+            "0.1",
+            "--years-fwd",
+            "0.1",
+            "--half-years",
+            "0.5",
+            "--block-years",
+            "0.1",
+            "--lowpass-years",
+            "0.02",
+            "--decimation-days",
+            "2",
+            "--workers",
+            "2",
+            "--guess",
+            "fast",
+            "--output",
+            str(tmp_path),
+        ]
+    )
+
+    assert code == 0
+    manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["window"]["node_count"] == 184
+    assert manifest["convergence"]["converged"] is True
+    assert manifest["extension"]["block_count"] == 10
+    assert manifest["extension"]["all_blocks_converged"] is True
+    assert manifest["spectrum"]["settings"]["max_order"] == 13
+    assert manifest["extension"]["blocks"][0]["workers"] == 2
+    assert manifest["extension"]["blocks"][0]["guess"] == {
+        "rtol": 1e-9,
+        "atol": 1e-13,
+        "max_step": 0.5,
+    }
 
 
 @requires_de430
