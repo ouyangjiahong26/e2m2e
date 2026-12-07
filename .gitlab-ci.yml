@@ -11,7 +11,10 @@
 
 workflow:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    # bot 批准 MR 后创建的 api 管线。BOT_GATED_CI 未打开时 MR 仍按 push 触发，
+    # 门禁自身与回滚都依赖这条回退路径。
+    - if: $CI_PIPELINE_SOURCE == "api" && $MR_IID && $HEAD_SHA
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $BOT_GATED_CI != "true"
     - if: $CI_COMMIT_BRANCH == "master"
     - if: $CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+$/
 
@@ -19,6 +22,17 @@ stages: [lint, typecheck, test, build, verify, deploy]
 
 default:
   interruptible: true
+
+# 评审门禁：api 管线由 bot 在批准 MR 后创建，任何作业开始前先核对管线 SHA、
+# MR head、分支与 bot 的批准时间。核对失败时管线停在 .pre。
+verify-approval:
+  stage: .pre
+  tags: [local]
+  image: python:3.13-bookworm
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "api" && $MR_IID && $HEAD_SHA
+  script:
+    - python3 scripts/check_bot_approval.py
 
 # rust-test-windows 的触发面：只有这些输入会改变 Rust 测试结果。常量表由
 # e2m2e-propagation 的 build.rs 读取，Cargo.lock 是已入库的依赖解析结果，
@@ -109,8 +123,10 @@ typecheck:
   stage: typecheck
   tags: [local]
   image: python:3.13-bookworm
-  # 与 lint 无依赖，不排队等前一 stage。
-  needs: []
+  # 与 lint 无依赖，只等评审门禁，不排队等前一 stage。
+  needs:
+    - job: verify-approval
+      optional: true
   cache:
     key: typecheck-v1
     paths:
@@ -176,16 +192,21 @@ typecheck:
 
 # Windows 上的 Rust 工作区测试。平台相关的数值差异在 MR 阶段拦截（#816）。
 # CSPICE 有进程级全局状态，--test-threads=1 串行。与 lint、typecheck 无依赖，
-# 立即启动。按改动面裁剪，只改文档或 Python 代码的 MR 不付这段耗时（tag
-# 管道保持无条件运行，发版前始终有 Windows 测试覆盖）。
+# 立即启动。push 与 MR 管线按改动面裁剪，只改文档或 Python 代码的 MR 不付
+# 这段耗时。tag 与 api 管线无条件运行，前者发版前始终有 Windows 测试覆盖，
+# 后者没有 MR diff 可裁剪。
 rust-test-windows:
   extends: .windows-rust-env
   stage: test
   tags: [windows]
   timeout: 45m
-  needs: []
+  needs:
+    - job: verify-approval
+      optional: true
   rules:
     - if: $CI_COMMIT_TAG
+    # api 管线由 bot 创建，拿不到 MR diff，按无条件运行。
+    - if: $CI_PIPELINE_SOURCE == "api" && $MR_IID && $HEAD_SHA
     - if: $CI_COMMIT_BRANCH == "master"
       changes: *rust-inputs
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
@@ -203,7 +224,9 @@ rust-test-linux:
   tags: [local]
   image: python:3.13-bookworm
   timeout: 45m
-  needs: []
+  needs:
+    - job: verify-approval
+      optional: true
   rules:
     - if: $CI_COMMIT_TAG
   cache:
@@ -401,7 +424,9 @@ publish-internal:
   tags: [local]
   image: node:22-bookworm
   # 与测试无关，立即启动，不排在 test stage 之后。
-  needs: []
+  needs:
+    - job: verify-approval
+      optional: true
   script:
     - python3 --version
     - python3 scripts/gen_docs.py
@@ -411,6 +436,7 @@ docs-check:
   <<: *docs-build
   stage: lint
   rules:
+    - if: $CI_PIPELINE_SOURCE == "api" && $MR_IID && $HEAD_SHA
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   artifacts:
     paths:
