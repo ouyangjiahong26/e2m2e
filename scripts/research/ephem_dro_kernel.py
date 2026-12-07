@@ -65,6 +65,7 @@ __all__ = [
     "De430Ephemeris",
     "EpochEvaluation",
     "PointMassForceModel",
+    "SegmentIntegration",
     "SelfTestCheck",
     "SelfTestReport",
     "default_de430_path",
@@ -286,7 +287,8 @@ class EpochEvaluation:
     """一批历元上的星历求值。
 
     记录系数按历元预先取出，之后每次求值只做切比雪夫递推。分裂历元下，历元
-    = 整数秒节点 + 段内偏移，偏移在求值时才给出；单一双精度历元下偏移固定为 0。
+    = 整数秒节点 + 段内偏移，偏移在求值时才给出，单一双精度历元下偏移只能是 0，
+    给出非零偏移会报错，不做静默忽略。
     归一化时间按 ``(历元 - mid) / radius`` 计算，节点与 mid 都是整数秒，差值
     先做减法再加偏移，偏移不与节点历元本身相加。
     由 :meth:`De430Ephemeris.epoch` 与 :meth:`De430Ephemeris.epoch_double` 构造。
@@ -326,6 +328,8 @@ class EpochEvaluation:
         if self._split:
             x = (self._delta + np.asarray(offset_s, dtype=float).reshape(-1, 1)) / self._radius
         else:
+            if np.any(np.asarray(offset_s, dtype=float) != 0.0):
+                raise ValueError("单一双精度历元求值不接受非零偏移，偏移只能用于分裂历元。")
             x = self._delta / self._radius
         if np.any(np.abs(x) > 1.0 + 1e-9):
             raise ValueError("历元超出记录覆盖。")
@@ -413,7 +417,7 @@ class De430Ephemeris:
             et_s: TDB 秒，标量或形状 ``(N,)``。
 
         Returns:
-            求值器，偏移固定为 0。
+            求值器，偏移只能为 0，给出非零偏移会报 ``ValueError``。
         """
         et = np.asarray(et_s, dtype=float)
         if et.ndim > 1:
@@ -609,6 +613,22 @@ S46M_X0 = np.array(
 )
 
 
+class SegmentIntegration(NamedTuple):
+    """一批完整 2 天节点段的积分结果。
+
+    Attributes:
+        states: 段末状态，形状 ``(N, 6)``，已合并 Kahan 补偿。
+        stm: 段末 STM，形状 ``(N, 6, 6)``，不传播 STM 时为 None。
+        samples: 保留宏步末的状态，形状 ``(K, N, 6)``，未指定保留步时为 None。
+        sample_stm: 保留宏步末的 STM，形状 ``(K, N, 6, 6)``，未指定保留步或不传播 STM 时为 None。
+    """
+
+    states: np.ndarray
+    stm: np.ndarray | None
+    samples: np.ndarray | None
+    sample_stm: np.ndarray | None
+
+
 class BatchIntegrator:
     """固定步长 Gragg-Bulirsch-Stoer 外推积分器。
 
@@ -656,10 +676,7 @@ class BatchIntegrator:
         x0 = np.atleast_2d(np.asarray(x0, dtype=float))
         if x0.ndim != 2 or x0.shape[1] != 6:
             raise ValueError(f"初始状态的形状是 {x0.shape}，应为 (N, 6) 或 (6,)。")
-        n = x0.shape[0]
-        y = x0.copy()
-        if with_stm:
-            y = np.concatenate([y, np.tile(np.eye(6).reshape(36), (n, 1))], axis=1)
+        y = self._augment(x0, with_stm)
         ylo = np.zeros_like(y)
 
         day = DAY_S / TU
@@ -682,11 +699,54 @@ class BatchIntegrator:
             offset_s = t * TU - node_et
             epoch = self.ephemeris.epoch(node_et)
             n_macro = max(1, int(np.ceil(abs(b - t) / (self.macro_days * day) - 1e-9)))
-            y, ylo = self._gbs(epoch, offset_s, y + ylo, (b - t) / n_macro, n_macro)
+            y, ylo, _ = self._gbs(epoch, offset_s, y + ylo, (b - t) / n_macro, n_macro)
             t = b
         y = y + ylo
-        phi = y[:, 6:].reshape(n, 6, 6) if with_stm else None
-        return y[:, :6], phi
+        return y[:, :6], self._stm(y, with_stm)
+
+    def integrate_segments(
+        self,
+        node_et: np.ndarray | float,
+        x0: np.ndarray,
+        with_stm: bool = False,
+        keep: Sequence[int] | None = None,
+    ) -> SegmentIntegration:
+        """从各自的节点历元出发，把一批完整的 2 天节点段积分到段末。
+
+        每段的起点是它自己的节点历元 ET = (2m - 0.5) 天，整批一起推进
+        ``2 / macro_days`` 个宏步，宏步天数必须整除 2 天。
+
+        Args:
+            node_et: 节点历元，整数秒，标量或形状 ``(N,)``。
+            x0: 各段起点的状态，形状 ``(N, 6)`` 或 ``(6,)``。
+            with_stm: 是否同时传播 6x6 状态转移矩阵。
+            keep: 需要保留的宏步序号（从 1 起，严格递增），用于段内采样；None 表示不保留。
+
+        Returns:
+            段末状态、段末 STM 与保留步的状态、STM。
+        """
+        node = np.asarray(node_et, dtype=float).reshape(-1)
+        x0 = np.atleast_2d(np.asarray(x0, dtype=float))
+        if x0.ndim != 2 or x0.shape != (node.size, 6):
+            raise ValueError(f"初始状态的形状是 {x0.shape}，应为 ({node.size}, 6) 或 (6,)。")
+        node_days = NODE_S / DAY_S
+        n_macro = round(node_days / self.macro_days)
+        if abs(n_macro * self.macro_days - node_days) > 1e-9 * node_days:
+            raise ValueError("宏步天数必须整除 2 天的节点段。")
+        steps = () if keep is None else tuple(int(s) for s in keep)
+        if any(b <= a for a, b in zip(steps, steps[1:], strict=False)) or any(
+            s < 1 or s > n_macro for s in steps
+        ):
+            raise ValueError(f"保留步必须是 1 到 {n_macro} 之间严格递增的宏步序号。")
+        y = self._augment(x0, with_stm)
+        epoch = self.ephemeris.epoch(node)
+        y, ylo, kept = self._gbs(epoch, 0.0, y, NODE_S / TU / n_macro, n_macro, steps)
+        end = y + ylo
+        samples = sample_stm = None
+        if kept is not None:
+            samples = kept[..., :6]
+            sample_stm = self._stm(kept, with_stm)
+        return SegmentIntegration(end[:, :6], self._stm(end, with_stm), samples, sample_stm)
 
     def rhs_at(self, t: float, y: np.ndarray) -> np.ndarray:
         """单一双精度历元下的状态导数，供变步长积分器使用。
@@ -700,6 +760,18 @@ class BatchIntegrator:
         """
         positions = self.ephemeris.evaluate_double(t * TU).positions
         return self.force_model.rhs(y, positions)
+
+    @staticmethod
+    def _augment(x0: np.ndarray, with_stm: bool) -> np.ndarray:
+        """状态后接按行展开的 6x6 单位 STM，得到 42 列的增广状态；不传播 STM 时只复制。"""
+        if not with_stm:
+            return x0.copy()
+        return np.concatenate([x0, np.tile(np.eye(6).reshape(36), (x0.shape[0], 1))], axis=1)
+
+    @staticmethod
+    def _stm(y: np.ndarray, with_stm: bool) -> np.ndarray | None:
+        """从增广状态取出按行展开的 6x6 STM，形状 ``(..., 6, 6)``；不传播 STM 时为 None。"""
+        return y[..., 6:].reshape(*y.shape[:-1], 6, 6) if with_stm else None
 
     @staticmethod
     def _piece_end(m: int, t1: float, direction: float) -> tuple[float, float]:
@@ -716,14 +788,23 @@ class BatchIntegrator:
         return self.force_model.rhs(y, epoch.positions(offset_s + tau * TU))
 
     def _gbs(
-        self, epoch: EpochEvaluation, offset_s: float, y: np.ndarray, h: float, n_macro: int
-    ) -> tuple[np.ndarray, np.ndarray]:
+        self,
+        epoch: EpochEvaluation,
+        offset_s: float,
+        y: np.ndarray,
+        h: float,
+        n_macro: int,
+        keep: Sequence[int] | None = None,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
         """一个节点段内推进 ``n_macro`` 个宏步，每步 ``h``（TU，负值后向）。
 
-        返回宏步结束时的状态高位部分与 Kahan 补偿的低位部分。
+        返回宏步结束时的状态高位部分与 Kahan 补偿的低位部分。``keep`` 给出时，
+        另返回这些宏步末的高低位合并结果（``y + ylo``），形状 ``(len(keep), N, width)``。
         """
         seq = self.sequence
         ylo = np.zeros_like(y)
+        wanted = () if keep is None else tuple(keep)
+        kept = np.empty((len(wanted), *y.shape)) if wanted else None
         for s in range(n_macro):
             tau0 = s * h
             f0 = self._rhs(epoch, offset_s, tau0, y)
@@ -744,7 +825,9 @@ class BatchIntegrator:
             ynew = y + inc
             ylo = inc - (ynew - y)
             y = ynew
-        return y, ylo
+            if kept is not None and (s + 1) in wanted:
+                kept[wanted.index(s + 1)] = y + ylo
+        return y, ylo, kept
 
 
 # ---------------------------------------------------------------------------

@@ -166,6 +166,24 @@ def test_epoch_outside_coverage_or_off_grid_is_rejected(ephemeris: De430Ephemeri
 
 
 @requires_de430
+@pytest.mark.data
+def test_double_epoch_rejects_nonzero_offset(ephemeris: De430Ephemeris) -> None:
+    """单一双精度历元求值拒绝非零偏移，零偏移与分裂历元的非零偏移照常求值。"""
+    evaluation = ephemeris.epoch_double(np.array([0.0, 3.0 * DAY_S]))
+    nb = len(DE430_EXTERNAL_BODIES)
+
+    with pytest.raises(ValueError, match="非零偏移"):
+        evaluation.positions(1.0)
+    with pytest.raises(ValueError, match="非零偏移"):
+        evaluation.states(np.array([0.0, 1.0]))
+
+    assert evaluation.positions(0.0).shape == (2, nb, 3)
+    assert evaluation.states().positions.shape == (2, nb, 3)
+    split = ephemeris.epoch((2 * np.arange(2) - 0.5) * DAY_S)
+    assert split.positions(1.0).shape == (2, nb, 3)
+
+
+@requires_de430
 @requires_spice
 @requires_native_symbols("spice_furnsh", "spice_spkezr", "spice_unload")
 @pytest.mark.data
@@ -377,6 +395,67 @@ def test_zero_length_interval_returns_input(integrator: BatchIntegrator) -> None
     assert np.array_equal(x[0], S46M_X0)
     assert phi is not None
     assert np.array_equal(phi[0], np.eye(6))
+
+
+@requires_de430
+@pytest.mark.integrator
+def test_segments_match_integrate_from_each_node(integrator: BatchIntegrator) -> None:
+    """各段从自己的节点历元积分到段末，与逐段调用 ``integrate`` 的结果一致。"""
+    rng = np.random.default_rng(991)
+    m = np.arange(-3, 4)
+    node_et = (2 * m - 0.5) * DAY_S
+    states = S46M_X0 + 1e-3 * rng.standard_normal((m.size, 6))
+    day = DAY_S / TU
+
+    result = integrator.integrate_segments(node_et, states, with_stm=True)
+
+    assert result.states.shape == (m.size, 6)
+    assert result.stm is not None and result.stm.shape == (m.size, 6, 6)
+    assert result.samples is None and result.sample_stm is None
+    for j in range(m.size):
+        t0 = node_et[j] / TU
+        x, phi = integrator.integrate(states[j], t0, t0 + 2.0 * day, with_stm=True)
+        assert phi is not None
+        assert np.max(np.abs(result.states[j] - x[0])) <= 1e-13
+        assert np.max(np.abs(result.stm[j] - phi[0])) <= 1e-12
+
+
+@requires_de430
+@pytest.mark.integrator
+def test_segment_samples_match_integrate_to_each_sample(integrator: BatchIntegrator) -> None:
+    """段内保留步的状态与 STM 等于积分到该时刻的结果。"""
+    node_et = (2 * np.arange(-1, 2) - 0.5) * DAY_S
+    states = np.tile(S46M_X0, (node_et.size, 1))
+    day = DAY_S / TU
+
+    result = integrator.integrate_segments(node_et, states, with_stm=True, keep=(4, 8, 12, 16))
+
+    assert result.samples is not None and result.samples.shape == (4, node_et.size, 6)
+    assert result.sample_stm is not None and result.sample_stm.shape == (4, node_et.size, 6, 6)
+    for j in range(node_et.size):
+        for k in range(4):
+            t0 = node_et[j] / TU
+            x, phi = integrator.integrate(S46M_X0, t0, t0 + (k + 1) * 0.5 * day, with_stm=True)
+            assert phi is not None
+            assert np.max(np.abs(result.samples[k, j] - x[0])) <= 1e-13
+            assert np.max(np.abs(result.sample_stm[k, j] - phi[0])) <= 1e-12
+        assert np.max(np.abs(result.samples[3, j] - result.states[j])) <= 1e-13
+
+
+@pytest.mark.integrator
+def test_segments_reject_invalid_requests(ephemeris: De430Ephemeris) -> None:
+    """宏步不整除节点段、保留步越界或状态与节点数不符时报错。"""
+    force = PointMassForceModel(MU_EARTH, EXTERNAL_MU)
+    node_et = np.array([-0.5 * DAY_S])
+
+    with pytest.raises(ValueError, match="整除"):
+        BatchIntegrator(force, ephemeris, macro_days=0.3).integrate_segments(node_et, S46M_X0)
+    with pytest.raises(ValueError, match="保留步"):
+        BatchIntegrator(force, ephemeris).integrate_segments(node_et, S46M_X0, keep=(0, 4))
+    with pytest.raises(ValueError, match="保留步"):
+        BatchIntegrator(force, ephemeris).integrate_segments(node_et, S46M_X0, keep=(17,))
+    with pytest.raises(ValueError, match="形状"):
+        BatchIntegrator(force, ephemeris).integrate_segments(node_et, np.zeros((2, 6)))
 
 
 @pytest.mark.integrator
