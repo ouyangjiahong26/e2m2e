@@ -82,6 +82,7 @@ from scripts.research.ephem_parallel import (  # noqa: E402
 )
 
 __all__ = [
+    "J_S",
     "LAMBDA0_REF",
     "NAFF_TERMS",
     "RATIO_REF",
@@ -106,8 +107,9 @@ __all__ = [
 
 #: 2x2 辛形式，起点基的每一对模态向量用。
 _J2 = np.array([[0.0, 1.0], [-1.0, 0.0]])
-#: 起点基的目标辛形式 blkdiag(J2, J2, J2)。
-_J_S = np.block(
+#: 起点基与长期 B 的目标辛形式 blkdiag(J2, J2, J2)，列序 (q1, p1, q2, p2, q3, p3)。
+#: 长期 B（#992）共用这一个定义。
+J_S = np.block(
     [[_J2, np.zeros((2, 4))], [np.zeros((2, 2)), _J2, np.zeros((2, 2))], [np.zeros((2, 4)), _J2]]
 )
 
@@ -865,7 +867,7 @@ def _assemble(
     )
     f0 = np.linalg.pinv(constraints) @ np.array([1.0, 0.0, 0.0, 0.0, 0.0])
     raw_b0 = np.column_stack([p0, f0, q_p, p_p, q_v, p_v])
-    raw_defect = float(np.linalg.norm(raw_b0.T @ SYMPLECTIC_J @ raw_b0 - _J_S, "fro"))
+    raw_defect = float(np.linalg.norm(raw_b0.T @ SYMPLECTIC_J @ raw_b0 - J_S, "fro"))
     b0 = symplectic_gram_schmidt(raw_b0)
     kappa = float(
         np.sum(t * np.sum(p_t * (phi @ f0), axis=1)) / np.sum(t**2 * np.sum(p_t * p_t, axis=1))
@@ -903,7 +905,7 @@ def _assemble(
         gram_eigenvalues=decomposition.gram_eigenvalues,
         p0_alignment=p0_alignment,
         tangent_check=decomposition.tangent_check,
-        symplectic_defect_b0=float(np.linalg.norm(b0.T @ SYMPLECTIC_J @ b0 - _J_S, "fro")),
+        symplectic_defect_b0=float(np.linalg.norm(b0.T @ SYMPLECTIC_J @ b0 - J_S, "fro")),
         symplectic_defect_raw=raw_defect,
         col_max=col_norm.max(axis=0),
         norm_max=float(np.linalg.norm(b_t[::50], 2, axis=(1, 2)).max()),
@@ -947,7 +949,7 @@ def evaluate_acceptance(
     Returns:
         逐条判定，含实测值、判据与结论。
     """
-    b0_defect = float(np.max(np.abs(result.b0.T @ SYMPLECTIC_J @ result.b0 - _J_S)))
+    b0_defect = float(np.max(np.abs(result.b0.T @ SYMPLECTIC_J @ result.b0 - J_S)))
     d_expected = np.zeros((6, 6))
     d_expected[0, 1] = result.kappa
     d_expected[2:4, 2:4] = -result.nu_p * _J2
