@@ -59,7 +59,7 @@ from pathlib import Path
 from typing import NamedTuple, cast
 
 import numpy as np
-from scipy.linalg import expm
+from scipy.linalg import expm, logm
 from scipy.optimize import least_squares
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -112,6 +112,7 @@ __all__ = [
     "ResearchExpectation",
     "build_long_term_b",
     "column_rms",
+    "constant_normal_form_defect",
     "evaluate_acceptance",
     "evaluate_b",
     "format_report",
@@ -256,6 +257,7 @@ class LongTermB:
         lm_status: 四次求解各自的终止状态，取 scipy 的状态码，0 表示达到函数求值上限。
         stm_defect_before: 投影前段内 STM 辛缺陷的最大值。
         stm_defect_after: 投影后段内 STM 辛缺陷的最大值。
+        max_evaluations: 选取时每次 Levenberg-Marquardt 求解的函数求值上限。
     """
 
     b0: np.ndarray
@@ -286,6 +288,7 @@ class LongTermB:
     lm_status: tuple[int, ...]
     stm_defect_before: float
     stm_defect_after: float
+    max_evaluations: int = MAX_FUNCTION_EVALUATIONS
 
 
 #: :class:`LongTermB` 的字段名，产物按它逐字段读写。
@@ -422,6 +425,7 @@ def _select(
     node_et: np.ndarray,
     stride: int,
     window: tuple[float, float],
+    max_evaluations: int = MAX_FUNCTION_EVALUATIONS,
 ) -> tuple[np.ndarray, float, float, float, tuple[int, ...], tuple[int, ...]]:
     """两级 Levenberg-Marquardt 选取。
 
@@ -457,7 +461,7 @@ def _select(
             "ftol": 1e-15,
             "xtol": 1e-14,
             "gtol": 1e-14,
-            "max_nfev": MAX_FUNCTION_EVALUATIONS,
+            "max_nfev": max_evaluations,
         }
         solution = least_squares(residual, z0, **options)
         evaluations.append(int(solution.nfev))
@@ -484,6 +488,7 @@ def build_long_term_b(
     *,
     stride: int = DEFAULT_STRIDE,
     select_window: tuple[float, float] | None = None,
+    max_evaluations: int = MAX_FUNCTION_EVALUATIONS,
 ) -> LongTermB:
     """由参考轨道与 Floquet 起点基构造长期 B。
 
@@ -493,6 +498,7 @@ def build_long_term_b(
         stride: 选取用的节点步长。
         select_window: 选取窗口 ``(起点, 终点)``，单位年，缺省取整条节点链的跨度。
             窗口只限制哪些节点参与选取准则，B 与 D 仍在整条节点链上重建。
+        max_evaluations: 每次 Levenberg-Marquardt 求解的函数求值上限。
 
     Returns:
         长期 B、常数标准型、节点与采样上的 B 以及诊断量。
@@ -585,7 +591,7 @@ def build_long_term_b(
     if not np.any(_window_mask(node_et, window)):
         raise ValueError(f"选取窗口 {window[0]} 到 {window[1]} 年内没有节点。")
     theta, cost0, cost_stage1, cost1, evaluations, status = _select(
-        base, d0, node_et, stride, window
+        base, d0, node_et, stride, window, max_evaluations
     )
 
     b_start = b0 @ expm(-J_S @ _symmetric_generator(theta))
@@ -622,6 +628,7 @@ def build_long_term_b(
         lm_status=status,
         stm_defect_before=stm_defect_before,
         stm_defect_after=stm_defect_after,
+        max_evaluations=max_evaluations,
     )
 
 
@@ -762,6 +769,47 @@ def column_rms(result: LongTermB) -> tuple[float, float, float]:
     return float(b1), float(b2), float(b1 * b2)
 
 
+def constant_normal_form_defect(
+    reference_orbit: ReferenceGrid,
+    result: LongTermB,
+) -> np.ndarray:
+    """每个 2 天节点段上有效常数标准型与 ``D`` 的最大差，验证 A2 的常数性。
+
+    研究包 ``validation/dm_val_nf`` 的口径：段内变换后的流是
+    ``E_j = B_{j+1}^{-1} Phi_j B_j``，有效常数矩阵 ``D_j = log(E_j) / h``，
+    哈密顿形式 ``S_j = -J_s D_j``。``S_j`` 与 ``D`` 给出的 ``S`` 的差逐段取最大元素，
+    量纲为一。``B`` 的逆按研究包写法 ``-J_s B^T J`` 计算，``J`` 是标准辛形式，
+    ``J_s`` 是起点基与长期 B 的目标形式。
+
+    Args:
+        reference_orbit: 参考轨道，提供 2 天节点上的旋转系 STM。
+        result: 长期 B，提供节点上的 B 与常数标准型 ``D``。
+
+    Returns:
+        逐段的 ``max |S_j - S|``，形状 ``(节点段数,)``。
+
+    Raises:
+        ValueError: 节点网格与 STM 的段数不符，或节点历元不是等间距 2 天。
+    """
+    segments = result.node_et.size - 1
+    if reference_orbit.stm_rotating.shape != (segments, 4, 6, 6):
+        raise ValueError(
+            f"STM 的形状是 {reference_orbit.stm_rotating.shape}，应为 ({segments}, 4, 6, 6)。"
+        )
+    node_t = result.node_et / TU
+    step = node_t[1] - node_t[0]
+    if not np.allclose(np.diff(node_t), step, rtol=0.0, atol=1e-9 * step):
+        raise ValueError("节点历元必须等间距。")
+    target = -J_S @ result.d
+    defects = np.empty(segments)
+    for j in range(segments):
+        symplectic_inverse = -J_S @ result.node_b[j + 1].T @ SYMPLECTIC_J
+        effective = symplectic_inverse @ reference_orbit.stm_rotating[j, 3] @ result.node_b[j]
+        generator = np.real(logm(effective)) / step
+        defects[j] = float(np.max(np.abs(-J_S @ generator - target)))
+    return defects
+
+
 def _relative(value: float, expected: float) -> float:
     """相对差 ``|value - expected| / |expected|``。"""
     return abs(value - expected) / abs(expected)
@@ -842,7 +890,7 @@ def write_products(
             "cost0": result.cost0,
             "cost_stage1": result.cost_stage1,
             "cost1": result.cost1,
-            "max_function_evaluations": MAX_FUNCTION_EVALUATIONS,
+            "max_function_evaluations": result.max_evaluations,
             "function_evaluations": list(result.lm_evaluations),
             "status": list(result.lm_status),
             "status_note": (
@@ -967,6 +1015,8 @@ def load_products(manifest_path: str | os.PathLike[str]) -> LongTermB:
         values[field] = float(values[field])
     for field in ("stride", "anchor_index"):
         values[field] = int(values[field])
+    if "max_evaluations" in values:
+        values["max_evaluations"] = int(values["max_evaluations"])
     if "select_window" in values:
         values["select_window"] = tuple(float(value) for value in values["select_window"])
     else:

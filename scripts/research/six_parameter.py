@@ -85,10 +85,12 @@ __all__ = [
     "ExampleResult",
     "PhysicalScales",
     "ResearchExpectation",
+    "canonical_invariants",
     "compute_physical_scales",
     "evaluate_acceptance",
     "format_report",
     "from_z",
+    "gauge_scale",
     "load_products",
     "main",
     "params_to_state",
@@ -944,9 +946,33 @@ def _relative(value: float, expected: float) -> float:
     return abs(value - expected) / abs(expected)
 
 
-def _gauge_scale(scales: PhysicalScales, expected: ResearchExpectation) -> float:
-    """研究包 B 相对本仓库 B 的规范尺度 s，``kappa_doc = kappa / s^2``。"""
-    return float(np.sqrt(scales.kappa / expected.kappa))
+def gauge_scale(scales: PhysicalScales, reference_kappa: float) -> float:
+    """本仓库 B 相对参考剪切系数的规范尺度 s，``kappa_ref = kappa / s^2``。
+
+    ``b1`` 乘 ``s``、``b2`` 除以 ``s`` 时 ``kappa`` 除以 ``s^2``，所以由两个剪切系数
+    之比开方得到。参考值取研究包记录的同一窗口 ``kappa``。
+    """
+    return float(np.sqrt(scales.kappa / reference_kappa))
+
+
+def canonical_invariants(scales: PhysicalScales, product: float | None = None) -> dict[str, float]:
+    """规范不变量：前三项对规范尺度不变，``rms|b1| rms|b2|`` 与规范无关但随窗口改变。
+
+    Args:
+        scales: 物理换算系数。
+        product: ``rms|b1| rms|b2|``，给出时一并返回。
+
+    Returns:
+        按名称索引的不变量。
+    """
+    invariants = {
+        "c_theta_s_r": float(scales.c_theta * scales.s_r),
+        "c_theta_kappa_over_s_r": float(scales.c_theta * scales.kappa / scales.s_r),
+        "kappa_over_s_r_squared": float(scales.kappa / scales.s_r**2),
+    }
+    if product is not None:
+        invariants["rms_b1_rms_b2"] = float(product)
+    return invariants
 
 
 def _gauge_invariants(
@@ -957,20 +983,13 @@ def _gauge_invariants(
     前三项对规范尺度不变，可直接与文档值比较。``rms|b1| rms|b2|`` 也与规范无关，
     但随选取窗口改变，未传入长期 B 时省略。
     """
-    invariants = {
-        "c_theta_s_r": (
-            scales.c_theta * scales.s_r,
-            expected.c_theta * expected.s_r,
-        ),
-        "c_theta_kappa_over_s_r": (
-            scales.c_theta * scales.kappa / scales.s_r,
-            expected.c_theta * expected.kappa / expected.s_r,
-        ),
-        "kappa_over_s_r_squared": (
-            scales.kappa / scales.s_r**2,
-            expected.kappa / expected.s_r**2,
-        ),
+    computed = canonical_invariants(scales)
+    reference = {
+        "c_theta_s_r": expected.c_theta * expected.s_r,
+        "c_theta_kappa_over_s_r": expected.c_theta * expected.kappa / expected.s_r,
+        "kappa_over_s_r_squared": expected.kappa / expected.s_r**2,
     }
+    invariants = {name: (value, reference[name]) for name, value in computed.items()}
     if product is not None:
         invariants["rms_b1_rms_b2"] = (product, expected.product_full)
     return invariants
@@ -985,7 +1004,7 @@ def format_report(
 ) -> str:
     """标定值、与文档值的对照、各模式示例与逐条验收判定的文本报告。"""
     expected = S46M_EXPECT
-    scale = _gauge_scale(scales, expected)
+    scale = gauge_scale(scales, expected.kappa)
     invariants = _gauge_invariants(scales, expected, product)
     lines = [
         f"c_theta {scales.c_theta:.6f}（文档 {expected.c_theta:g}，"
@@ -1236,7 +1255,7 @@ def write_products(
     expected = S46M_EXPECT
     computed = asdict(scales)
     product_rms = column_rms(long_term_b)[2] if long_term_b is not None else None
-    gauge_scale = _gauge_scale(scales, expected)
+    scale_factor = gauge_scale(scales, expected.kappa)
     gauge_invariants = _gauge_invariants(scales, expected, product_rms)
     invariant_note = "前三项对规范尺度不变，并与文档值吻合。"
     if product_rms is not None:
@@ -1260,7 +1279,7 @@ def write_products(
                 "kappa 之比定出，c_theta 与 s_r 的差异由 s 解释。三个规范不变量与文档值"
                 "相对差最大 2.1e-5，说明选取窗口的残余影响在 1e-5 到 2e-5 量级。"
             ),
-            "gauge_scale": gauge_scale,
+            "gauge_scale": scale_factor,
             "gauge_relation": (
                 "s = sqrt(kappa / kappa_doc)，b1 乘 s、b2 除以 s、kappa 除以 s^2、"
                 "s_r 除以 s、c_theta 乘 s"
