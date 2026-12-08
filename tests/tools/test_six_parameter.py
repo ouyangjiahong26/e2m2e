@@ -252,6 +252,10 @@ def _synthetic_b(sample_states: np.ndarray) -> LongTermB:
         ratio=1.0,
         lambda0=1.0,
         stride=1,
+        select_window=(
+            float(_SAMPLE_ET[0] / DAY_S / YEAR_DAYS),
+            float(_SAMPLE_ET[-1] / DAY_S / YEAR_DAYS),
+        ),
         node_et=_SAMPLE_ET[::4],
         sample_et=_SAMPLE_ET,
         node_b=b[::4],

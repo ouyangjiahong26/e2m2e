@@ -51,6 +51,7 @@ from scripts.research.floquet_start import write_products as write_floquet_start
 from scripts.research.long_term_b import (  # noqa: E402
     LongTermB,
     ReferenceGrid,
+    _column_rms,
     _selection_residual,
     build_long_term_b,
     evaluate_acceptance,
@@ -358,6 +359,54 @@ def test_chain_is_symplectic_and_continuous_on_the_analytic_grid() -> None:
         assert np.max(np.abs(np.linalg.det(gram) - 1.0)) < 1e-12
 
 
+@pytest.mark.theory
+def test_selection_window_restricts_the_criterion_but_not_the_chain() -> None:
+    """选取窗口只限制参与准则的节点，B 与 D 仍在整条节点链上重建，乘积按窗口统计。"""
+    grid = _toy_grid()
+    start = _toy_start()
+    full = build_long_term_b(grid, start, stride=_TOY_STRIDE)
+    window = (-0.1, 0.1)
+    windowed = build_long_term_b(grid, start, stride=_TOY_STRIDE, select_window=window)
+
+    years = grid.node_et / DAY_S / YEAR_DAYS
+    assert full.select_window == pytest.approx((years[0], years[-1]))
+    assert windowed.select_window == window
+    # 准则看到的节点集合不同，起始 cost 与选出的参数都随之改变。
+    assert windowed.cost0 != pytest.approx(full.cost0, rel=1e-12)
+    assert not np.allclose(windowed.theta, full.theta, rtol=0.0, atol=1e-12)
+    # 节点链与采样仍覆盖整条链。
+    assert np.array_equal(windowed.node_et, grid.node_et)
+    assert np.array_equal(windowed.sample_et, grid.sample_et)
+    assert windowed.node_b.shape == full.node_b.shape
+    assert windowed.sample_b.shape == full.sample_b.shape
+    assert np.max(windowed.continuity) <= 1e-14
+    assert np.max(windowed.normalized_defect) <= 1e-14
+    # 乘积只在窗口内的节点上统计：窗口外的节点不影响结果。
+    inside = (years >= window[0]) & (years <= window[1])
+    assert 0 < int(inside.sum()) < years.size
+    node_b = windowed.node_b[inside]
+    b1 = np.sqrt(np.mean(np.sum(node_b[:, :, 0] ** 2, axis=1)))
+    b2 = np.sqrt(np.mean(np.sum(node_b[:, :, 1] ** 2, axis=1)))
+    assert float(b1 * b2) == pytest.approx(_column_rms(windowed)[2], rel=1e-15)
+    outside = windowed.node_b.copy()
+    outside[~inside] *= 3.0
+    assert _column_rms(replace(windowed, node_b=outside))[2] == pytest.approx(
+        _column_rms(windowed)[2], rel=1e-15
+    )
+
+
+@pytest.mark.orchestration
+def test_build_rejects_an_unusable_selection_window() -> None:
+    """选取窗口起止颠倒或窗口内没有节点时明确报错。"""
+    grid = _toy_grid()
+    start = _toy_start()
+
+    with pytest.raises(ValueError, match="晚于终点"):
+        build_long_term_b(grid, start, stride=_TOY_STRIDE, select_window=(0.1, -0.1))
+    with pytest.raises(ValueError, match="没有节点"):
+        build_long_term_b(grid, start, stride=_TOY_STRIDE, select_window=(10.0, 20.0))
+
+
 @pytest.mark.orchestration
 def test_build_rejects_unusable_grids_and_stride() -> None:
     """网格形状不对、缺 ET -0.5 天的节点或步长不为正时明确报错。"""
@@ -524,7 +573,7 @@ def test_evaluate_b_covers_the_window_edges_and_rejects_times_outside(
 
 
 def _write_reference_orbit_product(
-    directory: Path, grid, schema: str = "e2m2e.ephem_dro_reference/2"
+    directory: Path, grid, schema: str = "e2m2e.ephem_dro_reference/3"
 ) -> Path:
     """按 #996 的产物格式写一份参考轨道产物：npz 加带校验和的 manifest。"""
     directory.mkdir(parents=True, exist_ok=True)
@@ -589,7 +638,7 @@ def test_products_round_trip_with_manifest(tmp_path: Path, toy_result: LongTermB
     loaded = load_products(manifest_path)
 
     assert manifest_path == tmp_path / "manifest.json"
-    assert manifest["schema"] == "e2m2e.long_term_b/1"
+    assert manifest["schema"] == "e2m2e.long_term_b/2"
     assert manifest["window"]["node_count"] == toy_result.node_et.size
     assert manifest["window"]["sample_count"] == toy_result.sample_et.size
     assert manifest["window"]["node_et_start_s"] == float(toy_result.node_et[0])
@@ -597,6 +646,7 @@ def test_products_round_trip_with_manifest(tmp_path: Path, toy_result: LongTermB
     assert manifest["gauge"]["lambda0"] == pytest.approx(toy_result.lambda0, rel=1e-15)
     assert manifest["gauge"]["r"] == pytest.approx(toy_result.ratio, rel=1e-15)
     assert manifest["selection"]["stride"] == _TOY_STRIDE
+    assert manifest["selection"]["window_years"] == list(toy_result.select_window)
     assert manifest["selection"]["theta"] == pytest.approx(toy_result.theta.tolist(), rel=1e-15)
     assert manifest["selection"]["cost0"] == pytest.approx(toy_result.cost0, rel=1e-15)
     assert manifest["selection"]["cost1"] == pytest.approx(toy_result.cost1, rel=1e-15)
@@ -645,6 +695,34 @@ def test_load_products_detects_a_modified_file_and_another_schema(
 
 
 @pytest.mark.aux
+def test_load_products_reads_a_first_version_product(tmp_path: Path, toy_result: LongTermB) -> None:
+    """第一版产物没有 select_window 字段，读回时用节点跨度补齐，其余字段原样返回。"""
+    manifest_path = write_products(toy_result, tmp_path)
+    product = tmp_path / "long_term_b.npz"
+    with np.load(product) as data:
+        arrays = {name: data[name] for name in data.files if name != "select_window"}
+    np.savez_compressed(product, **arrays)
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["schema"] = "e2m2e.long_term_b/1"
+    manifest["files"] = [
+        {
+            "name": product.name,
+            "bytes": product.stat().st_size,
+            "sha256": hashlib.sha256(product.read_bytes()).hexdigest(),
+        }
+    ]
+    manifest_path.write_text(json.dumps(manifest, ensure_ascii=False), encoding="utf-8")
+
+    loaded = load_products(manifest_path)
+
+    years = toy_result.node_et / DAY_S / YEAR_DAYS
+    assert loaded.select_window == pytest.approx((years[0], years[-1]))
+    assert np.array_equal(loaded.node_b, toy_result.node_b)
+    assert loaded.kappa == toy_result.kappa
+    assert loaded.stride == toy_result.stride
+
+
+@pytest.mark.aux
 def test_load_reference_grid_reads_a_reference_orbit_product(tmp_path: Path) -> None:
     """按 #996 的 manifest 读回网格，先核对 schema 与文件校验和。"""
     grid = _toy_grid()
@@ -662,6 +740,10 @@ def test_load_reference_grid_reads_a_reference_orbit_product(tmp_path: Path) -> 
     )
     with pytest.raises(ValueError, match="schema"):
         load_reference_grid(other)
+    second = _write_reference_orbit_product(
+        tmp_path / "second", grid, schema="e2m2e.ephem_dro_reference/2"
+    )
+    assert np.array_equal(load_reference_grid(second).node_et, grid.node_et)
     (tmp_path / "reference_orbit.npz").write_bytes(b"broken")
     with pytest.raises(ValueError, match="校验和"):
         load_reference_grid(manifest_path)
@@ -780,6 +862,47 @@ def test_cli_writes_products_for_a_synthetic_window(tmp_path: Path, capsys) -> N
     ]
     assert "产物" in capsys.readouterr().out
     load_products(output / "manifest.json")
+
+
+@pytest.mark.interface
+def test_cli_takes_a_selection_window(tmp_path: Path) -> None:
+    """命令行接受 --select-window，manifest 记下窗口，缺省取整条节点链的跨度。"""
+    floquet = _write_floquet_start_product(tmp_path / "floquet", _toy_start())
+    orbit = _write_reference_orbit_product(tmp_path / "orbit", _toy_grid())
+    grid = _toy_grid()
+    years = grid.node_et / DAY_S / YEAR_DAYS
+
+    windowed = main(
+        [
+            "--run",
+            "--floquet",
+            str(floquet),
+            "--orbit",
+            str(orbit),
+            "--select-window",
+            "-0.1",
+            "0.1",
+            "--output",
+            str(tmp_path / "windowed"),
+        ]
+    )
+    whole = main(
+        [
+            "--run",
+            "--floquet",
+            str(floquet),
+            "--orbit",
+            str(orbit),
+            "--output",
+            str(tmp_path / "whole"),
+        ]
+    )
+
+    assert windowed == 1 and whole == 1
+    manifest = json.loads((tmp_path / "windowed" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["selection"]["window_years"] == [-0.1, 0.1]
+    whole_manifest = json.loads((tmp_path / "whole" / "manifest.json").read_text(encoding="utf-8"))
+    assert whole_manifest["selection"]["window_years"] == pytest.approx([years[0], years[-1]])
 
 
 @pytest.mark.theory

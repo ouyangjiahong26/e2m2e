@@ -23,12 +23,24 @@ Frobenius 范数，与 X 的形状无关。w 与 nu_v 因此是准则的零空�
 起点基的 nu_p、nu_v 与优化路径，不是拟合出的频率。第三步用选定的 B(0) 与 D 在精确
 节点链上重建 B，并给出 0.5 天采样。
 
+``select_window`` 按研究包 ``dm_B_select`` 的 ``window`` 限制参与准则的节点范围，
+先按节点历元筛选，再从窗口内第一个节点起取步长。窗口只影响选取，B 与 D 仍在整条
+节点链上重建。研究包 ``dm_B_build`` 对同一条轨道做两次选取：±300 年窗口与全范围。
+
 运行（仓库根目录，不需要内核）::
 
     .venv/bin/python scripts/research/long_term_b.py --run \
         --floquet ~/codes/e2m2e-research/artifacts/issue995/floquet_start_s46m/manifest.json \
         --orbit ~/codes/e2m2e-research/artifacts/issue996/ephem_dro_s46m_140y/manifest.json \
         --output scripts/research/output/long_term_b_s46m
+
+全时段轨道上的 ±300 年选取（#998）::
+
+    .venv/bin/python scripts/research/long_term_b.py --run \
+        --floquet ~/codes/e2m2e-research/artifacts/issue995/floquet_start_s46m/manifest.json \
+        --orbit ~/codes/e2m2e-research/artifacts/issue998/ephem_dro_s46m_full/manifest.json \
+        --select-window -300 300 \
+        --output scripts/research/output/long_term_b_s46m_p300
 
 默认 pytest 不跑长弧，只覆盖解析合成网格与 ±0.1 年短弧。
 """
@@ -121,11 +133,16 @@ REQUIRED_COVERAGE_YEARS = (-60.0, 140.0)
 #: 起点基的初值与参考轨道 ET 0 采样状态的最大差，6 维状态的 2 范数，LU 与 LU/TU 混合。
 #: 研究包要求起点基与参考轨道属于同一个状态，不一致时选取会落到 kappa 接近零的坏极小。
 STATE_TOLERANCE = 1e-9
-#: 读取参考轨道产物的 manifest schema。
-REFERENCE_ORBIT_SCHEMA = "e2m2e.ephem_dro_reference/2"
+#: 读取参考轨道产物的 manifest schema。#996 的 ±140 年产物是第二版，本 issue 的全时段
+#: 产物是第三版，两版只差 ``extension`` 里的窗口键，网格数组相同。
+REFERENCE_ORBIT_SCHEMAS = ("e2m2e.ephem_dro_reference/2", "e2m2e.ephem_dro_reference/3")
 _PRODUCT_NAME = "long_term_b.npz"
 _MANIFEST_NAME = "manifest.json"
-_MANIFEST_SCHEMA = "e2m2e.long_term_b/1"
+#: 写出的 manifest schema。
+_MANIFEST_SCHEMA = "e2m2e.long_term_b/2"
+#: 读回长期 B 产物时接受的 manifest schema。#992 的 ±140 年产物是第一版，没有
+#: ``select_window`` 字段，读回时用节点跨度补齐；第一版的乘积本来就按整条节点链统计。
+_MANIFEST_SCHEMAS = ("e2m2e.long_term_b/1", "e2m2e.long_term_b/2")
 #: 每次 Levenberg-Marquardt 求解的函数求值上限，取研究包 MaxFunctionEvaluations。
 #: 研究包另设 MaxIterations 400，scipy 的 ``lm`` 方法只有 ``max_nfev`` 一个预算，
 #: 它是否计入雅可比的差分求值随 scipy 版本而变，所以按函数求值数给足预算，
@@ -219,6 +236,7 @@ class LongTermB:
         ratio: 起点基的比值 ``r = |B0(:,2)| / |B0(:,1)|``。
         lambda0: 平衡规范的尺度。
         stride: 选取用的节点步长。
+        select_window: 选取窗口，单位年，``(起点, 终点)``，缺省取整条节点链的跨度。
         node_et: 节点历元，s，形状 ``(M,)``。
         sample_et: 采样历元，s，形状 ``(4(M-1)+1,)``。
         node_b: 节点上的 B，形状 ``(M, 6, 6)``。
@@ -248,6 +266,7 @@ class LongTermB:
     ratio: float
     lambda0: float
     stride: int
+    select_window: tuple[float, float]
     node_et: np.ndarray
     sample_et: np.ndarray
     node_b: np.ndarray
@@ -397,15 +416,22 @@ def _selection_residual(
 
 
 def _select(
-    base: np.ndarray, d0: np.ndarray, node_t: np.ndarray, stride: int
+    base: np.ndarray,
+    d0: np.ndarray,
+    node_et: np.ndarray,
+    stride: int,
+    window: tuple[float, float],
 ) -> tuple[np.ndarray, float, float, float, tuple[int, ...], tuple[int, ...]]:
     """两级 Levenberg-Marquardt 选取。
 
     返回参数、选取前、第一级后、第二级后的 cost，以及四次求解的函数求值数与终止状态。
     雅可比用中心差分（研究包 ``lsqnonlin`` 的 ``FiniteDifferenceType`` 取 ``central``）。
     每级从上一级的解出发连续求解两次，第二次用于消除第一次在步长容差处停下的残余。
+    窗口按研究包 ``dm_B_select`` 的口径先按节点历元筛选，再从窗口内第一个节点起取步长。
     """
-    sel = np.arange(0, node_t.size, stride)
+    node_t = node_et / TU
+    sel = np.flatnonzero(_window_mask(node_et, window))
+    sel = sel[::stride]
     ts = node_t[sel]
     b_sel = base[sel]
     evaluations: list[int] = []
@@ -456,6 +482,7 @@ def build_long_term_b(
     floquet_start: FloquetStart,
     *,
     stride: int = DEFAULT_STRIDE,
+    select_window: tuple[float, float] | None = None,
 ) -> LongTermB:
     """由参考轨道与 Floquet 起点基构造长期 B。
 
@@ -463,6 +490,8 @@ def build_long_term_b(
         reference_orbit: 参考轨道网格，或带同样四个数组的 ``ReferenceOrbit``。
         floquet_start: #995 的 Floquet 起点基。
         stride: 选取用的节点步长。
+        select_window: 选取窗口 ``(起点, 终点)``，单位年，缺省取整条节点链的跨度。
+            窗口只限制哪些节点参与选取准则，B 与 D 仍在整条节点链上重建。
 
     Returns:
         长期 B、常数标准型、节点与采样上的 B 以及诊断量。
@@ -545,7 +574,18 @@ def build_long_term_b(
     node_t = node_et / TU
     step = float(node_t[1] - node_t[0])
     base = _chain(phi, b0, d0, anchor_index, step)
-    theta, cost0, cost_stage1, cost1, evaluations, status = _select(base, d0, node_t, stride)
+    window = (
+        (_years(node_et[0]), _years(node_et[-1]))
+        if select_window is None
+        else (float(select_window[0]), float(select_window[1]))
+    )
+    if window[0] > window[1]:
+        raise ValueError(f"选取窗口的起点 {window[0]} 年晚于终点 {window[1]} 年。")
+    if not np.any(_window_mask(node_et, window)):
+        raise ValueError(f"选取窗口 {window[0]} 到 {window[1]} 年内没有节点。")
+    theta, cost0, cost_stage1, cost1, evaluations, status = _select(
+        base, d0, node_et, stride, window
+    )
 
     b_start = b0 @ expm(-J_S @ _symmetric_generator(theta))
     d = _normal_form(theta)
@@ -562,6 +602,7 @@ def build_long_term_b(
         ratio=ratio,
         lambda0=lambda0,
         stride=stride,
+        select_window=window,
         node_et=node_et,
         sample_et=grid.sample_et,
         node_b=node_b,
@@ -698,11 +739,23 @@ def _years(et: float) -> float:
     return float(et) / DAY_S / YEAR_DAYS
 
 
-def _column_rms(node_b: np.ndarray) -> tuple[float, float, float]:
-    """节点上切向列与作用量列的均方根范数，以及两者的乘积（与规范无关）。
+def _window_mask(node_et: np.ndarray, window: tuple[float, float]) -> np.ndarray:
+    """落在选取窗口内的节点掩码。
 
-    研究包 ``dm_B_build`` 的乘积在节点上统计。
+    年份与 :func:`_years` 用同一个表达式，缺省窗口（整条节点链的跨度）恰好选中全部
+    节点，不会因浮点舍入漏掉首尾节点。
     """
+    years = node_et / DAY_S / YEAR_DAYS
+    return (years >= window[0]) & (years <= window[1])
+
+
+def _column_rms(result: LongTermB) -> tuple[float, float, float]:
+    """选取窗口内节点上切向列与作用量列的均方根范数，以及两者的乘积（与规范无关）。
+
+    研究包 ``dm_B_build`` 的乘积在选取窗口内的节点上统计：±300 年选取只统计 ±300 年
+    内的节点，全范围选取统计全部节点。
+    """
+    node_b = result.node_b[_window_mask(result.node_et, result.select_window)]
     b1 = np.sqrt(np.mean(np.sum(node_b[:, :, 0] ** 2, axis=1)))
     b2 = np.sqrt(np.mean(np.sum(node_b[:, :, 1] ** 2, axis=1)))
     return float(b1), float(b2), float(b1 * b2)
@@ -741,7 +794,7 @@ def write_products(
         out_dir: 产物目录，不存在时创建。
         checks: 验收判定，写进 manifest。
         floquet_manifest: #995 起点基产物的 manifest 路径。
-        orbit_manifest: #996 参考轨道产物的 manifest 路径。
+        orbit_manifest: 参考轨道产物的 manifest 路径。
 
     Returns:
         manifest 路径。
@@ -752,7 +805,7 @@ def write_products(
     np.savez_compressed(product, **{field: getattr(result, field) for field in _FIELDS})
 
     expected = S46M_EXPECT
-    rms_b1, rms_b2, product_rms = _column_rms(result.node_b)
+    rms_b1, rms_b2, product_rms = _column_rms(result)
     years = (_years(result.node_et[0]), _years(result.node_et[-1]))
     manifest: dict[str, object] = {
         "schema": _MANIFEST_SCHEMA,
@@ -780,6 +833,7 @@ def write_products(
         },
         "selection": {
             "stride": result.stride,
+            "window_years": list(result.select_window),
             "free_parameters": list(FREE_PARAMETERS),
             "stage_one_parameters": list(STAGE_ONE_PARAMETERS),
             "scale": SELECTION_SCALE.tolist(),
@@ -811,9 +865,10 @@ def write_products(
         },
         "expected": {**asdict(expected), "source": "研究包 pipeline/dm_presets.m"},
         "comparison": {
-            "window_years": list(years),
+            "window_years": list(result.select_window),
             "selection": (
                 f"两级 Levenberg-Marquardt，节点步长 {result.stride}，"
+                f"选取窗口 {result.select_window[0]:g} 到 {result.select_window[1]:g} 年，"
                 "分块对角的 D（u = v = 0），准则为节点上 ||B||_F^2 的均值"
             ),
             "frequency_note": (
@@ -868,6 +923,9 @@ def write_products(
 def load_products(manifest_path: str | os.PathLike[str]) -> LongTermB:
     """按 manifest 读回长期 B，先核对产物文件的校验和。
 
+    第一版产物没有 ``select_window`` 字段，读回时用节点跨度补齐。第一版的乘积本来就按
+    整条节点链统计，语义不变。
+
     Args:
         manifest_path: manifest 路径，产物文件在同一目录。
 
@@ -875,20 +933,22 @@ def load_products(manifest_path: str | os.PathLike[str]) -> LongTermB:
         长期 B。
 
     Raises:
-        ValueError: manifest 的 schema 不是本版本，或产物文件缺失、校验和与 manifest 不符。
+        ValueError: manifest 的 schema 不在 :data:`_MANIFEST_SCHEMAS` 里，或产物文件缺失、
+            校验和与 manifest 不符。
     """
     manifest_path = Path(manifest_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("schema") != _MANIFEST_SCHEMA:
+    if manifest.get("schema") not in _MANIFEST_SCHEMAS:
         raise ValueError(
-            f"manifest 的 schema 是 {manifest.get('schema')}，本版本只读 {_MANIFEST_SCHEMA}。"
+            f"manifest 的 schema 是 {manifest.get('schema')}，"
+            f"本版本只读 {' 与 '.join(_MANIFEST_SCHEMAS)}。"
         )
     for entry in manifest["files"]:
         path = manifest_path.parent / entry["name"]
         if not path.is_file() or _sha256(path) != entry["sha256"]:
             raise ValueError(f"{entry['name']} 的校验和与 manifest 不符。")
     with np.load(manifest_path.parent / _PRODUCT_NAME) as data:
-        values = {field: data[field] for field in _FIELDS}
+        values = {field: data[field] for field in _FIELDS if field in data}
     for field in (
         "kappa",
         "nu_p",
@@ -906,13 +966,18 @@ def load_products(manifest_path: str | os.PathLike[str]) -> LongTermB:
         values[field] = float(values[field])
     for field in ("stride", "anchor_index"):
         values[field] = int(values[field])
+    if "select_window" in values:
+        values["select_window"] = tuple(float(value) for value in values["select_window"])
+    else:
+        node_et = values["node_et"]
+        values["select_window"] = (_years(node_et[0]), _years(node_et[-1]))
     for field in ("lm_evaluations", "lm_status"):
         values[field] = tuple(int(value) for value in values[field])
     return LongTermB(**values)
 
 
 def load_reference_grid(manifest_path: str | os.PathLike[str]) -> ReferenceGrid:
-    """按 #996 的 manifest 读回参考轨道网格，先核对 schema 与文件校验和。
+    """按参考轨道产物的 manifest 读回网格，先核对 schema 与文件校验和。
 
     Args:
         manifest_path: 参考轨道产物的 manifest 路径。
@@ -921,13 +986,15 @@ def load_reference_grid(manifest_path: str | os.PathLike[str]) -> ReferenceGrid:
         节点历元、采样历元、采样状态与段内旋转系 STM。
 
     Raises:
-        ValueError: manifest 的 schema 不是 #996 的版本，或文件缺失、校验和与 manifest 不符。
+        ValueError: manifest 的 schema 不在 :data:`REFERENCE_ORBIT_SCHEMAS` 里，或文件缺失、
+            校验和与 manifest 不符。
     """
     manifest_path = Path(manifest_path)
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("schema") != REFERENCE_ORBIT_SCHEMA:
+    if manifest.get("schema") not in REFERENCE_ORBIT_SCHEMAS:
         raise ValueError(
-            f"manifest 的 schema 是 {manifest.get('schema')}，本版本只读 {REFERENCE_ORBIT_SCHEMA}。"
+            f"manifest 的 schema 是 {manifest.get('schema')}，"
+            f"本版本只读 {' 与 '.join(REFERENCE_ORBIT_SCHEMAS)}。"
         )
     for entry in manifest["files"]:
         path = manifest_path.parent / entry["name"]
@@ -1004,15 +1071,17 @@ def format_report(result: LongTermB, checks: Sequence[AcceptanceCheck]) -> str:
     """关键结果、与研究值的对照与逐条验收判定的文本报告。"""
     expected = S46M_EXPECT
     start, end = _years(result.node_et[0]), _years(result.node_et[-1])
-    _, _, product_rms = _column_rms(result.node_b)
+    _, _, product_rms = _column_rms(result)
+    window = result.select_window
     lines = [
         f"窗口 {start:.2f} 到 {end:.2f} 年，{result.node_et.size} 个节点，"
         f"{result.sample_et.size} 个 0.5 天采样",
         f"lambda0 {result.lambda0:.3f}，r {result.ratio:.4f}",
-        f"选取（节点步长 {result.stride}）：cost 从 {result.cost0:.6g} 降到 "
+        f"选取（节点步长 {result.stride}，窗口 {window[0]:g} 到 {window[1]:g} 年）："
+        f"cost 从 {result.cost0:.6g} 降到 "
         f"{result.cost_stage1:.6g} 再降到 {result.cost1:.6g}",
         f"kappa {result.kappa:.7f}，nu_p {result.nu_p:.9f}，nu_v {result.nu_v:.9f}",
-        f"对照（窗口 {start:.1f} 到 {end:.1f} 年，两级 Levenberg-Marquardt，"
+        f"对照（选取窗口 {window[0]:g} 到 {window[1]:g} 年，两级 Levenberg-Marquardt，"
         f"分块对角的 D）：nu_p 相对预设 {_relative(result.nu_p, expected.nu_p):.3e}"
         f"（预设 {expected.nu_p:.9f}），"
         f"nu_v 相对预设 {_relative(result.nu_v, expected.nu_v):.3e}"
@@ -1045,7 +1114,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="S46m 的长期 B 与常数标准型（#992）。")
     parser.add_argument("--run", action="store_true", help="构造长期 B 并写出产物")
     parser.add_argument("--floquet", type=Path, help="#995 起点基产物的 manifest 路径")
-    parser.add_argument("--orbit", type=Path, help="#996 参考轨道产物的 manifest 路径")
+    parser.add_argument("--orbit", type=Path, help="参考轨道产物的 manifest 路径")
     parser.add_argument(
         "--output",
         type=Path,
@@ -1053,6 +1122,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="产物目录",
     )
     parser.add_argument("--stride", type=int, default=DEFAULT_STRIDE, help="选取用的节点步长")
+    parser.add_argument(
+        "--select-window",
+        type=float,
+        nargs=2,
+        metavar=("START_YEARS", "END_YEARS"),
+        default=None,
+        help="选取窗口的起止年数，缺省取整条节点链的跨度",
+    )
     args = parser.parse_args(argv)
     if not args.run:
         parser.error("当前只有 --run 一项功能。")
@@ -1064,7 +1141,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         floquet_start = load_floquet_start(args.floquet)
         grid = load_reference_grid(args.orbit)
-        result = build_long_term_b(grid, floquet_start, stride=args.stride)
+        window = None if args.select_window is None else tuple(args.select_window)
+        result = build_long_term_b(grid, floquet_start, stride=args.stride, select_window=window)
     except ValueError as error:
         print(f"构造失败：{error}")
         return 1
