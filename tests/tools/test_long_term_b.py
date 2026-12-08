@@ -51,9 +51,9 @@ from scripts.research.floquet_start import write_products as write_floquet_start
 from scripts.research.long_term_b import (  # noqa: E402
     LongTermB,
     ReferenceGrid,
-    _column_rms,
     _selection_residual,
     build_long_term_b,
+    column_rms,
     evaluate_acceptance,
     evaluate_b,
     format_report,
@@ -387,11 +387,11 @@ def test_selection_window_restricts_the_criterion_but_not_the_chain() -> None:
     node_b = windowed.node_b[inside]
     b1 = np.sqrt(np.mean(np.sum(node_b[:, :, 0] ** 2, axis=1)))
     b2 = np.sqrt(np.mean(np.sum(node_b[:, :, 1] ** 2, axis=1)))
-    assert float(b1 * b2) == pytest.approx(_column_rms(windowed)[2], rel=1e-15)
+    assert float(b1 * b2) == pytest.approx(column_rms(windowed)[2], rel=1e-15)
     outside = windowed.node_b.copy()
     outside[~inside] *= 3.0
-    assert _column_rms(replace(windowed, node_b=outside))[2] == pytest.approx(
-        _column_rms(windowed)[2], rel=1e-15
+    assert column_rms(replace(windowed, node_b=outside))[2] == pytest.approx(
+        column_rms(windowed)[2], rel=1e-15
     )
 
 
