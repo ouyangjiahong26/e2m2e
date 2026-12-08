@@ -293,6 +293,7 @@ def propagate_symmetric_window(
     kernel_path: str | os.PathLike[str] | None = None,
     processes: int | None = None,
     blocks: int | None = None,
+    tolerance: float = CONTINUITY_TOLERANCE,
 ) -> SymmetricWindow:
     """在对称于零的窗口上带 STM 传播初值，输出均匀网格上的状态与旋转系 STM。
 
@@ -311,6 +312,7 @@ def propagate_symmetric_window(
         kernel_path: DE430 内核路径，缺省取 ``SPICE_KERNEL_DIR`` 下的 de430.bsp。
         processes: 进程数，缺省取 ``os.cpu_count()``。
         blocks: 每个方向的时间块数，缺省按窗口长度取，每块不超过 2 步。
+        tolerance: 分块锚定打靶的块间连续性判据，缺省 :data:`CONTINUITY_TOLERANCE`。
 
     Returns:
         窗口上的状态、旋转系坐标与旋转系 STM。
@@ -347,7 +349,9 @@ def propagate_symmetric_window(
     passes = 0
     continuity_defect = 0.0
     if block_total >= 2 and workers > 1:
-        shot = shoot_grid(x0, n, dt_tu, path, blocks=block_total, workers=workers)
+        shot = shoot_grid(
+            x0, n, dt_tu, path, blocks=block_total, workers=workers, tolerance=tolerance
+        )
         x, phi = shot.states, shot.stms
         passes, continuity_defect = shot.passes, shot.max_defect
     else:

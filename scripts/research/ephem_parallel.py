@@ -299,12 +299,14 @@ def _newton_batch(
     dt_tu: float,
     results: dict[tuple[int, int], tuple[np.ndarray, np.ndarray]],
     history: list[float],
+    tolerance: float = CONTINUITY_TOLERANCE,
 ) -> tuple[float, int]:
     """一批块的细网格牛顿修正，锚点是本批首块的状态。
 
     每轮并行积分本批各块，用 :func:`sweep_correction` 修正块间缺陷，直到最大缺陷
-    不超过 :data:`CONTINUITY_TOLERANCE`。收敛后再应用一次修正并重新积分，输出的块
-    与修正后的块首状态对应，重积分后的缺陷同样要满足判据。本批末块的状态写回
+    不超过 ``tolerance``（缺省 :data:`CONTINUITY_TOLERANCE`）。收敛后再应用一次修正
+    并重新积分，输出的块与修正后的块首状态对应，重积分后的缺陷同样要满足判据。
+    本批末块的状态写回
     ``starts``，作为下一批的锚点。
 
     Returns:
@@ -320,7 +322,7 @@ def _newton_batch(
         worst, corrections = _batch_defects(batch, sides, lo, hi, starts)
         history.append(worst)
         passes += 1
-        if worst <= CONTINUITY_TOLERANCE:
+        if worst <= tolerance:
             if hi - lo > 1:
                 for side in sides:
                     starts[side][lo + 1 : hi + 1] = corrections[side][1:]
@@ -328,10 +330,10 @@ def _newton_batch(
                 worst, _ = _batch_defects(batch, sides, lo, hi, starts)
                 history.append(worst)
                 passes += 1
-                if worst > CONTINUITY_TOLERANCE:
+                if worst > tolerance:
                     raise ShootingError(
                         f"第 {lo} 到 {hi} 块在重积分后的连续性缺陷为 {worst:.3e}，"
-                        f"超过 {CONTINUITY_TOLERANCE:g}。"
+                        f"超过 {tolerance:g}。"
                     )
             results.update(batch)
             for side in sides:
@@ -342,7 +344,7 @@ def _newton_batch(
     history_text = " ".join(f"{value:.2e}" for value in history[-passes:])
     raise ShootingError(
         f"第 {lo} 到 {hi} 块的连续性缺陷在 {MAX_PASSES} 轮修正后仍为 {worst:.3e}，"
-        f"超过 {CONTINUITY_TOLERANCE:g}。各轮缺陷：{history_text}"
+        f"超过 {tolerance:g}。各轮缺陷：{history_text}"
     )
 
 
@@ -355,12 +357,13 @@ def shoot_grid(
     blocks: int,
     workers: int,
     batches: int = BATCHES,
+    tolerance: float = CONTINUITY_TOLERANCE,
 ) -> ShootingResult:
     """在 ``t_k = k*dt``（k 从 -n 到 n）的网格上做分块锚定多重打靶。
 
     前向与后向各分成 ``blocks`` 个时间块，同时推进。块首状态的初值由种子积分器
     逐批给出，上一批的细网格修正与下一段种子链并行。每批用
-    :func:`_newton_batch` 把连续性缺陷修正到 :data:`CONTINUITY_TOLERANCE` 以下。
+    :func:`_newton_batch` 把连续性缺陷修正到 ``tolerance`` 以下。
 
     Args:
         x0: 零时刻的初值，形状 ``(6,)``，各分量有限。
@@ -370,6 +373,7 @@ def shoot_grid(
         blocks: 每个方向的时间块数。
         workers: 进程池大小。
         batches: 每个方向分几批，缺省 :data:`BATCHES`。
+        tolerance: 块间连续性缺陷的判据，缺省 :data:`CONTINUITY_TOLERANCE`。
 
     Returns:
         网格上的状态、相对零时刻的 STM 与收敛诊断。
@@ -410,7 +414,16 @@ def shoot_grid(
             }
             if previous is not None:
                 defect, batch_passes = _newton_batch(
-                    pool, path, sides, edges, *previous, starts, dt_tu, results, history
+                    pool,
+                    path,
+                    sides,
+                    edges,
+                    *previous,
+                    starts,
+                    dt_tu,
+                    results,
+                    history,
+                    tolerance,
                 )
                 max_defect, passes = max(max_defect, defect), max(passes, batch_passes)
             for side, future in seed_futures.items():
