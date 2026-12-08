@@ -116,7 +116,9 @@ def short_orbit(ephemeris: De430Ephemeris):
 @pytest.fixture(scope="module")
 def extended_orbit(ephemeris: De430Ephemeris, short_orbit):
     """±0.1 年短弧按 0.1 年一块推进到 ±0.5 年的参考轨道。"""
-    return extend_reference_orbit(short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1)
+    return extend_reference_orbit(
+        short_orbit, ephemeris=ephemeris, years_back=0.5, years_fwd=0.5, block_years=0.1
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -268,7 +270,8 @@ def test_block_extension_history_marches_block_by_block(short_orbit, extended_or
     orbit = extended_orbit
     history = orbit.extension
     assert history is not None
-    assert history.half_years == 0.5
+    assert history.years_back == 0.5
+    assert history.years_fwd == 0.5
     assert history.block_years == 0.1
 
     known = np.searchsorted(orbit.node_et, short_orbit.node_et)
@@ -309,13 +312,35 @@ def test_block_extension_matches_one_shot_construction(ephemeris, extended_orbit
 
 @requires_de430
 @pytest.mark.orchestration
+def test_asymmetric_extension_matches_one_shot_construction(ephemeris, short_orbit) -> None:
+    """向过去与向未来不等宽的分块推进与一次性锚定打靶给出同一条轨道。"""
+    extended = extend_reference_orbit(
+        short_orbit, ephemeris=ephemeris, years_back=0.3, years_fwd=0.5, block_years=0.1
+    )
+    direct = build_reference_orbit(S46M_PRESET, ephemeris=ephemeris, years_back=0.3, years_fwd=0.5)
+
+    assert np.array_equal(extended.node_et, direct.node_et)
+    assert np.allclose(extended.node_states, direct.node_states, rtol=0.0, atol=1e-11)
+    assert extended.extension is not None
+    assert extended.extension.years_back == 0.3
+    assert extended.extension.years_fwd == 0.5
+
+
+@requires_de430
+@pytest.mark.orchestration
 def test_parallel_extension_matches_serial_bitwise(ephemeris, short_orbit) -> None:
     """进程池并行与就地计算按同一批划分给出逐位相同的轨道，各块的收敛记录也相同。"""
     serial = extend_reference_orbit(
-        short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1, chunk=8
+        short_orbit, ephemeris=ephemeris, years_back=0.5, years_fwd=0.5, block_years=0.1, chunk=8
     )
     parallel = extend_reference_orbit(
-        short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1, chunk=8, workers=2
+        short_orbit,
+        ephemeris=ephemeris,
+        years_back=0.5,
+        years_fwd=0.5,
+        block_years=0.1,
+        chunk=8,
+        workers=2,
     )
 
     assert parallel.extension is not None and serial.extension is not None
@@ -330,7 +355,7 @@ def test_parallel_extension_matches_serial_bitwise(ephemeris, short_orbit) -> No
 def test_batch_size_does_not_change_the_orbit(ephemeris, short_orbit, extended_orbit) -> None:
     """批大小不改变结果：末批只剩 1 段的划分并入前一批后与整段一批逐位相同。"""
     batched = extend_reference_orbit(
-        short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1, chunk=91
+        short_orbit, ephemeris=ephemeris, years_back=0.5, years_fwd=0.5, block_years=0.1, chunk=91
     )
 
     for name in _ORBIT_ARRAYS:
@@ -377,7 +402,12 @@ def test_failing_direction_stops_the_other(ephemeris, short_orbit, monkeypatch) 
 
     with pytest.raises(RuntimeError, match="猜测失败"):
         extend_reference_orbit(
-            short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1, workers=2
+            short_orbit,
+            ephemeris=ephemeris,
+            years_back=0.5,
+            years_fwd=0.5,
+            block_years=0.1,
+            workers=2,
         )
 
     assert len(started) <= 2
@@ -389,7 +419,12 @@ def test_failing_direction_stops_the_other(ephemeris, short_orbit, monkeypatch) 
 def test_fast_guess_converges_to_the_same_orbit(ephemeris, short_orbit, extended_orbit) -> None:
     """放宽容差的猜测各块仍收敛到块内判据，收敛后的轨道与严格设置一致。"""
     fast = extend_reference_orbit(
-        short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1, guess=GUESS_FAST
+        short_orbit,
+        ephemeris=ephemeris,
+        years_back=0.5,
+        years_fwd=0.5,
+        block_years=0.1,
+        guess=GUESS_FAST,
     )
 
     assert fast.extension is not None
@@ -408,7 +443,7 @@ def test_fast_guess_converges_to_the_same_orbit(ephemeris, short_orbit, extended
 def test_block_extension_of_the_same_window_changes_nothing(short_orbit, ephemeris) -> None:
     """目标窗口与已有轨道相同时不推进，节点状态逐位不变。"""
     orbit = extend_reference_orbit(
-        short_orbit, ephemeris=ephemeris, half_years=0.1, block_years=0.1
+        short_orbit, ephemeris=ephemeris, years_back=0.1, years_fwd=0.1, block_years=0.1
     )
 
     assert orbit.extension is None
@@ -423,14 +458,20 @@ def test_chained_extension_keeps_the_whole_history(ephemeris, extended_orbit) ->
     assert history is not None
 
     wider = extend_reference_orbit(
-        extended_orbit, ephemeris=ephemeris, half_years=1.0, block_years=0.1, guess=GUESS_FAST
+        extended_orbit,
+        ephemeris=ephemeris,
+        years_back=1.0,
+        years_fwd=1.0,
+        block_years=0.1,
+        guess=GUESS_FAST,
     )
     again = extend_reference_orbit(
-        extended_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1
+        extended_orbit, ephemeris=ephemeris, years_back=0.5, years_fwd=0.5, block_years=0.1
     )
 
     assert wider.extension is not None
-    assert wider.extension.half_years == 1.0
+    assert wider.extension.years_back == 1.0
+    assert wider.extension.years_fwd == 1.0
     shift = int(np.searchsorted(wider.node_et, extended_orbit.node_et[0]))
     assert shift > 0
     assert _block_records(wider.extension.blocks[: len(history.blocks)]) == _block_records(
@@ -456,7 +497,8 @@ def test_block_iteration_limit_leaves_a_verified_block(ephemeris, short_orbit) -
     orbit = extend_reference_orbit(
         short_orbit,
         ephemeris=ephemeris,
-        half_years=0.5,
+        years_back=0.5,
+        years_fwd=0.5,
         block_years=0.1,
         block_tolerance=1e-30,
         max_iterations=2,
@@ -480,33 +522,60 @@ def test_block_iteration_limit_leaves_a_verified_block(ephemeris, short_orbit) -
 def test_block_extension_rejects_unusable_requests(short_orbit, ephemeris) -> None:
     """目标窗口容不下已有轨道、节点不在网格上或分块参数不合法时报错。"""
     with pytest.raises(ValueError, match="不超出目标窗口"):
-        extend_reference_orbit(short_orbit, ephemeris=ephemeris, half_years=0.05, block_years=0.1)
-    with pytest.raises(ValueError, match="须为正"):
-        extend_reference_orbit(short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.0)
-    with pytest.raises(ValueError, match="须为正"):
         extend_reference_orbit(
-            short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1, max_iterations=0
+            short_orbit, ephemeris=ephemeris, years_back=0.05, years_fwd=0.05, block_years=0.1
+        )
+    with pytest.raises(ValueError, match="不超出目标窗口"):
+        extend_reference_orbit(
+            short_orbit, ephemeris=ephemeris, years_back=0.05, years_fwd=0.5, block_years=0.1
         )
     with pytest.raises(ValueError, match="须为正"):
         extend_reference_orbit(
-            short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1, workers=0
+            short_orbit, ephemeris=ephemeris, years_back=0.5, years_fwd=0.5, block_years=0.0
+        )
+    with pytest.raises(ValueError, match="须为正"):
+        extend_reference_orbit(
+            short_orbit,
+            ephemeris=ephemeris,
+            years_back=0.5,
+            years_fwd=0.5,
+            block_years=0.1,
+            max_iterations=0,
+        )
+    with pytest.raises(ValueError, match="须为正"):
+        extend_reference_orbit(
+            short_orbit,
+            ephemeris=ephemeris,
+            years_back=0.5,
+            years_fwd=0.5,
+            block_years=0.1,
+            workers=0,
         )
     with pytest.raises(ValueError, match="不小于 2"):
         extend_reference_orbit(
-            short_orbit, ephemeris=ephemeris, half_years=0.5, block_years=0.1, chunk=1
+            short_orbit,
+            ephemeris=ephemeris,
+            years_back=0.5,
+            years_fwd=0.5,
+            block_years=0.1,
+            chunk=1,
         )
     with pytest.raises(ValueError, match="不小于 2"):
         build_reference_orbit(S46M_PRESET, ephemeris=ephemeris, years_back=0.1, chunk=1)
     shifted = replace(short_orbit, node_et=short_orbit.node_et + 1.0)
     with pytest.raises(ValueError, match="节点网格"):
-        extend_reference_orbit(shifted, ephemeris=ephemeris, half_years=0.5, block_years=0.1)
+        extend_reference_orbit(
+            shifted, ephemeris=ephemeris, years_back=0.5, years_fwd=0.5, block_years=0.1
+        )
     with pytest.raises(ValueError, match="连续"):
         gapped = replace(
             short_orbit,
             node_et=np.delete(short_orbit.node_et, 3),
             node_states=np.delete(short_orbit.node_states, 3, axis=0),
         )
-        extend_reference_orbit(gapped, ephemeris=ephemeris, half_years=0.5, block_years=0.1)
+        extend_reference_orbit(
+            gapped, ephemeris=ephemeris, years_back=0.5, years_fwd=0.5, block_years=0.1
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -753,7 +822,7 @@ def test_products_carry_a_manifest_with_checksums(short_orbit, tmp_path) -> None
 
     assert manifest_path == tmp_path / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assert manifest["schema"] == "e2m2e.ephem_dro_reference/2"
+    assert manifest["schema"] == "e2m2e.ephem_dro_reference/3"
     assert "extension" not in manifest
     assert manifest["reference_orbit"] == "S46m"
     assert manifest["window"]["node_count"] == short_orbit.node_count
@@ -798,8 +867,9 @@ def test_products_record_the_extension_history(extended_orbit, tmp_path) -> None
     manifest_path = write_products(tmp_path, extended_orbit, spectrum)
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assert manifest["schema"] == "e2m2e.ephem_dro_reference/2"
-    assert manifest["extension"]["half_years"] == 0.5
+    assert manifest["schema"] == "e2m2e.ephem_dro_reference/3"
+    assert manifest["extension"]["years_back"] == 0.5
+    assert manifest["extension"]["years_fwd"] == 0.5
     assert manifest["extension"]["block_years"] == 0.1
     assert manifest["extension"]["block_count"] == len(history.blocks)
     assert manifest["extension"]["all_blocks_converged"] is all(
@@ -870,7 +940,9 @@ def test_cli_extends_a_short_window_block_by_block(tmp_path) -> None:
             "0.1",
             "--years-fwd",
             "0.1",
-            "--half-years",
+            "--extend-back",
+            "0.5",
+            "--extend-fwd",
             "0.5",
             "--block-years",
             "0.1",
@@ -900,6 +972,52 @@ def test_cli_extends_a_short_window_block_by_block(tmp_path) -> None:
         "atol": 1e-13,
         "max_step": 0.5,
     }
+
+
+@requires_de430
+@pytest.mark.orchestration
+def test_cli_extends_to_an_asymmetric_window(tmp_path) -> None:
+    """命令行把短窗口推进到向过去与向未来不等宽的窗口，manifest 记下两个方向的目标。"""
+    code = main(
+        [
+            "--years-back",
+            "0.1",
+            "--years-fwd",
+            "0.1",
+            "--extend-back",
+            "0.3",
+            "--extend-fwd",
+            "0.5",
+            "--block-years",
+            "0.1",
+            "--lowpass-years",
+            "0.02",
+            "--decimation-days",
+            "2",
+            "--serial",
+            "--guess",
+            "fast",
+            "--output",
+            str(tmp_path),
+        ]
+    )
+
+    assert code == 0
+    manifest = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["extension"]["years_back"] == 0.3
+    assert manifest["extension"]["years_fwd"] == 0.5
+    assert manifest["window"]["node_et_start_s"] == (2 * -54 - 0.5) * DAY_S
+    assert manifest["window"]["node_et_end_s"] == (2 * 92 - 0.5) * DAY_S
+    assert manifest["convergence"]["converged"] is True
+
+
+@pytest.mark.orchestration
+def test_cli_rejects_a_half_specified_extension_window(capsys) -> None:
+    """只给一个方向的推进目标时命令行报错退出，不取缺省值。"""
+    with pytest.raises(SystemExit) as only_back:
+        main(["--extend-back", "0.5"])
+    assert only_back.value.code == 2
+    assert "同时给出" in capsys.readouterr().err
 
 
 @requires_de430

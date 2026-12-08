@@ -34,8 +34,18 @@
 
     SPICE_KERNEL_DIR=kernels \\
         .venv/bin/python scripts/research/ephem_dro_reference.py \\
-        --half-years 140 --guess fast --max-order 13 \\
+        --extend-back 140 --extend-fwd 140 --guess fast --max-order 13 \\
         --output scripts/research/output/ephem_dro_s46m_140y
+
+扩展到 -449 到 +600 年的全时段窗口（#998）::
+
+    SPICE_KERNEL_DIR=kernels \\
+        .venv/bin/python scripts/research/ephem_dro_reference.py \\
+        --extend-back 449 --extend-fwd 600 --guess fast --max-order 14 \\
+        --output scripts/research/output/ephem_dro_s46m_full
+
+全时段窗口的瑞利分辨率比 ±140 年细约 4 倍，14 阶那一对线离主线 0.55 个瑞利分辨率，
+条件数 17，±140 年上取 13 阶的理由不再成立，这里按研究包 ``dm_lw_spectrum`` 的缺省取 14。
 
 在仓库根目录运行。``SPICE_KERNEL_DIR`` 指向含 ``de430.bsp`` 的目录，不设时取
 ``kernels/de430.bsp``。批量积分与初值猜测缺省用 ``min(核数, 64)`` 个进程，
@@ -307,12 +317,14 @@ class ExtensionHistory:
     """分块推进的设置与逐块诊断。
 
     Attributes:
-        half_years: 目标窗口的半宽，年。
+        years_back: 目标窗口向过去延伸的年数。
+        years_fwd: 目标窗口向未来延伸的年数。
         block_years: 末一次调用的每块年数。
         blocks: 逐块诊断，先向未来推进，后向过去推进。链式推进时保留此前的块。
     """
 
-    half_years: float
+    years_back: float
+    years_fwd: float
     block_years: float
     blocks: tuple[BlockExtension, ...]
 
@@ -449,7 +461,8 @@ def extend_reference_orbit(
     orbit: ReferenceOrbit,
     *,
     ephemeris: De430Ephemeris | None = None,
-    half_years: float = 140.0,
+    years_back: float = 140.0,
+    years_fwd: float = 140.0,
     block_years: float = 10.0,
     max_iterations: int = 8,
     block_tolerance: float = BLOCK_TOLERANCE,
@@ -459,7 +472,7 @@ def extend_reference_orbit(
     guess: GuessSettings = GUESS_STRICT,
     report: Callable[[str], None] | None = None,
 ) -> ReferenceOrbit:
-    """把已有参考轨道按块向外推进到 ``±half_years`` 年的窗口。
+    """把已有参考轨道按块向外推进到 ``-years_back`` 到 ``+years_fwd`` 年的窗口。
 
     研究包 ``substitute/dm_ms_extend`` 的做法：每块 ``block_years`` 年，以已有解的
     一端为锚定节点，由变步长积分器给出块内其余节点的猜测，再用批量 GBS 积分与牛顿
@@ -472,7 +485,8 @@ def extend_reference_orbit(
     Args:
         orbit: 已有参考轨道，节点须连续且落在 2 天节点网格上。
         ephemeris: DE430 星历，缺省按 ``SPICE_KERNEL_DIR`` 打开。
-        half_years: 目标窗口的半宽，年，须不小于已有轨道的窗口。
+        years_back: 目标窗口向过去延伸的年数，须不小于已有轨道的窗口。
+        years_fwd: 目标窗口向未来延伸的年数，须不小于已有轨道的窗口。
         block_years: 每块的年数。
         max_iterations: 块内与全时段牛顿迭代的次数上限。
         block_tolerance: 块内节点连续性缺陷的收敛判据。
@@ -486,7 +500,7 @@ def extend_reference_orbit(
         扩展后的参考轨道，``extension`` 记录逐块推进的诊断量。输入轨道没有推进历史且
         窗口没有变化时为 None。
     """
-    if half_years < 0.0 or not block_years > 0.0:
+    if years_back < 0.0 or years_fwd < 0.0 or not block_years > 0.0:
         raise ValueError("窗口年数不能为负，分块年数须为正。")
     if (
         max_iterations < 1
@@ -500,7 +514,7 @@ def extend_reference_orbit(
     integrator = BatchIntegrator(PointMassForceModel(MU_EARTH, EXTERNAL_MU), ephemeris)
     log = report if report is not None else (lambda _message: None)
 
-    node_et = _node_et(_node_index(half_years, half_years))
+    node_et = _node_et(_node_index(years_back, years_fwd))
     known = np.searchsorted(node_et, orbit.node_et)
     if (
         known.size == 0
@@ -554,7 +568,8 @@ def extend_reference_orbit(
         )
         extension = (
             ExtensionHistory(
-                half_years=half_years,
+                years_back=years_back,
+                years_fwd=years_fwd,
                 block_years=block_years,
                 blocks=(
                     *(
@@ -1808,7 +1823,7 @@ def write_products(
     distance = np.linalg.norm(orbit.moon_relative_position, axis=1) * LU
     position_km, velocity_m_s, max_defect = _defect_summary(orbit.defects)
     manifest: dict[str, Any] = {
-        "schema": "e2m2e.ephem_dro_reference/2",
+        "schema": "e2m2e.ephem_dro_reference/3",
         "reference_orbit": preset.name,
         "window": {
             "node_et_start_s": float(orbit.node_et[0]),
@@ -1880,7 +1895,8 @@ def write_products(
     if orbit.extension is not None:
         blocks = orbit.extension.blocks
         manifest["extension"] = {
-            "half_years": orbit.extension.half_years,
+            "years_back": orbit.extension.years_back,
+            "years_fwd": orbit.extension.years_fwd,
             "block_years": orbit.extension.block_years,
             "block_count": len(blocks),
             "all_blocks_converged": all(block.converged for block in blocks),
@@ -1999,7 +2015,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--years-back", type=float, default=20.0, help="窗口向过去延伸的年数")
     parser.add_argument("--years-fwd", type=float, default=20.0, help="窗口向未来延伸的年数")
     parser.add_argument(
-        "--half-years", type=float, default=None, help="按块推进到的窗口半宽，年，缺省不推进"
+        "--extend-back",
+        type=float,
+        default=None,
+        help="按块推进到的窗口向过去延伸的年数，须与 --extend-fwd 同时给出，缺省不推进",
+    )
+    parser.add_argument(
+        "--extend-fwd",
+        type=float,
+        default=None,
+        help="按块推进到的窗口向未来延伸的年数，须与 --extend-back 同时给出，缺省不推进",
     )
     parser.add_argument("--block-years", type=float, default=10.0, help="分块推进的每块年数")
     parser.add_argument("--max-iterations", type=int, default=8, help="牛顿迭代次数上限")
@@ -2032,6 +2057,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="格点线阶数上限，缺省 14，分块推进时缺省 13。±140 年窗口上 14 阶的一对线离主线过近",
     )
     args = parser.parse_args(argv)
+    if (args.extend_back is None) != (args.extend_fwd is None):
+        parser.error("--extend-back 与 --extend-fwd 须同时给出。")
 
     kernel = Path(args.kernel) if args.kernel is not None else default_de430_path()
     ephemeris = De430Ephemeris.from_file(kernel)
@@ -2049,11 +2076,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         guess=guess,
         report=print,
     )
-    if args.half_years is not None:
+    extending = args.extend_back is not None
+    if extending:
         orbit = extend_reference_orbit(
             orbit,
             ephemeris=ephemeris,
-            half_years=args.half_years,
+            years_back=args.extend_back,
+            years_fwd=args.extend_fwd,
             block_years=args.block_years,
             max_iterations=args.max_iterations,
             tolerance=args.tolerance,
@@ -2064,7 +2093,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
     max_order = args.max_order
     if max_order is None:
-        max_order = 13 if args.half_years is not None else 14
+        max_order = 13 if extending else 14
     spectrum = measure_spectrum(
         orbit,
         half_width=args.half_width,
