@@ -111,6 +111,7 @@ __all__ = [
     "ReferenceGrid",
     "ResearchExpectation",
     "build_long_term_b",
+    "column_rms",
     "evaluate_acceptance",
     "evaluate_b",
     "format_report",
@@ -749,7 +750,7 @@ def _window_mask(node_et: np.ndarray, window: tuple[float, float]) -> np.ndarray
     return (years >= window[0]) & (years <= window[1])
 
 
-def _column_rms(result: LongTermB) -> tuple[float, float, float]:
+def column_rms(result: LongTermB) -> tuple[float, float, float]:
     """选取窗口内节点上切向列与作用量列的均方根范数，以及两者的乘积（与规范无关）。
 
     研究包 ``dm_B_build`` 的乘积在选取窗口内的节点上统计：±300 年选取只统计 ±300 年
@@ -805,7 +806,7 @@ def write_products(
     np.savez_compressed(product, **{field: getattr(result, field) for field in _FIELDS})
 
     expected = S46M_EXPECT
-    rms_b1, rms_b2, product_rms = _column_rms(result)
+    rms_b1, rms_b2, product_rms = column_rms(result)
     years = (_years(result.node_et[0]), _years(result.node_et[-1]))
     manifest: dict[str, object] = {
         "schema": _MANIFEST_SCHEMA,
@@ -1071,7 +1072,7 @@ def format_report(result: LongTermB, checks: Sequence[AcceptanceCheck]) -> str:
     """关键结果、与研究值的对照与逐条验收判定的文本报告。"""
     expected = S46M_EXPECT
     start, end = _years(result.node_et[0]), _years(result.node_et[-1])
-    _, _, product_rms = _column_rms(result)
+    _, _, product_rms = column_rms(result)
     window = result.select_window
     lines = [
         f"窗口 {start:.2f} 到 {end:.2f} 年，{result.node_et.size} 个节点，"

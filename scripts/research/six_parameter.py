@@ -11,6 +11,10 @@
 的均方根位置振幅 A_p、A_v（km）。同步模式取同时刻的参考轨道作基准，只在沿轨偏移小于
 约 50 km 时可用。匹配模式取环面上内相位相同的点 ``K(theta_ref(t) + dTheta, phi(t))``
 作基准，dTheta 由相位网格搜索加牛顿迭代求解，使 q1 分量为零，尺寸偏差目标用它读数。
+匹配模式的基取内相位相同处的时间平移基 ``B(t + dTheta / omega_d)``，研究包 B3 记录它
+相对真实相位匹配基的 Floquet 缺陷随相位偏移增大，Delta theta 为 0.1、0.3、1、pi/2、pi rad 时
+依次为 1.4%、4.1%、8.4%、9.8%、16.8%。因此匹配模式在距分支切割 ±pi 不足 0.1 rad 时
+明确报错，不静默给出另一支的读数，适用上限为 :data:`MATCHED_PHASE_LIMIT`。
 
 运行（仓库根目录，需要内核）::
 
@@ -61,11 +65,12 @@ from scripts.research.ephem_dro_reference import (  # noqa: E402
 from scripts.research.ephem_dro_torus import TorusRepresentation, evaluate_torus  # noqa: E402
 from scripts.research.ephem_dro_torus import load_products as load_torus  # noqa: E402
 from scripts.research.floquet_start import J_S, AcceptanceCheck  # noqa: E402
-from scripts.research.long_term_b import BAtTime, LongTermB, evaluate_b  # noqa: E402
+from scripts.research.long_term_b import BAtTime, LongTermB, column_rms, evaluate_b  # noqa: E402
 from scripts.research.long_term_b import load_products as load_long_term_b  # noqa: E402
 
 __all__ = [
     "MATCHED_GRID",
+    "MATCHED_PHASE_LIMIT",
     "PARAMS_TOLERANCE",
     "PHASE_STRIDE",
     "PHASE_WINDOW_YEARS",
@@ -320,6 +325,12 @@ _MATCHED_ITERATIONS = 20
 #: 匹配模式重取时间平移基的遍数上限。每遍冻结基做牛顿，再按新的内相位重取基，
 #: 是一个线性收敛的不动点迭代，研究包固定做两遍，两遍不足以把 q1 残差压到 1e-10。
 _MATCHED_PASSES = 100
+#: 匹配模式沿轨相位距分支切割 ±pi 的最小余量，rad。时间平移基在 ±pi 附近与真实
+#: 相位匹配基的 Floquet 缺陷达到研究包 B3 记录的 16.8%，分支切割两侧给出的
+#: dTheta、dS 与 dR 也不一致，余量以内明确报错。
+_MATCHED_BRANCH_MARGIN = 0.1
+#: 匹配模式沿轨相位绝对值的适用上限，rad。
+MATCHED_PHASE_LIMIT = np.pi - _MATCHED_BRANCH_MARGIN
 #: 无量纲状态到 km 与 km/s 的换算。
 _TO_PHYSICAL = np.array([LU] * 3 + [LU / TU] * 3)
 
@@ -358,6 +369,29 @@ def _check_mode(mode: str) -> None:
         raise ValueError(f"未知的模式 {mode!r}，应为 'sync' 或 'matched'。")
 
 
+def _check_matched_phase(d_theta: float) -> float:
+    """把匹配相位折到 (-pi, pi]，拒绝分支切割 ±pi 附近的值。
+
+    Args:
+        d_theta: 沿轨相位，rad。
+
+    Returns:
+        折到 (-pi, pi] 的沿轨相位。
+
+    Raises:
+        ValueError: 相位距分支切割 ±pi 不足 0.1 rad。
+    """
+    wrapped = float(np.mod(d_theta + np.pi, 2.0 * np.pi) - np.pi)
+    if abs(wrapped) > MATCHED_PHASE_LIMIT:
+        raise ValueError(
+            f"匹配模式的沿轨相位 {wrapped:+.6f} rad 距分支切割 ±pi 不足 "
+            f"{_MATCHED_BRANCH_MARGIN:g} rad。时间平移基在 ±pi 附近不成立，研究包 B3 "
+            "记录 Delta theta=pi 时 Floquet 缺陷 16.8%，请把 |dTheta| 限制在 "
+            f"{MATCHED_PHASE_LIMIT:.3f} rad 以内。"
+        )
+    return wrapped
+
+
 def state_to_params(
     long_term_b: LongTermB,
     torus: TorusRepresentation,
@@ -387,7 +421,8 @@ def state_to_params(
         六个参数、准 Floquet 坐标与模式相关的诊断量。
 
     Raises:
-        ValueError: 模式未知、状态形状不对或时刻超出 B 的覆盖。
+        ValueError: 模式未知、状态形状不对、时刻超出 B 的覆盖，或匹配相位落在
+            分支切割 ±pi 附近。
     """
     _check_mode(mode)
     values = _check_state(state)
@@ -425,7 +460,7 @@ def _matched_params(
         d_theta += step
         if abs(step) < _MATCHED_STEP_TOLERANCE:
             break
-    d_theta = float(np.mod(d_theta + np.pi, 2.0 * np.pi) - np.pi)
+    d_theta = _check_matched_phase(d_theta)
 
     for _ in range(_MATCHED_PASSES):
         inverse = _symplectic_inverse(basis(d_theta))
@@ -440,6 +475,7 @@ def _matched_params(
                 break
         if abs(d_theta - start) < _MATCHED_STEP_TOLERANCE:
             break
+    d_theta = _check_matched_phase(d_theta)
 
     inverse = _symplectic_inverse(basis(d_theta))
     point, _ = evaluate_torus(torus, t, d_theta)
@@ -468,8 +504,9 @@ def params_to_state(
 ) -> np.ndarray:
     """六参数表征对应的地心 J2000 状态，:func:`state_to_params` 的逆。
 
-    同步模式 ``qp = qp_ref(t) + B(t) z``。匹配模式 ``qp = K(theta_ref(t) + dTheta, phi(t))
-    + B(t + dTheta / omega_d) z~``，``z~`` 的第一分量按定义取零。
+    同步模式 ``qp = qp_ref(t) + B(t) z``。匹配模式先把 dTheta 折到 (-pi, pi] 再检查适用
+    上限，然后取 ``qp = K(theta_ref(t) + dTheta, phi(t)) + B(t + dTheta / omega_d) z~``，
+    ``z~`` 的第一分量按定义取零。
 
     Args:
         long_term_b: 长期 B。
@@ -484,7 +521,8 @@ def params_to_state(
         地心 J2000 状态，km 与 km/s，形状 ``(6,)``。
 
     Raises:
-        ValueError: 模式未知、坐标形状不对或时刻超出 B 的覆盖。
+        ValueError: 模式未知、坐标形状不对、时刻超出 B 的覆盖，或匹配相位落在
+            分支切割 ±pi 附近。
     """
     _check_mode(mode)
     z = _check_state(params.z if isinstance(params, CharacterizationParameters) else params)
@@ -492,8 +530,12 @@ def params_to_state(
     if mode == "sync":
         return _inertial_state(reference, reference.b[0] @ z)
     w_d = torus.windows[0].in_plane.w_d
-    d_theta = float(
-        params.d_theta if isinstance(params, CharacterizationParameters) else z[0] * scales.c_theta
+    d_theta = _check_matched_phase(
+        float(
+            params.d_theta
+            if isinstance(params, CharacterizationParameters)
+            else z[0] * scales.c_theta
+        )
     )
     point, _ = evaluate_torus(torus, t, d_theta)
     shifted = z.copy()
@@ -515,8 +557,11 @@ Q1_TOLERANCE = 1e-10
 #: 环面表示要求的窗口个数与合并覆盖范围，年（#997 的两个 ±60 年窗口）。
 REQUIRED_TORUS_WINDOWS = 2
 REQUIRED_TORUS_YEARS = (-60.0, 140.0)
-#: 独立传递的 B 与 ``evaluate_b`` 的相对差上限。
-_B_PROPAGATION_TOLERANCE = 1e-12
+#: 离网格 B 验收在覆盖范围内的取样点数。
+_B_PROPAGATION_SAMPLES = 17
+#: 独立传递的 B 与 ``evaluate_b`` 的相对差上限。两条路径的起点状态、起点 B 与积分
+#: 弧长都不同，在覆盖范围内多点取样的实测最坏值在 1e-10 量级。
+_B_PROPAGATION_TOLERANCE = 1e-10
 #: 产物文件名与 manifest schema。
 _PRODUCT_NAME = "six_parameter.npz"
 _MANIFEST_NAME = "manifest.json"
@@ -527,10 +572,13 @@ _MANIFEST_SCHEMA = "e2m2e.six_parameter/1"
 class ResearchExpectation:
     """研究包 ``计算步骤说明.md`` 记录的 S46m 物理换算结果。
 
-    五个值取自研究包对全范围（-449 到 +600 年）长期 B 的标定。``c_theta`` 与 ``s_r``
-    依赖规范，``k_p`` 与 ``k_v`` 依赖模态列的归一化，都不能与本仓库 ±140 年窗口的
-    B 直接比较。``s_a`` 只依赖环面，可直接比较。属 ADR 0055 的结果性数值，只作人工
-    对照，不进断言。
+    五个标定值与全范围 kappa 取自研究包对 -449 到 +600 年长期 B 的标定。研究 B 相对
+    本仓库某次选取的 B 有一个有效规范尺度 s：b1 乘 s、b2 除以 s、kappa 除以 s^2，于是
+    c_theta 乘 s、s_r 除以 s。s 由 kappa 之比定出。规范不变量 c_theta s_r、
+    c_theta kappa / s_r 与 kappa / s_r^2 对 s 不变，它们与文档值的相对差最大 2.1e-5，说明选取
+    窗口的残余影响在 1e-5 到 2e-5 量级。rms|b1| rms|b2| 也与 s 无关，但随选取窗口改变。
+    k_p 与 k_v 还依赖模态列的归一化。s_a 只依赖环面。属 ADR 0055 的结果性数值，
+    只作人工对照，不进断言。
 
     Attributes:
         c_theta: 单位 q1 的沿轨相位，rad。
@@ -538,6 +586,8 @@ class ResearchExpectation:
         s_a: 单位沿轨相位的沿轨偏移，km/rad。
         k_p: 单位 sqrt(2I) 的面内模态位置振幅，km。
         k_v: 单位 sqrt(2I) 的面外模态位置振幅，km。
+        kappa: 全范围选取的剪切系数，用于确定规范尺度 s。
+        product_full: 全范围选取的 rms|b1| 与 rms|b2| 乘积。
     """
 
     c_theta: float = 18.565
@@ -545,6 +595,8 @@ class ResearchExpectation:
     s_a: float = 46122.0
     k_p: float = 503803.0
     k_v: float = 167278.0
+    kappa: float = -0.69793
+    product_full: float = 11.2
 
 
 #: S46m 的文档值。
@@ -554,15 +606,17 @@ S46M_EXPECT = ResearchExpectation()
 CALIBRATION_NOTES: tuple[str, ...] = (
     "c_theta 与 s_a 取相位窗口 -40 到 +120 年内每第 10 个 0.5 天采样，"
     "s_r、k_p 与 k_v 取长期 B 全部采样上每第 4 个。",
-    "c_theta 是 b1(t) = c_theta dK/dtheta(t) 在六个分量上的最小二乘系数，"
-    "b1 乘 s 时 c_theta 乘 s，s_r 除以 s，两者的乘积与规范无关。",
+    "c_theta 是 b1(t) = c_theta dK/dtheta(t) 在六个分量上的最小二乘系数。规范关系为 "
+    "b1 乘 s、b2 除以 s、kappa 除以 s^2，因此 c_theta 乘 s、s_r 除以 s。",
     "s_a 是 dK/dtheta 位置部分的均方根（rms）模长乘 LU，只依赖环面。",
-    "s_r 是 rhat . b2 位置部分的时间平均乘 LU，即单位 p1 引起的平均月心距变化，"
-    "dR = s_r p1 不随规范缩放改变。",
+    "s_r 是 rhat . b2 位置部分的时间平均乘 LU。规范关系为 b2 除以 s，因此 s_r 除以 s。",
     "k_p 与 k_v 是两个模态列位置部分的均方根（rms）振幅乘 LU，A = k sqrt(2I) 给出的是 "
-    "rms 振幅，不是峰值。",
-    "文档值来自研究包对全范围 -449 到 +600 年长期 B 的标定，本仓库的 B 取 ±140 年"
-    "窗口的选取结果，两者不在同一窗口，c_theta、s_r、k_p 与 k_v 不能直接比较。",
+    "rms 振幅，不是峰值，两者还依赖模态列的归一化。",
+    "文档值来自研究包对全范围 -449 到 +600 年长期 B 的标定。规范尺度 "
+    "s = sqrt(kappa / kappa_doc) 由 kappa 之比定出，把本仓库的 B 换到文档规范。"
+    "c_theta 与 s_r 的差异由 s 解释。规范不变量 c_theta s_r、c_theta kappa / s_r 与 "
+    "kappa / s_r^2 与文档值的相对差最大 2.1e-5，说明选取窗口的残余影响在 1e-5 到 2e-5 量级。"
+    "rms|b1| rms|b2| 与规范无关，但随选取窗口改变。",
 )
 
 
@@ -576,7 +630,9 @@ class ExampleResult:
         target: 构造状态所用的参数。
         state: 参数到状态得到的地心 J2000 状态，km 与 km/s。
         recovered: 由状态读回的参数。
-        params_relative_error: 参数到状态再到参数，六个参数中非零分量的最大相对误差。
+        params_relative_error: 参数到状态再到参数，六个参数的归一化最大误差。
+            线性分量按 1 km 的绝对下限折算，角度误差按 2 pi 取环差后乘模态振幅，
+            同样按 1 km 归一化。
         state_position_error_km: 状态到参数再到状态的位置误差，km。
     """
 
@@ -589,30 +645,44 @@ class ExampleResult:
     state_position_error_km: float
 
 
+#: 参数误差的绝对下限，km。接近零的线性分量按该量级计算相对误差，角度误差乘上
+#: 模态振幅后也按该量级归一化，使 1e-12 km 的目标与小振幅角度不会假失败。
+_PARAMETER_FLOOR_KM = 1.0
+
+
+def _wrapped_angle_difference(recovered: float, target: float) -> float:
+    """两个角度在 (-pi, pi] 上的环差。"""
+    return float(np.mod(recovered - target + np.pi, 2.0 * np.pi) - np.pi)
+
+
 def _parameter_error(
     target: CharacterizationParameters, recovered: CharacterizationParameters
 ) -> float:
-    """六个参数中非零分量的最大相对误差，量纲为一。
+    """六个参数的归一化误差，量纲为一。
 
-    目标为零的分量相对误差没有定义，不参与比较，它们由状态往返的位置误差覆盖。
-    作用量为零时模态角没有定义，同样不参与比较。六个分量都为零时返回零。
+    线性分量按 ``|out - value| / max(|value|, 1 km)``。角度先按 2 pi 取环差，再乘该模态
+    的位置振幅折算成 km，按同一个 1 km 下限归一化，使小振幅的角误差按它对位置的
+    实际影响计。接近零的分量有绝对下限，目标为零的线性分量也参与比较。作用量为零时
+    模态角没有定义，不参与比较。
     """
     pairs = [
-        (target.d_s, recovered.d_s),
-        (target.d_r, recovered.d_r),
-        (target.a_p, recovered.a_p),
-        (target.a_v, recovered.a_v),
+        (target.d_s, recovered.d_s, 0.0),
+        (target.d_r, recovered.d_r, 0.0),
+        (target.a_p, recovered.a_p, 0.0),
+        (target.a_v, recovered.a_v, 0.0),
     ]
     if target.ip > 0.0:
-        pairs.append((target.thp, recovered.thp))
+        pairs.append((target.thp, recovered.thp, target.a_p))
     if target.iv > 0.0:
-        pairs.append((target.thv, recovered.thv))
-    return float(
-        max(
-            (abs(out - value) / abs(value) for value, out in pairs if value != 0.0),
-            default=0.0,
-        )
-    )
+        pairs.append((target.thv, recovered.thv, target.a_v))
+    errors = []
+    for value, out, amplitude in pairs:
+        if amplitude > 0.0:
+            difference = _wrapped_angle_difference(out, value)
+            errors.append(abs(difference) * amplitude / _PARAMETER_FLOOR_KM)
+        else:
+            errors.append(abs(out - value) / max(abs(value), _PARAMETER_FLOOR_KM))
+    return float(max(errors, default=0.0))
 
 
 def run_example(
@@ -677,6 +747,17 @@ def _propagated_b(
     return phi @ long_term_b.node_b[node] @ expm(-long_term_b.d * tau)
 
 
+def _off_grid_times(long_term_b: LongTermB) -> np.ndarray:
+    """覆盖范围内均匀取样、避开采样点的时刻，TU。
+
+    每个时刻取在某两个相邻 0.5 天采样之间的 0.3 处，覆盖 B 的第一个到最后一个
+    采样区间，两端都包含在内。
+    """
+    sample_t = long_term_b.sample_et / TU
+    indices = np.linspace(0, sample_t.size - 2, _B_PROPAGATION_SAMPLES).astype(int)
+    return sample_t[indices] + 0.3 * (sample_t[indices + 1] - sample_t[indices])
+
+
 def _torus_covers(torus: TorusRepresentation, t: float) -> bool:
     """时刻 ``t`` 是否落在它所用窗口的采样范围内。"""
     window = torus.windows[int(torus.window_index(t)[0])]
@@ -694,9 +775,9 @@ def evaluate_acceptance(
     """按任务要求的验收标准逐条判定六参数表征。
 
     互逆层看两个方向的往返误差，匹配层看 q1 残差，适用层看同步模式的沿轨偏移，
-    覆盖层看示例时刻是否落在 B 与环面的覆盖内，B 层看采样点取存储值、采样点之间
-    用 STM 传递。标定值与文档值的对照是结果性数值，写在报告与 manifest 的对照节
-    里，不作判定。
+    覆盖层看示例时刻是否落在 B 与环面的覆盖内，B 层看采样点取存储值、覆盖范围内
+    多个离网格时刻用独立 STM 传递并取最坏值。标定值与文档值的对照是结果性数值，
+    写在报告与 manifest 的对照节里，不作判定。
 
     Args:
         long_term_b: 长期 B。
@@ -710,7 +791,6 @@ def evaluate_acceptance(
     sample_t = long_term_b.sample_et / TU
     middle = sample_t.size // 2
     on_grid = float(sample_t[middle])
-    off_grid = float(on_grid + 0.3 * (sample_t[middle + 1] - on_grid))
 
     def within(name: str, description: str, value: float, tolerance: float) -> AcceptanceCheck:
         """实测值不超过阈值的判定，判据文案由阈值生成。"""
@@ -722,8 +802,13 @@ def evaluate_acceptance(
     required_start, required_end = REQUIRED_TORUS_YEARS
     sync = [example for example in examples if example.mode == "sync"]
     stored = evaluate_b(long_term_b, on_grid, kernel_path=kernel_path).b[0]
-    propagated = evaluate_b(long_term_b, off_grid, kernel_path=kernel_path).b[0]
-    independent = _propagated_b(long_term_b, off_grid, kernel_path)
+    b_differences = []
+    for time in _off_grid_times(long_term_b):
+        propagated = evaluate_b(long_term_b, float(time), kernel_path=kernel_path).b[0]
+        independent = _propagated_b(long_term_b, float(time), kernel_path)
+        b_differences.append(
+            float(np.max(np.abs(propagated - independent)) / np.max(np.abs(independent)))
+        )
     in_b = sum(1 for example in examples if sample_t[0] <= example.t <= sample_t[-1])
     in_torus = sum(1 for example in examples if _torus_covers(torus, example.t))
 
@@ -823,8 +908,8 @@ def evaluate_acceptance(
         ),
         within(
             "b_between_samples",
-            "采样点之间 B 与独立 STM 传递的相对差",
-            float(np.max(np.abs(propagated - independent)) / np.max(np.abs(independent))),
+            f"覆盖范围内 {_B_PROPAGATION_SAMPLES} 个离网格时刻上 B 与独立 STM 传递的最大相对差",
+            max(b_differences),
             _B_PROPAGATION_TOLERANCE,
         ),
     )
@@ -859,13 +944,49 @@ def _relative(value: float, expected: float) -> float:
     return abs(value - expected) / abs(expected)
 
 
+def _gauge_scale(scales: PhysicalScales, expected: ResearchExpectation) -> float:
+    """研究包 B 相对本仓库 B 的规范尺度 s，``kappa_doc = kappa / s^2``。"""
+    return float(np.sqrt(scales.kappa / expected.kappa))
+
+
+def _gauge_invariants(
+    scales: PhysicalScales, expected: ResearchExpectation, product: float | None
+) -> dict[str, tuple[float, float]]:
+    """规范不变量与文档值的对照，返回 ``(computed, expected)``。
+
+    前三项对规范尺度不变，可直接与文档值比较。``rms|b1| rms|b2|`` 也与规范无关，
+    但随选取窗口改变，未传入长期 B 时省略。
+    """
+    invariants = {
+        "c_theta_s_r": (
+            scales.c_theta * scales.s_r,
+            expected.c_theta * expected.s_r,
+        ),
+        "c_theta_kappa_over_s_r": (
+            scales.c_theta * scales.kappa / scales.s_r,
+            expected.c_theta * expected.kappa / expected.s_r,
+        ),
+        "kappa_over_s_r_squared": (
+            scales.kappa / scales.s_r**2,
+            expected.kappa / expected.s_r**2,
+        ),
+    }
+    if product is not None:
+        invariants["rms_b1_rms_b2"] = (product, expected.product_full)
+    return invariants
+
+
 def format_report(
     scales: PhysicalScales,
     examples: Sequence[ExampleResult],
     checks: Sequence[AcceptanceCheck],
+    *,
+    product: float | None = None,
 ) -> str:
     """标定值、与文档值的对照、各模式示例与逐条验收判定的文本报告。"""
     expected = S46M_EXPECT
+    scale = _gauge_scale(scales, expected)
+    invariants = _gauge_invariants(scales, expected, product)
     lines = [
         f"c_theta {scales.c_theta:.6f}（文档 {expected.c_theta:g}，"
         f"相对差 {_relative(scales.c_theta, expected.c_theta):.3e}）",
@@ -877,9 +998,14 @@ def format_report(
         f"相对差 {_relative(scales.k_p, expected.k_p):.3e}）",
         f"k_v {scales.k_v:.1f} km（文档 {expected.k_v:.0f}，"
         f"相对差 {_relative(scales.k_v, expected.k_v):.3e}）",
-        f"规范不变量 c_theta s_r {scales.c_theta * scales.s_r:.0f}"
-        f"（文档 {expected.c_theta * expected.s_r:.0f}，"
-        f"相对差 {_relative(scales.c_theta * scales.s_r, expected.c_theta * expected.s_r):.3e}）",
+        f"规范尺度 s {scale:.6f}：c_theta 乘 s 为 {scales.c_theta * scale:.6f}"
+        f"（文档 {expected.c_theta:g}），s_r 除以 s 为 {scales.s_r / scale:.1f} km"
+        f"（文档 {expected.s_r:.0f}）",
+        "规范不变量 "
+        + "、".join(
+            f"{name} {value:.6g}（文档 {reference:.6g}，相对差 {_relative(value, reference):.3e}）"
+            for name, (value, reference) in invariants.items()
+        ),
         f"b1 与 c_theta dK/dtheta 的相对残差中位数 {scales.c_theta_rel_resid_median:.3e}，"
         f"最大 {scales.c_theta_rel_resid_max:.3e}",
         f"rhat . b1 的时间平均 {scales.tangent_mean_radial:.3e} km",
@@ -1109,6 +1235,12 @@ def write_products(
 
     expected = S46M_EXPECT
     computed = asdict(scales)
+    product_rms = column_rms(long_term_b)[2] if long_term_b is not None else None
+    gauge_scale = _gauge_scale(scales, expected)
+    gauge_invariants = _gauge_invariants(scales, expected, product_rms)
+    invariant_note = "前三项对规范尺度不变，并与文档值吻合。"
+    if product_rms is not None:
+        invariant_note += "rms|b1| rms|b2| 也与规范无关，但随选取窗口改变。"
     manifest: dict[str, object] = {
         "schema": _MANIFEST_SCHEMA,
         "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -1123,7 +1255,25 @@ def write_products(
         "window": _window_entry(long_term_b, torus, examples),
         "comparison": {
             "window_years": _window_years(long_term_b),
-            "note": "文档值来自研究包对全范围 -449 到 +600 年长期 B 的标定",
+            "note": (
+                "文档值来自研究包对全范围 -449 到 +600 年长期 B 的标定。规范尺度 s 由 "
+                "kappa 之比定出，c_theta 与 s_r 的差异由 s 解释。三个规范不变量与文档值"
+                "相对差最大 2.1e-5，说明选取窗口的残余影响在 1e-5 到 2e-5 量级。"
+            ),
+            "gauge_scale": gauge_scale,
+            "gauge_relation": (
+                "s = sqrt(kappa / kappa_doc)，b1 乘 s、b2 除以 s、kappa 除以 s^2、"
+                "s_r 除以 s、c_theta 乘 s"
+            ),
+            "invariants": {
+                name: {
+                    "computed": value,
+                    "expected": reference,
+                    "relative_difference": _relative(value, reference),
+                }
+                for name, (value, reference) in gauge_invariants.items()
+            },
+            "invariant_note": invariant_note,
             **{
                 name: {
                     "computed": computed[name],
@@ -1132,16 +1282,6 @@ def write_products(
                 }
                 for name in ("c_theta", "s_r", "s_a", "k_p", "k_v")
             },
-        }
-        | {
-            "c_theta_times_s_r": {
-                "computed": scales.c_theta * scales.s_r,
-                "expected": expected.c_theta * expected.s_r,
-                "relative_difference": _relative(
-                    scales.c_theta * scales.s_r, expected.c_theta * expected.s_r
-                ),
-                "note": "c_theta 与 s_r 的乘积与规范无关，是窗口不同之外唯一可直接比较的量",
-            }
         },
         "examples": [_example_entry(example) for example in examples],
         "acceptance": [asdict(check) for check in checks],
@@ -1287,7 +1427,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ValueError as error:
         print(f"产物校验失败：{error}")
         return 1
-    print(format_report(scales, examples, checks))
+    print(format_report(scales, examples, checks, product=column_rms(long_term_b)[2]))
     print(f"产物：{manifest}")
     return 0 if all(check.passed for check in checks) else 1
 

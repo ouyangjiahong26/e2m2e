@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -21,7 +22,16 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from scripts.research.ephem_dro_kernel import DAY_S, LU, TU, De430Ephemeris  # noqa: E402
+from scripts.research.ephem_dro_kernel import (  # noqa: E402
+    DAY_S,
+    EXTERNAL_MU,
+    LU,
+    MU_EARTH,
+    TU,
+    BatchIntegrator,
+    De430Ephemeris,
+    PointMassForceModel,
+)
 from scripts.research.ephem_dro_reference import YEAR_DAYS, rotating_axes  # noqa: E402
 from scripts.research.ephem_dro_torus import (  # noqa: E402
     QpfitResult,
@@ -32,6 +42,8 @@ from scripts.research.ephem_dro_torus import (  # noqa: E402
 from scripts.research.long_term_b import LongTermB  # noqa: E402
 from scripts.research.six_parameter import (  # noqa: E402
     PhysicalScales,
+    _parameter_error,
+    _propagated_b,
     compute_physical_scales,
     from_z,
     to_z,
@@ -102,6 +114,25 @@ def test_to_z_and_from_z_are_inverse_for_the_actions_and_angles() -> None:
     assert params.thp == pytest.approx(1.1, rel=0, abs=1e-15)
     assert params.iv == pytest.approx(0.5, rel=0, abs=1e-15)
     assert params.thv == pytest.approx(4.2, rel=0, abs=1e-15)
+
+
+@pytest.mark.theory
+def test_parameter_error_wraps_angles_and_uses_absolute_floors() -> None:
+    """角度按 2 pi 取环差，接近零的线性分量按 1 km 的绝对下限折算。"""
+    target = from_z(to_z(q1=1e-12, p1=0.0, ip=1.0, thp=0.0, iv=1.0, thv=0.0), _SCALES)
+    wrapped = replace(target, thp=2.0 * np.pi - 1e-12, thv=2.0 * np.pi - 1e-12)
+
+    assert _parameter_error(target, wrapped) < 1e-10
+
+    zero = from_z(to_z(q1=0.0, p1=0.0, ip=0.0, thp=0.0, iv=0.0, thv=0.0), _SCALES)
+    near_zero = replace(zero, d_s=1e-12, d_r=-1e-12, a_p=1e-12, a_v=-1e-12)
+    recovered = replace(near_zero, d_s=2e-11, d_r=-2e-11, a_p=2e-11, a_v=-2e-11)
+
+    assert _parameter_error(near_zero, recovered) < 1e-10
+
+    wrong_branch = replace(target, d_s=1.0)
+
+    assert _parameter_error(target, wrong_branch) > 1e-10
 
 
 # ---------------------------------------------------------------------------
@@ -226,6 +257,21 @@ def _reference_states(kernel_path: str, *, on_torus: bool = False) -> np.ndarray
     return np.concatenate(
         [moon.positions[:, 0] + rotated, moon.velocities[:, 0] + rotated_velocity], axis=1
     )
+
+
+def _propagated_states(kernel_path: str) -> np.ndarray:
+    """从 ET 0 的状态出发积分到各采样，得到同一条轨迹上的 LU 状态。"""
+    ephemeris = De430Ephemeris.from_file(kernel_path)
+    integrator = BatchIntegrator(PointMassForceModel(MU_EARTH, EXTERNAL_MU), ephemeris)
+    base = _reference_states(kernel_path)[_SAMPLE_ET.size // 2]
+    states = np.empty((_SAMPLE_ET.size, 6))
+    for index, target in enumerate(_SAMPLE_ET / TU):
+        if target == 0.0:
+            states[index] = base
+            continue
+        state, _ = integrator.integrate(base, 0.0, float(target), with_stm=True)
+        states[index] = state[0]
+    return states
 
 
 def _synthetic_b(sample_states: np.ndarray) -> LongTermB:
@@ -386,32 +432,56 @@ def _symplectic_b(sample_states: np.ndarray) -> LongTermB:
 
 
 @pytest.fixture(scope="module")
-def scales(kernel_path: str) -> PhysicalScales:
-    """合成辛 B 与合成环面上的物理换算系数。"""
-    return compute_physical_scales(
-        _symplectic_b(_reference_states(kernel_path, on_torus=True)),
-        _torus(),
-        kernel_path=kernel_path,
-    )
+def analytic_b(kernel_path: str) -> LongTermB:
+    """解析构造的合成辛 B，采样 B 与节点 B 都按解析式给出。"""
+    return _symplectic_b(_reference_states(kernel_path, on_torus=True))
 
 
 @pytest.fixture(scope="module")
-def symplectic_b(kernel_path: str) -> LongTermB:
+def scales(analytic_b: LongTermB, kernel_path: str) -> PhysicalScales:
+    """合成辛 B 与合成环面上的物理换算系数。"""
+    return compute_physical_scales(analytic_b, _torus(), kernel_path=kernel_path)
+
+
+@pytest.fixture(scope="module")
+def symplectic_b(analytic_b: LongTermB) -> LongTermB:
     """合成辛 B。"""
-    return _symplectic_b(_reference_states(kernel_path, on_torus=True))
+    return analytic_b
+
+
+@pytest.fixture(scope="module")
+def consistent_b(kernel_path: str) -> LongTermB:
+    """同一条轨迹上 ±4 天的节点 B 经真实 STM 传到各采样，使两条传递路径一致。"""
+    base = _symplectic_b(_propagated_states(kernel_path))
+    middle = _SAMPLE_ET.size // 2
+    samples = slice(middle - 8, middle + 9)
+    nodes = slice(samples.start // 4, (samples.stop - 1) // 4)
+    segment = replace(
+        base,
+        sample_et=base.sample_et[samples],
+        sample_b=base.sample_b[samples],
+        sample_states=base.sample_states[samples],
+        node_et=base.node_et[nodes],
+        node_b=base.node_b[nodes],
+        continuity=base.continuity[nodes.start : nodes.stop - 1],
+        symplectic=base.symplectic[samples],
+        normalized_defect=base.normalized_defect[samples],
+    )
+    sample_b = np.stack(
+        [_propagated_b(segment, float(t), kernel_path) for t in segment.sample_et / TU]
+    )
+    return replace(segment, sample_b=sample_b)
 
 
 @pytest.mark.theory
 def test_the_synthetic_basis_is_symplectic_with_the_b_column_order(
-    symplectic_b: LongTermB,
+    analytic_b: LongTermB,
 ) -> None:
     """合成 B 在每个采样上满足 B^T J B = J_s，切向列与环面切向成比例。"""
-    defect = np.einsum(
-        "nji,jk,nkl->nil", symplectic_b.sample_b, SYMPLECTIC_J, symplectic_b.sample_b
-    )
+    defect = np.einsum("nji,jk,nkl->nil", analytic_b.sample_b, SYMPLECTIC_J, analytic_b.sample_b)
     assert np.max(np.abs(defect - J_S)) < 1e-12
 
-    tangent = symplectic_b.sample_b[:, :, 0]
+    tangent = analytic_b.sample_b[:, :, 0]
     _, derivative = evaluate_torus(_torus(), _SAMPLE_ET / TU, 0.0)
     assert tangent == pytest.approx(_C_THETA * derivative, rel=1e-12, abs=1e-15)
 
@@ -559,11 +629,58 @@ def test_transforms_reject_times_outside_the_b_coverage(
         )
 
 
+@pytest.mark.interface
+def test_matched_rejects_phase_offsets_near_the_branch_cut(
+    symplectic_b: LongTermB, scales: PhysicalScales, kernel_path: str
+) -> None:
+    """匹配模式在 ±pi 附近明确报错，不把另一支的 dTheta、dS 与 dR 当成读数。"""
+    d_theta = MATCHED_PHASE_LIMIT + 1e-3
+    z = to_z(q1=d_theta / scales.c_theta, p1=0.01, ip=1e-6, thp=0.3, iv=2e-6, thv=1.1)
+
+    for value in (z, -z):
+        with pytest.raises(ValueError, match="分支"):
+            params_to_state(
+                symplectic_b,
+                _torus(),
+                scales,
+                _T_EXAMPLE,
+                value,
+                "matched",
+                kernel_path=kernel_path,
+            )
+
+    torus = _torus()
+    reference = evaluate_b(symplectic_b, _T_EXAMPLE, kernel_path=kernel_path)
+    tau = d_theta / torus.windows[0].in_plane.w_d
+    basis = evaluate_b(symplectic_b, _T_EXAMPLE + tau, kernel_path=kernel_path).b[0]
+    point, _ = evaluate_torus(torus, _T_EXAMPLE, d_theta)
+    shifted = z.copy()
+    shifted[0] = 0.0
+    qp = point[0] + basis @ shifted
+    deviation = qp - reference.rotating[0]
+    axes = reference.axes[0]
+    rotated = np.concatenate([axes @ deviation[:3], axes @ deviation[3:]])
+    state = (reference.inertial[0] + rotated) * _TO_PHYSICAL
+
+    with pytest.raises(ValueError, match="分支"):
+        state_to_params(
+            symplectic_b,
+            torus,
+            scales,
+            _T_EXAMPLE,
+            state,
+            "matched",
+            kernel_path=kernel_path,
+        )
+
+
 # ---------------------------------------------------------------------------
 # 示例、验收判定、产物与命令行
 # ---------------------------------------------------------------------------
 
 from scripts.research.six_parameter import (  # noqa: E402
+    MATCHED_PHASE_LIMIT,
+    S46M_EXPECT,
     evaluate_acceptance,
     format_report,
     load_products,
@@ -591,6 +708,33 @@ def _example_z(scales: PhysicalScales, **changes: float) -> np.ndarray:
         iv=(values["a_v_km"] / scales.k_v) ** 2 / 2.0,
         thv=values["thv"],
     )
+
+
+@pytest.mark.interface
+def test_matched_forward_wraps_the_phase_before_the_limit(
+    symplectic_b: LongTermB, scales: PhysicalScales, kernel_path: str
+) -> None:
+    """反变换先把相位折到 (-pi, pi]，4.0 rad 与折环后的值给出同一状态。"""
+    raw = 4.0
+    wrapped = float(np.mod(raw + np.pi, 2.0 * np.pi) - np.pi)
+    z_raw = to_z(q1=raw / scales.c_theta, p1=0.01, ip=1e-6, thp=0.3, iv=2e-6, thv=1.1)
+    z_wrapped = z_raw.copy()
+    z_wrapped[0] = wrapped / scales.c_theta
+
+    state_raw = params_to_state(
+        symplectic_b, _torus(), scales, _T_EXAMPLE, z_raw, "matched", kernel_path=kernel_path
+    )
+    state_wrapped = params_to_state(
+        symplectic_b, _torus(), scales, _T_EXAMPLE, z_wrapped, "matched", kernel_path=kernel_path
+    )
+
+    assert np.array_equal(state_raw, state_wrapped)
+
+    params = state_to_params(
+        symplectic_b, _torus(), scales, _T_EXAMPLE, state_raw, "matched", kernel_path=kernel_path
+    )
+
+    assert params.d_theta == pytest.approx(wrapped, rel=0, abs=1e-12)
 
 
 @pytest.mark.orchestration
@@ -641,6 +785,27 @@ def test_example_handles_a_target_whose_other_parameters_are_zero(
 
 
 @pytest.mark.orchestration
+@pytest.mark.parametrize(("thp", "thv"), [(0.0, 0.0), (1e-8, 1e-8), (2.0 * np.pi, 2.0 * np.pi)])
+def test_example_round_trips_small_angles_and_near_zero_components(
+    symplectic_b: LongTermB,
+    scales: PhysicalScales,
+    kernel_path: str,
+    thp: float,
+    thv: float,
+) -> None:
+    """小角度与近零分量不再因为相对误差的分母过小而假失败。"""
+    z = to_z(q1=1e-12, p1=1e-12, ip=1e-16, thp=thp, iv=1e-16, thv=thv)
+
+    for mode in ("sync", "matched"):
+        result = run_example(
+            symplectic_b, _torus(), scales, _T_EXAMPLE, z, mode, kernel_path=kernel_path
+        )
+
+        assert result.params_relative_error <= _PARAMS_TOLERANCE
+        assert result.state_position_error_km <= _STATE_TOLERANCE_KM
+
+
+@pytest.mark.orchestration
 def test_example_flags_a_sync_reading_beyond_the_applicability_limit(
     symplectic_b: LongTermB, scales: PhysicalScales, kernel_path: str
 ) -> None:
@@ -665,7 +830,10 @@ def test_example_flags_a_sync_reading_beyond_the_applicability_limit(
 
 @pytest.mark.orchestration
 def test_acceptance_passes_for_the_synthetic_example(
-    symplectic_b: LongTermB, scales: PhysicalScales, kernel_path: str
+    symplectic_b: LongTermB,
+    scales: PhysicalScales,
+    kernel_path: str,
+    consistent_b: LongTermB,
 ) -> None:
     """两条示例都满足验收标准时全部判定通过。"""
     examples = tuple(
@@ -681,7 +849,7 @@ def test_acceptance_passes_for_the_synthetic_example(
         for mode in ("sync", "matched")
     )
 
-    checks = evaluate_acceptance(symplectic_b, _torus(), examples, kernel_path=kernel_path)
+    checks = evaluate_acceptance(consistent_b, _torus(), examples, kernel_path=kernel_path)
 
     assert all(check.passed for check in checks)
     assert {check.name for check in checks} >= {
@@ -704,8 +872,50 @@ def test_acceptance_passes_for_the_synthetic_example(
 
 
 @pytest.mark.orchestration
+def test_acceptance_reports_the_worst_off_grid_difference(
+    symplectic_b: LongTermB, scales: PhysicalScales, kernel_path: str, monkeypatch
+) -> None:
+    """离网格判定在覆盖范围内多个时刻取样，含两端，并报告最坏值。"""
+    import scripts.research.six_parameter as six_parameter
+
+    times = six_parameter._off_grid_times(symplectic_b)
+    step = symplectic_b.sample_et[1] - symplectic_b.sample_et[0]
+    assert times.size >= 9
+    assert times[0] >= symplectic_b.sample_et[0] / TU
+    assert times[0] < symplectic_b.sample_et[0] / TU + step / TU
+    assert times[-1] > symplectic_b.sample_et[-2] / TU
+
+    def perturbed(long_term_b: LongTermB, t: float, kernel_path=None) -> np.ndarray:
+        value = six_parameter.evaluate_b(long_term_b, t, kernel_path=kernel_path).b[0]
+        return value * (1.0 + (1e-6 if t == times[-1] else 0.0))
+
+    monkeypatch.setattr(six_parameter, "_propagated_b", perturbed)
+    examples = tuple(
+        run_example(
+            symplectic_b,
+            _torus(),
+            scales,
+            _T_EXAMPLE,
+            _example_z(scales),
+            mode,
+            kernel_path=kernel_path,
+        )
+        for mode in ("sync", "matched")
+    )
+
+    checks = evaluate_acceptance(symplectic_b, _torus(), examples, kernel_path=kernel_path)
+    check = next(item for item in checks if item.name == "b_between_samples")
+
+    assert not check.passed
+    assert check.value == pytest.approx(1e-6, abs=1e-10)
+
+
+@pytest.mark.orchestration
 def test_acceptance_fails_when_a_round_trip_error_exceeds_the_tolerance(
-    symplectic_b: LongTermB, scales: PhysicalScales, kernel_path: str
+    symplectic_b: LongTermB,
+    scales: PhysicalScales,
+    kernel_path: str,
+    consistent_b: LongTermB,
 ) -> None:
     """往返误差超限时对应判定失败。"""
     good = run_example(
@@ -728,7 +938,7 @@ def test_acceptance_fails_when_a_round_trip_error_exceeds_the_tolerance(
     )
     broken = good.__class__(**{**good.__dict__, "params_relative_error": 1e-6})
 
-    checks = evaluate_acceptance(symplectic_b, _torus(), (broken, matched), kernel_path=kernel_path)
+    checks = evaluate_acceptance(consistent_b, _torus(), (broken, matched), kernel_path=kernel_path)
 
     failed = {check.name for check in checks if not check.passed}
     assert failed == {"params_round_trip"}
@@ -736,7 +946,10 @@ def test_acceptance_fails_when_a_round_trip_error_exceeds_the_tolerance(
 
 @pytest.mark.orchestration
 def test_acceptance_fails_when_the_node_basis_disagrees_with_the_samples(
-    symplectic_b: LongTermB, scales: PhysicalScales, kernel_path: str
+    symplectic_b: LongTermB,
+    consistent_b: LongTermB,
+    scales: PhysicalScales,
+    kernel_path: str,
 ) -> None:
     """节点 B 与采样 B 不一致时采样点之间的判定失败。
 
@@ -755,8 +968,8 @@ def test_acceptance_fails_when_the_node_basis_disagrees_with_the_samples(
         )
         for mode in ("sync", "matched")
     )
-    inconsistent = symplectic_b.__class__(
-        **{**symplectic_b.__dict__, "node_b": symplectic_b.node_b * 1.01}
+    inconsistent = consistent_b.__class__(
+        **{**consistent_b.__dict__, "node_b": consistent_b.node_b * 1.01}
     )
 
     checks = evaluate_acceptance(inconsistent, _torus(), examples, kernel_path=kernel_path)
@@ -767,7 +980,10 @@ def test_acceptance_fails_when_the_node_basis_disagrees_with_the_samples(
 
 @pytest.mark.orchestration
 def test_acceptance_fails_when_the_torus_windows_leave_a_gap(
-    symplectic_b: LongTermB, scales: PhysicalScales, kernel_path: str
+    symplectic_b: LongTermB,
+    scales: PhysicalScales,
+    kernel_path: str,
+    consistent_b: LongTermB,
 ) -> None:
     """窗口之间留有空隙时覆盖判定失败，即使起止范围仍然够宽。"""
     examples = tuple(
@@ -795,7 +1011,7 @@ def test_acceptance_fails_when_the_torus_windows_leave_a_gap(
         }
     )
 
-    checks = evaluate_acceptance(symplectic_b, gapped, examples, kernel_path=kernel_path)
+    checks = evaluate_acceptance(consistent_b, gapped, examples, kernel_path=kernel_path)
 
     failed = {check.name for check in checks if not check.passed}
     assert failed == {"torus_coverage_gap"}
@@ -803,7 +1019,10 @@ def test_acceptance_fails_when_the_torus_windows_leave_a_gap(
 
 @pytest.mark.orchestration
 def test_acceptance_fails_when_a_torus_window_is_narrower_than_two_half_widths(
-    symplectic_b: LongTermB, scales: PhysicalScales, kernel_path: str
+    symplectic_b: LongTermB,
+    scales: PhysicalScales,
+    kernel_path: str,
+    consistent_b: LongTermB,
 ) -> None:
     """窗口宽度不足两倍半宽时判定失败，即使起止范围与相接都满足。"""
     examples = tuple(
@@ -829,7 +1048,7 @@ def test_acceptance_fails_when_a_torus_window_is_narrower_than_two_half_widths(
         }
     )
 
-    checks = evaluate_acceptance(symplectic_b, narrow, examples, kernel_path=kernel_path)
+    checks = evaluate_acceptance(consistent_b, narrow, examples, kernel_path=kernel_path)
 
     failed = {check.name for check in checks if not check.passed}
     assert failed == {"torus_window_width"}
@@ -837,7 +1056,10 @@ def test_acceptance_fails_when_a_torus_window_is_narrower_than_two_half_widths(
 
 @pytest.mark.orchestration
 def test_acceptance_fails_without_a_sync_example(
-    symplectic_b: LongTermB, scales: PhysicalScales, kernel_path: str
+    symplectic_b: LongTermB,
+    scales: PhysicalScales,
+    kernel_path: str,
+    consistent_b: LongTermB,
 ) -> None:
     """没有同步模式的示例时适用范围无从判定，对应判定失败。"""
     matched = run_example(
@@ -850,7 +1072,7 @@ def test_acceptance_fails_without_a_sync_example(
         kernel_path=kernel_path,
     )
 
-    checks = evaluate_acceptance(symplectic_b, _torus(), (matched,), kernel_path=kernel_path)
+    checks = evaluate_acceptance(consistent_b, _torus(), (matched,), kernel_path=kernel_path)
 
     failed = {check.name for check in checks if not check.passed}
     assert failed == {"sync_example"}
@@ -858,7 +1080,10 @@ def test_acceptance_fails_without_a_sync_example(
 
 @pytest.mark.orchestration
 def test_acceptance_fails_without_a_matched_example(
-    symplectic_b: LongTermB, scales: PhysicalScales, kernel_path: str
+    symplectic_b: LongTermB,
+    scales: PhysicalScales,
+    kernel_path: str,
+    consistent_b: LongTermB,
 ) -> None:
     """没有匹配模式的示例时 q1 残差无从判定，对应判定失败。"""
     sync = run_example(
@@ -871,7 +1096,7 @@ def test_acceptance_fails_without_a_matched_example(
         kernel_path=kernel_path,
     )
 
-    checks = evaluate_acceptance(symplectic_b, _torus(), (sync,), kernel_path=kernel_path)
+    checks = evaluate_acceptance(consistent_b, _torus(), (sync,), kernel_path=kernel_path)
 
     failed = {check.name for check in checks if not check.passed}
     assert failed == {"matched_example"}
@@ -909,6 +1134,15 @@ def test_products_round_trip_with_manifest(
     )
     assert manifest["expected"]["c_theta"] == 18.565
     assert manifest["comparison"]["window_years"]
+    assert manifest["comparison"]["gauge_scale"] == pytest.approx(
+        np.sqrt(scales.kappa / S46M_EXPECT.kappa)
+    )
+    assert set(manifest["comparison"]["invariants"]) == {
+        "c_theta_s_r",
+        "c_theta_kappa_over_s_r",
+        "kappa_over_s_r_squared",
+        "rms_b1_rms_b2",
+    }
     assert loaded_scales == scales
     assert [example.mode for example in loaded_examples] == [example.mode for example in examples]
     for loaded, original in zip(loaded_examples, examples, strict=True):
@@ -945,6 +1179,8 @@ def test_report_lists_the_scales_and_the_documented_comparison(
     assert "18.565" in report
     assert "146803" in report or "146,803" in report
     assert "rms" in report
+    assert "规范尺度" in report
+    assert "规范不变量" in report
     for check in checks:
         assert check.description in report
 
