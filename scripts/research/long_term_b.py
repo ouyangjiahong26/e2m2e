@@ -590,11 +590,13 @@ class BAtTime(NamedTuple):
         b: B(t)，形状 ``(N, 6, 6)``。
         rotating: 参考轨道的月心旋转正则坐标 ``[q; p]``，形状 ``(N, 6)``。
         inertial: 参考轨道的地心 J2000 状态，形状 ``(N, 6)``。
+        axes: 时刻处月球的旋转系 ``C = [e_x e_y e_z]``，形状 ``(N, 3, 3)``。
     """
 
     b: np.ndarray
     rotating: np.ndarray
     inertial: np.ndarray
+    axes: np.ndarray
 
 
 def _moon_frame(ephemeris: De430Ephemeris, t: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -628,7 +630,7 @@ def evaluate_b(
         kernel_path: DE430 内核路径，缺省取 ``SPICE_KERNEL_DIR`` 下的 de430.bsp。
 
     Returns:
-        各时刻的 B、月心旋转坐标与地心 J2000 状态。
+        各时刻的 B、月心旋转坐标、地心 J2000 状态与月球旋转系。
 
     Raises:
         ValueError: 时刻超出 B 的时间覆盖，或形状不是一维。
@@ -648,6 +650,7 @@ def evaluate_b(
     b = np.empty((times.size, 6, 6))
     rotating = np.empty((times.size, 6))
     inertial = np.empty((times.size, 6))
+    axes = np.empty((times.size, 3, 3))
     for n in range(times.size):
         start = int(index[n])
         tau = times[n] - sample_t[start]
@@ -664,10 +667,11 @@ def evaluate_b(
             r_m, v_m, axes_end = _moon_frame(ephemeris, times[n])
             b[n] = long_term_b.sample_b[start]
         inertial[n] = state
+        axes[n] = axes_end
         rotating[n] = np.concatenate(
             [axes_end.T @ (state[:3] - r_m), axes_end.T @ (state[3:] - v_m)]
         )
-    return BAtTime(b, rotating, inertial)
+    return BAtTime(b, rotating, inertial, axes)
 
 
 # ---------------------------------------------------------------------------
