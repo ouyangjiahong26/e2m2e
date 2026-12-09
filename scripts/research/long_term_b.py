@@ -48,13 +48,10 @@ Frobenius 范数，与 X 的形状无关。w 与 nu_v 因此是准则的零空�
 from __future__ import annotations
 
 import argparse
-import hashlib
-import json
 import os
 import sys
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass, fields
-from datetime import datetime, timezone
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import NamedTuple, cast
 
@@ -66,6 +63,16 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+from scripts.research.dro_model.manifest import (  # noqa: E402
+    input_entry,
+    read_manifest,
+    write_manifest,
+)
+from scripts.research.dro_model.products import (  # noqa: E402
+    LONG_TERM_B_PRODUCT,
+    MAX_FUNCTION_EVALUATIONS,
+    LongTermB,
+)
 from scripts.research.ephem_dro_kernel import (  # noqa: E402
     DAY_S,
     EXTERNAL_MU,
@@ -135,21 +142,11 @@ REQUIRED_COVERAGE_YEARS = (-60.0, 140.0)
 #: 起点基的初值与参考轨道 ET 0 采样状态的最大差，6 维状态的 2 范数，LU 与 LU/TU 混合。
 #: 研究包要求起点基与参考轨道属于同一个状态，不一致时选取会落到 kappa 接近零的坏极小。
 STATE_TOLERANCE = 1e-9
-#: 读取参考轨道产物的 manifest schema。#996 的 ±140 年产物是第二版，本 issue 的全时段
-#: 产物是第三版，两版只差 ``extension`` 里的窗口键，网格数组相同。
-REFERENCE_ORBIT_SCHEMAS = ("e2m2e.ephem_dro_reference/2", "e2m2e.ephem_dro_reference/3")
-_PRODUCT_NAME = "long_term_b.npz"
-_MANIFEST_NAME = "manifest.json"
-#: 写出的 manifest schema。
-_MANIFEST_SCHEMA = "e2m2e.long_term_b/2"
-#: 读回长期 B 产物时接受的 manifest schema。#992 的 ±140 年产物是第一版，没有
+#: 读回长期 B 产物时接受的 manifest 编号与旧产物规则见
+#: :data:`scripts.research.dro_model.manifest.LEGACY_SCHEMAS`。#992 的第一版产物没有
 #: ``select_window`` 字段，读回时用节点跨度补齐；第一版的乘积本来就按整条节点链统计。
-_MANIFEST_SCHEMAS = ("e2m2e.long_term_b/1", "e2m2e.long_term_b/2")
-#: 每次 Levenberg-Marquardt 求解的函数求值上限，取研究包 MaxFunctionEvaluations。
-#: 研究包另设 MaxIterations 400，scipy 的 ``lm`` 方法只有 ``max_nfev`` 一个预算，
-#: 它是否计入雅可比的差分求值随 scipy 版本而变，所以按函数求值数给足预算，
-#: 收敛由容差与 :func:`evaluate_acceptance` 的收敛判定负责。
-MAX_FUNCTION_EVALUATIONS = 100_000
+_PRODUCT_NAME = LONG_TERM_B_PRODUCT
+_MANIFEST_NAME = "manifest.json"
 #: 把段内 STM 投影到辛流形的极分解步数（研究包做两步）。
 PROJECTION_STEPS = 2
 #: 选取参数的尺度（研究包 dm_B_build 的 sc）：19 个 X 方向、kappa、w、u、v、nu_v。
@@ -222,77 +219,6 @@ class ReferenceGrid:
     sample_et: np.ndarray
     sample_states: np.ndarray
     stm_rotating: np.ndarray
-
-
-@dataclass(frozen=True, eq=False)
-class LongTermB:
-    """长期 B、常数标准型与诊断量。
-
-    Attributes:
-        b0: 选取后的 B(0)，形状 ``(6, 6)``。
-        d: 选取后的常数标准型，形状 ``(6, 6)``。
-        kappa: 剪切系数。
-        nu_p: 面内椭圆频率，rad/TU。
-        nu_v: 面外椭圆频率，rad/TU。
-        theta: 选取参数，形状 ``(24,)``。
-        ratio: 起点基的比值 ``r = |B0(:,2)| / |B0(:,1)|``。
-        lambda0: 平衡规范的尺度。
-        stride: 选取用的节点步长。
-        select_window: 选取窗口，单位年，``(起点, 终点)``，缺省取整条节点链的跨度。
-        node_et: 节点历元，s，形状 ``(M,)``。
-        sample_et: 采样历元，s，形状 ``(4(M-1)+1,)``。
-        node_b: 节点上的 B，形状 ``(M, 6, 6)``。
-        sample_b: 0.5 天采样上的 B，形状 ``(4(M-1)+1, 6, 6)``。
-        sample_states: 采样状态，地心 J2000，形状 ``(4(M-1)+1, 6)``。
-        anchor_index: ET -0.5 天的节点下标。
-        continuity: 节点递推的相对 Frobenius 缺陷，形状 ``(M-1,)``。
-        symplectic: 采样上 ``B^T J B - J_s`` 的 Frobenius 范数，形状 ``(4(M-1)+1,)``。
-        normalized_defect: 采样上按列范数外积归一的辛缺陷最大元素，形状 ``(4(M-1)+1,)``。
-        node_defect: 节点上 ``B^T J B - J_s`` 的最大元素误差。
-        sample_defect: 采样上 ``B^T J B - J_s`` 的最大元素误差。
-        cost0: 选取前节点上 ``||B||_F^2`` 的均值。
-        cost_stage1: 第一级选取后的均值。
-        cost1: 第二级选取后的均值。
-        lm_evaluations: 四次 Levenberg-Marquardt 求解各自的函数求值数。
-        lm_status: 四次求解各自的终止状态，取 scipy 的状态码，0 表示达到函数求值上限。
-        stm_defect_before: 投影前段内 STM 辛缺陷的最大值。
-        stm_defect_after: 投影后段内 STM 辛缺陷的最大值。
-        max_evaluations: 选取时每次 Levenberg-Marquardt 求解的函数求值上限。
-    """
-
-    b0: np.ndarray
-    d: np.ndarray
-    kappa: float
-    nu_p: float
-    nu_v: float
-    theta: np.ndarray
-    ratio: float
-    lambda0: float
-    stride: int
-    select_window: tuple[float, float]
-    node_et: np.ndarray
-    sample_et: np.ndarray
-    node_b: np.ndarray
-    sample_b: np.ndarray
-    sample_states: np.ndarray
-    anchor_index: int
-    continuity: np.ndarray
-    symplectic: np.ndarray
-    normalized_defect: np.ndarray
-    node_defect: float
-    sample_defect: float
-    cost0: float
-    cost_stage1: float
-    cost1: float
-    lm_evaluations: tuple[int, ...]
-    lm_status: tuple[int, ...]
-    stm_defect_before: float
-    stm_defect_after: float
-    max_evaluations: int = MAX_FUNCTION_EVALUATIONS
-
-
-#: :class:`LongTermB` 的字段名，产物按它逐字段读写。
-_FIELDS = tuple(field.name for field in fields(LongTermB))
 
 
 def _project_symplectic(matrix: np.ndarray, target: np.ndarray) -> np.ndarray:
@@ -728,20 +654,6 @@ def evaluate_b(
 # ---------------------------------------------------------------------------
 
 
-def _sha256(path: Path) -> str:
-    """文件的 SHA-256 校验和。"""
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def _file_entry(path: Path) -> dict[str, object]:
-    """文件的名称、字节数与 SHA-256。"""
-    return {"name": path.name, "bytes": path.stat().st_size, "sha256": _sha256(path)}
-
-
 def _years(et: float) -> float:
     """历元（s）换成年。"""
     return float(et) / DAY_S / YEAR_DAYS
@@ -815,15 +727,6 @@ def _relative(value: float, expected: float) -> float:
     return abs(value - expected) / abs(expected)
 
 
-def _input_entry(manifest_path: Path, product_name: str) -> dict[str, object]:
-    """输入产物的记录：产物文件与它的 manifest。"""
-    return {
-        **_file_entry(manifest_path.parent / product_name),
-        "manifest": manifest_path.name,
-        "manifest_sha256": _sha256(manifest_path),
-    }
-
-
 def write_products(
     result: LongTermB,
     out_dir: str | os.PathLike[str],
@@ -851,14 +754,12 @@ def write_products(
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     product = out / _PRODUCT_NAME
-    np.savez_compressed(product, **{field: getattr(result, field) for field in _FIELDS})
+    np.savez_compressed(product, **result.arrays())
 
     expected = S46M_EXPECT
     rms_b1, rms_b2, product_rms = column_rms(result)
     years = (_years(result.node_et[0]), _years(result.node_et[-1]))
-    manifest: dict[str, object] = {
-        "schema": _MANIFEST_SCHEMA,
-        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    sections: dict[str, object] = {
         "window": {
             "node_et_start_s": float(result.node_et[0]),
             "node_et_end_s": float(result.node_et[-1]),
@@ -952,21 +853,20 @@ def write_products(
             },
         },
         "acceptance": [asdict(check) for check in checks],
-        "files": [_file_entry(product)],
     }
     if floquet_manifest is not None:
         inputs: dict[str, object] = {
-            "floquet": _input_entry(Path(floquet_manifest), "floquet_start.npz")
+            "floquet": input_entry(Path(floquet_manifest), "floquet_start.npz")
         }
         if orbit_manifest is not None:
-            inputs["orbit"] = _input_entry(Path(orbit_manifest), "reference_orbit.npz")
-        manifest["input"] = inputs
-    manifest_path = out / _MANIFEST_NAME
-    manifest_path.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
+            inputs["orbit"] = input_entry(Path(orbit_manifest), "reference_orbit.npz")
+        sections["input"] = inputs
+    return write_manifest(
+        out / _MANIFEST_NAME,
+        tool="long_term_b",
+        sections=sections,
+        files=[product],
     )
-    return manifest_path
 
 
 def load_products(manifest_path: str | os.PathLike[str]) -> LongTermB:
@@ -982,49 +882,18 @@ def load_products(manifest_path: str | os.PathLike[str]) -> LongTermB:
         长期 B。
 
     Raises:
-        ValueError: manifest 的 schema 不在 :data:`_MANIFEST_SCHEMAS` 里，或产物文件缺失、
-            校验和与 manifest 不符。
+        SchemaVersionError: manifest 的 schema 不是本版本接受的编号。
+        ChecksumMismatchError: 产物文件缺失或校验和与 manifest 不符。
     """
     manifest_path = Path(manifest_path)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("schema") not in _MANIFEST_SCHEMAS:
-        raise ValueError(
-            f"manifest 的 schema 是 {manifest.get('schema')}，"
-            f"本版本只读 {' 与 '.join(_MANIFEST_SCHEMAS)}。"
-        )
-    for entry in manifest["files"]:
-        path = manifest_path.parent / entry["name"]
-        if not path.is_file() or _sha256(path) != entry["sha256"]:
-            raise ValueError(f"{entry['name']} 的校验和与 manifest 不符。")
+    read_manifest(manifest_path, tool="long_term_b")
     with np.load(manifest_path.parent / _PRODUCT_NAME) as data:
-        values = {field: data[field] for field in _FIELDS if field in data}
-    for field in (
-        "kappa",
-        "nu_p",
-        "nu_v",
-        "ratio",
-        "lambda0",
-        "node_defect",
-        "sample_defect",
-        "cost0",
-        "cost_stage1",
-        "cost1",
-        "stm_defect_before",
-        "stm_defect_after",
-    ):
-        values[field] = float(values[field])
-    for field in ("stride", "anchor_index"):
-        values[field] = int(values[field])
-    if "max_evaluations" in values:
-        values["max_evaluations"] = int(values["max_evaluations"])
-    if "select_window" in values:
-        values["select_window"] = tuple(float(value) for value in values["select_window"])
-    else:
+        values = {name: data[name] for name in data.files}
+    window = None
+    if "select_window" not in values:
         node_et = values["node_et"]
-        values["select_window"] = (_years(node_et[0]), _years(node_et[-1]))
-    for field in ("lm_evaluations", "lm_status"):
-        values[field] = tuple(int(value) for value in values[field])
-    return LongTermB(**values)
+        window = (_years(node_et[0]), _years(node_et[-1]))
+    return LongTermB.from_arrays(values, select_window=window)
 
 
 def load_reference_grid(manifest_path: str | os.PathLike[str]) -> ReferenceGrid:
@@ -1037,20 +906,11 @@ def load_reference_grid(manifest_path: str | os.PathLike[str]) -> ReferenceGrid:
         节点历元、采样历元、采样状态与段内旋转系 STM。
 
     Raises:
-        ValueError: manifest 的 schema 不在 :data:`REFERENCE_ORBIT_SCHEMAS` 里，或文件缺失、
-            校验和与 manifest 不符。
+        SchemaVersionError: manifest 的 schema 不是参考轨道产物接受的编号。
+        ChecksumMismatchError: 产物文件缺失或校验和与 manifest 不符。
     """
     manifest_path = Path(manifest_path)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("schema") not in REFERENCE_ORBIT_SCHEMAS:
-        raise ValueError(
-            f"manifest 的 schema 是 {manifest.get('schema')}，"
-            f"本版本只读 {' 与 '.join(REFERENCE_ORBIT_SCHEMAS)}。"
-        )
-    for entry in manifest["files"]:
-        path = manifest_path.parent / entry["name"]
-        if not path.is_file() or _sha256(path) != entry["sha256"]:
-            raise ValueError(f"{entry['name']} 的校验和与 manifest 不符。")
+    read_manifest(manifest_path, tool="ephem_dro_reference")
     with np.load(manifest_path.parent / "reference_orbit.npz") as data:
         return ReferenceGrid(
             node_et=data["node_et"],

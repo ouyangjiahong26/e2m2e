@@ -9,7 +9,7 @@ B0 的列序是 p0、f0、面内 Q/P、面外 Q/P，D 是剪切对加两个椭�
 B(t) = PhiRot(t) B0 exp(-D t) 有界且准周期。
 
 NAFF 复用 ``scripts.research.ephem_dro_reference`` 的实现（#991），格点分类来自
-``scripts.research.ephem_analysis``，数值内核沿用 ``scripts.research.ephem_dro_kernel``（#990）。
+``scripts.research.dro_model.lattice``，数值内核沿用 ``scripts.research.ephem_dro_kernel``（#990）。
 
 运行（仓库根目录，DE430 内核由 ``SPICE_KERNEL_DIR`` 指定）::
 
@@ -24,13 +24,10 @@ NAFF 复用 ``scripts.research.ephem_dro_reference`` 的实现（#991），格�
 from __future__ import annotations
 
 import argparse
-import hashlib
-import json
 import os
 import sys
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import cast
 
@@ -41,13 +38,19 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from scripts.research.ephem_analysis import (  # noqa: E402
+from scripts.research.dro_model.lattice import (  # noqa: E402
     LATTICE_MAX_K,
     LATTICE_MAX_M,
     LATTICE_TOL,
     LatticeResult,
     lattice,
 )
+from scripts.research.dro_model.manifest import (  # noqa: E402
+    read_manifest,
+    sha256_file,
+    write_manifest,
+)
+from scripts.research.dro_model.naff import NaffResult, naff  # noqa: E402
 from scripts.research.ephem_dro_kernel import (  # noqa: E402
     DAY_S,
     EXTERNAL_MU,
@@ -65,8 +68,6 @@ from scripts.research.ephem_dro_reference import (  # noqa: E402
     S46M_PRESET,
     SYMPLECTIC_J,
     YEAR_DAYS,
-    NaffResult,
-    naff,
     rotating_axes,
     to_rotating,
 )
@@ -144,7 +145,6 @@ _NU_V_OFFSETS = (0.0, 0.001, -0.001, 0.003, -0.003)
 _DEFECT_STRIDE = 500
 _PRODUCT_NAME = "floquet_start.npz"
 _MANIFEST_NAME = "manifest.json"
-_MANIFEST_SCHEMA = "e2m2e.floquet_start/3"
 
 
 class FloquetStartError(RuntimeError):
@@ -1041,15 +1041,6 @@ def format_report(result: FloquetStart, checks: Sequence[AcceptanceCheck]) -> st
     return "\n".join(lines)
 
 
-def _sha256(path: Path) -> str:
-    """文件的 SHA-256 校验和。"""
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
 def write_products(
     result: FloquetStart,
     out_dir: str | os.PathLike[str],
@@ -1118,9 +1109,7 @@ def write_products(
     )
 
     ratio, lambda0 = basis_scale(result.b0)
-    manifest = {
-        "schema": _MANIFEST_SCHEMA,
-        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    sections: dict[str, object] = {
         "state": {
             "x0": propagation.x0.tolist(),
             "nu_guess": list(result.nu_guess),
@@ -1135,7 +1124,7 @@ def write_products(
         },
         "kernel": {
             "path": propagation.kernel_path,
-            "sha256": _sha256(Path(propagation.kernel_path)),
+            "sha256": sha256_file(Path(propagation.kernel_path)),
         },
         "integrator": {
             "macro_days": propagation.macro_days,
@@ -1202,20 +1191,13 @@ def write_products(
             "stm_symplectic_defect": propagation.stm_symplectic_defect,
         },
         "acceptance": [asdict(check) for check in checks],
-        "files": [
-            {
-                "name": _PRODUCT_NAME,
-                "bytes": product.stat().st_size,
-                "sha256": _sha256(product),
-            }
-        ],
     }
-    manifest_path = out / _MANIFEST_NAME
-    manifest_path.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
+    return write_manifest(
+        out / _MANIFEST_NAME,
+        tool="floquet_start",
+        sections=sections,
+        files=[product],
     )
-    return manifest_path
 
 
 def load_products(manifest_path: str | os.PathLike[str]) -> FloquetStart:
@@ -1228,18 +1210,11 @@ def load_products(manifest_path: str | os.PathLike[str]) -> FloquetStart:
         起点基构造结果。
 
     Raises:
-        ValueError: 产物文件缺失或校验和与 manifest 不符。
+        SchemaVersionError: manifest 的 schema 不是本版本接受的编号。
+        ChecksumMismatchError: 产物文件缺失或校验和与 manifest 不符。
     """
     manifest_path = Path(manifest_path)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("schema") != _MANIFEST_SCHEMA:
-        raise ValueError(
-            f"manifest 的 schema 是 {manifest.get('schema')}，本版本只读 {_MANIFEST_SCHEMA}。"
-        )
-    for entry in manifest["files"]:
-        path = manifest_path.parent / entry["name"]
-        if not path.is_file() or _sha256(path) != entry["sha256"]:
-            raise ValueError(f"{entry['name']} 的校验和与 manifest 不符。")
+    read_manifest(manifest_path, tool="floquet_start")
 
     with np.load(manifest_path.parent / _PRODUCT_NAME) as data:
         scalar = lambda name: float(data[name])  # noqa: E731

@@ -45,6 +45,9 @@
 ### TEST
 - **阴影边界时刻、双遮挡时域区间与 STM 分段验证**：用太阳在原点、地球在 AU、航天器在背日侧横向匀速直线的几何，由外公切线与内公切线解析求本影与半影的进入、离开时刻，断言边界通量取值为 0 或 1。新增地球与月球同时部分遮挡日面的合成直线穿越算例，在 1 km/s 下给出约 651.7 s 的时域区间。新增跨阴影边界的 STM 对比，扫描 `ConicalShadowModel.flux_factor` 定位四个事件，比较整段与按事件分段拼接的 STM，整段结果有限且与分段的相对差约 6e-6。（#984）
 
+### CLEANUP
+- **研究脚本的共享模型包与统一 manifest**：新增 `scripts/research/dro_model/`，含 `naff`、`lattice`、`products`、`manifest` 与 `errors` 五个模块。NAFF 频率提取从 `ephem_dro_reference.py` 迁入，格点分类从 `ephem_analysis.py` 迁入并删除该文件，两者不再有第二份实现。`ReferenceOrbit`、`LongTermB`、`Torus` 与 `SixParameter` 四类产物数据类连同 `ReferenceOrbitPreset`、`GuessSettings`、`QpfitResult`、`TorusWindow` 与 `PhysicalScales` 等配套类型集中到 `products.py`，npz 字段映射由数据类的 `arrays()` 与 `from_arrays()` 给出。12 个研究脚本里各写一遍的 `_sha256`、`_file_entry`、`_input_entry`、schema 检查与逐文件校验和核对合并为 `manifest.py` 的 `file_entry`、`input_entry`、`write_sums`、`write_manifest` 与 `read_manifest`。新产物统一写 `schema = e2m2e.dro_model/1` 并记生产者 `tool`，旧编号按登记表读取，编号不在表里或产物文件校验和不符时分别抛 `SchemaVersionError` 与 `ChecksumMismatchError`。数据类能读 #1003 之前的产物：参考轨道缺 `x0` 与 `anchor_index` 时按预设与节点网格补齐，收敛判据与收敛标记由调用方按 manifest 的 `convergence` 节传入，不补默认值，长期 B 缺 `select_window` 时由调用方按节点跨度补齐。子目录里的多份产物在 manifest 里记相对路径，`--p300` 一类同名文件不会互相覆盖。产物数值与物理口径不变，研究脚本仍不进入 Facade、MCP、CLI 与 catalog。新增 `tests/tools/test_dro_model.py`、`test_dro_model_artifacts.py` 与 `test_dro_model_lattice.py`，真实产物夹具在 `tests/tools/fixtures/dro_model`，是 S46m 与 S46b 产物的小子集，来源见该目录的 README。模型包说明见 `scripts/research/dro_model/README.md`。（#1003）
+
 ## [5.12.0] - 2026-12-03
 
 ### FEAT

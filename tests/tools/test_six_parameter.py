@@ -35,7 +35,7 @@ from scripts.research.ephem_dro_kernel import (  # noqa: E402
 from scripts.research.ephem_dro_reference import YEAR_DAYS, rotating_axes  # noqa: E402
 from scripts.research.ephem_dro_torus import (  # noqa: E402
     QpfitResult,
-    TorusRepresentation,
+    Torus,
     TorusWindow,
     evaluate_torus,
 )
@@ -206,7 +206,7 @@ def _single_line_fit() -> QpfitResult:
     )
 
 
-def _torus() -> TorusRepresentation:
+def _torus() -> Torus:
     """两个 ±60 年窗口的合成环面，位置与对内相位的导数都有解析式。
 
     窗口的个数与合并覆盖范围和 #997 一致，示例时刻落在第一个窗口内。
@@ -227,7 +227,7 @@ def _torus() -> TorusRepresentation:
             rms_km_z=0.0,
         )
 
-    return TorusRepresentation(
+    return Torus(
         tag="synthetic",
         we=np.zeros(4),
         lu=LU,
@@ -1127,7 +1127,7 @@ def test_products_round_trip_with_manifest(
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     loaded_scales, loaded_examples = load_products(manifest_path)
 
-    assert manifest["schema"] == "e2m2e.six_parameter/1"
+    assert manifest["schema"] == "e2m2e.dro_model/1"
     assert (
         manifest["files"][0]["sha256"]
         == hashlib.sha256((tmp_path / "six_parameter.npz").read_bytes()).hexdigest()

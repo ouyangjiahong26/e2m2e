@@ -28,7 +28,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -36,7 +35,6 @@ import sys
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -57,7 +55,14 @@ from scripts.research.crtbp_family import (  # noqa: E402
 from scripts.research.crtbp_family import (  # noqa: E402
     load_products as load_family,
 )
-from scripts.research.ephem_analysis import lattice  # noqa: E402
+from scripts.research.dro_model.lattice import lattice  # noqa: E402
+from scripts.research.dro_model.manifest import (  # noqa: E402
+    file_entry,
+    read_manifest,
+    write_manifest,
+    write_sums,
+)
+from scripts.research.dro_model.naff import naff  # noqa: E402
 from scripts.research.ephem_dro_kernel import (  # noqa: E402
     DAY_S,
     EXTERNAL_MU,
@@ -69,7 +74,6 @@ from scripts.research.ephem_dro_kernel import (  # noqa: E402
     PointMassForceModel,
     default_de430_path,
 )
-from scripts.research.ephem_dro_reference import naff  # noqa: E402
 from scripts.research.floquet_start import (  # noqa: E402
     FloquetStart,
     build_floquet_start,
@@ -813,20 +817,6 @@ def scan_batch(
     return rows
 
 
-def _sha256(path: Path) -> str:
-    """文件的 SHA-256。"""
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def _file_entry(path: Path) -> dict[str, object]:
-    """文件记录的公共字段。"""
-    return {"name": path.name, "bytes": path.stat().st_size, "sha256": _sha256(path)}
-
-
 def _finite(value: Any) -> float | None:
     """JSON 可写的有限浮点数，非有限值写 null。"""
     number = float(value)
@@ -891,9 +881,7 @@ def write_seed_products(
         if probe
         else None
     )
-    payload = {
-        "schema": "e2m2e.seed_pipeline/1",
-        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    sections = {
         "tag": seed.tag,
         "command": list(command) if command is not None else [],
         "seed": {
@@ -911,28 +899,23 @@ def write_seed_products(
             "probe": probe_fields,
         },
         "input": [
-            {**_file_entry(path), "path": str(path)} for path in (inputs or []) if path.is_file()
+            {**file_entry(path), "path": str(path)} for path in (inputs or []) if path.is_file()
         ],
-        "files": [_file_entry(product)],
     }
-    (out / "SHA256SUMS").write_text(f"{_sha256(product)}  {product.name}" + "\n", encoding="utf-8")
-    manifest = out / "manifest.json"
-    manifest.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
+    write_sums(out / "SHA256SUMS", [product])
+    return write_manifest(
+        out / "manifest.json",
+        tool="seed_pipeline",
+        sections=sections,
+        files=[product],
     )
-    return manifest
 
 
 def load_seed(manifest_path: str | os.PathLike[str]) -> SeedMap:
     """按 manifest 读回种子映射，先核对产物校验和。"""
     manifest_file = Path(manifest_path)
-    manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    manifest = read_manifest(manifest_file, tool="seed_pipeline")
     directory = manifest_file.parent
-    for entry in manifest["files"]:
-        path = directory / str(entry["name"])
-        if not path.is_file() or _sha256(path) != entry["sha256"]:
-            raise ValueError(f"产物文件 {path} 缺失或校验和不符。")
     with np.load(directory / SEED_PRODUCT) as data:
         values = manifest["seed"]
         probe_values = values["probe"]
@@ -1032,8 +1015,6 @@ def write_scan_products(
         )
     (out / "screen.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
     payload = {
-        "schema": "e2m2e.seed_scan/1",
-        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "seed_tag": seed_tag,
         "half_years": float(half_years),
         "command": list(command) if command is not None else [],
@@ -1060,34 +1041,22 @@ def write_scan_products(
             for row in rows
         ],
         "input": [
-            {**_file_entry(path), "path": str(path)} for path in (inputs or []) if path.is_file()
+            {**file_entry(path), "path": str(path)} for path in (inputs or []) if path.is_file()
         ],
     }
-    (out / "screen.json").write_text(
+    screen = out / "screen.json"
+    screen.write_text(
         json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
         encoding="utf-8",
     )
-    products = [product, out / "screen.csv", out / "screen.json"]
-    (out / "SHA256SUMS").write_text(
-        "\n".join(f"{_sha256(path)}  {path.name}" for path in products) + "\n", encoding="utf-8"
+    products = [product, out / "screen.csv", screen]
+    sums = write_sums(out / "SHA256SUMS", products)
+    return write_manifest(
+        out / "manifest.json",
+        tool="seed_pipeline",
+        sections={**payload, "sums": file_entry(sums)},
+        files=products,
     )
-    manifest = {
-        "schema": "e2m2e.seed_scan/1",
-        "created_utc": payload["created_utc"],
-        "seed_tag": seed_tag,
-        "half_years": float(half_years),
-        "command": payload["command"],
-        "rows": payload["rows"],
-        "input": payload["input"],
-        "files": [_file_entry(path) for path in products],
-        "sums": _file_entry(out / "SHA256SUMS"),
-    }
-    manifest_path = out / "manifest.json"
-    manifest_path.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
-    )
-    return manifest_path
 
 
 def main(argv: list[str] | None = None) -> int:

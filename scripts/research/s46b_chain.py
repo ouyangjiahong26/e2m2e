@@ -18,13 +18,12 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import sys
 from collections.abc import Callable
-from dataclasses import asdict, fields, replace
-from datetime import datetime, timezone
+from dataclasses import asdict, replace
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -48,6 +47,13 @@ from scripts.research.dro_family_scan import (  # noqa: E402
     TORUS_RMS_LIMIT_KM,
     action_drift,
 )
+from scripts.research.dro_model.manifest import (  # noqa: E402
+    file_entry,
+    read_manifest,
+    write_manifest,
+    write_sums,
+)
+from scripts.research.dro_model.products import ReferenceOrbit, SixParameter, Torus  # noqa: E402
 from scripts.research.ephem_dro_kernel import (  # noqa: E402
     DAY_S,
     EXTERNAL_MU,
@@ -61,7 +67,7 @@ from scripts.research.ephem_dro_kernel import (  # noqa: E402
 )
 from scripts.research.ephem_dro_reference import (  # noqa: E402
     GUESS_FAST,
-    ReferenceOrbit,
+    YEAR_DAYS,
     build_reference_orbit,
     extend_reference_orbit,
     measure_spectrum,
@@ -69,11 +75,7 @@ from scripts.research.ephem_dro_reference import (  # noqa: E402
 from scripts.research.ephem_dro_reference import (  # noqa: E402
     write_products as write_reference_products,
 )
-from scripts.research.ephem_dro_torus import (  # noqa: E402
-    TORUS_DEFAULTS,
-    TorusRepresentation,
-    fit_torus,
-)
+from scripts.research.ephem_dro_torus import TORUS_DEFAULTS, fit_torus  # noqa: E402
 from scripts.research.ephem_dro_torus import (  # noqa: E402
     write_products as write_torus_products,
 )
@@ -136,20 +138,6 @@ def _log(message: str) -> None:
     print(f"[{datetime.now().strftime('%H:%M:%S')}] {message}", flush=True)
 
 
-def _sha256(path: Path) -> str:
-    """文件的 SHA-256。"""
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def _file_entry(path: Path) -> dict[str, object]:
-    """文件记录的公共字段。"""
-    return {"name": path.name, "bytes": path.stat().st_size, "sha256": _sha256(path)}
-
-
 def _json_text(payload: Any) -> str:
     """严格的 JSON 文本，非有限值只允许写 null。"""
     return json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
@@ -163,31 +151,22 @@ def _finite(value: Any) -> float | None:
 
 def _save_b(result: LongTermB, path: Path) -> None:
     """把长期 B 的全部字段写成 npz。"""
-    arrays: dict[str, np.ndarray] = {}
-    for item in fields(LongTermB):
-        arrays[item.name] = np.asarray(getattr(result, item.name))
+    arrays = result.arrays()
     np.savez_compressed(path, **arrays)
 
 
 def _load_b(path: Path) -> LongTermB:
     """按字段类型读回长期 B。"""
     with np.load(path) as data:
-        values: dict[str, Any] = {}
-        for item in fields(LongTermB):
-            if item.name not in data:
-                continue
-            array = data[item.name]
-            if item.name == "select_window":
-                values[item.name] = (float(array[0]), float(array[1]))
-            elif item.name in ("lm_evaluations", "lm_status"):
-                values[item.name] = tuple(int(value) for value in array)
-            elif item.name in ("stride", "anchor_index", "max_evaluations"):
-                values[item.name] = int(array)
-            elif array.ndim == 0:
-                values[item.name] = float(array)
-            else:
-                values[item.name] = array
-    return LongTermB(**values)
+        values = {name: data[name] for name in data.files}
+    window = None
+    if "select_window" not in values:
+        node_et = values["node_et"]
+        window = (
+            float(node_et[0]) / DAY_S / YEAR_DAYS,
+            float(node_et[-1]) / DAY_S / YEAR_DAYS,
+        )
+    return LongTermB.from_arrays(values, select_window=window)
 
 
 def _reference_grid(orbit: ReferenceOrbit) -> ReferenceGrid:
@@ -212,7 +191,7 @@ def _reused_reference(directory: Path) -> ReferenceOrbit:
         stm = np.asarray(data["stm_rotating"], dtype=float)
         defects = np.asarray(data["defects"], dtype=float)
         segments = np.asarray(data["segment_symplectic_defect"], dtype=float)
-    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    manifest = read_manifest(directory / "manifest.json", tool="ephem_dro_reference")
     mean_km = float(manifest["convergence"]["moon_distance_km"]["mean"])
     preset = replace(S46B_RECORDED_PRESET, mean_moon_distance_km=mean_km)
     anchor = int(np.flatnonzero(np.abs(node_et + 0.5 * DAY_S) < 1.0)[0])
@@ -354,10 +333,8 @@ def b_stage(
     result = build_long_term_b(grid, start, max_evaluations=max_evaluations)
     _save_b(result, path)
     checks = evaluate_b_acceptance(result)
-    manifest = {
-        "schema": "e2m2e.s46b_chain/1",
+    sections = {
         "stage": "long_term_b",
-        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "window_years": list(result.select_window),
         "node_count": int(result.node_et.size),
         "sample_count": int(result.sample_et.size),
@@ -376,9 +353,8 @@ def b_stage(
             }
             for check in checks
         ],
-        "files": [_file_entry(path)],
     }
-    (directory / "manifest.json").write_text(_json_text(manifest), encoding="utf-8")
+    write_manifest(directory / "manifest.json", tool="s46b_chain", sections=sections, files=[path])
     if p300:
         p300_dir = output / "long_term_b_p300"
         p300_path = p300_dir / "long_term_b.npz"
@@ -389,27 +365,25 @@ def b_stage(
                 grid, start, select_window=(-300.0, 300.0), max_evaluations=max_evaluations
             )
             _save_b(windowed, p300_path)
-            (p300_dir / "manifest.json").write_text(
-                _json_text(
-                    {
-                        "schema": "e2m2e.s46b_chain/1",
-                        "stage": "long_term_b_p300",
-                        "window_years": list(windowed.select_window),
-                        "kappa": _finite(windowed.kappa),
-                        "column_rms": list(column_rms(windowed)),
-                        "acceptance": [
-                            {
-                                "name": check.name,
-                                "value": _finite(check.value),
-                                "criterion": check.criterion,
-                                "passed": check.passed,
-                            }
-                            for check in evaluate_b_acceptance(windowed)
-                        ],
-                        "files": [_file_entry(p300_path)],
-                    }
-                ),
-                encoding="utf-8",
+            write_manifest(
+                p300_dir / "manifest.json",
+                tool="s46b_chain",
+                sections={
+                    "stage": "long_term_b_p300",
+                    "window_years": list(windowed.select_window),
+                    "kappa": _finite(windowed.kappa),
+                    "column_rms": list(column_rms(windowed)),
+                    "acceptance": [
+                        {
+                            "name": check.name,
+                            "value": _finite(check.value),
+                            "criterion": check.criterion,
+                            "passed": check.passed,
+                        }
+                        for check in evaluate_b_acceptance(windowed)
+                    ],
+                },
+                files=[p300_path],
             )
     return result
 
@@ -472,7 +446,7 @@ def torus_stage(
     *,
     workers: int = 2,
     report: Callable[[str], None] = _log,
-) -> TorusRepresentation:
+) -> Torus:
     """拟合环面，已有产物时读回。"""
     directory = output / "torus"
     if (directory / "manifest.json").is_file():
@@ -500,7 +474,7 @@ def torus_stage(
 def six_parameter_stage(
     output: Path,
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     *,
     kernel_path: Path | None,
     report: Callable[[str], None] = _log,
@@ -538,9 +512,7 @@ def six_parameter_stage(
     invariants = canonical_invariants(scales, product)
     values = asdict(scales)
     payload = {
-        "schema": "e2m2e.s46b_chain/1",
         "stage": "six_parameter",
-        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "scales": {name: _finite(value) for name, value in values.items()},
         "invariants": {name: _finite(value) for name, value in invariants.items()},
         "comparison": {
@@ -580,15 +552,13 @@ def six_parameter_stage(
                 "随 gamma 的滑动平均变化，按研究包的已知限制记录，不作参数表征的判定。"
             )
         },
-        "files": [],
     }
     directory.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(
-        directory / "six_parameter.npz",
-        **{name: np.asarray(value) for name, value in asdict(scales).items()},
+    product = directory / "six_parameter.npz"
+    np.savez_compressed(product, **SixParameter(scales=scales, examples=()).arrays())
+    write_manifest(
+        directory / "manifest.json", tool="s46b_chain", sections=payload, files=[product]
     )
-    payload["files"] = [_file_entry(directory / "six_parameter.npz")]
-    (directory / "manifest.json").write_text(_json_text(payload), encoding="utf-8")
     return scales, payload
 
 
@@ -637,7 +607,7 @@ def _propagate_states(
 def family_direction(
     orbit: ReferenceOrbit,
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     scales: PhysicalScales,
     *,
     offsets_km: tuple[float, ...] = (-685.0, 286.0),
@@ -872,8 +842,6 @@ def main(argv: list[str] | None = None) -> int:
     ]
     mpn_relative = _relative(mpn.correction_km, S46B_RECORD["mpn_correction_km"])
     summary_payload = {
-        "schema": "e2m2e.s46b_chain/1",
-        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "command": [sys.executable, *sys.argv],
         "reference": {
             "name": orbit.preset.name,
@@ -967,20 +935,18 @@ def main(argv: list[str] | None = None) -> int:
         for path in output.rglob("*")
         if path.is_file() and path.name not in {"SHA256SUMS", "manifest.json"}
     )
-    checksums = [f"{_sha256(path)}  {path.relative_to(output)}" for path in products]
-    (output / "SHA256SUMS").write_text("\n".join(checksums) + "\n", encoding="utf-8")
-    manifest = {
-        "schema": "e2m2e.s46b_chain/1",
-        "created_utc": summary_payload["created_utc"],
-        "command": summary_payload["command"],
-        "summary": summary_payload,
-        "files": [
-            {**_file_entry(path), "path": str(path.relative_to(output))} for path in products
-        ],
-        "sums": _file_entry(output / "SHA256SUMS"),
-    }
-    manifest_path = output / "manifest.json"
-    manifest_path.write_text(_json_text(manifest), encoding="utf-8")
+    sums = write_sums(output / "SHA256SUMS", products, root=output)
+    write_manifest(
+        output / "manifest.json",
+        tool="s46b_chain",
+        sections={
+            "command": summary_payload["command"],
+            "summary": summary_payload,
+            "sums": file_entry(sums),
+        },
+        files=products,
+        root=output,
+    )
     _log(
         f"四条门槛 {'全部通过' if summary_payload['passed'] else '有未通过项'}，"
         f"MPN 修正 {mpn.correction_km:.3f} km，产物已写入 {output}"

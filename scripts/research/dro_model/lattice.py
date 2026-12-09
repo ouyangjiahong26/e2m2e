@@ -1,12 +1,11 @@
-"""受迫格点分类（#995）。
+"""受迫格点分类（#1003）。
 
-研究包 ``dro_ephem_model_20261206`` 的 ``analysis/dm_lattice.m`` 按 Python 重写。
-NAFF 复用 ``scripts.research.ephem_dro_reference`` 的实现（#991），本模块只提供
-格点分类，两处不各自维护一套口径。
+研究包 ``dro_ephem_model_20261206`` 的 ``analysis/dm_lattice.m`` 按 Python 重写。格点
+分类只在这里定义一份。频率提取见 :mod:`scripts.research.dro_model.naff`，两处不各自
+维护一套口径。
 
 格点分类把每条线的频率与 ``m*omegaD + k.omegaE`` 的最近值比较，四个外频率由调用方
-给出，起点基传入 ``ephem_dro_reference`` 的 ``OMEGA_E``，误差小于
-``tol`` 算格点线。``refine_omega_d`` 打开时先按 |m| <= 4 的强格点线做
+给出。误差小于 ``tol`` 算格点线。``refine_omega_d`` 打开时先按 |m| <= 4 的强格点线做
 振幅平方加权的最小二乘修正 omegaD。
 """
 

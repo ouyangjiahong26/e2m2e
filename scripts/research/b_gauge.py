@@ -19,13 +19,10 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
-import json
 import math
 import os
 import sys
 from dataclasses import dataclass, replace
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +32,11 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+from scripts.research.dro_model.manifest import (  # noqa: E402
+    file_entry,
+    write_manifest,
+    write_sums,
+)
 from scripts.research.ephem_dro_kernel import DAY_S, TU  # noqa: E402
 from scripts.research.ephem_dro_reference import SYMPLECTIC_J  # noqa: E402
 from scripts.research.floquet_start import J_S  # noqa: E402
@@ -198,20 +200,6 @@ def shear_gauge(
     )
 
 
-def _sha256(path: Path) -> str:
-    """文件的 SHA-256。"""
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def _file_entry(path: Path) -> dict[str, object]:
-    """文件记录的公共字段。"""
-    return {"name": path.name, "bytes": path.stat().st_size, "sha256": _sha256(path)}
-
-
 def _finite(value: Any) -> float | None:
     """JSON 可写的有限浮点数，非有限值写 null。"""
     number = float(value)
@@ -240,9 +228,7 @@ def write_products(
         sample_et=gauge.corrected.sample_et,
         node_et=gauge.corrected.node_et,
     )
-    payload = {
-        "schema": "e2m2e.shear_gauge/1",
-        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    sections = {
         "command": list(command) if command is not None else [],
         "window_years": gauge.window_years,
         "metric": "Euclidean, canonical units (LU, LU/TU)",
@@ -263,17 +249,16 @@ def write_products(
             "normalized_defect_max": _finite(gauge.normalized_defect_max),
         },
         "input": [
-            {**_file_entry(path), "path": str(path)} for path in (inputs or []) if path.is_file()
+            {**file_entry(path), "path": str(path)} for path in (inputs or []) if path.is_file()
         ],
-        "files": [_file_entry(product)],
     }
-    (out / "SHA256SUMS").write_text(f"{_sha256(product)}  {product.name}" + "\n", encoding="utf-8")
-    manifest = out / "manifest.json"
-    manifest.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
+    write_sums(out / "SHA256SUMS", [product])
+    return write_manifest(
+        out / "manifest.json",
+        tool="b_gauge",
+        sections=sections,
+        files=[product],
     )
-    return manifest
 
 
 def main(argv: list[str] | None = None) -> int:

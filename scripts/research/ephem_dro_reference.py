@@ -90,7 +90,6 @@ I_P、I_V、I_T 与研究值同量级。±140 年的产物用 ``--max-order 13``
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import multiprocessing
@@ -108,12 +107,22 @@ from typing import Any
 
 import numpy as np
 from scipy.integrate import solve_ivp
-from scipy.optimize import minimize_scalar
 
 _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+from scripts.research.dro_model.manifest import file_entry, write_manifest  # noqa: E402
+from scripts.research.dro_model.naff import naff, uniform_step  # noqa: E402
+from scripts.research.dro_model.products import (  # noqa: E402
+    REFERENCE_ORBIT_PRODUCT,
+    BlockExtension,
+    ExtensionHistory,
+    GuessSettings,
+    NewtonIteration,
+    ReferenceOrbit,
+    ReferenceOrbitPreset,
+)
 from scripts.research.ephem_dro_kernel import (  # noqa: E402
     DAY_S,
     DE430_EXTERNAL_BODIES,
@@ -142,15 +151,8 @@ __all__ = [
     "SYMPLECTIC_J",
     "YEAR_DAYS",
     "BandFit",
-    "BlockExtension",
-    "ExtensionHistory",
-    "GuessSettings",
     "LatticeLines",
     "LongWindowSpectrum",
-    "NaffResult",
-    "NewtonIteration",
-    "ReferenceOrbit",
-    "ReferenceOrbitPreset",
     "SpectrumBand",
     "build_reference_orbit",
     "danger_indices",
@@ -186,21 +188,6 @@ LINE_MERGE_TOLERANCE = 2e-6
 MAX_WORKERS = 64
 
 
-@dataclass(frozen=True)
-class GuessSettings:
-    """变步长初值猜测的设置。
-
-    Attributes:
-        rtol: 相对容差。
-        atol: 绝对容差。
-        max_step: 最大步长，TU。
-    """
-
-    rtol: float
-    atol: float
-    max_step: float
-
-
 #: 研究包 ``substitute/dm_ms_extend.m`` 的猜测设置：10 年块的猜测在末端偏约 0.03 km，
 #: 单块约 100 到 230 秒。
 GUESS_STRICT = GuessSettings(rtol=2.3e-14, atol=1e-16, max_step=0.05)
@@ -213,28 +200,6 @@ GUESS_FAST = GuessSettings(rtol=1e-9, atol=1e-13, max_step=0.5)
 # ---------------------------------------------------------------------------
 # 预设
 # ---------------------------------------------------------------------------
-
-
-@dataclass(frozen=True, eq=False)
-class ReferenceOrbitPreset:
-    """参考轨道预设：ET 0 的地心 J2000 初值与研究包记录的核对值。
-
-    Attributes:
-        name: 预设名。
-        x0: ET 0 的地心 J2000 状态，LU 与 LU/TU。
-        nu_p: 面内自由模态频率猜测，rad/TU。
-        nu_v: 面外自由模态频率猜测，rad/TU。
-        mean_moon_distance_km: 研究给出的平均月心距，km。
-        expect: 研究包 ``dm_presets`` 记录的核对值，属 ADR 0055 的结果性数值，只作
-            人工对照，不进断言。
-    """
-
-    name: str
-    x0: np.ndarray
-    nu_p: float
-    nu_v: float
-    mean_moon_distance_km: float
-    expect: Mapping[str, float | tuple[float, ...]]
 
 
 #: S46m 预设（研究包 ``pipeline/dm_presets.m`` 的 ``S46m``）。
@@ -256,125 +221,6 @@ S46M_PRESET = ReferenceOrbitPreset(
 # ---------------------------------------------------------------------------
 # 参考轨道
 # ---------------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class NewtonIteration:
-    """一次牛顿迭代的诊断量。
-
-    Attributes:
-        iteration: 迭代序号，从 1 起。
-        max_position_defect_km: 节点位置缺陷的最大值，km。
-        max_velocity_defect_m_s: 节点速度缺陷的最大值，m/s。
-        max_defect: 节点缺陷范数的最大值，LU 与 LU/TU 混合口径。
-        max_correction_km: 本次迭代施加的位置修正的最大值，km。收敛后不再修正，取 0。
-        seconds: 本次迭代耗时，s。
-    """
-
-    iteration: int
-    max_position_defect_km: float
-    max_velocity_defect_m_s: float
-    max_defect: float
-    max_correction_km: float
-    seconds: float
-
-
-@dataclass(frozen=True)
-class BlockExtension:
-    """分块推进中一块的诊断量。
-
-    Attributes:
-        direction: 推进方向，1 向未来，-1 向过去。
-        block: 该方向上的块序号，从 1 起，链式推进时接着已有块编号。
-        start_index: 块内锚定节点（已有解的一端）在目标网格上的下标。
-        end_index: 本块推进到的节点下标。
-        end_et_s: 本块末节点的历元，s。
-        iterations: 牛顿迭代的遍数。每遍先复核缺陷，未达标且未到上限时施加一次修正。
-        max_defect: 末一遍的块内节点连续性缺陷的最大值。
-        tolerance: 块内节点连续性缺陷的收敛判据。
-        converged: 末一遍的最大缺陷是否低于块内判据。
-        guess: 块内初值猜测的变步长积分设置。
-        workers: 本块使用的进程数，1 表示不建进程池。
-        seconds: 本块耗时，s。
-    """
-
-    direction: int
-    block: int
-    start_index: int
-    end_index: int
-    end_et_s: float
-    iterations: int
-    max_defect: float
-    tolerance: float
-    converged: bool
-    guess: GuessSettings
-    workers: int
-    seconds: float
-
-
-@dataclass(frozen=True)
-class ExtensionHistory:
-    """分块推进的设置与逐块诊断。
-
-    Attributes:
-        years_back: 目标窗口向过去延伸的年数。
-        years_fwd: 目标窗口向未来延伸的年数。
-        block_years: 末一次调用的每块年数。
-        blocks: 逐块诊断，先向未来推进，后向过去推进。链式推进时保留此前的块。
-    """
-
-    years_back: float
-    years_fwd: float
-    block_years: float
-    blocks: tuple[BlockExtension, ...]
-
-
-@dataclass(frozen=True, eq=False)
-class ReferenceOrbit:
-    """锚定多点打靶得到的参考轨道。
-
-    Attributes:
-        preset: 构造所用的预设。
-        x0: ET 0 的地心 J2000 初值。
-        node_et: 节点历元，s，形状 ``(M,)``。
-        node_states: 节点状态，形状 ``(M, 6)``。
-        anchor_index: 锚定节点（ET -0.5 天）的下标。
-        defects: 末一遍的节点连续性缺陷 ``F_j(x_j) - x_{j+1}``，形状 ``(M-1, 6)``。
-        history: 牛顿迭代历史。
-        tolerance: 收敛判据，节点连续性缺陷的最大范数。
-        converged: 末一遍的最大缺陷是否低于收敛判据。
-        sample_et: 0.5 天采样的历元，s，形状 ``(4(M-1)+1,)``。
-        sample_states: 采样状态，形状 ``(4(M-1)+1, 6)``。
-        sample_axes: 采样时刻的旋转系 ``C = [e_x e_y e_z]``，形状 ``(4(M-1)+1, 3, 3)``。
-        moon_relative_position: 月心旋转系位置 ``C^T (r - r_M)``，LU，形状 ``(4(M-1)+1, 3)``。
-        moon_relative_velocity: 月心旋转系速度 ``C^T (v - v_M)``，LU/TU，形状 ``(4(M-1)+1, 3)``。
-        stm_rotating: 段内 0.5、1、1.5、2 天处换到旋转系的 STM，形状 ``(M-1, 4, 6, 6)``。
-        segment_symplectic_defect: 各段末 STM 的辛缺陷 ``||Phi^T J Phi - J||_F``，形状 ``(M-1,)``。
-        extension: 分块推进的设置与逐块诊断。一次性构造的轨道为 None。
-    """
-
-    preset: ReferenceOrbitPreset
-    x0: np.ndarray
-    node_et: np.ndarray
-    node_states: np.ndarray
-    anchor_index: int
-    defects: np.ndarray
-    history: tuple[NewtonIteration, ...]
-    tolerance: float
-    converged: bool
-    sample_et: np.ndarray
-    sample_states: np.ndarray
-    sample_axes: np.ndarray
-    moon_relative_position: np.ndarray
-    moon_relative_velocity: np.ndarray
-    stm_rotating: np.ndarray
-    segment_symplectic_defect: np.ndarray
-    extension: ExtensionHistory | None = None
-
-    @property
-    def node_count(self) -> int:
-        """节点数。"""
-        return int(self.node_et.size)
 
 
 def build_reference_orbit(
@@ -1213,136 +1059,6 @@ def _symplectic_defect(phi: np.ndarray) -> np.ndarray:
 # ---------------------------------------------------------------------------
 
 
-def _uniform_step(t: np.ndarray, *series: np.ndarray) -> float:
-    """校验时间网格等间距递增、各序列与时间等长，返回步长。"""
-    if t.size < 2 or any(item.size != t.size for item in series):
-        raise ValueError("时间与信号长度须一致，且不少于 2 个样本。")
-    dt = float(t[1] - t[0])
-    if not dt > 0.0 or not np.allclose(np.diff(t), dt, rtol=0.0, atol=1e-9 * dt):
-        raise ValueError("时间网格必须等间距且递增。")
-    return dt
-
-
-@dataclass(frozen=True, eq=False)
-class NaffResult:
-    """NAFF 的拟合结果。
-
-    Attributes:
-        omega: 角频率，按幅度降序，rad/TU。
-        coefficient: 各谱线的复系数，以窗口中心时刻为相位参考。
-        amplitude: 各谱线的幅度。
-        constant: 常数项。
-        t_center: 窗口中心时刻，TU。
-        span: 窗口长度，TU。
-        rayleigh: 瑞利分辨率 ``2 pi / span``，rad/TU。
-        residual_rms: 加权残差的均方根。
-        signal_rms: 去掉常数项后信号的加权均方根。
-        condition_gram: Gram 矩阵的条件数。
-    """
-
-    omega: np.ndarray
-    coefficient: np.ndarray
-    amplitude: np.ndarray
-    constant: complex
-    t_center: float
-    span: float
-    rayleigh: float
-    residual_rms: float
-    signal_rms: float
-    condition_gram: float
-
-
-def naff(
-    t: np.ndarray,
-    y: np.ndarray,
-    n_terms: int,
-    *,
-    window_power: float = 2.0,
-    min_separation: float = 0.5,
-    tolerance: float = 1e-14,
-) -> NaffResult:
-    """Hann^p 窗的 NAFF 频率分析：``y(t) ~ c0 + sum_j a_j exp(i w_j (t - tc))``。
-
-    每轮取加窗残差周期图的峰，在峰所在的网格步内最大化 ``|<w r, exp(i w tau)>|``
-    精化频率，再对全部谱线做加权最小二乘，Gram 矩阵增量更新。系数以窗口中心
-    ``tc`` 为相位参考。频率精度受峰顶平坦的限制，约为瑞利分辨率的 1e-8 倍。
-
-    Args:
-        t: 等间距递增的时间，TU，形状 ``(N,)``。
-        y: 信号，形状 ``(N,)``。
-        n_terms: 最多提取的谱线数。
-        window_power: 窗函数的幂次，2 即 Hann^2 窗。
-        min_separation: 已提取谱线两侧按瑞利分辨率屏蔽的宽度。
-        tolerance: 峰值低于 ``tolerance`` 乘初始残差幅度时停止提取。
-
-    Returns:
-        各谱线的频率、系数与诊断量。
-    """
-    t = np.asarray(t, dtype=float).reshape(-1)
-    y = np.asarray(y, dtype=complex).reshape(-1)
-    dt = _uniform_step(t, y)
-    if n_terms < 0:
-        raise ValueError("谱线数不能为负。")
-    count = t.size
-    t_center = 0.5 * (t[0] + t[-1])
-    tau = t - t_center
-    span = float(tau[-1] - tau[0])
-    weights = (1.0 + np.cos(2.0 * np.pi * tau / span)) ** window_power
-    weights = weights / weights.sum()
-    nfft = 1 << int(np.ceil(np.log2(8 * count)))
-    bins = np.arange(nfft)
-    bins[bins >= nfft // 2] -= nfft
-    grid = 2.0 * np.pi * bins / (nfft * dt)
-    grid_step = 2.0 * np.pi / (nfft * dt)
-    rayleigh = 2.0 * np.pi / span
-
-    basis = np.ones((count, 1), dtype=complex)
-    gram = np.array([[weights.sum()]], dtype=complex)
-    rhs = np.array([np.sum(weights * y)], dtype=complex)
-    coef = np.linalg.solve(gram, rhs)
-    residual = y - basis @ coef
-    scale = float(np.max(np.abs(residual)))
-    omegas: list[float] = []
-    for _ in range(n_terms):
-        spectrum = np.abs(np.fft.fft(weights * residual, nfft))
-        for omega in omegas:
-            spectrum[np.abs(grid - omega) < min_separation * rayleigh] = 0.0
-        index = int(np.argmax(spectrum))
-        if scale == 0.0 or spectrum[index] < tolerance * scale:
-            break
-        refined = minimize_scalar(
-            lambda x, r=residual: -float(np.abs(np.sum(weights * r * np.exp(-1j * x * tau)))),
-            bounds=(grid[index] - grid_step, grid[index] + grid_step),
-            method="bounded",
-            options={"xatol": 1e-13},
-        )
-        omega = float(refined.x)
-        column = np.exp(1j * omega * tau)
-        weighted = weights * column
-        cross = (basis.conj().T @ weighted).reshape(-1, 1)
-        gram = np.block([[gram, cross], [cross.conj().T, np.array([[weights.sum()]])]])
-        rhs = np.concatenate([rhs, [np.sum(weighted.conj() * y)]])
-        basis = np.column_stack([basis, column])
-        omegas.append(omega)
-        coef = np.linalg.solve(gram, rhs)
-        residual = y - basis @ coef
-
-    amplitude = np.abs(coef[1:])
-    order = np.argsort(-amplitude)
-    return NaffResult(
-        omega=np.asarray(omegas, dtype=float)[order],
-        coefficient=coef[1:][order],
-        amplitude=amplitude[order],
-        constant=complex(coef[0]),
-        t_center=float(t_center),
-        span=span,
-        rayleigh=float(rayleigh),
-        residual_rms=float(np.sqrt(np.sum(weights * np.abs(residual) ** 2))),
-        signal_rms=float(np.sqrt(np.sum(weights * np.abs(y - coef[0]) ** 2))),
-        condition_gram=float(np.linalg.cond(gram)),
-    )
-
-
 @dataclass(frozen=True, eq=False)
 class BandFit:
     """一个频带的最小二乘结果。
@@ -1398,7 +1114,7 @@ def fit_band_lines(
     t = np.asarray(t, dtype=float).reshape(-1)
     signal = np.asarray(signal, dtype=complex).reshape(-1)
     offsets = np.asarray(offsets, dtype=float).reshape(-1)
-    dt = _uniform_step(t, signal)
+    dt = uniform_step(t, signal)
     if lowpass_years <= 0.0 or decimation_days <= 0.0:
         raise ValueError("低通核长度与抽样间隔须为正。")
     taps = _round_half_up(lowpass_years * YEAR_DAYS * DAY_S / TU / dt)
@@ -1798,20 +1514,8 @@ def write_products(
     """
     output = Path(directory)
     output.mkdir(parents=True, exist_ok=True)
-    orbit_file = output / "reference_orbit.npz"
-    np.savez_compressed(
-        orbit_file,
-        node_et=orbit.node_et,
-        node_states=orbit.node_states,
-        defects=orbit.defects,
-        sample_et=orbit.sample_et,
-        sample_states=orbit.sample_states,
-        sample_axes=orbit.sample_axes,
-        moon_relative_position=orbit.moon_relative_position,
-        moon_relative_velocity=orbit.moon_relative_velocity,
-        stm_rotating=orbit.stm_rotating,
-        segment_symplectic_defect=orbit.segment_symplectic_defect,
-    )
+    orbit_file = output / REFERENCE_ORBIT_PRODUCT
+    np.savez_compressed(orbit_file, **orbit.arrays())
     spectrum_file = output / "spectrum.json"
     spectrum_file.write_text(
         json.dumps(_spectrum_payload(spectrum), ensure_ascii=False, indent=2, allow_nan=False)
@@ -1822,8 +1526,7 @@ def write_products(
     expected = float(preset.expect["omega_d"])
     distance = np.linalg.norm(orbit.moon_relative_position, axis=1) * LU
     position_km, velocity_m_s, max_defect = _defect_summary(orbit.defects)
-    manifest: dict[str, Any] = {
-        "schema": "e2m2e.ephem_dro_reference/3",
+    sections: dict[str, Any] = {
         "reference_orbit": preset.name,
         "window": {
             "node_et_start_s": float(orbit.node_et[0]),
@@ -1890,11 +1593,10 @@ def write_products(
             "settings": dict(spectrum.settings),
             "band_notes": list(BAND_NOTES),
         },
-        "files": [_file_entry(orbit_file), _file_entry(spectrum_file)],
     }
     if orbit.extension is not None:
         blocks = orbit.extension.blocks
-        manifest["extension"] = {
+        sections["extension"] = {
             "years_back": orbit.extension.years_back,
             "years_fwd": orbit.extension.years_fwd,
             "block_years": orbit.extension.block_years,
@@ -1903,13 +1605,13 @@ def write_products(
             "blocks": [asdict(block) for block in blocks],
         }
     if kernel_path is not None:
-        manifest["input"]["kernel"] = _file_entry(Path(kernel_path))
-    manifest_file = output / "manifest.json"
-    manifest_file.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
+        sections["input"]["kernel"] = file_entry(Path(kernel_path))
+    return write_manifest(
+        output / "manifest.json",
+        tool="ephem_dro_reference",
+        sections=sections,
+        files=[orbit_file, spectrum_file],
     )
-    return manifest_file
 
 
 def _spectrum_payload(spectrum: LongWindowSpectrum) -> dict[str, Any]:
@@ -1959,17 +1661,6 @@ def _finite(value: float | np.floating[Any]) -> float | None:
     """转成 JSON 可写的浮点数，非有限值写成 null。"""
     number = float(value)
     return number if math.isfinite(number) else None
-
-
-def _file_entry(path: Path) -> dict[str, Any]:
-    """文件的名称、字节数与 SHA-256。"""
-    digest = hashlib.sha256()
-    size = 0
-    with open(path, "rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-            size += len(block)
-    return {"name": path.name, "bytes": size, "sha256": digest.hexdigest()}
 
 
 def _print_spectrum(name: str, spectrum: LongWindowSpectrum) -> None:

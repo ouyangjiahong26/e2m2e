@@ -56,7 +56,6 @@ numpy 与 scipy，不读 SPICE 内核，也不导入 ``e2m2e`` 包，可以在�
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -64,7 +63,6 @@ import sys
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, replace
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -76,8 +74,20 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+from scripts.research.dro_model.manifest import (  # noqa: E402
+    file_entry,
+    read_manifest,
+    write_manifest,
+)
+from scripts.research.dro_model.naff import naff  # noqa: E402
+from scripts.research.dro_model.products import (  # noqa: E402
+    TORUS_PRODUCT,
+    QpfitResult,
+    Torus,
+    TorusWindow,
+)
 from scripts.research.ephem_dro_kernel import DAY_S, LU, TU  # noqa: E402
-from scripts.research.ephem_dro_reference import OMEGA_E, YEAR_DAYS, naff  # noqa: E402
+from scripts.research.ephem_dro_reference import OMEGA_E, YEAR_DAYS  # noqa: E402
 from scripts.research.ephem_parallel import parallel_map  # noqa: E402
 
 __all__ = [
@@ -89,12 +99,10 @@ __all__ = [
     "WE_IERS",
     "YEAR_DAYS",
     "QpfitOptions",
-    "QpfitResult",
     "ReferenceSamples",
     "SpectrumSummary",
+    "Torus",
     "TorusOptions",
-    "TorusRepresentation",
-    "TorusWindow",
     "component_options",
     "evaluate_fit",
     "evaluate_torus",
@@ -241,57 +249,6 @@ class QpfitOptions:
 #: 拟合选项的缺省值。研究包 ``param/dm_pc_torus`` 的设置：内相位 6 次、主线 3 个
 #: Poisson 项、每批 250 条线，其余取 ``param/dm_pc_qpfit`` 的缺省值。
 QPFIT_DEFAULTS = QpfitOptions()
-
-
-@dataclass(frozen=True, eq=False)
-class QpfitResult:
-    """一个窗口、一个分量的准周期拟合结果。
-
-    Attributes:
-        m: 各线的 ``m``，形状 ``(n,)``。
-        k: 各线的四个 ``k``，形状 ``(n, 4)``。
-        omega: 各线的频率 ``m*wD + k.we``，rad/TU，形状 ``(n,)``。
-        order: 各线的阶数 ``m + |k|_1``，形状 ``(n,)``。
-        w_d: 精修后的主线频率，rad/TU。
-        a_phase: 精修后的内相位多项式系数 ``a_p``，形状 ``(phase_deg - 1,)``。
-        tm: 窗口半宽 ``max |tau|``，TU。
-        pois_deg: 主线 Poisson 项的次数。
-        we: 精修后的四个外频，rad/TU。
-        beta_e: 固定的二次项系数，rad/TU^2。
-        tc: 窗口中心时刻，TU。
-        c0: 常数项，形状 ``(nc,)``。
-        cos_coef: 各线的余弦系数 ``C``，形状 ``(n, nc)``。
-        sin_coef: 各线的正弦系数 ``S``，形状 ``(n, nc)``。
-        poisson: 主线 Poisson 项系数，形状 ``(2*pois_deg, nc)``。
-        history: 逐批历史，列为线数、最大相对残差与累计秒数。
-        rms: 各列残差的均方根，形状 ``(nc,)``。
-        sig: 各列去掉均值后的均方根，形状 ``(nc,)``。
-        ray: 窗口的瑞利分辨率，rad/TU。
-        n_skip: 找不到格点候选的峰数。
-        resid: 各列残差，形状 ``(N, nc)``。从产物读回时为 None。
-    """
-
-    m: np.ndarray
-    k: np.ndarray
-    omega: np.ndarray
-    order: np.ndarray
-    w_d: float
-    a_phase: np.ndarray
-    tm: float
-    pois_deg: int
-    we: np.ndarray
-    beta_e: np.ndarray
-    tc: float
-    c0: np.ndarray
-    cos_coef: np.ndarray
-    sin_coef: np.ndarray
-    poisson: np.ndarray
-    history: np.ndarray
-    rms: np.ndarray
-    sig: np.ndarray
-    ray: float
-    n_skip: int
-    resid: np.ndarray | None = None
 
 
 def quasi_periodic_fit(
@@ -803,11 +760,10 @@ def evaluate_fit(
 #: 窗口内至少需要的采样数。
 MIN_WINDOW_SAMPLES = 64
 #: 产物文件名。
-PRODUCT_NAME = "torus.npz"
+PRODUCT_NAME = TORUS_PRODUCT
 #: manifest 文件名。
 MANIFEST_NAME = "manifest.json"
 #: manifest 的 schema。
-MANIFEST_SCHEMA = "e2m2e.ephem_dro_torus/1"
 
 #: 残差口径说明。研究包文档把 S46m 的结果写成 “position residual 7.4 / 5.9 km rms”，
 #: 没有标明两个数各对应哪个量，这里按代码口径逐窗口给出。
@@ -870,91 +826,6 @@ class TorusOptions:
 TORUS_DEFAULTS = TorusOptions()
 
 
-@dataclass(frozen=True, eq=False)
-class TorusWindow:
-    """环面在一个窗口上的拟合结果。
-
-    Attributes:
-        tc: 窗口中心时刻，TU。
-        center_years: 窗口中心，年。
-        in_plane: 面内拟合，列为 x、y、vx、vy。
-        vertical: 面外拟合，列为 z、vz。
-        sample_count: 窗口内的采样数。
-        year_start: 窗口内最早的采样年数。
-        year_end: 窗口内最晚的采样年数。
-        rms_km: 三维位置残差的均方根，km。
-        max_km: 三维位置残差的最大值，km。
-        max_km_inner: 去掉窗口两端各 2.5 年后的三维位置残差最大值，km。
-        rms_km_z: z 向位置残差的均方根，km。
-    """
-
-    tc: float
-    center_years: float
-    in_plane: QpfitResult
-    vertical: QpfitResult
-    sample_count: int
-    year_start: float
-    year_end: float
-    rms_km: float
-    max_km: float
-    max_km_inner: float
-    rms_km_z: float
-
-    @property
-    def in_plane_lines(self) -> int:
-        """面内拟合的线数。"""
-        return int(self.in_plane.m.size)
-
-    @property
-    def vertical_lines(self) -> int:
-        """面外拟合的线数。"""
-        return int(self.vertical.m.size)
-
-
-@dataclass(frozen=True, eq=False)
-class TorusRepresentation:
-    """参考轨道的准周期环面表示。
-
-    Attributes:
-        tag: 参考轨道名。
-        we: 研究包记录的四个外频（``core/dm_constants``），rad/TU。各窗口的拟合从
-            IERS 2003 的变率出发精修，结果在各自的拟合结果里。
-        lu: 长度单位，km。
-        tu: 时间单位，s。
-        half_years: 窗口半宽，年。
-        omega_d: 长窗口主线频率，rad/TU。
-        windows: 各窗口的拟合结果，按给定顺序。
-    """
-
-    tag: str
-    we: np.ndarray
-    lu: float
-    tu: float
-    half_years: float
-    omega_d: float
-    windows: tuple[TorusWindow, ...]
-
-    @property
-    def centers(self) -> tuple[float, ...]:
-        """各窗口中心的年数。"""
-        return tuple(window.center_years for window in self.windows)
-
-    def window_index(self, t: np.ndarray | float) -> np.ndarray:
-        """时刻 ``t`` 所用的窗口下标。
-
-        取中心最近的一个窗口，两个中心等距时取靠前的窗口。
-
-        Args:
-            t: 时刻，TU，自 J2000 起。
-
-        Returns:
-            形状 ``(nt,)`` 的整型数组。
-        """
-        t = np.asarray(t, dtype=float).reshape(-1)
-        centers = np.array([window.tc for window in self.windows])
-        return np.argmin(np.abs(t[:, None] - centers[None, :]), axis=1)
-
-
 def fit_torus(
     reference: Any,
     spectrum: Any,
@@ -963,7 +834,7 @@ def fit_torus(
     tag: str = "S46m",
     workers: int = 1,
     report: Callable[[str], None] | None = None,
-) -> TorusRepresentation:
+) -> Torus:
     """在参考轨道的各窗口上拟合准周期环面。
 
     每个窗口先由 NAFF 定出主线频率，再做面内与面外两次拟合。面内拟合取 ``k_F`` 为偶数
@@ -1033,7 +904,7 @@ def fit_torus(
             f"（内侧 {window.max_km_inner:.4f}）"
         )
     log(f"全部窗口完成，{time.perf_counter() - started:.0f} s")
-    return TorusRepresentation(
+    return Torus(
         tag=tag,
         we=OMEGA_E.copy(),
         lu=LU,
@@ -1114,7 +985,7 @@ def _fit_window(task: tuple[Any, ...]) -> TorusWindow:
 
 
 def evaluate_torus(
-    torus: TorusRepresentation, t: np.ndarray | float, d_theta: float | np.ndarray = 0.0
+    torus: Torus, t: np.ndarray | float, d_theta: float | np.ndarray = 0.0
 ) -> tuple[np.ndarray, np.ndarray]:
     """环面在给定时刻与相位偏移处的位置、速度与对内相位的导数。
 
@@ -1150,79 +1021,10 @@ def evaluate_torus(
 # 产物与命令行
 # ---------------------------------------------------------------------------
 
-#: 窗口内各分量在 npz 里的前缀。
-_COMPONENT_PREFIX = (("ip", "in_plane"), ("vt", "vertical"))
-
-
-def _fit_arrays(fit: QpfitResult, prefix: str) -> dict[str, np.ndarray]:
-    """一个分量拟合结果的 npz 数组。"""
-    return {
-        f"{prefix}_m": fit.m,
-        f"{prefix}_k": fit.k,
-        f"{prefix}_omega": fit.omega,
-        f"{prefix}_order": fit.order,
-        f"{prefix}_w_d": np.asarray(fit.w_d),
-        f"{prefix}_a_phase": fit.a_phase,
-        f"{prefix}_tm": np.asarray(fit.tm),
-        f"{prefix}_pois_deg": np.asarray(fit.pois_deg),
-        f"{prefix}_we": fit.we,
-        f"{prefix}_beta_e": fit.beta_e,
-        f"{prefix}_c0": fit.c0,
-        f"{prefix}_cos_coef": fit.cos_coef,
-        f"{prefix}_sin_coef": fit.sin_coef,
-        f"{prefix}_poisson": fit.poisson,
-        f"{prefix}_history": fit.history,
-        f"{prefix}_rms": fit.rms,
-        f"{prefix}_sig": fit.sig,
-        f"{prefix}_ray": np.asarray(fit.ray),
-        f"{prefix}_n_skip": np.asarray(fit.n_skip),
-    }
-
-
-def _fit_from_arrays(data: Any, window_prefix: str, prefix: str) -> QpfitResult:
-    """按 npz 数组读回一个分量的拟合结果，不含残差。"""
-    key = f"{window_prefix}{prefix}"
-    return QpfitResult(
-        m=data[f"{key}_m"],
-        k=data[f"{key}_k"],
-        omega=data[f"{key}_omega"],
-        order=data[f"{key}_order"],
-        w_d=float(data[f"{key}_w_d"]),
-        a_phase=data[f"{key}_a_phase"],
-        tm=float(data[f"{key}_tm"]),
-        pois_deg=int(data[f"{key}_pois_deg"]),
-        we=data[f"{key}_we"],
-        beta_e=data[f"{key}_beta_e"],
-        tc=float(data[f"{window_prefix}tc"]),
-        c0=data[f"{key}_c0"],
-        cos_coef=data[f"{key}_cos_coef"],
-        sin_coef=data[f"{key}_sin_coef"],
-        poisson=data[f"{key}_poisson"],
-        history=data[f"{key}_history"],
-        rms=data[f"{key}_rms"],
-        sig=data[f"{key}_sig"],
-        ray=float(data[f"{key}_ray"]),
-        n_skip=int(data[f"{key}_n_skip"]),
-    )
-
-
-def _sha256(path: Path) -> str:
-    """文件的 SHA-256 校验和。"""
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def _file_entry(path: Path) -> dict[str, Any]:
-    """文件的名称、字节数与 SHA-256。"""
-    return {"name": path.name, "bytes": path.stat().st_size, "sha256": _sha256(path)}
-
 
 def write_products(
     directory: str | os.PathLike[str],
-    torus: TorusRepresentation,
+    torus: Torus,
     *,
     options: TorusOptions,
     inputs: Sequence[str | os.PathLike[str]] = (),
@@ -1245,38 +1047,10 @@ def write_products(
     """
     out = Path(directory)
     out.mkdir(parents=True, exist_ok=True)
-    arrays: dict[str, np.ndarray] = {
-        "tag": np.asarray(torus.tag),
-        "we": torus.we,
-        "lu": np.asarray(torus.lu),
-        "tu": np.asarray(torus.tu),
-        "half_years": np.asarray(torus.half_years),
-        "omega_d": np.asarray(torus.omega_d),
-    }
-    for index, window in enumerate(torus.windows):
-        prefix = f"w{index}_"
-        arrays.update(
-            {
-                prefix + "tc": np.asarray(window.tc),
-                prefix + "center_years": np.asarray(window.center_years),
-                prefix + "sample_count": np.asarray(window.sample_count),
-                prefix + "year_start": np.asarray(window.year_start),
-                prefix + "year_end": np.asarray(window.year_end),
-                prefix + "rms_km": np.asarray(window.rms_km),
-                prefix + "max_km": np.asarray(window.max_km),
-                prefix + "max_km_inner": np.asarray(window.max_km_inner),
-                prefix + "rms_km_z": np.asarray(window.rms_km_z),
-            }
-        )
-        for short, attribute in _COMPONENT_PREFIX:
-            fit = getattr(window, attribute)
-            arrays.update({prefix + name: value for name, value in _fit_arrays(fit, short).items()})
     product = out / PRODUCT_NAME
-    np.savez_compressed(product, **arrays)
+    np.savez_compressed(product, **torus.arrays())
 
-    manifest: dict[str, Any] = {
-        "schema": MANIFEST_SCHEMA,
-        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    sections: dict[str, Any] = {
         "reference_orbit": torus.tag,
         "constants": {
             "LU_km": torus.lu,
@@ -1335,20 +1109,19 @@ def write_products(
             for window in torus.windows
         ],
         "residual_notes": list(RESIDUAL_NOTES),
-        "inputs": [_file_entry(Path(path)) for path in inputs],
-        "files": [_file_entry(product)],
+        "inputs": [file_entry(Path(path)) for path in inputs],
     }
     if command:
-        manifest["command"] = list(command)
-    manifest_path = out / MANIFEST_NAME
-    manifest_path.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
+        sections["command"] = list(command)
+    return write_manifest(
+        out / MANIFEST_NAME,
+        tool="ephem_dro_torus",
+        sections=sections,
+        files=[product],
     )
-    return manifest_path
 
 
-def load_products(manifest_path: str | os.PathLike[str]) -> TorusRepresentation:
+def load_products(manifest_path: str | os.PathLike[str]) -> Torus:
     """按 manifest 读回环面，先核对产物文件的校验和。
 
     Args:
@@ -1358,47 +1131,13 @@ def load_products(manifest_path: str | os.PathLike[str]) -> TorusRepresentation:
         环面表示，各分量的残差为 None。
 
     Raises:
-        ValueError: manifest 的 schema 不是本版本，或产物文件缺失、校验和不符。
+        SchemaVersionError: manifest 的 schema 不是本版本接受的编号。
+        ChecksumMismatchError: 产物文件缺失或校验和与 manifest 不符。
     """
     manifest_path = Path(manifest_path)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("schema") != MANIFEST_SCHEMA:
-        raise ValueError(
-            f"manifest 的 schema 是 {manifest.get('schema')}，本版本只读 {MANIFEST_SCHEMA}。"
-        )
-    for entry in manifest["files"]:
-        path = manifest_path.parent / entry["name"]
-        if not path.is_file() or _sha256(path) != entry["sha256"]:
-            raise ValueError(f"{entry['name']} 的校验和与 manifest 不符。")
-
+    read_manifest(manifest_path, tool="ephem_dro_torus")
     with np.load(manifest_path.parent / PRODUCT_NAME) as data:
-        windows = []
-        for index in range(int(manifest["coverage"]["window_count"])):
-            prefix = f"w{index}_"
-            windows.append(
-                TorusWindow(
-                    tc=float(data[prefix + "tc"]),
-                    center_years=float(data[prefix + "center_years"]),
-                    in_plane=_fit_from_arrays(data, prefix, "ip"),
-                    vertical=_fit_from_arrays(data, prefix, "vt"),
-                    sample_count=int(data[prefix + "sample_count"]),
-                    year_start=float(data[prefix + "year_start"]),
-                    year_end=float(data[prefix + "year_end"]),
-                    rms_km=float(data[prefix + "rms_km"]),
-                    max_km=float(data[prefix + "max_km"]),
-                    max_km_inner=float(data[prefix + "max_km_inner"]),
-                    rms_km_z=float(data[prefix + "rms_km_z"]),
-                )
-            )
-        return TorusRepresentation(
-            tag=str(data["tag"].item()),
-            we=data["we"],
-            lu=float(data["lu"]),
-            tu=float(data["tu"]),
-            half_years=float(data["half_years"]),
-            omega_d=float(data["omega_d"]),
-            windows=tuple(windows),
-        )
+        return Torus.from_arrays(data)
 
 
 def load_inputs(directory: str | os.PathLike[str]) -> tuple[ReferenceSamples, SpectrumSummary]:

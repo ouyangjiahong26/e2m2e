@@ -23,14 +23,12 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import os
 import sys
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
@@ -40,8 +38,14 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+from scripts.research.dro_model.manifest import (  # noqa: E402
+    file_entry,
+    read_manifest,
+    write_manifest,
+    write_sums,
+)
+from scripts.research.dro_model.products import LongTermB  # noqa: E402
 from scripts.research.ephem_dro_kernel import DAY_S, LU, TU  # noqa: E402
-from scripts.research.long_term_b import LongTermB  # noqa: E402
 
 __all__ = [
     "BAND_HALF_WIDTH",
@@ -320,20 +324,6 @@ def long_window_mpn(
     )
 
 
-def _sha256(path: Path) -> str:
-    """文件的 SHA-256。"""
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def _file_entry(path: Path) -> dict[str, object]:
-    """文件记录的公共字段。"""
-    return {"name": path.name, "bytes": path.stat().st_size, "sha256": _sha256(path)}
-
-
 def write_products(
     output: str | os.PathLike[str],
     result: MpnResult,
@@ -363,9 +353,7 @@ def write_products(
         x0=result.x0,
         x0_corrected=result.x0_corrected,
     )
-    payload = {
-        "schema": "e2m2e.long_window_mpn/1",
-        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    sections = {
         "command": list(command) if command is not None else [],
         "settings": {
             "band_half_width": BAND_HALF_WIDTH,
@@ -389,17 +377,16 @@ def write_products(
             "seconds": float(result.seconds),
         },
         "input": [
-            {**_file_entry(path), "path": str(path)} for path in (inputs or []) if path.is_file()
+            {**file_entry(path), "path": str(path)} for path in (inputs or []) if path.is_file()
         ],
-        "files": [_file_entry(product)],
     }
-    (out / "SHA256SUMS").write_text(f"{_sha256(product)}  {product.name}" + "\n", encoding="utf-8")
-    manifest = out / "manifest.json"
-    manifest.write_text(
-        json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
+    write_sums(out / "SHA256SUMS", [product])
+    return write_manifest(
+        out / "manifest.json",
+        tool="long_window_mpn",
+        sections=sections,
+        files=[product],
     )
-    return manifest
 
 
 def load_products(
@@ -407,12 +394,8 @@ def load_products(
 ) -> MpnResult:
     """按 manifest 读回自由模态结果，先核对产物校验和。"""
     manifest_file = Path(manifest_path)
-    manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    manifest = read_manifest(manifest_file, tool="long_window_mpn")
     directory = manifest_file.parent
-    for entry in manifest["files"]:
-        path = directory / str(entry["name"])
-        if not path.is_file() or _sha256(path) != entry["sha256"]:
-            raise ValueError(f"产物文件 {path} 缺失或校验和不符。")
     with np.load(directory / PRODUCT_NAME) as data:
         return MpnResult(
             omega_d=float(data["omega_d"]),

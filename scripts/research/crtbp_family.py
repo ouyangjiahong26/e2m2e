@@ -21,14 +21,12 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import os
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +36,13 @@ from scipy.integrate import solve_ivp
 _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
+
+from scripts.research.dro_model.manifest import (  # noqa: E402
+    file_entry,
+    read_manifest,
+    write_manifest,
+    write_sums,
+)
 
 __all__ = [
     "CLASS_ORDER_LIMITS",
@@ -914,20 +919,6 @@ def family_map(
     )
 
 
-def _sha256(path: Path) -> str:
-    """文件的 SHA-256。"""
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def _file_entry(path: Path) -> dict[str, object]:
-    """文件记录的公共字段。"""
-    return {"name": path.name, "bytes": path.stat().st_size, "sha256": _sha256(path)}
-
-
 def _family_arrays(members: list[FamilyMember]) -> dict[str, np.ndarray]:
     """族表按列存成数组。"""
     return {
@@ -1009,7 +1000,6 @@ def write_products(
     stable_planar = sum(1 for member in members if member.type_p == "elliptic")
     stable_vertical = sum(1 for member in members if member.type_v == "elliptic")
     family_summary = {
-        "schema": "e2m2e.crtbp_family/1",
         "member_count": len(members),
         "failed_radii_lu": [float(value) for value in failed],
         "radius_lu": [
@@ -1031,7 +1021,6 @@ def write_products(
     for entry in result.crossings:
         kind_counts[entry.kind] = kind_counts.get(entry.kind, 0) + 1
     map_summary = {
-        "schema": "e2m2e.crtbp_family_map/1",
         "max_order": int(max_order),
         "class_order_limits": dict(CLASS_ORDER_LIMITS),
         "pad_km": RESONANCE_PAD_KM,
@@ -1061,23 +1050,18 @@ def write_products(
         for path in out.iterdir()
         if path.is_file() and path.name not in {"SHA256SUMS", "manifest.json"}
     )
-    sums = [f"{_sha256(path)}  {path.name}" for path in products]
-    (out / "SHA256SUMS").write_text("\n".join(sums) + "\n", encoding="utf-8")
-    manifest = {
-        "schema": "e2m2e.crtbp_family/1",
-        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "command": list(command) if command is not None else [],
-        "family": family_summary,
-        "family_map": map_summary,
-        "files": [_file_entry(path) for path in products],
-        "sums": _file_entry(out / "SHA256SUMS"),
-    }
-    manifest_path = out / "manifest.json"
-    manifest_path.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
+    sums = write_sums(out / "SHA256SUMS", products)
+    return write_manifest(
+        out / "manifest.json",
+        tool="crtbp_family",
+        sections={
+            "command": list(command) if command is not None else [],
+            "family": family_summary,
+            "family_map": map_summary,
+            "sums": file_entry(sums),
+        },
+        files=products,
     )
-    return manifest_path
 
 
 def load_products(
@@ -1095,12 +1079,8 @@ def load_products(
         ValueError: 产物文件缺失或校验和不符。
     """
     manifest_file = Path(manifest_path)
-    manifest = json.loads(manifest_file.read_text(encoding="utf-8"))
+    read_manifest(manifest_file, tool="crtbp_family")
     directory = manifest_file.parent
-    for entry in manifest["files"]:
-        path = directory / str(entry["name"])
-        if not path.is_file() or _sha256(path) != entry["sha256"]:
-            raise ValueError(f"产物文件 {path} 缺失或校验和不符。")
     with np.load(directory / "family_crtbp.npz") as data:
         members = [
             FamilyMember(

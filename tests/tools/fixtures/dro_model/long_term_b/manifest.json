@@ -1,0 +1,29 @@
+{
+  "schema": "e2m2e.dro_model/1",
+  "tool": "long_term_b",
+  "created_utc": "2026-12-09T05:38:42Z",
+  "window": {
+    "node_count": 10,
+    "sample_count": 37,
+    "start_years": -448.99794661190964,
+    "end_years": 600.0041067761807
+  },
+  "gauge": {
+    "lambda0": 41.0623694250016,
+    "r": 26.59644349122385
+  },
+  "source": {
+    "product": "~/codes/e2m2e-research/artifacts/issue1002/s46b/long_term_b/long_term_b.npz",
+    "slice": [
+      0,
+      10
+    ]
+  },
+  "files": [
+    {
+      "name": "long_term_b.npz",
+      "bytes": 21948,
+      "sha256": "5ae6e9dad6ea07e9f17840b77fcd3d94794f32a226c05db084dec025307ebc97"
+    }
+  ]
+}
