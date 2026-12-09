@@ -4,9 +4,11 @@
 # runner），docs-check / build-docs = 文档站构建，前者在合并请求上守门禁，
 # 后者在 master 上产出 public/ 供 deploy-docs 部署到内部文档站（实例未启用
 # GitLab Pages）。
-# 发版：tag vX.Y.Z 触发 rust-test-linux、build-wheel-linux、build-wheel-windows、
-# verify-wheel-linux 与 publish-internal，wheel 经干净环境安装校验后上传到
-# 项目级 PyPI 包仓库（私有，token 安装），不再向公开 PyPI 发布（ADR 0065）。
+# 发版：tag vX.Y.Z 触发 rust-test-linux、rust-test-linux-arm64、
+# build-wheel-linux、build-wheel-linux-arm64、build-wheel-windows、
+# verify-wheel-linux、verify-wheel-linux-arm64 与 publish-internal，wheel 经
+# 干净环境安装校验后上传到项目级 PyPI 包仓库（私有，token 安装），不再向公开
+# PyPI 发布（ADR 0065，aarch64 经 2026-12-09 修订恢复进平台矩阵）。
 # 命令集与 Makefile 的 check 目标保持一致，改动任一边时同步另一边。
 
 workflow:
@@ -214,31 +216,18 @@ rust-test-windows:
   script:
     - cargo test --workspace --locked -- --test-threads=1
 
-# Linux 上的 Rust 工作区测试（#899）。迁移前 GitHub 的 release.yml 在 Ubuntu 上
-# 跑过这一步，迁移到 Jihulab 后只剩 Windows 一侧，平台相关的数值差异在 tag 上
-# 没有 Linux 覆盖。只在 tag 上跑：MR 侧由 rust-test-windows 按改动面拦截。
-# CSPICE 有进程级全局状态，--test-threads=1 串行。与 build-wheel-linux 共用
-# CSPICE 装配方式与缓存结构，debug 产物单独一份键。
-rust-test-linux:
+# Linux 侧 Rust 工作区测试的公共装配，x86_64 与 aarch64 两个 runner 各领一份。
+# 只在 tag 上跑：MR 侧由 rust-test-windows 按改动面拦截。CSPICE 有进程级全局
+# 状态，--test-threads=1 串行。与 build-wheel-* 共用 CSPICE 装配方式与缓存结构，
+# debug 产物单独一份键。
+.linux-rust-test:
   stage: test
-  tags: [local]
   image: python:3.13-bookworm
-  timeout: 45m
   needs:
     - job: verify-approval
       optional: true
   rules:
     - if: $CI_COMMIT_TAG
-  cache:
-    key:
-      files: [Cargo.toml, Cargo.lock]
-      prefix: rust-test-linux-v1
-    # .venv 只提供 libpython，由 uv sync 每次重建，内容来自 uv.lock 而非 Rust
-    # 依赖，不进缓存，避免缓存键与实际内容来源不一致。
-    paths:
-      - .cargo-home/
-      - target/
-      - .cspice/
   before_script:
     - *rust-setup
     - python3 -m pip install --quiet --disable-pip-version-check uv
@@ -258,14 +247,49 @@ rust-test-linux:
       export LD_LIBRARY_PATH="$LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
     - cargo test --workspace --locked -- --test-threads=1
 
+# Linux 上的 Rust 工作区测试（#899）。迁移前 GitHub 的 release.yml 在 Ubuntu 上
+# 跑过这一步，迁移到 Jihulab 后平台相关的数值差异在 tag 上缺 Linux 覆盖，
+# 本作业与 rust-test-linux-arm64 各补一个架构。缓存键按 runner 架构分开，
+# 两台 runner 各存一份本地缓存，前缀带上架构是自描述，也为将来共享缓存留余地。
+# .venv 只提供 libpython，由 uv sync 每次重建，内容来自 uv.lock 而非 Rust
+# 依赖，不进缓存，避免缓存键与实际内容来源不一致。
+rust-test-linux:
+  extends: .linux-rust-test
+  tags: [local]
+  timeout: 45m
+  cache:
+    key:
+      files: [Cargo.toml, Cargo.lock]
+      prefix: rust-test-linux-v1
+    paths:
+      - .cargo-home/
+      - target/
+      - .cspice/
+
+# aarch64 上的 Rust 工作区测试（ADR 0065 2026-12-09 修订）。runner 是组内
+# arm64-ci（libvirt/QEMU TCG 全模拟，比原生慢约 10 到 20 倍），timeout 放宽到
+# 6h，target/ 缓存命中后耗时明显下降。口径与 x86_64 相同，只差 runner 与超时。
+rust-test-linux-arm64:
+  extends: .linux-rust-test
+  tags: [arm64]
+  timeout: 6h
+  cache:
+    key:
+      files: [Cargo.toml, Cargo.lock]
+      prefix: rust-test-linux-arm64-v1
+    paths:
+      - .cargo-home/
+      - target/
+      - .cspice/
+
 # ---------- 发版：tag vX.Y.Z 触发，产物进项目级 PyPI 包仓库（ADR 0065） ----------
 #
 # 目标仓库是私有项目自带的 Python 包仓库：
 #   https://gitlab.cislunarspace.cn/api/v4/projects/<项目>/packages/pypi
 # 安装方用个人或部署令牌经 basic auth 拉取，匿名不可读。只发布 wheel，不发布
 # sdist：源码留在仓库内，内部发行不公开源码包。
-# 平台矩阵只有 x86_64 linux 与 x86_64 windows：组内没有 arm64 runner，aarch64
-# wheel 停发（ADR 0065 后果节）。
+# 平台矩阵：linux x86_64 与 windows x86_64（ADR 0065），linux aarch64 由组内
+# arm64-ci runner 原生构建（ADR 0065 2026-12-09 修订恢复）。
 
 # 四处版本必须一致：tag、pyproject.toml、Cargo.toml 的 workspace 版本与
 # Cargo.lock 里各 workspace 成员的版本。不一致时在 lint 阶段失败，不进入构建。
@@ -279,25 +303,15 @@ release-version:
   script:
     - python3 scripts/check_release_version.py "$CI_COMMIT_TAG"
 
-# Linux wheel 在 Debian 12 基础镜像里构建，maturin 按产物实际需要的 glibc 符号
-# 版本打标签，5.9.13 的产物是 manylinux_2_35_x86_64。标签随依赖与构建机变化，
-# 安装方 glibc 低于标签要求时 pip 不匹配该 wheel，需要另找构建机或补
-# manylinux_2_28 镜像源（ADR 0065 后果节）。
-build-wheel-linux:
+# Linux wheel 的公共装配。在 Debian 12 基础镜像里构建，maturin 按产物实际需要
+# 的 glibc 符号版本打标签（x86_64 的 5.9.13 产物是 manylinux_2_35_x86_64），
+# 标签随依赖与构建机变化，安装方 glibc 低于标签要求时 pip 不匹配该 wheel，需要
+# 另找构建机或补 manylinux_2_28 镜像源（ADR 0065 后果节）。
+.linux-wheel-build:
   stage: build
-  tags: [local]
   image: python:3.13-bookworm
   rules:
     - if: $CI_COMMIT_TAG
-  cache:
-    key:
-      files: [Cargo.toml, Cargo.lock]
-      prefix: wheel-linux-v1
-    paths:
-      - .cargo-home/
-      - target/
-      - .cspice/
-      - .venv/
   before_script:
     - *rust-setup
     # maturin 做 manylinux 修复时调用 patchelf；当前 wheel 不依赖外部共享库，
@@ -313,6 +327,36 @@ build-wheel-linux:
     paths:
       - dist/*.whl
     expire_in: 1 week
+
+build-wheel-linux:
+  extends: .linux-wheel-build
+  tags: [local]
+  cache:
+    key:
+      files: [Cargo.toml, Cargo.lock]
+      prefix: wheel-linux-v1
+    paths:
+      - .cargo-home/
+      - target/
+      - .cspice/
+      - .venv/
+
+# aarch64 wheel（ADR 0065 2026-12-09 修订恢复）。runner 是 QEMU TCG 模拟，
+# release 编译慢，timeout 放宽。python:3.13-bookworm 镜像已预取到 runner
+# （docker hub 对 runner 网络不可达，pull_policy 为 if-not-present）。
+build-wheel-linux-arm64:
+  extends: .linux-wheel-build
+  tags: [arm64]
+  timeout: 6h
+  cache:
+    key:
+      files: [Cargo.toml, Cargo.lock]
+      prefix: wheel-linux-arm64-v1
+    paths:
+      - .cargo-home/
+      - target/
+      - .cspice/
+      - .venv/
 
 build-wheel-windows:
   extends: .windows-rust-env
@@ -336,16 +380,13 @@ build-wheel-windows:
 
 # 发布前校验构建出的 Linux wheel（#899）。在项目目录之外的干净虚拟环境里安装，
 # 导入包、过一遍 Rust ABI 门、读一次工具面并调一个不依赖内核的工具。任一步
-# 失败即中止，上传作业依赖本作业，坏 wheel 不会进包仓库。
-verify-wheel-linux:
+# 失败即中止，上传作业依赖本作业，坏 wheel 不会进包仓库。两种 Linux 架构各
+# 校验一份，aarch64 作业校验 build-wheel-linux-arm64 的产物。
+.linux-wheel-verify:
   stage: verify
-  tags: [local]
   image: python:3.13-bookworm
   rules:
     - if: $CI_COMMIT_TAG
-  needs:
-    - job: build-wheel-linux
-      artifacts: true
   script:
     - python3 -m pip install --quiet --disable-pip-version-check uv
     - |
@@ -389,7 +430,23 @@ verify-wheel-linux:
       )
       PY
 
-# 两个构建作业的 wheel 汇到一处后统一校验与上传。CI_JOB_TOKEN 只能写本项目
+verify-wheel-linux:
+  extends: .linux-wheel-verify
+  tags: [local]
+  needs:
+    - job: build-wheel-linux
+      artifacts: true
+
+verify-wheel-linux-arm64:
+  extends: .linux-wheel-verify
+  tags: [arm64]
+  # TCG 模拟下 venv 与 pip 安装也慢，timeout 放宽。
+  timeout: 2h
+  needs:
+    - job: build-wheel-linux-arm64
+      artifacts: true
+
+# 三个构建作业的 wheel 汇到一处后统一校验与上传。CI_JOB_TOKEN 只能写本项目
 # 自己的包仓库，不需要额外的令牌变量。
 publish-internal:
   stage: deploy
@@ -400,11 +457,15 @@ publish-internal:
   needs:
     - job: build-wheel-linux
       artifacts: true
+    - job: build-wheel-linux-arm64
+      artifacts: true
     - job: build-wheel-windows
       artifacts: true
     - job: verify-wheel-linux
-    # Linux 侧的 Rust 测试同样拦住上传：红了不发版。
+    - job: verify-wheel-linux-arm64
+    # Linux 侧两个架构的 Rust 测试同样拦住上传：红了不发版。
     - job: rust-test-linux
+    - job: rust-test-linux-arm64
   script:
     - python3 -m pip install --quiet --disable-pip-version-check twine
     - python3 -m twine check dist/*.whl
