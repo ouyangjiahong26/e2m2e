@@ -22,6 +22,7 @@ if str(_ROOT) not in sys.path:
 from kernel_helpers import de430_kernel_file, requires_de430  # noqa: E402
 
 from scripts.research import ephem_dro_reference  # noqa: E402
+from scripts.research.dro_model.naff import naff  # noqa: E402
 from scripts.research.ephem_dro_kernel import (  # noqa: E402
     DAY_S,
     EXTERNAL_MU,
@@ -46,7 +47,6 @@ from scripts.research.ephem_dro_reference import (  # noqa: E402
     lattice_lines,
     main,
     measure_spectrum,
-    naff,
     write_products,
 )
 
@@ -822,7 +822,7 @@ def test_products_carry_a_manifest_with_checksums(short_orbit, tmp_path) -> None
 
     assert manifest_path == tmp_path / "manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assert manifest["schema"] == "e2m2e.ephem_dro_reference/3"
+    assert manifest["schema"] == "e2m2e.dro_model/1"
     assert "extension" not in manifest
     assert manifest["reference_orbit"] == "S46m"
     assert manifest["window"]["node_count"] == short_orbit.node_count
@@ -867,7 +867,7 @@ def test_products_record_the_extension_history(extended_orbit, tmp_path) -> None
     manifest_path = write_products(tmp_path, extended_orbit, spectrum)
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assert manifest["schema"] == "e2m2e.ephem_dro_reference/3"
+    assert manifest["schema"] == "e2m2e.dro_model/1"
     assert manifest["extension"]["years_back"] == 0.5
     assert manifest["extension"]["years_fwd"] == 0.5
     assert manifest["extension"]["block_years"] == 0.1

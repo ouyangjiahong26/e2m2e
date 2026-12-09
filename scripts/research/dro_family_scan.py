@@ -41,15 +41,14 @@ from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
 import json
 import math
 import os
 import sys
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field, fields, replace
-from datetime import datetime, timezone
+from dataclasses import dataclass, field, replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -60,7 +59,14 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from scripts.research.ephem_analysis import lattice  # noqa: E402
+from scripts.research.dro_model.lattice import lattice  # noqa: E402
+from scripts.research.dro_model.manifest import file_entry, write_manifest, write_sums  # noqa: E402
+from scripts.research.dro_model.naff import naff  # noqa: E402
+from scripts.research.dro_model.products import (  # noqa: E402
+    ReferenceOrbit,
+    ReferenceOrbitPreset,
+    Torus,
+)
 from scripts.research.ephem_dro_kernel import (  # noqa: E402
     DAY_S,
     EXTERNAL_MU,
@@ -78,21 +84,14 @@ from scripts.research.ephem_dro_reference import (  # noqa: E402
     OMEGA_E,
     YEAR_DAYS,
     LongWindowSpectrum,
-    ReferenceOrbit,
-    ReferenceOrbitPreset,
     build_reference_orbit,
     extend_reference_orbit,
     measure_spectrum,
-    naff,
 )
 from scripts.research.ephem_dro_reference import (  # noqa: E402
     write_products as write_reference_products,
 )
-from scripts.research.ephem_dro_torus import (  # noqa: E402
-    TORUS_DEFAULTS,
-    TorusRepresentation,
-    fit_torus,
-)
+from scripts.research.ephem_dro_torus import TORUS_DEFAULTS, fit_torus  # noqa: E402
 from scripts.research.ephem_dro_torus import load_products as load_torus  # noqa: E402
 from scripts.research.ephem_dro_torus import (  # noqa: E402
     write_products as write_torus_products,
@@ -308,20 +307,6 @@ class MemberMetrics:
 def _json_text(payload: Any) -> str:
     """严格的 JSON 文本，非有限值只允许写 null。"""
     return json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
-
-
-def _sha256(path: Path) -> str:
-    """文件的 SHA-256。"""
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def _file_entry(path: Path) -> dict[str, object]:
-    """文件记录的公共字段。"""
-    return {"name": path.name, "bytes": path.stat().st_size, "sha256": _sha256(path)}
 
 
 def _relative(value: float, reference: float) -> float:
@@ -891,32 +876,13 @@ def clean_seed(
 
 def _save_b(result: LongTermB, path: Path) -> None:
     """把长期 B 的全部字段写成 npz。"""
-    arrays: dict[str, np.ndarray] = {}
-    for item in fields(LongTermB):
-        value = getattr(result, item.name)
-        arrays[item.name] = np.asarray(value)
-    np.savez_compressed(path, **arrays)
+    np.savez_compressed(path, **result.arrays())
 
 
 def _load_b(path: Path) -> LongTermB:
     """按字段类型读回长期 B。"""
     with np.load(path) as data:
-        values: dict[str, Any] = {}
-        for item in fields(LongTermB):
-            if item.name not in data:
-                continue
-            array = data[item.name]
-            if item.name == "select_window":
-                values[item.name] = (float(array[0]), float(array[1]))
-            elif item.name == "lm_evaluations" or item.name == "lm_status":
-                values[item.name] = tuple(int(value) for value in array)
-            elif item.name in ("stride", "anchor_index", "max_evaluations"):
-                values[item.name] = int(array)
-            elif array.ndim == 0:
-                values[item.name] = float(array)
-            else:
-                values[item.name] = array
-    return LongTermB(**values)
+        return LongTermB.from_arrays({name: data[name] for name in data.files})
 
 
 def _reference_grid(orbit: ReferenceOrbit) -> ReferenceGrid:
@@ -950,7 +916,7 @@ def _crop_reference(orbit: ReferenceOrbit, half_years: float = 140.0) -> Referen
 
 def _examples(
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     scales: PhysicalScales,
     *,
     kernel_path: str | os.PathLike[str] | None,
@@ -982,7 +948,7 @@ def _examples(
 
 def action_drift(
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     scales: PhysicalScales,
     *,
     periods: int = 10,
@@ -1189,7 +1155,7 @@ def _build_torus(
     orbit: ReferenceOrbit,
     spectrum: LongWindowSpectrum,
     tag: str,
-) -> TorusRepresentation:
+) -> Torus:
     """拟合并写出环面，已有产物时读回。"""
     manifest = directory / "manifest.json"
     if manifest.is_file():
@@ -1205,7 +1171,7 @@ def _load_reused_s46m(
     torus_dir: Path,
     *,
     kernel_path: str | os.PathLike[str] | None,
-) -> tuple[ReferenceOrbit, LongWindowSpectrum, LongTermB, TorusRepresentation, float, float, bool]:
+) -> tuple[ReferenceOrbit, LongWindowSpectrum, LongTermB, Torus, float, float, bool]:
     """读回 #998 与 #997 的 S46m 全时段产物。"""
     payload = json.loads((reference_dir / "spectrum.json").read_text(encoding="utf-8"))
     mean_km, continuity, converged = _reference_summary(reference_dir)
@@ -1237,7 +1203,7 @@ def _member_from_products(
     orbit: ReferenceOrbit,
     spectrum: LongWindowSpectrum,
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     mean_km: float,
     continuity_max: float,
     converged: bool,
@@ -1482,7 +1448,6 @@ def _write_summary(
             for name, (value, reference) in comparisons.items()
         }
     summary = {
-        "schema": "e2m2e.dro_family_scan/1",
         "records": records,
         "thresholds": {
             "continuity": CONTINUITY_LIMIT,
@@ -1501,24 +1466,25 @@ def _write_summary(
     products = sorted(
         path for path in output.rglob("*") if path.is_file() and path.name not in {_SUMS_NAME}
     )
-    checksums = [f"{_sha256(path)}  {path.relative_to(output)}" for path in products]
-    (output / _SUMS_NAME).write_text("\n".join(checksums) + "\n", encoding="utf-8")
-    manifest = {
-        "schema": "e2m2e.dro_family_scan/1",
-        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "command": list(command),
-        "inputs": [{**_file_entry(path), "path": str(path)} for path in inputs if path.is_file()],
-        "summary": {
-            "members": len(rows),
-            "passed": sum(1 for row in rows if row.passed),
-            "passing_interval_km": list(interval) if interval is not None else None,
+    sums = write_sums(output / _SUMS_NAME, products, root=output)
+    return write_manifest(
+        output / _MANIFEST_NAME,
+        tool="dro_family_scan",
+        root=output,
+        sections={
+            "command": list(command),
+            "inputs": [
+                {**file_entry(entry), "path": str(entry)} for entry in inputs if entry.is_file()
+            ],
+            "summary": {
+                "members": len(rows),
+                "passed": sum(1 for row in rows if row.passed),
+                "passing_interval_km": list(interval) if interval is not None else None,
+            },
+            "sums": file_entry(sums),
         },
-        "files": [_file_entry(path) for path in products if path.name != _MANIFEST_NAME],
-        "sums": _file_entry(output / _SUMS_NAME),
-    }
-    path = output / _MANIFEST_NAME
-    path.write_text(_json_text(manifest), encoding="utf-8")
-    return path
+        files=[entry for entry in products if entry.name != _MANIFEST_NAME],
+    )
 
 
 def _write_members_csv(path: Path, rows: Sequence[MemberMetrics]) -> None:

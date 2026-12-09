@@ -36,7 +36,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import os
@@ -44,7 +43,6 @@ import sys
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -64,10 +62,9 @@ from e2m2e.algorithm.family.orbits.dro import design_dro  # noqa: E402
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system  # noqa: E402
 from e2m2e.data.kernels.manager import SPICEManager  # noqa: E402
 from e2m2e.status import ConvergenceState  # noqa: E402
-from scripts.research.ephem_dro_torus import (  # noqa: E402
-    TorusRepresentation,
-    evaluate_torus,
-)
+from scripts.research.dro_model.manifest import input_entry, write_manifest  # noqa: E402
+from scripts.research.dro_model.products import Torus  # noqa: E402
+from scripts.research.ephem_dro_torus import evaluate_torus  # noqa: E402
 from scripts.research.ephem_dro_torus import (  # noqa: E402
     load_products as load_torus_products,
 )
@@ -299,34 +296,6 @@ class BFrame:
 # ---------------------------------------------------------------------------
 
 
-def _sha256(path: Path) -> str:
-    """文件的 SHA-256 校验和。"""
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def _file_entry(path: Path) -> dict[str, object]:
-    """产物文件的大小与校验和。"""
-    return {"name": path.name, "bytes": path.stat().st_size, "sha256": _sha256(path)}
-
-
-def _input_entry(manifest_path: Path, product_name: str) -> dict[str, object]:
-    """输入 manifest 与产物文件的校验和。"""
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    product = manifest_path.parent / product_name
-    entry: dict[str, object] = {
-        "manifest": str(manifest_path),
-        "manifest_sha256": _sha256(manifest_path),
-        "schema": manifest.get("schema"),
-    }
-    if product.is_file():
-        entry["product"] = _file_entry(product)
-    return entry
-
-
 # ---------------------------------------------------------------------------
 # 准 Floquet 坐标与两脉冲映射
 # ---------------------------------------------------------------------------
@@ -401,7 +370,7 @@ def solve_two_impulse(
 
 def _frame_at(
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     times: FloatArray,
     *,
     kernel_path: str | os.PathLike[str] | None,
@@ -423,7 +392,7 @@ def _states_from_z(
     frame: BFrame,
     z: FloatArray,
     scales: PhysicalScales,
-    torus: TorusRepresentation,
+    torus: Torus,
     long_term_b: LongTermB,
     *,
     kernel_path: str | os.PathLike[str] | None,
@@ -479,7 +448,7 @@ def _lvlh_positions(
 
 def _state_to_z(
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     scales: PhysicalScales,
     t: float,
     state: FloatArray,
@@ -524,7 +493,7 @@ def _scale_flyaround(
     pair: FloatArray,
     frame: BFrame,
     scales: PhysicalScales,
-    torus: TorusRepresentation,
+    torus: Torus,
     long_term_b: LongTermB,
     targets_km: FloatArray,
     moons_km: FloatArray,
@@ -589,7 +558,7 @@ def _scan_phases(
     config: MissionConfig,
     fly_frame: BFrame,
     scales: PhysicalScales,
-    torus: TorusRepresentation,
+    torus: Torus,
     long_term_b: LongTermB,
     targets_km: FloatArray,
     moons_km: FloatArray,
@@ -684,7 +653,7 @@ def _scan_phases(
 
 def build_b_nominal(
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     scales: PhysicalScales,
     config: MissionConfig,
     spice: SPICEManager,
@@ -854,7 +823,7 @@ def build_cr3bp_baseline(
 def _b_nominal_trajectory(
     plan: BNominalPlan,
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     *,
     kernel_path: str | os.PathLike[str] | None,
 ) -> NominalTrajectory:
@@ -1171,7 +1140,7 @@ def _point_mass_model(spice: SPICEManager) -> Any:
 def _target_initial_state(
     nominal: str,
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     scales: PhysicalScales,
     seed_state: FloatArray | None,
     frame: SynodicFrame,
@@ -1194,7 +1163,7 @@ def _target_initial_state(
 
 def run_comparison(
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     scales: PhysicalScales,
     config: MissionConfig,
     spice: SPICEManager,
@@ -1417,8 +1386,6 @@ def run_comparison(
         },
     ]
     payload = {
-        "schema": "e2m2e.s46m_proximity_comparison/1",
-        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "epoch": DEFAULT_EPOCH,
         "config": asdict(config),
         "force_model": {
@@ -1501,22 +1468,20 @@ def write_products(
         z_post=plan.z_post,
         terminal_relative_synodic=plan.terminal_relative_synodic,
     )
-    manifest = {
-        **payload,
-        "input": {
-            "long_term_b": _input_entry(Path(b_manifest), "long_term_b.npz"),
-            "torus": _input_entry(Path(torus_manifest), "torus.npz"),
-            "six_parameter": _input_entry(Path(six_manifest), "six_parameter.npz"),
+    return write_manifest(
+        out / "manifest.json",
+        tool="s46m_proximity_comparison",
+        sections={
+            **payload,
+            "input": {
+                "long_term_b": input_entry(Path(b_manifest), "long_term_b.npz"),
+                "torus": input_entry(Path(torus_manifest), "torus.npz"),
+                "six_parameter": input_entry(Path(six_manifest), "six_parameter.npz"),
+            },
+            "command": list(command),
         },
-        "command": list(command),
-        "files": [_file_entry(product)],
-    }
-    manifest_path = out / "manifest.json"
-    manifest_path.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
+        files=[product],
     )
-    return manifest_path
 
 
 def main(argv: Sequence[str] | None = None) -> int:

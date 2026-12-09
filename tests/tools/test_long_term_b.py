@@ -638,7 +638,7 @@ def test_products_round_trip_with_manifest(tmp_path: Path, toy_result: LongTermB
     loaded = load_products(manifest_path)
 
     assert manifest_path == tmp_path / "manifest.json"
-    assert manifest["schema"] == "e2m2e.long_term_b/2"
+    assert manifest["schema"] == "e2m2e.dro_model/1"
     assert manifest["window"]["node_count"] == toy_result.node_et.size
     assert manifest["window"]["sample_count"] == toy_result.sample_et.size
     assert manifest["window"]["node_et_start_s"] == float(toy_result.node_et[0])

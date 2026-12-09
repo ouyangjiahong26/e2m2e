@@ -25,7 +25,8 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from scripts.research.ephem_analysis import LatticeResult  # noqa: E402
+from scripts.research.dro_model.lattice import LatticeResult  # noqa: E402
+from scripts.research.dro_model.naff import NaffResult, naff  # noqa: E402
 from scripts.research.ephem_dro_kernel import (  # noqa: E402
     DAY_S,
     EXTERNAL_MU,
@@ -40,8 +41,6 @@ from scripts.research.ephem_dro_kernel import (  # noqa: E402
 from scripts.research.ephem_dro_reference import (  # noqa: E402
     OMEGA_E,
     YEAR_DAYS,
-    NaffResult,
-    naff,
 )
 from scripts.research.ephem_parallel import parallel_map  # noqa: E402
 from scripts.research.floquet_start import (  # noqa: E402

@@ -1,0 +1,39 @@
+{
+  "schema": "e2m2e.dro_model/1",
+  "tool": "ephem_dro_reference",
+  "created_utc": "2026-12-09T05:38:41Z",
+  "reference_orbit": "S46b",
+  "window": {
+    "node_count": 41,
+    "sample_count": 161,
+    "node_et_start_s": -3499200.0,
+    "node_et_end_s": 3412800.0
+  },
+  "input": {
+    "x0": [
+      -0.6795637256509403,
+      -0.6163353046010923,
+      -0.1755339703227089,
+      0.8805936204979736,
+      -0.8782643428948886,
+      -0.4013309914041613
+    ],
+    "nu_p": 0.940665920124293,
+    "nu_v": 0.7194371752002513,
+    "mean_moon_distance_km": 46772.0
+  },
+  "source": {
+    "product": "~/codes/e2m2e-research/artifacts/issue1002/s46b/reference/reference_orbit.npz",
+    "slice": [
+      81978,
+      82019
+    ]
+  },
+  "files": [
+    {
+      "name": "reference_orbit.npz",
+      "bytes": 76334,
+      "sha256": "aafee57737dfc160a82d0384b6dd314ec4dcf3dd21ee445c4cf83abd1d0386d2"
+    }
+  ]
+}

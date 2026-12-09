@@ -1,0 +1,277 @@
+{
+  "schema": "e2m2e.six_parameter/1",
+  "created_utc": "2026-12-08T04:44:01Z",
+  "calibration": {
+    "phase_window_years": [
+      -40.0,
+      120.0
+    ],
+    "phase_stride": 10,
+    "size_stride": 4,
+    "notes": [
+      "c_theta 与 s_a 取相位窗口 -40 到 +120 年内每第 10 个 0.5 天采样，s_r、k_p 与 k_v 取长期 B 全部采样上每第 4 个。",
+      "c_theta 是 b1(t) = c_theta dK/dtheta(t) 在六个分量上的最小二乘系数，b1 乘 s 时 c_theta 乘 s，s_r 除以 s，两者的乘积与规范无关。",
+      "s_a 是 dK/dtheta 位置部分的均方根（rms）模长乘 LU，只依赖环面。",
+      "s_r 是 rhat . b2 位置部分的时间平均乘 LU，即单位 p1 引起的平均月心距变化，dR = s_r p1 不随规范缩放改变。",
+      "k_p 与 k_v 是两个模态列位置部分的均方根（rms）振幅乘 LU，A = k sqrt(2I) 给出的是 rms 振幅，不是峰值。",
+      "文档值来自研究包对全范围 -449 到 +600 年长期 B 的标定，本仓库的 B 取 ±140 年窗口的选取结果，两者不在同一窗口，c_theta、s_r、k_p 与 k_v 不能直接比较。"
+    ]
+  },
+  "scales": {
+    "c_theta": 8.340561608933468,
+    "c_theta_rel_resid_median": 0.00013572685361878782,
+    "c_theta_rel_resid_max": 0.0005200420726718182,
+    "s_a": 46121.62628990569,
+    "s_r": 326768.9399316025,
+    "tangent_mean_radial": -0.11151015988114489,
+    "k_p": 495893.45679151465,
+    "k_v": 164429.97794442813,
+    "kappa": -3.4579171583852615,
+    "omega_d": 3.588017975441337
+  },
+  "expected": {
+    "c_theta": 18.565,
+    "s_r": 146803.0,
+    "s_a": 46122.0,
+    "k_p": 503803.0,
+    "k_v": 167278.0,
+    "source": "研究包 计算步骤说明.md 第二步"
+  },
+  "window": {
+    "b_years": [
+      -139.99863107460644,
+      140.00136892539356
+    ],
+    "torus_windows": [
+      {
+        "center_years": 0.0,
+        "year_start": -60.0,
+        "year_end": 60.0
+      },
+      {
+        "center_years": 80.0,
+        "year_start": 20.0,
+        "year_end": 140.0
+      }
+    ],
+    "example_years": [
+      0.0010130047912388777,
+      0.0010130047912388777
+    ]
+  },
+  "comparison": {
+    "window_years": [
+      -139.99863107460644,
+      140.00136892539356
+    ],
+    "note": "文档值来自研究包对全范围 -449 到 +600 年长期 B 的标定",
+    "c_theta": {
+      "computed": 8.340561608933468,
+      "expected": 18.565,
+      "relative_difference": 0.5507373224382727
+    },
+    "s_r": {
+      "computed": 326768.9399316025,
+      "expected": 146803.0,
+      "relative_difference": 1.2259009688603264
+    },
+    "s_a": {
+      "computed": 46121.62628990569,
+      "expected": 46122.0,
+      "relative_difference": 8.102642866979076e-06
+    },
+    "k_p": {
+      "computed": 495893.45679151465,
+      "expected": 503803.0,
+      "relative_difference": 0.015699674691268914
+    },
+    "k_v": {
+      "computed": 164429.97794442813,
+      "expected": 167278.0,
+      "relative_difference": 0.01702568213137334
+    },
+    "c_theta_times_s_r": {
+      "computed": 2725436.4753854102,
+      "expected": 2725397.6950000003,
+      "relative_difference": 1.4229257433178933e-05,
+      "note": "c_theta 与 s_r 的乘积与规范无关，是窗口不同之外唯一可直接比较的量"
+    }
+  },
+  "examples": [
+    {
+      "mode": "sync",
+      "t_tu": 0.08508920224264997,
+      "d_theta_rad": 0.00010840901334652821,
+      "d_s_km": 5.000000000025972,
+      "d_r_km": 10.000000000016215,
+      "a_p_km": 5.00000000002301,
+      "a_v_km": 1.9999999999883231,
+      "thp_rad": 0.2999999999954438,
+      "thv_rad": 1.100000000004781,
+      "tau_tu": 0.0,
+      "q1_residual": 0.0,
+      "sync_applicable": true,
+      "params_relative_error": 1.518729586535983e-11,
+      "state_position_error_km": 0.0
+    },
+    {
+      "mode": "matched",
+      "t_tu": 0.08508920224264997,
+      "d_theta_rad": 0.49999999999999933,
+      "d_s_km": 23060.813144952815,
+      "d_r_km": 99.99999999996251,
+      "a_p_km": 4.999999999935146,
+      "a_v_km": 2.0000000000065348,
+      "thp_rad": 0.3000000000097379,
+      "thv_rad": 1.1000000000006536,
+      "tau_tu": 0.13935270208296485,
+      "q1_residual": 7.611099250848241e-17,
+      "sync_applicable": false,
+      "params_relative_error": 3.2459775608136475e-11,
+      "state_position_error_km": 1.4551915228366852e-11
+    }
+  ],
+  "acceptance": [
+    {
+      "name": "params_round_trip",
+      "description": "参数到状态再到参数的最大相对误差",
+      "value": 3.2459775608136475e-11,
+      "criterion": "<= 1e-10",
+      "passed": true
+    },
+    {
+      "name": "state_round_trip",
+      "description": "状态到参数再到状态的最大位置误差（km）",
+      "value": 1.4551915228366852e-11,
+      "criterion": "<= 1e-10",
+      "passed": true
+    },
+    {
+      "name": "matched_example",
+      "description": "匹配模式的示例个数",
+      "value": 1.0,
+      "criterion": ">= 1",
+      "passed": true
+    },
+    {
+      "name": "matched_q1_residual",
+      "description": "匹配模式的最大 q1 残差",
+      "value": 7.611099250848241e-17,
+      "criterion": "<= 1e-10",
+      "passed": true
+    },
+    {
+      "name": "sync_example",
+      "description": "同步模式的示例个数",
+      "value": 1.0,
+      "criterion": ">= 1",
+      "passed": true
+    },
+    {
+      "name": "sync_applicability",
+      "description": "同步模式示例的最大沿轨偏移（km）",
+      "value": 5.000000000025972,
+      "criterion": "<= 50",
+      "passed": true
+    },
+    {
+      "name": "example_in_b_coverage",
+      "description": "示例时刻落在 B 覆盖内的个数",
+      "value": 2.0,
+      "criterion": "== 2",
+      "passed": true
+    },
+    {
+      "name": "torus_window_count",
+      "description": "环面窗口的个数",
+      "value": 2.0,
+      "criterion": "== 2",
+      "passed": true
+    },
+    {
+      "name": "torus_window_width",
+      "description": "环面窗口宽度与两倍半宽的最大差（年）",
+      "value": 0.0,
+      "criterion": "<= 0",
+      "passed": true
+    },
+    {
+      "name": "torus_coverage_gap",
+      "description": "环面窗口之间的最大空隙（年）",
+      "value": -40.0,
+      "criterion": "<= 0",
+      "passed": true
+    },
+    {
+      "name": "torus_coverage_start",
+      "description": "环面窗口合并覆盖的起点（年）",
+      "value": -60.0,
+      "criterion": "<= -60",
+      "passed": true
+    },
+    {
+      "name": "torus_coverage_end",
+      "description": "环面窗口合并覆盖的终点（年）",
+      "value": 140.0,
+      "criterion": ">= 140",
+      "passed": true
+    },
+    {
+      "name": "example_in_torus_coverage",
+      "description": "示例时刻落在环面窗口内的个数",
+      "value": 2.0,
+      "criterion": "== 2",
+      "passed": true
+    },
+    {
+      "name": "b_on_grid",
+      "description": "采样点上 B 与存储值的最大差",
+      "value": 0.0,
+      "criterion": "<= 0",
+      "passed": true
+    },
+    {
+      "name": "b_between_samples",
+      "description": "采样点之间 B 与独立 STM 传递的相对差",
+      "value": 1.4118777367383821e-13,
+      "criterion": "<= 1e-12",
+      "passed": true
+    }
+  ],
+  "files": [
+    {
+      "name": "six_parameter.npz",
+      "bytes": 17372,
+      "sha256": "a53f136b118504422086f66e6f7604034ffa6ad1fb3caf4307e7d5808e3d1da6"
+    }
+  ],
+  "command": [
+    "python",
+    "scripts/research/six_parameter.py",
+    "--run",
+    "--b",
+    "/home/po3/codes/e2m2e-research/artifacts/issue992/long_term_b_s46m/manifest.json",
+    "--torus",
+    "/home/po3/codes/e2m2e-research/artifacts/issue997/ephem_dro_torus_s46m/manifest.json",
+    "--output",
+    "/home/po3/codes/e2m2e-research/artifacts/issue993/six_parameter_s46m",
+    "--epoch-days",
+    "0.37"
+  ],
+  "input": {
+    "long_term_b": {
+      "name": "long_term_b.npz",
+      "bytes": 84457831,
+      "sha256": "f85f70cc872f03d389c5f85f4961ad3412aeddb13b2427dc300bd3c8825cf05e",
+      "manifest": "manifest.json",
+      "manifest_sha256": "6e6abae838a5e44d721929130e0528547be7bd348bccdd4c5cd79a13e7231f02"
+    },
+    "torus": {
+      "name": "torus.npz",
+      "bytes": 388949,
+      "sha256": "28368d50597af94976ab2691847e2c70b6ce14a33b1ed60f7bacd2a2b578f203",
+      "manifest": "manifest.json",
+      "manifest_sha256": "d2ed309cc252360b25911c55cf319900d0d874b745d7eef49c9696cdf98b9ab2"
+    }
+  }
+}

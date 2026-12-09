@@ -28,8 +28,8 @@ from scripts.research.ephem_dro_torus import (  # noqa: E402
     QpfitResult,
     ReferenceSamples,
     SpectrumSummary,
+    Torus,
     TorusOptions,
-    TorusRepresentation,
     evaluate_fit,
     evaluate_torus,
     fit_torus,
@@ -549,14 +549,14 @@ def _synthetic_inputs() -> tuple[ReferenceSamples, SpectrumSummary]:
 
 
 @pytest.fixture(scope="module")
-def torus() -> TorusRepresentation:
+def torus() -> Torus:
     """两个窗口的合成环面。"""
     reference, spectrum = _synthetic_inputs()
     return fit_torus(reference, spectrum, options=_torus_options())
 
 
 @pytest.mark.orchestration
-def test_torus_windows_cover_the_requested_span(torus: TorusRepresentation) -> None:
+def test_torus_windows_cover_the_requested_span(torus: Torus) -> None:
     """两个窗口覆盖 -4 到 10 年，每个窗口的起止年份与采样数如实记录。"""
     assert [window.center_years for window in torus.windows] == list(_CENTERS)
     assert torus.half_years == _HALF_YEARS
@@ -568,7 +568,7 @@ def test_torus_windows_cover_the_requested_span(torus: TorusRepresentation) -> N
 
 
 @pytest.mark.orchestration
-def test_torus_identifies_in_plane_and_vertical_lines(torus: TorusRepresentation) -> None:
+def test_torus_identifies_in_plane_and_vertical_lines(torus: Torus) -> None:
     """面内取 k_F 为偶数的线，面外取 k_F 为奇数的线，真线都在其中。"""
     for window in torus.windows:
         in_plane = _identified(window.in_plane)
@@ -584,7 +584,7 @@ def test_torus_identifies_in_plane_and_vertical_lines(torus: TorusRepresentation
 
 
 @pytest.mark.orchestration
-def test_torus_reports_residuals_per_window(torus: TorusRepresentation) -> None:
+def test_torus_reports_residuals_per_window(torus: Torus) -> None:
     """每个窗口的三维 rms、z 向 rms 与最大值等于该窗口采样上的求值误差。"""
     for window in torus.windows:
         mask = np.abs(_T_YEARS - window.center_years) <= _HALF_YEARS
@@ -606,7 +606,7 @@ def test_torus_reports_residuals_per_window(torus: TorusRepresentation) -> None:
 
 @pytest.mark.orchestration
 def test_evaluate_torus_matches_the_reference_on_the_sample_grid(
-    torus: TorusRepresentation,
+    torus: Torus,
 ) -> None:
     """采样时刻的环面位置与参考轨道之差不超过所用窗口的最大残差。"""
     t = _T_YEARS * _TU_PER_YEAR
@@ -620,7 +620,7 @@ def test_evaluate_torus_matches_the_reference_on_the_sample_grid(
 
 @pytest.mark.orchestration
 def test_evaluate_torus_matches_the_reference_off_the_grid_and_at_window_edges(
-    torus: TorusRepresentation,
+    torus: Torus,
 ) -> None:
     """任意时刻的环面位置与参考轨道之差不超过所用窗口的最大残差，含边界与交接点。"""
     years = np.array(
@@ -636,7 +636,7 @@ def test_evaluate_torus_matches_the_reference_off_the_grid_and_at_window_edges(
 
 
 @pytest.mark.orchestration
-def test_torus_window_index_picks_the_nearest_center(torus: TorusRepresentation) -> None:
+def test_torus_window_index_picks_the_nearest_center(torus: Torus) -> None:
     """窗口选择取中心最近的一个，两个中心等距时取靠前的窗口。"""
     years = np.array([-4.0, 0.0, 2.9, 3.0, 3.1, 6.0, 10.0])
 
@@ -646,7 +646,7 @@ def test_torus_window_index_picks_the_nearest_center(torus: TorusRepresentation)
 
 
 @pytest.mark.orchestration
-def test_evaluate_torus_derivative_matches_phase_difference(torus: TorusRepresentation) -> None:
+def test_evaluate_torus_derivative_matches_phase_difference(torus: Torus) -> None:
     """环面对内相位的导数与相位差分一致。"""
     t = np.array([-3.0, 0.5, 2.5, 7.0]) * _TU_PER_YEAR
     step = 1.0e-6
@@ -659,7 +659,7 @@ def test_evaluate_torus_derivative_matches_phase_difference(torus: TorusRepresen
 
 
 @pytest.mark.orchestration
-def test_evaluate_torus_takes_one_phase_shift_per_time(torus: TorusRepresentation) -> None:
+def test_evaluate_torus_takes_one_phase_shift_per_time(torus: Torus) -> None:
     """相位偏移可以每个时刻取一个值。"""
     t = np.array([-3.0, 0.5, 7.0]) * _TU_PER_YEAR
     shifts = np.array([0.1, -0.2, 0.3])
@@ -706,7 +706,7 @@ def test_fit_torus_in_parallel_matches_the_serial_fit() -> None:
 
 
 @pytest.mark.aux
-def test_products_round_trip_with_manifest(torus: TorusRepresentation, tmp_path: Path) -> None:
+def test_products_round_trip_with_manifest(torus: Torus, tmp_path: Path) -> None:
     """产物写盘后按 manifest 读回，求值结果一致，manifest 记录窗口、选项与校验和。"""
     manifest_path = write_products(tmp_path, torus, options=_torus_options())
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -716,7 +716,7 @@ def test_products_round_trip_with_manifest(torus: TorusRepresentation, tmp_path:
     values, derivative = evaluate_torus(torus, t, 0.2)
     loaded_values, loaded_derivative = evaluate_torus(loaded, t, 0.2)
 
-    assert manifest["schema"] == "e2m2e.ephem_dro_torus/1"
+    assert manifest["schema"] == "e2m2e.dro_model/1"
     assert [entry["name"] for entry in manifest["files"]] == ["torus.npz"]
     assert manifest["options"]["centers"] == list(_CENTERS)
     assert manifest["options"]["half_years"] == _HALF_YEARS
@@ -745,7 +745,7 @@ def test_products_round_trip_with_manifest(torus: TorusRepresentation, tmp_path:
 
 
 @pytest.mark.aux
-def test_load_products_detects_a_modified_file(torus: TorusRepresentation, tmp_path: Path) -> None:
+def test_load_products_detects_a_modified_file(torus: Torus, tmp_path: Path) -> None:
     """产物文件被改动后校验和与 manifest 不符，拒绝读回。"""
     manifest_path = write_products(tmp_path, torus, options=_torus_options())
     product = tmp_path / "torus.npz"
@@ -756,7 +756,7 @@ def test_load_products_detects_a_modified_file(torus: TorusRepresentation, tmp_p
 
 
 @pytest.mark.aux
-def test_load_products_rejects_another_schema(torus: TorusRepresentation, tmp_path: Path) -> None:
+def test_load_products_rejects_another_schema(torus: Torus, tmp_path: Path) -> None:
     """manifest 的 schema 不是本版本时拒绝读回。"""
     manifest_path = write_products(tmp_path, torus, options=_torus_options())
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))

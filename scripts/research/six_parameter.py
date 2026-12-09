@@ -29,15 +29,11 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
-import json
 import os
 import sys
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass, fields, replace
-from datetime import datetime, timezone
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 from scipy.linalg import expm
@@ -46,6 +42,21 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
+from scripts.research.dro_model.manifest import (  # noqa: E402
+    input_entry,
+    read_manifest,
+    write_manifest,
+)
+from scripts.research.dro_model.products import (  # noqa: E402
+    SIX_PARAMETER_PRODUCT,
+    SYNC_APPLICABLE_KM,
+    CharacterizationParameters,
+    ExampleResult,
+    LongTermB,
+    PhysicalScales,
+    SixParameter,
+    Torus,
+)
 from scripts.research.ephem_dro_kernel import (  # noqa: E402
     DAY_S,
     EXTERNAL_MU,
@@ -62,10 +73,10 @@ from scripts.research.ephem_dro_reference import (  # noqa: E402
     YEAR_DAYS,
     to_rotating,
 )
-from scripts.research.ephem_dro_torus import TorusRepresentation, evaluate_torus  # noqa: E402
+from scripts.research.ephem_dro_torus import evaluate_torus  # noqa: E402
 from scripts.research.ephem_dro_torus import load_products as load_torus  # noqa: E402
 from scripts.research.floquet_start import J_S, AcceptanceCheck  # noqa: E402
-from scripts.research.long_term_b import BAtTime, LongTermB, column_rms, evaluate_b  # noqa: E402
+from scripts.research.long_term_b import BAtTime, column_rms, evaluate_b  # noqa: E402
 from scripts.research.long_term_b import load_products as load_long_term_b  # noqa: E402
 
 __all__ = [
@@ -108,85 +119,8 @@ PHASE_STRIDE = 10
 SIZE_STRIDE = 4
 
 
-@dataclass(frozen=True)
-class PhysicalScales:
-    """准 Floquet 坐标到物理量的换算系数。
-
-    Attributes:
-        c_theta: 单位 q1 的沿轨相位，rad。
-        c_theta_rel_resid_median: ``b1`` 与 ``c_theta dK/dtheta`` 的相对残差中位数。
-        c_theta_rel_resid_max: 同一相对残差的最大值。
-        s_a: 单位沿轨相位的沿轨偏移，km/rad。
-        s_r: 单位 p1 的尺寸偏差，km。
-        tangent_mean_radial: ``rhat . b1`` 的时间平均，km，规范不变时为零。
-        k_p: 单位 sqrt(2I) 的面内模态位置振幅，km。
-        k_v: 单位 sqrt(2I) 的面外模态位置振幅，km。
-        kappa: 长期 B 的剪切系数。
-        omega_d: 环面第一个窗口的面内主线频率，rad/TU。
-    """
-
-    c_theta: float
-    c_theta_rel_resid_median: float
-    c_theta_rel_resid_max: float
-    s_a: float
-    s_r: float
-    tangent_mean_radial: float
-    k_p: float
-    k_v: float
-    kappa: float
-    omega_d: float
-
-
-@dataclass(frozen=True)
-class CharacterizationParameters:
-    """参考轨道邻域一个状态的六参数表征。
-
-    Attributes:
-        z: 准 Floquet 坐标，B 的列序 (q1, p1, q2, p2, q3, p3)，形状 ``(6,)``。
-        x: 同一坐标按平动点代码的顺序 (q1, q2, q3, p1, p2, p3)，形状 ``(6,)``。
-        q1: 沿轨相位坐标。
-        p1: 尺寸坐标。
-        ip: 面内作用量。
-        thp: 面内角，rad，取值 ``[0, 2 pi)``。
-        iv: 面外作用量。
-        thv: 面外角，rad，取值 ``[0, 2 pi)``。
-        d_theta: 沿轨相位偏移，rad。
-        d_s: 沿轨偏移，km。
-        d_r: 尺寸偏差，km。
-        a_p: 面内模态的位置振幅，km，均方根口径。
-        a_v: 面外模态的位置振幅，km，均方根口径。
-        mode: 变换模式，``"sync"`` 或 ``"matched"``。
-        tau: 匹配模式的时间平移 ``dTheta / omega_d``，TU，同步模式为零。
-        q1_residual: 匹配模式的 ``|q1~|`` 残差，同步模式为零。
-    """
-
-    z: np.ndarray
-    x: np.ndarray
-    q1: float
-    p1: float
-    ip: float
-    thp: float
-    iv: float
-    thv: float
-    d_theta: float
-    d_s: float
-    d_r: float
-    a_p: float
-    a_v: float
-    mode: str
-    tau: float = 0.0
-    q1_residual: float = 0.0
-
-    @property
-    def sync_applicable(self) -> bool:
-        """同步映射是否在适用范围内，即沿轨偏移小于 :data:`SYNC_APPLICABLE_KM`。"""
-        return self.mode == "sync" and abs(self.d_s) < SYNC_APPLICABLE_KM
-
-
 #: 我们的列序 (q1, p1, q2, p2, q3, p3) 到平动点代码顺序 (q1, q2, q3, p1, p2, p3) 的置换。
 _LP_ORDER = np.array([0, 2, 4, 1, 3, 5])
-#: :class:`PhysicalScales` 的字段名，产物按它逐字段读写。
-_FIELDS = tuple(field.name for field in fields(PhysicalScales))
 
 
 def to_z(q1: float, p1: float, ip: float, thp: float, iv: float, thv: float) -> np.ndarray:
@@ -252,7 +186,7 @@ def from_z(z: np.ndarray, scales: PhysicalScales) -> CharacterizationParameters:
 
 def compute_physical_scales(
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     *,
     kernel_path: str | os.PathLike[str] | None = None,
 ) -> PhysicalScales:
@@ -316,8 +250,6 @@ def compute_physical_scales(
     )
 
 
-#: 同步映射的沿轨偏移适用范围，km。研究包记录同时刻映射只在偏移小于约 50 km 时有效。
-SYNC_APPLICABLE_KM = 50.0
 #: 匹配模式在环面上做相位网格搜索的格点数。
 MATCHED_GRID = 72
 #: 匹配模式牛顿迭代的收敛阈值，rad。
@@ -396,7 +328,7 @@ def _check_matched_phase(d_theta: float) -> float:
 
 def state_to_params(
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     scales: PhysicalScales,
     t: float,
     state: Sequence[float] | np.ndarray,
@@ -437,7 +369,7 @@ def state_to_params(
 
 def _matched_params(
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     scales: PhysicalScales,
     t: float,
     reference: BAtTime,
@@ -496,7 +428,7 @@ def _matched_params(
 
 def params_to_state(
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     scales: PhysicalScales,
     t: float,
     params: CharacterizationParameters | Sequence[float] | np.ndarray,
@@ -565,9 +497,8 @@ _B_PROPAGATION_SAMPLES = 17
 #: 弧长都不同，在覆盖范围内多点取样的实测最坏值在 1e-10 量级。
 _B_PROPAGATION_TOLERANCE = 1e-10
 #: 产物文件名与 manifest schema。
-_PRODUCT_NAME = "six_parameter.npz"
+_PRODUCT_NAME = SIX_PARAMETER_PRODUCT
 _MANIFEST_NAME = "manifest.json"
-_MANIFEST_SCHEMA = "e2m2e.six_parameter/1"
 
 
 @dataclass(frozen=True)
@@ -622,31 +553,6 @@ CALIBRATION_NOTES: tuple[str, ...] = (
 )
 
 
-@dataclass(frozen=True)
-class ExampleResult:
-    """一个模式的示例：构造参数、状态、读回参数与两个方向的往返误差。
-
-    Attributes:
-        mode: 变换模式，``"sync"`` 或 ``"matched"``。
-        t: 示例时刻，TU。
-        target: 构造状态所用的参数。
-        state: 参数到状态得到的地心 J2000 状态，km 与 km/s。
-        recovered: 由状态读回的参数。
-        params_relative_error: 参数到状态再到参数，六个参数的归一化最大误差。
-            线性分量按 1 km 的绝对下限折算，角度误差按 2 pi 取环差后乘模态振幅，
-            同样按 1 km 归一化。
-        state_position_error_km: 状态到参数再到状态的位置误差，km。
-    """
-
-    mode: str
-    t: float
-    target: CharacterizationParameters
-    state: np.ndarray
-    recovered: CharacterizationParameters
-    params_relative_error: float
-    state_position_error_km: float
-
-
 #: 参数误差的绝对下限，km。接近零的线性分量按该量级计算相对误差，角度误差乘上
 #: 模态振幅后也按该量级归一化，使 1e-12 km 的目标与小振幅角度不会假失败。
 _PARAMETER_FLOOR_KM = 1.0
@@ -689,7 +595,7 @@ def _parameter_error(
 
 def run_example(
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     scales: PhysicalScales,
     t: float,
     z: Sequence[float] | np.ndarray,
@@ -760,7 +666,7 @@ def _off_grid_times(long_term_b: LongTermB) -> np.ndarray:
     return sample_t[indices] + 0.3 * (sample_t[indices + 1] - sample_t[indices])
 
 
-def _torus_covers(torus: TorusRepresentation, t: float) -> bool:
+def _torus_covers(torus: Torus, t: float) -> bool:
     """时刻 ``t`` 是否落在它所用窗口的采样范围内。"""
     window = torus.windows[int(torus.window_index(t)[0])]
     years = t * TU / DAY_S / YEAR_DAYS
@@ -769,7 +675,7 @@ def _torus_covers(torus: TorusRepresentation, t: float) -> bool:
 
 def evaluate_acceptance(
     long_term_b: LongTermB,
-    torus: TorusRepresentation,
+    torus: Torus,
     examples: Sequence[ExampleResult],
     *,
     kernel_path: str | os.PathLike[str] | None = None,
@@ -917,7 +823,7 @@ def evaluate_acceptance(
     )
 
 
-def _torus_gap(torus: TorusRepresentation) -> float:
+def _torus_gap(torus: Torus) -> float:
     """按起点排序后相邻窗口之间的最大空隙，年，窗口相接时为零。"""
     ordered = sorted(torus.windows, key=lambda window: window.year_start)
     return float(
@@ -931,7 +837,7 @@ def _torus_gap(torus: TorusRepresentation) -> float:
     )
 
 
-def _torus_width_defect(torus: TorusRepresentation) -> float:
+def _torus_width_defect(torus: Torus) -> float:
     """各窗口宽度与两倍半宽的最大差，年，宽度都对时为零。"""
     return float(
         max(
@@ -1068,100 +974,6 @@ _EXAMPLE_MATCHED = dict(d_theta=0.5, d_r_km=100.0, a_p_km=5.0, a_v_km=2.0, thp=0
 EXAMPLE_EPOCH_DAYS = 0.37
 
 
-def _sha256(path: Path) -> str:
-    """文件的 SHA-256 校验和。"""
-    digest = hashlib.sha256()
-    with open(path, "rb") as handle:
-        for block in iter(lambda: handle.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
-
-
-def _file_entry(path: Path) -> dict[str, object]:
-    """文件的名称、字节数与 SHA-256。"""
-    return {"name": path.name, "bytes": path.stat().st_size, "sha256": _sha256(path)}
-
-
-def _input_entry(manifest_path: Path, product_name: str) -> dict[str, object]:
-    """输入产物的记录：产物文件与它的 manifest。"""
-    return {
-        **_file_entry(manifest_path.parent / product_name),
-        "manifest": manifest_path.name,
-        "manifest_sha256": _sha256(manifest_path),
-    }
-
-
-def _parameters_arrays(params: CharacterizationParameters, prefix: str) -> dict[str, np.ndarray]:
-    """一组参数的 npz 数组。"""
-    return {
-        f"{prefix}z": params.z,
-        f"{prefix}x": params.x,
-        f"{prefix}q1": np.asarray(params.q1),
-        f"{prefix}p1": np.asarray(params.p1),
-        f"{prefix}ip": np.asarray(params.ip),
-        f"{prefix}thp": np.asarray(params.thp),
-        f"{prefix}iv": np.asarray(params.iv),
-        f"{prefix}thv": np.asarray(params.thv),
-        f"{prefix}d_theta": np.asarray(params.d_theta),
-        f"{prefix}d_s": np.asarray(params.d_s),
-        f"{prefix}d_r": np.asarray(params.d_r),
-        f"{prefix}a_p": np.asarray(params.a_p),
-        f"{prefix}a_v": np.asarray(params.a_v),
-        f"{prefix}mode": np.asarray(params.mode),
-        f"{prefix}tau": np.asarray(params.tau),
-        f"{prefix}q1_residual": np.asarray(params.q1_residual),
-    }
-
-
-def _parameters_from_arrays(data: Any, prefix: str) -> CharacterizationParameters:
-    """由 npz 数组读回一组参数。"""
-    return CharacterizationParameters(
-        z=np.asarray(data[f"{prefix}z"]),
-        x=np.asarray(data[f"{prefix}x"]),
-        q1=float(data[f"{prefix}q1"]),
-        p1=float(data[f"{prefix}p1"]),
-        ip=float(data[f"{prefix}ip"]),
-        thp=float(data[f"{prefix}thp"]),
-        iv=float(data[f"{prefix}iv"]),
-        thv=float(data[f"{prefix}thv"]),
-        d_theta=float(data[f"{prefix}d_theta"]),
-        d_s=float(data[f"{prefix}d_s"]),
-        d_r=float(data[f"{prefix}d_r"]),
-        a_p=float(data[f"{prefix}a_p"]),
-        a_v=float(data[f"{prefix}a_v"]),
-        mode=str(data[f"{prefix}mode"].item()),
-        tau=float(data[f"{prefix}tau"]),
-        q1_residual=float(data[f"{prefix}q1_residual"]),
-    )
-
-
-def _example_arrays(example: ExampleResult, index: int) -> dict[str, np.ndarray]:
-    """一个示例的 npz 数组。"""
-    prefix = f"e{index}_"
-    return {
-        **_parameters_arrays(example.target, f"{prefix}target_"),
-        **_parameters_arrays(example.recovered, f"{prefix}recovered_"),
-        f"{prefix}t": np.asarray(example.t),
-        f"{prefix}state": example.state,
-        f"{prefix}params_relative_error": np.asarray(example.params_relative_error),
-        f"{prefix}state_position_error_km": np.asarray(example.state_position_error_km),
-    }
-
-
-def _example_from_arrays(data: Any, index: int) -> ExampleResult:
-    """由 npz 数组读回一个示例。"""
-    prefix = f"e{index}_"
-    return ExampleResult(
-        mode=str(data[f"{prefix}target_mode"].item()),
-        t=float(data[f"{prefix}t"]),
-        target=_parameters_from_arrays(data, f"{prefix}target_"),
-        state=np.asarray(data[f"{prefix}state"]),
-        recovered=_parameters_from_arrays(data, f"{prefix}recovered_"),
-        params_relative_error=float(data[f"{prefix}params_relative_error"]),
-        state_position_error_km=float(data[f"{prefix}state_position_error_km"]),
-    )
-
-
 def _window_years(long_term_b: LongTermB | None) -> list[float]:
     """长期 B 的覆盖窗口，年。"""
     if long_term_b is None:
@@ -1174,7 +986,7 @@ def _window_years(long_term_b: LongTermB | None) -> list[float]:
 
 def _window_entry(
     long_term_b: LongTermB | None,
-    torus: TorusRepresentation | None,
+    torus: Torus | None,
     examples: Sequence[ExampleResult],
 ) -> dict[str, object]:
     """manifest 的窗口记录：B 的覆盖、环面各窗口的年数范围与示例时刻。"""
@@ -1220,7 +1032,7 @@ def write_products(
     out_dir: str | os.PathLike[str],
     *,
     long_term_b: LongTermB | None = None,
-    torus: TorusRepresentation | None = None,
+    torus: Torus | None = None,
     b_manifest: str | os.PathLike[str] | None = None,
     torus_manifest: str | os.PathLike[str] | None = None,
     command: Sequence[str] | None = None,
@@ -1247,10 +1059,8 @@ def write_products(
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     product = out / _PRODUCT_NAME
-    arrays: dict[str, np.ndarray] = {field: np.asarray(getattr(scales, field)) for field in _FIELDS}
-    for index, example in enumerate(examples):
-        arrays.update(_example_arrays(example, index))
-    np.savez_compressed(product, **arrays)
+    product_data = SixParameter(scales=scales, examples=tuple(examples))
+    np.savez_compressed(product, **product_data.arrays())
 
     expected = S46M_EXPECT
     computed = asdict(scales)
@@ -1260,9 +1070,7 @@ def write_products(
     invariant_note = "前三项对规范尺度不变，并与文档值吻合。"
     if product_rms is not None:
         invariant_note += "rms|b1| rms|b2| 也与规范无关，但随选取窗口改变。"
-    manifest: dict[str, object] = {
-        "schema": _MANIFEST_SCHEMA,
-        "created_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+    sections: dict[str, object] = {
         "calibration": {
             "phase_window_years": list(PHASE_WINDOW_YEARS),
             "phase_stride": PHASE_STRIDE,
@@ -1304,23 +1112,22 @@ def write_products(
         },
         "examples": [_example_entry(example) for example in examples],
         "acceptance": [asdict(check) for check in checks],
-        "files": [_file_entry(product)],
     }
     if command is not None:
-        manifest["command"] = list(command)
+        sections["command"] = list(command)
     if b_manifest is not None or torus_manifest is not None:
         inputs: dict[str, object] = {}
         if b_manifest is not None:
-            inputs["long_term_b"] = _input_entry(Path(b_manifest), "long_term_b.npz")
+            inputs["long_term_b"] = input_entry(Path(b_manifest), "long_term_b.npz")
         if torus_manifest is not None:
-            inputs["torus"] = _input_entry(Path(torus_manifest), "torus.npz")
-        manifest["input"] = inputs
-    manifest_path = out / _MANIFEST_NAME
-    manifest_path.write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
-        encoding="utf-8",
+            inputs["torus"] = input_entry(Path(torus_manifest), "torus.npz")
+        sections["input"] = inputs
+    return write_manifest(
+        out / _MANIFEST_NAME,
+        tool="six_parameter",
+        sections=sections,
+        files=[product],
     )
-    return manifest_path
 
 
 def load_products(
@@ -1335,24 +1142,14 @@ def load_products(
         物理换算系数与各模式的示例。
 
     Raises:
-        ValueError: manifest 的 schema 不是本版本，或产物文件缺失、校验和与 manifest 不符。
+        SchemaVersionError: manifest 的 schema 不是本版本接受的编号。
+        ChecksumMismatchError: 产物文件缺失或校验和与 manifest 不符。
     """
     manifest_path = Path(manifest_path)
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    if manifest.get("schema") != _MANIFEST_SCHEMA:
-        raise ValueError(
-            f"manifest 的 schema 是 {manifest.get('schema')}，本版本只读 {_MANIFEST_SCHEMA}。"
-        )
-    for entry in manifest["files"]:
-        path = manifest_path.parent / entry["name"]
-        if not path.is_file() or _sha256(path) != entry["sha256"]:
-            raise ValueError(f"{entry['name']} 的校验和与 manifest 不符。")
+    read_manifest(manifest_path, tool="six_parameter")
     with np.load(manifest_path.parent / _PRODUCT_NAME) as data:
-        scales = PhysicalScales(**{field: float(data[field]) for field in _FIELDS})
-        examples = tuple(
-            _example_from_arrays(data, index) for index in range(len(manifest["examples"]))
-        )
-    return scales, examples
+        product = SixParameter.from_arrays(data)
+    return product.scales, product.examples
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -1,7 +1,7 @@
-"""受迫格点分类的回归（#995）。
+"""受迫格点分类的回归（#995，#1003）。
 
-格点分类是 Floquet 起点基（#995）新增的模块，NAFF 复用 #991 的实现。测试用解析
-构造的准周期信号核对格点归属与 omegaD 修正，不依赖 DE430 内核。
+格点分类现在在共享模型包 ``scripts.research.dro_model.lattice``，与 #991 的 NAFF 同属
+这个包。测试用解析构造的准周期信号核对格点归属与 omegaD 修正，不依赖 DE430 内核。
 """
 
 from __future__ import annotations
@@ -16,8 +16,9 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from scripts.research.ephem_analysis import lattice  # noqa: E402
-from scripts.research.ephem_dro_reference import OMEGA_E, naff  # noqa: E402
+from scripts.research.dro_model.lattice import lattice  # noqa: E402
+from scripts.research.dro_model.naff import naff  # noqa: E402
+from scripts.research.ephem_dro_reference import OMEGA_E  # noqa: E402
 
 #: 对称网格：±400 TU、步长 0.2 TU，与 ±60 年窗口的输出步长相同。
 _T = np.arange(-2000, 2001) * 0.2
