@@ -30,6 +30,7 @@
 - **对齐圆锥阴影空遮挡体语义并量化多体合成误差界**：Python 纯几何合成 `_combine_body_fluxes` 对空遮挡体列表原先在 `min([])` 报错，现返回 1，与 Rust 侧 `flux_factor` 的无遮挡语义一致。`bodies` 可由力配置反序列化得到，因此这是可达的行为修正。新增两体小圆重叠与三体不相交小圆的精确并集对照，给出 `min` 相对精确可见份额的偏差公式与最坏值，两体约 0.019、三体约 0.034。新增地球与月球同时遮挡的日面网格算例，实测可见份额高估约 0.408。补齐 SUN 排除、内置天体半径覆盖、非正半径校验与空列表的边界测试。传播指南新增“圆锥阴影合成”模型卡，写明两体精确并集、重叠与三体以上的上界、误差量级与未建模项。（#983）
 
 ### CLEANUP
+- **发版流水线恢复 linux aarch64 平台**：tag 发版流水线接入组内新登记的 arm64-ci runner（QEMU TCG 模拟的 aarch64 虚拟机），三组 Linux 作业模板化后新增 `rust-test-linux-arm64`、`build-wheel-linux-arm64` 与 `verify-wheel-linux-arm64`，`publish-internal` 汇总 linux x86_64、linux aarch64 与 windows x86_64 三种 wheel 后统一上传到项目级 PyPI 包仓库，下一个版本起 aarch64 调用方可直接安装 wheel。ARM 测试参与发版门禁，红了不发版，发版耗时随之变长（ADR 0065 2026-12-09 修订，#1005）。
 - **AI 标记只保留在 issue 与 MR 标题**：正文首行不再写生成工具与执行者身份，评论不再写署名，提交标题不加标记。`CONTRIBUTING.md`、`AGENTS.md`、`docs/agents/issue-tracker.md` 与 `.gitlab` 的 issue 与 MR 模板同步。
 - **合并请求 CI 改为 bot 批准后启动**：新增 `BOT_GATED_CI` 项目变量与 `.pre` 的 `verify-approval` 作业。打开该变量后，push 不再启动 MR 管线，bot 对当前 head 的可合并结论与审批会创建带 `MR_IID`、`HEAD_SHA` 的 `api` 管线。门禁核对管线 SHA、MR head、源分支与 bot 结论时间，任一不符即停在 `.pre`。robomp 新增 `ROBOMP_PIPELINE_ON_APPROVE_REPOS`，只对列出的仓库触发。关闭变量即回到 push 触发。（#994）
 
