@@ -6,7 +6,7 @@
 
 本仓库工程技能的配置入口。`triage`、`code-review`、`open-pr`、`merge-pr` 等技能运行时读取 `docs/agents/` 下的仓库级配置。改动这些文件即改变技能行为，需同步本文件。配置本身用中文书写，与本文档语言一致。
 
-- `docs/agents/issue-tracker.md`：issue 与任务要求的存放位置（自建 GitLab）、`glab` 操作约定、AI 贡献标记、MR 是否作为请求渠道、MR 评审 bot 的结论判定约定（bot 用户名、结论标题行、判定词与匹配口径）、合并约定（squash 与 squash 提交标题）、预览环境约定、发布说明的起草要求（以调用方为受众，把 CHANGELOG 对应节提炼成稿，中英双语单正文，条目末尾附 issue 与 MR 编号，小标题取 `CONTRIBUTING.md` 的分类统一表，禁止自动生成 notes 直接交付），以及工作状态的 scoped labels 约定（`status::*` 与 `priority::*`）。由 `/code-review`、`/github-project`、`/merge-pr`、`/open-pr` 按路径读取，`/triage` 读取其中的渠道标记与标签约定。
+- `docs/agents/issue-tracker.md`：issue 与任务要求的存放位置（自建 GitLab）、`glab` 操作约定、AI 贡献标记、MR 是否作为请求渠道、MR 评审 bot 的结论判定约定（bot 用户名、结论标题行、判定词与匹配口径）、合并约定（squash 与 squash 提交标题）、预览环境约定、发布说明的起草要求（以调用方为受众，把 CHANGELOG 对应节提炼成稿，中英双语单正文，条目末尾附 issue 与 MR 编号，小标题取 `CONTRIBUTING.md` 的分类统一表，禁止自动生成 notes 直接交付），以及工作状态的 scoped labels 约定（`status::*` 与 `priority::*`）。由 `/code-review`、`/issue-pipeline`、`/merge-pr`、`/open-pr` 按路径读取，`/triage` 读取其中的渠道标记与标签约定。
 - `docs/agents/triage-labels.md`：分类角色（`type/*` 轴）与五个分诊角色到本仓库标签字符串的映射，供分诊流程按角色取用；映射缺失时 `/triage` 会要求运行 `/setup-ouyangjiahong-skills`。
 - `docs/agents/domain.md`：探索代码库时如何读 `GLOSSARY.md` 与 `docs/adr/`、如何按术语表用词、如何标注 ADR 冲突。供探索代码库的技能使用；术语与决策落定时由 `/domain-modeling` 更新 `GLOSSARY.md` 与 ADR。
 - `docs/agents/multi-session-concurrency.md`：多会话并发约定。
