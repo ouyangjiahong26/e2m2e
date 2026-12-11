@@ -100,7 +100,7 @@ class BCR4BPDynamics(Dynamics):
         系统为非自治（时间周期）系统。
 
         Args:
-            t: 无量纲时间（会合系；与 CR3BP 不同，此处不能忽略）
+            t: 无量纲时间（会合系，与 CR3BP 不同，此处不能忽略）
             state: 状态向量 [x, y, z, vx, vy, vz]
 
         Returns:
@@ -193,11 +193,11 @@ class BCR4BPDynamics(Dynamics):
         events: list[Callable[[float, np.ndarray], float]] | None = None,
         backend: Literal["scipy", "rust"] | None = None,
     ) -> dict[str, Any]:
-        """增广状态积分（含 STM），优先走 Rust 快速路径。
+        """增广状态积分（含 STM），优先使用 Rust 快速路径。
 
         events 时按显式 ``backend`` 选择事件积分路径（ADR 0020 决策 4）：
-        ``"scipy"`` 走 scipy ``solve_ivp``；``"rust"`` 走 Rust
-        ``solve_ivp_events`` （事件语义与 scipy 未完全对齐，由调用方显式
+        ``"scipy"`` 用 scipy ``solve_ivp``，``"rust"`` 用 Rust
+        ``solve_ivp_events``（事件语义与 scipy 不完全一致，由调用方显式
         选择并接受差异）。``backend`` 由 :meth:`propagate` 校验（不传报错、
         不允许 ``auto``）。无 events 时要求 Rust 扩展可用（缺失即抛
         RustExtensionUnavailableError，不静默降级 scipy）。
@@ -223,14 +223,14 @@ class BCR4BPDynamics(Dynamics):
         with_jacobi: bool,
         events: list[Callable[[float, np.ndarray], float]],
     ) -> dict[str, Any]:
-        """Rust 事件积分路径——增广状态（含 STM），EOM 在 Rust 内核（#594）。
+        """Rust 事件积分路径，增广状态（含 STM），EOM 在 Rust 内核（#594）。
 
         BCR4BP 专用传播（``propagate_bcr4bp_stm_py``）不支持事件检测，事件
-        路径走 ``solve_ivp_events`` 的内核分派（``bcr4bp-with-stm``）：每步
+        路径使用 ``solve_ivp_events`` 的内核分派（``bcr4bp-with-stm``）：每步
         RHS 求值留在 Rust 内（复用 ``e2m2e-forces`` 的 BCR4BP EOM/STM 实现），
         事件函数仍为 Python 回调。事件时刻由步内二分求精（无稠密输出），
-        与 scipy 语义未完全对齐——由调用方显式选择（ADR 0020 决策 4）。
-        输出格式对齐 scipy：``t_events``/``y_events`` 为逐事件的 ndarray 列表。
+        这一点与 scipy 语义不完全一致，由调用方显式选择（ADR 0020 决策 4）。
+        输出格式与 scipy 相同：``t_events``/``y_events`` 为逐事件的 ndarray 列表。
         """
         require_rust_extension("solve_ivp_events_kernel_py")
         initial_stm = np.eye(self.STATE_DIM).flatten()
@@ -337,7 +337,7 @@ class BCR4BPDynamics(Dynamics):
         events: list[Callable[[float, np.ndarray], float]] | None = None,
         backend: Literal["scipy", "rust"] | None = None,
     ) -> dict[str, Any]:
-        """纯状态积分（不含 STM），优先走 Rust 快速路径。
+        """纯状态积分（不含 STM），优先使用 Rust 快速路径。
 
         events 时按显式 ``backend`` 选择事件积分路径（ADR 0020 决策 4），
         语义同 :meth:`_propagate_with_stm`。无 events 时要求 Rust 扩展可用
@@ -394,9 +394,9 @@ class BCR4BPDynamics(Dynamics):
         with_jacobi: bool,
         events: list[Callable[[float, np.ndarray], float]],
     ) -> dict[str, Any]:
-        """Rust 事件积分路径——纯状态（不含 STM），EOM 在 Rust 内核（#594）。
+        """Rust 事件积分路径，纯状态（不含 STM），EOM 在 Rust 内核（#594）。
 
-        语义同 :meth:`_propagate_with_stm_rust_events`：事件路径走
+        语义同 :meth:`_propagate_with_stm_rust_events`：事件路径使用
         ``solve_ivp_events`` 的内核分派（``bcr4bp``），每步 RHS 求值留在
         Rust 内，由调用方显式选择。
         """

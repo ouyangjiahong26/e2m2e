@@ -56,7 +56,7 @@ from .orbits.dro import _correct_dro
 from .orbits.halo import _correct_halo, _correct_halo_x0
 from .orbits.walk import CR3BPOrbitError, earth_moon_system
 
-#: 共振乘子偏差门限：n 次幂乘子与 1 的差距超过此值时，平凡成员处的分支
+#: 共振乘子偏差阈值：n 次幂乘子与 1 的差距超过此值时，平凡成员处的分支
 #: 振幅过小且牛顿盆退化加剧，起链按不可行拒绝（标定脚本可复核）。
 CRITICAL_MULTIPLIER_TOLERANCE = 5e-3
 
@@ -82,7 +82,7 @@ class ResonancePoint:
     phase_deg: float
     #: n 次幂乘子与 1 的偏差 |lambda^n - 1|（平凡对数值分裂不计入）。
     multiplier_gap: float
-    #: 共振特征向量（6 维，复数；其实部与虚部张成共振平面）。
+    #: 共振特征向量（6 维，复数，其实部与虚部张成共振平面）。
     eigenvector: np.ndarray
     #: 共振圈数 n。
     revolutions: int
@@ -234,7 +234,7 @@ def locate_dro_revolution_resonance(
 def per_revolution_closure(dynamics: CR3BPDynamics, orbit: Orbit, revolutions: int) -> float:
     """成员在不足 n 圈处闭合强度的度量：单圈末端状态与初态的最大偏差。
 
-    分岔支成员是真正的 n 圈闭合轨道（单圈末端不回到初态）；平凡族成员
+    分岔支成员是真正的 n 圈闭合轨道（单圈末端不回到初态）。平凡族成员
     单圈即闭合（偏差在数值噪声量级）。用于区分两者（n 大于 1 时）。
     """
     assert orbit.period is not None
@@ -319,22 +319,22 @@ def generate_resonant_branch_family(
 ) -> ContinuationResult:
     """从共振点起链并沿分岔支生成周期轨道族。
 
-    平面分支（默认）走平面 n 圈闭合 PAL；``spatial=True`` 走三维全周期
+    平面分支（默认）走平面 n 圈闭合 PAL。``spatial=True`` 走三维全周期
     PAL（如 butterfly 类非对称分支，特征向量含面外分量时使用）。共振
-    乘子偏差超过门限时显式拒绝起链，不静默落到平凡族。
+    乘子偏差超过阈值时显式拒绝起链，不静默落到平凡族。
 
     deflection 在共振平面（特征向量的实部与虚部）内从小到大、双向重
     试，精化后校验种子确已离开平凡族，全部尝试落回平凡族时报失败。
 
     Returns:
         ContinuationResult: 族包含精化后的种子（分岔支首成员）加完成的
-        部分族；软失败保留已收敛成员。
+        部分族。软失败保留已收敛成员。
     """
     if dynamics is None:
         dynamics = CR3BPDynamics(earth_moon_system())
     if resonance.multiplier_gap > CRITICAL_MULTIPLIER_TOLERANCE:
         raise CR3BPOrbitError(
-            f"共振乘子 n 次幂与 1 的偏差 {resonance.multiplier_gap:.3e} 超过门限 "
+            f"共振乘子 n 次幂与 1 的偏差 {resonance.multiplier_gap:.3e} 超过阈值 "
             f"{CRITICAL_MULTIPLIER_TOLERANCE}，该平凡成员处起链不可行"
         )
     closure_period = resonance.revolutions * float(resonance.period)
@@ -425,8 +425,8 @@ TRIVIAL_PROJECTION_TOLERANCE = 0.9
 _PAIR_JUMP_THRESHOLD = 0.3
 
 #: 精化终止条件：|nu 减目标| 不超过此值，或 x0 区间宽度不超过 _MERGER_PARAMETER_TOL。
-#: 临界成员处 lambda = 1 是四重近亏损特征值，特征分解的数值分裂把 nu 的地板压在
-#: 1e-5 量级，再收紧参数宽度也换不来更小的指示量。未达容差时事件如实标
+#: 临界成员处 lambda = 1 是四重近亏损特征值，特征分解的数值分裂使 |nu 减目标|
+#: 最低只到 1e-5 量级，再收紧参数宽度也换不来更小的指示量。未达容差时事件如实标
 #: `refined=False`，乘子偏差按实测报告。
 _MERGER_INDICATOR_TOL = 1e-6
 _MERGER_PARAMETER_TOL = 1e-7
@@ -493,7 +493,7 @@ class MultiplierMerge:
     #: 其余情形（含全部 -1 合并）取所选乘子对特征向量的反对称部分。
     eigenvector: np.ndarray
     #: +1 合并的横截特征向量是否由 lambda = 1 的二维零空间解析得到。为 False 时
-    #: +1 合并不产生对称破缺方向；-1 合并恒为 False。
+    #: +1 合并不产生对称破缺方向，-1 合并恒为 False。
     transverse_resolved: bool
     #: 仅 +1 合并有意义：单值矩阵减单位矩阵的次小奇异值与最大奇异值之比。
     #: 超过 ``BRANCH_NULL_GAP_TOLERANCE`` 时 lambda = 1 只有一维零空间，合并不构成
@@ -799,7 +799,7 @@ def _tracked_pair(pairs: tuple[MultiplierPair, ...], expected_nu: float) -> Mult
     临界点附近非平凡对的两个特征值都贴近 1，判别函数按“nu 最接近 2”
     挑时平凡对同样是候选，精化会跳到平凡对并给出假的 ``refined``。
     精化沿族跟踪同一对：候选集限定为非平凡对，与区间端点的
-    :func:`_merge_pair` 一致；区间内按两端的 nu 线性预测取最近的一对，
+    :func:`_merge_pair` 一致。区间内按两端的 nu 线性预测取最近的一对，
     也不按乘子是否最接近 1 选取。
     """
     nontrivial = [pair for pair in pairs if not pair.is_trivial]
@@ -891,7 +891,7 @@ def _is_startable(event: MultiplierMerge) -> bool:
     ``BRANCH_NULL_GAP_TOLERANCE``），横截特征向量由该零空间解析得到且与流
     方向、族切向的投影都低于判别阈值，事件达到精化容差，乘子偏差也在
     ``CRITICAL_MULTIPLIER_TOLERANCE`` 以内：下游
-    ``generate_resonant_branch_family`` 对超出该门限的共振点直接拒绝。
+    ``generate_resonant_branch_family`` 对超出该阈值的共振点直接拒绝。
     """
     return (
         event.transverse_resolved
@@ -1085,11 +1085,11 @@ def locate_halo_multiplier_merges(
         if first.transverse_resolved:
             blockers = []
             if max(first.flow_projection, first.tangent_projection) >= TRIVIAL_PROJECTION_TOLERANCE:
-                blockers.append("横截特征向量与流方向或族切向的投影未低于门槛")
+                blockers.append("横截特征向量与流方向或族切向的投影未低于阈值")
             if not first.refined:
                 blockers.append("事件未达精化容差")
             if first.multiplier_gap > CRITICAL_MULTIPLIER_TOLERANCE:
-                blockers.append("乘子偏差超过门限")
+                blockers.append("乘子偏差超过阈值")
             zero_space_text = (
                 "lambda=1 的零空间为二维并解析出横截特征向量，但"
                 + "、".join(blockers)

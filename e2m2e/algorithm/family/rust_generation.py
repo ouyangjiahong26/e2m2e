@@ -63,7 +63,7 @@ def generate_rust_family_windows(
     """按 Jacobi 能量窗口单次调用 Rust 批量生成轨道族（trace 只走一次）。
 
     同一组生成参数的延拓 trace 在 Rust 侧只生成一次，各窗口分别筛选
-    成员；返回与 ``jacobi_windows`` 同序的结果列表（每窗口一条）。窗口
+    成员。返回与 ``jacobi_windows`` 同序的结果列表（每窗口一条）。窗口
     零成员时该窗口结果为零成员的结构化软失败（状态可查）。
     """
     if dynamics is None:
@@ -99,7 +99,7 @@ def _wrap_outcome(
     dynamics: CR3BPDynamics,
     parameters: dict[str, Any],
 ) -> FamilyGenerationResult:
-    """Rust 单条族生成结果 dict → 领域对象。"""
+    """把 Rust 单条族生成结果 dict 转换为领域对象。"""
     periodic = raw["periodicity"] == "periodic"
     members = []
     for item in raw["members"]:

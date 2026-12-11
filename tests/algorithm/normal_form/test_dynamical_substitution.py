@@ -1,14 +1,12 @@
 """``normal_form.dynamical_substitution`` 测试。
 
-覆盖：
-
 - :class:`DynamicalSubstituteCorrector` 可构造，``reduce`` 返回
-  :class:`DynamicalSubstituteResult`；
+  :class:`DynamicalSubstituteResult`。
 - 结果具备 ``substitute_orbit`` / ``W_poly`` / ``Wdot_poly`` /
-  ``tlist`` / ``shooting_result`` 等契约要求字段；
-- 在零初值 / 较小窗口下烟测通过；
-- 选定 NAFF 后端而不可用时抛错（ADR 0020 决策 4，不静默降级）；
-- :func:`multiple_shooting_newton` 在玩具动力学上能收敛；
+  ``tlist`` / ``shooting_result`` 等接口约定要求的字段。
+- 在零初值 / 较小窗口下烟测通过。
+- 选定 NAFF 后端而不可用时抛错（ADR 0020 决策 4，不静默降级）。
+- :func:`multiple_shooting_newton` 在玩具动力学上能收敛。
 - :func:`solve_block_tridiagonal` 数值正确性。
 """
 
@@ -48,7 +46,7 @@ pytestmark = pytest.mark.theory
 
 @pytest.fixture
 def l1_context(earth_moon_system):
-    """L1 共线点上下文（与现有 slice 1 测试一致）。"""
+    """L1 共线点上下文（与现有测试一致）。"""
     from e2m2e.algorithm.normal_form import NormalFormContext
 
     return NormalFormContext(
@@ -63,7 +61,7 @@ def l1_context(earth_moon_system):
 def l1_context_cr3bp(l1_context):
     """显式纯 CR3BP 上下文（force_cr3bp=True，不探 SPICE）。
 
-    tiny/naff corrector 的烟测以纯 CR3BP 为前提；显式声明使结果与同
+    tiny/naff corrector 的烟测以纯 CR3BP 为前提。显式声明使结果与同
     worker 内其他模块留下的内核池状态无关（ADR 0020：显式选择）。
     """
     from e2m2e.algorithm.normal_form import NormalFormContext
@@ -116,7 +114,7 @@ def test_reduce_returns_dataclass_with_required_fields(tiny_corrector):
     assert isinstance(result, DynamicalSubstituteResult)
     assert result.context is tiny_corrector.context
     assert result.order == int(tiny_corrector.context.order)
-    # 契约验收字段：substitute_orbit / W_poly / Wdot_poly
+    # 接口约定的必备字段：substitute_orbit / W_poly / Wdot_poly
     assert result.substitute_orbit is not None
     assert isinstance(result.W_poly, dict)
     assert isinstance(result.Wdot_poly, dict)
@@ -199,7 +197,7 @@ def test_multiple_shooting_newton_converges_on_toy_dynamics():
 
 
 def _zero_rhs(t, X):
-    """恒零右端项——用于边界条件测试。"""
+    """恒零右端项，用于边界条件测试。"""
     return np.zeros(6)
 
 
@@ -308,9 +306,9 @@ def test_ode_substitute_solver_rejects_bad_shape():
 
 
 def test_reduce_works_without_spice_kernels(l1_context, monkeypatch):
-    """``spice_optional=True`` 时即使 SPICE 不可用也应跑出合理结果。
+    """``spice_optional=True`` 时即使 SPICE 不可用也应给出合理结果。
 
-    与 tiny_corrector 的显式 CR3BP 上下文不同，本测试针对探测回退分支
+    与 tiny_corrector 的显式 CR3BP 上下文不同，本测试针对探测降级分支
     本身，故用未设 force_cr3bp 的上下文。
     """
     tiny_corrector = DynamicalSubstituteCorrector(
@@ -353,12 +351,12 @@ def test_reduce_works_without_spice_kernels(l1_context, monkeypatch):
 @pytest.mark.spice
 @requires_spice
 def test_substitute_orbit_runs_with_ephemeris(l1_context, spice_manager):
-    """星历模型下短窗口 ``reduce`` 走通 SPICE 路径并返回有限结果。
+    """星历模型下短窗口 ``reduce`` 经 SPICE 路径运行并返回有限结果。
 
     完整 ``T_total = 0.1·2^16`` 窗口的中心流形频率压制判定需要
     ``2 pi/T_total approx 9.6e-5`` rad/TU 的频率分辨率才能分辨受迫频率与
     nu_1/nu_2，属长弧负载。该判定归
-    ``scripts/diagnose_dynamical_substitution.py`` 手工诊断；默认套件只
+    ``scripts/diagnose_dynamical_substitution.py`` 手工诊断。默认套件只
     验证星历路径可用、结果有限。FFT 检测逻辑本身由
     ``test_fft.test_fft_extract_detects_suppressed_center_manifold_frequency``
     在合成数据上覆盖。
@@ -390,7 +388,7 @@ def test_substitute_orbit_runs_with_ephemeris(l1_context, spice_manager):
 def test_second_derivative_matches_analytic_including_endpoints():
     """二阶导在全样本（含首末点）逼近解析值。
 
-    旧中心差分实现端点返回一阶导数值（O(1) 错误 ~2.7e1，不随 dt 收敛）；
+    旧中心差分实现端点返回一阶导数值（O(1) 错误 ~2.7e1，不随 dt 收敛）。
     高阶 Vandermonde 系数下端点误差应降到数值噪声量级。
     """
     for dt in (0.05, 0.02):
@@ -413,7 +411,7 @@ def test_second_derivative_error_converges_as_dt_shrinks():
 
 
 def test_second_derivative_preserves_shape_contract():
-    """接口契约：1-D 入 1-D；2-D 逐列处理；样本数不足 2 返回全零。"""
+    """接口约定：1-D 输入对应 1-D 输出。2-D 逐列处理。样本数不足 2 返回全零。"""
     rng = np.random.default_rng(42)
     y1 = rng.standard_normal(50)
     out1 = _second_derivative(y1, 0.1)
@@ -429,7 +427,7 @@ def test_second_derivative_preserves_shape_contract():
 
 
 # ---------------------------------------------------------------------------
-# 星历失败的传播契约（ADR 0020 决策 4）
+# 星历失败的传播约定（ADR 0020 决策 4）
 # ---------------------------------------------------------------------------
 
 

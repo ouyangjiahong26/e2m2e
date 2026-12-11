@@ -9,10 +9,10 @@
 
 use e2m2e_propagation::constants::{DATUM_WGS84_EARTH_FLATTENING, DATUM_WGS84_EARTH_RADIUS_KM};
 
-/// WGS84 椭球长半轴（km），取自 constants.toml 的 `[datum.WGS84]` 生成链。
+/// WGS84 椭球长半轴（km），由 constants.toml 的 `[datum.WGS84]` 生成。
 pub const WGS84_A_KM: f64 = DATUM_WGS84_EARTH_RADIUS_KM;
 
-/// WGS84 椭球扁率，取自 constants.toml 的 `[datum.WGS84]` 生成链。
+/// WGS84 椭球扁率，由 constants.toml 的 `[datum.WGS84]` 生成。
 pub const WGS84_F: f64 = DATUM_WGS84_EARTH_FLATTENING;
 
 /// WGS84 椭球短半轴（km）。
@@ -24,13 +24,13 @@ const WGS84_E2: f64 = WGS84_F * (2.0 - WGS84_F);
 /// WGS84 第二偏心率平方 `e'^2 = e^2/(1-e^2)`。
 const WGS84_EP2: f64 = WGS84_E2 / (1.0 - WGS84_E2);
 
-/// ECEF（ITRF）位置 → 大地坐标 `(lat_deg, lon_deg, alt_km)`。
+/// 由 ECEF（ITRF）位置换算为大地坐标 `(lat_deg, lon_deg, alt_km)`。
 ///
 /// - `lon_deg = atan2(y, x)`，东经为正，范围 `(-180, 180]`。
 /// - `lat_deg` 为大地纬度（WGS84 椭球法线），`alt_km` 为椭球面以上大地高度，
 ///   均用 Bowring 闭式求解。
 /// - 退化输入：`x = y = 0`（极轴）时返回 `lat = ±90`，原点（`|z| = 0`）返回
-///   `lat = 0`；`alt` 按到椭球面的最短距离取 `|z| - b`。
+///   `lat = 0`。`alt` 按到椭球面的最短距离取 `|z| - b`。
 pub fn ecef_to_geodetic(r_ecef_km: &[f64; 3]) -> (f64, f64, f64) {
     let (x, y, z) = (r_ecef_km[0], r_ecef_km[1], r_ecef_km[2]);
     let lon_deg = y.atan2(x).to_degrees();
@@ -68,7 +68,7 @@ pub fn ecef_to_geodetic(r_ecef_km: &[f64; 3]) -> (f64, f64, f64) {
 mod tests {
     use super::*;
 
-    /// 测试用逆变换：大地坐标 → ECEF（km）。不对外暴露。
+    /// 测试用逆变换：由大地坐标换算为 ECEF（km）。不对外暴露。
     fn ecef_from_geodetic(lat_deg: f64, lon_deg: f64, alt_km: f64) -> [f64; 3] {
         let (lat, lon) = (lat_deg.to_radians(), lon_deg.to_radians());
         let (sin_lat, cos_lat) = lat.sin_cos();
@@ -90,7 +90,7 @@ mod tests {
         assert!(alt.abs() < 1e-9, "alt={alt}");
     }
 
-    /// 北极点：lat=90, alt=0；南极点：lat=-90。
+    /// 北极点：lat=90, alt=0，南极点：lat=-90。
     #[test]
     fn poles() {
         let (lat, _, alt) = ecef_to_geodetic(&[0.0, 0.0, WGS84_B_KM]);
@@ -120,9 +120,9 @@ mod tests {
         assert!((alt - 400.0).abs() < 1e-9, "alt={alt}");
     }
 
-    /// geodetic → ecef → geodetic 往返：覆盖纬度、经度与高度网格。
+    /// 由 geodetic 转到 ecef 再转回 geodetic 的往返：覆盖纬度、经度与高度网格。
     ///
-    /// 断言的是 Bowring 单步闭式在该高度域内的实测残差上界（见函数注释）；
+    /// 断言的是 Bowring 单步闭式在该高度域内的实测残差上界（见函数注释）。
     /// 断言消息会打印实测最坏值，便于后续收紧。
     #[test]
     fn round_trip_geodetic() {

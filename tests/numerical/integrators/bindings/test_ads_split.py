@@ -1,8 +1,8 @@
 """dace-rs ADS 自动域分裂驱动器的行为测试（issue #787）。
 
-覆盖六类事实：sin 大盒的叶覆盖、采样包含与确定性；近极点有理函数的
-自适应加密；预算与方向上限触顶的显式未达标；收紧容差单调收紧包围；
-Jacobi 常数端到端冒烟；参数校验与回调异常透传。容差按计划预留的数值
+覆盖六类事实：sin 大盒的叶覆盖、采样包含与确定性。近极点有理函数的
+自适应加密。预算与方向上限触顶的显式未达标。收紧容差单调收紧包围。
+Jacobi 常数全流程冒烟。参数校验与回调异常原样传递。容差按计划预留的数值
 调整权标定：sin 与有理函数的全达标叶数按 int|f'|dx/tol 估计，选在
 max_leaves 预算内全达标的紧容差。DA 上下文是进程级全局状态，每个用例
 开头各自 da_init_py，不跨用例持对象。
@@ -111,7 +111,7 @@ def test_tolerance_tightening_monotone():
 
 
 def test_jacobi_constant_end_to_end_smoke():
-    """平面 Jacobi 常数端到端：叶面积守恒、采样真值逐叶包含、重展开可求值。"""
+    """平面 Jacobi 常数的全流程：叶面积守恒、采样真值逐叶包含、重展开可求值。"""
     da_init_py(6, 2)
     mu = Datum.DE421.mu
 
@@ -172,13 +172,13 @@ def test_validation_errors():
     with pytest.raises(ValueError, match="targets"):
         da_ads_split(func, [(0.0, 1.0)], [1e-6], targets=[0, 1])
 
-    # 空列表等价 None：按全部分量对齐，由上游按实际输出数校验。
+    # 空列表等价 None：即对应全部分量，由上游按实际输出数校验。
     empty_targets = da_ads_split(func, [(0.0, 1.0)], [1e-2], targets=[])
     assert empty_targets.met_leaves == len(empty_targets.leaves) >= 1
 
 
 def test_callback_errors():
-    """回调异常：Python 异常原样穿透；空返回经 panic 边界映射 RuntimeError 650。"""
+    """回调异常：Python 异常原样穿透。空返回经 panic 边界映射 RuntimeError 650。"""
     da_init_py(4, 1)
 
     def boom(xs):

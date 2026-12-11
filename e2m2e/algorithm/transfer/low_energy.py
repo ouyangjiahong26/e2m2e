@@ -1,14 +1,14 @@
-"""流形拼接与低能转移流水线模块。
+"""流形拼接与低能转移计算流程模块。
 
-低能转移初猜生成（郑越、赵敏 2023 流程的产品化）：
+低能转移初猜生成（郑越、赵敏 2023 流程的包内实现）：
 
-1. 出发轨道不稳定流形与目标轨道稳定流形各自传播到同一庞加莱截面；
+1. 出发轨道不稳定流形与目标轨道稳定流形各自传播到同一庞加莱截面。
 2. :func:`patch_manifolds` 把两管穿越点交给默认 Rust 数值核完成两两配对、
-   位置/速度差和加权排序；
+   位置/速度差和加权排序。
 3. :func:`design_low_energy_transfer` 以 :class:`ThreeBodyLambert` 打靶闭合弧段。
 
-Python 侧保留流形对象与高层编排；``backend="python"`` 只作显式等价性参照，
-Rust 不可用时不自动回退。
+Python 侧保留流形对象与高层编排。``backend="python"`` 只作显式等价性参照，
+Rust 不可用时不自动降级。
 """
 
 from __future__ import annotations
@@ -92,7 +92,7 @@ def low_energy_patch_rust(
 
     输入为两组 ``(n, 6)`` 截面态，Rust 完成全部配对、位置/速度范数、
     加权代价和稳定排序。``parallel=None`` 时由
-    ``E2M2E_LOW_ENERGY_PARALLEL`` 决定是否使用 Rayon；显式 ``n_workers``
+    ``E2M2E_LOW_ENERGY_PARALLEL`` 决定是否使用 Rayon。显式 ``n_workers``
     为本次调用建立一次性线程池。
     """
     from ...integrators import low_energy_patch_py, require_rust_extension
@@ -142,9 +142,9 @@ def patch_manifolds(
 ) -> list[PatchCandidate]:
     """两流形管在同一截面的穿越点两两配对，按拼接代价升序输出。
 
-    默认 ``backend='rust'``：配对、范数、代价和排序均由 Rust 执行；Rust
+    默认 ``backend='rust'``：配对、范数、代价和排序均由 Rust 执行。Rust
     扩展缺失时直接报错。``backend='python'`` 仅保留作显式等价性对照，绝不
-    作为运行时回退。截面对象和流形管遍历仍由 Python 编排层负责。
+    用于运行时降级。截面对象和流形管遍历仍由 Python 编排层负责。
 
     Args:
         m_a: 管 A（如出发轨道不稳定流形）
@@ -152,12 +152,12 @@ def patch_manifolds(
         section: 庞加莱截面
         weights: ``(w_r, w_v)`` 位置/速度差权重（无量纲量纲下的相对权重）
         backend: ``'rust'``（默认）或显式参照 ``'python'``
-        parallel: Rust 路径是否使用 Rayon；``None`` 由环境变量决定
-        n_workers: Rust Rayon 线程数；``None`` 使用全局线程池
+        parallel: Rust 路径是否使用 Rayon。``None`` 由环境变量决定
+        n_workers: Rust Rayon 线程数。``None`` 使用全局线程池
         progress_callback: 每完成一个截面态配对调用，Rust 侧可合并增量
 
     Returns:
-        按 ``cost`` 升序排列的候选列表；任一管无穿越时返回空列表
+        按 ``cost`` 升序排列的候选列表。任一管无穿越时返回空列表
     """
     if backend not in ("rust", "python"):
         raise ValueError("backend 须为 'rust' 或 'python'")
@@ -200,18 +200,18 @@ def design_low_energy_transfer(
     epoch: None = None,
     model: Literal["cr3bp"] = "cr3bp",
 ) -> TransferSolution:
-    """低能转移流水线：流形拼接初猜 + CR3BP 打靶闭合。
+    """低能转移计算流程：流形拼接初猜 + CR3BP 打靶闭合。
 
-    流程：出发轨道不稳定流形 + 目标轨道稳定流形（± 分支都试）→
-    次天体近拱点截面拼接取最优候选 → 出发弧（流形弧，精确）+
-    :class:`ThreeBodyLambert` 把拼接点之后闭合到目标轨道。
+    流程：出发轨道不稳定流形与目标轨道稳定流形（± 分支都试），在次天体
+    近拱点截面拼接并取最优候选，随后得到出发弧（流形弧，精确），并由
+    :class:`ThreeBodyLambert` 把截面拼接处之后的弧段闭合到目标轨道。
 
     脉冲构成：出发脉冲（上出发流形）+ 拼接脉冲（截面处）+ 到达脉冲（入目标流形）。
 
     Args:
         departure: 出发轨道终端
         target: 目标周期轨道（须关联 system 且 period 已知）
-        epoch: 参考历元。星历转换尚未接入，只接受 ``None``；传入其它值即报错，
+        epoch: 参考历元。星历转换尚未接入，只接受 ``None``。传入其它值即报错，
             避免调用方误以为结果与该历元有关
         model: 动力学模型，当前仅支持 ``"cr3bp"``
 
@@ -260,17 +260,17 @@ def design_low_energy_transfer(
         raise ValueError("两流形管在近拱点截面上均无穿越点，无法拼接")
     tube_a, tube_b = best_tubes
 
-    # 出发弧：不稳定流形弧（种子 → 截面，正向积分，时间递增）
+    # 出发弧：不稳定流形弧（种子到截面，正向积分，时间递增）
     idx_a = section.crossings(tube_a).trajectory_index[best.i_a]
     arc_a = tube_a.trajectories[idx_a]
 
-    # 目标弧：稳定流形弧（种子近目标轨道 → 截面，反向积分），
+    # 目标弧：稳定流形弧（种子近目标轨道到截面，反向积分），
     # 闭合终点取该弧种子，飞行时间取弧长
     idx_b = section.crossings(tube_b).trajectory_index[best.i_b]
     arc_b = tube_b.trajectories[idx_b]
     tof_b_s = float(abs(arc_b.times[-1] - arc_b.times[0])) * system.characteristic_time
 
-    # 打靶闭合：从拼接点位置射向目标流形种子。初猜取目标侧速度
+    # 打靶闭合：从截面穿越点位置射向目标流形种子。初猜取目标侧速度
     # （该速度沿稳定流形弧本就到达种子，Newton 只需桥接 Delta r/Delta v 缝隙），
     # 即 term0 = (state_a 位置, state_b 速度)，guess="orbit"。
     guess_state = np.concatenate([best.state_a[:3], best.state_b[3:]])

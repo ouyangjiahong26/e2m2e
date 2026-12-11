@@ -1,12 +1,12 @@
 """multisegment 链组装（evaluate_chain / LegKernel）的机制测试（#726）。
 
-oracle 口径（ADR 0055）：
+oracle 判据（ADR 0055）：
 
-- ② 不变量：一致传播态（出发/到达共 conic 弧）下匹配点原始残差 approx 0；
-- ③ 退化：conic 内核 + shift 列时窗口平移项逐位为零（时间不变动力学）；
-  退化单天体星历系下逐 leg 混档与全 conic 参考一致；
-- ④ 机制：归一化等式雅可比对冲量列中心差分；窗口平移列对非自治解析
-  stub（仿射系统 x_dot = [v; a·sin(omega t)]，闭式状态 + STM [[I, tI],[0, I]]，
+- ② 不变量：一致传播态（出发/到达共 conic 弧）下匹配点原始残差 approx 0。
+- ③ 退化：conic 内核 + shift 列时窗口平移项逐位为零（时间不变动力学）。
+  退化单天体星历系下逐 leg 混档与全 conic 参考一致。
+- ④ 机制：归一化等式雅可比对冲量列中心差分。窗口平移列对非自治解析
+  测试桩（仿射系统 x_dot = [v; a·sin(omega t)]，闭式状态 + STM [[I, tI],[0, I]]，
   鸭子类型直插 LegKernel）的窗口平移中心差分。
 """
 
@@ -66,15 +66,15 @@ def _run(request, *, with_sens):
 
 @pytest.fixture
 def eph_earth_only(spice_manager):
-    """单天体退化星历系（N 体公式退化为纯二体；与星历档 SF 测试同宿主）。"""
+    """单天体退化星历系（N 体公式退化为纯二体，与星历档 SF 测试同宿主）。"""
     return EphemerisSystem(bodies=["EARTH"], spice=spice_manager, origin="EARTH")
 
 
 class _SineDynamics:
-    """非自治仿射动力学 stub：``x_dot = [v; a·sin(omega t)]``（a 固定向量）。
+    """非自治仿射动力学测试桩：``x_dot = [v; a·sin(omega t)]``（a 固定向量）。
 
     闭式解：``v(t) = v0 + a·(cos omega t0 - cos omega t)/omega``、
-    ``r(t) = r0 + v0·h + a·[h·cos omega t0/omega + (sin omega t0 - sin omega t)/omega^2]``；
+    ``r(t) = r0 + v0·h + a·[h·cos omega t0/omega + (sin omega t0 - sin omega t)/omega^2]``。
     STM 恒为 ``[[I, hI],[0, I]]``（加速度与状态无关）。
     ``propagate``/``equations_of_motion`` 鸭子类型兼容 LegKernel 星历档协议。
     """
@@ -207,10 +207,10 @@ class TestConicChain:
 
 class TestWindowShiftSensitivity:
     def test_shift_columns_match_finite_difference(self):
-        """④ 窗口平移列对非自治解析 stub 的窗口平移中心差分（atol 1e-6）。
+        """④ 窗口平移列对非自治解析测试桩的窗口平移中心差分（atol 1e-6）。
 
-        雅可比第 6 列（shift 列）应等于“整个 leg 窗口统一平移 delta（锚态固定
-        为数据）”时归一化匹配点残差对 delta 的导数——FD 直接平移 t_start 复算。
+        雅可比第 6 列（shift 列）应等于整个 leg 窗口统一平移 delta（锚态固定
+        为数据）时归一化匹配点残差对 delta 的导数，FD 参照由直接平移 t_start 复算得到。
         """
         dyn = _SineDynamics(a_vec=np.array([2.0, -1.0, 0.5]), omega=0.05)
         kernel = LegKernel(MU, dyn=dyn)

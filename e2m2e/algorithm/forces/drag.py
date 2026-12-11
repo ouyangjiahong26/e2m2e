@@ -20,8 +20,8 @@ class DragModel(PhysicalModel):
     加速度计算全部由 Rust 编译路径承载（``("drag", ...)`` 力元组，
     ``crates/e2m2e-forces/src/forces/drag.rs``），Python 侧不保留参考实现。
     ``to_rust_spec`` 需 system 提供 SPICE（ITRF93 pxform
-    帧旋转）；不满足时返回 ``None``，``ForceModel.propagate`` 据此显式报
-    能力错误（不静默回退）。
+    帧旋转）。不满足时返回 ``None``，``ForceModel.propagate`` 据此显式报
+    能力错误（不静默降级）。
 
     Args:
         atmosphere: 大气密度模型（依赖注入）。
@@ -93,8 +93,8 @@ class DragModel(PhysicalModel):
         （Rust 与配置同源，避免两侧分歧）。
 
         需要 system 提供 SPICE 以做 ITRF93 pxform 帧旋转。若 system 未暴露
-        spice 属性、或中心天体非 EARTH，返回 None——由 ``ForceModel.propagate``
-        显式报能力错误，不静默回退 Python 路径。
+        spice 属性、或中心天体非 EARTH，返回 None，由 ``ForceModel.propagate``
+        显式报能力错误，不静默降级到 Python 路径。
         """
         if getattr(system, "spice", None) is None:
             return None

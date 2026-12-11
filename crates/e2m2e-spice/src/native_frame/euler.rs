@@ -1,12 +1,12 @@
 //! Euler 旋转数学核（纯 std）。
 //!
-//! 行为地面真值：vendored CSPICE 的 `rotate.c`/`rotmat.c`/`eul2m.c`（经
-//! `xf2eul.c` 内的 `eul2xf_`）与 `tisbod.c`/`pcke02.c` 用到的 Fortran `Mod`。
-//! 全部**逐操作移植**，操作顺序不得重排——与 CSPICE 逐位一致（
+//! 行为以 vendored CSPICE 的 `rotate.c`/`rotmat.c`/`eul2m.c`（经
+//! `xf2eul.c` 内的 `eul2xf_`）与 `tisbod.c`/`pcke02.c` 用到的 Fortran `Mod` 为准。
+//! 全部逐操作移植，操作顺序不得重排，因为与 CSPICE 逐位一致（
 //! `f64::to_bits` 相等）依赖浮点运算的精确顺序。
 //!
-//! 约定（SPICE 口径）：旋转矩阵作用于坐标（frame rotation），`rotate(axis,
-//! angle)` 的矩阵把向量从“旋转后坐标系”表出到“原坐标系”；`eul2xf` 的
+//! 约定与 SPICE 一致：旋转矩阵作用于坐标（frame rotation），`rotate(axis,
+//! angle)` 的矩阵把向量从“旋转后坐标系”表出到“原坐标系”。`eul2xf` 的
 //! 输入角序为 `[角1, 角2, 角3, d1, d2, d3]`，矩阵
 //! `r = [角1]_axis1 · [角2]_axis2 · [角3]_axis3`（角 1 最先施加、位于最右）。
 
@@ -65,7 +65,7 @@ pub fn rotmat(m: &[[f64; 3]; 3], angle: f64, axis: i32) -> [[f64; 3]; 3] {
 ///
 /// `eul2m.c` 逐操作移植：`r = rotate(ax1, a1)` 后连续 `rotmat` 左乘。
 /// 相邻轴号不等（ax1 != ax2 且 ax2 != ax3，ax1 与 ax3 可同，如 3-1-3）由调用方
-/// 保证（CSPICE 在此报 SPICE(BADAXISNUMBERS)；本仓调用面 axes 均合法，
+/// 保证（CSPICE 在此报 SPICE(BADAXISNUMBERS)，本仓调用面 axes 均合法，
 /// 非法轴按 `panic` 快速失败）。
 pub fn eul2m(a1: f64, a2: f64, a3: f64, ax1: i32, ax2: i32, ax3: i32) -> [[f64; 3]; 3] {
     assert!(
@@ -77,7 +77,7 @@ pub fn eul2m(a1: f64, a2: f64, a3: f64, ax1: i32, ax2: i32, ax3: i32) -> [[f64; 
     rotmat(&r, a3, ax3)
 }
 
-/// SPICELIB `eul2xf`：Euler 角 + 角变率 → 6×6 状态变换矩阵。
+/// SPICELIB `eul2xf`：由 Euler 角 + 角变率得到 6×6 状态变换矩阵。
 ///
 /// `xf2eul.c` 内 `eul2xf_`（`xf2eul_0_` 的 select=1 分支）逐操作移植：
 /// 输入 `[角1, 角2, 角3, d1, d2, d3]`，矩阵
@@ -87,7 +87,7 @@ pub fn eul2xf(eulang: &[f64; 6], axisa: i32, axisb: i32, axisc: i32) -> [[f64; 6
     let mut locang = *eulang;
     let mut locaxb = axisb;
     // 轴号退化（axisb 与 axisa/axisc 相同）时把第二角折进第一/三角
-    // （eul2xf.c 原样；3-1-3 等常规因子化不走此分支）。
+    // （eul2xf.c 原样，3-1-3 等常规因子化不走此分支）。
     if axisb == axisa || axisb == axisc {
         let i = if axisb == axisa { 1usize } else { 3usize };
         locang[i - 1] += locang[1];
@@ -102,7 +102,7 @@ pub fn eul2xf(eulang: &[f64; 6], axisa: i32, axisb: i32, axisc: i32) -> [[f64; 6
     }
     // eul2m 调用：C 的 eul2m(angle3, angle2, angle1, axis3, axis2, axis1)
     // 把 locang[0] 作为最左因子（r = [locang[0]]_axisa · [locang[1]] ·
-    // [locang[2]]_axisc）；本仓 eul2m(a1,a2,a3,ax1,ax2,ax3) 把 a1 作为最右
+    // [locang[2]]_axisc）。本仓 eul2m(a1,a2,a3,ax1,ax2,ax3) 把 a1 作为最右
     // 因子，故实参按位反转。
     let r = eul2m(locang[2], locang[1], locang[0], axisc, locaxb, axisa);
     let a = axisa as usize;
@@ -138,7 +138,7 @@ pub fn eul2xf(eulang: &[f64; 6], axisa: i32, axisb: i32, axisc: i32) -> [[f64; 6
             *out = drdtrt[i][0] * r[0][j] + drdtrt[i][1] * r[1][j] + drdtrt[i][2] * r[2][j];
         }
     }
-    // 组装 6×6：[[r, 0], [drdt, r]]（eul2xf.c 的 4 段写入原样；
+    // 组装 6×6：[[r, 0], [drdt, r]]（eul2xf.c 的 4 段写入原样，
     // f2c 列主序缓冲经 eul2xf_c 的 xpose6 转回行主序，等价于直接按
     // 数学矩阵装配）。
     let mut xform = [[0.0_f64; 6]; 6];
@@ -153,13 +153,13 @@ pub fn eul2xf(eulang: &[f64; 6], axisa: i32, axisb: i32, axisc: i32) -> [[f64; 6
     xform
 }
 
-/// Fortran `d_mod(x, y)`——**mice 编译版**（`IEEE_drem` 未定义，走 f2c
-/// 兜底分支）：`q = trunc(x/y)`（商来自**舍入后的除法**），结果
+/// Fortran `d_mod(x, y)`，指 mice 编译版（`IEEE_drem` 未定义，走 f2c
+/// 的备用分支）：`q = trunc(x/y)`（商来自舍入后的除法），结果
 /// `x - y·q`，符号随 x。
 ///
 /// 注意不能用 Rust 的 `%`（= 精确 IEEE fmod，商精确）：对大角度
 /// （IAU W 多项式、BPC 第三角累积角）两者相差 1e-13 量级，破坏与
-/// CSPICE 的逐位一致（tisbod/pcke02 实测钉死）。`pcke02.c` 的第三角
+/// CSPICE 的逐位一致（按 tisbod/pcke02 的实测结果固定）。`pcke02.c` 的第三角
 /// `mod 2 pi` 与 `tisbod.c` 的 `w = d_mod(w, twopi)` 用。
 pub fn pos_mod(x: f64, y: f64) -> f64 {
     let mut quotient = x / y;
@@ -182,7 +182,7 @@ pub(crate) fn mxm(a: &[[f64; 3]; 3], b: &[[f64; 3]; 3]) -> [[f64; 3]; 3] {
     out
 }
 
-/// 3×3 转置（逐元素拷贝，`xpose.c` 语义；旋转矩阵的逆）。
+/// 3×3 转置（逐元素拷贝，`xpose.c` 语义，旋转矩阵的逆）。
 pub(crate) fn xpose(m: &[[f64; 3]; 3]) -> [[f64; 3]; 3] {
     [
         [m[0][0], m[1][0], m[2][0]],
@@ -244,7 +244,7 @@ mod tests {
     #[test]
     fn rotate_known_and_orthonormal() {
         let half_pi = std::f64::consts::FRAC_PI_2;
-        // 绕 z 转 90°（坐标旋转口径 R = [[c,s,0],[-s,c,0],[0,0,1]]）：
+        // 绕 z 转 90°（坐标旋转约定 R = [[c,s,0],[-s,c,0],[0,0,1]]）：
         // x 基向量 (1,0,0) 表出为 (0,-1,0)。
         let r = rotate(3, half_pi);
         let v = crate::spice_ffi::mat3_mul_vec(&r, &[1.0, 0.0, 0.0]);
@@ -260,7 +260,7 @@ mod tests {
         }
     }
 
-    /// eul2m 与 rotate/rotmat 组合一致；rotmat 左乘语义。
+    /// eul2m 与 rotate/rotmat 组合一致。rotmat 左乘语义。
     #[test]
     fn eul2m_matches_rotmat_composition() {
         let (a1, a2, a3) = (0.3, -0.7, 1.1);
@@ -276,7 +276,7 @@ mod tests {
     }
 
     /// eul2xf：无速率时旋转块 == eul2m（按 eul2xf 的因子序：r =
-    /// [角1]_3 [角2]_1 [角3]_3，角1 最左；本仓 eul2m 首参最右，故反转）。
+    /// [角1]_3 [角2]_1 [角3]_3，角1 最左。本仓 eul2m 首参最右，故反转）。
     #[test]
     fn eul2xf_zero_rates_matches_eul2m() {
         let angles = [0.4, -0.2, 0.9];
@@ -313,8 +313,8 @@ mod tests {
         assert_eq!(pos_mod(2.0, 2.0), 0.0);
     }
 
-    /// eul2xf 与 cspice_rs_sys::eul2xf_c 逐位一致（BPC 派生角，tisbod
-    /// 实测场景钉死；sin/cos 实现差异在本仓角度域内不出现）。
+    /// eul2xf 与 cspice_rs_sys::eul2xf_c 逐位一致（BPC 派生角，测试场景
+    /// 固定为 tisbod 的实测场景。sin/cos 实现差异在本仓角度域内不出现）。
     #[test]
     fn eul2xf_bitwise_vs_cspice_rs_sys() {
         let _g = crate::lock_spice_for_test();

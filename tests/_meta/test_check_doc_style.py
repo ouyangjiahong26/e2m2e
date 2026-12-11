@@ -1,10 +1,13 @@
-"""技术文本口语化用词门禁的自测（issue #933）。
+"""技术文本用词门禁的自测（issue #933）。
+
+词表收三类词：生活化比喻与口语、说人与进度的管理与流程语汇、术语表各条“避免”行里
+明确不再使用的写法。
 
 守护 ``scripts/check_doc_style.py``：合成违规文本要能按 ``相对路径:行号`` 逐条定位，
 并带命中词与建议替代，行内代码、中文弯引号内的引述与 ``CHANGELOG.md`` 已发布段
 不命中，命令行命中时以非零码退出，扫描面与 ``check_doc_quotes.py``、
-``check_math_symbols.py`` 一致，词表每条完整，整仓当前态必须过门（``main()`` 返回
-0）。fixture 里的词表用词一律由码点构造，本文件自身也在门禁扫描范围内。
+``check_math_symbols.py`` 一致，词表每条完整，全仓库当前状态必须通过门禁（``main()``
+返回 0）。fixture 里的词表用词一律由码点构造，本文件自身也在门禁扫描范围内。
 ``scripts/`` 不是包，故用 ``importlib`` 按文件路径加载脚本。
 """
 
@@ -112,7 +115,7 @@ def test_changelog_checks_unreleased_section_only():
 
 
 def test_cli_exits_nonzero_on_hit_and_zero_when_clean(tmp_path):
-    """命令行是 make check 与 CI 调用的入口，退出码与报告是调用方看到的契约。"""
+    """命令行是 make check 与 CI 调用的入口，调用方依赖的是它的退出码与报告。"""
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     shutil.copy(_SCRIPT, scripts / _SCRIPT.name)
@@ -133,7 +136,7 @@ def test_cli_exits_nonzero_on_hit_and_zero_when_clean(tmp_path):
 
 
 def test_scan_surface_matches_sibling_gates():
-    """扫描面、跳过目录与未发布段口径同既有两个门禁逐项相等。"""
+    """扫描面、跳过目录与未发布段的判定规则同既有两个门禁逐项相等。"""
     scripts = _REPO_ROOT / "scripts"
     quotes = _load(scripts / "check_doc_quotes.py", "check_doc_quotes")
     math = _load(scripts / "check_math_symbols.py", "check_math_symbols")
@@ -144,7 +147,7 @@ def test_scan_surface_matches_sibling_gates():
 
 
 def test_scan_surface_covers_rule_carriers():
-    """写作口径落在这些文件里，扫描面漏掉它们条款就静默失效。"""
+    """写作要求落在这些文件里，扫描面漏掉它们条款就静默失效。"""
     rels = {p.relative_to(_REPO_ROOT).as_posix() for p in _GATE.scan_paths()}
     for required in (
         "AGENTS.md",
@@ -172,6 +175,11 @@ def test_word_list_is_complete():
     # issue 点名的触发词与五个替代写法都在词表里。
     ledger = next(entry for entry in data["terms"] if entry["term"] == LEDGER)
     assert {"簿记", "登记", "坐标表示", "坐标变换", "换算项"} <= set(ledger["replacements"])
+
+    # 管理与流程语汇与术语表弃用的写法各至少一条在词表里，用码点构造以免本文件自命中。
+    engineering = chr(0x53E3) + chr(0x5F84)
+    terminology = chr(0x51C6) + chr(0x5468) + chr(0x671F)
+    assert {engineering, terminology} <= set(terms)
 
 
 def test_invalid_word_list_is_rejected(tmp_path):

@@ -62,7 +62,7 @@ def test_density_monotonically_decreases_with_altitude():
 
 
 def test_higher_f107_gives_higher_density():
-    """更高的 F10.7 太阳通量 → 更高的大气密度。"""
+    """F10.7 太阳通量更高时，大气密度更高。"""
     atm_low = ExponentialAtmosphere(f107=100)
     atm_high = ExponentialAtmosphere(f107=200)
     rho_low = atm_low.density(400.0)
@@ -71,7 +71,7 @@ def test_higher_f107_gives_higher_density():
 
 
 def test_higher_ap_gives_higher_density():
-    """更高的 Ap 地磁指数 → 更高的大气密度。"""
+    """Ap 地磁指数更高时，大气密度更高。"""
     atm_low = ExponentialAtmosphere(ap=5)
     atm_high = ExponentialAtmosphere(ap=50)
     rho_low = atm_low.density(400.0)

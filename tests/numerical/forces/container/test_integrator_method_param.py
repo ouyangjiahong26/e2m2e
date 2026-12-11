@@ -73,7 +73,7 @@ def test_propagate_default_method_is_pd45():
 
 
 def test_propagate_maneuvers_method_param():
-    """propagate_maneuvers 支持 method 参数并透传。"""
+    """propagate_maneuvers 支持 method 参数，并把它原样传递给积分器。"""
     system = FakeSystem()
     fm = ForceModel(system)  # 零外力
 

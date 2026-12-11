@@ -5,10 +5,10 @@ Hamilton 正则方程右端项（避免 qiao 原版的除法 0/0）。
 
 表征参数链（M0 流）：
 
-    rho 初值 → param（经 catalog_transformer）→ Hamilton 正则方程积分
-    （钳制双曲方向 q1/p1=0，留 4 维中心流形）→ param → rho
+    rho 初值先经 catalog_transformer 换算为 param，再做 Hamilton 正则方程积分
+    （钳制双曲方向 q1/p1=0，留 4 维中心流形），得到的 param 换算回 rho
 
-中心流形约化后，Hamilton 量 ``H`` 不含双曲-中心耦合；在中心流形上（q1=p1=0）
+中心流形约化后，Hamilton 量 ``H`` 不含双曲-中心耦合。在中心流形上（q1=p1=0）
 积分 ``H`` 的正则方程即得 Lissajous 轨道。双曲方向被钳制，保证不发散。
 
 参考：
@@ -44,12 +44,12 @@ def _eval_hamiltonian_rhs(
 
         \\dot q_i = \\partial H/\\partial p_i, \\quad \\dot p_i = -\\partial H/\\partial q_i
 
-    偏导用**降幂写法**：对单项式先算完整幂 ``m = c·prod x_k^{n_k}``，再对方向 k
+    偏导用降幂写法：对单项式先算完整幂 ``m = c·prod x_k^{n_k}``，再对方向 k
     乘 ``n_k`` 并降一次幂（``x_k^{n_k} = x_k^{n_k-1} \\cdot x_k``，故
     ``partial/partial x_k (c·x_k^{n_k}·...) = c·n_k·x_k^{n_k-1}·...``）。实现上先算
     ``m``，再乘 ``n_k / x_k`` 等价于乘 ``n_k`` 并把 ``x_k`` 的幂降一次
     但直接 ``m / x_k`` 在 ``x_k=0`` 时除零。改用：先算不含 ``x_k`` 的部分
-    ``m_{\\bar k} = m / x_k^{n_k}`` （解析地，不真的除），再
+    ``m_{\\bar k} = m / x_k^{n_k}`` （解析地，不做实际除法），再
     ``partial/partial x_k = c·n_k·x_k^{n_k-1}·m_{\\bar k}``。
 
     本实现用逐项累积 + 降幂的方式：对每项先算 ``m`` （完整幂积），再对每个
@@ -196,7 +196,7 @@ def propagate_parametric(
     在中心流形上积分 Hamilton 正则方程（钳制双曲方向 ``q1/p1=0``），逐时刻
     转回 rho。这是约化 Hamilton ``H^0`` 的流：Lissajous 轨道。
 
-    **坐标约定**：积分在 **CM 笛卡尔坐标** ``[q1,q2,q3,p1,p2,p3]`` 上进行
+    坐标约定：积分在 CM 笛卡尔坐标 ``[q1,q2,q3,p1,p2,p3]`` 上进行
     （:func:`_eval_hamiltonian_rhs` 的正则方程），输入输出端经
     ``param_to_cm``/``cm_to_param`` 与表征参数 ``(q1,p1,I2,theta2,I3,theta3)``
     互转。不要直接把 param 当笛卡尔积分：作用量-角变量不是正则坐标。
@@ -218,7 +218,7 @@ def propagate_parametric(
     from .coord_trans.cm_param import cm_to_param, param_to_cm
 
     if nf_result.catalog_transformer is None:
-        raise ValueError("nf_result.catalog_transformer 为 None，无法做 rho↔param 变换。")
+        raise ValueError("nf_result.catalog_transformer 为 None，无法做 rho 与 param 之间的变换。")
     if nf_result.cm_result is None:
         raise ValueError("nf_result.cm_result 为 None，缺少 Hamiltonian 系数。")
     if nf_result.qf_result is None:
@@ -233,7 +233,7 @@ def propagate_parametric(
     hamiltonian_terms = nf_result.cm_result.hamiltonian_terms
     tlist = np.asarray(nf_result.qf_result.tlist, dtype=float).ravel()
 
-    # rho → param → CM 笛卡尔（作用量-角变量 → 正则坐标）初值
+    # 由 rho 换算为 param，再换算为 CM 笛卡尔坐标的初值（作用量-角变量换算为正则坐标）
     X0_param = transformer.rho_to_param(rho_state, t_arr[0])
     if np.any(np.isnan(X0_param)):
         return np.array([]), np.empty((0, 6)), None
@@ -257,7 +257,7 @@ def propagate_parametric(
     X_cm_list = sol.y.T
     t_out = sol.t
 
-    # 逐时刻 CM 笛卡尔 → param → rho
+    # 逐时刻由 CM 笛卡尔坐标换算为 param，再换算为 rho
     rho_list = []
     t_valid = []
     for i in range(len(t_out)):

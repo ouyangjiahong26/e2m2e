@@ -1,15 +1,15 @@
 #!/usr/bin/env python
 """光压模型矩阵（#959）。
 
-模型卡
+模型说明
 ======
 
-一、常数口径
+一、常数取值
 ------------
 
 矩阵使用仓库力路径的唯一基准 ``SOLAR_PRESSURE_1AU = 4.559821e-6 N/m^2``，
-由参考辐照度 ``1367 W/m^2`` 除以光速派生。模型卡、结果表与 JSON 都写
-``P_ref``。仓库另有 ``1361 W/m^2`` 的 TSI 口径，只保留为实验覆盖值，不进入
+由参考辐照度 ``1367 W/m^2`` 除以光速派生。模型说明、结果表与 JSON 都写
+``P_ref``。仓库另有 ``1361 W/m^2`` 的 TSI 取值，只保留为实验覆盖值，不进入
 本矩阵。所有加速度按 ``a = flux * P_ref * (AU / r_sun)^2 * 系数`` 计算，
 ``r_sun`` 是航天器到太阳的距离，``flux`` 是阴影光照份额。太阳辐照度不随
 太阳活动、日心纬度或光谱变化，矩阵未含 TSI 变化。
@@ -22,25 +22,25 @@ D 是太阳到航天器的单位向量，即 ``unit(r_sc - r_sun)``，正系数�
 ``e_D = -D``，因此同一物理加速度在标准 ECOM 的 D 方向系数上反号。
 
 Y 是轨道法向 ``unit(r x v)``，不是帆板轴，也不是轨道面内的横向。早期
-说明曾把 Y 写成位置与 D 的叉积，当前生产 ECOM 已改取轨道法向，矩阵与
-模型卡以当前源码为准。B 等于 ``D x Y``，不归一化，模长是 D 与 Y 夹角的
+说明曾把 Y 写成位置与 D 的叉积，当前包内 ECOM 实现已改取轨道法向，矩阵与
+模型说明以当前源码为准。B 等于 ``D x Y``，不归一化，模长是 D 与 Y 夹角的
 正弦。标准 ECOM 的 ``B_std = e_D x Y`` 取单位向量，方向与 B 相反，B 方向
 系数换算还要乘 ``|D x Y|``。
 
-太阳角取 ``u = atan2(r 点乘 B, r 点乘 D)``，是 D 在轨道面内投影到 r 的
+幅角 u 定义为 ``u = atan2(r 点乘 B, r 点乘 D)``，是 D 在轨道面内投影到 r 的
 有符号夹角，覆盖负 pi 到 pi。标准 ECOM 的 u 是相对升交点的纬度幅角，
 ECOM2 用相对太阳投影的差值，相位零点与仓库不同。太阳方向与轨道面法向
 重合时 B 为零，实现取 u 等于 0，加速度保持有限。
 
 ``dyb[0]`` 是等效面质比，单位 m^2/kg。``dyb[1..8]`` 是相对 ``dyb[0]`` 的
 比值，不是 1 AU 处的绝对加速度。矩阵中 ECOM 的 ``dyb[0]`` 取 ``Cr`` 乘
-``A/m``，与炮弹档同口径。外部标准 ECOM 系数按 D 反向、B 反号与相对比值
+``A/m``，与炮弹光压模型的定义一致。外部标准 ECOM 系数按 D 反向、B 反号与相对比值
 换算，公式见 ``e2m2e/algorithm/forces/ecom_srp.py`` 的模块文档。
 
 三、模型形式
 ------------
 
-炮弹光压。参数为面质比 ``A/m`` 与反射系数 ``Cr``：
+炮弹光压模型。参数为面质比 ``A/m`` 与反射系数 ``Cr``：
 
     a = flux * P_ref * (AU / r_sun)^2 * Cr * (A / m) * D
 
@@ -55,10 +55,10 @@ ECOM 光压。参数为 9 个 DYB 系数：
 
 ``u`` 冻结为 0 时，``d_comp = 1 + dyb1 + dyb3``，``y_comp = dyb5``，
 ``b_comp = dyb7 + dyb8``，``dyb2``、``dyb4``、``dyb6`` 完全无效，其余周期项
-退化为常值偏置。生产 9 参数布局没有常量 Y 项，因此矩阵的冻结档把 D 与 B
+退化为常值偏置。包内实现的 9 参数布局没有常量 Y 项，因此矩阵的冻结算例把 D 与 B
 的常值偏置折叠进等效 ``dyb0`` 与 ``dyb7``，并把 ``dyb5``、``dyb6`` 取零。
-折叠后的系数在生产 ECOM 中逐点复现冻结 u 等于 0 的加速度，用于把
-冻结档与时变 u 周期项档放在同一条生产传播路径上比较。时变档使用
+折叠后的系数在包内 ECOM 实现中逐点复现冻结 u 等于 0 的加速度，用于把
+冻结算例与时变 u 周期项算例放在同一条包内实现的传播路径上比较。时变算例使用
 ``dyb1`` 到 ``dyb4`` 与 ``dyb8`` 非零、``dyb5`` 与 ``dyb6`` 为零的系数，
 两组系数只差周期调制，便于归因。
 
@@ -67,15 +67,15 @@ ECOM 光压。参数为 9 个 DYB 系数：
 ``ForceModel.propagate`` 没有质量状态，固定质量路径会拒绝该力。只有
 ``VariableMassFiniteBurn`` 触发的 7D ``propagate_compiled_lowthrust`` 路径
 能携带质量。``force_config`` 未注册该类型，也没有数值传播测试，因此本矩阵
-只写模型卡，不做十周期数值积分。变质量结论只适用于 7D 低推力路径，不能
+只写模型说明，不做十周期数值积分。变质量结论只适用于 7D 低推力路径，不能
 外推到 6D 主路径。
 
-四、阴影口径
+四、阴影模型
 ------------
 
-阴影使用圆锥本影、半影与环形食模型。多遮挡体合成规则为，一体或三体以上
-取 min，两体不重叠用 ``f1 + f2 - 1``，两体重叠取 min。min 是可见份额的
-上界，会高估通量、低估遮挡深度。内置天体使用默认半径，本矩阵不覆盖半径。
+阴影使用圆锥本影、半影与环形食模型。多遮挡体合成规则为：一体或三体以上
+取 min，两体不重叠用 ``f1 + f2 - 1``，两体重叠取 min。min 是光照份额的
+上界，会高估光照份额、低估遮挡深度。内置天体使用默认半径，本矩阵不覆盖半径。
 阴影未含光行时、地球扁率与临边昏暗，太阳半径固定为 696000 km。地球与
 月球同时遮挡需要轨迹确实进入两者阴影，矩阵用密集采样统计事件，不对
 未发生的重叠做外推。6D 编译传播的步长上限由 ``initial_step`` 设为
@@ -86,12 +86,12 @@ ECOM 光压。参数为 9 个 DYB 系数：
 
 - 航天器姿态与面元。没有四元数、帆板转角、面元法向、吸收率、镜面反射率
   与漫反射率。Y 不是帆板轴，平板、N 板与 box-wing 不进入本矩阵。
-- 热辐射压与 Yarkovsky 类效应。
+- 热再辐射与 Yarkovsky 类效应。
 - 地球反照、地球红外与月球自身辐射。
 - TSI 变化、光谱差异与太阳有限圆盘的临边昏暗。
 - 光行时、地球扁率与相对论修正。
 
-六、参考轨迹与判读口径
+六、参考轨迹与结果判读
 ----------------------
 
 参考轨迹取 CR3BP 拟 DRO 种子在地心 J2000 全模型下的开环轨迹，不要求
@@ -104,25 +104,25 @@ EGM96 地球 10 阶，GRGM900C 月球 360 阶，月球与地球固体潮，金�
 2.6e-25 m/s^2。
 
 每个算例输出相对光压关基准的一周期与 N 周期绝对轨迹差，位置单位 km，
-速度单位 m/s，N 由 ``--periods`` 给出。``t0`` 差分加速度是算例与光压关在
-初始状态的加速度差，单位 m/s^2。任务指标取目标与追踪器在给定初始间隔下
+速度单位 m/s，N 由 ``--periods`` 给出。``t0`` 处给出算例相对光压关基准算例的
+加速度差，单位 m/s^2。任务相对距离取目标与追踪器在给定初始间隔下
 的 N 周期 J2000 相对距离。目标面质比由 ``--target-area-to-mass`` 给出，
 追踪器面质比按该算例实际目标面质比乘 ``--tracker-area-to-mass`` 与
 ``--target-area-to-mass`` 的比值构造，二者使用同一模型形式与阴影设置。
 初始间隔由 ``--mission-separation-km`` 给出，沿目标相对月球的径向，相对
-速度为零。阴影开关作为控制变量，阴影档额外给出相对全光照档的轨迹差与
-任务指标差。
+速度为零。阴影开关作为控制变量，阴影算例额外给出相对全光照算例的轨迹差与
+任务相对距离差。
 
 阴影事件统计不使用各算例的受扰轨迹，而用独立的 SRP 关参考轨迹在
-``--shadow-step`` 采样下单独传播。入影与出影时刻按通量阈值跨越的线性
+``--shadow-step`` 采样下单独传播。入影与出影时刻按光照份额阈值跨越的线性
 插值给出，时长是入影到出影的差，等效时长是 ``(1 - flux)`` 对时间的积分，
 两者都不按采样点数乘步长计算。所有算例的目标传播与追踪器传播都只请求
 终端时刻，共用同一个初始步长与 rtol。
 
 6D 编译传播只有 rtol 单容差，``ForceModel.atol`` 不参与误差控制。脚本不
-提供 ``--atol`` 选项，模型卡与 JSON 都写明这个口径。
+提供 ``--atol`` 选项，模型说明与 JSON 都写明这一点。
 
-一周期按高保真频闪周期计，即种子周期乘当拍地月距长度尺度，本历元为
+一周期按高保真频闪周期计，即种子周期乘当前频闪周期的地月距长度尺度，本历元为
 1160099.072 s，约 13.427 d。#948 与 #976 预算表的一周期按 CR3BP 周期
 14.752 d 计，两者的绝对轨迹差不能逐项对照，本矩阵只比较同一基准下的
 相对差异。
@@ -220,15 +220,15 @@ DEFAULT_MOON_DEGREE_1P = 360
 DEFAULT_EARTH_DEGREE_10P = 10
 DEFAULT_MOON_DEGREE_10P = 10
 
-#: 任务指标的初始间隔，单位 km。
+#: 任务相对距离的初始间隔，单位 km。
 DEFAULT_MISSION_SEPARATION_KM = 1.0
 
 #: 目标面质比与追踪器面质比，单位 m^2/kg。
 DEFAULT_TARGET_AREA_TO_MASS = 0.01
 DEFAULT_TRACKER_AREA_TO_MASS = 0.02
 
-#: 时变 u 周期项档的 DYB 系数。dyb0 等于 Cr 乘目标面质比，dyb5 与 dyb6
-#: 取零，使冻结档可以精确折叠到生产 9 参数布局。
+#: 时变 u 周期项算例的 DYB 系数。dyb0 等于 Cr 乘目标面质比，dyb5 与 dyb6
+#: 取零，使冻结算例可以精确折叠到包内实现的 9 参数布局。
 PERIODIC_DYB: tuple[float, ...] = (0.015, 0.2, 0.15, 0.1, 0.08, 0.0, 0.0, 0.05, 0.04)
 
 #: 阴影事件统计使用的遮挡体组合。
@@ -246,10 +246,10 @@ class CaseSpec:
         label: 中文标签。
         family: 分组，取 baseline、shadow、ecom、area_to_mass、cr。
         kind: 模型类型，取 off、cannonball、ecom。
-        area_to_mass: 炮弹面质比，单位 m^2/kg。ECOM 档只作说明字段。
-        cr: 炮弹反射系数。ECOM 档只作说明字段。
+        area_to_mass: 炮弹面质比，单位 m^2/kg。ECOM 算例只作说明字段。
+        cr: 炮弹反射系数。ECOM 算例只作说明字段。
         shadow_bodies: 遮挡体列表。空元组表示全光照。
-        dyb: ECOM 的 9 个 DYB 系数。炮弹档为 None。
+        dyb: ECOM 的 9 个 DYB 系数。炮弹光压模型的算例为 None。
     """
 
     key: str
@@ -263,10 +263,10 @@ class CaseSpec:
 
 
 def fold_frozen_dyb(dyb: npt.ArrayLike) -> tuple[float, ...]:
-    """把 u 冻结为 0 的 ECOM 系数折叠成生产 9 参数布局。
+    """把 u 冻结为 0 的 ECOM 系数折叠成包内实现的 9 参数布局。
 
     冻结 u 等于 0 时，D 分量是 ``1 + dyb1 + dyb3`` 倍，B 分量是
-    ``dyb7 + dyb8`` 倍，Y 分量是常量 ``dyb5``。生产布局没有常量 Y 项，
+    ``dyb7 + dyb8`` 倍，Y 分量是常量 ``dyb5``。包内实现的布局没有常量 Y 项，
     因此只接受 ``dyb5`` 与 ``dyb6`` 为零的输入。返回的系数在新的 ``dyb0``
     下给出同一加速度。
 
@@ -283,7 +283,7 @@ def fold_frozen_dyb(dyb: npt.ArrayLike) -> tuple[float, ...]:
     if coefficients.shape != (9,):
         raise ValueError(f"dyb 必须是长度 9 的序列，实际形状为 {coefficients.shape}")
     if coefficients[5] != 0.0 or coefficients[6] != 0.0:
-        raise ValueError("生产 ECOM 布局没有常量 Y 项，冻结档要求 dyb5 与 dyb6 为零")
+        raise ValueError("包内实现的 ECOM 布局没有常量 Y 项，冻结折叠要求 dyb5 与 dyb6 为零")
     d_factor = 1.0 + float(coefficients[1]) + float(coefficients[3])
     if d_factor <= 0.0:
         raise ValueError(f"D 方向折叠因子须为正，当前 {d_factor}")
@@ -305,7 +305,7 @@ def cannonball_acceleration_si(
 ) -> FloatArray:
     """按炮弹公式计算光压加速度，单位 m/s^2。
 
-    这是矩阵与测试使用的 Python 参考式，不参与生产传播。生产加速度由
+    这是矩阵与测试使用的 Python 参考式，不参与包内实现的传播。包内实现的加速度由
     Rust 路径计算。
 
     Args:
@@ -343,8 +343,8 @@ def build_cases(
     """返回模型形式矩阵、面质比扫描与反射系数扫描的算例。
 
     Args:
-        target_area_to_mass: 模型形式档与 Cr 扫描档的目标面质比，单位
-            m2/kg。A/m 扫描档保留固定的 0.005、0.01 与 0.02 m2/kg。
+        target_area_to_mass: 模型形式各算例与 Cr 扫描各算例的目标面质比，单位
+            m2/kg。A/m 扫描的各算例保留固定的 0.005、0.01 与 0.02 m2/kg。
 
     Returns:
         算例元组，顺序即结果表顺序。
@@ -371,7 +371,7 @@ def build_cases(
         CaseSpec("off", "光压关", "baseline", "off", 0.0, 0.0, ()),
         CaseSpec(
             "cannonball_full_sun",
-            "炮弹，全光照",
+            "炮弹光压模型，全光照",
             "shadow",
             "cannonball",
             target,
@@ -380,7 +380,7 @@ def build_cases(
         ),
         CaseSpec(
             "cannonball_earth",
-            "炮弹，地球圆锥阴影",
+            "炮弹光压模型，地球圆锥阴影",
             "shadow",
             "cannonball",
             target,
@@ -389,7 +389,7 @@ def build_cases(
         ),
         CaseSpec(
             "cannonball_moon",
-            "炮弹，月球圆锥阴影",
+            "炮弹光压模型，月球圆锥阴影",
             "shadow",
             "cannonball",
             target,
@@ -398,7 +398,7 @@ def build_cases(
         ),
         CaseSpec(
             "cannonball_earth_moon",
-            "炮弹，地球与月球圆锥阴影",
+            "炮弹光压模型，地球与月球圆锥阴影",
             "shadow",
             "cannonball",
             target,
@@ -480,7 +480,7 @@ def build_case_force(case: CaseSpec, *, area_to_mass: float | None = None) -> An
     Args:
         case: 算例。
         area_to_mass: 目标或追踪器的物理面质比，单位 m2/kg。``None`` 使用
-            算例自身的目标面质比。ECOM 档只缩放与等效面质比对应的整体幅值
+            算例自身的目标面质比。ECOM 算例只缩放与等效面质比对应的整体幅值
             ``dyb[0]``，``dyb[1..8]`` 的相对系数保持不变。
 
     Returns:
@@ -667,7 +667,7 @@ class ShadowInterval:
 
 
 def _crossing_time(t0: float, f0: float, t1: float, f1: float, level: float) -> float:
-    """在相邻采样之间按通量阈值线性插值入影或出影时刻。"""
+    """在相邻采样之间按光照份额阈值线性插值入影或出影时刻。"""
     alpha = 0.5 if f1 == f0 else (float(level) - float(f0)) / (float(f1) - float(f0))
     alpha = min(1.0, max(0.0, alpha))
     return float(t0) + alpha * (float(t1) - float(t0))
@@ -761,7 +761,7 @@ def _shadow_summary(times: npt.ArrayLike, flux: npt.ArrayLike) -> dict[str, Any]
 
 
 def _interp_flux(times: np.ndarray, flux: np.ndarray, epoch: float) -> float:
-    """在采样通量上线性插值，越界时取最近端点值。"""
+    """对采样的光照份额做线性插值，越界时取最近端点值。"""
     return float(np.interp(float(epoch), times, flux))
 
 
@@ -771,7 +771,7 @@ def _overlap_intervals(
     times: npt.ArrayLike,
     combined_flux: npt.ArrayLike,
 ) -> list[ShadowInterval]:
-    """返回两组阴影窗口的交集，并取交集内的组合最小通量。"""
+    """返回两组阴影窗口的交集，并取交集内组合后的最小光照份额。"""
     t = np.asarray(times, dtype=float)
     f = np.asarray(combined_flux, dtype=float)
     overlaps: list[ShadowInterval] = []
@@ -831,7 +831,7 @@ def _shadow_stats(
 ) -> dict[str, Any]:
     """计算一周期与全窗口的阴影事件统计。
 
-    统计对象是独立的 SRP 关参考轨迹。入影与出影时刻由通量阈值跨越的
+    统计对象是独立的 SRP 关参考轨迹。入影与出影时刻由光照份额阈值跨越的
     线性插值给出，时长不按采样点数乘步长计算。
     """
     times = np.asarray(et, dtype=float)
@@ -1186,7 +1186,7 @@ def _payloads(
 ) -> list[dict[str, Any]]:
     """构造每个算例的子进程载荷。
 
-    所有算例都计算任务指标，目标面质比取算例自身值，追踪器倍率取
+    所有算例都计算任务相对距离，目标面质比取算例自身值，追踪器倍率取
     ``tracker_area_to_mass / target_area_to_mass``。所有算例的目标传播只
     请求终端时刻，不携带阴影采样配置。
     """
@@ -1265,7 +1265,7 @@ def _state_difference(
 
 
 def _mission_difference(left: dict[str, Any], right: dict[str, Any]) -> float | None:
-    """返回两个算例任务指标的绝对差，单位 km。"""
+    """返回两个算例任务相对距离的绝对差，单位 km。"""
     if left["mission_relative_km"] is None or right["mission_relative_km"] is None:
         return None
     return abs(float(left["mission_relative_km"]) - float(right["mission_relative_km"]))
@@ -1292,10 +1292,10 @@ def _table_line(cells: list[str]) -> str:
     return "| " + " | ".join(cells) + " |"
 
 
-def _model_card_markdown() -> list[str]:
-    """返回结果表中的紧凑模型卡。"""
+def _model_notes_markdown() -> list[str]:
+    """返回结果表中的紧凑模型说明。"""
     return [
-        "## 模型卡",
+        "## 模型说明",
         "",
         f"- P_ref 为 {SOLAR_PRESSURE_1AU:.6e} N/m2，由 1367 W/m2 参考辐照度除以光速派生。",
         "- D 从太阳指向航天器。标准 ECOM 的 e_D 从航天器指向太阳，D 系数反号。",
@@ -1305,13 +1305,13 @@ def _model_card_markdown() -> list[str]:
         ),
         "- u 取 atan2(r 点乘 B, r 点乘 D)。标准 ECOM 的 u 相位零点不同。",
         "- dyb[0] 是等效面质比，dyb[1..8] 是相对 dyb[0] 的比值，不是 1 AU 绝对加速度。",
-        "- 冻结档的 dyb[0] 含 (1+dyb1+dyb3) 折叠因子，与目标 A/m 不成简单 Cr 倍关系。",
+        "- 冻结算例的 dyb[0] 含 (1+dyb1+dyb3) 折叠因子，与目标 A/m 不成简单 Cr 倍关系。",
         "- u 冻结为 0 时 dyb2、dyb4、dyb6 无效，其余周期项退化为常值偏置。",
         "- 变质量光压只在 7D 低推力路径可用，6D 主路径不适用，本矩阵不做数值积分。",
-        "- 未含航天器姿态与面元、热辐射压、地球反照与红外、TSI 变化。",
-        "- 阴影未含光行时、地球扁率与临边昏暗。多遮挡体合成取 min 时是可见份额上界。",
+        "- 未含航天器姿态与面元、热再辐射、地球反照与红外、TSI 变化。",
+        "- 阴影未含光行时、地球扁率与临边昏暗。多遮挡体合成取 min 时是光照份额上界。",
         "- 6D 编译传播只有 rtol 单容差，ForceModel.atol 不参与误差控制，脚本不提供 --atol。",
-        "- 阴影事件统计用独立的 SRP 关参考轨迹，入影与出影按通量阈值跨越插值。",
+        "- 阴影事件统计用独立的 SRP 关参考轨迹，入影与出影按光照份额阈值跨越插值。",
         "",
     ]
 
@@ -1346,7 +1346,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
                 f"追踪器面质比：{config['tracker_area_to_mass']:.4f} m2/kg，"
                 f"比率：{ratio:.4f}"
             ),
-            f"- 任务指标初始间隔：{config['mission_separation_km']:.3f} km",
+            f"- 任务相对距离初始间隔：{config['mission_separation_km']:.3f} km",
             (f"- 阴影参考：独立传播的 SRP 关基准轨迹，采样步长 {config['shadow_step_s']:.1f} s"),
             (f"- 传播容差：rtol {config['rtol']:.1e}，6D 编译路径为单容差，atol 不参与误差控制"),
             f"- 传播步长上限：{config['max_step']:.1f} s",
@@ -1355,16 +1355,16 @@ def format_markdown(payload: dict[str, Any]) -> str:
     )
     if periods == 1:
         lines.extend(["周期数为 1，表中 N 周期列与一周期列是同一段弧。", ""])
-    lines.extend(_model_card_markdown())
+    lines.extend(_model_notes_markdown())
 
     lines.extend(
         [
             "## 模型形式矩阵",
             "",
             (
-                "绝对轨迹差相对光压关基准。任务指标为目标与追踪器在给定初始"
+                "绝对轨迹差相对光压关基准。任务相对距离为目标与追踪器在给定初始"
                 f"间隔下的 {period_word} J2000 相对距离。追踪器面质比按该行"
-                f"目标面质比乘比率 {ratio:.4f} 构造。ECOM 冻结档的 dyb0 含 "
+                f"目标面质比乘比率 {ratio:.4f} 构造。ECOM 冻结算例的 dyb0 含 "
                 "D 方向折叠因子，与目标 A/m 不成简单 Cr 倍关系。"
             ),
             "",
@@ -1378,12 +1378,12 @@ def format_markdown(payload: dict[str, Any]) -> str:
         "Cr",
         "dyb0 或 Cr*A/m",
         "t0 差分加速度 m/s2",
-        "t0 通量",
+        "t0 光照份额",
         "一周期 dr km",
         "一周期 dv m/s",
         f"{period_word} dr km",
         f"{period_word} dv m/s",
-        f"{period_word}任务指标 km",
+        f"{period_word}任务相对距离 km",
     ]
     lines.append(_table_line(header))
     lines.append(_table_line(["---"] * len(header)))
@@ -1447,7 +1447,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
                 "## 阴影开关控制差",
                 "",
                 (
-                    "每个阴影档与全光照档在同一力模型下的差。任务指标差取两者 "
+                    "每个阴影算例与全光照算例在同一力模型下的差。任务相对距离差取两者 "
                     f"{period_word}相对距离之差的绝对值。"
                 ),
                 "",
@@ -1459,7 +1459,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
             "一周期 dv m/s",
             f"{period_word} dr km",
             f"{period_word} dv m/s",
-            f"{period_word}任务指标差 km",
+            f"{period_word}任务相对距离差 km",
         ]
         lines.append(_table_line(header))
         lines.append(_table_line(["---"] * len(header)))
@@ -1497,7 +1497,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
                 "## 面质比扫描",
                 "",
                 (
-                    "相对光压关的绝对差，以及相对名义档 "
+                    "相对光压关的绝对差，以及相对基准算例 "
                     f"{config['target_area_to_mass']:.4f} m2/kg 的增量差。"
                     f"Cr 固定 1.5，遮挡体为地球与月球，追踪器面质比为该行"
                     f"目标值乘比率 {ratio:.4f}。"
@@ -1513,9 +1513,9 @@ def format_markdown(payload: dict[str, Any]) -> str:
             "一周期 dv m/s",
             f"{period_word} dr km",
             f"{period_word} dv m/s",
-            f"{period_word}任务指标 km",
-            "相对名义一周期 dr km",
-            f"相对名义 {period_word} dr km",
+            f"{period_word}任务相对距离 km",
+            "相对基准算例一周期 dr km",
+            f"相对基准算例 {period_word} dr km",
         ]
         lines.append(_table_line(header))
         lines.append(_table_line(["---"] * len(header)))
@@ -1559,7 +1559,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
                 "## 反射系数扫描",
                 "",
                 (
-                    "相对光压关的绝对差，以及相对名义档 Cr 1.5 的增量差。"
+                    "相对光压关的绝对差，以及相对基准算例 Cr 1.5 的增量差。"
                     f"面质比固定 {config['target_area_to_mass']:.4f} m2/kg，"
                     f"遮挡体为地球与月球，追踪器面质比为该行目标值乘比率 "
                     f"{ratio:.4f}。"
@@ -1576,9 +1576,9 @@ def format_markdown(payload: dict[str, Any]) -> str:
             "一周期 dv m/s",
             f"{period_word} dr km",
             f"{period_word} dv m/s",
-            f"{period_word}任务指标 km",
-            "相对名义一周期 dr km",
-            f"相对名义 {period_word} dr km",
+            f"{period_word}任务相对距离 km",
+            "相对基准算例一周期 dr km",
+            f"相对基准算例 {period_word} dr km",
         ]
         lines.append(_table_line(header))
         lines.append(_table_line(["---"] * len(header)))
@@ -1616,7 +1616,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
                 "",
                 (
                     "阴影参考轨迹为独立传播的 SRP 关基准，按 "
-                    f"{shadow_stats['step_s']:.3f} s 采样。入影与出影按通量"
+                    f"{shadow_stats['step_s']:.3f} s 采样。入影与出影按光照份额"
                     "阈值跨越线性插值给出，时长是出影减入影，不按采样点数乘"
                     "步长计算。等效时长是 (1 - flux) 对时间的积分。表中入影"
                     "与出影列是相对初始历元的秒数，JSON 保存绝对 SPICE et 秒。"
@@ -1632,7 +1632,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
             "出影 s",
             "时长 s",
             "等效时长 s",
-            "最小通量",
+            "最小光照份额",
             "截断",
         ]
         lines.append(_table_line(header))
@@ -1705,7 +1705,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
             "出影 s",
             "时长 s",
             "等效时长 s",
-            "最小通量",
+            "最小光照份额",
             "截断",
         ]
         lines.append(_table_line(header))
@@ -1758,7 +1758,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
         lines.append(
             f"{index}. {cases[key]['label']}，{dr_terminal:.3f} km，"
             f"{dv_terminal:.6e} m/s，"
-            f"任务指标 {_fmt_fixed(cases[key]['mission_relative_km'], 3)} km"
+            f"任务相对距离 {_fmt_fixed(cases[key]['mission_relative_km'], 3)} km"
         )
     lines.append("")
     return "\n".join(lines)
@@ -1822,7 +1822,7 @@ def run_matrix(args: argparse.Namespace) -> dict[str, Any]:
             "quick": bool(args.quick),
             "wall_elapsed_s": elapsed,
         },
-        "model_card": "\n".join(_model_card_markdown()),
+        "model_notes": "\n".join(_model_notes_markdown()),
         "results": case_results,
         "shadow": shadow_results[0],
     }

@@ -1,8 +1,8 @@
 """五区分类器的理论与边界情形测试。
 
-设计依据（论文校验结论，ADR 0041）：分区边界 deliberate overlap——互斥区间
-设计已被 Table 1/4 的实际结构否定（5:4 zeta=0.86 在 circumlunar 包络内、L2 与
-4:5 zeta 同值、a_TP/SOI 落在 translunar 带内部）。
+设计依据（论文校验结论，ADR 0041）：分区边界有意重叠。互斥区间设计已被
+Table 1/4 的实际结构否定（5:4 zeta=0.86 在 circumlunar 包络内、L2 与 4:5 zeta
+同值、a_TP/SOI 落在 translunar 带内部）。
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ _H = RegionId.HELIOCENTRIC
 
 
 def test_legend_has_no_umbrella_cislunar():
-    """命名铁律：cislunar 只出现在两个带级名中，绝无伞式 cislunar 值。"""
+    """命名规则：cislunar 只出现在两个带级名中，绝无作总称的 cislunar 值。"""
     names = list(REGION_LEGEND.values())
     assert "cislunar" not in names
     assert "cislunar_inner_secular" in names

@@ -1,6 +1,6 @@
 """SPICE 星历内核集成测试（Layer 1a）。
 
-覆盖 SPICEManager 初始化、内核加载错误契约、批量 ET→UTC（Rust 闰秒
+测试 SPICEManager 初始化、内核加载错误约定、批量 ET 转 UTC（Rust 闰秒
 换算，仅依赖闰秒表 .tls，不 furnsh 星历内核）与星历内核目录搜索。
 """
 
@@ -45,10 +45,10 @@ def bare_spice_manager():
 def rust_leapseconds():
     """仅向 Rust CSPICE 内核池 furnsh 闰秒表（.tls），teardown 卸载。
 
-    Rust ``et2utc`` 系入口预检要求内核池非空，且实际换算需要闰秒表；
-    批量 ET→UTC 只查 LSK，无需星历内核（de440）。
+    Rust ``et2utc`` 系入口预检要求内核池非空，且实际换算需要闰秒表。
+    批量 ET 转 UTC 只查 LSK，无需星历内核（de440）。
 
-    须钉死 naif0011.tls：CSPICE 内核池允许多个 LSK，**最后 furnsh 者生效**；
+    须固定使用 naif0011.tls：CSPICE 内核池允许多个 LSK，最后 furnsh 者生效。
     naif0011 与 naif0012 对 2017-01-01 闰秒的收录不同（37@2017 仅后者有），
     本文件测试的常量 ET 按 naif0011 语义标定，et2utc 必须用同一闰秒表。
     """
@@ -97,7 +97,7 @@ class TestSPICEManagerInit:
 # Test 内核加载
 # =============================================================================
 class TestSPICEKernelLoading:
-    """测试 SPICE 内核加载的错误契约（不 furnsh 真实星历）"""
+    """测试 SPICE 内核加载的错误约定（不 furnsh 真实星历）"""
 
     def test_load_nonexistent_kernel_raises(self, bare_spice_manager):
         """加载不存在的文件应抛出异常"""
@@ -109,13 +109,13 @@ class TestSPICEKernelLoading:
 # Test 批量时间转换（Rust 闰秒换算）
 # =============================================================================
 class TestSPICETimeConversion:
-    """测试批量 ET→UTC（Rust 批量闰秒换算，仅依赖 LSK）"""
+    """测试批量 ET 转 UTC（Rust 批量闰秒换算，仅依赖 LSK）"""
 
     def test_batch_et_to_utc_round_trip(self, rust_leapseconds):
-        """批量 ET→UTC 与已知历元分量互逆（对称性）。
+        """批量 ET 转 UTC 与已知历元分量互逆（对称性）。
 
-        输入为常量 ET（SPICE str2et 精确值，TDB 秒 past J2000，与期望
-        UTC 分量一一对应），不经 SPICEManager 取值；仅 furnsh 一次闰秒
+        输入为常量 ET（SPICE str2et 精确值，J2000 之后的 TDB 秒，与期望
+        UTC 分量一一对应），不经 SPICEManager 取值。仅 furnsh 一次闰秒
         表，验证 Rust 批量闰秒换算的数学正确性。
         """
         from e2m2e.integrators import batch_et_to_utc_py, require_rust_extension
@@ -215,7 +215,7 @@ class TestSPICEManagerFindEphemerisKernel:
 
     @requires_de421
     def test_find_kernel_preferred_de421(self, bare_spice_manager, tmp_path):
-        """显式请求 DE421 口径时，de421.bsp 优先于其它 DE 系列（ADR 0048）。"""
+        """显式请求 DE421 基准时，de421.bsp 优先于其它 DE 系列（ADR 0048）。"""
         import shutil
 
         shutil.copy(de421_kernel_file(), tmp_path / "de421.bsp")
@@ -224,7 +224,7 @@ class TestSPICEManagerFindEphemerisKernel:
         assert path.endswith("de421.bsp")
 
     def test_find_kernel_preferred_missing_raises(self, bare_spice_manager, tmp_path):
-        """显式请求的口径内核缺失时报错，不静默降级到其它 DE 系列。"""
+        """显式请求的基准内核缺失时报错，不静默降级到其它 DE 系列。"""
         (tmp_path / "de435.bsp").write_bytes(b"fake")
         with pytest.raises(FileNotFoundError, match="de421.bsp"):
             bare_spice_manager.find_ephemeris_kernel(str(tmp_path), preferred="DE421")
@@ -240,24 +240,24 @@ class TestSPICEManagerFindEphemerisKernel:
 # Test GM 基准与星历内核配对（ADR 0048）
 # =============================================================================
 class TestEphemerisDatumGM:
-    """GM 口径跟随已加载星历内核；缺该基准记录时回退 DE440 并告警。
+    """GM 基准跟随已加载星历内核。缺该基准的记录时改用 DE440 并告警。
 
     背景：SPK 内核本身不携带 GM（``bodvrd(..., "GM")`` 报 KERNELVARNOTFOUND），
-    GM 只能来自 constants.toml 的声明式 body 表，故 datum 由内核**文件名**推断。
+    GM 只能来自 constants.toml 的声明式 body 表，故 datum 由内核文件名推断。
     """
 
     def test_default_datum_is_de440(self, bare_spice_manager):
-        """未加载任何星历内核时，口径为 ADR 0022 的星历动力学默认 DE440。"""
+        """未加载任何星历内核时，基准为 ADR 0022 的星历动力学默认 DE440。"""
         assert bare_spice_manager.ephemeris_datum == "DE440"
         assert bare_spice_manager.get_gm("MOON") == MOON.gm_by_datum["DE440"]
 
     def test_explicit_datum_overrides_active(self, bare_spice_manager):
-        """显式 datum 覆盖当前口径；天体名大小写不敏感。"""
+        """显式 datum 覆盖当前基准。天体名大小写不敏感。"""
         assert bare_spice_manager.get_gm("moon", datum="DE421") == Datum.DE421.moon_gm
         assert bare_spice_manager.get_gm("MOON", datum="de421") == Datum.DE421.moon_gm
 
     def test_missing_datum_falls_back_to_de440_with_warning(self, bare_spice_manager, caplog):
-        """请求基准下无该天体记录时回退 DE440 并告警一次（不静默混用）。"""
+        """请求基准下无该天体记录时改用 DE440 并告警一次（不静默混用）。"""
         with caplog.at_level("WARNING"):
             gm = bare_spice_manager.get_gm("JUPITER", datum="DE421")
             bare_spice_manager.get_gm("JUPITER", datum="DE421")
@@ -267,13 +267,13 @@ class TestEphemerisDatumGM:
 
     @requires_de421
     def test_loading_de421_switches_gm_datum(self, monkeypatch):
-        """加载 de421.bsp 后 GM 切到 DE421；卸载后回落默认口径。
+        """加载 de421.bsp 后 GM 切到 DE421。卸载后回到默认基准。
 
         只把 Rust 桥（``e2m2e.spice_ext.spice_furnsh``/``spice_unload``）置为
-        None，Python 侧 ``spiceypy.furnsh``/``unload`` 仍**真实执行**：本用例验证
-        manager 的 datum 簿记与口径切换，故必须保证 de421 一定被卸载（try/finally），
+        None，Python 侧 ``spiceypy.furnsh``/``unload`` 仍真实执行：本用例验证
+        manager 的 datum 簿记与基准切换，故必须保证 de421 一定被卸载（try/finally），
         否则泄漏到同 worker 的后续用例。真实双池加载路径由 test_de421_datum.py
-        端到端覆盖。
+        完整覆盖。
         """
         import e2m2e.spice_ext as spice_ext
 
@@ -294,11 +294,11 @@ class TestEphemerisDatumGM:
 
     @requires_de421
     def test_last_loaded_ephemeris_wins(self, monkeypatch):
-        """同时加载两个星历内核时，口径取后加载者（与 SPICE 优先级规则一致）。
+        """同时加载两个星历内核时，基准取后加载者（与 SPICE 优先级规则一致）。
 
         同 ``test_loading_de421_switches_gm_datum``：Rust 桥置 None，Python 侧
         ``spiceypy.furnsh``/``unload`` 真实执行，故两个内核都必须在 try/finally
-        中卸载（de440s 在 finally 里重复卸载是幂等 no-op）。
+        中卸载（de440s 在 finally 里重复卸载是幂等的空操作）。
         """
         import e2m2e.spice_ext as spice_ext
 
@@ -314,7 +314,7 @@ class TestEphemerisDatumGM:
             mgr.load_kernel(de440s)
             assert mgr.ephemeris_datum == "DE440"
             assert mgr.get_gm("MOON") == Datum.DE440.moon_gm
-            # 卸载后加载者 → 回落到仍在加载的 de421
+            # 卸载后加载者之后，回到仍在加载的 de421
             mgr.unload_kernel(de440s)
             assert mgr.ephemeris_datum == "DE421"
             assert mgr.get_gm("MOON") == Datum.DE421.moon_gm
@@ -325,9 +325,9 @@ class TestEphemerisDatumGM:
 
     @requires_de421
     def test_repeated_load_keeps_datum_until_last_unload(self, monkeypatch):
-        """同一星历内核加载两次卸载一次，池里仍有实例，口径不得回落（#938）。
+        """同一星历内核加载两次卸载一次，池里仍有实例，基准不得回落（#938）。
 
-        CSPICE 按实例计数，卸载一次只去掉一条；若此时就删簿记条目，位置仍按
+        CSPICE 按实例计数，卸载一次只去掉一条。若此时就删簿记条目，位置仍按
         de421、GM 却回落到 DE440，正是 ADR 0048 决策 1 要消除的静默错配。
         """
         import e2m2e.spice_ext as spice_ext
@@ -341,7 +341,7 @@ class TestEphemerisDatumGM:
             mgr.load_kernel(path)
             assert mgr.ephemeris_datum == "DE421"
             mgr.unload_kernel(path)
-            assert mgr.ephemeris_datum == "DE421", "池里仍有实例，口径不应回落"
+            assert mgr.ephemeris_datum == "DE421", "池里仍有实例，基准不应回落"
         finally:
             mgr.unload_kernel(path)
         assert mgr.ephemeris_datum == "DE440"
@@ -369,17 +369,17 @@ class TestEphemerisDatumGM:
             mgr.load_kernel(de421)
             assert mgr.ephemeris_datum == "DE421"
             mgr.unload_kernel(de421)
-            assert mgr.ephemeris_datum == "DE440", "剩下的 de421 在 de440s 之前，口径应按 de440s"
+            assert mgr.ephemeris_datum == "DE440", "剩下的 de421 在 de440s 之前，基准应按 de440s"
         finally:
             mgr.unload_kernel(de421)
             mgr.unload_kernel(de440s)
 
 
 class TestDatumBookkeepingScope:
-    """口径簿记与告警的作用域（#683 评审修复，ADR 0048）。
+    """基准簿记与告警的作用域（#683 评审修复，ADR 0048）。
 
-    内核池是 CSPICE 进程级全局的，故 datum 簿记必须**类级共享**；告警去重则按
-    **manager 实例**，避免跨测试/跨调用方耦合。
+    内核池是 CSPICE 进程级全局的，故 datum 簿记必须类级共享。告警去重则按
+    manager 实例，避免跨测试/跨调用方耦合。
     """
 
     def test_bookkeeping_is_class_level(self, monkeypatch):
@@ -388,7 +388,7 @@ class TestDatumBookkeepingScope:
         assert SPICEManager().ephemeris_datum == "DE421"
 
     def test_fallback_warning_is_per_instance(self, monkeypatch, caplog):
-        """同一回退组合在两个实例上各告警一次（去重按实例，非进程全局）。"""
+        """同一改用组合在两个实例上各告警一次（去重按实例，非进程全局）。"""
         monkeypatch.setattr(SPICEManager, "_loaded_ephemeris", [("/tmp/de421.bsp", "DE421")])
         with caplog.at_level("WARNING"):
             SPICEManager().get_gm("JUPITER")
@@ -397,7 +397,7 @@ class TestDatumBookkeepingScope:
         assert len(warnings) == 2
 
     def test_datum_kernel_names_single_source(self):
-        """基准→内核候选由 manager 单源导出（design 链路同引用，无第二份副本）。"""
+        """基准对应的内核候选由 manager 单源导出，design 模块引用同一份，无第二份副本。"""
         assert SPICEManager.datum_kernel_names("de421") == ("de421.bsp",)
         assert SPICEManager.datum_kernel_names("DE440") == ("de440.bsp", "de440s.bsp")
         assert SPICEManager.datum_kernel_names("DE999") == ()
@@ -405,7 +405,7 @@ class TestDatumBookkeepingScope:
     def test_find_kernel_preferred_de440_matches_design_contract(
         self, bare_spice_manager, tmp_path
     ):
-        """``preferred="DE440"`` 与 ``load_design_kernels(datum="DE440")`` 同契约。
+        """``preferred="DE440"`` 与 ``load_design_kernels(datum="DE440")`` 约定相同。
 
         同基准的多个内核等价：目录只有 ``de440.bsp`` 时也必须接受（否则与
         manager 默认优先级 de440.bsp 优先自相矛盾）。
@@ -500,10 +500,10 @@ class TestKernelBookkeepingAtomicity:
 
     def test_load_warning_runs_outside_bookkeeping_lock(self, monkeypatch, tmp_path):
         """加载期告警在临界区之外调用（``_warn_unregistered_kernel`` 读
-        ``ephemeris_datum``，会重入同一把非可重入锁 → 放进锁内即死锁）。
+        ``ephemeris_datum``，会重入同一把非可重入锁，放进锁内即死锁）。
 
-        用 spy 替换告警方法：真发生回归时观察到 ``locked() is True`` 即 fail
-        fast，而不是把 CI 挂死。
+        用 spy 替换告警方法：真发生回归时观察到 ``locked() is True`` 即立即失败，
+        而不是把 CI 挂死。
         """
         import e2m2e.data.kernels.manager as manager_module
         import e2m2e.spice_ext as spice_ext
@@ -532,7 +532,7 @@ class TestKernelBookkeepingAtomicity:
 
     @requires_de421
     def test_load_rolls_back_python_furnsh_when_rust_fails(self, monkeypatch):
-        """Rust furnsh 失败 → 撤销 Python 侧、不登记簿记、原异常上抛。"""
+        """Rust furnsh 失败时撤销 Python 侧加载、不登记簿记、原异常上抛。"""
         import e2m2e.data.kernels.manager as manager_module
         import e2m2e.spice_ext as spice_ext
 
@@ -558,10 +558,10 @@ class TestKernelBookkeepingAtomicity:
 
     @requires_de421
     def test_pool_query_failure_keeps_bookkeeping(self, monkeypatch, caplog):
-        """池查询失败时保留现有簿记并告警，不静默改写 GM 口径（#938）。
+        """池查询失败时保留现有簿记并告警，不静默改写 GM 基准（#938）。
 
-        ``unload_kernel`` 成功后按池状态重建簿记；查询本身失败时若顺带清空
-        条目，GM 口径会在诊断失败时静默回落，位置与口径再次失配。
+        ``unload_kernel`` 成功后按池状态重建簿记。查询本身失败时若顺带清空
+        条目，GM 基准会在诊断失败时静默回落，位置与基准再次失配。
         """
         import e2m2e.data.kernels.manager as manager_module
         import e2m2e.spice_ext as spice_ext
@@ -585,7 +585,7 @@ class TestKernelBookkeepingAtomicity:
 
     @requires_de421
     def test_unload_restores_python_kernel_when_rust_fails(self, monkeypatch):
-        """Rust unload 失败 → Python 侧 re-furnsh 恢复、保留簿记、原异常上抛。"""
+        """Rust unload 失败时由 Python 侧 re-furnsh 恢复、保留簿记、原异常上抛。"""
         import e2m2e.data.kernels.manager as manager_module
         import e2m2e.spice_ext as spice_ext
 
@@ -632,7 +632,7 @@ class TestKernelBookkeepingAtomicity:
             SPICEManager().unload_kernel(path)
 
         assert stub.calls == [("unload", abspath, True), ("furnsh", abspath, True)]
-        # 恢复即重新加载：de421 移到末位，GM 口径回到 DE421（与 Python 池生效末位一致）
+        # 恢复即重新加载：de421 移到末位，GM 基准回到 DE421（与 Python 池生效末位一致）
         assert SPICEManager._loaded_ephemeris == [other, (abspath, "DE421")]
         assert SPICEManager().ephemeris_datum == "DE421"
 
@@ -640,8 +640,8 @@ class TestKernelBookkeepingAtomicity:
     def test_reload_failure_does_not_drop_previous_load(self, monkeypatch):
         """重载同一内核时 Rust 失败：回滚恰为本次 furnsh 的逆操作，先前加载与簿记保留。
 
-        生产链路（``load_design_kernels`` 等）会对同一内核重复 ``load_kernel`` 且
-        从不卸载；若回滚多卸一条，就会丢掉先前那次加载。桩按 CSPICE 的实例语义
+        包内实现（``load_design_kernels`` 等）会对同一内核重复 ``load_kernel`` 且
+        从不卸载。若回滚多卸一条，就会丢掉先前那次加载。桩按 CSPICE 的实例语义
         （``furnsh`` 记一条、``unload`` 撤销一条）记录调用次数，故这里断言本次
         调用只产生一次 furnsh 与一次 unload。
         """
@@ -793,7 +793,7 @@ class TestLeapsecondPoolBookkeeping:
         assert SPICEManager._leapseconds_path is None
 
     def test_missing_recorded_table_switches_to_another(self, monkeypatch, tmp_path):
-        """记录的表文件消失后重新搜索，新表补进两池并接管簿记。"""
+        """记录的表文件消失后重新搜索，新表补进两池，簿记改记新表。"""
         import e2m2e.data.kernels.manager as manager_module
         import e2m2e.spice_ext as spice_ext
 
@@ -922,7 +922,7 @@ assert year == 2000, year
 
 
 class TestKernelDatumWarnings:
-    """未收录 / 近似口径内核在加载时告警（落实 ADR 0048“绝不静默混用”）。"""
+    """未收录的内核和取近似基准的内核在加载时告警（落实 ADR 0048“绝不静默混用”）。"""
 
     def test_approximated_kernel_warns_once(self, bare_spice_manager, caplog):
         """de441 等按 DE440 近似的内核：按内核名告警一次。"""
@@ -940,7 +940,7 @@ class TestKernelDatumWarnings:
         assert caplog.records == []
 
     def test_unregistered_kernel_warns(self, bare_spice_manager, caplog):
-        """匹配 DE 命名但未收录的内核：不改变口径但必须告警。"""
+        """匹配 DE 命名但未收录的内核：不改变基准但必须告警。"""
         with caplog.at_level("WARNING"):
             bare_spice_manager._warn_unregistered_kernel("de423")
         warnings = [r for r in caplog.records if "de423" in r.getMessage()]

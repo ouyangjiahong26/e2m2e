@@ -33,19 +33,19 @@ def design_low_lunar_family(
 
     振幅定义同 dro 与 direct_prograde_orbit（一个周期内距月心距离最小与
     最大的均值，km）。``direction="prograde"`` 复用 direct_prograde_orbit
-    主族单圈分支的低端延拓，``direction="retrograde"`` 复用 dro 的低端延拓；
+    主族单圈分支的低端延拓，``direction="retrograde"`` 复用 dro 的低端延拓。
     成员再按整周期最大月心距不超过 0.031 DU 过滤，阈值与分类器同源。返回成员的
     ``family_type`` 与族容器族名均为 ``low_lunar_orbit``。
 
     Args:
         min_amplitude_km: 族振幅下限（km）。
         max_amplitude_km: 族振幅上限（km）。
-        direction: ``prograde`` 或 ``retrograde``；缺省顺行。
+        direction: ``prograde`` 或 ``retrograde``。缺省顺行。
         n_orbits: 本次方向下的族成员数量上限。
-        dynamics: CR3BP 动力学；缺省构造标准地月系统。
+        dynamics: CR3BP 动力学，缺省构造标准地月系统。
 
     Returns:
-        :class:`FamilyGenerationResult`；过滤后无成员时返回
+        :class:`FamilyGenerationResult`。过滤后无成员时返回
         ``INFEASIBLE`` 与 ``CONSTRAINT_VIOLATION``，不抛异常。
     """
     if direction not in ("prograde", "retrograde"):
@@ -89,7 +89,7 @@ def design_low_lunar_family(
     elif kept:
         status, cause = result.status, result.cause
         message = (
-            f"{result.message}；按最大月心距不超过 {LOW_MOON_RHO_MAX_DU} DU 过滤，"
+            f"{result.message}。按最大月心距不超过 {LOW_MOON_RHO_MAX_DU} DU 过滤，"
             f"保留 {len(kept)} 条"
         )
     else:

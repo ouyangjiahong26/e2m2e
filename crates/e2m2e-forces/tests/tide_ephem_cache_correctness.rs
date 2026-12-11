@@ -1,6 +1,6 @@
 #![cfg(feature = "spice")]
 
-//! 潮汐缓存物理正确性测试（ADR 0013：按定义验证，不用 golden file）。
+//! 潮汐缓存物理正确性测试（ADR 0013：按定义验证，不用参照值文件）。
 //!
 //! `gravity_field.rs` 的潮汐扰动体位置查询走 EphemCache
 //! （`lookup_body_position` + `lookup_frame_matrix`），
@@ -45,7 +45,7 @@ fn load_kernels() {
 
 // ── 内核辅助函数 ────────────────────────────────────────────────────────
 ///
-/// 注册 MOON→EARTH 位置对 + (MOON_PA, J2000) 帧对，与 moon tide 路径匹配。
+/// 注册 MOON 相对 EARTH 的位置对 + (MOON_PA, J2000) 帧对，与 moon tide 路径匹配。
 fn enable_moon_tide_cache(et_start: f64, et_end: f64, dt: f64) {
     let cache = ephem_cache::EphemCache::build(
         &[
@@ -66,14 +66,14 @@ fn enable_moon_tide_cache(et_start: f64, et_end: f64, dt: f64) {
     ephem_cache::enable(cache);
 }
 
-// ── 测试 1：k_love=0 → 潮汐修正全零 ────────────────────────────────────
+// ── 测试 1：k_love=0 时潮汐修正全零 ────────────────────────────────────
 
 /// k_love 全零时，effective_coefficients 应返回与 base 系数完全相同的 C/S。
 ///
 /// 依据：solid_tide_step1 是 k_love 的线性函数（`kn = k_love[n][m] / (2n+1)`），
-/// k_love=0 ⇒ Delta C=Delta S=0。月球场景无 Step2，因此全路径线性。
+/// k_love=0 时 Delta C=Delta S=0。月球场景无 Step2，因此全路径线性。
 ///
-/// 按 ADR 0013：这是解析解边界条件，不是黄金样本比对。
+/// 按 ADR 0013：这是解析解边界条件，不是参照值比对。
 #[test]
 fn test_tide_delta_zero_when_k_love_zero() {
     load_kernels();
@@ -122,7 +122,7 @@ fn test_tide_delta_zero_when_k_love_zero() {
 ///
 /// 依据（ADR 0013 / 物理定义）：两者查的是同一星历数据（de430.bsp），误差
 /// 纯粹来自三次样条插值（dt=10s 网格下，月球位移精度 ~1e-6 km，亚米级）。
-/// 不是黄金样本——是插值逼近理论一致性的数量界限。
+/// 不是参照值，而是插值逼近理论一致性的数量界限。
 #[test]
 fn test_perturber_position_cache_hit_consistency() {
     load_kernels();
@@ -132,7 +132,7 @@ fn test_perturber_position_cache_hit_consistency() {
     let dt = 10.0; // 10s 网格，样条精度 ~1e-6 km
     enable_moon_tide_cache(et_start, et_end, dt);
 
-    // 采样 5 个时刻（在缓存覆盖范围内，留 margin）
+    // 采样 5 个时刻（在缓存覆盖范围内，留裕量）
     let ets = [1000.0, 20000.0, 43200.0, 70000.0, 85000.0];
 
     for &et in &ets {
@@ -160,11 +160,11 @@ fn test_perturber_position_cache_hit_consistency() {
 
 // ── 测试 3：帧旋转矩阵缓存与 pxform 一致 ────────────────────────────────
 
-/// EphemCache 三次样条插值的 MOON_PA→J2000 旋转矩阵与 pxform 直接查
+/// EphemCache 三次样条插值的 MOON_PA 转 J2000 旋转矩阵与 pxform 直接查
 /// 逐元素误差 < 1e-10（旋转矩阵元素量级 O(1)，10s 网格三次样条精度 ~1e-10）。
 ///
 /// 依据（ADR 0013 / 物理定义）：两者查的是同一 PCK 数据（MOON_PA / SPICELuna*），
-/// 误差纯粹来自插值，不依赖任何外部软件或黄金样本。
+/// 误差纯粹来自插值，不依赖任何外部软件或参照值。
 #[test]
 fn test_frame_matrix_cache_hit_consistency() {
     load_kernels();

@@ -5,7 +5,7 @@
 ``spiceypy`` / DE 内核路径。
 
 输出 dict 与 qiao ``Eval_expr`` 完全一致（键名一致、形状一致），便于
-``Hamilton.evaluated_coefficients`` 与 qiao fixture 对齐。
+``Hamilton.evaluated_coefficients`` 与 qiao fixture 保持一致。
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ def _derive_moon_param(
     """推导 EMR 旋转矩阵 C(t)、Cdot、Cdotdot 与 A_EM。
 
     与 qiao ``Calc_MoonParam._derive_moon_param`` 等价。
-    本函数刻意保持与 qiao 源 1:1 对齐（包括形式上相同的中间变量名），
+    本函数刻意保持与 qiao 源 1:1 一致（包括形式上相同的中间变量名），
     便于对照叉验差异。
     """
     gm_e = mu_e * lu**3 / tu**2
@@ -171,7 +171,7 @@ def _lp_state(
 def _ephemeris_states(jd_tdb: float) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """返回 (R_EM, V_EM, R_ES, V_ES)（J2000 系, km/km/s）。
 
-    复用 :class:`e2m2e.data.kernels.manager.SPICEManager`；其内部已自动加载闰秒
+    复用 :class:`e2m2e.data.kernels.manager.SPICEManager`。其内部已自动加载闰秒
     内核，因此本函数无需关心 ``de430.bsp`` 等星历内核路径。
     """
     from ...data.kernels._spice_loader import get_spiceypy
@@ -199,7 +199,7 @@ def eval_params(jd_tdb: float, context: NormalFormContext) -> dict[str, float]:
             与 libr（平动点编号）。
 
     Returns:
-        dict：键名与 qiao ``Eval_expr`` 完全一致——``Cpq1..Cpq9``、
+        dict：键名与 qiao ``Eval_expr`` 完全一致，即 ``Cpq1..Cpq9``、
         ``Cqq1..Cqq9``、``f1..f3``、``rex, rey, rez, re0``、``rmx, rmy,
         rmz, rm0``、``rsx, rsy, rsz, rs0``、``mu_e, mu_m, mu_s``。
     """
@@ -223,7 +223,7 @@ def eval_params(jd_tdb: float, context: NormalFormContext) -> dict[str, float]:
         tu=tu,
     )
 
-    # 平动点（J2000 系，km / km/s / km/s^2）；再转无量纲 EMR 坐标。
+    # 平动点（J2000 系，km / km/s / km/s^2），再转无量纲 EMR 坐标。
     r_lp, v_lp, a_lp = _lp_state(r_em, v_em, a_em, libr, c, cdot, cdotdot)
     cdot_nd = cdot * tu
     cdotdot_nd = cdotdot * tu**2

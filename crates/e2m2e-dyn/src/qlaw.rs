@@ -1,6 +1,6 @@
 //! Q-law 低推力初猜的数值内核（纯 Rust，无 pyo3）。
 //!
-//! 反馈律、Q 函数评估和前向自适应积分都在这里执行；Python 侧只负责
+//! 反馈律、Q 函数评估和前向自适应积分都在这里执行。Python 侧只负责
 //! 参数解析、后端选择和把轨迹重采样为求解器初猜。
 
 use e2m2e_propagation::butcher::{explicit_rk_step, suggest_next_step};
@@ -302,7 +302,7 @@ pub fn evaluate_segment(
     }
 }
 
-/// 执行完整的 Q-law 自适应反馈积分，并返回所有已验收的状态。
+/// 执行完整的 Q-law 自适应反馈积分，并返回所有已被接受的状态。
 #[allow(clippy::too_many_arguments)]
 pub fn propagate(
     t0: f64,

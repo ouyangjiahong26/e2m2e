@@ -12,7 +12,7 @@ pytestmark = pytest.mark.orchestration
 
 
 def test_transfer_cost_zero_when_velocities_match():
-    """出发/注入速度相同、末端/插入速度相同 → 成本为 0"""
+    """出发/注入速度相同、末端/插入速度相同时成本为 0"""
     vel = np.array([1.0, 0.0, 0.0])
     departure_state = np.array([0.1, 0.0, 0.0, 1.0, 0.0, 0.0])
 
@@ -29,7 +29,7 @@ def test_transfer_cost_zero_when_velocities_match():
 
 
 def test_transfer_cost_nonzero_sum_of_dv1_and_dv2():
-    """dv1=0.3 (切向), dv2=0.4 (径向) → total=0.7"""
+    """dv1=0.3 (切向), dv2=0.4 (径向) 时 total=0.7"""
     departure_state = np.array([0.1, 0.0, 0.0, 1.0, 0.0, 0.0])
     initial_velocity = np.array([1.3, 0.0, 0.0])
     final_velocity = np.array([0.0, 0.6, 0.0])

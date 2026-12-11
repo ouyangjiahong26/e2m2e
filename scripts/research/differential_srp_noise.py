@@ -1,10 +1,7 @@
 #!/usr/bin/env python
 """差分光压与过程噪声标定（#960）。
 
-结论先行
-========
-
-目标与追踪器面质比不同、Cr 不同或阴影通量不同时，差分光压是两者相对运动
+目标与追踪器面质比不同、Cr 不同或光照份额不同时，差分光压是两者相对运动
 里唯一不受引力共同项抵消的确定性加速度。本脚本在同一拟 DRO 开环轨迹上
 扫描面质比差、Cr 差、初始间隔与阴影开关，给出 ``t0`` 差分加速度、一周期与
 十周期相对漂移，并把差分加速度沿观测弧积分成速度增量，换算成连续白噪声
@@ -29,16 +26,16 @@ A/m 0.01 m2/kg、Cr 1.5 时约 7e-8 m/s2。差分光压是目标与追踪器光�
 目标固定为 A/m 0.01 m2/kg、Cr 1.5。追踪器 A/m 0.02 m2/kg，Cr 取
 ``1.5 + Delta Cr``，Delta Cr 扫描 0、0.3、0.5。初始间隔沿目标相对月球的径向取
 0.1、1、10 km，相对速度为零。阴影开与关作为控制变量，开启时使用地球与
-月球圆锥阴影。默认扫描把三个初始间隔放在 Delta Cr 0 档，把三个 Delta Cr 放在 1 km
-档，``--full-cr-cross`` 改为完整交叉。十周期只跑 1 km 与 Delta Cr 0 档，阴影
+月球圆锥阴影。默认扫描在 Delta Cr 为 0 时扫三个初始间隔，在间隔 1 km 时扫三个
+Delta Cr，``--full-cr-cross`` 改为完整交叉。十周期只跑 1 km 与 Delta Cr 0 的组合，阴影
 开与关各一组。
 
-名义间隔的算例传播三条轨迹。目标轨迹使用目标光压参数。对照追踪器与目标
+基准间隔的算例传播三条轨迹。目标轨迹使用目标光压参数。对照追踪器与目标
 使用相同光压参数，只差初始间隔。失配追踪器使用追踪器光压参数。失配相对
 状态减去对照相对状态，得到只由差分光压引起的相对位置与相对速度差。这个
 差消去了共同引力项与初始间隔带来的潮汐相对运动。其他初始间隔只传播目标
-与失配追踪器两条轨迹，结果表给出总相对漂移，差分光压归因只在名义间隔
-给出。十周期组同样在 1 km 名义间隔保留对照轨迹。
+与失配追踪器两条轨迹，结果表给出总相对漂移，差分光压归因只在基准间隔
+给出。十周期组同样在 1 km 基准间隔保留对照轨迹。
 
 差分加速度
 ==========
@@ -53,7 +50,7 @@ A/m 0.01 m2/kg、Cr 1.5 时约 7e-8 m/s2。差分光压是目标与追踪器光�
     Delta a = flux P_ref (AU / r_sun)^2 [Cr_t (A/m)_t - Cr_g (A/m)_g] D
 
 其中下标 t 是追踪器，g 是目标。``t0`` 差分加速度用各自初始状态的光压
-对象逐点计算，单位换算为 m/s2。结果表同时给出通量、日心距、等效系数差
+对象逐点计算，单位换算为 m/s2。结果表同时给出光照份额、日心距、等效系数差
 与解析全光照幅值，便于核对。
 
 过程噪声换算
@@ -76,16 +73,16 @@ A/m 0.01 m2/kg、Cr 1.5 时约 7e-8 m/s2。差分光压是目标与追踪器光�
 ``sigma_a = sqrt(q)`` 与 q 并列，单位都是 m/s2 与 m2/s3。
 
 速度增量按 2 h 观测弧与一个频闪周期分别积分。积分对象是目标轨迹上逐点
-计算的差分加速度，追踪器状态按与目标同位置线性化，阴影通量也按同位置
-计算。这个近似在 10 km 间隔内成立，阴影边界附近会低估通量差。过程噪声
-建议把差分光压当作未建模加速度，用 q 覆盖一个弧段内的速度增量，属于
-保守口径，不是统计噪声估计。
+计算的差分加速度，追踪器状态按与目标同位置线性化，光照份额也按同位置
+计算。这个近似在 10 km 间隔内成立，阴影边界附近会低估光照份额差。过程噪声
+建议把差分光压当作未建模加速度，用 q 覆盖一个弧段内的速度增量，属于保守的
+取法，不是统计噪声估计。
 
 与现有 1e-10 m/s2 的对比
 ========================
 
 仓库现有过程噪声量级写作 1e-10 m/s2。本脚本按三种解释比较。第一种按
-``qiao_ukf`` 的口径把 1e-10 当作 ``sa``，即 q = 1e-20 m2/s3，比较
+``qiao_ukf`` 的定义把 1e-10 当作 ``sa``，即 q = 1e-20 m2/s3，比较
 ``Delta v / sqrt(3 Delta t)`` 与 1e-10。第二种把 1e-10 当作每弧段恒定的加速度
 不确定度，比较 ``Delta v / Delta t`` 与 1e-10。第三种把该数字直接当作 q，此时
 单位应为 m2/s3，比较 ``Delta v / sqrt(3 q Delta t)`` 与 1。任一比值大于 1，现有
@@ -94,8 +91,8 @@ A/m 0.01 m2/kg、Cr 1.5 时约 7e-8 m/s2。差分光压是目标与追踪器光�
 限制
 ====
 
-- 单历元结果，不外推到其他季节或太阳角。
-- 只含炮弹光压，不含 ECOM、姿态、热辐射压、地球反照与 TSI 变化。
+- 单历元结果，不外推到其他季节或太阳方向。
+- 只含炮弹光压，不含 ECOM、姿态、热再辐射、地球反照与 TSI 变化。
 - 阴影使用圆锥本影与半影模型，未含光行时、地球扁率与临边昏暗。
 - 差分加速度的弧段积分按同位置线性化，不重新传播追踪器。
 - 十周期月球 10 阶是降阶模型，结果表逐行标注。
@@ -415,7 +412,7 @@ def existing_noise_comparison(
 ) -> dict[str, Any]:
     """把差分光压速度增量与现有过程噪声量级比较。
 
-    第一种解释按 ``qiao_ukf`` 的口径把 ``existing_m_s2`` 当作 ``sa``，
+    第一种解释按 ``qiao_ukf`` 的定义把 ``existing_m_s2`` 当作 ``sa``，
     即过程噪声 PSD 为 ``sa^2``，三维速度增量的标准差为
     ``sa sqrt(dimensions duration)``。第二种解释把它当作观测弧内恒定的
     加速度不确定度，速度增量为 ``sa duration``。第三种解释把该数字
@@ -600,7 +597,7 @@ def _t0_rows(
     seed_j2000: FloatArray,
     args: argparse.Namespace,
 ) -> list[dict[str, Any]]:
-    """计算各档在初始时刻的确定性差分加速度。"""
+    """计算各算例在初始时刻的确定性差分加速度。"""
     sun = np.asarray(spice.get_body_state("SUN", et0, "J2000", "EARTH"), dtype=float)[:3]
     r_sun_km = float(np.linalg.norm(seed_j2000[:3] - sun))
     full_sun_scale = SOLAR_PRESSURE_1AU * (AU_KM / r_sun_km) ** 2
@@ -713,12 +710,12 @@ def _flux_from_acceleration(
 def _build_specs(args: argparse.Namespace, period_s: float) -> list[TrajectorySpec]:
     """按扫描设置构造全部轨迹配置。
 
-    一周期与十周期的对照轨迹都取 ``_nominal_separation`` 指定的名义间隔。
+    一周期与十周期的对照轨迹都取 ``_baseline_separation`` 指定的基准间隔。
     """
     specs: list[TrajectorySpec] = []
     shadows = ((), DEFAULT_SHADOW_BODIES)
-    nominal_separation = _nominal_separation(args.separations_km)
-    nominal_tag = _separation_tag(nominal_separation)
+    baseline_separation = _baseline_separation(args.separations_km)
+    baseline_tag = _separation_tag(baseline_separation)
     for shadow_bodies in shadows:
         tag = "on" if shadow_bodies else "off"
         specs.append(
@@ -737,12 +734,12 @@ def _build_specs(args: argparse.Namespace, period_s: float) -> list[TrajectorySp
         )
         specs.append(
             TrajectorySpec(
-                key=f"control_1p_{nominal_tag}_{tag}",
+                key=f"control_1p_{baseline_tag}_{tag}",
                 role="control",
                 shadow_bodies=shadow_bodies,
                 area_to_mass=float(args.target_area_to_mass),
                 cr=float(args.target_cr),
-                separation_km=float(nominal_separation),
+                separation_km=float(baseline_separation),
                 periods=1,
                 earth_degree=int(args.earth_degree),
                 moon_degree=int(args.moon_degree),
@@ -784,12 +781,12 @@ def _build_specs(args: argparse.Namespace, period_s: float) -> list[TrajectorySp
             )
             specs.append(
                 TrajectorySpec(
-                    key=f"control_10p_{nominal_tag}_{tag}",
+                    key=f"control_10p_{baseline_tag}_{tag}",
                     role="control",
                     shadow_bodies=shadow_bodies,
                     area_to_mass=float(args.target_area_to_mass),
                     cr=float(args.target_cr),
-                    separation_km=float(nominal_separation),
+                    separation_km=float(baseline_separation),
                     periods=int(args.ten_periods),
                     earth_degree=int(args.ten_earth_degree),
                     moon_degree=int(args.ten_moon_degree),
@@ -798,12 +795,12 @@ def _build_specs(args: argparse.Namespace, period_s: float) -> list[TrajectorySp
             )
             specs.append(
                 TrajectorySpec(
-                    key=f"tracker_10p_{nominal_tag}_{tag}_dcr0",
+                    key=f"tracker_10p_{baseline_tag}_{tag}_dcr0",
                     role="tracker",
                     shadow_bodies=shadow_bodies,
                     area_to_mass=float(args.tracker_area_to_mass),
                     cr=float(args.target_cr),
-                    separation_km=float(nominal_separation),
+                    separation_km=float(baseline_separation),
                     periods=int(args.ten_periods),
                     earth_degree=int(args.ten_earth_degree),
                     moon_degree=int(args.ten_moon_degree),
@@ -815,8 +812,8 @@ def _build_specs(args: argparse.Namespace, period_s: float) -> list[TrajectorySp
     return specs
 
 
-def _nominal_separation(separations_km: list[float]) -> float:
-    """返回最接近 1 km 的扫描间隔，作为名义档。"""
+def _baseline_separation(separations_km: list[float]) -> float:
+    """返回最接近 1 km 的扫描间隔，作为基准算例。"""
     return float(min(separations_km, key=lambda value: abs(float(value) - 1.0)))
 
 
@@ -829,11 +826,11 @@ def _one_period_pairs(args: argparse.Namespace) -> list[tuple[float, float]]:
             for delta_cr in args.cr_deltas
         ]
     pairs = [(float(separation_km), 0.0) for separation_km in args.separations_km]
-    nominal_separation = _nominal_separation(args.separations_km)
+    baseline_separation = _baseline_separation(args.separations_km)
     for delta_cr in args.cr_deltas:
         if float(delta_cr) == 0.0:
             continue
-        pairs.append((nominal_separation, float(delta_cr)))
+        pairs.append((baseline_separation, float(delta_cr)))
     return pairs
 
 
@@ -911,8 +908,8 @@ def _level_rows(
 ) -> list[dict[str, Any]]:
     """汇总一周期或十周期的相对漂移表。"""
     rows: list[dict[str, Any]] = []
-    nominal_separation = _nominal_separation(args.separations_km)
-    nominal_tag = _separation_tag(nominal_separation)
+    baseline_separation = _baseline_separation(args.separations_km)
+    baseline_tag = _separation_tag(baseline_separation)
     for shadow_bodies in ((), DEFAULT_SHADOW_BODIES):
         tag = "on" if shadow_bodies else "off"
         if level == "one_period":
@@ -920,7 +917,7 @@ def _level_rows(
             pairs = _one_period_pairs(args)
         else:
             target_key = f"target_10p_{tag}"
-            pairs = [(nominal_separation, 0.0)]
+            pairs = [(baseline_separation, 0.0)]
         target_terminal = np.asarray(results[target_key]["terminal"], dtype=float)
         for separation_km, delta_cr in pairs:
             separation_tag = _separation_tag(separation_km)
@@ -928,8 +925,8 @@ def _level_rows(
                 tracker_key = f"tracker_1p_{separation_tag}_{tag}_dcr{_delta_tag(delta_cr)}"
                 control_key = f"control_1p_{separation_tag}_{tag}"
             else:
-                tracker_key = f"tracker_10p_{nominal_tag}_{tag}_dcr0"
-                control_key = f"control_10p_{nominal_tag}_{tag}"
+                tracker_key = f"tracker_10p_{baseline_tag}_{tag}_dcr0"
+                control_key = f"control_10p_{baseline_tag}_{tag}"
             if tracker_key not in results:
                 raise KeyError(f"结果缺少轨迹 {tracker_key}")
             tracker_terminal = np.asarray(results[tracker_key]["terminal"], dtype=float)
@@ -1070,9 +1067,9 @@ def _noise_rows(
 def _recommendation(rows: list[dict[str, Any]], existing: float) -> dict[str, Any]:
     """按 2 h 观测弧给出过程噪声建议值与区间。
 
-    下界与上界取当前扫描全部有效 2 h 档的最小与最大 q，并记录实际使用的
-    阴影与 Delta Cr 档位。名义档优先取阴影开启的 Delta Cr 0.3 档，扫描不含
-    该档时取最接近 0.3 的阴影开启档。
+    下界与上界取当前扫描全部有效 2 h 算例的最小与最大 q，并记录实际使用的
+    阴影与 Delta Cr 取值。基准算例优先取阴影开启的 Delta Cr 0.3 算例，扫描不含
+    该算例时取最接近 0.3 的阴影开启算例。
     """
     arc_rows = [row for row in rows if row["window"] == "2h"]
     if not arc_rows:
@@ -1162,7 +1159,7 @@ def _config_payload(
         "target_cr": float(args.target_cr),
         "cr_deltas": [float(value) for value in args.cr_deltas],
         "separations_km": [float(value) for value in args.separations_km],
-        "nominal_separation_km": float(_nominal_separation(args.separations_km)),
+        "baseline_separation_km": float(_baseline_separation(args.separations_km)),
         "shadow_bodies": list(DEFAULT_SHADOW_BODIES),
         "earth_degree": int(args.earth_degree),
         "moon_degree": int(args.moon_degree),
@@ -1224,7 +1221,7 @@ def run_study(args: argparse.Namespace) -> dict[str, Any]:
     config = _config_payload(args, seed, et0, period_s, elapsed)
     return {
         "config": config,
-        "model_card": _model_card_markdown(config),
+        "model_notes": _model_notes_markdown(config),
         "t0": t0_rows,
         "one_period": one_period,
         "ten_period": ten_period,
@@ -1241,8 +1238,8 @@ def run_study(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-def _model_card_markdown(config: dict[str, Any]) -> list[str]:
-    """返回结果表开头的模型卡行。"""
+def _model_notes_markdown(config: dict[str, Any]) -> list[str]:
+    """返回结果表开头的模型说明行。"""
     ten_periods = int(config["ten_periods"])
     ten_text = "十周期" if ten_periods == 10 else f"{ten_periods} 周期"
     return [
@@ -1261,7 +1258,7 @@ def _model_card_markdown(config: dict[str, Any]) -> list[str]:
         f" {config['tracker_area_to_mass']:g} m2/kg，Cr 取"
         f" {config['target_cr']:g} 加 Delta Cr。初始间隔沿目标相对月球的"
         "径向，相对速度为零。",
-        "阴影开启时使用地球与月球圆锥阴影，关闭时通量恒为 1。",
+        "阴影开启时使用地球与月球圆锥阴影，关闭时光照份额恒为 1。",
         "",
         "差分加速度是追踪器减目标的炮弹光压加速度之差。",
         "过程噪声换算同时给出连续白噪声 PSD q 与每弧段脉冲 Q。",
@@ -1293,7 +1290,7 @@ def _table_line(cells: list[str]) -> str:
 
 
 def _shadow_effect_identical(rows: list[dict[str, Any]]) -> bool:
-    """判断同一间隔与 Cr 档的阴影开与关结果是否在打印精度内相同。"""
+    """判断同一间隔与同一 Cr 差下，阴影开与关的结果是否在打印精度内相同。"""
     keyed = {(row["separation_km"], row["delta_cr"], row["shadow"]): row for row in rows}
     compared = False
     for (separation_km, delta_cr, shadow), row in keyed.items():
@@ -1317,7 +1314,7 @@ def _nominal_level_row(
     rows: list[dict[str, Any]],
     separation_km: float,
 ) -> dict[str, Any] | None:
-    """返回指定名义间隔、Delta Cr 0、阴影开的名义行。"""
+    """返回指定基准间隔、Delta Cr 0、阴影开的名义行。"""
     target = float(separation_km)
     for row in rows:
         if (
@@ -1334,12 +1331,12 @@ def format_markdown(payload: dict[str, Any]) -> str:
     config = payload["config"]
     ten_periods = int(config["ten_periods"])
     ten_period_text = "十周期" if ten_periods == 10 else f"{ten_periods} 周期"
-    nominal_separation = config.get("nominal_separation_km")
-    if nominal_separation is None:
-        nominal_separation = _nominal_separation(
+    baseline_separation = config.get("baseline_separation_km")
+    if baseline_separation is None:
+        baseline_separation = _baseline_separation(
             [float(value) for value in config["separations_km"]]
         )
-    nominal_separation = float(nominal_separation)
+    baseline_separation = float(baseline_separation)
     lines: list[str] = []
     lines.append("# 差分光压与过程噪声标定（#960）")
     lines.append("")
@@ -1388,16 +1385,16 @@ def format_markdown(payload: dict[str, Any]) -> str:
                 lines.append(
                     f"Delta Cr {max_delta_cr:g} 时 t0 差分加速度为 {_fmt_sci(maximum)} m/s2。"
                 )
-    one_nominal = _nominal_level_row(payload["one_period"], nominal_separation)
+    one_nominal = _nominal_level_row(payload["one_period"], baseline_separation)
     if one_nominal is not None:
         lines.append(
-            f"{nominal_separation:g} km 名义档、Delta Cr 0、阴影开时，一周期相对位置"
+            f"{baseline_separation:g} km 基准算例、Delta Cr 0、阴影开时，一周期相对位置"
             f" {_fmt(one_nominal['relative_position_km'], 3)} km，"
             f"相对速度 {_fmt(one_nominal['relative_velocity_m_s'], 3)} m/s，"
             f"差分光压归因位置 {_fmt(one_nominal['srp_induced_position_km'], 3)} km，"
             f"速度 {_fmt(one_nominal['srp_induced_velocity_m_s'], 3)} m/s。"
         )
-    ten_nominal = _nominal_level_row(payload["ten_period"], nominal_separation)
+    ten_nominal = _nominal_level_row(payload["ten_period"], baseline_separation)
     if ten_nominal is not None:
         lines.append(
             f"{ten_period_text}相对位置"
@@ -1414,7 +1411,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
             f"即 sigma_a = {_fmt_sci(recommendation['nominal']['sigma_a_axis_m_s2'])} m/s2，"
             f"区间为 q {_fmt_sci(recommendation['lower']['q_axis_m2_s3'])} 到"
             f" {_fmt_sci(recommendation['upper']['q_axis_m2_s3'])} m2/s3。"
-            f"名义档取阴影 {recommendation['nominal']['shadow']}、"
+            f"基准算例取阴影 {recommendation['nominal']['shadow']}、"
             f"Delta Cr {recommendation['nominal']['delta_cr']:g}。"
         )
         consistent = (
@@ -1429,14 +1426,14 @@ def format_markdown(payload: dict[str, Any]) -> str:
             ratio_constant = _fmt(recommendation["existing_ratio_constant"], 1)
             lines.append(
                 f"现有 {existing} m/s2 的过程噪声不能覆盖差分光压速度增量。"
-                f"按 sqrt PSD 口径，所需量级是现有的 {ratio_psd} 倍。"
-                f"按恒定加速度口径，所需量级是现有的 {ratio_constant} 倍。"
+                f"按 sqrt PSD 的解释，所需量级是现有的 {ratio_psd} 倍。"
+                f"按恒定加速度的解释，所需量级是现有的 {ratio_constant} 倍。"
             )
             if recommendation["consistent_as_q_direct"]:
                 if recommendation["period_consistent_as_q_direct"]:
                     lines.append(
                         "若该数字实际是 q，单位应为 m2/s3，则 2 h 弧与整周期"
-                        "都能覆盖，现有量级在 q 口径下自洽。"
+                        "都能覆盖，现有量级在 q 的解释下自洽。"
                     )
                 else:
                     period_ratio = _fmt(recommendation["period_ratio_q_direct"], 2)
@@ -1451,9 +1448,9 @@ def format_markdown(payload: dict[str, Any]) -> str:
                     f"所需 q 是现有的 {q_ratio} 倍。"
                 )
     lines.append("")
-    lines.append("## 口径")
+    lines.append("## 定义")
     lines.append("")
-    lines.extend(_model_card_markdown(config))
+    lines.extend(_model_notes_markdown(config))
     lines.append("")
     lines.append("### 配置")
     lines.append("")
@@ -1475,7 +1472,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
             "初始间隔",
             ", ".join(f"{value:g}" for value in config["separations_km"]) + " km",
         ),
-        ("名义间隔", f"{nominal_separation:g} km"),
+        ("基准间隔", f"{baseline_separation:g} km"),
         ("观测弧", f"{_fmt(config['observation_arc_s'], 0)} s"),
         ("传播容差", f"rtol {_fmt_sci(config['rtol'])}"),
         ("最大步长", f"{_fmt(config['max_step'], 0)} s"),
@@ -1510,7 +1507,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
                 "追踪器 Cr",
                 "Delta (Cr A/m) m2/kg",
                 "阴影",
-                "目标通量",
+                "目标光照份额",
                 "差分加速度 m/s2",
                 "分离散布 m/s2",
                 "绝对光压 m/s2",
@@ -1540,9 +1537,9 @@ def format_markdown(payload: dict[str, Any]) -> str:
         "相对位置与相对速度是末时刻追踪器减目标的状态模长。"
         "间隔变化是末时刻相对距离减初始间隔。"
         "差分光压位置与速度是失配相对状态减同参数对照相对状态后的模长，"
-        "消去共同引力项。对照轨迹只在名义间隔传播，其他间隔的差分光压列"
+        "消去共同引力项。对照轨迹只在基准间隔传播，其他间隔的差分光压列"
         "显示短横线。其他间隔的归因可按 "
-        f"{nominal_separation:g} km 名义档平移，依据是 t0 差分加速度的"
+        f"{baseline_separation:g} km 基准算例平移，依据是 t0 差分加速度的"
         "分离散布远小于加速度本身。"
     )
     lines.append("")
@@ -1557,8 +1554,8 @@ def format_markdown(payload: dict[str, Any]) -> str:
         lines.append(
             f"{ten_period_text}用地球 {config['ten_earth_degree']} 阶、月球"
             f" {config['ten_moon_degree']} 阶降阶模型，间隔"
-            f" {nominal_separation:g} km，Delta Cr 0。"
-            "差分光压归因口径与一周期表相同，是失配轨迹与同参数对照轨迹的"
+            f" {baseline_separation:g} km，Delta Cr 0。"
+            "差分光压归因的处理方式与一周期表相同，是失配轨迹与同参数对照轨迹的"
             "相对状态差，模长可以大于总相对距离。"
         )
         lines.append("")
@@ -1573,7 +1570,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
         "q 是连续白噪声加速度 PSD，sigma_a 是 sqrt(q)，两者按三维各向同性"
         "把矢量模折算到每轴。每弧段脉冲总量 Q_total = Delta v^2，表中 Q 每轴是"
         "各向同性折算后的对角元。这里把差分光压当作未建模加速度，用 q 覆盖"
-        "一个弧段内的速度增量，属于保守口径，不是统计噪声估计。"
+        "一个弧段内的速度增量，属于保守的取法，不是统计噪声估计。"
     )
     lines.append("")
     lines.append(
@@ -1653,7 +1650,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
                 [
                     "现有量级",
                     _fmt_sci(recommendation["existing_m_s2"]) + " m/s2",
-                    "按 sqrt PSD 口径 q = 1e-20 m2/s3",
+                    "按 sqrt PSD 的解释，q = 1e-20 m2/s3",
                 ]
             )
         )
@@ -1699,7 +1696,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
         )
         lines.append("")
         lines.append(
-            "0.7 到 1.3 倍按等效系数标定与阴影通量误差的保守幅值取，"
+            "0.7 到 1.3 倍按等效系数标定与阴影光照份额误差的保守幅值取，"
             "不是统计置信区间。滤波更新间隔不是 2 h 时取噪声表对应窗口的 q，"
             "不按 2 h 值外推。"
         )
@@ -1718,7 +1715,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
                 if recommendation["period_consistent_as_q_direct"]:
                     lines.append(
                         "若该数字实际是 q，单位应为 m2/s3，则 2 h 弧与整周期"
-                        "都能覆盖，现有量级在 q 口径下自洽。"
+                        "都能覆盖，现有量级在 q 的解释下自洽。"
                     )
                 else:
                     period_ratio = _fmt(recommendation["period_ratio_q_direct"], 2)
@@ -1739,8 +1736,8 @@ def format_markdown(payload: dict[str, Any]) -> str:
     lines.append("")
     lines.append("## 限制")
     lines.append("")
-    lines.append("- 单历元结果，不外推到其他季节或太阳角。")
-    lines.append("- 只含炮弹光压，不含 ECOM、姿态、热辐射压、地球反照与 TSI 变化。")
+    lines.append("- 单历元结果，不外推到其他季节或太阳方向。")
+    lines.append("- 只含炮弹光压，不含 ECOM、姿态、热再辐射、地球反照与 TSI 变化。")
     lines.append("- 阴影使用圆锥本影与半影模型，未含光行时、地球扁率与临边昏暗。")
     lines.append("- 差分加速度的弧段积分按同位置线性化，不重新传播追踪器。")
     lines.append(f"- 长弧月球 {config['ten_moon_degree']} 阶是降阶模型，结果表逐行标注。")
@@ -1749,7 +1746,7 @@ def format_markdown(payload: dict[str, Any]) -> str:
         " 14.752 d 计，绝对数值不可逐项对照。"
     )
     lines.append(
-        "- 默认档的长弧相对距离对应 #959 的 5815.902 km。与 #976 的"
+        "- 默认扫描的长弧相对距离对应 #959 的 5815.902 km。与 #976 的"
         " 19206.3 km 对照时注意成员差异，#976 为种子成员，本脚本为 33 点"
         " 0.0255 成员。"
     )

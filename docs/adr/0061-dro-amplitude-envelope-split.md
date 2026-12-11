@@ -3,15 +3,15 @@
 **状态**：已采纳（已实现，#838）
 **日期**：2026-10-29
 **相关 issue**：#838
-**相关**：ADR 0014（接口层与 `valid_ranges` 单一来源）、ADR 0029（统一 Rust 族生成）、ADR 0036（基线族数据集的完整覆盖口径）、ADR 0055（验收 oracle 类别）、#643（HALO/NRHO 取值域放宽的先例）
+**相关**：ADR 0014（接口层与 `valid_ranges` 单一来源）、ADR 0029（统一 Rust 族生成）、ADR 0036（基线族数据集的完整覆盖约定）、ADR 0055（验收 oracle 类别）、#643（HALO/NRHO 取值域放宽的先例）
 
 ## 背景
 
-issue #838 报告 `design_orbit` 与 `orbit_family_generation` 的 DRO 振幅域都停在 110000 km，而算法层族生成可以继续到 17.5 天以上。复核确认两个 Pydantic 请求模型都拒绝 150000 km，`valid_ranges` 同源报告 1737 到 110000 km。算法层 `design_dro_family(150000, 400000, n_orbits=8)` 正常收敛，成员振幅 150848 到 173420 km，周期 21.25 到 22.69 天，闭合误差 5e-14 到 7e-12。族生成窗口 390000 到 410000 km 与 475000 到 485000 km 也收敛，后者的闭合误差约 5e-11。110000 km 这个上限来自 #502，照单轨 DRO 的口径复制，没有按族生成与星历修正各自的能力标定。
+issue #838 报告 `design_orbit` 与 `orbit_family_generation` 的 DRO 振幅域都停在 110000 km，而算法层族生成可以继续到 17.5 天以上。复核确认两个 Pydantic 请求模型都拒绝 150000 km，`valid_ranges` 同源报告 1737 到 110000 km。算法层 `design_dro_family(150000, 400000, n_orbits=8)` 正常收敛，成员振幅 150848 到 173420 km，周期 21.25 到 22.69 天，闭合误差 5e-14 到 7e-12。族生成窗口 390000 到 410000 km 与 475000 到 485000 km 也收敛，后者的闭合误差约 5e-11。110000 km 这个上限来自 #502，照单轨 DRO 的定义复制，没有按族生成与星历修正各自的能力标定。
 
 两个接口不是同一动力学模型下的同一能力。`orbit_family_generation` 返回 CR3BP 周期族成员，族参数沿单周期族延拓，实际覆盖可以到 27.3 天量级。`design_orbit` 返回经过星历修正的任务轨道，修正的可达振幅受多重打靶收敛能力限制。把两者绑在同一个振幅上限，会让其中一个接口声明超出或低于自身能力。
 
-星历修正的实测边界是 150000 km。绕过请求模型校验后，`design_orbit` 在 150000 km、默认一年 duration 下返回 CONVERGED，修正耗时约 108 秒。200000 km 在 80 次迭代后位置残差 0.628 km，不收敛，容差 0.02 km。300000 km 在 21 次迭代后停住，位置残差 141.8 km。400000 km 在 17 次迭代后停住，位置残差 305.7 km。把每圈 patch 节点从 8 个增加到 16 个或 32 个，200000 km 的残差不变。400000 km 改用 segmented 也在第 1 段失败，残差 305.8 km。收敛边界不是族折叠点，增加节点密度或换修正方法都不能简单移动它。
+星历修正的实测边界是 150000 km。绕过请求模型校验后，`design_orbit` 在 150000 km、默认一年 duration 下返回 CONVERGED，修正耗时约 108 秒。200000 km 在 80 次迭代后位置残差 0.628 km，不收敛，容差 0.02 km。300000 km 在 21 次迭代后停住，位置残差 141.8 km。400000 km 在 17 次迭代后停住，位置残差 305.7 km。把每圈打靶节点从 8 个增加到 16 个或 32 个，200000 km 的残差不变。400000 km 改用 segmented 也在第 1 段失败，残差 305.8 km。收敛边界不是族折叠点，增加节点密度或换修正方法都不能简单移动它。
 
 ## 决策
 
@@ -20,12 +20,12 @@ issue #838 报告 `design_orbit` 与 `orbit_family_generation` 的 DRO 振幅域
 3. DRO 轨道设计振幅上界取 150000 km。150000 km 是默认一年 duration 下已验证的保守上界，覆盖 21.25 天。200000 km 及以上的星历修正不收敛，不能在本 issue 中声明。该上界不是精确的收敛边界，而是当前默认修正设置下有实证的最高采样点。
 4. DPO 的振幅上界维持 110000 km。DPO 与 DRO 共用设计侧常量 `_DRO_DPO_RANGES`，实现时拆分为两个常量，DRO 按决策 3 放宽，DPO 保持现状。标定显示 `design_dpo` 的实际可达上端在 22500 km 与 23000 km 之间，110000 km 远高于它的实际可达域，另开 #841 标定并收窄。
 5. 删除 `design_orbit` 算法层的 `_validate_params`。该函数没有调用点，DRO 振幅检查永远不会执行，实际拦截只在请求模型。ADR 0014 决策 8 要求校验器与 `valid_ranges` 共用一份规则，保留第二份常量只会再次漂移。删除后算法层不再持有 DRO 振幅常量。
-6. 大振幅星历修正另开 follow-up issue。本 issue 不承担把 `design_orbit` 推到 200000 km 以上的数值工作，但把 200000、300000、400000 km 的失败数据、节点密度与 segmented 的排除结果写进 #840，避免重复排查。
+6. 大振幅星历修正另开后续 issue。本 issue 不承担把 `design_orbit` 推到 200000 km 以上的数值工作，但把 200000、300000、400000 km 的失败数据、节点密度与 segmented 的排除结果写进 #840，避免重复排查。
 
 ## 考虑过的替代方案
 
 - 两层统一到 400000 km。这是 issue 原始方案一。实测 200000 km 以上星历修正不收敛，统一到 400000 km 需要先解决修正路径，属于独立的数值工作，不应阻塞族生成能力的释放。
-- 维持 110000 km 并收窄算法层。这是 issue 原始方案二。族生成在 390000 到 410000 km 与 475000 到 485000 km 已验证收敛，按方案二会让一个已经工作的能力从公开面消失，也与 ADR 0036 的完整覆盖口径冲突。
+- 维持 110000 km 并收窄算法层。这是 issue 原始方案二。族生成在 390000 到 410000 km 与 475000 到 485000 km 已验证收敛，按方案二会让一个已经工作的能力从公开面消失，也与 ADR 0036 的完整覆盖约定冲突。
 - 只放宽族生成，轨道设计维持 110000 km。这保留了族能力，但把 150000 km 已验证的星历设计能力也挡在接口外。实测 150000 km 可以在默认设置下收敛，没有理由不回填。
 
 ## 数值证据
@@ -44,7 +44,7 @@ issue #838 报告 `design_orbit` 与 `orbit_family_generation` 的 DRO 振幅域
 - `orbit_family_generation` 可以返回 18 到 27.3 天的 DRO 成员，`design_orbit` 的 DRO 星历轨道覆盖到 21.25 天量级。调用方需要按能力选择接口，不能假定两者振幅域相同。
 - DPO 的 110000 km 声明远高于实测可达上端 22500 到 23000 km，由 #841 标定并收窄。
 - 大振幅星历修正的后续工作有独立的 #840，不在 #838 内完成。
-- 默认 pytest 只验证请求模型接受新边界与 `valid_ranges` 同源，大振幅星历收敛的长弧验证放在手工诊断脚本，符合 ADR 0037 的测试分层。复跑入口是 `scripts/verify_dro_amplitude_envelope.py`，默认档 200000 km，`--probe-failures` 追加 250000、300000、400000 km 的算法层探测。
+- 默认 pytest 只验证请求模型接受新边界与 `valid_ranges` 同源，大振幅星历收敛的长弧验证放在手工诊断脚本，符合 ADR 0037 的测试分层。复跑入口是 `scripts/verify_dro_amplitude_envelope.py`，默认算例 200000 km，`--probe-failures` 追加 250000、300000、400000 km 的算法层探测。
 
 ## 修订（2026-10-29，#840）：修正收敛不等于长期星历有界
 
@@ -108,7 +108,7 @@ issue #838 报告 `design_orbit` 与 `orbit_family_generation` 的 DRO 振幅域
 3. DPO 轨道设计振幅上界取 27500 km，低于折叠极值 27752 km 约 250 km，也低于设计侧行走实达边界 27550 km。请求模型与 `valid_ranges` 同源报告 1737 到 27500 km，越界请求在校验层确定性拒绝，不进入族行走。原决策 4 的 110000 km 与本节之前的 22500 至 23000 km 记录撤销。
 4. 新增回归测试 `tests/algorithm/family/test_dpo_principal_branch.py`：20000 km 返回单圈主族成员（周期 0.70 至 0.85 TU），27500 km 稳定收敛且近月点在月面以上，闭合误差不超过 1e-10。
 
-不重建 packaged baseline dpo 的历史成员，既有数据保留。下次重新生成基线时 DPO 成员将按主族单圈分支输出，高振幅请求会在族行走中如实失败并跳过。
+不重建随包基线 dpo 的历史成员，既有数据保留。下次重新生成基线时 DPO 成员将按主族单圈分支输出，高振幅请求会在族行走中如实失败并跳过。
 
 ## 修订（2026-10-30，#841 复审）：DPO 默认时长按圈数折算
 
@@ -118,36 +118,36 @@ issue #838 报告 `design_orbit` 与 `orbit_family_generation` 的 DRO 振幅域
 
 | duration | 圈数 | 节点数 | 结果 |
 | --- | --- | --- | --- |
-| 两圈（约 6.7 天） | 2 | 128 | 23 秒收敛，残差低于 2e-2 km，端到端 49.6 秒（含族行走 28 秒） |
+| 两圈（约 6.7 天） | 2 | 128 | 23 秒收敛，残差低于 2e-2 km，全流程 49.6 秒（含族行走 28 秒） |
 | 10 天 | 4 | 256 | 单段 40 分钟后残差 3.3e-2 km，两段合并 12 次迭代后残差 4.1e-2 km，均未达容差 |
 | 30 天，16 点/圈 | 9 | 144 | 第三层合并失败，残差 3.493e-1 km，659 秒 |
 | 一年 | 110 | 7040 | 66 分钟未完成，常驻内存 2.4 GB |
 
 30 天一行说明降低每圈节点数换不来可完成的长弧修正，因此不改 `_DPO_POINTS_PER_REV`。
 
-振幅上界另按默认两圈做端到端复核：
+振幅上界另按默认两圈做全流程复核：
 
 | 振幅 km | 单圈周期 | 两圈时长 | 结果 |
 | --- | --- | --- | --- |
-| 20000 | 3.33 天 | 6.65 天 | 收敛，端到端 49.6 秒 |
-| 27000 | 7.16 天 | 14.32 天 | 收敛，端到端 168.7 秒 |
+| 20000 | 3.33 天 | 6.65 天 | 收敛，全流程 49.6 秒 |
+| 27000 | 7.16 天 | 14.32 天 | 收敛，全流程 168.7 秒 |
 | 27500 | 7.99 天 | 16.0 天 | 分段打靶段 1 未收敛，残差 2.869e1 km，321.9 秒 |
 
-族行走能到 27500 km，默认设置的星历修正不能，因此公开上界从 27500 km 收到 27000 km，与 DRO 取端到端实测可达点的口径一致。27500 km 的单圈请求（8 天）同样失败，残差与两圈一致，说明是该成员的星历转换不可收敛，不是时长问题。复核脚本 `scripts/verify_dpo_design_envelope.py` 可复跑 20000、27000 与 27500 三点。
+族行走能到 27500 km，默认设置的星历修正不能，因此公开上界从 27500 km 收到 27000 km，与 DRO 取全流程实测可达点的约定一致。27500 km 的单圈请求（8 天）同样失败，残差与两圈一致，说明是该成员的星历转换不可收敛，不是时长问题。复核脚本 `scripts/verify_dpo_design_envelope.py` 可复跑 20000、27000 与 27500 三点。
 
 决策更新：
 
 1. DPO 的默认时长从一年改为两圈，由算法层按修正后的单圈周期折算（`_resolve_dpo_duration`），请求模型的 `duration` 对 DPO 保持 `None`。折算依赖振幅决定的周期，模型层拿不到。
 2. DPO 的时长上限取两圈，超过时在参数层抛 `ValueError`，报出该成员的单圈周期、时长上限、当前请求。原先一年默认在默认振幅下对应 110 圈，实测无法完成，声明与可实现能力不符。
 3. DPO 轨道设计振幅上界从 27500 km 收到 27000 km，请求模型与 `valid_ranges` 同源，越界请求在校验层确定性拒绝。
-4. 新增端到端测试 `tests/algorithm/design/test_design_orbit_smoke.py::test_design_orbit_dpo_default_rev_budget_smoke`、时长边界测试 `tests/algorithm/design/test_dpo_duration_budget.py` 与 Facade 层的 `tests/api/test_facade.py` 拒绝用例，钉住默认振幅 20000 km 的收敛、时长为两圈以及超限请求的 INVALID_PARAMS 翻译。上界 27000 km 与上界外 27500 km 由 `scripts/verify_dpo_design_envelope.py` 复核。
-5. 长弧 DPO 星历要求 segmented 修正改用规模随圈数线性增长的求解方式，属独立数值工作，不在本 PR 内完成。
+4. 新增完整调用路径测试 `tests/algorithm/design/test_design_orbit_smoke.py::test_design_orbit_dpo_default_rev_budget_smoke`、时长边界测试 `tests/algorithm/design/test_dpo_duration_budget.py` 与 Facade 层的 `tests/api/test_facade.py` 拒绝用例，固定默认振幅 20000 km 的收敛、时长为两圈以及超限请求的 INVALID_PARAMS 翻译。上界 27000 km 与上界外 27500 km 由 `scripts/verify_dpo_design_envelope.py` 复核。
+5. 长弧 DPO 星历要求 segmented 修正改用规模随圈数线性增长的求解方式，属独立数值工作，不在本 MR 内完成。
 
 ## 修订（2026-11-07，#861）：DPO 族生成入口与独立包络
 
 #861 把 DPO 补进族生成。此前 `orbit_family_generation` 只有 DRO 与 RO 两个不带平动点的族，DPO 的基线数据由生成脚本按 `design_dpo` 振幅网格逐条拼装，调用方无法按族生成。
 
-Rust `family_generation` 新增 `dpo` 规格，复用固定 x0 的对称修正，种子取 `_DPO_SEED_*`（x0=0.96181641，振幅约 10007 km）。修正后依次校验顺行月心角动量、整周期绕月圈数与 1 的偏差不超过 0.05、周期相对初猜的突变不超过 30%。修正链的收敛容差按迭代内积分容差 `Context.rtol` 的 100 倍派生并以成员闭合契约 1e-8 封顶，与 Python `DifferentialCorrection` 的噪声间隔规则一致。固定 1e-12 容差时修正链在高振幅端停滞（修正量过小），按该规则派生后同一链可继续到设计侧实测上界。族行走的 x0 步长取 0.001，修正或校验失败时减半至 1e-4。先按请求方向行走，再走反方向补齐窗口另一侧。相邻链点的 Jacobi 常数差超过 0.1 按跳支处理，减半步长重试。成员按振幅升序，至多 `n_orbits` 条。
+Rust `family_generation` 新增 `dpo` 规格，复用固定 x0 的对称修正，种子取 `_DPO_SEED_*`（x0=0.96181641，振幅约 10007 km）。修正后依次校验顺行月心角动量、整周期绕月圈数与 1 的偏差不超过 0.05、周期相对初猜的突变不超过 30%。修正链的收敛容差按迭代内积分容差 `Context.rtol` 的 100 倍派生并以成员闭合约定 1e-8 封顶，与 Python `DifferentialCorrection` 的噪声间隔规则一致。固定 1e-12 容差时修正链在高振幅端停滞（修正量过小），按该规则派生后同一链可继续到设计侧实测上界。族行走的 x0 步长取 0.001，修正或校验失败时减半至 1e-4。先按请求方向行走，再走反方向补齐窗口另一侧。相邻链点的 Jacobi 常数差超过 0.1 按跳支处理，减半步长重试。成员按振幅升序，至多 `n_orbits` 条。
 
 包络。族生成振幅包络与设计侧 27000 km 上限分开标定。主族单圈折叠极值 27752 km，族生成上界取 27500 km，低于折叠极值 252 km。下界沿用月心族的 1737 km。debug 构建的标定实测：
 
@@ -160,16 +160,16 @@ Rust `family_generation` 新增 `dpo` 规格，复用固定 x0 的对称修正�
 
 接口。`FamilyGenerationRequest` 增加 DPO，默认窗口 2000 到 27000 km，`continuation_direction` 取 `decrease-x0` 或 `increase-x0`，`sampling_mode` 为 `natural-x0`，DPO 不绑定平动点。`valid_ranges` 的 `family_generation_ranges.DPO` 与请求校验同源报告 1737 到 27500 km。`catalog_sweep` 增加 DPO 的一维振幅网格，这是扫描面里第一个无平动点族，网格展开与逐点调用在缺省平动点时传 `None`，`CatalogSweepPointOutcome.libration_point` 随之为空。DRO 与 RO 仍不进扫描。
 
-测试。Rust 侧 `dpo_members_stay_in_window_prograde_and_sorted`、`dpo_walks_opposite_direction_then_covers_window`、`dpo_rejects_degenerate_amplitude_window` 与统一结果契约覆盖顺行、单圈、窗口、排序与退化输入。Python 侧 `tests/algorithm/family/test_dpo_family.py` 覆盖成员与 `design_dpo` 的同振幅一致性，`tests/algorithm/test_catalog_sweep.py` 与 `tests/api/test_facade_catalog.py` 覆盖无平动点扫描与入库。
+测试。Rust 侧 `dpo_members_stay_in_window_prograde_and_sorted`、`dpo_walks_opposite_direction_then_covers_window`、`dpo_rejects_degenerate_amplitude_window` 与统一结果约定覆盖顺行、单圈、窗口、排序与退化输入。Python 侧 `tests/algorithm/family/test_dpo_family.py` 覆盖成员与 `design_dpo` 的同振幅一致性，`tests/algorithm/test_catalog_sweep.py` 与 `tests/api/test_facade_catalog.py` 覆盖无平动点扫描与入库。
 
-随包 baseline dpo 数据已按新入口重新生成，100 条成员覆盖 8084 到 26963 km，成员参数改记 `amplitude_km`。生成脚本改用族生成入口，删除振幅网格替身。
+随包基线 dpo 数据已按新入口重新生成，100 条成员覆盖 8084 到 26963 km，成员参数改记 `amplitude_km`。生成脚本改用族生成入口，删除振幅网格替身。
 
 ## 修订（2026-11-07，#860）：Lyapunov 族生成振幅包络
 
 `orbit_family_generation` 新增 LYAPUNOV 后，按本 ADR 决策 1 为族生成侧单独
 标定振幅包络，与 `design_orbit` 的 5000 到 60000 km 设计包络分开。
 
-L1：窗口 180000 到 200000 km 收敛，成员 181683、190751、199310 km；
+L1：窗口 180000 到 200000 km 收敛，成员 181683、190751、199310 km。
 窗口 200000 到 210000 km 也收敛，成员 200765、204796、209835 km。细步
 振幅间隔的标定轨迹收集到 271803 km 后修正停滞，该成员周期 6.928 TU、
 x0=0.598414、Jacobi 2.88331，闭合误差 2.4e-12。族生成上界取 200000

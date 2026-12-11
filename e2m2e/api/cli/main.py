@@ -6,7 +6,7 @@
 部署入口：mcp-serve（MCP 部署薄包装）、serve-stdio（GUI sidecar 入口，
 ADR 0035）。
 
-约定：信封 JSON 写 stdout；进度与 argparse 用法错误写 stderr；信封
+约定：信封 JSON 写 stdout。进度与 argparse 用法错误写 stderr。信封
 `status=ok` 退出码 0，`error` 非 0。长任务工具改跑 worker 子进程
 （路由清单在执行核心 LONG_RUNNING_TOOLS，#601），Ctrl-C kill 子进程。
 """
@@ -33,7 +33,7 @@ __all__ = ["main", "build_parser", "tool_subcommands"]
 
 
 def tool_subcommands(facade: Facade) -> dict[str, ToolInfo]:
-    """CLI 子命令清单：连字符命名 → 工具元数据（placeholder 不注册）。"""
+    """CLI 子命令清单：连字符命名对应工具元数据（placeholder 不注册）。"""
     return {
         info.name.replace("_", "-"): info
         for info in tool_inventory(facade)
@@ -42,7 +42,7 @@ def tool_subcommands(facade: Facade) -> dict[str, ToolInfo]:
 
 
 def _unwrap_optional(annotation: Any) -> Any:
-    """拆出可选注解的唯一非空成员（Optional[X] 与 X | None 两种写法）；其余原样。
+    """拆出可选注解的唯一非空成员（Optional[X] 与 X | None 两种写法）。其余原样返回。
 
     Python 3.14 起两种写法的 origin 统一为 typing.Union，更早版本的
     X | None 是 types.UnionType，二者都要识别。
@@ -57,10 +57,10 @@ def _unwrap_optional(annotation: Any) -> Any:
 def _add_field_option(parser: argparse.ArgumentParser, name: str, field: Any) -> None:
     """把请求模型字段映射为命令行选项。
 
-    标量按类型；bool 用 --x/--no-x；Enum 与 Literal 用 choices；容器/
+    标量按类型。bool 用 --x/--no-x。Enum 与 Literal 用 choices。容器/
     任意类型（epoch、target_ephemeris 等）无法自然扁平化，接受 JSON
     字符串（--help 中注明），Pydantic 校验仍由模型负责。必填性与默认
-    值、类型名写进帮助文本（--help 契约，#602 故事 2）。
+    值、类型名写进帮助文本（--help 约定，#602 故事 2）。
     """
     flag = "--" + name.replace("_", "-")
     description = (field.description or "").strip()
@@ -114,7 +114,7 @@ def _add_field_option(parser: argparse.ArgumentParser, name: str, field: Any) ->
 def _build_tool_subparser(
     sub: argparse._SubParsersAction, facade: Facade, command: str, info: ToolInfo
 ) -> None:
-    # 属主解析跨暴露类（ADR 0043）：方法可能住在 catalog/spatiography 类上。
+    # 属主解析跨暴露类（ADR 0043）：方法可能定义在 catalog/spatiography 类上。
     method = resolve_tool_method(facade, info.name)
     if method is None:  # pragma: no cover - 清单与方法同源，防御分支
         raise LookupError(f"工具清单条目无属主：{info.name}")
@@ -129,7 +129,7 @@ def build_parser(facade: Facade | None = None) -> argparse.ArgumentParser:
     """构建命令行解析器。
 
     Args:
-        facade: 工具子命令从它的 `tool_inventory` 派生；None 时只注册
+        facade: 工具子命令从它的 `tool_inventory` 派生。None 时只注册
             部署子命令（向后兼容既有调用）。
     """
     parser = argparse.ArgumentParser(
@@ -167,7 +167,7 @@ def _run_via_worker(
 ) -> envelope.Envelope:
     """长任务工具经 worker 子进程执行（#601 同款协议，同步泵）。
 
-    进度行转发 stderr；KeyboardInterrupt（Ctrl-C）kill 子进程后重抛——
+    进度行转发 stderr。KeyboardInterrupt（Ctrl-C）kill 子进程后重抛。
     进程 kill 是打断 GIL 释放下 Rust 长计算的唯一可靠手段。
     """
     proc = subprocess.Popen(
@@ -246,7 +246,7 @@ def _run_serve_stdio(facade: Facade) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    # 工具子命令从 Facade 派生；Facade() 构造廉价（存配置 + 目录扫描），
+    # 工具子命令从 Facade 派生。Facade() 构造廉价（存配置 + 目录扫描），
     # --help 与部署子命令也顺带获得完整工具清单。
     facade = Facade(config=Config())
     args = build_parser(facade).parse_args(argv)

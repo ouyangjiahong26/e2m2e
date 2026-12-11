@@ -1,7 +1,7 @@
-"""MBSE 受管产物的漂移门禁自测。
+"""MBSE 受管生成文件的漂移门禁自测。
 
 守护 ``scripts/check_mbse_drift.py`` 与 ``scripts/generate_mbse_diagrams.py``：
-仓库当前提交的产物必须与模型源文件一致，模型改动或产物被手改都要报出，
+仓库当前提交的生成文件必须与模型源文件一致，模型改动或生成文件被手改都要报出，
 生成器写出的清单要能被门禁判定为最新。``scripts/`` 不是包，按文件路径加载。
 """
 
@@ -59,7 +59,7 @@ def _synthetic_tree(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]
 
 
 def test_committed_artifacts_are_fresh():
-    """仓库提交的产物与当前模型一致。"""
+    """仓库提交的生成文件与当前模型一致。"""
     assert _GATE.check() == []
 
 
@@ -74,7 +74,7 @@ def test_missing_manifest_is_reported(tmp_path):
 
 
 def test_model_source_change_is_reported(tmp_path):
-    """模型源文件改动而产物未重生成时报出该文件。"""
+    """模型源文件改动而生成文件未重新生成时报出该文件。"""
     root, artifacts = _synthetic_tree(tmp_path)
     (root / "e2m2e" / "mbse" / "model.py").write_text("MODEL = 2\n", encoding="utf-8")
 
@@ -94,7 +94,7 @@ def test_added_model_source_is_reported(tmp_path):
 
 
 def test_edited_artifact_is_reported(tmp_path):
-    """产物被手改时报出该产物。"""
+    """生成文件被手改时报出该文件。"""
     root, artifacts = _synthetic_tree(tmp_path)
     (artifacts / "bdd-data.md").write_text("# 手改\n", encoding="utf-8")
 
@@ -127,7 +127,7 @@ def test_generator_manifest_matches_fresh_artifacts(tmp_path):
 
 
 def test_regeneration_removes_untracked_artifacts(tmp_path):
-    """产物目录只保留本次生成的文件，残留稿件被清掉。"""
+    """输出目录只保留本次生成的文件，残留稿件被清掉。"""
     generator = _load("generate_mbse_diagrams", _GENERATOR_SCRIPT)
     (tmp_path / "stale.md").write_text("# stale\n", encoding="utf-8")
 

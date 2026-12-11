@@ -39,7 +39,7 @@ class CorrectionConfig:
 
     对称性、固定参数、自由变量与约束的单一数据对象：由
     ``family.strategies`` 工厂函数构造、``DifferentialCorrection.configure``
-    消费。
+    使用。
 
     Attributes:
         setup_type: 修正配置类型标识符。
@@ -69,7 +69,7 @@ class DifferentialCorrection:
 
     周期轨道微分修正的问题构造入口。
 
-    对称性配置、自由变量和结果编排保留在 Python；残差、STM 雅可比、Newton
+    对称性配置、自由变量和结果编排保留在 Python。残差、STM 雅可比、Newton
     修正与收敛判定只由 Rust CR3BP 内核执行。
     """
 
@@ -78,7 +78,7 @@ class DifferentialCorrection:
     DEFAULT_DAMPING_FACTOR = 1.0
     # Newton 迭代内增广状态（6+36 STM）传播的筛选级容差。修正
     # 闭环只需中间精度（残差评估/雅可比），研究级 1e-12 使单次 STM
-    # 传播成本不可接受；1e-10 对 1e-6 级闭合判据精度足够。最终轨道
+    # 传播成本不可接受。1e-10 对 1e-6 级闭合判据精度足够。最终轨道
     # 编排（_create_corrected_orbit）仍用 dynamics 的研究级容差。
     DEFAULT_INTEGRATION_TOLERANCE = 1e-10
     VALID_SETUP_TYPES = [
@@ -109,9 +109,9 @@ class DifferentialCorrection:
         self.free_variables = free_vars or []
         self.tolerance = self.DEFAULT_TOLERANCE
         # 迭代内积分容差：默认修正级 1e-10（DEFAULT_INTEGRATION_TOLERANCE），
-        # 与 dynamics.rtol（研究级 1e-12，影响最终轨迹编排）解耦；显式传入
+        # 与 dynamics.rtol（研究级 1e-12，影响最终轨迹编排）解耦。显式传入
         # 时覆盖。收敛判据 self.tolerance 低于 100×integration_rtol 时 Newton
-        # 可能因积分噪声停滞（由 stagnation_limit 兜底盘整为 MAX_ITERATIONS），
+        # 可能因积分噪声停滞（由 stagnation_limit 归为 MAX_ITERATIONS），
         # 需要更紧闭合时应同步调紧 integration_rtol。
         self.integration_rtol = (
             integration_rtol if integration_rtol is not None else self.DEFAULT_INTEGRATION_TOLERANCE

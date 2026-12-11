@@ -1,6 +1,6 @@
-"""tests/orbit_design 标准种子矩阵。
+"""tests/algorithm/design 标准种子矩阵。
 
-集中登记各轨道族的类型 × 平动点 → 标准初猜参数映射，供 correction/
+集中登记各轨道族的类型 × 平动点到标准初猜参数的映射，供 correction/
 continuation/multiple_shooting/ephemeris 等后续阶段测试统一取用，避免
 标准参数散落各测试。
 
@@ -24,7 +24,7 @@ LISSAJOUS: dict[int, dict[str, float]] = {
 }
 
 # --- Axial: compute_axial_initial_guess(dynamics, collinear_point, vz0) ---
-# 分岔种子由内部 Lyapunov 垂直临界扫描决定，此处只登记平动点；vz0 由调用方给。
+# 分岔种子由内部 Lyapunov 垂直临界扫描决定，此处只登记平动点。vz0 由调用方给。
 AXIAL_POINTS = (1, 2)
 
 # --- Triangular: compute_triangular_initial_guess(
@@ -37,35 +37,35 @@ TRIANGULAR: dict[int, dict[str, float]] = {
 
 # --- 阶段 2：修正/延拓标准种子（来源标注于各条）---
 
-# DRO 地月种子见 tests.algorithm.dro_seed（全套件单一来源）；本目录在
-# qiao 口径 mu 下仅作初猜，实测 2 次迭代收敛到本 mu 真解。
+# DRO 地月种子见 tests.algorithm.dro_seed（全套件单一来源）。本目录的
+# mu 取 qiao 文献参数，种子在该 mu 下仅作初猜，实测 2 次迭代收敛到本 mu 真解。
 
-# Halo 族种子面外振幅（无量纲，Richardson 三阶近似在小振幅下精度高；
+# Halo 族种子面外振幅（无量纲，Richardson 三阶近似在小振幅下精度高，
 # 与 data/templates/seed._HALO_SEED_Z0 一致）。北族 halo_class=0。
 HALO_SEED_Z0 = 0.001
 HALO_SEED_CLASS = 0
 HALO_SEED_POINTS = (1, 2)  # L1、L2
 
-# Axial 族种子面外速度（无量纲 DU/TU；与 _AXIAL_SEED_VZ0 一致）
+# Axial 族种子面外速度（无量纲 DU/TU，与 _AXIAL_SEED_VZ0 一致）
 # axial 修正/延拓测试已按 ADR 0037 移出默认套件（单次修正 ~2 min，耗时过长），
 # 种子登记保留供回归测试取用。
 AXIAL_SEED_VZ0 = 0.001
 AXIAL_SEED_POINT = 1  # L1
 
-# DPO 族标准种子（data/templates/seed._DPO_SEED_*；顺行 vy0<0，主族单圈成员。
+# DPO 族标准种子（data/templates/seed._DPO_SEED_*，顺行 vy0<0，主族单圈成员。
 # 双圈种子会让族行走落到多圈分支，见 #841）
 DPO_X0 = 0.96181641
 DPO_VY0 = -0.6578695709297038
 DPO_PERIOD = 0.24919405111373913
 
 # Lyapunov L1 平面族：种子由共线点面内线性模态构造（x0 = x_L1 - 偏移，
-# vy0 由特征向量相位定出使 y(0)=x_dot(0)=0；构造方式与
+# vy0 由特征向量相位定出使 y(0)=x_dot(0)=0。构造方式与
 # axial_initial_guess._correct_lyapunov_fixed_x0 的 guess=None 分支一致）。
 LYAPUNOV_POINT = 1
 LYAPUNOV_OFFSET = 0.01  # x0 = x_L1 - offset（DU）
 
 # 三角平动点区域的周期族：三模态 Triangular 初猜（TRIANGULAR 的 amplitude_in/out）
-# 是拟周期的，无周期修正 setup；修正/延拓测试改用 SPO（L4/L5 短周期族，
+# 是拟周期的，无周期修正 setup。修正/延拓测试改用 SPO（L4/L5 短周期族，
 # 该区域唯一可用全周期闭合修正的周期族）。
 SPO_SEED_POINT = 4  # L4
 SPO_SEED_AMPLITUDE_KM = 1000.0

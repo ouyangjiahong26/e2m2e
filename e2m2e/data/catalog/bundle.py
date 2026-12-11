@@ -1,13 +1,13 @@
-"""基线分发包（ADR 0045 决策 8；ADR 0047 出包）：v1 族束传输格式 → v2
-成员记录展开。
+"""基线分发包（ADR 0045 决策 8，ADR 0047 出包）：v1 族束传输格式展开为
+v2 成员记录。
 
 族束（data-baseline 分发包与仓库回归夹具同形态）是分发与压缩的传输单元，
 不是轨道记录：JSON 元数据 + ``members`` 成员表 + ``cr3bp/members/``
 段数组，冻结在 v1 布局。显式导入（``baseline.py``）把每束展开为
-逐成员的 v2 轨道记录——库内只有一种记录形态。
+逐成员的 v2 轨道记录。库内只有一种记录形态。
 
 束的 ``record_id``（如 ``baseline-halo-l2``）即展开成员的 ``family_id``
-（生成批次标识）；成员 ``record_id`` 确定性命名
+（生成批次标识）。成员 ``record_id`` 确定性命名
 （``{family_id}-m{index:04d}``），同版本重复导入零副作用。
 """
 
@@ -32,7 +32,7 @@ def expand_bundle(
     """把一个族束展开为成员记录列表 ``(meta, arrays)``（v2，一轨一记录）。
 
     共享的运行级溯源（请求快照、requested/generated、mu、特征长度、
-    基线版本）随每条成员记录走——同一次生成写下的同一来源，不会漂移。
+    基线版本）随每条成员记录保存，是同一次生成写下的同一来源，不会漂移。
     成员分类：jacobi 取成员值（单点包络），主振幅按成员存储段几何
     重算（km，多数基线族成员只存初态时为 0，参数振幅在
     ``scalars.amplitude_km``），实测标签取成员 primary。
@@ -67,7 +67,7 @@ def expand_bundle(
                 "has_ephemeris": False,
                 "taxonomy_labels": [label] if label else None,
             },
-            # 状态三元组继承束记录：成员的来历（含软失败的族）不粉饰。
+            # 状态三元组继承束记录：成员的来历（含软失败的族）如实保留。
             "status": bundle_meta["status"],
             "cause": bundle_meta["cause"],
             "message": bundle_meta["message"],

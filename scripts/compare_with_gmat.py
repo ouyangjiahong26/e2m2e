@@ -4,7 +4,7 @@
 ``generate_gmat_leo_script.py`` 生成、并经 GMAT 运行后产出的报告文件。
 若报告文件不存在，脚本会提示运行 GMAT 的命令并退出。
 
-两侧口径不同：GMAT 脚本不写星历文件与 GM，用默认星历与自带 GM，e2m2e 用 de440s 与
+两侧取值不同：GMAT 脚本不写星历文件与 GM，用默认星历与自带 GM，e2m2e 用 de440s 与
 ``constants.toml`` 的 GM。残差只作诊断量打印，不设目标，也不据此判定对错（#932）。
 """
 
@@ -19,7 +19,7 @@ import numpy as np
 import numpy.typing as npt
 
 # 空间天气输入的单一来源：GMAT 脚本由 generate_gmat_leo_script.py 生成，这里
-# 读同一组默认值构造 e2m2e 侧大气，避免两侧对拍不同配置（ADR 0049）。
+# 读同一组默认值构造 e2m2e 侧大气，避免两侧数值比对时配置不同（ADR 0049）。
 from generate_gmat_leo_script import DEFAULT_FORCEMODEL
 
 
@@ -143,7 +143,7 @@ def _propagate_e2m2e(
     """用 e2m2e 传播与 GMAT 脚本对应的 LEO 场景。
 
     ``atmosphere`` 选 ``"exponential"``（USSA76 分段指数，对应 GMAT
-    ``Exponential``）或 ``"nrlmsise00"``（NRLMSISE-00；GMAT 侧最近的对应物是
+    ``Exponential``）或 ``"nrlmsise00"``（NRLMSISE-00，GMAT 侧最近的对应物是
     ``MSISE90``，两者模型版本与空间天气预处理不同，见 ADR 0049）。
     """
     from e2m2e.algorithm.coordinate.coordinate_system import CoordinateSystem
@@ -354,7 +354,7 @@ def _write_report(
     max_vel_mm_s = float(np.max(residuals["velocity_residual_km_s"])) * 1e6
 
     lines: list[str] = []
-    lines.append("# LEO 传播对比报告：GMAT vs e2m2e")
+    lines.append("# GMAT 与 e2m2e 的 LEO 传播对比报告")
     lines.append("")
     lines.append("## 摘要")
     lines.append("")
@@ -362,7 +362,7 @@ def _write_report(
     lines.append(f"- 1 天末位置残差：{final_pos_m:.3f} m")
     lines.append(f"- 最大速度残差：{max_vel_mm_s:.3f} mm/s")
     note = "- 残差只作诊断：GMAT 用默认星历与自带 GM，e2m2e 用 de440s 与 "
-    note += "constants.toml 的 GM，两侧口径不同，不设目标"
+    note += "constants.toml 的 GM，两侧取值不同，不设目标"
     lines.append(note)
     lines.append("")
     lines.append("## 配置")
@@ -404,11 +404,11 @@ def _write_report(
 
 
 def _arc_semi_major_axes(data: dict[str, Any]) -> tuple[float, float]:
-    """弧段首/末的 osculating 半长轴（km）。
+    """弧段首/末的密切半长轴（km）。
 
-    注意：J2(10,10) 的短周期项会让 osculating SMA 在单圈内起伏数 km（400 km LEO
-    上 ~3.5 km），与 24 h 的阻力衰减（~0.36 km）同量级甚至更大。故本量**不能**
-    直接当阻力衰减，必须与同弧段无阻力基线对比（见 `_print_e2m2e_summary`）。
+    注意：J2(10,10) 的短周期项会让密切 SMA 在单圈内起伏数 km（400 km LEO
+    上 ~3.5 km），与 24 h 的阻力衰减（~0.36 km）同量级甚至更大。故本量不能
+    直接当阻力衰减，必须与同弧段无阻力基准对比（见 `_print_e2m2e_summary`）。
     """
     states = np.asarray(data["states"], dtype=float)
     mu = data["system"].gravitational_parameter("EARTH")
@@ -426,8 +426,8 @@ def _print_e2m2e_summary(
 ) -> None:
     """打印 e2m2e 侧弧段摘要（GMAT 报告缺失时用于记录本方输出）。
 
-    `baseline` 为同弧段、同 SRP、**关闭阻力**的传播结果：阻力衰减取两者 osculating
-    SMA 差之差，扣掉重力场短周期项——否则打印值会被 J2 起伏主导（约 10 倍）。
+    `baseline` 为同弧段、同 SRP、关闭阻力的传播结果：阻力衰减取两者密切
+    SMA 差之差，扣掉重力场短周期项，否则打印值会被 J2 起伏主导（约 10 倍）。
     """
     time = np.asarray(data["time"], dtype=float)
     states = np.asarray(data["states"], dtype=float)
@@ -443,18 +443,18 @@ def _print_e2m2e_summary(
     else:
         b0, b1 = _arc_semi_major_axes(baseline)
         print(f"  SMA delta     : {a0 - a1:.6f} km（含重力场短周期项）")
-        print(f"  SMA delta 基线: {b0 - b1:.6f} km（同弧段无阻力）")
-        print(f"  → 阻力衰减     : {(a0 - a1) - (b0 - b1):.6f} km")
+        print(f"  SMA delta 基准: {b0 - b1:.6f} km（同弧段无阻力）")
+        print(f"  阻力衰减      : {(a0 - a1) - (b0 - b1):.6f} km")
     print(f"  all finite    : {bool(np.all(np.isfinite(states)))}")
 
 
 def _read_gmat_script_config(script_path: Path) -> dict[str, str | None]:
     """从生成的 GMAT 脚本读回力模型侧配置（Drag 模型与空间天气）。
 
-    报告里“GMAT 脚本侧”的输入必须取自**实际要跑的脚本**，而不是生成器的默认值：
-    生成（`--drag-model`）与对拍（`--atmosphere`）分属两个工具的两个开关，脱钩时
+    报告里“GMAT 脚本侧”的输入必须取自实际要跑的脚本，而不是生成器的默认值：
+    生成（`--drag-model`）与数值比对（`--atmosphere`）分属两个工具的两个开关，脱钩时
     会静默把“输入不齐”记成“模型差异”（验收条件二要求同配置）。
-    注释行（以 ``%`` 开头）跳过——Exponential 分支的 F107/MagneticIndex 即被注释，
+    注释行（以 ``%`` 开头）跳过：Exponential 分支的 F107/MagneticIndex 即被注释，
     GMAT 用其内置默认。
     """
     cfg: dict[str, str | None] = {"drag": None, "f107": None, "ap": None}
@@ -554,9 +554,9 @@ def main() -> None:
         print("To record only the e2m2e side, rerun with --e2m2e-only.")
         return
 
-    # 对拍两侧必须同配置：核对实际要跑的 GMAT 脚本与 e2m2e 侧选择。`--no-drag`
+    # 数值比对两侧必须同配置：核对实际要跑的 GMAT 脚本与 e2m2e 侧选择。`--no-drag`
     # 时两侧都应为无阻力，故期望值同样由该开关决定。放在这里而非更早：`--e2m2e-only`
-    # 不消费 GMAT 脚本，目录里放着别的模型生成的脚本不应让该模式失败。
+    # 不使用 GMAT 脚本，目录里放着别的模型生成的脚本不应让该模式失败。
     script_cfg = _read_gmat_script_config(script_path)
     if args.no_drag:
         expected_drag = "None"

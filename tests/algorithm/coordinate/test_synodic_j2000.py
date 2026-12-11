@@ -1,4 +1,4 @@
-"""CR3BP 旋转系 ↔ J2000 惯性系坐标转换测试。
+"""CR3BP 旋转系与 J2000 惯性系之间的坐标转换测试。
 
 覆盖初始化、单向/双向转换、批量转换与往返一致性。
 """
@@ -89,10 +89,10 @@ class TestSynodicJ2000Init:
 
 
 # =============================================================================
-# 测试 synodic → J2000 转换
+# 测试 synodic 转 J2000 的转换
 # =============================================================================
 class TestSynodicToJ2000:
-    """测试 synodic → J2000 坐标转换"""
+    """测试 synodic 转 J2000 的坐标转换"""
 
     def test_output_shape(self, spice_syn_j2000, reference_et, dro_synodic_state):
         """输出应为 6 维状态向量"""
@@ -162,10 +162,10 @@ class TestSynodicToJ2000:
 
 
 # =============================================================================
-# 测试 J2000 → synodic 转换
+# 测试 J2000 转 synodic 的转换
 # =============================================================================
 class TestJ2000ToSynodic:
-    """测试 J2000 → synodic 坐标转换"""
+    """测试 J2000 转 synodic 的坐标转换"""
 
     def test_output_shape(self, spice_syn_j2000, reference_et, dro_synodic_state):
         """输出应为 6 维状态向量"""
@@ -203,7 +203,7 @@ class TestSynodicJ2000RoundTrip:
     """测试正向+反向转换应恢复原始状态"""
 
     def test_round_trip_at_t0(self, spice_syn_j2000, reference_et, dro_synodic_state):
-        """synodic → J2000 → synodic 在 t=0 应恢复原始状态"""
+        """synodic 转 J2000 再转回 synodic，在 t=0 应恢复原始状态"""
         state_j2000 = spice_syn_j2000.synodic_to_j2000(
             state_syn=dro_synodic_state, t_syn=0.0, et0=reference_et
         )
@@ -213,7 +213,7 @@ class TestSynodicJ2000RoundTrip:
         assert_allclose(state_back, dro_synodic_state, atol=1e-8)
 
     def test_round_trip_at_nonzero_time(self, spice_syn_j2000, reference_et, dro_synodic_state):
-        """synodic → J2000 → synodic 在 t != 0 应恢复原始状态"""
+        """synodic 转 J2000 再转回 synodic，在 t != 0 应恢复原始状态"""
         t_syn = 1.0475  # 约半 DRO 周期
         state_j2000 = spice_syn_j2000.synodic_to_j2000(
             state_syn=dro_synodic_state, t_syn=t_syn, et0=reference_et
@@ -224,7 +224,7 @@ class TestSynodicJ2000RoundTrip:
         assert_allclose(state_back, dro_synodic_state, atol=1e-8)
 
     def test_inverse_round_trip(self, spice_syn_j2000, reference_et):
-        """J2000 → synodic → J2000 应恢复原始状态"""
+        """J2000 转 synodic 再转回 J2000 应恢复原始状态"""
         spice_state = spice_syn_j2000.spice.get_body_state(
             target="MOON", et=reference_et, frame="J2000", observer="EARTH"
         )
@@ -333,7 +333,7 @@ class TestBatchConversion:
         assert np.all(np.isfinite(states_j2000))
 
     def test_batch_round_trip(self, spice_syn_j2000, reference_et, dro_synodic_state):
-        """批量 synodic → J2000 → synodic 应恢复"""
+        """批量 synodic 转 J2000 再转回 synodic 应恢复"""
         t_syn_arr = np.linspace(0, 1.0, 20)
         states_syn = np.array([dro_synodic_state] * 20)
 

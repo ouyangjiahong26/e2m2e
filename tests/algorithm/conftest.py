@@ -22,7 +22,7 @@ from tests.algorithm.dro_seed import DRO_PERIOD, DRO_VY0, DRO_X0
 
 
 # =============================================================================
-# 跨文件共享 fixtures（DRO / NRHO / multiple shooting / patch point 通用）
+# 跨文件共享 fixtures（DRO / NRHO / multiple shooting / 打靶节点通用）
 # =============================================================================
 @pytest.fixture
 def reference_et(spice_manager, reference_epoch):
@@ -32,7 +32,7 @@ def reference_et(spice_manager, reference_epoch):
 
 @pytest.fixture
 def cr3bp_system():
-    """地月 CR3BP 系统（DE421 口径，新建实例，测试可随意修改）"""
+    """地月 CR3BP 系统（所用星历 DE421，新建实例，测试可随意修改）"""
     return earth_moon_de421()
 
 
@@ -71,7 +71,7 @@ def dro_seed_orbit(_dro_seed_orbit_cached) -> Orbit:
 
 @pytest.fixture(scope="session")
 def _corrected_dro_cached(_dro_seed_orbit_cached) -> Orbit:
-    """每会话计算一次修正后的 DRO；种子即周期解，1 次迭代收敛。
+    """每会话计算一次修正后的 DRO。种子即周期解，1 次迭代收敛。
 
     在此处（而非经 dro_corrector）构造修正器，使缓存结果不依赖
     function 作用域的 fixture。

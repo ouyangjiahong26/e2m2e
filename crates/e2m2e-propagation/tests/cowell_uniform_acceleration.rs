@@ -1,7 +1,7 @@
 //! Cowell 匀加速精确再现（ADR 0013：按定义验证）。
 //!
 //! 匀加速运动 x'' = a_0 有解析解 x(t) = x_0 + v_0 t + ½ a_0 t^2。
-//! Cowell 积分的核心特征是对二次多项式的精确再现——若加速度为常数，
+//! Cowell 积分的核心特征是对二次多项式的精确再现。若加速度为常数，
 //! 任何阶数 >= 2 的 Störmer-Cowell 方法应在机器精度内产生精确结果。
 //!
 //! 依据：Cowell 校正器的权重满足 Sigma_i q_i = 1 且所有 j >= 1 阶差分
@@ -9,7 +9,7 @@
 //! 结合 x_{n+1} = 2x_n - x_{n-1} + h^2a 精确满足匀加速运动的封闭解。
 //!
 //! # ADR 0013
-//! 匀加速运动的封闭解是二次多项式的“定义”——不依赖任何外部软件或 golden 文件。
+//! 匀加速运动的封闭解是二次多项式的“定义”，不依赖任何外部软件或参照数据文件。
 
 use e2m2e_propagation::cowell::{cowell_step, COWELL_HISTORY_LEN};
 
@@ -87,7 +87,7 @@ fn test_3d_constant_acceleration_exact_reproduction() {
         let err = (cowell_x - exact).abs();
         assert!(
             err < 1e-11,
-            "3D 分量 {i}: Cowell {} vs 精确 {exact}, 误差 {err:.2e} > 1e-11",
+            "3D 分量 {i}: Cowell {}，精确 {exact}, 误差 {err:.2e} > 1e-11",
             cowell_x
         );
     }

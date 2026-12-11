@@ -23,7 +23,7 @@ def long_period_orbit_fixed_x0(x0: float, libration_point: int = 5) -> Correctio
 
     自由变量: [y_0, x_dot_0, y_dot_0, T]（4 个，x_0 固定，z_0=z_dot_0=0 平面约束）
     约束: [Delta y=0, Delta x_dot=0, Delta y_dot=0]（3 个，全周期闭合）
-    → 4 自由 vs 3 约束，欠定系统用最小二乘求解（最小范数修正）。
+    4 个自由变量对 3 个约束，欠定系统用最小二乘求解（最小范数修正）。
 
     Args:
         x0: 固定的初始 x 坐标（族参数）。

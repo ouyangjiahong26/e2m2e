@@ -94,10 +94,10 @@ class ExponentialAtmosphere:
 
         Args:
             altitude: 几何高度，单位 km。
-            epoch_et: 历元（SPICE et 秒）。**本模型忽略**，仅为与
+            epoch_et: 历元（SPICE et 秒）。本模型忽略，仅为与
                 :class:`NRLMSISE00Atmosphere` 统一调用签名而保留。
-            geodetic_lat_deg: 大地纬度（deg）。**本模型忽略**，同上。
-            geodetic_lon_deg: 大地经度（deg）。**本模型忽略**，同上。
+            geodetic_lat_deg: 大地纬度（deg）。本模型忽略，同上。
+            geodetic_lon_deg: 大地经度（deg）。本模型忽略，同上。
 
         Returns:
             大气密度，单位 kg/m^3。
@@ -122,7 +122,7 @@ _NRLMSISE00_AP_HISTORY_LEN = 7
 
 
 def _normalize_ap(ap: float | Sequence[float]) -> tuple[float, ...]:
-    """把标量或 7 元序列规范化为 7 元 Ap 史（标量广播为全时同值）。"""
+    """把标量或 7 元序列转换成 7 元 Ap 史（标量广播为全时同值）。"""
     arr = np.asarray(ap, dtype=float)
     if arr.ndim == 0:
         values = (float(arr),) * _NRLMSISE00_AP_HISTORY_LEN
@@ -144,35 +144,35 @@ class NRLMSISE00Atmosphere:
     驱动的经验模型：密度不仅随高度变化，还随历元（年积日 + UT）、WGS84 大地
     经纬度与太阳/地磁活动变化，适用于地球停泊弧段的高保真阻力建模。
 
-    数值实现只在 Rust 侧（``crates/e2m2e-forces/src/nrlmsise00/``）；本类只做
+    数值实现只在 Rust 侧（``crates/e2m2e-forces/src/nrlmsise00/``）。本类只做
     参数校验与调用编排，经 ``nrlmsise00_density_py`` 查询（ADR 0030）。
 
-    空间天气语义（**调用方自行提供，本模型不接任何外部数据源**）：
+    空间天气语义（调用方自行提供，本模型不接任何外部数据源）：
 
     - ``f107_daily``：前一日 10.7 cm 太阳射电通量，单位 sfu（10^-22 W·m^-2·Hz^-1）。
-    - ``f107_avg``：以目标日为心的 81 日滑动平均 F10.7，单位 sfu；
+    - ``f107_avg``：以目标日为心的 81 日滑动平均 F10.7，单位 sfu。
       ``None`` 时取 ``f107_daily``。
     - ``ap``：3 小时分辨率地磁 Ap 指数史，7 元。第 0 元是当日 Ap 标量通道，
       第 1–6 元依次为当前、-3 h、-6 h、-9 h 的 3 小时 Ap，以及 -12..-33 h、
       -36..-57 h 的平均。传标量（或 7 元全等序列）即全时同值的静态空间天气，
-      模型只用当日 Ap；传 7 元非全等序列则启用 3 小时分辨率的暴时先验。
+      模型只用当日 Ap。传 7 元非全等序列则启用 3 小时分辨率的暴时先验。
 
     高度域与 :class:`ExponentialAtmosphere` 一致：0–1000 km，负高度钳到 0，
     1000 km 及以上返回 0。大地坐标按 WGS84 椭球解释（高度是椭球面以上高度）。
-    密度口径是模型 ``gtd7d`` 的 drag 有效总质量密度（含 500 km 以上不可忽略的
+    密度定义为模型 ``gtd7d`` 的 drag 有效总质量密度（含 500 km 以上不可忽略的
     异常氧贡献）。
 
     Note:
-        查询需要已装载 SPICE 内核。历元 → 年积日/UTC 的换算优先走星历预采样
-        缓存（传播打靶/分段积分的并行区因此不跨 cspice，见 ADR 0016/0049）；缓存
-        未启用时回退 ``et2utc``，依赖 leap second 内核（``spice_furnsh`` 装载
-        LSK）。内核池为空时抛出明确错误，不静默回退。
+        查询需要已装载 SPICE 内核。由历元换算年积日/UTC 时优先用星历预采样
+        缓存（传播打靶/分段积分的并行区因此不跨 cspice，见 ADR 0016/0049）。缓存
+        未启用时改用 ``et2utc``，依赖 leap second 内核（``spice_furnsh`` 装载
+        LSK）。内核池为空时抛出明确错误，不静默降级。
 
     Note:
-        与 GMAT/参考实现的对拍差异主要来自模型版本与输入映射：GMAT 的
-        ``MSISE90`` 是 MSISE-1990 版本，而本模型是 NRLMSISE-00（2000 版本）；
-        两者的 F10.7/Ap 预处理（离散 3 小时台阶 vs 连续样条）也不同。
-        这些差异属于模型标定口径，不是实现缺陷。
+        与 GMAT/参考实现做数值比对时的差异主要来自模型版本与输入映射：GMAT 的
+        ``MSISE90`` 是 MSISE-1990 版本，而本模型是 NRLMSISE-00（2000 版本）。
+        两者的 F10.7/Ap 预处理（离散 3 小时台阶与连续样条）也不同。
+        这些差异属于模型标定方式，不是实现缺陷。
 
     Args:
         f107_daily: 前一日 F10.7 通量（sfu），默认 150（中等太阳活动）。

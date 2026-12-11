@@ -1,8 +1,8 @@
-"""共享模型包的端到端回归（#1003）。
+"""共享模型包读写真实结果文件的回归（#1003）。
 
-夹具是真实研究产物的小子集，来源与截取方式见 ``fixtures/dro_model/README.md``。
+夹具是真实研究结果文件的小子集，来源与截取方式见 ``fixtures/dro_model/README.md``。
 ``floquet_start`` 与 ``six_parameter`` 保留旧 schema 的 manifest，核对共享包读取 #1003
-之前的产物；``reference_orbit`` 与 ``long_term_b`` 的数组取自真实产物、manifest 用统一
+之前的结果文件。``reference_orbit`` 与 ``long_term_b`` 的数组取自真实结果文件、manifest 用统一
 schema 重写，核对读写、校验和与变换。
 """
 
@@ -119,7 +119,7 @@ def test_reads_a_real_reference_orbit_subset() -> None:
 def test_reference_orbit_round_trip_through_the_shared_writer(
     tmp_path: Path,
 ) -> None:
-    """参考轨道子集写回新产物目录后逐数组相同，manifest 校验和可用。"""
+    """参考轨道子集写回新结果文件目录后逐数组相同，manifest 校验和可用。"""
     directory = _FIXTURES / "reference_orbit"
     manifest = read_manifest(directory / "manifest.json", tool="ephem_dro_reference")
     with np.load(directory / REFERENCE_ORBIT_PRODUCT) as data:
@@ -145,7 +145,7 @@ def test_reference_orbit_round_trip_through_the_shared_writer(
 
 @pytest.mark.aux
 def test_reads_a_real_long_term_b_subset_and_keeps_the_symplectic_form() -> None:
-    """真实长期 B 子集按新 schema 读回，节点与采样上的 B^T J B 仍是 J_s。"""
+    """真实的长期准 Floquet 变换 B(t) 子集按新 schema 读回，节点与采样上的 B^T J B 仍是 J_s。"""
     directory = _FIXTURES / "long_term_b"
     manifest = read_manifest(directory / "manifest.json", tool="long_term_b")
     with np.load(directory / LONG_TERM_B_PRODUCT) as data:
@@ -165,7 +165,7 @@ def test_reads_a_real_long_term_b_subset_and_keeps_the_symplectic_form() -> None
 
 @pytest.mark.aux
 def test_a_modified_product_is_rejected(tmp_path: Path) -> None:
-    """产物文件被改动后校验和不符，读取时报错。"""
+    """结果文件被改动后校验和不符，读取时报错。"""
     directory = tmp_path / "floquet_start"
     shutil.copytree(_FIXTURES / "floquet_start", directory)
     product = directory / "floquet_start.npz"
@@ -191,7 +191,7 @@ def test_an_unknown_schema_is_rejected(tmp_path: Path) -> None:
 
 @pytest.mark.aux
 def test_a_manifest_read_by_the_wrong_tool_is_rejected() -> None:
-    """统一 schema 的 manifest 记了生产者，按别的工具读取时报错。"""
+    """统一 schema 的 manifest 记了生成它的工具，按别的工具读取时报错。"""
     manifest_path = _FIXTURES / "reference_orbit" / "manifest.json"
     with pytest.raises(SchemaVersionError, match="tool"):
         read_manifest(manifest_path, tool="long_term_b")

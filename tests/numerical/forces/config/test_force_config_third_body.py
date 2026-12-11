@@ -51,7 +51,7 @@ class TestThirdBodyGravitySerialization:
         assert config["params"]["body"] == "SUN"
 
     def test_round_trip_explicit_mu(self):
-        """ThirdBodyGravity(mu=具体值) serialize → build 后等价。"""
+        """ThirdBodyGravity(mu=具体值) 先 serialize 再 build 后等价。"""
         original = ThirdBodyGravity("SUN", mu=MU_SUN_LIKE)
         rebuilt = build_force(
             serialize_force(original)["type"],
@@ -88,7 +88,7 @@ class TestPointMassGravitySerialization:
         assert config["params"]["body"] == "EARTH"
 
     def test_round_trip_explicit_mu(self):
-        """PointMassGravity(mu=具体值) serialize → build 后等价。"""
+        """PointMassGravity(mu=具体值) 先 serialize 再 build 后等价。"""
         original = PointMassGravity("EARTH", mu=398600.4415)
         rebuilt = build_force(
             serialize_force(original)["type"],
@@ -110,7 +110,7 @@ pytestmark = [
 class TestForceModelRoundTripWithPointMassAndThirdBody:
     """ForceModel 含 PointMassGravity + ThirdBodyGravity ×2 的完整往返。
 
-    用 SPICE 系统，验证 to_config → from_config 重建后的力组合在单点上
+    用 SPICE 系统，验证先 to_config 再 from_config 重建后的力组合在单点上
     与原组合加速度一致。
     """
 
@@ -139,7 +139,7 @@ class TestForceModelRoundTripWithPointMassAndThirdBody:
             ],
         )
 
-        # to_config → from_config 重建
+        # 先 to_config 再 from_config 重建
         config = ForceModel.to_config(fm)
         fm2 = ForceModel.from_config(config, system)
 

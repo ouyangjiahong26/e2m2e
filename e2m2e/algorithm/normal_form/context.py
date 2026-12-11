@@ -1,8 +1,8 @@
 """标准形化简上下文对象 ``NormalFormContext``。
 
-集中存放一条标准形化简流水线所需的全部静态/派生数据：
+集中存放一条标准形化简的计算流程所需的全部静态/派生数据：
 归一化常量、平动点几何、基础频率、中心流形频率、特征指数、用户传入的
-历元与展开阶数。流水线的各化简器
+历元与展开阶数。计算流程的各化简器
 （DynamicalSubstituteCorrector、QuasiFloquetReducer 等）在该对象上工作。
 """
 
@@ -35,17 +35,17 @@ if TYPE_CHECKING:
 
 
 class NormalFormContext:
-    """标准形化简流水线上下文。
+    """标准形化简的计算流程上下文。
 
     构造时由 ``System`` 提供质量比与归一化尺度（若有），并由 ``LibrationPoint``
-    选择平动点；其余 qiao 归一化常量（LU、TU、mu_e/m/s、JD0、基础频率等）
+    选择平动点。其余 qiao 归一化常量（LU、TU、mu_e/m/s、JD0、基础频率等）
     采用固化值，与 qiao ``Global_File.py`` 保持一致。
 
     Attributes:
         system: 关联的 e2m2e ``System`` （一般 ``CR3BPSystem``）。
         libration_point: 选定平动点。
         epoch: 参考历元儒略日。
-        order: 法型展开阶数。
+        order: 标准形展开阶数。
         LU: 归一化长度（km）。
         TU: 归一化时间（s）。
         VU: 归一化速度（km/s），由 ``LU/TU`` 推导。
@@ -55,7 +55,7 @@ class NormalFormContext:
         mu_s: 归一化太阳引力常数（无量纲）。
         jd0: 参考历元儒略日。
         libration_position: 平动点在无量纲会合系下的 ``(3,)`` 坐标。
-        gamma: 共线平动点的 gamma 值；L4/L5 为 ``None``。
+        gamma: 共线平动点的 gamma 值。L4/L5 为 ``None``。
         base_frequencies: 基础频率 ``(omega_1, ..., omega_4)``。
         central_frequencies: 中心流形频率 ``(nu_1, nu_2)``。
         characteristic_exponent: 特征指数 lambda。
@@ -80,38 +80,38 @@ class NormalFormContext:
         """构造上下文。
 
         Args:
-            system: 关联 ``System``。``CR3BPSystem`` 提供 ``mu``；
+            system: 关联 ``System``。``CR3BPSystem`` 提供 ``mu``。
                 其他系统如不显式传入 ``mu`` 参数则取 ``0.0``。
             libration_point: 平动点枚举（L1–L5）。
             epoch: 历元，可为儒略日 ``float`` 或 ``datetime``。
-            order: 法型展开阶数，必须为正整数。
+            order: 标准形展开阶数，必须为正整数。
             LU: 覆盖默认 LU（km）。仅供测试/非地月系统使用。
             TU: 覆盖默认 TU（s）。仅供测试/非地月系统使用。
             mu: 覆盖系统/默认质量比。
             mu_e: 覆盖默认地球引力常数。
             mu_m: 覆盖默认月球引力常数。
             mu_s: 覆盖默认太阳引力常数。
-            force_cr3bp: 强制纯 CR3BP 模式——整条约化路径（动力学替代 rhs、
-                ``Bdot2A`` 的 ``C_pq``、rho↔EM 旋转矩阵 ``C``）一律直接用
-                CR3BP 常量，**不探 SPICE 星历**。用于只要 CR3BP 中心流形约化
+            force_cr3bp: 强制纯 CR3BP 模式，整条约化路径（动力学替代 rhs、
+                ``Bdot2A`` 的 ``C_pq``、rho 与 EM 之间的旋转矩阵 ``C``）一律直接用
+                CR3BP 常量，不探 SPICE 星历。用于只要 CR3BP 中心流形约化
                 的场景（如 ``design_lissajous`` 生成有界 Lissajous）：即便进程
                 已全局加载 SPICE 内核也走 CR3BP，避免星历几何进入约化、使
-                quasi-Floquet↔中心流形 Lie 级数 ODE 失稳。是 CR3BP 约化的
-                正路声明，不是 SPICE 不可用→降级。
+                quasi-Floquet 与中心流形之间的 Lie 级数 ODE 失稳。这是明确
+                声明按 CR3BP 约化，不是 SPICE 不可用时的降级。
                 ``DynamicalSubstituteCorrector`` 在显式 ``spice_optional=True``
                 且星历不可用时改用一份本标志为 True 的上下文副本继续，
-                使整条链与降级结果一致，避免 rho↔EM 仍按星历模型求值。
+                使整条链与降级结果一致，避免 rho 与 EM 之间的变换仍按星历模型求值。
                 调用方持有的对象不被改写。
 
         Raises:
-            ValueError: ``order`` 非正整数；``libration_point`` 非法。
+            ValueError: ``order`` 非正整数。``libration_point`` 非法。
         """
         if not isinstance(order, int) or order <= 0:
             raise ValueError(f"order 必须为正整数，得到 {order!r}")
 
         # 历元归一化为儒略日 float
         if hasattr(epoch, "timestamp"):  # datetime 兼容
-            # datetime.timestamp 使用 POSIX 历元；转儒略日需 +2440587.5
+            # datetime.timestamp 使用 POSIX 历元。转儒略日需 +2440587.5
             epoch_jd: float = float(epoch.timestamp()) / 86400.0 + 2440587.5
         else:
             epoch_jd = float(epoch)
@@ -121,7 +121,7 @@ class NormalFormContext:
         self.epoch: float = epoch_jd
         self.order: int = order
 
-        # 归一化常量（默认取 qiao 值；显式覆盖优先）
+        # 归一化常量（默认取 qiao 值，显式覆盖优先）
         self.LU: float = float(LU) if LU is not None else LU_KM
         self.TU: float = float(TU) if TU is not None else TU_S
         self.VU: float = self.LU / self.TU
@@ -167,11 +167,11 @@ class NormalFormContext:
     # ------------------------------------------------------------------
 
     def seconds_to_tu(self, t_seconds: float) -> float:
-        """SI 秒 → 归一化 TU。"""
+        """由 SI 秒换算为归一化 TU。"""
         return float(t_seconds) / self.TU
 
     def tu_to_seconds(self, t_tu: float) -> float:
-        """归一化 TU → SI 秒。"""
+        """由归一化 TU 换算为 SI 秒。"""
         return float(t_tu) * self.TU
 
     # ------------------------------------------------------------------
@@ -200,7 +200,7 @@ class NormalFormContext:
 def _system_mu(system: System, fallback: float) -> float:
     """从 System 提取质量比。
 
-    CR3BPSystem 暴露 ``mu`` 属性；其他系统若未实现则回退到 ``fallback``。
+    CR3BPSystem 暴露 ``mu`` 属性。其他系统若未实现则改用 ``fallback``。
     """
     mu = getattr(system, "mu", None)
     if isinstance(mu, (int, float)) and float(mu) > 0:
@@ -209,7 +209,7 @@ def _system_mu(system: System, fallback: float) -> float:
 
 
 def librationPoint_normalize(point: LibrationPoint | int | str) -> LibrationPoint:
-    """把 ``int``/``str`` 形式的平动点规范化为 ``LibrationPoint`` 枚举。
+    """把 ``int``/``str`` 形式的平动点转成 ``LibrationPoint`` 枚举。
 
     Args:
         point: 平动点，可为枚举、1–5 整数或 ``"L1"``–``"L5"`` 字符串。

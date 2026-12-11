@@ -1,7 +1,7 @@
 //! 平面全星历脉动会合系 Hamiltonian（ADR 0034 决策 1）。
 //!
 //! 会合系由月球瞬时星历定义（旋转 + 脉动）：长度单位取月地距 d(t)，
-//! 月球与地球钉在无量纲位置 (1, 0) 与原点；时间单位取秒（求解器 t 即
+//! 月球与地球固定在无量纲位置 (1, 0) 与原点。时间单位取秒（求解器 t 即
 //! ET 偏移秒，历元映射 et = et0 + t）。帧量 omega(t)、omega_dot(t)、d_dot(t)、d_ddot(t)
 //! 与面内基 (e_hat_r, e_hat_theta) 全部由缓存的月球位置/速度/加速度导出，每个 t
 //! 只查一次星历缓存，全网格节点复用，求解阶段零 cspice。
@@ -16,32 +16,32 @@
 //! m_dot  = -delta·T/(Isp·g0)          （含质量维时）
 //! ```
 //!
-//! 平面口径：太阳第三体取星历位置在瞬时轨道面（月球位置 × 速度法向）
+//! 平面近似：太阳第三体取星历位置在瞬时轨道面（月球位置 × 速度法向）
 //! 的面内投影（ADR 0034 决策 1），轨道面进动引起的离面修正不在平面
-//! 模型内——这是“时间保真度升级、不撞空间保真度墙”的取舍。
+//! 模型内。这是“时间保真度升级、不撞空间保真度墙”的取舍。
 //!
-//! 光压（#977）按 z=0 截面投影加入：在节点对应的三维惯性位置计算
-//! cannonball SRP 加速度，再投影到 (e_hat_r, e_hat_theta)。SRP 是
+//! 光压（#977）按 z=0 截面投影加入：在节点对应的三维惯性位置按炮弹光压模型
+//! 计算 SRP 加速度，再投影到 (e_hat_r, e_hat_theta)。SRP 是
 //! 非保守项，投影只保留面内分量，面外分量与面外速度耦合不在平面
 //! 模型内。SRP 依赖 EphemCache 的太阳与遮挡体位置，故只支持
 //! [`EphemerisPlanar::new`] 的缓存星历，合成星历模式在构造期拒绝。
 //!
 //! min-fuel 控制解析消去（u_hat in S^1，delta in [0,1]，L = w·delta）：
-//! u_hat* = -p_v/||p_v||；开关函数
+//! u_hat* = -p_v/||p_v||。开关函数
 //! `S = w - (T/1000m)·||p_v|| - p_m·T/(Isp·g0)`（T/1000m 为 km/s^2），
-//! S < 0 时 delta* = 1，否则 0；消去后 `H* = p·f_drift + min(0, S)`。
+//! S < 0 时 delta* = 1，否则 0。消去后 `H* = p·f_drift + min(0, S)`。
 //!
 //! `partial_bound` 包络（耗散安全上界）：
-//! partial H/partial p_x = ux、partial H/partial p_y = uy（精确 |v|）；
+//! partial H/partial p_x = ux、partial H/partial p_y = uy（精确 |v|）。
 //! partial H/partial p_v = f_drift 的加速度分量 + 推力项，包络 |u_dot_d| + T/(1000m)
-//! （m 取节点质量，5 维时为质量轴坐标）；
+//! （m 取节点质量，5 维时为质量轴坐标）。
 //! partial H/partial p_m 在 delta* = 1 时为常值 -T/(Isp·g0)，包络取其绝对值。
 //!
 //! 力一致性（验收 b）：本实现的逐点力复刻 `CompiledForce` 的
-//! `PointMass`/`ThirdBody` 公式，第三体位置取缓存查表——与
-//! `compute_total_acceleration` 同源同式，对拍见
+//! `PointMass`/`ThirdBody` 公式，第三体位置取缓存查表，与
+//! `compute_total_acceleration` 同源同式，数值比对见
 //! `tests/ephemeris_force_parity.rs`。唯一差异在天体中心 1e-6 km 郱域：
-//! HJB 网格会精确命中主星坐标（会合系钉死位置），直接项按物理极限取
+//! HJB 网格会精确命中主星坐标（会合系固定位置），直接项按物理极限取
 //! 0 而非 `MIN_DISTANCE` 截断（截断会产生 ~mu/epsilon^2 伪加速度压垮 CFL），
 //! 见 `inertial_accel` 内注释。
 
@@ -81,7 +81,7 @@ pub struct FrameState {
     pub third_bodies: Vec<(String, f64, [f64; 3])>,
 }
 
-/// 解析星历（常值），供退化对拍等测试注入。
+/// 解析星历（常值），供退化情形数值比对等测试注入。
 #[derive(Debug, Clone)]
 pub struct SyntheticEphemeris {
     /// 月球相对地球的位置（km，惯性系）。
@@ -110,7 +110,7 @@ enum EphemerisSource {
 /// （EphemCache 读锁），无内部可变状态。
 pub struct EphemerisPlanar {
     forces: Vec<CompiledForce>,
-    /// 求解器 t = 0 对应的 SPICE et（秒）；et = et0 + t。
+    /// 求解器 t = 0 对应的 SPICE et（秒）。et = et0 + t。
     pub et0: f64,
     /// 推力 T（N）。
     pub thrust: f64,
@@ -165,7 +165,7 @@ impl EphemerisPlanar {
         }
     }
 
-    /// 按常值解析星历构造（对拍测试用；不做缓存校验）。
+    /// 按常值解析星历构造（数值比对测试用，不做缓存校验）。
     #[allow(clippy::too_many_arguments)]
     pub fn with_synthetic_ephemeris(
         forces: Vec<CompiledForce>,
@@ -266,7 +266,7 @@ impl EphemerisPlanar {
         }
     }
 
-    /// 推力加速度上界（km/s^2）：T/m 的 m/s^2 → km/s^2 换算。
+    /// 推力加速度上界（km/s^2）：T/m 由 m/s^2 换算为 km/s^2。
     fn max_accel(&self, mass: f64) -> f64 {
         self.thrust / (1000.0 * mass)
     }
@@ -347,7 +347,7 @@ impl EphemerisPlanar {
         // omega = |h|/d^2，d omega/dt = (e_hat_h·(r×a))/d^2 - 2 omega·d_dot/d。
         let omega_dot = dot(&cross(&r_m, &a_m), &e_h) / (d * d) - 2.0 * omega * d_dot / d;
 
-        // 第三体位置投影到瞬时轨道面（ADR 0034 决策 1 的面内口径）；
+        // 第三体位置投影到瞬时轨道面（ADR 0034 决策 1 的面内处理方式）。
         // 月球本身在面内（e_r 由它定义），直接用 r_m。
         let third_bodies = self
             .forces
@@ -391,7 +391,7 @@ impl EphemerisPlanar {
     /// 惯性合力在面内基下的分量（km/s^2）与惯性位置 R（km）。
     ///
     /// 公式与 `CompiledForce::acceleration` 的 PointMass/ThirdBody 分支
-    /// 逐项一致（含 MIN_DISTANCE 截断）；第三体用帧量中的面内投影位置。
+    /// 逐项一致（含 MIN_DISTANCE 截断）。第三体用帧量中的面内投影位置。
     pub fn inertial_accel(&self, fs: &FrameState, x: f64, y: f64) -> ([f64; 3], [f64; 2]) {
         let r_scale = fs.d;
         let r_vec = [
@@ -404,7 +404,7 @@ impl EphemerisPlanar {
             match f {
                 CompiledForce::PointMass { mu } => {
                     let r_norm = norm(&r_vec);
-                    // HJB 网格节点可能恰落在大体位置（会合系把两主星钉在
+                    // HJB 网格节点可能恰落在天体位置（会合系把两主星固定在
                     // 固定坐标，奇数节点网格必命中）：中心点处点质量引力
                     // 物理奇异，取 0 贡献保证 CFL 步长不塌（传播场景轨迹
                     // 不会精确穿过天心，与此正则化无交集）。
@@ -424,7 +424,7 @@ impl EphemerisPlanar {
                     let d_norm = norm(&diff);
                     let b_norm = norm(&rb).max(MIN_DISTANCE);
                     // 节点落在第三体中心时（网格命中月球 (1,0)），
-                    // 直接项的物理极限是 0（保留 indirect 项）；
+                    // 直接项的物理极限是 0（保留 indirect 项）。
                     // `third_body_acceleration` 的 MIN_DISTANCE 截断在此处
                     // 会产生 ~mu/epsilon^2 的伪加速度压垮 CFL，必须取极限而非截断。
                     let b3 = b_norm * b_norm * b_norm;
@@ -597,7 +597,7 @@ impl Hamiltonian for EphemerisPlanar {
         let fs = self.frame(t);
         let ax: Vec<Vec<f64>> = (0..self.dim()).map(|d| grid.axis(d).to_vec()).collect();
         // 位置维：partial H/partial p_r = v，精确取速度轴坐标。速度维：|无控加速度| +
-        // 推力项——T/m 取节点质量而非质量轴区间上界（逐点包络更紧，
+        // 推力项，其中 T/m 取节点质量而非质量轴区间上界（逐点包络更紧，
         // 正确性与保守性不减）。质量维：partial H/partial p_m 在 delta*=1 时为常值
         // -T/(Isp·g0)，包络取其绝对值。
         match dim {
@@ -633,7 +633,7 @@ mod tests {
         ((MU_EARTH + MU_MOON) / L.powi(3)).sqrt()
     }
 
-    /// 圆化定常合成星历：月理圆轨道（d、omega 恒定，d_ddot=omega_dot=0），太阳取面内
+    /// 圆化定常合成星历：月球圆轨道（d、omega 恒定，d_ddot=omega_dot=0），太阳取面内
     /// 定点（mu 取 0，不影响动力学，只覆盖查询路径）。
     fn circular_ephemeris() -> SyntheticEphemeris {
         let moon_pos = [L, 0.0, 0.0];
@@ -687,8 +687,8 @@ mod tests {
         assert!(fs.omega_dot.abs() < 1e-15);
     }
 
-    /// 退化对拍（验收 a）：圆化定常星历下，向量场按量纲换算逐项还原
-    /// Cr3bpSynodic——v_n = u/omega，a_n = u_dot/omega^2（推导见模块文档）。
+    /// 退化情形的数值比对（验收 a）：圆化定常星历下，向量场按量纲换算逐项
+    /// 还原 Cr3bpSynodic，即 v_n = u/omega，a_n = u_dot/omega^2（推导见模块文档）。
     #[test]
     fn degenerates_to_cr3bp_synodic() {
         let h = ham4();
@@ -714,7 +714,7 @@ mod tests {
                 // 采样速度为 O(1)（对应会合速度数万），断言用相对容差。
                 assert!(
                     (g[d] - expect).abs() < 1e-9 * (g[d].abs() + 1.0),
-                    "状态 {state:?} 第 {d} 维：cr3bp {} vs 星历版换算 {expect}",
+                    "状态 {state:?} 第 {d} 维：cr3bp {}，星历版换算 {expect}",
                     g[d]
                 );
             }

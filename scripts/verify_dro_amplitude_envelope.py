@@ -8,7 +8,7 @@
 结果状态与星历修正均收敛。150000 km 的一年星历会逃逸，长期有界性改由
 scripts/calibrate_dro_design_envelope.py 检查，本脚本不重复。
 --probe-failures 追加 250000、300000、400000 km 的算法层探测，记录不收敛
-证据；这些振幅超出 200000 km 的公开包络，脚本绕过请求模型校验直接调用
+证据。这些振幅超出 200000 km 的公开包络，脚本绕过请求模型校验直接调用
 算法层。带 --probe-failures 的完整运行约十分钟。
 
 不要在 scripts/ 里用 uv run，它会触发 editable 重建。

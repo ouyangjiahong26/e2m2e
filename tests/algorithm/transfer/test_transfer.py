@@ -76,7 +76,7 @@ def test_transfer_dispatches_to_copt_when_enabled(dynamics, dummy_orbit):
 
 
 def test_transfer_uses_config_to_initialize_optimizer(dynamics, dummy_orbit):
-    """Transfer.optimize 应通过 config 构造优化器，不 poke 属性。"""
+    """Transfer.optimize 应通过 config 构造优化器，不逐项设置优化器属性。"""
     transfer = Transfer(dynamics).set_orbit(dummy_orbit, dummy_orbit)
     expected_result = TransferOptimizationResult(
         status=ConvergenceState.CONVERGED,
@@ -120,7 +120,7 @@ def test_transfer_uses_config_to_initialize_optimizer(dynamics, dummy_orbit):
 
 def test_transfer_raises_when_copt_unavailable_but_requested(dynamics, dummy_orbit):
     """nlp_use_copt=True 但 coptpy 未安装（_HAVE_COPT=False）时显式报错，
-    不静默回退 SciPy（ADR 0020 决策 4）。"""
+    不静默降级到 SciPy（ADR 0020 决策 4）。"""
     transfer = Transfer(dynamics).set_orbit(dummy_orbit, dummy_orbit)
     transfer.config.nlp_use_copt = True
 

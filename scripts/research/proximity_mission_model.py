@@ -2,8 +2,8 @@
 """拟 DRO 抵近观测任务模型与 CR3BP 标称开环（#961）。
 
 本脚本定义 #951 研究使用的抵近观测任务模型，用 CR3BP 相对动力学构造一条
-标称开环计划，再把同一计划放到地心 J2000 全模型下开环传播十个频闪周期，
-给出终端相对状态偏差、速度增量、禁入球违约与观测走廊可见性。
+标称计划，再把同一计划放到地心 J2000 全模型下开环传播十个频闪周期，
+给出终端相对状态偏差、速度增量、禁入球违约与观测走廊可见比例。
 
 任务模型
 --------
@@ -22,7 +22,7 @@
 绕飞用目标轨迹自身的一周期单值矩阵构造。拟 DRO 目标不是周期轨道，但
 它在一个频闪周期上的单值矩阵六个特征值都在单位圆上，可分为三对复模态。
 按目标月心 LVLH 系的位置分量把其中一对判为面内模态、一对判为法向模态，
-第三对是环面相位方向，不参与绕飞。对每一对用与
+第三对是环面的流方向，不参与绕飞。对每一对用与
 :mod:`e2m2e.algorithm.proximity.floquet_modes` 相同的周期化公式构造模态基，
 模态相位每周期推进 alpha。漂移系数取零时绕飞在 CR3BP 线性模型内有界，
 但拟 DRO 目标不是周期轨道，绕飞不要求一周期闭合，长时间的有界性由
@@ -30,9 +30,9 @@ CR3BP 绝对复飞单独检查。
 
 模态振幅与相位按观测走廊与最小距离求解。相位在二维网格上扫描，每个
 相位对用两维迭代把最大面内距离缩放到 1 km、最大法向距离缩放到 0.4 km，
-选满足最小相对距离不小于两倍禁入球半径且基准走廊可见性最高的组合。
+选满足最小相对距离不小于两倍禁入球半径且基准走廊可见比例最高的组合。
 接近与撤离各用两脉冲：先求命中下一节点位置所需的段初速度，再把到达
-速度补到绕飞入点或停泊点所需速度。脉冲在会合系无量纲单位下给出，汇总
+速度补到绕飞入点或终端停泊位置所需速度。脉冲在会合系无量纲单位下给出，汇总
 时按 LU/TU 换算成 m/s。
 
 高保真开环
@@ -154,7 +154,7 @@ DEFAULT_SAMPLE_POINTS_PER_PERIOD = 400
 DEFAULT_MODAL_GRID_POINTS = 401
 DEFAULT_PHASE_SCAN_POINTS = 24
 
-#: 快速档参数。
+#: 快速模式参数。
 QUICK_GRID = 9
 QUICK_AMPLITUDE = 0.001
 QUICK_PERIODS = 2.0
@@ -166,7 +166,7 @@ QUICK_PHASE_SCAN_POINTS = 8
 QUICK_EARTH_DEGREE = 2
 QUICK_MOON_DEGREE = 10
 
-#: 复乘子的虚部门限，低于此值视为实乘子。
+#: 复乘子的虚部阈值，低于此值视为实乘子。
 _IMAG_TOL = 1e-7
 
 #: 复乘子的单位模容差，与 floquet_modes 的判据一致。
@@ -329,9 +329,9 @@ class FlyaroundDesign:
         max_normal_km: 线性模型在绕飞窗口内最大法向距离，km。
         window_max_distance_km: 线性模型在绕飞窗口内最大相对距离，km。
         min_distance_km: 线性模型在绕飞窗口内最小相对距离，km。
-        visibility: 各走廊半角下的绕飞可见性，键为半角（度）。
+        visibility: 各走廊半角下的绕飞可见比例，键为半角（度）。
         scan_min_distance_km: 相位扫描中的最大最小距离设计值，km。
-        scan_visibility: 该设计在基准半角下的绕飞可见性。
+        scan_visibility: 该设计在基准半角下的绕飞可见比例。
     """
 
     phase_in: float
@@ -379,7 +379,7 @@ class TransferSolution:
 
 @dataclass(frozen=True)
 class ImpulsePlan:
-    """CR3BP 标称开环脉冲计划。
+    """CR3BP 标称脉冲计划。
 
     Attributes:
         times: 脉冲时刻，TU，形状 ``(4,)``。
@@ -419,7 +419,7 @@ class RelativeMetrics:
         flyaround_max_distance_km: 绕飞段最大相对距离，km。
         flyaround_max_inplane_km: 绕飞段最大面内距离，km。
         flyaround_max_normal_km: 绕飞段最大法向距离，km。
-        flyaround_keep_out_violation_fraction: 绕飞段禁入球违约比例。
+        flyaround_keep_out_violation_fraction: 绕飞段禁入球阈值比。
         flyaround_visibility_radial: 绕飞段各走廊半角下的径向可见比例。
         terminal_relative_lvlh: 终端相对状态，目标 LVLH 系，位置 km，
             速度 km/s，形状 ``(6,)``。
@@ -449,8 +449,8 @@ class HighFidelityResult:
     Attributes:
         metrics: 高保真相对轨迹指标。
         terminal_target_drift_km: 终端目标绝对位置相对 CR3BP 标称的偏差，km。
-        terminal_relative_error_position_km: 终端相对位置相对标称的偏差，km。
-        terminal_relative_error_velocity_m_s: 终端相对速度相对标称的偏差，m/s。
+        terminal_relative_error_position_km: 终端相对位置偏离标称计划的偏差，km。
+        terminal_relative_error_velocity_m_s: 终端相对速度偏离标称计划的偏差，m/s。
         terminal_relative_error_lvlh: 终端相对状态偏差，目标 LVLH 系，
             位置 km，速度 km/s，形状 ``(6,)``。
         segment_end_ets: 各段终点 SPICE ET 秒，形状 ``(4,)``。
@@ -483,7 +483,7 @@ class MissionResult:
         high_fidelity: 全模型结果。
         nominal_terminal_relative_lvlh: CR3BP 标称终端相对状态，目标 LVLH 系，
             位置 km，速度 km/s，形状 ``(6,)``。
-        corridor_scan: 走廊扫描行，每行包含半角、标称与高保真可见性。
+        corridor_scan: 走廊扫描行，每行包含半角、标称与高保真可见比例。
         runtime_s: 脚本总耗时，s。
         design_ok: 线性绕飞设计是否满足任务约束。
         nominal_ok: CR3BP 实际复飞是否满足任务约束。
@@ -537,8 +537,8 @@ def classify_modal_pairs(
     """把一周期单值矩阵的复模态按目标 LVLH 位置内容分类。
 
     复模态按每周期转角升序排列。法向位置内容最大的一对判为法向模态，
-    其余复模态中径向位置内容最大的一对判为面内模态。第三对通常是环面
-    相位方向，不参与绕飞。偏离单位圆的复乘子不是有界模态，构造成员时
+    其余复模态中径向位置内容最大的一对判为面内模态。第三对通常是环面的
+    流方向，不参与绕飞。偏离单位圆的复乘子不是有界模态，构造成员时
     确定性报错。
 
     Args:
@@ -631,7 +631,7 @@ def _interp_periodic(
     times: npt.ArrayLike,
     period: float,
 ) -> FloatArray:
-    """在等间距周期网格上线性插值，时间对周期取模。"""
+    """在等间距周期网格内线性插值，时间对周期取模。"""
     grid = np.asarray(grid, dtype=float)
     values = np.asarray(values, dtype=float)
     times = np.array(np.mod(np.asarray(times, dtype=float), float(period)), dtype=float)
@@ -842,7 +842,7 @@ def _scan_flyaround_phases(
     corridor_deg: float,
     scan_points: int,
 ) -> list[tuple[float, float, float, float, float, float]]:
-    """扫描相位对，返回每个可行候选的相位、振幅、最小距离与可见性。"""
+    """扫描相位对，返回每个可行候选的相位、振幅、最小距离与可见比例。"""
     if int(scan_points) < 2:
         raise ValueError(f"扫描点数至少为 2，得到 {scan_points}")
     phases = np.linspace(0.0, 2.0 * math.pi, int(scan_points), endpoint=False)
@@ -912,10 +912,10 @@ def select_flyaround_phases(
     corridor_deg: float,
     scan_points: int,
 ) -> tuple[float, float, float, float, float, float]:
-    """扫描模态相位，按走廊可见性与最小距离选择绕飞设计。
+    """扫描模态相位，按走廊可见比例与最小距离选择绕飞设计。
 
     选择规则是：在最小相对距离不小于 ``keep_out_margin`` 的候选相位对中，
-    取基准走廊半角下绕飞可见性最高者。返回的振幅已按目标包络求解。
+    取基准走廊半角下绕飞可见比例最高者。返回的振幅已按目标包络求解。
 
     Args:
         positions_in: 面内模态 LVLH 位置采样。
@@ -976,7 +976,7 @@ def max_min_distance_design(
     corridor_deg: float,
     scan_points: int,
 ) -> tuple[float, float]:
-    """扫描相位并返回最大最小距离设计的最小距离与基准可见性。"""
+    """扫描相位并返回最大最小距离设计的最小距离与基准可见比例。"""
     records = _scan_flyaround_phases(
         positions_in,
         positions_out,
@@ -1053,7 +1053,7 @@ def keep_out_violation_fraction(distances_km: npt.ArrayLike, radius_km: float) -
         radius_km: 禁入球半径，km，须为正。
 
     Returns:
-        违约比例，范围 ``[0, 1]``。
+        阈值比，范围 ``[0, 1]``。
 
     Raises:
         ValueError: 半径非正或距离数组为空。
@@ -1575,7 +1575,7 @@ def _relative_metrics(
     spice: SPICEManager | None,
     coordinates: str,
 ) -> RelativeMetrics:
-    """计算相对轨迹的距离、禁入球与走廊可见性指标。
+    """计算相对轨迹的距离、禁入球与走廊可见比例指标。
 
     ``coordinates`` 为 ``synodic`` 时状态是 CR3BP 会合系无量纲状态，
     为 ``j2000`` 时是地心 J2000 的 km 与 km/s。
@@ -1702,9 +1702,9 @@ def evaluate_success(
     """分别判断线性设计与 CR3BP 实际复飞是否满足任务模型。
 
     线性设计判据只看设计包络、设计最小距离与脉冲有限性。CR3BP 复飞判据
-    使用实际复飞的面内与法向包络、最小距离、终端当地径向 50 km 停泊位置、
-    终端横向偏差与终端速度，禁入球违约比例必须为零。两个判据分开报告，
-    退出码使用复飞判据。
+    使用实际复飞的面内与法向包络、最小距离、位于当地径向 50 km 的终端
+    停泊位置、终端横向偏差与终端速度，禁入球阈值比必须为零。两个判据分开
+    报告，退出码使用复飞判据。
 
     Args:
         model: 任务模型。
@@ -2002,7 +2002,7 @@ def _markdown(result: MissionResult) -> str:
     )
     lines.append(
         f"| 最大最小距离对照 | {design.scan_min_distance_km:.6f} km，"
-        f"基准走廊可见性 {design.scan_visibility:.4f} |"
+        f"基准走廊可见比例 {design.scan_visibility:.4f} |"
     )
     lines.append("")
     lines.append(
@@ -2054,7 +2054,7 @@ def _markdown(result: MissionResult) -> str:
         f"{hf_metrics.flyaround_max_distance_km - cr3bp.flyaround_max_distance_km:+.6f} |"
     )
     lines.append(
-        f"| 禁入球违约比例 | {cr3bp.keep_out_violation_fraction:.6f} | "
+        f"| 禁入球阈值比 | {cr3bp.keep_out_violation_fraction:.6f} | "
         f"{hf_metrics.keep_out_violation_fraction:.6f} | "
         f"{hf_metrics.keep_out_violation_fraction - cr3bp.keep_out_violation_fraction:+.6f} |"
     )
@@ -2105,7 +2105,7 @@ def _markdown(result: MissionResult) -> str:
         f"| 终端速度 m/s | 不超过 {TERMINAL_VELOCITY_TOL_M_S:.3f} | 0 | "
         f"{cr3bp.terminal_velocity_m_s:.6f} |"
     )
-    lines.append(f"| 禁入球违约比例 | 0 | 0 | {cr3bp.keep_out_violation_fraction:.6f} |")
+    lines.append(f"| 禁入球阈值比 | 0 | 0 | {cr3bp.keep_out_violation_fraction:.6f} |")
     lines.append(
         f"| 结论 |  | {'达标' if result.design_ok else '未达标'} | "
         f"{'达标' if result.nominal_ok else '未达标'} |"
@@ -2123,18 +2123,18 @@ def _markdown(result: MissionResult) -> str:
         "绕飞用目标轨迹自身的一周期单值矩阵构造。拟 DRO 目标不是周期轨道，"
         "但其单值矩阵的复模态在单位圆上，模态基在一个频闪周期上周期，"
         "模态相位每周期推进 alpha，漂移系数取零使线性模型内的绕飞有界。"
-        "相位按基准走廊可见性最高且最小距离不小于两倍禁入球半径选择，"
+        "相位按基准走廊可见比例最高且最小距离不小于两倍禁入球半径选择，"
         "振幅按面内 1 km 与法向 0.4 km 求解。"
     )
     lines.append(
-        "CR3BP 标称的全程最小距离与禁入球违约比例由绝对 CR3BP 复飞给出，"
+        "CR3BP 标称的全程最小距离与禁入球阈值比由绝对 CR3BP 复飞给出，"
         "高保真列由全模型开环传播给出。高保真开环不施加任何中途修正，"
         "脉冲按标称时刻与标称会合系速度增量施加。"
     )
     lines.append(
         "CR3BP 绝对复飞的绕飞段最大距离可能与线性设计包络不同，差异来自"
         "拟 DRO 目标不是周期轨道，一周期模态基在长弧上只是近似有界。"
-        "高保真开环在十周期上失去观测几何时，高保真可见性只作完整性报告，"
+        "高保真开环在十周期上失去观测几何时，高保真可见比例只作完整性报告，"
         "不代表任务维持了观测走廊。"
     )
     if not result.nominal_ok:

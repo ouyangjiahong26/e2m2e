@@ -2,10 +2,10 @@
 
 研究包 ``dro_ephem_model_20261206`` 的 ``analysis/dm_lattice.m`` 按 Python 重写。格点
 分类只在这里定义一份。频率提取见 :mod:`scripts.research.dro_model.naff`，两处不各自
-维护一套口径。
+维护一套定义。
 
-格点分类把每条线的频率与 ``m*omegaD + k.omegaE`` 的最近值比较，四个外频率由调用方
-给出。误差小于 ``tol`` 算格点线。``refine_omega_d`` 打开时先按 |m| <= 4 的强格点线做
+格点分类把每条谱线的频率与 ``m*omegaD + k.omegaE`` 的最近值比较，四个外频率由调用方
+给出。误差小于 ``tol`` 算格点谱线。``refine_omega_d`` 打开时先按 |m| <= 4 的强格点谱线做
 振幅平方加权的最小二乘修正 omegaD。
 """
 
@@ -38,8 +38,8 @@ class LatticeResult:
 
     Attributes:
         omega_d: 格点基频，rad/TU，打开修正时是修正后的值。
-        is_lattice: 各线是否落在格点上。
-        error: 各线与最近格点值的差，rad/TU。
+        is_lattice: 各条谱线是否落在格点上。
+        error: 各条谱线与最近格点值的差，rad/TU。
         m: 最近格点值的 m。
         k: 最近格点值的 k，形状 ``(n, 4)``，列序同 ``omega_e``。
         order: 最近格点值的阶数 ``|m| + |k|_1``。
@@ -69,14 +69,14 @@ def lattice(
     """把频率归类到受迫格点 ``m*omegaD + k.omegaE``。
 
     Args:
-        omega: 各线的角频率，rad/TU。
-        amplitude: 各线的振幅，只用于 omegaD 的加权修正。
+        omega: 各条谱线的角频率，rad/TU。
+        amplitude: 各条谱线的振幅，只用于 omegaD 的加权修正。
         omega_d: 格点基频，rad/TU。
         omega_e: 四个外频率，rad/TU。
         max_m: |m| 的上界。
         max_k: |k|_1 的上界。
         tol: 判定容差，rad/TU。
-        refine_omega_d: 是否按 |m| <= 4 的强格点线修正 omegaD。
+        refine_omega_d: 是否按 |m| <= 4 的强格点谱线修正 omegaD。
 
     Returns:
         分类结果，含修正后的 omegaD。
@@ -132,7 +132,7 @@ def _nearest(
     max_m: int,
     k_order: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """各线到最近格点值的差与该格点值的 m、k、阶数。"""
+    """各条谱线到最近格点值的差与该格点值的 m、k、阶数。"""
     axis = np.arange(-max_m, max_m + 1)
     values = (base[:, None] + axis[None, :] * omega_d).reshape(-1)
     m_all = np.broadcast_to(axis[None, :], (base.size, axis.size)).reshape(-1)

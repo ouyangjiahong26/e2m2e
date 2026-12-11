@@ -2,7 +2,7 @@
 
 按近月距（距月心 = 近月点高度 + 月球半径）选取，北/南对应
 ``halo_class`` 0/1。L2：固定 z0 走到折叠点前的族成员，再固定 x0 向
-月侧行走；L1：固定 x0 在折叠点两侧均失效，改用 PAL 延拓。
+月侧行走。L1：固定 x0 在折叠点两侧均失效，改用 PAL 延拓。
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from .walk import (
 def _pal_termination_reason(perilunes: list[float], max_orbits: int, target_du: float) -> str:
     """PAL 未达目标即耗尽时的终止原因消息。
 
-    区分三种失败：族已到尽头（成员近月距单调演化，家族在步数内未提供
+    区分三种失败：族已到尽头（成员近月距单调演化，族在步数内未提供
     更低近月段）、步进停滞（尾部成员近月距往复振荡，延拓没有沿族推进，
     即 #772 修复前的双能级 2-周期振荡形态）与提前中断（成员数少于请求
     条数，内层微分修正失败 break）。停滞判据取尾部至多 50 条成员近月距
@@ -55,8 +55,8 @@ def _pal_termination_reason(perilunes: list[float], max_orbits: int, target_du: 
             f"（{reversals} 次方向反转），未能到达目标近月距 {target_du:.6f} DU"
         )
     if len(perilunes) < max_orbits:
-        # PAL 未跑满请求条数即中断（内层微分修正失败 break），此时既不是
-        # 族已到尽头，也不该按请求条数报账
+        # PAL 未走满请求条数即中断（内层微分修正失败 break），此时既不是
+        # 族已到尽头，也不该按请求条数报告
         return (
             f"PAL 延拓在 {len(perilunes)} 条成员后提前中断（未达请求的 {max_orbits} 条），"
             f"最小近月距 {min(perilunes):.6f} DU 仍未到达目标近月距 {target_du:.6f} DU"
@@ -78,8 +78,8 @@ def _walk_pal_to_perilune(
     """L1 Halo 族的 NRHO 段：单次 PAL 延拓到目标近月距，再固定 z0 细化。
 
     L1 折叠点两侧固定 x0 修正均不收敛（会误入平面/垂直 Lyapunov 族），
-    只能走 PAL；固定 z0 行走在近月 NRHO 段会因 STM 条件数高跳到长周期
-    伪解（已由 ``_correct_halo`` 的伪解拒绝兜住，供二分细化退半步重试）。
+    只能走 PAL。固定 z0 行走在近月 NRHO 段会因 STM 条件数高跳到长周期
+    伪解（已由 ``_correct_halo`` 的伪解拒绝排除，供二分细化退半步重试）。
     PAL 必须一次调用走全程：中途以新种子重启会重判延拓方向，在折叠点
     后方向来回翻转，实测分块重启在 z0 approx -+ 0.13（近月距 approx 0.138 DU）处停滞，
     单次调用则可一路走到近月距 0.003 DU 以下。北/南半球都走 positive
@@ -98,7 +98,7 @@ def _walk_pal_to_perilune(
     continuation = Continuation(corrector=DifferentialCorrection(dynamics))
 
     # 北/南半球都走振幅增长支：positive 支按 halo_class 取目标方向（北
-    # td=+1、南 td=-1），两半球都从种子向折叠点爬升；negative 支以 x 为
+    # td=+1、南 td=-1），两半球都从种子向折叠点爬升。negative 支以 x 为
     # 目标、走向平面分岔端，到不了近月段（#772：南族此前误走 negative 支）。
     family = halo_pseudo_arclength_continuation(
         continuation,
@@ -140,9 +140,9 @@ def design_nrho(
 ) -> Orbit:
     """生成指定近月点高度的 NRHO 周期轨道（Halo 族特选成员）。
 
-    北/南（``north_south`` 1/2）对应 ``halo_class`` 0/1；近月距目标为
+    北/南（``north_south`` 1/2）对应 ``halo_class`` 0/1。近月距目标为
     ``perilune_height_km + MOON_RADIUS_KM`` （距月心）。L2：先固定 z0
-    走到折叠点前的族成员，再固定 x0 向月侧行走；L1：固定 x0 在折叠点
+    走到折叠点前的族成员，再固定 x0 向月侧行走。L1：固定 x0 在折叠点
     两侧均失效，改用 PAL 延拓（``_walk_pal_to_perilune``）。近月距命中
     ``tol_km`` 内即停。
     """
@@ -157,7 +157,7 @@ def design_nrho(
         orbit = _walk_pal_to_perilune(dynamics, 1, z_sign, target_du, tol_km / du)
         if orbit.states[0, 2] * z_sign < 0.0:
             # L1 NRHO 分支上微分修正的参考状态可能落在远月侧 xz 穿越点
-            # （z 与北/南约定反号）；同一周期轨道平移半周期即得近月侧
+            # （z 与北/南约定反号）。同一周期轨道平移半周期即得近月侧
             # 穿越点，z 符号与北/南约定一致
             assert orbit.period is not None
             state_half = np.asarray(
@@ -203,10 +203,10 @@ def design_nrho_family(
 ) -> FamilyGenerationResult:
     """生成 NRHO 族：Halo 族折叠点后近月段中近月点高度达标的成员。
 
-    NRHO 不是独立的族，而是 Halo 族越过折叠点后的近直线段；族成员 =
+    NRHO 不是独立的族，而是 Halo 族越过折叠点后的近直线段。族成员 =
     近月点高度 <= ``perilune_height_max_km`` 的连续段，至多 ``n_orbits``
     条。Rust 的 L1 路径从小振幅 Halo 种子做单次 PAL，L2 从 DE421 地月
-    模型标定的折叠后成员固定 x0 向月侧延拓；每个成员在加入结果前重新
+    模型标定的折叠后成员固定 x0 向月侧延拓。每个成员在加入结果前重新
     修正并测量近月点。
 
     Args:
@@ -214,10 +214,10 @@ def design_nrho_family(
         north_south: 1=北族，2=南族。
         perilune_height_max_km: 族成员的近月点高度上限（km）。
         n_orbits: 族成员数量上限。
-        dynamics: CR3BP 动力学；缺省构造标准地月系统。
+        dynamics: CR3BP 动力学，缺省构造标准地月系统。
 
     Returns:
-        :class:`FamilyGenerationResult`；``family`` 是近月段成员组成的
+        :class:`FamilyGenerationResult`。``family`` 是近月段成员组成的
         ``OrbitFamily``（``family_type="nrho"``），软失败时保留部分成员。
     """
     if libration_point not in (1, 2):

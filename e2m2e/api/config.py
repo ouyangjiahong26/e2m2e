@@ -1,10 +1,10 @@
 """运行配置：内核路径与轨道库开关。
 
-只管**运行环境** （ADR 0014）；物理常量归 data/templates/。构造注入 Facade
+只管运行环境（ADR 0014）。物理常量归 data/templates/。构造注入 Facade
 （``Facade(config=Config(...))``），内部默认从环境变量读。SPICEManager 全局句柄、
 r2s2 进程单例作为已知限制用 Config 显式管理。
 
-字段集是对外契约：to_payload/from_payload 跨进程往返（#601），增删字段即协议变更。
+字段集是对外接口：to_payload/from_payload 跨进程往返（#601），增删字段即协议变更。
 """
 
 from __future__ import annotations
@@ -32,9 +32,9 @@ class Config:
 
     Attributes:
         kernel_dir: SPICE 内核目录（默认 $SPICE_KERNEL_DIR 或仓库 kernels/）。
-        catalog_dir: 轨道库目录；默认 $E2M2E_CATALOG_DIR，未设为 None——
+        catalog_dir: 轨道库目录。默认 $E2M2E_CATALOG_DIR，未设为 None，
             此时库操作报 CATALOG_NOT_CONFIGURED，不建目录（ADR 0047）。
-        catalog_enabled: 产物型方法成功后是否自动入库；默认 $E2M2E_CATALOG_ENABLED
+        catalog_enabled: 生成结果数据的方法成功后是否自动入库。默认 $E2M2E_CATALOG_ENABLED
             或关（ADR 0047：入库是调用方的显式决定）。
     """
 
@@ -49,7 +49,7 @@ class Config:
     def to_payload(self) -> dict[str, Any]:
         """序列化为可跨进程传递的字典（worker 子进程请求的 config 字段）。
 
-        字段集合自此是对外契约（#601）：增删字段是协议变更，须同步
+        字段集合自此是对外接口（#601）：增删字段是协议变更，须同步
         :meth:`from_payload` 并在 ADR 记录。
         """
         return dataclasses.asdict(self)

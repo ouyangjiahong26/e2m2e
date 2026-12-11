@@ -159,7 +159,7 @@ class TestPropagateOrbit:
 
     def test_inconsistent_force_config_rejected(self, reference_epoch):
         # 地心传播里用 PointMassGravity(MOON) 会把月球引力常数作用在地心
-        # 相对位置上，守卫必须在构建力模型时拒绝，不得返回收敛状态。
+        # 相对位置上，构建力模型时的校验必须拒绝，不得返回收敛状态。
         force_config = {
             "version": 1,
             "forces": [

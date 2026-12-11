@@ -1,19 +1,17 @@
 """``normal_form.quasi_floquet`` 测试。
 
-覆盖：
-
 - :class:`QuasiFloquetReducer` 可用，``reduce`` 返回
-  :class:`QuasiFloquetResult`；
+  :class:`QuasiFloquetResult`。
 - ``B(t)`` 在采样点上 ``B^T J B = J`` 误差 ``< 1e-12``：矩阵法与
-  李代数法各一个硬性数值断言；
-- 实标准形 ``D`` 与登记的基础频率一致；
+  李代数法各一个硬性数值断言。
+- 实标准形 ``D`` 与登记的基础频率一致。
 - sp(6) 基构造、往返 ``sp6_to_vector``/``vector_to_sp6`` 数值正确。
 
 输入 :class:`DynamicalSubstituteResult` 的构造思路与
 ``test_dynamical_substitution.py`` 一致（复用其 ``NormalFormContext`` /
 ``earth_moon_system`` fixture、纯 CR3BP 退路），但 quasi-Floquet 对输入
-轨道的良态性敏感：发散轨道会让 ``B(t)`` 沿双曲方向 ``exp(lambda T)`` 爆
-炸，辛投影退化。因此这里用 **L1 线性化复特征向量** 构造一条物理意义
+轨道的良态性敏感：发散轨道会让 ``B(t)`` 沿双曲方向 ``exp(lambda T)`` 无界
+增长，辛投影退化。因此这里用 L1 线性化的复特征向量构造一条物理意义
 明确的小 Lyapunov 轨道作为输入：这正是 quasi-Floquet 变换的设计场景。
 """
 
@@ -48,7 +46,7 @@ pytestmark = pytest.mark.theory
 
 @pytest.fixture
 def l1_context(earth_moon_system):
-    """L1 共线点上下文（与 slice 2 测试一致）。"""
+    """L1 共线点上下文（与现有测试一致）。"""
     from e2m2e.algorithm.normal_form import NormalFormContext
 
     return NormalFormContext(
@@ -75,11 +73,11 @@ def _cr3bp_hessian(r, mu):
 def _small_lyapunov_orbit(l1_context, *, amp: float = 1e-3, T: float = 0.6, n: int = 31):
     """构造一条围绕 L1 的小 Lyapunov 轨道作为 quasi-Floquet 输入。
 
-    从 L1 线性化矩阵 ``M_0`` 的**平面中心方向**（最大纯虚特征值）取实
+    从 L1 线性化矩阵 ``M_0`` 的平面中心方向（最大纯虚特征值）取实
     特征向量作为初始扰动，在纯 CR3BP 下积分 ``T``，得到一条振幅 ``O(amp)``
     的有界小轨道。这是 quasi-Floquet 变换的设计场景（围绕平动点的小
     振幅中心运动），避免了发散轨道导致 ``B(t)`` 沿双曲方向 ``exp(lambda T)``
-    爆炸、辛投影退化的数值病态。
+    无界增长、辛投影退化的数值病态。
 
     返回 ``(tlist, Xlist)``，``Xlist`` 形状 ``(n, 6)``。
     """
@@ -127,7 +125,7 @@ def _small_lyapunov_orbit(l1_context, *, amp: float = 1e-3, T: float = 0.6, n: i
 def small_orbit_ds_result(l1_context) -> DynamicalSubstituteResult:
     """围绕 L1 的小 Lyapunov 轨道，包装成 :class:`DynamicalSubstituteResult`。
 
-    quasi-Floquet reducer 只读 ``tlist``/``Xlist``/``context``；``W_poly``
+    quasi-Floquet reducer 只读 ``tlist``/``Xlist``/``context``。``W_poly``
     等字段在此测试中无关紧要（留空 dict）。
     """
     tlist, Xlist = _small_lyapunov_orbit(l1_context)
@@ -218,7 +216,7 @@ def test_matrix_method_preserves_symplecticity(matrix_reducer, small_orbit_ds_re
     """矩阵法：``B(t)`` 在所有采样点上 ``||B^T J B - J||inf < 1e-12``。
 
     数学保证：``M(t)`` 与 ``D`` 都是 Hamilton 矩阵，``B^T J B`` 是
-    ``B_dot = M·B - B·D`` 的精确首次积分；末尾再做一次辛投影兜底，把
+    ``B_dot = M·B - B·D`` 的精确首次积分。末尾再做一次辛投影作为补充，把
     ODE 容差累积的残余误差（~1e-11）拉回机器精度。
     """
     result = matrix_reducer.reduce(small_orbit_ds_result)
@@ -256,8 +254,8 @@ def test_both_methods_share_same_normal_form(l1_context, small_orbit_ds_result):
 def test_both_methods_agree_on_B(l1_context, small_orbit_ds_result):
     """矩阵法与李代数法应解同一个方程 ``B_dot = M·B - B·D``，给出一致的 ``B(t)``。
 
-    两条入口可共用一套测试的实质要求：两条入口都是对
-    ``B_dot = M·B - B·D`` 的等价数值实现（矩阵法 36 维直接积分 + 辛投影，
+    两条入口可共用一套测试，实质要求是两条入口都是对
+    ``B_dot = M·B - B·D`` 的等价数值实现（矩阵法 36 维直接积分加辛投影，
     李代数法 commutator-free Lie group RK4、自动保辛），故 ``B(t)`` 在
     采样点上须数值一致。容差放宽到 ``1e-4``：李代数法用固定子步 4 阶
     格式（~5e-6 误差），矩阵法用 DOP853（~1e-11），二者之差由李代数法
@@ -321,7 +319,7 @@ def test_M_samples_are_hamiltonian(matrix_reducer, small_orbit_ds_result):
 
 
 def test_constant_method_is_symplectic_and_diagonalizes_cr3bp(l1_context, small_orbit_ds_result):
-    """产品采用的 constant 方法应给出恒定辛变换，并满足 ``M B = B D``。"""
+    """包内采用的 constant 方法应给出恒定辛变换，并满足 ``M B = B D``。"""
     from e2m2e.algorithm.normal_form.quasi_floquet import (
         _cr3bp_hamiltonian_linearization,
     )
@@ -354,7 +352,7 @@ def test_cr3bp_hamiltonian_linearization_is_hamiltonian(l1_context):
     """动量框架线性化 ``M_H`` 应为 Hamilton 矩阵（``M^TJ + JM = 0``）。
 
     速度框架 ``[[0,I],[S,-2 Omega×]]`` 不满足此性质（特征向量无 J 正交性，
-    无法构造同时辛归一化与对角化的实标准形变换）；动量框架
+    无法构造同时辛归一化与对角化的实标准形变换）。动量框架
     ``[[C,I],[S_grav,C]]`` 满足且特征值等于物理频率。
     """
     from e2m2e.algorithm.normal_form.quasi_floquet import (
@@ -363,7 +361,7 @@ def test_cr3bp_hamiltonian_linearization_is_hamiltonian(l1_context):
 
     M_H = _cr3bp_hamiltonian_linearization(l1_context.libration_position, l1_context.mu)
     assert np.linalg.norm(M_H.T @ J6 + J6 @ M_H) < 1e-10
-    # 特征值与登记的基础频率一致（1% 内；gamma/mu 数值舍入引起的小偏差）
+    # 特征值与登记的基础频率一致（1% 内，gamma/mu 数值舍入引起的小偏差）
     ev = np.linalg.eigvals(M_H)
     lam_num = max(abs(e.real) for e in ev)
     om_num = sorted(abs(e.imag) for e in ev if abs(e.real) < 1e-8)
@@ -455,7 +453,7 @@ def test_sp6_vector_roundtrip():
 
 
 def test_symplectic_project_recovers_exact_matrix():
-    """精确辛矩阵的投影应不变；近辛矩阵应被拉回。"""
+    """精确辛矩阵的投影应不变，近辛矩阵应被拉回。"""
     basis = build_sp6_basis()
     rng = np.random.default_rng(1)
     xi = rng.normal(scale=0.1, size=21)

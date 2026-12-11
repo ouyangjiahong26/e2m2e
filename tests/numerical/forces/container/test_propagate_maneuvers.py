@@ -14,9 +14,9 @@ pytestmark = pytest.mark.force
 
 
 def test_single_impulsive_burn_changes_velocity_and_energy():
-    """单脉冲 @ t0、零外力：末速度 = 初速度 + Delta v；比动能变化 = v·Delta v + 0.5|Delta v|^2。"""
+    """单脉冲 @ t0、零外力：末速度 = 初速度 + Delta v。比动能变化 = v·Delta v + 0.5|Delta v|^2。"""
     system = FakeSystem()
-    fm = ForceModel(system)  # 无力模型 → 零加速度
+    fm = ForceModel(system)  # 无力模型，加速度为零
 
     v0 = np.array([1.0, 0.5, -0.2])
     dv = np.array([0.3, -0.1, 0.4])
@@ -27,7 +27,7 @@ def test_single_impulsive_burn_changes_velocity_and_energy():
 
     final = result["states"][-1]
 
-    # 零外力下 coast 不改速度；末速度 = 初速度 + Delta v
+    # 零外力下 coast 不改速度。末速度 = 初速度 + Delta v
     np.testing.assert_allclose(final[3:6], v0 + dv, rtol=1e-12)
 
     # 比动能变化 = v·Delta v + 0.5|Delta v|^2
@@ -72,14 +72,14 @@ def test_propagate_maneuvers_no_duplicate_epoch_at_burn():
     result = fm.propagate_maneuvers(y0, (0.0, 1.0), burns=[burn])
 
     time = result["time"]
-    # time 严格单调递增 → 无重复 epoch（拼接已丢 pre-burn 行）
+    # time 严格单调递增，因此无重复 epoch（拼接已丢 pre-burn 行）
     assert np.all(np.diff(time) > 0.0), "burn epoch 处出现重复行"
     # burn epoch 恰好出现一次（post-burn 单行）
     assert int(np.sum(np.isclose(time, 0.5))) == 1
 
 
 def test_propagate_maneuvers_rejects_burn_epoch_outside_span():
-    """burn epoch 落在 t_span 之外 → ValueError（不静默丢弃）。"""
+    """burn epoch 落在 t_span 之外时抛 ValueError（不静默丢弃）。"""
     system = FakeSystem()
     fm = ForceModel(system)
     y0 = np.zeros(6)

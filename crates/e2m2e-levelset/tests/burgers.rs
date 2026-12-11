@@ -61,7 +61,7 @@ fn burgers_网格加密收敛() {
     let fine = burgers_error(201, 0.5);
     assert!(
         fine < coarse * 0.75,
-        "加密网格误差应下降：{coarse:.4e} → {fine:.4e}"
+        "加密网格误差应下降：由 {coarse:.4e} 降到 {fine:.4e}"
     );
 }
 

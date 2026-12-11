@@ -1,12 +1,12 @@
 """行星际多借力（MGA）链的纯网格搜索。
 
-三个部件都在本模块，都不依赖优化器：
+三部分都在本模块，都不依赖优化器：
 
 - leg 转移速度由既有 Rust 批量 Lambert 给出（
   :func:`~e2m2e.algorithm.transfer.lambert.solve_lambert_batch`，每片每 leg 一次调用，
-  方向 short、revs=0 写死）；
-- flyby 只做**无动力**（零冲量）Vinf 旋转可行性筛选：``|vinf in| = |vinf out|`` 等模容差
-  加近心点半径下限；转角与近心点半径互为闭式；
+  方向 short、revs=0 为固定取值）。
+- flyby 只做无动力（零冲量）Vinf 旋转可行性筛选：``|vinf in| = |vinf out|`` 等模容差
+  加近心点半径下限。转角与近心点半径互为闭式。
 - Tisserand 参数以该飞越天体日心态的密切半长轴为参考，借力前后各报一个值，供
   调用方自筛（本模块不拿它当剔除条件）。
 
@@ -15,10 +15,10 @@
 ``(总 Delta V, 到达 vinf)`` 升序取 top-N。
 
 ⑦ 类人工对照（ADR 0055 决策 3/5）：ARM 任务链（Strange 2013 §III）报告的行星际段
-Delta V 为数 km/s 量级——非断言人工对照（ADR 0055 决策 3：⑦ 类结果性数值禁入断言）。
+Delta V 为数 km/s 量级，属人工对照，不作断言（ADR 0055 决策 3：⑦ 类结果性数值禁入断言）。
 
 星历边界只要求 ``ephemeris.get_body_state(target, et, frame, observer)`` 与
-``ephemeris.get_gm(body)`` 两个方法，故闭式与网格组装可由合成星历注入测试；
+``ephemeris.get_gm(body)`` 两个方法，故闭式与网格组装可由合成星历注入测试。
 模块级不 import ``SPICEManager``（缺省星历路径在函数内懒加载）。
 """
 
@@ -50,7 +50,7 @@ __all__ = [
     "search_mga_chains",
 ]
 
-#: 日心状态查询帧（J2000 惯性）与观察者（日心原点）；MGA 链一律日心几何。
+#: 日心状态查询帧（J2000 惯性）与观察者（日心原点）。MGA 链一律日心几何。
 _FRAME = "J2000"
 _OBSERVER = "SUN"
 
@@ -59,7 +59,8 @@ def flyby_turn_angle(r_p_km: float, v_inf_km_s: float, mu_km3_s2: float) -> floa
     """无动力双曲飞越的 Vinf 转角闭式 ``delta = 2·asin(1/(1 + r_p·vinf^2/mu))``，弧度。
 
     等价于 ``sin(delta/2) = 1/e``（双曲偏心率 ``e = 1 + r_p·vinf^2/mu``，ADR 0055 决策 5 ①）。
-    r_p 越小转角越大；``r_p·vinf^2/mu → inf `` 时 ``delta → 0``（擦过头顶的零退化极限）。
+    r_p 越小转角越大。``r_p·vinf^2/mu → inf `` 时 ``delta → 0``（零退化极限，
+    此时近心点半径对转角无约束）。
 
     Raises:
         ValueError: 任一入参非正的有限值。
@@ -102,15 +103,15 @@ def heliocentric_tisserand(
     a_ref_km: float,
     ref_normal: npt.ArrayLike | None = None,
 ) -> float:
-    """以参考行星**轨道面与半长轴**归一化的日心 Tisserand 参数。
+    """以参考行星轨道面与半长轴归一化的日心 Tisserand 参数。
 
     ``T = a_ref/a + 2·(h_hat·n_hat_ref)·|h|/sqrt(mu_sun·a_ref)``，其中 ``r``/``v`` 为日心
-    J2000 状态、``a`` 为该状态的密切半长轴、``n_hat_ref`` 为**参考行星的轨道面法向**
-    （``ref_normal``；``None`` 时退化为 J2000 赤道极点 z_hat）。第二项的 ``p`` 因子写成
+    J2000 状态、``a`` 为该状态的密切半长轴、``n_hat_ref`` 为参考行星的轨道面法向
+    （``ref_normal``，``None`` 时退化为 J2000 赤道极点 z_hat）。第二项的 ``p`` 因子写成
     ``|h|/sqrt(mu·a_ref)``（对双曲日心弧仍为实值，不依赖 e）。
 
     参考面必须取参考行星的轨道面：经典 Tisserand 参数的 ``cos i`` 是相对该行星轨道
-    面的倾角——黄道面内侧向转移若误用赤道极点，本项被 ``cos 23.44°`` 系统性压低
+    面的倾角。黄道面内侧向转移若误用赤道极点，本项被 ``cos 23.44°`` 系统性压低
     （约低 0.17，T approx 2.9 时相对偏差 ~6%）。当 ``|r| = a_ref`` 且 ``n_hat_ref`` 即该天体
     轨道法向时恒等 ``T = 3 - vinf^2/v_c^2``，故无动力借力前后 T 名义不变。
 
@@ -154,10 +155,10 @@ class FlybyEvaluation:
         body: 飞越天体名（SPICE 天体名）。
         v_inf_km_s: 进入/离开双曲段 Vinf 模（等模筛选后 in/out 的均值，km/s）。
         turn_angle_rad: Vinf 方向转角 delta，弧度。
-        pericenter_radius_km: 达成 delta 所需的双曲近心点半径（km）；delta == 0 时为
+        pericenter_radius_km: 达成 delta 所需的双曲近心点半径（km）。delta == 0 时为
             ``math.inf``（零退化，无几何约束）。
         tisserand_before: 借力前日心 Tisserand 参数（参考 = 该天体半长轴）。
-        tisserand_after: 借力后同口径 Tisserand 参数（无动力下名义不变）。
+        tisserand_after: 借力后按同一定义计算的 Tisserand 参数（无动力下名义不变）。
     """
 
     body: str
@@ -177,7 +178,7 @@ class MgaCandidate:
         leg_tofs_days: 逐 leg 飞行时间（天），长度 = 天体数 - 1。
         departure_v_inf_km_s: 出发双曲剩余速度模（km/s）。
         arrival_v_inf_km_s: 到达双曲剩余速度模（km/s）。
-        total_delta_v_km_s: 目标函数，``出发 vinf + 到达 vinf ``（MGA 快筛惯例；MVP
+        total_delta_v_km_s: 目标函数，``出发 vinf + 到达 vinf ``（MGA 快筛惯例，最小可用版本
             不含中途冲量）。
         flybys: 逐中间天体的飞越评估，长度 = 天体数 - 2（两体链为空元组）。
     """
@@ -217,16 +218,16 @@ def evaluate_flyby(
     """评估一次无动力飞越，返回 ``None`` 表示该格被剔除。
 
     ``v_inf_in``/``v_inf_out`` 为进入/离开时相对飞越天体的速度矢量（km/s，
-    已减去天体速度）；``body_state`` 为该天体日心 ``(6,)`` 状态（km, km/s）。
-    顺序：等模筛选 ``| |vinf in| - |vinf out| | <= tol`` → 转角 → 近心点半径下限
-    ``r_p >= r_p_min_km`` → 借力前后 Tisserand 值。
+    已减去天体速度）。``body_state`` 为该天体日心 ``(6,)`` 状态（km, km/s）。
+    顺序：先做等模筛选 ``| |vinf in| - |vinf out| | <= tol``，再算转角，再检查
+    近心点半径下限 ``r_p >= r_p_min_km``，最后报借力前后 Tisserand 值。
 
     剔除面：等模超差、``r_p`` 低于下限、Vinf 为零向量（与天体同速，转角与近心点
     半径无定义）。``delta == 0`` 时 ``r_p`` 为 ``inf``，恒通过下限。
 
-    ``tisserand_before``/``tisserand_after`` 的参考为**该飞越天体日心态的轨道面与
-    密切半长轴**。无动力飞越下 T 不变由等模约束承担（``|Delta T|`` 只由 ``Delta|vinf|`` 驱动，
-    ``T = 3 - vinf^2/v_c^2``），故本函数不另设基于 T 的剔除条件——报告值供调用方自筛与
+    ``tisserand_before``/``tisserand_after`` 的参考为该飞越天体日心态的轨道面与
+    密切半长轴。无动力飞越下 T 不变由等模约束承担（``|Delta T|`` 只由 ``Delta|vinf|`` 驱动，
+    ``T = 3 - vinf^2/v_c^2``），故本函数不另设基于 T 的剔除条件，报告值供调用方自筛与
     审计（若改为独立剔除项，与等模容差等价，且在 ``|r| != a_ref`` 处 T 只是名义不变，
     反而会剔掉合法格）。
 
@@ -301,13 +302,13 @@ def search_mga_chains(
     """MGA 链纯网格搜索：发射历元 × 逐 leg TOF 全组合，逐格筛选后取 top-N。
 
     网格结构：外层发射历元（``launch_epochs_et``），内层逐 leg TOF（
-    ``leg_tof_grids_days``）。每个 leg 的批量 Lambert 在**该片的全部前缀 TOF
-    组合**上一次求解，再按 (前缀组合, 该 leg 的 TOF) 索引取回对角项——代价是
+    ``leg_tof_grids_days``）。每个 leg 的批量 Lambert 在该片的全部前缀 TOF
+    组合上一次求解，再按 (前缀组合, 该 leg 的 TOF) 索引取回对角项。代价是
     每片每 leg 最多 M 倍过量求解（M = 该 leg 的 TOF 取值数），网格规模下可忽略，
     换来逐片单次 Rust 调用。
 
-    候选定义：每个 leg 取 short-way/零圈 Lambert 解；出发 vinf = ``|v0_0 - v_出发体|``，
-    到达 vinf = ``|vf_末 - v_到达体|``，总 Delta V = 两者之和；每个中间天体在相应历元做
+    候选定义：每个 leg 取 short-way/零圈 Lambert 解。出发 vinf = ``|v0_0 - v_出发体|``，
+    到达 vinf = ``|vf_末 - v_到达体|``，总 Delta V = 两者之和。每个中间天体在相应历元做
     无动力 flyby 评估（:func:`evaluate_flyby`），任一 leg 无解或任一 flyby 不可行
     即弃格。借力前后日心 Tisserand 随候选同报（参考面与半长轴取该飞越天体日心态）：
     “T 不变”即无动力飞越的等模约束本身（``|Delta T|`` 只由 ``Delta|vinf|`` 驱动），故不作
@@ -321,19 +322,19 @@ def search_mga_chains(
             元素为正的有限值。
         min_flyby_pericenter_km: 逐飞越天体最小近心点半径（km），长度 = 天体数 - 2
             （两体序列为空表），元素为正的有限值。
-        ephemeris: 星历提供者；缺省 ``None`` 时懒加载 ``SPICEManager()`` 并
+        ephemeris: 星历提供者。缺省 ``None`` 时懒加载 ``SPICEManager()`` 并
             ``load_design_kernels(spice, kernel_dir)``。需要
             ``get_body_state(target, et, frame, observer)`` 与 ``get_gm(body)``。
-        kernel_dir: 缺省星历路径的内核目录；``None`` 用仓库缺省。
-        mu_sun_km3_s2: 太阳 GM（km^3/s^2）；``None`` 取 ``ephemeris.get_gm("SUN")``。
+        kernel_dir: 缺省星历路径的内核目录，``None`` 用仓库缺省。
+        mu_sun_km3_s2: 太阳 GM（km^3/s^2）。``None`` 取 ``ephemeris.get_gm("SUN")``。
         v_inf_match_tol_km_s: 无动力 flyby 等模筛选容差（km/s），含边界。
         top_n: 返回候选数上限（按总 Delta V 升序，同值按到达 vinf 升序）。
         progress_callback: ``cb(delta: int)``，每完成一个 (发射历元, leg) 批调用
-            一次 ``cb(1)``；本层不吞回调异常（适配器负责吞，见 Facade）。
+            一次 ``cb(1)``。本层不吞回调异常（适配器负责吞，见 Facade）。
 
     Returns:
-        :class:`MgaSearchResult`：``(CONVERGED, NONE)`` 且有候选；无任何格全 leg
-        有解为 ``(INFEASIBLE, NO_INTERSECTION)``；有解格全被 flyby 约束剔除为
+        :class:`MgaSearchResult`：``(CONVERGED, NONE)`` 且有候选。无任何格全 leg
+        有解为 ``(INFEASIBLE, NO_INTERSECTION)``。有解格全被 flyby 约束剔除为
         ``(INFEASIBLE, CONSTRAINT_VIOLATION)``。
 
     Raises:
@@ -404,7 +405,7 @@ def search_mga_chains(
     mu_body_by_name = {body: float(ephemeris.get_gm(body)) for body in bodies[1:-1]}
 
     # ---- 逐片逐 leg 批量 Lambert：对角项即该 leg 的转移速度 ----
-    # per_leg[k] = (v0, vf)，两者形状均为 (prod_{i<=k} len(grids[i]), 3)；行索引是
+    # per_leg[k] = (v0, vf)，两者形状均为 (prod_{i<=k} len(grids[i]), 3)。行索引是
     # 该 leg 全部前缀 TOF 组合的混合进制编码。
     solved_lists: list[list[tuple[np.ndarray, np.ndarray]]] = []
     for launch_et in epochs:

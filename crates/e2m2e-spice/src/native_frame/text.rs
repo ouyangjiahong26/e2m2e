@@ -1,19 +1,19 @@
 //! 文本内核解析（FK `.tf` / 文本 PCK `.tpc` / LSK `.tls`，纯 std）。
 //!
-//! 一个解析器三种消费者：先把 `\begindata` 区段解析成关键字 → 值表的
-//! [`KernelPool`]（未知关键字**忽略不报错**——`.tpc` 里有 RADII 等大量
+//! 一个解析器供三种使用方共用：先把 `\begindata` 区段解析成关键字到值表的
+//! [`KernelPool`]（未知关键字忽略不报错，因为 `.tpc` 里有 RADII 等大量
 //! 无关量），再由 [`FkFile`] / [`TpckFile`] / [`Lsk`] 按各自关键字集解释。
 //!
-//! 语法口径（kernel.req 子集，仓库三类内核全部覆盖）：
-//! - `KEYWORD = ( v1 v2 ... )`（括号可跨行）或 `KEYWORD = v`；
+//! 语法规则（kernel.req 子集，仓库三类内核全部覆盖）：
+//! - `KEYWORD = ( v1 v2 ... )`（括号可跨行）或 `KEYWORD = v`。
 //! - 值：带引号字符串（`''` 转义引号）、数字（含 Fortran `D` 指数，
-//!   如 `1.657D-3`）、`@1972-JAN-1` 日期记号（→ J2000 起算秒，与 CSPICE
-//!   内核池装载数值一致：`(JD - JD(J2000)) · 86400`，实测钉死）；
-//! - 逗号视为分隔符（`AXES = ( 3, 2, 1 )`）；
-//! - `\begintext` 切回注释、`\begindata` 切回数据；缺 `)`、非法数字等
-//!   解析失败 → 硬错误。
+//!   如 `1.657D-3`）、`@1972-JAN-1` 日期记号（换算为 J2000 起算秒，与 CSPICE
+//!   内核池装载数值一致：`(JD - JD(J2000)) · 86400`，按实测结果固定）。
+//! - 逗号视为分隔符（`AXES = ( 3, 2, 1 )`）。
+//! - `\begintext` 切回注释、`\begindata` 切回数据。缺 `)`、非法数字等
+//!   解析失败报硬错误。
 //!
-//! 值域转换失败的语义错误（类别未知、UNITS 不支持等）由消费者报出，
+//! 值域转换失败的语义错误（类别未知、UNITS 不支持等）由使用方报出，
 //! 不在本模块。
 
 use std::collections::HashMap;
@@ -55,7 +55,7 @@ impl Value {
     }
 }
 
-/// 解析出的内核池：关键字（大写）→ 值序列（同关键字多次赋值按 CSPICE
+/// 解析出的内核池：关键字（大写）对应值序列（同关键字多次赋值按 CSPICE
 /// 内核池语义追加）。
 #[derive(Debug, Clone, Default)]
 pub struct KernelPool {
@@ -69,7 +69,7 @@ impl KernelPool {
 
     pub fn nums(&self, key: &str) -> Option<Vec<f64>> {
         self.get(key).map(|v| {
-            // 值序列按关键字用途保证全数字（消费者负责语义校验）；
+            // 值序列按关键字用途保证全数字（使用方负责语义校验）。
             // 这里惰性过滤，避免为无关量多分配。
             v.iter().filter_map(Value::as_num).collect::<Vec<_>>()
         })
@@ -80,8 +80,8 @@ impl KernelPool {
     }
 }
 
-/// 民用日期 → J2000（JD 2451545.0）起算的秒数。`@date` 记号的内核池
-/// 装载口径：`(JD(0时) - 2451545.0) · 86400`，时间部分按 UTC 秒追加
+/// 由民用日期换算为 J2000（JD 2451545.0）起算的秒数。`@date` 记号在内核池
+/// 装载时的换算：`(JD(0时) - 2451545.0) · 86400`，时间部分按 UTC 秒追加
 /// （本仓内核只用 0 点日期）。
 fn date_token_to_seconds(year: i32, month: u32, day: u32, sec_of_day: f64) -> f64 {
     let days = crate::spice_ffi::days_from_civil(year, month, day) as f64;
@@ -92,7 +92,7 @@ const MONTHS: [&str; 12] = [
     "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
 ];
 
-/// 解析 `@YYYY-MON-DD[THH:MM:SS]` 记号 → f64。
+/// 解析 `@YYYY-MON-DD[THH:MM:SS]` 记号，返回 f64。
 fn parse_date_token(token: &str) -> Result<f64, ParseError> {
     let body = token
         .strip_prefix('@')
@@ -146,7 +146,7 @@ fn parse_number(token: &str) -> Result<f64, ParseError> {
 }
 
 /// 解析一行内的值序列。`*in_list` 为 true 表示在带括号列表内（遇 `)`
-/// 置回 false 并返回）；字符串 `''` 转义；`@date` 与数字按前缀分派。
+/// 置回 false 并返回）。字符串 `''` 转义。`@date` 与数字按前缀分派。
 fn consume_values(
     text: &str,
     vals: &mut Vec<Value>,
@@ -164,7 +164,7 @@ fn consume_values(
                         &text[idx..]
                     )));
                 }
-                // 列表闭合；闭合状态写回调用方，行尾剩余内容忽略。
+                // 列表闭合。闭合状态写回调用方，行尾剩余内容忽略。
                 *in_list = false;
                 return Ok(());
             }
@@ -225,12 +225,12 @@ fn consume_values(
     Ok(())
 }
 
-/// 解析整文件成 [`KernelPool`]。只解析 `\begindata` 区段；`\begintext`
-/// 区段与文件头注释跳过；未知关键字忽略；断句失败 → 硬错误。
+/// 解析整文件成 [`KernelPool`]。只解析 `\begindata` 区段。`\begintext`
+/// 区段与文件头注释跳过。未知关键字忽略。断句失败报硬错误。
 pub fn parse_pool(content: &str) -> Result<KernelPool, ParseError> {
     let mut pool = KernelPool::default();
     let mut in_data = false;
-    // 待续语句：Some(关键字) 表示“= 之后已见”；`in_list` 表示在带括号
+    // 待续语句：Some(关键字) 表示“= 之后已见”。`in_list` 表示在带括号
     // 列表内（可能跨行）。
     let mut pending_key: Option<String> = None;
     let mut pending_vals: Vec<Value> = Vec::new();
@@ -238,7 +238,7 @@ pub fn parse_pool(content: &str) -> Result<KernelPool, ParseError> {
 
     for (lineno, raw_line) in content.lines().enumerate() {
         let line = raw_line.trim();
-        // 区段记号必须独占一行（kernel.req 口径；pck00010 的注释区有
+        // 区段记号必须独占一行（按 kernel.req 的规定，pck00010 的注释区有
         // "\begindata token." 一类行内提及，不得误触发）。
         let lower = line.to_ascii_lowercase();
         if lower == "\\begintext" {
@@ -301,7 +301,7 @@ pub enum TextKind {
 }
 
 /// 按内容分类文件类型（furnish 分派用）：首个非空行前缀 `KPL/FK` /
-/// `KPL/PCK` / `KPL/LSK` → 对应文本池；其余文本 → `None`
+/// `KPL/PCK` / `KPL/LSK` 的分派到对应文本池，其余文本返回 `None`
 /// （native 侧跳过，CSPICE 侧照常校验）。
 pub fn classify(path: &std::path::Path, content: &str) -> Option<TextKind> {
     let _ = path;
@@ -341,7 +341,7 @@ pub enum TkSpec {
     /// `TKFRAME_<id>_MATRIX`：矩阵按文本行序 = `X(tk → relative)` 的行
     /// （tkfram.c 原样直取）。
     Matrix { relative: String, m: [[f64; 3]; 3] },
-    /// `TKFRAME_<id>_ANGLES`：角度 + 轴序 + 单位；`eul2m` 因子化。
+    /// `TKFRAME_<id>_ANGLES`：角度 + 轴序 + 单位，`eul2m` 因子化。
     Angles {
         relative: String,
         angles_rad: [f64; 3],
@@ -359,7 +359,7 @@ pub struct FrameDef {
     pub tk: Option<TkSpec>,
 }
 
-/// 解析后的 FK：帧 id → 定义，名字（大写）→ id。
+/// 解析后的 FK：帧 id 对应定义，名字（大写）对应 id。
 #[derive(Debug, Clone, Default)]
 pub struct FkFile {
     pub frames: HashMap<i32, FrameDef>,
@@ -520,8 +520,8 @@ pub struct IauBody {
     pub nut_pm: Option<Vec<f64>>,
 }
 
-/// 解析后的文本 PCK。`nut_prec_angles` 以 **关键字标签体号** 为键
-/// （`BODY3_NUT_PREC_ANGLES` → 3）：tisbod 按 `zzbodbry(body)`（百位
+/// 解析后的文本 PCK。`nut_prec_angles` 以关键字标签体号为键
+/// （`BODY3_NUT_PREC_ANGLES` 对应 3）：tisbod 按 `zzbodbry(body)`（百位
 /// 收缩到系统质心）查该表。
 #[derive(Debug, Clone, Default)]
 pub struct TpckFile {
@@ -748,7 +748,7 @@ AFTER_TEXT                  = 5
         assert!(parse_pool("KPL/X\n\\begindata\n= 5").is_err());
     }
 
-    /// @日期换算与 CSPICE 内核池装载一致（1972-01-01 → -883656000 s）。
+    /// @日期换算与 CSPICE 内核池装载一致（1972-01-01 对应 -883656000 s）。
     #[test]
     fn date_token_matches_cspice_pool_value() {
         assert_eq!(parse_date_token("@1972-JAN-1"), Ok(-883656000.0));

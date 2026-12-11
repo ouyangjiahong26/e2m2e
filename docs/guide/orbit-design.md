@@ -1,6 +1,6 @@
 # 轨道设计
 
-`design_orbit` 一个入口覆盖 CR3BP 周期族、共线点与三角点李萨如、月球冻结轨道与近地三类。本页按“要什么轨道”组织，给出每类的必填参数、可复制代码与返回值判读。
+`design_orbit` 一个入口覆盖 CR3BP 周期族、共线点与三角点李萨如、椭圆冻结轨道与近地三类，每类都给出必填参数、可复制代码与返回值判读。
 
 ## 先选族
 
@@ -14,8 +14,8 @@
 | L4/L5 三频李萨如 | `l4` 或 `l5` | `amplitude_in`、`amplitude_out` | 三模态一阶初猜加星历固定时刻打靶 |
 | 轴向或垂直族 | `axial`、`vertical` | `collinear_point`、`amplitude` | 振幅带符号区分上族与下族 |
 | 三角点周期族 | `l4_short_period_orbit` 等 | `amplitude` | 短周期、长周期与马蹄三类 |
-| 月球冻结轨道 | `elliptical_lunar_frozen_orbit` | `semi_major_axis`、`inclination` | 近月点幅角缺省 270 |
-| 近地三类 | `low_earth_orbit` 等 | `semi_major_axis`、`eccentricity`、`inclination` | 有缺省根数，可直接跑 |
+| 椭圆冻结轨道 | `elliptical_lunar_frozen_orbit` | `semi_major_axis`、`inclination` | 近月点幅角缺省 270 |
+| 近地三类 | `low_earth_orbit` 等 | `semi_major_axis`、`eccentricity`、`inclination` | 有缺省根数，可直接运行 |
 
 完整取值集合是 `DesignOrbitRequest` 的 `orbit_type` 字段。每条请求的合法区间用 `valid_ranges` 查，不靠背表。
 
@@ -67,7 +67,7 @@ DRO 的可设计振幅从 1737 km 到 200000 km。150000 km 到 170000 km 属逃
 
 ## 设计 L4/L5 三频李萨如
 
-L4 与 L5 在地月 mu 下是椭圆型平衡点，邻域是三个不可约频率的叠加，轨道是拟周期而不是周期。设计走与共线点族同一入口：
+L4 与 L5 在地月 mu 下是椭圆型平衡点，邻域是三个不可约频率的叠加，轨道是拟周期而不是周期。设计与共线点族用同一入口：
 
 ```python
 orbit = facade.design_orbit(
@@ -85,12 +85,12 @@ print(orbit.status.name, orbit.correction_iterations, orbit.cr3bp_jacobi)
 `amplitude_in` 按约定均分给面内短周期与长周期两个模态，`phase_in` 同时作用于两者。可设计包络：`l4` 面内振幅到 100000 km，`l5` 到 95000 km。`l5` 的 95000 km 以上没有长期有界证据，超出直接在请求校验处拒绝。
 
 ::: warning 有限弧长不是长期有界保证
-20000 km 面内振幅、6000 km 面外振幅的轨迹相对 L4/L5 的最大偏离随弧长增长：L4 首月约 18000 km，180 天约 64000 km，730 天约 250000 km。长期驻留要靠[轨道保持](/guide/station-keeping.html)，不能拿长时间自由传播的轨迹当任务轨道。
+20000 km 面内振幅、6000 km 面外振幅的轨迹相对 L4/L5 的最大偏离随弧长增长：L4 首月约 18000 km，180 天约 64000 km，730 天约 250000 km。长期驻留要靠[轨道保持](/guide/station-keeping.html)，不能把长时间自由传播的轨迹当作任务轨道。
 :::
 
 ## 设计三角点周期族
 
-短周期、长周期与马蹄轨道走全周期延拓，入口仍是 `design_orbit`，`orbit_type` 取具体族名：
+短周期、长周期与马蹄轨道用全周期延拓，入口仍是 `design_orbit`，`orbit_type` 取具体族名：
 
 ```python
 spo = facade.design_orbit(
@@ -104,7 +104,7 @@ spo = facade.design_orbit(
 
 ## 生成一整族
 
-族生成走 `facade.catalog.orbit_family_generation`，逐成员入库，一轨一记录。
+族生成用 `facade.catalog.orbit_family_generation`，逐成员入库，一轨一记录。
 
 ```python
 family = facade.catalog.orbit_family_generation(
@@ -127,7 +127,7 @@ print(family.status.name, family.generated_members, family.family_id)
 | `dro`、`direct_prograde_orbit`、`low_lunar_orbit` | 振幅上下限，低月轨另给 `direction` |
 | 三角点三族 | 振幅上下限、延拓方向与 `match_tolerance_km` |
 
-L4/L5 李萨如族的成员按面内振幅线性扫描，面外振幅全体固定。成员由三模态线性初猜直接作非线性 CR3BP 传播，相对 L4/L5 的最大位置偏离不超过 1.5 倍线性振幅和才收录，否则以 `INFEASIBLE` 加 `CONSTRAINT_VIOLATION` 软失败并保留已收录成员。
+L4/L5 李萨如族的成员按面内振幅线性扫描，面外振幅全体固定。成员由三模态谱线性初猜直接作非线性 CR3BP 传播，相对 L4/L5 的最大位置偏离不超过 1.5 倍线性振幅和才收录，否则以 `INFEASIBLE` 加 `CONSTRAINT_VIOLATION` 软失败并保留已收录成员。
 
 族生成的 Field 与取值见[参考层的族模型](/reference/api/e2m2e/api/models/family.html)。
 
@@ -151,8 +151,8 @@ L4/L5 李萨如族的成员按面内振幅线性扫描，面外振幅全体固�
 - `states` 与 `times`：CR3BP 参考轨道，无量纲会合系。
 - `cr3bp_jacobi`：CR3BP Jacobi 常数。
 - `correction_method` 与 `correction_iterations`：实际执行的修正方法与迭代次数。
-- `ephemeris`：带摄动的标称星历，含 UTC、GCRS 与会合系两套坐标。可直接喂给[轨道保持](/guide/station-keeping.html)，或画图检查。
-- `record_id`：配了轨道库时自动入库的记录 id。
+- `ephemeris`：带摄动的标称星历，含 UTC、GCRS 与会合系两套坐标。可直接作为[轨道保持](/guide/station-keeping.html)的输入，或画图检查。
+- `record_id`：配置了轨道库时自动入库的记录 id。
 
 ## 失败处理
 

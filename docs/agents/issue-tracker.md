@@ -5,7 +5,7 @@
 ## 约定
 
 - **创建 issue**：`glab issue create -R cislunarspace/e2m2e --title "..." --description "..."`。多行正文用 `--description "$(cat <<'EOF' ... EOF)"`。正文套用 `.gitlab/issue_templates/` 下对应模板时，开头的 `/label` quick action 会自动打 `type/*` 标签。不套模板时用 `--label "type/<类型>"` 显式打标。
-- **AI 贡献标记**：AI 提交的 issue 与 MR 标题以 `[AI Generated][<类型>]` 开头。类型标签、`[BREAKING]` 的加法与各处的分类口径见 `CONTRIBUTING.md` 的标签体系统一表，本文件不重复枚举。提交标题不加这个标记，评论不写署名。
+- **AI 贡献标记**：AI 提交的 issue 与 MR 标题以 `[AI Generated][<类型>]` 开头。类型标签、`[BREAKING]` 的加法与各处的分类约定见 `CONTRIBUTING.md` 的标签体系统一表，本文件不重复枚举。提交标题不加这个标记，评论不写署名。
 - **读取 issue**：`glab issue view <iid> -R cislunarspace/e2m2e --comments`。
 - **列出 issue**：`glab api "projects/cislunarspace%2Fe2m2e/issues?state=opened&per_page=100"`（state 取 `opened` / `closed` / `all`，输出即 JSON，不依赖 glab 版本）。
 - **评论 issue**：`glab issue comment <iid> -R cislunarspace/e2m2e -m "..."`。
@@ -28,15 +28,15 @@ GitLab 的 issue 与 MR 各有独立的 iid 序列，`#42` 与 `!42` 不是同�
 
 ## MR 评审 bot 约定
 
-MR 由用户名为 `cislunarspace-bot` 的评审 bot 评审。它的结论是一条评论，第一行非空内容是 `## 结论`，标题行之后的第一行非空内容是摘要行，通过时写 `可以合并。`，阻塞时写 `改掉 N 条<分项>后可合并。`，分项按阻塞项与应改项分别计数，例如 `改掉 1 条阻塞、1 条应改后可合并。`，只有一类时写 `改掉 2 条阻塞后可合并。` 或 `改掉 1 条应改后可合并。`。逐条意见另按条目发出讨论，前缀为 `阻塞项`、`应改项` 或 `建议`。正确性、安全与契约类缺陷用 `阻塞项`，约定、缺测试与回归类用 `应改项`，两类都阻塞合并，`建议` 不阻塞。讨论内容不参与结论判定。bot 另外提交审批记录，审批状态从 MR 的审批接口读取。
+MR 由用户名为 `cislunarspace-bot` 的评审 bot 评审。它的结论是一条评论，第一行非空内容是 `## 结论`，标题行之后的第一行非空内容是摘要行，通过时写 `可以合并。`，阻塞时写 `改掉 N 条<分项>后可合并。`，分项按阻塞项与应改项分别计数，例如 `改掉 1 条阻塞、1 条应改后可合并。`，只有一类时写 `改掉 2 条阻塞后可合并。` 或 `改掉 1 条应改后可合并。`。逐条意见另按条目发出讨论，前缀为 `阻塞项`、`应改项` 或 `建议`。正确性、安全与接口约定类缺陷用 `阻塞项`，约定、缺测试与回归类用 `应改项`，两类都阻塞合并，`建议` 不阻塞。讨论内容不参与结论判定。bot 另外提交审批记录，审批状态从 MR 的审批接口读取。
 
 评审状态的数据来源：
 
 - 结论：`merge_requests/<iid>/notes` 中 bot 发布的非系统评论，标题行是正文第一行非空内容，判定词取标题行之后的第一行非空内容。
 - 审批：`merge_requests/<iid>/approvals` 的 `approvals_required`、`approvals_left`。
-- MR 关联管线：`merge_requests/<iid>` 的 `head_pipeline.status`，不按分支查 `pipelines?ref=`。
+- MR 关联流水线：`merge_requests/<iid>` 的 `head_pipeline.status`，不按分支查 `pipelines?ref=`。
 - 未解决会话：`merge_requests/<iid>/discussions` 中任一可解决评论未解决的会话数。
-- CI 触发：MR 检查默认由 bot 批准当前 head 后创建的 `api` 管线启动。`BOT_GATED_CI` 关闭时才回到 `merge_request_event`。
+- CI 触发：MR 检查默认由 bot 批准当前 head 后创建的 `api` 流水线启动。`BOT_GATED_CI` 关闭时才回到 `merge_request_event`。
 
 `merge-pr` 的 `scripts/mr-status.js` 与 `scripts/mr-wait.js` 用四个取值判定结论，缺任一项时状态脚本的 `bot_config_complete` 为 false，结论记为 null，由调用方读新增评论原文判断。
 
@@ -47,7 +47,7 @@ MR 由用户名为 `cislunarspace-bot` 的评审 bot 评审。它的结论是一
 | `--mergeable` | `可以合并` |
 | `--blocking` | `改掉` |
 
-匹配口径：
+匹配规则：
 
 - 标题行按整行相等比较。评论取第一行非空内容并去掉首尾空白，与给定的标题行相同才算结论，作者不是 bot 的评论不计，多条结论取最新一条。
 - 判定词只对摘要行做子串匹配，评论其余部分不参与。正文或逐条讨论里出现 `改掉` 或 `可以合并` 不改变结论。
@@ -57,7 +57,7 @@ MR 由用户名为 `cislunarspace-bot` 的评审 bot 评审。它的结论是一
 
 bot 对当前 head 给出可合并结论并提交审批后，调用 `POST /projects/cislunarspace%2Fe2m2e/pipeline`，`ref` 取 MR 源分支，变量为 `MR_IID`、`HEAD_SHA` 与 `BOT_APPROVED=true`。只有 robomp 的 `ROBOMP_PIPELINE_ON_APPROVE_REPOS` 含 `cislunarspace/e2m2e` 时才执行。
 
-CI 的 `verify-approval` 作业读 `merge_requests/<iid>`、`merge_requests/<iid>/approvals`、`merge_requests/<iid>/notes` 与 `repository/commits/<sha>`，要求 MR 打开、非草稿、head 等于管线 SHA、源分支一致、bot 在审批人名单，且 bot 的最新结论评论为可合并并晚于 head 提交时间。`BOT_GATED_CI` 项目变量为 `true` 时 `.gitlab-ci.yml` 不再接受 `merge_request_event`，只接受 bot 创建的 `api` 管线。令牌优先用 `BOT_GATE_TOKEN`（`read_api` 范围），未设置时用 `CI_JOB_TOKEN`。
+CI 的 `verify-approval` 作业读 `merge_requests/<iid>`、`merge_requests/<iid>/approvals`、`merge_requests/<iid>/notes` 与 `repository/commits/<sha>`，要求 MR 打开、非草稿、head 等于流水线 SHA、源分支一致、bot 在审批人名单，且 bot 的最新结论评论为可合并并晚于 head 提交时间。`BOT_GATED_CI` 项目变量为 `true` 时 `.gitlab-ci.yml` 不再接受 `merge_request_event`，只接受 bot 创建的 `api` 流水线。令牌优先用 `BOT_GATE_TOKEN`（`read_api` 范围），未设置时用 `CI_JOB_TOKEN`。
 
 ## 合并约定
 
@@ -98,7 +98,7 @@ squash 提交标题用 conventional commits 的单行格式，形如 `docs(agent
 
 ## 发布说明
 
-GitLab Release 的 notes 无论由流水线自动生成还是随 Release 手动填写，都不是可交付格式，Agent 必须重写发布说明，写法遵循 `CONTRIBUTING.md` 的正文写作约定。现状是 tag 触发的流水线只构建 wheel 并上传到项目级 PyPI 包仓库（ADR 0065），Release 与发行说明仍由维护者按 `docs/release.rst` 手工创建：
+GitLab Release 的 notes 无论由流水线自动生成还是随 Release 手动填写，都不能直接作为发布说明，Agent 必须重写发布说明，写法遵循 `CONTRIBUTING.md` 的正文写作约定。现状是 tag 触发的流水线只构建 wheel 并上传到项目级 PyPI 包仓库（ADR 0065），Release 与发行说明仍由维护者按 `docs/release.rst` 手工创建：
 
 1. **受众是升级到本版本的调用方**。他们最关心三件事：有什么新能力、升级会不会破坏现有代码、坏了改哪里。开头一段交代版本主题并指路。小标题用英文，取 `CONTRIBUTING.md` 标签体系统一表的发布说明小标题列，`BREAKING` 置最前，其后依次 `FEAT`、`FIX`、`CLEANUP`、`DOC`、`TEST`，用到的才出现。各节的取舍：`FEAT` 收新增与有意改变行为，`FIX` 收修复，`CLEANUP` 收不改行为的整理与依赖构建更新，`DOC`、`TEST` 各收文档与测试。破坏性变更只进 `BREAKING`，不在 `FEAT` 或 `CLEANUP` 里重复。
 2. **中英双语，一个正文里两块**。版本节头之后先写中文块，以粗体行 `**中文**` 起始，空行后 `---`，再空行，以粗体行 `**English**` 起始写英文块。kind 小标题在两个语言块内各写一次，语言名用粗体行而不是标题，小标题只留给 kind。两块覆盖同一组事实与条目，一一对应，数值、符号名与引用完全一致。英文用简明书面英语，术语照抄 CHANGELOG 的英文写法，不是逐字直译但不得增删事实。

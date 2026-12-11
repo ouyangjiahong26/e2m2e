@@ -3,13 +3,13 @@
 
 提供平面截面与近拱点截面的定义，以及两类截面穿越检测：
 
-- **积分中检测**：``PoincareSection.event()`` 生成事件函数
+- 积分中检测：``PoincareSection.event()`` 生成事件函数
   ``g(t, state) -> float`` （携带 ``direction``/``terminal`` 属性），传给
   ``Dynamics.propagate(events=...)``，由积分器在步内定位穿越，无需密采样。
-- **事后检测**：``crossings``/``detect_crossings``，传播时密采样
-  t_eval → 逐采样点求截面函数 s(t)（平面：state[axis]-value；近拱点：
-  r·v，r 为相对中心天体的位置）→ 符号变化区间内对线性插值态用二分
-  法求精，穿越态残差可达 1e-10 以下。
+- 事后检测：``crossings``/``detect_crossings``，传播时密采样
+  t_eval，逐采样点求截面函数 s(t)（平面：state[axis]-value，近拱点：
+  r·v，r 为相对中心天体的位置），再在符号变化区间内对线性插值态用
+  二分法求精，穿越态残差可达 1e-10 以下。
 """
 
 from __future__ import annotations
@@ -55,8 +55,8 @@ def _bisect_root(
     前提：``f(a)`` 与 ``f(b)`` 异号或其一为零（调用方
     :func:`detect_crossings` 已保证截面函数在采样区间端点变号）。支持
     时间递增或递减采样（``a`` 与 ``b`` 任意大小关系）。
-    bisection 线性收敛，50 次迭代区间缩至 2^-50 approx 9e-16，远超截面残差
-    1e-10 的需求；求精精度瓶颈是分段线性插值误差（~h^2·|y_ddot|/8），非求根
+    二分法线性收敛，50 次迭代区间缩至 2^-50 approx 9e-16，远超截面残差
+    1e-10 的需求。求精精度瓶颈是分段线性插值误差（~h^2·|y_ddot|/8），非求根
     器本身。
     """
 
@@ -160,7 +160,7 @@ class PoincareSection:
         """生成事件函数，供积分中检测使用
 
         返回的 callable ``g(t, state) -> float`` 可直接传给
-        ``Dynamics.propagate(events=...)``；函数对象携带
+        ``Dynamics.propagate(events=...)``。函数对象携带
         ``direction``/``terminal`` 属性。截面函数只依赖前 6 维物理状态，
         STM 增广传播（42 维状态）时自动截取前 6 维。
 
@@ -204,7 +204,7 @@ class PoincareSection:
 
         r 为相对 center 天体的位置。CR3BP 会合系中主天体固定于 x=-mu，
         次天体固定于 x=1-mu。center 与 system 的主/次天体名称
-        （不区分大小写）匹配，"earth"/"moon" 分别回退为主/次天体。
+        （不区分大小写）匹配，"earth"/"moon" 分别作为主/次天体的备用名。
 
         Args:
             center: 中心天体名称（如 "earth" / "moon"）

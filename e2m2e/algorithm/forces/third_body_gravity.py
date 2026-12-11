@@ -25,7 +25,7 @@ class ThirdBodyGravity(PhysicalModel):
     的位置（由 ``system.get_body_position`` 自动以 ``system.origin`` 为观察者
     计算）。第一项为直接项（摄动天体对航天器的引力），第二项为间接项
     （扣除摄动天体对原点的引力），与 ``EphemerisDynamics`` 的第三体分支
-    逐字对齐。
+    逐字一致。
 
     Args:
         body: 摄动天体名称（如 ``'MOON'``、``'SUN'``）。
@@ -40,7 +40,7 @@ class ThirdBodyGravity(PhysicalModel):
     def _name_or_id(name: str) -> str:
         """把天体名转 NAIF ID 字符串（cspice 0.1 无 boddef）。
 
-        优先用 spiceypy.bods2c（识别 boddef 注册过的天体）；未注册（spiceypy
+        优先用 spiceypy.bods2c（识别 boddef 注册过的天体）。未注册（spiceypy
         抛 ``SpiceyError``）则原样返回（DE430 内置名 MOON/EARTH/SUN 等仍
         可用）。只 catch spiceypy 错误（``SpiceyError``），不吞编程错误：
         bods2c 的意外错误需原样上抛，不被 ``except Exception`` 吞掉。
@@ -70,7 +70,7 @@ class ThirdBodyGravity(PhysicalModel):
 
     @property
     def mu(self) -> float | None:
-        """显式设置的引力参数；``None`` 表示从 system 获取。"""
+        """显式设置的引力参数。``None`` 表示从 system 获取。"""
         return self._mu
 
     def to_rust_spec(self, system) -> tuple | None:

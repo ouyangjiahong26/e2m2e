@@ -9,7 +9,7 @@ use crate::propagate_error_to_pyerr;
 ///
 /// 对应 Python `continuation.compute_F_and_dF_symmetric_xz_plane` +
 /// `compute_tangent_vector` （纯数值，非 SPICE 门控）。供延拓收敛轨道后的
-/// 切向量刷新；初始切向量两后端统一走 Python 参照计算（零空间符号约定
+/// 切向量刷新。初始切向量两后端统一走 Python 参照计算（零空间符号约定
 /// 在 SVD 与广义叉积间无保证，首步方向由 Python 侧锁定）。
 ///
 /// # 返回

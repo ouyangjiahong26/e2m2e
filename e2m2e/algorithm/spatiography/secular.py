@@ -1,24 +1,24 @@
 """长期共振 loci 与 vZLK 相图（spatiography secular）。
 
-Rosengren et al. 2026 §4.2–§4.3 的解析骨架（ADR 0041 Phase 3a 第二、
-三件交付）：
+Rosengren et al. 2026 §4.2–§4.3 的解析框架（ADR 0041 Phase 3a 第二、
+三项成果）：
 
-- **长期前置频率**（式 47/48、56/57）：外支 omega_ext^b(a) 与月内支
+- 长期前置频率（式 47/48、56/57）：外支 omega_ext^b(a) 与月内支
   omega_int^moon(a)。注意与 ``scales.characteristic_rate_*``（式 95–97，Laplace
-  半径用的倾角因子 ``1 - sin^2I/2``）是**不同式号**：本模块用 K_b =
+  半径用的倾角因子 ``1 - sin^2I/2``）是不同式号：本模块用 K_b =
   1 - (3/2)sin^2I_b（式 48/57），勿混用。
-- **拱线驻定 loci**（式 75–78）：cislunar 侧日月同为外支、角结构可合并，
-  驻定条件 5cos^2I = 1 - e^2（式 76，(a,I) 平面水平线）；translunar 侧
+- 拱线驻定 loci（式 75–78）：cislunar 侧日月同为外支、角结构可合并，
+  驻定条件 5cos^2I = 1 - e^2（式 76，(a,I) 平面水平线）。translunar 侧
   月内支 + 日外支混合，驻定倾角随 a 弯曲（式 78 闭式），两个极限：月内
-  主导 cos^2I → 1/5（式 79，逆 Kozai 63.4°/116.6°，式 80）、日外主导
-  cos^2I → (1-e^2)/5（式 81）。
-- **vZLK 相图与时间尺度**（式 64–71）：日月理想化（K=1、共参考面）
-  四极 Hamiltonian（式 65）的可积流；第一积分 c1（式 67）、c2（式 68）
-  的等值线即 (omega, sqrt(1-e^2)) 平面的经典 vZLK 图；临界倾角 39.2°/
-  140.8°（式 64）；特征频率 nu_vZLK（式 69）与时间尺度（式 70/71）；
-  有效性筛选（J2 在 r_L 内抑制、a→a_moon 破坏双平均）。
+  主导时 cos^2I 趋于 1/5（式 79，逆 Kozai 63.4°/116.6°，式 80）、日外
+  主导时 cos^2I 趋于 (1-e^2)/5（式 81）。
+- vZLK 相图与时间尺度（式 64–71）：日月理想化（K=1、共参考面）
+  四极 Hamiltonian（式 65）的可积流。第一积分 c1（式 67）、c2（式 68）
+  的等值线即 (omega, sqrt(1-e^2)) 平面的经典 vZLK 图。临界倾角 39.2°/
+  140.8°（式 64）。特征频率 nu_vZLK（式 69）与时间尺度（式 70/71）。
+  有效性筛选（J2 在 r_L 内抑制、a 趋于 a_moon 破坏双平均）。
 
-这些 loci 是**最低阶 spatiographic 骨架**（论文 §4.3 结尾的定性声明），
+这些轨迹是最低阶的地月空间分区框架（论文 §4.3 结尾的定性声明），
 不是月距附近的精确局部共振位置。
 """
 
@@ -53,7 +53,7 @@ __all__ = [
     "vzlk_validity",
 ]
 
-#: vZLK 临界倾角（式 64）：arccos(sqrt(3/5)) = 39.2315°；补角 140.7685°。
+#: vZLK 临界倾角（式 64）：arccos(sqrt(3/5)) = 39.2315°。补角 140.7685°。
 VZLK_CRITICAL_INCLINATION_DEG = math.degrees(math.acos(math.sqrt(3.0 / 5.0)))
 
 
@@ -103,7 +103,7 @@ def secular_prefactor_int_moon(a_km: float, constants: PrimerConstants = PRIMER_
         \\frac{a_\\mathbb{C}^2}{a^{7/2}}
 
     与外支在 a = a_moon 处近似衔接（差 (1+3/2 e_moon^2)(1-e_moon^2)^{3/2} approx 1.0000），
-    回归测试锁定该连续性。
+    回归测试固定该连续性。
     """
     c = constants
     k_moon = 1.0 - 1.5 * math.sin(math.radians(c.moon_inc_deg)) ** 2
@@ -177,7 +177,7 @@ def apsidal_stationary_inclination_translunar(
         + \\omega_{\\mathrm{ext}}^{\\odot}(1-e^2)^{3/2}\\right]}
 
     Returns:
-        驻定倾角（取 [0°, 90°] 支）；右端不在 (0, 1] 时返回 None
+        驻定倾角（取 [0°, 90°] 支）。右端不在 (0, 1] 时返回 None
         （该 a/e 下无驻定解）。
     """
     w_int = secular_prefactor_int_moon(a_km, constants)
@@ -199,7 +199,7 @@ class SecularLocusCurve:
         branch: ``"cislunar"``（式 76 水平线）或 ``"translunar"``（式 78）。
         eccentricity: 切片偏心率。
         a_km: 半长轴采样，km。
-        inclination_rad: 驻定倾角（与 a_km 对齐；无解处为 NaN）。
+        inclination_rad: 驻定倾角（与 a_km 对齐，无解处为 NaN）。
         formula_id: 论文式号。
     """
 
@@ -219,7 +219,7 @@ def secular_loci_curves(
     """拱线驻定 loci 曲线族（式 76 水平线 + 式 78 弯曲线）。
 
     Args:
-        a_grid_km: translunar 支的半长轴采样；None = 1.02–3.90 a_moon 共 73 点
+        a_grid_km: translunar 支的半长轴采样。None = 1.02–3.90 a_moon 共 73 点
             （地球 Hill 界内）。cislunar 支为水平线，不受 a 网格影响，
             沿同一网格展开便于统一绘制。
         e_slices: 偏心率切片。
@@ -227,7 +227,7 @@ def secular_loci_curves(
         constants: Primer 常数集。
 
     Returns:
-        曲线元组：每 (branch, e_slice) 一条；cislunar 支各点同值（式 76
+        曲线元组：每 (branch, e_slice) 一条。cislunar 支各点同值（式 76
         与 a 无关），translunar 支无解处置 NaN。
     """
     c = constants
@@ -287,7 +287,7 @@ def vzlk_tidal_sum(constants: PrimerConstants = PRIMER_DEFAULTS) -> float:
     .. math:: \\Sigma = \\frac{\\mu_\\odot}{a_\\odot^3(1-e_\\odot^2)^{3/2}}
         + \\frac{\\mu_\\mathbb{C}}{a_\\mathbb{C}^3(1-e_\\mathbb{C}^2)^{3/2}}
 
-    口径：K_sun = K_moon = 1（月轨面与黄道共面的理想化，论文 §4.2 的声明）。
+    取值：K_sun = K_moon = 1（月轨面与黄道共面的理想化，论文 §4.2 的声明）。
     """
     c = constants
     return c.sun_gm / (c.sun_a_km**3 * (1.0 - c.sun_ecc**2) ** 1.5) + c.moon_gm / (
@@ -307,7 +307,7 @@ def vzlk_timescale_days(a_km: float, constants: PrimerConstants = PRIMER_DEFAULT
         \\frac{\\sqrt{\\mu_\\oplus}}{a^{3/2}} \\Sigma^{-1}
 
     与式 70（t ~ nu^{-1}）差一个 16/20 固定因子，两式都是论文给出的
-    量级估计；本函数取式 71 口径，式 70 可由 :func:`vzlk_frequency_rad_s`
+    量级估计。本函数按式 71 定义，式 70 可由 :func:`vzlk_frequency_rad_s`
     取倒数得到。
     """
     c = constants
@@ -317,13 +317,13 @@ def vzlk_timescale_days(a_km: float, constants: PrimerConstants = PRIMER_DEFAULT
 
 @dataclass(frozen=True)
 class VzlkValidity:
-    """vZLK 骨架在给定 a 处的有效性筛选（论文 §4.2 的两条 caveat）。
+    """vZLK 框架在给定 a 处的有效性筛选（论文 §4.2 的两条注意事项）。
 
     Attributes:
         a_km: 评估半长轴。
         alpha: 展开比 a/a_moon。
         j2_suppressed: True 表示 a < r_L，地球扁率进动抑制经典 vZLK
-            （特征频率口径：omega^earth(a) > Sigma·a^{3/2} 侧）。
+            （按特征频率定义：omega^earth(a) > Sigma·a^{3/2} 侧）。
         j2_rate_ratio: J2 特征频率（式 95）与 nu_vZLK（式 69）之比。
         double_averaging_warning: True 表示 alpha > 0.8，双平均展开快速失效
             （阈值登记于 ADR 0041 Phase 3 增补，实现者定标）。
@@ -337,7 +337,7 @@ class VzlkValidity:
 
 
 def vzlk_validity(a_km: float, constants: PrimerConstants = PRIMER_DEFAULTS) -> VzlkValidity:
-    """vZLK 骨架有效性筛选：J2 抑制（r_L 内）与双平均失效（a→a_moon）。"""
+    """vZLK 框架有效性筛选：J2 抑制（r_L 内）与双平均失效（a 趋于 a_moon）。"""
     c = constants
     alpha = a_km / c.moon_a_km
     ratio = characteristic_rate_j2(a_km, c) / vzlk_frequency_rad_s(a_km, c)
@@ -359,7 +359,7 @@ class VzlkPortrait:
         levels: 等值线 c2 值（式 68）。
         curves: 每条折线带其 c2 等值，点为 (omega_deg, sqrt(1-e^2))。
         e_max: 分离线上最大偏心率 sqrt(1 - 5c1/3)（c1 < 3/5 时有限，
-            在 omega = 90° 处达到；c1 >= 3/5 时全相图为环流量，取 NaN）。
+            在 omega = 90° 处达到。c1 >= 3/5 时全相图为环流量，取 NaN）。
     """
 
     c1: float
@@ -377,7 +377,7 @@ def _c2_field(c1: float, omega_grid: np.ndarray, y_grid: np.ndarray) -> np.ndarr
     """c2(omega, y) 场（式 68，y = sqrt(1-e^2)）。
 
     由式 67 反解 cos^2I = c1/y^2（有效区 y >= sqrt(c1)），
-    c2 = (1-y^2)·(2/5 - (1 - c1/y^2)·sin^2 omega)；y < sqrt(c1) 处 NaN。
+    c2 = (1-y^2)·(2/5 - (1 - c1/y^2)·sin^2 omega)。y < sqrt(c1) 处 NaN。
     """
     sin2_i = 1.0 - c1 / y_grid**2
     valid = (y_grid >= math.sqrt(c1)) & (y_grid <= 1.0)
@@ -391,7 +391,8 @@ def _marching_squares(
 ) -> list[np.ndarray]:
     """简版 marching squares：提取 field = level 的等值线段并串成折线。
 
-    网格节点 值；x 沿 axis=0、y 沿 axis=1。对 NaN 节点按无效处理
+    field[i, j] 是网格节点 (x_grid[i], y_grid[j]) 上的值。
+    x 沿 axis=0、y 沿 axis=1。对 NaN 节点按无效处理
     （不穿过）。返回若干条折线，每条 (n, 2) 数组，坐标 (x, y)。
     本实现只做线性插值边点 + 端点贪心串接，满足相图数据层用途，
     不追求拓扑完备（相图曲线本身就是数据层，非物理面）。
@@ -471,11 +472,11 @@ def vzlk_phase_portrait(
 
     Args:
         c1: 第一积分 (1-e^2)cos^2I in (0, 1]。c1 < 3/5 存在分离线。
-        levels: c2 等值线值；None = 在场值域内取 9 条（含分离线 c2 = 0）。
-        n_omega: omega 采样（0–360°）；n_y: y = sqrt(1-e^2) 采样。
+        levels: c2 等值线值。None = 在场值域内取 9 条（含分离线 c2 = 0）。
+        n_omega: omega 采样（0–360°）。n_y: y = sqrt(1-e^2) 采样。
 
     Returns:
-        :class:`VzlkPortrait`；curves 的每条折线点为 (omega_deg, sqrt(1-e^2))。
+        :class:`VzlkPortrait`。curves 的每条折线点为 (omega_deg, sqrt(1-e^2))。
 
     Raises:
         ValueError: c1 不在 (0, 1]。

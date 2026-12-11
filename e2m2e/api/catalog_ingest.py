@@ -1,19 +1,19 @@
-"""产物型 Facade 结果 → catalog 记录的构建纯函数（ADR 0031 决策 2/3/8）。
+"""由 Facade 方法的结果数据构建 catalog 记录的纯函数（ADR 0031 决策 2/3/8）。
 
 分类字段在生成时填写（不做事后推断）：构建器同时拿着原始请求模型与
 算法层结果，族类型、平动点、能量都是已知量。主振幅统一为几何主振幅
-（CR3BP 段位置三分量半极差最大值 × 特征长度，km）；各族定义不一的
+（CR3BP 段位置三分量半极差最大值 × 特征长度，km）。各族定义不一的
 参数振幅保留在 ``request`` 快照中，不进分类字段。
 
-分类学标签（ADR 0042）是**实测**：``taxonomy_labels`` 由分类器对轨迹
-判定写入，设计侧族标签保留为 provenance；两者冲突记 warning 不失败。
+分类学标签（ADR 0042）是实测的：``taxonomy_labels`` 由分类器对轨迹
+判定写入，设计侧族标签保留为溯源信息。两者冲突记 warning 不失败。
 不在分类学内的族（拟周期 lissajous、horseshoe、椭圆冻结轨道）按映射
 表置空标签，不跑分类器。
 
-轨道类别（ADR 0068）同样是**实测**：``orbit_class`` 取设计结果的
+轨道类别（ADR 0068）同样是实测的：``orbit_class`` 取设计结果的
 实测类别（近地三类与 ELFO），CR3BP 周期族与转移记录留空。
 
-无产物时不建记录（返回 ``None``）：族零成员、站保全样本失败（受控
+无结果数据时不建记录（返回 ``None``）：族零成员、站保全样本失败（受控
 星历缺失）、转移无轨迹（组装失败或搜索零结果）都不产生记录。
 """
 
@@ -56,7 +56,7 @@ __all__ = [
 
 _LOGGER = logging.getLogger(__name__)
 
-#: design_orbit 的 orbit_type → (orbit_family, libration_point)。
+#: design_orbit 的 orbit_type 对应的 (orbit_family, libration_point)。
 #: halo/nrho/lissajous/axial/vertical 的平动点取请求的 collinear_point，不在此表。
 _DESIGN_FAMILY_POINT: dict[str, tuple[str, int | None]] = {
     "dro": ("dro", None),
@@ -74,12 +74,12 @@ _DESIGN_FAMILY_POINT: dict[str, tuple[str, int | None]] = {
     "resonant_orbit": ("resonant_orbit", None),
 }
 
-#: 设计侧 orbit_family → 分类学期望标签（ADR 0042 映射表）。nrho 折叠
-#: 进 halo（同族高振幅近直线段）；空集 = 该族不在分类学内（拟周期
+#: 设计侧 orbit_family 对应的分类学期望标签（ADR 0042 映射表）。nrho 折叠
+#: 进 halo（同族高振幅近直线段）。空集 = 该族不在分类学内（拟周期
 #: lissajous、horseshoe、elliptical_lunar_frozen_orbit、tadpole），
 #: 入库直接置空标签。direct_prograde_orbit 的期望不含 distant_retrograde，
-#: 逆行解与该族语义不符（#587 修复后族行走不再落在逆行支）；若仍出现
-#: 实测逆行，冲突告警路径接手。
+#: 逆行解与该族语义不符（#587 修复后族行走不再落在逆行支）。若仍出现
+#: 实测逆行，由冲突告警路径处理。
 _DESIGN_TAXONOMY_EXPECTATIONS: dict[str, set[str]] = {
     "halo": {
         "halo_l1_northern",
@@ -100,7 +100,7 @@ _DESIGN_TAXONOMY_EXPECTATIONS: dict[str, set[str]] = {
     "lyapunov": {"lyapunov_l1", "lyapunov_l2", "lyapunov_l3"},
     "dro": {"distant_retrograde", "low_retrograde"},
     # resonant_orbit 的期望标签随请求的共振比走（resonant_p_q），静态表取 11 个
-    # 共振标签的全集；成员周期随振幅漂移出通约容差时实测与期望不符，
+    # 共振标签的全集。成员周期随振幅漂移出通约容差时实测与期望不符，
     # 走冲突告警路径，不失败。
     "resonant_orbit": {
         "resonant_1_1",
@@ -119,7 +119,7 @@ _DESIGN_TAXONOMY_EXPECTATIONS: dict[str, set[str]] = {
     "short_period_orbit": {"shortperiod_l4", "shortperiod_l5"},
     "long_period_orbit": {"longperiod_l4", "longperiod_l5"},
     # 周期倍化两族（#821）：族名闭值与几何标签并存（裁定不改穿越判据）。
-    # 成员每周期只有 2 次垂直 y=0 穿越，分类器判 halo 南北；0 形族段内
+    # 成员每周期只有 2 次垂直 y=0 穿越，分类器判 halo 南北。0 形族段内
     # 混有 axial_l2 实测（4 次穿越中 2 次斜穿越的成员形态）。
     "figure_eight": {"halo_l2_northern", "halo_l2_southern"},
     "ring": {"halo_l2_northern", "halo_l2_southern", "axial_l2"},
@@ -143,7 +143,7 @@ def _design_taxonomy_expectations(
 ) -> set[str] | None:
     """返回族的分类学期望集。None 表示不在分类学内，空集表示已知但置空。
 
-    低月轨族的期望按请求方向收窄；方向未知时取顺行与逆行的并集。
+    低月轨族的期望按请求方向收窄。方向未知时取顺行与逆行的并集。
     """
     if orbit_family == "low_lunar_orbit":
         if direction in _LOW_LUNAR_ORBIT_EXPECTATIONS:
@@ -163,15 +163,15 @@ def stamp_taxonomy_labels(
 ) -> tuple[list[str], list[str | None]]:
     """对轨道成员做分类学实测打标（ADR 0042 决策 5）。
 
-    期望集为空的族不跑分类器、全体置空；成员 states 为单点时按最小
-    形态（须有 period）传播一个周期后分类。实测 primary 不在期望集 →
-    记 warning 不失败（两边都保留，设计侧标签是 provenance）。
+    期望集为空的族不跑分类器、全体置空。成员 states 为单点时按最小
+    形态（须有 period）传播一个周期后分类。实测 primary 不在期望集时
+    记 warning 不失败（两边都保留，设计侧标签是溯源信息）。
     ``resonance_direction`` 给出设计侧请求的共振方向时，实测方向不符也走
     同一条告警路径。``direction`` 给出低月轨请求的顺逆行方向时，期望集
     按方向收窄，方向不符即落在期望集之外，走冲突告警。
 
     Returns:
-        （记录级去重排序标签列表，成员级 primary 标签列表——无标签
+        （记录级去重排序标签列表，成员级 primary 标签列表，无标签
         成员为 ``None``）。
     """
     expected = _design_taxonomy_expectations(orbit_family, direction)
@@ -346,12 +346,12 @@ def build_family_records(
     requested_members: int,
     generated_members: int,
 ) -> tuple[str, list[tuple[dict[str, Any], dict[str, np.ndarray]]]] | None:
-    """从族结果构建逐成员记录列表（ADR 0045：一轨一记录，绝不打捆）。
+    """从族结果构建逐成员记录列表（ADR 0045：一轨一记录，绝不把多条轨迹并进一条记录）。
 
-    返回 ``(family_id, [(meta, arrays), …])``；零成员返回 None。
+    返回 ``(family_id, [(meta, arrays), …])``。零成员返回 None。
     每条成员记录：族标签三件套（orbit_family + family_id +
     member_index）、CR3BP 段（states/times）、单点 jacobi 包络、几何
-    主振幅、成员 primary 实测标签；运行级溯源（请求快照、
+    主振幅、成员 primary 实测标签。运行级溯源（请求快照、
     requested/generated、mu、特征长度、periodicity）随每条成员走。
 
     Args:
@@ -430,9 +430,9 @@ def build_family_bundle(
     requested_members: int,
     generated_members: int,
 ) -> tuple[dict, dict[str, np.ndarray]] | None:
-    """从族结果构建 v1 族束（基线分发包，ADR 0045 决策 8；ADR 0047 出包）。
+    """从族结果构建 v1 族束（基线分发包，ADR 0045 决策 8，ADR 0047 出包）。
 
-    仅供 ``scripts/generate_catalog_baseline.py`` 打 data-baseline 分发包；库内记录
+    仅供 ``scripts/generate_catalog_baseline.py`` 打 data-baseline 分发包。库内记录
     一律经 :func:`build_family_records` 逐成员写入。成员参数在元数据
     ``members`` 内，成员数组在 ``cr3bp/members/`` 段（传输格式冻结
     在 v1 布局，显式导入经 ``data/catalog/bundle.py`` 展开）。
@@ -511,7 +511,7 @@ def build_control_record(
 
     谱系：``source_meta`` 给出被控轨道记录的元数据时（经
     ``input_record_id`` 输入），``source_record_id`` 指向它并继承其
-    族/平动点分类；裸星历输入时谱系为空。全样本失败（受控星历缺失）
+    族/平动点分类。裸星历输入时谱系为空。全样本失败（受控星历缺失）
     不建记录。
 
     Args:
@@ -558,14 +558,13 @@ def build_transfer_record(request: Any, result: Any) -> tuple[dict, dict[str, np
     """从 transfer_design 的请求与结果构建记录（#574 transfer record type）。
 
     transfer 专属元数据（transfer_type/delta_v/tli_epoch/tof_sec/
-    state_frame）放 ``scalars``，轨道分类 6 键置 None/False——
-    SCHEMA_VERSION 保持 1，零破坏。轨迹大数据走 ``transfer/`` 二进制段
-    （states + times，ADR 0040 契约数据系由 ``state_frame`` 标量注明；
-    惯性几何另存 ``states_gcrs_km``，#584——时刻共用 times，段键自带
-    数据系标注）。
-    ``tli_epoch`` 原样存（UTC 字符串或 JD_TDB 浮点）；数值历元才入
+    state_frame）放 ``scalars``，轨道分类 6 键置 None/False，SCHEMA_VERSION
+    因此保持 1，零破坏。轨迹大数据走 ``transfer/`` 二进制段（states + times）。
+    ADR 0040 约定的数据系由 ``state_frame`` 标量注明，惯性几何另存
+    ``states_gcrs_km``（#584），时刻共用 times，段键自带数据系标注。
+    ``tli_epoch`` 原样存（UTC 字符串或 JD_TDB 浮点）。数值历元才入
     索引区间列（UTC 字符串历元不作区间过滤）。``details`` 块原样存
-    （后端 details 字段 + #575 结构化机动事件，共用契约）。无轨迹
+    （后端 details 字段 + #575 结构化机动事件，共用约定）。无轨迹
     （组装失败或搜索零结果）不建记录。
 
     Args:
@@ -576,7 +575,7 @@ def build_transfer_record(request: Any, result: Any) -> tuple[dict, dict[str, np
     trajectory_times = getattr(result, "trajectory_times", None)
     if trajectory is None or trajectory_times is None:
         return None
-    # 惯性段（#584）：与主几何同行对齐；缺位（low_thrust/零结果）不落段
+    # 惯性段（#584）：与主几何同行对齐。缺位（low_thrust/零结果）不落段
     gcrs_trajectory = getattr(result, "trajectory_gcrs_km", None)
     arrays = transfer_segment_arrays(trajectory, trajectory_times, gcrs_trajectory)
     tof_sec = _details_tof_sec(result.details)
@@ -613,8 +612,8 @@ def build_transfer_record(request: Any, result: Any) -> tuple[dict, dict[str, np
 def _details_block(result: Any) -> dict[str, Any]:
     """record 的 details 块：后端 details 字段原样 + 结构化机动事件（#575）。
 
-    dataclass/dict 字段逐个 JSON 化（ndarray → list）；``maneuver_events``
-    取结果顶层契约字段（元组 of ``ManeuverEvent``），空列表原样保留。
+    dataclass/dict 字段逐个 JSON 化（ndarray 转 list）。``maneuver_events``
+    取结果顶层按约定给出的字段（元组 of ``ManeuverEvent``），空列表原样保留。
     """
     details = getattr(result, "details", None)
     if dataclasses.is_dataclass(details) and not isinstance(details, type):
@@ -639,7 +638,7 @@ def _details_block(result: Any) -> dict[str, Any]:
 
 
 def _details_tof_sec(details: Any) -> float | None:
-    """details 里的飞行时间秒；四个脉冲后端有、low_thrust 无。"""
+    """details 里的飞行时间秒。四个脉冲后端有、low_thrust 无。"""
     if dataclasses.is_dataclass(details) and not isinstance(details, type):
         return numeric_or_none(getattr(details, "tof_sec", None))
     if isinstance(details, dict):
@@ -660,8 +659,8 @@ def _base_meta(
     family_id: str | None = None,
     member_index: int | None = None,
 ) -> dict[str, Any]:
-    """记录元数据的公共骨架；schema_version/record_id/created_at/arrays
-    指针由存储引擎在写入时填写。族维度（ADR 0045）默认非族记录
+    """记录元数据的公共框架。schema_version/record_id/created_at/arrays
+    指针由存储引擎在写入时填写。族维度（ADR 0045）默认不带族归属
     （``family_id``/``member_index`` 均为 None）。"""
     return {
         "source_tool": source_tool,
@@ -689,7 +688,7 @@ def _request_snapshot(request: Any) -> dict[str, Any]:
 
 
 def _sanitize_value(value: Any) -> Any:
-    """递归序列化为 JSON 兼容类型；非原生对象给类型标记摘要。"""
+    """递归序列化为 JSON 兼容类型。非原生对象给类型标记摘要。"""
     if value is None or isinstance(value, (str, int, float, bool)):
         if isinstance(value, float) and not math.isfinite(value):
             return None
@@ -706,7 +705,7 @@ def _sanitize_value(value: Any) -> Any:
 
 
 def _member_jacobi(system: Any, orbit: Any) -> float | None:
-    """成员初态 Jacobi 常数；系统不具备该能力时为 None。"""
+    """成员初态 Jacobi 常数。系统不具备该能力时为 None。"""
     if system is None or not hasattr(system, "get_jacobi_constant"):
         return None
     return finite_or_none(system.get_jacobi_constant(orbit.states[0]))

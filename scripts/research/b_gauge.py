@@ -1,19 +1,19 @@
 """S46b 的剪切规范修正（#1002）。
 
-研究包 `dro_ephem_model_20261206` 的 `integrable/dm_B_gauge` 按 Python 重写。长期 B 的
-尺寸列 `b2` 可能带一个沿切向列 `b1` 缓慢漂移的分量
+研究包 `dro_ephem_model_20261206` 的 `integrable/dm_B_gauge` 按 Python 重写。
+长期准 Floquet 变换 B(t) 的尺寸列 `b2` 可能带一个沿切向列 `b1` 缓慢漂移的分量
 `gamma(t) = b1 . b2 / |b1|^2`。相位匹配会把这个分量读成尺寸偏差，S46b 的 gamma 在
 -40 年到 120 年间从 +0.82 漂到 -0.26，使 +285 km 的大尺寸偏差读成 185 km。
 
 修正把尺寸列取为 `b2 - gs(t) b1`，其中 `gs` 是 gamma 的 10 年滑动平均。这是一个辛剪切规范
-变换，`D` 不变，标准型的剪切系数变成 `kappa + dgs/dt`。修正后的 B 用于 S46b 的
-参数表征，S46m 不需要修正。
+变换，`D` 不变，常数标准形的剪切系数变成 `kappa + dgs/dt`。修正后的 B(t) 用于 S46b 的
+六参数表征，S46m 不需要修正。
 
 运行（仓库根目录）::
 
-    .venv/bin/python scripts/research/b_gauge.py --run --b <长期 B 产物目录> --output <产物目录>
+    .venv/bin/python scripts/research/b_gauge.py --run --b <B(t) 结果文件目录> --output <输出目录>
 
-默认 pytest 在解析构造的 B 上检查 gamma 的定义、滑动平均的边界与修正后的辛性。
+默认 pytest 在解析构造的 B(t) 上检查 gamma 的定义、滑动平均的边界与修正后的辛性。
 """
 
 from __future__ import annotations
@@ -52,16 +52,16 @@ __all__ = [
     "write_products",
 ]
 
-#: 滑动平均的窗口，年，口径同研究包 `dm_B_gauge` 的缺省。
+#: 滑动平均的窗口，年，与研究包 `dm_B_gauge` 的缺省取值相同。
 DEFAULT_WINDOW_YEARS = 10.0
 #: 修正窗口，年，研究包给出 -40 到 120 年的 gamma 诊断。
 DIAGNOSTIC_WINDOW_YEARS = (-40.0, 120.0)
-#: 产物文件名。
+#: 结果文件名。
 PRODUCT_NAME = "shear_gauge.npz"
 
 
 def moving_mean(values: np.ndarray, window: int) -> np.ndarray:
-    """两端窗口收缩的滑动平均，口径同 MATLAB `movmean` 的缺省。
+    """两端窗口收缩的滑动平均，处理方式与 MATLAB `movmean` 的缺省相同。
 
     Args:
         values: 一维序列。
@@ -93,18 +93,18 @@ class ShearGauge:
         gamma_mean: 滑动平均后的 gamma，0.5 天采样。
         gamma_nodes: 节点上的滑动平均 gamma。
         shear_coefficient: 采样上的 `kappa + dgs/dt`，1/TU。
-        kappa: 修正前常数标准型的剪切系数。
+        kappa: 修正前常数标准形的剪切系数。
         gamma_start: 诊断窗口起点的 gamma 均值。
         gamma_middle: 诊断窗口中的 gamma 均值。
         gamma_end: 诊断窗口终点的 gamma 均值。
         residual_max: 去掉 10 年滑动平均后 gamma 的最大绝对值。
-        residual_smoothed_max: 同一残差再做一次 10 年滑动平均后的最大绝对值，口径同研究包
-            ``dm_B_gauge`` 的 10 年块平均诊断。
+        residual_smoothed_max: 同一残差再做一次 10 年滑动平均后的最大绝对值，处理方式与研究包
+            ``dm_B_gauge`` 的 10 年块平均诊断相同。
         kappa_relative_mean: 剪切系数相对变化的时间平均。
         kappa_relative_max: 剪切系数相对变化的最大值。
         symplectic_frobenius_max: 修正后采样上 B^T J B - J_s 的 Frobenius 范数最大值。
         normalized_defect_max: 修正后采样上按列范数外积归一的辛缺陷最大元素。
-        corrected: 修正后的长期 B，节点与采样的尺寸列已减去剪切分量。
+        corrected: 修正后的长期准 Floquet 变换 B(t)，节点与采样的尺寸列已减去剪切分量。
     """
 
     window_years: float
@@ -138,11 +138,11 @@ def shear_gauge(
     """按滑动平均修正尺寸列的切向漂移。
 
     Args:
-        long_term_b: 长期 B，须带 0.5 天采样与节点上的 B。
+        long_term_b: 长期准 Floquet 变换 B(t)，须带 0.5 天采样与节点上的 B(t)。
         window_years: 滑动平均窗口，年。
 
     Returns:
-        修正后的长期 B 与诊断量。
+        修正后的长期准 Floquet 变换 B(t) 与诊断量。
 
     Raises:
         ValueError: 采样与节点的网格不匹配，或采样历元不等间距。
@@ -151,7 +151,7 @@ def shear_gauge(
         raise ValueError(f"窗口 {window_years} 年必须为正。")
     sample_et = np.asarray(long_term_b.sample_et, dtype=float)
     if sample_et.size < 2:
-        raise ValueError("长期 B 的采样少于两个。")
+        raise ValueError("长期准 Floquet 变换 B(t) 的采样少于两个。")
     step = sample_et[1] - sample_et[0]
     if not np.allclose(np.diff(sample_et), step, rtol=0.0, atol=1e-6):
         raise ValueError("采样历元必须等间距。")
@@ -213,7 +213,7 @@ def write_products(
     command: list[str] | None = None,
     inputs: list[Path] | None = None,
 ) -> Path:
-    """把修正后的 B、gamma 与诊断量写成 npz 与带校验和的 manifest。"""
+    """把修正后的 B(t)、gamma 与诊断量写成 npz 与带校验和的 manifest。"""
     out = Path(output)
     out.mkdir(parents=True, exist_ok=True)
     product = out / PRODUCT_NAME
@@ -262,11 +262,13 @@ def write_products(
 
 
 def main(argv: list[str] | None = None) -> int:
-    """命令行入口：读长期 B、做剪切规范修正并写产物。"""
+    """命令行入口：读长期准 Floquet 变换 B(t)、做剪切规范修正并写结果文件。"""
     parser = argparse.ArgumentParser(description="S46b 的剪切规范修正（#1002）。")
-    parser.add_argument("--run", action="store_true", help="修正并写出产物")
-    parser.add_argument("--b", type=Path, required=True, help="长期 B 产物的 manifest")
-    parser.add_argument("--output", type=Path, required=True, help="产物目录")
+    parser.add_argument("--run", action="store_true", help="修正并写出结果文件")
+    parser.add_argument(
+        "--b", type=Path, required=True, help="长期准 Floquet 变换 B(t) 结果文件的 manifest"
+    )
+    parser.add_argument("--output", type=Path, required=True, help="结果文件目录")
     parser.add_argument(
         "--window-years", type=float, default=DEFAULT_WINDOW_YEARS, help="滑动平均窗口，年"
     )
@@ -287,7 +289,7 @@ def main(argv: list[str] | None = None) -> int:
         f"剪切系数相对变化平均 {gauge.kappa_relative_mean:.1e} "
         f"最大 {gauge.kappa_relative_max:.1e}"
     )
-    print(f"产物已写入 {manifest.parent}")
+    print(f"结果文件已写入 {manifest.parent}")
     return 0
 
 

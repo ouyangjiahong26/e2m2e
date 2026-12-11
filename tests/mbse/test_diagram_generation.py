@@ -1,4 +1,4 @@
-"""MBSE 图表与受管文档产物测试。"""
+"""MBSE 图表与受管生成文档的测试。"""
 
 from __future__ import annotations
 
@@ -53,7 +53,7 @@ def test_default_model_generates_documented_artifacts(mbse_model, tmp_path):
 
 
 def test_regeneration_is_byte_identical(mbse_model, tmp_path):
-    """同一模型两次生成同名产物，内容逐字节一致。"""
+    """同一模型两次生成同名文件，内容逐字节一致。"""
     requirements, components = mbse_model
     first, second = tmp_path / "first", tmp_path / "second"
 

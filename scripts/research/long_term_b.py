@@ -1,8 +1,8 @@
-"""长期 B 与常数标准型（#992）。
+"""长期准 Floquet 变换 B(t) 与常数标准形（#992）。
 
 研究包 ``dro_ephem_model_20261206`` 的 ``integrable/dm_B_build``、``dm_B_select``、
-``dm_B_chain`` 与 ``dm_B_at`` 按 Python 重写：在 #996 的参考轨道与 #995 的 Floquet
-起点基之上构造长期 B(t) 与常数标准型 D，输出节点 B、0.5 天采样 B 与诊断量。
+``dm_B_chain`` 与 ``dm_B_at`` 按 Python 重写：在 #996 的参考轨道与 #995 的起始变换 B0
+之上构造长期准 Floquet 变换 B(t) 与常数标准形 D，输出节点 B、0.5 天采样 B 与诊断量。
 
 B(t) = Phi(t) B0 exp(-D t)，B^T J B = J_s，D 是剪切对加两个椭圆对的直和，列序为
 (q1, p1, q2, p2, q3, p3)：切向列 b1（沿轨相位）、作用量列 b2（尺寸）、面内两列、
@@ -11,21 +11,21 @@ B(t) = Phi(t) B0 exp(-D t)，B^T J B = J_s，D 是剪切对加两个椭圆对的
 选取
 ----
 
-第一步按平衡规范缩放起点基并做辛 Gram-Schmidt：b1 乘 lambda0，b2 乘 1/lambda0，
+第一步按平衡规范缩放起始变换并做辛 Gram-Schmidt：b1 乘 lambda0，b2 乘 1/lambda0，
 kappa 乘 1/lambda0^2。第二步在解族 B'(t) = B(t) exp(D0 t) X exp(-D' t)（X 属于
 Sp(J_s)，D' 属于 sp(J_s)）上用两级 Levenberg-Marquardt 选取节点上 sum ||B'||_F^2
-最小的成员。第一级只放开切向误差 s、中心化 c、规范尺度 mu 与 kappa，第二级放开
+最小的成员。第一级只放开切向误差 s、中心化 c、选取参数 mu 与 kappa，第二级放开
 X 的 19 个方向与 kappa、w、nu_v 共 22 个参数。分块对角的 D 下耦合参数 u、v 固定为
-零，这是研究包 ``dm_B_select`` 的口径。
+零，与研究包 ``dm_B_select`` 相同。
 
 准则在两个椭圆频率上是平坦的：exp(-D' t) 在两个椭圆块上是正交阵，右乘它不改
 Frobenius 范数，与 X 的形状无关。w 与 nu_v 因此是准则的零空间方向，选取结果只反映
-起点基的 nu_p、nu_v 与优化路径，不是拟合出的频率。第三步用选定的 B(0) 与 D 在精确
+起始变换的 nu_p、nu_v 与优化路径，不是拟合出的频率。第三步用选定的 B(0) 与 D 在精确
 节点链上重建 B，并给出 0.5 天采样。
 
 ``select_window`` 按研究包 ``dm_B_select`` 的 ``window`` 限制参与准则的节点范围，
 先按节点历元筛选，再从窗口内第一个节点起取步长。窗口只影响选取，B 与 D 仍在整条
-节点链上重建。研究包 ``dm_B_build`` 对同一条轨道做两次选取：±300 年窗口与全范围。
+节点链上重建。研究包 ``dm_B_build`` 对同一条轨道做两次选取：±300 年窗口与全时段。
 
 运行（仓库根目录，不需要内核）::
 
@@ -42,7 +42,7 @@ Frobenius 范数，与 X 的形状无关。w 与 nu_v 因此是准则的零空�
         --select-window -300 300 \
         --output scripts/research/output/long_term_b_s46m_p300
 
-默认 pytest 不跑长弧，只覆盖解析合成网格与 ±0.1 年短弧。
+默认 pytest 不执行长弧，只覆盖解析合成网格与 ±0.1 年短弧。
 """
 
 from __future__ import annotations
@@ -135,16 +135,16 @@ DEFAULT_STRIDE = 8
 SYMPLECTIC_TOLERANCE = 1e-12
 #: 节点递推相对缺陷上限。
 CONTINUITY_TOLERANCE = 1e-14
-#: 归一化辛缺陷上限。研究包 S46m 全范围的最大值是 7.7e-15，这里取同一量级。
+#: 归一化辛缺陷上限。研究包 S46m 全时段的最大值是 7.7e-15，这里取同一量级。
 NORMALIZED_DEFECT_TOLERANCE = 1e-14
-#: 长期 B 至少要覆盖的窗口，年。
+#: 长期准 Floquet 变换 B(t) 至少要覆盖的窗口，年。
 REQUIRED_COVERAGE_YEARS = (-60.0, 140.0)
-#: 起点基的初值与参考轨道 ET 0 采样状态的最大差，6 维状态的 2 范数，LU 与 LU/TU 混合。
-#: 研究包要求起点基与参考轨道属于同一个状态，不一致时选取会落到 kappa 接近零的坏极小。
+#: 起始变换的初值与参考轨道 ET 0 采样状态的最大差，6 维状态的 2 范数，LU 与 LU/TU 混合。
+#: 研究包要求起始变换与参考轨道属于同一个状态，不一致时选取会落到 kappa 接近零的坏的局部极小。
 STATE_TOLERANCE = 1e-9
-#: 读回长期 B 产物时接受的 manifest 编号与旧产物规则见
-#: :data:`scripts.research.dro_model.manifest.LEGACY_SCHEMAS`。#992 的第一版产物没有
-#: ``select_window`` 字段，读回时用节点跨度补齐；第一版的乘积本来就按整条节点链统计。
+#: 读回长期准 Floquet 变换 B(t) 结果文件时接受的 manifest 编号与旧结果文件的规则见
+#: :data:`scripts.research.dro_model.manifest.LEGACY_SCHEMAS`。#992 的第一版结果文件没有
+#: ``select_window`` 字段，读回时用节点跨度补齐。第一版的乘积本来就按整条节点链统计。
 _PRODUCT_NAME = LONG_TERM_B_PRODUCT
 _MANIFEST_NAME = "manifest.json"
 #: 把段内 STM 投影到辛流形的极分解步数（研究包做两步）。
@@ -161,7 +161,7 @@ _THETA_W = 20
 _THETA_U = 21
 _THETA_V = 22
 _THETA_NU_V = 23
-#: 第一级选取放开的参数：切向误差 s、中心化 c、规范尺度 mu 与 kappa。
+#: 第一级选取放开的参数：切向误差 s、中心化 c、选取参数 mu 与 kappa。
 STAGE_ONE_PARAMETERS = (0, 1, 2, _THETA_KAPPA)
 #: 分块对角的 D 下不放开的耦合参数 u、v。
 COUPLED_PARAMETERS = (_THETA_U, _THETA_V)
@@ -173,21 +173,21 @@ FREE_PARAMETERS = tuple(
 
 @dataclass(frozen=True)
 class ResearchExpectation:
-    """研究包 ``pipeline/dm_presets.m`` 记录的 S46m 核对值。
+    """研究包 ``pipeline/dm_presets.m`` 记录的 S46m 研究记录。
 
-    两个频率取自 ``ephem_dro_reference`` 的参考轨道预设 ``S46M_PRESET.expect``，起点基、
-    参考轨道与长期 B 不各自记一份。kappa、乘积与两个缺陷上限按研究包记录，属 ADR 0055
-    的结果性数值，只作人工对照，不进断言。
+    两个频率取自 ``ephem_dro_reference`` 的参考轨道预设 ``S46M_PRESET.expect``，起始变换、
+    参考轨道与长期准 Floquet 变换 B(t) 不各自记一份。kappa、乘积与两个缺陷上限按研究包
+    记录，属 ADR 0055 的结果性数值，只作人工对照，不进断言。
 
     Attributes:
         nu_p: 面内椭圆频率，rad/TU。
         nu_v: 面外椭圆频率，rad/TU。
         kappa_p300: ±300 年窗口选取的剪切系数。
-        kappa_full: 全范围（-449 到 +600 年）选取的剪切系数。
+        kappa_full: 全时段（-449 到 +600 年）选取的剪切系数。
         product_p300: ±300 年窗口上 rms|b1| 与 rms|b2| 的乘积。
-        product_full: 全范围上 rms|b1| 与 rms|b2| 的乘积。
-        continuity_max: 全范围的节点连续性缺陷最大值。
-        normalized_defect_max: 全范围的归一化辛缺陷最大值。
+        product_full: 全时段上 rms|b1| 与 rms|b2| 的乘积。
+        continuity_max: 全时段的节点连续性缺陷最大值。
+        normalized_defect_max: 全时段的归一化辛缺陷最大值。
     """
 
     nu_p: float = cast(float, S46M_PRESET.expect["nu_p"])
@@ -200,13 +200,13 @@ class ResearchExpectation:
     normalized_defect_max: float = 7.7e-15
 
 
-#: S46m 的核对值。
+#: S46m 的研究记录。
 S46M_EXPECT = ResearchExpectation()
 
 
 @dataclass(frozen=True, eq=False)
 class ReferenceGrid:
-    """长期 B 用到的参考轨道网格。
+    """长期准 Floquet 变换 B(t) 用到的参考轨道网格。
 
     Attributes:
         node_et: 节点历元，s，形状 ``(M,)``，等间距 2 天，含 ET -0.5 天的节点。
@@ -266,7 +266,7 @@ def _symmetric_generator(theta: np.ndarray) -> np.ndarray:
 
 
 def _normal_form(theta: np.ndarray) -> np.ndarray:
-    """选取参数给出的常数标准型 ``D' = -J_s S'``，u 与 v 取零。"""
+    """选取参数给出的常数标准形 ``D' = -J_s S'``，u 与 v 取零。"""
     s = np.zeros((6, 6))
     s[1, 1] = -theta[_THETA_KAPPA]
     s[2, 2] = s[3, 3] = theta[_THETA_W]
@@ -325,7 +325,7 @@ def _continuity(phi: np.ndarray, node_b: np.ndarray, d: np.ndarray, step: float)
 
 
 def _initial_parameters(d0: np.ndarray) -> np.ndarray:
-    """选取参数的初值：X 为单位阵，kappa、w、nu_v 取起点基在平衡规范下的值。"""
+    """选取参数的初值：X 为单位阵，kappa、w、nu_v 取起始变换在平衡规范下的值。"""
     theta = np.zeros(SELECTION_SCALE.size)
     theta[_THETA_KAPPA] = d0[0, 1]
     theta[_THETA_W] = d0[3, 2]
@@ -355,10 +355,10 @@ def _select(
 ) -> tuple[np.ndarray, float, float, float, tuple[int, ...], tuple[int, ...]]:
     """两级 Levenberg-Marquardt 选取。
 
-    返回参数、选取前、第一级后、第二级后的 cost，以及四次求解的函数求值数与终止状态。
+    返回参数、选取前、第一级后、第二级后的准则值，以及四次求解的函数求值数与终止状态。
     雅可比用中心差分（研究包 ``lsqnonlin`` 的 ``FiniteDifferenceType`` 取 ``central``）。
     每级从上一级的解出发连续求解两次，第二次用于消除第一次在步长容差处停下的残余。
-    窗口按研究包 ``dm_B_select`` 的口径先按节点历元筛选，再从窗口内第一个节点起取步长。
+    窗口按研究包 ``dm_B_select`` 的方式先按节点历元筛选，再从窗口内第一个节点起取步长。
     """
     node_t = node_et / TU
     sel = np.flatnonzero(_window_mask(node_et, window))
@@ -369,7 +369,7 @@ def _select(
     status: list[int] = []
 
     def solve(free: np.ndarray, template: np.ndarray) -> tuple[np.ndarray, float]:
-        """放开 ``free`` 指定的参数，从 ``template`` 出发求解两次，返回参数与起始 cost。"""
+        """放开 ``free`` 指定的参数，从 ``template`` 出发求解两次，返回参数与起始准则值。"""
 
         def fill(z: np.ndarray) -> np.ndarray:
             theta = template.copy()
@@ -398,7 +398,7 @@ def _select(
         return fill(solution.x), float(r0 @ r0)
 
     def cost_of(theta: np.ndarray) -> float:
-        """给定全部参数时的 cost。"""
+        """给定全部参数时的准则值。"""
         r = _selection_residual(b_sel, d0, ts, theta)
         return float(r @ r)
 
@@ -416,18 +416,18 @@ def build_long_term_b(
     select_window: tuple[float, float] | None = None,
     max_evaluations: int = MAX_FUNCTION_EVALUATIONS,
 ) -> LongTermB:
-    """由参考轨道与 Floquet 起点基构造长期 B。
+    """由参考轨道与起始变换 B0 构造长期准 Floquet 变换 B(t)。
 
     Args:
         reference_orbit: 参考轨道网格，或带同样四个数组的 ``ReferenceOrbit``。
-        floquet_start: #995 的 Floquet 起点基。
+        floquet_start: #995 的起始变换 B0。
         stride: 选取用的节点步长。
         select_window: 选取窗口 ``(起点, 终点)``，单位年，缺省取整条节点链的跨度。
             窗口只限制哪些节点参与选取准则，B 与 D 仍在整条节点链上重建。
         max_evaluations: 每次 Levenberg-Marquardt 求解的函数求值上限。
 
     Returns:
-        长期 B、常数标准型、节点与采样上的 B 以及诊断量。
+        长期准 Floquet 变换 B(t)、常数标准形、节点与采样上的 B(t) 以及诊断量。
     """
     if stride < 1:
         raise ValueError("选取用的节点步长必须为正。")
@@ -461,7 +461,7 @@ def build_long_term_b(
         and np.isfinite(floquet_start.b0).all()
         and np.isfinite(floquet_start.d).all()
     ):
-        raise ValueError("采样状态、段内 STM 与起点基必须有限。")
+        raise ValueError("采样状态、段内 STM 与起始变换必须有限。")
     anchor = np.flatnonzero(np.abs(node_et + 0.5 * DAY_S) < 1.0)
     if anchor.size != 1:
         raise ValueError("节点网格里没有唯一的 ET -0.5 天节点。")
@@ -473,7 +473,7 @@ def build_long_term_b(
     )
     if state_difference > STATE_TOLERANCE:
         raise ValueError(
-            f"起点基与参考轨道不是同一个状态：ET 0 的状态相差 {state_difference:.3e}，"
+            f"起始变换与参考轨道不是同一个状态：ET 0 的状态相差 {state_difference:.3e}，"
             f"超过 {STATE_TOLERANCE:g}。"
         )
 
@@ -577,7 +577,7 @@ class BAtTime(NamedTuple):
 def _moon_frame(ephemeris: De430Ephemeris, t: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """时刻 ``t``（TU）处月球的地心位置、速度与旋转系 ``C``。
 
-    历元按 2 天节点段拆成整数秒节点加段内偏移，与积分器的分段口径一致。
+    历元按 2 天节点段拆成整数秒节点加段内偏移，与积分器的分段方式一致。
     """
     node_et = (2 * int(np.floor((t * TU / DAY_S + 0.5) / 2.0)) - 0.5) * DAY_S
     moon = ephemeris.evaluate_split(node_et, t * TU - node_et)
@@ -600,7 +600,7 @@ def evaluate_b(
     ``t``，``B(t) = Phi_rot(t, t_s) B(t_s) exp(-D (t - t_s))``。
 
     Args:
-        long_term_b: 长期 B。
+        long_term_b: 长期准 Floquet 变换 B(t)。
         t: 时刻，TU，从 J2000 TDB 起算，标量或一维数组。
         kernel_path: DE430 内核路径，缺省取 ``SPICE_KERNEL_DIR`` 下的 de430.bsp。
 
@@ -608,7 +608,7 @@ def evaluate_b(
         各时刻的 B、月心旋转坐标、地心 J2000 状态与月球旋转系。
 
     Raises:
-        ValueError: 时刻超出 B 的时间覆盖，或形状不是一维。
+        ValueError: 时刻超出 B(t) 的时间覆盖，或形状不是一维。
     """
     times = np.atleast_1d(np.asarray(t, dtype=float))
     if times.ndim != 1:
@@ -650,7 +650,7 @@ def evaluate_b(
 
 
 # ---------------------------------------------------------------------------
-# 产物
+# 结果文件
 # ---------------------------------------------------------------------------
 
 
@@ -673,7 +673,7 @@ def column_rms(result: LongTermB) -> tuple[float, float, float]:
     """选取窗口内节点上切向列与作用量列的均方根范数，以及两者的乘积（与规范无关）。
 
     研究包 ``dm_B_build`` 的乘积在选取窗口内的节点上统计：±300 年选取只统计 ±300 年
-    内的节点，全范围选取统计全部节点。
+    内的节点，全时段选取统计全部节点。
     """
     node_b = result.node_b[_window_mask(result.node_et, result.select_window)]
     b1 = np.sqrt(np.mean(np.sum(node_b[:, :, 0] ** 2, axis=1)))
@@ -685,17 +685,17 @@ def constant_normal_form_defect(
     reference_orbit: ReferenceGrid,
     result: LongTermB,
 ) -> np.ndarray:
-    """每个 2 天节点段上有效常数标准型与 ``D`` 的最大差，验证 A2 的常数性。
+    """每个 2 天节点段上有效常数标准形与 ``D`` 的最大差，验证 A2 的常数性。
 
-    研究包 ``validation/dm_val_nf`` 的口径：段内变换后的流是
+    研究包 ``validation/dm_val_nf`` 的定义：段内变换后的流是
     ``E_j = B_{j+1}^{-1} Phi_j B_j``，有效常数矩阵 ``D_j = log(E_j) / h``，
     哈密顿形式 ``S_j = -J_s D_j``。``S_j`` 与 ``D`` 给出的 ``S`` 的差逐段取最大元素，
-    量纲为一。``B`` 的逆按研究包写法 ``-J_s B^T J`` 计算，``J`` 是标准辛形式，
-    ``J_s`` 是起点基与长期 B 的目标形式。
+    量纲为一。``B`` 的逆按研究包的写法 ``-J_s B^T J`` 计算，``J`` 是标准辛形式，
+    ``J_s`` 是起始变换与长期准 Floquet 变换 B(t) 的目标形式。
 
     Args:
         reference_orbit: 参考轨道，提供 2 天节点上的旋转系 STM。
-        result: 长期 B，提供节点上的 B 与常数标准型 ``D``。
+        result: 长期准 Floquet 变换 B(t)，提供节点上的 B(t) 与常数标准形 ``D``。
 
     Returns:
         逐段的 ``max |S_j - S|``，形状 ``(节点段数,)``。
@@ -735,18 +735,18 @@ def write_products(
     floquet_manifest: str | os.PathLike[str] | None = None,
     orbit_manifest: str | os.PathLike[str] | None = None,
 ) -> Path:
-    """把长期 B 写成 npz 与 manifest，返回 manifest 路径。
+    """把长期准 Floquet 变换 B(t) 写成 npz 与 manifest，返回 manifest 路径。
 
-    manifest 记录窗口、节点数、平衡规范、选取参数、cost、诊断量、与研究值的对照、
-    验收判定与产物文件的校验和。给出起点基与参考轨道的 manifest 路径时，另记两份
-    输入产物的校验和。
+    manifest 记录窗口、节点数、平衡规范、选取参数、准则值、诊断量、与研究记录的对照、
+    验收判定与结果文件的校验和。给出起始变换与参考轨道的 manifest 路径时，另记两份
+    输入结果文件的校验和。
 
     Args:
-        result: 长期 B。
-        out_dir: 产物目录，不存在时创建。
+        result: 长期准 Floquet 变换 B(t)。
+        out_dir: 结果文件目录，不存在时创建。
         checks: 验收判定，写进 manifest。
-        floquet_manifest: #995 起点基产物的 manifest 路径。
-        orbit_manifest: 参考轨道产物的 manifest 路径。
+        floquet_manifest: #995 起始变换结果文件的 manifest 路径。
+        orbit_manifest: 参考轨道结果文件的 manifest 路径。
 
     Returns:
         manifest 路径。
@@ -822,7 +822,7 @@ def write_products(
                 "分块对角的 D（u = v = 0），准则为节点上 ||B||_F^2 的均值"
             ),
             "frequency_note": (
-                "w 与 nu_v 是准则的零空间方向，选取结果只反映起点基的频率与优化路径，"
+                "w 与 nu_v 是准则的零空间方向，选取结果只反映起始变换的频率与优化路径，"
                 "不能作为与预设一致性的判据"
             ),
             "nu_p": {
@@ -870,20 +870,20 @@ def write_products(
 
 
 def load_products(manifest_path: str | os.PathLike[str]) -> LongTermB:
-    """按 manifest 读回长期 B，先核对产物文件的校验和。
+    """按 manifest 读回长期准 Floquet 变换 B(t)，先核对结果文件的校验和。
 
-    第一版产物没有 ``select_window`` 字段，读回时用节点跨度补齐。第一版的乘积本来就按
+    第一版结果文件没有 ``select_window`` 字段，读回时用节点跨度补齐。第一版的乘积本来就按
     整条节点链统计，语义不变。
 
     Args:
-        manifest_path: manifest 路径，产物文件在同一目录。
+        manifest_path: manifest 路径，结果文件在同一目录。
 
     Returns:
-        长期 B。
+        长期准 Floquet 变换 B(t)。
 
     Raises:
         SchemaVersionError: manifest 的 schema 不是本版本接受的编号。
-        ChecksumMismatchError: 产物文件缺失或校验和与 manifest 不符。
+        ChecksumMismatchError: 结果文件缺失或校验和与 manifest 不符。
     """
     manifest_path = Path(manifest_path)
     read_manifest(manifest_path, tool="long_term_b")
@@ -897,17 +897,17 @@ def load_products(manifest_path: str | os.PathLike[str]) -> LongTermB:
 
 
 def load_reference_grid(manifest_path: str | os.PathLike[str]) -> ReferenceGrid:
-    """按参考轨道产物的 manifest 读回网格，先核对 schema 与文件校验和。
+    """按参考轨道结果文件的 manifest 读回网格，先核对 schema 与文件校验和。
 
     Args:
-        manifest_path: 参考轨道产物的 manifest 路径。
+        manifest_path: 参考轨道结果文件的 manifest 路径。
 
     Returns:
         节点历元、采样历元、采样状态与段内旋转系 STM。
 
     Raises:
-        SchemaVersionError: manifest 的 schema 不是参考轨道产物接受的编号。
-        ChecksumMismatchError: 产物文件缺失或校验和与 manifest 不符。
+        SchemaVersionError: manifest 的 schema 不是参考轨道结果文件接受的编号。
+        ChecksumMismatchError: 结果文件缺失或校验和与 manifest 不符。
     """
     manifest_path = Path(manifest_path)
     read_manifest(manifest_path, tool="ephem_dro_reference")
@@ -926,14 +926,14 @@ def load_reference_grid(manifest_path: str | os.PathLike[str]) -> ReferenceGrid:
 
 
 def evaluate_acceptance(result: LongTermB) -> tuple[AcceptanceCheck, ...]:
-    """按任务要求的验收标准逐条判定长期 B。
+    """按任务要求的验收标准逐条判定长期准 Floquet 变换 B(t)。
 
     只判定结构层、选取收敛与时间覆盖。频率、kappa 与乘积的对照是结果性数值，写在
     报告与 manifest 的对照节里，不作判定。选取收敛看两级各自最后一次求解的终止状态，
     状态 0 表示达到函数求值上限，结果不可用。
 
     Args:
-        result: 长期 B。
+        result: 长期准 Floquet 变换 B(t)。
 
     Returns:
         逐条判定，含实测值、判据与结论。
@@ -979,7 +979,7 @@ def evaluate_acceptance(result: LongTermB) -> tuple[AcceptanceCheck, ...]:
 
 
 def format_report(result: LongTermB, checks: Sequence[AcceptanceCheck]) -> str:
-    """关键结果、与研究值的对照与逐条验收判定的文本报告。"""
+    """关键结果、与研究记录的对照与逐条验收判定的文本报告。"""
     expected = S46M_EXPECT
     start, end = _years(result.node_et[0]), _years(result.node_et[-1])
     _, _, product_rms = column_rms(result)
@@ -998,11 +998,11 @@ def format_report(result: LongTermB, checks: Sequence[AcceptanceCheck]) -> str:
         f"nu_v 相对预设 {_relative(result.nu_v, expected.nu_v):.3e}"
         f"（预设 {expected.nu_v:.9f}）",
         f"kappa 对照：研究 ±300 年 {expected.kappa_p300:.7f}，"
-        f"全范围 {expected.kappa_full:.7f}，本次 {result.kappa:.7f}"
+        f"全时段 {expected.kappa_full:.7f}，本次 {result.kappa:.7f}"
         f"（lambda0 {result.lambda0:.3f}），kappa 依赖规范与窗口，不能直接比较",
         f"乘积 rms|b1| rms|b2| {product_rms:.2f}"
-        f"（研究 ±300 年 {expected.product_p300:g}，全范围 {expected.product_full:g}）",
-        "w 与 nu_v 是准则的零空间方向，上面的 nu_p 与 nu_v 只反映起点基的频率与优化路径，"
+        f"（研究 ±300 年 {expected.product_p300:g}，全时段 {expected.product_full:g}）",
+        "w 与 nu_v 是准则的零空间方向，上面的 nu_p 与 nu_v 只反映起始变换的频率与优化路径，"
         "不能作为与预设一致性的判据",
         f"节点连续性 max {np.max(result.continuity):.2e}，"
         f"median {np.median(result.continuity):.2e}，"
@@ -1021,16 +1021,22 @@ def format_report(result: LongTermB, checks: Sequence[AcceptanceCheck]) -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """命令行入口：读起点基与参考轨道产物，构造长期 B 并写出产物，全部验收判定通过返回 0。"""
-    parser = argparse.ArgumentParser(description="S46m 的长期 B 与常数标准型（#992）。")
-    parser.add_argument("--run", action="store_true", help="构造长期 B 并写出产物")
-    parser.add_argument("--floquet", type=Path, help="#995 起点基产物的 manifest 路径")
-    parser.add_argument("--orbit", type=Path, help="参考轨道产物的 manifest 路径")
+    """命令行入口：读起始变换与参考轨道结果文件，构造长期准 Floquet 变换 B(t) 并写出结果
+    文件，全部验收判定通过返回 0。
+    """
+    parser = argparse.ArgumentParser(
+        description="S46m 的长期准 Floquet 变换 B(t) 与常数标准形（#992）。"
+    )
+    parser.add_argument(
+        "--run", action="store_true", help="构造长期准 Floquet 变换 B(t) 并写出结果文件"
+    )
+    parser.add_argument("--floquet", type=Path, help="#995 起始变换结果文件的 manifest 路径")
+    parser.add_argument("--orbit", type=Path, help="参考轨道结果文件的 manifest 路径")
     parser.add_argument(
         "--output",
         type=Path,
         default=_ROOT / "scripts" / "research" / "output" / "long_term_b_s46m",
-        help="产物目录",
+        help="结果文件目录",
     )
     parser.add_argument("--stride", type=int, default=DEFAULT_STRIDE, help="选取用的节点步长")
     parser.add_argument(
@@ -1068,10 +1074,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         load_products(manifest)
     except ValueError as error:
-        print(f"产物校验失败：{error}")
+        print(f"结果文件校验失败：{error}")
         return 1
     print(format_report(result, checks))
-    print(f"产物：{manifest}")
+    print(f"结果文件：{manifest}")
     return 0 if all(check.passed for check in checks) else 1
 
 

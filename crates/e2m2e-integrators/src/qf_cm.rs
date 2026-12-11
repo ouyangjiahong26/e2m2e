@@ -1,12 +1,13 @@
-//! QF ↔ CM：quasi-Floquet 坐标 ↔ 中心流形坐标（高阶 Lie 级数）。
+//! QF 与 CM 相互换算：quasi-Floquet 坐标与中心流形坐标（高阶 Lie 级数）。
 //!
 //! 对应 Python ``e2m2e.algorithm.normal_form.coord_trans.qf_cm`` 与 qiao
 //! ``qpQF2qpCM`` / ``qpCM2qpQF``。复值 Hamilton 流 ``dX/dt = J·nabla W`` 用
-//! **12 实维分裂**（``[Re X, Im X]``）走现有实值 DOP853 ``solve_ivp``，
+//! 12 实维分裂（``[Re X, Im X]``）走现有实值 DOP853 ``solve_ivp``，
 //! 语义与 scipy 对复 ``y0`` 的内部分裂等价。
 //!
-//! 完整链：实→复基底 ``D^-1`` → 逐阶 Lie 流（正向 W 取反升序；反向不取反降序）
-//! → 复→实基底 ``D`` 取实部。阶集合由输入决定，不硬编码截断。
+//! 完整计算流程依次是三步：先用 ``D^-1`` 由实基底换算到复基底，再逐阶应用 Lie 流
+//! （正向 W 取反升序，反向不取反降序），最后用 ``D`` 换算回实基底并取实部。
+//! 阶集合由输入决定，不硬编码截断。
 
 use e2m2e_propagation::pd78::PD78_TABLE as DOP853;
 use e2m2e_propagation::solve_ivp::{solve_ivp_impl, MAX_ADAPTIVE_STEPS};
@@ -14,7 +15,7 @@ use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
 
 // ---------------------------------------------------------------------------
-// 复标量（避免引入 num-complex 依赖；仅需加/乘/整数幂）
+// 复标量（避免引入 num-complex 依赖，仅需加/乘/整数幂）
 // ---------------------------------------------------------------------------
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -150,7 +151,7 @@ fn re_to_im(x_real: &[f64; 6]) -> [C64; 6] {
 
 fn im_to_re(x_im: &[C64; 6]) -> [f64; 6] {
     let y = mat_vec(&d_matrix(), x_im);
-    // 合法输入下虚部应 ~0；取实部丢弃数值残余。
+    // 合法输入下虚部应 ~0。取实部丢弃数值残余。
     [y[0].re, y[1].re, y[2].re, y[3].re, y[4].re, y[5].re]
 }
 
@@ -158,8 +159,8 @@ fn im_to_re(x_im: &[C64; 6]) -> [f64; 6] {
 // Hamilton 流 dX/dt = J·nabla W
 // ---------------------------------------------------------------------------
 
-/// 输出方向 out_j ← (求导坐标 coord, 符号 sign)。
-/// dq_i/dt = +partial W/partial p_i；dp_i/dt = -partial W/partial q_i。
+/// 输出方向 out_j 对应 (求导坐标 coord, 符号 sign)。
+/// dq_i/dt = +partial W/partial p_i。dp_i/dt = -partial W/partial q_i。
 const DERIV: [(usize, f64); 6] = [
     (3, 1.0),
     (4, 1.0),
@@ -290,8 +291,8 @@ fn integrate_lie_order(
 
 /// 逐阶应用 Hamilton 流。
 ///
-/// - ``forward=true``（QF→CM）：系数取反，阶升序
-/// - ``forward=false``（CM→QF）：系数不取反，阶降序
+/// - ``forward=true``（QF 转 CM）：系数取反，阶升序
+/// - ``forward=false``（CM 转 QF）：系数不取反，阶降序
 /// - ``order < 2`` 跳过（与 Python/qiao 一致）
 fn apply_lie_series(
     x0: [C64; 6],
@@ -365,7 +366,7 @@ fn parse_x6(x: &[f64]) -> Result<[f64; 6], String> {
     Ok([x[0], x[1], x[2], x[3], x[4], x[5]])
 }
 
-/// QF → CM。
+/// QF 转 CM。
 pub fn qf_to_cm_impl(
     x_qf: &[f64],
     w_orders: &[WOrderInput],
@@ -382,7 +383,7 @@ pub fn qf_to_cm_impl(
     Ok(im_to_re(&x_out))
 }
 
-/// CM → QF。
+/// CM 转 QF。
 pub fn cm_to_qf_impl(
     x_cm: &[f64],
     w_orders: &[WOrderInput],
@@ -431,7 +432,7 @@ fn parse_w_series_py(w_series: Vec<WSeriesOrderPy>) -> PyResult<Vec<WOrderInput>
     Ok(out)
 }
 
-/// quasi-Floquet → 中心流形（高阶 Lie 级数，12 实维 DOP853）。
+/// 由 quasi-Floquet 到中心流形（高阶 Lie 级数，12 实维 DOP853）。
 ///
 /// Args:
 ///     x_qf: 长度 6 的实 QF 状态
@@ -452,11 +453,11 @@ pub fn qf_to_cm_py(
     }
     let orders = parse_w_series_py(w_series)?;
     let out = qf_to_cm_impl(&x_qf, &orders, rtol, atol)
-        .map_err(|e| PyRuntimeError::new_err(format!("QF→CM Lie 级数积分失败：{e}")))?;
+        .map_err(|e| PyRuntimeError::new_err(format!("QF 到 CM 的 Lie 级数积分失败：{e}")))?;
     Ok(out.to_vec())
 }
 
-/// 中心流形 → quasi-Floquet（高阶 Lie 级数反向）。
+/// 由中心流形到 quasi-Floquet（高阶 Lie 级数反向）。
 #[pyfunction]
 #[pyo3(signature = (x_cm, w_series, rtol=None, atol=None))]
 pub fn cm_to_qf_py(
@@ -472,7 +473,7 @@ pub fn cm_to_qf_py(
     }
     let orders = parse_w_series_py(w_series)?;
     let out = cm_to_qf_impl(&x_cm, &orders, rtol, atol)
-        .map_err(|e| PyRuntimeError::new_err(format!("CM→QF Lie 级数积分失败：{e}")))?;
+        .map_err(|e| PyRuntimeError::new_err(format!("CM 到 QF 的 Lie 级数积分失败：{e}")))?;
     Ok(out.to_vec())
 }
 
@@ -525,7 +526,7 @@ mod tests {
 
     #[test]
     fn hamilton_rhs_linear_p_term() {
-        // W = c · p1 → dX/dt: dq1/dt = c, 其余 0
+        // 由 W = c · p1 得 dX/dt: dq1/dt = c, 其余 0
         let poly = WPoly {
             exps: vec![[0, 0, 0, 1, 0, 0]],
             coefs: vec![C64::new(0.7, -0.4)],
@@ -584,7 +585,7 @@ mod tests {
 
     #[test]
     fn complex_oscillator_via_12_real() {
-        // z_dot = i z，z(0)=1 → z(t)=e^{it}；用 12 维中的前 1 复维验证积分能力
+        // z_dot = i z，z(0)=1，因此 z(t)=e^{it}。用 12 维中的前 1 复维验证积分能力
         let y0 = vec![1.0, 0.0]; // re, im of scalar complex
         let t_eval: Vec<f64> = (0..=10).map(|k| k as f64 * 0.1).collect();
         let rhs = |_t: f64, y: &[f64]| -> Result<Vec<f64>, String> {

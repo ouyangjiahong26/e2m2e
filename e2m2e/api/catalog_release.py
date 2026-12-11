@@ -95,7 +95,7 @@ def _git_commit(repo: Path) -> str | None:
 
 
 def _git_dirty(source_dir: Path) -> bool:
-    """源目录是否有未提交改动；不在 git 仓库里时按干净处理。"""
+    """源目录是否有未提交改动。不在 git 仓库里时按干净处理。"""
     try:
         result = subprocess.run(
             ["git", "-C", str(source_dir), "status", "--porcelain", "--", "."],

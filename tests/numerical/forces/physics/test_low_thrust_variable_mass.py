@@ -1,7 +1,7 @@
-"""VariableMassFiniteBurn 变质量低推力的数值/解析对标（ADR 0037 决策 2 的最省路径）。
+"""VariableMassFiniteBurn 变质量低推力的数值结果与解析解对照（ADR 0037 决策 2 的最省路径）。
 
-保留快速解析对标（质量消耗、半长轴变化率、Rust 7D 路径、零推力守卫）与拒绝
-契约；两个 SRP 耦合用例（17.2s/10.5s）耗时过长，随端到端清理移除。
+保留快速的解析对照（质量消耗、半长轴变化率、Rust 7D 路径、零推力时的检查）与
+拒绝行为的约定。两个 SRP 耦合用例（17.2s/10.5s）耗时过长，随全流程测试的清理移除。
 """
 
 import numpy as np
@@ -25,8 +25,8 @@ def _build_lowthrust_problem(system, thrust, isp, mass, direction_kind="velocity
     """构造沿速度方向、可变质量的低推力 ForceModel。
 
     direction_kind:
-        - "velocity": 固定方向向量无法跟随速度，故用 (t, state) -> v/|v| 可调用；
-          可调用方向使 to_rust_spec 返回 None，走 Python 回退路径。
+        - "velocity": 固定方向向量无法跟随速度，故用接收 (t, state) 并返回 v/|v| 的可调用。
+          可调用方向使 to_rust_spec 返回 None，走 Python 路径。
         - "fixed": 固定方向向量 [0,1,0]，to_rust_spec 非 None，走 Rust 7D 路径。
     """
     mu = system.gravitational_parameter("EARTH")
@@ -83,7 +83,7 @@ def test_variable_mass_thrust_semi_major_axis_rate(earth_icrf_system):
 
 @pytest.mark.spice
 def test_variable_mass_consumption_matches_analytic(earth_icrf_system):
-    """质量消耗对标解析值 Delta m = -T·t_f/(Isp·g0)，误差 < 1e-6 kg。"""
+    """质量消耗与解析值 Delta m = -T·t_f/(Isp·g0) 对照，误差 < 1e-6 kg。"""
     system = earth_icrf_system
 
     thrust = 0.5  # N
@@ -127,7 +127,7 @@ def test_variable_mass_uses_rust_path(earth_icrf_system):
 
     result = fm.propagate(y0, t_span, t_eval=t_eval, max_steps=200_000)
 
-    # Rust 7D 路径返回 n_steps/n_rejected；Python 回退路径不返回这两个键
+    # Rust 7D 路径返回 n_steps/n_rejected。Python 路径不返回这两个键
     assert "n_steps" in result, "应走 Rust 7D 路径（结果含 n_steps）"
     assert result["states"].shape[1] == 7, f"状态应为 7D, got {result['states'].shape}"
     assert result["n_steps"] > 0
@@ -135,7 +135,7 @@ def test_variable_mass_uses_rust_path(earth_icrf_system):
 
 @pytest.mark.spice
 def test_variable_mass_callable_direction_rust_rejects_unsupported_force(earth_icrf_system):
-    """Rust 不支持可调用方向时显式拒绝，不隐式回退 Python。"""
+    """Rust 不支持可调用方向时显式拒绝，不隐式降级到 Python。"""
     system = earth_icrf_system
 
     thrust = 0.1

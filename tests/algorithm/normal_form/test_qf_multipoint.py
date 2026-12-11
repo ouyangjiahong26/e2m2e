@@ -1,8 +1,8 @@
 """``_solve_qf_multipoint`` 测试：多点打靶 quasi-Floquet 求解。
 
 对应 qiao Code08 的块三对角多点打靶。核心验收：长窗口下 B(t) 的辛性
-与 ODE 满足度同时保持（单次积分在长窗口 overflow，分段+投影修了辛性
-但 H_qf 系数仍爆炸；多点打靶从根本上控制 B 的表示）。
+与 ODE 满足度同时保持（单次积分在长窗口上溢，分段加投影修正了辛性，
+但 H_qf 系数仍无界增长。多点打靶从根本上控制 B 的表示）。
 """
 
 from __future__ import annotations
@@ -73,7 +73,7 @@ class TestSolveQfMultipoint:
         """长窗口（T=10 TU）：多点打靶的相对辛误差应稳定在机器精度。
 
         常数 M 下反向递推的 ``B`` 仍含 ``e^(lambda t)`` 物理增长（``B_0`` 大），
-        绝对辛误差随 ``max|B|^2`` 增长是浮点极限；但**相对辛误差**
+        绝对辛误差随 ``max|B|^2`` 增长是浮点极限。但相对辛误差
         ``sym_err/max|B|^2`` 反映算法精度，应稳定在 ``~1e-16``。
         """
         M_at, D, lam = l2_M_D
@@ -91,7 +91,7 @@ class TestSolveQfMultipoint:
         """
         M_at, D, lam = l2_M_D
         node_step = 0.4
-        # 节点对齐网格 + 段内细分（节点处精确，段内稠密化）
+        # 节点对齐网格加段内细分（节点处精确，段内稠密化）
         tlist = np.arange(0, 6.0 + 1e-12, node_step / 10)
         B_samples = _solve_qf_multipoint(M_at, D, tlist, node_step=node_step)
         rhs = _qf_rhs_factory(M_at, D)

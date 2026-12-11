@@ -1,6 +1,6 @@
 """bot 评审门禁脚本的自测（``scripts/check_bot_approval.py``）。
 
-守护门禁的纯函数判定：管线 SHA、MR head、分支、草稿状态、bot 审批与最新结论
+守护门禁的纯函数判定：流水线 SHA、MR head、分支、草稿状态、bot 审批与最新结论
 评论逐项核对，任一不符都要拒绝。结论评论按创建时间绑定 head，审批记录本身
 不随 push 更新。``scripts/`` 不是包，用 ``importlib`` 按文件路径加载。
 """
@@ -88,7 +88,7 @@ def test_current_head_approved_passes():
 
 
 def test_pipeline_sha_must_match_dispatched_head():
-    with pytest.raises(_GATE.GateError, match="管线 SHA"):
+    with pytest.raises(_GATE.GateError, match="流水线 SHA"):
         _check(commit_sha="b" * 40)
 
 

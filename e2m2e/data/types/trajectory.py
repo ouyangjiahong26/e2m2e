@@ -1,12 +1,12 @@
-"""轨迹数据容器：EphemerisTable（通用星历容器）与 NominalOrbit（名义轨道容器）。
+"""轨迹数据容器：EphemerisTable（通用星历容器）与 NominalOrbit（标称轨道容器）。
 
 - ``EphemerisTable``：UTC + GCRS 位置 km/速度 m/s + 会合系位置，通用容器（ADR 0011
   迁移，源：``io/ephemeris.py``）。文本格式 parse/read/write 函数与本容器同生命周期，
   不作独立脚本。
-- ``NominalOrbit``：FR1↔FR2 交接数据容器（ADR 0015）。容器只承诺等间距
+- ``NominalOrbit``：FR1 与 FR2 之间交接数据的容器（ADR 0015）。容器只保证等间距
   历元状态表。``floquet_basis``、``projection_factors``、``interpolator``
-  三个字段是可选注入点，前两者的算法层生产路径见 ``proximity``（#843），
-  插值器未实现，设计链路不自动填充。
+  三个字段是可选注入点，前两者的包内实现见 ``proximity``（#843），
+  插值器未实现，设计流程不自动填充。
 """
 
 from __future__ import annotations
@@ -36,9 +36,9 @@ class EphemerisTable:
         position_km: GCRS 位置（km），形状 ``(n, 3)``
         velocity_mps: GCRS 速度（m/s），形状 ``(n, 3)``
         synodic_position: 地月会合系位置（无量纲），形状 ``(n, 3)``
-        raw_text: 原始文件文本；程序生成（非读入）时为空串。
-        times_jd_tdb: 历元 TDB 儒略日序列（形状 ``(n,)``），由预报/设计链路
-            填充；读入的星历可能为 ``None``。JD_TDB = 2451545.0 + ET/86400。
+        raw_text: 原始文件文本，程序生成（非读入）时为空串。
+        times_jd_tdb: 历元 TDB 儒略日序列（形状 ``(n,)``），由预报或设计流程
+            填充。读入的星历可能为 ``None``。JD_TDB = 2451545.0 + ET/86400。
     """
 
     year: np.ndarray
@@ -59,18 +59,18 @@ class EphemerisTable:
 
 @dataclass
 class NominalOrbit:
-    """名义轨道：FR1（设计）向 FR2（保持）交接的数据容器。
+    """标称轨道：FR1（设计）向 FR2（保持）交接的数据容器。
 
     容器只保证 ``epochs``/``states`` 等间距状态表。``floquet_basis``、
     ``projection_factors``、``interpolator`` 是可选注入点，需要它们的
-    调用方生成后注入（算法层生产路径见 ``proximity``，#843，决策记录
+    调用方生成后注入（包内实现见 ``proximity``，#843，决策记录
     见 ``.out-of-scope/nominal-orbit-floquet-precompute.md``）。
 
     Attributes:
         epochs: 等间距历元（UTC）。Floquet 注入路径（#843）例外：历元
-            为 TU（CR3BP 特征时间），与注入字段同口径。
+            为 TU（CR3BP 特征时间），与注入字段用同一套单位。
         states: 等间距历元状态表（GCRS，km, km/s，形状 (n, 6)）。Floquet
-            注入路径例外：会合系无量纲状态，与注入字段同口径。
+            注入路径例外：会合系无量纲状态，与注入字段同一套坐标系和单位。
         synodic_positions: 会合系位置（可选，绘图/特征点用）。
         floquet_basis: 模态基向量表（可选注入点，Floquet 模态基础解集的
             采样，CR3BP 会合系无量纲，历元与 epochs 按模周期对齐）。
@@ -92,7 +92,7 @@ class NominalOrbit:
         """任意时刻（秒）的标称状态（6 维），经插值器。"""
         if self.interpolator is None:
             raise NotImplementedError("NominalOrbit 插值器待实现")
-        raise NotImplementedError  # pragma: no cover - 插值器待 FR1 落地
+        raise NotImplementedError  # pragma: no cover - 插值器待 FR1 实现
 
 
 # ===========================================================================

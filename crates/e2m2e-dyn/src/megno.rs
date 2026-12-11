@@ -1,6 +1,6 @@
-//! MEGNO 混沌指标传播内核（Cincotta & Simó 2000；Primer §7.1 式 142）。
+//! MEGNO 混沌指标传播内核（Cincotta & Simó 2000，Primer §7.1 式 142）。
 //!
-//! 在现有 CR3BP / BCR4BP 传播之上叠加**切变分方程**（6+6 维，非完整
+//! 在现有 CR3BP / BCR4BP 传播之上叠加切变分方程（6+6 维，非完整
 //! 36 维 STM）与两个时间积分累加器：
 //!
 //! ```text
@@ -14,10 +14,10 @@
 //!
 //! 归一化：被积函数 (delta·delta_dot)/|delta|^2 对 delta 的整体缩放不变，故长弧积分中
 //! delta 越界（|delta| not in [1e-100, 1e100]）时在步边界重归一为单位向量，
-//! I_1/I_2 无需补偿（式 142 的数值稳定化，REBOUND 同款做法）。
+//! I_1/I_2 无需补偿（式 142 的数值稳定化，做法与 REBOUND 相同）。
 //!
-//! 步长误差控制只统计前 6 维（与 `propagate_cr3bp_stm` 的
-//! `error_dim = Some(6)` 同一口径），避免变分分量主导步长。
+//! 步长误差控制只统计前 6 维（处理方式与 `propagate_cr3bp_stm` 的
+//! `error_dim = Some(6)` 相同），避免变分分量主导步长。
 
 use e2m2e_propagation::butcher::{explicit_rk_step, suggest_next_step};
 use e2m2e_propagation::rk_methods::RkMethod;
@@ -40,7 +40,7 @@ pub struct MegnoResult {
     pub deltas: Vec<[f64; 6]>,
     /// 各 `t_eval` 时刻的 Y(t)（式 142 上式）。
     pub y: Vec<f64>,
-    /// 各 `t_eval` 时刻的 Y_bar(t)（式 142 下式；正则轨迹 → 2）。
+    /// 各 `t_eval` 时刻的 Y_bar(t)（式 142 下式，正则轨迹趋于 2）。
     pub ybar: Vec<f64>,
     pub times: Vec<f64>,
     pub n_steps: usize,
@@ -145,7 +145,7 @@ fn bcr4bp_megno_eom(
     out
 }
 
-/// 步边界 delta 重归一化（式 142 数值稳定化；被积函数缩放不变 ⇒ 累加器免补偿）。
+/// 步边界 delta 重归一化（式 142 数值稳定化，被积函数缩放不变，故累加器免补偿）。
 fn renormalize_delta(y: &mut [f64]) {
     let norm: f64 = y[6..12].iter().map(|v| v * v).sum::<f64>().sqrt();
     if !(DELTA_NORM_LO..=DELTA_NORM_HI).contains(&norm) && norm > 0.0 && norm.is_finite() {
@@ -164,7 +164,7 @@ fn megno_values(t: f64, y: &[f64]) -> (f64, f64) {
     }
 }
 
-/// CR3BP MEGNO 传播主循环（PD78）。循环结构与 `propagate_cr3bp` 一致；
+/// CR3BP MEGNO 传播主循环（PD78）。循环结构与 `propagate_cr3bp` 一致。
 /// 步长误差只统计前 6 维。
 ///
 /// # 错误
@@ -439,7 +439,7 @@ mod tests {
     #[test]
     fn regular_near_keplerian_orbit_converges_to_two() {
         // 主天体近旁小振幅圆轨道（r approx 0.02，v = sqrt(1/r)）：运动近似开普勒，
-        // Y_bar → 2（式 142 的正则基准）。
+        // Y_bar 趋于 2（式 142 的正则基准）。
         let state = [-(MU_EM) + 0.02, 0.0, 0.0, 0.0, (1.0f64 / 0.02).sqrt(), 0.0];
         let t_eval: Vec<f64> = (0..=200).map(|i| i as f64 * 1.0).collect();
         let result = propagate_cr3bp_megno(
@@ -456,7 +456,7 @@ mod tests {
         .unwrap();
         let ybar_final = *result.ybar.last().unwrap();
         assert!((ybar_final - 2.0).abs() < 0.05, "ybar = {}", ybar_final);
-        // 守恒律不回退：11000 圈积分的 Jacobi 相对漂移 < 1e-7（theory 口径）。
+        // 守恒律不退化：11000 圈积分的 Jacobi 相对漂移 < 1e-7（theory 判据）。
         let c0 = jacobi(MU_EM, &state);
         let c1 = jacobi(MU_EM, result.states.last().unwrap());
         assert!(

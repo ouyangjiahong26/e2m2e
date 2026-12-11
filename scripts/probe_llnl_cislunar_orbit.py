@@ -8,12 +8,12 @@ EGM2008 180 阶地球、GRGM1200A 月球、太阳点质量与地球/太阳辐射
 评估见 issue #807，本脚本是该 issue 的配套诊断工具。
 
 GDO 对单连接限速很紧（实测 8 至 36 KB/s），全量下载不可行，单文件也要
-十几分钟。脚本因此不落整文件，而是把 URL 包成按 HTTP Range 分块的只读
+十几分钟。脚本因此不下载整文件，而是把 URL 包装成按 HTTP Range 分块的只读
 文件对象交给 h5py，只取需要的元数据块与时间序列切片。同一条轨道的
 ``orb_id`` 在描述表里一行、在 HDF5 里是一个组，脚本把两边都读出来并核对
-同名量的口径，供第七类人工对照使用（见 ADR 0055）。
+同名量的定义与取值，供第七类人工对照使用（见 ADR 0055）。
 
-已知口径陷阱，脚本会在输出里复述。描述表的 ``v0`` 列逐行等于 ``r0`` 列，
+已知的定义陷阱，脚本会在输出里复述。描述表的 ``v0`` 列逐行等于 ``r0`` 列，
 初速度只能取 HDF5 的 ``v`` 序列第 0 帧。停算码 ``ejection`` 出现 0 至 4
 五个整数，论文只列四个标签与一个 ``near_moon`` 标志，实测 0 为稳定、2 为
 低于 GEO、4 与 1 为越出 2 LD、3 按预测近月点推定为月心遭遇、触发条件
@@ -22,12 +22,12 @@ GDO 对单连接限速很紧（实测 8 至 36 KB/s），全量下载不可行�
 组，``<orb_id>`` 组放时间序列，``<orb_id>.0`` 组只放 ``vmin``、``vmax``
 与 ``r_vmin``、``r_vmax``，读的时候两个组都要取。
 
-依赖：``numpy`` 随项目安装，``h5py`` 不在项目依赖里，属手工诊断的临时
-叠加，需要时安装::
+依赖：``numpy`` 随项目安装，``h5py`` 不在项目依赖里，属手工诊断临时添加的
+依赖，需要时安装::
 
     uv pip install --python .venv/bin/python h5py
 
-用法：:
+用法：
 
     .venv/bin/python scripts/probe_llnl_cislunar_orbit.py --orb-id 10000
     .venv/bin/python scripts/probe_llnl_cislunar_orbit.py --orb-id 10000 --list-keys
@@ -41,7 +41,7 @@ GDO 对单连接限速很紧（实测 8 至 36 KB/s），全量下载不可行�
 ``threebody_r`` 等），先用 ``--list-keys`` 看有哪些。组内的标量数据集不按帧
 取用，点名它们会被跳过。``--frames`` 用 ``START:STOP[:STEP]`` 或单帧号限定
 切片，最多三段且步长非零，单帧号不支持负数，负数区间写成两段形式。序列只
-按需取用，不落整文件。
+按需取用，不下载整文件。
 """
 
 from __future__ import annotations
@@ -139,7 +139,7 @@ VECTOR_PAIRS = (
 
 
 class HttpRangeFile(io.RawIOBase):
-    """把远端 URL 包成可 seek 的只读文件对象，按块缓存 HTTP Range 请求。
+    """把远端 URL 包装成可 seek 的只读文件对象，按块缓存 HTTP Range 请求。
 
     供 h5py 的 fileobj 驱动使用，只取真正读到的块，避免下载整文件。
     """
@@ -508,7 +508,7 @@ def report_pulled_series(
 def compare(csv_row: dict[str, str] | None, scalars: dict[str, Any]) -> None:
     if csv_row is None:
         return
-    print("口径核对（描述表对 HDF5）：")
+    print("数值核对（描述表对 HDF5）：")
     for column, key in SCALAR_PAIRS:
         if key not in scalars:
             continue

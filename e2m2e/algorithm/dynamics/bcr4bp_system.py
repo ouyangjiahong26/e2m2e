@@ -68,16 +68,16 @@ class BCR4BPSystem(CR3BPSystem):
                 ``Datum.DE421.mu``，废弃 1965 旧值 0.0121506683。
             primary: 主天体名称
             secondary: 次天体名称
-            sun_mass: 太阳无量纲质量；None 时按地月系默认值
+            sun_mass: 太阳无量纲质量，None 时按地月系默认值
                 （GM_sun / GM_EMB，DE440）
-            sun_distance: 太阳圆周轨道半径（无量纲）；None 时取
+            sun_distance: 太阳圆周轨道半径（无量纲），None 时取
                 日地平均距离 / 地月距离
-            sun_angular_rate: 太阳会合系角速度 omega_s；None 时按地月系默认值
+            sun_angular_rate: 太阳会合系角速度 omega_s。None 时按地月系默认值
                 （需在 ``set_characteristic_scales`` 之后由
                 ``earth_moon`` 类方法设置，直接构造时请显式给出）
             sun_phase0: t = 0 时刻的太阳相位角（弧度）
             primary_radius_km: 主天体半径（km），供碰撞终止（ADR 0020 决策 5）
-                使用；None 表示不启用碰撞检测。
+                使用。None 表示不启用碰撞检测。
             secondary_radius_km: 次天体半径（km），同上。
         """
         super().__init__(

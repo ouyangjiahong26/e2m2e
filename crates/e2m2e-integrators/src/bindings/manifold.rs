@@ -6,7 +6,7 @@ use pyo3::types::{PyDict, PyList};
 /// Python 接口：不变流形种子生成。
 ///
 /// 相位扫掠（STM）、单值矩阵双曲实特征选取、转运归一化与 ±epsilon 扰动均在 Rust
-/// 完成；全程 ``py.allow_threads`` ，无 Python 数值回退。
+/// 完成。全程 ``py.allow_threads`` ，无 Python 数值回退。
 #[pyfunction]
 #[pyo3(signature = (mu, initial_state, period, kind, branch_sign, epsilon, n_points, rtol, atol, max_step=None))]
 #[allow(clippy::too_many_arguments)]
@@ -62,7 +62,7 @@ pub fn manifold_seeds_py(
 
 /// Python 接口：不变流形批量弧传播。
 ///
-/// 输入展平种子 ``n*6`` ；`kind` 决定积分方向；单弧失败跳过。`n_workers>1`
+/// 输入展平种子 ``n*6`` 。`kind` 决定积分方向。单弧失败跳过。`n_workers>1`
 /// 或环境变量 ``E2M2E_MANIFOLD_PARALLEL!=0`` 时走 Rayon。
 #[pyfunction]
 #[pyo3(signature = (mu, seeds, kind, t_span, sample_dt, rtol, atol, max_step=None, *, n_workers=None, parallel=None))]

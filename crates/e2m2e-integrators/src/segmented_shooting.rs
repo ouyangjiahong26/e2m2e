@@ -13,9 +13,9 @@
 //! ## 约束形式
 //!
 //! 第 1 步与合并层的打靶均不固定节点（``fix_first_node=False``、
-//! ``fixed_node_mask=None``），LM 最小范数更新对齐文献。首末锚定会破坏
-//! 合并层收敛：各段独立打靶后 seam 不连续，锚定把修正全压给内部节点
-//! （60 天合并层残差停在 7.5e-01 km）；去锚定后同工况收敛到
+//! ``fixed_node_mask=None``），LM 最小范数更新与文献一致。首末锚定会破坏
+//! 合并层收敛：各段独立打靶后接口处不连续，锚定把修正全压给内部节点
+//! （60 天合并层残差停在 7.5e-01 km）。去锚定后同工况收敛到
 //! 1.4e-03 km，180 天三层合并全程收敛。
 
 use crate::multiple_shooting::{
@@ -35,7 +35,7 @@ pub struct SegmentedShootingResult {
     /// 修正后的状态量
     #[pyo3(get)]
     pub state_patch: Vec<Vec<f64>>,
-    /// 最终状态（受控值，与多重打靶结果契约一致）。
+    /// 最终状态（受控值，与多重打靶结果的约定一致）。
     #[pyo3(get)]
     pub status: String,
     /// 最终原因（受控值，与 `status` 一一对应）。
@@ -91,9 +91,9 @@ impl SegmentedShootingResult {
 
 /// 将轨迹按圈切段。
 ///
-/// 每段 ``revs_per_group`` 圈；相邻段共享 seam 节点（段 i 末节点 = 段 i+1
+/// 每段 ``revs_per_group`` 圈。相邻段共享接口节点（段 i 末节点 = 段 i+1
 /// 首节点，同一时刻的同一 tile 节点），这是分层合并连续性的基础。切段
-/// 语义与 Python 侧 ``_design_apolune_segmented`` 对齐。
+/// 语义与 Python 侧 ``_design_apolune_segmented`` 一致。
 fn segment_trajectory(
     t_patch: &[f64],
     state_patch: &[[f64; 6]],
@@ -111,7 +111,7 @@ fn segment_trajectory(
         if hi >= n_total {
             hi = n_total - 1;
         }
-        // 首段含第 0 节点；后续段跳过前一共享节点（段间 seam）
+        // 首段含第 0 节点。后续段跳过前一共享节点（段间接口）
         if !segments.is_empty() {
             lo += 1;
         }
@@ -124,7 +124,7 @@ fn segment_trajectory(
 /// 对单段进行多重打靶修正。
 ///
 /// 不固定任何节点（``fix_first_node=False``、``fixed_node_mask=None``）：
-/// 第 1 步与合并层统一走最小范数更新（对齐文献）。首末锚定会破坏合并层
+/// 第 1 步与合并层统一走最小范数更新（与文献一致）。首末锚定会破坏合并层
 /// 收敛，见模块注释。
 #[allow(clippy::too_many_arguments)]
 fn correct_segment(
@@ -162,7 +162,7 @@ fn correct_segment(
 ///
 /// 第 1 步各段独立打靶与合并层各配对合并段打靶均 rayon 并行：段/合并段
 /// 之间相互独立（只依赖本段输入），并行前提与多重打靶段积分相同（strict +
-/// 预采样星历缓存，零 cspice FFI）；rayon 保序 collect + 各打靶确定 →
+/// 预采样星历缓存，零 cspice FFI）。rayon 保序 collect 且各打靶确定，因此
 /// 并行与串行位级一致（``E2M2E_MS_PARALLEL=0`` 可强制串行验证）。
 #[allow(clippy::too_many_arguments)]
 pub fn segmented_shooting_correct(
@@ -181,7 +181,7 @@ pub fn segmented_shooting_correct(
     method: RkMethod,
 ) -> Result<SegmentedShootingResult, String> {
     if t_patch.len() < 2 {
-        return Err("need at least 2 patch points".to_string());
+        return Err("need at least 2 shooting nodes".to_string());
     }
     if per_rev == 0 {
         return Err("per_rev must be > 0".to_string());
@@ -248,7 +248,7 @@ pub fn segmented_shooting_correct(
 
     // 第2步：分层两两合并（文献式多重打靶拼接）
     // 每层把当前段序列两两配对（(0,1),(2,3)...），合并出更长的段后各自独立
-    // 修正，再进入下一层，直到只剩 1 段。分段首尾相接（共享 seam 节点）保证：
+    // 修正，再进入下一层，直到只剩 1 段。分段首尾相接（共享接口节点）保证：
     // 合并后新段的末点时间戳 = 下一段首点时间戳，层间拼接连续。同层配对
     // 合并段独立（rayon 并行）。层数 log_2(n)，每层修正的段长翻倍但有界，
     // 逐层扩大连续弧长。
@@ -265,7 +265,7 @@ pub fn segmented_shooting_correct(
             );
         }
 
-        // 配对拼接：段 i 全部 + 段 i+1 去首（共享 seam 节点）
+        // 配对拼接：段 i 全部 + 段 i+1 去首（共享接口节点）
         let mut pairs: Vec<(Vec<f64>, Vec<[f64; 6]>)> = Vec::with_capacity(n_merge);
         let mut i = 0;
         while i + 1 < current_segments.len() {
@@ -329,7 +329,7 @@ pub fn segmented_shooting_correct(
         stage += 1;
     }
 
-    // 组装整条轨迹：段间首尾相接，去重 seam 后拼接
+    // 组装整条轨迹：段间首尾相接，去掉重复的接口节点后拼接
     let mut all_t = Vec::new();
     let mut all_s = Vec::new();
     for (i, (seg_t, seg_s)) in current_segments.into_iter().enumerate() {
@@ -433,7 +433,7 @@ mod tests {
     #[test]
     fn test_segment_trajectory_by_revs() {
         // 每圈 4 点：12 点 tile（n_rev=3，revs_per_group=2）
-        // 段1=[0..8]（圈 0-2），段2=[9..11]（跳过共享 seam 节点 8）
+        // 段1=[0..8]（圈 0-2），段2=[9..11]（跳过共享接口节点 8）
         let t: Vec<f64> = (0..12).map(|i| i as f64).collect();
         let s: Vec<[f64; 6]> = (0..12).map(|i| [i as f64; 6]).collect();
 
@@ -443,7 +443,7 @@ mod tests {
         assert_eq!(segments[0].0.len(), 9); // 节点 0..=8
         assert_eq!(segments[0].0[0], 0.0);
         assert_eq!(segments[0].0[8], 8.0);
-        assert_eq!(segments[1].0.len(), 3); // 节点 9..=11（跳过 seam 节点 8）
+        assert_eq!(segments[1].0.len(), 3); // 节点 9..=11（跳过接口节点 8）
         assert_eq!(segments[1].0[0], 9.0);
         assert_eq!(segments[1].0[2], 11.0);
     }

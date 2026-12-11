@@ -1,4 +1,4 @@
-r"""星历动力学模型 —— 在多体 N 体引力场中传播航天器轨道。
+r"""星历动力学模型：在多体 N 体引力场中传播航天器轨道。
 
 本模块实现 ``EphemerisDynamics``，它继承自 ``Dynamics``，利用
 SPICE 星历数据提供的高精度天体位置与引力参数，计算多体引力加速度、
@@ -6,7 +6,7 @@ SPICE 星历数据提供的高精度天体位置与引力参数，计算多体�
 
 核心物理模型
 ------------
-采用 **受限 N 体问题** (Restricted N-Body Problem) 建模：
+采用受限 N 体问题（Restricted N-Body Problem）建模：
 
 1. 以 ``system.origin`` 为坐标原点（通常是主天体，如地球）。
 2. 原点天体对航天器施加中心引力加速度。
@@ -23,10 +23,10 @@ SPICE 星历数据提供的高精度天体位置与引力参数，计算多体�
             \frac{r - r_i}{|r - r_i|^3} + \frac{r_i}{|r_i|^3}
           \right]
 
-原点加速度口径
---------------
+原点加速度的定义
+----------------
 间接项 ``mu_i r_i / |r_i|^3`` 是所列摄动天体 i 对原点天体的点质量引力，与该天体对
-航天器的直接项成对，口径同 ``GLOSSARY.md`` 的传播原点条目与力模型路径的
+航天器的直接项成对，定义同 ``GLOSSARY.md`` 的传播原点条目与力模型路径的
 ``ThirdBodyGravity``、``IndirectTerm``。未列入的天体对航天器与原点天体的引力同量
 相消，只剩潮汐项。在星历位置视为给定的前提下，这就是本模型相对完整点质量模型的
 全部误差。天体列表取地球、月球与太阳时，行星潮汐项在月球距离上为 0.9e-13 到
@@ -38,9 +38,9 @@ SPICE 星历数据提供的高精度天体位置与引力参数，计算多体�
 与参照比较时，两侧的天体列表要一致。在太阳系质心系只按同一列表积分、末态再减去
 星历原点天体的状态，得到的不是同一模型。星历原点天体的加速度含全部天体，相当于在
 原点天体系里叠加一个均匀加速度，大小等于未列入天体对该天体的直接引力，随历元变化。
-这类差值是两种口径之差，不是本模型的误差，不作误差或验收指标。两侧列表一致时两种
-口径给出同一个点质量模型，残余差值与太阳对原点天体的相对论修正同量级同方向，该项
-在 1 AU 处约 1.7e-13 km/s^2，实测一个会合周期 0.3 km 到 0.4 km。跨口径差值的数值
+这类差值是两种定义之差，不是本模型的误差，不作误差或验收指标。两侧列表一致时两种
+定义给出同一个点质量模型，残余差值与太阳对原点天体的相对论修正同量级同方向，该项
+在 1 AU 处约 1.7e-13 km/s^2，实测一个会合周期 0.3 km 到 0.4 km。两种定义之差的数值
 只由 ``scripts/verify_ephemeris_origin_term.py`` 打印。
 
 References
@@ -117,12 +117,12 @@ class EphemerisDynamics(Dynamics):
 
         Rust STM 路径不支持事件检测。全仓无调用者给 ``EphemerisDynamics`` 传
         ``events``，故 ``events`` 非 None 时直接 ``NotImplementedError``
-        （显式报错优于静默回退 scipy）。``backend`` 仅透传签名（ADR 0020
+        （显式报错优于静默降级 scipy）。``backend`` 只出现在签名里（ADR 0020
         决策 4 参数形状一致），events 场景在本类直接报错。
         """
         if events is not None:
             raise NotImplementedError(
-                "EphemerisDynamics 的 STM 传播不支持事件检测（events 非 None）；"
+                "EphemerisDynamics 的 STM 传播不支持事件检测（events 非 None）。"
                 "如需事件检测请改用 solve_ivp_events"
             )
         require_rust_extension("propagate_with_stm_py")
@@ -186,11 +186,11 @@ class EphemerisDynamics(Dynamics):
 
         Rust 纯状态路径与 STM 路径同用 ``solve_ivp_capped``，states 前 6 维
         与 STM 路径逐位一致（parity），且省去 42 维 STM 变分方程的开销。
-        不支持事件检测；``events`` 非 None 时直接 ``NotImplementedError``。
+        不支持事件检测。``events`` 非 None 时直接 ``NotImplementedError``。
         """
         if events is not None:
             raise NotImplementedError(
-                "EphemerisDynamics 的纯状态传播不支持事件检测（events 非 None）；"
+                "EphemerisDynamics 的纯状态传播不支持事件检测（events 非 None）。"
                 "如需事件检测请改用 solve_ivp_events"
             )
         require_rust_extension("propagate_with_state_py")
@@ -308,7 +308,7 @@ class EphemerisDynamics(Dynamics):
         对每个天体分别处理：
 
         - **原点天体**：中心引力 ``-mu_0 r/|r|^3``。
-        - **摄动天体**：第三体摄动 ``-mu_i [(r-r_i)/|r-r_i|^3 + r_i/|r_i|^3]``；
+        - **摄动天体**：第三体摄动 ``-mu_i [(r-r_i)/|r-r_i|^3 + r_i/|r_i|^3]``。
           第二项为间接项（扣除摄动天体对原点的引力）。
 
         Args:

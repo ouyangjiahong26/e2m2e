@@ -13,7 +13,7 @@ class RelativisticCorrection(PhysicalModel):
     """相对论修正力模型。
 
     实现 Schwarzschild、Lense-Thirring 与 de Sitter（geodesic）三项相对论
-    加速度修正，公式与 GMAT R2026a ``RelativisticCorrection`` 对齐。
+    加速度修正，公式与 GMAT R2026a ``RelativisticCorrection`` 一致。
 
     加速度计算全部由 Rust 编译路径承载（``("relativistic", ...)`` 力元组，
     ``crates/e2m2e-forces/src/forces/relativistic.rs``），Python 侧不保留参考
@@ -99,11 +99,11 @@ class RelativisticCorrection(PhysicalModel):
     def to_rust_spec(self, system) -> tuple | None:
         """序列化为 ``("relativistic", ...)`` 元组。
 
-        - LT 项需要 sxform + body-fixed frame；NRHO 上 LT 量级 < 1m，
-          但完整移植已实现（sxform 走纯 Rust native_frame，ADR 0056）。
-        - 如果 LT 启用但 angular_momentum_vector 未传，Rust 侧会每步 sxform
-          自动算（与 Python 一致）；如需避免 sxform 开销，可在 Python 侧
-          预先算好 J 向量并传入 angular_momentum_vector。
+        - LT 项需要 sxform + body-fixed frame。NRHO 上 LT 量级 < 1m，
+          但完整移植已实现（sxform 由纯 Rust native_frame 完成，ADR 0056）。
+        - 如果 LT 启用但 angular_momentum_vector 未传，Rust 侧每步会经 sxform
+          自动计算（与 Python 一致）。如需避免 sxform 开销，可在 Python 侧
+          预先计算好 J 向量并传入 angular_momentum_vector。
         """
         mu_central = float(system.gravitational_parameter(self._central_body))
         mu_primary = (

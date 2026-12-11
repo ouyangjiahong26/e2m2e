@@ -1,7 +1,7 @@
-"""S46b 全链路的常量与产物读写核对（#1002）。
+"""S46b 完整计算流程的常量与结果文件读写核对（#1002）。
 
-全链路重计算在默认 pytest 之外。这里检查研究记录的预设、四条门槛的判据文案、长期 B
-的字段读写与指数判定的辅助函数。
+完整计算流程的重计算在默认 pytest 之外。这里检查研究记录的预设、四条判据的说明文案、
+长期准 Floquet 变换 B(t) 的字段读写与指数判定的辅助函数。
 """
 
 from __future__ import annotations
@@ -17,8 +17,8 @@ if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
 from scripts.research.long_term_b import LongTermB  # noqa: E402
-from scripts.research.s46b_chain import (  # noqa: E402
-    RECORDED_MPN_KM,
+from scripts.research.s46b_pipeline import (  # noqa: E402
+    RECORDED_MODAL_PROJECTION_NEWTON_KM,
     S46B_CHECKS,
     S46B_RECORD,
     S46B_RECORDED_PRESET,
@@ -32,7 +32,7 @@ pytestmark = pytest.mark.orchestration
 
 
 def _synthetic_b() -> LongTermB:
-    """一个字段齐全的最小长期 B，用于字段读写。"""
+    """一个字段齐全的最小长期准 Floquet 变换 B(t)，用于字段读写。"""
     node_et = np.array([-2.0, 0.0, 2.0]) * 86400.0
     sample_et = node_et[0] + 0.5 * 86400.0 * np.arange(9)
     return LongTermB(
@@ -68,12 +68,12 @@ def _synthetic_b() -> LongTermB:
 
 
 def test_recorded_preset_matches_research() -> None:
-    """S46b 的预设与四条门槛的口径来自研究记录。"""
+    """S46b 的预设与四条判据的定义来自研究记录。"""
     assert S46B_RECORDED_PRESET.expect["omega_d"] == S46B_RECORD["omega_d"]
     assert S46B_RECORDED_PRESET.nu_p == S46B_RECORD["nu_p"]
     assert S46B_RECORDED_PRESET.mean_moon_distance_km == 46772.0
     assert len(S46B_CHECKS) == 4
-    assert RECORDED_MPN_KM["S46b"] == 1.2793
+    assert RECORDED_MODAL_PROJECTION_NEWTON_KM["S46b"] == 1.2793
     assert S46B_RECORD["indices"] == (0.25, 0.33, 2.1)
 
 
@@ -85,7 +85,7 @@ def test_relative_and_indices_match() -> None:
 
 
 def test_long_term_b_field_round_trip(tmp_path: Path) -> None:
-    """长期 B 按字段读写后各数组一致。"""
+    """长期准 Floquet 变换 B(t) 按字段读写后各数组一致。"""
     long_term_b = _synthetic_b()
     path = tmp_path / "long_term_b.npz"
     _save_b(long_term_b, path)

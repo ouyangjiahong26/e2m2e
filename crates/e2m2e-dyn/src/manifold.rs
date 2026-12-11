@@ -13,7 +13,7 @@ use nalgebra::{Matrix6, Vector6};
 use e2m2e_forces::cr3bp::{propagate_cr3bp, propagate_cr3bp_stm};
 use e2m2e_forces::PropagateError;
 
-/// 与 Python `InvariantManifold._REAL_TOL` / `_UNIT_MARGIN` 对齐。
+/// 与 Python `InvariantManifold._REAL_TOL` / `_UNIT_MARGIN` 一致。
 const REAL_TOL: f64 = 1e-8;
 const UNIT_MARGIN: f64 = 1e-6;
 /// 幂法/逆幂法迭代上限与收敛阈值。
@@ -95,8 +95,8 @@ fn mat_vec(m: &Matrix6<f64>, v: &[f64; 6]) -> [f64; 6] {
 /// 从单值矩阵提取流形方向对应的实特征向量（轨道首点处）。
 ///
 /// CR3BP 周期轨道的单值矩阵通常有一对实双曲乘子（|lambda|>1 与 1/|lambda|，互为
-/// 倒数）和单位圆上的中心乘子。病态条件下数 |lambda| 可达 10^3 以上，全谱
-/// Schur/`eig` 易失败；幂法直接锁定模最大/最小的实方向，与 Python 原
+/// 倒数）和单位圆上的中心乘子。病态条件下 |lambda| 可达 10^3 以上，全谱
+/// Schur/`eig` 易失败。幂法直接求得模最大/最小的实方向，与 Python 原
 /// 实现（稳定取 |lambda|<1 中最小、不稳定取 |lambda|>1 中最大）在单双曲对情形
 /// 下等价（CR3BP 周期轨道的标准结构）。
 pub fn select_eigenvector(monodromy: &[f64; 36], kind: ManifoldKind) -> Result<[f64; 6], String> {
@@ -107,14 +107,14 @@ pub fn select_eigenvector(monodromy: &[f64; 36], kind: ManifoldKind) -> Result<[
             if lambda.abs() <= 1.0 + UNIT_MARGIN {
                 return Err("单值矩阵无 |lambda|>1 的实特征值，不稳定流形不存在".to_string());
             }
-            // 虚部检测：残差 ||Mv - lambda v|| 应小；幂法收敛到复模主导时残差大
+            // 虚部检测：残差 ||Mv - lambda v|| 应小。幂法收敛到复模主导时残差大
             if !is_real_eigenpair(&m, lambda, &vec) {
                 return Err("单值矩阵主导特征非实，不稳定流形不存在".to_string());
             }
             Ok(vec)
         }
         ManifoldKind::Stable => {
-            // 对 M^-1 做幂法 → 得到 1/lambda_min 方向，即最小模特征值方向
+            // 对 M^-1 做幂法，得到 1/lambda_min 方向，即最小模特征值方向
             let m_inv = m
                 .try_inverse()
                 .ok_or_else(|| "单值矩阵奇异，无法提取稳定流形特征向量".to_string())?;
@@ -312,7 +312,7 @@ pub fn propagate_manifold_arcs_serial(
     }
 }
 
-/// Rayon 并行批量传播；弧序与输入种子一致（失败跳过）。
+/// Rayon 并行批量传播。弧序与输入种子一致（失败跳过）。
 #[allow(clippy::too_many_arguments)]
 pub fn propagate_manifold_arcs_parallel(
     mu: f64,
@@ -379,7 +379,7 @@ mod tests {
 
     #[test]
     fn select_diagonal_hyperbolic() {
-        // diag(2, 0.5, 1, 1, 1, 1) → 不稳定取 lambda=2，稳定取 lambda=0.5
+        // 对 diag(2, 0.5, 1, 1, 1, 1)：不稳定取 lambda=2，稳定取 lambda=0.5
         let mut m = [0.0_f64; 36];
         let diags = [2.0, 0.5, 1.0, 1.0, 1.0, 1.0];
         for i in 0..6 {

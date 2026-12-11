@@ -1,10 +1,10 @@
-"""三体 Lambert 打靶模块。
+"""圆型限制性三体问题下的 Lambert 打靶模块。
 
 以二体 Lambert 解为初猜，在 CR3BP 动力学下用 Newton 打靶修正出发速度，
 使给定飞行时间后的末端位置命中目标。流程（孙俞等 2017、Fossa 等 2022）：
 
-1. 两端物理状态 (km, km/s) 经 ``CR3BPSystem.physical_to_dimensionless`` 无量纲化；
-2. 无量纲几何上以 mu = 1 调 :func:`solve_lambert` 得初猜出发速度；
+1. 两端物理状态 (km, km/s) 经 ``CR3BPSystem.physical_to_dimensionless`` 无量纲化。
+2. 无量纲几何上以 mu = 1 调 :func:`solve_lambert` 得初猜出发速度。
 3. Newton 迭代：传播 ``with_stm=True``，取末端 STM 的 Phi_rv 块（``Phi[0:3, 3:6]``）
    解修正量，收敛判据为末端位置误差 < 1e-8（无量纲）。
 """
@@ -63,18 +63,18 @@ class ThreeBodyLambert:
         tof: float,
         guess: Literal["lambert", "orbit"] = "lambert",
     ) -> TransferSolution:
-        """解三体 Lambert 问题：修正出发速度使 tof 后末端位置命中 term1。
+        """在圆型限制性三体问题中解 Lambert 问题：修正出发速度使 tof 后末端位置命中 term1。
 
         Args:
             term0: 出发终端，状态为物理单位 (km, km/s)
-            term1: 到达终端，状态为物理单位 (km, km/s)；仅位置为约束，
+            term1: 到达终端，状态为物理单位 (km, km/s)。仅位置为约束，
                 速度用于计算到达脉冲
             tof: 飞行时间，s
-            guess: 初猜来源；``"lambert"`` 用无量纲二体 Lambert 解，
+            guess: 初猜来源。``"lambert"`` 用无量纲二体 Lambert 解，
                 ``"orbit"`` 直接用 term0 的速度
 
         Returns:
-            :class:`TransferSolution`，单弧，物理单位；失败时返回对应状态与原因码
+            :class:`TransferSolution`，单弧，物理单位。失败时返回对应状态与原因码
         """
         x0 = self.system.physical_to_dimensionless(term0.state)
         x1 = self.system.physical_to_dimensionless(term1.state)
@@ -129,8 +129,8 @@ class ThreeBodyLambert:
     ) -> tuple[np.ndarray, float, int, ConvergenceState, FailureCause]:
         """阻尼 Newton 打靶：修正 v0 使传播 tof_dim 后位置命中 rf。
 
-        雅各比取末端 STM 的 Phi_rv 块；奇异时回退最小二乘；整步使误差增大时
-        步长减半（初猜离解较远时整步 Newton 易跑出收敛域）。
+        雅各比取末端 STM 的 Phi_rv 块。奇异时改用最小二乘。整步使误差增大时
+        步长减半（初猜离解较远时整步 Newton 易离开收敛域）。
         发散保护：误差非有限、超过 DIVERGENCE_LIMIT 或线搜索失败时中止。
         """
         v0 = np.array(v0, dtype=float)

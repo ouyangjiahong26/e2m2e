@@ -1,12 +1,10 @@
-"""Rust 网格搜索进度回调、n_workers 转发与候选轨迹过滤。
+"""Rust 网格搜索进度回调、n_workers 转发与候选轨迹过滤，三项相互独立。
 
-三个独立档：
-
-1. ``progress_callback`` 出发粒度触发——Rust 端每个 departure 完成调一次回调，
+1. ``progress_callback`` 按出发粒度触发：Rust 端每个 departure 完成调一次回调，
    累加 delta 之和等于出发点数（而非 n_dep*n_alpha）。
-2. ``n_workers`` 转发 Rayon ThreadPoolBuilder 后结果与全局池一致——
+2. ``n_workers`` 转发 Rayon ThreadPoolBuilder 后结果与全局池一致。
    evaluate_point 是纯函数，线程数不影响数值与索引。
-3. 非收敛候选不回传轨迹——collision / no_intersection 的
+3. 非收敛候选不回传轨迹：collision / no_intersection 的
    ``transfer_trajectory`` / ``transfer_times`` 为 None（与 Rust evaluate_point 一致）。
 """
 
@@ -90,7 +88,7 @@ def test_progress_callback_fires_per_departure() -> None:
     )
     assert len(results) == n_dep * n_alpha
     # 出发粒度：每个 departure 最后一个 alpha 完成时 send 一次（=1），drainer 可能聚合
-    # 多次 send 为一次 call1（降 GIL 开销），故 len(deltas) <= n_dep；但 delta 恒 > 0
+    # 多次 send 为一次 call1（降 GIL 开销），故 len(deltas) <= n_dep。但 delta 恒 > 0
     # （completed 单调不减）、sum == n_dep（终值==出发点数）。
     assert sum(deltas) == n_dep
     assert len(deltas) <= n_dep
@@ -101,7 +99,7 @@ def test_progress_callback_fires_per_departure() -> None:
 def test_n_workers_forwarded_results_equivalent() -> None:
     """n_workers=1（一次性单线程池）与 n_workers=None（全局池）逐候选一致。
 
-    线程数不改变 evaluate_point 的纯函数结果；此测试证明 ThreadPoolBuilder
+    线程数不改变 evaluate_point 的纯函数结果。此测试证明 ThreadPoolBuilder
     路径工作且确定性不变（status / 整数索引 / 布尔字段精确相等）。
     """
     n_dep, n_alpha = 3, 4
@@ -112,7 +110,7 @@ def test_n_workers_forwarded_results_equivalent() -> None:
     kw = _kwargs(dep_states, dep_times, alpha_grid, arrival_states)
 
     r_one = grid_search_rust(**kw, n_workers=1)
-    r_def = grid_search_rust(**kw)  # n_workers=None → Rayon 全局池
+    r_def = grid_search_rust(**kw)  # n_workers=None 时用 Rayon 全局池
     assert len(r_one) == len(r_def) == n_dep * n_alpha
 
     for i, (a, b) in enumerate(zip(r_one, r_def, strict=True)):
@@ -126,9 +124,9 @@ def test_n_workers_forwarded_results_equivalent() -> None:
 
 
 def test_trajectory_filtered_for_non_converged() -> None:
-    """非收敛候选不回传轨迹；收敛候选轨迹非 None。
+    """非收敛候选不回传轨迹，收敛候选轨迹非 None。
 
-    远场景（arrival xc=50）全部 no_intersection，轨迹全 None；近场景（arrival
+    远场景（arrival xc=50）全部 no_intersection，轨迹全 None。近场景（arrival
     与 dep 同心 xc=0.9、半径差 0.04<阈值）至少有一个收敛候选，其轨迹非 None。
     """
     n_dep, n_alpha = 3, 4
@@ -136,7 +134,7 @@ def test_trajectory_filtered_for_non_converged() -> None:
     dep_times = np.linspace(0.0, 6.28, 40)[:n_dep]
     alpha_grid = np.linspace(0.9, 1.05, n_alpha)
 
-    # 远场景：arrival 远离 dep，全部 no_intersection → 轨迹全 None。
+    # 远场景：arrival 远离 dep，全部 no_intersection，故轨迹全 None。
     arrival_far = _circular_orbit(50.0, 0.10, 30)
     r_far = grid_search_rust(**_kwargs(dep_states, dep_times, alpha_grid, arrival_far))
     assert len(r_far) == n_dep * n_alpha
@@ -146,8 +144,8 @@ def test_trajectory_filtered_for_non_converged() -> None:
         assert r["transfer_trajectory"] is None, f"非收敛候选不应回传轨迹，status={r['status']!r}"
         assert r["transfer_times"] is None
 
-    # 近场景：arrival 与 dep 同心（xc=0.9），半径 0.12 vs dep 0.08，
-    # 半径差 0.04 < min_distance_threshold=0.05，alpha=1.0 时轨迹最近距 approx 0.04 → 收敛。
+    # 近场景：arrival 与 dep 同心（xc=0.9），半径 0.12，dep 为 0.08，
+    # 半径差 0.04 < min_distance_threshold=0.05，alpha=1.0 时轨迹最近距 approx 0.04，故收敛。
     arrival_near = _circular_orbit(0.9, 0.12, 30)
     r_near = grid_search_rust(**_kwargs(dep_states, dep_times, alpha_grid, arrival_near))
     assert len(r_near) == n_dep * n_alpha

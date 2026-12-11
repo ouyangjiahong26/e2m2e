@@ -1,12 +1,12 @@
-"""转移搜索几何核 Rust vs numpy 等价性单测。
+"""转移搜索几何核 Rust 实现与 numpy 实现的等价性单元测试。
 
 对照权威基准 ``e2m2e.algorithm.transfer.search_geometry``（numpy 实现），
 逐函数验证 Rust 后端（``e2m2e._integrators`` 暴露的 ``*_py``）数值与索引
-约定一致。三档用例：合成已知答案 / 随机数组 / 边界（含 chunked 触发、
+约定一致。三类用例：合成已知答案 / 随机数组 / 边界（含分块路径触发、
 单点轨道、全同点、碰撞正例 earth/moon 命中）。
 
-整数索引（argmin/argmax、首个命中步）要求**精确相等**——分叉即算法不一致；
-浮点距离用 ``assert_allclose(rtol=1e-9, atol=1e-12)`` 兜底 ULP 差异。
+整数索引（argmin/argmax、首个命中步）要求精确相等，出现分叉即算法不一致。
+浮点距离用 ``assert_allclose(rtol=1e-9, atol=1e-12)`` 吸收 ULP 差异。
 """
 
 from __future__ import annotations
@@ -69,7 +69,7 @@ def _flat(arr: np.ndarray) -> list[float]:
 
 class TestComputeDistanceSeries:
     def test_known_answer_single_point_orbit(self):
-        # 轨迹沿 x 轴移动，轨道单点固定原点 → 距离 = |x|。
+        # 轨迹沿 x 轴移动，轨道单点固定原点，距离 = |x|。
         traj = np.zeros((5, 6))
         traj[:, 0] = [1.0, 2.0, 0.5, 3.0, 0.1]
         orbit_states = np.zeros((1, 6))
@@ -119,7 +119,7 @@ class TestComputeDistanceSeries:
         assert_array_equal(np.asarray(idx_rs), idx_np.astype(np.int64))
 
     def test_argmin_first_on_ties(self):
-        # 轨道两个重合点（原点），轨迹单步距两者相等 → argmin 取首个（0）。
+        # 轨道两个重合点（原点），轨迹单步距两者相等，argmin 取首个（0）。
         orbit_states = np.zeros((2, 6))
         traj = np.array([[1.0, 0.0, 0.0, 0.0, 0.0, 0.0]])
         orbit = _orbit_of(orbit_states)
@@ -171,7 +171,7 @@ class TestComputeMinDistance:
         assert oi_rs == oi_np
 
     def test_argmin_first_on_tied_min(self):
-        # d_per_step = [0.5, 0.5, 1.0]，两个并列最小 → argmin 取首个（idx=0）。
+        # d_per_step = [0.5, 0.5, 1.0]，两个并列最小，argmin 取首个（idx=0）。
         traj = np.zeros((3, 6))
         traj[:, 0] = [0.5, 0.5, 1.0]
         orbit_states = np.zeros((1, 6))
@@ -227,7 +227,7 @@ class TestDetectIntersection:
             assert idx_rs == -1
 
     def test_threshold_strict_less_than(self):
-        # min_dist 恰等于 threshold → 严格 < 不命中（与 numpy 一致）。
+        # min_dist 恰等于 threshold 时严格 < 不命中（与 numpy 一致）。
         traj = np.array([[0.1, 0.0, 0.0, 0.0, 0.0, 0.0]])  # 距原点恰 0.1
         orbit_states = np.zeros((1, 6))
         orbit = _orbit_of(orbit_states)
@@ -307,7 +307,7 @@ class TestDetectLocalMinimum:
 
 
 # =============================================================================
-# check_collision —— 现有测试只 patch False，正例零覆盖，必须补
+# check_collision：现有测试只 patch False，正例零覆盖，必须补
 # =============================================================================
 
 
@@ -321,7 +321,7 @@ class TestCheckCollision:
         # 轨迹 idx=1 进入 earth 邻域（距 earth 1e-5 < 1e-4），其余点远离。
         traj = np.zeros((4, 6))
         traj[1, 0] = -self.MU + 1e-5  # earth 附近
-        # 其余点远离两天体（默认 0 → 距 earth 0.1，距 moon 0.9，均不命中）
+        # 其余点远离两天体（默认 0 时距 earth 0.1，距 moon 0.9，均不命中）
 
         hit_np, body_np, idx_np = np_check_collision(traj, self.MU, self.EARTH_R, self.MOON_R)
         hit_rs, body_rs, idx_rs = check_collision_py(
@@ -335,9 +335,9 @@ class TestCheckCollision:
         assert idx_rs == idx_np
 
     def test_earth_priority_over_moon_when_both_hit(self):
-        # 对抗用例：moon 在 idx=0 命中、earth 在 idx=1 命中——索引更早的是 moon，
+        # 对抗用例：moon 在 idx=0 命中、earth 在 idx=1 命中，索引更早的是 moon，
         # 但 earth 优先级高于 moon（两侧实现都先完整扫 earth 命中即返回）。
-        # 钉死“earth 优先于 moon（索引无关）”这一非显然不变量。
+        # 本测试固定“earth 优先于 moon（索引无关）”这一非显然不变量。
         traj = np.zeros((3, 6))
         traj[0, 0] = 1.0 - self.MU + 1e-5  # moon 附近（距 moon 1e-5 < 1e-4）
         traj[1, 0] = -self.MU + 1e-5  # earth 附近（距 earth 1e-5 < 1e-4）

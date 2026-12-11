@@ -9,16 +9,16 @@
 两者比值即盈亏格点数 N*：一格覆盖率超过 N* 个采样点时 DA 路径更省时。
 测量覆盖组合 ``{6 小时, 1 天} × {2, 4 阶}``，固定 RK4 步长 600 s，逐点直接
 积分取 rtol 1e-9、max_step 6 小时（制图侧缺省）。每个配置预热一次后重复
-三次取中位数，同时记录格心终态对直接积分的最大位置误差（km），结果落盘
+三次取中位数，同时记录格心终态对直接积分的最大位置误差（km），结果写入
 ``datasets/da_flow/fate_map_timing.csv`` 并打印表格。步长是调用方参数，
-N* 随步长近似线性变化，本表的口径固定为 600 s。
+N* 随步长近似线性变化，本表的步长固定为 600 s。
 
 数值依赖构建档位与机器。用 ``make dev-release`` 构建扩展后运行::
 
     .venv/bin/python scripts/da_fate_map_timing.py
 
-CSV 里同时记录构建档位（``debug``/``release``），release 档位才代表生产
-性能。debug 档位的 DA 算术常数因子偏大，N* 仅供参考。
+CSV 里同时记录构建档位（``debug``/``release``），release 档位才代表发行
+版本的性能。debug 档位的 DA 算术常数因子偏大，N* 仅供参考。
 """
 
 from __future__ import annotations

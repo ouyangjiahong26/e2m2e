@@ -1,9 +1,9 @@
 """pytest 配置与共享 fixture：CR3BP 系统、SPICE 内核 fixture 与参考历元。"""
 
-# xdist worker 内的线程池钉死为单线程：并行度已由 -n 决定，Rust rayon 全局池
-# 与 BLAS 各自再开满核会相互踩踏（16 worker × 16 线程实测把隔离时 6.5s 的
+# xdist worker 内的线程池固定为单线程：并行度已由 -n 决定，Rust rayon 全局池
+# 与 BLAS 各自再开满核会相互争用（16 worker × 16 线程实测把隔离时 6.5s 的
 # 用例拉到 19s）。OpenBLAS 与 rayon 在池首用时读环境，必须赶在下方
-# e2m2e/numpy 导入之前；setdefault 保留显式覆盖入口。
+# e2m2e/numpy 导入之前。setdefault 保留显式覆盖入口。
 import os
 
 for _var in (
@@ -24,7 +24,7 @@ from systems import earth_moon_de421  # noqa: E402
 
 from e2m2e.algorithm.dynamics import CR3BPDynamics  # noqa: E402
 
-# 注：基线首用导入已随 ADR 0047 移除（库不维护默认数据库）；基线导入
+# 注：基线首用导入已随 ADR 0047 移除（库不维护默认数据库）。基线导入
 # 自身的测试在 tests/data/catalog/test_baseline.py 显式注入合成源。
 
 
@@ -32,7 +32,7 @@ from e2m2e.algorithm.dynamics import CR3BPDynamics  # noqa: E402
 def earth_moon_system():
     """地月 CR3BP 系统（DE421 基准）。
 
-    normal_form / design 切片改用 ``systems.earth_moon_system`` 的 qiao 口径
+    normal_form 与 design 的测试改用 ``systems.earth_moon_system`` 的 qiao 文献取值
     夹具，由各自 conftest 导入覆盖本 fixture。
     """
     return earth_moon_de421()
@@ -109,8 +109,8 @@ def spice_eph_dynamics(spice_eph_system):
     from e2m2e.algorithm.dynamics.ephemeris_dynamics import EphemerisDynamics
 
     d = EphemerisDynamics(system=spice_eph_system)
-    # 这些宽松参数让测试中的星历传播比生产快 ~10×
-    # 生产代码（_run_propagate 等）使用更严格的 1e-12。
+    # 这些宽松参数让测试中的星历传播比包内实现快 ~10×
+    # 包内实现（_run_propagate 等）使用更严格的 1e-12。
     d.rtol = 1e-10
     d.atol = 1e-10
     d.max_step = 600.0
@@ -119,7 +119,7 @@ def spice_eph_dynamics(spice_eph_system):
 
 @pytest.fixture
 def spice_syn_j2000(earth_moon_system, spice_manager):
-    """同步系 ↔ J2000 坐标转换器，接入标准 CR3BP 系统。
+    """同步系与 J2000 相互换算的坐标转换器，接入标准 CR3BP 系统。
 
     基于 ``CoordinateSystem`` 的 ``SynodicJ2000System`` 实现，接口包括
     ``synodic_to_j2000``、``j2000_to_synodic``、``batch_synodic_to_j2000``、

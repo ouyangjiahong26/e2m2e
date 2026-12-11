@@ -168,7 +168,7 @@ def test_ecom_dyb0_only_matches_cannonball() -> None:
 
 
 def test_folded_frozen_dyb_reproduces_frozen_acceleration() -> None:
-    """折叠后的生产系数在任意 u 下复现原始系数在 u 为 0 时的加速度。"""
+    """折叠后的包内布局系数在任意 u 下复现原始系数在 u 为 0 时的加速度。"""
     folded = fold_frozen_dyb(PERIODIC_DYB)
     frozen = _frame(u=0.0)
     moving = _frame(u=2.3)
@@ -178,7 +178,7 @@ def test_folded_frozen_dyb_reproduces_frozen_acceleration() -> None:
 
 
 def test_fold_frozen_dyb_rejects_constant_y_term() -> None:
-    """生产布局没有常量 Y 项，冻结折叠拒绝非零 dyb5 或 dyb6。"""
+    """包内布局没有常量 Y 项，冻结折叠拒绝非零 dyb5 或 dyb6。"""
     dyb = list(PERIODIC_DYB)
     dyb[5] = 0.1
     with pytest.raises(ValueError, match="常量 Y"):
@@ -248,7 +248,7 @@ def _args(**overrides: object) -> argparse.Namespace:
 
 
 def test_build_cases_uses_configured_target_area_to_mass() -> None:
-    """模型形式档与 Cr 扫描档使用配置的目标面质比，ECOM dyb0 随目标缩放。"""
+    """模型形式算例与 Cr 扫描算例使用配置的目标面质比，ECOM dyb0 随目标缩放。"""
     cases = _cases(0.005)
     for key in (
         "cannonball_full_sun",
@@ -345,7 +345,7 @@ def test_terminal_t_eval_is_common() -> None:
 
 
 def test_case_result_fields_record_wiring() -> None:
-    """结果字段记录目标与追踪器面质比、周期数、t_eval 口径与任务指标。"""
+    """结果字段记录目标与追踪器面质比、周期数、t_eval 的取值约定与任务相对距离。"""
     case = _cases(0.01)["cannonball_earth_moon"]
     payload = _payloads(_args(target_area_to_mass=0.01), [0.0] * 6, 1.0)[0]
     result = _case_result(

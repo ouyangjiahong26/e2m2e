@@ -1,11 +1,11 @@
 """DA 制图成本换精度的边界定位扫描（issue #858，ADR 0059 谱系）。
 
 与 da_cartography_calibration 的固定叶预算对照不同，本脚本按目标精度找
-两侧最低成本：目标精度是边界定位误差（归一化 (a/a_moon, e) 平面中位）的三档，
-DA 侧沿 ADS 容差与叶预算阶梯收紧，均匀侧沿分辨率阶梯加密，各取首个达标
-档，报告成本比（DA 点当量比均匀点当量）。
+两侧最低成本：目标精度是边界定位误差（归一化 (a/a_moon, e) 平面中位）的三个
+目标值，DA 侧沿 ADS 容差与叶预算阶梯收紧，均匀侧沿分辨率阶梯加密，各取首个
+达标的梯级，报告成本比（DA 点当量比均匀点当量）。
 
-协议（全部常量在模块顶部前置登记）：
+步骤（全部常量在模块顶部前置登记）：
 
 1. 单位成本：同一构建、同一步长与阶数下测一次点积分与一次基础格 DA 传播
    的中位耗时，换算点当量 n_da = t_da / t_point。点积分按全窗计时（不开
@@ -13,30 +13,30 @@ DA 侧沿 ADS 容差与叶预算阶梯收紧，均匀侧沿分辨率阶梯加密
    比，代表点取制图域带心。
 2. 参考网格：只算最细一张，每轴节点数取 REF_FACTOR 除以最细目标
    （4 / 0.01 = 400，即 400×400 节点、每轴 399 个区间，归一步长 1/399，
-   约最细目标的四分之一）；全部精度档的边界距离都量到这张参考上，不再按
-   档跨步子采样，参考量化成分对各档相同。参考与均匀侧逐点积分开终端早停
+   约最细目标的四分之一）。全部目标精度的边界距离都量到这张参考上，不再按
+   梯级跨步子采样，参考量化成分对各梯级相同。参考与均匀侧逐点积分开终端早停
    （成本按真实用法计），边界点取相邻标签不同的边中点。
-3. 均匀侧：分辨率阶梯上取首个边界中位误差不超过目标的档，成本按实测墙钟
-   折点当量（终端早停的折扣自然入账），格点数另行登记；标签只在自身节点
+3. 均匀侧：分辨率阶梯上取首个边界中位误差不超过目标的梯级，成本按实测墙钟
+   折点当量（终端早停的折扣自然计入），格点数另行登记。标签只在自身节点
    上有定义，不另做加密提取。
-4. DA 侧：容差与叶预算阶梯全档执行（达标后不提前停），每档的传播数、叶数、
-   墙钟与边界中位、p90 逐档落行；达标档（首个中位不超过目标的档）计成本，
+4. DA 侧：容差与叶预算阶梯逐级全部执行（达标后不提前停），每级的传播数、叶数、
+   墙钟与边界中位、p90 逐级落行。达标梯级（首个中位不超过目标的梯级）计成本，
    成本记传播次数乘点当量。DA 边界在与参考同密度的偏置节点网格上由多项式
    求值取标签（节点偏置半个步长，避免与参考边中点重合）。
 5. 登记：边界格占比（参考整图）、ADS 叶深分布、共点宿命一致率及其有效点
-   数（多项式求值失败的点计入无效分母单列）、MEGNO 差值中位与 p90、DA 地
-   板（全部执行阶梯的中位全局最小值及其所在档与阶梯档号）。
+   数（多项式求值失败的点计入无效分母单列）、MEGNO 差值中位与 p90、DA 下限
+   （全部执行阶梯的中位全局最小值及其所在梯级与阶梯序号）。
 6. 19 年窗登记：制图域缺省窗下单次 2×2 配置的墙钟与点当量，不进扫描。
 
-墙钟预算由 --budget-hours 控制（默认 5）。参考网格与每个阶梯档开工前按
-实测单位成本外推，预计超出剩余预算的档跳过并在 CSV 记 skipped 行，取舍
-写进 summary。结果写 datasets/da_cartography/cost_sweep.csv。构建档位影响
-n_da，数值依赖机器，生产扫描先 make dev-release::
+墙钟预算由 --budget-hours 控制（默认 5）。参考网格与每个阶梯梯级开工前按
+实测单位成本外推，预计超出剩余预算的梯级跳过并在 CSV 记 skipped 行，取舍
+写进 summary。结果写 datasets/da_cartography/cost_sweep.csv。构建模式影响
+n_da，数值依赖机器，正式扫描先 make dev-release::
 
     .venv/bin/python scripts/da_cartography_cost_sweep.py
     .venv/Scripts/python.exe scripts/da_cartography_cost_sweep.py
 
---smoke 用 0.05 年窗与缩小的阶梯验证管线，结果写 cost_sweep_smoke.csv，
+--smoke 用 0.05 年窗与缩小的阶梯验证计算流程，结果写 cost_sweep_smoke.csv，
 不作为度量依据。
 """
 
@@ -74,22 +74,22 @@ from e2m2e.integrators import (
     propagate_geocentric_fate_map_py,
 )
 
-# ---- 前置登记常量（跑扫描前写死） ----
+# ---- 前置登记常量（跑扫描前固定） ----
 ZONE = "circumlunar_gateway"
 MODEL = "em"
 E_MIN = 0.0
 E_MAX = 0.6
 SPAN_YEARS = 1.0
-#: 目标精度档：边界定位误差（归一化坐标中位）。
+#: 目标精度：边界定位误差（归一化坐标中位）。
 TIERS = (0.05, 0.02, 0.01)
-#: 参考量化步长 = 最细目标 / REF_FACTOR；DA 提取网格与参考同密度、偏置半步。
+#: 参考量化步长 = 最细目标 / REF_FACTOR。DA 提取网格与参考同密度、偏置半步。
 REF_FACTOR = 4
 ORDER = 2
 STEP_S = 3600.0
 #: 求值时刻间距（年）。1 年窗 33 点，19 年窗按同间距取点。
 T_EVAL_SPACING_YEARS = 1.0 / 32.0
 DA_CELLS = (2, 2)
-#: DA 阶梯：(relative 容差, 每基础格叶上限)。由松到紧，全档执行。
+#: DA 阶梯：(relative 容差, 每基础格叶上限)。由松到紧，逐级全部执行。
 DA_LADDER = ((1e-2, 8), (1e-3, 16), (1e-4, 32), (1e-5, 64))
 MAX_SPLITS_PER_VAR = 8
 #: 均匀侧分辨率阶梯（每轴节点数）。
@@ -130,7 +130,7 @@ MAP_CONFIG = (
 
 
 def _band() -> tuple[float, float]:
-    """制图域的 a/a_moon 带宽（随常数集自洽派生，不写死表值）。"""
+    """制图域的 a/a_moon 带宽（随常数集自洽派生，不硬编码表值）。"""
     from e2m2e.algorithm.spatiography.regions import table4_bands
 
     bands = table4_bands(C)
@@ -139,7 +139,7 @@ def _band() -> tuple[float, float]:
 
 
 def _profile() -> str:
-    """扩展自报的构建档位。"""
+    """扩展自报的构建模式。"""
     import e2m2e._integrators as extension
 
     profile = getattr(extension, "_build_profile_py", None)
@@ -275,7 +275,7 @@ def _label_grid(
 
 
 class _Budget:
-    """墙钟预算账本：开工前外推，预计超出剩余预算返回 True。"""
+    """墙钟预算记录：开工前外推，预计超出剩余预算返回 True。"""
 
     def __init__(self, hours: float) -> None:
         self.deadline = time.perf_counter() + hours * 3600.0
@@ -307,7 +307,7 @@ def _uniform_ladder_meet(
     tier_key: str,
     rows: list[tuple],
 ) -> tuple[int, float, float, float]:
-    """均匀侧阶梯：返回 (达标 n, 墙钟, 中位, p90)；未达标时 n 为 0。"""
+    """均匀侧阶梯：返回 (达标 n, 墙钟, 中位, p90)。未达标时 n 为 0。"""
     skipped = 0
     for n in ladder:
         if budget.skip(n * n * t_point * EARLY_STOP_DISCOUNT, f"{tier_key} 均匀 n={n}"):
@@ -359,10 +359,10 @@ def _da_ladder_meet(
     tier_key: str,
     rows: list[tuple],
 ) -> dict[str, float]:
-    """DA 侧阶梯：全档执行并逐档落行，返回达标档与登记量。
+    """DA 侧阶梯：逐级全部执行并逐级落行，返回达标梯级与登记量。
 
-    达标档为首个中位不超过目标的档；未达标时 met_rung 为 0，质量登记取
-    最后一个执行档。地板相关行由调用方从逐档行聚合。
+    达标梯级为首个中位不超过目标的梯级。未达标时 met_rung 为 0，质量登记取
+    最后一个执行的梯级。下限相关行由调用方从逐级行聚合。
     """
     cells = DA_CELLS[0] * DA_CELLS[1]
     extract_n = ref_a_norm.size
@@ -392,7 +392,7 @@ def _da_ladder_meet(
     chosen = None
     met = False
     for rung, (tol, leaves) in enumerate(ladder, start=1):
-        if budget.skip((2 * leaves - 1) * cells * t_da, f"{tier_key} DA 阶梯第 {rung} 档"):
+        if budget.skip((2 * leaves - 1) * cells * t_da, f"{tier_key} DA 阶梯第 {rung} 梯级"):
             skipped += 1
             continue
         start = time.perf_counter()
@@ -428,7 +428,7 @@ def _da_ladder_meet(
             ]
         )
         print(
-            f"  DA 第 {rung} 档 tol={tol:g} leaves<={leaves}: 中位 {median:.5f} "
+            f"  DA 第 {rung} 梯级 tol={tol:g} leaves<={leaves}: 中位 {median:.5f} "
             f"p90 {p90:.5f} 叶 {len(da_map.leaves)} 传播 {da_map.propagations} "
             f"墙钟 {wall:.1f}s"
         )
@@ -548,7 +548,7 @@ def _write(output: Path, rows: list[tuple]) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="DA 制图成本换精度扫描（issue #858）")
     parser.add_argument("--budget-hours", type=float, default=5.0, help="扫描总墙钟预算（小时）")
-    parser.add_argument("--smoke", action="store_true", help="0.05 年窗缩小阶梯，只验管线")
+    parser.add_argument("--smoke", action="store_true", help="0.05 年窗缩小阶梯，只验计算流程")
     parser.add_argument("--skip-registration", action="store_true", help="跳过 19 年窗登记")
     parser.add_argument(
         "--register-only",
@@ -591,7 +591,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if budget.skip(ref_n * ref_n * t_point * EARLY_STOP_DISCOUNT, f"参考网格 {ref_n}×{ref_n}"):
-        print("参考网格超预算，扫描无法进行；调大 --budget-hours 或缩档")
+        print("参考网格超预算，扫描无法进行，调大 --budget-hours 或放宽目标精度")
         return 1
     start = time.perf_counter()
     reference = dynamical_map(
@@ -725,8 +725,9 @@ def main(argv: list[str] | None = None) -> int:
             ]
         )
         print(
-            f"DA 地板（全部执行阶梯中位全局最小）: {da_floor[2]:.5f}"
-            f"（{da_floor[0]} 第 {da_floor[1].removesuffix('_median').removeprefix('da_rung')} 档）"
+            f"DA 下限（全部执行阶梯中位全局最小）: {da_floor[2]:.5f}"
+            f"（{da_floor[0]} 第 {da_floor[1].removesuffix('_median').removeprefix('da_rung')} "
+            f"梯级）"
         )
 
     if not args.skip_registration and not args.smoke:

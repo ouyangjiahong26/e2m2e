@@ -1,8 +1,8 @@
 //! SPK Type 2 段求值（纯 std）。
 //!
-//! 行为地面真值：vendored CSPICE 的 `spkr02.c`（记录定位）与 `spke02.c` +
-//! `chbint.c`（Chebyshev–Clenshaw 求值）。递推**逐操作移植**，操作顺序不得
-//! 重排——逐位一致（`f64::to_bits` 相等）依赖浮点运算的精确顺序。
+//! 行为以 vendored CSPICE 的 `spkr02.c`（记录定位）与 `spke02.c` +
+//! `chbint.c`（Chebyshev–Clenshaw 求值）为准。递推逐操作移植，操作顺序不得
+//! 重排，因为逐位一致（`f64::to_bits` 相等）依赖浮点运算的精确顺序。
 //!
 //! Type 2 段布局（DAF 字地址区间 `[baddr, eaddr]`）：
 //!
@@ -13,7 +13,7 @@
 //! 每条逻辑记录：`[MID, RADIUS, x 系数×ncof, y 系数×ncof, z 系数×ncof]`，
 //! `ncof = (RSIZE - 2)/3`。段尾 4 个字为 `[INIT, INTLEN, RSIZE, N]`。
 //! `recno = (integer)((et - INIT)/INTLEN) + 1`，仅做 `min(recno, N)` 钳位
-//! （CSPICE `spkr02.c` 原样；越界由选段层 `dc0 <= et <= dc1` 拦截）。
+//! （CSPICE `spkr02.c` 原样，越界由选段层 `dc0 <= et <= dc1` 拦截）。
 
 use super::daf::{read_words, word_at, DafSegment};
 use super::DafSpkError;
@@ -67,7 +67,7 @@ pub fn evaluate(bytes: &[u8], seg: &DafSegment, et: f64) -> Result<[f64; 6], Daf
     }
 
     // recno = (integer)((et - INIT) / INTLEN) + 1，仅 min 钳位（spkr02.c 原样：
-    // Fortran INT() 向零截断；et >= INIT 时与 floor 一致，覆盖性由选段层保证）。
+    // Fortran INT() 向零截断。et >= INIT 时与 floor 一致，覆盖性由选段层保证）。
     let recno = (((et - init) / intlen) as i64 + 1).min(nrec);
     let recadr = (recno - 1)
         .checked_mul(rsize)
@@ -89,7 +89,7 @@ pub fn evaluate(bytes: &[u8], seg: &DafSegment, et: f64) -> Result<[f64; 6], Daf
     }
 
     // 记录 = [MID, RADIUS, x 系数, y 系数, z 系数]（spke02.c：ncof=(RSIZE-2)/3，
-    // 系数从记录第 4 字起连续排布；x2s=[MID, RADIUS]）。
+    // 系数从记录第 4 字起连续排布。x2s=[MID, RADIUS]）。
     let record = read_words(bytes, recadr, rec_end)?;
     let ncof = ((rsize - 2) / 3) as usize;
     if ncof < 1 || 2 + 3 * ncof != rsize as usize {

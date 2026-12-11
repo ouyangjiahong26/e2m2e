@@ -1,8 +1,8 @@
 """研究包 A1 到 C0a 验证的复现（#1004）。
 
-研究包 ``dro_ephem_model_20261206`` 的 ``validation/dm_val_*`` 是规格。本模块按它们
+研究包 ``dro_ephem_model_20261206`` 的 ``validation/dm_val_*`` 是任务要求，本模块按它们
 复现三组验证：A1 的 Fourier 与格点、A3 的非线性传播、B2 的作用量与二阶漂移、
-B3 的时间平移基缺陷、B4 的族方向、C0a 的 22 个检验目标。
+B3 的时间平移变换缺陷、B4 的族方向、C0a 的 22 个检验目标。
 
 研究记录只作人工对照（ADR 0055），不进入断言。默认 pytest 只跑合成数据与短弧，
 100 年长弧由 ``run_validation.py`` 手动运行。
@@ -95,7 +95,7 @@ __all__ = [
     "target_objects",
 ]
 
-#: 一年的天数，研究包口径。
+#: 一年的天数，取值与研究包相同。
 YEAR_DAYS = 365.25
 #: 四个外频（l、l'、D、F 的平均变率），rad/TU，取自研究包 `core/dm_constants.m`。
 OMEGA_E = np.array([0.99154828857, 0.07480066375, 0.92519871658, 1.00402177967])
@@ -136,12 +136,12 @@ C0A_RECORD = {
 
 
 # ---------------------------------------------------------------------------
-# 产物读取与上下文
+# 结果文件读取与上下文
 # ---------------------------------------------------------------------------
 
 
 def _manifest(path: str | Path) -> dict[str, Any]:
-    """读一份研究产物 manifest，按其 tool 核对 schema 与校验和。"""
+    """读一份研究结果文件的 manifest，按其 tool 核对 schema 与校验和。"""
     target = Path(path)
     payload = json.loads(target.read_text(encoding="utf-8"))
     tool = str(payload.get("tool", ""))
@@ -157,7 +157,7 @@ def _manifest(path: str | Path) -> dict[str, Any]:
 
 
 def _product_arrays(path: str | Path) -> dict[str, np.ndarray]:
-    """读 manifest 指向的唯一 npz 产物。"""
+    """读 manifest 指向的唯一 npz 结果文件。"""
     target = Path(path)
     payload = _manifest(target)
     names = [
@@ -166,13 +166,13 @@ def _product_arrays(path: str | Path) -> dict[str, np.ndarray]:
         if str(entry["name"]).endswith(".npz")
     ]
     if len(names) != 1:
-        raise ProductFileError(f"{target} 指向 {len(names)} 个 npz 产物，应为一个。")
+        raise ProductFileError(f"{target} 指向 {len(names)} 个 npz 结果文件，应为一个。")
     with np.load(target.parent / names[0]) as data:
         return {name: np.asarray(data[name]) for name in data.files}
 
 
 def load_long_term_b(path: str | Path) -> LongTermB:
-    """按 manifest 读回长期 B。"""
+    """按 manifest 读回长期准 Floquet 变换 B(t)。"""
     target = Path(path)
     payload = _manifest(target)
     with np.load(target.parent / _npz_name(payload)) as data:
@@ -198,19 +198,19 @@ def load_scales(path: str | Path) -> PhysicalScales:
 
 
 def load_reference_arrays(path: str | Path) -> dict[str, np.ndarray] | None:
-    """按 manifest 读回参考轨道产物；不给路径时返回 None。"""
+    """按 manifest 读回参考轨道结果文件。不给路径时返回 None。"""
     return None if path is None else _product_arrays(path)
 
 
 def _npz_name(payload: dict[str, Any]) -> str:
-    """manifest 里唯一的 npz 产物名。"""
+    """manifest 里唯一的 npz 结果文件名。"""
     names = [
         str(entry["name"])
         for entry in payload.get("files", ())
         if str(entry["name"]).endswith(".npz")
     ]
     if len(names) != 1:
-        raise ProductFileError(f"manifest 指向 {len(names)} 个 npz 产物，应为一个。")
+        raise ProductFileError(f"manifest 指向 {len(names)} 个 npz 结果文件，应为一个。")
     return names[0]
 
 
@@ -220,7 +220,7 @@ class ReferenceContext:
 
     Attributes:
         name: 参考轨道名，例如 S46m。
-        long_term_b: 长期 B。
+        long_term_b: 长期准 Floquet 变换 B(t)。
         torus: 环面表示。
         scales: 物理换算系数。
         ephemeris: DE430 星历。
@@ -265,12 +265,12 @@ def build_context(
 
     Args:
         name: 参考轨道名。
-        long_term_b_path: 长期 B 产物的 manifest。
-        torus_path: 环面产物的 manifest。
-        scales_path: 六参数标定产物的 manifest。
-        reference_path: 参考轨道产物的 manifest；不给时采样状态取自长期 B。
+        long_term_b_path: 长期准 Floquet 变换 B(t) 结果文件的 manifest。
+        torus_path: 环面表示结果文件的 manifest。
+        scales_path: 六参数标定结果文件的 manifest。
+        reference_path: 参考轨道结果文件的 manifest。不给时采样状态取自 B(t)。
         kernel_path: DE430 内核路径，缺省取 ``SPICE_KERNEL_DIR`` 下的 de430.bsp。
-        corrected: 是否对长期 B 做剪切规范修正。
+        corrected: 是否对 B(t) 做剪切规范修正。
 
     Returns:
         验证上下文。
@@ -335,25 +335,25 @@ class FourierValidation:
 
     Attributes:
         tag: 参考轨道名。
-        btag: 长期 B 的标识。
+        btag: 长期准 Floquet 变换 B(t) 的标识。
         half_years: 分析窗口的半宽，年。
-        n_lines: 每个元素取的正频率线数。
+        n_lines: 每个元素取的正频率谱线数。
         omega_d: 格点基频，rad/TU。
         residual: 各元素相对 rms 截断残差，形状 ``(6, 6)``。
         column_residual: 各列残差的行最大值，形状 ``(6,)``。
-        lattice_fraction: 正频率线平方幅度落在格点上的比例。
-        first_line_fraction: 各元素最强一条线的平方幅度落在格点上的比例。
-        lattice_line_count: 落在格点上的线数。
-        total_line_count: 参与统计的正频率线数。
-        omega: 各线频率，形状 ``(36, n_terms)``，不足处填 NaN。
-        amplitude: 各线幅度。
+        lattice_fraction: 正频率谱线平方幅度落在格点上的比例。
+        first_line_fraction: 各元素最强一条谱线的平方幅度落在格点上的比例。
+        lattice_line_count: 落在格点上的谱线数。
+        total_line_count: 参与统计的正频率谱线数。
+        omega: 各条谱线的频率，形状 ``(36, n_terms)``，不足处填 NaN。
+        amplitude: 各条谱线的幅度。
         cosine: 实形式余弦系数。
         sine: 实形式正弦系数。
         m: 最近格点值的 m。
         k: 最近格点值的 k，形状 ``(36, n_terms, 4)``。
-        is_lattice: 各线是否落在格点上。
-        error: 各线与最近格点值的差，rad/TU。
-        count: 各元素实际提取的线数。
+        is_lattice: 各条谱线是否落在格点上。
+        error: 各条谱线与最近格点值的差，rad/TU。
+        count: 各元素实际提取的谱线数。
         constant: 各元素的常数项。
         rms: 各元素去常数后的 rms。
     """
@@ -382,7 +382,7 @@ class FourierValidation:
     rms: np.ndarray
 
     def arrays(self) -> dict[str, np.ndarray]:
-        """产物 npz 的字段。"""
+        """结果文件 npz 的字段。"""
         return {
             name: np.asarray(getattr(self, name))
             for name in (
@@ -429,7 +429,7 @@ def fourier_validation(
     Args:
         context: 验证上下文。
         half_years: 分析窗口的半宽，年。
-        n_lines: 每个元素取的正频率线数。
+        n_lines: 每个元素取的正频率谱线数。
         report: 进度回调。
 
     Returns:
@@ -509,7 +509,7 @@ def fourier_validation(
     first_lattice = float(np.nansum(amplitude[:, 0] ** 2 * is_lattice[:, 0]))
     first_fraction = first_lattice / max(first_power, np.finfo(float).eps)
     log(
-        f"A1 {context.name}：{index.size} 个采样，格点线 {lattice_lines}/{total_lines}，"
+        f"A1 {context.name}：{index.size} 个采样，格点谱线 {lattice_lines}/{total_lines}，"
         f"平方幅度占比 {lattice_power / max(total_power, np.finfo(float).eps):.3f}，"
         f"首线占比 {first_fraction:.3f}"
     )
@@ -560,7 +560,7 @@ def _exp_d(d: np.ndarray, t: np.ndarray) -> np.ndarray:
     return out
 
 
-#: A3 的四个扰动方向，准 Floquet 坐标 (q1, p1, q2, p2, q3, p3)。
+#: A3 的四个扰动方向，六参数坐标 (q1, p1, q2, p2, q3, p3)。
 PERTURBATION_DIRECTIONS = np.array(
     [
         [0.0, 0.0, 1.0, 1.0, 0.0, 0.0],
@@ -575,23 +575,23 @@ PERTURBATION_NAMES = ("面内", "面外", "剪切 p1", "混合")
 
 @dataclass(frozen=True, eq=False)
 class NonlinearValidation:
-    """A3 的结果：20 条扰动轨道与完整模型、线性模型和标准型预测的比较。
+    """A3 的结果：20 条扰动轨道与完整模型、线性模型和标准形预测的比较。
 
     Attributes:
         tag: 参考轨道名。
         years: 传播窗口，年。
         amps_km: 各方向的振幅，km。
-        directions: 四个方向的准 Floquet 坐标，形状 ``(4, 6)``。
+        directions: 四个方向的六参数坐标，形状 ``(4, 6)``。
         direction_names: 方向名。
         meta: 每条轨迹的方向下标与振幅，形状 ``(nP, 2)``。
-        z0: 各轨迹的初始准 Floquet 坐标，形状 ``(6, nP)``。
+        z0: 各轨迹的初始六参数坐标，形状 ``(6, nP)``。
         t_tu: 采样时刻相对 t0 的时间，TU。
         yr: 采样时刻相对 t0 的年数。
-        err_nl: 完整模型相对标准型预测的位置偏差，km，形状 ``(nS, nP)``。
-        err_lin: 线性模型相对标准型预测的位置偏差，km。
-        predicted_norm: 标准型预测的位置幅度，km。
-        z_nl: 完整模型的准 Floquet 坐标，形状 ``(6, nS, nP)``。
-        d: 常数标准型。
+        err_nl: 完整模型与标准形预测之间的位置偏差，km，形状 ``(nS, nP)``。
+        err_lin: 线性模型与标准形预测之间的位置偏差，km。
+        predicted_norm: 标准形预测的位置幅度，km。
+        z_nl: 完整模型的六参数坐标，形状 ``(6, nS, nP)``。
+        d: 常数标准形。
         t0_tu: 起始节点时刻，TU。
         node_count: 2 天节点段数。
     """
@@ -641,7 +641,7 @@ def nonlinear_validation(
 
     四个方向（面内、面外、剪切 p1、混合）各五个振幅，按 ``|dr(t0)| = amplitude`` 缩放，
     与参考轨道一起从锚定节点用批量 GBS 推进，每 0.5 天取样。线性模型用各段旋转系 STM
-    逐段复合，标准型预测取 ``B(t) exp(D t) z0``。
+    逐段复合，标准形预测取 ``B(t) exp(D t) z0``。
 
     Args:
         context: 验证上下文。
@@ -650,7 +650,7 @@ def nonlinear_validation(
         report: 进度回调。
 
     Returns:
-        20 条轨迹的偏差、准 Floquet 坐标与诊断量。
+        20 条轨迹的偏差、六参数坐标与诊断量。
     """
     log = report if report is not None else (lambda _message: None)
     long_term_b = context.long_term_b
@@ -760,7 +760,7 @@ class ActionDrift:
     """B2 的结果：作用量守恒与二阶漂移系数。
 
     Attributes:
-        btag: 长期 B 的标识。
+        btag: 长期准 Floquet 变换 B(t) 的标识。
         meta: 每条轨迹的方向下标与振幅，形状 ``(nP, 2)``。
         direction_names: 方向名。
         yr: 采样时刻，年。
@@ -824,7 +824,7 @@ def action_drift(
 
     作用量按模态振幅 ``A_p``、``A_v`` 与尺寸 ``dR`` 统计，1、10、100 年窗口内取最大
     变化。沿轨相位 ``q1`` 的漂移按 ``dq1/dt = kappa p1 + c I`` 拟合，``I`` 取面内或
-    面外作用量；预测检验从 t0 的参数外推整条轨迹，给出沿轨误差超过 1 km 与 10 km 的
+    面外作用量。预测检验从 t0 的参数外推整条轨迹，给出沿轨误差超过 1 km 与 10 km 的
     时刻。
 
     Args:
@@ -977,23 +977,23 @@ def action_drift(
 
 
 # ---------------------------------------------------------------------------
-# B3：时间平移基的 Floquet 缺陷
+# B3：时间平移变换的 Floquet 缺陷
 # ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True, eq=False)
 class PhaseShiftValidation:
-    """B3 的结果：相位平移点上时间平移基的 Floquet 缺陷。
+    """B3 的结果：相位平移点上时间平移变换的 Floquet 缺陷。
 
     Attributes:
         tag: 参考轨道名。
         t0_tu: 检验节点的时刻，TU。
         h_days: 传播时长，天。
         shifts: 相位偏移，rad。
-        defect: Floquet 缺陷，相对 Frobenius 口径。
+        defect: Floquet 缺陷，相对 Frobenius 范数。
         torus_km: 传播后状态相对环面的位置差，km。
-        omega_d: 环面主线频率，rad/TU。
-        d: 常数标准型。
+        omega_d: 环面精修基频，rad/TU。
+        d: 常数标准形。
     """
 
     tag: str
@@ -1013,10 +1013,10 @@ def phase_shift_validation(
     h_days: float = 2.0,
     report: Callable[[str], None] | None = None,
 ) -> PhaseShiftValidation:
-    """B3：在相位平移的环面点上检验时间平移基。
+    """B3：在相位平移的环面点上检验时间平移变换。
 
     对每个相位偏移 ``dTheta``，取环面点 ``K(theta_ref(t0) + dTheta, phi(t0))``，带 STM
-    积分 ``h_days`` 天；时间平移基取 ``B(t + dTheta / omega_D)``，缺陷为
+    积分 ``h_days`` 天。时间平移变换取 ``B(t + dTheta / omega_D)``，缺陷为
     ``||B1 - Phi_rot B0 exp(-D h)|| / ||B1||``。
 
     Args:
@@ -1078,7 +1078,7 @@ def phase_shift_validation(
 
 @dataclass(frozen=True, eq=False)
 class FamilyDirection:
-    """B4 的结果：把邻近替代轨道映射到参考轨道的匹配参数。
+    """B4 的结果：把邻近尺寸的轨道映射到参考轨道的匹配参数。
 
     Attributes:
         reference: 参考轨道名。
@@ -1088,11 +1088,11 @@ class FamilyDirection:
         reference_mean_km: 参考轨道的平均月心距，km。
         neighbor_mean_km: 邻近轨道的平均月心距，km。
         d_r_true_km: 平均月心距之差，km。
-        d_r_mean_km: 映射读数的均值，km。
-        d_r_std_km: 映射读数的标准差，km。
-        a_p_mean_km: 面内振幅读数的均值，km。
-        a_p_max_km: 面内振幅读数的最大值，km。
-        a_v_mean_km: 面外振幅读数的均值，km。
+        d_r_mean_km: 映射给出的参数读数的均值，km。
+        d_r_std_km: 映射给出的参数读数的标准差，km。
+        a_p_mean_km: 面内振幅的参数读数的均值，km。
+        a_p_max_km: 面内振幅的参数读数的最大值，km。
+        a_v_mean_km: 面外振幅的参数读数的均值，km。
         d_omega_true: 邻近轨道与参考轨道的 omega_D 之差，rad/TU。
         d_omega_measured: 由 dTheta 漂移读出的频率差，rad/TU。
         theta_residual_km: dTheta 线性拟合的残差，km。
@@ -1129,7 +1129,7 @@ def family_direction(
     step_days: float = 20.0,
     report: Callable[[str], None] | None = None,
 ) -> FamilyDirection:
-    """B4：邻近替代轨道换成参考轨道的匹配参数，读出族方向。
+    """B4：把邻近尺寸的轨道换成参考轨道的匹配参数，读出族方向。
 
     对精确表征，邻近轨道应给出常数尺寸偏差、接近零的模态振幅与线性的相位漂移。
     偏差度量族方向的曲率，即线性映射在 p1 上的非线性。
@@ -1146,7 +1146,7 @@ def family_direction(
         report: 进度回调。
 
     Returns:
-        真值、读数与相位漂移。
+        真值、参数读数与相位漂移。
     """
     log = report if report is not None else (lambda _message: None)
     reference_years = context.sample_et / DAY_S / YEAR_DAYS
@@ -1209,7 +1209,7 @@ def family_direction(
     )
     log(
         f"B4 {context.name} <- {neighbor_name}：真值 {result.d_r_true_km:+.1f} km，"
-        f"读数 {result.d_r_mean_km:+.1f} ± {result.d_r_std_km:.1f} km，"
+        f"参数读数 {result.d_r_mean_km:+.1f} ± {result.d_r_std_km:.1f} km，"
         f"面内 {result.a_p_mean_km:.1f} km，面外 {result.a_v_mean_km:.2f} km"
     )
     return result
@@ -1227,8 +1227,8 @@ class TargetDefinition:
     Attributes:
         index: 目标编号，从 1 起。
         label: 中文说明。
-        kind: ``torus`` 取环面点，``z`` 取准 Floquet 坐标。
-        z: 准 Floquet 坐标，``torus`` 目标为零。
+        kind: ``torus`` 取环面点，``z`` 取六参数坐标。
+        z: 六参数坐标，``torus`` 目标为零。
         d_theta: 环面点的内相位偏移，rad。
         true_d_r_km: 真实的尺寸偏差，km。
         true_a_p_km: 真实的面内振幅，km。
@@ -1321,7 +1321,7 @@ def target_objects(scales: PhysicalScales) -> tuple[TargetDefinition, ...]:
 
 @dataclass(frozen=True, eq=False)
 class TargetComparison:
-    """C0a 的结果：22 个目标的真值、同步与匹配读数。
+    """C0a 的结果：22 个目标的真值、同步与匹配模式的参数读数。
 
     Attributes:
         reference: 参考轨道名。
@@ -1334,22 +1334,22 @@ class TargetComparison:
         true_a_p_km: 真实的面内振幅，km。
         true_a_v_km: 真实的面外振幅，km。
         true_d_s_km: 真实的沿轨偏移，km。
-        sync_d_r: 同步映射的尺寸读数，km，形状 ``(nT, 22)``。
-        sync_a_p: 同步映射的面内振幅读数。
-        sync_a_v: 同步映射的面外振幅读数。
-        sync_d_s: 同步映射的沿轨偏移读数。
+        sync_d_r: 同步映射读出的尺寸偏差，km，形状 ``(nT, 22)``。
+        sync_a_p: 同步映射读出的面内振幅。
+        sync_a_v: 同步映射读出的面外振幅。
+        sync_d_s: 同步映射读出的沿轨偏移。
         sync_d_theta: 同步映射的相位偏移。
-        matched_d_r: 匹配映射的尺寸读数。
-        matched_a_p: 匹配映射的面内振幅读数。
-        matched_a_v: 匹配映射的面外振幅读数。
-        matched_d_s: 匹配映射的沿轨偏移读数。
+        matched_d_r: 匹配映射读出的尺寸偏差。
+        matched_a_p: 匹配映射读出的面内振幅。
+        matched_a_v: 匹配映射读出的面外振幅。
+        matched_d_s: 匹配映射读出的沿轨偏移。
         matched_d_theta: 匹配映射的相位偏移。
         matched_valid: 匹配映射是否可用。
         d_r_true_km: 全程平均月心距之差，km。
         d_r_true_10: 分 10 年块的平均月心距之差，km，形状 ``(10, 22)``。
         reference_mean_km: 参考轨道的平均月心距，km。
-        floor: 参考轨道自身匹配读数的抖动，km，键为 size_km、in_plane_km、
-            out_of_plane_km、along_track_km。
+        floor: 参考轨道自身在匹配模式下的参数读数抖动，km，键为 size_km、
+            in_plane_km、out_of_plane_km、along_track_km。
     """
 
     reference: str
@@ -1379,7 +1379,7 @@ class TargetComparison:
     floor: dict[str, float]
 
     def accuracy(self) -> list[dict[str, float]]:
-        """各目标的匹配读数相对真值的均方根误差。"""
+        """各目标的匹配模式参数读数相对真值的均方根误差。"""
         rows: list[dict[str, float]] = []
         for column in range(self.true_d_r_km.size):
             valid = self.matched_valid[:, column]
@@ -1488,9 +1488,9 @@ _FORK_CONTEXT: ReferenceContext | None = None
 
 #: 参数读取的分块行数。任务按轨迹与时间片切分，长弧各进程负载均衡。
 MAP_CHUNK = 256
-#: 匹配读数的往返位置差上限，km。自洽样本用解出的参数重建状态与输入一致到
-#: 1e-9 km 以下，相位求解落到别的分支时重建差在几十 km 以上，超限的读数
-#: 按不可用处理，不进精度统计。
+#: 匹配模式参数读数的往返位置差上限，km。自洽样本用解出的参数重建状态与输入一致到
+#: 1e-9 km 以下，相位求解落到别的分支时重建差在几十 km 以上，超限的参数读数
+#: 按不可用处理，不计入精度统计。
 MATCHED_ROUNDTRIP_KM = 1.0
 
 
@@ -1563,9 +1563,9 @@ def _map_columns(
         workers: 进程数，1 表示就地计算。
 
     Returns:
-        同步读数、匹配读数与匹配可用标记，形状分别为 ``(nT, nC, 5)``、
-        ``(nT, nC, 5)`` 与 ``(nT, nC)``。读数依次为尺寸、面内、面外、
-        沿轨与相位偏移。
+        同步模式的参数读数、匹配模式的参数读数与匹配可用标记，形状分别为
+        ``(nT, nC, 5)``、``(nT, nC, 5)`` 与 ``(nT, nC)``。参数读数依次为尺寸、面内、
+        面外、沿轨与相位偏移。
     """
     global _FORK_CONTEXT
     rows, columns = states.shape[0], states.shape[1]
@@ -1616,7 +1616,7 @@ def reference_floor(
     stride_days: float = 10.0,
     workers: int = 1,
 ) -> dict[str, float]:
-    """参考轨道自身的匹配读数抖动，即参数表征的精度下限。
+    """参考轨道自身在匹配模式下的参数读数抖动，即六参数表征的精度下限。
 
     Args:
         context: 验证上下文。
@@ -1625,7 +1625,7 @@ def reference_floor(
         workers: 进程数。
 
     Returns:
-        尺寸、面内、面外与沿轨读数的均方根与最大值，km。
+        尺寸、面内、面外与沿轨参数读数的均方根与最大值，km。
     """
     i0 = context.anchor_index
     node_count = int(round(years * YEAR_DAYS / 2.0))
@@ -1635,7 +1635,7 @@ def reference_floor(
     states = (context.sample_states[index] * PHYSICAL)[:, None, :]
     _, matched, valid = _map_columns(context, times, states, workers=workers)
     if not np.any(valid):
-        raise ValueError("参考轨道的匹配读数全部不可用。")
+        raise ValueError("参考轨道的匹配模式参数读数全部不可用。")
     values = matched[valid]
     floor = {
         "size_km": float(np.sqrt(np.mean(values[:, 0] ** 2))),
@@ -1704,7 +1704,7 @@ def target_comparison(
         report: 进度回调。
 
     Returns:
-        22 个目标的真值与读数、平均月心距之差与精度下限。
+        22 个目标的真值与参数读数、平均月心距之差与精度下限。
     """
     log = report if report is not None else (lambda _message: None)
     definitions = target_objects(context.scales)

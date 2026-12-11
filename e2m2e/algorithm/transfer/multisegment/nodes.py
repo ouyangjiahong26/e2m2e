@@ -23,7 +23,7 @@ _UHAT_EPS_KM_S = 1e-12
 
 @dataclass(frozen=True)
 class FlybyConstraintEval:
-    """单 flyby 节点约束的全部评估产物（值 + 相对 [v_in; v_out] 的局部梯度）。"""
+    """单 flyby 节点约束的全部评估结果（值 + 相对 [v_in; v_out] 的局部梯度）。"""
 
     v_in: npt.NDArray[np.floating]
     v_out: npt.NDArray[np.floating]
@@ -48,12 +48,12 @@ def flyby_node_constraints(
 ) -> FlybyConstraintEval:
     """flyby 节点的等模等式与转角不等式（值 + 相对 ``[v_in; v_out]`` 的梯度）。
 
-    等模 ``(|v_in|^2 - |v_out|^2)/vel_scale^2``；转角 ``g = delta_max - delta``，
+    等模 ``(|v_in|^2 - |v_out|^2)/vel_scale^2``。转角 ``g = delta_max - delta``，
     ``delta = acos(clip(v_hat_in·v_hat_out))``，``delta_max`` 复用
     :func:`.mga.flyby_turn_angle` 在 ``v_eff = (|v_in|+|v_out|)/2`` 处闭式。
-    退化守卫：任一模低于 ``_UHAT_EPS_KM_S`` 时 delta 及其梯度取 0；``v_eff``
+    退化检查：任一模低于 ``_UHAT_EPS_KM_S`` 时 delta 及其梯度取 0。``v_eff``
     低于阈值时 ``g equiv 1.0``（常数可行、梯度 0）。``partial delta/partial v_in =
-    -(v_hat_out - cosdelta·v_hat_in)/(n_in·sindelta)``（``sindelta`` 低于阈值取 0）；
+    -(v_hat_out - cosdelta·v_hat_in)/(n_in·sindelta)``（``sindelta`` 低于阈值取 0）。
     ``ddelta_max/dv_eff = -4 sqrt(k)/((1+k·v^2)·sqrt(2+k·v^2))``（``k = r_p_min/mu``，
     ``1-w^2`` 的稳定重排，``k → 0`` 时无 catastrophic cancellation），再链
     ``partial v_eff/partial v_in = ½·v_hat_in``。

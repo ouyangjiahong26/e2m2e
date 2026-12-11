@@ -1,18 +1,20 @@
-"""S46b 全链路与剪切规范修正（#1002）。
+"""S46b 的完整计算流程与剪切规范修正（#1002）。
 
-按研究包 `dro_ephem_model_20261206` 的顺序把 S46b 走完阶段 2 与第二步：起点基、全时段
-参考轨道与频谱、全范围长期 B、剪切规范修正、长窗口模态投影牛顿、环面、六参数表征与
-族方向检验。产物写在一个目录里，含逐阶段的 manifest 与总 manifest。
+按研究包 `dro_ephem_model_20261206` 的顺序依次完成 S46b 的阶段 2 与第二步：起始变换、
+全时段参考轨道与频谱、全时段长期准 Floquet 变换 B(t)、剪切规范修正、长窗口模态投影
+牛顿法、环面、六参数表征与族方向检验。结果文件写在一个目录里，含逐阶段的 manifest 与
+总 manifest。
 
-四条门槛沿用 #1000 的口径：参考构造收敛且节点连续性优于 1e-14，长期 B 结构成立且 A2
-的 D 常数性残差不超过 1e-10，全时段频谱的三条自由线都小于 1 km 且近共振指数与记录同
-量级，环面三维 rms 小于 10 km、参数往返优于 1e-10、10 个频闪周期的作用量漂移小于 1%。
+四条判据与 #1000 相同：参考构造收敛且节点连续性优于 1e-14，长期准 Floquet 变换 B(t)
+的结构成立且 A2 的 D 常数性残差不超过 1e-10，全时段频谱的三条自由谱线都小于 1 km 且近共振
+指数与研究记录同量级，环面三维 rms 小于 10 km、参数往返优于 1e-10、10 个频闪周期的作用量
+漂移小于 1%。
 
-运行（仓库根目录，需要 DE430 内核；单阶段可重跑，已有产物直接读回）::
+运行（仓库根目录，需要 DE430 内核，单阶段可重新运行，已有结果文件直接读回）::
 
-    .venv/bin/python scripts/research/s46b_chain.py --run --output scripts/research/output/s46b
+    .venv/bin/python scripts/research/s46b_pipeline.py --run --output scripts/research/output/s46b
 
-默认 pytest 不跑长弧，只覆盖产物读写与门槛判定的合成输入。
+默认 pytest 不执行长弧，只覆盖结果文件读写与判据判定的合成输入。
 """
 
 from __future__ import annotations
@@ -94,11 +96,13 @@ from scripts.research.long_term_b import (  # noqa: E402
 from scripts.research.long_term_b import (  # noqa: E402
     evaluate_acceptance as evaluate_b_acceptance,
 )
-from scripts.research.long_window_mpn import (  # noqa: E402
-    MpnResult,
-    long_window_mpn,
+from scripts.research.modal_projection_newton import (  # noqa: E402
+    ModalProjectionNewtonResult,
+    modal_projection_newton,
 )
-from scripts.research.long_window_mpn import write_products as write_mpn_products  # noqa: E402
+from scripts.research.modal_projection_newton import (  # noqa: E402
+    write_products as write_modal_projection_products,
+)
 from scripts.research.six_parameter import (  # noqa: E402
     PARAMS_TOLERANCE,
     PhysicalScales,
@@ -114,7 +118,7 @@ from scripts.research.six_parameter import (  # noqa: E402
 )
 
 __all__ = [
-    "RECORDED_MPN_KM",
+    "RECORDED_MODAL_PROJECTION_NEWTON_KM",
     "S46B_CHECKS",
     "build_stage",
     "family_direction",
@@ -123,8 +127,8 @@ __all__ = [
 ]
 
 #: 研究包记录的 ET 0 自由模态修正量，km。S46b 为 1.28 km，S46m 为 0.083 km。
-RECORDED_MPN_KM = {"S46b": 1.2793, "S46m": 0.0826}
-#: 四条门槛在 S46b 上的判据文案。
+RECORDED_MODAL_PROJECTION_NEWTON_KM = {"S46b": 1.2793, "S46m": 0.0826}
+#: 四条判据在 S46b 上的说明文案。
 S46B_CHECKS = (
     ("reference", "converged and max defect < 1e-14"),
     ("structure", "structure passes and A2 max <= 1e-10"),
@@ -150,13 +154,13 @@ def _finite(value: Any) -> float | None:
 
 
 def _save_b(result: LongTermB, path: Path) -> None:
-    """把长期 B 的全部字段写成 npz。"""
+    """把长期准 Floquet 变换 B(t) 的全部字段写成 npz。"""
     arrays = result.arrays()
     np.savez_compressed(path, **arrays)
 
 
 def _load_b(path: Path) -> LongTermB:
-    """按字段类型读回长期 B。"""
+    """按字段类型读回长期准 Floquet 变换 B(t)。"""
     with np.load(path) as data:
         values = {name: data[name] for name in data.files}
     window = None
@@ -170,7 +174,7 @@ def _load_b(path: Path) -> LongTermB:
 
 
 def _reference_grid(orbit: ReferenceOrbit) -> ReferenceGrid:
-    """参考轨道转成长期 B 构造要的网格。"""
+    """参考轨道转成长期准 Floquet 变换 B(t) 的构造所需的网格。"""
     return ReferenceGrid(
         node_et=np.asarray(orbit.node_et, dtype=float),
         sample_et=np.asarray(orbit.sample_et, dtype=float),
@@ -180,7 +184,7 @@ def _reference_grid(orbit: ReferenceOrbit) -> ReferenceGrid:
 
 
 def _reused_reference(directory: Path) -> ReferenceOrbit:
-    """由已写出的参考轨道产物恢复网格与旋转系数组，节点状态置零。"""
+    """由已写出的参考轨道结果文件恢复网格与旋转系数组，节点状态置零。"""
     with np.load(directory / "reference_orbit.npz") as data:
         node_et = np.asarray(data["node_et"], dtype=float)
         sample_et = np.asarray(data["sample_et"], dtype=float)
@@ -222,15 +226,15 @@ def build_stage(
     kernel_path: Path | None,
     report: Callable[[str], None] = _log,
 ) -> tuple[ReferenceOrbit, FloquetStart, Any]:
-    """构造起点基、全时段参考轨道与频谱，已有产物直接读回。"""
+    """构造起始变换、全时段参考轨道与频谱，已有结果文件直接读回。"""
     floquet_dir = output / "floquet"
     if (floquet_dir / "manifest.json").is_file():
         from scripts.research.floquet_start import load_products as load_floquet
 
         start = load_floquet(floquet_dir / "manifest.json")
-        report("起点基：读回已有产物")
+        report("起始变换：读回已有结果文件")
     else:
-        report("起点基：构造 ±60 年窗口")
+        report("起始变换：构造 ±60 年窗口")
         start = build_floquet_start(
             S46B_RECORDED_PRESET.x0,
             half_years=60.0,
@@ -242,7 +246,7 @@ def build_stage(
         write_floquet_products(start, floquet_dir)
     reference_dir = output / "reference"
     if (reference_dir / "manifest.json").is_file():
-        report("参考轨道：读回已有产物")
+        report("参考轨道：读回已有结果文件")
         orbit = _reused_reference(reference_dir)
         payload = json.loads((reference_dir / "spectrum.json").read_text(encoding="utf-8"))
         return orbit, start, payload
@@ -260,7 +264,7 @@ def build_stage(
         guess=GUESS_FAST,
         report=report,
     )
-    report(f"参考轨道：推进到 {FULL_SPAN_YEARS[0]:g} 到 {FULL_SPAN_YEARS[1]:g} 年")
+    report(f"参考轨道：延拓到 {FULL_SPAN_YEARS[0]:g} 到 {FULL_SPAN_YEARS[1]:g} 年")
     orbit = extend_reference_orbit(
         orbit,
         ephemeris=ephemeris,
@@ -279,7 +283,7 @@ def build_stage(
     return orbit, start, payload
 
 
-#: 研究包 `pipeline/dm_presets` 记录的 S46b 核对值，属结果性数值，只作对照。
+#: 研究包 `pipeline/dm_presets` 记录的 S46b 研究记录，属结果性数值，只作对照。
 S46B_RECORD: dict[str, Any] = {
     "omega_d": 3.5286520814,
     "nu_p": 0.940665920124293,
@@ -291,7 +295,7 @@ S46B_RECORD: dict[str, Any] = {
     "product_full": 24.1,
     "product_full_gauge": 4.6,
     "indices": (0.25, 0.33, 2.1),
-    "mpn_correction_km": 1.2793,
+    "modal_projection_correction_km": 1.2793,
     "moon_distance_km": (42851.0, 51081.0),
     "lambda0": 41.062,
 }
@@ -321,15 +325,15 @@ def b_stage(
     p300: bool = False,
     report: Callable[[str], None] = _log,
 ) -> LongTermB:
-    """构造全范围长期 B，可选另做 ±300 年窗口的选取。"""
+    """构造全时段长期准 Floquet 变换 B(t)，可选另做 ±300 年窗口的选取。"""
     directory = output / "long_term_b"
     path = directory / "long_term_b.npz"
     if path.is_file():
-        report("长期 B：读回已有产物")
+        report("长期准 Floquet 变换 B(t)：读回已有结果文件")
         return _load_b(path)
     directory.mkdir(parents=True, exist_ok=True)
     grid = _reference_grid(orbit)
-    report("长期 B：全范围选取")
+    report("长期准 Floquet 变换 B(t)：全时段选取")
     result = build_long_term_b(grid, start, max_evaluations=max_evaluations)
     _save_b(result, path)
     checks = evaluate_b_acceptance(result)
@@ -354,12 +358,14 @@ def b_stage(
             for check in checks
         ],
     }
-    write_manifest(directory / "manifest.json", tool="s46b_chain", sections=sections, files=[path])
+    write_manifest(
+        directory / "manifest.json", tool="s46b_pipeline", sections=sections, files=[path]
+    )
     if p300:
         p300_dir = output / "long_term_b_p300"
         p300_path = p300_dir / "long_term_b.npz"
         if not p300_path.is_file():
-            report("长期 B：±300 年窗口选取")
+            report("长期准 Floquet 变换 B(t)：±300 年窗口选取")
             p300_dir.mkdir(parents=True, exist_ok=True)
             windowed = build_long_term_b(
                 grid, start, select_window=(-300.0, 300.0), max_evaluations=max_evaluations
@@ -367,7 +373,7 @@ def b_stage(
             _save_b(windowed, p300_path)
             write_manifest(
                 p300_dir / "manifest.json",
-                tool="s46b_chain",
+                tool="s46b_pipeline",
                 sections={
                     "stage": "long_term_b_p300",
                     "window_years": list(windowed.select_window),
@@ -394,7 +400,7 @@ def gauge_stage(
     *,
     report: Callable[[str], None] = _log,
 ) -> ShearGauge:
-    """做剪切规范修正，已有产物时按产物目录重建。"""
+    """做剪切规范修正，已有结果文件时按结果文件目录重建。"""
     directory = output / "gauge"
     if (directory / "manifest.json").is_file():
         report("剪切规范：读回已有诊断并重新修正")
@@ -404,7 +410,7 @@ def gauge_stage(
     return gauge
 
 
-def mpn_stage(
+def modal_projection_stage(
     output: Path,
     reference: ReferenceOrbit,
     long_term_b: LongTermB,
@@ -412,25 +418,25 @@ def mpn_stage(
     *,
     step: int = 2,
     report: Callable[[str], None] = _log,
-) -> MpnResult:
-    """长窗口模态投影牛顿，已有产物时读回。"""
+) -> ModalProjectionNewtonResult:
+    """长窗口模态投影牛顿法，已有结果文件时读回。"""
     directory = output / "mpn"
     if (directory / "manifest.json").is_file():
-        from scripts.research.long_window_mpn import load_products as load_mpn
+        from scripts.research.modal_projection_newton import load_products as load_modal_projection
 
-        report("长窗口 MPN：读回已有产物")
-        return load_mpn(directory / "manifest.json")
-    report("长窗口 MPN：求自由模态坐标")
+        report("长窗口模态投影牛顿法：读回已有结果文件")
+        return load_modal_projection(directory / "manifest.json")
+    report("长窗口模态投影牛顿法：求自由模态坐标")
     arrays = {
         "node_et": np.asarray(reference.node_et, dtype=float),
         "sample_et": np.asarray(reference.sample_et, dtype=float),
         "sample_axes": np.asarray(reference.sample_axes, dtype=float),
         "moon_relative_position": np.asarray(reference.moon_relative_position, dtype=float),
     }
-    result = long_window_mpn(
+    result = modal_projection_newton(
         arrays, long_term_b, float(spectrum["omega_d"]), S46B_RECORDED_PRESET.x0, step=step
     )
-    write_mpn_products(
+    write_modal_projection_products(
         directory,
         result,
         command=[sys.executable, *sys.argv],
@@ -447,12 +453,12 @@ def torus_stage(
     workers: int = 2,
     report: Callable[[str], None] = _log,
 ) -> Torus:
-    """拟合环面，已有产物时读回。"""
+    """拟合环面，已有结果文件时读回。"""
     directory = output / "torus"
     if (directory / "manifest.json").is_file():
         from scripts.research.ephem_dro_torus import load_products as load_torus
 
-        report("环面：读回已有产物")
+        report("环面：读回已有结果文件")
         return load_torus(directory / "manifest.json")
     report("环面：拟合两个 ±60 年窗口")
     spectrum_view = (
@@ -479,7 +485,7 @@ def six_parameter_stage(
     kernel_path: Path | None,
     report: Callable[[str], None] = _log,
 ) -> tuple[PhysicalScales, dict[str, Any]]:
-    """用修正后的 B 标定六参数表征并写产物。"""
+    """用修正后的 B(t) 标定六参数表征并写结果文件。"""
     directory = output / "six_parameter"
     report("六参数：标定物理换算")
     scales = compute_physical_scales(long_term_b, torus, kernel_path=kernel_path)
@@ -549,7 +555,7 @@ def six_parameter_stage(
         "acceptance_notes": {
             "b_between_samples": (
                 "修正后的 B 由 0.5 天采样定义，剪切系数有 dgs/dt 量级的慢变，离网格传递的残差"
-                "随 gamma 的滑动平均变化，按研究包的已知限制记录，不作参数表征的判定。"
+                "随 gamma 的滑动平均变化，按研究包的已知限制记录，不作六参数表征的判定。"
             )
         },
     }
@@ -557,7 +563,7 @@ def six_parameter_stage(
     product = directory / "six_parameter.npz"
     np.savez_compressed(product, **SixParameter(scales=scales, examples=()).arrays())
     write_manifest(
-        directory / "manifest.json", tool="s46b_chain", sections=payload, files=[product]
+        directory / "manifest.json", tool="s46b_pipeline", sections=payload, files=[product]
     )
     return scales, payload
 
@@ -616,7 +622,7 @@ def family_direction(
     kernel_path: Path | None = None,
     report: Callable[[str], None] = _log,
 ) -> list[dict[str, Any]]:
-    """族方向检验：把邻近尺寸的替代轨道映射到参考轨道的匹配参数。
+    """族方向检验：把邻近尺寸的轨道映射到参考轨道的匹配模式参数。
 
     邻近轨道由参考轨道的尺寸列生成，`p1 = offset / s_r`，状态为
     `x0 + blkdiag(C0, C0) p1 B0(:, 2)`。研究包对精确表征的期望是：尺寸偏差
@@ -624,7 +630,7 @@ def family_direction(
 
     Args:
         orbit: 参考轨道，用于取 ET 0 的旋转轴与参考平均月心距。
-        long_term_b: 修正后的长期 B。
+        long_term_b: 修正后的长期准 Floquet 变换 B(t)。
         torus: 环面表示。
         scales: 物理换算系数。
         offsets_km: 相对尺寸偏差，km。
@@ -634,7 +640,7 @@ def family_direction(
         report: 进度回调。
 
     Returns:
-        每个邻近尺寸一条记录，含真值与读数。
+        每个邻近尺寸一条记录，含真值与参数读数。
     """
     zero_index = int(np.argmin(np.abs(orbit.sample_et)))
     window_seconds = years * 365.25 * DAY_S
@@ -713,7 +719,7 @@ def family_direction(
         rows.append(row)
         report(
             f"族方向 offset {offset:+.0f} km：真值 {row['d_r_true_km']:+.1f} km，"
-            f"读数 {row['d_r_mapped_mean_km']:+.1f} ± {row['d_r_mapped_std_km']:.1f} km，"
+            f"参数读数 {row['d_r_mapped_mean_km']:+.1f} ± {row['d_r_mapped_std_km']:.1f} km，"
             f"面内 {row['a_p_mean_km']:.1f} km，面外 {row['a_v_mean_km']:.2f} km"
         )
     return rows
@@ -731,15 +737,18 @@ def _indices_match(
 
 
 def main(argv: list[str] | None = None) -> int:
-    """命令行入口：跑 S46b 全链路并写总 manifest。"""
-    parser = argparse.ArgumentParser(description="S46b 全链路与剪切规范修正（#1002）。")
-    parser.add_argument("--run", action="store_true", help="构造并写出产物")
-    parser.add_argument("--output", type=Path, required=True, help="产物目录")
+    """命令行入口：执行 S46b 的完整计算流程并写总 manifest。"""
+    parser = argparse.ArgumentParser(description="S46b 的完整计算流程与剪切规范修正（#1002）。")
+    parser.add_argument("--run", action="store_true", help="构造并写出结果文件")
+    parser.add_argument("--output", type=Path, required=True, help="结果文件目录")
     parser.add_argument("--workers", type=int, default=32, help="批量积分的进程数")
     parser.add_argument("--torus-workers", type=int, default=2, help="环面拟合的进程数")
     parser.add_argument("--kernel", type=Path, help="DE430 内核路径")
     parser.add_argument(
-        "--b-max-evaluations", type=int, default=100_000, help="长期 B 选取的函数求值上限"
+        "--b-max-evaluations",
+        type=int,
+        default=100_000,
+        help="长期准 Floquet 变换 B(t) 选取的函数求值上限",
     )
     parser.add_argument("--p300", action="store_true", help="另做 ±300 年窗口的选取")
     parser.add_argument(
@@ -768,14 +777,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     gauge = gauge_stage(output, long_term_b, report=_log)
     corrected = gauge.corrected
-    mpn = mpn_stage(output, orbit, corrected, spectrum, report=_log)
+    modal_projection = modal_projection_stage(output, orbit, corrected, spectrum, report=_log)
     torus = torus_stage(output, orbit, spectrum, workers=args.torus_workers, report=_log)
     scales, six_payload = six_parameter_stage(
         output, corrected, torus, kernel_path=kernel_path, report=_log
     )
 
     grid = _reference_grid(orbit)
-    _log("四条门槛：参考构造与结构")
+    _log("四条判据：参考构造与结构")
     a2_raw = constant_normal_form_defect(grid, long_term_b)
     a2_gauged = constant_normal_form_defect(grid, corrected)
     family_rows: list[dict[str, Any]] = []
@@ -840,7 +849,9 @@ def main(argv: list[str] | None = None) -> int:
             "passed": characterization_check,
         },
     ]
-    mpn_relative = _relative(mpn.correction_km, S46B_RECORD["mpn_correction_km"])
+    modal_projection_relative = _relative(
+        modal_projection.correction_km, S46B_RECORD["modal_projection_correction_km"]
+    )
     summary_payload = {
         "command": [sys.executable, *sys.argv],
         "reference": {
@@ -869,7 +880,7 @@ def main(argv: list[str] | None = None) -> int:
             "a2_max_after_gauge": float(np.max(a2_gauged)),
             "a2_median_after_gauge": float(np.median(a2_gauged)),
             "a2_note": (
-                "结构门槛在修正前的全范围 B 上判定。剪切规范使标准型的剪切系数有 dgs/dt 量级的"
+                "结构判据在修正前的全时段 B 上判定。剪切规范使标准形的剪切系数有 dgs/dt 量级的"
                 "慢变，修正后的 B 的 A2 残差与 kappa 的相对变化同量级，按研究包的已知限制记录。"
             ),
         },
@@ -888,21 +899,21 @@ def main(argv: list[str] | None = None) -> int:
                 "start": gauge.gamma_start * S46B_RECORD["kappa_full"] / gauge.kappa,
                 "middle": gauge.gamma_middle * S46B_RECORD["kappa_full"] / gauge.kappa,
                 "end": gauge.gamma_end * S46B_RECORD["kappa_full"] / gauge.kappa,
-                "note": ("gamma 随规范尺度 s 按 1/s^2 缩放，s 由全范围 kappa 与研究记录之比定出。"),
+                "note": ("gamma 随规范尺度 s 按 1/s^2 缩放，s 由全时段 kappa 与研究记录之比定出。"),
             },
             "gamma_recorded": {"start": 0.82, "end": -0.26},
             "product_after": list(column_rms(corrected))[2],
             "product_recorded": S46B_RECORD["product_full_gauge"],
         },
         "mpn": {
-            "correction_km": float(mpn.correction_km),
-            "correction_m_s": float(mpn.correction_m_s),
-            "recorded_km": S46B_RECORD["mpn_correction_km"],
-            "relative_difference": mpn_relative,
-            "coordinates": mpn.coordinates.tolist(),
-            "amplitudes_km": [float(abs(value)) for value in mpn.amplitudes],
-            "residual_relative": float(mpn.residual_relative),
-            "x0_corrected": mpn.x0_corrected.tolist(),
+            "correction_km": float(modal_projection.correction_km),
+            "correction_m_s": float(modal_projection.correction_m_s),
+            "recorded_km": S46B_RECORD["modal_projection_correction_km"],
+            "relative_difference": modal_projection_relative,
+            "coordinates": modal_projection.coordinates.tolist(),
+            "amplitudes_km": [float(abs(value)) for value in modal_projection.amplitudes],
+            "residual_relative": float(modal_projection.residual_relative),
+            "x0_corrected": modal_projection.x0_corrected.tolist(),
         },
         "torus": {
             "windows": [
@@ -938,7 +949,7 @@ def main(argv: list[str] | None = None) -> int:
     sums = write_sums(output / "SHA256SUMS", products, root=output)
     write_manifest(
         output / "manifest.json",
-        tool="s46b_chain",
+        tool="s46b_pipeline",
         sections={
             "command": summary_payload["command"],
             "summary": summary_payload,
@@ -948,8 +959,8 @@ def main(argv: list[str] | None = None) -> int:
         root=output,
     )
     _log(
-        f"四条门槛 {'全部通过' if summary_payload['passed'] else '有未通过项'}，"
-        f"MPN 修正 {mpn.correction_km:.3f} km，产物已写入 {output}"
+        f"四条判据 {'全部通过' if summary_payload['passed'] else '有未通过项'}，"
+        f"模态投影牛顿法修正 {modal_projection.correction_km:.3f} km，结果文件已写入 {output}"
     )
     return 0 if summary_payload["passed"] else 1
 

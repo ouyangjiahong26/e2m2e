@@ -2,7 +2,7 @@
 
 Richardson 三阶近似种子 + 定 ``z0`` 微分修正，沿族把 ``z0`` 走到
 目标面外振幅（km，符号区分北/南）。``|z0|`` 在固定 z0 延拓安全上界内
-直接行走；L2 超界改用固定 ``x0`` 行走，L1 超界报错（族越过折叠点后
+直接行走。L2 超界改用固定 ``x0`` 行走，L1 超界报错（族越过折叠点后
 转入近月 NRHO 段，经 ``design_nrho`` / ``design_nrho_family`` 获取）。
 """
 
@@ -27,7 +27,7 @@ from .walk import (
     earth_moon_system,
 )
 
-#: L1 Halo 族折叠点实测无量纲 |z0|（PAL 越折测试，×特征长度 approx 32674 km）；
+#: L1 Halo 族折叠点实测无量纲 |z0|（PAL 越折测试，×特征长度 approx 32674 km）。
 #: 固定 z0 延拓安全上界 ``_HALO_FIXED_Z0_LIMIT[1]``（0.07）是其前的保守
 #: 截断，二者不是一回事（#773）
 _L1_FOLD_Z0 = 0.085
@@ -74,8 +74,8 @@ def _correct_halo_x0(
     """固定 x 穿越点 ``x0`` 修正 Halo 族轨道（折叠点附近的族参数）。
 
     固定 ``z0`` 的修正在 Halo 族折叠点前失效（实测折叠点 L1 约
-    ``|z0| approx 0.085``、L2 约 ``|z0| approx 0.20``；固定 z0 行走的安全上界
-    ``_HALO_FIXED_Z0_LIMIT`` 取其前的保守截断值）；折叠前后 ``x0``
+    ``|z0| approx 0.085``、L2 约 ``|z0| approx 0.20``。固定 z0 行走的安全上界
+    ``_HALO_FIXED_Z0_LIMIT`` 取其前的保守截断值）。折叠前后 ``x0``
     单调，改用它作族参数可一路走到 NRHO。
     """
     state = guess.states[0].copy()
@@ -116,8 +116,8 @@ def design_halo(
     ``amplitude_km`` 带符号：正为北族、负为南族（与 DFH ±73000 km 的
     约定一致）。振幅对应 Halo 参考状态（y=0 穿越点）的 z 坐标。
     ``|z0|`` 不超过固定 z0 延拓安全上界 ``_HALO_FIXED_Z0_LIMIT``（折叠点
-    前的保守截断）时直接固定 z0 行走；L2 更大振幅先走到安全上界处的族
-    成员，再改用固定 x0 行走逼近目标；L1 超界抛 ``CR3BPOrbitError``
+    前的保守截断）时直接固定 z0 行走。L2 更大振幅先走到安全上界处的族
+    成员，再改用固定 x0 行走逼近目标。L1 超界抛 ``CR3BPOrbitError``
     （族越过折叠点后转入近月 NRHO 段，改经 ``design_nrho`` /
     ``design_nrho_family`` 获取）。
     """
@@ -141,12 +141,12 @@ def design_halo(
     if collinear_point == 1:
         # L1 族越过折叠点（|z0| approx_L1_FOLD_Z0）后 z0 回落、族转入近月 NRHO 段
         # 继续延伸：目标振幅的成员存在，只是固定 z0 / 固定 x0 延拓都到不了
-        # （固定 x0 在 L1 会误入平面/垂直 Lyapunov 族）；明确报错并指向
+        # （固定 x0 在 L1 会误入平面/垂直 Lyapunov 族）。明确报错并指向
         # NRHO 设计路径，而不是返回错误的族
         raise CR3BPOrbitError(
             f"L1 Halo 固定 z0 延拓的安全上界约 {_HALO_FIXED_Z0_LIMIT[1] * du:.0f} km"
             f"（无量纲 |z0| <= {_HALO_FIXED_Z0_LIMIT[1]}，折叠点前的保守截断），"
-            f"目标 {amplitude_km:.0f} km 超出本路径能力；族折叠点约 "
+            f"目标 {amplitude_km:.0f} km 超出本路径能力。族折叠点约 "
             f"{_L1_FOLD_Z0 * du:.0f} km（|z0| approx {_L1_FOLD_Z0}），越过折叠点后族转入"
             f"近月 NRHO 段继续延伸，更大面外振幅的成员可经 design_nrho / "
             f"design_nrho_family 获得"
@@ -184,13 +184,13 @@ def design_halo_family(
     ``design_nrho_family`` 获取）。
 
     ``max_amplitude_km`` 带符号：正为北族、负为南族（与 ``design_halo``
-    约定一致）；符号只决定延拓方向，振幅上限取绝对值。
+    约定一致）。符号只决定延拓方向，振幅上限取绝对值。
 
     Args:
         libration_point: 平动点编号（1=L1, 2=L2）。
         max_amplitude_km: 族振幅上限（km），带符号区分北/南族。
         n_orbits: 族成员数量上限（含种子），默认 50。
-        dynamics: CR3BP 动力学；缺省构造标准地月系统。
+        dynamics: CR3BP 动力学，缺省构造标准地月系统。
 
     Returns:
         含一族周期轨道的 :class:`OrbitFamily`。

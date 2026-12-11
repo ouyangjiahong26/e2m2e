@@ -58,8 +58,8 @@ def test_algorithm_defaults_are_sourced_from_data_constants():
 def test_retired_1965_mu_literal_absent_from_package_source():
     """ADR 0022 退役的 1965 年地月质量比不得再以数值字面量进入 e2m2e/。
 
-    符号级断言够不到函数局部变量与默认参数写法，这里按 AST 数值常量
-    全包扫描兜底；docstring 与注释是字符串节点，说明废弃历史的文字
+    符号级断言覆盖不到函数局部变量与默认参数写法，这里按 AST 数值常量
+    对全包作补充扫描。docstring 与注释是字符串节点，说明废弃历史的文字
     引用不受影响。
     """
     retired_mu = 0.0121506683

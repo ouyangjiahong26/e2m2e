@@ -55,7 +55,7 @@ class TestPolyPoissonRust:
         """标量实系数：``{q1 p1, q2 p2}`` 等基本项。"""
         f = {(1, 0, 0, 1, 0, 0): 2.0}  # 2·q1·p1
         g = {(0, 1, 0, 0, 1, 0): 3.0}  # 3·q2·p2
-        # 不同共轭对上无交叉 → 泊松括号为 0
+        # 不同共轭对上无交叉，泊松括号为 0
         py = poly_poisson(f, g, backend="python")
         rs = poly_poisson(f, g, backend="rust")
         default = poly_poisson(f, g)
@@ -64,7 +64,7 @@ class TestPolyPoissonRust:
 
     def test_scalar_same_pair_nonzero(self) -> None:
         """同对 (q_k, p_k) 上的非零泊松括号。"""
-        # f = q1^2, g = p1^2 → {f,g} = 4 q1 p1
+        # f = q1^2, g = p1^2，得 {f,g} = 4 q1 p1
         f = {(2, 0, 0, 0, 0, 0): 1.0}
         g = {(0, 0, 0, 2, 0, 0): 1.0}
         py = poly_poisson(f, g, backend="python")
@@ -77,14 +77,14 @@ class TestPolyPoissonRust:
         """标量复系数（中心流形复坐标路径）。"""
         f = {(1, 0, 0, 1, 0, 0): 1.0 + 2.0j}
         g = {(0, 1, 0, 0, 0, 0): 0.5 - 0.25j}
-        # f = c1·q1·p1, g = c2·q2 → 无同对交叉，零
+        # f = c1·q1·p1, g = c2·q2，无同对交叉，结果为零
         py = poly_poisson(f, g, backend="python")
         rs = poly_poisson(f, g, backend="rust")
         _assert_poly_close(rs, py)
 
-        # 非零：f = lambda·q1·p1, g = q1^2 → {f,g} = lambda·(-2)·q1^2? 见公式
+        # 非零：f = lambda·q1·p1, g = q1^2，得 {f,g} = lambda·(-2)·q1^2? 见公式
         # {q1 p1, q1^2} = Sigma_k (a_k b_{k+3} - b_k a_{k+3}) with a=(1,0,0,1,0,0), b=(2,0,0,0,0,0)
-        # k=0: a0*b3 - b0*a3 = 1*0 - 2*1 = -2 → new_pow = (1+2-1, 0,0, 1+0-1,0,0)=(2,0,0,0,0,0)
+        # k=0: a0*b3 - b0*a3 = 1*0 - 2*1 = -2，new_pow = (1+2-1, 0,0, 1+0-1,0,0)=(2,0,0,0,0,0)
         f2 = {(1, 0, 0, 1, 0, 0): 1j}
         g2 = {(2, 0, 0, 0, 0, 0): 1.0}
         py2 = poly_poisson(f2, g2, backend="python")
@@ -132,7 +132,7 @@ class TestPolyPoissonRust:
             (0, 0, 0, 1, 0, 0): 3.0,  # p1
             (0, 0, 0, 0, 1, 0): 4.0,  # p2
         }
-        # {q1, p1} = 1 → const 3; {q2, p2} = 1 → const 8; total const 11
+        # {q1, p1} = 1 得常数 3，{q2, p2} = 1 得常数 8，常数合计 11
         py = poly_poisson(f, g, backend="python")
         rs = poly_poisson(f, g, backend="rust")
         _assert_poly_close(rs, py)
@@ -148,7 +148,7 @@ class TestPolySimplifyRust:
     """阈值与合并语义与 Python 参照一致。"""
 
     def test_scalar_merge_and_threshold(self) -> None:
-        # 近零项剔除 + 非零项保留
+        # 近零项剔除，非零项保留
         poly = {
             (1, 0, 0, 0, 0, 0): 3.0,
             (0, 1, 0, 0, 0, 0): 1e-15,
@@ -160,7 +160,7 @@ class TestPolySimplifyRust:
         assert (0, 1, 0, 0, 0, 0) not in rs
 
     def test_scalar_complex_keeps_nonzero(self) -> None:
-        """复标量非近零项保留；合并语义与 Python 一致。"""
+        """复标量非近零项保留。合并语义与 Python 一致。"""
         poly = {
             (1, 0, 0, 0, 0, 0): 0.5 + 0.5j,
             (0, 1, 0, 0, 0, 0): 1.0 - 2.0j,
@@ -195,10 +195,10 @@ class TestPolySimplifyRust:
 
 
 class TestPolylistSimplifyRust:
-    """时间序列 mean-abs 阈值语义。"""
+    """时间序列系数按平均绝对值取阈值。"""
 
     def test_mean_abs_threshold_boundary(self) -> None:
-        # mean abs = 1e-15 恰在默认 eps 边界（<= eps 剔除）
+        # 平均绝对值 = 1e-15，恰在默认 eps 边界（<= eps 剔除）
         poly = {
             (1, 0, 0, 0, 0, 0): np.array([1e-15, 1e-15, 1e-15]),
             (0, 1, 0, 0, 0, 0): np.array([1.0, 2.0, 3.0]),
@@ -232,7 +232,7 @@ class TestPolylistSimplifyRust:
 
     def test_merge_same_key(self) -> None:
         """同幂次在阈值通过后累加（构造时 dict 键唯一，用两次调用合并语义
-        无法直接注入；此处验证保留项的数值本身）。"""
+        无法直接注入。此处验证保留项的数值本身）。"""
         poly = {
             (1, 0, 0, 0, 0, 0): np.array([1.0, 2.0]),
             (0, 1, 0, 0, 0, 0): np.array([3.0, 4.0]),
@@ -294,12 +294,12 @@ class TestPowerUtilsRust:
 
 
 # ---------------------------------------------------------------------------
-# 失败策略：无静默回退
+# 失败策略：无静默降级
 # ---------------------------------------------------------------------------
 
 
 def test_default_rust_failure_does_not_fall_back(monkeypatch: pytest.MonkeyPatch) -> None:
-    """默认 Rust 路径扩展错误直接上抛，绝不偷偷改跑 Python。"""
+    """默认 Rust 路径扩展错误直接上抛，绝不静默改用 Python。"""
     import e2m2e.integrators as integrators
 
     def unavailable(*_args, **_kwargs):  # noqa: ANN002, ANN003

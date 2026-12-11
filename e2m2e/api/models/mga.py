@@ -32,7 +32,7 @@ class MissionArchitectureSearchRequest(_ApiModel):
         min_length=2,
         max_length=2,
         description=(
-            "发射窗口两端点 [start, end]（UTC ISO 字符串或 JD_TDB 浮点数；"
+            "发射窗口两端点 [start, end]（UTC ISO 字符串或 JD_TDB 浮点数，"
             "网格含 start、按步长进给）"
         ),
     )
@@ -41,7 +41,7 @@ class MissionArchitectureSearchRequest(_ApiModel):
     )
     leg_tof_ranges: list[list[float]] = Field(
         min_length=1,
-        description="逐 leg 飞行时间范围 [[min, max], ...]（天；长度 = 天体序列长度 - 1）",
+        description="逐 leg 飞行时间范围 [[min, max], ...]（天，长度 = 天体序列长度 - 1）",
     )
     leg_tof_step_days: float = Field(
         default=1.0, gt=0.0, description="逐 leg TOF 网格步长（天，全 leg 共用）"
@@ -50,7 +50,7 @@ class MissionArchitectureSearchRequest(_ApiModel):
         default_factory=list,
         description=(
             "逐飞越天体最小近心点半径 (km)，长度 = 天体序列长度 - 2（两体序列为"
-            "空表；体半径倍数换算由调用方负责）"
+            "空表，体半径倍数换算由调用方负责）"
         ),
     )
     v_inf_match_tol_km_s: float = Field(
@@ -62,7 +62,7 @@ class MissionArchitectureSearchRequest(_ApiModel):
 
     @model_validator(mode="after")
     def _validate_grid_consistency(self) -> MissionArchitectureSearchRequest:
-        """校验网格维度一致性与端点可解析性（违反 → INVALID_PARAMS）。"""
+        """校验网格维度一致性与端点可解析性（违反时报 INVALID_PARAMS）。"""
         n_bodies = len(self.body_sequence)
         n_legs = n_bodies - 1
         if len(self.leg_tof_ranges) != n_legs:
@@ -118,7 +118,8 @@ class MgaFlybyInfo(_ApiModel):
     turn_angle_deg: float = Field(description="flyby 转角 delta（度）")
     pericenter_radius_km: float | None = Field(
         default=None,
-        description="近心点半径 (km)；delta=0（零退化）时为 null，避免 JSON 非有限值（#698 口径）",
+        description="近心点半径 (km)。delta=0（零退化）时为 null，避免 JSON 非有限值"
+        "（#698 的约定）",
     )
     tisserand_before: float = Field(
         description="借力前日心 Tisserand 参数（参考体 = 该飞越天体半长轴）"

@@ -2,9 +2,9 @@
 //!
 //! 纯数学积分器（Butcher 表、RK/ABM/Cowell、solve_ivp）在
 //! `e2m2e-propagation` crate，力模型在 `e2m2e-forces`，SPICE FFI 在
-//! `e2m2e-spice`；本 crate 只做 PyO3 绑定与 shooting 算法。
+//! `e2m2e-spice`。本 crate 只做 PyO3 绑定与 shooting 算法。
 //!
-//! 仓库全貌与一条任务链的走读见 README 的仓库怎么读一节。
+//! 仓库全貌与沿一条任务链的逐层说明见 README 的仓库怎么读一节。
 
 use pyo3::prelude::*;
 
@@ -50,10 +50,10 @@ const fn parse_abi_version(s: &str) -> u32 {
 ///
 /// # 版本沿革
 ///
-/// abi-version 只在**新增/改 pyfunction 边界** 时 bump（Rust 内部函数签名
-/// 变更不 bump（它们不是 Python 可见的 ABI）。每次 bump 须在本节补行：
+/// abi-version 只在新增或修改 pyfunction 边界时 bump。Rust 内部函数签名变更
+/// 不 bump，因为它们不是 Python 可见的 ABI。每次 bump 须在本节补行：
 ///
-/// - **v1**（5b616cc）：初始 ABI 版本戳 + 统一网关 ``_check_rust_abi`` 。
+/// - **v1**（5b616cc）：初始 ABI 版本戳与统一入口 ``_check_rust_abi`` 。
 /// - **v2** （3b28353）：新增 ``propagate_with_state_py`` （EphemerisDynamics
 ///   纯状态 Rust 路径）。
 /// - **v3** （ff63403）：新增 ``transfer_grid_search_serial_py`` +
@@ -63,7 +63,7 @@ const fn parse_abi_version(s: &str) -> u32 {
 /// - **v5**：多重与分段打靶结果将公开 ``converged`` 替换为
 ///   ``status`` / ``cause`` / ``message`` 三元组。
 /// - **v6**（606847c）：新增 ``propagate_segments_py`` （分段打靶逐段
-///   积分下沉）与 ``frame_convert`` 批量入口（坐标/历元/星历批量转换）。
+///   积分改由 Rust 实现）与 ``frame_convert`` 批量入口（坐标/历元/星历批量转换）。
 /// - **v7**：新增 ``pal_f_df_tangent_py`` + ``pal_newton_step_py``
 ///   （伪弧长延拓数值内核：F/dF/切向量计算与 PAL 牛顿迭代）。
 /// - **v8**：新增 ``planar_full_period_pal_py`` 与
@@ -75,24 +75,24 @@ const fn parse_abi_version(s: &str) -> u32 {
 /// - **v10**：新增 ``nsga2_*_py`` （NSGA-II 约束排序、选择、
 ///   SBX 交叉与多项式变异算子）。
 /// - **v11**：新增低推力打靶批量评估与配点缺陷批量评估入口，
-///   将低推力直接法的重复数值评估下沉 Rust。
+///   将低推力直接法的重复数值评估改由 Rust 实现。
 /// - **v12**：新增 WSB 三维网格搜索与低能转移流形截面态配对入口。
 /// - **v13**：新增 ``differential_correction_cr3bp_py`` ，将 CR3BP
-///   单段微分修正的残差、雅可比、Newton 修正与收敛状态机下沉 Rust。
+///   单段微分修正的残差、雅可比、Newton 修正与收敛状态机改由 Rust 实现。
 /// - **v14**：新增 ``collinear_center_modes_py`` 、
 ///   ``lissajous_bounded_trajectory_py`` 与 ``orbit_family_metric_py`` ，将
-///   Lissajous 中心模态轨迹和族几何度量下沉 Rust。
+///   Lissajous 中心模态轨迹和族几何度量改由 Rust 实现。
 /// - **v15**：新增 ``generate_cr3bp_family_py`` ，将七类轨道族的
 ///   种子、延拓、筛选与结构化终止收进单次 Rust 调用。
 /// - **v16**：新增 ``manifold_seeds_py`` 与 ``manifold_propagate_py`` ，
-///   将不变流形种子生成与批量传播调度下沉 Rust。
+///   将不变流形种子生成与批量传播调度改由 Rust 实现。
 /// - **v17**：新增 ``poly_poisson_py`` / ``poly_simplify_py`` /
 ///   ``polylist_simplify_py`` / ``keys_by_order_py`` / ``trim_degree_py`` ，
-///   将 normal_form 数值多项式核完整下沉 Rust。
-/// - **v18**：新增 ``qf_to_cm_py`` 与 ``cm_to_qf_py`` ，将 QF↔CM
-///   高阶 Lie 流（12 实维分裂复积分）下沉 Rust，关闭复值积分例外。
+///   将 normal_form 数值多项式核全部改由 Rust 实现。
+/// - **v18**：新增 ``qf_to_cm_py`` 与 ``cm_to_qf_py`` ，将 QF 与 CM
+///   相互换算的高阶 Lie 流（12 实维分裂复积分）改由 Rust 实现，关闭复值积分例外。
 /// - **v19**：新增 ``center_manifold_reduce_py`` ，将中心流形两步
-///   Lie 同调化简（频域 W、Poisson 链、虚/实基底变换）完整下沉 Rust。
+///   Lie 同调化简（频域 W、Poisson 链、虚/实基底变换）全部改由 Rust 实现。
 /// - **v20**：新增 ``generate_cr3bp_family_windows_py`` ，按 Jacobi
 ///   能量窗口批量生成轨道族（延拓 trace 只走一次，各窗口分别筛选成员）。
 /// - **v21**：新增 ``solve_hjb_py`` （HJB 结构网格求解通用入口，
@@ -100,7 +100,7 @@ const fn parse_abi_version(s: &str) -> u32 {
 ///   既有签名的兼容包装）。
 /// - **v22**：新增 ``propagate_compiled_ias15_py`` ，
 ///   ``propagate_compiled_stm_py`` 增可选 ``sens_params`` （力模型参数
-///   敏感度变分方程，5.8.8；当时未在此补行，此处补记）。
+///   敏感度变分方程，5.8.8。当时未在此补行，此处补记）。
 /// - **v23**：新增 ``solve_ivp_events_kernel_py`` （事件路径 EOM 内核分派：
 ///   动力学标识 + 参数表，复用 e2m2e-forces 的 CR3BP/BCR4BP EOM/STM 内核，
 ///   issue #594）。
@@ -109,7 +109,7 @@ const fn parse_abi_version(s: &str) -> u32 {
 ///   参数 ``resonance_p`` / ``resonance_q``），``orbit_family_metric_py``
 ///   增 ``earth-distance`` 度量（issue #627）。
 /// - **v25**：新增 ``nrlmsise00_density_py``（NRLMSISE-00 密度/温度查询绑定，
-///   供 ``NRLMSISE00Atmosphere.density`` 调用；issue #637）。
+///   供 ``NRLMSISE00Atmosphere.density`` 调用。issue #637）。
 /// - **v26**：新增 ``propagate_kepler_py``（conic 档二体 Kepler 封闭解传播
 ///   + 解析 STM，issue #739）。
 /// - **v27**：新增 ``da_init_py`` / ``da_initialized_py`` / ``da_truncation_order_py`` /
@@ -118,7 +118,7 @@ const fn parse_abi_version(s: &str) -> u32 {
 /// - **v28**：新增 ``da_ads_split`` 与 ``AdsLeaf`` / ``AdsResult`` pyclass（dace-rs
 ///   ADS 自动域分裂驱动器薄封装，dace-rs 升 0.2.0，issue #787）。
 /// - **v29**：新增 ``propagate_cr3bp_da_py``（CR3BP 多项式流 DA 传播内核，issue #786）。
-/// - **v30**：PAL 数值机器抽取为共享内核（``pal_core``），
+/// - **v30**：PAL 数值实现抽取为共享内核（``pal_core``），
 ///   ``planar_full_period_pal_py`` 增可选 ``n_revolutions``（闭合圈数，
 ///   默认 1 行为不变），新增 ``spatial_full_period_pal_py`` 与
 ///   ``SpatialPalRustResult``（三维非对称全周期形态，issue #820）。
@@ -140,17 +140,17 @@ const fn parse_abi_version(s: &str) -> u32 {
 ///   ``generate_cr3bp_family_windows_py`` 增可选关键字参数
 ///   ``resonance_retrograde``（RO 共振方向，缺省 false，issue #862）。
 /// - **v38**：删除恒为 0 的 ``ephem_ffi_call_count`` 与
-///   ``reset_ephem_ffi_call_count``（纯 Rust 后端接管查询后计数没有递增点，
+///   ``reset_ephem_ffi_call_count``（查询改由纯 Rust 后端负责后计数没有递增点，
 ///   issue #897）。
 /// - **v39**：族生成结果新增 ``mode_frequencies``（三角点李萨如三模态
 ///   线性频率）与成员字段 ``max_displacement_km``（非线性传播最大偏离），
 ///   ``generate_cr3bp_family_py`` 的 ``lissajous`` 族接受 L4/L5（issue #914）。
 ///
-/// 1→3 跳号实为 1→2→3 两次单步 bump，分别在上述两 commit；不存在跳过的
+/// 版本从 1 到 3 的跳号实为从 1 到 2 再到 3 的两次单步 bump，分别在上述两 commit。
 /// 中间版本。ADR 0018 记录的 partial a/partial v 雅可比接口扩是 Rust 内部签名变更，未 bump。
 const RUST_PY_ABI: u32 = parse_abi_version(include_str!("../abi-version.txt"));
 
-/// 返回 Rust↔Python ABI 版本号（编译期常量，反映此 .pyd/.so 真实状态）。
+/// 返回 Rust 与 Python 约定的 ABI 版本号（编译期常量，反映此 .pyd/.so 的真实状态）。
 #[pyfunction]
 fn _py_abi_version() -> u32 {
     RUST_PY_ABI
@@ -166,7 +166,7 @@ fn _build_profile_py() -> &'static str {
     }
 }
 
-/// 占位函数，用于验证 FFI 路径端到端通畅。
+/// 占位函数，用于验证 FFI 调用路径完整可用。
 #[pyfunction]
 fn hello_integrators() -> PyResult<String> {
     Ok("hello from e2m2e-integrators".to_string())
@@ -174,7 +174,7 @@ fn hello_integrators() -> PyResult<String> {
 
 /// 把 Rust 内部 [`e2m2e_forces::PropagateError`] 翻译成 Python 异常。
 ///
-/// 所有内部 ``PropagateError`` → ``e2m2e.exceptions.PropagationFailure``
+/// 所有内部 ``PropagateError`` 对应 ``e2m2e.exceptions.PropagationFailure``
 /// （``E2M2EError`` 子类）。消息前缀都加 ``prefix`` （形如
 /// "CR3BP propagation failed: ..."）。Python 侧据此按类型捕获，不再依赖
 /// 错误消息字符串前缀匹配，改 Rust 措辞不影响 ``except PropagationFailure`` 。
@@ -508,7 +508,7 @@ fn _integrators(m: &Bound<PyModule>) -> PyResult<()> {
 
     // Rust 物理常量同源核对入口：把 e2m2e-propagation 从
     // constants.toml 生成的常量以 `_propagation_constants` 子模块挂出，
-    // 供 Python 侧逐位对拍。
+    // 供 Python 侧逐位数值比对。
     m.add_submodule(&e2m2e_propagation::_propagation_constants_module_bound(
         m.py(),
     )?)?;

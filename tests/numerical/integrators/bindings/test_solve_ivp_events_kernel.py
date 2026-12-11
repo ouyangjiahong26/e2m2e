@@ -1,9 +1,9 @@
-"""``solve_ivp_events`` 内核分派（``RustEomKernel``）的绑定契约测试。
+"""``solve_ivp_events`` 内核分派（``RustEomKernel``）的绑定约定测试。
 
 EOM 内核标识（``cr3bp`` / ``cr3bp-with-stm`` / ``bcr4bp`` / ``bcr4bp-with-stm``）
 使每步 RHS 求值留在 Rust 内（复用 ``e2m2e-forces`` 的 CR3BP/BCR4BP EOM/STM
-内核，issue #594）；事件函数仍为 Python 回调。数值等价的参照实现 =
-同一通用积分器 + Python EOM 回调（两侧喂同一组参数）。
+内核，issue #594）。事件函数仍为 Python 回调。数值等价的参照实现是同一个
+通用积分器加 Python EOM 回调，两侧取同一组参数。
 
 经 Dynamics 编排层的等价测试见
 ``tests/algorithm/dynamics/test_rust_events_kernel.py``。
@@ -21,7 +21,7 @@ from e2m2e.integrators import RkMethod, RustEomKernel, solve_ivp_events
 
 pytestmark = pytest.mark.integrator
 
-# 参照实现与内核标识喂同一组参数，本文件验证两条路线的数值一致性。
+# 参照实现与内核标识取同一组参数，本文件验证两种方法的数值一致性。
 # mu 取仓库默认的地月基准，其余参数只需物理上合理。
 MU = Datum.DE421.mu
 MU_SUN = 328900.5614
@@ -38,7 +38,7 @@ MAX_STEP = 0.05
 
 #: 事件时刻与独立参照的容差。事件时刻在接受步内按线性插值二分求精，误差是
 #: 步长平方的量级。rtol 取 1e-12 时步长划分对舍入噪声敏感，初值 1e-15 的相对
-#: 扰动就能改变它，两条路线的事件时刻因此只在上述误差量级上可重复，各自对照
+#: 扰动就能改变它，两种方法的事件时刻因此只在上述误差量级上可重复，各自对照
 #: 参照比较，不比较彼此之差。
 EVENT_TIME_ATOL = 1e-4
 
@@ -162,7 +162,7 @@ def _assert_event_time_matches_reference(t_events, model):
 
 
 def test_cr3bp_kernel_matches_python_callback_route():
-    """cr3bp 内核与 Python 回调参照：states 一致，两条路线的事件时刻各自与独立参照一致。"""
+    """cr3bp 内核与 Python 回调参照：states 一致，两种方法的事件时刻各自与独立参照一致。"""
     kernel = RustEomKernel("cr3bp", {"mu": MU})
     ref = _run(_cr3bp_ref(False), [(_crossing_y, False, -1.0)], Y0_6D)
     got = _run(kernel, [(_crossing_y, False, -1.0)], Y0_6D)
@@ -237,7 +237,7 @@ def test_bcr4bp_with_stm_kernel_matches_python_callback_route():
 
 
 def test_kernel_terminal_event_contract():
-    """内核路径的 terminal 事件契约：截断末点 = 求精事件点，事件索引回传。"""
+    """内核路径的 terminal 事件约定：截断末点 = 求精事件点，事件索引回传。"""
 
     def crossing_x(t, y):
         return y[0] - 0.75
@@ -267,7 +267,7 @@ def test_kernel_with_empty_events_behaves_like_plain_integration():
 
 
 def test_unknown_kernel_is_rejected_at_construction():
-    """未知内核标识在 RustEomKernel 构造时即报错（Rust 侧兜底见 Rust 单测）。"""
+    """未知内核标识在 RustEomKernel 构造时即报错（Rust 侧的备用分支见 Rust 单测）。"""
     with pytest.raises(ValueError, match="kernel"):
         RustEomKernel("ephemeris", {"mu": MU})
 
@@ -289,5 +289,5 @@ def test_kernel_state_length_mismatch_is_rejected():
 def test_rust_eom_kernel_validates_identifier_and_coerces_params():
     with pytest.raises(ValueError, match="kernel"):
         RustEomKernel("nope", {"mu": MU})
-    kernel = RustEomKernel("cr3bp", {"mu": "0.012"})  # str → float 强制转换
+    kernel = RustEomKernel("cr3bp", {"mu": "0.012"})  # str 强制转换为 float
     assert kernel.params == {"mu": 0.012}

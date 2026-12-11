@@ -129,7 +129,7 @@ pub(crate) struct Outcome {
     pub(crate) message: String,
     pub(crate) requested_members: usize,
     pub(crate) members: Vec<Member>,
-    /// 三角点李萨如的三模态线性频率（短周期、长周期、垂直，rad/TU）。
+    /// 三角点李萨如的三模态谱线性频率（短周期、长周期、垂直，rad/TU）。
     /// 其余族为 None。
     pub(crate) mode_frequencies: Option<[f64; 3]>,
 }

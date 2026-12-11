@@ -14,7 +14,7 @@
 //!
 //! # argmin 约定
 //!
-//! 重复最小值取**首个**（与 numpy `argmin` 一致），统一用严格 `<` 比较：
+//! 重复最小值取首个（与 numpy `argmin` 一致），统一用严格 `<` 比较：
 //! 遇相等候选不更新，保留更早出现的索引。这是测试能断言“整数索引精确
 //! 相等”的前提（见 transfer-grid-search-rust.md 第 2.3 节）。
 //!
@@ -101,8 +101,9 @@ pub fn compute_distance_series(traj_states: &[f64], orbit_states: &[f64]) -> (Ve
 ///
 /// 移植自 `compute_distance_series_chunked`（`search_geometry.py:31-48`）。
 /// `chunk_size = max(1, MAX_DISTANCE_PAIRS // n_orbit)`，按 chunk 遍历 traj
-/// 子范围。Python 版意在避免一次性物化 n_traj×n_orbit 距离矩阵；Rust 版逐点
-/// 求解本就 O(1) 额外内存，分块在此仅保留语义对齐（数值与不分块逐位一致）。
+/// 子范围。Python 版意在避免一次性物化 n_traj×n_orbit 距离矩阵。Rust 版逐点
+/// 求解本就 O(1) 额外内存，分块在此只是为了让语义与 Python 版一致
+/// （数值与不分块逐位一致）。
 pub fn compute_distance_series_chunked(
     traj_states: &[f64],
     orbit_states: &[f64],
@@ -135,7 +136,7 @@ pub fn compute_distance_series_chunked(
 /// 移植自 `compute_min_distance`（`search_geometry.py:51-56`）。返回
 /// `(min_dist, step_idx, orbit_idx)`，其中 `step_idx` 为 `d_per_step` 的首个
 /// 最小值索引，`orbit_idx = orbit_idx_per_step[step_idx]`。
-/// 空输入返回 `(+inf, -1, -1)`，不在序列上取下标；绑定层负责报参数错误。
+/// 空输入返回 `(+inf, -1, -1)`，不在序列上取下标。绑定层负责报参数错误。
 pub fn compute_min_distance(traj_states: &[f64], orbit_states: &[f64]) -> (f64, i64, i64) {
     let (d_per_step, orbit_idx_per_step) = compute_distance_series(traj_states, orbit_states);
     if d_per_step.is_empty() {
@@ -182,7 +183,7 @@ pub fn detect_intersection(
 /// [`compute_distance_series`] 的 `d_per_step`（等价 numpy 的
 /// `np.min(distances, axis=1)`），再扫 `i in [1, n-1)`，满足
 /// `d[i-1] > d[i] < d[i+1]`（两侧严格大于）即为局部极小。所有局部极小中取
-/// 值最小者（严格 `<` 取首个并列），返回 `(found, dist, idx)`；无极小返回
+/// 值最小者（严格 `<` 取首个并列），返回 `(found, dist, idx)`。无极小返回
 /// `(false, +inf, -1)`。
 ///
 /// `d_per_step` 长度 < 3 时无候选，直接返回未命中。
@@ -212,9 +213,9 @@ pub fn detect_local_minimum(traj_states: &[f64], orbit_states: &[f64]) -> (bool,
 /// 碰撞检测：到 earth/moon 中心距离过阈。
 ///
 /// 移植自 `check_collision`（`search_geometry.py:86-103`）。earth 中心
-/// `[-mu, 0, 0]`、moon 中心 `[1-mu, 0, 0]`；先完整扫 earth（首个命中即返回），
+/// `[-mu, 0, 0]`、moon 中心 `[1-mu, 0, 0]`。先完整扫 earth（首个命中即返回），
 /// 无 earth 命中再扫 moon。比较为严格 `<`。返回 `(collision, body, idx)`：
-/// 命中时 `body` 为 `"earth"`/`"moon"`、`idx` 为首个命中步；未命中
+/// 命中时 `body` 为 `"earth"`/`"moon"`、`idx` 为首个命中步。未命中
 /// `(false, None, -1)`。
 pub fn check_collision(
     traj_states: &[f64],
@@ -264,7 +265,7 @@ mod tests {
 
     #[test]
     fn argmin_takes_first_on_ties() {
-        // 两个相同 orbit 点（原点），单步轨迹距两者相等 → argmin 取首个（0）。
+        // 两个相同 orbit 点（原点），单步轨迹距两者相等，argmin 取首个（0）。
         let orbit = states_from_pos(2, |_| [0.0, 0.0, 0.0]);
         let traj = states_from_pos(1, |_| [1.0, 0.0, 0.0]);
         let (d, idx) = compute_distance_series(&traj, &orbit);
@@ -277,7 +278,7 @@ mod tests {
         // d_per_step = [0.3, 0.05, 0.1]，唯一最小在 idx=1。
         let orbit = states_from_pos(1, |_| [0.0, 0.0, 0.0]);
         let traj = states_from_pos(3, |i| [0.3 - 0.25 * (i as f64), 0.0, 0.0]);
-        // i=0→0.3, i=1→0.05, i=2→0.1 —— 注意符号：i=1 时 0.3-0.25=0.05
+        // i=0 对应 0.3，i=1 对应 0.05，i=2 对应 0.1。注意符号：i=1 时 0.3-0.25=0.05
         let (md, si, oi) = compute_min_distance(&traj, &orbit);
         assert_eq!(si, 1);
         assert!((md - 0.05).abs() < 1e-12);
@@ -314,8 +315,9 @@ mod tests {
     fn detect_intersection_returns_full_state() {
         // 轨迹 idx=2 最近（距 0.5 < threshold 1.0），返回该点完整 6 维。
         let orbit = states_from_pos(1, |_| [0.0, 0.0, 0.0]);
-        let mut traj = states_from_pos(3, |i| [2.0 - i as f64, 0.0, 0.0]); // 2,1,0 → 最近 idx=2 dist=0
-                                                                           // 把 idx=2 的速度置为标志值，验证返回的是完整 6 维。
+        // 2,1,0，最近 idx=2 dist=0。
+        let mut traj = states_from_pos(3, |i| [2.0 - i as f64, 0.0, 0.0]);
+        // 把 idx=2 的速度置为标志值，验证返回的是完整 6 维。
         traj[2 * 6 + 3] = 7.0;
         traj[2 * 6 + 4] = 8.0;
         traj[2 * 6 + 5] = 9.0;
@@ -347,9 +349,9 @@ mod tests {
 
     #[test]
     fn check_collision_earth_priority_over_moon() {
-        // 对抗用例：moon 在 idx=0 命中、earth 在 idx=1 命中——索引更早的是 moon，
+        // 对抗用例：moon 在 idx=0 命中、earth 在 idx=1 命中。索引更早的是 moon，
         // 但 earth 优先级高于 moon（实现先完整扫 earth 命中即返回），故返回 earth@idx=1。
-        // 钉死“earth 优先于 moon（索引无关）”这一非显然不变量。
+        // 测试固定“earth 优先于 moon（索引无关）”这一非显然不变量。
         let mu = 0.1;
         let earth_r = 1e-4;
         let moon_r = 1e-4;

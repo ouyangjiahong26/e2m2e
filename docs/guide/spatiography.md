@@ -1,6 +1,6 @@
 # 空间分区
 
-`spatiography` 回答“一条状态落在哪个区域”。六类工具从解析尺度走到宿命图，全部是纯 CR3BP 与解析计算，不读 SPICE 内核。
+`spatiography` 回答一条状态落在哪个区域。六类工具从解析尺度覆盖到宿命图，全部是纯 CR3BP 与解析计算，不读 SPICE 内核。
 
 ## 先查尺度和平动点
 
@@ -26,7 +26,7 @@ zones = spatiography.spatiography_classify(
 print(zones.zone_ids, [zones.legend[str(z)] for z in zones.zone_ids[0]])
 ```
 
-- `frame` 必须显式声明，物理 km 与无量纲两种口径。
+- `frame` 必须显式声明，区分物理 km 与无量纲两种单位。
 - 逐状态给区域 id，重叠带多值且升序。
 - `legend` 是 id 到名称的映射。
 
@@ -41,7 +41,7 @@ interval = spatiography.spatiography_interval_classify(
 print(interval.zone_ids_possible, interval.zone_ids_certain)
 ```
 
-对标称状态加对角盒做区间分类，返回 `zone_ids_possible` 与 `zone_ids_certain` 双标签。半宽全零时与 `spatiography_classify` 逐位一致。
+给标称状态加对角盒做区间分类，返回 `zone_ids_possible` 与 `zone_ids_certain` 双标签。半宽全零时与 `spatiography_classify` 逐位一致。
 
 ## 边界与共振产品
 
@@ -64,11 +64,11 @@ chart = spatiography.spatiography_dynamical_map(
 print(chart.span_years, len(chart.fate_legend), len(chart.fate_ids))
 ```
 
-按六域在 (a/a_moon, e) 网格上传播点质量模型，输出 MEGNO 场与八类宿命场。示例取最小网格，全量制图走仓库 `scripts/` 下的手工诊断脚本。
+按六个制图域在 (a/a_moon, e) 网格上传播点质量模型，输出 MEGNO 场与八类宿命场。示例取最小网格，全量制图用仓库 `scripts/` 下的手工诊断脚本。
 
 ## 常见用法
 
-- 判断设计产物离哪个区域近：先转成会合系，再 `spatiography_classify`。
+- 判断设计结果离哪个区域近：先转成会合系，再 `spatiography_classify`。
 - 检查一条轨道是否跨区：用 `spatiography_interval_classify` 给位置不确定度。
 - 画分区底图：用 `spatiography_boundaries` 的元素，不要手写边界公式。
 

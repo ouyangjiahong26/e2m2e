@@ -1,4 +1,4 @@
-"""轨道库 catalog 的 Facade 接缝测试：自动入库、谱系、多维查询、标注、导出、派生清单。
+"""轨道库 catalog 的 Facade 接口测试：自动入库、谱系、多维查询、标注、导出、派生清单。
 
 只断外部行为（库中出现什么记录、查询返回什么、错误码是什么），不断
 实现细节（SQLite 表结构、JSON 内部布局）。算法层按既有先例用 fake
@@ -150,8 +150,8 @@ def _make_transfer_result(
 
     candidates = None
     if with_candidates:
-        # top-N 候选（#583）：选中解与顶层同口径，另带一个网格估计候选——
-        # 两者 Delta v 均不同于顶层值，入库守护据此区分“只 ingest 选中解”
+        # top-N 候选（#583）：选中解与顶层取值相同，另带一个网格估计候选。
+        # 两者 Delta v 均不同于顶层值，入库检查据此区分“只 ingest 选中解”
         candidates = (
             TransferCandidate(
                 delta_v_km_s=delta_v,
@@ -200,7 +200,7 @@ def _make_transfer_result(
 
 
 class TestTransferRecord:
-    """transfer_design 产物入库（#574）：transfer record type。"""
+    """transfer_design 结果入库（#574）：transfer record type。"""
 
     def test_transfer_record_lands_in_catalog(self, monkeypatch, tmp_path):
         _fake_transfer(monkeypatch, _make_transfer_result())
@@ -228,7 +228,7 @@ class TestTransferRecord:
         assert record.amplitude is None
         assert record.has_cr3bp is False
         assert record.has_ephemeris is False
-        assert record.family_id is None  # 受控产物非族成员（ADR 0045）
+        assert record.family_id is None  # 受控的结果记录非族成员（ADR 0045）
         # 二进制段：trajectory (n,6) + trajectory_times (n,) 行数一致
         states = record.arrays["transfer/states"]
         times = record.arrays["transfer/times"]
@@ -276,7 +276,7 @@ class TestTransferRecord:
         assert record.scalars["state_frame"] == "synodic_barycentric_km"
 
     def test_transfer_record_without_gcrs_omits_segment(self, monkeypatch, tmp_path):
-        """无惯性段（low_thrust/零结果）不落 gcrs 键，旧消费方零感知。"""
+        """无惯性段（low_thrust/零结果）不写 gcrs 键，旧调用方不受影响。"""
         _fake_transfer(monkeypatch, _make_transfer_result(with_gcrs=False))
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
 
@@ -319,7 +319,7 @@ class TestTransferRecord:
         assert not catalog_dir.exists()
 
     def test_low_thrust_record_with_null_tof(self, monkeypatch, tmp_path):
-        """low_thrust details 无 tof_sec：tof 标量为 None，记录照常落库。"""
+        """low_thrust details 无 tof_sec：tof 标量为 None，记录照常入库。"""
         from e2m2e.algorithm.transfer import ManeuverEvent
 
         result = _make_transfer_result(transfer_type="low_thrust", with_gcrs=False)
@@ -622,7 +622,7 @@ class TestAutoIngest:
         record = facade.catalog.catalog_get(record_id=control_response.record_id)
         assert record.source_record_id == design_response.record_id
         assert record.source_tool == "control_orbit"
-        # 站保产物只含星历段，并继承被控轨道的族分类
+        # 站保结果只含星历段，并继承被控轨道的族分类
         assert record.has_cr3bp is False
         assert record.has_ephemeris is True
         assert record.orbit_family == "dro"
@@ -649,7 +649,7 @@ class TestAutoIngest:
 
 
 class TestNoImplicitCatalog:
-    """ADR 0047：库不维护数据库——默认不入库、无隐式库目录。"""
+    """ADR 0047：库不维护数据库，默认不入库、无隐式库目录。"""
 
     def test_default_config_ingests_nothing(self, monkeypatch):
         monkeypatch.delenv("E2M2E_CATALOG_DIR", raising=False)
@@ -928,9 +928,9 @@ class TestSweep:
         assert all(r.family_id is not None for r in records)
 
     # jacobi 窗口 sweep 的 Facade 集成用例已移出默认套件（ADR 0037：窗口
-    # 模式共享的 Rust trace 有 200 成员兜底，单次 >= 30s；窗口编排便过语义
+    # 模式共享的 Rust trace 有 200 成员下限，单次 >= 30s。窗口编排的语义
     # 由 tests/algorithm/test_catalog_sweep.py 的小规模真实扫描覆盖，
-    # Facade 落库粘合由 test_sweep_generates_records_for_grid 覆盖）。
+    # Facade 入库衔接由 test_sweep_generates_records_for_grid 覆盖）。
 
     def test_sweep_request_model_declares_new_dimensions(self):
         field_names = set(CatalogSweepRequest.model_fields)
@@ -1097,7 +1097,7 @@ class TestCatalogErrors:
 class TestToolInventory:
     def test_catalog_methods_are_in_derived_inventory(self):
         facade = Facade()
-        # 类分家后轨道库方法住在 Catalog 类上，但仍在组合根清单内（ADR 0043）
+        # 类拆分后轨道库方法放在 Catalog 类上，但仍在组合根清单内（ADR 0043）
         names = set(mcp_tools(facade.catalog))
         expected = {
             "catalog_query",
@@ -1125,7 +1125,7 @@ class TestToolInventory:
             assert by_name[name].request_model is model
 
     def test_top_n_run_ingests_selected_solution_only(self, monkeypatch, tmp_path):
-        """top-N 运行（#583）入库的仍是选中解单条记录：Delta v 为顶层口径，
+        """top-N 运行（#583）入库的仍是选中解单条记录：Delta v 取顶层的值，
         候选快照不产生额外段或记录。"""
         _fake_transfer(monkeypatch, _make_transfer_result(with_candidates=True))
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
@@ -1138,7 +1138,7 @@ class TestToolInventory:
 
         assert response.record_id is not None
         record = facade.catalog.catalog_get(record_id=response.record_id)
-        # 选中解口径（顶层 delta_v=3.9），非候选网格估计 9.9
+        # 选中解的取值（顶层 delta_v=3.9），非候选网格估计 9.9
         assert record.scalars["delta_v_km_s"] == pytest.approx(3.9)
         assert record.scalars["tof_sec"] == pytest.approx(100.0)
         # 段只有选中解的几何（与默认路径同形状），无候选衍生段

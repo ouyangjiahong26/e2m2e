@@ -1,6 +1,6 @@
 """WSB 太阳引力辅助转移测试（物理定义验证）。
 
-测试策略：按物理定义验证，不用黄金样本。
+测试策略：按物理定义验证，不用外部参照样本。
 BCR4BP 纯数值测试不需要 SPICE，用 BCR4BPSystem.earth_moon() 构造。
 """
 
@@ -221,7 +221,7 @@ class TestComputeKeplerEnergyMoon:
         assert h2 > 0, f"高速飞越 H2 应为正，得到 {h2}"
 
     def test_velocity_correction_applied(self):
-        """验证旋转系→惯性系速度修正已正确应用。
+        """验证旋转系到惯性系的速度修正已正确应用。
 
         检查旋转系静止物体（vx=vy=vz=0）在月心处的相对速度不为零
         （旋转系效应）。
@@ -230,7 +230,7 @@ class TestComputeKeplerEnergyMoon:
         moon_x = 1.0 - mu
         state_stationary = np.array([moon_x + 0.1, 0.0, 0.0, 0.0, 0.0, 0.0])
         h2 = compute_kepler_energy_moon(state_stationary, mu)
-        # 旋转系静止 → 惯性系有速度 → v_rel_moon 不为零
+        # 旋转系静止的物体在惯性系有速度，故 v_rel_moon 不为零
         # 动能应为正，但势能主导，H2 < 0
         assert h2 < 0
         # 纯势能（无速度）应给出更小的 H2（更负）
@@ -240,7 +240,7 @@ class TestComputeKeplerEnergyMoon:
         assert h2 > pe_only, "旋转系静止态应有正的动能贡献"
 
     def test_far_from_moon_approaches_zero(self):
-        """远离月球时 H2 → 0^-（逃逸速度处恰好为 0）。"""
+        """远离月球时 H2 趋于 0^-（逃逸速度处恰好为 0）。"""
         mu = MU
         moon_x = 1.0 - mu
         r_far = 50000.0 / DU
@@ -340,9 +340,9 @@ class TestWsbTransferOrbit:
 
     @staticmethod
     def _run_wsb_with_stubbed_search(monkeypatch, capture, **kwargs):
-        """以 stub 替掉 WSB 网格搜索，调用 facade 并返回 details。
+        """以测试桩替换 WSB 网格搜索，调用 facade 并返回 details。
 
-        stub 返回空候选，使编排走 “无候选” 分支，details.search_params
+        测试桩返回空候选，使编排走 “无候选” 分支，details.search_params
         即为编排实际使用的合并后搜索参数。
         """
         import e2m2e.algorithm.transfer.orchestrator as transfer_module
@@ -354,7 +354,7 @@ class TestWsbTransferOrbit:
                 (),
                 ConvergenceState.INFEASIBLE,
                 FailureCause.NO_INTERSECTION,
-                "stub：无候选",
+                "测试桩：无候选",
             )
 
         monkeypatch.setattr(transfer_module, "search_wsb_trajectories", _stub_search)
@@ -391,13 +391,13 @@ class TestWsbDvUnits:
     """#566 单位一致性回归：候选 Delta v 全程无量纲，阈值与汇总按特征速度换算 km/s。
 
     两处验证都打桩避免真实网格搜索（快，且不依赖参数空间有解）：
-    - 阈值域：stub 传播器给 _wsb_worker 喂一条确定轨迹，直接验证换算比较；
-    - 汇总：stub 搜索与精化，验证编排器 delta_v 与 details 分量的换算来源。
+    - 阈值域：测试桩传播器向 _wsb_worker 送入一条确定轨迹，直接验证换算比较。
+    - 汇总：测试桩搜索与精化，验证编排器 delta_v 与 details 分量的换算来源。
     """
 
     @staticmethod
     def _synthetic_candidate(system):
-        """手造候选（几何数值只为通过流程，无物理意义）；dv 无量纲 2.0/1.0。"""
+        """手造候选（几何数值只为通过流程，无物理意义）。dv 无量纲 2.0/1.0。"""
         from e2m2e.algorithm.transfer import WsbCandidate
 
         return WsbCandidate(
@@ -479,7 +479,7 @@ class TestWsbDvUnits:
             h2_energy_threshold=1_000_000.0,
         )
         candidates, _ = wsb_module._wsb_worker(loose, **kwargs)
-        assert len(candidates) == 2, "stub 轨迹应在每个出发相位各产生一个候选"
+        assert len(candidates) == 2, "测试桩轨迹应在每个出发相位各产生一个候选"
         best_physical_km_s = candidates[0].total_dv * system.characteristic_velocity
 
         tight = replace(loose, max_total_dv=0.99 * best_physical_km_s)
@@ -500,8 +500,8 @@ class TestWsbDvUnits:
         self, monkeypatch, refine_status, refine_cause
     ):
         """编排器汇总一致性：delta_v approx dv_departure_km_s + dv_arrival_km_s。
-        dv_departure 恒 ×BCR4BP 特征速度；dv_arrival 按精化来源取 CR3BP
-        （成功）或 BCR4BP（回退）特征速度。修复前是无量纲混合值。"""
+        dv_departure 恒 ×BCR4BP 特征速度。dv_arrival 按精化来源取 CR3BP
+        （成功）或 BCR4BP（未收敛时改用原候选值）特征速度。修复前是无量纲混合值。"""
         import e2m2e.algorithm.transfer.orchestrator as transfer_pkg
 
         system = _make_bcr4bp_system()
@@ -556,7 +556,7 @@ class _StubShooter:
 
 
 class TestWsbRefineAdoption:
-    """#747 守卫差异回归：WSB 无“未改进保留网格候选”守卫，打靶收敛即采纳。
+    """#747 检查差异回归：WSB 无“未改进保留网格候选”检查，打靶收敛即采纳。
 
     与 LGA（test_lga.TestLgaRefineGuard）对照：同样打靶到达 Delta v 巨大的
     场景，LGA 返回原候选对象，WSB 无条件重建采纳。用替身替换数值打靶器，
@@ -565,7 +565,7 @@ class TestWsbRefineAdoption:
 
     @staticmethod
     def _candidate():
-        """手造候选（几何数值只为通过流程，无物理意义）；dv 无量纲 0.1/0.3。"""
+        """手造候选（几何数值只为通过流程，无物理意义）。dv 无量纲 0.1/0.3。"""
         return WsbCandidate(
             sun_phase0=0.0,
             departure_phase=0.0,
@@ -586,7 +586,7 @@ class TestWsbRefineAdoption:
         )
 
     def test_refine_adopts_the_shooting_solution_even_without_improvement(self, monkeypatch):
-        """打靶到达 Delta v 劣于网格解（100 km/s → Delta v 巨大）时仍无条件采纳。"""
+        """打靶到达 Delta v 劣于网格解（100 km/s 的到达速度使 Delta v 巨大）时仍无条件采纳。"""
         monkeypatch.setattr(
             "e2m2e.algorithm.transfer.three_body_lambert.ThreeBodyLambert", _StubShooter
         )

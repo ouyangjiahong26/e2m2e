@@ -1,8 +1,8 @@
 """族行走与共享助手：错误类型、地月系统构造、测量与 rust 族生成。
 
-原 ``cr3bp_orbits.py`` 的公共骨架：``CR3BPOrbitError`` 携带统一状态
-三元组；``earth_moon_system`` 构造标准地月 CR3BP 系统；``_walk_family``
-用割线思想沿族行走使命中目标标量（振幅/近月距等）；度量助手
+原 ``cr3bp_orbits.py`` 的公共部分：``CR3BPOrbitError`` 携带统一状态
+三元组。``earth_moon_system`` 构造标准地月 CR3BP 系统。``_walk_family``
+用割线思想沿族行走使命中目标标量（振幅/近月距等）。度量助手
 （距月/距地 min-max、|z|/|y| 振幅）经 ``orbit_family_metric_py`` 统一
 测量，族行走与测试断言共用同一路径。``_generate_rust_family`` 统一
 ``rust_generation`` 的缺省 dynamics 构造与懒加载调用。
@@ -51,7 +51,7 @@ def _moon_distance_minmax(
     """传播一个周期，返回距月心距离的最小/最大值（无量纲）。
 
     NRHO 近月点附近距离-时间曲线尖锐，240 点采样的极小值可偏离真值
-    数十 km；4000 点把采样噪声压到亚 km 级（实测 6000 km 高度 NRHO
+    数十 km。4000 点把采样噪声压到亚 km 级（实测 6000 km 高度 NRHO
     约 0.3 km），族行走与测试断言用同一函数测量才一致。
     """
     assert orbit.period is not None  # 周期轨道必有 period
@@ -122,7 +122,7 @@ def _correct_or_raise(corrector: DifferentialCorrection, guess: Orbit, label: st
 
 
 def _require_orbit(o: Orbit | None) -> Orbit:
-    """运行时守卫：seed_orbit 保证 guess 不为 None。"""
+    """运行时检查：seed_orbit 保证 guess 不为 None。"""
     assert o is not None
     return o
 
@@ -143,9 +143,9 @@ def _walk_family(
 ) -> Orbit:
     """沿轨道族行走，使 ``measure(orbit(p))`` 命中 ``target`` （±tol）。
 
-    ``correct_at(p, guess)`` 在族参数 ``p`` 处修正出周期轨道；``measure``
+    ``correct_at(p, guess)`` 在族参数 ``p`` 处修正出周期轨道。``measure``
     提取该轨道用于匹配目标的标量（振幅/近月距等）。假定 measure 随 p
-    单调。先用一步试探出增减方向，定步行走跨过目标后用二分法收敛；
+    单调。先用一步试探出增减方向，定步行走跨过目标后用二分法收敛。
     修正发散时步长减半重试，每步成功后步长按 ``step_growth`` 增长
     （默认 1.0 即固定步长）。``seed_orbit`` 给出时作为 ``p_seed`` 处
     已修正的轨道，跳过首次修正。``retry_probe`` 为真时试探步失败也
@@ -156,7 +156,7 @@ def _walk_family(
     if abs(m - target) <= tol:
         return orbit
 
-    # 一步试探确定 measure 随 p 的增减方向；显式启用步长增长的族（DPO）
+    # 一步试探确定 measure 随 p 的增减方向。显式启用步长增长的族（DPO）
     # 在大步长失败时对半缩减重试，其余族保持一次试探失败即抛出原错误
     probe_step = dp_init
     while True:
@@ -179,8 +179,8 @@ def _walk_family(
 
     # 定步行走，跨过目标即得二分区间。
     # 修正失败（共振缝隙或越过族参数域边界，如 DRO 的 x0 撞月）时退回
-    # 上一成功点并把步长减半——更靠近已知轨道，初猜更好；从失败点继续
-    # 前进会在域边界处一路失败到步长耗尽。步长减到最小仍失败才判定
+    # 上一成功点并把步长减半，这样更靠近已知轨道，初猜更好。从失败点
+    # 继续前进会在域边界处一路失败到步长耗尽。步长减到最小仍失败才判定
     # 不可达。
     step = max_step
     p_prev, m_prev, orbit_prev = p, m, orbit
@@ -206,7 +206,7 @@ def _walk_family(
     if bracket is None:
         raise CR3BPOrbitError(f"族参数行走 {max_iter} 步内未跨过目标 {target}")
 
-    # 二分收敛；中点失败时试 1/4、3/4 点（绕开共振缝隙）
+    # 二分收敛。中点失败时试 1/4、3/4 点（绕开共振缝隙）
     p_lo, p_hi, orbit_lo, orbit_hi = bracket
     m_lo = measure(orbit_lo)
     for _ in range(max_iter):

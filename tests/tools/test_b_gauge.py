@@ -1,7 +1,7 @@
 """剪切规范修正的解析核对（#1002）。
 
-修正只需要长期 B 的采样与节点数组，这里用解析构造的 B 检查 gamma 的定义、滑动平均的
-边界、修正后尺寸列与切向列正交，以及剪切系数的相对变化。
+修正只需要长期准 Floquet 变换 B(t) 的采样与节点数组，这里用解析构造的 B 检查 gamma
+的定义、滑动平均的边界、修正后尺寸列与切向列正交，以及剪切系数的相对变化。
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ _TANGENT = _TANGENT / np.linalg.norm(_TANGENT)
 
 
 def _synthetic_b() -> tuple[LongTermB, np.ndarray, np.ndarray]:
-    """构造 b2 = gamma(t) b1 + 正交分量的长期 B，返回 B、gamma 与年份。"""
+    """构造 b2 = gamma(t) b1 + 正交分量的长期准 Floquet 变换 B(t)，返回 B、gamma 与年份。"""
     sample_et = -(_NODES - 1) * 2.0 * DAY_S + 0.5 * DAY_S * np.arange(4 * (_NODES - 1) + 1)
     node_et = sample_et[::4]
     years = sample_et / DAY_S / 365.25
@@ -136,7 +136,7 @@ def test_gauge_recovers_gamma_and_removes_shear() -> None:
 
 
 def test_gauge_products_are_written(tmp_path: Path) -> None:
-    """产物含诊断量与校验和。"""
+    """结果文件含诊断量与校验和。"""
     long_term_b, _gamma, _years = _synthetic_b()
     gauge = shear_gauge(long_term_b)
     manifest = write_products(tmp_path, gauge, command=["test"])

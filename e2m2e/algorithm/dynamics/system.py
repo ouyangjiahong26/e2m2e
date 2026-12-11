@@ -43,7 +43,7 @@ class System(abc.ABC):
         """获取指定天体的引力参数。
 
         Args:
-            body: 天体标识。CR3BP 系统接受 "primary"/"secondary"；
+            body: 天体标识。CR3BP 系统接受 "primary"/"secondary"。
                 星历系统接受 SPICE 天体名称（如 "EARTH"、"MOON"）。
 
         Returns:

@@ -28,7 +28,7 @@ class ImpulsivePropulsion:
         """初始化脉冲推进模型。
 
         Args:
-            normal: 轨道面法向量；``None`` 时使用 ``[0.0, 0.0, 1.0]``。
+            normal: 轨道面法向量。``None`` 时使用 ``[0.0, 0.0, 1.0]``。
         """
         if normal is None:
             self.normal = np.array([0.0, 0.0, 1.0])
@@ -67,7 +67,7 @@ class ImpulsivePropulsion:
         if norm_nd < 1e-10:
             if beta != 0.0:
                 # 法向退化（速度方向与轨道面法向平行）且法向分量被请求：
-                # 方向未定义；静默替换为任意 [1,0,0] 会谎报一个与几何无关
+                # 方向未定义。静默替换为任意 [1,0,0] 会谎报一个与几何无关
                 # 的方向，故直接报错。beta=0（纯切向）时法向不贡献，不受影响。
                 raise ValueError("轨道面法向退化：速度方向与法向量平行，法向分量未定义")
             normal_dir = np.zeros(3)

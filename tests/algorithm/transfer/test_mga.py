@@ -2,9 +2,10 @@
 
 验收按 ADR 0055 决策 5 分三类 oracle：
 
-- ① 闭式双路径互证：转角闭式 ``delta(r_p)`` ↔ 反闭式 ``r_p(delta)`` ↔ 独立撞击参数路径；
+- ① 闭式双路径互证：转角闭式 ``delta(r_p)`` 与反闭式 ``r_p(delta)`` 互为逆运算，
+  并与独立撞击参数路径一致。
 - ② 守恒量：日心比能量差 ``= v_body·Delta vinf ``、日心 Tisserand 借力前后不变
-  （参考圆轨道上恒等 ``3 - vinf^2/v_c^2``）；
+  （参考圆轨道上恒等 ``3 - vinf^2/v_c^2``）。
 - ③ 零退化：``vinf out → vinf in`` 时 ``delta→0``、``r_p→inf ``、
   ``Delta T→0``、``Delta epsilon→0``。
 
@@ -37,7 +38,7 @@ BODY_STATE = np.array([A_REF, 0.0, 0.0, 0.0, V_CIRC, 0.0])
 BODY_VELOCITY = BODY_STATE[3:]
 
 #: 地球/金星/火星/木星量级的 (r_p, vinf, 天体 GM) 组合：闭式双路径互证与
-#: 具体权威口径无关，GM 取量级值。
+#: 具体权威取值无关，GM 取量级值。
 _FLYBY_CASES = [
     (7000.0, 5.0, 3.986004418e5),  # 地球量级
     (6500.0, 8.0, 3.24859e5),  # 金星量级
@@ -49,7 +50,7 @@ _FLYBY_CASES = [
 def _rotate_perifocal_to_j2000(
     vec: np.ndarray, raan: float, inclination: float, argp: float
 ) -> np.ndarray:
-    """近焦点系矢量 → J2000：``Rz(Omega)·Rx(i)·Rz(omega)``。"""
+    """近焦点系矢量换算为 J2000：``Rz(Omega)·Rx(i)·Rz(omega)``。"""
     cos_w, sin_w = math.cos(argp), math.sin(argp)
     cos_i, sin_i = math.cos(inclination), math.sin(inclination)
     cos_o, sin_o = math.cos(raan), math.sin(raan)
@@ -62,7 +63,7 @@ def _rotate_perifocal_to_j2000(
 def _state_from_elements(
     a: float, e: float, inclination: float, raan: float, argp: float, nu: float
 ) -> tuple[np.ndarray, np.ndarray]:
-    """经典根数 → 日心 J2000 状态（km, km/s），定义级对照用。"""
+    """经典根数换算为日心 J2000 状态（km, km/s），定义级对照用。"""
     p = a * (1.0 - e * e)
     radius = p / (1.0 + e * math.cos(nu))
     r_perifocal = np.array([radius * math.cos(nu), radius * math.sin(nu), 0.0])
@@ -112,11 +113,11 @@ class TestFlybyTurnAngle:
         assert deltas[0] < deltas[1] < deltas[2]
 
     def test_zero_turn_angle_gives_infinite_pericenter(self):
-        """delta == 0 是零退化极限：近心点半径 → inf （无几何约束）。"""
+        """delta == 0 是零退化极限：近心点半径趋于 inf（无几何约束）。"""
         assert flyby_pericenter_radius(0.0, 5.0, 3.986004418e5) == math.inf
 
     def test_turn_angle_limit_is_pi(self):
-        """r_p → 0 时 delta → pi（掠地极限）：
+        """r_p 趋于 0 时 delta 趋于 pi（掠地极限）：
         pi - delta approx 2·sqrt(2·r_p·vinf^2/mu) approx 7.1e-7。
         """
         assert flyby_turn_angle(1e-9, 5.0, 3.986004418e5) == pytest.approx(math.pi, abs=1e-6)
@@ -159,10 +160,10 @@ class TestHeliocentricTisserand:
         )
 
     def test_reference_plane_must_be_body_orbit_plane(self):
-        """参考面取天体轨道面：倾斜参考轨道下赤道极点口径系统性偏低（回归守卫）。
+        """参考面取天体轨道面：倾斜参考轨道下按赤道极点定义的结果系统性偏低（回归检查）。
 
         合成行星轨道面绕 x 轴倾斜 23.44°（类黄道面对赤道面）。用赤道极点作参考面
-        时第二项被 cos(23.44°) 压低，恒等式 ``T = 3 - vinf^2/v_c^2`` 不成立；取天体
+        时第二项被 cos(23.44°) 压低，恒等式 ``T = 3 - vinf^2/v_c^2`` 不成立。取天体
         轨道法向后恒等式恢复。
         """
         tilt = math.radians(23.44)
@@ -182,7 +183,7 @@ class TestHeliocentricTisserand:
         expected = 3.0 - float(np.dot(v_inf, v_inf)) / V_CIRC**2
         on_plane = heliocentric_tisserand(body_state[:3], velocity + v_inf, MU_SUN, a_ref, normal)
         assert on_plane == pytest.approx(expected, rel=1e-12)
-        # 赤道极点口径（默认）在同一状态上偏离恒等式：本次修复的病灶正是这一系统性偏差
+        # 赤道极点定义（默认）在同一状态上偏离恒等式：本次修复要解决的正是这一系统性偏差
         equatorial = heliocentric_tisserand(body_state[:3], velocity + v_inf, MU_SUN, a_ref)
         assert abs(equatorial - on_plane) > 0.1
 
@@ -214,7 +215,7 @@ class TestEvaluateFlyby:
         )
 
     def test_equal_norm_energy_identity_and_tisserand(self):
-        """② 等模旋转：|Delta vinf| 只改方向 → Delta epsilon = v_body·Delta vinf 、T 不变。"""
+        """② 等模旋转：|Delta vinf| 只改方向，Delta epsilon = v_body·Delta vinf、T 不变。"""
         v_inf_in = np.array([0.5, -1.5, 3.0])
         v_inf_out = _rotate_about_axis(v_inf_in, np.array([1.0, 2.0, 3.0]), 0.7)
         evaluation = self._evaluation(v_inf_in, v_inf_out)
@@ -227,7 +228,7 @@ class TestEvaluateFlyby:
             float(np.dot(v_inf_in, v_inf_out)) / (norm_in * float(np.linalg.norm(v_inf_out)))
         )
         assert evaluation.turn_angle_rad == pytest.approx(expected_angle, abs=1e-12)
-        # 日心比能量差恒等于 v_body·(vinf out - vinf in)（|vinf| 相等时）；双边比较才是否掉符号错
+        # 日心比能量差恒等于 v_body·(vinf out - vinf in)（|vinf| 相等时）。双边比较才是否掉符号错
         delta_energy = _specific_energy(
             BODY_STATE[:3], BODY_VELOCITY + v_inf_out
         ) - _specific_energy(BODY_STATE[:3], BODY_VELOCITY + v_inf_in)
@@ -246,7 +247,7 @@ class TestEvaluateFlyby:
         assert evaluation.turn_angle_rad == 0.0
 
     def test_rejects_below_pericenter_floor(self):
-        """r_p 低于下限即剔除；delta == 0（r_p = inf）恒通过下限。"""
+        """r_p 低于下限即剔除。delta == 0（r_p = inf）恒通过下限。"""
         deep = _rotate_about_axis(np.array([0.0, 5.0, 0.0]), np.array([0.0, 0.0, 1.0]), 2.5)
         assert self._evaluation([0.0, 5.0, 0.0], deep, r_p_min=1e12) is None
         collinear = self._evaluation([0.0, 5.0, 0.0], [0.0, 5.0, 0.0], r_p_min=1e12)
@@ -254,11 +255,11 @@ class TestEvaluateFlyby:
         assert collinear.pericenter_radius_km == math.inf
 
     def test_rejects_zero_relative_velocity(self):
-        """与天体同速（vinf = 0）时转角与近心点半径无定义 → 剔除。"""
+        """与天体同速（vinf = 0）时转角与近心点半径无定义，应剔除。"""
         assert self._evaluation([0.0, 0.0, 0.0], [0.0, 0.0, 0.0]) is None
 
     def test_zero_degeneracy_limit(self):
-        """③ theta → 0：delta → 0、r_p → inf 、Delta T → 0、Delta epsilon → 0；
+        """③ theta 趋于 0：delta 趋于 0、r_p 趋于 inf、Delta T 趋于 0、Delta epsilon 趋于 0。
         r_p 随 theta 单调递减。
 
         转轴取 perp vinf （Rodrigues 转角即两向量夹角），使 delta 与 theta 可直接对照。

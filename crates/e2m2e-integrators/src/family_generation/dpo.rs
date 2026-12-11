@@ -7,13 +7,13 @@ use super::common::{correct_dpo_fixed_x, jacobi_constant, Failure, SEED_DPO_X0};
 use super::types::{Context, Member, Outcome, PeriodicOrbit};
 
 /// 名义延拓步长（x0 方向）。DPO 主族在种子附近对步长更敏感，0.002 会在
-/// 数步内跳到多圈或另一条单圈分支，0.001 稳定；失败时仍减半重试。
+/// 数步内跳到多圈或另一条单圈分支，0.001 稳定。失败时仍减半重试。
 const STEP_X0: f64 = 0.001;
 const MIN_STEP_X0: f64 = 1e-4;
-/// 单方向行走的步数预算（兜底；正常在成员满额或越过窗口边界处停止）。
+/// 单方向行走的步数预算（备用限制，正常在成员满额或越过窗口边界处停止）。
 const STEP_BUDGET: usize = 800;
 /// 相邻链点 Jacobi 常数差上限（无量纲）。DPO 主族在 x0 步长 0.001 下
-/// 实测最大差约 3.5e-2；超过 0.1 视为跳支，减半步长重试。
+/// 实测最大差约 3.5e-2。超过 0.1 视为跳支，减半步长重试。
 const MAX_JACOBI_GAP: f64 = 0.1;
 
 pub(crate) fn generate(
@@ -40,7 +40,7 @@ pub(crate) fn generate(
         Err(failure) => return Ok(failure_outcome(member_limit, Vec::new(), failure)),
     };
 
-    // 先按请求方向行走，再走反方向补齐窗口另一侧；单侧窗口可能先走
+    // 先按请求方向行走，再走反方向补齐窗口另一侧。单侧窗口可能先走
     // 背离方向一步即越过边界，反向行走仍覆盖请求窗口。
     let directions = [primary, -primary];
     let mut members: Vec<Member> = Vec::new();

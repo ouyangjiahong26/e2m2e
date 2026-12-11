@@ -110,10 +110,10 @@ def design_axial_family(
         libration_point: 平动点编号（1=L1, 2=L2）。
         max_amplitude_km: 族振幅上限（km），带符号区分上/下族。
         n_orbits: 族成员数量上限。
-        dynamics: CR3BP 动力学；缺省构造标准地月系统。
+        dynamics: CR3BP 动力学，缺省构造标准地月系统。
 
     Returns:
-        :class:`FamilyGenerationResult`；``family`` 是 Axial 成员组成的
+        :class:`FamilyGenerationResult`。``family`` 是 Axial 成员组成的
         ``OrbitFamily``（``family_type="axial"``）。
     """
     if libration_point not in (1, 2):

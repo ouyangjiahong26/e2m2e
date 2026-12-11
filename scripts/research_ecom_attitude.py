@@ -1,22 +1,22 @@
-"""ECOM 面板姿态档研究变体（#958）。
+"""ECOM 姿态模式研究变体（#958）。
 
-模型卡
+模型说明
 ======
 
-一、背景与贡献
+一、背景与本模块的内容
 --------------
 
-master 的 #982 已经把生产 ECOM 的幅角改为按状态计算的几何量
+master 的 #982 已经把包内 ECOM 实现的幅角改为按状态计算的几何量
 ``u = atan2(r 点乘 b, r 点乘 d)``，Y 取轨道法向 ``normalize(r 叉乘 v)``，
-B 取 ``D 叉乘 Y`` 且不归一化，Rust 扩展 ABI 升到 41。生产 ECOM 不接收
+B 取 ``D 叉乘 Y`` 且不归一化，Rust 扩展 ABI 升到 41。包内 ECOM 实现不接收
 姿态输入，因此它的 Y 是轨道法向，不表示实际太阳帆板轴。
 
-本模块在研究脚本内实现面板姿态档，不修改 ``e2m2e/`` 生产代码，也不新增
-公开 API。研究变体的价值是面板轴 Y 与对应的 D、Y、B 时间线，覆盖太阳指向、
-LVLH、自旋三类确定性姿态。u 沿用生产 ECOM 的几何定义，所以三类姿态与
-production 档共用同一组 dyb 周期项相位，差别只在帆板轴 Y 与 B。
+本模块在研究脚本内实现姿态模式，不修改 ``e2m2e/`` 下的包内实现，也不新增
+公开 API。研究变体给出帆板轴 Y 与对应的 D、Y、B 时间线，覆盖太阳指向、
+LVLH、自旋三类确定性姿态。u 沿用包内 ECOM 实现的几何定义，所以三类姿态与
+production 模式共用同一组 dyb 周期项相位，差别只在帆板轴 Y 与 B。
 
-加速度公式沿用生产 ECOM 的 9 系数 DYB 参数化：
+加速度公式沿用包内 ECOM 实现的 9 系数 DYB 参数化：
 
     a = a0 [ (1 + dyb1 cos u + dyb2 sin u + dyb3 cos 2u + dyb4 sin 2u) D
              + (dyb5 cos u + dyb6 sin u) Y
@@ -32,13 +32,13 @@ production 档共用同一组 dyb 周期项相位，差别只在帆板轴 Y 与 
 - D 是太阳到航天器的单位向量，即 unit(sc_pos - sun_pos)。它同时是光压
   加速度的物理方向，背离太阳。多数 DFH 文献把 D 写成航天器到太阳的单位
   向量并在 D0 上带负号，本模块取仓库符号。
-- Y 是帆板旋转轴。production 档取轨道法向，三类研究姿态档取各自的面板轴。
-- B 等于 D 叉乘 Y。生产 ECOM 不归一化 B，模长为 D 与 Y 夹角的正弦。
+- Y 是帆板轴。production 模式取轨道法向，三类研究姿态模式取各自的帆板轴。
+- B 等于 D 叉乘 Y。包内 ECOM 实现不归一化 B，模长为 D 与 Y 夹角的正弦。
 
-三、太阳角 u 的定义
+三、幅角 u 的定义
 -------------------
 
-生产 ECOM 的 u 取
+包内 ECOM 实现的 u 取
 
     u = atan2(r 点乘 b, r 点乘 d)
 
@@ -46,44 +46,44 @@ r 是传播原点到航天器的位置，d 与 b 是 D 与 B 向量。B 为零�
 保持有限。u 是 D 的面内投影到 r 的有符号夹角，覆盖负 pi 到 pi。由于 D 背离
 太阳，u 在航天器位于轨道面内的太阳投影方向时取 pi，在相反方向取 0，即
 u 等于 pi 为当地正午，u 等于 0 为当地午夜。u 只由轨道几何与太阳方向决定，
-面板姿态档不改变 u。
+姿态模式不改变 u。
 
 与 DFH 原文的差异：
 
 - DFH 的 ECOM1 把 u 取为相对升交点的纬度幅角，ECOM2 才用相对太阳投影的
-  差值。生产 ECOM 与外部系数的相位零点需要按 D 的符号与 u 的零点单独核对。
+  差值。包内 ECOM 实现与外部系数的相位零点需要按 D 的符号与 u 的零点单独核对。
 - 文献中的周期项布局与仓库的 9 系数布局不同。仓库是 1 个常数项加 4 个 D
   项、2 个 Y 项、2 个 B 项。经典 ECOM1 是每个方向 3 项，ECOM2 是 D 方向
   偶数阶、B 方向奇数阶。
-- D 与 Y 的符号在不同文献中不一致。本模块固定为仓库与生产 ECOM 的约定。
+- D 与 Y 的符号在不同文献中不一致。本模块固定为仓库与包内 ECOM 实现的约定。
 
-四、确定性姿态档
+四、确定性姿态模式
 ----------------
 
-每个姿态档只改变帆板旋转轴 Y。D 与 u 取生产 ECOM 的结果，B 由 D 叉乘 Y
-闭合。姿态档先把候选轴对 D 做正交化，正交化后模长不足阈值时按各自的固定
-顺序回退，保证确定性。
+每个姿态模式只改变帆板轴 Y。D 与 u 取包内 ECOM 实现的结果，B 由 D 叉乘 Y
+闭合。姿态模式先把候选轴对 D 做正交化，正交化后模长不足阈值时按各自的固定
+顺序改用备用轴，保证确定性。
 
-1. production：复刻 ABI 41 的生产 ECOM 帧。Y 取轨道法向 unit(r 叉乘 v)，
-   B 取 D 叉乘 Y 且不归一化，用于对拍。
-2. 太阳指向（sun_pointing）：星体太阳轴指向太阳，帆板旋转轴取轨道法向在
+1. production：复刻 ABI 41 包内 ECOM 实现的帧。Y 取轨道法向 unit(r 叉乘 v)，
+   B 取 D 叉乘 Y 且不归一化，用于数值比对。
+2. 太阳指向（sun_pointing）：星体太阳轴指向太阳，帆板轴取轨道法向在
    垂直于太阳方向平面内的投影。这是常见的偏航导引太阳指向姿态。候选轴
-   退化时按惯性 x、y、z 轴顺序回退。
-3. 局部轨道系（lvlh）：星体轴与局部轨道系对齐，帆板旋转轴取沿迹轴，再对
+   退化时依次改用惯性 x、y、z 轴。
+3. 局部轨道系（lvlh）：星体轴与局部轨道系对齐，帆板轴取沿迹轴，再对
    D 正交化。局部轨道系取 R 等于 unit(r)，N 等于 unit(r 叉乘 v)，T 等于
-   N 叉乘 R。候选轴退化时先退回轨道径向 R，再退回轨道法向 N，最后按惯性
-   x、y、z 轴顺序回退。
-4. 自旋（spin）：帆板旋转轴绕固定自旋轴 k 按给定相位旋转，再对 D 正交化。
+   N 叉乘 R。候选轴退化时先改用轨道径向 R，再改用轨道法向 N，最后按 x、y、z
+   的顺序改用惯性轴。
+4. 自旋（spin）：帆板轴绕固定自旋轴 k 按给定相位旋转，再对 D 正交化。
    自旋轴缺省取轨道法向，相位由调用方显式给出，因此时间线确定。候选轴
-   退化时按惯性 x、y、z 轴顺序回退。
+   退化时依次改用惯性 x、y、z 轴。
 
-五、与生产 ECOM 的对拍
+五、与包内 ECOM 实现的数值比对
 ----------------------
 
-对拍直接调用 ABI 41 的 ``ecom_acceleration``，传入同一时刻的位置、速度与
-dyb 系数。研究脚本的 production 档按同样的 D、Y、B 与 u 计算 Python 参考
+数值比对直接调用 ABI 41 的 ``ecom_acceleration``，传入同一时刻的位置、速度与
+dyb 系数。研究脚本的 production 模式按同样的 D、Y、B 与 u 计算 Python 参考
 加速度。逐项与整组 dyb 的残差应小于 1e-12 m/s^2。Python 参考公式的 B 项
-使用未归一化的 B，与生产 ECOM 一致。
+使用未归一化的 B，与包内 ECOM 实现一致。
 
 运行方式（在仓库根执行，先 make dev 构建 Rust 扩展）：
 
@@ -183,7 +183,7 @@ def _orthogonalized_axis(
     *,
     label: str,
 ) -> FloatArray:
-    """取 candidate 对 axis 正交化后的单位轴，退化时按顺序退回 fallbacks。"""
+    """取 candidate 对 axis 正交化后的单位轴，退化时按顺序改用 fallbacks 里的轴。"""
     for item in (candidate, *fallbacks):
         projected = _project_perpendicular(item, axis)
         length = _norm(projected)
@@ -206,7 +206,7 @@ def production_frame(
     sc_vel: npt.ArrayLike,
     sun_pos: npt.ArrayLike,
 ) -> tuple[FloatArray, FloatArray, FloatArray, float, float]:
-    """复刻 ABI 41 生产 ECOM 的 D、Y、B 与几何角 u。
+    """复刻 ABI 41 包内 ECOM 实现的 D、Y、B 与几何角 u。
 
     D 为太阳到航天器的单位向量。Y 取轨道法向 unit(r 叉乘 v)。角动量退化
     时依次改用 z 轴与 x 轴构造。B 等于 D 叉乘 Y，不归一化。u 取
@@ -257,14 +257,14 @@ def production_frame(
 
 @dataclass(frozen=True)
 class EcomAttitudeFrame:
-    """某一时刻的 ECOM 姿态帧与太阳角。
+    """某一时刻的 ECOM 姿态帧与幅角 u。
 
     Attributes:
-        profile: 姿态档名称。
+        profile: 姿态模式名称。
         d: D 轴单位向量。
         y: Y 轴单位向量。
-        b: B 轴。production 档不归一化，面板姿态档的 B 为单位向量。
-        u: 生产 ECOM 的几何角（rad）。
+        b: B 轴。production 模式不归一化，姿态模式的 B 为单位向量。
+        u: 包内 ECOM 实现的几何角（rad）。
         r_sun_km: 航天器到太阳的距离（km）。
     """
 
@@ -286,16 +286,16 @@ def build_frame(
     spin_axis: npt.ArrayLike | None = None,
     spin_phase: float = 0.0,
 ) -> EcomAttitudeFrame:
-    """按姿态档构造某一时刻的 ECOM 帧。
+    """按姿态模式构造某一时刻的 ECOM 帧。
 
-    D 与 u 取 production 档的结果，面板姿态档只替换帆板轴 Y 与 B。
+    D 与 u 取 production 模式的结果，姿态模式只替换帆板轴 Y 与 B。
 
     Args:
-        profile: 姿态档名称，取 production、sun_pointing、lvlh、spin。
+        profile: 姿态模式名称，取 production、sun_pointing、lvlh、spin。
         sc_pos: 航天器位置（km）。
         sc_vel: 航天器速度（km/s）。
         sun_pos: 太阳位置（km）。
-        u_override: 非 None 时覆盖生产 ECOM 的几何角，供公式测试使用。
+        u_override: 非 None 时覆盖包内 ECOM 实现的几何角，供公式测试使用。
         spin_axis: 自旋轴，缺省取轨道法向。
         spin_phase: 自旋相位（rad）。
 
@@ -303,7 +303,7 @@ def build_frame(
         该时刻的姿态帧。
 
     Raises:
-        ValueError: 姿态档未知，或所需几何量退化。
+        ValueError: 姿态模式未知，或所需几何量退化。
     """
     position = _as_vector(sc_pos, name="sc_pos")
     velocity = _as_vector(sc_vel, name="sc_vel")
@@ -313,12 +313,12 @@ def build_frame(
         pass
     elif profile == "sun_pointing":
         n_hat = _orbit_normal(position, velocity)
-        y_hat = _orthogonalized_axis(n_hat, d_hat, _INERTIAL_AXES, label="太阳指向档 Y 轴")
+        y_hat = _orthogonalized_axis(n_hat, d_hat, _INERTIAL_AXES, label="太阳指向模式 Y 轴")
         b_hat = _cross(d_hat, y_hat)
     elif profile == "lvlh":
         r_hat, t_hat, n_hat = _lvlh_axes(position, velocity)
         y_hat = _orthogonalized_axis(
-            t_hat, d_hat, (r_hat, n_hat, *_INERTIAL_AXES), label="局部轨道系档 Y 轴"
+            t_hat, d_hat, (r_hat, n_hat, *_INERTIAL_AXES), label="局部轨道系模式 Y 轴"
         )
         b_hat = _cross(d_hat, y_hat)
     elif profile == "spin":
@@ -329,10 +329,10 @@ def build_frame(
         )
         e1, e2 = _spin_basis(axis)
         y_raw = math.cos(spin_phase) * e1 + math.sin(spin_phase) * e2
-        y_hat = _orthogonalized_axis(y_raw, d_hat, _INERTIAL_AXES, label="自旋档 Y 轴")
+        y_hat = _orthogonalized_axis(y_raw, d_hat, _INERTIAL_AXES, label="自旋模式 Y 轴")
         b_hat = _cross(d_hat, y_hat)
     else:
-        raise ValueError(f"未知姿态档 {profile!r}")
+        raise ValueError(f"未知姿态模式 {profile!r}")
 
     if u_override is not None:
         u = float(u_override)
@@ -354,7 +354,7 @@ def dyb_term_axis(index: int) -> str:
 
 
 def dyb_term_factor(index: int, u: float) -> float:
-    """返回 dyb 分量在太阳角 u 处的三角函数因子。
+    """返回 dyb 分量在幅角 u 处的三角函数因子。
 
     下标 0 是整体幅值，因子记作 1。其余下标按 Rust ECOM 布局取值。
     """
@@ -383,8 +383,8 @@ def ecom_acceleration_si(
 
     Args:
         dyb: 长度 9 的 DYB 系数。
-        frame: 姿态帧与太阳角。
-        flux: 阴影因子，全光照为 1。
+        frame: 姿态帧与幅角 u。
+        flux: 阴影光照份额，全光照为 1。
 
     Returns:
         惯性系加速度（m/s^2），形状 (3,)。
@@ -426,9 +426,9 @@ def dyb_term_acceleration_si(
 
     Args:
         index: dyb 下标，0 到 8。
-        frame: 姿态帧与太阳角。
+        frame: 姿态帧与幅角 u。
         dyb0: 整体幅值系数。
-        flux: 阴影因子。
+        flux: 阴影光照份额。
 
     Returns:
         该分量的加速度（m/s^2），形状 (3,)。
@@ -442,12 +442,12 @@ def dyb_term_acceleration_si(
 
 @dataclass(frozen=True)
 class EcomTimeline:
-    """一条姿态档时间线。
+    """一条姿态模式时间线。
 
     Attributes:
-        profile: 姿态档名称。
+        profile: 姿态模式名称。
         time_s: 采样时刻（s）。
-        u: 太阳角（rad）。
+        u: 幅角 u（rad）。
         d: D 轴时间线，形状 (N, 3)。
         y: Y 轴时间线，形状 (N, 3)。
         b: B 轴时间线，形状 (N, 3)。
@@ -477,7 +477,7 @@ def build_timeline(
     """沿给定状态与太阳位置时间线构造姿态帧和加速度。
 
     Args:
-        profile: 姿态档名称。
+        profile: 姿态模式名称。
         time_s: 采样时刻（s），形状 (N,)。
         states: 航天器状态（km, km/s），形状 (N, 6)。
         sun_positions: 太阳位置（km），形状 (N, 3)。
@@ -546,7 +546,7 @@ def circular_orbit_state(
 
 
 def _iter_profiles() -> tuple[ProfileName, ...]:
-    """返回报告使用的姿态档顺序。"""
+    """返回报告使用的姿态模式顺序。"""
     return ("production", "sun_pointing", "lvlh", "spin")
 
 
@@ -556,8 +556,8 @@ def _format_vector(vector: FloatArray) -> str:
 
 
 def write_timeline_markdown(timelines: list[EcomTimeline], path: Path) -> None:
-    """把各姿态档的 D、Y、B 与 u 时间线写成 Markdown 表格。"""
-    lines = ["# ECOM 姿态档时间线（#958）", ""]
+    """把各姿态模式的 D、Y、B 与 u 时间线写成 Markdown 表格。"""
+    lines = ["# ECOM 姿态模式时间线（#958）", ""]
     for timeline in timelines:
         lines.append(f"## {timeline.profile}")
         lines.append("")
@@ -646,7 +646,7 @@ def _rust_ecom_acceleration_si(
     state: FloatArray,
     dyb: FloatArray,
 ) -> FloatArray:
-    """调用 ABI 41 生产 ECOM 的单点加速度，返回 m/s^2。"""
+    """调用 ABI 41 包内 ECOM 实现的单点加速度，返回 m/s^2。"""
     acceleration_km_s2 = api.ecom_acceleration(
         et,
         [float(value) for value in state[:3]],
@@ -665,7 +665,7 @@ def compare_rust_ecom_production(
     states: list[FloatArray],
     dyb_cases: list[FloatArray],
 ) -> tuple[float, list[tuple[int, int, float]]]:
-    """逐点比较 ABI 41 生产 ECOM 与研究脚本 production 档的加速度。
+    """逐点比较 ABI 41 包内 ECOM 实现与研究脚本 production 模式的加速度。
 
     Args:
         api: Rust 扩展符号集合。
@@ -690,7 +690,7 @@ def compare_rust_ecom_production(
 
 
 def _term_acceleration_at_phase(index: int, frame: EcomAttitudeFrame, u: float) -> FloatArray:
-    """返回单个 dyb 分量在给定太阳角处的加速度（m/s^2）。"""
+    """返回单个 dyb 分量在给定幅角 u 处的加速度（m/s^2）。"""
     pressure = SOLAR_PRESSURE_1AU * (AU_KM / frame.r_sun_km) ** 2
     axes = {"D": frame.d, "Y": frame.y, "B": frame.b}
     return pressure * dyb_term_factor(index, u) * axes[dyb_term_axis(index)]
@@ -702,10 +702,10 @@ def _term_profile_rows(
     velocities: FloatArray,
     sun_positions: FloatArray,
 ) -> list[tuple[int, str, list[float]]]:
-    """返回每个 dyb 分量在各姿态档下的加速度均方根。
+    """返回每个 dyb 分量在各姿态模式下的加速度均方根。
 
-    每行是 (dyb 下标, 轴, 各姿态档的均方根列表)，单位 m/s^2。D 方向的
-    分量只依赖 D 与 u，各档应相同。Y 与 B 方向的分量随面板轴变化。
+    每行是 (dyb 下标, 轴, 各姿态模式的均方根列表)，单位 m/s^2。D 方向的
+    分量只依赖 D 与 u，各姿态模式应相同。Y 与 B 方向的分量随帆板轴变化。
     """
     frames_by_profile = {
         profile: [
@@ -730,7 +730,7 @@ def _term_profile_rows(
 
 
 def _run(args: argparse.Namespace) -> int:
-    """执行时间线生成与 ABI 41 生产 ECOM 对拍。"""
+    """执行时间线生成，并与 ABI 41 包内 ECOM 实现做数值比对。"""
     api = _RustApi()
     kernel = _find_kernel(args.kernel)
     api.spice_furnsh(str(kernel))
@@ -771,7 +771,7 @@ def _run(args: argparse.Namespace) -> int:
         print(f"采样点: {times.shape[0]}, dyb: {[float(value) for value in dyb]}")
         production = timelines[0]
         print("")
-        print("姿态档时间线概要")
+        print("姿态模式时间线概要")
         for timeline in timelines:
             acceleration_rms = float(np.sqrt(np.mean(np.sum(timeline.acceleration**2, axis=1))))
             unwrapped = np.unwrap(timeline.u)
@@ -782,13 +782,13 @@ def _run(args: argparse.Namespace) -> int:
                 f"  {timeline.profile:12s} u 范围 "
                 f"[{timeline.u.min(): .6f}, {timeline.u.max(): .6f}] rad, "
                 f"采样区间累计推进 {advance: .6f} rad, "
-                f"面板轴与轨道法向的平均夹角 {panel_angle_deg: .3f} deg, "
+                f"帆板轴与轨道法向的平均夹角 {panel_angle_deg: .3f} deg, "
                 f"加速度均方根 {acceleration_rms:.6e} m/s^2"
             )
         print("")
 
         profiles = _iter_profiles()
-        print("dyb 逐项作用（各姿态档的均方根加速度，单位 m/s^2）")
+        print("dyb 逐项作用（各姿态模式的均方根加速度，单位 m/s^2）")
         print("  下标  轴  " + "  ".join(f"{profile:>12s}" for profile in profiles))
         rows = _term_profile_rows(profiles, states[:, :3], states[:, 3:], sun_positions)
         for term, axis, rms_values in rows:
@@ -825,7 +825,7 @@ def _run(args: argparse.Namespace) -> int:
         worst, residuals = compare_rust_ecom_production(
             api, et, sun_pos, comparison_states, dyb_cases
         )
-        print("与 ABI 41 生产 ECOM 单点加速度的对拍")
+        print("与 ABI 41 包内 ECOM 单点加速度的数值比对")
         print(f"  状态数: {len(comparison_states)}, dyb 组数: {len(dyb_cases)}")
         print(f"  最大加速度残差: {worst:.6e} m/s^2")
         for state_index, dyb_index, residual in residuals:
@@ -837,9 +837,9 @@ def _run(args: argparse.Namespace) -> int:
                 label = f"分量 {dyb_index} ({dyb_term_axis(dyb_index)})"
             print(f"  样例 状态 0 {label}: 残差 {residual:.6e} m/s^2")
         if worst >= 1e-12:
-            print("对拍失败：残差超过 1e-12 m/s^2", flush=True)
+            print("数值比对失败：残差超过 1e-12 m/s^2", flush=True)
             return 1
-        print("对拍通过：残差小于 1e-12 m/s^2")
+        print("数值比对通过：残差小于 1e-12 m/s^2")
         return 0
     finally:
         api.spice_unload(str(kernel))
@@ -848,7 +848,7 @@ def _run(args: argparse.Namespace) -> int:
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """解析命令行参数。"""
     parser = argparse.ArgumentParser(
-        description="ECOM 面板姿态档研究变体（#958）",
+        description="ECOM 姿态模式研究变体（#958）",
     )
     parser.add_argument(
         "--kernel",

@@ -6,13 +6,13 @@ CSPICE 源码就地编译，国内网络常不可达，构建时 TCP 超时）�
 （generic 包 ``cspice`` 版本 ``v1`` 的文件 ``cspice-windows.zip`` /
 ``cspice-linux.zip`` / ``cspice-linux-aarch64.zip``），解压后把 ``mice_{platform}``
 目录作为 ``CSPICE_DIR`` 输出。``cspice-rs-sys`` 的 build.rs 检测到
-``CSPICE_DIR`` 即使用之；缺 ``CSPICE_DIR`` 且未启用 ``downloadcspice`` 时构建直接报错。
+``CSPICE_DIR`` 即使用之。缺 ``CSPICE_DIR`` 且未启用 ``downloadcspice`` 时构建直接报错。
 
 文件按操作系统 × 架构选择：x86_64 Linux 与 aarch64 Linux 各自独立的 zip
 （``cspice-linux.zip`` / ``cspice-linux-aarch64.zip``），aarch64 库由专用流水线从
 NAIF 源码包编译后发布到包仓库（NAIF 官方无 Linux ARM64 预编译包）。解压子目录
 按文件区分（x86_64 沿用 MICE 包的 ``mice_linux``，aarch64 为 ``mice_linux_aarch64``），
-避免同一缓存目录下两架构产物互相覆盖。Windows 仅 x86_64，维持原 ``mice_windows``。
+避免同一缓存目录下两架构的构建输出互相覆盖。Windows 仅 x86_64，维持原 ``mice_windows``。
 
 用法：
     python scripts/download_cspice.py [--cache-dir DIR]
@@ -48,7 +48,7 @@ JIHULAB = "https://jihulab.com"
 PROJECT_PATH = "cislunarspace/e2m2e-assets"
 PACKAGE = "cspice"
 VERSION = "v1"
-# (操作系统, 架构) → (包内文件名, 解压后 CSPICE 子目录名)
+# (操作系统, 架构) 对应 (包内文件名, 解压后 CSPICE 子目录名)
 ASSET_BY_PLATFORM = {
     ("windows", "x86_64"): ("cspice-windows.zip", "mice_windows"),
     ("linux", "x86_64"): ("cspice-linux.zip", "mice_linux"),
@@ -139,7 +139,7 @@ def _download(url: str, dest: pathlib.Path) -> None:
         with _safe_opener.open(req) as resp, dest.open("wb") as fh:
             fh.write(resp.read())
     except BaseException:
-        # 半成品文件留存会让缓存的跳过分支误判已下载，删掉再抛
+        # 未下载完的文件留存会让缓存的跳过分支误判已下载，删掉再抛
         dest.unlink(missing_ok=True)
         raise
 

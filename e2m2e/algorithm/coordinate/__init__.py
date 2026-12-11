@@ -1,10 +1,11 @@
-"""坐标转换算法：IAU2006/synodic↔J2000/EPPR↔J2000/GCRS↔EBCRS。
+"""坐标转换算法：IAU2006 与 J2000、synodic 与 J2000、EPPR 与 J2000、GCRS 与 EBCRS
+之间的相互换算。
 
-转换**算法** 归这里（ADR 0011 迁移，源：``core/coordinate/``），
+转换算法归这个包（ADR 0011 迁移，源：``core/coordinate/``），
 ``data/frames/`` 只留数据（EOP/闰秒/历表句柄，ADR 0015）。强化现有
 Axes/Origin/CoordinateSystem 抽象（不新增 Frame 抽象）：所有坐标系表达
 为 Axes + Origin + CoordinateSystem，时空间联合转换作为 CoordinateSystem
-扩展方法。转换算法最终留 Python，Rust 下沉是后续性能优化。
+扩展方法。转换算法最终留在 Python，移入 Rust 层是后续的性能优化。
 """
 
 from __future__ import annotations
@@ -87,7 +88,7 @@ __all__ = [
     "spacetime_convert",
 ]
 
-#: SPICE ET 秒 → JD_TDB 转换基准
+#: 由 SPICE ET 秒换算为 JD_TDB 的基准
 _JD_TDB_AT_ET0 = 2451545.0
 
 
@@ -108,8 +109,8 @@ def spacetime_convert(
             ``ebcrs_to_gcrs``。
         state: 单条状态向量。
         epoch: 时间值（JD_TDB，synodic/EPPR 转换时为无量纲时间 t_nd）。
-        kwargs: 额外参数（``et0_jd`` 参考历元 JD_TDB；``ephemeris_path``
-            GCRS↔EBCRS 必需）。
+        kwargs: 额外参数（``et0_jd`` 是参考历元 JD_TDB，``ephemeris_path``
+            在 GCRS 与 EBCRS 相互换算时必需）。
 
     Returns:
         ``{"state": ndarray, "time": float, "transform_type": str, "details": dict}``
@@ -145,7 +146,9 @@ def spacetime_convert(
     elif transform_type in ("gcrs_to_ebcrs", "ebcrs_to_gcrs"):
         ephemeris_path = kwargs.get("ephemeris_path")
         if not ephemeris_path:
-            raise ValueError("GCRS↔EBCRS 转换需要 ephemeris_path（含时间星历的历表路径）")
+            raise ValueError(
+                "GCRS 与 EBCRS 之间的相互换算需要 ephemeris_path（含时间星历的历表路径）"
+            )
         conv = GCRSEBCRSSystem(ephemeris_path)
     else:
         raise ValueError(f"未知 transform_type: {transform_type!r}")
@@ -168,11 +171,15 @@ def spacetime_convert(
         out_time = et0_jd + t_nd * conv._get_time_unit() / SECONDS_PER_DAY
     elif transform_type == "gcrs_to_ebcrs":
         if state_arr.shape[0] != 3:
-            raise ValueError(f"GCRS→EBCRS 输入应为 3 维位置，实际 {state_arr.shape[0]} 维")
+            raise ValueError(
+                f"由 GCRS 换算为 EBCRS 时输入应为 3 维位置，实际 {state_arr.shape[0]} 维"
+            )
         out_time, result = conv.gcrs_to_ebcrs(float(epoch), state_arr[:3])
     elif transform_type == "ebcrs_to_gcrs":
         if state_arr.shape[0] != 3:
-            raise ValueError(f"EBCRS→GCRS 输入应为 3 维位置，实际 {state_arr.shape[0]} 维")
+            raise ValueError(
+                f"由 EBCRS 换算为 GCRS 时输入应为 3 维位置，实际 {state_arr.shape[0]} 维"
+            )
         out_time, result = conv.ebcrs_to_gcrs(float(epoch), state_arr[:3])
     else:
         raise ValueError(f"未知 transform_type: {transform_type!r}")

@@ -1,8 +1,8 @@
 """SEP 电推进功率模型、Edelbaum 解析近似与螺旋初猜测试（ADR 0055 决策 5）。
 
-oracle 口径：① 闭式公式与 ② 守恒量/不变量用研究级紧容差（实现内复算 rel=1e-12
-与交叉恒等式 rel=1e-9）；⑤ 功率模型为论文模型定义；⑥ 定义性数值仅 NSTAR 公开
-工况点（NASA Glenn 公布的 2.3 kW / 3100 s / 92 mN），逐值给带宽与陷阱注记；
+oracle 约定：① 闭式公式与 ② 守恒量/不变量用研究级紧容差（实现内复算 rel=1e-12
+与交叉恒等式 rel=1e-9）。⑤ 功率模型为论文模型定义。⑥ 定义性数值仅 NSTAR 公开
+工况点（NASA Glenn 公布的 2.3 kW / 3100 s / 92 mN），逐值给带宽与陷阱注记。
 ⑦ 结果性数值（ARM 螺旋）不进断言，登记形式为 ``e2m2e.algorithm.transfer.sep``
 模块 docstring 的“非断言人工对照”段（出处与待补项见该处，本模块不复述该数值）。
 本模块纯解析，无星历/SPICE 依赖。
@@ -35,7 +35,7 @@ from e2m2e.data.constants import AU_KM
 
 pytestmark = pytest.mark.low_thrust
 
-#: 螺旋初猜场景：LEO 6678 km（300 km 高度附近）→ GEO 42164 km。
+#: 螺旋初猜场景：由 LEO 6678 km（300 km 高度附近）到 GEO 42164 km。
 R_LEO_KM = 6678.0
 R_GEO_KM = 42164.0
 V_LEO_KM_S = math.sqrt(MU_EARTH / R_LEO_KM)
@@ -95,20 +95,20 @@ class TestPowerModel:
         ],
     )
     def test_sep_power_validation_errors(self, args):
-        """功率档输入非法（负值、零距离、非有限）即报错。"""
+        """功率模型输入非法（负值、零距离、非有限）即报错。"""
         with pytest.raises(ValueError):
             sep_available_power(*args)
 
     @pytest.mark.parametrize("args", [(-1.0, 500.0), (5000.0, -1.0), (math.nan, 0.0)])
     def test_nep_power_validation_errors(self, args):
-        """NEP 功率档输入非法即报错。"""
+        """NEP 功率模型输入非法即报错。"""
         with pytest.raises(ValueError):
             nep_available_power(*args)
 
 
 @pytest.mark.theory
 class TestThrustMapping:
-    """①/② 功率限制推力映射与质量流口径。"""
+    """①/② 功率限制推力映射与质量流定义。"""
 
     @pytest.mark.parametrize(
         ("power_w", "efficiency", "isp_s"),
@@ -138,8 +138,8 @@ class TestThrustMapping:
         from 1900 s at 0.5 kW to 3100 s at 2.3 kW.”
 
         陷阱注记：eta approx 0.61 系由该满功率工况点经本公式反推的总效率
-        （T·Isp·g_0/(2P) = 0.092·3100·9.81/4600 approx 0.608）；eta 的“总效率 vs 推进
-        效率”与“输入功率进 PPU 还是进推力器”口径随文献而异，±10% 带宽覆盖之。
+        （T·Isp·g_0/(2P) = 0.092·3100·9.81/4600 approx 0.608）。eta 取“总效率”还是
+        “推进效率”，以及“输入功率进 PPU 还是进推力器”，定义随文献而异，±10% 带宽覆盖之。
         """
         thrust = thrust_from_power(2300.0, 0.61, 3100.0)
         assert 0.085 <= thrust <= 0.100
@@ -149,7 +149,7 @@ class TestThrustMapping:
         [(0.1835, 3000.0), (1.0, 2000.0), (0.02, 4500.0)],
     )
     def test_mass_flow_consistency(self, thrust_n, isp_s):
-        """② m_dot = T/(Isp·g_0)，与 thrust_arcs/Rust 力模型同口径。"""
+        """② m_dot = T/(Isp·g_0)，与 thrust_arcs/Rust 力模型定义一致。"""
         assert mass_flow_rate(thrust_n, isp_s) == pytest.approx(
             thrust_n / (isp_s * G0_MPS2), rel=1e-12
         )
@@ -203,7 +203,7 @@ class TestEdelbaum:
         assert edelbaum_delta_v(v1, v2) == pytest.approx(abs(v1 - v2), rel=1e-12)
 
     def test_coplanar_leo_to_geo_magnitude(self):
-        """LEO→GEO 低推力螺旋 Delta V 约 4.65 km/s（Edelbaum 共面文献量级，带宽 0.02）。"""
+        """LEO 到 GEO 的低推力螺旋 Delta V 约 4.65 km/s（Edelbaum 共面文献量级，带宽 0.02）。"""
         delta_v = edelbaum_delta_v(V_LEO_KM_S, V_GEO_KM_S)
         assert abs(V_LEO_KM_S - 7.7258) < 1e-3
         assert abs(V_GEO_KM_S - 3.0747) < 1e-3
@@ -313,7 +313,7 @@ class TestConstantThrustClosedForm:
         ],
     )
     def test_final_mass_roundtrip_with_tsiolkovsky(self, m0_kg, mf_kg, isp_s):
-        """② 与 _equivalent_delta_v 正逆互洽：m_f → Delta V → m_f 恒等。"""
+        """② 与 _equivalent_delta_v 正逆互洽：m_f 换算为 Delta V，再换算回 m_f，结果恒等。"""
         delta_v = _equivalent_delta_v(m0_kg, mf_kg, isp_s)
         assert constant_thrust_final_mass(m0_kg, delta_v, isp_s) == pytest.approx(mf_kg, rel=1e-12)
 
@@ -356,15 +356,15 @@ class TestConstantThrustClosedForm:
 
 @pytest.mark.orchestration
 class TestSpiralArcGuess:
-    """螺旋初猜编排：LEO→GEO 场景量级。
+    """螺旋初猜编排：LEO 到 GEO 场景量级。
 
     场景算得：P = 4500 W、T approx 0.1835 N、Delta V approx 4.651 km/s、
     t approx 2.34e7 s approx 271 天、燃料 approx 146 kg（末质量 approx 854 kg）。
-    仅作量级 sanity，不逐一断言。
+    仅作量级合理性检查，不逐一断言。
     """
 
     def test_raise_guess_shape_and_direction(self):
-        """抬升取 +v_hat 满油门单弧，映射链（功率→推力→时长）自洽。"""
+        """抬升取 +v_hat 满油门单弧，映射链（功率换算为推力，再换算为时长）自洽。"""
         guess = spiral_arc_guess(
             _leo_state(),
             R_GEO_KM,
@@ -387,7 +387,7 @@ class TestSpiralArcGuess:
         assert guess.power_w == pytest.approx(4500.0, rel=1e-12)
         assert guess.thrust_n == pytest.approx(2.0 * ETA * 4500.0 / (ISP_S * G0_MPS2), rel=1e-12)
         assert guess.delta_v_km_s == pytest.approx(abs(V_LEO_KM_S - V_GEO_KM_S), rel=1e-12)
-        # 初猜 Delta V 即 Edelbaum 共面值，带宽防口径漂移
+        # 初猜 Delta V 即 Edelbaum 共面值，带宽防止定义漂移
         assert abs(guess.delta_v_km_s - 4.651) < 0.05
 
     def test_guess_magnitudes(self):
@@ -406,7 +406,7 @@ class TestSpiralArcGuess:
         assert guess.final_mass_kg < M0_KG
 
     def test_guess_fuel_matches_thrust_arcs(self):
-        """② 跨实现交叉：arcs.fuel_kg 等于 m_0 - 末质量（同一 g_0 口径）。"""
+        """② 跨实现交叉：arcs.fuel_kg 等于 m_0 - 末质量（g_0 取值相同）。"""
         guess = spiral_arc_guess(
             _leo_state(),
             R_GEO_KM,

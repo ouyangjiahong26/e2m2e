@@ -181,13 +181,13 @@ pub fn propagate_with_state_py(
 /// - ``max_step``: 最大步长（秒），``None`` 则不限制
 /// - ``max_steps``: 最大步数，``None`` 则用默认上限
 /// - ``sens_params``: 可选，``[(force_index, "cr"|"cd"), ...]`` 参数敏感列。
-///   ``force_index`` 是 ``forces_py`` 中的下标；每条参数追加
+///   ``force_index`` 是 ``forces_py`` 中的下标。每条参数追加
 ///   ``partial [r,v]/partial p`` 敏感列（ASSIST 式一阶变分方程）。
 ///
 /// **返回**
 ///
 /// Python dict：``{"states": [[6], ...], "stm": [[36], ...], "time": [...],
-/// "n_steps": int, "n_rejected": int}``；带 ``sens_params`` 时额外含
+/// "n_steps": int, "n_rejected": int}``。带 ``sens_params`` 时额外含
 /// ``"sensitivity": [[6·n_params], ...]``（列序同 ``sens_params``）。
 #[pyfunction]
 #[pyo3(signature = (observer, forces_py, t_span, t_eval, initial_state, rtol, atol, max_step=None, max_steps=None, method=RkMethod::Pd78, sens_params=None))]
@@ -297,7 +297,7 @@ fn parse_sens_params(
 /// **返回**
 ///
 /// Python dict：``{"states": [[6], ...], "time": [...], "n_steps": int,
-/// "n_rejected": int}``；``with_stm=True`` 时含 ``"stm"``，带
+/// "n_rejected": int}``。``with_stm=True`` 时含 ``"stm"``，带
 /// ``sens_params`` 时含 ``"sensitivity"``。
 #[pyfunction]
 #[pyo3(signature = (observer, forces_py, t_span, t_eval, initial_state, tol, max_step=None, max_steps=None, with_stm=false, sens_params=None))]

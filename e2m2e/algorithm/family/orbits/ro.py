@@ -1,9 +1,9 @@
 """resonant_orbit 恒星共振族：绕地质心的平面周期轨道（顺行或逆行）。
 
 p:q = 航天器惯性圈数绝对值:月球圈数，闭合条件为 q 个恒星月内绕地
-|p| 圈：会合系周期 ``T = 2 pi q``；净卷绕随方向取 ``w = p - q``（顺行）
-或 ``w = -(p+q)``（逆行）。精确成员从文献偏心族入口上族并割线钉定
-目标周期，外共振与逆行分支用固定半周期对称修正直接上族；指定振幅时
+|p| 圈：会合系周期 ``T = 2 pi q``，净卷绕随方向取 ``w = p - q``（顺行）
+或 ``w = -(p+q)``（逆行）。精确成员从文献偏心族入口上族并割线法固定周期
+目标周期，外共振与逆行分支用固定半周期对称修正直接上族。指定振幅时
 以 +x 轴穿越点 ``x0`` 为族参数沿族行走命中目标。振幅定义：一个周期内
 距地心距离 min/max 均值（km）。
 """
@@ -72,9 +72,9 @@ def _require_ro_winding(p: int, q: int, orbit: Orbit, retrograde: bool) -> None:
 def _ro_shape_gate_applies(p: int, q: int, retrograde: bool) -> bool:
     """近圆伪支闸只对顺行内共振生效。
 
-    目录五族是偏心支（r_max/r_min >= 1.2），近圆 w=1/w=3 诱饵支靠形态
-    闸区分；顺行外共振 1:2 与逆行族本身接近圆（约 1.15 与 1.01），
-    形态闸对它们会把真解拒之门外，只保留 Kepler 量级与卷绕闸。
+    目录五族是偏心支（r_max/r_min >= 1.2），近圆 w=1/w=3 伪支靠形态
+    闸区分。顺行外共振 1:2 与逆行族本身接近圆（约 1.15 与 1.01），
+    形态闸对它们会拒绝真解，只保留 Kepler 量级与卷绕闸。
     """
     return (not retrograde) and p > q
 
@@ -94,7 +94,7 @@ def _ro_eccentric_seed(
     （7）、（13）），闭合条件为 q 个恒星月内绕地 |p| 圈：会合系周期
     ``T = 2 pi q``。``apsis`` 为 ``"peri"`` 时取 +x 近心点，为 ``"apo"``
     时取 +x 远心点。状态速度先按地心二体问题计算，再减去会合系旋转
-    速度；远心点路径采用上族的正 ``vy0`` 符号。``retrograde`` 为真时
+    速度。远心点路径采用上族的正 ``vy0`` 符号。``retrograde`` 为真时
     惯性速度取负号，种子落在逆行支。
     """
     if not 0.0 <= e < 1.0:
@@ -128,8 +128,8 @@ def _guard_ro_branch(
 ) -> Orbit:
     """拒绝伪支：振幅量级、卷绕数与（顺行内共振的）偏心形态。
 
-    顺行内共振五族为偏心轨道（r_max/r_min >= 1.2）：近圆 w=1/w=3 诱饵
-    支由形态闸拒绝；外共振与逆行成员接近圆，形态闸不适用。微型自旋与
+    顺行内共振五族为偏心轨道（r_max/r_min >= 1.2）：近圆 w=1/w=3
+    伪支由形态闸拒绝。外共振与逆行成员接近圆，形态闸不适用。微型自旋与
     跨支伪解由卷绕闸（顺行 w = p-q，逆行 w = -(p+q)）拒绝。卷绕从
     修正轨迹的采样直接测量，不额外传播。
     """
@@ -155,13 +155,13 @@ def _validate_ro_exact(
     orbit: Orbit,
     retrograde: bool,
 ) -> Orbit:
-    """最终验收：闭合契约 + 统一伪支守卫。"""
+    """最终验收：闭合约定 + 统一伪支检查。"""
     if orbit.closure_error is None or orbit.closure_error >= 1e-6:
         raise CR3BPOrbitError(
             f"{_ro_label(p, q, retrograde)} 精确成员闭合误差超限：{orbit.closure_error}"
         )
-    # 割线钉定的最终闭合容差为 1e-9·T，可能略宽于 Orbit 构造器的
-    # 研究级 is_periodic 阈值；这里按 resonant_orbit 的公开闭合契约统一标记。
+    # 割线法固定周期的最终闭合容差为 1e-9·T，可能略宽于 Orbit 构造器的
+    # 研究级 is_periodic 阈值。这里按 resonant_orbit 的公开闭合约定统一标记。
     orbit.is_periodic = True
     mu = float(dynamics.system.mu)
     a_kepler = ((1.0 - mu) * (q / p) ** 2) ** (1.0 / 3.0)
@@ -174,7 +174,7 @@ def _ro_fast_21_seed(dynamics: CR3BPDynamics, period: float, a_kepler: float) ->
     2:1 偏心族从 e=0.5 近心点种子沿固定 x0 行走会在折返点附近
     需要数百次小步修正。这里仍以同一 Kepler 半长轴和目标周期为约束，
     从折返点附近的局部近心点初猜扫描一个很小的状态窗口，找到同一
-    偏心支后再用周期行走钉定；不接受振幅偏离 Kepler 半长轴 10% 的支。
+    偏心支后再用周期行走固定。不接受振幅偏离 Kepler 半长轴 10% 的支。
     """
     state, _, _ = _ro_eccentric_seed(dynamics, 2, 1, 0.75, "peri")
     for x_offset in (0.0008, 0.0010, 0.0011, 0.0012, 0.0014):
@@ -231,10 +231,10 @@ def _ro_branch_entry(
     period: float,
     a_kepler: float,
 ) -> tuple[Orbit, float]:
-    """构造文献偏心族上的入口成员，并给出割线钉定步长。
+    """构造文献偏心族上的入口成员，并给出割线法固定周期步长。
 
     2:1/3:2/4:3 的族在数值折返区附近，入口需局部扫描或特调种子
-    （``_ro_fast_*_seed``）；3:1/4:1 的偏心 Kepler 种子直接可用。
+    （``_ro_fast_*_seed``）。3:1/4:1 的偏心 Kepler 种子直接可用。
     步长的符号朝周期减小的一侧取第二点，使目标周期夹在割线区间内。
     """
     if (p, q) == (2, 1):
@@ -259,9 +259,9 @@ def _ro_correct_trial(
     *,
     retrograde: bool = False,
 ) -> Orbit:
-    """修正族参数 x_try 处的 resonant_orbit 成员（族行走与割线钉定共用）。
+    """修正族参数 x_try 处的 resonant_orbit 成员（族行走与割线法固定周期共用）。
 
-    3:1/4:1 的 x0–vy0 映射在目标邻域很陡，邻点续猜会跳支或不收敛；
+    3:1/4:1 的 x0–vy0 映射在目标邻域很陡，邻点续猜会跳支或不收敛。
     这两个比值按 x_try 重建近心点 Kepler 种子（逐点收敛已实证），其余
     比值（含外共振与逆行）沿用邻点续猜。
     """
@@ -286,7 +286,7 @@ def _ro_pin_period_secant(
     a_kepler: float,
     dx: float,
 ) -> Orbit:
-    """在局部偏心上族用割线法钉定目标周期 ``T = 2 pi q``。
+    """在局部偏心上族用割线法固定到目标周期 ``T = 2 pi q``。
 
     只服务顺行内共振：外共振与逆行组合登记在 ``_RO_FIXED_PERIOD_SEED``，
     走固定半周期入口，不经过本函数。
@@ -325,7 +325,7 @@ def _ro_pin_period_secant(
             right, x_right = candidate, x_try
         else:
             left, x_left = candidate, x_try
-    raise CR3BPOrbitError(f"{_ro_label(p, q, False)} 割线周期钉定未命中目标")
+    raise CR3BPOrbitError(f"{_ro_label(p, q, False)} 割线法固定周期未命中目标")
 
 
 #: 固定半周期入口的种子配置 (偏心率, apsis)，按支持集三元组登记。
@@ -350,7 +350,7 @@ def _ro_fixed_period_seed(
     闭合条件为 q 个恒星月内绕地 |p| 圈：固定 ``T/2 = pi q``，自由变量
     为 +x 穿越点 ``x0`` 与 ``vy0``，约束为半周期处的 y 与 x_dot 归零。
     与割线路径相比不需要族上迭代，种子落在目标收敛盆即直接得到精确
-    通约成员；伪支由统一守卫拒绝。
+    通约成员。伪支由统一检查拒绝。
     """
     state, period, a_kepler = _ro_eccentric_seed(
         dynamics, p, q, eccentricity, apsis, retrograde=retrograde
@@ -371,8 +371,8 @@ def _correct_ro_exact(dynamics: CR3BPDynamics, p: int, q: int, retrograde: bool)
     卷绕顺行 ``w = p - q``、逆行 ``w = -(p+q)``（p:q 与净卷绕的约定与
     resonant.csv 目录族的精确成员同源，与 Vaquero & Howell 2014 的
     p:q 定义一致）。
-    顺行内共振走偏心族入口加割线钉定周期；外共振与逆行走固定半周期
-    入口。闭合误差、Kepler 半长轴量级、卷绕数守卫拒绝伪支，顺行内
+    顺行内共振走偏心族入口加割线法固定周期周期。外共振与逆行走固定半周期
+    入口。闭合误差、Kepler 半长轴量级、卷绕数检查拒绝伪支，顺行内
     共振另加偏心形态闸。
     """
     direction = ro_direction_name(retrograde)
@@ -390,7 +390,7 @@ def _correct_ro_exact(dynamics: CR3BPDynamics, p: int, q: int, retrograde: bool)
 def _correct_ro(dynamics: CR3BPDynamics, x0: float, guess: Orbit) -> Orbit:
     """在 +x 轴穿越点 ``x0`` 处修正 resonant_orbit 族成员（固定 x0，自由 vy0 与半周期）。
 
-    族行走沿共振族离开精确通约点时周期随之漂移；伪解判定对照初猜
+    族行走沿共振族离开精确通约点时周期随之漂移。伪解判定对照初猜
     （上一步成员）周期：跳变超过 ±20% 即视为多圈伪解，交由族行走退
     半步重试（resonant_orbit 族周期随 x0 双向变化，故双侧判定，与 dro 单侧不同）。
     """
@@ -401,7 +401,7 @@ def _correct_ro(dynamics: CR3BPDynamics, x0: float, guess: Orbit) -> Orbit:
     corrector = DifferentialCorrection(dynamics)
     corrector.configure(symmetric_2d_fixed_x0(x0=x0))
     # 族折返点附近的 STM 修正量可小于默认停滞阈值，但残差仍能继续
-    # 降到收敛容差；过早判停会把真实共振支误报为不可达。
+    # 降到收敛容差。过早判停会把真实共振支误报为不可达。
     corrector.stagnation_limit = 1e-16
     seed = Orbit(states=state.reshape(1, -1), times=np.array([0.0]), system=dynamics.system)
     seed.period = period
@@ -429,10 +429,10 @@ def design_resonant_orbit(
     p:q = 航天器惯性圈数绝对值:月球圈数，满足
     ``p/q = |n_sc|/n_moon = T_moon/|T_sc|``（Vaquero & Howell 2014
     式（7）、（13））。闭合条件为 q 个恒星月内绕地 |p| 圈：会合系周期
-    ``T = 2 pi q``；净卷绕随 ``direction`` 取 ``w = p-q``（顺行）或
+    ``T = 2 pi q``。净卷绕随 ``direction`` 取 ``w = p-q``（顺行）或
     ``w = -(p+q)``（逆行）。不指定 ``amplitude_km`` 时返回精确共振
-    成员；指定振幅时以 +x 轴穿越点 ``x0`` 为族参数，从精确成员出发
-    沿族行走命中目标（命中 ``tol_km`` 内即停）；行走离开精确通约点，
+    成员。指定振幅时以 +x 轴穿越点 ``x0`` 为族参数，从精确成员出发
+    沿族行走命中目标（命中 ``tol_km`` 内即停）。行走离开精确通约点，
     周期随振幅漂移。
 
     振幅定义：一个周期内距地心距离最小/最大值的均值（km），与
@@ -449,7 +449,7 @@ def design_resonant_orbit(
     retrograde = _direction_is_retrograde(direction)
     if (p, q, direction) not in RO_SUPPORTED_RESONANCES:
         raise ValueError(
-            f"不支持的共振比 {p}:{q}（{direction}）；resonant_orbit 支持 {ro_supported_text()}"
+            f"不支持的共振比 {p}:{q}（{direction}）。resonant_orbit 支持 {ro_supported_text()}"
             "（p:q = 卫星:月球惯性圈数比）"
         )
     if dynamics is None:
@@ -513,16 +513,16 @@ def design_resonant_orbit_family(
         max_amplitude_km: 族振幅上限（km）。
         direction: 共振方向，prograde 或 retrograde，缺省 prograde。
         n_orbits: 族成员数量上限。
-        dynamics: CR3BP 动力学；缺省构造标准地月系统。
+        dynamics: CR3BP 动力学，缺省构造标准地月系统。
 
     Returns:
-        :class:`FamilyGenerationResult`；``family`` 是 resonant_orbit 成员组成的
+        :class:`FamilyGenerationResult`。``family`` 是 resonant_orbit 成员组成的
         ``OrbitFamily``（``family_type="resonant_orbit"``），软失败时保留部分成员。
     """
     retrograde = _direction_is_retrograde(direction)
     if (p, q, direction) not in RO_SUPPORTED_RESONANCES:
         raise ValueError(
-            f"不支持的共振比 {p}:{q}（{direction}）；resonant_orbit 支持 {ro_supported_text()}"
+            f"不支持的共振比 {p}:{q}（{direction}）。resonant_orbit 支持 {ro_supported_text()}"
             "（p:q = 卫星:月球惯性圈数比）"
         )
     if n_orbits < 1:

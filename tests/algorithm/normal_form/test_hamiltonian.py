@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from kernel_helpers import requires_spice
 
-# sympy 是 normal-form optional dep；未安装时整个文件 skip（不 error）。
+# sympy 是 normal-form 的可选依赖。未安装时整个文件跳过（不报错）。
 pytest.importorskip("sympy")
 
 from e2m2e.algorithm.normal_form import NormalFormContext
@@ -42,7 +42,7 @@ def l1_context(earth_moon_system) -> NormalFormContext:
 
 @pytest.fixture
 def l1_legendre():
-    """L1 共线点 4 阶 Legendre 展开——评估时间 < 1 s。"""
+    """L1 共线点 4 阶 Legendre 展开，评估时间 < 1 s。"""
     return expand_legendre_1_over_r(4)
 
 
@@ -53,7 +53,7 @@ def l1_hamiltonian(l1_context, l1_legendre) -> Hamiltonian:
 
 
 # ---------------------------------------------------------------------------
-# 构造烟测（纯符号，不需 SPICE）；SPICE 通用可用性探测见 kernel_helpers
+# 构造烟测（纯符号，不需 SPICE）。SPICE 通用可用性探测见 kernel_helpers
 # ---------------------------------------------------------------------------
 
 
@@ -177,7 +177,7 @@ def test_hamiltonian_constant_term_matches_point_mass_definition(
 
     Hamilton 定义中动能/科里奥利/离心项在 ``q=p=0`` 处为零，引力势
     Legendre 展开的零阶项即 ``-mu/|r|``。参照值由 ``_ephemeris.eval_params``
-    的星历输入现场计算——输入共享、公式独立：构造装配错误（错号、错幂次
+    的星历输入现场计算，即输入共享、公式独立：构造装配错误（错号、错幂次
     映射）会使两边分离。这是 ADR 0013 的定义级断言，替代原对外部软件
     输出值的比对。
     """

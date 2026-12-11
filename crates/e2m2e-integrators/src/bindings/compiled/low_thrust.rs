@@ -13,9 +13,9 @@ use super::core::{force_boundary, propagate_rk, validate_t_eval};
 
 /// 7D 可变质量低推力传播：状态 `[x, y, z, vx, vy, vz, m]` 。
 ///
-/// 受控动力学复用 `e2m2e-forces` 的 `augmented_eom_7d` ：重力走
-/// `compute_total_acceleration` ，推力与质量流走 `ThrustParams` 。控制律为
-/// 常量 throttle 与常量方向（与 `ThrustParams` 的常量语义对齐）；时变控制
+/// 受控动力学复用 `e2m2e-forces` 的 `augmented_eom_7d` ：重力由
+/// `compute_total_acceleration` 计算，推力与质量流由 `ThrustParams` 给出。控制律为
+/// 常量 throttle 与常量方向（与 `ThrustParams` 的常量语义一致）。时变控制
 /// 留待求解器期次。反向传播不受支持，递减 `t_eval` 报 `ValueError`。
 ///
 /// # 参数
@@ -129,7 +129,7 @@ pub fn propagate_compiled_lowthrust(
 /// 7D 可变质量低推力 + 灵敏度传播（64D 增广状态）。
 ///
 /// 在 ``propagate_compiled_lowthrust`` （7D 受控）基础上，同时积分：
-/// - Phi（6×6 状态对初值 STM，链式接龙用）
+/// - Phi（6×6 状态对初值 STM，逐段传播时使用）
 /// - S（7×3 状态对控制参数 (throttle, theta_1, theta_2) 的灵敏度）
 ///
 /// 一次传播同时产出末端状态、STM、灵敏度，供低推力求解器组装解析雅可比

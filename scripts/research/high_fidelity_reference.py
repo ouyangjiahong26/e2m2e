@@ -11,12 +11,12 @@
 
 会合系状态是无量纲的 CR3BP 状态，时间以 TU 计。第 ``i`` 个节点的时间为
 ``et0 + i * period_grid / n_nodes * TU``，初始猜测取全模型下种子轨迹在
-这些时刻的等分采样，因此初始连续残差为零，只剩闭环残差需要修正。节点
+这些时刻的等分采样，因此初始连续残差为零，只剩参考闭合残差需要修正。节点
 状态是自由变量，周期在阻尼牛顿中自由，在最小二乘中默认固定。自由周期
 不得小于等于末段起点，否则末段时长为零或为负。分段传播在 J2000 完成，
 端点状态与 STM 经 :mod:`scripts.research.high_fidelity_relative` 的
-``SynodicFrame`` 换回会合系，闭环段再把终点映射到 ``et0`` 时刻的会合系，
-因此闭环条件是惯性系闭合，而不是会合系状态周期。
+``SynodicFrame`` 换回会合系，闭合段再把终点映射到 ``et0`` 时刻的会合系，
+因此闭合条件是惯性系闭合，而不是会合系状态周期。
 
 最低阶延拓级默认用位置 km 与速度 mm/s 缩放的最小二乘信赖域求解，
 残差范数小于 1 表示 1 km 与 1 mm/s 两个判据同时满足。默认固定周期，
@@ -42,7 +42,7 @@ INFEASIBLE 或 MAX_ITERATIONS，不把未收敛结果标成收敛。自由周期
 
 DE440s 的地球、月球、太阳质点引力，EGM96 地球非球形至少 10 阶，GRGM900C
 月球 360 阶不截断，月球与地球固体潮，金星、木星第三体，炮弹光压 5 m2、
-500 kg、Cr 1.5，配地球与月圆锥阴影。相对论不在本票范围。
+500 kg、Cr 1.5，配地球与月圆锥阴影。相对论不在本 issue 的范围内。
 
 用法
 ----
@@ -59,7 +59,7 @@ DE440s 的地球、月球、太阳质点引力，EGM96 地球非球形至少 10 
         --max-nfev 200 --max-iterations 2 --output /tmp/ref.md
 
 ``--output`` 给出 Markdown 路径，JSON 默认写到同名 ``.json``。四个历元默认
-并行，每个进程各自加载 SPICE。全模型很贵，调试时可用 ``--earth-degree``
+并行，每个进程各自加载 SPICE。全模型计算量很大，调试时可用 ``--earth-degree``
 与 ``--moon-degree`` 降低阶次，或用 ``--no-continuation`` 关闭逐级延拓。
 ``--solver newton`` 退回纯阻尼牛顿路径。``--nodes`` 可按需改为 32。
 """
@@ -111,7 +111,7 @@ from e2m2e.status import ConvergenceState, FailureCause, ResultStatus
 class SynodicFrameLike(Protocol):
     """求解器使用的最小会合系帧接口。
 
-    生产实现是 :class:`scripts.research.high_fidelity_relative.SynodicFrame`。
+    实际实现是 :class:`scripts.research.high_fidelity_relative.SynodicFrame`。
     测试可注入单位映射帧，因此求解器只依赖这一组方法。
     """
 
@@ -237,8 +237,8 @@ class ReferenceSolution:
         residual_history: 物理二范数残差指标，位置按 km、速度按 km/s
             换算。牛顿路径按接受的迭代步记录，最小二乘路径按函数评估
             记录，两条路径的量纲一致但采样点不同。
-        closure_position_km: 惯性闭环位置残差，单位 km。
-        closure_velocity_km_s: 惯性闭环速度残差，单位 km/s。
+        closure_position_km: 惯性系下的参考闭合位置残差，单位 km。
+        closure_velocity_km_s: 惯性系下的参考闭合速度残差，单位 km/s。
         max_continuity_position_km: 各分段连续位置残差的最大值，单位 km。
         max_continuity_velocity_km_s: 各分段连续速度残差的最大值，单位 km/s。
     """
@@ -575,7 +575,7 @@ class InvalidPeriodError(ValueError):
 
     节点时间按 ``i * period_guess / nodes`` 铺开，末段从第 ``nodes - 1``
     个节点走到 ``et0 + period``。周期不大于 ``minimum_period_tu`` 时末段
-    时长为零或负，反向积分可以凑出很小的残差，必须拒绝并报 INFEASIBLE。
+    时长为零或负，反向积分可以得到很小的残差，必须拒绝并报 INFEASIBLE。
 
     Attributes:
         period_tu: 被拒绝的周期，单位 TU。
@@ -754,7 +754,7 @@ class _PeriodicShooting:
         return float(np.sqrt(np.sum(position**2) + np.sum(velocity**2)))
 
     def meets(self, evaluation: _Evaluation, position_km: float, velocity_km_s: float) -> bool:
-        """判断连续残差与闭环残差是否同时达到目标。"""
+        """判断连续残差与参考闭合残差是否同时达到目标。"""
         return (
             evaluation.max_continuity_position_km <= position_km
             and evaluation.max_continuity_velocity_km_s <= velocity_km_s
@@ -786,8 +786,8 @@ def solve_periodic_reference(
         guess_nodes: 节点初始猜测，形状 ``(n_nodes, 6)``。
         period_guess_tu: 周期初始猜测，单位 TU。
         max_iterations: 牛顿迭代上限。
-        target_position_km: 连续与闭环位置残差目标，单位 km。
-        target_velocity_km_s: 连续与闭环速度残差目标，单位 km/s。
+        target_position_km: 连续残差与参考闭合位置残差的目标，单位 km。
+        target_velocity_km_s: 连续残差与参考闭合速度残差的目标，单位 km/s。
         max_steps: 每段传播的最大积分步数。
 
     Returns:
@@ -988,7 +988,7 @@ def _solution_from_evaluation(
     iterations: int,
     history: list[float],
 ) -> ReferenceSolution:
-    """把求解状态打包成 :class:`ReferenceSolution`。"""
+    """把求解状态整理成 :class:`ReferenceSolution`。"""
     states = unknowns[: 6 * shooting.nodes].reshape(shooting.nodes, 6)
     period = float(unknowns[-1]) if shooting.free_period else shooting.period_guess
     return ReferenceSolution(
@@ -1053,8 +1053,8 @@ def solve_periodic_reference_least_squares(
         gauge_weight: 规范行相对位置残差的权重。
         free_period: 是否把周期作为自由变量。自由周期下界为末段起点
             ``period_guess * (nodes - 1) / nodes``，不允许末段时长为零或为负。
-        target_position_km: 连续与闭环位置残差目标，单位 km。
-        target_velocity_km_s: 连续与闭环速度残差目标，单位 km/s。
+        target_position_km: 连续残差与参考闭合位置残差的目标，单位 km。
+        target_velocity_km_s: 连续残差与参考闭合速度残差的目标，单位 km/s。
         max_steps: 每段传播的最大积分步数。
 
     Returns:
@@ -1261,7 +1261,7 @@ def _synodic_frame(synodic: SynodicJ2000System, et0: float) -> Any:
 
 
 def _period_scaling(frame: SynodicFrameLike, dynamics: CR3BPDynamics) -> float:
-    """按当拍地月距换算频闪周期，返回无量纲时间倍率。"""
+    """按当前频闪周期的地月距换算频闪周期，返回无量纲时间倍率。"""
     length = float(frame.system.synodic_axes.characteristic_length(frame.et0))
     reference = dynamics.system.characteristic_length
     if reference is None:
@@ -1575,7 +1575,7 @@ def _format_markdown(results: list[EpochResult], config: dict[str, Any]) -> str:
         "字段。"
     )
     lines.append("")
-    lines.append("周期变化相对种子频闪周期乘当拍地月距的长度尺度换算值。")
+    lines.append("周期变化相对种子频闪周期乘当前频闪周期的地月距的长度尺度换算值。")
     lines.append("求解次数在最小二乘路径是函数评估次数，在牛顿路径是接受的迭代步数。")
     lines.append(
         "残差历史两条路径都记录物理二范数指标（位置 km、速度 km/s），"

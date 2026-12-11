@@ -75,7 +75,7 @@ class TestThrustExecutionError:
         dv, failed = self._apply(1.0, dv_min=0.1, dv_mid=10.0, abs_sigma_mps=0.033)
         assert not failed
         mag = np.linalg.norm(dv)  # m/s
-        # 期望：大小 approx 1.0 + 0.033·z m/s；3 sigma 范围 approx ±0.099 m/s
+        # 期望：大小 approx 1.0 + 0.033·z m/s。3 sigma 范围 approx ±0.099 m/s
         # 方向误差 0.333° 的 3 sigma approx 1°，横向分量 <= sin(1°)·1.0 approx 0.0175 m/s
         assert 0.9 < mag < 1.1
         assert abs(dv[1]) < 0.02 and abs(dv[2]) < 0.02
@@ -103,7 +103,7 @@ class TestThrustExecutionError:
         dv, failed = self._apply(10.0, dv_mid=10.0, abs_sigma_mps=0.033, rel_sigma=0.003)
         assert not failed
         mag = np.linalg.norm(dv)
-        # 绝对误差 0.033 m/s（apply 返回 m/s）；若误用 rel 分支则偏差 approx 10×0.003 = 0.03
+        # 绝对误差 0.033 m/s（apply 返回 m/s）。若误用 rel 分支则偏差 approx 10×0.003 = 0.03
         # 阈值 0.1 m/s 远大于 3 sigma(0.033) approx 0.1 m/s，远小于 rel 分支 0.03 m/s
         assert abs(mag - 10.0) < 0.1
 

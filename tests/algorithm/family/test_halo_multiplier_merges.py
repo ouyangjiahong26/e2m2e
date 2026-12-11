@@ -77,7 +77,7 @@ def _synthetic_merge(
 
 @pytest.mark.theory
 def test_startable_requires_refined_gap_and_projection() -> None:
-    """起链判定同时要求方向可分、精化达标与乘子偏差在拒绝门限内。"""
+    """起链判定同时要求方向可分、精化达标与乘子偏差在拒绝阈值内。"""
     assert _is_startable(_synthetic_merge(refined=True))
     assert not _is_startable(_synthetic_merge(refined=False))
     assert not _is_startable(
@@ -195,7 +195,7 @@ def test_null_gap_reaches_zero_at_planar_limit(dynamics: CR3BPDynamics) -> None:
 
     小振幅 Halo 成员由平面 Lyapunov 族在面外乘子过 +1 处分岔而来，第二维
     是面外方向，落在对称子空间里，不是 XZ 对称破缺方向，因此
-    ``transverse_resolved`` 仍为假。这条用于标定门槛：真实的二维零空间读到
+    ``transverse_resolved`` 仍为假。这条用于标定阈值：真实的二维零空间读到
     1e-7 以下，而 +1 合并没有独立方向时停在 5e-2 量级。
     """
     seed = _prepare_halo_seed(dynamics, None)
@@ -207,7 +207,7 @@ def test_null_gap_reaches_zero_at_planar_limit(dynamics: CR3BPDynamics) -> None:
     transverse = _transverse_direction(matrix, flow)
 
     assert transverse.null_gap < BRANCH_NULL_GAP_TOLERANCE
-    # 实测 6.6e-8，留一个数量级余量，避免换 BLAS 或平台误伤。
+    # 实测 6.6e-8，留一个数量级余量，避免换 BLAS 或平台时误报失败。
     assert transverse.null_gap < 1e-6
     assert transverse.vector is None
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""main_control —— 轨道保持示例
+"""main_control：轨道保持示例
 
 先用 ``design_orbit`` 设计一条 Halo 标称轨道，再用 ``control_orbit``
 做轨道保持蒙特卡洛仿真，绘制受控轨迹与标称轨迹对比。
@@ -53,7 +53,7 @@ def main() -> None:
 
     # 1. 设计一条短弧 Halo 标称轨道（供轨道保持）
     print("\n1. 设计 L2 Halo 标称轨道")
-    # 摄动开关：太阳第三体引力 + 地月非球形（10 阶）+ 炮弹模型光压
+    # 摄动开关：太阳第三体引力 + 地月非球形（10 阶）+ 炮弹光压模型
     perturbation = {
         "sun_body": 1,
         "planets": 0,
@@ -100,7 +100,7 @@ def main() -> None:
     else:
         print("   统计为空（无有效样本）")
 
-    # 3. 绘制标称 vs 受控轨迹（会合系 x-z）
+    # 3. 绘制标称轨迹与受控轨迹（会合系 x-z）
     print("\n3. 绘制标称与受控轨迹对比")
     from e2m2e.algorithm.family import earth_moon_system
 
@@ -109,7 +109,7 @@ def main() -> None:
     # 标称：会合系无量纲状态
     nominal = result.ephemeris.synodic_position
 
-    # 直接用 matplotlib 绘 x-z 投影：标称 vs 受控 + 地月天体 + 平动点
+    # 直接用 matplotlib 绘 x-z 投影：标称轨迹、受控轨迹、地月天体与平动点
     import matplotlib.pyplot as plt
 
     from e2m2e.algorithm.dynamics import LibrationPoint
@@ -172,7 +172,7 @@ def main() -> None:
 
     ax1.set_xlabel("X（无量纲）")
     ax1.set_ylabel("Z（无量纲）")
-    ax1.set_title("L2 Halo 轨道保持：标称 vs 受控（会合系 x-z）")
+    ax1.set_title("L2 Halo 轨道保持：标称与受控（会合系 x-z）")
     ax1.legend(loc="upper right")
 
     if args.save:

@@ -1,7 +1,7 @@
 """执行核心测试（#601）：单一入口的信封/帧/配置语义。
 
-只走接缝外部行为：给核心一个 facade 和一份参数，断言信封与帧内容。
-本文件不依赖 ``[mcp]`` extra——执行核心是 sidecar 与 worker 的共同依赖。
+只走接口外部行为：给核心一个 facade 和一份参数，断言信封与帧内容。
+本文件不依赖 ``[mcp]`` extra，因为执行核心是 sidecar 与 worker 的共同依赖。
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ _ARGS = {"orbit_type": "halo", "libration_point": 1}  # 能过 FamilyGenerationR
 
 
 class _System:
-    """鸭子类型 system：仅供画布契约读取 mu。"""
+    """鸭子类型 system：仅供二进制帧约定读取 mu。"""
 
     mu = 1.215e-2
 
@@ -152,7 +152,7 @@ def test_invalid_params_yields_error_envelope(facade):
 
 
 def test_orbit_propagation_failure_details_carry_cause(facade, monkeypatch):
-    """#677 验收（真实调用链）：orbit_propagation 传播失败的 cause 进信封 details。
+    """#677 的检验（真实调用链）：orbit_propagation 传播失败的 cause 进信封 details。
     #892 后 details 同时携带异常类型名。"""
     from e2m2e.exceptions import PropagationFailure
 
@@ -203,7 +203,7 @@ def test_progress_callback_forwarded_only_when_accepted(facade):
 def test_progress_callback_reaches_accepting_method(tmp_path, monkeypatch):
     """声明了 progress_callback 形参的 Facade 方法确实收到核心注入的回调。
 
-    族生成的回调是 Facade 阶段级使用（起止两端上报，不透传算法层），
+    族生成的回调是 Facade 阶段级使用（起止两端上报，不向算法层原样传递），
     所以直接观测回调被触发（先例：tests/api/test_facade_progress.py）。
     """
     import e2m2e.algorithm.family as family_pkg
@@ -236,7 +236,7 @@ def test_progress_callback_reaches_accepting_method(tmp_path, monkeypatch):
 
 
 def test_config_payload_roundtrip():
-    """Config 载荷往返保真（#601 跨进程契约）。"""
+    """Config 载荷往返保真（#601 跨进程约定）。"""
     config = Config(catalog_dir="somewhere", catalog_enabled=False)
     restored = Config.from_payload(config.to_payload())
     assert restored == config

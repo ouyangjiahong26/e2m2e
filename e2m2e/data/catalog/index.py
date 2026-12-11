@@ -1,7 +1,7 @@
 """catalog SQLite 派生索引：只存过滤维度与文件指针，删除后可全量重建。
 
-记录文件（records/*.json）是事实来源；本索引只是查询加速（ADR 0031
-决策 5）。索引行与记录一一对应，表结构是实现细节，不作为外部契约。
+记录文件（records/*.json）是事实来源。本索引只是查询加速（ADR 0031
+决策 5）。索引行与记录一一对应，表结构是实现细节，不作为对外接口约定。
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ CREATE TABLE records (
 
 #: 表结构完备性检查列集：存量库缺任一列（如 #574 新增 transfer 维度、
 #: #581 新增分类学标签维度、#876 新增 orbit_class 维度）时整个表废弃重建，
-#: 索引是派生物（ADR 0031 决策 5），重建由 ``CatalogStore`` 依据
+#: 索引是派生数据（ADR 0031 决策 5），重建由 ``CatalogStore`` 依据
 #: :attr:`CatalogIndex.schema_reset` 标记触发。
 _REQUIRED_COLUMNS = frozenset(
     {
@@ -97,11 +97,11 @@ def _guard(method: Any) -> Any:
 class CatalogIndex:
     """catalog.db 的封装： upsert / delete / query / rebuild。
 
-    线程契约：mcp-serve 把每个 ``tools/call`` 丢进 anyio 线程池，调用之间
-    不保证同线程，而连接由 CatalogStore 惰性创建、跨调用复用（#559）——
+    线程约定：mcp-serve 把每个 ``tools/call`` 交给 anyio 线程池，调用之间
+    不保证同线程，而连接由 CatalogStore 惰性创建、跨调用复用（#559）。
     因此连接不绑定创建线程（``check_same_thread=False``），全部访问由
-    ``RLock`` 串行化（SQLite C 层本身线程安全，外部串行即可；``upsert``
-    与 ``rebuild`` 各自持锁，内部只调不加锁的 ``_insert``）。retain 线程池
+    ``RLock`` 串行化（SQLite C 层本身线程安全，外部串行即可，``upsert``
+    与 ``rebuild`` 各自持锁，内部只调不加锁的 ``_insert``）。保留线程池的
     并发收益：长计算与快速查询可在不同线程重叠，只有落到本索引的操作互斥。
     """
 
@@ -150,7 +150,7 @@ class CatalogIndex:
         orbit_class = classification.get("orbit_class")
         jacobi = classification["jacobi"]
         amplitude = classification["amplitude"]
-        # transfer 维度（#574）取自 scalars；数值历元才入区间列。
+        # transfer 维度（#574）取自 scalars。数值历元才入区间列。
         # 族维度（ADR 0045）取自元数据顶层：family_id 等值可过滤，
         # member_index 随行存供摘要回读（不作过滤维度）。
         scalars = meta.get("scalars", {})
@@ -222,7 +222,7 @@ class CatalogIndex:
 
     @_guard
     def record_count(self) -> int:
-        """索引当前行数，供打开轨道库时与记录文件数对账。"""
+        """索引当前行数，供打开轨道库时与记录文件数核对。"""
         with self._lock:
             row = self._conn.execute("SELECT COUNT(*) FROM records").fetchone()
         return int(row[0])
@@ -231,7 +231,7 @@ class CatalogIndex:
     def query(self, catalog_filter: CatalogFilter) -> list[dict[str, Any]]:
         """按多维过滤返回摘要列表（不含数组与请求快照）。
 
-        区间维度做相交匹配；``tags`` 维度命中任一即匹配（在 Python 侧
+        区间维度做相交匹配。``tags`` 维度命中任一即匹配（在 Python 侧
         过滤，tags 在索引中以 JSON 文本存储）。
         """
         clauses: list[str] = []

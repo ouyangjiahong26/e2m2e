@@ -14,7 +14,7 @@ use crate::grid::Grid;
 use ndarray::ArrayD;
 
 /// 迎风导数格式。MATLAB 的 `schemeData.derivFunc` 函数句柄物化为实现本
-/// trait 的结构体；高阶格式（ENO/WENO）基于均差表
+/// trait 的结构体。高阶格式（ENO/WENO）基于均差表
 /// （`dividedDifferenceTable.m`）选光滑模板。
 pub trait UpwindDerivative: Send + Sync {
     /// 每侧需要的鬼单元层数（一阶 = 1，ENO2 = 2，ENO3/WENO5 = 3）。
@@ -75,7 +75,7 @@ fn deriv_lanes(
     let mut left = vec![0.0; n];
     let mut right = vec![0.0; n];
     for o in 0..num_lanes {
-        // o → 各外维坐标（C 序 → 多索引）。
+        // 由 o 换算各外维坐标（由 C 序换算为多索引）。
         let mut r = o;
         for k in (0..outer.len()).rev() {
             om[k] = r % outer[k];
@@ -264,7 +264,7 @@ impl UpwindDerivative for UpwindFirstENO3 {
     }
 }
 
-/// 五阶 WENO（`upwindFirstWENO5.m` → `upwindFirstWENO5a.m`）：三个 ENO3
+/// 五阶 WENO（`upwindFirstWENO5.m` 对应 `upwindFirstWENO5a.m`）：三个 ENO3
 /// 候选按光滑度加权。epsilon 采用源码第 63 行实际启用的 `maxOverGrid` 方案：
 /// `1e-6 * max(D1^2) + 1e-99`。
 fn weno5_1d(dx: f64, n: usize, g: &[f64], dl: &mut [f64], dr: &mut [f64]) {

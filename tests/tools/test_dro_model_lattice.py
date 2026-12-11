@@ -1,7 +1,7 @@
 """受迫格点分类的回归（#995，#1003）。
 
 格点分类现在在共享模型包 ``scripts.research.dro_model.lattice``，与 #991 的 NAFF 同属
-这个包。测试用解析构造的准周期信号核对格点归属与 omegaD 修正，不依赖 DE430 内核。
+这个包。测试用解析构造的拟周期信号核对格点归属与 omegaD 修正，不依赖 DE430 内核。
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ def _signal(t: np.ndarray, terms: list[tuple[float, complex]]) -> np.ndarray:
 
 @pytest.mark.theory
 def test_lattice_identifies_known_lines() -> None:
-    """已知格点线全部识别，m 与 k 的归属和阶数正确。"""
+    """已知格点谱线全部识别，m 与 k 的归属和阶数正确。"""
     omega_d = 3.588
     combos = [
         (0, (0, 0, 0, 0)),
@@ -82,7 +82,7 @@ def test_lattice_refines_omega_d_from_strong_low_order_lines() -> None:
 
 @pytest.mark.theory
 def test_lattice_tolerance_decides_the_classification() -> None:
-    """误差小于 tol 的线算格点线，大于 tol 的不算。"""
+    """误差小于 tol 的线算格点谱线，大于 tol 的不算。"""
     omega_d = 3.588
     omega = np.array(
         [omega_d - 1.1 * 2e-5, omega_d - 0.9 * 2e-5, omega_d + 0.9 * 2e-5, omega_d + 1.1 * 2e-5]
@@ -97,7 +97,7 @@ def test_lattice_tolerance_decides_the_classification() -> None:
 
 @pytest.mark.theory
 def test_lattice_respects_the_order_bounds() -> None:
-    """|m| <= maxM、|k|_1 <= maxK 之外的线不识别为格点线。"""
+    """|m| <= maxM、|k|_1 <= maxK 之外的线不识别为格点谱线。"""
     omega_d = 3.588
     omega = np.array([8.0 * omega_d, 9.0 * omega_d, 5.0 * OMEGA_E[1], 6.0 * OMEGA_E[1]])
     amplitude = np.ones(4)
@@ -127,7 +127,7 @@ def test_lattice_rejects_mismatched_amplitude() -> None:
 
 @pytest.mark.theory
 def test_lattice_identifies_the_lines_of_a_naff_decomposition() -> None:
-    """NAFF 分解出的格点线全部识别，omega_D 由主线的相反频率修正得到。"""
+    """NAFF 分解出的格点谱线全部识别，omega_D 由基频谱线的相反频率修正得到。"""
     omega_d = 3.588
     combos = [
         (-1, (0, 0, 0, 0)),

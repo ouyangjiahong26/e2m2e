@@ -14,9 +14,10 @@ pytestmark = pytest.mark.force
 
 
 def test_hohmann_transfer_two_burns(point_mass_force):
-    """霍曼转移：Delta v1@近地点 → 半周期 → 实测远地点反算 Delta v2 → 总 Delta v<1% + 末态圆。"""
+    """霍曼转移：先在近地点施加 Delta v1，传半周期到远地点，由实测远地点反算 Delta v2，
+    总 Delta v 误差 <1%，末态为圆轨道。"""
     mu = point_mass_force.mu
-    r1, r2 = 6678.0, 42164.0  # LEO 300km → GEO
+    r1, r2 = 6678.0, 42164.0  # LEO 300km 到 GEO
     v_circ1 = np.sqrt(mu / r1)
     v_circ2 = np.sqrt(mu / r2)
     a_transfer = (r1 + r2) / 2.0
@@ -24,7 +25,7 @@ def test_hohmann_transfer_two_burns(point_mass_force):
     v_apogee_theory = np.sqrt(mu * (2.0 / r2 - 1.0 / a_transfer))
     half_period = np.pi * np.sqrt(a_transfer**3 / mu)
 
-    dv1 = v_perigee - v_circ1  # 理论 Delta v1（+y，prograde）
+    dv1 = v_perigee - v_circ1  # 理论 Delta v1（+y，顺行）
 
     # 初始：r1 圆轨道近地点 [r1,0,0]，速度 [0, v_circ1, 0]
     y0 = np.array([r1, 0.0, 0.0, 0.0, v_circ1, 0.0])
@@ -42,7 +43,7 @@ def test_hohmann_transfer_two_burns(point_mass_force):
     # 远地点位置 approx r2
     assert r_apogee == pytest.approx(r2, rel=1e-4)
 
-    # 反算 Delta v2：远地点在 -x 侧，prograde 圆速度为 [0, -v_circ2, 0]
+    # 反算 Delta v2：远地点在 -x 侧，顺行圆速度为 [0, -v_circ2, 0]
     v_target = np.array([0.0, -v_circ2, 0.0])
     dv2_needed = v_target - v_apogee_actual
     dv2_needed_mag = np.linalg.norm(dv2_needed)

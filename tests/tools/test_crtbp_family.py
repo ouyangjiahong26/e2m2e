@@ -1,4 +1,4 @@
-"""CRTBP 族与共振图的解析核对（#1002）。
+"""CR3BP 族与共振图的解析核对（#1002）。
 
 族表与共振图的重计算需要几分钟，默认 pytest 只跑单条种子、几条半径的族延拓与合成
 族表上的共振定位。
@@ -139,7 +139,7 @@ def test_family_map_locates_known_resonance() -> None:
 
 
 def test_products_round_trip_and_checksums(tmp_path: Path) -> None:
-    """族表与交点表按 manifest 读回，篡改产物时拒绝。"""
+    """族表与交点表按 manifest 读回，篡改结果文件时拒绝。"""
     members, failed = family_crtbp(np.array(_RADII), samples=129)
     result = family_map(members, grid_points=800, size_range_km=(39000.0, 49000.0), max_order=6)
     manifest = write_products(tmp_path, members, failed, result, max_order=6, command=["test"])
@@ -160,7 +160,7 @@ def test_products_round_trip_and_checksums(tmp_path: Path) -> None:
 
 
 def test_products_rewrite_is_self_consistent(tmp_path: Path) -> None:
-    """同一目录重写产物时 manifest 不把自身列入校验和。"""
+    """同一目录重写结果文件时 manifest 不把自身列入校验和。"""
     members, failed = family_crtbp(np.array(_RADII), samples=129)
     result = family_map(members, grid_points=400, size_range_km=(39000.0, 49000.0))
     write_products(tmp_path, members, failed, result, command=["first"])

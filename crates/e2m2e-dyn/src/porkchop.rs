@@ -1,18 +1,18 @@
 //! porkchop 网格扫描评估单元（Rust 实现，纯数学，不依赖 SPICE）。
 //!
-//! 从 Python `e2m2e/algorithm/transfer/porkchop.py` 的网格循环下沉
+//! Python `e2m2e/algorithm/transfer/porkchop.py` 的网格循环由 Rust 实现
 //! （ADR 0017 边界条目）：终端状态传播 + Lambert 求解 + Delta V 组装 + 网格分发
 //! 全部在 Rust 完成，Python 只做问题构造与结果解释（架构设计文档 §2/§3）。
 //!
 //! 两条入口对应 Python 侧的两种问题构造方式：
 //!
 //! - [`porkchop_grid_serial`] / [`porkchop_grid_parallel`]：内置终端
-//!   （[`TerminalSpec`]）规格直接传入，终端传播在 Rust 内逐点进行——
+//!   （[`TerminalSpec`]）直接传入，终端传播在 Rust 内逐点进行，
 //!   语义逐行对照 `CR3BPDynamics.propagate_orbit_state_at_time`
 //!   （周期取模 + 首点重积分，直接调纯 Rust [`propagate_cr3bp`]，
 //!   不绕道持 GIL 的 `propagate_cr3bp_py`）。
 //! - [`porkchop_grid_states_serial`] / [`porkchop_grid_states_parallel`]：
-//!   终端状态网格由 Python 按 `get_arrival_state` 协议预提取（自定义
+//!   终端状态网格由 Python 按 `get_arrival_state` 的调用约定预提取（自定义
 //!   `TerminalCondition` 子类场景），Rust 只做 Lambert + Delta V 组装。
 //!
 //! 并行照搬 `transfer_grid_search` 的 Rayon 范式：`par_iter` + `collect`
@@ -24,7 +24,7 @@ use rayon::prelude::*;
 
 use e2m2e_forces::cr3bp::propagate_cr3bp;
 
-/// 终端条件规格（对照 Python `TerminalCondition` 的两个内置实现）。
+/// 终端条件（对照 Python `TerminalCondition` 的两个内置实现）。
 #[derive(Clone, Copy, Debug)]
 pub enum TerminalSpec {
     /// `OrbitTerminal`：周期轨道首点状态 + 时间原点 + 周期。
@@ -58,13 +58,13 @@ pub struct LambertParams {
 
 /// 单终端在时刻 `t` 的状态（移植 `propagate_orbit_state_at_time` 语义）。
 ///
-/// 周期轨道：目标时刻对周期取模（`np.mod` ↔ `rem_euclid`，周期为正时一致），
-/// `t_rel < 1e-14` 直接返回首点状态；否则从首点重积分到 `t0 + t_rel`。
+/// 周期轨道：目标时刻对周期取模（`np.mod` 对应 `rem_euclid`，周期为正时一致），
+/// `t_rel < 1e-14` 直接返回首点状态。否则从首点重积分到 `t0 + t_rel`。
 ///
 /// `propagate_cr3bp` 会在每个 `t_eval` 点截断步长，采样点会影响之后的自适应
 /// 步序列。因此此处逐式复现 Python `propagate_orbit_state_at_time` 的
 /// `n_steps = max(ceil(t_rel / 0.01) + 1, 2)` 与 `np.linspace`，而不能只传
-/// 首末两点；由此保证规格路径与协议路径的终端末态逐位一致。
+/// 首末两点。由此保证终端条件路径与回调路径的终端末态逐位一致。
 pub fn terminal_state_at(
     terminal: &TerminalSpec,
     t: f64,
@@ -190,7 +190,7 @@ pub fn porkchop_grid_states_parallel(
 /// [`porkchop_grid_states_serial`]）。
 type StateGrids = (Vec<[f64; 6]>, Vec<[f64; 6]>);
 
-/// 从终端规格构造状态网格（串行）：出发状态按 `t_dep` 逐点、到达状态按
+/// 从终端条件构造状态网格（串行）：出发状态按 `t_dep` 逐点、到达状态按
 /// `(t_dep[i], tof[j])` 行优先逐点传播。
 fn build_state_grids_serial(
     t_dep: &[f64],
@@ -213,7 +213,7 @@ fn build_state_grids_serial(
     Ok((dep_states, arr_states))
 }
 
-/// 从终端规格构造状态网格（Rayon 并行，保序）。
+/// 从终端条件构造状态网格（Rayon 并行，保序）。
 fn build_state_grids_parallel(
     t_dep: &[f64],
     tofs: &[f64],
@@ -237,11 +237,11 @@ fn build_state_grids_parallel(
     Ok((dep_states, arr_states?))
 }
 
-/// 规格路径网格扫描（串行）：终端传播 + Lambert + Delta V 组装。
+/// 终端条件路径的网格扫描（串行）：终端传播 + Lambert + Delta V 组装。
 ///
 /// 返回展平的 `(dv1, dv2)`，长度 `n * m`，行优先（i 主序）。
-/// 传播失败（步长塌缩等）整调用报错——与 Python 协议路径中
-/// `propagate_orbit_state_at_time` 直接上抛的行为对齐。
+/// 传播失败（步长塌缩等）整调用报错，与 Python 回调路径中
+/// `propagate_orbit_state_at_time` 直接上抛的行为一致。
 pub fn porkchop_grid_serial(
     t_dep: &[f64],
     tofs: &[f64],
@@ -260,7 +260,7 @@ pub fn porkchop_grid_serial(
     ))
 }
 
-/// 规格路径网格扫描（Rayon 并行）：与 [`porkchop_grid_serial`] 逐位一致。
+/// 终端条件路径的网格扫描（Rayon 并行）：与 [`porkchop_grid_serial`] 逐位一致。
 pub fn porkchop_grid_parallel(
     t_dep: &[f64],
     tofs: &[f64],
@@ -322,7 +322,7 @@ mod tests {
 
     #[test]
     fn orbit_terminal_period_wrap_is_deterministic() {
-        // t 与 t + period 取模后 t_rel 相同 → 同一积分调用 → 逐位一致。
+        // t 与 t + period 取模后 t_rel 相同，走同一积分调用，结果逐位一致。
         let term = TerminalSpec::Orbit {
             state0: DRO_SEED,
             t0: 0.0,
@@ -358,7 +358,7 @@ mod tests {
             porkchop_grid_states_serial(&[dep], &[arr, arr], 2, &[3600.0, 1e-3], &lambert);
         assert!(dv1[0].is_finite() && dv2[0].is_finite());
 
-        // 无解单元：revs=1 而 tof 远低于一圈最小转移时间 → NaN 占位。
+        // 无解单元：revs=1 而 tof 远低于一圈最小转移时间，以 NaN 占位。
         let lambert_multi_rev = LambertParams { revs: 1, ..lambert };
         let (dv1_bad, dv2_bad) =
             porkchop_grid_states_serial(&[dep], &[arr], 1, &[10.0], &lambert_multi_rev);

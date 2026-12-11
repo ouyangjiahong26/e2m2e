@@ -1,17 +1,17 @@
-"""星历受限 N 体原点加速度口径的同模型验收（手工诊断）。
+"""星历受限 N 体原点加速度项定义的同模型验收（手工诊断）。
 
 ``EphemerisDynamics`` 的间接项取所列摄动天体对原点天体的点质量引力之和。本脚本以地心
 J2000 初值 ``[380000, 0, 0, 0, 1, 0]``（km 与 km/s）传播一个会合周期，历元取 JD 2459000.0，
-受限口径的误差另算 JD 2460461.5，给出三组数：
+受限定义的误差在 JD 2460461.5 另算，给出三组数：
 
-1. 同口径一致性。``EphemerisDynamics`` 与太阳系质心系同一天体列表的直接积分相差
+1. 同定义一致性。``EphemerisDynamics`` 与太阳系质心系同一天体列表的直接积分相差
    0.44 km，阈值取 1 km，达到阈值即非零退出，两个历元都校核。残余差值与太阳对地球
-   的相对论修正同量级。另核对 Rust 传播与 Python 运动方程走 scipy 的末态一致。
-2. 受限口径的误差。天体列表只有地月日时，未列入的行星只以潮汐项进入。历元 JD 2459000.0
+   的相对论修正同量级。另核对 Rust 传播与 Python 运动方程用 scipy 求解的末态一致。
+2. 受限定义的误差。天体列表只有地月日时，未列入的行星只以潮汐项进入。历元 JD 2459000.0
    处金星近下合，潮汐项 1.5e-12 km/s^2，一个会合周期的位置影响 2.9 km。历元 JD 2460461.5
    处金星远离下合，两数为 0.9e-13 km/s^2 与 0.15 km。位置影响取地月日列表与地月日加
    行星列表两次 ``EphemerisDynamics`` 传播之差。
-3. 跨口径差值。在太阳系质心系只按地月日积分、末态再减去星历地球状态，得到的不是同一
+3. 两种定义的差值。在太阳系质心系只按地月日积分、末态再减去星历地球状态，得到的不是同一
    模型，JD 2459000.0 处与 ``EphemerisDynamics`` 相差 492 km。JD 2458999.5 到 2459001.5
    与 JD 2460461.0 到 2460462.0 各隔半天的八个历元上，差值在 1.5e2 km 到 6.3e2 km
    之间。星历地球加速度与地月日点质量引力之和的残差等于未列入行星对地球的直接引力，
@@ -40,10 +40,10 @@ def _julian_day(et0: float) -> float:
 
 
 ET0 = _et_of_julian_day(2459000.0)
-#: 受限口径误差与同口径残差核对的两个历元，JD 2459000.0（2020-05-30，金星近下合）与
+#: 受限定义误差与同定义残差核对的两个历元，JD 2459000.0（2020-05-30，金星近下合）与
 #: JD 2460461.5（2024-05-31，金星远离下合）。
 RESTRICTED_ERROR_EPOCHS = (ET0, _et_of_julian_day(2460461.5))
-#: 跨口径差值随历元变化的扫描历元，JD 2458999.5 到 2459001.5 与 JD 2460461.0 到
+#: 两种定义的差值随历元变化的扫描历元，JD 2458999.5 到 2459001.5 与 JD 2460461.0 到
 #: 2460462.0，各隔半天。
 ANCHORED_REFERENCE_EPOCHS = tuple(
     _et_of_julian_day(julian_day)
@@ -79,7 +79,7 @@ def _pull(spice: SPICEManager, body: str, probe: np.ndarray, et: float) -> np.nd
 
 
 def _geocentric_dynamics(spice: SPICEManager, bodies: tuple[str, ...]) -> EphemerisDynamics:
-    """原点在地球的 ``EphemerisDynamics``，积分容差取生产量级。"""
+    """原点在地球的 ``EphemerisDynamics``，积分容差取与包内实现相同的量级。"""
     dynamics = EphemerisDynamics(EphemerisSystem(bodies=list(bodies), spice=spice, origin="EARTH"))
     dynamics.rtol = 1e-12
     dynamics.atol = 1e-9
@@ -97,7 +97,7 @@ def restricted_geocentric(
 
 
 def python_equations_geocentric(spice: SPICEManager) -> np.ndarray:
-    """Python 运动方程走 scipy 的地心末态 (6,)，与 Rust 路径对照。"""
+    """Python 运动方程用 scipy 求解的地心末态 (6,)，与 Rust 路径对照。"""
     dynamics = _geocentric_dynamics(spice, EARTH_MOON_SUN)
     solution = solve_ivp(
         dynamics.equations_of_motion,
@@ -222,7 +222,7 @@ def main() -> int:
         f"与太阳引力的方向余弦 {cosine_sun:.4f}，"
         f"太阳一项相对论修正 3 GM^2 / (c^2 r^3) 为 {relativistic:.4e} km/s^2"
     )
-    print(f"同口径一致性（两侧天体列表相同，阈值 {THRESHOLD_KM} km）")
+    print(f"同定义一致性（两侧天体列表相同，阈值 {THRESHOLD_KM} km）")
     same_model_max = 0.0
     for et0 in RESTRICTED_ERROR_EPOCHS:
         same_model = _separation(restricted_plus_planets[et0], inertial_full[et0])
@@ -235,14 +235,14 @@ def main() -> int:
         f"  EphemerisDynamics(地月日) 的 Rust 传播与 Python 运动方程: "
         f"{_separation(listed, python_equations_geocentric(spice)):.4f} km"
     )
-    print("受限口径的误差（地月日列表相对地月日加行星列表，同一实现）")
+    print("受限定义的误差（地月日列表相对地月日加行星列表，同一实现）")
     for et0 in RESTRICTED_ERROR_EPOCHS:
         print(
             f"  JD {_julian_day(et0):.1f}：行星潮汐项 {planetary_tide(spice, et0):.4e} km/s^2，"
             f"一个会合周期的位置影响 "
             f"{_separation(restricted[et0], restricted_plus_planets[et0]):.4f} km"
         )
-    print("跨口径差值（只打印，不作误差或验收指标）")
+    print("两种定义的差值（只打印，不作误差或验收指标）")
     cross_gaps = {
         et0: _separation(restricted[et0], anchored_reference[et0])
         for et0 in ANCHORED_REFERENCE_EPOCHS
@@ -267,7 +267,7 @@ def main() -> int:
     )
 
     if same_model_max >= THRESHOLD_KM:
-        print(f"同口径差值达到阈值 {THRESHOLD_KM} km")
+        print(f"同定义差值达到阈值 {THRESHOLD_KM} km")
         return 1
     return 0
 

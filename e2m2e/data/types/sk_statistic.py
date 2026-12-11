@@ -40,8 +40,8 @@ class SKStatistic:
 
     Attributes:
         rows: 数据行矩阵，形状 ``(n, k)``，k 为 3（无角动量）或 4/5
-            （含角动量）；列含义见 :data:`COLUMNS` 前 k 项，单位 m/s
-        num_failed: 蒙特卡洛失败次数；文件无末行文字时为 ``None``
+            （含角动量）。列含义见 :data:`COLUMNS` 前 k 项，单位 m/s
+        num_failed: 蒙特卡洛失败次数。文件无末行文字时为 ``None``
     """
 
     rows: np.ndarray

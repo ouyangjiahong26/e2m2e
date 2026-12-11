@@ -24,7 +24,7 @@ fn require_states6(name: &str, states: &[f64]) -> PyResult<()> {
 /// 转移搜索几何核：轨迹每步到目标轨道采样点集合的最近距离与索引。
 ///
 /// 移植自 `search_geometry.compute_distance_series` （纯数学，非 SPICE 门控）。
-/// `traj_states`/`orbit_states` 为 n×6 行优先展平，只用前 3 维位置；n_traj×n_orbit
+/// `traj_states`/`orbit_states` 为 n×6 行优先展平，只用前 3 维位置。n_traj×n_orbit
 /// 超过 1e7 时内部分块（与 numpy 同阈值）。argmin 取首个（numpy 约定）。
 ///
 /// # 返回
@@ -80,7 +80,7 @@ pub fn detect_intersection_py(
 ///
 /// 移植自 `search_geometry.detect_local_minimum` 。在每步最近距离序列上找严格
 /// 局部极小（两侧严格大于），取所有极小中值最小者（首个并列）。返回
-/// `(found, dist, idx)` ；无极小 `(false, inf, -1)` 。
+/// `(found, dist, idx)` 。无极小 `(false, inf, -1)` 。
 #[pyfunction]
 pub fn detect_local_minimum_py(
     traj_states: Vec<f64>,
@@ -97,7 +97,7 @@ pub fn detect_local_minimum_py(
 /// 转移搜索几何核：碰撞检测。
 ///
 /// 移植自 `search_geometry.check_collision` 。earth 中心 `[-mu,0,0]` 、moon 中心
-/// `[1-mu,0,0]` ；earth 优先（首个命中即返回），无 earth 再扫 moon，比较为严格 `<` 。
+/// `[1-mu,0,0]` 。earth 优先（首个命中即返回），无 earth 再扫 moon，比较为严格 `<` 。
 /// 返回 `(collision, body|None, idx)` ，body 为 `"earth"`/`"moon"` 。
 #[pyfunction]
 pub fn check_collision_py(

@@ -5,12 +5,12 @@
 
 基准按字段形状分成三类，类型上精确区分“必有值”与“可选值”：
 
-- ``_FullEarthMoonDatumSpec``：DE421，mu、GM 表、特征长度/时间齐备；
+- ``_FullEarthMoonDatumSpec``：DE421，mu、GM 表、特征长度/时间齐备。
 - ``_EarthMoonDatumSpec``：DE440/DE430，mu 与 GM 表必有值，特征尺度未提供
-  （避免编造），为合法 ``None``；
+  （避免编造），为合法 ``None``。
 - ``_ShapeDatumSpec``：WGS-84，只定义地球形状/地球 GM。
 
-调用方取“必有值”字段时得到 ``float``；取可选字段时类型为 ``float | None``，
+调用方取“必有值”字段时得到 ``float``。取可选字段时类型为 ``float | None``，
 需自行确认该基准确实提供该值。
 """
 
@@ -41,7 +41,7 @@ def _datum_value(datum: str, key: str) -> float | None:
 
 
 def _datum_require(datum: str, key: str) -> float:
-    """取必有值的基准字段；缺失即抛错（与 universal._value 同范式）。"""
+    """取必有值的基准字段。缺失即抛错（与 universal._value 同范式）。"""
     value = _datum_value(datum, key)
     if value is None:
         raise KeyError(f"constants.toml 中 [datum.{datum}] 缺少 {key!r}")
@@ -64,7 +64,7 @@ def _datum_source(datum: str, key: str) -> ConstantSource | None:
 class _DatumSpec:
     """基准集公共字段：来源标识与逐字段出处元数据。
 
-    所有 GM 量单位均为 km^3/s^2；特征长度单位为 km；特征时间单位为 s。
+    所有 GM 量单位均为 km^3/s^2。特征长度单位为 km。特征时间单位为 s。
     """
 
     source: ConstantSource
@@ -159,7 +159,7 @@ class Datum(metaclass=_DatumEnumMeta):
         print(Datum.WGS84.earth_radius_km)
     """
 
-    # 来源：Folta 2022 Table 2；NASA JPL DE421。
+    # 来源：Folta 2022 Table 2。NASA JPL DE421。
     DE421 = _FullEarthMoonDatumSpec(
         source=ConstantSource.DE421,
         mu=_datum_require("DE421", "mu"),
@@ -211,7 +211,7 @@ class Datum(metaclass=_DatumEnumMeta):
         },
     )
 
-    # DE430 与 DE440 使用相同的 GM 表作为占位；阶段 1 未细分。
+    # DE430 与 DE440 使用相同的 GM 表作为占位。阶段 1 未细分。
     DE430 = DE440
 
 
@@ -222,5 +222,5 @@ Datum._members = {  # type: ignore[attr-defined]
     "WGS84": Datum.WGS84,
 }
 
-# 预计算 SECONDS_PER_DAY 在派生量中可能用到；避免 lint 报告未使用。
+# 预计算 SECONDS_PER_DAY 在派生量中可能用到。避免 lint 报告未使用。
 _ = SECONDS_PER_DAY

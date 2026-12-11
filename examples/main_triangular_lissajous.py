@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""main_triangular_lissajous —— L4/L5 三频李萨如示例
+"""main_triangular_lissajous：L4/L5 三频李萨如示例
 
 上半张图是 ``design_orbit`` 的 L4/L5 设计结果（星历修正后的会合系三维轨迹与
 三个坐标投影），下半张图是同一初猜在纯 CR3BP 下长弧传播后的会合系频率谱。
@@ -16,7 +16,7 @@ Rust 扩展已随 ``make dev`` 构建。
 为什么设计弧与频率诊断弧分开：``design_orbit`` 对 L4/L5 做的是有限弧长的星历
 固定时刻打靶，不是长期有界保证。20000 km 面内振幅、6000 km 面外振幅的 L4 轨迹
 相对 L4 的最大偏离从首月的约 18000 km 涨到末月的约 250000 km（730 天弧），长弧
-漂移会把谱峰淹没。频率结构属于三模态线性叠加本身，因此诊断用纯 CR3BP 长弧。
+漂移会把谱峰淹没。频率结构属于三模态谱线性叠加本身，因此诊断用纯 CR3BP 长弧。
 弧长决定频率分辨率：面内长周期峰 omega_l approx 0.2982 与零频只隔约两个频点，窗泄漏会把
 峰位抬偏，L4 实测 180 天弧 +0.17%、365 天 +0.07%、730 天 +0.02%（分辨率依次
 0.15、0.075、0.037 rad/TU）。诊断弧因此设 180 天下限。近 1:1 共振（omega_v 比 omega_s
@@ -79,7 +79,8 @@ def measure_peak(
     """在 ``expected ± half_width`` 内取最强谱峰，返回 (实测频率, 幅值)。
 
     搜索窗排除零频以下与 ``minimum`` 以下的频点，避免弧长短、窗下界落到负值
-    时峰位锁到直流分量。用抛物线插值细化峰位，避免把实测值锁死到零填充网格上。
+    时把直流分量误认为谱峰。用抛物线插值细化峰位，避免实测值只能落在零填充网格
+    的频点上。
     """
     window = (np.abs(frequencies - expected) <= half_width) & (frequencies >= minimum)
     index = int(np.argmax(np.where(window, spectrum, -np.inf)))
@@ -102,7 +103,7 @@ def design_arc(
 
     相对 L4/L5 的最大偏离用固定平均特征长度换算。星历的会合系位置按逐点瞬时
     地月距离归一，固定长度的换算值与真实距离相比偏低约 5% 到偏高约 8%，只作
-    量级判读，与 ``design_orbit`` 内 DRO 星历逃逸检查的口径一致。
+    量级判读，处理方式与 ``design_orbit`` 内 DRO 星历逃逸检查一致。
     """
     from e2m2e.algorithm.design import design_orbit
     from e2m2e.algorithm.dynamics import LibrationPoint

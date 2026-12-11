@@ -3,25 +3,25 @@
 //! 服务地球停泊弧段的高保真阻力建模：输入不再是纯高度，而是历元（年积日 +
 //! UT 秒）、WGS84 大地经纬度与空间天气（F10.7 / 81 日平均 / Ap 史）。
 //!
-//! # 实现来源与误差口径
+//! # 实现来源与误差定义
 //!
 //! 按发表的 NRLMSISE-00 规格自行实现，系数表取自 NRL 公有领域模型数据
 //! （见 [`coefficients`] 文件头的逐点转录说明）。与官方参考实现相比：
 //!
 //! - 数值路径（`spline` / `densu` / `densm` / `globe7` / `glob7s` / `gts7`）
-//!   逐句对应，含运算顺序；差异仅在浮点舍入量级（相对 < 1e-12）。
+//!   逐句对应，含运算顺序。差异仅在浮点舍入量级（相对 < 1e-12）。
 //! - 官方实现用文件级静态变量（FORTRAN COMMON）保存跨调用的中间状态（`plg`、
 //!   `dfa`、`apdf`、`apt`、局地时三角量）。本实现把这份状态收进每次调用新建的
-//!   [`Ctx`]，等价于参考实现的“首次调用”行为；参考实现在 72.5 km 以下依赖上一次
+//!   [`Ctx`]，等价于参考实现的“首次调用”行为。参考实现在 72.5 km 以下依赖上一次
 //!   调用的残留值，本实现不复制这处未定义行为（对阻力应用的高度域无影响）。
 //! - 只支持标准开关集：switch 0 = 0（内部用 cgs 密度，[`density`] 换算为 kg/m^3），
-//!   switch 1–23 全开；switch 9 取 `+1`（标量 Ap）或 `-1`（Ap 史）由
+//!   switch 1–23 全开。switch 9 取 `+1`（标量 Ap）或 `-1`（Ap 史）由
 //!   `storm_time` 决定。参考实现里所有 `swc[i] = 1`、`|sw[i]| = 1` 的乘法与
 //!   分支已按恒等式去掉。
 //!
 //! # 高度域
 //!
-//! `altitude_km < 0` 钳到 0；`altitude_km >= 1000` 直接返回密度 0 与温度 0
+//! `altitude_km < 0` 钳到 0。`altitude_km >= 1000` 直接返回密度 0 与温度 0
 //! （与 [`crate::atmosphere`] 的上限约定一致，阻力在 1000 km 以上可忽略）。
 
 mod coefficients;
@@ -31,7 +31,7 @@ use coefficients::{PAVGM, PD, PDL, PDM, PMA, PS, PT, PTL, PTM};
 /// 模型上限高度（km）：不低于此高度才有非零密度。
 const CEILING_ALTITUDE_KM: f64 = 1000.0;
 
-/// 度 → 弧度（参考实现 `dgtr`）。
+/// 度转弧度（参考实现 `dgtr`）。
 const DGTR: f64 = 1.74533E-2;
 
 /// 2 pi/365，年积日相位用（参考实现 `dr`）。
@@ -46,10 +46,10 @@ const SR: f64 = 7.2722E-5;
 /// 通用气体常数（参考实现内部的 `rgas`）。
 const RGAS: f64 = 831.4;
 
-/// 分子量（amu）→ 质量的换算常数，配合 cm^-3 数密度得 g/cm^3。
+/// 由分子量（amu）换算为质量的常数，配合 cm^-3 数密度得 g/cm^3。
 const AMU_G: f64 = 1.66E-24;
 
-/// g/cm^3 → kg/m^3。
+/// g/cm^3 转 kg/m^3。
 const G_CM3_TO_KG_M3: f64 = 1000.0;
 
 /// gts7 的 spline 节点高度（km），索引 0 由 `pdl[1][15]` 覆盖。
@@ -105,9 +105,9 @@ pub struct Nrlmsise00Output {
 /// `storm_time` 只决定地磁 Ap 的输入形态：`false` 用标量日 Ap（`ap[0]`），
 /// `true` 用 3 小时分辨率的 Ap 史（`ap[1..]`）。
 ///
-/// 总质量密度始终取 `gtd7d` 的“drag 有效总质量密度”口径（含 500 km 以上不可
-/// 忽略的异常氧贡献）。这与 nyx 的公开对拍夹具一致；`gtd7` 的不含异常氧口径
-/// 不对外暴露（阻力建模只关心前者）。
+/// 总质量密度始终取 `gtd7d` 的“drag 有效总质量密度”定义（含 500 km 以上不可
+/// 忽略的异常氧贡献）。这与 nyx 公开的数值比对夹具一致。`gtd7` 的不含异常氧
+/// 定义不对外暴露（阻力建模只关心前者）。
 pub fn density(input: &Nrlmsise00Input, storm_time: bool) -> Nrlmsise00Output {
     if input.altitude_km >= CEILING_ALTITUDE_KM {
         return Nrlmsise00Output {
@@ -126,9 +126,9 @@ pub fn density(input: &Nrlmsise00Input, storm_time: bool) -> Nrlmsise00Output {
 
 /// Ap 史是否应启用暴时先验（3 小时分辨率）。
 ///
-/// 判定：7 元中只要有元素与 `ap[0]` 不同，即视为暴时历史；全等（含标量广播）
-/// 即静态空间天气，只用当日 Ap。这是模型的**输入语义**而非调用方选项，因此
-/// drag 力解析与直接查询绑定共用同一实现——两处各自演进会让同一个 `ap` 数组
+/// 判定：7 元中只要有元素与 `ap[0]` 不同，即视为暴时历史。全等（含标量广播）
+/// 即静态空间天气，只用当日 Ap。这是模型的输入语义而非调用方选项，因此
+/// drag 力解析与直接查询绑定共用同一实现，两处各自演进会让同一个 `ap` 数组
 /// 在两条路径上给出不同密度（见 ADR 0049 决策 4）。
 pub fn storm_time_from_ap(ap: &[f64; 7]) -> bool {
     ap[1..].iter().any(|a| a != &ap[0])
@@ -136,19 +136,19 @@ pub fn storm_time_from_ap(ap: &[f64; 7]) -> bool {
 
 /// 局地太阳时（秒，折入 `[0, 86400)`）。
 ///
-/// 模型要求的是**平局地太阳时**：`ut_seconds + lon_deg·240`（经度每度 4 分钟），
-/// 而非含时差的真太阳时；后者会位移密度日侧隆起，破坏模型球谐拟合的标定。
+/// 模型要求的是平局地太阳时：`ut_seconds + lon_deg·240`（经度每度 4 分钟），
+/// 而非含时差的真太阳时。后者会位移密度日侧隆起，破坏模型球谐拟合的标定。
 pub fn local_solar_time_seconds(ut_seconds: f64, lon_deg: f64) -> f64 {
     (ut_seconds + lon_deg * 240.0).rem_euclid(86400.0)
 }
 
-/// ET → `(年, 年积日, UTC 日内秒)`。
+/// 由 ET 换算为 `(年, 年积日, UTC 日内秒)`。
 ///
 /// 先查星历预采样缓存（[`e2m2e_spice::ephem_cache::lookup_utc_calendar`]）：传播
 /// 打靶的并行区（ADR 0016 的 `StrictGuard`）内不走 cspice，改为查内存表插值。
-/// 缓存未启用时回退 `et2utc`("ISOC", 3)——毫秒分辨率足够：1 ms 对应的密度变化
+/// 缓存未启用时改用 `et2utc`("ISOC", 3)，毫秒分辨率足够：1 ms 对应的密度变化
 /// 远低于模型自身 15–20% 的不确定度。内核池为空时由 `et2utc` 返回明确错误，
-/// 此处直接透传。
+/// 此处原样传递。
 #[cfg(feature = "spice")]
 pub fn et_to_utc_doy(et: f64) -> Result<(i32, u16, f64), e2m2e_spice::spice_ffi::SpiceFfiError> {
     if let Some(calendar) = e2m2e_spice::ephem_cache::lookup_utc_calendar(et)? {
@@ -160,7 +160,7 @@ pub fn et_to_utc_doy(et: f64) -> Result<(i32, u16, f64), e2m2e_spice::spice_ffi:
 
 // ── 模型内部状态 ──────────────────────────────────────────────────────────
 //
-// 对应参考实现的文件级静态变量；每次 [`density`] 调用新建，保证可重入
+// 对应参考实现的文件级静态变量。每次 [`density`] 调用新建，保证可重入
 // （drag 在传播中可能被 Rayon 并行调用，不能有全局可变状态）。
 
 struct Ctx {
@@ -187,7 +187,7 @@ struct Ctx {
     meso_tgn1: [f64; 2],
     meso_tgn2: [f64; 2],
     meso_tgn3: [f64; 2],
-    /// `globe7` 副产物：F10.7 偏差、勒让德多项式、局地时三角量、磁活动因子。
+    /// `globe7` 的附带输出：F10.7 偏差、勒让德多项式、局地时三角量、磁活动因子。
     dfa: f64,
     plg: [[f64; 9]; 4],
     ctloc: f64,
@@ -251,7 +251,7 @@ impl Ctx {
 
     /// 从地表到外逸层的完整剖面（参考实现 `gtd7`）。
     fn gtd7(&mut self, input: &Nrlmsise00Input, alt: f64) {
-        // switch 2 = 1 → 用输入纬度（否则参考实现固定 45°）。
+        // switch 2 = 1 时用输入纬度（否则参考实现固定 45°）。
         self.glatf(input.geodetic_lat_deg);
 
         let xmm = PDM[2][4];
@@ -332,7 +332,7 @@ impl Ctx {
 
         self.update_mass_density();
 
-        // 该高度温度（xm = 0 → 只算温度）。
+        // 该高度温度（xm = 0 时只算温度）。
         let (_, tz) = self.densm(alt, 1.0, 0.0);
         self.t[1] = tz;
     }
@@ -614,12 +614,12 @@ impl Ctx {
         // 总质量密度（不含异常氧）。
         self.update_mass_density();
 
-        // 温度：xm = 0 → 只算温度。
+        // 温度：xm = 0 时只算温度。
         let (_, tz) = self.densu(z.abs(), 1.0, tinf, tlb, 0.0, 0.0, PTM[5], s, &zn1);
         self.t[1] = tz;
     }
 
-    /// 由物种数密度汇总 cgs 总质量密度（`gtd7` 口径，不含异常氧）。
+    /// 由物种数密度汇总 cgs 总质量密度（`gtd7` 的定义，不含异常氧）。
     fn update_mass_density(&mut self) {
         let d = &mut self.d;
         d[5] = AMU_G
@@ -632,7 +632,7 @@ impl Ctx {
                 + 14.0 * d[7]);
     }
 
-    /// cgs “drag 有效总质量密度”（`gtd7d` 口径，含异常氧）。
+    /// cgs “drag 有效总质量密度”（`gtd7d` 的定义，含异常氧）。
     fn mass_density_drag(&self) -> f64 {
         let d = &self.d;
         AMU_G
@@ -855,7 +855,7 @@ impl Ctx {
     /// 下层大气球谐展开（参考实现 `glob7s`）。
     ///
     /// 参数集标记 `p[99]` 在全部使用到的行上为 0 或 2（等价于参考实现里
-    /// “为 0 → 置 2” 的原地写入），故此处只读不写。
+    /// “为 0 时置 2” 的原地写入），故此处只读不写。
     fn glob7s(&self, p: &[f64], input: &Nrlmsise00Input) -> f64 {
         let mut t = [0.0_f64; 14];
         let doy = f64::from(input.day_of_year);
@@ -948,7 +948,7 @@ impl Ctx {
 
     /// 下层大气（平流层/中层/对流层）温度与密度剖面（参考实现 `densm`）。
     ///
-    /// 返回 `(返回值, tz)`：参考实现的返回值在 `xm = 0` 时是温度、否则是密度；
+    /// 返回 `(返回值, tz)`：参考实现的返回值在 `xm = 0` 时是温度、否则是密度。
     /// 本实现原样保留该语义并把 `tz` 一并返回（调用方各取所需）。
     fn densm(&self, alt: f64, d0: f64, xm: f64) -> (f64, f64) {
         const MN3: usize = 5;

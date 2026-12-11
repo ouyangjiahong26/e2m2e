@@ -1,13 +1,13 @@
-"""qiao normal-form 链路对拍离线诊断（只打印，不判定）。
+"""qiao normal-form 计算流程的数值比对离线诊断（只打印，不判定）。
 
-手工诊断入口。读入 qiao 导出的标准形化简链路状态，用同一初值跑一遍
-e2m2e 流水线，逐点打印差异表，并对照频率与作用量。脚本不给阈值、不下
-结论、不设通过或失败，输出差异大小由使用者自行判断。
+手工诊断入口。读入 qiao 导出的标准形化简计算流程的状态，用同一初值把
+e2m2e 的计算流程运行一遍，逐点打印差异表，并对照频率与作用量。脚本不给
+阈值、不下结论、不设通过或失败，输出差异大小由使用者自行判断。
 
 边界（ADR 0066）：
 
 - 不进 pytest 集合，不被 CI 或 Makefile 调用。
-- 不作为任何测试的 oracle，也不进发布契约。
+- 不作为任何测试的 oracle，也不进发布约定。
 - 仓库不附带 qiao 数据，导出文件与内核由使用者自备。
 
 用法：
@@ -18,19 +18,19 @@ e2m2e 流水线，逐点打印差异表，并对照频率与作用量。脚本�
 星历路径需要 ``kernels/`` 或 ``$SPICE_KERNEL_DIR`` 内有 ``.tls`` 与
 ``.bsp`` 内核（``make setup`` 拉取）。脚本只加载一个星历内核，选择按
 ``SPICEManager.find_ephemeris_kernel`` 的固定优先级，也可用
-``--ephemeris DE421`` 指定口径，并打印实际内核文件名与 GM 基准。只想核对
-纯 CR3BP 口径时显式加 ``--force-cr3bp``，此时 quasi-Floquet 方法默认取
+``--ephemeris DE421`` 指定所用星历，并打印实际内核文件名与 GM 基准。只想核对
+纯 CR3BP 情形时显式加 ``--force-cr3bp``，此时 quasi-Floquet 方法默认取
 ``constant``。
 
-输入契约：``.npz`` 或 MATLAB v5 的 ``.mat``。键名按下方别名表匹配，大小写
+输入约定：``.npz`` 或 MATLAB v5 的 ``.mat``。键名按下方别名表匹配，大小写
 不敏感。只有 ``x0`` 是必需的，其余按组可选，缺哪组就跳过哪组。
 
 ===============  =========  =====================================================
 组               别名       含义
 ===============  =========  =====================================================
 初值             ``x0``     初始 rho 状态 ``[rho, rho_dot]``，形状 ``(6,)``
-采样时刻         ``t``      链路采样时刻（TU），形状 ``(n,)``
-替代轨道         ``X_rho``  DS 输出 rho 状态，形状 ``(n, 6)``
+采样时刻         ``t``      计算流程的采样时刻（TU），形状 ``(n,)``
+动力学替代轨道   ``X_rho``  DS 输出 rho 状态，形状 ``(n, 6)``
 表征参数         ``param``  末段参数 ``[q1, p1, I2, theta2, I3, theta3]``
 作用量角变量     ``elements`` ``[I1, theta1, I2, theta2, I3, theta3]``
 基础频率         ``omega``  形状 ``(4,)``
@@ -40,23 +40,23 @@ e2m2e 流水线，逐点打印差异表，并对照频率与作用量。脚本�
 
 完整别名表见 ``_KEY_ALIASES``。``--list-keys`` 可先列出文件里实际存在的键。
 
-比较口径：
+比较方式：
 
-- 替代轨道组把 e2m2e 的稠密输出线性插值到 qiao 时刻，逐分量打印最大绝对
+- 动力学替代轨道组把 e2m2e 的稠密输出线性插值到 qiao 时刻，逐分量打印最大绝对
   差、RMS 差与最大相对差。
-- 表征参数组先在 e2m2e 自己的替代轨道上取同一时刻的状态，再走
-  ``rho_to_param``，因此是端到端比较。qiao 侧若导出作用量角变量，先用
-  仓库内的逆变换换回表征参数再比。角度分量 ``theta2`` 与 ``theta3`` 按
-  最短角差比较，不做 ``2 pi`` 折回的原始差会误导。两种输入来源的角口径
-  不同。``elements`` 经 ``action_angle_to_canonical`` 与 ``cm_to_param``
-  换回后已经是本仓库的 ``atan2(p, q)`` 约定，角差可以直接比较。qiao 自己
-  的 ``param`` 按 ``atan2(q, p)`` 约定，脚本先把它换算为
+- 表征参数组先在 e2m2e 自己的动力学替代轨道上取同一时刻的状态，再经
+  ``rho_to_param`` 换算，因此是从 rho 状态到表征参数的完整比较。qiao 侧若
+  导出作用量角变量，先用仓库内的逆变换换回表征参数再比。角度分量
+  ``theta2`` 与 ``theta3`` 按最短角差比较，不做 ``2 pi`` 折回的原始差会
+  误导。两种输入来源的角定义不同。``elements`` 经 ``action_angle_to_canonical``
+  与 ``cm_to_param`` 换回后已经是本仓库的 ``atan2(p, q)`` 约定，角差可以直接
+  比较。qiao 自己的 ``param`` 按 ``atan2(q, p)`` 约定，脚本先把它换算为
   ``pi/2 - theta`` 再比较，并打印换算提示。
 - 频率组把 qiao 的 ``omega`` 与 ``nu`` 对到 ``NormalFormContext`` 的
   ``base_frequencies`` 与 ``central_frequencies``。
 - 作用量组比较 ``I2`` 与 ``I3`` 的样本均值、最大绝对差与 RMS 差。
 
-退出码只描述脚本自身是否跑完：0 表示诊断完成，2 表示参数、文件或运行环境
+退出码只描述脚本自身是否运行完：0 表示诊断完成，2 表示参数、文件或运行环境
 有问题。差异大小不影响退出码。
 """
 
@@ -359,13 +359,13 @@ def _print_state_table(
 
 
 # ---------------------------------------------------------------------------
-# 流水线与比较
+# 计算流程与比较
 # ---------------------------------------------------------------------------
 
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="qiao normal-form 链路对拍离线诊断，只打印差异，不判定。",
+        description="qiao normal-form 计算流程的数值比对离线诊断，只打印差异，不判定。",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__,
     )
@@ -380,7 +380,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--libration-point", default="L1", help="平动点，L1 至 L5，默认 L1")
     parser.add_argument("--epoch", type=float, default=2451545.0, help="参考历元儒略日，默认 J2000")
-    parser.add_argument("--order", type=int, default=4, help="法型展开阶数，默认 4")
+    parser.add_argument("--order", type=int, default=4, help="标准形展开阶数，默认 4")
     parser.add_argument(
         "--mu", type=float, default=None, help="覆盖质量比，默认取 normal_form 常量"
     )
@@ -415,7 +415,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--ephemeris",
         default=None,
-        help="星历口径，如 DE421 或 DE440，默认按内核优先级自动选择",
+        help="所用星历，如 DE421 或 DE440，默认按内核优先级自动选择",
     )
     return parser.parse_args(argv)
 
@@ -431,8 +431,8 @@ def _load_kernels(kernel_dir: Path, preferred: str | None) -> tuple[str, str]:
     """加载一个星历内核，返回文件路径与 GM 基准。
 
     只加载 ``find_ephemeris_kernel`` 选中的那一个内核，闰秒内核由
-    ``load_kernel`` 按内核同目录自动加载。多个星历内核同时加载会让生效
-    口径取决于文件名排序。
+    ``load_kernel`` 按内核同目录自动加载。多个星历内核同时加载时，实际生效
+    的星历取决于文件名排序。
     """
     from e2m2e.data.kernels.manager import SPICEManager
 
@@ -469,7 +469,7 @@ def _ours_params(
     source_rho: npt.NDArray[np.floating],
     times: npt.NDArray[np.floating],
 ) -> tuple[npt.NDArray[np.floating], int]:
-    """在 e2m2e 替代轨道上取状态并走完整 rho 到 param 链。
+    """在 e2m2e 动力学替代轨道上取状态，并完成从 rho 到 param 的完整换算。
 
     失败点填 NaN，保持与时刻数组逐点对齐。
     """
@@ -633,7 +633,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"读取导出文件失败：{type(exc).__name__}: {exc}")
         return 2
 
-    print("qiao normal-form 链路对拍（离线诊断，只打印，不作验收判定）")
+    print("qiao normal-form 数值比对（离线诊断，只打印，不作验收判定）")
     print(f"qiao 导出：{args.export}（格式 {archive_format}，键 {len(data)} 个）")
     if args.list_keys:
         _print_keys(data)
@@ -699,7 +699,7 @@ def main(argv: list[str] | None = None) -> int:
         except Exception as exc:
             print(
                 f"SPICE 内核加载失败：{exc}。"
-                "先用 make setup 准备 kernels/，或显式加 --force-cr3bp 核对纯 CR3BP 口径。"
+                "先用 make setup 准备 kernels/，或显式加 --force-cr3bp 核对纯 CR3BP 情形。"
             )
             return 2
 
@@ -732,7 +732,7 @@ def main(argv: list[str] | None = None) -> int:
         f"order={context.order}, mu={context.mu:.12e}"
     )
     print(
-        f"流水线：qf={qf_method}, center_order={args.center_max_order}, "
+        f"计算流程：qf={qf_method}, center_order={args.center_max_order}, "
         f"steps={','.join(center_steps)}, "
         f"dynamical_overrides={dynamical_overrides or '默认'}"
     )
@@ -753,7 +753,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result = pipeline.reduce(seed)
     except Exception as exc:
-        print(f"e2m2e 流水线抛出异常：{type(exc).__name__}: {exc}")
+        print(f"e2m2e 计算流程抛出异常：{type(exc).__name__}: {exc}")
         return 2
     elapsed = time.perf_counter() - started
     print(
@@ -803,7 +803,7 @@ def main(argv: list[str] | None = None) -> int:
     ours_rho = None
     if ref_rho is not None and times is not None:
         ours_rho = _interpolate(tlist, source_rho, times)
-    _print_state_table("替代轨道 rho", _STATE_NAMES["rho"], ref_rho, ours_rho, times)
+    _print_state_table("动力学替代轨道 rho", _STATE_NAMES["rho"], ref_rho, ours_rho, times)
 
     ours_param = None
     if ref_param is not None and times is not None and transformer is not None:
@@ -842,7 +842,7 @@ def _load_qiao_samples(
     dict[str, npt.NDArray[np.floating]],
     int,
 ]:
-    """读取链路状态与作用量，统一样本数。
+    """读取计算流程的状态与作用量，统一样本数。
 
     同时存在 ``param`` 与作用量角变量时按 ``param`` 比较。作用量角变量先
     经仓库内逆变换换成表征参数。
@@ -863,7 +863,7 @@ def _load_qiao_samples(
             )
     if qiao_param is not None and param_key is not None:
         # qiao 的 param 用 atan2(q, p)，本仓库用 atan2(p, q)，二者互为
-        # pi/2 - theta。不换算会让角差列反映口径差而不是模型差。
+        # pi/2 - theta。不换算会让角差列反映定义差而不是模型差。
         qiao_param[:, 3] = np.pi / 2.0 - qiao_param[:, 3]
         qiao_param[:, 5] = np.pi / 2.0 - qiao_param[:, 5]
         print(f"qiao param 的 theta2 与 theta3 已按 atan2(p, q) 约定换算（键 {param_key}）。")
@@ -881,12 +881,12 @@ def _load_qiao_samples(
     for name, array in (("rho", qiao_rho), ("param", qiao_param)):
         if array is not None and array.shape[0] != sample_count:
             raise ValueError(
-                f"键组 {name} 的样本数 {array.shape[0]} 与链路样本数 {sample_count} 不一致"
+                f"键组 {name} 的样本数 {array.shape[0]} 与计算流程的样本数 {sample_count} 不一致"
             )
     for name, value in actions.items():
         if value.size != sample_count:
             raise ValueError(
-                f"键组 {name} 的样本数 {value.size} 与链路样本数 {sample_count} 不一致"
+                f"键组 {name} 的样本数 {value.size} 与计算流程的样本数 {sample_count} 不一致"
             )
     return qiao_rho, qiao_param, actions, sample_count
 

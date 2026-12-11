@@ -4,14 +4,14 @@
 平面转移轨道设计，搜索变量: 出发点位置、alpha（切向速度比）。
 
 本文件只负责高层编排：参数管理、``search()`` / ``optimize()`` 入口、
-可行性过滤、对外公共 API。实际的
+可行性过滤、对外公共 API。实际的计算由下列模块承担：
 
-- 几何核（碰撞 / 距离 / 相交 / 局部极小）    → :mod:`search_geometry`
-- tqdm 进度条封装                            → :mod:`search_progress`
-- 进程 / 线程后端 + per-alpha 积分内核 + worker → :mod:`search_parallel`
+- 几何核（碰撞 / 距离 / 相交 / 局部极小）对应 :mod:`search_geometry`
+- tqdm 进度条封装对应 :mod:`search_progress`
+- 进程 / 线程后端、per-alpha 积分内核与 worker 对应 :mod:`search_parallel`
 
 为保持向后兼容（测试 ``monkeypatch.setattr(TransferSearch, "_forward_integrate", ...)``、
-``searcher._private_method(...)`` 等调用），``TransferSearch`` 仍以 thin-wrapper
+``searcher._private_method(...)`` 等调用），``TransferSearch`` 仍以薄封装
 方式重新暴露原私有方法名。
 """
 
@@ -39,7 +39,7 @@ DEFAULT_MIN_DISTANCE_THRESHOLD_DU = 100.0 / CR3BPSystem.EARTH_MOON_DISTANCE_KM
 
 
 def _default_parallel_backend() -> str:
-    """默认使用 Rust 后端；无扩展时在使用处报告扩展不可用。
+    """默认使用 Rust 后端。无扩展时在使用处报告扩展不可用。
 
     ``processes`` 和 ``threads`` 仅在调用方显式选择时保留。不能因 Rust 扩展
     缺失而悄然改变默认算法与并行模型。
@@ -130,9 +130,9 @@ class TransferSearch:
         """设置并行后端：``rust`` （默认）、``processes`` 或 ``threads``。
 
         默认恒为 ``rust`` （:func:`_default_parallel_backend` 固定返回）：
-        Rust 扩展缺失时在使用处直接报错，不静默回退
-        ``processes``。``rust`` 走 Rust+Rayon 内核；几何方法被 monkeypatch
-        （测试注入缝）时回退 Python 路径，生产路径不触发。
+        Rust 扩展缺失时在使用处直接报错，不静默降级到
+        ``processes``。``rust`` 走 Rust+Rayon 内核。几何方法被 monkeypatch
+        （测试注入接口）时降级到 Python 路径，包内实现不会触发。
         ``processes``/``threads`` 行为不变。
         """
         b = backend.strip().lower()
@@ -174,8 +174,8 @@ class TransferSearch:
         parallel_backend: str | None = None,
     ) -> list[TransferCandidateResult]:
         """执行网格搜索。"""
-        # None → 用实例属性（由 set_parallel_backend / _default_parallel_backend 设）；
-        # 显式传入则覆盖。连起来后 set_parallel_backend 才对 search() 生效。
+        # None 表示用实例属性（由 set_parallel_backend / _default_parallel_backend 设）。
+        # 显式传入则覆盖。这样接入后 set_parallel_backend 才对 search() 生效。
         parallel_backend = (
             parallel_backend if parallel_backend is not None else self._parallel_backend
         )
@@ -246,8 +246,8 @@ class TransferSearch:
                 if feasible:
                     initial_guess = feasible[0]
                 else:
-                    # BACKEND_FAILURE 代表工作单元出错，不是“不可行候选”，
-                    # 不能拿来当初始猜测继续优化。逐 alpha 积分失败属于预期
+                    # BACKEND_FAILURE 代表工作单元出错，不表示候选不可行，
+                    # 不能用作初始猜测继续优化。逐 alpha 积分失败属于预期
                     # 搜索结果，仍可提供出发状态作为初猜。
                     usable = [
                         r
@@ -308,8 +308,8 @@ class TransferSearch:
             return False, np.zeros(6), idx
         return found, pt, idx
 
-    # === 私有方法向后兼容 thin-wrapper ===
-    # 既有测试调用 ``searcher._x`` 或 ``monkeypatch.setattr(TransferSearch, "_x", ...)``；
+    # === 私有方法向后兼容的薄封装 ===
+    # 既有测试调用 ``searcher._x`` 或 ``monkeypatch.setattr(TransferSearch, "_x", ...)``。
     # 委托到 :mod:`search_geometry` / :mod:`search_parallel` 使这些调用在拆分后继续生效。
 
     def _is_feasible(self, result: TransferCandidateResult) -> bool:

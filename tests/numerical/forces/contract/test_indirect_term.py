@@ -1,7 +1,7 @@
-"""IndirectTerm 定义与序列化契约。
+"""IndirectTerm 定义与序列化约定。
 
-验证构造校验、body 归一化、``to_rust_spec`` 序列化与 mu fallback；Rust 单点
-``indirect_term_acceleration`` 的物理对照在 ``physics/test_indirect_term.py``。
+验证构造校验、body 归一化、``to_rust_spec`` 序列化与 mu 缺省时改用 system 的值。
+Rust 单点 ``indirect_term_acceleration`` 的物理对照在 ``physics/test_indirect_term.py``。
 """
 
 import pytest

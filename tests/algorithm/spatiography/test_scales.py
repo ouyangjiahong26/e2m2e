@@ -1,7 +1,7 @@
-"""Primer §5 解析尺度的理论黄金值测试（Rosengren et al. 2026）。
+"""Primer §5 解析尺度的理论复算值测试（Rosengren et al. 2026）。
 
-黄金值来源：论文 Table 1/2 与 §5 正文数值，另经独立数值复算核验
-（SPICE GM + Simon 1994 月根数 + GGM02 J2；au 取 IAU 精确值）。
+参照值来源：论文 Table 1/2 与 §5 正文数值，另经独立数值复算核验
+（SPICE GM + Simon 1994 月根数 + GGM02 J2，au 取 IAU 精确值）。
 复现陷阱（ADR 0041）在对应用例内嵌断言。
 """
 
@@ -64,7 +64,7 @@ def test_laplace_radius_selenocentric_golden_value():
 
 
 def test_moon_hill_radius_requires_the_approximate_form():
-    """陷阱⑤：论文 61364 km（35.32 R_moon）只由近似式 a_moon(mu_moon/3 mu_earth)^{1/3} 复现；
+    """陷阱⑤：论文 61364 km（35.32 R_moon）只由近似式 a_moon(mu_moon/3 mu_earth)^{1/3} 复现。
     完整式（分母 3(mu_earth+mu_moon)）给 61114 km，差约 -250 km，不得混用。"""
     rho_h = hill_radius_moon()
     assert rho_h == pytest.approx(61364.0, rel=1e-4)
@@ -82,18 +82,18 @@ def test_earth_hill_radius_golden_value():
 
 
 def test_moon_soi_and_activity_surface():
-    """式(115/116)：球形代理 66010 km；活动面在方照 psi=pi/2 处取该最大值。"""
+    """式(115/116)：球形代理 66010 km。活动面在方照 psi=pi/2 处取该最大值。"""
     soi = soi_laplace_moon()
     assert soi == pytest.approx(66010.0, rel=1e-4)
     assert soi / _MOON_RADIUS_KM == pytest.approx(37.99, rel=1e-3)
     assert activity_surface_moon(math.pi / 2.0) == pytest.approx(soi, rel=1e-9)
-    # psi=0（背地）压缩、psi=pi（朝地）更小——活动面关于 psi=pi/2 对称。
+    # psi=0（背地）压缩、psi=pi（朝地）更小。活动面关于 psi=pi/2 对称。
     assert activity_surface_moon(0.0) < soi
     assert activity_surface_moon(math.pi) == pytest.approx(activity_surface_moon(0.0), rel=1e-9)
 
 
 def test_moon_chebotarev_radius_paper_rounding_note():
-    """式(117)：复算 42520.9 km；论文 km 值 42499 差 0.05%（内部舍入）。"""
+    """式(117)：复算 42520.9 km。论文 km 值 42499 差 0.05%（内部舍入）。"""
     rho_ch = chebotarev_radius_moon()
     assert rho_ch == pytest.approx(42520.9, rel=1e-4)
     assert rho_ch / _MOON_RADIUS_KM == pytest.approx(24.47, rel=1e-3)
@@ -101,7 +101,7 @@ def test_moon_chebotarev_radius_paper_rounding_note():
 
 
 def test_battin_moon_soi_anti_earthward_zero_point():
-    """陷阱④：psi 零点取反地方向——psi=0 背地 64201 km、psi=pi 朝地 52009 km。
+    """陷阱④：psi 零点取反地方向，即 psi=0 背地 64201 km、psi=pi 朝地 52009 km。
 
     论文正文行内定义（月卫线与月地线夹角）与其数值矛盾，按数值复现约定实现。
     另注：曲线全局最大值并不在 psi=0 处（约 66.4 Mm、psi~78°），论文仅引用
@@ -138,7 +138,7 @@ def test_moon_period_is_derived_not_hardcoded():
 
 
 def test_tisserand_circular_coplanar_reference_value():
-    """式(140)：共面 a=a_moon 圆轨道 T_moon=3——参考值而非 gateway 阈值。"""
+    """式(140)：共面 a=a_moon 圆轨道 T_moon=3，是参考值而非 gateway 阈值。"""
     assert tisserand_parameter(PRIMER_DEFAULTS.moon_a_km, 0.0, 0.0) == pytest.approx(3.0, rel=1e-9)
 
 

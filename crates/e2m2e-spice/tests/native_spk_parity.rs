@@ -1,10 +1,10 @@
-//! native_spk 与 CSPICE 的对拍测试（ADR 0051，issue #684 验收）。
+//! native_spk 与 CSPICE 的数值比对测试（ADR 0051，用于检验 issue #684）。
 //!
 //! 断言全部为 `f64::to_bits` 逐位相等（非容差）。CSPICE 侧 oracle 一律直连
 //! `cspice_rs::spk::easier_reader` / `cspice_rs_sys` DAF 例程（FFI 参照身份），绝不
 //! 经 `spice_ffi::spkezr`（那已是新后端）。
 //!
-//! 运行约定：`make test-rust` 以 `--test-threads=1` 执行；裸跑（默认多线程）
+//! 运行约定：`make test-rust` 以 `--test-threads=1` 执行。直接运行（默认多线程）
 //! 时本文件用文件级互斥锁串行（先例：`nbody_stm.rs::TEST_LOCK`）。
 
 use std::ffi::CString;
@@ -20,15 +20,15 @@ use cspice_rs_sys::{
 };
 use e2m2e_spice::native_spk::{self, daf};
 
-/// 本文件的 CSPICE/注册表隔离锁：所有用例先取锁，保证裸跑多线程时不串池。
+/// 本文件的 CSPICE/注册表隔离锁：所有用例先取锁，保证多线程直接运行时各用例的内核池互不干扰。
 static FILE_LOCK: Mutex<()> = Mutex::new(());
 
 fn lock() -> MutexGuard<'static, ()> {
     FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// CSPICE 错误动作显式设为 RETURN/NULL（防 ABORT 杀进程；与
-/// spice_ffi::init_error_handling 同款，oracle 侧保险）。
+/// CSPICE 错误动作显式设为 RETURN/NULL（防 ABORT 终止进程，做法与
+/// spice_ffi::init_error_handling 相同，oracle 侧保险）。
 fn ensure_cspice_return_mode() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| unsafe {
@@ -63,7 +63,7 @@ fn kernel_path(name: &str) -> PathBuf {
     kernel_dir().join(name)
 }
 
-/// 6 个二进制内核（91 段的验收集合）。
+/// 6 个二进制内核（合计 91 段，用作检验集合）。
 const BINARY_KERNELS: [&str; 6] = [
     "de421.bsp",
     "de430.bsp",
@@ -73,7 +73,7 @@ const BINARY_KERNELS: [&str; 6] = [
     "SPICELunaCurrentKernel.bpc",
 ];
 
-/// 验收期望的段数（issue #684 Agent Brief 表格）。
+/// 验收判据期望的段数（issue #684 Agent Brief 表格）。
 const EXPECTED_SEGMENTS: [(&str, usize); 6] = [
     ("de421.bsp", 15),
     ("de430.bsp", 14),
@@ -115,7 +115,7 @@ struct OracleSegment {
     data_words: (usize, usize),
 }
 
-/// 用 `cspice_rs_sys` 直调 DAF 例程逐段取描述符（FFI oracle，与 native 解析对拍）。
+/// 用 `cspice_rs_sys` 直调 DAF 例程逐段取描述符（FFI oracle，与 native 解析做数值比对）。
 fn cspice_scan_segments(path: &Path) -> Vec<OracleSegment> {
     ensure_cspice_return_mode();
     unsafe {
@@ -179,7 +179,7 @@ fn cspice_scan_segments(path: &Path) -> Vec<OracleSegment> {
     }
 }
 
-// bindgen 生成的符号按 C 原型导出；这里包一层避免 unsafe 块内书写细节。
+// bindgen 生成的符号按 C 原型导出。这里包一层，避免在 unsafe 块内书写细节。
 unsafe fn dafbfs_c_impl(handle: SpiceInt) {
     cspice_rs_sys::dafbfs_c(handle);
     check_cspice("dafbfs_c");
@@ -203,7 +203,7 @@ fn days_from_civil(y: i32, m: u32, d: u32) -> i64 {
     era * 146097 + doe - 719468
 }
 
-/// 验收网格：1900-01-01 .. 2076-01-01、30 天步长（2143 点）。
+/// 检验网格：1900-01-01 .. 2076-01-01、30 天步长（2143 点）。
 fn parity_grid() -> (f64, f64, f64, usize) {
     let et0 = (days_from_civil(1900, 1, 1) - days_from_civil(2000, 1, 1)) as f64 * 86400.0;
     let et1 = (days_from_civil(2076, 1, 1) - days_from_civil(2000, 1, 1)) as f64 * 86400.0;
@@ -220,8 +220,8 @@ fn parity_grid() -> (f64, f64, f64, usize) {
 fn descriptors_bit_identical_91_segments() {
     let _g = lock();
     ensure_cspice_return_mode();
-    // 验收依赖 6 个内核全在：任一缺失即整体跳过（而不是被下方的 91 断言
-    // 击穿——干净 clone / CI 未拉 LFS 时属外部能力缺失，应跳过而非失败）。
+    // 检验依赖 6 个内核全部就位：任一缺失即整体跳过（而不是在下方的 91 条断言
+    // 处失败。干净 clone / CI 未拉 LFS 时属外部能力缺失，应跳过而非失败）。
     if BINARY_KERNELS
         .iter()
         .any(|name| !kernel_path(name).exists())
@@ -272,7 +272,7 @@ fn descriptors_bit_identical_91_segments() {
 // 2. 状态逐位一致（de440s / de430，全 ID 对 × 网格）
 // ═════════════════════════════════════════════════════════════════════════
 
-/// 对单个 SPK 内核做全 ID 对 × 网格逐位对拍。返回比对状态数。
+/// 对单个 SPK 内核做全 ID 对 × 网格的逐位数值比对。返回比对的状态数。
 fn state_parity_for_kernel(name: &str) -> usize {
     let Some(path) = require_kernel(name) else {
         return 0;
@@ -374,7 +374,7 @@ fn state_parity_for_kernel(name: &str) -> usize {
     }
     assert_eq!(
         oracle_unsupported, 0,
-        "{name}: oracle 自身不支持点应为 0；样本 {:?}",
+        "{name}: oracle 自身不支持点应为 0。样本 {:?}",
         samples
     );
     println!(
@@ -433,7 +433,7 @@ fn chain_topologies_bit_identical() {
         return;
     }
     native_reset();
-    // 生产装载面：全部内核（含文本与 BPC），验证 BPC 段不混入选段、
+    // 包内实现的装载集合：全部内核（含文本与 BPC），验证 BPC 段不混入选段、
     // “后加载者生效”下 native 与 CSPICE 选到同一段。
     for name in [
         "naif0012.tls",
@@ -451,14 +451,14 @@ fn chain_topologies_bit_identical() {
     e2m2e_spice::spice_ffi::register_bodies();
 
     // (target, observer, 链长说明)
-    // de440s 实际段（spiceypy DAF 扫描核实）：(1..10)→0、(199)→1、(299)→2、
-    // (301)→3、(399)→3。故 (199,1) 与 (10,0) 是直连段，(301,399) 经 3 汇合，
-    // (10,399) 为 3 跳（10→0 与 399→3→0）。
+    // de440s 实际段（spiceypy DAF 扫描核实）：(1..10) 归中心 0、(199) 归中心 1、
+    // (299) 归中心 2、(301) 归中心 3、(399) 归中心 3。故 (199,1) 与 (10,0) 是直连段，
+    // (301,399) 经 3 汇合，(10,399) 为 3 跳（10 到 0，399 经 3 到 0）。
     let cases: [((i32, i32), &str); 4] = [
-        ((199, 1), "直连：199→1"),
-        ((301, 399), "2 跳：301→3←399"),
-        ((10, 399), "3 跳：10→0 与 399→3→0"),
-        ((10, 0), "直连：10→0（SSB 端点）"),
+        ((199, 1), "直连：199 到 1"),
+        ((301, 399), "2 跳：301 经 3 到 399"),
+        ((10, 399), "3 跳：10 到 0，399 经 3 到 0"),
+        ((10, 0), "直连：10 到 0（SSB 端点）"),
     ];
     let et = 1.0e8_f64; // J2000 后约 3.17 年
     for ((target, observer), note) in cases {
@@ -508,7 +508,7 @@ fn assert_misparse_detected(result: Result<daf::DafFile, native_spk::DafSpkError
             assert_ne!(
                 f.segments.len(),
                 14,
-                "{label}: 错误解释竟然得到正确段数——负控失效"
+                "{label}: 错误解释竟然得到正确段数，负控失效"
             );
         }
     }
@@ -521,7 +521,7 @@ fn fward_word_address_misparse_must_fail() {
         return;
     };
     let bytes = std::fs::read(&path).unwrap();
-    // 正向基线：正确解释得到 14 段。
+    // 正向基准：正确解释得到 14 段。
     let ok = daf::parse(&path, &bytes).expect("正确解析不应失败");
     assert_eq!(ok.segments.len(), 14);
 
@@ -529,7 +529,7 @@ fn fward_word_address_misparse_must_fail() {
     let shifted = daf::parse_with(&path, &bytes, 1);
     assert_misparse_detected(shifted, "parse_with(record_base=1)");
 
-    // 负控 2：把 FWARD/next 直接当字地址（字节偏移 (记录号-1)*8）——
+    // 负控 2：把 FWARD/next 直接当字地址（字节偏移 (记录号-1)*8），即
     // 原型首版的真实 bug 形态。
     let word_addressed = daf::parse_word_address(&path, &bytes);
     assert_misparse_detected(word_addressed, "parse_word_address");
@@ -539,8 +539,8 @@ fn fward_word_address_misparse_must_fail() {
 // 5. 不支持项硬报错
 // ═════════════════════════════════════════════════════════════════════════
 
-/// 构造最小 DAF 字节流：1 条 Type 3 SPK 段（301→399，覆盖 [0,1e5]）。
-/// 6 个真实内核全为 Type 2，无法自然触发 UnsupportedType，按计划手工构造。
+/// 构造最小 DAF 字节流：1 条 Type 3 SPK 段（301 相对 399，覆盖 [0,1e5]）。
+/// 6 个真实内核全为 Type 2，无法自然触发 UnsupportedType，因此手工构造。
 fn synthetic_type3_kernel() -> Vec<u8> {
     let mut b = vec![0u8; 4096]; // 4 条记录
     b[0..8].copy_from_slice(b"DAF/SPK ");
@@ -549,7 +549,7 @@ fn synthetic_type3_kernel() -> Vec<u8> {
     b[76..80].copy_from_slice(&2_i32.to_le_bytes()); // FWARD
     b[80..84].copy_from_slice(&2_i32.to_le_bytes()); // BWARD
     b[88..96].copy_from_slice(b"LTLIEEE "); // LOCFMT
-                                            // 摘要记录（记录 2）：next=0, prev=0, nsum=1；摘要区从字节 24 起。
+                                            // 摘要记录（记录 2）：next=0, prev=0, nsum=1。摘要区从字节 24 起。
     let rec2 = 1024usize;
     b[rec2..rec2 + 8].copy_from_slice(&0.0_f64.to_le_bytes()); // next
     b[rec2 + 8..rec2 + 16].copy_from_slice(&0.0_f64.to_le_bytes()); // prev
@@ -574,7 +574,7 @@ fn unsupported_type_frame_abcorr_hard_errors() {
     let _g = lock();
     ensure_cspice_return_mode();
 
-    // dtype != 2：合成 Type 3 内核 → 命中段即硬报错。
+    // dtype != 2：用合成 Type 3 内核时，命中段即硬报错。
     let tmp = std::env::temp_dir().join("e2m2e-native-spk-type3-test.bsp");
     std::fs::write(&tmp, synthetic_type3_kernel()).unwrap();
     native_reset();
@@ -586,7 +586,7 @@ fn unsupported_type_frame_abcorr_hard_errors() {
     let _ = std::fs::remove_file(&tmp);
 
     // frame != J2000 / abcorr != NONE：经 spice_ffi::spkezr 入口硬报错。
-    // 需注册表非空 → 先登记真实内核。
+    // 需要注册表非空，先登记真实内核。
     let Some(path) = require_kernel("de440s.bsp") else {
         return;
     };
@@ -605,7 +605,7 @@ fn unsupported_type_frame_abcorr_hard_errors() {
         "{e}"
     );
 
-    // 名字解析：SSB 与纯数字串均应可走通（不改状态语义，仅验证不报名字错误）。
+    // 名字解析：SSB 与纯数字串均应解析成功（不改状态语义，仅验证不报名字错误）。
     let (state, lt) =
         e2m2e_spice::spice_ffi::spkezr("301", 1.0e8, "J2000", "NONE", "SOLAR SYSTEM BARYCENTER")
             .expect("数字串 + SSB 应可解析");
@@ -624,7 +624,7 @@ fn unsupported_type_frame_abcorr_hard_errors() {
 
 /// 构造只含两段的 DAF：`301→3` 与 `399→3`（均 Type 2、覆盖 [0, 1e6]、
 /// 常量位置 `p_a` / `p_b`、零速度）。用于验证 target 链在 `3` 处断裂
-/// （无 `3→0` 段）时，observer 链仍继续上溯并命中公共节点 3 —— 对应
+/// （无 `3→0` 段）时，observer 链仍继续上溯并命中公共节点 3，对应
 /// `spkgeo.c:978` 在观察者循环前无条件 `found = TRUE_`。若沿用 target 链
 /// 遗留的 `found = false`，此查询会错误地硬报 `NoSegment`。
 fn synthetic_partial_chain_kernel(p_a: [f64; 3], p_b: [f64; 3]) -> Vec<u8> {
@@ -659,7 +659,7 @@ fn synthetic_partial_chain_kernel(p_a: [f64; 3], p_b: [f64; 3]) -> Vec<u8> {
     for (base, p) in [(257usize, p_a), (266usize, p_b)] {
         put_f64(&mut b, base, 0.0); // MID
         put_f64(&mut b, base + 1, 5.0e5); // RADIUS = INTLEN/2
-        put_f64(&mut b, base + 2, p[0]); // ncof=1 → 常量位置、零速度
+        put_f64(&mut b, base + 2, p[0]); // ncof=1，因此是常量位置、零速度
         put_f64(&mut b, base + 3, p[1]);
         put_f64(&mut b, base + 4, p[2]);
         put_f64(&mut b, base + 5, 0.0); // INIT
@@ -680,7 +680,7 @@ fn partial_target_chain_still_finds_common_node() {
     native_reset();
     native_spk::load(&tmp).expect("合成内核应可解析");
 
-    // target 链 301→3 断裂（无 3→0 段）；公共节点 3 只可能由 observer 链找到。
+    // target 链经 301 到 3 后断裂（无 3 到 0 的段）。公共节点 3 只可能由 observer 链找到。
     let state = native_spk::state(301, 0.0, 399)
         .expect("残缺链下不应报 NoSegment（spkgeo.c 观察者链前重置 found）");
     let expect = [
@@ -773,12 +773,12 @@ fn native_beats_ffi_3x() {
     println!(
         "性能：native {native_qps:.3e} qps，easier_reader(FFI) {ffi_qps:.3e} qps，比值 {ratio:.2}×"
     );
-    // 阈值 3.0（issue #684 验收口径： >= batch_body_states_py 的 3×；#639 原型实测
-    // 3.6×）。此处基线取逐次 `easier_reader`（同进程、无 PyO3 边界的 FFI 代理），
-    // 比 batch_body_states_py 更快，故断言偏保守——release 实测 4.2× 同时覆盖两种口径。
+    // 阈值 3.0（issue #684 的验收判据： >= batch_body_states_py 的 3×，#639 原型实测
+    // 3.6×）。此处基准取逐次 `easier_reader`（同进程、无 PyO3 边界的 FFI 代理），
+    // 比 batch_body_states_py 更快，故断言偏保守。release 实测 4.2× 同时覆盖两种定义。
     // 只在优化构建下断言：cspice-rs-sys 链接的是 NAIF 预编译 -O2 静态库，debug
     // profile 下 C 侧仍优化而本 crate 的 Clenshaw 未优化，比值失真（debug 实测
-    // ~0.4×）。验收证据取 `cargo test --release -p e2m2e-spice`（见 ADR 0051
+    // ~0.4×）。检验证据取 `cargo test --release -p e2m2e-spice`（见 ADR 0051
     // 验证节与 issue #684 运行日志）。
     if cfg!(debug_assertions) {
         println!("debug 构建：仅打印比值，不断言（CSPICE 为预编译 -O2，对比失真）");

@@ -4,17 +4,17 @@
 另取 1 天与 5 天，给出三组数。
 
 1. 同模型一致性。历元 2459000.0，把 EPPR 默认配置的末态经 ``EPPRJ2000System`` 换算到
-   太阳系质心系，与地月日点质量三体的直接积分比较，GM 取 ``get_gm`` 的已加载星历口径。
+   太阳系质心系，与地月日点质量三体的直接积分比较，GM 取 ``get_gm`` 按已加载星历给出的值。
    实测位置差约 0.004 km，阈值取 0.05 km。EPPR 一个会合周期的自收敛在 0.002 km 到
-   0.018 km 之间，随积分设置变动，阈值留在底噪之上。两主星 GM 改取 CR3BP 约定
-   ``1 - mu``、``mu`` 的参照与默认配置相差约 0.08 km，GM 口径是否跟随内核可由此识别，
-   这个跨口径差值只打印不设阈值。第三体为空时与默认参照相差 1e7 km 量级，缺项可由
+   0.018 km 之间，随积分设置变动，阈值留在噪声水平之上。两主星 GM 改取 CR3BP 约定
+   ``1 - mu``、``mu`` 的参照与默认配置相差约 0.08 km，GM 取值是否跟随内核可由此识别，
+   两种 GM 取值的差值只打印不设阈值。第三体为空时与默认参照相差 1e7 km 量级，缺项可由
    此识别。
 2. 同列表一致性。两侧天体列表都取地月日加七颗行星，EPPR 末态换算到地心 J2000，与
    ``EphemerisDynamics`` 比较，历元取 JD 2459000.0 与 JD 2460461.5，实测 0.44 km 与
    0.31 km，阈值取 1 km，达到阈值即非零退出。质心平动加速度 ``a_bc`` 取星历地月质心的
    绝对加速度，``EphemerisDynamics`` 的原点加速度取所列天体的点质量引力之和，列表一致
-   时两种口径是同一个点质量模型，残余差值与太阳对地球的相对论修正同量级。
+   时两种定义给出同一个点质量模型，残余差值与太阳对地球的相对论修正同量级。
 3. 默认列表的截断误差。默认只配太阳，未列入的行星只出现在 ``a_bc`` 里，等于在地月质心
    系叠加一个均匀加速度，大小取 ``a_bc`` 减太阳对地月质心的点质量引力，JD 2458999.5 到
    2459001.5 与 JD 2460461.0 到 2460462.0 各隔半天的八个历元上在 1.7e-10 km/s^2 到
@@ -91,9 +91,9 @@ def inertial_reference(
 ) -> np.ndarray:
     """太阳系质心系里地月日点质量三体的直接积分末态 (6,)。
 
-    GM 默认取 ``get_gm`` 的已加载星历口径。``primaries_cr3bp_convention`` 为真时，
+    GM 默认取 ``get_gm`` 按已加载星历给出的值。``primaries_cr3bp_convention`` 为真时，
     地球与月球改取 CR3BP 约定的隐含值 ``(1 - mu) lstar^3/t_c^2`` 与 ``mu lstar^3/t_c^2``，
-    用来给出跨口径差值的量级。
+    用来给出两种 GM 取值之差的量级。
     """
     bodies = ("EARTH", "MOON", "SUN")
     gms = {body: spice.get_gm(body) for body in bodies}
@@ -197,7 +197,7 @@ def main() -> int:
         print(f"third_bodies={third_bodies}: 一个会合周期位置差 {difference:.4f} km")
         if third_bodies:
             cross_basis = _separation(inertial_end, reference_cr3bp_gm)
-            print(f"两主星 GM 取 1 - mu、mu 口径的参照：位置差 {cross_basis:.4f} km（只打印）")
+            print(f"两主星 GM 取 1 - mu、mu 的参照：位置差 {cross_basis:.4f} km（只打印）")
             if difference >= THRESHOLD_KM:
                 print(f"超过阈值 {THRESHOLD_KM} km")
                 failed = True

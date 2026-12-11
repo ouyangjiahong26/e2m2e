@@ -1,15 +1,15 @@
-# ADR 0068: 低轨设计、分类与相对运动接入口径
+# ADR 0068: 低轨设计、分类与相对运动接入约定
 
-**状态**：已采纳（已实现，#878 实现栈与 #873 至 #877）
+**状态**：已采纳（已实现，#878 的实现与 #873 至 #877）
 **日期**：2026-11-08
 **相关 issue**：#866、#872、#874、#877
-**相关**：ADR 0041（分区）、ADR 0042（42 标签分类学，经本篇修订）、ADR 0043（接口类分家）、ADR 0044（术语清单，经本篇修订）、ADR 0062（LVLH 参考体，决策 6 经本篇修订）、#348（ELFO 设计入口）
+**相关**：ADR 0041（分区）、ADR 0042（42 标签分类学，经本篇修订）、ADR 0043（接口类拆分）、ADR 0044（术语清单，经本篇修订）、ADR 0062（LVLH 参考体，决策 6 经本篇修订）、#348（ELFO 设计入口）
 
 ## 背景
 
 近地与近月低轨在书里是独立类别，仓库只有零散能力。分类学顶层三类没有地球中心类别。ELFO 是 `design_orbit` 的既有入口，按月心经典根数加全摄动传播，不带 CR3BP 参考轨道，分类标签为空。近地轨道只能通过 `orbit_propagation` 传播，或在 `transfer_design` 里作停泊轨道。`proximity.TargetOrbit` 包装 CR3BP `Orbit`，没有声明帧，LVLH 参考体位置按 CR3BP 常数计算。
 
-ADR 0042 的 42 标签按周期族分类，`classify_orbit` 要求会合系首末闭合。非共振近地轨道在会合系不闭合，进不了这套标签。ELFO 是椭圆冻结轨道，也不是周期族。词典把月心轨道限定为周期轨道，ELFO 属于更宽的环月轨道，不属于月心轨道这个分类类别。
+ADR 0042 的 42 标签按周期族分类，`classify_orbit` 要求会合系首末闭合。非共振近地轨道在会合系不闭合，进不了这套标签。ELFO 是椭圆冻结轨道，也不是周期族。术语表把“月心轨道”限定为周期轨道。ELFO 属于更宽的环月轨道，不属于“月心轨道”这个分类类别。
 
 ## 决策
 
@@ -21,13 +21,13 @@ ADR 0042 的 42 标签按周期族分类，`classify_orbit` 要求会合系首�
 
 ### 2. 类别判据
 
-`orbit_class` 的判定在 ADR 0042 的族判据级联之后执行。族级联命中时 `orbit_class` 留空。族级联返回 `unclassified` 时，包括 `non_periodic`、`quasi_periodic`、`moon_centered_indeterminate` 与 `no_matching_label`，再进入类别判定。周期闭合闸不再直接短路，只把输入交给类别分支。族级联继续消费会合系无量纲状态，类别分支消费 `gcrs_km` 状态与调用方提供的月球状态。类别判据用密切根数。近地类直接读地心状态。环月类的月心根数由调用方随状态一并提供的月球 `gcrs_km` 状态换算，分类器不引入星历依赖，缺少月球状态时报参数错误。
+`orbit_class` 的判定在 ADR 0042 的族判据级联之后执行。族级联命中时 `orbit_class` 留空。族级联返回 `unclassified` 时，包括 `non_periodic`、`quasi_periodic`、`moon_centered_indeterminate` 与 `no_matching_label`，再进入类别判定。周期闭合检查不再直接短路，只把输入交给类别分支。族级联继续使用会合系无量纲状态，类别分支使用 `gcrs_km` 状态与调用方提供的月球状态。类别判据用密切根数。近地类直接读地心状态。环月类的月心根数由调用方随状态一并提供的月球 `gcrs_km` 状态换算，分类器不引入星历依赖，缺少月球状态时报参数错误。
 
 `low_earth_orbit` 的远地点高度不超过 2000 km。2000 km 是选定约定，来源是 Vallado 2013 与 IADC 空间碎片减缓指南，不是物理边界。`medium_earth_orbit` 从 2000 km 到 `highly_elliptical_orbit` 阈值，后者在实现单按远地点高度或偏心率标定。
 
-`low_lunar_orbit` 取月心距不超过 0.031 DU，按仓库常数的地月特征长度 384 400 km 折算约 11 916 km，类别分支直接用公里值分档，`distant_lunar_orbit` 取更大月心距。`elliptical_lunar_frozen_orbit` 按月心平均根数与长期漂移判定，要素包括偏心率、倾角、近月点高度与近月点幅角的长期漂移率。阈值按设计侧生成的 ELFO 成员标定，先标判据级，后补基线级。设计侧来源只作冲突告警。
+`low_lunar_orbit` 取月心距不超过 0.031 DU，按仓库常数的地月特征长度 384 400 km 折算约 11 916 km，类别分支直接用公里值划分，`distant_lunar_orbit` 取更大月心距。`elliptical_lunar_frozen_orbit` 按月心平均根数与长期漂移判定，要素包括偏心率、倾角、近月点高度与近月点幅角的长期漂移率。阈值按设计侧生成的 ELFO 成员标定，先标判据级，后补基线级。设计侧来源只作冲突告警。
 
-类别判定按固定优先序执行。族级联已命中的输入不进入类别判定，`orbit_class` 留空。其余输入先比较状态序列的最小月心距与最小地心距，月心距更小时进入环月类判据，否则进入近地类判据。环月类内部先判 `elliptical_lunar_frozen_orbit`，命中后不再按月心距分档，未命中再按月心距公里值分 `low_lunar_orbit` 与 `distant_lunar_orbit`。近地类内部先判 `highly_elliptical_orbit`，未命中再按远地点高度分 `low_earth_orbit` 与 `medium_earth_orbit`。
+类别判定按固定优先序执行。族级联已命中的输入不进入类别判定，`orbit_class` 留空。其余输入先比较状态序列的最小月心距与最小地心距，月心距更小时进入环月类判据，否则进入近地类判据。环月类内部先判 `elliptical_lunar_frozen_orbit`，命中后不再按月心距划分，未命中再按月心距公里值分 `low_lunar_orbit` 与 `distant_lunar_orbit`。近地类内部先判 `highly_elliptical_orbit`，未命中再按远地点高度分 `low_earth_orbit` 与 `medium_earth_orbit`。
 
 ### 3. design_orbit 分两类入口
 
@@ -47,11 +47,11 @@ ELFO 保持类别入口，记录写 `orbit_class=elliptical_lunar_frozen_orbit`�
 
 低月轨逆行新增 `low_retrograde` 标签。判据是月心逆行且 `rho_max <= 0.031` DU。现有 `distant_retrograde` 继续覆盖更大月心距的逆行轨道。
 
-   *（修订注 2026-11-09，#874：低月轨族的振幅包络按入口分别标定，设计侧取 5500 到 11400 km，族生成侧取 2100 到 11400 km，两条都取顺行与逆行可达窗口的交集。设计侧上界取 11400 km，是因为逆行 DRO 基线在 11449.7 km 判 low_retrograde、12420.3 km 判 distant_retrograde，设计链路不按月心距过滤，上界须落在逆行仍判低月轨的区间内，顺行 CR3BP 行走虽能到 11886 km 仍判低月轨，取交集后压到 11400 km。下界 5500 km 由逆行 DRO 星历修正在 10 天弧上 5450 km 起收敛决定。顺行分支复用 DPO 主族单圈低端延拓，逆行分支复用 DRO 低端延拓。）*
+   *（修订注 2026-11-09，#874：低月轨族的振幅包络按入口分别标定，设计侧取 5500 到 11400 km，族生成侧取 2100 到 11400 km，两条都取顺行与逆行可达窗口的交集。设计侧上界取 11400 km，是因为逆行 DRO 基线在 11449.7 km 判 low_retrograde、12420.3 km 判 distant_retrograde，设计侧的计算流程不按月心距过滤，上界须落在逆行仍判低月轨的区间内，顺行 CR3BP 行走虽能到 11886 km 仍判低月轨，取交集后压到 11400 km。下界 5500 km 由逆行 DRO 星历修正在 10 天弧上 5450 km 起收敛决定。顺行分支复用 DPO 主族单圈低端延拓，逆行分支复用 DRO 低端延拓。）*
 
 ### 6. 记录与术语
 
-`RECORD_ORBIT_FAMILIES` 增加 `low_earth_orbit`、`medium_earth_orbit`、`highly_elliptical_orbit`、`low_lunar_orbit`。`elfo` 已在闭值内，按 #872 改名。`distant_lunar_orbit` 没有设计入口，本轮不加记录族名，外部记录可以带 `orbit_class=distant_lunar_orbit` 但不建族记录。
+`RECORD_ORBIT_FAMILIES` 增加 `low_earth_orbit`、`medium_earth_orbit`、`highly_elliptical_orbit`、`low_lunar_orbit`。`elfo` 已在闭值内，按 #872 改名。`distant_lunar_orbit` 没有设计入口，本轮不加记录族名，外部记录可以带 `orbit_class=distant_lunar_orbit` 但不建轨道记录。
 
 `catalog_terminology` 增加 `orbit_class` 闭值集，标签图例更新为 43 条，记录族名闭值集同步。
 
@@ -63,7 +63,7 @@ ELFO 保持类别入口，记录写 `orbit_class=elliptical_lunar_frozen_orbit`�
 
 ### 8. ADR 修订
 
-ADR 0042 追加两轴、类别分支与 43 标签的修订注。ADR 0044 追加术语清单与四个新族名的修订注。ADR 0062 决策 6 追加修订注，说明 `gcrs_km` 帧的参考体位置改由星历系统给出。ADR 0062 决策 4 与决策 5 各追加一条 #877 修订注，记录 `gcrs_km` 帧的法向口径与 `to_lvlh` 输入帧的扩展，决策 2 中会合速度的措辞由决策 4 的修订注限定。
+ADR 0042 追加两轴、类别分支与 43 标签的修订注。ADR 0044 追加术语清单与四个新族名的修订注。ADR 0062 决策 6 追加修订注，说明 `gcrs_km` 帧的参考体位置改由星历系统给出。ADR 0062 决策 4 与决策 5 各追加一条 #877 修订注，记录 `gcrs_km` 帧的法向定义与 `to_lvlh` 输入帧的扩展，决策 2 中会合速度的措辞由决策 4 的修订注限定。
 
 ## 考虑过的替代方案
 
@@ -77,7 +77,7 @@ ADR 0042 追加两轴、类别分支与 43 标签的修订注。ADR 0044 追加�
 
 - 接口新增 `orbit_class`，`design_orbit` 新增类别类型，`orbit_family_generation` 新增低月轨族，`TargetOrbit` 新增帧字段。
 - 记录侧新增四个族名，`catalog_terminology` 载荷变化。
-- 分类器新增类别分支，周期族分支的判据与级联不变，月心逆行的低轨输出由 `distant_retrograde` 改为 `low_retrograde`。既有小 DRO 成员会按新判据重判，需同步更新 `tests/algorithm/orbit_taxonomy/test_classify.py` 的期望、`catalog_ingest._DESIGN_TAXONOMY_EXPECTATIONS["dro"]` 与 baseline 标签。
+- 分类器新增类别分支，周期族分支的判据与级联不变，月心逆行的低轨输出由 `distant_retrograde` 改为 `low_retrograde`。既有小 DRO 成员会按新判据重判，需同步更新 `tests/algorithm/orbit_taxonomy/test_classify.py` 的期望、`catalog_ingest._DESIGN_TAXONOMY_EXPECTATIONS["dro"]` 与基线标签。
 - 现有记录不补 `orbit_class`，保持空值。新记录由设计入口或分类器写入。
 - 需要标定的开放项是 `highly_elliptical_orbit` 阈值、ELFO 阈值、低月轨族振幅包络、近地类别入口的值域与默认值。
 - 不在本 ADR 范围：`spatiography` 五区不变，近地不做族生成，不新增地球同步轨道专属类别。

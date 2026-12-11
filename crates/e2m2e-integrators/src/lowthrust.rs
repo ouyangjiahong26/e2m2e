@@ -1,6 +1,6 @@
 //! 低推力直接法求解器的 Rust 数值评估内核。
 //!
-//! Python 保留 SLSQP 编排、初猜和结果解释；本模块负责每轮都会重复执行的
+//! Python 保留 SLSQP 编排、初猜和结果解释。本模块负责每轮都会重复执行的
 //! 多段受控传播/灵敏度链式组合，以及 Hermite-Simpson 缺陷批量求值。
 
 use e2m2e_forces::forces::augmented_state::{
@@ -124,7 +124,7 @@ fn matmul(left: &[f64; 36], right: &[f64; 36]) -> [f64; 36] {
     product
 }
 
-/// 多段低推力打靶评估：接龙传播，并按需组装末端控制灵敏度。
+/// 多段低推力打靶评估：逐段传播，并按需组装末端控制灵敏度。
 #[pyfunction]
 #[pyo3(signature = (controls, t0, tf, initial_state, observer, forces_py, t_max, isp, with_jacobian))]
 #[allow(clippy::too_many_arguments)]
@@ -258,7 +258,7 @@ pub fn lowthrust_shooting_evaluate_py(
 
 /// 固定离散工况的 Hermite-Simpson 配点缺陷。
 ///
-/// `levels[i]` 是第 i 条区间的推力百分比，只允许 0、60、100；
+/// `levels[i]` 是第 i 条区间的推力百分比，只允许 0、60、100。
 /// `controls` 仍为每个节点的方向角 `(unused_throttle, theta1, theta2)`，
 /// 其中第一列会被忽略，避免把连续油门混入离散弧段模型。
 #[allow(clippy::too_many_arguments)]

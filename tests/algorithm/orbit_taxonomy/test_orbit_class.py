@@ -1,6 +1,6 @@
 """orbit_class 类别分支测试（ADR 0068 决策 1、2、5）。
 
-判据级用例用解析二体轨迹构造 GCRS 状态与月球状态，不依赖星历；ELFO
+判据级用例用解析二体轨迹构造 GCRS 状态与月球状态，不依赖星历。ELFO
 用例取设计侧成员，验证按月心平均根数与长期漂移判定的冻结轨道路径。
 """
 
@@ -131,7 +131,7 @@ def test_medium_earth_orbit_altitude():
 
 
 def test_highly_elliptical_orbit_by_eccentricity():
-    """高椭圆轨道按偏心率判定，不被远地点高度分档吞掉。"""
+    """高椭圆轨道按偏心率判定，不落入按远地点高度划分的类别。"""
     states, times, moon = _earth_states(26_560.0, eccentricity=0.7)
     assert _classify(states, times, moon) == "highly_elliptical_orbit"
 
@@ -281,7 +281,7 @@ def test_design_elfo_member_is_elliptical_lunar_frozen():
         assert classified.orbit_class == "elliptical_lunar_frozen_orbit", classified.diagnostics
         assert result.orbit_class == "elliptical_lunar_frozen_orbit"
         # 设计侧请求 e=1-(1738+200)/3000=0.354、i=75°、近月点高度 200 km，
-        # 四项 ELFO 判据逐项核对（漂移率阈值之外的三项走平均根数）。
+        # 四项 ELFO 判据逐项核对（漂移率阈值之外的三项按平均根数核对）。
         assert abs(classified.diagnostics["mean_eccentricity"] - 0.354) < 0.01
         assert abs(classified.diagnostics["mean_inclination_deg"] - 75.0) < 1.0
         assert abs(classified.diagnostics["mean_perilune_altitude_km"] - 200.0) < 20.0

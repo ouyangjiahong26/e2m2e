@@ -1,5 +1,5 @@
 """
-三体问题动力学模块
+圆型限制性三体问题动力学模块
 
 包含通用 Dynamics 基类和 CR3BPDynamics 类，用于计算和积分圆型限制性三体问题的动力学方程。
 
@@ -50,10 +50,10 @@ from e2m2e.integrators import (
 class Dynamics:
     """Generic propagation of a system's dynamics (template-method base). / 通用天体系统动力学基类
 
-    采用 Template Method 模式：基类定义 ``propagate()`` 的算法骨架，
+    采用 Template Method 模式：基类定义 ``propagate()`` 的基本步骤，
     子类通过钩子方法提供具体的 ODE 函数和步长配置。
 
-    契约（对应 MBSE REQ-002）：
+    约定（对应 MBSE REQ-002）：
     - ``propagate()`` 返回的 ``states`` 形状始终为 ``(n_points, 6)``
     - ``stm`` （如果存在）形状为 ``(n_points, 6, 6)``
 
@@ -169,31 +169,31 @@ class Dynamics:
             with_stm: 是否计算状态转移矩阵
             with_jacobi: 是否沿轨迹逐点计算 Jacobi 常数
             events: 事件函数（单个 callable 或列表），scipy ``solve_ivp``
-                语义：``g(t, state) -> float``，零点即事件面；可给函数对象
+                语义：``g(t, state) -> float``，零点即事件面。可给函数对象
                 设 ``terminal = True`` （触发即停）与 ``direction`` （> 0 只记
                 上行穿越，< 0 只记下行，0 双向）属性。
                 ``with_stm=True`` 时事件函数接收 42 维增广状态。
             backend: 事件积分路径（ADR 0020 决策 4，能力缺失显式选择）：
                 仅当 ``events`` 非 None 时有意义，二选一：``"scipy"`` 走
-                scipy ``solve_ivp`` 事件积分；``"rust"`` 走 Rust
-                ``solve_ivp_events`` （事件语义与 scipy 未完全对齐，由调用方
-                显式选择并接受差异）。不传则报错；不允许 ``"auto"`` 等隐式
+                scipy ``solve_ivp`` 事件积分。``"rust"`` 走 Rust
+                ``solve_ivp_events`` （事件语义与 scipy 不完全一致，由调用方
+                显式选择并接受差异）。不传则报错。不允许 ``"auto"`` 等隐式
                 选择。无 ``events`` 时忽略（Rust 快速路径为唯一路径）。
             collision_detection: 是否启用碰撞终止（ADR 0020 决策 5）。启用时
                 从系统 body-radius 配置（``primary_radius_km``/
                 ``secondary_radius_km``）构造 ``g = |r - body_pos| - R_body``
                 的 ``terminal=True`` 事件，与 ``events`` 合并后走事件积分
-                （须显式 ``backend``）；半径未注入或特征尺度未初始化时抛
+                （须显式 ``backend``）。半径未注入或特征尺度未初始化时抛
                 ``ValueError``。默认 False（不启用，行为与现状一致）。
 
         Returns:
-            轨迹结果字典，包含 ``time`` 和 ``states`` 键；
-            当 ``with_stm=True`` 时额外包含 ``stm`` 键；
-            当 ``with_jacobi=True`` 时额外包含 ``jacobi`` 与 ``jacobi_error`` 键；
+            轨迹结果字典，包含 ``time`` 和 ``states`` 键。
+            当 ``with_stm=True`` 时额外包含 ``stm`` 键。
+            当 ``with_jacobi=True`` 时额外包含 ``jacobi`` 与 ``jacobi_error`` 键。
             当传入 ``events`` 时额外包含 ``t_events`` 与 ``y_events`` 键
-            （逐事件的触发时刻与状态数组，scipy 语义）；
+            （逐事件的触发时刻与状态数组，scipy 语义）。
             当 ``collision_detection=True`` 时额外包含 ``collision`` 键
-            （``None`` 表示未碰撞；否则为
+            （``None`` 表示未碰撞，否则为
             ``{"body": 天体名, "t": 终止时刻, "state": 终止状态}``）。
         """
         initial_state = np.asarray(initial_state, dtype=float)
@@ -210,7 +210,7 @@ class Dynamics:
             events, immediate_collision = self._setup_collision_detection(events, initial_state)
 
         if backend is not None and backend not in ("scipy", "rust"):
-            raise ValueError("backend 必须是 'scipy' 或 'rust'；不允许 'auto' 等隐式选择")
+            raise ValueError("backend 必须是 'scipy' 或 'rust'，不允许 'auto' 等隐式选择")
         if events is not None and backend is None:
             raise ValueError("传入 events 时必须显式指定 backend='scipy' 或 backend='rust'")
 
@@ -247,7 +247,7 @@ class Dynamics:
         """增广状态积分（含 STM）
 
         初始 STM 设为单位矩阵，拼接为 STATE_DIM + STATE_DIM^2 维增广状态后积分。
-        ``backend`` 由子类的 Rust 快速路径在 events 场景下使用；基类 scipy
+        ``backend`` 由子类的 Rust 快速路径在 events 场景下使用。基类 scipy
         实现忽略（事件积分只有 scipy 这一条实现）。
         """
         initial_stm = np.eye(self.STATE_DIM).flatten()
@@ -301,7 +301,7 @@ class Dynamics:
     ) -> dict[str, Any]:
         """纯状态积分（不含 STM）
 
-        ``backend`` 由子类的 Rust 快速路径在 events 场景下使用；基类 scipy
+        ``backend`` 由子类的 Rust 快速路径在 events 场景下使用。基类 scipy
         实现忽略（事件积分只有 scipy 这一条实现）。
         """
         eom_func = self._get_eom_func(with_stm=False)
@@ -317,7 +317,7 @@ class Dynamics:
             events=events,
         )
 
-        # result.y 形状为 (6, n_points)，转置为 (n_points, 6) — REQ-002
+        # result.y 形状为 (6, n_points)，转置为 (n_points, 6)（REQ-002）
         states = result.y.T
 
         # 直接传播失败必须上抛，不能以空 states 构造伪成功结果。搜索与优化
@@ -454,7 +454,7 @@ class Dynamics:
 
         Returns:
             ``(合并后的事件列表, 即时碰撞天体名或 None)``。初始状态已在
-            天体半径内时返回天体名——scipy 事件不会对 g<0 的起点触发
+            天体半径内时返回天体名。scipy 事件不会对 g<0 的起点触发
             （需过零），须由调用方短路为即时碰撞。
         """
         specs = self._collision_specs()
@@ -494,7 +494,7 @@ class Dynamics:
         return out
 
     def _extract_collision(self, result: dict[str, Any]) -> dict[str, Any] | None:
-        """从传播结果提取碰撞信息；未触发碰撞事件时返回 None。"""
+        """从传播结果提取碰撞信息。未触发碰撞事件时返回 None。"""
         t_events = result.get("t_events")
         y_events = result.get("y_events")
         if t_events is None or y_events is None:
@@ -549,7 +549,7 @@ def finalize_rust_propagation(
 
     Raises:
         error: 返回点数与请求数不符。Rust 侧任何提前退出必须在此暴露，
-            不允许把截断结果当完整轨迹返回；校验失败时不更新
+            不允许把截断结果当完整轨迹返回。校验失败时不更新
             ``last_trajectory``/``last_stm``。
     """
     states = np.array(result["states"])
@@ -731,8 +731,8 @@ class CR3BPDynamics(Dynamics):
         """增广状态积分（含 STM），优先走 Rust 快速路径。
 
         events 时按显式 ``backend`` 选择事件积分路径（ADR 0020 决策 4）：
-        ``"scipy"`` 走 scipy ``solve_ivp``；``"rust"`` 走 Rust
-        ``solve_ivp_events`` （事件语义与 scipy 未完全对齐，由调用方显式
+        ``"scipy"`` 走 scipy ``solve_ivp``。``"rust"`` 走 Rust
+        ``solve_ivp_events`` （事件语义与 scipy 不完全一致，由调用方显式
         选择并接受差异）。``backend`` 由 :meth:`propagate` 校验（不传报错、
         不允许 ``auto``）。无 events 时要求 Rust 扩展可用（缺失即抛
         RustExtensionUnavailableError，不静默降级 scipy）。
@@ -758,14 +758,14 @@ class CR3BPDynamics(Dynamics):
         with_jacobi: bool,
         events: list[Callable[[float, np.ndarray], float]],
     ) -> dict[str, Any]:
-        """Rust 事件积分路径——增广状态（含 STM），EOM 在 Rust 内核（#594）。
+        """Rust 事件积分路径：增广状态（含 STM），EOM 在 Rust 内核（#594）。
 
         CR3BP 专用传播（``propagate_cr3bp_stm_py``）不支持事件检测，事件
         路径走 ``solve_ivp_events`` 的内核分派（``cr3bp-with-stm``）：每步
         RHS 求值留在 Rust 内（复用 ``e2m2e-forces`` 的 CR3BP EOM/STM 实现），
         事件函数仍为 Python 回调。事件时刻由步内二分求精（无稠密输出），
-        与 scipy 语义未完全对齐——由调用方显式选择（ADR 0020 决策 4）。
-        输出格式对齐 scipy：``t_events``/``y_events`` 为逐事件的 ndarray 列表。
+        与 scipy 语义不完全一致，由调用方显式选择（ADR 0020 决策 4）。
+        输出格式与 scipy 一致：``t_events``/``y_events`` 为逐事件的 ndarray 列表。
         """
         require_rust_extension("solve_ivp_events_kernel_py")
         initial_stm = np.eye(self.STATE_DIM).flatten()
@@ -826,7 +826,7 @@ class CR3BPDynamics(Dynamics):
             t_eval_list = [float(t) for t in np.asarray(t_eval, dtype=float).ravel()]
         elif t_span[0] == t_span[1]:
             # 零跨度（如 compute_state_transition_matrix(t=0)）：合成 [t0, t0] 会让
-            # Rust 核心输出点去重只产 1 点、触发长度校验；退化为单点 [t0]，与 scipy
+            # Rust 核心输出点去重只产 1 点、触发长度校验。退化为单点 [t0]，与 scipy
             # t_eval=None 的零跨度行为一致（STM 即单位阵、状态即初值，无需积分）。
             t_eval_list = [float(t_span[0])]
         else:
@@ -891,7 +891,7 @@ class CR3BPDynamics(Dynamics):
 
         # 直接调用传播接口时，步长塌缩是确定性传播失败，必须按
         # PropagationFailure 上抛。搜索/优化调用方在自己的语境中把异常翻译为
-        # 结构化 status；传播器始终上抛异常，不返回空 states 伪装的完整轨迹
+        # 结构化 status。传播器始终上抛异常，不返回空 states 伪装的完整轨迹
         # （ADR 0020 决策 1、2）。
         result = propagate_cr3bp_py(
             mu=mu,
@@ -926,7 +926,7 @@ class CR3BPDynamics(Dynamics):
         with_jacobi: bool,
         events: list[Callable[[float, np.ndarray], float]],
     ) -> dict[str, Any]:
-        """Rust 事件积分路径——纯状态（不含 STM），EOM 在 Rust 内核（#594）。
+        """Rust 事件积分路径：纯状态（不含 STM），EOM 在 Rust 内核（#594）。
 
         语义同 :meth:`_propagate_with_stm_rust_events`：事件路径走
         ``solve_ivp_events`` 的内核分派（``cr3bp``），每步 RHS 求值留在
@@ -1020,7 +1020,7 @@ class CR3BPDynamics(Dynamics):
         states = result["states"]
         if len(states) > 0:
             return np.asarray(states[-1], dtype=float)
-        raise RuntimeError("CR3BP 轨道状态传播失败：未返回状态；Rust 积分器可能发生步长塌缩")
+        raise RuntimeError("CR3BP 轨道状态传播失败：未返回状态，Rust 积分器可能发生步长塌缩")
 
     def compute_state_transition_matrix(
         self, initial_state: npt.ArrayLike, t: float

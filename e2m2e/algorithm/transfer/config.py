@@ -27,7 +27,7 @@ class TransferConfig:
     :class:`~e2m2e.algorithm.transfer.transfer_optimization.DROTRONLPOptimizer` 使用）的参数。
 
     搜索阶段字段默认为 ``None``，运行 ``search()`` 前须显式赋值（或通过散装 kwargs /
-    ``configure_search()`` 设置）；优化阶段字段提供工程默认值。
+    ``configure_search()`` 设置）。优化阶段字段提供工程默认值。
 
     Search-stage fields (default ``None``):
 
@@ -47,10 +47,10 @@ class TransferConfig:
         nlp_earth_radius / nlp_moon_radius: 优化阶段碰撞检测半径（无量纲距离）
         nlp_use_relaxed_velocity: 是否使用松弛速度约束
         nlp_velocity_angle_tol: 松弛速度约束角度容差（弧度）
-        nlp_t_ins_range: RO 上的插入时间范围；None 时由调用方推导
+        nlp_t_ins_range: RO 上的插入时间范围，None 时由调用方推导
         nlp_transfer_time_range: 优化阶段转移时间范围
         nlp_use_copt: 是否优先使用 COPT 优化器
-        nlp_fallback_to_scipy: COPT 失败时是否回退到 SciPy
+        nlp_fallback_to_scipy: COPT 失败时是否改用 SciPy
         nlp_verbose: 优化器是否打印迭代信息
     """
 
@@ -76,7 +76,7 @@ class TransferConfig:
     nlp_t_ins_range: tuple[float, float] | None = None
     nlp_transfer_time_range: tuple[float, float] | None = None
     nlp_use_copt: bool = False
-    nlp_fallback_to_scipy: bool = False  # ADR 0020 决策 4：COPT 缺失/失败默认报错，显式 True 才回退
+    nlp_fallback_to_scipy: bool = False  # ADR 0020 决策 4：COPT 缺失/失败默认报错，显式 True 才降级
     nlp_verbose: bool = False
 
     @property
@@ -150,7 +150,7 @@ class TransferArc:
 class TransferSolution:
     """三体打靶 / 低能转移的轻量结果类型。
 
-    与 :class:`TransferOptimizationResult` 风格对齐，但按 frozen dataclass 保持最小：
+    与 :class:`TransferOptimizationResult` 风格一致，但按 frozen dataclass 保持最小：
     多段弧各自携带进入脉冲，到达脉冲单列，总脉冲为各脉冲之和。
 
     Attributes:
@@ -160,8 +160,8 @@ class TransferSolution:
         transfer_time: 总飞行时间，s
         status: 算法最终状态
         cause: 算法最终原因码
-        n_iter: Newton 迭代次数（流水线取末次修正的迭代数）
-        message: 附加说明（未收敛原因、流水线备注等）
+        n_iter: Newton 迭代次数（计算流程取末次修正的迭代数）
+        message: 附加说明（未收敛原因、计算流程备注等）
     """
 
     arcs: tuple[TransferArc, ...]

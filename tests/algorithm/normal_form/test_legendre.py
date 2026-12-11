@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-# sympy 是 normal-form optional dep；未安装时整个文件 skip（不 error）。
+# sympy 是 normal-form optional dep。未安装时整个文件 skip（不 error）。
 pytest.importorskip("sympy")
 
 from e2m2e.algorithm.normal_form.legendre import (
@@ -72,12 +72,12 @@ def test_default_orders_have_recommended_values():
 
 
 def test_expand_legendre_does_not_depend_on_p():
-    """1/r 是标量场；``p1, p2, p3`` 系数恒为 0。"""
+    """1/r 是标量场。``p1, p2, p3`` 系数恒为 0。"""
     res = expand_legendre_1_over_r(4)
     for pow_tuple, coef in res.polynomial.items():
         p_exponents = pow_tuple[3:]
         if any(p > 0 for p in p_exponents):
-            assert coef == 0, f"1/r 标量场不应含 p 依赖；幂次 {pow_tuple} 系数 = {coef}"
+            assert coef == 0, f"1/r 标量场不应含 p 依赖。幂次 {pow_tuple} 系数 = {coef}"
 
 
 def test_expand_legendre_constant_term_is_inverse_r0():
@@ -116,7 +116,7 @@ def test_legendre_reproduces_1_over_r_numerically(max_degree):
     """对一系列参考点，多项式重建必须逼近闭式 ``1/|r - q|``。
 
     q 在 L1 附近的 ``~0.05 LU`` 量级小偏移下，3 阶 Legendre 截断即可
-    提供 ``|recon - exact| < 1e-4`` 的精度；4 阶进一步收敛。
+    提供 ``|recon - exact| < 1e-4`` 的精度。4 阶进一步收敛。
     """
     res = expand_legendre_1_over_r(max_degree)
     rx, ry, rz = 1.0, 0.0, 0.0
@@ -154,7 +154,7 @@ def test_expand_legendre_for_body_negates_and_scales_coefficients():
     for pow_tuple in res.polynomial:
         if res.polynomial[pow_tuple] == 0:
             continue
-        # 注意：Legendre 系数可能仍有 (rx, ry, rz, r0) 自由符号；
+        # 注意：Legendre 系数可能仍有 (rx, ry, rz, r0) 自由符号。
         # 此处对比两个 dict 在同一符号替换下的差值。
         sample = res.polynomial[pow_tuple]
         subs = _build_subs(sample, 1.0, 0.0, 0.0, 1.0)

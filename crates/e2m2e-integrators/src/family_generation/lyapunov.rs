@@ -269,7 +269,7 @@ fn walk_low(
                 break;
             }
         };
-        // 振幅用 1000 点采样取 max|y|，相邻步的采样噪声在亚 km 量级；
+        // 振幅用 1000 点采样取 max|y|，相邻步的采样噪声在亚 km 量级。
         // 1 km 容差只挡真实折返，不把采样抖动当跳支。
         if amplitude > current_amplitude + 1.0 {
             failure = Some(stagnated_failure("Lyapunov 小振幅段振幅不再随 x0 单调递减"));

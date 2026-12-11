@@ -41,7 +41,7 @@ class RustExtensionUnavailableError(E2M2EError, RuntimeError):
     keep working.
 
     CSPICE 是扩展的必选依赖（ADR 0076）：核心计算路径必须由
-    Rust 扩展承载，不允许静默回退到 Python/scipy。扩展未构建、
+    Rust 扩展承载，不允许静默降级到 Python/scipy。扩展未构建、
     符号缺失或二进制 ABI 版本与源码要求不一致时
     在使用处抛本异常，错误信息含 ``make dev`` 修复指引。
 
@@ -55,18 +55,18 @@ class RustExtensionUnavailableError(E2M2EError, RuntimeError):
 class PropagationFailure(E2M2EError):
     """传播失败（确定性传播错误，ADR 0020 决策 2）。
 
-    [English] Deterministic propagation failures — step-size collapse to the
-    machine floor etc. — surface as this exception at the Rust→Python FFI
-    boundary for precise downstream capture via ``except PropagationFailure``;
+    [English] Deterministic propagation failures, such as step-size collapse to the
+    machine-precision lower limit, surface as this exception at the Rust-to-Python FFI
+    boundary for precise downstream capture via ``except PropagationFailure``.
     Rust-side message wording may change without breaking type-based capture.
     Inherits only :class:`E2M2EError` (not ``RuntimeError``) so bare
     ``except RuntimeError`` does not swallow it.
 
-    步长塌缩到机器精度地板等确定性传播失败，在 Rust→Python FFI 边界
-    翻译成本异常，供下游 ``except PropagationFailure`` 精确捕获；
-    Rust 侧错误消息措辞可自由改写，不影响按异常类型的捕获契约。
+    步长缩小到机器精度下限等确定性传播失败，在 Rust 到 Python 的 FFI 边界
+    翻译成本异常，供下游 ``except PropagationFailure`` 精确捕获。
+    Rust 侧错误消息措辞可自由改写，不影响按异常类型的捕获约定。
 
-    继承 :class:`E2M2EError` （统一捕获契约），但不继承 :class:`RuntimeError`
+    继承 :class:`E2M2EError` （统一捕获约定），但不继承 :class:`RuntimeError`
     （与通用运行时错误区分，裸 ``except RuntimeError`` 不捕获本异常）。
     """
 

@@ -349,10 +349,10 @@ def dispatch_grid_search(
 def _geometry_methods_monkeypatched(searcher: TransferSearch) -> bool:
     """检测 ``TransferSearch`` 的三个几何方法是否被 ``monkeypatch.setattr`` 替换。
 
-    Rust 后端整体下沉积分/碰撞/局部极小三步，不经过 Python 方法分发；若这些方法
-    被 patch（测试注入合成行为），直接走 Rust 会让 patch 形同虚设。判定依据：原始
+    Rust 后端把积分/碰撞/局部极小三步整体放在 Rust 内，不经过 Python 方法分发。
+    若这些方法被替换（测试注入合成行为），直接走 Rust 会让替换不起作用。判定依据：原始
     方法定义在 ``transfer_search`` 模块，``__qualname__`` 形如
-    ``TransferSearch._forward_integrate``；测试注入的函数定义在别处，qualname 必然不同。
+    ``TransferSearch._forward_integrate``。测试注入的函数定义在别处，qualname 必然不同。
     """
     for name in ("_forward_integrate", "_check_collision", "_detect_local_minimum"):
         method = getattr(type(searcher), name, None)
@@ -364,7 +364,7 @@ def _geometry_methods_monkeypatched(searcher: TransferSearch) -> bool:
 
 
 def _transfer_point_result_to_dict(r: TransferPointResult) -> dict[str, Any]:
-    """``TransferPointResult`` pyclass → dict，字段对齐 ``search_single_departure``。
+    """``TransferPointResult`` pyclass 转为 dict，字段与 ``search_single_departure`` 一致。
 
     数组字段（``transfer_trajectory``/``intersection_point``/``transfer_times``）
     还原为 numpy 数组，与 Python sequential 后端返回类型一致。
@@ -433,8 +433,8 @@ def grid_search_rust_serial(
 ) -> list[dict[str, Any]]:
     """转移网格搜索 Rust 串行后端（阶段 B）。
 
-    展平 POD 输入 → 调 ``transfer_grid_search_serial_py`` → 转 ``list[dict]``。
-    返回字段对齐 ``search_parallel.grid_search_sequential``，便于逐候选等价
+    依次展平 POD 输入、调用 ``transfer_grid_search_serial_py``、把结果转为 ``list[dict]``。
+    返回字段与 ``search_parallel.grid_search_sequential`` 一致，便于逐候选等价
     对照（整数索引精确相等、浮点 ``allclose``）。
 
     Args:
@@ -447,7 +447,7 @@ def grid_search_rust_serial(
             collision_moon_radius: CR3BP 与搜索标量配置。
         rtol / atol / max_step: 积分器容差与最大步长。
         progress_callback: ``cb(delta: int) -> None``，每个 departure 完成
-            调一次（出发粒度）；``None`` 不回调。Rust 端走 channel + drainer
+            调一次（出发粒度）。``None`` 不回调。Rust 端走 channel + drainer
             线程，释放 GIL 后实时回调。
 
     Returns:
@@ -505,23 +505,23 @@ def grid_search_rust(
 ) -> list[dict[str, Any]]:
     """转移网格搜索 Rust 后端（阶段 C，Rayon 并行 + GIL 释放）。
 
-    展平 POD 输入 → 调 ``transfer_grid_search_py`` （``py.allow_threads``
-    释放 GIL + Rayon ``par_iter`` 真并行）→ 转 ``list[dict]``。返回字段与
+    依次展平 POD 输入、调用 ``transfer_grid_search_py``（``py.allow_threads``
+    释放 GIL + Rayon ``par_iter`` 真并行），把结果转为 ``list[dict]``。返回字段与
     顺序与 :func:`grid_search_rust_serial` 完全一致，并行与串行逐位相同
     （``par_iter``+``collect`` 保序、``evaluate_point`` 纯函数）。
     其余参数同 :func:`grid_search_rust_serial`。
 
     Args:
         parallel: ``None`` （默认）时由 ``E2M2E_SEARCH_PARALLEL`` 环境变量决定
-            （``"0"``→串行，其余/未设→并行）；显式 ``True``/``False`` 覆盖。
+            （``"0"`` 为串行，其余取值或未设时为并行）。显式 ``True``/``False`` 覆盖。
             串/并一致性对照用 ``parallel=False`` 与 ``parallel=True`` 各跑一遍。
         n_workers: ``None`` （默认）时用 Rayon 全局线程池，线程数由
-            ``RAYON_NUM_THREADS`` 决定（未设则 cpu 核数）；显式传入时 Rust 端
+            ``RAYON_NUM_THREADS`` 决定（未设则 cpu 核数）。显式传入时 Rust 端
             建一次性 ``ThreadPoolBuilder`` 限定 ``max(n_workers, 1)`` 个线程并
-            ``install`` 本次 compute，覆盖 ``RAYON_NUM_THREADS``。串行模式
+            ``install`` 本次计算，覆盖 ``RAYON_NUM_THREADS``。串行模式
             （``parallel=False``）下无线程池，此参数被忽略。
         progress_callback: ``cb(delta: int) -> None``，每个 departure 完成
-            调一次（出发粒度）；``None`` 不回调。Rust 端走 channel + drainer
+            调一次（出发粒度）。``None`` 不回调。Rust 端走 channel + drainer
             线程，释放 GIL 后实时回调。
 
     Returns:
@@ -571,18 +571,18 @@ def grid_search_rust_dispatch(
 ) -> list[TransferCandidateResult]:
     """Rust + Rayon 后端网格搜索分发（阶段 D1）。
 
-    展平 POD 输入喂给 :func:`grid_search_rust` （``py.allow_threads``
-    释放 GIL + Rayon ``par_iter``），拿回候选解后追加 ``departure_time_index`` /
-    ``departure_orbit_name`` / ``arrival_orbit_name``，对齐 Python sequential 后端字段。
+    展平 POD 输入交给 :func:`grid_search_rust` （``py.allow_threads``
+    释放 GIL + Rayon ``par_iter``），得到候选解后追加 ``departure_time_index`` /
+    ``departure_orbit_name`` / ``arrival_orbit_name``，与 Python sequential 后端的字段一致。
 
     几何方法被 monkeypatch 时，Rust 内核不经过 Python 分发，故保留 Python
     路径以维持测试注入语义。除此之外 Rust 扩展或符号缺失必须直接报告，不能
     默认改用进程后端。
-    Rust 总是走 Rayon 多核并行（``parallel=True``）——网格搜索的目标是快速完成。
+    Rust 总是走 Rayon 多核并行（``parallel=True``），网格搜索的目标是快速完成。
     ``n_workers`` 直接转发给 Rust 端 ``ThreadPoolBuilder.num_threads`` 限定线程数，
     覆盖 ``RAYON_NUM_THREADS`` （该环境变量仅在 :func:`grid_search_rust` 的
-    ``n_workers=None`` 时生效，本 dispatch 路径总传入有限整数）；monkeypatch 回退
-    时 ``n_workers`` 用于选择 Python 后端的进程数。``verbose`` 时建 tqdm 进度条，
+    ``n_workers=None`` 时生效，本分发路径总传入有限整数）。因 monkeypatch 改用
+    Python 后端时 ``n_workers`` 用于选择进程数。``verbose`` 时建 tqdm 进度条，
     出发粒度（Rust 端每完成一个 departure 触发一次回调）。
     """
     if _geometry_methods_monkeypatched(searcher):
@@ -788,7 +788,7 @@ def grid_search_parallel_processes(
             f"  并行搜索(进程): {total_departures}×{n_alpha}={total_steps} 步 | {n_workers} 进程"
         )
         pbar = open_search_progress_bar(total_steps, "并行网格搜索(进程)")
-        # 多进程下 tqdm 无法跨进程；用 Manager().Queue() 中转。
+        # 多进程下 tqdm 无法跨进程。用 Manager().Queue() 中转。
         progress_manager = multiprocessing.Manager()
         progress_queue = progress_manager.Queue()
         poll_stop = threading.Event()
@@ -905,7 +905,7 @@ def _run_departure_with_worker_slot(
     aggregate_pbar: Any | None,
     aggregate_lock: threading.Lock | None,
 ) -> list[TransferCandidateResult]:
-    """取槽 → 跑单出发点 alpha 网格 → 还槽。"""
+    """取槽，执行单出发点的 alpha 网格搜索，再还槽。"""
     slot = slot_queue.get()
     try:
         if worker_bars is not None:

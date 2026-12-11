@@ -1,6 +1,6 @@
 """光压实验规格：参考辐照度、阴影半径与单点加速度查询。
 
-覆盖 #980 的公共实验契约。物理对照用解析 cannonball 与 ECOM 的 dyb[0]
+覆盖 #980 的公共实验接口约定。物理对照用解析炮弹光压模型与 ECOM 的 dyb[0]
 退化，不引入外部软件输出。
 """
 
@@ -105,7 +105,7 @@ def test_reference_irradiance_scales_single_point_acceleration(earth_icrf_system
 
 @pytest.mark.spice
 def test_cannonball_single_point_matches_analytic(earth_icrf_system) -> None:
-    """单点查询的 cannonball 加速度与解析式一致。"""
+    """单点查询的炮弹光压模型加速度与解析式一致。"""
     system = earth_icrf_system
     et = system.spice.utc_to_et("2025-06-21T11:00:06")
     state = np.array([6778.0, 0.0, 0.0, 0.0, 7.7, 0.0])
@@ -129,7 +129,7 @@ def test_cannonball_single_point_matches_analytic(earth_icrf_system) -> None:
 
 @pytest.mark.spice
 def test_ecom_dyb0_matches_cannonball_single_point(earth_icrf_system) -> None:
-    """ECOM 仅 dyb[0] 非零时与 cannonball 的单点加速度逐分量一致。"""
+    """ECOM 仅 dyb[0] 非零时与炮弹光压模型的单点加速度逐分量一致。"""
     system = earth_icrf_system
     et = system.spice.utc_to_et("2025-06-21T11:00:06")
     state = np.array([6778.0, 0.0, 0.0, 0.0, 7.7, 0.0])

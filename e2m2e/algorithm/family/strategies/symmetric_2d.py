@@ -55,9 +55,9 @@ def symmetric_2d_fixed_y0(y0: float = 0.0) -> CorrectionConfig:
     """固定 y0 的 y 轴对称修正：自由变量为 x_dot0 和 T_half。
 
     注意：y 轴半周期条件（x=0 且 x_dot=0 于 T_half）本身不构成闭合
-    条件——CR3BP 对 mu != 1/2 没有 y 轴镜面定理，收敛解一般不在 2·T_half
-    处闭合（#627 实测）。resonant_orbit 设计走 x 轴对称修正（固定 x0 上族 +
-    割线钉定周期，见 ``orbits.ro.design_resonant_orbit``），本策略仅保留给
+    条件，因为 CR3BP 对 mu != 1/2 没有 y 轴镜面定理，收敛解一般不在 2·T_half
+    处闭合（#627 实测）。resonant_orbit 设计采用 x 轴对称修正（固定 x0 上族 +
+    割线法固定周期，见 ``orbits.ro.design_resonant_orbit``），本策略仅保留给
     研究用。
 
     Args:

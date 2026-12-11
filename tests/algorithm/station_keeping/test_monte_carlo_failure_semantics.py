@@ -2,10 +2,10 @@
 
 控制律未产出机动（``compute_maneuver`` 返回 None）时，样本必须计为
 失败、其 Delta v 不进统计：不得把失败样本当成功处理而压低失败率，
-禁止把失败藏进成功统计。
+禁止把失败样本计入成功统计。
 
 用确定性假组件（返回 None 的控制律、自由运动假传播器、假工厂/标称视
-图）跑 ``SingleSampleSimulation.run()``，不依赖 SPICE 与 Rust 扩展。
+图）运行 ``SingleSampleSimulation.run()``，不依赖 SPICE 与 Rust 扩展。
 """
 
 from __future__ import annotations
@@ -114,12 +114,12 @@ def _build_sim(law, factory=None, seed=7, srp_offset_m=None, srp_torque_nm=None)
 
 class TestNoManeuverSampleIsFailure:
     def test_control_law_none_flags_sample_failed(self):
-        """控制律返回 None（未产出机动）→ 样本标记失败。"""
+        """控制律返回 None（未产出机动）时样本标记失败。"""
         result = _build_sim(NoManeuverLaw()).run()
         assert result.failed is True
 
     def test_no_maneuver_records_no_maneuver_row(self):
-        """失败早退：机动表只有 t0 参考行（Delta v=0），无虚假机动记录。"""
+        """失败时提前返回：机动表只有 t0 参考行（Delta v=0），无虚假机动记录。"""
         result = _build_sim(NoManeuverLaw()).run()
         assert result.maneuver_times.tolist() == [0.0]
         assert result.maneuver_dv_mps.tolist() == [0.0]
@@ -142,7 +142,7 @@ class TestNoManeuverSampleIsFailure:
 
 class TestNormalManeuverNotAffected:
     def test_control_law_returns_maneuver_keeps_success(self):
-        """回归：控制律正常产出机动时样本仍为成功（不误伤 happy path）。"""
+        """回归：控制律正常产出机动时样本仍为成功（不影响正常路径）。"""
         result = _build_sim(FixedManeuverLaw()).run()
         assert result.failed is False
 
@@ -151,7 +151,7 @@ class TestNormalManeuverNotAffected:
 
         无角动量管理（``has_mm=False``）时若 ``is_orbital`` 恒为 False，
         机动 Delta v 会既不进统计也不施加于真实轨道（10 m/s 输入下输出统计
-        为 0），统计系统性偏低。本测试锁定机动进入机动表、累计进总 Delta v。
+        为 0），统计系统性偏低。本测试固定机动进入机动表并累计进总 Delta v 的行为。
         """
         result = _build_sim(FixedManeuverLaw()).run()
         assert result.failed is False

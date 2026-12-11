@@ -1,9 +1,9 @@
 """行星际 MGA 网格搜索（``search_mga_chains``）编排测试。
 
-合成圆共面解析星历注入（不碰 SPICE）：日心 ``(6,)`` 状态由 ``a``、相位与圆速度
+合成圆共面解析星历注入（不依赖 SPICE）：日心 ``(6,)`` 状态由 ``a``、相位与圆速度
 闭式给出，Lambert 走真实 Rust 批量内核。验收包含链级 Lambert 一致性（链在任意
 借力强度下逐 leg 就是 Lambert 解，ADR 0055 决策 5 ③ 的链级形态）、不可行语义
-（无解 vs 约束剔除）与进度/记忆化契约。
+（无解与约束剔除）与进度/记忆化约定。
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ SECONDS_PER_DAY = 86400.0
 #: 合成行星 GM：太阳与地球/金星量级（飞越天体 GM 只用其量级）。
 _GM = {"SUN": MU_SUN, "EARTH": 3.986004418e5, "VENUS": 3.24859e5}
 
-#: 合成行星轨道：圆、共面（日心 x-y 面）→ 名 → (半长轴 km, 初相位 rad)。
+#: 合成行星轨道：圆、共面（日心 x-y 面），名对应 (半长轴 km, 初相位 rad)。
 _PLANETS: dict[str, tuple[float, float]] = {
     "EARTH": (AU, 0.0),
     "VENUS": (0.7233 * AU, 0.3),
@@ -103,7 +103,7 @@ def _run(body_sequence, launch_epochs, tof_grids, min_rp, *, ephemeris=None, **k
 
 class TestSearchConvergence:
     def test_earth_venus_chain_converges_sorted_and_truncated(self):
-        """两体链：全格可行 → CONVERGED、按总 Delta V 升序、top_n 截断。"""
+        """两体链：全格可行时返回 CONVERGED、按总 Delta V 升序、top_n 截断。"""
         result = _run(
             ["EARTH", "VENUS"],
             [0.0, 5.0 * SECONDS_PER_DAY],
@@ -183,7 +183,7 @@ class TestSearchConvergence:
 class TestFlybyAssemblyOracle:
     """用候选自身历元独立解相邻两条 leg 的 Lambert，重建 flyby 观测量。
 
-    这是装配层（混合进制 leg 索引映射 + flyby 评估）的端到端 oracle：只有索引
+    这是装配层（混合进制 leg 索引映射 + flyby 评估）的全流程 oracle：只有索引
     与两腿速度对应正确时，重建值才能与响应逐项相等。等模容差取极大值，使全部
     有解格都进入候选（剔除面另测）。
     """
@@ -261,7 +261,7 @@ class TestFlybyAssemblyOracle:
 
 class TestInfeasibleSemantics:
     def test_all_cells_rejected_by_flyby_constraint(self):
-        """有解格全被 flyby 约束剔除 → (INFEASIBLE, CONSTRAINT_VIOLATION)。"""
+        """有解格全被 flyby 约束剔除时返回 (INFEASIBLE, CONSTRAINT_VIOLATION)。"""
         result = _run(
             ["EARTH", "VENUS", "EARTH"],
             [day * SECONDS_PER_DAY for day in (0.0, 4.0, 16.0, 20.0)],
@@ -274,7 +274,7 @@ class TestInfeasibleSemantics:
         assert result.candidates == ()
 
     def test_degenerate_geometry_yields_no_intersection(self):
-        """位置冻结（弦长逐位为零）→ 每格 Lambert 无解 → NO_INTERSECTION。"""
+        """位置冻结（弦长逐位为零）时每格 Lambert 无解，返回 NO_INTERSECTION。"""
         result = _run(
             ["EARTH", "VENUS"],
             [0.0, 2.0 * SECONDS_PER_DAY],

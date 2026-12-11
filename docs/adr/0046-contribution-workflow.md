@@ -6,7 +6,7 @@
 
 ## 背景
 
-仓库对外开放贡献（接受外部 PR），但流程缺位。README 贡献节引用的文件不存在。Issue 与 PR 模板仍是早期英文风格，与 2026-09 的全面中文化相悖。标签是 GitHub 默认散装集，分不出改动意图与影响领域。Issue 没有承载推进状态的面板。
+仓库对外开放贡献（接受外部 PR），但流程缺位。README 贡献节引用的文件不存在。Issue 与 PR 模板仍是早期英文风格，与 2026-09 的全面中文化相悖。标签是 GitHub 默认散装集，分不出改动意图与影响领域。Issue 没有承载进展状态的面板。
 
 另一处参照是 deepseek-harness 的贡献管理体系（Issue 五类模板、kind/area 两轴标签、七态 Project 流水线、policy 自动化）。结构经过实战检验，但有两点不适配。该体系“暂不接受外部 PR”的立场与本仓库相反。其硬校验依赖组织仓库才有的原生 Issue Type，以及 GitHub App 与策略脚本，而本仓库是个人账号仓库，当前体量也撑不起这套维护成本。
 
@@ -26,7 +26,7 @@ Bug / Feature / Idea / Research / Task 五套中文模板。正文一句话说�
 
 ### 4. Project“e2m2e Issue Management”七态流水线
 
-状态按 Inbox、Backlog、Ready、In progress、In review 依次推进，终态为 Done 或 No action。终态与 Issue 关闭原因一一对应：Done 对应 Completed，No action 对应 Not planned。重开的 Issue 回 Inbox。字段仅 Priority（P0–P3，可不设）与 Start Date。
+状态按 Inbox、Backlog、Ready、In progress、In review 依次流转，终态为 Done 或 No action。终态与 Issue 关闭原因一一对应：Done 对应 Completed，No action 对应 Not planned。重开的 Issue 回 Inbox。字段仅 Priority（P0–P3，可不设）与 Start Date。
 
 ### 5. 暂不引入 policy 自动化
 
@@ -34,10 +34,10 @@ deepseek-harness 用策略脚本与 workflow 硬校验上述规则，另配专�
 
 ## 备选
 
-- **沿用 GitHub 默认标签**（bug、enhancement……）：意图与领域混在一个平面上，查询语义不清，且与仓库全面中文化冲突。
-- **Issue 也打 kind/\* 标签**：原生 Type（此处为 type/*）已承担分类，复制一份产生漂移。deepseek-harness 在有原生 Type 的前提下同样禁止。
-- **现在就上 policy 自动化**：硬校验需要专用凭据（PAT 或 App）与脚本测试，当前 PR 量支撑不起。规则文档先行的成本更低，自动化随时可补。
-- **README 继续承担贡献说明**：README 定位产品入口。流程细节归 CONTRIBUTING，GitHub 会在新建 Issue/PR 页自动展示该文件。
+- 沿用 GitHub 默认标签（bug、enhancement……）：意图与领域混在一个平面上，查询语义不清，且与仓库全面中文化冲突。
+- Issue 也打 kind/\* 标签：原生 Type（此处为 type/*）已承担分类，复制一份产生漂移。deepseek-harness 在有原生 Type 的前提下同样禁止。
+- 现在就上 policy 自动化：硬校验需要专用凭据（PAT 或 App）与脚本测试，当前 PR 量支撑不起。规则文档先行的成本更低，自动化随时可补。
+- README 继续承担贡献说明：README 定位产品入口。流程细节归 CONTRIBUTING，GitHub 会在新建 Issue/PR 页自动展示该文件。
 
 ## 后果
 
@@ -65,5 +65,5 @@ deepseek-harness 用策略脚本与 workflow 硬校验上述规则，另配专�
 - 2026-09-04：决策 2 的“元信息不进标题”废止，Issue/PR 标题改回带标签前缀：Issue 用 [FEAT]/[BUG]/[IDEA]/[RESEARCH]/[TASK]（模板预填），PR 用 [FEAT]/[FIX]/[DOC]/[TEST]/[CLEANUP]/[DEP]。type/* 标签与两轴体系不变。另立新规：AI 生成的 issue 与 PR 标题最前面加 [AI Generated] 标记，正文首行注明工具，未正确标记的不予受理。
 - 2026-11-03：决策 4 的 GitHub Project 七态流水线废止，工作状态改由 Jihulab `status::*` 与 `priority::*` scoped labels 承载，type、kind、area 标签体系不变。决策背景与取舍见 ADR 0064 决策 6。
 - 2026-11-08：模板迁到 `.gitlab/` 后，GitHub 前言的 `labels` 字段不再生效，决策 2 的自动打标改由 Issue 模板开头的 `/label` quick action 承担，无打标权限时由维护者补打。五套 Issue 模板与 MR 模板改用固定小标题，MR 模板增加回退与影响一节。
-- 2026-12-02：正文格式改以本机技能为准，仓库对齐。MR 模板改为四节，`关联 issue`、`Summary`、`Evidence`、`Merge Danger`，后三者字面取 `open-pr` 技能，改动脉络与关键文件指路并入 `Summary`。Issue 模板中 bug 与 feature 两类改按 `file-issue` 技能的事实结构，分别为背景、复现、证据、影响、建议方向与背景、期望、边界。idea、research、task 三类技能没有口径，保留原有小标题，并继续在正文承载任务要求，因为 `implement` 一类技能直接从 issue 正文取任务要求。标题类型标签收缩为技能那七个，`[FEAT]`、`[FIX]`、`[DOCS]`、`[TEST]`、`[REFACTOR]`、`[CHORE]`、`[STYLE]`。`[CLEANUP]` 不再使用，清理类标题按 commit 语义写 `[REFACTOR]`、`[CHORE]` 或 `[STYLE]`，`[DOC]` 改为 `[DOCS]`。`kind/dependency` 与 CHANGELOG 的 `DEP` 分节废止，依赖与构建更新的标题写 `[CHORE]`，commit 前缀用 `build` 或 `ci`，条目并入 `CLEANUP`。MR 的关联写法统一为 `Closes #NN` 与 `Related to #NN`，`Fixes` 不再使用。同时撤销本 ADR 背景与决策 2 里的全面中文化前提，写作要求改为同一篇文档内语言一致、作者按篇自选。后果有三项。依赖更新不再单独成节，维护者需在 GitLab 删除 `kind/dependency` 标签。口语化用词门禁只按中文词表匹配，英文正文不受这一项约束。格式没有新增机器门禁，仍由评审把关，存量 issue、MR 与已发布条目不回改。
-- 2026-12-07：AI 标记范围收紧到 issue 与 MR 标题。标题保留 `[AI Generated][<类型>]`，正文首行不再写生成工具与执行者身份，评论不再写署名，提交标题不加标记。`CONTRIBUTING.md`、`AGENTS.md`、`docs/agents/issue-tracker.md` 与 `.gitlab` 模板同步，口径与 mathtype-rs 一致。
+- 2026-12-02：正文格式改以本机技能为准，仓库与之一致。MR 模板改为四节，`关联 issue`、`Summary`、`Evidence`、`Merge Danger`，后三者字面取 `open-pr` 技能，改动脉络与关键文件指路并入 `Summary`。Issue 模板中 bug 与 feature 两类改按 `file-issue` 技能的事实结构，分别为背景、复现、证据、影响、建议方向与背景、期望、边界。idea、research、task 三类技能没有相应约定，保留原有小标题，并继续在正文承载任务要求，因为 `implement` 一类技能直接从 issue 正文取任务要求。标题类型标签收缩为技能那七个，`[FEAT]`、`[FIX]`、`[DOCS]`、`[TEST]`、`[REFACTOR]`、`[CHORE]`、`[STYLE]`。`[CLEANUP]` 不再使用，清理类标题按 commit 语义写 `[REFACTOR]`、`[CHORE]` 或 `[STYLE]`，`[DOC]` 改为 `[DOCS]`。`kind/dependency` 与 CHANGELOG 的 `DEP` 分节废止，依赖与构建更新的标题写 `[CHORE]`，commit 前缀用 `build` 或 `ci`，条目并入 `CLEANUP`。MR 的关联写法统一为 `Closes #NN` 与 `Related to #NN`，`Fixes` 不再使用。同时撤销本 ADR 背景与决策 2 里的全面中文化前提，写作要求改为同一篇文档内语言一致、作者按篇自选。后果有三项。依赖更新不再单独成节，维护者需在 GitLab 删除 `kind/dependency` 标签。口语化用词门禁只按中文词表匹配，英文正文不受这一项约束。格式没有新增机器门禁，仍由评审把关，存量 issue、MR 与已发布条目不回改。
+- 2026-12-07：AI 标记范围收紧到 issue 与 MR 标题。标题保留 `[AI Generated][<类型>]`，正文首行不再写生成工具与执行者身份，评论不再写署名，提交标题不加标记。`CONTRIBUTING.md`、`AGENTS.md`、`docs/agents/issue-tracker.md` 与 `.gitlab` 模板同步，约定与 mathtype-rs 一致。

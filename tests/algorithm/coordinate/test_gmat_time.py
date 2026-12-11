@@ -1,4 +1,4 @@
-"""GMAT-compatible 时间尺度与 IAU XYS 链路测试。"""
+"""GMAT-compatible 时间尺度与 IAU XYS 模块测试。"""
 
 import numpy as np
 import pytest
@@ -41,7 +41,7 @@ def test_time_converter_keeps_et_as_its_public_epoch():
 
 
 def test_erfa_xys_converts_tt_mjd_and_returns_plain_floats(monkeypatch):
-    """适配器只负责 TT MJD→JD 转换与结果归一化，不以 pyerfa 输出作判据。"""
+    """适配器只负责 TT MJD 转 JD 的换算与结果归一化，不以 pyerfa 输出作判据。"""
     observed = {}
 
     def xys06a(jd_part1, jd_part2):

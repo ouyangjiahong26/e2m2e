@@ -1,7 +1,7 @@
 """MCP 协议层测试：纯派生注册、schema、统一信封。
 
 只测进程内逻辑（tool_specs / handle_call_tool / envelope），不需要真实
-stdio 传输；handler 纯函数与 create_server 注册的是同一批。
+stdio 传输。handler 纯函数与 create_server 注册的是同一批。
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ def test_placeholder_mechanism_filters_stub_tools():
     """placeholder 元数据机制：标记占位的方法不注册（ADR 0014）。
 
     ADR 0043 决策 4 后 Facade 不再持有占位声明，用桩对象验证机制本身，
-    待未来二档方法在领域类落地时仍走同一过滤。
+    待未来二档方法在领域类实现时仍走同一过滤。
     """
     from e2m2e.api.facade import mcp_exposed
 
@@ -97,7 +97,7 @@ def test_handle_list_tools(facade):
 
 
 def test_ok_envelope_wraps_response(facade):
-    # 用便宜的 catalog_query（空库即成功）验证信封；design_orbit 会跑真算法，太慢。
+    # 用便宜的 catalog_query（空库即成功）验证信封。design_orbit 会跑真算法，太慢。
     result = handle_call_tool(facade, "catalog_query", {})
     assert not result.is_error
     env = json.loads(result.content[0].text)
@@ -126,7 +126,7 @@ def test_orbit_error_translated_without_traceback(facade):
 
 
 def test_missing_required_field_invalid_params(facade):
-    # design_orbit 缺必填字段 → Pydantic ValidationError → INVALID_PARAMS
+    # design_orbit 缺必填字段时抛 Pydantic ValidationError，译为 INVALID_PARAMS
     result = handle_call_tool(facade, "design_orbit", {})
     env = json.loads(result.content[0].text)
     assert env["error"]["code"] == "INVALID_PARAMS"
@@ -220,7 +220,7 @@ def test_invoke_tool_e2m2e_error_preserves_cause_message():
 
 
 def test_invoke_tool_e2m2e_error_passes_through_own_details():
-    """异常自带 details 时原样透传，只额外补异常类型名。"""
+    """异常自带 details 时原样传递，只额外补异常类型名。"""
     from e2m2e.exceptions import E2M2EError
 
     class DetailBoom(E2M2EError):
@@ -240,8 +240,8 @@ def test_invoke_tool_e2m2e_error_passes_through_own_details():
 def test_family_response_serializes_orbit_members():
     """族生成响应（Orbit 成员）序列化为 JSON 数据，而非 INTERNAL_ERROR。
 
-    降级契约与 sidecar 帧契约同款：成员留 states/times/period/family_type，
-    System 鸭子类型透传 mu。
+    降级序列化的约定与 sidecar 的帧约定相同：成员留 states/times/period/family_type，
+    System 的 mu 经鸭子类型原样传递。
     """
     import numpy as np
 
@@ -318,7 +318,7 @@ def test_catalog_record_response_serializes_arrays():
 
 
 def test_spacetime_times_description_states_dual_units():
-    """times 字段描述须写明双单位契约（会合系是 t_syn 而非 JD_TDB）。"""
+    """times 字段描述须写明双单位约定（会合系是 t_syn 而非 JD_TDB）。"""
     from e2m2e.api.models import SpacetimeTransformRequest
 
     desc = SpacetimeTransformRequest.model_json_schema()["properties"]["times"]["description"]
@@ -351,7 +351,7 @@ def _bridge_session_recorder(calls):
 
 class TestProgressBridge:
     def test_make_reporter_none_without_token(self):
-        """客户端未带 progressToken：返回 None（零开销直通）。"""
+        """客户端未带 progressToken：返回 None（没有额外开销）。"""
         from e2m2e.api.mcp import server as mcp_server
 
         class _Ctx:
@@ -385,7 +385,7 @@ class TestProgressBridge:
         assert calls == [(0.5, 1.0, "half"), (1.0, 1.0, None)]
 
     def test_reporter_throttles_burst_but_not_final(self, monkeypatch):
-        """节流：窗口内的中间通知丢弃；fraction=1.0 收尾永不节流。"""
+        """节流：窗口内的中间通知丢弃。fraction=1.0 收尾永不节流。"""
         import anyio
 
         from e2m2e.api.mcp import server as mcp_server

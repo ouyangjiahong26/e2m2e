@@ -1,4 +1,4 @@
-"""Vertical 族（垂直 Lyapunov）设计契约与分类 round trip。"""
+"""Vertical 族（垂直 Lyapunov）设计接口约定与分类往返。"""
 
 from __future__ import annotations
 

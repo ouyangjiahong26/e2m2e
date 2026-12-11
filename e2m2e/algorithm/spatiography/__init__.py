@@ -2,21 +2,21 @@
 
 论文式分区体系的解析内核：Rosengren et al. 2026《The Astrodynamics Primer
 on Cislunar and Translunar Space》§5 的全部边界尺度、共振梯、五区分类器与
-可视化边界几何。属二档查询能力（ADR 0014）；常数与复现陷阱见 ADR 0041。
+可视化边界几何。属二档查询能力（ADR 0014）。常数与复现陷阱见 ADR 0041。
 
 核心概念：
-- **五区分类（five provinces）**：地球区域、地月区域（内带长期主导，外带
+- 五区分类（five provinces）：地球区域、地月区域（内带长期主导，外带
   共振结构化）、环月区域（L1/L2 gateway 飞地）、月外区域、日心区域。
-  ``Cislunar`` 只用于两个带级区域名，绝不作伞式值；系统总称用 geolunar
+  ``Cislunar`` 只用于两个带级区域名，绝不作伞式值。系统总称用 geolunar
   space（论文 §2.6 命名纪律）。
-- **Laplace 半径**：地心 r_L（terrestrial/cislunar 界，式 98）与月心
-  rho_L（式 124）——日月力矩与中心天体扁率长期效应的交点。
-- **影响球族**：Hill（gateway 稳定性）、Laplace–Tisserand（patched-conic
-  开关）、Chebotarev（直接力对等）、Battin（一阶非对称）——物理含义互
+- Laplace 半径：地心 r_L（terrestrial/cislunar 界，式 98）与月心
+  rho_L（式 124），即日月力矩与中心天体扁率长期效应的交点。
+- 影响球族：Hill（gateway 稳定性）、Laplace–Tisserand（patched-conic
+  开关）、Chebotarev（直接力对等）、Battin（一阶非对称），物理含义互
   不相同、不可互换（论文 §5.4.2）。
-- **gateway 拓扑**：Jacobi 五临界值 Case I–V 与 L1/L2 颈口开启
-  （精确求根口径，论文表值为级数近似注记）。
-- **deliberate overlap**：分区边界有意重叠（Table 4 口径），分类器返回
+- gateway 拓扑：Jacobi 五临界值 Case I–V 与 L1/L2 颈口开启
+  （精确求根的定义，论文表值为级数近似，仅作注记）。
+- deliberate overlap：分区边界有意重叠（Table 4 的约定），分类器返回
   有序多标签而非互斥单值。
 
 对外入口（MCP 工具经 ``api/facade.py`` 暴露）：``spatiography_scales`` /

@@ -1,4 +1,4 @@
-"""UniformAcceleration（RTN 常值加速度）编译传播契约。
+"""UniformAcceleration（RTN 常值加速度）编译传播约定。
 
 覆盖：RTN 三分量到惯性轴的映射、沿迹轴垂直径向、径向分量无长期漂移、退化状态
 （|r| approx 0、|v| approx 0、r parallel v）显式报错与全零豁免、常值横向加速度下的半长轴闭式漂移、
@@ -47,7 +47,7 @@ def test_rtn_component_direction_mapping(accel_rtn, expected):
 
     容差取 2e-9：1 s 内位置漂移 v·t=7.5 km 使 RTN 基绕 z_hat 转 theta approx 1.07e-3 rad，
     a_T 项因此产生一阶偏差 a_T·theta/2 approx 1.07e-9（组合向量最大分量），叠加上积分器
-    噪声 ~1e-11；a_R（二阶 ~1e-12）与 a_N（基倾斜 ~6e-13）无此偏差。各轴符号
+    噪声 ~1e-11。a_R（二阶 ~1e-12）与 a_N（基倾斜 ~6e-13）无此偏差。各轴符号
     由单轴用例强校验（符号翻转即偏离 2e-6）。
     """
     state = [7000.0, 0.0, 0.0, 0.0, 7.5, 0.0]
@@ -88,7 +88,7 @@ def test_zero_acceleration_on_degenerate_state():
 def test_degenerate_state_raises(accel_rtn, state, error):
     """任一非零分量在退化状态（|r| approx 0、|v| approx 0 或 r parallel v）下明确失败、不丢分量。
 
-    措辞与既有 VNB/LVLH 退化报错同风格；共线时 N 轴与沿迹轴均无定义，故连
+    措辞与既有 VNB/LVLH 退化报错同风格。共线时 N 轴与沿迹轴均无定义，故连
     仅有径向分量的加速度也报错。
     """
     with pytest.raises(RuntimeError, match=error):
@@ -162,7 +162,7 @@ def test_with_stm_matches_initial_state_finite_difference(column):
     """公开 STM 与独立初态中心差分逐列一致（含 partial a/partial r 与 partial a/partial v）。
 
     扰动步长取 1e-4 km：位置行元素（~1e-4）的量级下，1e-6 km 步长的两点差被
-    状态量（~7e3 km）的双精度相消噪声（~7e-9 km 差 / 2e-6 approx 4e-3）淹没；
+    状态量（~7e3 km）的双精度相消噪声（~7e-9 km 差 / 2e-6 approx 4e-3）淹没。
     1e-4 km 处截断误差 ~2e-9 且噪声 ~8e-9 都在容差内。
     """
     t_end = 60.0

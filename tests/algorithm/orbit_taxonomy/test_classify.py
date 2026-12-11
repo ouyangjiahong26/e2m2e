@@ -2,8 +2,8 @@
 
 随包 baseline（ADR 0036）是判据的回归锚点：13 个周期族全体成员必须
 命中预期标签（映射约定为 unclassified 的族除外）。butterfly/dragonfly/
-vertical/lyapunov 无 baseline 锚点，用**判据级合成轨迹**覆盖（合成
-曲线验证穿越几何判据本身，不是动力学解——ADR 0042 验证状态表）。
+vertical/lyapunov 无 baseline 锚点，用判据级合成轨迹覆盖（合成
+曲线验证穿越几何判据本身，不是动力学解，见 ADR 0042 验证状态表）。
 """
 
 from __future__ import annotations
@@ -25,10 +25,10 @@ pytestmark = pytest.mark.theory
 #: 仓库内 baseline 目录（datasets/，不随包分发，ADR 0047 修订）。
 BASELINE_DIR = Path(__file__).resolve().parents[3] / "datasets" / "catalog_baseline"
 
-#: baseline 族 → 预期标签集合（成员 primary 必须落在集合内）。
-#: lissajous 是拟周期采样（成员不闭合）；horseshoe 不在分类学内
-#: （ADR 0042 映射表：入库按设计侧覆写为空标签）——两者不进本表。
-#: dpo 全体成员应为顺行（#587 修复后族行走不落在逆行支）；小振幅
+#: baseline 族与预期标签集合的对应（成员 primary 必须落在集合内）。
+#: lissajous 是拟周期采样（成员不闭合）。horseshoe 不在分类学内
+#: （ADR 0042 映射表：入库按设计侧覆写为空标签）。两者不进本表。
+#: dpo 全体成员应为顺行（#587 修复后族行走不落在逆行支）。小振幅
 #: 近月成员按 rho_max 分入 low_prograde_*，大振幅成员为 distant_prograde。
 EXPECTED_FAMILY_LABELS = {
     "axial-l1": {"axial_l1"},
@@ -105,7 +105,7 @@ def test_baseline_halo_hemisphere_matches_halo_class():
             state = bundle[f"cr3bp/members/{i:04d}/states"][0]
             result = classify_orbit(state[None, :], period=member["period"])
             assert result.primary is not None, (family, i, result.diagnostics)
-            # 南北判定以轨迹几何为准（ADR 0042 约定：vy<0 穿越点 z 符号）；
+            # 南北判定以轨迹几何为准（ADR 0042 约定：vy<0 穿越点 z 符号）。
             # #586 修复后几何与记录参数 halo_class 一致，两侧同时断言。
             seed_z, seed_vy = float(state[2]), float(state[4])
             geometric_expected = (
@@ -169,7 +169,7 @@ def _closed_curve(components, period: float, n: int = 2880) -> tuple[np.ndarray,
 
 def test_synthetic_resonant_interior_and_exterior():
     """判据级：绕地环绕曲线按惯性圈数比命中共振标签。"""
-    # 内共振 2:1：T = T_moon，w=+1 → n=2，半径 0.55 的绕地圆。
+    # 内共振 2:1：T = T_moon，由 w=+1 得 n=2，半径 0.55 的绕地圆。
     states, t = _closed_curve(
         (
             lambda t: 0.55 * np.cos(t),
@@ -187,7 +187,7 @@ def test_synthetic_resonant_interior_and_exterior():
     )
     assert result.primary.resonance_direction is ResonanceDirection.PROGRADE
 
-    # 外共振 1:2：T = 2·T_moon，w=-1 → n=1/2；远距绕地圆。
+    # 外共振 1:2：T = 2·T_moon，由 w=-1 得 n=1/2。远距绕地圆。
     states, t = _closed_curve(
         (
             lambda t: 1.6 * np.cos(-0.5 * t),
@@ -209,7 +209,7 @@ def test_synthetic_resonant_interior_and_exterior():
 def test_synthetic_resonant_retrograde_direction():
     """判据级：逆行 2:1 按 |n| 命中共振标签并记录逆行方向。
 
-    会合系角速率 -3、T = T_moon → 净卷绕 -3，惯性圈数比 n = -2。
+    会合系角速率 -3、T = T_moon，得净卷绕 -3，惯性圈数比 n = -2。
     """
     states, t = _closed_curve(
         (
@@ -233,7 +233,7 @@ def test_synthetic_moon_centered_multilabel_with_resonance():
     """判据级：绕月闭合曲线周期通约时多标签（月心族 + resonant）。"""
     mu = Datum.DE421.mu
     moon_x = 1 - mu
-    # 逆行绕月圆，角速率 0.75 → T = (4/3)·T_moon，一周期恰绕月 2 pi
+    # 逆行绕月圆，角速率 0.75，对应 T = (4/3)·T_moon，一周期恰绕月 2 pi
     r = 0.05
     w = -0.75
     states, t = _closed_curve(
@@ -256,7 +256,7 @@ def test_synthetic_low_prograde_east_west():
     mu = Datum.DE421.mu
     moon_x = 1 - mu
     # 月心小圆（rho_max = 偏置+r approx 0.018 < low/distant 分界，月在圆内），
-    # 圆心 -y 偏置 → 近月点落在 +y（东）半平面，反之西
+    # 圆心 -y 偏置时近月点落在 +y（东）半平面，反之西
     for offset_y, expected in ((-0.006, "low_prograde_eastern"), (0.006, "low_prograde_western")):
         r = 0.012
         w = 2 * np.pi / 2.2
@@ -362,7 +362,7 @@ def test_synthetic_spatial_moon_centered_labels():
     moon_x = 1 - mu
     w = 2 * np.pi / 2.2
 
-    # 空间顺行大圆：rho_max approx 0.07 < SOI；修复前落入共线回退误标 halo_l2_southern
+    # 空间顺行大圆：rho_max approx 0.07 < SOI。修复前落入共线备用路径，误标 halo_l2_southern
     states, t = _closed_curve(
         (
             lambda t: moon_x + 0.05 * np.cos(w * t),
@@ -392,7 +392,7 @@ def test_synthetic_spatial_moon_centered_labels():
     result = classify_orbit(states, t)
     assert result.canonical_labels == ("distant_retrograde",), result.diagnostics
 
-    # 低月小圆（rho_max approx 0.02 < low/distant 分界），圆心 -+ y 偏置 → 东西半平面
+    # 低月小圆（rho_max approx 0.02 < low/distant 分界），圆心 -+ y 偏置对应东西半平面
     for offset_y, expected in ((-0.006, "low_prograde_eastern"), (0.006, "low_prograde_western")):
         r = 0.012
         states, t = _closed_curve(
@@ -432,9 +432,9 @@ def test_synthetic_spatial_moon_centered_multilabel():
 
 
 def test_synthetic_polar_moon_orbit_indeterminate():
-    """判据级：极轨月心轨道判据不可判，显式 moon_centered_indeterminate（#707）。
+    """判据级：极轨输入的月心判据不可判，显式 moon_centered_indeterminate（#707）。
 
-    修复前该输入落入共线回退被误标 halo_l1_northern。
+    修复前该输入落入共线备用路径，被误标 halo_l1_northern。
     """
     mu = Datum.DE421.mu
     moon_x = 1 - mu
@@ -475,7 +475,7 @@ def test_synthetic_small_halo_inside_soi_stays_collinear():
 
 
 def test_invalid_inputs():
-    """非法输入走 FAILED/INVALID_INPUT。"""
+    """非法输入返回 FAILED 与 INVALID_INPUT。"""
     bad_shape = classify_orbit(np.zeros((3, 5)))
     assert bad_shape.status.value == "failed" and bad_shape.cause.value == "invalid_input"
 

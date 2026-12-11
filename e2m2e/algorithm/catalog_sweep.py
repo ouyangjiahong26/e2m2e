@@ -1,12 +1,12 @@
 """catalog_sweep 参数扫描编排：逐点复用统一 Rust 族生成（ADR 0029/0031）。
 
-网格展开（参数空间 → 参数点序列）在接口层完成（它持有请求模型的取值
-域知识）；本模块只做逐点执行与失败语义：单点硬失败捕获为带标记的结
-局，不中断扫描，已产出的结果保留（ADR 0020 软失败语义）。
+网格展开（把参数空间展开成参数点序列）在接口层完成，接口层持有请求
+模型的取值范围。本模块只做逐点执行与失败语义：单点硬失败捕获为带标记
+的结局，不中断扫描，已得到的结果保留（ADR 0020 软失败语义）。
 
-能量（Jacobi）窗口点按（族、平动点、生成参数）分组：同组共享一次
-延拓 trace（Rust 单次调用返回各窗口结果），行为契约是 trace 只生成
-一次，与共享机制的实现无关。
+能量（Jacobi）窗口点按（族、平动点、生成参数）分组。同组共享一次
+延拓 trace（Rust 单次调用返回各窗口结果），并约定 trace 只生成一次，
+与共享机制的实现无关。
 """
 
 from __future__ import annotations
@@ -34,9 +34,9 @@ from .results import FamilyGenerationResult
 
 __all__ = ["FamilySweepPoint", "SweepPointResult", "run_family_sweep"]
 
-#: orbit_type → 族生成入口（kwargs 调用形式）。
-#: Facade.orbit_family_generation 另有位置参数形式的分派（既有调用契约，
-#: 测试断言精确位置参数）；两处分派新增族时需同步。lissajous 走面内×
+#: orbit_type 对应的族生成入口（kwargs 调用形式）。
+#: Facade.orbit_family_generation 另有位置参数形式的分派（既有调用约定，
+#: 测试断言精确位置参数），两处分派新增族时需同步。lissajous 走面内×
 #: 面外二维振幅网格逐点采样（每次调用自成一点，无窗口分组）。
 _ENTRIES = {
     "halo": design_halo_family,
@@ -85,10 +85,10 @@ class SweepPointResult:
 
 
 def run_family_sweep(points: Iterable[FamilySweepPoint]) -> list[SweepPointResult]:
-    """逐点执行族生成；单点失败不中断，顺序与输入一致。
+    """逐点执行族生成。单点失败不中断，顺序与输入一致。
 
     能量窗口点先按（族、平动点、成员上限、生成参数）分组，同组一次
-    Rust 调用按窗口序返回各结果；其余点逐点独立执行。
+    Rust 调用按窗口序返回各结果。其余点逐点独立执行。
     """
     indexed = list(points)
     outcomes: list[SweepPointResult | None] = [None] * len(indexed)
@@ -172,7 +172,7 @@ def _run_window_group(
 
 
 def _run_single_point(point: FamilySweepPoint) -> SweepPointResult:
-    """逐点执行族生成；异常捕获为带标记的硬失败结局。"""
+    """逐点执行族生成，异常捕获为带标记的硬失败结局。"""
     if point.jacobi_window is not None and point.libration_point is None:
         return SweepPointResult(
             point=point,
@@ -206,7 +206,7 @@ def _run_single_point(point: FamilySweepPoint) -> SweepPointResult:
         )
     if isinstance(raw, FamilyGenerationResult):
         result = raw
-    else:  # Halo 旧契约：成功返回裸 OrbitFamily
+    else:  # Halo 旧约定：成功时直接返回 OrbitFamily
         assert isinstance(raw, OrbitFamily)
         result = FamilyGenerationResult(
             status=ConvergenceState.CONVERGED,

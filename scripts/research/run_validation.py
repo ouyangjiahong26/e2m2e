@@ -1,10 +1,11 @@
 """研究包三组验证的复现入口（#1004）。
 
-按研究包 ``validation/dm_val_*`` 的规格运行 A1、A3、B2、B3、B4 与 C0a，写出 npz 产物、
+按研究包 ``validation/dm_val_*`` 的定义运行 A1、A3、B2、B3、B4 与 C0a，写出 npz 结果文件、
 各阶段的 JSON 摘要与带校验和的 manifest，并可由摘要生成复现报告。
 
-S46m 与 S46b 的产物来源不同：S46m 的采样状态取自长期 B 产物，S46b 另有参考轨道产物。
-两条参考轨道都要显式给出长期 B、环面与六参数标定的 manifest 路径。
+S46m 与 S46b 的结果文件来源不同：S46m 的采样状态取自长期准 Floquet 变换 B(t) 的结果
+文件，S46b 另有参考轨道结果文件。
+两条参考轨道都要显式给出长期准 Floquet 变换 B(t)、环面与六参数表征的 manifest 路径。
 
 运行（仓库根目录，100 年长弧，重计算）::
 
@@ -16,7 +17,7 @@ S46m 与 S46b 的产物来源不同：S46m 的采样状态取自长期 B 产物�
         --stages a1,a3,b2,b3,c0a --years 100 --workers 22 \
         --output scripts/research/output/validation_s46m
 
-族方向检验需要邻近参考轨道的产物::
+族方向检验需要邻近参考轨道的结果文件::
 
     .venv/bin/python scripts/research/run_validation.py \
         --reference S46m ... --stages b4 \
@@ -30,7 +31,7 @@ S46m 与 S46b 的产物来源不同：S46m 的采样状态取自长期 B 产物�
                       scripts/research/output/validation_s46b \
         --output docs/plans/dro-model-validation.md
 
-默认 pytest 不跑这些长弧，只覆盖合成数据与短弧。
+默认 pytest 不执行这些长弧，只覆盖合成数据与短弧。
 """
 
 from __future__ import annotations
@@ -121,7 +122,7 @@ def _sections(out: Path) -> dict[str, Any]:
 
 
 def _write_manifest(out: Path, sections: dict[str, Any], command: list[str]) -> Path:
-    """写 manifest 与校验和清单，产物文件为目录下的全部 npz、json 与 md。
+    """写 manifest 与校验和清单，结果文件为目录下的全部 npz、json 与 md。
 
     ``c0a_states.npz`` 是可重建的中间缓存，内容会随缓存逻辑覆盖，不登记。
     """
@@ -292,7 +293,7 @@ def _summary_c0a(result: Any) -> dict[str, Any]:
 
 
 def _load_a3(out: Path) -> NonlinearValidation:
-    """从产物目录读回 A3 的结果。"""
+    """从结果文件目录读回 A3 的结果。"""
     with np.load(out / "a3_nonlinear.npz") as data:
         values = {name: np.asarray(data[name]) for name in data.files}
     summary = json.loads((out / "a3_nonlinear.json").read_text(encoding="utf-8"))
@@ -330,7 +331,7 @@ def _spectrum_omega(path: Path) -> float:
 
 
 def _run_stages(args: argparse.Namespace) -> int:
-    """执行请求的阶段并写产物。"""
+    """执行请求的阶段并写结果文件。"""
     out = Path(args.output)
     out.mkdir(parents=True, exist_ok=True)
     sections = _sections(out)
@@ -414,7 +415,7 @@ def _run_stages(args: argparse.Namespace) -> int:
         _write_manifest(out, sections, command)
         _log(f"B2 完成：面内系数 {summary['coef_by_direction']['0']:.3f}")
     if "b3" in stages:
-        _log("B3：时间平移基的 Floquet 缺陷")
+        _log("B3：时间平移变换的 Floquet 缺陷")
         result = phase_shift_validation(context, report=_log)
         np.savez_compressed(
             out / "b3_phase_shift.npz",
@@ -459,7 +460,7 @@ def _run_stages(args: argparse.Namespace) -> int:
         _write_json(out / "b4_family.json", summary)
         sections["b4_family"] = summary
         _write_manifest(out, sections, command)
-        _log(f"B4 完成：读数 {result.d_r_mean_km:+.1f} km")
+        _log(f"B4 完成：参数读数 {result.d_r_mean_km:+.1f} km")
     if "c0a" in stages:
         _log("C0a：22 个检验目标")
         result = target_comparison(
@@ -528,7 +529,7 @@ def _relative(measured: float | None, record: float | None) -> str:
 
 
 def _first_line_fraction(directory: Path) -> float | None:
-    """从 A1 产物读回各元素最强一条线的格点平方幅度占比。"""
+    """从 A1 结果文件读回各元素最强一条谱线的格点平方幅度占比。"""
     path = directory / "a1_fourier.npz"
     if not path.is_file():
         return None
@@ -555,13 +556,15 @@ def build_report(directories: list[Path]) -> str:
     lines: list[str] = []
     lines.append("# 星历 DRO 模型的三组验证复现（A1 到 C0a）")
     lines.append("")
-    lines.append("研究包 `dro_ephem_model_20261206` 的 `validation/dm_val_*` 是规格。")
-    lines.append("本报告由 `scripts/research/run_validation.py` 的产物摘要生成，")
+    lines.append(
+        "研究包 `dro_ephem_model_20261206` 的 `validation/dm_val_*` 是复现所依据的原始定义。"
+    )
+    lines.append("本报告由 `scripts/research/run_validation.py` 的结果文件摘要生成，")
     lines.append("表格给出实测值、研究记录与相对差。研究记录按 ADR 0055 只作人工对照，不属于断言。")
     lines.append("")
-    lines.append("## 数据与口径")
+    lines.append("## 数据与定义")
     lines.append("")
-    lines.append("| 参考轨道 | 产物目录 | 字段 |")
+    lines.append("| 参考轨道 | 结果文件目录 | 字段 |")
     lines.append("| --- | --- | --- |")
     for payload, directory in zip(manifests, directories, strict=True):
         tag = directory.name
@@ -582,12 +585,12 @@ def build_report(directories: list[Path]) -> str:
     lines.append("## A1：B 元素的 Fourier 与格点")
     lines.append("")
     lines.append(
-        "格点比例给出两个口径：全部正频率线的平方幅度占比，以及各元素最强一条线的占比。"
-        "研究记录没有写明用的是哪一个口径。"
+        "格点比例给出两种定义：全部正频率谱线的平方幅度占比，以及各元素最强一条谱线的占比。"
+        "研究记录没有写明用的是哪一种。"
     )
     lines.append("")
     lines.append(
-        "| 参考轨道 | 格点平方幅度占比 | 首线占比 | 格点线 / 总谱线 | 面内列截断残差 | "
+        "| 参考轨道 | 格点平方幅度占比 | 首线占比 | 格点谱线 / 总谱线 | 面内列截断残差 | "
         "面外列截断残差 |"
     )
     lines.append("| --- | --- | --- | --- | --- | --- |")
@@ -611,14 +614,14 @@ def build_report(directories: list[Path]) -> str:
         f"{A1_RECORD['in_plane_residual_max']:.0%}。"
     )
     lines.append(
-        "S46m 的长期 B 取自 #992 的 ±140 年选取，尺寸列带剪切漂移。"
-        "对同一 B 做 10 年剪切规范修正后，全部线与首线口径分别升到 0.69 与 0.91，"
-        "说明余下的差异主要来自 B 的选取窗口与规范，不是格点分类口径。"
+        "S46m 的长期准 Floquet 变换 B(t) 取自 #992 的 ±140 年选取，尺寸列带剪切漂移。"
+        "对同一 B 做 10 年剪切规范修正后，全部谱线与首线两种定义下分别升到 0.69 与 0.91，"
+        "说明余下的差异主要来自 B 的选取窗口与规范，不是格点分类的定义。"
     )
     lines.append("")
     lines.append("## A3：非线性传播")
     lines.append("")
-    lines.append("1 km 面内轨迹的相对位置误差（完整模型相对标准型预测）。")
+    lines.append("1 km 面内轨迹的相对位置误差，取完整模型结果与标准形预测之差。")
     lines.append("研究记录取自 S46m，S46b 行只作量级对照。")
     lines.append(
         "S46m 离 8 阶面内共振只有约 4 km，二阶漂移系数对参考轨道与共振点的距离很敏感，"
@@ -688,7 +691,7 @@ def build_report(directories: list[Path]) -> str:
             f"{_fmt(section['drift_km_per_year_1km'][2], 4)} km/年。"
         )
         lines.append("")
-    lines.append("## B3：时间平移基的 Floquet 缺陷")
+    lines.append("## B3：时间平移变换的 Floquet 缺陷")
     lines.append("")
     lines.append("| 参考轨道 | " + " | ".join(f"{shift:.3g}" for shift in B3_SHIFTS) + " |")
     lines.append("| --- | " + " | ".join("---" for _ in B3_SHIFTS) + " |")
@@ -708,7 +711,7 @@ def build_report(directories: list[Path]) -> str:
     lines.append("## B4：族方向")
     lines.append("")
     lines.append(
-        "| 参考轨道 | 邻近轨道 | 真值 km | 读数 km | 标准差 km | 面内 km | 面外 km | 相对差 |"
+        "| 参考轨道 | 邻近轨道 | 真值 km | 参数读数 km | 标准差 km | 面内 km | 面外 km | 相对差 |"
     )
     lines.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
     for payload in manifests:
@@ -730,7 +733,7 @@ def build_report(directories: list[Path]) -> str:
     lines.append("")
     lines.append("## C0a：22 个检验目标")
     lines.append("")
-    lines.append("参数精度下限取参考轨道自身匹配读数的均方根抖动：")
+    lines.append("参数精度下限取参考轨道自身匹配模式参数读数的均方根抖动：")
     lines.append("")
     lines.append("| 参考轨道 | 尺寸 km | 面内 km | 面外 km | 沿轨 km | 记录尺寸 km | 记录面内 km |")
     lines.append("| --- | --- | --- | --- | --- | --- | --- |")
@@ -747,7 +750,7 @@ def build_report(directories: list[Path]) -> str:
             f"{_fmt(record.get('size_km'))} | {_fmt(record.get('in_plane_km'))} |"
         )
     lines.append("")
-    lines.append("各目标的匹配读数相对真值的均方根误差：")
+    lines.append("各目标匹配模式的参数读数相对真值的均方根误差：")
     lines.append("")
     lines.append("| 参考轨道 | 编号 | 说明 | 有效样本 | 尺寸 km | 面内 km | 面外 km | 沿轨 km |")
     lines.append("| --- | --- | --- | --- | --- | --- | --- | --- |")
@@ -764,15 +767,17 @@ def build_report(directories: list[Path]) -> str:
             )
     lines.append("")
     lines.append(
-        "沿轨列把匹配口径的读数与构造口径的真值相减：d_theta 为 0 的目标按同步口径构造，"
-        "沿轨真值为 0，读数取匹配口径的 d_s，均方根反映两种口径的差而不是读数误差，"
-        "沿轨精度以上表的精度下限为准。d_theta 不为 0 的目标两种口径一致。"
+        "沿轨列把匹配模式的参数读数与目标构造时的真值相减：d_theta 为 0 的目标按同步模式构造，"
+        "沿轨真值为 0，参数读数取匹配模式的 d_s，均方根反映两种模式之间的差而不是参数读数误差，"
+        "沿轨精度以上表的精度下限为准。d_theta 不为 0 的目标两种模式下一致。"
     )
     lines.append("")
     fence = "```"
     lines.append("## 复跑")
     lines.append("")
-    lines.append("各参考轨道的运行命令取自产物 manifest 的 command 字段，输入 manifest 在命令里。")
+    lines.append(
+        "各参考轨道的运行命令取自结果文件 manifest 的 command 字段，输入 manifest 在命令里。"
+    )
     lines.append("")
     for payload in manifests:
         command = payload.get("command")
@@ -781,7 +786,7 @@ def build_report(directories: list[Path]) -> str:
             lines.append(" ".join(str(item) for item in command))
             lines.append(fence)
             lines.append("")
-    lines.append("报告由各产物目录的 manifest 生成：")
+    lines.append("报告由各结果文件目录的 manifest 生成：")
     lines.append("")
     lines.append(fence + "bash")
     lines.append(
@@ -793,7 +798,7 @@ def build_report(directories: list[Path]) -> str:
     lines.append("")
     lines.append("## 结论与限制")
     lines.append("")
-    lines.append("- 三组验证都在研究包的规格上重算，产物带 manifest 与校验和。")
+    lines.append("- 三组验证都按研究包的定义重算，结果文件带 manifest 与校验和。")
     lines.append("- 研究记录只作人工对照。逐项数值的相对差随参考轨道、窗口与规范变化，")
     lines.append("  报告给出现值，不把研究记录写成断言。")
     lines.append(
@@ -805,7 +810,7 @@ def build_report(directories: list[Path]) -> str:
 
 
 def _run_report(args: argparse.Namespace) -> int:
-    """由各参考轨道的产物目录生成报告。"""
+    """由各参考轨道的结果文件目录生成报告。"""
     if not args.report_from:
         raise SystemExit("--report 需要至少一个 --report-from 目录。")
     text = build_report([Path(item) for item in args.report_from])
@@ -818,24 +823,26 @@ def _run_report(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     """命令行入口。"""
     parser = argparse.ArgumentParser(description="研究包 A1 到 C0a 验证的复现（#1004）。")
-    parser.add_argument("--report", action="store_true", help="只由已有产物生成报告")
-    parser.add_argument("--report-from", nargs="+", help="各参考轨道的产物目录")
-    parser.add_argument("--output", type=Path, required=True, help="产物目录或报告路径")
+    parser.add_argument("--report", action="store_true", help="只由已有结果文件生成报告")
+    parser.add_argument("--report-from", nargs="+", help="各参考轨道的结果文件目录")
+    parser.add_argument("--output", type=Path, required=True, help="结果文件目录或报告路径")
     parser.add_argument("--reference", default="S46m", help="参考轨道名")
-    parser.add_argument("--long-term-b", type=Path, help="长期 B 的 manifest")
-    parser.add_argument("--torus", type=Path, help="环面产物的 manifest")
-    parser.add_argument("--six-parameter", type=Path, help="六参数标定产物的 manifest")
-    parser.add_argument("--orbit", type=Path, help="参考轨道产物的 manifest")
+    parser.add_argument("--long-term-b", type=Path, help="长期准 Floquet 变换 B(t) 的 manifest")
+    parser.add_argument("--torus", type=Path, help="环面结果文件的 manifest")
+    parser.add_argument("--six-parameter", type=Path, help="六参数标定结果文件的 manifest")
+    parser.add_argument("--orbit", type=Path, help="参考轨道结果文件的 manifest")
     parser.add_argument("--kernel", type=Path, help="DE430 内核路径")
     parser.add_argument("--stages", default="a1,a3,b2,b3,b4,c0a", help="要运行的阶段")
     parser.add_argument("--years", type=float, default=100.0, help="传播窗口，年")
     parser.add_argument("--stride-days", type=float, default=10.0, help="C0a 读取参数的间隔，天")
     parser.add_argument("--workers", type=int, default=1, help="C0a 参数读取的进程数")
     parser.add_argument("--half-years", type=float, default=100.0, help="A1 窗口半宽，年")
-    parser.add_argument("--n-lines", type=int, default=15, help="A1 每个元素的正频率线数")
-    parser.add_argument("--corrected", action="store_true", help="对长期 B 做剪切规范修正")
+    parser.add_argument("--n-lines", type=int, default=15, help="A1 每个元素的正频率谱线数")
+    parser.add_argument(
+        "--corrected", action="store_true", help="对长期准 Floquet 变换 B(t) 做剪切规范修正"
+    )
     parser.add_argument("--neighbor-name", help="族方向的邻近轨道名")
-    parser.add_argument("--neighbor-orbit", type=Path, help="邻近轨道产物的 manifest")
+    parser.add_argument("--neighbor-orbit", type=Path, help="邻近轨道结果文件的 manifest")
     parser.add_argument("--neighbor-omega-d", type=float, help="邻近轨道的 omega_D")
     parser.add_argument("--family-start", type=float, default=0.0, help="族方向窗口起点，年")
     parser.add_argument("--family-end", type=float, default=40.0, help="族方向窗口终点，年")

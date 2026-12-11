@@ -1,4 +1,4 @@
-"""Dynamics 公开传播、截面和碰撞配置的接口契约测试。"""
+"""Dynamics 公开传播、截面和碰撞配置的接口约定测试。"""
 
 import numpy as np
 import pytest

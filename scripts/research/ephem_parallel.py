@@ -10,9 +10,9 @@
 舍入量级。修正量在远端最大，块内流映射的非线性随块长增长，块太长时牛顿迭代发散，
 所以每块只放几步。缺陷或修正量出现非有限值时按未收敛处理，不会当成已经收敛。
 
-种子链是串行的关键路径。块按批推进，上一批的细网格修正与下一段的种子链并行执行。
+种子链必须串行执行，总耗时主要由它决定。块按批推进，上一批的细网格修正与下一段的种子链并行执行。
 模块另提供 ``parallel_map``，把彼此独立的计算（多路 NAFF）分到多个进程。
-进程池用 spawn 上下文，worker 自己打开内核，不依赖父进程的内存状态。调用方的
+进程池用 spawn 上下文，工作进程自己打开内核，不依赖父进程的内存状态。调用方的
 脚本要把入口放在 ``if __name__ == "__main__":`` 下。
 """
 
@@ -59,7 +59,7 @@ __all__ = [
 ]
 
 #: 一个时间块的最大步数。块长决定两件事。种子链每块一次调用，块越短种子积分器的
-#: 宏步越短、远端误差越小。块内流映射的二阶项也随块长增长。±60 年窗口上 131 步的块
+#: 宏步长越短、远端误差越小。块内流映射的二阶项也随块长增长。±60 年窗口上 131 步的块
 #: 发散，13 步收敛极慢，2 步两三轮收敛。
 MAX_BLOCK_STEPS = 2
 #: 每个方向分几批做细网格修正。批次让上一批的修正与下一段种子链并行。批内的修正量按
@@ -69,7 +69,7 @@ MAX_BLOCK_STEPS = 2
 BATCHES = 32
 #: 每侧网格步数达到这个值才分块并行。短窗口的顺序传播只需几秒，进程启动的开销更大。
 MIN_PARALLEL_STEPS = 200
-#: 种子积分器的宏步，天。
+#: 种子积分器的宏步长，天。
 SEED_MACRO_DAYS = 1.0
 #: 种子积分器的子步序列，12 阶。
 SEED_SEQUENCE = (2, 4, 6, 8, 10, 12)
@@ -85,7 +85,7 @@ class ShootingError(RuntimeError):
 
 @dataclass(frozen=True, eq=False)
 class ShootingResult:
-    """分块多重打靶的结果。
+    """分块锚定多重打靶的结果。
 
     Attributes:
         states: 网格上的状态，形状 ``(2n+1, 6)``，下标 0 是 ``-n*dt``。
@@ -135,7 +135,7 @@ _WORKER_INTEGRATORS: dict[str, tuple[BatchIntegrator, BatchIntegrator]] = {}
 
 
 def _worker_integrators(kernel_path: str) -> tuple[BatchIntegrator, BatchIntegrator]:
-    """worker 进程内的积分器缓存，每个进程只打开一次内核。"""
+    """工作进程内的积分器缓存，每个进程只打开一次内核。"""
     if kernel_path not in _WORKER_INTEGRATORS:
         ephemeris = De430Ephemeris.from_file(kernel_path)
         force = PointMassForceModel(MU_EARTH, EXTERNAL_MU)
@@ -157,7 +157,7 @@ def integrate_steps(
     """从 ``side * first * dt`` 时刻的状态出发逐格积分 ``steps`` 步。
 
     返回各格状态与相对起点的 STM。积分器每步从单位阵起算，STM 是各步 STM 的连乘。
-    分块打靶的块与顺序单次打靶都走这个函数，两条路径的积分调用逐位相同。
+    分块锚定多重打靶的块与顺序单次打靶都由这个函数积分，两种情形的积分调用逐位相同。
 
     Args:
         integrator: 批量积分器。
@@ -189,7 +189,7 @@ def _fine_block(
 ) -> tuple[np.ndarray, np.ndarray]:
     """细网格块：从块首状态出发逐格积分，返回各格状态与相对块首的 STM。
 
-    与顺序单次打靶走同一个 :func:`integrate_steps`，所以第一块（从初值出发）与顺序
+    与顺序单次打靶调用同一个 :func:`integrate_steps`，所以第一块（从初值出发）与顺序
     结果逐位一致。
     """
     kernel_path, side, first, steps, dt_tu, x_start = task
@@ -306,8 +306,7 @@ def _newton_batch(
     每轮并行积分本批各块，用 :func:`sweep_correction` 修正块间缺陷，直到最大缺陷
     不超过 ``tolerance``（缺省 :data:`CONTINUITY_TOLERANCE`）。收敛后再应用一次修正
     并重新积分，输出的块与修正后的块首状态对应，重积分后的缺陷同样要满足判据。
-    本批末块的状态写回
-    ``starts``，作为下一批的锚点。
+    本批末块的状态写回 ``starts``，作为下一批的锚点。
 
     Returns:
         收敛后的最大缺陷与本批的修正轮数。

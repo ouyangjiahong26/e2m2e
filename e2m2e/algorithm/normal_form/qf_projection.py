@@ -1,20 +1,20 @@
-"""H→QF 映射：把 Hamiltonian 投影到 quasi-Floquet 坐标。
+"""H 到 QF 的映射：把 Hamiltonian 投影到 quasi-Floquet 坐标。
 
 对应 qiao ``Code09_Kamilton_QF.m``。把平动点偏移坐标 ``(q1..p3)`` 下的
 Hamiltonian 高阶项（阶 >= 3），经 quasi-Floquet 变换矩阵 ``B(t)`` 做线性
 替换 ``X = B·Y``，重排为 QF 坐标 ``Y`` 的多项式，逐时刻代入 ``B(t)`` 数值
 得到时间序列系数。
 
-二阶项不投影——:class:`CenterManifoldReducer` 的 ``_assemble_hamiltonian``
-自加实标准形二阶项（``lambda q_1p_1 + omega/2(q^2+p^2)``）；本函数只提供 >= 3 阶非线性
+二阶项不投影，由 :class:`CenterManifoldReducer` 的 ``_assemble_hamiltonian``
+自加实标准形二阶项（``lambda q_1p_1 + omega/2(q^2+p^2)``）。本函数只提供 >= 3 阶非线性
 项，供 Lie 变换消去双曲-中心耦合。
 
 两条实现路径：
 
-1. **Rust 数值展开** （默认）：``e2m2e._integrators.project_hamiltonian_qf_py``
+1. Rust 数值展开（默认）：``e2m2e._integrators.project_hamiltonian_qf_py``
    对每个采样时刻做 ``X = B·Y`` 的数值多项式展开（multinomial 组合枚举），
    不依赖符号运算。CR3BP 标量系数路径下毫秒级完成。
-2. **sympy 符号展开**：系数为时间序列（星历路径）时走
+2. sympy 符号展开：系数为时间序列（星历路径）时走
    :func:`_project_hamiltonian_to_qf_sympy`（符号替换
    ``x_i → Sigma_j B[i,j]·y_j`` + 逐时刻求值，较慢）。标量系数路径要求 Rust
    扩展可用，扩展缺失即抛，不降级到 sympy。
@@ -55,7 +55,7 @@ def project_hamiltonian_to_qf(
     tlist = np.asarray(qf_result.tlist, dtype=float).ravel()
     N = tlist.size
 
-    # 收集标量系数的 >= 3 阶项；含时间序列系数时走符号回退
+    # 收集标量系数的 >= 3 阶项。含时间序列系数时改走符号路径
     pows: list[list[int]] = []
     coefs: list[float] = []
     scalar_only = True
@@ -106,7 +106,7 @@ def _project_hamiltonian_to_qf_sympy(
     B_sym = sp.Matrix([[b_syms[i * 6 + j] for j in range(6)] for i in range(6)])
     Y = sp.Matrix(y_syms)
 
-    # subs_map: x_i → Sigma_j B[i,j]·y_j
+    # subs_map: x_i 对应 Sigma_j B[i,j]·y_j
     subs_map = {x_syms[i]: sum(B_sym[i, j] * Y[j] for j in range(6)) for i in range(6)}
 
     # 逐项符号替换，收集 {new_pow: sym_expr(含 b_ij)}

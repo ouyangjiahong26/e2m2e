@@ -1,7 +1,7 @@
 """execution 工具子集清单与工具元数据的对账测试（#805）。
 
 ``LONG_RUNNING_TOOLS``（worker 子进程执行策略）与 ``BINARY_FRAME_TOOLS``
-（sidecar 帧契约）是执行核心的手写工具名子集，被 CLI、sidecar、MCP worker
+（sidecar 帧约定）是执行核心的手写工具名子集，被 CLI、sidecar、MCP worker
 共用。facade 方法改名或新增长任务时这些清单靠人工同步，本文件断言清单
 与 ``tool_inventory()`` 派生面双向对账：清单里的名字必须是真实工具，
 ``long_running=True`` 标记的工具必须进 ``LONG_RUNNING_TOOLS``。

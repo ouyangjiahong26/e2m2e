@@ -1,4 +1,4 @@
-"""Lyapunov CR3BP 周期轨道设计契约。"""
+"""Lyapunov CR3BP 周期轨道设计的约定。"""
 
 from __future__ import annotations
 

@@ -114,8 +114,8 @@ pub fn pole_tide(et: f64, xp: f64, yp: f64) -> PyResult<Vec<f64>> {
 /// 第三体摄动加速度（含直接项 + 间接项）。
 ///
 /// 移植自 Python `ThirdBodyGravity.compute_acceleration` 。一次调用完成
-/// cspice 查扰动体位置 + 加速度公式，消除 Python↔cspice 跨界 + numpy
-/// 数组分配开销。
+/// cspice 查扰动体位置与加速度公式，不再在 Python 与 cspice 之间跨界调用，
+/// 也没有 numpy 数组分配开销。
 ///
 /// # 参数
 /// - `et` ：SPICE et 秒（past J2000 TDB）
@@ -183,7 +183,8 @@ pub fn indirect_term_acceleration(
 /// - `input_frame` ：body-fixed frame 名（"ITRF93"/"MOON_PA"）
 /// - `propagation_frame` ：传播 frame 名（通常 "J2000"）
 /// - `body` ：中心天体名（"EARTH"/"MOON"）
-/// - `tide_mode` ：0=None, 1=Solid, 2=SolidAndPole（Pole 档暂不支持，回退 Python）
+/// - `tide_mode` ：0=None, 1=Solid, 2=SolidAndPole（Pole 模式暂不支持，
+///   改用 Python 实现）
 /// - `k_love_flat` ：Love 数表 5×5 行优先
 /// - `k_plus_flat` ：弹性 Love 数 5 元素或空
 #[pyfunction]
@@ -397,8 +398,8 @@ fn validate_reference_irradiance(reference_irradiance_w_m2: Option<f64>) -> PyRe
 ///
 /// 供 Python `NRLMSISE00Atmosphere.density` 调用（ADR 0030：数值只在 Rust）。
 /// `epoch_et` 优先经星历预采样缓存（`ephem_cache::lookup_utc_calendar`）折成年积日
-/// 与 UTC 日内秒，缓存未启用时回退 `et2utc`（需装载 leapsecond 内核）——因此在
-/// 打靶/分段积分的并行区（`StrictGuard`）内不触发 cspice。
+/// 与 UTC 日内秒，缓存未启用时改用 `et2utc`（需装载 leapsecond 内核），因此在
+/// 打靶或分段积分的并行区（`StrictGuard`）内不触发 cspice。
 /// `ap` 长度必须为 7：平坦（7 个元素全等）时按静态空间天气处理，否则启用
 /// 3 小时分辨率的 Ap 史先验。
 ///

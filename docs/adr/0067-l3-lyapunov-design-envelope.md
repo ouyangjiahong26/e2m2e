@@ -9,7 +9,7 @@
 
 #863 原请求把共线平动点的设计域整体扩展到 L3，覆盖 Lyapunov、Halo 与 Axial。分诊验证后，Halo 的三阶种子与 Axial 的垂直分岔在 L3 没有现成构造路径，已拆到 #870 研究。本 ADR 只记录 Lyapunov 的结论。
 
-现状是 `DesignOrbitRequest` 对 `LYAPUNOV` 只接受 `collinear_point` 1 与 2，`valid_ranges` 对 LYAPUNOV 只给一个 5000 到 60000 km 的全局区间，默认振幅 12000 km。算法层 `design_lyapunov` 在 L3 的小振幅段可以收敛，3000、5000、6000 km 都给出闭合轨道，5000 km 实例经 `classify_orbit` 得到 `lyapunov_l3`。越过种子振幅约 7689 km 后，代码切换到固定半周期修正，修正在 L3 收敛到平动点平凡解，8000 km 起失败，默认的 12000 km 不可用。族生成侧在 #860 合入前没有 LYAPUNOV 入口。#860 建立 L1/L2 的族生成后，L3 仍被 `FamilyGenerationRequest` 的 (1,2) 闸门和 Rust 固定半周期路径挡住。
+现状是 `DesignOrbitRequest` 对 `LYAPUNOV` 只接受 `collinear_point` 1 与 2，`valid_ranges` 对 LYAPUNOV 只给一个 5000 到 60000 km 的全局区间，默认振幅 12000 km。算法层 `design_lyapunov` 在 L3 的小振幅段可以收敛，3000、5000、6000 km 都给出闭合轨道，5000 km 实例经 `classify_orbit` 得到 `lyapunov_l3`。越过种子振幅约 7689 km 后，代码切换到固定半周期修正，修正在 L3 收敛到平动点平凡解，8000 km 起失败，默认的 12000 km 不可用。族生成侧在 #860 合入前没有 LYAPUNOV 入口。#860 建立 L1/L2 的族生成后，L3 仍被 `FamilyGenerationRequest` 只接受 (1,2) 的检查和 Rust 固定半周期路径挡住。
 
 分类学与自动入库侧已经就绪。`e2m2e/data/catalog/terminology.py` 的 42 标签全集包含 `lyapunov_l3`，`e2m2e/api/catalog_ingest.py` 的 `_DESIGN_TAXONOMY_EXPECTATIONS["lyapunov"]` 也包含它。缺的是请求入口与算法延拓。
 
@@ -31,7 +31,7 @@ L3 的线性中心模态为 `x_L=-1.0050626`、`omega_xy=1.0104199`、`omega_z=1
 
 ## 考虑过的替代方案
 
-- 只打开请求层闸门，不改延拓。默认 12000 km 仍会失败，不能接受。
+- 只放开请求层的检查，不改延拓。默认 12000 km 仍会失败，不能接受。
 - 保留固定半周期修正，改进初猜或加入平凡解拒绝。平凡解在 L3 是强吸引子，单靠拒绝只能让修正在目标附近反复失败，无法沿族行走。
 - L3 沿用 L1/L2 的 5000 到 60000 km 区间。这样不必新增上下文，但 L3 的族结构与 L1/L2 不同，且 60000 km 只是复制，没有标定依据。选择独立的 95000 km 上界。
 - 把 L3 上界取到扫描上界 500000 km。该段只验证了 CR3BP 固定 x_0 延拓，未验证该振幅的 segmented 星历修正，公开上界取更保守的 95000 km。

@@ -1,8 +1,8 @@
-"""文档引号口径门禁的自测（AGENTS.md 引号条款，issue #777）。
+"""文档引号约定的门禁自测（AGENTS.md 引号条款，issue #777）。
 
 守护 ``scripts/check_doc_quotes.py``：合成违规文本要能按 ``相对路径:行号: 标签``
 逐条定位，弯引号不得误报，豁免只覆盖 AGENTS.md 的规则正文（历史 ADR 不豁免），
-整仓当前态必须过门（``main()`` 返回 0）。fixture 中的被禁字符一律用 ``\\u``
+全仓库当前状态必须通过门禁（``main()`` 返回 0）。fixture 中的被禁字符一律用 ``\\u``
 转义构造，本文件自身也在门禁扫描范围内。``scripts/`` 不是包，故用 ``importlib``
 按文件路径加载该脚本（唯一等价手段）。
 """
@@ -118,7 +118,7 @@ def test_scan_surface_matches_policy():
     ):
         assert required in rels, f"门禁扫描面缺 {required}"
 
-    # tools/assets 装依赖后会出现 node_modules，第三方文件的引号不该击穿本仓库门禁。
+    # tools/assets 安装依赖后会出现 node_modules，第三方文件的引号不应让本仓库门禁失败。
     polluted = sorted(
         p.relative_to(_REPO_ROOT).as_posix()
         for p in _GATE.scan_paths()

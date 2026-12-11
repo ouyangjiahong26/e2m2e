@@ -1,4 +1,4 @@
-"""力配置与传播原点的一致性守卫测试。
+"""力配置与传播原点的一致性检查测试。
 
 覆盖 ``ForceModel.from_config`` 对带天体参数的力的角色校验：中心项力必须取
 传播原点，第三体引力与间接项必须取非原点天体。``FakeSystem`` 自带地心原点，
@@ -155,7 +155,7 @@ class TestOriginConsistencyAccepts:
         assert isinstance(ForceModel.from_config(config, system), ForceModel)
 
     def test_disabled_inconsistent_entry_accepted(self):
-        """禁用的条目不参与动力学，不触发守卫。"""
+        """禁用的条目不参与动力学，不触发校验。"""
         config = _config(
             {
                 **_entry("third_earth", "ThirdBodyGravity", {"body": "EARTH"}),

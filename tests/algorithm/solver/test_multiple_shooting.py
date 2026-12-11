@@ -1,7 +1,7 @@
-"""Multiple Shooting 多段打靶法测试（Layer 2）——签名与输入校验契约。
+"""Multiple Shooting 多段打靶法测试（Layer 2）：签名与输入校验的接口约定。
 
-只保留不驱动真实 SPICE 多重打靶计算的轻量覆盖：初始化配置、patch
-points 输入校验（fail fast）与 verbose 参数签名契约。真实修正、Jacobian、
+只保留不驱动真实 SPICE 多重打靶计算的轻量覆盖：初始化配置、打靶节点
+输入校验（fail fast）与 verbose 参数签名约定。真实修正、Jacobian、
 固定/可变时间选项等重度 SPICE 计算测试已按 ADR 0037 决策 2 移出
 默认套件。
 """
@@ -36,8 +36,8 @@ def ms_corrector(spice_eph_dynamics):
 @pytest.fixture
 def simple_patch_points(reference_et):
     """
-    创建简单的 patch points 用于测试修正。
-    模拟一个在月球附近近似圆形轨道上的 3 个 patch points。
+    创建简单的打靶节点用于测试修正。
+    模拟一个在月球附近近似圆形轨道上的 3 个打靶节点。
     """
     r0 = 384400.0
     v0 = 1.0
@@ -94,13 +94,13 @@ class TestMultipleShootingInit:
 
 
 # =============================================================================
-# Test patch points 输入验证
+# Test 打靶节点输入验证
 # =============================================================================
 class TestPatchPointsValidation:
-    """测试 patch points 输入格式验证"""
+    """测试打靶节点输入格式验证"""
 
     def test_accepts_valid_patch_points(self, ms_corrector, simple_patch_points):
-        """应接受正确格式的 patch points"""
+        """应接受正确格式的打靶节点"""
         t_patch, state_patch = simple_patch_points
         # 不执行修正，只验证输入
         assert t_patch.shape[0] == state_patch.shape[0]
@@ -114,7 +114,7 @@ class TestPatchPointsValidation:
             ms_corrector.correct(t_patch, state_patch)
 
     def test_rejects_empty_patch_points(self, ms_corrector):
-        """空 patch points 应报错"""
+        """空打靶节点应报错"""
         with pytest.raises(ValueError):
             ms_corrector.correct(np.array([]), np.array([]).reshape(0, 6))
 
@@ -123,9 +123,9 @@ class TestPatchPointsValidation:
 # 需求: MultipleShooting.correct() 添加 verbose 参数支持 tqdm 进度条
 # =============================================================================
 class TestMultipleShootingVerbose:
-    """verbose 参数的签名契约（轻量，不驱动真实修正）。
+    """verbose 参数的签名约定（轻量，不驱动真实修正）。
 
-    功能契约：correct() 接受 verbose 参数 (bool, 默认 False)；
+    行为约定：correct() 接受 verbose 参数 (bool, 默认 False)。
     verbose=True 的 tqdm 行为不在此覆盖。
     """
 

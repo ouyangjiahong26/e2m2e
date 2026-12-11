@@ -14,11 +14,11 @@ class PhysicalModel:
 
     力模型在 Python 侧只承担配置定义职责：参数验证、``to_rust_spec``
     序列化、``to_config``/``from_config``。加速度与雅可比计算全部由 Rust
-    编译路径（``ForceModel.propagate`` → ``propagate_compiled``/
+    编译路径（``ForceModel.propagate`` 调用 ``propagate_compiled``/
     ``propagate_compiled_stm_py``）承载，不保留 Python 参考实现：
-    需要 Rust 的场景扩展不可用即显式报错，不静默回退到 Python。
+    需要 Rust 的场景扩展不可用即显式报错，不静默降级到 Python。
 
-    所有坐标约定都在 ``system.coordinate_system`` 下完成；需要非默认坐标系
+    所有坐标约定都在 ``system.coordinate_system`` 下完成。需要非默认坐标系
     计算的子类应通过 ``system.coordinate_system.transform_state()`` /
     ``transform_vector()`` 自行完成转换。
     """
@@ -29,10 +29,10 @@ class PhysicalModel:
     def _resolve_mu(self, system: System | None) -> float:
         """返回该力模型的引力参数 mu。
 
-        显式设过 ``self._mu`` 就用它；否则从 ``system.gravitational_parameter``
-        查。``system`` 在隔离测试时可为 ``None`` （只给 ``mu``、不查星历）；
+        显式设过 ``self._mu`` 就用它。否则从 ``system.gravitational_parameter``
+        查。``system`` 在隔离测试时可为 ``None`` （只给 ``mu``、不查星历）。
         当 ``mu`` 与 ``system`` 都缺失时抛 ``ValueError``，这是被
-        ``test_*_no_system_no_mu_raises`` 固化的契约。
+        ``test_*_no_system_no_mu_raises`` 固化的约定。
         """
         if self._mu is not None:
             return self._mu
@@ -46,7 +46,7 @@ class PhysicalModel:
         """序列化该 force 为 Rust ``propagate_compiled`` 接受的元组。
 
         返回 ``None`` 表示该 force 不支持 Rust 编译，``ForceModel.propagate``
-        检测到任一 force 返回 ``None`` 时抛能力错误（显式报错，不静默回退到
+        检测到任一 force 返回 ``None`` 时抛能力错误（显式报错，不静默降级到
         Python eom 路径）。子类按需覆盖。元组协议见 ``parse_force_tuple``
         （Rust lib.rs）：
 

@@ -54,7 +54,7 @@ pub fn propagate_cr3bp_py(
 
     // 积分包进 py.allow_threads 释放 GIL：PD78 纯 Rust（不回调 Python），与
     // propagate_compiled / multiple_shooting_correct 同理。释 GIL 段 =
-    // propagate_cr3bp 主循环；持 GIL 段 = 上面的入参校验 + 下面的 PyDict 构造。
+    // propagate_cr3bp 主循环。持 GIL 段 = 上面的入参校验 + 下面的 PyDict 构造。
     // 闭包内不构造 PyErr，仅回传 PropagateError，闭包外按类型翻译成 Python 异常。
     let result = py
         .allow_threads(|| {
@@ -76,7 +76,7 @@ pub fn propagate_cr3bp_py(
 
 /// Python 接口：CR3BP 42 维增广状态传播（状态 + STM，PD78）。
 ///
-/// 纯数学（无量纲），不依赖 SPICE。初始 STM 设为单位矩阵；步长误差控制只
+/// 纯数学（无量纲），不依赖 SPICE。初始 STM 设为单位矩阵。步长误差控制只
 /// 统计前 6 维，避免 STM 分量主导步长。
 ///
 /// # 参数
@@ -84,7 +84,7 @@ pub fn propagate_cr3bp_py(
 ///
 /// # 返回
 /// Python dict：`{"states": [[6], ...], "stm": [[36], ...], "time": [...],
-/// "n_steps": int, "n_rejected": int}`；`stm[k][i*6+j] = partial state(t_k)[i]/partial state(t0)[j]` 。
+/// "n_steps": int, "n_rejected": int}`。`stm[k][i*6+j] = partial state(t_k)[i]/partial state(t0)[j]` 。
 #[pyfunction]
 #[pyo3(signature = (mu, t_span, t_eval, initial_state, rtol, atol, max_step=None, max_steps=None))]
 #[allow(clippy::too_many_arguments)]
@@ -117,8 +117,8 @@ pub fn propagate_cr3bp_stm_py(
     state0.copy_from_slice(&initial_state);
 
     // 积分包进 py.allow_threads 释放 GIL：PD78 纯 Rust（不回调 Python），与
-    // propagate_compiled 同理；积分期间持 GIL 会冻结主线程。
-    // 释 GIL 段 = propagate_cr3bp_stm 主循环；持 GIL 段 = 入参校验 + PyDict 构造。
+    // propagate_compiled 同理。积分期间持 GIL 会冻结主线程。
+    // 释 GIL 段 = propagate_cr3bp_stm 主循环。持 GIL 段 = 入参校验 + PyDict 构造。
     let result = py
         .allow_threads(|| {
             propagate_cr3bp_stm(
@@ -143,7 +143,7 @@ pub fn propagate_cr3bp_stm_py(
 ///
 /// 纯数学（无量纲），不依赖 SPICE。在 CR3BP 之上叠加太阳质点摄动，太阳
 /// 位置由解析公式 `r_s(t) = a_s·(cos theta, sin theta, 0)` 、`theta = theta0 + omega_s·t` 给出。
-/// 循环结构与 `propagate_cr3bp_py` 一致；RK callback 把当前步时间传入 EOM
+/// 循环结构与 `propagate_cr3bp_py` 一致。RK callback 把当前步时间传入 EOM
 /// （BCR4BP 显式含时）。供 `BCR4BPDynamics` 透明走 Rust。
 ///
 /// # 参数
@@ -197,7 +197,7 @@ pub fn propagate_bcr4bp_py(
     state0.copy_from_slice(&initial_state);
 
     // 积分包进 py.allow_threads 释放 GIL：PD78 纯 Rust（不回调 Python），与
-    // propagate_compiled 同理。释 GIL 段 = propagate_bcr4bp 主循环；
+    // propagate_compiled 同理。释 GIL 段 = propagate_bcr4bp 主循环。
     // 持 GIL 段 = 入参校验 + PyDict 构造。
     let result = py
         .allow_threads(|| {
@@ -230,12 +230,12 @@ pub fn propagate_bcr4bp_py(
 
 /// Python 接口：BCR4BP 42 维增广状态传播（状态 + STM，PD78）。
 ///
-/// 纯数学（无量纲），不依赖 SPICE。初始 STM 设为单位矩阵；步长误差控制只
+/// 纯数学（无量纲），不依赖 SPICE。初始 STM 设为单位矩阵。步长误差控制只
 /// 统计前 6 维，避免 STM 分量主导步长。参数同 `propagate_bcr4bp_py` 。
 ///
 /// # 返回
 /// Python dict：`{"states": [[6], ...], "stm": [[36], ...], "time": [...],
-/// "n_steps": int, "n_rejected": int}`；`stm[k][i*6+j] = partial state(t_k)[i]/partial state(t0)[j]` 。
+/// "n_steps": int, "n_rejected": int}`。`stm[k][i*6+j] = partial state(t_k)[i]/partial state(t0)[j]` 。
 #[pyfunction]
 #[pyo3(signature = (mu, mu_sun, sun_distance, sun_angular_rate, sun_phase0, t_span, t_eval, initial_state, rtol, atol, max_step=None, max_steps=None))]
 #[allow(clippy::too_many_arguments)]
@@ -272,7 +272,7 @@ pub fn propagate_bcr4bp_stm_py(
     state0.copy_from_slice(&initial_state);
 
     // 积分包进 py.allow_threads 释放 GIL：PD78 纯 Rust（不回调 Python），与
-    // propagate_compiled 同理。释 GIL 段 = propagate_bcr4bp_stm 主循环；
+    // propagate_compiled 同理。释 GIL 段 = propagate_bcr4bp_stm 主循环。
     // 持 GIL 段 = 入参校验 + PyDict 构造。
     let result = py
         .allow_threads(|| {
@@ -307,8 +307,8 @@ pub fn propagate_bcr4bp_stm_py(
 
 /// Python 接口：CR3BP MEGNO 传播（14 维：状态 + 切变分 + 两累加器）。
 ///
-/// 纯数学（无量纲），不依赖 SPICE。返回式 142 的 Y(t) 与 Y_bar(t)；正则
-/// 轨迹 Y_bar → 2，混沌轨迹线性增长（斜率 propto 最大 Lyapunov 指数）。
+/// 纯数学（无量纲），不依赖 SPICE。返回式 142 的 Y(t) 与 Y_bar(t)。正则
+/// 轨迹 Y_bar 趋于 2，混沌轨迹线性增长（斜率 propto 最大 Lyapunov 指数）。
 ///
 /// # 参数
 /// 同 `propagate_cr3bp_stm_py` ，另加 `initial_delta`（切向量初值，
@@ -349,7 +349,7 @@ pub fn propagate_cr3bp_megno_py(
     let mut state0 = [0.0_f64; 6];
     state0.copy_from_slice(&initial_state);
 
-    // 释 GIL 段 = propagate_cr3bp_megno 主循环；持 GIL 段 = 入参校验 + 构造。
+    // 释 GIL 段 = propagate_cr3bp_megno 主循环。持 GIL 段 = 入参校验 + 构造。
     let result = py
         .allow_threads(|| {
             propagate_cr3bp_megno(
@@ -421,7 +421,7 @@ pub fn propagate_bcr4bp_megno_py(
     megno_result_to_dict(py, result)
 }
 
-/// 切向量初值解析（6 维；None = 单位 x 向量）。
+/// 切向量初值解析（6 维，None = 单位 x 向量）。
 fn parse_initial_delta(initial_delta: Option<Vec<f64>>) -> PyResult<Option<[f64; 6]>> {
     match initial_delta {
         None => Ok(None),
@@ -505,23 +505,23 @@ pub(crate) fn fate_map_config(
 
 /// Python 接口：地心 EM/EMS 六域制图单格传播（宿命 + MEGNO，式 142）。
 ///
-/// 模型：地心点质量 + 摄动天体固定开普勒椭圆（月，EMS 另加日）；
+/// 模型：地心点质量 + 摄动天体固定开普勒椭圆（月，EMS 另加日）。
 /// 宿命事件在积分循环内检测（终端早停可关）。
 ///
 /// # 参数
-/// - `earth_gm` / `moon_gm` / `sun_gm`：GM，km^3/s^2；`sun_gm = 0` 表示 EM 模型。
-/// - `moon_elements` / `sun_elements`：`[a_km, ecc, inc_rad, raan_rad, argp_rad, m0_rad]`；
+/// - `earth_gm` / `moon_gm` / `sun_gm`：GM，km^3/s^2。`sun_gm = 0` 表示 EM 模型。
+/// - `moon_elements` / `sun_elements`：`[a_km, ecc, inc_rad, raan_rad, argp_rad, m0_rad]`。
 ///   EM 模型下 `sun_elements` 忽略（可传 None）。
 /// - `earth_radius_km` / `moon_radius_km`：几何半径（再入/撞月判据）。
 /// - `hill_earth_km` / `hill_moon_km`：Hill 界（逃逸/进入计数）。
-/// - `span_s`：积分窗，s；`stop_on_terminal`：终端事件早停；`n_out`：输出状态数。
+/// - `span_s`：积分窗，s。`stop_on_terminal`：终端事件早停，`n_out`：输出状态数。
 /// - `initial_state`：6 维地心情性系初态（km / km/s）。
 /// - `rtol` / `max_step` / `max_steps`：积分器配置（max_step 缺省 6 小时）。
 ///
 /// # 返回
 /// Python dict：`{states, times, y, ybar, reentry, t_reentry_s, impact,
 /// t_impact_s, escaped, t_escape_s, min_r_geo_km, min_r_sel_km,
-/// moon_hill_entries, terminal, n_steps, n_rejected}`；未触发的时刻字段为 None。
+/// moon_hill_entries, terminal, n_steps, n_rejected}`。未触发的时刻字段为 None。
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
 pub fn propagate_geocentric_fate_map_py(
@@ -595,7 +595,7 @@ pub fn propagate_geocentric_fate_map_py(
     Ok(dict.into())
 }
 
-/// MEGNO 结果 → Python dict。
+/// 把 MEGNO 结果转成 Python dict。
 fn megno_result_to_dict(
     py: Python<'_>,
     result: e2m2e_dyn::megno::MegnoResult,

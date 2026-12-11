@@ -1,9 +1,9 @@
-"""rho ↔ EM：平动点相对坐标 ↔ 星历模型 Hamilton 坐标 (q, p)。
+"""rho 与 EM 之间：平动点相对坐标与星历模型 Hamilton 坐标 (q, p) 的相互换算。
 
 迁移自 qiao ``Subfunction/coord_trans/rho2qpEM.py`` /
 ``qpEM2rho.py``。本模块对应变换链的第一段：rho（无量纲平动点相对
-坐标 ``[rho, rho_dot]``）与星历模型 Hamilton 坐标 ``(q, p)`` 之间的**纯动量
-耦合**层。
+坐标 ``[rho, rho_dot]``）与星历模型 Hamilton 坐标 ``(q, p)`` 之间的纯动量
+耦合层。
 
 数学关系（qiao ``CONTEXT.md`` §二）：
 
@@ -12,14 +12,14 @@
 
 其中 ``C`` 是 EMR 旋转矩阵（月球瞬时姿态），``Cdot_dim = Cdot · TU``
 是其无量纲时间导数。该耦合把会合系下的速度 ``rho_dot`` 投影到非惯性
-Hamilton 系的共轭动量 ``p``，**不做物理量换算**——``q``、``p`` 仍在
+Hamilton 系的共轭动量 ``p``，不做物理量换算，``q``、``p`` 仍在
 无量纲 rho 单位下。
 
 与 qiao 的差异：
 
 - qiao 的 ``rho2qpEM`` / ``qpEM2rho`` 同时做单位换算（输出 km/km/s）并
-  平移平动点位置；本仓库按 PRD 约定**全程无量纲**，单位换算交给
-  :mod:`e2m2e.algorithm.normal_form.units` 的调用方；平动点平移在
+  平移平动点位置。本仓库按 PRD 约定全程无量纲，单位换算交给
+  :mod:`e2m2e.algorithm.normal_form.units` 的调用方。平动点平移在
   DS 段（``em_ds``）由生成函数 ``W`` 完成。
 - ``C``、``Cdot`` 不通过 qiao 的 ``globalparam.data_array`` 二进制表
   暴露，而由 :class:`NormalFormContext` + :mod:`._ephemeris` 在请求时刻
@@ -56,11 +56,11 @@ def _resolve_C_Cdot(
 ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
     """在时刻 ``t`` （归一化 TU）求值 EMR 旋转矩阵 ``C`` 与 ``Cdot_dim``。
 
-    返回 ``C`` 与无量纲化时间导数 ``Cdot_dim = Cdot · TU``——这是
+    返回 ``C`` 与无量纲化时间导数 ``Cdot_dim = Cdot · TU``，这是
     动量耦合公式 ``p = rho_dot - Cdot_dim^T · C · rho`` 直接需要的形式。
 
-    - ``context.force_cr3bp=True``：**显式纯 CR3BP**——``C`` 取会合系常值
-      旋转、``Cdot_dim = 0``，不探 SPICE。这是 CR3BP 中心流形约化的正路
+    - ``context.force_cr3bp=True``：显式纯 CR3BP，``C`` 取会合系常值
+      旋转、``Cdot_dim = 0``，不探 SPICE。这是 CR3BP 中心流形约化的正常路径
       （动量耦合项消失、``p = rho_dot``），不是降级。
     - 默认：通过 :mod:`._ephemeris` 取月球瞬时姿态（SPICE）。星历查询失败
       原样上抛，不退化到纯 CR3BP（ADR 0020 决策 4）。
@@ -100,7 +100,7 @@ def rho_to_em(
     t: float,
     context: NormalFormContext,
 ) -> npt.NDArray[np.floating]:
-    """rho 状态 → EM 坐标 ``(q, p)`` （无量纲）。
+    """由 rho 状态换算为 EM 坐标 ``(q, p)`` （无量纲）。
 
     对应 qiao ``rho2param`` 第一段：``q = rho``，
     ``p = rho_dot - Cdot_dim^T · C · rho``。
@@ -130,7 +130,7 @@ def em_to_rho(
     t: float,
     context: NormalFormContext,
 ) -> npt.NDArray[np.floating]:
-    """EM 坐标 ``(q, p)`` → rho 状态（无量纲）。
+    """由 EM 坐标 ``(q, p)`` 换算为 rho 状态（无量纲）。
 
     对应 qiao ``param2rho`` 末段（逆动量耦合）：``rho = q``，
     ``rho_dot = p + Cdot_dim^T · C · q``。是 :func:`rho_to_em` 的精确逆。

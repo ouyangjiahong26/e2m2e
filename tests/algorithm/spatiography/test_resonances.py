@@ -1,8 +1,8 @@
 """共振梯（Table 1 / Table 2 全表）逐位复现测试。
 
 陷阱（ADR 0041）：
-- T_moon 解析派生（27.34460 天），Table 1 周期列才能逐位复现；
-- Table 2 的 16 条月心外地球共振只能用 (GM_moon/GM_earth)^{1/3} 因子复现；
+- T_moon 解析派生（27.34460 天），Table 1 周期列才能逐位复现。
+- Table 2 的 16 条月心外地球共振只能用 (GM_moon/GM_earth)^{1/3} 因子复现。
 - 1:3_moon 行周期表值 82.00 与自洽值 82.03 差 0.03 天，属论文表内舍入不一致，
   该行容差单独放宽。
 """
@@ -111,8 +111,9 @@ def test_solar_secondary_6_to_1_is_marked():
 
 
 def test_table2_requires_moon_earth_mass_factor_not_cr3bp_mu_bar():
-    """陷阱③：Table 2 只能由 (GM_moon/GM_earth)^{1/3} 因子逐位复现；论文式(126)字面
-    mu_bar^{1/3}（mu_bar = GM_moon/(GM_earth+GM_moon)）系统性低 0.4%（12.68 vs 12.73）。"""
+    """陷阱③：Table 2 只能由 (GM_moon/GM_earth)^{1/3} 因子逐位复现。论文式(126)字面
+    mu_bar^{1/3}（mu_bar = GM_moon/(GM_earth+GM_moon)）系统性低 0.4%
+    （字面式得 12.68，正确因子得 12.73）。"""
     c = PRIMER_DEFAULTS
     ours = resonance_centers("exterior_terrestrial_selenocentric")
     first = ours.centers[0]
@@ -129,7 +130,7 @@ def test_table2_requires_moon_earth_mass_factor_not_cr3bp_mu_bar():
 
 
 def test_moon_period_column_is_consistent_with_derived_t_moon():
-    """内月梯周期 = T_moon·(k_b/k)，T_moon 解析派生；不得用 27.346 硬编码复现表值。"""
+    """内月梯周期 = T_moon·(k_b/k)，T_moon 解析派生。不得用 27.346 硬编码复现表值。"""
     c = PRIMER_DEFAULTS
     assert c.moon_period_days == pytest.approx(27.34460, rel=1e-5)
     centers = _centers_of("interior_lunar")

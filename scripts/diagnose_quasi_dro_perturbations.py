@@ -6,8 +6,6 @@
     .venv/bin/python scripts/diagnose_quasi_dro_perturbations.py
     .venv/bin/python scripts/diagnose_quasi_dro_perturbations.py --output budget.md
 
-内容：
-
 1. 以 2:1 DRO 的 33 点 0.0255 法向分支成员为对象，在相位 1.5 pi 取截面
    状态，映射到地心 J2000。
 2. 以地球、月球、太阳质点引力为基准，逐项启用地球非球形引力、月球非球形
@@ -18,7 +16,7 @@
 4. 差分光压：目标面质比 0.01 m^2/kg，邻近航天器 0.02 m^2/kg，比较 1、10、
    1000 km 初始间隔的相对漂移。
 
-基准与口径写在输出头部。调用方数值与文献值按 ADR 0055 只记录并人工
+基准与各项设置写在输出头部。调用方数值与文献值按 ADR 0055 只记录并人工
 对照，不进入断言。退出码 0 表示诊断完成。
 """
 
@@ -367,7 +365,7 @@ def main() -> int:
     lines.append(f"- 邻近航天器间隔：{DEPUTY_SEPARATION_KM:.0f} km")
     lines.append(f"- 全模型阶次：地球 {args.earth_degree}，月球 {args.moon_degree}")
     lines.append("")
-    lines.append("## 力项预算")
+    lines.append("## 力项差分预算")
     lines.append("")
     header = [
         "力项",

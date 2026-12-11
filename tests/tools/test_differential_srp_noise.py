@@ -1,8 +1,8 @@
 """差分光压与过程噪声的低阶定义级测试（#960）。
 
 研究实现位于 ``scripts/research/differential_srp_noise.py``。批量传播留在
-研究脚本，这里只验证不依赖 SPICE 的公式与语义：炮弹差分加速度对面质比和
-Cr 的线性缩放，速度增量的梯形积分，连续白噪声 q 与每弧段脉冲 Q 的换算，
+研究脚本，这里只验证不依赖 SPICE 的公式与语义：炮弹光压模型的差分加速度对面
+质比和 Cr 的线性缩放，速度增量的梯形积分，连续白噪声 q 与每弧段脉冲 Q 的换算，
 以及与现有 1e-10 m/s2 量级的对比判定。
 """
 
@@ -441,7 +441,7 @@ def _payload(
 
 
 def test_parse_args_accepts_zero_target_cr() -> None:
-    """目标 Cr 取 0 是合法的无光压对照档。"""
+    """目标 Cr 取 0 是合法的无光压对照配置。"""
     args = _parse_args(["--target-cr", "0"])
     assert args.target_cr == 0.0
 
@@ -461,7 +461,7 @@ def test_format_markdown_handles_zero_target_cr() -> None:
 
 
 def test_recommendation_bounds_follow_scan_without_zero_delta() -> None:
-    """扫描不含 Delta Cr 0 时，下界与上界取当前档位的最小与最大。"""
+    """扫描不含 Delta Cr 0 时，下界与上界取本次扫描取值的最小与最大。"""
     rows = [
         _noise_row(shadow="on", delta_cr=0.3, q_axis=1.0e-11),
         _noise_row(shadow="on", delta_cr=0.5, q_axis=3.0e-11),
@@ -481,7 +481,7 @@ def test_recommendation_bounds_follow_scan_without_zero_delta() -> None:
 
 
 def test_recommendation_upper_tracks_larger_delta_cr() -> None:
-    """扫描含更大 Delta Cr 档时上界跟随该档。"""
+    """扫描含更大的 Delta Cr 时上界跟随该取值。"""
     rows = [
         _noise_row(shadow="on", delta_cr=0.3, q_axis=1.0e-11),
         _noise_row(shadow="on", delta_cr=0.8, q_axis=5.0e-11),
@@ -499,13 +499,13 @@ def test_format_markdown_uses_actual_max_delta_cr() -> None:
     assert "Delta Cr 0.5" not in text
 
 
-def test_format_markdown_uses_nominal_separation() -> None:
+def test_format_markdown_uses_baseline_separation() -> None:
     """名义间隔跟随扫描，不硬编码 1 km。"""
     payload = _payload(config_overrides={"separations_km": [2.0, 3.0]})
     text = format_markdown(payload)
-    assert "2 km 名义档" in text
+    assert "2 km 基准算例" in text
     assert "间隔 2 km" in text
-    assert "1 km 名义档" not in text
+    assert "1 km 基准算例" not in text
 
 
 def test_format_markdown_uses_actual_period_label() -> None:
@@ -518,7 +518,7 @@ def test_format_markdown_uses_actual_period_label() -> None:
     assert "十周期" not in text
 
 
-def test_build_specs_uses_nominal_separation_and_periods() -> None:
+def test_build_specs_uses_baseline_separation_and_periods() -> None:
     """十周期轨迹使用名义间隔与实际周期数。"""
     args = _parse_args(
         [
@@ -561,7 +561,7 @@ def test_level_rows_use_nominal_for_long_arc() -> None:
 
 
 def test_format_markdown_skips_missing_max_delta_row() -> None:
-    """配置含最大档但结果缺失时不把次大档写成最大值。"""
+    """配置含最大 Delta Cr 但结果缺失时不把次大取值写成最大值。"""
     payload = _payload(
         config_overrides={"cr_deltas": [0.0, 0.3, 0.5]},
         t0_rows=[

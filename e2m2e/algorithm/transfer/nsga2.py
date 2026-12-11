@@ -1,11 +1,11 @@
 """NSGA-II 多目标优化器（主题 8）。
 
 经典 NSGA-II（Deb et al. 2002）：非支配排序 + 拥挤度选择 + 精英保留。
-演化算子默认使用 Rust 内核；Python 路径保留作对照与降级。适应度评估
-可选 ProcessPoolExecutor 并行（Windows spawn 安全，对齐 ``search_parallel.py``
-模式）。
+演化算子默认使用 Rust 内核。Python 路径保留作对照与降级。适应度评估
+可选 ProcessPoolExecutor 并行（Windows spawn 安全，与 ``search_parallel.py``
+模式相同）。
 
-约束处理用 Deb 可行支配规则：可行解支配不可行解；都不可行时按约束
+约束处理用 Deb 可行支配规则：可行解支配不可行解，都不可行时按约束
 违反量排序。无需罚因子。
 
 用法::
@@ -93,8 +93,8 @@ def nsga2(
 
     Args:
         objectives: 目标函数，签名 ``fn(x) -> (objectives, violation)``。
-            ``objectives`` 形状 ``(n_obj,)``，全部最小化；``violation >= 0``，
-            0 表示可行。必须是**模块级可 pickle 函数** （并行评估要求）。
+            ``objectives`` 形状 ``(n_obj,)``，全部最小化。``violation >= 0``，
+            0 表示可行。必须是模块级可 pickle 函数（并行评估要求）。
         bounds: 决策变量边界 ``[(lo, hi), ...]``，长度 = n_dim。
         pop_size: 种群规模。
         n_gen: 进化代数。
@@ -103,7 +103,7 @@ def nsga2(
         eta_c: SBX 交叉分布指数（越大子代越贴近父代）。
         eta_m: 多项式变异分布指数。
         seed: 随机种子。
-        n_workers: 并行进程数，None 时取 ``min(cpu_count(), 4)``；
+        n_workers: 并行进程数，None 时取 ``min(cpu_count(), 4)``。
             1 时退化为串行。
         verbose: 每代打印进度。
         backend: 演化算子后端，``"rust"``（默认）或 ``"python"``。
@@ -270,8 +270,8 @@ def _constrained_non_dominated_sort(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Deb 可行支配规则的非支配排序 + 拥挤度。
 
-    可行解（viol == 0）支配不可行解；都不可行时按 viol 升序排（viol 小者
-    支配 viol 大者）；都可行时按目标向量标准非支配排序。
+    可行解（viol == 0）支配不可行解。都不可行时按 viol 升序排（viol 小者
+    支配 viol 大者）。都可行时按目标向量标准非支配排序。
 
     Returns:
         (rank, crowding)：rank 0 为最优前沿（可行且非支配）。
@@ -429,7 +429,7 @@ def _rust_variation(
 def _tournament_selection(
     rank: np.ndarray, crowd: np.ndarray, n_select: int, rng: np.random.Generator
 ) -> np.ndarray:
-    """二元锦标赛选择：rank 低者胜；同 rank 拥挤度大者胜。"""
+    """二元锦标赛选择：rank 低者胜，同 rank 拥挤度大者胜。"""
     n = rank.shape[0]
     selected = np.empty(n_select, dtype=int)
     for i in range(n_select):

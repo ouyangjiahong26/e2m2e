@@ -5,13 +5,13 @@
 族成员，再从首个可起链的 +1 合并构造共振点，用三维全周期 PAL 沿分岔
 支双向行走。
 
-用法（构建产物齐备的开发环境）：
+用法（构建输出齐备的开发环境）：
 
     .venv/bin/python scripts/calibrate_l2_butterfly_bifurcation.py
 
 脚本输出是人工复核用的记录，不写入仓库数据文件。Zhang 2022 Fig. 12
 给出的 butterfly 面外振幅量级（z 到 -0.2）只作人工对照，不作断言
-（ADR 0055 的结果性数值口径）。
+（按 ADR 0055 属结果性数值）。
 
 命中 +1 合并并生成分岔支时退出码为 0，未命中或起链不可行时退出码为
 1，并打印状态三元组、扫描区间、非平凡乘子对到 ±1 的最小偏差、M - I
@@ -96,7 +96,7 @@ def _print_event(index: int, event: MultiplierMerge) -> None:
         print(
             f"    横截特征向量{'已解析' if event.transverse_resolved else '未解析'}，"
             f"M - I 的次小与最大奇异值之比 {event.null_gap:.3e}"
-            f"（起链门槛 {BRANCH_NULL_GAP_TOLERANCE:.0e}）"
+            f"（起链阈值 {BRANCH_NULL_GAP_TOLERANCE:.0e}）"
         )
     print(
         f"    {direction_label}的流方向投影 {event.flow_projection:.6f}，"

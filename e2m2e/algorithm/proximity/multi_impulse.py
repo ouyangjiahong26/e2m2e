@@ -13,10 +13,10 @@
 （相对静止于目标点附近）计算出发脉冲，末节点把到达相对速度清零计算
 停泊脉冲，中间节点拼接相邻段的速度差。
 
-脉冲计入口径是显式参数 ``include_endpoint_impulses``。计入首末停泊
+脉冲是否计入由显式参数 ``include_endpoint_impulses`` 决定。计入首末停泊
 脉冲时，总脉冲是各段转移加上从静止出发与到达后停泊的完整代价。不计
-入时只统计中间节点的拼接脉冲。两种口径的数值差别取决于算例，文献
-对齐时必须写明用了哪一种。默认计入。
+入时只统计中间节点的拼接脉冲。两种计入方式的数值差别取决于算例，与
+文献对照时必须写明用了哪一种。默认计入。
 
 参考几何在 LVLH 系内定义（``R`` 径向、``V`` 切向、``H`` 法向），由
 :func:`circular_reference_nodes` 与 :func:`safe_transfer_reference_nodes`
@@ -77,7 +77,7 @@ class MultiImpulseSolution:
     Attributes:
         maneuvers: 各节点脉冲（含首末停泊脉冲），按时刻升序
         total_dv: 总脉冲大小，无量纲（CR3BP DU/TU），按
-            ``include_endpoint_impulses`` 的口径累计
+            ``include_endpoint_impulses`` 指定的计入方式累计
         status: 收敛状态
         cause: 失败原因
         message: 说明
@@ -196,7 +196,7 @@ def circular_reference_nodes(
 
     圆由法向量 ``normal``、圆心 ``center`` 与半径 ``radius`` 确定。圆的
     参数随时间线性推进：``times`` 首末时刻对应完整一圈，节点在圈上的
-    相位为 ``phase + 2 pi (t - t_0) / (t_f - t_0)``。零相位方向取 z 轴在
+    相位为 ``phase + 2 pi (t - t_0) / (t_f - t_0)``。相位为零时的方向取 z 轴在
     圆平面上的投影，法向量接近 z 轴时改用 x 轴。需要固定起点时用
     ``phase`` 调整。
 
@@ -321,8 +321,8 @@ def multi_impulse_relative(
     速度使末端位置命中下一节点。首节点按相对速度为零计算出发脉冲，
     末节点把到达相对速度清零计算停泊脉冲，中间节点拼接相邻段的速度差。
 
-    ``include_endpoint_impulses`` 控制总脉冲的计入口径。``maneuvers``
-    始终列出全部节点脉冲，两种口径只在 ``total_dv`` 的累计上不同。
+    ``include_endpoint_impulses`` 控制总脉冲的计入方式。``maneuvers``
+    始终列出全部节点脉冲，两种计入方式只在 ``total_dv`` 的累计上不同。
 
     Args:
         orbit: 目标轨道，时间坐标与 ``times`` 一致

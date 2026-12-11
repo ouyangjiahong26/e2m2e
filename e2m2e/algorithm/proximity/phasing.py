@@ -98,7 +98,7 @@ def phasing_search(
     # 相位差对应的时间差
     dt_phase = dphase / (2.0 * np.pi) * period
 
-    # 初始相对状态：目标相位 vs 出发相位
+    # 初始相对状态：目标相位与出发相位对应的状态之差
     state_dep = target.state_at(t0)
     state_arr = target.state_at(t0 + dt_phase)
     rho0 = state_arr - state_dep  # [delta r, delta v]

@@ -396,7 +396,7 @@ def compute_halo_initial_guess(
     Au = np.sqrt(z_amplitude) * 0.5
     Aw = z_amplitude
 
-    # CR3BP z→-z 对称性：北族 (x0,0,+z0,0,vy0,0) 与南族 (x0,0,-z0,0,vy0,0)
+    # CR3BP 关于 z 取反的对称性：北族 (x0,0,+z0,0,vy0,0) 与南族 (x0,0,-z0,0,vy0,0)
     # 共享相同的 x0 和 vy0。不翻转 delta，z 方向由调用方通过 initial_z 处理。
     x0 = L_position + delta * z_amplitude * 0.05
 

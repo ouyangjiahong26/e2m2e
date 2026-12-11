@@ -78,7 +78,7 @@ class TestConstruction:
         assert result.curve_states.shape == (17, 6)
 
     def test_adaptive_reaches_larger_amplitude(self, quasi_dro_seed) -> None:
-        """自适应同伦从 0.024 爬到 0.0255，小网格覆盖同一代码路径。"""
+        """自适应同伦从 0.024 增至 0.0255，小网格覆盖同一代码路径。"""
         orbit, dynamics = quasi_dro_seed
         target = 0.0255
         result = construct_normal_quasi_dro(orbit, target, n_points=33, dynamics=dynamics)
@@ -90,8 +90,8 @@ class TestConstruction:
     def test_unreachable_target_reports_status_triple(self, quasi_dro_seed) -> None:
         """17 点目标 0.05 超出自适应与延拓的包络，如实报告状态三元组。
 
-        小网格从 1e-3 热启动后进入自适应折半与伪弧长回退，覆盖构造入口
-        处理真实停滞的路径。断言的是诚实失败与达成振幅，不绑定具体
+        小网格从 1e-3 热启动后进入自适应折半与改用伪弧长延拓，覆盖构造
+        入口处理真实停滞的路径。断言的是诚实失败与达成振幅，不限定具体
         原因码。
         """
         orbit, dynamics = quasi_dro_seed

@@ -1,8 +1,8 @@
 """CR3BP 多项式流（DA 传播）绑定的行为测试（issue #786、#831）。
 
-覆盖六类事实：返回契约与零偏差求值一致；一阶截断的线性映射与既有 STM
-一致；零推力调用对冻结参照的偏差在 1e-13 以内；缺省推力与显式零向量逐位
-一致；常值推力的名义状态与同推力 f64 RK4 参照一致；前置校验错误路径抛
+覆盖六类事实：返回值约定与零偏差求值一致。一阶截断的线性映射与既有 STM
+一致。零推力调用对冻结参照的偏差在 1e-13 以内。缺省推力与显式零向量逐位
+一致。常值推力的名义状态与同推力 f64 RK4 参照一致。前置校验错误路径抛
 ValueError。DA 上下文是进程级全局状态，每个用例开头各自 da_init_py
 （同时重置线程截断阶），不跨用例持对象。
 """
@@ -32,7 +32,7 @@ MU = 0.012150585350562453
 SEED = [1.128103754424342, 0.0, 0.17883236940616654, 0.0, -0.22553424464298827, 0.0]
 
 # 改动前 master 构建上 propagate_cr3bp_da_py(MU, (0.0, 0.5), [0.5], SEED, 1, 1e-3)
-# 的结果（浮点用 float.hex() 记录，含 -0.0 的符号位），用于钉住零推力路径。
+# 的结果（浮点用 float.hex() 记录，含 -0.0 的符号位），用于测试固定零推力路径的行为。
 # 线性系数按 x、y、z、vx、vy、vz 偏差顺序排列。
 _FROZEN_TIMES = ("0x1.0000000000000p-1",)
 
@@ -121,7 +121,7 @@ def _assert_reference_close(
 
 
 def _thrust_rhs(mu: float, state: np.ndarray, thrust: np.ndarray) -> np.ndarray:
-    """CR3BP 运动方程右端项，会合系常值推力加速度直接加到加速度三分量。"""
+    """CR3BP 运动方程右端项，会合系常值加速度直接加到加速度三分量。"""
     x, y, z, vx, vy, vz = state
     dx1 = x + mu
     dx2 = x + mu - 1.0
@@ -136,7 +136,7 @@ def _thrust_rhs(mu: float, state: np.ndarray, thrust: np.ndarray) -> np.ndarray:
 def _rk4_reference(
     mu: float, arc: float, state0: list[float], thrust: list[float], step: float
 ) -> np.ndarray:
-    """同推力 f64 固定步长 RK4 参照，步长与末步对齐逻辑同内核。"""
+    """同推力 f64 固定步长 RK4 参照，步长与末步对齐的处理方式与内核相同。"""
     y = np.asarray(state0, dtype=float)
     thrust_arr = np.asarray(thrust, dtype=float)
     t = 0.0
@@ -153,7 +153,7 @@ def _rk4_reference(
 
 
 def test_result_contract_and_zero_deviation():
-    """dict 四键齐全；flows 为 6 个 Da；零偏差求值等于名义状态。"""
+    """dict 四键齐全。flows 为 6 个 Da。零偏差求值等于名义状态。"""
     da_init_py(2, 6)
     result = propagate_cr3bp_da_py(MU, (0.0, 0.5), [0.5], SEED, 2, 1e-3)
     assert set(result) == {"times", "states", "flows", "n_steps"}

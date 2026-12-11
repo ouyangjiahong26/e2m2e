@@ -9,7 +9,7 @@
 //!    `solve_ivp_capped`，保证两条路径 states 前 6 维逐位相等（parity）。
 //!
 //! ## 物理模型
-//! 以 `origin` 为坐标原点的受限 N 体问题：
+//! 以 `origin` 为传播原点的受限 N 体问题：
 //! ```text
 //! a = -mu_0·r/|r|^3 - Sigma_i mu_i·[(r-r_i)/|r-r_i|^3 + r_i/|r_i|^3]
 //! ```
@@ -105,9 +105,8 @@ pub fn compute_nbody_acceleration_and_jacobian(
 ///
 /// 加速度公式与 `compute_nbody_acceleration_and_jacobian` 逐位相同：中心
 /// 天体用相同的 `r_safe` 钳位与 `inv_r3`，摄动天体改用
-/// `spk_accel::third_body_acceleration`（只查一次 SPICE，不算雅可比——其
-/// 加速度公式与 `third_body_acceleration_and_jacobian` 逐字一致，见
-/// `spk_accel.rs`）。
+/// `spk_accel::third_body_acceleration`（只查一次 SPICE，不算雅可比，其加速度
+/// 公式与 `third_body_acceleration_and_jacobian` 逐字一致，见 `spk_accel.rs`）。
 ///
 /// 供纯状态传播 `propagate_with_state` 使用。逐位相同的加速度是纯状态
 /// 路径与 STM 路径 states 前 6 维逐位一致（parity）的前提：两条路径同用
@@ -275,8 +274,8 @@ pub struct PropagationResult {
 /// `PropagationResult`：每个 `t_eval` 对应的状态和 STM。
 ///
 /// # 错误
-/// - 初值处右端项求值失败（如 SPICE 内核缺失导致第三体位置查询失败）；
-/// - 积分途中右端项求值失败（失败时刻附在消息里）；
+/// - 初值处右端项求值失败（如 SPICE 内核缺失导致第三体位置查询失败）。
+/// - 积分途中右端项求值失败（失败时刻附在消息里）。
 /// - 积分提前退出导致输出点数少于 `t_eval.len()`（步长塌缩、步数上限）。
 ///
 /// 三类错误的消息都带 `cause:` 段，分类由状态查询得出（缓存窗口外 / 缓存键
@@ -385,7 +384,7 @@ pub struct StatePropagationResult {
 /// 走同一积分循环：相同的 PD78 Butcher 表、相同的 `error_dim = Some(6)`
 /// 误差统计、相同的 `suggest_next_step` 步长建议。星历传播的状态为 km
 /// 量级，自适应初始步长远大于 `max_step`，故两条路径的初始步长都被
-/// `max_step` 钳位为同一值，后续步长序列完全一致——states 前 6 维与
+/// `max_step` 钳位为同一值，后续步长序列完全一致，states 前 6 维与
 /// `propagate_with_stm` 逐位相等（parity）。
 ///
 /// 力模型回调 `state_eom` 只算加速度（`compute_nbody_acceleration`），
@@ -406,8 +405,8 @@ pub struct StatePropagationResult {
 /// `StatePropagationResult`：每个 `t_eval` 对应的状态和时间。
 ///
 /// # 错误
-/// - 初值处右端项求值失败（如 SPICE 内核缺失）；
-/// - 积分途中右端项求值失败（失败时刻附在消息里）；
+/// - 初值处右端项求值失败（如 SPICE 内核缺失）。
+/// - 积分途中右端项求值失败（失败时刻附在消息里）。
 /// - 积分提前退出导致输出点数少于 `t_eval.len()`（步长塌缩、步数上限，不允许静默截断）。
 ///
 /// 三类错误的消息都带 `cause:` 段，分类由状态查询得出（缓存窗口外 / 缓存键
@@ -479,7 +478,7 @@ pub fn propagate_with_state(
 
 /// 判断 SPK 内核池是否为空：区分“内核未加载”与“内核覆盖不足”。
 ///
-/// `ktotal` 查询失败时按“已加载”处理——查询本身异常不该被翻译成
+/// `ktotal` 查询失败时按“已加载”处理，查询本身异常不该被翻译成
 /// “内核未加载”的误导性 cause。
 fn spk_kernels_loaded() -> bool {
     e2m2e_spice::spice_ffi::ktotal("SPK")
@@ -489,7 +488,7 @@ fn spk_kernels_loaded() -> bool {
 
 /// 一次力模型回调失败：失败时刻 + 底层错误文本。
 ///
-/// `et` 用于按状态判定失败是否落在星历缓存窗口外；`message` 只是证据文本，
+/// `et` 用于按状态判定失败是否落在星历缓存窗口外。`message` 只是证据文本，
 /// 分类不读它（见 `truncation_cause`）。
 struct EomFailure {
     et: f64,
@@ -498,14 +497,14 @@ struct EomFailure {
 
 /// 分类一次传播失败所依据的进程状态快照。
 ///
-/// 三个字段各对应一类可区分的失败来源；参数化成结构（而非散参数）以便纯测试，
+/// 三个字段各对应一类可区分的失败来源。参数化成结构（而非散参数）以便纯测试，
 /// 见 `truncation_cause`。
 struct FailureContext {
-    /// SPK 内核池非空；`None` 表示未查询（strict 区禁止 cspice，不查内核池）。
+    /// SPK 内核池非空。`None` 表示未查询（strict 区禁止 cspice，不查内核池）。
     spk_loaded: Option<bool>,
-    /// 已启用星历缓存的覆盖区间；未启用为 `None`。
+    /// 已启用星历缓存的覆盖区间。未启用为 `None`。
     cache_window: Option<(f64, f64)>,
-    /// 处于 `StrictGuard` 区（并行打靶区内禁止回退 cspice）。
+    /// 处于 `StrictGuard` 区（并行打靶区内禁止改走 cspice）。
     cache_strict: bool,
 }
 
@@ -514,7 +513,7 @@ impl FailureContext {
     ///
     /// 只在分类真会读 `spk_loaded` 时查询内核池：strict 区禁止 cspice（并行区内
     /// 的 cspice 调用是内核池损坏/panic 的根源），缓存启用时分类走缓存分支、也
-    /// 读不到该字段——两种情形都省掉这次 FFI。
+    /// 读不到该字段，两种情形都省掉这次 FFI。
     fn current() -> Self {
         let cache_window = e2m2e_spice::ephem_cache::enabled_span();
         let cache_strict = e2m2e_spice::ephem_cache::strict_enabled();
@@ -536,17 +535,17 @@ const NO_RHS_ERROR_CAUSE: &str = "step size collapsed or max steps reached \
 
 /// 把一次传播提前退出分类成带定位信息的 cause 文本。
 ///
-/// 分类**只看进程状态查询**，不匹配错误文本（ADR 0020：不用错误码字符串
-/// 做翻译；同型的 `ktotal` 预检即该决策的先例）。底层错误文本仅作为证据拼在
+/// 分类只看进程状态查询，不匹配错误文本（ADR 0020：不用错误码字符串
+/// 做翻译。同型的 `ktotal` 预检即该决策的先例）。底层错误文本仅作为证据拼在
 /// 末尾。五类：缓存窗口外（附查询时刻与窗口区间）/ 缓存键未注册 / strict 区
-/// 缓存未启用 / 内核未加载 / 内核覆盖不足；`None` 表示积分器提前退出时力模型
+/// 缓存未启用 / 内核未加载 / 内核覆盖不足。`None` 表示积分器提前退出时力模型
 /// 从未报错（步长塌缩或步数上限）。
 fn truncation_cause(failure: Option<&EomFailure>, ctx: &FailureContext) -> String {
     let Some(failure) = failure else {
         return NO_RHS_ERROR_CAUSE.to_string();
     };
     let cause = match (ctx.cache_window, ctx.cache_strict) {
-        // 缓存已启用：窗口内的查询不会越界，只可能是键未注册；窗口外一律越界
+        // 缓存已启用：窗口内的查询不会越界，只可能是键未注册。窗口外一律越界
         // （`lookup_*` 先判区间后判键，见 `ephem_cache.rs`）。
         (Some((start, end)), _) if !(start..=end).contains(&failure.et) => {
             return format!(
@@ -560,8 +559,8 @@ fn truncation_cause(failure: Option<&EomFailure>, ctx: &FailureContext) -> Strin
         (None, true) => "ephem cache not enabled (strict region forbids cspice fallback)",
         (None, false) => match ctx.spk_loaded {
             Some(false) => "SPICE kernels not loaded (SPK kernel pool is empty)",
-            // 非 strict 的 `current()` 必已查询内核池；纯测试可传 `None`，兜底到
-            // 覆盖类（内核缺失由 `Some(false)` 判，不会被此兜底掩盖）。
+            // 非 strict 的 `current()` 必已查询内核池。纯测试可传 `None`，此时归入
+            // 覆盖类这一分支（内核缺失由 `Some(false)` 判，不会被该分支掩盖）。
             _ => "SPICE ephemeris query failed (insufficient kernel coverage or missing data)",
         },
     };
@@ -573,7 +572,7 @@ fn classify_failure(failure: Option<&EomFailure>) -> String {
     truncation_cause(failure, &FailureContext::current())
 }
 
-/// 初值预检失败的完整消息（两个 propagate 函数共用，保证口径一致）。
+/// 初值预检失败的完整消息（两个 propagate 函数共用，保证措辞一致）。
 fn initial_failure_message(et: f64, message: String) -> String {
     format!(
         "initial RHS evaluation failed at t={et}; cause: {}",
@@ -592,7 +591,7 @@ fn rhs_failure_message(failure: &EomFailure, t_span: (f64, f64)) -> String {
     )
 }
 
-/// 完整性校验失败的完整消息（两个 propagate 函数共用，保证口径一致）。
+/// 完整性校验失败的完整消息（两个 propagate 函数共用，保证措辞一致）。
 fn truncation_failure_message(got: usize, expected: usize, t_span: (f64, f64)) -> String {
     format!(
         "propagation truncated: got {got} of {expected} time points \
@@ -607,18 +606,18 @@ mod tests {
 
     /// 文件局部测试锁：本模块用例都会 furnish 内核或启用/禁用进程级星历缓存，
     /// 并行执行会互相污染（裸跑时 CSPICE 全局状态也不安全）。`make test-rust` 用
-    /// `--test-threads=1`；此锁保证裸跑 `cargo test -p e2m2e-forces` 时本模块同样
+    /// `--test-threads=1`。此锁保证裸跑 `cargo test -p e2m2e-forces` 时本模块同样
     /// 安全。先例见 `crates/e2m2e-spice/tests/ephem_cache_correctness.rs`。
     static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
     fn test_lock() -> std::sync::MutexGuard<'static, ()> {
-        // 某个用例 panic 不应连坐其余用例：中毒锁按内层值继续用。
+        // 某个用例 panic 不应连带影响其余用例：中毒锁按内层值继续用。
         TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// 加载仓库 kernels/ 下可用的内核。返回是否加载到了 SPK 星历（.bsp）。
     ///
-    /// de430/de440s.bsp 被 .gitignore 排除，干净 clone（如 CI runner）上没有；
+    /// de430/de440s.bsp 被 .gitignore 排除，干净 clone（如 CI runner）上没有。
     /// 依赖 MOON/SUN 星历的测试须据此跳过。
     fn load_kernels() -> bool {
         let kernel_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -639,9 +638,9 @@ mod tests {
         ] {
             let path = kernel_dir.join(name);
             if path.exists() {
-                // 按文件存在判断跳过；furnish 失败保持原有的容忍（let _），
-                // 但 has_spk 仍置真——星历损坏时测试会照常运行并大声失败，
-                // 不会被守卫掩盖。
+                // 按文件存在判断跳过。furnish 失败保持原有的容忍（let _），
+                // 但 has_spk 仍置真，星历损坏时测试会照常运行并大声失败，
+                // 不会被跳过检查掩盖。
                 if name.ends_with(".bsp") {
                     has_spk = true;
                 }
@@ -866,10 +865,10 @@ mod tests {
     }
 
     // =========================================================
-    // 测试 5：STM 传播与有限差分对比（端到端）
+    // 测试 5：STM 传播与有限差分对比
     // =========================================================
 
-    /// STM 传播与有限差分对比（端到端）。
+    /// STM 传播与有限差分对比。
     ///
     /// 传播 1 个轨道周期（~5400 秒），让 STM 明显偏离单位矩阵，
     /// 然后用有限差分验证 STM 的 partial r(T)/partial r(0) 和 partial r(T)/partial v(0)。
@@ -985,7 +984,7 @@ mod tests {
     // 测试 6：propagate_with_stm 高层接口
     // =========================================================
 
-    /// propagate_with_stm 端到端测试：传播 LEO 一个周期，验证 STM 与有限差分一致。
+    /// propagate_with_stm 测试：传播 LEO 一个周期，验证 STM 与有限差分一致。
     #[test]
     fn propagate_with_stm_leo_one_period() {
         let _g = test_lock();
@@ -1026,7 +1025,7 @@ mod tests {
                 let expected = if i == j { 1.0 } else { 0.0 };
                 assert!(
                     (stm0[i * 6 + j] - expected).abs() < 1e-14,
-                    "初始 STM[{}][{}] = {} vs {}",
+                    "初始 STM[{}][{}] = {}，应为 {}",
                     i,
                     j,
                     stm0[i * 6 + j],
@@ -1280,8 +1279,8 @@ mod tests {
         }
         let config = earth_moon_sun_config();
         let wall = kernel_coverage_end_et();
-        // 覆盖墙两侧各 1e5 秒：t0 在覆盖内，t_end 越界（步长被自适应控制器
-        // 定在百秒量级，约千步即撞墙，不依赖 50 万步上限）。
+        // 覆盖末端两侧各 1e5 秒：t0 在覆盖内，t_end 越界（步长被自适应控制器
+        // 定在百秒量级，约千步即越出覆盖，不依赖 50 万步上限）。
         let t0 = wall - 1.0e5;
         let t_end = wall + 1.0e5;
         let t_eval = vec![t0, t_end];
@@ -1333,7 +1332,7 @@ mod tests {
             ("MOON".to_string(), "EARTH".to_string()),
             ("SUN".to_string(), "EARTH".to_string()),
         ];
-        // build 两端各留 5·dt margin ⇒ 覆盖 [-3000, 6600]。
+        // build 两端各留 5·dt 裕量，得到覆盖区间 [-3000, 6600]。
         let cache =
             e2m2e_spice::ephem_cache::EphemCache::build(&bodies, &[], &[], 0.0, 3600.0, 600.0)
                 .expect("缓存构建应成功");
@@ -1358,7 +1357,7 @@ mod tests {
             Err(e) => e,
         };
         assert!(err.contains("outside cached window"), "实际: {err}");
-        // build 两端各留 5·dt = 3000 s margin ⇒ 窗口恰为 [-3000, 6600]。
+        // build 两端各留 5·dt = 3000 s 裕量，窗口恰为 [-3000, 6600]。
         assert!(
             err.contains("window [-3000.000, 6600.000]"),
             "窗口数值应来自进程状态，实际: {err}"
@@ -1417,11 +1416,11 @@ mod tests {
     // 测试 12：strict 区未启用缓存时归为“缓存未启用”
     // =========================================================
 
-    /// strict 区（并行打靶区内禁止回退 cspice）且未启用缓存：lookup 硬失败，
+    /// strict 区（并行打靶区内禁止改走 cspice）且未启用缓存：lookup 硬失败，
     /// cause 应报“缓存未启用”，不误报内核覆盖不足。
     ///
     /// strict 区里每个力模型查询都硬失败，故失败必在初值预检出口（截断出口在
-    /// strict 下不可达）。正向断言用分类器独有的整句——底层 `Display` 文案
+    /// strict 下不可达）。正向断言用分类器独有的整句，底层 `Display` 文案
     /// （`ephem cache not enabled`）会出现在证据文本里，不足以鉴别分类。
     #[test]
     fn propagate_in_strict_region_without_cache_reports_not_enabled() {

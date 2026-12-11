@@ -1,4 +1,4 @@
-//! 星历 Hamiltonian 内部合力与 `compute_total_acceleration` 的逐点对拍
+//! 星历 Hamiltonian 内部合力与 `compute_total_acceleration` 的逐点数值比对
 //! （ADR 0034 决策 6）。
 //!
 //! 同一 (et, state) 下，`EphemerisPlanar::inertial_accel` 经系变换后的
@@ -108,7 +108,7 @@ fn inertial_accel_matches_compute_total_acceleration() {
         for d in 0..2 {
             assert!(
                 (a_rot[d] - ref_rot[d]).abs() < 1e-9,
-                "t={t} ({x},{y}) 第 {d} 维：{} vs {}",
+                "t={t} ({x},{y}) 第 {d} 维：{} 与 {}",
                 a_rot[d],
                 ref_rot[d]
             );
@@ -122,7 +122,7 @@ fn inertial_accel_matches_compute_total_acceleration() {
 ///
 /// 同一合成星历缓存下，`EphemerisPlanar::inertial_accel` 内的 SRP 与
 /// `compute_total_acceleration` 的 SRP 走同一条缓存查询与圆锥阴影公式，
-/// 差异只剩缓存样条采样。这条测试锁住投影方向与阴影路径。
+/// 差异只剩缓存样条采样。这条测试固定投影方向与阴影路径。
 #[test]
 fn srp_section_projection_matches_direct_acceleration() {
     let et_start = 0.0;
@@ -176,7 +176,7 @@ fn srp_section_projection_matches_direct_acceleration() {
         for d in 0..2 {
             assert!(
                 (a_rot[d] - ref_rot[d]).abs() < 1e-9,
-                "t={t} ({x},{y}) 第 {d} 维：{} vs {}",
+                "t={t} ({x},{y}) 第 {d} 维：{} 与 {}",
                 a_rot[d],
                 ref_rot[d]
             );

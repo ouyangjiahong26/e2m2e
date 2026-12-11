@@ -2,7 +2,7 @@
 
 守护 ``scripts/check_math_symbols.py``：合成违规文本要能按 ``相对路径:行号: 标签``
 逐条定位，放行字符不得误报，``CHANGELOG.md`` 只查未发布段，扫描面与
-``scripts/check_doc_quotes.py`` 一致，整仓当前态必须过门（``main()`` 返回 0）。
+``scripts/check_doc_quotes.py`` 一致，全仓库当前状态必须过门（``main()`` 返回 0）。
 fixture 中的被禁字符一律用 ``chr()`` 由码点构造，本文件自身也在门禁扫描范围内。
 ``scripts/`` 不是包，故用 ``importlib`` 按文件路径加载脚本。
 """

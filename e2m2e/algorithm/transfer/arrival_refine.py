@@ -1,11 +1,11 @@
 """LGA/WSB 到达段精化共用打靶段。
 
-perilune → target 的 ThreeBodyLambert 打靶在 LGA 与 WSB 两条间接转移线上
-逐段同构；本模块承担公共打靶段，候选 dataclass 重建留在各自模块的薄包装
+从 perilune 到 target 的 ThreeBodyLambert 打靶在 LGA 与 WSB 两条间接转移线
+上逐段同构。本模块承担公共打靶段，候选 dataclass 重建留在各自模块的薄包装
 （lga._refine_lga_candidate / wsb._refine_wsb_candidate），模块级名字不变
-（测试 monkeypatch 缝）。LGA 的“精化未改进保留网格候选”守卫在 lga 包装内：
-若放进本 helper，守卫拒绝与打靶失败将都坍缩为 None，包装无法区分“返回原
-候选”与“MAX_ITERATIONS 重建”，行为会变（#747 要求零变化）。
+（测试 monkeypatch 接口）。LGA 的“精化未改进保留网格候选”检查在 lga 包装内：
+若放进本辅助函数，检查拒绝与打靶失败将都坍缩为 None，包装无法区分返回原
+候选与 MAX_ITERATIONS 重建两种情况，行为会变（#747 要求行为不变）。
 """
 
 from __future__ import annotations
@@ -32,10 +32,10 @@ def refine_arrival_leg(
     arrival_time_dim: float,
     target_state: np.ndarray,
 ) -> tuple[TransferArc, float] | None:
-    """打靶精化到达段（perilune → target），返回 (弧, 到达 Delta v) 或 None。
+    """打靶精化到达段（从 perilune 到 target），返回 (弧, 到达 Delta v) 或 None。
 
-    ThreeBodyLambert 在物理单位（km / km/s / s）下解 perilune → target
-    的到达段；返回的 ``dv_arr`` 已按特征速度换算回 CR3BP 无量纲。
+    ThreeBodyLambert 在物理单位（km / km/s / s）下解 perilune 到 target
+    的到达段。返回的 ``dv_arr`` 已按特征速度换算回 CR3BP 无量纲。
 
     Args:
         system: CR3BP 系统（须已设置特征时间与特征速度）。
@@ -46,7 +46,7 @@ def refine_arrival_leg(
         target_state: 目标状态（无量纲）。
 
     Returns:
-        ``(到达段弧, 到达 Delta v 无量纲)``；打靶未收敛或失败时返回 None
+        ``(到达段弧, 到达 Delta v 无量纲)``。打靶未收敛或失败时返回 None
         （由调用方决定保留原候选还是重建失败状态）。
 
     Raises:
@@ -64,7 +64,7 @@ def refine_arrival_leg(
         shooter = ThreeBodyLambert(dynamics)
 
         peri_phys = system.dimensionless_to_physical(perilune_state)
-        # 到达段的 tof：近月点 → 目标的剩余时间（非出发→到达的总时间）
+        # 到达段的 tof：近月点到目标的剩余时间（不是出发到到达的总时间）
         tof_arrival = (arrival_time_dim - perilune_time_dim) * char_time
         if tof_arrival <= 0.0:
             raise ValueError(
@@ -91,7 +91,7 @@ def refine_arrival_leg(
             return arrival_leg.arcs[0], dv_arr
     except (RuntimeError, ValueError, np.linalg.LinAlgError, PropagationFailure):
         # PropagationFailure：打靶内部传播失败（退化候选几何可触发），
-        # 与其他打靶失败同义——保留原始候选，不让编排器崩（#566）。
+        # 与其他打靶失败同义，即保留原始候选，不让编排器崩溃（#566）。
         logger.debug("ThreeBodyLambert 打靶失败，保留原始候选", exc_info=True)
 
     return None

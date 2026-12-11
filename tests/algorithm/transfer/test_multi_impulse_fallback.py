@@ -1,7 +1,7 @@
-"""multi_impulse 初猜回退的失败语义测试。
+"""multi_impulse 初猜改用备用值的失败语义测试。
 
-``_default_x0`` 的双脉冲封闭初猜失败时，回退端点线性插值必须带标记
-（logger.warning），不静默；编程错误（非预期的 Lambert/打靶/传播失败）
+``_default_x0`` 的双脉冲封闭初猜失败时，改用端点线性插值必须带标记
+（logger.warning），不静默。编程错误（非预期的 Lambert/打靶/传播失败）
 不被 ``except Exception`` 吞掉。
 """
 
@@ -40,7 +40,7 @@ def _make_transfer() -> MultiImpulseTransfer:
 
 class TestDefaultX0FallbackNotSilent:
     def test_closure_failure_falls_back_with_warning(self, caplog):
-        """双脉冲封闭失败 → 回退线性插值初猜并记录警告（不静默退化）。"""
+        """双脉冲封闭失败时改用线性插值初猜并记录警告（不静默退化）。"""
         transfer = _make_transfer()
 
         def _boom_close_velocities(y, closure):
@@ -50,7 +50,7 @@ class TestDefaultX0FallbackNotSilent:
         with caplog.at_level(logging.WARNING, logger="e2m2e.algorithm.transfer.multi_impulse"):
             x0 = transfer._default_x0(n_mid=2, closure="two_body")
 
-        assert any("回退端点线性插值" in rec.message for rec in caplog.records), caplog.text
+        assert any("改用端点线性插值" in rec.message for rec in caplog.records), caplog.text
         # 线性插值初猜：中途节点在两端点之间等间隔
         r0, rf = transfer.term0.state[:3], transfer.term1.state[:3]
         fracs = np.array([1.0, 2.0]) / 3.0

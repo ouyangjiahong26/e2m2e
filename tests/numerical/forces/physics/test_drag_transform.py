@@ -1,9 +1,9 @@
-"""DragModel 的 Rust 端到端传播验证（需 SPICE 内核）。
+"""DragModel 的 Rust 编译传播验证（需 SPICE 内核）。
 
-Python 单点 ``compute_acceleration`` 已删除；阻力物理行为由
+Python 单点 ``compute_acceleration`` 已删除。阻力物理行为由
 Rust ``propagate_compiled`` 承载。本文件用真实 Rust 传播验证：
 
-- 阻力导致轨道能量与半长轴下降；
+- 阻力导致轨道能量与半长轴下降。
 - 传播结果状态有限、形状正确。
 """
 
@@ -34,11 +34,11 @@ def test_nrlmsise00_drag_reads_ephem_cache_not_cspice(earth_icrf_system):
     内核池（``SPICE(DAFFRNOTFOUND)`` 或 panic），故历元换算日历量与帧旋转必须走
     缓存插值而非逐次 ``et2utc``/``pxform``。
 
-    自纯 Rust 后端接管查询后 cspice FFI 调用计数没有递增点，“计数为 0”断言在
+    自查询改由纯 Rust 后端负责后，cspice FFI 调用计数没有递增点，“计数为 0”断言在
     任何实现下都成立（#897）。现改为两条互补的行为判据：缓存覆盖传播窗时传播
     成功，缓存窗口不含传播窗时传播报缓存越界。后半条是鉴别力所在，实现若绕过
-    缓存（直接查 cspice 或 native 后端）则越界窗口下照样能算完，断言失败。缓存
-    启用后未命中一律硬失败，不存在静默回退（ADR 0020 决策 4）。
+    缓存（直接查 cspice 或原生后端）则越界窗口下照样能算完，断言失败。缓存
+    启用后未命中一律硬失败，不存在静默降级（ADR 0020 决策 4）。
     """
     from e2m2e.integrators import disable_ephem_cache, enable_ephem_cache
 
@@ -58,7 +58,7 @@ def test_nrlmsise00_drag_reads_ephem_cache_not_cspice(earth_icrf_system):
     fm.atol = 1e-10
 
     def _enable(window: tuple[float, float]) -> None:
-        # 只注册阻力需要的 ITRF93→J2000 帧对：天体列表为空（点质量引力无星历需求）。
+        # 只注册阻力需要的 ITRF93 到 J2000 帧对：天体列表为空（点质量引力无星历需求）。
         enable_ephem_cache(
             targets=[],
             frame_pairs=[("ITRF93", "J2000")],
@@ -76,7 +76,7 @@ def test_nrlmsise00_drag_reads_ephem_cache_not_cspice(earth_icrf_system):
     assert np.all(np.isfinite(states))
     assert semi_major_axis(states[-1], EARTH_MU) < semi_major_axis(states[0], EARTH_MU)
 
-    # 鉴别力：窗口落在传播窗之前一整天，连同 build 的 5·dt 两端 margin 也覆盖
+    # 鉴别力：窗口落在传播窗之前一整天，连同 build 的 5·dt 两端余量也覆盖
     # 不到任何一步的历元与帧，只有绕过缓存直接查询才可能算完。
     _enable((et0 - 7 * 86400.0, et0 - 6 * 86400.0))
     try:
@@ -87,7 +87,7 @@ def test_nrlmsise00_drag_reads_ephem_cache_not_cspice(earth_icrf_system):
 
 
 def test_drag_propagation_decreases_orbital_energy(earth_icrf_system):
-    """Rust 传播的 drag 使 LEO 轨道能量与半长轴下降。"""
+    """Rust 传播的阻力使 LEO 轨道能量与半长轴下降。"""
     system = earth_icrf_system
     spice = system.spice
     et0 = spice.utc_to_et("2025-06-21T11:00:06")

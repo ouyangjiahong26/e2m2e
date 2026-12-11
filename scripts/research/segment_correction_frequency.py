@@ -3,7 +3,7 @@
 
 本脚本回答 #951 证据标准中的第 5 项：开环 CR3BP 计划放到高保真模型后，
 每周期至少需要多少段修正，才能把终端位置误差压到 100 m，同时速度增量
-相对开环 CR3BP 增加不超过 10%，禁入球违约比例不超过 5%。
+相对开环 CR3BP 增加不超过 10%，禁入球阈值比不超过 5%。
 
 任务模型
 --------
@@ -34,12 +34,12 @@
 相对 STM。单脉冲不改变段首位置，段首位置误差由后续修正吸收。脉冲只
 改变速度，因此按会合系到 J2000 线性映射的速度块换算后施加。
 
-终端协议
+末端脉冲方案
 --------
 
 任务在 t3 结束，不施加标称计划的第四脉冲。修正算例的终端位置由最后
-一段段首修正打靶，终端速度是修正律作用后的自由结果。开环基线与修正
-算例都不含第四脉冲，两者在同一终端协议下比较。
+一段段首修正打靶，终端速度是修正律作用后的自由结果。开环基准与修正
+算例都不含第四脉冲，两者在同一末端脉冲方案下比较。
 
 段数下限
 --------
@@ -47,9 +47,9 @@
 ADR 0080 引用的 DRO 单周期 STM 2 范数约 3e6，若要求每段放大不超过
 10 倍，则每周期段数不少于 ``ceil(log10(3e6) / log10(10)) = 7``。脚本
 同时测量本种子实际的 CR3BP 单周期 STM 范数并给出同式下限，再记录
-高保真相对 STM 的实测每段放大与每周期放大。两种口径都写进结果表，
+高保真相对 STM 的实测每段放大与每周期放大。两种定义都写进结果表，
 因为实测值可能与 3e6 参考量级不一致。最大段放大在接近段是局部非正态
-峰值，观测阶段的段数是否足够以绕飞段实测放大列为准。
+峰值，绕飞段的段数是否足够，以绕飞段实测放大列为准。
 
 段网格
 ------
@@ -65,17 +65,17 @@ ADR 0080 引用的 DRO 单周期 STM 2 范数约 3e6，若要求每段放大不�
 地球点质量、月球第三体、太阳与金星、木星第三体。加地球非球形换成
 EGM96 地球 10 阶，加月球非球形再换成 GRGM900C 月球 60 阶并补间接项。
 全模型在月球非球形基础上加地球与月球固体潮、炮弹光压与地月圆锥阴影，
-与 #961 的全模型一致。绕飞振幅取基准面内 1 km、法向 0.4 km 与放大档
+与 #961 的全模型一致。绕飞振幅取基准面内 1 km、法向 0.4 km，以及放大一倍的
 面内 2 km、法向 0.8 km。
 
 指标
 ----
 
-终端误差在 CR3BP 标称目标的月心 LVLH 系下比较，位置门限 100 m，速度
+终端误差在 CR3BP 标称目标的月心 LVLH 系下比较，位置阈值 100 m，速度
 照实报告。总速度增量按每个脉冲历元的合矢量范数求和，开环基准取 CR3BP
 标称计划不含第四脉冲的前三脉冲之和，增加比例超过 10% 记为不满足。
-禁入球违约比例与
-走廊可见性按每周期 400 点并补段边界的采样统计。修正脉冲另按接近、
+禁入球阈值比与
+走廊可见比例按每周期 400 点并补段边界的采样统计。修正脉冲另按接近、
 绕飞与撤离三个阶段分别求和，便于判断速度增量预算被哪个阶段占用。
 
 修正律
@@ -225,7 +225,7 @@ FORCE_SUBSET_LABELS = {
     "full": "全模型",
 }
 
-#: 验收门限。
+#: 验收阈值。
 POSITION_THRESHOLD_KM = 0.1
 DV_INCREASE_THRESHOLD = 0.10
 KEEP_OUT_VIOLATION_THRESHOLD = 0.05
@@ -234,7 +234,7 @@ KEEP_OUT_VIOLATION_THRESHOLD = 0.05
 REFERENCE_MONODROMY_NORM = 3.0e6
 ALLOWED_SEGMENT_AMPLIFICATION = 10.0
 
-#: 快速档参数。接近、绕飞与撤离各 1 个周期，使标称脉冲落在段边界上。
+#: 快速模式参数。接近、绕飞与撤离各 1 个周期，使标称脉冲落在段边界上。
 QUICK_PERIODS = 3.0
 QUICK_GRID = 9
 QUICK_AMPLITUDE = 0.001
@@ -244,7 +244,7 @@ QUICK_EARTH_DEGREE = 2
 QUICK_MOON_DEGREE = 10
 QUICK_SAMPLE_POINTS_PER_PERIOD = 120
 
-#: 完整档力模型阶次。
+#: 完整模式的力模型阶次。
 DEFAULT_EARTH_DEGREE = 10
 DEFAULT_MOON_DEGREE = 60
 DEFAULT_MAX_STEP = 1800.0
@@ -255,8 +255,8 @@ _MAX_STEPS = 200_000
 #: 历元匹配的相对容差，以频闪周期为单位。
 _TIME_TOL = 1e-9
 
-#: 结果 JSON 的终端协议标记。合并前必须逐份校验，旧版四脉冲结果不得混入。
-TERMINAL_PROTOCOL = {
+#: 结果 JSON 的末端脉冲方案标记。合并前必须逐份校验，旧版四脉冲结果不得混入。
+TERMINAL_SCHEME = {
     "fourth_pulse": False,
     "reference": "CR3BP nominal relative state at t3 without the fourth pulse",
 }
@@ -324,10 +324,10 @@ class TrajectoryMetrics:
 
     Attributes:
         min_distance_km: 全程最小相对距离，km。
-        keep_out_violation_fraction: 全程禁入球违约比例。
+        keep_out_violation_fraction: 全程禁入球阈值比。
         flyaround_min_distance_km: 绕飞段最小相对距离，km。
         flyaround_max_distance_km: 绕飞段最大相对距离，km。
-        flyaround_keep_out_violation_fraction: 绕飞段禁入球违约比例。
+        flyaround_keep_out_violation_fraction: 绕飞段禁入球阈值比。
         visibility_radial: 各走廊半角下相对目标当地径向的可见比例。
         visibility_antisun: 各走廊半角下相对反太阳方向的可见比例。
         flyaround_visibility_radial: 绕飞段各走廊半角下的径向可见比例。
@@ -420,7 +420,7 @@ class CaseResult:
         mean_period_stm_norm: 各频闪周期组合 STM 2 范数的几何平均值。
         meets_position: 终端位置误差是否不超过 100 m。
         meets_dv_increase: 速度增量增加比例是否不超过 10%。
-        meets_keep_out: 禁入球违约比例是否不超过 5%。
+        meets_keep_out: 禁入球阈值比是否不超过 5%。
         elapsed_s: 算例耗时，s。
     """
 
@@ -733,9 +733,9 @@ def replay_nominal_relative_states(
     """在给定时刻复飞 CR3BP 标称计划并返回相对状态。
 
     目标按种子状态传播。追踪器从计划起点出发，在每个标称脉冲时刻施加
-    脉冲，时刻与脉冲时刻匹配时节点取脉冲后状态，与高保真侧段首施加
-    脉冲后的口径一致。``exclude_terminal_pulse=True`` 时跳过计划末脉冲，
-    用于不含第四脉冲的终端协议。
+    脉冲，时刻与脉冲时刻匹配时节点取脉冲后状态，与高保真侧在段首施加脉冲
+    的处理方式一致。``exclude_terminal_pulse=True`` 时跳过计划末脉冲，
+    用于不含第四脉冲的末端脉冲方案。
 
     Args:
         dynamics: 地月 CR3BP 动力学。
@@ -972,7 +972,7 @@ def build_nominal_plan(
     orbit = _build_target_orbit(dynamics, seed, orbit_end, points)
     design = _design_flyaround(dynamics, orbit, seed, model, t1, t2)
     plan = _build_impulse_plan(orbit, dynamics, seed, design, model, times)
-    # 终端协议不含第四脉冲。``_build_impulse_plan`` 的终端相对状态是脉冲后
+    # 末端脉冲方案不含第四脉冲。``_build_impulse_plan`` 的终端相对状态是脉冲后
     # 状态，减去第四脉冲得到同一历元的脉冲前状态。
     terminal_pulse = np.asarray(plan.dvs_synodic[-1], dtype=float)
     nominal_terminal_synodic = np.asarray(
@@ -1351,7 +1351,7 @@ def run_case(
         tracker = states[-1].copy()
 
     terminal_et = float(coarse_ets[-1])
-    # 终端协议不含第四脉冲。末段在段首由修正律打靶终端位置，任务在
+    # 末端脉冲方案不含第四脉冲。末段在段首由修正律打靶终端位置，任务在
     # 最后一段传播结束时终止，开环路径同样不施加第四脉冲。
     terminal_state = tracker.copy()
     _fill_metric_state(tracker_metric, metric_filled, metric_ets, terminal_et, terminal_state)
@@ -1504,8 +1504,8 @@ def _law_description(results: Sequence[CaseResult]) -> str:
     )
 
 
-def _terminal_protocol_description(results: Sequence[CaseResult]) -> str:
-    """按本批实际修正律生成终端协议说明。"""
+def _terminal_scheme_description(results: Sequence[CaseResult]) -> str:
+    """按本批实际修正律生成末端脉冲方案说明。"""
     law_text = {
         "position": ("修正算例的终端位置由最后一段段首修正打靶，终端速度是修正律作用后的自由结果"),
         "velocity": ("修正算例的末段只把段首速度拉回标称，终端位置与速度都不再由最后一段保证"),
@@ -1514,10 +1514,10 @@ def _terminal_protocol_description(results: Sequence[CaseResult]) -> str:
         ),
     }
     laws = sorted({result.config.law for result in results if result.config.corrected})
-    head = "终端协议不含标称计划第四脉冲。任务在末段传播结束时终止。"
-    tail = "开环基线与修正算例都不施加第四脉冲。"
+    head = "末端脉冲方案不含标称计划第四脉冲。任务在末段传播结束时终止。"
+    tail = "开环基准与修正算例都不施加第四脉冲。"
     if not laws:
-        return head + "本批没有逐段修正算例，终端协议只作用于开环基线。" + tail
+        return head + "本批没有逐段修正算例，末端脉冲方案只作用于开环基准。" + tail
     if len(laws) == 1:
         body = law_text[laws[0]] + "。"
     else:
@@ -1682,14 +1682,14 @@ def _format_markdown(
                 f"不超过 5% 的段数为 {'、'.join(str(value) for value in counts)}。"
             )
         else:
-            lines.append("全模型下没有算例同时满足三项门限。")
+            lines.append("全模型下没有算例同时满足三项阈值。")
         position_ok = all(result.meets_position for result in full_corrected)
         keep_out_ok = all(result.meets_keep_out for result in full_corrected)
         dv_ok = any(result.meets_dv_increase for result in full_corrected)
         lines.append(
-            f"全模型逐段算例的终端位置门限{'全部满足' if position_ok else '未全部满足'}，"
-            f"禁入球门限{'全部满足' if keep_out_ok else '未全部满足'}，"
-            f"速度增量门限{'至少一个算例满足' if dv_ok else '没有一个算例满足'}。"
+            f"全模型逐段算例的终端位置阈值{'全部满足' if position_ok else '未全部满足'}，"
+            f"禁入球阈值{'全部满足' if keep_out_ok else '未全部满足'}，"
+            f"速度增量阈值{'至少一个算例满足' if dv_ok else '没有一个算例满足'}。"
         )
         for result in full_corrected:
             lines.append(
@@ -1713,9 +1713,9 @@ def _format_markdown(
             f"{largest.departure_correction_dv_m_s:.6f} m/s。"
         )
     else:
-        lines.append("本批结果没有全模型逐段修正算例，未评估全模型的三项门限。")
+        lines.append("本批结果没有全模型逐段修正算例，未评估全模型的三项阈值。")
     lines.append(_law_description(corrected_all))
-    lines.append(_terminal_protocol_description(corrected_all))
+    lines.append(_terminal_scheme_description(corrected_all))
     lines.append(
         "段放大是高保真相对 STM 的 2 范数，周期放大是同周期内各段 STM 依次"
         "相乘后的 2 范数。段数下限按单周期 STM 范数与每段允许 10 倍放大给出。"
@@ -1724,7 +1724,7 @@ def _format_markdown(
     lines.append(
         f"本种子实测 CR3BP 单周期 STM 2 范数为 {monodromy_norm:.4e}，"
         f"按每段 10 倍放大给出 {lower_bound} 段下限。ADR 0080 的 3e6 参考量级"
-        f"按同一公式给 {reference_lower} 段参考下限，本表同时列出两种口径。"
+        f"按同一公式给 {reference_lower} 段参考下限，本表同时列出两种取值的下限。"
     )
     if full_corrected:
         base_amplitude = min(result.config.inplane_km for result in full_corrected)
@@ -1782,7 +1782,7 @@ def _format_markdown(
                 "绕飞段最大段放大在 "
                 + "、".join(str(value) for value in below)
                 + f" 段时均低于 {ALLOWED_SEGMENT_AMPLIFICATION:g}，"
-                "观测阶段的段数下限可由该项直接对照。"
+                "绕飞段的段数下限可由该项直接对照。"
             )
         elif below and above:
             lines.append(
@@ -1822,12 +1822,12 @@ def _format_markdown(
                     str(value)
                     for value in sorted({result.config.segments_per_period for result in meeting})
                 )
-                + " 段时满足三项门限。"
+                + " 段时满足三项阈值。"
             )
         elif len(tested_counts) >= 2:
             lines.append(
                 "仅提高修正频率不能把总速度增量压到开环 CR3BP 的 1.1 倍以内，"
-                "需要把标称转移与绕飞放到高保真相对动力学下重新设计。"
+                "需要把标称计划与绕飞放到高保真相对动力学下重新设计。"
             )
         else:
             lines.append(
@@ -1873,7 +1873,7 @@ def _json_payload(
             "dv_increase_ratio": DV_INCREASE_THRESHOLD,
             "keep_out_violation_fraction": KEEP_OUT_VIOLATION_THRESHOLD,
         },
-        "terminal_protocol": dict(TERMINAL_PROTOCOL),
+        "terminal_scheme": dict(TERMINAL_SCHEME),
         "results": [_case_payload(result) for result in results],
     }
 
@@ -1925,8 +1925,8 @@ def _case_payload(result: CaseResult) -> dict[str, Any]:
 #: 合并时必须一致的 seed 字段。
 _MERGE_SEED_KEYS = ("period_tu", "rotation_number", "amplitude", "grid")
 
-#: 合并时必须一致的 config 字段。分片之间允许不同的是力项子集、振幅、
-#: 段数、开环开关与耗时。
+#: 合并时必须一致的 config 字段。各份结果之间允许不同的是力项子集、
+#: 振幅、段数、开环开关与耗时。
 _MERGE_CONFIG_KEYS = (
     "epoch",
     "periods",
@@ -1944,24 +1944,24 @@ _MERGE_CONFIG_KEYS = (
 
 
 def _validate_merge_payloads(payloads: Sequence[dict[str, Any]]) -> None:
-    """校验合并输入的终端协议、种子与关键配置一致。
+    """校验合并输入的末端脉冲方案、种子与关键配置一致。
 
-    旧版四脉冲结果没有 ``terminal_protocol``，其开环基准与当前协议不同，
+    旧版四脉冲结果没有 ``terminal_scheme``，其开环基准与当前脉冲方案不同，
     必须拒绝，不能原样拼进新表。
 
     Args:
         payloads: 各结果 JSON 的字典列表。
 
     Raises:
-        ValueError: 输入为空、缺少字段、终端协议不是当前版本，或种子、
+        ValueError: 输入为空、缺少字段、末端脉冲方案不是当前版本，或种子、
             关键配置与 STM 下限不一致。
     """
     if not payloads:
         raise ValueError("合并输入不能为空")
     first = payloads[0]
-    if "terminal_protocol" not in first:
+    if "terminal_scheme" not in first:
         raise ValueError(
-            "合并输入缺少终端协议字段 terminal_protocol，可能是旧版四脉冲结果，请用当前脚本重跑"
+            "合并输入缺少末端脉冲方案字段 terminal_scheme，可能是旧版四脉冲结果，请用当前脚本重跑"
         )
     for key in ("seed", "config", "results", "stm_bound"):
         if key not in first:
@@ -1969,10 +1969,10 @@ def _validate_merge_payloads(payloads: Sequence[dict[str, Any]]) -> None:
     first_seed = first["seed"]
     first_config = first["config"]
     for index, payload in enumerate(payloads, start=1):
-        protocol = payload.get("terminal_protocol")
-        if protocol != TERMINAL_PROTOCOL:
+        protocol = payload.get("terminal_scheme")
+        if protocol != TERMINAL_SCHEME:
             raise ValueError(
-                f"第 {index} 个合并输入的终端协议与当前脚本不一致，"
+                f"第 {index} 个合并输入的末端脉冲方案与当前脚本不一致，"
                 "可能是旧版四脉冲结果，请用当前脚本重跑"
             )
         seed = payload.get("seed")

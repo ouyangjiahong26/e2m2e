@@ -1,6 +1,6 @@
-"""ECOM 光压模型的构造与序列化契约。
+"""ECOM 光压模型的构造与序列化约定。
 
-验证 DYB 系数校验、拷贝语义与 ``to_rust_spec`` 序列化；物理行为由
+验证 DYB 系数校验、拷贝语义与 ``to_rust_spec`` 序列化。物理行为由
 ``physics/test_ecom_srp.py`` 的 Rust 编译传播验证。
 """
 

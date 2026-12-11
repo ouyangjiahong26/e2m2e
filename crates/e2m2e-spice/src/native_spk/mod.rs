@@ -1,14 +1,14 @@
 //! 纯 Rust 星历注册表与链式求值（ADR 0051，#639 Phase A）。
 //!
-//! - 注册表：进程级 `RwLock<Vec<Arc<LoadedKernel>>>`，按**加载顺序**存放；
+//! - 注册表：进程级 `RwLock<Vec<Arc<LoadedKernel>>>`，按加载顺序存放。
 //!   查询路径在读锁下克隆 `Arc` 快照，求值期间不持锁（Rayon 并行安全）。
 //! - 选段优先级复刻 CSPICE `spksfs` 的“后加载者生效”：内核按逆加载序、
 //!   段按逆文件内顺序扫描，首个 `body == 节点 && dc0 <= et <= dc1` 的段胜出。
-//! - 链式求值复刻 `spkgeo.c` 的**首个公共节点**语义：target 与 observer 各自
+//! - 链式求值复刻 `spkgeo.c` 的首个公共节点语义：target 与 observer 各自
 //!   沿段图 `center` 向上累加状态到首个公共节点后相减。加法折叠顺序与
 //!   `spkgeo.c` 逐操作一致（逐位一致的关键，不得改成各自归算 SSB 再相减）。
-//! - BPC 段（`center: None`）不参与选段；`dtype != 2`、`frame != 1` 命中即
-//!   硬报错，任何情况不回退 CSPICE（ADR 0020）。
+//! - BPC 段（`center: None`）不参与选段。`dtype != 2`、`frame != 1` 命中即
+//!   硬报错，任何情况不改用 CSPICE（ADR 0020）。
 
 pub mod daf;
 pub mod spk2;
@@ -16,7 +16,7 @@ pub mod spk2;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, RwLock};
 
-/// 解析/求值错误。全部硬失败——不存在回退 CSPICE 的路径。
+/// 解析/求值错误。全部硬失败，没有改用 CSPICE 的路径。
 #[derive(Debug, Clone, PartialEq)]
 pub enum DafSpkError {
     /// 非 DAF 容器（`locidw != "DAF/"`）。文本内核（tls/tpc/tf）属预期情况，
@@ -103,7 +103,7 @@ pub fn unload(path: &Path) {
 /// 按给定路径次序重排注册表，次序即优先级（末位最高）。
 ///
 /// `SPICEManager` 按实例计数装卸内核，CSPICE 池里同一文件的生效位置是它最近
-/// 一条实例的位置；部分卸载后该位置可能前移，注册表须跟着重排，否则 Rust
+/// 一条实例的位置。部分卸载后该位置可能前移，注册表须跟着重排，否则 Rust
 /// 查询的优先级与 Python 池分叉。未列入 `order` 的条目保持相对次序并排在最前
 /// （正常流程不会出现，它们不是经 `furnish_kernel` 登记的路径）。
 pub fn reorder(order: &[PathBuf]) {
@@ -146,7 +146,7 @@ pub fn daf_file_segment_counts() -> (usize, usize) {
     (spk, pck)
 }
 
-/// 全部已注册段的只读快照（测试与对拍用）。
+/// 全部已注册段的只读快照（测试与数值比对用）。
 pub fn segments() -> Vec<(PathBuf, daf::DafSegment)> {
     store()
         .iter()
@@ -192,7 +192,7 @@ fn find_segment(
     None
 }
 
-/// 求一段（命中段）在 `et` 的状态；Type/Frame 不支持即硬报错。
+/// 求一段（命中段）在 `et` 的状态。Type/Frame 不支持即硬报错。
 fn evaluate_leg(
     kernel: &LoadedKernel,
     seg: &daf::DafSegment,
@@ -218,7 +218,7 @@ pub fn state(target: i32, et: f64, observer: i32) -> Result<[f64; 6], DafSpkErro
     // ── target 链（spkgeo.c：ctarg/starg，至多 20 个节点）──
     // 链深 >= 20 时 CSPICE 走 `if (i__ == 20)` 分支继续上溯并把新腿折入
     // STARG(20)（"settle for the last common node"），本实现到此截断（真实
-    // 内核链深 <= 3，不可达；ADR 0051 记为已接受简化）。
+    // 内核链深 <= 3，不可达。ADR 0051 记为已接受简化）。
     let mut nodes: Vec<i32> = vec![target];
     let mut starg: Vec<[f64; 6]> = vec![[0.0; 6]]; // STARG(1) 恒为零向量
     let mut found = true;
@@ -252,7 +252,7 @@ pub fn state(target: i32, et: f64, observer: i32) -> Result<[f64; 6], DafSpkErro
         match find_segment(&kernels, cobs, et) {
             Some((kernel, seg)) => {
                 let leg = evaluate_leg(kernel, seg, et)?;
-                // legs == 0：直接赋值（spkgeo.c 原样）；之后逐腿累加。
+                // legs == 0：直接赋值（spkgeo.c 原样）。之后逐腿累加。
                 if legs == 0 {
                     sobs = leg;
                 } else {

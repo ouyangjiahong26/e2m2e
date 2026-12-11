@@ -2,14 +2,14 @@
 
 误差仿真的三轨道结构（§1.5.1）：
 
-- **目标轨道**：标称轨道（FR1 设计产物），只作参照
-- **真实轨道**：入轨时刻相对目标加测定轨扰动（式 5.38），以“实际”力
+- 目标轨道：标称轨道（FR1 设计结果），只作参照
+- 真实轨道：入轨时刻相对目标加测定轨扰动（式 5.38），以“实际”力
   模型外推，模拟探测器的真实状态
-- **测量轨道**：每个控制时刻相对真实轨道加测定轨扰动（式 5.39），以
+- 测量轨道：每个控制时刻相对真实轨道加测定轨扰动（式 5.39），以
   “理论”力模型外推，控制量基于它计算
 
-控制量施加于真实轨道；执行误差按式 5.40 分段（< Delta v_min 不开机、小量
-绝对误差、大量相对误差、> Delta v_max 判失败）；真实轨道与控制轨道的力模型
+控制量施加于真实轨道。执行误差按式 5.40 分段（< Delta v_min 不开机、小量
+绝对误差、大量相对误差、> Delta v_max 判失败）。真实轨道与控制轨道的力模型
 差异为表 5-3 双配置，其中光压误差每控制弧段重新抽样、弧段内固定（表
 5-3 脚注）。蒙特卡洛对每个样本独立抽样运行（§1.7，DFH 惯例 100 次），
 统计总 Delta v、最大 Delta v 与失败次数。
@@ -56,7 +56,7 @@ __all__ = [
 
 
 #: 地月系统质量参数与特征尺度（与 e2m2e/dfh/cr3bp_orbits.py 的
-#: earth_moon_system 一致，保证会合系转换与 design 链路同约定）。
+#: earth_moon_system 一致，保证会合系转换与 design 计算流程的约定相同）。
 #: 自 ADR 0022 起统一使用 DE421 基准，废弃 1965 旧值。
 EARTH_MOON_MU = Datum.DE421.mu
 _CHAR_LENGTH_KM = Datum.DE421.char_length_km
@@ -95,7 +95,7 @@ class NominalOrbit:
         self._states = np.column_stack(
             [
                 ephemeris.position_km[keep],
-                ephemeris.velocity_mps[keep] / 1000.0,  # m/s → km/s
+                ephemeris.velocity_mps[keep] / 1000.0,  # 由 m/s 换算为 km/s
             ]
         )
 
@@ -116,7 +116,7 @@ class RustPropagator:
     """Rust 编译力模型传播器（``StmPropagator`` 实现，单样本）。
 
     直接调 ``propagate_compiled*_py`` （不经 ``ForceModel``），绕开其 STM
-    路径对 SRP 的排除（站保控制模型含光压，STM 必须含光压贡献；Rust 侧
+    路径对 SRP 的排除（站保控制模型含光压，STM 必须含光压贡献，Rust 侧
     已补 SRP 雅可比，见 ``compiled.rs::acceleration_and_jacobian``）。
     """
 
@@ -188,8 +188,8 @@ class RustPropagator:
         """无 STM 传播，返回 ``(n, 6)`` 状态序列。
 
         走 STM 传播路径（``propagate_compiled_stm_py``）：``propagate_compiled``
-        的步长无上限，稀疏 t_eval 下自适应步长失控（实测 2 点 vs 31 点
-        网格 30 天结果差 22 万 km）；STM 路径受 ``max_step`` 限制，网格
+        的步长无上限，稀疏 t_eval 下自适应步长失控（实测 2 点与 31 点两种
+        网格的 30 天结果差 22 万 km）。STM 路径受 ``max_step`` 限制，网格
         无关。STM 计算为附带成本。
         """
         t_eval, prepended = self._align_t_eval(t0, t_eval)
@@ -209,7 +209,7 @@ class RustPropagator:
 
 
 class PropagatorFactory:
-    """力模型配置 → 传播器工厂（真实力模型的光压乘子每弧段可换）。
+    """由力模型配置构造传播器的工厂（真实力模型的光压乘子每弧段可换）。
 
     容差/步长取站保统计量级够用的默认（1e-10、3600 s）：评估对象是统计
     特征（±30% 量级），更紧的容差只增加耗时。
@@ -234,7 +234,7 @@ class PropagatorFactory:
     def _forces_py(
         self, force_config: dict[str, Any], srp_cr_scale: float = 1.0
     ) -> list[tuple[Any, ...]]:
-        """力配置 → Rust 元组列表；光压乘子乘到 srp 的 cr 或 ecom_srp 的 dyb[0]。"""
+        """把力配置转换为 Rust 元组列表。光压乘子乘到 srp 的 cr 或 ecom_srp 的 dyb[0]。"""
         fm = ForceModel.from_config(force_config, self._system)
         out: list[tuple[Any, ...]] = []
         for entry in fm._entries:  # noqa: SLF001  # 与 force_model 内部一致
@@ -321,10 +321,10 @@ class MonteCarloResult:
     def sk_statistic(self) -> SKStatistic:
         """组装 SK_STATISTIC 表（3 列或 5 列版）。
 
-        无角动量管理时 3 列（仿真序号/总 Delta v/最大 Delta v，序号在写出时追加）；
+        无角动量管理时 3 列（仿真序号/总 Delta v/最大 Delta v，序号在写出时追加）。
         含角动量管理时 5 列（追加姿态总 Delta v、姿态独立 Delta v）。
 
-        对齐外部工具口径：失败样本不写统计行。
+        与外部工具的约定一致：失败样本不写统计行。
         """
         keep = ~self.failed_mask
         if self.attitude_delta_v.size > 0:
@@ -361,8 +361,8 @@ class SingleSampleSimulation:
         thrust_error: 分段控制误差模型
         srp_error: 光压弧段误差模型
         thrust_total_mps: 累计 Delta v 上限（超过判失败）
-        factory: 传播器工厂（控制/真实力模型由 ``force_config_ctrl/true`` 构造）
-        force_config_ctrl: 控制（理论）力模型配置
+        factory: 传播器工厂（标称力模型与真实力模型由 ``force_config_ctrl/true`` 构造）
+        force_config_ctrl: 标称（理论）力模型配置
         force_config_true: 真实（实际）力模型配置
         sampler: 标准正态采样器
         engine_layout: 姿态发动机布局（None 表示无角动量管理）
@@ -409,15 +409,15 @@ class SingleSampleSimulation:
         nominal = self.nominal
         t0 = nominal.t_start
 
-        # 式 5.37：测量初值相对目标扰动；式 5.38：真实初值相对测量扰动
+        # 式 5.37：测量初值相对目标扰动。式 5.38：真实初值相对测量扰动
         x_meas = self.nav_error.perturb(nominal.state_at(t0), self.sampler)
         x_true = self.nav_error.perturb(x_meas, self.sampler)
 
         prop_ctrl = self.factory.make(self.force_config_ctrl)
 
-        # DFH 惯例（MANEUVERS 结构，golden 实测）：t0 为参考行（Delta v=0），
+        # DFH 惯例（MANEUVERS 结构，参照数据实测）：t0 为参考行（Delta v=0），
         # 控制动作发生在 t0 + k·间隔（k = 1..NumControls-2，共
-        # NumControls-2 次）；总时长 (NumControls-1)·间隔，最后一个控制
+        # NumControls-2 次）。总时长 (NumControls-1)·间隔，最后一个控制
         # 时刻（跨度终点）不施加控制。
         maneuver_times = [t0]
         maneuver_dv = [0.0]
@@ -485,9 +485,9 @@ class SingleSampleSimulation:
                 delta_m_cum += _compute_dm(srp_torque, t_k - t_prev)
 
             # 判断事件类型
-            # is_orbital：无角动量管理时所有事件都是轨道控制；有管理时按事件表
+            # is_orbital：无角动量管理时所有事件都是轨道控制。有管理时按事件表
             # 或同步模式（卸载间隔=0 与轨道控制合并）判定。has_mm=False 时不可
-            # 用 ``t_k in orbital_times`` 判定——orbital_times 仅在有 MM 时构造。
+            # 用 ``t_k in orbital_times`` 判定，因为 orbital_times 仅在有 MM 时构造。
             is_orbital = not has_mm or t_k in orbital_times or self.momentum_interval_sec <= 0
             is_momentum = has_mm and (t_k in momentum_times or self.momentum_interval_sec <= 0)
 
@@ -590,7 +590,7 @@ class SingleSampleSimulation:
 
                 if dv_r_orbital is not None:
                     x_true = x_true.copy()
-                    x_true[3:] += dv_r_orbital / 1000.0  # 施加于真实轨道（m/s → km/s）
+                    x_true[3:] += dv_r_orbital / 1000.0  # 施加于真实轨道（由 m/s 换算为 km/s）
 
             # 清零累积角动量（卸载完成）
             if has_mm:
@@ -617,7 +617,7 @@ _CTX: dict[str, Any] = {}
 
 
 def _kernel_paths(kernel_dir: str | None = None) -> list[str]:
-    """Rust cspice 域的内核清单（对齐 dfh/design_orbit 的 _BODY_FIXED_KERNELS）。"""
+    """Rust cspice 域的内核清单（与 dfh/design_orbit 的 _BODY_FIXED_KERNELS 一致）。"""
     import os
 
     kernel_dir = kernel_dir or os.environ.get(
@@ -626,7 +626,7 @@ def _kernel_paths(kernel_dir: str | None = None) -> list[str]:
     paths = []
     # SPICEEarthPredictedKernel.bpc 在 earth_latest_high_prec.bpc 之前加载：
     # 历史 PCK 覆盖终点之外的时段（未来历元）由预测数据补齐，重叠段仍取
-    # 后加载的历史高精度数据（对齐 design_orbit._BODY_FIXED_KERNELS）。
+    # 后加载的历史高精度数据（与 design_orbit._BODY_FIXED_KERNELS 一致）。
     for name in [
         "de440s.bsp",
         "de430.bsp",
@@ -645,12 +645,12 @@ def _kernel_paths(kernel_dir: str | None = None) -> list[str]:
 
 
 def _init_worker(params: dict[str, Any]) -> None:
-    """worker ?????? SPICE ????"""
+    """子进程初始化：加载 SPICE 内核并构造星历系统。"""
     from ...data.kernels.manager import SPICEManager
     from ..design.design_orbit import load_design_kernels
 
     mgr = SPICEManager()
-    # 完整内核（行星历 + body-fixed 帧 + 行星名注册），与 design 链路一致
+    # 完整内核（行星历 + body-fixed 帧 + 行星名注册），与 design 计算流程一致
     load_design_kernels(mgr, params["kernel_dir"])
     sys = EphemerisSystem(bodies=params["bodies"], spice=mgr, origin=params["observer"])
     sys.coordinate_system = CoordinateSystem(
@@ -833,10 +833,10 @@ def run_monte_carlo(
     """运行蒙特卡洛站保仿真（DFH 功能码 2 的数值核心）。
 
     Args:
-        nominal_ephemeris: 标称轨道星历（FR1 ``design_orbit`` 产物）
+        nominal_ephemeris: 标称轨道星历（FR1 ``design_orbit`` 的结果文件）
         spice: SPICE 管理器（``n_workers>1`` 时仅用于构造标称视图）
         system: 星历动力学系统（地心 ICRF）
-        force_config_ctrl: 控制（理论）力模型配置（表 5-3 左列）
+        force_config_ctrl: 标称（理论）力模型配置（表 5-3 左列）
         force_config_true: 真实（实际）力模型配置（表 5-3 右列）
         control_mode: 1=目标点宽松、2=目标点严格、3=特征点
         special_mode: 特征点模式 1=Lissajous、2=Halo/NRHO
@@ -850,7 +850,7 @@ def run_monte_carlo(
         thrust_*: 分段控制误差参数（§1.5.2）
         srp_error_level: 光压弧段随机误差量级（百分比/100）
         seed: 随机种子（同种子同结果）
-        n_workers: 进程池大小（>1 时样本并行；需 ``kernel_dir`` 供 worker
+        n_workers: 进程池大小（>1 时样本并行，需 ``kernel_dir`` 供工作进程
             重建 SPICE 上下文）
         kernel_dir: SPICE 内核目录（``n_workers>1`` 时必填）
         engine_layout: ``EngineLayout`` 实例（None 表示无角动量管理）

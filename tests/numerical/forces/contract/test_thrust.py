@@ -1,4 +1,4 @@
-"""ImpulsiveBurn / FiniteBurn 定义与 API 契约。"""
+"""ImpulsiveBurn / FiniteBurn 定义与 API 约定。"""
 
 import dataclasses
 

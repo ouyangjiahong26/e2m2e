@@ -2,12 +2,12 @@
 
 ``Facade`` 留七个任务级能力（design_orbit/control_orbit/transfer_design/
 mission_architecture_search/low_thrust_preliminary/orbit_propagation/
-spacetime_transform）；``e2m2e.api.catalog.Catalog`` 承担轨道库
-数据管理与族生成；``e2m2e.api.spatiography.Spatiography`` 承担分区分析。
+spacetime_transform）。``e2m2e.api.catalog.Catalog`` 承担轨道库
+数据管理与族生成。``e2m2e.api.spatiography.Spatiography`` 承担分区分析。
 ``Facade`` 是组合根：``Facade().catalog`` / ``Facade().spatiography``
-向进程内调用方交出另外两类；唯一工具清单扫描 ``Facade().exposed_apis``
-——MCP/CLI/sidecar 都从这一份清单派生（ADR 0014 决策 2，扫描根由
-ADR 0043 拓宽）。方法带 ``mcp_exposed`` 元数据；算法层保留细粒度 API
+向进程内调用方交出另外两类。唯一工具清单扫描 ``Facade().exposed_apis``，
+MCP/CLI/sidecar 都从这一份清单派生（ADR 0014 决策 2，扫描根由
+ADR 0043 拓宽）。方法带 ``mcp_exposed`` 元数据。算法层保留细粒度 API
 （专家用）。
 """
 
@@ -133,7 +133,7 @@ def _result_triplet(result: Any) -> tuple[ConvergenceState, FailureCause, str]:
 
 
 def _details_to_dict(details: Any) -> dict[str, Any]:
-    """把 details dataclass 转为 JSON 兼容 dict（ndarray → list）。"""
+    """把 details dataclass 转为 JSON 兼容 dict（ndarray 转 list）。"""
     if details is None:
         return {}
     if isinstance(details, dict):
@@ -149,7 +149,7 @@ def _details_to_dict(details: Any) -> dict[str, Any]:
 
 #: 长任务 Facade 进度回调形状：``cb(fraction, message=None)``，fraction in
 #: [0, 1] 单调不减（0.0 = 开始，1.0 = 完成）。MCP 层经 progressToken 把
-#: 它桥接到 ``notifications/progress``；进度语义按任务定义：转移搜索按
+#: 它桥接到 ``notifications/progress``。进度语义按任务定义：转移搜索按
 #: 网格任务（WSB 与 MGA 两条搜索暴露 delta 回调），族生成为阶段级（单次
 #: Rust 调用，逐成员进度待 Rust 侧通道，见 #576 Phase 2 记录）。
 ProgressCallback = Callable[[float, str | None], None]
@@ -158,7 +158,7 @@ ProgressCallback = Callable[[float, str | None], None]
 def _emit_progress(
     callback: ProgressCallback | None, fraction: float, message: str | None = None
 ) -> None:
-    """进度上报安全垫：无回调直通；回调异常吞掉（进度失败不中断计算）。"""
+    """进度上报安全垫：无回调直通。回调异常吞掉（进度失败不中断计算）。"""
     if callback is None:
         return
     with contextlib.suppress(Exception):
@@ -168,9 +168,9 @@ def _emit_progress(
 def _grid_progress(
     callback: ProgressCallback | None, total: int, label: str
 ) -> Callable[[int], None] | None:
-    """网格搜索 delta 回调 → fraction 适配器（#576）。
+    """网格搜索 delta 回调转 fraction 回调的适配器（#576）。
 
-    搜索内核每完成一个网格任务发一次 ``delta``；映射到 (0.1, 0.9) 区间，起止两端
+    搜索内核每完成一个网格任务发一次 ``delta``。映射到 (0.1, 0.9) 区间，起止两端
     由调用方上报。无回调返回 None（零开销直通）。两条网格搜索路径（WSB、MGA）共用
     此实现，避免进度区间/钳位/措辞各自漂移。
     """
@@ -190,10 +190,10 @@ def _grid_progress(
 def _wsb_search_progress(
     callback: ProgressCallback | None, request: TransferDesignRequest
 ) -> Callable[[int], None] | None:
-    """weak_stability_boundary 网格搜索 delta 回调 → fraction 适配器（#576）。
+    """weak_stability_boundary 网格搜索 delta 回调转 fraction 回调的适配器（#576）。
 
     WSB 是首个暴露搜索进度回调的转移路径（Rust 侧每完成一个
-    ``(sun_phase, tof)`` 网格任务发一次 delta）；非 WSB 或无回调返回 None
+    ``(sun_phase, tof)`` 网格任务发一次 delta）。非 WSB 或无回调返回 None
     （零开销直通）。
     """
     if callback is None or request.transfer_type != "weak_stability_boundary":
@@ -213,23 +213,23 @@ def _wsb_search_progress(
 def _mga_search_progress(
     callback: ProgressCallback | None, total: int
 ) -> Callable[[int], None] | None:
-    """MGA 网格搜索 delta 回调 → fraction 适配器（#576）。
+    """MGA 网格搜索 delta 回调转 fraction 回调的适配器（#576）。
 
     ``algorithm/transfer/mga.search_mga_chains`` 每完成一个 (发射历元, leg)
-    批量求解发一次 ``delta=1``；无回调返回 None（零开销直通）。
+    批量求解发一次 ``delta=1``。无回调返回 None（零开销直通）。
     """
     return _grid_progress(callback, total, "MGA 网格搜索")
 
 
 #: J2000 历元（2000-01-01 12:00:00 TDB）的 JD_TDB。ET 秒 = (JD_TDB - 该值)·86400
-#: （ADR 0015：ET 即 TDB 秒；与 algorithm/propagation 的 JD 口径同源）。
+#: （ADR 0015：ET 即 TDB 秒，与 algorithm/propagation 的 JD 定义同源）。
 #: ``SPICEManager`` 未实现 ``EphemerisProvider.jd_tdb_to_et``，故此处纯算术换算，
 #: 不依赖已加载内核。
 _JD_TDB_AT_J2000: float = 2451545.0
 
 
 def _jd_tdb_to_et(jd_tdb: float) -> float:
-    """JD_TDB → SPICE ET 秒（纯算术）。"""
+    """把 JD_TDB 换算为 SPICE ET 秒（纯算术）。"""
     return (float(jd_tdb) - _JD_TDB_AT_J2000) * SECONDS_PER_DAY
 
 
@@ -244,11 +244,11 @@ def _inclusive_step_grid(start: float, end: float, step: float) -> list[float]:
 
 
 def _ephemeris_to_dict(ephemeris: EphemerisTable | None) -> dict[str, Any] | None:
-    """把 ``EphemerisTable`` 序列化为 JSON 兼容 dict（ndarray → list）。
+    """把 ``EphemerisTable`` 序列化为 JSON 兼容 dict（ndarray 转 list）。
 
     迭代 ``dataclasses.fields(EphemerisTable)`` 取全字段（自动跟随容器
     演进），跳过 ``raw_text`` （原始文件文本，程序生成时为空串、读入时为
-    大字符串，下游重建容器不需要）。``times_jd_tdb`` 设计链路不填 → None。
+    大字符串，下游重建容器不需要）。``times_jd_tdb`` 设计流程不填，取 None。
     下游过滤 None 值即可重建 ``EphemerisTable``。``None`` 输入返回 ``None``
     （control 全样本失败时受控星历缺失）。
     """
@@ -268,7 +268,7 @@ def _design_result_to_response(result: OrbitDesignResult) -> DesignOrbitResponse
     ``correction`` 为 None，对应字段输出默认值（mu=None、states/times 空、
     correction_iterations=0）。CR3BP 场景下从 ``cr3bp_orbit`` 提取
     ``states`` / ``times`` / ``mu``，并对参考周期轨道做分类学实测打标
-    （#581，ADR 0042；整条轨迹消费，无额外传播）。
+    （#581，ADR 0042，使用整条轨迹，无额外传播）。
     """
     from e2m2e.algorithm.orbit_taxonomy import classify_orbit
 
@@ -316,8 +316,8 @@ def _control_result_to_response(
 ) -> ControlOrbitResponse:
     """把 ``ControlOrbitResult`` 翻译为 ``ControlOrbitResponse``（含几何字段）。
 
-    ``controlled_ephemeris`` 来自最后一次蒙特卡洛样本（全失败时 None）；
-    ``mu`` 由请求透传——算法层不产 mu，design→control 链式时由调用方注入。
+    ``controlled_ephemeris`` 来自最后一次蒙特卡洛样本（全失败时 None）。
+    ``mu`` 由请求原样传递，算法层不产 mu，design 与 control 链式调用时由调用方注入。
     """
     return ControlOrbitResponse(
         status=result.status,
@@ -341,7 +341,7 @@ class Facade:
     """任务级入口与暴露类组合根（ADR 0043 决策 1）。
 
     ``Facade(config=Config(...))`` 构造注入配置（ADR 0014），只承载
-    任务级方法；轨道库与分区分析分别经 ``self.catalog`` /
+    任务级方法。轨道库与分区分析分别经 ``self.catalog`` /
     ``self.spatiography`` 暴露（决策 2/3），工具清单经 ``exposed_apis``
     跨类扫描（决策 5）。
     """
@@ -353,7 +353,7 @@ class Facade:
             config: 运行配置（api/config.py Config），缺省从环境变量读。
         """
         self._config = config or Config()
-        # 懒导入避免 facade ↔ catalog/spatiography 模块级循环
+        # 懒导入避免 facade 与 catalog/spatiography 之间的模块级循环
         # （两类从本模块取 mcp_exposed 与共享翻译小件）。
         from .catalog import Catalog
         from .spatiography import Spatiography
@@ -367,13 +367,13 @@ class Facade:
 
         长任务工具经 worker 子进程执行时，配置经
         :meth:`Config.to_payload` 随请求下发（#601），子进程用它重建
-        Facade——构造注入对全部工具生效，不再从环境变量静默重建。
+        Facade，因此构造注入对全部工具生效，不再从环境变量静默重建。
         """
         return self._config
 
     @property
     def exposed_apis(self) -> tuple[Any, ...]:
-        """暴露类实例全集（ADR 0043 决策 5；``tool_inventory`` 的扫描根）。"""
+        """暴露类实例全集（ADR 0043 决策 5，``tool_inventory`` 的扫描根）。"""
         return (self, self.catalog, self.spatiography)
 
     # ---- 一档任务（mcp_exposed=True）----
@@ -382,8 +382,8 @@ class Facade:
     def design_orbit(self, **params) -> DesignOrbitResponse:
         """Mission orbit design (tier 1). / 任务轨道设计（一档）。
 
-        薄封装 ``algorithm/design/design_orbit``：Pydantic 校验 → 编排 → 结果
-        翻译为 Response。算法层异常翻译为 ``OrbitError``。
+        薄封装 ``algorithm/design/design_orbit``：先做 Pydantic 校验，再编排，
+        最后把结果翻译为 Response。算法层异常翻译为 ``OrbitError``。
 
         ``orbit_type`` 覆盖 CR3BP 周期族（dro/nrho/halo/lyapunov/…）、共线点
         李萨如（lissajous）、L4/L5 三频李萨如（l4/l5，三模态一阶初猜加星历
@@ -482,8 +482,8 @@ class Facade:
     ) -> TransferDesignResponse:
         """Transfer design (tier 1). / 转移轨道设计（一档）。
 
-        薄封装 ``algorithm/transfer/transfer_orbit``：Pydantic 校验 → 编排 →
-        结果翻译为 Response。``progress_callback(fraction, message)`` 上报
+        薄封装 ``algorithm/transfer/transfer_orbit``：先做 Pydantic 校验，再编排，
+        最后把结果翻译为 Response。``progress_callback(fraction, message)`` 上报
         长任务进度（#576 Phase 1：WSB 后端映射网格任务，其余后端仅起止）。
         """
         try:
@@ -523,7 +523,7 @@ class Facade:
                 if request.departure_asymptote is not None
                 else None
             )
-            # PCN 目标参数恰一（XOR）；非 PCN 类型传了则拒绝（避免静默忽略）
+            # PCN 目标参数恰一（XOR）。非 PCN 类型传了则拒绝（避免静默忽略）
             if request.transfer_type == "patched_conic":
                 if (pcn_bplane_target is None) == (pcn_departure_asymptote is None):
                     raise invalid_params_orbit_error(
@@ -620,8 +620,8 @@ class Facade:
                 trajectory=trajectory,
                 trajectory_times=trajectory_times,
                 trajectory_gcrs_km=trajectory_gcrs_km,
-                # __post_init__ 派生保证取值在 Literal 集内；显式覆盖属 ADR 0040
-                # 扩展路径，越界值由响应构造期的 pydantic 校验兜底。
+                # __post_init__ 派生保证取值在 Literal 集内。显式覆盖属 ADR 0040
+                # 扩展路径，越界值由响应构造期的 pydantic 校验拦下。
                 state_frame=cast(
                     Literal["synodic_barycentric_km", "force_model_state"],
                     result.state_frame,
@@ -684,9 +684,9 @@ class Facade:
     ) -> MissionArchitectureSearchResponse:
         """Interplanetary MGA chain grid search (tier 1). / 行星际多借力链网格搜索（一档）。
 
-        薄封装 ``algorithm/transfer/mga.search_mga_chains``：Pydantic 校验 →
-        展开发射窗口与逐 leg TOF 网格 → 纯网格搜索（Lambert leg + 无动力 flyby
-        等模/近心点剔除 + 日心 Tisserand 诊断）→ top-N 翻译为 Response。
+        薄封装 ``algorithm/transfer/mga.search_mga_chains``：先做 Pydantic 校验，
+        再展开发射窗口与逐 leg TOF 网格，然后做纯网格搜索（Lambert leg + 无动力
+        flyby 等模/近心点剔除 + 日心 Tisserand 诊断），最后把 top-N 翻译为 Response。
         ``progress_callback(fraction, message)`` 上报网格进度（#576）。
         结果不入 catalog（ADR 0054 决策 4）。
         """
@@ -697,7 +697,7 @@ class Facade:
         try:
             from e2m2e.algorithm.transfer import search_mga_chains
 
-            # 仅字符串窗口端点需要 SPICE 解析；纯 JD_TDB 窗口走算术换算，
+            # 仅字符串窗口端点需要 SPICE 解析。纯 JD_TDB 窗口走算术换算，
             # 不加载内核（迟加载星历由算法层缺省路径负责）。
             spice = None
             if any(isinstance(endpoint, str) for endpoint in request.launch_window):
@@ -791,9 +791,9 @@ class Facade:
         """Low-thrust transfer preliminary design (tier 1). / 低推力转移预设计（一档）。
 
         薄封装 ``algorithm/transfer/sims_flanagan.SimsFlanaganMultiLegProblem``：
-        Pydantic 校验 → 多 leg 链（rendezvous/flyby 节点）段中冲量 NLP（SLSQP，
-        全解析雅可比）→ 解翻译为 Response。单 leg = 一个 rendezvous 节点。
-        ``backend`` 双档（ADR 0050）：``"conic"`` 二体封闭解；``"ephemeris"``
+        先做 Pydantic 校验，再求解多 leg 链（rendezvous/flyby 节点）的段中冲量 NLP
+        （SLSQP，全解析雅可比），最后把解翻译为 Response。单 leg = 一个 rendezvous 节点。
+        ``backend`` 双档（ADR 0050）：``"conic"`` 二体封闭解。``"ephemeris"``
         星历 N 体数值传播（#727，经 ``EphemerisDynamics``/``propagate_with_stm_py``，
         需 epoch/bodies/origin 星历上下文，内核经 ``load_design_kernels`` 加载）。
         结果不入 catalog（ADR 0054 决策 4）。
@@ -839,7 +839,7 @@ class Facade:
                 from e2m2e.data.kernels.manager import SPICEManager
 
                 # 与 orbit_propagation/propagate_orbit 同惯例：内核加载后不卸载
-                # （SPICEManager 对重复加载去重；长任务 worker 子进程内调用时内核
+                # （SPICEManager 对重复加载去重，长任务 worker 子进程内调用时内核
                 # 在调用内加载，无跨进程问题）。
                 spice = SPICEManager()
                 load_design_kernels(spice, self._config.kernel_dir)
@@ -915,8 +915,8 @@ class Facade:
     def orbit_propagation(self, **params) -> PropagationResponse:
         """Orbit prediction (tier 1). / 轨道预报（一档）。
 
-        薄封装 ``algorithm/propagation/propagate_orbit``：Pydantic 校验 →
-        传播 → EphemerisTable 翻译为 Response。
+        薄封装 ``algorithm/propagation/propagate_orbit``：先做 Pydantic 校验，再传播，
+        最后把 EphemerisTable 翻译为 Response。
         """
         try:
             request = PropagationRequest(**params)
@@ -975,8 +975,8 @@ class Facade:
     def spacetime_transform(self, **params) -> SpacetimeTransformResponse:
         """Spacetime coordinate conversion (tier 1). / 时空坐标转换（一档）。
 
-        薄封装 ``algorithm/coordinate/spacetime_convert``：Pydantic 校验 →
-        逐条转换 → 结果翻译为 Response。
+        薄封装 ``algorithm/coordinate/spacetime_convert``：先做 Pydantic 校验，再
+        逐条转换，最后把结果翻译为 Response。
         """
         try:
             request = SpacetimeTransformRequest(**params)
@@ -1031,10 +1031,10 @@ class Facade:
     def valid_ranges(self) -> ValidRangesResponse:
         """请求侧条件值域清单（ADR 0014 决策 8）：design_orbit 与族生成的
         合法参数区间及族生成离散选项，无参数。包版本即值域版本：调用方每
-        会话取一次、升级后刷新；区间与校验器同源（直接消费请求模型的
+        会话取一次、升级后刷新。区间与校验器同源（直接使用请求模型的
         valid_ranges/valid_options，不另存副本）。键为 orbit_type 或 族_Ln
         （lissajous 逐点拆分，lyapunov 另拆出 L3，dro 不带后缀）。区间携带字段单位
-        （unit，如 km；缺省为无量纲或计数值）。"""
+        （unit，如 km，缺省为无量纲或计数值）。"""
 
         def context_key(orbit_type: str, point: int | None) -> str:
             return orbit_type if point is None else f"{orbit_type}_L{point}"
@@ -1097,8 +1097,8 @@ def tool_inventory(facade: Any) -> list[ToolInfo]:
     """返回对 MCP 暴露的工具及其元数据（多类扫描，ADR 0043 决策 5）。
 
     扫描根是暴露类实例全集：组合根（``Facade``）经 ``exposed_apis`` 给出
-    三类；无该属性的单一对象（测试桩、单独构造的领域类）按自身扫描。
-    清单仍单一来源，MCP/CLI/sidecar 消费不变。
+    三类。无该属性的单一对象（测试桩、单独构造的领域类）按自身扫描。
+    清单仍单一来源，MCP/CLI/sidecar 的用法不变。
     """
     apis = getattr(facade, "exposed_apis", None) or (facade,)
     inventory: list[ToolInfo] = []
@@ -1118,7 +1118,7 @@ def tool_inventory(facade: Any) -> list[ToolInfo]:
 
 
 def resolve_tool_method(api_root: Any, name: str) -> Any | None:
-    """工具名 → 属主实例上的绑定方法（扫描根与 ``tool_inventory`` 同规则）。
+    """把工具名解析为属主实例上的绑定方法（扫描根与 ``tool_inventory`` 同规则）。
 
     跨暴露类解析（ADR 0043 决策 5）的唯一入口：MCP 规格、CLI 子命令派生
     都经它找方法，不各自再写一份属主搜索。无属主返回 None。

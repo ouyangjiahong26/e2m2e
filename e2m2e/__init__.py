@@ -23,7 +23,7 @@ Repo-wide map and the journey of one orbit task: see the README section
 
 主要能力：任务轨道设计、轨道保持、转移轨道设计、轨道预报、时空坐标转换。
 
-仓库全貌与一条任务链的走读见 README 的仓库怎么读一节。
+仓库全貌与沿一条任务链的逐层说明见 README 的仓库怎么读一节。
 
 作者: 天疆说
 """
@@ -54,7 +54,7 @@ except PackageNotFoundError:
 __author__ = "天疆说"
 __email__ = "ouyangjiahong22@nudt.edu.cn"
 
-# 导入子包（五层 + integrators 数值层门面）。mbse 是非运行时文档产物
+# 导入子包（五层 + integrators 数值层门面）。mbse 是非运行时子系统，只生成文档
 # （ADR 0039 第 6 条），走模块级 __getattr__ 惰性导出：import e2m2e 不加载它，
 # 显式访问 e2m2e.mbse 时才导入，见下方 __getattr__。
 from . import algorithm, api, data, integrators, tools
@@ -90,10 +90,10 @@ def __dir__() -> list[str]:
 # ---- Import-time Rust ABI 校验 / Import-time Rust ABI check ----
 # 若 Rust 扩展已在进程内加载（如用户直引 e2m2e._integrators），立即校验版本，
 # 避免过期二进制静默产生错误结果。扩展未加载时静默跳过（惰性，首次 Rust 使用
-# 时由 spice_ext._check_rust_abi() 接管）。
+# 时改由 spice_ext._check_rust_abi() 负责）。
 # (If the Rust extension is already loaded in-process, e.g. via direct import of
 # e2m2e._integrators, verify its version immediately so stale binaries cannot
-# silently produce wrong results. If not loaded, skip quietly — lazy checking is
+# silently produce wrong results. If not loaded, skip quietly. Lazy checking is
 # then handled by spice_ext._check_rust_abi() at first Rust use.)
 if "e2m2e._integrators" in _sys.modules:
     from .spice_ext import _check_rust_abi as _check_abi

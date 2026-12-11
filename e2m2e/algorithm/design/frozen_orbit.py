@@ -1,11 +1,11 @@
-"""ELFO 冻结轨道设计的经典力学转换与漂移分析。
+"""椭圆冻结轨道（ELFO）设计的经典力学转换与漂移分析。
 
 本模块为 ``design_orbit`` 的 ELFO 分支提供两类辅助：
 
-1. 经典轨道根数 ↔ 笛卡尔状态转换（``_oe2cart`` / ``_cart2oe``）——CR3BP
-   管线不走这条路（初值来自轨道族生成器），ELFO 管线从六根数构造初值。
+1. 经典轨道根数与笛卡尔状态的相互换算（``_oe2cart`` / ``_cart2oe``）。
+   CR3BP 流程不走这条路，初值来自轨道族生成器，ELFO 流程从六个根数构造初值。
 2. 月心惯性系根数提取与漂移统计（``_extract_moon_centric_elements`` /
-   ``_compute_drift``）——传播在地心系进行，冻结特性看的是月心根数。
+   ``_compute_drift``）。传播在地心系进行，冻结特性看的是月心根数。
 
 批量根数换算与长期漂移拟合的单一实现在 ``e2m2e.algorithm.elements``，
 本模块只保留 ELFO 语义的包装（近月点幅角漂移、首末差统计）。
@@ -36,7 +36,7 @@ def _oe2cart(
     nu: float,
     mu: float,
 ) -> np.ndarray:
-    """经典轨道根数 → 笛卡尔状态（惯性系）。
+    """把经典轨道根数换算为笛卡尔状态（惯性系）。
 
     Args:
         a: 半长轴（km）。
@@ -97,7 +97,7 @@ def _oe2cart(
 
 
 def _cart2oe(state: np.ndarray, mu: float) -> dict[str, float]:
-    """笛卡尔状态 → 经典轨道根数。
+    """把笛卡尔状态换算为经典轨道根数。
 
     Args:
         state: ``(6,)`` 数组 ``[x, y, z, vx, vy, vz]``。
@@ -145,10 +145,10 @@ def _cart2oe(state: np.ndarray, mu: float) -> dict[str, float]:
 
 
 def _cart2oe_batch(rel: np.ndarray, mu: float) -> dict[str, np.ndarray]:
-    """``(n, 6)`` 相对状态 → 经典根数序列（委托共享实现）。
+    """把 ``(n, 6)`` 相对状态换算为经典根数序列（委托共享实现）。
 
     实现随 ADR 0068 类别分支收敛到 ``e2m2e.algorithm.elements``，本函数
-    保留 ELFO 管线与既有测试的导入名。语义见
+    保留 ELFO 流程与既有测试的导入名。语义见
     :func:`e2m2e.algorithm.elements.cartesian_to_elements`。
     """
     return cartesian_to_elements(rel, mu)
@@ -163,19 +163,19 @@ def _extract_moon_centric_elements(
 ) -> dict[str, np.ndarray]:
     """从地心传播结果提取月心惯性系轨道根数序列（向量化 + Rust 批量星历）。
 
-    传播在地心系进行；冻结特性看的是月心根数。对每个输出时刻，从地心状态
-    中减去月球地心位置/速度，再换算为经典根数。月球状态批量下沉 Rust
-    （``batch_body_states_py``），根数换算 numpy 向量化，无逐点 Python 循环。
+    传播在地心系进行。冻结特性看的是月心根数。对每个输出时刻，从地心状态
+    中减去月球地心位置/速度，再换算为经典根数。月球状态的批量查询由 Rust
+    实现（``batch_body_states_py``），根数换算 numpy 向量化，无逐点 Python 循环。
 
     Args:
         times: ``(n,)`` ET 时间序列（秒）。
         states: ``(n, 6)`` 地心惯性系状态序列。
-        spice: 已加载内核的 SPICEManager（保留签名兼容；查询已下沉 Rust 实例）。
+        spice: 已加载内核的 SPICEManager（保留签名兼容，查询已改由 Rust 实例执行）。
         mu: 月球引力参数（km^3/s^2）。
-        moon_states: 可选的 ``(n, 6)`` 月球 GCRS 状态；给出时直接复用，不再查星历。
+        moon_states: 可选的 ``(n, 6)`` 月球 GCRS 状态。给出时直接复用，不再查星历。
 
     Returns:
-        各键 → ``(n,)`` 数组的字典，键同 ``_cart2oe``。
+        字典，各键对应 ``(n,)`` 数组，键同 ``_cart2oe``。
     """
     times = np.asarray(times, dtype=float)
     states = np.asarray(states, dtype=float)
@@ -198,8 +198,8 @@ def _compute_drift(
 
     Args:
         elements: ``_extract_moon_centric_elements`` 的返回值。
-        times: ``(n,)`` ET 时间序列（秒）；与 ``output_step_sec`` 至少给一个，
-            用于将每点拟合斜率转换为年漂移率。两者均缺时 secular 率返回 ``None``。
+        times: ``(n,)`` ET 时间序列（秒）。与 ``output_step_sec`` 至少给一个，
+            用于将每点拟合斜率转换为年漂移率。两者均缺时长期漂移率返回 ``None``。
         output_step_sec: 采样间隔（秒）。
 
     Returns:
@@ -221,8 +221,8 @@ def _compute_drift(
     drift_e = float(elements["e"][-1] - elements["e"][0])
     drift_rp = float(elements["rp"][-1] - elements["rp"][0])
 
-    # secular 率：对 omega 做 unwrap + 线性拟合，斜率转年率。等间距网格用
-    # 步长重建采样时间，与旧的逐点斜率换算等价；显式 times 直接进拟合。
+    # 长期漂移率：对 omega 做 unwrap 加线性拟合，斜率换算为年率。等间距网格用
+    # 步长重建采样时间，与旧的逐点斜率换算等价。显式 times 直接进拟合。
     secular_rate = None
     n_pts = len(aop)
     if n_pts >= 3:

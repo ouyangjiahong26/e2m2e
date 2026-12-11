@@ -1,8 +1,8 @@
-"""design_orbit 修正方法入口契约。
+"""design_orbit 修正方法入口的约定。
 
-族→方法的规范化在请求校验层完成（``DesignOrbitRequest``，tests/api 覆盖）；
+族到方法的规范化在请求校验层完成（``DesignOrbitRequest``，tests/api 覆盖）。
 算法入口只做防御：不稳定族（HALO/NRHO/DPO）携带非 segmented 方法时
-fail fast，绝不静默改写。本模块用 duck-typed 请求绕过校验层直达算法
+立即失败，绝不静默改写。本模块用 duck-typed 请求绕过校验层直达算法
 入口，专测该防御检查，无需 SPICE（检查先于任何内核使用）。
 """
 
@@ -26,7 +26,7 @@ def test_unnormalized_unstable_request_fails_fast(method):
 
 
 def test_low_lunar_prograde_requires_segmented():
-    """#874：低月轨顺行复用 DPO 口径，入口防御要求 segmented。"""
+    """#874：低月轨顺行的处理方式与 DPO 相同，入口防御要求 segmented。"""
     request = make_design_request(
         orbit_type="low_lunar_orbit", direction="prograde", correction_method="two_level"
     )

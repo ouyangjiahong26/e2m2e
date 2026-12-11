@@ -1,17 +1,17 @@
-"""CM ↔ param：中心流形坐标 ↔ 表征参数（复→极坐标，作用量-角变量）。
+"""CM 与 param 之间：中心流形坐标与表征参数的相互换算（复坐标转极坐标，作用量-角变量）。
 
-迁移自 qiao ``Subfunction/coord_trans/param2ActionAngle.py`` （仅
-方向：CM → 作用量-角变量）+ 本仓库补齐的逆变换。对应变换链的最后一段：
+迁移自 qiao ``Subfunction/coord_trans/param2ActionAngle.py`` （仅覆盖由
+CM 换算为作用量-角变量的方向），逆变换由本仓库补齐。对应变换链的最后一段：
 把中心流形坐标 ``(q1, q2, q3, p1, p2, p3)`` 转成表征参数
 ``(q1, p1, I2, theta2, I3, theta3)``。
 
 数学关系：
 
-- **双曲方向** ``(q1, p1)`` 保持原状——双曲方向不是循环坐标，无作用量-
-  角变量表示，表征参数里直接用 ``(q1, p1)`` 携带；
-- **平面中心方向** ``(q2, p2)``：``I2 = (q2^2 + p2^2)/2``，
-  ``theta2 = atan2(p2, q2)``；
-- **垂直中心方向** ``(q3, p3)``：``I3 = (q3^2 + p3^2)/2``，
+- 双曲方向 ``(q1, p1)`` 保持原状。双曲方向不是循环坐标，无作用量-角变量
+  表示，表征参数里直接用 ``(q1, p1)`` 携带。
+- 平面中心方向 ``(q2, p2)``：``I2 = (q2^2 + p2^2)/2``，
+  ``theta2 = atan2(p2, q2)``。
+- 垂直中心方向 ``(q3, p3)``：``I3 = (q3^2 + p3^2)/2``，
   ``theta3 = atan2(p3, q3)``。
 
 逆变换用 ``q = sqrt(2I)·cos theta``、``p = sqrt(2I)·sin theta`` 还原中心对。
@@ -19,7 +19,7 @@
 约定说明：
 
 - qiao ``param2ActionAngle`` 用 ``atan2(q2, p2)`` （参数交换），本仓库
-  按 PRD 显式约定 ``atan2(p2, q2)``——二者互为 ``pi/2 - theta`` 的镜像，但
+  按 PRD 显式约定 ``atan2(p2, q2)``，二者互为 ``pi/2 - theta`` 的镜像，但
   只要往返变换内部自洽（``theta2`` 算出来再用同公式反解），往返误差仍为
   机器精度。本模块在 docstring/常量上显式标注约定，避免与 qiao 混淆。
 - 角变量 ``theta`` 不做 ``% 2 pi`` 折回：表征参数保留原始连续角，往返时
@@ -34,9 +34,9 @@ import numpy.typing as npt
 
 
 def cm_to_param(X_cm: npt.ArrayLike) -> npt.NDArray[np.floating]:
-    """中心流形坐标 → 表征参数 (复→极坐标)。
+    """由中心流形坐标换算为表征参数（复坐标转极坐标）。
 
-    ``X_cm = [q1, q2, q3, p1, p2, p3]`` →
+    输入 ``X_cm = [q1, q2, q3, p1, p2, p3]``，输出
     ``X_param = [q1, p1, I2, theta2, I3, theta3]``。
 
     Args:
@@ -58,9 +58,9 @@ def cm_to_param(X_cm: npt.ArrayLike) -> npt.NDArray[np.floating]:
 
 
 def param_to_cm(X_param: npt.ArrayLike) -> npt.NDArray[np.floating]:
-    """表征参数 → 中心流形坐标 (极→复坐标)。
+    """由表征参数换算为中心流形坐标（极坐标转复坐标）。
 
-    ``X_param = [q1, p1, I2, theta2, I3, theta3]`` →
+    输入 ``X_param = [q1, p1, I2, theta2, I3, theta3]``，输出
     ``X_cm = [q1, q2, q3, p1, p2, p3]``。是 :func:`cm_to_param` 的精确逆。
 
     中心对还原：``q = sqrt(2I)·cos theta``、``p = sqrt(2I)·sin theta``。
@@ -95,7 +95,7 @@ def canonical_to_action_angle(X_cm: npt.ArrayLike) -> npt.NDArray[np.floating]:
     ``atan2(q, p)``，与 qiao ``param2_action_angle`` 一致。
 
     双曲坐标任一分量为零时 ``theta1`` 没有有限实值，此处显式报错。
-    中心作用量为零的角度未定义由 ``numpy.arctan2`` 给主值零，使用者
+    中心作用量为零的角度未定义，由 ``numpy.arctan2`` 给主值零，使用者
     在末端约束中应改用非奇异正则坐标，不应将该主值解释为物理相位。
     """
     X = np.asarray(X_cm, dtype=float).ravel()
@@ -103,7 +103,7 @@ def canonical_to_action_angle(X_cm: npt.ArrayLike) -> npt.NDArray[np.floating]:
         raise ValueError(f"X_cm 必须是 (6,)，得到 {X.shape}")
     q1, q2, q3, p1, p2, p3 = X
     if p1 <= 0.0:
-        raise ValueError("该分支逆变换要求 p1>0；p1<0 的状态缺少分支符号，不能双射还原")
+        raise ValueError("该分支逆变换要求 p1>0，p1<0 的状态缺少分支符号，不能双射还原")
     if q1 == 0.0 or p1 == 0.0:
         raise ValueError("双曲坐标 q1 或 p1 为零时 theta1 没有有限实值")
     return np.array(

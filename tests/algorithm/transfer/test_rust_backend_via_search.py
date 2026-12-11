@@ -1,12 +1,10 @@
-"""TransferSearch.search(parallel_backend='rust') 端到端 + monkeypatch 回退（阶段 D1）。
+"""TransferSearch.search(parallel_backend='rust') 的全流程与 monkeypatch 后改用 Python（阶段 D1）。
 
-验证两点：
-
-1. ``search(parallel_backend='rust')`` 端到端跑通，候选解与 ``search(n_workers=1)``
-   （Python sequential）逐字段等价——整数索引精确相等、布尔精确相等、浮点 allclose。
-   Rust 路径补齐 ``departure_time_index`` / 名称字段，对齐 sequential 后端。
+1. ``search(parallel_backend='rust')`` 全流程运行成功，候选解与 ``search(n_workers=1)``
+   （Python sequential）逐字段等价，即整数索引精确相等、布尔精确相等、浮点 allclose。
+   Rust 路径补齐 ``departure_time_index`` / 名称字段，与 sequential 后端一致。
 2. 几何方法被 ``monkeypatch.setattr`` 替换时，``search(parallel_backend='rust')``
-   自动回退 Python 路径（fake 被调用），不报错——monkeypatch 缝兼容生效。
+   自动改用 Python 路径（fake 被调用），不报错，说明 monkeypatch 的测试注入接口生效。
 """
 
 from __future__ import annotations
@@ -114,7 +112,7 @@ def arr_orbit() -> Orbit:
 
 
 def _sort_key(r: dict[str, Any]) -> tuple:
-    """按 (departure_time, alpha) 排序；两边返回顺序本就一致，排序仅为保险。"""
+    """按 (departure_time, alpha) 排序。两边返回顺序本就一致，排序仅为保险。"""
     return (round(float(r["departure_time"]), 12), float(r["alpha"]))
 
 
@@ -201,7 +199,7 @@ def test_search_rust_backend_end_to_end(
     for py_r, rust_r in zip(results_py, results_rust, strict=True):
         _assert_candidate_equal(py_r, rust_r)
 
-    # Rust 路径补齐 departure_time_index / 名称字段（对齐 sequential 后端）。
+    # Rust 路径补齐 departure_time_index / 名称字段（与 sequential 后端一致）。
     for r in results_rust:
         assert "departure_time_index" in r
         assert "departure_orbit_name" in r
@@ -214,10 +212,10 @@ def test_search_rust_falls_back_when_monkeypatched(
     arr_orbit: Orbit,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """几何方法被 monkeypatch 时，search(parallel_backend='rust') 回退 Python。
+    """几何方法被 monkeypatch 时，search(parallel_backend='rust') 改用 Python。
 
-    回退路径经过 fake 函数（Rust 内核不调用 Python 方法），故 fake 调用次数 > 0
-    即证明走了 Python 回退而非 Rust。
+    改用后的路径经过 fake 函数（Rust 内核不调用 Python 方法），故 fake 调用次数 > 0
+    即证明走了 Python 路径而非 Rust。
     """
     call_count = {"n": 0}
 
@@ -240,7 +238,7 @@ def test_search_rust_falls_back_when_monkeypatched(
         parallel_backend="rust",
     )
 
-    # 回退到 sequential，fake 被调用 n_departure * n_alpha 次（每个 alpha 一次）。
+    # 改用 sequential 后，fake 被调用 n_departure * n_alpha 次（每个 alpha 一次）。
     assert call_count["n"] == int(searcher.n_departure) * int(searcher.n_alpha)
     n_expected = int(searcher.n_departure) * int(searcher.n_alpha)
     assert len(results) == n_expected
@@ -255,8 +253,8 @@ def test_search_default_backend_is_rust_when_built(
     """扩展已构建时默认 backend = rust（item ④）。
 
     TransferSearch() 构造后 ``_parallel_backend`` 由 :func:`_default_parallel_backend`
-    决定；扩展已构建（本测试被 importorskip 守卫）→ ``"rust"``。``search()`` 不传
-    ``parallel_backend`` 时走实例默认 → 路由到 :func:`grid_search_rust_dispatch`。
+    决定。扩展已构建时（本测试以 importorskip 检查）取 ``"rust"``。``search()`` 不传
+    ``parallel_backend`` 时走实例默认，路由到 :func:`grid_search_rust_dispatch`。
     """
     assert searcher._parallel_backend == "rust"
 
@@ -285,12 +283,12 @@ def test_set_parallel_backend_then_search_routes_to_it(
     arr_orbit: Orbit,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """set_parallel_backend('processes') 后 search() 不传 backend → 走 processes。
+    """set_parallel_backend('processes') 后 search() 不传 backend 时走 processes。
 
     验证 search() 的 ``parallel_backend=None`` sentinel 确实回落到实例属性
     （若 search() 参数默认是 ``"processes"`` 字面量，set_parallel_backend
     对它就不生效）。
-    走 processes 时 dispatch 不应碰 grid_search_rust_dispatch。
+    走 processes 时 dispatch 不应调用 grid_search_rust_dispatch。
     """
     searcher.set_parallel_backend("processes")
     assert searcher._parallel_backend == "processes"
@@ -304,6 +302,6 @@ def test_set_parallel_backend_then_search_routes_to_it(
         departure_orbit=dep_orbit,
         arrival_orbit=arr_orbit,
         verbose=False,
-        n_workers=1,  # processes + n_workers=1 → sequential
+        n_workers=1,  # processes + n_workers=1 时走 sequential
     )
     assert len(results) == int(searcher.n_departure) * int(searcher.n_alpha)

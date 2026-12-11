@@ -1,6 +1,6 @@
 //! 二体 Lambert 求解器：Izzo (2015) 算法。
 //!
-//! 无量纲 x 域时间方程 + 三阶 Householder 迭代；初值按 Izzo 的
+//! 无量纲 x 域时间方程 + 三阶 Householder 迭代。初值按 Izzo 的
 //! 分段构造，多圈最小时间用 Halley 迭代定位。算法依据 Izzo 2015
 //! 《Revisiting Lambert's Problem》，代码结构参照 jacobwilliams 的
 //! Fortran `lambert_module.f90`（Fortran-Astrodynamics-Toolkit）移植。
@@ -197,7 +197,7 @@ pub type LambertResult = Result<([f64; 3], [f64; 3], u32), String>;
 /// Izzo 算法解 Lambert 问题。
 ///
 /// `r0`/`rf` 为出发/到达位置（km），`tof` 飞行时间（s），`mu` 中心天体
-/// GM（km^3/s^2），`revs` 完整圈数。返回 (v0, vf, n_iter)，速度单位 km/s；
+/// GM（km^3/s^2），`revs` 完整圈数。返回 (v0, vf, n_iter)，速度单位 km/s。
 /// tof 低于 `revs` 圈最小转移时间或迭代不收敛时返回 Err。
 pub fn lambert_izzo(
     r0: &[f64; 3],
@@ -299,7 +299,7 @@ pub fn lambert_izzo(
 
 /// N×M 网格批量求解（porkchop 用）：每个几何对每个 tof 各解一次。
 ///
-/// 返回长度 `geometries.len() * tofs.len()`，行优先（几何在外，tof 在内）；
+/// 返回长度 `geometries.len() * tofs.len()`，行优先（几何在外，tof 在内）。
 /// 单个组合失败不中断，以 Err 占位。
 pub fn lambert_batch(
     geometries: &[([f64; 3], [f64; 3])],
@@ -382,7 +382,7 @@ mod tests {
         for i in 0..3 {
             assert!(
                 (r_end[i] - rf[i]).abs() < 1e-8 * norm(rf),
-                "传播落点分量 {i}: {} vs {}",
+                "传播落点分量 {i}: 传播得 {}，目标 rf {}",
                 r_end[i],
                 rf[i]
             );
@@ -478,7 +478,7 @@ mod tests {
         assert!(v0.iter().chain(vf.iter()).all(|v| v.is_finite()));
     }
 
-    /// 批量接口与逐条求解一致；失败组合以 Err 占位。
+    /// 批量接口与逐条求解一致。失败组合以 Err 占位。
     #[test]
     fn batch_matches_single() {
         let r0 = [5000.0, 10000.0, 2100.0];

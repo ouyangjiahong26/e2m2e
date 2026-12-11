@@ -1,28 +1,28 @@
 """星历种子、自由模态清理输入与局部筛选（#1002）。
 
 研究包 `dro_ephem_model_20261206` 的 `substitute/dm_seed_map`、`dm_seed_probe`、
-`dm_seed_prepare` 与 `dm_scan_batch` 按 Python 重写。阶段 1 把阶段 0 的 CRTBP 族成员
-放进 DE430 旋转系，积分回 ET 0 得到星历种子，测出自由线频率，写出模态投影牛顿的输入，
+`dm_seed_prepare` 与 `dm_scan_batch` 按 Python 重写。阶段 1 把阶段 0 的 CR3BP 族成员
+放进 DE430 旋转系，积分回 ET 0 得到星历种子，测出自由谱线频率，写出模态投影牛顿法的输入，
 并在种子附近沿尺寸方向逐点筛选。
 
-映射取脉动坐标：在月地距等于长度单位的历元（ET 0 前 3.82 天）把 CRTBP 状态按当时
+映射取脉动坐标：在月地距等于长度单位的历元（ET 0 前 3.82 天）把 CR3BP 状态按当时
 的地月距、径向速率与角速度放进 DE430 旋转系，再积分回 ET 0。直接在 ET 0 映射时月地距
 比长度单位大 4.6%，多数尺寸会落到别的族成员或逃逸。
 
 自由模态清理本身在 scripts.research.dro_family_scan 的 `modal_projection_step` 与
 `clean_seed`，本模块只写清理要用的四个字段。局部筛选按研究包 `dm_scan_batch` 的
-口径：每个尺寸偏移 `eps` 取 `xs + blkdiag(C0, C0) eps B0(:, 2)`，在 ±60 年窗口上
-分解格点与自由线，记录与规范无关的作用量起伏、模态列的切向增长与最小共振距离。
+定义：每个尺寸偏移 `eps` 取 `xs + blkdiag(C0, C0) eps B0(:, 2)`，在 ±60 年窗口上
+分解格点与自由谱线，记录与规范无关的作用量起伏、模态列的切向增长与最小共振距离。
 
 运行（仓库根目录，需要 DE430 内核）::
 
-    .venv/bin/python scripts/research/seed_pipeline.py seed --output <产物目录>
+    .venv/bin/python scripts/research/seed_pipeline.py seed --output <结果文件目录>
         --family <族表 manifest> --section-radius 0.11
 
-    .venv/bin/python scripts/research/seed_pipeline.py scan --output <产物目录>
+    .venv/bin/python scripts/research/seed_pipeline.py scan --output <结果文件目录>
         --seed <种子 manifest> --eps -0.0005 0 0.0005
 
-默认 pytest 只跑 5 天窗口的映射与 0.2 年窗口的探测，不跑 60 年筛选。
+默认 pytest 只做 5 天窗口的映射与 0.2 年窗口的探测，不执行 60 年筛选。
 """
 
 from __future__ import annotations
@@ -102,11 +102,11 @@ __all__ = [
 DEFAULT_EPOCH_DAYS = -3.82
 #: 面内与面外频率随格点基频的斜率，研究包在 46,000 km 一带的取值。
 DEFAULT_SLOPES = (0.055, 0.0891)
-#: 种子产物文件名。
+#: 种子结果文件名。
 SEED_PRODUCT = "seedmap.npz"
 #: 地球、太阳与月球轨道三个方向的角速度，rad/TU。
 OMEGA_E = np.array([0.99154828857, 0.07480066375, 0.92519871658, 1.00402177967])
-#: 自由线的搜索半宽，rad/TU。
+#: 自由谱线的搜索半宽，rad/TU。
 FREE_LINE_WINDOW = 0.012
 #: 格点识别的相对容差。
 LATTICE_TOLERANCE = 3e-5
@@ -140,13 +140,13 @@ class SeedProbe:
         nu_p_pred: 由族表与平均修正给出的面内频率，rad/TU。
         nu_v_pred: 由族表与平均修正给出的面外频率，rad/TU。
         km_at_omega_d: 族表在实测格点基频处的平均月心距，km。
-        line_minus: 面内 -nu_p 附近最强非格点线的频率，rad/TU，找不到时为 NaN。
+        line_minus: 面内 -nu_p 附近最强非格点谱线的频率，rad/TU，找不到时为 NaN。
         amp_minus_km: 同上的幅度，km，找不到时为零。
-        line_plus: 面内 +nu_p 附近最强非格点线的频率，rad/TU，找不到时为 NaN。
+        line_plus: 面内 +nu_p 附近最强非格点谱线的频率，rad/TU，找不到时为 NaN。
         amp_plus_km: 同上的幅度，km，找不到时为零。
-        line_v: 面外 omega_D - nu_v 附近最强非格点线的频率，rad/TU，找不到时为 NaN。
+        line_v: 面外 omega_D - nu_v 附近最强非格点谱线的频率，rad/TU，找不到时为 NaN。
         amp_v_km: 同上的幅度，km，找不到时为零。
-        main_km: 主线的幅度，km。
+        main_km: 基频谱线的幅度，km。
     """
 
     escaped: bool
@@ -168,19 +168,19 @@ class SeedProbe:
 
 @dataclass(frozen=True)
 class SeedMap:
-    """模态投影牛顿的输入与映射诊断。
+    """模态投影牛顿法的输入与映射诊断。
 
     Attributes:
         tag: 种子名。
         x0: ET 0 的地心 J2000 状态，LU 与 LU/TU。
-        targets: 面内与面外自由线目标，rad/TU。
+        targets: 面内与面外自由谱线目标，rad/TU。
         target_omega_d: 目标对应的格点基频，rad/TU。
         slopes: 面内与面外频率随格点基频的斜率。
-        section_radius: CRTBP 截面半径，LU。
+        section_radius: CR3BP 截面半径，LU。
         mode: 映射模式，pulsating 或 unscaled。
         epoch_days: 映射历元，J2000 起算的天数。
-        omega_d_crtbp: CRTBP 种子的格点基频，rad/TU。
-        mean_km_crtbp: CRTBP 种子在族表里的平均月心距，km。
+        omega_d_crtbp: CR3BP 种子的格点基频，rad/TU。
+        mean_km_crtbp: CR3BP 种子在族表里的平均月心距，km。
         moon_distance: 映射历元的地月距，LU。
         angular_rate: 映射历元的月心角速度，1/TU。
         radial_rate: 映射历元的径向速率，LU/TU。
@@ -226,10 +226,10 @@ def seed_map(
     epoch_days: float = DEFAULT_EPOCH_DAYS,
     kernel_path: str | os.PathLike[str] | None = None,
 ) -> SeedMap:
-    """把指定截面半径的 CRTBP DRO 映射成 DE430 在 ET 0 的种子。
+    """把指定截面半径的 CR3BP DRO 映射成 DE430 在 ET 0 的种子。
 
     Args:
-        section_radius: CRTBP 截面半径，LU。
+        section_radius: CR3BP 截面半径，LU。
         family: 阶段 0 的族表，用于插值初值。
         mode: pulsating 按当时的地月距、径向速率与角速度换算，unscaled 只旋转。
         epoch_days: 映射历元，J2000 起算的天数。
@@ -354,7 +354,7 @@ def _propagate_grid(
 
 
 def _pick_line(line: Any, classification: Any, target: float, window: float) -> tuple[float, float]:
-    """目标频率附近最强的非格点线，没有时频率返回 NaN、幅度返回零。"""
+    """目标频率附近最强的非格点谱线，没有时频率返回 NaN、幅度返回零。"""
     inside = np.flatnonzero(np.abs(line.omega - target) < window)
     inside = inside[~classification.is_lattice[inside]]
     if inside.size == 0:
@@ -371,7 +371,7 @@ def seed_probe(
     dt_tu: float = 0.2,
     kernel_path: str | os.PathLike[str] | None = None,
 ) -> SeedProbe:
-    """在 ±years 年窗口上测格点基频、自由线与平均月心距。
+    """在 ±years 年窗口上测格点基频、自由谱线与平均月心距。
 
     Args:
         x0: ET 0 的地心 J2000 状态，LU 与 LU/TU。
@@ -453,7 +453,7 @@ def seed_prepare(
     probe_years: float = 30.0,
     kernel_path: str | os.PathLike[str] | None = None,
 ) -> SeedMap:
-    """写出模态投影牛顿的输入：初值、两条自由线目标、目标格点基频与斜率。
+    """写出模态投影牛顿法的输入：初值、两条自由谱线目标、目标格点基频与斜率。
 
     给出 targets 时直接使用（例如筛选点的频率），否则在 probe_years 年窗口上探测。
 
@@ -462,7 +462,7 @@ def seed_prepare(
         family: 阶段 0 的族表。
         section_radius: 截面半径，给出时先做映射。
         x0: 直接给出的 ET 0 初值，优先于截面半径。
-        targets: 直接给出的两条自由线目标，rad/TU。
+        targets: 直接给出的两条自由谱线目标，rad/TU。
         target_omega_d: 直接给出的目标格点基频，rad/TU。
         slopes: 面内与面外频率随格点基频的斜率。
         mode: 映射模式。
@@ -515,7 +515,7 @@ def seed_prepare(
     if probe.escaped:
         raise ValueError(f"{tag}：映射后的种子在 ±{probe_years:g} 年窗口内逃逸。")
     if not (math.isfinite(probe.line_minus) and math.isfinite(probe.line_v)):
-        raise ValueError(f"{tag}：探测没有找到两条自由线。")
+        raise ValueError(f"{tag}：探测没有找到两条自由谱线。")
     return SeedMap(
         **{
             **asdict(mapped),
@@ -546,7 +546,7 @@ def _exp_generator(d: np.ndarray, t: np.ndarray) -> np.ndarray:
 
 
 def _resonance_divisors(omega_d: float, nu_p: float, nu_v: float) -> dict[str, list[list[float]]]:
-    """各类共振的最小距离与阶数，口径同研究包 `dm_scan_batch` 的 divisors。"""
+    """各类共振的最小距离与阶数，定义同研究包 `dm_scan_batch` 的 divisors。"""
     axis = np.arange(-8, 9)
     mesh = np.meshgrid(axis, axis, axis, axis, indexing="ij")
     grid = np.stack(mesh, axis=-1).reshape(-1, 4)
@@ -658,7 +658,7 @@ class ScanRow:
 def _scan_metrics(
     window: Any, start: FloquetStart
 ) -> tuple[float, float, float, float, float, float]:
-    """由窗口与起点基算出作用量起伏、法向残差与切向增长。"""
+    """由窗口与起始变换算出作用量起伏、法向残差与切向增长。"""
     generator = _exp_generator(start.d, window.t)
     basis = np.einsum("kij,kjl->kil", window.phi_rot, start.b0 @ generator)
     b1 = basis[:, :, 0]
@@ -712,7 +712,7 @@ def scan_batch(
     """在种子附近沿尺寸方向逐点筛选。
 
     每个偏移取 `xs + blkdiag(C0, C0) eps B0(:, 2)`，在 ±half_years 窗口上带 STM
-    传播，用种子频率加上斜率修正作为模态初值构造 Floquet 起点基，再按与规范无关的
+    传播，用种子频率加上斜率修正作为模态初值构造起始变换 B0，再按与规范无关的
     作用量起伏、法向残差与切向增长记录。
 
     Args:
@@ -722,7 +722,7 @@ def scan_batch(
         dt_tu: 窗口网格步长，TU。
         processes: 传播的进程数。
         kernel_path: DE430 内核路径。
-        continuity_tolerance: 分块打靶的块间连续性判据。
+        continuity_tolerance: 分块锚定多重打靶的块间连续性判据。
         report: 进度回调。
 
     Returns:
@@ -833,9 +833,9 @@ def write_seed_products(
     """把种子映射写成 npz 与带校验和的 manifest。
 
     Args:
-        output: 产物目录，不存在时创建。
+        output: 结果文件目录，不存在时创建。
         seed: 种子映射。
-        command: 重跑命令。
+        command: 重新运行的命令。
         inputs: 输入文件路径，写进 manifest。
 
     Returns:
@@ -912,7 +912,7 @@ def write_seed_products(
 
 
 def load_seed(manifest_path: str | os.PathLike[str]) -> SeedMap:
-    """按 manifest 读回种子映射，先核对产物校验和。"""
+    """按 manifest 读回种子映射，先核对结果文件的校验和。"""
     manifest_file = Path(manifest_path)
     manifest = read_manifest(manifest_file, tool="seed_pipeline")
     directory = manifest_file.parent
@@ -1063,8 +1063,8 @@ def main(argv: list[str] | None = None) -> int:
     """命令行入口：写出种子映射或筛选结果。"""
     parser = argparse.ArgumentParser(description="星历种子与局部筛选（#1002）。")
     sub = parser.add_subparsers(dest="stage", required=True)
-    seed_parser = sub.add_parser("seed", help="写出模态投影牛顿的输入")
-    seed_parser.add_argument("--output", type=Path, required=True, help="产物目录")
+    seed_parser = sub.add_parser("seed", help="写出模态投影牛顿法的输入")
+    seed_parser.add_argument("--output", type=Path, required=True, help="结果文件目录")
     seed_parser.add_argument("--family", type=Path, required=True, help="阶段 0 的 manifest")
     seed_parser.add_argument("--tag", default="S46", help="种子名")
     seed_parser.add_argument("--section-radius", type=float, default=0.11, help="截面半径，LU")
@@ -1074,7 +1074,7 @@ def main(argv: list[str] | None = None) -> int:
     seed_parser.add_argument("--kernel", type=Path, help="DE430 内核路径")
     seed_parser.add_argument("--from-manifest", type=Path, help="用已有种子的初值重新探测")
     scan_parser = sub.add_parser("scan", help="沿尺寸方向筛选")
-    scan_parser.add_argument("--output", type=Path, required=True, help="产物目录")
+    scan_parser.add_argument("--output", type=Path, required=True, help="结果文件目录")
     scan_parser.add_argument("--seed", type=Path, required=True, help="种子 manifest")
     scan_parser.add_argument("--eps", type=float, nargs="+", required=True, help="尺寸偏移序列")
     scan_parser.add_argument("--half-years", type=float, default=60.0)
@@ -1112,7 +1112,7 @@ def main(argv: list[str] | None = None) -> int:
             args.output, seed, command=[sys.executable, *sys.argv], inputs=[args.family]
         )
         print(f"{seed.tag}：目标 {seed.targets} 于格点基频 {seed.target_omega_d:.7f}")
-        print(f"产物已写入 {manifest.parent}")
+        print(f"结果文件已写入 {manifest.parent}")
         return 0
     seed = load_seed(args.seed)
     rows = scan_batch(
@@ -1132,7 +1132,7 @@ def main(argv: list[str] | None = None) -> int:
         command=[sys.executable, *sys.argv],
         inputs=[args.seed],
     )
-    print(f"{len(rows)} 个筛选点，产物已写入 {manifest.parent}")
+    print(f"{len(rows)} 个筛选点，结果文件已写入 {manifest.parent}")
     return 0
 
 

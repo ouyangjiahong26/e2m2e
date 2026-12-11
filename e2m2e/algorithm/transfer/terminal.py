@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 class TerminalCondition(ABC):
     """转移终端条件抽象基类
 
-    定义出发状态与到达状态的获取契约。优化器通过此接口
+    定义出发状态与到达状态的获取约定。优化器通过此接口
     与不同类型的终端（轨道、固定状态、事件触发等）交互。
     """
 
@@ -47,7 +47,7 @@ class TerminalCondition(ABC):
 class OrbitTerminal(TerminalCondition):
     """基于周期轨道的终端条件
 
-    出发状态取轨道首点状态；到达状态通过动力学传播到指定相位获取。
+    出发状态取轨道首点状态。到达状态通过动力学传播到指定相位获取。
     """
 
     def __init__(self, orbit: Orbit) -> None:

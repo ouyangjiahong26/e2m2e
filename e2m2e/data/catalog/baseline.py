@@ -1,4 +1,4 @@
-"""基线数据集显式导入（ADR 0036 数据集；ADR 0047 决策 4 出包）。
+"""基线数据集显式导入（ADR 0036 数据集，ADR 0047 决策 4 出包）。
 
 基线分发包不再随 wheel 分发：数据集 zip 上传公开资产项目
 ``cislunarspace/e2m2e-assets`` 的 ``data-baseline`` 包（ADR 0064），调用方
@@ -29,9 +29,9 @@ def import_baseline(store: CatalogStore, source_dir: Traversable) -> int:
     """把基线分发包目录展开为成员记录写入库，返回实际写入的记录数。
 
     ``source_dir`` 必填：基线包解压后的束目录（JSON + NPZ），
-    不再有包内默认源（ADR 0047）。逐束对位 ``family_id``：库中已有
-    该族且基线版本一致时跳过（用户对基线成员的删除得到尊重）；版本
-    不一致时先删该族旧成员再全量展开（成员数变化不留陈旧尾巴）。
+    不再有包内默认源（ADR 0047）。逐束对应 ``family_id``：库中已有
+    该族且基线版本一致时跳过（用户对基线成员的删除得到尊重）。版本
+    不一致时先删该族旧成员再全量展开（成员数变化时不残留旧记录）。
     JSON 声明了 ``arrays`` 而目录内缺少 NPZ 时抛错（数据集不完整，
     不导入残缺束）。
     """
@@ -55,8 +55,8 @@ def import_baseline(store: CatalogStore, source_dir: Traversable) -> int:
         for summary in existing:
             store.delete(summary["record_id"])
         npz_src = source_dir / f"{family_id}.npz"
-        # JSON 声明了段数组时 NPZ 必须存在：静默跳过会造出查得到、
-        # 拿不到数据的残缺记录，且 baseline_version 对位后永不修复
+        # JSON 声明了段数组时 NPZ 必须存在：静默跳过会产生查得到、
+        # 拿不到数据的残缺记录，且 baseline_version 一致后永不修复
         if bundle_meta.get("arrays") and not npz_src.is_file():
             raise FileNotFoundError(
                 f"基线束 {family_id} 的 JSON 声明了 arrays 但源目录缺少"

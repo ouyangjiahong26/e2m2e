@@ -79,10 +79,10 @@ class ForceModel:
     聚合多个 PhysicalModel 并完成传播的动力学容器。
 
     不继承 ``Dynamics``：``Dynamics`` 是 CR3BP/Ephemeris 的基类，其
-    ``propagate()`` 基于 ``scipy.solve_ivp`` 与 STM 模板方法；ForceModel 用
+    ``propagate()`` 基于 ``scipy.solve_ivp`` 与 STM 模板方法。ForceModel 用
     Rust ``rk_step`` 单步步进器实现自适应传播，支持 ``with_stm=True``
-    （各力解析雅可比叠加、无雅可比的力用有限差分兜底），不支持 Jacobi。
-    ``Dynamics`` 的模板方法契约无法兑现（``propagate`` 全部重写、STM/Jacobi
+    （各力解析雅可比叠加、无雅可比的力改用有限差分），不支持 Jacobi。
+    ``Dynamics`` 的模板方法约定无法兑现（``propagate`` 全部重写、STM/Jacobi
     抛 ``NotImplementedError``），形式继承属 LSP 违反（假继承）。
     """
 
@@ -156,7 +156,7 @@ class ForceModel:
         return f"{base}_{max_suffix + 1}"
 
     def get_force(self, name: str) -> PhysicalModel:
-        """按名取力模型；不存在抛 ``KeyError``。"""
+        """按名取力模型。不存在抛 ``KeyError``。"""
         for entry in self._entries:
             if entry.name == name:
                 return entry.force
@@ -170,7 +170,7 @@ class ForceModel:
         return list(self._entries)
 
     def enable(self, name: str) -> None:
-        """按名启用一个力模型；不存在抛 ``KeyError``。"""
+        """按名启用一个力模型。不存在抛 ``KeyError``。"""
         self._set_enabled(name, True)
 
     def disable(self, name: str) -> None:
@@ -197,7 +197,7 @@ class ForceModel:
         """序列化为配置字典 ``{version, forces: [...]}``。
 
         每条力经 ``force_config.serialize_force`` 转 ``{type, params}``，
-        容器补 ``name`` 与 ``enabled``。round-trip 契约见 ADR 0004。
+        容器补 ``name`` 与 ``enabled``。配置往返读写的约定见 ADR 0004。
         """
         from .force_config import serialize_force
 
@@ -219,7 +219,7 @@ class ForceModel:
         """从配置字典构建 ``ForceModel``。
 
         校验 ``version`` 与力配置和传播原点的一致性，逐条 ``force_config.build_force``
-        构造并按 ``name`` 注册；``enabled: false`` 的条目构造后立即 disable。原点一致性
+        构造并按 ``name`` 注册。``enabled: false`` 的条目构造后立即 disable。原点一致性
         不满足时抛 ``ValueError``，消息带条目名与冲突的天体。
         """
         from .force_config import build_force
@@ -263,14 +263,14 @@ class ForceModel:
                 raise ValueError(f"force name {index!r} not found in ForceModel")
         self._entries = tuple(entries)
 
-    # ── Rust propagate_compiled 传播路径（扩展可用时） ──
+    # --- Rust propagate_compiled 传播路径（扩展可用时） ---
 
     # Rust STM 路径不支持的力模型类型：`acceleration_and_jacobian` 对
     # RelativisticCorrection 和 VariableMassFiniteBurn 返回 Err（compiled.rs `_ => Err`），
     # 其余力（含 SRP）都有解析或 Rust 内有限差分雅可比。
     _STM_UNSUPPORTED_TYPES = ("RelativisticCorrection", "VariableMassFiniteBurn")
 
-    # 参数敏感列标签 → (力模型类名, Rust 参数名)。敏感列是 ASSIST 式一阶
+    # 参数敏感列标签对应 (力模型类名, Rust 参数名)。敏感列是 ASSIST 式一阶
     # 变分方程对力模型参数的偏导，当前只收与加速度严格线性的参数。
     _SENS_PARAM_FORCE_TYPES = {
         "srp_cr": ("SolarRadiationPressure", "cr"),
@@ -307,29 +307,29 @@ class ForceModel:
     def _raise_to_rust_spec_none(self, force_name: str) -> NoReturn:
         """``to_rust_spec`` 返回 None 时按原因分流报错（ADR 0020 决策 4）。
 
-        ``system`` 无 ``spice`` （资源缺失，环境没搭好）→
-        :class:`RustExtensionUnavailableError`，措辞含修复指引；
+        ``system`` 无 ``spice`` （资源缺失，环境未配置）时抛
+        :class:`RustExtensionUnavailableError`，措辞含修复指引。
         ``system`` 有 ``spice`` 但力仍无 Rust 实现（能力缺失，如非 EARTH
-        drag、特定潮汐模式）→ ``NotImplementedError``，措辞指明是模型限制。
+        drag、特定潮汐模式）时抛 ``NotImplementedError``，措辞指明是模型限制。
         """
         if getattr(self.system, "spice", None) is None:
             raise RustExtensionUnavailableError(
-                f"force {force_name} 需要 SPICE（system.spice 缺失）；请 make setup "
+                f"force {force_name} 需要 SPICE（system.spice 缺失）。请 make setup "
                 "下载内核或加载 .tls + .bsp（资源缺失，非能力限制）。"
             )
         raise NotImplementedError(
-            f"force {force_name} 无 Rust 实现（to_rust_spec 返回 None）；"
+            f"force {force_name} 无 Rust 实现（to_rust_spec 返回 None）。"
             "该力不支持 Rust 编译传播（能力缺失）。"
         )
 
     def _require_rust_capability(self, *, stm: bool) -> None:
-        """校验 Rust 扩展可用且所有启用力模型支持 Rust 编译；不满足即显式报错。
+        """校验 Rust 扩展可用且所有启用力模型支持 Rust 编译。不满足即显式报错。
 
-        核心传播一律走编译 Rust：扩展不可用（抛
+        核心传播一律由编译 Rust 完成：扩展不可用（抛
         :class:`RustExtensionUnavailableError`）或某 force 无 ``to_rust_spec``
-        （按原因分流：扩展不可用 → ``RustExtensionUnavailableError``；能力缺失
-        → ``NotImplementedError``，ADR 0020 决策 4）时显式报错，
-        不允许静默回退到 Python/scipy。
+        （按原因分流：扩展不可用抛 ``RustExtensionUnavailableError``，能力缺失
+        抛 ``NotImplementedError``，ADR 0020 决策 4）时显式报错，
+        不允许静默降级到 Python/scipy。
 
         Args:
             stm: 目标路径是否含 STM（``propagate_compiled_stm_py``）。
@@ -361,7 +361,7 @@ class ForceModel:
         h_init: float,
         max_steps: int,
     ) -> dict[str, Any]:
-        """走 Rust propagate_compiled（零跨界）。
+        """经 Rust propagate_compiled 传播（零跨界）。
 
         自动序列化所有 force，调 Rust 入口。返回格式与 Python propagate 一致。
         """
@@ -374,14 +374,14 @@ class ForceModel:
                 continue
             spec = entry.force.to_rust_spec(self.system)
             if spec is None:
-                # _require_rust_capability 已过滤，理论不会到这
+                # _require_rust_capability 已过滤，理论上不会执行到这里
                 self._raise_to_rust_spec_none(entry.force.__class__.__name__)
             forces_py.append(spec)
 
         observer = getattr(self.system, "origin", "EARTH")
         t_eval_list = [float(x) for x in np.asarray(t_eval).flat]
         # RkMethod：ForceModel.propagate 默认 PD45（见 propagate 签名 method 参数）
-        # 这里固定 PD45；如需支持其它 method，可暴露参数
+        # 这里固定 PD45。如需支持其它 method，可暴露参数
         result = propagate_compiled(
             RkMethod.PD45,
             float(t0),
@@ -424,9 +424,9 @@ class ForceModel:
         """可变质量低推力 7D 传播 ``[r, v, m]``。
 
         从 force 列表拆出 :class:`VariableMassFiniteBurn` 的推力规格（throttle/
-        方向，本期仅常量），其余 force 收集成非推力 force 列表，调 Rust
+        方向，目前仅常量），其余 force 收集成非推力 force 列表，调 Rust
         ``propagate_compiled_lowthrust``。``with_stm=True`` 暂不支持（43D 含
-        STM 的受控动力学版本已存在于 Rust 侧，留待求解器期次接线）。
+        STM 的受控动力学版本已存在于 Rust 侧，留待求解器阶段接入）。
         """
         from .thrust import VariableMassFiniteBurn
 
@@ -514,7 +514,7 @@ class ForceModel:
         max_steps: int,
         sens: list[tuple[str, int, str]] | None = None,
     ) -> dict[str, Any]:
-        """走 Rust propagate_compiled_stm_py（含 STM，消除 cspice 隔离）。
+        """经 Rust propagate_compiled_stm_py 传播（含 STM，消除 cspice 隔离）。
 
         自动序列化所有 force，调 Rust STM 入口。返回格式与 Python propagate 一致。
         ``sens`` 非空时追加参数敏感列（见 ``_resolve_sens_params``）。
@@ -579,7 +579,7 @@ class ForceModel:
         with_stm: bool,
         sens: list[tuple[str, int, str]] | None = None,
     ) -> dict[str, Any]:
-        """走 Rust propagate_compiled_ias15_py（15 阶 Gauss-Radau）。
+        """经 Rust propagate_compiled_ias15_py 传播（15 阶 Gauss-Radau）。
 
         容差语义与 RK 路径不同：``tol`` 取 ``self.rtol``，是相对加速度
         采样量级的单参数容差（IAS15 论文语义）。
@@ -648,43 +648,43 @@ class ForceModel:
     ) -> dict[str, Any]:
         """使用 Rust 编译传播轨迹（零跨界）。
 
-        默认传播一律走编译 Rust（``propagate_compiled`` /
+        默认传播一律由编译 Rust 完成（``propagate_compiled`` /
         ``propagate_compiled_stm_py`` / ``propagate_compiled_lowthrust``）。
         扩展不可用（``RustExtensionUnavailableError``）或力模型无 Rust spec
-        （``NotImplementedError`` 能力错误）时显式报错，不允许静默回退
+        （``NotImplementedError`` 能力错误）时显式报错，不允许静默降级到
         Python/scipy。
 
         Args:
             initial_state: 初始状态向量，形状 (6,)。
             t_span: 时间区间 [t0, tf]，单位为 SPICE et 秒。允许 ``tf < t0``
-                表示反向积分（自 t0 倒退至 tf）；Rust 核心已方向感知。
+                表示反向积分（自 t0 倒退至 tf）。Rust 核心已方向感知。
             t_eval: 评估时间点数组，默认 linspace(t0, tf, 100)。须沿积分方向
                 单调（正向递增、反向递减）。可变质量低推力 7D 路径
                 （``VariableMassFiniteBurn``）暂不支持反向传播。
             with_stm: 是否同时积分状态转移矩阵。返回字典额外含 ``stm`` 键，
-                形状 (n_points, 6, 6)。STM 不参与步长误差控制（对齐 GMAT）。
+                形状 (n_points, 6, 6)。STM 不参与步长误差控制（与 GMAT 一致）。
             with_jacobi: 不支持，传 True 抛 NotImplementedError。
             initial_step: 初始步长，默认从初始状态估算。IAS15 路径忽略
                 （自带起步启发式）。
             events: 不支持。ForceModel 事件传播需要 compiled-forces Rust API，
-                当前未提供，传 events 抛 NotImplementedError（不能回退 Python
+                当前未提供，传 events 抛 NotImplementedError（不能改用 Python
                 RHS）。
             max_steps: 最大积分步数，默认 100_000。
             method: Runge-Kutta 积分器方法，默认 PD45。仅 ``integrator="rk"``
                 时有效。
-            integrator: 积分器选择：``"rk"`` 为默认（嵌入 RK 家族），
+            integrator: 积分器选择：``"rk"`` 为默认（嵌入 RK 方法族），
                 ``"ias15"`` 为 15 阶 Gauss-Radau 预测-校正 + 补偿求和，
                 适合高精度长弧段外推与近距交会。IAS15 路径的容差取
                 ``self.rtol``，是相对加速度采样量级的单参数容差，
                 与 RK 的 rtol/atol 语义不同。
             sens_params: 力模型参数敏感列标签列表（ASSIST 式一阶变分方程），
-                可选 ``"srp_cr"`` 对应 cannonball SRP 的 Cr，``"drag_cd"``
-                对应阻力的 Cd。需要 ``with_stm=True``；返回字典额外含
+                可选 ``"srp_cr"`` 对应炮弹光压模型的 Cr，``"drag_cd"``
+                对应阻力的 Cd。需要 ``with_stm=True``。返回字典额外含
                 ``sensitivity`` 列（形状 (n_points, 6, n_params)）与
                 ``sens_params`` 标签回显。
 
         Returns:
-            包含 ``time``、``states`` 和 ``terminal_event_index`` 的字典；
+            包含 ``time``、``states`` 和 ``terminal_event_index`` 的字典。
             ``with_stm=True`` 时额外含 ``stm`` 键。
         """
         if method is None:
@@ -705,19 +705,19 @@ class ForceModel:
         if events is not None:
             raise NotImplementedError(
                 "ForceModel 事件传播需要 compiled-forces Rust API（事件检测与"
-                "力求值都在 Rust 内循环完成）；当前未提供，传 events 不支持。"
+                "力求值都在 Rust 内循环完成）。当前未提供，传 events 不支持。"
                 "不允许回退 Python RHS。"
             )
 
-        # ── 可变质量低推力 7D 路径 ──
+        # --- 可变质量低推力 7D 路径 ---
         # 当 force 列表含 VariableMassFiniteBurn 时，状态为 7D [r, v, m]，质量
-        # 随推力消耗，走 Rust propagate_compiled_lowthrust。与 6D 主路径隔离，
+        # 随推力消耗，经 Rust propagate_compiled_lowthrust 传播。与 6D 主路径隔离，
         # 不参与 STM/事件分派。
         if self._has_variable_mass_thrust():
             if tf < t0:
                 raise NotImplementedError(
                     "VariableMassFiniteBurn 7D 路径暂不支持反向传播"
-                    "（propagate_compiled_lowthrust 正向写死）"
+                    "（propagate_compiled_lowthrust 固定为正向传播）"
                 )
             if integrator == "ias15" or resolved_sens:
                 raise NotImplementedError(
@@ -739,7 +739,7 @@ class ForceModel:
         else:
             h = self._estimate_initial_step(y0, t0, tf)
 
-        # ── 零时长：先检查扩展/spec，防绕过 ──
+        # --- 零时长：先检查扩展与 spec，防止绕过 ---
         if tf == t0:
             self._require_rust_capability(stm=with_stm)
             self.last_trajectory = (np.array([t0]), y0.reshape(1, -1))
@@ -755,19 +755,19 @@ class ForceModel:
                 out["sens_params"] = [label for label, _, _ in resolved_sens]
             return out
 
-        # ── IAS15 路径（15 阶 Gauss-Radau）──
+        # --- IAS15 路径（15 阶 Gauss-Radau）---
         if integrator == "ias15":
             self._require_rust_capability(stm=with_stm)
             return self._propagate_via_rust_ias15(
                 y0, t0, tf, t_eval, tol, max_steps, with_stm, resolved_sens
             )
 
-        # ── Rust compiled STM 路径 ──
+        # --- Rust compiled STM 路径 ---
         if with_stm:
             self._require_rust_capability(stm=True)
             return self._propagate_via_rust_stm(y0, t0, tf, t_eval, tol, max_steps, resolved_sens)
 
-        # ── Rust propagate_compiled 快速路径 ──
+        # --- Rust propagate_compiled 快速路径 ---
         self._require_rust_capability(stm=False)
         return self._propagate_via_rust(y0, t0, tf, t_eval, tol, h, max_steps)
 
@@ -783,8 +783,8 @@ class ForceModel:
     ) -> dict[str, Any]:
         """带脉冲机动的传播：coast 段之间在 burn epoch 处施加 Delta v。
 
-        按 epoch 排序 burns，依次 coast → 施加 Delta v → 续传。burn epoch 处
-        输出行携带 post-burn 速度（丢 pre-burn 行，无重复 epoch）。
+        按 epoch 排序 burns，每段先 coast，再施加 Delta v，然后续传。burn epoch 处
+        输出行携带 post-burn 速度（省略 pre-burn 行，无重复 epoch）。
         """
         if method is None:
             method = RkMethod.PD45
@@ -834,7 +834,7 @@ class ForceModel:
         )
         segments.append((seg["time"], seg["states"]))
 
-        # 拼接：首段全留；后续段替换运行结果的末行（pre-burn）为本段首行（post-burn）
+        # 拼接：首段全部保留。后续段替换运行结果的末行（pre-burn）为本段首行（post-burn）
         time = segments[0][0]
         states = segments[0][1]
         applied: list[BurnApplication] = []

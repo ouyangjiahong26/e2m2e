@@ -130,10 +130,10 @@ def design_vertical_family(
         n_orbits: 族成员数量上限。
         continuation_direction: 延拓方向，本族固定为
             ``"increase-amplitude"``（面外振幅随 ``|vz0|`` 单调增）。
-        dynamics: CR3BP 动力学；缺省构造标准地月系统。
+        dynamics: CR3BP 动力学，缺省构造标准地月系统。
 
     Returns:
-        :class:`FamilyGenerationResult`；``family`` 是 Vertical 成员组成
+        :class:`FamilyGenerationResult`。``family`` 是 Vertical 成员组成
         的 ``OrbitFamily``（``family_type="vertical"``）。
     """
     if libration_point not in (1, 2):

@@ -5,7 +5,7 @@
 在 ``algorithm/forces/`` （ADR 0011，ADR 0004 的 schema 不变，只拆 schema 数据
 与构建逻辑）。
 
-实现状态：骨架。schema 定义待从 ``core/forces/force_config.py`` 迁入。
+实现状态：只搭了框架。schema 定义待从 ``core/forces/force_config.py`` 迁入。
 """
 
 from __future__ import annotations

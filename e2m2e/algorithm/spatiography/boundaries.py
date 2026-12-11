@@ -3,13 +3,13 @@
 为可视化（tod 画布 / 论文式图件）生成边界的离散几何：
 - :func:`synodic_planar_elements`：地月会合旋转系（质心原点、z=0 平面）
   中的边界圆族 / Battin 非对称闭合曲线 / L1–L5 平动点，物理单位 km。
-- :func:`ae_curves`：地心 osculating (a, e) 根数平面的走廊曲线族
+- :func:`ae_curves`：地心密切 (a, e) 根数平面的走廊曲线族
   （论文 Fig. 5/8/11 的 overlay：掠地线、Hill 远点线、月 Hill 相遇走廊、
-  GEO 穿越线、共振竖线、Tisserand 等值线）。这些是 **元素空间 crossing
-  diagnostics 而非物理面**（论文 Fig. 11 caption 原话），输出 docstring
+  GEO 穿越线、共振竖线、Tisserand 等值线）。这些是元素空间 crossing
+  diagnostics 而非物理面（论文 Fig. 11 caption 原话），输出 docstring
   与响应 schema 均须传达这一定性。
 
-界面不碰算法：前端只做 km→DU 归一与绘制，全部几何在此离散化。
+界面不碰算法：前端只做由 km 换算为 DU 的归一与绘制，全部几何在此离散化。
 """
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ AE_CURVE_NAMES: tuple[str, ...] = (
     "tisserand_contours",
 )
 
-#: Tisserand 等值线族缺省 T 值（论文 Fig. 3 走廊量级；T_moon=3 为 a=a_moon 圆轨
+#: Tisserand 等值线族缺省 T 值（论文 Fig. 3 走廊量级，T_moon=3 为 a=a_moon 圆轨
 #: 参考值，非 gateway 阈值）。
 _DEFAULT_TISSERAND_VALUES: tuple[float, ...] = (2.4, 2.7, 3.0)
 
@@ -83,11 +83,11 @@ class BoundaryElement:
             ``"vertical_ae"``（(a,e) 平面竖直线，a_km + points_ae）。
         label: 显示名（如 ``"Laplace radius r_L"``、``"5:1_moon"``）。
         formula_id: 论文式号或表出处（如 ``"Eq.98"``、``"Table1"``）。
-        center_km: 圆心（会合系质心原点 km，z=0）；非空间元素为 None。
-        radius_km: 圆半径，km；非圆元素为 None。
-        points_km: 会合系平面离散点 (n, 3)，km；空间曲线用。
-        points_ae: (a, e) 离散点 (n, 2)，a 单位 km；根数曲线用。
-        a_km: 竖直线位置，km；非竖线为 None。
+        center_km: 圆心（会合系质心原点 km，z=0）。非空间元素为 None。
+        radius_km: 圆半径，km，非圆元素为 None。
+        points_km: 会合系平面离散点 (n, 3)，km。空间曲线用。
+        points_ae: (a, e) 离散点 (n, 2)，a 单位 km。根数曲线用。
+        a_km: 竖直线位置，km，非竖线为 None。
         note: 语义注记（如 crossing-diagnostic 定性、角度约定）。
     """
 
@@ -104,7 +104,7 @@ class BoundaryElement:
 
 @dataclass(frozen=True)
 class BoundarySetResult:
-    """边界几何查询结果（状态契约三元组齐备）。"""
+    """边界几何查询结果（状态约定三元组齐备）。"""
 
     status: ConvergenceState
     cause: FailureCause
@@ -145,7 +145,7 @@ def synodic_planar_elements(
 
     Args:
         resolution: 圆与闭合曲线的离散点数（闭合，首尾相接）。
-        boundary_set: :data:`SYNODIC_ELEMENT_NAMES` 的子集；None = 全部。
+        boundary_set: :data:`SYNODIC_ELEMENT_NAMES` 的子集。None = 全部。
         constants: Primer 常数集。
 
     Returns:
@@ -160,7 +160,7 @@ def synodic_planar_elements(
     names = SYNODIC_ELEMENT_NAMES if boundary_set is None else tuple(boundary_set)
     unknown = [n for n in names if n not in SYNODIC_ELEMENT_NAMES]
     if unknown:
-        raise ValueError(f"未知的边界元素：{unknown}；支持 {SYNODIC_ELEMENT_NAMES}")
+        raise ValueError(f"未知的边界元素：{unknown}，支持 {SYNODIC_ELEMENT_NAMES}")
 
     c = constants
     earth = _earth_center_km(c)
@@ -213,8 +213,8 @@ def synodic_planar_elements(
                 formula_id="Eq.118",
                 center_km=moon.copy(),
                 points_km=pts,
-                note="psi 从反地方向量起（psi=0 为背地最远点）；朝地 52009 km /"
-                " 背地 64201 km（论文数值口径）",
+                note="psi 从反地方向量起（psi=0 为背地最远点）。朝地 52009 km /"
+                " 背地 64201 km（论文数值定义）",
             )
         )
 
@@ -236,7 +236,7 @@ def synodic_planar_elements(
                     label=name,
                     formula_id="Sec.5.4",
                     center_km=pos_nd * c.moon_a_km,
-                    note=f"精确求根（scipy fsolve）；{name} {point}",
+                    note=f"精确求根（scipy fsolve）。{name} {point}",
                 )
             )
 
@@ -268,13 +268,13 @@ def ae_curves(
 
     Args:
         n_points: 每条曲线的采样点数。
-        boundary_set: :data:`AE_CURVE_NAMES` 的子集；None = 全部。
+        boundary_set: :data:`AE_CURVE_NAMES` 的子集。None = 全部。
         tisserand_values: Tisserand 等值线族的 T 值。
         constants: Primer 常数集。
 
     Returns:
         :class:`BoundarySetResult`。全部曲线为元素空间 crossing diagnostics
-        而非物理面；a 横轴单位 km（换算 a/a_moon 除以 ``constants.moon_a_km``）。
+        而非物理面。a 横轴单位 km（换算 a/a_moon 除以 ``constants.moon_a_km``）。
 
     Raises:
         ValueError: boundary_set 含未知曲线族名。
@@ -284,7 +284,7 @@ def ae_curves(
     names = AE_CURVE_NAMES if boundary_set is None else tuple(boundary_set)
     unknown = [n for n in names if n not in AE_CURVE_NAMES]
     if unknown:
-        raise ValueError(f"未知的曲线族：{unknown}；支持 {AE_CURVE_NAMES}")
+        raise ValueError(f"未知的曲线族：{unknown}，支持 {AE_CURVE_NAMES}")
 
     c = constants
     r_l = laplace_radius_geolunar(c)
@@ -296,7 +296,7 @@ def ae_curves(
     grid = np.geomspace(a_lo, a_hi, n_points)
     elements: list[BoundaryElement] = []
 
-    diag = "元素空间 crossing diagnostic，非物理面（论文 Fig.8/11 caption 口径）"
+    diag = "元素空间 crossing diagnostic，非物理面（论文 Fig.8/11 caption 的表述）"
 
     if "graze" in names:
         e_vals = 1.0 - c.earth_ref_radius_km / grid
@@ -355,7 +355,7 @@ def ae_curves(
                 "Fig.8/11",
                 grid[mask],
                 e_vals[mask],
-                "近点返回地球业务域；r_GEO 按恒星日派生"
+                "近点返回地球业务域。r_GEO 按恒星日派生"
                 f"（{r_geo:.1f} km）。GEO 非分区判据。" + diag,
             )
         )
@@ -371,7 +371,7 @@ def ae_curves(
                     formula_id="Table1/2",
                     a_km=center.a_km,
                     points_ae=np.array([[center.a_km, 0.0], [center.a_km, 1.0]]),
-                    note=f"名义中心 {center.label}；周期 {center.period_days:.2f} d",
+                    note=f"名义中心 {center.label}。周期 {center.period_days:.2f} d",
                 )
             )
         # Laplace 半径竖直参考线（内带起点）。
@@ -398,7 +398,7 @@ def ae_curves(
                     "Eq.140",
                     grid[mask],
                     e_vals[mask],
-                    "共面 Tisserand 等值线（Jacobi 的根数类比；可达性导引）。" + diag,
+                    "共面 Tisserand 等值线（Jacobi 的根数类比，可达性导引）。" + diag,
                 )
             )
 

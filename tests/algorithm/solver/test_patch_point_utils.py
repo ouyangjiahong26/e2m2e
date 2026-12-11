@@ -96,7 +96,7 @@ class TestSamplePatchPoints:
         assert t_patch[-1] < dro_orbit.period
 
     def test_first_state_matches_orbit(self, dro_orbit):
-        """第一个 patch point 应与轨道初始状态一致"""
+        """第一个打靶节点应与轨道初始状态一致"""
         t_patch, states = sample_patch_points(dro_orbit, 4)
         assert_allclose(states[0], dro_orbit.states[0], atol=1e-10)
 
@@ -145,14 +145,14 @@ class TestSamplePatchPoints:
 class TestSamplePatchPointsDropNearPerilune:
     """删近月点附近节点采样：节点全部落在近月点禁区外。
 
-    用已有 DRO 周期解作几何样本（CR3BP 可积、有明确近月点），不走
-    design_nrho / 星历修正——本类只验证采样几何契约。
+    用已有 DRO 周期解作几何样本（CR3BP 可积、有明确近月点），不经过
+    design_nrho / 星历修正。本类只验证采样几何的接口约定。
     """
 
     def test_nodes_outside_perilune_window(self, dro_orbit, cr3bp_dynamics):
         """非历元节点与近月点的圆周距离 > drop_window·period。
 
-        ``t=0`` 为历元钉点，允许落在禁区内；其余节点仍在互补弧上。
+        ``t=0`` 为固定的历元节点，允许落在禁区内。其余节点仍在互补弧上。
         """
         drop_window = 0.12
         t_patch, states = sample_patch_points_drop_near_perilune(
@@ -161,7 +161,7 @@ class TestSamplePatchPointsDropNearPerilune:
         period = float(dro_orbit.period)
         mu = cr3bp_dynamics.system.mu
         moon_x = 1.0 - mu
-        # 与实现一致：密探定位近月点
+        # 与实现一致：密集采样定位近月点
         t_probe = np.linspace(0.0, period, 200, endpoint=False)
         probe = cr3bp_dynamics.propagate(dro_orbit.states[0], (0.0, period), t_eval=t_probe)
         st = probe["states"]
@@ -176,13 +176,13 @@ class TestSamplePatchPointsDropNearPerilune:
         assert np.all(np.isfinite(states))
         for t in t_patch:
             if abs(float(t)) < 1e-12:
-                continue  # 历元钉点
+                continue  # 固定的历元节点
             assert circ_dist(float(t)) > half_w - 1e-12, (
                 f"节点 t={t:.4f} 落入近月点禁区（t_p={t_p:.4f}, half_w={half_w:.4f}）"
             )
 
     def test_includes_epoch_t0(self, dro_orbit, cr3bp_dynamics):
-        """首节点钉历元 t=0，节点数符合请求。"""
+        """首节点固定在历元 t=0，节点数符合请求。"""
         t_patch, states = sample_patch_points_drop_near_perilune(
             dro_orbit, cr3bp_dynamics, n_points=8
         )
@@ -191,7 +191,7 @@ class TestSamplePatchPointsDropNearPerilune:
         assert states.shape == (8, 6)
 
     def test_falls_back_to_uniform_when_epoch_deduplication_loses_points(self):
-        """钉历元后去重使节点不足时，回退等时间且保留请求点数。"""
+        """固定历元后去重使节点不足时，改用等时间采样且保留请求点数。"""
         period = 1e-13
         orbit = SimpleNamespace(
             period=period,

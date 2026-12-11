@@ -1,11 +1,11 @@
-"""研究产物的数据类与 npz 读写（#1003）。
+"""研究结果文件的数据类与 npz 读写（#1003）。
 
-四类产物在这里定义一次：参考轨道 :class:`ReferenceOrbit`、长期 B :class:`LongTermB`、
-环面 :class:`Torus` 与六参数表征 :class:`SixParameter`。字段显式声明，npz 字段映射由
-各数据类的 ``arrays()`` 与 ``from_arrays()`` 给出，manifest 的校验和由
-:mod:`scripts.research.dro_model.manifest` 负责。
+四类结果文件的数据类在这里定义一次：参考轨道 :class:`ReferenceOrbit`、长期准 Floquet
+变换 B(t) :class:`LongTermB`、环面 :class:`Torus` 与六参数表征 :class:`SixParameter`。
+字段显式声明，npz 字段映射由各数据类的 ``arrays()`` 与 ``from_arrays()`` 给出，manifest
+的校验和由 :mod:`scripts.research.dro_model.manifest` 负责。
 
-数据类只描述产物，不含传播、拟合与求解。参考轨道的牛顿迭代与分块推进记录作为
+数据类只描述结果文件，不含传播、拟合与求解。参考轨道的牛顿迭代与分块延拓记录作为
 构造诊断随 :class:`ReferenceOrbit` 携带，从 npz 读回时为空或取预设值。
 """
 
@@ -42,19 +42,19 @@ __all__ = [
     "TorusWindow",
 ]
 
-#: 参考轨道产物文件名。
+#: 参考轨道结果文件名。
 REFERENCE_ORBIT_PRODUCT = "reference_orbit.npz"
-#: 长期 B 产物文件名。
+#: 长期准 Floquet 变换的结果文件名。
 LONG_TERM_B_PRODUCT = "long_term_b.npz"
-#: 环面产物文件名。
+#: 环面结果文件名。
 TORUS_PRODUCT = "torus.npz"
-#: 六参数产物文件名。
+#: 六参数结果文件名。
 SIX_PARAMETER_PRODUCT = "six_parameter.npz"
 
 #: 每次 Levenberg-Marquardt 求解的函数求值上限，取研究包 MaxFunctionEvaluations。
 #: 研究包另设 MaxIterations 400，scipy 的 ``lm`` 方法只有 ``max_nfev`` 一个预算，
 #: 它是否计入雅可比的差分求值随 scipy 版本而变，所以按函数求值数给足预算，
-#: 收敛由容差与长期 B 的验收判定负责。
+#: 收敛由容差与长期准 Floquet 变换 B(t) 的验收判定负责。
 MAX_FUNCTION_EVALUATIONS = 100_000
 #: 同步映射的适用上限，沿轨偏移超过此值改用匹配模式，km。
 SYNC_APPLICABLE_KM = 50.0
@@ -77,7 +77,7 @@ class GuessSettings:
 
 @dataclass(frozen=True, eq=False)
 class ReferenceOrbitPreset:
-    """参考轨道预设：ET 0 的地心 J2000 初值与研究包记录的核对值。
+    """参考轨道预设：ET 0 的地心 J2000 初值与研究包给出的研究记录。
 
     Attributes:
         name: 预设名。
@@ -85,7 +85,7 @@ class ReferenceOrbitPreset:
         nu_p: 面内自由模态频率猜测，rad/TU。
         nu_v: 面外自由模态频率猜测，rad/TU。
         mean_moon_distance_km: 研究给出的平均月心距，km。
-        expect: 研究包 ``dm_presets`` 记录的核对值，属 ADR 0055 的结果性数值，只作
+        expect: 研究包 ``dm_presets`` 记录的研究记录，属 ADR 0055 的结果性数值，只作
             人工对照，不进断言。
     """
 
@@ -105,7 +105,7 @@ class NewtonIteration:
         iteration: 迭代序号，从 1 起。
         max_position_defect_km: 节点位置缺陷的最大值，km。
         max_velocity_defect_m_s: 节点速度缺陷的最大值，m/s。
-        max_defect: 节点缺陷范数的最大值，LU 与 LU/TU 混合口径。
+        max_defect: 节点缺陷范数的最大值，位置与速度合在一起取范数，单位 LU 与 LU/TU 混用。
         max_correction_km: 本次迭代施加的位置修正的最大值，km。收敛后不再修正，取 0。
         seconds: 本次迭代耗时，s。
     """
@@ -120,13 +120,13 @@ class NewtonIteration:
 
 @dataclass(frozen=True)
 class BlockExtension:
-    """分块推进中一块的诊断量。
+    """分块延拓中一块的诊断量。
 
     Attributes:
-        direction: 推进方向，1 向未来，-1 向过去。
-        block: 该方向上的块序号，从 1 起，链式推进时接着已有块编号。
+        direction: 延拓方向，1 向未来，-1 向过去。
+        block: 该方向上的块序号，从 1 起，分多次调用延拓时接着已有块编号。
         start_index: 块内锚定节点（已有解的一端）在目标网格上的下标。
-        end_index: 本块推进到的节点下标。
+        end_index: 本块延拓到的节点下标。
         end_et_s: 本块末节点的历元，s。
         iterations: 牛顿迭代的遍数。每遍先复核缺陷，未达标且未到上限时施加一次修正。
         max_defect: 末一遍的块内节点连续性缺陷的最大值。
@@ -153,13 +153,13 @@ class BlockExtension:
 
 @dataclass(frozen=True)
 class ExtensionHistory:
-    """分块推进的设置与逐块诊断。
+    """分块延拓的设置与逐块诊断。
 
     Attributes:
         years_back: 目标窗口向过去延伸的年数。
         years_fwd: 目标窗口向未来延伸的年数。
         block_years: 末一次调用的每块年数。
-        blocks: 逐块诊断，先向未来推进，后向过去推进。链式推进时保留此前的块。
+        blocks: 逐块诊断，先向未来延拓，后向过去延拓。分多次调用延拓时保留此前的块。
     """
 
     years_back: float
@@ -170,7 +170,7 @@ class ExtensionHistory:
 
 @dataclass(frozen=True, eq=False)
 class ReferenceOrbit:
-    """锚定多点打靶得到的参考轨道。
+    """由分块锚定多重打靶求得的参考轨道。
 
     Attributes:
         preset: 构造所用的预设。
@@ -191,7 +191,7 @@ class ReferenceOrbit:
         stm_rotating: 段内 0.5、1、1.5、2 天处换到旋转系的 STM，形状 ``(M-1, 4, 6, 6)``。
         segment_symplectic_defect: 各段末 STM 的辛缺陷 ``||Phi^T J Phi - J||_F``，形状
             ``(M-1,)``。
-        extension: 分块推进的设置与逐块诊断。一次性构造的轨道为 None。
+        extension: 分块延拓的设置与逐块诊断。一次性构造的轨道为 None。
     """
 
     preset: ReferenceOrbitPreset
@@ -218,7 +218,7 @@ class ReferenceOrbit:
         return int(self.node_et.size)
 
     def arrays(self) -> dict[str, np.ndarray]:
-        """产物 npz 的字段。"""
+        """npz 结果文件的字段。"""
         return {
             "node_et": self.node_et,
             "node_states": self.node_states,
@@ -248,15 +248,15 @@ class ReferenceOrbit:
     ) -> ReferenceOrbit:
         """由 npz 数组读回参考轨道。
 
-        #1003 之前的产物没有 ``x0``、``anchor_index``、``tolerance`` 与 ``converged``
+        #1003 之前的结果文件没有 ``x0``、``anchor_index``、``tolerance`` 与 ``converged``
         四个标量。缺 ``x0`` 时取预设的初值，缺 ``anchor_index`` 时按节点网格上跨过
         ET 0 的一对节点定出。收敛判据与收敛标记必须由调用方按 manifest 的
-        ``convergence`` 节给出，读旧产物时不能假定它已收敛。迭代历史与分块推进记录
-        不落 npz，读回时为空。
+        ``convergence`` 节给出，读旧结果文件时不能假定它已收敛。迭代历史与分块延拓记录
+        不写入 npz，读回时为空。
 
         Args:
             data: ``numpy.load`` 读出的 npz 数据。
-            preset: 构造该轨道的预设，提供名称与核对值。
+            preset: 构造该轨道的预设，提供名称与研究记录。
             anchor_index: 锚定节点下标，给出时优先于 npz 与推导值。
             tolerance: 收敛判据，npz 没有该字段时使用。
             converged: 是否收敛，npz 没有该字段时使用。
@@ -275,13 +275,13 @@ class ReferenceOrbit:
             tolerance = float(data["tolerance"])
         elif tolerance is None:
             raise ProductFileError(
-                "参考轨道产物没有 tolerance，需按 manifest 的 convergence 节给出。"
+                "参考轨道结果文件没有 tolerance，需按 manifest 的 convergence 节给出。"
             )
         if "converged" in data:
             converged = bool(data["converged"])
         elif converged is None:
             raise ProductFileError(
-                "参考轨道产物没有 converged，需按 manifest 的 convergence 节给出。"
+                "参考轨道结果文件没有 converged，需按 manifest 的 convergence 节给出。"
             )
         return cls(
             preset=preset,
@@ -305,16 +305,16 @@ class ReferenceOrbit:
 
 @dataclass(frozen=True, eq=False)
 class LongTermB:
-    """长期 B、常数标准型与诊断量。
+    """长期准 Floquet 变换 B(t)、常数标准形与诊断量。
 
     Attributes:
         b0: 选取后的 B(0)，形状 ``(6, 6)``。
-        d: 选取后的常数标准型，形状 ``(6, 6)``。
+        d: 选取后的常数标准形，形状 ``(6, 6)``。
         kappa: 剪切系数。
         nu_p: 面内椭圆频率，rad/TU。
         nu_v: 面外椭圆频率，rad/TU。
         theta: 选取参数，形状 ``(24,)``。
-        ratio: 起点基的比值 ``r = |B0(:,2)| / |B0(:,1)|``。
+        ratio: 起始变换的比值 ``r = |B0(:,2)| / |B0(:,1)|``。
         lambda0: 平衡规范的尺度。
         stride: 选取用的节点步长。
         select_window: 选取窗口，单位年，``(起点, 终点)``，缺省取整条节点链的跨度。
@@ -370,7 +370,7 @@ class LongTermB:
     max_evaluations: int = MAX_FUNCTION_EVALUATIONS
 
     def arrays(self) -> dict[str, np.ndarray]:
-        """产物 npz 的字段，按数据类的字段逐一写出。"""
+        """npz 结果文件的字段，按数据类的字段逐一写出。"""
         return {name: np.asarray(getattr(self, name)) for name in FIELDS}
 
     @classmethod
@@ -380,17 +380,17 @@ class LongTermB:
         *,
         select_window: tuple[float, float] | None = None,
     ) -> LongTermB:
-        """由 npz 数组读回长期 B。
+        """由 npz 数组读回长期准 Floquet 变换 B(t)。
 
-        #992 的第一版产物没有 ``select_window`` 字段，调用方按节点跨度给出
-        ``select_window`` 补齐；第一版的乘积本来就按整条节点链统计，语义不变。
+        #992 的第一版结果文件没有 ``select_window`` 字段，调用方按节点跨度给出
+        ``select_window`` 补齐。第一版的乘积本来就按整条节点链统计，语义不变。
 
         Args:
             data: ``numpy.load`` 读出的 npz 数据。
             select_window: ``select_window`` 缺失时的补齐值，单位年。
 
         Returns:
-            长期 B。
+            长期准 Floquet 变换 B(t)。
 
         Raises:
             ProductFileError: npz 缺字段，或 ``select_window`` 缺失且没有补齐值。
@@ -400,7 +400,9 @@ class LongTermB:
         # max_evaluations 有数据类缺省值，select_window 可以由调用方补齐。
         missing = [name for name in missing if name not in ("max_evaluations", "select_window")]
         if missing:
-            raise ProductFileError(f"长期 B 产物缺字段：{'、'.join(missing)}。")
+            raise ProductFileError(
+                f"长期准 Floquet 变换 B(t) 结果文件缺字段：{'、'.join(missing)}。"
+            )
         for name in _LONG_TERM_B_FLOATS:
             values[name] = float(values[name])
         for name in ("stride", "anchor_index", "max_evaluations"):
@@ -411,7 +413,9 @@ class LongTermB:
         elif select_window is not None:
             values["select_window"] = tuple(float(item) for item in select_window)
         else:
-            raise ProductFileError("长期 B 产物没有 select_window，调用方也没有给补齐值。")
+            raise ProductFileError(
+                "长期准 Floquet 变换 B(t) 结果文件没有 select_window，调用方也没有给补齐值。"
+            )
         for name in ("lm_evaluations", "lm_status"):
             values[name] = tuple(int(item) for item in values[name])
         return cls(**values)
@@ -419,30 +423,30 @@ class LongTermB:
 
 @dataclass(frozen=True, eq=False)
 class QpfitResult:
-    """一个窗口、一个分量的准周期拟合结果。
+    """一个窗口、一个分量的拟周期拟合结果。
 
     Attributes:
-        m: 各线的 ``m``，形状 ``(n,)``。
-        k: 各线的四个 ``k``，形状 ``(n, 4)``。
-        omega: 各线的频率 ``m*wD + k.we``，rad/TU，形状 ``(n,)``。
-        order: 各线的阶数 ``m + |k|_1``，形状 ``(n,)``。
-        w_d: 精修后的主线频率，rad/TU。
+        m: 各条谱线的 ``m``，形状 ``(n,)``。
+        k: 各条谱线的四个 ``k``，形状 ``(n, 4)``。
+        omega: 各条谱线的频率 ``m*wD + k.we``，rad/TU，形状 ``(n,)``。
+        order: 各条谱线的阶数 ``m + |k|_1``，形状 ``(n,)``。
+        w_d: 精修基频，rad/TU。
         a_phase: 精修后的内相位多项式系数 ``a_p``，形状 ``(phase_deg - 1,)``。
         tm: 窗口半宽 ``max |tau|``，TU。
-        pois_deg: 主线 Poisson 项的次数。
+        pois_deg: 基频谱线 Poisson 项的次数。
         we: 精修后的四个外频，rad/TU。
         beta_e: 固定的二次项系数，rad/TU^2。
         tc: 窗口中心时刻，TU。
         c0: 常数项，形状 ``(nc,)``。
-        cos_coef: 各线的余弦系数 ``C``，形状 ``(n, nc)``。
-        sin_coef: 各线的正弦系数 ``S``，形状 ``(n, nc)``。
-        poisson: 主线 Poisson 项系数，形状 ``(2*pois_deg, nc)``。
-        history: 逐批历史，列为线数、最大相对残差与累计秒数。
+        cos_coef: 各条谱线的余弦系数 ``C``，形状 ``(n, nc)``。
+        sin_coef: 各条谱线的正弦系数 ``S``，形状 ``(n, nc)``。
+        poisson: 基频谱线 Poisson 项系数，形状 ``(2*pois_deg, nc)``。
+        history: 逐批历史，列为谱线数、最大相对残差与累计秒数。
         rms: 各列残差的均方根，形状 ``(nc,)``。
         sig: 各列去掉均值后的均方根，形状 ``(nc,)``。
         ray: 窗口的瑞利分辨率，rad/TU。
         n_skip: 找不到格点候选的峰数。
-        resid: 各列残差，形状 ``(N, nc)``。从产物读回时为 None。
+        resid: 各列残差，形状 ``(N, nc)``。从结果文件读回时为 None。
     """
 
     m: np.ndarray
@@ -500,18 +504,18 @@ class TorusWindow:
 
     @property
     def in_plane_lines(self) -> int:
-        """面内拟合的线数。"""
+        """面内拟合的谱线数。"""
         return int(self.in_plane.m.size)
 
     @property
     def vertical_lines(self) -> int:
-        """面外拟合的线数。"""
+        """面外拟合的谱线数。"""
         return int(self.vertical.m.size)
 
 
 @dataclass(frozen=True, eq=False)
 class Torus:
-    """参考轨道的准周期环面表示。
+    """参考轨道的拟周期环面表示。
 
     Attributes:
         tag: 参考轨道名。
@@ -520,7 +524,7 @@ class Torus:
         lu: 长度单位，km。
         tu: 时间单位，s。
         half_years: 窗口半宽，年。
-        omega_d: 长窗口主线频率，rad/TU。
+        omega_d: 长窗口精修基频，rad/TU。
         windows: 各窗口的拟合结果，按给定顺序。
     """
 
@@ -553,7 +557,7 @@ class Torus:
         return np.argmin(np.abs(t[:, None] - centers[None, :]), axis=1)
 
     def arrays(self) -> dict[str, np.ndarray]:
-        """产物 npz 的字段：全局量加各窗口的 ``w<i>_`` 前缀字段。"""
+        """npz 结果文件的字段：全局量加各窗口的 ``w<i>_`` 前缀字段。"""
         arrays: dict[str, np.ndarray] = {
             "tag": np.asarray(self.tag),
             "we": self.we,
@@ -604,7 +608,7 @@ class Torus:
             if name.startswith("w") and name.endswith("_tc") and name[1 : name.index("_")].isdigit()
         )
         if not indices:
-            raise ProductFileError("环面产物没有任何窗口字段。")
+            raise ProductFileError("环面结果文件没有任何窗口字段。")
         windows = tuple(
             TorusWindow(
                 tc=float(data[f"w{index}_tc"]),
@@ -634,7 +638,7 @@ class Torus:
 
 @dataclass(frozen=True)
 class PhysicalScales:
-    """准 Floquet 坐标到物理量的换算系数。
+    """六参数坐标到物理量的换算系数。
 
     Attributes:
         c_theta: 单位 q1 的沿轨相位，rad。
@@ -645,8 +649,8 @@ class PhysicalScales:
         tangent_mean_radial: ``rhat . b1`` 的时间平均，km，规范不变时为零。
         k_p: 单位 sqrt(2I) 的面内模态位置振幅，km。
         k_v: 单位 sqrt(2I) 的面外模态位置振幅，km。
-        kappa: 长期 B 的剪切系数。
-        omega_d: 环面第一个窗口的面内主线频率，rad/TU。
+        kappa: 长期准 Floquet 变换 B(t) 的剪切系数。
+        omega_d: 环面第一个窗口的面内精修基频，rad/TU。
     """
 
     c_theta: float
@@ -666,7 +670,7 @@ class CharacterizationParameters:
     """参考轨道邻域一个状态的六参数表征。
 
     Attributes:
-        z: 准 Floquet 坐标，B 的列序 (q1, p1, q2, p2, q3, p3)，形状 ``(6,)``。
+        z: 六参数坐标，B 的列序 (q1, p1, q2, p2, q3, p3)，形状 ``(6,)``。
         x: 同一坐标按平动点代码的顺序 (q1, q2, q3, p1, p2, p3)，形状 ``(6,)``。
         q1: 沿轨相位坐标。
         p1: 尺寸坐标。
@@ -677,8 +681,8 @@ class CharacterizationParameters:
         d_theta: 沿轨相位偏移，rad。
         d_s: 沿轨偏移，km。
         d_r: 尺寸偏差，km。
-        a_p: 面内模态的位置振幅，km，均方根口径。
-        a_v: 面外模态的位置振幅，km，均方根口径。
+        a_p: 面内模态的位置振幅，km，均方根值。
+        a_v: 面外模态的位置振幅，km，均方根值。
         mode: 变换模式，``"sync"`` 或 ``"matched"``。
         tau: 匹配模式的时间平移 ``dTheta / omega_d``，TU，同步模式为零。
         q1_residual: 匹配模式的 ``|q1~|`` 残差，同步模式为零。
@@ -734,10 +738,10 @@ class ExampleResult:
 
 @dataclass(frozen=True, eq=False)
 class SixParameter:
-    """六参数表征产物：物理换算系数与各模式的示例。
+    """六参数表征的结果文件：物理换算系数与各模式的示例。
 
     Attributes:
-        scales: 准 Floquet 坐标到物理量的换算系数。
+        scales: 六参数坐标到物理量的换算系数。
         examples: 各模式的示例，按给定顺序。
     """
 
@@ -745,7 +749,7 @@ class SixParameter:
     examples: tuple[ExampleResult, ...]
 
     def arrays(self) -> dict[str, np.ndarray]:
-        """产物 npz 的字段：换算系数加各示例的 ``e<i>_`` 前缀字段。"""
+        """npz 结果文件的字段：换算系数加各示例的 ``e<i>_`` 前缀字段。"""
         arrays: dict[str, np.ndarray] = {
             name: np.asarray(getattr(self.scales, name)) for name in _SCALES_FIELDS
         }
@@ -785,7 +789,7 @@ class SixParameter:
         """
         missing = [name for name in _SCALES_FIELDS if name not in data]
         if missing:
-            raise ProductFileError(f"六参数产物缺换算系数：{'、'.join(missing)}。")
+            raise ProductFileError(f"六参数结果文件缺换算系数：{'、'.join(missing)}。")
         scales = PhysicalScales(**{name: float(data[name]) for name in _SCALES_FIELDS})
         indices = sorted(
             int(name[1 : name.index("_")])
@@ -810,11 +814,11 @@ class SixParameter:
         )
 
 
-#: :class:`LongTermB` 的字段名，产物按它逐字段读写。
+#: :class:`LongTermB` 的字段名，结果文件按它逐字段读写。
 FIELDS = tuple(field.name for field in fields(LongTermB))
 #: :class:`PhysicalScales` 的字段名。
 _SCALES_FIELDS = tuple(field.name for field in fields(PhysicalScales))
-#: 从 npz 读回时要转成浮点数的长期 B 字段。
+#: 从 npz 读回时要转成浮点数的长期准 Floquet 变换 B(t) 的字段。
 _LONG_TERM_B_FLOATS = (
     "kappa",
     "nu_p",
@@ -841,7 +845,7 @@ def _keys(data: Any) -> list[str]:
 def _require(data: Any, name: str) -> np.ndarray:
     """取 npz 的必需字段，缺失时报错。"""
     if name not in data:
-        raise ProductFileError(f"产物缺字段 {name}。")
+        raise ProductFileError(f"结果文件缺字段 {name}。")
     return data[name]
 
 

@@ -96,11 +96,11 @@ class TestImportBaseline:
         assert record.meta["scalars"]["baseline_version"] == "1.0.0"
         assert record.meta["classification"]["taxonomy_labels"] == ["halo_l2_northern"]
         assert "cr3bp/states" in record.arrays
-        # 库内不落束形态：无 members 键、无打捆段
+        # 库内不保存束的形态：无 members 键、无整族合并存放的数组段
         assert "members" not in record.meta
 
     def test_same_version_not_reimported(self, store, baseline_source):
-        """同版本幂等：跳过——用户对基线成员的删除得到尊重（不回补）。"""
+        """同版本幂等：跳过，用户对基线成员的删除得到尊重（不回补）。"""
         import_baseline(store, baseline_source)
         store.delete("baseline-halo-l2-m0000")
         assert import_baseline(store, baseline_source) == 0

@@ -1,8 +1,8 @@
-"""ECOM 面板姿态档研究变体与 ABI 41 生产帧的测试（#958）。
+"""ECOM 姿态模式研究变体与 ABI 41 包内 ECOM 实现的帧的测试（#958）。
 
 研究实现位于 ``scripts/research_ecom_attitude.py``。几何与公式测试使用合成
-太阳位置，不需要 SPICE 内核。生产对拍测试调用 ABI 41 的 ``ecom_acceleration``，
-缺内核或原生符号时跳过。
+太阳位置，不需要 SPICE 内核。与包内 ECOM 实现的数值比对测试调用 ABI 41 的
+``ecom_acceleration``，缺内核或原生符号时跳过。
 """
 
 from __future__ import annotations
@@ -65,7 +65,7 @@ def _production_frame(
 
 
 def _assert_production_frame(frame: EcomAttitudeFrame) -> None:
-    """断言 ABI 41 生产帧的几何关系。D 与 Y 不要求正交。"""
+    """断言 ABI 41 包内 ECOM 实现的帧的几何关系。D 与 Y 不要求正交。"""
     assert np.linalg.norm(frame.d) == pytest.approx(1.0, abs=1e-12)
     assert np.linalg.norm(frame.y) == pytest.approx(1.0, abs=1e-12)
     assert_allclose(frame.b, np.cross(frame.d, frame.y), atol=1e-12)
@@ -76,7 +76,7 @@ def _assert_production_frame(frame: EcomAttitudeFrame) -> None:
 
 
 def _assert_panel_frame(frame: EcomAttitudeFrame) -> None:
-    """断言面板姿态档的 D、Y、B 为单位正交右手系。"""
+    """断言姿态模式的 D、Y、B 为单位正交右手系。"""
     for axis in (frame.d, frame.y, frame.b):
         assert np.linalg.norm(axis) == pytest.approx(1.0, abs=1e-12)
     assert float(np.dot(frame.d, frame.y)) == pytest.approx(0.0, abs=1e-12)
@@ -86,7 +86,7 @@ def _assert_panel_frame(frame: EcomAttitudeFrame) -> None:
 
 
 class TestProductionAngle:
-    """ABI 41 生产 ECOM 的几何角 u。"""
+    """ABI 41 包内 ECOM 实现的几何角 u。"""
 
     def test_u_is_pi_at_noon_and_zero_at_midnight(self) -> None:
         sun_dir = np.array([1.0, 0.0, 0.0])
@@ -137,7 +137,7 @@ class TestProductionAngle:
 
 
 class TestProductionFrame:
-    """ABI 41 生产帧的 D、Y、B 构造。"""
+    """ABI 41 包内 ECOM 实现的 D、Y、B 构造。"""
 
     def test_frame_geometry(self) -> None:
         position, velocity = _generic_state()
@@ -162,7 +162,7 @@ class TestProductionFrame:
 
 
 class TestAttitudeProfiles:
-    """三类确定性面板姿态档的轴定义与退化分支。"""
+    """三类确定性姿态模式的轴定义与退化分支。"""
 
     @pytest.mark.parametrize("profile", ["production", "sun_pointing", "lvlh", "spin"])
     def test_profiles_produce_consistent_frames(self, profile: str) -> None:
@@ -286,7 +286,7 @@ class TestAttitudeProfiles:
     def test_unknown_profile_is_rejected(self) -> None:
         position, velocity = _generic_state()
         sun = _sun_from_direction(position, np.array([0.3, -0.4, 0.5]))
-        with pytest.raises(ValueError, match="未知姿态档"):
+        with pytest.raises(ValueError, match="未知姿态模式"):
             build_frame("unknown", position, velocity, sun)  # type: ignore[arg-type]
 
 
@@ -536,7 +536,7 @@ class TestRustEcomWrapper:
 @pytest.mark.spice
 @requires_native_symbols("ecom_acceleration", "spice_furnsh", "spice_spkezr", "spice_unload")
 class TestProductionComparison:
-    """对拍包装与 ABI 41 ecom_acceleration 的正常与退化路径。"""
+    """数值比对所用包装与 ABI 41 ecom_acceleration 的正常与退化路径。"""
 
     @pytest.fixture
     def rust_api(self, spice_kernel_path: str):

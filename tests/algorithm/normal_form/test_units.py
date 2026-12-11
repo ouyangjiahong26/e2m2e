@@ -1,9 +1,9 @@
 """``to_normalized`` / ``from_normalized`` 单测。
 
 覆盖：
-- SI ↔ 归一化的 round-trip 在浮点精度内闭合；
-- 位置与速度分别按 LU / VU 缩放；
-- 支持 ``(6,)`` 单状态与 ``(n, 6)`` 批量状态；
+- SI 与归一化相互换算的 round-trip 在浮点精度内闭合。
+- 位置与速度分别按 LU / VU 缩放。
+- 支持 ``(6,)`` 单状态与 ``(n, 6)`` 批量状态。
 - 输入形状错误抛 ``ValueError``。
 """
 
@@ -61,14 +61,14 @@ def test_from_normalized_multiplies_by_LU_VU(ctx):
 
 
 def test_si_to_norm_to_si_round_trip(ctx):
-    """SI → 归一化 → SI 应回到原值。"""
+    """SI 换算为归一化再换算回 SI，应回到原值。"""
     state_si = np.array([12345.6, -9876.5, 100.0, 0.123, -0.456, 0.789])
     recovered = from_normalized(to_normalized(state_si, ctx), ctx)
     np.testing.assert_allclose(recovered, state_si, rtol=0.0, atol=1e-9)
 
 
 def test_norm_to_si_to_norm_round_trip(ctx):
-    """归一化 → SI → 归一化 应回到原值。"""
+    """归一化换算为 SI 再换算回归一化，应回到原值。"""
     state_norm = np.array([0.987, -0.123, 0.456, -0.321, 0.654, -0.987])
     recovered = to_normalized(from_normalized(state_norm, ctx), ctx)
     np.testing.assert_allclose(recovered, state_norm, rtol=0.0, atol=1e-15)
@@ -163,8 +163,8 @@ def test_custom_LU_TU_change_scaling(earth_moon_system):
 
 def test_normalization_constants_used_in_round_trip():
     """不依赖 ``earth_moon_system``，直接验证 LU/TU/VU 与 MU 数值。"""
-    # 这些断言把归一化常量（取值出处见 constants.py）与 NormalFormContext
-    # 默认值钉住，防止后续误改常量而 round-trip 测试蒙混过关。
+    # 这些断言固定归一化常量（取值出处见 constants.py）与 NormalFormContext
+    # 默认值，防止后续误改常量后 round-trip 测试仍然通过。
     assert pytest.approx(384747.981) == LU_KM
     assert pytest.approx(375699.843898365) == TU_S
     assert pytest.approx(LU_KM / TU_S) == VU_KMS

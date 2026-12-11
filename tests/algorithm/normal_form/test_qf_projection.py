@@ -1,6 +1,6 @@
 """``qf_projection.project_hamiltonian_to_qf`` 测试。
 
-H→QF 映射：把平动点偏移坐标的 Hamiltonian 经 ``X = B·Y`` 投影到 QF 坐标，
+H 转 QF 的映射：把平动点偏移坐标的 Hamiltonian 经 ``X = B·Y`` 投影到 QF 坐标，
 对应 qiao Code09。核心验收：单位 B 投影不变、变量换位正确、输出系数
 长度与 tlist 一致。
 """
@@ -61,7 +61,7 @@ class TestProjectHamiltonianToQf:
         np.testing.assert_allclose(coef_arr, 2.0, atol=1e-12)
 
     def test_permutation_B_swaps_variables(self):
-        """置换 B（x1↔x2）：``x1^3`` → ``x2^3``，幂次换位。"""
+        """置换 B（x1 与 x2 互换）：``x1^3`` 变为 ``x2^3``，幂次换位。"""
         tlist = np.array([0.0])
         B = np.eye(6)
         B[[0, 1]] = B[[1, 0]]  # 交换前两行：x1=B·y 中 x1=y2, x2=y1
@@ -69,7 +69,7 @@ class TestProjectHamiltonianToQf:
 
         H = {(3, 0, 0, 0, 0, 0): 1.0}  # x1^3
         result = project_hamiltonian_to_qf(H, qf)
-        # x1^3 → y2^3（B 第1行=[0,1,0,...] => x1=y2），即新 (0,3,0,0,0,0)
+        # x1^3 变为 y2^3（B 第1行=[0,1,0,...] => x1=y2），即新 (0,3,0,0,0,0)
         assert (0, 3, 0, 0, 0, 0) in result
         assert abs(float(result[(0, 3, 0, 0, 0, 0)][0]) - 1.0) < 1e-12
 
@@ -105,7 +105,7 @@ class TestProjectHamiltonianToQf:
             assert sum(pow_tuple) >= 3
 
     def test_scaling_B_scales_coefficient(self):
-        """B 缩放 alpha：``x1^3`` 经 ``x1=alpha·y1`` → ``alpha^3·y1^3``。"""
+        """B 缩放 alpha：``x1^3`` 经 ``x1=alpha·y1`` 变为 ``alpha^3·y1^3``。"""
         tlist = np.array([0.0])
         alpha = 2.0
         B = alpha * np.eye(6)

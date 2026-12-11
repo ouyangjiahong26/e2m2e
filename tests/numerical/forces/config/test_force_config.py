@@ -30,7 +30,7 @@ pytestmark = pytest.mark.force
 
 
 def test_gravity_field_round_trip():
-    """单个 GravityField 的 to_config → from_config → to_config 字典相等。"""
+    """单个 GravityField 依次经 to_config、from_config、to_config 后字典相等。"""
     system = FakeSystem()
     fm = ForceModel(system)
     fm.add_force(GravityField("EARTH", degree=2, order=0), name="j2")
@@ -45,7 +45,7 @@ def test_gravity_field_round_trip():
     assert entry["name"] == "j2"
     assert entry["type"] == "GravityField"
     assert entry["enabled"] is True
-    # round-trip 契约：config 字典相等
+    # round-trip 约定：config 字典相等
     assert ForceModel.to_config(fm2) == config
 
 
@@ -88,7 +88,7 @@ def test_srp_without_shadow_round_trip():
 
 
 def test_finite_burn_constant_fixed_round_trip():
-    """FiniteBurn 恒推力 + 固定方向的 from_config → to_config round-trip。"""
+    """FiniteBurn 恒推力 + 固定方向，先 from_config 再 to_config 的 round-trip。"""
     system = FakeSystem()
     config_dict = {
         "version": 1,
@@ -287,7 +287,7 @@ def test_drag_model_round_trip():
 
 
 def test_finite_burn_vnb_direction_frame_round_trip():
-    """FiniteBurn 带 VNB direction_frame 的 from_config → to_config round-trip。"""
+    """FiniteBurn 带 VNB direction_frame，先 from_config 再 to_config 的 round-trip。"""
     system = FakeSystem()
     config_dict = {
         "version": 1,
@@ -319,7 +319,7 @@ def test_finite_burn_vnb_direction_frame_round_trip():
 
 
 def test_finite_burn_lvlh_direction_frame_round_trip():
-    """FiniteBurn 带 LVLH direction_frame 的 from_config → to_config round-trip。"""
+    """FiniteBurn 带 LVLH direction_frame，先 from_config 再 to_config 的 round-trip。"""
     system = FakeSystem()
     config_dict = {
         "version": 1,
@@ -375,7 +375,7 @@ def test_finite_burn_invalid_direction_frame_from_config_raises():
 
 
 def test_uniform_acceleration_round_trip():
-    """UniformAcceleration 的 from_config → to_config round-trip 与传播一致。"""
+    """UniformAcceleration 先 from_config 再 to_config，round-trip 与传播一致。"""
     system = FakeSystem()
     config_dict = {
         "version": 1,
@@ -402,7 +402,7 @@ def test_uniform_acceleration_round_trip():
         (0.0, 1.0),
         t_eval=np.array([0.0, 1.0]),
     )
-    # atol=2e-9：1 s 内 RTN 基旋转 theta approx 1.07e-3 rad 给 a_T 项的一阶偏差 ~1.07e-9；
+    # atol=2e-9：1 s 内 RTN 基旋转 theta approx 1.07e-3 rad 给 a_T 项的一阶偏差 ~1.07e-9。
     # 此处校验配置往返与传播连通性，轴映射精度由 contract 用例专门校验。
     np.testing.assert_allclose(
         result["states"][-1, 3:6] - np.array([0.0, 7.5, 0.0]),

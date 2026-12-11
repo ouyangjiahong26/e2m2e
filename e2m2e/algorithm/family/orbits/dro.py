@@ -1,7 +1,7 @@
 """DRO 与 direct_prograde_orbit 族：月心平面周期轨道（逆行/顺行对称族）。
 
 DRO（记录族名 ``dro``）以近侧 x 轴穿越点 ``x0`` 为族参数，从标准种子出发
-沿族行走，选取振幅（一个周期内距月心距离 min/max 均值，km）命中目标的成员；
+沿族行走，选取振幅（一个周期内距月心距离 min/max 均值，km）命中目标的成员。
 direct_prograde_orbit 是与 DRO 对称的顺行族（vy0 < 0），振幅定义同 DRO。
 """
 
@@ -75,11 +75,11 @@ def _correct_dpo(dynamics: CR3BPDynamics, x0: float, guess: Orbit | None) -> Orb
     修正收敛成员，数值与闭合误差见 ``e2m2e/data/templates/seed.py``。
 
     direct_prograde_orbit 族不稳定，族行走时 vy0 与 x0 的映射关系比 dro 更非线性。
-    首次调用（guess=None）使用种子常量；后续调用保留已收敛轨道的完整
+    首次调用（guess=None）使用种子常量。后续调用保留已收敛轨道的完整
     状态作为初猜（不仅覆盖 x0），减少不稳定族上的跳支。
 
     固定 x0 的对称修正对同一 x0 同时存在顺行与逆行两支解，初猜落在
-    逆行支会收敛到逆行解；保留完整状态作初猜并不能杜绝（#587，打包
+    逆行支会收敛到逆行解。保留完整状态作初猜并不能杜绝（#587，打包
     baseline dpo 前 4 成员曾因此为逆行）。收敛后校验月心角动量顺行
     （h_z > 0），不满足按伪解同路径拒绝，交由族行走退半步重试。
 
@@ -108,7 +108,7 @@ def _correct_dpo(dynamics: CR3BPDynamics, x0: float, guess: Orbit | None) -> Orb
     assert orbit.period is not None
     x_moon = 1.0 - dynamics.system.mu
     # 顺行分支校验（#587）：穿越点月心角动量 h_z = (x - x_moon)·vy 必须
-    # 顺行（近侧 x0 < x_moon 即 vy0 < 0）；逆行支按伪解同路径拒绝
+    # 顺行（近侧 x0 < x_moon 即 vy0 < 0）。逆行支按伪解同路径拒绝
     h_z = (float(orbit.states[0, 0]) - x_moon) * float(orbit.states[0, 4])
     if h_z <= 0.0:
         raise CR3BPOrbitError(
@@ -123,7 +123,7 @@ def _correct_dpo(dynamics: CR3BPDynamics, x0: float, guess: Orbit | None) -> Orb
         )
     if abs(orbit.period / period - 1.0) > 0.3:
         # 同一 x0 还存在另一条单圈顺行分支（周期明显更长、偏心率更大），
-        # 步长过大时牛顿迭代会跳过去；周期相对初猜突变即判跳支，交由
+        # 步长过大时牛顿迭代会跳过去。周期相对初猜突变即判跳支，交由
         # 族行走退半步重试，与多圈伪解同一处理路径
         raise CR3BPOrbitError(
             f"direct_prograde_orbit(x0={x0:.6f}) 修正跳到另一条单圈分支"
@@ -220,7 +220,7 @@ def design_direct_prograde_orbit_family(
     """生成 direct_prograde_orbit 族：月心顺行族中振幅落入请求范围的成员。
 
     振幅定义同 ``design_direct_prograde_orbit``（一个周期内距月心距离 min/max 均值，km）。
-    direct_prograde_orbit 不绑定平动点；族参数为近侧 x 轴穿越点 ``x0``，振幅随 x0 减小
+    direct_prograde_orbit 不绑定平动点。族参数为近侧 x 轴穿越点 ``x0``，振幅随 x0 减小
     而增大。从主族单圈标准种子出发沿 x0 延拓，先按
     ``continuation_direction`` 行走，再走反方向补齐窗口另一侧，收集
     振幅落入 ``[min_amplitude_km, max_amplitude_km]`` 的成员，至多
@@ -233,10 +233,10 @@ def design_direct_prograde_orbit_family(
         n_orbits: 族成员数量上限。
         continuation_direction: ``decrease-x0``（振幅增大方向）或
             ``increase-x0``（振幅减小方向）。
-        dynamics: CR3BP 动力学；缺省构造标准地月系统。
+        dynamics: CR3BP 动力学，缺省构造标准地月系统。
 
     Returns:
-        :class:`FamilyGenerationResult`；``family`` 是 direct_prograde_orbit 成员组成的
+        :class:`FamilyGenerationResult`。``family`` 是 direct_prograde_orbit 成员组成的
         ``OrbitFamily``（``family_type="direct_prograde_orbit"``），软失败时保留部分成员。
     """
     if n_orbits < 1:
@@ -268,7 +268,7 @@ def design_dro_family(
     """生成 dro 族：月心逆行族中振幅落入请求范围的成员。
 
     振幅定义同 ``design_dro``（一个周期内距月心距离 min/max 均值，km）。
-    dro 不绑定平动点；族参数为近侧 x 轴穿越点 ``x0``，从标准种子出发
+    dro 不绑定平动点。族参数为近侧 x 轴穿越点 ``x0``，从标准种子出发
     单次自然参数延拓（修正失败步长减半），按请求窗口与种子振幅的相对
     位置选择行走方向（跨种子窗口双向行走），收集振幅落入
     ``[min_amplitude_km, max_amplitude_km]`` 的成员，至多 ``n_orbits`` 条，
@@ -278,10 +278,10 @@ def design_dro_family(
         min_amplitude_km: 族振幅下限（km）。
         max_amplitude_km: 族振幅上限（km）。
         n_orbits: 族成员数量上限。
-        dynamics: CR3BP 动力学；缺省构造标准地月系统。
+        dynamics: CR3BP 动力学，缺省构造标准地月系统。
 
     Returns:
-        :class:`FamilyGenerationResult`；``family`` 是 dro 成员组成的
+        :class:`FamilyGenerationResult`。``family`` 是 dro 成员组成的
         ``OrbitFamily``（``family_type="dro"``），软失败时保留部分成员。
     """
     if n_orbits < 1:

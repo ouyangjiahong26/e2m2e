@@ -1,7 +1,7 @@
-"""Floquet 起点基的回归（#995）。
+"""起始变换 B0 的回归（#995）。
 
 ±60 年长弧不在默认 pytest 里。这里覆盖短窗口上的对称窗口传播、旋转系变换、
-产物 manifest 与验收判定。起点基的分解与组装在一段解析的线性哈密顿流上核对，
+结果文件 manifest 与验收判定。起始变换的分解与组装在一段解析的线性哈密顿流上核对，
 这段窗口不需要内核。完整流程由 ``scripts/research/floquet_start.py``
 的 ``--run`` 入口单独运行。
 """
@@ -236,7 +236,7 @@ def test_window_rejects_invalid_arguments() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 起点基构造
+# 起始变换构造
 # ---------------------------------------------------------------------------
 
 
@@ -268,7 +268,7 @@ SYNTHETIC_MU_V = S46M_NU_GUESS[1]
 SYNTHETIC_KREIN_P = 1.0
 SYNTHETIC_KREIN_V = 1.0
 SYNTHETIC_KAPPA = 3.0
-#: 主线相位的调制深度，给出 omega_D 两侧的 omega_E 边带。
+#: 基频谱线相位的调制深度，给出 omega_D 两侧的 omega_E 边带。
 SYNTHETIC_PHASE_DEPTH = 0.05
 
 
@@ -292,7 +292,7 @@ def _synthetic_basis() -> np.ndarray:
 
 
 def _synthetic_normal_form() -> np.ndarray:
-    """合成模型的常数标准型，块与 ``_assemble`` 的口径相同。"""
+    """合成模型的常数标准形，分块方式与 ``_assemble`` 相同。"""
     d = np.zeros((6, 6))
     d[0, 1] = SYNTHETIC_KAPPA
     d[2:4, 2:4] = SYNTHETIC_KREIN_P * SYNTHETIC_MU_P * _J2
@@ -301,12 +301,12 @@ def _synthetic_normal_form() -> np.ndarray:
 
 
 def _synthetic_phase(t: float) -> float:
-    """主线相位：omega_D 加一个 omega_E 调制。"""
+    """基频谱线相位：omega_D 加一个 omega_E 调制。"""
     return SYNTHETIC_OMEGA_D * t + SYNTHETIC_PHASE_DEPTH * np.sin(OMEGA_E[0] * t)
 
 
 def _synthetic_rotation(t: float) -> np.ndarray:
-    """``exp(Theta(t))``：切向对随主线相位转动，两对椭圆向量不调制。"""
+    """``exp(Theta(t))``：切向对随基频谱线相位转动，两对椭圆向量不调制。"""
     out = np.zeros((6, 6))
     for start, angle in zip((0, 2, 4), (_synthetic_phase(t), 0.0, 0.0), strict=True):
         out[start : start + 2, start : start + 2] = _plane_rotation(angle)
@@ -319,7 +319,7 @@ def synthetic_window() -> SymmetricWindow:
 
     ``Phi(t) = B0 exp(Theta(t)) exp(D t) B0^-1`` 是辛矩阵，轨道
     ``x(t) = B0 exp(Theta(t)) e_2`` 的切向解是 ``Phi(t) p0 = B0 exp(Theta(t)) e_1``，
-    也就是 ``x`` 对主线相位 theta_D 的导数。轨道另加两对椭圆频率的分量。
+    也就是 ``x`` 对基频谱线相位 theta_D 的导数。轨道另加两对椭圆频率的分量。
     """
     b0 = _synthetic_basis()
     d = _synthetic_normal_form()
@@ -379,7 +379,7 @@ def test_floquet_start_recovers_a_known_basis_on_a_synthetic_window(
     assert result.nu_v == pytest.approx(abs(SYNTHETIC_MU_V), rel=1e-6)
     assert result.kappa == pytest.approx(SYNTHETIC_KAPPA, rel=1e-4)
     assert np.allclose(result.d, d_true, rtol=0.0, atol=1e-4)
-    # 切向 p0 的方向来自 Gram 矩阵，尺度来自主线系数。
+    # 切向 p0 的方向来自 Gram 矩阵，尺度来自基频谱线系数。
     assert np.allclose(result.b0[:, 0], p0, rtol=1e-4, atol=1e-6)
     # f0 与 p0、四个椭圆向量辛正交，解不唯一，pinv 给出与 p0 欧氏正交的那一个。
     gauge = -(f0 @ p0) / (p0 @ p0)
@@ -406,10 +406,10 @@ def test_floquet_start_recovers_a_known_basis_on_a_synthetic_window(
 
 @pytest.mark.orchestration
 def test_floquet_start_retries_offsets_before_failing(synthetic_window: SymmetricWindow) -> None:
-    """初值偏出 0.003 时依次尝试偏移后给出起点基，偏得太远时明确报错。
+    """初值偏出 0.003 时依次尝试偏移后给出起始变换，偏得太远时明确报错。
 
-    偏移只保证找到一条离偏移后初值不到 0.003 的低阶线，不保证回到设计的那条线：
-    格点在零附近有阶数不超过 3 的组合，偏移后的初值可能先落到这样的组合上。
+    偏移只保证找到一条离偏移后初值不到 0.003 的低阶格点谱线，不保证回到设计的那条
+    格点谱线：格点在零附近有阶数不超过 3 的组合，偏移后的初值可能先落到这样的组合上。
     """
     shifted = (S46M_NU_GUESS[0] + 0.004, S46M_NU_GUESS[1] - 0.004)
 
@@ -420,8 +420,8 @@ def test_floquet_start_retries_offsets_before_failing(synthetic_window: Symmetri
     assert abs(result.nu_v - shifted[1]) < 0.009
     assert result.nu_p > 0.0 and result.nu_v > 0.0
     assert np.max(np.abs(result.b0.T @ _J @ result.b0 - _J_S)) <= 1e-12
-    # 初值超出所有线与低阶格点组合能给出的范围时，全部偏移都失败。
-    with pytest.raises(FloquetStartError, match="低阶模态线"):
+    # 初值超出所有格点谱线与低阶格点组合能给出的范围时，全部偏移都失败。
+    with pytest.raises(FloquetStartError, match="低阶模态谱线"):
         floquet_start_from_window(synthetic_window, (50.0, 50.0), processes=1)
 
 
@@ -472,7 +472,7 @@ def _lattice_class(m: Sequence[int], is_lattice: Sequence[bool]) -> LatticeResul
 
 @pytest.mark.theory
 def test_mode_line_picks_the_first_line_with_a_low_order_member() -> None:
-    """按振幅顺序取第一条有低阶成员的线，返回线的频率与带符号指数。"""
+    """按振幅顺序取第一条有低阶成员的谱线，返回该谱线的频率与带符号指数。"""
     guess = 0.9
     omega_d = SYNTHETIC_OMEGA_D
     too_high = guess + 2.0 * omega_d + 3.0 * OMEGA_E[1]
@@ -486,13 +486,13 @@ def test_mode_line_picks_the_first_line_with_a_low_order_member() -> None:
     assert _mode_line(_naff_line([negative], [1.0]), single, omega_d, guess) == pytest.approx(
         (negative, -guess)
     )
-    with pytest.raises(FloquetStartError, match="低阶模态线"):
+    with pytest.raises(FloquetStartError, match="低阶模态谱线"):
         _mode_line(line, free, omega_d, guess + 0.02)
 
 
 @pytest.mark.theory
 def test_tangent_orders_components_by_signal() -> None:
-    """Fourier 切向按信号顺序排成 (q1, q2, q3, p1, p2, p3)，导数只取格点线。"""
+    """Fourier 切向按信号顺序排成 (q1, q2, q3, p1, p2, p3)，导数只取格点谱线。"""
     t = np.array([0.0, 1.0, 2.0])
     coefficients = [0.5 - 0.25j, -0.4 + 0.1j, 0.3 + 0.2j, -0.2 - 0.6j]
     orders = [2, -1, 1, -3]
@@ -541,12 +541,12 @@ def test_exp_minus_d_matches_the_matrix_exponential() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 验收判定与产物
+# 验收判定与结果文件
 # ---------------------------------------------------------------------------
 
 
 def _synthetic_result(kernel_path: str = "/kernels/de430.bsp") -> FloquetStart:
-    """辛基与常数标准型已知的人工结果，用于验收判定与产物的回归。
+    """辛基与常数标准形已知的人工结果，用于验收判定与结果文件的回归。
 
     ``_PERM`` 把模态顺序 (p0, f0, Qp, Pp, Qv, Pv) 映到状态分量配对 (q1, p1, q2, p2, q3, p3)，
     满足 ``_PERM^T J _PERM = J_s``。第一列乘 1/sqrt(r)、第二列乘 sqrt(r) 仍是辛阵，
@@ -608,7 +608,7 @@ def _synthetic_result(kernel_path: str = "/kernels/de430.bsp") -> FloquetStart:
 
 @pytest.mark.orchestration
 def test_acceptance_passes_for_a_consistent_result() -> None:
-    """辛基、标准型、频率、lambda0 与窗口都符合验收标准时全部通过。"""
+    """辛基、标准形、频率、lambda0 与窗口都符合验收标准时全部通过。"""
     checks = evaluate_acceptance(_synthetic_result())
 
     assert [check.name for check in checks] == [
@@ -660,7 +660,7 @@ def test_acceptance_passes_for_a_consistent_result() -> None:
     ],
 )
 def test_acceptance_judges_each_deviation(change, failed: set[str]) -> None:
-    """每条验收标准各自能拦住对应的偏差，各条阈值分别钉住。"""
+    """每条验收标准各自能拦住对应的偏差，各条阈值分别固定。"""
     checks = evaluate_acceptance(change(_synthetic_result()))
 
     assert {check.name for check in checks if not check.passed} == failed
@@ -741,7 +741,7 @@ def test_symplectic_gram_schmidt_keeps_a_symplectic_basis() -> None:
 
 @pytest.mark.aux
 def test_products_round_trip_with_manifest(tmp_path: Path) -> None:
-    """产物写成 npz 加 manifest，读回后与原结果一致，manifest 记录设置与校验和。"""
+    """结果文件写成 npz 加 manifest，读回后与原结果一致，manifest 记录设置与校验和。"""
     kernel = tmp_path / "de430.bsp"
     kernel.write_bytes(b"DAF/SPK ")
     result = _synthetic_result(str(kernel))
@@ -809,7 +809,7 @@ def _assert_same_result(loaded: FloquetStart, result: FloquetStart) -> None:
 
 @pytest.mark.aux
 def test_load_products_detects_a_modified_file(tmp_path: Path) -> None:
-    """产物文件被改动后校验和不符，读取时报错。"""
+    """结果文件被改动后校验和不符，读取时报错。"""
     kernel = tmp_path / "de430.bsp"
     kernel.write_bytes(b"DAF/SPK ")
     manifest_path = write_products(_synthetic_result(str(kernel)), tmp_path)

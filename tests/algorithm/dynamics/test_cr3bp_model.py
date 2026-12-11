@@ -53,7 +53,7 @@ def test_equations_remain_finite_at_machine_scale_singularity(dynamics):
 def test_jacobi_constant_is_conserved_over_a_periodic_orbit_period(dynamics):
     """REQ-003：周期 DPO 在完整周期内的 Jacobi 最大漂移不超过 1e-10。
 
-    缩参到 25000 km 振幅并放宽命中精度（ADR 0037 决策 2 的最省路径）：
+    缩减规模到振幅 25000 km 并放宽命中精度（ADR 0037 决策 2 的最省路径）：
     tol_km 放宽至 1000 只控振幅命中精度，每个 correct_at 仍返回完全收敛
     的周期轨道，守恒语义不变。省下的耗时把 t_eval 采样密度恢复为 1000。
     """

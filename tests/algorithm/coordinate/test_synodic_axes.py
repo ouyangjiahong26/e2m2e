@@ -1,7 +1,7 @@
 """SynodicAxes 缓存容量注入 + 淘汰回归测试。
 
 验证：cache_capacity 参数注入后，LRU 缓存在容量满时正确淘汰最老条目，
-不会因两个缓存 key 集合不同步（rotation vs rate）而抛 StopIteration。
+不会因两个缓存 key 集合不同步（rotation 与 rate）而抛 StopIteration。
 """
 
 from unittest.mock import MagicMock
@@ -36,7 +36,7 @@ class TestSynodicAxesCacheEviction:
         assert axes._CACHE_CAPACITY == 256
 
     def test_custom_capacity(self):
-        """构造时注入小容量 → _CACHE_CAPACITY 为注入值。"""
+        """构造时注入小容量后，_CACHE_CAPACITY 为注入值。"""
         spice = _make_mock_spice()
         axes = SynodicAxes(spice, cache_capacity=4)
         assert axes._CACHE_CAPACITY == 4

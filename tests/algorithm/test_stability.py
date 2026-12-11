@@ -39,7 +39,7 @@ def _embed(planar: np.ndarray, normal: np.ndarray) -> np.ndarray:
 
 
 def _planar_block(actuator: np.ndarray) -> np.ndarray:
-    """(x, vx) 的 2×2 辛子块加热 (y, vy) 单位块，构成面内 4×4 辛块。"""
+    """(x, vx) 的 2×2 辛子块加 (y, vy) 单位块，构成面内 4×4 辛块。"""
     block = np.eye(4)
     block[np.ix_((0, 2), (0, 2))] = actuator
     return block

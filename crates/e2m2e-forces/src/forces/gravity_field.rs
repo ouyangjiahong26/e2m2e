@@ -19,11 +19,11 @@ use e2m2e_propagation::constants::{
 };
 use e2m2e_spice::spice_ffi::{mat3_mul_vec, mat3_t_mul_vec, pxform, SpiceFfiError};
 
-/// 潮汐配置（与 Python ``tide_mode`` 三档对应）。
+/// 潮汐配置（与 Python ``tide_mode`` 的三种模式对应）。
 #[derive(Clone, Debug)]
 pub struct TideConfig {
     pub mode: TideMode,
-    /// 中心天体 Love 数表 5×5 行优先扁平化（n=2,3 阶位移 Love 数；其它行为零）
+    /// 中心天体 Love 数表 5×5 行优先扁平化（n=2,3 阶位移 Love 数，其它行为零）
     pub k_love_flat: Vec<f64>,
     /// 弹性 3 阶位移 5 元素，或空（月球等无贡献）
     pub k_plus_flat: Option<Vec<f64>>,
@@ -41,11 +41,11 @@ pub enum TideMode {
 /// DE430 bsp 不带 GM 数据，cspice bodvrd 会 KERNELVARNOTFOUND。
 /// 与 Python 一致用本地字典。
 ///
-/// 口径取舍（ADR 0048）：这里固定用 DE440 常数，**不跟随** Python 侧
-/// ``SPICEManager.ephemeris_datum``。本函数的唯一消费者是固潮 Step1 的扰动体
-/// GM，而第三体引力（直接项+间接项）的 GM 由 Python 经 ``to_rust_spec`` /
-/// ``gm_values`` 传入，故切换星历口径时无需在此加分枝——加了也是无消费者的
-/// 死分支。若日后固潮也要支持 DE421 口径，应改为由调用方传入 GM 数组，而不是
+/// 常数取值的取舍（ADR 0048）：这里固定用 DE440 常数，不跟随 Python 侧
+/// ``SPICEManager.ephemeris_datum``。本函数只供固潮 Step1 取扰动体 GM 使用，
+/// 而第三体引力（直接项+间接项）的 GM 由 Python 经 ``to_rust_spec`` /
+/// ``gm_values`` 传入，故切换所用星历时无需在此加分枝，加了也是没有调用方的
+/// 死分支。若日后固潮也要支持 DE421 取值，应改为由调用方传入 GM 数组，而不是
 /// 在此复制一张按 datum 分派的表。
 fn gm_for_body(body: &str) -> Option<f64> {
     match body {
@@ -67,7 +67,7 @@ fn gm_for_body(body: &str) -> Option<f64> {
 
 /// 中心天体的扰动体列表（用于潮汐 Step1）。
 ///
-/// EARTH: ["SUN", "MOON"]；MOON: ["EARTH"]。
+/// EARTH: ["SUN", "MOON"]。MOON: ["EARTH"]。
 fn perturbers_for_body(body: &str) -> &'static [&'static str] {
     match body {
         "EARTH" => &["SUN", "MOON"],
@@ -118,7 +118,7 @@ pub fn gravity_field_acceleration(
     propagation_origin: &str,
     tide: &TideConfig,
 ) -> Result<[f64; 3], SpiceFfiError> {
-    // Step 1: 坐标变换 propagation → input_frame
+    // Step 1: 坐标变换，由 propagation 转到 input_frame
     //
     // body == propagation_origin（地心系地球重力场等常见场景）时，origin 与
     // body 重合，r_body_icrf = r_sc，无需查 origin/body 在 SSB 的位置，
@@ -127,16 +127,16 @@ pub fn gravity_field_acceleration(
     let r_body_icrf: [f64; 3] = if body == propagation_origin {
         [r_sc[0], r_sc[1], r_sc[2]]
     } else {
-        // 查两个 origin 在 SSB 的位置（优先走星历缓存；strict 模式 miss 即
-        // 硬 Err，杜绝并行区回退 cspice）
+        // 查两个 origin 在 SSB 的位置（优先走星历缓存，strict 模式 miss 即
+        // 硬 Err，杜绝并行区内改用 cspice）
         let prop_origin_pos_ssb: [f64; 3] = match e2m2e_spice::ephem_cache::lookup_body_position(
             propagation_origin,
             "SOLAR SYSTEM BARYCENTER",
             et,
         ) {
             Ok(Some(p)) => p,
-            // 非 strict miss 回退走纯 Rust SPK 后端（ADR 0051）：仅支持
-            // J2000 与 abcorr=NONE；propagation_frame 配成其他帧会在此硬报错。
+            // 非 strict miss 改走纯 Rust SPK 后端（ADR 0051）：仅支持
+            // J2000 与 abcorr=NONE。propagation_frame 配成其他帧会在此硬报错。
             Ok(None) => {
                 let (st, _) = e2m2e_spice::spice_ffi::spkezr(
                     propagation_origin,
@@ -179,9 +179,9 @@ pub fn gravity_field_acceleration(
         ]
     };
 
-    // 旋转 propagation_frame → input_frame（优先走缓存；strict miss 硬 Err）
+    // 旋转，由 propagation_frame 转到 input_frame（优先走缓存，strict miss 硬 Err）
     // Python: position_out = to_rotation.T @ r_body_icrf，
-    // 其中 to_rotation = pxform(input_frame, J2000)（input → j2000）。
+    // 其中 to_rotation = pxform(input_frame, J2000)（input 转 j2000）。
     // 所以 position_out = pxform(input_frame, J2000).T @ r_body_icrf
     //                   = pxform(J2000, input_frame) @ r_body_icrf
     let r_input_to_j2000: [[f64; 3]; 3] =
@@ -205,7 +205,7 @@ pub fn gravity_field_acceleration(
     );
     let a_input_arr = [a_input[0], a_input[1], a_input[2]];
 
-    // Step 4: 反向坐标变换 input_frame → propagation_frame
+    // Step 4: 反向坐标变换，由 input_frame 转到 propagation_frame
     // a_input 在 input_frame 下，要转到 propagation_frame。
     // 正向变换是 r_input = R_input_to_prop.T @ r_icrf（即 to_rotation.T），
     // 所以反向是 a_prop = R_input_to_prop @ a_input
@@ -217,11 +217,11 @@ pub fn gravity_field_acceleration(
 /// 算有效系数 C/S = base + 潮汐 Delta C/Delta S。
 ///
 /// 1:1 移植自 Python ``gravity_field._effective_coefficients``。
-/// 仅支持 ``Solid`` 档（Step1 + Step2 + 永久潮汐），``SolidAndPole`` 档
-/// 需要外部 xp/yp provider，Rust 侧暂不支持（回退到 Python 路径）。
+/// 仅支持 ``Solid`` 模式（Step1 + Step2 + 永久潮汐），``SolidAndPole`` 模式
+/// 需要外部 xp/yp provider，Rust 侧暂不支持（改走 Python 路径）。
 ///
 /// pub 供集成测试按定义验证（ADR 0013）：
-/// 扰动体位置走 EphemCache 的命中/回退一致性、Love 数 k_2=0 的解析边界条件。
+/// 扰动体位置走 EphemCache 时命中与未命中两条路径的一致性、Love 数 k_2=0 的解析边界条件。
 pub fn effective_coefficients(
     et: f64,
     body: &str,
@@ -259,7 +259,7 @@ pub fn effective_coefficients(
             };
         let pos_bf = mat3_t_mul_vec(&r_input_to_j2000, &pos_j2000);
         perturbers_flat.extend_from_slice(&pos_bf);
-        // GM 用硬编码表（与 Python spice.get_gm 一致；DE430 bsp 不带 GM）
+        // GM 用硬编码表（与 Python spice.get_gm 一致，DE430 bsp 不带 GM）
         let gm = gm_for_body(name)
             .ok_or_else(|| SpiceFfiError::Failed(format!("GM not known for body {:?}", name)))?;
         perturbers_flat.push(gm);
@@ -282,7 +282,7 @@ pub fn effective_coefficients(
         let step2_out = solid_tide::solid_tide_step2(et);
         add_tide_delta(&mut c, &mut s, &step2_out[..25], &step2_out[25..]);
         // 永久潮汐（zero_tide 约定）：减去永久潮汐修正
-        // tide_convention 默认 "tide_free"，不做这步；如需 zero_tide 在 Python
+        // tide_convention 默认 "tide_free"，不做这步。如需 zero_tide 在 Python
         // 侧处理。本 Rust 路径假设 tide_free。
     }
 
@@ -311,7 +311,7 @@ fn input_frame_for_body(body: &str) -> &'static str {
     match body {
         "EARTH" => "ITRF93",
         "MOON" => "MOON_PA",
-        _ => "IAU_EARTH", // fallback，一般不会走到
+        _ => "IAU_EARTH", // 备用值，一般不会走到
     }
 }
 
@@ -381,7 +381,7 @@ impl GravityFieldContext {
         tide: &TideConfig,
     ) -> Result<Self, SpiceFfiError> {
         // 1. 查天体位置（平移偏移）。优先走星历缓存（三次样条查表），未覆盖
-        //    回退 spkezr，与 gravity_field_acceleration L118-171 同模式。
+        //    改用 spkezr，与 gravity_field_acceleration L118-171 同模式。
         //    body == propagation_origin（地心系地球重力场常见场景）时 origin
         //    与 body 重合，无需查 SSB 平移。
         let origin_offset: [f64; 3] = if body == propagation_origin {
@@ -430,7 +430,7 @@ impl GravityFieldContext {
             ]
         };
 
-        // 2. 查旋转矩阵（优先走缓存帧样条；strict miss 硬 Err）
+        // 2. 查旋转矩阵（优先走缓存帧样条，strict miss 硬 Err）
         let rotation =
             match e2m2e_spice::ephem_cache::lookup_frame_matrix(input_frame, propagation_frame, et)
             {

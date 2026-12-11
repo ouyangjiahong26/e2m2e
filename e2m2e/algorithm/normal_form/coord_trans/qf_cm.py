@@ -1,36 +1,36 @@
-"""QF ↔ CM：quasi-Floquet 坐标 ↔ 中心流形坐标（高阶 Lie 级数）。
+"""QF 与 CM 之间：quasi-Floquet 坐标与中心流形坐标的相互换算（高阶 Lie 级数）。
 
 迁移自 qiao ``Subfunction/coord_trans/qpQF2qpCM.py`` /
-``qpCM2qpQF.py``——变换链中最复杂的一段。是中心流形化简
-（Code10/Code11）的**坐标层面** 应用：把 quasi-Floquet 坐标通过生成函数
+``qpCM2qpQF.py``，是变换链中最复杂的一段，也是中心流形化简
+（Code10/Code11）在坐标层面的应用：把 quasi-Floquet 坐标通过生成函数
 ``W`` 的高阶 Lie 级数映射到中心流形坐标。
 
 算法（qiao ``CONTEXT.md`` §三“化简到中心流形”）：
 
-1. **实→复基底变换** ``Re2Im``：用对角化矩阵 ``D^-1`` 把实 QF 坐标
+1. 实基底转复基底的变换 ``Re2Im``：用对角化矩阵 ``D^-1`` 把实 QF 坐标
    ``(q, p)`` 映到复坐标。``D`` 把双曲/中心方向拆成纯实/复分量：
    双曲方向 ``(q1, p1)`` 不变，平面/垂直中心方向
    ``(q2, p2)``/``(q3, p3)`` 各组合成 ``±i`` 模式（``sqrt(2)`` 归一）。
-2. **逐阶 Lie 流**：对每个阶 ``order >= 2`` （qiao ``W_series{3..N}``），
+2. 逐阶 Lie 流：对每个阶 ``order >= 2`` （qiao ``W_series{3..N}``），
    用生成函数 ``W_order(q,p)`` 的 Hamilton 流
    ``dX/dt = J·nabla W_order`` 从 ``t=0`` 积到 ``t=1`` （一步近恒等变换）。
-   正向（QF→CM）取 ``W`` 系数取反；反向（CM→QF）不取反、阶序倒序。
-3. **复→实基底变换** ``Im2Re``：用 ``D`` 映回实坐标，取实部。
+   正向（由 QF 到 CM）取 ``W`` 系数取反。反向（由 CM 到 QF）不取反、阶序倒序。
+3. 复基底转实基底的变换 ``Im2Re``：用 ``D`` 映回实坐标，取实部。
 
 Hamilton 流的右端 ``dX/dt = J·nabla W`` 用向量化实现
-（:func:`_hamilton_flow_rhs`），与 qiao ``_dynfunc_wtrans_vec`` 逐位一致；
+（:func:`_hamilton_flow_rhs`），与 qiao ``_dynfunc_wtrans_vec`` 逐位一致。
 ``0^0=1`` 边界用降幂写法（``qp^(n-1)``）天然正确，避免除法写法的
 ``0/0=nan``。
 
 与 qiao 的差异：
 
 - qiao 在 ``globalparam.data_array`` 上对每个 ``W_series`` 系数做
-  Catmull-Rom 插值（``preinterp_coeffs`` 路径）；本仓库的
+  Catmull-Rom 插值（``preinterp_coeffs`` 路径）。本仓库的
   :class:`CenterManifoldResult.W_series` 已按 ``{step: {order: {pow:
-  coef_array}}}`` 组织，本模块接收**已插值为标量** 的系数表
-  ``W_series_at_t`` （``{order: {pow: complex_scalar}}``），把插值决策上浮
-  到 :class:`LibrationCatalogTransformer`。
-- qiao 依赖 ``globalparam.odeoptions`` （``scipy.solve_ivp`` 选项）；本模块
+  coef_array}}}`` 组织，本模块接收已插值为标量的系数表
+  ``W_series_at_t`` （``{order: {pow: complex_scalar}}``），把插值的决定
+  交给 :class:`LibrationCatalogTransformer`。
+- qiao 依赖 ``globalparam.odeoptions`` （``scipy.solve_ivp`` 选项）。本模块
   显式传 ``DOP853`` 默认容差（``rtol=1e-11``、``atol=1e-13``），不引入
   全局可变状态。
 
@@ -52,7 +52,7 @@ import numpy.typing as npt
 # ---------------------------------------------------------------------------
 
 # 6×6 复对角化矩阵 D（与 qiao _complex_basis._D 逐元素一致）。
-# 双曲方向 q1/p1（位 0/3）保持实；平面中心对 q2/p2（位 1/4）、垂直中心
+# 双曲方向 q1/p1（位 0/3）保持实。平面中心对 q2/p2（位 1/4）、垂直中心
 # 对 q3/p3（位 2/5）通过 (1/sqrt(2), ±i/sqrt(2)) 组合拆成 ±i 模式。
 _D: npt.NDArray[np.complex128] = np.zeros((6, 6), dtype=complex)
 _D[0, 0] = 1.0
@@ -71,14 +71,14 @@ _D_INV: npt.NDArray[np.complex128] = cast("npt.NDArray[np.complex128]", np.linal
 
 
 def _re_to_im(X_real: npt.NDArray[np.floating]) -> npt.NDArray[np.complex128]:
-    """实数基 → 复数基：``X_im = D^-1 · X_real`` （qiao ``Re2Im``）。"""
+    """由实数基换算为复数基：``X_im = D^-1 · X_real`` （qiao ``Re2Im``）。"""
     return _D_INV @ np.asarray(X_real, dtype=float)
 
 
 def _im_to_re(X_im: npt.NDArray[np.complex128]) -> npt.NDArray[np.floating]:
-    """复数基 → 实数基：``X_real = D · X_im``，取实部（qiao ``Im2Re``）。
+    """由复数基换算为实数基：``X_real = D · X_im``，取实部（qiao ``Im2Re``）。
 
-    合法输入下 ``D·X_im`` 应为实数；取实部丢弃数值虚部残余。
+    合法输入下 ``D·X_im`` 应为实数。取实部丢弃数值虚部残余。
     """
     return np.real(_D @ np.asarray(X_im, dtype=complex))
 
@@ -131,7 +131,7 @@ def _hamilton_flow_rhs(
 
     迁移自 qiao ``_dynfunc_wtrans_vec``：降幂写法不做除法，在
     ``qp_j=0, n_j=1`` 处 ``qp^(n-1)=0^0=1`` （numpy 天然），与逐项版
-    整数幂语义逐位一致；除法写法会在该点产生 ``0/0=nan``。
+    整数幂语义逐位一致。除法写法会在该点产生 ``0/0=nan``。
     """
     B = X**exps  # (N, 6)，X^exp
     dX = np.zeros(6, dtype=complex)
@@ -144,7 +144,7 @@ def _hamilton_flow_rhs(
 
 
 # ---------------------------------------------------------------------------
-# Lie 级数应用（逐阶 ODE 积分）——Python 参照后端
+# Lie 级数应用（逐阶 ODE 积分），Python 参照后端
 # ---------------------------------------------------------------------------
 
 
@@ -188,7 +188,9 @@ def _apply_lie_series_python(
             atol=atol,
         )
         if not sol.success:
-            raise RuntimeError(f"QF↔CM Lie 级数 ODE 积分失败（order={order}）：{sol.message}")
+            raise RuntimeError(
+                f"QF 与 CM 之间的 Lie 级数 ODE 积分失败（order={order}）：{sol.message}"
+            )
         X = np.asarray(sol.y[:, -1], dtype=complex)
     return X
 
@@ -198,7 +200,7 @@ def _pack_w_series_for_rust(
 ) -> list[tuple[int, list[list[int]], list[float], list[float]]]:
     """把 ``W_series_at_t`` 打包为 Rust FFI 元组列表。
 
-    每项 ``(order, exps, coefs_re, coefs_im)``；空阶跳过。
+    每项 ``(order, exps, coefs_re, coefs_im)``。空阶跳过。
     """
     packed: list[tuple[int, list[list[int]], list[float], list[float]]] = []
     for order, W_order in W_series_at_t.items():
@@ -227,14 +229,14 @@ def qf_to_cm(
     rtol: float = 1e-11,
     atol: float = 1e-13,
 ) -> npt.NDArray[np.floating]:
-    """quasi-Floquet 坐标 → 中心流形坐标（高阶 Lie 级数）。
+    """由 quasi-Floquet 坐标换算为中心流形坐标（高阶 Lie 级数）。
 
-    对应 qiao ``qpQF2qpCM``：实→复基底 → 逐阶 Lie 流（``W`` 取反、升序）
-    → 复→实基底。
+    对应 qiao ``qpQF2qpCM``：先做实基底到复基底的变换，再逐阶作用 Lie 流
+    （``W`` 取反、升序），最后做复基底到实基底的变换。
 
     Args:
         X_qf: ``(6,)`` QF 状态 ``[Q_qf, P_qf]``，无量纲实数。
-        W_series_at_t: ``{order: {pow_tuple: complex_scalar}}``——在时刻
+        W_series_at_t: ``{order: {pow_tuple: complex_scalar}}``，即在时刻
             ``t`` 插值后的 :class:`CenterManifoldResult.W_series` （复值
             系数，跨 ``invariant``/``center`` 两步合并）。
         backend: ``"rust"``（默认）或显式对照 ``"python"``。禁止 auto。
@@ -271,10 +273,10 @@ def cm_to_qf(
     rtol: float = 1e-11,
     atol: float = 1e-13,
 ) -> npt.NDArray[np.floating]:
-    """中心流形坐标 → quasi-Floquet 坐标（高阶 Lie 级数，反向）。
+    """由中心流形坐标换算为 quasi-Floquet 坐标（高阶 Lie 级数，反向）。
 
-    对应 qiao ``qpCM2qpQF``：实→复基底 → 逐阶 Lie 流（``W`` 不取反、
-    降序）→ 复→实基底。是 :func:`qf_to_cm` 的精确逆。
+    对应 qiao ``qpCM2qpQF``：先做实基底到复基底的变换，再逐阶作用 Lie 流
+    （``W`` 不取反、降序），最后做复基底到实基底的变换。是 :func:`qf_to_cm` 的精确逆。
 
     Args:
         X_cm: ``(6,)`` CM 状态 ``[Q_cm, P_cm]``，无量纲实数。

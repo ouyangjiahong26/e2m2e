@@ -1,6 +1,6 @@
 //! Prince-Dormand 5(4) 表（Dormand & Prince, 1980）。
 //!
-//! 仅系数表存放于此 —— 共享步进逻辑在 [`crate::butcher::explicit_rk_step`]。
+//! 仅系数表存放于此，共享步进逻辑在 [`crate::butcher::explicit_rk_step`]。
 
 use crate::butcher::ButcherTable;
 

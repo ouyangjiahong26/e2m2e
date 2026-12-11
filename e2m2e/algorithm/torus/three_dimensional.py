@@ -3,7 +3,7 @@
 在频闪截面（以种子周期轨道周期为间隔）上构造二维不变曲面：曲面用两个
 相角参数化，网格形状为 N1 乘 N2，两条角方向都取奇数。未知量为网格采样
 与两个旋转数，不变性条件在两倍过采样相位上求值，带限插值沿用一维构造
-的单一份实现。方程组还包括两条平均振幅钉扎、两条相位参数化原点规范与
+的单一份实现。方程组还包括两条平均振幅约束、两条相位参数化原点规范与
 一条曲面沿种子流平移的切片规范。
 
 曲面由两个中心乘子对张成：面内对（w_xy）与法向对（w_z）。面内平均振
@@ -12,11 +12,11 @@
 
 构造目标大于 1e-3 时按振幅阶梯从小振幅热启动，逐级复用上一级解，避免
 线性种子一次落到牛顿收敛域外。延拓只做振幅平面内的一维方向行走：固定
-频闪周期，把两条振幅钉扎行换成方向约束与伪弧长行，复用同一份高斯牛顿
+频闪周期，把两条振幅约束行换成方向约束与伪弧长行，复用同一份高斯牛顿
 内核生成相邻收敛成员。完整三参数族扫描、种子成员维变化与 Floquet 分类
 不在本模块范围内。
 
-术语见 GLOSSARY.md 的拟周期不变环面一节，决策与口径见 ADR 0069。
+术语见 GLOSSARY.md 的拟周期不变环面一节，决策与定义见 ADR 0069。
 """
 
 from __future__ import annotations
@@ -113,7 +113,7 @@ class InvariantTorus3D:
     """三维不变环面构造结果：状态三元组加二维曲面数据。
 
     Attributes:
-        status: 收敛状态（CAUSE_STATUS 口径）。
+        status: 收敛状态（CAUSE_STATUS 约定）。
         cause: 失败原因码，收敛时为 NONE。
         message: 结局说明。
         surface_states: 频闪截面二维不变曲面采样，形状 (N1, N2, 6)。
@@ -136,7 +136,7 @@ class InvariantTorus3D:
         conjugacy_residual: 共轭性残差（各格点相位推进与两个旋转数偏离
             的最大绝对值），收敛时随结果一并给出。
         newton_iterations: 牛顿迭代次数。
-        residual_history: 逐次迭代的求解系统残差无穷范数（含钉扎与规范行）。
+        residual_history: 逐次迭代的求解系统残差无穷范数（含振幅约束与规范行）。
     """
 
     status: ConvergenceState
@@ -167,7 +167,7 @@ class TorusContinuation3DResult:
     """三维环面族延拓结果：状态三元组加沿途已接受成员。
 
     Attributes:
-        status: 收敛状态（CAUSE_STATUS 口径）。
+        status: 收敛状态（CAUSE_STATUS 约定）。
         cause: 失败原因码，收敛时为 NONE。
         message: 结局说明。
         members: 沿途已接受成员（总含传入种子）。失败时保留全部已接受
@@ -530,11 +530,11 @@ def _jacobian3d(problem: _Problem3D, q: np.ndarray, stms: np.ndarray) -> np.ndar
 
 
 def _newton3d(problem: _Problem3D, q0: np.ndarray, max_iterations: int) -> _Outcome:
-    """高斯牛顿迭代加 Armijo 回溯线搜索（与一维构造同一机器口径）。
+    """高斯牛顿迭代加 Armijo 回溯线搜索（做法与一维构造相同）。
 
     迭代开始时一次传播同时给出状态与单值矩阵，残差与雅可比共用该次
-    传播结果。线搜索的每次试探只做纯状态传播。所有残差行（不变性、钉扎
-    或弧长、规范）共同判定收敛。
+    传播结果。线搜索的每次试探只做纯状态传播。所有残差行（不变性、振幅
+    约束或弧长、规范）共同判定收敛。
     """
     n = problem.n1 * problem.n2
     q = q0.copy()
@@ -586,7 +586,7 @@ def _newton3d(problem: _Problem3D, q0: np.ndarray, max_iterations: int) -> _Outc
                 q,
                 ConvergenceState.STAGNATED,
                 FailureCause.STAGNATION_DETECTED,
-                f"残差 {norm:.2e} 已低于积分噪声地板",
+                f"残差 {norm:.2e} 已低于积分噪声水平",
                 iteration,
                 history,
             )
@@ -849,7 +849,7 @@ def construct_invariant_torus_3d(
 
     求解以种子周期为频闪周期的离散映射的不变曲面：未知量为两个相角
     网格上的曲面采样与两个旋转数，方程为两倍过采样相位上的不变性条件、
-    两条平均振幅钉扎条件与三条规范条件。种子须恰有两个非平凡中心乘子
+    两条平均振幅约束条件与三条规范条件。种子须恰有两个非平凡中心乘子
     对（面内与法向），少于或多于时以状态三元组 INVALID_INPUT 拒绝。
     目标振幅超过 1e-3 时从更小振幅起按阶梯热启动，逐级复用上一级解，
     避免线性种子一次落到牛顿收敛域外。
@@ -956,7 +956,7 @@ def _family_tangent3d(problem: _Problem3D, q: np.ndarray) -> np.ndarray:
     """当前点的族切向：删除伪弧长行后的最小右奇异向量。
 
     谱隙不足或 SVD 非有限时确定性报错，由延拓入口翻译为
-    SINGULAR_JACOBIAN 部分族。频闪传播失败以异常形式透传。
+    SINGULAR_JACOBIAN 部分族。频闪传播失败以异常形式原样抛出。
     """
     n = problem.n1 * problem.n2
     surface = q[: 6 * n].reshape(n, 6)
@@ -996,7 +996,7 @@ def continue_invariant_torus_3d(
     """沿振幅平面内的指定方向做伪弧长延拓，生成相邻收敛成员。
 
     首步沿方向约束归一化定向，此后各步切向与上一步同向，跨折叠不重新
-    定向。频闪周期固定为种子周期，两条振幅钉扎行换成方向约束与伪弧长
+    定向。频闪周期固定为种子周期，两条振幅约束行换成方向约束与伪弧长
     行。方向 (delta w_xy, delta w_z) 内部归一化，成员振幅增量比跟随该方向。
 
     Args:

@@ -1,6 +1,6 @@
 # 安装
 
-本页给出三条装法：只用发行版、从源码开发、在 Windows 上开发。装完用本页末尾的检查命令确认扩展与内核都可用。
+e2m2e 有三种装法：只用发行版、从源码开发、在 Windows 上开发。装完用本页末尾的检查命令确认扩展与内核都可用。
 
 ## 只用发行版
 
@@ -36,7 +36,7 @@ for f in de440s.bsp pck00010.tpc naif0012.tls earth_latest_high_prec.bpc \
 done
 ```
 
-包内还有 `de421.bsp`、`de430.bsp`、`de421.cmt`、`naif0011.tls`，按口径需要再补。`inpop21a` 那两份是带时间星历的历表对，门面的 `ephemeris_path` 只收单个历表，经门面调用 `gcrs_to_ebcrs` 要用 `de440t.bsp` 这类单文件历表，历表对只能在算法层按列表传给 `GCRSEBCRSSystem`。`de440t.bsp` 不在资产包内，需要时自行从 JPL（`https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440t.bsp`）下载。
+包内还有 `de421.bsp`、`de430.bsp`、`de421.cmt`、`naif0011.tls`，按所用星历的需要再补。`inpop21a` 那两份是带时间星历的历表对，门面的 `ephemeris_path` 只收单个历表，经门面调用 `gcrs_to_ebcrs` 要用 `de440t.bsp` 这类单文件历表，历表对只能在算法层按列表传给 `GCRSEBCRSSystem`。`de440t.bsp` 不在资产包内，需要时自行从 JPL（`https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440t.bsp`）下载。
 
 从源码开发时这一步由 `make dev` 完成，内核落在仓库根 `kernels/`，不用设变量。
 
@@ -62,7 +62,7 @@ make dev
 - `LIBCLANG_PATH`：Rust 绑定生成需要 libclang，Makefile 自动探测并导出。
 - 内核：`make kernels` 单独拉取，或 `make setup` 一次完成 CSPICE 与内核。
 
-::: warning 不要裸跑 uv sync
+::: warning 不要直接运行 uv sync
 `uv sync` 会触发 editable Rust 扩展构建并与 `make dev` 重复。手工执行命令时统一用 `uv run --no-sync`。
 :::
 
@@ -89,7 +89,7 @@ scoop install make
 | --- | --- |
 | `SPICE_KERNEL_DIR` | SPICE 内核目录，缺省仓库根 `kernels/` |
 | `E2M2E_CATALOG_DIR` | 轨道库目录。未设置时库操作报 `CATALOG_NOT_CONFIGURED`，且不自动建目录 |
-| `E2M2E_CATALOG_ENABLED` | 任务产物是否自动入库，`1`、`true` 或 `yes` 打开，缺省关闭 |
+| `E2M2E_CATALOG_ENABLED` | 任务结果是否自动入库，`1`、`true` 或 `yes` 打开，缺省关闭 |
 
 不进 `Config` 的并行开关：
 
@@ -115,7 +115,7 @@ python -c "from e2m2e.api import Facade, tool_inventory; print(len(tool_inventor
 python -c "from e2m2e.api import Facade; r = Facade().design_orbit(orbit_type='halo', collinear_point=2, amplitude=30000.0, duration=604800.0); print(r.status.name, r.cause.name)"
 ```
 
-第三条输出 `CONVERGED NONE` 表示设计链路、星历内核与 Rust 扩展都正常。
+第三条输出 `CONVERGED NONE` 表示设计计算流程、星历内核与 Rust 扩展都正常。
 
 ## 常见安装问题
 
@@ -126,4 +126,4 @@ python -c "from e2m2e.api import Facade; r = Facade().design_orbit(orbit_type='h
 | `CATALOG_NOT_CONFIGURED` | 库操作没有配目录 | 设 `E2M2E_CATALOG_DIR`，或在 `Config` 里给 `catalog_dir` |
 | 装包时 401 或 404 | 索引地址里的令牌无效 | 重新生成自建 GitLab 实例令牌，确认变量已导出 |
 
-下一步：[五分钟跑通第一条轨道](/guide/quickstart.html)。
+下一步：[五分钟设计出第一条轨道](/guide/quickstart.html)。

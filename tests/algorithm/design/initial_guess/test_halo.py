@@ -296,7 +296,7 @@ class TestHaloInitialGuess:
         assert guess_l2["T_half"] > guess_l1["T_half"]
 
     def test_north_south_x_positions_identical(self):
-        """北和南 Halo x0 位置相同（CR3BP z→-z 对称性：仅 z0 符号不同）。"""
+        """北和南 Halo x0 位置相同（CR3BP 中 z 取相反数的对称性：仅 z0 符号不同）。"""
         guess_north = compute_halo_initial_guess(mu=MU, z_amplitude=0.1, L=1, halo_class=0)
         guess_south = compute_halo_initial_guess(mu=MU, z_amplitude=0.1, L=1, halo_class=1)
         assert guess_north["x0"] == guess_south["x0"]

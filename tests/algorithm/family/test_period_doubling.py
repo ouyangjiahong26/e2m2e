@@ -1,9 +1,9 @@
 """周期倍化分岔定位与两族生成的行为测试（#821）。
 
-定位与族生成走真实链路（母族行走、单值矩阵传播、deflection 起链与
-PAL 行走），定位点按模块缓存。验收全部定义性：三判据数值进门限、定位
-位置复现、闭合残差、成员数含种子不超请求上限、族容器与成员参数契约。
-文献数值（Grebow 表 3.13）不进断言，逐行对照在
+定位与族生成走真实的计算流程（母族行走、单值矩阵传播、deflection
+起链与 PAL 行走），定位点按模块缓存。验收全部定义性：三判据数值进阈值、
+定位位置复现、闭合残差、成员数含种子不超请求上限、族容器与成员参数
+的接口约定。文献数值（Grebow 表 3.13）不进断言，逐行对照在
 ``scripts/compare_grebow_table_3_13.py``。
 """
 
@@ -38,7 +38,7 @@ def points(dynamics):
 
 
 def test_locator_finds_four_crossings_with_consistent_criteria(points):
-    """该扫描段四处 f 过零，每个定位点三判据同时进门限。"""
+    """该扫描段四处 f 过零，每个定位点三判据同时进阈值。"""
     assert len(points) == 4
     for point in points:
         assert abs(point.broucke_f) < BROUCKE_F_TOLERANCE
@@ -75,7 +75,7 @@ def test_invalid_arguments_are_rejected(dynamics):
 def test_figure_eight_family_members_close_and_cap(dynamics):
     """8 字形族窄窗生成：含种子的成员数不超请求上限，闭合残差达标，
     成员携带族名与起链参数，实测分类为 halo 北标签（族名与几何标签
-    并存的口径，见模块 docstring）。"""
+    并存的约定，见模块 docstring）。"""
     result = design_figure_eight_family(
         2,
         1,
@@ -112,9 +112,9 @@ def test_figure_eight_family_members_close_and_cap(dynamics):
 
 
 def test_ring_family_members_close_and_classify_as_geometry_labels(dynamics):
-    """0 形族窄窗生成（南族）：闭合残差达标；有限振幅成员实测分类为
+    """0 形族窄窗生成（南族）：闭合残差达标，有限振幅成员实测分类为
     halo 南或 axial 标签而非 butterfly（每周期 2 次垂直加 2 次斜穿越，
-    分类判据不改，#821 与 ADR 0060 修订的口径记录）。"""
+    分类判据不改，#821 与 ADR 0060 修订的约定记录）。"""
     result = design_ring_family(
         2,
         2,
@@ -137,7 +137,7 @@ def test_ring_family_members_close_and_classify_as_geometry_labels(dynamics):
 
 
 def test_window_above_seed_collects_only_in_range_members(dynamics):
-    """窗口下界高于种子 x0 时（评审修复回归）：链穿过窗口，收集落入
+    """窗口下界高于种子 x0 时（针对评审所提修复的回归测试）：链穿过窗口，收集落入
     窗口的成员，种子保留、窗口外成员不收集。"""
     result = design_figure_eight_family(
         2,

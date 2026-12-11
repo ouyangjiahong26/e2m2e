@@ -1,9 +1,10 @@
 """``design_orbit`` 编排入口的最小真实调用冒烟（ADR 0037 决策 2）。
 
-选 ELFO 场景：无星历修正（``correction=None``），仅“经典根数 → 全摄动传播
-→ 月心漂移分析”一段链路，是 ``design_orbit`` 最便宜的端到端真实路径；最短
-弧段（约一个轨道周期）证明链路连通与返回类型契约，不重复物理可行性穷举。
-长弧/多候选的冻结轨道集成覆盖已随端到端清理移除（见 ADR 0037 增补）。
+选 ELFO 场景：无星历修正（``correction=None``），只经过先由经典根数做全摄动
+传播、再做月心漂移分析的一段计算流程，是 ``design_orbit`` 最便宜的全流程
+真实路径。最短弧段（约一个轨道周期）证明计算流程连通，返回类型符合约定，
+不重复物理可行性穷举。长弧/多候选的冻结轨道集成覆盖已随全流程测试的清理
+移除（见 ADR 0037 增补）。
 
 本文件同时覆盖 LYAPUNOV CR3BP 初猜到 segmented 星历修正的真实路径。
 """
@@ -27,7 +28,7 @@ pytestmark = [
 
 
 def test_design_orbit_elfo_minimal_real_call():
-    """最小 ELFO 真实调用：链路连通 + 返回类型契约（ELFO 无星历修正）。"""
+    """最小 ELFO 真实调用：计算流程连通，返回类型符合约定（ELFO 无星历修正）。"""
     result = design_orbit(
         make_design_request(
             orbit_type="elliptical_lunar_frozen_orbit",
@@ -143,10 +144,10 @@ def test_design_orbit_class_mismatch_warns():
         _warn_if_orbit_class_differs("low_earth_orbit", "medium_earth_orbit")
 
 
-# RO 的星历链路冒烟按 ADR 0037 归属 scripts/design_ro_ephemeris_smoke.py:
-# tests/conftest.py 把 Rust rayon 钉单线程, two_level 星历修正单线程实测
+# RO 的星历模块冒烟按 ADR 0037 归属 scripts/design_ro_ephemeris_smoke.py:
+# tests/conftest.py 把 Rust rayon 固定为单线程, two_level 星历修正单线程实测
 # >600 s(多线程独立进程实测 219 s), 超出 pytest 可容规模。
-# Lyapunov 的星历链路冒烟：实测 46.23 s（debug 扩展、完整 CR3BP + segmented 链路）。
+# Lyapunov 的星历模块冒烟：实测 46.23 s（debug 扩展、完整 CR3BP + segmented 计算流程）。
 def test_design_orbit_lyapunov_ephemeris_correction_smoke():
     result = design_orbit(
         make_design_request(
@@ -167,7 +168,7 @@ def test_design_orbit_lyapunov_ephemeris_correction_smoke():
 
 
 def test_design_orbit_lyapunov_l3_ephemeris_correction_smoke():
-    """L3 Lyapunov 默认振幅走通 segmented 修正。"""
+    """L3 Lyapunov 默认振幅的 segmented 修正收敛。"""
     # L3 默认时长就是一个周期，长弧修正不进默认套件（ADR 0037）。
     result = design_orbit(
         make_design_request(
@@ -228,7 +229,7 @@ def test_design_orbit_low_lunar_prograde_smoke():
 
 
 def test_design_orbit_low_lunar_retrograde_smoke():
-    """#874：低月轨逆行走 DRO 修正口径与 two_level，分类为 low_retrograde。"""
+    """#874：低月轨逆行沿用 DRO 的修正约定，修正方法为 two_level，分类为 low_retrograde。"""
     result = design_orbit(
         make_design_request(
             orbit_type="low_lunar_orbit",
@@ -246,11 +247,11 @@ def test_design_orbit_low_lunar_retrograde_smoke():
     assert _taxonomy_labels(result) == {"low_retrograde"}
 
 
-# L4/L5 三频李萨如的星历链路冒烟：30 天弧（约一个面内短周期名义周期）
-# two_level 固定时刻打靶，conftest 钉单线程 rayon 下实测约 48 s 一例（ADR 0071）。
+# L4/L5 三频李萨如的星历模块冒烟：30 天弧（约一个面内短周期名义周期）
+# two_level 固定时刻打靶，conftest 把 rayon 固定为单线程时实测约 48 s 一例（ADR 0071）。
 @pytest.mark.parametrize("orbit_type", ["l4", "l5"])
 def test_design_orbit_triangular_lissajous_smoke(orbit_type):
-    """#913：L4/L5 三频李萨如默认振幅走通 two_level 固定时刻打靶。"""
+    """#913：L4/L5 三频李萨如默认振幅经 two_level 固定时刻打靶收敛。"""
     result = design_orbit(
         make_design_request(
             orbit_type=orbit_type,
@@ -271,7 +272,7 @@ def test_design_orbit_triangular_lissajous_smoke(orbit_type):
     assert result.correction.status is ConvergenceState.CONVERGED
     assert result.correction.max_residual < CORRECTION_TOL_KM
     assert result.correction_method == "two_level"
-    # 30 天弧、7200 s 步长 → 361 个星历点
+    # 30 天弧按 7200 s 步长采样，共 361 个星历点
     assert len(result.ephemeris) == 361
     # 初猜锚定在三角点：L4 在 x 轴上方、L5 在下方，振幅扰动不改变象限
     synodic_y = float(result.ephemeris.synodic_position[0][1])

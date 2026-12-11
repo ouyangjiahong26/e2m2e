@@ -1,13 +1,13 @@
 """基于目标轨道的目标点控制（《控制方案.md》§1.3-1.4）。
 
-两种模式都以标称轨道（FR1 设计产物）为目标参照，在控制节点施加 Delta v 使
+两种模式都以标称轨道（FR1 设计结果）为目标参照，在控制节点施加 Delta v 使
 受控轨道贴近标称：
 
-- **严格控制** （§1.3，式 5.35）：受控轨道外推至目标节点时刻的位置与
+- 严格控制（§1.3，式 5.35）：受控轨道外推至目标节点时刻的位置与
   标称轨道节点严格重合，微分修正式迭代求解。目标节点取控制时刻后
   ``feedback_arc`` 天处的标称轨道节点（1 月内距当前最远的节点的
   DFH 参数化）。
-- **宽松控制** （§1.4，式 5.36）：不要求重合，最小化
+- 宽松控制（§1.4，式 5.36）：不要求重合，最小化
   ``J = Delta v^TQDelta v + Sigma p_i^TR_ip_i + Sigma v_i^TS_iv_i`` （位置/速度偏差加权），
   用标称轨道 STM 线性传递偏差，解析最优（默认单节点反馈，Q=R=I、
   S=1e-2·I）。
@@ -16,9 +16,9 @@ STM 在 GCRS 惯性系传播，偏差 ``p_0/v_0`` 也在惯性系计算（与标
 GCRS 表达，无需转会合系）。控制量输出 GCRS 速度增量（km/s）。
 
 Floquet 投影变体（#843，Gómez vol I §8.2.3 方法学）例外：它在 CR3BP
-会合系无量纲口径下工作，偏差分解到 Floquet 模态坐标，最小范数 Delta v 清零
+会合系无量纲坐标下工作，偏差分解到 Floquet 模态坐标，最小范数 Delta v 清零
 漂移分量。模态量来源（注入表或在线数值投影）显式注入，既有严格、宽松
-两律零改动。
+两律不作改动。
 """
 
 from __future__ import annotations
@@ -89,7 +89,7 @@ class StrictTargetPointLaw:
         """计算控制量 Delta v（km/s）。
 
         Args:
-            state0: 控制时刻状态（GCRS，km, km/s；通常为测量轨道状态）
+            state0: 控制时刻状态（GCRS，km, km/s，通常为测量轨道状态）
             t0: 控制时刻（秒）
             propagator: 带 STM 传播器
             nominal: 标称轨道视图
@@ -131,8 +131,8 @@ class StrictTargetPointLaw:
 class LooseTargetPointLaw:
     """目标点宽松控制律（§1.4，单节点反馈解析解，式 5.36）。
 
-    偏差取**当前偏差**：变轨前测量状态与目标（标称）轨道在控制时刻的
-    状态差 p_0/v_0（式 5.36 原文语义）；Phi(t_k, t_0) 分块 A/B/C/D 由 STM
+    偏差取当前偏差：变轨前测量状态与目标（标称）轨道在控制时刻的
+    状态差 p_0/v_0（式 5.36 原文语义）。Phi(t_k, t_0) 分块 A/B/C/D 由 STM
     传播给出，控制后的目标节点偏差经线性传递 p_k = Phi·(p_0, v_0+Delta v)。
     最小化 J = Delta v^TQDelta v + p^TRp + v^TSv 得解析最优：
 
@@ -164,7 +164,7 @@ class LooseTargetPointLaw:
         """计算控制量 Delta v（km/s）。
 
         单节点反馈（N=1，式 5.36 的解析解）。p_0/v_0 为控制时刻测量状态
-        相对标称的偏差；A/B/C/D 为 Phi(t_j, t_0) 的四块。
+        与标称轨道的偏差。A/B/C/D 为 Phi(t_j, t_0) 的四块。
         """
         state0 = np.asarray(state0, dtype=float)
         t_j = t0 + self.feedback_arc_days * SECONDS_PER_DAY
@@ -191,10 +191,10 @@ class LooseTargetPointLaw:
 class SynodicNominalView(Protocol):
     """会合系标称轨道视图：任意时刻的标称状态（CR3BP 会合系无量纲，TU）。
 
-    与 ``NominalOrbitView`` 结构相同（仅 ``state_at``），口径只体现在
-    题名与文档：结构化类型检查分辨不了数值口径，两协议互相可赋值，
-    GCRS km 视图传入本律不会报错、只会得到无意义的 Delta v。题名单列是
-    为了在签名与文档层面把口径说清，混用由调用方负责。
+    与 ``NominalOrbitView`` 结构相同（仅 ``state_at``），区别只体现在
+    类型名与文档：结构化类型检查分辨不了数值定义，两协议互相可赋值，
+    GCRS km 视图传入本律不会报错、只会得到无意义的 Delta v。类型名单列是
+    为了在签名与文档层面把数值定义说清，混用由调用方负责。
     """
 
     def state_at(self, t: float) -> npt.NDArray[np.floating]:
@@ -206,7 +206,7 @@ class FloquetModalSource(Protocol):
     """模态量来源：任意时刻的模态对偶基（6×6，行序同模态基列序）。
 
     两种实现：``InjectedModalSource`` 查注入 ``NominalOrbit`` 的对偶基
-    表（生产路径），``OnlineModalSource`` 按需传播重算（等价验证）。
+    表（实际控制所用），``OnlineModalSource`` 按需传播重算（等价验证）。
     两者在任意时刻（含跨整圈）都给出 B(t)^-1，跨圈语义一致。
     """
 
@@ -219,9 +219,9 @@ class FloquetModalSource(Protocol):
 class InjectedModalSource:
     """注入表来源：``NominalOrbit`` 模态表的模 T 查表。
 
-    表与历元跨一个周期（``build_nominal_orbit`` 的产物形状），查表按
+    表与历元跨一个周期（``build_nominal_orbit`` 的结果形状），查表按
     相位回卷到圈内，相位以首历元为原点，表历元整体平移整数周期不改
-    变查表结果。对偶基第 5 行（漂移对偶行）T 周期，回卷逐历元成立；
+    变查表结果。对偶基第 5 行（漂移对偶行）T 周期，回卷逐历元成立。
     切向行（第 0 行）跨圈按整圈数乘带符号每圈增长系数修正（系数取漂
     移列一周期增量在单位切向上的投影，见 ``dual_basis`` 的周期语义），
     跨圈查表与在线重算一致。
@@ -290,7 +290,7 @@ class InjectedModalSource:
 class OnlineModalSource:
     """在线来源：按需传播 STM 重构模态基并求逆。
 
-    逐次查询一次整段传播，生产控制序列应走注入表。本路径用于注入表的
+    逐次查询一次整段传播，生成实际控制序列应走注入表。本路径用于注入表的
     等价验证与稀疏查询，时刻须不早于模态集相位原点。
 
     Attributes:
@@ -317,9 +317,9 @@ class FloquetTargetPointLaw:
         Delta v = -alpha_drift·n_v/||n_v||^2，n_v = n[3:]
 
     面内与法向中心分量有界振荡、切向分量是相位偏移，均不修正。模态量
-    经 ``modal`` 来源显式注入（注入表或在线数值投影），不靠属性嗅探。
+    经 ``modal`` 来源显式注入（注入表或在线数值投影），不由对象属性推断。
     ``nominal`` 与 ``modal`` 须同为 CR3BP 会合系无量纲、时间同基准
-    （TU），标称视图用 :class:`SynodicNominalView` 口径。Gómez 方法学
+    （TU），标称视图用 :class:`SynodicNominalView` 的定义。Gómez 方法学
     的开/关判据与死区属调用方在此解析解之上组合。
     """
 
@@ -334,9 +334,9 @@ class FloquetTargetPointLaw:
         """计算控制量 Delta v（与输入状态同单位制）。
 
         Args:
-            state0: 控制时刻测量状态（与标称视图同口径）。
+            state0: 控制时刻测量状态（与标称视图同一套定义）。
             t0: 控制时刻（与标称视图、模态量来源同时间基准）。
-            nominal: 标称轨道视图（任意时刻标称状态，会合系无量纲口径）。
+            nominal: 标称轨道视图（任意时刻标称状态，会合系无量纲）。
             modal: 模态量来源（任意时刻模态对偶基）。
 
         Returns:

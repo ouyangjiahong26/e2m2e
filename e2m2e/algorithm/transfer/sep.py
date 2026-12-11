@@ -1,26 +1,26 @@
 """SEP/NEP 电推进功率模型、Edelbaum 解析近似与螺旋初猜（ADR 0055 决策 5）。
 
-本模块是 #724 切片：行星际低推力预设计的解析前置件。全部为标量闭式，
-不依赖星历、SPICE 或 Rust 扩展；消费方是低推力打靶与 Sims-Flanagan
+本模块随 #724 引入，为行星际低推力预设计提供解析前置计算。全部为标量闭式，
+不依赖星历、SPICE 或 Rust 扩展。调用方是低推力打靶与 Sims-Flanagan
 预设计（#725）的初猜生成。
 
 单位约定：距离 km、速度 km/s、质量 kg、推力 N、时间 s、功率 W。
 
-口径声明：
+取值约定：
 
 - 标准重力 ``g_0`` 复用 :data:`~e2m2e.algorithm.transfer.thrust_arcs.G0_MPS2`
   （9.81 m/s^2），与 :meth:`~e2m2e.algorithm.transfer.thrust_arcs.ThrustArcSequence.fuel_kg`
-  及 Rust ``e2m2e-forces`` 增广态质量流率同源，不另立第二常数；
-- 1 AU 取 :data:`~e2m2e.data.constants.AU_KM`；
-- 推力映射 ``T = 2·eta·P/c_e`` 里的 ``c`` 是**有效排气速度**
+  及 Rust ``e2m2e-forces`` 增广态质量流率同源，不另立第二常数。
+- 1 AU 取 :data:`~e2m2e.data.constants.AU_KM`。
+- 推力映射 ``T = 2·eta·P/c_e`` 里的 ``c`` 是有效排气速度
   ``c_e = Isp·g_0``，不是真空光速：喷流功率守恒 ``eta P = ½·m_dot·c_e^2`` 与
-  ``m_dot = T/c_e`` 联立唯一解出 ``T = 2 eta P/c_e``；按光速取值时 2300 W / eta=0.65 /
+  ``m_dot = T/c_e`` 联立唯一解出 ``T = 2 eta P/c_e``。按光速取值时 2300 W / eta=0.65 /
   Isp=3100 s 的 NSTAR 级推力器只得约 1e-5 N（光子火箭量级），而量级正确的
   NSTAR 推力约 0.09 N。本模块因此只出现 ``c_e``，不出现光速。
 
-⑦ 类人工对照（**非断言**，ADR 0055 决策 3；该类数值一律禁入 CI 断言）：
+⑦ 类人工对照（非断言，ADR 0055 决策 3，该类数值一律禁入 CI 断言）：
 ARM 螺旋 Delta V approx 4.6 km/s。仓内出处为 #722 裁决与 ADR 0055 决策 2 的 ⑦ 类举例
-（ARM 任务分析的螺旋 Delta V 量级）；**论文原文出处待补**，补注位置即本段，格式
+（ARM 任务分析的螺旋 Delta V 量级）。论文原文出处待补，补注位置即本段，格式
 “作者 年份 §节”。
 """
 
@@ -79,7 +79,7 @@ def sep_available_power(p0_w: float, p_bus_w: float, r_helio_km: float) -> float
     """太阳电推进（SEP）可用推进功率（论文模型，ADR 0055 ⑤）。
 
     ``P(r) = max(0, P_0·(1AU/r)^2 - P_bus)``：太阳阵列功率按日心距离平方反比
-    衰减，扣除载荷/平台常耗 ``P_bus`` 后的余额为推进可用功率；余额为负表示
+    衰减，扣除载荷/平台常耗 ``P_bus`` 后的余额为推进可用功率。余额为负表示
     供电不足以点火，截为 0。
 
     Args:
@@ -117,8 +117,8 @@ def thrust_from_power(power_w: float, efficiency: float, isp_s: float) -> float:
     """功率限制推力映射 ``T = 2·eta·P/c_e``（ADR 0055 ①）。
 
     推导：喷流功率守恒 ``eta P = ½·m_dot·c_e^2``，质量流 ``m_dot = T/c_e``，联立得
-    ``eta P = ½·T·c_e``，即 ``T = 2 eta P/c_e``。这里 ``c_e = Isp·g_0`` 是**有效排气
-    速度**，不是真空光速（见模块 docstring）。
+    ``eta P = ½·T·c_e``，即 ``T = 2 eta P/c_e``。这里 ``c_e = Isp·g_0`` 是有效排气
+    速度，不是真空光速（见模块 docstring）。
 
     Args:
         power_w: 推进可用电功率（W）。
@@ -141,7 +141,7 @@ def mass_flow_rate(thrust_n: float, isp_s: float) -> float:
 
     与 :meth:`~e2m2e.algorithm.transfer.thrust_arcs.ThrustArcSequence.fuel_kg`
     的 ``m_dot = delta·T_max/(Isp·g_0)`` 以及 Rust ``e2m2e-forces`` 增广态质量流率
-    同口径（同一 ``g_0``）。
+    的定义相同（同一 ``g_0``）。
 
     Args:
         thrust_n: 推力（N）。
@@ -180,13 +180,13 @@ def edelbaum_delta_v_inclined(v1_km_s: float, v2_km_s: float, inc_change_deg: fl
     ``Delta V = sqrt(v_1^2 + v_2^2 - 2·v_1·v_2·cos(pi·Delta i/2))``，``Delta i`` 转弧度后乘 ``pi/2``
     再进余弦。出处：Edelbaum (1961), “Propulsion Requirements for Controllable
     Satellites”, *ARS Journal* 31(8)：对平均化方程 ``dV/dt = f·cosbeta``、
-    ``di/dt = (2/pi)·(f/V)·sinbeta`` 积分，得测地线长度即上式——面外推力在一个
+    ``di/dt = (2/pi)·(f/V)·sinbeta`` 积分，得测地线长度即上式。面外推力在一个
     周期内的平均效率是面内的 ``2/pi``，故倾角项带 ``pi/2`` 因子。
 
-    与冲量单次机动的余弦定理 ``sqrt(v_1^2+v_2^2-2·v_1·v_2·cos Delta i)`` **不同**：后者
-    无 ``pi/2`` 因子，用它估算含面变的小推力螺旋会系统性低估（LEO→GEO 含 28.5°
+    与冲量单次机动的余弦定理 ``sqrt(v_1^2+v_2^2-2·v_1·v_2·cos Delta i)`` 不同：后者
+    无 ``pi/2`` 因子，用它估算含面变的小推力螺旋会系统性低估（LEO 到 GEO、含 28.5°
     面变：本式 approx 5.95 km/s，冲量式 approx 5.23 km/s）。``Delta i = 0`` 退化回共面形式
-    :func:`edelbaum_delta_v`；正负倾角变化对称（仅经余弦依赖 ``Delta i``）。
+    :func:`edelbaum_delta_v`。正负倾角变化对称（仅经余弦依赖 ``Delta i``）。
 
     Args:
         v1_km_s: 初始圆轨道速度（km/s）。
@@ -233,7 +233,7 @@ def constant_thrust_transfer_time(
 def constant_thrust_final_mass(m0_kg: float, delta_v_km_s: float, isp_s: float) -> float:
     """常推力弧末质量闭式 ``m_f = m_0·e^(-Delta V/c_e)``（火箭方程，ADR 0055 ①）。
 
-    末质量只依赖初始质量、Delta V 与 ``c_e = Isp·g_0``，**与推力无关**（推力决定
+    末质量只依赖初始质量、Delta V 与 ``c_e = Isp·g_0``，与推力无关（推力决定
     耗时而非耗量），因此本函数不接收 ``thrust`` 形参。
 
     Args:
@@ -263,7 +263,7 @@ class SpiralGuess:
         final_mass_kg: 末质量（kg）。
 
     解析恒等式：``arcs.fuel_kg(EngineConfig(t_max=thrust_n, isp=Isp))`` 等于
-    ``m_0 - final_mass_kg``（同一 ``g_0`` 口径下的质量流与火箭方程互洽）。
+    ``m_0 - final_mass_kg``（同一 ``g_0`` 下质量流与火箭方程互洽）。
     """
 
     arcs: ThrustArcSequence
@@ -290,24 +290,24 @@ def spiral_arc_guess(
     """共面圆-圆低推力螺旋初猜：±v_hat 常推力单弧（MALTO spiral-guess 同款）。
 
     按 Edelbaum 共面解析 Delta V 生成一条满油门常推力弧：抬升轨道（目标速度更小）
-    取 ``+v_hat`` 沿初速方向，降低轨道取 ``-v_hat``。方向为惯性系常向量——MALTO 式
-    近似，真实螺旋中 ``v_hat`` 缓慢转动；该语义与
-    ``e2m2e.algorithm.forces`` 的 ``direction_frame="VNB"`` 速度方向定义对齐。
+    取 ``+v_hat`` 沿初速方向，降低轨道取 ``-v_hat``。方向为惯性系常向量，这是 MALTO 式
+    近似，真实螺旋中 ``v_hat`` 缓慢转动。该语义与
+    ``e2m2e.algorithm.forces`` 的 ``direction_frame="VNB"`` 速度方向定义一致。
 
-    消费方：低推力打靶取 ``tf = t0 + duration_s``，初值方向须与本弧一致——
+    调用方：低推力打靶取 ``tf = t0 + duration_s``，初值方向须与本弧一致。
     ``LowThrustShooting._default_x0`` 恒取 +v_hat，故抬升分支（+v_hat）可直接沿用默认
-    初值，降低分支（-v_hat）必须显式取反；Sims-Flanagan 预设计（#725）直接消费
+    初值，降低分支（-v_hat）必须显式取反。Sims-Flanagan 预设计（#725）直接使用
     ``arcs``。
 
     Args:
         initial_state: 初始状态 ``(6,)``（位置 km + 速度 km/s）。
         target_radius_km: 目标圆轨道半径（km）。
         m0_kg: 初始质量（kg）。
-        p0_w: 1 AU 处的太阳阵列功率（W，SEP 档）。
+        p0_w: 1 AU 处的太阳阵列功率（W，SEP 模式）。
         p_bus_w: 平台常耗功率（W）。
         efficiency: 推力器总效率 ``eta``。
         isp_s: 比冲（s）。
-        r_helio_km: 日心距离（km），决定 SEP 功率档。
+        r_helio_km: 日心距离（km），决定 SEP 模式下的功率。
         mu_km3_s2: 中心天体引力参数（km^3/s^2）。
         t_start_s: 弧起始时刻（s）。
 
@@ -316,7 +316,7 @@ def spiral_arc_guess(
 
     Raises:
         ValueError: 状态形状/有限性/初速、目标半径、质量、引力参数或起始时刻
-            非法；或可用功率为零；或目标圆轨道速度与初速相同（无需螺旋弧）。
+            非法，或可用功率为零，或目标圆轨道速度与初速相同（无需螺旋弧）。
     """
     state = np.asarray(initial_state, dtype=float)
     if state.shape != (6,):

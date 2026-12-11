@@ -1,21 +1,21 @@
 #!/usr/bin/env python
-"""resonant_orbit 星历链路手工诊断(#627):``design_orbit(resonant_orbit)`` 端到端真实调用。
+"""resonant_orbit 星历模块手工诊断(#627):``design_orbit(resonant_orbit)`` 的完整真实调用。
 
-按 ADR 0037 的救济路径归属 ``scripts/``:pytest 放不下这条链路——
-``tests/conftest.py`` 把 Rust rayon/OMP/BLAS 钉单线程(确定性所需),
-two_level 星历修正的多段传播在单线程下实测 >600 s;本脚本在多线程
-独立进程下实测约 219 s(duration=300_000 s、output_step=36_000 s 画像)。
+按 ADR 0037 的救济路径归属 ``scripts/``:pytest 放不下这条调用链。
+``tests/conftest.py`` 把 Rust rayon/OMP/BLAS 固定为单线程(确定性所需),
+two_level 星历修正的多段传播在单线程下实测 >600 s。本脚本在多线程
+独立进程下实测约 219 s(duration=300_000 s、output_step=36_000 s)。
 
-已知问题:duration 缩到 50_000 s(短于修正弧)时修正分段失稳狂奔
-(实测 >600 s 未收敛),另行跟进,故本脚本固定用 300_000 s 稳定画像。
+已知问题:duration 缩到 50_000 s(短于修正弧)时修正分段发散
+(实测 >600 s 未收敛),另行处理,故本脚本固定用 300_000 s 这一稳定配置。
 
 用法（直接虚拟环境解释器，Windows 为 ``.venv\\Scripts\\python.exe``，
 不要用会触发项目重建的 ``uv run``）::
 
     .venv/bin/python scripts/design_ro_ephemeris_smoke.py
 
-链路断言与 ``tests/algorithm/design/test_design_orbit_smoke.py`` 的
-ELFO 冒烟同口径;任何一条不达标即以非零退出码结束。
+断言的处理方式与 ``tests/algorithm/design/test_design_orbit_smoke.py`` 的
+ELFO 冒烟相同。任何一条不达标即以非零退出码结束。
 """
 
 from __future__ import annotations
@@ -36,7 +36,7 @@ def main() -> int:
         resonance_p=4,
         resonance_q=1,
         phase=0.0,
-        duration=300_000.0,  # 3.5 天短弧:实测 219 s 的最便宜稳定画像
+        duration=300_000.0,  # 3.5 天短弧:实测 219 s 的最省时稳定配置
         output_step=36_000.0,
     )
     start = time.perf_counter()

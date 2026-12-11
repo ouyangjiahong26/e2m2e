@@ -1,9 +1,9 @@
-"""DRO 近距离相对运动 Floquet 解析几何解的构造路线诊断（issue #867）。
+"""DRO 近距离相对运动 Floquet 解析几何解的构造方法诊断（issue #867）。
 
-复现研究纪要 docs/plans/dro-relative-floquet-geometry.md 的全部数字，分六段。
+复现研究纪要 docs/plans/dro-relative-floquet-geometry.md 的全部数字。
 
 1. 构造 2:1 地月 DRO 的 Floquet 模态基础解集，核对周期化模态公式与单值
-   矩阵路径一致。
+   矩阵传播结果一致。
 2. 把面内相对椭圆的主轴、半轴、朝向与法向半宽写成模态基的显式函数，
    给出一个周期内四个相位点的数值，并核对半轴在会合系与月心 LVLH 系下
    不变。
@@ -12,11 +12,11 @@
 5. 构造二阶修正，测量二阶修正后的一周期残差阶数与长时漂移。
 6. 测量面内与法向两对中心乘子频率的不可约性。
 
-用法（构建产物齐备的开发环境）：
+用法（构建输出齐备的开发环境）：
 
     .venv/bin/python scripts/diagnose_relative_floquet_geometry.py
 
-脚本只读库内符号与 numpy，不写仓库数据文件。全部检查与纪要口径一致时
+脚本只读库内符号与 numpy，不写仓库数据文件。全部检查与纪要一致时
 退出码为 0，出现偏差时退出码为 1。
 """
 

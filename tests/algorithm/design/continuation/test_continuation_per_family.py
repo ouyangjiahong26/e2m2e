@@ -1,29 +1,29 @@
-"""每类家族的延拓测试（阶段 2）。
+"""每类族的延拓测试（阶段 2）。
 
-家族（dpo/halo/spo/lpo）各从标准种子起跑延拓，验证三点
-（真行为，不算 Jacobi/stability 等物理不变量——那是 scenarios 的活）：
+族（dpo/halo/spo/lpo）各从标准种子起跑延拓，验证三点
+（真行为，不算 Jacobi/stability 等物理不变量，那些由 scenarios 的用例检查）：
 
-- 延拓链不断：全部步 ``correction_success``；
-- 族参数随步单调连续变化（不断裂、不回头）；
-- 不发散：每步状态有限、闭合误差远低于轨道量级（散度上界，非精度检查——
-  精度由 correction/ 测试的 1e-6 把关；长弧 LPO 的全 6D 闭合地板约 1e-5）。
+- 延拓链不断：全部步 ``correction_success``。
+- 族参数随步单调连续变化（不断裂、不回头）。
+- 不发散：每步状态有限、闭合误差远低于轨道量级（散度上界，非精度检查。
+  精度由 correction/ 测试的 1e-6 把关，长弧 LPO 的全 6D 闭合误差下限约 1e-5）。
 
-延拓方式按家族的对称性分流：
+延拓方式按族的对称性分流：
 
 - dpo / halo：x 轴或 xz 平面对称，用 ``Continuation.natural_continuation``
   （固定步长、``max_orbits`` 限到步数）。
 - spo / lpo：L4/L5 无 x 轴/xz 对称，必须用全周期闭合修正
   （``iterate_full_period_correction``）。当前 ``Continuation`` 类的
   ``natural_continuation`` 硬编码调用半周期的 ``iterate_correction``，
-  与全周期闭合不兼容；故这两族用最小化的预测-修正循环（与源码
+  与全周期闭合不兼容。故这两族用最小化的预测-修正循环（与源码
   ``cr3bp_orbits._correct_spo/_correct_lpo`` 同构）直接驱动。
 
-为控制耗时缩参（ADR 0037）：
+为控制耗时缩减规模（ADR 0037）：
 
 - axial_l1 延拓链耗时过长，移出默认套件：axial 族周期随 vz0 急剧增长，
-  减步/缩步长/放宽到筛查级容差均无法把耗时压下来（实测 >120s）。
+  减步/缩步长/放宽到筛选级容差均无法把耗时压下来（实测 >120s）。
 - lpo_l4 长弧（T approx 21）全周期传播成本高，缩为 3 步 + 修正容差放宽到
-  筛查级 1e-9（散度筛查判据 ``DIVERGENCE_LIMIT`` 对此有充分余量）。
+  筛选级 1e-9（散度筛选判据 ``DIVERGENCE_LIMIT`` 对此有充分余量）。
 - dpo/halo/spo 链维持 5 步与默认 1e-12 研究级容差不动。
 """
 
@@ -46,25 +46,25 @@ pytestmark = pytest.mark.orchestration
 
 #: 每族默认要走的延拓步数
 N_STEPS = 5
-#: lpo_l4 链的缩参步数：长弧（T approx 21）全周期传播 × 多步迭代耗时可观，
-#: 减步 + 筛查级容差（1e-9）把耗时压下来；链不断/单调/不发散三点
+#: lpo_l4 链缩减规模后的步数：长弧（T approx 21）全周期传播 × 多步迭代耗时可观，
+#: 减步 + 筛选级容差（1e-9）把耗时压下来。链不断/单调/不发散三点
 #: 验证语义不变。
 N_STEPS_SLOW = 3
-#: 筛查级修正容差（相对研究级默认 1e-12 放宽，减 Newton 迭代次数）
+#: 筛选级修正容差（相对研究级默认 1e-12 放宽，减 Newton 迭代次数）
 SCREENING_TOLERANCE = 1e-9
-#: 筛查级 Newton 迭代内积分容差。须与 ``SCREENING_TOLERANCE`` 配套：
+#: 筛选级 Newton 迭代内积分容差。须与 ``SCREENING_TOLERANCE`` 配套：
 #: 收敛判据低于 100×integration_rtol 时 Newton 会因积分噪声停滞
-#: （盘整跑满 max_iterations，见 DifferentialCorrection.__init__ 注释），
+#: （迭代到 max_iterations 上限，见 DifferentialCorrection.__init__ 注释），
 #: tolerance=1e-9 要求 rtol <= 1e-11。
 SCREENING_INTEGRATION_RTOL = 1e-11
 #: 延拓链散度上界。区别于修正测试的 1e-6 精度检查：SPO/LPO 用 3 约束全周期
-#: 修正器（不强制 dx 闭合），长弧 LPO（T approx 21）成员的全 6D closure 地板约 1e-5；
+#: 修正器（不强制 dx 闭合），长弧 LPO（T approx 21）成员的全 6D closure 下限约 1e-5。
 #: 此处只判链不发散（远低于轨道量级 1 DU），精度由修正测试单独把关。
 DIVERGENCE_LIMIT = 1e-3
 
 
 def _make_corrector(dynamics, tolerance):
-    """构造缩参修正器：筛查级收敛判据 + 配套迭代内积分容差。"""
+    """构造缩减规模的修正器：筛选级收敛判据 + 配套迭代内积分容差。"""
     corrector = DifferentialCorrection(
         dynamics,
         integration_rtol=SCREENING_INTEGRATION_RTOL if tolerance is not None else None,
@@ -79,9 +79,9 @@ def _natural_continuation_5(
 ):
     """自然参数延拓恰好 ``n_steps`` 步（固定步长、``max_orbits`` 硬限）。
 
-    ``setup_corrector(corrector)`` 把修正器配置成该族的对称性 setup；
-    ``param_name`` 是族参数名（用于 Continuation 的参数索引推断）；
-    ``tolerance`` 非空时放宽修正器收敛判据（缩参家族用筛查级 1e-9）。
+    ``setup_corrector(corrector)`` 把修正器配置成该族的对称性 setup。
+    ``param_name`` 是族参数名（用于 Continuation 的参数索引推断）。
+    ``tolerance`` 非空时放宽修正器收敛判据（缩减规模的族用筛选级 1e-9）。
     返回 ``n_steps`` 条新轨道（不含种子）。
     """
     corrector = _make_corrector(dynamics, tolerance)
@@ -93,8 +93,8 @@ def _natural_continuation_5(
         continuation.continuation_parameter = param_name
 
     seed_param = float(seed.states[0, _param_index(param_name or _inferred_param(corrector))])
-    # param_range 给一个宽上界，保证不因触界提前停；步数由 max_orbits 限到 n_steps。
-    # natural_continuation 返回 ContinuationResult 结果契约，
+    # param_range 给一个宽上界，保证不因触界提前停。步数由 max_orbits 限到 n_steps。
+    # natural_continuation 返回 ContinuationResult，按接口约定，
     # 轨道族在 result.family。
     result = continuation.natural_continuation(
         seed,
@@ -110,7 +110,7 @@ def _full_period_continuation_5(seed, dynamics, setup_at, step, n_steps=N_STEPS,
     """全周期闭合延拓 ``n_steps`` 步（SPO/LPO 专用，预测-修正循环）。
 
     ``setup_at(corrector, x0)`` 在族参数 ``x0`` 处配置修正器。每步把上一条
-    轨道的 x0 推进 ``step``，全周期闭合修正；``tolerance`` 非空时放宽修正器
+    轨道的 x0 推进 ``step``，全周期闭合修正。``tolerance`` 非空时放宽修正器
     收敛判据。返回 ``n_steps`` 条新轨道。
     """
     from e2m2e.status import ConvergenceState
@@ -166,9 +166,9 @@ def run_spo_l4(seed, dynamics):
 
 
 def run_lpo_l4(seed, dynamics):
-    # LPO 不在 7 类修正组合内，无 session 缓存代表轨道；在此用线性化长周期
+    # LPO 不在 7 类修正组合内，无 session 缓存代表轨道。在此用线性化长周期
     # 模态种子修正一次作为延拓起点（同 cr3bp_orbits._correct_lpo 的 guess=None 分支）。
-    # 缩参（ADR 0037）：3 步 + 筛查级容差（种子修正同容差，仅作延拓起点），
+    # 缩减规模（ADR 0037）：3 步 + 筛选级容差（种子修正同容差，仅作延拓起点），
     # 长弧（T approx 21）全周期传播的耗时随之下降。
     state, period = compute_lpo_initial_guess(
         dynamics.system, seeds.SPO_SEED_POINT, seeds.SPO_SEED_AMPLITUDE_KM
@@ -207,7 +207,7 @@ def _make_seed(dynamics, state, period):
     return orbit
 
 
-# ---- parametrize：family_id → (种子 fixture 名, 运行器) ----
+# ---- parametrize：family_id 对应 (种子 fixture 名, 运行器) ----
 # axial_l1 链耗时过长，移出默认套件，见模块 docstring。
 CONTINUATION_CASES = [
     ("dpo", "corrected_dpo", run_dpo),

@@ -1,8 +1,8 @@
-"""RK 方法族端到端对比测试。
+"""RK 方法族的完整传播对比测试。
 
 三个方法（PD45/PD78/RK89）共用一套自适应传播封装（本模块的
 propagate_rk），在圆轨道二体与归一化 LEO+J2 上与解析解 / scipy DOP853
-对照，并验证方法间互洽与“高阶方法步数更少”。
+对照，并验证方法间互洽，以及高阶方法的步数更少。
 """
 
 import numpy as np
@@ -23,8 +23,8 @@ pytestmark = pytest.mark.integrator
 def propagate_rk(method, rhs, y0, t_span, tol: float = 1e-12, h0: float = 1.0):
     """经 ``rk_step`` 自适应传播，从 t_span[0] 到 t_span[1]。
 
-    ``tol`` 是*相对*容差：每步接受阈值为 ``tol * max(1, ||y||)``，使控制器
-    在不同状态量级下（如归一化二体 vs km 单位 LEO）行为一致。局部误差估计
+    ``tol`` 是相对容差：每步接受阈值为 ``tol * max(1, ||y||)``，使控制器
+    在不同状态量级下（如归一化二体与 km 单位 LEO）行为一致。局部误差估计
     超阈值的步被拒，按 ``rk_step`` 建议的更小步长重试。
 
     返回 ``(t_final, y_final, n_steps)``。
@@ -39,7 +39,7 @@ def propagate_rk(method, rhs, y0, t_span, tol: float = 1e-12, h0: float = 1.0):
         h_step = min(h, tf - t)
         result = rk_step(method, t, y, h_step, abs_tol, rhs)
         if result.error <= abs_tol:
-            # 接受；步长增长限 2 倍，避免接受时误差过冲。
+            # 接受。步长增长限 2 倍，避免接受时误差过冲。
             y = np.asarray(result.y_new, dtype=float)
             t += h_step
             h = min(result.h_next, h_step * 2.0)
@@ -149,7 +149,7 @@ RK_METHODS = [
     pytest.param(RkMethod.RK89, id="RK89"),
 ]
 
-# (method, tol, 解析对照阈值) —— 高阶方法以更高精度结束。
+# (method, tol, 解析对照阈值)。高阶方法以更高精度结束。
 CIRCULAR_CASES = [
     pytest.param(RkMethod.PD45, 1e-12, 1e-9, id="PD45"),
     pytest.param(RkMethod.PD78, 1e-12, 1e-10, id="PD78"),
@@ -186,7 +186,7 @@ def test_pd45_circular_matches_scipy():
     """PD45 整圈圆轨道与 scipy RK45 对照（独立基准）。
 
     手写自适应循环（不借助 propagate_rk），同时验证
-    手工编排 rk_step 的用法契约。
+    手工编排 rk_step 的用法约定。
     """
     from scipy.integrate import solve_ivp
 

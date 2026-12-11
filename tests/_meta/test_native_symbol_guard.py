@@ -1,8 +1,8 @@
-"""native 符号守卫的行为测试（#603）。
+"""native 符号检查的行为测试（#603）。
 
 符号存在与缺失两种情况下谓词分别判真/判假（用 monkeypatch 模拟，不改
-真实扩展）；skip 的落点是 pytest 的 skipif 机制本身。文案口径与
-spice_ext 的报错一致，由 skip reason 断言钉住。
+真实扩展）。skip 由 pytest 的 skipif 机制本身完成。文案与
+spice_ext 的报错一致，由 skip reason 断言固定。
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ def test_unimportable_facade_reads_false(monkeypatch):
 
 
 def test_skip_reason_cites_make_dev(fake_facade):
-    """skip reason 复用 spice_ext 的 make dev 口径（#603：不另造表述）。"""
+    """skip reason 复用 spice_ext 的 make dev 提示（#603：不另造表述）。"""
     fake_facade.other_symbol = object()
     mark = requires_native_symbols("propagate_geocentric_fate_map_py")
     assert mark.mark.name == "skipif"

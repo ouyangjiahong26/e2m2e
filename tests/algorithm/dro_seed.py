@@ -5,8 +5,8 @@ design 切片的种子登记表与各目录的夹具都从这里取，不再各�
 
 这三个值与包内 ``e2m2e.data.templates.seed`` 的 ``_DRO_SEED_X0``、
 ``_DRO_SEED_VY0``、``_DRO_SEED_PERIOD`` 相同。包内那份由
-``tests/data/templates/test_templates.py`` 钉住 x0；这里保留测试侧独立
-的一份，生产种子改动时测试不会静默跟随。
+``tests/data/templates/test_templates.py`` 固定 x0。这里保留测试侧独立
+的一份，包内种子改动时测试不会静默跟随。
 """
 
 from __future__ import annotations

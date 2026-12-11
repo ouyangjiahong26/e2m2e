@@ -26,7 +26,7 @@ const MIN_STEP: f64 = 1e-12;
 /// SPICE et 约 1e9 s 时双精度 ulp 约 1.2e-7 s，阈值小于 ulp 会把同一历元
 /// 的不同浮点表示当成独立输出点，首步被裁到 ulp 量级后触发步长坍缩判定。
 /// 取 64 个 ulp，下限 1e-6 s，与编译型 6D 主循环的 `t_eval_tolerance`
-/// 同口径。
+/// 定义相同。
 fn t_eval_tolerance(t0: f64, t_final: f64) -> f64 {
     (64.0 * f64::EPSILON * t0.abs().max(t_final.abs())).max(1e-6)
 }
@@ -35,7 +35,7 @@ fn t_eval_tolerance(t0: f64, t_final: f64) -> f64 {
 pub struct CompiledStmResult {
     pub states: Vec<[f64; 6]>,
     pub stms: Vec<[f64; 36]>,
-    /// 每个输出点的敏感列展平（`6*n_params`，按 `sens` 参数顺序排列）；
+    /// 每个输出点的敏感列展平（`6*n_params`，按 `sens` 参数顺序排列）。
     /// 无敏感参数时为空。
     pub sensitivities: Vec<Vec<f64>>,
     pub times: Vec<f64>,
@@ -110,7 +110,7 @@ pub fn precheck(
 /// （与 `propagate_compiled` 同一 RK 表/控制器），
 /// 保证 with_stm=True/False 的 states 逐位一致。
 ///
-/// `t_span` 方向即传播方向；反向（`t_span.1 < t_span.0`）时 `t_eval` 须
+/// `t_span` 方向即传播方向。反向（`t_span.1 < t_span.0`）时 `t_eval` 须
 /// 同向单调递减。
 #[allow(clippy::too_many_arguments)]
 pub fn propagate_compiled_stm(
@@ -147,7 +147,7 @@ pub fn propagate_compiled_stm(
 /// 增广状态尾部追加 6 维敏感列（初值零），维度 `42 + 6·sens.len()`。
 /// `sens` 为空时与 [`propagate_compiled_stm`] 逐位一致。
 ///
-/// `t_span` 方向即传播方向；反向（`t_span.1 < t_span.0`）时 `t_eval` 须
+/// `t_span` 方向即传播方向。反向（`t_span.1 < t_span.0`）时 `t_eval` 须
 /// 同向单调递减。
 #[allow(clippy::too_many_arguments)]
 pub fn propagate_compiled_stm_sens(
@@ -195,7 +195,7 @@ pub fn propagate_compiled_stm_sens(
     let mut t = t_span.0;
     let mut h = dir * (t_span.1 - t_span.0).abs().min(h_max);
     // 输出起点跟随 t_eval：当 t_eval[0]==t_span.0 时记录初始状态/STM、eval_idx
-    // 从 1 起步；否则（如逐段积分 patch point 时刻非整数小时、t_eval 整数小时
+    // 从 1 起步。否则（如逐段积分打靶节点时刻非整数小时、t_eval 整数小时
     // 点严格大于 t0）不预设 t_span.0 到输出、eval_idx 从 0 起步由循环匹配。
     let mut eval_idx = 0usize;
     let mut n_steps = 0usize;

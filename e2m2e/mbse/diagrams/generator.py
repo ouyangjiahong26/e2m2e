@@ -1,14 +1,14 @@
 """Mermaid 图表统一生成编排器
 
-从 MBSE 模型定义自动生成 SysML 风格的 Mermaid 图表，嵌入 MkDocs 文档。
+从 MBSE 模型定义自动生成 SysML 风格的 Mermaid 图表，嵌入文档站的页面。
 
 支持的图表类型：
-- BDD (Block Definition Diagram) → classDiagram
-- IBD (Internal Block Diagram) → graph
-- Activity Diagram → flowchart
-- Sequence Diagram → sequenceDiagram
-- State Machine → stateDiagram-v2
-- Requirement Diagram → requirementDiagram
+- BDD (Block Definition Diagram) 对应 classDiagram
+- IBD (Internal Block Diagram) 对应 graph
+- Activity Diagram 对应 flowchart
+- Sequence Diagram 对应 sequenceDiagram
+- State Machine 对应 stateDiagram-v2
+- Requirement Diagram 对应 requirementDiagram
 """
 
 from __future__ import annotations
@@ -34,14 +34,14 @@ class DiagramGenerator:
         """初始化图表生成器
 
         Args:
-            requirements: 需求注册表实例，默认使用全局单例
-            components: 组件注册表实例，默认使用全局单例
+            requirements: 需求注册表实例，缺省时新建一个
+            components: 组件注册表实例，缺省时新建一个
         """
         self.requirements = requirements if requirements is not None else RequirementRegistry()
         self.components = components if components is not None else ComponentRegistry()
 
     def generate_bdd(self, layer: str | None = None) -> str:
-        """生成 BDD (Block Definition Diagram) — Mermaid classDiagram
+        """生成 BDD (Block Definition Diagram) 的 Mermaid classDiagram
 
         Args:
             layer: 可选，仅生成指定层的组件图
@@ -60,7 +60,7 @@ class DiagramGenerator:
             lines.append(f"        {comp.description}" if comp.description else "")
             lines.append("    }")
 
-            # ADR 0001 起 protocols 默认为空；仅当组件显式携带 protocols 时才有输出
+            # ADR 0001 起 protocols 默认为空。仅当组件显式携带 protocols 时才有输出
             for proto in comp.protocols:
                 lines.append(f"    {comp.name} ..|> {proto} : implements")
 
@@ -71,7 +71,7 @@ class DiagramGenerator:
         return "\n".join(lines)
 
     def generate_requirement_diagram(self) -> str:
-        """生成 Requirement Diagram — Mermaid requirementDiagram
+        """生成 Requirement Diagram 的 Mermaid requirementDiagram
 
         Returns:
             Mermaid requirementDiagram 语法字符串
@@ -80,7 +80,7 @@ class DiagramGenerator:
 
         for req in self.requirements:
             # 将 SysML 需求分类映射为 Mermaid requirementDiagram 的 type 字段
-            # 默认 "functional" 兜底未匹配的分类
+            # 未匹配的分类改用默认的 "functional"
             type_label = {
                 RequirementCategory.FUNCTIONAL: "functional",
                 RequirementCategory.PERFORMANCE: "performance",
@@ -129,7 +129,7 @@ class DiagramGenerator:
     def generate_state_machine(
         self, name: str, states: list[str], transitions: list[tuple[str, str, str]]
     ) -> str:
-        """生成 State Machine Diagram — Mermaid stateDiagram-v2
+        """生成 State Machine Diagram 的 Mermaid stateDiagram-v2
 
         Args:
             name: 状态机名称
@@ -156,7 +156,7 @@ class DiagramGenerator:
     def generate_activity(
         self, name: str, steps: list[dict], decision_nodes: list[dict] | None = None
     ) -> str:
-        """生成 Activity Diagram — Mermaid flowchart
+        """生成 Activity Diagram 的 Mermaid flowchart
 
         Args:
             name: 活动名称
@@ -199,7 +199,7 @@ class DiagramGenerator:
     def generate_sequence(
         self, participants: list[str], interactions: list[tuple[str, str, str]]
     ) -> str:
-        """生成 Sequence Diagram — Mermaid sequenceDiagram
+        """生成 Sequence Diagram 的 Mermaid sequenceDiagram
 
         Args:
             participants: 参与者列表
@@ -219,7 +219,7 @@ class DiagramGenerator:
         return "\n".join(lines)
 
     def generate_ibd(self, component_name: str, attributes: list[dict]) -> str:
-        """生成 IBD (Internal Block Diagram) — Mermaid graph
+        """生成 IBD (Internal Block Diagram) 的 Mermaid graph
 
         Args:
             component_name: 组件名称

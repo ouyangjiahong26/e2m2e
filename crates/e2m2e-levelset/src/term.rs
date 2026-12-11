@@ -242,7 +242,7 @@ impl ReinitTerm {
         for d in 0..self.grid.dim() {
             let n = self.grid.n()[d];
             let dx_inv = 1.0 / self.grid.dx()[d];
-            // 长差分：相邻半节点中心差分的平方；末节点置零。
+            // 长差分：相邻半节点中心差分的平方，末节点置零。
             let mut diff2 = ArrayD::from_shape_fn(shape.clone(), |idx| {
                 let j = idx[d];
                 if j + 1 < n {

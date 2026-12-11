@@ -1,11 +1,11 @@
 //! normal_form: 标准形计算的加速内核。
 //!
-//! 1. H→QF 投影的数值多项式展开（``project_hamiltonian_qf_py``）。
+//! 1. H 转 QF 投影的数值多项式展开（``project_hamiltonian_qf_py``）。
 //! 2. CR3BP Hamiltonian 数值构造（``build_cr3bp_hamiltonian_py``）。
 //! 3. 数值多项式核：``poly_poisson`` / ``poly_simplify`` /
 //!    ``polylist_simplify`` 及幂次工具，支持标量与时间序列、实/复系数。
 //!
-//! 符号（sympy）路径仍在 Python；本模块只处理数值系数。
+//! 符号（sympy）路径仍在 Python。本模块只处理数值系数。
 
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
@@ -29,7 +29,7 @@ fn binom(n: usize, k: usize) -> usize {
 
 /// 把 ``(Sigma_j m_j·y_j)^n`` 的展开乘进 ``terms`` （合并同幂次）。
 ///
-/// ``row`` 是变换矩阵一行的非零 ``(列号 j, 系数 m_j)`` 列表；``terms``
+/// ``row`` 是变换矩阵一行的非零 ``(列号 j, 系数 m_j)`` 列表。``terms``
 /// 是当前部分展开表 ``{pow: coef}`` 。枚举 ``n`` 个因子分配到 ``row``
 /// 各列的 multinomial 组合（``C(n; s_0..s_{k-1})·prod m_j^{s_j}`` ）。
 fn expand_row(terms: &mut HashMap<Pow, f64>, row: &[(usize, f64)], n: usize) {
@@ -59,7 +59,7 @@ fn expand_row(terms: &mut HashMap<Pow, f64>, row: &[(usize, f64)], n: usize) {
             v
         })
         .collect();
-    // 递归枚举组合 (s_0, ..., s_{k-1})，Sigma = n；acc 累积 multinomial
+    // 递归枚举组合 (s_0, ..., s_{k-1})，Sigma = n。acc 累积 multinomial
     let mut combos: Vec<(Vec<usize>, f64)> = Vec::new();
     let mut combo = vec![0usize; k];
     enumerate_combos(0, n, k, &mut combo, 1.0, &mut combos);
@@ -101,7 +101,7 @@ fn enumerate_combos(
     }
 }
 
-/// H→QF 投影：``X = B·Y`` 单项式替换展开（对应 qiao ``Code09`` ）。
+/// 由 H 到 QF 的投影：``X = B·Y`` 单项式替换展开（对应 qiao ``Code09`` ）。
 ///
 /// Args:
 ///     pows: ``(N_in, 6)`` 输入单项式的幂次（平动点偏移坐标）。
@@ -122,7 +122,7 @@ pub fn project_hamiltonian_qf_py(
     let n_in = pows.len();
     if n_in != coefs.len() {
         return Err(PyValueError::new_err(format!(
-            "pows 与 coefs 长度不一致：{} vs {}",
+            "pows 与 coefs 长度不一致：{} 与 {}",
             n_in,
             coefs.len()
         )));
@@ -301,8 +301,8 @@ pub fn build_cr3bp_hamiltonian_py(
 // 数值多项式核
 // ===========================================================================
 //
-// 系数编码：每个系数是长度 ``series_len`` 的 ``(re, im)`` 交错数组；
-// ``series_len == 1`` 表示标量。与 Python 侧实/复、标量/序列约定对齐。
+// 系数编码：每个系数是长度 ``series_len`` 的 ``(re, im)`` 交错数组。
+// ``series_len == 1`` 表示标量。与 Python 侧实/复、标量/序列的约定一致。
 // 幂次固定 6 维 ``(q1,q2,q3,p1,p2,p3)``。
 
 /// 复数时间序列系数：``values`` 为交错 ``[re0, im0, re1, im1, ...]`` 。
@@ -326,7 +326,7 @@ impl CSeries {
         if tol <= 0.0 {
             self.values.iter().all(|v| *v == 0.0)
         } else {
-            // 任一分量 |z| > tol 即非零；与 Python ``_is_zero`` 对 ndarray 一致
+            // 任一分量 |z| > tol 即非零。与 Python ``_is_zero`` 对 ndarray 一致
             // （``np.any(np.abs(coef) > tol)``，对复数 ndarray 按模）。
             for &[re, im] in self.values.as_chunks::<2>().0 {
                 if (re * re + im * im).sqrt() > tol {
@@ -443,7 +443,7 @@ fn pack_poly(map: &BTreeMap<Pow, CSeries>) -> (Vec<Vec<i64>>, Vec<f64>, usize) {
 
 /// 6-DOF 辛 Poisson 括号 ``{poly1, poly2}`` （标量或时间序列、实/复）。
 ///
-/// 系数编码：``coefs_flat`` 为 ``n * series_len * 2`` 的交错 ``(re, im)`` ；
+/// 系数编码：``coefs_flat`` 为 ``n * series_len * 2`` 的交错 ``(re, im)`` 。
 /// ``series_len=1`` 表示标量。
 #[pyfunction]
 #[pyo3(signature = (pows1, coefs1_flat, pows2, coefs2_flat, series_len))]
@@ -506,7 +506,7 @@ pub fn poly_poisson_py(
         }
     }
 
-    // 剔除严格零项；空结果退回零多项式
+    // 剔除严格零项。空结果退回零多项式
     result.retain(|_, c| !c.is_all_zero(0.0));
     if result.is_empty() {
         let mut zero = BTreeMap::new();
@@ -519,7 +519,7 @@ pub fn poly_poisson_py(
 
 /// 标量系数 simplify：合并同幂次，剔除模长 <= eps 的项（``|coef| <= eps``）。
 ///
-/// 与 Python ``poly_simplify`` 数值路径一致；``series_len`` 通常为 1，
+/// 与 Python ``poly_simplify`` 数值路径一致。``series_len`` 通常为 1，
 /// 但接口允许序列（按任一分量模阈值，同 ``_is_zero`` ）。
 #[pyfunction]
 #[pyo3(signature = (pows, coefs_flat, series_len, eps))]
@@ -600,7 +600,7 @@ pub fn keys_by_order_py(pows: Vec<Vec<i64>>) -> PyResult<Vec<(i64, Vec<Vec<i64>>
     Ok(out)
 }
 
-/// 截断总阶数大于 ``max_degree`` 的项；空结果退回零多项式。
+/// 截断总阶数大于 ``max_degree`` 的项。空结果退回零多项式。
 #[pyfunction]
 #[pyo3(signature = (pows, coefs_flat, series_len, max_degree))]
 #[allow(clippy::type_complexity)]

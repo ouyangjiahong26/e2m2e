@@ -1,6 +1,6 @@
 """三角平动点族：L4/L5 邻域的 short_period_orbit/long_period_orbit/Horseshoe 周期轨道。
 
-short_period_orbit（短周期族）周期约 1 朔望月、近稳定；long_period_orbit（长周期族）不稳定，
+short_period_orbit（短周期族）周期约 1 朔望月、近稳定。long_period_orbit（长周期族）不稳定，
 大振幅呈马蹄形（Horseshoe 是 long_period_orbit 的大振幅成员分类，不获第二套
 求解器，ADR 0028）。三者共用 ``_design_triangular_family`` 后端
 （Rust 种子 + 全周期 PAL 行走）。
@@ -38,7 +38,7 @@ def _correct_spo(
     short_period_orbit 是 L4/L5 短周期族成员，xy 平面内周期轨道，不具有 x 轴
     对称性（y_0 != 0）。使用 iterate_full_period_correction 做全周期闭合。
 
-    首次调用（guess=None）使用短周期模态线性化初猜（不含长/垂直模态）。
+    首次调用（guess=None）使用短周期模态谱线性化初猜（不含长/垂直模态）。
     后续调用保留已收敛轨道状态作初猜。
     """
     if guess is None:
@@ -119,7 +119,7 @@ def design_short_period_orbit(
     以 x_0 为族参数，在 L4/L5 附近做二分搜索逼近目标振幅。
 
     实现策略（直接二分，非族行走）：
-    short_period_orbit 短周期族在 L4/L5 附近的振幅-×_0 映射非单调（小振幅区间
+    short_period_orbit 短周期族在 L4/L5 附近的振幅-x_0 映射非单调（小振幅区间
     步长敏感），_walk_family 假设单调性，不适合此族。改用 x_0
     上的直接二分搜索 + 每步全周期修正，每步都从线性化初猜出发
     （short_period_orbit 近稳定，牛顿收敛可靠）。
@@ -127,7 +127,7 @@ def design_short_period_orbit(
     Args:
         libration_point: 平动点编号（4=L4, 5=L5）。
         amplitude_km: 目标振幅（km）。
-        dynamics: CR3BP 动力学对象；缺省构造标准地月系统。
+        dynamics: CR3BP 动力学对象，缺省构造标准地月系统。
         tol_km: 振幅匹配容差（km），默认 20。
 
     Returns:
@@ -182,7 +182,7 @@ def design_short_period_orbit(
             best_orbit = orbit_mid
         if err <= tol_du:
             return orbit_mid
-        # 振幅随 x_0 递减（x_0 增大 → 更靠近 L4 → 振幅减小）
+        # 振幅随 x_0 递减（x_0 增大时更靠近 L4，振幅减小）
         if amp_mid > target_du:
             x_lo = x_mid
         else:
@@ -191,8 +191,8 @@ def design_short_period_orbit(
     if best_orbit is not None and best_err <= 5 * tol_du:
         return best_orbit
 
-    # 回退：小振幅（< 种子振幅）直接从线性化初猜修正
-    # 种子轨道在 lp_x 处振幅约 1500 km；目标更小时直接用线性化
+    # 备用分支：小振幅（< 种子振幅）直接从线性化初猜修正
+    # 种子轨道在 lp_x 处振幅约 1500 km。目标更小时直接用线性化
     # 初猜（不含长/垂直模态）在合适 x_0 处修正
     seed_amp = measure(seed_orbit)
     if target_du < seed_amp:
@@ -248,7 +248,7 @@ def _correct_lpo(
     # 搜索阶段放宽积分步长上限：默认 0.01 TU 对长周期 long_period_orbit
     # （~21 TU/圈）意味着每次 STM 传播 >= 2100 步，网格搜索 45 点 × 修正
     # 迭代 ~700 次传播共 ~110s。rtol=1e-12 自适应仍控制积分精度，max_step
-    # 只是上限：0.1 TU 下实测 2.5x 加速、收敛产物一致（振幅 49994 vs
+    # 只是上限：0.1 TU 下实测 2.5x 加速、收敛结果一致（振幅 49994 与
     # 50000 km、周期同 21.124 TU）。结束恢复，不污染调用方共享 dynamics。
     _orig_max_step = dynamics.max_step
     dynamics.max_step = max(dynamics.max_step, 0.1)
@@ -298,15 +298,15 @@ def design_long_period_orbit(
     以 x_0 为族参数，用网格搜索 + 局部精化逼近目标振幅。
 
     实现策略（网格搜索 + 局部二分）：
-    long_period_orbit 长周期族的振幅-x_0 映射高度非单调（小振幅椭圆 → 混沌过渡区 →
-    大振幅马蹄族），简单二分搜索无法收敛。改用两步策略：
-    1) 均匀网格采样 x_0，找到振幅最接近目标的候选点；
+    long_period_orbit 长周期族的振幅-x_0 映射高度非单调，从小振幅椭圆经混沌过渡区
+    到大振幅马蹄族，简单二分搜索无法收敛。改用两步策略：
+    1) 均匀网格采样 x_0，找到振幅最接近目标的候选点。
     2) 在候选点附近做局部二分精化（利用局部单调性）。
 
     Args:
         libration_point: 平动点编号（4=L4, 5=L5）。
         amplitude_km: 目标振幅（km），范围 1,000~110,000。
-        dynamics: CR3BP 动力学对象；缺省构造标准地月系统。
+        dynamics: CR3BP 动力学对象，缺省构造标准地月系统。
         tol_km: 振幅匹配容差（km），默认 20。
 
     Returns:
@@ -335,8 +335,8 @@ def design_long_period_orbit(
 
     lp_x = 0.5 - mu
 
-    # long_period_orbit 长周期族的振幅-x_0 映射高度非单调（小振幅椭圆族 → 混沌过渡区 →
-    # 大振幅马蹄族），不能用简单二分搜索。改用分层网格搜索 + 局部精化：
+    # long_period_orbit 长周期族的振幅-x_0 映射高度非单调，从小振幅椭圆族经混沌过渡区
+    # 大振幅马蹄族，不能用简单二分搜索。改用分层网格搜索 + 局部精化：
     # 1) 粗网格（20 点）找到振幅最接近目标的候选区间
     # 2) 细网格（10 点）在候选区间内精化
     # 3) 局部二分搜索（10 步）做最终精化
@@ -412,7 +412,7 @@ def design_long_period_orbit(
                 refine_hi = x_mid
 
     # long_period_orbit 振幅-x_0 映射高度非单调（混沌过渡区），网格搜索可能无法
-    # 精确命中容差。放宽回退阈值：max(10*tol, 1000 km) 允许大振幅
+    # 精确命中容差。放宽后的备用阈值 max(10*tol, 1000 km) 允许大振幅
     # 区域的合理误差。
     fallback_tol = max(10 * tol_du, 1000.0 / du)
     if best_err <= fallback_tol:
@@ -442,7 +442,7 @@ def design_horseshoe(
     Args:
         libration_point: 平动点编号（4=L4, 5=L5）。
         amplitude_km: 目标振幅（km），范围 50,000~110,000，默认 100,000。
-        dynamics: CR3BP 动力学对象；缺省构造标准地月系统。
+        dynamics: CR3BP 动力学对象，缺省构造标准地月系统。
         tol_km: 振幅匹配容差（km），默认 50（比 long_period_orbit 默认 20 宽松，
             因为大振幅族行走精度下降）。
 
@@ -481,7 +481,7 @@ def design_triangular(
     参数）。不做 CR3BP 微分修正：仓内修正器以闭合周期为目标（三角点
     周期族用 ``e2m2e/algorithm/family/strategies/`` 下对称性无关的全周期
     闭合修正），三频不可约的李萨如轨道没有闭合周期解可修正。本函数
-    生成单点初猜 ``Orbit``，由 ``design_orbit`` 采样 patch points 并交
+    生成单点初猜 ``Orbit``，由 ``design_orbit`` 采样 打靶节点 并交
     星历多重打靶精化。
     """
     if dynamics is None:
@@ -524,11 +524,11 @@ def _design_triangular_family(
 
     小振幅种子加全周期 PAL 行走。Rust 在 L4/L5 邻域构造并修正种子
     （short_period_orbit 短周期模态、long_period_orbit 长周期模态），
-    按请求的 increase/decrease-x0 初始方向做平面全周期 PAL（ADR 0028）；
+    按请求的 increase/decrease-x0 初始方向做平面全周期 PAL（ADR 0028）。
     收集振幅（距 L4/L5 径向距离 min/max 均值，与
     ``design_short_period_orbit`` 和 ``design_long_period_orbit`` 同一定义）
     落入 ``[min_amplitude_km, max_amplitude_km]`` 的成员，至多
-    ``n_orbits`` 条。PAL 只调用一次，方向只决定首步切向量；完整扫描该弧长链后再按
+    ``n_orbits`` 条。PAL 只调用一次，方向只决定首步切向量。完整扫描该弧长链后再按
     振幅范围和匹配容差筛选，因此不要求 x0、周期或振幅全局单调，也能
     保留转向后重入范围的成员。PAL 链断裂或估算步数未覆盖请求上界时，
     通过 :class:`FamilyGenerationResult` 返回部分族及状态。

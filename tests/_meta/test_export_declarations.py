@@ -1,8 +1,8 @@
-"""导出声明的架构契约测试（#797、#905）。
+"""导出声明的架构约定测试（#797、#905）。
 
 公共模块维护显式 ``__all__`` 是 AGENTS.md 的公共面约定：星号导入与
 ``__init__`` re-export 都以它为准，漏列名字会让调用方拿到残缺的面。
-本文件钉住曾经缺口的契约面：包根共享内核叶的导出声明，
+本文件固定曾经有缺口的约定：包根共享内核叶的导出声明，
 ``e2m2e.api.models`` 子包逐名 re-export 与 ``__all__`` 的一致性，以及
 接口层四个模块的声明与实际使用是否一致。
 """
@@ -25,11 +25,11 @@ pytestmark = pytest.mark.aux
 
 _SHARED_KERNEL_LEAVES = (exceptions, status, spice_ext, integrators)
 
-# 接口层导出契约模块（#905）：这些模块的名字被传输层与组合根跨模块导入，
+# 接口层导出约定模块（#905）：这些模块的名字被传输层与组合根跨模块导入，
 # 声明漏列会让星号导入与再导出拿到残缺的面。
 _EXPORT_CONTRACT_MODULES = (facade, frames, worker, tools_logging)
 
-# 只被本模块内部使用的契约模块：worker 的入口是子进程协议，包内没有地方
+# 只被本模块内部使用的约定模块：worker 的入口是子进程协议，包内没有地方
 # 从它导入名字，跨模块扫描对它恒为空，改由“模块自定义的公开名字都在
 # __all__ 里”覆盖。
 _INTRAMURAL_MODULES = frozenset({worker.__name__})
@@ -53,7 +53,7 @@ _PACKAGE_ROOT = Path(__file__).resolve().parents[2] / "e2m2e"
 
 
 def test_export_modules_declare_defined_names():
-    """导出契约模块都显式声明 ``__all__``，且声明的名字都在模块里。"""
+    """导出约定模块都显式声明 ``__all__``，且声明的名字都在模块里。"""
     for module in (*_SHARED_KERNEL_LEAVES, *_EXPORT_CONTRACT_MODULES):
         declared = getattr(module, "__all__", None)
         assert declared is not None, f"{module.__name__} 缺少 __all__"
@@ -63,7 +63,7 @@ def test_export_modules_declare_defined_names():
 
 
 def test_export_contract_modules_export_expected_names():
-    """四个契约模块的 ``__all__`` 逐名钉住，漏列或多列都会失败。"""
+    """四个约定模块的 ``__all__`` 逐名固定，漏列或多列都会失败。"""
     for module, expected in _EXPECTED_EXPORTS.items():
         assert set(module.__all__) == expected, module.__name__
 
@@ -109,7 +109,7 @@ def test_exceptions_exports_exception_hierarchy():
 def test_models_reexports_match_declared_exports():
     """models 子包的每个公开名字都在包级 ``__all__`` 里，且声明齐全。
 
-    ``e2m2e.api.models`` 的契约是逐名 re-export 子模块公开面（模块
+    ``e2m2e.api.models`` 的约定是逐名 re-export 子模块公开面（模块
     docstring），子模块 ``__all__`` 与包级 ``__all__`` 任何一侧漏列都会
     让 ``from e2m2e.api.models import *`` 拿到残缺的面（#797）。
     """
@@ -122,7 +122,7 @@ def test_models_reexports_match_declared_exports():
 
 
 def _module_and_package(path: Path) -> tuple[str, str]:
-    """文件路径 →（模块名，所属包名）。``__init__.py`` 的模块名就是包名。"""
+    """由文件路径得到（模块名，所属包名）。``__init__.py`` 的模块名就是包名。"""
     parts = list(path.relative_to(_PACKAGE_ROOT.parent).with_suffix("").parts)
     if parts[-1] == "__init__":
         parts.pop()

@@ -1,17 +1,17 @@
 """低推力多段直接打靶求解器。
 
-在地基 ``VariableMassFiniteBurn`` / ``propagate_compiled_lowthrust`` （7D 可变
-质量受控传播，commit ``b66fa88``）之上，建第一个低推力最优控制闭环求解器：
+在 ``VariableMassFiniteBurn`` / ``propagate_compiled_lowthrust`` （7D 可变
+质量受控传播，commit ``b66fa88``）之上实现第一个低推力最优控制闭环求解器：
 单弧多段直接打靶，min-fuel，固定时间，段内常量控制。
 
 ## 数学模型
 
 固定初态 ``[r0, v0, m0]``，把 ``[t0, tf]`` 均分成 N 段。决策变量为各段常量
 控制 ``(throttle_i, u_i)``，方向存原始向量（内部归一化），共 ``4N`` 维。传播
-为接龙：段 i 在段内常量控制下积分，段末 7D 状态作段 i+1 初态，串行到末态。
-目标为最大化末态质量（min-fuel）；约束为末态位置速度匹配目标（6 条等式）。
+逐段传播：段 i 在段内常量控制下积分，段末 7D 状态作段 i+1 初态，串行到末态。
+目标为最大化末态质量（min-fuel）。约束为末态位置速度匹配目标（6 条等式）。
 
-这是航天界低推力先打靶后配点的标准入门路线。
+这是航天界低推力先打靶后配点的标准入门方法。
 
 解析雅可比相对数值差分的求解耗时基准见
 ``scripts/benchmark_lowthrust_analytic_jacobian.py``。
@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 class EngineConfig:
     """推进配置：最大推力与比冲。
 
-    与 :class:`~e2m2e.algorithm.forces.VariableMassFiniteBurn` 的常量推力语义对齐：
+    与 :class:`~e2m2e.algorithm.forces.VariableMassFiniteBurn` 的常量推力语义一致：
     打靶求解器在各段用满油门或部分油门（``throttle in [0,1]``）施加推力。
 
     Args:
@@ -74,7 +74,7 @@ class LowThrustSegment:
 class LowThrustShootingSolution:
     """低推力打靶求解结果。
 
-    对齐 :class:`~e2m2e.algorithm.transfer.config.TransferSolution` 风格，额外携带控制
+    风格与 :class:`~e2m2e.algorithm.transfer.config.TransferSolution` 一致，额外携带控制
     历史与 7D 状态（含质量剖面）。
 
     Attributes:
@@ -108,7 +108,7 @@ class LowThrustShooting:
 
     固定初态与目标末态位置/速度、固定飞行时间，以各段常量控制
     ``(throttle, 方向)`` 为决策变量，最小化燃料消耗（最大化末态质量）。
-    传播接龙复用地基 :func:`propagate_compiled_lowthrust` （7D 受控动力学）。
+    逐段传播复用底层 :func:`propagate_compiled_lowthrust` （7D 受控动力学）。
 
     Args:
         system: 动力学系统，提供 ``coordinate_system`` 与 ``origin``。
@@ -120,7 +120,7 @@ class LowThrustShooting:
         target_state: 目标末态 ``[r, v]``，``(6,)``，km / km/s。
         t0: 起始时刻（SPICE et 秒）。
         tf: 终止时刻（SPICE et 秒）。
-        backend: 数值评估后端；默认 ``"rust"``，``"python"`` 保留原实现作
+        backend: 数值评估后端。默认 ``"rust"``，``"python"`` 保留原实现作
             等价性对照与降级。
     """
 
@@ -183,18 +183,18 @@ class LowThrustShooting:
         maxiter: int = 100,
         verbose: bool = False,
     ) -> LowThrustShootingSolution:
-        """用 Q-law 生成初猜，再解析雅可比打磨。
+        """用 Q-law 生成初猜，再用解析雅可比精化。
 
         两级流程（gap-analysis）：Q-law 前向反馈积分产出次优控制历史
-        （:func:`~e2m2e.algorithm.transfer.qlaw.qlaw_guess`），喂 :meth:`solve` 做
-        min-fuel 最优控制打磨。Q-law 解决满推力初猜推过头的发散问题。
+        （:func:`~e2m2e.algorithm.transfer.qlaw.qlaw_guess`），交给 :meth:`solve` 做
+        min-fuel 最优控制精化。Q-law 解决满推力初猜推过头的发散问题。
 
         Args:
              n_segments: 段数 N（Q-law 重采样 + 求解器决策变量数 = 3N）。
              target_oe: Q-law 目标 ``(a_T, e_T, i_T)`` （只控 a,e,i）。
              forces: 非推力力模型（与构造时一致，Q-law 用于查 mu）。
              step: Q-law 前向积分步长（秒）。
-             use_analytic_jac: 打磨阶段用解析雅可比。
+             use_analytic_jac: 精化阶段用解析雅可比。
              maxiter: SLSQP 最大迭代。
              verbose: 打印进度。
         """
@@ -233,10 +233,10 @@ class LowThrustShooting:
         Args:
             n_segments: 段数 N，`` >= 1``。决策变量每段 ``(throttle, theta_1, theta_2)``，
                 总数 ``3N`` （角度参数化方向，Du 2024 式 5）。
-            x0: 初猜决策向量 ``(3N,)``；None 时 throttle 全满、方向角对齐初速。
+            x0: 初猜决策向量 ``(3N,)``。None 时 throttle 全满、方向角对齐初速。
             throttle_bounds: throttle 上下界，默认 ``(0, 1)``。
-            use_analytic_jac: True 时用解析雅可比（灵敏度方程，每迭代 1 次传播）；
-                False 回退 SLSQP 数值差分（每迭代 3N+1 次传播）。
+            use_analytic_jac: True 时用解析雅可比（灵敏度方程，每迭代 1 次传播）。
+                False 时改用 SLSQP 数值差分（每迭代 3N+1 次传播）。
             ftol: SLSQP 目标容差。
             maxiter: SLSQP 最大迭代次数。
             verbose: 是否打印 SLSQP 迭代信息。
@@ -277,7 +277,7 @@ class LowThrustShooting:
             n_iter=int(result.nit),
         )
 
-    # ---- 内部：决策向量解码与传播接龙 ----
+    # ---- 内部：决策向量解码与逐段传播 ----
 
     @staticmethod
     def _angles_to_direction(theta1: float, theta2: float) -> np.ndarray:
@@ -312,10 +312,10 @@ class LowThrustShooting:
         return np.tile(seg_lb, n_segments), np.tile(seg_ub, n_segments)
 
     def _decode_segments(self, y: npt.NDArray[np.floating]) -> list[tuple[float, float, float]]:
-        """决策向量 -> 各段 (throttle, theta_1, theta_2) 列表。
+        """由决策向量解码出各段 (throttle, theta_1, theta_2) 列表。
 
         油门越出物理范围 [0, 1] 时抛 ``ValueError``：SLSQP 受 bounds
-        约束输出本不应越界，越界说明约束未生效或决策非法；静默 clip 会掩盖
+        约束输出本不应越界，越界说明约束未生效或决策非法。静默 clip 会掩盖
         问题，且让传播用的油门与决策变量不一致。
         """
         flat = np.asarray(y, dtype=float).reshape(-1, 3)
@@ -330,7 +330,7 @@ class LowThrustShooting:
     def _propagate_chain(
         self, y: npt.NDArray[np.floating]
     ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
-        """按后端接龙传播，返回合并时间序列与 7D 状态。"""
+        """按后端逐段传播，返回合并时间序列与 7D 状态。"""
         if self._backend == "rust":
             return self._propagate_chain_rust(y)
         return self._propagate_chain_python(y)
@@ -338,7 +338,7 @@ class LowThrustShooting:
     def _propagate_chain_python(
         self, y: npt.NDArray[np.floating]
     ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
-        """接龙传播：返回合并时间序列 (M,) 与 7D 状态序列 (M, 7)。
+        """逐段传播：返回合并时间序列 (M,) 与 7D 状态序列 (M, 7)。
 
         用无灵敏度的 ``propagate_compiled_lowthrust`` （重建轨迹用）。
         """
@@ -384,7 +384,7 @@ class LowThrustShooting:
     def _propagate_chain_with_jacobian_python(
         self, y: npt.NDArray[np.floating]
     ) -> tuple[float, npt.NDArray[np.floating], npt.NDArray[np.floating]]:
-        """带灵敏度的接龙传播，返回 (末态质量, 末态[r,v] 6D, 全雅可比 6×3N)。
+        """带灵敏度的逐段传播，返回 (末态质量, 末态[r,v] 6D, 全雅可比 6×3N)。
 
         每段调 ``propagate_compiled_lowthrust_sensitivity``，收末端灵敏度 S(7×3)
         与 STM Phi(6×6)。全局末端对段 i 控制的雅可比 = 复合 STM(段 i+1..N) · S_i
@@ -399,7 +399,7 @@ class LowThrustShooting:
         t_max = self._engine.t_max
         isp = self._engine.isp
 
-        # 先正向接龙，收集每段末端 state7、Phi(6×6)、S(7×3)
+        # 先正向逐段传播，收集每段末端 state7、Phi(6×6)、S(7×3)
         seg_ends: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
         state = np.concatenate([self._initial_state, [self._initial_mass]])
         for i, (throttle, theta1, theta2) in enumerate(segs):
@@ -430,7 +430,8 @@ class LowThrustShooting:
             end_state_i, end_stm_i, end_sens_i = seg_ends[i]
             # J_i（段 i 控制对全局末端的灵敏度）= composite_phi · S_i[:6, :]
             jac[:, i * 3 : (i + 1) * 3] = composite_phi @ end_sens_i[:6, :]
-            # 更新复合 STM：composite_phi = Phi_{i+1..N} → Phi_{i..N} = composite_phi · Phi_i
+            # 更新复合 STM：composite_phi 由 Phi_{i+1..N} 变为 Phi_{i..N}，
+            # 等于 composite_phi · Phi_i
             composite_phi = composite_phi @ end_stm_i
 
         final_mass = float(final_state7[6])
@@ -545,7 +546,7 @@ class LowThrustShooting:
         message: str,
         n_iter: int,
     ) -> LowThrustShootingSolution:
-        """从决策向量构造解：再传播一次拿完整轨迹，组装控制历史。"""
+        """从决策向量构造解：再传播一次得到完整轨迹，组装控制历史。"""
         times, states = self._propagate_chain(y)
         segs_decoded = self._decode_segments(y)
         segments = tuple(

@@ -2,7 +2,7 @@
 
 几何断言按定义验收：圆上的点在 LVLH 系内落到给定圆心、半径与法平面，
 安全转移参考曲线的端点、长度线性插值与安全距离按论文式(14)(15) 复核。
-多脉冲解验证节点命中、脉冲拼接口径与分段轨迹重建。
+多脉冲解验证节点命中、脉冲拼接约定与分段轨迹重建。
 
 论文算例（杨驰航等，航空学报 2023 年 44 卷 5 期 326563 的 4.2 节）报告
 2 d 总脉冲 0.097 m/s、燃耗最小值 0.046 m/s。论文数值是他人仿真输出
@@ -247,7 +247,7 @@ class TestMultiImpulseRelative:
         return orbit, dynamics, nodes, times
 
     def test_maneuver_accounting(self, dro21_extended) -> None:
-        """两种口径分别累计全部脉冲与仅中间节点脉冲。"""
+        """两种定义分别累计全部脉冲与仅中间节点脉冲。"""
         orbit, dynamics, nodes, times = self._case(dro21_extended)
         full = multi_impulse_relative(orbit, nodes, times, dynamics)
         interior = multi_impulse_relative(

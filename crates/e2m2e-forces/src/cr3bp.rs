@@ -21,8 +21,8 @@ pub const MIN_DISTANCE: f64 = 1e-10;
 /// 最小步长（相对于积分区间），防止步长坍缩。
 ///
 /// 步长塌缩时本模块返回
-/// ``PropagateError::StepCollapsed("step size collapsed ...")``；FFI 边界按
-/// 错误**类型**翻译成 Python ``PropagationFailure``（ADR 0020 决策 2），不再
+/// ``PropagateError::StepCollapsed("step size collapsed ...")``。FFI 边界按
+/// 错误类型翻译成 Python ``PropagationFailure``（ADR 0020 决策 2），不再
 /// 依赖错误消息字符串做跨语言匹配。该措辞只是普通错误消息文本，可随意改写。
 const MIN_STEP: f64 = 1e-12;
 
@@ -31,11 +31,11 @@ const MIN_STEP: f64 = 1e-12;
 /// 移植自 `CR3BPDynamics.equations_of_motion`（`dynamics.py:414-430`）。
 /// 旋转坐标系（主天体角速度 omega=1），两个主天体固定在 x 轴：
 /// 较大天体（质量 1-mu）位于 x=-mu，较小天体（质量 mu）位于 x=1-mu。
-/// 加速度各项：`x`/`y` 离心 + 引力 + `2vy`/`-2vx` 科氏；`z` 仅引力。
+/// 加速度各项：`x`/`y` 离心 + 引力 + `2vy`/`-2vx` 科氏。`z` 仅引力。
 pub fn cr3bp_eom(mu: f64, state: &[f64; 6]) -> [f64; 6] {
     let (x, y, z, vx, vy, vz) = (state[0], state[1], state[2], state[3], state[4], state[5]);
 
-    // r1：到较大天体（x=-mu）的距离；r2：到较小天体（x=1-mu）的距离
+    // r1：到较大天体（x=-mu）的距离。r2：到较小天体（x=1-mu）的距离
     let r1 = ((x + mu).powi(2) + y * y + z * z).sqrt().max(MIN_DISTANCE);
     let r2 = ((x - 1.0 + mu).powi(2) + y * y + z * z)
         .sqrt()
@@ -173,15 +173,15 @@ pub struct Cr3bpStmResult {
 /// CR3BP 6 维纯状态传播（PD78）。支持双向积分（stable manifold 沿时间逆向
 /// 传播时 `t_span.1 < t_span.0`）。
 ///
-/// 循环结构与 `compiled_stm::propagate_compiled_stm` 一致：t_eval 空守卫、
-/// 起点跟随 t_eval[0]、步长不超过下一输出点；额外按 `t_span` 方向带符号
+/// 循环结构与 `compiled_stm::propagate_compiled_stm` 一致：t_eval 为空的检查、
+/// 起点跟随 t_eval[0]、步长不超过下一输出点。额外按 `t_span` 方向带符号
 /// 步进（compiled_stm 只用于星历 et 递增，CR3BP 需要逆向）。
 /// 控制器用 `rtol` 作误差阈值（与 `propagate_compiled_stm` 一致，保证
 /// with_stm/纯状态逐位相同）。
 ///
 /// # 错误
 /// `t_eval` 为空、步长塌缩、或输出点数不足（不允许静默截断）时返回
-/// [`crate::PropagateError`]；步长塌缩为 [`crate::PropagateError::StepCollapsed`]，
+/// [`crate::PropagateError`]。步长塌缩为 [`crate::PropagateError::StepCollapsed`]，
 /// 其余为 [`crate::PropagateError::Other`]。
 #[allow(clippy::too_many_arguments)]
 pub fn propagate_cr3bp(
@@ -208,13 +208,13 @@ pub fn propagate_cr3bp(
     let mut y = initial_state.to_vec();
     let mut t = t_span.0;
     // 支持双向积分（manifolds 的 stable 分支沿时间逆向传播，t_span.1 < t_span.0）。
-    // direction 带符号：向前 +1、向后 -1；步长 h 与 direction 同号。
+    // direction 带符号：向前 +1、向后 -1。步长 h 与 direction 同号。
     let direction = (t_span.1 - t_span.0).signum();
     let span_abs = (t_span.1 - t_span.0).abs();
     let mut h = direction * span_abs.min(h_max);
 
     // 输出起点跟随 t_eval：当 t_eval[0]==t_span.0 时记录初值、eval_idx 从 1
-    // 起步；否则（逐段积分 patch point 时刻非整数倍）eval_idx 从 0 起步由
+    // 起步。否则（逐段积分打靶节点时刻非整数倍）eval_idx 从 0 起步由
     // 循环匹配。照抄 compiled_stm.rs:112-135 的首点起步修复（commit
     // 1f5756b/c3685e7），否则 multiple_shooting 逐段积分首点会错置。
     let mut eval_idx = 0usize;
@@ -229,9 +229,9 @@ pub fn propagate_cr3bp(
         eval_idx = 1;
     }
 
-    // 循环推进到全部输出点发射完毕（发射判据含 1e-9 容差，末点容许
+    // 循环执行到全部输出点都记录完毕（记录判据含 1e-9 容差，末点容许
     // 微欠）。不能只看时间界：退化弧段（span < 1e-12，如周期轨道相位
-    // 取模绕回 ~0）下时间判据直接为假、末点永不发射（少点报错）。
+    // 取模绕回 ~0）下时间判据直接为假、末点永不记录（少点报错）。
     // 终止性由步长塌缩检查保证（h 跌破 MIN_STEP·span 即报错）。
     while n_steps < s_max && eval_idx < t_eval.len() {
         n_steps += 1;
@@ -535,7 +535,7 @@ mod tests {
         }
     }
 
-    /// 端到端：传播一个短弧，STM 与有限差分一致。
+    /// 传播一个短弧，STM 与有限差分一致。
     #[test]
     fn propagate_stm_vs_finite_difference() {
         // 3D 初值（z/vz 非零）：避免平面轨道下 partial x/partial z 等交叉项解析为 0、
@@ -625,7 +625,7 @@ mod tests {
             for i in 0..6 {
                 assert!(
                     (r_state.states[k][i] - r_stm.states[k][i]).abs() < 1e-14,
-                    "states[{}][{}] 不一致: {} vs {}",
+                    "states[{}][{}] 不一致: {} 与 {}",
                     k,
                     i,
                     r_state.states[k][i],

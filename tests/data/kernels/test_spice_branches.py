@@ -140,7 +140,7 @@ class TestRepoLeapsecondsEndToEnd:
         et_2017 = sp.str2et("2017-01-01T00:00:00")
         assert abs(sp.deltet(et_2017, "ET") - 69.184) < 0.01
         assert sp.et2utc(et_2017, "ISOC", 3) == "2017-01-01T00:00:00.000"
-        # 2017 年闰秒生效之前仍是 36 秒口径。
+        # 2017 年闰秒生效之前仍按 36 秒计算。
         assert abs(sp.deltet(sp.str2et("2016-12-31T00:00:00"), "ET") - 68.184) < 0.01
 
         from e2m2e.spice_ext import spice_furnsh

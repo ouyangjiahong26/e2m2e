@@ -1,4 +1,4 @@
-"""CR3BP 微分修正的 Rust 数值内核验收。"""
+"""CR3BP 微分修正的 Rust 数值内核检验。"""
 
 from __future__ import annotations
 

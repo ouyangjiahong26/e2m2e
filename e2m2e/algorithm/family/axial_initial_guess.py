@@ -63,7 +63,7 @@ def _correct_lyapunov_fixed_x0(
 ) -> Orbit | None:
     """固定 x_0 修正一条 planar Lyapunov 轨道（x 轴对称）。
 
-    首次调用（guess=None）时用线性化特征向量构造种子；后续调用用上一条
+    首次调用（guess=None）时用线性化特征向量构造种子。后续调用用上一条
     轨道做自然延拓。
     """
     if guess is None:
@@ -95,7 +95,7 @@ def _correct_lyapunov_fixed_t(
     """固定半周期修正一条 planar Lyapunov 轨道。
 
     固定 T_half 时自由变量为 x_0 和 y_dot_0，绕开了固定 x_0 步进时在同一 x_0
-    处存在多个周期解（Lyapunov vs DRO）导致跳支的问题。
+    处存在多个周期解（Lyapunov 与 DRO）导致跳支的问题。
     """
     state = guess.states[0].copy()
     state[2] = 0.0
@@ -120,7 +120,7 @@ def _find_axial_bifurcation_seed(
 ) -> tuple[npt.NDArray[np.floating], float]:
     """Axial 分岔种子，按 (mu, 平动点) 备忘。
 
-    CR3BP 动力学只由 mu 决定，同一键的重算结果与命中结果逐位等价；命中
+    CR3BP 动力学只由 mu 决定，同一键的重算结果与命中结果逐位等价。命中
     返回状态数组的副本，调用方改不到缓存。
     """
     key = (dynamics.system.mu, libration_point)
@@ -145,7 +145,7 @@ def _scan_axial_bifurcation_seed(
        种子，修正出第一条 Lyapunov 轨道。
     2. **T 延拓**：固定半周期 T_half（自由变量 x_0 和 y_dot_0），逐步增加 T，
        用上一条轨道做自然延拓。这绕开了固定 x_0 步进时在同一 x_0 处存在
-       多个周期解（Lyapunov vs DRO）导致跳支的问题。
+       多个周期解（Lyapunov 与 DRO）导致跳支的问题。
 
     每条轨道计算 monodromy 的 z-vz 块半迹 vt。找到 vt 跨过 +1 且
     Jacobi 落在 Haapala Axial 区间的分岔点，用二分法精化。
@@ -158,7 +158,7 @@ def _scan_axial_bifurcation_seed(
     if not system.has_L_points:
         system.compute_libration_points()
 
-    # Rust 返回解析中心模态；相位约定令 y(0)=xdot(0)=0。
+    # Rust 返回解析中心模态。相位约定令 y(0)=xdot(0)=0。
     x_L, omega_xy, _, y_ratio = collinear_center_modes_py(float(system.mu), libration_point)
     T_lin = 2.0 * np.pi / omega_xy
     x_factor = 1.0
@@ -210,7 +210,7 @@ def _scan_axial_bifurcation_seed(
 
         # 跳支检测：vt 突变（远大于平滑延拓的每步变化）说明修正器收敛到了
         # 另一条轨道支：L2 平面 Lyapunov 族大振幅处与近月轨道族交互，
-        # 0.02 步长一步 vt 0.97→0.14、C 3.17→2.92（跳到近月支）；
+        # 0.02 步长一步 vt 由 0.97 变为 0.14、C 由 3.17 变为 2.92（跳到近月支）。
         # 平滑延拓下 0.02 步 vt 变化 ~5e-3，阈值 0.3 远高于正常波动，
         # 对 L1（平滑）无影响。跳变时丢弃该轨道、减小步长从 prev 重试。
         prev_vt = scan[-1][2]

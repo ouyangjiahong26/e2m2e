@@ -141,7 +141,7 @@ def test_parameter_error_wraps_angles_and_uses_absolute_floors() -> None:
 
 #: 合成环面的面内振幅，LU。dK/dtheta 的位置部分模长恒为它。
 _AMPLITUDE = 0.11
-#: 合成环面的主线频率，rad/TU。
+#: 合成环面的精修基频，rad/TU。
 _W_D = 3.5
 #: 合成环面的窗口中心与半宽，TU。
 _TC = 0.0
@@ -164,7 +164,7 @@ _SAMPLE_ET = np.arange(-10.0, 10.0 + 0.25, 0.5) * DAY_S
 
 
 def _empty_fit(columns: int) -> QpfitResult:
-    """没有任何线的拟合结果，值恒为常数项。"""
+    """没有任何谱线的拟合结果，值恒为常数项。"""
     return QpfitResult(
         m=np.zeros(0),
         k=np.zeros((0, 4)),
@@ -190,7 +190,7 @@ def _empty_fit(columns: int) -> QpfitResult:
 
 
 def _single_line_fit() -> QpfitResult:
-    """一条 m=1、k=0 的线：x = a cos(theta)、y = a sin(theta)，速度取位置对时间的导数。"""
+    """一条 m=1、k=0 的格点谱线：x = a cos(theta)、y = a sin(theta)，速度取位置对时间的导数。"""
     fit = _empty_fit(4)
     return QpfitResult(
         **{
@@ -387,7 +387,7 @@ _PERM[[0, 3, 1, 4, 2, 5], range(6)] = 1.0
 _KAPPA = -0.4
 _NU_P = 0.9
 _NU_V = 0.7
-#: 起点基的种子列：切向列取内相位为零处的 dK/dtheta，尺寸列沿径向，两对模态列取一般向量。
+#: 起始变换的种子列：切向列取内相位为零处的 dK/dtheta，尺寸列沿径向，两对模态列取一般向量。
 _SEED = np.zeros((6, 6))
 _SEED[:, 0] = _C_THETA * np.array([0.0, _AMPLITUDE, 0.0, -_AMPLITUDE * _W_D, 0.0, 0.0])
 _SEED[:, 1] = np.array([_S_R, 0.0, 0.0, 0.0, 0.0, 0.0])
@@ -633,7 +633,7 @@ def test_transforms_reject_times_outside_the_b_coverage(
 def test_matched_rejects_phase_offsets_near_the_branch_cut(
     symplectic_b: LongTermB, scales: PhysicalScales, kernel_path: str
 ) -> None:
-    """匹配模式在 ±pi 附近明确报错，不把另一支的 dTheta、dS 与 dR 当成读数。"""
+    """匹配模式在 ±pi 附近明确报错，不把另一支的 dTheta、dS 与 dR 当成参数读数。"""
     d_theta = MATCHED_PHASE_LIMIT + 1e-3
     z = to_z(q1=d_theta / scales.c_theta, p1=0.01, ip=1e-6, thp=0.3, iv=2e-6, thv=1.1)
 
@@ -675,7 +675,7 @@ def test_matched_rejects_phase_offsets_near_the_branch_cut(
 
 
 # ---------------------------------------------------------------------------
-# 示例、验收判定、产物与命令行
+# 示例、验收判定、结果文件与命令行
 # ---------------------------------------------------------------------------
 
 from scripts.research.six_parameter import (  # noqa: E402
@@ -1106,7 +1106,7 @@ def test_acceptance_fails_without_a_matched_example(
 def test_products_round_trip_with_manifest(
     tmp_path: Path, symplectic_b: LongTermB, scales: PhysicalScales, kernel_path: str
 ) -> None:
-    """产物写成 npz 加 manifest，读回后与原结果一致，manifest 记窗口、标定、对照与校验和。"""
+    """结果文件写成 npz 加 manifest，读回后与原结果一致，manifest 记窗口、标定、对照与校验和。"""
     examples = tuple(
         run_example(
             symplectic_b,
@@ -1158,7 +1158,7 @@ def test_products_round_trip_with_manifest(
 def test_report_lists_the_scales_and_the_documented_comparison(
     symplectic_b: LongTermB, scales: PhysicalScales, kernel_path: str
 ) -> None:
-    """报告给出五个标定值、文档值与逐条判定。"""
+    """报告给出五个标定值、研究记录与逐条判定。"""
     examples = tuple(
         run_example(
             symplectic_b,

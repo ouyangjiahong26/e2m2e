@@ -1,15 +1,15 @@
 """NormalFormResult 序列化辅助（save/load 内部实现）。
 
-把 ``NormalFormResult`` 及其四个子结果扁平化为 ``dict[str, ndarray | str]``,
-供 ``np.savez`` 写入单个 ``.npz`` 文件；反向从 ``.npz`` 重建等价对象。
+把 ``NormalFormResult`` 及其四个子结果扁平化为 ``dict[str, ndarray | str]``，
+供 ``np.savez`` 写入单个 ``.npz`` 文件。反向从 ``.npz`` 重建等价对象。
 
 键命名约定：
 
-- ``_ctx_*`` —— NormalFormContext 标量/数组
-- ``_ds_*``  —— DynamicalSubstituteResult
-- ``_qf_*``  —— QuasiFloquetResult
-- ``_cm_*``  —— CenterManifoldResult
-- ``_nfr_*`` —— NormalFormResult 顶层字段
+- ``_ctx_*`` 对应 NormalFormContext 标量/数组
+- ``_ds_*`` 对应 DynamicalSubstituteResult
+- ``_qf_*`` 对应 QuasiFloquetResult
+- ``_cm_*`` 对应 CenterManifoldResult
+- ``_nfr_*`` 对应 NormalFormResult 顶层字段
 
 tuple 键编码：``p0_p1_p2_p3_p4_p5`` （下划线分隔非负整数）。
 W_series 三层嵌套键编码：``w__{step}__o{order}__p0_p1_p2_p3_p4_p5``。
@@ -34,17 +34,17 @@ if TYPE_CHECKING:
 
 
 def _encode_pow(pow_tuple: tuple[int, ...]) -> str:
-    """tuple 键 → 字符串 ``p0_p1_p2_p3_p4_p5``。"""
+    """tuple 键编码为字符串 ``p0_p1_p2_p3_p4_p5``。"""
     return "p" + "_".join(str(int(x)) for x in pow_tuple)
 
 
 def _decode_pow(s: str) -> tuple[int, ...]:
-    """字符串 ``p0_p1_p2_p3_p4_p5`` → tuple 键。"""
+    """字符串 ``p0_p1_p2_p3_p4_p5`` 解码为 tuple 键。"""
     return tuple(int(x) for x in s[1:].split("_"))
 
 
 def _encode_w_series_key(step: str, order: int, pow_tuple: tuple[int, ...]) -> str:
-    """W_series 三层键 → 扁平键 ``w__{step}__o{order}__p...``。"""
+    """W_series 三层键编码为扁平键 ``w__{step}__o{order}__p...``。"""
     return f"w__{step}__o{order}__{_encode_pow(pow_tuple)}"
 
 
@@ -52,7 +52,7 @@ _W_KEY_RE = re.compile(r"^w__(\w+)__o(\d+)__(p[\d_]+)$")
 
 
 def _decode_w_series_key(key: str) -> tuple[str, int, tuple[int, ...]]:
-    """扁平键 → (step, order, pow_tuple)。"""
+    """扁平键解码为 (step, order, pow_tuple)。"""
     m = _W_KEY_RE.match(key)
     if m is None:
         raise ValueError(f"无法解析 W_series 键：{key!r}")
@@ -71,7 +71,7 @@ _LEGACY_SYSTEM_NAMES = {
 
 
 def _context_to_dict(ctx: Any) -> dict[str, Any]:
-    """NormalFormContext → 扁平字典。"""
+    """NormalFormContext 转为扁平字典。"""
     d: dict[str, Any] = {}
     d["_ctx_system"] = ctx.system.__class__.__name__
     d["_ctx_point"] = ctx.libration_point.name
@@ -95,7 +95,7 @@ def _context_to_dict(ctx: Any) -> dict[str, Any]:
 
 
 def _context_from_dict(d: dict[str, Any]) -> Any:
-    """扁平字典 → NormalFormContext。"""
+    """扁平字典转为 NormalFormContext。"""
     from ...data.templates.enums import LibrationPoint
     from ..dynamics import CR3BPSystem
     from .context import NormalFormContext
@@ -125,7 +125,7 @@ def _context_from_dict(d: dict[str, Any]) -> Any:
         mu_e=float(d["_ctx_mu_e"]),
         mu_m=float(d["_ctx_mu_m"]),
         mu_s=float(d["_ctx_mu_s"]),
-        # 旧存档没有 force_cr3bp 键：按存档记录的 spice_available 反推模型，
+        # 旧 ``.npz`` 文件没有 force_cr3bp 键：按文件记录的 spice_available 反推模型，
         # 避免把已降级的 CR3BP 级数与星历模型混用。
         force_cr3bp=(
             bool(d["_ctx_force_cr3bp"])
@@ -163,7 +163,7 @@ def _ds_to_dict(ds: Any) -> dict[str, Any]:
             d[f"_ds_fft_{direction}_amp"] = np.array([c.amp for c in comps])
             d[f"_ds_fft_{direction}_match_freq"] = np.array([c.match_freq for c in comps])
             d[f"_ds_fft_{direction}_err"] = np.array([c.err for c in comps])
-            # coef 是 tuple[int, ...]；存为 (n, 6) int 数组
+            # coef 是 tuple[int, ...]。存为 (n, 6) int 数组
             coef_arr = np.array([list(c.coef) for c in comps], dtype=int)
             d[f"_ds_fft_{direction}_coef"] = coef_arr
     # shooting_result
@@ -364,17 +364,17 @@ def _cm_from_dict(d: dict[str, Any], ctx: Any) -> Any:
 
 
 def _encode_str(s: str) -> np.ndarray:
-    """str → bytes ndarray（np.savez 兼容）。"""
+    """str 编码为 bytes ndarray（np.savez 兼容）。"""
     return np.frombuffer(s.encode("utf-8"), dtype=np.uint8)
 
 
 def _decode_str(arr: np.ndarray) -> str:
-    """bytes ndarray → str。"""
+    """bytes ndarray 解码为 str。"""
     return bytes(arr.astype(np.uint8)).decode("utf-8")
 
 
 def result_to_npz_dict(result: NormalFormResult) -> dict[str, Any]:
-    """NormalFormResult → 扁平字典（供 np.savez 使用）。"""
+    """NormalFormResult 转为扁平字典（供 np.savez 使用）。"""
     d: dict[str, Any] = {}
 
     # 标记格式版本
@@ -410,7 +410,7 @@ def result_to_npz_dict(result: NormalFormResult) -> dict[str, Any]:
 
 
 def result_from_npz_dict(d: dict[str, Any]) -> NormalFormResult:
-    """扁平字典 → NormalFormResult。"""
+    """扁平字典转为 NormalFormResult。"""
     from .catalog import LibrationCatalogData, LibrationCatalogTransformer
     from .types import NormalFormResult
 

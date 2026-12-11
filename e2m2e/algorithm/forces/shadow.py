@@ -3,7 +3,7 @@
 实现 GMAT ``ShadowState`` 的圆锥阴影算法（Montenbruck & Gill §3.4.2 的
 "Shadow Function"）：从航天器看太阳与遮挡体的视角径 (a, b) 与角距 c，分四
 分支判定全光照 / 本影 / 半影 / 环形食，半影区用 M&G eq. 3.92-3.94 的精确
-圆面重叠面积。多遮挡体合成遵循 GMAT GMT-6543 规范。
+圆面重叠面积。多遮挡体合成遵循 GMAT GMT-6543 的规则。
 
 References:
     - Montenbruck & Gill, *Satellite Orbits*, §3.4.2 (eq. 3.85-3.94)
@@ -37,7 +37,7 @@ class ConicalShadowModel:
 
     Args:
         bodies: 遮挡体名称列表（大写），默认 ``["EARTH"]``。需显式列出所有
-            想计算阴影的天体（含传播原点天体，若其阴影相关）。SUN 是光源，
+            要计算阴影的天体（含传播原点天体，若其阴影相关）。SUN 是光源，
             不能作为遮挡体。
         radii: 天体半径覆盖字典（km），用于补充默认表外的天体。半径必须为
             正的有限值。未在默认表内且未给半径的天体在构造时报错。
@@ -73,7 +73,7 @@ class ConicalShadowModel:
 
     @property
     def radii(self) -> dict[str, float] | None:
-        """用户传入的天体半径覆盖（大写键）；``None`` 表示全用默认值。"""
+        """用户传入的天体半径覆盖（大写键）。``None`` 表示全用默认值。"""
         return dict(self._radii_arg) if self._radii_arg is not None else None
 
     def body_radius(self, body: str) -> float:
@@ -109,7 +109,7 @@ class ConicalShadowModel:
         d_body = float(np.linalg.norm(sc_to_body))
         d_sun = float(np.linalg.norm(sc_to_sun))
 
-        # GMAT 守卫：避免 arcsin 定义域错误。
+        # GMAT 的检查：避免 arcsin 定义域错误。
         if sun_radius >= d_sun:
             return 1.0
         if body_radius >= d_body:
@@ -141,13 +141,13 @@ class ConicalShadowModel:
         body_angular_radii: list[float],
         body_directions: list[npt.NDArray[np.floating]],
     ) -> float:
-        """多遮挡体光照份额合成（GMAT GMT-6543 规范，纯函数）。
+        """多遮挡体光照份额合成（规则取自 GMAT GMT-6543，纯函数）。
 
-        - 空列表（无遮挡）→ 1
-        - 任一遮挡体本影（factor=0）→ 0
-        - 恰两体部分阴影且日盘上不重叠（a1+a2 < c12）→ f1+f2-1（包容排斥）
-        - 恰两体部分阴影且日盘上重叠 → min(f1, f2)
-        - 其余（1 体或 3+ 体）→ min(所有 factor)
+        - 空列表（无遮挡）时取 1
+        - 任一遮挡体本影（factor=0）时取 0
+        - 恰两体部分阴影且日盘上不重叠（a1+a2 < c12）时取 f1+f2-1（包容排斥）
+        - 恰两体部分阴影且日盘上重叠时取 min(f1, f2)
+        - 其余（1 体或 3+ 体）取 min(所有 factor)
 
         Args:
             factors: 各遮挡体的单体光照份额，与下两参数同序。
@@ -172,7 +172,7 @@ class ConicalShadowModel:
             c_ij = np.arccos(np.clip(cos_c, -1.0, 1.0))
             if a_i + a_j < c_ij:
                 return factors[i] + factors[j] - 1.0  # 包容排斥
-            return min(factors[i], factors[j])  # 重叠 → 保守
+            return min(factors[i], factors[j])  # 重叠时取保守值
 
         return min(factors)
 
@@ -182,7 +182,7 @@ class ConicalShadowModel:
         state: npt.ArrayLike,
         system: System,
     ) -> float:
-        """系统感知光照份额。
+        """结合传播系统计算的光照份额。
 
         从 ``system`` 读取传播原点与 SPICE，查询太阳及各遮挡体相对原点的 J2000
         位置，调用纯几何 ``_body_flux_factor`` 与 ``_combine_body_fluxes``。

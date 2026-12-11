@@ -1,6 +1,6 @@
 # 轨道库
 
-轨道库把设计产物按“一轨一记录”存盘。记录是事实来源，`catalog.db` 是可重建索引。本页按任务走：先开库，再生成或入库，然后查、标注、导出、批量扫描。
+轨道库把设计结果逐条保存为记录，一条轨道对应一条记录。记录是事实来源，`catalog.db` 是可重建的索引。库必须先打开，生成、入库、查询、标注、导出与批量扫描都以开库为前提。
 
 ## 开库
 
@@ -18,7 +18,7 @@ facade = Facade(Config(catalog_dir=str(catalog_dir), catalog_enabled=True))
 ```
 
 - `catalog_dir`：库目录。也可以用 `E2M2E_CATALOG_DIR` 环境变量。
-- `catalog_enabled=True`：任务产物自动入库，缺省关闭。关着时设计照常返回，只是没有 `record_id`。
+- `catalog_enabled=True`：任务结果自动入库，缺省关闭。关着时设计照常返回，只是没有 `record_id`。
 
 ## 生成一族并入库
 
@@ -56,7 +56,7 @@ exported = facade.catalog.catalog_export(
 print(exported.exported_count, exported.dest)
 ```
 
-`catalog_tag` 的标签整体替换，`note` 传 `None` 表示保留原值。`catalog_export` 把查询子集打成 zip，包内带标注，可直接作为库打开。
+`catalog_tag` 的标签整体替换，`note` 传 `None` 表示保留原值。`catalog_export` 把查询子集打包成 zip，包内带标注，可直接作为库打开。
 
 ## 批量扫描
 
@@ -70,7 +70,7 @@ sweep = facade.catalog.catalog_sweep(
 print(sweep.succeeded, sweep.failed)
 ```
 
-`catalog_sweep` 在参数空间上批量生成并入库。网格是族、平动点与主参数维度的组合，主参数维度在振幅或近月点高度、能量窗口与 lissajous 二维振幅之间三选一。部分点失败时已产出的记录保留，`succeeded` 与 `failed` 计数，失败点的状态与 `message` 在 `points` 里。
+`catalog_sweep` 在参数空间上批量生成并入库。网格是族、平动点与主参数维度的组合，主参数维度在振幅或近月点高度、能量窗口与 lissajous 二维振幅之间三选一。部分点失败时已生成的记录保留，`succeeded` 与 `failed` 计数，失败点的状态与 `message` 在 `points` 里。
 
 ## 术语清单
 
@@ -79,7 +79,7 @@ terminology = facade.catalog.catalog_terminology()
 print(len(terminology.taxonomy_labels), len(terminology.orbit_families))
 ```
 
-返回分类标签、轨道族与转移类型的闭值集。包版本即术语版本，升级后重新取一次。
+返回分类标签、轨道族与转移类型的闭值集，即这些字段允许取值的封闭集合。包版本即术语版本，升级后重新取一次。
 
 ## 删除
 
@@ -88,7 +88,7 @@ deleted = facade.catalog.catalog_delete(record_id=record.record_id)
 print(deleted.deleted)
 ```
 
-不可撤销。删除前先 `catalog_export` 备份。
+删除不可撤销。删除前先 `catalog_export` 备份。
 
 ## 库的目录结构
 

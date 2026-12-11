@@ -134,7 +134,7 @@ automatically per ADR 0014 pure derivation.
 
 *（修订注 2026-09-01，#610：这些方法从 `Facade` 迁入 ADR 0043 决策 2
 的轨道库接口类，与 `orbit_family_generation`、`catalog_terminology`
-（ADR 0044）同住。工具名、schema 与纯派生不变，变的只是承载类。）*
+（ADR 0044）放在同一个类里。工具名、schema 与纯派生不变，变的只是承载类。）*
 
 ### 8. Automatic ingestion
 

@@ -1,12 +1,12 @@
-"""多段问题的两档非 NLP 解法 + minimax 组装（#726；无求解器分发）。
+"""多段问题的两种非 NLP 解法 + minimax 组装（#726，无求解器分发）。
 
 - :func:`solve_square`：p = q（方程数 = 变量数）的 Newton-Raphson +
-  Broyden 秩一更新档（matchpoint 定向问题的方系统求解器）；
-- :func:`solve_minimax`：p != q 的松弛 minimax 档（``min s  s.t. -s <= F <= s``，
-  经 :func:`..nlp_scipy.solve_slsqp` 求解，无显式成本档）。
+  Broyden 秩一更新解法（matchpoint 定向问题的方系统求解器）。
+- :func:`solve_minimax`：p != q 的松弛 minimax 解法（``min s  s.t. -s <= F <= s``，
+  经 :func:`..nlp_scipy.solve_slsqp` 求解，无显式成本函数）。
 
-状态三元组遵循 :class:`e2m2e.status.ResultStatus` 契约（构造时校验
-cause↔status 一致）。
+状态三元组遵循 :class:`e2m2e.status.ResultStatus` 的约定（构造时校验
+cause 与 status 一致）。
 """
 
 from __future__ import annotations
@@ -31,11 +31,11 @@ __all__ = [
     "solve_square",
 ]
 
-#: 方系统求解器的可调用类型：决策向量 → 缺陷向量。
+#: 方系统求解器的可调用类型：输入决策向量，返回缺陷向量。
 DefectFn = Callable[[npt.NDArray[np.floating]], npt.NDArray[np.floating]]
 JacobianFn = Callable[[npt.NDArray[np.floating]], npt.NDArray[np.floating]]
 
-#: Broyden 更新的步长平方下限：低于该值视为零步，跳过秩一更新（除零守卫）。
+#: Broyden 更新的步长平方下限：低于该值视为零步，跳过秩一更新（防除零检查）。
 _DX2_FLOOR = 1e-300
 
 
@@ -67,7 +67,7 @@ class SquareSolveResult:
 
 @dataclass(frozen=True)
 class MinimaxSolveResult:
-    """minimax 档求解结果（软失败三元组随解携带，不抛异常）。
+    """minimax 解法的求解结果（软失败三元组随解携带，不抛异常）。
 
     Attributes:
         x: 末次迭代点（不含松弛量 s）。
@@ -101,14 +101,14 @@ def solve_square(
 ) -> SquareSolveResult:
     """方系统 ``F(x) = 0`` 的 Newton-Raphson + Broyden 秩一更新求解器。
 
-    迭代：``||F||inf <= tol`` 判收敛；解 ``J·delta = -F``（``np.linalg.solve``，
+    迭代：``||F||inf <= tol`` 判收敛。解 ``J·delta = -F``（``np.linalg.solve``，
     ``LinAlgError`` 退 ``np.linalg.lstsq``，最小二乘解仍不满足线性方程
-    （残差不低于 ``||F||inf `` 的 ``1e-8`` 倍以上）判 ``FAILED/SINGULAR_JACOBIAN``）；
+    （残差不低于 ``||F||inf `` 的 ``1e-8`` 倍以上）判 ``FAILED/SINGULAR_JACOBIAN``）。
     步长回溯 ``alpha in {1, ½, ¼, …}``（共 ``max_backtrack + 1`` 个试探）要求
     ``||F(x + alpha delta)||inf `` 严格下降，回溯耗尽接受试探中最好的步、重算全量 J，
-    连续两次耗尽判 ``STAGNATED/STAGNATION_DETECTED``；接受步后 Broyden 更新
-    ``J ← J + (Delta F - JDelta x)·Delta x^T/(Delta x^TDelta x)``；每 ``full_jac_every`` 次迭代重算
-    全量 J；``maxiter`` 耗尽判 ``MAX_ITERATIONS/MAX_ITERATIONS_REACHED``。
+    连续两次耗尽判 ``STAGNATED/STAGNATION_DETECTED``。接受步后 Broyden 更新
+    ``J ← J + (Delta F - JDelta x)·Delta x^T/(Delta x^TDelta x)``。每 ``full_jac_every`` 次迭代重算
+    全量 J。``maxiter`` 耗尽判 ``MAX_ITERATIONS/MAX_ITERATIONS_REACHED``。
 
     Args:
         defect: 缺陷函数 ``x → F(x)``。
@@ -120,7 +120,7 @@ def solve_square(
         max_backtrack: 回溯减半次数上限（alpha 最小到 ``2^-max_backtrack``）。
 
     Returns:
-        :class:`SquareSolveResult`；初值即根时零迭代收敛。
+        :class:`SquareSolveResult`。初值即根时零迭代收敛。
     """
     x = np.asarray(x0, dtype=float).reshape(-1).copy()
     fx = np.asarray(defect(x), dtype=float).reshape(-1)
@@ -168,7 +168,7 @@ def solve_square(
                 best_x, best_fx, best_norm = x_try, fx_try, norm_try
         if not accepted:
             # 回溯耗尽：接受当前最好步并重算全量 J（不做 Broyden，避免在
-            # 停滞步上叠加秩一噪声）；连续两次耗尽判停滞。
+            # 停滞步上叠加秩一噪声）。连续两次耗尽判停滞。
             x, fx, norm = best_x, best_fx, best_norm
             jac_matrix = np.asarray(jac(x), dtype=float)
             n_jac_evals += 1
@@ -203,21 +203,21 @@ def solve_minimax(
     ftol: float = 1e-9,
     maxiter: int = 200,
 ) -> MinimaxSolveResult:
-    """minimax 档：松弛形式 ``min s  s.t. s - F_i(x) >= 0, s + F_i(x) >= 0``。
+    """minimax 解法：松弛形式 ``min s  s.t. s - F_i(x) >= 0, s + F_i(x) >= 0``。
 
     决策变量扩为 ``z = [x, s]``（``s`` 初值取 ``max|F(x0)|``，可行边界），
-    经 :func:`..nlp_scipy.solve_slsqp` 求解（SLSQP 数值差分，无解析雅可比；
-    p != q 无显式成本档）。``bounds`` 只约束 ``x`` 部分，``s`` 无界。
+    经 :func:`..nlp_scipy.solve_slsqp` 求解（SLSQP 数值差分，无解析雅可比，
+    p != q 时无显式成本函数）。``bounds`` 只约束 ``x`` 部分，``s`` 无界。
 
     Args:
         defect: 缺陷函数 ``x → F(x)``（p 维，p 可 != 变量数 q）。
         x0: 初猜 ``(q,)``。
-        bounds: ``x`` 的变量盒；``None`` 无界。
+        bounds: ``x`` 的变量盒，``None`` 无界。
         ftol: SLSQP 目标容差。
         maxiter: SLSQP 最大迭代次数。
 
     Returns:
-        :class:`MinimaxSolveResult`；解处 ``max|F|`` 为 Chebyshev 目标值
+        :class:`MinimaxSolveResult`。解处 ``max|F|`` 为 Chebyshev 目标值
         （线性问题的最优具等幅振荡特征）。
     """
     x0_arr = np.asarray(x0, dtype=float).reshape(-1)

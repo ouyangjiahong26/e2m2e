@@ -3,10 +3,10 @@ r"""清理 tests/ 下的幽灵目录与字节码缓存（#603）。
 历次测试重组删除测试文件后，本地残留只剩 __pycache__ 的空目录（不进
 git）。本脚本做两件事：
 
-1. 删除 tests/ 下所有 ``__pycache__`` 目录；
+1. 删除 tests/ 下所有 ``__pycache__`` 目录。
 2. 删除之后递归内容为空的目录（浅层在后，父目录随子目录清空而移除）。
 
-默认只报告；``--fix`` 才真正删除。与 tests/_meta/test_no_ghost_test_dirs.py
+默认只报告。``--fix`` 才真正删除。与 tests/_meta/test_no_ghost_test_dirs.py
 的判据一致（递归无非 __pycache__ 文件即幽灵），互为独立实现：门禁不能与
 清洁工具共享同一段可能有 bug 的逻辑。
 
@@ -40,7 +40,7 @@ def find_ghost_dirs(tests_dir: pathlib.Path) -> list[pathlib.Path]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--fix", action="store_true", help="真正删除；缺省只报告")
+    parser.add_argument("--fix", action="store_true", help="真正删除，缺省只报告")
     options = parser.parse_args()
 
     pycache = find_pycache_dirs(TESTS_DIR)
@@ -54,7 +54,7 @@ def main() -> int:
     for directory in ghosts:
         print(f"幽灵目录:   {directory.relative_to(TESTS_DIR.parent)}")
     if not options.fix:
-        print(f"\n共 {len(pycache)} 个 __pycache__、{len(ghosts)} 个幽灵目录（未删除；加 --fix）")
+        print(f"\n共 {len(pycache)} 个 __pycache__、{len(ghosts)} 个幽灵目录（未删除，加 --fix）")
         return 0
 
     for directory in pycache:

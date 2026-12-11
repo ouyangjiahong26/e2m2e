@@ -1,20 +1,20 @@
 """MEGNO 混沌指标的 Python 参照实现与调度入口（Primer §7.1 式 142）。
 
 Rust 内核（``integrators.propagate_cr3bp_megno_py`` /
-``propagate_bcr4bp_megno_py``）是生产路径；本模块提供：
+``propagate_bcr4bp_megno_py``）是包内实现。本模块提供：
 
 - :func:`megno_reference`：scipy 参照实现（14 维增广：状态 + 切变分 +
-  两时间积分累加器），仅供等价性对照（backend 语义对齐既有 rust/python
-  双后端惯例），不在生产路径调用；
+  两时间积分累加器），仅供等价性对照（backend 语义与既有 rust/python
+  双后端惯例一致），不在包内实现中调用。
 - :func:`propagate_cr3bp_megno` / :func:`propagate_bcr4bp_megno`：显式
-  backend 调度（``"rust"`` 生产 / ``"python"`` 参照），与
-  ``Dynamics.propagate`` 的事件 backend 约定同款：不允许隐式回退。
+  backend 调度（``"rust"`` 为包内实现，``"python"`` 为参照），与
+  ``Dynamics.propagate`` 的事件 backend 约定同款：不允许隐式降级。
 
-数学口径（与 Rust 内核逐项一致，测试锁定）：
+数学定义（与 Rust 内核逐项一致，测试固定）：
 ``Y(t) = (2/t)·I_1``、``Y_bar(t) = I_2/t``，其中
-``dI_1/dt = t·(delta·delta_dot)/|delta|^2``、``dI_2/dt = 2·I_1/t``（t > 0）；
-``delta·delta_dot`` 是**全相空间 6 维**内积（delta r·delta v + delta v·delta v_dot）——正则轨迹的
-Y_bar → 2 正是来自切向量沿流方向的线性增长项。
+``dI_1/dt = t·(delta·delta_dot)/|delta|^2``、``dI_2/dt = 2·I_1/t``（t > 0）。
+``delta·delta_dot`` 是全相空间 6 维内积（delta r·delta v + delta v·delta v_dot），正则轨迹的
+Y_bar 趋于 2 正是来自切向量沿流方向的线性增长项。
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ __all__ = [
 
 
 def _pack_result(sol: solve_ivp, times: np.ndarray) -> dict[str, Any]:
-    """scipy 解 → MEGNO 结果字典（键与 Rust FFI 返回一致）。"""
+    """由 scipy 解换算为 MEGNO 结果字典（键与 Rust FFI 返回一致）。"""
     y14 = sol.y
     t_safe = np.maximum(times, 1e-300)
     return {
@@ -73,7 +73,7 @@ def megno_reference(
             含累加器方程）。
         t_span / t_eval / rtol / atol: scipy 语义。
         initial_state: 6 维初态。
-        initial_delta: 6 维切向量初值；None = 单位 x 向量。
+        initial_delta: 6 维切向量初值，None = 单位 x 向量。
 
     Returns:
         字典（键与 Rust FFI 一致）：time/states/y/ybar/n_steps/n_rejected。
@@ -144,7 +144,7 @@ def propagate_cr3bp_megno(
     atol: float = 1e-10,
     backend: Literal["rust", "python"] = "rust",
 ) -> dict[str, Any]:
-    """CR3BP MEGNO 传播（显式 backend；rust = 生产路径，python = 参照）。"""
+    """CR3BP MEGNO 传播（显式 backend，rust = 包内实现，python = 参照）。"""
     if backend == "rust":
         require_rust_extension("propagate_cr3bp_megno_py")
         delta = None if initial_delta is None else [float(v) for v in initial_delta]

@@ -1,13 +1,13 @@
-"""DS ↔ QF：动力学替代坐标 ↔ quasi-Floquet 坐标。
+"""DS 与 QF 之间：动力学替代坐标与 quasi-Floquet 坐标的相互换算。
 
 迁移自 qiao ``Subfunction/coord_trans/qpDS2qpQF.py`` /
 ``qpQF2qpDS.py``。对应变换链第三段：DS 坐标与 quasi-Floquet 坐标
-之间的**矩阵变换**。
+之间的矩阵变换。
 
 数学关系（qiao ``CONTEXT.md`` §三“quasi-Floquet 变换”）：
 
-    X_QF = B(t)^-1 · X_DS        （正向 DS → QF）
-    X_DS = B(t) · X_QF           （反向 QF → DS）
+    X_QF = B(t)^-1 · X_DS        （正向，由 DS 换算为 QF）
+    X_DS = B(t) · X_QF           （反向，由 QF 换算为 DS）
 
 其中 ``B(t)`` 是 quasi-Floquet 变换求解得到的变换矩阵（6×6 辛矩阵），
 把受迫时变线性化系统化为常系数的 ``Y_dot = D·Y``。本段是纯线性变换，
@@ -16,9 +16,9 @@
 与 qiao 的差异：
 
 - qiao 通过 ``get_QFmat(t, QFtrans_mat)`` 在 ``globalparam.data_array``
-  上插值 ``B(t)``；本仓库的 :class:`QuasiFloquetResult.B_at` 已提供线性
-  插值访问器，本模块直接接收插值后的 ``B_at_t``，把何时插值的决策
-  上浮到 :class:`LibrationCatalogTransformer` （与 EM/CM 段保持一致）。
+  上插值 ``B(t)``。本仓库的 :class:`QuasiFloquetResult.B_at` 已提供线性
+  插值访问器，本模块直接接收插值后的 ``B_at_t``，把何时插值的决定
+  交给 :class:`LibrationCatalogTransformer` （与 EM/CM 段保持一致）。
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ def ds_to_qf(
     X_ds: npt.ArrayLike,
     B_at_t: npt.ArrayLike,
 ) -> npt.NDArray[np.floating]:
-    """动力学替代坐标 → quasi-Floquet 坐标（矩阵变换）。
+    """由动力学替代坐标换算为 quasi-Floquet 坐标（矩阵变换）。
 
     ``X_QF = B^-1 · X_DS``。对应 qiao ``qpDS2qpQF``。
 
@@ -56,7 +56,7 @@ def qf_to_ds(
     X_qf: npt.ArrayLike,
     B_at_t: npt.ArrayLike,
 ) -> npt.NDArray[np.floating]:
-    """quasi-Floquet 坐标 → 动力学替代坐标（矩阵变换）。
+    """由 quasi-Floquet 坐标换算为动力学替代坐标（矩阵变换）。
 
     ``X_DS = B · X_QF``。对应 qiao ``qpQF2qpDS``。是 :func:`ds_to_qf`
     的精确逆。

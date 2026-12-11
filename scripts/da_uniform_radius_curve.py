@@ -1,13 +1,13 @@
-"""CR3BP 多项式流的一致半径-阶数曲线（issue #786；ADR 0059）。
+"""CR3BP 多项式流的一致半径-阶数曲线（issue #786，ADR 0059）。
 
 对北族 L2 NRHO 种子做半周期弧的多项式流传播：逐阶（1..8）把终点
 Taylor 映射编译为 CompiledDa，在 16 个固定伪随机 R^6 单位方向上比较
 映射求值与 PD78 重积分的 ND 状态最大偏差，二分求每方向满足偏差
-<= TOL 的最大半径 rho*，一致半径取各方向 rho* 的最小值，落盘 CSV
+<= TOL 的最大半径 rho*，一致半径取各方向 rho* 的最小值，写入 CSV
 ``datasets/da_flow/uniform_radius_nrho_l2.csv`` 并打印表格。
 
-一致性判据（ND 状态 max 范数，无量纲）——流多项式的常数项就是名义
-状态，求值结果直接对拍重积分，不再另加名义项：
+一致性判据取 ND 状态的 max 范数（无量纲）。流多项式的常数项就是名义
+状态，求值结果直接与重积分做数值比对，不再另加名义项：
     error(rho, dir) = max | compiled.eval(rho·dir)
                             - propagate_cr3bp(SEED + rho·dir).states[-1] |
 
@@ -16,7 +16,7 @@ Taylor 映射编译为 CompiledDa，在 16 个固定伪随机 R^6 单位方向�
 上界，否则二分收敛到满足偏差 <= TOL 的最大半径 rho*。
 重积分容差 1e-13，远低于 TOL=1e-8，不构成瓶颈。
 
-数据集随仓库留档（曲线数据不进默认 pytest；与
+数据集随仓库保存（曲线数据不进默认 pytest，与
 ``datasets/catalog_baseline/`` 同级新增子目录）。阶数 8 在 debug 构建下
 明显偏慢，建议先 ``make dev-release`` 再运行::
 
@@ -69,7 +69,7 @@ def error_at(compiled: CompiledDa, rho: float, direction: np.ndarray) -> float:
 
 
 def uniform_radius_for_order(order: int) -> tuple[float, float]:
-    """单阶一致半径与该半径处的最大偏差（各方向 rho* 的最小值口径）。"""
+    """单阶一致半径与该半径处的最大偏差（取各方向 rho* 的最小值）。"""
     da_init_py(order, 6)
     flow = propagate_cr3bp_da_py(MU, (0.0, ARC), [ARC], SEED.tolist(), order, STEP)
     compiled = CompiledDa.from_das(flow["flows"][-1])
@@ -103,7 +103,7 @@ def main() -> None:
         print(f"order={order:>2}  uniform_radius={radius:.6e}  max_err={max_err:.3e}")
 
     header = (
-        f"# CR3BP DA 多项式流一致半径（issue #786；ADR 0059）\n"
+        f"# CR3BP DA 多项式流一致半径（issue #786，ADR 0059）\n"
         f"# seed=nrho L2 north fold ({', '.join(repr(float(v)) for v in SEED)})\n"
         f"# mu={MU!r}  period={PERIOD!r}  arc={ARC!r}  step={STEP!r}\n"
         f"# tol={TOL!r}  directions={N_DIRECTIONS} (rng=default_rng(786), 单位化)\n"

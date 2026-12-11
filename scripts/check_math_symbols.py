@@ -1,6 +1,6 @@
 """代码与文档的数学符号写法检查（issue #929）。
 
-口径见 GLOSSARY.md 的符号写法一节：注释、docstring、文档注释与运行期文案里的
+判据见 GLOSSARY.md 的符号写法一节：注释、docstring、文档注释与运行期文案里的
 数学符号改用 ASCII 名称，例如希腊字母写名称、偏导写 partial、上下标写 _ 与 ^、
 天体符号写 earth / moon / sun。放行中文叙述里作记号的乘号（U+00D7）、中点
 （U+00B7）、正负号（U+00B1）、箭头、破折号与上标数字之外的单位符号。
@@ -40,7 +40,7 @@ SCAN_GLOBS: tuple[str, ...] = (
     ".gitlab/**/*.md",
 )
 
-# 不参与扫描的目录名（构建产物与依赖安装目录），逐段比对。
+# 不参与扫描的目录名（构建输出与依赖安装目录），逐段比对。
 SKIP_DIRS: frozenset[str] = frozenset({"_build", "node_modules"})
 
 # 只检查未发布段的文件：已发布条目不可变。
@@ -163,10 +163,10 @@ def main() -> int:
     for path in scan_paths():
         violations.extend(check_file(path))
     if violations:
-        print("数学符号写法违规（改用 ASCII 名称，口径见 GLOSSARY.md 符号写法）：")
+        print("数学符号写法违规（改用 ASCII 名称，判据见 GLOSSARY.md 符号写法）：")
         for violation in violations:
             print(f"  {violation}")
-        print("改写口径见 GLOSSARY.md 符号写法一节。")
+        print("改写规则见 GLOSSARY.md 符号写法一节。")
         return 1
     print("数学符号检查通过（禁用字符集无残留）")
     return 0

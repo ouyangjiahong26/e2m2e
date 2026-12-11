@@ -1,11 +1,11 @@
-"""六域两层宿命图管线测试（Primer §7.3 / Table 4，ADR 0041 Phase 3c）。
+"""六域两层宿命图计算流程测试（Primer §7.3 / Table 4，ADR 0041 Phase 3c）。
 
-验收口径（issue #580）：
-- 命名场景统一初值切片（line 1413）：历元、固定角、反 aligned、M=0；
-- 黄金对照：secular_cislunar 区低倾切片近全 Y_bar approx 2（line 1419）；共振竖线位置 =
-  #578 名义中心（Table 4 区带与 Table 1 梯的一致性）；circumlunar_gateway 区开放
-  gateway 拓扑（共面 T_moon = 3 低于第一颈口阈值 C1，精确求根口径）；
-- 网格规模抽查取小网格，全量制图归 `scripts/`（ADR 0037 端到端边界）。
+验收判据（issue #580）：
+- 命名场景统一初值切片（line 1413）：历元、固定角、反 aligned、M=0。
+- 与论文对照：secular_cislunar 区低倾切片近全 Y_bar approx 2（line 1419）。共振竖线位置 =
+  #578 名义中心（Table 4 区带与 Table 1 梯的一致性）。circumlunar_gateway 区开放
+  gateway 拓扑（共面 T_moon = 3 低于第一颈口阈值 C1，C1 由精确求根得到）。
+- 网格规模抽查取小网格，全量制图归 `scripts/`（ADR 0037 的全流程边界）。
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ class TestScenario:
         assert scen.inclination_is_moon_plane is True
 
     def test_anti_aligned_apsidal_convention(self):
-        """反 aligned 拱线：omega = omega_moon + 180°（卫星 355.84° ⇒ 月 175.84°）。"""
+        """反 aligned 拱线：omega = omega_moon + 180°（卫星 355.84° 对应月 175.84°）。"""
         scen = default_scenario()
         moon_omega = math.degrees(scen.moon_elements[4])
         assert scen.argp_deg == pytest.approx((moon_omega + 180.0) % 360.0, abs=1e-9)
@@ -120,7 +120,7 @@ class TestZoneGrid:
         cr_lo, cr_hi = bands.lower[1], bands.upper[1]
         assert all(cr_lo - 0.01 <= a <= cr_hi for a in interior)
         one_to_one = resonance_centers("interior_lunar").centers[-1]
-        assert one_to_one.label == "5:4_moon"  # 梯尾；1:1 由 circumlunar_gateway 带括住
+        assert one_to_one.label == "5:4_moon"  # 梯尾。1:1 由 circumlunar_gateway 带括住
         cg_lo, cg_hi = bands.lower[2], bands.upper[2]
         assert cg_lo < 1.0 < cg_hi
 
@@ -136,11 +136,11 @@ class TestZoneGrid:
 
 class TestDynamicalMap:
     def test_secular_cislunar_low_inclination_slice_is_regular(self):
-        """论文 line 1419 黄金对照：secular_cislunar 区低倾切片近全 Y_bar approx 2。
+        """对照论文 line 1419：secular_cislunar 区低倾切片近全 Y_bar approx 2。
 
-        高偏心率缘（e gtrsim 0.9）受月球摄动牵引，Y_bar 需生产窗（19 yr）才
-        收敛，不在本断言范围（论文口径 "over much of the sampled
-        eccentricity range"）；CI 抽查看 e <= 0.6 带。
+        高偏心率缘（e gtrsim 0.9）受月球摄动牵引，Y_bar 需全量制图的积分窗（19 yr）
+        才收敛，不在本断言范围（论文表述为 "over much of the sampled
+        eccentricity range"）。CI 抽查看 e <= 0.6 带。
         """
         result = dynamical_map("secular_cislunar", n_a=4, n_e=3, e_max=0.6, span_years=1.5)
         finite = result.ybar_field[np.isfinite(result.ybar_field)]
@@ -157,7 +157,7 @@ class TestDynamicalMap:
         reentry_id = FATE_CLASSES.index("earth_reentry")
         last_col = result.fate_ids[:, -1]
         assert reentry_id in last_col
-        # secular_cislunar 下缘 a = 0.13 a_moon、e = 0.95 → rp approx 2.5e3 km < R_earth：必短路。
+        # secular_cislunar 下缘 a = 0.13 a_moon、e = 0.95，得 rp approx 2.5e3 km < R_earth：必短路。
         assert last_col[0] == reentry_id
         assert np.isnan(result.ybar_field[0, -1])
 

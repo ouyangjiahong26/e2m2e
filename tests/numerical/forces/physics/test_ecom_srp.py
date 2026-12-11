@@ -2,7 +2,7 @@
 
 ECOM 的 D-Y-B 几何、阴影和加速度计算均在 Rust 内执行，Python 侧只保存
 配置并序列化为力元组。本文件以同一 SPICE 场景下的短弧传播结果验证
-Rust 端到端物理：零 DYB 退化点质量、DYB[0] 退化 cannonball、周期项改变轨迹。
+Rust 侧的完整物理计算：零 DYB 退化点质量、DYB[0] 退化为炮弹光压模型、周期项改变轨迹。
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ pytestmark = [pytest.mark.force, pytest.mark.spice]
 
 @pytest.fixture
 def ecom_system(spice_eph_system):
-    """给 compiled forces 提供 SPICE 已加载的地心传播系统。"""
+    """给编译后的力模型提供 SPICE 已加载的地心传播系统。"""
     spice_eph_system.coordinate_system = object()
     return spice_eph_system
 
@@ -52,7 +52,7 @@ class TestEcomCompiledPropagation:
         assert_allclose(result["states"], baseline["states"], atol=1e-10)
 
     def test_cannonball_degradation_matches_rust_srp(self, ecom_system):
-        """仅 dyb[0] 非零时，Rust ECOM 应退化为 Rust cannonball SRP。"""
+        """仅 dyb[0] 非零时，Rust ECOM 应退化为 Rust 炮弹光压模型。"""
         t_eval = np.array([0.0, 300.0, 900.0])
         area, mass, cr = 10.0, 1000.0, 1.5
         ecom = EcomSolarRadiationPressure(dyb=[cr * area / mass] + [0.0] * 8)
@@ -65,7 +65,7 @@ class TestEcomCompiledPropagation:
         assert_allclose(ecom_result["states"], srp_result["states"], atol=1e-10)
 
     def test_periodic_dyb_coefficient_changes_rust_trajectory(self, ecom_system):
-        """D 方向周期项写入 Rust 后，短弧轨迹必须与 cannonball 配置不同。"""
+        """D 方向周期项写入 Rust 后，短弧轨迹必须与炮弹光压模型配置不同。"""
         t_eval = np.array([0.0, 900.0, 1800.0])
         baseline = _propagate(
             ecom_system,
@@ -234,7 +234,7 @@ class TestEcomPeriodicTerms:
         assert components[0][0] == pytest.approx(components[1][0], abs=1e-6)
 
     def test_radial_state_falls_back_to_fixed_axis(self, ecom_system):
-        """r 与 v 平行或 v 为零时轨道法向回退，加速度有限且与回退定义一致。"""
+        """r 与 v 平行或 v 为零时轨道法向改用备用定义，加速度有限且与该定义一致。"""
         et = ecom_system.spice.utc_to_et("2025-06-21T11:00:06")
         position = np.array([42164.0, 0.0, 0.0])
         sun_pos = np.asarray(ecom_system.spice.get_body_state("SUN", et, "J2000", "EARTH")[:3])

@@ -2,22 +2,22 @@
 //!
 //! 把 `pxform`/`sxform` 的剩余 FFI 路径换成纯 Rust：
 //!
-//! - **池**：`FK_STORE` / `TPCK_STORE` 与 `native_spk::STORE` 同款
-//!   （load 幂等 = 先移除旧同路径再追加；查询克隆 `Arc` 快照不持锁求值；
-//!   逆序扫描 = 后加载者生效，对齐 CSPICE 内核池）。BPC 段不建新池：
+//! - **池**：`FK_STORE` / `TPCK_STORE` 与 `native_spk::STORE` 语义相同
+//!   （load 幂等 = 先移除旧同路径再追加，查询克隆 `Arc` 快照不持锁求值，
+//!   逆序扫描 = 后加载者生效，与 CSPICE 内核池一致）。BPC 段不建新池：
 //!   直接读 `native_spk` 快照（卸载/重载语义天然同步）。
 //! - **帧图**：`pxform`/`sxform` 的组合语义照搬 vendored CSPICE 的
 //!   `refchg.c`（3×3 链）/ `frmchg.c`（6×6 链）：`from` 链上行到 J2000
-//!   或命中 `to`；否则 `to` 链上行到首个公共节点；末端用 3×3 转置
+//!   或命中 `to`。否则 `to` 链上行到首个公共节点。末端用 3×3 转置
 //!   （`xpose`）或 6×6 块转置（`invstm`）折入 `from` 链。乘加顺序逐操作
-//!   一致——逐位一致的前提。
-//! - **PCK 类帧**（class 2）：`tisbod` 语义——先搜 BPC 段
+//!   一致，这是逐位一致的前提。
+//! - **PCK 类帧**（class 2）：`tisbod` 语义，即先搜 BPC 段
 //!   （`pckmat`/`pcke02`：Type 2 + 第三角 mod 2 pi + `eul2xf(3,1,3)` 重排），
 //!   无段则文本 PCK IAU 多项式 + NUT_PREC 级数（`tisbod.c` 逐操作移植）。
-//! - **TK 类帧**（class 4）：`tkfram` 语义——MATRIX 原样或 ANGLES
-//!   `eul2m` 因子化（单位换算口径与 `convrt` 一致）。
-//! - **内置帧**：`J2000`（根）、`ECLIPJ2000`（常值偏移，`chgirf` 口径）、
-//!   `ITRF93`（→ class 2 / class_id 3000）。
+//! - **TK 类帧**（class 4）：`tkfram` 语义，即 MATRIX 原样或 ANGLES
+//!   `eul2m` 因子化（单位换算的处理方式与 `convrt` 一致）。
+//! - **内置帧**：`J2000`（根）、`ECLIPJ2000`（常值偏移，按 `chgirf` 的约定）、
+//!   `ITRF93`（对应 class 2 / class_id 3000）。
 //!
 //! 依赖 `spice_ffi::name_to_id`，随 crate 无条件编译。
 
@@ -45,11 +45,11 @@ const SPD: f64 = 86400.0;
 const SPC: f64 = SPD * 36525.0;
 /// ECLIPJ2000 黄赤交角（角秒，chgirf 内置定义）。
 const OBLIQUITY_ARCSEC: f64 = 84381.448;
-/// `convrt(角度, "ARCSECONDS", "RADIANS")` 的算子口径：预乘因子
-/// pi/648000 后一次乘（与 CSPICE 逐位一致的实测口径）。
+/// `convrt(角度, "ARCSECONDS", "RADIANS")` 的运算方式：预乘因子
+/// pi/648000 后一次乘（实测与 CSPICE 逐位一致）。
 const ARCSEC_TO_RAD: f64 = std::f64::consts::PI / 648000.0;
 
-/// 帧图求值错误。全部硬失败——不存在回退 CSPICE 的路径。
+/// 帧图求值错误。全部硬失败，没有改用 CSPICE 的路径。
 #[derive(Debug, Clone, PartialEq)]
 pub enum NativeFrameError {
     UnknownFrame(String),
@@ -101,7 +101,7 @@ impl std::fmt::Display for NativeFrameError {
             ),
             NativeFrameError::ChainTooDeep { from, to } => write!(
                 f,
-                "NATIVE_FRAME_CHAIN_TOO_DEEP: {from:?} → {to:?} 帧链深超过 16（疑似环）"
+                "NATIVE_FRAME_CHAIN_TOO_DEEP: 由 {from:?} 到 {to:?} 的帧链深超过 16（疑似环）"
             ),
             NativeFrameError::BadKernel(msg) => write!(f, "NATIVE_FRAME_BAD_KERNEL: {msg}"),
         }
@@ -135,13 +135,13 @@ fn tpck_store() -> std::sync::RwLockReadGuard<'static, Vec<(PathBuf, Arc<text::T
 }
 
 /// 解析并加载 FK 到池。重复 load 同一路径幂等（先移除旧条目再追加，
-/// 保持“后加载者生效”）。解析/语义错误 → `BadKernel` 系硬错误。
+/// 保持“后加载者生效”）。解析/语义错误对应 `BadKernel` 系硬错误。
 pub fn load_fk(path: &Path, content: &str) -> Result<(), NativeFrameError> {
     let pool = text::parse_pool(content).map_err(|e| NativeFrameError::BadKernel(e.to_string()))?;
     let fk =
         text::FkFile::from_pool(&pool).map_err(|e| NativeFrameError::BadKernel(e.to_string()))?;
-    // FK 重定义内置名 → 硬报错（内置表优先级高于 FK，重定义只会造成
-    // “装了不生效”的错觉，直接拒绝）。
+    // FK 重定义内置名时报硬错误并直接拒绝（内置表优先级高于 FK，重定义只会
+    // 造成“装了不生效”的错觉）。
     for name in fk.name_to_id.keys() {
         if is_builtin_name(name) {
             return Err(NativeFrameError::BadKernel(format!(
@@ -238,7 +238,7 @@ enum Node {
     J2000,
     /// ECLIPJ2000（frame 17）：到 J2000 的常值旋转。
     EclipJ2000,
-    /// class 2 PCK 帧：`tisbod` 语义（BPC 段优先，回退文本池）。
+    /// class 2 PCK 帧：`tisbod` 语义（BPC 段优先，无段时改用文本池）。
     Pck { class_id: i32, name: String },
     /// class 4 TK 帧：常值旋转到 `relative`。
     Tk { name: String, spec: text::TkSpec },
@@ -255,8 +255,8 @@ impl Node {
     }
 }
 
-/// 帧名（大小写不敏感）→ 节点。顺序：内置表 → FK 池 `FRAME_<NAME>` →
-/// `IAU_<BODY>` 模式 → 否则 `UnknownFrame`。
+/// 由帧名（大小写不敏感）解析节点。查找顺序是内置表、FK 池 `FRAME_<NAME>`、
+/// `IAU_<BODY>` 模式，都不命中则返回 `UnknownFrame`。
 fn resolve(name: &str) -> Result<Node, NativeFrameError> {
     let upper = name.trim().to_ascii_uppercase();
     match upper.as_str() {
@@ -304,7 +304,7 @@ fn resolve(name: &str) -> Result<Node, NativeFrameError> {
             }
         }
     }
-    // IAU_<BODY> 模式：class_id = 天体本体 ID（IAU_EARTH→399、IAU_MOON→301，
+    // IAU_<BODY> 模式：class_id = 天体本体 ID（IAU_EARTH 对应 399、IAU_MOON 对应 301，
     // 与 pck00010 的 BODY399_/BODY301_ 键一致）。
     if let Some(body_name) = upper.strip_prefix("IAU_") {
         if let Some(class_id) = iau_body_id(body_name) {
@@ -317,11 +317,11 @@ fn resolve(name: &str) -> Result<Node, NativeFrameError> {
     Err(NativeFrameError::UnknownFrame(name.trim().to_string()))
 }
 
-/// `IAU_<天体名>` → class_id（天体**本体**号，非质心号）。
+/// 由 `IAU_<天体名>` 得到 class_id（天体本体号，非质心号）。
 ///
 /// 与 [`crate::spice_ffi::name_to_id`] 的质心映射刻意不同：IAU_* 帧的
-/// class_id 是天体本体号（pck00010 的 BODY199_/BODY299_/… 键）；CSPICE 的
-/// `bodn2c` 对行星名返回本体号（MERCURY→199），而 BODY_ALIASES 为第三体
+/// class_id 是天体本体号（pck00010 的 BODY199_/BODY299_/… 键）。CSPICE 的
+/// `bodn2c` 对行星名返回本体号（MERCURY 对应 199），而 BODY_ALIASES 为第三体
 /// 摄动把行星名映射到质心号。本表只服务 IAU_* 帧解析，数字串按 NAIF ID
 /// 直取（IAU_199 语义）。
 fn iau_body_id(name: &str) -> Option<i32> {
@@ -345,7 +345,7 @@ fn iau_body_id(name: &str) -> Option<i32> {
 // 腿（leg）求值
 // ---------------------------------------------------------------------------
 
-/// 一条上行的链腿：`X(node → parent)`。3×3 与 6×6 形式一并给出——
+/// 一条上行的链腿：`X(node → parent)`。3×3 与 6×6 形式一并给出，因为
 /// `pxform` 走 3×3 链（refchg）、`sxform` 走 6×6 链（frmchg），两者在
 /// CSPICE 内是独立组合路径，数值上不保证相同。
 #[derive(Debug, Clone)]
@@ -369,22 +369,22 @@ impl Leg {
     }
 }
 
-/// 节点 → (上行腿, 父节点名)。
+/// 由节点得到 (上行腿, 父节点名)。
 fn node_leg(node: &Node, et: f64) -> Result<(Leg, String), NativeFrameError> {
     match node {
         Node::J2000 => Err(NativeFrameError::BadKernel(
             "J2000 是惯性根，无上行腿".into(),
         )),
         Node::EclipJ2000 => {
-            // chgirf：trans(17) = R(1, +epsilon)（“J2000 → 帧”）；irfrot(17, 1)
-            // = trans(17)^T = X(ECLIPJ2000 → J2000)（et=0 oracle 实测钉死）。
+            // chgirf：trans(17) = R(1, +epsilon)（由 J2000 转到该帧）。irfrot(17, 1)
+            // = trans(17)^T = X(ECLIPJ2000 转 J2000)（按 et=0 的 oracle 实测结果固定）。
             let eps = OBLIQUITY_ARCSEC * ARCSEC_TO_RAD;
             Ok((Leg::constant(xpose(&rotate(1, eps))), "J2000".into()))
         }
         Node::Tk { spec, .. } => {
             // tkfram.c 的 ANGLES 路径：eul2m(angles[0], angles[1], angles[2],
-            // axes[0], axes[1], axes[2]) —— C 的 eul2m(angle3,…,axis3,…) 把
-            // angles[0] 作为最左因子；本仓 eul2m(a1,…) 把 a1 作为最右因子，
+            // axes[0], axes[1], axes[2])。C 的 eul2m(angle3,…,axis3,…) 把
+            // angles[0] 作为最左因子。本仓 eul2m(a1,…) 把 a1 作为最右因子，
             // 故实参按位反转。
             let r3 = match spec {
                 text::TkSpec::Matrix { m, .. } => *m,
@@ -427,7 +427,7 @@ fn node_leg(node: &Node, et: f64) -> Result<(Leg, String), NativeFrameError> {
 }
 
 /// `tisbod("J2000", class_id, et)`：返回 `X(J2000 → 体固)` 6×6。
-/// BPC 段优先（`pckmat`），无段回退文本 PCK（IAU 多项式）。
+/// BPC 段优先（`pckmat`），无段时改用文本 PCK（IAU 多项式）。
 fn pck_tsipm(class_id: i32, name: &str, et: f64) -> Result<[[f64; 6]; 6], NativeFrameError> {
     if let Some((bytes, seg)) = find_bpc_segment(class_id, et) {
         if seg.dtype != 2 {
@@ -442,7 +442,7 @@ fn pck_tsipm(class_id: i32, name: &str, et: f64) -> Result<[[f64; 6]; 6], Native
                     frame_id: seg.frame,
                 });
             }
-            // irfrot(1, 17) = trans(17)·trans(1)^T = X(J2000 → ECLIPJ2000)
+            // irfrot(1, 17) = trans(17)·trans(1)^T = X(J2000 转 ECLIPJ2000)
             // = rotate(1, +epsilon)（未转置）。
             let eps = OBLIQUITY_ARCSEC * ARCSEC_TO_RAD;
             let req2pc = rotate(1, eps);
@@ -501,7 +501,7 @@ fn text_pck_tsipm(class_id: i32, name: &str, et: f64) -> Result<[[f64; 6]; 6], N
         });
     };
     let body = &tpck.bodies[&class_id];
-    // NUT_PREC_ANGLES 按 `zzbodbry`（百位收缩到系统质心）查表；
+    // NUT_PREC_ANGLES 按 `zzbodbry`（百位收缩到系统质心）查表。
     // 级数系数按天体本键查（bodvcd/bodfnd 的 body）。
     let refid = barycenter(class_id);
     let angles = tpck.nut_prec_angles.get(&refid);
@@ -522,7 +522,7 @@ fn text_pck_tsipm(class_id: i32, name: &str, et: f64) -> Result<[[f64; 6]; 6], N
     let tc = et / SPC;
 
     // 时间多项式（tisbod.c 原样的 Horner 一次式）与导数：
-    // RA/DEC 用 tc，W 用 td；导数除以 t（或 d）换算成每秒。
+    // RA/DEC 用 tc，W 用 td。导数除以 t（或 d）换算成每秒。
     let ra0 = body.ra[0] + tc * (body.ra[1] + tc * body.ra[2]);
     let dec0 = body.dec[0] + tc * (body.dec[1] + tc * body.dec[2]);
     let w0 = body.pm[0] + td * (body.pm[1] + td * body.pm[2]);
@@ -534,7 +534,7 @@ fn text_pck_tsipm(class_id: i32, name: &str, et: f64) -> Result<[[f64; 6]; 6], N
     let mut dw = (body.pm[1] + (td * 2.) * body.pm[2]) / SPD;
 
     // 相位角（nphsco = 2 的公共分支）：theta = (a + tc·b)·rpd，
-    // dtheta = b/t·rpd；正弦/余弦及其导数入表。
+    // dtheta = b/t·rpd。正弦/余弦及其导数入表。
     let mut sinth = vec![0.0_f64; nphase];
     let mut costh = vec![0.0_f64; nphase];
     let mut dsinth = vec![0.0_f64; nphase];
@@ -552,7 +552,7 @@ fn text_pck_tsipm(class_id: i32, name: &str, et: f64) -> Result<[[f64; 6]; 6], N
         }
     }
     // 级数修正（vdotg 语义：先整段点积再叠加）。
-    // DEC 配 cos、RA/PM 配 sin（pck.req 口径，tisbod.c 原样）。
+    // DEC 配 cos、RA/PM 配 sin（pck.req 的约定，tisbod.c 原样）。
     if let Some(ac) = body.nut_ra.as_deref() {
         let mut dot = 0.0_f64;
         for j in 0..na {
@@ -590,7 +590,7 @@ fn text_pck_tsipm(class_id: i32, name: &str, et: f64) -> Result<[[f64; 6]; 6], N
         dw += ddot;
     }
 
-    // 度 → 弧度，W mod 2 pi，转 Euler（phi = RA + pi/2，delta = pi/2 - DEC）。
+    // 度转弧度，W mod 2 pi，转 Euler（phi = RA + pi/2，delta = pi/2 - DEC）。
     let ra = ra * RPD;
     let dec = dec * RPD;
     let mut w = w * RPD;
@@ -621,7 +621,7 @@ fn barycenter(body: i32) -> i32 {
 // pxform / sxform（refchg / frmchg 组合语义）
 // ---------------------------------------------------------------------------
 
-/// 上行链：从 `start` 走到 J2000 或命中 `stop`。返回 (帧名链, 腿链)；
+/// 上行链：从 `start` 走到 J2000 或命中 `stop`。返回 (帧名链, 腿链)。
 /// 帧名链含起点与终点（终点 = J2000 或 stop），腿链比帧名链短一。
 fn walk_chain(
     start: &Node,
@@ -654,7 +654,7 @@ fn walk_chain(
 }
 
 /// 折叠腿链（右折叠，等价 `zzrxr`/`zzmsxf` 的“后项·前项”链乘）：
-/// acc = L1；acc = Lk·acc；空链 = 单位阵。
+/// 先取 acc = L1，再令 acc = Lk·acc。空链 = 单位阵。
 fn fold3(legs: &[[[f64; 3]; 3]]) -> [[f64; 3]; 3] {
     let mut acc = match legs.first() {
         Some(l) => *l,
@@ -686,8 +686,8 @@ fn fold6(legs: &[[[f64; 6]; 6]]) -> [[f64; 6]; 6] {
 
 /// `pxform`：返回 `from → to` 在 `et` 时刻的 3×3 旋转矩阵（行主序）。
 ///
-/// 组合语义照搬 `refchg.c`：`from` 链上行至 J2000 或命中 `to`；命中即
-/// 直接折叠；否则 `to` 链上行至首个公共节点，末端 `xpose` 折入。
+/// 组合语义照搬 `refchg.c`：`from` 链上行至 J2000 或命中 `to`。命中即
+/// 直接折叠。否则 `to` 链上行至首个公共节点，末端 `xpose` 折入。
 pub fn pxform(from: &str, to: &str, et: f64) -> Result<[[f64; 3]; 3], NativeFrameError> {
     let from_node = resolve(from)?;
     let to_node = resolve(to)?;
@@ -701,7 +701,7 @@ pub fn pxform(from: &str, to: &str, et: f64) -> Result<[[f64; 3]; 3], NativeFram
         .map(|f| f.as_str() == to_name)
         .unwrap_or(false)
     {
-        // from 链直接命中 to（CSPICE：frame[node] == frame2 →
+        // from 链直接命中 to（CSPICE：frame[node] == frame2 时调用
         // zzrxr(rot, node-1)）。
         let mut acc = legs1[0].r3;
         for leg in &legs1[1..] {
@@ -714,18 +714,22 @@ pub fn pxform(from: &str, to: &str, et: f64) -> Result<[[f64; 3]; 3], NativeFram
     let pos2 = frames2
         .iter()
         .position(|f| frames1.iter().any(|g| g == f))
-        .ok_or_else(|| NativeFrameError::BadKernel(format!("帧链无公共节点: {from:?} → {to:?}")))?;
+        .ok_or_else(|| {
+            NativeFrameError::BadKernel(format!("帧链无公共节点: 由 {from:?} 到 {to:?}"))
+        })?;
     // 公共节点在 from 链上的位置（CSPICE zzrxr(rot, cmnode)：rot[1..cmnode]
     // 是 from 链到公共节点的腿，rot[cmnode] 被 xpose 的 to 链覆盖）。
     let pos1 = frames1
         .iter()
         .position(|f| *f == frames2[pos2])
-        .ok_or_else(|| NativeFrameError::BadKernel(format!("帧链无公共节点: {from:?} → {to:?}")))?;
-    // to 链折叠到公共节点：X(to → common)。
+        .ok_or_else(|| {
+            NativeFrameError::BadKernel(format!("帧链无公共节点: 由 {from:?} 到 {to:?}"))
+        })?;
+    // to 链折叠到公共节点：X(to 转 common)。
     let r2: Vec<[[f64; 3]; 3]> = legs2[..pos2].iter().map(|l| l.r3).collect();
     let to_common = fold3(&r2);
     // from 链折叠到公共节点，末端 xpose(to_common) 折入
-    // （refchg.c：xpose(rot2) → rot[cmnode] → zzrxr(rot, cmnode)）。
+    // （refchg.c：xpose(rot2) 写入 rot[cmnode]，再 zzrxr(rot, cmnode)）。
     let mut r1: Vec<[[f64; 3]; 3]> = legs1[..pos1].iter().map(|l| l.r3).collect();
     r1.push(xpose(&to_common));
     Ok(fold3(&r1))
@@ -759,11 +763,15 @@ pub fn sxform(from: &str, to: &str, et: f64) -> Result<[[f64; 6]; 6], NativeFram
     let pos2 = frames2
         .iter()
         .position(|f| frames1.iter().any(|g| g == f))
-        .ok_or_else(|| NativeFrameError::BadKernel(format!("帧链无公共节点: {from:?} → {to:?}")))?;
+        .ok_or_else(|| {
+            NativeFrameError::BadKernel(format!("帧链无公共节点: 由 {from:?} 到 {to:?}"))
+        })?;
     let pos1 = frames1
         .iter()
         .position(|f| *f == frames2[pos2])
-        .ok_or_else(|| NativeFrameError::BadKernel(format!("帧链无公共节点: {from:?} → {to:?}")))?;
+        .ok_or_else(|| {
+            NativeFrameError::BadKernel(format!("帧链无公共节点: 由 {from:?} 到 {to:?}"))
+        })?;
     let x2: Vec<[[f64; 6]; 6]> = legs2[..pos2].iter().map(|l| l.x6).collect();
     let to_common = fold6(&x2);
     let mut x1: Vec<[[f64; 6]; 6]> = legs1[..pos1].iter().map(|l| l.x6).collect();

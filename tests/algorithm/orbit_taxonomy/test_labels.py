@@ -1,10 +1,10 @@
-"""orbit_taxonomy 标签词汇测试：43 标签全集、规范字符串、解析与图例。"""
+"""orbit_taxonomy 标签术语清单测试：43 标签全集、规范字符串、解析与图例。"""
 
 from __future__ import annotations
 
 import pytest
 
-from e2m2e.data.catalog.terminology import (  # ADR 0044：词表已迁数据层
+from e2m2e.data.catalog.terminology import (  # ADR 0044：术语清单已迁数据层
     TAXONOMY,
     TAXONOMY_BY_CANONICAL,
     Hemisphere,
@@ -99,7 +99,7 @@ def test_parse_rejects_unknown():
 
 
 def test_structured_fields():
-    """结构化字段的语义载荷抽查。"""
+    """结构化字段语义的抽查。"""
     halo = parse_taxonomy_label("halo_l2_southern")
     assert halo.category is TaxonomyCategory.LIBRATION_POINT
     assert halo.family == "halo"
@@ -137,6 +137,6 @@ def test_legend_shape():
         }
     assert legend["resonant_2_1"]["resonance_p"] == 2
     assert legend["resonant_2_1"]["resonance_q"] == 1
-    # 词表条目的方向未限定（同一规范串同时承载顺行与逆行成员）
+    # 术语清单条目的方向未限定（同一规范串同时承载顺行与逆行成员）
     assert legend["resonant_2_1"]["resonance_direction"] is None
     assert legend["distant_retrograde"]["category"] == "moon_centered"

@@ -2,7 +2,7 @@
 
 ``EPPRSystem`` 与 ``EPPRDynamics`` 构成 ADR 0027 模型阶梯的一对新槽位：状态与
 CR3BP 同为无量纲（时间单位 t_c、长度单位 lstar），但坐标系为真实星历
-驱动的 EPPR（x_hat 地球→月球、z_hat 瞬时轨道角动量、长度尺度 = 瞬时地月距离 d(t)）。
+驱动的 EPPR（x_hat 由地球指向月球、z_hat 瞬时轨道角动量、长度尺度 = 瞬时地月距离 d(t)）。
 主星固定在 EPPR 无量纲 (-mu,0,0) 与 (1-mu,0,0)，帧量与各天体的 GM 由
 ``EPPRFrameModel`` 从同一星历查询路径供给。
 
@@ -27,21 +27,21 @@ class EPPRSystem(System):
     第三体（默认太阳）只进入 ``EPPRDynamics`` 的直接引力项，位置与 GM 由帧量模型
     给出，配置为空时方程退回两主星模型。
 
-    两主星的 GM 与第三体同口径，都取已加载星历内核的基准（ADR 0048 决策 1），由
+    两主星的 GM 与第三体同源，都取已加载星历内核的基准（ADR 0048 决策 1），由
     帧量模型经 ``SPICEManager.get_gm`` 给出，运动方程按 ``t_c^2/lstar^3`` 换算成
     无量纲系数。``mu`` 只决定两主星的无量纲位置与质心偏移，不随内核改变。默认内核
-    de440s 的口径是 DE440，与 CR3BP 的 DE421 基准并存时两主星无量纲 GM 之和不再是
+    de440s 的 GM 取自 DE440，与 CR3BP 的 DE421 基准并存时两主星无量纲 GM 之和不再是
     1，相对差 -1.6e-8。不带 SPICE 的合成帧量模型没有星历 GM，两主星退回 ``1 - mu``
     与 ``mu``。
 
-    不实现 ``get_body_position``（基类契约：非星历系统不提供，调用抛
+    不实现 ``get_body_position``（基类约定：非星历系统不提供，调用抛
     ``NotImplementedError``）：EPPR 状态下主／次天体固定于无量纲 (-mu,0,0) 与
-    (1-mu,0,0)，且返回值会是 EPPR 无量纲量而非 ``EphemerisSystem`` 的 km 口径，
-    仓内亦无消费者。
+    (1-mu,0,0)，且返回值会是 EPPR 无量纲量而非 ``EphemerisSystem`` 的 km 单位，
+    仓内亦无调用方。
 
     不暴露 ``primary_radius_km`` / ``secondary_radius_km``：EPPR 的长度单位是瞬时
     地月距离 d(t)，静态 km 半径没有固定的无量纲对应，``Dynamics`` 的碰撞终止
-    （按特征尺度静态归一）在此帧下不成立；``propagate(collision_detection=True)``
+    （按特征尺度静态归一）在此帧下不成立。``propagate(collision_detection=True)``
     会以“须先注入 body-radius”明确报错，而不是给出尺度错误的碰撞面。
     """
 
@@ -58,12 +58,12 @@ class EPPRSystem(System):
 
         Args:
             cr3bp_system: 提供 mu、特征尺度与天体名的 CR3BP 系统。
-            spice: ``SPICEManager``；``frame_model`` 未给出时必填（否则
+            spice: ``SPICEManager``。``frame_model`` 未给出时必填（否则
                 ``TypeError``）。
-            et0: 参考历元 SPICE ET 秒（无因次时间 tau = 0 对应时刻）。
-            frame_model: 显式帧量模型（测试注入合成星历用）；给出时第三体由该
+            et0: 参考历元 SPICE ET 秒（无量纲时间 tau = 0 对应时刻）。
+            frame_model: 显式帧量模型（测试注入合成星历用）。给出时第三体由该
                 模型确定。
-            third_bodies: 纳入直接引力的第三体名称，默认太阳；空序列回到两主星
+            third_bodies: 纳入直接引力的第三体名称，默认太阳。空序列回到两主星
                 模型。
 
         Raises:
@@ -121,7 +121,7 @@ class EPPRSystem(System):
             body: ``"primary"`` 或 ``"secondary"``。
 
         Returns:
-            无量纲引力参数。帧量模型带 SPICE 时取已加载星历口径的 GM 乘
+            无量纲引力参数。帧量模型带 SPICE 时取已加载星历内核的 GM 乘
             ``t_c^2/lstar^3``，与运动方程使用的值一致，否则为 CR3BP 约定的 ``1 - mu``
             与 ``mu``。
 
@@ -156,7 +156,7 @@ class EPPRSystem(System):
 
     @property
     def characteristic_time(self) -> float:
-        """特征时间 t_c (s)；未设置时回退 ``Datum.DE421.char_time_s``。"""
+        """特征时间 t_c (s)。未设置时改用 ``Datum.DE421.char_time_s``。"""
         characteristic_time = self.cr3bp_system.characteristic_time
         if characteristic_time is None:
             return float(Datum.DE421.char_time_s)
@@ -164,7 +164,7 @@ class EPPRSystem(System):
 
     @property
     def characteristic_length(self) -> float:
-        """特征长度 lstar (km)；未设置时回退 ``Datum.DE421.char_length_km``。"""
+        """特征长度 lstar (km)。未设置时改用 ``Datum.DE421.char_length_km``。"""
         characteristic_length = self.cr3bp_system.characteristic_length
         if characteristic_length is None:
             return float(Datum.DE421.char_length_km)

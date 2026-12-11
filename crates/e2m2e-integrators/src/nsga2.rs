@@ -1,7 +1,7 @@
 //! NSGA-II 演化算子（纯 Rust 数值内核）。
 //!
 //! 目标函数评估、随机数生成和代际编排留在 Python：前两者分别承载 Python
-//! 回调/ProcessPoolExecutor 契约与既有 NumPy 种子语义。本模块接收已生成的
+//! 回调/ProcessPoolExecutor 的接口约定与既有 NumPy 种子语义。本模块接收已生成的
 //! 随机抽样，执行约束非支配排序、选择和变异算子。
 
 use std::cmp::Ordering;
@@ -27,7 +27,7 @@ fn validate_population(fit: &[Vec<f64>], viol: &[f64]) -> PyResult<usize> {
     Ok(n_obj)
 }
 
-/// 对齐 NumPy 升序 argsort 的标量顺序：-0.0 与 0.0 相等，NaN 排在末尾。
+/// 与 NumPy 升序 argsort 的标量顺序一致：-0.0 与 0.0 相等，NaN 排在末尾。
 fn numpy_argsort_order(a: f64, b: f64) -> Ordering {
     match a.partial_cmp(&b) {
         Some(order) => order,
@@ -243,7 +243,7 @@ fn validate_draws(draws: &[f64], expected: usize, name: &str) -> PyResult<()> {
 
 /// 执行 SBX 交叉与多项式变异。
 ///
-/// 随机抽样由 Python 按既有条件分支顺序准备；未使用的位置允许为 NaN。
+/// 随机抽样由 Python 按既有条件分支顺序准备。未使用的位置允许为 NaN。
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
 pub fn nsga2_variation_py(

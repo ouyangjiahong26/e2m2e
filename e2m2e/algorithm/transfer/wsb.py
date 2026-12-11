@@ -2,14 +2,14 @@
 
 弱稳定边界（Weak Stability Boundary）转移利用地月 BCR4BP 动力学中的
 太阳引力摄动，在近月点附近使航天器的相对月球 Kepler 能量 H_2 < 0
-（弹道捕获判据——无需制动脉冲即被月球束缚），自然被月球捕获后可由
+（弹道捕获判据，即无需制动脉冲即被月球束缚），自然被月球捕获后可由
 小量圆化脉冲稳定。总 Delta v 仅来自出发脉冲和到达脉冲。
 
 搜索空间：sun_phase × departure_phase × tof 三维网格。默认 Rust 后端把
-候选参数化、BCR4BP 传播、截面检测和筛选交给 Rayon；Python 实现只在调用方
-显式指定 ``backend="python"`` 时作为等价性参照，绝不自动回退。
+候选参数化、BCR4BP 传播、截面检测和筛选交给 Rayon。Python 实现只在调用方
+显式指定 ``backend="python"`` 时作为等价性参照，绝不自动降级。
 
-BCR4BP 旋转系→惯性系速度修正：
+由 BCR4BP 旋转系换算到惯性系的速度修正：
 
     ``v_rel_moon = (vx - y, vy + x - (1-mu), vz)``
 
@@ -64,11 +64,11 @@ class WsbSearchParams:
         tof_range: 飞行时间范围 (min, max)，天（WSB 典型 90-150 天）
         n_tof: TOF 网格点数
         tli_speed_factor: TLI 脉冲速度与逃逸速度之比。典型值 < 1
-            （如 0.99，远地点略超月球轨道的奔月轨道）；= 1 为抛物线逃逸
-        rtol: 传播相对容差（网格筛选级，粗干精化；精化由 ThreeBodyLambert 打靶负责）
+            （如 0.99，远地点略超月球轨道的奔月轨道）。= 1 为抛物线逃逸
+        rtol: 传播相对容差（网格筛选级，粗干精化，精化由 ThreeBodyLambert 打靶负责）
         atol: 传播绝对容差（同上）
         max_steps: 筛选阶段单条轨迹最大积分步数（仅 Rust 后端生效）。超过
-            即判为传播失败丢弃；真候选典型几百步，深混沌擦月轨迹需几十万步
+            即判为传播失败丢弃。真候选典型几百步，深混沌擦月轨迹需几十万步
             且无筛选价值。Python 参照后端不截断，保持精确语义
         n_propagation_samples: 传播采样点数
         perilune_alt_min: 近月点高度下限 (km)
@@ -120,7 +120,7 @@ class WsbCandidate:
 
     飞越段 Delta v = 0，总 Delta v = 出发脉冲 + 到达脉冲。
     ``dv_departure`` / ``dv_arrival`` / ``total_dv`` 均为无量纲
-    （× 系统特征速度得 km/s；产自 BCR4BP 搜索）。
+    （× 系统特征速度得 km/s，由 BCR4BP 搜索得到）。
     """
 
     sun_phase0: float
@@ -170,7 +170,7 @@ def compute_kepler_energy_moon(state: np.ndarray, mu: float) -> float:
     rx, ry, rz = x - moon_x, y, z
     r_moon = math.sqrt(rx * rx + ry * ry + rz * rz)
 
-    # 旋转系→惯性系速度修正，减去月球惯性速度 (0, 1-mu, 0)
+    # 由旋转系换算到惯性系的速度修正，减去月球惯性速度 (0, 1-mu, 0)
     rel_vx = vx - y
     rel_vy = vy + x - moon_x
     rel_vz = vz
@@ -194,7 +194,7 @@ def search_wsb_trajectories(
 
     默认 ``backend='rust'``：BCR4BP 传播、近月点检测、候选筛选和 Rayon
     并行均在 Rust 内完成。``backend='python'`` 仅供显式等价性对照，绝不
-    在 Rust 扩展缺失或运行失败时自动回退。
+    在 Rust 扩展缺失或运行失败时自动降级。
     """
     if backend not in ("rust", "python"):
         raise ValueError("backend 须为 'rust' 或 'python'")
@@ -251,7 +251,7 @@ def wsb_search_rust(
 ) -> tuple[list[dict[str, Any]], int, int]:
     """WSB 三维网格搜索的 Rust 后端。
 
-    参数全部是已无量纲化的 POD 数值；BCR4BP 传播、截面求精和候选筛选均在
+    参数全部是已无量纲化的 POD 数值。BCR4BP 传播、截面求精和候选筛选均在
     Rust 内完成。``parallel=None`` 时由 ``E2M2E_WSB_PARALLEL`` 控制 Rayon。
     """
     from ...integrators import require_rust_extension, wsb_search_py
@@ -335,7 +335,7 @@ def _search_wsb_trajectories_rust(
     if system.characteristic_length is None or system.characteristic_time is None:
         raise ValueError("system 必须设置 characteristic_length 与 characteristic_time")
 
-    # 搜索级容差直接由 WsbSearchParams 提供；实际传播由 Rust 核完成。
+    # 搜索级容差直接由 WsbSearchParams 提供。实际传播由 Rust 核完成。
     candidates, n_propagation_failures, n_perilune_in_window = wsb_search_rust(
         departure_state,
         target_state,
@@ -392,8 +392,8 @@ def _search_wsb_trajectories_rust(
             FailureCause.DIVERGENCE_DETECTED,
             "全部 WSB 网格点传播失败",
         )
-    # 筛选漏斗诊断：零候选时报告卡在哪一环，而非笼统的
-    # “未找到可行候选”。近月点高度窗无命中是几何/参数化问题；
+    # 逐级筛选的诊断：零候选时报告停在哪一级，而非笼统的
+    # “未找到可行候选”。近月点高度窗无命中是几何/参数化问题。
     # 有命中但零候选则是 H_2/Delta v 筛选拦截。
     funnel = (
         f"搜索未找到可行候选：传播失败 {n_propagation_failures}/{n_tasks}，"
@@ -443,7 +443,7 @@ def _search_wsb_trajectories_python(
         params: 搜索参数
 
     Returns:
-        带最终状态的候选搜索结果；可按序列方式读取候选。
+        带最终状态的候选搜索结果，可按序列方式读取候选。
     """
     if params is None:
         params = WsbSearchParams()
@@ -512,7 +512,7 @@ def _search_wsb_trajectories_python(
     else:
         # spawn 启动子进程：xdist 并行 worker 本身是多线程，fork 出的
         # 子进程继承父进程锁状态，multiprocessing 在 pytest-xdist 下实测会
-        # futex 死锁；spawn 重新初始化解释器，无继承锁，安全。
+        # futex 死锁。spawn 重新初始化解释器，无继承锁，安全。
         with ProcessPoolExecutor(
             max_workers=n_workers if n_workers is not None else os.cpu_count(),
             mp_context=multiprocessing.get_context("spawn"),
@@ -589,8 +589,8 @@ def _wsb_worker(
     )
     dynamics = BCR4BPDynamics(bcr4bp_system)
     # 网格筛选级容差：搜索只需初筛，精度由 _refine_wsb_candidate
-    # 的 ThreeBodyLambert 打靶保证；用动力学研究级默认容差会让失败组合
-    # 烧到 max_steps 才放弃（单组合秒级），全网格成本不可接受。
+    # 的 ThreeBodyLambert 打靶保证。用动力学研究级默认容差会让失败组合
+    # 积分到 max_steps 才放弃（单组合秒级），全网格成本不可接受。
     dynamics.rtol = params.rtol
     dynamics.atol = params.atol
     dynamics.max_step = math.inf
@@ -606,7 +606,7 @@ def _wsb_worker(
     n_samples = params.n_propagation_samples
     tof_dim = tof_sec / char_time
     # max_total_dv 语义为 km/s（WsbSearchParams 文档）：候选 Delta v 为无量纲，
-    # 阈值按特征速度换算到无量纲域再比较（对齐 LGA，lga._search 的做法）。
+    # 阈值按特征速度换算到无量纲域再比较（与 LGA 中 lga._search 的做法相同）。
     max_total_dv_dim = params.max_total_dv / (du_km / char_time)
     candidates: list[WsbCandidate] = []
     n_propagation_failures = 0
@@ -705,13 +705,13 @@ def _refine_wsb_candidate(
     """用 ThreeBodyLambert 打靶精化 WSB 候选。
 
     打靶段见 arrival_refine.refine_arrival_leg。与 LGA 不同，本包装无
-    “精化未改进保留网格候选”守卫：打靶收敛即无条件采纳（差异见 #747）。
+    “精化未改进保留网格候选”的检查：打靶收敛即无条件采纳（差异见 #747）。
 
-    到达段（perilune → target）用 ThreeBodyLambert 修正到达速度。
+    到达段（由 perilune 到 target）用 ThreeBodyLambert 修正到达速度。
 
     Returns:
         (精化候选, 到达段弧)。精化成功时弧为打靶重传播的整段
-        (200, 6) 会合系物理 km / km/s + 秒（ADR 0040 轨迹契约）；
+        (200, 6) 会合系物理 km / km/s + 秒（ADR 0040 轨迹数据约定）。
         打靶未收敛时弧为 None。
     """
     refined = refine_arrival_leg(

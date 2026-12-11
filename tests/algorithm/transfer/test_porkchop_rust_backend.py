@@ -1,16 +1,16 @@
 """porkchop Rust 后端：规格路径等价性、串/并位级一致、路由与错误语义。
 
-porkchop 的数值网格评估（Lambert + Delta V + 分发）全部在 Rust；Python 只做
+porkchop 的数值网格评估（Lambert + Delta V + 分发）全部在 Rust。Python 只做
 问题构造：内置终端（``OrbitTerminal``/``StateTerminal``）+ CR3BP 动力学时
-把终端规格直接交给 Rust（终端传播同步下沉）；其余终端经
+把终端规格直接交给 Rust（终端传播也由 Rust 实现）。其余终端经
 ``get_arrival_state`` 协议提取状态网格后交给同一 Rust 评估核。本文件验证：
 
-- 规格路径与协议路径逐点逐位一致——规格路径逐式复现
+- 规格路径与协议路径逐点逐位一致：规格路径逐式复现
   ``propagate_orbit_state_at_time`` 的周期取模、`linspace` 与传播参数，
   两条路径共用同一 Rust Lambert/Delta V 核。
 - ``E2M2E_PORKCHOP_PARALLEL=0`` 强制串行，与并行执行逐位一致。
 - monkeypatch / 自定义子类路由到协议路径，patch 语义生效。
-- 扩展符号缺失抛 ``RustExtensionUnavailableError``（无静默回退）。
+- 扩展符号缺失抛 ``RustExtensionUnavailableError``（不静默降级）。
 - 无效轨道（无周期）保留原 ``ValueError``。
 """
 
@@ -35,7 +35,7 @@ from e2m2e.exceptions import RustExtensionUnavailableError
 pytestmark = pytest.mark.orchestration
 
 # Lambert 中心天体 GM：CR3BP 无量纲单位下的示意值。等价性对照不依赖物理
-# 合理性；网格内容许无解组合，以同时覆盖 NaN 分支。
+# 合理性。网格内容许无解组合，以同时覆盖 NaN 分支。
 MU_CENTRAL = 1.0
 
 T_DEP = np.linspace(0.0, 1.5, 4)
@@ -66,8 +66,8 @@ def _assert_grid_equal(data: PorkchopData, ref: PorkchopData) -> None:
 class TestSpecPathEquivalence:
     """规格路径（内置终端 + CR3BP）与协议路径（get_arrival_state 提取）等价。
 
-    类级 monkeypatch 一个行为恒等的 wrapper 即迫使路由走协议路径——
-    既充当对照基准，又验证 patch 检测本身。
+    类级 monkeypatch 一个行为恒等的 wrapper 即迫使路由走协议路径，
+    它既充当对照基准，又验证 patch 检测本身。
     """
 
     def test_orbit_terminal_grid_matches_protocol_path(
@@ -185,7 +185,7 @@ class TestRouting:
         assert _builtin_grid_spec(term, term, porkchop_dynamics) is None
         with pytest.raises(ValueError, match="轨道周期无效"):
             porkchop(term, term, [0.0], [1.0], mu=MU_CENTRAL, dynamics=porkchop_dynamics)
-        # 原路径先提取终端状态、后校验 Lambert 方向；双重无效时维持该优先级。
+        # 原路径先提取终端状态、后校验 Lambert 方向。双重无效时维持该优先级。
         with pytest.raises(ValueError, match="轨道周期无效"):
             porkchop(
                 term,
@@ -199,7 +199,7 @@ class TestRouting:
 
 
 class TestExtensionMissing:
-    """扩展符号缺失即抛 RustExtensionUnavailableError，无静默回退。"""
+    """扩展符号缺失即抛 RustExtensionUnavailableError，不静默降级。"""
 
     @pytest.mark.parametrize("symbol", ["porkchop_grid_py", "porkchop_grid_states_py"])
     def test_missing_symbol_raises(self, orbit_terminals, porkchop_dynamics, monkeypatch, symbol):

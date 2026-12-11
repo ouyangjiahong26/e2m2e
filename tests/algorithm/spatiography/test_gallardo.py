@@ -1,8 +1,8 @@
 """Gallardo 半解析共振半宽测试（论文 §5.3 式 100–104，Fig. 8 定性对照）。
 
-黄金值可对式号逐一溯源：Delta R（式 103）= R(sigma_u) - R(sigma_s)、半宽（式 104）
-= sqrt(8 Delta R/3)/n(名义中心)；sigma_s/sigma_u 判稳约定（K 的 a 向 Hessian 定负）
-由 R 的极小/极大锁定。计算设置对齐 Fig. 8：共面切片、2 rho_H 近遇截断、
+参照值可对式号逐一溯源：Delta R（式 103）= R(sigma_u) - R(sigma_s)、半宽（式 104）
+= sqrt(8 Delta R/3)/n(名义中心)。sigma_s/sigma_u 判稳约定（K 的 a 向 Hessian 定负）
+由 R 的极小/极大确定。计算设置与 Fig. 8 一致：共面切片、2 rho_H 近遇截断、
 Simon 1994 月根数。
 """
 
@@ -45,7 +45,7 @@ class TestKeplerSolver:
 
 class TestWidthProfile:
     def test_formula_104_dimensions_and_conventions(self):
-        """式 104 逐项：Delta a = sqrt(8 Delta R/3)/n；sigma_s 为 R 极小（稳定）、sigma_u 极大。"""
+        """式 104 逐项：Delta a = sqrt(8 Delta R/3)/n，sigma_s 为 R 极小（稳定）、sigma_u 极大。"""
         profile = gallardo_resonance_width(2, 1, 0.5)
         c = PRIMER_DEFAULTS
         n_center = math.sqrt(c.earth_gm / profile.a_center_km**3)
@@ -110,8 +110,8 @@ class TestFig8Qualitative:
 
     def test_corotation_1to1_is_largest_and_flagged(self):
         """1:1 带系统性高估（论文 §5.3 line 959）：圆轨道切片（e=0）即达
-        全梯最大带宽（>= 2× 任一其他成员）——宽度法把它当 gateway 边界的
-        高估信号；近遇几何下个别外支（1:2）可超过它，不在本断言范围。"""
+        全梯最大带宽（>= 2× 任一其他成员），宽度法把它当 gateway 边界的
+        高估信号。近遇几何下个别外支（1:2）可超过它，不在本断言范围。"""
         result = gallardo_width_envelopes(e_grid=(0.0, 0.5), n_sigma=72, n_lambda=180)
         by_label = {env.label: env for env in result.envelopes}
         others_circular = [env.delta_a_km[0] for env in result.envelopes if env.label != "1:1_moon"]
@@ -127,7 +127,7 @@ class TestFig8Qualitative:
 
 class TestGammaConvention:
     def test_varpi_offset_is_physical_not_gamma_shift(self):
-        """拱线几何（varpi-varpi_moon）改变 Delta R——它与 gamma 平移不同，gamma 只平移 R(sigma)。"""
+        """拱线几何（varpi-varpi_moon）改变 Delta R，这与 gamma 平移不同，gamma 只平移 R(sigma)。"""
         anti = gallardo_resonance_width(3, 1, 0.5, varpi_offset_deg=180.0)
         aligned = gallardo_resonance_width(3, 1, 0.5, varpi_offset_deg=0.0)
         assert anti.delta_r_km2_s2 != pytest.approx(aligned.delta_r_km2_s2, rel=1e-6)

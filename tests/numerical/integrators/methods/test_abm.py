@@ -36,7 +36,7 @@ def test_multistep_step_history_length_validation():
     def f(t, y):  # noqa: ARG001
         return np.array([y[1], -y[0]])
 
-    # ABM 需要 4 个导数样本；传 3 个 → 报错。
+    # ABM 需要 4 个导数样本。传 3 个则报错。
     with pytest.raises(ValueError):
         multistep_step(MultistepMethod.ABM, 0.0, y0, 0.1, 1e-12, f, [[0, -1]] * 3)
 
@@ -93,7 +93,7 @@ def test_abm_convergence_is_fourth_order():
 def test_abm_leo_j2_matches_dop853():
     """ABM 小定步长传播约 1 天，与 scipy DOP853 一致（< 1e-6）。
 
-    ABM 是定步长，落在目标最近的 h 整数倍处；对照用 DOP853 稠密输出
+    ABM 是定步长，落在目标最近的 h 整数倍处。对照用 DOP853 稠密输出
     在 ABM 实际到达的 t 处取值。
     """
     rhs, y0, t_span = normalized_leo_j2(days=1.0)
@@ -109,8 +109,8 @@ def test_abm_leo_j2_matches_dop853():
 def test_abm_step_size_change_requires_restart():
     """不换 history 直接改步长会发散。
 
-    陈旧（间距错误）的 history 会让预测器吃入垃圾导数样本，结果偏离
-    重新初始化后的参考很远。本测试记录定步长契约，不断言具体数值。
+    陈旧（间距错误）的 history 会让预测器使用错误的导数样本，结果偏离
+    重新初始化后的参考很远。本测试记录定步长的使用约定，不断言具体数值。
     """
     rhs, y0, t_span = normalized_leo_j2(days=0.2)
     h = 0.01

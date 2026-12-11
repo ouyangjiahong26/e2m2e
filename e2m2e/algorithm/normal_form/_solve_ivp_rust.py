@@ -5,10 +5,10 @@
 让调用方改动最小。
 
 不支持：
-- ``dense_output=True`` （Rust 侧无稠密输出插值器）→ 用密集 ``t_eval`` 替代
+- ``dense_output=True``：Rust 侧无稠密输出插值器，用密集 ``t_eval`` 替代
 
-复值 Lie 流（QF↔CM）不经本适配器，整链下沉到
-``qf_to_cm_py`` / ``cm_to_qf_py``（12 实维分裂）。
+复值 Lie 流（QF 与 CM 之间）不经本适配器，整条链由
+``qf_to_cm_py`` / ``cm_to_qf_py`` 实现（12 实维分裂）。
 """
 
 from __future__ import annotations
@@ -61,7 +61,7 @@ def solve_ivp_rust(
 ) -> _RustOdeResult:
     """用 Rust solve_ivp_py 替代 ``scipy.integrate.solve_ivp``。
 
-    ``method``、``dense_output``、``**kwargs`` 接受但不生效——仅用于兼容 scipy
+    ``method``、``dense_output``、``**kwargs`` 接受但不生效，仅用于兼容 scipy
     调用签名。Rust 侧固定使用 DOP853。
 
     Args:
@@ -104,9 +104,9 @@ def solve_ivp_rust(
         if t_arr.size == 0:
             t_arr = np.array([t0, tf], dtype=float)
 
-    # Rust solve_ivp_py 在 t_eval 稀疏时，自适应步长可能被输出网格绑架
+    # Rust solve_ivp_py 在 t_eval 稀疏时，自适应步长可能受输出网格支配
     # （只在 t_eval 点评估，内部步长过大导致误差失控）。当 t_eval 点间距
-    # 大于 span 的 1/10 时，显式设 max_step 为 span/20 兜底。
+    # 大于 span 的 1/10 时，显式设 max_step 为 span/20 作为补充限制。
     span = abs(tf - t0)
     effective_max_step = max_step
     if effective_max_step is None and t_arr.size <= 10 and span > 0:

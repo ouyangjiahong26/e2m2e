@@ -49,7 +49,7 @@ class _ConstantVelocityDynamics:
 
 
 class _NoStmDynamics(_ConstantVelocityDynamics):
-    """返回状态但丢弃状态转移矩阵，用于契约错误路径。"""
+    """返回状态但丢弃状态转移矩阵，用于不满足接口约定的错误路径。"""
 
     def propagate(
         self,
@@ -142,7 +142,7 @@ class TestFormationCrlb:
         np.testing.assert_allclose(result.joint_covariance, expected, rtol=1e-10, atol=1e-12)
 
     def test_result_reports_design_time_marker_and_shapes(self):
-        """结果明确标注设计期口径，且各输出形状与轨迹对齐。"""
+        """结果明确标注为设计期 CRLB，且各输出形状与轨迹对齐。"""
         trajectory_a, trajectory_b, covariance, sigma = _linear_case()
         result = formation_crlb(
             trajectory_a,

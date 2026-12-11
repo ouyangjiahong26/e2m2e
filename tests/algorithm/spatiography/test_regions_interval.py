@@ -1,8 +1,8 @@
 """区间化分区判定（classify_state_interval，issue #785）的理论测试。
 
-DA 数值底座来自 #784 原语：判据链按截断 Taylor 多项式保守包围。包围口径
-是多项式包围而非解析验证性包围，Monte Carlo 包含性断言带 1e-9 容差吸收
-O(|h|^(k+1)) 截断余项；DA 上下文是进程级全局状态，实现内部每次调用自建，
+DA 数值的公共基础来自 #784 原语：判据链按截断 Taylor 多项式保守包围。包围
+方式是多项式包围而非解析验证性包围，蒙特卡洛包含性断言带 1e-9 容差吸收
+O(|h|^(k+1)) 截断余项。DA 上下文是进程级全局状态，实现内部每次调用自建，
 测试不跨调用持 Da 对象。
 """
 
@@ -42,7 +42,7 @@ _H = int(RegionId.HELIOCENTRIC)
 
 
 def test_zero_width_anchor_bitwise_matches_point_classification():
-    """零宽锚：半宽全零退化为点判定，各标量复制为退化区间（精确相等）。"""
+    """宽度为零的锚点：半宽全零退化为点判定，各标量复制为退化区间（精确相等）。"""
     state = [0.5, 0.1, 0.0, 0.0, 1.0, 0.0]
     diag = classify_state(state, frame="synodic_barycentric_nd", system=_SYS)
     result = classify_state_interval(state, [0.0] * 6, frame="synodic_barycentric_nd", system=_SYS)
@@ -66,7 +66,7 @@ def test_zero_width_anchor_bitwise_matches_point_classification():
 
 
 def test_table1_interval_band_membership():
-    """table1 区间规则：退化区间回归点版口径，跨界区间只进 possible。"""
+    """table1 区间规则：退化区间回到点版判定，跨界区间只进 possible。"""
     possible, certain = classify_by_semi_major_axis_interval((0.05, 0.06), system=_SYS)
     assert possible == (_T,)
     assert certain == (_T,)
@@ -102,7 +102,7 @@ def test_interval_classifier_rejects_bad_reference():
 
 
 def test_topology_case_interval_boundaries():
-    """Case 区间：C 上界给最小 Case、下界给最大 Case；严格内部穿越才列歧义。"""
+    """Case 区间：C 上界给最小 Case、下界给最大 Case。严格内部穿越才列歧义。"""
     crits = jacobi_critical_values(_SYS)
     c1, c2, c4 = crits["C1"], crits["C2"], crits["C4"]
     assert jacobi_topology_case_interval((c1 - 0.01, c1 + 0.01), crits) == (1, 2, ("C1",))
@@ -173,7 +173,7 @@ def test_box_splitting_nested_and_monotone():
 
     ``Da.bound()`` 是区间算术保守包围，松紧随展开点不同而变化（依赖效应），
     子盒界可小幅越出全盒界：实测量级 ~5e-7 相对（z 维标称 0、r 对 z 偶对称
-    时最明显），远大于机器精度但远小于带宽；故取相对 1e-6 容差而非逐位嵌套。
+    时最明显），远大于机器精度但远小于带宽。故取相对 1e-6 容差而非逐位嵌套。
     """
     nominal = np.array([0.5, 0.1, 0.0, 0.0, 1.0, 0.0])
     h = np.full(6, 1e-3)
@@ -201,7 +201,7 @@ def test_box_splitting_nested_and_monotone():
 
 
 def test_escape_and_mixed_boxes():
-    """整盒逃逸 a=(inf,inf) 不分带（镜像点版 a=inf 跳过）；跨 0 盒上界无界。"""
+    """整盒逃逸 a=(inf,inf) 不分带（镜像点版 a=inf 跳过）。跨 0 盒上界无界。"""
     gamma = 1.0 - _SYS.mu
     r = math.hypot(0.5 + _SYS.mu, 0.1)
     v_esc = math.sqrt(2.0 * gamma / r)

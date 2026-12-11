@@ -1,7 +1,7 @@
 """ForceModel 编译传播的能力边界测试。
 
 自定义 Python 力和事件都没有对应的 compiled-forces Rust API，必须显式报错，
-不能退回 Python 力循环或 scipy 事件积分。
+不能降级到 Python 力循环或 scipy 事件积分。
 """
 
 import numpy as np
@@ -23,7 +23,7 @@ class ConstantForce(PhysicalModel):
 
 
 def test_propagate_rejects_force_without_rust_spec():
-    """有 SPICE 但力无 Rust spec（能力缺失）→ NotImplementedError。"""
+    """有 SPICE 但力无 Rust spec（能力缺失）时抛 NotImplementedError。"""
     force_model = ForceModel(FakeSystem(), forces=[ConstantForce([0.0, 0.0, 1.0])])
 
     with pytest.raises(NotImplementedError, match="无 Rust 实现"):
@@ -31,7 +31,7 @@ def test_propagate_rejects_force_without_rust_spec():
 
 
 def test_propagate_reports_spice_missing_as_resource_error():
-    """system 无 spice（资源缺失）→ RustExtensionUnavailableError（ADR 0020 决策 4 分流）。"""
+    """system 无 spice（资源缺失）抛 RustExtensionUnavailableError（ADR 0020 决策 4 分流）。"""
     from e2m2e.exceptions import RustExtensionUnavailableError
 
     force_model = ForceModel(FakeSystem(spice=None), forces=[ConstantForce([0.0, 0.0, 1.0])])
@@ -72,7 +72,7 @@ def test_finite_burn_propagation_reports_unsupported_rust_capability():
 
 
 def test_variable_mass_propagate_rejects_events_before_rust_path():
-    """低推力路径不能忽略 events 或退回 Python 力传播。"""
+    """低推力路径不能忽略 events 或降级到 Python 力传播。"""
     burn = VariableMassFiniteBurn(
         thrust=0.1,
         isp=3000.0,

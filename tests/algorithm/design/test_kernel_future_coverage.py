@@ -1,10 +1,10 @@
 """回归：body-fixed 内核清单须覆盖未来历元（预测 PCK 先于历史 PCK 加载）。
 
 历史 PCK（``earth_latest_high_prec.bpc``）覆盖终点随仓库快照日期固定
-（约 2026 年中）；设计/站保流水线只装历史 PCK 时，起始历元加默认年尺度
+（约 2026 年中）。设计/站保计算流程只装历史 PCK 时，起始历元加默认年尺度
 传播一旦越过终点，Rust 星历缓存构建即 SPICE FRAMEDATANOTFOUND
 （``design_orbit`` 经 MCP/CLI 暴露后未来历元是真实使用路径）。修复：
-``SPICEEarthPredictedKernel.bpc`` 先于历史 PCK 加载——SPICE 对重叠覆盖段
+``SPICEEarthPredictedKernel.bpc`` 先于历史 PCK 加载。SPICE 对重叠覆盖段
 取后加载者，过去时段仍取历史高精度数据，未来时段由预测数据补齐。
 """
 
@@ -39,7 +39,7 @@ def test_predict_pck_precedes_historical() -> None:
 
 
 def test_itrf93_orientation_available_at_future_epoch() -> None:
-    """经生产加载路径后，超出历史 PCK 覆盖的历元 ITRF93 旋转可用。"""
+    """经包内实现的加载路径后，超出历史 PCK 覆盖的历元 ITRF93 旋转可用。"""
     spice = SPICEManager()
     loaded = load_design_kernels(spice, kernel_dir=SPICE_KERNEL_DIR)
     assert any(p.endswith(_PREDICT) for p in loaded)
@@ -48,10 +48,10 @@ def test_itrf93_orientation_available_at_future_epoch() -> None:
 
 
 def test_default_datum_unaffected_by_de421_presence() -> None:
-    """``kernels/`` 里存在 de421.bsp 不改变缺省口径（ADR 0048）。
+    """``kernels/`` 里存在 de421.bsp 不改变缺省星历基准（ADR 0048）。
 
-    缺省路径只认 de440s > de430：可选内核的出现不得让未显式声明口径的
-    调用方静默换口径，否则历史数值结果会随环境漂移。
+    缺省路径只认 de440s > de430：可选内核的出现不得让未显式声明星历基准的
+    调用方静默换用另一套星历，否则历史数值结果会随环境漂移。
     """
     spice = SPICEManager()
     loaded = load_design_kernels(spice, kernel_dir=SPICE_KERNEL_DIR)

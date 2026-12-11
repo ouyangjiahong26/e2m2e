@@ -17,7 +17,7 @@ crate-type = ["cdylib", "rlib"]
 # 不提供无 spice 构建组合（ADR 0076）。CSPICE 经 scripts/download_cspice.py
 # 从 cspice-v1 release 取预编译包（设 CSPICE_DIR）。无 CSPICE_DIR 时构建直接
 # 报错（不启用 downloadcspice，杜绝走 NAIF 源码下载）。见 Makefile / README。
-# 仅 cdylib（maturin）构建启用：pyo3 的 extension-module 使产物不链接
+# 仅 cdylib（maturin）构建启用：pyo3 的 extension-module 使构建输出不链接
 # libpython（宿主解释器提供符号）。cargo test 不启用该 feature，pyo3
 # 自动链接 libpython，测试二进制可独立运行。pyproject [tool.maturin]
 # features 显式传入。
@@ -40,7 +40,7 @@ e2m2e-propagation = { path = "../e2m2e-propagation", features = ["pyo3"] }
 e2m2e-spice = { path = "../e2m2e-spice" }
 cspice-rs = { workspace = true }
 # 进度回调 drainer：FFI 创建 (tx, rx) 对，rx 由独立 OS 线程排空，
-# reacquire GIL 调 Python callable；tx 传给 e2m2e-dyn 的并行内核。
+# reacquire GIL 调 Python callable。tx 传给 e2m2e-dyn 的并行内核。
 crossbeam-channel = { workspace = true }
 # ADS 回调异常暂存（issue #787）：std Mutex 的 lock().unwrap() 换无毒化路径。
 parking_lot = { workspace = true }

@@ -18,23 +18,23 @@ __all__ = [
 
 
 class ControlOrbitRequest(_ApiModel):
-    """轨道保持输入（对齐 algorithm/station_keeping 的 control_orbit 参数）。
+    """轨道保持输入（与 algorithm/station_keeping 的 control_orbit 参数一致）。
 
-    字段与算法层业务参数一一对应；运行时参数（spice/kernel_dir/n_workers/
+    字段与算法层业务参数一一对应。运行时参数（spice/kernel_dir/n_workers/
     seed）由 Facade 注入，不进模型。默认值、单位与算法层签名一致。
 
     输入源二选一（ADR 0031）：``input_ephemeris`` 直接给星历，或
-    ``input_record_id`` 引用库中记录（取其星历段，站保产物记录自动以
+    ``input_record_id`` 引用库中记录（取其星历段，站保结果记录自动以
     ``source_record_id`` 指向该记录，谱系跨进程不断）。
     """
 
     input_ephemeris: Any = Field(
-        default=None, description="标称轨道星历路径或 EphemerisTable；与 input_record_id 二选一"
+        default=None, description="标称轨道星历路径或 EphemerisTable。与 input_record_id 二选一"
     )
     input_record_id: str | None = Field(
         default=None,
         min_length=1,
-        description="库中记录 id：取其星历段作为标称轨道；站保产物自动指向该记录",
+        description="库中记录 id：取其星历段作为标称轨道，站保结果记录自动指向该记录",
     )
     # 控制策略
     control_mode: int = Field(
@@ -79,8 +79,8 @@ class ControlOrbitRequest(_ApiModel):
     perturbation: dict[str, int] | None = Field(
         default=None,
         description="无量纲摄动开关：sun_body/planets/earth_nonspherical/"
-        "moon_nonspherical/atmosphere/relativity/tide/coupling 为 0=关、1=开；"
-        "solar_radiation 另可为 2=ECOM（9 分量 DYB 参数化）。缺省用控制力模型默认值"
+        "moon_nonspherical/atmosphere/relativity/tide/coupling 为 0=关、1=开。"
+        "solar_radiation 另可为 2=ECOM（9 分量 DYB 参数化）。缺省用标称力模型默认值"
         "（solar_radiation=1 炮弹光压、coupling=0），部分字典按该默认补齐。",
     )
     dyb: list[float] | None = Field(
@@ -88,14 +88,14 @@ class ControlOrbitRequest(_ApiModel):
         min_length=9,
         max_length=9,
         description="DYB 系数（9 元素，长度恰为 9）：元素 1=等效面质比（m^2/kg），"
-        "炮弹光压与大气阻力共用，光压为 ECOM 档时 9 个分量直接作为 ECOM 系数",
+        "炮弹光压与大气阻力共用，光压为 ECOM 模型时 9 个分量直接作为 ECOM 系数",
     )
-    earth_degree: int = Field(default=2, ge=2, le=120, description="地球引力场阶数（控制力模型）")
-    moon_degree: int = Field(default=2, ge=2, le=120, description="月球引力场阶数（控制力模型）")
+    earth_degree: int = Field(default=2, ge=2, le=120, description="地球引力场阶数（标称力模型）")
+    moon_degree: int = Field(default=2, ge=2, le=120, description="月球引力场阶数（标称力模型）")
     # 真实（实际）力模型：默认 10×10
     real_perturbation: dict[str, int] | None = Field(
         default=None,
-        description="无量纲摄动开关（键和值同 perturbation）；缺省继承控制力模型开关，"
+        description="无量纲摄动开关（键和值同 perturbation）。缺省继承标称力模型开关，"
         "阶数默认 10×10",
     )
     real_dyb: list[float] | None = Field(
@@ -103,7 +103,7 @@ class ControlOrbitRequest(_ApiModel):
         min_length=9,
         max_length=9,
         description="真实力模型 DYB 系数（9 元素，长度恰为 9）：元素 1=等效面质比"
-        "（m^2/kg），炮弹光压与大气阻力共用，光压为 ECOM 档时 9 个分量直接作为 ECOM 系数",
+        "（m^2/kg），炮弹光压与大气阻力共用，光压为 ECOM 模型时 9 个分量直接作为 ECOM 系数",
     )
     real_earth_degree: int = Field(
         default=10, ge=2, le=120, description="地球引力场阶数（真实力模型）"
@@ -159,7 +159,7 @@ class ControlOrbitRequest(_ApiModel):
 
     mu: float | None = Field(
         default=None,
-        description="CR3BP 质量比 mu（透传到响应，画地月/L 点标注用）；算法层不产 mu",
+        description="CR3BP 质量比 mu（原样传递到响应，画地月/L 点标注用）。算法层不产 mu",
     )
 
     @model_validator(mode="after")
@@ -174,8 +174,8 @@ class ControlOrbitResponse(ResultResponse):
     """轨道保持输出。
 
     几何字段（``controlled_ephemeris`` / ``mu``）：``controlled_ephemeris``
-    为最后一次蒙特卡洛样本的受控真实轨道星历（``EphemerisTable`` 全字段；
-    全失败时 ``None``）；``mu`` 由请求透传（算法层不产 mu）。
+    为最后一次蒙特卡洛样本的受控真实轨道星历（``EphemerisTable`` 全字段，
+    全失败时 ``None``）。``mu`` 由请求原样传递（算法层不产 mu）。
     """
 
     num_failed: int
@@ -183,13 +183,13 @@ class ControlOrbitResponse(ResultResponse):
     maneuvers: dict[str, Any]
     controlled_ephemeris: dict[str, Any] | None = Field(
         default=None,
-        description="受控星历（EphemerisTable 全字段）；所有蒙特卡洛样本失败时 None",
+        description="受控星历（EphemerisTable 全字段）。所有蒙特卡洛样本失败时 None",
     )
     mu: float | None = Field(
         default=None,
-        description="CR3BP 质量比 mu（请求透传，画地月/L 点标注用）",
+        description="CR3BP 质量比 mu（由请求原样传递，画地月/L 点标注用）",
     )
     record_id: str | None = Field(
         default=None,
-        description="产物自动入库的记录 id（ADR 0031）；库关闭或无产物时为 None",
+        description="结果数据自动入库的记录 id（ADR 0031）。库关闭或无结果数据时为 None",
     )

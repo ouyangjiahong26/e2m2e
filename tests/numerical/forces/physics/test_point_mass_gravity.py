@@ -1,6 +1,6 @@
 """PointMassGravity 物理规律验证。
 
-点质量圆轨道一个周期闭合（二体闭式解对照）与比机械能守恒。契约测试见
+点质量圆轨道一个周期闭合（二体闭式解对照）与比机械能守恒。接口约定测试见
 ``contract/test_point_mass_gravity.py``。
 """
 
@@ -14,7 +14,7 @@ pytestmark = pytest.mark.force
 
 
 def test_point_mass_gravity_rust_propagation_matches_two_body_solution(point_mass_force):
-    """Rust compiled 传播点质量圆轨道，一个周期后回到初值（二体闭式解）。"""
+    """Rust 编译传播点质量圆轨道，一个周期后回到初值（二体闭式解）。"""
     system = FakeSystem()
     fm = ForceModel(system, forces=[point_mass_force])
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""main_design —— 轨道设计示例
+"""main_design：轨道设计示例
 
 用 ``e2m2e.algorithm.design.design_orbit`` 设计一条地月 L2 Halo 轨道，
 在会合系（synodic）中绘制 3D 轨道。
@@ -37,7 +37,7 @@ def main() -> None:
     print("e2m2e 轨道设计示例（Halo）")
     print("=" * 60)
 
-    # 交互式出图需要 GUI 后端；无头环境（--save）用 Agg 存图
+    # 交互式出图需要 GUI 后端。无头环境（--save）用 Agg 存图
     if args.save:
         import matplotlib
 
@@ -50,9 +50,9 @@ def main() -> None:
     from e2m2e.algorithm.design import design_orbit
     from e2m2e.api.models import DesignOrbitRequest
 
-    # 1. 端到端设计一条 L2 Halo（CR3BP 初猜 → 星历修正 → 高精度预报）
+    # 1. 全流程设计一条 L2 Halo：先由 CR3BP 初猜做星历修正，再做高精度预报
     print("\n1. 设计 L2 Halo 轨道（amplitude=30000 km，维持 30 天）")
-    # 摄动开关：太阳第三体引力 + 地月非球形（10 阶）+ 炮弹模型光压
+    # 摄动开关：太阳第三体引力 + 地月非球形（10 阶）+ 炮弹光压模型
     perturbation = {
         "sun_body": 1,
         "planets": 0,
@@ -104,7 +104,7 @@ def main() -> None:
 
     # 画加摄动后的高精度预报星历（result.ephemeris），而非 CR3BP 理想周期解：
     # 摄动使轨道偏离闭合周期解，呈现拟周期。synodic_position 是地心归一（月球
-    # 在 x=1）；减 mu 平移到质心归一（月球在 1-mu），与 L2 点、地月标记同坐标系。
+    # 在 x=1）。减 mu 平移到质心归一（月球在 1-mu），与 L2 点、地月标记同坐标系。
     states = result.ephemeris.synodic_position.copy()
     states[:, 0] -= system.mu
     l2 = system.L_points[LibrationPoint.L2]  # L2 会合系坐标（质心归一）

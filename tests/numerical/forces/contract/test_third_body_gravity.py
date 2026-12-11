@@ -1,4 +1,4 @@
-"""ThirdBodyGravity 定义与序列化契约。
+"""ThirdBodyGravity 定义与序列化约定。
 
 覆盖构造接口（body 大写、无 origin 参数）、``to_rust_spec`` 序列化、
 ``_name_or_id`` 异常收窄与 PhysicalModel 子类关系。物理对照见
@@ -31,7 +31,7 @@ class TestThirdBodyGravityInterface:
         """to_rust_spec 返回 ("third_body", body, mu)。
 
         body 字段是 NAIF ID 字符串：spiceypy 可用且天体在 boddef 注册时
-        （MOON→"301"），否则原样名字。环境固定 spiceypy>=8.1.0，故 MOON
+        （MOON 对应 "301"），否则原样名字。环境固定 spiceypy>=8.1.0，故 MOON
         解析为 "301"。
         """
         force = ThirdBodyGravity("MOON")
@@ -53,7 +53,7 @@ class TestNameOrIdNarrowedExcept:
 
     若对 ``bods2c`` 用宽泛的 ``except Exception``，编程错误（TypeError 等）会
     被一并吞掉并静默返回原名，真正的 bug 被藏进“名字未注册”的合理路径。
-    收窄为只 catch spiceypy 错误（``SpiceyError``），编程错误上抛。
+    收窄为只捕获 spiceypy 错误（``SpiceyError``），编程错误上抛。
     """
 
     def test_registered_body_returns_naif_id(self):

@@ -1,7 +1,7 @@
 """高保真相对 STM 与帧适配研究层（#953）。
 
 本模块只服务 ``scripts/`` 下的研究复现，不进入 Facade、MCP、CLI 或 catalog，
-也不修改 ``e2m2e/api`` 与公开模型。后续研究票在 ``ForceModel`` 上取相对状态
+也不修改 ``e2m2e/api`` 与公开模型。后续研究 issue 在 ``ForceModel`` 上取相对状态
 转移矩阵、做目标 LVLH 变换时复用这里的能力。
 
 坐标与单位
@@ -22,7 +22,7 @@ LVLH 原点在目标质心，不是月球质心，也不是地月质心。三根
 - 径向 R：``(r_target - r_moon) / |r_target - r_moon|``，从月球指向目标。
 - 面外 N：``((r_target - r_moon) x v_target) / |...|``，沿目标自身 J2000
   速度与相对月球径向的角动量方向。这里用目标自身速度，与 ``lvlh_basis``
-  和 ``RelativeDynamics`` 的 ``gcrs_km`` 口径一致，不减去月球速度。
+  和 ``RelativeDynamics`` 的 ``gcrs_km`` 定义一致，不减去月球速度。
 - 沿轨 T：``N x R``，垂直于径向与法向，指向目标运动方向的分量。
 
 旋转矩阵的列为 ``[R, T, N]``。相对状态是追踪器减目标，因此 LVLH 相对位置
@@ -113,7 +113,7 @@ def build_force_model(
     ``IndirectTerm``。``extra_third_bodies`` 接受 ``"VENUS"``、``"JUPITER"``
     等天体名。``earth_tide`` 与 ``moon_tide`` 只对相应球谐重力场生效。
 
-    太阳光压按炮弹模型启用，``srp_area`` 为迎风截面积（m^2），``srp_mass``
+    太阳光压按炮弹光压模型启用，``srp_area`` 为迎风截面积（m^2），``srp_mass``
     为质量（kg），``srp_cr`` 为反射系数。三者沿用 ``ForceModel`` 的物理
     单位约定。
 
@@ -209,7 +209,7 @@ class SynodicFrame:
     Args:
         system: 已接入 SPICE 的会合系与 J2000 转换器。
         et0: 会合系时间零点的 SPICE ET 秒。
-        time_unit: 一个 TU 对应的秒数，须与 ``system`` 内部口径一致。
+        time_unit: 一个 TU 对应的秒数，须与 ``system`` 内部取值一致。
     """
 
     system: SynodicJ2000System
@@ -471,7 +471,7 @@ def make_synodic_relative_flow(
     *,
     max_steps: int = 100_000,
 ) -> Callable[[FloatArray], FloatArray]:
-    """返回会合系相对状态的终值映射，供有限差分对拍使用。
+    """返回会合系相对状态的终值映射，供有限差分数值比对使用。
 
     返回的闭包把 ``rho_syn(t0)`` 映射到 ``rho_syn(tf)``。实现方式是先把
     初始相对状态转到 J2000，叠加到目标状态上传播追踪器，再把终值差变换
@@ -563,7 +563,7 @@ def target_lvlh_rotation(
     原点在目标质心。径向取目标相对月球的径向，面外取目标相对月球径向
     与目标自身 J2000 速度的角动量方向，沿轨 ``T = N x R`` 垂直于径向与
     法向，指向目标运动方向的分量。法向速度用目标自身速度，与
-    ``lvlh_basis`` 及 ``RelativeDynamics`` 的 ``gcrs_km`` 口径一致。矩阵
+    ``lvlh_basis`` 及 ``RelativeDynamics`` 的 ``gcrs_km`` 定义一致。矩阵
     的列为 ``[R, T, N]``。
 
     Args:

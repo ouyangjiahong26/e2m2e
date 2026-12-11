@@ -1,4 +1,4 @@
-"""低推力解析雅可比（灵敏度）有限差分对标。
+"""低推力解析雅可比（灵敏度）与有限差分的对照。
 
 验证 Rust ``propagate_compiled_lowthrust_sensitivity`` 的解析灵敏度 S(7×3)
 正确：对控制参数 (throttle, theta_1, theta_2) 各做有限差分扰动，末端状态变化应与
@@ -18,9 +18,9 @@ pytestmark = [pytest.mark.integrator, pytest.mark.low_thrust]
 
 
 def _assert_sensitivity_match(name, analytic, fd, indices, rel_tol=1e-5, abs_floor=1e-6):
-    """校验解析灵敏度 vs 有限差分一致。
+    """校验解析灵敏度与有限差分一致。
 
-    分量绝对值大于 ``abs_floor`` 时校验相对误差；小于时（接近零，相对误差
+    分量绝对值大于 ``abs_floor`` 时校验相对误差。小于时（接近零，相对误差
     无意义）校验绝对误差 < 1e-9。
     """
     for i in indices:
@@ -114,11 +114,11 @@ def segment_setup():
 
 
 def test_sensitivity_throttle_finite_difference(segment_setup):
-    """partial 末端状态/partial throttle 的解析灵敏度 vs 有限差分，相对误差 < 1e-6。"""
+    """partial 末端状态/partial throttle 的解析灵敏度与有限差分对比，相对误差 < 1e-6。"""
     s = segment_setup
     state7, _, sens = _propagate_segment(**s)
 
-    eps = 1e-4  # 角度/throttle 扰动；eps 太小会被舍入误差污染（1e-6 时差分失精）
+    eps = 1e-4  # 角度/throttle 扰动。eps 太小会被舍入误差污染（1e-6 时差分失精）
     s_plus = {**s, "throttle": s["throttle"] + eps}
     s_minus = {**s, "throttle": s["throttle"] - eps}
     state_plus = _propagate_plain(**s_plus)
@@ -130,11 +130,11 @@ def test_sensitivity_throttle_finite_difference(segment_setup):
 
 
 def test_sensitivity_theta1_finite_difference(segment_setup):
-    """partial 末端状态/partial theta_1 的解析灵敏度 vs 有限差分。"""
+    """partial 末端状态/partial theta_1 的解析灵敏度与有限差分对比。"""
     s = segment_setup
     state7, _, sens = _propagate_segment(**s)
 
-    eps = 1e-4  # 角度/throttle 扰动；eps 太小会被舍入误差污染（1e-6 时差分失精）
+    eps = 1e-4  # 角度/throttle 扰动。eps 太小会被舍入误差污染（1e-6 时差分失精）
     s_plus = {**s, "theta1": s["theta1"] + eps}
     s_minus = {**s, "theta1": s["theta1"] - eps}
     state_plus = _propagate_plain(**s_plus)
@@ -149,11 +149,11 @@ def test_sensitivity_theta1_finite_difference(segment_setup):
 
 
 def test_sensitivity_theta2_finite_difference(segment_setup):
-    """partial 末端状态/partial theta_2 的解析灵敏度 vs 有限差分。"""
+    """partial 末端状态/partial theta_2 的解析灵敏度与有限差分对比。"""
     s = segment_setup
     state7, _, sens = _propagate_segment(**s)
 
-    eps = 1e-4  # 角度/throttle 扰动；eps 太小会被舍入误差污染（1e-6 时差分失精）
+    eps = 1e-4  # 角度/throttle 扰动。eps 太小会被舍入误差污染（1e-6 时差分失精）
     s_plus = {**s, "theta2": s["theta2"] + eps}
     s_minus = {**s, "theta2": s["theta2"] - eps}
     state_plus = _propagate_plain(**s_plus)
@@ -179,7 +179,7 @@ def test_sensitivity_zero_throttle_decouples(segment_setup):
     )
 
 
-# ---- 全雅可比链式对标（求解器层）----
+# ---- 全雅可比链式对照（求解器层）----
 
 
 def _make_shooter_two_body():
@@ -208,7 +208,7 @@ def _make_shooter_two_body():
 
 
 def test_chain_jacobian_vs_finite_difference():
-    """N 段接龙的解析雅可比 vs 有限差分雅可比，逐元素一致。
+    """逐段传播 N 段的解析雅可比与有限差分雅可比对比，逐元素一致。
 
     验证 `_propagate_chain_with_jacobian` 的链式累积正确：全局末端对每段控制
     的灵敏度，与对决策向量逐分量中心差分一致。
@@ -264,8 +264,8 @@ def test_terminal_jacobian_matches_constraint_derivative():
 def test_analytic_jacobian_matches_numeric_solution():
     """解析与数值雅可比求得近似相同的燃料消耗。
 
-    按 ADR 0037 决策 2 缩参：二体点质量 + 自会合二次收敛，maxiter 30→12 足够；
-    n_seg 4→3 使数值差分决策变量 12→9，每次牛顿迭代的 FD 传播更少。
+    按 ADR 0037 决策 2 缩减规模：二体点质量 + 自会合二次收敛，maxiter 由 30 减到 12 足够。
+    n_seg 由 4 减到 3，数值差分决策变量由 12 个减到 9 个，每次牛顿迭代的 FD 传播更少。
     """
 
     shooter = _make_shooter_two_body()
@@ -277,5 +277,5 @@ def test_analytic_jacobian_matches_numeric_solution():
     s_numeric = shooter.solve(n_seg, x0=y0, use_analytic_jac=False, maxiter=12)
 
     assert abs(s_analytic.fuel_consumed - s_numeric.fuel_consumed) < 1e-3, (
-        f"解析({s_analytic.fuel_consumed:.5f}) vs 数值({s_numeric.fuel_consumed:.5f}) 燃料不一致"
+        f"解析({s_analytic.fuel_consumed:.5f}) 与数值({s_numeric.fuel_consumed:.5f}) 燃料不一致"
     )

@@ -1,18 +1,18 @@
-"""Rust 串行网格搜索 vs Python sequential 等价性对照（阶段 B）。
+"""Rust 串行网格搜索与 Python sequential 的等价性对照（阶段 B）。
 
 对照权威基准 ``e2m2e.algorithm.transfer.search_parallel.dispatch_grid_search``
 （``n_workers=1`` 走 ``grid_search_sequential``），逐候选验证 Rust 后端
 ``grid_search_rust_serial`` 的数值与索引约定一致。
 
-- 整数索引字段（argmin / 首次命中步）：**精确相等**——分叉即算法不一致
+- 整数索引字段（argmin / 首次命中步）：精确相等。分叉即算法不一致
   （非数值噪声）。Python sequential 与 Rust 都走同一个 Rust ``propagate_cr3bp``，
   states 逐位相同，故 argmin 必然一致。
 - 布尔领域事实（intersection_found / ...）：精确相等
 - 浮点字段（min_distance / dv_departure / ...）：``assert_allclose(rtol=1e-9, atol=1e-12)``
 
-网格选得温和（窄 alpha 范围、短 transfer_time），不触发积分发散分支；若触发，
+网格选得温和（窄 alpha 范围、短 transfer_time），不触发积分发散分支。若触发，
 该候选 status=="integration_failed" 单独跳过 dv_departure 对照（Rust 走 1e10
-惩罚，Python 保留真实 dv，设计文档 transfer-grid-search-rust.md:88 约定）。
+惩罚，Python 保留真实 dv，设计文档 transfer-grid-search-rust-benchmark.md 第 88 行的约定）。
 """
 
 from __future__ import annotations
@@ -130,12 +130,12 @@ def arr_orbit() -> Orbit:
 
 
 def _sort_key(r: dict) -> tuple:
-    """按 (departure_time, alpha) 排序；两边返回顺序本就一致，排序仅为保险。"""
+    """按 (departure_time, alpha) 排序。两边返回顺序本就一致，排序仅为保险。"""
     return (round(float(r["departure_time"]), 12), float(r["alpha"]))
 
 
 def _assert_candidate_equal(py_r: dict, rs_r: dict) -> None:
-    """逐字段对照单个候选解（Python sequential vs Rust serial）。"""
+    """逐字段对照单个候选解（Python sequential 与 Rust serial）。"""
     # 状态枚举精确相等。
     assert py_r["status"] == rs_r["status"], f"status: py={py_r['status']!r} rs={rs_r['status']!r}"
     # collision_body 字符串精确相等（None / "earth" / "moon"）。
@@ -177,8 +177,8 @@ def _assert_candidate_equal(py_r: dict, rs_r: dict) -> None:
         err_msg="departure_state",
     )
 
-    # transfer_trajectory：积分轨迹逐位一致（核心等价性证据——两边走同一
-    # Rust propagate_cr3bp）。成功分支对照；失败分支两边都 None。
+    # transfer_trajectory：积分轨迹逐位一致（核心等价性证据，两边走同一
+    # Rust propagate_cr3bp）。成功分支对照。失败分支两边都 None。
     py_traj = py_r.get("transfer_trajectory")
     rs_traj = rs_r.get("transfer_trajectory")
     if py_traj is None:
@@ -249,7 +249,7 @@ def test_rust_serial_preserves_grid_order(
 ) -> None:
     """Rust 串行返回顺序：外层 departure、内层 alpha（与 grid_search_sequential 一致）。
 
-    钉死保序不变量——阶段 C 加 Rayon par_iter 时，collect 须保持此顺序
+    固定保序不变量。阶段 C 加 Rayon par_iter 时，collect 须保持此顺序
     （E2M2E_SEARCH_PARALLEL=0 串行模式对照基准）。
     """
     dep_states, dep_times = sample_departure_points(dep_orbit, searcher.n_departure)
@@ -278,7 +278,7 @@ def test_rust_serial_preserves_grid_order(
     for idx, r in enumerate(results_rs):
         i_dep = idx // n_alpha
         i_alpha = idx % n_alpha
-        # departure_time 与采样点一致；alpha 与网格点一致。
+        # departure_time 与采样点一致。alpha 与网格点一致。
         assert r["departure_time"] == pytest.approx(dep_times[i_dep])
         assert r["alpha"] == pytest.approx(alpha_grid[i_alpha])
 
@@ -289,7 +289,7 @@ def _run_grid_search(
     arr_orbit: Orbit,
     parallel: bool | None,
 ) -> list[dict[str, Any]]:
-    """展平网格输入 → 调 grid_search_rust（阶段 C 并行入口）。"""
+    """展平网格输入后调 grid_search_rust（阶段 C 并行入口）。"""
     dep_states, dep_times = sample_departure_points(dep_orbit, searcher.n_departure)
     alpha_grid = np.linspace(searcher.alpha_min, searcher.alpha_max, searcher.n_alpha)
     arrival_states = np.asarray(arr_orbit.states, dtype=float)
@@ -321,7 +321,7 @@ def test_parallel_equals_serial(
 
     par_iter + collect 保序，evaluate_point 是纯函数（直接调纯 Rust
     ``propagate_cr3bp``，CR3BP 纯数学无 SPICE FFI），同一输入下两边浮点
-    运算完全相同——故可断言轨迹逐位相等、标量精确相等。
+    运算完全相同，故可断言轨迹逐位相等、标量精确相等。
     """
     results_serial = _run_grid_search(searcher, dep_orbit, arr_orbit, parallel=False)
     results_parallel = _run_grid_search(searcher, dep_orbit, arr_orbit, parallel=True)
@@ -354,7 +354,7 @@ def test_parallel_equals_serial(
         np.testing.assert_array_equal(
             s["departure_state"], p["departure_state"], err_msg=f"[{idx}] departure_state"
         )
-        # 轨迹：逐位相等（核心等价性证据——同走 propagate_cr3bp）。
+        # 轨迹：逐位相等（核心等价性证据，同走 propagate_cr3bp）。
         st, pt = s.get("transfer_trajectory"), p.get("transfer_trajectory")
         if st is None:
             assert pt is None, f"[{idx}] transfer_trajectory: s=None p 非 None"

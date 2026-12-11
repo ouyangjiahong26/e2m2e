@@ -1,7 +1,7 @@
 """摄动开关默认值与 DYB 系数默认值。
 
 数据模板（ADR 0011 迁移，源：``io/inputs_dac.py`` 的 ``DEFAULT_*`` 常量）。
-DFH 输入文件生成是开发期临时脚本，但默认值是通用契约，归数据层。
+DFH 输入文件生成是开发期临时脚本，但默认值是通用约定，归数据层。
 """
 
 from __future__ import annotations

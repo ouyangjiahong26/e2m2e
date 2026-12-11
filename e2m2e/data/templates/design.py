@@ -1,8 +1,8 @@
 """design_orbit 任务模板：星历修正方法的族级分派。
 
 数据模板层（ADR 0011）：``DesignOrbitRequest`` 的请求校验与算法层
-``design_orbit`` 的防御检查共用此表，保证族→方法映射与近地类别边界
-唯一事实源。
+``design_orbit`` 的防御检查共用此表，保证族对应方法的映射与近地类别边界
+的事实来源唯一。
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ from types import MappingProxyType
 
 #: 星历修正强制 segmented 的不稳定轨道族：two_level/standard 的
 #: “修正 1 圈 + 自由外推”对不稳定轨道必发散，只有 segmented（全程
-#: 分段打靶）能产出不发散的标称参考轨道。圈间漂移是固有准周期特征，
+#: 分段打靶）能产出不发散的标称参考轨道。圈间漂移是固有拟周期特征，
 #: 由 station_keeping 处理。
 SEGMENTED_CORRECTION_ORBIT_TYPES: frozenset[str] = frozenset(
     {"halo", "nrho", "direct_prograde_orbit", "lyapunov"}
@@ -24,7 +24,7 @@ RO_RESONANCE_DIRECTIONS: tuple[str, str] = ("prograde", "retrograde")
 #: 支持设计的恒星共振比 (p, q, direction)。p:q = 航天器惯性圈数绝对值:
 #: 月球圈数（Vaquero & Howell 2014 式（7），与 orbit_taxonomy 的
 #: resonant_p_q 标签同支，p:q 与净卷绕约定照 resonant.csv 目录族），
-#: 会合系周期 ``T = 2 pi q``；方向是独立修饰，顺行净卷绕 ``w = p-q``，逆行
+#: 会合系周期 ``T = 2 pi q``。方向是独立修饰，顺行净卷绕 ``w = p-q``，逆行
 #: ``w = -(p+q)``。
 #:
 #: 五个顺行内共振比值（2:1、3:1、3:2、4:1、4:3）锚定偏心族，近圆 w=1 支
@@ -32,7 +32,7 @@ RO_RESONANCE_DIRECTIONS: tuple[str, str] = ("prograde", "retrograde")
 #: 周期对称修正上族：两者成员均接近圆（r_max/r_min 约 1.15 与 1.01），
 #: 因此近圆伪支闸只对顺行内共振生效。#862 的单成员探测显示外共振
 #: 1:3、1:4、逆行 3:1、4:1 等也能由同一入口收敛，但族级振幅窗口、
-#: 种子稳健性与振幅包络未标定，暂不纳入；1:1 两个方向都不收敛。未纳入
+#: 种子稳健性与振幅包络未标定，暂不纳入。1:1 两个方向都不收敛。未纳入
 #: 的组合一律确定性拒绝。
 RO_SUPPORTED_RESONANCES: frozenset[tuple[int, int, str]] = frozenset(
     {

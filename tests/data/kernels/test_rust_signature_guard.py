@@ -1,13 +1,13 @@
-"""SPICEManager Rust 扩展签名漂移守卫的单元测试。
+"""SPICEManager Rust 扩展签名漂移检查的单元测试。
 
-当 ``e2m2e._integrators`` 的编译产物（.pyd/.so）落后于源码时，PyO3
+当 ``e2m2e._integrators`` 的编译输出（.pyd/.so）落后于源码时，PyO3
 在参数绑定阶段抛出毫无指向的 ``TypeError``（如 "got an unexpected keyword
 argument 'sxform_pairs'"），栈顶远离调用点，用户无从得知只需重建。``SPICEManager``
 经 ``_call_rust_or_compat_error`` 把这类签名漂移转成带“请重建”提示的
 ``RuntimeError``。
 
-本文件**不**依赖编译扩展或 SPICE 内核——通过注入伪造的“过期”函数覆盖守卫
-逻辑，因此不带 ``pytest.mark.spice``，可在未构建扩展的环境跑。
+本文件不依赖编译扩展或 SPICE 内核，它通过注入伪造的“过期”函数覆盖检查
+逻辑，因此不带 ``pytest.mark.spice``，可在未构建扩展的环境运行。
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ pytestmark = pytest.mark.data
 
 
 class TestRustExtensionAvailability:
-    """扩展缺失与 ABI 过期时的失败契约。"""
+    """扩展缺失与 ABI 过期时的失败约定。"""
 
     def test_absent_extension_raises_unavailable_error(self, monkeypatch):
         """扩展缺失不得静默降级。"""
@@ -51,10 +51,10 @@ class TestRustExtensionAvailability:
 
 
 # =============================================================================
-# 守卫函数单元测试（注入伪造 callable，无需编译扩展）
+# 检查函数的单元测试（注入伪造 callable，无需编译扩展）
 # =============================================================================
 class TestCallRustOrCompatError:
-    """``_call_rust_or_compat_error`` 的行为契约。"""
+    """``_call_rust_or_compat_error`` 的行为约定。"""
 
     def test_current_signature_passes_through(self):
         """签名齐全时，正常转发调用并返回结果，kwargs 正确下传。"""
@@ -77,7 +77,7 @@ class TestCallRustOrCompatError:
         assert result["dt"] == 1800.0
 
     def test_stale_signature_missing_kwarg_raises_runtime_error(self):
-        """【回归】签名缺 sxform_pairs（模拟过期 .pyd）→ RuntimeError 而非 TypeError。"""
+        """【回归】签名缺 sxform_pairs（模拟过期 .pyd）时抛 RuntimeError 而非 TypeError。"""
 
         def stale_fn(targets, frame_pairs, et_start, et_end, *, dt=3600.0):
             raise AssertionError("过期函数不应被调用：预检应先拦截")
@@ -121,10 +121,10 @@ class TestCallRustOrCompatError:
         assert type(excinfo.value) is TypeError
 
     def test_legitimate_dt_typeerror_is_not_remapped(self):
-        """【M1 回归】dt 参数类型错误（非漂移）不得被误判为“编译产物过期”。"""
+        """【M1 回归】dt 参数类型错误（非漂移）不得被误判为“编译输出过期”。"""
 
         def fn(targets, frame_pairs, et_start, et_end, *, dt=3600.0, sxform_pairs=None):
-            # PyO3 对 dt="3600"（str→f64）的真实错误模板
+            # PyO3 对 dt="3600"（str 转 f64）的真实错误模板
             raise TypeError("argument 'dt': must be real number, not str")
 
         with pytest.raises(TypeError, match="must be real number") as excinfo:
@@ -142,7 +142,7 @@ class TestCallRustOrCompatError:
         assert type(excinfo.value) is TypeError
 
     def test_introspection_valueerror_falls_back_to_call(self, monkeypatch):
-        """内省抛 ValueError 时（无 __text_signature__），退化为调用点兜底。"""
+        """内省抛 ValueError 时（无 __text_signature__），改由调用点检查。"""
 
         class _NoSig:
             """模拟无 __signature__ 且 __call__ 也不可内省的对象（如部分 C 内建）。"""
@@ -170,7 +170,7 @@ class TestCallRustOrCompatError:
             )
 
     def test_call_time_drift_typeerror_remapped(self):
-        """签名内省通过、但调用时仍抛漂移型 TypeError → 兜底重映射。
+        """签名内省通过、但调用时仍抛漂移型 TypeError 时由调用点重新映射。
 
         覆盖 PyO3 函数无 ``__text_signature__``、内省取不到签名的情形：
         预检放行，由调用点捕获 TypeError 并按参数名命中重映射。
@@ -199,7 +199,7 @@ class TestCallRustOrCompatError:
 # 方法级接线测试（注入伪造 e2m2e._integrators，无需编译扩展/内核）
 # =============================================================================
 class TestEnableEphemCacheWiring:
-    """``SPICEManager.enable_ephem_cache`` 是否真的接上守卫。"""
+    """``SPICEManager.enable_ephem_cache`` 是否真的接上这项检查。"""
 
     @pytest.fixture(autouse=True)
     def _stub_python_cache(self, monkeypatch):

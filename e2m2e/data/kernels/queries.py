@@ -4,14 +4,14 @@
 et_to_utc、get_body_state/body_state、get_body_position/body_position、
 pxform、get_gm（其中多数实现 EphemerisProvider 的对应接口方法）。
 SPICE 调用一律经 ``_spice_loader.get_spiceypy`` 惰性加载，不经
-manager——本模块被 manager 在运行时导入作基类，反向导入会成环，
-**运行时不得 import manager**。
+manager。本模块被 manager 在运行时导入作基类，反向导入会成环，
+所以运行时不得 import manager。
 
 本 mixin 不持有簿记与锁（双侧 furnsh/unload、datum 簿记与告警归
 manager，ADR 0048）：实例态仅 ``_ephem_cache``（缓存拦截位置/状态
-查询）与 ``_gm_fallback_warned``（回退告警去重），均由
-``SPICEManager.__init__`` 创建；当前 GM 口径 ``ephemeris_datum`` 是
-SPICEManager 上的只读 property，mixin 只声明依赖。
+查询）与 ``_gm_fallback_warned``（改用其它基准时的告警去重），均由
+``SPICEManager.__init__`` 创建。当前 GM 基准 ``ephemeris_datum`` 是
+SPICEManager 上的只读属性，mixin 只声明依赖。
 """
 
 from __future__ import annotations
@@ -41,9 +41,9 @@ class KernelQueryMixin:
     """
 
     # ---- 实例态声明（值由 SPICEManager.__init__ 创建，此处仅声明类型）----
-    #: 预插值星历缓存；None 表示未启用（构建/开关在 manager）。
+    #: 预插值星历缓存。None 表示未启用（构建/开关在 manager）。
     _ephem_cache: EphemCache | None
-    #: 已就 (body, 请求 datum, 实际 datum) 回退告警过的组合：每组合一次（实例级）。
+    #: 已经改用过并告警过的 (body, 请求 datum, 实际 datum) 组合：每组合一次（实例级）。
     _gm_fallback_warned: set[tuple[str, str, str]]
 
     @property
@@ -61,7 +61,7 @@ class KernelQueryMixin:
         return float(get_spiceypy().str2et(utc_str))
 
     def utc_to_tdb(self, utc: str) -> float:
-        """UTC → TDB（ET 秒）。同 :meth:`utc_to_et`。"""
+        """由 UTC 换算为 TDB（ET 秒）。同 :meth:`utc_to_et`。"""
         return self.utc_to_et(utc)
 
     def et_to_utc(self, et: float) -> str:
@@ -104,21 +104,21 @@ class KernelQueryMixin:
         """SPICE 帧旋转矩阵（EphemerisProvider 帧方法）。"""
         return np.array(get_spiceypy().pxform(frame_from, frame_to, et))
 
-    # ---- GM 查询（ADR 0048 口径配对）----
+    # ---- GM 查询（ADR 0048 基准配对）----
 
     def get_gm(self, body: str, datum: str | None = None) -> float:
         """获取天体的引力参数 GM（km^3/s^2）。
 
-        GM 基准默认取 :attr:`ephemeris_datum`（跟随已加载星历内核，ADR 0048）；
-        可用 ``datum`` 显式覆盖。该基准下无记录时回退 DE440 并按
-        (天体, 基准) 组合告警一次——不静默混用口径。
+        GM 基准默认取 :attr:`ephemeris_datum`（跟随已加载星历内核，ADR 0048）。
+        可用 ``datum`` 显式覆盖。该基准下无记录时改用 DE440 并按
+        (天体, 基准) 组合告警一次，不静默混用两套基准。
 
         若天体不在 ``data.constants.bodies`` 的 GM 表中（如未收录的小天体），
         则通过 SPICE 内核实时读取（原始行为不变）。
 
         Args:
             body: 天体名称（大小写不敏感）。
-            datum: 显式 GM 基准（如 ``"DE421"``/``"DE440"``）；None 用当前口径。
+            datum: 显式 GM 基准（如 ``"DE421"``/``"DE440"``）。None 时用当前基准。
         """
         requested = datum.upper() if datum is not None else self.ephemeris_datum
         name_upper = body.upper()
@@ -131,8 +131,8 @@ class KernelQueryMixin:
                 if key not in self._gm_fallback_warned:
                     self._gm_fallback_warned.add(key)
                     _logger.warning(
-                        "天体 %s 无 %s 基准 GM，回退 %s 值：位置与 GM 口径不一致。"
-                        "需按 %s 口径复算时请先补齐该基准的权威 GM（见 ADR 0048）。",
+                        "天体 %s 无 %s 基准 GM，改用 %s 值：位置与 GM 的基准不一致。"
+                        "需按 %s 基准复算时请先补齐该基准的权威 GM（见 ADR 0048）。",
                         name_upper,
                         requested,
                         _DEFAULT_EPHEMERIS_DATUM,

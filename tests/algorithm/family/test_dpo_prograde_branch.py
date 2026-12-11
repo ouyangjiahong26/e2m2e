@@ -2,8 +2,8 @@
 
 DPO 定义为绕月顺行轨道：近侧 x 轴穿越点 vy0 < 0，月心角动量
 h_z = (x0 - x_moon)·vy0 > 0。固定 x0 的对称修正对同一 x0 存在顺行与
-逆行两支解，收敛到哪支取决于初猜；packaged baseline dpo 曾因此混入
-逆行成员（ADR 0042 Reproduction notes）。本文件钉住：DPO 修正拒绝
+逆行两支解，收敛到哪支取决于初猜。打包基线 dpo 曾因此混入
+逆行成员（ADR 0042 Reproduction notes）。本文件固定以下行为：DPO 修正拒绝
 逆行支收敛解，``design_direct_prograde_orbit`` 返回的成员全部顺行。
 """
 
@@ -27,7 +27,7 @@ def _is_prograde(orbit: Orbit) -> bool:
 
 
 def _retrograde_guess(dynamics: CR3BPDynamics) -> Orbit:
-    """近月逆行支上的初猜：小逆行月心轨道（打包基线 m0 附近真解的邻域）。"""
+    """近月逆行支上的初猜：小逆行环月轨道（打包基线 m0 附近真解的邻域）。"""
     state = np.array([0.9789, 0.0, 0.0, 0.0, 1.17, 0.0])
     orbit = Orbit(states=state.reshape(1, -1), times=np.array([0.0]), system=dynamics.system)
     orbit.period = 0.048
@@ -43,10 +43,10 @@ def test_correct_dpo_rejects_retrograde_branch() -> None:
 
 @pytest.mark.parametrize("amplitude_km", [2000.0, 5000.0, 15000.0])
 def test_design_direct_prograde_orbit_returns_prograde_orbit(amplitude_km: float) -> None:
-    """支持振幅域内的目标，``design_direct_prograde_orbit`` 返回的轨道必须顺行（#587 门面契约）。
+    """支持振幅域内的目标，``design_direct_prograde_orbit`` 返回的轨道必须顺行（#587 门面约定）。
 
-    旧实现族行走会跳到逆行支（打包 baseline 前 4 成员为逆行，小振幅端
-    全部中招）；顺行分支校验后，行走遇逆行解退半步重试，全域不再回退。
+    旧实现族行走会跳到逆行支（打包基线前 4 个成员为逆行，小振幅端
+    全部如此）。顺行分支校验后，行走遇逆行解退半步重试，全域不再退回逆行支。
     """
     orbit = design_direct_prograde_orbit(amplitude_km)
     assert orbit.period is not None

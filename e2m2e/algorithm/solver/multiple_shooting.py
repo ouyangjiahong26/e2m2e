@@ -43,8 +43,8 @@ def _load_worker_kernels(spice: SPICEManager, kernel_dir: str) -> str:
     """子进程内核加载：闰秒 + 星历，统一走 ``SPICEManager.load_kernel`` 。
 
     ``load_kernel`` 在 Python 的 spiceypy 池与 Rust 侧内核后端（native 池加
-    自有 cspice 池）**双侧** furnsh，并对称注册行星名别名（类级 once）。多进程
-    worker 是新进程、两侧内核池都为空，必须经此入口加载，否则下沉到 Rust 的
+    自有 cspice 池）双侧 furnsh，并对称注册行星名别名（类级 once）。多进程
+    worker 是新进程、两侧内核池都为空，必须经此入口加载，否则已移入 Rust 的
     力模型查询会因 Rust 侧无内核报错。
 
     Returns:
@@ -76,9 +76,9 @@ def _worker_init(
     """子进程初始化：经 ``SPICEManager`` 重载内核并构建 EphemerisDynamics。
 
     该函数由 ProcessPoolExecutor(initializer=...) 在每个工作进程启动时调用一次。
-    内核加载经 :func:`_load_worker_kernels` → ``SPICEManager.load_kernel`` ，在
+    内核加载经 :func:`_load_worker_kernels` 调用 ``SPICEManager.load_kernel`` ，在
     Python spiceypy 与 Rust cspice 两侧 furnsh（不直接调 ``spiceypy.furnsh``
-    或手篡内部 once 标志）。动力学对象保存在 ``_worker_dynamics`` 。
+    或手工改动内部 once 标志）。动力学对象保存在 ``_worker_dynamics`` 。
 
     Args:
         kernel_dir: 包含 ``.bsp`` 和 ``.tls`` 内核文件的目录路径。
@@ -116,7 +116,7 @@ def _worker_propagate(state: np.ndarray, t_span: tuple[float, float]) -> dict:
 
     Returns:
         包含 ``"states"`` （6×n）、``"stm"`` （6×6×n）、``"time"`` （n,）的字典，
-        但仅返回终端切片以减少 IPC 数据量：
+        但仅返回各序列的最后一项以减少 IPC 数据量：
         ``{"final_state": (6,), "final_stm": (6,6), "t_end": float}`` 。
     """
     result = _worker_dynamics.propagate(state, t_span, with_stm=True)  # type: ignore[union-attr]
@@ -161,7 +161,7 @@ class MultipleShootingResult:
 
 
 class MultipleShooting:
-    """Standard multiple-shooting corrector over patch points.
+    """Standard multiple-shooting corrector over 打靶节点.
 
     多重打靶法（Multiple Shooting）修正器。
 
@@ -173,9 +173,9 @@ class MultipleShooting:
 
     动力学对象需提供以下接口：
 
-    - ``propagate(state, time_span, with_stm=True)`` ——积分传播，
+    - ``propagate(state, time_span, with_stm=True)``：积分传播，
       返回含 ``"states"`` 和 ``"stm"`` 的字典。
-    - ``equations_of_motion(t, state)`` ——计算状态导数（右端函数值）。
+    - ``equations_of_motion(t, state)``：计算状态导数（右端函数值）。
 
     并行策略
     --------
@@ -335,7 +335,7 @@ class MultipleShooting:
                 segment_pairs: list[tuple[np.ndarray, np.ndarray]] = []
 
                 if use_multiprocess and n_seg > 1:
-                    # 多进程：_worker_propagate 仅返回终端切片，减少 IPC 开销
+                    # 多进程：_worker_propagate 仅返回各序列的最后一项，减少 IPC 开销
                     future_to_idx = {
                         process_pool.submit(  # type: ignore[union-attr]
                             _worker_propagate,
@@ -532,7 +532,7 @@ def sample_patch_points(
     orbit,
     n_points: int,
 ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
-    """沿周期轨道均匀采样 patch points（打靶节点）。
+    """沿周期轨道均匀采样 打靶节点（打靶节点）。
 
     该方法用于多重打靶法（Multiple Shooting）的前处理，将一条周期轨道
     在时间上均匀分割为 n_points 个节点，并通过线性插值获取每个节点处的状态。
@@ -578,7 +578,7 @@ def sample_patch_points_perilune_clustered(
     n_perilune: int = 5,
     perilune_window: float = 0.15,
 ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
-    """在近月点附近加密采样 patch points。
+    """在近月点附近加密采样 打靶节点。
 
     NRHO 近月点速度大、STM 条件数高，等时间间隔采样会让近月点落在节点
     之间而欠约束，导致多重打靶残差停滞。本函数先积分一圈定位近月点
@@ -654,27 +654,27 @@ def sample_patch_points_drop_near_perilune(
 
     NRHO 近月点速度大、STM 条件数高。把节点加密到近月点附近（
     :func:`sample_patch_points_perilune_clustered`）或让节点落在近月点上，
-    会让星历多重打靶残差卡在约 10^2 km。秦理民等 2024 的多点打靶离散策略
-    是**删除**近月点附近的离散点，让节点落在条件数较好的弧段。
+    会让星历多重打靶残差停在约 10^2 km。秦理民等 2024 的多点打靶离散策略
+    是删除近月点附近的离散点，让节点落在条件数较好的弧段。
 
     实现：先积分一圈定位近月点，再在窗口 ``[t_p - w, t_p + w]`` 之外的
     互补弧上均匀放置 ``n_points - 1`` 个节点（``w = drop_window · period`` ），
-    并强制并入 ``t=0`` 。不钉历元时首节点常落在 ``t>0`` ，segmented 逐段
+    并强制并入 ``t=0`` 。不固定历元时首节点常落在 ``t>0`` ，segmented 逐段
     填充从 ``et0`` 起的时间网格会出现前缀空洞，星历长度断言失败。
-    去重后点数不足则回退等时间采样。与近月点加密互补——加密往窗口内堆点，
+    去重后点数不足则改用等时间采样。与近月点加密互补：加密在窗口内增加节点，
     本函数把非历元节点放在窗口外。
 
-    注：NRHO 生产默认等时间采样；本函数保留供对照与研究。
+    注：NRHO 的包内实现默认等时间采样，本函数保留供对照与研究。
 
     Args:
         orbit: 周期轨道，需含 ``period`` 、``times`` 、``states`` 。
         dynamics: 动力学对象，用于积分定位近月点。
-        n_points: 目标节点数（含历元钉点）。
+        n_points: 目标节点数（含固定的历元节点）。
         drop_window: 近月点禁区半宽，占周期比例。
 
     Returns:
-        (t_patch, states)：时间节点与对应状态，按时间升序排列；
-        ``t_patch[0] == 0`` （或回退等时间时同样从 0 起）。
+        (t_patch, states)：时间节点与对应状态，按时间升序排列。
+        ``t_patch[0] == 0`` （或改用等时间采样时同样从 0 起）。
     """
     if orbit.period is None or orbit.period <= 0:
         raise ValueError("orbit must have a positive period")
@@ -699,14 +699,14 @@ def sample_patch_points_drop_near_perilune(
     t_perilune = float(t_probe[int(np.argmin(dists))])
 
     half_w = drop_window * period
-    # 互补弧 [t_p + w, t_p - w + period)：放 n_points-1 个点，预留 t=0 钉点
+    # 互补弧 [t_p + w, t_p - w + period)：放 n_points-1 个点，预留固定的 t=0 节点
     t_lo = t_perilune + half_w
     t_hi = t_perilune - half_w + period
     n_arc = n_points - 1
     t_arc = np.linspace(t_lo, t_hi, n_arc, endpoint=False) % period
     t_all = np.sort(np.unique(np.round(np.concatenate([[0.0], t_arc]), 12)))
 
-    # 去重后点数不足（0 与弧点重合等）→ 回退等时间，保证历元与节点数
+    # 去重后点数不足（0 与弧点重合等）时改用等时间采样，保证历元与节点数
     if len(t_all) < n_points:
         return sample_patch_points(orbit, n_points)
 
@@ -724,7 +724,7 @@ def convert_to_j2000(
     reference_et: float,
     tu_days: float = 4.34811305,
 ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
-    """将 synodic 坐标系下的 patch points 转换到 J2000 惯性坐标系。
+    """将 synodic 坐标系下的 打靶节点 转换到 J2000 惯性坐标系。
 
     该方法用于将 CR3BP 归一化 synodic 坐标系中的轨道节点转换到
     J2000 惯性坐标系，以便在星历模型（Ephemeris）中进行高精度轨道修正。
@@ -753,11 +753,11 @@ def convert_to_j2000(
     t_patch_syn = np.asarray(t_patch_syn, dtype=float)
     states_syn = np.asarray(states_syn, dtype=float)
 
-    # 时间转换：归一化时间 → SPICE ephemeris time（秒）
+    # 时间转换：由归一化时间换算为 SPICE ephemeris time（秒）
     tu_seconds = tu_days * SECONDS_PER_DAY  # 将 TU 天数转换为秒数
     t_patch_j2000 = reference_et + t_patch_syn * tu_seconds
 
-    # 状态转换：synodic 坐标系 → J2000 惯性坐标系
+    # 状态转换：由 synodic 坐标系换算为 J2000 惯性坐标系
     states_j2000 = syn_j2000.batch_synodic_to_j2000(
         states_syn=states_syn,
         t_syn_arr=t_patch_syn,

@@ -1,7 +1,7 @@
-"""长窗口模态投影牛顿的合成核对（#1002）。
+"""长窗口模态投影牛顿法的合成核对（#1002）。
 
-全时段产物不在默认 pytest 里。这里用解析构造的模板与信号核对频带系数、自由模态坐标
-的最小二乘与初值修正，并检查产物读写。
+全时段结果文件不在默认 pytest 里。这里用解析构造的模板与信号核对频带系数、自由模态坐标
+的最小二乘与初值修正，并检查结果文件读写。
 """
 
 from __future__ import annotations
@@ -18,14 +18,14 @@ _ROOT = Path(__file__).resolve().parents[2]
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from scripts.research import long_window_mpn as module  # noqa: E402
+from scripts.research import modal_projection_newton as module  # noqa: E402
 from scripts.research.ephem_dro_kernel import DAY_S  # noqa: E402
 from scripts.research.long_term_b import LongTermB  # noqa: E402
-from scripts.research.long_window_mpn import (  # noqa: E402
+from scripts.research.modal_projection_newton import (  # noqa: E402
     PRODUCT_NAME,
     band_coefficient,
     load_products,
-    long_window_mpn,
+    modal_projection_newton,
     write_products,
 )
 
@@ -39,7 +39,7 @@ _OMEGA_E = np.array([0.99154828857, 0.07480066375, 0.92519871658, 1.00402177967]
 
 
 def _long_term_b() -> tuple[LongTermB, np.ndarray, np.ndarray]:
-    """构造采样列按载频振荡的长期 B，返回 B、采样历元与模板。"""
+    """构造采样列按载频振荡的长期准 Floquet 变换 B(t)，返回 B、采样历元与模板。"""
     sample_et = -(_NODES - 1) * 2.0 * DAY_S + 0.5 * DAY_S * np.arange(4 * (_NODES - 1) + 1)
     node_et = sample_et[::4]
     t = sample_et / 375699.843898365
@@ -91,7 +91,7 @@ def _long_term_b() -> tuple[LongTermB, np.ndarray, np.ndarray]:
 
 
 def test_band_coefficient_recovers_carrier_amplitude() -> None:
-    """载频处的复系数与格点线同时拟合，仍能读回载频幅度。"""
+    """载频处的复系数与格点谱线同时拟合，仍能读回载频幅度。"""
     t = np.arange(20000) * 0.2
     carrier = 0.9
     amplitude = 0.02 - 0.01j
@@ -101,7 +101,7 @@ def test_band_coefficient_recovers_carrier_amplitude() -> None:
     assert lines >= 1
 
 
-def test_long_window_mpn_recovers_coordinates(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_modal_projection_newton_recovers_coordinates(monkeypatch: pytest.MonkeyPatch) -> None:
     """解析模板上的自由模态坐标与初值修正按构造复现。"""
     monkeypatch.setattr(module, "LATTICE_MAX_ORDER", 6)
     monkeypatch.setattr(module, "LOWPASS_YEARS", 1.0)
@@ -121,7 +121,7 @@ def test_long_window_mpn_recovers_coordinates(monkeypatch: pytest.MonkeyPatch) -
         "moon_relative_position": rho,
     }
     x0 = np.array([-0.68, -0.62, -0.18, 0.88, -0.88, -0.40])
-    result = long_window_mpn(reference, long_term_b, _OMEGA_D, x0, step=2)
+    result = modal_projection_newton(reference, long_term_b, _OMEGA_D, x0, step=2)
     assert np.allclose(result.coordinates, y_true, atol=1e-8)
     assert np.allclose(result.correction_rotating, -long_term_b.b0[:, 2:6] @ y_true, atol=1e-8)
     assert np.allclose(result.x0_corrected, x0 + result.correction_inertial)
@@ -132,13 +132,13 @@ def test_long_window_mpn_recovers_coordinates(monkeypatch: pytest.MonkeyPatch) -
 
 
 def _result() -> Any:
-    """一个手工构造的自由模态结果，供产物读写使用。"""
-    from scripts.research.long_window_mpn import MpnResult
+    """一个手工构造的自由模态结果，供结果文件读写使用。"""
+    from scripts.research.modal_projection_newton import ModalProjectionNewtonResult
 
     x0 = np.array([-0.68, -0.62, -0.18, 0.88, -0.88, -0.40])
     coordinates = np.array([0.01, -0.004, 0.003, 0.002])
     correction = np.array([0.0, 0.0, -0.003, 0.0, 0.0, -0.002])
-    return MpnResult(
+    return ModalProjectionNewtonResult(
         omega_d=_OMEGA_D,
         nu_p=_NU_P,
         nu_v=_NU_V,
@@ -159,7 +159,7 @@ def _result() -> Any:
 
 
 def test_products_round_trip(tmp_path: Path) -> None:
-    """产物按 manifest 读回，篡改时拒绝。"""
+    """结果文件按 manifest 读回，篡改时拒绝。"""
     result = _result()
     manifest = write_products(tmp_path, result, command=["test"])
     loaded = load_products(manifest)

@@ -4,13 +4,13 @@
 
 - §1.5.1 轨道误差仿真：式 5.37-5.39 的测定轨高斯扰动（位置/速度 1-sigma
   可配），标准正态样本用式 5.37 下方的 Marsaglia 极坐标 Box-Muller 构造
-- §1.5.2 控制误差仿真：式 5.40 分段模型——``Delta v < Delta v_min`` 不开机；
-  ``Delta v_min <= Delta v < Delta v_mid`` 绝对误差（大小 1-sigma + 球面角 alpha/beta 误差）；
-  ``Delta v_mid <= Delta v <= Delta v_max`` 相对误差；``Delta v > Delta v_max`` 判控制失败
+- §1.5.2 控制误差仿真：式 5.40 分段模型，即 ``Delta v < Delta v_min`` 不开机。
+  ``Delta v_min <= Delta v < Delta v_mid`` 绝对误差（大小 1-sigma + 球面角 alpha/beta 误差）。
+  ``Delta v_mid <= Delta v <= Delta v_max`` 相对误差。``Delta v > Delta v_max`` 判控制失败
 - §1.5.3 力模型误差仿真：真实轨道与控制轨道的光压差异每控制弧段随机
   生成、弧段内固定（表 5-3 脚注）
 
-单位约定：轨道状态为 GCRS（位置 km、速度 km/s），与传播器一致；误差
+单位约定：轨道状态为 GCRS（位置 km、速度 km/s），与传播器一致。误差
 参数沿用 DFH 惯例（位置精度 m、速度精度 m/s、脉冲大小 m/s）。
 """
 
@@ -32,7 +32,7 @@ __all__ = [
 class BoxMullerSampler:
     """Marsaglia 极坐标 Box-Muller 标准正态采样器（§1.5.1 构造）。
 
-    ``u1, u2 in (0,1)`` → ``v = 2u - 1``，``r^2 = v1^2 + v2^2 < 1`` 时
+    由 ``u1, u2 in (0,1)`` 换算为 ``v = 2u - 1``，``r^2 = v1^2 + v2^2 < 1`` 时
     ``z1 = v1·sqrt(-2·ln(r^2)/r^2)``、``z2 = v2·sqrt(-2·ln(r^2)/r^2)`` 为
     两个独立标准正态数。可设种子复现（蒙特卡洛回归要求同种子同结果）。
     """
@@ -96,9 +96,9 @@ class ThrustExecutionError:
     """轨控发动机执行误差模型（式 5.40 分段）。
 
     Attributes:
-        dv_min: 最小开机速度增量（m/s）；``Delta v < dv_min`` 完全不开机
-        dv_mid: 中点值（m/s）；小量段（绝对误差）与大量段（相对误差）分界
-        dv_max: 最大开机速度增量（m/s）；``Delta v > dv_max`` 判控制失败
+        dv_min: 最小开机速度增量（m/s）。``Delta v < dv_min`` 完全不开机
+        dv_mid: 中点值（m/s）。小量段（绝对误差）与大量段（相对误差）分界
+        dv_max: 最大开机速度增量（m/s）。``Delta v > dv_max`` 判控制失败
         abs_sigma_mps: 小量段大小 1-sigma（m/s，DFH 默认 0.033）
         rel_sigma: 大量段相对 1-sigma（DFH 默认 0.003）
         angle_sigma_deg: 推力方向球面角 1-sigma（deg，DFH 默认 0.333）
@@ -164,12 +164,12 @@ class SrpErrorModel:
 
     真实轨道与控制轨道的光压模型差异每控制弧段随机生成、弧段内固定。
     实现为真实轨道光压乘子 ``1 + error_level·z``，每弧段抽一次。乘子作用于
-    真实力模型的等效面质比：cannonball 模型乘 ``cr``，ECOM 模型乘
+    真实力模型的等效面质比：炮弹光压模型乘 ``cr``，ECOM 模型乘
     ``dyb[0]``，ECOM 其余周期项系数不变。
     """
 
     error_level: float = 0.10
 
     def sample_cr_scale(self, sampler: BoxMullerSampler) -> float:
-        """抽样当前弧段的光压乘子（cannonball 乘 ``cr``，ECOM 乘 ``dyb[0]``）。"""
+        """抽样当前弧段的光压乘子（炮弹光压模型乘 ``cr``，ECOM 乘 ``dyb[0]``）。"""
         return 1.0 + self.error_level * float(sampler.standard_normal(1)[0])

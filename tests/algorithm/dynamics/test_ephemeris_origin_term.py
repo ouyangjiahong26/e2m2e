@@ -1,14 +1,14 @@
-"""星历受限 N 体原点加速度口径的回归（issue #931）。
+"""星历受限 N 体原点加速度项定义的回归（issue #931）。
 
-``EphemerisDynamics`` 的间接项取所列摄动天体对原点天体的点质量引力之和。前两条用例把
-这一口径钉住，期望值由太阳系质心系的星历状态独立求出，不经被测实现。第三条用例核对
+``EphemerisDynamics`` 的间接项取所列摄动天体对原点天体的点质量引力之和。前两条用例固定
+这一定义，期望值由太阳系质心系的星历状态独立求出，不经被测实现。第三条用例核对
 同一运动的 Rust 传播与 Python 运动方程一致，两侧都来自被测实现，属一致性检查：
 
 1. 地心加速度减去所列天体对航天器的直接引力，等于所列摄动天体对地球的点质量引力之和
    的相反数。
 2. 再加上星历地球加速度，等于未列入行星对地球的直接引力。历元处实测 2.1e-10 km/s^2，
-   这是在太阳系质心系按同一列表积分再减去星历地球状态的参照与受限口径的差值来源。
-3. Rust 传播与 Python 运动方程走 scipy 的一天弧末态一致，生产路径与运动方程同口径，
+   这是在太阳系质心系按同一列表积分再减去星历地球状态的参照与受限定义的差值来源。
+3. Rust 传播与 Python 运动方程走 scipy 的一天弧末态一致，包内实现与运动方程定义一致，
    这一条没有独立期望值。
 """
 
@@ -48,7 +48,7 @@ def _pull(spice, body: str, probe: np.ndarray, et: float) -> np.ndarray:
 
 
 def _geocentric_dynamics(spice) -> EphemerisDynamics:
-    """地月日受限 N 体动力学，积分容差取生产量级。"""
+    """地月日受限 N 体动力学，积分容差取包内实现的量级。"""
     dynamics = EphemerisDynamics(EphemerisSystem(bodies=list(LISTED), spice=spice, origin="EARTH"))
     dynamics.rtol = 1e-12
     dynamics.atol = 1e-9

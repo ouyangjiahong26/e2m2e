@@ -1,9 +1,9 @@
 """GravityField 测试。
 
-Python 单点 ``compute_acceleration`` 与 ``_effective_coefficients`` 已删除；
+Python 单点 ``compute_acceleration`` 与 ``_effective_coefficients`` 已删除。
 加速度与潮汐由 Rust ``propagate_compiled`` /
 ``gravity_field_acceleration`` 承载。本文件保留构造校验、配置属性与
-``to_rust_spec`` 序列化契约。
+``to_rust_spec`` 序列化约定。
 """
 
 import os
@@ -48,7 +48,7 @@ def test_gravity_field_degree_zero_rust_spec_matches_point_mass(minimal_gravity_
     gf_spec = gf.to_rust_spec(system)
     pm_spec = pm.to_rust_spec(system)
 
-    # GravityField degree=0 的物理内容是中心点质量；与 PointMassGravity 同 mu
+    # GravityField degree=0 的物理内容是中心点质量。与 PointMassGravity 同 mu
     assert gf_spec[0] == "gravity"
     assert pm_spec == ("point_mass", gf.gravitational_parameter)
     # C[0,0]=1、其余为零，degree=0 时只含中心项
@@ -88,7 +88,7 @@ def test_gravity_field_to_rust_spec_solid_and_pole_returns_none():
 
 
 # ----------------------------------------------------------------------------
-# 天体无关改造:按 body 切换 body-fixed frame 与默认重力文件
+# 天体无关：按 body 切换 body-fixed frame 与默认重力文件
 # ----------------------------------------------------------------------------
 
 _KERNELS_DIR = os.path.join(
@@ -176,7 +176,7 @@ class TestBodyAgnosticGravityField:
         with pytest.raises(ValueError, match="default gravity file"):
             GravityField("MARS", degree=2, input_frame="IAU_MARS")
 
-    # -- 默认重力文件守卫 ----------------------------------------------------
+    # -- 默认重力文件检查 ----------------------------------------------------
 
     def test_earth_default_file_is_egm96(self):
         """``body='EARTH'`` 不给 gravity_file 时加载包内 EGM96-to10。"""

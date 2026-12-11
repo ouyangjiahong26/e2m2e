@@ -1,7 +1,7 @@
 """dace-rs 微分代数原语的行为测试（issue #784）。
 
-覆盖四类事实：sin(1+xy) 展开系数与解析值一致；二变量映射求逆往返残差；
-bound 包围覆盖随机采样点；CompiledDa 与直接求值一致。DA 上下文是进程级
+覆盖四类事实：sin(1+xy) 展开系数与解析值一致。二变量映射求逆往返残差。
+bound 包围覆盖随机采样点。CompiledDa 与直接求值一致。DA 上下文是进程级
 全局状态，每个用例开头各自 da_init_py（同时重置线程截断阶），不跨用例持对象。
 """
 
@@ -30,7 +30,7 @@ pytestmark = [
 
 
 def test_context_init_and_truncation_order():
-    """初始化后可查询状态；截断阶设置返回旧值并可还原。"""
+    """初始化后可查询状态，截断阶设置返回旧值并可还原。"""
     da_init_py(6, 2)
     assert da_initialized_py() is True
     assert da_truncation_order_py() == 6
@@ -70,7 +70,7 @@ def test_sin_expansion_coefficients():
         atol=1e-14,
         err_msg="(xy)^3 项系数应为 -cos(1)/6",
     )
-    # [1,0] 不在展开里；(xy)^4 是 8 阶项，被 6 阶截断丢弃。
+    # [1,0] 不在展开里。(xy)^4 是 8 阶项，被 6 阶截断丢弃。
     assert abs(f.coefficient([1, 0])) < 1e-15
     assert abs(f.coefficient([4, 4])) < 1e-15
 
@@ -147,7 +147,7 @@ def test_compiled_matches_direct():
 
 
 def test_smoke_chain():
-    """issue 验收链路：初始化 → 构造变量 → 求逆 → 包围 → 往返求值。"""
+    """issue 的检验流程：依次初始化、构造变量、求逆、包围与往返求值。"""
     da_init_py(6, 2)
     x = Da.variable(1)
     y = Da.variable(2)

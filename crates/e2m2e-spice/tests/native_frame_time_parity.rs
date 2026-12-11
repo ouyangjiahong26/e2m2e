@@ -1,13 +1,13 @@
-//! native_frame / native_time 与 CSPICE 的对拍测试（ADR 0056，#685 Phase B）。
+//! native_frame / native_time 与 CSPICE 的数值比对测试（ADR 0056，#685 Phase B）。
 //!
-//! 断言口径：`pxform`/`sxform` 目标**逐位一致**（`f64::to_bits` 相等）；
-//! `et2utc` 字符串全等；`deltet` 可逆性逐位相等。IAU_* 文本 PCK 帧实测在
+//! 断言判据：`pxform`/`sxform` 目标逐位一致（`f64::to_bits` 相等）。
+//! `et2utc` 字符串全等，`deltet` 可逆性逐位相等。IAU_* 文本 PCK 帧实测在
 //! IAU_MOON 的 9/1186 网格点存在 1–2 ULP 残差（元素级 <= 8.9e-16 approx
-//! 2e-10 角秒，其余帧逐位一致）——残差阈值 1e-14 元素 / 1e-6 角秒并在
+//! 2e-10 角秒，其余帧逐位一致），为此残差阈值取 1e-14 元素 / 1e-6 角秒，并在
 //! ADR 0056 记录。CSPICE 侧 oracle 一律直连
-//! [`e2m2e_spice::spice_ffi::ffi_oracle`]（`*_c` 薄包装），绝不经生产入口。
+//! [`e2m2e_spice::spice_ffi::ffi_oracle`]（`*_c` 薄包装），绝不经包内实现的入口。
 //!
-//! 运行约定：`make test-rust` 以 `--test-threads=1` 执行；裸跑（默认多线程）
+//! 运行约定：`make test-rust` 以 `--test-threads=1` 执行。直接运行（默认多线程）
 //! 时本文件用文件级互斥锁串行（先例：`native_spk_parity.rs::FILE_LOCK`）。
 
 use std::ffi::CString;
@@ -20,14 +20,14 @@ use e2m2e_spice::native_spk;
 use e2m2e_spice::native_time;
 use e2m2e_spice::spice_ffi::ffi_oracle;
 
-/// 本文件的 CSPICE/池隔离锁：所有用例先取锁，保证裸跑多线程时不串池。
+/// 本文件的 CSPICE/池隔离锁：所有用例先取锁，保证多线程直接运行时各用例的内核池互不干扰。
 static FILE_LOCK: Mutex<()> = Mutex::new(());
 
 fn lock() -> MutexGuard<'static, ()> {
     FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// CSPICE 错误动作显式设为 RETURN/NULL（防 ABORT 杀进程；oracle 侧保险）。
+/// CSPICE 错误动作显式设为 RETURN/NULL（防 ABORT 终止进程，oracle 侧保险）。
 fn ensure_cspice_return_mode() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| unsafe {
@@ -115,7 +115,7 @@ fn reset_pools() {
 // ── 数值辅助 ────────────────────────────────────────────────────────────
 
 /// Hinnant days-from-civil（e2m2e_spice::spice_ffi::days_from_civil 是
-/// pub(crate)，集成测试无法直用；算法一致）。
+/// pub(crate)，集成测试无法直用。算法一致）。
 fn days70(year: i32, month: u32, day: i64) -> i64 {
     let y = if month <= 2 {
         i64::from(year) - 1
@@ -130,8 +130,8 @@ fn days70(year: i32, month: u32, day: i64) -> i64 {
     era * 146097 + doe - 719468
 }
 
-/// `年-月-日` 0 点（UTC 口径）的近似 ET。网格对拍两侧取同一 et，TDB-UTC
-/// 偏差（~64 s）不影响对拍，只影响覆盖边缘的落点。
+/// `年-月-日` 0 点（按 UTC）的近似 ET。网格数值比对的两侧取同一 et，TDB-UTC
+/// 偏差（~64 s）不影响比对结果，只影响覆盖边缘的落点。
 fn et_of(y: i32, m: u32, d: i64) -> f64 {
     (days70(y, m, d) - 10957) as f64 * 86400.0
 }
@@ -195,8 +195,8 @@ fn maxdiff3(a: &[[f64; 3]; 3], b: &[[f64; 3]; 3]) -> f64 {
     md
 }
 
-/// 对拍单点：oracle Ok → native 必须 Ok 且满足断言；oracle Err → native
-/// 必须同样 Err（两侧同覆盖语义）。
+/// 单点数值比对：oracle 返回 Ok 时 native 必须返回 Ok 且满足断言。oracle
+/// 返回 Err 时 native 必须同样返回 Err（两侧同覆盖语义）。
 fn check_pxform_point(from: &str, to: &str, et: f64, mode: Parity) {
     let n = e2m2e_spice::spice_ffi::pxform(from, to, et);
     let o = ffi_oracle::pxform(from, to, et);
@@ -246,7 +246,7 @@ fn check_sxform_point(from: &str, to: &str, et: f64) {
 }
 
 // ===========================================================================
-// 1. 生产帧对 pxform/sxform 逐位对拍
+// 1. 包内实现所用帧对的 pxform/sxform 逐位数值比对
 // ===========================================================================
 
 #[test]
@@ -259,7 +259,7 @@ fn pxform_sxform_production_pairs() {
         return;
     }
     let ets = et_grid();
-    // 全部生产帧对逐位一致（含 frame 17 折叠的 ITRF93、TK 链的 MOON_*、
+    // 全部包内实现所用帧对逐位一致（含 frame 17 折叠的 ITRF93、TK 链的 MOON_*、
     // 内置常值的 ECLIPJ2000、文本 PCK 全链的 IAU_EARTH）。
     for (from, to) in [
         ("ITRF93", "J2000"),
@@ -272,7 +272,7 @@ fn pxform_sxform_production_pairs() {
             check_pxform_point(from, to, et, Parity::Bits);
         }
     }
-    // sxform：ITRF93/MOON_PA/MOON_ME → J2000 同口径。
+    // sxform：ITRF93/MOON_PA/MOON_ME 转 J2000，判据相同。
     for (from, to) in [
         ("ITRF93", "J2000"),
         ("MOON_PA", "J2000"),
@@ -316,8 +316,8 @@ fn euler_313_negative_control() {
         .unwrap_or_else(|e| panic!("oracle pxform 失败: {e}"));
     check_cspice("pxform MOON_PA");
 
-    // evaluate_with_axes 返回 eul2xf 的旋转块（X(J2000→31006) 的 R）；
-    // oracle pxform = X(31006→J2000) = 其转置。正确 3-1-3 序下转置后与
+    // evaluate_with_axes 返回 eul2xf 的旋转块（X(J2000 转 31006) 的 R）。
+    // oracle pxform = X(31006 转 J2000) = 其转置。正确 3-1-3 序下转置后与
     // oracle 逐位一致。
     let mut transposed = [[0.0_f64; 3]; 3];
     for i in 0..3 {
@@ -331,7 +331,7 @@ fn euler_313_negative_control() {
         "正确 3-1-3 序转置后应与 oracle 逐位一致: 角差 {good:e} rad"
     );
 
-    // 负控：1-2-3 误序 → 旋转角差 > 1 角秒（误序必须可检出，而非小残差）。
+    // 负控：1-2-3 误序应使旋转角差 > 1 角秒（误序必须可检出，而非小残差）。
     let bad = native_frame::bpc2::evaluate_with_axes(&bytes, seg, et, [1, 2, 3]).unwrap();
     let diff = rotation_angle(&bad, &oracle);
     let one_arcsec = 1.0_f64 / 3600.0 * std::f64::consts::PI / 180.0;
@@ -386,10 +386,10 @@ fn itrf93_load_order_later_wins() {
     let Some(history) = require_kernel("earth_latest_high_prec.bpc") else {
         return;
     };
-    // 预测段覆盖内（approx 2027；历史段止于 approx 2023-07）。
+    // 预测段覆盖内（approx 2027，历史段止于 approx 2023-07）。
     let et = et_of(2027, 1, 1);
 
-    // 先预测后历史：双方同池 → native == oracle。
+    // 先预测后历史：双方同池时 native == oracle。
     e2m2e_spice::furnish_kernel(&predicted.to_string_lossy()).unwrap();
     e2m2e_spice::furnish_kernel(&history.to_string_lossy()).unwrap();
     let native = e2m2e_spice::spice_ffi::pxform("ITRF93", "J2000", et).unwrap();
@@ -400,7 +400,7 @@ fn itrf93_load_order_later_wins() {
         "ITRF93 双装（历史后加载）应与 oracle 逐位一致"
     );
 
-    // oracle 侧卸掉预测 BPC（cspice 池），native 侧不动 → oracle = 只装历史。
+    // oracle 侧卸掉预测 BPC（cspice 池），native 侧不动，于是 oracle = 只装历史。
     // native == “只装历史 BPC 的 oracle”证明后加载者生效，而非逐文件混合。
     cspice_rs::data::unload(&predicted.to_string_lossy()).unwrap();
     let oracle_history = ffi_oracle::pxform("ITRF93", "J2000", et).unwrap();
@@ -413,17 +413,17 @@ fn itrf93_load_order_later_wins() {
 }
 
 // ===========================================================================
-// 5. 文本 PCK：10 个 IAU 帧对拍
+// 5. 文本 PCK：10 个 IAU 帧的数值比对
 // ===========================================================================
 
 /// IAU_MOON 单列阈值（角秒）：本实现以 CSPICE 为 oracle 且逐操作移植，
-/// #638 的 36 角秒是 anise 口径，不适用；实测残差在 1–2 ULP 元素差
+/// #638 的 36 角秒是 anise 的判据，不适用。实测残差在 1–2 ULP 元素差
 /// （<= 8.9e-16 approx 2e-10 角秒），阈值留 5 个量级余量。注意 acos 角差度量
-/// 对 1-ULP 元素差的噪声地板约 4.35e-3 角秒，阈值必须高于它。
+/// 对 1-ULP 元素差的噪声下限约 4.35e-3 角秒，阈值必须高于它。
 const IAU_MOON_TOL_ARCSEC: f64 = 1e-2;
-/// 其余 IAU 帧阈值（角秒）；与 IAU_MOON 同（角差度量噪声地板之上）。
+/// 其余 IAU 帧阈值（角秒）。与 IAU_MOON 同（高于角差度量的噪声下限）。
 const IAU_TOL_ARCSEC: f64 = 1e-2;
-/// 元素级残差上限（IAU_MOON 实测 <= 8.9e-16；主断言，角差度量仅辅助）。
+/// 元素级残差上限（IAU_MOON 实测 <= 8.9e-16，主断言，角差度量仅辅助）。
 const IAU_TOL_ELEM: f64 = 1e-14;
 
 #[test]
@@ -483,7 +483,7 @@ fn et2utc_string_equality() {
     };
     e2m2e_spice::furnish_kernel(&naif0012.to_string_lossy()).unwrap();
 
-    // naif0012 闰秒历元（@date → J2000 起算秒）± 1 s。
+    // naif0012 闰秒历元（由 @date 换算的 J2000 起算秒）± 1 s。
     let leap_first = -883656000.0_f64; // @1972-JAN-1
     let leap_last = 536500800.0_f64; // @2017-JAN-1
     let mut ets: Vec<f64> = et_grid();
@@ -523,7 +523,7 @@ fn et2utc_string_equality() {
         -356355872.0,
     ];
     for &d in leap_dates.iter() {
-        // 闰秒历元是 @date 秒（naive JD 口径），±1 s 覆盖边界两侧。
+        // 闰秒历元是 @date 秒（按 naive JD 定义），±1 s 覆盖边界两侧。
         ets.push(d - 1.0);
         ets.push(d);
         ets.push(d + 1.0);
@@ -570,7 +570,7 @@ fn deltet_reversibility() {
         assert_eq!(
             d1.to_bits(),
             d2.to_bits(),
-            "deltet 可逆性（D1==D2）破坏于 utc={utc}: {d1} vs {d2}"
+            "deltet 可逆性（D1==D2）破坏于 utc={utc}: {d1} 与 {d2}"
         );
     }
     reset_pools();
@@ -581,8 +581,8 @@ fn deltet_reversibility() {
 // ===========================================================================
 
 /// `scripts/compare_spice_ephemeris_frames.py` 的 9 组 (UTC, ET) 常量
-/// （naif0012 语义；本用例 naif0011 先装、naif0012 最后装，钉死
-/// “后加载者生效”下 naif0012 的 37@2017 生效）。
+/// （naif0012 语义，本用例 naif0011 先装、naif0012 最后装，固定在
+/// “后加载者生效”规则下由 naif0012 的 37@2017 生效）。
 const HIFITIME_POINTS: [(&str, f64); 9] = [
     ("1900-01-09T00:17:15", -3155024523.8157988),
     ("1920-07-23T14:39:29", -2506972789.816543),
@@ -659,7 +659,7 @@ fn text_fk_negative_controls() {
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).unwrap();
 
-    // class 3（CK 帧）→ UnsupportedClass。
+    // class 3（CK 帧）报 UnsupportedClass。
     let class3 = tmp.join("class3.tf");
     std::fs::write(
         &class3,
@@ -674,7 +674,7 @@ fn text_fk_negative_controls() {
         "class 3 应报 UnsupportedClass: {err}"
     );
 
-    // 两 TK 帧互为 relative → ChainTooDeep。
+    // 两 TK 帧互为 relative 时报 ChainTooDeep。
     let cycle = tmp.join("cycle.tf");
     std::fs::write(
         &cycle,
@@ -695,7 +695,7 @@ fn text_fk_negative_controls() {
         "互为 relative 应报 ChainTooDeep: {err}"
     );
 
-    // UNITS='HOURANGLE' → UnsupportedUnits（装载即报，BadKernel 承载）。
+    // UNITS='HOURANGLE' 报 UnsupportedUnits（装载即报，BadKernel 承载）。
     let units = tmp.join("units.tf");
     std::fs::write(
         &units,
@@ -713,7 +713,7 @@ fn text_fk_negative_controls() {
         "HOURANGLE 应报 UnsupportedUnits: {err}"
     );
 
-    // relative 指向未定义帧 → UnknownFrame。
+    // relative 指向未定义帧时报 UnknownFrame。
     let dangling = tmp.join("dangling.tf");
     std::fs::write(
         &dangling,

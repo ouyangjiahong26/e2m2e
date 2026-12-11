@@ -2,19 +2,19 @@
 
 研究包 ``dro_ephem_model_20261206`` 的 ``param/dm_pc_physical``、``dm_pc_fromz``、
 ``dm_pc_toz``、``dm_pc_state2param``、``dm_pc_param2state``、``dm_pc_matched`` 与
-``dm_pc_matched_inv`` 按 Python 重写：在 #992 的长期 B 与 #997 的环面表示之上标定
-物理换算系数，并实现同步与匹配两种模式的正反变换。
+``dm_pc_matched_inv`` 按 Python 重写：在 #992 的长期准 Floquet 变换 B(t) 与 #997 的
+环面表示之上标定物理换算系数，并实现同步与匹配两种模式的正反变换。
 
 参考轨道邻域的相对状态用线性坐标 ``z = B(t)^-1 delta`` 表示，六个分量依次是沿轨相位
 坐标 q1、尺寸坐标 p1、面内与面外两对作用量-角。物理换算把 q1 读成沿轨相位 dTheta
 （rad）与沿轨偏移 dS（km），把 p1 读成尺寸偏差 dR（km），把两对作用量读成面内与面外
 的均方根位置振幅 A_p、A_v（km）。同步模式取同时刻的参考轨道作基准，只在沿轨偏移小于
 约 50 km 时可用。匹配模式取环面上内相位相同的点 ``K(theta_ref(t) + dTheta, phi(t))``
-作基准，dTheta 由相位网格搜索加牛顿迭代求解，使 q1 分量为零，尺寸偏差目标用它读数。
-匹配模式的基取内相位相同处的时间平移基 ``B(t + dTheta / omega_d)``，研究包 B3 记录它
-相对真实相位匹配基的 Floquet 缺陷随相位偏移增大，Delta theta 为 0.1、0.3、1、pi/2、pi rad 时
-依次为 1.4%、4.1%、8.4%、9.8%、16.8%。因此匹配模式在距分支切割 ±pi 不足 0.1 rad 时
-明确报错，不静默给出另一支的读数，适用上限为 :data:`MATCHED_PHASE_LIMIT`。
+作基准，dTheta 由相位网格搜索加牛顿迭代求解，使 q1 分量为零，尺寸偏差目标用匹配模式
+给出参数读数。匹配模式实际使用的时间平移变换取内相位相同处的 ``B(t + dTheta / omega_d)``。
+研究包 B3 记录它相对真实相位匹配基准的 Floquet 缺陷随相位偏移增大，Delta theta 为
+0.1、0.3、1、pi/2、pi rad 时依次为 1.4%、4.1%、8.4%、9.8%、16.8%。因此匹配模式在距分支切割
+±pi 不足 0.1 rad 时明确报错，不静默给出另一支的参数读数，适用上限为 :data:`MATCHED_PHASE_LIMIT`。
 
 运行（仓库根目录，需要内核）::
 
@@ -124,7 +124,7 @@ _LP_ORDER = np.array([0, 2, 4, 1, 3, 5])
 
 
 def to_z(q1: float, p1: float, ip: float, thp: float, iv: float, thv: float) -> np.ndarray:
-    """由剪切对与作用量-角组成准 Floquet 坐标。
+    """由剪切对与作用量-角组成六参数坐标。
 
     Args:
         q1: 沿轨相位坐标。
@@ -150,10 +150,10 @@ def to_z(q1: float, p1: float, ip: float, thp: float, iv: float, thv: float) -> 
 
 
 def from_z(z: np.ndarray, scales: PhysicalScales) -> CharacterizationParameters:
-    """由准 Floquet 坐标读出六个参数与物理量。
+    """由六参数坐标读出六个参数与物理量。
 
     Args:
-        z: 准 Floquet 坐标，列序 (q1, p1, q2, p2, q3, p3)，形状 ``(6,)``。
+        z: 六参数坐标，列序 (q1, p1, q2, p2, q3, p3)，形状 ``(6,)``。
         scales: 物理换算系数。
 
     Returns:
@@ -190,7 +190,7 @@ def compute_physical_scales(
     *,
     kernel_path: str | os.PathLike[str] | None = None,
 ) -> PhysicalScales:
-    """由长期 B 与环面标定准 Floquet 坐标到物理量的换算系数。
+    """由长期准 Floquet 变换 B(t) 与环面标定六参数坐标到物理量的换算系数。
 
     ``c_theta`` 是 ``b1(t) = c_theta dK/dtheta(t)`` 的最小二乘系数，``s_a`` 是
     ``dK/dtheta`` 位置部分的均方根模长乘 LU。``s_r`` 是 ``rhat . b2`` 位置部分的时间
@@ -198,7 +198,7 @@ def compute_physical_scales(
     列位置部分的均方根振幅乘 LU，对应单位 ``sqrt(2I)``。
 
     Args:
-        long_term_b: 长期 B。
+        long_term_b: 长期准 Floquet 变换 B(t)。
         torus: 环面表示。
         kernel_path: DE430 内核路径，缺省取 ``SPICE_KERNEL_DIR`` 下的 de430.bsp。
 
@@ -256,11 +256,12 @@ MATCHED_GRID = 72
 _MATCHED_STEP_TOLERANCE = 1e-13
 #: 匹配模式单遍牛顿迭代的次数上限。
 _MATCHED_ITERATIONS = 20
-#: 匹配模式重取时间平移基的遍数上限。每遍冻结基做牛顿，再按新的内相位重取基，
-#: 是一个线性收敛的不动点迭代，研究包固定做两遍，两遍不足以把 q1 残差压到 1e-10。
+#: 匹配模式重取时间平移变换的遍数上限。每遍冻结时间平移变换做牛顿迭代，再按新的内相位
+#: 重取，是一个线性收敛的不动点迭代，研究包固定做两遍，两遍不足以把 q1 残差
+#: 降到 1e-10。
 _MATCHED_PASSES = 100
-#: 匹配模式沿轨相位距分支切割 ±pi 的最小余量，rad。时间平移基在 ±pi 附近与真实
-#: 相位匹配基的 Floquet 缺陷达到研究包 B3 记录的 16.8%，分支切割两侧给出的
+#: 匹配模式沿轨相位距分支切割 ±pi 的最小余量，rad。时间平移变换在 ±pi 附近与真实
+#: 相位匹配基准的 Floquet 缺陷达到研究包 B3 记录的 16.8%，分支切割两侧给出的
 #: dTheta、dS 与 dR 也不一致，余量以内明确报错。
 _MATCHED_BRANCH_MARGIN = 0.1
 #: 匹配模式沿轨相位绝对值的适用上限，rad。
@@ -319,7 +320,7 @@ def _check_matched_phase(d_theta: float) -> float:
     if abs(wrapped) > MATCHED_PHASE_LIMIT:
         raise ValueError(
             f"匹配模式的沿轨相位 {wrapped:+.6f} rad 距分支切割 ±pi 不足 "
-            f"{_MATCHED_BRANCH_MARGIN:g} rad。时间平移基在 ±pi 附近不成立，研究包 B3 "
+            f"{_MATCHED_BRANCH_MARGIN:g} rad。时间平移变换在 ±pi 附近不成立，研究包 B3 "
             "记录 Delta theta=pi 时 Floquet 缺陷 16.8%，请把 |dTheta| 限制在 "
             f"{MATCHED_PHASE_LIMIT:.3f} rad 以内。"
         )
@@ -343,7 +344,7 @@ def state_to_params(
     由环面上的相位网格搜索加牛顿迭代求解，使 ``q1~`` 为零。
 
     Args:
-        long_term_b: 长期 B。
+        long_term_b: 长期准 Floquet 变换 B(t)。
         torus: 环面表示。
         scales: 物理换算系数。
         t: 时刻，TU，从 J2000 TDB 起算。
@@ -352,7 +353,7 @@ def state_to_params(
         kernel_path: DE430 内核路径，缺省取 ``SPICE_KERNEL_DIR`` 下的 de430.bsp。
 
     Returns:
-        六个参数、准 Floquet 坐标与模式相关的诊断量。
+        六个参数、六参数坐标与模式相关的诊断量。
 
     Raises:
         ValueError: 模式未知、状态形状不对、时刻超出 B 的覆盖，或匹配相位落在
@@ -381,7 +382,7 @@ def _matched_params(
     w_d = torus.windows[0].in_plane.w_d
 
     def basis(d_theta: float) -> np.ndarray:
-        """内相位相同处的时间平移基 ``B(t + dTheta / omega_d)``。"""
+        """内相位相同处的时间平移变换 ``B(t + dTheta / omega_d)``。"""
         return evaluate_b(long_term_b, t + d_theta / w_d, kernel_path=kernel_path).b[0]
 
     grid = 2.0 * np.pi * np.arange(MATCHED_GRID) / MATCHED_GRID
@@ -443,11 +444,11 @@ def params_to_state(
     ``z~`` 的第一分量按定义取零。
 
     Args:
-        long_term_b: 长期 B。
+        long_term_b: 长期准 Floquet 变换 B(t)。
         torus: 环面表示。
         scales: 物理换算系数。
         t: 时刻，TU，从 J2000 TDB 起算。
-        params: :class:`CharacterizationParameters`，或 B 列序的准 Floquet 坐标，形状 ``(6,)``。
+        params: :class:`CharacterizationParameters`，或 B 列序的六参数坐标，形状 ``(6,)``。
         mode: ``"sync"`` 或 ``"matched"``。
         kernel_path: DE430 内核路径，缺省取 ``SPICE_KERNEL_DIR`` 下的 de430.bsp。
 
@@ -496,7 +497,7 @@ _B_PROPAGATION_SAMPLES = 17
 #: 独立传递的 B 与 ``evaluate_b`` 的相对差上限。两条路径的起点状态、起点 B 与积分
 #: 弧长都不同，在覆盖范围内多点取样的实测最坏值在 1e-10 量级。
 _B_PROPAGATION_TOLERANCE = 1e-10
-#: 产物文件名与 manifest schema。
+#: 结果文件名与 manifest schema。
 _PRODUCT_NAME = SIX_PARAMETER_PRODUCT
 _MANIFEST_NAME = "manifest.json"
 
@@ -505,13 +506,13 @@ _MANIFEST_NAME = "manifest.json"
 class ResearchExpectation:
     """研究包 ``计算步骤说明.md`` 记录的 S46m 物理换算结果。
 
-    五个标定值与全范围 kappa 取自研究包对 -449 到 +600 年长期 B 的标定。研究 B 相对
-    本仓库某次选取的 B 有一个有效规范尺度 s：b1 乘 s、b2 除以 s、kappa 除以 s^2，于是
-    c_theta 乘 s、s_r 除以 s。s 由 kappa 之比定出。规范不变量 c_theta s_r、
-    c_theta kappa / s_r 与 kappa / s_r^2 对 s 不变，它们与文档值的相对差最大 2.1e-5，说明选取
-    窗口的残余影响在 1e-5 到 2e-5 量级。rms|b1| rms|b2| 也与 s 无关，但随选取窗口改变。
+    五个标定值与全时段 kappa 取自研究包对 -449 到 +600 年长期准 Floquet 变换 B(t) 的标定。
+    研究 B 相对本仓库某次选取的 B 有一个有效规范尺度 s：b1 乘 s、b2 除以 s、kappa 除以 s^2，
+    于是 c_theta 乘 s、s_r 除以 s。s 由 kappa 之比定出。规范不变量 c_theta s_r、
+    c_theta kappa / s_r 与 kappa / s_r^2 对 s 不变，它们与研究记录的相对差最大 2.1e-5，说明
+    选取窗口的残余影响在 1e-5 到 2e-5 量级。rms|b1| rms|b2| 也与 s 无关，但随选取窗口改变。
     k_p 与 k_v 还依赖模态列的归一化。s_a 只依赖环面。属 ADR 0055 的结果性数值，
-    只作人工对照，不进断言。
+    只作人工对照，不进入断言。
 
     Attributes:
         c_theta: 单位 q1 的沿轨相位，rad。
@@ -519,8 +520,8 @@ class ResearchExpectation:
         s_a: 单位沿轨相位的沿轨偏移，km/rad。
         k_p: 单位 sqrt(2I) 的面内模态位置振幅，km。
         k_v: 单位 sqrt(2I) 的面外模态位置振幅，km。
-        kappa: 全范围选取的剪切系数，用于确定规范尺度 s。
-        product_full: 全范围选取的 rms|b1| 与 rms|b2| 乘积。
+        kappa: 全时段选取的剪切系数，用于确定规范尺度 s。
+        product_full: 全时段选取的 rms|b1| 与 rms|b2| 乘积。
     """
 
     c_theta: float = 18.565
@@ -532,23 +533,23 @@ class ResearchExpectation:
     product_full: float = 11.2
 
 
-#: S46m 的文档值。
+#: S46m 的研究记录。
 S46M_EXPECT = ResearchExpectation()
 
-#: 标定口径说明：窗口、规范与均方根口径。
+#: 标定说明：窗口、规范与均方根定义。
 CALIBRATION_NOTES: tuple[str, ...] = (
     "c_theta 与 s_a 取相位窗口 -40 到 +120 年内每第 10 个 0.5 天采样，"
-    "s_r、k_p 与 k_v 取长期 B 全部采样上每第 4 个。",
+    "s_r、k_p 与 k_v 取长期准 Floquet 变换 B(t) 全部采样上每第 4 个。",
     "c_theta 是 b1(t) = c_theta dK/dtheta(t) 在六个分量上的最小二乘系数。规范关系为 "
     "b1 乘 s、b2 除以 s、kappa 除以 s^2，因此 c_theta 乘 s、s_r 除以 s。",
     "s_a 是 dK/dtheta 位置部分的均方根（rms）模长乘 LU，只依赖环面。",
     "s_r 是 rhat . b2 位置部分的时间平均乘 LU。规范关系为 b2 除以 s，因此 s_r 除以 s。",
     "k_p 与 k_v 是两个模态列位置部分的均方根（rms）振幅乘 LU，A = k sqrt(2I) 给出的是 "
     "rms 振幅，不是峰值，两者还依赖模态列的归一化。",
-    "文档值来自研究包对全范围 -449 到 +600 年长期 B 的标定。规范尺度 "
-    "s = sqrt(kappa / kappa_doc) 由 kappa 之比定出，把本仓库的 B 换到文档规范。"
+    "研究记录来自研究包对全时段 -449 到 +600 年长期准 Floquet 变换 B(t) 的标定。"
+    "规范尺度 s = sqrt(kappa / kappa_doc) 由 kappa 之比定出，把本仓库的 B 换到研究记录所用的规范。"
     "c_theta 与 s_r 的差异由 s 解释。规范不变量 c_theta s_r、c_theta kappa / s_r 与 "
-    "kappa / s_r^2 与文档值的相对差最大 2.1e-5，说明选取窗口的残余影响在 1e-5 到 2e-5 量级。"
+    "kappa / s_r^2 与研究记录的相对差最大 2.1e-5，说明选取窗口的残余影响在 1e-5 到 2e-5 量级。"
     "rms|b1| rms|b2| 与规范无关，但随选取窗口改变。",
 )
 
@@ -606,11 +607,11 @@ def run_example(
     """从参数到状态再回到参数，并反向走一遍，记录两个方向的往返误差。
 
     Args:
-        long_term_b: 长期 B。
+        long_term_b: 长期准 Floquet 变换 B(t)。
         torus: 环面表示。
         scales: 物理换算系数。
         t: 示例时刻，TU。
-        z: 构造状态所用的准 Floquet 坐标，列序 (q1, p1, q2, p2, q3, p3)。
+        z: 构造状态所用的六参数坐标，列序 (q1, p1, q2, p2, q3, p3)。
         mode: ``"sync"`` 或 ``"matched"``。
         kernel_path: DE430 内核路径，缺省取 ``SPICE_KERNEL_DIR`` 下的 de430.bsp。
 
@@ -684,11 +685,11 @@ def evaluate_acceptance(
 
     互逆层看两个方向的往返误差，匹配层看 q1 残差，适用层看同步模式的沿轨偏移，
     覆盖层看示例时刻是否落在 B 与环面的覆盖内，B 层看采样点取存储值、覆盖范围内
-    多个离网格时刻用独立 STM 传递并取最坏值。标定值与文档值的对照是结果性数值，
+    多个离网格时刻用独立 STM 传递并取最坏值。标定值与研究记录的对照是结果性数值，
     写在报告与 manifest 的对照节里，不作判定。
 
     Args:
-        long_term_b: 长期 B。
+        long_term_b: 长期准 Floquet 变换 B(t)。
         torus: 环面表示。
         examples: 各模式的示例结果。
         kernel_path: DE430 内核路径，缺省取 ``SPICE_KERNEL_DIR`` 下的 de430.bsp。
@@ -884,10 +885,10 @@ def canonical_invariants(scales: PhysicalScales, product: float | None = None) -
 def _gauge_invariants(
     scales: PhysicalScales, expected: ResearchExpectation, product: float | None
 ) -> dict[str, tuple[float, float]]:
-    """规范不变量与文档值的对照，返回 ``(computed, expected)``。
+    """规范不变量与研究记录的对照，返回 ``(computed, expected)``。
 
-    前三项对规范尺度不变，可直接与文档值比较。``rms|b1| rms|b2|`` 也与规范无关，
-    但随选取窗口改变，未传入长期 B 时省略。
+    前三项对规范尺度不变，可直接与研究记录比较。``rms|b1| rms|b2|`` 也与规范无关，
+    但随选取窗口改变，未传入长期准 Floquet 变换 B(t) 时省略。
     """
     computed = canonical_invariants(scales)
     reference = {
@@ -908,27 +909,28 @@ def format_report(
     *,
     product: float | None = None,
 ) -> str:
-    """标定值、与文档值的对照、各模式示例与逐条验收判定的文本报告。"""
+    """标定值、与研究记录的对照、各模式示例与逐条验收判定的文本报告。"""
     expected = S46M_EXPECT
     scale = gauge_scale(scales, expected.kappa)
     invariants = _gauge_invariants(scales, expected, product)
     lines = [
-        f"c_theta {scales.c_theta:.6f}（文档 {expected.c_theta:g}，"
+        f"c_theta {scales.c_theta:.6f}（研究记录 {expected.c_theta:g}，"
         f"相对差 {_relative(scales.c_theta, expected.c_theta):.3e}）",
-        f"s_r {scales.s_r:.1f} km（文档 {expected.s_r:.0f}，"
+        f"s_r {scales.s_r:.1f} km（研究记录 {expected.s_r:.0f}，"
         f"相对差 {_relative(scales.s_r, expected.s_r):.3e}）",
-        f"s_a {scales.s_a:.1f} km/rad（文档 {expected.s_a:.0f}，"
+        f"s_a {scales.s_a:.1f} km/rad（研究记录 {expected.s_a:.0f}，"
         f"相对差 {_relative(scales.s_a, expected.s_a):.3e}）",
-        f"k_p {scales.k_p:.1f} km（文档 {expected.k_p:.0f}，"
+        f"k_p {scales.k_p:.1f} km（研究记录 {expected.k_p:.0f}，"
         f"相对差 {_relative(scales.k_p, expected.k_p):.3e}）",
-        f"k_v {scales.k_v:.1f} km（文档 {expected.k_v:.0f}，"
+        f"k_v {scales.k_v:.1f} km（研究记录 {expected.k_v:.0f}，"
         f"相对差 {_relative(scales.k_v, expected.k_v):.3e}）",
         f"规范尺度 s {scale:.6f}：c_theta 乘 s 为 {scales.c_theta * scale:.6f}"
-        f"（文档 {expected.c_theta:g}），s_r 除以 s 为 {scales.s_r / scale:.1f} km"
-        f"（文档 {expected.s_r:.0f}）",
+        f"（研究记录 {expected.c_theta:g}），s_r 除以 s 为 {scales.s_r / scale:.1f} km"
+        f"（研究记录 {expected.s_r:.0f}）",
         "规范不变量 "
         + "、".join(
-            f"{name} {value:.6g}（文档 {reference:.6g}，相对差 {_relative(value, reference):.3e}）"
+            f"{name} {value:.6g}（研究记录 {reference:.6g}，"
+            f"相对差 {_relative(value, reference):.3e}）"
             for name, (value, reference) in invariants.items()
         ),
         f"b1 与 c_theta dK/dtheta 的相对残差中位数 {scales.c_theta_rel_resid_median:.3e}，"
@@ -949,7 +951,7 @@ def format_report(
         elif not params.sync_applicable:
             lines.append(
                 f"  沿轨偏移 {abs(params.d_s):.1f} km 超过同步映射的适用范围 "
-                f"{SYNC_APPLICABLE_KM:g} km，同步读数不可用，请改用匹配模式"
+                f"{SYNC_APPLICABLE_KM:g} km，同步模式参数读数不可用，请改用匹配模式"
             )
     for check in checks:
         lines.append(
@@ -963,7 +965,7 @@ def format_report(
 
 
 # ---------------------------------------------------------------------------
-# 产物与命令行
+# 结果文件与命令行
 # ---------------------------------------------------------------------------
 
 #: 示例的六个物理量：沿轨偏移、尺寸偏差、面内与面外振幅、两个模态角。
@@ -975,7 +977,7 @@ EXAMPLE_EPOCH_DAYS = 0.37
 
 
 def _window_years(long_term_b: LongTermB | None) -> list[float]:
-    """长期 B 的覆盖窗口，年。"""
+    """长期准 Floquet 变换 B(t) 的覆盖窗口，年。"""
     if long_term_b is None:
         return []
     return [
@@ -1039,18 +1041,18 @@ def write_products(
 ) -> Path:
     """把物理换算系数与示例写成 npz 与 manifest，返回 manifest 路径。
 
-    manifest 记录窗口、标定口径、标定值、与文档值的对照、各模式示例、验收判定、
-    输入产物与产物文件的校验和，以及重跑命令。
+    manifest 记录窗口、标定定义、标定值、与研究记录的对照、各模式示例、验收判定、
+    输入结果文件与输出结果文件的校验和，以及重跑命令。
 
     Args:
         scales: 物理换算系数。
         examples: 各模式的示例结果。
         checks: 验收判定。
-        out_dir: 产物目录，不存在时创建。
-        long_term_b: 长期 B，给出时在 manifest 里记它的覆盖窗口。
+        out_dir: 结果文件目录，不存在时创建。
+        long_term_b: 长期准 Floquet 变换 B(t)，给出时在 manifest 里记它的覆盖窗口。
         torus: 环面表示，给出时在 manifest 里记各窗口的年数范围。
-        b_manifest: #992 长期 B 产物的 manifest 路径。
-        torus_manifest: #997 环面产物的 manifest 路径。
+        b_manifest: #992 长期准 Floquet 变换 B(t) 结果文件的 manifest 路径。
+        torus_manifest: #997 环面表示结果文件的 manifest 路径。
         command: 重跑命令，写进 manifest。
 
     Returns:
@@ -1067,7 +1069,7 @@ def write_products(
     product_rms = column_rms(long_term_b)[2] if long_term_b is not None else None
     scale_factor = gauge_scale(scales, expected.kappa)
     gauge_invariants = _gauge_invariants(scales, expected, product_rms)
-    invariant_note = "前三项对规范尺度不变，并与文档值吻合。"
+    invariant_note = "前三项对规范尺度不变，并与研究记录吻合。"
     if product_rms is not None:
         invariant_note += "rms|b1| rms|b2| 也与规范无关，但随选取窗口改变。"
     sections: dict[str, object] = {
@@ -1083,9 +1085,10 @@ def write_products(
         "comparison": {
             "window_years": _window_years(long_term_b),
             "note": (
-                "文档值来自研究包对全范围 -449 到 +600 年长期 B 的标定。规范尺度 s 由 "
-                "kappa 之比定出，c_theta 与 s_r 的差异由 s 解释。三个规范不变量与文档值"
-                "相对差最大 2.1e-5，说明选取窗口的残余影响在 1e-5 到 2e-5 量级。"
+                "研究记录来自研究包对全时段 -449 到 +600 年长期准 Floquet 变换 B(t) 的标定。"
+                "规范尺度 s 由 kappa 之比定出，c_theta 与 s_r 的差异由 s 解释。"
+                "三个规范不变量与研究记录相对差最大 2.1e-5，"
+                "说明选取窗口的残余影响在 1e-5 到 2e-5 量级。"
             ),
             "gauge_scale": scale_factor,
             "gauge_relation": (
@@ -1133,17 +1136,17 @@ def write_products(
 def load_products(
     manifest_path: str | os.PathLike[str],
 ) -> tuple[PhysicalScales, tuple[ExampleResult, ...]]:
-    """按 manifest 读回物理换算系数与示例，先核对产物文件的校验和。
+    """按 manifest 读回物理换算系数与示例，先核对结果文件的校验和。
 
     Args:
-        manifest_path: manifest 路径，产物文件在同一目录。
+        manifest_path: manifest 路径，结果文件在同一目录。
 
     Returns:
         物理换算系数与各模式的示例。
 
     Raises:
         SchemaVersionError: manifest 的 schema 不是本版本接受的编号。
-        ChecksumMismatchError: 产物文件缺失或校验和与 manifest 不符。
+        ChecksumMismatchError: 结果文件缺失或校验和与 manifest 不符。
     """
     manifest_path = Path(manifest_path)
     read_manifest(manifest_path, tool="six_parameter")
@@ -1153,16 +1156,20 @@ def load_products(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """命令行入口：读长期 B 与环面产物，标定、跑两种模式的示例并写出产物。"""
+    """命令行入口：读长期准 Floquet 变换 B(t) 与环面表示的结果文件，标定、跑两种模式的
+    示例并写出结果文件。
+    """
     parser = argparse.ArgumentParser(description="S46m 的六参数表征与相位匹配正反变换（#993）。")
-    parser.add_argument("--run", action="store_true", help="标定并写出产物")
-    parser.add_argument("--b", type=Path, help="#992 长期 B 产物的 manifest 路径")
-    parser.add_argument("--torus", type=Path, help="#997 环面产物的 manifest 路径")
+    parser.add_argument("--run", action="store_true", help="标定并写出结果文件")
+    parser.add_argument(
+        "--b", type=Path, help="#992 长期准 Floquet 变换 B(t) 结果文件的 manifest 路径"
+    )
+    parser.add_argument("--torus", type=Path, help="#997 环面结果文件的 manifest 路径")
     parser.add_argument(
         "--output",
         type=Path,
         default=_ROOT / "scripts" / "research" / "output" / "six_parameter_s46m",
-        help="产物目录",
+        help="结果文件目录",
     )
     parser.add_argument(
         "--epoch-days",
@@ -1241,10 +1248,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         load_products(manifest)
     except ValueError as error:
-        print(f"产物校验失败：{error}")
+        print(f"结果文件校验失败：{error}")
         return 1
     print(format_report(scales, examples, checks, product=column_rms(long_term_b)[2]))
-    print(f"产物：{manifest}")
+    print(f"结果文件：{manifest}")
     return 0 if all(check.passed for check in checks) else 1
 
 

@@ -13,7 +13,7 @@ use crate::integrator::{ode_cfl1, ode_cfl2, ode_cfl3, CflOptions, CflResult};
 use crate::term::ReinitTerm;
 use ndarray::{ArrayD, Zip};
 
-/// 精度档位（`signedDistanceIterative.m` 第 23-26 行）：
+/// 精度级别（`signedDistanceIterative.m` 第 23-26 行）：
 /// 积分器与导数格式的组合。
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ReinitAccuracy {
@@ -28,7 +28,7 @@ pub enum ReinitAccuracy {
 }
 
 impl ReinitAccuracy {
-    /// 组装该档位对应的（积分器代号, 导数格式）。
+    /// 组装该级别对应的（积分器代号, 导数格式）。
     fn parts(self) -> (u8, Box<dyn UpwindDerivative>) {
         match self {
             ReinitAccuracy::Low => (1, Box::new(UpwindFirstFirst)),
@@ -46,7 +46,7 @@ pub struct SignedDistanceOptions {
     /// 迭代终止时间（默认域对角线 `max(grid.max - grid.min)`）。
     pub t_max: Option<f64>,
     /// 固定重初始化步数（对应 MATLAB `tMax < 0` 时的 `-round(tMax)`
-    /// 语义）；设置后忽略 `t_max`。
+    /// 语义）。设置后忽略 `t_max`。
     pub t_max_steps: Option<usize>,
     /// 单步平均更新量低于 `error_max * max(dx)` 时提前收敛（默认 1e-3）。
     pub error_max: f64,
@@ -63,7 +63,7 @@ impl Default for SignedDistanceOptions {
     }
 }
 
-/// 走一个单步（三个积分器共用入口）。
+/// 执行一个单步（三个积分器共用入口）。
 fn single_step(
     integrator: u8,
     term: &mut ReinitTerm,
@@ -82,7 +82,7 @@ fn single_step(
 /// 把隐式表面函数 `phi0` 转换为符号距离函数。
 ///
 /// 与 MATLAB 版一致：CFL 系数 0.95，单步推进 + 步间收敛检查（与上一步
-/// 起点的 1 范数更新量低于 `error_max * max(dx) * 节点数` 即停）；
+/// 起点的 1 范数更新量低于 `error_max * max(dx) * 节点数` 即停）。
 /// `initial` 固定为原始 `phi0`，不随迭代更新。
 pub fn signed_distance_iterative(
     grid: &Grid,
@@ -109,7 +109,7 @@ pub fn signed_distance_iterative(
     };
 
     match options.t_max_steps {
-        // 固定步数模式：走指定步数，不做收敛检查。
+        // 固定步数模式：执行指定步数，不做收敛检查。
         Some(steps) => {
             let mut y = phi0.clone();
             let mut t_now = 0.0f64;

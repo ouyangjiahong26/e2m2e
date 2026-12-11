@@ -143,7 +143,7 @@ fn pad_extrapolate(grid: &Grid, data: &ArrayD<f64>, dim: usize, layers: usize) -
     out
 }
 
-/// `addGhostExtrapolate2.m`：二阶外推（一次斜率 + 二阶差分修正；
+/// `addGhostExtrapolate2.m`：二阶外推（一次斜率 + 二阶差分修正，
 /// MATLAB 源码中向零等值面调整符号的分支被禁用，此处同样不做调整）。
 fn pad_extrapolate2(grid: &Grid, data: &ArrayD<f64>, dim: usize, layers: usize) -> ArrayD<f64> {
     let n = grid.n()[dim];

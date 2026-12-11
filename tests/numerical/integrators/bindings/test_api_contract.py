@@ -1,7 +1,7 @@
-"""Rust 积分器扩展的模块表面与结果对象契约测试。
+"""Rust 积分器扩展的模块表面与结果对象接口约定测试。
 
 统一检查公开符号、枚举成员与跨边界结果对象的归一化，
-取代过去散落在各方法文件里的 imports smoke 测试。
+取代过去散落在各方法文件里的导入冒烟测试。
 """
 
 from types import SimpleNamespace
@@ -80,10 +80,10 @@ def test_shooting_result_rejects_inconsistent_status_and_cause():
 def test_normalized_binding_reports_missing_extension_symbol(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """扩展原函数缺失时打靶入口抛统一错误，而不是恒真判空后崩在调用上。
+    """扩展原函数缺失时打靶入口抛统一错误，而不是恒真判空之后在调用时崩溃。
 
     工厂从 ``_RAW_BINDINGS`` 取原始函数，这条用例把某一项置 None 来走缺失
-    分支；报错文案与 ``spice_ext`` 同一实现（#911）。
+    分支。报错文案与 ``spice_ext`` 同一实现（#911）。
     """
     monkeypatch.setitem(integrators._RAW_BINDINGS, "multiple_shooting_correct_py", None)
 
@@ -98,7 +98,7 @@ def test_normalized_binding_reports_missing_extension_symbol(
 def test_ffi_call_counter_symbols_are_gone():
     """扩展不再提供恒真的 cspice FFI 调用计数（#897）。
 
-    纯 Rust 后端接管全部查询后计数没有递增点，``ephem_ffi_call_count``
+    查询全部改由纯 Rust 后端负责后计数没有递增点，``ephem_ffi_call_count``
     恒返回 0，零 cspice 断言失去鉴别力。两个名字连同 Rust 导出一起删除，
     零 cspice 由结构保证，不再有运行期计数。
     """

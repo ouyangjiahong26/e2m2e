@@ -1,4 +1,4 @@
-//! CR3BP Hamiltonian 与 e2m2e-forces 解析动力学的对拍（验收：
+//! CR3BP Hamiltonian 与 e2m2e-forces 解析动力学的数值比对（验收：
 //! 零控向量场与 propagate_cr3bp_py 所用 CR3BP 动力学逐点一致）。
 //!
 //! propagate_cr3bp_py 的动力学内核是 e2m2e-forces 的 `cr3bp_eom`
@@ -20,7 +20,7 @@ fn add_scaled(state: [f64; 4], k: [f64; 4], scale: f64) -> [f64; 4] {
     ]
 }
 
-/// 随机（确定性伪随机）状态下，平面向量场等于 cr3bp_eom 的平面切片。
+/// 随机（确定性伪随机）状态下，平面向量场等于 cr3bp_eom 结果的平面分量。
 #[test]
 fn vector_field_matches_cr3bp_eom_planar_slice() {
     let h = Cr3bpSynodic::new(MU_EARTH_MOON, 0.5, 0.1);
@@ -39,7 +39,7 @@ fn vector_field_matches_cr3bp_eom_planar_slice() {
             let tol = 1e-14 * planar6[d].abs().max(1.0);
             assert!(
                 (f4[d] - planar6[d]).abs() <= tol,
-                "状态 {state4:?} 第 {d} 维：{} vs {}",
+                "状态 {state4:?} 第 {d} 维：{} 与 {}",
                 f4[d],
                 planar6[d]
             );
@@ -61,7 +61,7 @@ fn vector_field_parity_across_mu() {
     }
 }
 
-/// 无控轨迹对拍（验收：轨道周期对照）。同一初值传播一个会合
+/// 无控轨迹数值比对（验收：轨道周期对照）。同一初值传播一个会合
 /// 周期 2 pi：本 crate 四维向量场用固定步长 RK4 积分，参考为
 /// propagate_cr3bp（PD78 自适应，传播器实际使用的动力学路径），
 /// 末态应一致。
@@ -103,7 +103,7 @@ fn uncontrolled_trajectory_matches_propagator() {
     for d in 0..4 {
         assert!(
             (s[d] - planar_ref[d]).abs() < 1e-8,
-            "第 {d} 维：RK4 {} vs PD78 {}",
+            "第 {d} 维：RK4 {}，PD78 {}",
             s[d],
             planar_ref[d]
         );
@@ -158,7 +158,7 @@ fn to_x_axis_crossing(
 /// 真周期轨道的周期对照。镜像对称打靶：x 轴初值
 /// (x0, 0, 0, vy0)，扫描加二分调整 vy0 使下一次过 x 轴时 vx = 0，
 /// 得周期 T = 2 tau（镜像定理）。随后以同初值用 propagate_cr3bp（PD78）
-/// 传播 T，应回到初态——同时验证本 crate 动力学的轨道周期与传播器一致。
+/// 传播 T，应回到初态，同时验证本 crate 动力学的轨道周期与传播器一致。
 /// 全部数据在测试内自生，不依赖外部文献初值。
 #[test]
 fn periodic_orbit_period_matches_propagator() {
@@ -218,7 +218,7 @@ fn periodic_orbit_period_matches_propagator() {
         );
     }
 
-    // 对拍：传播器以同初值传播 T，回到初态。
+    // 数值比对：传播器以同初值传播 T，回到初态。
     let state6 = [x0, 0.0, 0.0, 0.0, vy0, 0.0];
     let result = propagate_cr3bp(
         MU_EARTH_MOON,
@@ -235,7 +235,7 @@ fn periodic_orbit_period_matches_propagator() {
     for (d, &expect) in state6.iter().enumerate() {
         assert!(
             (end[d] - expect).abs() < 1e-5,
-            "传播器传播 T = {period} 后第 {d} 维：{} vs {expect}",
+            "传播器传播 T = {period} 后第 {d} 维：{}，期望值 {expect}",
             end[d]
         );
     }

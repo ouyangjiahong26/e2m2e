@@ -17,7 +17,7 @@ pytestmark = pytest.mark.integrator
 
 
 def _j2_accel_normalised(t: float, x: np.ndarray) -> np.ndarray:  # noqa: ARG001
-    """二体 + J2 加速度（仅位置的函数；归一化：mu = re = 1）。
+    """二体 + J2 加速度（仅位置的函数，归一化：mu = re = 1）。
 
     与 conftest.j2_rhs 的加速度分量一致，保证 Cowell（积 x'' = a(t, x)）
     与 DOP853 对照的是同一份物理。"""
@@ -53,7 +53,7 @@ def test_cowell_step_history_length_validation():
     """cowell_step 拒绝非 10 向量的 history。"""
     accel = lambda t, x: -x  # noqa: E731
 
-    # Cowell 需要 10 个样本（2 个位置 + 8 个加速度）；传 5 个 → 报错。
+    # Cowell 需要 10 个样本（2 个位置 + 8 个加速度）。传 5 个则报错。
     with pytest.raises(ValueError):
         cowell_step(0.0, 0.1, 1e-12, accel, [[1.0]] * 5)
 
@@ -98,7 +98,7 @@ def test_cowell_harmonic_matches_analytic():
 def test_cowell_leo_j2_matches_dop853():
     """Cowell 定步长传播约 1 天，与 scipy DOP853 位置一致（< 1e-9）。
 
-    Cowell 只出位置且定步长，落在目标最近的 h 整数倍处；对照用 DOP853
+    Cowell 只出位置且定步长，落在目标最近的 h 整数倍处。对照用 DOP853
     稠密输出在 Cowell 实际到达的 t 处取位置。
     """
     rhs, y0, t_span = normalized_leo_j2(days=1.0)

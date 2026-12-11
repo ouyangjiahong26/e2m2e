@@ -1,8 +1,8 @@
-"""技术文本的口语化用词检查（issue #933）。
+"""技术文本的用词检查：生活化比喻、管理与流程语汇和术语表弃用的写法（issue #933）。
 
-口径见 AGENTS.md 的写作要求与 CONTRIBUTING.md 的正文写作约定：技术文本不用生活化
+判据见 AGENTS.md 的写作要求与 CONTRIBUTING.md 的正文写作约定：技术文本不用生活化
 比喻，概念按 GLOSSARY.md 的术语用词，必要时直接叙述技术关系。词表是独立数据文件
-``scripts/doc_style_terms.json``，每条给出口语化用词、按语境区分的技术替代与一句
+``scripts/doc_style_terms.json``，每条给出不再使用的词、按语境区分的技术替代与一句
 说明，准入规则写在文件的 ``policy`` 里。
 
 扫描范围与 ``check_doc_quotes.py``、``check_math_symbols.py`` 的 ``SCAN_GLOBS`` 相同，
@@ -48,7 +48,7 @@ SCAN_GLOBS: tuple[str, ...] = (
     ".gitlab/**/*.md",
 )
 
-# 不参与扫描的目录名（构建产物与依赖安装目录），逐段比对。
+# 不参与扫描的目录名（构建输出与依赖安装目录），逐段比对。
 SKIP_DIRS: frozenset[str] = frozenset({"_build", "node_modules"})
 
 # 只检查未发布段的文件：已发布条目不可变。
@@ -56,7 +56,7 @@ SECTION_LIMIT: dict[str, str] = {"CHANGELOG.md": "## [Unreleased]"}
 
 
 class Term(NamedTuple):
-    """一条词表条目：口语化用词、按语境区分的技术替代与说明。"""
+    """一条词表条目：不再使用的词、按语境区分的技术替代与说明。"""
 
     term: str
     replacements: tuple[str, ...]
@@ -189,12 +189,12 @@ def main() -> int:
     for path in scan_paths():
         violations.extend(check_file(path))
     if violations:
-        print("文档/注释口语化用词违规（技术文本不用生活化比喻，口径见 AGENTS.md 写作要求）：")
+        print("文档与注释的用词违规（判据见 AGENTS.md 写作要求）：")
         for violation in violations:
             print(f"  {violation}")
-        print(f"整改口径见 AGENTS.md 写作要求，词表与准入规则在 {TERMS_REL}。")
+        print(f"整改规则见 AGENTS.md 写作要求，词表与准入规则在 {TERMS_REL}。")
         return 1
-    print("文档口语化用词检查通过（词表内用词无残留）")
+    print("文档用词检查通过（词表内用词无残留）")
     return 0
 
 

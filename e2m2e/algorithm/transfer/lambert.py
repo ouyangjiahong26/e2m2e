@@ -1,7 +1,7 @@
 """二体 Lambert 求解器（Izzo 算法）的 Python 薄封装。
 
 Rust 内核在 ``e2m2e-propagation`` crate（``crates/e2m2e-propagation/src/lambert.rs``），
-经 ``e2m2e._integrators`` 暴露；本模块只做类型转换与结果封装。
+经 ``e2m2e._integrators`` 暴露。本模块只做类型转换与结果封装。
 """
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ def solve_lambert(
         tof: 飞行时间，s
         mu: 中心天体 GM，km^3/s^2
         direction: ``"short"`` 表示转移角 < pi，``"long"`` 表示 > pi
-        revs: 完整圈数； >= 1 时返回右分支（低能）解
+        revs: 完整圈数。 >= 1 时返回右分支（低能）解
 
     Returns:
         :class:`LambertSolution`
@@ -118,7 +118,7 @@ def solve_lambert_batch(
 
     Returns:
         形状 ``(N, M, 2, 3)`` 的数组：``[..., 0, :]`` 为出发速度 v0，
-        ``[..., 1, :]`` 为到达速度 vf；无解的组合为 NaN。
+        ``[..., 1, :]`` 为到达速度 vf，无解的组合为 NaN。
     """
     r0_arr = np.atleast_2d(np.asarray(r0_list, dtype=float))
     rf_arr = np.atleast_2d(np.asarray(rf_list, dtype=float))

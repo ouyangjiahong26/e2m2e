@@ -289,7 +289,7 @@ class CatalogRequestHandler(BaseHTTPRequestHandler):
         _LOGGER.info("%s - %s", self.address_string(), format % args)
 
     def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
-        # 基类对没有 do_<METHOD> 的方法返回 501 HTML；这里统一成只读错误信封。
+        # 基类对没有 do_<METHOD> 的方法返回 501 HTML。这里统一成只读错误信封。
         command = getattr(self, "command", None)
         if int(code) == int(HTTPStatus.NOT_IMPLEMENTED) and command not in {"GET", "HEAD"}:
             self._method_not_allowed()

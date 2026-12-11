@@ -1,7 +1,7 @@
-"""Unified result-status contract shared by every layer.
+"""Unified result-status convention shared by every layer.
 
-ADR 0024's status vocabulary—``ConvergenceState``, ``FailureCause``,
-``ResultStatus`` and the ``CAUSE_STATUS`` mapping—is consumed by the data,
+ADR 0024's status vocabulary, ``ConvergenceState``, ``FailureCause``,
+``ResultStatus`` and the ``CAUSE_STATUS`` mapping, is used by the data,
 algorithm and numerics layers alike, so its single home is a package-root
 shared-kernel leaf: importable by every layer, importing no layer itself
 (ADR 0039).
@@ -79,6 +79,6 @@ class ResultStatus:
         expected = CAUSE_STATUS[self.cause]
         if self.status is not expected:
             raise ValueError(
-                f"状态与原因不一致：{self.status.value} 不对应 {self.cause.value}；"
+                f"状态与原因不一致：{self.status.value} 不对应 {self.cause.value}。"
                 f"应为 {expected.value}"
             )

@@ -220,7 +220,7 @@ fn evaluate_task(
     let t_eval = linspace_inclusive(0.0, tof_dim, params.n_propagation_samples);
     let moon_x = 1.0 - mu;
     // max_total_dv 语义为 km/s（Python 侧 WsbSearchParams 文档）：候选 Delta v 为
-    // 无量纲，阈值按特征速度换算到无量纲域再比较（与 Python 参照后端对齐，#566）。
+    // 无量纲，阈值按特征速度换算到无量纲域再比较（与 Python 参照后端一致，#566）。
     let max_total_dv_dim =
         params.max_total_dv * params.characteristic_time_sec / params.characteristic_length_km;
     let mut candidates = Vec::new();
@@ -450,7 +450,7 @@ pub fn wsb_search_serial(
     })
 }
 
-/// Rayon 并行 WSB 网格搜索；`collect` 保持网格任务的确定性顺序。
+/// Rayon 并行 WSB 网格搜索。`collect` 保持网格任务的确定性顺序。
 #[allow(clippy::too_many_arguments)]
 pub fn wsb_search_parallel(
     departure_state: &[f64; 6],

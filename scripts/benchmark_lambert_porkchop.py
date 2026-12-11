@@ -1,10 +1,10 @@
 """基准：porkchop 纯 Lambert+Delta V 热路径（``porkchop_grid_states_py``）耗时。
 
 为 issue #715（Lambert 内核迁移 pykep-core，ADR 0052）提供量化依据：迁移前以
-FAT 移植内核、迁移后以 pykep-core 适配层各跑一次，比对 revs=0 与 revs=1 两档
+FAT 移植内核、迁移后以 pykep-core 适配层各跑一次，比对 revs=0 与 revs=1 两种取值
 中位 wall-time，回归超过 2× 则按 issue 终止条件 #1 否决迁移。
 
-网格为确定性合成状态（解析圆轨道采样，无 SPICE、无 CR3BP 传播——终端状态由
+网格为确定性合成状态（解析圆轨道采样，无 SPICE、无 CR3BP 传播，终端状态由
 本脚本直接构造，``porkchop_grid_states_py`` 只做 Lambert + Delta V）：
 
 - 地心二体（``mu_central = 398600.4418`` km^3/s^2）。
@@ -12,10 +12,10 @@ FAT 移植内核、迁移后以 pykep-core 适配层各跑一次，比对 revs=0
 - 到达：r_arr = 30000 km 圆轨道，角度由 ``t_dep[i] + tof[j]`` 反推。注意
   ``porkchop_grid_states_py`` 的到达状态与 (i, j) 一一绑定（``n*m*6`` 行优先），
   无独立到达维度，故 72 000 格 = 2400 出发 × 30 tof。
-- tof：5–25 h 线性 30 档（revs=1 在高档位大量可行，覆盖多圈双分支路径）。
+- tof：5–25 h 线性 30 个取值（revs=1 在 tof 较大时大量可行，覆盖多圈双分支路径）。
 
-规模：2400×30 = 72 000 格/次；``long_way=False``、``parallel=False``（串行
-消除调度噪声）；重复 >= 5 次取中位 wall-time。
+规模：2400×30 = 72 000 格/次。``long_way=False``、``parallel=False``（串行
+消除调度噪声）。重复 >= 5 次取中位 wall-time。
 
 运行（勿用 ``uv run``，直接虚拟环境解释器，Windows 为
 ``.venv\\Scripts\\python.exe``，Linux 为 ``.venv/bin/python``）::
@@ -102,7 +102,7 @@ def measure(reps: int) -> dict[int, float]:
         for _ in range(reps):
             times.append(run_once(dep_states, arr_states, tofs, revs))
         medians[revs] = float(np.median(times))
-        print(f"revs={revs}: 各次 {[f'{t:.3f}' for t in times]} → 中位 {medians[revs]:.3f} s")
+        print(f"revs={revs}: 各次 {[f'{t:.3f}' for t in times]}，中位 {medians[revs]:.3f} s")
     return medians
 
 
@@ -116,7 +116,7 @@ def render_section(stage: str, medians: dict[int, float], reps: int) -> str:
         f"- 平台：{platform.platform()}｜CPU：{cpu}",
         f"- 规模：{N_DEP}×{N_TOF} = {N_DEP * N_TOF:,} 格/次，重复 {reps} 次取中位",
         "",
-        "| 档位 | 中位 wall-time (s) |",
+        "| revs | 中位 wall-time (s) |",
         "| --- | --- |",
         f"| revs=0 | {medians[0]:.3f} |",
         f"| revs=1 | {medians[1]:.3f} |",
@@ -164,7 +164,7 @@ def write_comparison() -> None:
     lines = [
         "## 对照（回归 > 2× 否决迁移）",
         "",
-        "| 档位 | 迁移前 (s) | 迁移后 (s) | 比值 |",
+        "| revs | 迁移前 (s) | 迁移后 (s) | 比值 |",
         "| --- | --- | --- | --- |",
     ]
     for i, rev in enumerate((0, 1)):

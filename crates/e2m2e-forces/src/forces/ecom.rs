@@ -2,7 +2,7 @@
 //!
 //! ECOM（Empirical CODE Orbit Model）将光压加速度分解到 D（太阳到航天器
 //! 方向）、Y、B（D×Y）三轴，每个方向用常量+周期项展开。本实现取 Y 为
-//! 轨道法向 `normalize(r×v)`，不引入姿态输入，因此 Y 不是实际帆板法向。
+//! 轨道法向 `normalize(r×v)`，不引入姿态输入，因此 Y 不是实际帆板轴。
 //!
 //! DFH 的 DYB 9 系数含义：
 //! - dyb[0] = 等效面质比 (m^2/kg)
@@ -14,11 +14,11 @@
 //! 为 D 与 B 向量。B = D×Y 不归一化，r·b 与 r·d 都随 D 在轨道面内的投影
 //! 同比例缩放，因此 u 是 D 的面内投影到 r 的有符号夹角，覆盖 -pi 到 pi。
 //! 太阳方向与轨道面法向重合时 B 为零，u 取 0，B 分量贡献为零，加速度
-//! 保持有限。r 与 v 平行时轨道法向无定义，Y 按垂直 D 的固定坐标轴回退。
+//! 保持有限。r 与 v 平行时轨道法向无定义，Y 改用垂直 D 的固定坐标轴。
 //! 外部 ECOM 系数到 dyb 的换算、适用边界与算例见
 //! `e2m2e/algorithm/forces/ecom_srp.py` 的模块文档。
 //!
-//! 当仅 dyb[0] 非零时，模型退化为标准 cannonball SRP。
+//! 当仅 dyb[0] 非零时，模型退化为标准的炮弹光压模型。
 
 use crate::forces::srp;
 use e2m2e_propagation::constants::{AU_KM as AU_KM_CONST, KM_TO_M};
@@ -45,13 +45,13 @@ fn dot(a: &[f64; 3], b: &[f64; 3]) -> f64 {
 /// ECOM 光压加速度（DFH 兼容 9 系数 DYB 参数化）。
 ///
 /// D-Y-B 坐标系：
-/// - D = Sun→SC 归一化方向
+/// - D = 由 Sun 指向 SC 的归一化方向
 /// - Y = 轨道法向 normalize(SC 位置 × SC 速度)
 /// - B = D × Y，不归一化，模长为 D 与 Y 夹角的正弦
 ///
 /// 幅角 `u = atan2(r·b, r·d)`，r 为传播原点到航天器的位置。u 是 D 的面内
 /// 投影到 r 的有符号夹角。D 与 Y 平行时 B 为零，u 取 0，加速度保持有限。
-/// 当 `dyb[1..9]` 全为零时，退化为 cannonball SRP。
+/// 当 `dyb[1..9]` 全为零时，退化为炮弹光压模型。
 pub fn ecom_acceleration(
     et: f64,
     sc_pos: &[f64; 3],
@@ -100,7 +100,7 @@ pub fn ecom_acceleration_with_params(
     let d_hat = [sun_to_sc[0] / r, sun_to_sc[1] / r, sun_to_sc[2] / r];
 
     // Y = 轨道法向 normalize(r × v)。r 与 v 平行时轨道法向无定义，
-    // 用垂直于 D 的固定坐标轴回退，保证确定性。
+    // 改用垂直于 D 的固定坐标轴，保证确定性。
     let y_raw = cross(sc_pos, sc_vel);
     let y_norm = norm(&y_raw);
     let y_scale = norm(sc_pos) * norm(sc_vel);
@@ -156,7 +156,7 @@ mod tests {
     use super::*;
 
     /// 纯数学验证：dyb[0]=A/m、其余为零时，D 分量应精确等于
-    /// cannonball SRP 的 a = P*(AU/r)^2*(A/m)/1000 * d_hat。
+    /// 炮弹光压模型的 a = P*(AU/r)^2*(A/m)/1000 * d_hat。
     ///
     /// 不调用 SPICE（绕开内核依赖），验证 ECOM 公式退化正确性。
     #[test]

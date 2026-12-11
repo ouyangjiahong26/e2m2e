@@ -35,7 +35,7 @@ def itrf_spice(spice_manager):
     """根 conftest 的 ``spice_manager`` 加上 body-fixed 内核（ITRF93/MOON_PA）。
 
     内核路径经 ``SPICE_KERNEL_DIR`` 解析（``kernel_helpers``），用例结束逆序
-    卸载；装载中途失败时 ``load_body_fixed_kernels`` 也会先卸载已装载项。
+    卸载。装载中途失败时 ``load_body_fixed_kernels`` 也会先卸载已装载项。
     """
     from kernel_helpers import load_body_fixed_kernels, unload_kernels
 
@@ -65,7 +65,7 @@ def requires_itrf93(itrf_spice):
     try:
         spiceypy.pxform("ITRF93", "J2000", 0.0)
     except Exception:
-        pytest.skip("ITRF93 地球二进制 PCK 不可用；检查 SPICE_KERNEL_DIR 下的 body-fixed 内核")
+        pytest.skip("ITRF93 地球二进制 PCK 不可用，检查 SPICE_KERNEL_DIR 下的 body-fixed 内核")
 
 
 class TestCelestialBodyOrigin:
@@ -101,7 +101,7 @@ class TestITRFSpiceAxes:
     def test_unresolvable_frame_does_not_fallback_to_iau_earth(
         self, itrf_spice, requires_iau_earth
     ):
-        """请求帧无法解析时必须报错，即使 IAU_EARTH 可用也不回退。
+        """请求帧无法解析时必须报错，即使 IAU_EARTH 可用也不降级。
 
         用恒不存在的帧名构造缺失场景，任何内核环境都执行这条负路径断言
         （不依赖 ITRF93 内核恰好缺失）。
@@ -193,7 +193,7 @@ class TestGMATITRFAxes:
 
         约化由时间换算给出的 TT 与 UT1、EOP 给出的极移、IAU 2006/2000A 的 ``X,Y,s``
         与地球自转角组成。``c2t06a`` 用同一组 TT、UT1 与极移按同一模型组出天球到
-        地球的矩阵，是这条链路的定义性参照。两侧是同一模型，比较只看合成是否正确
+        地球的矩阵，是这条计算流程的定义性参照。两侧是同一模型，比较只看合成是否正确
         （#932）。
         """
         converter, reduction = gmat_reduction
@@ -228,7 +228,7 @@ class TestITRFApproxAxes:
     def test_angular_velocity_z_is_positive_earth_rotation(self, itrf_spice):
         """角速度 z 分量应为正（地球东向自转，omega_z approx +7.292e-5 rad/s）。
 
-        角速度符号错误会连带大气阻力相对速度计算错误，本测试守护方向正确。
+        角速度符号错误会连带大气阻力相对速度计算错误，本测试检查方向是否正确。
         """
         axes = ITRFApproxAxes()
         et = itrf_spice.utc_to_et("2024-01-01T00:00:00")
@@ -243,7 +243,7 @@ class TestITRFApproxAxes:
 
         左乘 ``IAU2000EqAxes`` 岁差矩阵的转置消去岁差后，残余是绕 z 轴的纯旋转，转角
         是以 TDB 日数代入的 GMST82 多项式加黄经章动在赤道上的投影 ``dpsi cos eps0``。
-        转角与同口径多项式之差与模块自己的章动角逐位一致，恒星时角里丢掉这一项时用例
+        转角与该多项式之差和模块自己的章动角逐位一致，恒星时角里丢掉这一项时用例
         失败。本用例不核对以 UT1 日为自变量的已发表 GMST82 公式，两者的差由
         ``test_rotation_angle_takes_tdb_days`` 核对。
         """
@@ -273,7 +273,7 @@ class TestITRFApproxAxes:
 
     @pytest.mark.parametrize("utc_epoch", ["2000-01-01T12:00:00", "2017-01-01T12:00:00"])
     def test_rotation_angle_takes_tdb_days(self, itrf_spice, utc_epoch):
-        """自转角按 TDB 日数代入多项式，与 UT1 口径的差等于时间差折算的转角。
+        """自转角按 TDB 日数代入多项式，与按 UT1 日数代入的自转角之差等于时间差折算的转角。
 
         ``erfa.gmst82`` 是已发表公式的独立实现。删去黄经章动投影后，实现角与代 UT1 日
         的公式之差，应等于同一公式代 TDB 日与代 UT1 日之差，也等于 360.98564736629 度
@@ -308,16 +308,16 @@ class TestITRFApproxAxes:
 
 
 class TestICRFITRFIntegrationWithSpice:
-    """ICRF↔ITRF 端到端集成测试,SPICE pxform 作参考源。
+    """ICRF 与 ITRF 之间经 CoordinateSystem 的集成测试,SPICE pxform 作参考源。
 
-    验收口径:ICRF↔ITRF 旋转矩阵元素误差 < 1e-12,
+    验收判据:ICRF 与 ITRF 之间的旋转矩阵元素误差 < 1e-12,
     所有矩阵满足正交性 < 1e-14。把 standard_icrf() 与
     ITRFSpiceAxes + CelestialBodyOrigin('EARTH') 组合,验证 CoordinateSystem
     走出的转换与 SPICE pxform 直接对比。
     """
 
     def test_icrf_itrf_rotation_matches_pxform(self, itrf_spice, requires_itrf93):
-        """ICRF→ITRF 向量变换与 spiceypy.pxform('J2000','ITRF93',et) 元素差 < 1e-12。"""
+        """ICRF 转 ITRF 的向量变换与 spiceypy.pxform('J2000','ITRF93',et) 元素差 < 1e-12。"""
         import spiceypy
 
         from e2m2e.algorithm.coordinate.coordinate_system import CoordinateSystem
@@ -340,7 +340,7 @@ class TestICRFITRFIntegrationWithSpice:
         np.testing.assert_allclose(result, expected, atol=1e-12)
 
     def test_icrf_itrf_rotation_matrix_is_orthogonal(self, itrf_spice, requires_itrf93):
-        """ICRF↔ITRF 链路两端 Axes 旋转矩阵 R @ R.T = I,误差 < 1e-14。"""
+        """ICRF 与 ITRF 之间计算流程两端的 Axes 旋转矩阵 R @ R.T = I,误差 < 1e-14。"""
         from e2m2e.algorithm.coordinate.coordinate_system import CoordinateSystem
 
         icrf = standard_icrf()
@@ -390,7 +390,7 @@ class TestStandardIcrfPreset:
         assert isinstance(cs.origin, InertialOrigin)
 
     def test_standard_icrf_importable_from_algorithm_coordinate(self):
-        """standard_icrf 可从 e2m2e.algorithm.coordinate 顶层导入(与 standard_itrf 对齐)。"""
+        """standard_icrf 可从 e2m2e.algorithm.coordinate 顶层导入(与 standard_itrf 一致)。"""
         from e2m2e.algorithm.coordinate import standard_icrf as imported
 
         assert imported is standard_icrf

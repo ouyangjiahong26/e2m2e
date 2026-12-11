@@ -1,13 +1,13 @@
 //! 转移网格搜索评估单元（Rust 实现，纯数学，不依赖 SPICE）。
 //!
 //! 从 Python `e2m2e/algorithm/transfer/search_parallel.py` 的
-//! `search_single_departure` 内层 alpha 循环下沉。6 步评估单元
+//! `search_single_departure` 内层 alpha 循环移入 Rust。6 步评估单元
 //! [`evaluate_point`] + 串行网格分发 [`transfer_grid_search_serial`]。
 //!
 //! 复用阶段 A 的 [`crate::transfer_geometry`] 与
 //! [`e2m2e_forces::cr3bp::propagate_cr3bp`]（直接调纯 Rust，不绕道持 GIL 的
 //! `propagate_cr3bp_py`）。逐行对照 Python 实现，保证数值与索引约定一致
-//! （阶段 B Rust vs Python 等价性测试基准）。
+//! （阶段 B Rust 与 Python 等价性测试基准）。
 //!
 //! # 6 步评估单元
 //!
@@ -33,16 +33,16 @@ use e2m2e_forces::cr3bp::propagate_cr3bp;
 
 /// 积分发散时的 dv 惩罚（与设计文档 transfer-grid-search-rust.md:88 一致）。
 ///
-/// Python `search_single_departure` 失败分支保留真实 `dv_departure`，本下沉
-/// 按设计文档统一走 1e10 惩罚，等价性测试网格选得足够温和（小 alpha 范围、
-/// 短 transfer_time），不触发该分支；触发时该字段不参与等价对照。
+/// Python `search_single_departure` 失败分支保留真实 `dv_departure`，移入 Rust
+/// 的实现按设计文档统一走 1e10 惩罚，等价性测试网格选得足够温和（小 alpha 范围、
+/// 短 transfer_time），不触发该分支。触发时该字段不参与等价对照。
 pub const DV_PENALTY: f64 = 1e10;
 
 /// 单候选点（一个 `(departure_state, alpha)`）的评估结果。
 ///
-/// 字段对齐 Python `search_single_departure` 组装的候选解 dict
+/// 字段与 Python `search_single_departure` 组装的候选解 dict 对应
 /// （`search_parallel.py:189-215` 成功分支 + `:135-150` 失败分支）。
-/// 成功分支填全部字段；积分失败分支填 ``status="failed"``、
+/// 成功分支填全部字段。积分失败分支填 ``status="failed"``、
 /// ``cause="integration_failed"`` 与诊断消息，几何字段为 ``None``/默认。
 #[derive(Clone, Debug)]
 pub struct TransferPointResult {
@@ -71,7 +71,7 @@ pub struct TransferPointResult {
     pub first_min_distance_idx: Option<i64>,
     pub first_min_distance_time: Option<f64>,
     pub local_minimum_found: bool,
-    /// 未命中 `+inf`（与 numpy `np.inf` 对齐）。
+    /// 未命中 `+inf`（与 numpy `np.inf` 相同）。
     pub local_minimum_distance: f64,
     /// 未命中 `-1`。
     pub local_minimum_idx: i64,
@@ -82,7 +82,7 @@ pub struct TransferPointResult {
     pub collision_idx: i64,
 }
 
-/// 网格搜索标量配置包（Python 端展平传入，对齐 `_process_pack_base`）。
+/// 网格搜索标量配置包（Python 端展平传入，与 `_process_pack_base` 对应）。
 pub struct GridSearchParams {
     pub mu: f64,
     pub max_transfer_time: f64,
@@ -108,7 +108,7 @@ pub fn evaluate_point(
     params: &GridSearchParams,
 ) -> TransferPointResult {
     // Step1 出发速度合成（compute_departure_velocity，beta=0）。
-    // beta=0 时 v_inj = alpha·v_mag·t_hat = alpha·vel；退化（v_mag<1e-10）
+    // beta=0 时 v_inj = alpha·v_mag·t_hat = alpha·vel。退化（v_mag<1e-10）
     // 返回原速度（与 propulsion.py:59-61 一致，网格搜索不触发该分支）。
     let vel = [departure_state[3], departure_state[4], departure_state[5]];
     let v_mag = (vel[0] * vel[0] + vel[1] * vel[1] + vel[2] * vel[2]).sqrt();
@@ -312,7 +312,7 @@ pub fn evaluate_point(
 /// `alpha_grid` 一维。
 ///
 /// `progress_tx` 传入时，每个 departure 的最后一个 alpha 完成后 send `1`
-/// （出发粒度，与 [`transfer_grid_search_parallel`] 语义一致）；`None` 不发。
+/// （出发粒度，与 [`transfer_grid_search_parallel`] 语义一致）。`None` 不发。
 pub fn transfer_grid_search_serial(
     dep_states: &[f64],
     dep_times: &[f64],
@@ -357,7 +357,7 @@ pub fn transfer_grid_search_serial(
             arrival_states,
             params,
         ));
-        // 该 departure 的最后一个 alpha 完成 → 通知一次（出发粒度进度回调）。
+        // 该 departure 的最后一个 alpha 完成后通知一次（出发粒度进度回调）。
         if i_alpha + 1 == n_alpha {
             if let Some(tx) = progress_tx {
                 let _ = tx.send(1);
@@ -377,14 +377,14 @@ pub fn transfer_grid_search_serial(
 ///
 /// `progress_tx` 传入时，用 per-departure 原子计数实现某 departure 的
 /// 最后一个 alpha 完成时 send 一次，每个 departure 恰好 send 一次，与
-/// [`transfer_grid_search_serial`] 出发粒度语义一致；`None` 不发。
+/// [`transfer_grid_search_serial`] 出发粒度语义一致。`None` 不发。
 ///
 /// # 并行安全前提
 ///
 /// [`evaluate_point`] 调 [`e2m2e_forces::cr3bp::propagate_cr3bp`]（纯数学积分器，
 /// 无全局可变状态、无 SPICE FFI）与 [`crate::transfer_geometry`]（纯函数
 /// 几何核），均 `Send + Sync`。这与多重打靶段积分的 rayon 路径不同，后者
-/// 段积分内调 cspice 需 `StrictGuard` + 星历预采样；本函数零 cspice，rayon
+/// 段积分内调 cspice 需 `StrictGuard` + 星历预采样。本函数零 cspice，rayon
 /// 安全前提更简单（见 `multiple_shooting.rs:347-359` 对比）。
 pub fn transfer_grid_search_parallel(
     dep_states: &[f64],
@@ -502,14 +502,14 @@ mod tests {
         // item ③：仅 status=="converged" 回传轨迹。本温和场景 dep(xc=0.9) 与
         // arrival(xc=0.7) 最近距超过 min_distance_threshold=0.05，status=
         // infeasible，故 trajectory=None（积分成功分支仍填 min_distance
-        // 等几何字段；轨迹是否回传由 status 决定）。
+        // 等几何字段。轨迹是否回传由 status 决定）。
         assert_eq!(r.transfer_trajectory.is_some(), r.status == "converged");
         assert_eq!(r.transfer_times.is_some(), r.status == "converged");
-        // dv_departure = |alpha·vel - vel| = |alpha-1|·|vel|；alpha=1 → 0。
+        // dv_departure = |alpha·vel - vel| = |alpha-1|·|vel|。alpha=1 时为 0。
         assert!(r.dv_departure < 1e-12);
     }
 
-    /// dv 惩罚分支：状态合理应不触发；本测试用病态 rtol 强制步长塌缩，
+    /// dv 惩罚分支：状态合理应不触发。本测试用病态 rtol 强制步长塌缩，
     /// 验证失败分支字段语义（dv=1e10、status=failed）。
     #[test]
     fn evaluate_point_integration_failure_penalty() {
@@ -517,7 +517,7 @@ mod tests {
         let arrival = circular_orbit(0.7, 0.12, 30);
         let mut dep0 = [0.0_f64; 6];
         dep0.copy_from_slice(&dep[..6]);
-        // rtol 极小 + max_step 极小 → 任何接受步都难满足，步长快速塌缩。
+        // rtol 极小 + max_step 极小，因此任何接受步都难满足，步长快速塌缩。
         let bad = GridSearchParams {
             rtol: 1e-300,
             atol: 1e-300,
@@ -526,8 +526,8 @@ mod tests {
             ..params()
         };
         let r = evaluate_point(&dep0, 0.0, 1.0, &arrival, &bad);
-        // 无论是否触发（取决于 propagate_cr3bp 的步长下限），都不应穿透 Err；
-        // 触发时检查惩罚字段；未触发时跳过（温和参数下 propagate 可能仍返回 Ok）。
+        // 无论是否触发（取决于 propagate_cr3bp 的步长下限），都不应穿透 Err。
+        // 触发时检查惩罚字段。未触发时跳过（温和参数下 propagate 可能仍返回 Ok）。
         if r.status == "failed" {
             assert_eq!(r.cause, "integration_failed");
             assert_eq!(r.dv_departure, DV_PENALTY);
@@ -601,7 +601,7 @@ mod tests {
         assert_eq!(parallel.len(), serial.len());
 
         for (s, p) in serial.iter().zip(parallel.iter()) {
-            // 保序：逐候选 (departure_time, alpha) 对齐。
+            // 保序：逐候选 (departure_time, alpha) 一一对应。
             assert_eq!(s.departure_time, p.departure_time);
             assert!((s.alpha - p.alpha).abs() < 1e-15);
             assert_eq!(s.status, p.status);

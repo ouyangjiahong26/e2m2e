@@ -120,11 +120,11 @@ impl MultipleShootingRustResult {
 /// 残差定义：F_i = phi(t_{i+1}; t_i, x_i) - x_{i+1}
 /// 即第 i 段积分终端状态与第 i+1 个节点状态的差值。
 ///
-/// **速度加权**：位置分量（j=0..2，km）原值，速度分量（j=3..5，km/s）× vel_weight。
+/// 速度加权：位置分量（j=0..2，km）原值，速度分量（j=3..5，km/s）× vel_weight。
 /// 不加权时位置残差（cislunar 量级几百 km）主导 LM 的 ||F||^2，速度残差（~0.04 km/s）
 /// 被忽略，求解器停在位置连续但速度跳变数十 m/s 的局部极小，轨迹实质是需脉冲
 /// 拼接的断弧而非光滑轨道。vel_weight = pos_tol/vel_tol 使两者在容差尺度可比，
-/// LM 真正压速度连续（如 pos_tol=2e-2 km、vel_tol=1e-5 km/s → vel_weight=2000）。
+/// LM 真正压速度连续（如由 pos_tol=2e-2 km、vel_tol=1e-5 km/s 得 vel_weight=2000）。
 fn build_residual(
     final_states: &[[f64; 6]],
     state_work: &[[f64; 6]],
@@ -162,7 +162,7 @@ fn position_velocity_residual(
 
 /// 构建雅可比矩阵 DF（固定时间模式）。
 ///
-/// 自由变量列块 j 对应第 j 个**自由节点**（由 ``free_pos`` 映射：
+/// 自由变量列块 j 对应第 j 个自由节点（由 ``free_pos`` 映射：
 /// ``free_pos[i]`` = 节点 i 在自由变量序列中的位置，固定节点为 ``None``）。
 /// 残差 F_i = phi(x_i) - x_{i+1}，故：
 ///   partial F_i/partial x_i     = Phi_i，列块 = free_pos[i]（i 自由时存在）
@@ -202,7 +202,7 @@ fn build_jacobian_fixed_time(
 
 /// 构建雅可比矩阵 DF（自由时间模式）。
 ///
-/// 自由变量列块 j 对应第 j 个自由节点（``free_pos`` 映射）；时间变量接在
+/// 自由变量列块 j 对应第 j 个自由节点（``free_pos`` 映射）。时间变量接在
 /// 状态变量之后，从 ``n_free_nodes*6`` 开始。
 ///   partial F_i/partial x_i     = Phi_i，列块 = free_pos[i]
 ///   partial F_i/partial x_{i+1} = -I_6，列块 = free_pos[i+1]
@@ -259,7 +259,7 @@ fn build_jacobian_variable_time(
 /// 用正规方程 + 高斯消元（部分主元）解：
 ///   (D^T D + lambda I) dX = -D^T F
 /// lambda 为 Levenberg-Marquardt 阻尼项：
-/// - 恰定/过定系统 lambda approx 0 退化为 Gauss-Newton 最小二乘；
+/// - 恰定/过定系统 lambda approx 0 退化为 Gauss-Newton 最小二乘。
 /// - 欠定系统（节点全自由，6N 变量 > 6(N-1) 约束，论文式13 语义）
 ///   D^T D 半正定奇异，加 lambda I 正定化后解是
 ///   min ||D dX + F||^2 + lambda||dX||^2，即最小范数偏好，解停留在初猜附近，
@@ -352,16 +352,16 @@ fn least_squares_solve(
 
 /// 多重打靶迭代修正（Rust 实现）。
 ///
-/// 求解器语义对齐朱彦伟 2026《星历模型下基于多重打靶拼接的长期近直线晕
-/// 轨道设计方法》式(13)：**阻尼最小二乘 + 回溯线搜索**。
+/// 求解器语义与朱彦伟 2026《星历模型下基于多重打靶拼接的长期近直线晕
+/// 轨道设计方法》式(13)一致：阻尼最小二乘 + 回溯线搜索。
 /// - 欠定系统（节点全自由，6N 变量 > 6(N-1) 约束）下 LM 阻尼项使解趋
-///   向**最小范数**（停留在初猜附近），即“保形”的数学来源；
+///   向最小范数（停留在初猜附近），即“保形”的数学来源。
 /// - 回溯线搜索（alpha 递减到残差下降）防止不稳定轨道全步长 Gauss-Newton
 ///   一步发散（STM 谱半径 ~1e7/圈）。
 ///
 /// # Arguments
 /// * `forces` - 编译后的力模型列表
-/// * `observer` - 坐标原点天体名（如 "EARTH"）
+/// * `observer` - 传播原点天体名（如 "EARTH"）
 /// * `t_patch` - 初始时间节点，形状 (N,)
 /// * `state_patch` - 初始状态量，形状 (N, 6)
 /// * `var_time` - 是否启用自由时间修正（自由变量含时间节点，论文式9）
@@ -398,7 +398,7 @@ pub fn multiple_shooting_correct(
     let n_seg = n_nodes - 1;
 
     if n_nodes < 2 {
-        return Err("need at least 2 patch points".to_string());
+        return Err("need at least 2 shooting nodes".to_string());
     }
     if state_patch.len() != n_nodes {
         return Err(format!(
@@ -451,7 +451,7 @@ pub fn multiple_shooting_correct(
     };
 
     // Levenberg-Marquardt 阻尼初值：相对 D^T D 对角元量级，欠定系统保 min-norm。
-    // **跨迭代保留**（成功迭代减小、失败增大）：标准 LM 做法。若不保留而每次
+    // 跨迭代保留（成功迭代减小、失败增大）：标准 LM 做法。若不保留而每次
     // 重置，残差在局部极小处反复尝试同一条失败路径（停滞 8e-2 km 压不下，
     // 保留阻尼可到 1.6e-2）。见 multiple_shooting_correct 主循环。
     let lam0 = 1e-6;
@@ -460,7 +460,7 @@ pub fn multiple_shooting_correct(
     let mut stall_count = 0usize;
 
     // strict 缓存模式：打靶全程力模型查星历表，miss 即硬 Err，杜绝任何
-    // 静默回退 cspice（并行段积分的 cspice 是内核池损坏/panic 的根源）。
+    // 静默降级到 cspice（并行段积分的 cspice 是内核池损坏/panic 的根源）。
     let _strict = e2m2e_spice::ephem_cache::StrictGuard::new();
     // 并行开关：E2M2E_MS_PARALLEL=0 强制串行（验证并行/串行位级一致性用）。
     // 默认并行，前提是缓存已启用且 strict（段积分内零 cspice）。
@@ -471,9 +471,9 @@ pub fn multiple_shooting_correct(
         // 段间相互独立（只依赖本段起始状态），rayon 并行段积分线性加速。
         // 并行安全前提：星历预采样缓存已启用 + strict 模式，段积分内力
         // 模型查内存三次样条，零 cspice FFI（CSPICE 内核池进程级全局，多线程
-        // 直接跨池查星历会触发全局锁损坏，报 SPICE(DAFFRNOTFOUND) 或 panic；
+        // 直接跨池查星历会触发全局锁损坏，报 SPICE(DAFFRNOTFOUND) 或 panic。
         // ADR 0051 后星历求值已走纯 Rust 后端，缓存仍是并行区零锁查询路径）。
-        // par_iter 保序 + 各段积分确定 → 并行与串行位级一致。
+        // par_iter 保序 + 各段积分确定，因此并行与串行位级一致。
         // 顺带求段两端点的状态导数 [v, a]（自由时间模式雅可比需要）。
         let integrate_seg = |i: usize| -> Result<SegmentInfo, String> {
             let t_span = (t_work[i], t_work[i + 1]);
@@ -922,7 +922,7 @@ mod tests {
             assert!((df[(6 + i) * 12 + 6 + i] - (-1.0)).abs() < 1e-15);
         }
         // 第三段（i=2）：partial F_2/partial x_2 = Phi_2 = 0（stms 全 0），
-        // partial F_2/partial x_3 = -I 但 x_3 固定 → 无列。故 DF[12:18, :] 整块全 0。
+        // partial F_2/partial x_3 = -I 但 x_3 固定，因此无列。故 DF[12:18, :] 整块全 0。
         for i in 0..6 {
             for j in 0..12 {
                 assert!((df[(12 + i) * 12 + j] - 0.0).abs() < 1e-15);
@@ -1056,9 +1056,9 @@ mod tests {
     /// 反向多重打靶（自由时间）：中间节点位置 +1 km、时刻 +10 s 扰动，
     /// 数值验证变时间雅可比在反向段的正确性。
     ///
-    /// max_iter=30（而非固定时间用例的 20）：收敛尾部（残差 ~1e-3 → 1e-8）
+    /// max_iter=30（而非固定时间用例的 20）：收敛尾部（残差由 ~1e-3 降到 1e-8）
     /// 由积分容差 rtol=1e-10 与 vel_weight=1.0 的 LM 尾部速度决定，与方向
-    /// 无关——同规模扰动的正向序列需 16 迭代、反向 24 迭代（减半扰动测得
+    /// 无关。同规模扰动的正向序列需 16 迭代、反向 24 迭代（减半扰动测得
     /// 正/反向 15/26，迭代数由容差尾部主导而非扰动规模），非反向缺陷。
     #[test]
     fn decreasing_t_patch_var_time_converges() {

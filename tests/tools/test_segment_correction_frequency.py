@@ -25,7 +25,7 @@ if str(_ROOT) not in sys.path:
 
 from scripts.research.segment_correction_frequency import (  # noqa: E402
     FINE_SEGMENTS_PER_PERIOD,
-    TERMINAL_PROTOCOL,
+    TERMINAL_SCHEME,
     CaseConfig,
     CaseResult,
     QuasiDroSeed,
@@ -35,7 +35,7 @@ from scripts.research.segment_correction_frequency import (  # noqa: E402
     _case_payload,
     _format_markdown,
     _law_description,
-    _terminal_protocol_description,
+    _terminal_scheme_description,
     _validate_merge_payloads,
     compose_segment_stms,
     correction_increment,
@@ -125,7 +125,7 @@ def test_terminal_position_targeting_includes_nominal_increment() -> None:
 
 @pytest.mark.orchestration
 def test_terminal_position_targeting_reports_singular_velocity_block() -> None:
-    """速度到位置的映射为零时退回最小二乘，残差如实返回。"""
+    """速度到位置的映射为零时改用最小二乘，残差如实返回。"""
     stm = np.eye(6)
     relative = np.zeros(6)
     nominal_terminal = np.array([0.2, 0.0, 0.0, 0.0, 0.0, 0.0])
@@ -193,7 +193,7 @@ def test_segment_lower_bound_matches_log10_formula() -> None:
 
 @pytest.mark.orchestration
 def test_geometric_metrics_counts_keep_out_and_visibility() -> None:
-    """禁入球违约只计严格小于半径的采样，走廊可见性按半角统计。"""
+    """禁入球违约只计严格小于半径的采样，走廊可见比例按半角统计。"""
     relative = np.array(
         [
             [0.05, 0.0, 0.0],
@@ -484,13 +484,13 @@ def test_markdown_without_full_subset_does_not_claim_failure() -> None:
     """没有全模型算例时不得输出全模型全部不满足的结论。"""
     text = _render_markdown([_formatter_case("position", "point_mass")])
 
-    assert "未评估全模型的三项门限" in text
-    assert "全模型下没有算例同时满足三项门限" not in text
+    assert "未评估全模型的三项阈值" in text
+    assert "全模型下没有算例同时满足三项阈值" not in text
 
 
 @pytest.mark.orchestration
 def test_markdown_uses_actual_law_and_degrees() -> None:
-    """判读按实际修正律与力模型阶次生成，不写死位置打靶与月球 60 阶。"""
+    """判读按实际修正律与力模型阶次生成，不硬编码位置打靶与月球 60 阶。"""
     text = _render_markdown([_formatter_case("velocity")])
 
     assert "段首速度反馈" in text
@@ -498,7 +498,7 @@ def test_markdown_uses_actual_law_and_degrees() -> None:
     assert "月球 60 阶" not in text
     assert "段首单脉冲终端位置打靶" not in text
     assert "终端位置由最后一段段首修正打靶" not in text
-    assert "终端协议不含标称计划第四脉冲" in text
+    assert "末端脉冲方案不含标称计划第四脉冲" in text
     assert "本批只测试了 7 段每周期" in text
 
 
@@ -532,11 +532,11 @@ def test_replay_can_exclude_terminal_pulse() -> None:
 
 
 @pytest.mark.orchestration
-def test_terminal_protocol_description_follows_law() -> None:
-    """终端协议说明按实际修正律生成，速度与全状态律不声称位置命中。"""
-    position = _terminal_protocol_description([_formatter_case("position")])
-    velocity = _terminal_protocol_description([_formatter_case("velocity")])
-    state = _terminal_protocol_description([_formatter_case("state")])
+def test_terminal_scheme_description_follows_law() -> None:
+    """末端脉冲方案说明按实际修正律生成，速度与全状态律不声称位置命中。"""
+    position = _terminal_scheme_description([_formatter_case("position")])
+    velocity = _terminal_scheme_description([_formatter_case("velocity")])
+    state = _terminal_scheme_description([_formatter_case("state")])
 
     assert "终端位置由最后一段段首修正打靶" in position
     assert "终端位置由最后一段段首修正打靶" not in velocity
@@ -550,7 +550,7 @@ def _merge_payload(
     *,
     seed_period: float = 1.0,
     law: str = "position",
-    include_protocol: bool = True,
+    include_scheme: bool = True,
 ) -> dict:
     """构造供合并校验测试使用的最小结果字典。"""
     payload: dict = {
@@ -580,22 +580,22 @@ def _merge_payload(
         "stm_bound": {"monodromy_norm": 48.8, "lower_bound": 2},
         "results": [],
     }
-    if include_protocol:
-        payload["terminal_protocol"] = dict(TERMINAL_PROTOCOL)
+    if include_scheme:
+        payload["terminal_scheme"] = dict(TERMINAL_SCHEME)
     return payload
 
 
 @pytest.mark.orchestration
 def test_merge_validation_accepts_matching_shards() -> None:
-    """同一协议、种子与关键配置的分片可以合并。"""
+    """同一脉冲方案、种子与关键配置的分片可以合并。"""
     _validate_merge_payloads([_merge_payload("full"), _merge_payload("point_mass")])
 
 
 @pytest.mark.orchestration
 def test_merge_validation_rejects_old_protocol() -> None:
-    """没有 terminal_protocol 的旧版结果必须拒绝。"""
-    payload = _merge_payload(include_protocol=False)
-    with pytest.raises(ValueError, match="终端协议"):
+    """没有 terminal_scheme 的旧版结果必须拒绝。"""
+    payload = _merge_payload(include_scheme=False)
+    with pytest.raises(ValueError, match="末端脉冲方案"):
         _validate_merge_payloads([payload])
 
 

@@ -2,9 +2,9 @@
 
 RO = 绕地质心的平面周期轨道，p:q = 航天器惯性圈数绝对值:月球圈数：
 q 个恒星月内绕地 |p| 圈（Vaquero & Howell 2014 式（7）），会合系周期
-T = 2 pi q；净卷绕顺行 w = p-q、逆行 w = -(p+q)，与 resonant.csv 目录
-各族的精确成员同支。顺行内共振走偏心族入口加割线钉定周期，外共振与
-逆行走固定半周期入口；指定振幅时再以 +x 轴穿越点 x0 沿族行走。
+T = 2 pi q。净卷绕顺行 w = p-q、逆行 w = -(p+q)，与 resonant.csv 目录
+各族的精确成员同支。顺行内共振走偏心族入口加割线法固定周期，外共振与
+逆行走固定半周期入口。指定振幅时再以 +x 轴穿越点 x0 沿族行走。
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ pytestmark = pytest.mark.orchestration
 
 #: 3:1 精确共振成员的标称振幅（km，距地心距离 min/max 均值，实测值）
 _RO_31_ANCHOR_AMPLITUDE_KM = 180113.0
-#: 3:2 精确共振成员的标称振幅（同口径实测值）
+#: 3:2 精确共振成员的标称振幅（与上一条同一定义的实测值）
 _RO_32_ANCHOR_AMPLITUDE_KM = 294506.0
 
 
@@ -78,7 +78,7 @@ def test_design_resonant_orbit_exact_resonance_member(p: int, q: int, direction:
         assert inertia_angular_momentum < 0.0
     else:
         assert inertia_angular_momentum > 0.0
-    # 偏心形态闸只对顺行内共振生效；外共振与逆行成员接近圆
+    # 偏心形态闸只对顺行内共振生效。外共振与逆行成员接近圆
     d_min, d_max = _earth_distance_minmax(dynamics, orbit)
     if direction == "prograde" and p > q:
         assert d_max / d_min >= 1.2
@@ -97,7 +97,7 @@ def test_design_resonant_orbit_rejects_unsupported_resonance() -> None:
 def test_design_resonant_orbit_amplitude_target_walks_family() -> None:
     """指定振幅时沿族行走命中目标：振幅在容差内、轨道仍严格闭合。
 
-    选 3:2 族（x0–vy0 映射平缓，行走区实测稳定）；3:1/4:1 的陡峭区
+    选 3:2 族（x0–vy0 映射平缓，行走区实测稳定）。3:1/4:1 的陡峭区
     行走由割线逐点重建种子承担，此处只需证明行走机制本身。
     """
     dynamics = CR3BPDynamics(earth_moon_system())
@@ -158,7 +158,7 @@ def test_design_resonant_orbit_family_continuation_chain() -> None:
     assert any(abs(orbit.period - 2.0 * np.pi) < 1e-6 for orbit in members), (
         "族链应包含 4:1 精确共振成员（T = 2 pi q = 2 pi）"
     )
-    # 成员参数携带共振比 provenance
+    # 成员参数携带共振比作为来源信息
     assert all(orbit.parameters["resonance_p"] == 4 for orbit in members)
 
 

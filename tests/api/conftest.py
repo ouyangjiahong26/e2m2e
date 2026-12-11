@@ -17,9 +17,9 @@ import pytest
 
 from e2m2e.api import execution
 
-# 假 worker：pidfile 报到 → 进度行 → 按 FAKE_WORKER_MODE 收场。
-# ok：结果行后退出；sleep：睡 60s；crash：exit(3)；quiet：不产出任何行；
-# noisy：先写一行非 JSON 噪声；frame：结果行后追加一个 E2M2 二进制帧。
+# 假 worker：先写 pidfile 报到，再输出进度行，最后按 FAKE_WORKER_MODE 收场。
+# ok：结果行后退出。sleep：睡 60s。crash：exit(3)，quiet：不产出任何行。
+# noisy：先写一行非 JSON 噪声。frame：结果行后追加一个 E2M2 二进制帧。
 _FAKE_WORKER_SCRIPT = """
 import json, os, struct, sys, time
 
@@ -63,7 +63,7 @@ emit({"type": "result", "envelope": {"status": "ok", "data": {"mode": mode},
 def _isolated_catalog_dir(monkeypatch, tmp_path):
     """默认 Facade 的库行为重定向到每测试独立的临时目录（ADR 0031）。
 
-    入库开关随 ADR 0047 默认关；api 层测试库行为沿用默认开语义，
+    入库开关随 ADR 0047 默认关。api 层测试库行为沿用默认开语义，
     显式关/默认关的用例在 test_facade_catalog.py 自行清理环境。
     """
     monkeypatch.setenv("E2M2E_CATALOG_DIR", str(tmp_path / "catalog"))

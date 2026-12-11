@@ -1,6 +1,6 @@
 """L3 Halo 与 Axial 构型可行性诊断（issue #870）。
 
-复现 docs/plans/l3-halo-axial-feasibility.md 的全部数字。分四段。
+复现 docs/plans/l3-halo-axial-feasibility.md 的全部数字。
 
 1. 计算地月 L3 的两个线性中心模态，给出频率比。
 2. 校验两个垂直临界轨道的标定种子。临界判据是平面 Lyapunov 轨道
@@ -16,7 +16,7 @@ docs/plans/l3-halo-axial-feasibility.md。L3 不能用固定半周期延拓，
 该修正会收敛到平动点平凡解，这也是既有 Axial 扫描在 L3 找不到
 vt=+1 穿越点的原因。
 
-用法（构建产物齐备的开发环境）：
+用法（构建输出齐备的开发环境）：
 
     .venv/bin/python scripts/diagnose_l3_halo_axial.py
 

@@ -39,7 +39,7 @@ def compute_transfer_cost(
     Returns:
         TransferCost 含 dv1、dv2 及 total。
     """
-    # departure_state[3:] 即出发点的原始速度；与注入速度之差给出出发脉冲
+    # departure_state[3:] 即出发点的原始速度，与注入速度之差给出出发脉冲
     dv1 = float(np.linalg.norm(initial_velocity - departure_state[3:]))
     # 转移末端速度与目标轨道插入速度之差给出插入脉冲
     dv2 = float(np.linalg.norm(final_velocity - insertion_velocity))

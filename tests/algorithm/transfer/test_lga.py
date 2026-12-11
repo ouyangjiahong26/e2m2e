@@ -1,9 +1,9 @@
 """LGA 月球引力辅助转移测试（ADR 0013 物理定义验证）。
 
-测试策略：只保留 API 契约与数学推导类快测试——搜索参数校验、
-Jacobi 常数解析点验证与守恒律（单次传播）、搜索失败编排契约
-（mock 注入，1×1 网格）、转移弧段拼接契约。驱动真实网格搜索
-与端到端收敛的测试已按维护决策移除（全量耗时远超默认套件可容规模）。
+测试策略：只保留 API 接口约定与数学推导类快测试，包括搜索参数校验、
+Jacobi 常数解析点验证与守恒律（单次传播）、搜索失败的编排约定
+（mock 注入，1×1 网格）、转移弧段拼接约定。驱动真实网格搜索
+与全流程收敛的测试已按维护决策移除（全量耗时远超默认套件可容规模）。
 
 CR3BP 纯数值测试不需要 SPICE，用 CR3BPSystem(mu=MU)._with_default_scales() 初始化。
 """
@@ -110,12 +110,12 @@ class TestLgaSearchParams:
 
 
 # ---------------------------------------------------------------------------
-# TestLgaSearch：搜索失败契约（mock 注入，不驱动真实网格搜索）
+# TestLgaSearch：搜索失败的编排约定（mock 注入，不驱动真实网格搜索）
 # ---------------------------------------------------------------------------
 
 
 class TestLgaSearch:
-    """search_lga_trajectories 失败编排契约。"""
+    """search_lga_trajectories 失败时的编排约定。"""
 
     @pytest.fixture
     def cr3bp_setup(self):
@@ -199,12 +199,12 @@ class TestLgaPhysics:
 
 
 # ---------------------------------------------------------------------------
-# TestLgaTransferOrbit：transfer_orbit("lunar_gravity_assist") 接口契约（不驱动真实搜索）
+# TestLgaTransferOrbit：transfer_orbit("lunar_gravity_assist") 接口约定（不驱动真实搜索）
 # ---------------------------------------------------------------------------
 
 
 class TestLgaTransferOrbit:
-    """transfer_orbit("lunar_gravity_assist") 接口契约测试。"""
+    """transfer_orbit("lunar_gravity_assist") 的接口约定测试。"""
 
     def _make_target_ephemeris(self):
         system, _ = _make_cr3bp_system()
@@ -267,15 +267,15 @@ class TestLgaTransferOrbit:
 
 # ---------------------------------------------------------------------------
 # TestLgaOutOfPlane / TestLgaMaxTotalDvUnits / TestLgaInclinedEndToEnd：
-# 驱动真实网格搜索的面外/单位语义/端到端测试已按维护决策移除。
+# 驱动真实网格搜索的面外/单位语义/全流程测试已按维护决策移除。
 # ---------------------------------------------------------------------------
 
 
 class TestTransferLegHelpers:
-    """_propagate_synodic_leg + _join_transfer_legs（ADR 0040 拼接契约）。"""
+    """_propagate_synodic_leg + _join_transfer_legs（ADR 0040 拼接约定）。"""
 
     def test_leg_units_and_join_continuity(self):
-        """弧段输出为会合系物理 km + 秒；拼接去重衔接点、时刻偏移、位置连续。"""
+        """弧段输出为会合系物理 km + 秒。拼接去重衔接点、时刻偏移、位置连续。"""
         from e2m2e.algorithm.transfer import _join_transfer_legs, _propagate_synodic_leg
 
         system, dynamics = _make_cr3bp_system()
@@ -306,7 +306,7 @@ class TestTransferLegHelpers:
         assert joined_times[50] > joined_times[49]
         assert joined_times[50] == pytest.approx(dep_times[-1] + arr_times[1])
         # 拼接处位置连续：出发段末行与被去重的到达段首行是同一时刻的
-        # 同一状态（出发段 t_eval 采样 vs dense 输出重传播），差在容差内
+        # 同一状态（出发段 t_eval 采样与 dense 输出重传播），差在容差内
         seam_km = float(np.linalg.norm(dep_states[-1, :3] - arr_states[0, :3]))
         assert seam_km < 10.0, f"拼接位置跳变 {seam_km:.3f} km 超过 10 km"
 
@@ -328,14 +328,14 @@ class _StubShooter:
 
 
 class TestLgaRefineGuard:
-    """#747 守卫差异回归：精化未改进时 LGA 保留原网格候选对象。
+    """#747 检查差异的回归：精化未改进时 LGA 保留原网格候选对象。
 
-    用替身替换数值打靶器，守卫与采纳分支本身是被测真实代码。
+    用替身替换数值打靶器，检查与采纳分支本身是被测真实代码。
     """
 
     @staticmethod
     def _candidate():
-        """手造候选（几何数值只为通过流程，无物理意义）；dv 无量纲 0.1/0.3。"""
+        """手造候选（几何数值只为通过流程，无物理意义）。dv 无量纲 0.1/0.3。"""
         return LgaCandidate(
             departure_phase=0.0,
             out_of_plane_angle=0.0,
@@ -357,8 +357,8 @@ class TestLgaRefineGuard:
         )
 
     def test_refine_keeps_the_grid_candidate_when_shooting_does_not_improve(self, monkeypatch):
-        """打靶到达 Delta v 劣于网格解（100 km/s → Delta v 巨大）时，原候选对象
-        原样返回且弧为 None——守卫路径不重建、不改状态。"""
+        """打靶到达 Delta v 劣于网格解（到达速度 100 km/s 使 Delta v 巨大）时，原候选对象
+        原样返回且弧为 None，检查路径不重建、不改状态。"""
         monkeypatch.setattr(
             "e2m2e.algorithm.transfer.three_body_lambert.ThreeBodyLambert", _StubShooter
         )

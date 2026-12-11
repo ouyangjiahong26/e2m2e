@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""分解引力与行星差分力项预算（#957）。
+"""分解引力与行星力项差分预算（#957）。
 
 本脚本只服务 ``scripts/`` 下的研究复现，不进入 Facade、MCP、CLI 或 catalog。
 研究对象是 #954 的 33 点 0.0255 拟 DRO 截面状态及其邻近追踪器，间隔取
@@ -19,7 +19,7 @@
 - 木星第三体引力。
 - 相对论修正，含 Schwarzschild、Lense-Thirring 与 de Sitter 三项。
 
-太阳光压不在本票范围，留给 #959，力模型与结果表都不含光压。
+太阳光压不在本脚本范围内，留给 #959，力模型与结果表都不含光压。
 
 两个指标
 --------
@@ -28,7 +28,7 @@
 加速度减去同一状态下的基准加速度，因此地球与月球非球形项只统计相对点
 质量的偏离，固体潮只统计开与关的净增量。加速度由 Rust 单点求值接口直接
 计算。相对论没有单点接口，脚本内按 ``crates/e2m2e-forces/src/forces/
-relativistic.rs`` 的同一公式实现，状态传播仍用生产
+relativistic.rs`` 的同一公式实现，状态传播仍用包内实现的
 ``RelativisticCorrection``。
 
 相对状态差用双轨迹传播。对每个力项分别传播启用项与参照项的目标与追踪器，
@@ -43,7 +43,7 @@ relativistic.rs`` 的同一公式实现，状态传播仍用生产
 噪声，低于噪声的值在表中注明。
 
 追踪器方向取目标 LVLH 的径向，即从月球指向目标的方向，初速度与目标相同。
-方向改变会改变差分加速度的数值，表头与判读中写明这一口径。
+方向改变会改变差分加速度的数值，表头与判读说明中写明这一约定。
 
 历元与周期
 ----------
@@ -51,7 +51,7 @@ relativistic.rs`` 的同一公式实现，状态传播仍用生产
 默认历元为 2026-01-01T00:00:00 UTC。拟 DRO 种子由
 :func:`scripts.research.high_fidelity_reference.build_quasi_dro_seed` 给出，
 频闪周期按 :func:`scripts.research.high_fidelity_reference._period_scaling`
-乘当拍地月距长度尺度换算到高保真时间。默认只跑一个历元，``--epochs`` 可给
+乘当前频闪周期的地月距长度尺度换算到高保真时间。默认只跑一个历元，``--epochs`` 可给
 逗号分隔的多个历元。
 
 用法
@@ -69,7 +69,7 @@ relativistic.rs`` 的同一公式实现，状态传播仍用生产
 
 传播走 ``ForceModel.propagate()`` 的 6D 编译路径，该路径只接受相对容差
 ``rtol``，步长由自适应控制器决定。脚本不暴露 ``atol`` 与最大步长参数，
-避免把无效参数写成运行口径。``--periods`` 只支持 1 与 10 个频闪周期，
+避免把无效参数写成运行配置。``--periods`` 只支持 1 与 10 个频闪周期，
 ``--rtol`` 须为正有限值。
 """
 
@@ -101,7 +101,7 @@ DEFAULT_EPOCHS = ("2026-01-01T00:00:00",)
 #: 默认目标与追踪器间隔，单位 km。
 DEFAULT_SEPARATIONS_KM = (0.1, 1.0, 10.0)
 
-#: 默认报告弧长，单位频闪周期。脚本只支持这两个档位，避免任意周期下
+#: 默认报告弧长，单位频闪周期。脚本只支持这两个取值，避免任意周期下
 #: 月球降阶规则与报告判读不一致。
 DEFAULT_PERIODS = (1, 10)
 ALLOWED_PERIODS = (1, 10)
@@ -151,7 +151,7 @@ TERM_ORDER = (
 )
 
 #: 排序只取每个力项的代表阶次，排除地球与月球的对照行。
-#: 月球优先用 360 阶行，quick 档没有 360 阶行时退回 60 阶行。
+#: 月球优先用 360 阶行，quick 模式没有 360 阶行时退回 60 阶行。
 RANKING_PREFERENCE = (
     "earth_non_spherical_10",
     "moon_non_spherical_360",
@@ -318,7 +318,7 @@ def relativistic_acceleration(
 ) -> FloatArray:
     """返回三项相对论修正加速度之和，单位 km/s^2。
 
-    与生产 ``RelativisticCorrection`` 的默认配置对齐。LT 需要
+    与包内实现的 ``RelativisticCorrection`` 默认配置一致。LT 需要
     ``angular_momentum``，de Sitter 需要两个天体相对太阳系质心的状态与
     ``mu_primary``，缺省时对应分支跳过。
 
@@ -601,7 +601,7 @@ class _AccelerationContext:
         self._specs: dict[tuple[str, int, bool], tuple] = {}
 
     def field(self, body: str, degree: int, tide: bool) -> Any:
-        """返回指定天体、阶次与潮汐档位的重力场对象。"""
+        """返回指定天体、阶次与潮汐模式的重力场对象。"""
         key = (body.upper(), int(degree), bool(tide))
         if key not in self._fields:
             kwargs: dict[str, Any] = {
@@ -723,7 +723,7 @@ class _AccelerationContext:
         central_state_barycentric: FloatArray,
         primary_state_barycentric: FloatArray,
     ) -> FloatArray:
-        """按生产默认配置计算三项相对论加速度。"""
+        """按包内实现的默认配置计算三项相对论加速度。"""
         return relativistic_acceleration(
             state,
             mu_central=self.mu_earth,
@@ -745,7 +745,7 @@ class TermSpec:
         one_period_degree: 一周期状态差使用的阶次。
         ten_period_degree: 十周期状态差使用的阶次。
         body: 第三体名称，仅第三体类别使用。
-        note: 表中的阶次或口径说明。
+        note: 表中的阶次或补充说明。
     """
 
     key: str
@@ -871,7 +871,7 @@ def default_terms() -> tuple[TermSpec, ...]:
 
 
 def _ranking_terms(terms: Sequence[TermSpec]) -> list[TermSpec]:
-    """返回参与排序的力项，排除对照行并处理 quick 档月球降阶。
+    """返回参与排序的力项，排除对照行并处理 quick 模式下的月球降阶。
 
     月球优先用 360 阶行，没有 360 阶行时退回 60 阶行。地球只用 10 阶行。
     """
@@ -1015,7 +1015,7 @@ class EpochSetup:
         period_s: 一个高保真频闪周期的秒数。
         target_j2000: 目标初始 J2000 状态。
         trackers_j2000: 各间隔的追踪器初始 J2000 状态。
-        characteristic_length_km: 当拍地月距，单位 km。
+        characteristic_length_km: 当前频闪周期的地月距，单位 km。
     """
 
     epoch: str
@@ -1322,7 +1322,7 @@ def _format_markdown(
     elapsed_s: float,
 ) -> str:
     """生成结果 Markdown。"""
-    lines = ["# 引力与行星差分力项预算（#957）", ""]
+    lines = ["# 引力与行星力项差分预算（#957）", ""]
     lines.append("## 配置")
     lines.append("")
     lines.append(
@@ -1333,7 +1333,8 @@ def _format_markdown(
         lines.append(f"- 历元：{setup.epoch}，et0 = {setup.et0:.3f} s")
         lines.append(
             f"- 拟 DRO 频闪周期：{setup.period_s:.3f} s，"
-            f"{setup.period_s / 86400.0:.3f} d，当拍地月距 {setup.characteristic_length_km:.3f} km"
+            f"{setup.period_s / 86400.0:.3f} d，"
+            f"当前频闪周期的地月距 {setup.characteristic_length_km:.3f} km"
         )
         for period_count in periods:
             if period_count > 1:
@@ -1346,7 +1347,7 @@ def _format_markdown(
     lines.append("- 基准模型：地球与月球 DE440s 点质量，太阳第三体引力")
     if config["quick"]:
         lines.append(
-            f"- quick 档：间隔 {'、'.join(f'{value:g}' for value in separations_km)} km，"
+            f"- quick 模式：间隔 {'、'.join(f'{value:g}' for value in separations_km)} km，"
             f"弧长 {'、'.join(str(value) for value in periods)} 周期，"
             "月球非球形与月球固体潮用 60 阶，地球 60 阶对照未跑"
         )
@@ -1362,7 +1363,7 @@ def _format_markdown(
         )
     lines.append("- 固连系：地球 ITRF93，月球 MOON_PA（包内 SPICELunaFrameKernel.tf）")
     lines.append(
-        "- GM 口径：基准地球 "
+        "- GM 取值：基准地球 "
         f"{config['earth_point_mass_mu']:.9f}、月球 {config['moon_point_mass_mu']:.9f}，"
         f"EGM96 文件 {config['earth_gravity_mu']:.9f}，"
         f"GRGM900C 文件 {config['moon_gravity_mu']:.9f}，单位 km3/s2"
@@ -1373,7 +1374,7 @@ def _format_markdown(
     )
     lines.append("- 光压：不在本票范围，基准与全部力项都不含光压，留给 #959")
     lines.append("")
-    lines.append("## 口径")
+    lines.append("## 定义")
     lines.append("")
     lines.append(
         "差分加速度是 t0 时刻目标与追踪器加速度增量之差的范数。增量指启用"
@@ -1406,7 +1407,7 @@ def _format_markdown(
             for period_count in periods:
                 header.append(f"{period_count} 周期 dr km")
                 header.append(f"{period_count} 周期 dv m/s")
-            header.append("阶次与口径")
+            header.append("阶次与说明")
             lines.append("| " + " | ".join(header) + " |")
             lines.append("| " + " | ".join(["---"] * len(header)) + " |")
             for term in terms:
@@ -1451,7 +1452,7 @@ def _format_markdown(
     ranking_terms = _ranking_terms(terms)
     lines.append(f"按差分加速度排序，历元取 {reference_epoch}。")
     lines.append(
-        "差分加速度使用各力项的代表阶次，可能与该行十周期状态差使用的阶次不同，逐行见阶次与口径列。"
+        "差分加速度使用各力项的代表阶次，可能与该行十周期状态差使用的阶次不同，逐行见阶次与说明列。"
     )
     lines.append("")
     for separation in separations_km:
@@ -1515,10 +1516,10 @@ def _format_markdown(
             "十周期位置差前三位是"
             + "、".join(term.label for term in ten_top)
             + "。十周期绝对值对周期换算与追踪器方向很敏感，本表十周期弧长为"
-            f" {ten_days:.3f} d，不与 #948 的 147 天口径直接比较。"
+            f" {ten_days:.3f} d，不与 #948 的 147 天弧长直接比较。"
         )
         if config["quick"]:
-            lines.append("quick 档月球非球形与月球固体潮全弧长用 60 阶，未评估 360 阶。")
+            lines.append("quick 模式月球非球形与月球固体潮全弧长用 60 阶，未评估 360 阶。")
         else:
             lines.append(
                 "月球非球形与月球固体潮的一周期结果用 360 阶，十周期结果用"
@@ -1693,7 +1694,7 @@ def _resolve_run_selection(
     """解析间隔与弧长，quick 只改缺省值，不覆盖用户显式输入。
 
     Args:
-        quick: 是否 quick 档。
+        quick: 是否 quick 模式。
         separations_arg: 命令行间隔字符串，``None`` 表示未显式给出。
         periods_arg: 命令行弧长字符串，``None`` 表示未显式给出。
 
@@ -1745,7 +1746,7 @@ def _validate_rtol(value: float) -> float:
 
 
 def _build_terms(quick: bool) -> tuple[TermSpec, ...]:
-    """按运行档位返回力项列表。"""
+    """按运行模式返回力项列表。"""
     terms = default_terms()
     if not quick:
         return terms
@@ -1761,7 +1762,7 @@ def _build_terms(quick: bool) -> tuple[TermSpec, ...]:
                     DEFAULT_MOON_TEN_PERIOD_DEGREE,
                     DEFAULT_MOON_TEN_PERIOD_DEGREE,
                     DEFAULT_MOON_TEN_PERIOD_DEGREE,
-                    note="quick 档 60 阶",
+                    note="quick 模式 60 阶",
                     label_override="月球非球形 GRGM900C 60 阶（quick）",
                 )
             )
@@ -1774,7 +1775,7 @@ def _build_terms(quick: bool) -> tuple[TermSpec, ...]:
                     DEFAULT_MOON_TEN_PERIOD_DEGREE,
                     DEFAULT_MOON_TEN_PERIOD_DEGREE,
                     DEFAULT_MOON_TEN_PERIOD_DEGREE,
-                    note="quick 档 60 阶",
+                    note="quick 模式 60 阶",
                     label_override="月球固体潮净增量（quick 60 阶）",
                 )
             )
@@ -1794,12 +1795,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--separations",
         default=None,
-        help="逗号分隔的追踪器间隔 km，quick 档缺省 1 km",
+        help="逗号分隔的追踪器间隔 km，quick 模式缺省 1 km",
     )
     parser.add_argument(
         "--periods",
         default=None,
-        help="逗号分隔的报告弧长，只支持 1 与 10，quick 档缺省 1 周期",
+        help="逗号分隔的报告弧长，只支持 1 与 10，quick 模式缺省 1 周期",
     )
     parser.add_argument(
         "--rtol",

@@ -1,9 +1,9 @@
 //! RO（共振轨道族）的单次 Rust 生成。
 //!
 //! 族锚定恒星 p:q 共振（p:q = 航天器惯性圈数绝对值:月球圈数）：闭合
-//! 条件为 q 个恒星月内绕地 |p| 圈，会合系周期 ``T = 2 pi q``；净卷绕顺行
+//! 条件为 q 个恒星月内绕地 |p| 圈，会合系周期 ``T = 2 pi q``。净卷绕顺行
 //! ``w = p-q``、逆行 ``w = -(p+q)``（与 resonant.csv 目录各族的精确
-//! 成员同支）。顺行内共振从偏心族入口割线钉定精确周期，外共振与逆行
+//! 成员同支）。顺行内共振从偏心族入口用割线法固定精确周期，外共振与逆行
 //! 走固定半周期入口。族行走以 +x 轴穿越点 x0 为参数，振幅 = 一个
 //! 周期内距地心距离 min/max 均值（km），离开精确成员后周期随振幅漂移。
 
@@ -17,7 +17,7 @@ use super::types::{Context, Member, Outcome, PeriodicOrbit};
 /// 步长（与 DRO 行走同一策略）。
 const STEP_X0: f64 = 0.004;
 const MIN_STEP_X0: f64 = 1e-4;
-/// 行走的步数总预算（兜底；正常在成员满额或越过窗口边界处停止）。
+/// 行走的步数总预算（备用限制，正常在成员满额或越过窗口边界处停止）。
 const STEP_BUDGET: usize = 600;
 
 pub(crate) fn generate(
@@ -46,7 +46,7 @@ pub(crate) fn generate(
     };
 
     // RO 振幅随 x0 单调递增：窗口在种子振幅下方走小半径侧（-1），上方
-    // 走大半径侧（+1）；跨种子窗口双向各走一段，仍是一次族生成调用。
+    // 走大半径侧（+1）。跨种子窗口双向各走一段，仍是一次族生成调用。
     let directions: &[f64] = if max_amplitude_km <= seed_amplitude {
         &[-1.0]
     } else if min_amplitude_km >= seed_amplitude {
@@ -64,7 +64,7 @@ pub(crate) fn generate(
     }
     let mut failure: Option<Failure> = None;
     // 跨种子窗口双向交替行走：单向按顺序填配额会把小配额全填在一侧，
-    // 种子另一侧没有成员；交替分配使窗口跨种子时两侧都有代表成员，
+    // 种子另一侧没有成员。交替分配使窗口跨种子时两侧都有代表成员，
     // 且排序后相邻成员仍是名义步长的连续链。
     let mut currents: Vec<PeriodicOrbit> = directions.iter().map(|_| seed).collect();
     let mut exhausted = vec![false; directions.len()];
@@ -168,7 +168,7 @@ fn step_once(
     loop {
         let x_try = current.state[0] + direction * step;
         // 走 ``correct_ro_trial`` 而非邻点续猜：3:1/4:1 的 x0–vy0 映射
-        // 在族上很陡，邻点续猜会跳到同周期量级的伪支（±20% 周期守卫
+        // 在族上很陡，邻点续猜会跳到同周期量级的伪支（±20% 周期检查
         // 拦不住），逐点重建近心点 Kepler 种子可稳定落在目标支上
         // （与 Python ``design_ro`` 振幅行走同一策略）。
         match correct_ro_trial(

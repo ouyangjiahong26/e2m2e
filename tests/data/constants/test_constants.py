@@ -157,8 +157,8 @@ class TestDatumBodyGmAlignment:
     """body 表与 datum 表的 DE421 GM 必须同值（ADR 0048）。
 
     两处都描述同一颗天体的同一基准 GM：``Datum.DE421`` 的聚合视图与
-    ``[body.X.gm].DE421`` 的逐天体视图。漂移会让“按口径取 GM”的调用方
-    与“按天体取 GM”的调用方得到不同数值。
+    ``[body.X.gm].DE421`` 的逐天体视图。漂移会让按基准取 GM 的调用方
+    与按天体取 GM 的调用方得到不同数值。
     """
 
     def test_earth_moon_emb_de421_agree(self):
@@ -168,7 +168,7 @@ class TestDatumBodyGmAlignment:
         assert SUN.gm_by_datum["DE421"] == Datum.DE421.sun_gm
 
     def test_planetary_gm_de421_rows_exist(self):
-        """设计链路 perturbation.planets 会查询这些天体，缺行会触发回退告警。"""
+        """设计模块的 perturbation.planets 会查询这些天体，缺行会触发改用 DE440 的告警。"""
         from e2m2e.data.constants.bodies import MARS, MERCURY, VENUS
 
         for body in (MERCURY, VENUS, MARS):
@@ -178,8 +178,8 @@ class TestDatumBodyGmAlignment:
     def test_unsourced_bodies_intentionally_lack_de421(self):
         """无权威出处的天体 DE421 GM 有意留空：JUPITER 及以外（ADR 0048）。
 
-        这条断言把“留空”从疏忽变成有意的决定：按 DE421 口径查询这些天体时
-        回退 DE440 并告警一次（不静默混用）；补齐权威来源后应连同本测试与
+        这条断言把“留空”从疏忽变成有意的决定：按 DE421 基准查询这些天体时
+        改用 DE440 并告警一次（不静默混用）。补齐权威来源后应连同本测试与
         ADR 0048 一并更新（见 #670）。SUN 已补 DE421 行（#713），不再属于本组。
         """
         from e2m2e.data.constants.bodies import JUPITER

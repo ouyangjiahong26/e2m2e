@@ -8,8 +8,8 @@
 
 两种求解场景：
 
-1. **纯角动量卸载** （mode 4-6 的角动量事件）：``min ||V||^2  s.t.  m·E_r·V = Delta M``
-2. **联合控制** （轨道控制 + 角动量卸载一次开机）：``min ||V||^2  s.t.
+1. 纯角动量卸载（mode 4-6 的角动量事件）：``min ||V||^2  s.t.  m·E_r·V = Delta M``
+2. 联合控制（轨道控制 + 角动量卸载一次开机）：``min ||V||^2  s.t.
    E·V = Delta v_orbital,  m·E_r·V = Delta M``
 
 发动机数 N >= 6（6 维约束需 N 维自由度保证可解性）。
@@ -69,7 +69,7 @@ class EngineLayout:
         if np.any(norms < 1e-12):
             raise ValueError("directions 存在零矢量（无法归一化）")
         direc = direc / norms
-        # E[:,i] = r_i × e_i（力臂叉积）；E_r[:,i] = e_i
+        # E[:,i] = r_i × e_i（力臂叉积）。E_r[:,i] = e_i
         E = np.cross(pos, direc).T  # (3, N)
         E_r = direc.T  # (3, N)
         # frozen=True 需要 object.__setattr__
@@ -115,7 +115,7 @@ def compute_srp_torque(
     """计算 SRP 力矩（压心偏移 × SRP 力）。
 
     Args:
-        srp_force_n: SRP 力矢量（N），方向为 Sun→SC
+        srp_force_n: SRP 力矢量（N），方向为由 Sun 指向 SC
         offset_m: SRP 压心相对质心偏移（m），用户输入常数
 
     Returns:

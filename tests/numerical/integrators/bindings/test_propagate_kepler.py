@@ -1,8 +1,8 @@
 """``propagate_kepler_py`` 绑定行为测试（issue #739）。
 
 UV 二体 Kepler 封闭解内核与 ``propagate_two_body`` 的 DOP853 数值积分是
-两条独立实现路径，互为交叉验证（非 oracle 复制）；解析 STM 的正确性由
-辛性（det Phi = 1，机器精度）与中心差分对照共同钉住。
+两条独立实现路径，互为交叉验证（非 oracle 复制）。解析 STM 的正确性由
+辛性（det Phi = 1，机器精度）与中心差分对照共同固定。
 """
 
 import numpy as np
@@ -40,8 +40,8 @@ def test_against_dop853():
     闭式解为定义性公式（Vallado 2013 §2-5），DOP853 参照的积分容差为
     multi_impulse 内部常量（rtol 1e-11 / atol 1e-12），两路径独立。
     注意参照实现 ``propagate_two_body`` 的语义是 state0 位于 ``t_eval[0]``
-    并沿单调时间轴向前积分；本内核语义是 state0 位于历元、t_eval 为
-    逐点流逝秒（可负）。正向对照用非负轴；后向分支从 -3600 s 历元状态
+    并沿单调时间轴向前积分。本内核语义是 state0 位于历元、t_eval 为
+    逐点流逝秒（可负）。正向对照用非负轴。后向分支从 -3600 s 历元状态
     续推参照积分，独立核对负 dt 的正确性。
     """
     for state0 in (ELLIPTIC, HYPERBOLIC):
@@ -109,8 +109,8 @@ def test_stm_symplectic():
 def test_stm_vs_finite_difference():
     """解析 STM 各列与初始状态中心差分对照（椭圆弧单 Delta t）。
 
-    差分步长按量纲取：位置 1e-3 km、速度 1e-6 km/s；Delta t 取短弧压低
-    中心差分三阶截断误差，使差分自身精度高于 1e-5 断言门限。
+    差分步长按量纲取：位置 1e-3 km、速度 1e-6 km/s。Delta t 取短弧压低
+    中心差分三阶截断误差，使差分自身精度高于 1e-5 断言阈值。
     """
     state0 = np.asarray(ELLIPTIC, dtype=float)
     dt = 300.0
@@ -157,7 +157,7 @@ def test_invalid_inputs():
 
 
 def test_no_stm_key_by_default():
-    """with_stm=False 返回 dict 不含 stm 键；True 时含 36 维行主序 STM。"""
+    """with_stm=False 返回 dict 不含 stm 键。True 时含 36 维行主序 STM。"""
     out = propagate_kepler_py(ELLIPTIC, [60.0], MU)
     assert "stm" not in out
     assert set(out) == {"time", "states"}

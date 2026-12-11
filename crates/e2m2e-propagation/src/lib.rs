@@ -3,7 +3,7 @@
 //! 从 e2m2e-integrators 拆分，只包含纯数学积分器，不依赖 SPICE。
 //! 物理常数由 build.rs 从包内 constants.toml 生成，通过本模块统一导出。
 //!
-//! 仓库全貌与一条任务链的走读见 README 的仓库怎么读一节。
+//! 仓库全貌与沿一条任务链的逐层说明见 README 的仓库怎么读一节。
 
 pub mod abm;
 pub mod butcher;
@@ -24,7 +24,7 @@ pub mod constants {
     include!(concat!(env!("OUT_DIR"), "/generated_constants.rs"));
 }
 
-/// 返回 Rust 从 constants.toml 生成的常量值（Rust→Python 同源核对入口）。
+/// 返回 Rust 从 constants.toml 生成的常量值，供 Python 侧核对两边的常数值一致。
 ///
 /// 支持 `category.key` 形式：
 /// - `universal.speed_of_light_kms`

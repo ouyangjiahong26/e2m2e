@@ -106,7 +106,7 @@ def test_tool_help_shows_closed_value_choices(capsys):
 
 
 # ---------------------------------------------------------------------------
-# 端到端：便宜工具真调用（ADR 0037 决策 2 的最小真实调用）
+# 全流程：便宜工具真调用（ADR 0037 决策 2 的最小真实调用）
 # ---------------------------------------------------------------------------
 
 
@@ -129,7 +129,7 @@ def test_catalog_get_error_exit_code(capsys):
 
 
 def test_invalid_params_exit_code(capsys):
-    """非法参数值：执行层校验 → INVALID_PARAMS 信封，退出码 1。"""
+    """非法参数值：执行层校验不过，信封为 INVALID_PARAMS，退出码 1。"""
     rc = main(["catalog-query", "--libration-point", "99"])
     assert rc == 1
     env = json.loads(capsys.readouterr().out.strip().splitlines()[-1])

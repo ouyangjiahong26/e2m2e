@@ -4,7 +4,7 @@
 //! 本实现按论文公开的算法自行编写（REBOUND/ASSIST 为 GPL，不引用其代码）：
 //!
 //! - 状态分两段：位置/速度按二阶系统处理（x 由加速度经 `(s-u)` 权重的
-//!   二重积分更新），额外一阶分量（STM 列、参数敏感列）走单积分。
+//!   二重积分更新），额外一阶分量（STM 列、参数敏感列）用单积分。
 //! - 加速度在 8 个左 Radau 节点上用 Newton 基插值多项式表示
 //!   `a(s) = Sigma G_j·P_j(s)`，`P_j(s) = prod_{i<j}(s-s_i)`。逐步外加上一步的
 //!   多项式作为预测，逐节点 Gauss-Seidel 校正（节点 k 的残差只改 `G_k`，
@@ -14,7 +14,7 @@
 //!   Brouwer 律 `n^(1/2)`（Rein & Spiegel 2015 §2）。
 //!
 //! 右端项闭包约定：输入完整状态 `y = [x(3), v(3), extra(m)]`，返回全长
-//! 导数 `dy`；引擎取 `dy[3..6]` 为加速度、`dy[6..]` 为额外分量变化率，
+//! 导数 `dy`。引擎取 `dy[3..6]` 为加速度、`dy[6..]` 为额外分量变化率，
 //! `dy[0..3]` 忽略（`x' = v` 由引擎构造保证）。
 
 use std::sync::OnceLock;
@@ -47,9 +47,9 @@ const MIN_STEP_REL: f64 = 1e-12;
 struct Coeff {
     /// `peval[k][j] = P_j(S[k])`：校正器中由多项式预测节点采样值。
     peval: [[f64; 8]; 8],
-    /// `pval[k] = P_k(S[k])`：校正器分母；index 0 不使用。
+    /// `pval[k] = P_k(S[k])`：校正器分母，index 0 不使用。
     pval: [f64; 8],
-    /// `ip[k][j] = int_0^{s_k} P_j(u) du`；行 1..=7 对应节点 `S[k]`，行 8 对应 `s=1`。
+    /// `ip[k][j] = int_0^{s_k} P_j(u) du`。行 1..=7 对应节点 `S[k]`，行 8 对应 `s=1`。
     ip: [[f64; 8]; 9],
     /// `iip[k][j] = int_0^{s_k} (s_k-u)·P_j(u) du`（二重积分核），行序同 `ip`。
     iip: [[f64; 8]; 9],
@@ -62,7 +62,7 @@ fn eval_p(j: usize, s: f64) -> f64 {
 
 /// 16 点 Gauss-Legendre 节点与权重（`[-1,1]`，Newton 迭代求 P_16 的根）。
 ///
-/// 对次数 <= 31 的多项式积分精确到舍入；本模块被积函数最高 8 次
+/// 对次数 <= 31 的多项式积分精确到舍入。本模块被积函数最高 8 次
 /// （`(s-u)·P_7(u)`），故 `ip`/`iip` 常数精确到机器精度。
 fn gauss_legendre_16() -> ([f64; 16], [f64; 16]) {
     const N: usize = 16;
@@ -120,7 +120,7 @@ fn build_coeff() -> Coeff {
         }
         c.pval[k] = eval_p(k, sk);
     }
-    // 行 1..=7 积分到节点 S[k]，行 8 积分到 s=1；行 0（s=0）全零，不使用。
+    // 行 1..=7 积分到节点 S[k]，行 8 积分到 s=1。行 0（s=0）全零，不使用。
     for (row, &sk) in S.iter().enumerate().skip(1) {
         let lim = sk;
         for j in 0..8 {
@@ -221,7 +221,7 @@ pub struct Ias15Result {
 
 /// IAS15 自适应传播：从 `t_span.0` 积到 `t_span.1`，在 `t_eval` 处输出。
 ///
-/// - `tol` 是相对容差（对加速度采样量级归一），语义对齐 IAS15 论文。
+/// - `tol` 是相对容差（对加速度采样量级归一），语义与 IAS15 论文一致。
 /// - `breaks`：右端项不连续时刻（如推力开关机边界），步长必落在其上，
 ///   避免插值多项式跨过间断。须按时间升序。
 /// - 支持反向积分（`t_span.1 < t_span.0`，此时 `t_eval` 须降序）。
@@ -288,10 +288,10 @@ where
 
     let mut n_steps = 0usize;
     let mut n_rejected = 0usize;
-    // 噪声地板处理：星历采样（SPICE 求值、第三体直接/间接项相消）的加速度
+    // 噪声水平处理：星历采样（SPICE 求值、第三体直接/间接项相消）的加速度
     // 有效光滑度约 1e-11 相对量级，7 阶均差把它放大成不随步长下降的误差
-    // 估计。连续拒步 eps 不再显著下降即到达地板：把有效容差抬到地板上方
-    // 接受当前步并继续（地板以下的精度对当前力模型本就不可达）。
+    // 估计。连续拒步 eps 不再显著下降即到达噪声水平：把有效容差抬到噪声水平
+    // 上方，接受当前步并继续（噪声水平以下的精度对当前力模型本就不可达）。
     let mut tol_eff = tol;
     let mut best_reject_eps = f64::INFINITY;
 
@@ -318,8 +318,8 @@ where
             h = dir * h_max;
         }
         if h.abs() < MIN_STEP_REL * span && (t_next - t) * dir > 1e-9 {
-            // 剩余区间大于输出记录 slack（1e-9 s）才算坍缩；落点截断的
-            // 浮点残余（<= 1 ulp）走一步即达，不算失败。
+            // 剩余区间大于输出记录 slack（1e-9 s）才算坍缩。落点截断的
+            // 浮点残余（<= 1 ulp）一步即达，不算失败。
             return Err(E::from(format!(
                 "ias15: step size collapsed below minimum after {n_steps} steps"
             )));
@@ -398,7 +398,7 @@ where
 
         // 误差估计：最高阶项 G_7 对*状态更新*的贡献。P_7 在 [0,1] 上有 7 个
         // 零点，其积分权重 ip[8][7]/iip[8][7] 因相消远小于节点值 pval[7]，
-        // 用积分权重标定的误差不会被节点值的噪声地板淹没（本仓 Newton 基
+        // 用积分权重标定的误差不会被节点值的噪声水平淹没（本仓 Newton 基
         // 实现与 IAS15 论文的 b 系数基只差基变换，误差语义一致）。
         // 分母取各阶项对更新贡献的最大值（量级参照，h 无关），故 eps propto h^7。
         let ip87 = coeff.ip[8][7].abs();
@@ -428,8 +428,8 @@ where
             h = next_h(h, eps, tol_eff);
             best_reject_eps = f64::INFINITY;
         } else {
-            // 噪声地板检测：连续拒步 eps 不再显著下降（不足 2 倍）即到达
-            // 地板——把有效容差抬到地板上方，接受当前步并继续。
+            // 噪声水平检测：连续拒步 eps 不再显著下降（不足 2 倍）即到达
+            // 噪声水平，此时把有效容差抬到噪声水平上方，接受当前步并继续。
             let stagnated = eps > 0.5 * best_reject_eps;
             if stagnated {
                 tol_eff = tol_eff.max(2.0 * best_reject_eps.min(eps));
@@ -485,7 +485,7 @@ mod tests {
 
     #[test]
     fn coeff_sanity() {
-        // P_0 = 1：IP(s)=s，IIP(s)=s^2/2；P_1 = s：IP(s)=s^2/2，IIP(s)=s^3/6
+        // P_0 = 1：IP(s)=s，IIP(s)=s^2/2。P_1 = s：IP(s)=s^2/2，IIP(s)=s^3/6
         let c = coeff();
         for (row, &sk) in S.iter().enumerate().skip(1) {
             assert!((c.ip[row][0] - sk).abs() < 1e-15, "ip row {row}");
@@ -538,13 +538,13 @@ mod tests {
 
     #[test]
     fn kepler_eccentric_close_approach() {
-        // e=0.9 椭圆，近拱点强加速考验步长自适应；一圈后回到远拱点初态。
+        // e=0.9 椭圆，近拱点强加速考验步长自适应。一圈后回到远拱点初态。
         let mu = 1.0;
         let e: f64 = 0.9;
         let r_a = 1.0 + e;
         let v_a = ((1.0 - e) / (1.0 + e)).sqrt();
         let y0 = [r_a, 0.0, 0.0, 0.0, v_a, 0.0];
-        let period = 2.0 * std::f64::consts::PI; // a=1 → T=2 pi
+        let period = 2.0 * std::f64::consts::PI; // a=1 时 T=2 pi
         let f = kepler_rhs(mu);
         let res =
             propagate_ias15(f, (0.0, period), &[period], &y0, 1e-12, None, None, &[]).unwrap();

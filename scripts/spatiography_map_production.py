@@ -1,7 +1,7 @@
-"""六域两层宿命图的全量生产入口（手动运行，ADR 0037 端到端边界）。
+"""六域两层宿命图的全量生成入口（手动运行，ADR 0037 的全流程归属）。
 
-CI 只跑抽查小网格（tests/algorithm/spatiography/test_cartography.py）；
-全量制图（Table 4 缺省窗 + 生产分辨率）走本脚本手动/发版前执行
+CI 只运行抽查小网格（tests/algorithm/spatiography/test_cartography.py）。
+全量制图（Table 4 缺省窗 + 发行用分辨率）由本脚本在手动或发版前执行
 （直接虚拟环境解释器，Windows 为 ``.venv\\Scripts\\python.exe``，不要用
 会触发项目重建的 ``uv run``）：
 

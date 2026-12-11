@@ -4,25 +4,25 @@
 中心天体的二体惯性状态（GCRS 约定、km / km/s），解析地给出
 
 - 双曲渐近线参数化 ``AsymptoteParams``：赤经 RHA、赤纬 DHA、C3 能量
-  （``C3 = vinf^2``）；
-- B 平面参数化 ``BPlaneParams``：Vallado 定义——S_hat 为入射渐近线速度方向，
+  （``C3 = vinf^2``）。
+- B 平面参数化 ``BPlaneParams``：Vallado 定义，其中 S_hat 为入射渐近线速度方向，
   T_hat = normalize(z_hat×S_hat)，R_hat = S_hat×T_hat，B 矢量为从焦点指向入射渐近线与 B 平面交点
   的向量（模为瞄准距离 b），B·R/B·T 为其沿 R_hat/T_hat 的分量，theta 为 B 矢量角
-  ``atan2(B·R, B·T)``；
+  ``atan2(B·R, B·T)``。
 - 正向映射 ``bplane_from_state`` 与解析雅可比
-  ``bplane_jacobian_from_state``（打靶残差约束接口，#642）；
-- 逆映射 ``state_from_bplane`` / ``perilune_state_from_bplane``（入射分支）；
+  ``bplane_jacobian_from_state``（打靶残差约束接口，#642）。
+- 逆映射 ``state_from_bplane`` / ``perilune_state_from_bplane``（入射分支）。
 - 近心距闭式 ``perilune_radius_closed_form`` 与近心点时间
   ``hyperbolic_time_to_periapsis``。
 
-符号约定（入射双曲线分支）：航天器沿 -S_hat 方向逼近，逐渐升高到近心点；
+符号约定（入射双曲线分支）：航天器沿 -S_hat 方向逼近，逐渐升高到近心点。
 ``state_from_bplane`` 给出的状态真近点角 nu<0，``hyperbolic_time_to_periapsis``
 返回正的“到近心点时间”。
 
 公式出处：Vallado《Fundamentals of Astrodynamics and Applications》双曲线
-渐近线 / B 平面几何；Curtis (2008) 开普勒时间方程（双曲版）。
+渐近线 / B 平面几何。Curtis (2008) 开普勒时间方程（双曲版）。
 
-层级：algorithm 层，仅依赖 numpy/math；不得导入任何业务层。
+层级：algorithm 层，仅依赖 numpy/math。不得导入任何业务层。
 """
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ class AsymptoteParams:
     Attributes:
         rha_deg: 渐近线赤经 RHA [0, 360)（deg）。
         dha_deg: 渐近线赤纬 DHA [-90, 90]（deg）。
-        c3_km2_s2: C3 能量 = vinf^2（km^2/s^2）；双曲须 > 0。
+        c3_km2_s2: C3 能量 = vinf^2（km^2/s^2）。双曲须 > 0。
     """
 
     rha_deg: float
@@ -121,7 +121,7 @@ def _skew(a: NDArray[np.float64]) -> NDArray[np.float64]:
 
 
 def _unit_from_rha_dha(rha_deg: float, dha_deg: float) -> NDArray[np.float64]:
-    """(RHA, DHA) → 单位球面方向（GCRS）。"""
+    """(RHA, DHA) 换算为单位球面方向（GCRS）。"""
     rha = math.radians(rha_deg)
     dha = math.radians(dha_deg)
     cd = math.cos(dha)
@@ -129,7 +129,7 @@ def _unit_from_rha_dha(rha_deg: float, dha_deg: float) -> NDArray[np.float64]:
 
 
 def _rha_dha_from_unit(u: NDArray[np.float64]) -> tuple[float, float]:
-    """单位球面方向（GCRS）→ (RHA [0,360), DHA [-90,90])。"""
+    """单位球面方向（GCRS）换算为 (RHA [0,360), DHA [-90,90])。"""
     rha = math.degrees(math.atan2(float(u[1]), float(u[0]))) % 360.0
     if rha >= 360.0:  # 归一到 [0, 360)：-epsilon 经取模可能落在 360.0
         rha = 0.0
@@ -154,14 +154,14 @@ def _bplane_basis(s_hat: NDArray[np.float64]) -> tuple[NDArray[np.float64], NDAr
 
 
 def vinf_vector_from_asymptote(a: AsymptoteParams) -> NDArray[np.float64]:
-    """渐近线参数化 → 双曲剩余速度矢量 v_vec_inf = vinf ·S_hat (3,)，km/s。"""
+    """渐近线参数化换算为双曲剩余速度矢量 v_vec_inf = vinf ·S_hat (3,)，km/s。"""
     if a.c3_km2_s2 <= 0.0:
         raise ValueError(f"C3 须 > 0（双曲），得到 {a.c3_km2_s2}")
     return _unit_from_rha_dha(a.rha_deg, a.dha_deg) * math.sqrt(a.c3_km2_s2)
 
 
 def asymptote_from_vinf_vector(v: ArrayLike) -> AsymptoteParams:
-    """双曲剩余速度矢量 (3,) → 渐近线参数化 (RHA, DHA, C3)。"""
+    """双曲剩余速度矢量 (3,) 换算为渐近线参数化 (RHA, DHA, C3)。"""
     arr = np.asarray(v, dtype=np.float64).reshape(3)
     n = float(np.linalg.norm(arr))
     if n == 0.0:
@@ -188,12 +188,12 @@ def perilune_radius_closed_form(v_inf_km_s: float, b_mag_km: float, mu: float) -
 
 
 # ---------------------------------------------------------------------------
-# 正向映射：状态 → B-plane
+# 正向映射：状态到 B-plane
 # ---------------------------------------------------------------------------
 
 
 def bplane_from_state(state: ArrayLike, mu: float) -> BPlaneParams:
-    """二体惯性状态 (6,) → 月心/地心 B-plane 参数（入射双曲分支）。
+    """二体惯性状态 (6,) 换算为月心/地心 B-plane 参数（入射双曲分支）。
 
     Args:
         state: 相对中心天体的惯性状态 (6,)，km / km/s。
@@ -262,7 +262,7 @@ def bplane_from_state(state: ArrayLike, mu: float) -> BPlaneParams:
 
 
 def bplane_jacobian_from_state(state: ArrayLike, mu: float) -> NDArray[np.float64]:
-    """正向映射 ``(B·R, B·T, r_p)`` 对状态 ``(r, v)`` 的**解析**雅可比 (3, 6)。
+    """正向映射 ``(B·R, B·T, r_p)`` 对状态 ``(r, v)`` 的解析雅可比 (3, 6)。
 
     ``#642`` 并入的打靶残差约束接口：返回 ``partial [B·R, B·T, r_p]/partial [r_vec, v_vec]``。
     逐链对 :func:`bplane_from_state` 的公式求导（每步均为初等向量代数），
@@ -373,7 +373,7 @@ def bplane_jacobian_from_state(state: ArrayLike, mu: float) -> NDArray[np.float6
 
 
 # ---------------------------------------------------------------------------
-# 逆映射：B-plane → 状态
+# 逆映射：B-plane 到状态
 # ---------------------------------------------------------------------------
 
 
@@ -416,7 +416,7 @@ def _hyperbolic_elements_from_bplane(
 def state_from_bplane(
     a: AsymptoteParams, bdot_r_km: float, bdot_t_km: float, mu: float, radius_km: float
 ) -> NDArray[np.float64]:
-    """B-plane 目标 → 给定球心距处的惯性状态 (6,)（入射双曲分支）。
+    """B-plane 目标换算为给定球心距处的惯性状态 (6,)（入射双曲分支）。
 
     真近点角取负根（航天器尚未到近心点）。
 
@@ -450,7 +450,7 @@ def state_from_bplane(
 def perilune_state_from_bplane(
     a: AsymptoteParams, bdot_r_km: float, bdot_t_km: float, mu: float
 ) -> NDArray[np.float64]:
-    """B-plane 目标 → 闭式近心点惯性状态 (6,)，km / km/s。
+    """B-plane 目标换算为闭式近心点惯性状态 (6,)，km / km/s。
 
     近心点位置沿 e_hat、速度沿 q_hat（运动方向），速度模
     ``sqrt(vinf^2 + 2 mu/r_p)``。
@@ -470,11 +470,11 @@ def perilune_state_from_bplane(
 
 
 def hyperbolic_time_to_periapsis(state: ArrayLike, mu: float) -> float:
-    """双曲状态 → 到近心点的飞行时间 (s)（入射分支，返回正值）。
+    """双曲状态对应的到近心点飞行时间 (s)（入射分支，返回正值）。
 
     双曲开普勒方程：``tanh(H/2) = sqrt((e-1)/(e+1))·tan(nu/2)``，
-    ``M = e·sinh(H) - H``，``n = sqrt(mu/|a|^3)``，``t = M/n``；入射分支 nu<0
-    ⇒ M<0 ⇒ 到近心点时间 ``-M/n > 0``。
+    ``M = e·sinh(H) - H``，``n = sqrt(mu/|a|^3)``，``t = M/n``。入射分支 nu<0，
+    因而 M<0，到近心点时间 ``-M/n > 0``。
 
     Args:
         state: 相对中心天体的惯性状态 (6,)，km / km/s（双曲）。

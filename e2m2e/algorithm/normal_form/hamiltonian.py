@@ -9,13 +9,13 @@
   ``{pow_tuple: coefficient}``、依赖的动态参数名，以及数值化方法
   ``evaluated_coefficients(times, context)``。``coefficient`` 字段
   可以是 sympy 符号（``build_hamiltonian`` 之后），也可以是 numpy 数组
-  （``evaluate_hamiltonian`` 之后）；两者互斥，分别服务于静/动态两种
-  消费路径。
+  （``evaluate_hamiltonian`` 之后）。两者互斥，分别服务于静/动态两种
+  使用路径。
 - :func:`build_hamiltonian`：接受 :class:`NormalFormContext` 与
   :class:`LegendreExpansionResult`，构造包含动能 / Coriolis-pq / 离心-qq
   / 强制项 f·q / 地球+月球+太阳引力势的 Hamilton 多项式（sympy 系数）。
 - :func:`evaluate_hamiltonian`：在 :class:`Hamiltonian` 上批量求数值
-  时间序列，返回 ``ndarray`` 形状 ``(len(times), n_terms)``；幂次向量
+  时间序列，返回 ``ndarray`` 形状 ``(len(times), n_terms)``。幂次向量
   同步保留在 :class:`Hamiltonian` 中。
 
 设计上让 :class:`Hamiltonian` 始终保留幂次向量，便于后续
@@ -94,15 +94,15 @@ class Hamiltonian:
     """Hamilton 量封装，包含符号系数 dict 与幂次向量数组。
 
     Attributes:
-        powers: ``(n_terms, 6)`` int64 幂次向量数组；行序与
+        powers: ``(n_terms, 6)`` int64 幂次向量数组。行序与
             ``coefficients`` 一一对应。
-        coefficients: 幂次向量 → sympy 系数（来自 ``build_hamiltonian``）
-            或 → ``ndarray`` 时间序列（来自 ``evaluate_hamiltonian``）。
+        coefficients: 幂次向量对应 sympy 系数（来自 ``build_hamiltonian``）
+            或对应 ``ndarray`` 时间序列（来自 ``evaluate_hamiltonian``）。
             默认为 ``None``，代表该 Hamiltonian 尚未填充系数。
         sources: dict，键为各组成（kinetic / coriolis / centrifugal /
-            force / earth / moon / sun）名称，值为幂次向量 → sympy 系数
-            的子字典；用于诊断 / 中间检查。
-        max_degree: 构造时使用的截断阶数；保留以便复用。
+            force / earth / moon / sun）名称，值为幂次向量对应 sympy 系数
+            的子字典。用于诊断 / 中间检查。
+        max_degree: 构造时使用的截断阶数，保留以便复用。
     """
 
     powers: npt.NDArray[np.integer]
@@ -144,12 +144,12 @@ def build_hamiltonian(
         legendre_result: :func:`e2m2e.algorithm.normal_form.legendre.expand_legendre_1_over_r`
             输出。标量场 ``Le`` 已被本函数乘上 ``-mu_e/mu_m/mu_s`` 后并入
             Hamilton 多项式。
-        max_degree: 额外截断阶数；``None`` 时使用 ``context.order``。
+        max_degree: 额外截断阶数。``None`` 时使用 ``context.order``。
         store_sources: 若为 ``True``，把动能 / Coriolis / 离心 / f·q /
             三体势能这 6 块单独存到 ``Hamiltonian.sources``，便于诊断。
 
     Returns:
-        :class:`Hamiltonian`，``coefficients`` 是幂次向量 → sympy 系数
+        :class:`Hamiltonian`，``coefficients`` 是幂次向量对应 sympy 系数
         的 dict。
     """
     from sympy import Matrix, Rational, symbols
@@ -323,18 +323,18 @@ def evaluate_hamiltonian(
 
     Args:
         hamiltonian: :func:`build_hamiltonian` 输出。
-        times: 归一化时间数组（TU）；支持 ``(n,)`` shape。
+        times: 归一化时间数组（TU）。支持 ``(n,)`` 形状。
         context: 归一化上下文。
 
     Returns:
         一个新的 :class:`Hamiltonian`：
 
-        - ``powers`` 为 ``(n_terms, 6)`` int64 数组；
-        - ``coefficients`` 为 ``(n_times, n_terms)`` 浮点 ``ndarray``；
+        - ``powers`` 为 ``(n_terms, 6)`` int64 数组。
+        - ``coefficients`` 为 ``(n_times, n_terms)`` 浮点 ``ndarray``。
         - ``max_degree`` 等字段与输入一致。
     """
     if not isinstance(hamiltonian.coefficients, dict):
-        raise ValueError("Hamiltonian 缺少 sympy 系数 dict；请先用 build_hamiltonian 构造。")
+        raise ValueError("Hamiltonian 缺少 sympy 系数 dict，请先用 build_hamiltonian 构造。")
 
     times_arr = np.asarray(times, dtype=float)
     if times_arr.ndim != 1:
@@ -380,9 +380,9 @@ def evaluate_hamiltonian(
 def _eval_coef(coef: object, params: dict[str, float]) -> float:
     """对单个 sympy 系数用 ``params`` 替换后求 float。
 
-    ``coef = 0`` 直接返回 0（稀疏多项式缺项）；数值转换失败或出现非
+    ``coef = 0`` 直接返回 0（稀疏多项式缺项）。数值转换失败或出现非
     ``params`` 键的符号时抛 ``ValueError``：求不出就该报错，不静默
-    用 0 填；0 会让下游误以为该项不存在，污染哈密顿量。
+    用 0 填。0 会让下游误以为该项不存在，污染哈密顿量。
     """
     if coef == 0:
         return 0.0
@@ -415,8 +415,8 @@ def hamiltonian_constant_term(
 ) -> npt.NDArray[np.floating]:
     """返回 Hamilton 量常值项 ``H_0(t)`` 的时间序列，形状 ``(len(times),)``。
 
-    常值项即 ``(0, 0, 0, 0, 0, 0)`` 幂次对应的系数；当 Hamilton 量
-    已被数值化时直接取列；未数值化时本函数会先走完一遍
+    常值项即 ``(0, 0, 0, 0, 0, 0)`` 幂次对应的系数。当 Hamilton 量
+    已被数值化时直接取列。未数值化时本函数会先走完一遍
     :func:`evaluate_hamiltonian` 再取常值列。
     """
     if not isinstance(hamiltonian.coefficients, np.ndarray):
@@ -460,14 +460,14 @@ def build_cr3bp_hamiltonian(
     Args:
         context: 归一化上下文（提供 ``mu``、``libration_position`` 等）。
             本函数内部以 ``mu_s=0`` 重新构造上下文以消去太阳项。
-        max_degree: 截断阶数；``None`` 时用 ``context.order``。
+        max_degree: 截断阶数。``None`` 时用 ``context.order``。
 
     Returns:
-        幂次向量 → 纯数值 ``float`` 系数的 dict。系数为常数（不随时间），
+        幂次向量对应纯数值 ``float`` 系数的 dict。系数为常数（不随时间），
         可直接广播成时间序列供 :class:`CenterManifoldReducer` 注入。
 
     Notes:
-        与 :func:`evaluate_hamiltonian` 不同，本函数**不** 产出时间序列：
+        与 :func:`evaluate_hamiltonian` 不同，本函数不产出时间序列：
         CR3BP 自治，系数恒定。调用方（如 pipeline）若需与 ``qf_result.tlist``
         对齐的时间序列，自行 ``np.full(N, coef)`` 广播即可。
     """
@@ -495,8 +495,8 @@ def build_cr3bp_hamiltonian(
     )
 
     # Rust 数值路径（e2m2e._integrators）：JM c_n 形式直接生成系数，
-    # 不依赖 sympy 符号展开（26s → ms）。共线点（gamma 有定义）必须使用
-    # Rust；三角点没有该输入语义，才保留符号路径。
+    # 不依赖 sympy 符号展开（耗时从 26s 变为 ms）。共线点（gamma 有定义）必须使用
+    # Rust。三角点没有该输入语义，才保留符号路径。
     if ctx_cr3bp.gamma is not None:
         from e2m2e.integrators import build_cr3bp_hamiltonian_py, require_rust_extension
 
@@ -523,7 +523,7 @@ def build_cr3bp_hamiltonian(
     # 科里奥利 C_pq = [[0,1,0],[-1,0,0],[0,0,0]]（对应 yp_x - xp_y，论文 3 式 4-5）。
     # 离心 C_qq = 零矩阵：H = ½||p||^2 + yp_x - xp_y - Sigma c_nrho^nP_n（Jorba-Masdemont /
     # Gómez vol I 标准形）。离心效应已通过 H = ½||r_dot||^2 - Omega 的 Legendre 变换
-    # 被吸收进 ½||p||^2 + yp_x - xp_y，不作为独立项出现。引力势的完整 Legendre
+    # 被吸收进 ½||p||^2 + yp_x - xp_y，不作为单独的项出现。引力势的完整 Legendre
     # 展开（build_hamiltonian 的 -mu/|r-q|）已包含全部二阶信息。
     cpq = np.array([[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
     cqq = np.zeros((3, 3))
@@ -637,7 +637,7 @@ def _legendre_sum_cn(
 
 
 def _powers_array(poly_dict: dict[tuple[int, ...], object]) -> npt.NDArray[np.integer]:
-    """幂次 dict → ``(n_terms, 6)`` int64 数组，按幂次字典序排序。"""
+    """幂次 dict 转为 ``(n_terms, 6)`` int64 数组，按幂次字典序排序。"""
     keys = sorted(poly_dict.keys())
     return np.array(keys, dtype=np.int64)
 

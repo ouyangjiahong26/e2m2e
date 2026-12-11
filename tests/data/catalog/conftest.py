@@ -27,8 +27,8 @@ def make_record(
 ) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
     """构造一条合成轨道记录（meta + arrays），供存储引擎测试。
 
-    默认形态为设计产物：CR3BP 段与星历段双段并存（一轨一记录，
-    ADR 0045）。``with_cr3bp=False`` 得到站保产物形态（仅星历段）；
+    默认形态为设计结果数据：CR3BP 段与星历段双段并存（一轨一记录，
+    ADR 0045）。``with_cr3bp=False`` 得到站保结果数据的形态（仅星历段）。
     ``family_id``/``member_index`` 给出时为族成员记录。
     """
     arrays: dict[str, np.ndarray] = {}

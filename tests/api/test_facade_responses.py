@@ -77,7 +77,7 @@ def _make_control_result(*, controlled: bool):
 class TestTransferResponse:
     @staticmethod
     def _fake_transfer_result(**overrides):
-        """带机动事件的算法层结果替身（SimpleNamespace，字段随契约演进）。"""
+        """带机动事件的算法层结果替身（SimpleNamespace，字段随接口约定演进）。"""
         from e2m2e.algorithm.transfer import ManeuverEvent
 
         base = dict(
@@ -120,7 +120,7 @@ class TestTransferResponse:
         assert response.details == {"array": [1.0, 2.0], "nested": {"tuple": [[3.0], 4.0]}}
 
     def test_maps_gcrs_segment_to_response(self, monkeypatch):
-        """惯性段 ndarray → 响应 list（#584）；信封序列化无 ndarray 残留。"""
+        """惯性段 ndarray 转为响应 list（#584）。信封序列化无 ndarray 残留。"""
         import e2m2e.algorithm.transfer as transfer
 
         fake_result = self._fake_transfer_result(
@@ -134,7 +134,7 @@ class TestTransferResponse:
         )
 
         assert response.trajectory_gcrs_km == [[7.0] * 6, [8.0] * 6]
-        # MCP/sidecar 信封透传：model_dump(mode="json") 直接可序列化
+        # MCP/sidecar 信封原样传递：model_dump(mode="json") 直接可序列化
         dumped = response.model_dump(mode="json")
         assert dumped["trajectory_gcrs_km"] == [[7.0] * 6, [8.0] * 6]
         assert dumped["state_frame"] == "synodic_barycentric_km"
@@ -154,7 +154,7 @@ class TestTransferResponse:
         assert response.trajectory_gcrs_km is None
 
     def test_maps_maneuver_events_to_response(self, monkeypatch):
-        """算法层 ManeuverEvent 元组 → 响应 maneuver_events（#575 契约）。"""
+        """算法层 ManeuverEvent 元组对应响应 maneuver_events（#575 约定）。"""
         import e2m2e.algorithm.transfer as transfer
 
         fake_result = self._fake_transfer_result()
@@ -208,7 +208,7 @@ class TestTransferResponse:
         assert response.details["mjd_tdb"] == [60000.0]
 
     def test_maps_pcn_bplane_and_asymptote(self, monkeypatch):
-        """PCN 出口字段逐字段映射（#635）；perilune_alt = r_p - R_moon。"""
+        """PCN 出口字段逐字段映射（#635）。perilune_alt = r_p - R_moon。"""
         import e2m2e.algorithm.transfer as transfer
 
         r_moon = MOON.require_mean_radius_km()
@@ -427,7 +427,7 @@ class TestPcnFacadeValidation:
         assert exc.value.code == "INVALID_PARAMS"
 
     def test_bad_tof_range_rejected_as_invalid_params(self):
-        """tof_range 形状/序非法 → INVALID_PARAMS（#698），不再是 TRANSFER_FAILED。"""
+        """tof_range 形状/序非法时报 INVALID_PARAMS（#698），不再是 TRANSFER_FAILED。"""
         from e2m2e.api.models import OrbitError
 
         for bad in ([1.5], [2.0, 1.5], [1.5, float("inf")]):
@@ -442,7 +442,7 @@ class TestPcnFacadeValidation:
 
 
 class TestPcnFailureResponse:
-    """PCN 非交会解的真实调用出口（#698）：回显几何 + 清洗非有限 details。"""
+    """PCN 非交会解的真实调用出口（#698）：回显几何 + 转换非有限 details。"""
 
     def test_far_flyby_echoes_geometry_and_sanitizes_details(self):
         asym = {"rha_deg": 20.0, "dha_deg": 0.0, "c3_km2_s2": 1.0}
@@ -459,7 +459,7 @@ class TestPcnFailureResponse:
         assert response.departure_asymptote is not None
         assert response.departure_asymptote.rha_deg == 20.0
         assert response.bplane is not None
-        # 未达成的 LOI 脉冲不写成 inf：细节出口统一清洗为 None
+        # 未达成的 LOI 脉冲不写成 inf：细节出口统一转换为 None
         assert response.details["dv_loi_km_s"] is None
         dumped_details = response.model_dump(mode="json")["details"]
         assert "Infinity" not in repr(dumped_details) and "NaN" not in repr(dumped_details)

@@ -9,7 +9,7 @@
 //! - 出库速度 v_a = sqrt(2 GM / R_2 - GM / a_t)（远地点）
 //! - Delta v_1 = v_p - v_1, Delta v_2 = v_2 - v_a
 //!
-//! 在轨道面内（二维问题），Lambert 的 v_0 v_f 应匹配 Hohmann 解析解；
+//! 在轨道面内（二维问题），Lambert 的 v_0 v_f 应匹配 Hohmann 解析解。
 //! 远地点目标的转移时间 tof = pi sqrt(a_t^3 / GM)（半周期）。
 //!
 //! # 其他解析边界
@@ -17,7 +17,7 @@
 //! - 同一点往返（r_0 != r_f）：Lambert 解得出的 v_0 经二体传播应回到目标位置
 //! - 多圈选项：长 TOF 下多圈右分支低能解应有限且逼近目标
 //!
-//! 所有断言基于二体理论公式（物理定义），不依赖黄金样本或外部软件。
+//! 所有断言基于二体理论公式（物理定义），不依赖参照数据或外部软件。
 
 use e2m2e_propagation::lambert::{lambert_izzo, TransferDirection};
 use std::f64::consts::PI;
@@ -72,7 +72,7 @@ fn propagate_ellipse(r0: &[f64; 3], v0: &[f64; 3], tof: f64, mu: f64) -> [f64; 3
 
 fn assert_close(a: &[f64; 3], b: &[f64; 3], tol: f64) {
     for i in 0..3 {
-        assert!((a[i] - b[i]).abs() < tol, "分量 {i}: {} vs {}", a[i], b[i]);
+        assert!((a[i] - b[i]).abs() < tol, "分量 {i}: {} 与 {}", a[i], b[i]);
     }
 }
 
@@ -83,7 +83,7 @@ fn assert_round_trip(r0: &[f64; 3], rf: &[f64; 3], tof: f64, v0: &[f64; 3]) {
     for i in 0..3 {
         assert!(
             (r_end[i] - rf[i]).abs() < 1e-7 * rn,
-            "Lambert 传播落点分量 {i}: {} vs {}",
+            "Lambert 传播落点分量 {i}: 传播得 {}，目标 rf {}",
             r_end[i],
             rf[i]
         );
@@ -149,7 +149,7 @@ fn test_round_trip_for_various_geometries() {
 // ── 测试 3：长程解方向与短程相反 ──────────────────────────────────────
 
 /// 长程解与短程解有相反的角动量（r × v）方向。
-/// 长程路线绕另一侧飞行，轨道面法向应反向。
+/// 长程解绕另一侧飞行，轨道面法向应反向。
 #[test]
 fn test_long_way_opposite_angular_momentum() {
     let r0 = [7000.0, 0.0, 0.0];

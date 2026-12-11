@@ -1,11 +1,9 @@
 """``NormalFormResult`` 序列化（save / load）往返测试。
 
-覆盖：
-
-- :meth:`NormalFormResult.save` 存成 ``.npz``；
-- :meth:`NormalFormResult.load` 从 ``.npz`` 重建等价对象；
-- W_series 三层嵌套 dict（含 tuple 键 + 复值）正确序列化/反序列化；
-- context 重建后标量参数与原一致；
+- :meth:`NormalFormResult.save` 存成 ``.npz``。
+- :meth:`NormalFormResult.load` 从 ``.npz`` 重建等价对象。
+- W_series 三层嵌套 dict（含 tuple 键与复值）正确序列化/反序列化。
+- context 重建后标量参数与原一致。
 - ``catalog_transformer.rho_to_param`` / ``param_to_rho`` 往返输出一致
   （atol=1e-12）。
 """
@@ -197,7 +195,7 @@ def test_load_legacy_archive_infers_model_from_spice_available(l1_context, tmp_p
     del data["_ctx_force_cr3bp"]
     np.savez(path, **data)
 
-    # 降级产物的 spice_available 为 False：载入后按纯 CR3BP 模型解释。
+    # 降级时写出的存档里 spice_available 为 False：载入后按纯 CR3BP 模型解释。
     assert NormalFormResult.load(path).context.force_cr3bp is True
 
     data["_ds_spice_available"] = np.array(1)
@@ -211,7 +209,7 @@ def test_load_legacy_archive_infers_model_from_spice_available(l1_context, tmp_p
 
 
 def test_w_series_roundtrip(l1_context, tmp_path):
-    """W_series 三层嵌套 dict（含 tuple 键 + 复值）正确往返。"""
+    """W_series 三层嵌套 dict（含 tuple 键与复值）正确往返。"""
     result = _make_normal_form_result(l1_context, with_terms=True)
     path = tmp_path / "test.npz"
     result.save(path)
@@ -306,7 +304,7 @@ def test_cm_result_hamiltonian_terms_roundtrip(l1_context, tmp_path):
 
 
 def test_transformer_rho_to_param_matches_original(l1_context, tmp_path):
-    """save → load 后 catalog_transformer.rho_to_param 输出与原一致（atol=1e-12）。"""
+    """保存并载入后 catalog_transformer.rho_to_param 输出与原一致（atol=1e-12）。"""
     result = _make_normal_form_result(l1_context, with_terms=True)
     path = tmp_path / "test.npz"
     result.save(path)
@@ -325,7 +323,7 @@ def test_transformer_rho_to_param_matches_original(l1_context, tmp_path):
 
 
 def test_transformer_param_to_rho_matches_original(l1_context, tmp_path):
-    """save → load 后 catalog_transformer.param_to_rho 输出与原一致（atol=1e-12）。"""
+    """保存并载入后 catalog_transformer.param_to_rho 输出与原一致（atol=1e-12）。"""
     result = _make_normal_form_result(l1_context, with_terms=True)
     path = tmp_path / "test.npz"
     result.save(path)
@@ -346,12 +344,12 @@ def test_transformer_param_to_rho_matches_original(l1_context, tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# 端到端：save → load → rho_to_param → param_to_rho 往返
+# 完整往返：save、load，再依次做 rho_to_param 与 param_to_rho
 # ---------------------------------------------------------------------------
 
 
 def test_end_to_end_roundtrip_after_save_load(l1_context, tmp_path):
-    """save → load 后端到端 rho ↔ param 往返在 1e-7 内。"""
+    """保存并载入后，rho 与 param 的完整往返在 1e-7 内。"""
     result = _make_normal_form_result(l1_context, with_terms=True)
     path = tmp_path / "test.npz"
     result.save(path)

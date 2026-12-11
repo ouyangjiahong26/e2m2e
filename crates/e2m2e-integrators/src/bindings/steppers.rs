@@ -1,4 +1,4 @@
-//! 单步/多步/Cowell 步进器与 solve_ivp 家族的 PyO3 绑定。
+//! 单步/多步/Cowell 步进器与 solve_ivp 系列函数的 PyO3 绑定。
 
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList};
@@ -50,7 +50,7 @@ impl MultistepResult {
     }
 }
 
-/// 单步 Cowell (Störmer-Cowell) 的结果。`x_new` 仅含位置；
+/// 单步 Cowell (Störmer-Cowell) 的结果。`x_new` 仅含位置。
 /// 历史缓冲混合位置与加速度采样（见 `cowell_step` ）。
 #[pyclass(frozen, get_all)]
 #[derive(Clone, Debug)]
@@ -235,7 +235,7 @@ pub fn multistep_step(
 ///
 /// `history` = `[x_{n-1}, x_n, a_{n-7}, ..., a_n]` （10 个向量：2 个位置采样
 /// + 8 个加速度采样，由旧到新）。`accel` 计算 a(t, x)。
-/// 输出仅含位置。固定步长；改变 `h` 需重新初始化历史缓冲。
+/// 输出仅含位置。固定步长。改变 `h` 需重新初始化历史缓冲。
 #[pyfunction]
 pub fn cowell_step(
     t: f64,
@@ -395,7 +395,7 @@ pub fn solve_ivp_py(
 /// **参数**
 ///
 /// - ``events``: ``[(callable, terminal, direction), ...]`` ，callable 为
-///   ``g(t, y) -> float`` ；``terminal=True`` 触发即停；``direction`` > 0 只记
+///   ``g(t, y) -> float`` 。``terminal=True`` 触发即停。``direction`` > 0 只记
 ///   上行穿越、< 0 只记下行、0 双向（scipy ``solve_ivp`` 语义）
 /// - ``method``: RK 方法（默认 ``Pd78`` ，即 DOP853）
 /// - 其余参数同 ``solve_ivp_py``。每步误差判据按 ``rtol`` 与 ``atol`` 归一化：
@@ -404,7 +404,7 @@ pub fn solve_ivp_py(
 ///
 /// **返回**
 ///
-/// Python dict：``{"states", "time", "n_steps", "t_events", "y_events", "terminal_event"}`` ；
+/// Python dict：``{"states", "time", "n_steps", "t_events", "y_events", "terminal_event"}`` 。
 /// terminal 截断时 ``time``/``states`` 末点为求精后的事件点，
 /// ``terminal_event`` 为触发终止的事件索引（未终止为 None）。
 ///
@@ -492,17 +492,17 @@ pub fn solve_ivp_events_py<'py>(
 }
 
 /// 事件路径内核 RHS 闭包类型：`(t, y) -> Result<dy/dt, String>`。纯 Rust 闭包
-/// 不会失败，`Err` 分支不可达；错误类型 `String` 只为满足
+/// 不会失败，`Err` 分支不可达。错误类型 `String` 只为满足
 /// `solve_ivp_events_impl` 的右端签名，事件回调一侧用 `PyErr`。
 type KernelRhs = Box<dyn Fn(f64, &[f64]) -> Result<Vec<f64>, String> + Send>;
 
 /// 事件路径内核分派：由动力学标识 + 参数表构造纯 Rust RHS 闭包（issue #594）。
 ///
 /// EOM/STM 复用 `e2m2e-forces` 的 CR3BP/BCR4BP 实现（与 `propagate_cr3bp_stm`
-/// / `propagate_bcr4bp_stm` 背后同一内核），不引入第二份 EOM；`A·Phi` 矩阵乘
+/// / `propagate_bcr4bp_stm` 背后同一内核），不引入第二份 EOM。`A·Phi` 矩阵乘
 /// 复用 `e2m2e_forces::cr3bp::stm_derivative`。
 ///
-/// 返回 `(增广状态维数, RHS 闭包)`；维数供调用方校验 `y0` 长度。
+/// 返回 `(增广状态维数, RHS 闭包)`。维数供调用方校验 `y0` 长度。
 pub(crate) fn build_event_kernel_rhs(
     kernel: &str,
     params: &HashMap<String, f64>,
@@ -613,7 +613,7 @@ pub(crate) fn build_event_kernel_rhs(
 ///
 /// - `kernel`: 动力学标识，`"cr3bp"` / `"cr3bp-with-stm"` /
 ///   `"bcr4bp"` / `"bcr4bp-with-stm"`（with-stm 变体要求 42 维增广初值）
-/// - `params`: 该动力学的无量纲参数表；`cr3bp` 需 `mu`，`bcr4bp` 另需
+/// - `params`: 该动力学的无量纲参数表。`cr3bp` 需 `mu`，`bcr4bp` 另需
 ///   `mu_sun` / `sun_distance` / `sun_angular_rate` / `sun_phase0`
 /// - 其余参数同 [`solve_ivp_events_py`]。每步误差判据按 `rtol` 与 `atol`
 ///   归一化：主解与嵌入解之差除以 `atol + rtol * max(|y|, |y_new|)` 后取
@@ -694,7 +694,7 @@ pub fn solve_ivp_events_kernel_py<'py>(
         &specs,
     ) {
         Ok(result) => result,
-        // 内核右端是纯 Rust 闭包，失败分支不可达；真出现时按内部错误报出。
+        // 内核右端是纯 Rust 闭包，失败分支不可达。真出现时按内部错误报出。
         Err(CallbackFailure { at, cause }) => {
             return Err(pyo3::exceptions::PyRuntimeError::new_err(format!(
                 "solve_ivp_events: kernel RHS failed at t={at}: {cause}"

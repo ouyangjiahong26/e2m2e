@@ -26,7 +26,7 @@ const BACKWARD_UNSUPPORTED: &str =
 /// `t_eval` 的边界与单调容差。
 ///
 /// `t_eval` 是 SPICE et（约 1e9 s），抖动来自 `ulp(t)` 而不是区间长度。
-/// 取 64 个 ulp 覆盖累加与格式转换误差。下限 1e-6 是分段入口的契约：
+/// 取 64 个 ulp 覆盖累加与格式转换误差。下限 1e-6 是与分段入口的约定：
 /// `design_orbit` 用 `et_grid >= seg_t0 - 1e-6` 取段首点。校验与首点判定
 /// 共用同一值，否则首点落在两者之间时步长会被设成反号。
 pub(crate) fn t_eval_tolerance(t0: f64, t_final: f64) -> f64 {
@@ -129,7 +129,7 @@ where
     let mut t = t0;
     let mut h = dir * h_init;
     // 输出起点跟随 t_eval：首点落在 t0 的容差内时记录初值、eval_idx 从 1
-    // 起步；t_eval[0]>t0（逐段积分常态）时不预设 t0，由循环匹配首个评估点。
+    // 起步。t_eval[0]>t0（逐段积分常态）时不预设 t0，由循环匹配首个评估点。
     // 容差与 validate_t_eval 共用，否则首点落在两者之间时步长会被设成反号。
     let mut times: Vec<f64> = Vec::with_capacity(t_eval.len());
     let mut states: Vec<Vec<f64>> = Vec::with_capacity(t_eval.len());

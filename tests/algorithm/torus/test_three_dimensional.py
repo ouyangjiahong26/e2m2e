@@ -62,7 +62,7 @@ class TestConstruction:
             assert abs(rotation - argument) <= 1e-4
 
     def test_result_shapes_and_periods(self, torus3d_seed) -> None:
-        """输出契约：曲面网格、两条相位网格、两个第二周期与迭代历史。"""
+        """输出约定：曲面网格、两条相位网格、两个第二周期与迭代历史。"""
         result, _, dynamics = torus3d_seed
         assert result.surface_states.shape == (9, 9, 6)
         np.testing.assert_allclose(result.phases_xy, np.arange(9) * (2.0 * np.pi / 9))

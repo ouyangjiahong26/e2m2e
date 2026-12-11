@@ -1,7 +1,7 @@
 """低推力多段直接打靶求解器验证。
 
-覆盖 min-fuel 轨道提升闭环、零推力退化、段间连续性、决策变量规模。复用与
-``tests/numerical/forces/models/test_low_thrust_variable_mass.py`` 相同的 Earth 星历 fixture。
+覆盖 min-fuel 轨道提升的完整求解、零推力退化、段间连续性、决策变量规模。复用与
+``tests/numerical/forces/physics/test_low_thrust_variable_mass.py`` 相同的 Earth 星历 fixture。
 """
 
 import numpy as np
@@ -69,9 +69,9 @@ def _make_shooter(system, initial_state, target_state, duration_s):
 
 @pytest.mark.spice
 def test_lowthrust_shooting_segment_continuity(earth_ephemeris_system):
-    """接龙传播在段边界连续（位置速度质量无跳变）。
+    """逐段传播在段边界连续（位置速度质量无跳变）。
 
-    零推力接龙：4 段，每段二体传播。段末 = 下段初，故 diff 应仅来自积分离散
+    零推力下的逐段传播：4 段，每段二体传播。段末 = 下段初，故 diff 应仅来自积分离散
     误差（极小），无结构性跳变。
     """
     system = earth_ephemeris_system
@@ -81,12 +81,12 @@ def test_lowthrust_shooting_segment_continuity(earth_ephemeris_system):
     init = np.array([r0, 0.0, 0.0, 0.0, v0, 0.0])
     shooter = _make_shooter(system, init, init, 5400.0)  # 约 1.5 圈
 
-    # 零推力接龙（throttle=0, theta_1=0, theta_2=0）
+    # 零推力下的逐段传播（throttle=0, theta_1=0, theta_2=0）
     y = np.tile(np.array([0.0, 0.0, 0.0]), 4)
     _, states = shooter._propagate_chain(y)
 
     # 段边界（每段 2 个采样点，合并后边界在 index 2, 4, 6 处）
-    # 接龙保证段末=下段初，故全序列 diff 应为积分步进，无跳变；
+    # 逐段传播保证段末=下段初，故全序列 diff 应为积分步进，无跳变。
     # 关键是状态第 7 维（质量）零推力守恒
     assert abs(states[-1][6] - 1000.0) < 1e-6, "零推力下质量应守恒"
     assert states.shape == (5, 7), f"4 段 ×2 点 - 3 重复边界 = 5 点, got {states.shape}"
@@ -137,8 +137,8 @@ def test_lowthrust_shooting_known_control_reproduction(earth_ephemeris_system):
     """求解器机制验证：给定一组控制传播得到末态，再以该末态为目标求解。
 
     初猜即用那组已知控制，SLSQP 应几乎立即收敛（约束残差 approx 0）。这验证
-    接龙传播、末端约束、目标函数、雅可比组装全部正确。文献低推力算例
-    （SMART-1 200 天、Conway LEO→GEO 199 天）都需数百天，不适合做单元测试；
+    逐段传播、末端约束、目标函数、雅可比组装全部正确。文献低推力算例
+    （SMART-1 200 天、Conway 由 LEO 到 GEO 199 天）都需数百天，不适合做单元测试。
     本测试用短弧验证机制，min-fuel 行为另测。
     """
     system = earth_ephemeris_system

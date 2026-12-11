@@ -83,7 +83,7 @@ class CR3BPSystem(System):
             primary: 主天体名称
             secondary: 次天体名称
             primary_radius_km: 主天体半径（km），供碰撞终止（ADR 0020 决策 5）
-                使用；None 表示不启用碰撞检测。
+                使用。None 表示不启用碰撞检测。
             secondary_radius_km: 次天体半径（km），同上。
         """
         self.primary_body: str = primary
@@ -132,7 +132,7 @@ class CR3BPSystem(System):
 
         典型用法：`CR3BPSystem(mu=..., primary=..., secondary=...)._with_default_scales()`。
 
-        地月系统使用 DE421 基准自洽的特征长度/周期；日地、木日系统保持原
+        地月系统使用 DE421 基准自洽的特征长度/周期。日地、木日系统保持原
         有近似尺度。
         """
         if self.primary_body == "Earth" and self.secondary_body == "Moon":
@@ -199,14 +199,14 @@ class CR3BPSystem(System):
 
     @property
     def TU(self) -> float:
-        """特征时间 (天) — TOD 约定"""
+        """特征时间 (天)：TOD 约定"""
         if self.characteristic_time is None:
             raise ValueError("系统未初始化，请先设置特征尺度")
         return self.characteristic_time / self.DAY
 
     @property
     def VU(self) -> float:
-        """特征速度 (m/s) — TOD 约定"""
+        """特征速度 (m/s)：TOD 约定"""
         if self.characteristic_velocity is None:
             raise ValueError("系统未初始化，请先设置特征尺度")
         return self.characteristic_velocity * 1000.0

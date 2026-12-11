@@ -1,20 +1,20 @@
-//! Prince-Dormand 8(7)13M 表（Dormand & Prince, 1981；Hairner-Wanner
+//! Prince-Dormand 8(7)13M 表（Dormand & Prince, 1981，Hairner-Wanner
 //! *Solving Ordinary Differential Equations I*, 2nd ed., p.195-196）。
 //!
-//! 仅系数表存放于此 —— 共享步进逻辑在 [`crate::butcher::explicit_rk_step`]。
+//! 仅系数表存放于此，共享步进逻辑在 [`crate::butcher::explicit_rk_step`]。
 //!
 //! # 来源
 //! 系数逐字转录自 GMAT R2026a
 //! `src/base/propagator/PrinceDormand78.cpp::SetCoefficients()`（第 141 行），
-//! 其中声明 `RungeKutta(13, 8)` —— 13 级，8 阶主解，7 阶嵌入误差控制。
+//! 其中声明 `RungeKutta(13, 8)`：13 级，8 阶主解，7 阶嵌入误差控制。
 //! 与 Hairner-Wanner 交叉核对。
 
 use crate::butcher::ButcherTable;
 
 /// Prince-Dormand 8(7)13M：13 级，主阶 8，嵌入阶 7。
 ///
-/// 字段映射自 GMAT：`ai`→`c`，`bij`→`a`（严格下三角），
-/// `cj`→`b`（8 阶权重），`cjhat`→`b_star`（7 阶嵌入权重）。
+/// 字段映射自 GMAT：`ai` 对应 `c`，`bij` 对应 `a`（严格下三角），
+/// `cj` 对应 `b`（8 阶权重），`cjhat` 对应 `b_star`（7 阶嵌入权重）。
 pub const PD78_TABLE: ButcherTable = ButcherTable::new(
     13,
     8,

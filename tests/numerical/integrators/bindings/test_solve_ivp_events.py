@@ -1,7 +1,7 @@
-"""Rust solve_ivp_events 绑定契约测试。
+"""Rust solve_ivp_events 绑定约定测试。
 
 覆盖终止事件步内求精、非终止事件、方向过滤、多事件与空事件列表。
-事件语义与 scipy solve_ivp 对齐（ADR 0023 允许的差异除外）；
+事件语义与 scipy solve_ivp 一致（ADR 0023 允许的差异除外）。
 经 Dynamics 编排层的事件测试见 ``tests/algorithm/dynamics/test_events.py``。
 """
 
@@ -21,7 +21,7 @@ def _falling(t, state):  # noqa: ARG001
 
 
 def _falling_ground(t, state):  # noqa: ARG001
-    """地面事件：y = 0 → t = sqrt(2)。"""
+    """地面事件：y = 0 时 t = sqrt(2)。"""
     return state[0]
 
 
@@ -67,8 +67,8 @@ def test_nonterminal_event_continues_to_tf():
 def test_direction_filter_records_only_upward_crossings():
     """direction=+1 只记上行穿越（g 由负到正）。
 
-    谐振子 y = cos t 在 [0, 2 pi] 内两次过零：pi/2 下行（正→负）、
-    3 pi/2 上行（负→正）。direction=+1 应只记 3 pi/2。
+    谐振子 y = cos t 在 [0, 2 pi] 内两次过零：pi/2 下行（由正变负）、
+    3 pi/2 上行（由负变正）。direction=+1 应只记 3 pi/2。
     """
 
     def harmonic(t, state):  # noqa: ARG001
@@ -98,7 +98,7 @@ def test_multiple_events_recorded_per_event():
     """多个事件各自记录在独立列表（t_events[i] 对应 events[i]）。"""
 
     def half_way(t, state):  # noqa: ARG001
-        """y = 0.5 → t = 1。"""
+        """y = 0.5 时 t = 1。"""
         return state[0] - 0.5
 
     result = solve_ivp_events(
@@ -164,7 +164,7 @@ def _oscillator_step_count_and_error(amplitude, rtol, atol, method, max_step=10.
 
 @pytest.mark.parametrize("method", [RkMethod.RK89, RkMethod.PD78])
 def test_step_count_grows_as_rtol_tightens(method):
-    """每步误差判据含 rtol：rtol 收紧时步数逐档增加。"""
+    """每步误差判据含 rtol：rtol 收紧时步数依次增加。"""
     steps = [
         _oscillator_step_count_and_error(1.0, rtol, 1e-14, method)[0]
         for rtol in (1e-2, 1e-6, 1e-10)

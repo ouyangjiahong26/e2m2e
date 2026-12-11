@@ -2,9 +2,9 @@
 
 纯派生 + 元数据标记（ADR 0014）：MCP 工具 = Facade 方法全集，凡
 ``mcp_exposed=True`` 的方法都注册。清单单一来源是 ``tool_inventory()``，
-本模块只消费它，不维护第二份清单。
+本模块只使用它，不维护第二份清单。
 
-placeholder 状态的工具**不注册**：Agent 不应调到空实现；待其落地为
+placeholder 状态的工具不注册：Agent 不应调到空实现，待其状态变为
 implemented 后由清单单一来源自动出现在 server 上。
 """
 
@@ -36,9 +36,9 @@ def tool_spec(facade: Any, name: str) -> ToolSpec | None:
     """单个工具的规格：按需构造 schema，不重建全量清单（#601）。
 
     属主解析跨暴露类（ADR 0043 决策 5，单一入口
-    :func:`~e2m2e.api.facade.resolve_tool_method`）；无 ``exposed_apis`` 的
-    单一对象（测试桩）按自身解析。未知工具或 placeholder 返回 None——
-    placeholder 不注册，调用未知工具同义。
+    :func:`~e2m2e.api.facade.resolve_tool_method`）。无 ``exposed_apis`` 的
+    单一对象（测试桩）按自身解析。未知工具或 placeholder 返回 None。
+    placeholder 不注册，调用它与调用未知工具同义。
     """
     attr = resolve_tool_method(facade, name)
     if attr is None or attr.tool_status != "implemented":
@@ -56,7 +56,7 @@ def tool_specs(facade: Any) -> list[ToolSpec]:
 
 
 def _resolve_method(facade: Any, name: str) -> Any:
-    """清单条目 → 属主实例上的绑定方法；无属主是清单与实现不同源的信号。"""
+    """把清单条目解析为属主实例上的绑定方法。无属主是清单与实现不同源的信号。"""
     attr = resolve_tool_method(facade, name)
     if attr is None:  # pragma: no cover - 清单与方法同源，防御分支
         raise LookupError(f"tool_inventory 条目无属主：{name}")

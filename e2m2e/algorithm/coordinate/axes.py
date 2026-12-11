@@ -62,7 +62,7 @@ class Axes(abc.ABC):
     def angular_velocity(self, et: float) -> npt.NDArray[np.floating]:
         """返回 ICRF 中观测到的该坐标轴角速度。
 
-        这是兼容 API；高精度状态转换优先使用 ``rotation_and_rate``。
+        这是兼容 API。高精度状态转换优先使用 ``rotation_and_rate``。
         """
         rotation, rate = self.rotation_and_rate(et)
         omega_skew = rate @ rotation.T

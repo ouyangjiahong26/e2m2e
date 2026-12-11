@@ -2,7 +2,7 @@
 
 用 CR3BP 代替全模型，用单位映射帧代替会合系与 J2000 的仿射变换，验证
 多重打靶求解器能从受扰初值收敛并闭合。全模型入口只在研究脚本里运行，
-不进入默认测试成本。
+不在默认 pytest 里运行。
 """
 
 from __future__ import annotations
@@ -238,7 +238,7 @@ def _make_solution(
 
 @pytest.mark.orchestration
 def test_meets_requirement_rejects_continuity_violation() -> None:
-    """闭环达标但中间段跳变超限时，不得标成达到验收判据。"""
+    """参考闭合残差达标但中间段跳变超限时，不得标成达到验收判据。"""
     solution = _make_solution(
         closure_position_km=0.2,
         closure_velocity_km_s=1e-8,
@@ -250,7 +250,7 @@ def test_meets_requirement_rejects_continuity_violation() -> None:
 
 @pytest.mark.orchestration
 def test_meets_requirement_accepts_all_residuals_within_target() -> None:
-    """闭环与连续残差都在判据内时才接受。"""
+    """参考闭合残差与连续残差都在判据内时才接受。"""
     solution = _make_solution()
     assert _meets_requirement(solution)
 
@@ -639,7 +639,7 @@ def test_least_squares_non_positive_period_reported() -> None:
 
 @pytest.mark.orchestration
 def test_dump_json_writes_null_for_non_finite_values(tmp_path: Path) -> None:
-    """INFEASIBLE 的 NaN 残差写盘时转成 null，输出严格 JSON。"""
+    """INFEASIBLE 的 NaN 残差写入文件时转成 null，输出严格 JSON。"""
     failed = _epoch_result(meets=False, status="infeasible", cause="invalid_period")
     failed = replace(
         failed,

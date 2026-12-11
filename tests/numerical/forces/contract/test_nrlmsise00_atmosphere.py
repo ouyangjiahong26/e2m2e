@@ -1,7 +1,7 @@
 """NRLMSISE00Atmosphere 大气密度模型测试。
 
 覆盖：默认参数与 Ap 史规范化、构造校验、配置 round-trip、``DragModel.to_rust_spec``
-的 NRLMSISE-00 元组契约，以及与 nyx 公开验证夹具的对拍（需 SPICE 内核与
+的 NRLMSISE-00 元组约定，以及与 nyx 公开验证夹具的数值比对（需 SPICE 内核与
 ``nrlmsise00_density_py`` 符号）。
 """
 
@@ -86,7 +86,7 @@ def test_exponential_density_accepts_and_ignores_epoch_arguments():
 
 
 def test_serialize_build_round_trip_scalar_ap():
-    """NRLMSISE-00 阻力经 serialize_force → build_force 无损往返（标量 Ap）。"""
+    """NRLMSISE-00 阻力先 serialize_force 再 build_force，无损往返（标量 Ap）。"""
     force = DragModel(
         atmosphere=NRLMSISE00Atmosphere(f107_daily=180.0, f107_avg=170.0, ap=25.0),
         area=5.0,
@@ -175,7 +175,7 @@ def test_nrlmsise00_drag_config_round_trip():
     assert ForceModel.to_config(fm2) == config
 
 
-# --- to_rust_spec 元组契约 ---
+# --- to_rust_spec 元组约定 ---
 
 
 def test_to_rust_spec_carries_nrlmsise00_tuple():
@@ -202,12 +202,12 @@ def test_to_rust_spec_nrlmsise00_none_without_spice():
     assert drag.to_rust_spec(FakeSystem(spice=None)) is None
 
 
-# --- 与 nyx 公开验证夹具对拍 ---
+# --- 与 nyx 公开验证夹具数值比对 ---
 #
 # 期望值取自 nyx-space/nyx 的 data/03_tests/nrlmsise00_validation.json
 # （仓库内转录为 crates/e2m2e-forces/tests/data/nrlmsise00_validation.csv），
 # 均为 doy=1（2000-01-01）、f107_daily=f107_avg=150 sfu 的工况。
-# 夹具是 f32 精度产物，故容差取 1e-5（Rust 侧对拍实测最大偏差 ~1.4e-6）。
+# 夹具是 f32 精度的结果数据，故容差取 1e-5（Rust 侧数值比对实测最大偏差 ~1.4e-6）。
 _NYX_CASES = [
     # (CSV 记录序号, utc, alt_km, lat_deg, lon_deg, ap, 密度, 温度)
     (
@@ -257,7 +257,7 @@ _NYX_CASES = [
 @pytest.mark.spice
 @pytest.mark.parametrize("case", _NYX_CASES, ids=lambda c: f"nyx_row{c[0]}")
 def test_density_matches_nyx_validation(case, earth_icrf_system):
-    """密度与温度对拍 nyx 公开夹具（相对误差 <= 1e-5，夹具为 f32 精度）。"""
+    """密度与温度同 nyx 公开夹具做数值比对（相对误差 <= 1e-5，夹具为 f32 精度）。"""
     _, utc, alt_km, lat_deg, lon_deg, ap, want_rho, want_temp = case
     spice = earth_icrf_system.spice
     epoch_et = spice.utc_to_et(utc)

@@ -1,7 +1,7 @@
 //! 轨道族生成的纯 Rust 数值原子。
 //!
-//! Python 只构造族参数并解释结果；本模块承担：
-//! - 共线平动点求根、线性中心模态与 Lissajous 有界轨迹采样；
+//! Python 只构造族参数并解释结果。本模块承担：
+//! - 共线平动点求根、线性中心模态与 Lissajous 有界轨迹采样。
 //! - 周期轨道传播后的近月距、L4/L5 径向振幅与面外振幅测量。
 
 use e2m2e_forces::cr3bp::propagate_cr3bp;
@@ -77,7 +77,7 @@ pub fn collinear_center_modes_py(mu: f64, collinear_point: u8) -> PyResult<(f64,
 
 /// Rust Lissajous 线性中心流多点轨迹。
 ///
-/// 面内与面外中心模态分别按独立频率解析推进；不把状态重新送入含双曲方向的
+/// 面内与面外中心模态分别按独立频率解析推进。不把状态重新送入含双曲方向的
 /// 完整 CR3BP，因此轨迹按构造保持有界。该结果是参数采样轨迹，不宣称周期闭合。
 #[pyfunction]
 #[pyo3(signature = (mu, collinear_point, char_length_km, amplitude_in_km, amplitude_out_km, phase_in, phase_out, n_periods=3, points_per_period=60))]
@@ -156,7 +156,7 @@ fn linspace(end: f64, count: usize) -> Vec<f64> {
 
 /// 传播周期轨道并在 Rust 内测量族几何量。
 ///
-/// metric 可取 moon-distance、earth-distance、l45-distance、z-amplitude 或 y-amplitude；
+/// metric 可取 moon-distance、earth-distance、l45-distance、z-amplitude 或 y-amplitude。
 /// 返回对应绝对距离或振幅的 (minimum, maximum)（无量纲）。
 #[pyfunction]
 #[pyo3(signature = (mu, metric, point, initial_state, period, rtol=1e-12, atol=1e-12, max_step=None, sample_count=1000))]

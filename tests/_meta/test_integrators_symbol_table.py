@@ -1,7 +1,7 @@
 """e2m2e.integrators 扩展符号单一来源的架构元测试（#911）。
 
 装载表是扩展符号的唯一来源：装载循环、公共面与模块属性都从它派生。
-本文件钉住三件事：表内名字都能解析、公共面与表一致、模块内直接调用的
+本文件固定三件事：表内名字都能解析、公共面与表一致、模块内直接调用的
 动态名字都进过表。
 """
 
@@ -46,7 +46,7 @@ def test_public_surface_matches_table():
 
 
 def test_public_names_are_defined():
-    """``__all__`` 里每个名字都能取到，模块级兜底不掩盖漏装载。"""
+    """``__all__`` 里每个名字都能取到，模块级 ``__getattr__`` 不掩盖漏装载。"""
     assert [name for name in integrators.__all__ if not hasattr(integrators, name)] == []
 
 

@@ -39,7 +39,7 @@ class Transfer:
 
         Args:
             dynamics: CR3BP 动力学实例，用于轨道传播
-            propulsion: 推进模型；None 时默认使用 ``ImpulsivePropulsion()``
+            propulsion: 推进模型。None 时默认使用 ``ImpulsivePropulsion()``
         """
         self.dynamics = dynamics
         self.system = dynamics.system
@@ -140,7 +140,7 @@ class Transfer:
         Args:
             initial_guess: 初始猜测，包含 'alpha'、'transfer_time'、't_ins'
             alpha_range: alpha 参数范围 (min, max)
-            departure_state: 手动指定出发点状态 [6]；None 时自动从 DRO 采样
+            departure_state: 手动指定出发点状态 [6]。None 时自动从 DRO 采样
             t_ins_range: RO 上的插入时间范围，默认为完整 RO 周期
             use_relaxed_velocity: 覆盖配置中的 use_relaxed_velocity
             velocity_angle_tol: 覆盖配置中的 velocity_angle_tol
@@ -190,7 +190,7 @@ class Transfer:
             t_ins=initial_guess["t_ins"],
         )
 
-        # 通过 config 一次性传入所有优化参数，避免 poke optimizer 属性
+        # 通过 config 一次性传入所有优化参数，避免逐个修改 optimizer 属性
         config = TransferConfig(
             nlp_alpha_min=alpha_range[0],
             nlp_alpha_max=alpha_range[1],
@@ -236,7 +236,7 @@ class Transfer:
         if self._config.nlp_use_copt:
             if not _HAVE_COPT:
                 raise RuntimeError(
-                    "nlp_use_copt=True 但 coptpy 未安装；请 `pip install coptpy`，"
+                    "nlp_use_copt=True 但 coptpy 未安装。请 `pip install coptpy`，"
                     "或设 nlp_use_copt=False 使用 SciPy SLSQP（ADR 0020：不隐式换后端）"
                 )
             return optimize_with_copt(
@@ -263,7 +263,7 @@ class Transfer:
     def _get_ro_period(self) -> float:
         """获取到达轨道的周期。
 
-        若到达轨道的 ``period`` 属性可用则直接取，否则回退为 ``times[-1] - times[0]``；
+        若到达轨道的 ``period`` 属性可用则直接取，否则改用 ``times[-1] - times[0]``。
         均不可用时返回默认值 10.0。
 
         Returns:

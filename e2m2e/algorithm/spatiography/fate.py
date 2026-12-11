@@ -2,28 +2,28 @@
 
 两层宿命图的第二层：MEGNO 之外的几何结局分类。论文 §7.2 只给两条硬规则：
 
-1. **终端事件按几何结局归类，与 MEGNO 无关**（Earth reentry / moon
-   impact 优先于一切变分判据）；
-2. **非终端轨迹按变分特征细分**（bounded：stable quasiperiodic /
-   sticky resident；escape：orderly / chaotic；变分特征在积分窗内
+1. 终端事件按几何结局归类，与 MEGNO 无关（Earth reentry / moon
+   impact 优先于一切变分判据）。
+2. 非终端轨迹按变分特征细分（bounded：stable quasiperiodic /
+   sticky resident，escape：orderly / chaotic。变分特征在积分窗内
    未能干净分辨时落入两个 unclassified 类）。
 
 论文未给出的自由参数（ADR 0041 Phase 3 增补登记，实现者定标）：
 
-- **MEGNO 阈值带**：``|Y_bar - 2| <= ybar_ordered_band`` 记 ordered、
+- MEGNO 阈值带：``|Y_bar - 2| <= ybar_ordered_band`` 记 ordered、
   ``Y_bar >= 2 + ybar_chaotic_excess`` 记 chaotic、之间记 unclassified。
-  缺省 0.2 / 1.0，定标口径：#578 的共振位置交叉验证（secular_cislunar
+  缺省 0.2 / 1.0，定标依据：#578 的共振位置交叉验证（secular_cislunar
   区低倾切片近全 Y_bar approx 2，论文 line 1419）。
-- **撞月几何判据**：月面碰撞 ``r_sel <= R_moon``（月心距触月面），区别于
-  进月球 Hill 区（``r_sel <= rho_H``，非终端、只计数）——三选一取月面
+- 撞月几何判据：月面碰撞 ``r_sel <= R_moon``（月心距触月面），区别于
+  进月球 Hill 区（``r_sel <= rho_H``，非终端、只计数）。三选一取月面
   碰撞，与 CR3BP ``collision_detection`` 的半径语义一致。
-- **终端检查优先序**：reentry → impact → escape（再入带最常见且几何
+- 终端检查优先序：先 reentry、再 impact、最后 escape（再入带最常见且几何
   上最先触发，论文 Fig. 13 的黑色带）。
 
 事件机制复用 ``Dynamics.propagate(events=..., backend=...)`` 的 scipy
-语义（terminal/direction 属性）；穿越检测的步内定位由积分器完成，
+语义（terminal/direction 属性）。穿越检测的步内定位由积分器完成，
 与 ``manifold/sections.py`` 的 ``PoincareSection.event()`` 同款用法，
-不与 ``station_keeping`` 的事件列表语义冲突（那边是控制时刻表，非
+不与 ``station_keeping`` 的事件列表语义冲突（``station_keeping`` 用的是控制时刻表，非
 几何事件面）。
 """
 
@@ -87,11 +87,11 @@ class FateDiagnostics:
 
     Attributes:
         escaped: 是否越出地球 Hill 球（外边界判据）。
-        t_escape_days: 首次逃逸时刻（越出 Hill 界），天；未逃逸为 None。
+        t_escape_days: 首次逃逸时刻（越出 Hill 界），天。未逃逸为 None。
         earth_reentry: 是否再入（地心距 <= R_earth）。
-        t_reentry_days: 再入时刻，天；未再入为 None。
+        t_reentry_days: 再入时刻，天，未再入为 None。
         moon_impact: 是否撞月（月心距 <= R_moon）。
-        t_impact_days: 撞月时刻，天；未撞为 None。
+        t_impact_days: 撞月时刻，天，未撞为 None。
         min_geocentric_km: 全程最小地心距，km。
         min_selenocentric_km: 全程最小月心距，km。
         moon_hill_entries: 进入月球 Hill 区的次数（非终端计数）。
@@ -129,21 +129,21 @@ def build_cr3bp_fate_events(
 ) -> list[Callable[[float, np.ndarray], float]]:
     """CR3BP 会合系宿命事件函数组（供 ``Dynamics.propagate(events=...)``）。
 
-    事件面（无量纲会合系；月球固定于 x = 1-mu）：
+    事件面（无量纲会合系，月球固定于 x = 1-mu）：
 
-    - 再入：``|r_earth| - R_earth``，terminal、下行；
+    - 再入：``|r_earth| - R_earth``，terminal、下行。
     - 撞月：``|r_moon| - R_moon``，terminal、下行（判据=月面碰撞，见模块
-      docstring 自由参数）；
-    - 逃逸：``(r_H)^earth - |r_earth|``，terminal、下行（越出地球 Hill 球）；
+      docstring 自由参数）。
+    - 逃逸：``(r_H)^earth - |r_earth|``，terminal、下行（越出地球 Hill 球）。
     - 月 Hill 进入：``rho_H - |r_moon|``，非终端、上行（只计数）。
 
     Args:
         system: CR3BP 系统（特征长度换算到无量纲会合系）。
-        earth_radius_km / moon_radius_km: 几何半径；None = 天体登记表
+        earth_radius_km / moon_radius_km: 几何半径，None = 天体登记表
             （IAU2015 平均半径）。
-        hill_earth_km: 地球 Hill 界；None = spatiography 口径
+        hill_earth_km: 地球 Hill 界。None = spatiography 的取值
             （Primer 常数，式 111）。
-        hill_moon_km: 月球 Hill 界；None = 同上（式 110 近似式）。
+        hill_moon_km: 月球 Hill 界。None = 同上（式 110 近似式）。
         escape_over_hill_earth: 是否启用地球 Hill 逃逸终端事件。
         count_moon_hill: 是否启用月球 Hill 进入计数事件。
 
@@ -208,7 +208,7 @@ def extract_cr3bp_fate(
 
     Args:
         result: ``CR3BPDynamics.propagate(events=..., backend="scipy")``
-            的返回（含 t_events/y_events；states 为 (n, 6) 无量纲）。
+            的返回（含 t_events/y_events，states 为 (n, 6) 无量纲）。
         system: CR3BP 系统（特征尺度换算 km / 天）。
         with_escape / with_moon_hill: 与事件组构造时的开关一致。
 
@@ -254,18 +254,18 @@ def classify_fate(
     megno_ybar: float,
     thresholds: FateThresholds = FATE_THRESHOLDS_DEFAULT,
 ) -> tuple[str, ConvergenceState, FailureCause, str]:
-    """八类宿命分类器（§7.2 决策树；自由参数见 :class:`FateThresholds`）。
+    """八类宿命分类器（§7.2 决策树，自由参数见 :class:`FateThresholds`）。
 
     决策序（登记于 ADR 0041）：
 
-    1. 终端几何结局优先、与 MEGNO 无关：reentry → impact；
-    2. 逃逸（越出地球 Hill 界）：ordered → orderly_escape、chaotic →
-       chaotic_escape、未分辨 → escape_unclassified；
-    3. 有界：ordered → stable_quasiperiodic、chaotic → sticky_resident
-       （有界混沌=粘滞驻留）、未分辨 → bounded_unclassified。
+    1. 终端几何结局优先、与 MEGNO 无关：先查 reentry，再查 impact。
+    2. 逃逸（越出地球 Hill 界）：ordered 对应 orderly_escape、chaotic 对应
+       chaotic_escape、未分辨对应 escape_unclassified。
+    3. 有界：ordered 对应 stable_quasiperiodic、chaotic 对应 sticky_resident
+       （有界混沌=粘滞驻留）、未分辨对应 bounded_unclassified。
 
     Returns:
-        (类别名, status, cause, message)——类别在 :data:`FATE_CLASSES`。
+        (类别名, status, cause, message)，类别在 :data:`FATE_CLASSES`。
     """
     if not math.isfinite(megno_ybar):
         return (

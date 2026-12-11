@@ -1,13 +1,13 @@
 """给仓库内 baseline 数据集回填分类学标签（issue #581 / ADR 0042）。
 
-对 ``datasets/catalog_baseline/`` 每个族记录：按成员初值 + 周期实测
-分类（与生产 ingest 同一条打标路径 ``stamp_taxonomy_labels``），把
+对 ``datasets/catalog_baseline/`` 每个族的基线文件：按成员初值 + 周期实测
+分类（与包内 ingest 同一条打标路径 ``stamp_taxonomy_labels``），把
 ``classification.taxonomy_labels``（记录级去重集合）与
 ``members[].taxonomy_label``（成员级 primary）写回 JSON。NPZ 数组不动。
 
 期望集为空的族（lissajous 拟周期、horseshoe 不在分类学内）直接置空
 标签。设计侧族名与实测不符的成员（如 #587 修复前的 dpo 逆行成员）
-会触发冲突告警并按实测值入库——脚本输出可见。
+会触发冲突告警并按实测值入库，脚本输出可见。
 
 用法（直接用 venv 解释器，同 generate_catalog_baseline）::
 
@@ -31,7 +31,7 @@ OUTPUT_DIR = Path(__file__).resolve().parents[1] / "datasets" / "catalog_baselin
 
 
 def backfill_family(json_path: Path) -> tuple[str, list[str]]:
-    """回填一个族记录，返回（族名，记录级标签列表）。"""
+    """回填一个族的基线文件，返回（族名，记录级标签列表）。"""
     meta = json.loads(json_path.read_text(encoding="utf-8"))
     bundle = np.load(json_path.with_suffix(".npz"))
     mu = meta["scalars"].get("mu")
@@ -65,7 +65,7 @@ def main() -> int:
         name, labels = backfill_family(json_path)
         print(f"{name}: taxonomy_labels = {labels}")
         count += 1
-    print(f"共回填 {count} 个族记录")
+    print(f"共回填 {count} 个轨道记录")
     return 0
 
 

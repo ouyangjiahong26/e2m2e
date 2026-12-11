@@ -20,8 +20,8 @@ from .axes import Axes
 class SynodicAxes(Axes):
     """SPICE 驱动的会合旋转坐标轴。"""
 
-    # 数值微分步长 (秒)。1e-5 会严重吃有效数字并放大 SPICE 星历插值噪声
-    # （Cdot 相对误差 ~1e-3）；1.0s 处于舍入-截断平衡平台，误差降到 ~1e-7。
+    # 数值微分步长 (秒)。1e-5 会严重损失有效数字并放大 SPICE 星历插值噪声
+    # （Cdot 相对误差 ~1e-3）。1.0s 处于舍入-截断平衡平台，误差降到 ~1e-7。
     _DEFAULT_RATE_STEP = 1.0
     _CACHE_CAPACITY = 256  # R / Rdot 缓存容量
 
@@ -43,8 +43,8 @@ class SynodicAxes(Axes):
         return np.column_stack([e1, e2, e3])
 
     def _evict_oldest(self) -> None:
-        # 两个缓存的 key 集合并不同步（rotation_matrix 塞 et，rotation_and_rate
-        # 还塞 et±step），需各自独立判容量与判空，否则对空 rate_cache 取
+        # 两个缓存的键集合并不同步（rotation_matrix 存入 et，rotation_and_rate
+        # 还存入 et±step），需各自独立判容量与判空，否则对空 rate_cache 取
         # next(iter(...)) 会抛 StopIteration（step4 长期预报 876 点远超 256 容量）。
         if len(self._rotation_cache) >= self._CACHE_CAPACITY and self._rotation_cache:
             self._rotation_cache.pop(next(iter(self._rotation_cache)))
@@ -66,7 +66,7 @@ class SynodicAxes(Axes):
     ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
         cached_rate = self._rate_cache.get(et)
         if cached_rate is not None:
-            # rotation 可能已被 evict（容量 256），不能直接索引
+            # rotation 可能已被淘汰（容量 256），不能直接索引
             rotation = self.rotation_matrix(et)
             return rotation, cached_rate
         rotation = self.rotation_matrix(et)
@@ -92,7 +92,7 @@ class SynodicAxes(Axes):
 
         长度尺度取瞬时值 ``l_c(t) = |r_moon(t)|``，其导数为
         ``dl_c/dt = (r_moon · v_moon) / l_c``。两者必须由同一历元的
-        月球状态计算，保证长度与脉动项口径一致。
+        月球状态计算，保证长度与脉动项定义一致。
         """
         moon_state = self._spice.get_body_state("MOON", et, "J2000", "EARTH")
         r_moon = moon_state[:3]

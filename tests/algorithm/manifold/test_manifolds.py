@@ -185,7 +185,7 @@ class TestPropagate:
     def test_stable_manifold_approaches_primary(self, stable_manifold):
         """稳定流形反向积分后末端比种子更靠近主天体（定性基准）
 
-        地月 L1 Lyapunov 稳定流形 "-" 分支反向积分后走向地球；
+        地月 L1 Lyapunov 稳定流形 "-" 分支反向积分后走向地球。
         主天体位于会合系 x = -mu。
         """
         earth_pos = np.array([-MU, 0.0, 0.0])

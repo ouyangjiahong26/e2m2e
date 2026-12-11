@@ -1,10 +1,9 @@
 """ThreeBodyLambert 三体打靶测试。
 
-验证：
 - 周期轨道（3:1 DRO）上两相位点间转移：以真实相位差为 tof，解应收敛且
-  出发/到达脉冲为小量（端点本就在同一轨道上）
-- guess="orbit"（直接取出发速度为初猜）同样收敛
-- Lyapunov → Halo 交会场景收敛
+  出发/到达脉冲为小量（端点本就在同一轨道上）。
+- guess="orbit"（直接取出发速度为初猜）同样收敛。
+- Lyapunov 到 Halo 的交会场景收敛。
 """
 
 import copy
@@ -29,7 +28,7 @@ MU = Datum.DE421.mu
 DU = 384405.0  # km
 
 _LYAP_AX = 0.01  # L1 Lyapunov 面内振幅（无量纲）
-_HALO_Z0 = 0.001  # L1 Halo z 振幅（无量纲；Richardson 初猜直接修正仅小振幅可收敛）
+_HALO_Z0 = 0.001  # L1 Halo z 振幅（无量纲，Richardson 初猜直接修正仅小振幅可收敛）
 
 
 def _make_system():
@@ -165,7 +164,7 @@ class TestRendezvous:
     """Lyapunov / Halo 间交会场景"""
 
     def test_lyapunov_to_halo_converges(self, orbits):
-        """L1 Lyapunov 上一点 → L1 Halo 上一点，打靶收敛并命中末端位置"""
+        """由 L1 Lyapunov 上一点到 L1 Halo 上一点的转移，打靶收敛并命中末端位置。"""
         system, lyap, halo = orbits
         dynamics = CR3BPDynamics(system)
 
