@@ -61,7 +61,7 @@ def test_expand_legendre_term_count_grows_monotonically():
 
 
 def test_default_orders_have_recommended_values():
-    """默认阶数与 qiao/Legendre 切片约定一致。"""
+    """默认阶数与 qiao/Legendre 工作项的约定一致。"""
     assert DEFAULT_COLLINEAR_ORDER == 10
     assert DEFAULT_TRIANGULAR_ORDER == 8
 

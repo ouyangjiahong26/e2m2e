@@ -442,7 +442,7 @@ def _transfer_orbit_pcn(
     ``top_n`` 暂不支持。
     """
     if top_n is not None:
-        raise NotImplementedError("patched_conic 暂不支持 top_n 候选契约")
+        raise NotImplementedError("patched_conic 暂不支持 top_n 候选约定")
     if tli_params is None:
         raise ValueError("patched_conic 转移需要 tli_params")
     if (bplane_target is None) == (departure_asymptote is None):
@@ -1394,7 +1394,7 @@ def _transfer_orbit_hmn(
             trajectory_times = np.linspace(0.0, float(tof), int(shoot_result.state_patch.shape[0]))
         else:
             warnings.warn(
-                "ephemeris_shoot_transfer 未收敛，回退到 Lambert 解",
+                "ephemeris_shoot_transfer 未收敛，改用 Lambert 解",
                 stacklevel=2,
             )
             departure_state = np.concatenate([r0, v0])

@@ -4,7 +4,7 @@
 相角参数化，网格形状为 N1 乘 N2，两条角方向都取奇数。未知量为网格采样
 与两个旋转数，不变性条件在两倍过采样相位上求值，带限插值沿用一维构造
 的单一份实现。方程组还包括两条平均振幅约束、两条相位参数化原点规范与
-一条曲面沿种子流平移的切片规范。
+一条曲面沿种子流平移的截面规范。
 
 曲面由两个中心乘子对张成：面内对（w_xy）与法向对（w_z）。面内平均振
 幅取曲面偏离在面内中心平面内的位置分量范数的格点平均，法向平均振幅取
@@ -430,7 +430,7 @@ def _closest_phases_2d(surface: np.ndarray, point: np.ndarray) -> tuple[float, f
 
 
 def _gauges(problem: _Problem3D, surface_on_oversampled: np.ndarray) -> tuple[float, float, float]:
-    """三条规范行：两条相位参数化原点与一条沿种子流的切片规范。"""
+    """三条规范行：两条相位参数化原点与一条沿种子流的截面规范。"""
     deviation = surface_on_oversampled - problem.state0
     gauge1 = deviation @ problem.frames[0].gauge
     gauge2 = deviation @ problem.frames[1].gauge

@@ -723,7 +723,7 @@ class Continuation:
             if not pal_plausible:
                 if verbose:
                     logger.warning(
-                        "  PAL 结果超出物理范围 (x=%.4f, z=%.4f, T/2=%.4f),回退为欧拉预测初值",
+                        "  PAL 结果超出物理范围 (x=%.4f, z=%.4f, T/2=%.4f),改用欧拉预测初值",
                         _x,
                         _z,
                         _tf2,

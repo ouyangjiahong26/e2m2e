@@ -510,7 +510,7 @@ CONTEXT_OBSERVATIONS: tuple[dict[str, Any], ...] = (
         "issue": "#966",
         "mr": "!1011",
         "document": "MR !1011 描述",
-        "quantity": "无路线满足全部硬阈值",
+        "quantity": "无方法满足全部硬阈值",
         "value": 0.0,
         "unit": "计数",
         "note": "7 段终端 0.219 m，闭环 UKF 最好 0.230 km，开环 29723 km",

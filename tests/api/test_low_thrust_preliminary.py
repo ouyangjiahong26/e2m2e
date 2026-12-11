@@ -35,7 +35,7 @@ from e2m2e.status import ConvergenceState, FailureCause
 
 pytestmark = pytest.mark.interface
 
-MU_SUN = 1.32712440018e11  # 太阳 GM（km^3/s^2），DE421 基准
+MU_SUN = 1.32712440018e11  # 太阳 GM（km^3/s^2），DE440 基准
 AU_KM = 1.495978707e8  # IAU 2012 天文单位（km）
 
 _MISSING = object()  # 参数化中表达“该字段缺省”

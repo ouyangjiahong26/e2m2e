@@ -183,7 +183,7 @@ def _interp_W_series_at_t(cm_result, qf_result, t):
 
     时间网格用 ``qf_result.tlist``（与 ``CenterManifoldReducer.reduce`` 生成
     W_series 的时间轴一致），而非任意备用网格：这是正向数值正确性的关键
-    （往返测试因正逆相消掩盖不了正向错误）。
+    （往返测试因正逆相消掩盖该错误）。
     """
     t_arr = np.asarray(qf_result.tlist, dtype=float).ravel()
     out: dict[int, dict[tuple[int, ...], complex]] = {}

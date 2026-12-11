@@ -576,7 +576,7 @@ class _FailingModel:
 
     @staticmethod
     def propagate(*args, **kwargs):
-        raise PropagationFailure("步长塌缩到机器精度地板")
+        raise PropagationFailure("步长塌缩到机器精度下限")
 
 
 class _LateStmFailingModel(_DynamicsModel):
@@ -598,7 +598,7 @@ class _LateStmFailingModel(_DynamicsModel):
         if with_stm:
             self._stm_calls += 1
             if self._stm_calls > self._stm_budget:
-                raise PropagationFailure("步长塌缩到机器精度地板")
+                raise PropagationFailure("步长塌缩到机器精度下限")
         return super().propagate(
             state, t_span, t_eval=t_eval, with_stm=with_stm, max_steps=max_steps
         )
@@ -691,7 +691,7 @@ def test_newton_line_search_propagation_failure_reported(
         calls["count"] += 1
         if calls["count"] == 1:
             return _constant_evaluation()
-        raise PropagationFailure("步长塌缩到机器精度地板")
+        raise PropagationFailure("步长塌缩到机器精度下限")
 
     monkeypatch.setattr(_PeriodicShooting, "evaluate", failing_evaluation)
     solution = solve_periodic_reference(

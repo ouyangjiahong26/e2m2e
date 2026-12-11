@@ -25,7 +25,7 @@ Issue #719 提出迁移后的 Sims-Flanagan/MGA 工具链按什么保真度档�
 2. 后端接口为问题级 `backend` 参数：构造时取 `"conic"` 或 `"ephemeris"`，全问题统一档位。逐 leg 混档不在 #725 预建抽象，留给 #726 segment 框架裁决。
 3. conic 内核 Rust 新建：universal-variable 封闭解传播器加解析 STM（f 与 g 系列偏导数的封闭式）。Python 绑定为单符号 `propagate_kepler_py(state0, t_eval, mu, *, with_stm=False)`，签名风格与 `propagate_with_stm_py` 的 `t_eval` 形状语义一致。不做批量入口，porkchop 式批量后置到有真实调用方时再议。该符号属 pyfunction 边界新增，实施时按 ADR 0039 的 ABI 门 bump `abi-version.txt` 并同步 `e2m2e/integrators.py` 符号面（`TYPE_CHECKING` / `_RUST_SYMBOLS` / `__all__`）。
 4. MGA / flyby 转角模型后置：#725 范围仅纯 SEP（太阳中心二体，段中冲量）。flyby 节点的 Vinf 旋转模型另开 issue 实现。
-5. 实现顺序：#719 只定下结构双档，不写代码。conic 档随 #725 实现。星历 n 体档另开新切片 issue（复用决策所述现成内核），依赖 #725 实现 backend 接口。
+5. 实现顺序：#719 只定下结构双档，不写代码。conic 档随 #725 实现。星历 n 体档另开新工作项 issue（复用决策所述现成内核），依赖 #725 实现 backend 接口。
 
 ## 理由
 
@@ -40,7 +40,7 @@ Issue #719 提出迁移后的 Sims-Flanagan/MGA 工具链按什么保真度档�
 
 - #725 实施时：`crates/e2m2e-integrators` 新增 `propagate_kepler_py`，ABI 版本自当前 25 起自增。`e2m2e/integrators.py` 三处符号面同步。
 - `backend` 取值集合固定为 `"conic" | "ephemeris"`。后续新增档位走 ADR 修订，不静默扩集合。
-- 星历 n 体档切片 issue 挂 #718 地图并表达对 #725 的 blocked_by 依赖。
+- 星历 n 体档工作项 issue 挂 #718 地图并表达对 #725 的 blocked_by 依赖。
 - 本决策无面向调用方的行为变化，`CHANGELOG.md` 不更新。#725 进代码时再记。
 
 ## 备选方案

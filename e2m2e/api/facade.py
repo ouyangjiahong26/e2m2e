@@ -125,7 +125,7 @@ def _result_triplet(result: Any) -> tuple[ConvergenceState, FailureCause, str]:
     except (AttributeError, KeyError) as exc:
         raise OrbitError(
             "RESULT_CONTRACT_FAILED",
-            "算法任务结果缺少 status/cause/message 契约",
+            "算法任务结果缺少 status/cause/message 约定",
             status=ConvergenceState.FAILED,
             cause=FailureCause.BACKEND_FAILURE,
         ) from exc

@@ -115,7 +115,7 @@ def test_unload_kernel_removes_rust_kernel(spice_kernel_path):
     # SPK 已卸载的精确信号：native 注册表为空，查询报项目语境错误（ADR 0051
     # 决策 2：空注册表直接报项目语境错误，不改用 CSPICE）。
     assert "无内核加载" in output, f"错误应为项目语境的无内核消息，实际: {output!r}"
-    assert "NOLOADEDFILES" not in output, f"不应回退 CSPICE 报裸内核码，实际: {output!r}"
+    assert "NOLOADEDFILES" not in output, f"不应改报 CSPICE 的裸内核码，实际: {output!r}"
 
 
 def test_repeated_load_survives_until_last_unload(spice_kernel_path):
@@ -178,7 +178,7 @@ def test_repeated_load_survives_until_last_unload(spice_kernel_path):
     )
     # 末次卸载后 Rust 侧是空注册表，报项目语境错误（ADR 0051 决策 2）。
     assert "无内核加载" in output, f"错误应为项目语境的无内核消息，实际: {output!r}"
-    assert "NOLOADEDFILES" not in output, f"不应回退 CSPICE 报裸内核码，实际: {output!r}"
+    assert "NOLOADEDFILES" not in output, f"不应改报 CSPICE 的裸内核码，实际: {output!r}"
 
 
 def _printed_float(output: str, prefix: str) -> float | None:

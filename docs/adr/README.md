@@ -77,7 +77,7 @@
 | 0052 | Lambert 内核迁移 pykep-core（评估后否决） | 已否决（性能门 revs=1 未过） |
 | 0053 | 通用多段参数优化框架，后置归纳，三个具体模块实现后一次性抽象回迁 | 已采纳 |
 | 0054 | 行星际 MGA 与 Sims-Flanagan 预设计以独立 Facade 任务级工具暴露 | 已采纳（决策记录，实现随 #725/#726） |
-| 0055 | 验收 oracle 类别化与文献数值边界，①–⑥ 断言、⑦ 仅注释 | 已采纳（断言实践随迁移切片实现，Sims-Flanagan 的 Delta V sanity 带于 2026-11-26 撤回，见 #932） |
+| 0055 | 验收 oracle 类别化与文献数值边界，①–⑥ 断言、⑦ 仅注释 | 已采纳（断言实践随迁移工作项实现，Sims-Flanagan 的 Delta V sanity 带于 2026-11-26 撤回，见 #932） |
 | 0056 | 纯 Rust BPC Type 2 帧旋转 + FK/文本 PCK/LSK 内核后端（#685 Phase B） | 已采纳（已实现） |
 | 0057 | cspice 依赖从本地 vendor 切换至 cislunarspace/cspice-rs | 已采纳（已实现） |
 | 0058 | e2m2e-forces 拆出 e2m2e-dyn，非力任务设计模块迁出 | 已采纳（已实现） |

@@ -199,14 +199,14 @@ class CR3BPSystem(System):
 
     @property
     def TU(self) -> float:
-        """特征时间 (天)：TOD 约定"""
+        """特征时间，单位天，由内部特征时间（秒）除以一天得到。"""
         if self.characteristic_time is None:
             raise ValueError("系统未初始化，请先设置特征尺度")
         return self.characteristic_time / self.DAY
 
     @property
     def VU(self) -> float:
-        """特征速度 (m/s)：TOD 约定"""
+        """特征速度，单位 m/s，由内部特征速度（km/s）乘 1000 得到。"""
         if self.characteristic_velocity is None:
             raise ValueError("系统未初始化，请先设置特征尺度")
         return self.characteristic_velocity * 1000.0
