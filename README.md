@@ -181,7 +181,7 @@ make check   # 格式、lint、类型与架构门禁
   author = {ouyangjiahong},
   email = {ouyangjiahong22@nudt.edu.cn},
   url = {https://gitlab.cislunarspace.cn/cislunarspace/e2m2e},
-  version = {5.12.0},
+  version = {5.12.1},
   year = {2026},
 }
 ```
