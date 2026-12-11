@@ -1,20 +1,20 @@
 """任务轨道设计入口。
 
-链路（FR1，任务要求见 issue #254 与 #255）：
+计算流程（FR1，任务要求见 issue #254 与 #255）：
 
-1. CR3BP 初猜：按形状参数生成周期轨道（``family/orbits/``）；
-2. 星历修正：周期轨道采样 patch points → synodic→J2000 转换 →
-   星历 N 体模型下多重打靶收敛。稳定轨道（dro 等）走 two_level
+1. CR3BP 初猜：按形状参数生成周期轨道（``family/orbits/``）。
+2. 星历修正：先在周期轨道上采样 打靶节点，再把 synodic 坐标换算到 J2000，
+   最后在星历 N 体模型下多重打靶收敛。稳定轨道（dro 等）走 two_level
    （Rust 打靶 + vel_weight），不稳定轨道（Halo/nrho）走 segmented
-   （分段打靶拼接，全程分段约束、不依赖自由外推）；
+   （分段打靶拼接，全程分段约束、不依赖自由外推）。
 3. 标称星历：以修正后状态为初值，在 ``perturbation_to_force_config``
-   映射出的高精度力模型下生成——two_level 自由外推整段 duration，
+   映射出的高精度力模型下生成：two_level 自由外推整段 duration，
    segmented 逐段积分填满 et_grid。输出文本格式星历（``EphemerisTable``）。
 
-参数语义对齐 MATLAB ``design_orbit.m`` 与 inputs-dac.txt 设计块：
-dro 振幅+初始相位；Halo 共线点编号+带符号面外振幅+初始相位；
+参数语义与 MATLAB ``design_orbit.m`` 及 inputs-dac.txt 的设计块相同：
+dro 振幅+初始相位。Halo 共线点编号+带符号面外振幅+初始相位。
 nrho 共线点编号+北/南+近月点高度+初始相位。初始相位为周期份额
-（0~1），历元时刻的状态 = 周期轨道参考状态沿轨道推进 ``phase × T``；
+（0~1），历元时刻的状态 = 周期轨道参考状态沿轨道推进 ``phase × T``。
 相位零点约定：Halo/nrho 在 y=0 穿越点，dro 在远侧
 x 轴穿越点（e2m2e 的 dro 参考状态为近侧穿越点，内部偏移半周期）。
 dro 振幅取一个周期内距月距离最小/最大值的均值。
@@ -23,10 +23,10 @@ dro 振幅取一个周期内距月距离最小/最大值的均值。
 
 - e2m2e 在 ICRF 下传播，与参考输出比较前先统一到同一参考系，不把两个参考系
   之间的指向差计入对比容差。
-- 维持时间按 1 年 = 365.25 天折算；
+- 维持时间按 1 年 = 365.25 天折算。
 - nrho 近月点高度起算面取月球平均半径 1737.4 km。
 
-星历修正的实验调参常量在 ``tuning.py``；拼接点采样与分段打靶封装在
+星历修正的实验调参常量在 ``tuning.py``。打靶节点采样与分段打靶封装在
 ``segmented.py``。
 """
 
@@ -98,10 +98,10 @@ from .tuning import (
 if TYPE_CHECKING:
 
     class _DesignRequest(Protocol):
-        """design_orbit 请求的最小结构契约（镜像 api.DesignOrbitRequest）。
+        """design_orbit 请求的最小结构接口，字段与 api.DesignOrbitRequest 对应。
 
-        算法层不 import api/（ADR 0012 硬边界①）；此处按实际消费字段
-        声明协议，api.DesignOrbitRequest 结构性满足。新增消费字段须
+        算法层不 import api/（ADR 0012 硬边界①）。这里按实际使用的字段
+        声明协议，api.DesignOrbitRequest 按结构满足它。新增用到的字段须
         同步本协议。
         """
 
@@ -145,7 +145,7 @@ __all__ = [
     "load_design_kernels",
 ]
 
-#: 设计链路的默认摄动开关：光压用炮弹模型（``solar_radiation=1``）、关耦合项。
+#: 设计流程的默认摄动开关：光压用炮弹模型（``solar_radiation=1``）、关闭耦合项。
 #: ECOM 与耦合项均已接入力模型（``solar_radiation=2`` 与 ``coupling=1``），
 #: 约定同 ``control_orbit._DEFAULT_CTRL_PERTURBATION``。
 DEFAULT_DESIGN_PERTURBATION: dict[str, int] = {
@@ -156,12 +156,12 @@ DEFAULT_DESIGN_PERTURBATION: dict[str, int] = {
 
 
 def _resolve_design_perturbation(perturbation: dict[str, int] | None) -> dict[str, int]:
-    """按设计链路默认补齐部分摄动开关字典。
+    """按设计流程的默认值补齐部分摄动开关字典。
 
     ``None`` 与部分字典都从 ``DEFAULT_DESIGN_PERTURBATION`` 补齐缺省键，
     缺 ``solar_radiation`` 时保持炮弹光压，缺 ``coupling`` 时保持关闭，
-    不回落到 ``DEFAULT_PERTURBATION`` 的 ECOM 与耦合项默认。站保链路对部分
-    字典采用同样的合并语义。
+    不改用 ``DEFAULT_PERTURBATION`` 的 ECOM 与耦合项默认。站保模块对部分
+    字典采用同样的合并方式。
     """
     return {**DEFAULT_DESIGN_PERTURBATION, **(perturbation or {})}
 
@@ -186,7 +186,7 @@ _BODY_FIXED_KERNELS = [
     "SPICELunaFrameKernel.tf",
 ]
 
-#: 缺省行星历内核候选（按优先级）。None 口径下行为与历史一致。
+#: 缺省行星历内核候选（按优先级）。datum 为 None 时行为与原来一致。
 _DEFAULT_EPHEMERIS_KERNELS = ["de440s.bsp", "de430.bsp"]
 
 
@@ -212,7 +212,7 @@ class OrbitDesignResult:
     """任务轨道设计结果。
 
     Attributes:
-        orbit_type: 轨道类型（``"dro"`` / ``"halo"`` / ``"nrho"`` /
+        orbit_type: 设计类型（``"dro"`` / ``"halo"`` / ``"nrho"`` /
             ``"elliptical_lunar_frozen_orbit"``）。
         epoch_utc: 起始历元 UTC（ISO 字符串）。
         duration_day: 维持时间（天）。
@@ -220,19 +220,19 @@ class OrbitDesignResult:
         initial_state: 历元时刻惯性系状态（km, km/s），星历修正后首节点。
         ephemeris: 标称星历（文本格式容器：UTC + GCRS 位置 km /
             速度 m/s + 地月会合系无量纲位置）。
-        cr3bp_orbit: CR3BP 周期轨道（参考相位，无量纲）；elliptical_lunar_frozen_orbit 场景为 None。
-        cr3bp_jacobi: CR3BP 周期轨道的 Jacobi 常数；elliptical_lunar_frozen_orbit 场景为 nan。
+        cr3bp_orbit: CR3BP 周期轨道（参考相位，无量纲）。elliptical_lunar_frozen_orbit 场景为 None。
+        cr3bp_jacobi: CR3BP 周期轨道的 Jacobi 常数。elliptical_lunar_frozen_orbit 场景为 nan。
         correction: 星历修正结果（收敛标志、迭代次数、残差历史、修正后
-            patch points）；elliptical_lunar_frozen_orbit 场景为 None。
+            打靶节点）。elliptical_lunar_frozen_orbit 场景为 None。
         correction_method: 实际执行的星历修正方法（``"segmented"`` /
-            ``"two_level"`` 等）；elliptical_lunar_frozen_orbit 场景（无星历修正）为 None。
+            ``"two_level"`` 等）。elliptical_lunar_frozen_orbit 场景（无星历修正）为 None。
         force_config: 标称预报使用的力模型配置字典。
         drift_e: 传播弧段 Delta e 首末差（仅 elliptical_lunar_frozen_orbit）。
         drift_aop_deg: 传播弧段 Delta omega 首末差（度，仅 elliptical_lunar_frozen_orbit）。
         drift_rp_km: 传播弧段 Delta rp 首末差（km，仅 elliptical_lunar_frozen_orbit）。
         secular_aop_rate_deg_per_year: omega 线性拟合年漂移率（仅 elliptical_lunar_frozen_orbit）。
         moon_centric_elements: 月心惯性系根数序列（仅 elliptical_lunar_frozen_orbit）。
-        orbit_class: 传播星历的实测轨道类别（近地与 elliptical_lunar_frozen_orbit，ADR 0068）；
+        orbit_class: 传播星历的实测轨道类别（近地与 elliptical_lunar_frozen_orbit，ADR 0068）。
             CR3BP 参考轨道为 None。
     """
 
@@ -272,7 +272,7 @@ class OrbitDesignResult:
 def _design_stages(
     *, propagation_status: ConvergenceState = ConvergenceState.CONVERGED
 ) -> tuple[StageRecord, ...]:
-    """返回设计链路的阶段记录。传播阶段可因长期星历发散而报 DIVERGED。"""
+    """返回设计流程的阶段记录。传播阶段可因长期星历发散而报 DIVERGED。"""
     return (
         StageRecord(
             "initial_guess",
@@ -300,25 +300,25 @@ def default_kernel_dir() -> str:
 def load_design_kernels(
     spice: SPICEManager, kernel_dir: str | None = None, *, datum: str | None = None
 ) -> list[str]:
-    """加载设计链路所需内核：行星历 + body-fixed 帧内核。
+    """加载设计流程所需内核：行星历 + body-fixed 帧内核。
 
-    行星名→质心/本体 NAIF ID 别名由 :meth:`SPICEManager.load_kernel` 首次
+    行星名对应质心或本体 NAIF ID 的别名，由 :meth:`SPICEManager.load_kernel` 首次
     调用时统一注册（双侧同步，见 ``data/kernels/registry.py`` 的
     ``_BODY_ID_ALIASES``）。
 
     Args:
         spice: 目标 SPICE 管理器。
-        kernel_dir: 内核目录；缺省用仓库自带 ``kernels/``。
-        datum: 行星历口径（``"DE421"``/``"DE440"``）。指定 ``"DE421"`` 时优先
-            加载 de421.bsp，使第三体位置与 GM 同为 DE421 口径（ADR 0048）；
-            **该内核缺失即报错，不静默降级**。None（默认）保持原有
+        kernel_dir: 内核目录。缺省用仓库自带 ``kernels/``。
+        datum: 所用星历（``"DE421"``/``"DE440"``）。指定 ``"DE421"`` 时优先
+            加载 de421.bsp，使第三体位置与 GM 同为 DE421（ADR 0048）。
+            该内核缺失即报错，不静默降级。None（默认）保持原有
             de440s > de430 选择顺序，行为不变。
 
     Returns:
         实际加载的内核路径列表（调用方管理卸载）。
 
     Raises:
-        FileNotFoundError: 目录内无可用行星历内核；或显式请求的口径内核缺失。
+        FileNotFoundError: 目录内无可用行星历内核，或与显式指定星历对应的内核缺失。
     """
     kernel_dir = kernel_dir or default_kernel_dir()
     if datum is None:
@@ -327,8 +327,8 @@ def load_design_kernels(
         names = SPICEManager.datum_kernel_names(datum)
         if not names:
             raise ValueError(f"未知的星历基准（无偏好内核）: {datum}")
-        # 显式口径：只用该口径内核（同一 datum 的多个内核等价，如 de440/de440s）；
-        # 不再追加其它 DE 系列，避免“请求 DE421 却因文件缺失静默用 de440s”的谎报。
+        # 显式指定星历时只用该星历的内核（同一 datum 的多个内核等价，如 de440/de440s）。
+        # 不再追加其它 DE 系列，避免请求 DE421 却因文件缺失静默用 de440s，结果与请求不符。
         ephemeris_candidates = list(names)
     loaded: list[str] = []
     for name in ephemeris_candidates:
@@ -457,7 +457,7 @@ def _build_design_force_model(
     moon_degree: int,
     dyb: list[float] | None,
 ) -> tuple[Any, EphemerisSystem, dict[str, Any], list[str]]:
-    """构建设计链路的星历力模型，修正与长期预报共用同一份配置。
+    """构建设计流程的星历力模型，修正与长期预报共用同一份配置。
 
     ``perturbation`` 须是经 ``_resolve_design_perturbation`` 补齐的完整开关
     字典。返回 ``(ForceModel, EphemerisSystem, force_config, bodies)``。
@@ -524,7 +524,7 @@ def _ephemeris_result_status(
 
     星历修正的收敛判据只约束修正弧段内的拼接残差，不约束修正后首状态
     自由外推的长期行为。实测 150000 km 默认设计一年外推后逃逸到
-    1.6e7 km，修正残差仍在容差内；200000 km 在 109 次迭代后一年月距
+    1.6e7 km，修正残差仍在容差内。200000 km 在 109 次迭代后一年月距
     保持在 313100 km 以内。月距最大值超过设计振幅的阈值时把结果置
     ``DIVERGED``/``DIVERGENCE_DETECTED``，让工具面响应携带失败状态，
     同时保留 ``UserWarning`` 供进程内调用方即时发现。
@@ -613,8 +613,8 @@ def _build_ephemeris_table(
 ) -> EphemerisTable:
     """把传播结果组装成文本格式星历表（UTC + GCRS + 地月会合系）。
 
-    地月会合系为地心归一（月球在 +x 单位距离处；dro 轨道在该约定下
-    关于 x=1 近似对称）；内部转换器输出质心归一（月球在
+    地月会合系为地心归一（月球在 +x 单位距离处，dro 轨道在该约定下
+    关于 x=1 近似对称）。内部转换器输出质心归一（月球在
     1-mu），x 分量加 mu 平移对齐。
     """
     t_c = syn_j2000.cr3bp_system.characteristic_time
@@ -631,8 +631,8 @@ def _build_ephemeris_table(
     synodic = syn_j2000.batch_j2000_to_synodic(states, t_syn, et0)[:, :3]
     synodic[:, 0] += syn_j2000.cr3bp_system.mu
 
-    # ET→UTC 日历分量批量下沉 Rust（frame_convert.batch_et_to_utc_py）：
-    # 免去逐点 spiceypy.et2utc FFI + datetime.fromisoformat 字符串解析
+    # ET 换算为 UTC 日历分量的批量计算由 Rust 实现（frame_convert.batch_et_to_utc_py），
+    # 免去逐点 spiceypy.et2utc FFI 和 datetime.fromisoformat 字符串解析
     # （一年 8766 点的逐点 Python 循环）。
     from e2m2e.integrators import batch_et_to_utc_py, require_rust_extension
 
@@ -713,7 +713,7 @@ def _design_elfo(
     kernel_dir: str,
     verbose: bool,  # noqa: ARG001
 ) -> OrbitDesignResult:
-    """椭圆冻结轨道管线：经典根数 → 地心初值 → 全摄动传播 → 月心漂移分析。"""
+    """椭圆冻结轨道流程：由经典根数得到地心初值，做全摄动传播，再分析月心根数漂移。"""
 
     from ..forces import ForceModel
     from ..forces.force_mapping import perturbation_to_force_config  # noqa: I001
@@ -744,7 +744,7 @@ def _design_elfo(
     epoch_iso = _epoch_to_iso(request.epoch)
     et0 = spice.utc_to_et(epoch_iso)
 
-    # 力模型（与 CR3BP 管线同路径）
+    # 力模型（与 CR3BP 流程相同）
     sw = dict(perturbation)
     bodies = ["EARTH", "MOON"]
     if sw["sun_body"]:
@@ -767,7 +767,7 @@ def _design_elfo(
     fm.atol = 1e-12
     fm.max_step = 600.0
 
-    # 初值：月心根数 → 月心笛卡尔 → 叠加月球地心状态
+    # 初值：由月心根数换算为月心笛卡尔状态，再叠加月球地心状态
     moon_state = spice.get_body_state("MOON", et0, "J2000", "EARTH")
     seleno = _oe2cart(a, e, i_deg, 0.0, aop_deg, 0.0, MU_MOON)
     state0 = np.concatenate(
@@ -836,7 +836,7 @@ def _design_earth_orbit(
     kernel_dir: str,  # noqa: ARG001
     verbose: bool,  # noqa: ARG001
 ) -> OrbitDesignResult:
-    """近地类别管线：经典根数 → 地心初值 → 全摄动传播 → 实测类别。"""
+    """近地类别流程：由经典根数得到地心初值，做全摄动传播，再判定实测轨道类别。"""
     from .frozen_orbit import _oe2cart
 
     assert request.semi_major_axis is not None
@@ -965,23 +965,23 @@ def design_orbit(
     kernel_dir: str | None = None,
     verbose: bool = False,
 ) -> OrbitDesignResult:
-    """端到端设计标称轨道（dro/direct_prograde_orbit/nrho/Halo/Lyapunov/Lissajous/L4/L5/Axial/resonant_orbit/.../elliptical_lunar_frozen_orbit/近地三类）。
+    """设计标称轨道的完整流程（dro/direct_prograde_orbit/nrho/Halo/Lyapunov/Lissajous/L4/L5/Axial/resonant_orbit/.../elliptical_lunar_frozen_orbit/近地三类）。
 
-    通过 ``request.orbit_type`` 在内部分派管线：
+    按 ``request.orbit_type`` 选择以下计算流程：
 
-    - **CR3BP 类型** （dro/nrho/Halo/Lissajous/…）：CR3BP 初猜 → 星历修正
-      （多重打靶）→ 高精度长期预报。
-    - **L4/L5 三频李萨如**（l4/l5）：三角点线性化三模态（短周期、长周期、
-      垂直）一阶叠加初猜，面内振幅按约定均分给两个面内模态；三频不可约
+    - CR3BP 类型（dro/nrho/Halo/Lissajous/…）：先由 CR3BP 给出初猜，再做星历修正
+      （多重打靶），最后做高精度长期预报。
+    - L4/L5 三频李萨如（l4/l5）：三角点线性化三模态（短周期、长周期、
+      垂直）一阶叠加初猜，面内振幅按约定均分给两个面内模态。三频不可约
       没有闭合周期目标，不做 CR3BP 微分修正，初猜直接交星历固定时刻
       多重打靶精化（ADR 0071）。
-    - **elliptical_lunar_frozen_orbit**：经典开普勒根数构造初值 → 全摄动传播 → 月心根数漂移分析。
-    - **近地三类**：经典地球根数构造初值 → 全摄动传播 → 地心类别判定。
+    - elliptical_lunar_frozen_orbit：由经典开普勒根数构造初值，做全摄动传播，再分析月心根数漂移。
+    - 近地三类：由经典地球根数构造初值，做全摄动传播，再判定地心轨道类别。
 
     Args:
-        request: 请求对象——``api.DesignOrbitRequest``（经 model_validator
-            校验并填充默认值）或其他结构性满足 ``_DesignRequest`` 协议的对象。
-        spice: 已加载内核的 ``SPICEManager``；缺省自动创建并加载。
+        request: 请求对象，即 ``api.DesignOrbitRequest``（经 model_validator
+            校验并填充默认值），或其他按结构满足 ``_DesignRequest`` 协议的对象。
+        spice: 已加载内核的 ``SPICEManager``。缺省自动创建并加载。
         kernel_dir: SPICE 内核目录。
         verbose: 修正过程显示进度条。
 
@@ -1001,7 +1001,7 @@ def design_orbit(
             raise ValueError(
                 f"low_lunar_orbit direction 必须为 prograde 或 retrograde，当前 {direction!r}"
             )
-    # 低月轨按方向复用 direct_prograde_orbit 或 dro 的星历修正与采样口径，其余族即自身。
+    # 低月轨按方向复用 direct_prograde_orbit 或 dro 的星历修正与采样方式，其余族即自身。
     solver_type = sel
     if sel == "low_lunar_orbit":
         solver_type = "direct_prograde_orbit" if direction == "prograde" else "dro"
@@ -1011,15 +1011,15 @@ def design_orbit(
         load_design_kernels(spice, kernel_dir)
     kernel_dir = kernel_dir or default_kernel_dir()
 
-    # --- elliptical_lunar_frozen_orbit 管线 ---
+    # --- elliptical_lunar_frozen_orbit 流程 ---
     if sel == "elliptical_lunar_frozen_orbit":
         return _design_elfo(request, spice, kernel_dir, verbose)
 
-    # --- 近地类别管线 ---
+    # --- 近地类别流程 ---
     if sel in _EARTH_ORBIT_TYPES:
         return _design_earth_orbit(request, spice, kernel_dir, verbose)
 
-    # --- CR3BP 管线 ---
+    # --- CR3BP 流程 ---
     # model_validator 已按 orbit_type 填充默认值，此处构建 params dict
     _params_attrs = (
         "amplitude",
@@ -1047,7 +1047,7 @@ def design_orbit(
     dyb = request.dyb
     correction_method = request.correction_method
     correction_revolutions = request.correction_revolutions
-    # 修正方法已由请求校验层按族规范化（DesignOrbitRequest）；
+    # 修正方法已由请求校验层按族规范化（DesignOrbitRequest）。
     # 此处只拦截绕过校验的请求并抛 ValueError，不静默改写。
     if solver_type in SEGMENTED_CORRECTION_ORBIT_TYPES and correction_method != "segmented":
         raise ValueError(
@@ -1075,7 +1075,7 @@ def design_orbit(
     amplitude_km = float(params["amplitude"]) if params.get("amplitude") is not None else None
     jacobi = float(system.get_jacobi_constant(cr3bp_orbit.states[0]))
 
-    # --- 相位 → 历元状态，采样 patch points，转 J2000 ---
+    # --- 由相位得到历元状态，采样 打靶节点，再转 J2000 ---
     assert cr3bp_orbit.period is not None
     period = float(cr3bp_orbit.period)
     t_c = system.characteristic_time
@@ -1148,14 +1148,14 @@ def design_orbit(
 
     if correction_method == "segmented":
         # --- segmented：论文式分段打靶拼接（默认方法）---
-        # 整条 CR3BP 多圈 tile → 逐段独立转星历 → 远月点分层合并 → 逐段
+        # 整条 CR3BP 多圈 tile 先逐段独立转星历，再在远月点分层合并，最后逐段
         # 积分填满 et_grid。单点自由外推整个 duration 会发散，不可采用。
         from ..results import EphemerisCorrectionResult
 
-        # 收集 Rust force 序列。跳过 RelativisticCorrection（与
-        # ForceModel._STM_UNSUPPORTED_TYPES 对齐）：相对论修正的 STM
+        # 收集 Rust force 序列。跳过 RelativisticCorrection，与
+        # ForceModel._STM_UNSUPPORTED_TYPES 一致：相对论修正的 STM
         # 雅可比尚未实现（compiled.rs `_ => Err`），放进打靶并行区无法
-        # 积分 STM。注：sxform/spkezr 已走星历缓存，若未来补
+        # 积分 STM。注：sxform/spkezr 已使用星历缓存，若未来补
         # 雅可比，需同步注册 body/sxform 缓存键方可并入打靶。
         forces_py = []
         for entry in fm.list_forces():
@@ -1169,7 +1169,7 @@ def design_orbit(
         # 覆盖整条 duration 所需圈数（ceil 保证 et_grid 尾部有数据）
         n_rev = max(1, math.ceil(duration_sec / (period * t_c)))
         if sel == "lissajous" and cr3bp_orbit.states.shape[0] > 1:
-            # 准周期 Lissajous：重建覆盖 n_rev 圈的有界轨迹再插值采样
+            # 拟周期 Lissajous：重建覆盖 n_rev 圈的有界轨迹再插值采样
             if float(cr3bp_orbit.times[-1]) < (n_rev - 1e-9) * period:
                 cr3bp_orbit = design_lissajous(
                     int(params["collinear_point"]),
@@ -1185,7 +1185,7 @@ def design_orbit(
             )
         else:
             # 按 n_rev 圈重采样整条 tile（初猜）。采样策略按族覆盖
-            # （见 _patch_sampling_for）：Halo 近月点加密；nrho 与其余族等时间。
+            # （见 _patch_sampling_for）：Halo 近月点加密，nrho 与其余族等时间。
             # direct_prograde_orbit 不稳定，使用 64 点/圈缩短单弧。
             t_patch_syn_n, state_patch_syn_n = _sample_patch_points(
                 dynamics,
@@ -1201,15 +1201,15 @@ def design_orbit(
         )
         per_rev = len(t_patch_syn_n) // n_rev  # 每圈节点数（族策略下可能非 8）
         # 预采样星历缓存：打靶 + 逐段积分全程查三次样条表，不逐次调 cspice。
-        # 这是 2 年 50 圈 × 每圈 8 节点 × 50 迭代打靶能跑完的关键（否则
+        # 这是 2 年 50 圈 × 每圈 8 节点 × 50 迭代打靶能算完的关键（否则
         # 每步每力跨界查 SPICE，量级不可接受，且并发下触发 DAFFRNOTFOUND）。
-        # 帧对覆盖 GravityField 的 body-fixed→J2000（地月非球形需要）。
+        # 帧对覆盖 GravityField 由 body-fixed 到 J2000 的变换（地月非球形需要）。
         # 潮汐扰动体对：effective_coefficients 查 (perturber, central_body)
         # 在 J2000 的位置 + (input_frame, "J2000") 帧旋转，合成 body-fixed
-        # 位置。注册扰动体对确保 tide=1 下全程走缓存、零 cspice FFI。
+        # 位置。注册扰动体对确保 tide=1 下全程使用缓存、零 cspice FFI。
         # try/finally：缓存是进程级单例，用完必须清除避免污染后续调用。
-        # 扰动体→中心天体对（与 Rust perturbers_for_body 一致）：
-        #   EARTH → [SUN, MOON]，MOON → [EARTH]。
+        # 扰动体与中心天体的对应关系（与 Rust perturbers_for_body 一致）：
+        #   EARTH 对应 [SUN, MOON]，MOON 对应 [EARTH]。
         _perturber_map = {"EARTH": ["SUN", "MOON"], "MOON": ["EARTH"]}
         _perturber_names = {p for b in bodies for p in _perturber_map.get(b.upper(), [])}
         # 合并：原 bodies + 扰动体中未包含的天体（如 SUN），
@@ -1240,9 +1240,9 @@ def design_orbit(
                     verbose=verbose,
                 )
             except DesignNotConvergedError:
-                # nrho n_rev=2 回退：9:2 贴月共振成员（近月高
-                # ~1500 km）在 phase=0.5 下两段独立打靶后 seam 失配
-                # ~10^2 km，合并层不收敛；改为单段 2 圈（无合并层）可收敛。
+                # nrho n_rev=2 的备用方案：9:2 贴月共振成员（近月高
+                # ~1500 km）在 phase=0.5 下两段独立打靶后段间接口失配
+                # ~10^2 km，合并层不收敛。改为单段 2 圈（无合并层）可收敛。
                 # 反之 phase=0 端点单段不收敛、原路径可收敛，两种策略
                 # 互补，按失败自动切换。仅限 n_rev=2（多圈单段长弧打靶
                 # 另有收敛风险）。
@@ -1261,10 +1261,10 @@ def design_orbit(
                     verbose=verbose,
                 )
 
-            # 逐段积分填满 et_grid（下沉 Rust propagate_segments_py 并发积分）：
+            # 逐段积分填满 et_grid（由 Rust 的 propagate_segments_py 并发积分）：
             # 每段从修正后节点初值积分到下一节点。中间段
-            # mask 用右开区间（seam 整点只归后段），相邻段 t_eval 无重叠；
-            # 最后一段闭区间、t_span 终点延伸到 et_grid 尾部——打靶节点采样
+            # mask 用右开区间（段间接口处的整点只归后段），相邻段 t_eval 无重叠。
+            # 最后一段闭区间、t_span 终点延伸到 et_grid 尾部。原因是打靶节点采样
             # 不含圈终点（endpoint=False），et_grid 尾部可能超出最后节点，
             # 右开会把尾部点排除在段外，星历缺尾段数据（长度断言报错）。
             # Rust 侧输出逐点对应 t_eval（不追加段终点），无需截断即可保证
@@ -1311,8 +1311,8 @@ def design_orbit(
                 ],
                 axis=0,
             )
-            # 右开区间下段间无重叠，无需去重；去重反而会掩蔽 mask 回归（若改回
-            # 闭区间，seam 重复点被删、长度恢复一致，长度断言失效）。
+            # 右开区间下段间无重叠，无需去重。去重反而会掩蔽 mask 回归（若改回
+            # 闭区间，段间接口处的重复点被删、长度恢复一致，长度断言失效）。
         finally:
             spice.disable_ephem_cache()
 
@@ -1352,7 +1352,7 @@ def design_orbit(
     # --- 稳定轨道路径（dro 等）：Rust 多重打靶（速度加权）+ 长期预报 ---
     # 不稳定族（halo/nrho/direct_prograde_orbit）已由请求校验层规范化为 segmented，不会到达此路径。
     # Rust 打靶 + vel_weight（=pos_tol/vel_tol）：速度项加权后在容差尺度
-    # 与位置可比，LM 真正压速度连续到 <= 0.01 m/s，修正解落在准周期轨道上，
+    # 与位置可比，LM 才真正把速度跳变压到 <= 0.01 m/s，修正解落在拟周期轨道上，
     # 稳定轨道自由外推有界（不加权则位置项单边主导，产出速度跳变数十 m/s
     # 的断弧）。同时全程预制星历表（cspice 缓存）代替逐次 FFI。
     if correction_method not in ("two_level", "standard", "rust"):

@@ -10,7 +10,7 @@ use super::types::{Context, Member, Outcome, PeriodicOrbit};
 /// 会让修正发散：失败时步长减半重试，成功后恢复名义步长。
 const STEP_X0: f64 = 0.005;
 const MIN_STEP_X0: f64 = 1e-4;
-/// 单方向行走的步数预算（兜底；正常在成员满额或越过窗口边界处停止）。
+/// 单方向行走的步数预算（备用限制，正常在成员满额或越过窗口边界处停止）。
 const STEP_BUDGET: usize = 600;
 
 pub(crate) fn generate(
@@ -35,8 +35,8 @@ pub(crate) fn generate(
         Err(failure) => return Ok(failure_outcome("dro", member_limit, Vec::new(), failure)),
     };
 
-    // 窗口在种子振幅下方：x0 向月侧行走（振幅递减）；上方：向地侧行走
-    // （振幅递增）；跨种子窗口双向各走一段，仍是一次族生成调用。
+    // 窗口在种子振幅下方：x0 向月侧行走（振幅递减），上方：向地侧行走
+    // （振幅递增）。跨种子窗口双向各走一段，仍是一次族生成调用。
     let directions: &[f64] = if max_amplitude_km <= seed_amplitude {
         &[1.0]
     } else if min_amplitude_km >= seed_amplitude {

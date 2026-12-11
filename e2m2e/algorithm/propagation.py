@@ -39,7 +39,7 @@ _J2000_JD_TDB = 2451545.0
 
 #: 默认三体力模型（地球点质量引力 + 月球/太阳第三体引力）
 #:
-#: 注意：月球/太阳必须用 ``ThirdBodyGravity``——``PointMassGravity`` 假设状态
+#: 注意：月球/太阳必须用 ``ThirdBodyGravity``。``PointMassGravity`` 假设状态
 #: 以该天体为原点（中心项），地心传播下会把月心/日心引力错算成朝向地心，太阳
 #: mu 主导下任何合理轨道初值都会步长坍缩。见 ``force_mapping`` 文档约定。
 _DEFAULT_FORCE_CONFIG: dict[str, Any] = {
@@ -68,9 +68,9 @@ _DEFAULT_FORCE_CONFIG: dict[str, Any] = {
 
 
 def epoch_to_et(spice: SPICEManager, epoch: Any) -> float:
-    """UTC 历元 → SPICE et 秒（TDB past J2000）。
+    """由 UTC 历元换算为 SPICE et 秒（TDB past J2000）。
 
-    接受 UTC ISO 字符串或 ``[年, 月, 日, 时, 分, 秒]`` 6 元组；不支持的格式
+    接受 UTC ISO 字符串或 ``[年, 月, 日, 时, 分, 秒]`` 6 元组。不支持的格式
     抛 ``ValueError``。实现唯一（原 ``propagate_orbit`` 内联块抽出，供
     facade 等调用方复用）。
 

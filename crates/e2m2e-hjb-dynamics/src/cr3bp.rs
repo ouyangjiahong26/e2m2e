@@ -1,7 +1,7 @@
 //! 地月会合系无量纲平面 CR3BP 的 HJB Hamiltonian。
 //!
 //! 标准无量纲化：长度单位为主星间距，时间单位使会合系角速度 omega = 1。
-//! 质量比 mu 为唯一动力学参数；主星（质量 1-mu）固定在 x = -mu，
+//! 质量比 mu 为唯一动力学参数。主星（质量 1-mu）固定在 x = -mu，
 //! 次星（质量 mu）固定在 x = 1-mu。状态 (x, y, vx, vy)，无控动力学：
 //!
 //! ```text
@@ -10,7 +10,7 @@
 //! ```
 //!
 //! r1、r2 为到两主星的距离。公式与 e2m2e-forces 的 `cr3bp_eom`
-//! （`CR3BPDynamics` 的 Rust 移植）逐项一致，对拍见
+//! （`CR3BPDynamics` 的 Rust 移植）逐项一致，数值比对见
 //! `tests/cr3bp_parity.rs`。
 
 use e2m2e_levelset::grid::Grid;
@@ -87,7 +87,7 @@ impl Cr3bpSynodic {
     ///
     /// 位置维（0、1）：partial H/partial p_r = v，包络 |v|，精确。
     /// 速度维（2、3）：partial H/partial p_v = g(x) + u\*，||u\*|| <= a，
-    /// 包络 |g_d(x)| + a；不要求 p 的取值盒覆盖全部推力方向，
+    /// 包络 |g_d(x)| + a。不要求 p 的取值盒覆盖全部推力方向，
     /// 是比真实逐盒极大值略保守的上界，耗散安全。
     pub fn partial_bound_at(&self, state: [f64; 4], dim: usize) -> f64 {
         let f = self.vector_field(state);
@@ -176,7 +176,7 @@ mod tests {
         }
     }
 
-    /// 共线平动点 L1/L2/L3：在 y = 0 轴上一分法求 partial Omega/partial x = 0 的根
+    /// 共线平动点 L1/L2/L3：在 y = 0 轴上用二分法求 partial Omega/partial x = 0 的根
     /// （括号区间取 DE421 地月质量比下文献位置的邻域），该点无控加速度为零。
     /// y = 0 时 ay 自动为零，只需验证 ax。
     #[test]

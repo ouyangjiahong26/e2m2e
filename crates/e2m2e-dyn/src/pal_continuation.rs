@@ -1,13 +1,13 @@
 //! 伪弧长延拓（PAL）数值内核（纯 Rust，无 pyo3）。
 //!
-//! 从 Python `e2m2e/algorithm/solver/continuation.py` 下沉的数值迭代部分：
+//! 从 Python `e2m2e/algorithm/solver/continuation.py` 移入 Rust 的数值迭代部分：
 //! XZ 平面对称约束的 F/dF 组装、约束雅可比零空间切向量、
 //! PAL 牛顿迭代。轨道族编排（微分修正、方向反馈、停滞检测、物理合理性
 //! 检查）留 Python 侧。
 //!
 //! 与 numpy 参照实现的对应关系：
 //!
-//! - 零空间用**广义叉积**（3×4 矩阵行向量的 4 维叉积，各 3×3 余子式）
+//! - 零空间用广义叉积（3×4 矩阵行向量的 4 维叉积，各 3×3 余子式）
 //!   而非 SVD：满秩 3×4 矩阵的零空间一维，两者同向（符号约定各自
 //!   任意，由调用方在与上一步同向化时吸收，与 numpy 路径一致）。
 //! - 4×4 牛顿步用部分主元高斯消元（同 `multiple_shooting` 的手写小
@@ -48,7 +48,7 @@ pub struct PalNewtonOutcome {
 /// XZ 平面对称轨道的约束向量与雅可比（对应 Python
 /// `compute_F_and_dF_symmetric_xz_plane`）。
 ///
-/// 自由变量 `x = [rx, rz, vy, T/2]`；`F = [vx; vz; ry]`（半周期末端状态）；
+/// 自由变量 `x = [rx, rz, vy, T/2]`。`F = [vx; vz; ry]`（半周期末端状态）。
 /// `dF` 前三列取 STM 相应列，第四列取末端状态导数。
 pub fn f_df_symmetric_xz_plane(
     mu: f64,
@@ -162,7 +162,7 @@ pub fn f_df_tangent(
     })
 }
 
-/// 部分主元高斯消元解 4×4 线性系统 `a·x = b`；主元精确为零返回 `None`
+/// 部分主元高斯消元解 4×4 线性系统 `a·x = b`。主元精确为零返回 `None`
 /// （对应 numpy `np.linalg.solve` 抛 `LinAlgError`）。
 fn solve4(a: [[f64; 4]; 4], b: [f64; 4]) -> Option<[f64; 4]> {
     let mut m = a;
@@ -212,7 +212,7 @@ fn solve4(a: [[f64; 4]; 4], b: [f64; 4]) -> Option<[f64; 4]> {
 ///
 /// 从预测点 `x_start` 出发，迭代解 `G = [F; (Xnew - x_ref)·tangent_ref - ds] = 0`。
 /// 每迭代：在当前 `x_new` 处算 F/dF 与切向量（与 `tangent_ref` 同向化），
-/// **先判收敛**（`||F|| < tol` 即停，与 numpy 参照次序一致），再解 4×4
+/// 先判收敛（`||F|| < tol` 即停，与 numpy 参照次序一致），再解 4×4
 /// 牛顿步、按 [`NEWTON_STEP_CLIP`] 裁剪后更新。
 #[allow(clippy::too_many_arguments)]
 pub fn pal_newton_step(

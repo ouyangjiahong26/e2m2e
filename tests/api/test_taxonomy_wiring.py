@@ -1,7 +1,7 @@
-"""分类学打标接线测试：入库打标、冲突告警、索引列、响应富化、成员提升继承。
+"""分类学打标的接入测试：入库打标、冲突告警、索引列、响应补标签、成员提升继承。
 
-族对象由随包 baseline 真实成员组装（单状态 + 周期，与生产 ingest 输入
-同构），不依赖设计管线的重型生成；RO 方向用例例外，构造一条精确逆行
+族对象由随包 baseline 真实成员组装（单状态 + 周期，与包内 ingest 的输入
+同构），不依赖设计计算流程的重型生成。RO 方向用例例外，构造一条精确逆行
 成员作为单成员族。
 """
 
@@ -30,7 +30,7 @@ BASELINE_DIR = Path(__file__).resolve().parents[2] / "datasets" / "catalog_basel
 
 
 def _baseline_member(name: str) -> Orbit:
-    """取 baseline 的首个成员并补上周期，与生产 ingest 的单点输入同构。"""
+    """取 baseline 的首个成员并补上周期，与包内 ingest 的单点输入同构。"""
     meta = json.loads((BASELINE_DIR / f"baseline-{name}.json").read_text(encoding="utf-8"))
     bundle = np.load(BASELINE_DIR / f"baseline-{name}.npz")
     system = CR3BPSystem(mu=Datum.DE421.mu, primary="earth", secondary="moon")
@@ -91,7 +91,7 @@ def test_family_record_quasi_periodic_family_gets_empty_labels():
 
 
 def test_family_records_leave_orbit_class_empty():
-    """CR3BP 周期族记录只带族标签，orbit_class 留空（ADR 0068 决策 6）。"""
+    """CR3BP 周期族的轨道记录只带族标签，orbit_class 留空（ADR 0068 决策 6）。"""
     family, request = _family_from_baseline("dro", "dro")
     _, records = _record(family, request)
     assert all(meta["classification"]["orbit_class"] is None for meta, _arrays in records)
@@ -222,7 +222,7 @@ def test_low_lunar_family_direction_mismatch_warns_and_keeps_measured(caplog):
 
 
 def test_low_lunar_payload_enrichment_uses_request_direction(caplog):
-    """族生成响应富化按请求方向收窄期望集，方向不符走冲突告警。"""
+    """族生成响应补标签时按请求方向收窄期望集，方向不符走冲突告警。"""
     family, _ = _low_lunar_family("dro", "prograde")
     with caplog.at_level(logging.WARNING, logger="e2m2e.api.catalog_ingest"):
         response = _family_generation_payload(family, direction="prograde")
@@ -256,7 +256,7 @@ def test_low_lunar_design_record_uses_request_direction(caplog):
 
 
 def test_store_roundtrip_members_carry_labels(tmp_path):
-    """入库 → 索引摘要带标签；族成员逐条入库（ADR 0045）。"""
+    """入库后索引摘要带标签。族成员逐条入库（ADR 0045）。"""
     family, request = _family_from_baseline("dro", "dro")
     _, records = _record(family, request)
     store = CatalogStore(tmp_path / "catalog")

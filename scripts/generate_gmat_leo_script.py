@@ -1,7 +1,7 @@
-"""生成与 e2m2e LEO 传播对齐的 GMAT 脚本。
+"""生成与 e2m2e LEO 传播设置一致的 GMAT 脚本。
 
 当前环境未安装可运行的 GMAT 二进制，本脚本只负责生成 `.script` 文件
-并返回调用命令；运行 GMAT 后可用 ``compare_with_gmat.py`` 做对比。
+并返回调用命令。运行 GMAT 后可用 ``compare_with_gmat.py`` 做对比。
 """
 
 from __future__ import annotations
@@ -161,8 +161,8 @@ def generate_gmat_script(
         lines.append(f"% {fm_name}.AtmosphereModel.F107 = {fm['f107']};")
         lines.append(f"% {fm_name}.AtmosphereModel.MagneticIndex = {fm['ap']};")
     elif fm["drag_model"] == "MSISE90":
-        # GMAT 的 MSISE90 是 MSISE-1990（非 NRLMSISE-00）；与 e2m2e 侧的对拍
-        # 差异主要来自模型版本与 F10.7/Ap 预处理，见 ADR 0049。
+        # GMAT 的 MSISE90 是 MSISE-1990（非 NRLMSISE-00）。与 e2m2e 侧数值比对
+        # 的差异主要来自模型版本与 F10.7/Ap 预处理，见 ADR 0049。
         lines.append(f"{fm_name}.Drag                                   = MSISE90;")
         lines.append(f"{fm_name}.AtmosphereModel                        = MSISE90;")
         lines.append(f"{fm_name}.AtmosphereModel.F107                   = {fm['f107']};")

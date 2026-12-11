@@ -1,6 +1,6 @@
 """中心乘子对选取的合成谱测试。
 
-按 ADR 0055 口径，被测对象是纯函数（单值矩阵与流方向），断言按特征结构
+按 ADR 0055 的约定，被测对象是纯函数（单值矩阵与流方向），断言按特征结构
 定义（单位模、辐角、法向支撑），全部用合成矩阵，不做动力学传播。
 """
 
@@ -20,11 +20,11 @@ _FLOW = np.array([1.0, 0.0, 0.0, 0.0, 0.0, 0.0])
 def _planar_matrix(alpha: float, hyperbolic_log: float) -> np.ndarray:
     """平面周期轨道形态的单值矩阵。
 
-    分量序 (x, y, z, vx, vy, vz)：面内块 (x, y, vx, vy) 含平凡若尔对与
+    分量序 (x, y, z, vx, vy, vz)：面内块 (x, y, vx, vy) 含平凡若尔当对与
     双曲对，法向块 (z, vz) 为转角 alpha 的旋转。
     """
     matrix = np.eye(6)
-    matrix[0, 3] = 1.0  # 平凡若尔对（流方向特征值为 1）
+    matrix[0, 3] = 1.0  # 平凡若尔当对（流方向特征值为 1）
     matrix[1, 1] = np.exp(hyperbolic_log)
     matrix[4, 4] = np.exp(-hyperbolic_log)
     cos, sin = np.cos(alpha), np.sin(alpha)

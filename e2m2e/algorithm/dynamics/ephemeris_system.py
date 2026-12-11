@@ -47,7 +47,7 @@ class EphemerisSystem(System):
             spice: 已完成内核加载的 SPICE 管理器实例。
             origin: 参考原点天体，所有位置矢量将相对于此天体计算。
             frame: 参考坐标系名称，用于确定位置矢量的坐标框架。
-            coordinate_system: 可选的默认坐标系；用于 ForceModel 传播。
+            coordinate_system: 可选的默认坐标系。用于 ForceModel 传播。
         """
         self.bodies = list(bodies)
         self.spice = spice

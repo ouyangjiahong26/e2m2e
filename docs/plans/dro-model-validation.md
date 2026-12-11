@@ -1,31 +1,31 @@
 # 星历 DRO 模型的三组验证复现（A1 到 C0a）
 
-研究包 `dro_ephem_model_20261206` 的 `validation/dm_val_*` 是规格。
-本报告由 `scripts/research/run_validation.py` 的产物摘要生成，
+研究包 `dro_ephem_model_20261206` 的 `validation/dm_val_*` 是复现所依据的原始定义。
+本报告由 `scripts/research/run_validation.py` 的结果文件摘要生成，
 表格给出实测值、研究记录与相对差。研究记录按 ADR 0055 只作人工对照，不属于断言。
 
-## 数据与口径
+## 数据与定义
 
-| 参考轨道 | 产物目录 | 字段 |
+| 参考轨道 | 结果文件目录 | 字段 |
 | --- | --- | --- |
 | S46m | `scripts/research/output/validation_s46m` | a1_fourier、a3_nonlinear、b2_action_drift、b3_phase_shift、b4_family、c0a_targets |
 | S46b | `scripts/research/output/validation_s46b` | a1_fourier、a3_nonlinear、b2_action_drift、b3_phase_shift、c0a_targets |
 
 ## A1：B 元素的 Fourier 与格点
 
-格点比例给出两个口径：全部正频率线的平方幅度占比，以及各元素最强一条线的占比。研究记录没有写明用的是哪一个口径。
+参考轨道的谱线分格点谱线与自由谱线两类，格点谱线是频率落在 m omega_D + k omega_E 格点上的谱线。格点比例给出两种定义：全部正频率谱线的平方幅度占比，以及各元素最强一条谱线的占比。研究记录没有写明用的是哪一种。
 
-| 参考轨道 | 格点平方幅度占比 | 首线占比 | 格点线 / 总谱线 | 面内列截断残差 | 面外列截断残差 |
+| 参考轨道 | 格点平方幅度占比 | 首线占比 | 格点谱线 / 总谱线 | 面内列截断残差 | 面外列截断残差 |
 | --- | --- | --- | --- | --- | --- |
 | S46m | 0.5879 | 0.8217 | 322 / 540 | 0.033 到 0.190 | 0.142 |
 | S46b | 0.9991 | 1.0000 | 467 / 540 | 0.035 到 0.156 | 0.134 |
 
 研究记录（S46m）：平方幅度的 91.5% 在格点上，面内列截断残差 9% 到 20%。
-S46m 的长期 B 取自 #992 的 ±140 年选取，尺寸列带剪切漂移。对同一 B 做 10 年剪切规范修正后，全部线与首线口径分别升到 0.69 与 0.91，说明余下的差异主要来自 B 的选取窗口与规范，不是格点分类口径。
+S46m 的长期准 Floquet 变换 B(t)（把参考轨道邻域的线性化相对运动化为常数标准形的时变辛变换）取自 #992 的 ±140 年选取，尺寸列带剪切漂移。对同一 B(t) 做 10 年剪切规范修正后，全部线与首线两种定义下分别升到 0.69 与 0.91，说明余下的差异主要来自 B(t) 的选取窗口与规范，不是格点分类的定义。
 
 ## A3：非线性传播
 
-1 km 面内轨迹的相对位置误差（完整模型相对标准型预测）。
+1 km 面内轨迹的相对位置误差，取完整模型结果与标准形预测之差。
 研究记录取自 S46m，S46b 行只作量级对照。
 S46m 离 8 阶面内共振只有约 4 km，二阶漂移系数对参考轨道与共振点的距离很敏感，两条参考轨道是各自独立构造的，残余误差的相对差不宜按逐位一致要求。
 
@@ -81,7 +81,7 @@ S46m 离 8 阶面内共振只有约 4 km，二阶漂移系数对参考轨道与�
 
 ## B2：作用量守恒与二阶漂移
 
-系数随 B 的规范缩放，不同窗口的 B 不能直接比较。
+系数随 B(t) 的规范缩放，不同窗口的 B(t) 不能直接比较。
 
 | 参考轨道 | 面内系数 | 面外系数 | 混合系数 | 记录（S46m）面内 | 记录面外 | 记录混合 |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -92,7 +92,7 @@ S46m：作用量相对变化中位数 Ap 0.0070，Av 1.1985e-04，尺寸 0.1547 
 
 S46b：作用量相对变化中位数 Ap 0.0064，Av 9.6794e-05，尺寸 0.1550 km。1 km 振幅的沿轨漂移（面内、面外、混合）0.0017、-0.0191、-0.0268 km/年。
 
-## B3：时间平移基的 Floquet 缺陷
+## B3：时间平移变换的 Floquet 缺陷
 
 | 参考轨道 | 0 | 0.01 | 0.1 | 0.3 | 1 | 1.57 | 3.14 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -104,7 +104,7 @@ S46b：作用量相对变化中位数 Ap 0.0064，Av 9.6794e-05，尺寸 0.1550 
 
 ## B4：族方向
 
-| 参考轨道 | 邻近轨道 | 真值 km | 读数 km | 标准差 km | 面内 km | 面外 km | 相对差 |
+| 参考轨道 | 邻近轨道 | 真值 km | 参数读数 km | 标准差 km | 面内 km | 面外 km | 相对差 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | S46m | S46b | 685.0 | 681.9 | 55.6 | 849.1 | 33.13 | -0.4% |
 
@@ -112,14 +112,14 @@ S46b：作用量相对变化中位数 Ap 0.0064，Av 9.6794e-05，尺寸 0.1550 
 
 ## C0a：22 个检验目标
 
-参数精度下限取参考轨道自身匹配读数的均方根抖动：
+参数精度下限取参考轨道自身匹配模式参数读数的均方根抖动（匹配模式是取环面上内相位相同的点作基准的六参数换算方式）：
 
 | 参考轨道 | 尺寸 km | 面内 km | 面外 km | 沿轨 km | 记录尺寸 km | 记录面内 km |
 | --- | --- | --- | --- | --- | --- | --- |
 | S46m | 2.91 | 9.24 | 0.45 | 3.83 | 2.830 | 8.500 |
 | S46b | 1.01 | 3.35 | 0.27 | 1.46 | 1.010 | 3.200 |
 
-各目标的匹配读数相对真值的均方根误差：
+各目标匹配模式的参数读数相对真值的均方根误差：
 
 | 参考轨道 | 编号 | 说明 | 有效样本 | 尺寸 km | 面内 km | 面外 km | 沿轨 km |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -168,11 +168,11 @@ S46b：作用量相对变化中位数 Ap 0.0064，Av 9.6794e-05，尺寸 0.1550 
 | S46b | 21 | 面外 1 km | 3654 | 1.01 | 3.35 | 0.19 | 1.71 |
 | S46b | 22 | 面外 10 km | 3654 | 1.01 | 3.35 | 0.17 | 90.01 |
 
-沿轨列把匹配口径的读数与构造口径的真值相减：d_theta 为 0 的目标按同步口径构造，沿轨真值为 0，读数取匹配口径的 d_s，均方根反映两种口径的差而不是读数误差，沿轨精度以上表的精度下限为准。d_theta 不为 0 的目标两种口径一致。
+沿轨列把匹配模式的参数读数与目标构造时的真值相减：d_theta 为 0 的目标按同步模式构造，沿轨真值为 0，参数读数取匹配模式的 d_s，均方根反映两种模式之间的差而不是参数读数误差，沿轨精度以上表的精度下限为准。d_theta 不为 0 的目标两种模式下一致。
 
 ## 复跑
 
-各参考轨道的运行命令取自产物 manifest 的 command 字段，输入 manifest 在命令里。
+各参考轨道的运行命令取自结果文件 manifest 的 command 字段，输入 manifest 在命令里。
 
 ```bash
 /home/po3/codes/e2m2e/.venv/bin/python scripts/research/run_validation.py --reference S46m --long-term-b /home/po3/codes/e2m2e-research/artifacts/issue992/long_term_b_s46m/manifest.json --torus /home/po3/codes/e2m2e-research/artifacts/issue997/ephem_dro_torus_s46m/manifest.json --six-parameter /home/po3/codes/e2m2e-research/artifacts/issue993/six_parameter_s46m/manifest.json --stages a1,a3,b2,b3,b4,c0a --years 100 --workers 160 --neighbor-name S46b --neighbor-orbit /home/po3/codes/e2m2e-research/artifacts/issue1002/s46b/reference/manifest.json --output scripts/research/output/validation_s46m
@@ -182,7 +182,7 @@ S46b：作用量相对变化中位数 Ap 0.0064，Av 9.6794e-05，尺寸 0.1550 
 /home/po3/codes/e2m2e/.venv/bin/python scripts/research/run_validation.py --reference S46b --long-term-b /home/po3/codes/e2m2e-research/artifacts/issue1002/s46b/long_term_b/manifest.json --torus /home/po3/codes/e2m2e-research/artifacts/issue1002/s46b/torus/manifest.json --six-parameter /home/po3/codes/e2m2e-research/artifacts/issue1002/s46b/six_parameter/manifest.json --orbit /home/po3/codes/e2m2e-research/artifacts/issue1002/s46b/reference/manifest.json --corrected --stages a1,a3,b2,b3,c0a --years 100 --workers 160 --output scripts/research/output/validation_s46b
 ```
 
-报告由各产物目录的 manifest 生成：
+报告由各结果文件目录的 manifest 生成：
 
 ```bash
 .venv/bin/python scripts/research/run_validation.py --report --report-from scripts/research/output/validation_s46m scripts/research/output/validation_s46b --output docs/plans/dro-model-validation.md
@@ -190,7 +190,7 @@ S46b：作用量相对变化中位数 Ap 0.0064，Av 9.6794e-05，尺寸 0.1550 
 
 ## 结论与限制
 
-- 三组验证都在研究包的规格上重算，产物带 manifest 与校验和。
+- 三组验证都按研究包的定义重算，结果文件带 manifest 与校验和。
 - 研究记录只作人工对照。逐项数值的相对差随参考轨道、窗口与规范变化，
   报告给出现值，不把研究记录写成断言。
 - 100 年长弧不在默认 pytest 内。复跑命令见 `scripts/research/run_validation.py` 的模块文档。

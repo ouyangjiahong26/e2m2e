@@ -72,7 +72,7 @@ impl Hamiltonian for DoubleIntegrator {
         dim: usize,
     ) -> ArrayD<f64> {
         match dim {
-            // partial H/partial p_1 = -x_2 → |alpha| = |x_2|。
+            // partial H/partial p_1 = -x_2，故 |alpha| = |x_2|。
             0 => ArrayD::from_shape_fn(grid.shape(), |idx| grid.axis(1)[idx[1]].abs()),
             // partial H/partial p_2 = ±inputBound。
             1 => ArrayD::from_elem(grid.shape(), self.input_bound.abs()),

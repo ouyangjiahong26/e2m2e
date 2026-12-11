@@ -7,7 +7,7 @@
 
 延拓实现共三处：``solver/continuation.py``（通用自然参数 + 伪弧长延拓）、
 本模块（Halo 族专用编排）、``family/planar_continuation.py``（平面平动点
-全周期 PAL 适配器）；分工保留不合并（#747、#748）。
+全周期 PAL 适配器）。分工保留不合并（#747、#748）。
 """
 
 from __future__ import annotations
@@ -277,11 +277,11 @@ def halo_dc_config_selector(
     """构造 PAL 每步微分修正配置选择器（dc_scheme 选支逻辑住 family）。
 
     返回闭包 ``(sv0_corr, x0_last, z0_last, retry=False) -> CorrectionConfig | None``：
-    - ``matlab_halo_type1``：首试固定 x0（halo_fixed_x0）；首试失败重试固定 z0。
+    - ``matlab_halo_type1``：首试固定 x0（halo_fixed_x0）。首试失败重试固定 z0。
     - ``matlab_halo_type2``：按 |Delta x0| 与 |Delta z0| 较大者
-      切 halo_fixed_x0 / halo_fixed_z0；无重试。
+      切 halo_fixed_x0 / halo_fixed_z0。无重试。
     - 其余（含 ``adaptive``，未知 scheme 同此）：切 symmetric_3d_fixed_x0 /
-      symmetric_xz_fixed_z0；无重试。
+      symmetric_xz_fixed_z0。无重试。
     """
 
     def select(

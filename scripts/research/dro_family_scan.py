@@ -1,36 +1,36 @@
 #!/usr/bin/env python
-"""DRO 家族参数化适用区间扫描（#1000）。
+"""DRO 族六参数表征的适用区间扫描（#1000）。
 
-在 4.4 到 4.8 万 km 的候选区间取五到七个成员，覆盖 S46m 与 S46b，按四条门槛判定
-参数化是否成立，给出通过区间与失效模式。成员由 S46m 的 Floquet 起点基沿尺寸方向
-延拓得到，自由模态用模态投影牛顿清理（研究包 ``substitute/dm_seed_clean`` 与
-``dm_mpn_step``），其余链路复用 #991 到 #999 的脚本。
+在 4.4 到 4.8 万 km 的候选区间取五到七个成员，覆盖 S46m 与 S46b，按四条判据判定
+六参数表征是否成立，给出通过区间与失效模式。成员由 S46m 的起始变换 B0 沿尺寸方向
+延拓得到，自由模态用模态投影牛顿法消去（研究包 ``substitute/dm_seed_clean`` 与
+``dm_mpn_step``），其余计算流程复用 #991 到 #999 的脚本。
 
-门槛
+判据
 ----
 
 1. 参考构造收敛且节点连续性优于 1e-14。
-2. 长期 B 的结构成立，A2 的 D 常数性残差不超过 1e-10。
-3. 全时段频谱的三条自由线都小于 1 km，近共振指数与记录同量级。
+2. 长期准 Floquet 变换 B(t) 的结构成立，A2 的 D 常数性残差不超过 1e-10。
+3. 全时段频谱的三条自由谱线都小于 1 km，近共振指数与研究记录同量级。
 4. 环面三维 rms 小于 10 km，参数往返优于 1e-10，10 个频闪周期的作用量漂移小于 1%。
 
-产物
+结果文件
 ----
 
-每个成员一个目录，含种子、起点基、全时段参考轨道与频谱、全时段长期 B、环面与
-成员摘要。扫描根目录写 ``members.json``、``manifest.json``、``SHA256SUMS`` 与
-``size_error.svg``。产物目录不属于仓库，不要提交。
+每个成员一个目录，含种子、起始变换、全时段参考轨道与频谱、全时段的长期准 Floquet
+变换 B(t)、环面与成员摘要。扫描根目录写 ``members.json``、``manifest.json``、
+``SHA256SUMS`` 与 ``size_error.svg``。结果文件目录不属于仓库，不要提交。
 
 运行
 ----
 
-重计算，默认 pytest 不跑::
+计算量大，默认 pytest 不执行::
 
     .venv/bin/python scripts/research/dro_family_scan.py --run \\
         --output ~/codes/e2m2e-research/artifacts/issue1000 \\
         --base-floquet ~/codes/e2m2e-research/artifacts/issue995/floquet_start_s46m/manifest.json
 
-S46m 可复用 #998 与 #997 的产物，省去全时段重算::
+S46m 可复用 #998 与 #997 的结果文件，省去全时段重算::
 
     --s46m-reference .../issue998/ephem_dro_s46m_full \\
     --s46m-b .../issue998/long_term_b_s46m_full \\
@@ -155,7 +155,7 @@ CANDIDATE_SIZES_KM = (44600.0, 46087.0, 46772.0, 47400.0, 48000.0)
 CONTINUITY_LIMIT = 1e-14
 #: A2 的 D 常数性残差上限。
 A2_TOLERANCE = 1e-10
-#: 自由线上限，km。
+#: 自由谱线上限，km。
 FREE_LINE_LIMIT_KM = 1.0
 #: 环面三维 rms 上限，km。
 TORUS_RMS_LIMIT_KM = 10.0
@@ -163,13 +163,13 @@ TORUS_RMS_LIMIT_KM = 10.0
 ACTION_DRIFT_LIMIT = 0.01
 #: 全时段参考轨道的窗口，年。
 FULL_SPAN_YEARS = (-449.0, 600.0)
-#: 低阶共振的阶数上限，口径同研究包 ``dm_family_map`` 的 nPV。
+#: 低阶共振的阶数上限，与研究包 ``dm_family_map`` 的 nPV 相同。
 RESONANCE_MAX_ORDER = 5
-#: 全时段频谱的格点阶数上限，口径同研究包 ``dm_lw_spectrum`` 的缺省。
+#: 全时段频谱的格点阶数上限，与研究包 ``dm_lw_spectrum`` 的缺省值相同。
 SPECTRUM_MAX_ORDER = 14
 #: 模态投影窗口的块间连续性判据。自由模态幅度以 km 计，1e-10 的块间缺陷远低于
-#: 共振线可分辨的精度，同时避免坏种子在 1e-12 上耗尽牛顿轮数。
-MPN_CONTINUITY_TOLERANCE = 1e-10
+#: 共振谱线可分辨的精度，同时避免不良种子在 1e-12 上耗尽牛顿迭代轮数。
+MODAL_PROJECTION_NEWTON_CONTINUITY_TOLERANCE = 1e-10
 #: 近共振指数的研究记录（S46m 取 #998 的全时段结果，S46b 取研究包记录）。
 RECORDED_INDICES: dict[str, tuple[float, float, float]] = {
     "S46m": (9.346220373300804, 0.0553887531352993, 0.36167680988878753),
@@ -194,7 +194,7 @@ S46B_PRESET = ReferenceOrbitPreset(
     mean_moon_distance_km=46772.0,
     expect={},
 )
-#: 规范化标准的参考剪切系数，只用于 S46m 的记录对照。
+#: 归一化标准下的参考剪切系数，只用于 S46m 的记录对照。
 S46M_RECORDED_KAPPA_FULL = -0.69793
 #: 研究包记录的规范不变量，用于 S46m 的记录对照。
 S46M_RECORDED_INVARIANTS = {
@@ -211,17 +211,17 @@ _FIGURE_NAME = "size_error.svg"
 
 
 @dataclass(frozen=True)
-class MpnStep:
-    """一次模态投影牛顿步的结果。
+class ModalProjectionNewtonStep:
+    """模态投影牛顿法一步的结果。
 
     Attributes:
         x: 修正后的初值。
         omega_d: 格点基频，rad/TU。
-        line_p: 面内自由线，rad/TU。
-        line_v: 面外自由线，rad/TU。
-        amp_p_km: 面内自由线的谐波幅度，km。
+        line_p: 面内自由谱线，rad/TU。
+        line_v: 面外自由谱线，rad/TU。
+        amp_p_km: 面内自由谱线的谐波幅度，km。
         amp_modal_km: 面内模态幅度，km。
-        amp_v_km: 面外自由线的谐波幅度，km。
+        amp_v_km: 面外自由谱线的谐波幅度，km。
         mean_km: 窗口内平均月心距，km。
         escaped: 窗口内是否逃逸。
         correction_km: 初值修正的位置分量，km。
@@ -252,7 +252,7 @@ class MemberMetrics:
         omega_d: 格点基频，rad/TU。
         nu_p: 面内椭圆频率，rad/TU。
         nu_v: 面外椭圆频率，rad/TU。
-        free_lines_km: 三条自由线，km。
+        free_lines_km: 三条自由谱线，km。
         i_p: 面内近共振指数。
         i_v: 面外近共振指数。
         i_t: 扭转指数。
@@ -263,16 +263,16 @@ class MemberMetrics:
         a2_median: A2 残差的中位数。
         continuity_max: 节点连续性缺陷的最大值。
         reference_converged: 参考构造是否收敛。
-        structure_passed: 长期 B 的结构验收是否全部通过。
-        lambda0: 长期 B 的平衡规范尺度。
+        structure_passed: 长期准 Floquet 变换 B(t) 的结构验收是否全部通过。
+        lambda0: 长期准 Floquet 变换 B(t) 的平衡规范尺度。
         invariants: 规范不变量。
         gauge_scale: 相对研究记录的规范尺度，只在有记录时给出。
         resonance_km: 最近低阶共振距离，km。
         resonance: 最近共振的组合说明。
         failure: 构造阶段的失败原因，成功时为 None。
-        checks: 逐条门槛的 ``(名称, 实测值, 判据, 是否通过)``。
-        passed: 四条门槛是否全部通过。
-        failure_modes: 未通过的门槛名。
+        checks: 逐条判据的 ``(名称, 实测值, 判据, 是否通过)``。
+        passed: 四条判据是否全部通过。
+        failure_modes: 未通过的判据名。
     """
 
     label: str
@@ -406,7 +406,7 @@ def _indices_same_order(label: str, values: tuple[float, float, float]) -> bool:
 
 
 def evaluate_member(row: MemberMetrics) -> MemberMetrics:
-    """按四条门槛判定一个成员，写回 checks、passed 与 failure_modes。"""
+    """按四条判据判定一个成员，写回 checks、passed 与 failure_modes。"""
     if row.failure is not None:
         row.checks = []
         row.passed = False
@@ -449,7 +449,7 @@ def evaluate_member(row: MemberMetrics) -> MemberMetrics:
 
 
 def passing_interval(rows: Sequence[MemberMetrics]) -> tuple[float, float] | None:
-    """通过成员的最长连续尺寸区间，区间内不能夹着未通过的成员。
+    """通过成员的最长连续尺寸区间，区间内不含未通过的成员。
 
     没有通过成员时返回 None。按平均月心距排序后遍历全部成员，遇到未通过成员就清空
     当前区间，因此失败的成员会把区间切开。
@@ -484,7 +484,7 @@ def _svg_text(x: float, y: float, text: str, *, size: int = 12, anchor: str = "s
 
 
 def render_svg(rows: Sequence[MemberMetrics], path: str | os.PathLike[str]) -> Path:
-    """画尺寸误差图：上格是 km 量纲的自由线与环面残差，下格是无量纲的往返与漂移。"""
+    """画尺寸误差图：上格是 km 量纲的自由谱线与环面残差，下格是无量纲的往返与漂移。"""
     output = Path(path)
     width, height = 960, 640
     left, right = 90.0, 930.0
@@ -620,7 +620,7 @@ def render_svg(rows: Sequence[MemberMetrics], path: str | os.PathLike[str]) -> P
 
 
 def _pick_line(line: Any, classification: Any, target: float, window: float) -> float:
-    """目标频率附近最强的非格点线，找不到时返回目标频率本身。"""
+    """目标频率附近最强的非格点谱线，找不到时返回目标频率本身。"""
     inside = np.flatnonzero(np.abs(line.omega - target) < window)
     inside = inside[~classification.is_lattice[inside]]
     if inside.size == 0:
@@ -636,17 +636,17 @@ def modal_projection_step(
     damping: float = 1.0,
     processes: int = 1,
     kernel_path: str | os.PathLike[str] | None = None,
-) -> MpnStep:
-    """一次模态投影牛顿步，去掉面内与面外的自由模态。
+) -> ModalProjectionNewtonStep:
+    """模态投影牛顿法的一步，去掉面内与面外的自由模态。
 
-    研究包 ``substitute/dm_mpn_step`` 的重写：在 ±60 年窗口上对轨道的自由线与线性
-    模态解做加窗谐波平均，按线性模态的空间结构解出初值修正，同时保持作用量与相位
-    方向不变。``targets`` 是面内与面外自由线的目标频率，``target_omega_d`` 是对应的
+    研究包 ``substitute/dm_mpn_step`` 的重写：在 ±60 年窗口上对轨道的自由谱线与线性
+    模态解做加窗谐波平均，按线性模态的空间结构解出初值修正，同时保持作用量与切向
+    方向不变。``targets`` 是面内与面外自由谱线的目标频率，``target_omega_d`` 是对应的
     格点基频。修正量按 ``damping`` 缩放。
 
     Args:
         x: 初值，地心 J2000，LU 与 LU/TU。
-        targets: 面内与面外自由线目标，rad/TU。
+        targets: 面内与面外自由谱线目标，rad/TU。
         target_omega_d: 目标对应的格点基频，rad/TU。
         damping: 修正量的缩放。
         processes: 传播与 NAFF 的进程数。
@@ -662,10 +662,10 @@ def modal_projection_step(
         dt_tu=0.2,
         kernel_path=kernel_path,
         processes=processes,
-        tolerance=MPN_CONTINUITY_TOLERANCE,
+        tolerance=MODAL_PROJECTION_NEWTON_CONTINUITY_TOLERANCE,
     )
     if window.escaped:
-        return MpnStep(
+        return ModalProjectionNewtonStep(
             x,
             math.nan,
             math.nan,
@@ -773,7 +773,7 @@ def modal_projection_step(
             abs(np.sum(weight * vertical[0] * np.exp(-1j * orbit_lines[1] * t))) * LU,
         ]
     )
-    return MpnStep(
+    return ModalProjectionNewtonStep(
         x=new_x,
         omega_d=omega_d,
         line_p=float(orbit_lines[0]),
@@ -797,8 +797,8 @@ def clean_seed(
     processes: int = 1,
     kernel_path: str | os.PathLike[str] | None = None,
     report: Callable[[str], None] | None = None,
-) -> tuple[np.ndarray, list[MpnStep]]:
-    """模态投影牛顿链，清理种子的大自由模态。
+) -> tuple[np.ndarray, list[ModalProjectionNewtonStep]]:
+    """模态投影牛顿法的连续迭代，逐步去掉种子里较大的自由模态。
 
     研究包 ``substitute/dm_seed_clean`` 的重写：每一步之后更新目标频率与格点基频。
     若自由模态幅度相对上一步没有下降，从上一状态按一半的阻尼重做，阻尼低于 0.1
@@ -806,7 +806,7 @@ def clean_seed(
 
     Args:
         x: 初始初值。
-        targets: 面内与面外自由线目标，rad/TU。
+        targets: 面内与面外自由谱线目标，rad/TU。
         target_omega_d: 目标格点基频，rad/TU。
         iterations: 迭代次数上限。
         processes: 传播的进程数。
@@ -824,7 +824,7 @@ def clean_seed(
     previous_step = np.zeros(6)
     best_x = x
     best_merit = math.inf
-    history: list[MpnStep] = []
+    history: list[ModalProjectionNewtonStep] = []
     current_targets = list(targets)
     current_omega = target_omega_d
     for index in range(iterations):
@@ -875,18 +875,18 @@ def clean_seed(
 
 
 def _save_b(result: LongTermB, path: Path) -> None:
-    """把长期 B 的全部字段写成 npz。"""
+    """把长期准 Floquet 变换 B(t) 的全部字段写成 npz。"""
     np.savez_compressed(path, **result.arrays())
 
 
 def _load_b(path: Path) -> LongTermB:
-    """按字段类型读回长期 B。"""
+    """按字段类型读回长期准 Floquet 变换 B(t)。"""
     with np.load(path) as data:
         return LongTermB.from_arrays({name: data[name] for name in data.files})
 
 
 def _reference_grid(orbit: ReferenceOrbit) -> ReferenceGrid:
-    """参考轨道转成长期 B 构造要的网格。"""
+    """参考轨道转成长期准 Floquet 变换 B(t) 的构造所需的网格。"""
     return ReferenceGrid(
         node_et=np.asarray(orbit.node_et, dtype=float),
         sample_et=np.asarray(orbit.sample_et, dtype=float),
@@ -896,7 +896,7 @@ def _reference_grid(orbit: ReferenceOrbit) -> ReferenceGrid:
 
 
 def _crop_reference(orbit: ReferenceOrbit, half_years: float = 140.0) -> ReferenceGrid:
-    """参考轨道在 ±half_years 年内的连续网格，供长期 B 与 A2 使用。"""
+    """参考轨道在 ±half_years 年内的连续网格，供长期准 Floquet 变换 B(t) 与 A2 使用。"""
     years = orbit.node_et / DAY_S / YEAR_DAYS
     inside = np.flatnonzero(np.abs(years) <= half_years)
     if inside.size < 3:
@@ -921,7 +921,7 @@ def _examples(
     *,
     kernel_path: str | os.PathLike[str] | None,
 ) -> float:
-    """跑同步与匹配两个示例，返回参数往返的最大相对误差。"""
+    """计算同步与匹配两个示例，返回参数往返的最大相对误差。"""
     t = 0.0
     sync = to_z(
         q1=5.0 / (scales.s_a * scales.c_theta),
@@ -1007,7 +1007,7 @@ def _build_floquet(
     processes: int,
     kernel_path: str | os.PathLike[str] | None,
 ) -> FloquetStart:
-    """构造并写出起点基，已有产物时直接读回。"""
+    """构造并写出起始变换，已有结果文件时直接读回。"""
     manifest = directory / "manifest.json"
     if manifest.is_file():
         return load_floquet(manifest)
@@ -1036,7 +1036,7 @@ def _reused_orbit(
     directory: Path,
     preset: ReferenceOrbitPreset,
 ) -> ReferenceOrbit:
-    """由已写出的参考轨道产物恢复网格，未保存的数组置零。"""
+    """由已写出的参考轨道结果文件恢复网格，未保存的数组置零。"""
     grid = load_reference_grid(directory / "manifest.json")
     return ReferenceOrbit(
         preset=preset,
@@ -1066,7 +1066,7 @@ def _build_reference(
     kernel_path: str | os.PathLike[str] | None,
     report: Callable[[str], None] | None = None,
 ) -> tuple[ReferenceOrbit, LongWindowSpectrum, float, float, bool]:
-    """构造全时段参考轨道与频谱，已有产物时读回。
+    """构造全时段参考轨道与频谱，已有结果文件时读回。
 
     Returns:
         参考轨道、频谱、平均月心距、节点连续性缺陷的最大值与收敛标记。
@@ -1091,7 +1091,7 @@ def _build_reference(
         guess=GUESS_FAST,
         report=report,
     )
-    log(f"{preset.name}：推进到 {FULL_SPAN_YEARS[0]:g} 到 {FULL_SPAN_YEARS[1]:g} 年")
+    log(f"{preset.name}：延拓到 {FULL_SPAN_YEARS[0]:g} 到 {FULL_SPAN_YEARS[1]:g} 年")
     orbit = extend_reference_orbit(
         orbit,
         ephemeris=ephemeris,
@@ -1156,7 +1156,7 @@ def _build_torus(
     spectrum: LongWindowSpectrum,
     tag: str,
 ) -> Torus:
-    """拟合并写出环面，已有产物时读回。"""
+    """拟合并写出环面，已有结果文件时读回。"""
     manifest = directory / "manifest.json"
     if manifest.is_file():
         return load_torus(manifest)
@@ -1172,7 +1172,7 @@ def _load_reused_s46m(
     *,
     kernel_path: str | os.PathLike[str] | None,
 ) -> tuple[ReferenceOrbit, LongWindowSpectrum, LongTermB, Torus, float, float, bool]:
-    """读回 #998 与 #997 的 S46m 全时段产物。"""
+    """读回 #998 与 #997 的 S46m 全时段结果文件。"""
     payload = json.loads((reference_dir / "spectrum.json").read_text(encoding="utf-8"))
     mean_km, continuity, converged = _reference_summary(reference_dir)
     preset = ReferenceOrbitPreset(
@@ -1211,7 +1211,7 @@ def _member_from_products(
     grid: ReferenceGrid | None = None,
     kernel_path: str | os.PathLike[str] | None,
 ) -> MemberMetrics:
-    """由已构造的产物计算一个成员的全部判定量。"""
+    """由已构造的结果文件计算一个成员的全部判定量。"""
     grid = _reference_grid(orbit) if grid is None else grid
     a2 = constant_normal_form_defect(grid, long_term_b)
     scales = compute_physical_scales(long_term_b, torus, kernel_path=kernel_path)
@@ -1264,11 +1264,11 @@ def _build_member(
     kernel_path: str | os.PathLike[str] | None,
     report: Callable[[str], None] | None,
 ) -> MemberMetrics:
-    """构造一个成员的全部产物并判定。"""
+    """构造一个成员的全部结果文件并判定。"""
     log = report if report is not None else (lambda _message: None)
     directory.mkdir(parents=True, exist_ok=True)
     seed_path = directory / "seed.npz"
-    history: list[MpnStep] = []
+    history: list[ModalProjectionNewtonStep] = []
     if preset_x0 is not None:
         x0 = np.asarray(preset_x0, dtype=float)
         seed_source = "preset"
@@ -1309,7 +1309,7 @@ def _build_member(
             history=np.array([step.mean_km for step in history]),
         )
         seed_source = "secant"
-    log(f"{label}：种子来源 {seed_source}，构造起点基")
+    log(f"{label}：种子来源 {seed_source}，构造起始变换")
     start = _build_floquet(
         directory / "floquet",
         x0,
@@ -1333,7 +1333,7 @@ def _build_member(
         kernel_path=kernel_path,
         report=report,
     )
-    log(f"{label}：构造 ±140 年长期 B")
+    log(f"{label}：构造 ±140 年长期准 Floquet 变换 B(t)")
     b_path = directory / "long_term_b.npz"
     b_grid = _crop_reference(orbit)
     if b_path.is_file():
@@ -1488,7 +1488,7 @@ def _write_summary(
 
 
 def _write_members_csv(path: Path, rows: Sequence[MemberMetrics]) -> None:
-    """成员表的 CSV：尺寸、共振距离、自由线、残差、往返、漂移与判定。"""
+    """成员表的 CSV：尺寸、共振距离、自由谱线、残差、往返、漂移与判定。"""
     with path.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(
@@ -1524,10 +1524,10 @@ def _write_members_csv(path: Path, rows: Sequence[MemberMetrics]) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """命令行入口：构造成员、判定与写产物。"""
-    parser = argparse.ArgumentParser(description="DRO 家族参数化适用区间扫描（#1000）。")
-    parser.add_argument("--run", action="store_true", help="构造并写出产物")
-    parser.add_argument("--output", type=Path, help="产物目录")
+    """命令行入口：构造成员、判定并写结果文件。"""
+    parser = argparse.ArgumentParser(description="DRO 族参数化适用区间扫描（#1000）。")
+    parser.add_argument("--run", action="store_true", help="构造并写出结果文件")
+    parser.add_argument("--output", type=Path, help="结果文件目录")
     parser.add_argument(
         "--sizes",
         type=float,
@@ -1536,9 +1536,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="候选尺寸，km",
     )
     parser.add_argument("--only", nargs="+", help="只跑这些成员名")
-    parser.add_argument("--base-floquet", type=Path, help="#995 的 S46m 起点基 manifest")
+    parser.add_argument("--base-floquet", type=Path, help="#995 的 S46m 起始变换 manifest")
     parser.add_argument("--s46m-reference", type=Path, help="#998 的 S46m 全时段参考轨道目录")
-    parser.add_argument("--s46m-b", type=Path, help="#998 的 S46m 全时段长期 B 目录")
+    parser.add_argument(
+        "--s46m-b", type=Path, help="#998 的 S46m 全时段长期准 Floquet 变换 B(t) 目录"
+    )
     parser.add_argument("--s46m-torus", type=Path, help="#997 的 S46m 环面目录")
     parser.add_argument("--workers", type=int, default=32, help="批量积分的进程数")
     parser.add_argument("--seed-workers", type=int, default=32, help="种子清理的进程数")
@@ -1546,7 +1548,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--b-max-evaluations",
         type=int,
         default=100_000,
-        help="每次长期 B 选取的函数求值上限",
+        help="每次长期准 Floquet 变换 B(t) 选取的函数求值上限",
     )
     parser.add_argument("--kernel", type=Path, help="DE430 内核路径")
     parser.add_argument(
@@ -1699,7 +1701,7 @@ def _preset_for(label: str) -> ReferenceOrbitPreset | None:
 
 
 def _s46m_preset() -> ReferenceOrbitPreset:
-    """S46m 预设，平均月心距取研究值。"""
+    """S46m 预设，平均月心距取研究记录。"""
     return ReferenceOrbitPreset(
         name="S46m",
         x0=S46M_X0,

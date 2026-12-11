@@ -1,4 +1,4 @@
-//! 星历缓存无内核正确性测试（ADR 0013：按定义验证，不用 golden file）。
+//! 星历缓存无内核正确性测试（ADR 0013：按定义验证，不用参照数据文件）。
 //!
 //! # 测试策略
 //! 通过 [`EphemCache::from_raw_grids`] 用合成数据构造缓存，验证：
@@ -6,8 +6,8 @@
 //! 1. **三次样条插值误差界**：通过缓存体的 lookup_body_position 验证已知解析函数
 //!    （sin/cos）在网格点和内部中间点的插值精度。自然三次样条（自然边界 m_0=m_n=0）
 //!    在边界附近降为 O(h^2)，因此中间点查询避开首尾各两个子区间。
-//! 2. **EphemCache 往返**：from_raw_grids → lookup_body_position/lookup_frame_matrix
-//!    在采样点上的精确恢复。
+//! 2. **EphemCache 往返**：经 from_raw_grids 构造，再由 lookup_body_position/
+//!    lookup_frame_matrix 在采样点上精确恢复。
 //! 3. **帧旋转矩阵正交性**：参数化 Rz(theta) 的旋转矩阵经缓存插值后，
 //!    在采样点满足 R^TR = I、det(R) = 1（机器精度内）。
 //!
@@ -15,7 +15,7 @@
 //! cache enable/disable，避免平行测试之间全局缓存的冲突。
 //!
 //! 所有断言基于数学恒等式（插值误差理论 + 正交矩阵定义），不依赖内核文件、
-//! golden 文件或外部软件。
+//! 参照数据文件或外部软件。
 
 use e2m2e_spice::ephem_cache::{
     disable, enable, lookup_body_position, lookup_frame_matrix, EphemCache,
@@ -24,7 +24,7 @@ use std::f64::consts::PI;
 
 /// 自然三次样条内部子区间的误差理论界：|f-s| <= (5/384)·h^4·max|f^(4)|。
 ///
-/// 注意：此界在自然边界（m_0=m_n=0）附近不成立——边界附近误差量级为
+/// 注意：此界在自然边界（m_0=m_n=0）附近不成立，边界附近误差量级为
 /// O(h^2) 而非 O(h^4)。本模块的中间点测试避开首末各两个子区间。
 fn spline_interior_bound(h: f64, max_f4: f64) -> f64 {
     (5.0 / 384.0) * h.powi(4) * max_f4
@@ -64,7 +64,7 @@ fn build_frame_cache(t_grid: &[f64], mat_fn: impl Fn(f64) -> [[f64; 3]; 3]) -> E
 }
 
 /// 局部测试锁：防止多个测试并行启用/禁用全局缓存导致竞争。
-/// 与 crate 内的 `SPICE_TEST_LOCK` 独立——本文件只序列化自身测试。
+/// 与 crate 内的 `SPICE_TEST_LOCK` 独立，本文件只让自身测试串行执行。
 static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn lock() -> std::sync::MutexGuard<'static, ()> {
@@ -117,7 +117,7 @@ fn test_cubic_spline_exact_at_nodes() {
 #[test]
 fn test_cubic_spline_sin_interior_error_bound() {
     let _guard = lock();
-    // h=0.5, 21 格点 → 内部中间点避开首两/末两个子区间（自然边界 O(h^2) 区域）。
+    // h=0.5，21 格点，内部中间点避开首两/末两个子区间（自然边界 O(h^2) 区域）。
     let t_grid: Vec<f64> = (0..=20).map(|i| i as f64 * 0.5).collect();
     let pos_fn = |t: f64| -> [f64; 3] { [t.sin(), 0.0, 0.0] };
     let vel_fn = |_t: f64| -> [f64; 3] { [0.0, 0.0, 0.0] };
@@ -357,7 +357,8 @@ fn test_cache_miss_returns_none() {
 #[test]
 fn test_enabled_cache_miss_is_error() {
     // ADR 0020 决策 4：enable_ephem_cache 显式开启后，miss（区间外/缺 target）
-    // 一律报错，不再静默回退 cspice；未启用缓存才返回 Ok(None)（合法回退）。
+    // 一律报错，不再静默改用 cspice。未启用缓存才返回 Ok(None)，此时改用 cspice
+    // 是合法路径。
     let _guard = lock();
     disable();
 
@@ -367,11 +368,11 @@ fn test_enabled_cache_miss_is_error() {
     let cache = build_body_cache(&t_grid, "ND", pos_fn, vel_fn);
     enable(cache);
 
-    // 区间外 miss → Err
+    // 区间外 miss 报 Err
     let err = lookup_body_position("ND", "ORIGIN", 100.0);
     assert!(err.is_err(), "启用缓存后区间外 miss 应报错");
 
-    // 缺 target miss → Err
+    // 缺 target miss 报 Err
     let err = lookup_body_position("MOON", "ORIGIN", 1.0);
     assert!(err.is_err(), "启用缓存后缺 target miss 应报错");
 

@@ -1,6 +1,6 @@
 //! CR3BP 单段微分修正数值内核。
 //!
-//! Python 侧保留对称性策略、问题构造和 Orbit 编排；本模块负责 STM 传播后的
+//! Python 侧保留对称性策略、问题构造和 Orbit 编排。本模块负责 STM 传播后的
 //! 残差、雅可比、Newton 修正以及收敛状态机。传播与 `CR3BPDynamics` 共用
 //! `e2m2e-forces::cr3bp::propagate_cr3bp_stm`，保证两条 Rust 路径使用同一数值内核。
 
@@ -79,7 +79,7 @@ fn solve_correction(jacobian: &[Vec<f64>], error: &[f64]) -> Result<Vec<f64>, St
             .map(|delta| delta.iter().copied().collect())
             .ok_or_else(|| "雅可比矩阵奇异".to_string())
     } else {
-        // 与 numpy.linalg.lstsq 对齐：欠定/超定系统取最小范数解，不使用正规方程。
+        // 与 numpy.linalg.lstsq 一致：欠定/超定系统取最小范数解，不使用正规方程。
         matrix
             .svd(true, true)
             .solve(&rhs, f64::EPSILON * rows.max(cols) as f64 * 10.0)
@@ -94,7 +94,7 @@ fn linspace(start: f64, end: f64, count: usize) -> Vec<f64> {
     }
     let step = (end - start) / (count - 1) as f64;
     let mut values: Vec<f64> = (0..count).map(|i| start + i as f64 * step).collect();
-    // NumPy linspace 的 endpoint 合同：最后一个采样点必须是 stop 本身。
+    // NumPy linspace 的 endpoint 约定：最后一个采样点必须是 stop 本身。
     *values.last_mut().expect("count >= 2") = end;
     values
 }

@@ -1,4 +1,4 @@
-"""Python↔Rust ABI 版本戳测试。"""
+"""Python 与 Rust 之间的 ABI 版本戳测试。"""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ _py_abi_version = pytest.importorskip(
 
 
 class TestRustAbiVersion:
-    """真实 Rust 扩展的 ABI 版本契约。"""
+    """真实 Rust 扩展的 ABI 版本保证。"""
 
     def test_rust_reports_abi_version(self):
         """Rust 扩展暴露 ``_py_abi_version()``，并返回正整数。"""

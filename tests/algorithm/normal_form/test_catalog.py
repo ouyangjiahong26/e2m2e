@@ -1,19 +1,17 @@
-"""``normal_form.coord_trans`` + ``catalog`` 测试。
-
-覆盖：
+"""``normal_form.coord_trans`` 与 ``catalog`` 测试。
 
 - :mod:`coord_trans` 5 段叶子函数各自的往返（``rho↔em``、``em↔ds``、
-  ``ds↔qf``、``qf↔cm``、``cm↔param``）；
-- 端到端链 ``rho → param → rho`` 误差在容差内（**硬性数值约束**）：
-  线性段（rho↔em、em↔ds、ds↔qf、cm↔param）接近机器精度（~1e-12），
-  高阶 Lie 级数段（qf↔cm）允许稍宽（~1e-8），分开断言；
-- :class:`LibrationCatalogTransformer` 可绑定预计算系数表做 OO 入口；
+  ``ds↔qf``、``qf↔cm``、``cm↔param``）。
+- 完整计算流程 ``rho → param → rho`` 的误差在容差内（硬性数值约束）：
+  线性段（rho 与 em、em 与 ds、ds 与 qf、cm 与 param）接近机器精度
+  （~1e-12），高阶 Lie 级数段（qf 与 cm）允许稍宽（~1e-8），分开断言。
+- :class:`LibrationCatalogTransformer` 可绑定预计算系数表做 OO 入口。
 
 输入三个子结果（DS / QF / CM）的构造沿用 ``test_center_manifold.py`` /
-``test_quasi_floquet.py`` 的范式：本切片的变换链只读 ``W_poly``、
-``B_at(t)``、``W_series``，故用 ``B=I`` 的最小 QF 结果 + 注入高阶项的
-CM 结果 + 构造的小 DS 结果。上下文显式设置 ``force_cr3bp=True``，rho↔em
-段走纯 CR3BP（``p = rho_dot``），不依赖 SPICE，往返仍为机器精度。
+``test_quasi_floquet.py`` 的范式：本文件的变换链只读 ``W_poly``、
+``B_at(t)``、``W_series``，故用 ``B=I`` 的最小 QF 结果、注入高阶项的
+CM 结果、构造的小 DS 结果。上下文显式设置 ``force_cr3bp=True``，rho 与
+em 之间的换算走纯 CR3BP（``p = rho_dot``），不依赖 SPICE，往返仍为机器精度。
 """
 
 from __future__ import annotations
@@ -22,7 +20,7 @@ import numpy as np
 import pytest
 from kernel_helpers import requires_spice
 
-# sympy 是 normal-form optional dep；未安装时整个文件 skip（不 error）。
+# sympy 是 normal-form 的可选依赖。未安装时整个文件跳过（不报错）。
 pytest.importorskip("sympy")
 
 from e2m2e.algorithm.normal_form.catalog import (
@@ -80,7 +78,7 @@ def l1_context(earth_moon_system):
 
 @pytest.fixture
 def l1_context_ephemeris(earth_moon_system):
-    """L1 共线点上下文，默认星历模型（rho↔EM 段查 SPICE）。"""
+    """L1 共线点上下文，默认星历模型（rho 与 EM 之间的换算查 SPICE）。"""
     from e2m2e.algorithm.normal_form import NormalFormContext
     from e2m2e.algorithm.normal_form.constants import JD0_J2000
 
@@ -96,7 +94,7 @@ def _make_ds_result(l1_context, *, n: int = 96, T: float = 3.0):
     """构造最小 :class:`DynamicalSubstituteResult`。
 
     用一条围绕原点的小正弦轨道作为 ``Xlist``，由其数值微分得 ``W_poly``
-    （6 个线性项系数时间序列）。本切片变换链只读 ``W_poly`` 与 ``tlist``，
+    （6 个线性项系数时间序列）。本文件的变换链只读 ``W_poly`` 与 ``tlist``，
     故 ``fft_components`` 等字段留默认/空。
     """
     tlist = np.linspace(0.0, T, n)
@@ -138,9 +136,9 @@ def _make_ds_result(l1_context, *, n: int = 96, T: float = 3.0):
 def _make_qf_result(l1_context, *, n: int = 96, T: float = 3.0, B_identity: bool = True):
     """构造最小 :class:`QuasiFloquetResult`。
 
-    ``B_identity=True`` 时 ``B(t)=I``（DS↔QF 退化为恒等，便于把往返误差
-    归因到其他段）；``False`` 时用一组随机辛接近的矩阵。本切片变换链只
-    读 ``B_at(t)``。
+    ``B_identity=True`` 时 ``B(t)=I``（DS 与 QF 之间的换算退化为恒等，便于
+    把往返误差归因到其他段）。``False`` 时用一组随机生成、接近辛的矩阵。
+    本文件的变换链只读 ``B_at(t)``。
     """
     lam = float(l1_context.characteristic_exponent)
     nu1, nu2 = l1_context.central_frequencies
@@ -164,9 +162,9 @@ def _make_qf_result(l1_context, *, n: int = 96, T: float = 3.0, B_identity: bool
 def _make_cm_result(l1_context, qf_result, *, max_order: int = 5, with_terms: bool = True):
     """构造 :class:`CenterManifoldResult`（注入高阶 Hamiltonian 项后化简）。
 
-    注入双曲-中心交叉项使 ``W_series`` 非平凡——这是 QF↔CM 高阶 Lie 级数
-    的数值内容。``with_terms=False`` 时退化到平凡（无高阶项，W_series 全空，
-    qf↔cm 段退化为恒等）。
+    注入双曲-中心交叉项使 ``W_series`` 非平凡，这是 QF 与 CM 之间高阶 Lie
+    级数的数值内容。``with_terms=False`` 时退化到平凡（无高阶项，W_series
+    全空，qf 与 cm 之间的换算退化为恒等）。
     """
     reducer = CenterManifoldReducer(context=l1_context, max_order=max_order)
     n = qf_result.tlist.size
@@ -184,8 +182,8 @@ def _interp_W_series_at_t(cm_result, qf_result, t):
     """测试用镜像：在 t 处插值 CM 的 W_series（与 coord_trans.__init__ 一致）。
 
     时间网格用 ``qf_result.tlist``（与 ``CenterManifoldReducer.reduce`` 生成
-    W_series 的时间轴一致），而非任意兜底网格：这是正向数值
-    正确性关键（往返测试因正逆相消掩盖不了正向错误）。
+    W_series 的时间轴一致），而非任意备用网格：这是正向数值正确性的关键
+    （往返测试因正逆相消掩盖不了正向错误）。
     """
     t_arr = np.asarray(qf_result.tlist, dtype=float).ravel()
     out: dict[int, dict[tuple[int, ...], complex]] = {}
@@ -209,12 +207,12 @@ def _interp_W_series_at_t(cm_result, qf_result, t):
 
 
 # ---------------------------------------------------------------------------
-# rho ↔ EM
+# rho 与 EM 之间的换算
 # ---------------------------------------------------------------------------
 
 
 def test_rho_em_roundtrip_machine_precision(l1_context):
-    """rho → EM → rho 在纯 CR3BP 退路下为机器精度（p = rho_dot）。"""
+    """rho 转 EM 再转回 rho 的往返在纯 CR3BP 退路下为机器精度（p = rho_dot）。"""
     rng = np.random.default_rng(42)
     X_rho = 1e-3 * rng.standard_normal(6)
     t = 1.23
@@ -262,7 +260,7 @@ def test_rho_em_does_not_swallow_programming_errors(l1_context_ephemeris, monkey
 @pytest.mark.spice
 @requires_spice
 def test_rho_em_roundtrip_with_ephemeris(l1_context_ephemeris, spice_manager):
-    """星历模型的 rho↔EM 往返仍为机器精度（正常路径覆盖）。"""
+    """星历模型的 rho 与 EM 往返仍为机器精度（覆盖正常路径）。"""
     rng = np.random.default_rng(43)
     X_rho = 1e-3 * rng.standard_normal(6)
     t = 1.23
@@ -273,12 +271,12 @@ def test_rho_em_roundtrip_with_ephemeris(l1_context_ephemeris, spice_manager):
 
 
 # ---------------------------------------------------------------------------
-# EM ↔ DS
+# EM 与 DS 之间的换算
 # ---------------------------------------------------------------------------
 
 
 def test_em_ds_roundtrip_machine_precision(l1_context):
-    """EM → DS → EM 平移往返为机器精度。"""
+    """EM 转 DS 再转回 EM 的平移往返为机器精度。"""
     ds = _make_ds_result(l1_context)
     rng = np.random.default_rng(7)
     X_em = 1e-3 * rng.standard_normal(6)
@@ -304,12 +302,12 @@ def test_em_ds_translation_correctness():
 
 
 # ---------------------------------------------------------------------------
-# DS ↔ QF
+# DS 与 QF 之间的换算
 # ---------------------------------------------------------------------------
 
 
 def test_ds_qf_roundtrip_identity(l1_context):
-    """B=I 时 DS↔QF 恒等；往返机器精度。"""
+    """B=I 时 DS 与 QF 之间的换算恒等，往返为机器精度。"""
     B = np.eye(6)
     rng = np.random.default_rng(11)
     X_ds = 1e-3 * rng.standard_normal(6)
@@ -339,12 +337,12 @@ def test_ds_qf_relation_correctness():
 
 
 # ---------------------------------------------------------------------------
-# QF ↔ CM（高阶 Lie 级数）
+# QF 与 CM 之间的换算（高阶 Lie 级数）
 # ---------------------------------------------------------------------------
 
 
 def test_qf_cm_roundtrip_trivial_no_W(l1_context):
-    """无高阶项（W_series 全空）时 QF↔CM 恒等；往返机器精度。"""
+    """无高阶项（W_series 全空）时 QF 与 CM 之间的换算恒等，往返为机器精度。"""
     qf = _make_qf_result(l1_context)
     cm = _make_cm_result(l1_context, qf, with_terms=False)
     W_at_t = _interp_W_series_at_t(cm, qf, 1.0)
@@ -356,7 +354,7 @@ def test_qf_cm_roundtrip_trivial_no_W(l1_context):
 
 
 def test_qf_cm_roundtrip_with_high_order(l1_context):
-    """有非平凡 W_series 时 QF↔CM 往返在 1e-8 内（高阶 Lie 级数容差）。"""
+    """有非平凡 W_series 时 QF 与 CM 的往返在 1e-8 内（高阶 Lie 级数容差）。"""
     qf = _make_qf_result(l1_context)
     cm = _make_cm_result(l1_context, qf, with_terms=True, max_order=5)
     # 确认 W_series 非平凡
@@ -427,7 +425,7 @@ def test_qf_cm_near_zero_monomial_and_empty_W():
     py = qf_to_cm(X0, W, backend="python")
     assert np.all(np.isfinite(rust)) and np.all(np.isfinite(py))
     np.testing.assert_allclose(rust, py, atol=1e-10)
-    # 小振幅 + 弱 W 时往返应可逆；系数相对状态不小，放宽到 1e-7
+    # 小振幅、弱 W 时往返应可逆。系数相对状态不小，放宽到 1e-7
     back = cm_to_qf(rust, W, backend="rust")
     np.testing.assert_allclose(back, X0, atol=1e-7)
 
@@ -439,7 +437,7 @@ def test_qf_cm_rejects_bad_backend():
 
 
 def test_hamilton_flow_rhs_matches_termwise():
-    """向量化 Hamilton 流右端与逐项 oracle 逐位一致（含 0^0=1 边界）。
+    """向量化 Hamilton 流右端与逐项的参照实现逐位一致（含 0^0=1 边界）。
 
     对应 qiao ``qpQF2qpCM.__main__`` 的自检逻辑。
     """
@@ -493,14 +491,14 @@ def test_hamilton_flow_rhs_matches_termwise():
 
 
 def test_w_series_interp_uses_real_tlist(l1_context):
-    """W_series 插值必须用 ``qf_result.tlist``，而非任意兜底网格。
+    """W_series 插值必须用 ``qf_result.tlist``，而非任意备用网格。
 
-    回归守卫：``CenterManifoldResult`` 不存 tlist，``_interp_W_series_at_t``
-    若退回 ``dt=0.1`` 兜底网格，会在非采样点上给出错误系数（差异可达 ~1），
+    回归检查：``CenterManifoldResult`` 不存 tlist，``_interp_W_series_at_t``
+    若退回 ``dt=0.1`` 备用网格，会在非采样点上给出错误系数（差异可达 ~1），
     导致正向 ``rho_to_param`` 数值错误，且往返测试因正逆相消掩盖该错误。
     本测试注入一项随时间线性变化的 Hamiltonian 项，使化简后的 W_series
     含随时间变化的系数，在非采样点上断言插值值等于用真实 ``qf.tlist``
-    的解析值，且与 ``dt=0.1`` 兜底值明显不同。
+    的解析值，且与 ``dt=0.1`` 备用值明显不同。
     """
     from e2m2e.algorithm.normal_form.center_manifold import CenterManifoldReducer
     from e2m2e.algorithm.normal_form.coord_trans import _interp_W_series_at_t
@@ -533,7 +531,7 @@ def test_w_series_interp_uses_real_tlist(l1_context):
     assert target is not None, "W_series 应有随时间变化的项"
 
     order, pow_tuple, arr = target
-    # 非采样点：真实网格 dt approx 0.0316，兜底 dt=0.1，t=1.0 上两者插值明显不同
+    # 非采样点：真实网格 dt approx 0.0316，备用网格 dt=0.1，t=1.0 上两者插值明显不同
     t = 1.0
     tlist = np.asarray(qf.tlist, dtype=float).ravel()
     expected = complex(
@@ -545,21 +543,21 @@ def test_w_series_interp_uses_real_tlist(l1_context):
         np.interp(t, fallback_tlist, arr.real),
         np.interp(t, fallback_tlist, arr.imag),
     )
-    assert abs(expected - wrong) > 1e-3, "测试前提不成立：真实网格与兜底网格在该点应明显不同"
+    assert abs(expected - wrong) > 1e-3, "测试前提不成立：真实网格与备用网格在该点应明显不同"
 
     coeffs = _interp_W_series_at_t(cm, qf, t)
     got = coeffs[order][pow_tuple]
     np.testing.assert_allclose(got, expected, atol=1e-12)
-    assert abs(got - wrong) > 1e-3, "插值不应使用 dt=0.1 兜底网格"
+    assert abs(got - wrong) > 1e-3, "插值不应使用 dt=0.1 备用网格"
 
 
 # ---------------------------------------------------------------------------
-# CM ↔ param
+# CM 与 param 之间的换算
 # ---------------------------------------------------------------------------
 
 
 def test_cm_param_roundtrip_machine_precision():
-    """CM → param → CM 往返机器精度（作用量-角变量）。"""
+    """CM 转 param 再转回 CM 的往返为机器精度（作用量-角变量）。"""
     rng = np.random.default_rng(29)
     X_cm = 1e-3 * rng.standard_normal(6)
     # 保证中心对幅值非零（避免 atan2(0,0) 退化）
@@ -610,13 +608,13 @@ def test_param_to_cm_zero_action():
 
 
 # ---------------------------------------------------------------------------
-# 端到端链：rho → param → rho
+# 完整计算流程：rho 转 param 再转回 rho
 # ---------------------------------------------------------------------------
 
 
 @pytest.fixture
 def catalog_data(l1_context):
-    """聚合三个子结果的 :class:`LibrationCatalogData`（B=I + 非平凡 W_series）。"""
+    """聚合三个子结果的 :class:`LibrationCatalogData`（B=I，W_series 非平凡）。"""
     ds = _make_ds_result(l1_context)
     qf = _make_qf_result(l1_context)
     cm = _make_cm_result(l1_context, qf, with_terms=True, max_order=5)
@@ -629,7 +627,7 @@ def catalog_data(l1_context):
 
 
 def test_end_to_end_roundtrip_with_high_order(catalog_data, l1_context):
-    """端到端 rho → param → rho：含高阶 Lie 级数时在 1e-7 内。
+    """完整调用路径上 rho 转 param 再转回 rho：含高阶 Lie 级数时在 1e-7 内。
 
     硬性数值约束：高阶 Lie 级数段误差主导，整体放宽到 ~1e-7。
     """
@@ -656,7 +654,7 @@ def test_end_to_end_roundtrip_with_high_order(catalog_data, l1_context):
 
 
 def test_end_to_end_at_multiple_times(catalog_data, l1_context):
-    """端到端往返在多个时刻都成立（插值路径覆盖）。"""
+    """完整调用路径的往返在多个时刻都成立（覆盖插值路径）。"""
     rng = np.random.default_rng(303)
     X_rho = 1e-3 * rng.standard_normal(6)
     for t in [0.0, 0.5, 1.0, 2.0, 2.9]:
@@ -685,7 +683,7 @@ def test_end_to_end_at_multiple_times(catalog_data, l1_context):
 
 
 def test_transformer_roundtrip(catalog_data):
-    """``LibrationCatalogTransformer`` 端到端 OO 往返。"""
+    """``LibrationCatalogTransformer`` 经 OO 入口的完整往返。"""
     tr = LibrationCatalogTransformer(data=catalog_data)
     rng = np.random.default_rng(505)
     X_rho = 1e-3 * rng.standard_normal(6)

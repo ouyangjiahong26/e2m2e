@@ -1,7 +1,7 @@
 //! Adams-Bashforth-Moulton 4 步预测-校正（PECE）。
 //!
 //! 4 阶方法：Adams-Bashforth 预测器 + Adams-Moulton 校正器，
-//! 附带 Milne 误差估计 `|19/270·(c-p)|`。固定步长 —— 历史缓冲存储等间距 `h` 的导数采样；
+//! 附带 Milne 误差估计 `|19/270·(c-p)|`。固定步长，历史缓冲存储等间距 `h` 的导数采样。
 //! 改变 `h` 需要重新初始化历史缓冲（Python 侧见 `initialize_abm_history`）。
 //!
 //! # 来源
@@ -13,14 +13,14 @@
 /// (`history[0]·(-9/24) + … + history[3]·(55/24)`)。
 const PWEIGHTS: [f64; 4] = [-9.0 / 24.0, 37.0 / 24.0, -59.0 / 24.0, 55.0 / 24.0];
 
-/// Adams-Moulton 4 步校正器权重。`CWEIGHTS[0..2]` 乘 `history[1..3]`；
+/// Adams-Moulton 4 步校正器权重。`CWEIGHTS[0..2]` 乘 `history[1..3]`。
 /// `CWEIGHTS[3]` 乘新求得的 `f(predictor)`。
 const CWEIGHTS: [f64; 4] = [1.0 / 24.0, -5.0 / 24.0, 19.0 / 24.0, 9.0 / 24.0];
 
 /// 4 阶 ABM 的 Milne 误差因子（GMAT `eeFactor`）。
 pub const EE_FACTOR: f64 = 19.0 / 270.0;
 
-/// 方法步数（4 步 → 历史缓冲保存 4 个导数采样）。
+/// 方法步数（4 步对应历史缓冲保存 4 个导数采样）。
 pub const ABM_STEPS: usize = 4;
 
 /// 用于步长建议的嵌入阶数（Milne 估计按此阶数缩放）。

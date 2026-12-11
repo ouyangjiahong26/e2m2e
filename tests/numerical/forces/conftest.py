@@ -1,7 +1,7 @@
 """forces 测试共享基准物理。
 
 - 常量：近地场景默认基准取 ``Datum.WGS84``（ADR 0022），与 integrators
-  测试一致；各力模型的解析/文件自带常量（EGM96、GRGM900C 等）保留在
+  测试一致。各力模型的解析/文件自带常量（EGM96、GRGM900C 等）保留在
   各自测试文件内并标注来源。
 - 工具：``keplerian_to_cartesian`` / ``semi_major_axis`` 供 LEO/地月
   传播场景共用（原先各文件重复抄写，收敛到本模块）。
@@ -31,11 +31,11 @@ _SPICE_UNSET = object()
 
 
 class FakeSystem:
-    """最小 System 桩，供不需要 SPICE 的契约/传播测试使用。
+    """最小 System 桩，供不需要 SPICE 的接口约定测试与传播测试使用。
 
-    - ``coordinate_system``：默认占位对象，可用 ``has_coordinate_system=False`` 关闭；
-    - ``spice``：默认占位对象（模拟有 SPICE：力无 Rust spec 属能力缺失）；
-      传 ``spice=None`` 模拟资源缺失（ADR 0020 分流）；
+    - ``coordinate_system``：默认占位对象，可用 ``has_coordinate_system=False`` 关闭。
+    - ``spice``：默认占位对象（模拟有 SPICE：力无 Rust spec 属能力缺失）。
+      传 ``spice=None`` 模拟资源缺失（ADR 0020 分流）。
     - ``gravitational_parameter``：EARTH 用 ``Datum.WGS84.earth_gm``（近地场景
       默认基准）、MOON 用 ``Datum.DE421.moon_gm``（地月系统默认基准，ADR 0022）。
     """
@@ -71,7 +71,7 @@ class FakeSystem:
 
 
 def keplerian_to_cartesian(a, e, i, raan, argp, nu, mu):
-    """开普勒根数（角度制）→ J2000 笛卡尔状态 [r, v]（km, km/s）。"""
+    """由开普勒根数（角度制）换算为 J2000 笛卡尔状态 [r, v]（km, km/s）。"""
     p = a * (1 - e**2)
     r = p / (1 + e * np.cos(nu))
 
@@ -136,7 +136,7 @@ def earth_icrf_system(spice_kernel_path):
     """地心 ICRF 星历系统（加载地月日三星历 + body-fixed 内核）。
 
     body-fixed 内核（ITRF93/MOON_PA，``kernel_helpers.BODY_FIXED_KERNELS``）
-    文件缺失时静默跳过；阻力/潮汐类测试在需要处自行探测可用性。
+    文件缺失时静默跳过。阻力/潮汐类测试在需要处自行探测可用性。
     """
     from kernel_helpers import load_body_fixed_kernels, unload_kernels
 

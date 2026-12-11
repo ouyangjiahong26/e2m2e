@@ -1,6 +1,6 @@
-"""dragonfly 族起链路径与可实现性诊断（issue #865）。
+"""dragonfly 族起链方法与可实现性诊断（issue #865）。
 
-复现研究纪要 docs/plans/dragonfly-family-feasibility.md 的全部数字，分五段。
+复现研究纪要 docs/plans/dragonfly-family-feasibility.md 的全部数字。
 
 1. 沿地月 L2 南 Halo 族行走，逐成员计算单值矩阵，定位非平凡乘子对辐角
    跨越 120 度（1:3 自共振，lambda = e^(±2 pi i/3)）的族成员。
@@ -8,16 +8,16 @@
    |lambda^3 - 1| 与稳定性指数 nu。
 3. 同一母族成员分别按 1、2、3 倍周期送入分类器，检查穿越计数判据对
    传入周期的尺度敏感性。
-4. 用现有共振起链口径（沿复特征向量实部或虚部扰动，交三维全周期 PAL
+4. 用现有的共振起链方法（沿复特征向量实部或虚部扰动，交三维全周期 PAL
    固定 x0 精化）尝试起链，记录失败模式与闭合残差。
 5. 改用单圈闭合量作延拓参数做振幅参数化打靶，沿 3T 分支取若干成员，
    报告闭合、单圈闭合、垂直穿越计数与分类标签。
 
-用法（构建产物齐备的开发环境）：
+用法（构建输出齐备的开发环境）：
 
     .venv/bin/python scripts/diagnose_dragonfly_branch.py
 
-脚本只读库内符号，不写仓库数据文件。全部检查与纪要口径一致时退出码
+脚本只读库内符号，不写仓库数据文件。全部检查与纪要一致时退出码
 为 0，出现偏差时退出码为 1。
 """
 
@@ -57,11 +57,11 @@ DAYS_PER_TU = 4.342479848294297
 #: 振幅参数化的单圈闭合量阶梯（状态 y 分量，无量纲）。
 CLOSURE_LADDER = (1e-5, 3e-5, 1e-4, 3e-4, 1e-3)
 
-#: 固定 x0 的 PAL 起链试算：复特征向量实部或虚部、两档幅度、双向。
+#: 固定 x0 的 PAL 起链试算：复特征向量实部或虚部、两个幅度取值、双向。
 PAL_DEFLECTION_LADDER = (1e-3, 3e-3)
 PAL_PARTS = ("real", "imag")
 
-#: 分类器的垂直穿越速度门限（与 orbit_taxonomy.classify 一致）。
+#: 分类器的垂直穿越速度阈值（与 orbit_taxonomy.classify 一致）。
 PERPENDICULAR_VELOCITY_GATE = 5e-4
 
 #: 研究纪要两张表与失败分布的对照值，用于断言脚本输出没有飘移。
@@ -378,7 +378,7 @@ def main() -> int:
     checks["2 倍周期为 butterfly 标签"] = labels[1].startswith("butterfly_")
     checks["3 倍周期为 dragonfly 标签"] = labels[2].startswith("dragonfly_")
 
-    print("3. 现有共振起链口径的实测：固定 x0 的三维全周期 PAL")
+    print("3. 现有共振起链方法的实测：固定 x0 的三维全周期 PAL")
     resonance = _resonance_point(dynamics, first_orbit, first_angle, first_gap)
     closure_period = TARGET_REVOLUTIONS * float(first_orbit.period)
     part_vectors = {
@@ -431,7 +431,7 @@ def main() -> int:
     print(f"   {total} 组扰动的结果：离开平凡族 {escaped} 组，未离开或未收敛 {failures} 组")
     for reason, count in sorted(reasons.items()):
         print(f"   未收敛原因 {count} 组：{reason}")
-    checks["生产入口不能起链"] = True
+    checks["包内入口不能起链"] = True
     for direction in ("increase-x0", "decrease-x0"):
         try:
             result = generate_resonant_branch_family(
@@ -444,11 +444,11 @@ def main() -> int:
                 spatial=True,
             )
         except CR3BPOrbitError as error:
-            print(f"   生产起链入口 {direction}：{error}")
+            print(f"   包内起链入口 {direction}：{error}")
         else:
-            checks["生产入口不能起链"] = False
+            checks["包内入口不能起链"] = False
             members = len(result.family.orbits) if result.family is not None else 0
-            print(f"   生产起链入口 {direction}：意外成功，返回 {members} 条成员")
+            print(f"   包内起链入口 {direction}：意外成功，返回 {members} 条成员")
     checks["固定 x0 的 PAL 起链不能离开平凡族"] = escaped == 0
     failure_counts = {
         "达到最大迭代次数": sum(
@@ -503,7 +503,7 @@ def main() -> int:
     print("   起链来源是 Halo 族非平凡乘子对的 1:3 自共振，lambda = e^(±2 pi i/3)。")
     print("   固定 x0 的三维全周期 PAL 在共振点不能离开平凡族。")
     print("   dragonfly 标签只在 3T 分支的小振幅窗口成立。非对称穿越的横向")
-    print("   速度随振幅增长，按本次实测斜率估计，越过 5e-4 门限的位置在单圈")
+    print("   速度随振幅增长，按本次实测斜率估计，越过 5e-4 阈值的位置在单圈")
     print("   闭合 3e-4 量级。振幅参数化打靶在该量级之后未取得分类器可接受的")
     print("   闭合，转变点按线性趋势估计，不作为实测断言。")
     print("   穿越计数判据对传入周期是尺度敏感的，同一 halo 成员配 3 倍周期即得")

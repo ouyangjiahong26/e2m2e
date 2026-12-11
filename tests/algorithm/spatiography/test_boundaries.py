@@ -57,7 +57,7 @@ def test_battin_curve_axial_extrema_match_paper_values():
     radii = np_hypot(offsets)
     assert radii[0] == pytest.approx(64201.0, rel=1e-4)  # psi=0：+x 背地
     assert radii[180] == pytest.approx(52009.0, rel=1e-4)  # psi=pi：朝地
-    # 全局最大不在轴向（约 66.4 Mm @ psi~78°）——论文仅引用轴向值。
+    # 全局最大不在轴向（约 66.4 Mm @ psi~78°），论文仅引用轴向值。
     assert radii.max() == pytest.approx(66389.0, rel=5e-3)
     assert radii.max() > radii[0]
 
@@ -74,7 +74,7 @@ def test_libration_points_are_exact_and_planar():
     moon_x = (1.0 - 0.012150587) * 383397.7725  # mu_bar 精度内
     assert l1[1] == 0.0 and l1[2] == 0.0
     assert l1[0] < moon_x < l2[0]  # L1 在地月之间、L2 在月外
-    # 论文表值 57868/64347 km 为级数口径（月心距）；精确解差 1.2–2.3%（ADR 0041）。
+    # 论文表值 57868/64347 km 为级数近似（月心距）。精确解差 1.2–2.3%（ADR 0041）。
     l1_mooncentric = moon_x - l1[0]
     l2_mooncentric = l2[0] - moon_x
     assert l1_mooncentric == pytest.approx(57868.0, rel=0.03)

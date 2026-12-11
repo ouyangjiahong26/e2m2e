@@ -1,8 +1,8 @@
 """轨道库术语清单（ADR 0044）：调用方渲染结果所需的全部闭值集。
 
 
-四份闭值集作为静态参考数据住在这里：43 标签分类学表（自
-``algorithm/orbit_taxonomy`` 迁入；分类器判据留在算法层、向上读本表，
+四份闭值集作为静态参考数据放在这个模块里：43 标签分类学表（自
+``algorithm/orbit_taxonomy`` 迁入。分类器判据留在算法层、向上读本表，
 依赖方向合法）、``orbit_class`` 类别、记录侧 ``orbit_family`` 族名与
 ``transfer_type`` 转移类型。标签表、族名与转移类型三者经一个注册工具
 出库（``catalog_terminology``，ADR 0043 决策 6 第二款准入的首例执行），
@@ -12,12 +12,12 @@
 
 命名约定（自 ADR 0042 随表迁入）：
 
-- 规范字符串为 snake_case，如 ``halo_l2_northern``、``low_prograde_eastern``；
+- 规范字符串为 snake_case，如 ``halo_l2_northern``、``low_prograde_eastern``。
   它是序列化键（MCP 响应、catalog 记录），结构化字段是语义载荷。
 - 共振比 p:q = 航天器惯性圈数绝对值:月球圈数：主分支满足
   ``|n_sc|/n_moon = p/q``，会合系闭合周期为 q 个恒星月
-  （``T/T_moon = q``）；方向是独立修饰，缺省顺行，顺行净卷绕
-  ``w = p-q``，逆行 ``w = -(p+q)``（2:1 内共振、1:2 外共振；
+  （``T/T_moon = q``）。方向是独立修饰，缺省顺行，顺行净卷绕
+  ``w = p-q``，逆行 ``w = -(p+q)``（2:1 内共振、1:2 外共振，
   月心/L4/L5 辅助标签另保留其共转小环周期语义，ADR 0042）。
 - 南北（northern/southern）由轨迹 z 极值符号定义，东西
   （eastern/western）由月心会合系近月点方向定义（ADR 0042 判据）。
@@ -71,10 +71,10 @@ class ResonanceDirection(enum.Enum):
 class TaxonomyLabel:
     """单个分类标签：类别 + 族 + 平动点/半球/共振比/方向修饰。
 
-    ``canonical`` 是序列化键；结构化字段描述语义（catalog 记录与 MCP
+    ``canonical`` 是序列化键。结构化字段描述语义（catalog 记录与 MCP
     响应只落规范字符串，结构经 :func:`label_legend` 或
     :func:`parse_taxonomy_label` 还原）。``resonance_direction`` 只对
-    共振标签有意义，``None`` 表示方向未限定（词表条目与解析结果）。
+    共振标签有意义，``None`` 表示方向未限定（术语清单条目与解析结果）。
     """
 
     category: TaxonomyCategory
@@ -165,7 +165,7 @@ TAXONOMY_BY_CANONICAL: dict[str, TaxonomyLabel] = {label.canonical: label for la
 
 
 def parse_taxonomy_label(canonical: str) -> TaxonomyLabel:
-    """规范字符串 → 标签；不在词汇表内时抛 ``ValueError``。"""
+    """由规范字符串得到标签。不在术语清单内时抛 ``ValueError``。"""
     try:
         return TAXONOMY_BY_CANONICAL[canonical]
     except KeyError as exc:
@@ -173,7 +173,7 @@ def parse_taxonomy_label(canonical: str) -> TaxonomyLabel:
 
 
 def label_legend() -> dict[str, dict[str, object]]:
-    """规范字符串 → 结构化字段的图例（``catalog_terminology`` 的载荷源）。"""
+    """规范字符串对应结构化字段的图例（``catalog_terminology`` 的载荷源）。"""
     legend: dict[str, dict[str, object]] = {}
     for label in TAXONOMY:
         legend[label.canonical] = {
@@ -203,9 +203,9 @@ ORBIT_CLASSES: tuple[str, ...] = (
 
 
 #: 记录侧 orbit_family 闭值集（ADR 0044 决策 2，2026-11-08 修订）：ingest 能
-#: 盖到库记录上的全部族名 = 映射表像 cup 小写生成器类型 cup design_orbit 里不在
-#: 映射表的类型小写回落。与 api/catalog_ingest 的同步由
-#: tests/api/test_catalog_terminology.py 双向锁定（清单漂移即测试失败）。
+#: 登记到库记录上的全部族名 = 映射表像 cup 小写生成器类型 cup design_orbit 里
+#: 不在映射表的类型改用小写名。与 api/catalog_ingest 的同步由
+#: tests/api/test_catalog_terminology.py 双向固定（清单漂移即测试失败）。
 RECORD_ORBIT_FAMILIES: tuple[str, ...] = (
     "axial",
     "direct_prograde_orbit",
@@ -230,7 +230,7 @@ RECORD_ORBIT_FAMILIES: tuple[str, ...] = (
 
 
 #: 转移类型闭值集：算法层 state_frame 派生键的同源镜像
-#:（同步同样由测试锁定）。
+#:（同步同样由测试固定）。
 TRANSFER_TYPES: tuple[str, ...] = (
     "hohmann",
     "lunar_gravity_assist",

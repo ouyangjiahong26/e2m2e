@@ -9,7 +9,7 @@ use e2m2e_propagation::rk_methods::RkMethod;
 
 use super::core::{force_boundary, propagate_rk, validate_t_eval};
 
-/// 全 Rust 力模型传播器（消除 Python↔Rust 跨界）。
+/// 全 Rust 力模型传播器（不再跨 Python 与 Rust 的边界调用）。
 ///
 /// Python 侧把所有 force 序列化为元组列表，Rust 在内部循环里直接调
 /// `compute_total_acceleration` ，每个 RK 子阶段不再跨界回 Python。
@@ -95,9 +95,9 @@ pub fn propagate_compiled(
 ///
 /// 每段从 ``seg_states[i]`` 积分到 ``seg_t1[i]`` ，输出 ``t_eval_list[i]``
 /// 逐点对应的状态序列（不追加段终点，语义同 `propagate_compiled` ）。
-/// 段间独立（只依赖本段输入），rayon 并发；并行前提与多重打靶段积分相同
-/// （strict + 预采样星历缓存，零 cspice FFI）。rayon 保序 collect + 各段
-/// 积分确定 → 并行与串行位级一致（``E2M2E_MS_PARALLEL=0`` 强制串行）。
+/// 段间独立（只依赖本段输入），rayon 并发，并行前提与多重打靶段积分相同
+/// （strict + 预采样星历缓存，零 cspice FFI）。rayon 保序 collect，各段积分
+/// 确定，因此并行与串行位级一致（``E2M2E_MS_PARALLEL=0`` 强制串行）。
 ///
 /// 初值步长上限复刻 Python ``ForceModel._estimate_initial_step`` （2 pi r/v/100）。
 /// 退化状态（|r|=0 或 |v|=0）没有轨道周期可估，取整个积分区间，与 Python

@@ -1,4 +1,4 @@
-"""WSB Rust 后端的公开契约测试。"""
+"""WSB Rust 后端公开接口的约定测试。"""
 
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ def _params() -> WsbSearchParams:
         n_propagation_samples=100,
         # 网格筛选级容差（默认测试时间上界靠缩小问题规模保证）。
         # Python 参照无步数截断，研究级 1e-12 会让擦月组合
-        # 烧到积分器自适应上限，单组合秒级；1e-10 对 1e-8 断言精度足够。
+        # 算到积分器自适应上限，单组合秒级。1e-10 对 1e-8 断言精度足够。
         rtol=1e-10,
         atol=1e-10,
     )
@@ -192,7 +192,7 @@ def test_wsb_rayon_parallel_matches_rust_serial() -> None:
 def test_wsb_one_worker_and_environment_serial_match_explicit_serial(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Rayon 单 worker 与环境变量强制串行均保留 WSB 候选契约。"""
+    """Rayon 单 worker 与环境变量强制串行均保留 WSB 候选约定。"""
     system = BCR4BPSystem.earth_moon(mu=Datum.DE421.mu)
     departure = _departure_state(system)
     target = _target_state(system)
@@ -215,7 +215,7 @@ def test_wsb_one_worker_and_environment_serial_match_explicit_serial(
 
 
 def test_wsb_rust_progress_reports_each_sun_phase_tof_task() -> None:
-    """WSB Rust 后端按 (sun_phase, tof) 任务汇报可聚合进度。"""
+    """WSB Rust 后端按 (sun_phase, tof) 任务报告可聚合进度。"""
     system = BCR4BPSystem.earth_moon(mu=Datum.DE421.mu)
     params = _params()
     deltas: list[int] = []
@@ -236,7 +236,7 @@ def test_wsb_rust_progress_reports_each_sun_phase_tof_task() -> None:
 
 
 def test_wsb_default_rust_failure_does_not_fall_back(monkeypatch: pytest.MonkeyPatch) -> None:
-    """默认 Rust 入口的扩展错误直接上抛，绝不偷偷改跑 Python。"""
+    """默认 Rust 入口的扩展错误直接上抛，绝不静默改用 Python。"""
     from e2m2e.algorithm.transfer import wsb as wsb_backends
 
     system = BCR4BPSystem.earth_moon(mu=Datum.DE421.mu)

@@ -3,13 +3,13 @@
 L4/L5 在纯 CR3BP 下是椭圆型平衡点（地月 mu=0.0122 < mu_Routh approx 0.0385），
 线性化矩阵只有纯虚特征值，没有双曲方向。邻域运动是三模态拟周期叠加：
 
-- 面内两个模态：短周期（频率 omega_s，高频）与长周期（频率 omega_l，低频）；
+- 面内两个模态：短周期（频率 omega_s，高频）与长周期（频率 omega_l，低频）。
 - 面外一个模态：垂直方向独立振动（频率 omega_v）。
 
 两频率满足特征方程 omega^4 - omega^2 + 27 mu(1-mu)/4 = 0（无量纲），比值不可约，
 因此 L4/L5 邻域本质是拟周期轨道，不强求周期闭合。本模块用线性化特征
 向量构造一阶初猜，面内振幅按约定均分给短/长两模态（ADR 0071，不开放
-独立模态振幅参数）。初猜直接作 patch points 采样基准，交给下游星历
+独立模态振幅参数）。初猜直接作 打靶节点 采样基准，交给下游星历
 多重打靶精化。
 
 References:
@@ -25,7 +25,7 @@ import numpy.typing as npt
 from ...data.templates.enums import LibrationPoint
 from ..dynamics import CR3BPSystem
 
-#: L4/L5 编号 → LibrationPoint 枚举
+#: L4/L5 编号到 LibrationPoint 枚举的对应
 _TRIANGULAR = {4: LibrationPoint.L4, 5: LibrationPoint.L5}
 
 
@@ -44,7 +44,7 @@ def _triangular_modes(
 
     对 6×6 线性化矩阵 A 做特征分解，按特征向量方向识别三个纯虚模态：
 
-    - 垂直模态：位置部分 z 占优（判据同共线点 Lissajous 模块）；
+    - 垂直模态：位置部分 z 占优（判据同共线点 Lissajous 模块）。
     - 面内两模态：其余两个纯虚特征向量，按频率大小分短周期（高）与
       长周期（低）。
     锚点 ``x_L`` 是 L4/L5 的完整 3 维位置（等边三角形顶点）。
@@ -56,7 +56,7 @@ def _triangular_modes(
         system.compute_libration_points()
     ret = system.compute_stability_index(lp)
     A = np.asarray(ret["linear_matrix"], dtype=float)
-    # 用 np.linalg.eig 一次拿特征值与特征向量，保证二者顺序一致
+    # 用 np.linalg.eig 一次得到特征值与特征向量，保证二者顺序一致
     eigvals, vecs = np.linalg.eig(A)
     x_L = np.asarray(system.get_libration_point(lp), dtype=float)
 
@@ -68,7 +68,7 @@ def _triangular_modes(
     for i, ev in enumerate(eigvals):
         im = abs(np.imag(ev))
         if im < 1e-9 or abs(np.real(ev)) > 1e-9:
-            # 椭圆点不应有实部非零的特征值；若有（星历模型下）则跳过
+            # 椭圆点不应有实部非零的特征值。若有（星历模型下）则跳过
             continue
         key = round(im, 6)
         if key in seen:  # ±iomega 共轭对只取一个
@@ -106,7 +106,7 @@ def compute_triangular_initial_guess(
             + \\alpha_l\\, \\mathrm{Re}[\\vec v_l\\, e^{i(\\omega_l t + \\phi)}]
             + \\beta\\, \\mathrm{Re}[\\vec v_z\\, e^{i(\\omega_v t + \\psi)}]
 
-    面内振幅 ``amplitude_in_km`` 按约定均分给短/长两模态（ADR 0071）；
+    面内振幅 ``amplitude_in_km`` 按约定均分给短/长两模态（ADR 0071）。
     面外振幅给垂直模态。相位 ``phase_in`` 同时作用于两个面内
     模态，``phase_out`` 作用于垂直模态。
 
@@ -120,14 +120,14 @@ def compute_triangular_initial_guess(
 
     Returns:
         (state0, nominal_period)：t=0 的 6 维状态（无量纲 synodic）与
-        面内短周期名义周期 2 pi/omega_s（作 patch points 采样基准）。
+        面内短周期名义周期 2 pi/omega_s（作 打靶节点 采样基准）。
     """
     omega_s, v_s, omega_l, v_l, _omega_v, v_z, x_L = _triangular_modes(system, point)
     l_c = system.characteristic_length
     # 调用约定保证系统已初始化特征尺度（模块内只算平动点不设尺度）
     assert l_c is not None
 
-    # 振幅归一化：位置偏移最大 km → 无量纲系数（np.linalg.norm 返回 numpy 标量，包 float）
+    # 振幅归一化：由位置偏移最大 km 换算为无量纲系数（np.linalg.norm 返回 numpy 标量，包 float）
     alpha_s = float((0.5 * amplitude_in_km / l_c) / np.linalg.norm(v_s[:3]))
     alpha_l = float((0.5 * amplitude_in_km / l_c) / np.linalg.norm(v_l[:3]))
     beta = float((amplitude_out_km / l_c) / np.linalg.norm(v_z[:3]))

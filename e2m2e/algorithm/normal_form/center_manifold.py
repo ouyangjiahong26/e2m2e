@@ -4,11 +4,11 @@
 Hamiltonian 的双曲-中心耦合项，把非线性 Hamiltonian 化简为仅依赖
 作用量的函数：
 
-- **Step 1 ``"invariant"``** （qiao ``Code10_DepartInvarManifold``）：
+- Step 1 ``"invariant"``（qiao ``Code10_DepartInvarManifold``）：
   消去 ``q_1^k·p_1^l`` （``k != l``）的双曲交叉项，判别条件
   ``pow(1)==pow(4)`` 保留双曲循环坐标 ``I_1 = q_1·p_1``。经此步后
-  双曲方向与中心方向解耦，中心部分可独立分析；
-- **Step 2 ``"center"``** （qiao ``Code11_DepartCenterManifold``）：
+  双曲方向与中心方向解耦，中心部分可独立分析。
+- Step 2 ``"center"``（qiao ``Code11_DepartCenterManifold``）：
   在 Step 1 结果上，消去两个中心方向 ``(q_2,p_2)``/``(q_3,p_3)`` 之间
   的非共振耦合，更严判别条件
   ``pow(1)==pow(4) && pow(2)==pow(5) && pow(3)==pow(6)``，结果只剩
@@ -17,39 +17,39 @@ Hamiltonian 的双曲-中心耦合项，把非线性 Hamiltonian 化简为仅依
 
 算法（两步结构相同）：
 
-1. 逐阶（``3..max_order``）解同调方程 ``{H_2, W_i} = -H_i^{待消}}``。
+1. 逐阶（``3..max_order``）解同调方程 ``{H_2, W_i} = -H_i^{待消}``。
    ``W_i`` 由频域 ODE 求解器 :func:`_solve_wfunc_fft` /
-   :func:`_solve_wfunc_fft_imag` 给出特解 ``y_dot = k·y + f(t)``；
-   特征频率 ``k = (j_1-i_1)·lambda + (j_2-i_2)·i·omega_p + (j_3-i_3)·i·omega_v``；
+   :func:`_solve_wfunc_fft_imag` 给出特解 ``y_dot = k·y + f(t)``。
+   特征频率 ``k = (j_1-i_1)·lambda + (j_2-i_2)·i·omega_p + (j_3-i_3)·i·omega_v``。
 2. ``W_i`` 对各高阶 Hamiltonian 的贡献由 Poisson 括号链
-   ``ad_{W_i}^n / n!`` （Lie 级数）累加，再加上 ``W_dot_i`` 项更新各阶；
+   ``ad_{W_i}^n / n!`` （Lie 级数）累加，再加上 ``W_dot_i`` 项更新各阶。
 3. 第 ``i`` 阶按判别条件删去被 ``W_i`` 消去的项。
 
-与 qiao 数值实现一致，每个化简步骤前后做复基底变换（
-:func:`_linear_basis_change`）：先虚变换 ``X = D·Y`` （实坐标 → 复坐标，
+与 qiao 数值实现一致，每个化简步骤前后做复基底变换
+（:func:`_linear_basis_change`）：先虚变换 ``X = D·Y``（由实坐标换算为复坐标，
 二阶部分成复对角形 ``lambda·y1·y4 + i·omega_p·y2·y5 + i·omega_v·y3·y6``，同调方程
 的复值特征频率 ``k`` 只有在此坐标系下才与 ``H_2`` 的泊松谱匹配），
 Lie 变换完成后实变换 ``Y = D^-1·X`` 映回实坐标并取实部（吸收数值虚部
 噪声）。生成函数 ``W`` 保持复坐标，:mod:`.coord_trans.qf_cm` 的
-QF↔CM Lie 流在复域消费它（先 ``Re2Im`` 再应用 ``W`` 再 ``Im2Re``）。
+QF 与 CM 之间的 Lie 流在复域使用它（先 ``Re2Im`` 再应用 ``W`` 再 ``Im2Re``）。
 
-单位约定：内部 Hamiltonian 系数全部在 qiao 归一化单位（TU）下运算；
+单位约定：内部 Hamiltonian 系数全部在 qiao 归一化单位（TU）下运算。
 与 SI 之间换算只能经 :class:`NormalFormContext` 与 :mod:`.units`。
-``sympy`` 仅在 Legendre/Hamiltonian 构造时惰性导入；本模块不依赖
+``sympy`` 仅在 Legendre/Hamiltonian 构造时惰性导入。本模块不依赖
 sympy。``joblib`` 为可选优化（qiao 用其并行 Poisson 括号），本模块
 串行实现并显式注明。
 
-Public API：
+公开接口：
 
-- :class:`CenterManifoldResult`：化简结果句柄；
-- :class:`CenterManifoldReducer`：上下文绑定的 reducer。
+- :class:`CenterManifoldResult`：化简结果句柄。
+- :class:`CenterManifoldReducer`：上下文绑定的化简器。
 
 输入 :class:`QuasiFloquetResult` 只提供二阶实标准形 ``D`` （频率
-``lambda``、``omega_p``、``omega_v``）；高阶非线性 Hamiltonian 项需经
+``lambda``、``omega_p``、``omega_v``）。高阶非线性 Hamiltonian 项需经
 ``hamiltonian_terms`` 参数注入（对应 qiao ``Code09`` 的
 ``L?_QF_Hamilton.npz``：``{pow_tuple: coef_array}``，系数为时间序列
-``ndarray``）。若不注入，reducer 退化为只含二阶项的平凡情形
-（仍能跑通，但无高阶项可消，仅供 smoke）。
+``ndarray``）。若不注入，化简器退化为只含二阶项的平凡情形
+（仍能运行，但无高阶项可消，仅供冒烟测试）。
 """
 
 from __future__ import annotations
@@ -95,12 +95,12 @@ class CenterManifoldResult:
         context: 关联 :class:`NormalFormContext`。
         order: 化简截断阶数（``max_order``）。
         W_series: 各步、各阶生成函数 ``W`` 的系数表。结构
-            ``{step_name: {order: {pow_tuple: coef_array}}}``，封装访问；
-            ``step_name in {"invariant", "center"}``。系数为**复值** 时间
-            序列 ``ndarray`` （``invariant`` 步 W 天然实值、虚部 approx 0；
+            ``{step_name: {order: {pow_tuple: coef_array}}}``，封装访问。
+            ``step_name in {"invariant", "center"}``。系数为复值时间
+            序列 ``ndarray`` （``invariant`` 步 W 天然实值、虚部 approx 0，
             ``center`` 步 W 为纯虚、实部 approx 0），与 qiao Code10/Code11
-            输出的复值 ``.npz`` 一致，供 ``coord_trans`` 的 QF↔CM Lie
-            流在复域消费。不直接暴露 qiao 的 ``powers``/``coefficients``
+            输出的复值 ``.npz`` 一致，供 ``coord_trans`` 的 QF 与 CM 之间的
+            Lie 流在复域使用。不直接暴露 qiao 的 ``powers``/``coefficients``
             扁平数组命名。
         hamiltonian_terms: 化简后 Hamiltonian 的
             ``{pow_tuple: coef_array}`` 系数表（实 QF 坐标）。
@@ -117,7 +117,7 @@ class CenterManifoldResult:
 
     @property
     def max_hyperbolic_coupling(self) -> float:
-        """化简后剩余双曲-中心**耦合** 项系数的最大绝对值。
+        """化简后剩余双曲-中心耦合项系数的最大绝对值。
 
         耦合指双曲方向不平衡（``pow[0] != pow[3]``）且涉及中心方向的
         项，是 Step 1（``invariant``）的消去对象。双曲平衡的作用量项
@@ -127,7 +127,7 @@ class CenterManifoldResult:
 
         Returns:
             ``max_{k in terms} |coef_k|``，其中 ``k`` 遍历双曲不平衡且
-            含中心方向的项；无此类项时返回 ``0.0``。
+            含中心方向的项。无此类项时返回 ``0.0``。
         """
         mx = 0.0
         for pow_tuple, coef in self.hamiltonian_terms.items():
@@ -147,13 +147,13 @@ class CenterManifoldResult:
             order: 阶数。
 
         Returns:
-            ``{pow_tuple: coef_array}``；该步/阶未执行或无项时返回 ``{}``。
+            ``{pow_tuple: coef_array}``。该步/阶未执行或无项时返回 ``{}``。
 
         Raises:
             KeyError: ``step`` 未执行。
         """
         if step not in self.W_series:
-            raise KeyError(f"步骤 {step!r} 未执行；已执行：{self.steps_performed}")
+            raise KeyError(f"步骤 {step!r} 未执行，已执行：{self.steps_performed}")
         return dict(self.W_series[step].get(order, {}))
 
 
@@ -164,8 +164,8 @@ class CenterManifoldResult:
 
 #: 6×6 复对角化矩阵 D（与 coord_trans/qf_cm.py 的 ``_D`` 逐元素一致，
 #: 亦与 qiao Code10/Code11 的虚变换矩阵一致）。双曲方向 q1/p1（位 0/3）
-#: 保持实；平面中心对 q2/p2（位 1/4）、垂直中心对 q3/p3（位 2/5）通过
-#: ``(1/sqrt(2), ±i/sqrt(2))`` 组合拆成 ±i 模式。实变换 ``X = D·Y`` 把实正规形
+#: 保持实，平面中心对 q2/p2（位 1/4）、垂直中心对 q3/p3（位 2/5）通过
+#: ``(1/sqrt(2), ±i/sqrt(2))`` 组合拆成 ±i 模式。实变换 ``X = D·Y`` 把实标准形
 #: ``(omega/2)(q^2+p^2)`` 化为复对角形 ``i·omega·q·p``（Gómez vol III §2.7.1）。
 _D: npt.NDArray[np.complex128] = np.zeros((6, 6), dtype=complex)
 _D[0, 0] = 1.0
@@ -203,8 +203,8 @@ def _linear_basis_change(
 ) -> dict[int, dict[tuple[int, ...], npt.NDArray[np.complex128]]]:
     """线性基底变换：对每个单项式做 ``v_i → Sigma_j M[i,j]·w_j`` 替换展开。
 
-    用于中心流形化简的虚变换（``M = _D``，实坐标 → 复坐标）与实变换
-    （``M = _D_INV``，复坐标 → 实坐标），对应 qiao ``Code10``/``Code11``
+    用于中心流形化简的虚变换（``M = _D``，由实坐标换算为复坐标）与实变换
+    （``M = _D_INV``，由复坐标换算为实坐标），对应 qiao ``Code10``/``Code11``
     的符号替换 ``subs(expr, X_coord, M * Y_coord)``：逐项展开成新变量的
     多项式。系数保持为时间序列（复值）。
 
@@ -290,7 +290,7 @@ def _solve_wfunc_fft(
 
     迁移自 qiao ``Solve_Wfunc_fft``：对 ``f`` 做镜像边界延拓后 FFT，
     乘传递函数 ``H(omega) = 1/(iomega - k)`` 再 IFFT，截取原区间。频域 ODE
-    求解的离散泄漏由边界延拓抑制（qiao 用 mirror，本实现一致）。
+    求解的离散泄漏由边界延拓抑制（qiao 用镜像延拓，本实现一致）。
 
     Args:
         tlist: ``(N,)`` 等距时间序列。
@@ -313,15 +313,15 @@ def _solve_wfunc_fft(
         return np.full(N, -f_vals[0] / k, dtype=complex)
     dt = float(t_arr[1] - t_arr[0])
     M = int(np.ceil(extension_ratio * N))
-    # mirror 边界延拓
+    # 镜像边界延拓
     f_ext = np.concatenate([f_vals[:M][::-1], f_vals, f_vals[-M:][::-1]])
     N_ext = f_ext.size
 
     F = np.fft.fft(f_ext)
-    # 频率轴用 fftfreq（与 fft 输出顺序一致：DC 在 index 0，正频在前、
+    # 频率轴用 fftfreq（与 fft 输出顺序一致：零频在下标 0，正频在前、
     # 负频在后）。不要用 -N/2..N/2-1 + fftshift 方式构造：N_ext 为奇数时
-    # fftshift 的 DC 位置（ceil(N/2)）与 arange 的 DC 位置（(N-1)/2）
-    # 错位 1 个频率 bin，使常数输入的解产生 O(Delta omega/k) 的系统偏差
+    # fftshift 的零频位置（ceil(N/2)）与 arange 的零频位置（(N-1)/2）
+    # 错开 1 个频点，使常数输入的解产生 O(Delta omega/k) 的系统偏差
     # （161 点窗口残差 4.8%）。
     freq = np.fft.fftfreq(N_ext, dt)
     omega = 2.0 * np.pi * freq
@@ -387,7 +387,7 @@ def _solve_wfunc_fft_imag(
     if N < 2:
         return np.zeros(N, dtype=complex), False
     # 常数输入：代数特解 W = -f/k（同 _solve_wfunc_fft）。同时避开 MAD
-    # 抑制把唯一非零 DC 尖峰当离群点缩回（常数输入下 MAD 判定无意义）。
+    # 抑制把唯一非零的零频尖峰当离群点缩回（常数输入下 MAD 判定无意义）。
     if np.max(np.abs(f_vals - f_vals[0])) <= 1e-2 * max(1.0, np.max(np.abs(f_vals))):
         return -np.full(N, f_vals[0], dtype=complex) / k, False
     dt = float(t_arr[1] - t_arr[0])
@@ -396,7 +396,7 @@ def _solve_wfunc_fft_imag(
     N_ext = f_ext.size
 
     F = np.fft.fft(f_ext)
-    # 频率轴用 fftfreq（与 fft 输出顺序一致）；见 _solve_wfunc_fft 注释。
+    # 频率轴用 fftfreq（与 fft 输出顺序一致）。见 _solve_wfunc_fft 注释。
     freq = np.fft.fftfreq(N_ext, dt)
     omega = 2.0 * np.pi * freq
     omega[np.abs(omega) < 1e-12] = 1e-12
@@ -527,7 +527,7 @@ def _is_invariant_term(pow_tuple: tuple[int, ...]) -> bool:
     """Step 1（invariant）保留条件：``pow(1)==pow(4)``。
 
     满足此条件的 ``q_1^k·p_1^k`` 项是双曲循环坐标作用量
-    ``I_1 = q_1·p_1`` 的分量，**保留**；其余 ``q_1^k·p_1^l (k != l)`` 双曲
+    ``I_1 = q_1·p_1`` 的分量，保留。其余 ``q_1^k·p_1^l (k != l)`` 双曲
     交叉项被 ``W`` 消去。对应 qiao ``Code10`` 的 ``if n1 == n4`` 分支。
     """
     return int(pow_tuple[0]) == int(pow_tuple[3])
@@ -537,7 +537,7 @@ def _is_center_term(pow_tuple: tuple[int, ...]) -> bool:
     """Step 2（center）保留条件：三对共轭全部平衡。
 
     ``pow(1)==pow(4) && pow(2)==pow(5) && pow(3)==pow(6)``。满足时该项
-    仅依赖作用量（``I_1``、``I_2``、``I_3`` 的幂次），**保留**；其余
+    仅依赖作用量（``I_1``、``I_2``、``I_3`` 的幂次），保留。其余
     含中心方向非共振耦合的项被消去。对应 qiao ``Code11`` 的
     ``if n1 == n4 and n2 == n5 and n3 == n6`` 分支。
     """
@@ -549,7 +549,7 @@ def _is_center_term(pow_tuple: tuple[int, ...]) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# 单步 Lie 变换（Code10 / Code11 通用骨架）
+# 单步 Lie 变换（Code10 / Code11 通用框架）
 # ---------------------------------------------------------------------------
 
 
@@ -575,19 +575,19 @@ def _lie_transform_step(
     dict[int, dict[tuple[int, ...], npt.NDArray[np.complex128]]],
     dict[int, dict[tuple[int, ...], npt.NDArray[np.complex128]]],
 ]:
-    """执行一步中心流形化简的 Lie 变换（Code10/Code11 通用骨架）。
+    """执行一步中心流形化简的 Lie 变换（Code10/Code11 通用框架）。
 
     Args:
-        H_by_order: ``{order: {pow: coef}}``，被原地更新。系数为**复坐标**
+        H_by_order: ``{order: {pow: coef}}``，被原地更新。系数为复坐标
             （调用方已做虚变换），同调方程的复值特征频率
             ``k`` 与复对角形 ``H_2`` 的泊松谱匹配。
         max_order: 截断阶数。
         tlist: 时间序列。
         lam, wp, wv: 频率（双曲/平面/垂直）。
-        keep_criterion: 保留判据（决定**是否对该项求 W**）；满足者跳过
+        keep_criterion: 保留判据（决定是否对该项求 W）。满足者跳过
             （W 记零）。Code10 用 ``_is_invariant_term`` （``pow1==pow4``），
             Code11 用 ``_is_center_term`` （三对全平衡）。
-        delete_criterion: 该阶处理完后**删除** 不满足此判据的项。
+        delete_criterion: 该阶处理完后删除不满足此判据的项。
             Code10 与 Code11 不同：Code10 删双曲不平衡项
             （``pow1 != pow4``），Code11 只删真正求过 W 的项
             （``list_iseliminate``）。
@@ -602,9 +602,9 @@ def _lie_transform_step(
         忠实迁移 qiao ``Code10``/``Code11`` 的逐阶循环：
 
         1. 对每个 ``order in [3, max_order]``，遍历 ``H_order`` 中不满足
-           ``keep_criterion`` 的项，求同调方程特解 ``W`` 与 ``W_dot``；
+           ``keep_criterion`` 的项，求同调方程特解 ``W`` 与 ``W_dot``。
         2. Poisson 括号链累加 ``ad_W^n / n!`` 到更高阶 Hamiltonian
-           （``j`` 从 2 起，``cur_order = j + order - 2`` 递增）；
+           （``j`` 从 2 起，``cur_order = j + order - 2`` 递增）。
         3. 加 ``W_dot`` 项，按 ``delete_criterion`` 删除该阶残余/新生项。
     """
     W_series: dict[int, dict[tuple[int, ...], npt.NDArray[np.complex128]]] = {}
@@ -628,7 +628,7 @@ def _lie_transform_step(
             coef_c = np.asarray(coef_arr, dtype=complex)
             k = _characteristic_freq(pow_tuple, lam, wp, wv)
             # Step 1：W_dot = -k·W - coef（qiao Code10 同调方程闭合形式）。
-            # Step 2：先用复值+MAD 求 W；若 MAD 抑制触发则 W_dot 走数值微分，
+            # Step 2：先用复值+MAD 求 W。若 MAD 抑制触发则 W_dot 走数值微分，
             #         否则 W_dot = k·W + coef（再取负，见下方 if-else 实现）。
             if not use_imag_solver:
                 W_func = _solve_wfunc_fft(tlist, coef_c.real, k)
@@ -658,7 +658,7 @@ def _lie_transform_step(
                 continue
             num = 1
             # poly_poisson 在本数值路径下输入/输出系数均为 ndarray，但其签名
-            # 为 object（兼顾 sympy 路径）；用 Any 局部标注表达 cascade 运算。
+            # 为 object（兼顾 sympy 路径）。用 Any 局部标注表达括号链运算。
             p_prev: Any = H_j
             while cur_order <= max_order:
                 p: dict[tuple[int, ...], Any] = poly_poisson(p_prev, W_temp)
@@ -678,7 +678,7 @@ def _lie_transform_step(
         if order in H_by_order:
             target = H_by_order[order]
             for kk, v in Wd_temp.items():
-                # Wd 项为复值；与既有（可能复值）累加项相加。
+                # Wd 项为复值。与既有（可能复值）累加项相加。
                 cur: Any = target.get(kk, 0.0)
                 target[kk] = cur + v
 
@@ -700,7 +700,7 @@ def _delete_invariant(pow_tuple, eliminated: list[tuple[int, ...]]) -> bool:
 
     qiao ``Code10`` 第 280~287 行：``if pow(1) == pow(4) continue``
     （``pow(2)==pow(5) && pow(3)==pow(6)`` 在 qiao 源码中被注释掉），
-    只删双曲方向不平衡的项，中心方向不平衡项**保留** 给 Step 2
+    只删双曲方向不平衡的项，中心方向不平衡项保留给 Step 2
     （``center``）处理。
     """
     return int(pow_tuple[0]) == int(pow_tuple[3])
@@ -710,27 +710,27 @@ def _delete_center(pow_tuple, eliminated: list[tuple[int, ...]]) -> bool:
     """Code11 删除判据：保留非 eliminated 的项。
 
     qiao ``Code11`` 第 146~148 行：只删 ``list_iseliminate`` （即本阶求
-    过 W 的项），其他项（包括 Poisson cascade 新生成的）保留。Code11
+    过 W 的项），其他项（包括 Poisson 括号链新生成的）保留。Code11
     的 ``keep_criterion`` 已是三对全平衡，故非 eliminated 项天然是作用量项。
     """
     return pow_tuple not in eliminated
 
 
 # ---------------------------------------------------------------------------
-# Reducer
+# 化简器
 # ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class CenterManifoldReducer:
-    """中心流形化简 reducer（上下文绑定）。
+    """中心流形化简器（上下文绑定）。
 
     通过 :meth:`reduce` 在 quasi-Floquet 化简后的 Hamiltonian 上执行
     一步或两步 Lie 变换，消去双曲-中心耦合与中心方向间非共振耦合，
     输出 :class:`CenterManifoldResult`。
 
-    默认 ``backend="rust"`` 走完整 Rust 数值内核；
-    ``backend="python"`` 仅作显式等价性对照，绝不自动回退（ADR 0020）。
+    默认 ``backend="rust"`` 走完整 Rust 数值内核。
+    ``backend="python"`` 仅作显式等价性对照，绝不自动降级（ADR 0020）。
 
     Args:
         context: 归一化上下文（提供频率 ``omega_p``/``omega_v``、特征指数 lambda）。
@@ -755,10 +755,10 @@ class CenterManifoldReducer:
                 ``D`` （频率 ``lambda``/``omega_p``/``omega_v``）与采样时间 ``tlist``。
             hamiltonian_terms: 高阶 Hamiltonian 系数表
                 ``{pow_tuple: coef_array}`` （对应 qiao ``Code09`` 的
-                ``L?_QF_Hamilton.npz``）。``None`` 时 reducer 只用二阶实
-                标准形项（平凡情形，仅供 smoke）。系数为时间序列
+                ``L?_QF_Hamilton.npz``）。``None`` 时化简器只用二阶实
+                标准形项（平凡情形，仅供冒烟测试）。系数为时间序列
                 ``ndarray``，长度应与 ``qf_result.tlist`` 一致。
-            steps: 要执行的步骤元组，按顺序；默认
+            steps: 要执行的步骤元组，按顺序，默认
                 ``("invariant", "center")``。可选单步 ``("invariant",)``
                 或 ``("center",)``。
 
@@ -766,8 +766,8 @@ class CenterManifoldReducer:
             :class:`CenterManifoldResult`。
 
         Raises:
-            ValueError: ``steps`` 含非法名；``max_order`` 非正；
-                ``hamiltonian_terms`` 系数长度与 ``tlist`` 不一致；
+            ValueError: ``steps`` 含非法名。``max_order`` 非正。
+                ``hamiltonian_terms`` 系数长度与 ``tlist`` 不一致。
                 ``backend`` 非法。
         """
         if self.backend not in ("rust", "python"):
@@ -782,7 +782,7 @@ class CenterManifoldReducer:
 
         # 频率：从 qf_result 的实标准形 D 提取（与 QF 变换 B 严格自洽）。
         # constant 方法（CR3BP）的 D 是 V^-1MV 的数值（M 特征值），与
-        # context 固化频率可有 0.3% 失谐；用 D 提取保证同调方程的谱
+        # context 固化频率可有 0.3% 失谐。用 D 提取保证同调方程的谱
         # k 与 H_2 精确匹配。
         D_qf = np.asarray(qf_result.D, dtype=float).reshape(6, 6)
         lam = float(D_qf[0, 0])
@@ -901,7 +901,7 @@ class CenterManifoldReducer:
     ) -> CenterManifoldResult:
         """Python 参照路径（显式 ``backend='python'``）。"""
         # 组装初始 Hamiltonian 多项式表 {order: {pow: coef}}
-        # 系数在化简循环中在实/复坐标间切换（虚变换 → 复，取实部 → 实），
+        # 系数在化简循环中在实/复坐标间切换（虚变换得复坐标，取实部得实坐标），
         # 故此处用 Any（numpy dtype 跨域，静态类型无法追踪）。
         H_by_order: Any = self._assemble_hamiltonian(
             qf_result, hamiltonian_terms, tlist, N, lam, wp, wv
@@ -910,7 +910,7 @@ class CenterManifoldReducer:
         W_all: dict[str, dict[int, dict[tuple[int, ...], npt.NDArray[np.complex128]]]] = {}
         steps_done: list[str] = []
         for step in steps_resolved:
-            # 虚变换：实坐标 → 复坐标。二阶部分化为复对角形
+            # 虚变换：由实坐标换算为复坐标。二阶部分化为复对角形
             # lambda·y1·y4 + i·omega_p·y2·y5 + i·omega_v·y3·y6 后，同调方程的特征
             # 频率 k（_characteristic_freq 的复值公式）才与泊松谱匹配。
             # 对应 qiao Code10/Code11 的 ``X = D·Y`` 虚变换。
@@ -940,7 +940,7 @@ class CenterManifoldReducer:
                     delete_criterion=_delete_center,
                     use_imag_solver=True,
                 )
-            # 实变换：复坐标 → 实坐标，取实部吸收数值虚部噪声。
+            # 实变换：由复坐标换算为实坐标，取实部吸收数值虚部噪声。
             # 对应 qiao Code10/Code11 末尾的 ``Y = D^-1·X`` 实变换。
             H_by_order = _linear_basis_change(H_by_order, _D_INV)
             H_by_order = {
@@ -948,14 +948,14 @@ class CenterManifoldReducer:
                 for o, poly in H_by_order.items()
             }
             # W 保留复坐标：Step 1（invariant）的双曲特征频率 lambda 为实数，W
-            # 天然实值；Step 2（center）的中心频率为纯虚 iomega，同调方程特解
-            # W 为纯虚（实部 approx 0）。coord_trans 的 QF↔CM Lie 流在复域操作，
+            # 天然实值。Step 2（center）的中心频率为纯虚 iomega，同调方程特解
+            # W 为纯虚（实部 approx 0）。coord_trans 的 QF 与 CM 之间的 Lie 流在复域操作，
             # 必须拿到完整复值 W，故此处不取实部。对应 qiao Code10/Code11
             # 输出复值 ``L?_InvarManifold.npz`` / ``L?_CenterManifold.npz``。
             W_all[step] = {o: _polylist_to_complex(w) for o, w in W_step.items()}
             steps_done.append(step)
 
-        # 汇总化简后 Hamiltonian（所有阶合并成一个 pow→coef 表）
+        # 汇总化简后 Hamiltonian（所有阶合并成一个 pow 对应 coef 的表）
         final_terms: dict[tuple[int, ...], npt.NDArray[np.floating]] = {}
         for o in sorted(H_by_order.keys()):
             for k, v in H_by_order[o].items():
@@ -1003,7 +1003,7 @@ class CenterManifoldReducer:
         """组装 Lie 变换输入的 Hamiltonian 多项式表。
 
         二阶项来自实标准形（``lambda·q_1·p_1 + (omega_p/2)(q_2^2+p_2^2)
-        + (omega_v/2)(q_3^2+p_3^2)``，对应 qiao ``Code09`` 的 ``NormalForm_poly``）；
+        + (omega_v/2)(q_3^2+p_3^2)``，对应 qiao ``Code09`` 的 ``NormalForm_poly``）。
         高阶项来自 ``hamiltonian_terms`` （若提供）。按总阶数分组。
         """
         H_by_order: dict[int, dict[tuple[int, ...], npt.NDArray[np.floating]]] = {}
@@ -1059,9 +1059,9 @@ class CenterManifoldReducer:
 def _max_hyperbolic_center_coupling(
     terms: Mapping[tuple[int, ...], npt.ArrayLike],
 ) -> float:
-    """计算 Hamiltonian 表中双曲-中心**耦合** 项系数的最大绝对值。
+    """计算 Hamiltonian 表中双曲-中心耦合项系数的最大绝对值。
 
-    耦合指**双曲方向不平衡** （``pow[0] != pow[3]``）且涉及中心方向的
+    耦合指双曲方向不平衡（``pow[0] != pow[3]``）且涉及中心方向的
     项，是 Step 1（``invariant``）的消去对象。双曲方向平衡的项（如
     ``I_1^3·I_2^2``）只是作用量组合：在中心流形上 ``q_1=p_1=0`` 时自动为零，
     不是耦合，不统计在内。

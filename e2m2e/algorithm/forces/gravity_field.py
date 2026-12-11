@@ -63,19 +63,19 @@ class GravityField(PhysicalModel):
             body: 中心天体名称,如 ``'EARTH'``、``'MOON'``。
             degree: 最大 degree,默认 2。
             order: 最大 order,默认等于 degree。
-            gravity_file: 自定义重力场文件路径（.gfc 或 .cof）；``None`` 时按
+            gravity_file: 自定义重力场文件路径（.gfc 或 .cof）。``None`` 时按
                 ``body`` 取包内默认文件（地球 EGM96-to10，月球 GRGM900C）。
             input_frame: 球谐展开坐标系的 SPICE frame 名。``None`` 时按 ``body``
-                推导：地球 ``ITRF93``、月球 ``MOON_PA``；其它天体需显式提供。
-            tide_mode: 潮汐档位，对齐 GMAT ``ETide`` 三档：
+                推导：地球 ``ITRF93``、月球 ``MOON_PA``。其它天体需显式提供。
+            tide_mode: 潮汐模式，与 GMAT ``ETide`` 的三种模式对应：
                 ``"none"`` （无潮汐）、``"solid"`` （固体潮 Step1+Step2）、
                 ``"solid_and_pole"`` （固体潮 + 极潮）。
             tide_convention: 系数约定，``"tide_free"`` 或 ``"zero_tide"`` 。
                 zero_tide 模式减去永久潮汐（系数已含永久分量）。
             epoch: dot 项（系数长期变化率）外推的参考历元（SPICE et 秒）。
-                与 .gfc 的 dot 行配合；``None`` 表示不外推。
+                与 .gfc 的 dot 行配合。``None`` 表示不外推。
             polar_motion_provider: 极潮 xp/yp 提供者，签名 ``(et) -> (xp, yp)``
-                （arcsec）。solid_and_pole 档必需；由调用方从 ``gmat_eop`` 注入。
+                （arcsec）。solid_and_pole 模式必需。由调用方从 ``gmat_eop`` 注入。
         """
         self._body = body.upper()
         self._input_frame = self._resolve_input_frame(self._body, input_frame)
@@ -115,7 +115,7 @@ class GravityField(PhysicalModel):
             self._data.S[n, max_m + 1 :] = 0.0
 
         # Love 数是常数，构造时一次性解析缓存。先前 _resolve_love_numbers 每步
-        # 重读文件 + 写临时文件 + 解析，是满配直推 22% 耗时的根源（profile 定位）。
+        # 重读文件 + 写临时文件 + 解析，是全配置直接传播 22% 耗时的根源（profile 定位）。
         self._love_cache: (
             tuple[npt.NDArray[np.floating], npt.NDArray[np.floating] | None] | None
         ) = None
@@ -179,7 +179,7 @@ class GravityField(PhysicalModel):
 
     @property
     def gravity_file(self) -> str | Path | None:
-        """用户传入的自定义 .gfc 路径；``None`` 表示用包内默认 EGM96。"""
+        """用户传入的自定义 .gfc 路径。``None`` 表示用包内默认 EGM96。"""
         return self._gravity_file_arg
 
     @property
@@ -199,20 +199,20 @@ class GravityField(PhysicalModel):
 
     @property
     def tide_mode(self) -> str:
-        """潮汐档位。"""
+        """潮汐模式。"""
         return self._tide_mode
 
     def to_rust_spec(self, system: Any) -> tuple | None:
         """序列化为 Rust propagate_compiled 的 ``("gravity", ...)`` 元组。
 
-        SolidAndPole 档暂不支持（需外部 xp/yp provider），返回 ``None``。
+        SolidAndPole 模式暂不支持（需外部 xp/yp provider），返回 ``None``。
         :class:`ForceModel` 收到 ``None`` 后按原因报错：``system`` 缺 SPICE
-        资源抛 :class:`RustExtensionUnavailableError`，该档本身无 Rust 实现
-        抛 :class:`NotImplementedError`，不回退 Python 路径。
+        资源抛 :class:`RustExtensionUnavailableError`，该模式本身无 Rust 实现
+        抛 :class:`NotImplementedError`，不降级到 Python 路径。
         """
         if self._tide_mode == "solid_and_pole":
             return None
-        # tide_mode → 整数（与 Rust TideMode enum 一致）
+        # tide_mode 转为整数（与 Rust TideMode enum 一致）
         tide_int = {"none": 0, "solid": 1}[self._tide_mode]
         # Love 数（tide_mode=none 时仍传占位 zeros）
         if self._love_cache is not None:

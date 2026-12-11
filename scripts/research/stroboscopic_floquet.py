@@ -7,14 +7,13 @@
 
     M_k = Phi_syn(t_{k+1}, t_0) @ inv(Phi_syn(t_k, t_0))
 
-其中 ``t_k = et0 + k T``，``T`` 取种子频闪周期按当拍地月距缩放的倍率。
+其中 ``t_k = et0 + k T``，``T`` 取种子频闪周期按当前频闪周期的地月距缩放的倍率。
 CR3BP 对照取种子状态在 CR3BP 下传播一个频闪周期的末端 STM。脚本输出
-``M_k`` 的特征值模与幅角、与 CR3BP 乘子的匹配与模相对误差、特征子空间的
-principal angle、选定初始相对状态的模态系数，以及参考轨迹在周期边界的
-相空间漂移。
+``M_k`` 的特征值模与幅角、与 CR3BP 乘子的匹配与模相对误差、特征向量子空间
+夹角、选定初始相对状态的模态系数，以及参考轨迹在周期边界的相空间漂移。
 
-口径
-----
+定义与约定
+-----
 
 参考轨迹是开环传播，不是严格周期解。``M_k`` 是沿开环轨迹从 ``t_k`` 到
 ``t_{k+1}`` 的线性化映射，特征分解只是局部 Floquet 近似，不能当作全局
@@ -25,7 +24,7 @@ principal angle、选定初始相对状态的模态系数，以及参考轨迹�
 瞬时地月距脉动，共轭不是辛变换，因此高保真频闪矩阵的特征值不必成
 倒数对出现，也不保证模乘积为一。
 
-模态系数在单位化、相位对齐后的特征基上计算。高保真状态按当拍
+模态系数在单位化、相位对齐后的特征基上计算。高保真状态按当前频闪周期的
 ``l_c(t_k) / l_ref`` 换算到 CR3BP 特征长度单位后再分解，消除瞬时地月距
 尺度差。相位对齐以 CR3BP 特征向量为基准，特征向量的整体相位不影响
 子空间。
@@ -37,7 +36,7 @@ principal angle、选定初始相对状态的模态系数，以及参考轨迹�
         --output /tmp/stroboscopic_floquet.md
 
 默认一个历元与十个频闪周期。``--quick`` 把网格降到 9 点、振幅降到 0.001、
-周期数降到 2，用于分钟级冒烟。``--json`` 把结果 JSON 打到标准输出。
+周期数降到 2，用于分钟级冒烟。``--json`` 把结果 JSON 写到标准输出。
 两个历元可加 ``--epochs 2026-01-01T00:00:00,2026-04-01T00:00:00``，
 脚本串行执行，每个历元独立传播。
 """
@@ -90,7 +89,7 @@ DEFAULT_AMPLITUDE = 0.0255
 DEFAULT_SECTION_PHASE_Z = 1.5 * math.pi
 
 #: 默认力模型。#948 实测 DRO 距离上月球 10 阶与 60 阶的差低于双精度分辨，
-#: 这里取 10 阶把十周期运行压到分钟级。``--moon-degree 360`` 复刻 #954 口径。
+#: 这里取 10 阶把十周期运行压到分钟级。``--moon-degree 360`` 复现 #954 的力模型取值。
 DEFAULT_EARTH_DEGREE = 10
 DEFAULT_MOON_DEGREE = 10
 DEFAULT_SRP_AREA = 5.0
@@ -151,7 +150,7 @@ def stroboscopic_matrices(boundary_stms: npt.ArrayLike) -> FloatArray:
 
 
 def eigen_order(eigenvalues: npt.ArrayLike) -> FloatArray:
-    """按幅角从大到小排序，共轭对相邻，便于固定模式编号。
+    """按幅角从大到小排序，共轭对相邻，便于固定模态编号。
 
     Args:
         eigenvalues: 单值矩阵特征值，形状 ``(6,)``。
@@ -250,7 +249,7 @@ def match_eigenvalue_groups(
     逐个特征值做最近距离匹配会在谱拓扑变化时把一对共轭乘子拆到不同
     的组里。这里先把候选复共轭对作为不可拆的块，实根作为可两两组合的
     单元素块，再按参考组大小枚举块分配。给出特征向量时，组间代价取
-    特征子空间最大 principal angle，并以特征值距离作小权重次判据，按
+    特征向量子空间的最大夹角，并以特征值距离作小权重次判据，按
     不变子空间连续跟踪模态。没有特征向量时只按特征值距离匹配。找不到
     块分配时退回任意分组，允许复根单独匹配实根。
 
@@ -486,7 +485,7 @@ def group_subspace(
 
 
 def principal_angles(first: npt.ArrayLike, second: npt.ArrayLike) -> FloatArray:
-    """返回两个子空间之间的 principal angle。
+    """返回两个子空间之间的特征向量子空间夹角。
 
     子空间基须列正交。返回角按升序排列，长度为两个子空间维数的较小值。
 
@@ -495,7 +494,7 @@ def principal_angles(first: npt.ArrayLike, second: npt.ArrayLike) -> FloatArray:
         second: 第二个子空间正交基，形状 ``(6, d2)``。
 
     Returns:
-        principal angle 数组，单位 rad，按升序排列。
+        特征向量子空间夹角数组，单位 rad，按升序排列。
 
     Raises:
         ValueError: 行数不一致或某个基为空。

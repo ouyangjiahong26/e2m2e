@@ -232,7 +232,7 @@ class TestIterateCorrection:
 
     def test_error_monotonically_decreasing_near_convergence(self, dro_corrector, dro_seed_orbit):
         """收敛阶段误差应大致递减"""
-        # 种子即周期解（实测 1 次迭代收敛），无递减区间可断；扰动 vy0 5%
+        # 种子即周期解（实测 1 次迭代收敛），无递减区间可断。扰动 vy0 5%
         # 使修正走多步牛顿迭代（实测 5 次），再断言末 3 次误差递减
         orbit = dro_seed_orbit.copy()
         orbit.states[0, 4] *= 0.95
@@ -307,7 +307,7 @@ class TestCorrectedOrbit:
     def test_dro_period_reasonable(self, corrected_dro):
         """DRO 修正后周期应在合理范围内"""
         period = corrected_dro.period
-        # DRO 周期通常在 1–15 个无量纲时间单位之间；
+        # DRO 周期通常在 1–15 个无量纲时间单位之间。
         # 上限 15 留出余量以容纳不同初值收敛到不同周期轨道的场景。
         assert 1.0 < period < 15.0, f"周期应该在合理范围内: {period}"
 

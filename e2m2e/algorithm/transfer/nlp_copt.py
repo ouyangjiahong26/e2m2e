@@ -4,9 +4,9 @@
 供 :class:`~e2m2e.algorithm.transfer.transfer_optimization.DROTRONLPOptimizer` 选用。
 
 未安装 ``coptpy`` 时：本模块仍可被导入（``coptpy`` 退化为 ``None``），
-:class:`COPTNLPSolver` 类不定义；:func:`optimize_with_copt` 默认直接报错
+:class:`COPTNLPSolver` 类不定义。:func:`optimize_with_copt` 默认直接报错
 （``fallback_to_scipy=False``，ADR 0020 决策 4：不隐式换后端），显式传
-``fallback_to_scipy=True`` 才回退 SciPy 求解。
+``fallback_to_scipy=True`` 才改用 SciPy 求解。
 """
 
 from __future__ import annotations
@@ -133,7 +133,7 @@ if NlpCallbackBase is not None:
         def EvalHess(self, xdata, sigma, lam, outdata):
             """拉格朗日函数 Hessian 下三角（与 COPT 文档一致）。
 
-            ``L(x) = sigma·f(x) + lambda^Tc(x)``，须返回 nabla^2L 在 ``idxHess`` 指定位置的值；
+            ``L(x) = sigma·f(x) + lambda^Tc(x)``，须返回 nabla^2L 在 ``idxHess`` 指定位置的值。
             仅 sigma·nabla^2f 而忽略约束曲率会导致错误步长/收敛行为。
             """
             x = np.asarray(xdata, dtype=np.float64).ravel()
@@ -190,7 +190,8 @@ if NlpCallbackBase is not None:
             model.setParam(COPT.Param.TimeLimit, float(tl))
 
     class COPTNLPSolver:
-        """基于 COPT 的 NLP 封装：``cp.Envr()`` → ``createModel`` → ``loadNlData`` → ``solve``。
+        """基于 COPT 的 NLP 封装，调用顺序为 ``cp.Envr()``、``createModel``、
+        ``loadNlData``、``solve``。
 
         Args:
             optimizer: :class:`DROTRONLPOptimizer` 实例。
@@ -326,7 +327,7 @@ else:
     COPTNLPSolver = None  # type: ignore[misc, assignment]
 
     def _apply_copt_nlp_params(model: Any, options: dict[str, Any]) -> None:
-        """未安装 COPT 时的占位实现；调用方应避免到达此处。"""
+        """未安装 COPT 时的占位实现。调用方应避免到达此处。"""
         pass
 
 
@@ -350,16 +351,16 @@ def optimize_with_copt(
     Args:
         optimizer: 已设置 ``alpha_range`` / ``transfer_time_range`` / ``t_ins_range`` 的
             :class:`DROTRONLPOptimizer`
-        initial_guess: 初始猜测 ``(alpha, T, t_ins)``；默认 ``(1, 10, 5)``
-        fallback_to_scipy: COPT 不可用或求解失败时是否回退 SciPy SLSQP。
+        initial_guess: 初始猜测 ``(alpha, T, t_ins)``。默认 ``(1, 10, 5)``
+        fallback_to_scipy: COPT 不可用或求解失败时是否改用 SciPy SLSQP。
             默认 ``False``：COPT 缺失/失败即报错（ADR 0020 决策 4，资源
-            缺失不隐式换后端）；显式传 ``True`` 才保留回退。
+            缺失不隐式换后端）。显式传 ``True`` 才允许改用。
         max_iter: ``COPT.Param.NLPIterLimit`` （最大迭代数）
         threads / bar_threads: ``COPT.Param.Threads`` / ``BarThreads``
             （Python 回调建议为 1）
         time_limit: 若给定，则设置 ``COPT.Param.TimeLimit`` （秒），
             与参考脚本中 MILP 用法一致
-        scipy_fallback_kwargs: 回退时传给 ``optimizer.optimize`` 的额外参数
+        scipy_fallback_kwargs: 改用 SciPy 时传给 ``optimizer.optimize`` 的额外参数
 
     Returns:
         :class:`TransferOptimizationResult`
@@ -374,7 +375,7 @@ def optimize_with_copt(
         if fallback_to_scipy:
             return _run_scipy()
         raise RuntimeError(
-            "coptpy 未安装，无法使用 COPT 求解器；请 `pip install coptpy`，"
+            "coptpy 未安装，无法使用 COPT 求解器。请 `pip install coptpy`，"
             "或显式传 fallback_to_scipy=True 回退 SciPy SLSQP（ADR 0020："
             "不隐式换后端）"
         )

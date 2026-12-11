@@ -124,7 +124,7 @@ class TestComputeDepartureVelocity:
         ``normal_dir`` 退化时若静默替换为任意 ``[1,0,0]``，法向分量
         方向会与几何无关（谎报一个不存在的方向）。法向未定义就该报错，不猜。
         """
-        # 速度沿 z 轴，默认法向也是 z 轴 → cross(t, n) = 0 → 退化
+        # 速度沿 z 轴，默认法向也是 z 轴，故 cross(t, n) = 0，法向退化
         state = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
         p = ImpulsivePropulsion()
         with pytest.raises(ValueError, match="法向退化"):

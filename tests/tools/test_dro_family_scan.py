@@ -1,4 +1,4 @@
-"""DRO 家族扫描的判定、共振距离与 A2 常数性回归（#1000）。
+"""DRO 族扫描的判定、共振距离与 A2 常数性回归（#1000）。
 
 扫描本身是全时段重计算，默认 pytest 不跑。这里用解析构造的 B、STM 与合成频率核对
 判定逻辑，不需要内核。
@@ -76,7 +76,7 @@ def _grid(segments: int) -> ReferenceGrid:
 
 
 def _long_term_b(node_b: np.ndarray, d: np.ndarray, segments: int) -> LongTermB:
-    """只带 A2 要用的字段的长期 B。"""
+    """只带 A2 要用的字段的长期准 Floquet 变换 B(t)。"""
     node_et = np.arange(segments + 1) * 2.0 * DAY_S - 0.5 * DAY_S
     sample_et = node_et[0] + 0.5 * DAY_S * np.arange(4 * segments + 1)
     return LongTermB(
@@ -178,7 +178,7 @@ def test_canonical_invariants_are_gauge_independent() -> None:
 
 
 def test_nearest_resonance_finds_crossing() -> None:
-    """合成频率在 46,500 km 处穿过受迫线时，零点表里出现它。"""
+    """合成频率在 46,500 km 处穿过格点谱线时，零点表里出现它。"""
     sizes = [45000.0, 46000.0, 47000.0]
     roots = resonance_roots(
         sizes,
@@ -220,7 +220,7 @@ def test_passing_interval_uses_longest_run() -> None:
 
 
 def _passing_row(label: str = "S46000") -> MemberMetrics:
-    """四条门槛都通过的合成成员。"""
+    """四条判据都通过的合成成员。"""
     indices = RECORDED_INDICES.get(label, (1.0, 0.2, 0.3))
     return MemberMetrics(
         label=label,
@@ -245,7 +245,7 @@ def _passing_row(label: str = "S46000") -> MemberMetrics:
 
 
 def test_evaluate_member_passes_all_thresholds() -> None:
-    """满足四条门槛的成员通过，检查项与失败模式为空。"""
+    """满足四条判据的成员通过，检查项与失败模式为空。"""
     row = evaluate_member(_passing_row())
     assert row.passed
     assert row.failure_modes == []
@@ -264,7 +264,7 @@ def test_evaluate_member_passes_all_thresholds() -> None:
     ],
 )
 def test_evaluate_member_reports_first_failure(change: dict, mode: str) -> None:
-    """每类门槛单独破坏时只在对应项失败。"""
+    """每类判据单独不满足时只在对应项失败。"""
     row = _passing_row()
     for key, value in change.items():
         setattr(row, key, value)
@@ -286,7 +286,7 @@ def test_evaluate_member_compares_indices_with_record() -> None:
 
 
 def test_evaluate_member_keeps_stage_failure() -> None:
-    """构造阶段失败的成员不进入门槛判定，失败原因原样保留。"""
+    """构造阶段失败的成员不进入判据判定，失败原因原样保留。"""
     row = evaluate_member(MemberMetrics(label="S45000", target_km=45000.0, failure="逃逸"))
     assert not row.passed
     assert row.failure_modes == ["逃逸"]

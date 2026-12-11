@@ -3,13 +3,13 @@
 **状态**：已采纳（已实现，#872）
 **日期**：2026-11-09
 **相关 issue**：#872、#882
-**相关**：ADR 0011（五层架构与命名）、ADR 0042（42 标签分类学的规范字符串）、ADR 0044（术语清单，经本篇修订）、ADR 0054（transfer_type 五值快照，经本篇修订）、ADR 0068（低轨入口，决策 1 与 6 定下完整词方向）、#859（制图域缩写改长名的先例）、#876（catalog 与术语清单接入）、#878（低轨实现栈）
+**相关**：ADR 0011（五层架构与命名）、ADR 0042（42 标签分类学的规范字符串）、ADR 0044（术语清单，经本篇修订）、ADR 0054（transfer_type 五值快照，经本篇修订）、ADR 0068（低轨入口，决策 1 与 6 定下完整词方向）、#859（制图域缩写改长名的先例）、#876（catalog 与术语清单接入）、#878（低轨实现）
 
 ## 背景
 
 记录侧闭值与算法、数据层公开符号里有一批缩写。记录族名 `RECORD_ORBIT_FAMILIES` 含 `dpo`、`dro`、`elfo`、`lpo`、`nrho`、`ro`、`spo`。转移类型 `TRANSFER_TYPES` 含 `HMN`、`LGA`、`WSB`、`PCN`。设计请求的 `orbit_type` 用大写代码 `DRO`、`DPO`、`L4_SPO`，与记录族名一一映射。`OrbitFamilyType` 枚举里还有与 `lissajous` 重复的 `lyo`。同一个概念在记录、请求与符号三处用了不同词形，清理时容易把不同概念合并，或把同一概念拆开。
 
-ADR 0068 决策 1 与决策 6 已经定下方向。类别闭值与新增记录族名用完整词，既有缩写按 #872 统一清理。#878 明确不在实现栈内做全量改名，本单是唯一改名入口。
+ADR 0068 决策 1 与决策 6 已经定下方向。类别闭值与新增记录族名用完整词，既有缩写按 #872 统一清理。#878 明确不在它的实现范围内做全量改名，本单是唯一改名入口。
 
 ## 决策
 
@@ -70,13 +70,13 @@ ADR 0068 决策 1 与决策 6 已经定下方向。类别闭值与新增记录�
 
 ### 6. transfer_type 的两个概念
 
-请求侧 `transfer_type` 指设计后端，取值为第 3 节的新值。`TransferType` 枚举与 `TransferOptimizationResult.transfer_type` 指已生成轨迹的几何分类，是另一个概念。后者改名为 `TransferClassification` 与 `transfer_classification`，取值展开为 `direct`、`external`、`lunar_gravity_assist`、`unknown`。这次概念分家单列子单，不混进缩写迁移的批次。
+请求侧 `transfer_type` 指设计后端，取值为第 3 节的新值。`TransferType` 枚举与 `TransferOptimizationResult.transfer_type` 指已生成轨迹的几何分类，是另一个概念。后者改名为 `TransferClassification` 与 `transfer_classification`，取值展开为 `direct`、`external`、`lunar_gravity_assist`、`unknown`。这次概念拆分单列子单，不混进缩写迁移的批次。
 
 ### 7. 迁移方式
 
 原方案按闭值集分四批，每批一个 MR，顺序为记录族名与 ingest 映射、`transfer_type`、`orbit_type`、公开符号。实现时改为一个 MR 一次迁移。原因是批次 3 把 `orbit_type` 换成新值后，术语闭值测试立即要求批次 1 的记录族名同步，拆开会让中间批次停在测试失败状态。四批改动因此同属一次迁移（#872），在 CHANGELOG 一起写明破坏性变更与旧值到新值的迁移写法。
 
-与 #876 的先后是显式约束。#876 改 `RECORD_ORBIT_FAMILIES` 与术语清单，与本迁移的记录族名换值重叠，两个 MR 不得并行。若 #876 先行合并，本迁移在合并后按新基线重排。若本迁移先行合并，#876 基于迁移后的闭值集重排。
+与 #876 的先后是显式约束。#876 改 `RECORD_ORBIT_FAMILIES` 与术语清单，与本迁移的记录族名换值重叠，两个 MR 不得并行。若 #876 先行合并，本迁移在合并后按合并后的代码重排。若本迁移先行合并，#876 基于迁移后的闭值集重排。
 
 不保留旧值别名。旧值按既有的参数错误路径失败，API 层映射为 `INVALID_PARAMS`，与 #859 的做法一致。
 
@@ -105,7 +105,7 @@ ADR 0068 决策 1 与决策 6 已经定下方向。类别闭值与新增记录�
 - 记录族名、`transfer_type`、`orbit_type` 与算法层公开符号在一次迁移里发生破坏性变更。调用方升级后要按 CHANGELOG 的映射刷新脚本、存档结果与外部调用。
 - `catalog_terminology` 的载荷随记录族名与 `transfer_type` 换值一起变化。
 - 旧值不保留别名，失败路径沿用既有参数校验。
-- `TransferType` 的概念分家另开子单，不与缩写迁移共用 MR。
+- `TransferType` 的概念拆分另开子单，不与缩写迁移共用 MR。
 - 公开符号的 CR3BP 大小写统一另见 #882。
 
 ## 修订

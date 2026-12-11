@@ -1,7 +1,7 @@
-"""PCN patched-conic 目标参数化测试（#635，ADR 0013 定义级验证 + ADR 0040 契约）。
+"""PCN patched-conic 目标参数化测试（#635，ADR 0013 定义级验证 + ADR 0040 约定）。
 
 覆盖：出发构造能量不变量、出发模式的真实月交会、到达模式往返收敛
-（出发→到达目标按构造可行）、ADR 0040 轨迹契约、失败路径状态三元组、
+（由出发解得到的到达目标按构造可行）、ADR 0040 轨迹约定、失败路径状态三元组、
 top_n 不支持。用极小网格（远低于用例时间门禁）。
 """
 
@@ -33,7 +33,7 @@ pytestmark = pytest.mark.orchestration
 _TLI = TliParams(parking_alt_km=200.0, inclination_deg=28.5)
 _DEP_ASYM = AsymptoteParams(rha_deg=32.0, dha_deg=0.0, c3_km2_s2=1.0)
 
-#: 极小网格：rha 为相对月球方向的偏移（0..20°）；出发渐近线 (32°, 0°, 1.0)
+#: 极小网格：rha 为相对月球方向的偏移（0..20°）。出发渐近线 (32°, 0°, 1.0)
 #: 在出发模式选定的 tof 上对应偏移 approx 9°，落在网格内，保证往返目标可行。
 _SMALL = PcnSearchParams(
     tof_range_days=(1.5, 2.0),
@@ -105,25 +105,25 @@ class TestPcnDeparture:
 class TestPcnDepartureFeasibility:
     """出发模式月交会可行域门禁（#698）：撞月/远距离飞越不得冒报 CONVERGED。
 
-    门禁口径（Patched-conic）：近月点半径须在月面以上，且网格最近月心距离须落在
-    月球影响球（Laplace–Tisserand 代理，spatiography 黄金值 66010 km）以内；
+    门禁判据（Patched-conic）：近月点半径须在月面以上，且网格最近月心距离须落在
+    月球影响球（Laplace–Tisserand 代理，spatiography 复算值 66010 km）以内。
     不可行解仍回显 B-plane / 渐近线，供调用方诊断。
     """
 
     def test_far_flyby_is_not_a_rendezvous(self):
-        """最近月心距离超影响球 → INFEASIBLE/CONSTRAINT_VIOLATION，几何仍回显。"""
+        """最近月心距离超影响球时报 INFEASIBLE/CONSTRAINT_VIOLATION，几何仍回显。"""
         asym = AsymptoteParams(rha_deg=20.0, dha_deg=0.0, c3_km2_s2=1.0)
         sol = _solve_departure(asym)
         assert sol.status is ConvergenceState.INFEASIBLE
         assert sol.cause is FailureCause.CONSTRAINT_VIOLATION
         assert sol.encounter_state_moon is not None
         closest = float(np.linalg.norm(sol.encounter_state_moon[:3]))
-        assert closest > 66010.0, "最近月心距离须确认落在影响球外（黄金值 66010 km）"
+        assert closest > 66010.0, "最近月心距离须确认落在影响球外（复算值 66010 km）"
         assert sol.bplane is not None, "失败解仍须回显达成的 B-plane"
         assert sol.departure_asymptote == asym
 
     def test_collision_asymptote_reports_body_collision(self):
-        """近月点落在月面以下（撞月）→ COLLISION/BODY_COLLISION。"""
+        """近月点落在月面以下（撞月）时报 COLLISION/BODY_COLLISION。"""
         sol = _solve_departure(AsymptoteParams(rha_deg=28.6, dha_deg=0.0, c3_km2_s2=2.0))
         assert sol.status is ConvergenceState.COLLISION
         assert sol.cause is FailureCause.BODY_COLLISION
@@ -152,7 +152,7 @@ class TestPcnDepartureFeasibility:
 
 class TestPcnArrivalRoundTrip:
     def test_round_trip_converges_to_constructed_target(self):
-        """出发模式达成 B-plane → 作为到达目标 → 打靶收敛（残差 <= 容差）。"""
+        """出发模式先达成 B-plane，再以它为到达目标，打靶收敛（残差 <= 容差）。"""
         dep = _solve_departure()
         assert dep.bplane is not None
         bp = dep.bplane
@@ -181,7 +181,7 @@ class TestPcnArrivalRoundTrip:
 
 
 class TestPcnTrajectoryContract:
-    """ADR 0040 轨迹契约（transfer_orbit 出发模式，默认参数）。"""
+    """ADR 0040 轨迹约定（transfer_orbit 出发模式，默认参数）。"""
 
     @pytest.fixture(scope="class")
     def result(self):
@@ -241,8 +241,8 @@ class TestPcnFailurePaths:
             )
 
     def test_all_grid_infeasible_returns_status_triplet(self):
-        """网格全不可行 → INFEASIBLE 状态三元组而非异常。"""
-        # C3 网格全零 ⇒ 出发构造全部 ValueError ⇒ 无可行网格点
+        """网格全不可行时报 INFEASIBLE 状态三元组而非异常。"""
+        # C3 网格全零使出发构造全部抛 ValueError，因而无可行网格点
         bad = PcnSearchParams(
             tof_range_days=(1.5, 2.0),
             n_tof=2,
@@ -272,7 +272,7 @@ class TestPcnFailurePaths:
 
 
 class TestPcnCanonicalization:
-    """到达模式回显角归一（评审修复）：成功解不因 0/360 接缝被误判非法。"""
+    """到达模式回显角归一到主值区间（评审修复）：成功解不因 RHA 落到 0/360 区间外被误判非法。"""
 
     def test_canonical_ranges_and_direction(self):
         from e2m2e.algorithm.transfer.bplane import _unit_from_rha_dha

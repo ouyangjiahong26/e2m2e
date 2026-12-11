@@ -1,4 +1,4 @@
-"""valid_ranges 出口测试（ADR 0014 决策 8 请求侧，#620）：键集完整性、
+"""valid_ranges 输出测试（ADR 0014 决策 8 请求侧，#620）：键集完整性、
 与校验器同源、离散选项。"""
 
 from __future__ import annotations
@@ -88,8 +88,8 @@ class TestValidRangesResponse:
 
     def test_nrho_perilune_and_halo_amplitude_domains(self):
         response = Facade().valid_ranges()
-        # design_orbit 侧：NRHO 近月高上限对齐族生成 40000 km；HALO 振幅逐平动点
-        # 分档——L1 止于固定 z0 延拓安全上界 26908 km、L2 放宽到 ±77000 km（#643 探测边界）
+        # design_orbit 侧：NRHO 近月高上限与族生成的 40000 km 一致。HALO 振幅按平动点
+        # 分别限定，L1 止于固定 z0 延拓安全上界 26908 km、L2 放宽到 ±77000 km（#643 探测边界）
         nrho = response.design_orbit["nrho"]["perilune_height"]
         assert (nrho.minimum, nrho.maximum) == (100.0, 40000.0)
         halo_l1 = response.design_orbit["halo_L1"]["amplitude"]
@@ -126,7 +126,7 @@ class TestValidRangesResponse:
             FamilyGenerationRequest(orbit_type="dro", max_amplitude_km=480000.1)
 
     def test_dpo_design_envelope_matches_validator_source(self):
-        """#841：DPO 设计上界 27000 km 是端到端实测可达点，与请求校验同源。"""
+        """#841：DPO 设计上界 27000 km 是从请求到响应实测可达的点，与请求校验同源。"""
         response = Facade().valid_ranges()
         design_direct_prograde_orbit = response.design_orbit["direct_prograde_orbit"]["amplitude"]
         assert (design_direct_prograde_orbit.minimum, design_direct_prograde_orbit.maximum) == (
@@ -253,7 +253,7 @@ class TestValidRangesResponse:
             for orbit_type, point in FamilyGenerationRequest.valid_range_contexts()
         }
         assert set(response.family_generation_ranges) == expected_keys
-        # 绑定平动点的族携带 libration_point 允许集（HALO 为 L1/L2，三角族为 L4/L5）；DRO/DPO 不带
+        # 绑定平动点的族携带 libration_point 允许集（HALO 为 L1/L2，三角族为 L4/L5）。DRO/DPO 不带
         halo_point = response.family_generation_ranges["halo_L1"]["libration_point"]
         assert (halo_point.minimum, halo_point.maximum) == (1, 2)
         spo_point = response.family_generation_ranges["short_period_orbit_L5"]["libration_point"]

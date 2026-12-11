@@ -1,4 +1,4 @@
-"""引力与行星差分力项预算脚本的低阶回归（#957）。
+"""引力与行星力项差分预算脚本的低阶回归（#957）。
 
 被测研究脚本为 ``scripts/research/force_difference_budget.py``。本文件用
 解析二体、合成状态、力项配置与注入假星历系统的真实力模型检查差分加速度、
@@ -272,7 +272,7 @@ def test_relativistic_acceleration_sums_the_enabled_branches() -> None:
 
 @pytest.mark.orchestration
 def test_term_configs_switch_only_the_requested_force() -> None:
-    """力项配置只改目标项，固体潮与月球降阶符合报告口径。"""
+    """力项配置只改目标项，固体潮与月球降阶符合报告里的定义。"""
     terms = {term.key: term for term in default_terms()}
 
     assert terms["earth_non_spherical_10"].variant_config(1) == {"earth_degree": 10}
@@ -494,7 +494,7 @@ def test_separations_reject_non_finite_values() -> None:
 
 @pytest.mark.orchestration
 def test_rerun_command_reflects_quick_and_actual_arguments() -> None:
-    """复跑命令包含 quick 档与实际间隔、弧长、容差。"""
+    """复跑命令包含 quick 模式与实际间隔、弧长、容差。"""
     setups = [_epoch_setup("2026-01-01T00:00:00", 0.0)]
     quick_config = {"rtol": 1e-12, "quick": True}
     command = _rerun_command(quick_config, setups, (1.0,), (1,))

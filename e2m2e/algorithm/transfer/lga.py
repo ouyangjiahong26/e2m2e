@@ -55,7 +55,7 @@ class LgaSearchParams:
         n_tof: TOF 网格点数
         perilune_alt_min: 近月点高度下限 (km)，低于此值的候选丢弃（避免撞击月面）
         perilune_alt_max: 近月点高度上限 (km)，高于此值的候选丢弃（飞越不够近）
-        max_total_dv: 最大总 Delta v 筛选阈值，km/s（超过的候选丢弃；
+        max_total_dv: 最大总 Delta v 筛选阈值，km/s（超过的候选丢弃，
             候选的 CR3BP 无量纲 Delta v 按特征速度换算到 km/s 后比较）
     """
 
@@ -77,7 +77,7 @@ class LgaCandidate:
 
     飞越段 Delta v = 0（仅利用月球引力），总 Delta v = 出发脉冲 + 到达脉冲。
 
-    dv 字段（dv_departure / dv_arrival / total_dv）均为 CR3BP 无量纲单位；
+    dv 字段（dv_departure / dv_arrival / total_dv）均为 CR3BP 无量纲单位。
     换算 km/s 需乘以 ``CR3BPSystem.characteristic_velocity``。
     """
 
@@ -153,7 +153,7 @@ def search_lga_trajectories(
         params: 搜索参数
 
     Returns:
-        带最终状态的候选搜索结果；可按序列方式读取候选。
+        带最终状态的候选搜索结果，可按序列方式读取候选。
     """
     if params is None:
         params = LgaSearchParams()
@@ -203,7 +203,7 @@ def search_lga_trajectories(
     r_hat = r0 / r0_norm if r0_norm > 1e-12 else np.array([1.0, 0.0, 0.0])
 
     # 面外角网格：以出发轨道面与月球平面的夹角 delta 为中心对称展开。
-    # 出发轨道面法向 = r_hat × v_hat（v_hat 取停泊轨道切向）；delta = acos(|n_z|)。
+    # 出发轨道面法向 = r_hat × v_hat（v_hat 取停泊轨道切向）。delta = acos(|n_z|)。
     # 可行面外角带的经验中心（实测倾角 0°–90°）：
     # b approx -0.08·delta，带宽约 2°–3°。可行解的出发方向近径向（沿地月连线），
     # 所需面外角由到达几何决定，随倾角缓慢负移，而非把转移面转回月球平面。
@@ -346,12 +346,12 @@ def _refine_lga_candidate(
     打靶段见 arrival_refine.refine_arrival_leg。
 
     分两段打靶：
-    1. 到达段：perilune → target（ThreeBodyLambert 打靶修正到达速度）
+    1. 到达段：perilune 到 target（ThreeBodyLambert 打靶修正到达速度）
     2. 打靶后的到达速度更新 Delta v 计算。
 
     Returns:
         (精化候选, 到达段弧)。精化成功时弧为打靶重传播的整段
-        (200, 6) 会合系物理 km / km/s + 秒（ADR 0040 轨迹契约）；
+        (200, 6) 会合系物理 km / km/s + 秒（ADR 0040 轨迹约定）。
         打靶未收敛或未带来改进时弧为 None（此时轨迹应由网格候选
         的自由飞行解整段重传播得到）。
     """
@@ -368,15 +368,15 @@ def _refine_lga_candidate(
         arc, dv_arr = refined
 
         # 精化未带来改进时保留网格候选（打靶解可能劣于网格解，
-        # 此时采纳会让结果超出 max_total_dv）。此守卫仅 LGA 有：
-        # WSB 侧无守卫、打靶收敛即无条件采纳，差异见 #747。
+        # 此时采纳会让结果超出 max_total_dv）。此检查仅 LGA 有：
+        # WSB 侧无对应检查、打靶收敛即无条件采纳，差异见 #747。
         if candidate.dv_departure + dv_arr > candidate.total_dv:
             logger.debug(
-                "ThreeBodyLambert 精化未改进 Delta v（%.4f → %.4f），保留网格候选",
+                "ThreeBodyLambert 精化未改进 Delta v（由 %.4f 变为 %.4f），保留网格候选",
                 candidate.total_dv,
                 candidate.dv_departure + dv_arr,
             )
-            # 返回原候选对象（状态不变）——与下方 MAX_ITERATIONS 重建
+            # 返回原候选对象（状态不变）。它与下方 MAX_ITERATIONS 重建
             # 是两条不同失败路径，不可合并。
             return candidate, None
 

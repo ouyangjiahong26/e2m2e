@@ -57,7 +57,7 @@ class TestRotationMatrix:
 
 
 class TestKeplerianToCartesian:
-    """开普勒根数→笛卡尔状态 单元测试。"""
+    """由开普勒根数换算为笛卡尔状态的单元测试。"""
 
     def test_circular_orbit_speed(self):
         """圆轨道速度 = sqrt(mu/r)，误差 < 0.01%。"""
@@ -90,7 +90,7 @@ class TestKeplerianToCartesian:
         assert abs(np.linalg.norm(r_eci) - expected_r) < 1e-6
 
     def test_inclination_effect(self):
-        """i=90° 时，速度 z 分量最大；i=0° 时 z 分量为 0。"""
+        """i=90° 时，速度 z 分量最大。i=0° 时 z 分量为 0。"""
         r_park = R_EARTH + 200.0
         _, v0 = keplerian_to_cartesian(r_park, 0.0, 0.0, 0.0, 0.0, 0.0)
         _, v90 = keplerian_to_cartesian(r_park, 0.0, 90.0, 0.0, 0.0, 0.0)
@@ -147,7 +147,7 @@ class TestHohmannDeltaV:
         assert abs(dv2 - 1.467) < 0.01
 
     def test_leo_to_moon(self):
-        """LEO 200km → 月球轨道：Delta v ~ 3.13 / 0.83 km/s。"""
+        """LEO 200km 到月球轨道的转移：Delta v ~ 3.13 / 0.83 km/s。"""
         r1 = R_EARTH + 200.0
         r2 = 384405.0  # 地月平均距离
         dv1, dv2 = hohmann_delta_v(r1, r2)
@@ -173,7 +173,7 @@ class TestHohmannTof:
         assert abs(tof_days - 4.98) < 0.1
 
     def test_leo_to_geo_tof(self):
-        """LEO 300km → GEO：TOF approx 5.26 小时。"""
+        """LEO 300km 到 GEO 的转移：TOF approx 5.26 小时。"""
         r1 = R_EARTH + 300.0
         r2 = 42164.0
         tof = hohmann_tof(r1, r2)
@@ -190,7 +190,7 @@ class TestHohmannTof:
 
 
 class TestTransferOrbitHmn:
-    """transfer_orbit("hohmann") 端到端测试。"""
+    """transfer_orbit("hohmann") 从 TLI 参数到转移结果的全流程测试。"""
 
     def test_returns_transfer_design_result(self):
         """transfer_orbit("hohmann") 返回 TransferDesignResult，transfer_type == "hohmann"。"""
@@ -250,7 +250,7 @@ class TestTransferOrbitHmn:
     def test_trajectory_lambert_scan_path(self):
         """tof_range Lambert 路径同样返回轨迹与时刻，端点距地球 approx r2。"""
         params = TliParams(parking_alt_km=200.0, inclination_deg=0.0)
-        r2 = 42164.0  # GEO；霍曼 tof approx 0.22 天，扫描范围须覆盖
+        r2 = 42164.0  # GEO。霍曼 tof approx 0.22 天，扫描范围须覆盖
         result = transfer_orbit(
             "hohmann", tli_params=params, target_orbit_radius_km=r2, tof_range=(0.1, 0.5)
         )
@@ -310,7 +310,7 @@ class TestTransferOrbitHmn:
 class TestHmnTransferPhysics:
     """霍曼转移物理守恒量验证。"""
 
-    # LEO 300km → GEO 典型场景
+    # LEO 300km 到 GEO 的典型场景
     _r1 = R_EARTH + 300.0
     _r2 = 42164.0
 
@@ -364,7 +364,7 @@ class TestLambertBatchScan:
     """Lambert 批量扫描 Delta v 测试。"""
 
     def test_scan_finds_hohmann_tof(self):
-        """对 LEO→月球场景，扫描 [3, 7] 天的 tof 网格，最优 tof 接近 hohmann_tof。"""
+        """对 LEO 到月球的场景，扫描 [3, 7] 天的 tof 网格，最优 tof 接近 hohmann_tof。"""
         r1 = R_EARTH + 200.0
         r2 = 384405.0  # 地月平均距离
         expected_tof = hohmann_tof(r1, r2)
@@ -515,7 +515,7 @@ class TestEphemerisShooting:
         r1_km: float,
         r2_km: float,
     ) -> tuple[np.ndarray, np.ndarray, float]:
-        """构造 LEO→远轨道的 Lambert 初猜（共面、沿 y 轴出发）。"""
+        """构造由 LEO 到远轨道的 Lambert 初猜（共面、沿 y 轴出发）。"""
         r0 = np.array([r1_km, 0.0, 0.0])
         v_circ = math.sqrt(MU_EARTH / r1_km)
         dv1, _ = hohmann_delta_v(r1_km, r2_km)
@@ -546,7 +546,7 @@ class TestEphemerisShooting:
         assert result.outer_iterations <= 30
 
     def test_shooting_preserves_trajectory_shape(self):
-        """打靶后各 patch point 位置模在合理范围内（r1 到 r2 之间）。"""
+        """打靶后各打靶节点位置模在合理范围内（r1 到 r2 之间）。"""
         r1 = R_EARTH + 200.0
         r2 = R_EARTH + 35786.0  # GEO
         r0, v0, tof = self._make_lambert_guess(r1, r2)
@@ -609,7 +609,7 @@ class TestHohmannTransferStates:
     """hohmann_transfer_states + eci_to_synodic_display（ADR 0040）。"""
 
     def test_arc_endpoint_and_times(self):
-        """两体弧采样：端点半径 r1→r2、时刻 0..tof 单调。"""
+        """两体弧采样：端点半径由 r1 变为 r2、时刻 0..tof 单调。"""
         r1 = R_EARTH + 200.0
         r2 = 384405.0
         r0 = np.array([r1, 0.0, 0.0])
@@ -638,7 +638,7 @@ class TestHohmannTransferStates:
         )
         ref = states[-1, :3].copy()
         out = eci_to_synodic_display(states, ref, mu_em=mu_em, du_km=du_km)
-        # 旋转+平移不改模长与速度大小；z 不变
+        # 旋转+平移不改模长与速度大小。z 不变
         assert np.allclose(
             np.linalg.norm(out[:, :3] + shift, axis=1),
             np.linalg.norm(states[:, :3], axis=1),

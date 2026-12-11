@@ -1,14 +1,14 @@
-"""Transfer 创建与配置契约测试 + DRO→RO 搜索集成（生成轨道，#627）。
+"""Transfer 创建与配置的约定测试，以及 DRO 到 RO 搜索集成（生成轨道，#627）。
 
 轨道来源：DRO 由统一周期轨道真值种子微分修正生成（与
-tests/algorithm/dro_seed.py 一致）；RO 由 ``design_resonant_orbit`` 按 3:1 共振生成
-（替代历史外部数据文件 output/dro|ro/*.json——文件缺失即 skip 的时代
-结束，测试自给自足）。``optimize()`` 全链 NLP 测试维持既有维护决策
-（不进套件，此前因 rtol=1e-12 全链耗时远超套件可容规模移除）：筛选级容差
+tests/algorithm/dro_seed.py 一致）。RO 由 ``design_resonant_orbit`` 按 3:1 共振生成
+（替代历史外部数据文件 output/dro|ro/*.json，不再出现文件缺失即 skip 的
+情形，测试自给自足）。``optimize()`` 全流程 NLP 测试维持既有维护决策
+（不进套件，此前因 rtol=1e-12 全流程耗时远超套件可容规模移除）：筛选级容差
 下从粗网格候选出发，SLSQP 在 8+ 组参数组合（松弛/非松弛 × 多候选 ×
 多转移时间上限）中均报 "Positive directional derivative for
-linesearch" 不可行，链路收敛研究不进 pytest。松弛速度约束的方向契约
-由 ``TestRelaxedVelocityConstraintSign`` 单元级钉住。
+linesearch" 不可行，全流程的收敛研究不进 pytest。松弛速度约束的方向约定
+由 ``TestRelaxedVelocityConstraintSign`` 在单元级固定。
 """
 
 import numpy as np
@@ -68,7 +68,7 @@ def dynamics():
     system = CR3BPSystem(mu=Datum.DE421.mu, primary="earth", secondary="moon")
     dyn = CR3BPDynamics(system=system)
     dyn.integrator = "DOP853"
-    # 筛选级容差（ADR 0037 决策 3）：搜索/优化链路在 1e-9 下秒级完成
+    # 筛选级容差（ADR 0037 决策 3）：搜索与优化的计算流程在 1e-9 下秒级完成
     dyn.rtol = 1e-9
     dyn.atol = 1e-9
     dyn.max_step = 0.05
@@ -98,17 +98,17 @@ def ro_orbit(dynamics):
     from e2m2e.algorithm.dynamics import CR3BPDynamics
     from e2m2e.algorithm.family import design_resonant_orbit
 
-    # 精确成员的闭合守卫为 1e-6；本模块的筛选级容差在 3:1 长弧上
+    # 精确成员的闭合误差上限为 1e-6。本模块的筛选级容差在 3:1 长弧上
     # 的积分误差约为 5e-6，不能用于构造 RO。搜索阶段仍使用 dynamics。
     design_dynamics = CR3BPDynamics(system=dynamics.system)
     return design_resonant_orbit(3, 1, dynamics=design_dynamics)
 
 
 class TestDroRoTransferIntegration:
-    """DRO→RO 搜索集成（生成轨道，无外部数据文件依赖）。"""
+    """DRO 到 RO 搜索集成（生成轨道，无外部数据文件依赖）。"""
 
     def test_search_finds_feasible_candidates(self, dynamics, dro_orbit, ro_orbit):
-        """小网格搜索产出局部最小可行候选（DRO→RO 几何存在性）。"""
+        """小网格搜索产出局部最小可行候选（DRO 到 RO 几何存在性）。"""
         from e2m2e.algorithm.transfer import (
             DEFAULT_MIN_DISTANCE_THRESHOLD_DU,
             TransferSearch,
@@ -135,13 +135,13 @@ class TestDroRoTransferIntegration:
             for candidate in candidates
             if candidate.local_minimum_found and candidate.min_distance < 1e-3
         ]
-        assert feasible, "搜索网格未产出局部最小可行候选（DRO→RO 几何应存在）"
+        assert feasible, "搜索网格未产出局部最小可行候选（DRO 到 RO 的几何应存在）"
         best = min(feasible, key=lambda candidate: candidate.min_distance)
         assert best.min_distance_orbit_idx is not None
 
 
 class TestRelaxedVelocityConstraintSign:
-    """松弛速度约束的 scipy 不等式方向契约（回归钉）。"""
+    """松弛速度约束的 scipy 不等式方向约定，由回归测试固定。"""
 
     def test_relaxed_velocity_inequality_is_feasible_iff_cos_above_tolerance(
         self, dynamics, dro_orbit, ro_orbit, monkeypatch

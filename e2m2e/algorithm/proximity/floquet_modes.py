@@ -3,7 +3,7 @@
 给定一条带周期的 CR3BP 周期轨道，沿轨道传播一个周期得到单值矩阵
 M = Phi(T, t_0)，把它的六个特征值组织为模态基础解集：
 
-- 切向链：lambda = 1 的二重亏损根。相位方向 v1 = x_dot(t_0) 是 M 的平凡特征向量
+- 切向链：lambda = 1 的二重亏损根。流方向 v1 = x_dot(t_0) 是 M 的平凡特征向量
   （精确恒等 M v1 = v1），广义特征向量 v2 由 (M - I) v2 = v1 的最小二乘
   解投影得到。v1 方向的解是周期解（沿轨道的相位平移），v2 方向的解线性
   增长（沿轨道族移动带来的相位漂移）。
@@ -15,21 +15,21 @@ M = Phi(T, t_0)，把它的六个特征值组织为模态基础解集：
 
   二者均为 T 周期函数，把时变线性相对运动化为常系数旋转。初值为 a 时
   相对运动满足 x(t) = cos(theta) u(t) - sin(theta) v(t)，初值为 b 时满足
-  x(t) = sin(theta) u(t) + cos(theta) v(t)，theta = alpha t/T；子空间内一般初值
+  x(t) = sin(theta) u(t) + cos(theta) v(t)，theta = alpha t/T。子空间内一般初值
   c_1a + c_2b 按这两支线性组合。面内与法向的归属取自分块结构：CR3BP 的
   平面子空间不变，单值矩阵在面内块（x、y、vx、vy）与法向块（z、vz）
   上解耦，两块分别特征分解，块归属即 kind。本模块只支持平面周期轨道：
-  跨块耦合超过门限的三维轨道确定性报错，不按分量支撑排序贴标签。
+  跨块耦合超过阈值的三维轨道确定性报错，不按分量支撑排序贴标签。
 
 ``basis[i, :, k]`` 为第 k 个模态在 ``times[i]`` 的取值，列序为
 [切向, 面内 u, 面内 v, 法向 u, 法向 v, 漂移]。前五个模态张成有界子空间，
-第六列为漂移方向；相对运动长期有界的充要条件是初值不含漂移分量，即一
+第六列为漂移方向。相对运动长期有界的充要条件是初值不含漂移分量，即一
 个线性约束 n·x(t_0) = 0，n 为 ``bounded_normal``（对模态初值矩阵取逆的
 漂移对偶行，n·v2 = 1）。
 
-数值口径：亏损的平凡对在 numpy.linalg.eig 下数值分裂为 1 ± 1e-6 量级的
+数值表现：亏损的平凡对在 numpy.linalg.eig 下数值分裂为 1 ± 1e-6 量级的
 近实对（``family/resonant_branch`` 记录过同一现象），因此切向方向不取数
-值特征向量，用解析相位方向 x_dot(t_0) 与 |M v1 - v1| 残差把关；偏离单位模的
+值特征向量，用解析流方向 x_dot(t_0) 与 |M v1 - v1| 残差校验。偏离单位模的
 复对或 lambda != 1 的非平凡实对（不稳定周期轨道的双曲结构）不在本模块形态内，
 确定性报错，留给后续扩展。三维周期轨道同样拒绝：其单值矩阵的面内块与
 法向块不分离，两对特征向量的分量互相混杂，按支撑排序贴标签会静默出错，
@@ -43,19 +43,19 @@ docstring，不进断言（ADR 0055）：2:1 地月 DRO 取月心近侧穿越 -0
 （会合系 x0 = 1 - mu - 0.192），周期约 14.75 d，面内对
 lambda1,2 approx -0.7422 ± 0.6702i，法向对 lambda5,6 approx 0.1387 ± 0.9903i，与本文复现
 成员（lambda1,2 = -0.7424 ± 0.6699i、lambda5,6 = 0.1392 ± 0.9903i）在前三位小数
-一致；末位差异属复现陷阱，特征值末位随轨道成员的钉住位置（初值精度）
-漂移，本文钉住月心穿越精确 -0.192 LU，论文成员的收敛位置略有不同。论
-文另给出有界条件 x_dot(0) approx -2.04 x(0)；本模块在该成员上给出的充要约束化
+一致。末位差异属复现陷阱，特征值末位随轨道成员的固定位置（初值精度）
+漂移，本文把月心穿越固定在精确 -0.192 LU，论文成员的收敛位置略有不同。
+论文另给出有界条件 x_dot(0) approx -2.04 x(0)。本模块在该成员上给出的充要约束化
 为 delta vy = -0.73 delta x（delta vx 不受约束），与论文数值不属同一初值参数化，
-未作对齐。
+未换算成同一形式。
 
-投影生产路径（#843）：``dual_basis`` 逐历元取模态基之逆，给出把偏差
+投影的包内实现（#843）：``dual_basis`` 逐历元取模态基之逆，给出把偏差
 分解到模态坐标（投影因子）所需的算子表，控制律无关。``modal_basis_at``
 在任意时刻在线重构模态基。``build_nominal_orbit`` 把基表与对偶基表按
-CR3BP 会合系无量纲口径注入 ``NominalOrbit`` 的可选注入点，并做相位
-原点一致性校验。容器保持注入式：设计链路不自动填充，字段默认空。
+CR3BP 会合系无量纲单位注入 ``NominalOrbit`` 的可选注入点，并做相位
+原点一致性校验。容器保持注入式：设计流程不自动填充，字段默认空。
 
-长弧口径不在默认 pytest 内：``scripts/verify_floquet_modes_dro21.py`` 对
+长弧验证不在默认 pytest 内：``scripts/verify_floquet_modes_dro21.py`` 对
 2:1 地月 DRO 复现成员做数十圈验证，覆盖两对周期化模态保持 T 周期、有界
 子空间内的相对状态量级不变、漂移初值线性发散（#832）。
 """
@@ -81,22 +81,22 @@ if TYPE_CHECKING:
 #: 平凡乘子贴近 1 的判定容差（亏损双根的数值分裂在 1e-6 量级）。
 _TRIVIAL_EIGENVALUE_TOL = 1e-4
 
-#: 解析相位方向的恒等残差 |M v1 - v1| 门限，超过即非平凡结构。
+#: 解析流方向的恒等残差 |M v1 - v1| 阈值，超过即非平凡结构。
 _TANGENT_RESIDUAL_TOL = 1e-6
 
 #: 非平凡复对的单位模容差，超过视为双曲形态。
 _UNIT_MODULUS_TOL = 1e-3
 
-#: 非平凡对判为共轭复对的虚部门限，低于此值视为实对。
+#: 非平凡对判为共轭复对的虚部阈值，低于此值视为实对。
 _REAL_IMAG_TOL = 1e-9
 
-#: 复对旋转恒等 M a = cosalpha·a - sinalpha·b 的校验门限。
+#: 复对旋转恒等 M a = cosalpha·a - sinalpha·b 的校验阈值。
 _ROTATION_TOL = 1e-6
 
-#: 对偶基乘积残差门限（后向误差判据，非条件数判据）。
+#: 对偶基乘积残差阈值（后向误差判据，非条件数判据）。
 _DUAL_PRODUCT_TOL = 1e-6
 
-#: 面内块（x、y、vx、vy）与法向块（z、vz）的跨块耦合门限。平面轨道的
+#: 面内块（x、y、vx、vy）与法向块（z、vz）的跨块耦合阈值。平面轨道的
 #: 两块精确解耦（实测跨块元素为零），三维轨道在 1e2 量级。
 _PLANAR_DECOUPLING_TOL = 1e-8
 
@@ -185,17 +185,17 @@ def floquet_modes(
     """构造周期轨道邻域相对运动的 Floquet 模态基础解集。
 
     Args:
-        orbit: 平面周期轨道，``period`` 必须已设置为单圈周期真值；只读取
+        orbit: 平面周期轨道，``period`` 必须已设置为单圈周期真值。只读取
             首点状态与首点时刻，单点轨道即可。
         dynamics: 地月 CR3BP 动力学，用于整周期 STM 传播与状态方程求值。
         times: 采样网格，须严格递增、起于轨道 times 首点、止于首点加一个
-            周期；缺省为等间距 201 点。
+            周期。缺省为等间距 201 点。
 
     Returns:
         :class:`FloquetModeSet`。
 
     Raises:
-        FloquetModeError: ``period`` 未设置或非正、网格不合约、单值矩阵缺
+        FloquetModeError: ``period`` 未设置或非正、网格不符合约定、单值矩阵缺
             少平凡切向结构（周期偏离真值或轨道未收敛）、单值矩阵面内块与
             法向块不分离（三维周期轨道不在本模块形态内）、块内非平凡特征
             值不是单位模共轭复对（不稳定轨道的双曲结构不在形态内）。
@@ -267,7 +267,7 @@ def _basis_from_stm(
 
 
 def invert_modal_basis(basis: npt.ArrayLike) -> np.ndarray:
-    """模态基逐历元求逆并做乘积校验（对偶基表与在线来源共用的守卫）。
+    """模态基逐历元求逆并做乘积校验（对偶基表与在线来源共用的校验）。
 
     奇异矩阵的 ``LinAlgError`` 与乘积残差超过 ``_DUAL_PRODUCT_TOL`` 或
     含非有限值的情形一律转成 :class:`FloquetModeError`，不向调用方泄漏
@@ -295,7 +295,7 @@ def invert_modal_basis(basis: npt.ArrayLike) -> np.ndarray:
 
 
 def dual_basis(modes: FloquetModeSet) -> np.ndarray:
-    """对偶基表：模态基 B(t) 逐历元之逆（#843 投影生产路径）。
+    """对偶基表：模态基 B(t) 逐历元之逆（#843 投影的包内实现）。
 
     偏差状态分解到模态坐标（投影因子）的算子表：第 i 行与偏差的点积
     给出第 i 个模态坐标 alpha_i(t) = [B(t)^-1]_i·delta x(t)，行序同 ``basis`` 列序
@@ -326,7 +326,7 @@ def modal_basis_at(modes: FloquetModeSet, t: float, dynamics: CR3BPDynamics) -> 
     """任意时刻的模态基 B(t)（在线重算路径）。
 
     从相位原点传播 STM 到 ``t`` 后按定义式重构六列。逐次调用一次传播，
-    生产控制序列应查注入表，本路径用于等价验证与稀疏查询。``t`` 须不
+    包内控制序列应查注入表，本路径用于等价验证与稀疏查询。``t`` 须不
     早于相位原点（STM 正向传播）。单位制同模态集：CR3BP 会合系无量纲。
 
     Args:
@@ -367,8 +367,8 @@ def build_nominal_orbit(
     状态表 ``states`` 须为模态采样网格上的状态采样（形状 ``(n, 6)``）。
     ``epochs`` 缺省取网格本身，给定时须为网格的整数周期平移（按模 T
     对齐的相位原点一致性校验，违反时确定性报错）。注入字段单位制为
-    CR3BP 会合系无量纲，``epochs`` 在本口径为 TU。容器 docstring 的
-    UTC 口径属设计链路（FR1 星历）约定，两条注入路径互不改变。
+    CR3BP 会合系无量纲，``epochs`` 在这套单位制下为 TU。容器 docstring 的
+    UTC 单位制属设计流程（FR1 星历）约定，两条注入路径互不改变。
 
     Args:
         modes: 模态基础解集。
@@ -432,17 +432,17 @@ def _validated_grid(times: npt.ArrayLike | None, t_origin: float, period: float)
 def _tangent_direction(
     dynamics: CR3BPDynamics, t_origin: float, state0: np.ndarray, monodromy: np.ndarray
 ) -> np.ndarray:
-    """解析相位方向 v1 = x_dot(t_0)，并把关单值矩阵的平凡切向结构。"""
+    """解析流方向 v1 = x_dot(t_0)，并校验单值矩阵的平凡切向结构。"""
     tangent_raw = np.asarray(dynamics.equations_of_motion(t_origin, state0), dtype=float)
     norm = float(np.linalg.norm(tangent_raw))
     if norm < 1e-12:
-        raise FloquetModeError("相位方向 x_dot(t_0) 为零向量，轨道状态退化")
+        raise FloquetModeError("流方向 x_dot(t_0) 为零向量，轨道状态退化")
     tangent = tangent_raw / norm
     residual = float(np.linalg.norm(monodromy @ tangent - tangent))
     if residual > _TANGENT_RESIDUAL_TOL:
         raise FloquetModeError(
-            f"切向恒等 |M v1 - v1| = {residual:.2e} 超过门限 {_TANGENT_RESIDUAL_TOL:.0e}，"
-            "单值矩阵无平凡切向结构；确认 period 为该周期解的真值且轨道已收敛"
+            f"切向恒等 |M v1 - v1| = {residual:.2e} 超过阈值 {_TANGENT_RESIDUAL_TOL:.0e}，"
+            "单值矩阵无平凡切向结构。确认 period 为该周期解的真值且轨道已收敛"
         )
     return tangent
 
@@ -465,9 +465,9 @@ def _drift_direction(monodromy: np.ndarray, tangent: np.ndarray) -> np.ndarray:
 
 
 def _spectrum_summary(monodromy: np.ndarray) -> SpectrumSummary:
-    """用共享谱摘要做分块、平凡对与单位模校验，报错保持本模块口径。
+    """用共享谱摘要做分块、平凡对与单位模校验，报错沿用本模块约定。
 
-    谱摘要按辛块迹给出三条 nu，块归属即乘子对的类型；本模块只消费面内与
+    谱摘要按辛块迹给出三条 nu，块归属即乘子对的类型。本模块只使用面内与
     法向两对，平凡对与三维轨道按既有条件确定性拒绝。
     """
     try:
@@ -481,7 +481,7 @@ def _spectrum_summary(monodromy: np.ndarray) -> SpectrumSummary:
     if not summary.blocks_decoupled:
         raise FloquetModeError(
             f"单值矩阵的面内块与法向块不分离（跨块最大元素 {summary.block_coupling:.2e}），"
-            "本模块只支持平面周期轨道；三维周期轨道的模态分类属后续扩展"
+            "本模块只支持平面周期轨道。三维周期轨道的模态分类属后续扩展"
         )
     near_one = np.abs(summary.eigenvalues - 1.0) <= _TRIVIAL_EIGENVALUE_TOL
     trivial_count = int(np.count_nonzero(near_one))
@@ -519,12 +519,12 @@ def _pair_from_block(
     eigenvalue = max(pair.eigenvalues, key=lambda value: value.imag)
     if abs(eigenvalue.imag) <= _REAL_IMAG_TOL:
         raise FloquetModeError(
-            f"{kind.value} 块的非平凡特征值不是一对共轭复乘子；双曲实对"
+            f"{kind.value} 块的非平凡特征值不是一对共轭复乘子。双曲实对"
             "（不稳定周期轨道）或退化结构不在本模块形态内"
         )
     if abs(abs(eigenvalue) - 1.0) > _UNIT_MODULUS_TOL:
         raise FloquetModeError(
-            f"{kind.value} 块的乘子 {eigenvalue:.6f} 偏离单位模；双曲形态"
+            f"{kind.value} 块的乘子 {eigenvalue:.6f} 偏离单位模，双曲形态"
             "（不稳定周期轨道）不在本模块形态内"
         )
     block = monodromy[np.ix_(components, components)]

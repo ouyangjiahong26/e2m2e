@@ -175,12 +175,12 @@ def design_lyapunov_family(
         max_amplitude_km: 族振幅上限（km）。
         n_orbits: 族成员数量上限。
         continuation_direction: 从窗口哪一端开始收集，
-            ``increase-amplitude`` 或 ``decrease-amplitude``；成员集合
+            ``increase-amplitude`` 或 ``decrease-amplitude``。成员集合
             与方向无关。
-        dynamics: CR3BP 动力学；缺省构造标准地月系统。
+        dynamics: CR3BP 动力学，缺省构造标准地月系统。
 
     Returns:
-        :class:`FamilyGenerationResult`；``family`` 是 Lyapunov 成员组成的
+        :class:`FamilyGenerationResult`。``family`` 是 Lyapunov 成员组成的
         ``OrbitFamily``（``family_type="lyapunov"``），软失败时保留部分成员。
     """
     if libration_point not in (1, 2, 3):

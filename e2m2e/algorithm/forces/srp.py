@@ -1,10 +1,10 @@
-"""太阳光压力模型（cannonball / 基础 Cr 系数）。
+"""太阳光压力模型（炮弹光压模型 / 基础 Cr 系数）。
 
-实现 Montenbruck & Gill eq. 3.75 的 cannonball SRP 模型：
+实现 Montenbruck & Gill eq. 3.75 的炮弹光压模型：
 
     a = flux_factor · P · (1 AU / r)^2 · Cr · A / m · u_hat
 
-其中 ``u_hat`` 为 Sun→SC 单位向量（指向远离太阳），``P = 4.56e-6 N/m^2`` 为 1 AU
+其中 ``u_hat`` 为由 Sun 指向 SC 的单位向量（指向远离太阳），``P = 4.56e-6 N/m^2`` 为 1 AU
 处的太阳光压常数。``flux_factor in [0, 1]`` 由阴影模型给出（全光照=1，本影=0）。
 
 加速度计算全部由 Rust 编译路径承载（``("srp", ...)`` 力元组，
@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
 
 class SolarRadiationPressure(PhysicalModel):
-    """基础 Cr 系数太阳光压模型（cannonball）。
+    """基础 Cr 系数太阳光压模型（炮弹光压模型）。
 
     Args:
         area: 航天器迎风截面积，单位 m^2。
@@ -145,7 +145,7 @@ class SolarRadiationPressure(PhysicalModel):
 
 
 class VariableMassSolarRadiationPressure(PhysicalModel):
-    """质量由增广状态提供的 cannonball 光压模型。
+    """质量由增广状态提供的炮弹光压模型。
 
     小推力任务质量在线衰减，固定质量的 :class:`SolarRadiationPressure` 会
     在整个传播区间用同一初始质量。本类只存截面积 ``area``（m^2）与 ``cr``，
@@ -155,7 +155,7 @@ class VariableMassSolarRadiationPressure(PhysicalModel):
     Args:
         area: 航天器迎风截面积，单位 m^2。
         cr: 辐射反射系数，默认 1.5。
-        shadow: 阴影模型（注入）；``None`` 表示全光照。
+        shadow: 阴影模型（注入），``None`` 表示全光照。
     """
 
     def __init__(

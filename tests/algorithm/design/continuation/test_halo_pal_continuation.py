@@ -1,7 +1,7 @@
 """Halo PAL 编排函数 halo_pseudo_arclength_continuation 冒烟测试。
 
-编排层读取延拓结果契约字段（现契约下族在 ``ContinuationResult.family``），
-套件早期对该链路零覆盖。此处以 session 缓存的 L1 Halo
+编排层按接口约定读取延拓结果的字段（现行约定下族在 ``ContinuationResult.family``），
+套件早期对这条计算流程零覆盖。此处以 session 缓存的 L1 Halo
 种子直接驱动编排函数，小步数验证它返回带标签的 Halo 族。
 """
 
@@ -20,7 +20,7 @@ N_NEW_ORBITS = 2
 def test_pal_wrapper_returns_tagged_family(corrected_halo_l1, earth_moon_dynamics):
     """正向 PAL 编排返回 种子+N_NEW_ORBITS 条带 Halo 标签的族成员。"""
     seed, _result = corrected_halo_l1
-    # 种子标签由调用方负责（生产调用方 _walk_pal_to_perilune 同样先打标签）
+    # 种子标签由调用方负责（包内调用方 _walk_pal_to_perilune 同样先打标签）
     seed.family_type = "halo"
     seed.parameters = {
         "libration_point": 1,
@@ -51,7 +51,7 @@ def test_pal_wrapper_returns_tagged_family(corrected_halo_l1, earth_moon_dynamic
     assert amplitudes[1] > amplitudes[0]
     assert amplitudes[2] > amplitudes[1]
 
-    # 每条新成员都是修正收敛产物（闭合误差已记录且远低于轨道量级）
+    # 每条新成员都是修正收敛的结果（闭合误差已记录且远低于轨道量级）
     for orbit in family.orbits[1:]:
         assert orbit.closure_error is not None
         assert orbit.closure_error < 1e-3

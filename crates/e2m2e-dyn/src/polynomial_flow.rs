@@ -1,11 +1,11 @@
-//! CR3BP 多项式流（微分代数传播）内核（issue #786；ADR 0059）。
+//! CR3BP 多项式流（微分代数传播）内核（issue #786，ADR 0059）。
 //!
 //! 多项式流：把初值六分量偏差 delta 作为 DA 变量（变量 1..=6 对应
 //! delta x, delta y, delta z, delta vx, delta vy, delta vz），初值多项式取恒等映射
-//! `y_i = constant(y_0_i) + variable(i)`，在 DA 算术下用**固定步长经典 RK4**
-//! 积分 CR3BP 运动方程；各求值时刻的状态是初值偏差的 k 阶截断
+//! `y_i = constant(y_0_i) + variable(i)`，在 DA 算术下用固定步长经典 RK4
+//! 积分 CR3BP 运动方程。各求值时刻的状态是初值偏差的 k 阶截断
 //! Taylor 多项式（多项式流映射），可经 `Da::eval` / `CompiledDa` 在任意
-//! 偏差处快速求值。骨架同 Losacco 等人 2022 年的 DA 多项式流做法：
+//! 偏差处快速求值。框架同 Losacco 等人 2022 年的 DA 多项式流做法：
 //! 一条名义轨迹加高阶偏差映射，不做步长自适应、不做域分裂。
 //!
 //! # 段常值连续推力
@@ -15,16 +15,16 @@
 //! 步进不变。推力分量为零时右端项不做任何 DA 加法，[`propagate_cr3bp_da`]
 //! 与显式零推力入口逐位一致（含 -0.0 系数的位模式）。
 //!
-//! # 与 f64 版 CR3BP 的口径差异
+//! # 与 f64 版 CR3BP 的处理方式差异
 //!
 //! `e2m2e_forces::cr3bp::cr3bp_eom` 对 r1/r2 设 `MIN_DISTANCE` 钳制防近碰撞
-//! 除零；本模块的 DA 版右端项**不设钳制**——多项式在某点求值出的 r 不可
-//! 先验钳制，近碰撞轨迹在 DA 算术下表现为奇点（r1 的常数部分过零时报
-//! 645/641），按 `DaFlowError::Runtime` 上抛，属口径差异而非缺陷。
+//! 除零。本模块的 DA 版右端项不设钳制，因为多项式在某点求值出的 r 不可
+//! 先验钳制。近碰撞轨迹在 DA 算术下表现为奇点（r1 的常数部分过零时报
+//! 645/641），按 `DaFlowError::Runtime` 上抛，属处理方式差异而非缺陷。
 //!
 //! # 上下文约定
 //!
-//! DA 上下文是进程级全局状态，由调用方初始化（Python 侧 `da_init_py`）；
+//! DA 上下文是进程级全局状态，由调用方初始化（Python 侧 `da_init_py`）。
 //! 本内核只校验（已初始化、变量数 >= 6、截断阶在 1..=上下文阶数内）并
 //! 临时切换线程局部截断阶，返回前恢复旧值，绝不自行 re-init。
 
@@ -33,13 +33,13 @@ use e2m2e_da::{catch_da_panic, sqrt, Da};
 /// 多项式流传播结果。
 ///
 /// `flows[k][i]` 是第 k 个求值时刻第 i 个状态分量的多项式（初值偏差的
-/// 截断 Taylor 映射）；`states[k]` 是其常数部分（名义状态）。
+/// 截断 Taylor 映射）。`states[k]` 是其常数部分（名义状态）。
 pub struct DaFlowResult {
     /// 求值时刻（= `t_eval`）。
     pub times: Vec<f64>,
     /// 各时刻名义状态（多项式常数项）。
     pub states: Vec<[f64; 6]>,
-    /// 各时刻 6 个多项式：初值偏差 delta → 状态偏差。
+    /// 各时刻 6 个多项式：初值偏差 delta 到状态偏差的映射。
     pub flows: Vec<Vec<Da>>,
     /// RK4 步数（含对齐事件时刻的截短步）。
     pub n_steps: usize,
@@ -47,7 +47,7 @@ pub struct DaFlowResult {
 
 /// 多项式流错误。
 ///
-/// `Context` 为前置条件/参数错误（绑定层映射为 Python `ValueError`）；
+/// `Context` 为前置条件/参数错误（绑定层映射为 Python `ValueError`）。
 /// `Runtime` 为传播期 DA 运算失败（映射为 `RuntimeError`）。
 #[derive(Debug)]
 pub enum DaFlowError {
@@ -57,12 +57,12 @@ pub enum DaFlowError {
     Runtime(String),
 }
 
-/// CR3BP 运动方程的 DA 版右端项，逐项转写自 `cr3bp_eom`，并叠加段常值推力。
+/// CR3BP 运动方程的 DA 版右端项，逐项转写自 `cr3bp_eom`，并叠加段常值加速度。
 ///
 /// 公式：x″ = 2vy + x - (1-mu)(x+mu)/r1^3 - mu(x-1+mu)/r2^3 + thrust[0]，y″ 与 z″
 /// 依此类推（y 方程含 -2vx，z 方程无旋转项），推力的三分量依次作用于 x、y、z
-/// 加速度，单位为 CR3BP 无量纲加速度；r1、r2 为到较大/较小天体的距离。
-/// **不设 MIN_DISTANCE 钳制**（见模块文档的口径差异说明）。
+/// 加速度，单位为 CR3BP 无量纲加速度。r1、r2 为到较大/较小天体的距离。
+/// 不设 MIN_DISTANCE 钳制（见模块文档的处理方式差异说明）。
 fn cr3bp_eom_da(mu: f64, y: [Da; 6], thrust: &[f64; 3]) -> [Da; 6] {
     let [x, py, pz, vx, vy, vz] = y;
     let xm = 1.0 - mu; // 较大天体质量
@@ -91,7 +91,7 @@ fn cr3bp_eom_da(mu: f64, y: [Da; 6], thrust: &[f64; 3]) -> [Da; 6] {
     ]
 }
 
-/// 给加速度分量叠加段常值推力。
+/// 给加速度分量叠加段常值加速度。
 ///
 /// 推力分量为零（含 -0.0）时原样返回：`Da + 0.0` 会把常数项的 -0.0 变成
 /// +0.0，破坏零推力路径与无推力入口的逐位一致性。
@@ -103,8 +103,8 @@ fn add_thrust_component(acceleration: Da, thrust: f64) -> Da {
     }
 }
 
-/// `y + h/2·k1` 等中间量按 DA↔f64 双向算术逐分量构造（dace-rs 的二元
-/// 运算按值消费 `Da`，中间量需克隆）；`thrust` 原样传给每级右端项。
+/// `y + h/2·k1` 等中间量按 DA 与 f64 的双向算术逐分量构造（dace-rs 的二元
+/// 运算按值取用 `Da`，中间量需克隆）。`thrust` 原样传给每级右端项。
 fn rk4_step_da(mu: f64, h: f64, y: &[Da; 6], thrust: &[f64; 3]) -> [Da; 6] {
     let k1 = cr3bp_eom_da(mu, y.clone(), thrust);
     let y2 = std::array::from_fn(|i| y[i].clone() + k1[i].clone() * (0.5 * h));
@@ -120,9 +120,9 @@ fn rk4_step_da(mu: f64, h: f64, y: &[Da; 6], thrust: &[f64; 3]) -> [Da; 6] {
     })
 }
 
-/// CR3BP 多项式流传播（固定步长 RK4 + DA 算术，可叠加段常值推力）。
+/// CR3BP 多项式流传播（固定步长 RK4 + DA 算术，可叠加段常值加速度）。
 ///
-/// 初值多项式为恒等映射 `constant(y_0_i) + variable(i+1)`；事件序列为
+/// 初值多项式为恒等映射 `constant(y_0_i) + variable(i+1)`。事件序列为
 /// `t_eval` 逐点 + `t_end`：对每个事件按 `h_eff = min(step, |event-t|)·方向`
 /// 步进到事件时刻（含对齐用的截短步），属 `t_eval` 的时刻记录名义状态与
 /// 多项式映射。传播中临时把线程截断阶切到 `order`，返回前恢复旧值。
@@ -411,7 +411,7 @@ mod tests {
         assert!(err < 1e-6, "H_xy 系数 {coef_xy} 对 FD {h_xy}，误差 {err}");
     }
 
-    /// 验收 3（研究级）：Jacobi 常数 DA 展开余项——精确流下 C 沿轨迹守恒，
+    /// 验收 3（研究级）：Jacobi 常数 DA 展开余项。精确流下 C 沿轨迹守恒，
     /// 截断流在 1..=order 阶内的余项应只剩 RK4 积分误差。
     #[test]
     fn test_jacobi_da_drift() {
@@ -464,7 +464,7 @@ mod tests {
         }
     }
 
-    /// 前置校验错误路径（无条件 init 到 (2, 6)，钉住阶上限 = 2）。
+    /// 前置校验错误路径（无条件 init 到 (2, 6)，固定阶上限 = 2）。
     #[test]
     fn test_validation_errors() {
         e2m2e_da::init(2, 6).unwrap();
@@ -488,10 +488,10 @@ mod tests {
         }
     }
 
-    /// 段常值推力算例：会合系三分量，CR3BP 无量纲加速度单位。
+    /// 段常值加速度算例：会合系三分量，CR3BP 无量纲加速度单位。
     const THRUST: [f64; 3] = [1e-4, -2e-4, 5e-5];
 
-    /// 测试内 f64 参考运动方程：CR3BP 右端项叠加会合系常值推力。
+    /// 测试内 f64 参考运动方程：CR3BP 右端项叠加会合系常值加速度。
     fn cr3bp_eom_f64(mu: f64, y: &[f64; 6], thrust: &[f64; 3]) -> [f64; 6] {
         let [x, py, pz, vx, vy, vz] = *y;
         let xm = 1.0 - mu;

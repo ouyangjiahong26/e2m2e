@@ -1,7 +1,7 @@
 """二维法向拟 DRO 的不变环面构造、延拓与采样（#947）。
 
-以 2:1 DRO 为种子，按 ADR 0079 的口径构造二维法向分支。``w_z`` 是拟
-DRO 族的法向模态振幅，构造入口把环面相对种子的最大法向偏离钉到
+以 2:1 DRO 为种子，按 ADR 0079 的定义构造二维法向分支。``w_z`` 是拟
+DRO 族的法向模态振幅，构造入口把环面相对种子的最大法向偏离固定为
 ``w_z``，结果的 ``InvariantTorus.amplitude`` 是达成的最大法向偏离。
 ``phase_z`` 是调用方的法向模态初相，与现有曲线相位的映射为
 ``phi = pi/2 - phase_z``。现有 ``phases`` 的相位 0 沿 ``_initial_curve``
@@ -67,7 +67,7 @@ __all__ = [
 ]
 
 #: 自适应同伦的默认种子振幅（月球距离单位）。该振幅下现有二维构造在
-#: 33 点及以上网格稳定收敛，作为向目标振幅爬升的热启动点。
+#: 33 点及以上网格稳定收敛，作为向目标振幅逐级增大的热启动点。
 _DEFAULT_SEED_AMPLITUDE = 0.024
 
 #: 自适应同伦的初始振幅增量（月球距离单位）。
@@ -79,7 +79,7 @@ _INCREMENT_GROWTH = 1.25
 #: 增量折半下限：低于此值仍失败时交给伪弧长延拓。
 _MIN_INCREMENT = 1e-6
 
-#: 每个振幅阶梯级允许的锚点刷新次数（与自然构造同口径）。
+#: 每个振幅阶梯级允许的锚点刷新次数（与自然构造相同）。
 _ANCHOR_REFRESH = 3
 
 #: 默认法向初相：调用方阴影规避算例取 1.5 pi。
@@ -88,7 +88,7 @@ _DEFAULT_PHASE_Z = 1.5 * math.pi
 
 @dataclass(frozen=True)
 class _Context:
-    """构造系统的不可变上下文（与 construction 的 _Problem 同口径）。"""
+    """构造系统的不可变上下文（与 construction 的 _Problem 同一套定义）。"""
 
     state0: np.ndarray
     period: float
@@ -114,7 +114,7 @@ class QuasiDroContinuationResult:
     """二维法向拟 DRO 族的延拓结果：状态三元组与目标、达成振幅。
 
     Attributes:
-        status: 收敛状态（CAUSE_STATUS 口径）。
+        status: 收敛状态（CAUSE_STATUS 约定）。
         cause: 失败原因码，收敛时为 NONE。
         message: 结局说明。
         target_w_z: 目标最大法向振幅（月球距离单位）。
@@ -141,7 +141,7 @@ class QuasiDroTrajectory:
     """从环面截面出发的轨迹采样：状态、时间、相位与法向几何。
 
     Attributes:
-        status: 采样状态（CAUSE_STATUS 口径）。
+        status: 采样状态（CAUSE_STATUS 约定）。
         cause: 失败原因码，成功时为 NONE。
         message: 结局说明。
         states: 轨迹状态采样，形状 (n_samples, 6)。
@@ -185,7 +185,7 @@ def _setup_context(
     tolerance: float,
     max_iterations: int,
 ) -> _Context:
-    """建立与 construction.construct_invariant_torus 同口径的求解上下文。"""
+    """建立与 construction.construct_invariant_torus 同一套定义的求解上下文。"""
     from e2m2e.algorithm.family.resonant_branch import monodromy
 
     state0 = np.asarray(orbit.states[0], dtype=float).copy()
@@ -249,7 +249,7 @@ def _polish(
     amplitude: float,
     phi_star: float,
 ) -> tuple[_Outcome, np.ndarray, float, _Problem]:
-    """在给定振幅处求解并刷新锚点，返回结局、未知量、锚点与最后一次问题。"""
+    """在给定振幅处求解并刷新锚点，返回结局、未知量、锚点与最后一次的求解系统。"""
     q = np.asarray(q, dtype=float).copy()
     star = float(phi_star)
     outcome: _Outcome | None = None
@@ -294,7 +294,7 @@ def _failure_torus(
     n_points: int,
     message: str,
 ) -> InvariantTorus:
-    """中心结构不可判时的确定性失败结果（与通用二维入口同口径）。"""
+    """中心结构不可判时的确定性失败结果（与通用二维入口约定相同）。"""
     from e2m2e.algorithm.family.resonant_branch import monodromy
 
     state0 = np.asarray(orbit.states[0], dtype=float).copy()
@@ -335,7 +335,7 @@ def construct_normal_quasi_dro(
     """构造 2:1 DRO 的二维法向拟 DRO 不变环面。
 
     以种子轨道邻域的法向中心对为生长方向，把环面相对种子的最大法向
-    偏离钉到 ``w_z``。先以 ``seed_amplitude`` 热启动，再按固定 1.25 倍
+    偏离固定为 ``w_z``。先以 ``seed_amplitude`` 热启动，再按固定 1.25 倍
     阶梯做自适应同伦，某级失败时把振幅增量折半重试。增量降到下限仍
     未到目标时，从最后收敛成员调用伪弧长延拓。``w_z`` 不大于
     ``seed_amplitude`` 时直接走通用二维构造。
@@ -499,7 +499,7 @@ def continue_normal_quasi_dro(
 
     以收敛的二维环面为种子，沿族行走并接受收敛成员。第一个最大法向
     振幅不低于 ``target_w_z`` 的成员到达目标，其余参数与
-    :func:`e2m2e.algorithm.torus.continue_invariant_torus` 同口径。
+    :func:`e2m2e.algorithm.torus.continue_invariant_torus` 同一套定义。
 
     Args:
         seed: 收敛的二维不变环面。
@@ -583,7 +583,7 @@ def sample_normal_quasi_dro(
     起点由 :func:`evaluate_quasi_dro` 给出。轨迹按环面频闪周期传播，
     记录状态、时间、快相位、最大法向偏离与月心距范围。``normal_amplitude``
     是轨迹的瞬时 max |z|，与环面截面振幅 ``torus.amplitude`` 不是同一
-    口径，标定同时记录两者。
+    定义，标定同时记录两者。
 
     Args:
         torus: 收敛的二维不变环面结果。

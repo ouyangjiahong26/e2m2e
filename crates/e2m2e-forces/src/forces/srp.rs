@@ -1,7 +1,7 @@
 //! SolarRadiationPressure + ConicalShadowModel Rust 移植（仅 `spice` feature）。
 //!
 //! 1:1 移植自 Python ``srp.py`` + ``shadow.py``：
-//! - SRP 用 Montenbruck & Gill eq. 3.75 cannonball 模型
+//! - SRP 用 Montenbruck & Gill eq. 3.75 的炮弹光压模型
 //! - 阴影用 M&G §3.4.2 圆锥几何（视角径 a/b、角距 c、四分支判定 + 精确圆面
 //!   重叠面积），多遮挡体按 GMAT GMT-6543 合成
 
@@ -61,7 +61,7 @@ fn body_flux_factor(
     let d_body = norm(&sc_to_body);
     let d_sun = norm(&sc_to_sun);
 
-    // GMAT 守卫
+    // GMAT 的边界检查
     if sun_radius >= d_sun {
         return 1.0;
     }
@@ -96,8 +96,8 @@ fn body_flux_factor(
 
 /// 多遮挡体合成（GMAT GMT-6543，与 Python _combine_body_fluxes 一致）。
 ///
-/// `factors[i]` 是第 i 个遮挡体的光照份额（0..1）；
-/// `angular_radii[i]` 是遮挡体视角径；`directions[i]` 是 sc→遮挡体 单位向量。
+/// `factors[i]` 是第 i 个遮挡体的光照份额（0..1）。
+/// `angular_radii[i]` 是遮挡体视角径。`directions[i]` 是由 sc 指向遮挡体的单位向量。
 fn combine_body_fluxes(factors: &[f64], angular_radii: &[f64], directions: &[[f64; 3]]) -> f64 {
     let n = factors.len();
     if n == 0 {
@@ -106,7 +106,7 @@ fn combine_body_fluxes(factors: &[f64], angular_radii: &[f64], directions: &[[f6
     if n == 1 {
         return factors[0];
     }
-    // 任一本影（factor=0）→ 0
+    // 任一本影（factor=0）时取 0
     if factors.contains(&0.0) {
         return 0.0;
     }
@@ -137,7 +137,7 @@ fn combine_body_fluxes(factors: &[f64], angular_radii: &[f64], directions: &[[f6
 ///
 /// SRP 是 STM 传播内循环的热点：数值差分雅可比每步要 6 次加速度评估，
 /// 每次都查太阳/遮挡体位置。缓存命中时全走内存三次样条，免 cspice FFI。
-/// strict 模式（多重打靶并行区）下 miss 即硬 Err，杜绝回退 cspice。
+/// strict 模式（多重打靶并行区）下 miss 即硬 Err，杜绝改用 cspice。
 pub(crate) fn body_position_cached(
     target: &str,
     observer: &str,
@@ -170,7 +170,7 @@ pub fn flux_factor(
 
 /// 带自定义天体半径的阴影通量。
 ///
-/// `shadow_radii` 是 `(天体名, 半径 km)` 覆盖表，未列出的天体回退到内置
+/// `shadow_radii` 是 `(天体名, 半径 km)` 覆盖表，未列出的天体改用内置
 /// 半径表。SUN 半径也可以覆盖，用于实验对照。SUN 不能作为遮挡体，未知
 /// 天体没有半径覆盖时返回错误，不静默当作全光照。
 pub fn flux_factor_with_radii(
@@ -290,7 +290,7 @@ pub fn srp_acceleration_with_params(
     }
     let sun_pos = body_position_cached("SUN", observer, et)?;
 
-    // sun → sc 向量
+    // 由 sun 指向 sc 的向量
     let sun_to_sc = [
         sc_pos[0] - sun_pos[0],
         sc_pos[1] - sun_pos[1],
@@ -348,7 +348,7 @@ mod tests {
 
     #[test]
     fn srp_basic_finite() {
-        // 跑通即可（不加载内核会失败，跳过具体断言）
+        // 只需能执行（不加载内核会失败，跳过具体断言）
         let result = srp_acceleration(0.0, &[100000.0, 0.0, 0.0], 10.0, 1000.0, 1.0, &[], "EARTH");
         // 不加载内核会失败，但函数应该正确处理
         assert!(result.is_ok() || result.is_err());

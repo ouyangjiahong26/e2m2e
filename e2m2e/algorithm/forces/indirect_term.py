@@ -19,7 +19,7 @@ class IndirectTerm(PhysicalModel):
 
     ``ThirdBodyGravity`` 内部已自带间接项，但 ``GravityField`` 只算球谐
     直接引力（含中心项 degree=0），不带间接项。所以用 ``GravityField``
-    模拟月球（中心+非球形）时，必须单独补月球间接项——既不能用
+    模拟月球（中心+非球形）时，必须单独补月球间接项，既不能用
     ``ThirdBodyGravity("MOON")`` （会与 ``GravityField`` 的 degree=0 中心项
     重复算月球点质量），也不能省略（地心系下物理不正确）。
 
@@ -44,7 +44,7 @@ class IndirectTerm(PhysicalModel):
 
     @property
     def mu(self) -> float | None:
-        """显式设置的引力参数；``None`` 表示从 system 获取。"""
+        """显式设置的引力参数。``None`` 表示从 system 获取。"""
         return self._mu
 
     def to_rust_spec(self, system) -> tuple | None:

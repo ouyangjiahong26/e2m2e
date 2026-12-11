@@ -11,40 +11,40 @@ use super::types::{Context, Member, Outcome, PeriodicOrbit};
 
 const SAMPLE_COUNT: usize = 1000;
 
-/// RO 族成员的闭合误差契约 `1e-6`：`correct_ro_seed` 用它作为精确种子
-/// 成员的最终验收门，`ro_correction_tolerance` 用它作为派生收敛容差的
-/// 上限，使修正判据不至于松到放行闭合误差越过契约的成员。
+/// RO 族成员的闭合误差约定上限 `1e-6`：`correct_ro_seed` 用它作为精确种子
+/// 成员的最终验收判据，`ro_correction_tolerance` 用它作为派生收敛容差的
+/// 上限，使修正判据不至于松到放行闭合误差越过该上限的成员。
 const RO_MEMBER_CLOSURE_LIMIT: f64 = 1e-6;
 
 /// 修正迭代收敛判据相对迭代内积分容差（`Context.rtol`）的间隔倍数。
 /// Python `DifferentialCorrection` 的初始化注释记录了同一条噪声间隔规则：
 /// 收敛判据低于 100 倍迭代内积分 rtol 时，Newton 会因积分噪声停滞。族生成
 /// 把 `Context.rtol` 直接用作修正迭代内积分容差，RO 修正链的收敛容差因此
-/// 取它的 100 倍，生产默认组合（rtol 1e-12）为 1e-10。
+/// 取它的 100 倍，缺省配置（rtol 1e-12）为 1e-10。
 const RO_CORRECTION_TOLERANCE_FACTOR: f64 = 100.0;
 
-/// RO 修正链的停滞阈值，对齐 Python RO 族行走 `_correct_ro` 的
-/// `corrector.stagnation_limit = 1e-16`：族折返点附近的修正量可小于默认
+/// RO 修正链的停滞阈值，与 Python RO 族行走 `_correct_ro` 的
+/// `corrector.stagnation_limit = 1e-16` 一致：族折返点附近的修正量可小于默认
 /// 阈值 1e-14，但残差仍能继续下降到收敛容差，过早判停会把真实共振支误报
 /// 为不可达。
 const RO_STAGNATION_LIMIT: f64 = 1e-16;
 
-/// 其余族修正链的收敛容差与停滞阈值。这些族的成员闭合契约是 1e-8，而按
-/// `Context.rtol` 派生出的容差（测试上下文 rtol 1e-9 对应 1e-7）与该契约
-/// 同量级，无法保证达标，故派生只用于闭合契约是 1e-6 的 RO 修正链。
+/// 其余族修正链的收敛容差与停滞阈值。这些族的成员闭合误差约定上限是 1e-8，
+/// 而按 `Context.rtol` 派生出的容差（测试上下文 rtol 1e-9 对应 1e-7）与该上限
+/// 同量级，无法保证达标，故派生只用于闭合误差约定上限是 1e-6 的 RO 修正链。
 const OTHER_FAMILY_CORRECTION_TOLERANCE: f64 = 1e-12;
 const OTHER_FAMILY_STAGNATION_LIMIT: f64 = 1e-14;
 
-/// DPO 族成员的闭合误差契约 `1e-8`：派生收敛容差以它为上限，修正链
-/// 返回前也用它做最终验收门，闭合误差越过契约的成员按伪解拒绝。
+/// DPO 族成员的闭合误差约定上限 `1e-8`：派生收敛容差以它为上限，修正链
+/// 返回前也用它做最终验收判据，闭合误差越过该上限的成员按伪解拒绝。
 const DPO_MEMBER_CLOSURE_LIMIT: f64 = 1e-8;
 
 /// DPO 修正链的收敛容差：按迭代内积分容差 `Context.rtol` 的 100 倍派生
-/// （与 Python `DifferentialCorrection` 的噪声间隔规则同口径），并以成员
-/// 闭合契约 1e-8 封顶。DPO 主族在高振幅端接近折叠时牛顿修正量可降到
+/// （与 Python `DifferentialCorrection` 的噪声间隔规则相同），并以成员
+/// 闭合误差的约定上限 1e-8 封顶。DPO 主族在高振幅端接近折叠时牛顿修正量可降到
 /// 1e-14 以下而残差仍在 1e-12 量级，固定 1e-12 容差会让修正链停滞在
-/// 27,400 km 附近；按噪声间隔派生后同一链可继续到设计侧实测上界。
-/// 派生值以成员闭合契约 `DPO_MEMBER_CLOSURE_LIMIT` 封顶。
+/// 27,400 km 附近。按噪声间隔派生后同一链可继续到设计侧实测上界。
+/// 派生值以成员闭合误差的约定上限 `DPO_MEMBER_CLOSURE_LIMIT` 封顶。
 fn dpo_correction_tolerance(context: Context) -> f64 {
     (100.0 * context.rtol).clamp(1e-12, DPO_MEMBER_CLOSURE_LIMIT)
 }
@@ -99,9 +99,9 @@ fn finish_correction(
         cause: "integration_failed",
         message,
     })?;
-    // 与 Python `_create_corrected_orbit` 同款 vy 半步微调（仅在更好时
+    // 与 Python `_create_corrected_orbit` 相同的 vy 半步微调（仅在更好时
     // 采用）：高偏心 RO 成员的闭合误差由积分噪声主导，该抛光可压到
-    // 1e-9 量级；否则 3:1 等成员的原始闭合约 1.9e-6，越过公共契约 1e-6。
+    // 1e-9 量级。否则 3:1 等成员的原始闭合约 1.9e-6，越过公共约定上限 1e-6。
     if closure > 1e-10 {
         if let Ok(diff) = closure_diff(context, final_state, period) {
             if diff[..3].iter().any(|value| value.abs() > 1e-14)
@@ -126,10 +126,10 @@ fn finish_correction(
 }
 
 /// RO 修正链的收敛容差：按迭代内积分容差 `Context.rtol` 的 100 倍派生，
-/// 不再硬编码；默认 rtol 1e-12 得到 1e-10，比积分噪声高一个量级。派生值
-/// 以 RO 成员闭合契约 `RO_MEMBER_CLOSURE_LIMIT` 封顶：`Context.rtol` 是
+/// 不再硬编码。默认 rtol 1e-12 得到 1e-10，比积分噪声高一个量级。派生值
+/// 以 RO 成员闭合误差的约定上限 `RO_MEMBER_CLOSURE_LIMIT` 封顶：`Context.rtol` 是
 /// 公开可改属性，调用方放宽到 1e-8 及以上时 100 倍派生值会触及或越过
-/// 1e-6，封顶后宁可在修正阶段停滞或失败，也不放行闭合误差越过契约的
+/// 1e-6，封顶后宁可在修正阶段停滞或失败，也不放行闭合误差越过该上限的
 /// 成员。
 pub(super) fn ro_correction_tolerance(context: Context) -> f64 {
     (RO_CORRECTION_TOLERANCE_FACTOR * context.rtol).min(RO_MEMBER_CLOSURE_LIMIT)
@@ -309,7 +309,7 @@ pub(crate) fn correct_dro_fixed_x(
 }
 
 /// 月心族振幅（km）：一个周期内距月心距离最小/最大值的均值，与 Python
-/// ``design_dro``、``design_dpo`` 同一定义；4000 点采样保证与单轨入口的
+/// ``design_dro``、``design_dpo`` 同一定义。4000 点采样保证与单轨入口的
 /// 测量一致。
 pub(crate) fn moon_distance_amplitude_km(
     context: Context,
@@ -325,7 +325,7 @@ pub(crate) fn moon_distance_amplitude_km(
 ///
 /// 与 DRO 使用相同的对称修正，但 DPO 为顺行（vy0 < 0）。固定 x0 的
 /// 修正同时存在逆行支与多圈支（#587、#841），收敛后依次按顺行月心
-/// 角动量、整周期绕月圈数与周期相对初猜的突变拒绝伪解；拒绝按修正
+/// 角动量、整周期绕月圈数与周期相对初猜的突变拒绝伪解。拒绝按修正
 /// 失败上报，交由族行走退半步重试。
 pub(crate) fn correct_dpo_fixed_x(
     context: Context,
@@ -406,7 +406,7 @@ pub(crate) fn correct_dpo_fixed_x(
 
 /// DPO 度量：振幅（km）与整周期绕月方位角累计变化除以 2 pi（顺行为正）。
 /// 一次传播同时给出两者，与 Python ``_dpo_winding_number`` 的整周期
-/// 方位角累计口径一致。
+/// 方位角累计的定义一致。
 pub(crate) fn dpo_metrics(context: Context, orbit: &PeriodicOrbit) -> Result<(f64, f64), Failure> {
     let count = 4000;
     let dt = orbit.period / (count - 1) as f64;
@@ -476,7 +476,7 @@ pub(crate) fn correct_planar_fixed_x(
 
 /// 支持生成的共振比值 (p, q, 逆行)：与 Python 侧
 /// ``RO_SUPPORTED_RESONANCES`` 同源。p:q = 航天器惯性圈数绝对值:月球
-/// 圈数；净卷绕顺行 ``p-q``、逆行 ``-(p+q)``。前五组为顺行内共振
+/// 圈数。净卷绕顺行 ``p-q``、逆行 ``-(p+q)``。前五组为顺行内共振
 /// （锚定偏心族），顺行外共振 1:2 与逆行 2:1 走固定半周期入口。
 pub(crate) const RO_SUPPORTED_RESONANCES: &[(u32, u32, bool)] = &[
     (2, 1, false),
@@ -621,9 +621,9 @@ fn ro_shape(context: Context, orbit: &PeriodicOrbit) -> Result<(f64, f64, f64), 
     Ok((winding / std::f64::consts::TAU, r_min, r_max))
 }
 
-/// RO 伪支守卫：Kepler 半长轴量级、卷绕数与（顺行内共振的）偏心形态。
-/// 闭合契约只在最终成员处验收（陡峭支的中间试探含不可抛光的积分噪声，
-/// 逐点验收会把合法族成员拒之门外；与 Python `_guard_ro_branch` 同口径）。
+/// RO 伪支检查：Kepler 半长轴量级、卷绕数与（顺行内共振的）偏心形态。
+/// 闭合误差的约定上限只在最终成员处验收（陡峭支的中间试探含不可抛光的积分噪声，
+/// 逐点验收会把合法族成员拒之门外。检查判据与 Python `_guard_ro_branch` 相同）。
 fn check_ro_member(
     context: Context,
     resonance_p: u32,
@@ -645,8 +645,8 @@ fn check_ro_member(
             ),
         });
     }
-    // 形态闸只对顺行内共振生效：目录五族是偏心支，近圆 w=1/w=3 诱饵
-    // 支靠它区分；外共振与逆行成员本身接近圆，形态闸会把真解拒之门外。
+    // 形态检查只对顺行内共振生效：目录五族是偏心支，近圆 w=1/w=3 诱饵
+    // 支靠它区分。外共振与逆行成员本身接近圆，形态检查会把真解拒之门外。
     if !retrograde && resonance_p > resonance_q && r_max / r_min < 1.2 {
         return Err(Failure {
             status: "failed",
@@ -672,8 +672,8 @@ fn check_ro_member(
     Ok(orbit)
 }
 
-/// 修正族参数 x_try 处的 RO 成员（族行走与割线钉定共用）。
-/// 3:1/4:1 的 x0–vy0 映射在目标邻域很陡，邻点续猜会跳支；这两个比值按
+/// 修正族参数 x_try 处的 RO 成员（族行走与割线法固定周期共用）。
+/// 3:1/4:1 的 x0–vy0 映射在目标邻域很陡，邻点续猜会跳支。这两个比值按
 /// x_try 重建近心点 Kepler 种子（逐点收敛已实证），其余比值沿用邻点
 /// 续猜。
 pub(crate) fn correct_ro_trial(
@@ -763,7 +763,7 @@ fn pin_ro_period_secant(
         }
     }
     Err(invalid_failure(format!(
-        "{} 割线周期钉定未命中目标",
+        "{} 割线法固定周期未命中目标",
         ro_label(resonance_p, resonance_q, false)
     )))
 }
@@ -917,7 +917,7 @@ fn walk_ro_period(
 
 /// 3:1/4:1 的偏心 Kepler 种子入口：偏心率取值使近心点 x0 落在目录
 /// 精确成员穿越点邻域（3:1 x0 approx 0.021、4:1 x0 approx 0.280），固定 x0 修正
-/// 直接落在目标偏心支，再割线钉定 ``T = 2 pi q``。
+/// 直接落在目标偏心支，再用割线法固定周期 ``T = 2 pi q``。
 fn correct_ro_plain_seed(
     context: Context,
     resonance_p: u32,
@@ -989,8 +989,8 @@ fn correct_ro_fixed_period_seed(
 }
 
 /// RO 精确共振种子：p:q 为航天器惯性圈数绝对值:月球圈数，闭合条件为
-/// q 个恒星月内绕地 |p| 圈（``T = 2 pi q``）；净卷绕顺行 ``p-q``、逆行
-/// ``-(p+q)``。顺行内共振从偏心族入口上族并把周期钉到目标值；顺行
+/// q 个恒星月内绕地 |p| 圈（``T = 2 pi q``）。净卷绕顺行 ``p-q``、逆行
+/// ``-(p+q)``。顺行内共振从偏心族入口上族并把周期固定为目标值。顺行
 /// 外共振 1:2 与逆行 2:1 走固定半周期入口。
 pub(crate) fn correct_ro_seed(
     context: Context,
@@ -1001,7 +1001,7 @@ pub(crate) fn correct_ro_seed(
     if !RO_SUPPORTED_RESONANCES.contains(&(resonance_p, resonance_q, retrograde)) {
         let direction = if retrograde { "retrograde" } else { "prograde" };
         return Err(invalid_failure(format!(
-            "不支持的共振比 {resonance_p}:{resonance_q}（{direction}）；\
+            "不支持的共振比 {resonance_p}:{resonance_q}（{direction}）。\
              RO 支持 {}（p:q = 卫星:月球惯性圈数比）",
             ro_supported_text()
         )));
@@ -1021,7 +1021,7 @@ pub(crate) fn correct_ro_seed(
         _ => unreachable!(),
     };
     let member = orbit;
-    // 最终成员验收闭合契约（各入口的伪支守卫已在中间试探逐个应用）。
+    // 最终成员按闭合误差的约定上限验收（各入口的伪支检查已在中间试探逐个应用）。
     if member.closure_error >= RO_MEMBER_CLOSURE_LIMIT {
         return Err(Failure {
             status: "failed",
@@ -1072,7 +1072,7 @@ pub(crate) fn correct_ro_fixed_x(
 }
 
 /// RO 振幅（km）：一个周期内距地心距离最小/最大值的均值，与 Python
-/// ``design_ro`` 同一定义；4000 点采样保证与单轨入口的测量一致。
+/// ``design_ro`` 同一定义。4000 点采样保证与单轨入口的测量一致。
 pub(crate) fn ro_amplitude_km(context: Context, orbit: &PeriodicOrbit) -> Result<f64, Failure> {
     let (minimum, maximum) = metric_minmax(
         context,
@@ -1258,7 +1258,7 @@ pub(crate) fn metric_minmax(
     Ok((minimum, maximum))
 }
 
-/// Lyapunov 族成员闭合契约：族生成返回的成员必须满足。
+/// Lyapunov 族成员闭合误差的约定上限：族生成返回的成员必须满足。
 const LYAPUNOV_MEMBER_CLOSURE_LIMIT: f64 = 1e-8;
 
 /// 相邻 Lyapunov 成员允许的 Jacobi 变化：与 Python 单轨入口的跳支判据
@@ -1346,7 +1346,7 @@ pub(crate) fn correct_lyapunov_fixed_half_period(
     Ok(orbit)
 }
 
-/// 相邻 Lyapunov 成员的 Jacobi 跳支守卫：固定半周期与 L3 固定 x0
+/// 相邻 Lyapunov 成员的 Jacobi 跳支检查：固定半周期与 L3 固定 x0
 /// 两条大振幅段共用同一阈值。
 pub(crate) fn check_lyapunov_jacobi_jump(
     context: Context,
@@ -1365,7 +1365,7 @@ pub(crate) fn check_lyapunov_jacobi_jump(
     Ok(())
 }
 
-/// Lyapunov 成员准入：拒绝平动点平凡解、闭合误差越过契约与长周期伪解。
+/// Lyapunov 成员准入：拒绝平动点平凡解、闭合误差越过约定上限与长周期伪解。
 fn check_lyapunov_member(
     orbit: &PeriodicOrbit,
     guess: Option<&PeriodicOrbit>,
@@ -1415,7 +1415,7 @@ pub(crate) fn member_with_amplitude(orbit: &PeriodicOrbit, amplitude_km: f64) ->
     result
 }
 
-/// 算法层软失败结局：透传修正器的状态三元组，按族名标注。
+/// 算法层软失败结局：原样传递修正器的状态三元组，按族名标注。
 pub(crate) fn failure_outcome(
     family_type: &'static str,
     member_limit: usize,

@@ -10,7 +10,7 @@
 1. 从平面 DRO 标准种子出发，沿 x0 双向链式延拓铺族（种子本身已是族上的大
    振幅成员，垂直临界点可能落在振幅增大侧或减小侧，两侧都扫）。
 2. 逐成员的稳定性指数 nu 由库内 ``e2m2e.algorithm.stability`` 按辛块迹的精确
-   口径给出：面外对 ``nu_out = M[2,2] + M[5,5]``（即 ``2·vt``）。面内对由
+   定义给出：面外对 ``nu_out = M[2,2] + M[5,5]``（即 ``2·vt``）。面内对由
    x/y/vx/vy 的 4×4 辛块 ``A_in`` 满足 ``nu^2 - tr(A_in)·nu + (m_in - 2) = 0``
    （``m_in`` 为该块特征多项式中间系数 ``(tr^2 - tr A_in^2)/2``），平凡对按
    块结构剔除。共享扫描器沿 x0 跟踪 nu 轨迹，相邻成员间的乘子位移超
@@ -23,13 +23,13 @@
 4. 取族曲线上距种子最近的垂直临界点（即从种子出发的第一个），打印可直接粘贴
    进 ``crates/e2m2e-integrators/src/family_generation/dro3d.rs`` 的常量块。
 
-单方向延拓在修正失败时退回上一成功成员并把步长减半重试（下限与生产族行走
+单方向延拓在修正失败时退回上一成功成员并把步长减半重试（下限与包内族行走
 ``_walk_family`` 同为 1e-4），并记录该方向的停止原因（域边界 / 修正失败 / 成员
 预算耗尽）。域内无垂直临界穿越时以退出码 1 结束，结论按停止原因与扫描是否干净
-分三档——两侧都走到族参数域边界且无失败点、无跳支区间判为物理阻塞；至少一侧在
-到达域端点前停止但扫描干净时，结论是“已覆盖域内无穿越”（覆盖未及域端点，逐侧
-停止原因见输出）；存在失败点或跳支区间时结论不可得出。三档都列出停止原因与失败/
-跳支计数，且都须把证据发到 #689 请求裁决，不得静默改用其他分岔点。
+分三种情形：两侧都走到族参数域边界且无失败点、无跳支区间判为物理阻塞。至少一侧
+在到达域端点前停止但扫描干净时，结论是“已覆盖域内无穿越”（覆盖未及域端点，逐侧
+停止原因见输出）。存在失败点或跳支区间时结论不可得出。三种情形都列出停止原因与
+失败/跳支计数，且都须把证据发到 #689 请求裁决，不得静默改用其他分岔点。
 """
 
 from __future__ import annotations
@@ -56,24 +56,24 @@ from e2m2e.data.constants import Datum
 from e2m2e.data.templates.seed import _DRO_SEED_X0
 from e2m2e.data.types.orbit import Orbit
 
-#: 垂直临界判据 ``|vt - 1|`` 容差；与
+#: 垂直临界判据 ``|vt - 1|`` 容差。与
 #: ``e2m2e/algorithm/family/axial_initial_guess.py`` 的
-#: ``abs(vt_mid - 1.0) < 1e-4`` 同口径
+#: ``abs(vt_mid - 1.0) < 1e-4`` 判据一致
 _VT_TOL = 1e-4
 
-#: 延拓步长下限；与 ``e2m2e/algorithm/family/orbits/walk.py::_walk_family``
+#: 延拓步长下限。与 ``e2m2e/algorithm/family/orbits/walk.py::_walk_family``
 #: 的 ``step *= 0.5; if step < 1e-4`` 退半步重试下限一致
 _MIN_WALK_STEP = 1e-4
 
 
 def _period(orbit: Orbit) -> float:
-    """周期（周期轨道必有 period；运行时守卫）。"""
+    """周期（周期轨道必有 period，运行时检查）。"""
     assert orbit.period is not None
     return float(orbit.period)
 
 
 def _char_length(dynamics: CR3BPDynamics) -> float:
-    """特征长度（DU→km；系统必有缩放）。"""
+    """特征长度（DU 转 km，系统必有缩放）。"""
     length = dynamics.system.characteristic_length
     assert length is not None
     return float(length)
@@ -86,7 +86,7 @@ def _moon_amplitude_km(dynamics: CR3BPDynamics, orbit: Orbit) -> float:
 
 
 def _z_amplitude_km(dynamics: CR3BPDynamics, orbit: Orbit) -> float:
-    """一个周期内 ``max|z|``（km）；采样点数用库函数默认值（1000）。"""
+    """一个周期内 ``max|z|``（km）。采样点数用库函数默认值（1000）。"""
     return _z_amplitude_max(dynamics, orbit) * _char_length(dynamics)
 
 
@@ -167,8 +167,8 @@ def _walk(
     """自种子沿 ``step``（带符号）定步延拓，返回成员序列与停止原因。
 
     修正失败时退回上一成功成员并把步长减半重试（下限 ``_MIN_WALK_STEP``，
-    与生产族行走 ``_walk_family`` 同口径）——从失败点原步长继续会在域边界处
-    一路失败；``x0`` 越出族参数域、步长减到下限仍失败、成员预算耗尽三者任一
+    处理方式与包内族行走 ``_walk_family`` 相同）。从失败点原步长继续会在域边界处
+    一路失败。``x0`` 越出族参数域、步长减到下限仍失败、成员预算耗尽三者任一
     都停止该方向并记录原因。
     """
     x0 = _DRO_SEED_X0
@@ -210,8 +210,8 @@ def _print_trace(label: str, members: list[tuple[float, Orbit]], dynamics: CR3BP
     amplitudes = [_moon_amplitude_km(dynamics, orbit) for _, orbit in members]
     print(
         f"# {label}：x0 in [{members[0][0]:.6f}, {members[-1][0]:.6f}]、{len(members)} 条成员、"
-        f"振幅 {amplitudes[0]:.1f} → {amplitudes[-1]:.1f} km、"
-        f"vt {_vertical_trace(dynamics, members[0][1]):+.6f} → "
+        f"振幅由 {amplitudes[0]:.1f} 到 {amplitudes[-1]:.1f} km、"
+        f"vt 由 {_vertical_trace(dynamics, members[0][1]):+.6f} 到 "
         f"{_vertical_trace(dynamics, members[-1][1]):+.6f}"
     )
     print("#   x0          振幅(km)  max|z|(km)      vt       |vt-1|   nu（剔平凡对后）")
@@ -280,7 +280,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"# x0 增大侧延拓停止：{increasing.stop_reason}")
     members = decreasing.members + increasing.members
 
-    # 扫描：parameters 须严格递增，按 x0 升序送入；x0 相同的成员（种子两侧
+    # 扫描：parameters 须严格递增，按 x0 升序送入。x0 相同的成员（种子两侧
     # 延拓各出现一次）合流
     combined = dict(members)
     ordered = sorted(combined.items())
@@ -338,14 +338,14 @@ def main(argv: list[str] | None = None) -> int:
             print(
                 "# 延拓在到达族参数域端点前停止（逐侧原因见下：可能成员预算耗尽，"
                 "也可能修正失败退到步长下限），扫描无失败点与跳支区间：结论是"
-                "“已覆盖域内无穿越”，覆盖未及族参数域端点；须把本输出发到 #689"
+                "“已覆盖域内无穿越”，覆盖未及族参数域端点。须把本输出发到 #689"
                 " 请求裁决。",
                 file=sys.stderr,
             )
         else:
             print(
-                "# 延拓停止原因或扫描结果不满足上述两档（失败点/跳支区间见下），"
-                "结论不可得出；须把本输出发到 #689 请求裁决。",
+                "# 延拓停止原因或扫描结果不属于上述两种情形（失败点/跳支区间见下），"
+                "结论不可得出。须把本输出发到 #689 请求裁决。",
                 file=sys.stderr,
             )
         print(f"#   x0 减小侧停止原因：{decreasing.stop_reason}", file=sys.stderr)
@@ -356,7 +356,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    # 距种子最近者即“从种子出发沿族曲线遇到的第一个垂直临界点”
+    # 距种子最近者即从种子出发沿族曲线遇到的第一个垂直临界点
     point, amplitude, vt = min(vertical, key=lambda item: abs(item[0].parameter - _DRO_SEED_X0))
     point_orbit = point.member.payload
     assert isinstance(point_orbit, Orbit)

@@ -1,7 +1,7 @@
 //! 大气阻力力模型 Rust 移植（仅 `spice` feature 下编译）。
 //!
 //! 1:1 移植自 Python `drag.py:DragModel.compute_acceleration`：
-//! - ITRF93 pxform 帧旋转（替代原 ITRFApproxAxes，见 ADR 0019；Python 路径仍用
+//! - ITRF93 pxform 帧旋转（替代原 ITRFApproxAxes，见 ADR 0019，Python 路径仍用
 //!   ITRFApproxAxes，差异由 ADR 0019 记录）
 //! - 密度：`atmosphere::density(altitude_km, f107, ap)`
 //! - 雅可比：中心差分 FD，扰动 J2000 状态 6 分量计算 partial a/partial r 与 partial a/partial v
@@ -27,9 +27,9 @@ pub struct AccelDrag {
 ///
 /// 与 Python `atmosphere.py` 的大气模型一一对应：
 ///
-/// - [`DragAtmosphere::Exponential`] ↔ `ExponentialAtmosphere`（USSA76 分段指数，
-///   纯高度 + F10.7/Ap 一阶修正）；
-/// - [`DragAtmosphere::Nrlmsise00`] ↔ `NRLMSISE00Atmosphere`（NRLMSISE-00，
+/// - [`DragAtmosphere::Exponential`] 对应 `ExponentialAtmosphere`（USSA76 分段指数，
+///   纯高度 + F10.7/Ap 一阶修正）。
+/// - [`DragAtmosphere::Nrlmsise00`] 对应 `NRLMSISE00Atmosphere`（NRLMSISE-00，
 ///   依赖历元、大地经纬度与空间天气）。
 #[derive(Debug, Clone)]
 pub enum DragAtmosphere {
@@ -37,14 +37,14 @@ pub enum DragAtmosphere {
     Exponential { f107: f64, ap: f64 },
     /// NRLMSISE-00 模型：前一日 F10.7、81 日平均 F10.7 与 3 小时分辨率 Ap 史。
     ///
-    /// `ap` 平坦（7 个元素全等）时按静态空间天气处理（标量日 Ap）；非平坦时启用
-    /// Ap 史（3 小时分辨率先验），两种口径都对应参考实现的 `gtd7d` 有效总质量密度。
+    /// `ap` 平坦（7 个元素全等）时按静态空间天气处理（标量日 Ap）。非平坦时启用
+    /// Ap 史（3 小时分辨率先验），两种处理方式都对应参考实现的 `gtd7d` 有效总质量密度。
     ///
     /// # 注意
     /// 本分支每次求值都要把 `et` 折算成年积日/UT。该换算优先查星历预采样缓存
     /// （`ephem_cache::lookup_utc_calendar`），因此并行传播区（ADR 0016 的
-    /// `StrictGuard`：多重打靶 / 分段打靶 / 分段积分）内零 cspice、可安全使用；
-    /// 缓存未启用时回退 `et2utc`，strict 模式下该回退被拦为硬错误（
+    /// `StrictGuard`：多重打靶 / 分段打靶 / 分段积分）内零 cspice、可安全使用。
+    /// 缓存未启用时改用 `et2utc`，strict 模式下这条路径被拦为硬错误（
     /// `CacheMissError::NotEnabled`）而非并发调 cspice。
     Nrlmsise00 {
         f107_daily: f64,
@@ -119,9 +119,9 @@ pub fn drag_from_density(rho: f64, v_bf: &[f64; 3], area: f64, mass: f64, cd: f6
 
 /// 在 body-fixed 系中计算阻力加速度（USSA76 指数密度 + 纯物理公式）。
 ///
-/// 高度取球面高度 `|r| - R_EARTH`（指数模型口径），`f107`/`ap` 为太阳活动参数
+/// 高度取球面高度 `|r| - R_EARTH`（指数模型的定义），`f107`/`ap` 为太阳活动参数
 /// （对应 Python `ExponentialAtmosphere.f107`/`.ap`），由调用方从 `DragModel`
-/// 注入的大气模型透传，避免在此硬编码默认值导致与 Python 路径静默分歧。
+/// 注入的大气模型原样传递，避免在此硬编码默认值导致与 Python 路径静默分歧。
 ///
 /// # 注意
 /// 本函数假设输入已在 ITRF（或等价 body-fixed 系）中，不做 pxform 旋转。
@@ -141,15 +141,16 @@ pub fn drag_accel_in_body_fixed(
     drag_from_density(rho, v_bf, area, mass, cd)
 }
 
-// ── 完整管线（依赖 SPICE pxform/sxform，需 spice feature + 内核已加载）─────
+// ── 完整计算流程（依赖 SPICE pxform/sxform，需 spice feature + 内核已加载）─
 
-/// 计算 drag 加速度（J2000 propagation frame → ITRF 旋转 → 阻力公式 → 旋转回 J2000）。
+/// 计算 drag 加速度（先由 J2000 propagation frame 旋转到 ITRF，再用阻力公式，
+/// 最后旋转回 J2000）。
 ///
 /// 物理流程：
-/// 1. 查 ITRF93 → propagation_frame 帧旋转矩阵（优先走星历预采样缓存）
-/// 2. state_J2000 → state_ITRF（R^T rotation，与 GravityField pxform 模式一致）
+/// 1. 查由 ITRF93 到 propagation_frame 的帧旋转矩阵（优先走星历预采样缓存）
+/// 2. state_J2000 转 state_ITRF（R^T rotation，与 GravityField pxform 模式一致）
 /// 3. 按 `atmosphere` 变体求密度并算 ITRF 系内阻力
-/// 4. a_ITRF → a_J2000（正向 R rotation）
+/// 4. a_ITRF 转 a_J2000（正向 R rotation）
 #[allow(clippy::too_many_arguments)]
 pub fn drag_accel(
     et: f64,
@@ -160,7 +161,7 @@ pub fn drag_accel(
     atmosphere: &DragAtmosphere,
     propagation_frame: &str,
 ) -> Result<[f64; 3], SpiceFfiError> {
-    // Step 1: 查 ITRF93 → propagation_frame（"J2000"）。
+    // Step 1: 查由 ITRF93 到 propagation_frame 的旋转矩阵（"J2000"）。
     let r_itrf_to_prop: [[f64; 3]; 3] =
         match e2m2e_spice::ephem_cache::lookup_frame_matrix("ITRF93", propagation_frame, et) {
             Ok(Some(m)) => m,
@@ -185,7 +186,7 @@ pub fn drag_accel(
 
 /// 计算 drag 加速度 + 有限差分雅可比矩阵（partial a/partial r, partial a/partial v）。
 ///
-/// FD 在 J2000 分量上实施中心差分、封装完整管线（12 次 accel 评估）。
+/// FD 在 J2000 分量上实施中心差分、封装完整计算流程（12 次 accel 评估）。
 #[allow(clippy::too_many_arguments)]
 pub fn drag_accel_and_jacobian(
     et: f64,
@@ -251,7 +252,7 @@ mod tests {
         assert!(rho < 1e-10);
     }
 
-    /// 零速度 → 零加速度（边界条件）。
+    /// 零速度对应零加速度（边界条件）。
     #[test]
     fn test_drag_zero_velocity_is_zero() {
         let r = [6778.0, 0.0, 0.0];
@@ -260,7 +261,7 @@ mod tests {
         assert_eq!(acc, [0.0; 3]);
     }
 
-    /// 高度超出大气模型上限（1000 km）→ 零加速度。
+    /// 高度超出大气模型上限（1000 km）时加速度为零。
     #[test]
     fn test_drag_above_ceiling_is_zero() {
         let r = [7578.0, 0.0, 0.0];
@@ -340,7 +341,7 @@ mod tests {
         assert!(acc_800 < acc_400 / 100.0);
     }
 
-    /// f107/ap 必须真正透传到 density，而非硬编码默认值。
+    /// f107/ap 必须原样传递到 density，而非硬编码默认值。
     ///
     /// 阻力加速度 propto rho propto solar_activity_factor(f107, ap)，故非默认配置下的加速度
     /// 应严格等于默认配置加速度乘以因子比。若函数仍硬编码 150/15，两组结果会
@@ -366,13 +367,13 @@ mod tests {
                 let rel = (acc_hot[i] / acc_default[i] - factor_ratio).abs();
                 assert!(
                     rel <= 1e-12,
-                    "分量 {i}: 加速度比例偏离因子比 {factor_ratio:.6}，rel={rel:e}；\
-                     f107/ap 未透传到 density"
+                    "分量 {i}: 加速度比例偏离因子比 {factor_ratio:.6}，rel={rel:e}，\
+                     f107/ap 未传递到 density"
                 );
             }
         }
 
-        // sanity：非默认配置下加速度确实不同（因子比 != 1）
+        // 合理性检查：非默认配置下加速度确实不同（因子比 != 1）
         let mag_default =
             (acc_default[0].powi(2) + acc_default[1].powi(2) + acc_default[2].powi(2)).sqrt();
         let mag_hot = (acc_hot[0].powi(2) + acc_hot[1].powi(2) + acc_hot[2].powi(2)).sqrt();

@@ -13,7 +13,7 @@
   ``m_in = (tr(A_in)^2 - tr(A_in^2)) / 2``。块归属即乘子对的类型，平凡对
   取面内块中 nu equiv 2 的那一对，不按乘子是否最接近 1 判别。
 - 通用路径。分块不成立时按特征值倒数配对，平凡性只按特征向量对流动
-  方向、族切向的投影判别。两个方向都未给出时退化为“两个成员都贴近 +1”
+  方向、族切向的投影判别。两个方向都未给出时退化为两个成员都贴近 +1
   的结构判据。分块不成立意味着乘子的面内与面外归属不可分，摘要不贴
   这两类标签。
 
@@ -77,13 +77,13 @@ _CLASS_MISMATCH_PENALTY = 1e-6
 #: 分块路径中块内 nu 与特征对 nu 的一致性容差。
 _PAIR_CONSISTENCY_TOL = 1e-6
 
-#: 默认面内与法向块的跨块耦合门限（平面轨道两块精确解耦）。
+#: 默认面内与法向块的跨块耦合阈值（平面轨道两块精确解耦）。
 _BLOCK_COUPLING_TOL = 1e-8
 
-#: 默认平凡对投影门限（特征向量对流动方向或族切向的投影）。
+#: 默认平凡对投影阈值（特征向量对流动方向或族切向的投影）。
 _TRIVIAL_PROJECTION_TOL = 0.5
 
-#: 默认平凡乘子贴近 +1 的门限，供未给投影方向的通用路径退化判据使用。
+#: 默认平凡乘子贴近 +1 的阈值，供未给投影方向的通用路径退化判据使用。
 _TRIVIAL_EIGENVALUE_TOL = 1e-4
 
 #: 默认非平凡对的单位模容差，超过视为双曲形态。
@@ -95,7 +95,7 @@ _IMAG_TOL = 1e-6
 #: 默认合并点容差：非平凡对落在 nu = ±2 的该邻域判为临界。
 _MERGE_TOL = 1e-6
 
-#: 精化默认阈值与迭代上限，与 #688 扫描器同口径。
+#: 精化默认阈值与迭代上限，与 #688 扫描器取值一致。
 _PARAMETER_TOL = 1e-6
 _INDICATOR_TOL = 1e-6
 _MAX_REFINE_ITER = 50
@@ -526,13 +526,13 @@ def summarize_spectrum(
         monodromy: 6×6 单值矩阵。
         flow_direction: 参考状态处的流动方向，通用路径据此判别平凡对。
         family_tangent: 族切向，通用路径据此判别平凡对。
-        block_coupling_tol: 面内块与法向块的跨块耦合门限。
-        trivial_projection: 特征向量对流动方向或族切向的投影门限。
-        trivial_eigenvalue_tol: 两个成员都贴近 +1 时的平凡对结构判据门限。
+        block_coupling_tol: 面内块与法向块的跨块耦合阈值。
+        trivial_projection: 特征向量对流动方向或族切向的投影阈值。
+        trivial_eigenvalue_tol: 两个成员都贴近 +1 时的平凡对结构判据阈值。
         trivial_nu_tol: 分块路径中平凡根与 2 的容差。
         imag_tol: 判据的 |Im nu| 容差。
         merge_tol: 非平凡对判为临界合并的 nu 距离容差。
-        unit_modulus_tol: 非平凡对偏离单位模的不稳定门限。
+        unit_modulus_tol: 非平凡对偏离单位模的不稳定阈值。
         force_generic: 分块成立时仍走通用路径，供要求按特征向量投影判别
             平凡对的调用方使用。
 
@@ -868,8 +868,8 @@ def locate_family_critical_points(
         imag_tol: 判据的 |Im nu| 容差。
         jump_threshold: 跳支判据的 |Delta nu| 阈值，按 nu 量级缩放。
         max_refine_iter: 二分精化迭代上限。
-        block_coupling_tol: 面内块与法向块的跨块耦合门限。
-        trivial_projection: 通用路径的平凡对投影门限。
+        block_coupling_tol: 面内块与法向块的跨块耦合阈值。
+        trivial_projection: 通用路径的平凡对投影阈值。
 
     Returns:
         :class:`FamilyCriticalScan`，``points`` 按族参数升序。

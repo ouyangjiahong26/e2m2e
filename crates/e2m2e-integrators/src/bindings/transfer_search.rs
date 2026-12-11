@@ -9,7 +9,7 @@ fn porkchop_parallel_enabled(parallel: Option<bool>) -> bool {
     parallel.unwrap_or_else(|| std::env::var("E2M2E_PORKCHOP_PARALLEL").map_or(true, |v| v != "0"))
 }
 
-/// porkchop 网格扫描 Rust 后端（规格路径）：终端传播 + Lambert + Delta V 组装。
+/// porkchop 网格扫描 Rust 后端（任务要求的路径）：终端传播 + Lambert + Delta V 组装。
 ///
 /// 照搬 ``transfer_grid_search_py`` 的 ``py.allow_threads`` + Rayon + 环境变量
 /// 开关范式（对称 ``E2M2E_SEARCH_PARALLEL`` ）：默认并行，``parallel=False`` 或
@@ -22,12 +22,12 @@ fn porkchop_parallel_enabled(parallel: Option<bool>) -> bool {
 ///   状态、``*_t0`` 时间原点、``*_period`` 周期）或 ``"state"`` （固定状态终端，
 ///   仅 ``*_state`` 有意义）。
 /// - ``mu_cr3bp`` / ``rtol`` / ``atol`` / ``max_step`` ：CR3BP 质量参数与终端
-///   传播积分器配置；两端均为 ``"state"`` 时均传 ``None`` （无需传播）。
+///   传播积分器配置。两端均为 ``"state"`` 时均传 ``None`` （无需传播）。
 /// - ``mu_central`` / ``long_way`` / ``revs`` ：Lambert 求解配置。
 ///
 /// **返回**
 ///
-/// ``(dv1, dv2)`` 展平列表，长度 ``len(t_dep) * len(tof)`` ，行优先（t_dep 主序）；
+/// ``(dv1, dv2)`` 展平列表，长度 ``len(t_dep) * len(tof)`` ，行优先（t_dep 主序）。
 /// 无解组合为 NaN。
 #[pyfunction]
 #[pyo3(signature = (t_dep, tof, dep_kind, dep_state, dep_t0, dep_period, arr_kind, arr_state, arr_t0, arr_period, mu_cr3bp, rtol, atol, max_step, mu_central, long_way, revs, *, parallel=None))]
@@ -118,7 +118,7 @@ pub fn porkchop_grid_py(
 }
 
 /// porkchop 网格扫描 Rust 后端（状态网格路径）：终端状态已由 Python
-/// 按 `get_arrival_state` 协议预提取，本入口只做 Lambert + Delta V 组装。
+/// 按 `get_arrival_state` 的接口约定预提取，本入口只做 Lambert + Delta V 组装。
 ///
 /// **参数**
 ///
@@ -266,9 +266,9 @@ impl From<e2m2e_dyn::low_energy_patch::LowEnergyPatchCandidate> for LowEnergyPat
 
 /// 单候选点评估结果（PyO3 绑定）。
 ///
-/// 字段对齐 Python `search_single_departure` 组装的候选解 dict
+/// 字段与 Python `search_single_departure` 组装的候选解 dict 对应
 /// （`search_parallel.py:189-215` 成功 + `:135-150` 失败分支）。`get_all`
-/// 让所有字段在 Python 侧只读可访问；wrapper `grid_search_rust_serial`
+/// 让所有字段在 Python 侧只读可访问。wrapper `grid_search_rust_serial`
 /// 转为 `list[dict]` 返回，保持与 Python sequential 后端返回类型一致。
 ///
 /// pyclass 在本 crate（e2m2e-forces 无 pyo3 依赖，纯数学结果由
@@ -344,16 +344,16 @@ impl From<e2m2e_dyn::transfer_grid_search::TransferPointResult> for TransferPoin
 /// `callback=Some(cb)` 时建 unbounded channel，spawn 独立 OS 线程排空 rx：
 /// 每次先 `recv` 阻塞拿一个 delta，再 `try_recv` 聚合已入队但未处理的 delta，
 /// 合并后 `Python::with_gil` reacquire GIL 调 `cb(delta)`，聚合减少 GIL 获取
-/// 次数。返回 `(Some(tx), Some(handle))` ，tx 喂给 e2m2e-forces 网格内核。
+/// 次数。返回 `(Some(tx), Some(handle))` ，tx 传给 e2m2e-forces 网格内核。
 ///
 /// `callback=None` 返回 `(None, None)` ，内核 `progress_tx=None` 不发。
 ///
 /// # GIL 协同
 ///
 /// 调用方（`transfer_grid_search_*_py` ）把 channel 创建 + compute + drainer
-/// join 全包在 `py.allow_threads` 内：主线程释放 GIL 跑 Rust compute，drainer
-/// 线程才能 reacquire GIL 实时回调。compute 结束后 `drop(tx)` → rx 迭代终止
-/// → drainer 线程干净退出 → join 返回。
+/// join 全包在 `py.allow_threads` 内：主线程释放 GIL 执行 Rust compute，drainer
+/// 线程才能 reacquire GIL 实时回调。compute 结束后 `drop(tx)`，rx 迭代随之终止，
+/// drainer 线程干净退出，join 返回。
 fn spawn_progress_drainer(
     callback: Option<PyObject>,
 ) -> (
@@ -370,7 +370,7 @@ fn spawn_progress_drainer(
                         delta += m;
                     }
                     // call1 返回的 Bound 引用 GIL lifetime，不能逃逸 with_gil
-                    // 闭包；闭包内丢弃返回值（回调失败不终止 drainer）。
+                    // 闭包。闭包内丢弃返回值（回调失败不终止 drainer）。
                     Python::with_gil(|py| {
                         let _ = cb.bind(py).call1((delta,));
                     });
@@ -384,7 +384,7 @@ fn spawn_progress_drainer(
 
 /// Python 接口：WSB 三维网格搜索。
 ///
-/// BCR4BP 传播、近月点检测、H_2、到达态插值与候选筛选全程在 Rust 执行；
+/// BCR4BP 传播、近月点检测、H_2、到达态插值与候选筛选全程在 Rust 执行。
 /// ``parallel``/``n_workers`` 只控制 Rust 内核，Rust worker 不回调 Python。
 #[pyfunction]
 #[pyo3(signature = (departure_state, target_state, mu, mu_sun, sun_distance, sun_angular_rate, sun_phase_min, sun_phase_max, n_sun_phase, departure_phase_min, departure_phase_max, n_departure_phase, tof_min_sec, tof_max_sec, n_tof, perilune_alt_min, perilune_alt_max, max_total_dv, h2_energy_threshold, tli_speed_factor, n_propagation_samples, rtol, atol, max_step, max_steps, secondary_radius_km, characteristic_length_km, characteristic_time_sec, *, parallel=None, n_workers=None, progress_callback=None))]
@@ -617,7 +617,7 @@ pub fn low_energy_patch_py(
 ///   ``min_distance_threshold`` / ``collision_earth_radius`` / ``collision_moon_radius`` /
 ///   ``rtol`` / ``atol`` / ``max_step``
 /// - ``progress_callback`` （关键字）：``cb(delta: int) -> None`` ，每个 departure 完成
-///   调一次（出发粒度）；``None`` 不回调。
+///   调一次（出发粒度）。``None`` 不回调。
 ///
 /// **返回**
 ///
@@ -685,7 +685,7 @@ pub fn transfer_grid_search_serial_py(
 /// 照搬 ``multiple_shooting_correct_py`` 的
 /// ``py.allow_threads`` + 环境变量开关范式（``multiple_shooting.rs:660-676`` ）。
 /// 默认走并行 ``transfer_grid_search_parallel`` ，``parallel=False`` 或
-/// ``E2M2E_SEARCH_PARALLEL=0`` 回退串行 ``transfer_grid_search_serial``，
+/// ``E2M2E_SEARCH_PARALLEL=0`` 时改用串行 ``transfer_grid_search_serial``，
 /// 供并行/串行位级一致性对照（两者结果逐位相同：``par_iter``+``collect`` 保序、
 /// ``evaluate_point`` 纯函数）。
 ///
@@ -693,10 +693,10 @@ pub fn transfer_grid_search_serial_py(
 ///
 /// 同 ``transfer_grid_search_serial_py`` ，新增关键字参数：
 ///
-/// - ``parallel``: ``None`` （默认）时由 ``E2M2E_SEARCH_PARALLEL`` 决定（``"0"`` → 串行，
-///   其余/未设→并行）；显式 ``True``/``False`` 覆盖环境变量。
+/// - ``parallel``: ``None`` （默认）时由 ``E2M2E_SEARCH_PARALLEL`` 决定，取 ``"0"``
+///   时串行，其余取值或未设时并行。显式 ``True``/``False`` 覆盖环境变量。
 /// - ``n_workers``: ``None`` （默认）时用 Rayon 全局线程池（线程数由
-///   ``RAYON_NUM_THREADS`` 决定，未设则 cpu 核数）；显式 ``Some(n)`` 时建一次性
+///   ``RAYON_NUM_THREADS`` 决定，未设则 cpu 核数）。显式 ``Some(n)`` 时建一次性
 ///   ``ThreadPoolBuilder`` 限定 ``n.max(1)`` 个线程并 ``install`` 本次 compute，
 ///   覆盖 ``RAYON_NUM_THREADS`` 。串行模式忽略此参数（无线程池）。
 /// - ``progress_callback``: 同 ``transfer_grid_search_serial_py`` 。
@@ -754,7 +754,7 @@ pub fn transfer_grid_search_py(
 
     // 仅并行模式 + 显式 n_workers 时建一次性线程池（install 覆盖 RAYON_NUM_THREADS）。
     // 在 allow_threads 之前构建，build 失败走 PyResult 而非 FFI 边界 panic（线程创建
-    // 受 OOM/OS 限制而失败的情况极少见）；串行模式不建池（install
+    // 受 OOM/OS 限制而失败的情况极少见）。串行模式不建池（install
     // 对单线程 work 无意义，省一次线程创建）。
     let pool = match n_workers {
         Some(n) if use_parallel => Some(
@@ -766,7 +766,7 @@ pub fn transfer_grid_search_py(
         _ => None,
     };
 
-    // 释放 GIL 让 Rayon 真并行 + drainer 实时回调；核心纯 Rust 不碰 Python 对象。
+    // 释放 GIL 让 Rayon 真并行 + drainer 实时回调。核心纯 Rust 不碰 Python 对象。
     let forces_results = py.allow_threads(move || {
         let (tx, drainer) = spawn_progress_drainer(progress_callback);
         let work = || -> Vec<ForcesTransferPointResult> {
@@ -790,7 +790,7 @@ pub fn transfer_grid_search_py(
                 )
             }
         };
-        // Some(pool) → install 到一次性线程池；None → Rayon 全局池（RAYON_NUM_THREADS）。
+        // Some(pool) 时 install 到一次性线程池。None 时用 Rayon 全局池（RAYON_NUM_THREADS）。
         let results = if let Some(p) = pool.as_ref() {
             p.install(work)
         } else {

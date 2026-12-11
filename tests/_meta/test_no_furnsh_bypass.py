@@ -1,13 +1,13 @@
-"""静态门控：禁止 e2m2e 生产代码绕过 ``SPICEManager`` 直接调 furnsh/unload。
+"""静态检查：禁止 e2m2e 包内实现绕过 ``SPICEManager`` 直接调 furnsh/unload。
 
 背景：Python 的 spiceypy 池与 Rust 侧内核后端（native 池加自有 cspice 池）
 互不共享。``SPICEManager.load_kernel`` 是唯一在两侧同时 furnsh 的
-公开入口；任何直接调 ``spiceypy.furnsh``/``spiceypy.unload`` 的生产路径都会让
-Rust 侧内核池为空，下沉到 Rust 的力模型查询会报晦涩错误或杀进程。
+公开入口。任何直接调 ``spiceypy.furnsh``/``spiceypy.unload`` 的包内实现都会让
+Rust 侧内核池为空，由 Rust 实现的力模型查询会报晦涩错误或杀进程。
 
-本测试扫描 ``e2m2e/`` 下所有 ``.py``（排除测试、构建产物），断言白名单外无
+本测试扫描 ``e2m2e/`` 下所有 ``.py``（排除测试、构建输出），断言白名单外无
 ``.furnsh(``/``.unload(`` 调用。匹配调用本身（``.furnsh(``）而非变量名，覆盖
-``import spiceypy as X; X.furnsh(...)`` 等别名模式；排除注释行。
+``import spiceypy as X; X.furnsh(...)`` 等别名模式。排除注释行。
 
 白名单（合法直接调用点）：
 - ``e2m2e/data/kernels/manager.py``：``SPICEManager`` 实现本身
@@ -23,9 +23,9 @@ import pytest
 
 pytestmark = pytest.mark.aux
 
-# 本测试扫描生产代码，验证数据层的 SPICE 入口没有被旁路。
+# 本测试扫描包内实现，验证数据层的 SPICE 入口没有被旁路。
 
-# 仓库根：tests/_meta/ → 上溯两级
+# 仓库根：由 tests/_meta/ 上溯两级
 _REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _E2M2E_DIR = os.path.join(_REPO_ROOT, "e2m2e")
 
@@ -38,7 +38,7 @@ _WHITELIST: set[str] = {
 # 匹配 ``.furnsh(`` 或 ``.unload(`` 调用（前导点号排除定义/import）。
 _CALL_RE = re.compile(r"\.(?:furnsh|unload)\s*\(")
 
-# 行首注释（# ...）——整行跳过。不处理行内注释（生产代码里调用不会跟在代码后）。
+# 行首注释（# ...）整行跳过。不处理行内注释（包内实现里调用不会跟在代码后）。
 _COMMENT_RE = re.compile(r"^\s*#")
 
 

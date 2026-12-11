@@ -1,7 +1,7 @@
 """地心宿命 DA 流的调用方多项式初值与判据多项式绑定测试（issue #788）。
 
 覆盖三类事实：多项式初值入口与数值恒等映射入口逐点一致，两变量 (a, e)
-初值下的元素到态转换与判据多项式对浮点口径一致，参数错误路径。
+初值下的元素到态转换与判据多项式对浮点计算一致，参数错误路径。
 
 DA 上下文是进程级全局状态，每个用例开头按需重建，不跨用例持对象。
 """
@@ -102,7 +102,7 @@ def test_polynomial_initial_matches_numeric_entry():
 
 
 def test_two_variable_elements_to_state_matches_float():
-    """(a, e) 两变量的元素到态多项式在格心与格内点上都等于浮点口径。"""
+    """(a, e) 两变量的元素到态多项式在格心与格内点上都等于浮点计算结果。"""
     da_init_py(ORDER, 2)
     a0, e0 = 0.2 * C.moon_a_km, 0.3
     a_poly = Da.constant(a0) + Da.variable(1) * 500.0
@@ -157,7 +157,7 @@ def test_two_variable_flow_and_criteria_match_point_calls():
     criteria_cons = [[poly.cons() for poly in row] for row in criteria]
     center_state = [float(poly.cons()) for poly in state_polys]
 
-    # 换到六变量上下文做逐点对拍，两变量对象在上面已取出所需标量。
+    # 换到六变量上下文做逐点数值比对，两变量对象在上面已取出所需标量。
     da_init_py(ORDER, 6)
     direct = propagate_geocentric_fate_da_py(
         *_config(), t_eval, [float(v) for v in corner_state], ORDER, STEP_S

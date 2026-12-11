@@ -3,7 +3,7 @@
 
 研究包 ``dro_ephem_model_20261206`` 的 core 子系统按 Python 重写：DE430 分裂
 历元星历求值、地心 J2000 十一体点质量加间接项、变分方程、固定步长
-Gragg-Bulirsch-Stoer 外推积分器，以及一项自检入口。口径与研究包的
+Gragg-Bulirsch-Stoer 外推积分器，以及一项自检入口。所用单位、常数与算法与研究包的
 ``core/dm_constants``、``core/dm_eph_*``、``core/dm_force*``、``core/dm_gbs``、
 ``core/dm_integrate``、``examples/dm_selftest`` 一致。
 
@@ -159,7 +159,7 @@ class _Spk2Segment:
         return self.init + self.total * self.intlen
 
     def record_index(self, et: np.ndarray) -> np.ndarray:
-        """包含历元 ``et`` 的记录下标；落在最后边界上的历元取最后一条记录。"""
+        """包含历元 ``et`` 的记录下标。落在最后边界上的历元取最后一条记录。"""
         idx = np.floor((et - self.init) / self.intlen)
         return np.clip(idx, 0, self.total - 1).astype(np.intp)
 
@@ -360,7 +360,7 @@ class De430Ephemeris:
     """DE430 类型 2 记录上的地心 J2000 星历求值。
 
     记录按需从文件映射读取，加载只解析 DAF 摘要。链式与 SPICE ``spkezr``
-    以 399 为观测者时相同：月球 = (301 相对 3) - (399 相对 3)；
+    以 399 为传播原点时相同：月球 = (301 相对 3) - (399 相对 3)。
     其他天体 = (T 相对 0) - [(3 相对 0) + (399 相对 3)]。
     """
 
@@ -480,7 +480,7 @@ class PointMassForceModel:
         r'' = -mu_E r/|r|^3 - sum_b mu_b [(r - R_b)/|r - R_b|^3 + R_b/|R_b|^3]
 
     变分方程为 ``Phi' = A Phi``，``A = [[0, I], [-H, 0]]``，H 是势的 Hessian。
-    外部天体的引力常数表由构造参数注入，位置由调用方按同一列序给出。
+    外部天体的引力常数表作为构造参数传入，位置由调用方按同一列序给出。
     """
 
     def __init__(self, mu_earth: float, external_mu: Sequence[float] | np.ndarray) -> None:
@@ -516,7 +516,7 @@ class PointMassForceModel:
         return self.rhs(np.atleast_2d(np.asarray(state, dtype=float)), body_positions)
 
     def rhs(self, augmented: np.ndarray, body_positions: np.ndarray) -> np.ndarray:
-        """状态导数，形状 ``(N, 6)``；增广状态再给出 STM 导数，形状 ``(N, 42)``。
+        """状态导数，形状 ``(N, 6)``。增广状态再给出 STM 导数，形状 ``(N, 42)``。
 
         增广状态的第 7 到 42 列是按行展开的 6x6 STM。
         """
@@ -619,8 +619,8 @@ class SegmentIntegration(NamedTuple):
     Attributes:
         states: 段末状态，形状 ``(N, 6)``，已合并 Kahan 补偿。
         stm: 段末 STM，形状 ``(N, 6, 6)``，不传播 STM 时为 None。
-        samples: 保留宏步末的状态，形状 ``(K, N, 6)``，未指定保留步时为 None。
-        sample_stm: 保留宏步末的 STM，形状 ``(K, N, 6, 6)``，未指定保留步或不传播 STM 时为 None。
+        samples: 保留宏步长末的状态，形状 ``(K, N, 6)``，未指定保留步时为 None。
+        sample_stm: 保留宏步长末的 STM，形状 ``(K, N, 6, 6)``，未指定保留步或不传播 STM 时为 None。
     """
 
     states: np.ndarray
@@ -633,8 +633,8 @@ class BatchIntegrator:
     """固定步长 Gragg-Bulirsch-Stoer 外推积分器。
 
     区间在 2 天节点历元 ET = (2m - 0.5) 天处切开，每一段用分裂历元星历求值，
-    各段内所有列一起推进。宏步之间用 Kahan 补偿求和，中点递推只累加增量
-    ``w = z - y``。研究包的设置是宏步 0.125 天、子步序列 2、4、6、8、10
+    各段内所有列一起推进。宏步长之间用 Kahan 补偿求和，中点递推只累加增量
+    ``w = z - y``。研究包的设置是宏步长 0.125 天、子步序列 2、4、6、8、10
     （10 阶），单段 2 天 STM 的辛缺陷约 1e-15。
     """
 
@@ -653,7 +653,7 @@ class BatchIntegrator:
         ):
             raise ValueError("子步序列必须是严格递增的正整数。")
         if not macro_days > 0.0:
-            raise ValueError("宏步天数必须为正。")
+            raise ValueError("宏步长天数必须为正。")
         self.force_model = force_model
         self.ephemeris = ephemeris
         self.macro_days = float(macro_days)
@@ -671,7 +671,7 @@ class BatchIntegrator:
             with_stm: 是否同时传播 6x6 状态转移矩阵。
 
         Returns:
-            终止状态 ``(N, 6)`` 与 STM ``(N, 6, 6)``；不传播 STM 时后者为 None。
+            终止状态 ``(N, 6)`` 与 STM ``(N, 6, 6)``。不传播 STM 时后者为 None。
         """
         x0 = np.atleast_2d(np.asarray(x0, dtype=float))
         if x0.ndim != 2 or x0.shape[1] != 6:
@@ -714,13 +714,13 @@ class BatchIntegrator:
         """从各自的节点历元出发，把一批完整的 2 天节点段积分到段末。
 
         每段的起点是它自己的节点历元 ET = (2m - 0.5) 天，整批一起推进
-        ``2 / macro_days`` 个宏步，宏步天数必须整除 2 天。
+        ``2 / macro_days`` 个宏步长，宏步长天数必须整除 2 天。
 
         Args:
             node_et: 节点历元，整数秒，标量或形状 ``(N,)``。
             x0: 各段起点的状态，形状 ``(N, 6)`` 或 ``(6,)``。
             with_stm: 是否同时传播 6x6 状态转移矩阵。
-            keep: 需要保留的宏步序号（从 1 起，严格递增），用于段内采样；None 表示不保留。
+            keep: 需要保留的宏步长序号（从 1 起，严格递增），用于段内采样。None 表示不保留。
 
         Returns:
             段末状态、段末 STM 与保留步的状态、STM。
@@ -732,12 +732,12 @@ class BatchIntegrator:
         node_days = NODE_S / DAY_S
         n_macro = round(node_days / self.macro_days)
         if abs(n_macro * self.macro_days - node_days) > 1e-9 * node_days:
-            raise ValueError("宏步天数必须整除 2 天的节点段。")
+            raise ValueError("宏步长天数必须整除 2 天的节点段。")
         steps = () if keep is None else tuple(int(s) for s in keep)
         if any(b <= a for a, b in zip(steps, steps[1:], strict=False)) or any(
             s < 1 or s > n_macro for s in steps
         ):
-            raise ValueError(f"保留步必须是 1 到 {n_macro} 之间严格递增的宏步序号。")
+            raise ValueError(f"保留步必须是 1 到 {n_macro} 之间严格递增的宏步长序号。")
         y = self._augment(x0, with_stm)
         epoch = self.ephemeris.epoch(node)
         y, ylo, kept = self._gbs(epoch, 0.0, y, NODE_S / TU / n_macro, n_macro, steps)
@@ -763,14 +763,14 @@ class BatchIntegrator:
 
     @staticmethod
     def _augment(x0: np.ndarray, with_stm: bool) -> np.ndarray:
-        """状态后接按行展开的 6x6 单位 STM，得到 42 列的增广状态；不传播 STM 时只复制。"""
+        """状态后接按行展开的 6x6 单位 STM，得到 42 列的增广状态。不传播 STM 时只复制。"""
         if not with_stm:
             return x0.copy()
         return np.concatenate([x0, np.tile(np.eye(6).reshape(36), (x0.shape[0], 1))], axis=1)
 
     @staticmethod
     def _stm(y: np.ndarray, with_stm: bool) -> np.ndarray | None:
-        """从增广状态取出按行展开的 6x6 STM，形状 ``(..., 6, 6)``；不传播 STM 时为 None。"""
+        """从增广状态取出按行展开的 6x6 STM，形状 ``(..., 6, 6)``。不传播 STM 时为 None。"""
         return y[..., 6:].reshape(*y.shape[:-1], 6, 6) if with_stm else None
 
     @staticmethod
@@ -796,10 +796,10 @@ class BatchIntegrator:
         n_macro: int,
         keep: Sequence[int] | None = None,
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None]:
-        """一个节点段内推进 ``n_macro`` 个宏步，每步 ``h``（TU，负值后向）。
+        """一个节点段内推进 ``n_macro`` 个宏步长，每步 ``h``（TU，负值后向）。
 
-        返回宏步结束时的状态高位部分与 Kahan 补偿的低位部分。``keep`` 给出时，
-        另返回这些宏步末的高低位合并结果（``y + ylo``），形状 ``(len(keep), N, width)``。
+        返回宏步长结束时的状态高位部分与 Kahan 补偿的低位部分。``keep`` 给出时，
+        另返回这些宏步长末的高低位合并结果（``y + ylo``），形状 ``(len(keep), N, width)``。
         """
         seq = self.sequence
         ylo = np.zeros_like(y)

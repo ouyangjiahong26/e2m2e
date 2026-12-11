@@ -13,7 +13,7 @@ from ...data.templates.enums import LVLHReference
 from .dynamic_axes import DynamicAxes
 
 # 退化态阈值（ADR 0020 决策 5：机器精度正则化保留）。三个阈值均为机器精度
-# 量级，仅防除零 NaN 与产出无意义方向；低于阈值抛 ValueError，实测量与阈值
+# 量级，仅防除零 NaN 与产出无意义方向。低于阈值抛 ValueError，实测量与阈值
 # 写入异常信息（阈值可观测）。状态单位由调用方定（星历传播为 km/km·s^-1，
 # CR3BP 为无量纲），故阈值取绝对机器量级而非物理量纲值。
 VELOCITY_NORM_MIN = 1e-12
@@ -115,7 +115,7 @@ class VNBAxes(DynamicAxes):
         ValueError: 零速度（``|v| < VELOCITY_NORM_MIN``）或零角动量
             （``|r×v| < ANGULAR_MOMENTUM_NORM_MIN``，即 r parallel v 或 r=0）时
             轴向奇异（ADR 0007 补白 / ADR 0020 决策 5：退化态显式失败，
-            不静默）；异常信息含实测范数与阈值。
+            不静默）。异常信息含实测范数与阈值。
     """
 
     def update(self, t: float, state: npt.NDArray[np.floating]) -> None:

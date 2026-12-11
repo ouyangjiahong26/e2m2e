@@ -1,20 +1,20 @@
 #!/usr/bin/env python
 """S46m 抵近观测对比算例（#1001）。
 
-本脚本把 #961 的任务模型与 #963 的逐段修正律搬到星历 DRO 参考轨道 S46m，
+本脚本把 #961 的任务模型与 #963 的逐段修正律应用到星历 DRO 参考轨道 S46m，
 并与同尺寸的 CR3BP DRO 标称并排比较。两种标称共享同一时间线、几何、修正律
 与段数，差别只在相对运动模型：
 
 - CR3BP 基准：46,000 km 一带的 DRO 周期轨道，用一周期单值矩阵的 Floquet
   模态构造有界绕飞，接近与撤离各用两脉冲。
-- B 标称：S46m 的长期 B 与六参数表征。绕飞插入取 ``p1 = 0``，脉冲在准
-  Floquet 坐标里按 ``B(t)^-1 [0, dv]`` 映射，相位在观测走廊与最小距离
-  约束下扫描。接近与撤离各用两脉冲，终端协议与 #963 相同，不施加第四
+- B 标称：S46m 的长期准 Floquet 变换 B(t) 与六参数表征。绕飞入点取 ``p1 = 0``，
+  脉冲在六参数坐标里按 ``B(t)^-1 [0, dv]`` 映射，相位在观测走廊与最小距离
+  约束下扫描。接近与撤离各用两脉冲，末端脉冲方案与 #963 相同，不施加第四
   脉冲。
 
 高保真部分沿用 #963 的段首单脉冲终端位置打靶，段数取 7、14、21。对每个
 标称给出接近、绕飞、撤离三段的修正速度增量，终端位置与速度误差，禁入球
-违约比例与走廊可见性。另给出高保真相对 STM 相对星历质点模型的雅可比
+阈值比与走廊可见比例。另给出高保真相对 STM 相对星历质点模型的雅可比
 残差、力项子集与差分光压对修正预算的影响。
 
 默认窗口取 4 个频闪周期，接近 1、绕飞 2、撤离 1。10 周期窗口下，46,000 km
@@ -30,7 +30,7 @@
         --six ~/codes/e2m2e-research/artifacts/issue993/six_parameter_s46m/manifest.json \\
         --output ~/codes/e2m2e-research/artifacts/issue1001/s46m_proximity_comparison
 
-默认 pytest 不跑长弧，只覆盖解析构造的 B、两脉冲映射与幅度缩放。
+默认 pytest 不运行长弧，只覆盖解析构造的 B、两脉冲映射与幅度缩放。
 """
 
 from __future__ import annotations
@@ -126,14 +126,14 @@ __all__ = [
 
 FloatArray = npt.NDArray[np.floating]
 
-#: 长度与时间单位，与研究包 S46m 口径一致。
+#: 长度与时间单位，与研究包 S46m 的取值一致。
 LU = 384747.981
 TU = 375699.843898365
 _TO_PHYSICAL = np.array([LU] * 3 + [LU / TU] * 3)
 _VELOCITY = np.zeros((6, 3))
 _VELOCITY[3:] = np.eye(3)
 
-#: 默认历元，单位 TDB，即长期 B 产物与环面产物的时间零点。
+#: 默认历元，单位 TDB，即长期准 Floquet 变换 B(t) 与环面结果文件的时间零点。
 DEFAULT_EPOCH = "J2000 TDB"
 
 #: 除观测窗口外，任务模型默认值与 #961 相同。
@@ -292,17 +292,17 @@ class BFrame:
 
 
 # ---------------------------------------------------------------------------
-# 产物与校验和
+# 结果文件与校验和
 # ---------------------------------------------------------------------------
 
 
 # ---------------------------------------------------------------------------
-# 准 Floquet 坐标与两脉冲映射
+# 六参数坐标与两脉冲映射
 # ---------------------------------------------------------------------------
 
 
 def z_impulse(b_matrix: npt.ArrayLike, dv: npt.ArrayLike) -> FloatArray:
-    """速度脉冲对应的准 Floquet 坐标增量 ``B^-1 [0, dv]``。
+    """速度脉冲对应的六参数坐标增量 ``B^-1 [0, dv]``。
 
     ``dv`` 可以是形状 ``(3,)`` 的单个脉冲，也可以是 ``(3, k)`` 的一组脉冲。
     """
@@ -397,7 +397,7 @@ def _states_from_z(
     *,
     kernel_path: str | os.PathLike[str] | None,
 ) -> FloatArray:
-    """把准 Floquet 坐标映射到地心 J2000 状态，km 与 km/s。
+    """把六参数坐标映射到地心 J2000 状态，km 与 km/s。
 
     与 :func:`scripts.research.six_parameter.params_to_state` 的匹配模式同一公式：
     ``qp = K(t, dTheta) + B(t + dTheta / omega_d) z~``，``z~`` 首分量取零，
@@ -455,7 +455,7 @@ def _state_to_z(
     *,
     kernel_path: str | os.PathLike[str] | None,
 ) -> FloatArray:
-    """一个 J2000 状态的准 Floquet 坐标，匹配模式。"""
+    """一个 J2000 状态的六参数坐标，匹配模式。"""
     params = state_to_params(
         long_term_b,
         torus,
@@ -550,7 +550,7 @@ def _flyaround_z(
     t1: float,
     times: FloatArray,
 ) -> FloatArray:
-    """绕飞段的准 Floquet 坐标轨迹。"""
+    """绕飞段的六参数坐标轨迹。"""
     return np.array([expm(d_matrix * (float(t) - t1)) @ z1 for t in times])
 
 
@@ -571,7 +571,7 @@ def _scan_phases(
     *,
     kernel_path: str | os.PathLike[str] | None,
 ) -> tuple[dict[str, Any], tuple[dict[str, float], ...]]:
-    """扫描面内与法向相位，选满足约束且基准走廊可见性最高的组合。"""
+    """扫描面内与法向相位，选满足约束且基准走廊可见比例最高的组合。"""
     phases = 2.0 * np.pi * np.arange(config.phase_points) / config.phase_points
     free_approach, free_departure, free_fly = free_maps
     rows: list[dict[str, float]] = []
@@ -1133,7 +1133,7 @@ def _point_mass_model(spice: SPICEManager) -> Any:
 
 
 # ---------------------------------------------------------------------------
-# 编排与产物
+# 编排与结果文件
 # ---------------------------------------------------------------------------
 
 
@@ -1173,7 +1173,7 @@ def run_comparison(
     kernel_path: str | os.PathLike[str] | None = None,
     skip_diagnostics: bool = False,
 ) -> tuple[dict[str, Any], BNominalPlan]:
-    """执行完整对比与原生产物。"""
+    """执行完整对比并生成原始结果数据。"""
     started = time.perf_counter()
     b_plan = build_b_nominal(long_term_b, torus, scales, config, spice, kernel_path=kernel_path)
     orbit, cr3bp_plan, _, cr3bp_design = build_cr3bp_baseline(
@@ -1353,7 +1353,7 @@ def run_comparison(
             "passed": bool(
                 abs(float(insertion.p1)) < 1e-10 and float(insertion.q1_residual) < 1e-10
             ),
-            "detail": ("把绕飞插入的物理状态送回六参数匹配变换，p1 与 q1 残差均小于 1e-10"),
+            "detail": ("把绕飞入点的物理状态送回六参数匹配变换，p1 与 q1 残差均小于 1e-10"),
         },
         {
             "name": "segments_covered",
@@ -1367,7 +1367,7 @@ def run_comparison(
                     for row in cases
                 )
             ),
-            "detail": "请求段数各有两个标称的结果，且速度增量、终端误差与违约比例有限",
+            "detail": "请求段数各有两个标称的结果，且速度增量、终端误差与阈值比有限",
         },
         {
             "name": "diagnostics_present",
@@ -1376,7 +1376,7 @@ def run_comparison(
                 and len(diagnostics.get("force_subsets", {})) == 3
                 and len(diagnostics.get("differential_srp", {}).get("rows", {})) == 2
             ),
-            "detail": "力项子集三项与差分光压两档均已运行并写入结果",
+            "detail": "力项子集三项与差分光压两个算例均已运行并写入结果",
         },
         {
             "name": "jacobian_order",
@@ -1487,10 +1487,10 @@ def write_products(
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="S46m 抵近观测对比算例（#1001）。")
     parser.add_argument("--run", action="store_true", help="执行完整对比")
-    parser.add_argument("--b", required=True, help="长期 B 的 manifest.json")
+    parser.add_argument("--b", required=True, help="长期准 Floquet 变换 B(t) 的 manifest.json")
     parser.add_argument("--torus", required=True, help="环面表示的 manifest.json")
     parser.add_argument("--six", required=True, help="六参数表征的 manifest.json")
-    parser.add_argument("--output", required=True, help="产物目录")
+    parser.add_argument("--output", required=True, help="结果文件目录")
     parser.add_argument(
         "--segments",
         default=",".join(str(value) for value in DEFAULT_SEGMENTS),

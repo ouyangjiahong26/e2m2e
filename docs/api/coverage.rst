@@ -1,7 +1,7 @@
 文档覆盖面与收录范围
 ====================
 
-本页是文档站的覆盖审计，读者是维护者。站点源码在 ``docs/``，构建配置在
+本页记录文档站的覆盖范围，读者是维护者。站点源码在 ``docs/``，构建配置在
 ``docs/.vuepress/``，参考层生成脚本是 ``scripts/gen_docs.py``。文中路径相对
 仓库根。
 
@@ -31,7 +31,7 @@ docstring，以及 Pydantic 字段的名称、类型、缺省值与
 
 - ``e2m2e/data/*`` 与 ``e2m2e/data/kernels/*``：常数、内核、帧与轨道库的
   数据层，参考层不面向调用方。
-- ``e2m2e/mbse/*``：独立的系统工程模型子系统，不在调用链上。受管产物在
+- ``e2m2e/mbse/*``：独立的系统工程模型子系统，不在调用链上。受管生成文件在
   ``docs/reference/mbse/generated``，由 ``make mbse`` 生成，不作为站点页面。
 - ``e2m2e/_rust_abi.py``：由 ``build.rs`` 生成的常量模块。
 
@@ -46,7 +46,7 @@ docstring，以及 Pydantic 字段的名称、类型、缺省值与
 构建门禁
 --------
 
-master 推送的 ``build-docs`` 作业构建 ``public/`` 产物，再由 ``deploy-docs``
+master 推送的 ``build-docs`` 作业生成 ``public/`` 站点文件，再由 ``deploy-docs``
 同步到内部站点。实例未启用 GitLab Pages，不再有 Pages 站点。合并请求里
 ``docs-check`` 执行同一套命令，页面破损在合并前暴露。本地等价命令是
 ``make docs``。

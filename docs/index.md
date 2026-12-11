@@ -4,7 +4,7 @@ title: 首页
 heroText: e2m2e
 tagline: 地月空间轨道设计与分析工具集
 actions:
-  - text: 五分钟跑通第一条轨道
+  - text: 五分钟设计出第一条轨道
     link: /guide/quickstart.html
     type: primary
   - text: 安装
@@ -15,18 +15,18 @@ features:
   - title: 转移与架构搜索
     details: 霍曼、月借力、弱稳定边界、打靶拼接与低推力预设计，支持多段借力链的网格搜索。
   - title: 轨道库与分区
-    details: 设计产物一轨一记录入库，按族、平动点与标签查询。地月空间分区、区间分类与共振产品。
+    details: 设计结果一轨一记录入库，按族、平动点与标签查询。地月空间分区、区间分类与共振分析结果。
   - title: 四种调用方式
     details: 进程内 Python、CLI、MCP 服务端与 GUI sidecar 共用同一份工具面，参数模型与描述同源。
 ---
 
 ## 从哪开始
 
-第一次使用按这个顺序走，每一步都能独立跑通：
+第一次使用按这个顺序走，每一步都能独立完成：
 
-1. [安装与内核](/guide/install.html)：装 wheel、下 SPICE 内核、配环境变量。
+1. [安装与内核](/guide/install.html)：安装 wheel、下载 SPICE 内核、配置环境变量。
 2. [第一条轨道](/guide/quickstart.html)：设计一条地月 L2 Halo，读懂返回值。
-3. [概念与约定](/guide/concepts.html)：单位口径、状态三元组、统一信封与错误码。
+3. [概念与约定](/guide/concepts.html)：单位定义、状态三元组、统一信封与错误码。
 4. [按任务查](/guide/orbit-design.html)：要设计、预报、保持还是转移，直接跳到对应页。
 
 ## 常用入口

@@ -1,4 +1,4 @@
-"""摄动开关 → e2m2e 力模型配置映射测试。"""
+"""摄动开关到 e2m2e 力模型配置的映射测试。"""
 
 import pytest
 
@@ -42,7 +42,7 @@ class TestBaseModel:
         earth, moon = cfg["forces"]
         assert earth["params"] == {"body": "EARTH", "mu": None}
         assert moon["params"] == {"body": "MOON", "mu": None}
-        # 地心传播下月球质点不能用 PointMassGravity（状态不以月心为原点）；
+        # 地心传播下月球质点不能用 PointMassGravity（状态不以月心为传播原点）。
         # ThirdBodyGravity 自带间接项，不应出现 IndirectTerm
         assert "IndirectTerm" not in _types(cfg)
         assert [f["name"] for f in cfg["forces"]] == ["PointMassGravity", "ThirdBodyGravity"]
@@ -85,7 +85,7 @@ class TestSingleSwitches:
         assert gf["params"]["body"] == "MOON"
         assert gf["params"]["degree"] == 6
         assert gf["params"]["input_frame"] == "MOON_PA"
-        # 月球中心项由球谐承担，间接项保留；不得再出现月球的质点/第三体
+        # 月球中心项由球谐承担，间接项保留。不得再出现月球的质点/第三体
         assert _entries_by_type(cfg, "IndirectTerm")[0]["params"]["body"] == "MOON"
         assert not [
             f
@@ -144,7 +144,7 @@ class TestSingleSwitches:
 
 class TestUnsupported:
     def test_ecom_srp_produces_ecom_config(self):
-        """solar_radiation=2 应产出 EcomSolarRadiationPressure 配置。"""
+        """solar_radiation=2 应生成 EcomSolarRadiationPressure 配置。"""
         dyb = [0.02] + [0.0] * 8
         cfg = perturbation_to_force_config(_on(solar_radiation=2), dyb=dyb)
         (ecom,) = _entries_by_type(cfg, "EcomSolarRadiationPressure")
@@ -158,7 +158,7 @@ class TestUnsupported:
         assert ecom["params"]["dyb"] == [0.01, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 
     def test_ecom_ignores_area_to_mass(self):
-        """area_to_mass 只对炮弹档与阻力生效，ECOM 档 9 分量 DYB 原样传入。"""
+        """area_to_mass 只对炮弹光压模型与阻力生效，ECOM 模型的 9 分量 DYB 原样传入。"""
         dyb = [0.02, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
         cfg = perturbation_to_force_config(_on(solar_radiation=2), dyb=dyb, area_to_mass=0.03)
         (ecom,) = _entries_by_type(cfg, "EcomSolarRadiationPressure")

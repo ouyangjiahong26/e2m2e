@@ -274,7 +274,7 @@ def test_phase_selection_meets_minimum_distance_and_envelope() -> None:
 
 @pytest.mark.orchestration
 def test_phase_selection_matches_exhaustive_max_visibility() -> None:
-    """选择规则应等于穷举候选中满足最小距离且可见性最高的一项。"""
+    """选择规则应等于穷举候选中满足最小距离且可见比例最高的一项。"""
     positions_in, positions_out, modal_grid = _synthetic_modes()
     period = 1.0
     times = np.linspace(0.0, 2.0, 400)

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""main_torus_3d —— 三维不变环面示例
+"""main_torus_3d：三维不变环面示例
 
-在标准 2:1 DRO 邻域构造频闪截面上的二维不变曲面（双振幅钉扎），用三项
+在标准 2:1 DRO 邻域构造频闪截面上的二维不变曲面（双振幅约束），用三项
 定义级诊断验收，再沿振幅平面内指定方向延拓几个成员，并把曲面画在会合系。
 
 用法：
@@ -20,7 +20,7 @@ import time
 # 输出图片保存到脚本所在目录（无论从哪运行）
 _OUT_DIR = pathlib.Path(__file__).resolve().parent
 
-#: 标准 2:1 DRO 的振幅口径（距月心最小与最大距离的均值，km）。
+#: 标准 2:1 DRO 的振幅定义（距月心最小与最大距离的均值，km）。
 _SEED_AMPLITUDE_KM = 90800.0
 
 #: 目标平均振幅对 (面内, 法向)，月球距离单位。
@@ -70,7 +70,7 @@ def main() -> None:
     orbit = design_dro(_SEED_AMPLITUDE_KM, dynamics=dynamics)
     print(f"\n1. 种子 DRO 振幅 {_SEED_AMPLITUDE_KM:.0f} km，周期 {float(orbit.period):.6f} TU")
 
-    # 2. 9 乘 9 网格构造双振幅钉扎的二维不变曲面
+    # 2. 9 乘 9 网格构造双振幅约束下的二维不变曲面
     started = time.perf_counter()
     torus = construct_invariant_torus_3d(orbit, _AMPLITUDES, n_points=(9, 9), dynamics=dynamics)
     elapsed = time.perf_counter() - started

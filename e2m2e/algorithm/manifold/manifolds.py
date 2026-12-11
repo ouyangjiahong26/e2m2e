@@ -8,10 +8,10 @@
 单值矩阵 M（沿轨道传播一周的 STM）的实特征值给出流形方向：
 稳定流形取模小于 1 的实特征向量，不稳定流形取模大于 1 的实特征向量。
 沿周期轨道取 n_points 个相位点，用从轨道首点到各相位的 STM 把特征向量
-转运到该相位，位置部分归一化后施加 ±epsilon 的无量纲扰动得到种子；
+转运到该相位，位置部分归一化后施加 ±epsilon 的无量纲扰动得到种子。
 稳定流形反向积分、不稳定流形正向积分得到流形管。
 
-数值内核在 Rust（特征分解、STM 转运、种子扰动、批量传播调度）；
+数值内核在 Rust（特征分解、STM 转运、种子扰动、批量传播调度）。
 Python 侧只做参数校验、领域对象组装与可选的事后截面截断。
 """
 
@@ -89,7 +89,7 @@ class InvariantManifold:
         """初始化不变流形
 
         Args:
-            orbit: 周期轨道（period 须已知；只存首点时 seeds 会先传播一周采样相位）
+            orbit: 周期轨道（period 须已知，只存首点时 seeds 会先传播一周采样相位）
             kind: ManifoldKind.STABLE 或 ManifoldKind.UNSTABLE
             branch: 扰动方向分支，``"+"`` 或 ``"-"``
             epsilon: 无量纲扰动幅度（正值）
@@ -169,7 +169,7 @@ class InvariantManifold:
 
         Args:
             t_span: 积分时长（无量纲时间，符号被忽略）
-            section: 可选庞加莱截面；给定时每条弧在首次穿越截面处截断，
+            section: 可选庞加莱截面。给定时每条弧在首次穿越截面处截断，
                 并把求精后的穿越态追加为弧的末点
             n_workers: 并行 worker 数（>1 启用 Rayon）
 
@@ -182,8 +182,8 @@ class InvariantManifold:
 
         seeds = self.seeds(self._default_seed_count())
 
-        # 测试注入缝：若 dynamics.propagate 被 monkeypatch，走逐种子 Python
-        # 调度以保留失败跳过语义（ADR 0020 测试注入缝豁免）。生产路径不触发。
+        # 测试注入接口：若 dynamics.propagate 被 monkeypatch，走逐种子 Python
+        # 调度以保留失败跳过语义（ADR 0020 测试注入接口豁免）。包内实现不会触发。
         if self._dynamics_propagate_monkeypatched():
             return self._propagate_via_dynamics(seeds, duration, section)
 
@@ -241,7 +241,7 @@ class InvariantManifold:
         """检测 ``dynamics.propagate`` 是否被测试 monkeypatch。
 
         ``monkeypatch.setattr(dynamics, "propagate", ...)`` 会在实例
-        ``__dict__`` 上留下属性；生产路径不会触发。
+        ``__dict__`` 上留下属性。包内实现不会触发。
         """
         return "propagate" in getattr(self.dynamics, "__dict__", {})
 

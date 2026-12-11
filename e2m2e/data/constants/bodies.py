@@ -3,7 +3,7 @@
 按天体组织，每个天体提供各基准下的 GM、半径、扁率、NAIF ID、自转角速度等。
 半径区分两种语义：
 
-- ``mean_radius_km``：平均/赤道半径，用于阴影、SRP、相对论等几何计算；
+- ``mean_radius_km``：平均/赤道半径，用于阴影、SRP、相对论等几何计算。
 - ``gravity_ref_radius_km``：重力场参考半径，来自系数文件头，用于球谐、
   固潮等重力模型。
 
@@ -74,9 +74,9 @@ def _gm_sources(section: dict[str, object]) -> dict[str, ConstantSource]:
 class Body:
     """天体参数。
 
-    ``gm_by_datum`` 为各基准下的引力参数（km^3/s^2）；``mean_radius_km`` 为
-    几何/制图平均半径；``gravity_ref_radius_km`` 为重力场系数文件给出的
-    参考半径；``naif_id`` 为 SPICE/NAIF 整数 ID；``rotation_rate_rad_s`` 为
+    ``gm_by_datum`` 为各基准下的引力参数（km^3/s^2）。``mean_radius_km`` 为
+    几何/制图平均半径。``gravity_ref_radius_km`` 为重力场系数文件给出的
+    参考半径。``naif_id`` 为 SPICE/NAIF 整数 ID。``rotation_rate_rad_s`` 为
     自转角速度（rad/s），按场景分别命名。
     """
 
@@ -96,7 +96,7 @@ class Body:
     rotation_rate_gmat_source: ConstantSource | None = None
 
     def require_mean_radius_km(self) -> float:
-        """平均半径（km）；该天体未定义半径时抛错（如 EMB 无半径概念）。"""
+        """平均半径（km）。该天体未定义半径时抛错（如 EMB 无半径概念）。"""
         if self.mean_radius_km is None:
             raise KeyError(f"constants.toml 中 [body.{self.name}] 缺少 'mean_radius_km'")
         return self.mean_radius_km
@@ -158,7 +158,7 @@ NEPTUNE = _build_body("NEPTUNE")
 #: 冥王星。
 PLUTO = _build_body("PLUTO")
 
-#: 天体名 → Body 映射（供按名称查询，如 SPICEManager.get_gm）。
+#: 天体名对应 Body 的映射（供按名称查询，如 SPICEManager.get_gm）。
 _BODIES_BY_NAME: dict[str, Body] = {
     body.name: body
     for body in (

@@ -51,7 +51,7 @@ class IAU2000EqAxes(Axes):
 
 
 class ITRFSpiceAxes(Axes):
-    """SPICE-backed 高精度 ITRF 坐标轴，默认使用 ``ITRF93``。"""
+    """由 SPICE 支撑的高精度 ITRF 坐标轴，默认使用 ``ITRF93``。"""
 
     _DEFAULT_FRAME = "ITRF93"
 
@@ -85,11 +85,11 @@ class ITRFSpiceAxes(Axes):
 
 
 class ITRFAxes(ITRFSpiceAxes):
-    """向后兼容别名：默认精确 ITRF 为 SPICE-backed ``ITRF93``。"""
+    """向后兼容别名：默认精确 ITRF 取由 SPICE 支撑的 ``ITRF93``。"""
 
 
 class GMATITRFAxes(Axes):
-    """显式 opt-in 的第一阶段 GMAT-compatible ITRF 坐标轴。"""
+    """需要显式启用的第一阶段 ITRF 坐标轴，结果与 GMAT 兼容。"""
 
     def __init__(
         self,
@@ -149,19 +149,19 @@ class ITRFApproxAxes(Axes):
 
 
 def standard_itrf() -> ITRFSpiceAxes:
-    """返回公共默认 ITRF：SPICE-backed ``ITRF93``。"""
+    """返回公共默认 ITRF：由 SPICE 支撑的 ``ITRF93``。"""
     return ITRFSpiceAxes()
 
 
 def standard_icrf() -> CoordinateSystem:
     """返回 ICRF 标准坐标系预设。
 
-    ICRF = ICRSAxes(恒等旋转,与 ICRF/J2000 同向)+ InertialOrigin(太阳系
-    质心,无平移)。这是地心 ITRF 转换的惯性别,常作为 ``CoordinateSystem``
+    ICRF 预设由 ICRSAxes（恒等旋转，与 ICRF/J2000 同向）和 InertialOrigin（太阳系
+    质心，无平移）组成。这是地心 ITRF 转换的惯性别，常作为 ``CoordinateSystem``
     组合的一端。
 
-    与 ``standard_itrf`` 不同,这里直接返回完整 ``CoordinateSystem``——
-    ICRF 预设在调用方通常直接用作转换源/目标,不需再自行拼 Axes + Origin。
+    与 ``standard_itrf`` 不同，这里直接返回完整的 ``CoordinateSystem``，因为调用方
+    通常把 ICRF 预设直接用作转换的源或目标，不需再自行组合 Axes 与 Origin。
     """
     return CoordinateSystem(axes=ICRSAxes(), origin=InertialOrigin())
 

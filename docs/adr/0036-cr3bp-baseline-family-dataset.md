@@ -134,7 +134,7 @@ never-consumed requirements.
   `baseline` tag + baseline version — identifiable, re-importable.
 - No CI gate leaves staleness windows (decision 6), mitigated by manual process.
 
-## 修订（2026-11-07，#860）：Lyapunov 族生成接口落地
+## 修订（2026-11-07，#860）：Lyapunov 族生成接口实现
 
 第 4 节把 Lyapunov 排除在族生成之外的理由（ADR 0029 未注册）随 #860 失效：
 `orbit_family_generation` 现接受 `LYAPUNOV`，在 Rust 统一族生成模块内生成
@@ -142,7 +142,7 @@ L1 与 L2 的平面族成员，振幅定义为一个周期内 `max|y|`，成员�
 保留软失败时的部分结果。族生成振幅包络按 ADR 0061 在 L1 与 L2 分别标定，
 见 ADR 0061 的 #860 修订。
 
-本次不重新生成打包的基线数据集，第 4 节的九族基线口径与既有数据维持原样。
+本次不重新生成打包的基线数据集，第 4 节的九族基线定义与既有数据维持原样。
 Lyapunov 何时进入基线数据集由后续基线刷新决定，届时补对应生成脚本与
 回归夹具。
 
@@ -155,11 +155,11 @@ Lyapunov 何时进入基线数据集由后续基线刷新决定，届时补对�
 族范围仍以九族计，记录数由 13 条增至 15 条。LISSAJOUS 从 L1/L2 扩展到
 L1/L2/L4/L5。第 7 节的校验断言对三角记录同样生效，另由生成脚本逐成员校验最大偏离
 不超过 1.5 倍线性振幅和与 Jacobi 漂移有限。本次只提交新增的两条记录，既有 13 条记录不重写。它们的 schema
-版本与时间戳是上一次基线刷新的产物，
+版本与时间戳是上一次基线刷新的结果，
 全量重跑会一并改写，留给单独的基线刷新。分发包内容与导入路径不变。
 
 记录侧 `classification.amplitude` 仍是几何主振幅（CR3BP 段位置半极差），
 三角族的成员被固定的面外振幅主导，数值接近常数。覆盖元数据
 `scalars.amplitude_envelope_km` 对三角族取面内播种振幅与面外振幅之和，
-与共线族取两者较大者的口径不同，按 `amplitude` 过滤无法区分三角族成员
+与共线族取两者较大者的定义不同，按 `amplitude` 过滤无法区分三角族成员
 的播种面内振幅，需要读成员参数 `amplitude_in_km`。

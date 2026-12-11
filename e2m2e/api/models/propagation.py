@@ -15,7 +15,7 @@ __all__ = [
 
 
 class PropagationRequest(_ApiModel):
-    """轨道预报输入（对齐 algorithm/propagation 的 propagate_orbit 参数）。"""
+    """轨道预报输入（与 algorithm/propagation 的 propagate_orbit 参数一致）。"""
 
     initial_state: list[float] = Field(
         min_length=6, max_length=6, description="初值（GCRS，km, km/s，长度 6）"
@@ -29,7 +29,7 @@ class PropagationRequest(_ApiModel):
     direction: Literal["forward", "backward"] = Field(
         default="forward",
         description="传播方向：forward 自 epoch 正向预报，backward 自 epoch 反向"
-        "回溯；duration 恒为正的时长幅值",
+        "回溯。duration 恒为正的时长幅值",
     )
 
 

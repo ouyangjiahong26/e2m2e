@@ -1,8 +1,8 @@
-"""生成 CR3BP 基线轨道族数据集（ADR 0036；ADR 0047 出包）。
+"""生成 CR3BP 基线轨道族数据集（ADR 0036，ADR 0047 出包）。
 
 九族（HALO/NRHO/AXIAL/LISSAJOUS/DRO/DPO/SPO/HORSESHOE/LPO）× 地月
 DE421，用各族规格的默认参数整族生成（共 15 条记录：共线族各 L1/L2，
-LISSAJOUS 另含 L4/L5），产出 ADR 0031 格式的 catalog
+LISSAJOUS 另含 L4/L5），生成 ADR 0031 格式的 catalog
 记录（一族一条）写入 ``datasets/catalog_baseline/``：``tags=["baseline"]``、
 ``scalars.baseline_version`` 取包版本、record_id 确定性命名
 （如 ``baseline-halo-l2``），供显式导入按 id 对位。
@@ -12,13 +12,13 @@ LISSAJOUS 另含 L4/L5），产出 ADR 0031 格式的 catalog
 ``data-baseline`` 包（ADR 0064），调用方解压后经
 ``import_baseline(store, source_dir)`` 显式导入。
 
-直接调算法层 ``design_*_family``（绕过 Facade，避免自动入库副作用）；
+直接调算法层 ``design_*_family``（绕过 Facade，避免自动入库副作用）。
 参数取 ``FamilyGenerationRequest`` 的族默认值，成员数上限取 100
-（ADR 0036 实测口径）。
+（ADR 0036 的实测取值）。
 
 内置校验断言（``validate_baseline_record``）：status 收敛、成员数 > 0、
-覆盖元数据（振幅区间、成员数、终止三元组、基线版本）完整；任一失败
-报错退出、不写包（ADR 0036 决策 7）。
+覆盖元数据（振幅区间、成员数、终止三元组、基线版本）完整。任一失败
+报错退出、不写出数据集（ADR 0036 决策 7）。
 
 用法（uv run 会因缺 CSPICE_DIR 重构建失败，直接用 venv 解释器）::
 
@@ -58,11 +58,11 @@ from e2m2e.status import ConvergenceState, FailureCause
 #: 基线输出目录（仓库回归夹具与 data-baseline 分发包的资产源，不随 wheel 分发，ADR 0047、ADR 0064）
 OUTPUT_DIR = Path(__file__).resolve().parents[1] / "datasets" / "catalog_baseline"
 
-#: 族成员数上限（ADR 0036 实测口径 n_orbits=100）
+#: 族成员数上限（ADR 0036 实测取值 n_orbits=100）
 N_ORBITS = 100
 
 #: (orbit_type, libration_point)：共线族按 ADR 0036 决策 4 各生成 L1/L2
-#: 一份；三角族取默认 L4；DRO/DPO 是月心族不绑点。
+#: 一份。三角族取默认 L4。DRO/DPO 是月心族不绑点。
 BASELINE_SPEC: tuple[tuple[str, int | None], ...] = (
     ("halo", 1),
     ("halo", 2),
@@ -146,7 +146,7 @@ def _generate(request: FamilyGenerationRequest) -> tuple[Any, ...]:
             result.requested_members,
             result.generated_members,
         )
-    # design_halo_family 收敛时直接返回 OrbitFamily；三元组按 Facade 投影补齐
+    # design_halo_family 收敛时直接返回 OrbitFamily。三元组按 Facade 投影补齐
     return (
         result,
         ConvergenceState.CONVERGED,
@@ -179,7 +179,7 @@ def _member_amplitude_km(family_type: str, orbit: Orbit) -> float | None:
     """成员振幅（km），按各族规格的参数振幅定义取值。
 
     分类字段 ``classification.amplitude`` 是存储段（多数族仅 (1,6) 初态）
-    上的几何主振幅，对初态单点恒为 0；覆盖元数据 ``scalars.
+    上的几何主振幅，对初态单点恒为 0。覆盖元数据 ``scalars.
     amplitude_envelope_km`` 改用各族自己的参数振幅，如实反映实际覆盖。
     """
     char_length = orbit.system.characteristic_length if orbit.system is not None else None
@@ -232,7 +232,7 @@ def build_baseline_record(
     libration_point: int | None,
     generated: tuple[Any, ...],
 ) -> tuple[dict[str, Any], dict[str, np.ndarray]]:
-    """族结果 → 基线 catalog 记录（tags/baseline_version/确定性 record_id）。"""
+    """由族结果生成基线 catalog 记录（tags/baseline_version/确定性 record_id）。"""
     family, status, cause, message, requested, generated_members = generated
     built = build_family_bundle(
         request,
@@ -263,7 +263,7 @@ def build_baseline_record(
 
 
 def validate_baseline_record(meta: dict[str, Any]) -> None:
-    """ADR 0036 决策 7 的入库断言；任一失败抛 ValueError，不写包。"""
+    """ADR 0036 决策 7 的入库断言。任一失败抛 ValueError，不写出数据集。"""
     label = meta.get("record_id", "<无 record_id>")
 
     def _fail(reason: str) -> None:
@@ -338,7 +338,7 @@ def main() -> int:
             validate_baseline_record(meta)
             store.put(meta, arrays)
             rows.append(meta)
-        # 校验全部通过才落包：清掉旧基线文件，复制新记录
+        # 校验全部通过才写出数据集：清掉旧基线文件，复制新记录
         for old in OUTPUT_DIR.glob("*.json"):
             old.unlink()
         for old in OUTPUT_DIR.glob("*.npz"):
@@ -358,7 +358,7 @@ def main() -> int:
             f"（请求 {meta['scalars']['requested_members']}）"
             f"  振幅 {amp[0]:.0f}~{amp[1]:.0f} km"
         )
-    print(f"共 {len(rows)} 条记录，{total_bytes / 1024:.0f} KB → {OUTPUT_DIR}")
+    print(f"共 {len(rows)} 条记录，{total_bytes / 1024:.0f} KB，写入 {OUTPUT_DIR}")
     return 0
 
 

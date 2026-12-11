@@ -13,7 +13,7 @@ import numpy.typing as npt
 from e2m2e.spice_ext import _check_rust_abi, _ensure_symbols
 from e2m2e.status import ConvergenceState, FailureCause, ResultStatus
 
-# 模块内直接调用的动态符号在这里声明；其余公共名字由模块级
+# 模块内直接调用的动态符号在这里声明。其余公共名字由模块级
 # ``__getattr__`` 交给类型检查器当作 ``Any``。
 if TYPE_CHECKING:
     MultistepMethod: Any
@@ -147,8 +147,8 @@ _EXTENSION_SYMBOLS: tuple[str, ...] = (
     "wsb_search_py",
 )
 
-# 只在算法层按属性读取的原始符号，不进公共面。算法层拿这些扩展原函数做
-# 薄封装，门面保留名字是为了扩展缺失时调用方拿到 None 而不是 AttributeError。
+# 只在算法层按属性读取的原始符号，不进公共面。算法层用这些扩展原函数做
+# 薄封装，门面保留名字是为了扩展缺失时调用方得到 None 而不是 AttributeError。
 _RAW_ONLY_SYMBOLS = frozenset(
     {
         "low_energy_patch_py",
@@ -164,7 +164,7 @@ except ImportError:
     _rust_extension = None
 
 # 扩展原函数另留一份可注入的引用：打靶工厂从它取值，测试可把某一项置 None
-# 验证缺失分支；公开名字仍是模块属性。
+# 验证缺失分支。公开名字仍是模块属性。
 _RAW_BINDINGS: dict[str, Any] = {}
 
 for _name in _EXTENSION_SYMBOLS:
@@ -220,7 +220,7 @@ _NORMALIZED_BINDINGS: tuple[tuple[str, str, Callable[[Any], Any]], ...] = (
 
 
 def _require_extension_symbol(symbol: str, value: Any) -> None:
-    """按扩展原函数判空；扩展缺失时复用 spice_ext 的 ABI 缓存与报错文案。"""
+    """按扩展原函数判空。扩展缺失时复用 spice_ext 的 ABI 缓存与报错文案。"""
     _check_rust_abi()
     _ensure_symbols({symbol: value}, (symbol,))
 
@@ -246,19 +246,19 @@ for _symbol, _doc, _transform in _NORMALIZED_BINDINGS:
 del _symbol, _doc, _transform
 
 
-# ---- Python↔Rust ABI 版本校验：核心在共享内核叶 spice_ext（ADR 0039）----
-# 门面与 data 层各留一道符号门（符号检查查各自模块的 globals），
+# ---- Python 与 Rust 之间的 ABI 版本校验：核心在共享内核叶 spice_ext（ADR 0039）----
+# 门面与 data 层各有一个符号检查（检查各自模块的 globals），
 # 共享 spice_ext._check_rust_abi 的进程级 ABI 缓存与 _ensure_symbols 的报错文案。
 
 
 def require_rust_extension(*required_symbols: str) -> None:
-    """确保 Rust 扩展可用且指定的模块级符号存在；否则抛 ``RustExtensionUnavailableError``。
+    """确保 Rust 扩展可用且指定的模块级符号存在，否则抛 ``RustExtensionUnavailableError``。
 
     在使用 Rust 扩展符号的每个入口调用。扩展未构建、符号缺失或二进制 ABI
     与源码不一致时，抛带 ``make dev`` 指引的
-    :class:`RustExtensionUnavailableError`，不允许静默回退到 Python/scipy。
+    :class:`RustExtensionUnavailableError`，不允许静默降级到 Python/scipy。
     ``required_symbols`` 是 ``e2m2e.integrators`` 模块级
-    符号名；扩展缺失时符号为 ``None``。
+    符号名。扩展缺失时符号为 ``None``。
 
     Example:
         >>> require_rust_extension("propagate_compiled", "spice_furnsh")
@@ -267,7 +267,7 @@ def require_rust_extension(*required_symbols: str) -> None:
     _ensure_symbols(globals(), required_symbols)
 
 
-# 公共面 = 装载表里不带下划线的名字减去算法层原始符号，再加本模块定义的入口。
+# 公共面是装载表里不带下划线的名字减去算法层原始符号，再加本模块定义的入口。
 _PYTHON_EXPORTS: tuple[str, ...] = (
     "RustEomKernel",
     "cowell_step",
@@ -292,15 +292,15 @@ __all__ = sorted(
 
 
 def __getattr__(name: str) -> Any:
-    """模块级动态属性的兜底（PEP 562）。
+    """模块级动态属性的统一处理（PEP 562）。
 
     扩展符号在导入时已写进模块命名空间，这里只让类型检查器把未声明的
-    公共名字当作 ``Any``；真正不存在的名字仍然抛 ``AttributeError``。
+    公共名字当作 ``Any``。真正不存在的名字仍然抛 ``AttributeError``。
     """
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-# 事件路径内核分派（issue #594）支持的动力学标识；与 Rust 侧
+# 事件路径内核分派（issue #594）支持的动力学标识。与 Rust 侧
 # ``build_event_kernel_rhs`` 的 match 分支保持一致（Rust 侧为权威校验）。
 _EOM_KERNELS = (
     "cr3bp",
@@ -313,7 +313,7 @@ _EOM_KERNELS = (
 class RustEomKernel:
     """Rust 内置 EOM 内核标识，替代 Python RHS 回调传入 :func:`solve_ivp_events`。
 
-    携带动力学标识 ``kernel`` 与无量纲参数表 ``params``；积分器据此把每步
+    携带动力学标识 ``kernel`` 与无量纲参数表 ``params``。积分器据此把每步
     RHS 求值留在 Rust 内（复用 ``e2m2e-forces`` 的 CR3BP/BCR4BP EOM/STM
     实现，issue #594），事件函数仍为 Python 回调。
 
@@ -327,7 +327,7 @@ class RustEomKernel:
 
     Args:
         kernel: 动力学标识（上表之一，未知标识在构造时报错）。
-        params: 参数表；值经 ``float()`` 强制转换。
+        params: 参数表，值经 ``float()`` 强制转换。
     """
 
     __slots__ = ("kernel", "params")
@@ -393,7 +393,7 @@ def multistep_step(
     与 ``y`` 等长，间隔均为 ``h``。回调 ``f`` 的签名与 :func:`rk_step` 相同。
     返回 ``MultistepResult``，其 ``history`` 是供下一步使用的滚动缓冲区。
 
-    假定步长固定；改变 ``h`` 后须重新初始化 history（见
+    假定步长固定。改变 ``h`` 后须重新初始化 history（见
     :func:`initialize_abm_history`）。
     """
     require_rust_extension("_multistep_step", "MultistepMethod")
@@ -418,7 +418,7 @@ def initialize_abm_history(
 ) -> tuple[float, np.ndarray, list[list[float]]]:
     """以 ``n_stages`` 个 RK89 步启动 ABM history。
 
-    ABM 方法使用 4 个导数样本；默认 ``n_stages=3`` 时返回
+    ABM 方法使用 4 个导数样本。默认 ``n_stages=3`` 时返回
     ``(t0 + 3h, y(3h), [f_0, f_1, f_2, f_3])``，其中 history 可直接传给
     :func:`multistep_step`。
     """
@@ -474,7 +474,7 @@ def initialize_cowell_history(
     返回 ``(t, x, v, history)``，其中
     ``history = [x_{n-1}, x_n, a_{n-7}, ..., a_n]`` （2 个位置与 8 个加速度，
     可直接传给 :func:`cowell_step`）。``n_startup`` 须不小于 7，以获得最近的
-    8 个加速度样本；默认 ``n_startup=7`` 时状态推进至 ``t0 + 7h``。
+    8 个加速度样本。默认 ``n_startup=7`` 时状态推进至 ``t0 + 7h``。
     """
     require_rust_extension("RkMethod")
     if n_startup < 7:
@@ -527,15 +527,15 @@ def solve_ivp_events(
         t_eval: 输出时间点数组。
         rtol: 相对容差。与 ``atol`` 一起进入每步误差判据：主解与嵌入解之差
             逐分量除以 ``atol + rtol * max(|y|, |y_new|)`` 后取均方根，不超过 1
-            时接受该步，与 SciPy ``solve_ivp`` 的默认口径一致。
+            时接受该步，与 SciPy ``solve_ivp`` 的默认误差判据一致。
         atol: 绝对容差，见 ``rtol``。
-        f: ODE 右端，两种形态二选一：Python callable
+        f: ODE 右端，两种形态二选一：Python 可调用对象
             ``f(t, y) -> dy/dt``（每步求值跨语言回调），或
             :class:`RustEomKernel` 内核标识（每步 RHS 求值留在 Rust 内，
-            复用 ``e2m2e-forces`` 的 EOM/STM 内核，issue #594；事件函数
+            复用 ``e2m2e-forces`` 的 EOM/STM 内核，issue #594。事件函数
             仍为 Python 回调）。
         events: ``[(g, terminal, direction), ...]``，``g(t, y) -> float``，
-            零点即事件面；``terminal=True`` 触发即停；``direction`` > 0 只记
+            零点即事件面。``terminal=True`` 触发即停。``direction`` > 0 只记
             上行穿越（g 由负到正）、< 0 只记下行、0 双向。
         method: RK 方法，默认 PD78（DOP853）。RK89 的时间节点有 4/3，每一步在
             ``t + 4h/3`` 处求一次右端，落在区间终点的末步会在终点之外最多
@@ -550,7 +550,7 @@ def solve_ivp_events(
         dict：``states``/``time`` （t_eval 前缀，terminal 截断时末点为求精后的
         事件点）、``t_events``/``y_events`` （逐事件的触发时刻与状态列表）、
         ``terminal_event`` （触发终止的事件索引或 None）、``n_steps``。
-        步数耗尽与步长塌缩仍返回前缀解。
+        步数耗尽与步长缩小仍返回前缀解。
 
     Raises:
         Exception: 右端回调抛出的异常原样抛出，不再返回截断到失败前的解。

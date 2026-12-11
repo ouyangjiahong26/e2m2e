@@ -6,16 +6,16 @@
 ``algorithms/triangular_initial_guess.py`` + ``algorithms/strategies/``）。
 
 轨道族注册表 = 函数形态（``registry: dict[str, Callable]``），注册表值 =
-设计函数 ``design_xxx(params) -> Orbit``；``algorithm/design`` 的
+设计函数 ``design_xxx(params) -> Orbit``。``algorithm/design`` 的
 ``design_orbit`` 查注册表按族分发（新族 = 写一个设计函数 + 注册）。
 
-``orbits/`` 子包（六类初猜）依赖 ``algorithm/solver``；solver 已不再依赖
+``orbits/`` 子包（六类初猜）依赖 ``algorithm/solver``。solver 已不再依赖
 本包（#748 消除分层倒置）。初猜函数经 PEP 562 ``__getattr__`` 惰性导出，
 保持包初始化轻量。
 
 ``design_*_family`` 是面向 Facade 的多成员生成入口，返回带状态三元组的
-``FamilyGenerationResult``；成功结果中的 ``family`` 是 ``OrbitFamily``。
-单轨注册表与多成员生成入口保持两套明确契约。
+``FamilyGenerationResult``。成功结果中的 ``family`` 是 ``OrbitFamily``。
+单轨注册表与多成员生成入口保持两套明确约定。
 """
 
 from __future__ import annotations
@@ -180,7 +180,7 @@ def _design_resonant_orbit(
 
 
 def _build_registry() -> dict[str, Callable[..., Orbit]]:
-    """构建轨道族注册表（函数形态）：orbit_type → design_xxx(params) -> Orbit。"""
+    """构建轨道族注册表（函数形态）：orbit_type 对应 design_xxx(params) -> Orbit。"""
     from .orbits import (
         design_axial,
         design_direct_prograde_orbit,

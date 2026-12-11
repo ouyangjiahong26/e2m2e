@@ -1,4 +1,4 @@
-"""长期 B 与常数标准型的回归（#992）。
+"""长期准 Floquet 变换 B(t) 与常数标准形的回归（#992）。
 
 ±140 年长弧不在默认 pytest 里。这里在解析的线性哈密顿流上核对选取、节点链、采样与
 诊断量，这段网格不需要内核。另在 ±0.1 年的短弧参考轨道上核对真实 STM 上的结构与
@@ -64,7 +64,7 @@ from scripts.research.long_term_b import (  # noqa: E402
 )
 
 _J2 = np.array([[0.0, 1.0], [-1.0, 0.0]])
-#: 长期 B 的目标辛形式 blkdiag(J2, J2, J2)，列序 (q1, p1, q2, p2, q3, p3)。
+#: 长期准 Floquet 变换 B(t) 的目标辛形式 blkdiag(J2, J2, J2)，列序 (q1, p1, q2, p2, q3, p3)。
 _J_S = np.block(
     [[_J2, np.zeros((2, 4))], [np.zeros((2, 2)), _J2, np.zeros((2, 2))], [np.zeros((2, 4)), _J2]]
 )
@@ -84,7 +84,7 @@ _TOY_KAPPA = -0.3
 _TOY_HALF_NODES = 80
 #: 合成网格上选取用的节点步长。
 _TOY_STRIDE = 4
-#: 主线相位：omega_D 加一个 omega_E 调制。
+#: 基频谱线相位：omega_D 加一个 omega_E 调制。
 _TOY_OMEGA_D = 3.5880179676
 _TOY_PHASE_DEPTH = 0.3
 
@@ -96,7 +96,7 @@ def _toy_basis() -> np.ndarray:
 
 
 def _toy_normal_form() -> np.ndarray:
-    """合成模型的常数标准型：剪切对加两个椭圆对。"""
+    """合成模型的常数标准形：剪切对加两个椭圆对。"""
     d = np.zeros((6, 6))
     d[0, 1] = _TOY_KAPPA
     d[2:4, 2:4] = -S46M_NU_GUESS[0] * _J2
@@ -105,12 +105,12 @@ def _toy_normal_form() -> np.ndarray:
 
 
 def _toy_phase(t: np.ndarray) -> np.ndarray:
-    """主线相位。"""
+    """基频谱线相位。"""
     return _TOY_OMEGA_D * t + _TOY_PHASE_DEPTH * np.sin(OMEGA_E[0] * t)
 
 
 def _toy_rotation(t: float) -> np.ndarray:
-    """``exp(Theta(t))``：切向对随主线相位转动，两对椭圆向量不调制。"""
+    """``exp(Theta(t))``：切向对随基频谱线相位转动，两对椭圆向量不调制。"""
     out = np.eye(6)
     angle = float(_toy_phase(np.array([t]))[0])
     out[:2, :2] = [[np.cos(angle), np.sin(angle)], [-np.sin(angle), np.cos(angle)]]
@@ -118,7 +118,7 @@ def _toy_rotation(t: float) -> np.ndarray:
 
 
 def _toy_b(t: float) -> np.ndarray:
-    """解析的长期 B(t) = B0 exp(Theta(t))，有界且准周期。"""
+    """解析的长期准 Floquet 变换 B(t) = B0 exp(Theta(t))，有界且拟周期。"""
     return _toy_basis() @ _toy_rotation(t)
 
 
@@ -170,7 +170,7 @@ def _toy_grid():
 
 
 def _toy_start() -> FloquetStart:
-    """合成网格的起点基，初值取网格在 ET 0 的采样状态。"""
+    """合成网格的起始变换，初值取网格在 ET 0 的采样状态。"""
     grid = _toy_grid()
     return _floquet_start(
         _toy_basis(), _toy_normal_form(), grid.sample_states[4 * _TOY_HALF_NODES + 1]
@@ -178,7 +178,7 @@ def _toy_start() -> FloquetStart:
 
 
 def _floquet_start(b0: np.ndarray, d: np.ndarray, x0: np.ndarray = S46M_X0) -> FloquetStart:
-    """给定 B0、D 与初值的起点基，其余字段是占位值。
+    """给定 B0、D 与初值的起始变换，其余字段是占位值。
 
     初值要与参考轨道 ET 0 的采样状态一致，``build_long_term_b`` 会核对两者属于同一个状态。
     """
@@ -231,13 +231,13 @@ def _floquet_start(b0: np.ndarray, d: np.ndarray, x0: np.ndarray = S46M_X0) -> F
 def _toy_expectation() -> dict[str, object]:
     """按解析模型独立算出的选取结果。
 
-    起点基经平衡规范缩放后 B_base(t) = B0 exp(Theta(t)) diag(lambda0, 1/lambda0)。
+    起始变换经平衡规范缩放后 B_base(t) = B0 exp(Theta(t)) diag(lambda0, 1/lambda0)。
     族成员 B'(t) = B_base(t) exp(D0 t) X exp(-D' t) 的平方范数按三对分块。
 
     切向对：a = 1 时两列处处正交且等长，平方范数是 lambda0^2 P + Q / lambda0^2，
     P 与 Q 是 2x2 辛块的两行范数平方。由 P Q >= det(M)^2 = 1，逐点不小于 2，等号
     当且仅当 M 与 t 无关且等于 diag(1/lambda0, lambda0)：X 抵消平衡规范的缩放，
-    kappa 回到起点基的值，中心化为零。
+    kappa 回到起始变换的值，中心化为零。
 
     椭圆对：G = diag(a^2, 1/a^2) 是两列的 Gram 矩阵，X 的椭圆块是
     exp(rho (n_x sigma_x + n_z sigma_z))，共轭后挤压方向随 2 nu t 转动。平方范数是
@@ -313,7 +313,7 @@ def test_selection_finds_the_minimum_norm_member_of_the_analytic_family() -> Non
 def test_chain_reproduces_the_analytic_member_at_nodes_and_samples() -> None:
     """节点链与采样给出解析族成员 ``Phi(t) B(0) exp(-D t)``。
 
-    切向两列与参数无关，直接取解析值：kappa 回到起点基的值后
+    切向两列与参数无关，直接取解析值：kappa 回到起始变换的值后
     ``exp(D t) [e1, e2] exp(-D t)`` 在切向对上抵消。
     """
     grid = _toy_grid()
@@ -454,7 +454,7 @@ def short_orbit(kernel_path: str):
 
 @pytest.fixture(scope="module")
 def short_b(short_orbit):
-    """短弧上的长期 B，起点基取单位模态基与 S46m 的频率猜测。"""
+    """短弧上的长期准 Floquet 变换 B(t)，起始变换取单位模态基与 S46m 的频率猜测。"""
     orbit, _ = short_orbit
     d = np.zeros((6, 6))
     d[0, 1] = -0.1
@@ -568,14 +568,14 @@ def test_evaluate_b_covers_the_window_edges_and_rejects_times_outside(
 
 
 # ---------------------------------------------------------------------------
-# 产物、验收判定与命令行
+# 结果文件、验收判定与命令行
 # ---------------------------------------------------------------------------
 
 
 def _write_reference_orbit_product(
     directory: Path, grid, schema: str = "e2m2e.ephem_dro_reference/3"
 ) -> Path:
-    """按 #996 的产物格式写一份参考轨道产物：npz 加带校验和的 manifest。"""
+    """按 #996 的结果文件格式写一份参考轨道结果文件：npz 加带校验和的 manifest。"""
     directory.mkdir(parents=True, exist_ok=True)
     orbit_file = directory / "reference_orbit.npz"
     np.savez_compressed(
@@ -613,7 +613,7 @@ def _write_reference_orbit_product(
 
 
 def _write_floquet_start_product(directory: Path, start: FloquetStart) -> Path:
-    """按 #995 的产物格式写一份起点基产物。"""
+    """按 #995 的结果文件格式写一份起始变换结果文件。"""
     directory.mkdir(parents=True, exist_ok=True)
     kernel = directory / "de430.bsp"
     kernel.write_bytes(b"DAF/SPK ")
@@ -624,13 +624,13 @@ def _write_floquet_start_product(directory: Path, start: FloquetStart) -> Path:
 
 @pytest.fixture(scope="module")
 def toy_result() -> LongTermB:
-    """解析合成网格上的长期 B。"""
+    """解析合成网格上的长期准 Floquet 变换 B(t)。"""
     return build_long_term_b(_toy_grid(), _toy_start(), stride=_TOY_STRIDE)
 
 
 @pytest.mark.aux
 def test_products_round_trip_with_manifest(tmp_path: Path, toy_result: LongTermB) -> None:
-    """产物写成 npz 加 manifest，读回后与原结果一致，manifest 记录窗口、规范、选取与诊断量。"""
+    """结果文件写成 npz 加 manifest，读回后与原结果一致，manifest 记录窗口、规范、选取与诊断量。"""
     checks = evaluate_acceptance(toy_result)
 
     manifest_path = write_products(toy_result, tmp_path, checks=checks)
@@ -678,7 +678,7 @@ def test_products_round_trip_with_manifest(tmp_path: Path, toy_result: LongTermB
 def test_load_products_detects_a_modified_file_and_another_schema(
     tmp_path: Path, toy_result: LongTermB
 ) -> None:
-    """产物文件被改动或 manifest 的 schema 不是本版本时明确报错。"""
+    """结果文件被改动或 manifest 的 schema 不是本版本时明确报错。"""
     manifest_path = write_products(toy_result, tmp_path)
     product = tmp_path / "long_term_b.npz"
     product.write_bytes(product.read_bytes() + b"\x00")
@@ -696,7 +696,7 @@ def test_load_products_detects_a_modified_file_and_another_schema(
 
 @pytest.mark.aux
 def test_load_products_reads_a_first_version_product(tmp_path: Path, toy_result: LongTermB) -> None:
-    """第一版产物没有 select_window 字段，读回时用节点跨度补齐，其余字段原样返回。"""
+    """第一版结果文件没有 select_window 字段，读回时用节点跨度补齐，其余字段原样返回。"""
     manifest_path = write_products(toy_result, tmp_path)
     product = tmp_path / "long_term_b.npz"
     with np.load(product) as data:
@@ -821,7 +821,7 @@ def test_report_lists_every_check_key_value_and_comparison(toy_result: LongTermB
     assert f"{result.nu_p:.9f}" in report
     assert f"{result.nu_v:.9f}" in report
     assert "研究 ±300 年" in report
-    assert "全范围" in report
+    assert "全时段" in report
     assert "零空间方向" in report
     assert "lambda0" in report
     assert "通过" in report
@@ -843,7 +843,8 @@ def test_cli_requires_run_and_valid_arguments() -> None:
 
 @pytest.mark.interface
 def test_cli_writes_products_for_a_synthetic_window(tmp_path: Path, capsys) -> None:
-    """命令行从两份产物构造长期 B 并写出产物。合成窗口不覆盖 -60 到 +140 年，覆盖项失败。"""
+    """命令行从两份结果文件构造长期准 Floquet 变换 B(t) 并写出结果文件。
+    合成窗口不覆盖 -60 到 +140 年，覆盖项失败。"""
     floquet = _write_floquet_start_product(tmp_path / "floquet", _toy_start())
     orbit = _write_reference_orbit_product(tmp_path / "orbit", _toy_grid())
     output = tmp_path / "out"
@@ -860,7 +861,7 @@ def test_cli_writes_products_for_a_synthetic_window(tmp_path: Path, capsys) -> N
         "coverage_start",
         "coverage_end",
     ]
-    assert "产物" in capsys.readouterr().out
+    assert "结果文件" in capsys.readouterr().out
     load_products(output / "manifest.json")
 
 
@@ -910,7 +911,7 @@ def test_criterion_is_flat_in_the_elliptic_frequencies() -> None:
     """准则与两个椭圆频率无关：exp(-D' t) 在椭圆块上正交，右乘它不改 Frobenius 范数。
 
     这个结论对任意 X 成立，泄漏项不打破平坦性。w 与 nu_v 因此是准则的零空间方向，
-    选取结果只反映起点基的频率与优化路径。
+    选取结果只反映起始变换的频率与优化路径。
     """
     ts = np.linspace(-40.0, 40.0, 81)
     base = np.array([_toy_b(t) @ np.diag([7.9, 1 / 7.9, 1.0, 1.0, 1.0, 1.0]) for t in ts])

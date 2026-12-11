@@ -1,4 +1,4 @@
-"""``normal_form._solve_ivp_rust.solve_ivp_rust`` 的失败传播契约。
+"""``normal_form._solve_ivp_rust.solve_ivp_rust`` 的失败传播约定。
 
 扩展缺失与编程错误原样上抛，预期积分失败仍返回 ``success=False``
 （ADR 0020 决策 4）。

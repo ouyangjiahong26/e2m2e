@@ -2,7 +2,7 @@
 
 研究适配层在 ``scripts/research/high_fidelity_relative.py``。本文件覆盖
 会合系相对 STM 对 1 m 位置中心差分、CR3BP 解析 STM 对数值 STM、目标 LVLH
-法向口径，以及 ``t_eval`` 不含 ``t0`` 时相对轨迹与 LVLH 共轭的初值口径。
+法向的定义，以及 ``t_eval`` 不含 ``t0`` 时相对轨迹与 LVLH 共轭的初值约定。
 """
 
 from __future__ import annotations

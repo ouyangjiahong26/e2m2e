@@ -1,13 +1,11 @@
 """``normal_form.fft`` 测试。
 
-覆盖：
-
-- :func:`naff_available` 不抛错；
-- :func:`fft_extract` 在合成单频信号上恢复频率与振幅；
-- :func:`least_squares_sin_cos_fit` 给出正确的正弦/余弦分配；
+- :func:`naff_available` 不抛错。
+- :func:`fft_extract` 在合成单频信号上恢复频率与振幅。
+- :func:`least_squares_sin_cos_fit` 给出正确的正弦/余弦分配。
 - :func:`reconstruct_signal` / :func:`reconstruct_derivative` 与
-  解析值匹配；
-- :func:`frequency_match` 把检测频率匹配到基频表最近邻；
+  解析值匹配。
+- :func:`frequency_match` 把检测频率匹配到基频表最近邻。
 - :func:`extract_frequencies` 后端显式选择（ADR 0020 决策 4）：只收
   ``naff``/``fft``，选定 NAFF 不可用即抛错，不静默降级。
 """
@@ -66,7 +64,7 @@ def test_extract_frequencies_rejects_auto():
 def test_extract_frequencies_prefer_naff_raises_when_unavailable(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    """选定 ``naff`` 但 NAFF 二进制不可用时抛 :class:`RuntimeError`，不回退 FFT。"""
+    """选定 ``naff`` 但 NAFF 二进制不可用时抛 :class:`RuntimeError`，不降级到 FFT。"""
     monkeypatch.setattr(
         "e2m2e.algorithm.normal_form.fft._resolve_naff_binary",
         lambda: None,
@@ -80,7 +78,7 @@ def test_extract_frequencies_prefer_naff_raises_when_unavailable(
 def test_extract_frequencies_prefer_naff_propagates_runtime_error(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    """选定 ``naff`` 而调用失败时异常上抛，不回退 FFT（ADR 0020 决策 4）。"""
+    """选定 ``naff`` 而调用失败时异常上抛，不降级到 FFT（ADR 0020 决策 4）。"""
 
     def _boom(*args, **kwargs):
         raise RuntimeError("simulated NAFF crash")
@@ -124,11 +122,11 @@ def test_fft_extract_recovers_single_tone_frequency():
     omega = 1.7
     t, y = _make_single_tone(omega, 0.4, 0.6, n=512, t_end=64.0)
     comps = fft_extract(t, y, n_components=5)
-    # 直流分量排第一，剩下按振幅降序——主峰应非常接近真频率
+    # 直流分量排第一，剩下按振幅降序，主峰应非常接近真频率
     non_dc = [c for c in comps if abs(c.freq) > 1e-6]
     assert non_dc, "至少应有一个非零频率分量"
     top_amp, top_freq = max((c.amp, c.freq) for c in non_dc)
-    # Hanning 窗 + 二次谱插值：典型精度 ~0.5% 频率分辨率
+    # Hanning 窗加二次谱插值：典型精度 ~0.5% 频率分辨率
     assert top_freq == pytest.approx(omega, rel=5e-3)
 
 
@@ -250,14 +248,14 @@ def test_reconstruct_derivative_matches_analytical():
 
 
 def test_fft_extract_detects_suppressed_center_manifold_frequency():
-    """验收标准 #3 的检测逻辑：强受迫频率 + 弱中心流形频率时，
+    """验收标准 #3 的检测逻辑：信号含强受迫频率与弱中心流形频率时，
     FFT 能定位到中心流形频率且其幅值远低于受迫主峰。
 
     合成信号 ``cos(omega_forced·t) + epsilon·cos(omega_cm·t)``，其中 ``omega_cm`` 取
     L1 中心流形频率 nu_1 approx 2.3377，受迫分量幅值是中心流形的 100 倍。
     FFT 提取后，离 nu_1 最近的分量幅值应低于主峰的 5%（即中心流形
-    频率被压制）。该测试覆盖“幅值低于阈值”的判定逻辑本身。端到端
-    的动力学替代轨道 FFT 检查（依赖 e2m2e + SPICE + 完整窗口）按
+    频率被压制）。该测试覆盖“幅值低于阈值”的判定逻辑本身。
+    对动力学替代轨道做 FFT 检查的完整测试（依赖 e2m2e、SPICE 与完整窗口）按
     ADR 0025 的 2026-11-13 修订移入手工诊断
     ``scripts/diagnose_dynamical_substitution.py``，默认套件只保留短窗口
     星历冒烟。

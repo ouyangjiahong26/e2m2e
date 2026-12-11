@@ -1,6 +1,6 @@
 //! 十一类 CR3BP 轨道族的统一 Rust 生成模块。
 //!
-//! 该模块的接口是一次请求、一次返回；种子、修正、延拓、步长、筛选和
+//! 该模块的接口是一次请求、一次返回。种子、修正、延拓、步长、筛选和
 //! 结构化终止全部藏在接口后。PyO3 适配器只把已校验参数翻成内部 `Spec`。
 
 mod axial;
@@ -28,7 +28,7 @@ fn required<T>(value: Option<T>, name: &str, family_type: &str) -> Result<T, Str
 }
 
 /// 能量窗口扫描中共线族（Halo/NRHO/Axial）延拓 walk 的最小成员预算。
-/// 这些族的行走以振幅上限为终点、以成员数为步数上限；预算低于到达
+/// 这些族的行走以振幅上限为终点、以成员数为步数上限。预算低于到达
 /// 族默认振幅上限所需步数时 trace 会在中途截断，窗口失去高能量段的
 /// 命中机会。三角族的 walk 步数公式已含按请求范围的步数估计，无需
 /// 下限。Lyapunov 按振幅间隔行走，见 `LYAPUNOV_TRACE_MEMBERS`。
@@ -268,7 +268,7 @@ fn generate(context: Context, spec: Spec) -> Result<Outcome, String> {
     }
 }
 
-/// 把 Python 传入的窗口列表翻成 (min, max) 对；空列表、长度不为 2、
+/// 把 Python 传入的窗口列表翻成 (min, max) 对。空列表、长度不为 2、
 /// 非有限值或 min >= max 均为非法输入。
 fn parse_windows(raw: Vec<Vec<f64>>) -> Result<Vec<(f64, f64)>, String> {
     if raw.is_empty() {
@@ -342,7 +342,7 @@ fn generate_windowed(
                 .take(per_window_limit)
                 .collect();
             if !members.is_empty() || full.members.is_empty() {
-                // 命中成员：继承基线结局（含软失败但已有成员的 trace）；
+                // 命中成员：继承基线结局（含软失败但已有成员的 trace）。
                 // 基线 trace 零成员：窗口无从筛选，逐窗口保留基线原因。
                 return Ok(Outcome {
                     family_type: full.family_type,
@@ -489,7 +489,7 @@ pub fn generate_cr3bp_family_py(
 /// 一次，返回与 ``jacobi_windows`` 同序的结果列表（每窗口一条，成员
 /// Jacobi 均落在窗口内，边界包含）。窗口成员超上限时按 trace 顺序取
 /// 前 ``n_orbits`` 条（与一维扫描的成员上限语义一致）。窗口零成员时
-/// 该窗口结果为零成员的结构化软失败；族生成参数与
+/// 该窗口结果为零成员的结构化软失败。族生成参数与
 /// ``generate_cr3bp_family_py`` 同集（走能量窗口时族延拓范围取各族
 /// 默认振幅/近月点上限，由调用方给定）。
 #[pyfunction]
@@ -651,10 +651,10 @@ mod tests {
             characteristic_length_km: 384_400.0,
             secondary_radius_km: 1737.4,
             // 测试套件用筛选级容差（ADR 0021 #536 精神），不用研究级 1e-12：
-            // 契约断言只要求 closure <= 1e-8，1e-9 下全部满足且套件快约 25%。
+            // 约定断言只要求 closure <= 1e-8，1e-9 下全部满足且套件快约 25%。
             rtol: 1e-9,
             atol: 1e-9,
-            // 0.05 与 0.01 的契约断言结果一致，整组测试约快 2 倍（max_step
+            // 0.05 与 0.01 的约定断言结果一致，整组测试约快 2 倍（max_step
             // 是本测试的主导成本，而非 rtol）。
             max_step: Some(0.05),
         }
@@ -1026,8 +1026,8 @@ mod tests {
         // 双向覆盖：种子两侧都有成员
         assert!(amplitudes.first().unwrap() < &151_350.0);
         assert!(amplitudes.last().unwrap() > &151_380.0);
-        // 全部成员周期轨道闭合（公共契约 1e-6；高偏心多环成员的积分
-        // 噪声 floor 约 1e-9..2e-6，vy 抛光后即契约所容）
+        // 全部成员周期轨道闭合（公共约定上限 1e-6，高偏心多环成员的积分
+        // 噪声水平约 1e-9..2e-6，vy 抛光后即不越过该上限）
         for member in &result.members {
             assert!(member.closure_error.is_some_and(|closure| closure <= 1e-6));
         }
@@ -1039,7 +1039,7 @@ mod tests {
         let slack = 1e-12;
         assert!((ro_correction_tolerance(context_with_rtol(1e-12)) - 1e-10).abs() <= 1e-10 * slack);
         assert!((ro_correction_tolerance(context_with_rtol(1e-9)) - 1e-7).abs() <= 1e-7 * slack);
-        // 派生值到达成员闭合契约 1e-6 后封顶，调用方放宽 rtol 不再使其变松
+        // 派生值到达成员闭合误差的约定上限 1e-6 后封顶，调用方放宽 rtol 不再使其变松
         assert_eq!(ro_correction_tolerance(context_with_rtol(1e-8)), 1e-6);
         assert_eq!(ro_correction_tolerance(context_with_rtol(1e-7)), 1e-6);
     }
@@ -1061,7 +1061,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(result.status, "converged", "{}", result.message);
-        let seed_period = std::f64::consts::TAU; // 2:1 → T = 2 pi
+        let seed_period = std::f64::consts::TAU; // 2:1 共振对应 T = 2 pi
         assert!(result.members.iter().any(|member| member
             .period
             .is_some_and(|period| { (period - seed_period).abs() / seed_period < 1e-6 })));
@@ -1069,7 +1069,7 @@ mod tests {
 
     #[test]
     fn ro_walk_members_stay_on_requested_direction() {
-        // 2:1 顺行族在种子两侧的名义步长会跳到同周期异方向支；方向闸
+        // 2:1 顺行族在种子两侧的名义步长会跳到同周期异方向支。方向检查
         // 应拒绝这些试探，只把卷绕为 +1 的成员收进窗口。
         let result = generate(
             context(),
@@ -1102,7 +1102,7 @@ mod tests {
 
     #[test]
     fn ro_rejects_unsupported_resonance_and_degenerate_window() {
-        // 不支持的共振比 → 结构化软失败（invalid_input）
+        // 不支持的共振比按结构化软失败处理（invalid_input）
         let result = generate(
             context(),
             Spec::Ro {
@@ -1132,7 +1132,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(wrong_direction.cause, "invalid_input");
-        // 退化窗口 / 零成员上限 → 硬错误（同 DRO 语义）
+        // 退化窗口 / 零成员上限按硬错误处理（同 DRO 语义）
         assert!(generate(
             context(),
             Spec::Ro {
@@ -1189,7 +1189,7 @@ mod tests {
             // 近侧穿越点 x0 < 1-mu 时 vy0 < 0 即顺行，与实现无关
             assert!(state[4] < 0.0, "DPO 成员必须顺行，状态 {state:?}");
             assert!(member.closure_error.is_some_and(|closure| closure <= 1e-8));
-            // 主族单圈成员在 8,000 到 12,000 km 的周期约 0.2 到 0.35 TU；
+            // 主族单圈成员在 8,000 到 12,000 km 的周期约 0.2 到 0.35 TU。
             // 多圈伪解的周期成倍放大
             assert!(
                 (0.2..=0.35).contains(&member.period.unwrap()),

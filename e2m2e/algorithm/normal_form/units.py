@@ -1,13 +1,13 @@
-"""SI ↔ qiao 归一化单位转换。
+"""SI 与 qiao 归一化单位相互换算。
 
 约定：
 
 - SI 状态 ``[x, y, z, vx, vy, vz]`` 单位为 ``km`` + ``km/s`` （与
-  ``CR3BPSystem.physical_to_dimensionless`` 物理接口一致）；
+  ``CR3BPSystem.physical_to_dimensionless`` 物理接口一致）。
 - qiao 归一化状态使用 ``LU`` （位置）与 ``VU = LU/TU`` （速度），与
-  ``Global_File.py`` 中无量纲状态保持一致；
-- 时间方向上 SI 秒 ↔ 归一化 TU 通过 ``NormalFormContext.seconds_to_tu``
-  / ``tu_to_seconds`` 完成。
+  ``Global_File.py`` 中无量纲状态保持一致。
+- 时间方向上 SI 秒与归一化 TU 的相互换算通过
+  ``NormalFormContext.seconds_to_tu`` / ``tu_to_seconds`` 完成。
 
 ``to_normalized`` 与 ``from_normalized`` 互为精确逆运算（数值精度内
 无截断），包内所有归一化 Hamilton 量都基于此接口之上。
@@ -28,7 +28,7 @@ def to_normalized(
     state_si: npt.ArrayLike,
     context: NormalFormContext,
 ) -> npt.NDArray[np.floating]:
-    """SI 物理状态 → qiao 归一化状态。
+    """由 SI 物理状态换算为 qiao 归一化状态。
 
     位置除以 ``context.LU`` （km），速度除以 ``context.VU`` （km/s）。
     支持 ``(6,)`` 单状态与 ``(n, 6)`` 批量状态。
@@ -56,7 +56,7 @@ def from_normalized(
     state_norm: npt.ArrayLike,
     context: NormalFormContext,
 ) -> npt.NDArray[np.floating]:
-    """qiao 归一化状态 → SI 物理状态。
+    """由 qiao 归一化状态换算为 SI 物理状态。
 
     位置乘以 ``context.LU`` （km），速度乘以 ``context.VU`` （km/s）。
     支持 ``(6,)`` 单状态与 ``(n, 6)`` 批量状态。

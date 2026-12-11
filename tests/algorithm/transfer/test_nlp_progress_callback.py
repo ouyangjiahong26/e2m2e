@@ -1,6 +1,6 @@
 """DROTRONLPOptimizer 进度回调测试。
 
-验证 set_progress_callback 签名与无副作用回退。
+验证 set_progress_callback 签名，以及清除回调时无副作用。
 """
 
 import numpy as np

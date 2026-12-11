@@ -1,15 +1,15 @@
-//! synodic ↔ J2000 批量坐标转换与批量 ET→UTC。
+//! synodic 与 J2000 相互换算的批量坐标转换，以及批量 ET 转 UTC。
 //!
-//! 下沉自 Python ``e2m2e.algorithm.coordinate.synodic_j2000`` 的逐点循环
-//! （星历表组装一年约 8766 点，逐点在 Python↔C 边界查 SPICE 并做小矩阵
-//! 运算）。数值语义逐位对齐 Python 侧：
+//! 本模块把 Python ``e2m2e.algorithm.coordinate.synodic_j2000`` 的逐点循环移入 Rust 层
+//! （星历表组装一年约 8766 点，逐点跨越 Python 与 C 的边界查 SPICE 并做小矩阵
+//! 运算）。数值语义与 Python 侧逐位一致：
 //!
 //! - 会合轴旋转矩阵 ``R = [e1 | e2 | e3]`` 由月球相对地球状态（J2000）
-//!   构造：e1 地月连线、e3 轨道角动量、e2 右手补齐；
+//!   构造：e1 地月连线、e3 轨道角动量、e2 右手补齐。
 //! - 轴速率 ``Rdot = (R(et+1s) - R(et-1s)) / 2``（数值差分，
-//!   对齐 ``SynodicAxes._DEFAULT_RATE_STEP = 1.0``）；
+//!   与 ``SynodicAxes._DEFAULT_RATE_STEP = 1.0`` 一致）。
 //! - 特征长度 ``l_c = |r_moon_earth|`` 取瞬时值，其时间导数
-//!   ``dl_c/dt = (r_moon · v_moon) / l_c`` 参与速度转换的脉动项；
+//!   ``dl_c/dt = (r_moon · v_moon) / l_c`` 参与速度转换的脉动项。
 //! - 两个坐标系原点同为地球，``transform_state`` 的平移项抵消，只余旋转。
 //!
 //! 线程模型：CSPICE 全局状态非单线程不安全，本模块与其余 spice_* 入口
@@ -20,13 +20,13 @@ use pyo3::prelude::*;
 
 use e2m2e_spice::spice_ffi::{et2utc, mat3_mul_vec, mat3_t_mul_vec, spkezr, SpiceFfiError};
 
-/// 轴速率差分步长（秒），对齐 Python ``SynodicAxes._DEFAULT_RATE_STEP``。
+/// 轴速率差分步长（秒），与 Python ``SynodicAxes._DEFAULT_RATE_STEP`` 一致。
 const RATE_STEP: f64 = 1.0;
 
 /// 3×3 行优先矩阵（旋转矩阵/轴速率）。
 type Mat3 = [[f64; 3]; 3];
 
-/// 批量 ET→UTC 的输出：年/月/日/时/分/秒六分量数组。
+/// 批量 ET 转 UTC 的输出：年/月/日/时/分/秒六分量数组。
 type UtcFields = (Vec<i32>, Vec<i32>, Vec<i32>, Vec<i32>, Vec<i32>, Vec<f64>);
 
 /// Rust 侧内核后端的行星名注册（Once 保护，见 bindings/spice.rs::ensure_bodies_registered）。
@@ -57,7 +57,7 @@ fn synodic_rotation(r: [f64; 3], v: [f64; 3]) -> Mat3 {
         e3[2] * e1[0] - e3[0] * e1[2],
         e3[0] * e1[1] - e3[1] * e1[0],
     ];
-    // 列向量 e1, e2, e3 → 行优先 R[i][j] = e_j[i]
+    // 由列向量 e1, e2, e3 得到行优先的 R[i][j] = e_j[i]
     [
         [e1[0], e2[0], e3[0]],
         [e1[1], e2[1], e3[1]],
@@ -69,7 +69,7 @@ fn synodic_rotation(r: [f64; 3], v: [f64; 3]) -> Mat3 {
 fn rotation_and_rate(et: f64) -> PyResult<(Mat3, Mat3, f64, f64)> {
     let s = spkezr_or_err("MOON", et, "EARTH")?;
     let lc = (s[0] * s[0] + s[1] * s[1] + s[2] * s[2]).sqrt();
-    // dl_c/dt = (r_moon · v_moon) / l_c，与 Python 逐点版同口径
+    // dl_c/dt = (r_moon · v_moon) / l_c，定义与 Python 逐点版一致
     let lc_dot = (s[0] * s[3] + s[1] * s[4] + s[2] * s[5]) / lc;
     let r_now = synodic_rotation([s[0], s[1], s[2]], [s[3], s[4], s[5]]);
     let s_before = spkezr_or_err("MOON", et - RATE_STEP, "EARTH")?;
@@ -101,7 +101,7 @@ fn check_len(name: &str, n_states: usize, n_times: usize) -> PyResult<()> {
     Ok(())
 }
 
-/// 单点 synodic（无量纲）→ J2000（km, km/s）。纯函数，供批量循环与
+/// 单点 synodic（无量纲）换算为 J2000（km, km/s）。纯函数，供批量循环与
 /// 解析恒等式测试共用（不依赖 SPICE，数值语义同 Python 逐点版）。
 fn syn_to_j2000(
     rot: &[[f64; 3]; 3],
@@ -134,7 +134,7 @@ fn syn_to_j2000(
     ]
 }
 
-/// 单点 J2000（km, km/s）→ synodic（无量纲）。纯函数，同 [`syn_to_j2000`]。
+/// 单点 J2000（km, km/s）换算为 synodic（无量纲）。纯函数，同 [`syn_to_j2000`]。
 fn j2000_to_syn(
     rot: &[[f64; 3]; 3],
     rate: &[[f64; 3]; 3],
@@ -172,9 +172,9 @@ fn j2000_to_syn(
     ]
 }
 
-/// 批量 synodic（无量纲）→ J2000（km, km/s）状态转换。
+/// 批量把状态由 synodic（无量纲）换算为 J2000（km, km/s）。
 ///
-/// 语义对齐 ``SynodicJ2000System.synodic_to_j2000``（逐点）：
+/// 语义与 ``SynodicJ2000System.synodic_to_j2000`` 逐点相同：
 /// ``et = et0 + t_syn·t_c``，``pos = R @ ((r_syn + [mu,0,0])·l_c)``，
 /// ``vel = R @ (v_syn·l_c/t_c + (r_syn + [mu,0,0])·dl_c/dt)
 /// + Rdot @ ((r_syn + [mu,0,0])·l_c)``。
@@ -201,9 +201,9 @@ pub fn batch_synodic_to_j2000_py(
     Ok(out)
 }
 
-/// 批量 J2000（km, km/s）→ synodic（无量纲）状态转换。
+/// 批量把状态由 J2000（km, km/s）换算为 synodic（无量纲）。
 ///
-/// 语义对齐 ``SynodicJ2000System.j2000_to_synodic``（逐点）：
+/// 语义与 ``SynodicJ2000System.j2000_to_synodic`` 逐点相同：
 /// ``pos_syn = R^T @ r_j2000 / l_c - [mu,0,0]``，
 /// ``vel_syn = (R^T @ (v_j2000 - Rdot @ (R^T @ r_j2000))
 /// - (pos_syn + [mu,0,0])·dl_c/dt)·t_c / l_c``。
@@ -231,8 +231,8 @@ pub fn batch_j2000_to_synodic_py(
 
 /// 批量天体状态查询：``target`` 相对 ``observer`` 在 J2000 下的 6 维状态。
 ///
-/// 对齐 ``SPICEManager.get_body_state(target, et, "J2000", observer)`` 的
-/// 逐点循环（ELFO 月心根数提取等场景）。返回行优先 ``(n, 6)`` 展平。
+/// 语义与 ``SPICEManager.get_body_state(target, et, "J2000", observer)`` 的
+/// 逐点循环相同（ELFO 月心根数提取等场景）。返回行优先 ``(n, 6)`` 展平。
 #[pyfunction]
 #[pyo3(signature = (target, observer, ets))]
 pub fn batch_body_states_py(target: &str, observer: &str, ets: Vec<f64>) -> PyResult<Vec<f64>> {
@@ -244,9 +244,9 @@ pub fn batch_body_states_py(target: &str, observer: &str, ets: Vec<f64>) -> PyRe
     Ok(out)
 }
 
-/// 批量 ET → UTC 日历分量（年/月/日/时/分/秒）。
+/// 批量把 ET 换算为 UTC 日历分量（年/月/日/时/分/秒）。
 ///
-/// 对齐 ``SPICEManager.et_to_utc``（"ISOC" 格式、0 位小数秒）的逐点循环，
+/// 结果与 ``SPICEManager.et_to_utc``（"ISOC" 格式、0 位小数秒）的逐点循环一致，
 /// 直接返回六分量数组，免去 Python 侧 ``datetime.fromisoformat`` 字符串解析。
 /// 秒为浮点（ISOC prec=0 下为整数秒）。
 #[pyfunction]
@@ -261,7 +261,7 @@ pub fn batch_et_to_utc_py(et: Vec<f64>) -> PyResult<UtcFields> {
     let mut second = Vec::with_capacity(n);
     for t in et {
         let s = et2utc(t, 0).map_err(spice_err)?;
-        // "ISOC" prec=0 输出固定 19 字符 "YYYY-MM-DDTHH:MM:SS"；
+        // "ISOC" prec=0 输出固定 19 字符 "YYYY-MM-DDTHH:MM:SS"。
         // 年份位数异常（非 4 位）时无法按位解析，显式报错。
         let parse = |lo: usize, hi: usize| -> PyResult<i32> {
             s.get(lo..hi)
@@ -312,14 +312,14 @@ mod tests {
     /// ISOC 解析路径（不依赖 SPICE 内核）：格式样例解析。
     #[test]
     fn iso_parse_shape() {
-        // 仅验证 Rust 侧解析器接受合法 ISOC 输出；et2utc 本身依赖内核，
-        // 集成验证在 Python 侧对拍。
+        // 仅验证 Rust 侧解析器接受合法 ISOC 输出。et2utc 本身依赖内核，
+        // 集成验证在 Python 侧做数值比对。
         let s = "2024-01-01T00:00:00";
         assert_eq!(s.get(0..4).and_then(|x| x.parse::<i32>().ok()), Some(2024));
         assert_eq!(s.get(17..).and_then(|x| x.parse::<f64>().ok()), Some(0.0));
     }
 
-    /// 往返恒等式（对称性）：任意 (R, Rdot, l_c) 与状态，syn→J2000→syn 应恢复。
+    /// 往返恒等式（对称性）：任意 (R, Rdot, l_c) 与状态，经 syn 转 J2000 再转回 syn 应恢复原值。
     #[test]
     fn syn_j2000_round_trip_identity() {
         let r = [1.0_f64, 2.0, 3.0];
@@ -337,7 +337,7 @@ mod tests {
         for k in 0..6 {
             assert!(
                 (back[k] - s[k]).abs() < 1e-9,
-                "分量 {k}: 往返 {} vs 原值 {}",
+                "分量 {k}: 往返 {}，原值 {}",
                 back[k],
                 s[k]
             );
@@ -376,13 +376,13 @@ mod tests {
         let (lc, lc_dot, mu, t_c) = (3.8e5_f64, -0.017, 0.012, 3.7e5_f64);
         let moon_syn = [1.0 - mu, 0.0, 0.0, 0.0, 0.0, 0.0];
         let j2000 = syn_to_j2000(&rot, &rate, lc, lc_dot, mu, t_c, &moon_syn);
-        // e1 = r/|r|；速度 = lc_dot·e1
+        // e1 = r/|r|。速度 = lc_dot·e1
         let rn = (r[0] * r[0] + r[1] * r[1] + r[2] * r[2]).sqrt();
         for k in 0..3 {
             let expect = lc_dot * r[k] / rn;
             assert!(
                 (j2000[3 + k] - expect).abs() < 1e-12,
-                "分量 {k}: {} vs {}",
+                "分量 {k}: 换算值 {}，解析值 {}",
                 j2000[3 + k],
                 expect
             );

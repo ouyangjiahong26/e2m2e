@@ -1,6 +1,6 @@
 """地心 EM/EMS 宿命 DA 多项式流的绑定行为测试（issue #826）。
 
-覆盖五类事实：返回契约与零偏差求值一致，格心状态与 MEGNO 对直接积分在传播
+覆盖五类事实：返回值约定与零偏差求值一致，格心状态与 MEGNO 对直接积分在传播
 容差量级，格内采样点的多项式求值对逐点直接积分一致且宿命标签相同，判据
 保守包围在阈值附近的 met/unmet/mixed 三种状态，判据求值与参数错误路径。
 
@@ -145,7 +145,7 @@ def _evaluate(
 
 @pytest.fixture(scope="module")
 def baseline():
-    """低倾圆轨（0.2 a_moon）6 小时弧的 DA 流，模内复用。"""
+    """低倾圆轨（0.2 a_moon）6 小时弧的 DA 流，模块内复用。"""
     da_init_py(ORDER, 6)
     state = _circular_state(0.2 * C.moon_a_km)
     return state, _propagate(state)

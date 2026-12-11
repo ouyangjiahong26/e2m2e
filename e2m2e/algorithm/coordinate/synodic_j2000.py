@@ -1,14 +1,14 @@
-"""基于 ``CoordinateSystem`` 的 synodic ↔ J2000 转换器。
+"""基于 ``CoordinateSystem`` 的 synodic 与 J2000 双向转换器。
 
 synodic 坐标系 = (SynodicAxes, CelestialBodyOrigin("EARTH"))
 J2000 坐标系   = (ICRSAxes,      CelestialBodyOrigin("EARTH"))
 
-二者原点相同 (地心) 因此 ``CoordinateSystem.transform_state`` 仅旋转轴向；
+二者原点相同 (地心) 因此 ``CoordinateSystem.transform_state`` 仅旋转轴向。
 无量纲 synodic 状态在调用前后通过 ``l_c`` / ``t_c`` 量纲化与无量纲化。
 
 长度尺度取瞬时地月距 ``l_c(t) = |r_moon(t)|``，不是常数。地心位置
 ``p(t) = (r_syn + [mu,0,0]) · l_c(t)`` 的时间导数为
-``dp/dt = v_syn · l_c / t_c + (r_syn + [mu,0,0]) · dl_c/dt``；后半项即
+``dp/dt = v_syn · l_c / t_c + (r_syn + [mu,0,0]) · dl_c/dt``。后半项即
 长度尺度脉动项，转换时必须计入（正向）或扣除（反向），否则惯性速度
 与位置的时间导数不一致。
 """
@@ -29,7 +29,7 @@ _TU_SECONDS_DEFAULT = 4.34811305 * SECONDS_PER_DAY
 
 
 class SynodicJ2000System:
-    """基于 ``CoordinateSystem`` 的 synodic ↔ J2000 转换器。"""
+    """基于 ``CoordinateSystem`` 的 synodic 与 J2000 双向转换器。"""
 
     def __init__(self, cr3bp_system: CR3BPSystem, spice) -> None:
         self.cr3bp_system = cr3bp_system
@@ -59,7 +59,7 @@ class SynodicJ2000System:
         t_c = self._get_time_unit()
         et = et0 + t_syn * t_c
         l_c, l_c_dot = self.synodic_axes.characteristic_length_and_rate(et)
-        # 把无量纲“质心系”位置先平移到“地心 + moon-earth 轴”位置描述
+        # 把无量纲的质心系位置先平移为地心系位置，沿地月轴计量
         offset = self._bary_to_earth_offset(mu)
         position_syn = state_syn[:3] + offset
         position_in = position_syn * l_c
@@ -91,7 +91,7 @@ class SynodicJ2000System:
         t_syn_arr: npt.ArrayLike,
         et0: float,
     ) -> npt.NDArray[np.floating]:
-        """批量 synodic→J2000（下沉 Rust，逐位对齐逐点版）。"""
+        """批量把 synodic 换算为 J2000（由 Rust 实现，与逐点版逐位相同）。"""
         from e2m2e.integrators import batch_synodic_to_j2000_py, require_rust_extension
 
         require_rust_extension("batch_synodic_to_j2000_py")
@@ -113,7 +113,7 @@ class SynodicJ2000System:
         t_syn_arr: npt.ArrayLike,
         et0: float,
     ) -> npt.NDArray[np.floating]:
-        """批量 J2000→synodic（下沉 Rust，逐位对齐逐点版）。"""
+        """批量把 J2000 换算为 synodic（由 Rust 实现，与逐点版逐位相同）。"""
         from e2m2e.integrators import batch_j2000_to_synodic_py, require_rust_extension
 
         require_rust_extension("batch_j2000_to_synodic_py")

@@ -54,9 +54,9 @@ def test_cart2oe_batch_singular_branches():
 
     rel = np.array(
         [
-            # 赤道圆轨道：r 沿 x、v 沿 y → h 沿 z、n_vec approx 0 且 e approx 0
+            # 赤道圆轨道：r 沿 x、v 沿 y，故 h 沿 z、n_vec approx 0 且 e approx 0
             [5000.0, 0.0, 0.0, 0.0, np.sqrt(MU_MOON / 5000.0), 0.0],
-            # 近圆极轨道：r 沿 z、v 沿 y → e approx 0 但 n_norm>0
+            # 近圆极轨道：r 沿 z、v 沿 y，故 e approx 0 但 n_norm>0
             [0.0, 0.0, 5000.0, 0.0, np.sqrt(MU_MOON / 5000.0), 0.0],
             # 普通椭圆轨道
             [5000.0, 2000.0, 3000.0, 0.1, 0.5, 0.2],

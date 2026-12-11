@@ -10,12 +10,12 @@
 
 ``ephemeris`` 案例用质点星历力模型构造 2:1 DRO 目标与 1 km 径向偏移的追踪器，
 输出会合系相对 STM、目标 LVLH 相对状态与 STM，并用 1 m 位置与 1 mm/s 速度
-的 6x6 中心差分对拍。默认弧长 60 s。600 s 时 1 m 位置差分的误差实测约
+的 6x6 中心差分做数值比对。默认弧长 60 s。600 s 时 1 m 位置差分的误差实测约
 2.475e-5，超过 1e-6。该误差随步长减小而增大，并随积分容差变化，来源是
 STM 路径与状态传播路径的积分差在 1/(2h) 下的放大，不是中心差分的截断
-误差。后续票选弧长与步长时应让两条路径共用同一积分口径，或改用固定步长
+误差。后续 issue 选定弧长与步长时应让两条路径共用同一套积分设置，或改用固定步长
 传播。可用 ``--duration-days`` 观察该退化。
-``cr3bp`` 案例不读 SPICE，用解析 STM 与数值 STM 对拍。退出码 0 表示冒烟完成。
+``cr3bp`` 案例不读 SPICE，用解析 STM 与数值 STM 做数值比对。退出码 0 表示冒烟完成。
 """
 
 from __future__ import annotations
@@ -58,7 +58,7 @@ def _relative_error(reference: np.ndarray, candidate: np.ndarray) -> float:
 
 
 def _run_ephemeris(args: argparse.Namespace) -> int:
-    """跑质点或高保真星历案例。"""
+    """运行质点或高保真星历案例。"""
     spice = SPICEManager()
     kernel_dir = args.kernel_dir or default_kernel_dir()
     load_design_kernels(spice, kernel_dir)
@@ -135,7 +135,7 @@ def _run_ephemeris(args: argparse.Namespace) -> int:
 
 
 def _run_cr3bp(args: argparse.Namespace) -> int:
-    """跑 CR3BP 解析 STM 与数值 STM 对拍。"""
+    """运行 CR3BP 解析 STM 与数值 STM 的数值比对。"""
     dynamics = CR3BPDynamics(earth_moon_system())
     state = _correct_dro(dynamics, _DRO_SEED_X0, None).states[0]
     t_span = (0.0, args.cr3bp_periods)

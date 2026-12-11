@@ -1,9 +1,9 @@
-//! Butcher 表系数检验（ADR 0013：按定义验证，不用 golden file）。
+//! Butcher 表系数检验（ADR 0013：按定义验证，不用参照数据文件）。
 //!
 //! 对 e2m2e-propagation 的所有嵌入 RK 方法（PD45、PD78、RK89）
 //! 做一致性校验：行和下三角、c = Sigma a_i_j、Sigma b = Sigma b* = 1、阶数元数据。
 //!
-//! 依据：这些是 Runge-Kutta 方法“按定义”必须满足的基本性质；
+//! 依据：这些是 Runge-Kutta 方法“按定义”必须满足的基本性质。
 //! 不满足则表系数有误。
 //!
 //! # 参考
@@ -26,7 +26,7 @@ fn all_tables() -> Vec<(&'static str, RkMethod, &'static ButcherTable)> {
         .collect::<Vec<_>>()
         .into_iter()
         .map(|(name, m, t)| {
-            // 移动 name 为 &'static str — 用泄露，仅测试使用。
+            // 移动 name 为 &'static str，用泄露，仅测试使用。
             let leaked: &'static str = Box::leak(name.into_boxed_str());
             (leaked, m, t)
         })

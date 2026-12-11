@@ -1,6 +1,6 @@
 # 坐标转换
 
-`spacetime_transform` 在惯性系、会合系与 EPPR 之间批量转状态。转移设计的目标星历、分区分析的输入、设计结果的复核都靠它对齐口径。
+`spacetime_transform` 在惯性系、会合系与 EPPR（星历脉动旋转系）之间批量转状态。转移设计的目标星历、分区分析的输入、设计结果的复核都靠它统一坐标与单位的约定。
 
 ## 最常用：惯性到会合系
 
@@ -22,7 +22,7 @@ print(result.times)
 
 ## 六种转换
 
-| `transform_type` | 输入口径 | 输出口径 |
+| `transform_type` | 输入坐标系与单位 | 输出坐标系与单位 |
 | --- | --- | --- |
 | `j2000_to_synodic` | 地心 J2000，km 与 km/s | 质心原点会合系，无量纲 |
 | `synodic_to_j2000` | 会合系无量纲 | 地心 J2000，km 与 km/s |
@@ -41,14 +41,14 @@ print(result.times)
 | `gcrs_to_ebcrs` | JD_TT | 绝对 JD_TDB |
 | `ebcrs_to_gcrs` | JD_TDB | JD_TT |
 
-`et0_jd` 是参考历元 JD_TDB。本例输入 0 时刻，回传就是 `et0_jd` 本身。
+`et0_jd` 是参考历元 JD_TDB。本例输入 0 时刻，输出就是 `et0_jd` 本身。
 
 ## 与设计响应配合
 
 设计响应的 `states` 是固定单位的会合系无量纲状态，长度单位 384400 km，速度单位 1.0245 km/s。`j2000_to_synodic` 的输出长度单位是当刻地月距离，速度单位随之变化。
 
-- 要喂给转移设计的 `target_ephemeris`：用设计响应的 `states` 换算，不要用坐标转换的输出。
-- 要复核设计结果：把 `j2000_to_synodic` 的输出与会合系口径对齐后再比较。
+- 要给转移设计提供 `target_ephemeris`：用设计响应的 `states` 换算，不要用坐标转换的输出。
+- 要复核设计结果：先把 `j2000_to_synodic` 的输出换算到与会合系设计结果相同的单位约定下，再比较。
 
 ## 内核要求
 

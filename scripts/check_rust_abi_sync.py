@@ -20,7 +20,7 @@ _CONSTANT_FILE = pathlib.Path("e2m2e/_rust_abi.py")
 
 
 def read_required_abi(constant_file: pathlib.Path) -> int | None:
-    """从入库常量模块取 ``_ABI_VERSION``；缺失或非整数赋值返回 ``None``。"""
+    """从入库常量模块取 ``_ABI_VERSION``。缺失或非整数赋值返回 ``None``。"""
     tree = ast.parse(constant_file.read_text(encoding="utf-8"))
     for node in tree.body:
         if (
@@ -37,7 +37,7 @@ def read_required_abi(constant_file: pathlib.Path) -> int | None:
 
 
 def violations(root: pathlib.Path = ROOT) -> list[str]:
-    """返回不一致项；空列表表示通过。``root`` 供测试构造合成源码树。"""
+    """返回不一致项，空列表表示通过。``root`` 供测试构造合成源码树。"""
     version_file = root / _VERSION_FILE
     constant_file = root / _CONSTANT_FILE
     try:

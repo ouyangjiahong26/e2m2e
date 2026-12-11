@@ -1,4 +1,4 @@
-"""rho 无量纲坐标 ↔ ECI（J2000, km）坐标桥接。
+"""rho 无量纲坐标与 ECI（J2000, km）坐标的相互换算。
 
 将 qiao ``rho_to_eci`` / ``eci_to_rho`` 的功能用 e2m2e 的 ``EphemerisSystem``
 + ``SynodicAxes`` 重写。rho 坐标系以选定平动点为原点，使用 CR3BP 归一化单位，
@@ -9,7 +9,7 @@
     r_ECI = C @ rho_km + r_LP
     v_ECI = C @ rhodot_km + Cdot @ rho_km + C @ v_LP
 
-其中 C 是 EMR→J2000 旋转矩阵（与 qiao ``Calc_MoonParam`` 约定一致），
+其中 C 是由 EMR 换算到 J2000 的旋转矩阵（与 qiao ``Calc_MoonParam`` 约定一致），
 r_LP/v_LP 是平动点在 J2000 中的位置/速度。
 """
 
@@ -30,11 +30,11 @@ if TYPE_CHECKING:
 
 @runtime_checkable
 class RhoContext(Protocol):
-    """rho↔ECI 桥接所需的最小上下文契约。
+    """rho 与 ECI 相互换算所需的最小上下文接口。
 
-    core 层不应认识 algorithms 的类型；本 Protocol 描述 rho_bridge 实际用到的
+    core 层不应引用 algorithms 的类型。本 Protocol 描述 rho_bridge 实际用到的
     几个属性（归一化参数、平动点选择），让 :class:`NormalFormContext` 等上层
-    类型按结构匹配，消除 core → algorithms 的反向依赖。
+    类型按结构匹配，消除 core 对 algorithms 的反向依赖。
     """
 
     LU: float
@@ -50,7 +50,7 @@ def compute_emr_rotation(
     """从 SPICE 构造 EMR 会合系旋转矩阵 C(t) 及导数 Cdot(t)。
 
     约定与 qiao ``Calc_MoonParam`` 一致：C 满足 ``r_J2000 = C @ r_EMR``
-    （EMR → J2000），其列向量在 J2000 中给出 EMR 基向量。
+    （由 EMR 换算到 J2000），其列向量在 J2000 中给出 EMR 基向量。
     ``SynodicAxes.rotation_matrix(et)`` 返回相同的矩阵。
 
     Args:
@@ -58,14 +58,14 @@ def compute_emr_rotation(
         system: 星历系统，提供 SPICE 访问。
 
     Returns:
-        ``(C, Cdot)``，各为 ``(3, 3)`` 数组。C 从 EMR→J2000，Cdot 为其时间导数。
+        ``(C, Cdot)``，各为 ``(3, 3)`` 数组。C 把 EMR 坐标换算到 J2000，Cdot 为其时间导数。
     """
     syn_axes = SynodicAxes(system.spice)
     return syn_axes.rotation_and_rate(et)
 
 
 def _jd_to_et(jd: float, system: EphemerisSystem) -> float:
-    """儒略日 → SPICE 历书时（秒）。
+    """把儒略日换算为 SPICE 历书时（秒）。
 
     输入 jd 为 TDB 儒略日（与 qiao JD0 约定一致），使用 JDTDB 格式
     避免 UTC/TDB 的 ~64 秒偏差。
@@ -74,10 +74,10 @@ def _jd_to_et(jd: float, system: EphemerisSystem) -> float:
 
 
 def tu_to_et(t_nd: float, context: RhoContext, system: EphemerisSystem) -> float:
-    """归一化时间 TU → SPICE 历书时（秒）。
+    """把归一化时间 TU 换算为 SPICE 历书时（秒）。
 
-    与 :meth:`NormalFormContext.tu_to_seconds` 命名族对称：后者停在 SI 秒，
-    本函数进一步经 SPICE ``str2et("... JDTDB")`` 转到历书时，供
+    与 :meth:`NormalFormContext.tu_to_seconds` 相对应：后者只换算到 SI 秒，
+    本函数再经 SPICE ``str2et("... JDTDB")`` 换算到历书时，供
     ``ForceModel`` 等 ET 驱动的力模型使用。
 
     Args:
@@ -122,7 +122,7 @@ def _compute_lp_state_j2000(
         f = -context.gamma
         return f * R_EM, f * V_EM
 
-    # L4 / L5：需要 C 矩阵做旋转（C 从 EMR→J2000）
+    # L4 / L5：需要 C 矩阵做旋转（C 把 EMR 坐标换算到 J2000）
     C, _Cdot = compute_emr_rotation(et, system)
     ang = -np.pi / 3.0 if point is LibrationPoint.L4 else np.pi / 3.0
     R_mat = np.array(
@@ -143,7 +143,7 @@ def rho_to_eci(
     context: RhoContext,
     system: EphemerisSystem,
 ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
-    """rho 无量纲坐标 → ECI（J2000, km, km/s）。
+    """把 rho 无量纲坐标换算为 ECI（J2000, km, km/s）。
 
     Args:
         rho_nd: 无量纲位置 ``(3,)``，以平动点为原点。
@@ -170,7 +170,7 @@ def rho_to_eci(
     rho_km = rho_nd * LU
     rhodot_km = rhodot_nd * LU / TU
 
-    # EMR → J2000（C 从 EMR→J2000）。v_LP 已是 J2000 速度，不再旋转。
+    # EMR 换算到 J2000（C 即 EMR 到 J2000 的旋转）。v_LP 已是 J2000 速度，不再旋转。
     r_eci = C @ rho_km + r_LP
     v_eci = C @ rhodot_km + Cdot @ rho_km + v_LP
 
@@ -184,7 +184,7 @@ def eci_to_rho(
     context: RhoContext,
     system: EphemerisSystem,
 ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
-    """ECI（J2000, km, km/s）→ rho 无量纲坐标。
+    """把 ECI（J2000, km, km/s）换算为 rho 无量纲坐标。
 
     Args:
         r_eci: J2000 位置 ``(3,)``，km。
@@ -208,7 +208,7 @@ def eci_to_rho(
     C, Cdot = compute_emr_rotation(et, system)
     r_LP, v_LP = _compute_lp_state_j2000(et, context, system)
 
-    # J2000 → EMR（C.T 从 J2000→EMR）。v_LP 已是 J2000 速度，逆变换时需转回 EMR。
+    # J2000 换算到 EMR（C.T 即 J2000 到 EMR 的旋转）。v_LP 已是 J2000 速度，逆变换时需转回 EMR。
     # rho_km = C.T @ (r_eci - r_LP)
     # rhodot_km = C.T @ v_eci - C.T @ Cdot @ rho_km - C.T @ v_LP
     rho_km = C.T @ (r_eci - r_LP)

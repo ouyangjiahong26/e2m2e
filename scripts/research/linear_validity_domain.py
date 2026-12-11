@@ -8,7 +8,7 @@
 ``rho_synodic`` 与相对 STM 外推 ``rho_synodic_linear`` 按分离量和弧长
 逐点比较。
 
-误差口径
+误差定义
 --------
 
 位置误差与速度误差都取相对值：
@@ -26,7 +26,7 @@ km/s 后计算。
 
 给定分离量网格与误差，阈值边界取误差不超过阈值的最大分离量。误差通常
 随分离量单调增大，边界落在两个相邻网格点之间时，在 log10 分离量与
-log10 误差上线性插值。所有网格点都超阈值时报告边界小于最小分离量，
+log10 误差上做线性插值。所有网格点都超阈值时报告边界小于最小分离量，
 所有网格点都在阈值内时报告边界不小于最大分离量，不把网格上限当成真实
 边界。弧长边界同理，在 log10 周期上插值。
 
@@ -47,7 +47,7 @@ STM 路径目标终值的位置差与速度差。绝对误差低于三倍数值�
 默认历元 2026-01-01T00:00:00 UTC，方向为径向与面内沿轨，分离量 0.1、1、
 10、100、1000 km，弧长 0.1、1、10 个频闪周期。默认力模型为 EGM96 地球
 10 阶、GRGM900C 月球 10 阶、地球与月球固体潮、太阳与金星木星第三体、
-炮弹光压与圆锥阴影，传播容差 1e-12。全模型很贵，调试时可降低
+炮弹光压与圆锥阴影，传播容差 1e-12。全模型计算量很大，调试时可降低
 ``--moon-degree``、关闭光压、减少方向或缩小网格。``--per-case-stm`` 让每个
 格点重新传播目标 STM 与追踪器状态，按相对 STM 定义计算相对状态，用于
 核对复用目标 STM 的快速路径。
@@ -325,7 +325,7 @@ def threshold_boundary(
     所有有效误差都在阈值内时返回最大网格值并标记 ``above_grid``，首个
     有效点就超阈值时返回 ``below_grid``。首次越界后又出现不超过阈值的
     格点时，边界仍取首次越界点，并把 ``non_monotonic`` 置真。边界落在
-    两个网格点之间时，在 log10 网格值与 log10 误差上线性插值，误差为零
+    两个网格点之间时，在 log10 网格值与 log10 误差上做线性插值，误差为零
     时直接取下方网格值。
 
     Args:
@@ -619,7 +619,7 @@ def _make_case_result(
     rho_initial: FloatArray,
     started: float,
 ) -> CaseResult:
-    """把误差与数值下限打包成结果。"""
+    """把误差与数值下限整理成结果。"""
     position_error, velocity_error, pos_denom, vel_denom, floor_used = relative_state_error(
         rho_linear,
         rho_nonlinear,
@@ -844,7 +844,7 @@ def _format_markdown(
     lines.append(f"- 分离方向：{', '.join(directions)}，初速度与目标相同，J2000 相对速度为零")
     lines.append(f"- 目标 STM：{'每格点重传' if config['per_case_stm'] else '按弧长复用'}")
     lines.append("")
-    lines.append("## 误差口径")
+    lines.append("## 误差定义")
     lines.append("")
     lines.append(
         "位置误差与非线性的相对状态都在同一历元换算到 km 后计算。分母取非线性"
@@ -1024,7 +1024,7 @@ def _parse_directions(value: str) -> tuple[str, ...]:
 def run_study(
     args: argparse.Namespace,
 ) -> tuple[list[CaseResult], list[_ArcContext], dict[str, Any]]:
-    """加载内核、构造参考轨迹并跑完整个网格。"""
+    """加载内核、构造参考轨迹并运行整个网格。"""
     started = time.perf_counter()
     spice = SPICEManager()
     kernel_dir = args.kernel_dir or default_kernel_dir()

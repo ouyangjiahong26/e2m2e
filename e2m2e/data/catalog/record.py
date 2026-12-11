@@ -1,18 +1,18 @@
 """轨道库记录格式：schema 常量、段数组键约定、记录校验与段序列化。
 
 一条 catalog 记录 = JSON 元数据 + 同名 NPZ 数组段（ADR 0031 决策 1）。
-schema v2（ADR 0045）：一条记录只载一条轨迹——任务轨道或转移轨道，
-绝不打捆（内容判别：``transfer_type`` 非空即转移轨道，否则任务轨道）；
+schema v2（ADR 0045）：一条记录只载一条轨迹，即任务轨道或转移轨道，
+绝不把多条轨迹并进一条记录（内容判别：``transfer_type`` 非空即转移轨道，否则任务轨道）。
 族是记录上的标签（``orbit_family`` + ``family_id`` +
 ``member_index``），整族经 ``family_id`` 过滤查询。轨道数据双段并存：
 ``cr3bp`` 段（Orbit 原生，无量纲 states/times）与 ``eph`` 段
-（EphemerisTable），各自可空；转移轨迹在 ``transfer`` 段（ADR 0040）；
+（EphemerisTable），各自可空。转移轨迹在 ``transfer`` 段（ADR 0040）。
 站保等结果附带的小数组（机动序列、统计表）在 ``result`` 段。
 ``has_cr3bp``/``has_ephemeris`` 只描述双段存在性，不描述 ``transfer``/
 ``result`` 段（转移记录两标志位均 False 而轨迹在 ``transfer`` 段）。
 
 分发包（v1 族束传输格式，ADR 0045 决策 8）的展开见 ``bundle.py``。
-记录文件是事实来源；本模块只定义格式，存储引擎见 ``store.py``。
+记录文件是事实来源。本模块只定义格式，存储引擎见 ``store.py``。
 """
 
 from __future__ import annotations
@@ -64,13 +64,13 @@ _RECORD_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 def validate_record_id(record_id: str) -> str:
-    """校验 record_id 是安全的文件名；非法形态按记录不存在处理。"""
+    """校验 record_id 是安全的文件名。非法形态按记录不存在处理。"""
     if not _RECORD_ID_RE.match(record_id) or ".." in record_id:
         raise RecordNotFoundError(f"记录不存在：{record_id!r}")
     return record_id
 
 
-#: 记录 schema 版本（ADR 0031 决策 1 自 1 起；v2 = 一轨一记录，ADR 0045）；
+#: 记录 schema 版本（ADR 0031 决策 1 自 1 起，v2 = 一轨一记录，ADR 0045）。
 #: 不兼容读取其他版本。
 SCHEMA_VERSION = 2
 
@@ -113,14 +113,14 @@ _CLASSIFICATION_KEYS = (
 
 @dataclass(frozen=True)
 class CatalogFilter:
-    """多维查询过滤条件；各维度可独立组合（逻辑与）。
+    """多维查询过滤条件，各维度可独立组合（逻辑与）。
 
     ``jacobi_min/max`` 与 ``amplitude_min/max`` 与记录的 [min, max] 区间
-    做相交匹配；记录对应维度为 ``None``（无该段数据）时不匹配区间过滤。
+    做相交匹配。记录对应维度为 ``None``（无该段数据）时不匹配区间过滤。
     ``tags`` 命中任一即匹配。transfer 维度（#574）：``transfer_type``
-    等值；``delta_v``/``tli_epoch`` 区间——仅数值历元（JD_TDB）可作
+    等值。``delta_v``/``tli_epoch`` 区间，仅数值历元（JD_TDB）可作
     区间过滤，UTC 字符串历元不入索引列。族维度（ADR 0045）：
-    ``family_id`` 等值——整族查询的句柄。
+    ``family_id`` 等值，用于整族查询。
     """
 
     orbit_family: str | None = None
@@ -156,16 +156,16 @@ def new_record_id() -> str:
 
 
 def validate_meta(meta: dict[str, Any]) -> None:
-    """校验记录元数据的 schema 版本与必备键；不合格抛 :class:`CatalogError`。
+    """校验记录元数据的 schema 版本与必备键。不合格抛 :class:`CatalogError`。
 
-    schema 版本先于必备键检查：旧版本产物优先按版本废弃报错，让
+    schema 版本先于必备键检查：旧版本的记录文件优先按版本废弃报错，让
     “删除后重算”的处置指引（ADR 0045 实现注）先于裸缺键清单到达用户。
     """
     version = meta.get("schema_version")
     if version != SCHEMA_VERSION:
         raise CatalogError(
-            f"不支持的记录 schema 版本：{version!r}（当前支持 {SCHEMA_VERSION}）；"
-            "旧产物不兼容读取，请删除后重算"
+            f"不支持的记录 schema 版本：{version!r}（当前支持 {SCHEMA_VERSION}）。"
+            "旧版本的记录文件不兼容读取，请删除后重算"
         )
     missing = [key for key in _META_REQUIRED_KEYS if key not in meta]
     if missing:
@@ -177,7 +177,7 @@ def validate_meta(meta: dict[str, Any]) -> None:
 
 
 def member_array_key(index: int, name: str) -> str:
-    """族成员数组键（``cr3bp/members/0003/states``；分发包段约定）。"""
+    """族成员数组键（``cr3bp/members/0003/states``，分发包段约定）。"""
     return f"{CR3BP_PREFIX}/members/{index:04d}/{name}"
 
 
@@ -207,13 +207,13 @@ def transfer_segment_arrays(
     times: np.ndarray,
     gcrs_trajectory: np.ndarray | None = None,
 ) -> dict[str, np.ndarray]:
-    """转移轨迹段数组（#574；#584 增 gcrs_km 惯性段）。
+    """转移轨迹段数组（#574，#584 增 gcrs_km 惯性段）。
 
-    ``states`` 为 ADR 0040 契约下的轨迹数据：HMN/LGA/WSB/PCN 为会合系物理
+    ``states`` 为 ADR 0040 接口约定下的轨迹数据：HMN/LGA/WSB/PCN 为会合系物理
     km/km/s (n, 6)，low_thrust 暂为力模型状态 (M, 7)（state_frame 标量
-    注明数据系）；``times`` 为 TLI 起算秒 (n,)，与 states 逐行对齐。
-    ``gcrs_trajectory`` 非空时另存 ``states_gcrs_km``——地心惯性（GCRS
-    约定）km/km/s (n, 6)，与 states 同行、共享 times（时刻不双份）；
+    注明数据系）。``times`` 为 TLI 起算秒 (n,)，与 states 逐行对齐。
+    ``gcrs_trajectory`` 非空时另存 ``states_gcrs_km``，即地心惯性（GCRS
+    约定）km/km/s (n, 6)，与 states 同行、共享 times（时刻不双份）。
     段键内嵌数据系词汇值 gcrs_km，即该段的 frame 标注。
     """
     arrays = {
@@ -226,7 +226,7 @@ def transfer_segment_arrays(
 
 
 def numeric_or_none(value: Any) -> float | None:
-    """数值安全转换：int/float（非 bool）且有限 → float，否则 None。
+    """数值安全转换：int/float（非 bool）且有限时转为 float，否则 None。
 
     索引列与摘要共用：``tli_epoch`` 可为 UTC 字符串（不落数值列）、
     ``delta_v`` 零结果为 inf（不入索引），均归一为 None。
@@ -238,7 +238,7 @@ def numeric_or_none(value: Any) -> float | None:
 
 
 def ephemeris_segment_arrays(ephemeris: EphemerisTable) -> dict[str, np.ndarray]:
-    """星历段数组（EphemerisTable 全字段；``raw_text`` 不落盘）。"""
+    """星历段数组（EphemerisTable 全字段，``raw_text`` 不写入文件）。"""
     arrays: dict[str, np.ndarray] = {
         f"{EPHEMERIS_PREFIX}/year": np.asarray(ephemeris.year),
         f"{EPHEMERIS_PREFIX}/month": np.asarray(ephemeris.month),
@@ -256,7 +256,7 @@ def ephemeris_segment_arrays(ephemeris: EphemerisTable) -> dict[str, np.ndarray]
 
 
 def ephemeris_from_arrays(arrays: dict[str, np.ndarray]) -> EphemerisTable:
-    """从记录数组段重建 :class:`EphemerisTable`；缺星历段抛 :class:`CatalogError`。"""
+    """从记录数组段重建 :class:`EphemerisTable`。缺星历段抛 :class:`CatalogError`。"""
     prefix = f"{EPHEMERIS_PREFIX}/"
     try:
         return EphemerisTable(

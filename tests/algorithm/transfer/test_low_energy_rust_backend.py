@@ -1,4 +1,4 @@
-"""低能流形配对 Rust 后端的公开契约测试。"""
+"""低能流形配对 Rust 后端的公开接口约定测试。"""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ def test_patch_manifolds_rust_matches_explicit_python_and_preserves_ties() -> No
 def test_patch_manifolds_default_rust_failure_does_not_fall_back(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """默认 Rust 配对的扩展错误直接上抛，绝不偷偷改跑 Python。"""
+    """默认 Rust 配对的扩展错误直接上抛，不静默改跑 Python。"""
     from e2m2e.algorithm.transfer import low_energy as low_energy_backends
 
     def unavailable(*args, **kwargs):  # noqa: ANN002, ANN003

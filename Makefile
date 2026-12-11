@@ -7,7 +7,7 @@
 
 # ---------- Python / uv ----------
 
-# Windows 官方 Python 只装 python.exe（无 python3 命令），Linux 惯例为 python3；
+# Windows 官方 Python 只装 python.exe（无 python3 命令），Linux 惯例为 python3。
 # 均可用命令行 `make PYTHON=...` 覆盖。
 ifeq ($(OS),Windows_NT)
 PYTHON ?= python
@@ -21,10 +21,10 @@ VENV_PYTHON ?= .venv/Scripts/python.exe
 else
 VENV_PYTHON ?= .venv/bin/python
 endif
-# --no-sync：uv run 默认先同步环境（触发 editable 构建），与 maturin develop 重复；
+# --no-sync：uv run 默认先同步环境（触发 editable 构建），与 maturin develop 重复。
 # 依赖由 make dev 显式同步，此处一律跳过（与 CI 的 uv run --no-sync 模式一致）。
-# 注：mypy/pytest 一律经 `python -m` 调用——Windows 上 uv 的 console-script 垫片
-# 可能报 "trampoline failed to canonicalize script path"；ruff 为原生 exe 不受影响。
+# 注：mypy/pytest 一律经 `python -m` 调用。Windows 上 uv 的 console-script 垫片
+# 可能报 "trampoline failed to canonicalize script path"。ruff 为原生 exe 不受影响。
 UV     := uv run --no-sync
 
 # ---------- 环境导出：CSPICE_DIR / LIBCLANG_PATH（cspice-rs-sys 构建依赖） ----------
@@ -73,7 +73,7 @@ catalog-baseline:  ## 重新生成 CR3BP 基线数据集（仓库回归夹具与
 	@test -x "$(VENV_PYTHON)" || { echo "未找到 $(VENV_PYTHON)，先跑 make dev" >&2; exit 1; }
 	$(VENV_PYTHON) scripts/generate_catalog_baseline.py
 
-mbse:  ## 重新生成 MBSE 受管产物与漂移清单（docs/reference/mbse/generated）
+mbse:  ## 重新生成 MBSE 受管生成文件与漂移清单（docs/reference/mbse/generated）
 	$(UV) python scripts/generate_mbse_diagrams.py
 
 # Rust 依赖由入库的 Cargo.lock 固定（ADR 0072）：会解析依赖的 cargo 与 maturin
@@ -89,9 +89,9 @@ dev-release: setup  ## 同 dev，以 --release 构建（性能基准 / 长期预
 test: test-rust test-python  ## 全量测试（Rust 工作区 + Python）
 
 # cargo test 不启用 extension-module，测试 EXE 需运行时加载 python3.dll
-#（issue #495）；虚拟环境 Scripts/ 没有该 DLL，必须由 Python 安装根目录提供。
+#（issue #495）。虚拟环境 Scripts/ 没有该 DLL，必须由 Python 安装根目录提供。
 # 探测放在 recipe 中执行：仅在跑 Rust 测试时求值，失败即终止，不影响其他目标。
-# Windows 分支按 POSIX sh 编写（Git Bash/Scoop make）；PATH 采用 Windows 原生
+# Windows 分支按 POSIX sh 编写（Git Bash/Scoop make）。PATH 采用 Windows 原生
 # 路径与分号，MSYS 会在启动原生 cargo 前转换为 Windows loader 可识别的形式。
 ifeq ($(OS),Windows_NT)
 TEST_RUST = set -e; \
@@ -100,9 +100,9 @@ TEST_RUST = set -e; \
 	cargo test --workspace --locked -- --test-threads=1
 else
 # Linux 分支（#495 同理）：cargo test 不经 maturin，pyo3 直接链接 libpython。
-# 一要钉住项目 venv 解释器（PYO3_PYTHON，与 maturin develop 同源）：PATH 上的
+# 一要固定使用项目 venv 解释器（PYO3_PYTHON，与 maturin develop 同源）：PATH 上的
 # python3 与 venv 版本不符时会发出 -lpythonX.Y 链接失败（发行版 Python 甚至
-# 无共享库）；二要把解释器 LIBDIR 注入 loader 路径（LD_LIBRARY_PATH）：测试
+# 无共享库）。二要把解释器 LIBDIR 注入 loader 路径（LD_LIBRARY_PATH）：测试
 # EXE 运行时加载 libpythonX.Y.so，uv 管理的 CPython 不在默认 loader 路径。
 # 探测在 recipe 中求值：仅在跑 Rust 测试时执行，失败即终止，不影响其他目标。
 TEST_RUST = set -e; \
@@ -118,7 +118,7 @@ endif
 test-rust:  ## Rust 工作区测试（串行）
 	$(TEST_RUST)
 
-test-python:  ## Python 测试（默认 xdist 并行；含 spice-gated，需先 make setup 拉内核）
+test-python:  ## Python 测试（默认 xdist 并行。含 spice-gated，需先 make setup 拉内核）
 	$(UV) python -m pytest tests/ -n $(PYTEST_WORKERS) --dist $(PYTEST_DIST)
 
 # 命令集须与 .gitlab-ci.yml 的 lint 与 typecheck 两个作业保持对齐（CI 不调用 make），改动任一边时同步另一边。
@@ -135,7 +135,7 @@ check:  ## 格式 + lint + 结构/架构门禁 + 类型检查与 ABI、发版版
 	$(UV) python scripts/check_math_symbols.py
 	$(UV) python scripts/check_doc_style.py
 	$(UV) python scripts/check_mbse_drift.py
-	# tests/_meta 是架构契约的静态检查，不构建扩展也不读内核（ADR 0021 修订 #899）。
+	# tests/_meta 是架构约定的静态检查，不构建扩展也不读内核（ADR 0021 修订 #899）。
 	$(UV) python -m pytest tests/_meta
 	$(UV) python -m mypy e2m2e/ --ignore-missing-imports
 
@@ -147,7 +147,7 @@ fmt:  ## 就地格式化（Rust + Python）
 # 在线文档站（ADR 0077）：VuePress 2 + vuepress-theme-hope。参考层由
 # scripts/gen_docs.py 从源码 docstring 与字段描述静态生成，构建机不导入项目
 # 本体，也不需要 Rust 与 SPICE。Node 版本由 docs/package-lock.json 锁定。
-docs:  ## 构建在线文档站（VuePress；产物 public/）
+docs:  ## 构建在线文档站（VuePress，生成文件在 public/）
 	$(PYTHON) scripts/gen_docs.py
 	cd docs && npm install --no-audit --no-fund
 	cd docs && npm run build
@@ -158,7 +158,7 @@ docs:  ## 构建在线文档站（VuePress；产物 public/）
 # 匿名不可读。twine 的用户名任意，密码取个人或部署令牌。
 REGISTRY := https://gitlab.cislunarspace.cn/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi
 
-dist:  ## 构建当前平台 wheel（内部发行产物，不发 sdist）
+dist:  ## 构建当前平台 wheel（内部发行文件，不发 sdist）
 	$(UV) maturin build --release --locked --out dist
 
 publish: dist  ## 上传 dist/ 的 wheel 到自建 GitLab 包仓库（需 GITLAB_TOKEN）
@@ -166,8 +166,8 @@ publish: dist  ## 上传 dist/ 的 wheel 到自建 GitLab 包仓库（需 GITLAB
 	TWINE_USERNAME=$${GITLAB_USER:-token} TWINE_PASSWORD=$${GITLAB_TOKEN} \
 		$(UV) --with twine python -m twine upload --repository-url $(REGISTRY) dist/*.whl
 
-clean:  ## 清理 Rust 构建产物（保留 .cspice / kernels 缓存）
+clean:  ## 清理 Rust 构建输出（保留 .cspice / kernels 缓存）
 	cargo clean
 
-clean-tests:  ## 清理 tests/ 幽灵目录与 __pycache__（#603；配套门禁在 tests/_meta）
+clean-tests:  ## 清理 tests/ 幽灵目录与 __pycache__（#603，配套门禁在 tests/_meta）
 	$(PYTHON) scripts/clean_test_residue.py --fix

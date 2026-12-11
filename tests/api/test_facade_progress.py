@@ -1,8 +1,8 @@
 """长任务进度回调测试（#576 Phase 1）：Facade 进度形参 + 语义。
 
-进度契约：``progress_callback(fraction, message=None)``，fraction in [0, 1]
-单调不减（0 = 开始，1 = 完成）；WSB 后端把既有网格 delta 回调映射到
-(0.1, 0.9) 区间；回调异常不得中断计算；不传回调时签名向后兼容。
+进度回调的约定：``progress_callback(fraction, message=None)``，fraction in [0, 1]
+单调不减（0 = 开始，1 = 完成）。WSB 后端把既有网格 delta 回调映射到
+(0.1, 0.9) 区间。回调异常不得中断计算。不传回调时签名向后兼容。
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ def _patch_transfer_orbit(monkeypatch, deltas):
 
 class TestTransferDesignProgress:
     def test_wsb_search_deltas_map_to_monotone_fractions(self, monkeypatch):
-        """WSB 网格 delta → (0.1, 0.9) 区间分数；起止两端必然上报。"""
+        """WSB 网格 delta 换算为 (0.1, 0.9) 区间分数。起止两端必然上报。"""
         received = _patch_transfer_orbit(monkeypatch, deltas=[10, 20])
         seen: list[tuple[float, str | None]] = []
 
@@ -78,7 +78,7 @@ class TestTransferDesignProgress:
         assert fractions[-1] == 1.0
         assert fractions == sorted(fractions)
         assert any(0.0 < fraction < 1.0 for fraction in fractions)
-        # WSB 网格 delta 回调确实穿到了算法层
+        # WSB 网格 delta 回调确实传到了算法层
         assert received and received[0] is not None
 
     def test_without_callback_is_backward_compatible(self, monkeypatch):

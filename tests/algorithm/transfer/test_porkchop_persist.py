@@ -52,7 +52,7 @@ def leo_geo():
 
 
 def _small_grid(leo_geo) -> PorkchopData:
-    """5×7 LEO→GEO 网格（含 NaN 组合）。"""
+    """LEO 到 GEO 的 5×7 网格（含 NaN 组合）。"""
     dep, arr = leo_geo
     t_dep = np.linspace(0.0, 3600.0, 5)
     tof = np.linspace(900.0, 3600.0, 7)
@@ -63,7 +63,7 @@ class TestSqlitePersist:
     """SQLite 存档：往返等价、多 scan 累积、元数据。"""
 
     def test_roundtrip_numeric_equal(self, leo_geo, tmp_path):
-        """写入再读回，数值完全等价（含 NaN→NULL→NaN）。"""
+        """写入再读回，数值完全等价（含 NaN 存为 NULL 再读回 NaN）。"""
         data = _small_grid(leo_geo)
         db = tmp_path / "porkchop.db"
         scan_id = data.to_sqlite(db, orbit_pair="LEO->GEO", direction="short")
@@ -150,7 +150,7 @@ class TestParetoFront:
         assert front.dv2.shape == front.total.shape
 
     def test_front_total_decreasing_with_tof(self, leo_geo):
-        """LEO→GEO 经典形态：前沿上 total 随 tof 增加而下降。"""
+        """LEO 到 GEO 转移的经典形态：前沿上 total 随 tof 增加而下降。"""
         data = _small_grid(leo_geo)
         front = pareto_front(data)
         order = np.argsort(front.tof)
@@ -177,13 +177,13 @@ class TestParetoFront:
         """自定义目标字段 (dv1, tof)：dv1 与 tof 此消彼长，前沿 2 点。"""
         t_dep = np.array([0.0, 1.0])
         tof = np.array([1.0, 2.0])
-        # dv1 随 tof 递减：tof=1 时 dv1=1.0，tof=2 时 dv1=0.5 → 两点互非支配
+        # dv1 随 tof 递减：tof=1 时 dv1=1.0，tof=2 时 dv1=0.5，故两点互非支配
         dv1 = np.array([[1.0, 0.5], [1.2, 0.7]])
         dv2 = np.array([[0.5, 0.25], [0.6, 0.35]])
         total = dv1 + dv2
         data = PorkchopData(t_dep=t_dep, tof=tof, dv1=dv1, dv2=dv2, total=total)
         front = pareto_front(data, objectives=("dv1", "tof"))
-        # (tof=1, dv1=1.0) tof 最小；(tof=2, dv1=0.5) dv1 最小 → 都在前沿
+        # (tof=1, dv1=1.0) tof 最小。(tof=2, dv1=0.5) dv1 最小，都在前沿
         assert front.total.shape[0] == 2
 
 
@@ -233,7 +233,7 @@ class TestQuery:
             data.query(0.5, 5.0)
 
     def test_query_scan_from_sqlite(self, leo_geo, tmp_path):
-        """SQLite 路径：写入→query_scan→与内存 query 一致。"""
+        """SQLite 路径：先写入，再经 query_scan 查询，结果与内存 query 一致。"""
         data = _small_grid(leo_geo)
         db = tmp_path / "porkchop.db"
         scan_id = data.to_sqlite(db, orbit_pair="LEO->GEO")
@@ -245,7 +245,7 @@ class TestQuery:
         assert actual == pytest.approx(expected)
 
     def test_leo_geo_query_smooth(self, leo_geo):
-        """LEO→GEO 真实网格：霍曼谷区附近插值平滑。"""
+        """LEO 到 GEO 的真实网格：霍曼谷区附近插值平滑。"""
         dep, arr = leo_geo
         r1, r2 = 7000.0, 42164.0
         a_t = (r1 + r2) / 2

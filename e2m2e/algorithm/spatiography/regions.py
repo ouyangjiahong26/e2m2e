@@ -2,15 +2,15 @@
 
 五区分类体系与判定函数（论文 §5 Table 1、附录 B Table 4、§3.2 五拓扑）。
 
-命名铁律（论文 §2.6，ADR 0041）：``Cislunar`` 只用于两个带级区域、绝不作
-伞式值；整个地月耦合环境的总称是 geolunar space / Earth-Moon system space；
-不得以 GEO 作任何判据；L1 属 cislunar 侧、L2 属 translunar 侧、L3/L4/L5
+命名规则（论文 §2.6，ADR 0041）：``Cislunar`` 只用于两个带级区域、绝不作
+伞式值。整个地月耦合环境的总称是 geolunar space / Earth-Moon system space。
+不得以 GEO 作任何判据。L1 属 cislunar 侧、L2 属 translunar 侧、L3/L4/L5
 属 system equilibria。
 
-多标签设计（论文校验结论）：分区边界存在 deliberate overlap——Table 1 自身
-中 5:4 zeta（0.86）落在 circumlunar 包络 [L1, L2] 内、L2 与 4:5 zeta 同值、a_TP 与
-地球 SOI 落在 translunar 带内部，circumlunar "cuts across the sequence"。
-因此分类器返回**有序标签列表**而非单值；``include_overlaps=False`` 时按
+多标签设计（论文校验结论）：分区边界有意重叠，Table 1 自身中 5:4 zeta（0.86）
+落在 circumlunar 包络 [L1, L2] 内、L2 与 4:5 zeta 同值、a_TP 与地球 SOI 落在
+translunar 带内部，circumlunar "cuts across the sequence"。因此分类器返回有序
+标签列表而非单值。``include_overlaps=False`` 时按
 优先序（terrestrial > 内带 > circumlunar > 外带 > translunar > heliocentric）
 取主标签。
 """
@@ -58,7 +58,7 @@ class RegionId(enum.IntEnum):
     HELIOCENTRIC = 5
 
 
-#: 区域 id → 名称（MCP 响应 legend 用；snake_case，语义与论文一致）。
+#: 区域 id 对应的名称（MCP 响应 legend 用，snake_case，语义与论文一致）。
 REGION_LEGEND: dict[int, str] = {
     int(RegionId.TERRESTRIAL): "terrestrial",
     int(RegionId.CISLUNAR_INNER_SECULAR): "cislunar_inner_secular",
@@ -68,16 +68,16 @@ REGION_LEGEND: dict[int, str] = {
     int(RegionId.HELIOCENTRIC): "heliocentric",
 }
 
-#: Table 4 制图分区带（a/a_moon，附录 B；区限为 Gallardo separatrix-edge 包络，
+#: Table 4 制图分区带（a/a_moon，附录 B，区限为 Gallardo separatrix-edge 包络，
 #: 相邻区端部有意重叠）。secular_cislunar 上缘 0.35 与 Table 1 的 5:1 zeta=0.34
-#: 差 0.01 属两表口径差，分类器按所选 reference 各自忠实复现。
+#: 差 0.01 属两表定义的差别，分类器按所选 reference 各自忠实复现。
 _TABLE4_BANDS: tuple[tuple[float, float], ...] = (
-    (0.13, 0.35),  # secular_cislunar → CISLUNAR_INNER_SECULAR
-    (0.33, 0.89),  # cislunar_resonant → CISLUNAR_OUTER_RESONANT
-    (0.84, 1.16),  # circumlunar_gateway → CIRCUMLUNAR
-    (1.08, 2.03),  # inner_translunar → TRANSLUNAR
-    (1.91, 3.34),  # outer_translunar → TRANSLUNAR
-    (3.03, 3.90),  # translunar_fringe → TRANSLUNAR
+    (0.13, 0.35),  # secular_cislunar 对应 CISLUNAR_INNER_SECULAR
+    (0.33, 0.89),  # cislunar_resonant 对应 CISLUNAR_OUTER_RESONANT
+    (0.84, 1.16),  # circumlunar_gateway 对应 CIRCUMLUNAR
+    (1.08, 2.03),  # inner_translunar 对应 TRANSLUNAR
+    (1.91, 3.34),  # outer_translunar 对应 TRANSLUNAR
+    (3.03, 3.90),  # translunar_fringe 对应 TRANSLUNAR
 )
 _TABLE4_TO_REGION: tuple[RegionId, ...] = (
     RegionId.CISLUNAR_INNER_SECULAR,
@@ -131,9 +131,9 @@ def table4_bands(constants: PrimerConstants = PRIMER_DEFAULTS) -> Table4Bands:
 
 
 def primer_cr3bp_system(constants: PrimerConstants = PRIMER_DEFAULTS) -> CR3BPSystem:
-    """构造 Primer 口径的地月 CR3BP 系统（mu_bar、a_moon 自洽特征尺度）。
+    """构造按 Primer 取值的地月 CR3BP 系统（mu_bar、a_moon 自洽特征尺度）。
 
-    与 ``tests/conftest.py`` 的 ``earth_moon_system``（DE421 基准）口径不同：
+    与 ``tests/conftest.py`` 的 ``earth_moon_system``（DE421 基准）所用常数不同：
     此处 mu_bar = GM_moon/(GM_earth+GM_moon)、特征长度 a_moon = 383397.7725 km、特征周期
     2 pi/n（n = sqrt((GM_earth+GM_moon)/a_moon^3)）。Jacobi 常数约定为 Parker 式
     C = 2U - v^2（无常数项），与论文 §6.1 一致。
@@ -151,8 +151,8 @@ def jacobi_critical_values(
     """五个平动点处的临界 Jacobi 值 C1..C5（Case I–V 分级用）。
 
     平动点用现有精确求根（``compute_libration_points``，scipy fsolve）。
-    论文 §5 标称值 57868/64347 km 为级数近似口径（且质量参数取 GM_moon/GM_earth），
-    与精确求根差 1.2–2.3%；本库以精确值为准，论文值作文档注记（ADR 0041）。
+    论文 §5 标称值 57868/64347 km 为级数近似所得（且质量参数取 GM_moon/GM_earth），
+    与精确求根差 1.2–2.3%。本库以精确值为准，论文值作文档注记（ADR 0041）。
     """
     sys = system if system is not None else primer_cr3bp_system(constants)
     sys.compute_libration_points()
@@ -175,7 +175,7 @@ def jacobi_topology_case(
     """Hill 区域五拓扑分级（论文 §3.2 Case I–V）。
 
     Returns:
-        (case, open_necks)：case in 1..5；open_necks 为已开启颈口列表
+        (case, open_necks)：case in 1..5。open_necks 为已开启颈口列表
         （元素取 ``"L1"``/``"L2"``，Case IV 起外加 ``"L3"`` 语义上的外域
         连通，论文按 C4=C5 处理，这里只报告 L1/L2 颈）。
     """
@@ -201,18 +201,18 @@ def classify_by_semi_major_axis(
     constants: PrimerConstants = PRIMER_DEFAULTS,
     system: CR3BPSystem | None = None,
 ) -> list[int]:
-    """按 osculating 半长轴（以 a_moon 归一）判定地心轨道所处分区。
+    """按 密切半长轴（以 a_moon 归一）判定地心轨道所处分区。
 
     Args:
-        a_over_a_moon: a/a_moon（地心 osculating 半长轴，月球平均半长轴归一）。
-        reference: ``"table1"``（分区语义，论文 Table 1 口径）或
-            ``"table4"``（附录 B 六制图带口径，含 deliberate-overlap）。
+        a_over_a_moon: a/a_moon（地心 密切半长轴，月球平均半长轴归一）。
+        reference: ``"table1"``（分区语义，按论文 Table 1 的定义）或
+            ``"table4"``（附录 B 六制图带的定义，含有意重叠）。
         include_overlaps: False 时只返回主标签（优先序见模块 docstring）。
         constants: Primer 常数集（r_L、a_TP、r_H 由其解析派生）。
         system: 复用已构造的 Primer CR3BP 系统（缺省自建，用于 L1/L2）。
 
     Returns:
-        区域 id 列表（:data:`REGION_LEGEND` 的键），升序；重叠带多值。
+        区域 id 列表（:data:`REGION_LEGEND` 的键），升序。重叠带多值。
 
     Raises:
         ValueError: reference 不受支持。
@@ -274,7 +274,7 @@ def classify_by_semi_major_axis(
 
 @dataclass(frozen=True)
 class StateDiagnostics:
-    """单状态分区诊断（classify_state 的返回值，状态契约三元组齐备）。"""
+    """单状态分区诊断（classify_state 的返回值，状态约定三元组齐备）。"""
 
     status: ConvergenceState
     cause: FailureCause
@@ -314,7 +314,7 @@ def classify_state(
         system: 复用 Primer CR3BP 系统（缺省自建）。
 
     Returns:
-        :class:`StateDiagnostics`：地心距/月心距、osculating a（绕 GM_earth 二体
+        :class:`StateDiagnostics`：地心距/月心距、密切半长轴 a（绕 GM_earth 二体
         闭合式 a = 1/(2/r - v^2/GM_earth)）、Jacobi 值与 Case、分区多标签。
 
     Raises:
@@ -322,7 +322,7 @@ def classify_state(
     """
     if frame not in ("synodic_barycentric_km", "synodic_barycentric_nd"):
         raise ValueError(
-            f"不支持的 frame={frame!r}；当前支持 synodic_barycentric_km/"
+            f"不支持的 frame={frame!r}。当前支持 synodic_barycentric_km/"
             "synodic_barycentric_nd（gcrs_km 待星历批次接入，见 ADR 0041）"
         )
     arr = np.asarray(state, dtype=float)
@@ -386,10 +386,10 @@ def classify_state(
 class IntervalStateDiagnostics:
     """状态盒分区诊断（classify_state_interval 的返回值，区间界输出）。
 
-    各诊断量为 ``(lo, hi)`` 区间：判据链（地心距、月心距、osculating 半长
+    各诊断量为 ``(lo, hi)`` 区间：判据链（地心距、月心距、密切半长
     轴、Jacobi 常数）在截断阶 Taylor 多项式下的保守包围。``zone_ids_possible``
     为区间可能触及的全部分区（含跨界歧义），``zone_ids_certain`` 为区间整体
-    落入的分区（possible 子集）；``topology_case_min``/``topology_case_max``
+    落入的分区（possible 子集）。``topology_case_min``/``topology_case_max``
     为 Hill 拓扑 Case 区间界，``ambiguous_critical_values`` 显式列出被区间
     严格跨越的临界 Jacobi 值。
     """
@@ -420,21 +420,21 @@ def classify_by_semi_major_axis_interval(
     constants: PrimerConstants = PRIMER_DEFAULTS,
     system: CR3BPSystem | None = None,
 ) -> tuple[tuple[int, ...], tuple[int, ...]]:
-    """按 osculating 半长轴区间（a/a_moon 口径）判定分区的 possible/certain 双标签。
+    """按 密切半长轴区间（以 a_moon 归一）判定分区的 possible/certain 双标签。
 
     点版判据（:func:`classify_by_semi_major_axis`）逐条区间化：possible 为
-    区间与带相交，certain 为区间整体含于带；阈值与点版同式重算（L1/L2 由
+    区间与带相交，certain 为区间整体含于带。阈值与点版同式重算（L1/L2 由
     平动点求根派生，不做硬编码）。
 
     Args:
-        a_bounds: ``(lo, hi)`` 半长轴区间；hi 可为 inf（盒内含逃逸态）。
+        a_bounds: ``(lo, hi)`` 半长轴区间。hi 可为 inf（盒内含逃逸态）。
         reference: 同 :func:`classify_by_semi_major_axis`。
         constants: Primer 常数集（r_L、r_H 由其解析派生）。
         system: 复用已构造的 Primer CR3BP 系统（缺省自建，用于 L1/L2）。
 
     Returns:
         ``(possible, certain)``：各为升序区域 id 元组（:data:`REGION_LEGEND`
-        的键）；certain 必为 possible 子集。
+        的键）。certain 必为 possible 子集。
 
     Raises:
         ValueError: reference 不受支持。
@@ -476,7 +476,7 @@ def classify_by_semi_major_axis_interval(
             )
         )
         # 点版各判据的区间化：hits = 区间与带相交（possible），inside =
-        # 区间整体含于带（certain）；含等号口径与点版边界一致。
+        # 区间整体含于带（certain）。含等号的约定与点版边界一致。
         _add(RegionId.TERRESTRIAL, x_lo < r_l, x_hi < r_l)
         _add(
             RegionId.CISLUNAR_INNER_SECULAR,
@@ -515,8 +515,8 @@ def jacobi_topology_case_interval(
 
     Returns:
         ``(case_min, case_max, ambiguous)``：C 上界给最小 Case、下界给最大
-        Case（C 越大零速面越闭合）；ambiguous 为被区间严格内部跨越的临界值
-        名（只查 C1..C4，与点版 :func:`jacobi_topology_case` 口径一致）。
+        Case（C 越大零速面越闭合）。ambiguous 为被区间严格内部跨越的临界值
+        名（只查 C1..C4，与点版 :func:`jacobi_topology_case` 的判定规则一致）。
     """
     c_lo, c_hi = c_bounds
     case_min, _ = jacobi_topology_case(c_hi, critical_values)
@@ -535,18 +535,18 @@ def classify_state_interval(
     constants: PrimerConstants = PRIMER_DEFAULTS,
     system: CR3BPSystem | None = None,
 ) -> IntervalStateDiagnostics:
-    """对标称会合系状态加对角不确定度盒做区间化分区诊断（issue #785）。
+    """给标称会合系状态加对角不确定度盒做区间化分区诊断（issue #785）。
 
-    判据链（瞬时地心/月心距、osculating 半长轴、Jacobi 常数）在标称点按
+    判据链（瞬时地心/月心距、密切半长轴、Jacobi 常数）在标称点按
     ``truncation_order`` 阶截断 Taylor 多项式展开（#784 DA 原语），经保守
     包围得区间后与分带阈值、C1–C5 临界值比较，输出带界的 possible/certain
     多标签与显式跨界歧义。
 
-    口径注意：区间包围的是判据的 **k 阶截断 Taylor 多项式**（``Da.bound()``
-    对自变量域 [-1,1]^6 的保守包围），不是解析函数的验证性包围；截断余项
+    区间包围的是判据的 k 阶截断 Taylor 多项式（``Da.bound()``
+    对自变量域 [-1,1]^6 的保守包围），不是解析函数的验证性包围。截断余项
     O(|h|^{k+1})，半宽越小包围越紧。``half_widths`` 全零时退化为点判定，
     逐位复用 :func:`classify_state`（DA 路径的浮点求和序不保证与点版逐位
-    相同，零宽锚点由委托实现保证一致）。
+    相同，宽度为零的锚点由委托实现保证一致）。
 
     Args:
         state: 标称 6 维状态 [x, y, z, vx, vy, vz]，frame 语义同
@@ -554,7 +554,7 @@ def classify_state_interval(
         half_widths: 对角盒各分量半宽 [hx, hy, hz, hvx, hvy, hvz]，与
             state 同 frame 同单位，各分量 >= 0。
         reference: 同 :func:`classify_by_semi_major_axis`。
-        truncation_order: DA 截断阶， >= 1；每次调用重建进程级 DA 上下文
+        truncation_order: DA 截断阶， >= 1。每次调用重建进程级 DA 上下文
             （当前 Python 侧无跨调用持有 Da 对象的其他路径）。
         constants: Primer 常数集。
         system: 复用 Primer CR3BP 系统（缺省自建）。
@@ -570,7 +570,7 @@ def classify_state_interval(
     """
     if frame not in ("synodic_barycentric_km", "synodic_barycentric_nd"):
         raise ValueError(
-            f"不支持的 frame={frame!r}；当前支持 synodic_barycentric_km/"
+            f"不支持的 frame={frame!r}。当前支持 synodic_barycentric_km/"
             "synodic_barycentric_nd（gcrs_km 待星历批次接入，见 ADR 0041）"
         )
     arr = np.asarray(state, dtype=float)
@@ -587,7 +587,7 @@ def classify_state_interval(
     c = constants
     sys = system if system is not None else primer_cr3bp_system(constants)
 
-    # 零宽锚：半宽全零退化为点判定（include_overlaps=True 口径），各标量
+    # 宽度为零的锚点：半宽全为零时退化为点判定（include_overlaps=True），各标量
     # 复制为退化区间，状态三元组照抄。
     if not bool(np.any(widths > 0.0)):
         diag = classify_state(
@@ -656,9 +656,9 @@ def classify_state_interval(
     cj_lo, cj_hi = cj_da.bound()
     d_lo, d_hi = denom.bound()
 
-    # a(D) = 1/D 在 D > 0 单调递减：整盒非正 → 全逃逸（a = inf，镜像点版对
-    # 非有限 a 跳过分带的语义，zones 置空）；区间跨 0 → 上界无界；整盒为正
-    # → 双侧有界（端点取对侧倒数）。
+    # a(D) = 1/D 在 D > 0 单调递减。整盒非正时全部逃逸（a = inf，同点版，
+    # 非有限 a 不做分带，zones 置空）。区间跨 0 时上界无界。整盒为正时双侧
+    # 有界（端点取对侧倒数）。
     possible_zones: tuple[int, ...] = ()
     certain_zones: tuple[int, ...] = ()
     if d_hi <= 0.0:

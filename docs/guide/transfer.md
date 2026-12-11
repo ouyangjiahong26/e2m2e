@@ -93,7 +93,7 @@ print(result.status.name, result.delta_v_total_km_s, result.fuel_kg, result.n_it
 
 `lunar_gravity_assist` 与 `weak_stability_boundary` 的 `target_ephemeris` 要会合系物理单位状态（km、km/s），编排器随后再除以单位做无量纲化。
 
-设计响应的 `states` 是无量纲会合系状态，按固定长度单位 384400 km 与速度单位 1.0245 km/s 换算后即可传入。坐标转换的 `j2000_to_synodic` 输出同样无量纲，但长度单位是当刻地月距离，速度单位随历元变化。构造目标星历时用设计响应的 `states`，两套无量纲口径不要混用。
+设计响应的 `states` 是无量纲会合系状态，按固定长度单位 384400 km 与速度单位 1.0245 km/s 换算后即可传入。坐标转换的 `j2000_to_synodic` 输出同样无量纲，但长度单位是当刻地月距离，速度单位随历元变化。构造目标星历时用设计响应的 `states`，两套无量纲单位不要混用。
 
 `target_ephemeris` 接受 `ndarray`（n, 6）、`NominalOrbit` 或 `EphemerisTable`，后两者按其中的数值原样取用，不做系转换。传二维 list 会报 `TRANSFER_FAILED`。
 
@@ -113,7 +113,7 @@ print(result.status.name, result.delta_v_total_km_s, result.fuel_kg, result.n_it
 
 ## 长任务
 
-`transfer_design`、`mission_architecture_search` 与 `low_thrust_preliminary` 标记为长任务。经 MCP、CLI 或 sidecar 调用时跑在 worker 子进程里，取消即 kill 子进程。进程内调用是同步的，可以用 `progress_callback` 收进度，形状为 `cb(fraction, message)`。
+`transfer_design`、`mission_architecture_search` 与 `low_thrust_preliminary` 标记为长任务。经 MCP、CLI 或 sidecar 调用时在 worker 子进程里执行，取消即 kill 子进程。进程内调用是同步的，可以用 `progress_callback` 接收进度，形状为 `cb(fraction, message)`。
 
 ## 失败处理
 

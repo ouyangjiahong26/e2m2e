@@ -3,12 +3,12 @@
 在 Patched-Conic 近似下把地月转移分为地球段（地心二体双曲出发）与月球段
 （月心二体双曲到达）两段，用 B-plane / 双曲渐近线参数化连接：
 
-- **到达模式**（``bplane_target``）：决策变量为地球出发渐近线
+- 到达模式（``bplane_target``）：决策变量为地球出发渐近线
   ``(RHA, DHA, C3)``，打靶残差 ``R = (B·R - B·R*, B·T - B·T*, r_p - r_p*)``
   使地球段传播 tof 后的月心相对态命中给定 B-plane 目标（近月点高度 +
   B·T，B·R 默认 0）。残差雅可比 = :func:`bplane_jacobian_from_state`（解析）
   × ``partial 月心态/partial x``（中心差分），阻尼 Newton + 线搜索。
-- **出发模式**（``departure_asymptote``）：给定出发渐近线，无迭代；构造地球
+- 出发模式（``departure_asymptote``）：给定出发渐近线，无迭代，构造地球
   出发双曲态、传播到 tof、解月心 B-plane，近月点与 LOI 由闭式给出。
 
 月球几何采用 CR3BP 圆型理想化（theta_0=0 约定，与 ADR 0040 的 HMN 先例一致），
@@ -62,13 +62,13 @@ _MU_MOON: float = Datum.DE421.moon_gm
 #: 月球平均半径 (km)。
 _R_MOON_KM: float = MOON.require_mean_radius_km()
 #: 月球影响球半径 (km)：Laplace–Tisserand 代理 rho_SOI（单一来源为 spatiography 的
-#: ``soi_laplace_moon``，与 atlas 的 "Moon SOI (Laplace-Tisserand)" 同口径；
-#: 黄金值 66010 km）。出发模式用它判定交接点是否落在月交会可行域内（#698）。
+#: ``soi_laplace_moon``，与 atlas 的 "Moon SOI (Laplace-Tisserand)" 定义一致。
+#: 复算值 66010 km）。出发模式用它判定交接点是否落在月交会可行域内（#698）。
 _R_SOI_MOON_KM: float = soi_laplace_moon()
 #: 地球引力参数 GM_earth (km^3/s^2)。
 _MU_EARTH: float = Datum.WGS84.earth_gm
 
-#: 参考 z 轴（出发平面退化时的回退基准）。
+#: 参考 z 轴（出发平面退化时改用的基准）。
 _Z_HAT = np.array([0.0, 0.0, 1.0])
 
 #: 平面法向退化判据。
@@ -105,7 +105,7 @@ class PcnSearchParams:
     Attributes:
         tof_range_days: 地球段飞行时间网格范围 (天)。
         n_tof: 飞行时间网格点数。
-        rha_grid_deg: 出发渐近线赤经**相对交会时刻月球位置方向**的偏移角网格范围 (deg)。
+        rha_grid_deg: 出发渐近线赤经相对交会时刻月球位置方向的偏移角网格范围 (deg)。
         n_rha: 赤经网格点数。
         dha_grid_deg: 出发渐近线赤纬网格范围 (deg)。
         n_dha: 赤纬网格点数。
@@ -146,7 +146,7 @@ class PcnSolution:
         perilune_state_moon: 月心惯性近月点态 (6,)，km / km s^-1。
         dv_loi_km_s: 近月点圆化脉冲 (km/s)。
         earth_leg_tof_sec: 地球段飞行时间 (s)。
-        moon_leg_tof_sec: 月心段（handoff → 近月点）飞行时间 (s)。
+        moon_leg_tof_sec: 月心段（handoff 到近月点）飞行时间 (s)。
         n_grid_evals: 网格初猜评估次数。
         n_newton_iter: Newton 迭代次数。
     """
@@ -177,9 +177,9 @@ class PcnSolution:
 
 
 def _canonical_rha_dha(rha_deg: float, dha_deg: float) -> tuple[float, float]:
-    """把渐近线角归一到规范域 RHA in [0°360)、DHA in [-90°, 90°]。
+    """把渐近线角归一到主值区间 RHA in [0°, 360°)、DHA in [-90°, 90°]。
 
-    Newton 决策变量按连续分支步进，可能落到区间外的等价角；回显/入库前
+    Newton 决策变量按连续分支步进，可能落到区间外的等价角。回显/入库前
     归一，避免响应模型（``ge``/``lt`` 约束）把成功解误判为非法入参。
     ``|DHA| > 90°`` 的等价方向为 ``(±180° - DHA, RHA + 180°)``。
     """
@@ -202,8 +202,8 @@ def _departure_state_from_asymptote(
     """地心出发双曲态（出射分支）与 TLI 脉冲。
 
     停泊轨道按圆轨道理想化（gamma=0），双曲轨道面法向取“含 S_hat 且最接近参考
-    z 轴的平面”——``h_hat = normalize(z_hat - (z_hat·S_hat)S_hat)``
-    （S_hat parallel z_hat 时回退 x_hat 投影）。
+    z 轴的平面”，即 ``h_hat = normalize(z_hat - (z_hat·S_hat)S_hat)``
+    （S_hat parallel z_hat 时改用 x_hat 投影）。
     该构造不依赖月球相位（稳定），且严格满足出射渐近线 = S_hat 的近心点方向
     ``e_hat = -(S_hat + sqrt(e^2-1)·(h_hat×S_hat))/e``。
 
@@ -225,7 +225,7 @@ def _departure_state_from_asymptote(
     h_vec = _Z_HAT - float(_Z_HAT @ s_hat) * s_hat
     if (
         float(np.linalg.norm(h_vec)) < _PLANE_DEGENERATE_EPS
-    ):  # S_hat parallel z_hat，回退 x_hat 投影
+    ):  # S_hat parallel z_hat，改用 x_hat 投影
         x_hat = np.array([1.0, 0.0, 0.0])
         h_vec = x_hat - float(x_hat @ s_hat) * s_hat
     h_norm = float(np.linalg.norm(h_vec))
@@ -248,9 +248,9 @@ def _moon_encounter_state(
     tof_sec: float,
     moon_state_fn: Callable[[float], np.ndarray],
 ) -> np.ndarray:
-    """地心出发态传播 tof → 月心相对态 (6,)。
+    """地心出发态传播 tof 后得到月心相对态 (6,)。
 
-    校验二体传播确实到达请求时刻且末态有限；否则抛
+    校验二体传播确实到达请求时刻且末态有限。否则抛
     :class:`PropagationFailure`（由调用方按软失败处理，避免用错时刻的
     月心态算出静默错误的几何）。
     """
@@ -280,15 +280,15 @@ def _departure_feasibility(
 ) -> tuple[ConvergenceState, FailureCause, str] | None:
     """出发模式的月交会可行域判定（#698）：不可行返回状态三元组，可行返回 ``None``。
 
-    Patched-conic 口径下，出发模式只有落在月交会可行域内才是解：
+    按 Patched-conic 近似，出发模式只有落在月交会可行域内才是解：
 
     - 近月点半径 ``r_p <= R_moon``：可达近月点在地面以下，轨迹撞月，
-      报 ``COLLISION``/``BODY_COLLISION``；
+      报 ``COLLISION``/``BODY_COLLISION``。
     - 网格最近月心距离超过月球影响球 ``_R_SOI_MOON_KM``：只是远距离飞越，
       月心段交接不成立，报 ``INFEASIBLE``/``CONSTRAINT_VIOLATION``。
 
     判据只用解自身的几何（近月点半径与最近月心距离），不依赖网格分辨率以外的
-    外部状态；不可行解仍回显 B-plane / 渐近线，供调用方诊断。
+    外部状态。不可行解仍回显 B-plane / 渐近线，供调用方诊断。
     """
     if bplane.perilune_radius_km <= _R_MOON_KM:
         return (
@@ -337,10 +337,10 @@ def solve_pcn(
         departure_asymptote: 出发模式渐近线（与 bplane_target 二选一）。
         moon_state_fn: ``(t_sec) → (6,)`` 月球 GCRS 状态（编排器注入）。
         system: CR3BP 系统（保留，供未来特征尺度使用）。
-        params: 搜索参数；None 用默认。
+        params: 搜索参数，None 用默认。
 
     Returns:
-        :class:`PcnSolution`；失败为状态三元组而非异常。
+        :class:`PcnSolution`，失败为状态三元组而非异常。
 
     Raises:
         ValueError: 两目标参数未恰给一个。
@@ -369,13 +369,13 @@ def _solve_departure_mode(
 ) -> PcnSolution:
     """出发模式：给定渐近线，在 tof 网格上取入射分支最近月心距离（真实交会），无迭代。
 
-    选定网格点后过 ``_departure_feasibility`` 可行域门禁：撞月或落在月球
+    选定网格点后过 ``_departure_feasibility`` 可行域判定：撞月或落在月球
     影响球外的最近点不是月交会，报实际失败状态（并回显几何），不冒报 ``CONVERGED``。
     """
     dep_state, dv_tli = _departure_state_from_asymptote(departure_asymptote, tli_params)
 
     tof_grid = np.linspace(p.tof_range_days[0], p.tof_range_days[1], p.n_tof) * SECONDS_PER_DAY
-    # 交接点须在入射分支（到近月点时间 >= 0）；在满足该条件的 tof 中取最近月心距离，
+    # 交接点须在入射分支（到近月点时间 >= 0）。在满足该条件的 tof 中取最近月心距离，
     # 得真实月交会（而非远距离飞越）。
     best: tuple[float, float, np.ndarray, BPlaneParams, float] | None = None
     for tof in tof_grid:
@@ -467,7 +467,7 @@ def _solve_arrival_mode(
     rp_target = _R_MOON_KM + target.perilune_alt_km
 
     def evaluate(x: np.ndarray, tof: float) -> tuple[np.ndarray, BPlaneParams] | None:
-        """决策变量 x=(RHA, DHA, C3) → (月心相对态, B-plane)；失败/出射分支 None。"""
+        """由决策变量 x=(RHA, DHA, C3) 得到 (月心相对态, B-plane)。失败或出射分支为 None。"""
         try:
             asym = AsymptoteParams(rha_deg=float(x[0]), dha_deg=float(x[1]), c3_km2_s2=float(x[2]))
             dep, _ = _departure_state_from_asymptote(asym, tli_params)
@@ -519,7 +519,7 @@ def _solve_arrival_mode(
     _, tof_fixed, x, _, bplane_best = best
 
     def ensure_feasible(x_cur: np.ndarray) -> tuple[np.ndarray | None, BPlaneParams | None]:
-        """决策变量 → B-plane（供 Newton 使用）；失败 None。"""
+        """由决策变量得到 B-plane（供 Newton 使用）。失败为 None。"""
         res = evaluate(x_cur, tof_fixed)
         if res is None:
             return None, None

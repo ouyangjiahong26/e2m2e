@@ -1,8 +1,8 @@
 //! 中心流形化简数值内核：两步 Lie 同调 + 频域 W + Poisson 链。
 //!
-//! 完整下沉 `CenterManifoldReducer.reduce` 的数值语义：
-//! - Step 1 `"invariant"`：消去双曲方向不平衡项（实值 W 求解器）；
-//! - Step 2 `"center"`：消去中心非共振耦合（复值 + MAD W 求解器）；
+//! 把 `CenterManifoldReducer.reduce` 的数值语义完整移入 Rust 层：
+//! - Step 1 `"invariant"`：消去双曲方向不平衡项（实值 W 求解器）。
+//! - Step 2 `"center"`：消去中心非共振耦合（复值 + MAD W 求解器）。
 //! - 虚/实基底变换、特征频率、`list_deriv`、`ad_W^n/n!` 与 Python 一致。
 //!
 //! 多项式核（`poly_poisson` / `polylist_simplify`）在本模块内嵌。
@@ -303,7 +303,7 @@ fn fft_inverse(input: &[Complex64]) -> Vec<Complex64> {
     let mut planner = FftPlanner::<f64>::new();
     let ifft = planner.plan_fft_inverse(n);
     ifft.process(&mut buf);
-    // rustfft 逆变换不归一化；numpy.ifft 除以 n
+    // rustfft 逆变换不归一化。numpy.ifft 除以 n
     let scale = 1.0 / n as f64;
     buf.into_iter()
         .map(|c| Complex64::new(c.re * scale, c.im * scale))
@@ -326,7 +326,7 @@ fn mirror_extend(f: &[Complex64], m: usize) -> Vec<Complex64> {
     for i in (0..m.min(n)).rev() {
         ext.push(f[i]);
     }
-    // 若 m > n，numpy 会再翻；此处 m = ceil(0.2*N) < N（N>=2）
+    // 若 m > n，numpy 会再翻。此处 m = ceil(0.2*N) < N（N>=2）
     for &v in f {
         ext.push(v);
     }
@@ -847,9 +847,9 @@ fn take_real_part(h_by_order: PolyByOrder) -> PolyByOrder {
 /// **返回**
 ///
 /// `(w_entries, h_pows, h_coefs, pre_coupling, steps_done)`：
-/// - `w_entries`: `(step, order, pow[6], re[N], im[N])` 列表；
-/// - `h_pows` / `h_coefs`: 化简后实 Hamiltonian；
-/// - `pre_coupling`: 化简前双曲-中心耦合度量；
+/// - `w_entries`: `(step, order, pow[6], re[N], im[N])` 列表。
+/// - `h_pows` / `h_coefs`: 化简后实 Hamiltonian。
+/// - `pre_coupling`: 化简前双曲-中心耦合度量。
 /// - `steps_done`: 实际执行步骤。
 #[pyfunction]
 #[pyo3(signature = (tlist, lam, wp, wv, max_order, steps, higher_pows, higher_coefs))]
@@ -888,7 +888,7 @@ pub fn center_manifold_reduce_py(
     }
     if higher_pows.len() != higher_coefs.len() {
         return Err(PyValueError::new_err(format!(
-            "higher_pows 与 higher_coefs 长度不一致：{} vs {}",
+            "higher_pows 与 higher_coefs 长度不一致：{} 与 {}",
             higher_pows.len(),
             higher_coefs.len()
         )));

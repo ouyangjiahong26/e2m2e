@@ -1,6 +1,6 @@
 """transfer_optimization 空传播假分类回归测试。
 
-``_classify_transfer`` 对空轨迹返回 UNKNOWN 而非 DIRECT；
+``_classify_transfer`` 对空轨迹返回 UNKNOWN 而非 DIRECT。
 ``check_collision`` 对空轨迹抛 ``PropagationFailure``，让调用方计为不可行
 （不假装无碰撞）。
 """

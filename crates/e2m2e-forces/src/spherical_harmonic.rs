@@ -6,7 +6,7 @@
 //! associated Legendre）与 Python 版逐字一致，精度回归 < 1e-12。
 //!
 //! 输入位置 ``r`` 与输出加速度均在球谐展开坐标系（body-fixed，如 ITRF93 / MOON_PA）
-//! 下；坐标变换仍由 Python 侧的 ``coordinate_system`` 完成，本函数不碰 SPICE。
+//! 下。坐标变换仍由 Python 侧的 ``coordinate_system`` 完成，本函数不碰 SPICE。
 
 /// 球谐引力加速度（body-fixed 系）。
 ///
@@ -15,7 +15,7 @@
 /// 2. 完全正规化 associated Legendre 递推（vertical m=0 / 对角 / 次对角）
 /// 3. 纬度偏导 dP
 /// 4. 三轴加速度分量 dU/dr / dU/dphi / dU/dlambda 累加
-/// 5. 球坐标 → 笛卡尔
+/// 5. 球坐标转笛卡尔
 ///
 /// # 参数
 /// - `r`：位置 (3,)，body-fixed 系
@@ -133,7 +133,7 @@ pub fn spherical_harmonic_accel(
     let dudphi = mu / r_norm * dudphi;
     let dudlambda = mu / r_norm * dudlambda;
 
-    // ── 球坐标 → 笛卡尔 (body-fixed) ──
+    // ── 球坐标转笛卡尔 (body-fixed) ──
     let cos_lon = lon.cos();
     let sin_lon = lon.sin();
     let cos_phi = u;
@@ -158,7 +158,7 @@ mod tests {
     #[test]
     fn test_central_term_matches_point_mass() {
         let r = [70000.0_f64, 0.0, 0.0];
-        // degree=0 → nn=1，C/S 各 1 个元素。C[0,0]=1（归一化的中心项）。
+        // degree=0 时 nn=1，C/S 各 1 个元素。C[0,0]=1（归一化的中心项）。
         let c = vec![1.0];
         let s = vec![0.0];
         let mu = 4902.8; // 月球 GM

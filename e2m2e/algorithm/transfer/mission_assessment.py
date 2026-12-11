@@ -2,7 +2,7 @@
 
 在 Pareto 前沿上按用户权重把多目标标量化，辅助决策。对应规划文档
 的丁百慧式多指标加权：但文档未展开动态权值语义，本实现为
-**静态加权** （与文档接口 stub 一致）。
+静态加权（与规划文档的接口桩一致）。
 
 用法::
 
@@ -13,7 +13,7 @@
     scores = ma.evaluate(result.f, weights={"dv": 0.7, "tof": 0.3})
     best_idx = int(np.argmin(scores))
 
-已交付未接线：尚未经 Facade/MCP/CLI 暴露（#747）。
+已实现但未接入：尚未经 Facade/MCP/CLI 暴露（#747）。
 """
 
 from __future__ import annotations

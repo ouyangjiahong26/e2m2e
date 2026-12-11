@@ -10,21 +10,21 @@
 --------
 
 节点每 2 天一个，ET = (2m - 0.5) 天。ET = -0.5 天的节点固定为初值后退 0.5 天的
-状态，其余节点由连续性缺陷 ``d_j = F_j(x_j) - x_{j+1}`` 的牛顿迭代向外修正，即
-锚定打靶。前向扫掠取 ``dX_{j+1} = Phi_j dX_j + d_j``，后向扫掠取
+状态，其余节点由连续性缺陷 ``d_j = F_j(x_j) - x_{j+1}`` 的牛顿迭代向外修正，锚定节点
+保持不动，即分块锚定多重打靶。前向扫掠取 ``dX_{j+1} = Phi_j dX_j + d_j``，后向扫掠取
 ``dX_j = -J Phi_j^T J (dX_{j+1} - d_j)``。初值猜测由独立的变步长积分器（DOP853，
-单一双精度历元）给出。各段用宏步 0.125 天、子步序列 2/4/6/8/10 的 GBS 积分。末一遍
+单一双精度历元）给出。各段用宏步长 0.125 天、子步序列 2/4/6/8/10 的 GBS 积分。末一遍
 保留各段 0.5、1、1.5、2 天处的状态与 STM，并换到月心旋转系 ``C = [e_x e_y e_z]``。
 
-研究包 ``dm_ms_extend`` 的注释记录，窗口超过约 ±300 年时一次性锚定打靶不再收敛：
+研究包 ``dm_ms_extend`` 的注释记录，窗口超过约 ±300 年时一次完成的全窗口打靶不再收敛：
 变步长积分器的猜测沿迹漂移上千公里，线性化修正发散。:func:`extend_reference_orbit`
-按它的做法分块推进，每块 10 年，以已有解的一端为锚定节点，块内猜测、批量积分、牛顿
-修正到舍入水平，两个方向都推进完后在整个窗口上再做一次锚定打靶。
+按它的方式分块延拓，每块 10 年，以已有解的一端为锚定节点，块内猜测、批量积分、牛顿
+修正到舍入水平，两个方向都延拓完后在整个窗口上再做一次锚定节点不动的牛顿迭代。
 
 运行
 ----
 
-默认窗口是 ±20 年，属于重计算，默认 pytest 不跑::
+默认窗口是 ±20 年，计算量大，默认 pytest 不执行::
 
     SPICE_KERNEL_DIR=kernels \\
         .venv/bin/python scripts/research/ephem_dro_reference.py \\
@@ -44,18 +44,18 @@
         --extend-back 449 --extend-fwd 600 --guess fast --max-order 14 \\
         --output scripts/research/output/ephem_dro_s46m_full
 
-全时段窗口的瑞利分辨率比 ±140 年细约 4 倍，14 阶那一对线离主线 0.55 个瑞利分辨率，
+全时段窗口的瑞利分辨率比 ±140 年细约 4 倍，14 阶那一对谱线离基频谱线 0.55 个瑞利分辨率，
 条件数 17，±140 年上取 13 阶的理由不再成立，这里按研究包 ``dm_lw_spectrum`` 的缺省取 14。
 
 在仓库根目录运行。``SPICE_KERNEL_DIR`` 指向含 ``de430.bsp`` 的目录，不设时取
 ``kernels/de430.bsp``。批量积分与初值猜测缺省用 ``min(核数, 64)`` 个进程，
-``--serial`` 退回单进程，``--guess`` 选 ``strict`` 或 ``fast``。
+``--serial`` 改用单进程，``--guess`` 选 ``strict`` 或 ``fast``。
 
 并行与猜测设置
 --------------
 
 各段的批量积分彼此独立，初值猜测是两个方向各一条轨迹，所以 ``workers`` 大于 1 时
-批量积分与猜测交给 spawn 进程池，两个方向的推进各占一个线程同时进行。并行与就地
+批量积分与猜测交给 spawn 进程池，两个方向的延拓各占一个线程同时进行。并行与就地
 计算按同一批划分做同样的运算，给出逐位相同的节点状态。末批只剩 1 段时并入前一批，
 各段的结果不随批大小变化。块内猜测必须从上一块已收敛的末节点出发，这条链在每个
 方向上仍是顺序的。
@@ -64,27 +64,27 @@
 约 100 到 230 秒。``GUESS_FAST`` 把相对容差放宽到 1e-9，10 年块的猜测在末端偏约
 75 km，约 35 秒，块内牛顿 5 遍收敛。两者收敛到同一条轨道：锚定节点逐位相同，各段
 连续性都在 3e-15 以下。±140 年窗口上节点位置相差最大约 8.7e-10 LU，即 0.34 m，节点
-速度相差最大约 2.3e-9 LU/TU。这是长窗口上多点打靶的固有条件数，不是某一种设置的
+速度相差最大约 2.3e-9 LU/TU。这是长窗口上多重打靶的固有条件数，不是某一种设置的
 误差。
 
-产物
-----
+结果文件
+--------
 
-产物目录含三个文件：``reference_orbit.npz``（节点状态、0.5 天采样、旋转系、旋转系
-STM、缺陷与辛缺陷）、``spectrum.json``（主线频率、六个频带的自由线与格点线、近共振
-指数、频带定义说明）与 ``manifest.json``（窗口、节点数、常数口径、输入初值、收敛
-诊断、频谱设置与文件校验和）。分块推进的轨道在 manifest 里另记逐块推进历史、猜测
+结果文件目录含三个文件：``reference_orbit.npz``（节点状态、0.5 天采样、旋转系、旋转系
+STM、缺陷与辛缺陷）、``spectrum.json``（精修基频、六个频带的自由谱线与格点谱线、近共振
+指数、频带定义说明）与 ``manifest.json``（窗口、节点数、常数取值、输入初值、收敛
+诊断、频谱设置与文件校验和）。分块延拓的轨道在 manifest 里另记逐块延拓历史、猜测
 设置与进程数。
 
 频带的可分辨性由窗口长度决定。±20 年窗口的瑞利分辨率约 3.7e-3 rad/TU，研究包的
-频带半宽是 3e-3，带内格点线多于窗口能分辨的自由度，最小二乘数值秩亏。此时
-``resolved`` 为 false，自由线幅度与 I_P、I_V、I_T 不是物理幅度。
+频带半宽是 3e-3，带内格点谱线多于窗口能分辨的自由度，最小二乘数值秩亏。此时
+``resolved`` 为 false，自由谱线幅度与 I_P、I_V、I_T 不是物理幅度。
 
 ±140 年窗口的拟合跨度约 2.18e4 TU，瑞利分辨率 2.9e-4 rad/TU，六个频带按自由度判据
-全部 resolved。阶数上限取研究包的 14 时，扭转频带有一对 14 阶线离主线只有 4.0e-5
-rad/TU，是瑞利分辨率的 0.14 倍，最小二乘给它们各约 30 km 的幅度，I_T 被这一对线
-支配。阶数上限取 13 时这一对线不在模型里，条件数从 95 到 5.4e3 降到 38 到 83，
-I_P、I_V、I_T 与研究值同量级。±140 年的产物用 ``--max-order 13``。
+全部 resolved。阶数上限取研究包的 14 时，扭转频带有一对 14 阶谱线离基频谱线只有
+4.0e-5 rad/TU，是瑞利分辨率的 0.14 倍，最小二乘给它们各约 30 km 的幅度，I_T 被这一对
+谱线支配。阶数上限取 13 时这一对谱线不在模型里，条件数从 95 到 5.4e3 降到 38 到 83，
+I_P、I_V、I_T 与研究记录同量级。±140 年的结果文件用 ``--max-order 13``。
 """
 
 from __future__ import annotations
@@ -167,7 +167,7 @@ __all__ = [
     "write_products",
 ]
 
-#: 一年的天数，研究包口径。
+#: 一年的天数，按研究包取值。
 YEAR_DAYS = 365.25
 #: 段内采样间隔，天。
 SAMPLE_DAYS = 0.5
@@ -177,12 +177,12 @@ SAMPLES_PER_SEGMENT = 4
 SYMPLECTIC_J = np.block([[np.zeros((3, 3)), np.eye(3)], [-np.eye(3), np.zeros((3, 3))]])
 #: 牛顿迭代的默认收敛判据：节点连续性缺陷的最大范数。
 DEFAULT_TOLERANCE = 1e-14
-#: 分块推进的块内收敛判据，研究包 ``substitute/dm_ms_extend.m`` 的取值。
+#: 分块延拓的块内收敛判据，研究包 ``substitute/dm_ms_extend.m`` 的取值。
 BLOCK_TOLERANCE = 3e-15
 #: 格点频率 m*omega_D + k.omega_E 的四个外频（l、l'、D、F 的平均变率），rad/TU。
 #: 取自研究包 ``core/dm_constants.m``。
 OMEGA_E = np.array([0.99154828857, 0.07480066375, 0.92519871658, 1.00402177967])
-#: 偏移相差不超过此值的格点线合并为一条，rad/TU。
+#: 偏移相差不超过此值的格点谱线合并为一条，rad/TU。
 LINE_MERGE_TOLERANCE = 2e-6
 #: 命令行缺省的进程数上限。批量积分的任务数决定并行度，再多的进程只会增加启动开销。
 MAX_WORKERS = 64
@@ -318,14 +318,15 @@ def extend_reference_orbit(
     guess: GuessSettings = GUESS_STRICT,
     report: Callable[[str], None] | None = None,
 ) -> ReferenceOrbit:
-    """把已有参考轨道按块向外推进到 ``-years_back`` 到 ``+years_fwd`` 年的窗口。
+    """把已有参考轨道分块延拓到 ``-years_back`` 到 ``+years_fwd`` 年的窗口。
 
-    研究包 ``substitute/dm_ms_extend`` 的做法：每块 ``block_years`` 年，以已有解的
+    研究包 ``substitute/dm_ms_extend`` 的方法：每块 ``block_years`` 年，以已有解的
     一端为锚定节点，由变步长积分器给出块内其余节点的猜测，再用批量 GBS 积分与牛顿
-    修正把块内节点连续性压到 ``block_tolerance``。先向未来推进，再向过去推进。两个
-    方向都推进完后，在整个窗口上做一次锚定打靶，把节点连续性压到 ``tolerance``。
+    修正使块内节点连续性缺陷降到 ``block_tolerance`` 以下。先向未来延拓，再向过去延拓。两个
+    方向都延拓完后，在整个窗口上做一次锚定节点不动的牛顿迭代，使节点连续性缺陷降到
+    ``tolerance`` 以下。
 
-    给出 ``workers`` 大于 1 时，批量积分与猜测交给进程池，两个方向的推进各占一个
+    给出 ``workers`` 大于 1 时，批量积分与猜测交给进程池，两个方向的延拓各占一个
     线程同时进行。两种调度给出同一组节点状态。
 
     Args:
@@ -343,7 +344,7 @@ def extend_reference_orbit(
         report: 进度回调，接收一行文本。
 
     Returns:
-        扩展后的参考轨道，``extension`` 记录逐块推进的诊断量。输入轨道没有推进历史且
+        扩展后的参考轨道，``extension`` 记录逐块延拓的诊断量。输入轨道没有延拓历史且
         窗口没有变化时为 None。
     """
     if years_back < 0.0 or years_fwd < 0.0 or not block_years > 0.0:
@@ -374,7 +375,7 @@ def extend_reference_orbit(
     states = np.zeros((node_et.size, 6))
     states[known] = orbit.node_states
     log(
-        f"{orbit.preset.name}：{orbit.node_count} 个已有节点推进到 {node_et.size} 个节点，"
+        f"{orbit.preset.name}：{orbit.node_count} 个已有节点延拓到 {node_et.size} 个节点，"
         f"{node_et[0] / DAY_S / YEAR_DAYS:.1f} 到 {node_et[-1] / DAY_S / YEAR_DAYS:.1f} 年"
     )
 
@@ -465,9 +466,9 @@ def _march_blocks(
     log: Callable[[str], None],
     pool: _SegmentPool | None,
 ) -> list[BlockExtension]:
-    """两个方向的分块推进，先向未来后向过去。有进程池时两个方向各占一个线程同时进行。
+    """两个方向的分块延拓，先向未来后向过去。有进程池时两个方向各占一个线程同时进行。
 
-    一个方向失败时置位停止标志，另一个方向在下一块开始前停下，不再把剩余的块算完。
+    一个方向失败时置位停止标志，另一个方向在下一块开始前停下，不再计算剩余的块。
     两个方向都失败时两个异常都记进日志，先抛出的那个向上传播。
     """
     guard = Lock()
@@ -524,7 +525,7 @@ def _march_blocks(
 
 
 def _gather(futures: Sequence[Future[Any]], log: Callable[[str], None]) -> list[Any]:
-    """等全部未来对象结束并取回结果。多个失败时都记进日志，抛出先抛出的那个。"""
+    """等全部 ``Future`` 对象结束并取回结果。多个失败时都记进日志，抛出先抛出的那个。"""
     wait(futures)
     results: list[Any] = []
     failure: BaseException | None = None
@@ -558,15 +559,15 @@ def _march_direction(
     pool: _SegmentPool | None,
     stop: Event,
 ) -> list[BlockExtension]:
-    """一个方向的分块推进：逐块给猜测、批量积分、牛顿修正到块内判据。
+    """一个方向的分块延拓：逐块给猜测、批量积分、牛顿修正到块内判据。
 
     块内锚定节点是上一块已收敛的末节点，块内其余节点由变步长积分器给猜测。两个
     方向写的节点区间互不重叠，可以同时进行。``stop`` 置位后不再开始新的块。
 
     Args:
-        direction: 推进方向，1 向未来，-1 向过去。
+        direction: 延拓方向，1 向未来，-1 向过去。
         first_index: 已有解一端的节点下标，第一块的锚定节点。
-        first_block: 第一块的序号，链式推进时接着已有块编号。
+        first_block: 第一块的序号，分多次调用延拓时接着已有块编号。
         integrator: 批量积分器，就地计算时使用。
         node_et: 目标网格的节点历元，s。
         states: 节点状态，就地更新本方向的节点。
@@ -645,7 +646,7 @@ def _node_index(years_back: float, years_fwd: float) -> np.ndarray:
 
 
 def _node_et(node_index: np.ndarray) -> np.ndarray:
-    """节点序号对应的历元，s。分块推进按历元逐位匹配已有节点，两处须用同一公式。"""
+    """节点序号对应的历元，s。分块延拓按历元逐位匹配已有节点，两处须用同一公式。"""
     return (2 * node_index - 0.5) * DAY_S
 
 
@@ -680,7 +681,7 @@ class _SegmentPool:
     """按段批量积分与变步长猜测的进程池。
 
     子进程用 spawn 启动，各自从内核路径打开星历，只做纯计算。父进程负责扫掠修正与
-    拼装，所以两个方向的推进线程可以同时往池里提交任务。
+    拼装，所以两个方向的延拓线程可以同时往池里提交任务。
     """
 
     def __init__(self, ephemeris: De430Ephemeris, workers: int) -> None:
@@ -738,7 +739,7 @@ def _anchored_newton(
     log: Callable[[str], None],
     pool: _SegmentPool | None = None,
 ) -> tuple[np.ndarray, list[NewtonIteration]]:
-    """锚定节点不动的牛顿迭代，把全窗口的节点连续性缺陷压到判据以下。
+    """锚定节点不动的牛顿迭代，把全窗口的节点连续性缺陷降到判据以下。
 
     每遍对全部节点段做一次批量积分，由缺陷与 STM 解出各节点的修正。缺陷已低于
     判据时不再修正，节点状态逐位保持。
@@ -887,7 +888,7 @@ def _submit_guess(
     guess: GuessSettings,
     pool: _SegmentPool | None,
 ) -> Future[np.ndarray]:
-    """提交一次变步长猜测：给出进程池时在池里算，否则就地算完。"""
+    """提交一次变步长猜测：给出进程池时在池里计算，否则就地计算。"""
     if pool is not None:
         return pool.submit_guess(t0, x0, target, guess)
     future: Future[np.ndarray] = Future()
@@ -945,8 +946,8 @@ def _segment_pass(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None, np.ndarray | None]:
     """各段从自己的节点历元积分到段末，按 ``chunk`` 分批以限制内存。
 
-    给出进程池时各批分给进程并行。两条路径的批划分相同，各批在子进程里做的是与
-    就地计算相同的运算，所以并行与就地计算给出逐位相同的数组。
+    给出进程池时各批分给进程并行。并行与就地计算的批划分相同，各批在子进程里做的是与
+    就地计算相同的运算，所以两者给出逐位相同的数组。
     """
     count = node_et.size
     bounds = _batch_bounds(count, chunk)
@@ -987,7 +988,7 @@ def _integrate_batch(
 def _batch_bounds(count: int, chunk: int) -> list[tuple[int, int]]:
     """按 ``chunk`` 段分批的区间。末批只剩 1 段时并入前一批。
 
-    单段批的势能 Hessian 沿天体轴求和时走另一条归约路径，STM 与多段批相差一个 ulp
+    单段批的势能 Hessian 沿天体轴求和时用的是另一条归约路径，STM 与多段批相差一个 ulp
     量级，并入前一批后各段的结果不再随批大小变化。
     """
     bounds = [(start, min(start + chunk, count)) for start in range(0, count, chunk)]
@@ -1064,10 +1065,10 @@ class BandFit:
     """一个频带的最小二乘结果。
 
     Attributes:
-        free_line: 载频处的常数项，即自由线的复系数，以 t = 0 为相位参考。
-        offsets: 各线相对载频的偏移，rad/TU。
-        coefficient: 各线的复系数，已除以低通衰减。
-        amplitude: 各线的幅度。
+        free_line: 载频处的常数项，即自由谱线的复系数，以 t = 0 为相位参考。
+        offsets: 各条谱线相对载频的偏移，rad/TU。
+        coefficient: 各条谱线的复系数，已除以低通衰减。
+        amplitude: 各条谱线的幅度。
         attenuation: 低通核在各偏移处的幅频响应。
         condition: 加权设计矩阵的条件数。
         sample_count: 抽样后参与拟合的样本数。
@@ -1098,18 +1099,18 @@ def fit_band_lines(
     信号先乘 ``exp(-i carrier t)`` 解调，与长度 ``lowpass_years`` 的 Hann^2 核卷积，
     只保留核完整落在数据内的样本并按 ``decimation_days`` 抽样，再对常数项与
     ``exp(i f t)``（``f`` 取 ``offsets``）做 Hann^2 加权最小二乘。常数项是载频处的
-    自由线，各线系数除以低通核在该偏移处的幅频响应。
+    自由谱线，各条谱线系数除以低通核在该偏移处的幅频响应。
 
     Args:
         t: 等间距递增的时间，TU，形状 ``(N,)``。
         signal: 复信号，形状 ``(N,)``。
         carrier: 载频，rad/TU。
-        offsets: 各线相对载频的偏移，rad/TU，形状 ``(L,)``。
+        offsets: 各条谱线相对载频的偏移，rad/TU，形状 ``(L,)``。
         lowpass_years: 低通核长度，年。
         decimation_days: 抽样间隔，天。
 
     Returns:
-        载频处的自由线与各线的系数、幅度和条件数。
+        载频处的自由谱线与各条谱线的系数、幅度和条件数。
     """
     t = np.asarray(t, dtype=float).reshape(-1)
     signal = np.asarray(signal, dtype=complex).reshape(-1)
@@ -1161,11 +1162,11 @@ def _round_half_up(value: float) -> int:
 
 @dataclass(frozen=True, eq=False)
 class LatticeLines:
-    """载频附近的格点线 ``m*omega_D + k.omega_E``。
+    """载频附近的格点谱线 ``m*omega_D + k.omega_E``。
 
     Attributes:
         offsets: 相对载频的偏移，按升序，rad/TU。
-        m: 主线倍数。
+        m: 基频谱线倍数。
         order: 阶数 ``|m| + |k|_1``。
         k: 外频系数，列序 (l, l', D, F)，形状 ``(L, 4)``。
     """
@@ -1193,18 +1194,18 @@ def lattice_lines(
     max_order: int = 14,
     omega_e: np.ndarray = OMEGA_E,
 ) -> LatticeLines:
-    """载频两侧 ``half_width`` 内、阶数不超过 ``max_order`` 的格点线。
+    """载频两侧 ``half_width`` 内、阶数不超过 ``max_order`` 的格点谱线。
 
     Args:
         carrier: 载频，rad/TU。
-        omega_d: 主线频率，rad/TU。
+        omega_d: 精修基频，rad/TU。
         parity: 外频系数 k_F 的宇称，0 为面内频带，1 为面外频带。
         half_width: 频带半宽，rad/TU。
         max_order: 阶数上限 ``|m| + |k|_1``。
         omega_e: 四个外频，rad/TU。
 
     Returns:
-        偏移、主线倍数、阶数与外频系数。偏移相差不超过 2e-6 的线合并为一条，
+        偏移、基频谱线倍数、阶数与外频系数。偏移相差不超过 2e-6 的谱线合并为一条，
         保留阶数最低的标签。
     """
     vectors = _lattice_vectors()
@@ -1249,20 +1250,20 @@ class SpectrumBand:
         name: 频带名，与研究包 ``dm_lw_spectrum`` 的命名一致。
         signal: 信号，``in-plane`` 取 ``rho_x + i rho_y``，``vertical`` 取 ``rho_z``。
         carrier: 载频，rad/TU。
-        parity: 格点线 k_F 的宇称。
-        free_line_km: 载频处的自由线幅度，km。扭转频带的常数项是主线本身，按代码置 0。
+        parity: 格点谱线 k_F 的宇称。
+        free_line_km: 载频处的自由谱线幅度，km。扭转频带的常数项是基频谱线本身，按代码置 0。
         condition: 最小二乘设计矩阵的条件数。
         rayleigh: 频带拟合窗口的瑞利分辨率 ``2 pi / span``，rad/TU。
         degrees_of_freedom: 窗口在频带内能分辨的复指数个数 ``half_width * span / pi + 1``。
-        resolved: 未知数（格点线加常数项）不超过 ``degrees_of_freedom``。未分辨时最小二乘
-            数值秩亏，自由线幅度与格点线幅度不是物理幅度。
+        resolved: 未知数（格点谱线加常数项）不超过 ``degrees_of_freedom``。未分辨时最小二乘
+            数值秩亏，自由谱线幅度与格点谱线幅度不是物理幅度。
         sample_count: 参与拟合的样本数。
-        offsets: 各格点线相对载频的偏移，rad/TU。
-        m: 各格点线的主线倍数。
-        order: 各格点线的阶数。
-        k: 各格点线的外频系数，形状 ``(L, 4)``。
-        amplitude_km: 各格点线的幅度，km。
-        coefficient: 各格点线的复系数，LU。
+        offsets: 各格点谱线相对载频的偏移，rad/TU。
+        m: 各格点谱线的基频谱线倍数。
+        order: 各格点谱线的阶数。
+        k: 各格点谱线的外频系数，形状 ``(L, 4)``。
+        amplitude_km: 各格点谱线的幅度，km。
+        coefficient: 各格点谱线的复系数，LU。
     """
 
     name: str
@@ -1288,10 +1289,10 @@ class LongWindowSpectrum:
     """长窗口频谱的测量结果。
 
     Attributes:
-        omega_d: 主线频率，rad/TU。
+        omega_d: 精修基频，rad/TU。
         nu_p: 面内自由模态频率（载频输入），rad/TU。
         nu_v: 面外自由模态频率（载频输入），rad/TU。
-        main_line_km: 主线幅度，km。
+        main_line_km: 基频谱线幅度，km。
         rayleigh: 拟合窗口的瑞利分辨率 ``2 pi / span``，rad/TU。
         span_tu: 拟合窗口长度，TU。
         sample_count: 参与拟合的样本数。
@@ -1331,25 +1332,25 @@ def measure_spectrum(
     """在参考轨道的月心旋转系位置上测长窗口频谱。
 
     采样按 ``sample_stride`` 抽稀，缺省步长 2 即 1 天间隔。面内取
-    ``rho_x + i rho_y``，面外取 ``rho_z``。主线频率缺省由 NAFF 取面内信号最强的谱线。
+    ``rho_x + i rho_y``，面外取 ``rho_z``。精修基频缺省由 NAFF 取面内信号最强的谱线。
     六个频带依次是面内 ``-nu_p``、面内 ``+nu_p``、面外 ``nu_v``、面外
-    ``omega_D - nu_v``、面外 ``omega_D + nu_v`` 与扭转（主线 ``-omega_D`` 两侧的慢
-    边带）。每个频带解调、低通、抽样后对带内全部格点线与常数项做最小二乘，常数项是
-    载频处的自由线。扭转频带的常数项是主线本身，自由线按研究包的口径置 0。
+    ``omega_D - nu_v``、面外 ``omega_D + nu_v`` 与扭转（基频谱线 ``-omega_D`` 两侧的慢
+    边带）。每个频带解调、低通、抽样后对带内全部格点谱线与常数项做最小二乘，常数项是
+    载频处的自由谱线。扭转频带的常数项是基频谱线本身，自由谱线与研究包相同，置 0。
 
     Args:
         orbit: 参考轨道，须带 ``preset``、``sample_et`` 与 ``moon_relative_position``。
-        omega_d: 主线频率，缺省由 NAFF 给出。
+        omega_d: 精修基频，缺省由 NAFF 给出。
         nu_p: 面内自由模态频率，缺省取预设值。
         nu_v: 面外自由模态频率，缺省取预设值。
         half_width: 频带半宽，rad/TU。
-        max_order: 格点线阶数上限。
+        max_order: 格点谱线阶数上限。
         lowpass_years: 低通核长度，年。
         decimation_days: 抽样间隔，天。
         sample_stride: 0.5 天采样的抽稀步长，2 即 1 天间隔。
 
     Returns:
-        主线频率、六个频带的自由线与格点线、近共振指数。
+        精修基频、六个频带的自由谱线与格点谱线、近共振指数。
     """
     if sample_stride < 1:
         raise ValueError("采样抽稀步长须为正。")
@@ -1438,16 +1439,16 @@ def measure_spectrum(
 def danger_indices(
     bands: Sequence[SpectrumBand], main_line_km: float
 ) -> tuple[float, float, float]:
-    """近共振指数 I_P、I_V、I_T，口径同研究包 ``dm_lw_spectrum``。
+    """近共振指数 I_P、I_V、I_T，定义与研究包 ``dm_lw_spectrum`` 相同。
 
     ``bands`` 按 :func:`measure_spectrum` 的固定顺序给出。面内只累加 ``-nu_p``
-    频带，``+nu_p`` 频带乘 0。面外累加三个频带。扭转取主线两侧边带的
-    ``(A / A_main) / |f|``，``|f| < 2e-5`` 的边带置零。格点线按主线倍数加权，
+    频带，``+nu_p`` 频带乘 0。面外累加三个频带。扭转取基频谱线两侧边带的
+    ``(A / A_main) / |f|``，``|f| < 2e-5`` 的边带置零。格点谱线按基频谱线倍数加权，
     ``m`` 不为 0 取 1.85 /km，为 0 取 0.10 /km。
 
     Args:
         bands: 六个频带的测量结果。
-        main_line_km: 主线幅度，km。
+        main_line_km: 基频谱线幅度，km。
 
     Returns:
         I_P、I_V、I_T。
@@ -1468,27 +1469,27 @@ def danger_indices(
 
 
 # ---------------------------------------------------------------------------
-# 数据产物与命令行
+# 结果文件与命令行
 # ---------------------------------------------------------------------------
 
-#: 六个频带的定义与文档三个自由线的对应关系，写进产物说明。
+#: 六个频带的定义与研究记录里三个自由谱线的对应关系，写进结果文件说明。
 BAND_NOTES: tuple[str, ...] = (
-    "面内 -nu_p：信号 rho_x + i rho_y，载频 -nu_p，格点线取 k_F 为偶数。常数项是面内"
-    "自由模态在 -nu_p 处的自由线。研究包注释说明该频带承载面内模态的主极化，I_P 只"
+    "面内 -nu_p：信号 rho_x + i rho_y，载频 -nu_p，格点谱线取 k_F 为偶数。常数项是面内"
+    "自由模态在 -nu_p 处的自由谱线。研究包注释说明该频带承载面内模态的主极化，I_P 只"
     "累加这个频带。",
-    "面内 +nu_p：信号 rho_x + i rho_y，载频 +nu_p，格点线取 k_F 为偶数。常数项是"
-    "+nu_p 处的自由线，I_P 中该频带乘 0。",
-    "面外 nu_v：信号 rho_z，载频 nu_v，格点线取 k_F 为奇数。常数项是面外自由模态在"
-    "nu_v 处的自由线，I_V 累加本频带。",
-    "面外 omega_D - nu_v：信号 rho_z，载频 omega_D - nu_v，格点线取 k_F 为奇数。常数项"
-    "是该载频处的自由线，I_V 累加本频带。",
-    "面外 omega_D + nu_v：信号 rho_z，载频 omega_D + nu_v，格点线取 k_F 为奇数。常数项"
-    "是该载频处的自由线，I_V 累加本频带。",
-    "扭转（主线）：信号 rho_x + i rho_y，载频 -omega_D，格点线取 k_F 为偶数。常数项是"
-    "主线本身，代码把自由线置 0。I_T 取边带的 (A / A_main) / |f|，并把 |f| < 2e-5 的"
+    "面内 +nu_p：信号 rho_x + i rho_y，载频 +nu_p，格点谱线取 k_F 为偶数。常数项是"
+    "+nu_p 处的自由谱线，I_P 中该频带乘 0。",
+    "面外 nu_v：信号 rho_z，载频 nu_v，格点谱线取 k_F 为奇数。常数项是面外自由模态在"
+    "nu_v 处的自由谱线，I_V 累加本频带。",
+    "面外 omega_D - nu_v：信号 rho_z，载频 omega_D - nu_v，格点谱线取 k_F 为奇数。常数项"
+    "是该载频处的自由谱线，I_V 累加本频带。",
+    "面外 omega_D + nu_v：信号 rho_z，载频 omega_D + nu_v，格点谱线取 k_F 为奇数。常数项"
+    "是该载频处的自由谱线，I_V 累加本频带。",
+    "扭转（基频谱线）：信号 rho_x + i rho_y，载频 -omega_D，格点谱线取 k_F 为偶数。常数项是"
+    "基频谱线本身，代码把自由谱线置 0。I_T 取边带的 (A / A_main) / |f|，并把 |f| < 2e-5 的"
     "边带置零。",
-    "文档对应关系：研究包文档只给三个自由线值（S46m 为 0.008、0.002、0.0002 km），没有"
-    "标注频带。代码的六个频带里，扭转频带的自由线恒为 0，面内有两个频带，面外有三个"
+    "文档对应关系：研究包文档只给三个自由谱线值（S46m 为 0.008、0.002、0.0002 km），没有"
+    "标注频带。代码的六个频带里，扭转频带的自由谱线恒为 0，面内有两个频带，面外有三个"
     "频带。文档的三个值是这五个频带中的三个，研究包没有记录具体是哪三个，重算时按六个"
     "频带逐一给出幅度供对照。",
 )
@@ -1501,10 +1502,10 @@ def write_products(
     *,
     kernel_path: str | os.PathLike[str] | None = None,
 ) -> Path:
-    """把参考轨道、频谱与 manifest 写入产物目录。
+    """把参考轨道、频谱与 manifest 写入结果文件目录。
 
     Args:
-        directory: 产物目录，不存在时创建。
+        directory: 结果文件目录，不存在时创建。
         orbit: 参考轨道。
         spectrum: 长窗口频谱。
         kernel_path: DE430 内核路径，给出时在 manifest 里记录文件名、字节数与校验和。
@@ -1615,7 +1616,7 @@ def write_products(
 
 
 def _spectrum_payload(spectrum: LongWindowSpectrum) -> dict[str, Any]:
-    """频谱产物的 JSON 内容。"""
+    """频谱结果文件的 JSON 内容。"""
     return {
         "omega_d": spectrum.omega_d,
         "nu_p": spectrum.nu_p,
@@ -1664,13 +1665,13 @@ def _finite(value: float | np.floating[Any]) -> float | None:
 
 
 def _print_spectrum(name: str, spectrum: LongWindowSpectrum) -> None:
-    """按研究包的格式打印主线频率、六个频带与近共振指数。"""
+    """按研究包的格式打印精修基频、六个频带与近共振指数。"""
     expected = float(S46M_PRESET.expect["omega_d"])
     print(
         f"{name}: omegaD {spectrum.omega_d:.10f}（预设 {expected:.10f}，"
         f"相对差 {(spectrum.omega_d - expected) / expected:.3e}），"
         f"nu_p {spectrum.nu_p:.7f}，nu_v {spectrum.nu_v:.7f}，"
-        f"主线 {spectrum.main_line_km:.1f} km"
+        f"基频谱线 {spectrum.main_line_km:.1f} km"
     )
     print(
         f"  拟合窗口 {spectrum.span_tu:.1f} TU，{spectrum.sample_count} 个样本，"
@@ -1680,10 +1681,10 @@ def _print_spectrum(name: str, spectrum: LongWindowSpectrum) -> None:
         state = "" if band.resolved else "，未分辨，数值不可用"
         if band.offsets.size and float(np.min(np.abs(band.offsets))) < band.rayleigh:
             closest = float(np.min(np.abs(band.offsets)))
-            state += f"，最近格点线离载频 {closest / band.rayleigh:.2f} 个瑞利分辨率"
+            state += f"，最近格点谱线离载频 {closest / band.rayleigh:.2f} 个瑞利分辨率"
         print(
-            f"  {band.name:<18} 自由线 {band.free_line_km:.4g} km，条件数 {band.condition:.3g}，"
-            f"{band.offsets.size} 条格点线{state}"
+            f"  {band.name:<18} 自由谱线 {band.free_line_km:.4g} km，条件数 {band.condition:.3g}，"
+            f"{band.offsets.size} 条格点谱线{state}"
         )
     print(
         f"  指数：I_P {spectrum.i_p:.3f}，I_V {spectrum.i_v:.3f}，I_T {spectrum.i_t:.1f}"
@@ -1692,13 +1693,13 @@ def _print_spectrum(name: str, spectrum: LongWindowSpectrum) -> None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """命令行入口：构造参考轨道、按需分块推进、测频谱、写产物，收敛且产物落盘返回 0。"""
+    """命令行入口：构造参考轨道、按需分块延拓、测频谱并写结果文件，收敛且写入成功返回 0。"""
     parser = argparse.ArgumentParser(description="星历 DRO 参考轨道与长窗口频谱（#991，#996）。")
     parser.add_argument(
         "--output",
         type=Path,
         default=_ROOT / "scripts" / "research" / "output" / "ephem_dro_s46m",
-        help="产物目录",
+        help="结果文件目录",
     )
     parser.add_argument(
         "--kernel", default=None, help="DE430 内核路径，缺省取 SPICE_KERNEL_DIR 下的 de430.bsp"
@@ -1709,15 +1710,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--extend-back",
         type=float,
         default=None,
-        help="按块推进到的窗口向过去延伸的年数，须与 --extend-fwd 同时给出，缺省不推进",
+        help="按块延拓到的窗口向过去延伸的年数，须与 --extend-fwd 同时给出，缺省不延拓",
     )
     parser.add_argument(
         "--extend-fwd",
         type=float,
         default=None,
-        help="按块推进到的窗口向未来延伸的年数，须与 --extend-back 同时给出，缺省不推进",
+        help="按块延拓到的窗口向未来延伸的年数，须与 --extend-back 同时给出，缺省不延拓",
     )
-    parser.add_argument("--block-years", type=float, default=10.0, help="分块推进的每块年数")
+    parser.add_argument("--block-years", type=float, default=10.0, help="分块延拓的每块年数")
     parser.add_argument("--max-iterations", type=int, default=8, help="牛顿迭代次数上限")
     parser.add_argument(
         "--tolerance", type=float, default=DEFAULT_TOLERANCE, help="节点连续性缺陷的收敛判据"
@@ -1745,7 +1746,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--max-order",
         type=int,
         default=None,
-        help="格点线阶数上限，缺省 14，分块推进时缺省 13。±140 年窗口上 14 阶的一对线离主线过近",
+        help=(
+            "格点谱线阶数上限，缺省 14，分块延拓时缺省 13。"
+            "±140 年窗口上 14 阶的一对线离基频谱线过近"
+        ),
     )
     args = parser.parse_args(argv)
     if (args.extend_back is None) != (args.extend_fwd is None):
@@ -1794,7 +1798,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     _print_spectrum(orbit.preset.name, spectrum)
     manifest = write_products(args.output, orbit, spectrum, kernel_path=kernel)
-    print(f"产物已写入 {manifest.parent}")
+    print(f"结果文件已写入 {manifest.parent}")
     return 0 if orbit.converged else 1
 
 

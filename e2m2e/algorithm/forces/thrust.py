@@ -15,7 +15,7 @@ r"""推力与机动模型。
 
 :py:class:`VariableMassFiniteBurn` 是其可变质量对应物：质量作为状态量
 ``state[6]`` 随推力消耗（``m_dot = -T/(Isp·g_0)``），是低推力最优控制与
-月面动力下降的受控动力学基座。
+月面动力下降的受控动力学基础。
 
 ``direction_frame`` 支持 ``"VNB"``、``"LVLH"`` 与 ``None``：
 
@@ -49,8 +49,8 @@ class ImpulsiveBurn:
     :meth:`e2m2e.algorithm.forces.force_model.ForceModel.propagate_maneuvers`
     在 ``epoch`` 处施加 ``state[3:6] += delta_v``。
 
-    VNB/LVLH burn 坐标系暂不支持（届时加 ``frame`` 字段，转换走
-    :meth:`CoordinateSystem.transform_vector`，对应 GMAT
+    VNB/LVLH burn 坐标系暂不支持（届时加 ``frame`` 字段，转换由
+    :meth:`CoordinateSystem.transform_vector` 完成，对应 GMAT
     ``Burn::ConvertDeltaVToInertial`` 的 ``coincident=true`` 纯旋转）。
 
     Args:
@@ -71,7 +71,7 @@ class FiniteBurn(PhysicalModel):
     """恒质量连续推力加速度力模型。
 
     6D 状态传播由 Rust 编译路径执行。配置 DSL 构造的常量或 pulse 推力曲线和
-    固定方向可下沉；任意 Python callable 无法进入 Rust RK 内循环，在传播入口会
+    固定方向可移入 Rust 层。任意 Python callable 无法进入 Rust RK 内循环，在传播入口会
     显式报能力错误。需要推进剂消耗时使用 VariableMassFiniteBurn（变质量，7D 状态）。
 
     ``direction`` 给出方向向量（固定向量或随状态更新的可调用），
@@ -81,11 +81,11 @@ class FiniteBurn(PhysicalModel):
 
     - ``None``：``direction`` 直接在传播（惯性）坐标系内解释。
     - ``"VNB"``：三个分量依次对应速度单位向量、角动量单位向量和副法向量。
-    - ``"LVLH"``：三个分量依次对应径向单位向量、沿迹单位向量和轨道面法向量；
+    - ``"LVLH"``：三个分量依次对应径向单位向量、沿迹单位向量和轨道面法向量。
       沿迹单位向量由法向量叉径向量得到。
 
     Args:
-        thrust_profile: ``t -> thrust`` （N，标量；``0`` 表示关机）。
+        thrust_profile: ``t -> thrust`` （N，标量，``0`` 表示关机）。
         direction: 固定方向向量 ``(3,)``，或 ``(t, state) -> (3,)`` 可调用。
         mass: 航天器质量（kg，常量）。
         direction_frame: 方向解释坐标系，``"VNB"`` / ``"LVLH"`` / ``None``。
@@ -138,8 +138,8 @@ class FiniteBurn(PhysicalModel):
     def to_rust_spec(self, system: object) -> tuple | None:
         """序列化为恒质量 6D 编译传播接受的推力规格。
 
-        只有配置 DSL 构造的 constant/pulse 推力 profile 和固定方向可以下沉
-        到 Rust；任意 Python callable 无法在 Rust RK 内安全求值，返回 ``None``。
+        只有配置 DSL 构造的 constant/pulse 推力 profile 和固定方向可以移入 Rust 层。
+        任意 Python callable 无法在 Rust RK 内安全求值，返回 ``None``。
         返回规格为 ``("low_thrust", mass, thrust, t_start, t_end, direction,
         direction_frame)``，其中 constant profile 的起止时间为 ``None``。
         """
@@ -176,12 +176,12 @@ class VariableMassFiniteBurn(PhysicalModel):
     是燃耗最优的基本变量（``m_dot = -T/(Isp·g_0)``），必须纳入状态向量。
 
     配套的 7D 传播在 :class:`~e2m2e.algorithm.forces.force_model.ForceModel.propagate`
-    中走 Rust 快速路径 ``propagate_compiled_lowthrust``：状态
+    中由 Rust 快速路径 ``propagate_compiled_lowthrust`` 执行：状态
     ``[x, y, z, vx, vy, vz, m]``，受控动力学在 Rust 侧（``augmented_state``
     的 ``augmented_eom_7d``）。
 
     推力大小与方向解耦，语义同 :class:`FiniteBurn`。``direction`` 支持
-    固定向量或 ``(t, state) -> (3,)`` 可调用；``state`` 为 7D 时可调用方向
+    固定向量或 ``(t, state) -> (3,)`` 可调用。``state`` 为 7D 时可调用方向
     可读取 ``state[6]`` 中的质量。``direction_frame`` 支持 ``"VNB"`` /
     ``"LVLH"`` / ``None``，帧解析与 :class:`FiniteBurn` 一致。
 
@@ -252,7 +252,7 @@ class VariableMassFiniteBurn(PhysicalModel):
         """序列化为低推力 7D 传播路径接受的推力规格。
 
         仅当 ``direction`` 为固定向量时返回元组（可调用方向需 Python 求值，
-        无法下沉到 Rust）；常量推力映射成满油门（``throttle = 1.0``），
+        无法移入 Rust 层）。常量推力映射成满油门（``throttle = 1.0``），
         ``t_max = thrust``。返回元组会被 ``ForceModel`` 的低推力分支拆出，
         交给 ``propagate_compiled_lowthrust``，不经过 6D 的 ``CompiledForce``
         路径。

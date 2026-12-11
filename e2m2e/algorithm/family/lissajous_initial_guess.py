@@ -1,11 +1,11 @@
 """Lissajous 轨道一阶解析初猜（共线平动点 L1/L2/L3）。
 
-Lissajous 是围绕共线点的**准周期** 轨道：面内运动（x-y）以频率 omega_xy、
+Lissajous 是围绕共线点的**拟周期** 轨道：面内运动（x-y）以频率 omega_xy、
 面外运动（z）以频率 omega_z 独立振荡，两频率不可约（不共振）。Halo 轨道是
 其面内/面外锁相（1:1 共振）的周期特例。
 
 本模块通过 Rust 数值内核求解共线点和线性中心模态，统一处理 L1/L2/L3。
-一阶初猜对小振幅（L1/L2 <= 7600 km）精度足够；更大振幅由下游星历修正
+一阶初猜对小振幅（L1/L2 <= 7600 km）精度足够。更大振幅由下游星历修正
 （多重打靶）精化。
 
 References:
@@ -55,7 +55,7 @@ def compute_lissajous_initial_guess(
 
     Returns:
         (state0, nominal_period)：t=0 的 6 维状态（无量纲 synodic），
-        与面内标称周期 2 pi/omega_xy（作 patch points 采样基准）。
+        与面内标称周期 2 pi/omega_xy（作 打靶节点 采样基准）。
     """
     characteristic_length = system.characteristic_length
     if characteristic_length is None:
@@ -105,7 +105,7 @@ def compute_lissajous_bounded_trajectory(
 ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating], float]:
     """生成非线性 CR3BP 下有界的 Lissajous 轨迹（中心流形约化流）。
 
-    该单轨设计入口保留原有高阶 normal-form 语义；统一轨道族参数
+    该单轨设计入口保留原有高阶 normal-form 语义。统一轨道族参数
     采样由独立 Rust family_generation 模块完成，不经过本函数。
 
     Args:

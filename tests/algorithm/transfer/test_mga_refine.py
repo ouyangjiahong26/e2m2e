@@ -1,15 +1,15 @@
 """MGA 链连续精化（refine_mga_chain）的编排测试（#726，multisegment 第二实例）。
 
-oracle 口径（ADR 0055）：
+oracle 判据（ADR 0055）：
 
 - ① 带定义性公式：从候选历元/TOF 出发独立解 Lambert 重建 flyby 观测量
-  （等模残差、总 Delta V、近心点半径），与精化候选逐项对照；
-- ② 不变量：精化后总 Delta V 不增（可行流形上的局部最优 <= 近可行起点）；
+  （等模残差、总 Delta V、近心点半径），与精化候选逐项对照。
+- ② 不变量：精化后总 Delta V 不增（可行流形上的局部最优 <= 近可行起点）。
 - 接口：不可行以软失败三元组表达（不抛异常），入参非法抛 ``ValueError``。
-- 状态口径：末点过不了 flyby 后验闸门即 ``INFEASIBLE``，与求解器是否耗尽
+- 状态定义：末点未通过 flyby 后验检查即 ``INFEASIBLE``，与求解器是否耗尽
   预算无关，``MAX_ITERATIONS`` 只留给末点已满足约束、仅目标容差未达的情形。
 
-合成圆共面星历（模式抄 ``test_mga_search.py``），无 SPICE。
+合成圆共面星历（做法与 ``test_mga_search.py`` 相同），无 SPICE。
 """
 
 from __future__ import annotations
@@ -167,7 +167,7 @@ class TestRefineConvergence:
 
 class TestInfeasibleSemantics:
     def test_unreachable_pericenter_reports_infeasible_triple(self, candidate):
-        """r_p_min 抬到不可达 → (INFEASIBLE, CONSTRAINT_VIOLATION) 三元组而非异常。"""
+        """r_p_min 抬到不可达时返回 (INFEASIBLE, CONSTRAINT_VIOLATION) 三元组而非异常。"""
         result = _refine(candidate, min_rp=[1e12])
         assert result.status is ConvergenceState.INFEASIBLE
         assert result.cause is FailureCause.CONSTRAINT_VIOLATION
@@ -175,7 +175,7 @@ class TestInfeasibleSemantics:
         assert result.initial_total_delta_v_km_s == pytest.approx(candidate.total_delta_v_km_s)
 
     def test_infeasible_semantics_survive_larger_budget(self, candidate):
-        """同一不可达约束下给足迭代预算，结论不翻转，钉住状态不依赖预算大小。
+        """同一不可达约束下给足迭代预算，结论不翻转，测试固定状态不依赖预算大小。
 
         默认 maxiter 下 SLSQP 先用完迭代次数，加大预算后它才走到停滞判据。两种
         结束方式下末点都严重违反 flyby 约束，状态都应是不可行。
@@ -196,15 +196,15 @@ class TestInfeasibleSemantics:
         assert result.status is ConvergenceState.INFEASIBLE
         assert result.cause is FailureCause.CONSTRAINT_VIOLATION
         assert result.candidate is None
-        assert "后验闸门" in result.message
+        assert "后验检查" in result.message
 
 
 class TestBudgetExhaustionSemantics:
     def test_feasible_final_point_keeps_max_iterations(self, candidate):
-        """末点已满足 flyby 约束、仅目标容差未达 → 保留 MAX_ITERATIONS。
+        """末点已满足 flyby 约束、仅目标容差未达时保留 MAX_ITERATIONS。
 
         先正常精化到收敛点，再把目标容差压到可实现的极限并只给 2 次迭代重解，
-        让 SLSQP 在已可行的最优点附近以迭代耗尽结束。末点仍过后验闸门，故不判
+        让 SLSQP 在已可行的最优点附近以迭代耗尽结束。末点仍通过后验检查，故不判
         不可行，状态沿用求解器的预算耗尽结论。
         """
         refined = _refine(candidate)

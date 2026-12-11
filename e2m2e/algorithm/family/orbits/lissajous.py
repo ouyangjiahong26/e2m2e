@@ -1,6 +1,6 @@
 """Lissajous 拟周期族：共线点邻域的中心流形有界轨迹。
 
-面内/面外频率不可约，不做周期闭合；返回中心流形约化流上的有界
+面内/面外频率不可约，不做周期闭合。返回中心流形约化流上的有界
 多点轨迹，供下游可视化与 patch-point 采样直接使用。
 """
 
@@ -32,20 +32,20 @@ def design_lissajous(
 ) -> Orbit:
     """生成指定共线点（L1/L2/L3）的 Lissajous 拟周期轨道。
 
-    Lissajous 面内/面外频率不可约，是准周期轨道，不做周期闭合。一阶线性
+    Lissajous 面内/面外频率不可约，是拟周期轨道，不做周期闭合。一阶线性
     初猜在非线性 CR3BP 下必发散（不稳定方向泄漏，见
-    :func:`compute_lissajous_bounded_trajectory`），故本函数返回**中心流形
-    约化流的有界多点轨迹**（覆盖 ``n_periods`` 个名义周期），供下游可视化
-    与 patch-point 采样直接使用——原生 CR3BP 重传播会重新激发不稳定方向
+    :func:`compute_lissajous_bounded_trajectory`），故本函数返回中心流形
+    约化流的有界多点轨迹（覆盖 ``n_periods`` 个名义周期），供下游可视化
+    与 patch-point 采样直接使用。原生 CR3BP 重传播会重新激发不稳定方向
     而发散，下游不得用 ``states[0]`` 重传播。
 
-    ``period`` 取面内名义周期 2 pi/omega_xy；``states[0]`` 为历元参考状态。
+    ``period`` 取面内名义周期 2 pi/omega_xy。``states[0]`` 为历元参考状态。
 
     Args:
         collinear_point: 共线点编号 1/2/3。
         amplitude_in_km / amplitude_out_km: 面内/面外振幅（km）。
         phase_in / phase_out: 面内/面外初始相位（0~1）。
-        dynamics: CR3BP 动力学；缺省构造标准地月系统。
+        dynamics: CR3BP 动力学，缺省构造标准地月系统。
         n_periods: 返回轨迹覆盖的名义周期数（默认 3）。
 
     Returns:
@@ -109,8 +109,8 @@ def design_lissajous_family(
 ) -> FamilyGenerationResult:
     """生成 Lissajous 拟周期轨迹采样族。
 
-    Lissajous 面内/面外频率不可约，不是周期族；族生成是参数采样而
-    非延拓。无周期闭合，不得按严格周期族消费。族上显式标注
+    Lissajous 面内/面外频率不可约，不是周期族。族生成是参数采样而
+    非延拓。无周期闭合，不得按严格周期族使用。族上显式标注
     ``metadata["periodicity"] = "quasi-periodic"``。两条路径按平动点分流：
 
     - 共线点（L1/L2/L3）：面内/面外振幅从请求值的 1/n 到 1 线性插值取
@@ -118,9 +118,9 @@ def design_lissajous_family(
       有界多点轨迹（语义同 ``design_lissajous``）。
     - 三角点（L4/L5）：面外振幅固定为请求值，面内振幅从 1/n 到请求值
       线性扫描，并按均分约定各 50% 分给面内短周期与长周期模态（ADR 0074）。
-      成员由三模态线性初猜直接作非线性 CR3BP 传播，最大偏离不超过线性
+      成员由三模态谱线性初猜直接作非线性 CR3BP 传播，最大偏离不超过线性
       振幅和的 1.5 倍才收录。未通过有界性验证的成员以状态三元组软失败，
-      族 ``metadata`` 记录三模态线性频率与逐成员有界性指标。
+      族 ``metadata`` 记录三模态谱线性频率与逐成员有界性指标。
 
     Args:
         libration_point: 平动点编号（L1 到 L5）。
@@ -129,11 +129,11 @@ def design_lissajous_family(
         phase_in / phase_out: 面内/面外初始相位（0~1，采样中固定）。
         n_orbits: 采样成员数。
         sampling_mode: 采样规则，仅支持 ``linear-amplitudes``。
-        dynamics: CR3BP 动力学；缺省构造标准地月系统。
+        dynamics: CR3BP 动力学，缺省构造标准地月系统。
         n_periods: 每条轨迹覆盖的名义周期数（默认 3）。
 
     Returns:
-        :class:`FamilyGenerationResult`；``family`` 是拟周期成员组成的
+        :class:`FamilyGenerationResult`。``family`` 是拟周期成员组成的
         ``OrbitFamily``（``family_type="lissajous"``，
         ``is_quasi_periodic`` 为真）。
     """

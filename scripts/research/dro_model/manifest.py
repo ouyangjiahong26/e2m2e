@@ -1,11 +1,11 @@
-"""研究产物的统一 manifest（#1003）。
+"""研究结果文件的统一 manifest（#1003）。
 
 所有研究脚本共用一个 manifest 外壳：顶层是 ``schema``、``tool`` 与 ``created_utc``，
 随后是各脚本自己的节，最后是 ``files``。``files`` 的每一项记文件名、字节数与
 SHA-256，读取时逐项核对。
 
-``schema`` 统一取 :data:`SCHEMA`，``tool`` 记生产者。旧产物按 :data:`LEGACY_SCHEMAS`
-里各工具的编号读取，编号不在其中时抛 :class:`SchemaVersionError`，产物文件缺失或
+``schema`` 统一取 :data:`SCHEMA`，``tool`` 记生成它的工具。旧结果文件按 :data:`LEGACY_SCHEMAS`
+里各工具的编号读取，编号不在其中时抛 :class:`SchemaVersionError`，结果文件缺失或
 校验和不符时抛 :class:`ChecksumMismatchError`。
 """
 
@@ -33,7 +33,7 @@ __all__ = [
     "write_sums",
 ]
 
-#: 新产物的 manifest schema。各工具的旧编号见 :data:`LEGACY_SCHEMAS`。
+#: 新结果文件的 manifest schema。各工具的旧编号见 :data:`LEGACY_SCHEMAS`。
 SCHEMA = "e2m2e.dro_model/1"
 
 #: 各工具写过的旧 schema 编号，读取时按工具名取用。
@@ -45,8 +45,9 @@ LEGACY_SCHEMAS: dict[str, tuple[str, ...]] = {
     "ephem_dro_torus": ("e2m2e.ephem_dro_torus/1",),
     "floquet_start": ("e2m2e.floquet_start/3",),
     "long_term_b": ("e2m2e.long_term_b/1", "e2m2e.long_term_b/2"),
-    "long_window_mpn": ("e2m2e.long_window_mpn/1",),
-    "s46b_chain": ("e2m2e.s46b_chain/1",),
+    # 两个工具改过名，改名前写出的编号排在前面，按新工具名读取旧结果文件。
+    "modal_projection_newton": ("e2m2e.long_window_mpn/1", "e2m2e.modal_projection_newton/1"),
+    "s46b_pipeline": ("e2m2e.s46b_chain/1", "e2m2e.s46b_pipeline/1"),
     "s46m_proximity_comparison": ("e2m2e.s46m_proximity_comparison/1",),
     "seed_pipeline": ("e2m2e.seed_pipeline/1", "e2m2e.seed_scan/1"),
     "six_parameter": ("e2m2e.six_parameter/1",),
@@ -65,7 +66,7 @@ def sha256_file(path: str | os.PathLike[str]) -> str:
 def file_entry(path: str | os.PathLike[str], *, name: str | None = None) -> dict[str, object]:
     """文件的名称、字节数与 SHA-256，写进 manifest 的 ``files``。
 
-    ``name`` 缺省取文件名，产物在子目录时由调用方给出相对路径。
+    ``name`` 缺省取文件名，结果文件在子目录时由调用方给出相对路径。
     """
     file = Path(path)
     return {
@@ -76,7 +77,7 @@ def file_entry(path: str | os.PathLike[str], *, name: str | None = None) -> dict
 
 
 def input_entry(manifest_path: str | os.PathLike[str], product_name: str) -> dict[str, object]:
-    """输入产物的记录：产物文件与它的 manifest。"""
+    """输入结果文件的记录：结果文件与它的 manifest。"""
     path = Path(manifest_path)
     return {
         **file_entry(path.parent / product_name),
@@ -122,10 +123,10 @@ def write_manifest(
 
     Args:
         path: manifest 文件路径。
-        tool: 生产者名，写在 ``tool`` 字段，读取时按它核对。
+        tool: 生成结果文件的工具名，写在 ``tool`` 字段，读取时按它核对。
         sections: 工具自己的节，不得含 ``schema``、``tool``、``created_utc`` 与 ``files``。
-        files: 产物文件路径，逐项记名称、字节数与 SHA-256。
-        root: 产物根目录，给出时 ``name`` 记相对它的路径，用于子目录里的多份产物。
+        files: 结果文件路径，逐项记名称、字节数与 SHA-256。
+        root: 结果文件的根目录，给出时 ``name`` 记相对它的路径，用于子目录里的多份结果文件。
 
     Returns:
         manifest 路径。
@@ -153,7 +154,7 @@ def write_manifest(
 
 
 def _entry(path: str | os.PathLike[str], root: str | os.PathLike[str] | None) -> dict[str, object]:
-    """产物文件记录，给出根目录时把名称换成相对路径。"""
+    """结果文件记录，给出根目录时把名称换成相对路径。"""
     if root is None:
         return file_entry(path)
     return file_entry(path, name=Path(path).relative_to(root).as_posix())
@@ -162,11 +163,11 @@ def _entry(path: str | os.PathLike[str], root: str | os.PathLike[str] | None) ->
 def read_manifest(
     path: str | os.PathLike[str], *, tool: str, verify: bool = True
 ) -> dict[str, Any]:
-    """读一份 manifest，核对 schema 与各产物文件的校验和。
+    """读一份 manifest，核对 schema 与各结果文件的校验和。
 
     Args:
         path: manifest 路径。
-        tool: 期望的生产者名。schema 是 :data:`SCHEMA` 时核对 ``tool`` 字段，是旧编号时
+        tool: 期望的生成工具名。schema 是 :data:`SCHEMA` 时核对 ``tool`` 字段，是旧编号时
             只按 :data:`LEGACY_SCHEMAS` 是否收录判定。
         verify: 是否逐项核对 ``files`` 的校验和。
 
@@ -175,7 +176,7 @@ def read_manifest(
 
     Raises:
         SchemaVersionError: schema 不在本工具接受的编号里。
-        ChecksumMismatchError: 产物文件缺失或校验和与 manifest 不符。
+        ChecksumMismatchError: 结果文件缺失或校验和与 manifest 不符。
     """
     manifest_path = Path(path)
     payload = json.loads(manifest_path.read_text(encoding="utf-8"))

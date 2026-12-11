@@ -1,7 +1,7 @@
 """SRP / Shadow 系统感知路径集成测试（需 SPICE 内核）。
 
 验证 Rust ``srp_acceleration`` 绑定通过 SPICE 取太阳位置后，与阴影几何
-``flux_factor`` 及 cannonball 公式一致；并验证跨阴影边界的整段 STM 与
+``flux_factor`` 及炮弹光压模型公式一致。另验证跨阴影边界的整段 STM 与
 按事件时刻分段的 STM 一致。
 """
 
@@ -48,7 +48,7 @@ def test_shadow_flux_factor_matches_manual(earth_icrf_system) -> None:
 
 @pytest.mark.spice
 def test_shadow_flux_factor_umbra_for_anti_sun_leo(earth_icrf_system) -> None:
-    """反日点 LEO（400 km）→ 系统路径 flux_factor approx 0（地影）。"""
+    """反日点 LEO（400 km）处，系统路径的 flux_factor approx 0（地影）。"""
     system = earth_icrf_system
     et = system.spice.utc_to_et("2025-06-21T11:00:06")
 
@@ -65,7 +65,7 @@ def test_shadow_flux_factor_umbra_for_anti_sun_leo(earth_icrf_system) -> None:
 
 @pytest.mark.spice
 def test_srp_rust_binding_matches_cannonball_formula(earth_icrf_system) -> None:
-    """Rust ``srp_acceleration`` 与 cannonball 公式 + 阴影 flux 一致。"""
+    """Rust ``srp_acceleration`` 与炮弹光压模型公式及阴影 flux 一致。"""
     system = earth_icrf_system
     et = system.spice.utc_to_et("2025-06-21T11:00:06")
     state = np.array([6778.0, 0.0, 0.0, 0.0, 7.7, 0.0])
@@ -90,7 +90,7 @@ def test_srp_rust_binding_matches_cannonball_formula(earth_icrf_system) -> None:
 
 @pytest.mark.spice
 def test_srp_acceleration_points_away_from_sun(earth_icrf_system) -> None:
-    """SRP 加速度在 ICRF 中指向远离太阳（与 Sun→SC 同向）。"""
+    """SRP 加速度在 ICRF 中指向远离太阳（与由 Sun 指向 SC 的方向相同）。"""
     system = earth_icrf_system
     et = system.spice.utc_to_et("2025-06-21T11:00:06")
     state = np.array([6778.0, 0.0, 0.0, 0.0, 7.7, 0.0])
@@ -144,7 +144,7 @@ def _shadow_category(flux: float) -> int:
 
 
 def _scan_shadow_boundaries(force_model, shadow, system, state, t0, tf, samples=1201):
-    """扫描通量类别跃变并用二分细化事件时刻。
+    """扫描光照份额类别跃变并用二分细化事件时刻。
 
     扫描间隔约 1.9 s，短于近地轨道上约 8 s 的半影带宽度，保证四个边界都被
     单独捕获。二分从跃变区间左端的状态向前传播，避免跨过更早的事件。
@@ -204,10 +204,10 @@ def test_stm_segmentation_across_shadow_boundaries(earth_icrf_system) -> None:
     固定步长策略是整段 ``with_stm=True`` 传播，步长上限取 ``ForceModel.max_step``
     默认值 60 s，输出网格只含两端时刻，由积分器按自身步长跨越四个边界。
     事件检测策略以约 1.9 s 间隔扫描 ``ConicalShadowModel.flux_factor``
-    的通量类别，对每个类别跃变用二分细化事件时刻。分段积分策略在四个事件处
+    的光照份额类别，对每个类别跃变用二分细化事件时刻。分段积分策略在四个事件处
     切段，逐段积分 STM 后按时间顺序左乘拼接。
 
-    面积质量比取 1000 m^2/kg 放大阴影项，弧段约 2300 s。四个边界处的通量
+    面质比取 1000 m^2/kg 放大阴影项，弧段约 2300 s。四个边界处的光照份额
     依次接近 1、0、0、1。整段 STM 有限，与分段结果的相对差约 6e-6，低于
     1e-4 的声明阈值。分段是推荐用法：它把全光照与本影弧段分开，不依赖跨
     边界的差分雅可比。

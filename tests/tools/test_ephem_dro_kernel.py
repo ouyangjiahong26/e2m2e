@@ -49,7 +49,7 @@ DE430_END_S = 20514081600.0
 
 @pytest.fixture(scope="module")
 def ephemeris() -> De430Ephemeris:
-    """DE430 记录；内核缺失时整模块跳过。"""
+    """DE430 记录，内核缺失时整模块跳过。"""
     path = de430_kernel_file()
     if path is None:
         pytest.skip("DE430 kernel (de430.bsp) not available")
@@ -310,7 +310,7 @@ def test_far_body_direct_and_indirect_terms_leave_tidal_acceleration() -> None:
 
 @pytest.fixture(scope="module")
 def integrator(ephemeris: De430Ephemeris) -> BatchIntegrator:
-    """默认设置的积分器：宏步 0.125 天，子步序列 2、4、6、8、10。"""
+    """默认设置的积分器：宏步长 0.125 天，子步序列 2、4、6、8、10。"""
     return BatchIntegrator(PointMassForceModel(MU_EARTH, EXTERNAL_MU), ephemeris)
 
 
@@ -444,7 +444,7 @@ def test_segment_samples_match_integrate_to_each_sample(integrator: BatchIntegra
 
 @pytest.mark.integrator
 def test_segments_reject_invalid_requests(ephemeris: De430Ephemeris) -> None:
-    """宏步不整除节点段、保留步越界或状态与节点数不符时报错。"""
+    """宏步长不整除节点段、保留步越界或状态与节点数不符时报错。"""
     force = PointMassForceModel(MU_EARTH, EXTERNAL_MU)
     node_et = np.array([-0.5 * DAY_S])
 
@@ -460,13 +460,13 @@ def test_segments_reject_invalid_requests(ephemeris: De430Ephemeris) -> None:
 
 @pytest.mark.integrator
 def test_invalid_integrator_settings_are_rejected(ephemeris: De430Ephemeris) -> None:
-    """子步序列不严格递增或宏步不为正时报错。"""
+    """子步序列不严格递增或宏步长不为正时报错。"""
     force = PointMassForceModel(MU_EARTH, EXTERNAL_MU)
     with pytest.raises(ValueError, match="子步序列"):
         BatchIntegrator(force, ephemeris, sequence=(2, 4, 4, 8))
     with pytest.raises(ValueError, match="子步序列"):
         BatchIntegrator(force, ephemeris, sequence=(2, 0, 4))
-    with pytest.raises(ValueError, match="宏步"):
+    with pytest.raises(ValueError, match="宏步长"):
         BatchIntegrator(force, ephemeris, macro_days=0.0)
 
 

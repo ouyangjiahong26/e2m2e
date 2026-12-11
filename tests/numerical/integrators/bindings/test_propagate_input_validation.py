@@ -1,8 +1,8 @@
-"""传播与几何绑定的参数校验契约。
+"""传播与几何绑定的参数校验约定。
 
 覆盖三类此前会穿越到 Python 的缺陷：低推力与分段入口对空 ``t_eval``
 的越界 panic、低推力入口对递减 ``t_eval`` 的静默空返回、几何入口对空
-轨迹的越界 panic。另锁定 6D 主循环步数耗尽的错误语义，防止静默截断
+轨迹的越界 panic。另固定 6D 主循环步数耗尽的错误语义，防止静默截断
 被当成成功结果。
 """
 
@@ -75,7 +75,7 @@ def test_lowthrust_sensitivity_rejects_empty_t_eval():
 
 @requires_native_symbols("propagate_compiled_lowthrust")
 def test_lowthrust_rejects_backward_t_eval():
-    """递减 ``t_eval`` 不得返回空轨迹冒充成功，应明确报不支持反向。"""
+    """递减 ``t_eval`` 不得把空轨迹当作成功返回，应明确报不支持反向。"""
     with pytest.raises(ValueError, match="backward|increase"):
         propagate_compiled_lowthrust(
             RkMethod.PD45,

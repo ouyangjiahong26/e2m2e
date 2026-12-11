@@ -1,7 +1,7 @@
 //! 低能转移流形截面态配对的纯 Rust 数值核。
 //!
 //! 输入为两组展平的六维截面态和位置/速度权重。串行与 Rayon 并行路径均
-//! 生成 `(i_a, i_b)` 字典序的原始候选，再作稳定的代价排序；因此代价相等时
+//! 生成 `(i_a, i_b)` 字典序的原始候选，再作稳定的代价排序。因此代价相等时
 //! 保持 Python 原有嵌套循环的顺序。
 
 use std::cmp::Ordering;
@@ -64,8 +64,8 @@ fn candidate_at(
 }
 
 fn stable_sort_by_cost(candidates: &mut [LowEnergyPatchCandidate]) {
-    // `sort_by` 是稳定排序；不可比较的 NaN 按相等处理，和 Python float
-    // 比较不改变其相对顺序的行为对齐。
+    // `sort_by` 是稳定排序。不可比较的 NaN 按相等处理，和 Python float
+    // 比较不改变其相对顺序的行为一致。
     candidates.sort_by(|left, right| {
         left.cost
             .partial_cmp(&right.cost)

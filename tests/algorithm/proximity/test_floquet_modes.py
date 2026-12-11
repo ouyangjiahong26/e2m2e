@@ -4,7 +4,7 @@
 周期约 14.75 d）。论文特征值属结果性对照，只进 docstring，不进断言。
 式(13) 的切向基础解初值可按论文定义独立复算，作为定义性 oracle 在
 test_lvlh_reference_dro21.py 中断言。本文件的断言一律按物理定义
-（单位模、切向恒等、变分方程对拍、周期化闭合、有界性方向）。
+（单位模、切向恒等、变分方程数值比对、周期化闭合、有界性方向）。
 """
 
 from __future__ import annotations
@@ -21,8 +21,8 @@ from e2m2e.data.types.orbit import Orbit
 
 pytestmark = pytest.mark.orchestration
 
-#: 复现的 2:1 DRO 特征值（月心近侧穿越精确取 -0.192 LU；结果性对照不进断言，
-#: 此处仅用于回归钉住收敛轨道本身）。
+#: 复现的 2:1 DRO 特征值（月心近侧穿越精确取 -0.192 LU，结果性对照不进断言，
+#: 此处仅用于在回归测试里固定收敛轨道本身）。
 _EIGENVALUE_IN_PLANE = complex(-0.742423, 0.669932)
 _EIGENVALUE_OUT_OF_PLANE = complex(0.139176, 0.990268)
 
@@ -97,7 +97,7 @@ class TestBasis:
         np.testing.assert_allclose(modes.basis[0], expected, atol=1e-12)
 
     def test_periodic_modes_close_after_one_period(self, modes21) -> None:
-        """切向与两对中心模态一周期后闭合；漂移模态线性增长。"""
+        """切向与两对中心模态一周期后闭合。漂移模态谱线性增长。"""
         modes = modes21
         for column in range(5):
             closure = float(np.linalg.norm(modes.basis[-1, :, column] - modes.basis[0, :, column]))
@@ -106,11 +106,11 @@ class TestBasis:
         assert drift_growth > 1.0
 
     def test_basis_matches_rlm_propagation(self, dro21, modes21) -> None:
-        """基础解与 RLM 相对运动传播对拍（独立线性化与积分路径）。
+        """基础解与 RLM 相对运动传播的数值比对（独立线性化与积分路径）。
 
         目标轨迹密网格线性插值后经 RelativeDynamics 逐点线性化积分，
         与单值矩阵路径的差异在登记容差（rtol 2e-4，目标插值主导）内。
-        切向与漂移直接对拍，两对中心模态按 a、b 两支复原式覆盖六列中的
+        切向与漂移直接做数值比对，两对中心模态按 a、b 两支复原式覆盖六列中的
         其余四列：初值 a 对应 cos theta u - sin theta v，初值 b 对应
         sin theta u + cos theta v。
         """
@@ -121,8 +121,8 @@ class TestBasis:
         traj_eval = np.linspace(0.0, 1.05 * period, 4201)
         traj = dynamics.propagate(state0, (0.0, 1.05 * period), t_eval=traj_eval)
         # 目标轨迹多积 5%：积分器末步会轻微过冲传播区间，目标轨迹恰好止于
-        # 区间末端时 TargetOrbit.state_at 越界抛错、Rust 侧中断并触发截断
-        # 防御（RelativeDynamics.propagate 的既有锐边，目标轨迹须覆盖过冲）
+        # 区间末端时 TargetOrbit.state_at 越界抛错、Rust 侧中断并触发保护性
+        # 截断（RelativeDynamics.propagate 既有的易错边界，目标轨迹须覆盖过冲）
         target = TargetOrbit(
             Orbit(
                 states=np.asarray(traj["states"], dtype=float),
@@ -179,7 +179,7 @@ class TestBoundedNormal:
         """有界初值的相对状态量级保持不变，漂移初值线性发散。
 
         中心模态初值是有界振荡（不必回到初态），断言其相对状态在六个
-        周期后仍在初始量级；漂移初值的相对状态按每周期约 8 倍 epsilon 线性
+        周期后仍在初始量级。漂移初值的相对状态按每周期约 8 倍 epsilon 线性
         增长（epsilon 为初始扰动幅度）。
         """
         orbit, dynamics = dro21

@@ -1,6 +1,6 @@
-"""基准：转移网格搜索三档并行后端（processes / threads / rust）耗时对照。
+"""基准：转移网格搜索三种并行后端（processes / threads / rust）耗时对照。
 
-为 ADR 0017（搜索阶段纯数值内核下沉 Rayon）提供量化依据：固定并行度
+为 ADR 0017（搜索阶段纯数值内核由 Rayon 实现）提供量化依据：固定并行度
 （``n_workers``）与积分参数，在网格规模梯度上对每个 backend 跑一次
 ``TransferSearch.search()``，取中位 wall-time，算 rust 相对 processes 的加速比。
 
@@ -8,22 +8,23 @@
 + 两条平面圆轨道（绕偏心点逆时针，alpha 缩放切向速度后轨道稳定）。alpha in [0.9, 1.1]
 窄范围，积分发散候选（若有）走惩罚分支仍照常计时，不影响对照。
 
-三档网格规模：
-- 小（n_dep=2, n_alpha=3, max_transfer_time=0.5）→ 6 评估
-- 中（n_dep=8, n_alpha=10, max_transfer_time=1.0）→ 80 评估
-- 大（n_dep=16, n_alpha=20, max_transfer_time=2.0）→ 320 评估
+三种网格规模：
+- 小（n_dep=2, n_alpha=3, max_transfer_time=0.5），共 6 评估
+- 中（n_dep=8, n_alpha=10, max_transfer_time=1.0），共 80 评估
+- 大（n_dep=16, n_alpha=20, max_transfer_time=2.0），共 320 评估
 
 运行（勿用 ``uv run``，直接虚拟环境解释器，Windows 为
 ``.venv\\Scripts\\python.exe``，Linux 为 ``.venv/bin/python``）::
 
     .venv/bin/python scripts/benchmark_transfer_search.py [--reps N] [--workers N]
 
-``--workers``（默认 4，三档统一，保证对照公平）；``--reps``（默认 3，取中位数避免抖动）。
+``--workers``（默认 4，三种规模统一，保证对照公平）。``--reps``（默认 3，取中位数
+避免抖动）。
 结果打印到 stdout，并写入 ``docs/plans/transfer-grid-search-rust-benchmark.md``。
 
 注意：``rust`` backend 需 Rust 扩展已构建（``make dev-release``：基准比较
 Rust 与进程后端的耗时，debug 扩展会污染加速比）。扩展或符号缺失时
-搜索直接报错，不回退 ``processes``；只有几何方法被 monkeypatch 时该后端才
+搜索直接报错，不改用 ``processes``。只有几何方法被 monkeypatch 时该后端才
 改走 Python 路径（测试注入语义）。
 """
 
@@ -44,7 +45,7 @@ from e2m2e.data.types.orbit import Orbit
 
 MU = EARTH_MOON_MU  # 地月质量参数（DE421）
 
-# 三档网格规模：(标签, n_departure, n_alpha, max_transfer_time)。
+# 三种网格规模：(标签, n_departure, n_alpha, max_transfer_time)。
 GRID_SIZES: list[tuple[str, int, int, float]] = [
     ("小", 2, 3, 0.5),
     ("中", 8, 10, 1.0),
@@ -167,7 +168,7 @@ def print_table(results: dict[str, dict[str, dict[str, Any]]], workers: int, rep
         "backend",
         "rep 时间(s)",
         "中位(s)",
-        "加速比(vs processes)",
+        "相对 processes 的加速比",
     ]
     widths = [16, 12, 28, 10, 22]
     print()
@@ -193,17 +194,17 @@ def build_report(
     cpu = os.cpu_count() or 1
     date = time.strftime("%Y-%m-%d")
     lines: list[str] = []
-    lines.append("# 转移网格搜索三档并行后端基准报告\n")
+    lines.append("# 转移网格搜索三种并行后端基准报告\n")
     lines.append(f"> 日期：{date} · 由 `scripts/benchmark_transfer_search.py` 生成\n")
     lines.append("## 配置\n")
-    lines.append(f"- 机器 CPU 核数：{cpu}（基准固定并行度 n_workers={workers}，三档统一）")
-    lines.append(f"- 每档每 backend 跑 {reps} 次，取中位 wall-time")
+    lines.append(f"- 机器 CPU 核数：{cpu}（基准固定并行度 n_workers={workers}，三种统一）")
+    lines.append(f"- 每种 backend 跑 {reps} 次，取中位 wall-time")
     lines.append(f"- 系统：CR3BP 地月（mu={MU}），积分器 DOP853，rtol=atol=1e-9，max_step=0.05")
-    lines.append("- 轨道：出发绕 (0.9,0) r=0.08 共 80 点；目标绕 (0.7,0) r=0.12 共 60 点")
-    lines.append("- 搜索：alpha in [0.9,1.1]，integration_dt=0.02；积分发散候选走惩罚仍计时")
+    lines.append("- 轨道：出发绕 (0.9,0) r=0.08 共 80 点，目标绕 (0.7,0) r=0.12 共 60 点")
+    lines.append("- 搜索：alpha in [0.9,1.1]，integration_dt=0.02，积分发散候选走惩罚仍计时")
     lines.append("- warm-up：rust 小网格 1 次（初始化 rayon 线程池），不计入计时\n")
     lines.append("## 数据\n")
-    lines.append("| 规模 (dep×alpha) | backend | 中位时间(s) | 加速比(vs processes) | 候选数 |")
+    lines.append("| 规模 (dep×alpha) | backend | 中位时间(s) | 相对 processes 的加速比 | 候选数 |")
     lines.append("|---|---|---|---|---|")
     for label, n_dep, n_alpha, _ in GRID_SIZES:
         med_proc = results[label]["processes"]["median"]
@@ -217,7 +218,7 @@ def build_report(
             )
     lines.append("")
     lines.append("## 结论\n")
-    # 自动生成一句结论：取大档 rust vs processes 加速比。
+    # 自动生成一句结论：取大规模网格下 rust 相对 processes 的加速比。
     big = results["大"]
     med_proc_big = big["processes"]["median"]
     med_rust_big = big["rust"]["median"]
@@ -225,10 +226,10 @@ def build_report(
         ratio = med_proc_big / med_rust_big
         lines.append(
             f"大网格（320 评估）下 rust 相对 processes 加速约 {ratio:.2f}× "
-            f"（{med_proc_big:.2f}s → {med_rust_big:.2f}s）。"
+            f"（由 processes 的 {med_proc_big:.2f}s 变为 rust 的 {med_rust_big:.2f}s）。"
         )
         lines.append(
-            "差距随网格规模增大——processes 的人进程 pickle + Python per-alpha "
+            "差距随网格规模增大。processes 的多进程 pickle + Python per-alpha "
             "循环开销按点数线性增长，"
             "rust 的 rayon par_iter 零调度开销、无 Python 循环。"
         )
@@ -237,10 +238,10 @@ def build_report(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="转移网格搜索三档后端基准")
-    parser.add_argument("--reps", type=int, default=3, help="每档每 backend 重复次数（取中位数）")
+    parser = argparse.ArgumentParser(description="转移网格搜索三种后端基准")
+    parser.add_argument("--reps", type=int, default=3, help="每种 backend 重复次数（取中位数）")
     parser.add_argument(
-        "--workers", type=int, default=4, help="并行度（三档 backend 统一，保证对照公平）"
+        "--workers", type=int, default=4, help="并行度（三种 backend 统一，保证对照公平）"
     )
     parser.add_argument("--no-report", action="store_true", help="不写基准报告文件")
     args = parser.parse_args()

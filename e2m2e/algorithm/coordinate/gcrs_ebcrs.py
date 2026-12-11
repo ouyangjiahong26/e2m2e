@@ -1,16 +1,16 @@
-"""TDT+GCRS ↔ TDB+EBCRS 时空坐标转换（r2s2 后端）。
+"""TDT+GCRS 与 TDB+EBCRS 之间的时空坐标转换（r2s2 后端）。
 
-TDT 是 TT（地球时）的旧称；EBCRS 是地月质心天球参考系，轴向与 BCRS/ICRS
+TDT 是 TT（地球时）的旧称。EBCRS 是地月质心天球参考系，轴向与 BCRS/ICRS
 一致，原点在地月质心。
 
-r2s2 直接覆盖 (TT, GCRS 地心位置) ↔ (TDB, BCRS 太阳系质心位置) 的相对论
+r2s2 直接覆盖 (TT, GCRS 地心位置) 与 (TDB, BCRS 太阳系质心位置) 之间的相对论
 时空转换（``TT2TDB`` / ``TDB2TT``）。EBCRS 与 BCRS 只差原点平移，本模块用
 同一历表中的地月质心位置补上这一缺口：``x_ebcrs = xs - x_emb(t)``。
 
 历表要求：必须含内置时间星历（TT-TDB），推荐 JPL ``de440t.bsp`` （注意带
-``t`` 后缀的变体）；INPOP21a 的 spice 格式历表对（主文件 +
+``t`` 后缀的变体）。INPOP21a 的 spice 格式历表对（主文件 +
 ``*_time.bsp``）可作为路径列表传入。普通的 ``de440s.bsp``/``de440.bsp``
-不含时间星历，会在构造时报错；INPOP 原生格式（.dat）主文件与时间星历
+不含时间星历，会在构造时报错。INPOP 原生格式（.dat）主文件与时间星历
 分属两个文件，calceph 不支持多开，不可用。
 """
 
@@ -30,7 +30,7 @@ _CONSTANTS_KMS = Constants.UNIT_KM | Constants.UNIT_SEC | Constants.USE_NAIFID
 
 
 class GCRSEBCRSSystem:
-    """TDT+GCRS ↔ TDB+EBCRS 时空坐标转换器。
+    """TDT+GCRS 与 TDB+EBCRS 之间的时空坐标转换器。
 
     转换同时作用于时间与空间：输入输出均为 ``(儒略日, 位置三元组 km)``，
     时间尺度随方向在 TT（TDT）与 TDB 之间切换。r2s2 只转换位置，速度不在
@@ -94,7 +94,7 @@ class GCRSEBCRSSystem:
     def gcrs_to_ebcrs(
         self, jd_tt: float, position_gcrs: npt.ArrayLike
     ) -> tuple[float, npt.NDArray[np.floating]]:
-        """(TDT/TT 儒略日, GCRS 地心位置 km) → (TDB 儒略日, EBCRS 位置 km)。"""
+        """把 (TDT/TT 儒略日, GCRS 地心位置 km) 换算为 (TDB 儒略日, EBCRS 位置 km)。"""
         jd1, jd2 = self._split_jd(jd_tt)
         position = np.asarray(position_gcrs, dtype=float)
         tdb1, tdb2, xs = R2S2.TT2TDB(jd1, jd2, position)
@@ -104,7 +104,7 @@ class GCRSEBCRSSystem:
     def ebcrs_to_gcrs(
         self, jd_tdb: float, position_ebcrs: npt.ArrayLike
     ) -> tuple[float, npt.NDArray[np.floating]]:
-        """(TDB 儒略日, EBCRS 位置 km) → (TDT/TT 儒略日, GCRS 地心位置 km)。"""
+        """把 (TDB 儒略日, EBCRS 位置 km) 换算为 (TDT/TT 儒略日, GCRS 地心位置 km)。"""
         jd1, jd2 = self._split_jd(jd_tdb)
         position = np.asarray(position_ebcrs, dtype=float)
         xs = position + self._emb_position(jd1, jd2)

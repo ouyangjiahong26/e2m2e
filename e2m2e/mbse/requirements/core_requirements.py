@@ -51,7 +51,7 @@ CORE_REQUIREMENTS = [
         title="Analytic Jacobian for the STM",
         category=RequirementCategory.FUNCTIONAL,
         description=(
-            "状态转移矩阵必须通过解析 Jacobian（compute_jacobian_A）计算；"
+            "状态转移矩阵必须通过解析 Jacobian（compute_jacobian_A）计算。"
             "解析 Jacobian 应与运动方程的有限差分一致。"
         ),
         priority=RequirementPriority.SHALL,
@@ -148,7 +148,7 @@ CORE_REQUIREMENTS = [
         category=RequirementCategory.INTERFACE,
         description=(
             "EphemerisDynamics 必须与 CR3BPDynamics 共享 Dynamics 基类接口。"
-            "（遗留实现，仅供 multiple_shooting 内部使用；新代码用 ForceModel。）"
+            "（遗留实现，仅供 multiple_shooting 内部使用，新代码用 ForceModel。）"
         ),
         priority=RequirementPriority.SHALL,
         verification_method="test",

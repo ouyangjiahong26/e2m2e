@@ -1,10 +1,10 @@
 # 概念与约定
 
-读这一页能判读任何工具的返回。只需要记住四件事：状态三元组、单位口径、统一信封、请求值域。
+工具的返回遵守四条约定。状态三元组说明结果是否成立与失败的原因，单位约定说明长度与时间的单位，统一信封是 MCP、CLI 与 sidecar 共用的返回格式，请求值域是每个请求字段允许的取值范围。
 
 ## 状态三元组
 
-每个任务响应都带 `status`、`cause` 与 `message`。成功与失败都走同一组字段，不要用有没有抛异常来判断结果。
+每个任务响应都带 `status`、`cause` 与 `message`。成功与失败都用同一组字段表达，不要用有没有抛异常来判断结果。
 
 进程内返回的是枚举成员，示例打印 `.name` 得到大写的成员名。CLI 与 MCP 信封里序列化为小写取值，例如 `converged` 与 `none`。
 
@@ -46,7 +46,7 @@
 先看 `status` 是否 `CONVERGED`。不是的话按 `status` 与 `cause` 分工处理：`status` 为 `INFEASIBLE` 时换任务条件，`cause` 为 `MAX_ITERATIONS_REACHED` 时调参数，`cause` 为 `BACKEND_FAILURE` 时检查库与内核。
 :::
 
-## 单位口径
+## 单位约定
 
 | 场景 | 长度 | 时间 | 状态顺序 |
 | --- | --- | --- | --- |
@@ -54,7 +54,7 @@
 | 星历态 | km | km/s | 同上 |
 | 请求里带 `_km`、`_km_s` 后缀的字段 | 按后缀 | 按后缀 | 同上 |
 
-会合系以地月质心为原点，随两天体连心线旋转。L1 到 L5 五个平动点在其中静止。
+会合系是随两天体连心线旋转的坐标系，原点在地月质心。L1 到 L5 五个平动点在其中静止。
 
 ::: warning 两套无量纲不要混用
 设计响应的 `states` 按固定单位 384400 km 与 1.0245 km/s 无量纲化。坐标转换的 `j2000_to_synodic` 输出也无量纲，但长度单位是当刻地月距离，速度单位随历元变化。构造转移目标星历时用设计响应的 `states`。
@@ -79,7 +79,7 @@ MCP、CLI 与 sidecar 的每次调用都返回：
 
 | 错误码 | 含义 |
 | --- | --- |
-| `INVALID_PARAMS` | 请求字段没过校验 |
+| `INVALID_PARAMS` | 请求字段未通过校验 |
 | `TOOL_NOT_FOUND` | 工具名不在清单里 |
 | `E2M2E_ERROR` | 领域异常 |
 | `WORKER_CRASHED` | 长任务子进程异常退出 |
@@ -87,7 +87,7 @@ MCP、CLI 与 sidecar 的每次调用都返回：
 
 工具级错误码由 `OrbitError` 携带，常见的有 `CATALOG_NOT_CONFIGURED`、`RECORD_NOT_FOUND`、`PROPAGATION_FAILED`、`CONTROL_FAILED`、`TRANSFER_FAILED`、`DESIGN_FAILED`、`TRANSFORM_FAILED`。
 
-进程内调用不套信封，直接拿 Pydantic 响应对象。失败时抛 `OrbitError`，带错误码、`message` 与诊断字段。
+进程内调用不套用信封，直接得到 Pydantic 响应对象。失败时抛 `OrbitError`，带错误码、`message` 与诊断字段。
 
 ## 请求值域
 
@@ -105,7 +105,7 @@ print(ranges.family_generation_ranges["lissajous_L4"]["amplitude_in_km"])
 
 ## 失败处理
 
-- 确定性失败抛异常。进程内经 `Facade` 调用拿到 `OrbitError`。直接调算法层抛 `E2M2EError` 层次。
+- 确定性失败抛异常。进程内经 `Facade` 调用得到 `OrbitError`。直接调算法层抛 `E2M2EError` 层次。
 - 字段越界在边界处被拒绝，报 `INVALID_PARAMS`，不进入计算。
 - 搜索与迭代问题不可行时不抛异常，返回 `INFEASIBLE` 等状态。
 - Rust 扩展缺失或 ABI 不符时抛 `RustExtensionUnavailableError`，不会静默退回 Python 数值实现。

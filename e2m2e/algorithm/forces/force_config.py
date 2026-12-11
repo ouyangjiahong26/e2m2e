@@ -1,7 +1,7 @@
-"""ForceModel 配置驱动：力模型 ↔ dict 序列化与 JSON IO。
+"""ForceModel 配置驱动：力模型与 dict 的双向序列化与 JSON 读写。
 
 设计见 ADR 0004。容器级编排（信封、version、entry 拼装）在
-``ForceModel.to_config`` / ``from_config``；本模块只负责单条力的
+``ForceModel.to_config`` / ``from_config``。本模块只负责单条力的
 类型分发与 JSON 文件读写。
 """
 
@@ -38,7 +38,7 @@ def _serialize_atmosphere(atm: ExponentialAtmosphere | NRLMSISE00Atmosphere) -> 
         return {"type": "ExponentialAtmosphere", "params": {"f107": atm.f107, "ap": atm.ap}}
     if isinstance(atm, NRLMSISE00Atmosphere):
         ap = atm.ap
-        # 7 元全等（静态空间天气）压成标量，与标量输入的配置保持同形。
+        # 7 元全等（静态空间天气）序列化为标量，与标量输入的配置保持同形。
         flat = all(v == ap[0] for v in ap)
         return {
             "type": "NRLMSISE00Atmosphere",
@@ -84,7 +84,7 @@ def _build_shadow(config: dict[str, Any]) -> ConicalShadowModel:
     return ConicalShadowModel(**config.get("params", {}))
 
 
-# --- 单力模型序列化器：type(实例) -> params dict ---
+# --- 单力模型序列化器：由 type(实例) 得到 params dict ---
 
 
 def _serialize_gravity_field(force: GravityField) -> dict[str, Any]:
@@ -125,8 +125,8 @@ def _serialize_srp(force: SolarRadiationPressure) -> dict[str, Any]:
 # --- FiniteBurn DSL：callable 参数的封闭声明式表达 ---
 #
 # thrust_profile / direction 可能是任意 Python callable，无法通用序列化。
-# DSL 只支持几种固定写法；from_config 构造的闭包打 _e2m2e_config_kind 标记，
-# to_config 据此反向。用户手写 lambda 无标记 → NotSerializableError。
+# DSL 只支持几种固定写法。from_config 构造的闭包打 _e2m2e_config_kind 标记，
+# to_config 据此反向。用户手写 lambda 无标记，抛 NotSerializableError。
 
 
 def _build_thrust_profile(config: dict[str, Any]) -> Callable[[float], float]:
@@ -278,14 +278,14 @@ _SERIALIZERS: dict[type, Any] = {
 
 
 def serialize_force(force: PhysicalModel) -> dict[str, Any]:
-    """把单条力序列化为 ``{type, params}``；未知类型抛 ``NotSerializableError``。"""
+    """把单条力序列化为 ``{type, params}``。未知类型抛 ``NotSerializableError``。"""
     serializer = _SERIALIZERS.get(type(force))
     if serializer is None:
         raise NotSerializableError(f"force type {type(force).__name__} has no config serializer")
     return {"type": type(force).__name__, "params": serializer(force)}
 
 
-# --- 单力模型构造器：type 名 -> PhysicalModel ---
+# --- 单力模型构造器：由 type 名构造 PhysicalModel ---
 
 
 def _build_gravity_field(params: dict[str, Any]) -> GravityField:
@@ -364,7 +364,7 @@ _BUILDERS: dict[str, Any] = {
 
 
 def build_force(type_name: str, params: dict[str, Any]) -> PhysicalModel:
-    """按 type 名与 params 构造单条力；未知 type 抛 ``ValueError``。"""
+    """按 type 名与 params 构造单条力。未知 type 抛 ``ValueError``。"""
     builder = _BUILDERS.get(type_name)
     if builder is None:
         raise ValueError(f"unknown force type {type_name!r}; known types: {sorted(_BUILDERS)}")

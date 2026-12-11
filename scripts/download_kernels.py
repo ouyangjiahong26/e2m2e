@@ -126,7 +126,7 @@ def _download(url: str, dest: pathlib.Path) -> None:
 def _is_lfs_pointer(path: pathlib.Path) -> bool:
     """判断文件是否为未拉取的 git-lfs 指针（检出于无 LFS 的环境，如 CI）。
 
-    指针文件仅数百字节且以 "version https://git-lfs" 开头；真实内核
+    指针文件仅数百字节且以 "version https://git-lfs" 开头，真实内核
     远大于 1 KiB。仓库自 #517 起 LFS 跟踪 .bsp，此类文件须重下。
     """
     if path.stat().st_size > 1024:

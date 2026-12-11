@@ -1,25 +1,25 @@
 #!/usr/bin/env python
 """模型适用包络与验收（#967）。
 
-按 #951 与 #967 的硬门限，汇总 #954、#955、#956、#957、#960、#963、#964
+按 #951 与 #967 的硬阈值，汇总 #954、#955、#956、#957、#960、#963、#964
 与 #966 的已运行结果，判定杨驰航相对运动模型在高保真拟 DRO 抵近观测中
 的适用包络。脚本只聚合研究结果，不重新传播轨道，也不放宽阈值。
 
-门限
+阈值
 ----
 
 线性误差不超过 5%，每段放大不超过 10 倍，模态系数一周期漂移不超过 5%，
-特征值模相对误差不超过 5%，特征向量子空间夹角不超过 5 度，参考闭合优于
+特征值模相对误差不超过 5%，特征向量子空间夹角不超过 5 度，参考闭合残差优于
 1 km 与 1 mm/s，终端位置误差不超过 100 m，禁入球违约不超过 5%，速度
 增量相对开环增加不超过 10%。
 
 来源
 ----
 
-参考闭合取 #954 与 MR !1000 的 32 节点 z 规范搜索结果。频闪 Floquet 与
+参考闭合残差取 #954 与 MR !1000 的 32 节点 z 规范搜索结果。频闪 Floquet 与
 模态漂移取 #955 与 MR !1001 在 2026-01-01 历元的结果。线性有效域取 #956
 与 MR !1002。差分光压取 #960 与 MR !1009。逐段修正取 #963 与 MR !1008。
-闭环 UKF 取 #964 与 MR !1010。三路线对比取 #966 与 MR !1011。力项差分
+闭环 UKF 取 #964 与 MR !1010。三方法对比取 #966 与 MR !1011。力项差分
 预算取 #957 与 MR !1005。每个常量都带 issue、MR 与来源文档注释。
 
 用法
@@ -29,7 +29,7 @@
         --output /tmp/applicability_envelope.md \\
         --json /tmp/applicability_envelope.json
 
-脚本不加载 SPICE，不访问内核，可在没有计算资产的机器上复跑。
+脚本不加载 SPICE，不访问内核，可在没有计算资产的机器上重新运行。
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ __all__ = [
 
 @dataclass(frozen=True)
 class ThresholdSpec:
-    """一条硬门限的定义。"""
+    """一条硬阈值的定义。"""
 
     key: str
     label: str
@@ -98,7 +98,7 @@ class SourceRef:
 
 @dataclass(frozen=True)
 class Observation:
-    """某条门限的一次已运行观测。"""
+    """某条阈值的一次已运行观测。"""
 
     value: float
     case: str
@@ -108,7 +108,7 @@ class Observation:
 
 @dataclass(frozen=True)
 class CaseRecord:
-    """一个任务级算例的门限指标。"""
+    """一个任务级算例的阈值指标。"""
 
     key: str
     label: str
@@ -128,7 +128,7 @@ class CaseRecord:
 
 @dataclass(frozen=True)
 class ConstraintVerdict:
-    """一条门限的判定结果。"""
+    """一条阈值的判定结果。"""
 
     key: str
     label: str
@@ -159,10 +159,10 @@ SOURCE_963 = SourceRef(
 SOURCE_964 = SourceRef(
     "#964", "!1010", "docs/plans/closed-loop-ukf-proximity.md", "闭环 UKF 最终结果"
 )
-SOURCE_966 = SourceRef("#966", "!1011", "docs/plans/route-comparison.md", "三路线对比")
+SOURCE_966 = SourceRef("#966", "!1011", "docs/plans/method-comparison.md", "三方法对比")
 SOURCE_957 = SourceRef("#957", "!1005", "docs/plans/force-difference-budget.md", "力项差分预算")
 
-#: 参考闭合与模态门限的已运行观测。键为门限名。
+#: 参考闭合残差与模态阈值的已运行观测。键为阈值名。
 REFERENCE_OBSERVATIONS: dict[str, tuple[Observation, ...]] = {
     "closure_position": (
         Observation(
@@ -429,7 +429,7 @@ MISSION_CASES: tuple[CaseRecord, ...] = (
     ),
     CaseRecord(
         "ukf_4pulse",
-        "闭环 UKF，1 km 与 100 mm/s 定轨界，四脉冲协议",
+        "闭环 UKF，1 km 与 100 mm/s 定轨误差界，四脉冲方案",
         None,
         1.0,
         None,
@@ -445,7 +445,7 @@ MISSION_CASES: tuple[CaseRecord, ...] = (
     ),
     CaseRecord(
         "ukf_3pulse",
-        "闭环 UKF，1 km 与 100 mm/s 定轨界，统一到三脉冲基线",
+        "闭环 UKF，1 km 与 100 mm/s 定轨误差界，统一到三脉冲基准",
         None,
         1.0,
         None,
@@ -477,7 +477,7 @@ MISSION_CASES: tuple[CaseRecord, ...] = (
     ),
 )
 
-#: 不直接对应单条门限、但用于包络判读的已运行结果。
+#: 不直接对应单条阈值、但用于包络判读的已运行结果。
 CONTEXT_OBSERVATIONS: tuple[dict[str, Any], ...] = (
     {
         "issue": "#960",
@@ -495,7 +495,7 @@ CONTEXT_OBSERVATIONS: tuple[dict[str, Any], ...] = (
         "quantity": "十周期差分光压归因位置",
         "value": 6655.485,
         "unit": "km",
-        "note": "1 km 间隔、Delta Cr 0，超过参考闭合与终端门限",
+        "note": "1 km 间隔、Delta Cr 0，超过参考闭合与终端阈值",
     },
     {
         "issue": "#957",
@@ -510,7 +510,7 @@ CONTEXT_OBSERVATIONS: tuple[dict[str, Any], ...] = (
         "issue": "#966",
         "mr": "!1011",
         "document": "MR !1011 描述",
-        "quantity": "无路线满足全部硬门限",
+        "quantity": "无路线满足全部硬阈值",
         "value": 0.0,
         "unit": "计数",
         "note": "7 段终端 0.219 m，闭环 UKF 最好 0.230 km，开环 29723 km",
@@ -549,8 +549,8 @@ def minimum_segments(monodromy_norm: float, allowed_amplification: float = 10.0)
     )
 
 
-#: 观测选择口径。闭合取最佳残差，模态取十周期窗口内的最坏值，
-#: 模态系数取一周期同口径观测。
+#: 观测选择规则。闭合取最佳残差，模态取十周期窗口内的最坏值，
+#: 模态系数取一周期内按同一规则得到的观测。
 OBSERVATION_SELECTION = {
     "closure_position": "min",
     "closure_velocity": "min",
@@ -559,7 +559,7 @@ OBSERVATION_SELECTION = {
     "modal_coefficient_drift": "min",
 }
 
-#: 任务级门限名。
+#: 任务级阈值名。
 MISSION_THRESHOLD_KEYS = (
     "linear_error",
     "segment_amplification",
@@ -570,7 +570,7 @@ MISSION_THRESHOLD_KEYS = (
 
 
 def _select_observation(key: str, observations: tuple[Observation, ...]) -> Observation:
-    """按口径选出用于判定的观测。"""
+    """按选择规则选出用于判定的观测。"""
     mode = OBSERVATION_SELECTION[key]
     values = [item.value for item in observations]
     target = min(values) if mode == "min" else max(values)
@@ -580,7 +580,7 @@ def _select_observation(key: str, observations: tuple[Observation, ...]) -> Obse
 def _verdict_from_observations(
     key: str, observations: tuple[Observation, ...]
 ) -> ConstraintVerdict:
-    """由参考或模态观测构造门限判定。"""
+    """由参考或模态观测构造阈值判定。"""
     spec = THRESHOLDS[key]
     chosen = _select_observation(key, observations)
     closest = min(item.value for item in observations)
@@ -606,7 +606,7 @@ def _verdict_from_observations(
 
 
 def _dv_increase(case: CaseRecord) -> float | None:
-    """返回相对开环基线的速度增量增加比例。"""
+    """返回相对开环基准的速度增量增加比例。"""
     if case.total_dv_m_s is None or case.baseline_dv_m_s is None:
         return None
     if case.baseline_dv_m_s <= 0.0:
@@ -615,7 +615,7 @@ def _dv_increase(case: CaseRecord) -> float | None:
 
 
 def _case_value(case: CaseRecord, key: str) -> float | None:
-    """返回算例在一条任务级门限上的观测值。"""
+    """返回算例在一条任务级阈值上的观测值。"""
     if key == "segment_amplification":
         return case.segment_amplification
     if key == "terminal_position":
@@ -632,7 +632,7 @@ def _case_value(case: CaseRecord, key: str) -> float | None:
 
 
 def _case_status(case: CaseRecord, key: str) -> str:
-    """返回算例在一条任务级门限上的状态。"""
+    """返回算例在一条任务级阈值上的状态。"""
     value = _case_value(case, key)
     if value is None:
         return "not_reported"
@@ -642,7 +642,7 @@ def _case_status(case: CaseRecord, key: str) -> str:
 
 
 def _closest_case() -> CaseRecord:
-    """选出通过任务级门限最多、违约最轻的算例。"""
+    """选出通过任务级阈值最多、违约最轻的算例。"""
     ranked: list[tuple[int, float, float, CaseRecord]] = []
     for case in MISSION_CASES:
         if case.force_subset != "full":
@@ -663,7 +663,7 @@ def _closest_case() -> CaseRecord:
 
 
 def _mission_verdict(closest: CaseRecord, key: str) -> ConstraintVerdict:
-    """由最接近算例构造任务级门限判定。"""
+    """由最接近算例构造任务级阈值判定。"""
     spec = THRESHOLDS[key]
     if key == "linear_error":
         # #956 MR !1002：10 周期径向 1、10、100、1000 km 的位置误差为
@@ -677,7 +677,7 @@ def _mission_verdict(closest: CaseRecord, key: str) -> ConstraintVerdict:
     else:
         observed = _case_value(closest, key)
         if observed is None:
-            raise ValueError(f"最接近算例缺少门限 {key} 的观测")
+            raise ValueError(f"最接近算例缺少阈值 {key} 的观测")
         observed_case = closest.label
         source = closest.source
         values = [
@@ -798,7 +798,7 @@ def _dimension_rows(passed_keys: set[str] | None = None) -> list[dict[str, Any]]
     """给出分离量、弧长、振幅与力项子集的单独上界。
 
     Args:
-        passed_keys: 已通过的门限键集合。维度可行要求其全部阻断门限通过。
+        passed_keys: 已通过的阈值键集合。维度可行要求其全部阻断阈值通过。
     """
     rows = [
         {
@@ -864,7 +864,7 @@ def _case_payload(case: CaseRecord) -> dict[str, Any]:
 
 
 def evaluate_envelope() -> dict[str, Any]:
-    """评估全部门限并返回包络结论。
+    """评估全部阈值并返回包络结论。
 
     Returns:
         含 ``feasible``、``constraints``、``binding``、``near_misses``、
@@ -923,7 +923,7 @@ def evaluate_envelope() -> dict[str, Any]:
             "arc_periods": None,
             "inplane_amplitude_km": None,
             "force_subset": None,
-            "reason": "全部门限通过，但现有网格只覆盖离散档位，未求解各维度边界",
+            "reason": "全部阈值通过，但现有网格只覆盖离散档位，未求解各维度边界",
         }
     else:
         envelope = {
@@ -932,7 +932,7 @@ def evaluate_envelope() -> dict[str, Any]:
             "arc_periods": None,
             "inplane_amplitude_km": None,
             "force_subset": None,
-            "reason": "参考闭合、Floquet 模态与任务级门限至少各有一项不满足",
+            "reason": "参考闭合、Floquet 模态与任务级阈值至少各有一项不满足",
         }
     return {
         "feasible": feasible,
@@ -987,23 +987,23 @@ def render_markdown(payload: dict[str, Any]) -> str:
     """把包络结论渲染成 Markdown。"""
     lines = ["# 模型适用包络与验收（#967）", ""]
     lines.append(
-        "本脚本只聚合已运行的研究结果，不重新传播轨道，也不放宽 #967 的门限。"
+        "本脚本只聚合已运行的研究结果，不重新传播轨道，也不放宽 #967 的阈值。"
         "参考闭合、模态漂移、线性有效域、差分光压与逐段修正分别取 #954、#955、"
-        "#956、#960 与 #963 的已合并结果。三路线对比取 #966 与 `docs/plans/"
-        "route-comparison.md`，闭环 UKF 取 #964 与 `docs/plans/"
+        "#956、#960 与 #963 的已合并结果。三方法对比取 #966 与 `docs/plans/"
+        "method-comparison.md`，闭环 UKF 取 #964 与 `docs/plans/"
         "closed-loop-ukf-proximity.md`。"
     )
     lines.append("")
     lines.append("## 包络结论")
     lines.append("")
     if not payload["feasible"]:
-        lines.append("不存在满足全部硬门限的包络。")
+        lines.append("不存在满足全部硬阈值的包络。")
     elif payload["envelope"]["status"] == "insufficient_data":
         lines.append("既有观测全部通过，但本次网格不足以给出包络边界数值。")
     else:
-        lines.append("存在满足全部硬门限的包络。")
+        lines.append("存在满足全部硬阈值的包络。")
     lines.append("")
-    lines.append("| 维度 | 测试范围 | 单独最好结果 | 是否满足全部门限 |")
+    lines.append("| 维度 | 测试范围 | 单独最好结果 | 是否满足全部阈值 |")
     lines.append("| --- | --- | --- | --- |")
     for row in payload["dimensions"]:
         lines.append(
@@ -1014,14 +1014,14 @@ def render_markdown(payload: dict[str, Any]) -> str:
     if payload["envelope"]["status"] == "empty":
         lines.append(
             "满足全部阈值的最大分离量、弧长、振幅与力项子集均为空。参考闭合与 "
-            "Floquet 模态门限与任务尺度无关，先于任务级门限把包络压空。"
+            "Floquet 模态阈值与任务尺度无关，先于任务级阈值把包络压空。"
         )
     else:
         lines.append("包络数值未给出。原因：" + payload["envelope"]["reason"] + "。")
     lines.append("")
-    lines.append("## 逐门限判定")
+    lines.append("## 逐阈值判定")
     lines.append("")
-    lines.append("| 门限 | 阈值 | 观测 | 观测算例 | 判定 | 违约比 | 来源 |")
+    lines.append("| 阈值 | 阈值 | 观测 | 观测算例 | 判定 | 阈值比 | 来源 |")
     lines.append("| --- | --- | --- | --- | --- | --- | --- |")
     for item in payload["constraints"]:
         lines.append(
@@ -1031,11 +1031,11 @@ def render_markdown(payload: dict[str, Any]) -> str:
             f"{_source_text(item['source_issue'], item['source_mr'])} |"
         )
     lines.append("")
-    lines.append("违约比是观测值与阈值之比，大于 1 表示不满足。")
+    lines.append("阈值比是观测值与阈值之比，大于 1 表示不满足。")
     lines.append("")
     lines.append("## 绑定约束排序")
     lines.append("")
-    lines.append("| 名次 | 门限 | 观测 | 阈值 | 违约比 | 来源 |")
+    lines.append("| 名次 | 阈值 | 观测 | 阈值 | 阈值比 | 来源 |")
     lines.append("| ---: | --- | --- | --- | ---: | --- |")
     for index, item in enumerate(payload["binding"], start=1):
         lines.append(
@@ -1058,11 +1058,11 @@ def render_markdown(payload: dict[str, Any]) -> str:
         if {item["key"] for item in payload["binding"][:3]} <= reference_keys:
             lines.append("它们与任务控制无关，增加修正频率或缩小振幅都不能改变。")
     else:
-        lines.append("本次评估没有不满足的门限。")
+        lines.append("本次评估没有不满足的阈值。")
     lines.append("")
     lines.append("## 最接近的观测")
     lines.append("")
-    lines.append("| 门限 | 算例 | 观测 | 阈值 | 违约比 |")
+    lines.append("| 阈值 | 算例 | 观测 | 阈值 | 阈值比 |")
     lines.append("| --- | --- | --- | --- | ---: |")
     for item in payload["near_misses"]:
         spec = THRESHOLDS[item["key"]]
@@ -1079,7 +1079,7 @@ def render_markdown(payload: dict[str, Any]) -> str:
         spec = THRESHOLDS["delta_v_increase"]
         sentence = (
             f"{delta_miss['case']} 的 {_format_value(delta_miss['observed'], spec.unit)} "
-            f"最接近 {_format_value(spec.threshold, spec.unit)} 门限"
+            f"最接近 {_format_value(spec.threshold, spec.unit)} 阈值"
         )
         if terminal_miss is not None:
             terminal_spec = THRESHOLDS["terminal_position"]
@@ -1092,7 +1092,7 @@ def render_markdown(payload: dict[str, Any]) -> str:
     closest = payload["closest_case"]
     lines.append("## 最接近算例")
     lines.append("")
-    lines.append(f"按通过任务级门限最多、违约最轻选出：{closest['label']}。")
+    lines.append(f"按通过任务级阈值最多、违约最轻选出：{closest['label']}。")
     lines.append("")
     lines.append("| 指标 | 数值 | 阈值 | 判定 |")
     lines.append("| --- | --- | --- | --- |")
@@ -1144,7 +1144,7 @@ def render_markdown(payload: dict[str, Any]) -> str:
             f"{'是' if row['passes_delta_v'] else '否'} |"
         )
     lines.append("")
-    lines.append("四种力项子集的 7 段速度增量差异小于 0.2%，门限不因力项子集而改变。")
+    lines.append("四种力项子集的 7 段速度增量差异小于 0.2%，阈值不因力项子集而改变。")
     lines.append("")
     lines.append("## 相关结果")
     lines.append("")
@@ -1168,7 +1168,7 @@ def render_markdown(payload: dict[str, Any]) -> str:
     lines.append("- 闭环 UKF #964 包含目标导航估计与量测噪声。")
     lines.append(
         "- 以上结果均为单历元 2026-01-01，任务级算例不含相对论与差分光压。"
-        "逐段修正为单种子，闭环 UKF 为两组种子实现，最好档不可复现。"
+        "逐段修正为单种子，闭环 UKF 为两组种子实现，最优算例不可复现。"
     )
     lines.append("")
     return "\n".join(lines)

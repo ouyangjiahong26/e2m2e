@@ -1,7 +1,7 @@
 """HMN 霍曼直接转移：TLI 出发状态构造 + 霍曼转移物理量计算。
 
 算法来源：
-- 开普勒根数→笛卡尔：Curtis (2008) Algorithm 4.2
+- 开普勒根数转笛卡尔：Curtis (2008) Algorithm 4.2
 - 霍曼转移 Delta v：Curtis §6.1 / Vallado
 - 航迹角语义：Curtis Eq. 2.132
 """
@@ -49,7 +49,7 @@ class TliParams:
 
 
 def _rotation_matrix(i_deg: float, omega_deg: float, raan_deg: float) -> NDArray[np.float64]:
-    """Perifocal → ECI 旋转矩阵 R = R_3(-Omega)·R_1(-i)·R_3(-omega)。
+    """Perifocal 转 ECI 的旋转矩阵 R = R_3(-Omega)·R_1(-i)·R_3(-omega)。
 
     Curtis (2008) Algorithm 4.2, Step 3-5.
     """
@@ -61,7 +61,7 @@ def _rotation_matrix(i_deg: float, omega_deg: float, raan_deg: float) -> NDArray
     cw, sw = math.cos(omega), math.sin(omega)
     co, so = math.cos(raan), math.sin(raan)
 
-    # R_3(-omega) · R_1(-i) · R_3(-Omega)  — 先绕 z 轴转 -omega，再绕 x 轴转 -i，再绕 z 轴转 -Omega
+    # R_3(-omega) · R_1(-i) · R_3(-Omega)：先绕 z 轴转 -omega，再绕 x 轴转 -i，再绕 z 轴转 -Omega
     # 等价于 R = [col1 | col2 | col3] 其中
     # col1 = [cosOmega cosomega - sinOmega sinomega cosi,
     #         sinOmega cosomega + cosOmega sinomega cosi,  sinomega sini]
@@ -100,7 +100,7 @@ def keplerian_to_cartesian(
     nu_deg: float,
     mu: float = MU_EARTH,
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-    """Curtis (2008) Algorithm 4.2: 开普勒根数 → ECI 笛卡尔状态。
+    """Curtis (2008) Algorithm 4.2: 开普勒根数转 ECI 笛卡尔状态。
 
     Args:
         a_km: 半长轴 (km)
@@ -140,7 +140,7 @@ def construct_departure_state(
     mu_earth: float = MU_EARTH,
     r_earth: float = R_EARTH,
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-    """TLI 参数 → ECI 出发状态向量。
+    """由 TLI 参数换算为 ECI 出发状态向量。
 
     简化路径（gamma=0，圆停泊轨道，霍曼转移标准出发条件）：
     1. r_park = r_earth + parking_alt_km
@@ -290,12 +290,12 @@ def eci_to_synodic_display(
     mu_em: float = EARTH_MOON_MU,
     du_km: float = CHAR_LENGTH_KM,
 ) -> NDArray[np.float64]:
-    """ECI 两体几何 → 会合系显示坐标（HMN 轨迹显示约定，ADR 0040）。
+    """由 ECI 两体几何换算为会合系显示坐标（HMN 轨迹显示约定，ADR 0040）。
 
     相位对齐：绕 z 轴旋转 -theta（theta 为参考方向经度）使参考方向（转移弧
-    到达点）落入 +x 半平面（z 分量保留，倾斜转移的展宽不抹平）；随后
-    位置平移 -[mu·DU, 0, 0]（地心 → 地月质心）。速度同旋转、不受平移
-    影响，不加 omega×r 牵连项——真星历一致的转换需要真实历元语义，HMN
+    到达点）落入 +x 半平面（z 分量保留，倾斜转移的展宽不抹平）。随后
+    位置平移 -[mu·DU, 0, 0]（原点由地心移到地月质心）。速度同旋转、不受平移
+    影响，不加 omega×r 牵连项。与真星历一致的转换需要真实历元语义，HMN
     简化路径（几何搜索，epoch 仅记录）不支持，此处只是显示约定。
 
     Args:
@@ -336,9 +336,9 @@ def ephemeris_shoot_transfer(
 
     步骤：
 
-    1. 沿 Lambert 初猜弧段均匀采样 ``n_patches`` 个 patch point 时刻。
+    1. 沿 Lambert 初猜弧段均匀采样 ``n_patches`` 个 打靶节点时刻。
     2. 用动力学模型 ``dynamics.propagate`` 从 (r0, v0) 积分整条弧段，
-       在各 patch point 时刻插值取状态作为初猜。
+       在各 打靶节点时刻插值取状态作为初猜。
     3. 调用 ``MultipleShooting.correct()`` 收敛。
     4. 返回 ``e2m2e.algorithm.solver.multiple_shooting.MultipleShootingResult``。
 
@@ -349,7 +349,7 @@ def ephemeris_shoot_transfer(
         r0: 出发位置 (3,) km。
         v0: 出发速度 (3,) km/s，Lambert 解。
         tof: 飞行时间 (秒)。
-        n_patches: patch point 数量，默认 5。
+        n_patches: 打靶节点数量，默认 5。
         max_iter: 多重打靶最大迭代次数，默认 30。
         tolerance: 收敛容差，默认 1e-6。
 
@@ -365,7 +365,7 @@ def ephemeris_shoot_transfer(
     if n_patches < 2:
         raise ValueError("n_patches must be >= 2")
 
-    # 1. 均匀采样 patch point 时刻
+    # 1. 均匀采样 打靶节点时刻
     t_end = t0 + tof
     t_patch = np.linspace(t0, t_end, n_patches)
 
@@ -375,7 +375,7 @@ def ephemeris_shoot_transfer(
     states_traj = result["states"]  # (M, 6)
     time_traj = result["time"]  # (M,)
 
-    # 在各 patch point 时刻线性插值取状态
+    # 在各 打靶节点时刻线性插值取状态
     state_patch = np.empty((n_patches, 6))
     for j in range(6):
         state_patch[:, j] = np.interp(t_patch, time_traj, states_traj[:, j])

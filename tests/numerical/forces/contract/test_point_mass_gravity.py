@@ -1,7 +1,7 @@
-"""PointMassGravity 定义与序列化契约。
+"""PointMassGravity 定义与序列化约定。
 
-验证 ``to_rust_spec`` 序列化（显式 mu / system fallback / 无 system 报错）
-与 PhysicalModel 子类关系；物理行为见 ``physics/test_point_mass_gravity.py``。
+验证 ``to_rust_spec`` 序列化（显式 mu / 改用 system 的 mu / 无 system 报错）
+与 PhysicalModel 子类关系。物理行为见 ``physics/test_point_mass_gravity.py``。
 """
 
 import pytest

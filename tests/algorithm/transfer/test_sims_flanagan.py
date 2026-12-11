@@ -1,11 +1,11 @@
 """Sims-Flanagan 单 leg rendezvous 预设计求解器验证（issue #740）。
 
-对照 issue #740 验收清单：后验闸门与入参校验（接口）、合成控制转录复现（④
+对照 issue #740 验收清单：后验检查与入参校验（接口）、合成控制转录复现（④
 机制）、匹配点连续性与段可行域（② 不变量）、零推力退化（③）、日心算例的
 分段细化比较、解析雅可比对中心差分（④ 机制，守 #739 STM 推导链）。
 
-oracle 口径（ADR 0055）：② 为不变量复算；③ 为退化对照；④ 为机制/守恒与 FD
-交叉验证；分段细化是同一模型两次离散之间的比较。Hohmann 冲量下界与 Edelbaum
+oracle 约定（ADR 0055）：② 为不变量复算。③ 为退化对照。④ 为机制/守恒与 FD
+交叉验证。分段细化是同一模型两次离散之间的比较。Hohmann 冲量下界与 Edelbaum
 连续上界是另外两个模型，不再给离散解设带（#932）。⑦ 类结果性数值（文献算例
 收敛 Delta V）禁入断言。
 
@@ -33,12 +33,12 @@ pytestmark = [
 ]
 
 MU = 398600.435507  # 地球 GM（km^3/s^2），固定值便于复算
-MU_SUN = 1.32712440018e11  # 太阳 GM（km^3/s^2），DE421 口径
+MU_SUN = 1.32712440018e11  # 太阳 GM（km^3/s^2），取 DE421 的值
 AU_KM = 1.495978707e8  # IAU 2012 天文单位（km）
 
 
 def _helio_150_problem(prop: SimsFlanaganPropulsion) -> SimsFlanaganProblem:
-    """1 AU → 1.5 AU 共面圆-圆、180° Hohmann 定相、tof = Hohmann 半周期的日心问题。"""
+    """1 AU 到 1.5 AU 的共面圆-圆、180° Hohmann 定相、tof = Hohmann 半周期的日心问题。"""
     r1, r2 = AU_KM, 1.5 * AU_KM
     v1, v2 = float(np.sqrt(MU_SUN / r1)), float(np.sqrt(MU_SUN / r2))
     departure = np.array([r1, 0.0, 0.0, 0.0, v1, 0.0])
@@ -61,10 +61,10 @@ def _segmented_propagate(
 
 
 def _segment_caps_km_s(sol, prop: SimsFlanaganPropulsion, m0_kg: float, mu: float) -> np.ndarray:
-    """从解的暴露字段精确复算各段 cap_k = T(r_bar_k)/m_bar_k·Delta t（N/kg·s → km/s）。
+    """从解的暴露字段精确复算各段 cap_k = T(r_bar_k)/m_bar_k·Delta t（N/kg·s 换算为 km/s）。
 
     r_bar_k 取求解器同一来源：前向段自 forward_states[k] 顺推半段、后向段自
-    backward_states[k-m+1] 逆推半段；m_bar_k = m_0·exp(-Sigma_{j<k}||Delta V_j||/c)。
+    backward_states[k-m+1] 逆推半段。m_bar_k = m_0·exp(-Sigma_{j<k}||Delta V_j||/c)。
     """
     impulses = np.asarray(sol.impulses_km_s, dtype=float)
     n = impulses.shape[0]
@@ -96,7 +96,7 @@ def test_backend_and_input_validation():
     # backend 为必填关键字：缺失即 Python 原生 TypeError（缺失显式报错）。
     with pytest.raises(TypeError):
         SimsFlanaganProblem(departure, arrival, 6000.0, prop, 1000.0, MU)
-    # ephemeris 档上下文校验（#727）：缺 epoch_et_s / 缺 ephemeris_system /
+    # 星历档上下文校验（#727）：缺 epoch_et_s / 缺 ephemeris_system /
     # conic 档拒收星历上下文。
     with pytest.raises(ValueError, match="必须提供 epoch_et_s"):
         SimsFlanaganProblem(departure, arrival, 6000.0, prop, 1000.0, MU, backend="ephemeris")
@@ -108,7 +108,7 @@ def test_backend_and_input_validation():
         SimsFlanaganProblem(
             departure, arrival, 6000.0, prop, 1000.0, MU, backend="conic", epoch_et_s=0.0
         )
-    # 非法档位名。
+    # 非法的 backend 取值。
     with pytest.raises(ValueError, match="必须为"):
         SimsFlanaganProblem(departure, arrival, 6000.0, prop, 1000.0, MU, backend="bogus")
     # 状态维度、tof、质量、mu。
@@ -145,9 +145,9 @@ def test_mechanism_known_control_reproduction():
     """合成冲量控制的转录复现（④ 机制：同一转录既是生成器又是模型）。
 
     n=2：6 维等式约束对 6 维决策变量在合成点附近非奇异，可行集退化为孤立
-    点——求解器必须逐位收回合成控制（nit <= 3、末质量火箭方程闭式）。
-    n=6：合成控制只是可行点而非最优，SLSQP 应收敛到更低燃料的可行解；
-    断言收敛、末质量恒等式与“不劣于合成控制”。
+    点，求解器必须逐位收回合成控制（nit <= 3、末质量火箭方程闭式）。
+    n=6：合成控制只是可行点而非最优，SLSQP 应收敛到更低燃料的可行解。
+    断言收敛、末质量恒等式与不劣于合成控制。
     """
     r0 = 7000.0
     v0 = float(np.sqrt(MU / r0))
@@ -195,7 +195,7 @@ def test_mechanism_known_control_reproduction():
 def test_matchpoint_continuity_invariant():
     """匹配点连续性：两 pass 状态一致、匹配点质量为恒等式（② 不变量）。
 
-    n=6 交会解的前向/后向 pass 在匹配节点的位置/速度差为 SLSQP 收敛残差；
+    n=6 交会解的前向/后向 pass 在匹配节点的位置/速度差为 SLSQP 收敛残差。
     质量维由 m_bar_k = m_0·exp(-Sigma_{j<k}||Delta V_j||/c) 的同一公式保证连续（恒等式）。
     """
     r0 = 7000.0
@@ -225,9 +225,9 @@ def test_matchpoint_continuity_invariant():
 def test_segment_feasibility_bound():
     """段可行域 |Delta V_k| <= cap_k 双模式验证（② 不变量）。
 
-    常推力 0.5 N：段界全激活的推力饥饿解，压力测试 SLSQP 激活约束的
-    贴合精度；SEP 7.4e4 W（T(1AU) approx 5 N）：段界不激活的普通解，另断言
-    推力随日心距平方反比衰减（功率衰减分支被走到）。
+    常推力 0.5 N：段界全激活的推力饥饿解，用来检验 SLSQP 在激活约束上的
+    贴合精度。SEP 7.4e4 W（T(1AU) approx 5 N）：段界不激活的普通解，另断言
+    推力随日心距平方反比衰减（功率衰减分支得到覆盖）。
     """
     for prop in (
         SimsFlanaganPropulsion.constant(0.5, 3000.0),
@@ -246,7 +246,7 @@ def test_segment_feasibility_bound():
 
 
 def test_zero_thrust_degeneration():
-    """零推力退化：arrival=departure、tof=整周期、x0=0 → 零解（③ 退化）。"""
+    """零推力退化：arrival=departure、tof=整周期、x0=0 时得到零解（③ 退化）。"""
     r0 = 7000.0
     tof = 2.0 * float(np.pi) * float(np.sqrt(r0**3 / MU))
     departure = np.array([r0, 0.0, 0.0, 0.0, float(np.sqrt(MU / r0)), 0.0])
@@ -259,7 +259,7 @@ def test_zero_thrust_degeneration():
     assert sol.delta_v_total_km_s < 1e-8
     assert abs(sol.final_mass_kg - 1000.0) <= 1e-12
     # 前向剖面与直接 Kepler 传播对照。闭式内核单 hop 数值噪声 ~1e-11 km
-    # （实测 1.4e-11），半段接龙组合噪声同量级，1e-9 给两个量级裕度。
+    # （实测 1.4e-11），两个半段逐段传播的组合噪声同量级，1e-9 给两个量级裕度。
     half_tof = 0.5 * tof
     direct = np.asarray(
         propagate_kepler_py(departure.tolist(), [half_tof], MU)["states"][0], dtype=float
@@ -268,10 +268,10 @@ def test_zero_thrust_degeneration():
 
 
 def test_delta_v_does_not_worsen_with_refinement():
-    """日心 1 AU → 1.5 AU 算例加密分段后总 Delta V 不变差。
+    """日心 1 AU 到 1.5 AU 算例加密分段后总 Delta V 不变差。
 
     16 段与 32 段是同一模型的两次离散，细化后的解不应比粗离散更费。推力取 5 N
-    的近脉冲档，段界远不激活。Hohmann 冲量下界与 Edelbaum 连续上界是另外两个
+    的近脉冲量级，段界远不激活。Hohmann 冲量下界与 Edelbaum 连续上界是另外两个
     模型，不再用它们给离散解设带（#932）。
 
     实测 16 段解 5.538573 km/s，32 段解 5.442363 km/s，细化差值 -0.096210 km/s。
@@ -290,13 +290,13 @@ def test_delta_v_does_not_worsen_with_refinement():
 
 
 def test_analytic_jacobian_matches_finite_difference():
-    """解析雅可比对中心差分（④ 机制：守 f & g STM → 约束雅可比推导链）。
+    """解析雅可比对中心差分（④ 机制：由 f & g STM 得到约束雅可比的推导链）。
 
     等式约束（6 维，位置/速度混合量纲已按问题尺度归一）逐元素对照
-    atol 1e-5；段界不等式约束（n 维，原始量纲）atol 1e-4。三种参数化：
-    常推力（质量链 + delta 项）；SEP 固定 ``r_helio_km``（非日心问题显式传
-    常数，``dT/dr`` 恒为零——验证零链不引入伪导数）；SEP 日心语义
-    （瞬时 |r|，真覆盖 ``dT/dr`` 功率衰减梯度链）。
+    atol 1e-5。段界不等式约束（n 维，原始量纲）atol 1e-4。三种参数化：
+    常推力（质量链 + delta 项）。SEP 固定 ``r_helio_km``（非日心问题显式传
+    常数，``dT/dr`` 恒为零，用来验证零链不引入伪导数）。SEP 日心语义
+    （瞬时 |r|，实际覆盖 ``dT/dr`` 功率衰减梯度链）。
     """
     departure = np.array([8000.0, 0.0, 0.0, 0.0, 6.0, 1.0])
     tof = 4000.0
@@ -307,7 +307,7 @@ def test_analytic_jacobian_matches_finite_difference():
     x_test = np.tile(np.array([1.5e-3, -1.0e-3, 0.5e-3]), n)
     h = 1e-6
 
-    # 日心 SEP 场景（1AU→1.5AU Hohmann 定相）：dT/dr 链的宿主工况。
+    # 日心 SEP 场景（1AU 到 1.5AU Hohmann 定相）：dT/dr 链的宿主工况。
     r1, r2 = AU_KM, 1.5 * AU_KM
     v1, v2 = float(np.sqrt(MU_SUN / r1)), float(np.sqrt(MU_SUN / r2))
     helio_problem = SimsFlanaganProblem(

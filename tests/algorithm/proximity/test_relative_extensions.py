@@ -54,7 +54,7 @@ class _EphemerisLikeSystem:
 
 
 class _EphemerisLikeDynamics:
-    """只提供 system 的动力学替身，用于钉住默认路径不读取 mu。"""
+    """只提供 system 的动力学替身，用于在测试里固定默认路径不读取 mu 的行为。"""
 
     def __init__(self) -> None:
         self.system = _EphemerisLikeSystem()

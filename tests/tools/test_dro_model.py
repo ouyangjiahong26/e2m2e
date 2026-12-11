@@ -1,11 +1,12 @@
 """共享模型包的单元回归（#1003）。
 
 覆盖统一 manifest 的读写与拒绝路径，以及四个数据类的 npz 映射在缺字段、旧字段与多窗口
-多示例上的行为。真实产物的端到端核对见 ``test_dro_model_artifacts.py``。
+多示例上的行为。真实结果文件的完整读取流程核对见 ``test_dro_model_artifacts.py``。
 """
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from scripts.research.dro_model.errors import (  # noqa: E402
     ProductFileError,
 )
 from scripts.research.dro_model.manifest import (  # noqa: E402
+    LEGACY_SCHEMAS,
     SCHEMA,
     file_entry,
     read_manifest,
@@ -53,7 +55,7 @@ def _preset() -> ReferenceOrbitPreset:
 
 
 def _long_term_b_values(window: bool) -> dict[str, object]:
-    """长期 B 的最小字段集合，窗口字段可选。"""
+    """长期准 Floquet 变换 B(t) 的最小字段集合，窗口字段可选。"""
     values: dict[str, object] = {
         "b0": np.eye(6),
         "d": np.zeros((6, 6)),
@@ -153,6 +155,34 @@ def test_manifest_round_trip(tmp_path: Path) -> None:
 
 
 @pytest.mark.aux
+@pytest.mark.parametrize(
+    ("tool", "legacy_schema"),
+    [
+        ("modal_projection_newton", "e2m2e.long_window_mpn/1"),
+        ("s46b_pipeline", "e2m2e.s46b_chain/1"),
+    ],
+)
+def test_renamed_tool_reads_manifest_written_before_rename(
+    tmp_path: Path, tool: str, legacy_schema: str
+) -> None:
+    """脚本改名前写出的旧编号结果文件仍按新工具名读回（#1006）。
+
+    旧编号按工具名查表，改名后表中若只剩新编号，既有结果文件会报 schema 不被接受，
+    按 schema 反查工具名的读取路径同样失效。
+    """
+    product = tmp_path / "data.npz"
+    product.write_bytes(b"payload")
+    path = write_manifest(tmp_path / "manifest.json", tool=tool, sections={}, files=[product])
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload.pop("tool")
+    payload["schema"] = legacy_schema
+    path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+
+    assert legacy_schema in LEGACY_SCHEMAS[tool]
+    assert read_manifest(path, tool=tool)["schema"] == legacy_schema
+
+
+@pytest.mark.aux
 def test_write_manifest_rejects_shell_fields(tmp_path: Path) -> None:
     """工具节不能覆盖 schema、tool、created_utc 与 files。"""
     with pytest.raises(ValueError, match="外壳字段"):
@@ -181,31 +211,31 @@ def test_sums_file_lists_relative_names(tmp_path: Path) -> None:
 
 @pytest.mark.aux
 def test_manifest_records_nested_products_relative_to_the_root(tmp_path: Path) -> None:
-    """子目录里的多份产物按相对根目录的路径记录，同名文件不冲突。"""
+    """子目录里的多份结果文件按相对根目录的路径记录，同名文件不冲突。"""
     for name in ("floquet", "long_term_b", "long_term_b_p300"):
         (tmp_path / name).mkdir()
         (tmp_path / name / "long_term_b.npz").write_bytes(name.encode())
     files = sorted(tmp_path.rglob("*.npz"))
     path = write_manifest(
         tmp_path / "manifest.json",
-        tool="s46b_chain",
+        tool="s46b_pipeline",
         sections={"stage": "chain"},
         files=files,
         root=tmp_path,
     )
 
-    manifest = read_manifest(path, tool="s46b_chain", verify=False)
+    manifest = read_manifest(path, tool="s46b_pipeline", verify=False)
     assert [entry["name"] for entry in manifest["files"]] == [
         "floquet/long_term_b.npz",
         "long_term_b/long_term_b.npz",
         "long_term_b_p300/long_term_b.npz",
     ]
-    read_manifest(path, tool="s46b_chain")
+    read_manifest(path, tool="s46b_pipeline")
 
 
 @pytest.mark.aux
 def test_a_missing_product_file_is_rejected(tmp_path: Path) -> None:
-    """manifest 记了产物而文件不在时明确报错。"""
+    """manifest 记了结果文件而文件不在时明确报错。"""
     product = tmp_path / "gone.npz"
     product.write_bytes(b"x")
     path = write_manifest(
@@ -219,7 +249,7 @@ def test_a_missing_product_file_is_rejected(tmp_path: Path) -> None:
 
 @pytest.mark.aux
 def test_long_term_b_reads_without_select_window() -> None:
-    """第一版产物没有 select_window，调用方按节点跨度补齐。"""
+    """第一版结果文件没有 select_window，调用方按节点跨度补齐。"""
     result = LongTermB.from_arrays(_long_term_b_values(window=False), select_window=(-1.0, 1.0))
     assert result.select_window == (-1.0, 1.0)
     assert result.max_evaluations == 100_000
@@ -239,7 +269,7 @@ def test_long_term_b_reports_missing_fields() -> None:
 
 @pytest.mark.aux
 def test_long_term_b_arrays_round_trip(tmp_path: Path) -> None:
-    """长期 B 写出 npz 后逐字段读回。"""
+    """长期准 Floquet 变换 B(t) 写出 npz 后逐字段读回。"""
     result = LongTermB.from_arrays(_long_term_b_values(window=True))
     product = tmp_path / "long_term_b.npz"
     np.savez_compressed(product, **result.arrays())
@@ -331,7 +361,7 @@ def test_six_parameter_arrays_round_trip() -> None:
 
 @pytest.mark.aux
 def test_reference_orbit_legacy_scalars_are_derived() -> None:
-    """旧产物缺 x0 与 anchor_index 时，取预设初值并按节点网格推导锚定节点。"""
+    """旧结果文件缺 x0 与 anchor_index 时，取预设初值并按节点网格推导锚定节点。"""
     node_et = np.array([-2.5, -0.5, 1.5, 3.5])
     data = {
         "node_et": node_et,

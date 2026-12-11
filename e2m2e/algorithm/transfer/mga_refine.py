@@ -1,14 +1,14 @@
 """MGA 链的连续精化（multisegment 框架第二实例，#726）。
 
-对 :func:`.mga.search_mga_chains` 的网格候选做**变量连续化**精化：决策变量
+对 :func:`.mga.search_mga_chains` 的网格候选做变量连续化精化：决策变量
 为发射历元 + 逐 leg TOF（``multisegment.VariableLayout`` 登记），逐 leg 仍
-解 short-way 零圈 Lambert；每个中间天体的无动力 flyby 约束（Vinf 等模等式
+解 short-way 零圈 Lambert。每个中间天体的无动力 flyby 约束（Vinf 等模等式
 + 转角不等式）复用 :func:`.multisegment.flyby_node_constraints`，目标与
-``MgaCandidate.total_delta_v_km_s`` 同口径（出发 vinf + 到达 vinf）。求解走
-:func:`.nlp_scipy.solve_slsqp`（SLSQP 数值差分，与 DRO 路径同策略）；
-求解结束后不论退出码都过后验闸门（ADR 0020 红线），末点过闸门且求解器
+``MgaCandidate.total_delta_v_km_s`` 的定义相同（出发 vinf + 到达 vinf）。求解走
+:func:`.nlp_scipy.solve_slsqp`（SLSQP 数值差分，与 DRO 路径同策略）。
+求解结束后不论退出码都过后验检查（ADR 0020 硬性约束），末点通过检查且求解器
 报成功再经 :func:`.mga.evaluate_flyby` 重建精化候选。节点天体态随历元
-由星历重查（变量即历元，与 SF“节点状态是数据”的口径不同——这是 MGA
+由星历重查（变量即历元，与 SF“节点状态是数据”的处理方式不同，这是 MGA
 精化的本职）。
 """
 
@@ -44,7 +44,7 @@ _PENALTY_OBJECTIVE = 1e9
 _PENALTY_EQ = 1e3
 _PENALTY_INEQ = -1e3
 
-#: 后验闸门阈值（ADR 0020 红线）：flyby 等模原始差（km/s）与转角越限（rad）。
+#: 后验检查阈值（ADR 0020 硬性约束）：flyby 等模原始差（km/s）与转角越限（rad）。
 _POST_EQ_TOL_KM_S = 1e-6
 _POST_INEQ_TOL_RAD = 1e-6
 
@@ -56,8 +56,8 @@ class MgaRefinementResult:
     Attributes:
         status: 算法最终状态。
         cause: 算法最终原因码。
-        message: 求解器状态消息（含后验闸门结论）。
-        candidate: 精化后的候选；非收敛或闸门未过时为 ``None``。
+        message: 求解器状态消息（含后验检查结论）。
+        candidate: 精化后的候选。非收敛或检查未通过时为 ``None``。
         n_iter: SLSQP 迭代次数。
         initial_total_delta_v_km_s: 入参候选的总 Delta V（km/s，精化前的基准）。
     """
@@ -90,16 +90,16 @@ def refine_mga_chain(
 
     评估：节点历元 = 发射历元 + TOF 前缀和，天体态经
     ``ephemeris.get_body_state(body, et, "J2000", "SUN")`` 重查（缺省懒加载
-    ``SPICEManager``，同 :func:`.mga.search_mga_chains` 模式）；逐 leg 解
-    short-way 零圈 Lambert；flyby j 取 ``v_in = vf_{j-1} - v_B``、
+    ``SPICEManager``，同 :func:`.mga.search_mga_chains` 模式）。逐 leg 解
+    short-way 零圈 Lambert。flyby j 取 ``v_in = vf_{j-1} - v_B``、
     ``v_out = v0_j - v_B``，等模等式与转角不等式复用
     :func:`.multisegment.flyby_node_constraints`（``vel_scale`` 取候选各
     flyby Vinf 模的最大值与 1.0 的较大者，固定归一尺度）。目标 = 出发 vinf +
-    到达 vinf （同 ``MgaCandidate.total_delta_v_km_s`` 口径）。求解：SLSQP
-    数值差分；评估内 Lambert 抛 ``ValueError`` 时返回惩罚值。求解结束后不论
-    退出码都过后验闸门（等模 <= 1e-6 km/s、转角越限 >= -1e-6 rad），末点过
-    闸门且求解器报成功才用 :func:`.mga.evaluate_flyby`（等模容差 1e-6 km/s）
-    重建精化候选。末点过不了闸门（含 Lambert 无解的惩罚评估）一律判不可行，
+    到达 vinf （与 ``MgaCandidate.total_delta_v_km_s`` 定义一致）。求解：SLSQP
+    数值差分。评估内 Lambert 抛 ``ValueError`` 时返回惩罚值。求解结束后不论
+    退出码都过后验检查（等模 <= 1e-6 km/s、转角越限 >= -1e-6 rad），末点通过
+    后验检查且求解器报成功才用 :func:`.mga.evaluate_flyby`（等模容差 1e-6 km/s）
+    重建精化候选。末点通不过检查（含 Lambert 无解的惩罚评估）一律判不可行，
     求解器的预算告罄不单独构成结论。
 
     Args:
@@ -111,20 +111,20 @@ def refine_mga_chain(
         launch_epoch_bounds_s: 发射历元搜索区间 ``(lo, hi)``（SPICE et 秒），
             须包含候选历元。
         tof_bounds_s: 逐 leg TOF 界（秒）：``(lb, ub)`` 共用对或逐 leg
-            ``(L, 2)``；下界须为正、上界不小于下界。
-        ephemeris: 星历提供者（需 ``get_body_state``/``get_gm``）；缺省
+            ``(L, 2)``。下界须为正、上界不小于下界。
+        ephemeris: 星历提供者（需 ``get_body_state``/``get_gm``）。缺省
             懒加载 ``SPICEManager()`` 并 ``load_design_kernels``。
-        kernel_dir: 缺省星历路径的内核目录；``None`` 用仓库缺省。
-        mu_sun_km3_s2: 太阳 GM（km^3/s^2）；``None`` 取 ``ephemeris.get_gm("SUN")``。
+        kernel_dir: 缺省星历路径的内核目录，``None`` 用仓库缺省。
+        mu_sun_km3_s2: 太阳 GM（km^3/s^2）。``None`` 取 ``ephemeris.get_gm("SUN")``。
         ftol: SLSQP 目标容差。
         maxiter: SLSQP 最大迭代次数。预算耗尽本身不判不可行，只有末点也过不了
-            后验闸门时才改判不可行。
+            后验检查时才改判不可行。
 
     Returns:
-        :class:`MgaRefinementResult`，不抛异常。状态分三种口径：
+        :class:`MgaRefinementResult`，不抛异常。状态分三种情形：
 
         - ``(CONVERGED, NONE)`` 且 ``candidate`` 非空：SLSQP 报成功且末点过
-          后验闸门。
+          后验检查。
         - ``(INFEASIBLE, CONSTRAINT_VIOLATION)`` 且 ``candidate`` 为 ``None``：
           末点 flyby 等模原始差超过 1e-6 km/s 或转角越限超过 1e-6 rad，或末点
           Lambert 无解取惩罚评估。与求解器退出码无关。
@@ -193,7 +193,7 @@ def refine_mga_chain(
         raise ValueError(f"太阳 GM 须为正的有限值，得到 {mu_sun}")
 
     def body_state(body: str, et: float) -> np.ndarray:
-        """日心状态 (6,)；形状不符显式报错。"""
+        """日心状态 (6,)，形状不符显式报错。"""
         state = np.asarray(ephemeris.get_body_state(body, et, _FRAME, _OBSERVER), dtype=float)
         if state.shape != (6,):
             raise ValueError(f"星历返回 {body} 在 et={et} 的状态形状 {state.shape}，期望 (6,)")
@@ -300,7 +300,7 @@ def refine_mga_chain(
     n_iter = int(result.nit)
     initial_dv = float(candidate.total_delta_v_km_s)
 
-    # 后验闸门（ADR 0020 红线）：任何结束状态都按末点复核，末点过不了闸门即改判
+    # 后验检查（ADR 0020 硬性约束）：任何结束状态都按末点复核，末点通不过检查即改判
     # 不可行。求解器的预算告罄不是结论，只有末点本身满足 flyby 约束时它才成立。
     gate_failure: str | None = None
     if final.lambert_failed:
@@ -316,12 +316,12 @@ def refine_mga_chain(
     if gate_failure is not None:
         status = ConvergenceState.INFEASIBLE
         cause = FailureCause.CONSTRAINT_VIOLATION
-        message = f"{message}（SLSQP 退出码 {int(result.status)}）。后验闸门未过：{gate_failure}"
+        message = f"{message}（SLSQP 退出码 {int(result.status)}）。后验检查未通过：{gate_failure}"
 
     if status is not ConvergenceState.CONVERGED:
         return MgaRefinementResult(status, cause, message, None, n_iter, initial_dv)
 
-    # -- 用解值重建精化候选（evaluate_flyby 的等模容差与闸门一致）--
+    # -- 用解值重建精化候选（evaluate_flyby 的等模容差与后验检查一致）--
     z = np.asarray(result.x, dtype=float)
     epoch = float(z[0])
     tofs = np.asarray(z[1:], dtype=float)
@@ -352,7 +352,7 @@ def refine_mga_chain(
             return MgaRefinementResult(
                 ConvergenceState.INFEASIBLE,
                 FailureCause.CONSTRAINT_VIOLATION,
-                "解处 flyby 评估未通过等模/近心点筛选（闸门口径）",
+                "解处 flyby 评估未通过等模/近心点筛选（按后验检查的判据）",
                 None,
                 n_iter,
                 initial_dv,
@@ -369,7 +369,8 @@ def refine_mga_chain(
         flybys=tuple(flybys),
     )
     message = (
-        f"MGA 链精化收敛：总 Delta V {initial_dv:.6f} → {refined.total_delta_v_km_s:.6f} km/s"
+        f"MGA 链精化收敛：总 Delta V 由 {initial_dv:.6f} "
+        f"变为 {refined.total_delta_v_km_s:.6f} km/s"
         f"（{n_iter} 次迭代）"
     )
     return MgaRefinementResult(status, cause, message, refined, n_iter, initial_dv)

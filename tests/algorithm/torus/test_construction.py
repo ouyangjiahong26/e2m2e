@@ -65,7 +65,7 @@ class TestConstruction:
         assert result.rotation_number == pytest.approx(alpha, abs=1e-6)
 
     def test_result_shapes(self, halo_seed) -> None:
-        """输出契约：曲线网格、相位网格与迭代历史。"""
+        """输出约定：曲线网格、相位网格与迭代历史。"""
         orbit, dynamics = halo_seed
         result = construct_invariant_torus(orbit, _TEST_AMPLITUDE, n_points=17, dynamics=dynamics)
         assert result.curve_states.shape == (17, 6)
@@ -77,8 +77,8 @@ class TestConstruction:
     def test_planar_dro_converges_with_in_plane_gauge(self, dro_seed) -> None:
         """平面双中心对种子：面内规范消除未规范方向后真实收敛。
 
-        面内规范行固定被奴役的面内振幅方向（第二阶段），DRO 小振幅构
-        造不再塌缩：振幅命中目标、残差达定义级、旋转数仍钉在法向中心
+        面内规范行固定从属的面内振幅方向（第二阶段），DRO 小振幅构造
+        不再塌缩：振幅命中目标、残差达定义级、旋转数仍固定在法向中心
         对辐角的零振幅极限。
         """
         orbit, dynamics = dro_seed
@@ -96,8 +96,8 @@ class TestConstruction:
         """面内生长方向：角色互换后平面族小振幅种子同样真实收敛。
 
         DRO 的 3:8 共振在面内族的旋转数区间上（第二阶段标定前提），
-        面内种子把振幅钉扎与面内规范的角色互换，旋转数钉在面内对辐
-        角。共轭残差门槛按实测取 1e-4：面内族零振幅辐角（2.417 rad）
+        面内种子把振幅约束与面内规范的角色互换，旋转数固定在面内对辐
+        角。共轭残差阈值按实测取 1e-4：面内族零振幅辐角（2.417 rad）
         距 3:8 共振仅 0.061 rad，共轭残差由共振除数主导，种子处实测
         约 2e-5，与法向族（1e-11）不同量级。
         """
@@ -210,7 +210,7 @@ class TestFailurePaths:
         """超出可达振幅包络的目标如实报告不收敛，不伪造结果。
 
         振幅 0.05 在包络外（ADR 0063 标定 17 点网格约 1e-2 量级），迭代上限压到 2
-        保证秒级耗时；断言的是诚实失败本身，不是失败的具体原因码。
+        保证秒级耗时。断言的是诚实失败本身，不是失败的具体原因码。
         """
         orbit, dynamics = halo_seed
         result = construct_invariant_torus(
@@ -225,7 +225,7 @@ class TestFailurePaths:
         """中心对不可判时构造入口以状态三元组拒绝，不抛异常。
 
         判别函数本身由合成谱测试直测。这里替换谱筛选触发构造入口的软失败
-        分支，验证状态三元组管线。
+        分支，验证状态三元组的计算流程。
         """
         import e2m2e.algorithm.torus.construction as construction
 

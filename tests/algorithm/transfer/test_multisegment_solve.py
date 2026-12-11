@@ -1,11 +1,11 @@
-"""multisegment 求解档（solve_square / solve_minimax）的机制测试（#726）。
+"""multisegment 两种解法（solve_square / solve_minimax）的机制测试（#726）。
 
-oracle 口径（ADR 0055）：
+oracle 判据（ADR 0055）：
 
-- ① 定义性公式：方系统取已知闭式根（Vieta 关系复算）；minimax 取线性
+- ① 定义性公式：方系统取已知闭式根（Vieta 关系复算）。minimax 取线性
   Chebyshev 问题的等幅振荡特征（Haar 条件下最优解 n+1 个残差双号达到
-  最大模）；
-- ③ 退化：初值即根零迭代；零雅可比报 ``SINGULAR_JACOBIAN`` 而非崩溃；
+  最大模）。
+- ③ 退化：初值即根零迭代。零雅可比报 ``SINGULAR_JACOBIAN`` 而非崩溃。
 - ④ 机制：Broyden 秩一更新使全量雅可比评估次数远少于迭代数。
 
 ⑦ 类文献结果性数值禁入 CI 断言。
@@ -98,7 +98,7 @@ class TestSolveSquare:
         assert result.defect_norm <= 1e-10
 
     def test_singular_jacobian_reports_failure(self):
-        """③ 零雅可比报 FAILED/SINGULAR_JACOBIAN（最小二乘兜底无效），不崩溃。"""
+        """③ 零雅可比报 FAILED/SINGULAR_JACOBIAN（最小二乘备用解法无效），不崩溃。"""
         defect, _ = _vieta_system()
         zero_jac = lambda x: np.zeros((2, 2))  # noqa: E731
         result = solve_square(defect, zero_jac, [0.3, 1.6])
@@ -131,7 +131,7 @@ class TestSolveMinimax:
 
 @requires_native_symbols("propagate_kepler_py")
 class TestSquareTierOnFrameworkChain:
-    """p=q 档在框架链上的定向问题：n=2 冲量（6 变量 6 方程）matchpoint 方系统。"""
+    """p=q 解法在框架链上的定向问题：n=2 冲量（6 变量 6 方程）matchpoint 方系统。"""
 
     @staticmethod
     def _problem(departure, arrival, tof):

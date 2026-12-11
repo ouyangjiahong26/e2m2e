@@ -1,24 +1,24 @@
 //! 六域两层宿命图的传播内核（Primer §7.3 / Table 4，ADR 0041 Phase 3c）。
 //!
 //! 模型（物理单位 km / s）：地心惯性系点质量 N 体，摄动天体（月/日）走
-//! **固定开普勒椭圆**（星历初值后孤立演化，论文 EM/EMS 定义）：
+//! 固定开普勒椭圆（星历初值后孤立演化，论文 EM/EMS 定义）：
 //!
 //! ```text
 //! a_sc = -mu_earth·r/|r|^3 + Sigma_b mu_b·[(r_b-r)/|r_b-r|^3 - r_b/|r_b|^3]
 //! ```
 //!
-//! 增广 16 维：`[r(3), v(3), delta r(3), delta v(3), I_1, I_2]`——MEGNO 切变分取
-//! **局部切向量**（delta v_dot = J·delta r，J = partial a/partial r；天体不随航天器变，REBOUND
-//! variational particle 同款语义），累加器与 `megno.rs` 逐项一致
+//! 增广 16 维：`[r(3), v(3), delta r(3), delta v(3), I_1, I_2]`。MEGNO 切变分取
+//! 局部切向量（delta v_dot = J·delta r，J = partial a/partial r，天体不随航天器变，
+//! 语义与 REBOUND variational particle 相同），累加器与 `megno.rs` 逐项一致
 //!（delta·delta_dot 为全相空间 6 维内积、步边界重归一化免补偿）。
 //!
 //! 宿命事件在积分循环内检测（步端点符号变化 + 线性插值定位，地图诊断
-//! 精度口径；终端事件早停为登记自由参数，缺省开）：
+//! 精度定义。终端事件早停为登记自由参数，缺省开）：
 //!
-//! - 再入：``|r| <= R_earth``（终端）；
-//! - 撞月：``|r - r_moon| <= R_moon``（终端；月面碰撞判据，Phase 3b 登记）；
-//! - 逃逸：``|r| >= r_H_earth``（终端）；
-//! - 月 Hill 进入：``|r - r_moon| <= rho_H`` 上行计数（非终端）；
+//! - 再入：``|r| <= R_earth``（终端）。
+//! - 撞月：``|r - r_moon| <= R_moon``（终端，月面碰撞判据，Phase 3b 登记）。
+//! - 逃逸：``|r| >= r_H_earth``（终端）。
+//! - 月 Hill 进入：``|r - r_moon| <= rho_H`` 上行计数（非终端）。
 //! - 全程最小地心/月心距逐步跟踪。
 //!
 //! 缺省 max_step = 6 小时：保证近点偶极（下潜-回升）不被步端点采样
@@ -34,7 +34,7 @@ const MIN_STEP_S: f64 = 1e-6;
 const DELTA_NORM_LO: f64 = 1e-100;
 const DELTA_NORM_HI: f64 = 1e100;
 
-/// 缺省最大步长（s，6 小时；近点漏检防护，见模块 docstring）。
+/// 缺省最大步长（s，6 小时，近点漏检防护，见模块 docstring）。
 pub const DEFAULT_MAX_STEP_S: f64 = 21_600.0;
 
 /// 摄动天体（固定开普勒椭圆，地心）。
@@ -56,7 +56,7 @@ impl KeplerBody {
     pub fn position(&self, t_s: f64, earth_gm: f64) -> [f64; 3] {
         let n = (earth_gm / self.a_km.powi(3)).sqrt();
         let m = self.m0_rad + n * t_s;
-        // 牛顿解 E（偏心率 < 0.1 量级，5 次足够；保守 8 次）。
+        // 牛顿解 E（偏心率 < 0.1 量级，5 次足够，保守 8 次）。
         let mut e_anom = m;
         for _ in 0..8 {
             let residual = e_anom - self.ecc * e_anom.sin() - m;
@@ -66,7 +66,7 @@ impl KeplerBody {
         let cos_f = (e_anom.cos() - self.ecc) / (1.0 - self.ecc * e_anom.cos());
         let sin_f =
             (1.0 - self.ecc * self.ecc).sqrt() * e_anom.sin() / (1.0 - self.ecc * e_anom.cos());
-        // 近点焦坐标 → 参考系（Omega、i、omega 常规旋转）。
+        // 由近点焦坐标换算到参考系（Omega、i、omega 常规旋转）。
         let (mut x_p, mut y_p) = (r * cos_f, r * sin_f);
         if x_p.abs() > 1e300 || y_p.abs() > 1e300 {
             x_p = 0.0;
@@ -86,7 +86,7 @@ impl KeplerBody {
 pub struct FateMapConfig {
     pub earth_gm: f64,
     pub moon: KeplerBody,
-    /// EMS 模型加太阳点质量；None = EM 模型。
+    /// EMS 模型加太阳点质量。None = EM 模型。
     pub sun: Option<KeplerBody>,
     pub earth_radius_km: f64,
     pub moon_radius_km: f64,
@@ -97,7 +97,7 @@ pub struct FateMapConfig {
     pub span_s: f64,
     /// 终端事件早停（缺省开，Phase 3c 登记自由参数）。
     pub stop_on_terminal: bool,
-    /// 输出状态数（>= 2 时含首末；诊断用）。
+    /// 输出状态数（>= 2 时含首末，诊断用）。
     pub n_out: usize,
 }
 
@@ -116,7 +116,7 @@ pub struct FateMapCellResult {
     pub min_r_geo_km: f64,
     pub min_r_sel_km: f64,
     pub moon_hill_entries: u32,
-    /// 终端事件（0=再入、1=撞月、2=逃逸；None=走满窗）。
+    /// 终端事件（0=再入、1=撞月、2=逃逸，None=走满窗）。
     pub terminal: Option<u8>,
     pub n_steps: usize,
     pub n_rejected: usize,
@@ -145,7 +145,7 @@ fn accel_and_jacobian(config: &FateMapConfig, r: &[f64; 3], t_s: f64) -> ([f64; 
         }
     }
 
-    // 摄动天体（月，EMS 再加日）：直接项 + 间接项；J 只有直接项贡献。
+    // 摄动天体（月，EMS 再加日）：直接项 + 间接项，J 只有直接项贡献。
     let mut bodies: Vec<[f64; 3]> = Vec::with_capacity(2);
     bodies.push(config.moon.position(t_s, config.earth_gm));
     if let Some(sun) = config.sun.as_ref() {
@@ -222,7 +222,7 @@ fn check_events(
     let g_hm_0 = config.hill_moon_km - r_sel0;
     let g_hm_1 = config.hill_moon_km - r_sel1;
 
-    // 月 Hill 上行计数（g 由负转正 = 从界外进界内；起点在界内不计）。
+    // 月 Hill 上行计数（g 由负转正 = 从界外进界内，起点在界内不计）。
     if g_hm_0 < 0.0 && g_hm_1 >= 0.0 {
         state.moon_hill_entries += 1;
     }
@@ -246,7 +246,7 @@ fn check_events(
     None
 }
 
-/// 单格传播主循环（PD78；误差控制只计前 6 维）。
+/// 单格传播主循环（PD78，误差控制只计前 6 维）。
 pub fn propagate_geocentric_fate_map(
     config: &FateMapConfig,
     initial_state_km: &[f64; 6],
@@ -439,7 +439,8 @@ mod tests {
     fn regular_circular_orbit_gives_ybar_two() {
         // Y_bar 收敛速率 ~ 振荡幅度/t：约 50 圈后进入 ±0.05 带内。
         let config = em_config(150.0 * 86_400.0);
-        // 低倾圆轨 a = 0.2 a_moon（secular_cislunar 区内、远离月球）：Y_bar → 2（论文 line 1419）。
+        // 低倾圆轨 a = 0.2 a_moon（secular_cislunar 区内、远离月球）：
+        // Y_bar 趋于 2（论文 line 1419）。
         let state = circular_state(
             0.2 * 383_397.7725,
             0.09,
@@ -456,8 +457,8 @@ mod tests {
     #[test]
     fn reentry_orbit_is_terminal() {
         let config = em_config(30.0 * 86_400.0);
-        // 掠地椭圆：a = 0.4 a_moon、e = 0.9 → 近点 approx 0.04 a_moon = 15,300 km > R_earth；
-        // e = 0.985 → 近点 2,290 km < R_earth（再入）。
+        // 掠地椭圆：a = 0.4 a_moon、e = 0.9 时近点 approx 0.04 a_moon = 15,300 km > R_earth。
+        // e = 0.985 时近点 2,290 km < R_earth（再入）。
         let a = 0.4 * 383_397.7725;
         let e = 0.985;
         let rp = a * (1.0 - e);

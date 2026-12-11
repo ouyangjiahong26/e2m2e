@@ -54,7 +54,7 @@ class OrbitProperties(_NumpyModel):
     @field_validator("mean_state")
     @classmethod
     def validate_mean_state(cls, value: np.ndarray | None) -> np.ndarray | None:
-        """确保平均状态向量保持六维状态契约。"""
+        """确保平均状态向量保持六维状态约定。"""
         if value is not None and value.shape != (6,):
             raise ValueError("mean_state 必须是形状 (6,) 的数组")
         return value
@@ -62,7 +62,7 @@ class OrbitProperties(_NumpyModel):
     @field_validator("center")
     @classmethod
     def validate_center(cls, value: np.ndarray | None) -> np.ndarray | None:
-        """确保轨道中心保持三维位置契约。"""
+        """确保轨道中心保持三维位置约定。"""
         if value is not None and value.shape != (3,):
             raise ValueError("center 必须是形状 (3,) 的数组")
         return value

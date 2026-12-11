@@ -1,9 +1,9 @@
 """EPPR 旋转坐标轴。
 
-Axes 契约不含尺度因子：基即瞬时地月会合基（与 ``SynodicAxes`` 同定义——
-x_hat 地球→月球、z_hat 瞬时轨道角动量、y_hat 右手补全），速率由 ``EPPRFrameModel`` 解析
-供给（避免数值微分污染 W_dot 推导）。脉动长度尺度由转换器 / 系统侧显式供给（仿
-``SynodicJ2000System`` 对 synodic 尺度的处理）。
+Axes 的接口约定不含尺度因子：基就是瞬时地月会合基，与 ``SynodicAxes`` 同一定义，
+即 x_hat 由地球指向月球、z_hat 取瞬时轨道角动量、y_hat 按右手补全。速率由
+``EPPRFrameModel`` 以解析式给出，避免数值微分污染 W_dot 的推导。脉动长度尺度由
+转换器或系统显式给出，做法与 ``SynodicJ2000System`` 处理 synodic 尺度时相同。
 """
 
 from __future__ import annotations
@@ -25,6 +25,6 @@ class EPPRAxes(Axes):
         return self._frame_model.frame_state(et).rotation
 
     def rotation_and_rate(self, et: float) -> tuple[npt.NDArray, npt.NDArray]:
-        """返回 ``(R, R_dot)``；速率取帧模型的解析值，非基类中心差分。"""
+        """返回 ``(R, R_dot)``。速率取帧模型的解析值，非基类中心差分。"""
         frame_state = self._frame_model.frame_state(et)
         return frame_state.rotation, frame_state.rotation_rate

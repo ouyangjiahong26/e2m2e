@@ -1,11 +1,10 @@
-"""DE421 行星星历口径：GM 与位置同口径（#665，ADR 0048）。
+"""DE421 行星星历：GM 与位置同取 DE421（#665，ADR 0048）。
 
-验收口径来自 issue #665：加载 ``de421.bsp`` 后第三体位置与 GM 均为 DE421
-口径。
+验收判据来自 issue #665：加载 ``de421.bsp`` 后第三体位置与 GM 均取 DE421。
 
-为什么用这些判据（ADR 0013 按定义验证）：
-- GM 断言取 DE421 的**已发布定义值**（``Datum.DE421``，constants.toml 单一来源），
-  不是从同一实现复制出来的期望值；
+判据依据 ADR 0013 的按定义验证：
+- GM 断言取 DE421 的已发布定义值（``Datum.DE421``，constants.toml 单一来源），
+  不是从同一实现复制出来的期望值。
 - 位置断言分两条。``SPICEManager`` 查询的位置与 Rust 侧纯 Rust SPK 后端直接查询同一
   内核的结果一致，两侧是同一份内核数据经 spiceypy 与纯 Rust 后端两条实现读出。内核
   切换是否生效只判别 de421 与 de440s 的位置差不为零，这是两个星历基准之间的差，
@@ -36,13 +35,13 @@ _N_SAMPLES = 60
 
 @pytest.fixture(scope="module")
 def de421_datum_env():
-    """DE421 与 DE440s 两套口径的 SPICEManager + EphemerisSystem，模块级复用。
+    """DE421 与 DE440s 两个星历基准的 SPICEManager + EphemerisSystem，模块级复用。
 
-    datum 簿记是**类级**的（ADR 0048）：CSPICE 内核池进程级全局，任一实例加载的
-    星历内核都改变“重叠覆盖段取后加载者”的实际口径，故本 fixture 期间两个 system
-    看到的是同一个 GM 口径（DE421）；DE440s 的对照值用显式 ``datum`` 查询取得，
-    两个星历基准下的位置在 :class:`TestDe421PositionSource` 里用“换内核再查一次”
-    的顺序方式取得。
+    datum 簿记是类级的（ADR 0048）：CSPICE 内核池进程级全局，任一实例加载的
+    星历内核都改变重叠覆盖段的实际取值（取后加载者），故本 fixture 期间两个 system
+    看到的是同一套 GM 取值（DE421）。DE440s 的对照值用显式 ``datum`` 查询取得，
+    两个星历基准下的位置在 :class:`TestDe421PositionSource` 里按换内核再查一次
+    的顺序取得。
 
     卸载一律走 ``SPICEManager.unload_kernel``，保证 Python 池与 Rust 侧内核后端
     按同一份实例清单对称卸载（见 manager.unload_kernel 注释）。
@@ -63,7 +62,7 @@ def de421_datum_env():
 
 
 class TestDe421DatumSelection:
-    """load_design_kernels 的口径选择契约。"""
+    """load_design_kernels 选择星历基准的约定。"""
 
     def test_explicit_de421_loads_de421_kernel(self):
         """datum="DE421" 时确实加载 de421.bsp。"""
@@ -77,7 +76,7 @@ class TestDe421DatumSelection:
                 spice.unload_kernel(path)
 
     def test_missing_de421_datum_raises(self, tmp_path):
-        """显式请求 DE421 而目录内无该内核时报错，不静默降级（口径不谎报）。"""
+        """显式请求 DE421 而目录内无该内核时报错，不静默降级（不谎报星历基准）。"""
         with pytest.raises(FileNotFoundError, match="de421.bsp"):
             load_design_kernels(SPICEManager(), str(tmp_path), datum="DE421")
 
@@ -99,7 +98,7 @@ class TestDe421DatumSelection:
 
 
 class TestDe421GmConsistency:
-    """加载 de421 后 GM 必须是 DE421 口径。"""
+    """加载 de421 后 GM 必须取 DE421 的值。"""
 
     def test_gm_follows_loaded_kernel(self, de421_datum_env):
         """同一 manager 上，GM 随已加载内核切到 DE421 的已发布值。"""
@@ -109,13 +108,13 @@ class TestDe421GmConsistency:
 
         assert de421.ephemeris_datum == "DE421"
         assert system_421.gravitational_parameter("MOON") == Datum.DE421.moon_gm
-        # SUN 已补 DE421 GM 行（#713，与 Datum.DE421.sun_gm 同值）：DE421 口径不再回退。
+        # SUN 已补 DE421 GM 行（#713，与 Datum.DE421.sun_gm 同值）：按 DE421 查询不再降级。
         assert system_421.gravitational_parameter("SUN") == Datum.DE421.sun_gm
         assert system_421.gravitational_parameter("EMB") == Datum.DE421.emb_gm
         # 簿记类级共享（内核池进程级全局，ADR 0048）：同进程另一 system 也看到
-        # DE421 口径，避免“de440s 位置 + DE421 GM”的静默错配。
+        # DE421 的 GM 取值，避免 de440s 的位置配上 DE421 的 GM 这种静默错配。
         assert system_440.gravitational_parameter("MOON") == Datum.DE421.moon_gm
-        # 对照：DE440 口径必须给出不同的值（否则“切换”是假的），显式 datum 取。
+        # 对照：DE440 的 GM 必须给出不同的值（否则切换并未生效），显式 datum 取。
         assert de421.get_gm("MOON", datum="DE440") == Datum.DE440.moon_gm
         assert Datum.DE421.moon_gm != Datum.DE440.moon_gm
 
@@ -134,7 +133,7 @@ class TestDe421GmConsistency:
         assert spec[2] == pytest.approx(Datum.DE421.moon_gm)
 
     def test_out_of_scope_body_falls_back_with_warning(self, de421_datum_env, caplog):
-        """外行星无 DE421 权威 GM：回退 DE440 并告警，不得静默混用。"""
+        """外行星无 DE421 权威 GM：降级到 DE440 并告警，不得静默混用。"""
         from e2m2e.data.constants.bodies import JUPITER
 
         with caplog.at_level("WARNING"):
@@ -142,9 +141,9 @@ class TestDe421GmConsistency:
         assert gm == JUPITER.gm_by_datum["DE440"]
 
     def test_sun_de421_gm_no_longer_falls_back(self, de421_datum_env):
-        """SUN 已补 DE421 GM 行（#713，与 Datum.DE421.sun_gm 同值）：按 DE421 查询不回退。
+        """SUN 已补 DE421 GM 行（#713，与 Datum.DE421.sun_gm 同值）：按 DE421 查询不降级。
 
-        此前 SUN 留空时按 DE421 查询回退 DE440（#670）；回退告警的通用行为仍由
+        此前 SUN 留空时按 DE421 查询降级到 DE440（#670）。降级告警的通用行为仍由
         :meth:`test_out_of_scope_body_falls_back_with_warning` 以外行星覆盖。
         """
         assert SUN.gm_by_datum["DE421"] == Datum.DE421.sun_gm
@@ -154,7 +153,7 @@ class TestDe421GmConsistency:
 class TestDe421PositionSource:
     """位置来自已加载的内核，切换内核后位置随之改变。
 
-    对照方式：模块 fixture 只保持 de421 处于加载态；本类先查 de421 口径的
+    对照方式：模块 fixture 只保持 de421 处于加载态。本类先查 de421 星历基准的
     位置，再只装 de440s 星历内核查第二遍，最后卸掉它，内核池回到只有 de421 的状态。
     两次查询时后加载的星历内核对重叠覆盖段生效。
     """
@@ -174,7 +173,7 @@ class TestDe421PositionSource:
         """按星历基准返回 ``(manager 位置, Rust 后端位置)``。
 
         第二遍只装星历内核，不重复装模块 fixture 已经装过的共享内核：本用例只
-        切换星历口径，重复装卸只会无谓地改变池内次序与 GM 簿记。
+        切换星历基准，重复装卸只会无谓地改变池内次序与 GM 簿记。
         """
         spice_421 = de421_datum_env["de421"]
         spice_440 = de421_datum_env["de440s"]

@@ -1,16 +1,16 @@
-"""TDT+GCRS ↔ TDB+EBCRS 时空坐标转换测试。
+"""TDT+GCRS 与 TDB+EBCRS 之间的时空坐标转换测试。
 
 覆盖 ``GCRSEBCRSSystem``（r2s2 后端）：
 
-- 双向往返一致性（位置 + 时间）；
-- 地心处纯时间尺度转换与 ERFA ``dtdb`` 独立模型对比；
+- 双向往返一致性（位置 + 时间）。
+- 地心处纯时间尺度转换与 ERFA ``dtdb`` 独立模型对比。
 - 历表缺时间星历时的报错。
 
 历表要求：含内置时间星历（TT-TDB）。优先 ``de440t.bsp``（JPL 带 t 变体，
 https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440t.bsp），缺省时退到
 INPOP21a spice 格式历表对（主文件 + 时间星历 ``*_time.bsp``）。INPOP21a
 那两份由 ``make kernels`` 从资产项目 ``kernels/v2`` 包取到，标准开发环境下
-这组用例会真实运行；两者都没有则跳过。
+这组用例会真实运行。两者都没有则跳过。
 """
 
 import os
@@ -29,8 +29,8 @@ pytestmark = [
 ]
 
 # 参照历元：(UTC 字符串, GCRS 地心位置 km)
-# 第一、三个取自仓库公共参考历元；第二个取自 DFH CoordinateTransformAndJPLEPH
-# main.cpp 的演示算例（2027-12-22，LEO 附近位置）；第三个为月球距离量级
+# 第一、三个取自仓库公共参考历元。第二个取自 DFH CoordinateTransformAndJPLEPH
+# main.cpp 的演示算例（2027-12-22，LEO 附近位置）。第三个为月球距离量级
 # 位置，覆盖地月空间主使用域。
 _CASES = [
     ("2025-06-21T11:00:06", np.array([-6441.728433012397, 2079.512716595627, 350.561489919255])),
@@ -40,13 +40,13 @@ _CASES = [
 
 # 往返容差。r2s2 迭代收敛到 1 ns / 1 mm，但公开 API 用单精度儒略日
 # （双精度 float 在 JD approx 2.46e6 处分辨率约 40 us），地月质心绕太阳系质心
-# 约 30 km/s，折合约毫米级位置抖动；容差在此基础上留一个量级余量。
+# 约 30 km/s，折合约毫米级位置抖动。容差在此基础上留一个量级余量。
 _ROUNDTRIP_POS_TOL_KM = 1e-2
 _ROUNDTRIP_TIME_TOL_S = 1e-3
 
 
 def _ephemeris_source():
-    """定位含时间星历的历表，返回路径或路径列表；都没有则跳过。"""
+    """定位含时间星历的历表，返回路径或路径列表。都没有则跳过。"""
     de440t = os.path.join(SPICE_KERNEL_DIR, "de440t.bsp")
     if os.path.exists(de440t):
         return de440t
@@ -65,7 +65,7 @@ def system():
 
 
 def _utc_to_tt_jd(utc_str: str) -> float:
-    """UTC 字符串 → TT 儒略日（单段 float）。"""
+    """由 UTC 字符串换算为 TT 儒略日（单段 float）。"""
     date_part, time_part = utc_str.split("T")
     year, month, day = (int(x) for x in date_part.split("-"))
     hour, minute, second = (int(x) for x in time_part.split(":"))
@@ -80,7 +80,7 @@ class TestRoundtrip:
 
     @pytest.mark.parametrize(("utc", "position"), _CASES)
     def test_gcrs_ebcrs_gcrs(self, system, utc, position):
-        """GCRS → EBCRS → GCRS 应回到原时空点。"""
+        """GCRS 转 EBCRS 再转回 GCRS，应回到原时空点。"""
         jd_tt = _utc_to_tt_jd(utc)
         jd_tdb, pos_ebcrs = system.gcrs_to_ebcrs(jd_tt, position)
         jd_tt_back, pos_gcrs_back = system.ebcrs_to_gcrs(jd_tdb, pos_ebcrs)
@@ -90,7 +90,7 @@ class TestRoundtrip:
 
     @pytest.mark.parametrize(("utc", "position"), _CASES)
     def test_ebcrs_gcrs_ebcrs(self, system, utc, position):
-        """EBCRS → GCRS → EBCRS 应回到原时空点。"""
+        """EBCRS 转 GCRS 再转回 EBCRS，应回到原时空点。"""
         # TDB 与 TT 相差毫秒级，用 TT 儒略日近似构造 TDB 输入即可
         jd_tdb = _utc_to_tt_jd(utc)
         jd_tt, pos_gcrs = system.ebcrs_to_gcrs(jd_tdb, position)
@@ -108,7 +108,7 @@ class TestTimeScale:
         """地心处 TDB-TT 应与 erfa.dtdb 一致（亚毫秒）。
 
         地心处 r2s2 的位置相关项为零，时间差即历表时间星历给出的
-        位置无关项；erfa.dtdb 是 Fairhead & Bretagnon 解析模型加行星项，
+        位置无关项。erfa.dtdb 是 Fairhead & Bretagnon 解析模型加行星项，
         与数值时间星历独立。
         """
         jd_tt = _utc_to_tt_jd(utc)

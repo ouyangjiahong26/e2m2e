@@ -7,7 +7,7 @@ optimize/porkchop）。
 
 编排器在 ``orchestrator.py``（接收 transfer_type：hohmann/
 lunar_gravity_assist/weak_stability_boundary/low_thrust/patched_conic，
-按枚举选路径组合底层数学模块）；结果契约 dataclass 与
+按枚举选路径组合底层数学模块）。结果接口 dataclass 与
 top-N / state_frame 常量在 ``contracts.py``。包入口是纯 re-export 惰性
 门面：子模块按首次访问加载，导入本包不再触发全部 33 个子模块的急切
 加载。
@@ -151,12 +151,12 @@ __all__ = [
     "transfer_orbit",
 ]
 
-#: 惰性导出：名字 → 定义所在子模块（相对本包）。经 PEP 562 在首次访问时
+#: 惰性导出：名字对应定义所在子模块（相对本包）。经 PEP 562 在首次访问时
 #: 加载，包导入保持轻量（issue #749 前的急切导入 importtime 累计 326 ms）。
 #: 覆盖 ``__all__`` 全部名字、``G0_MPS2``（不在 ``__all__`` 但被测试导入）
-#: 与编排器/契约的私有助手。
+#: 与编排器及结果接口的私有助手。
 _LAZY_EXPORTS = {
-    # contracts：结果契约与常量
+    # contracts：结果接口与常量
     "ManeuverEvent": "contracts",
     "TransferCandidate": "contracts",
     "TransferDesignResult": "contracts",

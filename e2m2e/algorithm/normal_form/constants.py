@@ -17,14 +17,14 @@ from ...data.templates.enums import LibrationPoint
 # ---------------------------------------------------------------------------
 # qiao 全局归一化常量（见 qiao Python/crtbp/Subfunction/Global_File.py）
 #
-# 本节是有意保留的对齐锚点，不接入 constants.toml 生成链（#800 裁决）：
-# qiao 流水线的 fixture 与中间量按这些逐位值校验，换成 DE421 口径会破坏
-# 对齐测试。与 toml 的差异是口径差异而非笔误，例如 MU 1.215058560962404e-2
+# 本节是有意保留的与 qiao 一致的取值，不接入 constants.toml 生成链（#800 裁决）：
+# qiao 程序的 fixture 与中间量按这些逐位值校验，换成 DE421 的取值会破坏
+# 与 qiao 的一致性测试。与 toml 的差异是取值差异而非笔误，例如 MU 1.215058560962404e-2
 # 对 DE421 的 1.2150585350562453e-2、LU_KM 384747.981 对 char_length_km
-# 384400。改本节数值须同步 qiao 对齐断言（tests/algorithm/normal_form/）。
+# 384400。改本节数值须同步 qiao 一致性断言（tests/algorithm/normal_form/）。
 # ---------------------------------------------------------------------------
 
-#: 归一化长度单位 LU（km）。qiao 约定；与 e2m2e 默认地月距离 (384405 km) 略有差异。
+#: 归一化长度单位 LU（km）。qiao 约定。与 e2m2e 默认地月距离 (384405 km) 略有差异。
 LU_KM: float = 384747.981
 
 #: 归一化时间单位 TU（秒）。
@@ -45,7 +45,7 @@ MU_M: float = 0.012150585609624
 #: 归一化太阳引力常数（无量纲）。
 MU_S: float = 328900.5614000000
 
-#: qiao 流水线使用的基础频率 omega_1..omega_4（TU^-1），针对地月系统。
+#: qiao 程序使用的基础频率 omega_1..omega_4（TU^-1），针对地月系统。
 BASE_FREQUENCIES: tuple[float, ...] = (
     0.99154828857,
     0.07480066375,
@@ -63,7 +63,7 @@ _COLLINEAR_GAMMAS: dict[LibrationPoint, float] = {
 }
 
 #: qiao 中心流形频率与特征指数（按平动点分别给出）。
-#: 对共线点 (L1/L2/L3) 分别对应 (nu1, nu2, lambda)；三角点 (L4/L5) 在
+#: 对共线点 (L1/L2/L3) 分别对应 (nu1, nu2, lambda)。三角点 (L4/L5) 在
 #: 严格 CR3BP 下 lambda approx 0，但 qiao 在太阳扰动下给出微小正值。
 _CENTRAL_PARAMS: dict[LibrationPoint, tuple[float, float, float]] = {
     LibrationPoint.L1: (2.33774371420711, 2.27427342163957, 2.93924602471),
@@ -80,7 +80,7 @@ _CENTRAL_PARAMS: dict[LibrationPoint, tuple[float, float, float]] = {
 
 
 def jday(yr: int, mon: int, day: int, hr: int = 0, minute: int = 0, sec: float = 0.0) -> float:
-    """公历日期 → 儒略日（Vallado 算法）。
+    """由公历日期换算为儒略日（Vallado 算法）。
 
     Args:
         yr: 年（1900–2100）。
@@ -123,14 +123,14 @@ def compute_libration_position(
 ) -> npt.NDArray[np.floating]:
     """计算无量纲会合系下平动点位置。
 
-    对共线点 (L1/L2/L3)，qiao 使用固化 gamma 值；如 ``gamma`` 为 ``None`` 则
+    对共线点 (L1/L2/L3)，qiao 使用固化 gamma 值。如 ``gamma`` 为 ``None`` 则
     退回到 ``fsolve`` 求解与 e2m2e 内部 ``CR3BPSystem.compute_libration_points``
     一致的非线性方程。三角点 (L4/L5) 给出解析精确位置，与 gamma 无关。
 
     Args:
         point: 平动点枚举。
         mu: 系统质量比。
-        gamma: 共线点的 gamma 值；为 ``None`` 时自动求解。
+        gamma: 共线点的 gamma 值。为 ``None`` 时自动求解。
 
     Returns:
         形状 ``(3,)`` 的无量纲会合系坐标 ``[x, y, z]``。
@@ -168,7 +168,7 @@ def compute_libration_position(
         return np.array([1.0 - gamma, 0.0, 0.0], dtype=float)
     if point is LibrationPoint.L2:
         return np.array([1.0 + gamma, 0.0, 0.0], dtype=float)
-    # L3（地球外侧，距地球 gamma；地心会合系地球在原点）
+    # L3（地球外侧，距地球 gamma，地心会合系地球在原点）
     return np.array([-gamma, 0.0, 0.0], dtype=float)
 
 

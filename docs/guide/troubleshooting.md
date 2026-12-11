@@ -8,7 +8,7 @@
 print(result.status.name, result.cause.name, result.message)
 ```
 
-- `status` 不是 `CONVERGED`：计算跑完了但没成功，按 `cause` 决定下一步。
+- `status` 不是 `CONVERGED`：计算已经结束但没有成功，按 `cause` 决定下一步。
 - 抛 `OrbitError`：确定性失败，看 `error.code`、`message` 与 `details`。
 - 抛 `RustExtensionUnavailableError` 或内核错误：环境问题，先修环境。
 
@@ -23,7 +23,7 @@ print(result.status.name, result.cause.name, result.message)
 | `DESIGN_FAILED` | 轨道设计 | 看 `details` 里的异常类型与诊断字段 |
 | `PROPAGATION_FAILED` | 星历传播 | `details` 带传播诊断字段 |
 | `CONTROL_FAILED` | 轨道保持 | 检查 `feedback_arc` 与标称星历弧长 |
-| `TRANSFER_FAILED` | 转移设计 | 检查目标星历类型与单位口径 |
+| `TRANSFER_FAILED` | 转移设计 | 检查目标星历类型与单位约定 |
 | `TRANSFORM_FAILED` | 坐标转换 | 检查 `states` 与 `times` 长度、内核 |
 | `WORKER_CRASHED` | 长任务 | 子进程异常退出，重试或缩规模 |
 | `INTERNAL_ERROR` | 未预期异常 | 记录请求与 `details`，开 issue |
@@ -44,7 +44,7 @@ print(result.status.name, result.cause.name, result.message)
 
 ### Rust 扩展缺失或 ABI 不符
 
-抛 `RustExtensionUnavailableError`，提示 `make dev`。不存在静默回退到 Python 数值实现。
+抛 `RustExtensionUnavailableError`，提示 `make dev`。不存在静默降级到 Python 数值实现。
 
 ### 库目录没配
 
@@ -77,10 +77,10 @@ MCP、CLI 与 sidecar 把长任务交给 worker 子进程。取消是 kill 子�
 ## 自己缩小问题
 
 1. 用 `valid_ranges` 核对字段区间。
-2. 把请求减到最小必填字段，确认能跑通。
-3. 纯 CR3BP 调用先跑，确认不依赖内核的路径正常。
+2. 把请求减到最小必填字段，确认能运行成功。
+3. 先运行纯 CR3BP 的调用，确认不依赖内核的路径正常。
 4. 用 `tool_inventory(Facade())` 确认工具名与 `long_running` 标记。
-5. 需要诊断细节时抓 `details`，里面带异常类型名与工具自己的诊断字段。
+5. 需要诊断细节时查看 `details`，里面带异常类型名与工具自己的诊断字段。
 
 ## 报 issue 要带什么
 

@@ -180,7 +180,7 @@ class TestNSGA2Parallel:
     def test_parallel_consistent_with_serial(self):
         """同种子下串行与并行结果一致（评估顺序不影响）。
 
-        耗时大头是 Windows spawn 子进程的导入成本（种群与代数压到触发并行
+        耗时主要来自 Windows spawn 子进程的导入成本（种群与代数压到触发并行
         路径的最小规模）。
         """
         # 注意：并行要求 fn 是模块级可导入函数
@@ -231,7 +231,7 @@ class TestNSGA2RustBackend:
         np.testing.assert_allclose(rust_crowd, py_crowd)
 
     def test_tournament_and_variation_match_python(self):
-        """固定父代和种子下，Rust 锦标赛、SBX 与变异逐项对拍。"""
+        """固定父代和种子下，Rust 锦标赛、SBX 与变异与 Python 参照逐项比对。"""
         rank = [0, 1, 0, 1]
         crowd = [0.1, 0.9, 0.3, 0.2]
         draws = [0, 1, 2, 3, 1, 2, 3, 0]

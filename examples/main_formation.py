@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""main_formation —— 邻域相对运动与有界编队示例
+"""main_formation：邻域相对运动与有界编队示例
 
 在标准 2:1 DRO 邻域生成一维环面族，用族的不同成员承载三颗星，设计插入
 脉冲并按长时窗口验收星对距离包络，画出各星参考轨迹与承载环面。
@@ -20,7 +20,7 @@ import time
 # 输出图片保存到脚本所在目录（无论从哪运行）
 _OUT_DIR = pathlib.Path(__file__).resolve().parent
 
-#: 标准 2:1 DRO 的振幅口径（距月心最小与最大距离的均值，km）。
+#: 标准 2:1 DRO 的振幅定义（距月心最小与最大距离的均值，km）。
 _SEED_AMPLITUDE_KM = 90800.0
 
 #: 环面族种子振幅（DU）。

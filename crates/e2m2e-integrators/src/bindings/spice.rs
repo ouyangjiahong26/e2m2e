@@ -5,10 +5,10 @@ use pyo3::types::PyList;
 
 /// PoC：查询 `target` 相对 `observer` 在 J2000 系下的位置（km）。
 ///
-/// 走 ADR 0051 的纯 Rust SPK 后端（`spice_ffi::spkezr` → `native_spk`），
-/// 零 cspice FFI；内核须经 `spice_furnsh`（`furnish_kernel`）双登记。
+/// 经 ADR 0051 的纯 Rust SPK 后端查询，由 `spice_ffi::spkezr` 转到 `native_spk`，
+/// 零 cspice FFI。内核须经 `spice_furnsh`（`furnish_kernel`）双登记。
 ///
-/// 用于验证：maturin 链路是否正常、native 注册表与 Python spiceypy 的
+/// 用于验证：maturin 构建流程是否正常、native 注册表与 Python spiceypy 的
 /// 查询是否一致。返回长度 3 的 `Vec<f64>` 。
 #[pyfunction]
 pub fn spice_poc_body_position(et: f64, target: &str, observer: &str) -> PyResult<Vec<f64>> {
@@ -31,11 +31,11 @@ pub(crate) fn ensure_bodies_registered() {
 ///
 /// Rust 侧内核后端与 Python 的 spiceypy 池互不共享：查询走纯 Rust 的 native
 /// 星历、帧与时间池（ADR 0051、ADR 0056，不跨 cspice FFI），Rust 侧另有一份
-/// cspice 池只用于内核注册与校验。Python 侧 furnsh 的内核，Rust 看不见；
+/// cspice 池只用于内核注册与校验。Python 侧 furnsh 的内核，Rust 看不见。
 /// 要让 Rust 查询可用，必须用本函数在 Rust 侧再 furnsh 一次（同一份文件，
 /// 两边独立加载）。native 池与 cspice 池由 [`e2m2e_spice::furnish_kernel`]
 /// 一次性双登记：二进制 DAF 内核进 native 注册表（`spkezr` 求值路径），
-/// 文本内核只进 cspice 池；任一真实错误上抛。
+/// 文本内核只进 cspice 池。任一真实错误上抛。
 ///
 /// 与 CSPICE 一致按实例计数：同一路径重复加载各登记一条，[`spice_unload`]
 /// 一次只撤销一条，最后一次卸载才把内核从两侧整体移除。
@@ -108,7 +108,7 @@ fn unload_cspice(path: &str) -> Result<(), String> {
     cspice_rs::data::unload(path).map_err(|e| format!("unload failed: {e:?}"))
 }
 
-/// 卸载状态机：先调 cspice 池卸载一条，成功后才抹掉最近一条实例；失败时清单
+/// 卸载状态机：先调 cspice 池卸载一条，成功后才抹掉最近一条实例。失败时清单
 /// 与三池保持卸载前状态。剩余实例归零才清 native 三池，否则按剩余实例重排
 /// 三池的优先级次序。
 ///
@@ -153,7 +153,7 @@ where
 ///
 /// `SPICEManager.load_kernel` 双 furnsh，卸载必须对称：否则 Rust 内核池残留
 /// 已卸载文件，测试结果依赖同进程执行顺序。按实例计数卸载，与 CSPICE 和
-/// Python 池一致：同一路径加载几次就要卸载几次，末次卸载才清 native 三池；
+/// Python 池一致：同一路径加载几次就要卸载几次，末次卸载才清 native 三池。
 /// 尚有实例时按剩余实例的次序重排 native 三池，保持“末次加载者生效”的优先级。
 /// 只卸载清单中确已加载的文件，其余静默跳过（保持幂等语义）。
 #[pyfunction]
@@ -161,7 +161,7 @@ pub fn spice_unload(path: &str) -> PyResult<()> {
     unload_impl(path, unload_cspice).map_err(pyo3::exceptions::PyRuntimeError::new_err)
 }
 
-/// 诊断用：在 Rust 侧查 spkezr（与 spiceypy.spkezr 同名函数对齐）。
+/// 诊断用：在 Rust 侧查 spkezr（与 spiceypy.spkezr 同名，语义一致）。
 ///
 /// 用于对比 Python（spiceypy）与 Rust 侧后端（native_spk，ADR 0051 起不跨
 /// FFI）的查询结果，排查内核加载 / boddef 同步问题。常规查询仍走
@@ -180,7 +180,7 @@ pub fn spice_spkezr(
     Ok((state.to_vec(), lt))
 }
 
-/// 诊断用：在 Rust 侧查 pxform（与 spiceypy.pxform 同名函数对齐）。
+/// 诊断用：在 Rust 侧查 pxform（与 spiceypy.pxform 同名，语义一致）。
 ///
 /// 用于对比 Python（spiceypy）与 Rust 侧后端（native_frame，ADR 0056 起
 /// 不跨 FFI）的帧旋转查询，排查内核加载同步问题。常规查询仍走
@@ -284,7 +284,7 @@ mod tests {
             return;
         };
         // 三池各取一个内核：LSK 进 native_time，文本 FK 进 native_frame，
-        // SPK 进 native_spk。任一池被提前清空都应被下面的断言逮住。
+        // SPK 进 native_spk。任一池被提前清空都应被下面的断言发现。
         let mut kernels = vec![("naif0012.tls".to_string(), lsk)];
         for name in ["SPICELunaFrameKernel.tf", "de440s.bsp"] {
             if let Some(path) = kernel(name) {

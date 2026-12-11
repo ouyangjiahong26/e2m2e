@@ -68,7 +68,7 @@ class TestLissajousInitialGuess:
 
     @pytest.mark.parametrize("L", [1, 2])
     def test_larger_amplitude_gives_larger_offset(self, earth_moon_system, L: int):
-        """面内振幅翻倍 → 距锚点的位置偏移近似翻倍。"""
+        """面内振幅翻倍时，距锚点的位置偏移近似翻倍。"""
         small, _ = compute_lissajous_initial_guess(earth_moon_system, L, 1000.0, 2000.0, 0.0, 0.0)
         large, _ = compute_lissajous_initial_guess(earth_moon_system, L, 2000.0, 2000.0, 0.0, 0.0)
         lp = earth_moon_system.get_libration_point(LibrationPoint(L))
@@ -122,10 +122,10 @@ class TestLissajousInitialGuess:
 
 
 class TestLissajousBoundedTrajectoryContract:
-    """compute_lissajous_bounded_trajectory 的产品行为契约。
+    """compute_lissajous_bounded_trajectory 的行为约定。
 
     单组合跑一次中心流形约化（约 3 秒），同时验证返回结构和三周期内的
-    有界性；这些契约与参数组合无关，不需参数化重复。
+    有界性。这些约定与参数组合无关，不需参数化重复。
     """
 
     def test_bounded_trajectory_contract(self, earth_moon_system):

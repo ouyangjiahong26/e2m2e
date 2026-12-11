@@ -1,8 +1,8 @@
 """``build_cr3bp_hamiltonian`` 测试。
 
 CR3BP 路径的 Hamiltonian 构造（不依赖 SPICE 星历）。核心验收：二阶部分
-与 CR3BP 在平动点线性化的解析 Hessian 对拍，高阶项为纯数值常数（CR3BP
-自治，系数不随时间变化）。
+与 CR3BP 在平动点线性化的解析 Hessian 做数值比对，高阶项为纯数值常数
+（CR3BP 自治，系数不随时间变化）。
 """
 
 from __future__ import annotations
@@ -61,9 +61,9 @@ class TestBuildCr3bpHamiltonian:
         assert abs(float(H.get((0, 0, 0, 0, 0, 2), 0)) - 0.5) < 1e-14
 
     def test_quadratic_qq_block_finite(self, l2_context):
-        """二阶 q-q 块（离心 + 引力势二阶）应为有限数值。
+        """二阶 q-q 块（离心项与引力势二阶项）应为有限数值。
 
-        不对精确值断言——build_hamiltonian 的 C_qq 含星历旋转矩阵语义，
+        不对精确值断言，因为 build_hamiltonian 的 C_qq 含星历旋转矩阵语义，
         其二阶项最终由 CM reducer 的实标准形二阶项覆盖（注入时只取 >= 3 阶）。
         此处只验证数值有限、无 NaN/Inf，且对角项非零（平动点处引力梯度）。
         """
@@ -96,7 +96,7 @@ class TestBuildCr3bpHamiltonian:
         """CR3BP 只含两个主天体，太阳项应为零（无 mu_s 贡献）。"""
         # 用 L2、低阶看：把 mu_s 设大，若系数不变则说明太阳项未混入
         H_base = build_cr3bp_hamiltonian(l2_context, max_degree=3)
-        # mu_s 在 CR3BP 路径应被忽略；这里间接验证——系数不含太阳相关结构
+        # mu_s 在 CR3BP 路径应被忽略，这里间接验证系数不含太阳相关结构
         # （直接断言：3 阶项数有限且稳定）
         n3 = sum(1 for k in H_base if sum(k) == 3)
         assert n3 > 0

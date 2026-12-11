@@ -1,6 +1,6 @@
 """低推力 Hermite-Simpson 配点求解器验证。
 
-覆盖 HS 缺陷约束正确性与 min-fuel 闭环收敛。纯二体（PointMassGravity，
+覆盖 HS 缺陷约束正确性与 min-fuel 完整求解的收敛。纯二体（PointMassGravity，
 无需 SPICE）。
 """
 
@@ -48,7 +48,7 @@ def test_defect_constraint_vanishes_on_true_trajectory():
 
     # 真实传播：满推沿初速方向（theta_1=pi/2, theta_2=0）
     state0 = np.concatenate([init, [1000.0]])
-    tf = 50.0  # 短弧；HS 三阶精度随弧长 O(dt^4) 下降（100s→1.4e-4，50s→4.4e-6）
+    tf = 50.0  # 短弧。HS 三阶精度随弧长 O(dt^4) 下降（弧长 100s 对应 1.4e-4，50s 对应 4.4e-6）
     res = propagate_compiled_lowthrust(
         RkMethod.PD45,
         0.0,
@@ -76,7 +76,7 @@ def test_defect_constraint_vanishes_on_true_trajectory():
 
 
 def test_collocation_min_fuel_converges():
-    """min-fuel 配点闭环：默认初猜收敛，末态达标、质量下降。"""
+    """min-fuel 配点的完整求解：默认初猜收敛，末态达标、质量下降。"""
     # 目标：略高圆轨道
     aT = 7200.0
     vT = np.sqrt(MU / aT)
@@ -95,12 +95,12 @@ def test_collocation_min_fuel_converges():
 def test_variable_time_objective_is_final_mass():
     """变时长目标函数 = 负末态质量（回归：曾误读占位油门列 z[7n+6]）。
 
-    与本文件 ``_defect_constraints`` 测试同一接缝惯例：直接回调 NLP 目标
-    函数。哨兵构造——末节点质量槽（``states[-1][6]``，扁平 z 的
-    ``7*n_nodes-1``）填 500，控制块（含“会被忽略”的占位油门列）填 0.3，
-    时刻块任意。只有目标函数读对末态质量槽才返回 -500.0；误读控制列
+    与本文件 ``_defect_constraints`` 测试同一接口惯例：直接回调 NLP 目标
+    函数。哨兵构造：末节点质量槽（``states[-1][6]``，扁平 z 的
+    ``7*n_nodes-1``）填 500，控制块（含会被忽略的占位油门列）填 0.3，
+    时刻块任意。只有目标函数读对末态质量槽才返回 -500.0。误读控制列
     则返回 -0.3。NLP 级行为测试因 SLSQP 在该尺度收敛不稳（各场景实测
-    FAILED/INFEASIBLE）暂缺，本测试锁定目标函数语义本身。
+    FAILED/INFEASIBLE）暂缺，本测试固定目标函数语义本身。
     """
     coll, _forces = _make_collocation(np.zeros(6), tf=4 * 3600.0)
     n_nodes = 3

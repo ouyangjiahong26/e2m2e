@@ -232,7 +232,7 @@ sudo /home/ubuntu/.acme.sh/acme.sh --install-cert \
     --reloadcmd "sudo systemctl reload nginx"
 ```
 
-`--home` 必须显式给。sudo 下默认 HOME 是 `/root`，漏了它证书会写进 `/root/.acme.sh`，而 jump 的续期定时器只扫描 `/home/ubuntu/.acme.sh`，证书到期不会续期。`--server letsencrypt` 与现有域名的 CA 一致，acme.sh 3.x 未指定时默认 ZeroSSL，已有账户不可复用。
+`--home` 必须显式给。sudo 下默认 HOME 是 `/root`，漏掉它时证书会写进 `/root/.acme.sh`，而 jump 的续期定时器只扫描 `/home/ubuntu/.acme.sh`，证书到期不会续期。`--server letsencrypt` 与现有域名的 CA 一致，acme.sh 3.x 未指定时默认 ZeroSSL，已有账户不可复用。
 
 证书续期由 `acme-sh-renew.timer` 负责。`--install-cert` 把续期后的文件写到同一路径并执行 reload。
 
@@ -269,7 +269,7 @@ systemctl --user restart catalog-data.service
 
 ## 排错
 
-按链路从内到外检查：
+按请求经过的组件从内到外检查：
 
 ```bash
 # 本机服务

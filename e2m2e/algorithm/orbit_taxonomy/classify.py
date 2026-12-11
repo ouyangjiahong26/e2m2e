@@ -1,63 +1,62 @@
 """轨道分类学分类器（orbit taxonomy classify）。
 
-43 标签词汇见 ``e2m2e.data.catalog.terminology``（ADR 0044 迁入数据层）；
-本模块实现“给一条轨迹推断周期族标签或轨道类别”的解析判据。词汇采自
-STK 未发布 CODE 组件，**判据为 e2m2e 自定**——无公开出处可抄，全部
-阈值与级联顺序的权威记录是 ADR 0042 与 ADR 0068，测试以随包 baseline
-数据集为回归锚点。
+43 标签的术语清单见 ``e2m2e.data.catalog.terminology``（ADR 0044 迁入数据层）。
+本模块实现“给一条轨迹推断周期族标签或轨道类别”的解析判据。标签名采自
+STK 未发布 CODE 组件。判据为 e2m2e 自定，无公开出处可抄，全部阈值与级联
+顺序的权威记录是 ADR 0042 与 ADR 0068，测试以随包基线数据集为回归锚点。
 
 输入两种形态（ADR 0042 决策 2）：
 
-- 整条周期轨迹（``states`` n >= 2，覆盖一个周期、首末闭合）——按输入
-  原样消费，不重传播；
-- 最小形态（``states`` (1,6) + ``period``——轨道族成员的仓库存储
-  形态）——内部传播一个周期物化轨迹后统一处理。
+- 整条周期轨迹（``states`` n >= 2，覆盖一个周期、首末闭合）：按输入
+  原样使用，不重传播。
+- 最小形态（``states`` (1,6) + ``period``，即轨道族成员的仓库存储
+  形态）：内部传播一个周期物化轨迹后统一处理。
 
 判据级联（顺序即优先序，ADR 0042 决策 3）：
 
-1. ``periodicity="quasi-periodic"`` → unclassified（合法输出非失败）。
-2. **月心分支**（平面或空间）：绕月净卷绕 approx ±2 pi、月心最大半径 <=
-   rho_SOI = mu^(2/5)（Chebotarev 口径，Primer §5.4.2）、且月心顺逆可判
+1. ``periodicity="quasi-periodic"`` 时输出 unclassified（合法输出非失败）。
+2. 月心分支（平面或空间）：绕月净卷绕 approx ±2 pi、月心最大半径 <=
+   rho_SOI = mu^(2/5)（Chebotarev 定义，Primer §5.4.2）、且月心顺逆可判
    （近月点 h_z 非退化）。SOI 展布闸把深近月 NRHO 端成员（绕月但展布
    超 SOI）留给平动点分支。逆行按 rho_max 分 low_retrograde /
-   distant_retrograde；顺行分 distant_prograde / low_prograde（东西 =
+   distant_retrograde。顺行分 distant_prograde / low_prograde（东西 =
    月心会合系近月点方向半平面，
    +y 朝月球公转方向为东）。空间且 SOI 内但月心判据不可判（近月点
    h_z approx 0，如极轨/近极地，或面内投影卷绕退化）的输入不进入任何平动点
-   分支，显式 unclassified("moon_centered_indeterminate")；卷绕共线 L
+   分支，显式 unclassified("moon_centered_indeterminate")。卷绕共线 L
    点的空间轨道仍走共线分支。
-3. **L4/L5 分支**：平面轨道绕 L4 或 L5 净卷绕 approx ±2 pi：T/T_moon > 2 →
+3. L4/L5 分支：平面轨道绕 L4 或 L5 净卷绕 approx ±2 pi：T/T_moon > 2 时取
    longperiod_l{4,5}，否则 shortperiod_l{4,5}。
-4. **共线平动点分支**：绕某共线 L 净卷绕，或（深近月端成员不卷绕
-   任何 L 的回退路径）三维且有 x-z 面垂直穿越、距共线 L 足够近。
+4. 共线平动点分支：绕某共线 L 净卷绕，或（深近月端成员不卷绕
+   任何 L 的备用路径）三维且有 x-z 面垂直穿越、距共线 L 足够近。
    侧别（L1/L2/L3）由轨迹时间平均 x 相对月球的符号定（L3 另加
    x_bar < -0.5 闸）。族形态按穿越几何：
 
    - 三维、每周期 >= 2 次法向速度主导的 z=0 面穿越（|vz| >= 3·面内速度
-     大小，且交点在共线点 0.1 邻域内）→ vertical（先于下面的 halo/axial
+     大小，且交点在共线点 0.1 邻域内）判为 vertical（先于下面的 halo/axial
      判定：vertical 轨道的面内投影是小椭圆，常同时带 2 次垂直 x-z 面
-     穿越，仅按 y=0 面计数会误归 halo）；
-   - x-z 面垂直穿越（穿越处 vx approx vz approx 0）每周期 2/4/6 次 → halo /
-     butterfly / dragonfly（南北 = vy<0 穿越处的 z 符号）；
-   - 三维、有 x-z 面穿越但非垂直（axial 族种子 vz != 0）→ axial；
-   - 平面且垂直穿越 → lyapunov。
+     穿越，仅按 y=0 面计数会误归 halo）。
+   - x-z 面垂直穿越（穿越处 vx approx vz approx 0）每周期 2/4/6 次依次对应
+     halo / butterfly / dragonfly（南北 = vy<0 穿越处的 z 符号）。
+   - 三维、有 x-z 面穿越但非垂直（axial 族种子 vz != 0）判为 axial。
+   - 平面且垂直穿越判为 lyapunov。
 
-5. **共振分支**：绕质心净卷绕 approx ±2 pi，结合带符号净卷绕圈数与
+5. 共振分支：绕质心净卷绕 approx ±2 pi，结合带符号净卷绕圈数与
    ``T/T_moon`` 推出带符号惯性圈数比 ``n = 1 + w·T_moon/T``。
    ``|n|`` 与 11 个比值通约时返回 resonant_p_q，方向修饰取 ``n`` 的
    符号（``n < 0`` 为逆行），见 :class:`ResonanceDirection`。
-6. 其余 → unclassified("no_matching_label")。
+6. 其余输出 unclassified("no_matching_label")。
 
 类别分支（ADR 0068 决策 2）：``frame="gcrs_km"`` 的输入不进入上述
 周期族级联，也不要求周期闭合。类别判据用密切根数，先比较全程最小
 月心距与最小地心距决定环月类或近地类，再按固定优先序判 ELFO、低月
 轨与远月轨，或高椭圆、低地与中地轨道。输入须随状态提供等长的月球
-GCRS 状态与时间序列；缺少任一项按非法输入失败。
+GCRS 状态与时间序列。缺少任一项按非法输入失败。
 
-多标签：月心/L4/L5 命中且周期同时通约 → 追加 resonant 标签
+多标签：月心/L4/L5 命中且周期同时通约时追加 resonant 标签
 （primary 取月心/L4/L5 族）。月心/L4/L5 的辅助标签仍使用原
-``T/T_moon`` 通约语义；绕质心主分支使用卷绕感知的惯性圈数比。设计侧族
-↔ 分类标签的映射与入库冲突策略见 ADR 0042 映射表，落在
+``T/T_moon`` 通约语义。绕质心主分支使用卷绕感知的惯性圈数比。设计侧族
+与分类标签的对应关系和入库冲突策略见 ADR 0042 映射表，落在
 catalog_ingest 模块。
 """
 
@@ -96,10 +95,10 @@ _WINDING_GATE = 1.5 * math.pi
 _SOI_EXPONENT = 0.4
 
 #: 月心族 low/distant 分界（无量纲 approx 11917 km，ADR 0068 决策 5）。
-#: 顺行与逆行共用同一阈值；低月轨类别也按该值折算公里。
+#: 顺行与逆行共用同一阈值，低月轨类别也按该值折算公里。
 LOW_MOON_RHO_MAX_DU = 0.031
 
-#: ELFO 判据的判据级门槛（ADR 0068 决策 2）。设计侧 3000 km 半长轴、
+#: ELFO 判据的判据级阈值（ADR 0068 决策 2）。设计侧 3000 km 半长轴、
 #: 75° 倾角、200 km 近月点高度的成员实测 e approx 0.354、i approx 75°、rp approx 1938 km，
 #: 一天弧段的 omega 长期漂移约 9°/年，十天弧段约 0.4°/年。
 _ELFO_ECCENTRICITY_MIN = 0.2
@@ -108,10 +107,10 @@ _ELFO_PERILUNE_ALTITUDE_MAX_KM = 2000.0
 _ELFO_AOP_SECULAR_MAX_DEG_PER_YEAR = 30.0
 
 #: 月重力场参考半径（km），取数据层 MOON 常数（GRGM900C），与设计侧
-#: ELFO 管线的近月点高度口径一致。
+#: ELFO 计算流程的近月点高度定义一致。
 _MOON_REFERENCE_RADIUS_KM = cast(float, MOON.gravity_ref_radius_km)
 
-#: 分类器支持的输入帧。会合系无量纲是既有 CR3BP 口径；gcrs_km 为
+#: 分类器支持的输入帧。会合系无量纲沿用既有 CR3BP 定义。gcrs_km 为
 #: 地心惯性位置速度（km、km/s）。
 _FRAME_SYNODIC_ND = "synodic_barycentric_nd"
 _FRAME_GCRS_KM = "gcrs_km"
@@ -119,29 +118,30 @@ _FRAMES = frozenset((_FRAME_SYNODIC_ND, _FRAME_GCRS_KM))
 
 _ORBIT_CLASSES = frozenset(ORBIT_CLASSES)
 
-#: L4/L5 长短周期分界：T/T_moon > 2 为长周期（baseline：spo approx 1.05、lpo approx 3.36）。
+#: L4/L5 长短周期分界：T/T_moon > 2 为长周期（基线数据集：spo approx 1.05、
+#: lpo approx 3.36）。
 _LONGPERIOD_T_RATIO = 2.0
 
-#: 平面判据：全程 |z| 最大值（平面族是会合系不变流形，传播后严格为 0；
+#: 平面判据：全程 |z| 最大值（平面族是会合系不变流形，传播后严格为 0，
 #: 三维族最小 z 振幅 approx 6.5e-4）。
 _PLANAR_Z_MAX = 1e-7
 
 #: 垂直穿越判据：穿越处横向速度 |vx|、|vz|（y=0 面）或 |vx|、|vy|
-#: （z=0 面）。halo/lyapunov 穿越处理论为 0；axial 族种子 vz >= 1e-3。
+#: （z=0 面）。halo/lyapunov 穿越处理论为 0。axial 族种子 vz >= 1e-3。
 _PERP_V_GATE = 5e-4
 
-#: vertical 判据：z=0 面穿越处法向速度与面内速度之比的门限。垂直
+#: vertical 判据：z=0 面穿越处法向速度与面内速度之比的阈值。垂直
 #: Lyapunov 轨道在穿越点近乎竖直通过（|vz| 远大于面内速度），其面内
-#: 速度随振幅增长，绝对速度门限在高振幅侧必然失效（#864）。标定：vertical
-#: 族实测比值随振幅单调降（L1 5000 km 约 116、60000 km 约 7.8；L2
-#: 60000 km 约 5.1），baseline 的 halo/NRHO/axial 全体成员最大 2.26。
+#: 速度随振幅增长，绝对速度阈值在高振幅侧必然失效（#864）。标定：vertical
+#: 族实测比值随振幅单调降（L1 5000 km 约 116、60000 km 约 7.8，L2
+#: 60000 km 约 5.1），基线数据集的 halo/NRHO/axial 全体成员最大 2.26。
 _VERTICAL_CONE_RATIO = 3.0
 
 #: vertical 判据的锚定闸：法向主导的 z=0 面穿越点还须落在共线点邻域内
 #: （无量纲会合系）。vertical 族在交点处经过 x 轴，到 L 的距离随振幅
-#: 缓增（60000 km 时 L1 约 0.017、L2 约 0.021，判据级合成曲线约 0.058）；
-#: 极轨月心轨道虽同样竖直穿过 z=0 面，但交点距 L1 约 0.16，不得贴平动点
-#: 族标签（#707 的月心不可判闸优先于共线回退）。
+#: 缓增（60000 km 时 L1 约 0.017、L2 约 0.021，判据级合成曲线约 0.058）。
+#: 极轨环月轨道虽同样竖直穿过 z=0 面，但交点距 L1 约 0.16，不得贴平动点
+#: 族标签（#707 的月心不可判闸优先于共线备用路径）。
 _VERTICAL_ANCHOR_GATE = 0.1
 
 #: 共振通约容差：主分支按惯性圈数比比较，辅助分支为 T/T_moon = q/p。
@@ -151,12 +151,12 @@ _RESONANCE_TOL = 0.01
 _L3_MEAN_X_GATE = -0.5
 
 #: L4/L5 分支的局域化闸：轨道到三角平动点的最小距离（spo/lpo 实测
-#: <= 0.095；远距绕地圆虽把 L4 圈在内但距离 >= 0.6，不得误入）。
+#: <= 0.095。远距绕地圆虽把 L4 圈在内但距离 >= 0.6，不得误入）。
 _TRIANGULAR_EXTENT_GATE = 0.15
-#: 三角族还必须保持在三角平动点邻域的质心尺度内；大振幅偏心 RO
+#: 三角族还必须保持在三角平动点邻域的质心尺度内。大振幅偏心 RO
 #: 可能瞬时掠过 L4/L5，但不应因此覆盖其主共振标签。
 _TRIANGULAR_BARYCENTRIC_GATE = 1.5
-#: 共线分支的轨道-共线 L 最小距离闸（卷绕与回退路径共用；深近月
+#: 共线分支的轨道-共线 L 最小距离闸（卷绕与备用路径共用，深近月
 #: NRHO 端约 0.17，远距绕地圆大于 0.6 不得误入）。
 _COLLINEAR_EXTENT_GATE = 0.25
 
@@ -183,10 +183,10 @@ _RESONANCES: tuple[tuple[int, int], ...] = (
 
 @dataclass(frozen=True)
 class TaxonomyResult:
-    """分类结果（状态契约：status/cause/message 三元组）。
+    """分类结果（状态约定：status/cause/message 三元组）。
 
     unclassified 是合法输出（labels 为空 + unclassified_reason），
-    不是失败；失败（非法输入、最小形态传播失败）走 FAILED 状态。
+    不是失败。失败（非法输入、最小形态传播失败）走 FAILED 状态。
     """
 
     status: ConvergenceState
@@ -240,7 +240,7 @@ def _auxiliary_resonance_label(t_ratio: float) -> TaxonomyLabel | None:
 def _resonance_label(t_ratio: float, winding: float) -> TaxonomyLabel | None:
     """按质心净卷绕推断恒星共振标签与方向。
 
-    ``w = round(winding / (2 pi))`` 为带符号净卷绕圈数；带符号惯性
+    ``w = round(winding / (2 pi))`` 为带符号净卷绕圈数。带符号惯性
     圈数比为 ``n = 1 + w / (T/T_moon)``。``|n|`` 与 11 个比值通约时
     返回 resonant_p_q，方向修饰取 ``n`` 的符号：``n > 0`` 顺行，
     ``n < 0`` 逆行。月心/L4/L5 的辅助多标签不调用本函数，以保留其
@@ -297,7 +297,7 @@ def _winding(pos: np.ndarray, center_x: float, center_y: float) -> float:
 def _crossings(states: np.ndarray, axis: int) -> list[np.ndarray]:
     """``axis`` 分量变号处的线性内插穿越状态。
 
-    ``axis=1`` 为 y=0（x-z 面）穿越；``axis=2`` 为 z=0（轨道面）穿越。
+    ``axis=1`` 为 y=0（x-z 面）穿越。``axis=2`` 为 z=0（轨道面）穿越。
     周期轨迹首末点重复落在同一穿越上（如 halo 种子 y(0)=y(T)=0），
     末段（内插分数 >0.999）按周期重复丢弃，避免重复计数。
     """
@@ -401,7 +401,7 @@ def _classify_features(f: _Features, mu: float) -> TaxonomyResult:
 
     moon_local = f.rho_max <= soi
     # 2. 月心分支（平面或空间，#707）：绕月、展布在 SOI 内、顺逆可判
-    #    （近月点 h_z 非退化）时不强贴；SOI 展布闸把深近月 NRHO 端成员
+    #    （近月点 h_z 非退化）时不强贴。SOI 展布闸把深近月 NRHO 端成员
     #    （绕月但展布超 SOI）留给平动点分支。
     if wind_moon and moon_local and f.moon_prograde is not None:
         labels: list[TaxonomyLabel] = []
@@ -425,9 +425,9 @@ def _classify_features(f: _Features, mu: float) -> TaxonomyResult:
 
     # 2b. 空间且 SOI 内但月心判据不可判（#707）：近月点 h_z approx 0（极轨/
     #     近极地）或面内投影卷绕退化的输入显式 unclassified，不得落入
-    #     共线分支误标；卷绕共线 L 的空间轨道（如完全在 SOI 内的小型
+    #     共线分支误标。卷绕共线 L 的空间轨道（如完全在 SOI 内的小型
     #     halo）不在此拦截，留给共线分支。vertical 族在 L1/L2 附近的面内
-    #     投影不绕任何共线点，低振幅段整段落在 SOI 球内（#864；60000 km
+    #     投影不绕任何共线点，低振幅段整段落在 SOI 球内（#864，60000 km
     #     包络边缘的 rho_max 约 0.188 已略超 rho_SOI，那些成员不经本闸而
     #     直接走共线分支），按垂直 z=0 面穿越与共线邻域两项放行。卷绕
     #     月球的空间轨道（如极轨）即使穿越也竖直，仍按本闸显式未分类。
@@ -454,7 +454,7 @@ def _classify_features(f: _Features, mu: float) -> TaxonomyResult:
                 if resonance is not None:
                     labels.append(resonance)
                 return _ok(labels, f, mu)
-    # 大振幅平面 RO 可能同时掠过 L3/L4/L5 邻域；局域三角族已在上面
+    # 大振幅平面 RO 可能同时掠过 L3/L4/L5 邻域。局域三角族已在上面
     # 返回，非局域轨道应先按质心卷绕识别主共振，避免落入 Lyapunov。
     if (
         planar
@@ -465,7 +465,7 @@ def _classify_features(f: _Features, mu: float) -> TaxonomyResult:
         if resonance is not None:
             return _ok([resonance], f, mu)
 
-    # 4. 共线平动点分支：卷绕或（三维垂直穿越形态的）回退路径，都要求
+    # 4. 共线平动点分支：卷绕或（三维垂直穿越形态的）备用路径，都要求
     # 轨道局域在共线点邻域内（远距绕地圆把共线点圈在内也不得误入）。
     wound = [point for point in (1, 2, 3) if abs(f.windings_l[point]) >= _WINDING_GATE]
     spatial = not planar
@@ -487,7 +487,7 @@ def _classify_features(f: _Features, mu: float) -> TaxonomyResult:
 
 
 def _collinear_side(f: _Features, wound: list[int]) -> int:
-    """共线侧别：卷绕命中者优先；未卷绕（深近月端回退路径）由时间
+    """共线侧别：卷绕命中者优先。未卷绕（深近月端备用路径）由时间
     平均 x 相对月球的符号定（L1 族全体 x_bar<0、L2 族全体 x_bar>0，零重叠）。"""
     if wound:
         if len(wound) > 1:
@@ -648,7 +648,7 @@ def _classify_gcrs(
 ) -> TaxonomyResult:
     """``gcrs_km`` 输入的类别分支（ADR 0068 决策 2）。
 
-    类别判定不进入周期族级联，也不要求首末闭合；输入须至少两个状态，
+    类别判定不进入周期族级联，也不要求首末闭合。输入须至少两个状态，
     并随状态提供等长的月球 GCRS 状态与秒时间序列。
     """
     n = states.shape[0]
@@ -720,18 +720,18 @@ def classify_orbit(
     Args:
         states: 状态序列 (n, 6)。``frame="synodic_barycentric_nd"`` 时为
             无量纲会合系，n=1 是最小形态（须给 ``period``，内部传播一个
-            周期），n >= 2 按输入原样消费。``frame="gcrs_km"`` 时为地心惯性
+            周期），n >= 2 按输入原样使用。``frame="gcrs_km"`` 时为地心惯性
             位置速度（km、km/s），n >= 2，不要求周期闭合。
-        times: ``synodic_barycentric_nd`` 为无量纲时间序列；``gcrs_km``
+        times: ``synodic_barycentric_nd`` 为无量纲时间序列。``gcrs_km``
             为秒，须严格递增且与 states 等长。
-        period: 会合系周期（无量纲），仅 synodic 口径使用。
-        mu: CR3BP 质量比；缺省取 DE421 地月值，仅 synodic 口径使用。
-        periodicity: 族元数据的周期性标注，仅 synodic 口径使用。
+        period: 会合系周期（无量纲），仅 ``synodic_barycentric_nd`` 帧使用。
+        mu: CR3BP 质量比。缺省取 DE421 地月值，仅 ``synodic_barycentric_nd`` 帧使用。
+        periodicity: 族元数据的周期性标注，仅 ``synodic_barycentric_nd`` 帧使用。
         frame: 输入帧，取 ``synodic_barycentric_nd`` 或 ``gcrs_km``。
         moon_states: 月球 GCRS 状态序列 (n, 6)，仅 ``gcrs_km`` 使用且必填。
 
     Returns:
-        :class:`TaxonomyResult`；unclassified 是合法输出（labels 空或
+        :class:`TaxonomyResult`。unclassified 是合法输出（labels 空或
         ``orbit_class`` 空 + 原因），非法输入/最小形态传播失败为 FAILED
         状态。
     """
@@ -791,7 +791,7 @@ def classify_orbit(
             propagated = _default_dynamics(mu_value).propagate(
                 array[0], (0.0, period), t_eval=np.linspace(0.0, period, _N_SAMPLES)
             )
-        except Exception as exc:  # 最小形态传播失败按积分失败契约上报
+        except Exception as exc:  # 最小形态传播失败按积分失败约定上报
             return TaxonomyResult(
                 ConvergenceState.FAILED,
                 FailureCause.INTEGRATION_FAILED,

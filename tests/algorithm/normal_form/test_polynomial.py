@@ -1,8 +1,8 @@
 """``normal_form.polynomial`` 测试。
 
-重点覆盖 ``poly_subs``（H→QF 映射的变量替换，对应 qiao Code09 的
+重点覆盖 ``poly_subs``（H 转 QF 映射的变量替换，对应 qiao Code09 的
 ``X = B·Y`` 符号代换）。该函数的新变量命名约定是易错边界，单独
-用一组用例钉死。
+用一组用例固定。
 """
 
 from __future__ import annotations
@@ -57,15 +57,15 @@ class TestPolySubs:
         x1, x2, x3, x4, x5, x6 = sp.symbols("x1 x2 x3 x4 x5 x6", real=True)
         H = {(2, 1, 0, 0, 0, 0): 1}  # x1^2·x2
         subs_map = {
-            x1: Q2,  # 旧 x1 → 新 q2
-            x2: Q1,  # 旧 x2 → 新 q1
+            x1: Q2,  # 旧 x1 换为新 q2
+            x2: Q1,  # 旧 x2 换为新 q1
             x3: Q3,
             x4: P1,
             x5: P2,
             x6: P3,
         }
         result = poly_subs(H, subs_map)
-        # x1^2·x2 → q2^2·q1 = q1·q2^2 → 幂次 (1,2,0,0,0,0)
+        # x1^2·x2 换为 q2^2·q1 = q1·q2^2，对应幂次 (1,2,0,0,0,0)
         assert result == {(1, 2, 0, 0, 0, 0): 1}
 
     def test_symbolic_matrix_B_substitution(self):
@@ -127,7 +127,7 @@ class TestPolySubs:
         """约定：替换后的新变量必须命名为 q1..p3。
 
         若调用方用其他名字（如 y1..y6），expr2poly 会把它们误当常数。
-        此测试钉死该约定：用错误命名的 subs_map 应让 poly_subs 抛出
+        此测试固定该约定：用错误命名的 subs_map 应让 poly_subs 抛出
         明确错误，而非静默返回错误结果。
         """
         x1 = sp.symbols("x1", real=True)

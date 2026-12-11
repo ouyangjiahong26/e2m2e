@@ -1,16 +1,16 @@
 //! 固体潮修正（1:1 移植自 Python ``earth_tide.py``）。
 //!
-//! 球谐核下沉后（commit 533095e），潮汐路径的 Python 三角函数循环是下一个
-//! 显著热点——每步 ~200 个三角函数（step1 ~50 + step2 ~142），全程 Python 解释
-//! 执行。本模块把 step1/step2 + pole/permanent 全部用纯 Rust 标量循环重写，
+//! 球谐核由 Rust 实现后（commit 533095e），潮汐路径的 Python 三角函数循环是
+//! 下一个显著热点，每步 ~200 个三角函数（step1 ~50 + step2 ~142），全程 Python
+//! 解释执行。本模块把 step1/step2 + pole/permanent 全部用纯 Rust 标量循环重写，
 //! 由 Python 侧经 PyO3 单次调用。
 //!
 //! 公式与系数取自 IERS Technical Note 32 (Conventions 2003)，与 GMAT R2026a
-//! ``HarmonicGravity`` 对齐。单位一致：位置 km、GM km^3/s^2、参考半径 km。
+//! ``HarmonicGravity`` 一致。单位一致：位置 km、GM km^3/s^2、参考半径 km。
 //! 数值与 Python 版逐项一致，精度回归 < 1e-15（机器精度）。
 //!
 //! 输出布局：返回长度 50 的 Vec<f64> = C(25) ++ S(25)，对应两个 5×5 矩阵的
-//! 行优先扁平化；Python 侧 reshape 成 (5,5) 即可。
+//! 行优先扁平化。Python 侧 reshape 成 (5,5) 即可。
 
 // ----------------------------------------------------------------------------
 // 时间与角度常量
@@ -142,7 +142,7 @@ fn pack_cs(dc: &[[f64; 5]; 5], ds: &[[f64; 5]; 5]) -> Vec<f64> {
 
 /// 计算 5 个 Delaunay 幅角（度）与 GMST（度）。
 ///
-/// 公式取自 IERS TN32 p.48/60，与 GMAT IncrementEarthTide 幅角段对齐。
+/// 公式取自 IERS TN32 p.48/60，与 GMAT IncrementEarthTide 幅角段一致。
 /// 返回 `(F: [f64; 5], gmst_deg: f64)`。
 fn delanay_args_and_gmst(jd: f64) -> ([f64; 5], f64) {
     let t = (jd - JD_J2000) / DAYS_PER_JULIAN_CENTURY;
@@ -254,7 +254,7 @@ fn legendre_23(s: f64, c: f64) -> [[f64; 5]; 5] {
 /// - `perturbers_flat`：扁平化的扰动体列表，每 4 个元素一组 = `[px, py, pz, gm]`
 ///   （位置 km，gm km^3/s^2），故总长度 = `n_perturbers * 4`
 /// - `k_love_flat`：Love 数表扁平化，长度 25（5×5 行优先）
-/// - `k_plus_flat`：弹性 Love 数扁平化，长度 5；空表示无贡献（如月球）
+/// - `k_plus_flat`：弹性 Love 数扁平化，长度 5。空表示无贡献（如月球）
 pub fn solid_tide_step1(
     perturbers_flat: &[f64],
     k_love_flat: &[f64],
@@ -339,7 +339,7 @@ pub fn solid_tide_step1(
 
 /// 极潮（固体极潮 IERS p.65 + Desai 海洋极潮 TN32 §6.3）。返回长度 50 的 Vec<f64>。
 ///
-/// 只影响 (2,1)。对齐 GMAT `ETide::SolidAndPole`。
+/// 只影响 (2,1)。与 GMAT `ETide::SolidAndPole` 一致。
 pub fn pole_tide(et: f64, xp: f64, yp: f64) -> Vec<f64> {
     let jd = JD_J2000 + et / 86400.0;
     let ym2000 = (jd - JD_J2000) / DAYS_PER_YEAR;

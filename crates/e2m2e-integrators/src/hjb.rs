@@ -7,7 +7,7 @@
 //!
 //! 求解语义：终端代价 psi 在 tf 给定，值函数满足 -V_t = H\*(x, nabla V)。
 //! levelset 积分器只正向推进 D_tau phi = -H，故本层做时间反转：以
-//! tau = tf - t 正向积分，喂给求解器的 Hamiltonian 取 -H\*（包一层
+//! tau = tf - t 正向积分，传给求解器的 Hamiltonian 取 -H\*（包一层
 //! [`NegHamiltonian`]），返回的时刻换算回 t 并升序排列。
 //!
 //! 数值格式固定为 ENO2 + GLF 耗散 + odeCFL2 + 外插边界（ToolboxLS 示例
@@ -32,7 +32,7 @@ use e2m2e_levelset::integrator::{ode_cfl2, CflOptions, PostTimestep};
 use e2m2e_levelset::term::LaxFriedrichsTerm;
 
 /// 快照占内存的上界：值函数时间序列按快照数降采样，防止高维网格的
-/// 完整时间序列撑爆内存（40^5 网格单帧约 0.8 GB）。
+/// 完整时间序列占用过多内存（40^5 网格单帧约 0.8 GB）。
 const MAX_SNAPSHOT_BYTES: usize = 4 << 30;
 /// 快照数上限。
 const MAX_SNAPSHOTS: usize = 64;
@@ -180,7 +180,7 @@ fn solve_hjb<H: Hamiltonian>(
 
     let recorder = recorder.borrow();
     let count = recorder.taus.len();
-    // tau 升序 ↔ t = tf - tau 降序；时刻与快照一并反转为 t 升序。
+    // tau 升序对应 t = tf - tau 降序。时刻与快照一并反转为 t 升序。
     let mut times: Vec<f64> = recorder.taus.iter().map(|tau| tf - tau).collect();
     times.reverse();
     let mut values = vec![0.0; recorder.flat.len()];
@@ -297,18 +297,18 @@ fn build_result_dict<'py>(
 /// `dynamics` 为动力学标识，当前支持：
 ///
 /// - ``"planar_double_integrator"``：平面双积分器，参数 drift_x、drift_y、
-///   max_accel、fuel_weight；
+///   max_accel、fuel_weight。
 /// - ``"cr3bp_synodic"``：地月会合系无量纲平面 CR3BP，参数 mu、
-///   max_accel、fuel_weight；
+///   max_accel、fuel_weight。
 /// - ``"ephemeris_planar"``（需 spice）：平面全星历脉动会合系
 ///   （ADR 0034），参数 mu_earth、mu_moon、mu_sun（km^3/s^2）、et0（求解器
 ///   t=0 对应的 SPICE et）、thrust（N）、isp（s）、g0（m/s^2）、fuel_weight、
-///   mass_mode（0 = 4 维固定质量，需 fixed_mass；1 = 5 维含质量轴，
+///   mass_mode（0 = 4 维固定质量，需 fixed_mass，1 = 5 维含质量轴，
 ///   单位 kg）。可选 srp_enabled（0/1）打开 z=0 截面投影 cannonball
 ///   光压，打开时需 srp_area（m^2）、srp_mass（kg）、srp_cr，可选
 ///   srp_shadow_earth、srp_shadow_moon（0/1）与
 ///   srp_reference_irradiance（W/m^2）。SRP 只支持 4 维固定质量。
-///   求解器 t 单位为秒；调用前须 ``enable_ephem_cache`` 覆盖
+///   求解器 t 单位为秒。调用前须 ``enable_ephem_cache`` 覆盖
 ///   [et0+t0, et0+tf]，求解阶段零 cspice。
 ///
 /// `terminal` 为终端代价 psi 的扁平数组（C 序，长度等于网格节点数）。
@@ -317,8 +317,8 @@ fn build_result_dict<'py>(
 /// ``steps`` 实际积分步数。快照按时间近似等距抽样，数量有上界，
 /// 高维网格不会返回完整时间序列。
 ///
-/// 值函数产物落盘时，调用方须按 ADR 0033 决策 3 补足元数据：动力学
-/// 标识与参数表、状态维顺序、无量纲化口径、``times`` 语义
+/// 值函数写入结果文件时，调用方须按 ADR 0033 决策 3 补足元数据：动力学
+/// 标识与参数表、状态维顺序、无量纲化定义、``times`` 语义
 /// （ephemeris_planar 为求解器秒，ET = et0 + times）、历元映射参数。
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
@@ -336,7 +336,7 @@ pub fn solve_hjb_py<'py>(
     max_step: f64,
 ) -> PyResult<Bound<'py, PyDict>> {
     // 期望维数由动力学标识决定，不是入口级常量：五维含质量等后续
-    // 动力学加入时只动自己的分支（ADR 0032 决策 3 的通用入口定位）。
+    // 动力学加入时只动自己的分支（ADR 0032 决策 3 把入口定为通用入口）。
     let expected_dim = match dynamics {
         "planar_double_integrator" | "cr3bp_synodic" => 4,
         "ephemeris_planar" => match params.get("mass_mode") {
@@ -534,7 +534,7 @@ pub fn solve_hjb_py<'py>(
             }
             if srp_enabled {
                 // SRP 的太阳位置走 EphemCache。缓存区间够但没预采样 SUN 时，
-                // 热循环会回退到 cspice 或直接 panic，在入口先给出可读错误。
+                // 热循环会降级到 cspice 或直接 panic，在入口先给出可读错误。
                 for et in [et0 + t0, et0 + tf] {
                     match e2m2e_spice::ephem_cache::lookup_body_position("SUN", "EARTH", et) {
                         Ok(Some(_)) => {}

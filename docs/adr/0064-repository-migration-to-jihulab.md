@@ -15,9 +15,9 @@ Jihulab 平台的两个事实约束方案：generic 包仓库的文件列表 API
 
 1. 二进制资产全部放入公开资产项目 `cislunarspace/e2m2e-assets` 的 generic 包仓库：`cspice/v1`、`kernels/v1`、`calcephpy/v1`、`data-baseline/5.9.0`。资产项目公开的原因：calcephpy wheel 是 `pyproject.toml` 的直链依赖，uv 与 pip 的直链下载只支持匿名或 basic auth，而本实例的包仓库只认 token 头。基线 zip 与内核的调用方（PyPI 用户）没有仓库凭据。资产本身均可公开再分发（NAIF 公共数据、自构建 wheel、自有数据集）。ADR 0047 决策 4 的 Release 分发位置按本条修订。
 2. `scripts/download_cspice.py` 与 `scripts/download_kernels.py` 改指向资产项目，鉴权可选：`JIHULAB_TOKEN` 或 `CI_JOB_TOKEN` 存在时带对应请求头，匿名是主路径。kernels 脚本因包文件列表 API 不可用改为内置冻结清单（文件名加大小，下载后按清单校验）。
-3. calcephpy 5.0.1 的 cp313 win_amd64 wheel 在迁移窗口已从 GitHub Release 删除，从 uv 缓存的解包目录按 RECORD 逐文件校验后重打包为同内容 wheel 上传，`uv.lock` 按包仓库新 URL 重锁。该 wheel 的 zip 字节与原始构建产物不同，内容逐文件一致。
+3. calcephpy 5.0.1 的 cp313 win_amd64 wheel 在迁移窗口已从 GitHub Release 删除，从 uv 缓存的解包目录按 RECORD 逐文件校验后重打包为同内容 wheel 上传，`uv.lock` 按包仓库新 URL 重锁。该 wheel 的 zip 字节与原始构建输出不同，内容逐文件一致。
 4. `cspice-rs` 与 `cspice-rs-sys` 的 git 依赖切到 Jihulab 镜像 `https://jihulab.com/cislunarspace/cspice-rs`，tag v0.1.1 的 peeled commit 与 GitHub 原地址逐位一致（cb743de9）。
-5. CI 用 `.gitlab-ci.yml` 重建四个作业：`lint` 与 `typecheck`（Linux 容器）、`rust-test-windows`（组内 Windows runner）、`pages`（Sphinx 零告警，部署 Jihulab Pages `https://e2m2e-629edf.pages.jihulab.net`）。`.github/` 整体删除，issue 与 MR 模板迁至 `.gitlab/issue_templates/` 与 `.gitlab/merge_request_templates/`。tag 触发的 wheel 构建与发布流水线（原 release.yml、calcephpy-wheel.yml、cspice-aarch64-build.yml）本轮不迁移，发版前以本地构建补位，后续单独立项。
+5. CI 用 `.gitlab-ci.yml` 重建四个作业：`lint` 与 `typecheck`（Linux 容器）、`rust-test-windows`（组内 Windows runner）、`pages`（Sphinx 零告警，部署 Jihulab Pages `https://e2m2e-629edf.pages.jihulab.net`）。`.github/` 整体删除，issue 与 MR 模板迁至 `.gitlab/issue_templates/` 与 `.gitlab/merge_request_templates/`。tag 触发的 wheel 构建与发布流水线（原 release.yml、calcephpy-wheel.yml、cspice-aarch64-build.yml）本轮不迁移，发版前以本地构建补位，后续单独另开工作项。
 6. GitHub Project 的七态工作状态由 `status::*` scoped labels 承载（GitLab 同前缀互斥、打新顶旧、看板自动分列），优先级用 `priority::P0` 到 `priority::P3`，原 Start Date 字段取消，需要时间锚点用 issue 的 due date。ADR 0046 的 Project 流水线决策按本篇修订，分诊标签与 type、kind、area 体系不变。
 7. issue 操作约定收敛到 `glab` CLI，`docs/agents/issue-tracker.md` 按此重写。GitLab 的 issue 与 MR 各有独立 iid 序列。迁移保留了 GitHub 编号，历史 CHANGELOG 与 `.out-of-scope/` 的纯编号引用不需换算。已发布 CHANGELOG 条目与历史 ADR 中的 github.com 链接属于历史事实，不改写。
 
@@ -26,11 +26,11 @@ Jihulab 平台的两个事实约束方案：generic 包仓库的文件列表 API
 - 调用方从 GitHub Release 下载基线 zip 或内核的旧链接不再受支持，README 安装节与 `docs/install.rst` 指向包仓库。
 - 在线文档站 URL 变更为 `https://e2m2e-629edf.pages.jihulab.net`，旧 GitHub Pages 地址失效。
 - 全新检出在无任何 Jihulab 凭据的环境即可 `uv sync --group dev --no-install-project`（wheel 匿名）与 `make setup`（资产匿名），可用性优于迁移前的私有 GitHub Release 状态。
-- 发版流程在 wheel 构建流水线补齐前是手工链路，接受这一临时成本换取平台切换一步到位。
+- 发版流程在 wheel 构建流水线补齐前是手工流程，接受这一临时成本换取平台切换一步到位。
 
 ## 修订（2026-11-04，ADR 0065）：发版流水线与发布渠道
 
-决策 5 留待的 tag 触发的发版流水线已由 ADR 0065 补齐，同时不再向 PyPI 公开发布：wheel 经 GitLab CI 构建后上传到项目级 PyPI 包仓库，只发 linux x86_64 与 windows x86_64，不发 sdist，仓库许可证同期改为内部专有。后果节末条描述的临时手工链路随之结束。
+决策 5 留待的 tag 触发的发版流水线已由 ADR 0065 补齐，同时不再向 PyPI 公开发布：wheel 经 GitLab CI 构建后上传到项目级 PyPI 包仓库，只发 linux x86_64 与 windows x86_64，不发 sdist，仓库许可证同期改为内部专有。后果节末条描述的临时手工流程随之结束。
 
 ## 修订（2026-11-23，ADR 0078）：平台迁移
 

@@ -2,7 +2,7 @@
 
 Python 单点 ``compute_acceleration`` 走 Rust ``srp_acceleration`` 绑定。
 SRP 物理行为由 Rust ``propagate_compiled`` 与 ``srp_acceleration`` 承载。
-本文件保留构造校验与 ``to_rust_spec`` 序列化契约。
+本文件保留构造校验与 ``to_rust_spec`` 序列化约定。
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ def test_srp_to_rust_spec_without_shadow() -> None:
 
 
 def test_srp_to_rust_spec_with_shadow() -> None:
-    """含阴影时 to_rust_spec 把 shadow bodies 与半径覆盖带进元组。"""
+    """含阴影时 to_rust_spec 把遮挡体与半径覆盖带进元组。"""
     from e2m2e.algorithm.forces.shadow import ConicalShadowModel
 
     shadow = ConicalShadowModel(bodies=["EARTH", "MOON"], radii={"MOON": 1800.0})
@@ -85,7 +85,7 @@ def test_variable_mass_srp_to_rust_spec_without_shadow() -> None:
 
 
 def test_variable_mass_srp_to_rust_spec_with_shadow() -> None:
-    """含阴影时 to_rust_spec 把 shadow bodies 带进元组。"""
+    """含阴影时 to_rust_spec 把遮挡体带进元组。"""
     from e2m2e.algorithm.forces.shadow import ConicalShadowModel
     from e2m2e.algorithm.forces.srp import VariableMassSolarRadiationPressure
 

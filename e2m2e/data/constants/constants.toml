@@ -5,7 +5,7 @@
 # - Rust 侧 ``e2m2e-propagation`` 构建期解析本文件，生成 ``constants.rs``
 #   并通过 ``include!`` 引入。
 #
-# 所有数值单位统一为 km / s / kg 系；$\mathrm{GM}$ 单位为 $\mathrm{km^3/s^2}$。
+# 所有数值单位统一为 km / s / kg 系。$\mathrm{GM}$ 单位为 $\mathrm{km^3/s^2}$。
 
 # -----------------------------------------------------------------------------
 # 通用物理常量（全库一套）
@@ -51,12 +51,12 @@ earth_flattening = { value = 0.0033528106647474805, source = "WGS84" }
 # 天体参数目录
 #
 # GM 按基准分列。``DE421`` 行的覆盖范围（ADR 0048）：
-# - 有卫星、两代星历 GM 确实不同的天体（EARTH/MOON/EMB）给出各自的 DE421 值；
+# - 有卫星、两代星历 GM 确实不同的天体（EARTH/MOON/EMB）给出各自的 DE421 值。
 # - MERCURY/VENUS/MARS 的 GM 在 DE421 与 DE440 间是不变量，故两行同值，
-#   source 仍标真实的 "DE440"（值不错，出处不冒充）；
-# - SUN 已列 DE421 行（与 `[datum.DE421].sun_gm` 同值）；该值的仓库内权威文献
-#   出处待补（#670），`source` 沿用 `"DE421"` 标注口径而非文献。JUPITER 及以外
-#   仍留空，按 DE421 口径查询这些天体时会回退到 DE440 并告警一次（见 #670）。
+#   source 仍标真实的 "DE440"（值不错，出处不冒充）。
+# - SUN 已列 DE421 行（与 `[datum.DE421].sun_gm` 同值）。该值的仓库内权威文献
+#   出处待补（#670），`source` 沿用 `"DE421"` 的标注约定而非文献。JUPITER 及以外
+#   仍留空，按 DE421 基准查询这些天体时会改用 DE440 并告警一次（见 #670）。
 # -----------------------------------------------------------------------------
 [body.SUN]
 mean_radius_km = { value = 696000.0, source = "Vallado" }
@@ -159,9 +159,9 @@ DE440 = { value = 975.500000, source = "DE440" }
 #
 # Rosengren et al. 2026《The Astrodynamics Primer on Cislunar and Translunar
 # Space》§5 采用的自洽常数集（GM 取 JPL/NAIF SPICE，月球平均根数取 Simon et al.
-# 1994，J2/R_earth 取 GGM02 归一）。论文全部黄金值（Laplace 半径、Hill 球、SOI 族、
-# 共振梯、tidal parity）以这一套数复现——**不得与 [datum.*] 的 GM 或
-# [universal] 的地月距离混搭**，否则分区尺度系统性漂移（月球平均半长轴
+# 1994，J2/R_earth 取 GGM02 归一）。论文全部参照值（Laplace 半径、Hill 球、SOI 族、
+# 共振梯、tidal parity）以这一套数复现，因此不得与 [datum.*] 的 GM 或
+# [universal] 的地月距离混搭，否则分区尺度系统性漂移（月球平均半长轴
 # 383397.7725 km 是太阳视轨道意义下的月球轨道根数，与 DE421 特征长度
 # 384400 km 是不同量）。见 ADR 0041。
 # -----------------------------------------------------------------------------

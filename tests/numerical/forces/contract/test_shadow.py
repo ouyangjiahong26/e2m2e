@@ -1,6 +1,6 @@
-"""ConicalShadowModel 构造与半径表契约。
+"""ConicalShadowModel 构造与半径表约定。
 
-验证默认遮挡体、body 大写规范化、半径表与 radii 覆盖；阴影几何物理见
+验证默认遮挡体、body 大写规范化、半径表与 radii 覆盖。阴影几何物理见
 ``physics/test_shadow.py``。
 """
 
@@ -26,14 +26,14 @@ def test_bodies_normalized_uppercase() -> None:
 
 
 def test_radii_table_has_earth_and_moon() -> None:
-    """半径表含地球与月球（验收：支持地球和月球两个遮挡天体）。"""
+    """半径表含地球与月球（判据：支持地球和月球两个遮挡天体）。"""
     model = ConicalShadowModel(bodies=["EARTH", "MOON"])
     assert model.body_radius("EARTH") == pytest.approx(6378.1363)
     assert model.body_radius("MOON") == pytest.approx(1737.4)
 
 
 def test_unknown_body_without_override_raises() -> None:
-    """未知遮挡体未提供 radii 覆盖 → ValueError。"""
+    """未知遮挡体未提供 radii 覆盖时抛 ValueError。"""
     with pytest.raises(ValueError, match="MARS"):
         ConicalShadowModel(bodies=["MARS"])
 

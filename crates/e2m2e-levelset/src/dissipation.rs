@@ -17,7 +17,7 @@
 //! ```
 //!
 //! LLF 只把当前维 `i` 的包络换成节点邻域的逐点 min/max（其余维仍用全局
-//! 标量，`artificialDissipationLLF.m` 第 96-118 行）；LLLF 把所有维都换成
+//! 标量，`artificialDissipationLLF.m` 第 96-118 行）。LLLF 把所有维都换成
 //! 逐点包络（`artificialDissipationLLLF.m` 第 78-102 行）。
 
 use crate::grid::Grid;

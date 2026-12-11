@@ -1,6 +1,6 @@
 """环面族伪弧长延拓测试。
 
-真实两步行走用公开入口与仓内 Halo 种子验证 PAL 实际接受新成员（不
+真实两步行走用公开入口与仓库内 Halo 种子验证 PAL 实际接受新成员（不
 用 mock 替代数值路径）。编排失败路径与输入边界用注入与确定性错误输
 入覆盖。断言按定义级性质：新成员不变性残差、共轭性残差、振幅沿初
 始方向增长。
@@ -23,7 +23,7 @@ from e2m2e.status import ConvergenceState, FailureCause
 
 pytestmark = pytest.mark.orchestration
 
-#: 测试用目标振幅（月球距离单位），与构造测试同口径。
+#: 测试用目标振幅（月球距离单位），与构造测试定义一致。
 _TEST_AMPLITUDE = 1.5e-4
 
 
@@ -95,7 +95,7 @@ class TestContinuation:
         assert "注入的求解器停滞消息" in result.message
 
     def test_resonance_mode_detection(self) -> None:
-        """共振模式检测谓词的合成输入直测（与中心对合成谱测试同口径）：
+        """共振模式检测谓词的合成输入直测（与中心对合成谱测试处理方式相同）：
         贴近 m/k·2 pi 的模式与其倍频触发，非共振 rho（DRO 法向对辐角
         1.4159）不触发。"""
         from e2m2e.algorithm.torus.continuation import _resonance_modes
@@ -110,7 +110,7 @@ class TestContinuation:
     ) -> None:
         """共振跃步成功分支：谱隙失败后按递减大步修正，收敛即接受成员。
 
-        只覆盖编排路径，数值内核注入收敛结局；跃步的数值可达性由
+        只覆盖编排路径，数值内核注入收敛结局。跃步的数值可达性由
         `scripts/calibrate_torus_continuation.py` 的标定实测记录。
         """
         import e2m2e.algorithm.torus.continuation as continuation
@@ -163,7 +163,7 @@ class TestContinuation:
         assert len(result.members) == 3
         from e2m2e.algorithm.torus.continuation import _RESONANCE_LEAP_STEPS
 
-        # 常规步用 initial_step，跃步先按最大试探步失败、再按第二档收敛。
+        # 常规步用 initial_step，跃步先按最大试探步失败、再按第二大的试探步收敛。
         assert seen_steps == [1e-4, _RESONANCE_LEAP_STEPS[0], _RESONANCE_LEAP_STEPS[1]]
 
 

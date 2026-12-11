@@ -1,4 +1,4 @@
-//! build.rs — 解析包内 constants.toml，生成 Rust 物理常量模块。
+//! build.rs 解析包内 constants.toml，生成 Rust 物理常量模块。
 //!
 //! 单一来源：``e2m2e/data/constants/constants.toml``（随 Python 包分发）。本脚本在 cargo build 时把 TOML 中的
 //! 通用常量、基准集、天体参数转成 ``const XXX: f64 = ...;`` 写入 OUT_DIR，
@@ -80,7 +80,7 @@ impl<'a> MiniTomlParser<'a> {
         if let Ok(f) = s.parse::<f64>() {
             return TomlValue::Float(f);
         }
-        // 兜底当字符串处理
+        // 按字符串处理
         TomlValue::Str(s.to_string())
     }
 

@@ -2,8 +2,8 @@
 
 接收 transfer_type（hohmann/lunar_gravity_assist/weak_stability_boundary/
 low_thrust/patched_conic），按类型组合底层数学
-模块（hohmann/lga/wsb/pcn/lowthrust_*），组装 ADR 0040 轨迹契约与
-结果 dataclass（``contracts.py``）。会合系↔惯性换算（``_synodic_to_gcrs``
+模块（hohmann/lga/wsb/pcn/lowthrust_*），组装 ADR 0040 轨迹约定与
+结果 dataclass（``contracts.py``）。会合系与惯性系的相互换算（``_synodic_to_gcrs``
 /``_gcrs_to_synodic``）与轨迹拼接助手供各类型编排共用。
 """
 
@@ -59,10 +59,10 @@ from .thrust_arcs import G0_MPS2
 from .wsb import WsbSearchParams, search_wsb_trajectories
 
 _DEFAULT_TOF_GRID_POINTS: int = 50
-_G0: float = G0_MPS2  # m/s^2，标准重力；以 thrust_arcs.G0_MPS2 为准
+_G0: float = G0_MPS2  # m/s^2，标准重力，以 thrust_arcs.G0_MPS2 为准
 
 #: 地月 CR3BP 质量参数 mu = m_moon/(m_earth+m_moon)，DE421 基准
-#: （ADR 0022；月球引力辅助、弱稳定边界与圆锥曲线拼接共用）。
+#: （ADR 0022，月球引力辅助、弱稳定边界与圆锥曲线拼接共用）。
 _MU_EM: float = EARTH_MOON_MU
 
 
@@ -106,22 +106,22 @@ def transfer_orbit(
     departure_asymptote: AsymptoteParams | None = None,
     **kwargs,
 ) -> TransferDesignResult:
-    """端到端转移轨道设计（编排器）。
+    """全流程转移轨道设计（编排器）。
 
     Args:
         transfer_type: 转移类型闭值。``hohmann``（直接）、
             ``lunar_gravity_assist``（月球引力辅助）、
             ``weak_stability_boundary``（弱稳定边界）、``low_thrust``（小推力）、
             ``patched_conic``（圆锥曲线拼接目标参数化，B-plane / 双曲渐近线）。
-        target_ephemeris: 目标轨道星历（FR1 产物）。坐标系契约按转移类型
+        target_ephemeris: 目标轨道星历（FR1 结果数据）。坐标系约定按转移类型
             区分：月球引力辅助与弱稳定边界要求会合旋转系（synodic）物理单位
-            （km, km/s）状态，编排器直接无量纲化，不做惯性系→旋转系转换，
-            惯性星历须先经 ``j2000_to_synodic`` 转换；霍曼与小推力按地心
+            （km, km/s）状态，编排器直接无量纲化，不做由惯性系到旋转系的转换，
+            惯性星历须先经 ``j2000_to_synodic`` 转换。霍曼与小推力按地心
             惯性系 km/km/s 状态解释（与 construct_departure_state 出发态同系）。
         tli_params: 地球停泊轨道参数（TLI 高度/倾角/航迹角）。
         tof_range: 飞行时间范围（天）。霍曼作 Lambert 扫描窗口，弱稳定边界与
             圆锥曲线拼接作搜索窗口（圆锥曲线拼接覆盖
-            ``PcnSearchParams.tof_range_days``）；月球引力辅助与小推力不使用。
+            ``PcnSearchParams.tof_range_days``）。月球引力辅助与小推力不使用。
         target_orbit_radius_km: 目标轨道半径 (km)，霍曼转移必需。
         dynamics: 动力学对象（可选），用于 ephemeris 打靶修正。
         lga_search_params: 月球引力辅助搜索参数（可选）。
@@ -137,16 +137,16 @@ def transfer_orbit(
         system: 动力学系统（小推力可选，默认纯二体）。
         forces: 非推力力模型列表（小推力可选）。
         progress_callback: 搜索进度回调（#576 Phase 1，可选）。形状
-            ``cb(delta: int)``——当前仅弱稳定边界后端消费：每完成一个
-            ``(sun_phase, tof)`` 网格任务发一次 delta；其余后端无搜索
+            ``cb(delta: int)``。当前仅弱稳定边界后端使用，每完成一个
+            ``(sun_phase, tof)`` 网格任务发一次 delta。其余后端无搜索
             进度通道，传值被忽略。
-        top_n: top-N 可行解契约（#583，ADR 0040 增补，可选）。None
-            （默认）行为与单解契约逐字段一致，结果不带候选；传正整数
+        top_n: top-N 可行解约定（#583，ADR 0040 增补，可选）。None
+            （默认）行为与单解约定逐字段一致，结果不带候选。传正整数
             N 时收敛结果携带至多 N 个可行候选（按上报 Delta v 升序，选中解
             标记），推荐值 ``DEFAULT_TOP_N``。搜索零结果时不携带候选。
-        bplane_target: 圆锥曲线拼接到达模式目标（月心 B-plane，#635，可选；与
+        bplane_target: 圆锥曲线拼接到达模式目标（月心 B-plane，#635，可选，与
             ``departure_asymptote`` 二选一）。
-        departure_asymptote: 圆锥曲线拼接出发模式渐近线（地球出发双曲，#635，可选；
+        departure_asymptote: 圆锥曲线拼接出发模式渐近线（地球出发双曲，#635，可选，
             与 ``bplane_target`` 二选一）。
 
     Returns:
@@ -212,7 +212,7 @@ def transfer_orbit(
             top_n=top_n,
         )
     raise ValueError(
-        f"不支持的 transfer_type: {transfer_type!r}；"
+        f"不支持的 transfer_type: {transfer_type!r}。"
         "取值须为 hohmann/lunar_gravity_assist/weak_stability_boundary/"
         "low_thrust/patched_conic（ADR 0070）"
     )
@@ -221,9 +221,9 @@ def transfer_orbit(
 def _extract_target_state(target_ephemeris: Any) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """从 target_ephemeris 提取目标位置和速度。
 
-    本函数只做格式提取，不解释坐标系；坐标系契约在调用方：
+    本函数只做格式提取，不解释坐标系。坐标系约定在调用方：
     月球引力辅助与弱稳定边界要求会合旋转系（synodic）物理单位，惯性星历须先经
-    ``spacetime_transform`` 的 ``j2000_to_synodic`` 转换；霍曼与小推力
+    ``spacetime_transform`` 的 ``j2000_to_synodic`` 转换。霍曼与小推力
     按地心惯性系 km/km/s 状态解释。
 
     支持三种输入格式：
@@ -261,7 +261,7 @@ def _propagate_synodic_leg(
     t_end_dim: float,
     n_samples: int = 200,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """会合系无量纲传播一段弧 → 物理单位 + 秒（ADR 0040 轨迹契约）。
+    """会合系无量纲传播一段弧，再换算为物理单位与秒（ADR 0040 轨迹约定）。
 
     月球引力辅助与弱稳定边界拼接轨迹的出发段采样：``dynamics.propagate`` 在无量纲会合
     系积分，输出经特征量换算（位置 ×DU、速度 ×VU、时间 ×TU），时刻
@@ -308,16 +308,16 @@ def _join_transfer_legs(
 
 
 def _synodic_to_gcrs(states_syn: np.ndarray, times_sec: np.ndarray, system: Any) -> np.ndarray:
-    """会合系质心物理 km → 地心惯性（GCRS 约定）km（#584，ADR 0040 增补）。
+    """由会合系质心物理 km 换算为地心惯性（GCRS 约定）km（#584，ADR 0040 增补）。
 
-    月球引力辅助与弱稳定边界惯性段的换算内核：位置先平移 +[mu·DU, 0, 0]（地月质心 →
-    地心，会合系中地球位于 [-mu, 0, 0]），随后按 theta(t) = omega·t 绕 z 旋回
-    惯性（omega = 会合平均角速度；theta_0=0 约定 TLI 时刻地月连线与惯性 x 轴
-    重合）；速度同旋转并加 omega×r 牵连项——真实系间变换，区别于霍曼显示
+    月球引力辅助与弱稳定边界惯性段的换算内核：位置先平移 +[mu·DU, 0, 0]（原点
+    由地月质心移到地心，会合系中地球位于 [-mu, 0, 0]），随后按 theta(t) = omega·t 绕 z
+    旋回惯性（omega = 会合平均角速度，theta_0=0 约定 TLI 时刻地月连线与惯性 x 轴
+    重合）。速度同旋转并加 omega×r 牵连项，这是真实的系间变换，区别于霍曼显示
     约定（``eci_to_synodic_display``）的无牵连旋转。
 
     Args:
-        states_syn: (n, 6) 会合系质心物理 km / km/s（ADR 0040 §1 契约）。
+        states_syn: (n, 6) 会合系质心物理 km / km/s（ADR 0040 §1 约定）。
         times_sec: (n,) 秒，TLI 起算（theta 的时轴）。
         system: 会合系统（需 mu / characteristic_length / mean_motion）。
 
@@ -334,9 +334,9 @@ def _synodic_to_gcrs(states_syn: np.ndarray, times_sec: np.ndarray, system: Any)
     theta = omega * times
     c, s = np.cos(theta), np.sin(theta)
     r_geo = arr[:, :3].copy()
-    r_geo[:, 0] += mu * du  # 质心原点 → 地心
+    r_geo[:, 0] += mu * du  # 原点由地月质心移到地心
     v_syn = arr[:, 3:]
-    # Rz(+theta) 旋回惯性；omega×r = (-omega·r_y, omega·r_x, 0) 在惯性分量上叠加
+    # Rz(+theta) 旋回惯性。omega×r = (-omega·r_y, omega·r_x, 0) 在惯性分量上叠加
     r_x = c * r_geo[:, 0] - s * r_geo[:, 1]
     r_y = s * r_geo[:, 0] + c * r_geo[:, 1]
     r_z = r_geo[:, 2]
@@ -347,10 +347,10 @@ def _synodic_to_gcrs(states_syn: np.ndarray, times_sec: np.ndarray, system: Any)
 
 
 def _gcrs_to_synodic(states_gcrs: np.ndarray, times_sec: np.ndarray, system: Any) -> np.ndarray:
-    """地心惯性（GCRS 约定）km → 会合系质心物理 km（#635，ADR 0040 增补）。
+    """由地心惯性（GCRS 约定）km 换算为会合系质心物理 km（#635，ADR 0040 增补）。
 
     :func:`_synodic_to_gcrs` 的精确逆变换：位置先 Rz(-theta) 旋回会合系，
-    再平移 -[mu·DU, 0, 0]（地心 → 地月质心）；速度先减去 omega×r 牵连项，
+    再平移 -[mu·DU, 0, 0]（原点由地心移到地月质心）。速度先减去 omega×r 牵连项，
     再 Rz(-theta) 旋回。
 
     Args:
@@ -376,7 +376,7 @@ def _gcrs_to_synodic(states_gcrs: np.ndarray, times_sec: np.ndarray, system: Any
     r_geo_x = c * r_gcrs[:, 0] + s * r_gcrs[:, 1]
     r_geo_y = -s * r_gcrs[:, 0] + c * r_gcrs[:, 1]
     r_geo_z = r_gcrs[:, 2]
-    r_syn_x = r_geo_x - mu * du  # 地心 → 质心原点
+    r_syn_x = r_geo_x - mu * du  # 原点由地心移到地月质心
     # 速度先减 omega×r（omega×r = (-omega·r_y, omega·r_x, 0)），再 Rz(-theta)
     w_x = v_gcrs[:, 0] + omega * r_gcrs[:, 1]
     w_y = v_gcrs[:, 1] - omega * r_gcrs[:, 0]
@@ -390,9 +390,9 @@ def _gcrs_to_synodic(states_gcrs: np.ndarray, times_sec: np.ndarray, system: Any
 def _moon_state_gcrs(system: Any, t_sec: float) -> NDArray[np.float64]:
     """月球 GCRS 状态 (6,)（theta_0=0 约定）。
 
-    月球在 CR3BP 会合系中固定于 ``[1-mu, 0, 0]·DU``、速度为零；经
-    :func:`_synodic_to_gcrs` 旋回惯性，与月球引力辅助、弱稳定边界、圆锥曲线拼接的会合系→惯性换算
-    约定单一来源。
+    月球在 CR3BP 会合系中固定于 ``[1-mu, 0, 0]·DU``、速度为零。经
+    :func:`_synodic_to_gcrs` 旋回惯性，与月球引力辅助、弱稳定边界、圆锥曲线拼接共用
+    同一来源的会合系到惯性系换算约定。
     """
     mu = system.mu
     du = system.characteristic_length
@@ -403,7 +403,7 @@ def _moon_state_gcrs(system: Any, t_sec: float) -> NDArray[np.float64]:
 def _propagate_two_body_checked(state0: np.ndarray, t_eval: np.ndarray, mu: float) -> np.ndarray:
     """二体传播并按时刻网格校验完整性（未完整覆盖即 ``PropagationFailure``）。
 
-    ``propagate_two_body`` 在积分提前终止时会少返行；直接按行索引消费会取到
+    ``propagate_two_body`` 在积分提前终止时会少返行。直接按行索引使用结果会取到
     错时刻状态或抛 ``IndexError``，故统一经此校验入口。
     """
     times_in = np.asarray(t_eval, dtype=float)
@@ -430,14 +430,14 @@ def _transfer_orbit_pcn(
     """patched_conic patched-conic 目标参数化转移编排（#635）。
 
     流程：
-    1. CR3BP 圆型月球几何（theta_0=0 约定）：``_moon_state_gcrs`` 注入 ``solve_pcn``；
-    2. ``solve_pcn`` 打靶（到达模式网格初猜+Newton / 出发模式无迭代）；
+    1. CR3BP 圆型月球几何（theta_0=0 约定）：``_moon_state_gcrs`` 注入 ``solve_pcn``。
+    2. ``solve_pcn`` 打靶（到达模式网格初猜+Newton / 出发模式无迭代）。
     3. 轨迹组装（ADR 0040）：地球段地心二体弧 + 月心段二体弧，逐行加月球
-       惯性位置回地心 GCRS；主段经 ``_gcrs_to_synodic`` 旋回会合系；
+       惯性位置回地心 GCRS。主段经 ``_gcrs_to_synodic`` 旋回会合系。
     4. 机动事件 departure/arrival 两条（LOI 为近月点单脉冲圆化）。
 
-    ``target_ephemeris`` 不参与（月球取圆型理想化）；``tof_range``（天）作
-    搜索窗口覆盖 ``PcnSearchParams.tof_range_days``；``progress_callback``
+    ``target_ephemeris`` 不参与（月球取圆型理想化）。``tof_range``（天）作
+    搜索窗口覆盖 ``PcnSearchParams.tof_range_days``。``progress_callback``
     与 hohmann 和 lunar_gravity_assist 一致忽略（无搜索进度通道）。
     ``top_n`` 暂不支持。
     """
@@ -472,7 +472,7 @@ def _transfer_orbit_pcn(
     details = _pcn_details(tli_params, sol, mode)
     stages = _pcn_stages(sol, mode)
 
-    # 失败/非收敛：镜像月球引力辅助零结果契约（无轨迹、无事件、Delta v=inf），但回显
+    # 失败/非收敛：镜像月球引力辅助的零结果约定（无轨迹、无事件、Delta v=inf），但回显
     # 实际使用的渐近线与达成的 B-plane（诊断需要，字段描述承诺“回显实际值”）。
     if sol.status is not ConvergenceState.CONVERGED or sol.bplane is None:
         warnings.warn(f"patched_conic 转移未收敛：{sol.message}", stacklevel=2)
@@ -507,7 +507,7 @@ def _transfer_orbit_pcn(
         if moon_tof > 0.0:
             moon_rel_times = np.linspace(0.0, moon_tof, 50, endpoint=False)
             moon_rel = _propagate_two_body_checked(enc_state0, moon_rel_times, Datum.DE421.moon_gm)
-            # 追加精确近月点末行（闭式）；endpoint=False 避免与近月点重复时刻
+            # 追加精确近月点末行（闭式）。endpoint=False 避免与近月点重复时刻
             moon_rel = np.vstack([moon_rel, peri_state0])
             moon_rel_times = np.append(moon_rel_times, moon_tof)
             # 逐行加月球惯性位置回地心 GCRS
@@ -588,7 +588,7 @@ def _pcn_details(tli_params: TliParams, sol: PcnSolution, mode: str) -> PcnTrans
 def _pcn_stages(sol: PcnSolution, mode: str) -> tuple[StageRecord, ...]:
     """patched_conic 阶段记录。
 
-    到达模式：``grid_search``（渐近线网格初猜）+ ``newton``；出发模式：仅
+    到达模式：``grid_search``（渐近线网格初猜）+ ``newton``。出发模式：仅
     ``grid_search``（tof 网格最近月心距离扫描），``newton`` 不适用。阶段结果
     状态反映实际结局（搜索无可行点即报实际失败状态，与整体 status 一致）。
     """
@@ -635,9 +635,9 @@ def _transfer_orbit_lga(
     """lunar_gravity_assist 月球引力辅助转移编排。
 
     流程：
-    1. TliParams → ECI 出发态
-    2. 目标星历 → 目标态
-    3. ECI → CR3BP 无量纲
+    1. 由 TliParams 得到 ECI 出发态
+    2. 由目标星历得到目标态
+    3. 由 ECI 换算为 CR3BP 无量纲
     4. search_lga_trajectories() 网格搜索
     5. 取最优候选
     6. _refine_lga_candidate() ThreeBodyLambert 打靶精化
@@ -725,9 +725,9 @@ def _transfer_orbit_lga(
 
     refined, arrival_arc = _refine_lga_candidate(best, system, cr3bp_dynamics, target_dim)
 
-    # 轨迹组装（ADR 0040）：出发段（LEO→perilune）CR3BP 重传播 + 精化
+    # 轨迹组装（ADR 0040）：出发段（LEO 到 perilune）CR3BP 重传播 + 精化
     # 到达弧拼接（近月点速度折点是精化的隐式修正脉冲，位置连续由测试
-    # 守护）；精化回退时网格候选是单条自由飞行解，整段重传播即可。
+    # 检查）。精化结果未采纳时，网格候选是单条自由飞行解，整段重传播即可。
     trajectory: Any = None
     trajectory_times: Any = None
     try:
@@ -747,7 +747,7 @@ def _transfer_orbit_lga(
         trajectory, trajectory_times = None, None
 
     # 惯性段（#584，ADR 0040 增补）：会合弧旋回地心惯性，与主几何共享
-    # 时刻数组；组装失败（无轨迹）时同样缺位。
+    # 时刻数组。组装失败（无轨迹）时同样缺位。
     trajectory_gcrs: Any = None
     if trajectory is not None and trajectory_times is not None:
         trajectory_gcrs = _synodic_to_gcrs(trajectory, trajectory_times, system)
@@ -775,8 +775,8 @@ def _transfer_orbit_lga(
     )
 
     # 机动事件（#575）：perilune 时刻取候选已有字段 × 特征时间（与轨迹
-    # 拼接点同源）；飞越段无脉冲，dv_km_s=0（速度折点是精化的隐式修正，
-    # ADR 0040 不计入 Delta v 收账）。
+    # 衔接点同源）。飞越段无脉冲，dv_km_s=0（速度折点是精化的隐式修正，
+    # ADR 0040 不把它计入 Delta v）。
     tu_sec = system.characteristic_time
     if tu_sec is None or tu_sec <= 0.0:
         raise ValueError("system.characteristic_time must be set")
@@ -791,7 +791,7 @@ def _transfer_orbit_lga(
     )
 
     # top-N 候选（#583，ADR 0040 增补）：选中解 = 精化后的顶层结果
-    # （同 Delta v、同轨迹）；其余候选 = 网格解原样——Delta v 为精化前估计，
+    # （同 Delta v、同轨迹）。其余候选 = 网格解原样，Delta v 为精化前估计，
     # 快照为候选自由飞行弧（组装失败降级为无轨迹，不影响其余）。
     # 发射按上报 Delta v 升序：精化会改变选中解的 Delta v，网格序不保证上报序，
     # 选中靠标记不靠位置。
@@ -879,9 +879,9 @@ def _transfer_orbit_wsb(
     """weak_stability_boundary 太阳引力辅助转移编排。
 
     流程：
-    1. TliParams → ECI 出发态
-    2. 目标星历 → 目标态
-    3. ECI → BCR4BP 无量纲（特征尺度与 CR3BP 共用）
+    1. 由 TliParams 得到 ECI 出发态
+    2. 由目标星历得到目标态
+    3. 由 ECI 换算为 BCR4BP 无量纲（特征尺度与 CR3BP 共用）
     4. search_wsb_trajectories() 并行网格搜索
     5. 取最优候选
     6. _refine_wsb_candidate() ThreeBodyLambert 打靶精化
@@ -897,7 +897,7 @@ def _transfer_orbit_wsb(
     from .wsb import _refine_wsb_candidate
 
     # tof_range 合并：facade 的 tof_range 覆盖 WsbSearchParams 默认
-    # tof 网格；显式传入 wsb_search_params 时其（专门的）tof 网格优先。
+    # tof 网格。显式传入 wsb_search_params 时其（专门的）tof 网格优先。
     if tof_range is not None and search_params is None:
         search_params = WsbSearchParams(tof_range=tof_range)
 
@@ -914,7 +914,7 @@ def _transfer_orbit_wsb(
     target_phys = np.concatenate([r_target, v_target])
     target_dim = bcr4bp_system.physical_to_dimensionless(target_phys)
 
-    # 3. 弱稳定边界搜索（并行；每完成一个 (sun_phase, tof) 网格任务回调一次
+    # 3. 弱稳定边界搜索（并行，每完成一个 (sun_phase, tof) 网格任务回调一次
     # delta，#576 Phase 1）
     candidates = search_wsb_trajectories(
         departure_dim,
@@ -976,8 +976,8 @@ def _transfer_orbit_wsb(
     refined, arrival_arc = _refine_wsb_candidate(best, cr3bp_system, cr3bp_dynamics, target_dim)
 
     # 轨迹组装（ADR 0040）：出发段必须用 BCR4BP 重传播（太阳摄动是弱稳定边界
-    # 本体，sun_phase0 对齐候选；研究级默认容差，只为取轨迹），到达段用
-    # CR3BP 精化弧拼接；精化回退时候选整段都是 BCR4BP 搜索解，整段重传播。
+    # 本体，sun_phase0 对齐候选。研究级默认容差，只为取轨迹），到达段用
+    # CR3BP 精化弧拼接。精化结果未采纳时候选整段都是 BCR4BP 搜索解，整段重传播。
     # 两段质量比同为 DE421（#893），特征长度仍分属 BCR4BP（DU=384405 km）
     # 与 CR3BP（DU=384400 km），差 1.3e-5 DU 在画布不可见，不修。
     trajectory: Any = None
@@ -1000,7 +1000,7 @@ def _transfer_orbit_wsb(
         warnings.warn("weak_stability_boundary 轨迹组装传播失败，返回无轨迹结果", stacklevel=2)
         trajectory, trajectory_times = None, None
 
-    # 惯性段（#584）：拼接后的会合弧统一用 CR3BP 特征尺度旋回惯性——
+    # 惯性段（#584）：拼接后的会合弧统一用 CR3BP 特征尺度旋回惯性。
     # BCR4BP 出发段与 CR3BP 到达段的 DU/TU 相差 ~1e-5（ADR 0040 §4 既有
     # 尺度差），惯性方位本身是 theta_0=0 理想化，该差不另立双系换算。
     trajectory_gcrs: Any = None
@@ -1009,9 +1009,9 @@ def _transfer_orbit_wsb(
 
     # 6. 物理单位换算
     # WsbCandidate dv 字段全无量纲（#566）：dv_departure 恒产自 BCR4BP 搜索，
-    # dv_arrival 在精化成功时产自 CR3BP 打靶、回退时产自 BCR4BP 搜索——按
-    # 来源乘各自特征速度（两 vu 相差约 0.13%）。精化回退分支的 status 不是
-    # CONVERGED（见 _refine_wsb_candidate）。
+    # dv_arrival 在精化成功时产自 CR3BP 打靶、未采纳时产自 BCR4BP 搜索，
+    # 按来源乘各自特征速度（两 vu 相差约 0.13%）。精化结果未采纳分支的
+    # status 不是 CONVERGED（见 _refine_wsb_candidate）。
     vu_bcr4 = bcr4bp_system.characteristic_velocity
     vu_cr3 = cr3bp_system.characteristic_velocity
     if vu_bcr4 is None or vu_cr3 is None:
@@ -1041,7 +1041,7 @@ def _transfer_orbit_wsb(
     )
 
     # 机动事件（#575）：候选与出发段均产自 BCR4BP（乘 BCR4BP 特征时间，
-    # 与轨迹拼接点同源）；到达 Delta v 按 #566 收账约定；perilune 无脉冲。
+    # 与轨迹衔接点同源）。到达 Delta v 按 #566 约定计入。perilune 无脉冲。
     tu_bcr4 = bcr4bp_system.characteristic_time
     if tu_bcr4 is None or tu_bcr4 <= 0.0:
         raise ValueError("BCR4BP system 必须设置特征时间")
@@ -1051,8 +1051,8 @@ def _transfer_orbit_wsb(
         ManeuverEvent(kind="arrival", t_sec=refined.tof_sec, dv_km_s=dv_arrival_km_s),
     )
 
-    # top-N 候选（#583，ADR 0040 增补）：与月球引力辅助同契约——选中解 = 顶层
-    # 精化结果；其余候选 = 网格解原样（Delta v 为 BCR4BP 网格估计，#566 口径），
+    # top-N 候选（#583，ADR 0040 增补）：与月球引力辅助的约定相同，选中解 = 顶层
+    # 精化结果。其余候选 = 网格解原样（Delta v 为 BCR4BP 网格估计，定义按 #566），
     # 快照为候选 sun_phase0 下的 BCR4BP 自由飞行弧（组装失败降级无轨迹）。
     # 发射按上报 Delta v 升序，选中靠标记不靠位置。
     top_n_candidates: tuple[TransferCandidate, ...] = ()
@@ -1333,7 +1333,7 @@ def _transfer_orbit_hmn(
 ) -> TransferDesignResult:
     """hohmann 霍曼转移编排：解析解 + 出发状态构造。
 
-    当 ``tof_range`` 提供时，用 Lambert 批量扫描最优 tof；
+    当 ``tof_range`` 提供时，用 Lambert 批量扫描最优 tof。
     否则用霍曼公式计算固定 tof。
 
     当 ``dynamics`` 提供时，调用 ``ephemeris_shoot_transfer`` 在给定动力学
@@ -1402,16 +1402,16 @@ def _transfer_orbit_hmn(
         departure_state = np.concatenate([r0, v0])
 
     if trajectory is None:
-        # 两体弧采样（dynamics 缺省，或打靶未收敛回退到 Lambert/霍曼解，
+        # 两体弧采样（dynamics 缺省，或打靶未收敛改用 Lambert/霍曼解，
         # ADR 0040）：出发速度取 Lambert 解（tof_range 路径）或停泊速度的
         # 霍曼切向缩放（纯霍曼路径），方向不变。
         v_dep = v0_lambert if tof_range is not None else v0 * np.sqrt(2.0 * r2 / (r1 + r2))
         trajectory, trajectory_times = hohmann_transfer_states(r0, v_dep, tof)
 
-    # 统一显示契约（ADR 0040）：ECI 两体几何 → 会合系相位对齐显示坐标；
+    # 统一显示约定（ADR 0040）：ECI 两体几何换算为会合系相位对齐显示坐标。
     # 参考方向取转移弧末行位置（到达点落入 +x 半平面，即画布月球方向）。
-    # 惯性段（#584）：显示变换前的地心两体弧原样入契约（ECI 构造系与
-    # GCRS 同为地心不旋转轴系；无星历方位语义，同显示约定的理想化）。
+    # 惯性段（#584）：显示变换前的地心两体弧原样写入结果（ECI 构造系与
+    # GCRS 同为地心不旋转轴系。无星历方位语义，同显示约定的理想化）。
     trajectory_gcrs: Any = np.asarray(trajectory, dtype=float).copy()
     trajectory = eci_to_synodic_display(trajectory_gcrs, trajectory_gcrs[-1, :3])
 
@@ -1441,8 +1441,8 @@ def _transfer_orbit_hmn(
         cause = shoot_result.cause
         message = shoot_result.message
 
-    # top-N 候选（#583，ADR 0040 增补）：霍曼无搜索-精化两级——单候选，
-    # 即权威解数值（refined=True 口径）。tof 扫描的多解浮出另行推迟
+    # top-N 候选（#583，ADR 0040 增补）：霍曼无搜索-精化两级，只有单候选，
+    # 即权威解数值（refined=True 的定义）。tof 扫描的多解浮出另行推迟
     # （见 ADR 增补）。
     top_n_candidates: tuple[TransferCandidate, ...] = ()
     if top_n is not None:

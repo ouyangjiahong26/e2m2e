@@ -11,7 +11,7 @@
 
 | 模块 | 职责 |
 |---|---|
-| `cartography` | 地心 EM/EMS 六域制图单格传播（命运 + MEGNO） |
+| `cartography` | 地心 EM/EMS 六域制图单格传播（宿命 + MEGNO） |
 | `low_energy_patch` | 低能转移流形截面态配对 |
 | `manifold` | 不变流形种子生成与批量弧传播 |
 | `megno` | CR3BP/BCR4BP MEGNO 传播 |

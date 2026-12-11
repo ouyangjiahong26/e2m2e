@@ -1,7 +1,7 @@
 """LPO（Long-Period Orbit）初猜模块。
 
 从 L4/L5 线性化动力学中提取长周期模态（频率 omega_l），构造仅含
-长周期分量的平面初猜。不含短周期和垂直模态——它们会导致拟周期
+长周期分量的平面初猜。不含短周期和垂直模态，它们会导致拟周期
 运动，阻碍全周期闭合修正的收敛。
 
 References:
@@ -18,7 +18,7 @@ from ...data.templates.enums import LibrationPoint
 from ..dynamics import CR3BPSystem
 from .triangular_initial_guess import _triangular_modes
 
-#: L4/L5 编号 → LibrationPoint 枚举
+#: L4/L5 编号对应的 LibrationPoint 枚举
 _TRIANGULAR = {4: LibrationPoint.L4, 5: LibrationPoint.L5}
 
 

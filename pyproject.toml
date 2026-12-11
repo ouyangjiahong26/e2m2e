@@ -5,14 +5,14 @@ build-backend = "maturin"
 [project]
 name = "e2m2e"
 version = "5.12.0"
-description = "Earth to Moon, Moon to Earth — 地月空间算法工具集"
+description = "Earth to Moon, Moon to Earth: 地月空间算法工具集"
 readme = "README.md"
 requires-python = ">=3.10"
 # 内部专有许可（ADR 0065），不是开源许可。已公开发布的 5.9.11 及更早版本
 # 按其发布时的 Apache-2.0 授权，不可追溯变更。
 license = "LicenseRef-Proprietary"
 # 第三项是 e2m2e-levelset（ToolboxLS 派生，ACM 非商业许可）的原始条款：wheel
-# 含该 crate 编译产物，NOTICE 要求随附一份。
+# 含该 crate 的编译输出，NOTICE 要求随附一份。
 license-files = ["LICENSE", "NOTICE", "crates/e2m2e-levelset/LICENSE-ToolboxLS"]
 authors = [
     {name = "ouyangjiahong", email = "ouyangjiahong22@nudt.edu.cn"},
@@ -46,7 +46,7 @@ dependencies = [
     "pydantic>=2.13.5",
     "pyerfa>=2.0.1.5",
     "r2s2>=0.1.0",
-    "calcephpy==5.0.1",  # 经 r2s2 传递依赖；显式声明以使 [tool.uv.sources] 生效
+    "calcephpy==5.0.1",  # 经 r2s2 传递依赖。显式声明以使 [tool.uv.sources] 生效
 ]
 
 [project.optional-dependencies]
@@ -83,7 +83,7 @@ include = [
 # CSPICE 是必选依赖（ADR 0076）：e2m2e-integrators 与 e2m2e-spice 不再有
 # spice feature，maturin build/develop 永远带 CSPICE，不产无 spice 子集。
 # extension-module：pyo3 的 cdylib 链接语义（不链接 libpython，宿主解释器提供
-# 符号），仅 maturin 构建时启用；cargo test 不启用、pyo3 自动链接 libpython。
+# 符号），仅 maturin 构建时启用。cargo test 不启用、pyo3 自动链接 libpython。
 # 构建前需 export CSPICE_DIR（见 Makefile / scripts/download_cspice.py）。
 features = ["extension-module"]
 
@@ -106,15 +106,15 @@ pythonpath = ["tests"]
 strict_markers = true
 # 测试按功能类目组织，不按运行速度分层。
 markers = [
-    "low_thrust: 低推力——FiniteBurn 恒质量 6D 与 VariableMassFiniteBurn 变质量 7D 的 Rust 传播、物理与配置验收",
+    "low_thrust: 低推力：FiniteBurn 恒质量 6D 与 VariableMassFiniteBurn 变质量 7D 的 Rust 传播、物理与配置验收",
     "spice: 依赖 SPICE 内核的测试，内核缺失时跳过（正交于功能类）",
-    "theory: 数理/物理理论——解析对照、守恒律、闭式解",
-    "integrator: 积分器——传播器算法、步长控制、dense output",
-    "force: 力模型——PointMass/third-body/SRP/drag 计算与配置",
-    "data: 数据层——内核/帧/类型/IO/模板 + 坐标转换",
-    "orchestration: 算法编排（层3）——族/转移/设计/校正/站保/流形",
-    "interface: 接口（层4）——Facade/MCP/CLI/Pydantic 模型",
-    "aux: 工具/辅助——logging/format/MBSE/架构元测试",
+    "theory: 数理/物理理论：解析对照、守恒律、闭式解",
+    "integrator: 积分器：传播器算法、步长控制、dense output",
+    "force: 力模型：PointMass/third-body/SRP/drag 计算与配置",
+    "data: 数据层：内核/帧/类型/IO/模板 + 坐标转换",
+    "orchestration: 算法编排（层3）：族/转移/设计/校正/站保/流形",
+    "interface: 接口（层4）：Facade/MCP/CLI/Pydantic 模型",
+    "aux: 工具/辅助：logging/format/MBSE/架构元测试",
 ]
 
 [tool.coverage.run]
@@ -135,7 +135,7 @@ dev = [
     "maturin>=1.8",
 ]
 [tool.uv]
-# 默认包索引：清华 TUNA 镜像；uv.lock 按此源解析锁定，变更此配置需同步重
+# 默认包索引：清华 TUNA 镜像。uv.lock 按此源解析锁定，变更此配置需同步重
 # 新生成 uv.lock。
 [[tool.uv.index]]
 url = "https://pypi.tuna.tsinghua.edu.cn/simple"

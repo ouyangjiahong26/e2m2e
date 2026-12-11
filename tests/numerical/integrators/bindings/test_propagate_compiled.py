@@ -1,4 +1,4 @@
-"""``propagate_compiled`` 绑定契约与回归测试。
+"""``propagate_compiled`` 绑定的接口约定与回归测试。
 
 覆盖 ``t_eval[0] > t0`` 首点错置防护、h_init 步长上限（稀疏 t_eval
 一致性）两组回归，并补充绑定层参数校验（y0 长度、h_init、空 t_eval）。
@@ -37,7 +37,7 @@ def _leo_y0() -> list[float]:
 class _FakeSystem:
     """最小 System 桩，仅供 PointMassGravity.to_rust_spec 解析 mu。
 
-    无 ``origin`` 属性，``_propagate_via_rust`` 会回退默认 "EARTH"。
+    无 ``origin`` 属性时，``_propagate_via_rust`` 改用默认值 "EARTH"。
     """
 
     def __init__(self):
@@ -99,14 +99,14 @@ def test_propagate_compiled_teval0_greater_than_t0():
 
     若实现硬编码 ``vec![t0] + eval_idx=1`` 假设 ``t_eval[0]==t0``，
     ``t_eval[0]>t0`` 时首个输出点状态会被错置为初值（位置停滞），后续点错位。
-    segmented 分段打靶逐段积分时，每段 ``seg_t0``（patch point 时刻，非整数
+    segmented 分段打靶逐段积分时，每段 ``seg_t0``（打靶节点时刻，非整数
     小时）与 ``t_eval_seg[0]``（et_grid 整数小时点）不严格相等，即此场景。
     """
     fm = _build_force_model()
 
     # LEO 圆轨道初始状态 (km, km/s)
     y0 = np.array([6678.0, 0.0, 0.0, 0.0, 7.726, 0.0])
-    # t0 取非整数小时值（patch point 时刻的常态），t_eval[0] 严格大于 t0
+    # t0 取非整数小时值（打靶节点时刻的常态），t_eval[0] 严格大于 t0
     t0 = 100.5
     tf = 300.0
     t_eval = np.array([200.0, 300.0])
@@ -162,9 +162,9 @@ def test_propagate_compiled_teval_first_equals_t0():
 
 @pytest.mark.spice
 def test_sparse_vs_dense_t_eval_consistency():
-    """稀疏 vs 密集 t_eval 的 LEO 传播终态差 < 1 km。
+    """稀疏与密集 t_eval 的 LEO 传播终态差 < 1 km。
 
-    h_init 步长上限缺失时，稀疏 t_eval 下自适应步长失控会使终态大幅漂移；
+    h_init 步长上限缺失时，稀疏 t_eval 下自适应步长失控会使终态大幅漂移。
     加 h_init 上限后两者应一致。
     注：tol=1e-12 下有效步长 ~1.6s，1 天需 ~55k 步，受默认 max_steps
     限制，故用 1 天验证（差值与持续时间成正比，1 天已足够暴露缺失）。

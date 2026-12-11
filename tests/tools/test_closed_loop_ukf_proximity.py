@@ -23,7 +23,7 @@ from scripts.research.closed_loop_ukf_proximity import (  # noqa: E402
     CaseResult,
     ControlResidualError,
     MissionModel,
-    OdBoundary,
+    OdErrorBoundary,
     SensorNoise,
     StudyResult,
     _control_impulse,
@@ -146,7 +146,7 @@ def test_measurement_wraps_optical_right_ascension() -> None:
 @pytest.mark.orchestration
 def test_initial_covariance_uses_km_and_km_per_s() -> None:
     """初始协方差把位置 km 与速度 mm/s 换算为 km/s。"""
-    boundary = OdBoundary(position_km=2.0, velocity_mm_s=10.0)
+    boundary = OdErrorBoundary(position_km=2.0, velocity_mm_s=10.0)
 
     covariance = initial_covariance(boundary)
 
@@ -191,7 +191,7 @@ def test_ukf_covariance_propagation_matches_linear_analytic() -> None:
     phi = np.eye(6)
     phi[:3, 3:] = dt * np.eye(3)
     q = process_noise_covariance(1.0e-8, dt)
-    boundary = OdBoundary(position_km=1.0, velocity_mm_s=10.0)
+    boundary = OdErrorBoundary(position_km=1.0, velocity_mm_s=10.0)
     covariance = initial_covariance(boundary)
     state = np.zeros(6)
 
@@ -289,7 +289,7 @@ def test_arc_offsets_reject_invalid_geometry() -> None:
 
 @pytest.mark.orchestration
 def test_control_impulse_recomputes_against_posterior_target() -> None:
-    """控制脉冲按后验目标重算相对计划，目标平移后相对终端仍命中期望值。"""
+    """控制脉冲按后验目标重算标称计划，目标平移后相对终端仍命中期望值。"""
     pool = _LinearPool()
     frame = _IdentityFrame()
     desired = np.array([2.0, 0.0, 0.0, 0.0, 0.0, 0.0])
@@ -423,7 +423,7 @@ class _BiasPool(_LinearPool):
 def _failed_case() -> CaseResult:
     """构造一个失败算例，所有终端指标为非有限值。"""
     return CaseResult(
-        boundary=OdBoundary(0.1, 1.0),
+        boundary=OdErrorBoundary(0.1, 1.0),
         status="FILTER_ERROR",
         message="测试失败",
         terminal_position_error_km=math.nan,
@@ -507,7 +507,7 @@ def test_control_impulse_rejects_residual_over_tolerance() -> None:
 
 @pytest.mark.orchestration
 def test_control_impulse_accepts_residual_within_terminal_threshold() -> None:
-    """实际残差 10 m 低于 0.1 km 门限时返回脉冲与残差，不中止。"""
+    """实际残差 10 m 低于 0.1 km 阈值时返回脉冲与残差，不中止。"""
     pool = _BiasPool()
     frame = _IdentityFrame()
     desired = np.array([2.0, 0.0, 0.0, 0.0, 0.0, 0.0])

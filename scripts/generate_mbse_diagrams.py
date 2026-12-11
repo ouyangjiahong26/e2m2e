@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """生成默认 MBSE 模型的受管参考文档。
 
-产物目录 ``docs/reference/mbse/generated`` 的源文件全部由本脚本生成，手工
+生成文件目录 ``docs/reference/mbse/generated`` 的源文件全部由本脚本生成，手工
 编辑会在 ``make check`` 的漂移门禁里报出。生成结束后写出漂移清单
-``manifest.json``，记录模型源文件与产物哈希，供 ``scripts/check_mbse_drift.py``
+``manifest.json``，记录模型源文件与生成文件哈希，供 ``scripts/check_mbse_drift.py``
 比对。
 
 用法:
@@ -110,7 +110,7 @@ def write_manifest(output_dir: Path = OUTPUT_DIR, project_root: Path = PROJECT_R
 
 
 def main() -> int:
-    """生成产物与清单，打印需求覆盖与产物列表。"""
+    """生成受管文档与清单，打印需求覆盖与文件列表。"""
     requirements, components = build_model()
     try:
         report = requirements.coverage_report()

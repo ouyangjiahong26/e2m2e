@@ -1,4 +1,4 @@
-"""DRO→RO 转移轨道 NLP 优化的高层编排。
+"""DRO 到 RO 的转移轨道 NLP 优化的高层编排。
 
 实现论文 Cui et al. (2025) 搜索-优化两步法中的优化阶段：
 
@@ -28,7 +28,7 @@ from ...status import ConvergenceState, FailureCause
 from ..dynamics import CR3BPDynamics, CR3BPSystem
 from .config import TransferConfig, TransferOptimizationResult
 
-# 后端以模块级 re-export 形式暴露，保持 ``e2m2e.algorithm.transfer.transfer_optimization.coptpy``
+# 后端以模块级重导出的形式暴露，保持 ``e2m2e.algorithm.transfer.transfer_optimization.coptpy``
 # 等既有 API 兼容（外部模块通过 ``_HAVE_COPT = transfer_optimization.coptpy is not None`` 判定）。
 from .nlp_copt import coptpy, optimize_with_copt  # noqa: F401
 from .nlp_core import NLPOptimizationVariables
@@ -37,10 +37,10 @@ from .terminal import OrbitTerminal, TerminalCondition
 
 
 class DROTRONLPOptimizer:
-    """DRO→RO 转移轨道 NLP 优化器
+    """DRO 到 RO 的转移轨道 NLP 优化器
 
     实现论文 Section III.B 的优化阶段算法。
-    默认通过 SciPy SLSQP 求解；调用方可改走 COPT 后端
+    默认通过 SciPy SLSQP 求解。调用方可改走 COPT 后端
     （见 :func:`~e2m2e.algorithm.transfer.nlp_copt.optimize_with_copt`）。
 
     Attributes:
@@ -85,10 +85,10 @@ class DROTRONLPOptimizer:
 
         支持两种构造路径（不可混用）：
 
-        * **新接口（推荐）** — ``(departure_terminal, arrival_terminal)``，
-          内部走 :class:`TerminalCondition` 接口；这是 :class:`StateTerminal`
+        * 新接口（推荐）：``(departure_terminal, arrival_terminal)``，
+          内部走 :class:`TerminalCondition` 接口。这是 :class:`StateTerminal`
           等非轨道型终端接入的唯一方式。
-        * **旧接口（向后兼容）** — ``(departure_orbit, arrival_orbit,
+        * 旧接口（向后兼容）：``(departure_orbit, arrival_orbit,
           departure_state)``，内部等价于把两条轨道包成 :class:`OrbitTerminal`。
         """
         self.system = system
@@ -150,8 +150,8 @@ class DROTRONLPOptimizer:
         self._verbose = config.nlp_verbose if config is not None else True
 
         self._last_trajectory: tuple[np.ndarray, np.ndarray] | None = None
-        # 最近一次传播的 failure 标记（ADR 0020 决策 2）：forward_integrate 写入，
-        # _evaluate_all 读取，替代下游 len(states)==0 嗅探。
+        # 最近一次传播的失败标记（ADR 0020 决策 2）：forward_integrate 写入，
+        # _evaluate_all 读取，替代下游用 len(states)==0 推断是否失败。
         self._last_prop_status: ConvergenceState = ConvergenceState.CONVERGED
         self._last_prop_cause: FailureCause = FailureCause.NONE
         self._progress_callback: Callable | None = None
@@ -179,7 +179,7 @@ class DROTRONLPOptimizer:
             dynamics: CR3BP 动力学对象
             departure_orbit: 出发轨道
             arrival_orbit: 到达轨道
-            departure_state: 出发点状态；``None`` 时取轨道首点
+            departure_state: 出发点状态。``None`` 时取轨道首点
             config: 优化配置
             propulsion: 推进模型
 
@@ -252,7 +252,7 @@ class DROTRONLPOptimizer:
             initial_state=initial_state, t_span=(0.0, transfer_time)
         )
 
-        # 显式 failure 标记（ADR 0020 决策 2）：读 status 而非嗅探 len(states)==0。
+        # 显式失败标记（ADR 0020 决策 2）：读 status，不用 len(states)==0 推断。
         empty = self._last_prop_status is not ConvergenceState.CONVERGED
 
         final_state = states[-1] if not empty else np.zeros(6)
@@ -304,11 +304,11 @@ class DROTRONLPOptimizer:
             "dv2": dv2,
             # 传播失败目标为 inf（不可行域），不用 2e10 惩罚值污染目标。
             "objective": cost.total if cost is not None else float("inf"),
-            # 约束冲突保留有限大值 1e6：不可行信号，供优化器识别；非目标惩罚。
+            # 约束冲突保留有限大值 1e6：不可行信号，供优化器识别，非目标惩罚。
             "pos_violation": pos_violation if not empty else 1e6,
             "cos_angle": cos_angle,
             "vel_constraint": cos_angle - 1.0 if not empty else 1e6,
-            # 传播层 DIVERGED 在 NLP 层规范化为 INFEASIBLE；cause 透传诊断来源。
+            # 传播层 DIVERGED 在 NLP 层归为 INFEASIBLE。cause 原样传递诊断来源。
             "status": ConvergenceState.INFEASIBLE if empty else ConvergenceState.CONVERGED,
             "cause": self._last_prop_cause if empty else FailureCause.NONE,
             "empty": empty,
@@ -406,7 +406,7 @@ class DROTRONLPOptimizer:
         """
         cache = self._evaluate_all(y)
         if cache["empty"]:
-            # 传播失败目标为 inf（ADR 0020 决策 2），不用惩罚值污染目标；
+            # 传播失败目标为 inf（ADR 0020 决策 2），不用惩罚值污染目标。
             # 不可行由约束冲突识别。
             return float("inf")
         return cache["objective"]
@@ -602,7 +602,7 @@ class DROTRONLPOptimizer:
 
         该结果会写入 :class:`TransferOptimizationResult.transfer_type`，
         可视化层（``plot_solution_plane(..., color_by="transfer_type")``）
-        据此按类型着色，因此本方法属于活跃路径，并非已废弃。
+        据此按类型着色，因此本方法仍在调用链上，并未废弃。
 
         Args:
             transfer_time: 转移时间（无量纲时间）
@@ -640,7 +640,7 @@ def optimize_transfer(
     propulsion: ImpulsivePropulsion | None = None,
     **kwargs,
 ) -> TransferOptimizationResult:
-    """便捷函数: 优化 DRO→RO 转移（SciPy SLSQP 后端）
+    """便捷函数: 优化 DRO 到 RO 的转移（SciPy SLSQP 后端）
 
     Args:
         system: CR3BP 系统
@@ -649,8 +649,8 @@ def optimize_transfer(
         arrival_orbit: 目标轨道
         departure_state: 出发点状态
         initial_guess: 初始猜测
-        propulsion: 推进模型；``None`` 时使用 ``ImpulsivePropulsion()``
-        **kwargs: 其他优化参数（透传给 ``optimizer.optimize``）
+        propulsion: 推进模型。``None`` 时使用 ``ImpulsivePropulsion()``
+        **kwargs: 其他优化参数（转发给 ``optimizer.optimize``）
 
     Returns:
         优化结果

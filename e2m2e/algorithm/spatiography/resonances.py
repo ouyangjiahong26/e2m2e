@@ -1,32 +1,33 @@
 """共振名义中心阶梯与 Gallardo 半解析共振半宽（spatiography resonances）。
 
 Table 1 / Table 2 全部低阶平运动共振名义中心与开普勒周期，物理单位。
-标签约定（论文式 84/85）：``k:k_b``，第一整数属卫星、第二属摄动体；
+标签约定（论文式 84/85）：``k:k_b``，第一整数属卫星、第二属摄动体。
 共振条件 k_b·n - k·n_b approx 0，T/T_b approx k_b/k，名义中心 a/a_b = (k_b/k)^{2/3}
 （乘质量因子）。
 
 复现陷阱（ADR 0041）：
-- 周期列由 T_moon = 2 pi·sqrt(a_moon^3/GM_earth) **解析派生**（approx 27.34460 天），绝不硬
-  编码 27.346，否则 Table 1 周期列逐位复现失败；
+- 周期列由 T_moon = 2 pi·sqrt(a_moon^3/GM_earth) 解析派生（approx 27.34460 天），
+  绝不硬编码 27.346，否则 Table 1 周期列逐位复现失败。
 - Table 2 的 16 条月心外地球共振只能用质量因子 ``(GM_moon/GM_earth)^{1/3}``
-  逐位复现——论文式 (126) 字面的 ``mu_bar^{1/3}``（mu_bar = GM_moon/(GM_earth+GM_moon)）
-  系统性低 0.4%，按论文数值口径实现并在 docstring 注记；
+  逐位复现。论文式 (126) 字面的 ``mu_bar^{1/3}``（mu_bar = GM_moon/(GM_earth+GM_moon)）
+  系统性低 0.4%，本实现取论文的数值，并在 docstring 注记。
 - Table 1 的 1:3_moon 行周期表值 82.00 与自洽派生值 82.03 差 0.03 天，属论
   文表内自身舍入不一致，回归测试对该行放宽容差。
 
-Gallardo 半解析半宽（论文 §5.3 式 100–104，计算设置对齐论文 Fig. 8）：
+Gallardo 半解析半宽（论文 §5.3 式 100–104，计算设置与论文 Fig. 8 一致）：
 - 共面切片（卫星相对月球倾角置零）、Simon 1994 月根数、2 rho_H 近遇截断
-  （Gallardo et al 2021；截断样本不参与平均，余下样本重归一）；
+  （Gallardo et al 2021，截断样本不参与平均，余下样本重归一）。
 - 共振角 sigma = k_moon lambda - k lambda_moon + gamma（式 100）：k_moon 为摄动体整数、
-  k 为卫星整数；
-  lambda 沿共振环由约束 sigma = const 反解（式 101 的采样实现）；gamma 是拱点/节点
-  经度的缓变组合，共面问题里只水平平移 R(sigma)——sigma_s/sigma_u 随之平移而
-  Delta R（式 103）与半宽（式 104）gamma 不变，故实现取 gamma=0 并在 docstring 声明；
-- 半宽 Delta a = sqrt(8 Delta R/3)/n（式 104，n 取名义中心处开普勒平均运动）；
-- 稳定平衡点 sigma_s 是数值平均 R(sigma) 的**极小**、不稳定点 sigma_u 是极大（由
-  半长期 Hamiltonian 式 102 的 Hessian 判稳推出，测试锁定该约定）；
+  k 为卫星整数。
+  lambda 沿共振环由约束 sigma = const 反解（式 101 的采样实现）。gamma 是拱点/节点
+  经度的缓变组合，共面问题里只水平平移 R(sigma)，即 sigma_s/sigma_u 随之平移，
+  而 Delta R（式 103）与半宽（式 104）对 gamma 不变，故实现取 gamma=0 并在
+  docstring 声明。
+- 半宽 Delta a = sqrt(8 Delta R/3)/n（式 104，n 取名义中心处开普勒平均运动）。
+- 稳定平衡点 sigma_s 是数值平均 R(sigma) 的极小、不稳定点 sigma_u 是极大（由
+  半长期 Hamiltonian 式 102 的 Hessian 判稳推出，测试固定该约定）。
 - 1:1 共振带宽在本方法下系统性高估（论文 §5.3 line 959 明确声明），
-  交付文档须转述，不得把 1:1 包络当 gateway 边界用。
+  成果文档须转述这一点，不得把 1:1 包络当 gateway 边界用。
 """
 
 from __future__ import annotations
@@ -122,12 +123,12 @@ class ResonanceCenter:
         kind: 所属共振族（:data:`PRIMER_RESONANCE_KINDS` 之一）。
         k: 卫星侧整数（标签第一整数）。
         k_body: 摄动体侧整数（标签第二整数）。
-        a_km: 名义中心半长轴，km（地心系共振为地心距；月心系为月心距）。
-        a_over_a_moon: 以月球平均半长轴归一的位置（地心系共振）；
+        a_km: 名义中心半长轴，km（地心系共振为地心距，月心系为月心距）。
+        a_over_a_moon: 以月球平均半长轴归一的位置（地心系共振）。
             月心系共振为 ``None``。
-        rho_over_moon_radius: 以月球半径归一的位置（月心系共振）；
+        rho_over_moon_radius: 以月球半径归一的位置（月心系共振）。
             地心系共振为 ``None``。
-        period_days: 名义中心处圆轨道开普勒周期，天（口径随族：
+        period_days: 名义中心处圆轨道开普勒周期，天（定义随族：
             地心系绕 GM_earth、日支绕 GM_sun+GM_earth、月心系绕 GM_moon）。
         secondary: True 表示论文标注的低阶保守截断之外的次级项（6:1_sun）。
     """
@@ -145,7 +146,7 @@ class ResonanceCenter:
 
 @dataclass(frozen=True)
 class ResonanceLadderResult:
-    """共振梯查询结果（状态契约：status/cause/message 三元组）。"""
+    """共振梯查询结果（状态约定：status/cause/message 三元组）。"""
 
     status: ConvergenceState
     cause: FailureCause
@@ -169,8 +170,8 @@ def _kepler_period_days(a_km: float, gm_km3_s2: float) -> float:
 def _solve_kepler_eccentric(mean_anom: np.ndarray, ecc: float) -> np.ndarray:
     """向量化牛顿迭代解开普勒方程 M = E - e·sinE。
 
-    M 先折到 [-pi, pi] 加速收敛；对 e <= 0.97 五次迭代残差达 1e-15 量级
-    （回归测试锁定）。e in [0, 1)。
+    M 先折到 [-pi, pi] 加速收敛。对 e <= 0.97 五次迭代残差达 1e-15 量级
+    （回归测试固定）。e in [0, 1)。
     """
     m = np.mod(mean_anom + np.pi, 2.0 * math.pi) - np.pi
     ecc_anom = m.copy()
@@ -186,11 +187,11 @@ def _coplanar_positions(
     """共面（月球轨道面内）轨道位置，由平黄经经开普勒方程反解。
 
     Args:
-        a_km: 半长轴，km；ecc: 偏心率；varpi_rad: 近日点黄经（自参考 x 轴起）。
+        a_km: 半长轴，km。ecc: 偏心率。varpi_rad: 近日点黄经（自参考 x 轴起）。
         mean_longitudes: 平黄经数组（rad，任意范围）。
 
     Returns:
-        位置数组 (n, 2)，km；平面即月球平均轨道面。
+        位置数组 (n, 2)，km，平面即月球平均轨道面。
     """
     ecc_anom = _solve_kepler_eccentric(mean_longitudes - varpi_rad, ecc)
     r_km = a_km * (1.0 - ecc * np.cos(ecc_anom))
@@ -206,8 +207,8 @@ class ResonanceWidthProfile:
 
     Attributes:
         label: 共振标签（``"2:1_moon"``）。
-        k: 卫星侧整数；k_body: 摄动体侧整数；eccentricity: 切片偏心率。
-        a_center_km: 名义中心半长轴（式 87 口径），km。
+        k: 卫星侧整数。k_body: 摄动体侧整数。eccentricity: 切片偏心率。
+        a_center_km: 名义中心半长轴（按式 87 定义），km。
         sigma_rad: 共振角采样网格 [0, 2 pi)，rad。
         r_disturbing: 数值平均摄动函数 R(sigma)（式 101），km^2/s^2。
         sigma_s_rad: 稳定平衡点（R 的极小），rad。
@@ -238,7 +239,7 @@ class ResonanceWidthProfile:
 
     @property
     def truncated_fraction(self) -> float:
-        """截断样本占比；接近 1 表示该切片近遇主导，半宽不可信应弃用。"""
+        """截断样本占比。接近 1 表示该切片近遇主导，半宽不可信应弃用。"""
         if self.n_samples == 0:
             return 0.0
         return self.n_truncated / self.n_samples
@@ -274,7 +275,7 @@ class ResonanceWidthEnvelope:
 
 @dataclass(frozen=True)
 class ResonanceWidthResult:
-    """半宽包络查询结果（状态契约三元组齐备）。"""
+    """半宽包络查询结果（状态约定三元组齐备）。"""
 
     status: ConvergenceState
     cause: FailureCause
@@ -304,7 +305,7 @@ def gallardo_resonance_width(
     """Gallardo 半解析共振半宽（论文 §5.3 式 100–104，共面切片）。
 
     在名义中心 a_r = (k_body/k)^{2/3}·a_moon 处，把瞬时月球摄动函数（式 1
-    地心口径：直接项 + 间接项，内/外支几何通用）沿共振环做数值平均
+    的地心定义：直接项 + 间接项，内/外支几何通用）沿共振环做数值平均
     （式 101）：lambda_moon 均匀铺 [0, 2 pi·k_body)、卫星平黄经由约束
     ``k_body·lambda - k·lambda_moon + gamma = sigma`` 反解（gamma=0，共面下
     gamma 只水平平移 R(sigma)，见模块 docstring）。近遇截断：
@@ -313,18 +314,18 @@ def gallardo_resonance_width(
 
     Args:
         k: 卫星侧整数（标签第一整数）。
-        k_body: 摄动体（月球）侧整数；与 k 须互素。
+        k_body: 摄动体（月球）侧整数，与 k 须互素。
         eccentricity: 卫星偏心率切片（共面：相对月球倾角为零）。
-        a_km: 评估半长轴；None = 名义中心（式 104 的 n 口径）。
-        varpi_offset_deg: 卫星近日点黄经相对月球近日点黄经的夹角；缺省
+        a_km: 评估半长轴。None = 名义中心（式 104 的 n 取名义中心处的值）。
+        varpi_offset_deg: 卫星近日点黄经相对月球近日点黄经的夹角。缺省
             180°（反平行，与论文 §7.3 制图切片同约定）。改变它改变
             R(sigma) 形状与 Delta R（物理上不同的拱线几何），不是 gamma 平移。
-        n_sigma: sigma 网格点数；n_lambda: lambda_moon 每 2 pi 的采样数（总采样
+        n_sigma: sigma 网格点数。n_lambda: lambda_moon 每 2 pi 的采样数（总采样
             数 = n_sigma × n_lambda × k_body）。
         constants: Primer 常数集。
 
     Returns:
-        :class:`ResonanceWidthProfile`；Delta a 由式 104
+        :class:`ResonanceWidthProfile`。Delta a 由式 104
         ``Delta a = sqrt(8 Delta R/3)/n(a_center)``。
 
     Raises:
@@ -349,8 +350,8 @@ def gallardo_resonance_width(
 
     sigma = np.linspace(0.0, 2.0 * math.pi, n_sigma, endpoint=False)
     lam_moon = np.linspace(0.0, 2.0 * math.pi * k_body, n_lambda * k_body, endpoint=False)
-    # 共振环约束 k_body·lambda - k·lambda_moon = sigma（gamma=0）
-    # → lambda = (sigma + k·lambda_moon)/k_body
+    # 共振环约束 k_body·lambda - k·lambda_moon = sigma（gamma=0），
+    # 由此得 lambda = (sigma + k·lambda_moon)/k_body
     lam_sat = (sigma[:, None] + k * lam_moon[None, :]) / k_body
 
     sat = _coplanar_positions(a_eval, eccentricity, varpi_sat, lam_sat)
@@ -420,8 +421,8 @@ def gallardo_width_envelopes(
     """一批共振在偏心率网格上的 Gallardo 半宽包络（Fig. 8 数据层）。
 
     Args:
-        pairs: (k, k_body) 互素对列表；None = 内月 9 条 + 1:1 + 外月 9 条。
-        e_grid: 偏心率切片；None = 0.0–0.9 共 19 点（等距）。
+        pairs: (k, k_body) 互素对列表。None = 内月 9 条 + 1:1 + 外月 9 条。
+        e_grid: 偏心率切片。None = 0.0–0.9 共 19 点（等距）。
         其余参数与 :func:`gallardo_resonance_width` 同名同义。
 
     Returns:
@@ -474,11 +475,11 @@ def resonance_centers(
         constants: Primer 常数集。
 
     Returns:
-        :class:`ResonanceLadderResult`，centers 按 Table 行序排列；
+        :class:`ResonanceLadderResult`，centers 按 Table 行序排列。
         ``kind="all"`` 时顺序为内月、外月、日、月心外地球。
 
     Raises:
-        ValueError: kind 不受支持时（Facial 层翻译为 INVALID_PARAMS）。
+        ValueError: kind 不受支持时（Facade 层翻译为 INVALID_PARAMS）。
     """
     if kind not in ("all", *PRIMER_RESONANCE_KINDS):
         raise ValueError(f"未知的共振族 kind={kind!r}，支持 all/{'/'.join(PRIMER_RESONANCE_KINDS)}")
@@ -531,8 +532,8 @@ def resonance_centers(
             gm_period=c.earth_gm,
         )
     if kind in ("all", "solar"):
-        # 日支周期口径：卫星仍绕地球（mu_earth）开普勒，与太阳视轨道平运动通约；
-        # 名义中心即论文 Table 1 的日支 a/a_moon 与 T 列（5:1_sun → 73.05 d）。
+        # 日支周期的定义：卫星仍绕地球（mu_earth）开普勒，与太阳视轨道平运动通约。
+        # 名义中心即论文 Table 1 的日支 a/a_moon 与 T 列（5:1_sun 对应 73.05 d）。
         _add(
             _SOLAR,
             "solar",

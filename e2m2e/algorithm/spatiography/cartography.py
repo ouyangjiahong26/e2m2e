@@ -1,25 +1,25 @@
-"""六域两层宿命图制图管线（Primer §7.3 / Table 4，ADR 0041 Phase 3c）。
+"""六域两层宿命图制图计算流程（Primer §7.3 / Table 4，ADR 0041 Phase 3c）。
 
-把 Phase 3a（解析骨架）与 3b（MEGNO + fate）组装成 (a/a_moon, e) 网格宿命图：
+把 Phase 3a（解析框架）与 3b（MEGNO + fate）组装成 (a/a_moon, e) 网格宿命图：
 
-- **统一初始条件切片**（论文 line 1413，命名场景）：历元 2027-08-02
+- 统一初始条件切片（论文 line 1413，命名场景）：历元 2027-08-02
   10:06:37 UTC（日全食）、(Omega, omega, M) = (311.07°, 355.84°, 0°)、
-  omega = omega_moon + 180° 反 aligned、M = 0 近点起算、i = 历元月球轨道面——与
-  Gallardo atlas / Rawat 近点 Poincaré 图同切片可直接对比。
-- **六制图域**（Table 4，``table4_bands()`` 已有边界）：secular_cislunar、
+  omega = omega_moon + 180° 反 aligned、M = 0 近点起算、i = 历元月球轨道面，与
+  Gallardo atlas / Rawat 近点 Poincaré 图同切片，可直接对比。
+- 六制图域（Table 4，``table4_bands()`` 已有边界）：secular_cislunar、
   cislunar_resonant、circumlunar_gateway（19 yr），inner_translunar（38 yr），
   outer_translunar、translunar_fringe（57 yr），相邻区 deliberate-overlap。
-- **EM/EMS 双模型**：EM = 椭圆点质量地月（星历初值后地月孤立演化，
-  月球固定开普勒椭圆）；EMS = +太阳点质量（固定日心视椭圆）。
-  对照结论按区输出：骨架存续 / 仅提示 / 被重组。
+- EM/EMS 双模型：EM = 椭圆点质量地月（星历初值后地月孤立演化，
+  月球固定开普勒椭圆）。EMS = +太阳点质量（固定日心视椭圆）。
+  对照结论按区输出：框架存续 / 仅提示 / 被重组。
 
 自由参数（承接 #579，ADR 0041 Phase 3c 登记）：
 
 - 月/日初始相位缺省值：月球 (Omega_moon, omega_moon) = (311.07°, 175.84°)（论文
-  反 aligned 约定反推）、M_moon = 0；太阳真黄经 = 历元月球真黄经（日全食
-  合）；可用 SPICE 星历初值覆盖。
-- 终端事件早停（缺省开）；积分 max_step = 6 小时（近点偶极漏检防护）。
-- 各区网格分辨率（Table 4 只给 a 范围与圈数；分辨率由调用方定，
+  反 aligned 约定反推）、M_moon = 0。太阳真黄经 = 历元月球真黄经（日全食
+  合）。可用 SPICE 星历初值覆盖。
+- 终端事件早停（缺省开）。积分 max_step = 6 小时（近点偶极漏检防护）。
+- 各区网格分辨率（Table 4 只给 a 范围与圈数，分辨率由调用方定，
   CI 走抽查小网格，全量制图走 scripts/ 手动）。
 """
 
@@ -70,7 +70,7 @@ _ZONE_SPAN_YEARS: dict[str, float] = {
     "translunar_fringe": 57.0,
 }
 
-#: 各区诊断聚焦（Table 4 Description 列的口径，随区升级）。
+#: 各区诊断聚焦（Table 4 Description 列的定义，随区升级）。
 _ZONE_DIAGNOSTIC_FOCUS: dict[str, str] = {
     "secular_cislunar": "纯 MEGNO（低倾切片近全 Y_bar approx 2，vZLK/Kozai 被抑制）",
     "cislunar_resonant": "MEGNO + 宿命（共振岛/粘滞/碰撞带交织）",
@@ -94,7 +94,7 @@ class Scenario:
             approx 5°"）。
         moon_elements: 月球地心开普勒根数 [a_km, e, i_rad, Omega_rad, omega_rad,
             M0_rad]（缺省 Simon 1994 + 论文反推相位）。
-        sun_elements: 太阳地心视轨道根数（同形；EMS 模型用）。
+        sun_elements: 太阳地心视轨道根数（同形，EMS 模型用）。
         provenance: 各初值的出处注记（SPICE 或论文推定）。
     """
 
@@ -112,7 +112,7 @@ def default_scenario(constants: PrimerConstants = PRIMER_DEFAULTS) -> Scenario:
     """缺省场景：论文固定角 + Simon 1994 月根数 + 日全食合相位。
 
        月球 (Omega_moon, omega_moon) = (311.07°, 175.84°) 由反 aligned 约定反推
-    （omega = omega_moon + 180° = 355.84°、Omega = Omega_moon）；M_moon = 0 与太阳真黄经 = 历元
+    （omega = omega_moon + 180° = 355.84°、Omega = Omega_moon）。M_moon = 0 与太阳真黄经 = 历元
        月球真黄经（日全食合）为登记的缺省自由参数（可用 SPICE 覆盖）。
     """
     inc_rad = math.radians(constants.moon_inc_deg)
@@ -128,7 +128,7 @@ def default_scenario(constants: PrimerConstants = PRIMER_DEFAULTS) -> Scenario:
     )
     # 太阳：视轨道黄道共面（i = 0），真黄经与历元月球真黄经重合（日全食合）。
     sun_argp = math.radians(103.0)  # 近日点黄经（一月初）量级，登记缺省
-    moon_true_long = raan_rad + argp_rad  # M = 0 → 真黄经 = varpi_moon
+    moon_true_long = raan_rad + argp_rad  # M = 0 时真黄经 = varpi_moon
     sun_m0 = moon_true_long - sun_argp
     sun_elements = (constants.sun_a_km, constants.sun_ecc, 0.0, 0.0, sun_argp, sun_m0)
     return Scenario(
@@ -140,14 +140,14 @@ def default_scenario(constants: PrimerConstants = PRIMER_DEFAULTS) -> Scenario:
         moon_elements=moon_elements,
         sun_elements=sun_elements,
         provenance=(
-            "卫星角根数 = 论文 line 1413 固定值；月根数 = Simon 1994 + 论文"
-            "反 aligned 约定反推 (Omega_moon, omega_moon)；M_moon = 0 与太阳相位 = 日全食合为"
+            "卫星角根数 = 论文 line 1413 固定值。月根数 = Simon 1994 + 论文"
+            "反 aligned 约定反推 (Omega_moon, omega_moon)。M_moon = 0 与太阳相位 = 日全食合为"
             "登记缺省自由参数（ADR 0041 Phase 3c）"
         ),
     )
 
 
-#: 论文统一切片的命名常量（MCP details 透传）。
+#: 论文统一切片的命名常量（MCP details 原样传递）。
 ECLIPSE_EPOCH_SCENARIO = default_scenario()
 
 
@@ -160,7 +160,7 @@ def elements_to_state(
     mean_anom_rad: float,
     gm_km3_s2: float,
 ) -> np.ndarray:
-    """经典根数 → 地心情性系笛卡尔态（Curtis Alg. 4.2 的平面化重排）。"""
+    """由经典根数换算为地心惯性系笛卡尔态（Curtis Alg. 4.2 的平面化重排）。"""
     ecc_anom = _solve_kepler(mean_anom_rad, ecc)
     r_km = a_km * (1.0 - ecc * math.cos(ecc_anom))
     cos_f = (math.cos(ecc_anom) - ecc) / (1.0 - ecc * math.cos(ecc_anom))
@@ -271,7 +271,7 @@ class MapResult:
         return int(self.ybar_field.size)
 
     def fate_fractions(self) -> dict[str, float]:
-        """各类宿命占比（0–1；按格点计）。"""
+        """各类宿命占比（0–1，按格点计）。"""
         total = self.fate_ids.size
         counts = np.bincount(self.fate_ids.ravel(), minlength=len(FATE_CLASSES))
         return {FATE_CLASSES[i]: float(counts[i]) / total for i in range(len(FATE_CLASSES))}
@@ -293,14 +293,14 @@ def dynamical_map(
     scenario: Scenario | None = None,
     constants: PrimerConstants = PRIMER_DEFAULTS,
 ) -> MapResult:
-    """逐格传播两层宿命图（EM/EMS；Rust 内核，纯物理单位）。
+    """逐格传播两层宿命图（EM/EMS，Rust 内核，纯物理单位）。
 
     Args:
         zone: :data:`MAP_ZONE_NAMES` 之一。
         model: ``"em"``（椭圆点质量地月）或 ``"ems"``（+太阳点质量）。
-        n_a / n_e: 网格分辨率（CI 用小网格；全量制图走 scripts/）。
+        n_a / n_e: 网格分辨率（CI 用小网格，全量制图走 scripts/）。
         e_min / e_max: 偏心率范围。
-        span_years: 积分窗；None = Table 4 区带缺省
+        span_years: 积分窗，None = Table 4 区带缺省
             （secular_cislunar/cislunar_resonant/circumlunar_gateway 19、
             inner_translunar 38、outer_translunar/translunar_fringe 57 年）。
         thresholds: 宿命分类阈值（None = Phase 3b 登记缺省）。
@@ -340,7 +340,7 @@ def dynamical_map(
         for j, ecc in enumerate(e_axis):
             ecc_f = float(ecc)
             # 初值即终端短路（与 Dynamics._immediate_collision 同语义）：
-            # 近点在地表内直接判再入；初值在月面内判撞月。不进入传播。
+            # 近点在地表内直接判再入。初值在月面内判撞月。不进入传播。
             if a_km * (1.0 - ecc_f) <= c.earth_ref_radius_km:
                 ybar_field[i, j] = math.nan
                 fate_ids[i, j] = FATE_CLASSES.index("earth_reentry")
@@ -421,13 +421,13 @@ def dynamical_map(
 
 
 def compare_models(em: MapResult, ems: MapResult) -> dict[str, Any]:
-    """EM/EMS 双模型对照结论（架构持续性检验，论文 §7.3 协议）。
+    """EM/EMS 双模型对照结论（架构持续性检验，论文 §7.3 的约定）。
 
     对同一 zone 的两张图逐格对比宿命标签，输出：
 
-    - ``persisted``：两模型同类（骨架存续）；
-    - ``prompted``：EM 未逃逸 → EMS 逃逸（太阳把 EM 架构排干）；
-    - ``redirected``：终端结局互换（如撞月→逃逸）；
+    - ``persisted``：两模型同类（框架存续）。
+    - ``prompted``：EM 未逃逸对应 EMS 逃逸（太阳把 EM 架构排干）。
+    - ``redirected``：终端结局互换（如撞月对应逃逸）。
     - ``reorganized``：其余换类（含反向）。
 
     按 :data:`FATE_CLASSES` 给出逐类占比差（EMS - EM）。

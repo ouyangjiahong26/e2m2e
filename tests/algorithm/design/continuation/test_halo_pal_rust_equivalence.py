@@ -1,16 +1,16 @@
-"""Halo PAL 延拓 Rust 后端 vs Python 后端等价性对照。
+"""Halo PAL 延拓 Rust 后端与 Python 后端的等价性对照。
 
 对照权威基准是 Python 参照路径（``backend="python"``，numpy 实现），
 验证 Rust 数值内核（``pal_newton_step_py`` / ``pal_f_df_tangent_py``）
 在同一初猜、同一容差下产出一致的延拓步与轨道族：
 
 - F / dF：两后端底层走同一个 Rust ``propagate_cr3bp_stm``，传播逐位
-  一致，组装是纯拷贝——容差仅吸收 Python 侧标量往返。
-- 切向量：Rust 广义叉积零空间 vs numpy SVD 零空间，方向一致、符号
-  约定各自任意——按 |dot| = 1 对照。
-- PAL 牛顿步：4×4 高斯消元（部分主元）vs LAPACK ``dgesv``，迭代序列
-  在机器精度内一致——allclose + 收敛/奇异标志与迭代次数精确相等。
-- 端到端：同一种子、同一参数各跑一条 PAL 支，族成员初态与周期
+  一致，组装是纯拷贝。容差仅吸收 Python 侧标量往返。
+- 切向量：Rust 广义叉积零空间与 numpy SVD 零空间对比，方向一致、符号
+  约定各自任意，按 |dot| = 1 对照。
+- PAL 牛顿步：4×4 高斯消元（部分主元）与 LAPACK ``dgesv`` 对比，迭代序列
+  在机器精度内一致：allclose + 收敛/奇异标志与迭代次数精确相等。
+- 全流程：同一种子、同一参数各跑一条 PAL 支，族成员初态与周期
   allclose（微分修正把两后端的机器精度级差异重新闭合到 TolDiffCorr
   量级以内）。
 """
@@ -43,7 +43,7 @@ ITER_MAX = 100
 
 
 def _free_vars(orbit) -> np.ndarray:
-    """轨道首态/周期 → PAL 自由变量 X = [rx, rz, vy, T/2]"""
+    """由轨道首态/周期换算为 PAL 自由变量 X = [rx, rz, vy, T/2]"""
     sv0 = orbit.states[0]
     return np.array([sv0[0], sv0[2], sv0[4], float(orbit.period) / 2.0])
 
@@ -104,7 +104,7 @@ class TestFdfTangentEquivalence:
         t_py = compute_tangent_vector(df_py)
         t_rust = np.asarray(_rust_f_df_tangent(x, sv0, earth_moon_dynamics)["tangent"])
 
-        # 零空间一维，两实现必共线；符号约定各自任意
+        # 零空间一维，两实现必共线。符号约定各自任意
         assert abs(float(np.dot(t_rust, t_py))) == pytest.approx(1.0, abs=1e-9)
 
 
@@ -140,7 +140,7 @@ class TestPalNewtonStepEquivalence:
 
 
 class TestPalFamilyEquivalence:
-    """端到端：同一种子各跑一条 PAL 支，族成员逐条对照。"""
+    """全流程：同一种子各跑一条 PAL 支，族成员逐条对照。"""
 
     N_ORBITS = 3
 

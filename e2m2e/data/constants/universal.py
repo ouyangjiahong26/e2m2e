@@ -1,6 +1,6 @@
 """通用物理常量（全库一套）。
 
-单位统一采用 km / s / kg 系；来源标注在 constants.toml。
+单位统一采用 km / s / kg 系。来源标注在 constants.toml。
 数值由包内 ``constants.toml`` 单一来源加载。
 """
 
@@ -64,15 +64,15 @@ SECONDS_PER_JULIAN_YEAR: float = DAYS_PER_JULIAN_YEAR * SECONDS_PER_DAY
 EARTH_MOON_DISTANCE_KM: float = _value("earth_moon_distance_km")
 EARTH_MOON_DISTANCE_KM_SOURCE: ConstantSource = _source("earth_moon_distance_km")
 
-# 千米 → 米换算因子。定义值。
+# 千米转米的换算因子。定义值。
 KM_TO_M: float = _value("km_to_m")
 KM_TO_M_SOURCE: ConstantSource = _source("km_to_m")
 
-# 太阳辐射通量（W/m^2）。工程默认值，GMAT/IERS 1996 兼容。
+# 太阳辐照度（W/m^2）。工程默认值，GMAT/IERS 1996 兼容。
 SOLAR_FLUX_W_M2: float = _value("solar_flux_w_m2")
 SOLAR_FLUX_W_M2_SOURCE: ConstantSource = _source("solar_flux_w_m2")
 
-# 太阳辐射通量（W/m^2）。现代 TSI 备选值（Pesce 2023）。
+# 太阳辐照度（W/m^2）。现代 TSI 备选值（Pesce 2023）。
 SOLAR_FLUX_TSI_W_M2: float = _value("solar_flux_tsi_w_m2")
 SOLAR_FLUX_TSI_W_M2_SOURCE: ConstantSource = _source("solar_flux_tsi_w_m2")
 

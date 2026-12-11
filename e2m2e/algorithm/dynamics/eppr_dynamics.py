@@ -23,11 +23,11 @@
         - \\sum_k \\frac{\\mu_k}{|\\xi - x_k|^3}(\\xi - x_k)
 
 其中 :math:`\\mu_E = GM_E t_c^2/l^{*3}`、:math:`\\mu_M = GM_M t_c^2/l^{*3}` 与
-:math:`\\mu_k = GM_k t_c^2/l^{*3}`，GM 一律取已加载星历内核的口径（ADR 0048 决策
+:math:`\\mu_k = GM_k t_c^2/l^{*3}`，GM 一律取已加载星历内核的取值（ADR 0048 决策
 1），由 ``EPPRFrameModel`` 经 ``SPICEManager.get_gm`` 随帧量给出。帧量模型不带 SPICE
 时没有星历 GM，取 CR3BP 约定 :math:`GM_E t_c^2/l^{*3} = 1 - \\mu`、
 :math:`GM_M t_c^2/l^{*3} = \\mu`。``mu`` 只决定两主星的无量纲位置与质心偏移，不定
-GM。默认内核 de440s 的口径是 DE440，与 CR3BP 的 DE421 基准并存时两主星无量纲 GM
+GM。默认内核 de440s 的 GM 取自 DE440，与 CR3BP 的 DE421 基准并存时两主星无量纲 GM
 之和不再是 1，相对差 -1.6e-8。:math:`x_k` 为第三体相对地月质心的帧坐标除以瞬时
 地月距离。第三体默认取太阳，可由 ``EPPRSystem`` 配置。配置为空时方程退回
 两主星模型，它与完整三体模型在一个会合周期相差约
@@ -55,12 +55,12 @@ CR3BP。
 
 与参照比较时，两侧的天体列表要一致。同一列表的太阳系质心系直接积分是本模型的同模型
 参照，见 ``scripts/verify_eppr_synodic_period.py``。``EphemerisDynamics`` 的受限 N 体
-口径把原点加速度取为所列天体对地球的点质量引力之和，与本模型的 :math:`a_{bc}` 口径
-不同，两种口径的差由两部分组成，一是未列入天体对地球的直接引力，二是星历所含的相对论
-修正。两侧都取地月日加七颗行星时，这个差只剩太阳对地球相对论修正的量级，两种口径给出
+模型把原点加速度取为所列天体对地球的点质量引力之和，与本模型的 :math:`a_{bc}` 定义
+不同，两种定义的差由两部分组成，一是未列入天体对地球的直接引力，二是星历所含的相对论
+修正。两侧都取地月日加七颗行星时，这个差只剩太阳对地球相对论修正的量级，两种定义给出
 同一个点质量模型，实测一个会合周期 0.3 km 到 0.4 km。EPPR 默认只配太阳而
 ``EphemerisDynamics`` 取地月日时，前者的 :math:`a_{bc}` 含行星对地球的引力，后者的原点
-加速度不含，两者不是同一模型，差值属两种口径之差，不作误差或验收指标。
+加速度不含，两者不是同一模型，差值属两种定义之差，不作误差或验收指标。
 
 时变系统无 Jacobi 积分、无可解析变分矩阵：``compute_jacobi_constant`` 与
 ``with_stm=True`` 均抛 ``NotImplementedError``（``BCR4BPDynamics`` 先例）。
@@ -97,7 +97,7 @@ class EPPRDynamics(Dynamics):
         super().__init__(system)
 
     def _get_eom_func(self, with_stm: bool) -> Callable:
-        """返回 EPPR 运动方程函数；EPPR 不提供 STM 版本。"""
+        """返回 EPPR 运动方程函数。EPPR 不提供 STM 版本。"""
         if with_stm:
             raise NotImplementedError("EPPR 为时变系统，不提供状态转移矩阵（无可解析变分矩阵）")
         return self.equations_of_motion
@@ -108,7 +108,7 @@ class EPPRDynamics(Dynamics):
         """六维状态向量的运动方程（显式含时间 tau）。
 
         两主星与各配置第三体的直接引力同尺度进入方程（先按 rho^-3 缩放），帧量由
-        系统帧量模型在 tau 对应时刻给出。GM 一律取帧量快照携带的已加载星历口径，
+        系统帧量模型在 tau 对应时刻给出。GM 一律取帧量快照携带的已加载星历内核的取值，
         快照不带两主星 GM 时（合成帧量模型）退回 1 - mu 与 mu。
 
         Args:
@@ -142,7 +142,7 @@ class EPPRDynamics(Dynamics):
         r2 = position - np.array([1.0 - mu, 0.0, 0.0])
         r1_norm = max(float(np.linalg.norm(r1)), self.MIN_DISTANCE)
         r2_norm = max(float(np.linalg.norm(r2)), self.MIN_DISTANCE)
-        # 两主星的 GM 跟随已加载星历口径（ADR 0048 决策 1），与第三体同式换算。
+        # 两主星的 GM 跟随已加载星历内核的取值（ADR 0048 决策 1），与第三体同式换算。
         # 帧量快照不带星历 GM 时退回 CR3BP 约定。mu 只定两主星的位置，不定 GM。
         primaries_gm = frame_state.ephemeris_primaries_gm()
         if primaries_gm is None:

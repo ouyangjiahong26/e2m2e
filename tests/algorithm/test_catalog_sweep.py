@@ -1,8 +1,8 @@
 """catalog_sweep 参数扫描编排测试：批量生成与部分失败保留（ADR 0020/0029/0031）。
 
-能量（Jacobi）窗口点断外部行为：各窗口记录成员的 Jacobi 均在窗口内、
+能量（Jacobi）窗口点断言外部行为：各窗口记录成员的 Jacobi 均在窗口内、
 空窗口无记录但结局可查、同（族、平动点）窗口共享一次批量生成调用
-（trace 只生成一次的行为契约）。
+（trace 只生成一次的行为约定）。
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ def _windowed_halo_point(window: tuple[float, float]) -> FamilySweepPoint:
 def _halo_jacobi_bounds() -> tuple[float, float]:
     """探出 L1 Halo（3000 km）族的真实 Jacobi 包络，供测试自校准窗口。
 
-    模块级缓存：确定性探测只跑一次，多个窗口测试共享、消除重复计算
+    模块级缓存：确定性探测只运行一次，多个窗口测试共享、消除重复计算
     （探测本身是一次 n_orbits=6 的族生成）。
     """
     probe = run_family_sweep([_halo_point(3000.0, n_orbits=6)])[0]
@@ -360,9 +360,9 @@ class TestJacobiWindows:
 
         calls: list[tuple[str, int, list]] = []
 
-        # 打桩合成结果以控制耗时（ADR 0037 决策 2）。本测试只验证“同组窗口点共享
-        # 一次批量调用”的编排契约，与真实生成内容无关；真实窗口筛选行为由
-        # test_windowed_points_keep_members_inside_window 等承担。
+        # 以合成结果替换批量生成以控制耗时（ADR 0037 决策 2）。本测试只验证“同组
+        # 窗口点共享一次批量调用”的编排约定，与真实生成内容无关。真实窗口筛选
+        # 行为由 test_windowed_points_keep_members_inside_window 等承担。
         def stub(family_type, libration_point, n_orbits, windows, **kwargs):
             calls.append((family_type, libration_point, list(windows)))
             return [
@@ -415,7 +415,7 @@ class TestJacobiWindows:
         assert "零成员" in outcome.message
 
     def test_windowed_generation_failure_keeps_produced_results(self, monkeypatch):
-        """一组窗口点硬失败时，另一组的已产结果保留（ADR 0020 软失败语义）。"""
+        """一组窗口点硬失败时，另一组已得到的结果保留（ADR 0020 软失败语义）。"""
         import e2m2e.algorithm.catalog_sweep as sweep_module
 
         real = sweep_module.generate_rust_family_windows

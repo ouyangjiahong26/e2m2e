@@ -1,7 +1,7 @@
 """GMAT ``.cof`` 重力场文件解析测试。
 
 覆盖:
-- 头行（POTFIELD）解析与单位换算（Mu m^3/s^2×1e9 -> km^3/s^2, R m×1e3 -> km）。
+- 头行（POTFIELD）解析与单位换算（Mu 由 m^3/s^2×1e9 换算为 km^3/s^2，R 由 m×1e3 换算为 km）。
 - RECOEF 固定列解析（含 m=0 无 Snm 列、负值紧贴等边界）。
 - 注释行（COMMENT / ``C ``）跳过、END 终止。
 - 系数截断（requested_degree）。
@@ -108,7 +108,7 @@ def test_load_cof_file_parses_coefficients_fixed_columns(tmp_path):
     # C22 / S22
     np.testing.assert_allclose(data.C[2, 2], 3.46733340854267e-05)
     np.testing.assert_allclose(data.S[2, 2], 1.09084628698355e-10)
-    # C33 / S33 — S 为负值且与 C 紧贴（无空格）, 验证列边界
+    # C33 / S33：S 为负值且与 C 紧贴（无空格）, 验证列边界
     np.testing.assert_allclose(data.C[3, 3], 1.22753848162928e-05)
     np.testing.assert_allclose(data.S[3, 3], -1.77415609631060e-06)
 
@@ -208,7 +208,7 @@ def test_load_cof_file_skips_comment_lines(tmp_path):
 
 
 def test_load_gravity_file_dispatches_by_extension(tmp_path):
-    """load_gravity_file 按扩展名分发: .cof -> load_cof_file。"""
+    """load_gravity_file 按扩展名分发：.cof 对应 load_cof_file。"""
     path = tmp_path / "dispatch.cof"
     path.write_text(_minimal_cof_content())
 

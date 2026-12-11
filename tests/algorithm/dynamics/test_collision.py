@@ -1,6 +1,6 @@
 """碰撞终止 + body-radius 注入测试。
 
-覆盖：撞天体轨迹事件终止、初始在半径内短路、近掠过不误杀、radius 注入
+覆盖：撞天体轨迹事件终止、初始在半径内短路、近掠过不误判为碰撞、radius 注入
 校验、与用户事件合并、STM 增广路径、不同半径配置、默认不启用、正则化保留。
 """
 
@@ -96,12 +96,12 @@ def test_initial_inside_shortcut(dynamics):
 
 
 # ---------------------------------------------------------------------------
-# 不误杀
+# 不误判为碰撞
 # ---------------------------------------------------------------------------
 
 
 def test_gravity_assist_no_collision(dynamics):
-    """月球低高度掠过（未撞月面）正常积分，不误杀。"""
+    """月球低高度掠过（未撞月面）正常积分，不误判为碰撞。"""
     mu = dynamics.system.mu
     # 月面上方 ~38 km，切向速度 3.0 VU（远超逃逸），离心 > 引力，向外飞离
     y0 = np.concatenate(
@@ -118,7 +118,7 @@ def test_gravity_assist_no_collision(dynamics):
 
 
 def test_radius_config_affects_termination():
-    """不同半径配置产生不同终止行为：半径大 → 更早终止。"""
+    """不同半径配置产生不同终止行为：半径大则终止更早。"""
     mu = Datum.DE421.mu
     y0 = _rest_state(_moon_center(mu), np.array([0.01, 0.0, 0.0]))
 
@@ -132,7 +132,7 @@ def test_radius_config_affects_termination():
         )
         ts.append(res["collision"]["t"])
 
-    assert ts[0] > ts[1]  # 半径小 → 掉得更深才触发 → 终止更晚
+    assert ts[0] > ts[1]  # 半径小时要掉得更深才触发，终止更晚
 
 
 # ---------------------------------------------------------------------------

@@ -1,7 +1,7 @@
-"""低能转移流水线测试。
+"""低能转移计算流程的测试。
 
-测试策略：只保留 ``design_low_energy_transfer`` 入口校验契约。
-族延拓 + 流形管传播 + 流水线端到端收敛测试已按维护决策移除
+测试策略：只保留 ``design_low_energy_transfer`` 入口校验的约定。
+族延拓、流形管传播与全流程收敛的测试已按维护决策移除
 （全量耗时远超默认套件可容规模）。
 """
 
@@ -14,7 +14,7 @@ pytestmark = pytest.mark.orchestration
 
 
 class TestDesignLowEnergyTransfer:
-    """低能转移流水线入口校验。"""
+    """低能转移计算流程的入口校验。"""
 
     def test_invalid_model_raises(self):
         """不支持的 model 在入口即报错，先于任何流形计算。"""

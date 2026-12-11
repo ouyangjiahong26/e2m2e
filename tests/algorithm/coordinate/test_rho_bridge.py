@@ -1,4 +1,4 @@
-"""rho 无量纲坐标 ↔ ECI（J2000, km）桥接测试。
+"""rho 无量纲坐标与 ECI（J2000, km）之间的桥接测试。
 
 覆盖：往返一致性、物理合理性、旋转矩阵正交性。
 """
@@ -97,7 +97,7 @@ class TestEMRRotation:
 
 
 class TestRoundTrip:
-    """rho → ECI → rho 往返测试。"""
+    """rho 转 ECI 再转回 rho 的往返测试。"""
 
     def test_round_trip_zero_state(self, system, context):
         """零状态往返应精确恢复。"""
@@ -184,7 +184,7 @@ class TestPhysicalPlausibility:
         assert 0.1 < v_mag < 5.0, f"速度 {v_mag:.3f} km/s 超出合理范围"
 
     def test_stationary_at_libration_point_has_v_lp_velocity(self, system, context):
-        """rho=0、rhodot=0（航天器“停在”平动点）时，ECI 速度应等于平动点的
+        """rho=0、rhodot=0（航天器相对平动点静止）时，ECI 速度应等于平动点的
         J2000 速度 v_LP，而非 v_LP 经旋转后的 C@v_LP。
         """
         from e2m2e.algorithm.coordinate.rho_bridge import (
@@ -225,7 +225,7 @@ class TestPhysicalPlausibility:
 
 
 class TestTimeConversion:
-    """归一化 TU → SPICE ET 转换。"""
+    """由归一化 TU 换算为 SPICE ET。"""
 
     def test_tu_to_et_at_epoch(self, system, context):
         """t_nd=0（历元）时，ET 应接近 J2000 起算的值。"""
@@ -245,7 +245,7 @@ class TestTimeConversion:
         assert et0 < et1 < et2
 
     def test_tu_to_et_matches_jd_path(self, system, context):
-        """tu_to_et 与手动 jd0 + t_nd*TU/86400 → _jd_to_et 路径一致。"""
+        """tu_to_et 与先手动算出 jd0 + t_nd*TU/86400 再交 _jd_to_et 的路径一致。"""
         from e2m2e.algorithm.coordinate.rho_bridge import _jd_to_et, tu_to_et
 
         t_nd = 1.5

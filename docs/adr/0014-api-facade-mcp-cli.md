@@ -289,7 +289,7 @@ nothing is extrapolated, softened, or reclassified (ADR 0020).
 **公开导入路径 `e2m2e.api.models` 不变。** `models/__init__.py` 从各子模块
 显式逐名 re-export，`__all__` 与拆分前列表逐名相等（禁 `import *`）；
 `from e2m2e.api.models import X` 与 `from e2m2e.api import ...` 两个导入面
-零破坏。仓库内私有名消费方（`api/catalog.py` 的
+零破坏。仓库内私有名的调用方（`api/catalog.py` 的
 `_FAMILY_LIBRATION_POINT_RANGES`、`_FAMILY_DEFAULT_LIBRATION_POINT`）改为
 从 `e2m2e.api.models.family` 导入；私有名不进 `models/__init__.py`。
 
@@ -304,12 +304,12 @@ nothing is extrapolated, softened, or reclassified (ADR 0020).
 - 新的公开输入输出模型按 AGENTS.md 约定放对应主题子模块并在
   `models/__init__.py` re-export。
 
-## 修订（2026-11-13，#892）：兜底改写保留异常类型名，INVALID_PARAMS 收窄到请求校验
+## 修订（2026-11-13，#892）：统一改写保留异常类型名，INVALID_PARAMS 收窄到请求校验
 
 ### 背景
 
 #677 修订给信封层加了 `E2M2EError` 分支（`E2M2E_ERROR` 加 `details.exception`），
-但带兜底改写的暴露类工具方法会先把异常改写成工具级 `OrbitError`，
+但带统一改写的暴露类工具方法会先把异常改写成工具级 `OrbitError`，
 `details` 为空字典，异常类型名丢失，这些工具的调用因此到不了该分支。
 同时中间分支 `except (ValueError, TypeError)` 把算法层内部
 缺陷抛出的裸 `ValueError` 与 `TypeError` 报成 `INVALID_PARAMS`，把内部缺陷
@@ -318,7 +318,7 @@ nothing is extrapolated, softened, or reclassified (ADR 0020).
 
 ### 决策
 
-**兜底改写统一走共享助手，details 必带异常类型名。** `exception_details` 把
+**统一改写统一走共享助手，details 必带异常类型名。** `exception_details` 把
 被改写异常自带的 details 原样保留并补 `"exception": type(exc).__name__`，
 `tool_failure_orbit_error` 在此之上取状态三元组构造工具级 `OrbitError`。
 工具级错误码（`DESIGN_FAILED` 等）与 status/cause 保持不变，调用方按
@@ -328,15 +328,15 @@ nothing is extrapolated, softened, or reclassified (ADR 0020).
 
 **INVALID_PARAMS 收窄到请求构造。** 请求构造单独包一层 try，只捕 Pydantic
 `ValidationError` 并映射 `INVALID_PARAMS`（进程内直调时方法体内的模型再校验
-失败走同一路径）。方法体后续阶段不再捕 ValidationError：响应模型的契约
-校验失败（如族生成响应的成员计数校验）属算法侧缺陷，落入兜底按工具级
+失败走同一路径）。方法体后续阶段不再捕 ValidationError：响应模型的
+校验失败（如族生成响应的成员计数校验）属算法侧缺陷，落入统一改写，按工具级
 失败码报出。api 层手写的请求一致性检查（PCN 目标参数恰一、MGA 发射窗口
 有序、spacetime states/times 等长、spatiography 尺度名与产品名、
 catalog_sweep 网格维度）改为直接抛 `INVALID_PARAMS` 的 `OrbitError`，不再
 借道 `ValueError`。算法调用阶段抛出的裸 `ValueError` 与 `TypeError` 落入
-兜底，按工具级失败码报出。
+统一改写，按工具级失败码报出。
 
-**被否方案。** 在兜底前放行 `E2M2EError` 交信封层统一映射为 `E2M2E_ERROR`：
+**被否方案。** 在统一改写前放行 `E2M2EError` 交信封层统一映射为 `E2M2E_ERROR`：
 调用方可见错误码会从工具级码漂移，且改写路径上携带的状态三元组会丢。保留
 工具级码补 details 是行为面最小的选择。
 
@@ -351,11 +351,11 @@ spatiography 状态形状与边界集名报 `SPATIOGRAPHY_FAILED`。这些输入
 
 - 真实工具调用链上，`E2M2EError` 子类（`RustExtensionUnavailableError`、
   `PropagationFailure` 等）的信封保持工具级错误码，`details` 含异常类型名。
-  `E2M2E_ERROR` 分支是给无兜底改写的调用面留的防御性出口：
+  `E2M2E_ERROR` 分支是给无统一改写的调用面留的防御性出口：
   `data/catalog` 的 `CatalogError` 层次经读、写侧助手改写成工具级码，
   `catalog_sweep` 的逐点异常折成软失败结局，`valid_ranges` 与
   `catalog_terminology` 只读模型与常量。现存工具没有确定抛出未改写
-  `E2M2EError` 的链路，该分支由未经改写到达信封的异常（含测试桩）触发。
+  `E2M2EError` 的路径，该分支由未经改写到达信封的异常（含测试桩）触发。
 - `details` 新增 `exception` 键是纯增量。按 `INVALID_PARAMS` 分支处理算法
   阶段错误的调用方需改为按工具级失败码加 `details.exception` 判断。
 - 回归用例经真实 Facade 方法断言信封（`tests/api/test_facade.py`、

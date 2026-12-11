@@ -2,12 +2,12 @@
 
 论文《The Astrodynamics Primer on Cislunar and Translunar Space》的分区尺度
 （Laplace 半径、Hill 球、SOI 族、共振梯、tidal parity）全部以下列常数复现。
-这些数值构成一套**自洽的已发表集合**：GM 取 JPL/NAIF SPICE，月球平均轨道
+这些数值构成一套自洽的已发表集合：GM 取 JPL/NAIF SPICE，月球平均轨道
 根数取 Simon et al. 1994，$J_2$ 与参考半径取 GGM02 归一。
 
 与 ``universal``/``datum`` 的取值刻意不同（例如月球平均半长轴 383397.7725 km
-是轨道根数意义下的量，不同于 DE421 特征长度 384400 km）——分区计算必须整套
-使用本节常数，不得与其他来源混搭，否则黄金值系统性漂移。见 ADR 0041。
+是轨道根数意义下的量，不同于 DE421 特征长度 384400 km）。分区计算必须整套
+使用本节常数，不得与其他来源混搭，否则复算值系统性漂移。见 ADR 0041。
 """
 
 from __future__ import annotations

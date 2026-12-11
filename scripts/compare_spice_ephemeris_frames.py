@@ -1,33 +1,33 @@
 #!/usr/bin/env python
-"""e2m2e-spice 星历与帧旋转全量对拍回归(#638)。
+"""e2m2e-spice 星历与帧旋转全量数值比对回归(#638)。
 
-**用途**:为 e2m2e-spice 的星历查询与帧旋转链路建立全量对拍回归框架,
-移植 anise(nyx-space/anise, MPL-2.0)的验证方法论——枚举 SPK 内全部目标对、
+用途:为 e2m2e-spice 的星历查询与帧旋转模块建立全量数值比对回归框架,
+移植 anise(nyx-space/anise, MPL-2.0)的验证方法论,即枚举 SPK 内全部目标对、
 逐帧采样,同一查询分别走被测实现与 CSPICE 对照路径,误差逐条记录,按分位数
 (q75/q99/max)与直方图汇总,发现非机器精度级异常时输出结构化清单并以非零
 退出码结束。
 
-**归属**:按 ADR 0037(重负载验证不进默认 pytest),本诊断脚本落在 ``scripts/``。
+归属:按 ADR 0037(重负载验证不进默认 pytest),本诊断脚本放在 ``scripts/``。
 
-**裁决**(#638 分诊):误差报告仅作运行期输出,**不入库**;不改动 spice_ffi /
+裁决(#638 分诊):误差报告仅作运行期输出,不入库;不改动 spice_ffi /
 EphemCache / SPICEManager 任何实现。
 
-**对拍拓扑**:
+两侧的构成:
 
-- 被测链路:Rust 侧内核后端(native 星历、帧与时间池,ADR 0051/0056)——
+- 被测模块:Rust 侧内核后端(native 星历、帧与时间池,ADR 0051/0056),即
   ``e2m2e._integrators`` 的 ``spice_spkezr`` / ``spice_pxform`` /
   ``batch_et_to_utc_py``,以及挂缓存后的 ``SPICEManager``。
 - 对照路径:Python spiceypy 直连(CSPICE 实现)。
 - 两侧内核池经 ``SPICEManager.load_kernel`` 双 furnsh 同步(manager.py)。
 
-**用法**（直接虚拟环境解释器，Windows 为 ``.venv\\Scripts\\python.exe``，
+用法（直接虚拟环境解释器，Windows 为 ``.venv\\Scripts\\python.exe``，
 不要用会触发项目重建的 ``uv run``）::
 
     .venv/bin/python scripts/compare_spice_ephemeris_frames.py --smoke
     .venv/bin/python scripts/compare_spice_ephemeris_frames.py --step-days 30 \\
         --output report.md
 
-**退出码契约**:
+退出码约定:
 
 - ``0``:全量样本无异常。
 - ``1``:存在非机器精度级异常(结构化清单见报告),可据此转 bug issue。
@@ -47,9 +47,9 @@ from datetime import datetime, timezone
 import numpy as np
 from spiceypy.utils.exceptions import SpiceyError
 
-# _BODY_FIXED_KERNELS 是私有名,但它是 SPICE 帧内核加载**顺序**的唯一事实源
+# _BODY_FIXED_KERNELS 是私有名,但它是 SPICE 帧内核加载顺序的唯一事实源
 # (预测 BPC 必须先于历史 BPC:SPICE 对重叠覆盖段取后加载者,历史重构数据在
-# 过去时段优先、未来时段由预测数据补齐)。brief 要求脚本不自备内核清单,
+# 过去时段优先、未来时段由预测数据补齐)。任务要求脚本不自备内核清单,
 # 故直接复用该表而非另立第二份。
 from e2m2e.algorithm.design.design_orbit import _BODY_FIXED_KERNELS, default_kernel_dir
 from e2m2e.data.kernels._spice_loader import get_spiceypy
@@ -68,7 +68,7 @@ from e2m2e.integrators import (
 # 阈值留 ~1e3 余量,避免噪声触发假异常。
 NONE_POS_TOL_KM = 1e-7
 NONE_VEL_TOL_KMS = 1e-10
-# LT(光行时)档:对齐 anise LT q99 参照(2e-5 km)同量级。
+# LT(光行时)模式:与 anise LT q99 参照(2e-5 km)同量级。
 LT_POS_TOL_KM = 1e-5
 LT_VEL_TOL_KMS = 1e-8
 # 旋转:同 CSPICE 对照,预期机器精度级(实测 0.0)。
@@ -77,11 +77,11 @@ ROT_TOL_ARCSEC = 1e-3
 # 系统差(浮点世纪数舍入所致),10x 余量。两侧读同一份内核数据,
 # 是否复现该特例由本脚本实测;阈值单列以便区分。
 ROT_TOL_IAU_MOON_ARCSEC = 36.0
-# 样条查表为**筛选级**精度(本节产出即 ADR 0016 / ephem_cache.py 注释记载的
+# 样条查表为筛选级精度(本节结果即 ADR 0016 / ephem_cache.py 注释记载的
 # dt 精度退化的量化):ephem_cache.py 注释“月球 1 h 间隔三次样条位置误差 < 1 km”。
 SPLINE_POS_TOL_KM = 1.0
 SPLINE_VEL_TOL_KMS = 1e-4
-# 单对/单帧跳过率超此值 → 覆盖不足异常(内核缺段等)。
+# 单对/单帧跳过率超此值即判为覆盖不足异常(内核缺段等)。
 SKIP_RATIO_TOL = 0.10
 
 #: 旋转节帧清单:IAU 帧 10 个(pck00010.tpc)+ BPC 帧 3 个(地球/月球 BPC 集)。
@@ -160,8 +160,8 @@ def _rot_angle_arcsec(r_rust: np.ndarray, r_py: np.ndarray) -> float:
     """两个 3x3 旋转矩阵的相对旋转角(角秒)。
 
     用四元数向量的 ``atan2(||vec||, costheta)`` 而非 ``arccos((trace-1)/2)``:
-    后者在零附近导数发散——当两矩阵逐位相等时 ``trace`` 因浮点舍入落到
-    ``1 - epsilon``,``arccos`` 会给出 ~3e-3 角秒的数值噪声地板,高于 1e-3 阈值,
+    后者在零附近导数发散:当两矩阵逐位相等时 ``trace`` 因浮点舍入落到
+    ``1 - epsilon``,``arccos`` 会给出 ~3e-3 角秒的数值噪声水平,高于 1e-3 阈值,
     导致假异常。``atan2`` 形式对逐位相等的矩阵精确给出 0。
     """
     d = r_rust @ r_py.T
@@ -172,7 +172,7 @@ def _rot_angle_arcsec(r_rust: np.ndarray, r_py: np.ndarray) -> float:
 
 
 def _et_grid(manager: SPICEManager, start_utc: str, end_utc: str, step_days: float):
-    """UTC 端点 → 等间隔 ET 网格。"""
+    """由 UTC 端点得到等间隔 ET 网格。"""
     et0 = manager.utc_to_et(start_utc)
     et1 = manager.utc_to_et(end_utc)
     if et1 <= et0:
@@ -181,7 +181,7 @@ def _et_grid(manager: SPICEManager, start_utc: str, end_utc: str, step_days: flo
 
 
 def _iso_seconds(iso: str) -> float:
-    """ISO UTC 字符串 → POSIX 秒(用于毫秒级比较)。"""
+    """ISO UTC 字符串转 POSIX 秒(用于毫秒级比较)。"""
     return datetime.fromisoformat(iso).replace(tzinfo=timezone.utc).timestamp()
 
 
@@ -224,7 +224,7 @@ def load_base_kernels(manager: SPICEManager, kernel_dir: str) -> list[str]:
 
     naif0011.tls 与 naif0012.tls 常同处 kernels/，``_ensure_leapseconds`` 现在
     按 DELTET/DELTA_AT 选覆盖最新的一份(即 naif0012),这里仍显式再加载一次,
-    把回归点的闰秒口径钉死在 2017 闰秒,不随搜索路径内容变化。
+    把回归点的闰秒取值固定为 2017 闰秒,不随搜索路径内容变化。
     """
     loaded: list[str] = []
     for name in _BODY_FIXED_KERNELS:
@@ -263,15 +263,15 @@ def _spk_window(sp, path: str) -> tuple[float, float] | None:
 
 
 # ---------------------------------------------------------------------------
-# 节 A:星历 spkezr 对拍
+# 节 A:星历 spkezr 数值比对
 # ---------------------------------------------------------------------------
 def check_ephemeris(
     manager: SPICEManager, spk_path: str, step_days: float, smoke: bool
 ) -> tuple[list[dict], list[dict], dict]:
-    """被测 Rust ``spice_spkezr`` vs 对照 spiceypy ``spkezr``,全目标对 x NONE/LT。
+    """被测 Rust ``spice_spkezr`` 与对照 spiceypy ``spkezr`` 对比,全目标对 x NONE/LT。
 
-    注:``SPICEManager.get_body_state`` 无缓存时 equiv spiceypy 直连同调用,恒等
-    不对拍;manager 面由节 C 的挂缓存路径覆盖。
+    注:``SPICEManager.get_body_state`` 无缓存时 equiv spiceypy 直连同调用,恒等,
+    不做数值比对;manager 面由节 C 的挂缓存路径覆盖。
     """
     sp = get_spiceypy()
     name = os.path.basename(spk_path)
@@ -429,15 +429,15 @@ def _safe_bodc2n(sp, code: int) -> str:
 
 
 # ---------------------------------------------------------------------------
-# 节 B:帧旋转 pxform 对拍
+# 节 B:帧旋转 pxform 数值比对
 # ---------------------------------------------------------------------------
 def check_rotation(
     manager: SPICEManager, step_days: float, smoke: bool
 ) -> tuple[list[dict], list[dict], dict]:
-    """被测 Rust ``spice_pxform`` vs 对照 spiceypy ``pxform``,方向 (F, "J2000")。
+    """被测 Rust ``spice_pxform`` 与对照 spiceypy ``pxform`` 对比,方向 (F, "J2000")。
 
     sxform(6x6)无 Python 侧导出(全库无 ``spice_sxform`` pyfunction),不在
-    对拍面。
+    数值比对范围内。
     """
     sp = get_spiceypy()
     rows: list[dict] = []
@@ -512,19 +512,19 @@ def check_rotation(
 
 
 # ---------------------------------------------------------------------------
-# 节 C:EphemCache 样条查表对拍
+# 节 C:EphemCache 样条查表数值比对
 # ---------------------------------------------------------------------------
 def check_spline(manager: SPICEManager, smoke: bool) -> tuple[list[dict], list[dict], dict]:
-    """被测 ``manager.get_body_state``(命中 Python 三次样条)vs spiceypy 直连。
+    """被测 ``manager.get_body_state``(命中 Python 三次样条)与 spiceypy 直连对比。
 
-    本节预期**非**机器精度:产出即 ADR 0016 / ephem_cache.py 记载的样条 dt
+    本节预期非机器精度:结果即 ADR 0016 / ephem_cache.py 记载的样条 dt
     精度退化的量化。Rust 侧样条缓存无 Python 查询入口(``spice_poc_body_position``
     走纯 Rust SPK 后端不过缓存,ADR 0051;缓存只供 Rust 力模型内循环),仅经
     enable/disable 构建路径覆盖;量化 Rust 样条需新增 FFI 导出,超出本 issue
     “不改实现”约束。
 
     已知限制(ADR 0051 Phase A):Rust 侧 ``spice_spkezr`` 只支持 ``abcorr="NONE"``,
-    本节对拍面里的 ``"LT"`` 分支每样本都会被拒绝并计入 skips(异常列表会出现
+    本节数值比对范围内的 ``"LT"`` 分支每样本都会被拒绝并计入 skips(异常列表会出现
     ``skip_ratio=1.0``)。LT 半边在 Phase B 前不可比,读数时只看 ``"NONE"`` 列。
     """
     sp = get_spiceypy()
@@ -728,7 +728,7 @@ def render_report(
     meta: dict,
 ) -> str:
     out: list[str] = []
-    out.append("# e2m2e-spice 星历与帧旋转全量对拍报告 (#638)")
+    out.append("# e2m2e-spice 星历与帧旋转全量数值比对报告 (#638)")
     out.append("")
     out.append(f"- 生成时间: {meta['generated']}")
     out.append(f"- 内核目录: `{meta['kernel_dir']}`")
@@ -736,16 +736,16 @@ def render_report(
     out.append(f"- --step-days: {meta['step_days']}  --smoke: {meta['smoke']}")
     out.append(f"- 耗时: {meta['elapsed']:.1f}s")
     out.append(
-        "- 口径: 被测=Rust 侧内核后端(e2m2e._integrators / 挂缓存 SPICEManager);"
+        "- 两侧构成: 被测=Rust 侧内核后端(e2m2e._integrators / 挂缓存 SPICEManager);"
         " 对照=spiceypy 直连;两侧内核池由 load_kernel 双 furnsh 同步,查询实现互相独立。"
     )
     out.append(
-        "  - 因两侧查询实现互相独立(spiceypy 走 CSPICE,被测链路走 native DAF 与 BPC 解析),"
+        "  - 因两侧查询实现互相独立(spiceypy 走 CSPICE,被测实现走 native DAF 与 BPC 解析),"
         "星历与旋转阈值贴近机器精度(实测 0.0)。"
     )
     out.append(
         "  - anise 参照值(平移 2e-16、LT q99 2e-5 km、旋转 < 2 角秒、"
-        "IAU 月球 ~1 millidegree 系统差)是其自有实现 vs CSPICE 的另一口径,"
+        "IAU 月球 ~1 millidegree 系统差)是其自有实现与 CSPICE 之间的另一组对照,"
         "与本脚本不可直接比。"
     )
     out.append("  - 样条节为**筛选级**精度(ADR 0016 / ephem_cache.py dt 退化记载),非机器精度。")
@@ -756,7 +756,7 @@ def render_report(
     out.append("|---|---|---|")
     out.append(f"| NONE_POS_TOL_KM | {NONE_POS_TOL_KM:g} | 同 CSPICE 对照,预期机器精度(实测 0.0) |")
     out.append(f"| NONE_VEL_TOL_KMS | {NONE_VEL_TOL_KMS:g} | 同上 |")
-    out.append(f"| LT_POS_TOL_KM | {LT_POS_TOL_KM:g} | 对齐 anise LT q99 参照(2e-5 km)同量级 |")
+    out.append(f"| LT_POS_TOL_KM | {LT_POS_TOL_KM:g} | 与 anise LT q99 参照(2e-5 km)同量级 |")
     out.append(f"| LT_VEL_TOL_KMS | {LT_VEL_TOL_KMS:g} | 同上 |")
     out.append(f"| ROT_TOL_ARCSEC | {ROT_TOL_ARCSEC:g} | 同 CSPICE 对照,预期机器精度(实测 0.0) |")
     out.append(
@@ -768,10 +768,10 @@ def render_report(
         "筛选级;ephem_cache.py“月球 1 h 样条 < 1 km” |"
     )
     out.append(f"| SPLINE_VEL_TOL_KMS | {SPLINE_VEL_TOL_KMS:g} | 同上 |")
-    out.append(f"| SKIP_RATIO_TOL | {SKIP_RATIO_TOL:g} | 单对/单帧跳过率超此值 → 覆盖不足异常 |")
+    out.append(f"| SKIP_RATIO_TOL | {SKIP_RATIO_TOL:g} | 单对/单帧跳过率超此值即判为覆盖不足异常 |")
     out.append("")
 
-    out.append("## 节 A:星历 spkezr 对拍")
+    out.append("## 节 A:星历 spkezr 数值比对")
     out.append("")
     for info in meta["ephem_infos"]:
         out.append(
@@ -793,7 +793,7 @@ def render_report(
         )
     out.append("")
 
-    out.append("## 节 B:帧旋转 pxform 对拍(方向 F→J2000)")
+    out.append("## 节 B:帧旋转 pxform 数值比对(方向由 F 换算到 J2000)")
     out.append("")
     out.append(
         f"- 窗口 {meta['rot_info'].get('window')}, 样本/帧 {meta['rot_info'].get('n_samples')},"
@@ -812,7 +812,7 @@ def render_report(
         )
     out.append("")
 
-    out.append("## 节 C:EphemCache 样条查表对拍(筛选级)")
+    out.append("## 节 C:EphemCache 样条查表数值比对(筛选级)")
     out.append("")
     out.append(
         f"- 窗口 {meta['spline_info'].get('window')}, dt {meta['spline_info'].get('dt')}s,"
@@ -835,7 +835,7 @@ def render_report(
     out.append("")
     out.append(
         "检查项: a=`utc_to_et`±1e-5s; b=`et2utc(ISOC,3)`回环±1ms;"
-        " c=Rust `batch_et_to_utc_py` vs spiceypy prec=0 逐分量; d=Meeus JD 自洽±1e-7d"
+        " c=Rust `batch_et_to_utc_py` 与 spiceypy prec=0 逐分量对比; d=Meeus JD 自洽±1e-7d"
     )
     out.append("")
     out.append("| UTC | ET_ref | a | b | c | d |")
@@ -871,10 +871,10 @@ def render_report(
 # 入口
 # ---------------------------------------------------------------------------
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="e2m2e-spice 星历与帧旋转全量对拍回归 (#638)")
+    p = argparse.ArgumentParser(description="e2m2e-spice 星历与帧旋转全量数值比对回归 (#638)")
     p.add_argument("--kernel-dir", default=None, help="SPICE 内核目录(默认 default_kernel_dir())")
     p.add_argument("--step-days", type=float, default=1.0, help="星历/旋转采样步长(天),默认 1.0")
-    p.add_argument("--smoke", action="store_true", help="裁剪规模秒级跑通(单内核/单日/单目标对)")
+    p.add_argument("--smoke", action="store_true", help="裁剪规模,数秒内完成(单内核/单日/单目标对)")
     p.add_argument("--output", default=None, help="报告写入路径(默认打 stdout)")
     return p.parse_args(argv)
 

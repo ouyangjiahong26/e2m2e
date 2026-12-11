@@ -26,7 +26,7 @@ class TestCouplingMapping:
         assert gf["params"]["tide_mode"] == "solid"
 
     def test_coupling_off_no_solid_tide(self):
-        """coupling=0 + tide=0 → tide_mode='none'。"""
+        """coupling=0 + tide=0 时 tide_mode='none'。"""
         cfg = perturbation_to_force_config(
             {"coupling": 0, "tide": 0, "earth_nonspherical": 1},
             earth_degree=4,
@@ -39,7 +39,7 @@ class TestCouplingMapping:
         assert gf["params"]["tide_mode"] == "none"
 
     def test_coupling_forces_tide_even_when_tide_off(self):
-        """coupling=1 + tide=0 → tide_mode='solid'（耦合项独立于 tide 开关）。"""
+        """coupling=1 + tide=0 时 tide_mode='solid'（耦合项独立于 tide 开关）。"""
         cfg = perturbation_to_force_config(
             {"coupling": 1, "tide": 0, "earth_nonspherical": 1},
             earth_degree=4,

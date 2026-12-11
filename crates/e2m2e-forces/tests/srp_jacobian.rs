@@ -1,13 +1,13 @@
 #![cfg(feature = "spice")]
 
-//! 光压力模型雅可比回归测试（ADR 0013：按物理定义验证，不用 golden file）。
+//! 光压力模型雅可比回归测试（ADR 0013：按物理定义验证，不用参照值文件）。
 //!
 //! 验证 `acceleration_and_jacobian` 对 SRP 与 ECOM 力模型返回的 3×3 雅可比：
 //! - 非全零（FD 差分在非退化几何下必产生非零导数）
 //! - 位置雅可比与独立前向差分参考一致（`dF/dx` approx `[F(x+h)-F(x)]/h`，
 //!   精度由 `sqrt(eps)*|r|` 步长保证）
 //! - ECOM 的 Y 轴取轨道法向，加速度随速度变化，速度雅可比 dadv 非零并与
-//!   独立中央差分对拍
+//!   独立中央差分比对
 
 use e2m2e_forces::forces::compiled::{acceleration_and_jacobian, CompiledForce};
 
@@ -72,7 +72,7 @@ fn test_srp_jacobian_nonzero() {
         area: 10.0,            // m^2
         mass: 1000.0,          // kg
         cr: 1.5,               // 典型反射系数
-        shadow_bodies: vec![], // 无阴影 → 纯光照，避免阴影边界不连续
+        shadow_bodies: vec![], // 无阴影时为纯光照，避免阴影边界不连续
         shadow_radii: vec![],
         reference_irradiance_w_m2: None,
     };
@@ -88,7 +88,7 @@ fn test_srp_jacobian_nonzero() {
     );
 
     // 雅可比不能是全零矩阵（阈值取 1e-45：GEO 距离 ~42164 km、日距 ~1 AU，
-    // SRP 雅可比量级 propto F/r ~ 1e-11/42164 ~ 1e-15，Frobenius^2 ~ 9*(1e-15)^2 ~ 1e-29；
+    // SRP 雅可比量级 propto F/r ~ 1e-11/42164 ~ 1e-15，Frobenius^2 ~ 9*(1e-15)^2 ~ 1e-29。
     // 实测 ~1e-36，留充足余量）
     let jac_frobenius_sq: f64 = jac.iter().flatten().map(|v| v * v).sum();
     assert!(
@@ -102,8 +102,8 @@ fn test_srp_jacobian_nonzero() {
 ///
 /// 本测试对 `acceleration_and_jacobian` 返回的雅可比做独立前向差分校验：
 /// `jac_fd[i][j] approx (F(state + h*e_j)[i] - F(state)[i]) / h`，步长 h 取
-/// 与 `compiled.rs` 同公式（`sqrt(eps)*|r|`）。10% 容差覆盖 central-vs-forward
-/// 差分的固有差异（O(h) vs O(h^2)）及 SRP 阴影几何对位置的非线性贡献。
+/// 与 `compiled.rs` 同公式（`sqrt(eps)*|r|`）。10% 容差覆盖中央差分与前向差分
+/// 的固有差异（O(h) 与 O(h^2)）及 SRP 阴影几何对位置的非线性贡献。
 #[test]
 fn test_srp_jacobian_matches_fd_reference() {
     load_kernels();
@@ -140,7 +140,7 @@ fn test_srp_jacobian_matches_fd_reference() {
         for i in 0..3 {
             let fd_ref = (acc_p[i] - acc0[i]) / h;
             let jac_val = jac[i][dim];
-            // 中央差分 vs 前向差分：当 jac 量级 > 1e-25 时做相对比较，
+            // 中央差分与前向差分对比：当 jac 量级 > 1e-25 时做相对比较，
             // 否则只检查绝对值（退化维度，如 GEO 距离下 D=1,2 对 i=0 导数极小）
             if jac_val.abs() > 1e-25 || fd_ref.abs() > 1e-25 {
                 let denom = fd_ref.abs().max(jac_val.abs()).max(1e-30);

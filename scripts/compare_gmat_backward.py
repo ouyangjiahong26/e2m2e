@@ -1,15 +1,15 @@
 """将 e2m2e 反向传播结果与 GMAT backward 参考输出做对比。
 
-手动对拍脚本，不进 CI（pytest testpaths 只收 ``tests/``）。当前环境未安装
+手动数值比对脚本，不进 CI（pytest testpaths 只收 ``tests/``）。当前环境未安装
 可运行的 GMAT 二进制，本脚本默认读取由 ``generate_gmat_backward_script.py``
-生成、并经 GMAT 运行后产出的报告文件；若报告文件不存在，脚本会提示运行
+生成、并经 GMAT 运行后产出的报告文件。若报告文件不存在，脚本会提示运行
 GMAT 的命令并退出（退出码 0，与 ``compare_with_gmat.py`` 一致）。
 
 场景：400 km / 51.6° LEO，三体点质量力模型（Earth + Luna/Sun），自历元
 2025-06-21T11:00:06 UTC 反向积分 1 天。两侧时刻均递减，按时刻插值对齐。
 
-残差的来源：GMAT 默认用 DE405，e2m2e 用 DE440，两侧的月球与太阳位置不是同一
-星历口径，位置残差由这项口径差主导。脚本只把残差序列打印出来作诊断，不设正常
+残差的来源：GMAT 默认用 DE405，e2m2e 用 DE440，两侧的月球与太阳位置所用的
+星历不同，位置残差由这项差异主导。脚本只把残差序列打印出来作诊断，不设正常
 量级，也不据此判断反向传播是否正确（#932）。反向路径的正确性由同模型的检验
 覆盖，见 ``tests/algorithm/propagation/test_propagation.py`` 的反向再正向闭合。
 """
@@ -23,7 +23,7 @@ from typing import Any
 import numpy as np
 import numpy.typing as npt
 
-#: 与 e2m2e 默认三体配置一致的初值口径（compare_with_gmat.py 同款）。
+#: 与 e2m2e 默认三体配置一致的初值定义（compare_with_gmat.py 同款）。
 _MU_EARTH = 398600.4415
 
 #: J2000 历元的 TDB 儒略日（e2m2e ``times_jd_tdb`` 的零点）。
@@ -122,7 +122,7 @@ def _interpolate_states(
 ) -> npt.NDArray[np.floating]:
     """对状态做逐分量线性插值。
 
-    反向对拍两侧时刻均递减，故在取负的时间轴上插值（``-t`` 递增）。
+    反向数值比对两侧时刻均递减，故在取负的时间轴上插值（``-t`` 递增）。
     """
     out = np.empty((target_time.shape[0], source_states.shape[1]))
     for i in range(source_states.shape[1]):
@@ -187,10 +187,10 @@ def _write_report(
     max_pos_m = float(np.max(pos_residual_m))
     final_pos_m = float(pos_residual_m[-1])
     et0 = float(e2m2e_time[0])
-    note = "残差由两侧星历口径不同主导（GMAT DE405，e2m2e DE440），只作诊断，不判定对错。"
+    note = "残差由两侧所用星历不同主导（GMAT DE405，e2m2e DE440），只作诊断，不判定对错。"
 
     lines: list[str] = []
-    lines.append("# 反向传播对比报告：GMAT vs e2m2e")
+    lines.append("# GMAT 与 e2m2e 的反向传播对比报告")
     lines.append("")
     lines.append(note)
     lines.append("")
@@ -246,7 +246,7 @@ def main() -> None:
     print("Aligning time and computing residuals...")
     gmat_et = _utc_to_et(gmat_data["utc"], e2m2e_data["spice"])
     gmat_at_e2m2e = _interpolate_states(gmat_et, gmat_data["states"], e2m2e_data["time"])
-    # 两侧状态均为 km/km·s^-1，np.linalg.norm 得 km；报告与打印口径为 m，故 ×1000。
+    # 两侧状态均为 km/km·s^-1，np.linalg.norm 得 km。报告与打印的单位取 m，故 ×1000。
     pos_residual_m = (
         np.linalg.norm(gmat_at_e2m2e[:, :3] - e2m2e_data["states"][:, :3], axis=1) * 1000.0
     )

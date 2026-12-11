@@ -1,17 +1,17 @@
-"""转移弧惯性系表示（#584，ADR 0040 增补）：``trajectory_gcrs_km`` 契约。
+"""转移弧惯性系表示（#584，ADR 0040 增补）：``trajectory_gcrs_km`` 约定。
 
 gcrs_km 段 = 与 ``trajectory``（会合系质心 km，ADR 0040 §1）逐行对齐的
 地心惯性几何（GCRS 约定：地心原点、不旋转轴、物理 km / km/s），共享
 ``trajectory_times``（时刻数组不双份）。填充规则：
 
-- HMN：两体弧构造系原样（ECI → synodic 显示变换前的地心惯性态）
-- LGA/WSB：会合系几何旋回惯性——地心平移 +[mu·DU, 0, 0]、Rz(theta(t))
+- HMN：两体弧构造系原样（ECI 转 synodic 显示变换前的地心惯性态）
+- LGA/WSB：会合系几何旋回惯性，即地心平移 +[mu·DU, 0, 0]、Rz(theta(t))
   （theta = omega·t，omega = 会合平均角速度）、速度加 omega×r 牵连项（真实系间变换，
   区别于 HMN 显示约定的无牵连旋转）
 - low_thrust / 搜索零结果：None（无惯性对应段）
 
-真值一律独立构造：转换单测用解析几何（共旋点/惯性静止点）；HMN 用
-两体守恒律；LGA/WSB 用合成候选 + 手写逆变换恢复会合几何。
+真值一律独立构造：转换单测用解析几何（共旋点/惯性静止点）。HMN 用
+两体守恒律。LGA/WSB 用合成候选 + 手写逆变换恢复会合几何。
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ from e2m2e.status import ConvergenceState, FailureCause
 
 pytestmark = pytest.mark.orchestration
 
-# eci_to_synodic_display 的默认特征常数（HMN 显示约定，ADR 0040 §3；
+# eci_to_synodic_display 的默认特征常数（HMN 显示约定，ADR 0040 §3，
 # 与该函数默认参数同源，DE421）
 _HMN_MU_EM = EARTH_MOON_MU
 _HMN_DU_KM = CHAR_LENGTH_KM
@@ -69,7 +69,7 @@ def _make_leo_departure_dim(system):
 
 
 def _fake_arrival_arc(system, n: int = 10) -> SimpleNamespace:
-    """精化到达弧替身：从近月点延续到到达（形状满足拼接契约即可）。"""
+    """精化到达弧替身：从近月点延续到到达（形状满足拼接约定即可）。"""
     tu = system.characteristic_time
     remaining_dim = (1.0 - PERILUNE_FRACTION) * (TOF_SEC / tu)
     states = np.tile(np.array([0.9, 0.1, 0.0, 0.0, 1.2, 0.0]), (n, 1))
@@ -86,9 +86,9 @@ def _ignore_warnings():
 
 
 def _inverse_to_synodic(states_gcrs: np.ndarray, times_sec: np.ndarray, system) -> np.ndarray:
-    """手写逆变换（独立参考实现）：GCRS 惯性 → 会合系质心 km。
+    """手写逆变换（独立参考实现）：由 GCRS 惯性换算为会合系质心 km。
 
-    r_syn = Rz(-theta)·r_gcrs - [mu·DU, 0, 0]；v_syn = Rz(-theta)·(v_gcrs - omega×r_gcrs)。
+    r_syn = Rz(-theta)·r_gcrs - [mu·DU, 0, 0]。v_syn = Rz(-theta)·(v_gcrs - omega×r_gcrs)。
     """
     theta = system.mean_motion * np.asarray(times_sec, dtype=float)
     c, s = np.cos(theta), np.sin(theta)
@@ -202,7 +202,7 @@ class TestHmnGcrsArc:
         assert np.allclose(eps, eps[0], rtol=1e-9)
 
     def test_rowwise_norms_match_display_geometry(self):
-        """与显示几何同行等长：旋转保范数；HMN 显示无牵连项 → 速度范数相等。"""
+        """与显示几何同行等长：旋转保范数。HMN 显示无牵连项，故速度范数相等。"""
         params = TliParams(parking_alt_km=200.0, inclination_deg=0.0)
         result = transfer_orbit("hohmann", tli_params=params, target_orbit_radius_km=42164.0)
         traj = np.asarray(result.trajectory)
@@ -218,7 +218,7 @@ class TestHmnGcrsArc:
         )
 
     def test_state_frame_unchanged(self):
-        """惯性段是并行数据系；顶层 state_frame 仍标注会合主几何。"""
+        """惯性段是并行数据系。顶层 state_frame 仍标注会合主几何。"""
         params = TliParams(parking_alt_km=200.0, inclination_deg=0.0)
         result = transfer_orbit("hohmann", tli_params=params, target_orbit_radius_km=42164.0)
         assert result.state_frame == STATE_FRAME_SYNODIC_BARYCENTRIC_KM
@@ -356,7 +356,7 @@ class TestWsbGcrsArc:
             )
 
     def test_rows_align_and_round_trip_recovers_synodic(self, result):
-        """惯性段逐行对齐；统一 CR3BP 尺度换算可逆恢复会合几何。"""
+        """惯性段逐行对齐。统一 CR3BP 尺度换算可逆恢复会合几何。"""
         traj = np.asarray(result.trajectory)
         gcrs = np.asarray(result.trajectory_gcrs_km)
         times = np.asarray(result.trajectory_times)

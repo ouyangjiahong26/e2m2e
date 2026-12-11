@@ -238,7 +238,7 @@ class TestDegenerateStates:
 
     def test_vnb_small_angular_momentum_message_reports_measured(self):
         """VNB 近零角动量异常信息含实测 |r×v|（非恰零，验证实测量确实写入）。"""
-        # r=[1,0,0], v=[1,1e-13,0] → r×v = [0,0,1e-13]，|h| = 1e-13 < 阈值
+        # 由 r=[1,0,0], v=[1,1e-13,0] 得 r×v = [0,0,1e-13]，|h| = 1e-13 < 阈值
         state = np.array([1.0, 0.0, 0.0, 1.0, 1e-13, 0.0])
         axes = VNBAxes()
         with pytest.raises(ValueError) as exc_info:

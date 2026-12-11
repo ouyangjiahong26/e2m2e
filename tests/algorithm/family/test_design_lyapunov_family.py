@@ -1,4 +1,4 @@
-"""Lyapunov 族生成契约（issue #860）。
+"""Lyapunov 族生成的约定（issue #860）。
 
 族生成是纯 CR3BP：成员为平面、x 轴对称的周期轨道，振幅为一个周期内
 ``max|y|``（km）。这里从公开入口观察行为，振幅用度量接口从状态复算，
@@ -185,7 +185,7 @@ def test_lyapunov_family_l3_matches_single_orbit_design() -> None:
 
 
 def test_lyapunov_family_l3_far_window_covers_envelope() -> None:
-    # 远窗口需要足够的行程步数预算，不能被窗口宽度预算卡住。
+    # 远窗口需要足够的行程步数预算，不能受窗口宽度预算的限制。
     result = design_lyapunov_family(3, 150000.0, 200000.0, n_orbits=50)
 
     assert result.status is ConvergenceState.CONVERGED

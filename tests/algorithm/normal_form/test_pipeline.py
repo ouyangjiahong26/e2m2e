@@ -1,12 +1,12 @@
-"""法型化流水线的端到端 smoke 测试。
+"""标准形化简完整流程的冒烟测试。
 
-覆盖完整四步约化、``rho ↔ param`` 往返、显式 CR3BP 回退、失败时保留
+覆盖完整四步约化、``rho ↔ param`` 往返、显式 CR3BP 降级、失败时保留
 已完成子结果，以及非法输入拒绝。测试只穿过 :class:`NormalFormPipeline`
 接口，不重复检查构造参数、导出位置和 metadata 实现细节。
 
 SPICE leapseconds 不可用时，fixture 显式声明 ``spice_optional=True`` 走纯
-CR3BP 路径（显式选择，非隐式降级），smoke 测试在该路径下
-仍能通过（与 ``test_dynamical_substitution.py`` 一致）。
+CR3BP 路径（显式选择，非隐式降级），冒烟测试在该路径下仍能通过（与
+``test_dynamical_substitution.py`` 一致）。
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ pytestmark = pytest.mark.theory
 def l1_context(earth_moon_system):
     """L1 共线点上下文，显式纯 CR3BP（不探 SPICE）。
 
-    本文件的流水线测试以纯 CR3BP 归一化模型为前提；显式 force_cr3bp
+    本文件的测试以完整流程为对象，以纯 CR3BP 归一化模型为前提。显式 force_cr3bp
     使结果与同 worker 内其他模块留下的内核池状态无关（ADR 0020：
     显式选择，不靠环境巧合）。
     """
@@ -60,16 +60,16 @@ def l1_context(earth_moon_system):
 
 @pytest.fixture
 def fast_pipeline(l1_context) -> NormalFormPipeline:
-    """小窗口流水线，让端到端 reduce 在数秒内完成。
+    """小窗口的 ``NormalFormPipeline``，让完整流程的 ``reduce`` 在数秒内完成。
 
-    动力学替代默认窗口 ``t_total=0.1·2^16`` 太慢；这里压到 ``4.0 TU``，
+    动力学替代默认窗口 ``t_total=0.1·2^16`` 太慢。这里压到 ``4.0 TU``，
     与 ``test_dynamical_substitution.tiny_corrector`` 同量级。中心流形
-    截断到 5 阶（足以走通两步 Lie 变换）。
+    截断到 5 阶（足以完成两步 Lie 变换）。
     """
     return NormalFormPipeline(
         context=l1_context,
         # CR3BP 归一化模型（无 SPICE 内核池）下 QF 须用 constant 方法
-        # （M(t) 常数矩阵；ADR 0020 决策 4 显式选择，不静默降）。
+        # （M(t) 常数矩阵，ADR 0020 决策 4 显式选择，不静默降级）。
         quasi_floquet_method="constant",
         center_max_order=5,
         center_steps=("invariant", "center"),
@@ -85,7 +85,7 @@ def fast_pipeline(l1_context) -> NormalFormPipeline:
 
 
 # ---------------------------------------------------------------------------
-# 端到端 smoke（验收标准 #1、#2）
+# 完整流程冒烟测试（验收标准 #1、#2）
 # ---------------------------------------------------------------------------
 
 
@@ -111,7 +111,7 @@ def test_reduce_returns_normal_form_result(fast_pipeline):
 
 
 def test_catalog_transformer_roundtrip(fast_pipeline):
-    """端到端 rho → param → rho 在合成初值上数值自洽。"""
+    """完整调用路径上 rho 转 param 再转回 rho 的往返在合成初值上数值自洽。"""
     x0 = np.array([1e-3, -1e-3, 0.0, 0.0, 1e-4, -1e-4])
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -121,12 +121,12 @@ def test_catalog_transformer_roundtrip(fast_pipeline):
     t = 1.0
     param = tr.rho_to_param(x0, t)
     back = tr.param_to_rho(param, t)
-    # 高阶 Lie 级数段主导，整体放宽（与 test_catalog 端到端往返一致）
+    # 高阶 Lie 级数段主导，整体放宽（与 test_catalog 的完整往返一致）
     np.testing.assert_allclose(back, x0, atol=1e-6)
 
 
 def _spice_optional_setup(earth_moon_system):
-    """构造显式 spice_optional 的流水线与未设 force_cr3bp 的上下文。"""
+    """构造显式 spice_optional 的 ``NormalFormPipeline`` 与未设 force_cr3bp 的上下文。"""
     from e2m2e.algorithm.normal_form import NormalFormContext
     from e2m2e.algorithm.normal_form.constants import JD0_J2000
 
@@ -174,9 +174,9 @@ def _inject_spice_failure(monkeypatch, exc: BaseException) -> None:
     ids=["runtime_error", "spicey_error"],
 )
 def test_reduce_works_without_spice_kernels(earth_moon_system, monkeypatch, exc):
-    """显式 spice_optional 路径：星历失败时回退纯 CR3BP 仍跑通。
+    """显式 spice_optional 路径：星历失败时降级为纯 CR3BP 仍能运行。
 
-    与共享 fixture 的显式 CR3BP 上下文不同，本测试针对回退分支本身，
+    与共享 fixture 的显式 CR3BP 上下文不同，本测试针对降级分支本身，
     故构造未设 force_cr3bp 的上下文并以 monkeypatch 模拟内核缺失。
     两条用例分别覆盖 ``_is_ephemeris_failure`` 的 RuntimeError 与
     SpiceyError 分支。
@@ -192,7 +192,7 @@ def test_reduce_works_without_spice_kernels(earth_moon_system, monkeypatch, exc)
     assert result.status is ConvergenceState.CONVERGED
     assert result.ds_result.spice_available is False
     assert result.catalog_transformer is not None
-    # 降级只发生在流水线内部的副本上，调用方持有的 context 不被改写。
+    # 降级只发生在 ``NormalFormPipeline`` 内部的副本上，调用方持有的 context 不被改写。
     assert context.force_cr3bp is False
     assert pipeline.context.force_cr3bp is False
     assert result.context is not context

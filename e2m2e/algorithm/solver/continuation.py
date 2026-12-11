@@ -3,9 +3,9 @@
 提供自然参数延拓和伪弧长延拓方法，用于沿轨道族参数方向逐步生成相邻轨道。
 
 延拓实现共三处：本模块（通用自然参数延拓 + 通用 PAL 数值内核与预测-
-修正循环；每步微分修正配置经 ``dc_config_selector`` 由调用方注入）、
+修正循环。每步微分修正配置经 ``dc_config_selector`` 由调用方注入）、
 ``family/halo_family.py``（Halo 族专用编排）、
-``family/planar_continuation.py``（平面全周期 PAL 适配器）；
+``family/planar_continuation.py``（平面全周期 PAL 适配器）。
 分工保留不合并（#747、#748）。
 """
 
@@ -132,7 +132,7 @@ def _pal_newton_step_python(
     """PAL 牛顿迭代（Python/numpy 参照路径）。
 
     双后端对照与降级路径，与 Rust 内核 ``pal_newton_step_py`` 同一
-    数值契约：从预测点 ``x_start`` 出发解
+    数值约定：从预测点 ``x_start`` 出发解
     ``G = [F; (Xnew - x_ref)·tangent_ref - ds] = 0``，先判收敛再更新，
     牛顿步按分量裁剪。返回 dict 字段与 Rust 侧同名（``x_new`` /
     ``tangent`` / ``iterations`` / ``residual`` / ``converged`` /
@@ -282,7 +282,7 @@ class Continuation:
         """自然参数延拓
 
         从种子轨道出发，逐步改变延拓参数，生成一族周期轨道。
-        支持双向延拓：如果param_range的最小值小于种子轨道参数值，则向小值方向延拓；
+        支持双向延拓：如果param_range的最小值小于种子轨道参数值，则向小值方向延拓。
         如果param_range的最大值大于种子轨道参数值，则向大值方向延拓。
 
         Args:
@@ -408,8 +408,8 @@ class Continuation:
         由 ``natural_continuation`` 在正向、反向各调用一次。
 
         Args:
-            seed_orbit: 起始轨道（不会被原地修改；内部 ``.copy()``）。
-            target: 参数目标值；正向时延拓至 ``current >= target`` 终止，
+            seed_orbit: 起始轨道（不会被原地修改，内部 ``.copy()``）。
+            target: 参数目标值。正向时延拓至 ``current >= target`` 终止，
                 反向时延拓至 ``current <= target`` 终止。
             direction_sign: ``+1`` 或 ``-1``。
             direction_label: 仅用于日志（“正向”/“反向”）。
@@ -529,20 +529,20 @@ class Continuation:
 
         自由变量 ``X = [rx, rz, vy, T/2]``，``Xdot = null(dF)``，PAL 约束
         ``G = [F; (Xnew-X)·Xdot - Delta S]``，其中 ``Delta S`` 是带符号步长
-        ``dir_sign * step_size``（方向契约见 ``directional_increment`` 参数）；
+        ``dir_sign * step_size``（方向约定见 ``directional_increment`` 参数）。
         内层用 ``Xnew`` 计算 ``F`` （与 MATLAB 中仅用固定 ``X`` 相比更一致）。
         每步后用微分修正闭合。
 
         Args:
             seed_orbit: 种子轨道（Orbit 对象）。
             n_orbits: 本支要生成的新轨道条数（与 MATLAB 中 N 一致）。
-            step_size: 伪弧长步长 Delta S 的模长（正数；direction 决定符号）。
-            direction: 延拓方向，取 positive 或 negative；双侧延拓请调用两次，
+            step_size: 伪弧长步长 Delta S 的模长（正数，direction 决定符号）。
+            direction: 延拓方向，取 positive 或 negative。双侧延拓请调用两次，
                 或改用 halo_pseudo_arclength_continuation(direction='both')。
-            dc_config_selector: PAL 每步微分修正配置选择器，闭包契约
+            dc_config_selector: PAL 每步微分修正配置选择器，闭包约定
                 ``(sv0_corr, x0_last, z0_last, retry=False) -> CorrectionConfig | None``
-                （首试返回 None 表示沿用当前修正配置；retry=True 返回 None
-                表示无重试）；选支逻辑由调用方家族模块提供，
+                （首试返回 None 表示沿用当前修正配置，retry=True 返回 None
+                表示无重试）。选支逻辑由调用方的族模块提供，
                 见 ``family.halo_family.halo_dc_config_selector``。
             target_vector: 与 MATLAB TargetVector 对应的 0 基下标
                 （0=rx, 1=rz, 2=vy, 3=T/2）。
@@ -551,11 +551,11 @@ class Continuation:
             directional_increment: 为真时在延拓起点按种子切向量与
                 ``(target_vector, target_direction)`` 定一次符号 ``dir_sign``，
                 该符号同时缩放欧拉预测步与 PAL 弧长约束 Delta S（两者必须一致，
-                见函数内方向契约注释）；此后不再重判。为假时恒为 +1。
+                见函数内方向约定注释）。此后不再重判。为假时恒为 +1。
             backend: 数值内核后端。``"rust"``（默认）走 Rust PAL 内核
-                （``pal_newton_step_py`` / ``pal_f_df_tangent_py``）；
+                （``pal_newton_step_py`` / ``pal_f_df_tangent_py``）。
                 ``"python"`` 走 numpy 参照路径（对照与降级）。初始切向量
-                两后端统一由 Python 参照计算——零空间符号约定在 SVD 与
+                两后端统一由 Python 参照计算：零空间符号约定在 SVD 与
                 Rust 广义叉积间无保证，首步延拓方向须由同一实现锁定。
 
         Returns:
@@ -615,8 +615,8 @@ class Continuation:
         tv = target_vector
         td = target_direction
 
-        # [FIX #772] 方向契约：directional_increment 的方向判定只在延拓起点
-        # 做一次，由种子处切向量与目标方向 (tv, td) 定 dir_sign；此后
+        # [FIX #772] 方向约定：directional_increment 的方向判定只在延拓起点
+        # 做一次，由种子处切向量与目标方向 (tv, td) 定 dir_sign。此后
         # dir_sign 同时缩放欧拉预测步与 PAL 弧长约束。两处必须一致：只缩放
         # 预测时，牛顿迭代被弧长约束拉向族的另一侧，解落在 z 镜像支再被
         # 镜像回正，叠加方向反馈的误翻转形成双能级 2-周期振荡（L1 北族
@@ -645,7 +645,7 @@ class Continuation:
             if verbose and (n + 1) % 5 == 0:
                 logger.info("--- 延拓第 %d/%d 条轨道 ---", n + 1, n_orbits)
 
-            # dir_sign 同时缩放预测步与下方传入内核的弧长约束 ds（见上方方向契约注释）
+            # dir_sign 同时缩放预测步与下方传入内核的弧长约束 ds（见上方方向约定注释）
             Xnew = X + dir_sign * ds * Xdot
 
             if verbose:
@@ -657,7 +657,7 @@ class Continuation:
                     Xnew[3],
                 )
 
-            # 仅欧拉预测时的自由变量（PAL 若跳入 F=0 的非物理根则回退到此）
+            # 仅欧拉预测时的自由变量（PAL 若跳入 F=0 的非物理根则改用此值）
             X_predictor_only = Xnew.copy()
 
             if backend == "rust":
@@ -696,7 +696,7 @@ class Continuation:
                     logger.warning("  PAL迭代 %d: 雅可比矩阵奇异", step["iterations"])
             Xnew = np.asarray(step["x_new"], dtype=float)
             Xdot_new = np.asarray(step["tangent"], dtype=float)
-            # 切向量是雅可比零空间基向量，数值符号任意；必须与上一步同向，
+            # 切向量是雅可比零空间基向量，数值符号任意。必须与上一步同向，
             # 否则预测步沿切线倒走（实测表现为振幅 ±step_size 回摆、跨 z=0
             # 镜像跳支）。折叠点处切向连续转动，同向化不影响过折。
             if float(np.dot(Xdot_new, Xdot)) < 0.0:
@@ -712,10 +712,10 @@ class Continuation:
             #  - T/2 in (0.35, pi/2) : 周期下界 0.7(短周期近似),上界
             #    pi approx 3.14 即 T/2 < pi/2 approx 1.57(物理上 2:1 共振周期,实际
             #    L1 halo T/2 <= 1.38)
-            # 过紧的 T/2 上界（如 1.35）会把折叠点附近的合法轨道误判触发
-            # 回退，表现为“延拓到某范围不再继续”。
-            # **不要**再检查与欧拉预测的距离:PAL Newton 解是物理正解,
-            # 欧拉预测只是切线一步,不能用作回退判据。
+            # 过紧的 T/2 上界（如 1.35）会把折叠点附近的合法轨道误判，触发
+            # 改用欧拉预测，表现为“延拓到某范围不再继续”。
+            # 不要再检查与欧拉预测的距离:PAL Newton 解是物理正解,
+            # 欧拉预测只是切线一步,不能用作改用欧拉预测的判据。
             _x, _z, _tf2 = X[0], X[1], X[3]
             pal_plausible = (
                 0.75 < _x < 1.05 and abs(_z) > 1e-3 and abs(_z) < 0.55 and 0.35 < _tf2 < np.pi / 2
@@ -729,11 +729,11 @@ class Continuation:
                         _tf2,
                     )
                 X = X_predictor_only.copy()
-                # 回退只替换 X；Xdot 保留本轮 PAL 解的切向量，它既是下一步
+                # 改用欧拉预测时只替换 X。Xdot 保留本轮 PAL 解的切向量，它既是下一步
                 # 欧拉预测的方向，也是下一轮伪弧长约束的切向参考，每轮都会重算。
 
             SV0_corr = SV0i.copy()
-            # CR3BP 有 z→-z 镜像对称：目标半球（td·z>0）延拓中 PAL 牛顿
+            # CR3BP 有 z 对应 -z 的镜像对称：目标半球（td·z>0）延拓中 PAL 牛顿
             # 可能收敛到镜像解，按对称性把 z 镜像回目标半球，保持支连续
             # （镜像解与原解同为精确解，周期不变）。
             if directional_increment and td * X[1] < 0.0:
@@ -760,7 +760,7 @@ class Continuation:
             result = self.correction.iterate_correction(guess_orbit, verbose=False)
             orbit = result.orbit
 
-            # 首试失败时由选择器决定重试配置（retry 位置传参，True；返回 None 即无重试）。
+            # 首试失败时由选择器决定重试配置（retry 位置传参，True，返回 None 即无重试）。
             if orbit is None or result.status is not ConvergenceState.CONVERGED:
                 retry_config = dc_config_selector(SV0_corr, x0_last, z0_last, True)
                 if retry_config is not None:

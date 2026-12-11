@@ -1,19 +1,19 @@
 //! cspice-rs-sys FFI 的 safe 包装。
 //!
 //! 自 ADR 0051/#685 Phase A 起，星历几何查询（spkezr）走纯 Rust 后端
-//! （`native_spk`），不跨 FFI；自 ADR 0056/#685 Phase B 起，
+//! （`native_spk`），不跨 FFI。自 ADR 0056/#685 Phase B 起，
 //! `pxform`/`sxform`（BPC Type 2 帧旋转 + FK 帧图 + 文本 PCK）与
 //! `et2utc`（LSK 时间）也改走纯 Rust 后端（`native_frame`/
-//! `native_time`），`ktotal` 改为 native 登记计数。生产查询入口零 FFI。
-//! 原 FFI 包装保留在 [`ffi_oracle`]（`#[doc(hidden)]`），仅供对拍测试
-//! 当 oracle（先例：`daf::parse_with`）。
+//! `native_time`），`ktotal` 改为 native 登记计数。包内实现的查询入口零 FFI。
+//! 原 FFI 包装保留在 [`ffi_oracle`]（`#[doc(hidden)]`），仅供数值比对
+//! 测试当 oracle（先例：`daf::parse_with`）。
 //!
 //! 零 cspice 由结构保证：查询路径不存在 FFI 调用。模块不再提供运行期调用
 //! 计数，本模块残余的直连 FFI 只有初始化与错误取回两类。
 //!
 //! # CSPICE 错误处理（oracle 与残余 FFI 面）
 //!
-//! CSPICE C 库的错误模型是“set failure flag + 长跳”——出错时设置 `failed_c()`
+//! CSPICE C 库的错误模型是“set failure flag + 长跳”，即出错时设置 `failed_c()`
 //! 返回 true，后续调用都短路返回。`reset_c()` 清除错误状态。
 //!
 //! 本模块的包装在每次调用后检查 `failed_c()`，如果出错就 `reset_c()` 并返回
@@ -23,8 +23,8 @@
 //!
 //! CSPICE 全局状态非线程安全。cspice crate 的安全 API（`furnish`/`unload`
 //! 等）用 `with_spice_lock_or_panic` 串行化，本模块残余的直连 FFI 不经那把
-//! 锁，调用方必须保证同一时刻只有一个线程进入。生产查询路径已全部改走纯
-//! Rust 后端，不碰 cspice，并行段积分不受此约束。
+//! 锁，调用方必须保证同一时刻只有一个线程进入。包内实现的查询路径已全部改走纯
+//! Rust 后端，不调用 cspice，并行段积分不受此约束。
 
 #[cfg(test)]
 use cspice_rs_sys::bodn2c_c;
@@ -63,7 +63,7 @@ fn qcktrc(len: usize) -> String {
 
 /// 取 CSPICE 完整错误信息：SHORT + LONG + traceback（调用前必须 failed_c()==true）。
 ///
-/// SHORT 仅 256 字节、常被截断；LONG 是完整描述，traceback 指向出错调用栈。
+/// SHORT 仅 256 字节、常被截断。LONG 是完整描述，traceback 指向出错调用栈。
 /// 三者拼接，空段跳过，让上层异常携带可定位的错误信息。
 fn get_full_error_message() -> String {
     let short = getmsg("SHORT", 256);
@@ -95,7 +95,7 @@ fn c_chars_to_string(buf: &[i8]) -> String {
 /// CSPICE FFI 调用错误。
 #[derive(Debug)]
 pub enum SpiceFfiError {
-    /// `failed_c()` 在调用后返回 true；含完整错误描述（SHORT + LONG + traceback）。
+    /// `failed_c()` 在调用后返回 true。含完整错误描述（SHORT + LONG + traceback）。
     Failed(String),
 }
 
@@ -131,16 +131,16 @@ fn to_cstring(s: &str) -> CString {
     CString::new(s).expect("CSPICE name contains null byte")
 }
 
-/// 行星名→NAIF ID 别名表，与 Python 侧
+/// 行星名对应 NAIF ID 的别名表，与 Python 侧
 /// `e2m2e/data/kernels/registry.py:_BODY_ID_ALIASES` 保持一致。
 ///
-/// 背景：de440s/de430/de440 全本只含行星**质心**段（水~海王 ID 1~8）+
-/// 地球族本体（199/299/399）+ 月球（301）+ 太阳（10），**不含**行星本体段
+/// 背景：de440s/de430/de440 全本只含行星质心段（水~海王 ID 1~8）+
+/// 地球族本体（199/299/399）+ 月球（301）+ 太阳（10），不含行星本体段
 /// （499/599/…）。但 CSPICE 内置默认表把 "MARS" 解析成 499、把 "MARS
 /// BARYCENTER" 解析成 4。DFH（qiao 版 README:308-321）与天体力学惯例对
-/// 大行星第三体摄动一律用**质心**（含卫星总质量）；e2m2e 所有非 STM 路径
+/// 大行星第三体摄动一律用质心（含卫星总质量）。e2m2e 所有非 STM 路径
 /// 与 GM 值也已统一用质心。本表把这些名字注册到质心/本体 ID，使 Rust 侧
-/// 内核后端的名字解析与 Python spiceypy 实例（那边在 manager.load_kernel 里做同样的
+/// 内核后端的名字解析与 Python spiceypy 实例（后者在 manager.load_kernel 里做同样的
 /// boddef）以及与 DFH 一致。
 const BODY_ALIASES: &[(&str, SpiceInt)] = &[
     ("MERCURY", 1),
@@ -158,12 +158,12 @@ const BODY_ALIASES: &[(&str, SpiceInt)] = &[
 /// 显式设置 CSPICE 错误动作与输出设备，消除对上游 cspice crate 初始化
 /// 顺序的依赖。
 ///
-/// CSPICE 默认错误动作是 ABORT（出错即 `exit(1)` 杀进程）。cspice 0.1 crate
+/// CSPICE 默认错误动作是 ABORT（出错即以 `exit(1)` 终止进程）。cspice 0.1 crate
 /// 的 `set_error_defaults`（动作 RETURN、设备 NULL）只在首次 `with_spice_lock`
-/// 时触发；本模块的 FFI 包装不经 `with_spice_lock`，若该锁还没被任何路径
-/// 触发过，CSPICE 就以默认 ABORT 运行——spkezr/pxform 出错会直接终止
+/// 时触发。本模块的 FFI 包装不经 `with_spice_lock`，若该锁还没被任何路径
+/// 触发过，CSPICE 就以默认 ABORT 运行，此时 spkezr/pxform 出错会直接终止
 /// Python 进程而非抛异常。本函数把动作显式设为 RETURN（出错置 `failed_c()`
-/// 后返回）、设备设为 NULL（错误信息经 `getmsg_c` 取回，不污染 stderr），
+/// 后返回）、设备设为 NULL（错误信息经 `getmsg_c` 取回，不输出到 stderr），
 /// 保证本实例首次被使用前已进入“出错返回”模式。幂等，重复调用无害。
 fn init_error_handling() {
     let set_c = CString::new("SET").unwrap();
@@ -184,7 +184,7 @@ fn init_error_handling() {
     }
 }
 
-/// NAIF ID → 名字反查（基于 [`BODY_ALIASES`]）。供星历缓存 key 归一化等场景
+/// 由 NAIF ID 反查名字（基于 [`BODY_ALIASES`]）。供星历缓存 key 归一化等场景
 /// （to_rust_spec 把天体名转成 ID 字符串，缓存 enable 侧用名字）。未注册的
 /// ID 返回 `None`。
 pub fn id_to_name(id: SpiceInt) -> Option<&'static str> {
@@ -195,7 +195,7 @@ pub fn id_to_name(id: SpiceInt) -> Option<&'static str> {
 }
 
 /// 在本 CSPICE 实例注册 [`BODY_ALIASES`] 里的行星名别名（等价 Python
-/// spiceypy.boddef）。`boddef_c` 只改名字→ID 映射表，不需要内核加载，
+/// spiceypy.boddef）。`boddef_c` 只改名字对应 ID 的映射表，不需要内核加载，
 /// 对同一 (name, id) 重复调用幂等。
 ///
 /// 同时显式设置 CSPICE 错误动作（见 [`init_error_handling`]），消除对上游
@@ -212,7 +212,7 @@ pub fn register_bodies() {
     }
 }
 
-/// 查名字→NAIF ID（bodn2c_c 包装），返回 Some(id) 或 None。
+/// 查名字对应的 NAIF ID（bodn2c_c 包装），返回 Some(id) 或 None。
 #[cfg(test)]
 fn bodn2c(name: &str) -> Option<SpiceInt> {
     let name_c = to_cstring(name);
@@ -229,15 +229,15 @@ fn bodn2c(name: &str) -> Option<SpiceInt> {
     }
 }
 
-/// 名字→NAIF ID（本地解析，不跨 FFI）。供 [`spkezr`] 走纯 Rust 后端前把
+/// 由名字解析 NAIF ID（本地解析，不跨 FFI）。供 [`spkezr`] 走纯 Rust 后端前把
 /// 天体名归一成 ID。与 CSPICE `bodn2c` 的可用面保持一致：
 ///
-/// 1. [`BODY_ALIASES`] 别名表（大小写不敏感）；
-/// 2. CSPICE 内置天体名中本项目实际会用到的 "SOLAR SYSTEM BARYCENTER"（ID 0）；
+/// 1. [`BODY_ALIASES`] 别名表（大小写不敏感）。
+/// 2. CSPICE 内置天体名中本项目实际会用到的 "SOLAR SYSTEM BARYCENTER"（ID 0）。
 /// 3. 纯数字串直接按 NAIF ID 解析（spkezr("399", …) 语义）。
 ///
 /// 覆盖面窄于 CSPICE `bodn2c` 内置表："PLUTO"、"LUNA"、"MARS BARYCENTER" 一类
-/// 未收录名会硬报“未知天体名”（ADR 0051 Phase A 边界，不静默回退）。仓库内
+/// 未收录名会硬报“未知天体名”（ADR 0051 Phase A 边界，不静默改用 CSPICE）。仓库内
 /// 全部 Rust 调用方传名均在覆盖内（见 R/naif_id_str 侧的数字串路径）。
 pub(crate) fn name_to_id(name: &str) -> Option<SpiceInt> {
     let upper = name.trim().to_ascii_uppercase();
@@ -253,10 +253,10 @@ pub(crate) fn name_to_id(name: &str) -> Option<SpiceInt> {
 /// 当前已加载内核的 native 计数（`ktotal_c` 语义的纯 Rust 版）。
 ///
 /// 自 ADR 0056 起不再跨 FFI：`"ALL"` = native 登记的文件总数（DAF + 文本
-/// 池 + LSK）；`"SPK"` = 含 >= 1 个 SPK 段（`center: Some`）的 DAF 文件数；
-/// `"PCK"` = 含 >= 1 个 BPC 段的 DAF 文件数；`"FK"`/`"LSK"`/`"TEXT"` =
-/// 对应文本池计数（TEXT = FK + 文本 PCK + LSK）。其他 kind → `Err`
-/// （`NATIVE_KTOTAL_UNSUPPORTED_KIND`）。生产唯一调用点
+/// 池 + LSK）。`"SPK"` = 含 >= 1 个 SPK 段（`center: Some`）的 DAF 文件数。
+/// `"PCK"` = 含 >= 1 个 BPC 段的 DAF 文件数。`"FK"`/`"LSK"`/`"TEXT"` =
+/// 对应文本池计数（TEXT = FK + 文本 PCK + LSK）。其他 kind 返回 `Err`
+/// （`NATIVE_KTOTAL_UNSUPPORTED_KIND`）。包内实现的唯一调用点
 /// `nbody_stm.rs::spk_kernels_loaded` 用 `"SPK"`，语义保持。
 pub fn ktotal(kind: &str) -> Result<i32, SpiceFfiError> {
     let count = match kind.to_ascii_uppercase().as_str() {
@@ -298,11 +298,11 @@ const NO_KERNEL_MSG: &str = "Rust 侧内核后端无内核加载，请经 SPICEM
 ///
 /// 等价于 Python spiceypy.pxform(from, to, et)。自 ADR 0056/#685 Phase B
 /// 起走纯 Rust 后端 [`crate::native_frame::pxform`]（BPC Type 2 + FK 帧
-/// 图 + 文本 PCK + 内置帧），与 CSPICE 逐位一致；内核须经理
+/// 图 + 文本 PCK + 内置帧），与 CSPICE 逐位一致。内核须经
 /// [`crate::furnish_kernel`] 登记（native 注册表 / 文本池）。
 pub fn pxform(from: &str, to: &str, et: f64) -> Result<[[f64; 3]; 3], SpiceFfiError> {
     // 入口预检：三池全空说明没有任何内核经 furnish_kernel 登记，直接报
-    // 项目语境错误（仅装 LSK 也能查 J2000↔ECLIPJ2000 的现行行为保持）。
+    // 项目语境错误（保持现行行为：仅装 LSK 也能查 J2000 与 ECLIPJ2000 的相互旋转）。
     if crate::native_spk::is_empty()
         && crate::native_frame::pools_empty()
         && crate::native_time::is_empty()
@@ -335,9 +335,9 @@ pub fn sxform(from: &str, to: &str, et: f64) -> Result<[[f64; 6]; 6], SpiceFfiEr
 /// 星历几何求值不再跨 CSPICE FFI：走 [`crate::native_spk`] 的纯 Rust DAF +
 /// SPK Type 2 读取器，与 CSPICE 逐位一致。Phase A 边界：`frame == "J2000"`
 /// 且 `abcorr == "NONE"` 才继续，否则硬报错（消息含
-/// `SPK_NATIVE_UNSUPPORTED_FRAME/ABCORR`），不回退 CSPICE。abcorr=NONE 下
-/// `lt` 恒返回 0.0（几何链式状态不含光行时；`abcorr=NONE` 下 CSPICE 的 lt 为
-/// 几何单向光时，本后端不计算它——仓库内无 lt 消费者，Python 诊断口
+/// `SPK_NATIVE_UNSUPPORTED_FRAME/ABCORR`），不改用 CSPICE。abcorr=NONE 下
+/// `lt` 恒返回 0.0（几何链式状态不含光行时，`abcorr=NONE` 下 CSPICE 的 lt 为
+/// 几何单向光时，本后端不计算它，仓库内没有 lt 的使用方，Python 诊断入口
 /// `spice_spkezr` 会观察到该差异）。内核须经 [`crate::furnish_kernel`] 双登记
 /// （native 注册表 + CSPICE 池）。
 pub fn spkezr(
@@ -372,11 +372,11 @@ pub fn spkezr(
     Ok((state, 0.0))
 }
 
-/// ET → UTC ISO 字符串（"ISOC" 格式，prec 位小数秒）。
+/// 由 ET 换算为 UTC ISO 字符串（"ISOC" 格式，prec 位小数秒）。
 ///
-/// 等价于 Python spiceypy.et2utc(et, "ISOC", prec)。供批量 ET→UTC 转换
-/// （星历表组装）下沉 Rust 用。自 ADR 0056 起走纯 Rust 后端
-/// [`crate::native_time::et2utc_isoc`]（deltet/tunitim/ttrans 语义移植）；
+/// 等价于 Python spiceypy.et2utc(et, "ISOC", prec)。供批量 ET 转 UTC 的转换
+/// （星历表组装）由 Rust 实现时使用。自 ADR 0056 起走纯 Rust 后端
+/// [`crate::native_time::et2utc_isoc`]（deltet/tunitim/ttrans 语义移植）。
 /// 只支持 ISOC（仓库两个调用点均为 ISOC），`prec` in 0..=9。
 pub fn et2utc(et: f64, prec: i32) -> Result<String, SpiceFfiError> {
     // 入口预检同 spkezr：LSK 池空（leapsecond 缺失）时直接报项目语境错误。
@@ -386,9 +386,9 @@ pub fn et2utc(et: f64, prec: i32) -> Result<String, SpiceFfiError> {
     crate::native_time::et2utc_isoc(et, prec).map_err(|e| SpiceFfiError::Failed(e.to_string()))
 }
 
-/// 民用日期 → 1970-01-01 起的天数（Howard Hinnant 算法，含负数年/日）。
+/// 由民用日期换算为 1970-01-01 起的天数（Howard Hinnant 算法，含负数年/日）。
 /// `pub(crate)`：`@date` 记号（native_frame::text）与 LSK 的
-/// daynum→日历（native_time）复用同一口径。
+/// daynum 转日历（native_time）复用同一种换算。
 pub(crate) fn days_from_civil(year: i32, month: u32, day: u32) -> i64 {
     let y = if month <= 2 {
         i64::from(year) - 1
@@ -426,7 +426,7 @@ fn is_leap_year(year: i32) -> bool {
     (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
 }
 
-/// 公历年月日 → 年积日（1 基；月份越界钳到 [1, 12]，结果钳到 [1, 366]）。
+/// 由公历年月日换算为年积日（1 基，月份越界钳到 [1, 12]，结果钳到 [1, 366]）。
 pub fn day_of_year(year: i32, month: u32, day: u32) -> u16 {
     const CUM_DAYS: [u32; 12] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
     let m = month.clamp(1, 12) as usize;
@@ -455,9 +455,9 @@ pub fn parse_isoc(isoc: &str) -> Result<(i32, u32, u32, f64), SpiceFfiError> {
     Ok((year, month, day, hour * 3600.0 + minute * 60.0 + second))
 }
 
-/// ET → UTC 自 2000-01-01T00:00:00Z 起的秒数（连续单调，含闰秒偏移）。
+/// 由 ET 换算为 UTC 自 2000-01-01T00:00:00Z 起的秒数（连续单调，含闰秒偏移）。
 ///
-/// 选这条**单调连续**曲线而非 (年积日, 日内秒) 作为缓存量与插值对象：后者在
+/// 选这条单调连续曲线而非 (年积日, 日内秒) 作为缓存量与插值对象：后者在
 /// 年/日边界回绕、无法插值。毫秒分辨率（`et2utc` prec=3）对本用途足够。
 pub fn et_to_utc_seconds(et: f64) -> Result<f64, SpiceFfiError> {
     let isoc = et2utc(et, 3)?;
@@ -465,7 +465,7 @@ pub fn et_to_utc_seconds(et: f64) -> Result<f64, SpiceFfiError> {
     Ok((days_from_civil(year, month, day) - UTC_EPOCH_DAYS) as f64 * 86400.0 + seconds_of_day)
 }
 
-/// [`et_to_utc_seconds`] 的逆：UTC 秒 → `(年, 年积日, 日内秒)`。
+/// [`et_to_utc_seconds`] 的逆：由 UTC 秒得到 `(年, 年积日, 日内秒)`。
 pub fn utc_seconds_to_calendar(utc_seconds: f64) -> (i32, u16, f64) {
     let days = (utc_seconds / 86400.0).floor();
     let seconds_of_day = utc_seconds - days * 86400.0;
@@ -491,15 +491,15 @@ pub fn mat3_t_mul_vec(m: &[[f64; 3]; 3], v: &[f64; 3]) -> [f64; 3] {
     ]
 }
 
-/// 原 FFI 包装的对拍 oracle（`#[doc(hidden)]`，仅供测试）。
+/// 原 FFI 包装，作数值比对用的参照实现（`#[doc(hidden)]`，仅供测试，下称 oracle）。
 ///
 /// 先例：`daf::parse_with`（ADR 0051）。`pxform`/`sxform`/`et2utc`/`ktotal`
-/// 的生产入口自 ADR 0056 起走纯 Rust 后端，但 cspice crate 的高层 API 没有
-/// 这些函数的包装，对拍测试无处复用——保留直连 `*_c` 的薄包装当 oracle。
-/// oracle 只在测试里用，不构成生产查询路径。
+/// 的包内入口自 ADR 0056 起走纯 Rust 后端，但 cspice crate 的高层 API 没有
+/// 这些函数的包装，数值比对测试没有可复用的包装，因此保留直连 `*_c` 的
+/// 薄包装当 oracle。oracle 只在测试里用，不属于包内实现的查询路径。
 ///
-/// 前置：内核已经理 [`crate::furnish_kernel`] 双登记（oracle 走 cspice 池，
-/// 被测走 native 池）；CSPICE erract 须为 RETURN/NULL（见
+/// 前置：内核已经由 [`crate::furnish_kernel`] 双登记（oracle 走 cspice 池，
+/// 被测走 native 池）。CSPICE erract 须为 RETURN/NULL（见
 /// `init_error_handling`，`register_bodies` 触发）。
 #[doc(hidden)]
 pub mod ffi_oracle {
@@ -579,7 +579,8 @@ mod tests {
     use super::*;
 
     fn load_kernels() {
-        // crates/e2m2e-integrators → crates → e2m2e 根（kernels/ 在 e2m2e 根下）
+        // crates/e2m2e-integrators 的上一级是 crates，再上一级是 e2m2e 根
+        // （kernels/ 在 e2m2e 根下）
         let kernel_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .parent() // crates/
             .and_then(|p| p.parent()) // e2m2e 根
@@ -603,7 +604,7 @@ mod tests {
         }
     }
 
-    /// 民用日期 ↔ 天数往返；原点与闰日、跨世纪边界。
+    /// 民用日期与天数相互换算的往返。原点与闰日、跨世纪边界。
     #[test]
     fn civil_days_round_trip() {
         assert_eq!(days_from_civil(1970, 1, 1), 0);
@@ -647,7 +648,7 @@ mod tests {
         assert!(parse_isoc("garbage").is_err());
     }
 
-    /// UTC 秒 → 日历量的锚点：原点、跨年。
+    /// 由 UTC 秒换算为日历量的锚点：原点、跨年。
     #[test]
     fn utc_seconds_to_calendar_anchors() {
         assert_eq!(utc_seconds_to_calendar(0.0), (2000, 1, 0.0));
@@ -658,7 +659,7 @@ mod tests {
         assert!((s - 43200.0).abs() < 1e-6, "s={s}");
     }
 
-    /// ET → UTC 秒与 `et2utc` 自洽（需内核）。
+    /// 由 ET 换算的 UTC 秒与 `et2utc` 自洽（需内核）。
     #[test]
     fn et_to_utc_seconds_matches_known_epoch() {
         let _g = crate::lock_spice_for_test();
@@ -673,7 +674,7 @@ mod tests {
         assert!((secs - 21600.0).abs() < 1e-3, "secs={secs}");
     }
 
-    /// pxform 在 et=0 的 ITRF93→J2000 应该是有限旋转矩阵。
+    /// pxform 在 et=0 的 ITRF93 转 J2000 结果应该是有限旋转矩阵。
     #[test]
     fn pxform_itrf93_to_j2000() {
         let _g = crate::lock_spice_for_test();
@@ -712,7 +713,7 @@ mod tests {
     }
 
     /// 注册行星别名后，CSPICE 应把 "MARS"/"JUPITER" 解析成质心 ID（4/5），
-    /// 且 spkezr(名字) 与 spkezr(ID) 结果一致——否则默认表会把 "MARS"
+    /// 且 spkezr(名字) 与 spkezr(ID) 结果一致。否则默认表会把 "MARS"
     /// 解析成 de440s 不含的本体 499 导致 SPKINSUFFDATA。
     #[test]
     fn register_bodies_maps_planets_to_barycenter() {

@@ -3,9 +3,9 @@
 旧种子（x0=0.90，T=2.5022）本身是双圈解，族行走从小振幅端就沿多圈
 分支收敛：20000 km 返回 7 圈轨道（T approx 23.3 天），21000/22000 km 返回
 3/4 圈。主族单圈分支的自然参数延拓给出振幅折叠极值 27752 km，族行走
-在 27500 km 仍收敛；设计请求包络取 27000 km，由 design_orbit 的端到端
-用例覆盖。本文件钉住：20000 km 返回单圈主族成员、族行走在接近折叠
-极值的 27500 km 仍收敛、主族成员整周期绕月恰好一圈，以及多圈解与
+在 27500 km 仍收敛。设计请求包络取 27000 km，由 design_orbit 的全流程
+用例覆盖。本文件固定以下行为：20000 km 返回单圈主族成员、族行走在接近
+折叠极值的 27500 km 仍收敛、主族成员整周期绕月恰好一圈，以及多圈解与
 周期突变两条拒绝分支确实被触发。
 """
 
@@ -49,7 +49,7 @@ def test_20000_km_returns_single_rev_principal_member() -> None:
     assert abs(0.5 * (d_min + d_max) * lu - 20_000.0) <= 20.0
     assert abs(_dpo_winding_number(orbit, 1.0 - orbit.system.mu) - 1.0) < 0.05
     assert orbit.period is not None
-    # 主族 20000 km 成员周期约 0.77 TU（3.33 天）；多圈伪解在 5 TU 以上，
+    # 主族 20000 km 成员周期约 0.77 TU（3.33 天）。多圈伪解在 5 TU 以上，
     # 另一条单圈分支周期明显更长
     assert 0.70 < orbit.period < 0.85
     assert orbit.closure_error is not None

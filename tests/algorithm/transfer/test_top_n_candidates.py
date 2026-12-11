@@ -1,17 +1,17 @@
-"""top-N 可行解契约（#583，ADR 0040 增补）：候选列表 + 选中解标记。
+"""top-N 可行解约定（#583，ADR 0040 增补）：候选列表 + 选中解标记。
 
-契约（opt-in ``top_n``，默认关闭时结果不含候选）：
+约定（opt-in ``top_n``，默认关闭时结果不含候选）：
 
-- 收敛运行返回至多 N 个可行候选，按上报 Delta v 升序；每候选携带
+- 收敛运行返回至多 N 个可行候选，按上报 Delta v 升序。每候选携带
   Delta v / tli_epoch / tof_sec / 轨迹快照（含 ADR 0040 ``state_frame`` 词汇
-  的数据系标注）、选中解标记与 Delta v 口径（精化后 vs 网格估计）
+  的数据系标注）、选中解标记与 Delta v 定义（精化后与网格估计）
 - 选中解与默认路径会选出的最优解一致（同 Delta v、同轨迹）
-- LGA/WSB 未精化候选的快照 = 搜索候选的自由飞行弧（网格估计 Delta v）；
+- LGA/WSB 未精化候选的快照 = 搜索候选的自由飞行弧（网格估计 Delta v）。
   HMN/low_thrust 无搜索-精化两级，单候选（权威解数值）
 - 快照组装失败降级为该候选无轨迹，不影响其余候选与顶层结果
 
 真值独立构造：合成候选（与 test_trajectory_gcrs.py 同款）+ 手写传播
-时长换算（times[-1] = arrival_time_dim × TU）；精化用替身返回同一
+时长换算（times[-1] = arrival_time_dim × TU）。精化用替身返回同一
 候选 + 合成到达弧（与既有编排测试同模式）。
 """
 
@@ -45,7 +45,7 @@ pytestmark = pytest.mark.orchestration
 PERILUNE_FRACTION = 0.35
 TOF_SEC = 10.0 * 86400.0
 
-#: 合成候选的网格 Delta v 分档（升序，dimensionless）
+#: 合成候选的网格 Delta v 取值（升序，dimensionless）
 GRID_TOTAL_DVS = (4.06, 4.60, 5.10)
 
 
@@ -63,7 +63,7 @@ def _make_leo_departure_dim(system):
 
 
 def _fake_arrival_arc(system, n: int = 10):
-    """精化到达弧替身：从近月点延续到到达（形状满足拼接契约即可）。"""
+    """精化到达弧替身：从近月点延续到到达（形状满足拼接约定即可）。"""
     tu = system.characteristic_time
     remaining_dim = (1.0 - PERILUNE_FRACTION) * (TOF_SEC / tu)
     states = np.tile(np.array([0.9, 0.1, 0.0, 0.0, 1.2, 0.0]), (n, 1))
@@ -140,11 +140,11 @@ class TestLgaTopNCandidates:
             )
 
     def test_emits_all_feasible_candidates_below_n(self, result):
-        """候选数 = min(N, 可行数)；此处 3 个全数浮出。"""
+        """候选数 = min(N, 可行数)。此处 3 个全数浮出。"""
         assert len(result.candidates) == 3
 
     def test_exactly_one_selected_and_matches_top_level(self, result):
-        """恰一个选中解；Delta v 与轨迹与顶层结果一致（默认路径同一解）。"""
+        """恰一个选中解。Delta v 与轨迹与顶层结果一致（默认路径同一解）。"""
         selected = [c for c in result.candidates if c.selected]
         assert len(selected) == 1
         assert selected[0].delta_v_km_s == pytest.approx(result.delta_v)
@@ -176,14 +176,14 @@ class TestLgaTopNCandidates:
             assert times[-1] == pytest.approx(TOF_SEC, rel=1e-9)
 
     def test_selected_candidate_refined_flag(self, result):
-        """精化弧在场时选中解标记为已精化（Delta v 与顶层同口径）。"""
+        """精化弧在场时选中解标记为已精化（Delta v 与顶层定义一致）。"""
         selected = [c for c in result.candidates if c.selected][0]
         assert selected.refined is True
         assert selected.state_frame == STATE_FRAME_SYNODIC_BARYCENTRIC_KM
 
 
 class TestTopNContractInvariants:
-    """契约不变量：截断含选中解、默认关闭零变化、零结果不携带候选。"""
+    """约定不变量：截断含选中解、默认关闭零变化、零结果不携带候选。"""
 
     def _run_lga(
         self,
@@ -215,7 +215,7 @@ class TestTopNContractInvariants:
             )
 
     def test_truncation_keeps_selected_and_fills_by_grid_order(self, monkeypatch):
-        """N 小于可行数时截断到 N；选中解（网格最优）必在场。"""
+        """N 小于可行数时截断到 N。选中解（网格最优）必在场。"""
         system = _canonical_system()
         candidates = tuple(_synthetic_lga_candidate(system, dv) for dv in GRID_TOTAL_DVS)
         result = self._run_lga(monkeypatch, candidates, top_n=2)
@@ -231,7 +231,7 @@ class TestTopNContractInvariants:
             self._run_lga(monkeypatch, candidates, top_n=0)
 
     def test_default_top_n_none_carries_no_candidates(self, monkeypatch):
-        """默认（不开）与单解契约逐字段一致：结果不含候选。"""
+        """默认（不开）与单解约定逐字段一致：结果不含候选。"""
         system = _canonical_system()
         candidates = tuple(_synthetic_lga_candidate(system, dv) for dv in GRID_TOTAL_DVS)
         result = self._run_lga(monkeypatch, candidates)
@@ -290,7 +290,7 @@ def _synthetic_wsb_candidate(system, total_dv: float) -> WsbCandidate:
 
 
 class TestWsbTopNCandidates:
-    """WSB top-N：候选浮出与 LGA 同契约，快照走 BCR4BP 自由飞行弧。"""
+    """WSB top-N：候选浮出与 LGA 同约定，快照走 BCR4BP 自由飞行弧。"""
 
     @pytest.fixture
     def result(self, monkeypatch):
@@ -350,7 +350,7 @@ class TestWsbTopNCandidates:
 
 class TestSnapshotFailureDegradation:
     def test_failing_candidate_snapshot_degrades_to_none(self, monkeypatch):
-        """某个未精化候选传播失败 → 该候选无轨迹，其余候选与顶层不变。"""
+        """某个未精化候选传播失败时该候选无轨迹，其余候选与顶层不变。"""
         system = _canonical_system()
         base = _make_leo_departure_dim(system)
         candidates = (
@@ -405,7 +405,7 @@ class TestSnapshotFailureDegradation:
         ]
         assert len(poisoned_candidates) == 1
         assert poisoned_candidates[0].trajectory_times is None
-        # 未中招的未精化候选仍带快照
+        # 未受影响的未精化候选仍带快照
         healthy = [c for c in result.candidates if not c.selected and c.trajectory is not None]
         assert len(healthy) == 1
 
@@ -416,7 +416,7 @@ class TestSnapshotFailureDegradation:
 
 
 class TestSingleCandidateBackends:
-    """HMN/low_thrust 开启 top_n 时返回恰一个选中解；默认仍无候选。"""
+    """HMN/low_thrust 开启 top_n 时返回恰一个选中解。默认仍无候选。"""
 
     def test_hmn_single_candidate_matches_top_level(self):
         result = transfer_orbit(
@@ -473,6 +473,6 @@ class TestSingleCandidateBackends:
         assert cand.refined is True
         assert cand.delta_v_km_s == pytest.approx(result.delta_v)
         assert np.allclose(np.asarray(cand.trajectory), np.asarray(result.trajectory))
-        # 力模型状态系（top-level 同标注）；low_thrust 契约无 trajectory_times
+        # 力模型状态系（top-level 同标注）。low_thrust 约定无 trajectory_times
         assert cand.state_frame == "force_model_state"
         assert cand.trajectory_times is None

@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""星历 DRO 参考轨道的准周期环面表示（#997）。
+"""星历 DRO 参考轨道的拟周期环面表示（#997）。
 
 研究包 ``dro_ephem_model_20261206`` 的 ``param/dm_pc_qpfit``、
 ``param/dm_pc_qpeval``、``param/dm_pc_torus`` 与 ``param/dm_pc_torus_eval`` 按 Python
@@ -8,35 +8,35 @@
 环面
 ----
 
-环面把参考轨道的月心旋转坐标写成两个角度的准周期函数。每个窗口在格点线
+环面把参考轨道的月心旋转坐标写成两个角度的拟周期函数。每个窗口在格点谱线
 ``m*wD + k.we`` 上做联合最小二乘::
 
-    Y(tau) ~ c0 + sum_j [C_j cos(psi_j) + S_j sin(psi_j)] + 主线的 Poisson 项
+    Y(tau) ~ c0 + sum_j [C_j cos(psi_j) + S_j sin(psi_j)] + 基频谱线的 Poisson 项
     psi_j = m_j*theta(tau) + k_j.phiE(tau)
     theta(tau) = wD*tau + sum_p a_p (tau/tm)^(p+1)
     phiE(tau)  = we*tau + betaE*((tc + tau)^2 - tc^2)
 
 ``tau = t - tc`` 是相对窗口中心的时刻。``wD``、内相位多项式系数 ``a_p`` 与四个外频
-``we`` 由高斯牛顿精修，主线另带 ``(tau/tm)^p cos/sin(theta)`` 的慢变幅项。面内拟合取
-``k_F`` 为偶数的线，拟合 ``x y vx vy`` 并精修 ``l`` 与 ``D`` 的变率。面外拟合取 ``k_F``
-为奇数的线，拟合 ``z vz``，内相位沿用面内结果，只精修 ``F`` 的变率。
+``we`` 由高斯牛顿精修，基频谱线另带 ``(tau/tm)^p cos/sin(theta)`` 的慢变幅项。面内拟合取
+``k_F`` 为偶数的谱线，拟合 ``x y vx vy`` 并精修 ``l`` 与 ``D`` 的变率。面外拟合取 ``k_F``
+为奇数的谱线，拟合 ``z vz``，内相位沿用面内结果，只精修 ``F`` 的变率。
 
-选线与精修
-----------
+选谱线与精修
+------------
 
-每批取加窗残差谱的峰，精化频率后识别为阶数最低的格点候选线，再对全部线做联合最小
-二乘。第一阶段每批之后做高斯牛顿，第二阶段冻结相位并增量更新法方程，末一遍对全部线
+每批取加窗残差谱的峰，精化频率后识别为阶数最低的格点候选谱线，再对全部谱线做联合最小
+二乘。第一阶段每批之后做高斯牛顿，第二阶段冻结相位并增量更新法方程，末一遍对全部谱线
 做高斯牛顿并精修外频与内相位多项式。
 
-高斯牛顿的雅可比按冻结系数计算（研究包的做法），不是完整的变量投影。相位参数的导数
-大部分落在设计矩阵的列空间里，步长因此偏小，收敛是线性的。主线带 Poisson 项时，
+高斯牛顿的雅可比按冻结系数计算（与研究包相同），不是完整的变量投影。相位参数的导数
+大部分落在设计矩阵的列空间里，步长因此偏小，收敛是线性的。基频谱线带 Poisson 项时，
 ``wD`` 的导数 ``tau * dY/dtheta`` 与 ``s*cos(theta)``、``s*sin(theta)`` 两列共线，
-``wD`` 只由其余线定出，各窗口的 ``wD`` 因此停在 NAFF 初值附近。
+``wD`` 只由其余谱线定出，各窗口的 ``wD`` 因此停在 NAFF 初值附近。
 
 运行
 ----
 
-拟合是重计算，默认 pytest 不跑::
+拟合计算量大，默认 pytest 不执行::
 
     .venv/bin/python scripts/research/ephem_dro_torus.py \\
         --input ~/codes/e2m2e-research/artifacts/issue996/ephem_dro_s46m_140y \\
@@ -46,11 +46,11 @@
 numpy 与 scipy，不读 SPICE 内核，也不导入 ``e2m2e`` 包，可以在没有 Rust 扩展的机器
 上独立运行。两个窗口各用一个进程同时拟合，384 核机器上约 17 分钟。
 
-产物
-----
+结果文件
+--------
 
-产物目录含 ``torus.npz``（各窗口的线、系数、频率与诊断量）与 ``manifest.json``
-（窗口、拟合选项、常数口径、线数、残差、输入文件与产物文件的校验和）。
+结果文件目录含 ``torus.npz``（各窗口的谱线、系数、频率与诊断量）与 ``manifest.json``
+（窗口、拟合选项、常数取值、谱线数、残差、输入文件与结果文件的校验和）。
 """
 
 from __future__ import annotations
@@ -115,7 +115,7 @@ __all__ = [
     "write_products",
 ]
 
-#: 一世纪对应的 TU 数，研究包口径。
+#: 一世纪对应的 TU 数，按研究包取值。
 CENTURY_TU = 36525.0 * DAY_S / TU
 #: 外频的拟合初值：IERS 2003 的 Delaunay 变率（l、l'、D、F），角秒每世纪转 rad/TU。
 #: 研究包 ``param/dm_pc_torus`` 用它作初值，各窗口再由数据精修。
@@ -137,15 +137,15 @@ def lattice_candidates(
     klp_max: int = 3,
     parity_f: int | None = None,
 ) -> np.ndarray:
-    """格点候选线。
+    """格点候选谱线。
 
     候选满足 ``0 <= m <= m_max``、``|k|_1 <= k_max``、``|k_l'| <= klp_max``。``parity_f``
-    给出时只保留 ``k_F`` 奇偶性与它相同的线，面内取 0，面外取 1。``m = 0`` 时一条线
+    给出时只保留 ``k_F`` 奇偶性与它相同的谱线，面内取 0，面外取 1。``m = 0`` 时一条谱线
     与它的共轭同频，只保留首个非零 ``k`` 为正的那一条。格点频率绝对值不超过四分之一
     瑞利分辨率的候选被剔除。
 
     Args:
-        w_d: 主线频率，rad/TU。
+        w_d: 精修基频，rad/TU。
         we: 四个外频，rad/TU。
         ray: 窗口的瑞利分辨率 ``2 pi / span``，rad/TU。
         m_max: ``m`` 的上界。
@@ -182,33 +182,33 @@ def lattice_candidates(
 
 
 # ---------------------------------------------------------------------------
-# 准周期拟合
+# 拟周期拟合
 # ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class QpfitOptions:
-    """准周期最小二乘拟合的选项。
+    """拟周期最小二乘拟合的选项。
 
     Attributes:
-        m_max: 候选线的 ``m`` 上界。
-        k_max: 候选线的 ``|k|_1`` 上界。
-        klp_max: 候选线的 ``|k_l'|`` 上界。
-        n_max: 入选线数上限，含主线。每批新增的线数不超过批大小与剩余额度中较小的一个，
+        m_max: 候选谱线的 ``m`` 上界。
+        k_max: 候选谱线的 ``|k|_1`` 上界。
+        klp_max: 候选谱线的 ``|k_l'|`` 上界。
+        n_max: 入选谱线数上限，含基频谱线。每批新增的谱线数不超过批大小与剩余额度中较小的一个，
             每批尝试的峰数按批大小计。
-        n_stage1: 第一阶段的线数上限，达到后转入冻结相位的第二阶段。
-        batch: 第二阶段每批新增的线数。
-        batch1: 第一阶段每批新增的线数。
-        min_add: 第二阶段每批新增的线数低于此值时停止。
+        n_stage1: 第一阶段的谱线数上限，达到后转入冻结相位的第二阶段。
+        batch: 第二阶段每批新增的谱线数。
+        batch1: 第一阶段每批新增的谱线数。
+        min_add: 第二阶段每批新增的谱线数低于此值时停止。
         tol_rel: 各列相对残差的最大值低于此值时停止，0 表示不提前停止。
-        sep_ray: 新线与已选线的间隔下限，瑞利分辨率的倍数。
+        sep_ray: 新谱线与已选谱线的间隔下限，瑞利分辨率的倍数。
         excl: 同一批内两峰之间的间隔下限，瑞利分辨率的倍数。
         tol_wide: 强峰找不到候选时的放宽半径，瑞利分辨率的倍数，0 表示不放宽。
-        tol_id_ray: 峰与候选线的识别容差，瑞利分辨率的倍数。
+        tol_id_ray: 峰与候选谱线的识别容差，瑞利分辨率的倍数。
         phase_deg: 内相位多项式的次数，``theta = wD*tau + sum_p a_p s^(p+1)``。
-        pois_deg: 主线 Poisson 项的次数，``s^p cos/sin(theta)``，``p = 1..pois_deg``。
-        parity_f: 只取 ``k_F`` 奇偶性与之相同的线，None 表示不限制。
-        main_line: 是否把主线 ``m = 1, k = 0`` 放进模型。
+        pois_deg: 基频谱线 Poisson 项的次数，``s^p cos/sin(theta)``，``p = 1..pois_deg``。
+        parity_f: 只取 ``k_F`` 奇偶性与之相同的谱线，None 表示不限制。
+        main_line: 是否把基频谱线 ``m = 1, k = 0`` 放进模型。
         fit_internal: 是否精修 ``wD`` 与内相位多项式。
         fit_we: 是否精修外频。
         we_mask: 参与精修的外频，依次为 l、l'、D、F。
@@ -246,8 +246,8 @@ class QpfitOptions:
     verbose: bool = True
 
 
-#: 拟合选项的缺省值。研究包 ``param/dm_pc_torus`` 的设置：内相位 6 次、主线 3 个
-#: Poisson 项、每批 250 条线，其余取 ``param/dm_pc_qpfit`` 的缺省值。
+#: 拟合选项的缺省值。研究包 ``param/dm_pc_torus`` 的设置：内相位 6 次、基频谱线 3 个
+#: Poisson 项、每批 250 条谱线，其余取 ``param/dm_pc_qpfit`` 的缺省值。
 QPFIT_DEFAULTS = QpfitOptions()
 
 
@@ -260,28 +260,28 @@ def quasi_periodic_fit(
     tc: float = 0.0,
     options: QpfitOptions = QPFIT_DEFAULTS,
 ) -> QpfitResult:
-    """在一个窗口的格点线上做准周期最小二乘拟合。
+    """在一个窗口的格点谱线上做拟周期最小二乘拟合。
 
-    每批取加窗残差谱的峰，精化频率后识别为阶数最低的格点候选线，再对全部线做联合
+    每批取加窗残差谱的峰，精化频率后识别为阶数最低的格点候选谱线，再对全部谱线做联合
     最小二乘。第一阶段每批之后做高斯牛顿，第二阶段冻结相位并增量更新法方程，末一遍
-    对全部线做高斯牛顿并精修外频与内相位多项式。
+    对全部谱线做高斯牛顿并精修外频与内相位多项式。
 
     Args:
         tau: 相对窗口中心的时刻 ``t - tc``，TU，等间距递增，形状 ``(N,)``。
-        y: 拟合的各列信号，形状 ``(N, nc)``，共用同一组线。
-        w_d: 主线频率的初值，rad/TU。
+        y: 拟合的各列信号，形状 ``(N, nc)``，共用同一组谱线。
+        w_d: 精修基频的初值，rad/TU。
         we: 四个外频的初值，rad/TU。
         tc: 窗口中心时刻，TU。
         options: 拟合选项。
 
     Returns:
-        入选的线、系数、精修后的频率与残差。
+        入选的谱线、系数、精修后的频率与残差。
     """
     return _Fit(tau, y, w_d, we, tc, options).run()
 
 
 class _Fit:
-    """一次准周期拟合的状态与各步计算。"""
+    """一次拟周期拟合的状态与各步计算。"""
 
     def __init__(
         self,
@@ -304,9 +304,9 @@ class _Fit:
         if not np.allclose(steps, steps[0], rtol=1e-9, atol=1e-12):
             raise ValueError("采样须等间距。")
         if options.m_max < 0 or options.k_max < 0 or options.klp_max < 0:
-            raise ValueError("候选线的阶数上限不能为负。")
+            raise ValueError("候选谱线的阶数上限不能为负。")
         if options.n_max < 1 or options.batch < 1 or options.batch1 < 1:
-            raise ValueError("线数上限与每批线数须为正。")
+            raise ValueError("谱线数上限与每批谱线数须为正。")
         if options.phase_deg < 1 or options.pois_deg < 0:
             raise ValueError("内相位次数须为正，Poisson 次数不能为负。")
         self.options = options
@@ -387,7 +387,7 @@ class _Fit:
         return w_d * self.tau + self._s_phase @ a_phase
 
     def _phases(self, theta: np.ndarray, we: np.ndarray, index: Sequence[int]) -> np.ndarray:
-        """各线的相位 ``m*theta + k.phiE``，形状 ``(N, len(index))``。"""
+        """各条谱线的相位 ``m*theta + k.phiE``，形状 ``(N, len(index))``。"""
         keys = self._k[index]
         phases = self._q2_beta @ keys.T
         phases += np.outer(self.tau, keys @ we)
@@ -397,7 +397,7 @@ class _Fit:
     def _build(
         self, sel: Sequence[int], w_d: float, a_phase: np.ndarray, we: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-        """按给定的线与相位参数构建设计矩阵并解出系数。"""
+        """按给定的谱线与相位参数构建设计矩阵并解出系数。"""
         theta = self._theta(w_d, a_phase)
         phases = self._phases(theta, we, sel)
         blocks = [np.ones((self.count, 1)), np.cos(phases), np.sin(phases)]
@@ -489,7 +489,7 @@ class _Fit:
                 break
         return w_d, a_phase, we, design, coef, resid
 
-    # -- 选线 ---------------------------------------------------------------
+    # -- 选谱线 -------------------------------------------------------------
 
     def _alias(self, frequency: np.ndarray) -> np.ndarray:
         """把频率按采样率折叠到 ``[0, wNyq]``。"""
@@ -523,9 +523,9 @@ class _Fit:
         limit: int,
         cap: int,
     ) -> tuple[list[int], int]:
-        """从残差谱里挑出本批新增的线，返回候选下标与找不到候选的峰数。
+        """从残差谱里选出本批新增的谱线，返回候选下标与找不到候选的峰数。
 
-        每批最多试 ``4 * limit`` 个峰，最多新增 ``min(limit, cap)`` 条线。
+        每批最多试 ``4 * limit`` 个峰，最多新增 ``min(limit, cap)`` 条谱线。
         """
         options = self.options
         power = np.zeros(self.nfft // 2 + 1)
@@ -576,7 +576,7 @@ class _Fit:
         return chosen, skipped
 
     def run(self) -> QpfitResult:
-        """执行选线与精修，返回拟合结果。"""
+        """执行选谱线与精修，返回拟合结果。"""
         options = self.options
         started = time.perf_counter()
         w_d, a_phase, we = self.w_d, self.a_phase, self.we
@@ -632,7 +632,7 @@ class _Fit:
             history.append([float(len(self.sel)), relative, time.perf_counter() - started])
             if options.verbose:
                 print(
-                    f"    {len(self.sel):4d} 条线：最大相对残差 {relative:.3e}，"
+                    f"    {len(self.sel):4d} 条谱线：最大相对残差 {relative:.3e}，"
                     f"wD {w_d:.12f}，{history[-1][2]:.0f} s"
                 )
             if relative < options.tol_rel:
@@ -687,7 +687,7 @@ def _relative_residual(resid: np.ndarray, sig: np.ndarray) -> float:
 
 
 def _solve(gram: np.ndarray, rhs: np.ndarray) -> np.ndarray:
-    """对角缩放后的法方程求解，Cholesky 分解失败时退回伪逆。"""
+    """对角缩放后的法方程求解，Cholesky 分解失败时改用伪逆。"""
     scale = np.sqrt(np.diag(gram))
     scale[scale == 0.0] = 1.0
     scaled = gram / np.outer(scale, scale)
@@ -704,12 +704,12 @@ def _solve(gram: np.ndarray, rhs: np.ndarray) -> np.ndarray:
 def evaluate_fit(
     fit: QpfitResult, tau: np.ndarray, d_theta: float | np.ndarray = 0.0
 ) -> tuple[np.ndarray, np.ndarray]:
-    """在 ``tau = t - tc`` 处求准周期拟合的值与对内相位的导数。
+    """在 ``tau = t - tc`` 处求拟周期拟合的值与对内相位的导数。
 
-    各线的相位取 ``m_j (theta(tau) + dTheta) + k_j.phiE(tau)``。
+    各条谱线的相位取 ``m_j (theta(tau) + dTheta) + k_j.phiE(tau)``。
 
     Args:
-        fit: 准周期拟合结果。
+        fit: 拟周期拟合结果。
         tau: 相对窗口中心的时刻，TU，形状 ``(nt,)``。
         d_theta: 内相位偏移，标量或每个时刻一个。
 
@@ -759,14 +759,14 @@ def evaluate_fit(
 
 #: 窗口内至少需要的采样数。
 MIN_WINDOW_SAMPLES = 64
-#: 产物文件名。
+#: 结果文件名。
 PRODUCT_NAME = TORUS_PRODUCT
 #: manifest 文件名。
 MANIFEST_NAME = "manifest.json"
 #: manifest 的 schema。
 
-#: 残差口径说明。研究包文档把 S46m 的结果写成 “position residual 7.4 / 5.9 km rms”，
-#: 没有标明两个数各对应哪个量，这里按代码口径逐窗口给出。
+#: 残差定义的说明。研究包文档把 S46m 的结果写成 “position residual 7.4 / 5.9 km rms”，
+#: 没有标明两个数各对应哪个量，这里按代码的定义逐窗口给出。
 RESIDUAL_NOTES: tuple[str, ...] = (
     "rms_km 是三维位置残差的均方根 sqrt(mean(rx^2 + ry^2 + rz^2))，rx 与 ry 取面内拟合"
     "的 x、y 残差，rz 取面外拟合的 z 残差，单位 km。",
@@ -799,7 +799,7 @@ class SpectrumSummary:
     """长窗口频谱里环面拟合要用的量。
 
     Attributes:
-        omega_d: 长窗口主线频率，rad/TU，只用于各列的权重。
+        omega_d: 长窗口精修基频，rad/TU，只用于各列的权重。
     """
 
     omega_d: float
@@ -812,8 +812,8 @@ class TorusOptions:
     Attributes:
         centers: 各窗口中心的年数。
         half_years: 窗口半宽，年。
-        n_max_v: 面外拟合的线数上限。
-        qpfit: 准周期拟合的选项。面内与面外各自覆盖奇偶性、权重与精修范围。
+        n_max_v: 面外拟合的谱线数上限。
+        qpfit: 拟周期拟合的选项。面内与面外各自覆盖奇偶性、权重与精修范围。
     """
 
     centers: tuple[float, ...] = (0.0, 80.0)
@@ -835,18 +835,18 @@ def fit_torus(
     workers: int = 1,
     report: Callable[[str], None] | None = None,
 ) -> Torus:
-    """在参考轨道的各窗口上拟合准周期环面。
+    """在参考轨道的各窗口上拟合拟周期环面。
 
-    每个窗口先由 NAFF 定出主线频率，再做面内与面外两次拟合。面内拟合取 ``k_F`` 为偶数
-    的格点线并精修 ``l`` 与 ``D`` 的变率，面外拟合取 ``k_F`` 为奇数的格点线，沿用面内
-    的主线频率与内相位多项式，只精修 ``F`` 的变率。
+    每个窗口先由 NAFF 定出精修基频，再做面内与面外两次拟合。面内拟合取 ``k_F`` 为偶数
+    的格点谱线并精修 ``l`` 与 ``D`` 的变率，面外拟合取 ``k_F`` 为奇数的格点谱线，沿用面内
+    的精修基频与内相位多项式，只精修 ``F`` 的变率。
 
     Args:
         reference: 参考轨道采样，提供 ``sample_et``、``moon_relative_position`` 与
             ``moon_relative_velocity``。
         spectrum: 长窗口频谱，提供 ``omega_d``。
         options: 环面拟合选项。
-        tag: 参考轨道名，写进产物。
+        tag: 参考轨道名，写进结果文件。
         workers: 同时拟合的窗口数，1 表示不建进程池。
         report: 进度回调，接收一行文本。
 
@@ -898,8 +898,8 @@ def fit_torus(
     for window in windows:
         log(
             f"{tag} 窗口 {window.center_years:g} ± {options.half_years:g} 年："
-            f"{window.sample_count} 个采样，面内 {window.in_plane_lines} 条线，"
-            f"面外 {window.vertical_lines} 条线，位置残差 rms {window.rms_km:.4f} km"
+            f"{window.sample_count} 个采样，面内 {window.in_plane_lines} 条谱线，"
+            f"面外 {window.vertical_lines} 条谱线，位置残差 rms {window.rms_km:.4f} km"
             f"（z {window.rms_km_z:.4f}），最大 {window.max_km:.4f} km"
             f"（内侧 {window.max_km_inner:.4f}）"
         )
@@ -920,13 +920,13 @@ def component_options(
 ) -> tuple[QpfitOptions, QpfitOptions]:
     """面内与面外拟合实际生效的选项。
 
-    面内取 ``k_F`` 为偶数的线，权重按长窗口主线频率把速度列折算到位置量级，精修 ``l``
-    与 ``D`` 的变率。面外取 ``k_F`` 为奇数的线，不带主线与 Poisson 项，内相位沿用面内
+    面内取 ``k_F`` 为偶数的谱线，权重按长窗口精修基频把速度列折算到位置量级，精修 ``l``
+    与 ``D`` 的变率。面外取 ``k_F`` 为奇数的谱线，不带基频谱线与 Poisson 项，内相位沿用面内
     结果，只精修 ``F`` 的变率。
 
     Args:
         options: 环面拟合选项。
-        w_d0: 长窗口主线频率，rad/TU，只用于各列的权重。
+        w_d0: 长窗口精修基频，rad/TU，只用于各列的权重。
         in_plane: 面内拟合结果，给出时面外的内相位初值取它的系数。
 
     Returns:
@@ -1018,7 +1018,7 @@ def evaluate_torus(
 
 
 # ---------------------------------------------------------------------------
-# 产物与命令行
+# 结果文件与命令行
 # ---------------------------------------------------------------------------
 
 
@@ -1032,15 +1032,15 @@ def write_products(
 ) -> Path:
     """把环面写成 npz 与 manifest，返回 manifest 路径。
 
-    manifest 记录窗口、拟合选项、常数口径、线数、残差、输入文件与产物文件的校验和。
+    manifest 记录窗口、拟合选项、常数取值、谱线数、残差、输入文件与结果文件的校验和。
     各窗口另记面内与面外实际生效的拟合选项。
 
     Args:
-        directory: 产物目录，不存在时创建。
+        directory: 结果文件目录，不存在时创建。
         torus: 环面表示。
         options: 拟合所用的选项。
         inputs: 输入文件路径，写进 manifest 供追溯。
-        command: 重跑所用的命令行参数。
+        command: 重新运行所用的命令行参数。
 
     Returns:
         manifest 路径。
@@ -1122,17 +1122,17 @@ def write_products(
 
 
 def load_products(manifest_path: str | os.PathLike[str]) -> Torus:
-    """按 manifest 读回环面，先核对产物文件的校验和。
+    """按 manifest 读回环面，先核对结果文件的校验和。
 
     Args:
-        manifest_path: manifest 路径，产物文件在同一目录。
+        manifest_path: manifest 路径，结果文件在同一目录。
 
     Returns:
         环面表示，各分量的残差为 None。
 
     Raises:
         SchemaVersionError: manifest 的 schema 不是本版本接受的编号。
-        ChecksumMismatchError: 产物文件缺失或校验和与 manifest 不符。
+        ChecksumMismatchError: 结果文件缺失或校验和与 manifest 不符。
     """
     manifest_path = Path(manifest_path)
     read_manifest(manifest_path, tool="ephem_dro_torus")
@@ -1141,7 +1141,7 @@ def load_products(manifest_path: str | os.PathLike[str]) -> Torus:
 
 
 def load_inputs(directory: str | os.PathLike[str]) -> tuple[ReferenceSamples, SpectrumSummary]:
-    """读出参考轨道产物目录里的 0.5 天采样与长窗口主线频率。
+    """读出参考轨道结果文件目录里的 0.5 天采样与长窗口精修基频。
 
     Args:
         directory: 含 ``reference_orbit.npz`` 与 ``spectrum.json`` 的目录。
@@ -1161,8 +1161,8 @@ def load_inputs(directory: str | os.PathLike[str]) -> tuple[ReferenceSamples, Sp
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """命令行入口：读参考轨道产物、拟合各窗口的环面、写产物并读回核对。"""
-    parser = argparse.ArgumentParser(description="星历 DRO 参考轨道的准周期环面（#997）。")
+    """命令行入口：读参考轨道结果文件、拟合各窗口的环面、写结果文件并读回核对。"""
+    parser = argparse.ArgumentParser(description="星历 DRO 参考轨道的拟周期环面（#997）。")
     parser.add_argument(
         "--input",
         type=Path,
@@ -1173,7 +1173,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--output",
         type=Path,
         default=_ROOT / "scripts" / "research" / "output" / "ephem_dro_torus_s46m",
-        help="产物目录",
+        help="结果文件目录",
     )
     parser.add_argument("--tag", default="S46m", help="参考轨道名")
     parser.add_argument(
@@ -1186,21 +1186,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--half-years", type=float, default=TORUS_DEFAULTS.half_years, help="窗口半宽，年"
     )
-    parser.add_argument("--m-max", type=int, default=QPFIT_DEFAULTS.m_max, help="候选线的 m 上界")
+    parser.add_argument("--m-max", type=int, default=QPFIT_DEFAULTS.m_max, help="候选谱线的 m 上界")
     parser.add_argument(
-        "--k-max", type=int, default=QPFIT_DEFAULTS.k_max, help="候选线的 |k|_1 上界"
+        "--k-max", type=int, default=QPFIT_DEFAULTS.k_max, help="候选谱线的 |k|_1 上界"
     )
     parser.add_argument(
-        "--klp-max", type=int, default=QPFIT_DEFAULTS.klp_max, help="候选线的 |k_l'| 上界"
+        "--klp-max", type=int, default=QPFIT_DEFAULTS.klp_max, help="候选谱线的 |k_l'| 上界"
     )
-    parser.add_argument("--n-max", type=int, default=QPFIT_DEFAULTS.n_max, help="面内线数上限")
-    parser.add_argument("--n-max-v", type=int, default=TORUS_DEFAULTS.n_max_v, help="面外线数上限")
-    parser.add_argument("--batch", type=int, default=QPFIT_DEFAULTS.batch, help="每批新增的线数")
+    parser.add_argument("--n-max", type=int, default=QPFIT_DEFAULTS.n_max, help="面内谱线数上限")
+    parser.add_argument(
+        "--n-max-v", type=int, default=TORUS_DEFAULTS.n_max_v, help="面外谱线数上限"
+    )
+    parser.add_argument("--batch", type=int, default=QPFIT_DEFAULTS.batch, help="每批新增的谱线数")
     parser.add_argument(
         "--phase-deg", type=int, default=QPFIT_DEFAULTS.phase_deg, help="内相位多项式的次数"
     )
     parser.add_argument(
-        "--pois-deg", type=int, default=QPFIT_DEFAULTS.pois_deg, help="主线 Poisson 项的次数"
+        "--pois-deg", type=int, default=QPFIT_DEFAULTS.pois_deg, help="基频谱线 Poisson 项的次数"
     )
     parser.add_argument(
         "--final-iterations",
@@ -1257,9 +1259,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         load_products(manifest)
     except ValueError as error:
-        print(f"产物校验失败：{error}")
+        print(f"结果文件校验失败：{error}")
         return 1
-    print(f"产物：{manifest}")
+    print(f"结果文件：{manifest}")
     return 0
 
 

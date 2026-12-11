@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""main_transfer —— 转移轨道设计示例
+"""main_transfer：转移轨道设计示例
 
 用二体 Lambert 求解器（``e2m2e.algorithm.transfer.solve_lambert``，Izzo 算法）
 设计一条地月转移轨道，沿转移弧插值得到轨迹并绘制 3D 图。
@@ -49,8 +49,8 @@ def main() -> None:
 
     from e2m2e.algorithm.transfer import solve_lambert
 
-    # 1. 构造二体 Lambert 问题：低轨 → 月球距离处，5 天转移
-    print("\n1. 二体 Lambert：LEO → 月球距离，转移时间 5 天")
+    # 1. 构造二体 Lambert 问题：从低轨到月球距离处，5 天转移
+    print("\n1. 二体 Lambert：由 LEO 到月球距离，转移时间 5 天")
     mu_earth = 398600.4415  # 地球引力常数 (km^3/s^2)
     r0 = np.array([6578.0, 0.0, 0.0])  # LEO 半径 (km)
     rf = np.array([384400.0, 0.0, 0.0])  # 月球距离 (km)
@@ -60,7 +60,7 @@ def main() -> None:
     print(f"   出发速度 v0 = {np.round(sol.v0, 3)} km/s")
     print(f"   到达速度 vf = {np.round(sol.vf, 3)} km/s")
 
-    # 2. 沿转移弧插值出轨迹（v0 出发 → 自由飞行 → vf 到达）
+    # 2. 沿转移弧插值出轨迹（先以 v0 出发，再自由飞行，最后以 vf 到达）
     print("\n2. 插值转移轨迹")
     n = 200
     t = np.linspace(0.0, tof, n)

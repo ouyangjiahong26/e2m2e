@@ -2,17 +2,17 @@
 
 对应 qiao ``Subfunction/fft_operator`` 与 ``Subfunction/fft2num``：
 
-- :class:`FFTComponent` —— 一个频域分量 ``s·sin(omega t) + c·cos(omega t)``；
-- :func:`naff_available` —— 通过 ``shutil.which`` 探测外部 ``naff_uv``
-  Fortran 可执行文件；
-- :func:`detect_naff` —— 调用外部 NAFF；不可用时抛 :class:`RuntimeError`；
-- :func:`fft_extract` —— 纯 NumPy FFT 实现的频率提取（默认后端），返回
-  按振幅排序的 ``FFTComponent`` 列表；
-- :func:`frequency_match` —— 把检测到的频率匹配到预计算基频表；
-- :func:`reconstruct_signal` / :func:`reconstruct_derivative` —— 从
+- :class:`FFTComponent`：一个频域分量 ``s·sin(omega t) + c·cos(omega t)``。
+- :func:`naff_available`：通过 ``shutil.which`` 探测外部 ``naff_uv``
+  Fortran 可执行文件。
+- :func:`detect_naff`：调用外部 NAFF。不可用时抛 :class:`RuntimeError`。
+- :func:`fft_extract`：纯 NumPy FFT 实现的频率提取（默认后端），返回
+  按振幅排序的 ``FFTComponent`` 列表。
+- :func:`frequency_match`：把检测到的频率匹配到预计算基频表。
+- :func:`reconstruct_signal` / :func:`reconstruct_derivative`：从
   FFT 频域表示重构时域信号（或其导数）。
 
-NAFF 检测只在调用方显式调用 :func:`detect_naff` 时触发；本模块其余函数
+NAFF 检测只在调用方显式调用 :func:`detect_naff` 时触发。本模块其余函数
 不强制依赖 NAFF 可用性，从而保证 ``import e2m2e.algorithm.normal_form``
 在任何环境都能正常工作。
 """
@@ -26,7 +26,7 @@ import numpy as np
 import numpy.typing as npt
 
 #: 外部 NAFF 可执行文件名（按 qiao ``FrequencyMatch._find_naff_binary``）。
-#: 通过 ``shutil.which`` 在 ``PATH`` 中探测；亦可由环境变量 ``NAFF_BINARY``
+#: 通过 ``shutil.which`` 在 ``PATH`` 中探测。亦可由环境变量 ``NAFF_BINARY``
 #: 显式指定。
 _NAFF_BINARY_CANDIDATES: tuple[str, ...] = ("naff_uv", "NUAA.exe", "naff")
 
@@ -97,11 +97,11 @@ def detect_naff(
     Args:
         times: 等距采样时间序列，形状 ``(N,)``。
         data: 与 ``times`` 对应的实信号，形状 ``(N,)``。
-        n_components: NAFF 期望返回的分量数（透传给控制文件第 8 行）。
+        n_components: NAFF 期望返回的分量数（原样传递给控制文件第 8 行）。
         timeout: NAFF 调用超时（秒）。
 
     Returns:
-        按振幅降序排列的 :class:`FFTComponent` 列表；直流分量（``omega=0``）
+        按振幅降序排列的 :class:`FFTComponent` 列表。直流分量（``omega=0``）
         始终位于首位。
 
     Raises:
@@ -139,7 +139,7 @@ def detect_naff(
         def _confined(name: str) -> Path:
             """临时文件路径解析后必须仍在 tmp 内（防路径穿越）。
 
-            name 为本函数内写死的字面量，校验对当前调用恒真；保留它是
+            name 为本函数内硬编码的字面量，校验对当前调用恒真。保留它是
             安全门禁对该写入口的显式约束，改动文件名时校验随之生效。
             """
             path = (tmp_root / name).resolve()
@@ -202,7 +202,7 @@ def detect_naff(
 
 
 # ---------------------------------------------------------------------------
-# FFT 回退实现（NAFF 不可用时）
+# FFT 降级实现（NAFF 不可用时）
 # ---------------------------------------------------------------------------
 
 
@@ -215,8 +215,8 @@ def fft_extract(
 ) -> list[FFTComponent]:
     """用 NumPy FFT 提取时间序列的主要频率分量（NAFF 不可用时的降级路径）。
 
-    算法：去均值 → Hanning 窗 → FFT → 取正频率 → 找 ``n_components``
-    个最大幅值 → 二次谱插值校正（提高频率估计精度）→ 构造
+    算法：先去均值并加 Hanning 窗，做 FFT 后取正频率，找出 ``n_components``
+    个最大幅值，再做二次谱插值校正（提高频率估计精度），最后构造
     :class:`FFTComponent`。
 
     与真正的 NAFF 相比，FFT 路径的频率估计误差量级为 ``Delta f / N``，在
@@ -227,11 +227,11 @@ def fft_extract(
         times: 等距采样时间序列。
         data: 同形状实信号。
         n_components: 保留分量数。``None`` 时取 ``min(N // 2, 50)``，
-            并去掉直流项；显式给定 ``0`` 或负数返回空列表。
+            并去掉直流项。显式给定 ``0`` 或负数返回空列表。
         detrend: 是否先减去均值再变换。
 
     Returns:
-        按振幅降序排列的 :class:`FFTComponent`` 列表；直流分量始终位于
+        按振幅降序排列的 :class:`FFTComponent` 列表。直流分量始终位于
         首位（若信号均值非零）。
     """
     t = np.asarray(times, dtype=float).ravel()
@@ -286,7 +286,7 @@ def fft_extract(
     for k in top_idx:
         omega = float(pos_freqs[k])
         mag = float(pos_amps[k]) / (n * cg)  # 复原振幅
-        # 二次谱插值：使用 k±1 三点；校正后频率更接近真值
+        # 二次谱插值：使用 k±1 三点，校正后频率更接近真值
         if 1 <= k < pos_amps.size - 1:
             a_prev = float(pos_amps[k - 1])
             a_curr = mag * n * cg  # 用原始幅值做比值
@@ -299,7 +299,7 @@ def fft_extract(
                 df = (2.0 * np.pi * fs) / n
                 omega = omega + delta * df
 
-        # 复原正弦/余弦分量（同一幅值下给 ``amp_c`` 一个保守的全幅分配；
+        # 复原正弦/余弦分量（同一幅值下给 ``amp_c`` 一个保守的全幅分配，
         # 调用方可通过 :func:`frequency_match`/线性回归再做精细分配）
         components.append(
             FFTComponent(
@@ -388,7 +388,7 @@ def reconstruct_signal(
     """从 FFT 频域表示重构时域信号 ``X(t) = Sigma s·sin(omega t) + c·cos(omega t)``。
 
     对应 qiao ``FFT_X``。当所有 ``amp_s == 0`` （FFT 路径常见情况）时，
-    该函数退化为余弦和；一般配合 :func:`least_squares_sin_cos_fit`
+    该函数退化为余弦和。一般配合 :func:`least_squares_sin_cos_fit`
     精细分配 ``(amp_s, amp_c)`` 后使用。
 
     Args:
@@ -521,15 +521,15 @@ def extract_frequencies(
     Args:
         times: ``(N,)`` 时间数组。
         data: ``(N,)`` 信号数组。
-        n_components: NAFF/FFT 保留分量数；``None`` 时取 ``min(N // 2, 50)``。
+        n_components: NAFF/FFT 保留分量数。``None`` 时取 ``min(N // 2, 50)``。
         prefer: ``"naff"`` / ``"fft"`` 之一，默认 ``"fft"``。选定
             ``"naff"`` 而二进制不可用或调用失败时抛 :class:`RuntimeError`
-            （ADR 0020 决策 4：资源缺失报错，不隐式降级；ADR 0025 废除
+            （ADR 0020 决策 4：资源缺失报错，不隐式降级，ADR 0025 废除
             ``"auto"``）。
 
     Returns:
-        ``(components, backend)`` —— ``components`` 是 :class:`FFTComponent`
-        列表；``backend`` 是 ``"naff"`` 或 ``"fft"``，便于调用方记录诊断。
+        ``(components, backend)``，其中 ``components`` 是 :class:`FFTComponent`
+        列表。``backend`` 是 ``"naff"`` 或 ``"fft"``，便于调用方记录诊断。
     """
     if prefer not in {"naff", "fft"}:
         raise ValueError(f"prefer 必须是 naff/fft，得到 {prefer!r}")

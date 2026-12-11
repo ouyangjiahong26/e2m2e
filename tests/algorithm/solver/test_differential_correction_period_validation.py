@@ -145,8 +145,8 @@ class TestCorrectionNormTermination:
     def test_correction_history_tracked(self, dro_corrector):
         """测试修正量历史被正确追踪"""
         x0 = DRO_X0
-        # 种子即周期解（1 次迭代收敛，无修正量记录）；扰动 vy0 5% 使牛顿法
-        # 走多步，才有修正量历史可追踪
+        # 种子即周期解（1 次迭代收敛，无修正量记录）。扰动 vy0 5% 使牛顿法
+        # 迭代多步，才有修正量历史可追踪
         orbit = Orbit(
             states=[[x0, 0.0, 0.0, 0.0, DRO_VY0 * 0.95, 0.0]],
             times=[0],

@@ -28,7 +28,7 @@ _MOON_DIST = 384400.0  # km(近似)
 
 
 def _earth_step1_single(pos, mu_perturber):
-    """用地球 Love 数对单个扰动体跑 solid_tide_step1(测试便捷封装)。"""
+    """用地球 Love 数对单个扰动体调用 solid_tide_step1(测试便捷封装)。"""
     return solid_tide_step1(
         [(pos, mu_perturber)],
         k_love=_K_EARTH,
@@ -55,9 +55,9 @@ class TestSolidTideStep1:
         pos = np.array([_MOON_DIST, 0.0, 0.0])
         deltaC, deltaS = _earth_step1_single(pos, _MOON_MU)
 
-        # 量级 sanity:1e-10 到 1e-7
+        # 量级合理性检查:1e-10 到 1e-7
         assert 1e-10 < abs(deltaC[2, 0]) < 1e-7
-        # P20(lat=0) < 0 → Delta C20 < 0
+        # P20(lat=0) < 0，故 Delta C20 < 0
         assert deltaC[2, 0] < 0.0
 
     def test_delta_s20_zero_for_m_zero(self):
@@ -80,14 +80,15 @@ class TestSolidTideStep1:
         pos = np.array([_MOON_DIST * 0.7, _MOON_DIST * 0.7, 0.0])  # lon=45°
         deltaC, deltaS = _earth_step1_single(pos, _MOON_MU)
 
-        # lon=45°, m=2: cos(2·45°)=cos(90°)=0 → Delta C22 approx 0; sin(90°)=1 → Delta S22 != 0
+        # lon=45°, m=2: cos(2·45°)=cos(90°)=0，故 Delta C22 approx 0。
+        # sin(90°)=1，故 Delta S22 != 0
         assert abs(deltaS[2, 2]) > 1e-12
 
     def test_delta_scales_with_perturber_mass_ratio(self):
         """Delta C 与扰动天体 GM 成正比(Sun 比 Moon 贡献大但距离远)。"""
         pos = np.array([_MOON_DIST, 0.0, 0.0])
         deltaC_moon, _ = _earth_step1_single(pos, _MOON_MU)
-        # GM 翻倍 → Delta C 翻倍(线性)
+        # GM 翻倍，Delta C 也翻倍(线性)
         deltaC_double, _ = _earth_step1_single(pos, 2.0 * _MOON_MU)
 
         np.testing.assert_allclose(deltaC_double[2, 0], 2.0 * deltaC_moon[2, 0], rtol=1e-12)
@@ -242,7 +243,7 @@ class TestMoonSolidTideStep1:
         np.testing.assert_allclose(ratio, expected_ratio, rtol=1e-6)
 
     def test_moon_no_degree4_contribution(self):
-        """月球无弹性 3 阶位移(k_plus=None)→ n=4 全零。"""
+        """月球无弹性 3 阶位移(k_plus=None)，故 n=4 全零。"""
         earth_pos = np.array([_MOON_DIST, 0.0, 0.0])
         dC, dS = solid_tide_step1(
             [(earth_pos, _EARTH_MU)],
@@ -296,7 +297,7 @@ class TestSolidTideStep2:
         assert deltaC[0, 0] == 0.0
         assert deltaC[1, 0] == 0.0
         assert deltaC[3, 0] == 0.0
-        assert deltaC[4, 0] == 0.0  # Step2 不写 (4,m);Step1 才写
+        assert deltaC[4, 0] == 0.0  # Step2 不写 (4,m)，Step1 才写
 
     def test_delta_varies_with_time(self):
         """潮汐频率相关项随时间变化(Delaunay 幅角时变)。"""
@@ -315,7 +316,7 @@ class TestPoleTide:
     """极潮(固体极潮 IERS p.65 + Desai 海洋极潮 TN32 §6.3)。
 
     迁移 GMAT IncrementEarthTide 的极潮段:只影响 (2,1)。
-    m1 = xp - xp_bar;m2 = -(yp - yp_bar);xp_bar/yp_bar 是 IERS p.84 长期漂移模型。
+    m1 = xp - xp_bar，m2 = -(yp - yp_bar)，xp_bar/yp_bar 是 IERS p.84 长期漂移模型。
     量级 ~1e-9(GMAT 系数 1.333e-9 / 2.2344e-10)。
     xp/yp 单位 arcsec。
     """

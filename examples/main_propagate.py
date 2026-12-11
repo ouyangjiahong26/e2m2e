@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""main_propagate —— 轨道预报示例
+"""main_propagate：轨道预报示例
 
 用高精度力模型（``ForceModel.from_config`` + ``propagate``）从一条 Halo
 轨道的初始状态外推 60 天，绘制预报轨迹。
@@ -53,7 +53,7 @@ def main() -> None:
 
     # 1. 设计一条短弧 Halo 作为预报起点（duration=0.02 年 approx 7.3 天）
     print("\n1. 设计 L2 Halo 短弧（提供初始状态与力模型）")
-    # 摄动开关：太阳第三体引力 + 地月非球形（10 阶）+ 炮弹模型光压
+    # 摄动开关：太阳第三体引力 + 地月非球形（10 阶）+ 炮弹光压模型
     perturbation = {
         "sun_body": 1,
         "planets": 0,
@@ -81,7 +81,7 @@ def main() -> None:
     )
     print(f"   初始状态 = {np.round(result.initial_state, 3)}")
 
-    # 2. 复用设计链路的力模型，从初始状态外推 60 天
+    # 2. 复用轨道设计计算流程的力模型，从初始状态外推 60 天
     print("\n2. 高精度外推 60 天（日/月/行星引力 + 光压 + 地球/月球非球形）")
     from e2m2e.algorithm.coordinate.coordinate_system import CoordinateSystem
     from e2m2e.algorithm.coordinate.standard_axes import ICRSAxes
@@ -91,7 +91,7 @@ def main() -> None:
     from e2m2e.algorithm.forces import ForceModel
     from e2m2e.data.kernels.manager import SPICEManager
 
-    # design_orbit 自动加载了 SPICE 内核并构造系统；这里重建独立系统。
+    # design_orbit 自动加载了 SPICE 内核并构造系统。这里重建独立系统。
     # 直接构造星历系统 + 力模型
     _spice = SPICEManager()
     load_design_kernels(_spice, default_kernel_dir())

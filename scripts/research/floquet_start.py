@@ -1,12 +1,12 @@
-"""Floquet 起点基（#995）。
+"""起始变换 B0（#995）。
 
 研究包 ``dro_ephem_model_20261206`` 的 ``core/dm_propagate.m``、
 ``substitute/dm_seed_floquet.m`` 与 ``substitute/dm_floquet.m`` 按 Python 重写：
-在对称于零的窗口上带 STM 传播 S46m 初值，做 NAFF 与格点识别，构造起点基 B0
-与常数标准型 D。产物是 #992 长期 B 的输入。
+在对称于零的窗口上带 STM 传播 S46m 初值，做 NAFF 与格点识别，构造起始变换 B0
+与常数标准形 D。写出的结果文件是 #992 长期准 Floquet 变换 B(t) 的输入。
 
 B0 的列序是 p0、f0、面内 Q/P、面外 Q/P，D 是剪切对加两个椭圆对的直和。
-B(t) = PhiRot(t) B0 exp(-D t) 有界且准周期。
+B(t) = PhiRot(t) B0 exp(-D t) 有界且拟周期。
 
 NAFF 复用 ``scripts.research.ephem_dro_reference`` 的实现（#991），格点分类来自
 ``scripts.research.dro_model.lattice``，数值内核沿用 ``scripts.research.ephem_dro_kernel``（#990）。
@@ -18,7 +18,7 @@ NAFF 复用 ``scripts.research.ephem_dro_reference`` 的实现（#991），格�
 
 ``SPICE_KERNEL_DIR`` 指向含 ``de430.bsp`` 的目录，不设时取 ``kernels/de430.bsp``。
 ``--workers`` 控制并行进程数，缺省取 CPU 逻辑核数。±60 年窗口的传播在 384 核机器上
-约 5 分钟，顺序单次打靶约 35 分钟。默认 pytest 不跑长弧，只覆盖短窗口、解析合成窗口与产物。
+约 5 分钟，顺序单次打靶约 35 分钟。默认 pytest 不执行长弧，只覆盖短窗口、解析合成窗口与结果文件。
 """
 
 from __future__ import annotations
@@ -106,10 +106,11 @@ __all__ = [
     "write_products",
 ]
 
-#: 2x2 辛形式，起点基的每一对模态向量用。
+#: 2x2 辛形式，起始变换的每一对模态向量用。
 _J2 = np.array([[0.0, 1.0], [-1.0, 0.0]])
-#: 起点基与长期 B 的目标辛形式 blkdiag(J2, J2, J2)，列序 (q1, p1, q2, p2, q3, p3)。
-#: 长期 B（#992）共用这一个定义。
+#: 起始变换与长期准 Floquet 变换 B(t) 的目标辛形式 blkdiag(J2, J2, J2)，列序
+#: (q1, p1, q2, p2, q3, p3)。
+#: 长期准 Floquet 变换 B(t)（#992）共用这一个定义。
 J_S = np.block(
     [[_J2, np.zeros((2, 4))], [np.zeros((2, 2)), _J2, np.zeros((2, 2))], [np.zeros((2, 4)), _J2]]
 )
@@ -127,7 +128,7 @@ NAFF_TERMS = {"main_line": 60, "substitute": 150, "vertical": 40, "in_plane": 60
 #: 调用共用 NAFF 时显式给出的设置，取值与 ephem_dro_reference 的缺省值一致。
 #: NAFF 窗函数 ``(1 + cos(2 pi tau / T))^p`` 的指数 p。
 NAFF_WINDOW_POWER = 2
-#: 已提取的线两侧不再取峰的范围，单位 Rayleigh 分辨率。
+#: 已提取的谱线两侧不再取峰的范围，单位 Rayleigh 分辨率。
 NAFF_MIN_SEPARATION = 0.5
 #: 残差峰值低于 ``tolerance × 初始残差峰值`` 时停止提取。
 NAFF_TOLERANCE = 1e-14
@@ -148,15 +149,15 @@ _MANIFEST_NAME = "manifest.json"
 
 
 class FloquetStartError(RuntimeError):
-    """起点基构造失败：窗口逃逸，或在初值附近找不到低阶模态线。"""
+    """起始变换构造失败：窗口逃逸，或在初值附近找不到低阶模态谱线。"""
 
 
 @dataclass(frozen=True)
 class PresetExpectation:
-    """研究包 pipeline/dm_presets.m 给出的 S46m 核对值。
+    """研究包 pipeline/dm_presets.m 给出的 S46m 研究记录。
 
     三个频率取自 ``ephem_dro_reference`` 的参考轨道预设 ``S46M_PRESET.expect``，
-    起点基与参考轨道不各自记一份。
+    起始变换与参考轨道不各自记一份。
 
     Attributes:
         omega_d: 格点基频，rad/TU。
@@ -171,7 +172,7 @@ class PresetExpectation:
     lambda0: float = 44.122
 
 
-#: S46m 的核对值。
+#: S46m 的研究记录。
 S46M_EXPECT = PresetExpectation()
 
 
@@ -188,12 +189,12 @@ class SymmetricWindow:
         c0: 零时刻的旋转轴，形状 ``(3, 3)``，列序 ex、ey、ez。
         moon_distance: 地月距，LU，形状 ``(N,)``。
         escaped: 网格上是否出现过低于 2000 km 的月心距。
-        relative_symplectic_defect: 旋转系 STM 的相对辛缺陷，口径同研究包
+        relative_symplectic_defect: 旋转系 STM 的相对辛缺陷，定义同研究包
             dm_propagate：每 500 点取样，取 ``||P^T J P - J||_F / max(1, ||P||_2^2)`` 的最大值。
         half_years: 半窗长度，年。
         dt_tu: 网格步长，TU。
         kernel_path: DE430 内核路径。
-        macro_days: GBS 宏步，天。
+        macro_days: GBS 宏步长，天。
         gbs_sequence: GBS 子步序列。
         processes: 传播用的进程数，1 表示顺序单次打靶。
         blocks: 每个方向的时间块数，1 表示不分块。
@@ -226,7 +227,7 @@ class SymmetricWindow:
         return (self.t.size - 1) // 2
 
     def summary(self) -> WindowSummary:
-        """传播的摘要，随起点基写进产物。"""
+        """传播的摘要，随起始变换写进结果文件。"""
         return WindowSummary(
             x0=self.x[self.k0].copy(),
             c0=self.c0.copy(),
@@ -260,7 +261,7 @@ class WindowSummary:
         stm_symplectic_defect: 旋转系 STM 的相对辛缺陷。
         mean_km: 相对月球的平均距离，km。
         kernel_path: DE430 内核路径。
-        macro_days: GBS 宏步，天。
+        macro_days: GBS 宏步长，天。
         gbs_sequence: GBS 子步序列。
         processes: 传播用的进程数，1 表示顺序单次打靶。
         blocks: 每个方向的时间块数，1 表示不分块。
@@ -312,14 +313,14 @@ def propagate_symmetric_window(
         kernel_path: DE430 内核路径，缺省取 ``SPICE_KERNEL_DIR`` 下的 de430.bsp。
         processes: 进程数，缺省取 ``os.cpu_count()``。
         blocks: 每个方向的时间块数，缺省按窗口长度取，每块不超过 2 步。
-        tolerance: 分块锚定打靶的块间连续性判据，缺省 :data:`CONTINUITY_TOLERANCE`。
+        tolerance: 分块锚定多重打靶的块间连续性判据，缺省 :data:`CONTINUITY_TOLERANCE`。
 
     Returns:
         窗口上的状态、旋转系坐标与旋转系 STM。
 
     Raises:
         ValueError: 初值形状不对或含非有限值，半窗、步长、进程数或时间块数不为正。
-        ShootingError: 分块打靶没有收敛，或传播结果含非有限值。
+        ShootingError: 分块锚定多重打靶没有收敛，或传播结果含非有限值。
     """
     x0 = np.asarray(x0, dtype=float)
     if x0.shape != (6,):
@@ -414,30 +415,30 @@ def propagate_symmetric_window(
 
 @dataclass(frozen=True, eq=False)
 class FloquetStart:
-    """Floquet 起点基与常数标准型。
+    """起始变换 B0 与常数标准形。
 
     Attributes:
-        b0: 起点基，形状 ``(6, 6)``，列序 p0、f0、面内 Q/P、面外 Q/P。
-        d: 常数标准型，形状 ``(6, 6)``。
+        b0: 起始变换，形状 ``(6, 6)``，列序 p0、f0、面内 Q/P、面外 Q/P。
+        d: 常数标准形，形状 ``(6, 6)``。
         kappa: 剪切系数。
         nu_p: 面内椭圆频率，rad/TU，正。
         nu_v: 面外椭圆频率，rad/TU，正。
         omega_d: 格点基频，rad/TU。
-        mu_p: 面内模态线的带符号指数，rad/TU。
-        mu_v: 面外模态线的带符号指数，rad/TU。
+        mu_p: 面内模态谱线的带符号指数，rad/TU。
+        mu_v: 面外模态谱线的带符号指数，rad/TU。
         krein_p: 面内椭圆对的 Krein 符号。
         krein_v: 面外椭圆对的 Krein 符号。
         hamiltonian_sign_p: 面内模态的 Hamiltonian 符号。
         hamiltonian_sign_v: 面外模态的 Hamiltonian 符号。
-        line_p: 面内模态线的频率，rad/TU。
-        line_v: 面外模态线的频率，rad/TU。
+        line_p: 面内模态谱线的频率，rad/TU。
+        line_v: 面外模态谱线的频率，rad/TU。
         p0_fourier_angle: 切向 p0 的方向与 Fourier 切向的夹角，rad。
-        tangent_scale_imag_ratio: 主线定标因子的虚部与实部之比。
+        tangent_scale_imag_ratio: 基频谱线定标因子的虚部与实部之比。
         gram_eigenvalues: 窗口 Gram 矩阵的特征值，降序。
         p0_alignment: 对偶基第一列与 p0 的对齐度。
         tangent_check: ``Phi·p0`` 与 Fourier 切向解的最大相对差。
         symplectic_defect_b0: ``B0^T J B0 - J_s`` 的 Frobenius 范数，B0 已做辛 Gram-Schmidt。
-        symplectic_defect_raw: 辛 Gram-Schmidt 之前原始基的辛缺陷，口径同研究包 dm_floquet。
+        symplectic_defect_raw: 辛 Gram-Schmidt 之前原始基的辛缺陷，定义同研究包 dm_floquet。
         col_max: ``B(t)`` 各列范数的最大值。
         norm_max: ``B(t)`` 谱范数的最大值，每 50 点取样。
         col_rms_by_decile: ``B(t)`` 各列范数按十个等分时段的均方根，形状 ``(6, 10)``。
@@ -483,7 +484,7 @@ def build_floquet_start(
     processes: int | None = None,
     blocks: int | None = None,
 ) -> FloquetStart:
-    """从初值出发生成 Floquet 起点基。
+    """从初值出发生成起始变换 B0。
 
     Args:
         x0: 初值，地心 J2000，形状 ``(6,)``，零时刻。
@@ -495,7 +496,7 @@ def build_floquet_start(
         blocks: 每个方向的时间块数，缺省按窗口长度取，每块不超过 2 步。
 
     Returns:
-        起点基、常数标准型与诊断量。
+        起始变换、常数标准形与诊断量。
     """
     window = propagate_symmetric_window(
         x0, half_years, dt_tu, kernel_path=kernel_path, processes=processes, blocks=blocks
@@ -509,7 +510,7 @@ def floquet_start_from_window(
     *,
     processes: int | None = None,
 ) -> FloquetStart:
-    """在已传播的对称窗口上构造 Floquet 起点基。
+    """在已传播的对称窗口上构造起始变换 B0。
 
     Args:
         window: 对称窗口上的传播结果。
@@ -517,13 +518,13 @@ def floquet_start_from_window(
         processes: NAFF 的并行进程数，缺省取 ``os.cpu_count()``。
 
     Returns:
-        起点基、常数标准型与诊断量。
+        起始变换、常数标准形与诊断量。
 
     Raises:
-        FloquetStartError: 窗口逃逸，或在初值附近找不到低阶模态线。
+        FloquetStartError: 窗口逃逸，或在初值附近找不到低阶模态谱线。
     """
     if window.escaped:
-        raise FloquetStartError("传播窗口内轨道逃逸，月心距低于 2000 km，不构造起点基。")
+        raise FloquetStartError("传播窗口内轨道逃逸，月心距低于 2000 km，不构造起始变换。")
     if window.t.size <= max(NAFF_TERMS.values()):
         raise ValueError(
             f"窗口有 {window.t.size} 个采样点，不多于 NAFF 的最大项数 "
@@ -547,7 +548,7 @@ def floquet_start_from_window(
                 )
             except FloquetStartError:
                 continue
-    raise FloquetStartError(f"在初值 {guess.tolist()} 附近没有找到低阶模态线。")
+    raise FloquetStartError(f"在初值 {guess.tolist()} 附近没有找到低阶模态谱线。")
 
 
 @dataclass(frozen=True, eq=False)
@@ -598,18 +599,18 @@ def _bounded_modes(decomposition: _Decomposition, workers: int) -> _BoundedModes
 
 @dataclass(frozen=True, eq=False)
 class _Decomposition:
-    """替身分解与切向：构造有界子空间与组装起点基用到的中间量。
+    """替身分解与切向：构造有界子空间与组装起始变换用到的中间量。
 
     Attributes:
         window: 对称窗口上的传播结果。
         t: 网格时刻，TU。
         w: 归一化的 Hann^2 窗。
         phi: 旋转系 STM。
-        p0: 切向，方向取窗口 Gram 矩阵的最大特征向量，尺度由主线系数定标。
+        p0: 切向，方向取窗口 Gram 矩阵的最大特征向量，尺度由基频谱线系数定标。
         p_t: ``Phi·p0``，形状 ``(N, 6)``。
         omega_d: 格点基频，rad/TU。
         p0_fourier_angle: p0 的方向与 Fourier 切向的夹角，rad。
-        tangent_scale_imag_ratio: 主线定标因子的虚部与实部之比。
+        tangent_scale_imag_ratio: 基频谱线定标因子的虚部与实部之比。
         gram_eigenvalues: 窗口 Gram 矩阵的特征值，降序。
         tangent_check: ``Phi·p0`` 与 Fourier 切向解的最大相对差。
     """
@@ -630,7 +631,7 @@ class _Decomposition:
 def _decompose(window: SymmetricWindow, workers: int) -> _Decomposition:
     """替身分解与切向 p0。
 
-    主线与四路替身信号的 NAFF 彼此独立，同一批并行执行。
+    基频谱线与四路替身信号的 NAFF 彼此独立，同一批并行执行。
     """
     t = window.t
     phi = window.phi_rot
@@ -638,7 +639,7 @@ def _decompose(window: SymmetricWindow, workers: int) -> _Decomposition:
     w = (1.0 + np.cos(2.0 * np.pi * (t - t.mean()) / span)) ** NAFF_WINDOW_POWER
     w = w / w.sum()
 
-    # 主线给出 omega_D 与切向定标，四路信号给出 Fourier 切向。
+    # 基频谱线给出 omega_D 与切向定标，四路信号给出 Fourier 切向。
     z1 = window.q[:, 0] + 1j * window.q[:, 1]
     signals = (z1, window.p[:, 0] + 1j * window.p[:, 1], window.q[:, 2], window.p[:, 2])
     main, *lines = parallel_map(
@@ -699,14 +700,14 @@ def _naff(t: np.ndarray, y: np.ndarray, n_terms: int) -> NaffResult:
 
 
 def _naff_task(task: tuple[np.ndarray, np.ndarray, int]) -> NaffResult:
-    """worker 进程内的一次 NAFF，参数是 ``(t, signal, n_terms)``。"""
+    """工作进程内的一次 NAFF，参数是 ``(t, signal, n_terms)``。"""
     return _naff(*task)
 
 
 def _tangent(
     lines: Sequence[NaffResult], classes: Sequence[LatticeResult], t: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Fourier 切向 p0f 与切向解 pT（形状 ``(6, N)``），只用格点线。"""
+    """Fourier 切向 p0f 与切向解 pT（形状 ``(6, N)``），只用格点谱线。"""
     derivative: list[complex] = []
     solution: list[np.ndarray] = []
     for line, lattice_class in zip(lines, classes, strict=True):
@@ -743,10 +744,10 @@ def _tangent(
 def _mode_line(
     line: NaffResult, lattice_class: LatticeResult, omega_d: float, nu_guess: float
 ) -> tuple[float, float]:
-    """最强的非格点线里阶数最低的模态线。
+    """最强的非格点谱线里阶数最低的模态谱线。
 
-    模态线满足 ``omega = s*nu + m*omegaD + k.omegaE``，阶数 ``|m| + |k|_1 <= 3``，
-    ``nu`` 与初值相差不到 0.003。返回线的频率与带符号指数 ``mu = s*nu``。
+    模态谱线满足 ``omega = s*nu + m*omegaD + k.omegaE``，阶数 ``|m| + |k|_1 <= 3``，
+    ``nu`` 与初值相差不到 0.003。返回该谱线的频率与带符号指数 ``mu = s*nu``。
     """
     axis = np.arange(-3, 4)
     mk = np.stack(np.meshgrid(axis, axis, axis, axis, axis, indexing="ij"), axis=-1).reshape(-1, 5)
@@ -756,7 +757,7 @@ def _mode_line(
     ell = mk[:, 0] * omega_d + mk[:, 1:] @ OMEGA_E
 
     free = np.flatnonzero(~lattice_class.is_lattice)
-    # 实信号的共轭线振幅相等，顺序由取整决定。按振幅降序、频率降序排定，取前六条。
+    # 实信号的共轭谱线振幅相等，顺序由取整决定。按振幅降序、频率降序排定，取前六条。
     free = free[np.lexsort((-line.omega[free], -line.amplitude[free]))][:6]
     for j in free:
         best = np.inf
@@ -772,7 +773,7 @@ def _mode_line(
                     mu = float(line.omega[j] - ell[i])
         if np.isfinite(best):
             return omega_line, mu
-    raise FloquetStartError(f"在 {nu_guess:.4f} 附近没有找到低阶模态线。")
+    raise FloquetStartError(f"在 {nu_guess:.4f} 附近没有找到低阶模态谱线。")
 
 
 def _dual(y5: np.ndarray, w: np.ndarray, t: np.ndarray, omega: float) -> np.ndarray:
@@ -809,7 +810,7 @@ def _exp_minus_d(d: np.ndarray, t: np.ndarray) -> np.ndarray:
 
 
 def symplectic_gram_schmidt(b0: np.ndarray) -> np.ndarray:
-    """辛 Gram-Schmidt：把起点基化成严格辛阵，口径同研究包 dm_B_build 的 sgs。
+    """辛 Gram-Schmidt：把起始变换化成严格辛阵，与研究包 dm_B_build 的 sgs 相同。
 
     第一对归一到 ``p0^T J f0 = 1``，后两对依次对前面的对做辛正交化，再归一到
     ``Q^T J P = 1``。对偶向量给出的原始基在两对椭圆向量之间有约 1e-4 的辛
@@ -836,7 +837,7 @@ def _assemble(
     guess: np.ndarray,
     nu_guess: tuple[float, float],
 ) -> FloquetStart:
-    """由模态线、对偶向量与作用量方向组装 B0 与 D。"""
+    """由模态谱线、对偶向量与作用量方向组装 B0 与 D。"""
     t, w, phi, p0, p_t = (
         decomposition.t,
         decomposition.w,
@@ -931,7 +932,7 @@ class AcceptanceCheck:
 
 
 def basis_scale(b0: np.ndarray) -> tuple[float, float]:
-    """起点基的比值 ``r = |B0(:,2)| / |B0(:,1)|`` 与平衡规范尺度 lambda0。"""
+    """起始变换的比值 ``r = |B0(:,2)| / |B0(:,1)|`` 与平衡规范尺度 lambda0。"""
     ratio = float(np.linalg.norm(b0[:, 1]) / np.linalg.norm(b0[:, 0]))
     return ratio, LAMBDA0_REF * float(np.sqrt(ratio / RATIO_REF))
 
@@ -944,11 +945,11 @@ def _relative(value: float, expected: float) -> float:
 def evaluate_acceptance(
     result: FloquetStart, expected: PresetExpectation = S46M_EXPECT
 ) -> tuple[AcceptanceCheck, ...]:
-    """按任务要求的验收标准逐条判定起点基。
+    """按任务要求的验收标准逐条判定起始变换。
 
     Args:
-        result: 起点基构造结果。
-        expected: 核对值，缺省取研究包 dm_presets 的 S46m。
+        result: 起始变换构造结果。
+        expected: 研究记录，缺省取研究包 dm_presets 的 S46m。
 
     Returns:
         逐条判定，含实测值、判据与结论。
@@ -1026,7 +1027,7 @@ def format_report(result: FloquetStart, checks: Sequence[AcceptanceCheck]) -> st
         f"Krein 符号 面内 {result.krein_p:+.0f}、面外 {result.krein_v:+.0f}，"
         f"Hamiltonian 符号 面内 {result.hamiltonian_sign_p:+.0f}、"
         f"面外 {result.hamiltonian_sign_v:+.0f}",
-        f"格点线 面内 {result.line_p:.9f}、面外 {result.line_v:.9f}",
+        f"格点谱线 面内 {result.line_p:.9f}、面外 {result.line_v:.9f}",
         f"窗口 ±{propagation.half_years:g} 年，{propagation.samples} 点，"
         f"平均月心距 {propagation.mean_km:.0f} km",
     ]
@@ -1047,14 +1048,14 @@ def write_products(
     *,
     checks: Sequence[AcceptanceCheck] = (),
 ) -> Path:
-    """把起点基写成 npz 与 manifest，返回 manifest 路径。
+    """把起始变换写成 npz 与 manifest，返回 manifest 路径。
 
-    manifest 记录初值、窗口、步长、内核与积分器设置、NAFF 与格点设置、核对值、
-    诊断量、验收判定与产物文件的校验和。
+    manifest 记录初值、窗口、步长、内核与积分器设置、NAFF 与格点设置、研究记录、
+    诊断量、验收判定与结果文件的校验和。
 
     Args:
-        result: 起点基构造结果。
-        out_dir: 产物目录，不存在时创建。
+        result: 起始变换构造结果。
+        out_dir: 结果文件目录，不存在时创建。
         checks: 验收判定，写进 manifest。
 
     Returns:
@@ -1201,17 +1202,17 @@ def write_products(
 
 
 def load_products(manifest_path: str | os.PathLike[str]) -> FloquetStart:
-    """按 manifest 读回起点基，先核对产物文件的校验和。
+    """按 manifest 读回起始变换，先核对结果文件的校验和。
 
     Args:
-        manifest_path: manifest 路径，产物文件在同一目录。
+        manifest_path: manifest 路径，结果文件在同一目录。
 
     Returns:
-        起点基构造结果。
+        起始变换构造结果。
 
     Raises:
         SchemaVersionError: manifest 的 schema 不是本版本接受的编号。
-        ChecksumMismatchError: 产物文件缺失或校验和与 manifest 不符。
+        ChecksumMismatchError: 结果文件缺失或校验和与 manifest 不符。
     """
     manifest_path = Path(manifest_path)
     read_manifest(manifest_path, tool="floquet_start")
@@ -1265,14 +1266,14 @@ def load_products(manifest_path: str | os.PathLike[str]) -> FloquetStart:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """命令行入口：``--run`` 生成 S46m 的起点基并写出产物，全部验收判定通过返回 0。"""
-    parser = argparse.ArgumentParser(description="S46m 的 Floquet 起点基（#995）。")
-    parser.add_argument("--run", action="store_true", help="传播 ±60 年窗口并构造起点基")
+    """命令行入口：``--run`` 生成 S46m 的起始变换并写出结果文件，全部验收判定通过返回 0。"""
+    parser = argparse.ArgumentParser(description="S46m 的 Floquet 起始变换（#995）。")
+    parser.add_argument("--run", action="store_true", help="传播 ±60 年窗口并构造起始变换")
     parser.add_argument(
         "--output",
         type=Path,
         default=_ROOT / "scripts" / "research" / "output" / "floquet_start_s46m",
-        help="产物目录",
+        help="结果文件目录",
     )
     parser.add_argument(
         "--kernel", default=None, help="DE430 内核路径，缺省取 SPICE_KERNEL_DIR 下的 de430.bsp"
@@ -1294,10 +1295,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         load_products(manifest)
     except ValueError as error:
-        print(f"产物校验失败：{error}")
+        print(f"结果文件校验失败：{error}")
         return 1
     print(format_report(result, checks))
-    print(f"产物：{manifest}")
+    print(f"结果文件：{manifest}")
     return 0 if all(check.passed for check in checks) else 1
 
 

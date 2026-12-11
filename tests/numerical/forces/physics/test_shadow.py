@@ -1,8 +1,8 @@
 """ConicalShadowModel 圆锥阴影模型的几何物理验证。
 
-覆盖纯几何路径：全光照、深本影、半影（透镜公式对照）、环食、守卫分支、
+覆盖纯几何路径：全光照、深本影、半影（透镜公式对照）、环食、检查分支、
 解析边界时刻与双遮挡时域区间，以及多遮挡体合成（GMT-6543）与多体误差界。
-构造与半径表契约见 ``contract/test_shadow.py``。
+构造与半径表的约定见 ``contract/test_shadow.py``。
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ _R_SUN = SUN.mean_radius_km
 
 
 def test_body_flux_factor_full_sun_returns_one() -> None:
-    """SC 远离遮挡体、日体角距远大于视角径之和 → 全光照 1.0。"""
+    """SC 远离遮挡体、日体角距远大于视角径之和时返回全光照 1.0。"""
     model = ConicalShadowModel()
     sun_pos = np.array([0.0, 0.0, 0.0])
     body_pos = np.array([AU_KM, 0.0, 0.0])
@@ -37,11 +37,11 @@ def test_body_flux_factor_full_sun_returns_one() -> None:
 
 
 def test_body_flux_factor_deep_umbra_returns_zero() -> None:
-    """SC 在遮挡体背日轴上、深本影锥内 → 0.0。"""
+    """SC 在遮挡体背日轴上、深本影锥内时光照份额为 0.0。"""
     model = ConicalShadowModel()
     sun_pos = np.array([0.0, 0.0, 0.0])
     body_pos = np.array([AU_KM, 0.0, 0.0])
-    # 地球背日侧 ~地月距离处，c=0 < b-a → 本影
+    # 地球背日侧 ~地月距离处，c=0 < b-a，属于本影
     sc_pos = np.array([AU_KM + 384000.0, 0.0, 0.0])
 
     flux = model._body_flux_factor(sc_pos, body_pos, sun_pos, _R_EARTH, _R_SUN)
@@ -49,7 +49,7 @@ def test_body_flux_factor_deep_umbra_returns_zero() -> None:
 
 
 def _lens_overlap_flux(a: float, b: float, c: float) -> float:
-    """独立参考：两圆（角径 a、b、圆心距 c）重叠面积的可见份额。
+    """独立参考：两圆（角径 a、b、圆心距 c）重叠面积的光照份额。
 
     标准透镜面积公式（与 GMAT 的 x-y 表述代数等价但形式不同，作交叉验证）。
     """
@@ -62,11 +62,11 @@ def _lens_overlap_flux(a: float, b: float, c: float) -> float:
 
 
 def test_body_flux_factor_penumbra_matches_lens_formula() -> None:
-    """半影区内点 → 0 < flux < 1，与独立透镜面积公式一致（驱动 M&G 面积分支）。"""
+    """半影区内的点给出 0 < flux < 1，与独立透镜面积公式一致（驱动 M&G 面积分支）。"""
     model = ConicalShadowModel()
     sun_pos = np.array([0.0, 0.0, 0.0])
     body_pos = np.array([AU_KM, 0.0, 0.0])
-    # 背日侧 1e6 km、偏轴 5000 km → 半影
+    # 背日侧 1e6 km、偏轴 5000 km，落在半影内
     sc_pos = np.array([AU_KM + 1.0e6, 5000.0, 0.0])
 
     flux = model._body_flux_factor(sc_pos, body_pos, sun_pos, _R_EARTH, _R_SUN)
@@ -85,7 +85,7 @@ def test_body_flux_factor_penumbra_matches_lens_formula() -> None:
 
 
 def test_body_flux_factor_umbra_boundary_cone_tip_is_zero() -> None:
-    """本影锥尖（遮挡体与太阳表现等大、c=0）→ 0.0（验收：本影边界光压=0）。"""
+    """本影锥尖（遮挡体与太阳表现等大、c=0）处取 0.0（验收判据：本影边界光压=0）。"""
     model = ConicalShadowModel()
     sun_pos = np.array([0.0, 0.0, 0.0])
     body_pos = np.array([AU_KM, 0.0, 0.0])
@@ -98,9 +98,9 @@ def test_body_flux_factor_umbra_boundary_cone_tip_is_zero() -> None:
 
 
 def test_body_flux_factor_anteumbra_matches_one_minus_b2_over_a2() -> None:
-    """环形食（遮挡体小于太阳、c <= a-b）→ 1-(b/a)^2。"""
+    """环形食（遮挡体小于太阳、c <= a-b）时取 1-(b/a)^2。"""
     model = ConicalShadowModel()
-    # 小天体（R=1000 km）置于 SC 与太阳之间、在日盘内 → annular
+    # 小天体（R=1000 km）置于 SC 与太阳之间、在日盘内，属于环形食
     sun_pos = np.array([0.0, 0.0, 0.0])
     sc_pos = np.array([1.0e7, 0.0, 0.0])
     body_pos = np.array([1.0e7 - 1.0e5, 0.0, 0.0])
@@ -117,7 +117,7 @@ def test_body_flux_factor_anteumbra_matches_one_minus_b2_over_a2() -> None:
 
 
 def test_body_flux_factor_sunny_side_is_full_sun() -> None:
-    """SC 在遮挡体向日侧（体在 SC 背后）→ 全光照 1.0（c=pi >> a+b）。"""
+    """SC 在遮挡体向日侧（体在 SC 背后）时返回全光照 1.0（c=pi >> a+b）。"""
     model = ConicalShadowModel()
     sun_pos = np.array([0.0, 0.0, 0.0])
     body_pos = np.array([AU_KM, 0.0, 0.0])
@@ -152,12 +152,12 @@ def _shadow_boundary_half_widths(distance_behind_earth: float) -> tuple[float, f
 def test_body_flux_factor_analytic_shadow_boundary_times(
     distance_behind_earth: float,
 ) -> None:
-    """横向匀速穿越时，四个阴影边界时刻的通量与解析公切线一致。
+    """横向匀速穿越时，四个阴影边界时刻的光照份额与解析公切线一致。
 
     航天器在 Earth 背日侧固定轴向距离 d 处沿 y 方向以 1 km/s 运动，
     y(t) = r_penumbra - t。解析公切线给出本影半宽 r_umbra 与半影半宽
     r_penumbra。半影进入、本影进入、本影离开、半影离开的时刻依次为
-    0、(r_p - r_u)、(r_p + r_u)、2 r_p，单位秒。边界通量取值为本影边界 0，
+    0、(r_p - r_u)、(r_p + r_u)、2 r_p，单位秒。边界处光照份额取值为本影边界 0，
     半影外边界 1。
     """
     model = ConicalShadowModel()
@@ -189,11 +189,11 @@ def test_body_flux_factor_analytic_shadow_boundary_times(
 
 
 def test_body_flux_factor_guard_sun_radius_ge_dsun() -> None:
-    """守卫：sun_radius >= satToSunDist（SC 在日冕内）→ 1.0，避免 arcsin 定义域错。"""
+    """检查分支：sun_radius >= satToSunDist（SC 在日冕内）时取 1.0，避免 arcsin 定义域错。"""
     model = ConicalShadowModel()
     sun_pos = np.array([0.0, 0.0, 0.0])
     body_pos = np.array([AU_KM, 0.0, 0.0])
-    # SC 距太阳 1e5 km << sun_radius(695700) → 触发守卫
+    # SC 距太阳 1e5 km << sun_radius(695700)，进入该检查分支
     sc_pos = np.array([1.0e5, 0.0, 0.0])
 
     flux = model._body_flux_factor(sc_pos, body_pos, sun_pos, _R_EARTH, _R_SUN)
@@ -201,11 +201,11 @@ def test_body_flux_factor_guard_sun_radius_ge_dsun() -> None:
 
 
 def test_body_flux_factor_guard_body_radius_ge_dbody() -> None:
-    """守卫：body_radius >= satToBodyDist（SC 在遮挡体内）→ 0.0。"""
+    """检查分支：body_radius >= satToBodyDist（SC 在遮挡体内）时取 0.0。"""
     model = ConicalShadowModel()
     sun_pos = np.array([0.0, 0.0, 0.0])
     body_pos = np.array([AU_KM, 0.0, 0.0])
-    # SC 距地心 1000 km << R_EARTH → 触发守卫
+    # SC 距地心 1000 km << R_EARTH，进入该检查分支
     sc_pos = np.array([AU_KM + 1000.0, 0.0, 0.0])
 
     flux = model._body_flux_factor(sc_pos, body_pos, sun_pos, _R_EARTH, _R_SUN)
@@ -222,37 +222,37 @@ def _combine(model, factors, angular_radii, sep_angles):
 
 
 def test_combine_single_partial_body_passthrough() -> None:
-    """单体部分阴影 → 直接返回该体份额。"""
+    """单体部分阴影时直接返回该体的份额。"""
     model = ConicalShadowModel()
     flux = _combine(model, [0.6], [0.01], [0.0])
     assert flux == pytest.approx(0.6)
 
 
 def test_combine_any_umbra_short_circuits_to_zero() -> None:
-    """任一遮挡体本影（factor=0）→ 总份额 0。"""
+    """任一遮挡体处于本影（factor=0）时总份额为 0。"""
     model = ConicalShadowModel()
     flux = _combine(model, [0.0, 0.5], [0.01, 0.01], [0.0, 0.05])
     assert flux == pytest.approx(0.0)
 
 
 def test_combine_two_partials_non_overlapping_inclusion_exclusion() -> None:
-    """两体部分阴影、日盘上不重叠（a1+a2 < c12）→ f1+f2-1（包容排斥）。"""
+    """两体部分阴影、日盘上不重叠（a1+a2 < c12）时取 f1+f2-1（包容排斥）。"""
     model = ConicalShadowModel()
-    # a1+a2 = 0.02 < c12 = 0.05 → 不重叠
+    # a1+a2 = 0.02 < c12 = 0.05，两圆不重叠
     flux = _combine(model, [0.7, 0.8], [0.01, 0.01], [0.0, 0.05])
     assert flux == pytest.approx(0.7 + 0.8 - 1.0)
 
 
 def test_combine_two_partials_overlapping_takes_min() -> None:
-    """两体部分阴影、日盘上重叠（a1+a2 >= c12）→ min(f1, f2)。"""
+    """两体部分阴影、日盘上重叠（a1+a2 >= c12）时取 min(f1, f2)。"""
     model = ConicalShadowModel()
-    # a1+a2 = 0.02 >= c12 = 0.01 → 重叠
+    # a1+a2 = 0.02 >= c12 = 0.01，两圆重叠
     flux = _combine(model, [0.7, 0.8], [0.01, 0.01], [0.0, 0.01])
     assert flux == pytest.approx(0.7)
 
 
 def test_combine_one_full_one_partial_takes_min() -> None:
-    """一全光照(f=1) + 一部分阴影 → min = 部分值。"""
+    """一个遮挡体全光照(f=1)、另一个部分阴影时取 min，等于部分阴影的值。"""
     model = ConicalShadowModel()
     flux = _combine(model, [1.0, 0.6], [0.01, 0.01], [0.0, 0.05])
     assert flux == pytest.approx(0.6)
@@ -398,7 +398,7 @@ def test_combine_earth_moon_simultaneous_occultation_against_disk_grid() -> None
 
     日面角半径 0.00465 rad，地球 0.0166 rad，月球 0.0248 rad。两遮挡圆都与日面
     部分相交，彼此交叠宽度约 0.0008 rad，中心角距约 0.0406 rad。400x400 网格
-    给出精确可见份额约 0.003，min 给出约 0.410，高估约 0.408。网格加密到
+    给出精确光照份额约 0.003，min 给出约 0.410，高估约 0.408。网格加密到
     800x800 时该差变化小于 5e-5。
     """
     model = ConicalShadowModel()

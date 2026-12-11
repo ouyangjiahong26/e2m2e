@@ -1,4 +1,4 @@
-"""FiniteBurn 编译传播的方向帧契约。"""
+"""FiniteBurn 编译传播的方向帧约定。"""
 
 import numpy as np
 import pytest

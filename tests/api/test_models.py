@@ -1,4 +1,4 @@
-"""api/models/ 子包的公开输入、输出与状态契约测试。"""
+"""api/models/ 子包的公开输入、输出与状态约定测试。"""
 
 from __future__ import annotations
 
@@ -246,7 +246,7 @@ class TestDesignOrbitRequest:
         assert request.duration == 31557600.0
 
     def test_halo_l1_domain_tightened_to_fixed_z0_limit(self):
-        """#643：HALO 振幅域逐平动点分档——L1 止于固定 z0 延拓安全上界 26 908 km。"""
+        """#643：HALO 振幅域按平动点分别限定，L1 止于固定 z0 延拓安全上界 26 908 km。"""
         numeric_range = DesignOrbitRequest.valid_ranges("halo", collinear_point=1)["amplitude"]
         assert (numeric_range.minimum, numeric_range.maximum) == (-26908.0, 26908.0)
         accepted = DesignOrbitRequest(orbit_type="halo", collinear_point=1, amplitude=26908.0)
@@ -268,7 +268,7 @@ class TestDesignOrbitRequest:
         assert DesignOrbitRequest(orbit_type=orbit_type).correction_method == "two_level"
 
     def test_ro_defaults_and_resonance_pair_validation(self):
-        """RO：缺省 3:1 顺行、two_level；支持集按比值与方向裁决（#862）。"""
+        """RO：缺省 3:1 顺行、two_level。支持集按比值与方向裁决（#862）。"""
         ro = DesignOrbitRequest(orbit_type="resonant_orbit")
         assert (ro.resonance_p, ro.resonance_q) == (3, 1)
         assert ro.resonance_direction == "prograde"
@@ -650,7 +650,7 @@ class TestPcnRequestModels:
             [1.5],  # 单元素：编排器 tof_range[1] 会 IndexError（旧路径译成 TRANSFER_FAILED）
             [1.5, 2.0, 3.0],  # 三元素
             [2.0, 1.5],  # 反向
-            [1.5, 1.5],  # 退化窗口（与 WSB 搜索参数 min < max 同口径）
+            [1.5, 1.5],  # 退化窗口（与 WSB 搜索参数 min < max 的定义一致）
             [1.5, float("inf")],  # 非有限
             [float("nan"), 2.0],  # 非有限
         ],
@@ -662,9 +662,9 @@ class TestPcnRequestModels:
 
 
 class TestTransferDetailsSanitization:
-    """``details`` 自由字段在响应出口清洗非有限值（#698）。
+    """``details`` 自由字段在响应输出时转换非有限值（#698）。
 
-    PCN 等后端在缺几何/零结果时以 ``nan``/``inf`` 占位；响应构造期统一替换为
+    PCN 等后端在缺几何/零结果时以 ``nan``/``inf`` 占位。响应构造期统一替换为
     ``None``，避免 ``model_dump(mode="json")`` 产出非法 JSON 记号。
     """
 
@@ -695,7 +695,7 @@ class TestTransferDetailsSanitization:
         assert response.details["n_grid_evals"] == 3
 
     def test_json_dump_has_no_non_finite_tokens_in_details(self):
-        """细节字段的 JSON 序列化不含非法记号（据报症状；顶层 Delta v 契约见下）。"""
+        """细节字段的 JSON 序列化不含非法记号（据报症状，顶层 Delta v 的约定见下）。"""
         response = self._response({"a": float("inf"), "b": [float("nan")]})
         details = response.model_dump(mode="json")["details"]
         assert details == {"a": None, "b": [None]}

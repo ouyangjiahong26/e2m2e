@@ -1,4 +1,4 @@
-"""算法结果的统一最终状态契约。"""
+"""算法结果的统一最终状态约定。"""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ CandidateT = TypeVar("CandidateT")
 class CandidateSearchResult(Sequence[CandidateT], Generic[CandidateT]):
     """候选网格搜索的最终结果。
 
-    保持序列读取接口，使既有调用方可继续迭代、索引和取长度；搜索是否
+    保持序列读取接口，使既有调用方可继续迭代、索引和取长度。搜索是否
     完成及空结果的原因则由统一状态三元组明确表达。
     """
 
@@ -95,7 +95,7 @@ class ContinuationResult:
 
 @dataclass(frozen=True)
 class FamilyGenerationResult:
-    """多族生成结果；软失败时保留已生成的部分轨道族。"""
+    """多族生成结果。软失败时保留已生成的部分轨道族。"""
 
     status: ConvergenceState
     cause: FailureCause
@@ -118,8 +118,8 @@ class TransferCandidateResult:
     """转移搜索单格的类型化候选评估。
 
     承载搜索阶段对单个 ``(departure, alpha)`` 候选的全部几何与可行性信息。
-    替代历史裸字典（ADR 0024）；``get``/``__getitem__`` 提供对字典风格
-    消费方的兼容读取。
+    替代历史裸字典（ADR 0024）。``get``/``__getitem__`` 提供对字典风格
+    调用方的兼容读取。
     """
 
     status: ConvergenceState

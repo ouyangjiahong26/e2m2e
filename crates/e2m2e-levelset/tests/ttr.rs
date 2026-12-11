@@ -35,7 +35,7 @@ fn run_ttr(n: usize, llf: bool) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     let t_max = 2.0;
 
     // 解析初值（示例 whichIC = 'analytic'，第 99 行最终生效的取值）：
-    // phi_0 = tau_analytic - r。TTR 后处理要求初值是 TTR 的平移——此时
+    // phi_0 = tau_analytic - r。TTR 后处理要求初值是 TTR 的平移，此时
     // phi(x,t) = tau(x) - r - t 是精确解，零等值面按真实到达时刻传播。
     // 圆形初值下集合位置最终正确，但各节点穿越时刻无意义。
     let data0 = ArrayD::from_shape_fn(grid.shape(), |idx| {
@@ -106,19 +106,19 @@ fn ttr_error_stats(n: usize) -> (f64, f64, usize) {
 
 #[test]
 fn 双积分器_ttr_对比解析解() {
-    // 双积分器的 partial H/partial p 与 p 无关，GLF/LLF/LLLF 三种耗散等价；
+    // 双积分器的 partial H/partial p 与 p 无关，GLF/LLF/LLLF 三种耗散等价。
     // LF 类格式的固有耗散使 TTR 误差随网格一阶收敛（101 节点实测
     // 最大 ~0.41、201 节点 ~0.28），与 MATLAB 原版行为一致。
     let (worst, _median, count) = ttr_error_stats(101);
     assert!(count > 1000, "有效对比节点数 {count} 应覆盖大部分网格");
     assert!(worst < 0.45, "远离切换曲线的 TTR 最大误差 {worst:.4}");
 
-    // 分辨率加倍，误差应明显下降（格式收敛性的回归防线）。
+    // 分辨率加倍，误差应明显下降（格式收敛性的回归检查）。
     let (worst_coarse, _, _) = ttr_error_stats(51);
     let (worst_fine, _, _) = ttr_error_stats(101);
     assert!(
         worst_fine < worst_coarse * 0.9,
-        "加密网格误差应下降：{worst_coarse:.4} → {worst_fine:.4}"
+        "加密网格误差应下降：由 {worst_coarse:.4} 降到 {worst_fine:.4}"
     );
 }
 

@@ -1,10 +1,10 @@
 """统一信封：MCP 传输层输出形状（ADR 0014 §4）。
 
 所有工具调用的返回都包成 ``{status, data, error, meta}``：成功时
-``status="ok"``、``data`` 为 Response 模型的 JSON 序列化；失败时
+``status="ok"``、``data`` 为 Response 模型的 JSON 序列化。失败时
 ``status="error"``、``error`` 为结构化错误（错误码 + message + details）。
 异常在 api/ 边界翻译，不向 Agent 泄漏原始 traceback。``E2M2EError`` 层次
-映射为 ``E2M2E_ERROR``，保留 message 并在 details 给出异常类型名；其余异常
+映射为 ``E2M2E_ERROR``，保留 message 并在 details 给出异常类型名。其余异常
 归为 ``INTERNAL_ERROR``。
 """
 
@@ -41,9 +41,9 @@ def _to_jsonable(value: Any) -> Any:
     """把 ``model_dump(mode="python")`` 输出里的不可 JSON 化值降级转换。
 
     MCP 是纯文本通道（sidecar 的大数组走二进制帧，ADR 0035）：Any/
-    任意类型字段携带的 ndarray 转嵌套 list；Orbit 成员取画布契约字段
-    （states/times/period/family_type，与 sidecar 帧契约同款）；System
-    鸭子类型只透传 ``mu`` 标量；其余未知对象以 ``<类型名>`` 占位。总线
+    任意类型字段携带的 ndarray 转嵌套 list。Orbit 成员取二进制帧约定的字段
+    （states/times/period/family_type，与 sidecar 的二进制帧约定相同）。System
+    按鸭子类型只原样传递 ``mu`` 标量，其余未知对象以 ``<类型名>`` 占位。总线
     保证结果可 JSON 序列化，不向传输层抛异常。
     """
     if isinstance(value, BaseModel):
@@ -64,8 +64,8 @@ def _to_jsonable(value: Any) -> Any:
     if isinstance(value, (list, tuple)):
         return [_to_jsonable(v) for v in value]
     # 纯 Enum（ConvergenceState/FailureCause 等）须显式取值，否则落入
-    # ``<类型名>`` 占位——族生成/catalog_get 响应走本降级路径，枚举值
-    # （converged 等）是软失败语义（ADR 0020）对外契约的一部分。
+    # ``<类型名>`` 占位。族生成/catalog_get 响应走本降级路径，枚举值
+    # （converged 等）是软失败语义（ADR 0020）对外接口的一部分。
     if isinstance(value, enum.Enum):
         return _to_jsonable(value.value)
     if isinstance(value, (str, int, float, bool)) or value is None:
@@ -118,7 +118,7 @@ def _accepted_extras(method: Any, extra_kwargs: dict[str, Any] | None) -> dict[s
     """按方法签名过滤注入形参：未接受对应形参的键静默丢弃。
 
     传输层向工具方法注入额外协作者（如进度回调，#576），但只有声明了
-    形参的方法接得住——按 ``inspect.signature`` 过滤，不接的方法零影响。
+    形参的方法接得住，按 ``inspect.signature`` 过滤，不接的方法零影响。
     """
     if not extra_kwargs:
         return {}
@@ -134,7 +134,7 @@ def dispatch_tool(
 ) -> tuple[Any, Envelope | None]:
     """校验参数并执行工具方法，返回 ``(原始结果, None)`` 或 ``(None, 错误信封)``。
 
-    与 :func:`invoke_tool` 同一套校验与错误翻译，但不做结果的 JSON 化——
+    与 :func:`invoke_tool` 同一套校验与错误翻译，但不做结果的 JSON 化。
     需要在转储前处理原始结果的传输层（如 sidecar 的二进制帧抽取，ADR 0035）
     用这个。失败时返回错误信封，不抛异常。``extra_kwargs`` 是传输层注入的
     额外协作者（如进度回调），按方法签名过滤后并入调用关键字。
@@ -157,12 +157,12 @@ def dispatch_tool(
             {"errors": json.loads(exc.json(include_url=False))},
         )
     except TypeError as exc:
-        # 方法签名不匹配（如多余参数已由 forbid 校验拦下，此处兜底）。
+        # 方法签名不匹配（如多余参数已由 forbid 校验拦下，此处作补充检查）。
         return None, error_envelope("INVALID_PARAMS", f"参数与工具签名不匹配：{exc}")
     except E2M2EError as exc:
         # 确定性领域错误（PropagationFailure、RustExtensionUnavailableError 等）：
-        # message 保留完整 cause 文本，details 至少给异常类型名——Rust 侧措辞可
-        # 自由改写，调用方按类型机读即可（#677 验收：传输层翻译零丢失）。
+        # message 保留完整 cause 文本，details 至少给异常类型名。Rust 侧措辞可
+        # 自由改写，调用方按类型机读即可（#677 的检验要求：传输层翻译零丢失）。
         details = {**(getattr(exc, "details", None) or {}), "exception": type(exc).__name__}
         return None, error_envelope("E2M2E_ERROR", str(exc), details)
     except Exception as exc:
@@ -175,7 +175,7 @@ def invoke_tool(
 ) -> Envelope:
     """执行一个 Facade 工具方法并包成信封。
 
-    入参经 ``request_model`` 校验（ValidationError → ``INVALID_PARAMS``），
+    入参经 ``request_model`` 校验（ValidationError 翻译为 ``INVALID_PARAMS``），
     ``OrbitError`` 原样翻译，``E2M2EError`` 层次归为 ``E2M2E_ERROR``（保留
     message，details 给出异常类型名），其余异常归为 ``INTERNAL_ERROR``（只保留
     异常类型名，不泄漏 traceback）。校验与错误翻译见 :func:`dispatch_tool`。
@@ -186,6 +186,6 @@ def invoke_tool(
     try:
         return ok_envelope(result)
     except Exception as exc:
-        # 结果含不可 JSON 化对象（如 ndarray）：兑成结构化错误而非炸穿
+        # 结果含不可 JSON 化对象（如 ndarray）：转成结构化错误，不让异常穿出
         # 传输层（MCP 与 sidecar 共用此处）。
         return error_envelope("INTERNAL_ERROR", f"响应序列化失败（{type(exc).__name__}）")

@@ -133,10 +133,10 @@ class TestOrbitStateIndependence:
 
 
 # ============================================================
-# 家族类型推断测试
+# 族类型推断测试
 # ============================================================
 class TestFamilyTypeInference:
-    """测试轨道家族类型推断"""
+    """测试轨道族类型推断"""
 
     def test_2d_orbit_family_type_lyapunov(self, dro_corrector, dro_seed_orbit):
         """2D 对称轨道应该被识别为 lyapunov 类型"""

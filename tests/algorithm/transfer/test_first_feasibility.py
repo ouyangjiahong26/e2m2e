@@ -53,10 +53,10 @@ def searcher(system: CR3BPSystem, dynamics: CR3BPDynamics) -> TransferSearch:
 
 
 def _make_orbit_at(point: np.ndarray, n: int = 8) -> Orbit:
-    """构造一条“几乎是单点”的目标轨道，便于精确控制距离序列。
+    """构造一条几乎是单点的目标轨道，便于精确控制距离序列。
 
     所有采样点都在 ``point`` 附近 ``1e-12`` 抖动内，距离计算等价于
-    “每步轨迹点到 point 的欧氏距离”。
+    每步轨迹点到 point 的欧氏距离。
     """
     rng = np.random.default_rng(0)
     states = np.zeros((n, 6))
@@ -162,12 +162,12 @@ class TestSearchFirstFeasibilityFields:
         return results[0]
 
     def test_records_first_intersection_when_crossed(self, searcher, monkeypatch):
-        # threshold=0.05；第一次 d<=0.05 的索引应为 2
+        # threshold=0.05。第一次 d<=0.05 的索引应为 2
         d = np.array([0.20, 0.10, 0.04, 0.03, 0.01, 0.5])
         r = self._run_search_with_distances(searcher, d, monkeypatch)
 
         assert r["first_intersection_idx"] == 2
-        # traj_times = linspace(0,1,6) -> index 2 -> 2/5
+        # traj_times = linspace(0,1,6)，索引 2 对应 2/5
         assert r["first_intersection_time"] == pytest.approx(2.0 / 5.0)
         # min_distance 选项 E1: 与 d_per_step.min() 自洽
         assert r["min_distance"] == pytest.approx(0.01)
@@ -197,8 +197,8 @@ class TestSearchFirstFeasibilityFields:
         assert r["status"] is not ConvergenceState.CONVERGED
 
     def test_fields_self_consistent_with_min_distance(self, searcher, monkeypatch):
-        """E1 自洽性：first_intersection_idx 存在 ⇒ d_per_step[idx]<=ith
-        ⇒ min_distance<=ith ⇒ intersection_found=True。"""
+        """E1 自洽性：first_intersection_idx 存在时 d_per_step[idx]<=ith，
+        因而 min_distance<=ith，intersection_found=True。"""
         d = np.array([0.20, 0.04, 0.03, 0.02, 0.5])
         r = self._run_search_with_distances(searcher, d, monkeypatch)
 

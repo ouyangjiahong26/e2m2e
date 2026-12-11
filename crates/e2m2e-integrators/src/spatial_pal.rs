@@ -2,14 +2,14 @@
 //!
 //! 承载既无 XZ 镜面对称、也非平面的周期族（如从 L2 NRHO 分岔出的
 //! butterfly 支，#820）。闭合残差覆盖全部六分量，相位条件与弧长条件
-//! 与平面形态同口径（ADR 0060）。数值机器在共享内核 `pal_core`，本文件
+//! 的定义与平面形态相同（ADR 0060）。数值实现在共享内核 `pal_core`，本文件
 //! 与 `planar_pal` 是同一内核的两个形状实例化。
 
 use pyo3::prelude::*;
 
 use crate::pal_core::{run_full_period_pal, Options, PalShape, PalTraceResult};
 
-/// Python 可见的三维全周期 PAL 结果。成员始终包含初始种子；软失败保留已收敛成员。
+/// Python 可见的三维全周期 PAL 结果。成员始终包含初始种子。软失败保留已收敛成员。
 #[pyclass]
 #[derive(Clone)]
 pub struct SpatialPalRustResult {

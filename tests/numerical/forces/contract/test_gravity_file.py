@@ -175,10 +175,10 @@ def test_extrapolate_coefficients_no_change_at_reference_epoch():
 
 
 def test_extrapolate_c20_dot_sign_and_magnitude_from_j2_dot():
-    """AC4 核心厘清:J2_dot 与 C20_dot 的换算。
+    """AC4 的核心：J2_dot 与 C20_dot 的换算。
 
     C20 = -J2/sqrt(5)(正规化),故 C20_dot = -J2_dot/sqrt(5)。
-    J2_dot approx -1.6e-11/yr(下降)→ C20_dot approx +7.2e-12/yr(上升,符号反转)。
+    J2_dot approx -1.6e-11/yr(下降)对应 C20_dot approx +7.2e-12/yr(上升,符号反转)。
     测试验证符号与量级,不混用 J2_dot 与 C20_dot。
     """
     from e2m2e.algorithm.forces.gravity_file import extrapolate_coefficients
@@ -201,7 +201,7 @@ def test_extrapolate_c20_dot_sign_and_magnitude_from_j2_dot():
 
     # 1 年后 C20 增加 C20_dot
     np.testing.assert_allclose(C_out[2, 0], C20 + C20_dot, rtol=1e-12)
-    # 符号:J2_dot<0 → C20_dot>0 → C20 上升
+    # 符号:J2_dot<0 得 C20_dot>0, C20 随之上升
     assert C20_dot > 0.0, "J2_dot<0 应对应 C20_dot>0(符号反转)"
     assert C_out[2, 0] > C20
     # 量级:C20_dot ~ 7e-12/yr(不是 J2_dot 的 1.6e-11)

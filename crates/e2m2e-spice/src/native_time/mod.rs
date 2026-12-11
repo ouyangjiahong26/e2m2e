@@ -1,16 +1,16 @@
 //! 纯 Rust LSK 时间后端（`deltet`/`et2utc` 的 ISOC 路径，ADR 0056）。
 //!
-//! 行为地面真值：vendored CSPICE 的 `deltet.c`、`unitim.c`（TDB→TAI 的
-//! 三次不动点迭代）与 `et2utc.c`（ISOC 路径，含 `ttrans.c` 的 TAI→YMD
-//! 闰秒日拆分与秒位进位链）。全部**逐操作移植**。
+//! 行为以 vendored CSPICE 的 `deltet.c`、`unitim.c`（TDB 转 TAI 的
+//! 三次不动点迭代）与 `et2utc.c`（ISOC 路径，含 `ttrans.c` 的 TAI 转 YMD
+//! 闰秒日拆分与秒位进位链）为准。全部逐操作移植。
 //!
-//! 池语义与 `native_spk::STORE` / `native_frame` 同款：load 幂等
-//! （先移除旧同路径再追加），查询逆序扫描 = **后加载者生效**——
-//! naif0011/naif0012 并存时最后 furnsh 者生效（被
-//! `tests/data/kernels/test_spice_manager.py` 的常量钉死）。
+//! 池语义与 `native_spk::STORE` / `native_frame` 相同：load 幂等
+//! （先移除旧同路径再追加），查询逆序扫描，后加载者生效，即
+//! naif0011/naif0012 并存时最后 furnsh 的那个生效（由
+//! `tests/data/kernels/test_spice_manager.py` 的常量固定）。
 //!
 //! 边界：只实现 ISOC（仓库两个调用点均为 ISOC：`et2utc(t, 0)`、
-//! `et2utc(et, 3)`）；`prec` 超出 0..=9 硬报错（CSPICE 对 prec 是钳位，
+//! `et2utc(et, 3)`）。`prec` 超出 0..=9 硬报错（CSPICE 对 prec 是钳位，
 //! 本仓调用面只用 0/3，超界按错误面拒绝）。
 
 use std::path::{Path, PathBuf};
@@ -118,14 +118,14 @@ fn snapshot() -> Result<Arc<Lsk>, NativeTimeError> {
 // DELTET（deltet.c 逐操作移植）
 // ---------------------------------------------------------------------------
 
-/// Fortran `NINT`：四舍五入到最近整数（.5 远离零）。Rust `round` 同口径。
+/// Fortran `NINT`：四舍五入到最近整数（.5 远离零）。Rust `round` 的定义相同。
 fn d_nint(x: f64) -> f64 {
     x.round()
 }
 
 /// `deltet(epoch, 'UTC'|'ET')`：ET - UTC。`utc_in = true` 表示
-/// `epoch` 为 UTC 秒（'UTC'），否则为 ET 秒（'ET'）。诊断/对拍用；
-/// 可逆性断言（D1 == D2）由对拍测试承担。
+/// `epoch` 为 UTC 秒（'UTC'），否则为 ET 秒（'ET'）。诊断与数值比对用。
+/// 可逆性断言（D1 == D2）由数值比对测试承担。
 pub fn deltet(epoch: f64, utc_in: bool) -> Result<f64, NativeTimeError> {
     deltet_with(epoch, utc_in, snapshot()?.as_ref())
 }
@@ -198,10 +198,10 @@ fn tdb_to_tai(et: f64, lsk: &Lsk) -> f64 {
 }
 
 // ---------------------------------------------------------------------------
-// TTRANS("TAI", "YMD")（ttrans.c TAI→formal 路径移植）
+// TTRANS("TAI", "YMD")（ttrans.c TAI 转 formal 路径移植）
 // ---------------------------------------------------------------------------
 
-/// `lstled`：taitab 中 <= tai 的最后下标（0 基；无 → -1）。
+/// `lstled`：taitab 中 <= tai 的最后下标（0 基，没有时为 -1）。
 fn lstled(tai: f64, taitab: &[f64]) -> i64 {
     let mut j: i64 = -1;
     for (i, v) in taitab.iter().enumerate() {
@@ -214,7 +214,7 @@ fn lstled(tai: f64, taitab: &[f64]) -> i64 {
     j
 }
 
-/// `lstlei`：daytab 中 <= daynum 的最后下标（0 基；无 → -1）。
+/// `lstlei`：daytab 中 <= daynum 的最后下标（0 基，没有时为 -1）。
 fn lstlei(daynum: f64, daytab: &[f64]) -> i64 {
     let mut j: i64 = -1;
     for (i, v) in daytab.iter().enumerate() {
@@ -227,8 +227,8 @@ fn lstlei(daynum: f64, daytab: &[f64]) -> i64 {
     j
 }
 
-/// TAI 秒（J2000 起算、整数）→ `(年, 月, 日, 时, 分, 秒)`。
-/// `ttrans.c` 的表构建 + uniform→YMD 拆分逐操作移植；闰秒日拆分为
+/// 由 TAI 秒（J2000 起算、整数）换算为 `(年, 月, 日, 时, 分, 秒)`。
+/// `ttrans.c` 的表构建 + uniform 转 YMD 拆分逐操作移植。闰秒日拆分为
 /// 23:59:60、秒位进位链（exsecs）原样。
 fn ttrans_tai_to_ymd(tai_whole: f64, lsk: &Lsk) -> (f64, f64, f64, f64, f64, f64) {
     const SECSPD: f64 = 86400.0;
@@ -254,7 +254,7 @@ fn ttrans_tai_to_ymd(tai_whole: f64, lsk: &Lsk) -> (f64, f64, f64, f64, f64, f64
 
     let mut daynum;
     let mut secs;
-    // uniform（TAI）→ formal（YMD）。
+    // uniform（TAI）转 formal（YMD）。
     let mut tai = tai_whole;
     let mut j = lstled(tai, &taitab);
     if j >= 0 && j % 2 == 0 {
@@ -268,7 +268,7 @@ fn ttrans_tai_to_ymd(tai_whole: f64, lsk: &Lsk) -> (f64, f64, f64, f64, f64, f64
         secs = d - q * SECSPD;
         daynum = q + daytab[jj];
     }
-    // formal→formal 的边界校正（ttrans.c：secs > secspd-1 或 < 0）。
+    // formal 到 formal 的边界校正（ttrans.c：secs > secspd-1 或 < 0）。
     if secs > SECSPD - 1.0 || secs < 0.0 {
         let dayptr = lstlei(daynum, &daytab).max(0) as usize;
         secs += (daynum - daytab[dayptr]) * SECSPD;
@@ -285,7 +285,7 @@ fn ttrans_tai_to_ymd(tai_whole: f64, lsk: &Lsk) -> (f64, f64, f64, f64, f64, f64
             daynum = q + daytab[jj];
         }
     }
-    // 越日回绕（forml[pto] && secs > secspd；= secspd 的闰秒尾不回绕）。
+    // 越日回绕（forml[pto] && secs > secspd，= secspd 的闰秒尾不回绕）。
     if secs > SECSPD {
         daynum += 1.0;
         secs = 0.0;
@@ -299,15 +299,15 @@ fn ttrans_tai_to_ymd(tai_whole: f64, lsk: &Lsk) -> (f64, f64, f64, f64, f64, f64
     let mut tsecs = tempd - mins * 60.0;
     tsecs += exsecs;
 
-    // daynum（正午基整数 JD）→ 年月日。
+    // daynum（正午基整数 JD）换算为年月日。
     let (year, month, day) = civil_from_noon_jd(daynum);
     (year, month, day, hours, mins, tsecs)
 }
 
-/// 正午基整数 JD → `(年, 月, 日)`（`days_from_civil` 逆，ttrans 的
+/// 由正午基整数 JD 换算为 `(年, 月, 日)`（`days_from_civil` 逆，ttrans 的
 /// 400/100/4/1 分解与之等价）。
 fn civil_from_noon_jd(daynum: f64) -> (f64, f64, f64) {
-    // daynum 为正午 12:00 的整数 JD；1970-01-01 = JD 2440587.5 →
+    // daynum 为正午 12:00 的整数 JD。1970-01-01 = JD 2440587.5，对应
     // days70 = daynum - 2440588。
     let days70 = (daynum - 2440588.0) as i64;
     let (y, m, d) = crate::spice_ffi::civil_from_days(days70);
@@ -318,9 +318,9 @@ fn civil_from_noon_jd(daynum: f64) -> (f64, f64, f64) {
 // ET2UTC（et2utc.c ISOC 路径移植）
 // ---------------------------------------------------------------------------
 
-/// `et2utc(et, "ISOC", prec)`：ET → UTC ISO 串
-/// `"YYYY-MM-DDTHH:MM:SS[.fff]"`。只支持 ISOC（仓库调用面）；
-/// `prec` in 0..=9，超界 → [`NativeTimeError::UnsupportedPrec`]。
+/// `et2utc(et, "ISOC", prec)`：由 ET 换算为 UTC ISO 串
+/// `"YYYY-MM-DDTHH:MM:SS[.fff]"`。只支持 ISOC（仓库调用面）。
+/// `prec` in 0..=9，超界时返回 [`NativeTimeError::UnsupportedPrec`]。
 pub fn et2utc_isoc(et: f64, prec: i32) -> Result<String, NativeTimeError> {
     et2utc_isoc_with(et, prec, snapshot()?.as_ref())
 }
@@ -349,7 +349,7 @@ pub fn et2utc_isoc_with(et: f64, prec: i32, lsk: &Lsk) -> Result<String, NativeT
     }
     frcsec /= scale;
 
-    // ttrans("TAI", "YMD") → 日历分量，逐项 i_dnnt。
+    // ttrans("TAI", "YMD") 得到日历分量，逐项 i_dnnt。
     let (y, mo, d, h, mi, s) = ttrans_tai_to_ymd(whlsec as f64, lsk);
     let year = d_nint(y) as i64;
     let month = d_nint(mo) as i64;
@@ -358,7 +358,7 @@ pub fn et2utc_isoc_with(et: f64, prec: i32, lsk: &Lsk) -> Result<String, NativeT
     let minute = d_nint(mi) as i64;
     let second = d_nint(s) as i64;
 
-    // 年份：>= 1000 直接十进制；1..999 同样不带前导零（ISO 无 AD 前缀）；
+    // 年份：>= 1000 直接十进制。1..999 同样不带前导零（ISO 无 AD 前缀）。
     // <= 0 硬报错（et2utc.c 的 SPICE(YEAROUTOFRANGE)）。
     if year <= 0 {
         return Err(NativeTimeError::BadKernel(format!(
@@ -389,7 +389,7 @@ mod tests {
             .unwrap()
             .join("kernels");
         let Ok(content) = std::fs::read_to_string(dir.join("naif0012.tls")) else {
-            return; // 内核未就绪时跳过（make setup 产出）
+            return; // 内核未就绪时跳过（由 make setup 准备）
         };
         let pool = text::parse_pool(&content).expect("解析");
         let lsk = Lsk::from_pool(&pool).expect("LSK");
@@ -416,7 +416,7 @@ mod tests {
         let pool = text::parse_pool(&content).expect("解析");
         let lsk = Lsk::from_pool(&pool).expect("LSK");
         // 2017-01-01 闰秒边界（spiceypy str2et 实测 ET 值）：
-        //   et0-2 → 23:59:59 / et0-1 → 23:59:60 / et0 → 00:00:00。
+        //   et0-2 得 23:59:59，et0-1 得 23:59:60，et0 得 00:00:00。
         let et0 = 536500869.1839298_f64;
         assert_eq!(
             et2utc_isoc_with(et0 - 2.0, 3, &lsk).unwrap(),
@@ -430,7 +430,7 @@ mod tests {
             et2utc_isoc_with(et0, 3, &lsk).unwrap(),
             "2017-01-01T00:00:00.000"
         );
-        // prec=0：0.5 s 向上进位（round half away）→ 秒位进位链显示 :60
+        // prec=0：0.5 s 向上进位（round half away），经秒位进位链显示 :60
         //（CSPICE et2utc(et0-1.5,'ISOC',0) 实测同值）。
         assert_eq!(
             et2utc_isoc_with(et0 - 1.5, 0, &lsk).unwrap(),

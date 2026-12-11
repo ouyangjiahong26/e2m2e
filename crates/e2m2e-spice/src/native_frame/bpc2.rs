@@ -1,9 +1,9 @@
 //! BPC Type 2 段求值（Chebyshev，3 向量仅角度）。
 //!
-//! 行为地面真值：vendored CSPICE 的 `pckr02.c`（记录定位）、`pcke02.c`
-//! （求值 + 第三角 mod 2 pi）与 `pckmat.c`（角度重排 + `eul2xf`）。
+//! 行为以 vendored CSPICE 的 `pckr02.c`（记录定位）、`pcke02.c`
+//! （求值 + 第三角 mod 2 pi）与 `pckmat.c`（角度重排 + `eul2xf`）为准。
 //! `pckr02.c` 与 `spkr02.c` 同构，记录定位/钳位逻辑直接照搬
-//! [`crate::native_spk::spk2::evaluate`]；Chebyshev–Clenshaw 核复用
+//! [`crate::native_spk::spk2::evaluate`]。Chebyshev–Clenshaw 核复用
 //! [`crate::native_spk::spk2::chbint`]（ADR 0056）。
 //!
 //! Type 2 BPC 记录布局与 SPK Type 2 完全一致：每条逻辑记录
@@ -40,7 +40,7 @@ pub(crate) fn evaluate(bytes: &[u8], seg: &DafSegment, et: f64) -> Result<[f64; 
     }
 
     // recno = (integer)((et - INIT) / INTLEN) + 1，仅 min 钳位（pckr02.c
-    // 原样：Fortran INT() 向零截断；覆盖性由选段层 begin <= et <= end 保证）。
+    // 原样：Fortran INT() 向零截断。覆盖性由选段层 begin <= et <= end 保证）。
     let recno = (((et - init) / intlen) as i64 + 1).min(nrec);
     let recadr = (recno - 1)
         .checked_mul(rsize)
@@ -61,7 +61,7 @@ pub(crate) fn evaluate(bytes: &[u8], seg: &DafSegment, et: f64) -> Result<[f64; 
     }
 
     // 记录 = [MID, RADIUS, 角1系数, 角2系数, 角3系数]（pcke02.c 调
-    // spke02 逐分量求值；ncof=(RSIZE-2)/3，系数从记录第 4 字起连续排布）。
+    // spke02 逐分量求值。ncof=(RSIZE-2)/3，系数从记录第 4 字起连续排布）。
     let record = read_words(bytes, recadr, rec_end)?;
     let ncof = ((rsize - 2) / 3) as usize;
     if ncof < 1 || 2 + 3 * ncof != rsize as usize {
@@ -94,12 +94,12 @@ pub(crate) fn evaluate(bytes: &[u8], seg: &DafSegment, et: f64) -> Result<[f64; 
 
 /// [`evaluate`] 的负控钩子：以调用方给定的轴序做 `eul2xf` 并返回旋转块。
 ///
-/// 与 `daf::parse_with` 同例（ADR 0051）：仅供对拍测试证明“错误输入可被
-/// 检出”——axes 固定 (3,1,3) 之外**不做任何语义承诺**（数据是按 3-1-3
+/// 与 `daf::parse_with` 同例（ADR 0051）：仅供数值比对测试证明“错误输入
+/// 可被检出”。axes 固定 (3,1,3) 之外不做任何语义承诺（数据是按 3-1-3
 /// 装段 Chebyshev 系数，换轴序只是数学上错误的读法），
-/// 供 `euler_313_negative_control` 用 1-2-3 序列证明对拍能报错。
+/// 供 `euler_313_negative_control` 用 1-2-3 序列证明数值比对能报错。
 ///
-/// 段必须为 Type 2；`et` 需落段覆盖内（负控自行保证）。
+/// 段必须为 Type 2。`et` 需落段覆盖内（负控自行保证）。
 #[doc(hidden)]
 pub fn evaluate_with_axes(
     bytes: &[u8],
@@ -113,7 +113,7 @@ pub fn evaluate_with_axes(
     let eulang = evaluate(bytes, seg, et)?;
     let mut estate = [0.0_f64; 6];
     // pckmat.c 的重排：estate = [角3, 角2, 角1, d3, d2, d1]，随后按
-    // eul2xf(estate, 3, 1, 3) 得 X(段参考系 → 体固)。负控在此换轴序。
+    // eul2xf(estate, 3, 1, 3) 得 X(段参考系 转 体固)。负控在此换轴序。
     estate[0] = eulang[2];
     estate[1] = eulang[1];
     estate[2] = eulang[0];
@@ -130,7 +130,7 @@ pub fn evaluate_with_axes(
     Ok(r)
 }
 
-/// BPC Type 2 → `X(段参考系 → 体固)` 的 6×6 状态变换（`pckmat.c` 逐操作
+/// 由 BPC Type 2 求值得到 `X(段参考系 转 体固)` 的 6×6 状态变换（`pckmat.c` 逐操作
 /// 移植）：角度重排后 `eul2xf(estate, 3, 1, 3)`。
 ///
 /// 段参考系不是 J2000 时（如 ECLIPJ2000）由调用方按 `tisbod.c` 的

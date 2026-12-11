@@ -1,6 +1,6 @@
 //! RungeKutta89 表（Verner 9(8)，16 级）。
 //!
-//! 仅系数表存放于此 —— 共享步进逻辑在 [`crate::butcher::explicit_rk_step`]。
+//! 仅系数表存放于此，共享步进逻辑在 [`crate::butcher::explicit_rk_step`]。
 //!
 //! # 节点越过步终点
 //!
@@ -12,7 +12,7 @@
 //! # 来源
 //! 系数逐字转录自 GMAT R2026a
 //! `src/base/propagator/RungeKutta89.cpp::SetCoefficients()`（第 152 行），
-//! 其中声明 `RungeKutta(16, 9)` —— 16 级，9 阶主解，8 阶嵌入误差控制。
+//! 其中声明 `RungeKutta(16, 9)`：16 级，9 阶主解，8 阶嵌入误差控制。
 //! GMAT 存储时间节点 `ai`、RK 矩阵 `bij`、9 阶权重 `cj` 以及误差估计系数 `ee`
 //!（`ee = cj - cj_hat`）。本文的 8 阶嵌入权重 `cj_hat` 由 `b_star = cj - ee`
 //! 重建，并通过 `ee_consistency` 测试与 GMAT 的 `ee` 字面量核对。
@@ -47,7 +47,7 @@ pub const RK89_TABLE: ButcherTable = ButcherTable::new(
         1.0 / 6.0,
         1.0,
     ],
-    // a (GMAT bij, strictly lower triangular — diagonal zeros dropped)
+    // a (GMAT bij, strictly lower triangular, diagonal zeros dropped)
     &[
         &[],
         &[1.0 / 12.0],

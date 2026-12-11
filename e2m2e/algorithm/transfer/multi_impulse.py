@@ -2,7 +2,7 @@
 
 多脉冲 NLP 采用节点参数化：两端为固定 :class:`StateTerminal` （位置、速度、时刻
 均固定），中途脉冲节点以 ``(t_i, r_i)`` 为决策变量，相邻节点间的弧段由 Lambert
-封闭——二体 :func:`solve_lambert` （快，默认，用于初扫）或
+封闭，用二体 :func:`solve_lambert` （快，默认，用于初扫）或
 :class:`ThreeBodyLambert` 打靶（准，用于精修）。各节点的脉冲是封闭结果的输出
 （进出弧速度差），不是独立变量。这是 Prussing《Optimal Spacecraft Trajectories》
 第 5 章与宝音贺西等 (2025) 内层封闭/外层 NLP 结构的标准形式。
@@ -10,13 +10,13 @@
 主矢量检验的公式出处：
 
 - Prussing《Optimal Spacecraft Trajectories》(SIAM, 2019) 第 3 章：Lawden 主矢量
-  p(t) 的最优性必要条件——全程 ``|p(t)| <= 1``；脉冲点 ``|p| = 1`` 且脉冲方向与 p 共线。
+  p(t) 的最优性必要条件，即全程 ``|p(t)| <= 1``。脉冲点 ``|p| = 1`` 且脉冲方向与 p 共线。
 - 同书第 4 章：给定脉冲转移的主矢量由端点横截条件 p(t0) = Delta v_hat_0、p(tf) = Delta v_hat_f
   确定。协态 z = [-p_dot; p] 沿轨迹按 z(t) = Phi(t, t0)^{-T} z(t0) 携载（Phi 为状态转移
-  矩阵，固定脉冲不改变变分映射，故 Phi 在脉冲点连续、可跨弧链接）；先由 p(tf) 条件
+  矩阵，固定脉冲不改变变分映射，故 Phi 在脉冲点连续、可跨弧链接）。先由 p(tf) 条件
   解出 p_dot(t0)（3×3 线性系统），再逐采样点携载得 p(t) 曲线。
 - Lion & Handelsman (1968)：``|p|`` 在弧内超过 1 是转移非最优的判据，在峰值处插入
-  中途脉冲可降低总 Delta V；Grossi et al. (2024) 用它驱动地月三脉冲转移设计。
+  中途脉冲可降低总 Delta V。Grossi et al. (2024) 用它驱动地月三脉冲转移设计。
 """
 
 from __future__ import annotations
@@ -52,11 +52,11 @@ _CLOSURE_PENALTY = 1e3
 
 # SLSQP 单次优化相对初猜的改善低于该值（km/s）视为卡住：目标函数在
 # 零脉冲初猜（双脉冲弧上的点，目标值恰为双脉冲成本）附近梯度极小，SLSQP
-# 收敛判据可能提前触发、一步即停。触发后从微扰初猜重试；正常收敛
+# 收敛判据可能提前触发、一步即停。触发后从微扰初猜重试。正常收敛
 # 的改善为 0.1 量级。
 _STALLED_IMPROVEMENT = 1e-6
 
-# 二体传播（含 STM）的积分容差；主矢量对 STM 精度敏感，取紧容差
+# 二体传播（含 STM）的积分容差。主矢量对 STM 精度敏感，取紧容差
 _TB_RTOL = 1e-11
 _TB_ATOL = 1e-12
 
@@ -105,7 +105,7 @@ class PrimerVectorReport:
             与 p 共线、``|p|=1``，均在容差内）
         impulse_times: 各脉冲时刻（含出发与到达脉冲），形状 ``(k,)``，s
         impulse_magnitudes: 脉冲点 ``|p|``，形状 ``(k,)``
-        impulse_alignment_cosines: 脉冲方向与 p 的夹角余弦，形状 ``(k,)``；
+        impulse_alignment_cosines: 脉冲方向与 p 的夹角余弦，形状 ``(k,)``。
             零脉冲方向无定义，记为 NaN
         suggested_insertion_time: 建议的中途脉冲插入时刻（弧内 ``|p|>1`` 的峰值处），
             无违例时为 None
@@ -150,10 +150,10 @@ def _propagate_two_body(
     *,
     with_stm: bool,
 ) -> dict[str, np.ndarray]:
-    """二体传播器（模块内部用）：主矢量检验与弧段采样的底座。
+    """二体传播器（模块内部用）：主矢量检验与弧段采样共用的基础实现。
 
     项目 Python 层无二体传播器（CR3BPDynamics 只含三体模型），此处用
-    scipy solve_ivp 实现最小版本；Lambert 封闭本身不需要它。
+    scipy solve_ivp 实现最小版本。Lambert 封闭本身不需要它。
     """
     state0_arr = np.asarray(state0, dtype=float)
     times = np.asarray(t_eval, dtype=float)
@@ -192,7 +192,7 @@ def propagate_two_body(
 
     Args:
         state0: 出发状态 (6,)，km / km/s，与中心天体固连的惯性系。
-        t_eval: 采样时刻（秒，单调）；首末时刻定义积分区间。
+        t_eval: 采样时刻（秒，单调），首末时刻定义积分区间。
         mu: 中心天体 GM，km^3/s^2。
 
     Returns:
@@ -210,7 +210,7 @@ class MultiImpulseTransfer:
         mu: 二体中心天体 GM，km^3/s^2（二体封闭必填）
         dynamics: CR3BPDynamics（三体封闭必填）
         closure: 默认弧段封闭方式
-        legs: 当前方案的脉冲/弧段序列；初始为单弧，:meth:`optimize` 后刷新
+        legs: 当前方案的脉冲/弧段序列。初始为单弧，:meth:`optimize` 后刷新
     """
 
     def __init__(
@@ -224,7 +224,7 @@ class MultiImpulseTransfer:
         if mu is None and dynamics is None:
             raise ValueError("须指定二体 mu 或三体 dynamics 至少其一")
         if term1.time <= term0.time:
-            raise ValueError(f"到达时刻须晚于出发时刻，得到 {term0.time} → {term1.time}")
+            raise ValueError(f"到达时刻须晚于出发时刻，得到 {term0.time} 与 {term1.time}")
         self.term0 = term0
         self.term1 = term1
         self.mu = mu
@@ -251,18 +251,18 @@ class MultiImpulseTransfer:
         """优化 n_impulses 脉冲转移，最小化总 Delta V。
 
         决策变量为各中途脉冲节点的时刻与位置 ``[t_1..t_m, r_1..r_m]``
-        （m = n_impulses - 2；时刻为相对 term0.time 的秒数，位置为 km），
+        （m = n_impulses - 2，时刻为相对 term0.time 的秒数，位置为 km），
         弧段按 closure 封闭，脉冲为封闭速度差。n_impulses=2 时无自由变量，
         直接封闭单弧返回。
 
         Args:
             n_impulses: 脉冲总数（含出发与到达脉冲）， >= 2
-            bounds: 中途节点界限 ``{"t": (lo, hi), "r": (lo3, hi3)}``；
+            bounds: 中途节点界限 ``{"t": (lo, hi), "r": (lo3, hi3)}``。
                 ``"t"`` 为相对 term0.time 的秒数区间，``"r"`` 为位置分量盒
-                （km），对所有中途节点统一适用；None 时用默认界限
+                （km），对所有中途节点统一适用。None 时用默认界限
             backend: NLP 后端，当前仅支持 ``"scipy"`` （SLSQP）
-            closure: 弧段封闭方式；None 时取实例默认
-            x0: 初猜决策向量；None 时中途节点在时间上均布、位置线性插值
+            closure: 弧段封闭方式，None 时取实例默认
+            x0: 初猜决策向量。None 时中途节点在时间上均布、位置线性插值
             min_dt: 相邻脉冲最小间隔，s
             verbose: 是否打印 SLSQP 迭代信息
 
@@ -351,7 +351,7 @@ class MultiImpulseTransfer:
             n_samples: 每弧采样点数
             tol: Lawden 判据容差（``|p| <= 1+tol``、脉冲点 ``|p| in 1±tol``、
                 共线 ``|cos| >= 1-tol``）
-            closure: 弧段重传播所用动力学；None 时取实例默认，须与产生
+            closure: 弧段重传播所用动力学。None 时取实例默认，须与产生
                 solution 时的封闭方式一致
 
         Returns:
@@ -379,7 +379,7 @@ class MultiImpulseTransfer:
         p0 = dvs[0] / dv_mags[0]
         pf = dvs[-1] / dv_mags[-1]
 
-        # 2. 逐弧传播（含 STM），链接全程 Phi(t, t0)；固定脉冲的变分映射为
+        # 2. 逐弧传播（含 STM），链接全程 Phi(t, t0)。固定脉冲的变分映射为
         #    单位阵，故 Phi 在脉冲点连续，可直接相乘
         all_times: list[float] = []
         all_states: list[np.ndarray] = []
@@ -443,7 +443,7 @@ class MultiImpulseTransfer:
             suggestion_pos = np.array(states[peak_idx][:3], copy=True)
 
         pf_err = float(np.linalg.norm((jac @ z0)[3:6] - pf))
-        message = f"端点携载误差 {pf_err:.2e}；弧内峰值 |p|={peak_mag:.4f}" + (
+        message = f"端点携载误差 {pf_err:.2e}。弧内峰值 |p|={peak_mag:.4f}" + (
             "" if lawden_ok else "，Lawden 必要条件不满足"
         )
         return PrimerVectorReport(
@@ -497,9 +497,9 @@ class MultiImpulseTransfer:
         """默认初猜：中途节点取双脉冲封闭弧上的等间隔点。
 
         该初猜对应零中途脉冲解（目标值即双脉冲成本），SLSQP 从可行邻域
-        出发只降不升；比端点直线插值（可能穿过中心天体附近的退化几何）
-        稳健。封闭/传播失败（Lambert 无解、打靶未收敛、传播失败）时回退
-        为端点线性插值，并记录警告，不静默退化。
+        出发只降不升。比端点直线插值（可能穿过中心天体附近的退化几何）
+        稳健。封闭/传播失败（Lambert 无解、打靶未收敛、传播失败）时改用
+        端点线性插值，并记录警告，不静默退化。
         """
         fracs = (np.arange(n_mid) + 1.0) / (n_mid + 1.0)
         try:
@@ -511,9 +511,9 @@ class MultiImpulseTransfer:
         except RustExtensionUnavailableError:
             raise
         except (RuntimeError, ValueError, PropagationFailure) as e:
-            # 预期失败（Lambert 无解 / 打靶未收敛 / 传播失败）：回退线性插值
+            # 预期失败（Lambert 无解 / 打靶未收敛 / 传播失败）：改用线性插值
             # 初猜并标记。Rust 扩展缺失与 TypeError 这类编程错误不被吞
-            logger.warning("双脉冲初猜失败，回退端点线性插值：%s", e)
+            logger.warning("双脉冲初猜失败，改用端点线性插值：%s", e)
             r0, rf = self.term0.state[:3], self.term1.state[:3]
             positions = np.array([r0 + f * (rf - r0) for f in fracs])
         return np.concatenate([fracs * self._tof, positions.ravel()])
@@ -649,7 +649,7 @@ class MultiImpulseTransfer:
         *,
         with_stm: bool,
     ) -> dict[str, np.ndarray]:
-        """按封闭动力学传播单弧；三体时内部转无量纲再转回物理单位。"""
+        """按封闭动力学传播单弧。三体时内部转无量纲再转回物理单位。"""
         if closure == "two_body":
             assert self.mu is not None
             return _propagate_two_body(state0, t_eval, self.mu, with_stm=with_stm)

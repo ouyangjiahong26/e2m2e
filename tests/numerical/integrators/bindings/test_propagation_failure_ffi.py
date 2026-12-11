@@ -1,4 +1,4 @@
-"""Rust 传播绑定的类型化失败契约测试。"""
+"""Rust 传播绑定的类型化失败约定测试。"""
 
 import numpy as np
 import pytest
@@ -35,8 +35,8 @@ def test_rust_ffi_translates_step_collapse_to_propagation_failure():
 def test_degenerate_span_returns_all_requested_points():
     """退化弧段（span < 1e-12）也必须返回全部请求点（#627 周期相位绕回）。
 
-    DRO→RO 转移 NLP 把插入时间推到 RO 周期边界时，轨道相位重传播弧段
-    宽 ~1e-13：传播器的时间界判据一步不走、末点不发射，报
+    DRO 到 RO 的转移 NLP 把插入时间推到 RO 周期边界时，轨道相位重传播
+    弧段宽 ~1e-13：传播器的时间界判据一步不走、不输出末点，报
     "output length mismatch"。修复后首末两点都应返回。
     """
     result = propagate_cr3bp_py(

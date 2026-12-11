@@ -1,6 +1,6 @@
 """拟 DRO 远距离有界编队设计测试（#869）。
 
-验收按定义级量走：每星到承载环面的长时距离、星对距离包络对解析界的
+验收依据定义级量：每星到承载环面的长时距离、星对距离包络对解析界的
 比值、线性解经 Encke 重传播前后的末端残差。环面族取标准 DRO 种子邻域
 的小振幅成员（ADR 0063 的收敛包络内），转移与修正都在同一 CR3BP 上，
 不引入外部软件输出作 oracle。
@@ -123,7 +123,7 @@ class TestTorusReference:
 
 
 class TestFormationDesign:
-    """多星有界编队设计的端到端行为。"""
+    """多星有界编队设计的全流程行为。"""
 
     @pytest.fixture(scope="class")
     def design(self, torus_family_raw):
@@ -175,7 +175,7 @@ class TestFormationDesign:
             assert satellite.correction_residual <= 0.01 * satellite.linear_residual
 
     def test_pairwise_envelope_matches_target_tier(self, design) -> None:
-        """实测星对距离落在目标距离对应的档位，解析界只作报告口径。"""
+        """实测星对距离落在目标距离对应的档位，解析界只作报告用。"""
         expected = relative_distance_tier(design.target_distance / design.scale_length)
         for pair in design.pairs:
             assert pair.min_distance < pair.max_distance
@@ -183,7 +183,7 @@ class TestFormationDesign:
             assert 0.0 < pair.ratio_to_bound <= 1.0 + 1e-9
 
     def test_correction_budget_magnitude(self, design) -> None:
-        """预算固定在实测量级内，窗口、STM 分块或末脉冲口径写错会打破它。"""
+        """预算固定在实测量级内，窗口、STM 分块或末脉冲约定写错会打破它。"""
         assert 1e-6 <= design.correction_budget <= 1e-2
 
     def test_short_horizon_reports_unmeasured_torus_distance(self, torus_family) -> None:
@@ -205,7 +205,7 @@ class TestFormationDesign:
 
 
 class TestFormationVariants:
-    """多脉冲口径与失败语义。"""
+    """多脉冲方案与失败语义。"""
 
     @pytest.fixture(scope="class")
     def multi_design(self, torus_family_raw):
@@ -348,7 +348,7 @@ class TestFormationVariants:
         )
         assert result.status.value == "max_iterations"
         assert result.cause.value == "max_iterations_reached"
-        # 失败语义已由前两行守住，这里验证已算结果按前缀保留且不足全部。
+        # 失败语义已由前两行断言覆盖，这里验证已算结果按前缀保留且不足全部。
         indices = [satellite.index for satellite in result.satellites]
         assert indices == list(range(len(indices)))
         assert len(indices) < 3

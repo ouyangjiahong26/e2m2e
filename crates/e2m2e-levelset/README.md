@@ -8,8 +8,8 @@ PDE kernel for reachability sets, shortest time-to-reach (TTR), and
 pursuit-evasion game computations for low-thrust trajectories.
 
 Division of labor with e2m2e's other numerical crates: e2m2e-propagation /
-e2m2e-forces integrate ODEs along a **single trajectory**, while this crate
-evolves PDEs on **structured grids**; dynamics enter via the
+e2m2e-forces integrate ODEs along a single trajectory, while this crate
+evolves PDEs on structured grids; dynamics enter via the
 [`Hamiltonian`](src/hamiltonian.rs) trait (e.g. the CR3BP relative-motion
 Hamiltonian) without depending on e2m2e's integrators. Pure math crate: no
 SPICE, no pyo3; external exposure goes through e2m2e-integrators under the
@@ -19,8 +19,8 @@ unified ABI-stamp process.
 
 This crate derives from ToolboxLS, whose original license is the ACM
 non-commercial license (full text in `LICENSE-ToolboxLS`). Academic and
-research use is royalty-free, but **redistribution must retain the original
-copyright and license terms**, and commercial products are not permitted.
+research use is royalty-free, but redistribution must retain the original
+copyright and license terms, and commercial products are not permitted.
 Hence this crate's `license-file` deviates from the workspace license (internal
 proprietary, see the repository `LICENSE`). If a future e2m2e release ships
 binaries including this crate, release notes must state this difference;
@@ -48,12 +48,12 @@ plotting/animation (`Helper/Visualization` and the various `animate*`
 examples), and pure-convection shortcuts such as `termConvection` (expressible
 equivalently with an LF term plus linear Hamiltonians).
 
-## Protocol mapping (core MATLAB → Rust design decisions)
+## Protocol mapping (core MATLAB to Rust design decisions)
 
 ToolboxLS's kernel is a web of function-handle protocols; the weakly-typed
 `schemeData` struct stuffs grids, scheme choices, and user parameters into
-every callback. On the Rust side, **each "protocol role" is materialized as a
-trait, and `schemeData` fields become struct fields**:
+every callback. On the Rust side, each protocol role is materialized as a
+trait, and `schemeData` fields become struct fields:
 
 | MATLAB protocol | Rust counterpart | Notes |
 |---|---|---|
@@ -76,15 +76,15 @@ are cell centers `min + (i + 0.5) * dx` (as in the original,
 ## Implementation and verification status
 
 All four phases are implemented; verification does not rely on MATLAB
-reference data but uses two self-contained gates — analytic solutions and
+reference data but uses two self-contained checks, namely analytic solutions and
 convergence orders (22 test cases all passing: 10 unit + 12 integration):
 
-| Phase | Content | Verification gates (measured) |
+| Phase | Content | Verification checks (measured) |
 |---|---|---|
 | 1 | Ghost cells ×5, first-order upwind, `ode_cfl1` | Bit-exact assertions for periodic wrap / constants / slopes / extrapolation; advecting-circle centroid error < 0.02 and area-ratio deviation < 5% (81^2 grid) |
-| 2 | ENO2/ENO3/WENO5, GLF/LLF/LLLF, `termLaxFriedrichs`, `ode_cfl2/3` | Sin-field derivative convergence-order gates at 0.8/1.8/2.5/4.0 (measured 1.00/2.00/3.00/5.00, see `derivative.rs` unit tests); Burgers equation t=0.5 and Hopf–Lax exact solution Linf error < 0.02 (ENO2+GLF, N=401) with convergence under refinement |
+| 2 | ENO2/ENO3/WENO5, GLF/LLF/LLLF, `termLaxFriedrichs`, `ode_cfl2/3` | Sin-field derivative convergence-order checks at 0.8/1.8/2.5/4.0 (measured 1.00/2.00/3.00/5.00, see `derivative.rs` unit tests); Burgers equation t=0.5 and Hopf–Lax exact solution Linf error < 0.02 (ENO2+GLF, N=401) with convergence under refinement |
 | 3 | `ReinitTerm` (with Russo-Smereka subgrid fix), `signed_distance_iterative`, all shapes and set operations | Reinitialization by 0.3× the distance function returns true distances with max error < 2.5 dx and mean < 0.5 dx (81^2); Zalesak disk slit topology preserved |
-| 4 | `RestrictUpdateTerm`, `PostTimestepTtrRecorder`, `TerminalEvent`, dual-integrator TTR | Reachable-set boundary misclassification vs analytic solution < 2% (101^2); TTR max error < 0.45, visibly reduced at 51→101 resolution; convergence events terminate early |
+| 4 | `RestrictUpdateTerm`, `PostTimestepTtrRecorder`, `TerminalEvent`, dual-integrator TTR | Reachable-set boundary misclassification vs analytic solution < 2% (101^2); TTR max error < 0.45, visibly reduced when the resolution goes from 51 to 101; convergence events terminate early |
 
 The TTR's order-of-0.45 magnitude is inherent LF-family dissipation (the dual
 integrator's partial H/partial p is p-independent, making GLF/LLF/LLLF equivalent): the
@@ -93,7 +93,7 @@ int diss·dt accumulates to exactly this scale; doubling the grid brings it down
 to 0.28, consistent with the MATLAB original at equal resolution. The
 WENO5/odeCFL3 combination can substantially reduce this error at higher cost.
 
-Two error-prone spots fixed during the port (regression-guarded in tests):
+Two error-prone spots fixed during the port (both covered by regression tests):
 - The third-order mixed-difference scale factor is `Delta^2D2 / (3·dx)`, not
   `dx·Delta^2D2 / 3` (coincidentally equal on h=1 grids; convergence-order tests
   catch this);

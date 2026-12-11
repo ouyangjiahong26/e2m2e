@@ -182,7 +182,7 @@ fn direction_from_angles(theta1: f64, theta2: f64) -> [f64; 3] {
 ///
 /// 状态布局 `[r(3), v(3), m(1), Phi(36), S(21)]` = 64D：
 /// - x_7 = [r, v, m]
-/// - Phi 是 6×6 状态对初值 STM（[r,v] 对 [r,v]，链式接龙用）
+/// - Phi 是 6×6 状态对初值 STM（[r,v] 对 [r,v]，逐段传播时相乘用）
 /// - S 是 7×3 状态对控制参数 (throttle, theta_1, theta_2) 的灵敏度
 ///
 /// 控制用角度参数化：方向 `alpha(theta_1,theta_2)`，与 `ThrustParams.throttle` 一起作为
@@ -222,7 +222,7 @@ pub fn augmented_eom_7d_with_sensitivity(
     // 2. 推力加速度（与 augmented_eom_7d 一致）
     let t_max = thrust.t_max;
     let isp = thrust.isp;
-    let u = thrust.throttle; // 油门 in [0,1]
+    let u = thrust.throttle; // 推力幅值 in [0,1]
     let g0 = 9.81;
     let alpha = direction_from_angles(theta1, theta2);
     let a_thrust_mag_km_s2 = (t_max / m) * u / 1000.0;
@@ -235,10 +235,11 @@ pub fn augmented_eom_7d_with_sensitivity(
 
     // 3. 组装 7×7 动力学雅可比 A（行优先）
     //    行序 [r(3), v(3), m(1)]，列序 [r(3), v(3), m(1)]
-    //    r_dot=v → A[r,v]=I, 其余 r 行 0
-    //    v_dot=a → A[v,r]=partial a/partial r, A[v,v]=0, A[v,m]=partial a/partial m
-    //    m_dot → A[m,*]=0（m_dot 只依赖 throttle）
-    // partial a_thrust/partial m = -u·T_max·alpha/m^2（km/s^2，注意 T_max 是 N→m/s^2，/1000 转 km）
+    //    由 r_dot=v 得 A[r,v]=I, 其余 r 行 0
+    //    由 v_dot=a 得 A[v,r]=partial a/partial r, A[v,v]=0, A[v,m]=partial a/partial m
+    //    m_dot 不依赖状态，A[m,*]=0（m_dot 只依赖 throttle）
+    // partial a_thrust/partial m = -u·T_max·alpha/m^2（km/s^2）。注意 T_max 由 N
+    // 换算为 m/s^2，/1000 转 km。
     let da_dm = [
         -(u * t_max / (m * m)) / 1000.0 * alpha[0],
         -(u * t_max / (m * m)) / 1000.0 * alpha[1],
@@ -283,7 +284,8 @@ pub fn augmented_eom_7d_with_sensitivity(
         coeff * dalpha_dt2[1],
         coeff * dalpha_dt2[2],
     ];
-    // partial m_dot/partial throttle = -T_max/(Isp·g_0)；partial m_dot/partial theta_1=partial m_dot/partial theta_2=0
+    // partial m_dot/partial throttle = -T_max/(Isp·g_0)。
+    // partial m_dot/partial theta_1=partial m_dot/partial theta_2=0
     let dmdot_dthr = -t_max / (isp * g0);
 
     let mut b_mat = [[0.0_f64; 3]; 7]; // 行 [r(3),v(3),m]，列 [thr,theta_1,theta_2]

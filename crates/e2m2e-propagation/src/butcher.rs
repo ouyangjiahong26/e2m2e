@@ -1,17 +1,17 @@
 //! 显式 Runge-Kutta 通用驱动器，由 Butcher 表参数化。
 //!
-//! 所有显式嵌入 RK 方法（PD45、PD78、RK89 等）共享同样的单步结构；
+//! 所有显式嵌入 RK 方法（PD45、PD78、RK89 等）共享同样的单步结构。
 //! 仅 Butcher 系数不同。本模块存放共享的 [`explicit_rk_step`] 驱动器、
-//! 按容差归一化的 [`explicit_rk_step_scaled`] 与阶数感知的
-//! [`suggest_next_step`] 启发式，各具体方法只需贡献一个
+//! 按容差归一化的 [`explicit_rk_step_scaled`] 与考虑阶数的
+//! [`suggest_next_step`] 启发式，各具体方法只需给出一个
 //! [`ButcherTable`] 常量。
 
 use std::fmt;
 
 /// 显式嵌入 Runge-Kutta 方法的 Butcher 表。
 ///
-/// 所有系数切片均为 `&'static` —— 表为编译期常量，来源为 GMAT / 文献。
-/// 整体维度由 [`ButcherTable::new`] 在构造时校验（`const` 情形下在编译期校验）；
+/// 所有系数切片均为 `&'static`，表为编译期常量，来源为 GMAT / 文献。
+/// 整体维度由 [`ButcherTable::new`] 在构造时校验（`const` 情形下在编译期校验）。
 /// 每行下三角形状由各方法自身的单元测试覆盖。
 pub struct ButcherTable {
     /// 级数 `s`。
@@ -20,9 +20,9 @@ pub struct ButcherTable {
     pub order: usize,
     /// 用于误差估计的嵌入（低阶）解的阶数。
     pub embedded_order: usize,
-    /// 时间节点 `c[i]`（长度 `stages`）；`c[0]` 惯例为 0。
+    /// 时间节点 `c[i]`（长度 `stages`）。`c[0]` 惯例为 0。
     pub c: &'static [f64],
-    /// Runge-Kutta 矩阵行 `a[i]`；第 `i` 行长度为 `i`（严格下三角）。
+    /// Runge-Kutta 矩阵行 `a[i]`。第 `i` 行长度为 `i`（严格下三角）。
     pub a: &'static [&'static [f64]],
     /// 主解（高阶）权重 `b`（长度 `stages`）。
     pub b: &'static [f64],
@@ -114,7 +114,7 @@ where
 
 /// 使用 `table` 执行一次显式 Runge-Kutta 单步，误差估计按容差归一化。
 ///
-/// 返回主解（高阶解）与 SciPy `solve_ivp` 默认口径的误差范数。对参与步长
+/// 返回主解（高阶解）与 SciPy `solve_ivp` 默认定义的误差范数。对参与步长
 /// 控制的前 ``error_dim`` 个分量，逐分量取
 /// ``scale = atol + rtol * max(|y_i|, |y_new_i|)``，误差范数是
 /// ``(y_high_i - y_low_i) / scale`` 的均方根，不超过 1 表示该步满足容差。
@@ -199,7 +199,7 @@ where
     Ok((y_high, error))
 }
 
-/// SciPy `solve_ivp` 默认口径的归一化误差范数。
+/// SciPy `solve_ivp` 默认定义的归一化误差范数。
 ///
 /// `err`、`y`、`y_new` 是同一步的嵌入误差、步初态与主解，按分量一一对应。
 /// `y` 可以比 `err` 长，STM 增广传播时后 36 维不参与。

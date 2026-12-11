@@ -1,6 +1,6 @@
-"""``scripts/qiao_ukf.py`` 的数值与 golden 检查测试。
+"""``scripts/qiao_ukf.py`` 的数值与参照数据检查测试。
 
-qiao golden 属 ADR 0055 的 ⑦ 类结果性数据。本文件只用它检查解析、META
+qiao 的参照数据属 ADR 0055 的 ⑦ 类结果性数据。本文件只用它检查解析、META
 输入、观测序列与 Q 构造，不对 err_km、diverged、diverge_day 等结果列作
 断言。结果列的人工对照由 ``scripts/qiao_ukf.py`` 的命令行输出打印，只供
 人工查看，不给阈值与判定（ADR 0066）。
@@ -32,7 +32,7 @@ _GOLDEN_ENV = "QIAO_UKF_GOLDEN"
 
 
 def _external_golden_path() -> Path | None:
-    """返回环境变量指向的 golden 文件，未设置或不存在时返回 None。"""
+    """返回环境变量指向的参照数据文件，未设置或不存在时返回 None。"""
     raw = os.environ.get(_GOLDEN_ENV)
     if not raw:
         return None
@@ -71,7 +71,7 @@ def _orthogonal_matrix() -> np.ndarray:
 
 
 def test_weights_match_qiao_paper_config() -> None:
-    """权重逐值对齐 qiao 单测：lambda = -4.5 时 Wm0 = -3，Wc0 = -0.25。"""
+    """权重逐值与 qiao 单测一致：lambda = -4.5 时 Wm0 = -3，Wc0 = -0.25。"""
     wm, wc = qiao_ukf.weight_calculate()
     assert wm.shape == (13,)
     assert wc.shape == (13,)
@@ -112,7 +112,7 @@ def test_sigma_points_reconstruct_covariance() -> None:
 
 
 def test_sigma_points_fall_back_when_cholesky_fails() -> None:
-    """非正定缩放矩阵触发特征分解回退，负特征值钳零后仍生成实数点。"""
+    """非正定缩放矩阵改用特征分解，负特征值钳零后仍生成实数点。"""
     eigenvalues = np.array([1.0, 0.5, 0.1, 0.01, 0.001, -1e-3], dtype=np.float64)
     rotation = _orthogonal_matrix()
     p = rotation @ np.diag(eigenvalues) @ rotation.T
@@ -330,7 +330,7 @@ def test_q_discrete_white_noise_uses_qiao_units_by_default() -> None:
 
 
 _SYNTHETIC_GOLDEN = """\
-# 合成 golden，仅用于解析测试
+# 合成参照数据，仅用于解析测试
 META seed=7 pred_days=3 sa_eph=1e-9 sa_param=2e-9 alpha=0.5 beta=2 kappa=0
 
 TRUTH 2
@@ -355,7 +355,7 @@ PARAM_DIV 0 NaN 0.2
 
 
 def test_load_golden_parses_sections(tmp_path: Path) -> None:
-    """golden 解析器读取 META、TRUTH、OBS、X0、EPH 与 PARAM 各段。"""
+    """参照数据解析器读取 META、TRUTH、OBS、X0、EPH 与 PARAM 各段。"""
     path = tmp_path / "golden.txt"
     path.write_text(_SYNTHETIC_GOLDEN, encoding="utf-8")
     golden = qiao_ukf.load_golden(path)
@@ -398,9 +398,9 @@ def test_load_golden_rejects_unknown_section(tmp_path: Path) -> None:
 
 @requires_golden
 def test_qiao_golden_metadata_and_observation_schedule() -> None:
-    """检查 golden 的 META 输入、观测序列与离散 Q。
+    """检查参照数据的 META 输入、观测序列与离散 Q。
 
-    golden 是 ADR 0055 的 ⑦ 类结果性数据，只在设置 ``QIAO_UKF_GOLDEN``
+    参照数据是 ADR 0055 的 ⑦ 类结果性数据，只在设置 ``QIAO_UKF_GOLDEN``
     时运行。这里只断言场景输入与 Q 构造，不对结果列作断言。
     """
     assert _GOLDEN_PATH is not None

@@ -1,11 +1,11 @@
 """地球定向参数（EOP）文件解析（GMAT C04 格式）。
 
 数据层（ADR 0011 迁移，源：``core/coordinate/gmat_eop.py`` 的 EOP 部分 +
-``core/coordinate/gmat_data.py`` 的 ``CoordinateDataError``）。只留**数据
-解析**；EOP → ITRF 的转换算法在 ``algorithm/coordinate/``。
+``core/coordinate/gmat_data.py`` 的 ``CoordinateDataError``）。只留数据
+解析。由 EOP 得到 ITRF 的转换算法在 ``algorithm/coordinate/``。
 
-GMAT C04 EOP reader：只消费 ``mjd, x, y, UT1-UTC, LOD``；后续
-``dPsi/dEps`` 字段保留在原文件中但不进入当前 native ITRF 链路。
+GMAT C04 EOP 读取器：只读取 ``mjd, x, y, UT1-UTC, LOD``。后续
+``dPsi/dEps`` 字段保留在原文件中，但不参与当前 native ITRF 的转换计算。
 """
 
 from __future__ import annotations

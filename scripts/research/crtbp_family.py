@@ -1,7 +1,7 @@
-"""CRTBP DRO 族与低阶共振图（#1002）。
+"""CR3BP DRO 族与低阶共振图（#1002）。
 
 研究包 `dro_ephem_model_20261206` 的 `crtbp/dm_cr3bp_rhs`、`dm_cr3bp_dro_seed`、
-`dm_family_crtbp` 与 `dm_family_map` 按 Python 重写。阶段 0 只在平面圆型限制三体
+`dm_family_crtbp` 与 `dm_family_map` 按 Python 重写。阶段 0 只在平面圆型限制性三体
 问题里工作，质量比取 `dm_constants` 的 `muMoonCRTBP`，与星历模型的 DE430 值不同。
 族表给出每个截面半径的周期、格点基频、面内与面外频率以及初值，共振图用族表把低阶
 组合 `m omega_D + k.(l, l', D, F)` 与 DRO 频率的交点定位在尺寸轴上，并给出没有低阶
@@ -14,8 +14,8 @@
 
     .venv/bin/python scripts/research/crtbp_family.py --run --output scripts/research/output/crtbp
 
-默认 pytest 只跑单条种子的半周期打靶、几条半径的族延拓与合成族表上的共振定位，
-不跑 121 个成员的完整族表。
+默认 pytest 只做单条种子的半周期打靶、几条半径的族延拓与合成族表上的共振定位，
+不做 121 个成员的完整族表。
 """
 
 from __future__ import annotations
@@ -67,7 +67,7 @@ __all__ = [
     "write_products",
 ]
 
-#: 平面 CRTBP 的质量比，口径同研究包 `dm_constants().muMoonCRTBP`。
+#: 平面 CR3BP 的质量比，与研究包 `dm_constants().muMoonCRTBP` 的取值相同。
 EARTH_MOON_MU_CRTBP = 0.012150585609624
 #: 长度单位，km。
 LU_KM = 384747.981
@@ -79,9 +79,9 @@ _W = np.array([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 0.0]])
 DEFAULT_FAMILY_RADII = tuple(float(value) for value in np.linspace(0.04, 0.34, 121))
 #: 共振图的类别名。
 RESONANCE_CLASSES = ("P", "V", "T", "PP", "VV", "PV+", "PV-")
-#: 每类参与无共振窗口判定的阶数上限，口径同研究包 `dm_family_map`。
+#: 每类参与无共振窗口判定的阶数上限，与研究包 `dm_family_map` 的取值相同。
 CLASS_ORDER_LIMITS = {"P": 5, "V": 5, "T": 7, "PP": 4, "VV": 4, "PV+": 4, "PV-": 4}
-#: 地球、太阳与月球轨道三个方向的角速度，rad/TU，IERS 2003 口径。
+#: 地球、太阳与月球轨道三个方向的角速度，rad/TU，按 IERS 2003 取值。
 OMEGA_E = np.array([0.99154828857, 0.07480066375, 0.92519871658, 1.00402177967])
 #: 尺寸轴上的横频修正系数，由研究包在 72,674 km 的轨道上标定。
 IN_PLANE_SHIFT = 0.0322
@@ -105,7 +105,7 @@ def _as_state(state: np.ndarray) -> np.ndarray:
 def cr3bp_rhs(
     state: np.ndarray, mu_moon: float = EARTH_MOON_MU_CRTBP
 ) -> tuple[np.ndarray, np.ndarray]:
-    """平面 CRTBP 的右端项与变分矩阵。
+    """平面 CR3BP 的右端项与变分矩阵。
 
     地球在原点，月球在 `(1, 0, 0)`，角速度为 1，质量比 `mu_moon` 只给月球。
     月球间接项 `+mu_moon q(1)` 对应地心原点的加速度。
@@ -140,7 +140,7 @@ def cr3bp_rhs(
 
 
 def cr3bp_jacobian(state: np.ndarray, mu_moon: float = EARTH_MOON_MU_CRTBP) -> np.ndarray:
-    """平面 CRTBP 的变分矩阵，等价于 :func:`cr3bp_rhs` 的第二个返回值。"""
+    """平面 CR3BP 的变分矩阵，等价于 :func:`cr3bp_rhs` 的第二个返回值。"""
     return cr3bp_rhs(state, mu_moon)[1]
 
 
@@ -336,7 +336,7 @@ def dro_seed(
     打靶在月球外侧 x 轴截面 `x = 1 + radius` 上做，未知量为截面 y 向速度与半周期
     时间，目标是下半圈的对侧截面 `y = 0` 与 `xdot = 0`。收敛后再做一次整周期
     传播，检查闭合、绕数、月心角速度符号、单值矩阵辛性与 Jacobi 常数漂移。反射
-    对称保证 CRTBP 的周期延拓，星历模型不具备这一性质，本函数不用于星历模型。
+    对称保证 CR3BP 的周期延拓，星历模型不具备这一性质，本函数不用于星历模型。
 
     Args:
         radius: 截面半径，月心 x 轴距离，LU。
@@ -568,10 +568,10 @@ def family_crtbp(
     samples: int = 1025,
     report: Callable[[str], None] | None = None,
 ) -> tuple[list[FamilyMember], list[float]]:
-    """从起始半径向两侧延拓平面 CRTBP DRO 族。
+    """从起始半径向两侧延拓平面 CR3BP DRO 族。
 
     起始半径用研究包族表在 0.11 LU 处的初值，两侧都用前两个成功成员的 `(vy, T/2)`
-    做割线预测。每条成员先用研究包容差求种子，再用更紧的容差复核，最后做均匀相位
+    做割线预测。每条成员先用研究包的容差求种子，再用更紧的容差复核，最后做均匀相位
     平均与模态跟踪。
 
     Args:
@@ -777,7 +777,7 @@ def family_map(
 ) -> FamilyMap:
     """由族表构造低阶共振图。
 
-    尺寸轴用平均月心距，先在细网格上按族表插值格点基频与两个横频，再按研究包口径加上
+    尺寸轴用平均月心距，先在细网格上按族表插值格点基频与两个横频，再按研究包的定义加上
     月偏心率与太阳造成的平均修正 `0.0322 (1 - nu_p)` 与 `-0.0113 (1 - nu_v)`。每个
     格点组合在相邻网格点上取共振函数的零点，半宽由频率不确定度与斜率给出。没有被
     任何低阶交点条带覆盖的尺寸区间即无共振窗口。
@@ -981,12 +981,12 @@ def write_products(
     """把族表、交点表与窗口写成 npz、两份 JSON 与带校验和的 manifest。
 
     Args:
-        output: 产物目录，不存在时创建。
+        output: 结果文件目录，不存在时创建。
         members: 族表成员。
         failed: 失败的截面半径，LU。
         result: 共振图。
         max_order: 格点阶数上限，写进 manifest。
-        command: 重跑命令，写进 manifest。
+        command: 重新运行的命令，写进 manifest。
 
     Returns:
         manifest 路径。
@@ -1070,13 +1070,13 @@ def load_products(
     """按 manifest 读回族表与共振图，先核对逐文件校验和。
 
     Args:
-        manifest_path: manifest 路径，产物文件在同一目录。
+        manifest_path: manifest 路径，结果文件在同一目录。
 
     Returns:
         族表与共振图。
 
     Raises:
-        ValueError: 产物文件缺失或校验和不符。
+        ValueError: 结果文件缺失或校验和不符。
     """
     manifest_file = Path(manifest_path)
     read_manifest(manifest_file, tool="crtbp_family")
@@ -1137,14 +1137,14 @@ def load_products(
 
 
 def main(argv: list[str] | None = None) -> int:
-    """命令行入口：构造族表与共振图并写产物。"""
-    parser = argparse.ArgumentParser(description="CRTBP DRO 族与低阶共振图（#1002）。")
-    parser.add_argument("--run", action="store_true", help="构造并写出产物")
+    """命令行入口：构造族表与共振图并写结果文件。"""
+    parser = argparse.ArgumentParser(description="CR3BP DRO 族与低阶共振图（#1002）。")
+    parser.add_argument("--run", action="store_true", help="构造并写出结果文件")
     parser.add_argument(
         "--output",
         type=Path,
         default=_ROOT / "scripts" / "research" / "output" / "crtbp",
-        help="产物目录",
+        help="结果文件目录",
     )
     parser.add_argument(
         "--radii",
@@ -1174,7 +1174,7 @@ def main(argv: list[str] | None = None) -> int:
         f"{len(members)} 个成员，{len(failed)} 个失败，"
         f"{len(result.crossings)} 个交点，{len(result.windows)} 个无共振窗口"
     )
-    print(f"产物已写入 {manifest.parent}")
+    print(f"结果文件已写入 {manifest.parent}")
     return 0
 
 

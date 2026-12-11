@@ -1,9 +1,9 @@
-"""tests/orbit_design 共享 fixture。
+"""tests/algorithm/design 共享 fixture。
 
 地月 CR3BP 系统/动力学采用 qiao 文献参数（mu=0.01215058560962404）与
 DE421 默认特征尺度，来源见 ``systems.earth_moon_qiao``。
 ``earth_moon_system`` 直接取 ``systems`` 里的同名夹具定义（函数级新建），
-与 normal_form 切片共用一份；动力学按 session 缓存，对外夹具返回函数级
+与 normal_form 切片共用一份。动力学按 session 缓存，对外夹具返回函数级
 deepcopy（测试可安全修改），与根 conftest 的同名函数级夹具保持同样的
 可变性约定。
 
@@ -46,13 +46,13 @@ def make_design_request(orbit_type: str, **overrides) -> SimpleNamespace:
     """构造 ``design_orbit`` 的 duck-typed 设计请求。
 
     ``e2m2e.algorithm.design.design_orbit`` 运行期只按属性读取请求（对
-    ``DesignOrbitRequest`` 的类型标注在 TYPE_CHECKING 下）；接口层模型的
-    校验与按类型默认值填充由 tests/api 覆盖。本工厂钉住算法入口实际读取
+    ``DesignOrbitRequest`` 的类型标注在 TYPE_CHECKING 下）。接口层模型的
+    校验与按类型默认值填充由 tests/api 覆盖。本工厂固定算法入口实际读取
     的字段集与公共默认值：字段或默认值语义变动时，本目录的集成测试会
     立即暴露。形状参数默认 None，由调用方按场景显式给定。
 
     ``correction_method`` 默认镜像请求校验层的族级分派（halo/nrho/
-    direct_prograde_orbit/lyapunov 与顺行低月轨 → segmented，其余 →
+    direct_prograde_orbit/lyapunov 与顺行低月轨对应 segmented，其余对应
     two_level）：算法入口要求请求已按族规范化，未规范化的不稳定族请求
     会被入口防御检查拒绝（test_correction_method_contract）。
     """
@@ -104,7 +104,7 @@ def make_design_request(orbit_type: str, **overrides) -> SimpleNamespace:
 
 @pytest.fixture(scope="session")
 def _earth_moon_system_cached() -> CR3BPSystem:
-    """qiao 口径地月 CR3BP 系统（session 级，只读复用）。"""
+    """按 qiao 文献参数的地月 CR3BP 系统（session 级，只读复用）。"""
     return earth_moon_qiao()
 
 
@@ -113,7 +113,7 @@ def _earth_moon_system_cached() -> CR3BPSystem:
 
 @pytest.fixture(scope="session")
 def _earth_moon_dynamics_cached(_earth_moon_system_cached: CR3BPSystem) -> CR3BPDynamics:
-    """qiao 口径地月 CR3BP 动力学（session 级，只读复用）。"""
+    """按 qiao 文献参数的地月 CR3BP 动力学（session 级，只读复用）。"""
     return CR3BPDynamics(system=_earth_moon_system_cached)
 
 
@@ -127,7 +127,7 @@ def earth_moon_dynamics(_earth_moon_dynamics_cached: CR3BPDynamics) -> CR3BPDyna
 # 阶段 2：代表轨道 session 缓存
 #
 # 每条 ``_corrected_*_cached`` 用对应 setup + 标准种子 iterate_correction
-# （SPO 用 iterate_full_period_correction）修正一次，session 内复用；
+# （SPO 用 iterate_full_period_correction）修正一次，session 内复用。
 # ``corrected_*`` 是其 deepcopy，供单测改写。修正耗时主要在 STM 传播，
 # 缓存后 correction/ 测试只 deepcopy + 断言，durations 应集中在 setup。
 # =============================================================================
@@ -179,7 +179,7 @@ def _corrected_dro_cached(
 def _corrected_halo_l1_cached(
     _earth_moon_dynamics_cached: CR3BPDynamics,
 ) -> tuple[Orbit, DifferentialCorrectionResult]:
-    """Halo L1 北族：固定 z0，自由 x0/vy0/半周期；Richardson 种子。"""
+    """Halo L1 北族：固定 z0，自由 x0/vy0/半周期。Richardson 种子。"""
     dynamics = _earth_moon_dynamics_cached
     g = compute_halo_initial_guess(
         mu=dynamics.system.mu,
@@ -201,7 +201,7 @@ def _corrected_halo_l1_cached(
 def _corrected_halo_l2_cached(
     _earth_moon_dynamics_cached: CR3BPDynamics,
 ) -> tuple[Orbit, DifferentialCorrectionResult]:
-    """Halo L2 北族：固定 z0，自由 x0/vy0/半周期；Richardson 种子。"""
+    """Halo L2 北族：固定 z0，自由 x0/vy0/半周期。Richardson 种子。"""
     dynamics = _earth_moon_dynamics_cached
     g = compute_halo_initial_guess(
         mu=dynamics.system.mu,
@@ -223,7 +223,7 @@ def _corrected_halo_l2_cached(
 def _corrected_lyapunov_l1_cached(
     _earth_moon_dynamics_cached: CR3BPDynamics,
 ) -> tuple[Orbit, DifferentialCorrectionResult]:
-    """Lyapunov L1 平面族：固定 x0，自由 vy0 与半周期；面内线性模态种子。"""
+    """Lyapunov L1 平面族：固定 x0，自由 vy0 与半周期。面内线性模态种子。"""
     dynamics = _earth_moon_dynamics_cached
     state, period = _lyapunov_l1_seed(dynamics)
     seed = _seed_orbit(dynamics, state, period)
@@ -239,7 +239,7 @@ def _corrected_lyapunov_l1_cached(
 def _corrected_dpo_cached(
     _earth_moon_dynamics_cached: CR3BPDynamics,
 ) -> tuple[Orbit, DifferentialCorrectionResult]:
-    """DPO 地月（顺行）：固定 x0，自由 vy0 与半周期；标准种子。"""
+    """DPO 地月（顺行）：固定 x0，自由 vy0 与半周期。标准种子。"""
     dynamics = _earth_moon_dynamics_cached
     state = np.array([seeds.DPO_X0, 0.0, 0.0, 0.0, seeds.DPO_VY0, 0.0])
     seed = _seed_orbit(dynamics, state, seeds.DPO_PERIOD)
@@ -257,7 +257,7 @@ def _corrected_triangular_l4_cached(
 ) -> tuple[Orbit, DifferentialCorrectionResult]:
     """三角平动点区域周期轨道：SPO L4（短周期族），全周期闭合修正。
 
-    三模态 Triangular 初猜是拟周期的（无周期修正 setup）；L4/L5 区域可用
+    三模态 Triangular 初猜是拟周期的（无周期修正 setup）。L4/L5 区域可用
     全周期闭合修正的周期族是 SPO，故以此代表 Triangular L4 的修正行为。
     """
     dynamics = _earth_moon_dynamics_cached
@@ -277,7 +277,7 @@ def _corrected_triangular_l4_cached(
 def _corrected_ro_31_cached(
     _earth_moon_dynamics_cached: CR3BPDynamics,
 ) -> tuple[Orbit, DifferentialCorrectionResult]:
-    """RO 3:1 比值的 w=1 近圆支代表解（固定半周期对称修正的机制样本；
+    """RO 3:1 比值的 w=1 近圆支代表解（固定半周期对称修正的机制样本，
     design_resonant_orbit 的 3:1 锚定 resonant.csv 31 族的 w=2 偏心支）。"""
     dynamics = _earth_moon_dynamics_cached
     mu = float(dynamics.system.mu)
@@ -300,7 +300,7 @@ def _corrected_ro_31_cached(
 def _copy_correction(
     cached: tuple[Orbit, DifferentialCorrectionResult],
 ) -> tuple[Orbit, DifferentialCorrectionResult]:
-    """复制缓存结果对；``result.orbit`` 与返回的 orbit 指向同一份副本。
+    """复制缓存结果对。``result.orbit`` 与返回的 orbit 指向同一份副本。
 
     结果对象是 frozen dataclass，除 orbit 外的字段不可变，``replace`` 返回
     新对象即可，不必再深拷贝整份结果。

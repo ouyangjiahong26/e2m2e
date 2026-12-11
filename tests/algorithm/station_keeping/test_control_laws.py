@@ -1,4 +1,4 @@
-"""station_keeping 控制律单测（假传播器/假会合系视图，不依赖 SPICE/pyd）。
+"""station_keeping 控制律单元测试（假传播器/假会合系视图，不依赖 SPICE/pyd）。
 
 假传播器构造可解析的线性场景（自由运动 r(t) = r0 + v·(t-t0)），手算
 对照解析解，验证三种控制律的数值正确性。
@@ -98,7 +98,7 @@ class TestLooseTargetPointLaw:
         """宽松控制：Delta v* 与式 5.36 单节点解析解逐分量一致（当前偏差 p_0/v_0）。"""
         t0 = 0.0
         t_j = 28.0 * _SECONDS_PER_DAY
-        # 测量状态相对标称有偏差（p0, v0）
+        # 测量状态与标称状态有偏差（p0, v0）
         state0 = np.array([10.0, -5.0, 2.0, 0.01, -0.02, 0.005])
         x_nom = np.array([1.0, 1.0, 1.0, 0.0, 0.0, 0.0])
         nominal = NominalState(x_nom)
@@ -108,7 +108,7 @@ class TestLooseTargetPointLaw:
         law = LooseTargetPointLaw(feedback_arc_days=28.0, q=1.0, r=1.0, s=1e-2)
         dv = law.compute_maneuver(state0, t0, propagator=FreeMotionPropagator(), nominal=nominal)
 
-        # 手算：Phi = [I, t_j·I; 0, I] → A=D=I, B=t_j·I, C=0
+        # 手算：Phi = [I, t_j·I; 0, I]，即 A=D=I, B=t_j·I, C=0
         stm = _free_flight_stm(t_j)
         a, b, c, d = stm[:3, :3], stm[:3, 3:], stm[3:6, :3], stm[3:6, 3:]
         q = np.eye(3)
@@ -140,7 +140,7 @@ class TestSpecialPointLaw:
         x_dot = vx 为常数，约束 x_dot=0 需要把 vx 清零。
         """
         t0 = 0.0
-        state0 = np.array([0.0, 10.0, 0.0, 0.05, -0.01, 0.0])  # vy < 0 → 将穿越 y=0
+        state0 = np.array([0.0, 10.0, 0.0, 0.05, -0.01, 0.0])  # vy < 0，将穿越 y=0
         law = SpecialPointLaw(
             special_mode=1,
             crossings=1,
@@ -194,7 +194,7 @@ class TestSpecialPointLaw:
             max_iter=1,  # 只看单步 Newton 修正量，不要求收敛
         )
         dv = law.compute_maneuver(state0, t0, propagator=FreeMotionPropagator())
-        # jac = [1,0,0]/v_c = [0.5,0,0] → Delta v_x = -g/jac = -0.05/0.5 = -0.1
+        # jac = [1,0,0]/v_c = [0.5,0,0]，得 Delta v_x = -g/jac = -0.05/0.5 = -0.1
         # v_c=2.0 使步长放大2×（自由运动线性场景下过冲，不收敛，返回 None 亦可接受）
         if dv is not None:
             np.testing.assert_allclose(dv, np.array([-0.1, 0.0, 0.0]), atol=1e-6)
@@ -204,7 +204,7 @@ class TestSpecialPointLaw:
         t0 = 0.0
         state0 = np.array([0.0, 10.0, 0.0, 0.05, -0.01, 0.0])
         # v_c=1.0 无过冲，damping 仍生效：第一迭代全步长-0.05
-        # g=0.05>g_old=0.05 取等不触发，第二迭代全步长-0.05→v=0，g=0→收敛
+        # g=0.05>g_old=0.05 取等不触发，第二迭代全步长-0.05 得 v=0，g=0 即收敛
         # 验证 damping 不阻止正常收敛
         law = SpecialPointLaw(
             special_mode=1,

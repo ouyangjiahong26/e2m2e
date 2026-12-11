@@ -1,7 +1,8 @@
-"""``Facade().mission_architecture_search`` 接口契约测试（#723，ADR 0054）。
+"""``Facade().mission_architecture_search`` 接口约定测试（#723，ADR 0054）。
 
-覆盖：请求校验的 INVALID_PARAMS 翻译、工具面派生（request_model / 长任务路由）、
-进度适配器容错与响应映射（无 SPICE，罐装算法结果）、SPICE 冒烟端到端。
+测试内容包括请求校验失败时译为 INVALID_PARAMS、工具面派生（request_model 与长任务
+路由）、进度适配器容错与响应映射（无 SPICE，用预设的算法结果），以及在真实 SPICE
+星历上从请求到响应的冒烟测试。
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ _JD_TDB_AT_J2000 = 2451545.0
 
 
 def _valid_params(**overrides: Any) -> dict[str, Any]:
-    """合法请求参数（纯 JD_TDB 窗口 → 不需要内核）。"""
+    """合法请求参数（纯 JD_TDB 窗口，不需要内核）。"""
     params: dict[str, Any] = {
         "body_sequence": ["EARTH", "VENUS"],
         "launch_window": [_JD_TDB_AT_J2000 + 9500.0, _JD_TDB_AT_J2000 + 9502.0],
@@ -88,14 +89,14 @@ class TestToolDerivation:
 
 
 class TestProgressAndResponseMapping:
-    """无 SPICE：算法层被替换为罐装结果，验证映射与进度容错。"""
+    """无 SPICE：算法层被替换为预设结果，验证映射与进度容错。"""
 
     @staticmethod
     def _canned_result() -> MgaSearchResult:
         return MgaSearchResult(
             status=ConvergenceState.CONVERGED,
             cause=FailureCause.NONE,
-            message="罐装结果",
+            message="预置结果",
             candidates=(
                 MgaCandidate(
                     launch_epoch_et=7.0 * _DAY,
@@ -154,7 +155,7 @@ class TestProgressAndResponseMapping:
         )
 
         assert response.status is ConvergenceState.CONVERGED
-        assert response.message == "罐装结果"
+        assert response.message == "预置结果"
         # 纯 JD_TDB 窗口：内核未加载（ephemeris 交给算法层缺省路径）
         assert captured["kwargs"]["ephemeris"] is None
         assert captured["args"][0] == ["EARTH", "VENUS", "EARTH"]
@@ -170,7 +171,7 @@ class TestProgressAndResponseMapping:
         assert candidate.total_delta_v_km_s == pytest.approx(6.4)
         assert candidate.flybys[0].turn_angle_deg == pytest.approx(30.0)
         assert candidate.flybys[0].pericenter_radius_km == 8000.0
-        # delta == 0 的零退化：非有限 r_p 以 null 表达（#698 口径），JSON 全程合法
+        # delta == 0 的零退化：非有限 r_p 以 null 表达（#698 的约定），JSON 全程合法
         assert candidate.flybys[1].pericenter_radius_km is None
         revived = MissionArchitectureSearchResponse.model_validate_json(response.model_dump_json())
         assert revived == response
@@ -180,7 +181,7 @@ class TestProgressAndResponseMapping:
 @requires_spice
 class TestSpiceSmoke:
     def test_earth_venus_window_smoke(self):
-        """真实星历端到端：窗口/网格展开 → Lambert leg → 候选翻译。"""
+        """真实星历下从请求到响应：先展开窗口与网格，再求 Lambert leg，最后翻译候选。"""
         response = Facade().mission_architecture_search(
             body_sequence=["EARTH", "VENUS"],
             launch_window=["2026-01-01T00:00:00", "2026-01-10T00:00:00"],
@@ -199,7 +200,7 @@ class TestSpiceSmoke:
             assert candidate.arrival_v_inf_km_s > 0.0
             assert candidate.departure_v_inf_km_s > 0.0
             assert candidate.leg_tofs_days[0] in (100.0, 105.0, 110.0)
-            # 窗口两端 UTC 2026-01-01 / 2026-01-10（JD_TDB 相差 ~69 s 的 UTC↔TDB 偏移）
+            # 窗口两端 UTC 2026-01-01 / 2026-01-10（JD_TDB 相差 ~69 s，即 UTC 与 TDB 的偏移）
             assert 2461041.4 <= candidate.launch_epoch_jd_tdb <= 2461049.6
 
     def test_inverted_string_window_rejected(self):

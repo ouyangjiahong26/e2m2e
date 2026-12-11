@@ -1,17 +1,17 @@
 """Python（spiceypy）与 Rust 侧内核后端的双池一致性测试。
 
 Rust 侧自 ADR 0051 与 ADR 0056 起是纯 Rust 后端：星历走 native SPK 注册表，
-帧旋转走 native 帧池，时间走 native 时间池，查询不跨 cspice FFI；Rust 侧另有
+帧旋转走 native 帧池，时间走 native 时间池，查询不跨 cspice FFI。Rust 侧另有
 一份 cspice 池只用于内核注册与校验。两套池互不共享，``SPICEManager.load_kernel``
 是唯一在两侧同时 furnsh + boddef 的入口，两侧都按实例计数。本测试经诊断 API
-``spice_spkezr`` 从 Python 直接查询 Rust 后端，对比两侧结果，守护同步不被破坏。
+``spice_spkezr`` 从 Python 直接查询 Rust 后端，对比两侧结果，检查两侧保持同步。
 
-- ``test_spkezr_dual_consistency_by_id``：用 NAIF ID 查询，守内核**数据**同步。
-- ``test_spkezr_dual_consistency_by_name``：用名字查询，守 **boddef** 同步
+- ``test_spkezr_dual_consistency_by_id``：用 NAIF ID 查询，检查内核数据同步。
+- ``test_spkezr_dual_consistency_by_name``：用名字查询，检查 boddef 同步
   （两侧都须把 "MARS" 解析成质心 ID 4，否则 de440 不含本体段会报错）。
 - ``test_rust_query_no_kernel_clear_error``：Rust 侧无内核时，诊断 API 应抛
   项目语境错误（含“无内核加载”、不含裸 CSPICE 码）。用子进程隔离 Rust 全局
-  状态——主进程的其他测试可能已 furnsh 过 Rust 侧且无法 unload。
+  状态，因为主进程的其他测试可能已 furnsh 过 Rust 侧且无法 unload。
 - ``test_repeated_load_survives_until_last_unload``：同一内核加载两次卸载一次后
   两侧仍可查询且一致，末次卸载后两侧都失效（装卸按实例计数）。同样用子进程
   隔离两侧的进程级状态。
@@ -37,7 +37,7 @@ pytestmark = [
 
 
 def test_spkezr_dual_consistency_by_id(spice_manager):
-    """两侧 spkezr 用 NAIF ID 查询应数值一致（守内核数据同步）。"""
+    """两侧 spkezr 用 NAIF ID 查询应数值一致（检查内核数据同步）。"""
     et = 0.0  # J2000，de440 覆盖范围内
     py_state, _py_lt = spiceypy.spkezr("399", et, "J2000", "NONE", "10")
     rust_state, _rust_lt = spice_spkezr("399", et, "J2000", "NONE", "10")
@@ -45,7 +45,7 @@ def test_spkezr_dual_consistency_by_id(spice_manager):
 
 
 def test_spkezr_dual_consistency_by_name(spice_manager):
-    """两侧 spkezr 用名字查询应数值一致（守 boddef 同步：MARS→质心 4）。"""
+    """两侧 spkezr 用名字查询应数值一致（检查 boddef 同步：MARS 对应质心 4）。"""
     et = 0.0
     py_state, _py_lt = spiceypy.spkezr("MARS", et, "J2000", "NONE", "10")
     rust_state, _rust_lt = spice_spkezr("MARS", et, "J2000", "NONE", "10")
@@ -83,8 +83,8 @@ def test_unload_kernel_removes_rust_kernel(spice_kernel_path):
     双侧卸载：否则 Rust 侧内核池残留已卸载文件，测试结果依赖同进程
     执行顺序（先跑过加载内核的测试会让后续测试的 Rust 查询侥幸成功）。
     用子进程隔离 Rust 全局状态，验证 unload 后 Rust 侧 spkezr 报项目语境错误
-    （native 注册表为空时的“无内核加载”消息，ADR 0051 决策 2；闰秒内核常驻
-    两侧实例，与 Python 侧 ``_ensure_leapseconds`` 对称，不参与 unload——
+    （native 注册表为空时的“无内核加载”消息，ADR 0051 决策 2，闰秒内核常驻
+    两侧实例，与 Python 侧 ``_ensure_leapseconds`` 对称，不参与 unload，
     详见 manager.load_kernel 注释）。
     """
     code = (
@@ -113,7 +113,7 @@ def test_unload_kernel_removes_rust_kernel(spice_kernel_path):
     assert "UNLOADED_FAIL" in output, f"unload 后 Rust 侧应无内核，实际: {output!r}"
     assert "UNLOADED_STILL_OK" not in output, f"Rust 侧应已卸载，实际: {output!r}"
     # SPK 已卸载的精确信号：native 注册表为空，查询报项目语境错误（ADR 0051
-    # 决策 2：空注册表直接报项目语境错误，不回退 CSPICE）。
+    # 决策 2：空注册表直接报项目语境错误，不改用 CSPICE）。
     assert "无内核加载" in output, f"错误应为项目语境的无内核消息，实际: {output!r}"
     assert "NOLOADEDFILES" not in output, f"不应回退 CSPICE 报裸内核码，实际: {output!r}"
 

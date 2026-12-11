@@ -28,7 +28,7 @@ pytestmark = pytest.mark.data
 
 
 def test_primer_values_match_rosengren_2026_adopted_set():
-    """[primer] 节 12 项常数 = 论文 §5 采用集（GM: SPICE；月根数: Simon 1994）。"""
+    """[primer] 节 12 项常数 = 论文 §5 采用集（GM: SPICE，月根数: Simon 1994）。"""
     assert pytest.approx(1.08263552549e-3) == PRIMER_EARTH_J2
     assert pytest.approx(2.0322e-4) == PRIMER_MOON_J2
     assert pytest.approx(383397.7725) == PRIMER_MOON_A_KM

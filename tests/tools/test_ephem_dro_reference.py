@@ -1,6 +1,6 @@
 """星历 DRO 短弧参考轨道与长窗口频谱的回归（#991，#996）。
 
-参考轨道按 2 天节点网格上的锚定多点打靶构造，频谱在 0.5 天采样上做解调、低通、
+参考轨道按 2 天节点网格上的分块锚定多重打靶构造，频谱在 0.5 天采样上做解调、低通、
 抽样与格点最小二乘。默认 pytest 只跑短弧与合成信号，不跑 ±20 年与 ±140 年的长弧。
 """
 
@@ -115,7 +115,7 @@ def short_orbit(ephemeris: De430Ephemeris):
 
 @pytest.fixture(scope="module")
 def extended_orbit(ephemeris: De430Ephemeris, short_orbit):
-    """±0.1 年短弧按 0.1 年一块推进到 ±0.5 年的参考轨道。"""
+    """±0.1 年短弧按 0.1 年一块延拓到 ±0.5 年的参考轨道。"""
     return extend_reference_orbit(
         short_orbit, ephemeris=ephemeris, years_back=0.5, years_fwd=0.5, block_years=0.1
     )
@@ -137,14 +137,14 @@ def test_preset_carries_research_inputs() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 参考轨道：锚定多点打靶
+# 参考轨道：分块锚定多重打靶
 # ---------------------------------------------------------------------------
 
 
 @requires_de430
 @pytest.mark.orchestration
 def test_short_arc_converges_below_continuity_tolerance(short_orbit) -> None:
-    """短弧上锚定打靶收敛，节点连续性缺陷不超过 1e-14。"""
+    """短弧上分块锚定多重打靶收敛，节点连续性缺陷不超过 1e-14。"""
     assert short_orbit.converged
     assert [entry.iteration for entry in short_orbit.history] == list(
         range(1, len(short_orbit.history) + 1)
@@ -216,7 +216,7 @@ def test_moon_distance_stays_in_the_dro_range(short_orbit) -> None:
     """月心距落在 DRO 的 42,000 到 51,000 km 范围内。
 
     上界取 51,000 km 的依据是研究包记录的同尺寸 S46 月心距 42,284 到 50,278 km，
-    以及 ±20 年窗口的实跑结果 42,294.7 到 50,268.9 km，两组都略高于 50,000 km。
+    以及 ±20 年窗口的实际运行结果 42,294.7 到 50,268.9 km，两组都略高于 50,000 km。
     """
     distance = np.linalg.norm(short_orbit.moon_relative_position, axis=1) * LU
 
@@ -225,14 +225,14 @@ def test_moon_distance_stays_in_the_dro_range(short_orbit) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 参考轨道：10 年分块推进
+# 参考轨道：10 年分块延拓
 # ---------------------------------------------------------------------------
 
 
 @requires_de430
 @pytest.mark.orchestration
 def test_block_extension_covers_the_target_window(extended_orbit) -> None:
-    """分块推进覆盖目标窗口，锚定节点留在 ET -0.5 天，连续性与辛缺陷达标。"""
+    """分块延拓覆盖目标窗口，锚定节点留在 ET -0.5 天，连续性与辛缺陷达标。"""
     orbit = extended_orbit
 
     assert orbit.node_et.size == 184
@@ -250,7 +250,7 @@ def test_block_extension_covers_the_target_window(extended_orbit) -> None:
 @requires_de430
 @pytest.mark.orchestration
 def test_block_extension_keeps_the_existing_nodes(short_orbit, extended_orbit) -> None:
-    """推进保留已有节点，锚定节点逐位不变，其余已有节点只在舍入量级上被修正。"""
+    """延拓保留已有节点，锚定节点逐位不变，其余已有节点只在舍入量级上被修正。"""
     known = np.searchsorted(extended_orbit.node_et, short_orbit.node_et)
 
     assert np.array_equal(extended_orbit.node_et[known], short_orbit.node_et)
@@ -266,7 +266,7 @@ def test_block_extension_keeps_the_existing_nodes(short_orbit, extended_orbit) -
 @requires_de430
 @pytest.mark.orchestration
 def test_block_extension_history_marches_block_by_block(short_orbit, extended_orbit) -> None:
-    """推进历史按方向逐块给出，块与块首尾相接，直到窗口两端。"""
+    """延拓历史按方向逐块给出，块与块首尾相接，直到窗口两端。"""
     orbit = extended_orbit
     history = orbit.extension
     assert history is not None
@@ -303,7 +303,7 @@ def test_block_extension_history_marches_block_by_block(short_orbit, extended_or
 @requires_de430
 @pytest.mark.orchestration
 def test_block_extension_matches_one_shot_construction(ephemeris, extended_orbit) -> None:
-    """分块推进与一次性锚定打靶给出同一条轨道。"""
+    """分块延拓与一次完成的锚定多重打靶给出同一条轨道。"""
     direct = build_reference_orbit(S46M_PRESET, ephemeris=ephemeris, years_back=0.5, years_fwd=0.5)
 
     assert np.array_equal(extended_orbit.node_et, direct.node_et)
@@ -313,7 +313,7 @@ def test_block_extension_matches_one_shot_construction(ephemeris, extended_orbit
 @requires_de430
 @pytest.mark.orchestration
 def test_asymmetric_extension_matches_one_shot_construction(ephemeris, short_orbit) -> None:
-    """向过去与向未来不等宽的分块推进与一次性锚定打靶给出同一条轨道。"""
+    """向过去与向未来不等宽的分块延拓与一次完成的锚定多重打靶给出同一条轨道。"""
     extended = extend_reference_orbit(
         short_orbit, ephemeris=ephemeris, years_back=0.3, years_fwd=0.5, block_years=0.1
     )
@@ -441,7 +441,7 @@ def test_fast_guess_converges_to_the_same_orbit(ephemeris, short_orbit, extended
 @requires_de430
 @pytest.mark.orchestration
 def test_block_extension_of_the_same_window_changes_nothing(short_orbit, ephemeris) -> None:
-    """目标窗口与已有轨道相同时不推进，节点状态逐位不变。"""
+    """目标窗口与已有轨道相同时不延拓，节点状态逐位不变。"""
     orbit = extend_reference_orbit(
         short_orbit, ephemeris=ephemeris, years_back=0.1, years_fwd=0.1, block_years=0.1
     )
@@ -453,7 +453,7 @@ def test_block_extension_of_the_same_window_changes_nothing(short_orbit, ephemer
 @requires_de430
 @pytest.mark.orchestration
 def test_chained_extension_keeps_the_whole_history(ephemeris, extended_orbit) -> None:
-    """在已推进的轨道上继续推进时，历史保留此前的块，下标换到新网格，块序号接着编。"""
+    """在已延拓的轨道上继续延拓时，历史保留此前的块，下标换到新网格，块序号接着编。"""
     history = extended_orbit.extension
     assert history is not None
 
@@ -478,7 +478,7 @@ def test_chained_extension_keeps_the_whole_history(ephemeris, extended_orbit) ->
         replace(block, start_index=block.start_index + shift, end_index=block.end_index + shift)
         for block in history.blocks
     )
-    # ±0.5 年到 ±1.0 年每个方向再推进 91 个节点：5 个整块加 1 个尾块。
+    # ±0.5 年到 ±1.0 年每个方向再延拓 91 个节点：5 个整块加 1 个尾块。
     assert len(wider.extension.blocks) == len(history.blocks) + 12
     forward = [block.block for block in wider.extension.blocks if block.direction == 1]
     assert forward == list(range(1, len(forward) + 1))
@@ -493,7 +493,7 @@ def test_chained_extension_keeps_the_whole_history(ephemeris, extended_orbit) ->
 @requires_de430
 @pytest.mark.orchestration
 def test_block_iteration_limit_leaves_a_verified_block(ephemeris, short_orbit) -> None:
-    """块内判据不可达时块在上限那一遍停下，记录的是复核后的缺陷，全时段打靶仍兜底。"""
+    """块内判据不可达时块在上限那一遍停下，记录的是复核后的缺陷，全时段打靶仍作补充修正。"""
     orbit = extend_reference_orbit(
         short_orbit,
         ephemeris=ephemeris,
@@ -616,7 +616,7 @@ def test_naff_stops_at_the_noise_floor_and_validates_input() -> None:
 
 @pytest.mark.theory
 def test_band_fit_recovers_free_line_and_line_amplitudes() -> None:
-    """解调、低通、抽样后的最小二乘恢复载频处的自由线与各偏移线的幅度。"""
+    """解调、低通、抽样后的最小二乘恢复载频处的自由谱线与各偏移处格点谱线的幅度。"""
     day = DAY_S / TU
     t = np.arange(-150, 151) * day
     carrier = -0.9447
@@ -666,19 +666,19 @@ class _SyntheticOrbit:
 
 @pytest.mark.theory
 def test_lattice_lines_follow_the_definition() -> None:
-    """格点线取 m*omega_D + k.omega_E，遵守宇称、阶数与半宽，偏移按升序给出。"""
+    """格点谱线取 m*omega_D + k.omega_E，遵守宇称、阶数与半宽，偏移按升序给出。"""
     omega_d = S46M_PRESET.expect["omega_d"]
     carrier = -S46M_PRESET.nu_p
 
     lines = lattice_lines(carrier, omega_d, 0, max_order=8)
 
-    # 两条线按定义手算：2l - 2l' - 3D 与 -omega_D - 2l + 5D，再减去载频。
+    # 两条格点谱线按定义手算：2l - 2l' - 3D 与 -omega_D - 2l + 5D，再减去载频。
     assert lines.offsets == pytest.approx([-0.0004220376091096, 0.0025980241308904], abs=1e-15)
     assert lines.m.tolist() == [-1, 0]
     assert lines.k.tolist() == [[-2, 0, 5, 0], [2, -2, -3, 0]]
     assert lines.order.tolist() == [8, 7]
 
-    # 面外频带只取 k_F 为奇数的线：omega_D + 2l' - 3F 与 omega_D + l - l' - 3D - F。
+    # 面外频带只取 k_F 为奇数的格点谱线：omega_D + 2l' - 3F 与 omega_D + l - l' - 3D - F。
     vertical = lattice_lines(S46M_PRESET.nu_v, omega_d, 1, max_order=7)
     assert vertical.offsets == pytest.approx([0.0002781978707307, 0.0006844909507307], abs=1e-15)
     assert vertical.m.tolist() == [1, 1]
@@ -687,7 +687,7 @@ def test_lattice_lines_follow_the_definition() -> None:
 
 @pytest.mark.theory
 def test_spectrum_defines_six_bands_on_a_synthetic_orbit() -> None:
-    """频谱给出六个频带，载频、宇称与研究包一致，扭转频带的自由线按代码置零。"""
+    """频谱给出六个频带，载频、宇称与研究包一致，扭转频带的自由谱线按代码置零。"""
     day = DAY_S / TU
     t = np.arange(-300, 301) * 0.5 * day
     omega_d = S46M_PRESET.expect["omega_d"]
@@ -725,12 +725,12 @@ def test_spectrum_defines_six_bands_on_a_synthetic_orbit() -> None:
     assert spectrum.sample_count == 144
     assert spectrum.span_tu == pytest.approx(286 * day)
     assert spectrum.rayleigh == pytest.approx(2.0 * np.pi / (286 * day))
-    # 面外信号恒为零，面外指数为零。面内与扭转频带的格点线在短窗口上分不开，
+    # 面外信号恒为零，面外指数为零。面内与扭转频带的格点谱线在短窗口上分不开，
     # 最小二乘条件数很大，这里只要求指数有限。
     assert spectrum.i_v == pytest.approx(0.0, abs=1e-9)
     assert all(np.isfinite(value) and value >= 0.0 for value in (spectrum.i_p, spectrum.i_t))
 
-    # 带内格点线多于窗口能分辨的自由度，频带标记为未分辨。不带格点线时可分辨。
+    # 带内格点谱线多于窗口能分辨的自由度，频带标记为未分辨。不带格点谱线时可分辨。
     assert spectrum.bands[0].degrees_of_freedom == pytest.approx(
         3e-3 * spectrum.span_tu / np.pi + 1.0
     )
@@ -792,10 +792,10 @@ def test_danger_indices_follow_band_definitions() -> None:
 @requires_de430
 @pytest.mark.orchestration
 def test_spectrum_runs_on_the_short_arc(short_orbit) -> None:
-    """短弧上频谱测量可运行，主线频率等于月心旋转系位置矢量的平均角速率。"""
+    """短弧上频谱测量可运行，精修基频等于月心旋转系位置矢量的平均角速率。"""
     spectrum = measure_spectrum(short_orbit, lowpass_years=0.02, decimation_days=2.0)
 
-    # 位置矢量 z = rho_x + i rho_y 每个周期绕月球一周，主线频率是它的平均角速率。
+    # 位置矢量 z = rho_x + i rho_y 每个周期绕月球一周，精修基频是它的平均角速率。
     t = short_orbit.sample_et / TU
     rho = short_orbit.moon_relative_position
     rate = -np.polyfit(t, np.unwrap(np.angle(rho[:, 0] + 1j * rho[:, 1])), 1)[0]
@@ -808,14 +808,14 @@ def test_spectrum_runs_on_the_short_arc(short_orbit) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 数据产物与命令行
+# 结果文件与命令行
 # ---------------------------------------------------------------------------
 
 
 @requires_de430
 @pytest.mark.orchestration
 def test_products_carry_a_manifest_with_checksums(short_orbit, tmp_path) -> None:
-    """产物目录含参考轨道、频谱与 manifest，manifest 记录输入、诊断与文件校验和。"""
+    """结果文件目录含参考轨道、频谱与 manifest，manifest 记录输入、诊断与文件校验和。"""
     spectrum = measure_spectrum(short_orbit, lowpass_years=0.02, decimation_days=2.0)
 
     manifest_path = write_products(tmp_path, short_orbit, spectrum)
@@ -859,7 +859,7 @@ def test_products_carry_a_manifest_with_checksums(short_orbit, tmp_path) -> None
 @requires_de430
 @pytest.mark.orchestration
 def test_products_record_the_extension_history(extended_orbit, tmp_path) -> None:
-    """扩展轨道的 manifest 记录逐块推进历史，并按频带给出瑞利分辨率、条件数与 resolved。"""
+    """扩展轨道的 manifest 记录逐块延拓历史，并按频带给出瑞利分辨率、条件数与 resolved。"""
     spectrum = measure_spectrum(extended_orbit, lowpass_years=0.02, decimation_days=2.0)
     history = extended_orbit.extension
     assert history is not None
@@ -895,7 +895,7 @@ def test_products_record_the_extension_history(extended_orbit, tmp_path) -> None
 @requires_de430
 @pytest.mark.orchestration
 def test_cli_writes_products_for_a_short_window(tmp_path, capsys) -> None:
-    """命令行在短窗口上跑通，写出 manifest 并打印六个频带。"""
+    """命令行在短窗口上运行成功，写出 manifest 并打印六个频带。"""
     code = main(
         [
             "--years-back",
@@ -918,7 +918,7 @@ def test_cli_writes_products_for_a_short_window(tmp_path, capsys) -> None:
     assert manifest["spectrum"]["settings"]["max_order"] == 14
     out = capsys.readouterr().out
     assert "S46m" in out
-    assert "最近格点线离载频" in out
+    assert "最近格点谱线离载频" in out
     for name in (
         "in-plane -nuP",
         "in-plane +nuP",
@@ -933,7 +933,7 @@ def test_cli_writes_products_for_a_short_window(tmp_path, capsys) -> None:
 @requires_de430
 @pytest.mark.orchestration
 def test_cli_extends_a_short_window_block_by_block(tmp_path) -> None:
-    """命令行在短窗口上分块推进到更宽的窗口，写出的 manifest 带推进历史。"""
+    """命令行在短窗口上分块延拓到更宽的窗口，写出的 manifest 带延拓历史。"""
     code = main(
         [
             "--years-back",
@@ -977,7 +977,7 @@ def test_cli_extends_a_short_window_block_by_block(tmp_path) -> None:
 @requires_de430
 @pytest.mark.orchestration
 def test_cli_extends_to_an_asymmetric_window(tmp_path) -> None:
-    """命令行把短窗口推进到向过去与向未来不等宽的窗口，manifest 记下两个方向的目标。"""
+    """命令行把短窗口延拓到向过去与向未来不等宽的窗口，manifest 记下两个方向的目标。"""
     code = main(
         [
             "--years-back",
@@ -1013,7 +1013,7 @@ def test_cli_extends_to_an_asymmetric_window(tmp_path) -> None:
 
 @pytest.mark.orchestration
 def test_cli_rejects_a_half_specified_extension_window(capsys) -> None:
-    """只给一个方向的推进目标时命令行报错退出，不取缺省值。"""
+    """只给一个方向的延拓目标时命令行报错退出，不取缺省值。"""
     with pytest.raises(SystemExit) as only_back:
         main(["--extend-back", "0.5"])
     assert only_back.value.code == 2

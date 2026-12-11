@@ -3,8 +3,8 @@
 :func:`solve_slsqp` 是仓库唯一的 SLSQP 驱动入口（#726）：输入
 :class:`~e2m2e.algorithm.transfer.nlp_core.NLPSpec` 问题描述，组装
 ``minimize(..., method="SLSQP")``，不捕获异常。:func:`solve_with_scipy`
-在此之上承担 DRO→RO 转移 NLP 的编排（约束选择、进度回调与软失败翻译），
-由 ``DROTRONLPOptimizer.optimize`` 调用。SLSQP 是 DRO→RO 转移优化的默认
+在此之上承担 DRO 到 RO 转移 NLP 的编排（约束选择、进度回调与软失败翻译），
+由 ``DROTRONLPOptimizer.optimize`` 调用。SLSQP 是 DRO 到 RO 转移优化的默认
 求解器，无需额外依赖，仅依赖 ``scipy>=1.10``。
 """
 
@@ -36,19 +36,19 @@ def solve_slsqp(
     """仓库唯一的 SciPy SLSQP 驱动入口（#726：问题组装与求解分发分离）。
 
     按 :class:`NLPSpec` 组装 ``minimize(..., method="SLSQP")`` 的约束字典
-    （有值才挂 ``fun``/``jac``），不捕获异常——结束码翻译与软失败语义由
+    （有值才挂 ``fun``/``jac``），不捕获异常。结束码翻译与软失败语义由
     调用方负责（DRO 路径用 :func:`~e2m2e.algorithm.results.scipy_slsqp_status`）。
 
     Args:
         spec: NLP 问题描述（目标/约束/雅可比/盒/回调）。
         x0: 初猜决策向量。
-        ftol: 目标容差（透传 SLSQP ``ftol``）。
-        maxiter: 最大迭代次数（透传 SLSQP ``maxiter``）。
-        disp: 是否打印迭代信息（透传 SLSQP ``disp``）。
+        ftol: 目标容差（原样传递给 SLSQP ``ftol``）。
+        maxiter: 最大迭代次数（原样传递给 SLSQP ``maxiter``）。
+        disp: 是否打印迭代信息（原样传递给 SLSQP ``disp``）。
 
     Returns:
         SciPy :class:`~scipy.optimize.OptimizeResult`（``success``/``status``/
-        ``x``/``nit`` 等原样透传）。
+        ``x``/``nit`` 等原样传递）。
     """
     constraints: list[dict[str, object]] = []
     if spec.eq is not None:
@@ -84,7 +84,7 @@ def solve_with_scipy(
     velocity_angle_constraint: float | None = None,
     verbose: bool | None = None,
 ) -> TransferOptimizationResult:
-    """使用 SciPy SLSQP 求解 DRO→RO 转移 NLP。
+    """使用 SciPy SLSQP 求解 DRO 到 RO 转移 NLP。
 
     数学形式与论文 Cui et al. (2025) Section III.B 一致：最小化
     :math:`\\Delta v_1 + \\Delta v_2`，约束包括位置连续性、速度平行性
@@ -93,13 +93,13 @@ def solve_with_scipy(
     Args:
         optimizer: 已设置 ``alpha_range`` / ``transfer_time_range`` / ``t_ins_range``
             的 :class:`DROTRONLPOptimizer`。
-        initial_guess: 初始猜测 ``(alpha, T, t_ins)``；默认 ``(1, 10, 5)``。
+        initial_guess: 初始猜测 ``(alpha, T, t_ins)``。默认 ``(1, 10, 5)``。
         alpha_range: 覆盖 ``optimizer.alpha_range``。
         transfer_time_range: 覆盖 ``optimizer.transfer_time_range``。
         t_ins_range: 覆盖 ``optimizer.t_ins_range``。
-        use_relaxed_velocity_constraint: 是否使用松弛速度约束；``None`` 时取构造配置。
-        velocity_angle_constraint: 松弛速度约束角度（弧度）；``None`` 时取构造配置。
-        verbose: 是否打印迭代信息；``None`` 时取构造配置。
+        use_relaxed_velocity_constraint: 是否使用松弛速度约束。``None`` 时取构造配置。
+        velocity_angle_constraint: 松弛速度约束角度（弧度）。``None`` 时取构造配置。
+        verbose: 是否打印迭代信息。``None`` 时取构造配置。
 
     Returns:
         :class:`TransferOptimizationResult`，包含优化详情与转移类型分类。

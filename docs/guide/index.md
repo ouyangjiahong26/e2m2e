@@ -4,9 +4,9 @@
 
 ## 第一次用
 
-1. [安装与内核](/guide/install.html)：装 wheel、下 SPICE 内核、配环境变量，装完有三步自检。
-2. [五分钟跑通第一条轨道](/guide/quickstart.html)：设计一条地月 L2 Halo，读懂状态三元组。
-3. [概念与约定](/guide/concepts.html)：单位口径、状态码、统一信封与请求值域。
+1. [安装与内核](/guide/install.html)：安装 wheel、下载 SPICE 内核、配置环境变量，装完有三步自检。
+2. [五分钟设计出第一条轨道](/guide/quickstart.html)：设计一条地月 L2 Halo，读懂状态三元组。
+3. [概念与约定](/guide/concepts.html)：单位定义、状态码、统一信封与请求值域。
 
 ## 做具体任务
 
@@ -16,7 +16,7 @@
 | 用指定力模型外推一条状态 | [星历传播](/guide/propagation.html) |
 | 做站保蒙特卡洛与 Delta v 统计 | [轨道保持](/guide/station-keeping.html) |
 | 设计脉冲、借力、低能或低推力转移 | [转移设计](/guide/transfer.html) |
-| 把产物入库、查询、标注、导出 | [轨道库](/guide/catalog.html) |
+| 把结果数据入库、查询、标注、导出 | [轨道库](/guide/catalog.html) |
 | 判断状态落在哪个地月区域 | [空间分区](/guide/spatiography.html) |
 | 在惯性系、会合系与 EPPR 之间转状态 | [坐标转换](/guide/coordinates.html) |
 

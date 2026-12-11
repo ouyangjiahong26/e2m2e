@@ -1,9 +1,9 @@
 """长期共振 loci 与 vZLK 相图测试（论文 §4.2–§4.3 式 64–78）。
 
-验收口径（issue #578）：
+验收判据（issue #578）：
 - loci 水平线 5cos^2I = 1-e^2（式 76）与式 78 曲线的两个极限
-  （1/5 与 (1-e^2)/5，式 79/81）数值验证；
-- 黄金值可对式号逐一溯源；中文 docstring 全角括号坑不适用于测试断言。
+  （1/5 与 (1-e^2)/5，式 79/81）数值验证。
+- 参照值可对式号逐一溯源。中文 docstring 全角括号问题不适用于测试断言。
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ C = PRIMER_DEFAULTS
 
 class TestSecularPrefactors:
     def test_eq47_and_eq56_prefactor_scaling(self):
-        """式 47：omega_ext propto a^{3/2}；式 56：omega_int propto a^{-7/2}。"""
+        """式 47：omega_ext propto a^{3/2}。式 56：omega_int propto a^{-7/2}。"""
         a1, a2 = 2.0e5, 3.0e5
         ratio_ext = s.secular_prefactor_ext_sun(a2) / s.secular_prefactor_ext_sun(a1)
         assert ratio_ext == pytest.approx((a2 / a1) ** 1.5, rel=1e-12)
@@ -71,11 +71,11 @@ class TestApsidalStationaryLoci:
         assert closed == pytest.approx(root, rel=1e-10)
 
     def test_eq78_limits_interior_lunar_and_solar_exterior(self):
-        """式 79/81 两个极限：月内主导 cos^2I → 1/5；日外主导 → (1-e^2)/5。"""
+        """式 79/81 两个极限：月内主导 cos^2I 趋于 1/5。日外主导时趋于 (1-e^2)/5。"""
         ecc = 0.3
         near = s.apsidal_stationary_inclination_translunar(1.0001 * C.moon_a_km, ecc)
         far = s.apsidal_stationary_inclination_translunar(30.0 * C.moon_a_km, ecc)
-        # 月内主导极限：63.4°/116.6°（式 80）；贴月处日外项仅 ~0.05%，
+        # 月内主导极限：63.4°/116.6°（式 80）。贴月处日外项仅 ~0.05%，
         # cos^2I 已进入 (0.19, 0.2) 区间单调趋近 1/5。
         assert 63.4 < math.degrees(near) < 64.2
         assert 0.19 < math.cos(near) ** 2 < 0.2
@@ -125,7 +125,7 @@ class TestVzlk:
         assert outer.j2_suppressed is False
         assert outer.double_averaging_warning is True  # alpha = 3.0 > 0.8，双平均失效
         assert inner.alpha == pytest.approx(4.0e4 / C.moon_a_km)
-        assert inner.j2_rate_ratio > 1.0  # J2 特征频率占优（抑制的量化口径）
+        assert inner.j2_rate_ratio > 1.0  # J2 特征频率占优（抑制的量化方式）
 
     def test_portrait_separatrix_geometry(self):
         """c1 < 3/5：分离线（c2 = 0）在 omega = 90° 达 y = sqrt(5c1/3)，

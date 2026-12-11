@@ -121,7 +121,7 @@ pub fn relativistic_acceleration(
 /// 计算 body 的归一化角动量向量 J（GMAT 约定）。
 ///
 /// 1:1 移植自 Python _compute_angular_momentum：
-/// 1. sxform(body_frame, J2000) → 6×6 矩阵（含 R 和 Rdot）
+/// 1. 由 sxform(body_frame, J2000) 得 6×6 矩阵（含 R 和 Rdot）
 /// 2. body_spin_vector 3 个分量
 /// 3. body_spin_rate = |spin|
 /// 4. J1 = [0, 0, (2/5)·R^2·spin_rate]
@@ -141,7 +141,7 @@ fn compute_angular_momentum(
         })?;
     let frame = body_fixed_frame(central_body);
 
-    // 优先走星历缓存（strict 模式 miss 即硬 Err，杜绝并行区回退 cspice）
+    // 优先走星历缓存（strict 模式 miss 即硬 Err，杜绝并行区内改用 cspice）
     let xform = match e2m2e_spice::ephem_cache::lookup_sxform(frame, "J2000", et) {
         Ok(Some(m)) => m,
         Ok(None) => sxform(frame, "J2000", et)?,
@@ -183,7 +183,7 @@ fn compute_de_sitter_omega(
     mu_primary: f64,
 ) -> Result<[f64; 3], SpiceFfiError> {
     // 查 central 和 primary 相对 SSB 的状态
-    // 优先走星历缓存（strict 模式 miss 即硬 Err，杜绝并行区回退 cspice）
+    // 优先走星历缓存（strict 模式 miss 即硬 Err，杜绝并行区内改用 cspice）
     let central_pos = match e2m2e_spice::ephem_cache::lookup_body_position(
         central_body,
         "SOLAR SYSTEM BARYCENTER",

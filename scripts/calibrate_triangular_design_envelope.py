@@ -5,10 +5,10 @@
     .venv/bin/python scripts/calibrate_triangular_design_envelope.py \
         --amplitudes 1000 2000 5000
 
-扫描口径与 ADR 0071 的声明策略一致：orbit_type 取 l4 与 l5，
+扫描方式与 ADR 0071 的声明策略一致：orbit_type 取 l4 与 l5，
 amplitude_out 固定为缺省 6000 km，phase 用缺省 0，epoch 用缺省，
 duration 与 output_step 用请求缺省（l4/l5 的 duration 缺省为一年
-31557600 s，与包络声明覆盖纯缺省请求的口径一致；--duration-days
+31557600 s，与包络声明覆盖纯缺省请求的约定一致。--duration-days
 可覆盖，首版标定曾用 30 天短弧）。每个 amplitude_in 首次设计并记录
 收敛状态、修正迭代数与位置残差，结果连同 duration 追加写入
 ``scripts/.cache/triangular_design_envelope.json``，重复运行跳过
@@ -56,7 +56,7 @@ def _request(orbit_type: str, amplitude_in: float, duration_sec: float) -> Simpl
     扫描要判定包络，不能先受包络约束：``DesignOrbitRequest`` 的
     ``model_validator`` 按 ``valid_ranges`` 校验已声明的 ``amplitude_in``
     边界，声明后再扫包络外的点会在构造期抛 ValidationError。这里按
-    ``design_orbit`` 实际读取的属性直接构造，口径与请求缺省值一致。
+    ``design_orbit`` 实际读取的属性直接构造，取值与请求缺省值一致。
     """
     return SimpleNamespace(
         orbit_type=orbit_type,
@@ -102,7 +102,7 @@ def _run_one(orbit_type: str, amplitude_in: float, duration_sec: float | None) -
     try:
         result = design_orbit(request)
     except DesignNotConvergedError as exc:
-        # 修正不收敛是标定数据；环境异常（缺内核、缺扩展）按原类型抛出
+        # 修正不收敛是标定数据。环境异常（缺内核、缺扩展）按原类型抛出
         return {
             "orbit_type": orbit_type,
             "amplitude_in_km": amplitude_in,
@@ -148,15 +148,15 @@ def main() -> int:
         "--duration-days",
         type=float,
         default=None,
-        help="传播时长覆盖（天）；缺省用请求默认时长（l4/l5 为一年）",
+        help="传播时长覆盖（天）。缺省用请求默认时长（l4/l5 为一年）",
     )
     args = parser.parse_args()
 
     duration_sec = None if args.duration_days is None else args.duration_days * 86400.0
 
-    # stored 是落盘全集；records 只是本次可复用的查表视图（键含解析后的
+    # stored 是写入文件的全集。records 只是本次可复用的查表视图（键含解析后的
     # duration 秒数）。--no-cache 时复算结果覆盖同键旧记录后整体写回，
-    # 不动其他口径的记录。
+    # 不动其他设置的记录。
     def _key(row: dict[str, Any]) -> str:
         return f"{row['orbit_type']}:{row['amplitude_in_km']}:{int(row['duration_sec'])}"
 

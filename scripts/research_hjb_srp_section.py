@@ -1,25 +1,25 @@
 """HJB 平面全星历截面投影光压实验（#977）。
 
-结论先行。把 cannonball 光压按 ``z=0`` 截面投影加入平面全星历 HJB
+把炮弹光压按 ``z=0`` 截面投影加入平面全星历 HJB
 Hamiltonian 后，值函数相对无光压解的变化比网格离散误差低三个到四个
 量级。名义面质比 0.01 m2/kg 时，开与关的最大差异从 0.05 窗口的
 8.0e-7 增到 1.0 窗口的 5.3e-5。9 到 11 节点加密带来的值函数差异从
 1.2e-2 增到 6.3e-2。在 0.05 到 0.20 窗口把面质比放大到 10 m2/kg，
-光压差异为 1.3e-3 到 5.1e-3，仍低于网格误差。1.0 窗口放大档升到
+光压差异为 1.3e-3 到 5.1e-3，仍低于网格误差。1.0 窗口的放大算例升到
 5.4e-2，与 6.3e-2 的网格差异同量级但仍低于它。结论是不把
 截面投影光压作为平面 HJB 值函数实验的保留项，``solve_hjb_py`` 的
 ``srp_*`` 参数只保留为复现本研究的诊断开关。
 
-模型与口径
+模型与约定
 ----------
 
 节点 ``(x, y)`` 对应的三维惯性位置为 ``R = d (x e_r + y e_theta)``。
-cannonball 光压在该位置按三维公式计算，再投影到 ``(e_r, e_theta)``。
+炮弹光压在该位置按三维公式计算，再投影到 ``(e_r, e_theta)``。
 截面投影只保留面内分量，面外分量与面外速度耦合不在平面模型内。
 光压是非保守项，不能写成自治势。阴影用圆锥模型，太阳与遮挡体位置
 来自 ``EphemCache``。
 
-三种处理的口径如下。固定开启取无阴影 ``flux=1``，固定关闭取
+三种处理方式如下。固定开启取无阴影 ``flux=1``，固定关闭取
 ``srp_enabled=0``，平滑阴影取圆锥半影模型。事件切分不是网格层的
 有效处理：每个网格节点的阴影进出时刻不同，不存在一个全局时间分区
 能同时对齐所有节点。事件切分只适用于单条轨迹的传播。网格层的平滑
@@ -37,7 +37,7 @@ uv run --no-sync python scripts/research_hjb_srp_section.py
 ```
 
 脚本需要 SPICE 内核与 ``make dev`` 构建的扩展。数值只是研究证据，
-不是产品验收阈值。
+不是检验包内实现的阈值。
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ MU_SUN = 1.32712440018e11
 KERNEL = "kernels/de440s.bsp"
 EPOCH = "2025-06-21T11:00:06"
 
-#: 名义面质比 0.01 m2/kg，与 #948 扰动预算同档。
+#: 名义面质比 0.01 m2/kg，与 #948 扰动预算的基准取值相同。
 SRP_NOMINAL = {
     "srp_enabled": 1.0,
     "srp_area": 10.0,
@@ -73,7 +73,7 @@ SRP_NOMINAL = {
     "srp_shadow_earth": 1.0,
 }
 
-#: 与名义档同参数，但固定开启，即无阴影通量恒为 1。
+#: 与基准算例同参数，但固定开启，即无阴影通量恒为 1。
 SRP_FIXED_ON = {
     "srp_enabled": 1.0,
     "srp_area": 10.0,
@@ -82,7 +82,7 @@ SRP_FIXED_ON = {
     "srp_shadow_earth": 0.0,
 }
 
-#: 放大到 10 m2/kg，用来给出一个远高于名义档的上界。
+#: 放大到 10 m2/kg，用来给出一个远高于基准算例的上界。
 #: 4 维 HJB 只有一个固定质量，所以放大面积而不改质量。
 SRP_AMPLIFIED = {
     "srp_enabled": 1.0,
@@ -95,7 +95,7 @@ SRP_AMPLIFIED = {
 
 @dataclass(frozen=True)
 class Scale:
-    """求解窗的非维尺度。"""
+    """求解窗的无量纲尺度。"""
 
     et0: float
     length_km: float
@@ -227,7 +227,7 @@ def _topology_metrics(
     """子水平集比例与 ux=uy=0 切片连通分量。
 
     ``thresholds`` 为空时按本解的最小值与最大值生成，否则复用调用方给出的
-    同一组阈值。比较不同 SRP 档时必须复用无光压解的阈值，不能各自平移。
+    同一组阈值。比较不同 SRP 算例时必须复用无光压解的阈值，不能各自平移。
     """
     if thresholds is None:
         vmin, vmax = float(values.min()), float(values.max())
@@ -248,7 +248,7 @@ def _topology_metrics(
 
 
 def run_matrix(quick: bool) -> dict[str, Any]:
-    """运行 SRP 开与关、放大档与网格加密矩阵。"""
+    """运行 SRP 开与关、放大算例与网格加密矩阵。"""
     spice = SPICEManager()
     spice.load_kernel(KERNEL)
     try:
@@ -258,7 +258,7 @@ def run_matrix(quick: bool) -> dict[str, Any]:
         grids = [7, 9] if quick else [7, 9, 11]
         records: list[dict[str, Any]] = []
         for tf_nondim in horizons:
-            print(f"时间窗 {tf_nondim:.2f} 非维", file=sys.stderr, flush=True)
+            print(f"时间窗 {tf_nondim:.2f} 无量纲", file=sys.stderr, flush=True)
             for n in grids:
                 vals: dict[str, np.ndarray] = {}
                 full: dict[str, np.ndarray] = {}
@@ -338,7 +338,7 @@ def format_markdown(result: dict[str, Any]) -> str:
         f"- 月地距：{result['length_km']:.3f} km",
         f"- 会合角速度：{result['omega']:.6e} rad/s",
         "",
-        "| 时间窗（非维） | 节点数 | SRP 名义 max | SRP 名义 rms | SRP 放大 max | SRP 放大 rms |",
+        "| 时间窗（无量纲） | 节点数 | SRP 名义 max | SRP 名义 rms | SRP 放大 max | SRP 放大 rms |",
         "| --- | --- | --- | --- | --- | --- |",
     ]
     for r in result["records"]:
@@ -350,7 +350,7 @@ def format_markdown(result: dict[str, Any]) -> str:
     lines.extend(
         [
             "",
-            "| 时间窗（非维） | 节点数 | 固定开启 vs 名义 max | 固定开启 vs 名义 rms |",
+            "| 时间窗（无量纲） | 节点数 | 固定开启相对名义 max | 固定开启相对名义 rms |",
             "| --- | --- | --- | --- |",
         ]
     )
@@ -385,7 +385,7 @@ def format_markdown(result: dict[str, Any]) -> str:
         lines.extend(
             [
                 "",
-                "| 时间窗（非维） | 网格 9 到 11 的 max | 网格 9 到 11 的 rms |",
+                "| 时间窗（无量纲） | 网格 9 到 11 的 max | 网格 9 到 11 的 rms |",
                 "| --- | --- | --- |",
             ]
         )

@@ -43,7 +43,7 @@ def test_dpo_family_members_are_prograde_in_window() -> None:
         assert orbit.periodicity_error is not None
         assert orbit.periodicity_error <= 1e-8
         assert orbit.period is not None
-        # 主族单圈成员在 10,000 km 附近周期约 0.25 TU；多圈伪解会成倍
+        # 主族单圈成员在 10,000 km 附近周期约 0.25 TU。多圈伪解会成倍
         assert 0.2 <= orbit.period <= 0.3
 
 

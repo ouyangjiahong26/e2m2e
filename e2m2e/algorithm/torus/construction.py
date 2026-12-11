@@ -4,20 +4,20 @@
 映射的不变闭曲线与旋转数：曲线上的点经一个频闪周期落到同一曲线的
 phi+rho 处（invariance），参数化与纯旋转共轭（conjugacy）。未知量为相位
 网格上的曲线采样与旋转数 rho，phi+rho 平移用 DFT 在带限插值意义上精确实
-现，频闪周期固定为种子周期（该离散映射的不变曲线即频闪口径的环面截
-面，不需要把频闪周期当未知量）。
+现，频闪周期固定为种子周期（该离散映射的不变曲线即按频闪映射定义的
+环面截面，不需要把频闪周期当未知量）。
 
 方程组结构：不变性条件在两倍过采样相位上求值（配点数多于未知量，高
-次模由超定最小二乘钉住），加上振幅钉扎与两条规范。不变性方程有三个
+次模由超定最小二乘约束），加上振幅约束与两条规范。不变性方程有三个
 连续对称：快相位切片（曲线沿流推进仍是解，流与自身可交换）、慢相位
-参数化原点（参数旋转）与振幅（环面族参数）；前两者各配一条规范方程
+参数化原点（参数旋转）与振幅（环面族参数）。前两者各配一条规范方程
 （切片取曲线沿流方向的平均偏离为零，参数取一阶正弦分量过零），振幅
-由钉扎条件约束。求解用高斯牛顿迭代加 Armijo 回溯线搜索（SVD 分解滤
-奇异值），与共享 PAL 内核的 SVD 牛顿加回溯线搜索机器同口径；配合从
-小振幅起的同伦阶梯把解爬到目标振幅。
+由约束条件固定。求解用高斯牛顿迭代加 Armijo 回溯线搜索（SVD 分解滤
+奇异值），与共享 PAL 内核的 SVD 牛顿加回溯线搜索采用同一套做法。配合
+从小振幅起的同伦阶梯把解逐级带到目标振幅。
 
 振幅按环面相对种子轨道的最大法向偏离（月球距离单位）参数化。术语见
-GLOSSARY.md 的拟周期不变环面一节，决策与口径见 ADR 0063。
+GLOSSARY.md 的拟周期不变环面一节，决策与定义见 ADR 0063。
 """
 
 from __future__ import annotations
@@ -49,7 +49,7 @@ __all__ = [
     "evaluate_torus_curve",
 ]
 
-#: 非平凡复对单位模的判定容差（与 proximity.floquet_modes 同口径）。
+#: 非平凡复对单位模的判定容差（判定与 proximity.floquet_modes 一致）。
 _UNIT_MODULUS_TOL = 1e-3
 
 #: 复对判定的虚部下限：实特征值对（双曲或恰在分岔处）不构成中心对。
@@ -66,12 +66,12 @@ _MIN_POINTS = 9
 _OVERSAMPLE = 2
 
 #: 振幅同伦的起始振幅与逐级放大倍数。起始振幅取线性种子的高斯牛顿
-#: 收敛域内（1e-4）；级差按标定取 1.25，大振幅处映射曲率增大，更陡的
+#: 收敛域内（1e-4）。级差按标定取 1.25，大振幅处映射曲率增大，更陡的
 #: 级差（1.6）会在 0.02 附近失去收敛域。
 _HOMOTOPY_START = 1e-4
 _HOMOTOPY_FACTOR = 1.25
 
-#: 残差停滞下限：低于此值视为积分噪声地板。
+#: 残差停滞下限：低于此值视为达到积分噪声水平。
 _STAGNATION_LIMIT = 1e-14
 
 #: 残差发散上限。
@@ -83,8 +83,8 @@ _MAX_LINE_SEARCH = 24
 #: 振幅细网格的过采样倍数。
 _FINE_OVERSAMPLE = 8
 
-#: 频闪传播的线程数上限。Rust 积分路径释放 GIL，按点并行；实际线程数
-#: 取本值、CPU 数与曲线点数的较小者（与三维模块同口径）。
+#: 频闪传播的线程数上限。Rust 积分路径释放 GIL，按点并行。实际线程数
+#: 取本值、CPU 数与曲线点数的较小者（与三维模块取法相同）。
 _PROPAGATION_THREADS = 8
 
 
@@ -114,7 +114,7 @@ class InvariantTorus:
     """不变环面构造结果：状态三元组加环面数据。
 
     Attributes:
-        status: 收敛状态（CAUSE_STATUS 口径）。
+        status: 收敛状态（CAUSE_STATUS 约定）。
         cause: 失败原因码，收敛时为 NONE。
         message: 结局说明。
         curve_states: 频闪截面闭曲线采样，形状 (n_points, 6)。
@@ -132,7 +132,7 @@ class InvariantTorus:
         conjugacy_residual: 共轭性残差（rad，各采样点推进角与旋转数偏离
             的最大绝对值），收敛时随结果一并给出。
         newton_iterations: 牛顿迭代次数。
-        residual_history: 逐次迭代的求解系统残差无穷范数（含钉扎与规范行）。
+        residual_history: 逐次迭代的求解系统残差无穷范数（含振幅约束与规范行）。
     """
 
     status: ConvergenceState
@@ -159,7 +159,7 @@ class InvariantTorus:
 
 @dataclass(frozen=True)
 class _InPlaneGauge:
-    """面内中心方向的振幅规范：钉住曲线一阶余弦分量在该方向上的投影。"""
+    """面内中心方向的振幅规范：固定曲线一阶余弦分量在该方向上的投影。"""
 
     weights: np.ndarray
     direction: np.ndarray
@@ -176,14 +176,14 @@ class _ArcLength:
 
 @dataclass(frozen=True)
 class _Problem:
-    """牛顿系统的不可变上下文（振幅钉扎权重随外层刷新重建）。
+    """牛顿系统的不可变上下文（振幅约束权重随外层刷新重建）。
 
-    参数行（第 6m 行）双模式：自然构造为振幅钉扎，环面族延拓为伪弧
+    参数行（第 6m 行）双模式：自然构造为振幅约束，环面族延拓为伪弧
     长约束（arc_length 非 None 时）。行序恒为不变性、参数行、慢相位
     规范、快相位切片规范、可选面内规范、共振流规范。共振流规范按
-    模式数逐条钉住曲线偏离沿流方向的该阶余弦分量：rho 贴近 m/k·2 pi
+    模式数逐条固定曲线偏离沿流方向的该阶余弦分量：rho 贴近 m/k·2 pi
     时 k 阶流模式是不变性块的精确零方向（流平移对称在共振处逐点复
-    现），不钉住则族切向谱隙消失。自然构造恒为空元组。
+    现），不固定则族切向谱隙消失。自然构造恒为空元组。
     """
 
     state0: np.ndarray
@@ -339,9 +339,9 @@ def _band_limited(curve: np.ndarray, phi: np.ndarray) -> tuple[np.ndarray, np.nd
     """网格采样的带限重建与相位导数（fft 序对称模式集，单一份实现）。
 
     网格须为奇数：偶数网格的 Nyquist 模（k = n/2）在实带限表示里没有
-    共轭搭档，旋转该模需要频带外的 sin 部分，数值解把残余垃圾堆进该模
-    后旋转不一致性直接变成残差地板（两种种子实测 1e-6 量级）。奇数网格
-    的全部模式共轭成对，旋转逐模精确。
+    共轭对应项，旋转该模需要频带外的 sin 部分，数值解把无用的残余分量
+    堆进该模后旋转不一致性直接决定残差下限（两种种子实测 1e-6 量级）。
+    奇数网格的全部模式共轭成对，旋转逐模精确。
     """
     n = curve.shape[0]
     coef = np.fft.rfft(curve, axis=0)
@@ -379,7 +379,7 @@ def evaluate_torus_curve(curve_states: npt.ArrayLike, phases: npt.ArrayLike) -> 
 def _interpolation_row(phase: float, n: int) -> np.ndarray:
     """带限插值在相位 phase 处对网格采样的线性权重。
 
-    模式集取 fft 序（0 到 n/2，再取负模），与 rfft 的对称重建一致；
+    模式集取 fft 序（0 到 n/2，再取负模），与 rfft 的对称重建一致。
     自然序 0 到 n-1 的和只在网格相位上与它重合，离网格相位会相差
     相位卷绕，不可用。
     """
@@ -437,7 +437,7 @@ def _strobe_images(
 
 
 def _anchor_deviation(problem: _Problem, curve: np.ndarray) -> np.ndarray:
-    """振幅钉扎点的法向偏离（位置三分量）。"""
+    """振幅约束点的法向偏离（位置三分量）。"""
     anchor = problem.weights @ curve
     return problem.position_projection @ (anchor - problem.state0)
 
@@ -445,7 +445,7 @@ def _anchor_deviation(problem: _Problem, curve: np.ndarray) -> np.ndarray:
 def _residual(problem: _Problem, q: np.ndarray) -> np.ndarray:
     """牛顿系统残差：不变性配点加参数行、规范行与可选面内规范。
 
-    参数行双模式：自然构造为振幅钉扎（锚点法向偏离范数等于目标振
+    参数行双模式：自然构造为振幅约束（锚点法向偏离范数等于目标振
     幅），伪弧长延拓为未知量在族切向上的投影偏离参考点一个步长。
     """
     n = problem.n
@@ -527,10 +527,10 @@ def _newton(problem: _Problem, q0: np.ndarray, max_iterations: int) -> _Outcome:
     """高斯牛顿迭代加 Armijo 回溯线搜索。
 
     步长控制取纯高斯牛顿方向上的 t 缩放而不是 Levenberg 阻尼：阻尼先削
-    平坦方向的分量，而远离解时需要的修正恰恰整体住在平坦方向上，按奇
-    异值阻尼会得到方向错乱的步，实测在振幅阶梯上撞 1e-6 量级残差地板；
-    t 缩放保持方向、只收步长，配合振幅同伦可爬到 1e-2 量级振幅。线搜索
-    用 Armijo 判据（平方残差充分下降），并守卫钉扎偏离的正性。
+    平坦方向的分量，而远离解时需要的修正恰恰整体落在平坦方向上，按奇
+    异值阻尼会得到方向错乱的步，实测在振幅阶梯上受限于 1e-6 量级的残差下限。
+    t 缩放保持方向、只收步长，配合振幅同伦可到达 1e-2 量级振幅。线搜索
+    用 Armijo 判据（平方残差充分下降），并校验振幅约束偏离的正性。
     """
     n = problem.n
     q = q0.copy()
@@ -549,7 +549,7 @@ def _newton(problem: _Problem, q0: np.ndarray, max_iterations: int) -> _Outcome:
                 iteration - 1,
                 history,
             )
-        # 收敛判据看全残差：只看不变性行会在钉扎与规范行未满足时误报
+        # 收敛判据看全残差：只看不变性行会在振幅约束与规范行未满足时误报
         # 收敛（振幅阶梯曾因此空转）。
         norm = float(np.max(np.abs(residual)))
         history.append(norm)
@@ -576,7 +576,7 @@ def _newton(problem: _Problem, q0: np.ndarray, max_iterations: int) -> _Outcome:
                 q,
                 ConvergenceState.STAGNATED,
                 FailureCause.STAGNATION_DETECTED,
-                f"残差 {norm:.2e} 已低于积分噪声地板",
+                f"残差 {norm:.2e} 已低于积分噪声水平",
                 iteration,
                 history,
             )
@@ -600,9 +600,9 @@ def _newton(problem: _Problem, q0: np.ndarray, max_iterations: int) -> _Outcome:
         assert stms is not None
         jac = _jacobian(problem, q, stms)
         left, singular, right_t = np.linalg.svd(jac, full_matrices=False)
-        # 丢弃最小的 free_directions 个奇异方向：其余中心对被奴役的振幅
+        # 丢弃最小的 free_directions 个奇异方向：其余中心对的从属振幅
         # 响应在方程组里是近零奇异方向（数值 sigma 极小但非零），按 sigma/sigma^2 放
-        # 大会把步长爆到该方向上；这些方向不是独立的族参数，显式忽略即
+        # 大会把步长爆到该方向上。这些方向不是独立的族参数，显式忽略即
         # 可。
         cutoff = len(singular) - problem.free_directions
         keep = np.arange(len(singular)) < cutoff
@@ -677,7 +677,7 @@ def _initial_curve(
     +alpha 的一支），r 按目标振幅标定。种子先整体转相到规范相容参数化：
     沿规范方向的一阶正弦系数为零，使偏离峰值落在相位 0。不转相时，
     位置部分纯虚的特征向量（平面 DRO 的法向对）与规范相差四分之一
-    圈，钉扎行锚在解的近零偏离相位上，最小二乘把差额堆进带边模并
+    圈，振幅约束行锚在解的近零偏离相位上，最小二乘把差额堆进带边模并
     落进 rho = pi/2 - alpha/((n-1)/2) 的混叠共振伪解（第二阶段实测）。
     """
     a, b = center.a, center.b
@@ -710,8 +710,8 @@ def _amplitude_monitor(
 ) -> Callable[[np.ndarray], tuple[float, float]]:
     """振幅监控闭包：8 倍细网格上的最大法向偏离与对应相位。
 
-    构造与延拓共用同一份监控几何，保证种子残差与沿途成员的振幅口径
-    可比。
+    构造与延拓共用同一份监控几何，保证种子残差与沿途成员的振幅按同一
+    定义度量，相互可比。
     """
     fine_count = _FINE_OVERSAMPLE * n_points
     fine = np.arange(fine_count) * (2.0 * np.pi / fine_count)
@@ -748,7 +748,7 @@ def _finalize_result(
 ) -> InvariantTorus:
     """构造与延拓共用的结果收尾：诊断、共振消息与结果组装。
 
-    第二周期、共振消息、共轭诊断与失败结果口径逐字沿用自然构造。
+    第二周期、共振消息、共轭诊断与失败结果的约定逐字沿用自然构造。
     弧长模式下不变性残差仍取不变性块（前 6m 行），不受参数行切换
     影响。振幅锚点只进监控（fine_amplitude），不进延拓方程。
     """
@@ -826,9 +826,9 @@ def construct_invariant_torus(
 
     求解以种子周期为频闪周期的离散映射的不变闭曲线：未知量为相位网格
     上的曲线采样与旋转数 rho，方程为两倍过采样相位上的不变性条件、振幅
-    钉扎条件（细网格最大法向偏离等于目标振幅）与规范条件。中心乘子
+    约束条件（细网格最大法向偏离等于目标振幅）与规范条件。中心乘子
     对默认按谱自动选取法向对（平面种子的 z、vz 支撑规则），恰有一个
-    其余中心对时规范行固定它被奴役的振幅方向，环面族仍只有一维。选
+    其余中心对时规范行固定它的从属振幅方向，环面族仍只有一维。选
     不出唯一对时以状态三元组拒绝。
 
     Args:
@@ -842,14 +842,14 @@ def construct_invariant_torus(
             到 0.031 用 33 点。
         dynamics: 地月 CR3BP 动力学，缺省用标准地月系统。积分容差取
             dynamics 自带 rtol/atol，默认残差容差 1e-9 已贴研究级积分的
-            噪声地板，收紧前先收紧积分容差。
-        tolerance: 收敛容差：全部残差行（不变性、钉扎与规范）的无穷范数
+            噪声水平，收紧前先收紧积分容差。
+        tolerance: 收敛容差：全部残差行（不变性、振幅约束与规范）的无穷范数
             上限。
         max_iterations: 牛顿迭代上限。
         growth_direction: 环面生长方向取哪个中心对："normal"（默认，平
             面种子取 z、vz 支撑完整的法向对）或 "in_plane"（取恰一个
             其余中心对，供平面族延拓构造面内种子，无其余中心对时报错）。
-            两种方向下振幅钉扎与面内规范的角色互换，谱筛选规则不变。
+            两种方向下振幅约束与面内规范的角色互换，谱筛选规则不变。
 
     Returns:
         :class:`InvariantTorus`，不可行或未收敛以状态三元组如实报告。
@@ -916,17 +916,17 @@ def construct_invariant_torus(
         )
     _, projection, gauge = _initial_curve(state0, center, amplitude, n_points)
     position_projection = projection[:3, :]
-    # 未规范方向数：一维频闪不变曲线的解族只有一维，钉扎行固定
+    # 未规范方向数：一维频闪不变曲线的解族只有一维，振幅约束行固定
     # growth_direction 选定方向的振幅（面内生长时面内与法向角色互换）。
     # 其余中心对不贡献独立族参数，它们在方程组里表现为额外的近零奇异方
-    # 向。恰有一个其余中心对时，规范行固定它被奴役的振幅方向，其余对更
+    # 向。恰有一个其余中心对时，规范行固定它的从属振幅方向，其余对更
     # 多时不猜测被规范方向，仍按数量丢弃最小的相应数量个奇异方向（见
     # _newton）。与中心对选取共用同一筛选谓词。
     free_directions = max(0, unit_pairs - 1 - int(in_plane_gauge is not None))
     fine_amplitude = _amplitude_monitor(state0, n_points, position_projection)
 
     # 振幅同伦：近月空间映射的二阶曲率大（等效 |D^2P| 在千量级），线性种子
-    # 在目标振幅处已落在牛顿二次收敛域外。从小振幅起沿阶梯爬升，逐级以
+    # 在目标振幅处已落在牛顿二次收敛域外。从小振幅起沿阶梯逐级增大，逐级以
     # 已收敛解热启动，每级的修正量保持在收敛域内。
     ladder = [amplitude]
     if amplitude > _HOMOTOPY_START:

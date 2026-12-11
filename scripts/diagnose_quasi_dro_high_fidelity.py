@@ -16,7 +16,7 @@
    历史。迭代不下降时如实报告，不把结果标成收敛。
 
 传播串行执行，会合系与 J2000 的仿射变换预先计算，避免多线程调用
-spiceypy。全模型口径与 ``scripts/diagnose_quasi_dro_perturbations.py``
+spiceypy。全模型定义与 ``scripts/diagnose_quasi_dro_perturbations.py``
 一致。数值只作研究记录，不设断言。退出码 0 表示诊断完成。
 """
 

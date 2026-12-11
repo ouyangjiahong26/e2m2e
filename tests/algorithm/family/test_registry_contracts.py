@@ -1,9 +1,9 @@
-"""轨道族注册表契约测试。
+"""轨道族注册表的接口约定测试。
 
-各族耗时的端到端收敛/物理不变量验证（axial/dpo/spo/lpo/horseshoe/nrho，
-直接调 design_* 生成真轨道）受默认测试时间上界约束，不在 pytest 中展开，
-由实际使用反馈保证。本文件保留快速注册表契约：条目存在、可调用、指向
-正确的 design_* 函数。
+各族耗时的全流程收敛与物理不变量验证（axial/dpo/spo/lpo/horseshoe/nrho，
+直接调 design_* 生成真轨道）受默认测试时间上界约束，不在 pytest 里运行，
+由实际使用反馈保证。本文件保留快速的注册表接口约定检查：条目存在、
+可调用、指向正确的 design_* 函数。
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ from e2m2e.algorithm.family import (
 pytestmark = pytest.mark.orchestration
 
 
-#: 直绑 design_* 的条目（registry[key] is func）；RO 走 lambda 适配请求
+#: 直绑 design_* 的条目（registry[key] is func）。RO 走 lambda 适配请求
 #: 参数形状（resonance_p/q + direction + amplitude），列下方 _LAMBDA_KEYS。
 _DIRECT_CASES = [
     ("axial", design_axial),
@@ -30,8 +30,8 @@ _DIRECT_CASES = [
     ("nrho", design_nrho),
 ]
 
-#: 绑定平动点的 lambda 包装条目（只验存在与可调用；各族
-#: 端到端行为验证不在 pytest 展开，见文件 docstring）
+#: 绑定平动点的 lambda 包装条目（只验存在与可调用，各族的
+#: 全流程行为验证不在 pytest 里运行，见文件 docstring）
 _LAMBDA_KEYS = [
     "resonant_orbit",
     "l4_short_period_orbit",

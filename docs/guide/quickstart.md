@@ -1,12 +1,12 @@
-# 五分钟跑通第一条轨道
+# 五分钟设计出第一条轨道
 
-目标：设计一条地月 L2 Halo 轨道，读懂返回值，并知道同一个工具怎么从 Python、CLI、MCP 和 sidecar 调。
+目标：设计一条地月 L2 Halo 轨道，读懂返回值，并知道同一个工具怎么从 Python、CLI、MCP 和 sidecar 调用。
 
 ## 前置
 
 按[安装](/guide/install.html)装好包并准备内核。本页的脚本需要 SPICE 内核，纯 CR3BP 的族生成不需要。
 
-## 一条命令跑通
+## 一条命令完成设计
 
 新建 `first_orbit.py`：
 
@@ -78,7 +78,7 @@ e2m2e design-orbit --orbit-type halo --collinear-point 2 --amplitude 30000.0 \
   --epoch '[2024,1,1,0,0,0.0]' --duration 604800 --output-step 3600
 ```
 
-子命令名是工具名的下划线转连字符，参数名转 `--kebab-case`，数组按 JSON 传。返回是信封 JSON，成功时 `status` 为 `"ok"`，轨道是否收敛看 `data.status`。
+子命令名是工具名的下划线转连字符，参数名转 `--kebab-case`，数组按 JSON 传。返回是信封 JSON，外层固定有 `status`、`data`、`error` 与 `meta` 四个字段，成功时 `status` 为 `"ok"`，轨道是否收敛看 `data.status`。
 
 ### MCP
 
@@ -107,11 +107,11 @@ e2m2e mcp-serve
 e2m2e serve-stdio
 ```
 
-stdio 上按行收发 JSON 信封，大数组走二进制帧。帧协议只有一份实现，在 `e2m2e/api/frames.py`。
+stdio 上按行收发 JSON 信封，大数组以二进制帧传输。二进制帧只有一份实现，在 `e2m2e/api/frames.py`。
 
 ## 下一步
 
-- 要把设计、预报、保持串成一条链：[任务轨道全流程](/guide/orbit-design.html) 后接 [星历传播](/guide/propagation.html) 与 [轨道保持](/guide/station-keeping.html)。
+- 要把设计、预报、保持连成一条完整流程：[任务轨道全流程](/guide/orbit-design.html) 后接 [星历传播](/guide/propagation.html) 与 [轨道保持](/guide/station-keeping.html)。
 - 要查返回字段与错误码：[概念与约定](/guide/concepts.html)。
 - 要查签名与字段：[参考层](/reference/)。
 

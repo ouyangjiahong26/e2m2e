@@ -57,7 +57,7 @@ pub enum CompiledForce {
         shadow_radii: Vec<(String, f64)>,
         reference_irradiance_w_m2: Option<f64>,
     },
-    /// 随增广状态质量变化的 cannonball 光压模型。
+    /// 随增广状态质量变化的炮弹光压模型。
     SRPVariableMass {
         area: f64,
         cr: f64,
@@ -84,16 +84,16 @@ pub enum CompiledForce {
     /// 恒质量连续推力模型。
     ///
     /// 推力加速度 = (T / m) * alpha。推力可常开，也可仅在时段
-    /// ``[t_start, t_end)`` 内开启；关机端点处关机以避免 RK stage 把单点开关
+    /// ``[t_start, t_end)`` 内开启。关机端点处关机以避免 RK stage 把单点开关
     /// 误算成有限冲量。方向在惯性、VNB 或 LVLH 系中给出。
     LowThrust {
         /// 航天器恒定质量（kg）
         mass: f64,
         /// 推力幅值（N）
         thrust: f64,
-        /// 开机时刻（SPICE et 秒）；None 表示常开
+        /// 开机时刻（SPICE et 秒）。None 表示常开
         t_start: Option<f64>,
-        /// 关机时刻（SPICE et 秒）；None 表示常开
+        /// 关机时刻（SPICE et 秒）。None 表示常开
         t_end: Option<f64>,
         /// 推力方向（由 direction_frame 解释）
         direction: [f64; 3],
@@ -103,11 +103,11 @@ pub enum CompiledForce {
     /// RTN 三轴常值加速度（匀加速度）力模型。
     ///
     /// 与航天器质量无关：每个 RHS 求值处以当前状态的 RTN（RSW）基把
-    /// `acceleration_rtn` 旋转到传播坐标系；与 LVLH 方向帧共用同一套基
+    /// `acceleration_rtn` 旋转到传播坐标系。与 LVLH 方向帧共用同一套基
     /// （`rtn_lvlh_basis`）。方向帧标签当前仅 "RTN"。
     ///
     /// 退化策略对调用方可见（与 LVLH 推力方向分支不同）：三分量全零合法，
-    /// 等价于无该力、不报错；任一非零分量遇退化状态（|r| approx 0、|v| approx 0，或 r parallel v
+    /// 等价于无该力、不报错。任一非零分量遇退化状态（|r| approx 0、|v| approx 0，或 r parallel v
     /// 使 |r×v| approx 0）显式报错，不静默丢弃分量（ADR 0020）。
     UniformAcceleration {
         /// RTN 三轴常值加速度分量 (aR, aT, aN)（km/s^2）
@@ -153,9 +153,9 @@ fn vec_cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 /// 方向，与 LVLHAxes / ADR 0007 决策 5 一致）。
 ///
 /// 退化语义与既有 LVLH 推力方向分支逐位一致：|r| < 1e-12 或 |v| < 1e-12
-/// 报错（消息以 `frame` 为标签）；共线（|r×v| < 1e-12）时 T 退化为 v_hat、
+/// 报错（消息以 `frame` 为标签）。共线（|r×v| < 1e-12）时 T 退化为 v_hat、
 /// N 返回 None。调用方对 None 的处理各不相同：LVLH 推力方向丢弃 N 分量，
-/// `UniformAcceleration` 显式报错（加速度分量无法如实交付）。
+/// `UniformAcceleration` 显式报错（加速度分量无法如实返回）。
 fn rtn_lvlh_basis(r: [f64; 3], v: [f64; 3], frame: &str) -> Result<RtnBasis, String> {
     let r_norm = vec_norm(r);
     let v_norm = vec_norm(v);
@@ -173,7 +173,7 @@ fn rtn_lvlh_basis(r: [f64; 3], v: [f64; 3], frame: &str) -> Result<RtnBasis, Str
         Ok((r_hat, v_hat, None))
     } else {
         let n_hat = vec_scale(h, 1.0 / h_norm);
-        // 与 LVLHAxes 对齐：沿迹轴垂直于径向轴，而非一般椭圆轨道
+        // 与 LVLHAxes 一致：沿迹轴垂直于径向轴，而非一般椭圆轨道
         // 中含径向分量的速度单位向量。
         let along_track = vec_cross(n_hat, r_hat);
         Ok((r_hat, along_track, Some(n_hat)))
@@ -418,7 +418,7 @@ impl CompiledForce {
                     direction_frame,
                 )?;
                 // 共线（|r×v| approx 0）时 N 轴与沿迹轴均无定义（轨道面无定义），任何
-                // 非零分量都无法如实交付，故显式报错而非静默丢分量（与 LVLH 推力
+                // 非零分量都无法如实返回，故显式报错而非静默丢分量（与 LVLH 推力
                 // 方向分支的区别：那里只解释单位方向向量，丢弃 N 仍有确定语义）。
                 let Some(n_hat) = n_hat else {
                     return Err(format!(
@@ -719,7 +719,7 @@ fn acceleration_and_jacobian_with_optional_mass(
         CompiledForce::SRP { .. } | CompiledForce::SRPVariableMass { .. } => {
             // 数值差分（与 GravityField::jacobian_fd 同模式，步长 sqrt(eps)*|r|）。
             // SRP 加速度含阴影几何（太阳/遮挡体位置随 et 变化但本步内固定），
-            // 差分自动包含光照份额对位置的贡献；阴影边界处不连续引入的
+            // 差分自动包含光照份额对位置的贡献。阴影边界处不连续引入的
             // 差分误差只影响边界点，对 STM 积分可接受。
             let r_norm = (state[0] * state[0] + state[1] * state[1] + state[2] * state[2]).sqrt();
             let h = (f64::EPSILON.sqrt() * r_norm).max(1e-6);
@@ -889,7 +889,7 @@ pub fn compute_total_acceleration_and_jacobian(
 /// SRP 的 `Cr`、大气阻力的 `Cd`。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SensParam {
-    /// cannonball SRP 反射系数（`a propto Cr`）
+    /// 炮弹光压模型的反射系数（`a propto Cr`）
     Cr,
     /// 大气阻力系数（`a propto Cd`）
     Cd,

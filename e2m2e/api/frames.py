@@ -1,17 +1,17 @@
 """二进制帧编解码（ADR 0035 §3）。
 
-帧格式是 tod ↔ e2m2e 的跨仓库持久契约，逐字段定义（多字节整数一律小端）：
+帧格式是 tod 与 e2m2e 之间的跨仓库持久约定，逐字段定义（多字节整数一律小端）：
 
     偏移  长度     类型      含义
-    0     4        u32       magic = 0x324D3245（ASCII "E2M2" 小端；字节 45 32 4D 32）
+    0     4        u32       magic = 0x324D3245（ASCII "E2M2" 小端，字节 45 32 4D 32）
     4     1        u8        dtype：0 = float32，1 = float64
     5     1        u8        ndim：维度数， >= 1
     6     4·ndim   u32[]     shape：各维元素数（不是字节数）
-    6+4·ndim  —   —         原始数组字节：C 连续、小端，长度 = prod(shape) × 元素宽度
+    6+4·ndim  无   无         原始数组字节：C 连续、小端，长度 = prod(shape) × 元素宽度
 
-没有 version 字段：magic 兼职版本锚点，不兼容改动时换 magic（须走新 ADR）。
-本模块是帧契约的唯一实现点，不得引入 ADR 之外的字段。位于 api/ 包根而
-非 sidecar 子包：执行核心的画布帧抽取（execution.py）与 sidecar 协议共
+没有 version 字段：magic 兼作版本锚点，不兼容改动时换 magic（须走新 ADR）。
+本模块是帧格式约定的唯一实现点，不得引入 ADR 之外的字段。位于 api/ 包根而
+非 sidecar 子包：执行核心的二进制帧抽取（execution.py）与 sidecar 协议共
 用同一编解码（#601）。
 """
 
@@ -61,7 +61,7 @@ def decode_frame(buf: bytes | memoryview) -> tuple[np.ndarray, str, int]:
     """从 ``buf`` 开头解码一帧。
 
     Returns:
-        (数组, dtype 名, 消费字节数)。消费字节数让调用方在帧流后恢复
+        (数组, dtype 名, 已用字节数)。已用字节数让调用方在帧流后恢复
         JSON 行流（JSON 行的 ``binary_frames`` 声明了帧数，帧后无分隔符）。
     """
     view = memoryview(buf)
@@ -94,7 +94,7 @@ def read_raw_frame(stream) -> bytes:
     """从二进制流读取一帧完整字节（含帧头），原样返回。
 
     供 worker stdout 泵转发帧字节用（#607）：父进程不需要解码数组，
-    只需按契约切出完整帧。magic 与长度校验失败抛 :class:`FrameError`。
+    只需按帧格式切出完整帧。magic 与长度校验失败抛 :class:`FrameError`。
     """
     header = stream.read(_HEADER.size)
     if len(header) < _HEADER.size:

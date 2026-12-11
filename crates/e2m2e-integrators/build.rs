@@ -1,10 +1,10 @@
-//! build.rs — 读取 abi-version.txt，生成 Python 侧 `_rust_abi.py`。
+//! build.rs：读取 abi-version.txt，生成 Python 侧 `_rust_abi.py`。
 //!
 //! 单一来源：`crates/e2m2e-integrators/abi-version.txt`。
-//! Rust 侧 `lib.rs` 通过 `include_str!` 读同一文件；本脚本在
+//! Rust 侧 `lib.rs` 通过 `include_str!` 读同一文件。本脚本在
 //! `cargo build` / `maturin develop` 时生成入库的 `e2m2e/_rust_abi.py`，
 //! 供 Python 侧 import 获取版本号，构建出的 wheel 随之携带该常量。任一
-//! 失败路径都让构建失败：产出一个 ABI 门失效的扩展比构建失败更糟。
+//! 失败路径都让构建失败：产出一个 ABI 检查失效的扩展比构建失败更糟。
 
 use std::fs;
 use std::path::PathBuf;

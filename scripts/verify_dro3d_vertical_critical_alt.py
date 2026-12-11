@@ -1,15 +1,15 @@
 #!/usr/bin/env python
 """三维 DRO 前提的第二套参数化复核（#847）。
 
-用法（诊断脚本约定：直接用虚拟环境解释器，不要走 ``uv run``）：
+用法（诊断脚本约定：直接用虚拟环境解释器，不要用 ``uv run``）：
 
     .venv/bin/python scripts/verify_dro3d_vertical_critical_alt.py
 
-本脚本不复用 #689 的扫描口径，用另一套参数化独立复核同一前提：平面 DRO 族上
+本脚本不复用 #689 的扫描方式，用另一套参数化独立复核同一前提：平面 DRO 族上
 不存在面外线性临界点，因而没有可生长的三维周期分岔支。三处参数化与首扫不同：
 
 1. 质量参数取 DE440 的 mu 与 0.01215 各扫一遍。0.01215 是 #847 任务要求给出的
-   四位有效数字档，等价于 DE421/DE440 地月质量比 0.012150585…/0.012150584…
+   四位有效数字取值，等价于 DE421/DE440 地月质量比 0.012150585…/0.012150584…
    的四位有效数字截断。首扫只用 DE421 的 mu，结论不得直接外推到其他质量比。
 2. 延拓变量取近月点 x，即一个周期内距月心最近点的旋转系 x 坐标（DU），用库内
    ``_walk_family`` 按测得值命中目标。首扫以修正器的固定 x0 为延拓变量，
@@ -26,9 +26,9 @@
 趋势。面外对与面内块、平凡对的解耦逐成员核对，跨块耦合或特征值不匹配时记失败
 点，不计入结论。
 
-存在穿越时以退出码 0 结束并打印各穿越点，按 #847 的约定另开实现单。两侧都未
+存在穿越时以退出码 0 结束并打印各穿越点，按 #847 的约定另开实现 issue。两侧都未
 发现穿越时以退出码 1 结束，把输出追加进 ``.out-of-scope/three-dimensional-dro.md``
-作为第二条独立证据。结论按停止位置分三档：两侧都走到近月点 x 的物理边界且无跳支
+作为第二条独立证据。结论按停止位置分三种情形：两侧都走到近月点 x 的物理边界且无跳支
 区间时写物理阻塞，延拓在物理边界前停止（成员预算耗尽或步长退到下限）且无跳支
 区间时只写已覆盖范围内无穿越，存在跳支区间时结论不可得出。延拓停止原因与修正
 重试逐侧打印。
@@ -52,34 +52,34 @@ from e2m2e.data.templates.seed import _DRO_SEED_X0, CHAR_PERIOD_SEC
 from e2m2e.data.types.orbit import Orbit
 
 #: 复核覆盖的质量参数：名称取输出标签。DE440 取 `constants.toml` 的值，0.01215
-#: 取 #847 任务要求给出的四位有效数字档，即 DE421/DE440 地月质量比的四位有效
+#: 取 #847 任务要求给出的四位有效数字取值，即 DE421/DE440 地月质量比的四位有效
 #: 数字截断。
 _MU_CASES: tuple[tuple[str, float, str], ...] = (
     ("DE440", float(Datum.DE440.mu), "DE440 地月"),
-    ("MU_01215", 0.01215, "四位有效数字档（DE421/DE440 地月质量比的截断）"),
+    ("MU_01215", 0.01215, "四位有效数字取值（DE421/DE440 地月质量比的截断）"),
 )
 
-#: 面外特征值模离开 1 的判定门限。稳定侧面外对落在单位圆上，辛结构保证模严格
-#: 为 1，实测偏差在积分噪声量级（1e-15），门限取 1e-8 留出余量。
+#: 面外特征值模离开 1 的判定阈值。稳定侧面外对落在单位圆上，辛结构保证模严格
+#: 为 1，实测偏差在积分噪声量级（1e-15），阈值取 1e-8 留出余量。
 _MODULUS_TOL = 1e-8
 
-#: 面外块与面内块的跨块耦合门限。平面轨道的两块精确解耦，超过该值说明成员
+#: 面外块与面内块的跨块耦合阈值。平面轨道的两块精确解耦，超过该值说明成员
 #: 已不是平面轨道或积分失败。
 _COUPLING_TOL = 1e-8
 
-#: 面外块特征值与全谱特征值的匹配门限。
+#: 面外块特征值与全谱特征值的匹配阈值。
 _EIGENVALUE_MATCH_TOL = 1e-6
 
 #: 按近月点 x 命中目标的容差（DU，约 0.4 km）。族成员在延拓变量上的间距约
 #: 0.005 DU，该容差远小于间距。
 _TARGET_TOL = 1e-6
 
-#: 延拓步长下限，与生产族行走 ``_walk_family`` 的退半步下限一致。
+#: 延拓步长下限，与包内族行走 ``_walk_family`` 的退半步下限一致。
 _MIN_WALK_STEP = 1e-4
 
 #: 相邻成员稳定性指数 nu = lambda + 1/lambda 位移的跳支判据，按
 #: |Delta nu| > threshold·max(1, |nu|) 记跳支。与共享扫描器
-#: ``stability._JUMP_THRESHOLD`` 同口径。判据本身用特征值模，nu 只用于跳支识别。
+#: ``stability._JUMP_THRESHOLD`` 的判据相同。判据本身用特征值模，nu 只用于跳支识别。
 _JUMP_THRESHOLD = 0.3
 
 #: 临界点二分精化的延拓变量区间宽与迭代上限。
@@ -94,7 +94,7 @@ _DAYS_PER_TIME_UNIT = CHAR_PERIOD_SEC / (2.0 * np.pi * 86400.0)
 
 
 def _period(orbit: Orbit) -> float:
-    """周期（周期轨道必有 period，运行时守卫）。"""
+    """周期（周期轨道必有 period，运行时检查）。"""
     assert orbit.period is not None
     return float(orbit.period)
 
@@ -131,7 +131,7 @@ def _perilune_x(dynamics: CR3BPDynamics, orbit: Orbit) -> float:
 
 
 def _corrector(dynamics: CR3BPDynamics) -> Callable[[float, Orbit | None], Orbit]:
-    """把 ``_correct_dro`` 包成 ``_walk_family`` 需要的 ``(参数, 初猜)`` 形状。"""
+    """把 ``_correct_dro`` 包装成 ``_walk_family`` 需要的 ``(参数, 初猜)`` 形状。"""
 
     def correct_at(x0: float, guess: Orbit | None) -> Orbit:
         return _correct_dro(dynamics, x0, guess)
@@ -408,7 +408,7 @@ def _trend(members: list[_Member]) -> str:
             shape = "非单调"
     else:
         shape = "成员不足"
-    return " → ".join(f"{value:.6e}" for value in distances) + f"（{shape}）"
+    return "、".join(f"{value:.6e}" for value in distances) + f"（{shape}）"
 
 
 def _report_side(side: _SideResult) -> None:
@@ -420,8 +420,8 @@ def _report_side(side: _SideResult) -> None:
     nearest = min(range(len(members)), key=lambda index: distances[index])
     first, last = members[0], members[-1]
     print(
-        f"# {side.label}：{len(members)} 条成员，近月点 x {perilunes[0]:.6f} → "
-        f"{perilunes[-1]:.6f} DU，振幅 {amplitudes[0]:.1f} → {amplitudes[-1]:.1f} km，"
+        f"# {side.label}：{len(members)} 条成员，近月点 x 由 {perilunes[0]:.6f} 到 "
+        f"{perilunes[-1]:.6f} DU，振幅由 {amplitudes[0]:.1f} 到 {amplitudes[-1]:.1f} km，"
         f"停止原因：{side.stop_reason}"
     )
     print(

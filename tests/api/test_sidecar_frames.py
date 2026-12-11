@@ -1,7 +1,7 @@
-"""二进制帧编解码测试（sidecar/MCP 画布契约共用，e2m2e.api.frames）。
+"""二进制帧编解码测试（sidecar 与 MCP 的二进制帧约定共用，e2m2e.api.frames）。
 
-帧契约的字节级黄金断言在本文件：magic/dtype/ndim/shape/数据逐字段
-逐项对照，实现漂移会在这里被抓住。
+帧约定的字节级参照断言在本文件：magic/dtype/ndim/shape 与数据逐字段
+逐项对照，实现漂移会在这里被发现。
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from e2m2e.api.frames import (  # noqa: E402
 
 
 def test_golden_bytes_f32_1d():
-    """黄金字节串：f32 一维 [1.0, -2.0] 逐字节对照 ADR 0035 §3。"""
+    """参照字节串：f32 一维 [1.0, -2.0] 逐字节对照 ADR 0035 §3。"""
     buf = encode_frame(np.array([1.0, -2.0], dtype=np.float32), "f32")
     expected = (
         bytes([0x45, 0x32, 0x4D, 0x32])  # u32 magic 0x324D3245，小端
@@ -36,7 +36,7 @@ def test_golden_bytes_f32_1d():
 
 
 def test_golden_bytes_f64_2d():
-    """黄金字节串：f64 (1, 2) 数组，验证多维 shape 顺序（C 连续）。"""
+    """参照字节串：f64 (1, 2) 数组，验证多维 shape 顺序（C 连续）。"""
     arr = np.array([[6.936e-3, 0.0]], dtype=np.float64)
     buf = encode_frame(arr, "f64")
     assert buf[:4] == bytes([0x45, 0x32, 0x4D, 0x32])
@@ -62,8 +62,8 @@ def test_roundtrip(dtype_code, np_dtype, shape):
 
 
 def test_decode_recovers_stream_position():
-    """帧尾由 shape 决定，帧后尾随字节（下一帧或 JSON 行）合法；解码返回
-    消费字节数，JSON 行流可据此恢复（ADR 0035 §3）。"""
+    """帧尾由 shape 决定，帧后尾随字节（下一帧或 JSON 行）合法。解码返回
+    读过的字节数，JSON 行流可据此恢复（ADR 0035 §3）。"""
     frame = encode_frame(np.ones((2, 6)), "f64")
     rest = b'\n{"status": "ok"}'
     _, _, consumed = decode_frame(frame + rest)
@@ -85,7 +85,7 @@ def test_decode_bad_dtype_code():
 
 
 def test_decode_truncated():
-    """帧长与 shape 声明不符（数据段截断/头不完整）→ FrameError。"""
+    """帧长与 shape 声明不符（数据段截断或头不完整）时抛 FrameError。"""
     good = encode_frame(np.zeros((2, 6)), "f64")
     with pytest.raises(FrameError):
         decode_frame(good[:-1])  # 数据段截断
@@ -96,7 +96,7 @@ def test_decode_truncated():
 def test_encode_rejects_zero_dim_and_unknown_dtype():
     scalar = np.float64(1.0)
     with pytest.raises(FrameError, match="ndim"):
-        encode_frame(scalar, "f64")  # 标量 ndim=0，契约要求 >= 1
+        encode_frame(scalar, "f64")  # 标量 ndim=0，约定要求 >= 1
     with pytest.raises(FrameError, match="dtype"):
         encode_frame(np.zeros(2), "f16")
 
@@ -112,7 +112,7 @@ def test_read_raw_frame_multidim_consumes_full_frame():
     """（#622）read_raw_frame 必须按全部 ndim 个 shape 维计算帧长。
 
     只解首维会让 (1,6) 帧被当成 1 个元素读 4 字节数据（应 24），worker
-    帧流自此失步——worker stdout 泵转发时表现为后续帧 magic 校验失败。
+    帧流自此失步，经 worker stdout 泵转发时表现为后续帧 magic 校验失败。
     帧后尾随字节（下一 JSON 行）必须原样留在流里。
     """
     frame = encode_frame(np.ones((1, 6), dtype=np.float32), "f32")
@@ -123,7 +123,7 @@ def test_read_raw_frame_multidim_consumes_full_frame():
 
 
 def test_read_raw_frame_1d_and_truncated():
-    """一维帧整帧读回；头/数据段不完整按契约抛 FrameError。"""
+    """一维帧整帧读回。头或数据段不完整时按约定抛 FrameError。"""
     frame = encode_frame(np.array([1.0, 2.0], dtype=np.float32), "f32")
     assert read_raw_frame(io.BytesIO(frame)) == frame
     with pytest.raises(FrameError, match="帧头不完整"):

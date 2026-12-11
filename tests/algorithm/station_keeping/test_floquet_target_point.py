@@ -1,9 +1,9 @@
 """Floquet 投影目标点律与模态量来源测试（#843）。
 
 合成场景（固定对偶基）按定义断言清零与最小范数性质，并用时变来源与
-时变标称钉住偏差与时刻的取值链。真实 2:1 DRO 上断言注入表与在线数值
-投影两种模态量来源的等价（积分容差量级）与端到端 Delta v 序列一致。论文
-数值属结果性对照，不进断言（ADR 0055）。
+时变标称固定偏差与模态量按控制时刻取值的行为。真实 2:1 DRO 上断言
+注入表与在线数值投影两种模态量来源的等价（积分容差量级），以及完整
+调用路径上 Delta v 序列一致。论文数值属结果性对照，不进断言（ADR 0055）。
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ class ConstantNominal:
 class TableNominalView:
     """状态表线性插值的标称轨道视图（运行时视图，非数据容器）。
 
-    状态表跨一个周期，查询按模 T 回卷到圈内，与注入表的回卷口径一致。
+    状态表跨一个周期，查询按模 T 回卷到圈内，与注入表的回卷约定一致。
     """
 
     def __init__(self, epochs: np.ndarray, states: np.ndarray) -> None:
@@ -72,7 +72,7 @@ def _synthetic_dual() -> np.ndarray:
 
 
 def _nominal_table(dro21, modes21):
-    """模态网格上的标称状态表与其视图（最小注入示例的全链路）。"""
+    """模态网格上的标称状态表与其视图（最小注入示例的完整计算流程）。"""
     orbit, dynamics = dro21
     out = dynamics.propagate(
         orbit.states[0],
@@ -156,7 +156,7 @@ class TestFloquetTargetPointLaw:
         n_v = n[3:]
         expected = -(float(n @ deviation) / float(n_v @ n_v)) * n_v
         np.testing.assert_allclose(dv, expected, rtol=0.0, atol=1e-15)
-        # 双重保险：零时刻的标称与零时刻的对偶行都给不出上式。
+        # 两处补充断言：零时刻的标称与零时刻的对偶行都给不出上式。
         assert not np.allclose(deviation, measured)
         assert not np.allclose(deviation, measured - DriftingNominal().state_at(0.0))
         assert not np.allclose(dual_b[5], dual_a[5])
@@ -165,7 +165,7 @@ class TestFloquetTargetPointLaw:
         """速度分块相对全行退化且漂移坐标非零时确定性报错。
 
         相对判据：||n_v||^2 低于 ||n||^2 的 1e-16（相对范数 1e-8）即退化，
-        绝对值不小但占比可忽略的速度分块同样被拦下。
+        绝对值不小但占比可忽略的速度分块同样被拒绝。
         """
         dual = np.eye(6)
         dual[5] = np.array([0.1, 0.2, 0.0, 1e-9, 0.0, 0.0])
@@ -250,7 +250,7 @@ class TestInjectedModalSource:
         for k in (0, 50, 130, 190):
             got = source.dual_basis_at(modes.times[k])
             np.testing.assert_allclose(got[1:], dual[k][1:], rtol=0.0, atol=1e-9)
-            # 在线重构与注入表互相独立（传播路径 vs 采样表），同相位一致。
+            # 在线重构与注入表互相独立（传播路径与采样表），同相位一致。
             np.testing.assert_allclose(
                 online.dual_basis_at(modes.times[k])[1:], got[1:], rtol=1e-8, atol=1e-8
             )
@@ -293,7 +293,7 @@ class TestInjectedModalSource:
             InjectedModalSource(orbit)
 
     def test_nonfinite_epochs_rejected(self) -> None:
-        """历元含 NaN 时确定性报错，不静默产出 NaN 查表。"""
+        """历元含 NaN 时确定性报错，不静默返回 NaN 查表。"""
         epochs = np.linspace(0.0, 1.0, 11)
         epochs[4] = np.nan
         orbit = NominalOrbit(
@@ -364,7 +364,7 @@ class TestSourceEquivalence:
             )
 
     def test_interpolation_error_second_order(self, dro21) -> None:
-        """非节点查表误差随网格加密按二阶收敛（对拍在线重算值）。
+        """非节点查表误差随网格加密按二阶收敛（与在线重算值比对）。
 
         探针取粗网格（101 点）首区间中点：它同时是细网格（301 点）第二
         区间的中点，两张表在同相位比例位置插值，误差比应为 9（(1/3)^2
@@ -388,7 +388,7 @@ class TestSourceEquivalence:
         assert 7.0 < ratio < 11.0, f"插值误差未按二阶收敛，误差比 {ratio:.2f}"
 
     def test_delta_v_sequences_agree(self, dro21, modes21) -> None:
-        """端到端：两种模态量来源的控制序列一致（积分容差量级）。
+        """完整调用路径：两种模态量来源的控制序列一致（积分容差量级）。
 
         控制节点取表节点及其加两个周期的平移（覆盖模 T 回卷），偏差由
         摄动初值的真实传播给出，标称状态经状态表视图插值。

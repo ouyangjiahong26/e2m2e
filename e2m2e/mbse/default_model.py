@@ -19,7 +19,7 @@ def register_default_model(
 ) -> None:
     """向调用方提供的注册表登记官方 MBSE 目录。
 
-    调用方负责注册表生命周期；本函数不会清空既有登记。
+    调用方负责注册表生命周期。本函数不会清空既有登记。
     """
     requirements.register_many(CORE_REQUIREMENTS + ALGORITHMS_REQUIREMENTS)
     components.register_many(

@@ -2,10 +2,10 @@
 
 几何均为二体圆轨道间转移（地球，km/s）：
 
-- 霍曼转移（7000 → 42164 km，tof 取霍曼时间）：最优双脉冲，主矢量检验
+- 霍曼转移（由 7000 km 到 42164 km，tof 取霍曼时间）：最优双脉冲，主矢量检验
   应判定满足 Lawden 必要条件（弧内 |p| <= 1、无插入建议）
 - 同端点但 tof 取 0.5 倍霍曼时间的双脉冲转移：明显非最优，弧内 |p|>1，
-  应给出中途脉冲插入建议；以建议点为零脉冲初猜做三脉冲优化，总 Delta V 应下降
+  应给出中途脉冲插入建议。以建议点为零脉冲初猜做三脉冲优化，总 Delta V 应下降
 - 三脉冲 optimize 的收敛性与 TransferSolution/legs 结构校验
 """
 
@@ -41,7 +41,7 @@ def _circular(r: float, angle: float = 0.0) -> np.ndarray:
 
 
 def _make_transfer(tof: float) -> MultiImpulseTransfer:
-    """R1 圆轨道 → R2 圆轨道（对侧相位）的双/多脉冲转移规划器。"""
+    """由 R1 圆轨道到 R2 圆轨道（对侧相位）的双/多脉冲转移规划器。"""
     return MultiImpulseTransfer(
         StateTerminal(_circular(R1), 0.0),
         StateTerminal(_circular(R2, np.pi), tof),
@@ -56,7 +56,7 @@ class TestHohmannPrimer:
         transfer = _make_transfer(TOF_HOHMANN)
         sol = transfer.optimize(2)
         assert sol.status is ConvergenceState.CONVERGED
-        # 霍曼 Delta V 基准（LEO→GEO 量级，解析值 3.7708 km/s）
+        # 霍曼 Delta V 基准（LEO 到 GEO 的转移量级，解析值 3.7708 km/s）
         assert sol.total_delta_v == pytest.approx(3.7708, abs=1e-3)
 
         report = transfer.check_primer_vector(sol, n_samples=200)
@@ -103,7 +103,7 @@ class TestNonOptimalGeometry:
     def test_three_impulse_retries_stalled_initial_guess(self):
         """零脉冲初猜使 SLSQP 提前收敛时，微扰重试仍应找到三脉冲降本。
 
-        建议插入点落在双脉冲弧上的位置随主矢量检验采样密度而变；n_samples=200
+        建议插入点落在双脉冲弧上的位置随主矢量检验采样密度而变。n_samples=200
         的建议点处于目标函数平坦走廊，SLSQP 一步即停（单次优化改善 approx 0）。
         optimize 检测到改善不足后从微扰初猜重试，仍应显著降本。
         """
@@ -227,7 +227,7 @@ class TestUnexpectedFailurePropagation:
             transfer._total_dv(y, transfer.closure)
 
     def test_default_guess_propagates_extension_unavailable(self, monkeypatch):
-        """默认初猜的回退不吞扩展缺失。"""
+        """默认初猜改用线性插值的分支不吞扩展缺失。"""
         self._patch_lambert(monkeypatch, RustExtensionUnavailableError("请先构建：make dev"))
         transfer = _make_transfer(TOF_HOHMANN)
         with pytest.raises(RustExtensionUnavailableError, match="make dev"):
@@ -241,7 +241,7 @@ class TestUnexpectedFailurePropagation:
         assert transfer._total_dv(y, transfer.closure) == 1e3
 
     def test_default_guess_falls_back_for_expected_failure(self, monkeypatch):
-        """预期弧段封闭失败仍回退端点线性插值初猜。"""
+        """预期弧段封闭失败仍改用端点线性插值初猜。"""
         self._patch_lambert(monkeypatch, ValueError("退化几何"))
         transfer = _make_transfer(TOF_HOHMANN)
         y0 = transfer._default_x0(1, transfer.closure)

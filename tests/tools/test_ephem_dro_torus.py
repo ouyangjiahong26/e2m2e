@@ -1,8 +1,8 @@
-"""星历 DRO 准周期环面拟合的回归（#997）。
+"""星历 DRO 拟周期环面拟合的回归（#997）。
 
 研究包 ``param/dm_pc_qpfit``、``dm_pc_qpeval``、``dm_pc_torus`` 与
 ``dm_pc_torus_eval`` 按 Python 重写。测试用解析构造的格点信号核对线识别、系数恢复、
-相位偏移求值、窗口选择与产物往返，不依赖 DE430 内核，也不跑 ±140 年长弧。
+相位偏移求值、窗口选择与结果文件往返，不依赖 DE430 内核，也不跑 ±140 年长弧。
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ from scripts.research.ephem_dro_torus import (  # noqa: E402
     write_products,
 )
 
-#: 合成信号的主线频率，rad/TU。
+#: 合成信号的精修基频，rad/TU。
 _W_D = 3.588
 #: 合成信号的四个外频，取拟合的初值。
 _WE = WE_IERS
@@ -65,9 +65,9 @@ def _lattice_signal(
     we: np.ndarray = _WE,
     a_phase: np.ndarray = _A_PHASE,
 ) -> np.ndarray:
-    """按格点线构造两列信号，返回 ``(相位, s)``。
+    """按格点谱线构造两列信号，返回 ``(相位, s)``。
 
-    相位 ``ph`` 的列是各线的 ``m*theta + k.phiE``，``s`` 是归一化时间。调用方按
+    相位 ``ph`` 的列是各条格点谱线的 ``m*theta + k.phiE``，``s`` 是归一化时间。调用方按
     自己的系数合成 ``c0 + cos(ph) @ C + sin(ph) @ S``。
     """
     tm = float(np.max(np.abs(tau)))
@@ -80,13 +80,13 @@ def _lattice_signal(
 
 
 # ---------------------------------------------------------------------------
-# 格点候选线
+# 格点候选谱线
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.theory
 def test_candidates_keep_in_plane_lines_with_even_kf() -> None:
-    """面内候选只保留 k_F 为偶数的格点线，且不超出阶数上限。"""
+    """面内候选只保留 k_F 为偶数的格点谱线，且不超出阶数上限。"""
     candidates = lattice_candidates(_W_D, _WE, 1e-3, m_max=2, k_max=2, klp_max=1, parity_f=0)
 
     assert candidates.shape[1] == 5
@@ -99,7 +99,7 @@ def test_candidates_keep_in_plane_lines_with_even_kf() -> None:
 
 @pytest.mark.theory
 def test_candidates_keep_vertical_lines_with_odd_kf() -> None:
-    """面外候选只保留 k_F 为奇数的格点线，主线不在其中。"""
+    """面外候选只保留 k_F 为奇数的格点谱线，基频谱线不在其中。"""
     candidates = lattice_candidates(_W_D, _WE, 1e-3, m_max=2, k_max=2, klp_max=1, parity_f=1)
 
     assert np.all(candidates[:, 4] % 2 == 1)
@@ -108,7 +108,7 @@ def test_candidates_keep_vertical_lines_with_odd_kf() -> None:
 
 @pytest.mark.theory
 def test_candidates_keep_one_sign_for_zero_order_lines() -> None:
-    """m = 0 的线与它的共轭同频，只保留首个非零 k 为正的那一条。"""
+    """m = 0 的格点谱线与它的共轭同频，只保留首个非零 k 为正的那一条。"""
     candidates = lattice_candidates(_W_D, _WE, 1e-3, m_max=1, k_max=2, klp_max=1)
 
     zero_order = candidates[candidates[:, 0] == 0]
@@ -129,15 +129,15 @@ def test_candidates_drop_lines_below_a_quarter_rayleigh() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 准周期拟合
+# 拟周期拟合
 # ---------------------------------------------------------------------------
 
-#: 合成信号的四条格点线：主线、面内两条线与一条 m = 0 的线。
+#: 合成信号的四条格点谱线：基频谱线、面内两条格点谱线与一条 m = 0 的格点谱线。
 _LINES = [(1, (0, 0, 0, 0)), (1, (1, 0, 0, 0)), (2, (0, 0, -1, 0)), (0, (1, 0, 0, 0))]
-#: 系数取参考轨道的量级：主线约 4.6 万 km，其余线在 10 km 以内，约为它的万分之一。
+#: 系数取参考轨道的量级：基频谱线约 4.6 万 km，其余谱线在 10 km 以内，约为它的万分之一。
 _COS = np.array([[0.12, 0.0], [1.0e-4, 4.0e-5], [3.0e-5, -2.0e-5], [2.0e-5, 1.0e-5]])
 _SIN = np.array([[0.0, -0.12], [-4.0e-5, 1.0e-4], [1.0e-5, 3.0e-5], [1.0e-5, -2.0e-5]])
-#: 主线 Poisson 项，按 ``p = 1, 2`` 排成 ``s^p cos``、``s^p sin``。
+#: 基频谱线 Poisson 项，按 ``p = 1, 2`` 排成 ``s^p cos``、``s^p sin``。
 _POISSON = np.array([[1.0e-4, -6.0e-5], [4.0e-5, 8.0e-5], [-3.0e-5, 2.0e-5], [2.0e-5, 1.0e-5]])
 _C0 = np.array([0.3, -0.2])
 #: 拟合测试用的内相位系数，对应 ``s**2``，无漂移。
@@ -156,7 +156,7 @@ def _synthetic_columns(
     a_phase: np.ndarray = _A_PHASE,
     poisson: np.ndarray = _POISSON,
 ) -> np.ndarray:
-    """四条格点线、主线 Poisson 项与内相位漂移的两列合成信号。
+    """四条格点谱线、基频谱线 Poisson 项与内相位漂移的两列合成信号。
 
     研究包的高斯牛顿用冻结系数的雅可比，收敛是线性的。内相位系数 ``a_p`` 的幂次
     ``s^(p+1)`` 不超过 Poisson 次数时与 Poisson 列共线，两者同时自由时收敛极慢。拟合
@@ -177,7 +177,7 @@ def _options(**changes: object) -> QpfitOptions:
     """短窗口合成信号用的拟合选项。
 
     研究包的高斯牛顿用冻结系数的雅可比，收敛是线性的，每遍把参数误差压到约 0.56 倍。
-    合成信号只有四条线，末遍迭代取 40 次才收敛到舍入水平。
+    合成信号只有四条格点谱线，末遍迭代取 40 次才收敛到舍入水平。
     """
     base = QpfitOptions(
         m_max=3,
@@ -196,12 +196,12 @@ def _options(**changes: object) -> QpfitOptions:
 
 
 def _identified(fit: QpfitResult) -> set[tuple[int, tuple[int, ...]]]:
-    """拟合入选的线，``(m, k)`` 集合。"""
+    """拟合入选的格点谱线，``(m, k)`` 集合。"""
     return {(int(m), tuple(int(value) for value in k)) for m, k in zip(fit.m, fit.k, strict=True)}
 
 
 def _reordered(fit: QpfitResult, lines: list[tuple[int, tuple[int, ...]]]) -> list[int]:
-    """把拟合系数按给定的线序重排。"""
+    """把拟合系数按给定的谱线顺序重排。"""
     rows = zip(fit.m, fit.k.tolist(), strict=True)
     index = {(int(m), tuple(k)): i for i, (m, k) in enumerate(rows)}
     return [index[(m, tuple(k))] for m, k in lines]
@@ -209,7 +209,7 @@ def _reordered(fit: QpfitResult, lines: list[tuple[int, tuple[int, ...]]]) -> li
 
 @pytest.mark.theory
 def test_fit_recovers_lattice_lines_and_poisson_terms() -> None:
-    """合成信号的四条格点线、系数与主线 Poisson 项被原样恢复。"""
+    """合成信号的四条格点谱线、系数与基频谱线 Poisson 项被原样恢复。"""
     tau = _tau(42.0)
     y = _synthetic_columns(tau, a_phase=_NO_WANDER, poisson=_POISSON_FIT)
 
@@ -217,7 +217,7 @@ def test_fit_recovers_lattice_lines_and_poisson_terms() -> None:
 
     assert _identified(fit) == set(_LINES)
     assert float(np.max(fit.rms)) < 1e-11
-    # 主线频率与 p = 1 的 Poisson 列共线，只由其余三条线定出，精度约 1e-9。
+    # 精修基频与 p = 1 的 Poisson 列共线，只由其余三条格点谱线定出，精度约 1e-9。
     assert fit.w_d == pytest.approx(_W_D, abs=1e-8)
     assert fit.a_phase == pytest.approx(_NO_WANDER, abs=1e-9)
     assert fit.we == pytest.approx(_WE, abs=1e-8)
@@ -225,7 +225,7 @@ def test_fit_recovers_lattice_lines_and_poisson_terms() -> None:
     order = _reordered(fit, _LINES)
     assert fit.cos_coef[order] == pytest.approx(_COS, abs=1e-10)
     assert fit.sin_coef[order] == pytest.approx(_SIN, abs=1e-10)
-    # Poisson 系数吸收主线频率的误差，精度约 1e-8。
+    # Poisson 系数吸收精修基频的误差，精度约 1e-8。
     assert fit.poisson == pytest.approx(_POISSON_FIT, abs=1e-7)
 
 
@@ -263,7 +263,7 @@ def test_fit_refines_the_masked_outer_frequencies() -> None:
 
 @pytest.mark.theory
 def test_fit_without_main_line_keeps_the_internal_phase() -> None:
-    """面外拟合不带主线与 Poisson 项，内相位沿用传入值，只取 k_F 为奇数的线。"""
+    """面外拟合不带基频谱线与 Poisson 项，内相位沿用传入值，只取 k_F 为奇数的格点谱线。"""
     tau = _tau(42.0)
     lines = [(1, (0, 0, 0, 1)), (0, (1, 0, 0, 1)), (2, (0, 1, 0, -1))]
     phases, _ = _lattice_signal(tau, lines, tc=0.0)
@@ -292,7 +292,7 @@ def test_fit_without_main_line_keeps_the_internal_phase() -> None:
 
 @pytest.mark.theory
 def test_fit_stops_at_the_line_cap() -> None:
-    """线数上限在批内也生效，入选线数不超过上限。"""
+    """谱线数上限在批内也生效，入选谱线数不超过上限。"""
     tau = _tau(42.0)
     y = _synthetic_columns(tau, a_phase=_NO_WANDER, poisson=_POISSON_FIT)
 
@@ -304,7 +304,7 @@ def test_fit_stops_at_the_line_cap() -> None:
 
 @pytest.mark.theory
 def test_fit_adds_at_most_the_batch_size_per_batch() -> None:
-    """第一阶段每批新增的线数不超过批大小，与线数上限无关。"""
+    """第一阶段每批新增的谱线数不超过批大小，与谱线数上限无关。"""
     tau = _tau(42.0)
     y = _synthetic_columns(tau, a_phase=_NO_WANDER, poisson=_POISSON_FIT)
 
@@ -318,7 +318,7 @@ def test_fit_adds_at_most_the_batch_size_per_batch() -> None:
 
 @pytest.mark.theory
 def test_fit_of_a_zero_signal_selects_no_lines() -> None:
-    """面外信号为零时选不到线，末遍高斯牛顿的步长为零，拟合照常返回。"""
+    """面外信号为零时选不到谱线，末遍高斯牛顿的步长为零，拟合照常返回。"""
     tau = _tau(42.0)
     options = _options(
         parity_f=1,
@@ -435,7 +435,7 @@ def test_evaluate_fit_takes_one_phase_shift_per_time() -> None:
 
 @pytest.mark.theory
 def test_evaluate_fit_is_periodic_in_the_phase_shift() -> None:
-    """相位偏移 2 pi 回到同一点，偏移 pi 改变含奇数 m 的线。"""
+    """相位偏移 2 pi 回到同一点，偏移 pi 改变含奇数 m 的格点谱线。"""
     tau = _tau(42.0)
     fit = _result(tau)
 
@@ -459,7 +459,7 @@ _T_YEARS = np.arange(-2922, 7306) / 730.5
 _TU_PER_YEAR = YEAR_DAYS * DAY_S / TU
 
 _IN_PLANE_LINES = [(1, (0, 0, 0, 0)), (1, (1, 0, 0, 0)), (2, (0, 0, -1, 0)), (0, (1, 0, 0, 0))]
-#: 面内系数，列为 x、y、vx、vy。主线 x + i y 的载频是 -wD。
+#: 面内系数，列为 x、y、vx、vy。基频谱线 x + i y 的载频是 -wD。
 _IP_COS = np.array(
     [
         [0.12, 0.0, 0.40, 0.0],
@@ -476,7 +476,7 @@ _IP_SIN = np.array(
         [1.0e-5, -2.0e-5, 3.0e-5, 7.0e-5],
     ]
 )
-#: 面内主线 Poisson 项，``p = 1`` 的 ``s cos`` 与 ``s sin``。
+#: 面内基频谱线 Poisson 项，``p = 1`` 的 ``s cos`` 与 ``s sin``。
 _IP_POISSON = np.array([[1.0e-4, -6.0e-5, 3.0e-4, -2.0e-4], [4.0e-5, 8.0e-5, -1.0e-4, 3.0e-4]])
 _IP_C0 = np.array([1.0e-3, -2.0e-3, 3.0e-3, 4.0e-3])
 _VERTICAL_LINES = [(1, (0, 0, 0, 1)), (0, (1, 0, 0, 1)), (2, (0, 1, 0, -1))]
@@ -569,7 +569,7 @@ def test_torus_windows_cover_the_requested_span(torus: Torus) -> None:
 
 @pytest.mark.orchestration
 def test_torus_identifies_in_plane_and_vertical_lines(torus: Torus) -> None:
-    """面内取 k_F 为偶数的线，面外取 k_F 为奇数的线，真线都在其中。"""
+    """面内取 k_F 为偶数的格点谱线，面外取 k_F 为奇数的格点谱线，信号里的谱线都在其中。"""
     for window in torus.windows:
         in_plane = _identified(window.in_plane)
         vertical = _identified(window.vertical)
@@ -701,13 +701,13 @@ def test_fit_torus_in_parallel_matches_the_serial_fit() -> None:
 
 
 # ---------------------------------------------------------------------------
-# 产物与命令行
+# 结果文件与命令行
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.aux
 def test_products_round_trip_with_manifest(torus: Torus, tmp_path: Path) -> None:
-    """产物写盘后按 manifest 读回，求值结果一致，manifest 记录窗口、选项与校验和。"""
+    """结果文件写入后按 manifest 读回，求值结果一致，manifest 记录窗口、选项与校验和。"""
     manifest_path = write_products(tmp_path, torus, options=_torus_options())
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     loaded = load_products(manifest_path)
@@ -746,7 +746,7 @@ def test_products_round_trip_with_manifest(torus: Torus, tmp_path: Path) -> None
 
 @pytest.mark.aux
 def test_load_products_detects_a_modified_file(torus: Torus, tmp_path: Path) -> None:
-    """产物文件被改动后校验和与 manifest 不符，拒绝读回。"""
+    """结果文件被改动后校验和与 manifest 不符，拒绝读回。"""
     manifest_path = write_products(tmp_path, torus, options=_torus_options())
     product = tmp_path / "torus.npz"
     product.write_bytes(product.read_bytes() + b"\0")
@@ -769,7 +769,7 @@ def test_load_products_rejects_another_schema(torus: Torus, tmp_path: Path) -> N
 
 @pytest.mark.interface
 def test_cli_fits_from_an_artifact_directory(tmp_path: Path) -> None:
-    """命令行从含参考轨道与频谱的目录拟合，写出可读回的产物。"""
+    """命令行从含参考轨道与频谱的目录拟合，写出可读回的结果文件。"""
     reference, spectrum = _synthetic_inputs()
     source = tmp_path / "input"
     source.mkdir()

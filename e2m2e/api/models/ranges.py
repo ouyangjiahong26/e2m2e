@@ -65,20 +65,20 @@ def _with_global_amplitude_out(
 class RangeSpec(_ApiModel):
     """NumericRange 的序列化形式（机器可读，ADR 0014 决策 8 请求侧）。
 
-    unit 携带字段单位（如 km）；缺省为 None 表示无量纲量或计数值。
+    unit 携带字段单位（如 km）。缺省为 None 表示无量纲量或计数值。
     单位属于字段而非区间，同一字段在各类型下的 unit 一致。
     """
 
-    minimum: float | None = Field(default=None, description="下界；None 表示无下界")
-    maximum: float | None = Field(default=None, description="上界；None 表示无上界")
+    minimum: float | None = Field(default=None, description="下界，None 表示无下界")
+    maximum: float | None = Field(default=None, description="上界，None 表示无上界")
     minimum_inclusive: bool = Field(default=True, description="下界是否闭区间")
     maximum_inclusive: bool = Field(default=True, description="上界是否闭区间")
     excluded_values: list[float] = Field(default_factory=list, description="区间内的离散排除值")
-    unit: str | None = Field(default=None, description="数值单位（如 km）；缺省为无量纲或计数值")
+    unit: str | None = Field(default=None, description="数值单位（如 km），缺省为无量纲或计数值")
 
     @classmethod
     def from_numeric_range(cls, numeric_range: NumericRange, unit: str | None = None) -> RangeSpec:
-        """由校验侧 NumericRange 构造；只搬运数值，不复制判定逻辑。"""
+        """由校验侧 NumericRange 构造。只搬运数值，不复制判定逻辑。"""
         return cls(
             minimum=numeric_range.minimum,
             maximum=numeric_range.maximum,
@@ -92,19 +92,20 @@ class RangeSpec(_ApiModel):
 class ValidRangesResponse(ResultResponse):
     """valid_ranges 输出：请求侧条件值域全量清单（ADR 0014 决策 8 请求侧）。
 
-    无参数；包版本即值域版本（清单随发布冻结，调用方每会话取一次、
+    无参数。包版本即值域版本（清单随发布冻结，调用方每会话取一次、
     升级后刷新）。design_orbit 键为 orbit_type（lissajous 逐平动点拆
     lissajous_L1/L2/L3，lyapunov 拆出 lyapunov_L3，其余 lyapunov 键为
     L1/L2。family_generation_ranges 键为 族_Ln（dro 不绑平动点，键不带
-    后缀）；family_generation_options 为族生成的离散选项。
+    后缀）。family_generation_options 为族生成的离散选项。
     """
 
     design_orbit: dict[str, dict[str, RangeSpec]] = Field(
-        description="design_orbit 条件数值范围：orbit_type → 请求字段 → 区间"
+        description="design_orbit 条件数值范围：外层键为 orbit_type，内层键为请求字段，值为区间"
     )
     family_generation_ranges: dict[str, dict[str, RangeSpec]] = Field(
-        description="族生成条件数值范围：族_Ln → 请求字段 → 区间（含 libration_point 取值约束）"
+        description="族生成条件数值范围：外层键为族_Ln，内层键为请求字段，值为区间"
+        "（含 libration_point 取值约束）"
     )
     family_generation_options: dict[str, dict[str, list[str]]] = Field(
-        description="族生成离散选项：族 → 请求字段 → 合法值（延拓方向、采样规则）"
+        description="族生成离散选项：外层键为族，内层键为请求字段，值为合法值（延拓方向、采样规则）"
     )

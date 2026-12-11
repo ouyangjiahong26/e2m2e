@@ -1,19 +1,17 @@
 """``normal_form.center_manifold`` 测试。
 
-覆盖：
-
 - :class:`CenterManifoldReducer` 可用，``reduce`` 返回
-  :class:`CenterManifoldResult`；
+  :class:`CenterManifoldResult`。
 - 两步化简（``invariant`` / ``center``）的判别条件忠实迁移 qiao
-  Code10/Code11；
-- **化简效果硬性断言**：注入双曲-中心交叉项后，``max_hyperbolic_coupling``
-  显著低于化简前；化简后剩余 Hamiltonian 只含作用量项；
-- 单步可独立执行（``steps=("invariant",)`` / ``("center",)``）；
+  Code10/Code11。
+- 化简效果的硬性断言：注入双曲-中心交叉项后，``max_hyperbolic_coupling``
+  显著低于化简前。化简后剩余 Hamiltonian 只含作用量项。
+- 单步可独立执行（``steps=("invariant",)`` / ``("center",)``）。
 - 频域 ODE 求解器、MAD 离群抑制、高阶数值微分单元测试。
 
 输入 :class:`QuasiFloquetResult` 的构造沿用
-``test_quasi_floquet.py`` 的范式：本切片的 reducer 只读 ``tlist``、
-``D``（频率）；高阶 Hamiltonian 项经 ``hamiltonian_terms`` 注入
+``test_quasi_floquet.py`` 的范式：本文件的 reducer 只读 ``tlist``、
+``D``（频率）。高阶 Hamiltonian 项经 ``hamiltonian_terms`` 注入
 （对应 qiao Code09 的 ``L?_QF_Hamilton.npz``）。注入项刻意构造为
 物理上明确的双曲-中心交叉项，用以直接断言化简效果。
 """
@@ -23,7 +21,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-# sympy 是 normal-form optional dep；未安装时整个文件 skip（不 error）。
+# sympy 是 normal-form 的可选依赖。未安装时整个文件跳过（不报错）。
 pytest.importorskip("sympy")
 
 from e2m2e.algorithm.normal_form.center_manifold import (
@@ -63,7 +61,7 @@ def l1_context(earth_moon_system):
 def _make_qf_result(l1_context, *, n: int = 96, T: float = 3.0) -> QuasiFloquetResult:
     """构造一个最小 :class:`QuasiFloquetResult`（B(t)=I，仅用于承载 tlist/D）。
 
-    本切片 reducer 只读 ``tlist`` 与实标准形 ``D``（频率）；``B_samples``
+    本文件的 reducer 只读 ``tlist`` 与实标准形 ``D``（频率）。``B_samples``
     不参与化简，故用单位矩阵占位即可。这与 qiao Code10 的实际输入
     （Code09 已把 Hamiltonian 投到 QF 坐标、留下时变系数）等价：
     系数时变性已包含在注入的 ``hamiltonian_terms`` 中。
@@ -160,12 +158,12 @@ def test_reduce_returns_result_with_required_fields(l1_context):
 
 
 # ---------------------------------------------------------------------------
-# smoke：端到端跑通小输入
+# 冒烟测试：完整流程在小输入上运行通过
 # ---------------------------------------------------------------------------
 
 
 def test_smoke_end_to_end_runs(l1_context):
-    """端到端：构造 QF 结果 + 注入高阶项 → reduce 跑通不报错。"""
+    """完整流程：构造 QF 结果、注入高阶项，再调用 reduce，运行不报错。"""
     reducer = CenterManifoldReducer(context=l1_context, max_order=6)
     qf = _make_qf_result(l1_context)
     terms = _hyper_center_terms(qf.tlist)
@@ -214,7 +212,7 @@ def test_center_step_leaves_only_action_terms(l1_context):
     两步完成后，把化简后的实坐标 Hamiltonian 虚变换回复坐标，所有
     >= 3 阶项必须满足三对共轭全部平衡（``pow1==pow4 && pow2==pow5 &&
     pow3==pow6``）：即仅依赖作用量 ``I_1``、``I_2``、``I_3``。注意
-    必须在**复坐标**断言：实坐标下作用量 ``I_2=(q2^2+p2^2)/2`` 的展开项
+    必须在复坐标下断言：实坐标下作用量 ``I_2=(q2^2+p2^2)/2`` 的展开项
     （如 ``q2^6``）本身不满足幂次平衡。
     """
     reducer = CenterManifoldReducer(context=l1_context, max_order=6)
@@ -223,7 +221,7 @@ def test_center_step_leaves_only_action_terms(l1_context):
     terms.update(_hyper_center_terms(qf.tlist, scale=0.1))
     terms.update(_center_cross_terms(qf.tlist, scale=0.08))
 
-    result = reducer.reduce(qf, hamiltonian_terms=terms)  # 两步都跑
+    result = reducer.reduce(qf, hamiltonian_terms=terms)  # 两步都执行
     _assert_action_form(result.hamiltonian_terms)
 
 
@@ -268,7 +266,7 @@ def test_max_hyperbolic_coupling_decreases_after_full_reduction(l1_context):
 
 
 def test_single_step_invariant(l1_context):
-    """``steps=("invariant",)`` 只跑 Step 1。"""
+    """``steps=("invariant",)`` 只执行 Step 1。"""
     reducer = CenterManifoldReducer(context=l1_context, max_order=5)
     qf = _make_qf_result(l1_context)
     terms = _hyper_center_terms(qf.tlist)
@@ -279,9 +277,9 @@ def test_single_step_invariant(l1_context):
 
 
 def test_single_step_center(l1_context):
-    """``steps=("center",)`` 只跑 Step 2。
+    """``steps=("center",)`` 只执行 Step 2。
 
-    无高阶项注入时 Step 2 退化为只处理二阶实标准形（平凡），仍应跑通。
+    无高阶项注入时 Step 2 退化为只处理二阶实标准形（平凡），仍应运行通过。
     """
     reducer = CenterManifoldReducer(context=l1_context, max_order=5)
     qf = _make_qf_result(l1_context)
@@ -292,21 +290,21 @@ def test_single_step_center(l1_context):
 
 
 def test_center_step_produces_nonzero_complex_W(l1_context):
-    """Step 2 对中心非共振项真正求出**非零复值** W。
+    """Step 2 对中心非共振项真正求出非零复值 W。
 
-    回归守卫：注入双曲方向已平衡（``pow1==pow4==0``）但中心方向不平衡
+    回归检查：注入双曲方向已平衡（``pow1==pow4==0``）但中心方向不平衡
     （``pow2!=pow5``）的纯中心项，Step 2 必须对它们求解同调方程、产出
     非零 W。中心方向特征频率为纯虚 ``iomega``，故 W 为纯虚（实部 approx 0）。
 
     已知退化模式都会让本测试失败：``_limit_fft_outliers_mad`` 在
-    ``MAD=0``（常系数输入）时会把唯一非零的零频当离群点缩到 0，使 W 归零；
+    ``MAD=0``（常系数输入）时会把唯一非零的零频当离群点缩到 0，使 W 归零。
     对 W 取实部会丢弃 Step 2 纯虚 W 的全部内容。任一退化出现，
     本测试的 ``nonzero_W`` 断言即失败。
     """
     reducer = CenterManifoldReducer(context=l1_context, max_order=6)
     qf = _make_qf_result(l1_context)
     ones = np.ones_like(qf.tlist)
-    # 纯中心非共振项：双曲平衡，中心不平衡 → 仅 Step 2 处理
+    # 纯中心非共振项：双曲平衡，中心不平衡，仅 Step 2 处理
     center_terms = {
         (0, 3, 0, 0, 1, 0): 0.08 * ones,  # pow2=3 != pow5=1
         (0, 2, 1, 0, 1, 1): 0.05 * ones,  # pow2=2 != pow5=1
@@ -329,7 +327,7 @@ def test_center_step_produces_nonzero_complex_W(l1_context):
 def test_center_step_reduces_center_coupling(l1_context):
     """Step 2 消去中心方向间非共振耦合，使 Hamiltonian 只剩作用量项。
 
-    回归守卫：注入纯中心非共振项后，Step 2 化简结果（虚变换回复坐标
+    回归检查：注入纯中心非共振项后，Step 2 化简结果（虚变换回复坐标
     后）中 >= 3 阶项必须全部满足三对共轭平衡（``pow1==pow4 &&
     pow2==pow5 && pow3==pow6``），即仅依赖作用量 ``I_2``/``I_3``。
     本测试直接断言化简效果本身，不依赖正逆相消。
@@ -346,7 +344,7 @@ def test_center_step_reduces_center_coupling(l1_context):
 
 
 def test_W_for_accessor_and_keyerror(l1_context):
-    """``W_for(step, order)`` 封装访问器正确返回；非法 step 抛 KeyError。"""
+    """``W_for(step, order)`` 封装访问器正确返回。非法 step 抛 KeyError。"""
     reducer = CenterManifoldReducer(context=l1_context, max_order=5)
     qf = _make_qf_result(l1_context)
     result = reducer.reduce(qf, hamiltonian_terms=_hyper_center_terms(qf.tlist))
@@ -357,7 +355,7 @@ def test_W_for_accessor_and_keyerror(l1_context):
 
 
 def test_trivial_input_no_higher_order_terms(l1_context):
-    """不注入高阶项时 reducer 退化为只含二阶实标准形（仍跑通）。"""
+    """不注入高阶项时 reducer 退化为只含二阶实标准形（仍能运行）。"""
     reducer = CenterManifoldReducer(context=l1_context, max_order=4)
     qf = _make_qf_result(l1_context)
     result = reducer.reduce(qf)  # hamiltonian_terms=None
@@ -393,7 +391,7 @@ def test_coefficient_length_mismatch_raises(l1_context):
 def test_solve_wfunc_fft_recovers_exponential_forcing():
     """``_solve_wfunc_fft`` 对 ``f(t)=e^{alpha t}``、``k=-alpha`` 应近似恢复 ``t+c``。
 
-    ``y_dot = -alpha·y + e^{alpha t}`` 的一个特解是 ``y = e^{alpha t}/(2 alpha)``；此处只验证
+    ``y_dot = -alpha·y + e^{alpha t}`` 的一个特解是 ``y = e^{alpha t}/(2 alpha)``。此处只验证
     求解器返回有限复值数组、且与解析特解量级一致。
     """
     from e2m2e.algorithm.normal_form.center_manifold import _solve_wfunc_fft
@@ -413,7 +411,7 @@ def test_solve_wfunc_fft_recovers_exponential_forcing():
 
 
 def test_virtual_real_transform_roundtrip():
-    """虚变换 + 实变换 roundtrip：实多项式还原（含双曲/中心混合项）。"""
+    """虚变换与实变换的往返：实多项式还原（含双曲/中心混合项）。"""
     from e2m2e.algorithm.normal_form.center_manifold import (
         _D,
         _D_INV,
@@ -436,10 +434,10 @@ def test_virtual_real_transform_roundtrip():
 
 
 def test_virtual_transform_makes_complex_diagonal(l1_context):
-    """H_2 实正规形虚变换后成复对角形。
+    """H_2 实标准形虚变换后成复对角形。
 
     ``(omega_p/2)(q2^2+p2^2)`` 与 ``(omega_v/2)(q3^2+p3^2)`` 各自合成单项
-    ``i·omega_p·y2·y5``、``i·omega_v·y3·y6``；双曲项 ``lambda·q1·p1`` 不变。这是
+    ``i·omega_p·y2·y5``、``i·omega_v·y3·y6``。双曲项 ``lambda·q1·p1`` 不变。这是
     Gómez vol III §2.7.1 "put in complex form" 一步（qiao Code10 虚变换）。
     """
     from e2m2e.algorithm.normal_form.center_manifold import _D, _linear_basis_change
@@ -474,7 +472,7 @@ def test_homological_equation_residual(l1_context):
 
     在复对角形 ``H_2c = lambda·y1·y4 + i·omega_p·y2·y5 + i·omega_v·y3·y6`` 下，
     对常数系数 ``H_elim`` 用频域求解器解 ``W``，泊松括号必须精确抵消
-    ``H_elim``。在实正规形下用复值 ``k`` 直接求解会留下 O(h) 量级
+    ``H_elim``。在实标准形下用复值 ``k`` 直接求解会留下 O(h) 量级
     残留耦合，必须走复对角坐标下的谱公式路径。
     """
     from e2m2e.algorithm.normal_form.center_manifold import (
@@ -556,7 +554,7 @@ def test_keep_criteria_predicates():
 
 
 def test_default_backend_is_rust(l1_context):
-    """默认 backend 为 rust；结果 metadata 记录实际后端。"""
+    """默认 backend 为 rust。结果 metadata 记录实际后端。"""
     reducer = CenterManifoldReducer(context=l1_context, max_order=5)
     assert reducer.backend == "rust"
     qf = _make_qf_result(l1_context)
@@ -567,7 +565,7 @@ def test_default_backend_is_rust(l1_context):
 def test_rust_matches_python_reference(l1_context):
     """同 H、同频率、同 max_order 下 Rust 与 Python 化简结果等价。
 
-    对照路径走显式 ``backend='python'``；默认 Rust 不得静默降级。
+    对照路径走显式 ``backend='python'``。默认 Rust 不得静默降级。
     """
     qf = _make_qf_result(l1_context, n=64)
     terms = {}
@@ -602,7 +600,7 @@ def test_rust_matches_python_reference(l1_context):
             poly_p = py.W_series[step].get(order, {})
             for pow_t, v in poly.items():
                 if pow_t not in poly_p:
-                    # Python 会为零保留项记零 W；Rust 可省略零项
+                    # Python 会为零保留项记零 W。Rust 可省略零项
                     assert np.max(np.abs(v)) <= 1e-12
                     continue
                 np.testing.assert_allclose(
@@ -615,9 +613,9 @@ def test_rust_matches_python_reference(l1_context):
 
 
 def test_rust_high_max_order_path(l1_context):
-    """高 max_order（默认 10）路径可跑通，且与 Python 参照一致。
+    """高 max_order（默认 10）路径可运行通过，且与 Python 参照一致。
 
-    拒绝 ``max_order <= 4 当完成`` 的简化交付。
+    拒绝 ``max_order <= 4 当完成`` 的简化实现。
     """
     qf = _make_qf_result(l1_context, n=48)
     terms = {}

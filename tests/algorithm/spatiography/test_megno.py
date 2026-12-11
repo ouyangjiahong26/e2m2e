@@ -1,9 +1,9 @@
-"""MEGNO 混沌指标测试（Primer §7.1 式 142；Rust 内核 + python 参照）。
+"""MEGNO 混沌指标测试（Primer §7.1 式 142，Rust 内核 + python 参照）。
 
-验收口径（issue #579）：
-- 规则轨迹解析对照：开普勒圆轨 Y_bar → 2（rel 容差）；
-- 已知混沌初值（gateway 带采样）单调增长；
-- 积分器守恒律回归不回退（theory marker：Jacobi 常数）；
+验收判据（issue #579）：
+- 规则轨迹解析对照：开普勒圆轨 Y_bar 趋于 2（rel 容差）。
+- 已知混沌初值（gateway 带采样）单调增长。
+- 积分器守恒律回归不退化（theory marker：Jacobi 常数）。
 - 变分方程与有限差分 delta_dot/delta 对照。
 """
 
@@ -45,7 +45,7 @@ class TestMegnoRegular:
         assert abs(result["y"][-1] - 2.0) < 0.5
 
     def test_jacobi_conservation_not_degraded(self):
-        """与纯状态传播同窗同容差的 Jacobi 漂移同量级（不回退，theory 口径）。"""
+        """与纯状态传播同窗同容差的 Jacobi 漂移同量级（不退化，theory 类判据）。"""
         t_eval = np.arange(0.0, 60.0, 5.0)
         result = propagate_cr3bp_megno(MU, (0.0, 60.0), t_eval, _REGULAR_STATE, rtol=1e-10)
         plain = propagate_cr3bp_py(
@@ -130,8 +130,8 @@ class TestVariationalConsistency:
             atol=1e-14,
         )
         np.testing.assert_allclose(rust["ybar"], reference["ybar"], rtol=5e-4, atol=1e-5)
-        # 两套积分器（PD78 vs DOP853）各自收敛后的轨迹等价性：速度小分量
-        # 由指消主导，atol 兑底。
+        # 两套积分器（PD78 与 DOP853）各自收敛后的轨迹等价性：速度小分量
+        # 由指消主导，由 atol 吸收。
         np.testing.assert_allclose(
             np.asarray(rust["states"]),
             np.asarray(reference["states"]),
@@ -146,12 +146,12 @@ class TestVariationalConsistency:
         assert signature.parameters["backend"].default == "rust"
 
     def test_reference_coriolis_terms_match_rust(self):
-        """参照实现的科里奥利块用 dv（非 dr）索引——与 Rust 内核逐项一致。"""
+        """参照实现的科里奥利块用 dv（非 dr）索引，与 Rust 内核逐项一致。"""
         from e2m2e.algorithm.spatiography.megno import _cr3bp_megno_eom
 
         y = np.zeros(14)
         y[:6] = _REGULAR_STATE
         y[6 + 4] = 0.3  # delta v_y
         deriv = _cr3bp_megno_eom(MU)(1.0, y)
-        # delta v_dot_x 含 +2·delta v_y；其余为零时 delta r_dot = delta v 直接锁定索引关系。
+        # delta v_dot_x 含 +2·delta v_y。其余为零时 delta r_dot = delta v 直接检验索引关系。
         assert deriv[9] == pytest.approx(2.0 * 0.3, rel=1e-12)

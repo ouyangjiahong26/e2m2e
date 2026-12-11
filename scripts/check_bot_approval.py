@@ -1,14 +1,14 @@
 """合并请求 CI 的评审门禁。
 
-GitLab 没有评审通过事件，门禁管线由 bot 在批准 MR 后创建。管线启动后，本脚本
-在 ``.pre`` 阶段重新核对：管线 SHA 就是 MR head，MR 仍打开且非草稿，分支与源分支
+GitLab 没有评审通过事件，门禁流水线由 bot 在批准 MR 后创建。流水线启动后，本脚本
+在 ``.pre`` 阶段重新核对：流水线 SHA 就是 MR head，MR 仍打开且非草稿，分支与源分支
 一致，bot 在审批人名单，并且 bot 的最新结论评论为可合并且晚于 head 提交时间。
 任一条件不满足即失败，后续作业不会开始。
 
 环境变量：``CI_API_V4_URL``、``CI_PROJECT_ID``、``CI_COMMIT_SHA``、
 ``CI_COMMIT_REF_NAME``、``MR_IID``、``HEAD_SHA``，以及 ``BOT_GATE_TOKEN``
 （``read_api`` 令牌）或 ``CI_JOB_TOKEN``。批准人固定为
-``cislunarspace-bot``，不从管线变量读取。head 绑定取 bot 的最新结论评论：
+``cislunarspace-bot``，不从流水线变量读取。head 绑定取 bot 的最新结论评论：
 ``/merge_requests/:iid/notes`` 的 ``created_at`` 由服务端写入，审批记录不随
 push 更新，不能用来绑定 head。
 
@@ -98,13 +98,13 @@ def evaluate(
     head_commit: dict[str, Any],
     bot: str = DEFAULT_BOT_LOGIN,
 ) -> None:
-    """核对管线、MR head、审批人名单与 bot 结论评论；不满足时抛 :class:`GateError`。"""
+    """核对流水线、MR head、审批人名单与 bot 结论评论。不满足时抛 :class:`GateError`。"""
     if not _SHA.fullmatch(commit_sha):
         raise GateError(f"CI_COMMIT_SHA 不是 40 位小写十六进制: {commit_sha!r}")
     if not _SHA.fullmatch(head_sha):
         raise GateError(f"HEAD_SHA 不是 40 位小写十六进制: {head_sha!r}")
     if commit_sha != head_sha:
-        raise GateError(f"管线 SHA {commit_sha} 与派发的 head {head_sha} 不一致")
+        raise GateError(f"流水线 SHA {commit_sha} 与派发的 head {head_sha} 不一致")
     if not mr_iid.isdigit():
         raise GateError(f"MR_IID 不是数字: {mr_iid!r}")
 
@@ -122,7 +122,7 @@ def evaluate(
 
     source = str(mr.get("source_branch") or "")
     if branch and source and source != branch:
-        raise GateError(f"管线分支 {branch} 与 MR 源分支 {source} 不一致")
+        raise GateError(f"流水线分支 {branch} 与 MR 源分支 {source} 不一致")
 
     if not _has_bot_approval(approvals, bot):
         raise GateError(f"MR 的当前 head 没有 {bot} 的批准")
@@ -200,7 +200,7 @@ def main() -> int:
         if not _SHA.fullmatch(head_sha):
             raise GateError(f"HEAD_SHA 不是 40 位小写十六进制: {head_sha!r}")
         if commit_sha != head_sha:
-            raise GateError(f"管线 SHA {commit_sha} 与派发的 head {head_sha} 不一致")
+            raise GateError(f"流水线 SHA {commit_sha} 与派发的 head {head_sha} 不一致")
         if not mr_iid.isdigit():
             raise GateError(f"MR_IID 不是数字: {mr_iid!r}")
 

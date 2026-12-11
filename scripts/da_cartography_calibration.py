@@ -1,25 +1,25 @@
 """DA 制图与均匀网格的同预算对照（issue #788，ADR 0059）。
 
-协议分四步，全部常量在模块顶部前置登记。跑基线前改阈值即改验收口径，
+对照分四步，全部常量在模块顶部前置登记。跑基准前改阈值即改验收判据，
 跑完后不得再放宽。
 
 1. 单位成本：在同一构建、同一步长与阶数下测一次点积分与一次叶 DA 传播的
    中位耗时，换算 DA 传播的点积分当量 ``n_da = t_da / t_point``。
 2. 预算：DA 侧每个基础格固定 ``LEAVES_PER_CELL`` 片叶子，ADS 最多调用
-   回调 ``2L - 1`` 次。均匀基线按实测点积分当量反推分辨率并向上取整，使
-   基线预算不小于 DA 成本。
+   回调 ``2L - 1`` 次。均匀基准按实测点积分当量反推分辨率并向上取整，使
+   基准预算不小于 DA 成本。
 3. 参考网格：均匀点网格按 ``REFERENCE_FACTOR`` 加密，作为边界定位与共点
    对照的基准。参考边界点取相邻标签不同的边中点。
 4. 量测：边界定位误差为参考边界点到方法边界点的最近距离在归一化
    ``(a/a_moon, e)`` 平面上的中位数与 p90。参考边界取参考网格相邻标签不同的
-   边中点；均匀基线取自身网格的边中点；DA 路径在参考网格加密
+   边中点。均匀基准取自身网格的边中点。DA 路径在参考网格加密
    ``DA_BOUNDARY_REFINE`` 倍的节点网格上由多项式求值得到标签再取边中点，
    两套边中点不重合，避免把标签一致误算成零定位误差。共点 fate 一致率与
-   MEGNO 差值分布在参考网格点上计算。边界定位数字只报告不设门槛，
-   门槛化的性能验证另立 #858。
+   MEGNO 差值分布在参考网格点上计算。边界定位数字只报告不设阈值，
+   带阈值的性能验证另立 #858。
 
-CSV 写到 ``datasets/da_cartography/calibration.csv``。构建档位影响 n_da，
-数值依赖机器，生产对照请先 ``make dev-release``::
+CSV 写到 ``datasets/da_cartography/calibration.csv``。构建模式影响 n_da，
+数值依赖机器，正式对照请先 ``make dev-release``::
 
     .venv/bin/python scripts/da_cartography_calibration.py
     .venv/Scripts/python.exe scripts/da_cartography_calibration.py
@@ -57,7 +57,7 @@ from e2m2e.integrators import (
     propagate_geocentric_fate_map_py,
 )
 
-# ---- 前置登记常量（跑基线前写死） ----
+# ---- 前置登记常量（跑基准前固定） ----
 ZONE = "secular_cislunar"
 MODEL = "em"
 E_MIN = 0.0
@@ -70,7 +70,7 @@ TOLERANCE = 1e-2
 TOLERANCE_KIND = "relative"
 MAX_SPLITS_PER_VAR = 6
 DA_CELLS = (2, 2)
-#: 每个基础格固定的叶子上限。DA 侧预算由此固定，均匀基线按实测点积分
+#: 每个基础格固定的叶子上限。DA 侧预算由此固定，均匀基准按实测点积分
 #: 当量反推分辨率，避免整数取整随机器负载漂移改变 DA 分辨率。
 LEAVES_PER_CELL = 8
 REFERENCE_FACTOR = 2
@@ -83,7 +83,7 @@ DA_BOUNDARY_REFINE = 4
 #: 共点 fate 一致率下限。叶子尺寸远大于参考网格，边界带错分留出余量。
 FATE_AGREEMENT_TARGET = 0.75
 #: 共点 MEGNO 差值（相对参考点网格）的中位与 p95 上限。固定步长 3600 s
-#: 与二阶截断下的筛选级容差，细步长的格内口径由 tests 覆盖。
+#: 与二阶截断下的筛选级容差，细步长的格内判据由 tests 覆盖。
 MEGNO_MEDIAN_TARGET = 0.05
 MEGNO_P95_TARGET = 1.0
 OUTPUT = Path(__file__).resolve().parents[1] / "datasets" / "da_cartography" / "calibration.csv"
@@ -107,7 +107,7 @@ FATE_LABELS = {name: index for index, name in enumerate(FATE_CLASSES)}
 
 
 def _profile() -> str:
-    """扩展自报的构建档位。"""
+    """扩展自报的构建模式。"""
     import e2m2e._integrators as extension
 
     profile = getattr(extension, "_build_profile_py", None)
@@ -218,8 +218,8 @@ def main() -> int:
     t_eval = [float(t) for t in np.linspace(0.0, span_s, T_EVAL_POINTS)]
     t_point, t_da, n_da = _unit_costs(span_s, t_eval)
     cells = DA_CELLS[0] * DA_CELLS[1]
-    # 每个基础格固定 L 片叶子，ADS 最多调用回调 2L - 1 次。均匀基线按同一
-    # 点积分当量反推分辨率，向上取整保证基线预算不小于 DA 成本。
+    # 每个基础格固定 L 片叶子，ADS 最多调用回调 2L - 1 次。均匀基准按同一
+    # 点积分当量反推分辨率，向上取整保证基准预算不小于 DA 成本。
     da_propagations_target = (2 * LEAVES_PER_CELL - 1) * cells
     budget_points = da_propagations_target * n_da
     baseline_na = max(2, math.ceil(math.sqrt(budget_points)))
@@ -330,9 +330,9 @@ def main() -> int:
     megno_p95 = float(np.percentile(delta, 95)) if delta.size else math.nan
     da_cost_points = da_map.propagations * n_da
     budget_ratio = da_cost_points / baseline_points
-    # 成本门槛在构造上只校验 ADS 回调次数不超过 2L - 1 的节点数不变量：
-    # 基线分辨率由同一 n_da 反推，n_da 变大会同步放大基线预算。墙钟耗时
-    # 记录在 da_seconds / uniform_seconds 两列，不设门槛（机器相关）。
+    # 成本阈值在构造上只校验 ADS 回调次数不超过 2L - 1 的节点数不变量：
+    # 基准分辨率由同一 n_da 反推，n_da 变大会同步放大基准预算。墙钟耗时
+    # 记录在 da_seconds / uniform_seconds 两列，不设阈值（机器相关）。
     checks = {
         "cost_ratio": budget_ratio <= 1.0,
         "fate_agreement": agreement >= FATE_AGREEMENT_TARGET,
@@ -381,7 +381,7 @@ def main() -> int:
     )
     print(f"成本比（DA 点积分当量 / 均匀点数）{budget_ratio:.3f}")
     print(
-        f"边界误差中位（仅报告，门槛见 #858）: DA {da_median:.5f} / "
+        f"边界误差中位（仅报告，阈值见 #858）: DA {da_median:.5f} / "
         f"均匀 {baseline_median:.5f} = {ratio:.3f}"
     )
     print(f"边界误差 p90: DA {da_p90:.5f} / 均匀 {baseline_p90:.5f}")

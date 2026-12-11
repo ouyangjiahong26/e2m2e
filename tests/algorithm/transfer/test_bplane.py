@@ -1,7 +1,7 @@
 """B-plane 与双曲渐近线参数化测试（#635，ADR 0013 定义级验证）。
 
-只做定义级验证：正逆变换往返一致性、解析雅可比 vs 数值差分、闭式近心距
-与教科书公式对照、基矢量不变量、退化路径。不与外部软件输出对拍。
+只做定义级验证：正逆变换往返一致性、解析雅可比与数值差分对比、闭式近心距
+与教科书公式对照、基矢量不变量、退化路径。不与外部软件输出做数值比对。
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ _MU = Datum.DE421.moon_gm
 
 class TestAsymptoteRoundTrip:
     def test_vinf_vector_round_trip(self):
-        """(RHA, DHA, C3) → v_vecinf → (RHA, DHA, C3) 闭合。"""
+        """由 (RHA, DHA, C3) 换算为 v_vecinf 再换算回 (RHA, DHA, C3) 后闭合。"""
         for rha in (0.0, 123.0, 359.0):
             for dha in (-80.0, -10.0, 40.0):
                 a = AsymptoteParams(rha_deg=rha, dha_deg=dha, c3_km2_s2=2.5)
@@ -48,7 +48,7 @@ class TestAsymptoteRoundTrip:
 
 class TestBplaneStateRoundTrip:
     def test_state_round_trip_closes(self):
-        """B-plane → 状态 → B-plane 在给定球心距处闭合（入射分支）。"""
+        """由 B-plane 换算为状态再换算回 B-plane，在给定球心距处闭合（入射分支）。"""
         radius = 20000.0
         worst = 0.0
         for v_inf in (0.7, 1.0, 1.3):
@@ -81,7 +81,7 @@ class TestBplaneStateRoundTrip:
 
 class TestBplaneJacobian:
     def test_analytic_matches_central_difference(self):
-        """解析雅可比 vs 状态中心差分，逐分量相对误差 < 1e-5。"""
+        """解析雅可比与状态中心差分对比，逐分量相对误差 < 1e-5。"""
         st = state_from_bplane(AsymptoteParams(60.0, 12.0, 1.21), 1500.0, -2500.0, _MU, 9000.0)
         jac = bplane_jacobian_from_state(st, _MU)
 
@@ -107,7 +107,7 @@ class TestBplaneJacobian:
     def test_bound_state_rejected(self):
         st = state_from_bplane(AsymptoteParams(30.0, -5.0, 1.0), 1000.0, 1000.0, _MU, 9000.0)
         with pytest.raises(ValueError, match="非双曲"):
-            bplane_jacobian_from_state(st, _MU * 1e6)  # 抬高 mu ⇒ vinf^2 <= 0
+            bplane_jacobian_from_state(st, _MU * 1e6)  # 抬高 mu 后 vinf^2 <= 0
 
 
 class TestPeriluneClosedForm:
@@ -146,7 +146,7 @@ class TestBplaneInvariants:
 
 class TestBplaneDegenerate:
     def test_bound_arrival_rejected(self):
-        """束缚到达（vinf^2 <= 0，圆轨道）→ ValueError。"""
+        """束缚到达（vinf^2 <= 0，圆轨道）时抛 ValueError。"""
         r = 2000.0
         v_circ = np.sqrt(_MU / r)
         st = np.array([r, 0.0, 0.0, 0.0, v_circ, 0.0])
@@ -154,7 +154,7 @@ class TestBplaneDegenerate:
             bplane_from_state(st, _MU)
 
     def test_non_finite_state_rejected(self):
-        """非有限状态（NaN/Inf）→ ValueError（不静默产出 NaN 几何）。"""
+        """非有限状态（NaN/Inf）时抛 ValueError（不静默返回 NaN 几何）。"""
         st = state_from_bplane(AsymptoteParams(30.0, 0.0, 1.0), 1000.0, 1000.0, _MU, 9000.0)
         bad = st.copy()
         bad[0] = float("nan")
@@ -162,7 +162,7 @@ class TestBplaneDegenerate:
             bplane_from_state(bad, _MU)
 
     def test_asymptote_parallel_to_z_rejected(self):
-        """S_hat parallel z_hat 时 T 矢量退化 → ValueError。"""
+        """S_hat 平行于 z_hat 时 T 矢量退化，抛 ValueError。"""
         with pytest.raises(ValueError, match="退化"):
             state_from_bplane(AsymptoteParams(0.0, 90.0, 1.0), 1000.0, 0.0, _MU, 20000.0)
 

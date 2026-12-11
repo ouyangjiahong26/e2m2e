@@ -2,9 +2,9 @@
 
 ``Spatiography`` 是接口层的空间分区类，暴露的分区分析工具由方法上的
 ``mcp_exposed`` 标记派生（ADR 0041），名字与数量以 ``tool_inventory()``
-为准，本模块不另行列举。MCP/CLI/sidecar 经单一工具清单到达这些方法；
+为准，本模块不另行列举。MCP/CLI/sidecar 经单一工具清单到达这些方法。
 进程内调用方从 ``Facade().spatiography`` 取实例或直接构造（ADR 0043，
-ADR 0014 决策 2 的类分家）。
+ADR 0014 决策 2 的类拆分）。
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ class Spatiography:
         计算地月空间分区（Rosengren et al. 2026 Primer §5）的全部闭式边界
         尺度：Laplace 半径（地心/月心）、影响球族（Hill / Laplace-Tisserand /
         Chebotarev / Battin）、tidal parity、共振梯（Table 1/2）、平动点精确
-        解与 Jacobi 临界值。Primer 常数口径（SPICE GM + Simon 1994 月根数）。
+        解与 Jacobi 临界值。Primer 常数取值（SPICE GM + Simon 1994 月根数）。
         """
         try:
             request = SpatiographyScalesRequest(**params)
@@ -117,8 +117,8 @@ class Spatiography:
     def spatiography_classify(self, **params) -> SpatiographyClassifyResponse:
         """五区分类（spatiography，二档）。/ Spatiography region classification (tier 2).
 
-        对会合系状态逐点判定五区分类（论文 Table 1 或附录 B Table 4 口径），
-        重叠带返回多标签。附 osculating a、Jacobi 值与 Hill 五拓扑 Case 诊断。
+        对会合系状态逐点判定五区分类（按论文 Table 1 或附录 B Table 4 的定义），
+        重叠带返回多标签。附密切半长轴 a、Jacobi 值与 Hill 五拓扑 Case 诊断。
         中文名与响应 legend 标识的对应：地球区域（terrestrial）、地月区域
         （cislunar_inner_secular 或 cislunar_outer_resonant）、环月区域
         （circumlunar）、月外区域（translunar）、日心区域（heliocentric）。
@@ -161,10 +161,10 @@ class Spatiography:
     def spatiography_interval_classify(self, **params) -> SpatiographyIntervalClassifyResponse:
         """区间化五区分类（spatiography，二档）。/ Interval-valued classification (tier 2).
 
-        对标称会合系状态加各分量半宽的对角盒做区间化分区诊断（issue #785）：
-        判据链（osculating 半长轴、Jacobi 常数）按截断阶 Taylor 多项式展开
+        给标称会合系状态加各分量半宽的对角盒做区间化分区诊断（issue #785）：
+        判据链（密切半长轴、Jacobi 常数）按截断阶 Taylor 多项式展开
         并保守包围，输出 possible/certain 双标签分区、Hill 拓扑 Case 区间与
-        显式跨界歧义；半宽全零时与 spatiography_classify 逐位一致。
+        显式跨界歧义。半宽全零时与 spatiography_classify 逐位一致。
         """
         try:
             request = SpatiographyIntervalClassifyRequest(**params)
@@ -251,8 +251,8 @@ class Spatiography:
     def spatiography_resonance_atlas(self, **params) -> SpatiographyAtlasResponse:
         """共振图集（spatiography，二档）。/ Resonance atlas (tier 2).
 
-        Primer §4.2–§4.4 / §5.3 的共振与长期解析骨架：Gallardo 半解析
-        共振半宽包络（式 100–104，计算设置对齐 Fig. 8：共面切片、
+        Primer §4.2–§4.4 / §5.3 的共振与长期解析框架：Gallardo 半解析
+        共振半宽包络（式 100–104，计算设置与 Fig. 8 一致：共面切片、
         Simon 1994 月根数、2 rho_H 近遇截断）、拱线驻定 loci（式 75–78）、
         vZLK 相图与时间尺度（式 64–71）。1:1 共振带宽系统性高估
         （论文 §5.3 声明），不得当 gateway 边界用。
@@ -290,11 +290,11 @@ class Spatiography:
                     n_lambda=request.n_lambda,
                 )
                 caveat = (
-                    "Gallardo 半解析包络（式 100–104），共面切片 + 2 rho_H 近遇截断；"
+                    "Gallardo 半解析包络（式 100–104），共面切片 + 2 rho_H 近遇截断。"
                     "crossing diagnostic 而非物理边界。1:1 带系统性高估（论文 §5.3）"
                 )
                 for env in result.envelopes:
-                    note_extra = "；1:1 高估 caveat 适用" if env.k == env.k_body else ""
+                    note_extra = "。1:1 高估 caveat 适用" if env.k == env.k_body else ""
                     elements.append(
                         {
                             "kind": "envelope_ae",
@@ -323,7 +323,7 @@ class Spatiography:
                             "label": env.label,
                             "formula_id": "Eq.87",
                             "a_km": env.a_center_km,
-                            "note": f"名义中心（式 87）；k={env.k}, k_body={env.k_body}",
+                            "note": f"名义中心（式 87）。k={env.k}, k_body={env.k_body}",
                         }
                     )
 
@@ -348,7 +348,7 @@ class Spatiography:
                             "points": serialize_value(
                                 np.stack([curve.a_km, np.degrees(curve.inclination_rad)], axis=1)
                             ),
-                            "note": "最低阶 spatiographic 骨架（式 75–78），非月距附近"
+                            "note": "最低阶 spatiographic 框架（式 75–78），非月距附近"
                             "精确局部共振位置",
                         }
                     )
@@ -364,7 +364,7 @@ class Spatiography:
                             "formula_id": "Eq.68",
                             "c2": float(level),
                             "points": serialize_value(pts),
-                            "note": "vZLK 相图 c2 等值线（式 65–68）；c1 < 0.6 时 c2=0 为分离线",
+                            "note": "vZLK 相图 c2 等值线（式 65–68）。c1 < 0.6 时 c2=0 为分离线",
                         }
                     )
                 c = sp.PRIMER_DEFAULTS
@@ -416,7 +416,7 @@ class Spatiography:
     def spatiography_dynamical_map(self, **params) -> SpatiographyMapResponse:
         """六域两层宿命图（spatiography，二档）。/ Spatiographic dynamical map (tier 2).
 
-        Primer §7.3 (a, e) 宿命图管线：Table 4 六制图域网格 × 命名场景
+        Primer §7.3 (a, e) 宿命图计算流程：Table 4 六制图域网格 × 命名场景
         （2027-08-02 日全食历元统一初值切片），逐格传播 EM/EMS 点质量
         模型，输出 MEGNO Y_bar 场与八类宿命场 + 诊断量。大数组建议走
         sidecar 二进制帧（E2M2 帧，ADR 0035）。
@@ -497,7 +497,7 @@ class Spatiography:
                     ],
                     "gateway_tisserand_note": (
                         f"共面 T_moon(a=a_moon, e=0) = {t_moon:.3f}，低于第一颈口阈值 "
-                        f"C1 = {crit['C1']:.3f}（精确求根口径）：circumlunar_gateway 域为开放"
+                        f"C1 = {crit['C1']:.3f}（精确求根的定义）：circumlunar_gateway 域为开放"
                         " gateway 拓扑（论文 §7.3）"
                     ),
                 },

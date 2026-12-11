@@ -7,7 +7,7 @@
 用法：
     python scripts/python_dll_dir.py [--override DIR]
 
-正常时在 stdout 打印目录纯路径（供 ``$(...)`` 捕获）；找不到任何 ``python*.dll`` 时
+正常时在 stdout 打印目录纯路径（供 ``$(...)`` 捕获）。找不到任何 ``python*.dll`` 时
 向 stderr 报告并返回非零。
 """
 
@@ -23,7 +23,7 @@ def _dlls_in(directory: pathlib.Path) -> list[pathlib.Path]:
 
 
 def find_python_dll_dir(override: str | None) -> pathlib.Path:
-    """返回含 python*.dll 的目录；override 优先，其次 sys.base_prefix。"""
+    """返回含 python*.dll 的目录。override 优先，其次 sys.base_prefix。"""
     candidates: list[tuple[str, pathlib.Path]] = []
     if override is not None:
         candidates.append(("--override", pathlib.Path(override).expanduser()))

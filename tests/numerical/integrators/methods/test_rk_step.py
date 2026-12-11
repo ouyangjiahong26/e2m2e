@@ -2,7 +2,7 @@
 
 三个 RK 方法（PD45/PD78/RK89）共用同一 explicit_rk_step 内核，
 单步正确性、非法参数与 state_error_dim 语义按方法参数化验证。
-端到端对照（圆轨道、LEO J2 vs DOP853）见 test_rk_family.py。
+完整传播的对照（圆轨道、LEO J2 与 DOP853 对比）见 test_rk_family.py。
 """
 
 import math
@@ -14,7 +14,7 @@ from e2m2e.integrators import RkMethod, rk_step
 
 pytestmark = pytest.mark.integrator
 
-# (method, h, 单步精度阈值) —— 高阶方法在更大步长上达到更高精度。
+# (method, h, 单步精度阈值)。高阶方法在更大步长上达到更高精度。
 HARMONIC_CASES = [
     pytest.param(RkMethod.PD45, 1e-4, 1e-10, id="PD45"),
     pytest.param(RkMethod.PD78, 1e-4, 1e-12, id="PD78"),
@@ -109,7 +109,7 @@ def test_state_error_dim_excludes_stm_components(method):
     """42 维增广状态传 state_error_dim=6 时，误差只反映前 6 维物理状态。
 
     构造一个 42 维系统：前 6 维是二体轨道，后 36 维是 STM（初始单位阵）。
-    全状态误差会被 STM 分量主导；分段误差只看前 6 维，与纯 6 维一致。
+    全状态误差会被 STM 分量主导。分段误差只看前 6 维，与纯 6 维一致。
     """
 
     def eom_6(t, y):

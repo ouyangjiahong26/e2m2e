@@ -4,9 +4,9 @@
 //! 迭代 + Stumpff 函数 + f & g 闭式），属定义性公式（ADR 0055 决策 5 ①）。
 //! 解析 STM 由 f & g 表达式对初始状态做隐函数定理链式求导得到（chi 由
 //! universal Kepler 方程 F(chi; y0) = 0 隐式定义，partial chi/partial y0 = -(partial F/partial y0)/(partial F/partial chi)），
-//! 全程无数值微分；正确性由辛性（det Phi = 1）与有限差分对照测试钉住。
+//! 全程无数值微分。正确性由辛性（det Phi = 1）与有限差分对照测试固定。
 //!
-//! 单位：km、km/s、s；`mu` 单位 km^3/s^2。无 SPICE、无 pyo3 依赖；
+//! 单位：km、km/s、s。`mu` 单位 km^3/s^2。无 SPICE、无 pyo3 依赖。
 //! Python 经 `e2m2e-integrators` 的 `propagate_kepler_py` 调用。
 
 /// Stumpff 函数级数展开阈值：|z| <= 阈值时用幂级数，避免闭式 0/0。
@@ -24,7 +24,7 @@ pub struct KeplerPropResult {
     pub times: Vec<f64>,
     /// 逐 `t_eval` 点的 [x, y, z, vx, vy, vz]。
     pub states: Vec<[f64; 6]>,
-    /// 6×6 行主序展平的 Phi = partial y/partial y0；仅 `with_stm = true` 时填充，否则为空。
+    /// 6×6 行主序展平的 Phi = partial y/partial y0。仅 `with_stm = true` 时填充，否则为空。
     pub stms: Vec<[f64; 36]>,
 }
 
@@ -73,7 +73,7 @@ fn stumpff(z: f64) -> (f64, f64) {
 /// c2、c3 对 z 的一阶导数。
 ///
 /// |z| > 阈值用恒等式（由幂级数逐项求导可证，对任意 z != 0 成立）
-/// c2' = (1 - z·c3 - 2·c2)/(2z)，c3' = (c2 - 3·c3)/(2z)；
+/// c2' = (1 - z·c3 - 2·c2)/(2z)，c3' = (c2 - 3·c3)/(2z)。
 /// |z| <= 阈值用幂级数逐项导数，避免 0/0。
 fn stumpff_deriv(z: f64, c2: f64, c3: f64) -> (f64, f64) {
     if z.abs() > STUMPFF_EPS {
@@ -204,8 +204,9 @@ fn propagate_point(
 
     let a_coef = rdotv / sqmu;
     let b_coef = 1.0 - alpha * r0;
-    // partial F/partial psi：F 的 psi 通道系数（A·chi^2·c2' + B·chi^3·c3'）。psi = alpha chi^2 只经 alpha 槽
-    // 进入 nabla F（alpha 固定时 partial psi/partial r0 = 0），不得再挂到 r0 槽重复计入。
+    // partial F/partial psi：F 对 psi 的偏导（A·chi^2·c2' + B·chi^3·c3'）。psi = alpha chi^2
+    // 只经 grad_alpha 项进入 nabla F（alpha 固定时 partial psi/partial r0 = 0），不得再在 r0 项
+    // 重复计入。
     let df_dpsi = a_coef * chi2 * c2p + b_coef * chi3 * c3p;
     let df_dchi = a_coef * chi * (1.0 - psi * c3) + b_coef * chi2 * c2 + r0;
     let grad_fund = add(
@@ -217,7 +218,7 @@ fn propagate_point(
     );
     let grad_chi = scale(grad_fund, -1.0 / df_dchi);
 
-    // 固定 chi 下 f、g 对 y0 的梯度（psi 通道经 grad_psi，系数只带一个 chi^2）。
+    // 固定 chi 下 f、g 对 y0 的梯度（psi 的依赖经 grad_psi 计入，系数只带一个 chi^2）。
     let grad_f = add(
         scale(grad_r0, chi2 * c2 / r0_2),
         scale(grad_psi, -chi2 * c2p / r0),
@@ -316,7 +317,7 @@ fn propagate_point(
 
 /// UV 二体 Kepler 封闭解传播：对 `t_eval` 每个流逝秒独立求解。
 ///
-/// `state0` 为 [x, y, z, vx, vy, vz]（km, km/s），`mu` 单位 km^3/s^2；
+/// `state0` 为 [x, y, z, vx, vy, vz]（km, km/s），`mu` 单位 km^3/s^2。
 /// `t_eval` 各元素为相对 state0 历元的流逝秒，可为负（后向传播）。
 /// 迭代不收敛时返回 Err（Vallado 2013 §2-5 定义性公式，ADR 0055 决策 5 ①）。
 pub fn propagate_kepler(

@@ -1,6 +1,6 @@
-"""qiao UKF 核心的 Python 研究实现与 golden 数据检查。
+"""qiao UKF 核心的 Python 研究实现与参照数据检查。
 
-来源与口径：
+来源与约定：
 
 - qiao ``experiments/runner/rust/src/od/ukf.rs`` 的 Sigma 点、权重、预测步与
   更新步。更新步的角度分量在观测域按中心 Sigma 点分支展开，修正 qiao Rust
@@ -11,23 +11,23 @@
 
 状态维固定 6（rho 无量纲状态），观测维固定 2（雷达测距测速或光学赤经赤纬），
 Sigma 点 13 个。本文件是研究脚本，不进入 e2m2e 包、Facade、MCP 或 CLI，只从
-e2m2e.algorithm.normal_form.constants 复用 qiao 的 TU 与 LU 对齐值，不依赖
+e2m2e.algorithm.normal_form.constants 复用与 qiao 一致的 TU 与 LU 值，不依赖
 qiao 的运行环境。
 
-golden 边界：
+参照数据的范围：
 
 qiao 的 ``od_ukf_golden.txt`` 提供真值网格、观测序列、初值与 EPH/PARAM 两个
 闭环滤波历程。EPH/PARAM 的历元行由 qiao 的传播器与测站几何共同生成，本脚本
 不重实现这两部分，因此不能逐历元重放闭环状态与协方差。可恢复的部分由
 :func:`load_golden` 解析，命令行打印 META 参数、观测时间表、离散过程噪声与
 真值插值复算的误差列和发散判据，只供人工对照，不作断言基准。逐历元状态和
-协方差的完整对拍需要调用方另提供传播回调与观测回调。
+协方差的完整数值比对需要调用方另提供传播回调与观测回调。
 
 用法：
 
     .venv/bin/python scripts/qiao_ukf.py /path/to/od_ukf_golden.txt
 
-测试通过环境变量 ``QIAO_UKF_GOLDEN`` 指向该文件后启用 golden 检查，未设置时
+测试通过环境变量 ``QIAO_UKF_GOLDEN`` 指向该文件后启用参照数据检查，未设置时
 跳过。
 """
 
@@ -42,7 +42,7 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
-# qiao GlobalParam 的时间与长度单位，复用 normal-form 的 qiao 对齐锚点。
+# qiao GlobalParam 的时间与长度单位，复用 normal-form 里与 qiao 一致的锚点。
 from e2m2e.algorithm.normal_form.constants import LU_KM, TU_S
 
 #: 状态维数，与 qiao 的 rho 无量纲状态一致。
@@ -149,7 +149,7 @@ def generate_sigma_points(
     """生成 13 个 Sigma 点，形状 (13, 6)。
 
     对 ``(n + lambda) P`` 强制对称后做下三角 Cholesky 分解，用分解矩阵的
-    各列生成正负扰动点对。分解失败时回退到对称特征分解，负特征值钳到 0 后
+    各列生成正负扰动点对。分解失败时改用对称特征分解，负特征值钳到 0 后
     重构平方根。返回的行序为均值点、6 个正扰动点、6 个负扰动点。
     """
     state = _as_state(x)
@@ -311,7 +311,7 @@ def q_discrete_white_noise(
 
 @dataclass(frozen=True)
 class GoldenObservation:
-    """golden 中的一条观测。"""
+    """参照数据中的一条观测。"""
 
     index: int
     t: float
@@ -322,7 +322,7 @@ class GoldenObservation:
 
 @dataclass(frozen=True)
 class GoldenRun:
-    """golden 中一个滤波方案的历史。"""
+    """参照数据中一个滤波方案的历史。"""
 
     tag: str
     t: npt.NDArray[np.float64]
@@ -340,7 +340,7 @@ class GoldenRun:
 
 @dataclass(frozen=True)
 class GoldenUkf:
-    """qiao UKF golden 文件的解析结果。"""
+    """qiao UKF 参照数据文件的解析结果。"""
 
     seed: int
     pred_days: float
@@ -501,9 +501,9 @@ def load_golden(path: str | Path) -> GoldenUkf:
             raise ValueError(f"未知段头: {head}")
 
     if truth_t is None or truth_x is None:
-        raise ValueError("golden 缺少 TRUTH 段")
+        raise ValueError("参照数据缺少 TRUTH 段")
     if x0 is None:
-        raise ValueError("golden 缺少 X0 段")
+        raise ValueError("参照数据缺少 X0 段")
     return GoldenUkf(
         seed=seed,
         pred_days=pred_days,
@@ -525,11 +525,11 @@ def observation_intervals(golden: GoldenUkf) -> npt.NDArray[np.float64]:
 
 
 def interpolate_truth(golden: GoldenUkf, times: npt.ArrayLike) -> npt.NDArray[np.float64]:
-    """按 qiao 的 pchip 口径把真值网格插值到给定时刻，返回 (m, 6)。
+    """按 qiao 的 pchip 方式把真值网格插值到给定时刻，返回 (m, 6)。
 
     qiao 的 ``TruthTrajectory.state_at`` 对 6 列分别做 pchip。scipy 的
     ``PchipInterpolator`` 在内部节点采用同一 Fritsch-Carlson 斜率，端点
-    公式不同，golden 的观测时刻都落在网格内部。
+    公式不同，参照数据的观测时刻都落在网格内部。
     """
     from scipy.interpolate import PchipInterpolator
 
@@ -561,13 +561,13 @@ def first_divergence_index(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """打印 golden 的可恢复量与解耦边界，不判定通过或失败。
+    """打印参照数据中可恢复的量与不重放的范围，不判定通过或失败。
 
     EPH/PARAM 的 err_km、diverged 与 diverge_day 属 ADR 0055 的 ⑦ 类
     结果性数据，这里只打印供人工对照，不给阈值，也不作为任何测试的断言
     基准。
     """
-    parser = argparse.ArgumentParser(description="检查 qiao UKF golden 的可恢复量")
+    parser = argparse.ArgumentParser(description="检查 qiao UKF 参照数据的可恢复量")
     parser.add_argument("golden", type=Path, help="od_ukf_golden.txt 路径")
     args = parser.parse_args(argv)
 
@@ -594,7 +594,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(
             f"{run.tag}: {int(finite.sum())} 个有限历元，误差列复算最大差 "
             f"{difference:.3e} km，首个超阈值下标 {divergence}，"
-            f"golden 发散标志 {run.diverged}"
+            f"参照数据发散标志 {run.diverged}"
         )
     print("EPH/PARAM 历元行与 qiao 的传播器和测站几何耦合，本脚本不重放闭环状态与协方差。")
     return 0

@@ -8,7 +8,7 @@
 
 仓库已于 ADR 0064 迁到 Jihulab 并转为私有，但公开面还剩两处：PyPI 上的 46 个版本（3.1.11 至 5.9.11，全部 Apache-2.0），以及 README 与 `docs/install.rst` 的 PyPI 安装说明。PyPI 各版本的元数据仍指向 `github.com/cislunarspace/CODE-core`，与仓库现状已经不符。
 
-项目所有者决定不再开源，今后只做内部发行。两件事要分开：PyPI 撤回只影响今后的分发达不到预期，已经下载的 wheel 与 sdist 仍按发布时的 Apache-2.0 授权合法存在，源码副本也留在镜像站与本地缓存里。这一点决定了撤回只是止血，不是追回。
+项目所有者决定不再开源，今后只做内部发行。两件事要分开：PyPI 撤回达不到预期，它只影响今后的分发，已经下载的 wheel 与 sdist 仍按发布时的 Apache-2.0 授权合法存在，源码副本也留在镜像站与本地缓存里。这一点决定了撤回只能停止新的公开发布，不能收回已经公开的副本。
 
 平台侧的事实：Jihulab 项目自带 Python 包仓库（`/api/v4/projects/<id>/packages/pypi`），实测 basic auth 可用（`simple/` 根返回 200），包里不存在的名字由实例转发到 pypi.org，因此装本项目不必再配第二个索引。ADR 0064 记录的 basic auth 失效只发生在 generic 仓库，不影响这一条。组内 runner 只有 `local`（docker，amd64）与 `windows`，没有 arm64。PyPI 只有网页端可删，没有删除 API。
 
@@ -21,11 +21,11 @@
 5. 许可证改为内部专有：`LICENSE` 换成内部使用条款，`pyproject.toml` 与 `Cargo.toml` 的 `license` 改为 `LicenseRef-Proprietary`，workspace 加 `publish = false` 防止 crate 误发 crates.io。2026-11-04 之前发布的版本仍按其发布时的 Apache-2.0 授权，`LICENSE` 与文档显式写明这一点。
 6. 补上 ADR 0064 决策 5 留待的发版流水线：CI 放行 `vX.Y.Z` tag，`release-version` 校验 tag、`pyproject.toml` 与 `Cargo.toml` 三处版本一致，两个构建作业分别产出 linux 与 windows wheel，`publish-internal` 汇总后用 `CI_JOB_TOKEN` 上传。本地补发用 `make dist` 与 `make publish`，令牌走 `JIHULAB_TOKEN`。
 7. 依赖与资产不动：Python 依赖继续来自公开 PyPI，`cislunarspace/e2m2e-assets` 继续公开。后者是 `pyproject.toml` 里 calcephpy 直链依赖的解析来源，uv 与 pip 的直链下载不支持自定义请求头，私有化会让全新检出不可用。资产内容是公共星历数据与第三方预编译 wheel，不含本仓源码。
-8. 文档同步：README 与 `docs/install.rst` 的安装节改为内部仓库加令牌，许可证节改写，新增 `docs/release.rst` 承载发版流程、平台矩阵与手工补发。ADR 0064 决策 5 的临时手工链路据此结束。
+8. 文档同步：README 与 `docs/install.rst` 的安装节改为内部仓库加令牌，许可证节改写，新增 `docs/release.rst` 承载发版流程、平台矩阵与手工补发。ADR 0064 决策 5 的临时手工流程据此结束。
 
 ## 备选
 
-- 用 generic 包仓库分发 wheel，附下载脚本：调用方拿不到可解析的索引，依赖要自己拼，每次升级手拉文件；而且本实例 generic 仓库的 basic auth 不可用，twine 上传走不通，只能逐文件 curl，维护成本高于收益。
+- 用 generic 包仓库分发 wheel，附下载脚本：调用方拿不到可解析的索引，依赖要自己拼，每次升级手拉文件。本实例 generic 仓库的 basic auth 也不可用，twine 上传走不通，只能逐文件 curl，维护成本高于收益。
 - 删除整个 PyPI 项目：释放 `e2m2e` 名称，其他人可以注册同名包，出现混淆或供应链风险。
 - 只 yank 不删：解析器默认跳过，但文件仍可直链下载，达不到撤回目的。
 - 保留 sdist 到内部仓库：没有调用方需要，且把源码打进一个可被下载的包，与不发 sdist 的判断相反。
@@ -35,7 +35,7 @@
 
 - PyPI 上的 `e2m2e` 断链：新环境 `pip install e2m2e` 找不到候选版本。已安装环境不受影响。
 - 5.9.11 及更早版本的 Apache-2.0 副本不可收回，镜像站、wheel 缓存与既有安装继续存在。撤回只保证今后不再有新的公开发布。
-- Linux wheel 的 glibc 下限从 2.28 升到 2.35。构建机是 Debian 12 容器（glibc 2.36），maturin 按产物实际引用的最高 glibc 符号版本打标，首个内部版本 v5.9.12 因此得到 `manylinux_2_35_x86_64`。下限由依赖集里最高的符号需求决定，换基础镜像或增加依赖都会改变标签。glibc 2.35 的 Ubuntu 22.04 可装，glibc 2.28 到 2.34 的系统（Debian 11、RHEL 8、Ubuntu 20.04）装不上，需要改用 manylinux_2_28 镜像源重建。
+- Linux wheel 的 glibc 下限从 2.28 升到 2.35。构建机是 Debian 12 容器（glibc 2.36），maturin 按生成的 wheel 实际引用的最高 glibc 符号版本打标，首个内部版本 v5.9.12 因此得到 `manylinux_2_35_x86_64`。下限由依赖集里最高的符号需求决定，换基础镜像或增加依赖都会改变标签。glibc 2.35 的 Ubuntu 22.04 可装，glibc 2.28 到 2.34 的系统（Debian 11、RHEL 8、Ubuntu 20.04）装不上，需要改用 manylinux_2_28 镜像源重建。
 - aarch64 没有 wheel，该架构的调用方只能源码构建。
 - PyPI 项目归档后不可再上传。若将来恢复公开分发，需要新开 ADR 并先解除归档。
 - 内部仓库的可用性依赖 Jihulab 账号：令牌轮换、部署令牌权限变更都会影响安装方，README 与 `docs/release.rst` 的安装命令因此以令牌环境变量为前提。
@@ -52,13 +52,13 @@ PyPI 没有删除 API，以上三步无法脚本化。删除不可恢复，同�
 
 项目所有者已在 PyPI 网页端完成撤回：46 个版本（3.1.11 至 5.9.11）的 release 全部删除，项目归档，相关 API token 撤销。
 
-回查口径与结果：
+回查方式与结果：
 
 - `https://pypi.org/pypi/e2m2e/json` 返回 404，JSON 索引已无任何版本。
 - `https://pypi.org/simple/e2m2e/` 返回 200，`pypi:project-status` 为 `archived`，文件列表为空，说明归档生效且没有残留文件。
 - 项目名仍归本账号所有，归档状态禁止新上传。
 
-至此公开面清零。内部发行从下一个 tag 起生效，`5.9.11` 在内部仓库也没有产物，首个内部版本从 `v5.9.12` 或其后续版本开始。
+至此公开面清零。内部发行从下一个 tag 起生效，`5.9.11` 在内部仓库也没有 wheel，首个内部版本从 `v5.9.12` 或其后续版本开始。
 
 ## 修订记录
 

@@ -19,7 +19,7 @@
 CODE-core 删除 `[patch.crates-io]` vendor（`crates/cspice/`），改以 git 依赖（tag `v0.1.0`）使用独立仓库：
 
 - workspace 依赖名由 `cspice`/`cspice-sys` 改为 `cspice-rs`/`cspice-rs-sys`，源码 `use` 路径随之改为 `cspice_rs`/`cspice_rs_sys`。`spice_ffi.rs` 继续直调 sys 层，与 `cspice::ffi` 的去重留待后续 issue。
-- `CSPICE_DIR` 契约不变（scripts/download_cspice.py 加 cspice-v1 release），不启用 downloadcspice。
+- `CSPICE_DIR` 约定不变（scripts/download_cspice.py 加 cspice-v1 release），不启用 downloadcspice。
 - 后续 crates.io 发布 0.1.0 完成浸泡验证后，可再评估切 registry 版本号依赖（届时另开 issue，不阻塞本决策）。
 
 ## 后果

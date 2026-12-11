@@ -1,8 +1,8 @@
 """术语清单数据层测试（ADR 0044）：43 标签表、图例结构与闭值集常量。
 
-标签表自 algorithm/orbit_taxonomy 迁来（决策 2），本文件锁定其结构
-完整性与闭值集常量的存在；跨层同步（ingest 映射像 = 族名闭值集）
-在 tests/api/test_catalog_terminology.py 锁定。
+标签表自 algorithm/orbit_taxonomy 迁来（决策 2），本文件固定其结构
+完整性与闭值集常量的存在。跨层同步（ingest 映射像 = 族名闭值集）
+在 tests/api/test_catalog_terminology.py 固定。
 """
 
 from __future__ import annotations

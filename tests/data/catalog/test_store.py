@@ -41,7 +41,7 @@ class TestRoundTrip:
         np.testing.assert_array_equal(record.arrays["eph/position_km"], arrays["eph/position_km"])
 
     def test_record_orbit_class_roundtrips_through_query(self, store):
-        """ADR 0068：classification.orbit_class 落库并随摘要透传。"""
+        """ADR 0068：classification.orbit_class 写入库中并随摘要原样传递。"""
         meta, arrays = make_record(orbit_family="low_earth_orbit")
         meta["classification"]["orbit_class"] = "low_earth_orbit"
         record_id = store.put(meta, arrays)
@@ -140,7 +140,7 @@ class TestFamilyLabels:
         assert len(summaries) == 2
         assert sorted(s["member_index"] for s in summaries) == [0, 1]
         assert all(s["classification"]["orbit_family"] == "halo" for s in summaries)
-        # 族标签不溢出到其他维度：不过滤时也只这两条，无打捆记录
+        # 族标签不溢出到其他维度：不过滤时也只这两条，没有整族合成一条的记录
         assert len(store.query(CatalogFilter())) == 2
 
     def test_single_records_carry_no_family_labels(self, store):
@@ -294,7 +294,7 @@ class TestIndexRebuild:
         assert reopened.query(CatalogFilter(orbit_family="halo"))[0]["record_id"] == record_id
 
     def test_stale_v1_record_error_names_file_and_remedy(self, store):
-        """v1 旧记录（ADR 0045 前的库产物）打开即失败，报错带文件名与
+        """v1 旧记录（ADR 0045 之前库写出的记录）打开即失败，报错带文件名与
         删除重算指引（ADR 0045 实现注承诺的措辞）。"""
         store.put(*make_record())
         stale = {
@@ -445,7 +445,7 @@ class TestTag:
         assert store.get(record_id).meta["note"] == "旧注释"
 
     def test_tag_failure_keeps_previous_record_file_intact(self, store, monkeypatch):
-        """标注写入失败或中断时，盘上记录仍是上一个完整版本。"""
+        """标注写入失败或中断时，文件里的记录仍是上一个完整版本。"""
         record_id = store.put(*make_record(tags=["旧"]))
         record_path = store.records_dir / f"{record_id}.json"
         before = record_path.read_text(encoding="utf-8")
@@ -500,7 +500,7 @@ class TestExport:
 
 class TestThreadSafety:
     """跨线程复用（#559）：mcp-serve 逐 tools/call 换线程池线程，索引连接
-    由首用线程创建、后续调用线程复用——不得报 SQLite 跨线程错误。"""
+    由首用线程创建、后续调用线程复用，不得报 SQLite 跨线程错误。"""
 
     def test_query_from_other_thread_after_first_touch(self, store):
         store.put(*make_record())

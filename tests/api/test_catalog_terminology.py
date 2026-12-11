@@ -28,7 +28,7 @@ class TestCatalogTerminology:
     def test_orbit_classes_lock_ingest_measured_values(self):
         """类别闭值与 ingest 实测来源双向锁定（ADR 0068 决策 1 与 6）。
 
-        术语清单按 ORBIT_CLASSES 原序出库且为六类；设计侧能写入的实测
+        术语清单按 ORBIT_CLASSES 原序出库且为六类。设计侧能写入的实测
         类别必须落在闭值内。
         """
         from e2m2e.data.templates.design import (

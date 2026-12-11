@@ -1,7 +1,7 @@
 """生成在线文档的参考层与术语表。
 
 参考层由源码 docstring 与 Pydantic 字段描述静态生成，构建机不导入 e2m2e 本体，
-也不执行任何模块代码。产物写入 ``docs/reference/api/`` 与 ``docs/glossary.md``，
+也不执行任何模块代码。生成的文件写入 ``docs/reference/api/`` 与 ``docs/glossary.md``，
 两者都在 ``.gitignore`` 里，每次构建前重新生成，不存在站点与源码两份事实。
 
 用法：``python scripts/gen_docs.py``。
@@ -442,7 +442,7 @@ def main() -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(_escape_vue(_render_module(module, classes)), encoding="utf-8")
     _write_glossary()
-    print(f"参考层 {len(modules)} 个模块 → {OUTPUT}")
+    print(f"参考层 {len(modules)} 个模块写入 {OUTPUT}")
 
 
 if __name__ == "__main__":

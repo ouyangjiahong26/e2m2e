@@ -6,7 +6,7 @@
 是轨道族容器，一并归数据层（多轨道集合也是数据）。
 
 依赖方向：数据层不依赖算法层。``system`` 是鸭子类型绑定（解释单位/坐标
-系的算法层 System 实例）；``get_jacobi_constants`` 用 ``hasattr`` 判断
+系的算法层 System 实例）。``get_jacobi_constants`` 用 ``hasattr`` 判断
 能力，不 import 算法层类。
 """
 
@@ -194,7 +194,7 @@ class Orbit:
             self._check_periodicity()
 
     def _check_periodicity(self) -> None:
-        """验证轨道的周期性（首尾闭合误差，必要时回退到 _period 查找）。"""
+        """验证轨道的周期性（首尾闭合误差，必要时改用按 _period 查找的状态）。"""
         if self.states is None or len(self.states) < 2:
             return
 
@@ -388,7 +388,7 @@ class OrbitFamily:
 
         由族生成入口写入 ``metadata["periodicity"]``。``"quasi-periodic"``
         表示成员是拟周期有界轨迹（如 Lissajous），无周期闭合语义，
-        不得按严格周期族消费（闭合误差、周期不变量等检查不适用）。
+        不得当作严格周期族使用（闭合误差、周期不变量等检查不适用）。
         缺省 ``"periodic"``。
         """
         return self.metadata.get("periodicity", "periodic")
@@ -422,7 +422,7 @@ class OrbitFamily:
     def get_jacobi_constants(self) -> npt.NDArray[np.floating]:
         """计算所有轨道初始状态的 Jacobi 常数。
 
-        Jacobi 常数是 CR3BP 专有概念；非 CR3BP 系统（无
+        Jacobi 常数是 CR3BP 专有概念。非 CR3BP 系统（无
         ``get_jacobi_constant`` 方法）返回空数组。数据层不依赖算法层类，
         用鸭子类型判断能力。
         """

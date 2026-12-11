@@ -1,4 +1,4 @@
-"""spatiography 三工具的接口测试（Facade 层契约与异常翻译）。"""
+"""spatiography 三工具的接口测试（Facade 层接口约定与异常翻译）。"""
 
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ class TestSpatiographyClassify:
             )
 
     def test_frame_description_locks_state_frame_vocabulary(self):
-        """frame 字段 description 须声明 ADR 0040 state_frame 词汇与双口径。"""
+        """frame 字段 description 须声明 ADR 0040 state_frame 词汇与两种定义。"""
         desc = SpatiographyClassifyRequest.model_json_schema()["properties"]["frame"]["description"]
         assert "synodic_barycentric_km" in desc
         assert "synodic_barycentric_nd" in desc
@@ -137,7 +137,7 @@ class TestSpatiographyResonanceAtlas:
 
 class TestSpatiographyDynamicalMap:
     # 制图单格传播依赖 Rust 扩展符号（propagate_geocentric_fate_map_py），
-    # 缺符号时跳过而非硬失败（#603）；同类的纯校验用例不需守卫。
+    # 缺符号时跳过而非硬失败（#603）。同类的纯校验用例不需符号检查。
     @requires_native_symbols("propagate_geocentric_fate_map_py")
     def test_map_smoke_with_gateway_note(self):
         response = Facade().spatiography.spatiography_dynamical_map(
@@ -149,7 +149,7 @@ class TestSpatiographyDynamicalMap:
         assert len(response.ybar_field) == 3 and len(response.ybar_field[0]) == 2
         assert set(response.fate_legend.values()) >= {"stable_quasiperiodic", "earth_reentry"}
         assert response.scenario["epoch_utc"] == "2027-08-02T10:06:37"
-        # circumlunar_gateway 开放 gateway 拓扑注记（T_moon = 3 < C1 精确口径）。
+        # circumlunar_gateway 开放 gateway 拓扑注记（T_moon = 3 < C1 的精确值）。
         assert "T_moon" in response.details["gateway_tisserand_note"]
         assert "3.188" in response.details["gateway_tisserand_note"]
 
@@ -195,7 +195,7 @@ class TestSpatiographyIntervalClassify:
         assert response.details["truncation_order"] == 2
 
     def test_zero_width_matches_point_classify(self):
-        """零宽调用与 spatiography_classify 逐位一致（委托锚直达点判定）。"""
+        """零宽调用与 spatiography_classify 逐位一致（宽度为零的锚点直达点判定）。"""
         spatiography = Facade().spatiography
         point = spatiography.spatiography_classify(
             states=[[0.5, 0.1, 0.0, 0.0, 1.0, 0.0]], frame="synodic_barycentric_nd"
@@ -228,7 +228,7 @@ class TestSpatiographyIntervalClassify:
             )
 
     def test_half_widths_description_locks_box_semantics(self):
-        """half_widths 字段 description 须声明半宽语义与零宽退化口径。"""
+        """half_widths 字段 description 须声明半宽语义与零宽退化的定义。"""
         desc = SpatiographyIntervalClassifyRequest.model_json_schema()["properties"]["half_widths"][
             "description"
         ]

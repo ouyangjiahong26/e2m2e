@@ -125,7 +125,7 @@ class TestFacadeDelegation:
         assert exc_info.value.cause is FailureCause.MAX_ITERATIONS_REACHED
 
     def test_design_resonant_orbit_dispatch_and_taxonomy_labels(self, monkeypatch):
-        """RO：校验层放行并把共振比传给算法层；响应对参考轨道实测打标（#627）。"""
+        """RO：校验层放行并把共振比传给算法层。响应对参考轨道实测打标（#627）。"""
         import e2m2e.algorithm.design as design_module
         from e2m2e.algorithm.design.design_orbit import OrbitDesignResult
         from e2m2e.algorithm.family import design_resonant_orbit
@@ -313,7 +313,7 @@ class TestFacadeCallChains:
     @pytest.mark.spice
     @requires_spice
     def test_eppr_transform_returns_converged_response(self):
-        """#650：j2000_to_eppr 经 Facade 端到端可用（Pydantic 校验 + 统一信封）。"""
+        """#650：j2000_to_eppr 经 Facade 全流程可用（Pydantic 校验 + 统一信封）。"""
         response = Facade().spacetime_transform(
             states=[[380000.0, 0.0, 0.0, 0.0, 1.0, 0.0]],
             times=[0.0],
@@ -354,7 +354,7 @@ class TestFacadeCallChains:
 
     @pytest.mark.parametrize("point", [4, 5])
     def test_triangular_lissajous_family_delegates_to_algorithm(self, point):
-        """#914：L4/L5 李萨如族经 orbit_family_generation 端到端可用。"""
+        """#914：L4/L5 李萨如族经 orbit_family_generation 全流程可用。"""
         response = Facade().catalog.orbit_family_generation(
             orbit_type="lissajous",
             libration_point=point,
@@ -380,7 +380,7 @@ class TestFacadeCallChains:
         assert all(orbit.parameters["libration_point"] == point for orbit in response.orbits)
 
     def test_period_doubled_family_returns_converged_response(self):
-        """#821：周期倍化两族经 orbit_family_generation 端到端可用。"""
+        """#821：周期倍化两族经 orbit_family_generation 全流程可用。"""
         response = Facade().catalog.orbit_family_generation(
             orbit_type="figure_eight",
             north_south=1,
@@ -595,7 +595,7 @@ class TestFacadeCallChains:
 
 
 class TestToolFailureExceptionDetails:
-    """#892：兜底改写保留工具级错误码，details 补异常类型名供调用方机读。"""
+    """#892：统一改写保留工具级错误码，details 补异常类型名供调用方机读。"""
 
     def test_e2m2e_error_keeps_tool_code_with_exception_type(self, monkeypatch):
         import e2m2e.algorithm.design as design_module
@@ -654,7 +654,7 @@ class TestToolFailureExceptionDetails:
         }
 
     def test_result_contract_violation_is_tool_failure(self, monkeypatch):
-        """响应契约校验失败属算法侧缺陷，不得报参数错误（#892）。"""
+        """响应约定校验失败属算法侧缺陷，不得报参数错误（#892）。"""
         import numpy as np
 
         import e2m2e.algorithm.family as family_module
@@ -689,7 +689,7 @@ class TestToolFailureExceptionDetails:
 
 
 class TestFacadeToolInventory:
-    """接口类分家后的工具清单（ADR 0043）：Facade 组合根扫多个暴露类。"""
+    """接口类拆分后的工具清单（ADR 0043）：Facade 组合根扫多个暴露类。"""
 
     def test_inventory_counts_twenty_two_implemented_tools(self):
         inventory = tool_inventory(Facade())
@@ -701,7 +701,7 @@ class TestFacadeToolInventory:
         from e2m2e.api.spatiography import Spatiography
 
         facade = Facade()
-        # Facade 留任务级七方法 + 请求侧值域清单（ADR 0043 决策 1；valid_ranges
+        # Facade 留任务级七方法 + 请求侧值域清单（ADR 0043 决策 1，valid_ranges
         # 是无任务副作用的查询出口，挂组合根，#620）
         assert set(mcp_tools(facade)) == {
             "design_orbit",
@@ -737,7 +737,7 @@ class TestFacadeToolInventory:
 
 
 class TestFacadeTransferTopN:
-    """top-N 可行解契约（#583，ADR 0040 增补）：opt-in 翻译与默认零变化。"""
+    """top-N 可行解约定（#583，ADR 0040 增补）：opt-in 翻译与默认零变化。"""
 
     @staticmethod
     def _fake_result_with_candidates(monkeypatch):
@@ -794,9 +794,9 @@ class TestFacadeTransferTopN:
             initial_mass=1000.0,
             top_n=5,
         )
-        # opt-in 参数透传算法层
+        # opt-in 参数原样传递给算法层
         assert captured["top_n"] == 5
-        # 候选翻译为响应模型，ndarray → list，标记原样
+        # 候选翻译为响应模型，ndarray 转 list，标记原样
         assert response.candidates is not None
         assert len(response.candidates) == 2
         selected, unrefined = response.candidates
@@ -864,7 +864,7 @@ class TestFacadeTransferTopN:
 @pytest.mark.spice
 @requires_spice
 class TestOrbitPropagationDirection:
-    """反向传播接口契约（#640）：direction 回显、带符号时间轴与末态。"""
+    """反向传播接口约定（#640）：direction 回显、带符号时间轴与末态。"""
 
     def test_backward_contract(self):
         resp = Facade().orbit_propagation(

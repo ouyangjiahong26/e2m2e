@@ -9,10 +9,10 @@
 use crate::butcher::{explicit_rk_step_scaled, suggest_next_step, ButcherTable, CallbackFailure};
 use crate::pd78::PD78_TABLE as DOP853;
 
-/// 自适应积分步数上限（防止发散/塌缩轨迹死循环的兜底值）。
+/// 自适应积分步数上限（防止发散/塌缩轨迹死循环的备用值）。
 pub const MAX_ADAPTIVE_STEPS: usize = 500_000;
 
-/// 单个事件的规格：事件函数 + scipy `solve_ivp` 语义的 terminal/direction。
+/// 单个事件的定义：事件函数 + scipy `solve_ivp` 语义的 terminal/direction。
 pub struct EventSpec<G> {
     /// 事件函数 `g(t, y) -> 标量`，零点即事件面。
     pub g: G,
@@ -20,7 +20,7 @@ pub struct EventSpec<G> {
     pub terminal: bool,
     /// 方向过滤：`> 0` 只记上行穿越（g 由负到正），`< 0` 只记下行，`0` 双向。
     /// 方向相对积分方向定义（scipy 语义，与 ADR 0023 一致）：反向传播时，
-    /// 物理时间上“正在接近”的事件以相反 direction 值触发，调用方按积分方向理解。
+    /// 物理时间上正在接近的事件以相反 direction 值触发，调用方按积分方向理解。
     pub direction: f64,
 }
 
@@ -37,9 +37,9 @@ impl<G> EventSpec<G> {
 /// 带事件检测的积分结果。
 #[derive(Debug)]
 pub struct EventSolveResult {
-    /// 输出时间点：`t_eval` 的前缀；terminal 事件截断时末点为事件时刻。
+    /// 输出时间点：`t_eval` 的前缀。terminal 事件截断时末点为事件时刻。
     pub t: Vec<f64>,
-    /// 与 `t` 对齐的状态。
+    /// 与 `t` 逐点对应的状态。
     pub states: Vec<Vec<f64>>,
     /// 每个事件的触发时刻列表。
     pub t_events: Vec<Vec<f64>>,
@@ -70,7 +70,7 @@ fn crossed(g_prev: f64, g_curr: f64, direction: f64) -> bool {
 
 /// 在接受步内对线性插值态二分求精事件零点。
 ///
-/// 不做稠密输出：以 `(t0, y0)`→`(t1, y1)` 的线性插值近似步内状态，
+/// 不做稠密输出：以 `(t0, y0)` 到 `(t1, y1)` 的线性插值近似步内状态，
 /// 在插值权重 w in [0, 1] 上二分 `g = 0`。求精精度受线性插值误差
 /// （量级 h^2/8 · |y_ddot|）限制，需更紧时请减小 `max_step`。
 fn refine_crossing<G, E>(
@@ -120,13 +120,13 @@ where
 /// 纯 Rust solve_ivp（带事件检测）：接受 Rust 闭包作为力模型与事件回调。
 ///
 /// 事件检测在每个接受步的端点评估事件函数，符号变化（经 direction 过滤）
-/// 时在步内对线性插值态二分求精；terminal 事件触发即截断积分，输出末点
+/// 时在步内对线性插值态二分求精。terminal 事件触发即截断积分，输出末点
 /// 替换为求精后的事件点。无事件（`events` 为空）时行为与 `solve_ivp_impl`
 /// 完全一致。
 ///
 /// # 参数
 /// 同 `solve_ivp_impl`，另加：
-/// - `events`: 事件规格列表，见 [`EventSpec`]
+/// - `events`: 事件定义列表，见 [`EventSpec`]
 ///
 /// # 返回
 /// `Ok(EventSolveResult)`。若积分因步数耗尽或步长塌缩提前退出，返回的解
@@ -198,7 +198,7 @@ where
     };
     let mut h = dir * h0.min(span).min(max_step);
 
-    // 事件函数在初值处的取值；任一失败按原有语义只返回初值（事件回调失败
+    // 事件函数在初值处的取值。任一失败按原有语义只返回初值（事件回调失败
     // 的上报不在 #937 范围内）。
     let mut g_values: Vec<f64> = Vec::with_capacity(events.len());
     for ev in events {
@@ -240,7 +240,7 @@ where
         // 时刻返回，不返回截断的解。
         let (y_new, error) = explicit_rk_step_scaled(table, t, &y, h, &f, error_dim, rtol, atol)?;
 
-        // 步长已塌缩到机器精度仍无法满足容差 → 轨迹发散/近奇异，积分失败。
+        // 步长已塌缩到机器精度仍无法满足容差，表明轨迹发散/近奇异，积分失败。
         // NaN 误差（如 0/0 动力学）立即退出。
         let min_step = 10.0 * f64::EPSILON * (1.0 + t.abs());
         if error.is_nan() || (error > 1.0 && h.abs() <= min_step) {
@@ -313,7 +313,7 @@ where
 /// - `t_span`: 积分区间 `(t_start, t_end)`
 /// - `y0`: 初始状态
 /// - `t_eval`: 输出时间点（必须在 `t_span` 内且单调递增）
-/// - `rtol`: 相对容差，与 `atol` 一起进入每步误差判据，口径见
+/// - `rtol`: 相对容差，与 `atol` 一起进入每步误差判据，定义见
 ///   `e2m2e_propagation::butcher::explicit_rk_step_scaled`
 /// - `atol`: 绝对容差，与 `rtol` 一起进入每步误差判据
 /// - `max_step`: 最大步长（`f64::INFINITY` = 无限制）
@@ -411,7 +411,7 @@ mod tests {
 
     #[test]
     fn harmonic_oscillator() {
-        // y'' = -y → [y, v]: y' = v, v' = -y
+        // y'' = -y 写成一阶系统 [y, v]: y' = v, v' = -y
         let f = |_t: f64, y: &[f64]| -> Result<Vec<f64>, String> { Ok(vec![y[1], -y[0]]) };
 
         let t_eval: Vec<f64> = (0..=100).map(|i| i as f64 * 0.1).collect();
@@ -474,7 +474,7 @@ mod tests {
         // 若 error_dim=None，大值 STM 分量会主导误差，步长很小。
         // 若 error_dim=Some(2)，只统计前 2 维，步长正常。
         let f = |_t: f64, y: &[f64]| -> Result<Vec<f64>, String> {
-            // 物理状态：简单谐振；STM 分量：故意用大值
+            // 物理状态：简单谐振，STM 分量：故意用大值
             Ok(vec![
                 y[1], -y[0], 1000.0, 1000.0, 1000.0, 1000.0, 1000.0, 1000.0,
             ])
@@ -637,7 +637,7 @@ mod tests {
 
     #[test]
     fn event_not_triggered_keeps_full_solution() {
-        // g = y[0] + 2 恒正，永不触发；解应与普通 solve_ivp 一致。
+        // g = y[0] + 2 恒正，永不触发。解应与普通 solve_ivp 一致。
         let events = [EventSpec::new(
             |_t: f64, y: &[f64]| -> Result<f64, String> { Ok(y[0] + 2.0) },
             true,

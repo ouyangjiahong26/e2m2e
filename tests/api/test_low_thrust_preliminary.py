@@ -1,9 +1,9 @@
-"""``Facade().low_thrust_preliminary`` 接口契约测试（#725，ADR 0054 决策 2/3）。
+"""``Facade().low_thrust_preliminary`` 接口约定测试（#725，ADR 0054 决策 2/3）。
 
-覆盖：请求校验 → INVALID_PARAMS 翻译、工具面派生（inventory 携带请求模型、
-长任务路由）、罐装解的响应映射与进度容错（无 Rust 依赖）、以及真内核的
-单 leg rendezvous 端到端冒烟（复刻 ``test_sims_flanagan._helio_150_problem``
-的 1 AU → 1.5 AU Hohmann 定相几何）。纯 conic 档二体，无需 SPICE 内核。
+测试内容包括请求校验失败时译为 INVALID_PARAMS、工具面派生（inventory 携带请求模型、
+长任务路由）、预设解的响应映射与进度容错（无 Rust 依赖），以及在真内核上从请求到
+响应的单 leg rendezvous 冒烟测试（复刻 ``test_sims_flanagan._helio_150_problem``
+的 1 AU 到 1.5 AU Hohmann 定相几何）。纯 conic 模式是二体问题，无需 SPICE 内核。
 """
 
 from __future__ import annotations
@@ -35,14 +35,14 @@ from e2m2e.status import ConvergenceState, FailureCause
 
 pytestmark = pytest.mark.interface
 
-MU_SUN = 1.32712440018e11  # 太阳 GM（km^3/s^2），DE421 口径
+MU_SUN = 1.32712440018e11  # 太阳 GM（km^3/s^2），DE421 基准
 AU_KM = 1.495978707e8  # IAU 2012 天文单位（km）
 
 _MISSING = object()  # 参数化中表达“该字段缺省”
 
 
 def _valid_params(**overrides: Any) -> dict[str, Any]:
-    """合法请求参数（1 AU → 1.5 AU Hohmann 定相几何，纯 conic 档不需要内核）。"""
+    """合法请求参数（从 1 AU 到 1.5 AU 的 Hohmann 定相几何，纯 conic 模式不需要内核）。"""
     r1, r2 = AU_KM, 1.5 * AU_KM
     v1, v2 = math.sqrt(MU_SUN / r1), math.sqrt(MU_SUN / r2)
     tof = math.pi * math.sqrt(((r1 + r2) / 2.0) ** 3 / MU_SUN)
@@ -91,7 +91,7 @@ class TestRequestValidation:
 
     @pytest.mark.parametrize("missing", ["epoch", "bodies", "origin"])
     def test_ephemeris_missing_context_reports_invalid_params(self, missing):
-        """ephemeris 档缺任一星历上下文字段 → INVALID_PARAMS（#727）。"""
+        """ephemeris 模式缺任一星历上下文字段时报 INVALID_PARAMS（#727）。"""
         ctx = {"epoch": "2025-06-21T11:00:06", "bodies": ["EARTH"], "origin": "EARTH"}
         params = _valid_params(backend="ephemeris", **{**ctx, missing: _MISSING})
         with pytest.raises(OrbitError, match="必须提供") as excinfo:
@@ -99,7 +99,7 @@ class TestRequestValidation:
         assert excinfo.value.code == "INVALID_PARAMS"
 
     def test_conic_rejects_ephemeris_context(self):
-        """conic 档带星历上下文 → INVALID_PARAMS（星历上下文仅 ephemeris 档使用）。"""
+        """conic 模式带星历上下文时报 INVALID_PARAMS（星历上下文仅 ephemeris 模式使用）。"""
         with pytest.raises(OrbitError, match="均为 None") as excinfo:
             Facade().low_thrust_preliminary(**_valid_params(epoch="2025-06-21T11:00:06"))
         assert excinfo.value.code == "INVALID_PARAMS"
@@ -117,7 +117,7 @@ class TestToolDerivation:
 
 
 class TestResponseMapping:
-    """无 Rust 依赖：问题类被替换为罐装解，验证映射与进度容错。"""
+    """无 Rust 依赖：问题类被替换为预设解，验证映射与进度容错。"""
 
     @staticmethod
     def _canned_solution() -> SimsFlanaganMultiLegSolution:
@@ -139,7 +139,7 @@ class TestResponseMapping:
                     v_inf_out_km_s=np.array([3.0 * math.cos(0.5), 3.0 * math.sin(0.5), 0.0]),
                     v_inf_km_s=3.0,
                     turn_angle_rad=0.5,
-                    pericenter_radius_km=math.inf,  # delta != 0 时实际有限；此处钉 inf→None 映射
+                    pericenter_radius_km=math.inf,  # delta != 0 时实际有限。此处断言 inf 转 None
                 )
             ],
             leg_tofs_s=np.array([2.2e7]),
@@ -151,7 +151,7 @@ class TestResponseMapping:
             n_iter=42,
             status=ConvergenceState.CONVERGED,
             cause=FailureCause.NONE,
-            message="罐装解",
+            message="预置解",
         )
 
     def test_canned_solution_maps_and_progress_failure_swallowed(self, monkeypatch):
@@ -199,7 +199,7 @@ class TestResponseMapping:
             progress_callback=raising_progress,
         )
 
-        # 组装：backend 透传、出发状态 numpy 化、节点为算法层对象
+        # 组装：backend 原样传递、出发状态转为 numpy 数组、节点为算法层对象
         assert captured["init"]["backend"] == "conic"
         np.testing.assert_allclose(
             captured["init"]["departure"],
@@ -212,10 +212,10 @@ class TestResponseMapping:
         assert captured["init"]["mu"] == MU_SUN
         assert isinstance(captured["init"]["propulsion"], SimsFlanaganPropulsion)
         assert captured["init"]["propulsion"].t_max_n == 5.0
-        # conic 档下星历上下文为 None 透传（#727）
+        # conic 模式下星历上下文以 None 原样传递（#727）
         assert captured["init"]["epoch_et_s"] is None
         assert captured["init"]["ephemeris_system"] is None
-        # solve 透传求解配置（cost_weights None 而非空元组）
+        # solve 原样传递求解配置（cost_weights None 而非空元组）
         assert captured["solve"] == {
             "n_segments": 6,
             "cost": "min_fuel",
@@ -227,9 +227,9 @@ class TestResponseMapping:
             "use_analytic_jac": True,
         }
 
-        # 响应映射：转角换度、inf 近心点 → None（#698 口径）、leg 剖面齐全
+        # 响应映射：转角换度、inf 近心点转 None（#698 的约定）、leg 剖面齐全
         assert response.status is ConvergenceState.CONVERGED
-        assert response.message == "罐装解"
+        assert response.message == "预置解"
         flyby = response.flybys[0]
         assert flyby.turn_angle_deg == pytest.approx(math.degrees(0.5))
         assert flyby.pericenter_radius_km is None
@@ -243,7 +243,7 @@ class TestResponseMapping:
         assert response.leg_tofs_s == [2.2e7]
         assert response.delta_v_total_km_s == pytest.approx(5.4)
         assert response.n_iter == 42
-        # JSON round-trip（allow_inf_nan=False 契约下合法）
+        # JSON round-trip（按 allow_inf_nan=False 序列化仍合法）
         revived = LowThrustPreliminaryResponse.model_validate_json(response.model_dump_json())
         assert revived == response
 
@@ -264,10 +264,10 @@ class TestConicSmoke:
 @requires_spice
 @requires_native_symbols("propagate_kepler_py", "propagate_with_stm_py")
 class TestEphemerisSmoke:
-    """API 面上 backend=ephemeris 的端到端冒烟（#727）。
+    """经 API 调用 backend=ephemeris 的冒烟测试（#727），从请求到响应完整执行。
 
-    退化单天体系（bodies=["EARTH"]，纯二体）+ 闭式 Kepler 生成的到达态：
-    弹道可达、零冲量可行，SLSQP 应以极少迭代收敛且匹配点残差为积分噪声级。
+    算例是退化单天体系（bodies=["EARTH"]，纯二体）加闭式 Kepler 生成的到达态：
+    弹道可达、零冲量可行，SLSQP 应以极少迭代收敛，匹配点残差在积分噪声水平。
     """
 
     def test_single_leg_rendezvous_end_to_end(self, spice_manager):

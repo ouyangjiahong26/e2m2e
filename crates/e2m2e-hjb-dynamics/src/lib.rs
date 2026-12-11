@@ -6,7 +6,7 @@
 //! `docs/architecture/hjb-subsystem.md` 与 ADR 0032。
 //!
 //! 控制模型统一为有界推力 bang-bang：控制 u = delta·a·u_hat，油门 delta in [0,1]，
-//! a 为常值加速度上界（`max_accel`），u_hat 方向自由；运行代价 L = w·delta
+//! a 为常值加速度上界（`max_accel`），u_hat 方向自由。运行代价 L = w·delta
 //! （w 为燃料权重 `fuel_weight`）。最优控制解析给出：u_hat\* = -p_v/||p_v||，
 //! delta\* = 1 当且仅当 a·||p_v|| > w。消去控制后的 Hamiltonian（最优控制意义下
 //! H\* = min_u \[L + p·f\]）：
@@ -22,7 +22,7 @@
 //! （tau = tf - t，即把 -H\* 交给求解器正向推进）由调用侧负责，
 //! 见 e2m2e-integrators 的 HJB 绑定层。
 //!
-//! 仓库全貌与一条任务链的走读见 README 的仓库怎么读一节。
+//! 仓库全貌与沿一条任务链的逐层说明见 README 的仓库怎么读一节。
 
 mod cr3bp;
 mod double_integrator;

@@ -1,8 +1,8 @@
-"""分段打靶（segmented）修正：拼接点采样与 Rust 分段打靶封装。
+"""分段打靶（segmented）修正：打靶节点采样与 Rust 分段打靶封装。
 
-采样簇（``_patch_sampling_for``/``_points_per_rev_for``/
+采样函数（``_patch_sampling_for``/``_points_per_rev_for``/
 ``_sample_patch_points``/``_sample_patch_points_from_trajectory``）把
-CR3BP 周期解铺成多圈 patch tile；``_design_apolune_segmented`` 把整条
+CR3BP 周期解铺成多圈 patch tile。``_design_apolune_segmented`` 把整条
 tile 按圈切段、逐段多重打靶转星历并分层合并（朱彦伟 2026，Rust 实现）。
 段长策略见 ``_revs_per_group_for``。
 """
@@ -34,7 +34,7 @@ from .tuning import (
 def _dense_orbit(
     dynamics: CR3BPDynamics, state0: np.ndarray, period: float, n_points: int = 720
 ) -> Orbit:
-    """从 ``state0`` 传播一个周期的稠密轨道（供 patch points 采样）。"""
+    """从 ``state0`` 传播一个周期的稠密轨道（供 打靶节点 采样）。"""
     t_eval = np.linspace(0.0, period, n_points + 1)
     result = dynamics.propagate(state0, (0.0, period), t_eval=t_eval)
     orbit = Orbit(states=result["states"], times=result["time"], system=dynamics.system)
@@ -43,11 +43,11 @@ def _dense_orbit(
 
 
 def _patch_sampling_for(orbit_type: str) -> str:
-    """按轨道族选择拼接点采样策略（内部策略，不进请求契约）。
+    """按轨道族选择打靶节点采样策略（内部策略，不进入请求模型）。
 
-    nrho 与 Halo 解耦：nrho 默认等时间；Halo 近月点加密。
+    nrho 与 Halo 分别取值：nrho 默认等时间，Halo 近月点加密。
     direct_prograde_orbit 使用等时间采样，并由 :func:`_points_per_rev_for` 提高节点密度。
-    删近月点采样保留在 ``_sample_patch_points`` 分派中供对照，不作生产默认。
+    删近月点采样保留在 ``_sample_patch_points`` 的分支里供对照，不作默认值。
     """
     if orbit_type == "halo":
         return _PATCH_SAMPLING_PERILUNE_CLUSTERED
@@ -70,12 +70,12 @@ def _sample_patch_points(
     sampling: str = _PATCH_SAMPLING_UNIFORM,
     points_per_rev: int = _POINTS_PER_REV,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """从历元状态出发，在 ``n_revolutions`` 圈上采样 patch points（synodic）。
+    """从历元状态出发，在 ``n_revolutions`` 圈上采样 打靶节点（synodic）。
 
     默认每圈 ``points_per_rev`` 个等时间点。``sampling`` 覆盖族相关策略：
 
     - ``perilune_clustered``：近月点加密（Halo）
-    - ``drop_near_perilune``：删近月点附近节点（对照/研究，非生产默认）
+    - ``drop_near_perilune``：删近月点附近节点（供对照与研究，不作默认值）
     - ``uniform``：等时间（nrho 与其余族默认）
     """
     dense = _dense_orbit(dynamics, state0, period)
@@ -99,10 +99,10 @@ def _sample_patch_points(
 def _sample_patch_points_from_trajectory(
     orbit: Orbit, period: float, n_revolutions: int
 ) -> tuple[np.ndarray, np.ndarray]:
-    """从轨道自带稠密轨迹插值 patch points（准周期 Lissajous 用）。
+    """从轨道自带稠密轨迹插值 打靶节点（拟周期 Lissajous 用）。
 
-    准周期 Lissajous 不能用 :func:`_sample_patch_points`——它原生 CR3BP
-    重传播 ``states[0]``，会重新激发不稳定方向而发散。
+    拟周期 Lissajous 不能用 :func:`_sample_patch_points`，因为它在原生 CR3BP
+    下重新传播 ``states[0]``，会重新激发不稳定方向而发散。
     改从 ``orbit`` 的中心流形有界轨迹跨 ``n_revolutions`` 圈均匀采样
     ``_POINTS_PER_REV`` 点/圈、逐分量线性插值。调用方须保证
     ``orbit.times`` 覆盖 ``[0, n_revolutions·period]``。
@@ -117,17 +117,17 @@ def _sample_patch_points_from_trajectory(
 
 def _revs_per_group_for(sel: str, n_rev: int) -> int:
     """第 1 步段长（每组圈数）。Halo 与稳定轨道用多圈/段（上限 3）：
-    长段节点密、段内约束强，各段修到正确星历弧（对齐朱彦伟 2026）。
+    长段节点密、段内约束强，各段修到正确星历弧（与朱彦伟 2026 一致）。
     nrho 单独 1 圈/段：默认相位 0.5、约 1 个月弧上
-    revs_per_group=3 合并层残差可卡在约 10^2 km；1 圈/段与等时间
+    revs_per_group=3 合并层残差可能停在约 10^2 km。1 圈/段与等时间
     采样组合下 GUI 默认量级收敛。direct_prograde_orbit 默认振幅的主族单圈成员周期约
-    3.33 天，使用 64 点/圈时两圈同组可避免逐圈独立修正后的 seam 残差。
+    3.33 天，使用 64 点/圈时两圈同组可避免逐圈独立修正后的段间接口残差。
     配合 var_time 固定时刻族（``_FIXED_TIME_ORBIT_TYPES``，含
     Halo/nrho/direct_prograde_orbit、拟周期族与 Axial）。
 
     对照论文方案：每段 9 圈（对应
-    972 圈/15 年量级的 12→3→3 层级拼接），合并层节点稀疏化为每圈 1 个
-    远月点。Halo 3 圈/段 + 全节点合并已覆盖 180 天站保基准；年量级
+    972 圈/15 年量级、按 12、3、3 逐级拼接的层级），合并层节点稀疏化为每圈 1 个
+    远月点。Halo 3 圈/段 + 全节点合并已覆盖 180 天站保基准。年量级
     若段数过多、全节点合并矩阵病态放大，再评估 9 圈/段与远月点稀疏化。
     """
     if sel == "nrho":
@@ -157,43 +157,42 @@ def _design_apolune_segmented(
     """分段打靶星历转换（朱彦伟 2026 多重打靶拼接，Rust 实现）。
 
     将 CR3BP 周期解转换到星历模型：整条 CR3BP tile 按 ``revs_per_group``
-    圈切段，每段独立多重打靶转星历；段数 >1 时分层两两合并（合并段全节点
-    自由、最小范数更新，对齐文献）直至整条连续。
+    圈切段，每段独立多重打靶转星历。段数 >1 时分层两两合并，直至整条连续。
+    合并段的全部节点自由，按最小范数更新，做法与文献相同。
 
-    计算全部下沉 Rust ``segmented_shooting_correct``：切段、第 1 步各段
+    计算全部由 Rust 的 ``segmented_shooting_correct`` 实现：切段、第 1 步各段
     打靶（段间独立 rayon 并行）、分层合并（同层配对合并段 rayon 并行）。
-    本函数仅做参数装配与结果归一。
+    本函数只负责准备参数与整理返回值。
 
-    关键配置（实测 Halo/nrho，对齐文献）：
+    关键配置（依据 Halo/nrho 的实测，与文献一致）：
 
-    - **第 1 步段长**：Halo/nrho 用多圈长段（调用方传 ``min(n_rev, 3)``）。
-      长段节点密、段内约束强，单弧打靶即可收敛且各段不漂离真实动力学；
-      1 圈短段各段独立修正后会漂走（seam 跳 ~1e5 km，合并层无法消除——
-      STM 条件数分析见 Liu & Liu 2025 §3）。
-    - **合并层**：合并段全节点自由（``fixed_node_mask=None``），LM 最小范数
-      更新对齐文献。固定首末锚定会使合并层不收敛：各段独立打靶后
-      seam 不连续，锚定把修正全压给内部节点（60 天合并层停在 7.5e-01 km）；
+    - 第 1 步段长：Halo/nrho 用多圈长段（调用方传 ``min(n_rev, 3)``）。
+      长段节点密、段内约束强，单弧打靶即可收敛且各段不漂离真实动力学。
+      1 圈短段各段独立修正后会漂走，段间接口处跳 ~1e5 km，合并层无法消除，
+      STM 条件数分析见 Liu & Liu 2025 §3。
+    - 合并层：合并段全节点自由（``fixed_node_mask=None``），LM 按最小范数更新，
+      与文献一致。固定首末锚定会使合并层不收敛：各段独立打靶后段间接口不连续，
+      锚定使修正全部落在内部节点上（60 天合并层停在 7.5e-01 km）。
       去锚定后 60 天合并层收敛到 1.4e-03 km，180 天三层合并全程收敛
       （5.8e-03 / 5.7e-04 / 1.4e-02 km）。
 
       对照论文的合并层节点稀疏化（每圈仅 1 个远月点节点，约束更疏、矩阵
       更良态）：当前全节点合并 180 天 5 段 3 层已收敛到
-      1.4e-02 km，说明当前圈数下全节点矩阵病态未显现，不跟进；年量级
-      （50+ 圈）时矩阵规模与病态会放大，稀疏化留作该场景的前置评估。
-    - **var_time**：Halo/nrho 固定节点时刻（False，对齐杨洪伟 2015、
-      刘刚 2017）；稳定轨道（dro 等）保留自由时刻（True）吸收 CR3BP→星历
-      的时间偏差。
+      1.4e-02 km，说明当前圈数下全节点矩阵病态未显现，暂不采用。年量级
+      （50+ 圈）时矩阵规模与病态会放大，稀疏化留待该场景下先做评估。
+    - var_time：Halo/nrho 固定节点时刻（False，与杨洪伟 2015、刘刚 2017 相同）。
+      稳定轨道（dro 等）保留自由时刻（True），吸收由 CR3BP 到星历的时间偏差。
 
-    星历下 Halo/nrho 的圈间漂移是标称轨道的固有准周期特征（星历非严格周期），
+    星历下 Halo/nrho 的圈间漂移是标称轨道的固有拟周期特征（星历非严格周期），
     由轨道保持（``algorithm.station_keeping``）处理，不在本转换范围内。
 
     Args:
         forces_py: 全摄动 Rust forces 序列（与长期预报同模型）。
-        observer: 坐标系原点（"EARTH"）。
+        observer: 传播原点（"EARTH"）。
         t_patch_j2000 / state_patch_j2000: 整条 CR3BP tile（J2000, km/km/s）。
-        revs_per_group: 第 1 步每组圈数。短期（<= 该圈数）单段即收敛；
+        revs_per_group: 第 1 步每组圈数。短期（<= 该圈数）单段即收敛。
             长期分段后由分层合并拼接。
-        points_per_rev: 每圈节点数（由采样 tile 推断；族策略下可能非整除 8）。
+        points_per_rev: 每圈节点数（由采样 tile 推断，族策略下可能非整除 8）。
         var_time: 节点时刻是否作为自由变量。Halo/nrho 传 False（见上）。
 
     Returns:

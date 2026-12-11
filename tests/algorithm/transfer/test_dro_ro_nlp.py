@@ -98,7 +98,7 @@ def test_departure_velocity_direction_preserved(dynamics, dummy_orbit):
         new_dir = v_injection / np.linalg.norm(v_injection)
 
         dot = np.dot(original_dir, new_dir)
-        # 方向应相同（符号可能相反，取决于轨道类型）
+        # 方向应相同（符号可能相反，取决于轨道类别）
         assert abs(abs(dot) - 1.0) < 1e-6, f"速度方向不一致: dot={dot}"
 
 
@@ -144,7 +144,7 @@ def test_transfer_type_enum_values():
 
 
 def test_module_exports():
-    """Top-level transfer 子包应重新导出 NLP 类。"""
+    """顶层 transfer 子包应重新导出 NLP 类。"""
     from e2m2e.algorithm.transfer import (
         DROTRONLPOptimizer,
         NLPOptimizationVariables,

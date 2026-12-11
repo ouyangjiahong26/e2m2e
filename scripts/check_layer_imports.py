@@ -1,18 +1,18 @@
 """五层依赖方向检查（ADR 0012，经 ADR 0039 修订）。
 
 硬规则：
-- ``api/`` 不 import ``tools/``、``mbse/``（工具层辅助；mbse 为非运行时文档产物）
+- ``api/`` 不 import ``tools/``、``mbse/``（工具层辅助，mbse 为非运行时生成的文档）
 - ``algorithm/`` 不 import ``api/``、``tools/``、``mbse/``
 - ``data/`` 不 import ``algorithm/``、``api/``、``tools/``、``mbse/``，也不得
   穿数值层门面 ``integrators``（SPICE 桥接走共享内核叶 ``spice_ext``）
 - 包根共享内核叶（``exceptions``/``status``/``spice_ext``）与数值层门面
   ``integrators`` 自身不 import 任何层（``__init__`` 组合根与由构建脚本
-  维护的常量模块 ``_rust_abi`` 豁免；新增包根模块必须在此登记）
+  维护的常量模块 ``_rust_abi`` 豁免。新增包根模块必须在此登记）
 - 包内方向：``algorithm.solver`` 不 import ``algorithm.family``（数值层不
   反向依赖领域层，#748）
 
 相对 import（``from ..x import y``、``from . import z``）按文件所在包
-解析为绝对路径后检查；``from e2m2e import <层>`` 的别名形态同样检查。
+解析为绝对路径后检查。``from e2m2e import <层>`` 的别名形态同样检查。
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "e2m2e"
 
-# 受检层 → 禁止 import 的目标
+# 受检层对应禁止 import 的目标
 FORBIDDEN: dict[str, set[str]] = {
     "data": {"algorithm", "api", "tools", "integrators", "mbse"},
     "algorithm": {"api", "tools", "mbse"},
@@ -65,7 +65,7 @@ def _resolve(module: str | None, level: int, rel: pathlib.Path) -> list[str]:
     if level == 0:
         return [module] if module else []
     anchor = _package_anchor(rel)
-    # level=n 表示上退 (n-1) 级；锚包本身已是 level=1 的落点。
+    # level=n 表示上退 (n-1) 级。锚包本身已是 level=1 的落点。
     if len(anchor) < level:
         return []
     base = anchor[: len(anchor) - (level - 1)]
@@ -84,22 +84,22 @@ def _targets(node: ast.AST, rel: pathlib.Path) -> list[str]:
             return []
         prefix = ".".join(base)
         if module or level == 0:
-            # from X import a, b —— 本体与每个别名各算一个目标
+            # from X import a, b：本体与每个别名各算一个目标
             resolved = [prefix, *(f"{prefix}.{alias.name}" for alias in node.names)]
         else:
-            # from . import a, b —— 别名即子模块
+            # from . import a, b：别名即子模块
             resolved = [f"{prefix}.{alias.name}" for alias in node.names]
     return resolved
 
 
 def _file_module(rel: pathlib.Path) -> str:
-    """文件的完整模块路径；``__init__.py`` 解析为包自身。"""
+    """文件的完整模块路径。``__init__.py`` 解析为包自身。"""
     stem = rel.with_suffix("").parts
     return "e2m2e." + ".".join(stem[:-1] if stem[-1] == "__init__" else stem)
 
 
 def _forbidden_for(rel: pathlib.Path) -> set[str] | None:
-    """该文件适用的禁入层集合；None 表示不受检。"""
+    """该文件适用的禁入层集合，None 表示不受检。"""
     if len(rel.parts) == 1:  # 包根模块
         stem = rel.parts[0][: -len(".py")] if rel.parts[0].endswith(".py") else rel.parts[0]
         if stem in _ROOT_EXEMPT:
@@ -161,7 +161,7 @@ def main() -> int:
         for v in violations:
             print(f"  {v}")
         return 1
-    print("依赖方向检查通过（相对 import 已解析；包根共享内核与 integrators 门面受检）")
+    print("依赖方向检查通过（相对 import 已解析，包根共享内核与 integrators 门面受检）")
     return 0
 
 

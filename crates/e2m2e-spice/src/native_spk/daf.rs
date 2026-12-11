@@ -1,10 +1,10 @@
 //! DAF 容器解析（纯 std，无 CSPICE 依赖）。
 //!
-//! 行为地面真值：vendored CSPICE 的 `dafrfr_c.c`/`dafgda.c`/`dafus.c`。
+//! 行为以 vendored CSPICE 的 `dafrfr_c.c`/`dafgda.c`/`dafus.c` 为准。
 //! 两个易错规格点（见 ADR 0051）：
 //!
-//! 1. `FWARD`/`BWARD`/摘要记录控制字 `next`/`prev` 是 **Fortran 1 基记录号**，
-//!    不是 DAF 字地址；换算 `字地址 = (记录号-1)*128 + 1`（字节偏移
+//! 1. `FWARD`/`BWARD`/摘要记录控制字 `next`/`prev` 是 Fortran 1 基记录号，
+//!    不是 DAF 字地址。换算 `字地址 = (记录号-1)*128 + 1`（字节偏移
 //!    `(记录号-1)*1024`）。只有 `FREE` 本身是字地址。
 //! 2. 整数分量按 2 个 i32 打包进 1 个 f64、低字在前：读出 f64 后按位重解释，
 //!    低 32 位是序号小的整数分量。
@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use super::DafSpkError;
 
-/// DAF 逻辑记录的固定字长（双精度字数）；一个记录 1024 字节。
+/// DAF 逻辑记录的固定字长（双精度字数）。一个记录 1024 字节。
 const WORDS_PER_RECORD: usize = 128;
 
 fn read_f64(bytes: &[u8], byte_off: usize) -> Option<f64> {
@@ -50,7 +50,7 @@ fn word_int(bytes: &[u8], byte_off: usize, half: usize) -> Option<i32> {
     Some(v as i32)
 }
 
-/// 正确的记录号→字节偏移映射：`字地址 = (记录号-1)*128 + 1`。
+/// 正确的记录号到字节偏移的映射：`字地址 = (记录号-1)*128 + 1`。
 fn record_byte_offset(recno: i64) -> Option<usize> {
     if recno <= 0 {
         return None;
@@ -60,7 +60,7 @@ fn record_byte_offset(recno: i64) -> Option<usize> {
         .checked_mul(WORDS_PER_RECORD * 8)
 }
 
-/// 负控映射：把记录号**当字地址**解释（字节偏移 = (记录号-1)*8）——
+/// 负控映射：把记录号当字地址解释（字节偏移 = (记录号-1)*8），这是
 /// 原型首版的真实 bug 形态。
 fn word_address_byte_offset(w: i64) -> Option<usize> {
     if w <= 0 {
@@ -71,8 +71,8 @@ fn word_address_byte_offset(w: i64) -> Option<usize> {
 
 /// 解析出的 DAF 段描述符。
 ///
-/// SPK（`NI == 6`）有 `center`；BPC（`NI == 5`）无 `center`，`center: None`
-/// （BPC 段只解析描述符供对拍，不参与 `state()` 选段）。
+/// SPK（`NI == 6`）有 `center`。BPC（`NI == 5`）无 `center`，`center: None`
+/// （BPC 段只解析描述符供数值比对，不参与 `state()` 选段）。
 ///
 /// `data_words` 是段数据区的 `(起始字地址, 结束字地址)`，即 DAF 摘要整数分量
 /// 里的 `[begin_addr, end_addr]`（1 基、含端点，与 `dafgda` 语义一致）。
@@ -86,7 +86,7 @@ pub struct DafSegment {
     pub begin: f64,
     /// 段覆盖区间终点（ET 秒）。
     pub end: f64,
-    /// DC(1)，对 SPK/BPC 即 `begin`（按位保留，供对拍）。
+    /// DC(1)，对 SPK/BPC 即 `begin`（按位保留，供数值比对）。
     pub dc0: f64,
     /// DC(2)，即 `end`。
     pub dc1: f64,
@@ -109,7 +109,7 @@ pub fn parse(path: &Path, bytes: &[u8]) -> Result<DafFile, DafSpkError> {
 }
 
 /// [`parse`] 的负控变体：把 `FWARD`/`next` 记录号统一偏移 `record_base` 个
-/// 记录再取字节（默认 0 = 正确行为；非 0 仅供负控测试，模拟记录号/字地址
+/// 记录再取字节（默认 0 = 正确行为，非 0 仅供负控测试，模拟记录号/字地址
 /// 混淆类错误的可检测性，见 ADR 0051 验证节）。
 #[doc(hidden)]
 pub fn parse_with(path: &Path, bytes: &[u8], record_base: usize) -> Result<DafFile, DafSpkError> {
@@ -120,8 +120,8 @@ pub fn parse_with(path: &Path, bytes: &[u8], record_base: usize) -> Result<DafFi
 }
 
 /// [`parse`] 的负控变体：把 `FWARD`/`next` 记录号**按字地址解释**
-/// （字节偏移 = (记录号-1)*8）。对 de440s 这类内核会踩进文件记录得到垃圾
-/// 控制字，解析必须失败或得到错误段表，不得静默返回合法结果。
+/// （字节偏移 = (记录号-1)*8）。对 de440s 这类内核会错读文件记录，得到无意义
+/// 的控制字，解析必须失败或得到错误段表，不得静默返回合法结果。
 #[doc(hidden)]
 pub fn parse_word_address(path: &Path, bytes: &[u8]) -> Result<DafFile, DafSpkError> {
     parse_map(path, bytes, word_address_byte_offset)
@@ -134,7 +134,7 @@ fn parse_map(
 ) -> Result<DafFile, DafSpkError> {
     let header = FileHeader::parse(path, bytes)?;
 
-    // 摘要宽度 SS = ND + ⌈NI/2⌉；一条记录至多容纳 125 个摘要字。
+    // 摘要宽度 SS = ND + ⌈NI/2⌉。一条记录至多容纳 125 个摘要字。
     let ss = header.nd + header.ni.div_ceil(2);
     if ss == 0 || ss > WORDS_PER_RECORD - 3 {
         return Err(DafSpkError::BadFormat(format!(
@@ -146,7 +146,7 @@ fn parse_map(
 
     let max_sum_per_record = (WORDS_PER_RECORD - 3) / ss;
 
-    // 摘要记录链：从 FWARD 沿 next 走到 next == 0；段数逐记录用 nsum。
+    // 摘要记录链：从 FWARD 沿 next 走到 next == 0。段数逐记录用 nsum。
     let mut segments = Vec::new();
     let mut rec = header.fward;
     let max_records = bytes.len() / (WORDS_PER_RECORD * 8) + 1;
@@ -256,7 +256,7 @@ impl FileHeader {
                 bytes.len()
             )));
         }
-        // locidw（字节 0..8）："DAF/" 前缀；非 DAF 容器（文本内核等）→ NotDaf，
+        // locidw（字节 0..8）："DAF/" 前缀。非 DAF 容器（文本内核等）返回 NotDaf，
         // 供 furnish 层区分文本内核跳过。
         if bytes.len() < 4 || &bytes[0..4] != b"DAF/" {
             return Err(DafSpkError::NotDaf);
@@ -313,7 +313,7 @@ impl FileHeader {
     }
 }
 
-/// 读单个 DAF 字（1 基字地址 → f64），越界即 BadFormat。
+/// 读单个 DAF 字（由 1 基字地址读出 f64），越界即 BadFormat。
 pub(crate) fn word_at(bytes: &[u8], addr: usize) -> Result<f64, DafSpkError> {
     let off = addr
         .checked_sub(1)
@@ -330,8 +330,8 @@ pub(crate) fn word_at(bytes: &[u8], addr: usize) -> Result<f64, DafSpkError> {
     Ok(f64::from_le_bytes(buf))
 }
 
-/// 读 DAF 字地址区间 `[baddr, eaddr]` 的 f64 数据（1 基、含端点），语义对齐
-/// `dafgda`。供 [`super::spk2`] 求值使用。
+/// 读 DAF 字地址区间 `[baddr, eaddr]` 的 f64 数据（1 基、含端点），语义与
+/// `dafgda` 一致。供 [`super::spk2`] 求值使用。
 pub(crate) fn read_words(
     bytes: &[u8],
     baddr: usize,

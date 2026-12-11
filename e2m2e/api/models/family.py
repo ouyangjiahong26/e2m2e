@@ -27,12 +27,12 @@ __all__ = [
 
 # ---------------------------------------------------------------------------
 # 轨道族生成：公开平动点统一术语 libration_point（1=L1 … 5=L5）。
-# 各族允许的平动点取值域与默认值；Halo 族振幅上限为固定 z0 延拓的
+# 各族允许的平动点取值域与默认值。Halo 族振幅上限为固定 z0 延拓的
 # 安全上界（同 seed._HALO_FIXED_Z0_LIMIT，按平动点区分，折叠点前的
 # 保守截断）。
 # ---------------------------------------------------------------------------
 
-#: orbit_type → 允许的平动点取值域。dro、direct_prograde_orbit、low_lunar_orbit
+#: orbit_type 对应的允许平动点取值域。dro、direct_prograde_orbit、low_lunar_orbit
 #: （月心族）与 resonant_orbit（地心族）不绑定平动点（空元组）。
 _FAMILY_LIBRATION_POINT_RANGES: Mapping[str, tuple[int, ...]] = MappingProxyType(
     {
@@ -57,13 +57,13 @@ _FAMILY_LIBRATION_POINT_RANGES: Mapping[str, tuple[int, ...]] = MappingProxyType
 #: 周期倍化两族（#821）的族参数包络（km）。族参数是成员最大 x 垂直
 #: y=0 穿越点的 x 坐标：下界贴各自分岔（8 字形 1.011829 DU、0 形
 #: 1.109352 DU × 384405 km），上界为已验证段末端（8 字形 T=3.42 TU 于
-#: x0 approx 1.0704 DU、0 形 T=6.37 TU 于 x0 approx 1.1791 DU；再往外族参数折返或
-#: 标签漂出已验证口径）。
+#: x0 approx 1.0704 DU、0 形 T=6.37 TU 于 x0 approx 1.1791 DU，再往外族参数折返或
+#: 标签漂出已验证范围）。
 _PERIOD_DOUBLING_X0_ENVELOPE_KM: Mapping[str, tuple[float, float]] = MappingProxyType(
     {"figure_eight": (388900.0, 411600.0), "ring": (426400.0, 453500.0)}
 )
 
-#: 族生成条件字段的单位（与范围表同住；未列出的字段为无量纲或计数值）。
+#: 族生成条件字段的单位（与范围表放在同一个模块，未列出的字段为无量纲或计数值）。
 _FAMILY_FIELD_UNITS: Mapping[str, str] = MappingProxyType(
     {
         "min_amplitude_km": "km",
@@ -77,7 +77,7 @@ _FAMILY_FIELD_UNITS: Mapping[str, str] = MappingProxyType(
     }
 )
 
-#: orbit_type → libration_point 默认值（共线族取 L2，三角族取 L4）。
+#: orbit_type 对应的 libration_point 默认值（共线族取 L2，三角族取 L4）。
 _FAMILY_DEFAULT_LIBRATION_POINT: Mapping[str, int] = MappingProxyType(
     {
         "halo": 2,
@@ -112,7 +112,7 @@ _LYAPUNOV_DEFAULT_AMPLITUDE_KM: Mapping[int, tuple[float, float]] = MappingProxy
 
 #: 低月轨族振幅包络（km，ADR 0068 决策 5），取顺行与逆行可达窗口
 #: 的交集。顺行 direct_prograde_orbit 主族单圈分支能到约 1838 km，逆行 DRO 能到约
-#: 1812 km，下界取 2100 km；DRO 族行走在 11449 km 到顶，direct_prograde_orbit 在
+#: 1812 km，下界取 2100 km。DRO 族行走在 11449 km 到顶，direct_prograde_orbit 在
 #: 11545 km 以上成员的最大月心距逼近 0.031 DU，上界取 11400 km。
 #: 成员另按最大月心距不超过 0.031 DU 过滤，与分类器判据同源。
 _LOW_LUNAR_FAMILY_AMPLITUDE_ENVELOPE_KM = (2100.0, 11400.0)
@@ -134,7 +134,7 @@ _TRIANGULAR_LISSAJOUS_FAMILY_AMPLITUDE_ENVELOPE_KM = (0.0, 40000.0)
 
 #: Vertical 族振幅包络（km），按平动点。族参数 |vz0| 增长时面外振幅单调
 #: 增到折叠点后折返（L2 折叠点约 98 000 km，L1 在 80 000 km 处族行走
-#: 不可达），包络取 60 000 km 的保守截断；该段内 z=0 面穿越仍由法向
+#: 不可达），包络取 60 000 km 的保守截断。该段内 z=0 面穿越仍由法向
 #: 速度主导，分类器稳定给出 vertical_l*（标定见 ADR 0042 修订）。
 _VERTICAL_AMPLITUDE_ENVELOPE_KM: Mapping[int, float] = MappingProxyType({1: 60000.0, 2: 60000.0})
 
@@ -345,14 +345,14 @@ class FamilyGenerationRequest(_ApiModel):
     - short_period_orbit/long_period_orbit/horseshoe：振幅上下限、延拓方向与 ``match_tolerance_km``
     - dro/direct_prograde_orbit：振幅上下限（距月心距离 min/max 均值，km）
     - direct_prograde_orbit 另用 ``continuation_direction``（decrease-x0 或 increase-x0）
-    - low_lunar_orbit：振幅上下限与 ``direction``（prograde 或 retrograde）；
+    - low_lunar_orbit：振幅上下限与 ``direction``（prograde 或 retrograde）。
       顺行复用 direct_prograde_orbit、逆行复用 dro 的低端延拓，采样规则固定 natural-x0
     - resonant_orbit：``resonance_p``/``resonance_q``/``resonance_direction`` + 振幅
       上下限（距地心距离 min/max 均值，km）
     - figure_eight/ring：``north_south``、``min_x0_km``/``max_x0_km``
       （族参数即最大 x 垂直穿越的 x 坐标窗口，km）与 ``continuation_direction``
 
-    ``sampling_mode`` 显式登记各族固定的首版采样规则；传入其他规则会
+    ``sampling_mode`` 显式登记各族固定的首版采样规则。传入其他规则会
     结构化拒绝，而不是静默改用默认算法。
     """
 
@@ -361,12 +361,12 @@ class FamilyGenerationRequest(_ApiModel):
         default=None,
         ge=1,
         le=5,
-        description="平动点编号：1=L1 … 5=L5；缺省按族填默认；"
+        description="平动点编号：1=L1 … 5=L5，缺省按族填默认。"
         "dro、direct_prograde_orbit、low_lunar_orbit 与 resonant_orbit 不用",
     )
     max_amplitude_km: float | None = Field(
         default=None,
-        description="族振幅上限（km）；halo/axial/vertical 带符号区分北/南（上/下）族，"
+        description="族振幅上限（km）。halo/axial/vertical 带符号区分北/南（上/下）族，"
         "short_period_orbit/long_period_orbit/horseshoe 为正值（距 L4/L5 径向距离 min/max 均值），"
         "dro/direct_prograde_orbit/low_lunar_orbit 为距月心距离 min/max 均值，"
         "lyapunov 为一个周期内 max|y|",
@@ -375,7 +375,7 @@ class FamilyGenerationRequest(_ApiModel):
         default=None,
         description="族振幅下限（km），仅 short_period_orbit、long_period_orbit、"
         "horseshoe、dro、direct_prograde_orbit、low_lunar_orbit、resonant_orbit 与"
-        "lyapunov 用；lyapunov 为一个周期内 max|y|",
+        "lyapunov 用。lyapunov 为一个周期内 max|y|",
     )
     resonance_p: int | None = Field(
         default=None,
@@ -387,21 +387,21 @@ class FamilyGenerationRequest(_ApiModel):
     )
     resonance_direction: str | None = Field(
         default=None,
-        description="共振方向：prograde/retrograde，仅 resonant_orbit 用；缺省 prograde。"
+        description="共振方向：prograde/retrograde，仅 resonant_orbit 用。缺省 prograde。"
         "逆行净卷绕 w=-(p+q)，顺行 w=p-q",
     )
     north_south: int | None = Field(
-        default=None, ge=1, le=2, description="北/南族：1=北，2=南；仅 nrho/figure_eight/ring 用"
+        default=None, ge=1, le=2, description="北/南族：1=北，2=南。仅 nrho/figure_eight/ring 用"
     )
     min_x0_km: float | None = Field(
         default=None,
-        description="族参数窗口下界（km），仅 figure_eight/ring 用；族参数为成员"
+        description="族参数窗口下界（km），仅 figure_eight/ring 用。族参数为成员"
         "最大 x 垂直 y=0 穿越点的 x 坐标，延拓自分岔种子连续行走，链上"
         "早于窗口的成员不收集、种子成员保留",
     )
     max_x0_km: float | None = Field(
         default=None,
-        description="族参数窗口上界（km），仅 figure_eight/ring 用；链走出窗口远端即停",
+        description="族参数窗口上界（km），仅 figure_eight/ring 用。链走出窗口远端即停",
     )
     perilune_height_max_km: float | None = Field(
         default=None,
@@ -428,7 +428,7 @@ class FamilyGenerationRequest(_ApiModel):
     )
     direction: str | None = Field(
         default=None,
-        description="方向：prograde/retrograde，仅 low_lunar_orbit 用；缺省 prograde。"
+        description="方向：prograde/retrograde，仅 low_lunar_orbit 用。缺省 prograde。"
         "顺行复用 direct_prograde_orbit 低端延拓，逆行复用 dro 低端延拓",
     )
     continuation_direction: str | None = Field(
@@ -442,7 +442,7 @@ class FamilyGenerationRequest(_ApiModel):
     sampling_mode: str | None = Field(
         default=None,
         description="采样规则：natural-z0/halo-segment/fixed-vz0/natural-amplitude/"
-        "natural-x0/linear-amplitudes/full-period-pal/bifurcation-pal；按族固定",
+        "natural-x0/linear-amplitudes/full-period-pal/bifurcation-pal。按族固定",
     )
     match_tolerance_km: float | None = Field(
         default=None,
@@ -452,7 +452,7 @@ class FamilyGenerationRequest(_ApiModel):
     n_orbits: int = Field(
         default=50,
         ge=1,
-        description="族成员数量上限；延拓族包含种子或首个命中范围的成员",
+        description="族成员数量上限。延拓族包含种子或首个命中范围的成员",
     )
 
     @classmethod
@@ -519,7 +519,7 @@ class FamilyGenerationRequest(_ApiModel):
             ranges["phase_in"] = NumericRange(0.0, 1.0)
             ranges["phase_out"] = NumericRange(0.0, 1.0)
         elif selection == "dro":
-            # 族生成按 CR3BP 族覆盖标定（ADR 0061）；轨道设计的振幅包络
+            # 族生成按 CR3BP 族覆盖标定（ADR 0061）。轨道设计的振幅包络
             # 另按星历修正可达域标定，两者不共用同一个上限。
             amp_range = NumericRange(1737.0, 480000.0)
             ranges["min_amplitude_km"] = amp_range
@@ -535,7 +535,7 @@ class FamilyGenerationRequest(_ApiModel):
             ranges["min_amplitude_km"] = amp_range
             ranges["max_amplitude_km"] = amp_range
         elif selection == "resonant_orbit":
-            # 与 DesignOrbitRequest 的 resonant_orbit 包络同源；不同共振比值的锚点
+            # 与 DesignOrbitRequest 的 resonant_orbit 包络同源。不同共振比值的锚点
             # 分布不再取交集，设计者对不可达窗口收到结构化失败。
             amp_range = NumericRange(145000.0, 700000.0)
             ranges["min_amplitude_km"] = amp_range
@@ -575,7 +575,7 @@ class FamilyGenerationRequest(_ApiModel):
     def valid_range_contexts(cls) -> tuple[tuple[str, int | None], ...]:
         """全量导出条件值域用的 (orbit_type, libration_point) 键集。
 
-        绑定平动点的族逐点展开；不绑平动点的族（dro、direct_prograde_orbit、
+        绑定平动点的族逐点展开。不绑平动点的族（dro、direct_prograde_orbit、
         low_lunar_orbit、resonant_orbit）point 为 None。
         """
         contexts: list[tuple[str, int | None]] = []
@@ -588,7 +588,7 @@ class FamilyGenerationRequest(_ApiModel):
 
     @classmethod
     def field_units(cls) -> Mapping[str, str]:
-        """族生成条件字段的单位表；未列出者为无量纲或计数值。"""
+        """族生成条件字段的单位表，未列出者为无量纲或计数值。"""
         return _FAMILY_FIELD_UNITS
 
     @model_validator(mode="after")
@@ -605,7 +605,7 @@ class FamilyGenerationRequest(_ApiModel):
             names = ", ".join(sorted(invalid_fields))
             raise ValueError(f"{sel} 不适用字段：{names}")
         if _FAMILY_LIBRATION_POINT_RANGES[sel] and self.libration_point is None:
-            # 月心族（dro/direct_prograde_orbit/low_lunar_orbit）不填平动点默认值；
+            # 月心族（dro/direct_prograde_orbit/low_lunar_orbit）不填平动点默认值。
             # 显式携带由 valid_ranges 拒绝
             self.libration_point = _FAMILY_DEFAULT_LIBRATION_POINT[sel]
         # 先经公开范围接口校验平动点取值域（越界在此被拒）
@@ -710,7 +710,7 @@ class FamilyGenerationRequest(_ApiModel):
             ) not in RO_SUPPORTED_RESONANCES:
                 raise ValueError(
                     f"resonant_orbit 共振比 {self.resonance_p}:{self.resonance_q}"
-                    f"（{self.resonance_direction}）不支持；"
+                    f"（{self.resonance_direction}）不支持。"
                     f"支持 {ro_supported_text()}（p:q = 卫星:月球惯性圈数比）"
                 )
             if self.min_amplitude_km is None:
@@ -772,7 +772,7 @@ class FamilyGenerationResponse(_ApiModel, OrbitFamily):
     """轨道族生成响应。
 
     继承 ``OrbitFamily`` 保持既有成功返回的读取接口，同时由 Pydantic 在
-    Facade 接缝直接承载状态三元组。算法层软失败的部分成员使用同一响应。
+    Facade 接口上直接承载状态三元组。算法层软失败的部分成员使用同一响应。
     """
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
@@ -791,14 +791,14 @@ class FamilyGenerationResponse(_ApiModel, OrbitFamily):
     taxonomy_labels: list[str] = Field(
         default_factory=list,
         description="分类学标签（ADR 0042）：全体成员实测 primary 标签的去重集合"
-        "（规范字符串）；lissajous 等不在分类学内的族为空表",
+        "（规范字符串）。lissajous 等不在分类学内的族为空表",
     )
     requested_members: int
     generated_members: int
     family_id: str | None = Field(
         default=None,
         description="生成批次标识（ADR 0045）：成员已逐条入库，整族经"
-        " catalog_query(family_id=…) 查询；库关闭或无成员产出时为 None",
+        " catalog_query(family_id=…) 查询。库关闭或无成员产出时为 None",
     )
 
     def __iter__(self):

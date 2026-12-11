@@ -8,7 +8,7 @@
 一个基础格共 ``2L - 1`` 次（L 为叶子数），不是每基础格一次。
 
 分裂目标是四个量：各求值时刻的 MEGNO 均值多项式，以及同一批时刻上的
-再入、撞月、逃逸判据函数多项式。容差缺省用相对口径，判据在零附近时相对
+再入、撞月、逃逸判据函数多项式。容差缺省用相对定义，判据在零附近时相对
 包围宽度不会随分裂单调收敛，于是边界格自然被推到深度或叶子预算上限。
 
 每个叶子记录中心点的宿命与 MEGNO 均值、加密深度、判据包围与达标情况。
@@ -53,7 +53,7 @@ from .scales import hill_radius_earth, hill_radius_moon
 
 __all__ = ["DaMapLeaf", "DaMapResult", "da_dynamical_map", "elements_to_state_da"]
 
-#: 秒 / 年（与制图侧同一口径）。
+#: 秒 / 年（与制图侧定义一致）。
 _SECONDS_PER_YEAR = 365.25 * 86400.0
 
 #: 秒 / 天。
@@ -84,7 +84,7 @@ def elements_to_state_da(
     mean_anom_rad: float,
     gm_km3_s2: float,
 ) -> tuple[Any, ...]:
-    """经典根数到地心惯性态的 DA 版本（口径同 ``elements_to_state``）。
+    """经典根数到地心惯性态的 DA 版本（处理方式与 ``elements_to_state`` 相同）。
 
     只有半长轴与偏心率为 ``Da``，倾角、升交点、近点幅角与平近点角取常数。
     Kepler 方程按牛顿迭代在 DA 算术下求解，其余代数恒等式逐项转写浮点版。
@@ -141,10 +141,10 @@ class DaMapLeaf:
         a_center / e_center: 叶中心（a/a_moon 与偏心率）。
         a_half_width / e_half_width: 叶半宽。
         depth: 两轴各自的二分次数。
-        ybar: 叶中心的 MEGNO 均值。初值近点入地时为 NaN，与点网格口径一致。
+        ybar: 叶中心的 MEGNO 均值。初值近点入地时为 NaN，处理方式与点网格一致。
         ybar_bounds: 末次求值时刻 MEGNO 均值多项式在叶上的保守包围。
         fate: 宿命标签，取自 :data:`FATE_CLASSES`。传播失败的叶子为 None。
-        t_escape_years: 首次逃逸时刻，年；未逃逸为 NaN。
+        t_escape_years: 首次逃逸时刻，年，未逃逸为 NaN。
         mixed_fate: 至少一个判据在某个求值时刻于叶内跨零。
         criteria: 再入、撞月、逃逸三个判据在全部求值时刻上的聚合状态
             （met 表示整盒满足 g <= 0，unmet 表示整盒 g > 0）。
@@ -152,7 +152,7 @@ class DaMapLeaf:
         unmet_targets: 未满足容差的目标分量下标。布局为前 ``n_times`` 个是
             各求值时刻的 MEGNO 均值，其后每时刻依次是再入、撞月、逃逸判据，
             下标 ``n_times + 3 * k + c`` 对应第 ``k`` 个时刻的第 ``c`` 个判据。
-        error: 传播或分裂失败的原因；正常叶子为 None。
+        error: 传播或分裂失败的原因，正常叶子为 None。
         _ybar_poly: 末次求值时刻的 MEGNO 均值多项式，供叶内求值。
     """
 
@@ -268,7 +268,7 @@ class DaMapResult:
     def ybar_at(self, a_ratio: float, e_ratio: float) -> float:
         """给定点的 MEGNO 均值（末次求值时刻的多项式求值）。
 
-        初值近点低于地表时与点网格口径一致返回 NaN。
+        初值近点低于地表时返回 NaN，处理方式与点网格一致。
         """
         if a_ratio * self.moon_a_km * (1.0 - e_ratio) <= self.earth_radius_km:
             return math.nan
@@ -360,7 +360,7 @@ def _classify_verdict(
 ) -> tuple[str, float]:
     """按点判据结果给出宿命标签与 MEGNO 均值。
 
-    初值近点低于地表时按制图侧口径直接判再入并返回 NaN 的 MEGNO 均值。
+    初值近点低于地表时按制图侧的约定直接判再入并返回 NaN 的 MEGNO 均值。
     """
     perigee_km = a_ratio * moon_a_km * (1.0 - e_ratio)
     if perigee_km <= earth_radius_km:
@@ -507,7 +507,7 @@ def da_dynamical_map(
 
     成本：每个基础格最多 ``2 * max_leaves - 1`` 次传播，单次传播的 RK4 步数
     约为 ``span_s / step_seconds``。缺省网格与 19 年窗在 3600 s 步长下最坏
-    可达数万次传播，生产使用请缩小基础网格或叶子预算，并先
+    可达数万次传播，包内使用请缩小基础网格或叶子预算，并先
     ``make dev-release``。
 
     Args:
@@ -515,7 +515,7 @@ def da_dynamical_map(
         model: ``"em"`` 或 ``"ems"``。
         n_a / n_e: 基础格数，网格边界取 ``zone_grid(zone, n_a + 1, n_e + 1)``。
         e_min / e_max: 偏心率范围。
-        span_years: 积分窗；None = Table 4 区带缺省。
+        span_years: 积分窗，None = Table 4 区带缺省。
         thresholds: 宿命分类阈值（None = Phase 3b 登记缺省）。
         tolerance: 目标分量容差，正有限值。
         tolerance_kind: ``"relative"``（缺省）或 ``"absolute"``。
@@ -529,7 +529,7 @@ def da_dynamical_map(
 
     Note:
         入口把进程级 DA 上下文重建为 (order, 2) 两变量并把线程截断阶设到
-        order。调用方不应持有跨本调用的 Da 对象，新旧代次混算会报错；
+        order。调用方不应持有跨本调用的 Da 对象，新旧代次混算会报错。
         也不支持多线程并发调用，调用方需自行串行化。
 
     Returns:
@@ -698,7 +698,7 @@ def da_dynamical_map(
     if failures:
         status = ConvergenceState.FAILED
         cause = FailureCause.INTEGRATION_FAILED
-        message = f"{len(failures)} 个基础格传播失败：" + "；".join(failures[:3])
+        message = f"{len(failures)} 个基础格传播失败：" + "。".join(failures[:3])
     else:
         status = ConvergenceState.CONVERGED
         cause = FailureCause.NONE

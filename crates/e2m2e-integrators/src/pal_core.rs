@@ -1,6 +1,6 @@
 //! 共享全周期伪弧长延拓（PAL）数值内核。
 //!
-//! 从平面三角平动点适配器（ADR 0028）抽取的维度无关机器：传播与闭合残差
+//! 从平面三角平动点适配器（ADR 0028）抽取的与维数无关的数值实现：传播与闭合残差
 //! 求值、相位规范、SVD 切向量、阻尼最小二乘牛顿、线搜索、步长收缩与秩
 //! 诊断。问题形状由 [`PalShape`] 描述（状态分量选择、缩放、闭合圈数），
 //! 平面与三维非对称全周期适配器共用本内核（#820，ADR 0060）。XZ 对称
@@ -17,7 +17,7 @@ use nalgebra::{DMatrix, DVector, Dyn, SVD};
 
 /// 奇异值相对阈值：秩判定与阻尼都以其为参照（沿用 ADR 0028 实验标定）。
 pub(crate) const RANK_RELATIVE_TOLERANCE: f64 = 1e-8;
-/// 步长收缩下限；低于此值仍不收敛即按停滞终止。
+/// 步长收缩下限。低于此值仍不收敛即按停滞终止。
 pub(crate) const MIN_STEP_SIZE: f64 = 1e-5;
 
 /// 传播与牛顿迭代的数值配置。
@@ -805,7 +805,7 @@ pub(crate) fn run_full_period_pal(
 mod tests {
     use super::*;
 
-    // 沿用数据层记录的标准 L4 SPO 种子；它与测试使用同一组地月 CR3BP 常数。
+    // 沿用数据层记录的标准 L4 SPO 种子。它与测试使用同一组地月 CR3BP 常数。
     const SPO_STATE: [f64; 6] = [-0.2255, 0.8660, 0.0, -0.2384, 0.2494, 0.0];
     const SPO_PERIOD: f64 = 6.529;
     const MU: f64 = 0.01215058560962404;
@@ -900,7 +900,7 @@ mod tests {
     #[test]
     fn spatial_closure_jacobian_covers_six_components() {
         // 三维形状的闭合与雅可比必须覆盖全部六分量，周期列按闭合圈数缩放：
-        // 用 n 等于 2 的形状独立重传播对拍（nT 闭合与 2 倍流列）。
+        // 用 n 等于 2 的形状独立重传播做数值比对（nT 闭合与 2 倍流列）。
         let shape = PalShape::spatial(2);
         let state = [-0.2255, 0.8660, 0.01, -0.2384, 0.2494, 0.002];
         let q = q_from_state(&state, 2.0 * SPO_PERIOD, &shape);
@@ -980,7 +980,7 @@ mod tests {
         let (delta, rank, condition) = solve_svd(jacobian.clone(), &residual, 5).unwrap();
         assert_eq!(rank, 5);
         assert!(condition.is_finite());
-        // 固定 SVD 阻尼有意偏离严格最小二乘正交性；接缝可观察的要求是
+        // 固定 SVD 阻尼有意偏离严格最小二乘正交性。接口上可观察的要求是
         // 秩与条件数有效、残差较原问题显著下降，而不是追求无限精度。
         let solved_residual = &jacobian * &delta + &residual;
         assert!(solved_residual.norm() <= residual.norm());

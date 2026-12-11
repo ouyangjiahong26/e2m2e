@@ -71,7 +71,7 @@ def test_leaf_metadata_and_area_coverage(small_map):
 
 
 def test_reentry_short_circuit_point_queries_match_point_grid():
-    """再入边界格：mixed 叶与包围可读，短路点查询与点网格口径一致。
+    """再入边界格：mixed 叶与包围可读，短路点查询与点网格按同一套定义判定。
 
     用 e_max=0.9 的高偏心率缘触发再入判据跨零与短路两个分支，断言
     mixed_fate 与 criteria 的 mixed 标注同时出现，MEGNO 包围包含格心值，
@@ -91,7 +91,7 @@ def test_reentry_short_circuit_point_queries_match_point_grid():
         t_eval_points=3,
     )
     # 高偏心率缘的再入判据在部分叶内跨零，mixed 标注与包围是本路径
-    # 声称的不可信区域交付面。
+    # 声称要给出的不可信区域输出。
     mixed_leaves = [leaf for leaf in result.leaves if leaf.mixed_fate]
     assert mixed_leaves
     for leaf in mixed_leaves:
@@ -116,7 +116,7 @@ def test_reentry_short_circuit_point_queries_match_point_grid():
 
 
 def test_absolute_tolerance_kind_splits_differently():
-    """绝对容差口径可用，叶达标标记与下标互补，松紧容差的分裂不同。"""
+    """绝对容差可用，叶达标标记与下标互补，松紧容差的分裂不同。"""
     kwargs = dict(
         n_a=1,
         n_e=1,
@@ -140,7 +140,7 @@ def test_absolute_tolerance_kind_splits_differently():
         assert result.leaves
         for leaf in result.leaves:
             assert leaf.met == (not leaf.unmet_targets)
-    # 1e6 km 的绝对容差宽于一切判据宽度，不再分裂；1e-3 km 远紧于
+    # 1e6 km 的绝对容差宽于一切判据宽度，不再分裂。1e-3 km 远紧于
     # 判据函数的量级，必然分裂到预算上限。两组叶子几何不同，说明
     # tolerance 与 tolerance_kind 都真正传入了分裂。
     geometry = lambda result: {  # noqa: E731
@@ -180,7 +180,7 @@ def test_pointwise_verdict_matches_leaf_center(small_map):
 
 
 def test_ems_model_runs_and_uses_sun_terms():
-    """EMS 模型走通制图入口，分派配置包含太阳项。"""
+    """EMS 模型能经制图入口完成计算，分派配置包含太阳项。"""
     result = da_dynamical_map(
         "secular_cislunar",
         model="ems",

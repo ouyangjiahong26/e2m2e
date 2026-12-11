@@ -1,7 +1,7 @@
 """五周期共振定位与分岔支起链的行为测试（#820）。
 
-定位与起链走真实链路（定位沿 DRO 族十余次修正与单值矩阵传播，起链
-穷举 deflection 组合），按模块缓存共振点。验收全部定义性：闭合残差、
+定位与起链走真实的计算流程（定位沿 DRO 族十余次修正与单值矩阵传播，
+起链穷举 deflection 组合），按模块缓存共振点。验收全部定义性：闭合残差、
 Jacobi 漂移、平面约束、单圈不闭合。
 """
 
@@ -36,7 +36,7 @@ def resonance(dynamics):
 
 
 def test_located_resonance_hits_target_phase(resonance):
-    """二分定位收敛到 72 度目标辐角，乘子偏差进门限，特征向量平面占优。"""
+    """二分定位收敛到 72 度目标辐角，乘子偏差进阈值，特征向量平面占优。"""
     assert abs(resonance.phase_deg - 72.0) < 0.5
     assert resonance.multiplier_gap < CRITICAL_MULTIPLIER_TOLERANCE
     vector = resonance.eigenvector
@@ -71,7 +71,7 @@ def test_branch_members_close_and_leave_trivial_family(dynamics, resonance):
 
 
 def test_gate_rejects_far_from_critical(dynamics, resonance):
-    """临界乘子偏差超门限的平凡成员处起链被显式拒绝。"""
+    """临界乘子偏差超阈值的平凡成员处起链被显式拒绝。"""
     far = ResonancePoint(
         state=resonance.state,
         period=resonance.period,

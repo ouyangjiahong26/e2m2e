@@ -77,7 +77,7 @@ impl PostTimestep for PostTimestepMask {
 pub struct PostTimestepReinit {
     pub grid: Grid,
     pub accuracy: ReinitAccuracy,
-    /// 指定重初始化步数（`reinitSteps`）；None 表示按默认时间收敛。
+    /// 指定重初始化步数（`reinitSteps`）。None 表示按默认时间收敛。
     pub steps: Option<usize>,
     /// 平均更新量收敛阈值（`reinitErrorMax`，默认 1e-3）。
     pub error_max: f64,
@@ -318,7 +318,7 @@ pub fn ode_cfl1<T: Term>(
 }
 
 /// 二阶 TVD Runge-Kutta（`odeCFL2.m`，Heun 型）：
-/// `y1 = y + dt·k1`；`y2 = y1 + dt·k2(t+dt, y1)`；`y ← (y + y2)/2`。
+/// `y1 = y + dt·k1`。`y2 = y1 + dt·k2(t+dt, y1)`。`y ← (y + y2)/2`。
 pub fn ode_cfl2<T: Term>(
     term: &mut T,
     t0: f64,
@@ -343,9 +343,9 @@ pub fn ode_cfl2<T: Term>(
 ///
 /// 子步（`odeCFL3.m` 第 146-265 行）：
 ///
-/// 1. `y1 = y + dt·k1(t, y)`；
-/// 2. `y2 = y1 + dt·k2(t + dt, y1)`；`y_half = (3y + y2)/4`；
-/// 3. `y3 = y_half + dt·k3(t + dt/2, y_half)`；`y ← (y + 2·y3)/3`。
+/// 1. `y1 = y + dt·k1(t, y)`。
+/// 2. `y2 = y1 + dt·k2(t + dt, y1)`。`y_half = (3y + y2)/4`。
+/// 3. `y3 = y_half + dt·k3(t + dt/2, y_half)`。`y ← (y + 2·y3)/3`。
 pub fn ode_cfl3<T: Term>(
     term: &mut T,
     t0: f64,

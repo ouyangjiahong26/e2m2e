@@ -29,7 +29,7 @@ def axial_fixed_vz0(vz0: float, libration_point: int = 1) -> CorrectionConfig:
     (x0, 0, 0, 0, y_dot0, vz0)，半周期处回到 x 轴（y=0, z=0, x_dot=0）。
 
     与 Halo（Type A, xz 平面对称, z0 != 0, vz0=0）的区别：
-    Axial 的 z0=0, vz0 != 0——轨道从 xy 平面出发，获得面外速度后
+    Axial 的 z0=0, vz0 != 0，即轨道从 xy 平面出发，获得面外速度后
     在半周期返回 xy 平面（z 翻转：z(t) = -z(T-t)）。
 
     Args:
@@ -47,7 +47,7 @@ def vertical_fixed_vz0(vz0: float, libration_point: int = 1) -> CorrectionConfig
 
     Vertical 族与 Axial 族初始条件同构（x 轴上 z0=0、vz0 != 0，半周期
     回到 x 轴），区别只在种子：Vertical 从线性法向模态的小振幅解
-    延拓，面内振幅按振幅平方量级缓慢增长；Axial 从平面 Lyapunov 族
+    延拓，面内振幅按振幅平方量级缓慢增长。Axial 从平面 Lyapunov 族
     的垂直临界分岔点（vt=+1）继承面内振幅。
 
     Args:

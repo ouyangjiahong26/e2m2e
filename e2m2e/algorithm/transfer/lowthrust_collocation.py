@@ -2,7 +2,7 @@
 
 与 :class:`~e2m2e.algorithm.transfer.lowthrust_shooting.LowThrustShooting` （直接打靶）
 并列的直接法求解器。把节点状态与控制都作为决策变量，用 Hermite-Simpson 缺陷
-约束保证段间动力学连续——比单弧打靶更鲁棒、初猜要求低（Q-law 输出直接可用）。
+约束保证段间动力学连续。它比单弧打靶更鲁棒，初猜要求低（Q-law 输出直接可用）。
 
 ## Hermite-Simpson 配点
 
@@ -14,7 +14,7 @@ x_c = (x_i + x_{i+1})/2 + (dt/8)(f_i - f_{i+1})
 缺陷_i = x_{i+1} - x_i - (dt/6)(f_i + 4·f(x_c, p_c) + f_{i+1})
 ```
 
-缺陷为零 ⟺ 节点间动力学连续（Simpson 三阶积分与状态差一致）。
+缺陷为零等价于节点间动力学连续（Simpson 三阶积分与状态差一致）。
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ class LowThrustCollocation:
         initial_mass: 初始质量 kg。
         target_state: 目标末态 ``[r,v]``，``(6,)``。
         t0, tf: 起止时刻。
-        backend: 数值评估后端；默认 ``"rust"``，``"python"`` 保留原实现作
+        backend: 数值评估后端。默认 ``"rust"``，``"python"`` 保留原实现作
             等价性对照与降级。
     """
 
@@ -107,7 +107,7 @@ class LowThrustCollocation:
 
         Args:
             n_segments: 段数 N（节点数 N+1，决策变量 10(N+1)）。
-            z0: 初猜决策向量；None 时节点状态沿初末线性插值、控制满推沿初速。
+            z0: 初猜决策向量。None 时节点状态沿初末线性插值、控制满推沿初速。
             ftol: SLSQP 目标容差。
             maxiter: SLSQP 最大迭代。
             verbose: 打印 SLSQP 进度。
@@ -162,7 +162,7 @@ class LowThrustCollocation:
         """在固定离散工况下求解 Hermite-Simpson 配点 NLP。
 
         ``levels[i]`` 固定第 i 个时间区间为 0%、60% 或 100%。连续优化变量
-        只保留节点状态和推力方向；中点推力档位始终取区间档位，不产生非法
+        只保留节点状态和推力方向。中点推力档位始终取区间档位，不产生非法
         的连续油门。当前时间网格等间隔，因此每条弧的最短时长由总时长和段数
         直接检查，后续可再把弧时刻提升为 NLP 变量。
         """
@@ -229,7 +229,7 @@ class LowThrustCollocation:
     ) -> LowThrustShootingSolution:
         """固定工况 + 变时长弧段的 Hermite-Simpson 配点。
 
-        除节点状态和方向外，把中间节点时刻也作为决策变量；`t0` 与 `tf` 固定，
+        除节点状态和方向外，把中间节点时刻也作为决策变量。`t0` 与 `tf` 固定，
         每段满足 `t_{i+1} - t_i >= 3600`。工况仍由 ``levels`` 固定，中点不
         插值油门。这对应两阶段法的第二阶段。
         """
@@ -296,7 +296,7 @@ class LowThrustCollocation:
         maxiter: int = 200,
         verbose: bool = False,
     ) -> LowThrustShootingSolution:
-        """用 Q-law 生成初猜，再配点打磨。"""
+        """用 Q-law 生成初猜，再由配点求解精化。"""
         from .qlaw import qlaw_guess
 
         # Q-law 产出 n_segments 段常量控制（n_segments 个节点控制，配点要 n_segments+1）
@@ -362,7 +362,7 @@ class LowThrustCollocation:
         return np.concatenate([state_lb, ctrl_lb]), np.concatenate([state_ub, ctrl_ub])
 
     def _unpack(self, z: npt.NDArray[np.floating], n_nodes: int) -> tuple[np.ndarray, np.ndarray]:
-        """z → 节点状态 (n_nodes,7) + 节点控制 (n_nodes,3)。"""
+        """把 z 拆为节点状态 (n_nodes,7) 与节点控制 (n_nodes,3)。"""
         states = z[: 7 * n_nodes].reshape(n_nodes, 7)
         controls = z[7 * n_nodes :].reshape(n_nodes, 3)
         return states, controls
@@ -453,7 +453,7 @@ class LowThrustCollocation:
     def _unpack_vt(
         self, z: npt.NDArray[np.floating], n_nodes: int
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-        """变时长决策向量 → (状态, 控制, 节点时刻)。"""
+        """由变时长决策向量拆出 (状态, 控制, 节点时刻)。"""
         n_state = 7 * n_nodes
         n_ctrl = 3 * n_nodes
         states = z[:n_state].reshape(n_nodes, 7)

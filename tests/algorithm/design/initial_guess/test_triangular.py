@@ -48,7 +48,7 @@ class TestInitialGuess:
         np.testing.assert_allclose(state4[2], state5[2])
 
     def test_larger_amplitude_gives_larger_offset(self, earth_moon_system):
-        """面内振幅翻倍 → 距锚点的位置偏移近似翻倍。"""
+        """面内振幅翻倍时，距锚点的位置偏移近似翻倍。"""
         small, _ = compute_triangular_initial_guess(earth_moon_system, 4, 4000.0, 3000.0, 0.0, 0.0)
         large, _ = compute_triangular_initial_guess(earth_moon_system, 4, 8000.0, 6000.0, 0.0, 0.0)
         anchor = earth_moon_system.get_libration_point(LibrationPoint.L4)
@@ -103,7 +103,7 @@ class TestTriangularInitialGuessExtended:
 
     @pytest.mark.parametrize("point", [4, 5])
     def test_larger_amplitude_gives_larger_offset(self, earth_moon_system, point: int):
-        """振幅翻倍 → 距锚点的位置偏移近似翻倍（参数化 L4/L5）。"""
+        """振幅翻倍时，距锚点的位置偏移近似翻倍（参数化 L4/L5）。"""
         small, _ = compute_triangular_initial_guess(
             earth_moon_system, point, 4000.0, 3000.0, 0.0, 0.0
         )

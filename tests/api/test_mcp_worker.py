@@ -1,14 +1,14 @@
-"""长任务工具取消——子进程隔离（#588 / #576 Phase 2）。
+"""长任务工具取消在子进程中隔离（#588 / #576 Phase 2）。
 
-三层接缝：
-1. worker 本体：真实子进程 spawn，JSON 行协议往返（成功/错误翻译）。
-2. server 侧 run_tool_in_worker：fake worker 注入 argv——进度转发、取消
-   kill 收尸、崩溃信封、kill 后 catalog 完整性。
-3. 协议端到端：真实 dispatcher（内存流）驱动 ``notifications/cancelled``
+测试分三处：
+1. worker 本体：真实子进程 spawn，JSON 行协议往返（成功与错误的翻译）。
+2. server 侧 run_tool_in_worker：向 argv 注入 fake worker，测进度转发、取消时
+   kill 并回收子进程、崩溃信封、kill 后 catalog 完整性。
+3. 协议从请求到响应：真实 dispatcher（内存流）驱动 ``notifications/cancelled``
    与客户端断连（EOF）两条取消路径。
 
 worker 是通用执行器（任意工具名），路由决策（哪些工具走子进程）在执行核心
-LONG_RUNNING_TOOLS（e2m2e.api.execution，#601）——测试用便宜工具直接打 worker。
+LONG_RUNNING_TOOLS（e2m2e.api.execution，#601），测试用便宜工具直接调用 worker。
 注入的 Config 随请求下发（#601）：worker 用它构造 Facade，不从环境重建。
 """
 
@@ -100,7 +100,7 @@ def test_real_worker_roundtrip_ok(facade):
 
 
 def test_real_worker_translates_validation_errors(facade):
-    """worker 侧错误翻译照旧：非法参数 → INVALID_PARAMS（无 traceback 泄漏）。"""
+    """worker 侧错误翻译照旧：非法参数译为 INVALID_PARAMS（无 traceback 泄漏）。"""
     import anyio
 
     from e2m2e.api.mcp import run_tool_in_worker
@@ -124,12 +124,12 @@ def test_real_worker_unknown_tool(facade):
 
 
 # ---------------------------------------------------------------------------
-# 2. server 侧接缝（fake worker）
+# 2. server 侧接口（fake worker）
 # ---------------------------------------------------------------------------
 
 
 def test_progress_forwarded_with_token(fake_worker, facade):
-    """worker 进度行 → session.report_progress（带 token 时转发，保序）。"""
+    """worker 进度行转发到 session.report_progress（带 token 时转发，保序）。"""
     import anyio
 
     session = _ProgressSession()
@@ -163,7 +163,7 @@ def test_progress_gated_without_token(fake_worker, facade):
 
 
 def test_cancellation_kills_worker(fake_worker, facade):
-    """取消传播：handler 被取消 → kill 子进程并收尸，快速收尾而非等满 60s。"""
+    """取消传播：handler 被取消时 kill 子进程并回收，快速收尾而非等满 60s。"""
     import anyio
 
     fake_worker.use("sleep")
@@ -189,7 +189,7 @@ def test_cancellation_kills_worker(fake_worker, facade):
 
     elapsed = anyio.run(scenario)
     assert "result" not in completed, "被取消的调用不得产出结果"
-    assert elapsed < 20, f"取消后须快速收尾（实测 {elapsed:.1f}s）——kill 未生效？"
+    assert elapsed < 20, f"取消后须快速收尾（实测 {elapsed:.1f}s），疑似 kill 未生效"
     pid = _pid_from_file(fake_worker.pidfile)
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline and pid_alive(pid):
@@ -220,7 +220,7 @@ def test_dispatch_failure_reaps_worker(fake_worker, facade, monkeypatch):
 
 
 def test_worker_crash_yields_error_envelope(fake_worker, facade):
-    """worker 异常退出（无结果行）→ WORKER_CRASHED 结构化错误，不炸穿 handler。"""
+    """worker 异常退出（无结果行）时报 WORKER_CRASHED 结构化错误，异常不穿出 handler。"""
     import anyio
 
     fake_worker.use("crash")
@@ -232,11 +232,11 @@ def test_worker_crash_yields_error_envelope(fake_worker, facade):
 
 
 def test_injected_config_crosses_worker_boundary(monkeypatch, tmp_path):
-    """#601 钉子：构造注入的 Config（禁用环境变量表达）穿过 worker 子进程。
+    """#601 的回归测试：构造注入的 Config（禁用环境变量表达）穿过 worker 子进程。
 
     改动前 worker 自行 ``Config()``（从环境重建），注入被静默丢弃：
-    本测试在改动前必须失败——环境里放的诱饵目录是空的，worker 若读环境
-    就查不到注入目录里播种的记录。
+    本测试在改动前必须失败。环境里放的干扰目录是空的，worker 若读环境
+    就查不到注入目录里预先写入的记录。
     """
     import anyio
 
@@ -244,7 +244,7 @@ def test_injected_config_crosses_worker_boundary(monkeypatch, tmp_path):
     from tests.api.test_facade_catalog import _fake_design, _make_design_result
 
     injected_dir = tmp_path / "injected-catalog"
-    env_dir = tmp_path / "env-catalog"  # 诱饵：注入的 Config 必须赢过环境变量
+    env_dir = tmp_path / "env-catalog"  # 干扰项：注入的 Config 必须优先于环境变量
     monkeypatch.setenv("E2M2E_CATALOG_DIR", str(env_dir))
 
     facade = Facade(config=Config(catalog_dir=str(injected_dir)))
@@ -257,7 +257,7 @@ def test_injected_config_crosses_worker_boundary(monkeypatch, tmp_path):
     result = anyio.run(run_tool_in_worker, facade, "catalog_query", {}, _Ctx())
     env = json.loads(result.content[0].text)
     assert env["status"] == "ok"
-    assert env["data"]["records"], "worker 必须读到注入目录里的记录——注入的 Config 未穿透子进程？"
+    assert env["data"]["records"], "worker 必须读到注入目录里的记录，疑似注入的 Config 未穿透子进程"
 
 
 def test_worker_rejects_unknown_config_field():
@@ -289,8 +289,8 @@ def test_catalog_records_survive_worker_kill():
 
     from tests.api.test_facade_catalog import _fake_design, _make_design_result
 
-    # 经公共缝播种一条记录（fake 算法结果 → facade 自动入库）；fake 只作用于
-    # 播种阶段，不影响后续真实路径与 conftest 的 catalog 目录隔离。
+    # 经公共接口预先写入一条记录（用 fake 算法结果让 facade 自动入库）。fake 只作用于
+    # 预先写入记录的阶段，不影响后续真实路径与 conftest 的 catalog 目录隔离。
     with pytest.MonkeyPatch.context() as mp:
         _fake_design(mp, _make_design_result(orbit_type="dro"))
         seed_facade = Facade(Config())
@@ -307,13 +307,13 @@ def test_catalog_records_survive_worker_kill():
     anyio.run(scenario)
     assert time.monotonic() - started < 20, "取消后须快速收尾"
 
-    # kill 后重新打开库：播种记录仍在、可查（store 无跨进程内存缓存）
+    # kill 后重新打开库：预先写入的记录仍在、可查（store 无跨进程内存缓存）
     env = Facade(Config()).catalog.catalog_query(orbit_family="dro")
     assert env.records, "kill 后已入库记录应完好可查"
 
 
 # ---------------------------------------------------------------------------
-# 3. 协议端到端：真实 dispatcher（内存流）
+# 3. 协议从请求到响应：真实 dispatcher（内存流）
 # ---------------------------------------------------------------------------
 
 
@@ -395,7 +395,7 @@ class _E2E:
 
 
 def test_e2e_cancelled_notification_kills_worker(fake_worker, facade):
-    """验收 1：客户端发 notifications/cancelled → 长任务进程被终止，
+    """取消路径一：客户端发 notifications/cancelled，长任务进程被终止，
     被取消的请求不回结果，server 之后仍健康应答。"""
     import anyio
     from mcp.types import JSONRPCRequest
@@ -446,7 +446,7 @@ def test_e2e_cancelled_notification_kills_worker(fake_worker, facade):
 
 
 def test_e2e_client_disconnect_kills_worker(fake_worker, facade):
-    """验收 2：客户端断连（EOF）同样触发取消传播，worker 被终止。"""
+    """取消路径二：客户端断连（EOF）同样触发取消传播，worker 被终止。"""
     import anyio
     from mcp.types import JSONRPCRequest
 

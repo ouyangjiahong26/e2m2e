@@ -1,6 +1,6 @@
 """值函数网格高阶梯度查询接口测试。
 
-契约要点：张量积三次插值、梯度为插值函数解析导数、
+接口约定要点：张量积三次插值、梯度为插值函数解析导数、
 时间插值必选（至少线性）、维度无关、越界抛明确异常。
 """
 
@@ -68,7 +68,7 @@ class TestSmoothFunctionAccuracy:
     """非多项式光滑函数：接口梯度误差应低于中心差分至少一个量级。"""
 
     def test_gradient_beats_central_difference(self) -> None:
-        # 网格缩参（ADR 0037）：从 (41,43,39,37) 缩到 (21,23,19,17)。样条梯度为三阶、
+        # 网格点数缩减（ADR 0037）：从 (41,43,39,37) 缩到 (21,23,19,17)。样条梯度为三阶、
         # 中心差分为二阶，此网格密度下前者仍保有一个量级以上优势（变粗会收窄
         # 裕度，故网格不宜再粗）。
         shape = (21, 23, 19, 17)
@@ -85,7 +85,7 @@ class TestSmoothFunctionAccuracy:
         errors_spline: list[float] = []
         errors_central: list[float] = []
         spacing = [float(a[1] - a[0]) for a in axes]
-        # 对照组节点梯度与采样点无关（循环不变量），提出循环只算一次。
+        # 对照组节点梯度与采样点无关（每次循环都相同），移到循环外只算一次。
         node_grads = np.gradient(values[0], *spacing, edge_order=2)
         for _ in range(5):
             state = rng.uniform(-0.8, 0.8, size=4)
@@ -102,7 +102,7 @@ class TestSmoothFunctionAccuracy:
             _, gradient = value_function_gradient(axes, values, times, state, time=0.0)
             errors_spline.append(float(np.linalg.norm(gradient - exact)))
 
-            # 对照组：geo-nrho 现状——np.gradient 中心差分 + 多重线性插值
+            # 对照组：geo-nrho 现状，即 np.gradient 中心差分加多重线性插值
             central = np.array([_multilinear(axes, g, state) for g in node_grads])
             errors_central.append(float(np.linalg.norm(central - exact)))
 
@@ -128,7 +128,7 @@ def _multilinear(axes: tuple[np.ndarray, ...], values: np.ndarray, point: np.nda
 
 
 class TestTimeInterpolation:
-    """时间维必选线性插值；单快照视为定常场。"""
+    """时间维必选线性插值，单快照视为定常场。"""
 
     def test_midpoint_linear_in_time(self) -> None:
         axes = _grid(((-1.0, 1.0), (-1.0, 1.0)), (16, 16))

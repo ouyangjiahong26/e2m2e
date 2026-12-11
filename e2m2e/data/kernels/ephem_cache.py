@@ -1,8 +1,8 @@
 """预插值星历缓存：积分前批量预采样天体位置，避免逐步调 SPICE。
 
-ForceModel 满配直推的性能瓶颈在于每步每力调
+ForceModel 全配置直接传播的性能瓶颈在于每步每力调
 ``SPICEManager.get_body_position`` / ``get_body_state``：无缓存、每次跨
-Python↔C 边界查 SPICE。本模块在积分前用 SPICE 在均匀网格上预采样所有
+Python 与 C 的边界查 SPICE。本模块在积分前用 SPICE 在均匀网格上预采样所有
 相关天体的 (R, V)，建 ``scipy.interpolate.CubicSpline`` （C^2 连续），之后
 查询走样条插值（纯数值）。源：``core/ephem_cache.py`` （ADR 0011 迁移，
 数据层自足）。
@@ -28,8 +28,8 @@ if TYPE_CHECKING:
 # 间隔下三次样条位置误差 < 1 km。
 DEFAULT_DT_SECONDS: float = 3600.0
 
-# 两端外推 margin（倍数）。积分器可能在边界附近因步长越界查到端点外，
-# 留 margin 避免外推。
+# 两端外推的余量（dt 的倍数）。积分器可能在边界附近因步长越界查到端点外，
+# 留余量避免外推。
 _DEFAULT_MARGIN_STEPS: int = 5
 
 
@@ -37,13 +37,13 @@ class EphemCache:
     """预插值星历缓存。
 
     持有多个天体在 ``[et_start, et_end]`` 上的 (位置, 速度) 三次样条。
-    查询时纯数值插值，不碰 SPICE。
+    查询时纯数值插值，不访问 SPICE。
 
     Attributes:
         bodies: 缓存覆盖的天体名列表（大写）。
-        et_start, et_end: 缓存覆盖的 ET 秒范围（含 margin）。
+        et_start, et_end: 缓存覆盖的 ET 秒范围（含余量）。
         frame: 采样时用的坐标系（查询必须匹配）。
-        observer: 采样时用的观察者（查询必须匹配）。
+        observer: 采样时的传播原点（查询必须匹配）。
     """
 
     def __init__(
@@ -97,7 +97,7 @@ def build_ephem_cache(
 ) -> EphemCache:
     """构建预插值星历缓存。
 
-    在 ``[et_start, et_end]`` （加两端 margin）上以 ``dt`` 步长均匀采样，
+    在 ``[et_start, et_end]`` （加两端余量）上以 ``dt`` 步长均匀采样，
     对每个天体在每个网格点调 ``spice.get_body_state`` （此时走 SPICE），
     建 CubicSpline。
     """

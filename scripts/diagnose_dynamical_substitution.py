@@ -4,10 +4,10 @@
 完整 ``T_total = 0.1·2^16`` TU 窗口的 FFT 频率分辨率约为
 ``2 pi/T_total approx 9.6e-5`` rad/TU，这是分辨受迫频率与中心流形频率
 nu_1/nu_2 所需的最小窗口。该负载属长弧，按 ADR 0037 的救济路径归
-``scripts/`` 手工诊断；默认 pytest 套件只跑短窗口烟测。
+``scripts/`` 手工诊断。默认 pytest 套件只跑短窗口烟测。
 
 脚本加载一个星历内核（闰秒内核由 ``load_kernel`` 自动就绪），按
-``NormalFormContext`` 的 qiao 归一化口径运行
+``NormalFormContext`` 的 qiao 归一化定义运行
 ``DynamicalSubstituteCorrector``，逐分量打印中心流形频率附近的 FFT
 幅值、最大非直流幅值与两者比值。阈值只用于阅读，脚本不设通过或失败。
 
@@ -16,7 +16,7 @@ nu_1/nu_2 所需的最小窗口。该负载属长弧，按 ADR 0037 的救济路
     .venv/bin/python scripts/diagnose_dynamical_substitution.py
 
 星历内核从仓库 ``kernels/`` 或 ``$SPICE_KERNEL_DIR`` 读取，可用
-``--kernel-dir`` 覆盖，``--ephemeris`` 指定 GM 口径。窗口可用
+``--kernel-dir`` 覆盖，``--ephemeris`` 指定 GM 取值。窗口可用
 ``--total-tu`` 等参数缩小，便于先验证脚本本身。
 
 退出码只描述脚本自身是否跑完：0 表示诊断完成，2 表示参数不合法或星历内核不可用。
@@ -52,7 +52,7 @@ _DC_FREQ_FLOOR = 1e-6
 
 
 def _default_kernel_dir() -> Path:
-    """仓库 ``kernels/`` 目录；``$SPICE_KERNEL_DIR`` 优先。"""
+    """仓库 ``kernels/`` 目录。``$SPICE_KERNEL_DIR`` 优先。"""
     configured = os.environ.get("SPICE_KERNEL_DIR")
     if configured:
         return Path(configured)

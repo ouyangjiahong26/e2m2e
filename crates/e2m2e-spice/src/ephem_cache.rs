@@ -2,16 +2,16 @@
 //!
 //! Rust 积分内循环里，`GravityField`/`ThirdBody`/`IndirectTerm` 每个 RK 子步
 //! 都跨界调 cspice FFI（`spkezr`/`pxform`）。本模块在积分前把要用到的天体
-//! 状态与旋转矩阵在均匀网格上预采样、建三次样条存内存；力模型每步查表，不再
+//! 状态与旋转矩阵在均匀网格上预采样、建三次样条存内存。力模型每步查表，不再
 //! 调 cspice。
 //!
 //! Python 侧的 `ephem_cache.py` 只拦 Python 层查询，对 Rust 积分内循环无效
-//! （Rust 直接走 `spk_accel`/`gravity_field`→`spice_ffi`，不回 Python）。
+//! （Rust 直接经 `spk_accel`/`gravity_field` 调 `spice_ffi`，不回 Python）。
 //! 故缓存必须做在 Rust 侧。
 //!
 //! # 为什么用三次样条而非线性插值
 //!
-//! 线性插值 C^0 连续，网格点处导数跳变，让自适应积分器（PD45）疯狂缩步长
+//! 线性插值 C^0 连续，网格点处导数跳变，让自适应积分器（PD45）频繁缩步长
 //! （实测 93 倍 RHS 调用）。三次样条 C^2 连续消除此问题（经验同
 //! `ephem_cache.py:10-16` 与 qiao `ephem_table.py`）。
 
@@ -99,7 +99,7 @@ impl CubicSpline {
             "xs must be strictly increasing"
         );
 
-        // 自然边界：二阶导数 m[0] = m[n-1] = 0；中间节点解三对角系统。
+        // 自然边界：二阶导数 m[0] = m[n-1] = 0。中间节点解三对角系统。
         // 标准方程：h[idx-1]·m[idx-1] + 2(h[idx-1]+h[idx])·m[idx]
         //          + h[idx]·m[idx+1]
         //          = 6((y[idx+1]-y[idx])/h[idx] - (y[idx]-y[idx-1])/h[idx-1])
@@ -148,7 +148,7 @@ impl CubicSpline {
         Self { xs, ys, m }
     }
 
-    /// 在 t 处求值。t 须在 [xs[0], xs[n-1]] 内；越界端点钳位（调用方保证覆盖）。
+    /// 在 t 处求值。t 须在 [xs[0], xs[n-1]] 内。越界端点钳位（调用方保证覆盖）。
     fn eval(&self, t: f64) -> f64 {
         let n = self.xs.len();
         if t <= self.xs[0] {
@@ -179,7 +179,7 @@ impl CubicSpline {
     }
 
     /// 在 t 处求二阶导数。二阶导数形式的样条里 y'' 在区间内是节点二阶
-    /// 导数 `m` 的线性插值（C^1 连续）；端点越界钳位同 `eval`。
+    /// 导数 `m` 的线性插值（C^1 连续）。端点越界钳位同 `eval`。
     ///
     /// 供需要天体加速度的使用方（如 HJB 时变会合系的 d_ddot、omega_dot）从同一条
     /// 位置样条取二阶导，避免另建查询路径。
@@ -222,23 +222,23 @@ struct FrameSpline {
 
 /// 单个 (from, to) 帧对的 6×6 状态变换矩阵 36 分量样条（行优先）。
 ///
-/// SPICE `sxform` 返回的 6×6 矩阵分块为 ``[R 0; Rdot R]``——左上 3×3 是
+/// SPICE `sxform` 返回的 6×6 矩阵分块为 ``[R 0; Rdot R]``，左上 3×3 是
 /// 旋转 R，左下 3×3 是 R·omega（R 对时间导数），右下仍为 R。缓存 36 个分量
 /// 可直接插值整个矩阵，供 Lense-Thirring 等需要 Rdot 的力模型使用。
 struct SxformSpline {
     comps: [CubicSpline; 36],
 }
 
-/// ET → UTC 日历量的预采样表。
+/// ET 转 UTC 日历量的预采样表。
 ///
 /// 与星历共用同一时间网格（[`EphemCache::build`] 的 `t_grid`），存的是
-/// “UTC 自 2000-01-01T00:00:00Z 起的秒数”这条**连续单调**曲线；查询时在相邻
+/// “UTC 自 2000-01-01T00:00:00Z 起的秒数”这条连续单调的曲线。查询时在相邻
 /// 采样点间线性插值。若改存 (年积日, 日内秒)，年/日边界会回绕而无法插值。
 ///
 /// 精度：区间内 UTC 相对 ET 是斜率为 1 的分段线性函数，插值误差只来自
-/// TDB-UTC 周期项（< 2 ms）；仅当某区间内含闰秒跳变时误差可达 1 s（该秒被摊到
+/// TDB-UTC 周期项（< 2 ms）。仅当某区间内含闰秒跳变时误差可达 1 s（该秒被摊到
 /// 整个采样区间）。对阻力应用无可见影响（1 s 的 UT 差对应日侧隆起 0.004°），
-/// 且插值是纯数值、确定性——串行与并行逐位一致。
+/// 且插值是纯数值、确定性的，串行与并行逐位一致。
 struct UtcTable {
     et: Vec<f64>,
     utc_seconds: Vec<f64>,
@@ -251,7 +251,7 @@ impl UtcTable {
         Self { et, utc_seconds }
     }
 
-    /// 查 `(年, 年积日, 日内秒)`；越出覆盖区间返回 `None`。
+    /// 查 `(年, 年积日, 日内秒)`。越出覆盖区间返回 `None`。
     fn calendar_at(&self, et: f64) -> Option<(i32, u16, f64)> {
         let n = self.et.len();
         if n == 0 || et < self.et[0] || et > self.et[n - 1] {
@@ -274,7 +274,7 @@ pub struct EphemCache {
     bodies: HashMap<(String, String), BodySpline>,
     frames: HashMap<(String, String), FrameSpline>,
     sxforms: HashMap<(String, String), SxformSpline>,
-    /// ET → UTC 日历量（[`EphemCache::build`] 采样；[`EphemCache::from_raw_grids`]
+    /// ET 转 UTC 日历量（[`EphemCache::build`] 采样，[`EphemCache::from_raw_grids`]
     /// 构造的缓存无此项）。
     utc: Option<UtcTable>,
     et_start: f64,
@@ -284,12 +284,12 @@ pub struct EphemCache {
 impl EphemCache {
     /// 预采样构建缓存。
     ///
-    /// 对每个 (target, observer) 在 [et_start, et_end] 上以 dt 步长采样位置/速度；
-    /// 对每个 (from, to) 帧对采样 pxform 的 9 个分量；
+    /// 对每个 (target, observer) 在 [et_start, et_end] 上以 dt 步长采样位置/速度。
+    /// 对每个 (from, to) 帧对采样 pxform 的 9 个分量。
     /// 对每个 (from, to) sxform 对采样 sxform 的 36 个分量。
     ///
     /// 内部先通过 cspice 采集原始网格，再委托给 [`EphemCache::from_raw_grids`]
-    /// 做样条拟合——后者可供无 cspice 内核的测试直接构造缓存。
+    /// 做样条拟合，后者可供无 cspice 内核的测试直接构造缓存。
     pub fn build(
         bodies: &[(String, String)],
         frames: &[(String, String)],
@@ -346,7 +346,7 @@ impl EphemCache {
             sx_grids.push(((from.clone(), to.clone()), mats));
         }
 
-        // ── 采集 ET→UTC 原始网格 ──
+        // ── 采集 ET 转 UTC 原始网格 ──
         // 供需要日历量的力模型（NRLMSISE-00）在并行传播区零 cspice 取值：
         // 采样在 enable 时单线程完成，热循环只查内存表（ADR 0016 的并行区
         // 零 cspice 保证因此对这类力模型同样成立）。
@@ -362,11 +362,11 @@ impl EphemCache {
 
     /// 由预采样原始网格直接构造缓存，不经 cspice / 内核。
     ///
-    /// 与 [`EphemCache::build`] 共享样条拟合逻辑，但跳过 cspice 采样——供无
+    /// 与 [`EphemCache::build`] 共享样条拟合逻辑，但跳过 cspice 采样，供无
     /// 内核依赖的单元测试，以及未来非 SPICE 星历源（如自定义解析星历）使用。
     ///
     /// # 参数
-    /// - `t_grid`: 采样时刻，须严格递增、长度 >= 2；成为缓存覆盖范围。
+    /// - `t_grid`: 采样时刻，须严格递增、长度 >= 2。成为缓存覆盖范围。
     /// - `bodies`: 每个 (target, observer) 在各采样点的 6 维状态 [x,y,z,vx,vy,vz]。
     /// - `frames`: 每个 (from, to) 在各采样点的 3×3 旋转矩阵。
     /// - `sxforms`: 每个 (from, to) 在各采样点的 6×6 状态变换矩阵。
@@ -499,7 +499,7 @@ impl EphemCache {
         Some([bs.vel[0].eval(et), bs.vel[1].eval(et), bs.vel[2].eval(et)])
     }
 
-    /// 查 (target, observer) 在 et 的加速度——位置样条的二阶导数。
+    /// 查 (target, observer) 在 et 的加速度，即位置样条的二阶导数。
     /// 未缓存或越界返回 None。
     pub fn body_acceleration(&self, target: &str, observer: &str, et: f64) -> Option<[f64; 3]> {
         let key = (target.to_string(), observer.to_string());
@@ -548,20 +548,20 @@ impl EphemCache {
 // ---- 进程级单例 ----
 
 /// 缓存实例。`RwLock` 而非 `Mutex`：并行段积分下多线程并发读三次样条
-/// （纯数值，无 cspice），读锁并行不互相阻塞；enable/disable 写锁与读锁互斥。
+/// （纯数值，无 cspice），读锁并行不互相阻塞。enable/disable 写锁与读锁互斥。
 static CACHE: RwLock<Option<EphemCache>> = RwLock::new(None);
 
 /// strict 模式标记（`StrictGuard` RAII 管理，打靶并行区开启）：并行区内即使
 /// 缓存未启用也硬失败，保证零 cspice（并行区 cspice 是内核池损坏/panic 的
-/// 根源）。缓存已启用后的 miss（区间外/缺 target）不受本标记控制——一律
-/// 返回 `Err`（ADR 0020 决策 4）；本标记只额外兜住“未启用缓存”场景。
+/// 根源）。缓存已启用后的 miss（区间外/缺 target）不受本标记控制，一律
+/// 返回 `Err`（ADR 0020 决策 4）。本标记只对“未启用缓存”场景额外生效。
 static STRICT: AtomicBool = AtomicBool::new(false);
 
 /// RAII：作用域内开启 strict 缓存模式，Drop 时恢复原值。
 ///
 /// 语义：strict 下 “未启用缓存” 的 `lookup_*` 查询返回 `Err`（硬失败），
-/// 由调用方 `?` 向上传播——杜绝并行区力模型静默回退 cspice。非 strict 下
-/// 未启用缓存返回 `Ok(None)`，调用方按既有模式回退 cspice（合法路径）。
+/// 由调用方 `?` 向上传播，以杜绝并行区力模型静默改用 cspice。非 strict 下
+/// 未启用缓存返回 `Ok(None)`，调用方按既有模式改用 cspice（合法路径）。
 pub struct StrictGuard {
     prev: bool,
 }
@@ -603,8 +603,8 @@ pub fn disable() {
 
 /// 当前是否处于 strict 缓存模式（`StrictGuard` 作用域内）。
 ///
-/// 供力模型上层区分“缓存未启用且禁止回退 cspice”（strict 区硬失败）与普通
-/// SPICE 失败——两者都不带缓存窗口，只能靠本状态分辨（ADR 0020 决策 4）。
+/// 供力模型上层区分“缓存未启用且禁止改用 cspice”（strict 区硬失败）与普通
+/// SPICE 失败，两者都不带缓存窗口，只能靠本状态分辨（ADR 0020 决策 4）。
 pub fn strict_enabled() -> bool {
     strict()
 }
@@ -612,16 +612,16 @@ pub fn strict_enabled() -> bool {
 /// 当前已启用缓存的覆盖区间（et 秒）。未启用返回 None。
 ///
 /// 供构造方（如 HJB 星历 Hamiltonian 绑定层）在求解前校验求解窗被
-/// 缓存覆盖——越界查询在求解热循环里是硬失败，提前到构造时报错。
+/// 缓存覆盖。越界查询在求解热循环里是硬失败，提前到构造时报错。
 pub fn enabled_span() -> Option<(f64, f64)> {
     let g = CACHE.read().expect("ephem cache rwlock poisoned");
     g.as_ref().map(|c| (c.et_start, c.et_end))
 }
 
 /// 缓存 key 归一化：NAIF ID 字符串（如 "301"）转名字（"MOON"）。
-/// ``to_rust_spec`` 把天体名转成 ID 字符串传给 ``spkezr``（本地解析名字→ID），
-/// 而 ``enable_ephem_cache`` 侧用名字作 key——enable 后 miss 即硬失败
-/// （ADR 0020 决策 4），key 不一致必须在查询侧收敛而非静默回退。
+/// ``to_rust_spec`` 把天体名转成 ID 字符串传给 ``spkezr``（本地解析名字对应的 ID），
+/// 而 ``enable_ephem_cache`` 侧用名字作 key。enable 后 miss 即硬失败
+/// （ADR 0020 决策 4），key 不一致必须在查询侧收敛，不能静默改用 cspice。
 fn normalize_body_name(name: &str) -> &str {
     if let Ok(id) = name.parse::<i32>() {
         if let Some(canonical) = crate::spice_ffi::id_to_name(id) {
@@ -631,10 +631,10 @@ fn normalize_body_name(name: &str) -> &str {
     name
 }
 
-/// strict-aware 查 ET → UTC 日历量 `(年, 年积日, 日内秒)`。
+/// strict-aware 查 ET 转 UTC 日历量 `(年, 年积日, 日内秒)`。
 ///
-/// 语义同 [`lookup_body_position`]：缓存未启用时 `Ok(None)`（调用方回退 cspice，
-/// 合法路径）；strict 模式下未启用即 `Err`；缓存已启用后越界一律 `Err`。
+/// 语义同 [`lookup_body_position`]：缓存未启用时 `Ok(None)`（调用方改用 cspice，
+/// 合法路径）。strict 模式下未启用即 `Err`。缓存已启用后越界一律 `Err`。
 /// 需要日历量的力模型（NRLMSISE-00）靠这条路径在并行传播区零 cspice。
 pub fn lookup_utc_calendar(et: f64) -> Result<Option<(i32, u16, f64)>, CacheMissError> {
     let g = CACHE.read().expect("ephem cache rwlock poisoned");
@@ -660,10 +660,10 @@ pub fn lookup_utc_calendar(et: f64) -> Result<Option<(i32, u16, f64)>, CacheMiss
 }
 
 /// 查天体位置。缓存未启用（``enable_ephem_cache`` 未调用）时返回 `Ok(None)`
-/// （调用方回退 cspice，合法路径）；**启用后** miss（区间外 / 目标不在预采样
+/// （调用方改用 cspice，合法路径）。启用后 miss（区间外 / 目标不在预采样
 /// 列表）一律返回 `Err`（ADR 0020 决策 4：enable 是用户要求缓存的信号，
-/// enable 后 miss 就是错误，不静默回退 cspice）。``StrictGuard`` 仅对
-/// “未启用缓存” 场景额外生效（并行区零 cspice 保险）。
+/// enable 后 miss 就是错误，不静默改用 cspice）。``StrictGuard`` 仅对
+/// “未启用缓存” 场景额外生效（保证并行区零 cspice）。
 pub fn lookup_body_position(
     target: &str,
     observer: &str,
@@ -847,14 +847,14 @@ mod tests {
     /// 越界。ADR 0016 的并行区零 cspice 就靠“strict 下未启用即硬失败”这一条。
     ///
     /// 本用例读写进程级缓存，故把三种情形合并为一个用例，并依赖同模块其余用例
-    /// 都是纯数值（不碰全局）。
+    /// 都是纯数值（不访问全局状态）。
     #[test]
     fn lookup_utc_calendar_semantics() {
         disable();
-        // 未启用 + 非 strict：Ok(None) —— 调用方回退 cspice（合法路径）。
+        // 未启用 + 非 strict：Ok(None)，调用方改用 cspice（合法路径）。
         assert_eq!(lookup_utc_calendar(0.0).unwrap(), None);
         {
-            // 未启用 + strict：硬失败，杜绝并行区静默回退 cspice。
+            // 未启用 + strict：硬失败，杜绝并行区静默改用 cspice。
             let _strict = StrictGuard::new();
             assert!(matches!(
                 lookup_utc_calendar(0.0),
@@ -901,7 +901,7 @@ mod tests {
     #[test]
     fn test_cubic_spline_smooth() {
         // 三次样条对 sin 应有较高精度（C^2 连续）。步长 0.3 时精度 ~1e-4，
-        // 边界附近略差；这里验证整体平顺性，容差取 5e-3。
+        // 边界附近略差。这里验证整体平顺性，容差取 5e-3。
         let n = 20;
         let xs: Vec<f64> = (0..n).map(|i| i as f64 * 0.3).collect();
         let ys: Vec<f64> = xs.iter().map(|x| x.sin()).collect();

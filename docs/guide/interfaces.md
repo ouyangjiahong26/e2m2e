@@ -1,6 +1,6 @@
 # 调用方式
 
-同一份工具面有四个入口：进程内 Python、CLI、MCP 服务端与 GUI sidecar。清单、请求模型与描述都从 `tool_inventory()` 派生，没有第二份手写清单。
+工具面是由暴露方法派生的工具清单，同一份工具面有四个入口：进程内 Python、CLI、MCP 服务端与 GUI sidecar。清单、请求模型与描述都从 `tool_inventory()` 派生，没有第二份手写清单。
 
 ## 清单是唯一来源
 
@@ -16,7 +16,7 @@ for tool in tools:
 
 ## 进程内 Python
 
-直接拿 Pydantic 响应对象，没有信封开销：
+直接得到 Pydantic 响应对象，没有信封开销：
 
 ```python
 from e2m2e.api import Facade
@@ -73,7 +73,7 @@ e2m2e mcp-serve
 e2m2e serve-stdio
 ```
 
-stdio 上按行收发 JSON 信封，大数组走二进制帧。帧协议只有一份实现，在 `e2m2e/api/frames.py`，支持 `f32` 与 `f64`。不要在 GUI 侧另写一份编码。
+stdio 上按行收发 JSON 信封，大数组以二进制帧传输。二进制帧只有一份实现，在 `e2m2e/api/frames.py`，支持 `f32` 与 `f64`。不要在 GUI 侧另写一份编码。
 
 ## 统一信封
 

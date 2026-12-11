@@ -1,18 +1,16 @@
 """传播失败显式标记 + NLP 去目标惩罚。
 
-覆盖三组行为：
-
-1. 直接 ``propagate()`` 在步塌缩时抛 ``PropagationFailure``；
+1. 直接 ``propagate()`` 在步塌缩时抛 ``PropagationFailure``。
    ``DROTRONLPOptimizer.forward_integrate()`` 在搜索语境将其翻译为
-   ``status``/``cause``，不把空 states 暴露为传播接口契约；
-2. ``DROTRONLPOptimizer._evaluate_all`` 对不可行候选读标记而非 ``len==0``
-   嗅探，目标不被 1e10/2e10 惩罚污染，不可行由约束冲突 + ``INFEASIBLE`` 表达；
+   ``status``/``cause``，不把空 states 暴露为传播接口约定。
+2. ``DROTRONLPOptimizer._evaluate_all`` 对不可行候选读标记，而不是凭 ``len==0``
+   推断，目标不被 1e10/2e10 惩罚污染，不可行由约束冲突 + ``INFEASIBLE`` 表达。
 3. SLSQP/COPT 共享同一组回调（``objective_function`` /
    ``constraint_position`` / ``constraint_velocity_parallel``），不可行语义
-   在两后端一致（与 ``test_rust_backend_equivalence`` 同一对照精神）。
+   在两后端一致（对照方式与 ``test_rust_backend_equivalence`` 相同）。
 
-测试构造：用极小 ``max_step`` 强制 CR3BP 步长塌缩，制造确定性的传播失败；
-优化器在候选评估接缝捕获 ``PropagationFailure`` 并转 ``DIVERGED`` 标记。
+测试构造：用极小 ``max_step`` 强制 CR3BP 步长塌缩，制造确定性的传播失败。
+优化器在候选评估接口捕获 ``PropagationFailure`` 并转 ``DIVERGED`` 标记。
 """
 
 from __future__ import annotations
@@ -105,7 +103,7 @@ class TestEvaluateAllInfeasibleCandidate:
         # 约束冲突保留有限大值作为不可行信号
         assert cache["pos_violation"] == 1e6
         assert cache["vel_constraint"] == 1e6
-        # 魔法惩罚值不得出现
+        # 硬编码的惩罚值不得出现
         assert cache["objective"] != 2e10
         assert cache["dv1"] != 1e10
 
@@ -128,10 +126,10 @@ class TestEvaluateAllInfeasibleCandidate:
 class TestSlsqpCoptSharedCallbacks:
     """SLSQP/COPT 共享回调的不可行语义一致性。
 
-    ``nlp_scipy`` 与 ``nlp_copt`` 都消费 ``objective_function`` /
+    ``nlp_scipy`` 与 ``nlp_copt`` 都使用 ``objective_function`` /
     ``constraint_position`` / ``constraint_velocity_parallel``（见
     ``transfer_optimization.py`` 与 ``nlp_scipy.py``/``nlp_copt.py``），
-    故不可行候选在两后端表现一致——同一实现、同一返回值。
+    故不可行候选在两后端表现一致，即同一实现、同一返回值。
     """
 
     def test_shared_callbacks_agree_on_infeasible(self):

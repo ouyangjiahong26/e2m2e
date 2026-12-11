@@ -1,25 +1,25 @@
 """表征参数目录变换器。
 
 把动力学替代（``W_poly``）、quasi-Floquet 变换（``B(t)``）、中心流形
-（``W_series``）三个预计算结果绑定到一个**不可变聚合句柄**
+（``W_series``）三个预计算结果绑定到一个不可变聚合句柄
 :class:`LibrationCatalogData`，并提供面向对象的访问入口
 :class:`LibrationCatalogTransformer`，实现 qiao ``rho2param`` /
 ``param2rho`` 的完整坐标变换链 ``rho ↔ param``。
 
-变换数学完全委托给 :mod:`.coord_trans` 子包（5 段函数式叶子函数 +
-端到端链式组合）。本模块的职责是：
+变换数学完全委托给 :mod:`.coord_trans` 子包（5 段函数式叶子函数与
+全流程链式组合）。本模块的职责是：
 
-1. **聚合**：把 ``DynamicalSubstituteResult`` / ``QuasiFloquetResult`` /
-   ``CenterManifoldResult`` 三个句柄 + :class:`NormalFormContext` 打包成
-   一个数据类，避免调用方每次变换都要传 4 个参数；
-2. **时间插值封装**：``rho_to_param`` / ``param_to_rho`` 内部对 ``W`` /
+1. 聚合：把 ``DynamicalSubstituteResult`` / ``QuasiFloquetResult`` /
+   ``CenterManifoldResult`` 三个句柄与 :class:`NormalFormContext` 打包成
+   一个数据类，避免调用方每次变换都要传 4 个参数。
+2. 时间插值封装：``rho_to_param`` / ``param_to_rho`` 内部对 ``W`` /
    ``B`` / ``W_series`` 做时刻 ``t`` 的插值（由叶子函数完成），调用方只
    传状态和时间。
 
 与最终 ``NormalFormResult`` 的衔接取舍：``LibrationCatalogTransformer``
 的构造只依赖 ``context`` / ``ds_result`` / ``qf_result`` / ``cm_result``
 四个访问器，因此 :mod:`.types.NormalFormResult` 只需暴露这四个属性即可直接
-构造 ``LibrationCatalogData``；坐标变换专用聚合不往通用结果容器上加字段。
+构造 ``LibrationCatalogData``。坐标变换专用聚合不往通用结果容器上加字段。
 """
 
 from __future__ import annotations
@@ -51,9 +51,9 @@ class LibrationCatalogData:
     不可变：把动力学替代、quasi-Floquet、中心流形三个结果 + 上下文打包，
     供 :class:`LibrationCatalogTransformer` 绑定使用。
 
-    设计取舍见模块 docstring：本类是**坐标变换专用** 聚合器，不复用
+    设计取舍见模块 docstring：本类是坐标变换专用的聚合器，不复用
     :class:`~e2m2e.algorithm.normal_form.types.NormalFormResult` （后者是
-    通用流水线结果容器）。外部最终结果的类只需暴露
+    通用计算流程结果容器）。外部最终结果的类只需暴露
     ``context``/``ds_result``/``qf_result``/``cm_result`` 四个属性即可直接
     构造本类，或反过来把本类当字段嵌入。
 
@@ -89,10 +89,10 @@ class LibrationCatalogTransformer:
 
     data: LibrationCatalogData
 
-    # 便捷透传 ----------------------------------------------------------
+    # 便捷转发 ----------------------------------------------------------
     @property
     def context(self) -> NormalFormContext:
-        """绑定上下文（透传到 ``data.context``）。"""
+        """绑定上下文（原样传递到 ``data.context``）。"""
         return self.data.context
 
     # ------------------------------------------------------------------
@@ -100,7 +100,7 @@ class LibrationCatalogTransformer:
     # ------------------------------------------------------------------
 
     def rho_to_param(self, X_rho: npt.ArrayLike, t: float) -> npt.NDArray[np.floating]:
-        """rho 坐标 → 表征参数（完整逆链）。
+        """由 rho 坐标换算为表征参数（完整逆链）。
 
         对应 qiao ``rho2param``：``rho → EM → DS → QF → CM → param``。
 
@@ -121,7 +121,7 @@ class LibrationCatalogTransformer:
         )
 
     def param_to_rho(self, X_param: npt.ArrayLike, t: float) -> npt.NDArray[np.floating]:
-        """表征参数 → rho 坐标（完整正链）。
+        """由表征参数换算为 rho 坐标（完整正链）。
 
         对应 qiao ``param2rho``：``param → CM → QF → DS → EM → rho``。
         是 :meth:`rho_to_param` 的精确逆。

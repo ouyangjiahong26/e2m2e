@@ -26,7 +26,7 @@ class TestReadEphemeris:
         assert (t.year[0], t.month[0], t.day[0]) == (2024, 1, 1)
         assert (t.hour[0], t.minute[0]) == (0, 0)
         assert t.second[0] == pytest.approx(0.0)
-        # 首行坐标为负值——验证时间戳的 "-" 分隔符没有拆碎数值列负号
+        # 首行坐标为负值，用来验证时间戳的 "-" 分隔符没有拆碎数值列的负号
         np.testing.assert_allclose(
             t.position_km[0], [-437418.540296398744, 154148.054367489938, 132680.644840284513]
         )

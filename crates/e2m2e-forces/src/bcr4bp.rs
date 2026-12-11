@@ -12,7 +12,7 @@
 //!   `cr3bp::propagate_cr3bp(_stm)` 一致，保证 with_stm/纯状态 states 逐位相同
 //!
 //! 与 CR3BP 的区别：方程显式含时（太阳位置随 t 变化），RK callback 必须把
-//! 当前步时间 `t` 传入 EOM；STM 变分方程 `dPhi/dt = A(t)·Phi` 中的 A 显式含时。
+//! 当前步时间 `t` 传入 EOM。STM 变分方程 `dPhi/dt = A(t)·Phi` 中的 A 显式含时。
 
 use e2m2e_propagation::butcher::{explicit_rk_step, suggest_next_step, CallbackFailure};
 use e2m2e_propagation::rk_methods::RkMethod;
@@ -252,7 +252,7 @@ pub struct Bcr4bpStmResult {
 
 /// BCR4BP 6 维纯状态传播（PD78）。支持双向积分。
 ///
-/// 循环结构与 `cr3bp::propagate_cr3bp` 一致：t_eval 空守卫、起点跟随
+/// 循环结构与 `cr3bp::propagate_cr3bp` 一致：t_eval 为空的检查、起点跟随
 /// `t_eval[0]`、步长不超过下一输出点、按 `t_span` 方向带符号步进。唯一差别
 /// 是 RK callback 把当前步时间 `t` 传入 EOM（BCR4BP 显式含时）。控制器用
 /// `rtol` 作误差阈值，与 STM 路径一致以保证 states 逐位相同。
@@ -528,7 +528,7 @@ pub fn propagate_bcr4bp_stm(
 mod tests {
     use super::*;
 
-    // 地月系质量参数（单一来源：constants.toml → e2m2e_propagation 生成；DE421）
+    // 地月系质量参数（单一来源 constants.toml，生成到 e2m2e_propagation，DE421）
     const MU_EARTH_MOON: f64 = e2m2e_propagation::constants::DATUM_DE421_MU;
     const MU_SUN: f64 = 328900.56; // GM_sun / GM_EMB（DE440）
     const SUN_DISTANCE: f64 = 389.0; // 日地平均距离 / 地月距离
@@ -672,7 +672,7 @@ mod tests {
         }
     }
 
-    /// 端到端：传播一个短弧，STM 与纯状态路径的有限差分一致。
+    /// 传播一个短弧，STM 与纯状态路径的有限差分一致。
     #[test]
     fn propagate_stm_vs_finite_difference() {
         let state0 = [0.5, 0.2, 0.1, 0.1, 0.3, 0.05];
@@ -774,7 +774,7 @@ mod tests {
             for i in 0..6 {
                 assert!(
                     (r_state.states[k][i] - r_stm.states[k][i]).abs() < 1e-14,
-                    "states[{}][{}] 不一致: {} vs {}",
+                    "states[{}][{}] 不一致: {} 与 {}",
                     k,
                     i,
                     r_state.states[k][i],

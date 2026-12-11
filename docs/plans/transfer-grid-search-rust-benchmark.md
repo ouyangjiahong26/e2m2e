@@ -1,4 +1,4 @@
-# 转移网格搜索三档并行后端基准报告
+# 转移网格搜索三种并行后端基准报告
 
 > 数据日期：2026-08-07。本文件是 ADR 0017 基准数据的人工记录，格式与脚本 stdout 不同。
 > 不带 `--no-report` 运行脚本会用当次测量覆盖本路径。决策与边界见 ADR 0017。
@@ -6,14 +6,14 @@
 ## 配置
 
 - 机器 CPU 核数：48
-- 并行度：n_workers=4，三档统一
-- 每档每 backend 跑 3 次，取中位 wall-time
+- 并行度：n_workers=4，三种后端统一
+- 每种后端跑 3 次，取墙钟时间的中位数
 - 系统：CR3BP 地月，积分器 DOP853，rtol=atol=1e-9
 - 复现：`.venv/bin/python scripts/benchmark_transfer_search.py --reps 3 --workers 4 --no-report`
 
 ## 数据
 
-| 规模 (dep×alpha) | 评估数 | processes(s) | threads(s) | rust(s) | rust vs processes |
+| 规模 (dep×alpha) | 评估数 | processes(s) | threads(s) | rust(s) | rust 相对 processes 的加速比 |
 |---|---|---|---|---|---|
 | 小 (2×3) | 6 | 0.028 | 0.029 | 0.005 | 5.50 倍 |
 | 中 (8×10) | 80 | 0.112 | 0.202 | 0.015 | 7.52 倍 |

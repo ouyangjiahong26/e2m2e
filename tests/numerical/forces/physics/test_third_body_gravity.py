@@ -3,9 +3,9 @@
 Rust 单点 ``third_body_acceleration`` / ``indirect_term_acceleration``
 与 EphemerisDynamics 第三体分支及解析公式逐点一致（单点求值，毫秒级）。
 力分解路径与 EphemerisDynamics 的长弧传播自洽性验证属重度真实计算，
-已随端到端测试裁剪移除。
+已随全流程测试的裁剪移除。
 
-定义与序列化契约见 ``contract/test_third_body_gravity.py``。
+定义与序列化约定见 ``contract/test_third_body_gravity.py``。
 """
 
 from __future__ import annotations
@@ -27,13 +27,13 @@ pytestmark = [
 
 @pytest.fixture
 def reference_et(spice_manager, reference_epoch):
-    """参考历元的 ET 秒数，与遗留星历动力学契约测试共用。"""
+    """参考历元的 ET 秒数，与遗留星历动力学的接口约定测试共用。"""
     return spice_manager.utc_to_et(reference_epoch)
 
 
 @pytest.fixture
 def dro_state():
-    """月球距离附近的 cislunar 初值（J2000, km, km/s）。
+    """月球距离附近的地月空间初值（J2000, km, km/s）。
 
     用于验证第三体间接项的月球距离附近场景。
     """
@@ -67,7 +67,7 @@ def _third_body_contribution(dynamics, t, r_sc, body):
 # A. Rust 单点绑定 == EphemerisDynamics 第三体分支
 # =============================================================================
 class TestThirdBodyAccelMatchesEphemeris:
-    """Rust 单点加速度逐字对齐 EphemerisDynamics 的第三体分支。"""
+    """Rust 单点加速度与 EphemerisDynamics 的第三体分支逐点一致。"""
 
     def test_moon_single_point_matches_ephemeris_branch(
         self, spice_eph_dynamics, reference_et, dro_state

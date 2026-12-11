@@ -1,7 +1,7 @@
-"""架构骨架占位/行为测试。
+"""架构框架占位/行为测试。
 
 未实现能力（MCP/tools 服务器占位）
-断言抛 NotImplementedError 且错误信息含能力名；已实现能力（design_orbit/
+断言抛 NotImplementedError 且错误信息含能力名。已实现能力（design_orbit/
 control_orbit/propagate_orbit/family 初猜、transfer_orbit、momentum_management、
 Facade 一档接入）改行为冒烟测试。
 """
@@ -63,7 +63,7 @@ def test_family_design_implemented():
     """五类初猜已实现：源码级断言无 NotImplementedError 占位（零计算）。
 
     原实现用 design_dro(1.0) 的真实族行走报 CR3BPOrbitError 作行为证明，
-    单次 ~55s，耗时过长；与下方四族同款源码级断言替代，族行走
+    单次 ~55s，耗时过长。与下方四族同款源码级断言替代，族行走
     行为覆盖由 design/continuation 的最小延拓链承担。
     """
     import inspect
@@ -94,7 +94,7 @@ def test_ecom_srp_implemented():
 
 
 def test_facade_placeholder():
-    """Facade：五个任务方法接入真实编排（占位声明已随类分家移除，ADR 0043）。"""
+    """Facade：五个任务方法接入真实编排（占位声明已随类拆分移除，ADR 0043）。"""
     from e2m2e.api.facade import Facade
 
     facade = Facade()

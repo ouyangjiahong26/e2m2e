@@ -16,7 +16,7 @@ ARCHITECTURE_LAYERS = ("data", "numerical", "algorithm", "api", "tools", "mbse")
 class Component:
     """系统组件定义
 
-    对应 SysML BDD 中的一个块（Block），记录其接口契约和依赖。
+    对应 SysML BDD 中的一个块（Block），记录其接口约定和依赖。
 
     Attributes:
         name: 组件名称（如 "CR3BPDynamics"）

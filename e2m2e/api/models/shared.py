@@ -49,17 +49,17 @@ def propagation_failure_details(
     status: ConvergenceState | None = None,
     cause: FailureCause | None = None,
 ) -> dict[str, Any]:
-    """传播失败的 ``error.details`` 载荷（#677 验收：传输层翻译零丢失）。
+    """传播失败的 ``error.details`` 载荷（#677 的检验要求：传输层翻译零丢失）。
 
     诊断文本即算法/Rust 侧给出的 ``cause:`` 段（含星历缓存窗口的 et 与区间等
     定位字段），原样携带、不解析、不改写（ADR 0014 决策 8：传输层不以错误文本做
     翻译决策）。
-    状态三元组缺省时按 ``FAILED`` / ``UNKNOWN`` 兜底。
+    状态三元组缺省时取 ``FAILED`` / ``UNKNOWN``。
 
     Args:
         message: 诊断文本（含 ``cause:`` 段）。
-        status: 收敛状态；None 兜底 ``ConvergenceState.FAILED``。
-        cause: 失败原因码；None 兜底 ``FailureCause.UNKNOWN``。
+        status: 收敛状态。None 时取 ``ConvergenceState.FAILED``。
+        cause: 失败原因码。None 时取 ``FailureCause.UNKNOWN``。
 
     Returns:
         ``{"status": <ConvergenceState 值>, "cause": <FailureCause 值>,

@@ -1,7 +1,7 @@
 """sidecar stdio 协议层测试。
 
 进程内驱动 ``handle_request`` / ``run_loop``，不起真进程：输出字节块序列
-（JSON 行 + 原始帧）即协议流，端到端断言帧流后 JSON 行正确恢复。
+（JSON 行 + 原始帧）即协议流，从请求到响应断言帧流之后 JSON 行正确恢复。
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from e2m2e.api.sidecar import handle_request, run_loop  # noqa: E402
 from e2m2e.data.types.orbit import Orbit  # noqa: E402
 from e2m2e.status import ConvergenceState, FailureCause  # noqa: E402
 
-_ARGS = {"orbit_type": "halo", "libration_point": 1}  # 能过 FamilyGenerationRequest 校验的最小参数
+_ARGS = {"orbit_type": "halo", "libration_point": 1}  # 满足 FamilyGenerationRequest 校验的最小参数
 
 
 def _orbit(seed: float, n: int = 3, period: float | None = None) -> Orbit:
@@ -90,7 +90,7 @@ def facade(tmp_path, monkeypatch) -> Facade:
 
 
 def _record() -> CatalogRecordResponse:
-    """含 ndarray 数组段的族记录（catalog_get 响应形状）。"""
+    """含 ndarray 数组段的轨道记录（catalog_get 响应形状）。"""
     return CatalogRecordResponse(
         record_id="r1",
         created_at="2026-01-01T00:00:00Z",
@@ -119,7 +119,7 @@ def _record() -> CatalogRecordResponse:
 
 
 def _lines_and_frames(chunks: list[bytes]):
-    """把输出字节块切回 JSON 行与帧（按 binary_frames 声明消费）。"""
+    """把输出字节块切回 JSON 行与帧（按 binary_frames 声明的数量读取）。"""
     stream = b"".join(chunks)
     pos = 0
     lines = []
@@ -137,7 +137,7 @@ def _lines_and_frames(chunks: list[bytes]):
 
 
 def test_family_generation_binary_roundtrip(facade):
-    """画布契约：族状态数组走二进制帧，JSON 行占位 None + binary_frames 计数。"""
+    """二进制帧约定：族状态数组走二进制帧，JSON 行占位 None + binary_frames 计数。"""
     chunks = handle_request(
         facade,
         {"tool": "orbit_family_generation", "arguments": _ARGS, "binary_dtype": "f32"},
@@ -149,9 +149,9 @@ def test_family_generation_binary_roundtrip(facade):
     orbits = line["data"]["orbits"]
     assert [o["states"] for o in orbits] == [None, None]
     assert len(orbits[0]["times"]) == 3  # 小数组留 JSON
-    # 周期原值透传（归一化单位）：成员缺失或非有限时为 null
+    # 周期原值原样传递（归一化单位）：成员缺失或非有限时为 null
     assert [o["period"] for o in orbits] == [2.5, None]
-    # 重采样方程需要 mu：响应级原值透传
+    # 重采样方程需要 mu：响应级原值原样传递
     assert line["data"]["mu"] == pytest.approx(1.215e-2)
     # 帧内容 = 成员状态数组，dtype 按请求方声明
     arr0, dtype0, _ = decode_frame(frames[0])
@@ -207,10 +207,9 @@ def test_progress_line_then_response(facade):
 
 
 def test_run_loop_end_to_end(facade):
-    """run_loop：短工具请求行→(进度行+响应行+帧)，坏 JSON 行得错误信封不中断。
-
-    长任务（族生成等）在 #607 起走 worker 子进程线程，由取消端到端
-    测试覆盖；本测试用短工具保持字节顺序确定性。
+    """run_loop：短工具的请求行之后依次得到进度行、响应行与帧，坏 JSON 行得到错误信封
+    但不中断。长任务（族生成等）自 #607 起走 worker 子进程线程，由取消的完整流程
+    测试覆盖。本测试用短工具保持字节顺序确定性。
     """
     requests = (
         b'{"tool": "catalog_get", "arguments": {"record_id": "r1"}, '
@@ -273,7 +272,7 @@ def test_catalog_get_requires_binary_dtype(facade):
 
 
 def test_run_loop_survives_envelope_serialization_failure(facade):
-    """信封化异常不得炸进程，返回 INTERNAL_ERROR 信封并继续循环。"""
+    """信封化异常不得使进程崩溃，返回 INTERNAL_ERROR 信封并继续循环。"""
     facade._broken_response = True
     try:
         requests = (
@@ -284,7 +283,7 @@ def test_run_loop_survives_envelope_serialization_failure(facade):
         stdout = io.BytesIO()
         run_loop(facade, io.BytesIO(requests), stdout)  # 不应抛异常
         lines = _lines_and_frames([stdout.getvalue()])
-        # 坏请求兑成 INTERNAL_ERROR 信封（进度行随失败丢弃），循环存活
+        # 坏请求得到 INTERNAL_ERROR 信封（进度行随失败丢弃），循环存活
         assert lines[0][0]["status"] == "error"
         assert lines[0][0]["error"]["code"] == "INTERNAL_ERROR"
         # 第二个请求正常处理：进度行 + ok 响应
@@ -349,7 +348,7 @@ def test_catalog_query_unchanged_by_binary_mapping(facade):
 
 @requires_native_symbols("propagate_geocentric_fate_map_py")
 def test_spatiography_dynamical_map_binary_roundtrip(facade):
-    """画布契约：五个场走二进制帧（E2M2 帧），JSON 行留占位与两轴。"""
+    """二进制帧约定：五个场走二进制帧（E2M2 帧），JSON 行留占位与两轴。"""
     chunks = handle_request(
         facade,
         {
@@ -365,7 +364,7 @@ def test_spatiography_dynamical_map_binary_roundtrip(facade):
     data = line["data"]
     assert data["ybar_field"] is None and data["fate_ids"] is None
     assert len(data["a_over_a_moon"]) == 3 and len(data["e_grid"]) == 2
-    # 帧 1 = Y_bar 场 (n_a, n_e)；终端短路格 NaN 保留。
+    # 帧 1 = Y_bar 场 (n_a, n_e)。终端短路格 NaN 保留。
     ybar, dtype, _ = decode_frame(frames[0])
     assert dtype == "f64" and ybar.shape == (3, 2)
     assert np.any(np.isfinite(ybar))
@@ -429,7 +428,7 @@ def test_long_tool_streams_progress_and_result(fake_worker, facade):
 
 
 def test_cancel_line_kills_worker_and_emits_cancelled(fake_worker, facade):
-    """取消行 → 子进程被 kill + cancelled 状态行；循环存活可继续服务。"""
+    """取消行使子进程被 kill 并回 cancelled 状态行。循环存活可继续服务。"""
     fake_worker.use("sleep")
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
@@ -502,7 +501,7 @@ def test_cancel_unknown_job_is_idempotent(fake_worker, facade):
 
 
 def test_worker_frames_pass_through(fake_worker, facade):
-    """worker 结果行声明的二进制帧原样透传（帧序 = 声明序）。"""
+    """worker 结果行声明的二进制帧原样传递（帧序 = 声明序）。"""
     fake_worker.use("frame")
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()

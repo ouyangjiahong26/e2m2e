@@ -1,7 +1,7 @@
 //! USSA76 分段指数大气密度模型（Rust 实现）。
 //!
-//! 从 Python `atmosphere.py` 迁移，纯数学（高度 → 密度），不依赖 SPICE，
-//! 为后续 drag 力 Rust 化铺路；drag.rs 将内部调用 [`density`]，不暴露 Python。
+//! 从 Python `atmosphere.py` 迁移，纯数学（由高度算出密度），不依赖 SPICE，
+//! 为后续 drag 力由 Rust 实现做准备。drag.rs 将内部调用 [`density`]，不暴露 Python。
 //!
 //! - 14 段 USSA76 断点（[`USSA76_BREAKPOINTS`]），层内自洽标高
 //!   `H = Delta h / ln(rho_0/rho_1)`，保证层间密度连续且单调递减。
@@ -118,7 +118,7 @@ fn solar_activity_factor(f107: f64, ap: f64) -> f64 {
 
 #[cfg(test)]
 mod tests {
-    // 黄金值表由 Python `%.17e` 全精度打印生成：18 位有效数字中末位超出
+    // 参照值表由 Python `%.17e` 全精度打印生成：18 位有效数字中末位超出
     // f64 精度、解析值不变，但保留它可使重新生成的表与原表逐字节可比对。
     // 属有意为之，豁免 excessive_precision。
     #![allow(clippy::excessive_precision)]
@@ -126,7 +126,7 @@ mod tests {
 
     /// 密度跨 15 个数量级（1.2 到 1e-15），纯 atol 对 <1e-12 的密度失效
     /// （错层时差值仍可能 < atol 而漏检）。故对非零期望用相对容差 rtol=1e-12，
-    /// 对零期望（ceiling 钳制）要求严格相等——这是“逐位一致”在宽量程下的
+    /// 对零期望（ceiling 钳制）要求严格相等，这是“逐位一致”在宽量程下的
     /// 正确实现，比纯 atol 更严。同公式同 libm（exp/ln），实际差为 0。
     fn assert_close(altitude: f64, got: f64, want: f64) {
         if want == 0.0 {
@@ -217,7 +217,7 @@ mod tests {
         for (layer, &(h0, sh)) in layers.iter().zip(want) {
             assert!(
                 (layer.h_base - h0).abs() <= 0.0,
-                "h_base 不匹配: {} vs {}",
+                "h_base 不匹配: {} 与 {}",
                 layer.h_base,
                 h0
             );

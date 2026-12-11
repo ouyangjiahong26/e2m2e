@@ -1,67 +1,67 @@
-"""Sims-Flanagan 预设计：段中冲量直接法 NLP（单 leg MVP #740；多 leg + flyby 链 #741）。
+"""Sims-Flanagan 预设计：段中冲量直接法 NLP（单 leg 最小可用实现 #740，多 leg + flyby 链 #741）。
 
 ## 方法概述
 
-把固定飞行时间 ``[0, tof]`` 均分为 ``n`` 段，每段**中点**作用一个冲量决策变量
+把固定飞行时间 ``[0, tof]`` 均分为 ``n`` 段，每段中点作用一个冲量决策变量
 ``Delta V_i in R^3``（Sims-Flanagan 段中冲量转录）。前向 pass 自出发态经前 ``m = n//2``
-段 conic 档 Kepler 档传播（:func:`e2m2e.integrators.propagate_kepler_py`）接到匹配
-节点，后向 pass 自到达态经后 ``n - m`` 段反向传播到同一节点；两段轨迹在匹配点的
+段 conic 档 Kepler 档传播（:func:`e2m2e.integrators.propagate_kepler_py`）接到匹配点，
+后向 pass 自到达态经后 ``n - m`` 段反向传播到同一点。两段轨迹在匹配点的
 位置/速度连续性（6 维）是等式约束。段可行域 ``|Delta V_i| <= T_max(r_bar_i)/m_bar_i·Delta t``：SEP
-模式下可用功率随日心距平方反比衰减（消费 :mod:`e2m2e.algorithm.transfer.sep`），
-常推力模式上限与日心距无关。目标为平滑化 L1 ``Sigma||Delta V_i||``（min-fuel；固定 ``m_0``
-下与最大化末态质量逐位等价——火箭方程 ``m_end = m_0·exp(-Sigma||Delta V_i||/c)`` 是决策
+模式下可用功率随日心距平方反比衰减（使用 :mod:`e2m2e.algorithm.transfer.sep`），
+常推力模式上限与日心距无关。目标为平滑化 L1 ``Sigma||Delta V_i||``（min-fuel，固定 ``m_0``
+下与最大化末态质量逐位等价，原因是火箭方程 ``m_end = m_0·exp(-Sigma||Delta V_i||/c)`` 是决策
 向量的严格单调变换）。
 
-**质量连续性恒等式**：冲量前质量取 ``m_bar_k = m_0·exp(-Sigma_{j<k}||Delta V_j||/c)``，前向与
+质量连续性恒等式：冲量前质量取 ``m_bar_k = m_0·exp(-Sigma_{j<k}||Delta V_j||/c)``，前向与
 后向 pass 用同一公式（后向锚定 ``m_end·exp(Sigma_{j >= k}||Delta V_j||/c)`` 代入 ``m_end`` 后
-与之恒等）。因此两 pass 在匹配点的质量由构造自动相等——7 维连续性中的质量维
+与之恒等）。因此两 pass 在匹配点的质量由构造自动相等，即 7 维连续性中的质量维
 是恒等式，独立等式约束只有 6 维。
 
 ## 求解
 
-SLSQP + 全解析雅可比：目标梯度逐段闭式；等式约束雅可比消费 ``propagate_kepler_py``
-的 f & g 解析 STM 做前向/后向灵敏度递推（#739 内核的立项消费方）；不等式约束
-雅可比含 SEP 推力-日心距梯度链 ``dT/dr``。``use_analytic_jac=False`` 时退回
+SLSQP + 全解析雅可比：目标梯度逐段闭式。等式约束雅可比使用 ``propagate_kepler_py``
+的 f & g 解析 STM 做前向/后向灵敏度递推（#739 内核为此另开 issue，本模块是它的调用方）。
+不等式约束雅可比含 SEP 推力-日心距梯度链 ``dT/dr``。``use_analytic_jac=False`` 时改用
 SLSQP 数值差分。约束按问题尺度归一（位置除以边界距离尺度、速度除以边界速度
 尺度、段界约束除以 ``cap^2``）后交给 SLSQP：同一可行集，日心公里量纲下良态。
 
-成功解再过一道**后验闸门**：重算归一化匹配点残差与段界约束，越界即改判
-``INFEASIBLE/CONSTRAINT_VIOLATION``（ADR 0020 红线：不谎报 success）。
+成功解再过一道后验检查：重算归一化匹配点残差与段界约束，越界即改判
+``INFEASIBLE/CONSTRAINT_VIOLATION``（ADR 0020 硬性约束：不谎报 success）。
 
 ## 双档结构（ADR 0050）
 
 ``backend`` 为必填关键字参数：``"conic"``（二体封闭解，:func:`propagate_kepler_py`）
-或 ``"ephemeris"``（星历 N 体数值传播，#727）均已实现；其余取值 ``ValueError``。
-ephemeris 档必填 ``epoch_et_s``（出发历元 SPICE et 秒，TDB past J2000）与
+或 ``"ephemeris"``（星历 N 体数值传播，#727）均已实现。其余取值 ``ValueError``。
+星历档必填 ``epoch_et_s``（出发历元 SPICE et 秒，TDB past J2000）与
 ``ephemeris_system``（:class:`~e2m2e.algorithm.dynamics.EphemerisSystem` 实例，
-``bodies`` 须含 ``origin``——中心引力项由 origin 提供）；段中冲量、匹配点约束、
+``bodies`` 须含 ``origin``，中心引力项由 origin 提供）。段中冲量、匹配点约束、
 成本函数、SLSQP 求解与软失败三元组结构两档共用，仅半段传播内核与 TOF 灵敏度
 链 RHS 换为 ``EphemerisDynamics``（Rust ``propagate_with_stm_py``，含 STM、
-支持后向）。星历档节点状态仍是约束数据；leg 的起始绝对历元取出发历元加
-**前序 leg 的决策 TOF 前缀和**（``min_time``/``weighted`` 下 TOF 决策变量
+支持后向）。星历档节点状态仍是约束数据。leg 的起始绝对历元取出发历元加
+前序 leg 的决策 TOF 前缀和（``min_time``/``weighted`` 下 TOF 决策变量
 移动 leg 时序时保证 leg 时序连续：leg j 的时间窗自 leg j-1 实际末端开始），
-节点状态本身**不**随历元重查星历（保持 conic 档“节点状态是数据”语义；逐
+节点状态本身不随历元重查星历（保持 conic 档“节点状态是数据”语义，逐
 leg 重定目标归 #726 裁决）。解析 partial/partial TOF 链覆盖本 leg 时长项与前序 leg
 TOF 平移本 leg 时间窗的星历灵敏度项（后者由 ``multisegment`` 框架的窗口
-平移链补齐，#726；时间不变的退化系下恒为零，真实 N 体下为精确一阶项）；
+平移链补齐，#726。时间不变的退化系下恒为零，真实 N 体下为精确一阶项）。
 半段传播内核与逐 leg 混档能力亦由 ``multisegment`` 子包承担
 （:class:`.multisegment.LegKernel`，SF 公开 API 保持全问题统一档）。
 
 ## 多 leg 链与节点（#741）
 
 :class:`SimsFlanaganMultiLegProblem` 把上述转录推广到多 leg 链：每 leg 独立
-前向/后向 pass 至**本 leg 匹配点**（leg 间经节点锚定解耦，位置匹配由锚定
-结构性满足）——pass 与 matchpoint 组装来自 ``multisegment`` 框架
+前向/后向 pass 至本 leg 匹配点（leg 间经节点锚定解耦，位置匹配由锚定
+结构性满足）。pass 与 matchpoint 组装来自 ``multisegment`` 框架
 （:func:`.multisegment.evaluate_chain`，#726 回迁），SF 只保留成本函数、
 段可行域与 flyby 决策变量的转录语义。节点（:class:`SimsFlanaganNode`）
 分两类：
 
-- **rendezvous**：位置+速度匹配，锚定到固定节点状态（conic 档语义：节点
-  状态是数据，不随 TOF 决策变量变化）；
-- **flyby**（仅中间节点）：位置匹配 + Vinf 旋转——之后的 leg 前向锚定
+- rendezvous：位置+速度匹配，锚定到固定节点状态（conic 档语义：节点
+  状态是数据，不随 TOF 决策变量变化）。
+- flyby（仅中间节点）：位置匹配 + Vinf 旋转。之后的 leg 前向锚定
   ``[r_B; v_B + vinf_out]``、之前的 leg 后向锚定 ``[r_B; v_B + vinf_in]``（vinf
   是决策变量），等模 ``|vinf_in| = |vinf_out|`` 为等式约束、转角
-  ``delta <= delta_max(r_p_min, v_eff, mu_B)`` 为不等式约束；转角与近心点闭式复用
+  ``delta <= delta_max(r_p_min, v_eff, mu_B)`` 为不等式约束。转角与近心点闭式复用
   :func:`.mga.flyby_turn_angle` / :func:`.mga.flyby_pericenter_radius`，
   约束组装走 :func:`.multisegment.flyby_node_constraints`。
 
@@ -70,26 +70,26 @@ TOF 平移本 leg 时间窗的星历灵敏度项（后者由 ``multisegment`` �
 解析 ``partial/partial TOF`` 链在每次半段传播后累加 ``RHS(x_out)·(±1/(2n))``
 （``RHS(x) = [v; -mu r/|r|^3]``，后向 pass 带负号）。
 
-## 成本函数集（① 仓内定义性公式；``c = Isp·g_0/1000`` km/s，``t_ref = Sigma 名义 TOF``）
+## 成本函数集（① 仓内定义性公式，``c = Isp·g_0/1000`` km/s，``t_ref = Sigma 名义 TOF``）
 
-- ``min_fuel``：``J = Sigma_i sqrt(||Delta V_i||^2 + epsilon^2)``（平滑 L1；固定 ``m_0`` 下与最大化
-  末态质量、最小化初始质量逐位等价）；
-- ``min_time``：``J = Sigma_leg TOF/t_ref``（TOF 必须为决策变量）；
+- ``min_fuel``：``J = Sigma_i sqrt(||Delta V_i||^2 + epsilon^2)``（平滑 L1，固定 ``m_0`` 下与最大化
+  末态质量、最小化初始质量逐位等价）。
+- ``min_time``：``J = Sigma_leg TOF/t_ref``（TOF 必须为决策变量）。
 - ``weighted``：``J = w_dv·Sigma_i sqrt(||Delta V_i||^2+epsilon^2)/c + w_t·Sigma_leg TOF/t_ref``
-  （两项无量纲：Delta V/c 为质量分数指数、时间归一）；
+  （两项无量纲：Delta V/c 为质量分数指数、时间归一）。
 - ``gtoc``：``J = -Sigma_{j in 交会节点（含终点）} exp(-p_j/c)``，``p_j`` 为节点
-  ``j`` 之前全部段的 ``Sigma||Delta V_i||``（GTOC4 多交会口径，**本仓定义**）。
+  ``j`` 之前全部段的 ``Sigma||Delta V_i||``（GTOC4 多交会定义，本仓定义）。
 
 ⑦ 注记：MALTO（AIAA 2006-6746）的目标集合枚举仅作人工对照出处，原文未
-取得、口径未复核；上述 GTOC 目标为本仓定义性公式（用户裁决），无结果性
+取得、定义未复核。上述 GTOC 目标为本仓定义性公式（用户裁决），无结果性
 数值断言。多 leg 的 ①/②/③/④ 类 oracle 见
 ``tests/algorithm/transfer/test_sims_flanagan_multileg.py``。
 
-## oracle 口径（ADR 0055 决策 1）
+## oracle 约定（ADR 0055 决策 1）
 
-⑦ 类结果性数值（Sims & Flanagan 1999 报告的行星际任务算例收敛 Delta V）**非断言
-人工对照**，一律禁入 CI 断言；本文档不复制具体数值（原文表值为准，未逐值复核
-前不落数字）。文献出处：Sims, J. A. & Flanagan, S. N. (1999),
+⑦ 类结果性数值（Sims & Flanagan 1999 报告的行星际任务算例收敛 Delta V）只作人工
+对照、不作断言，一律禁入 CI 断言。本文档不复制具体数值（原文表值为准，未逐值复核
+前不写出数值）。文献出处：Sims, J. A. & Flanagan, S. N. (1999),
 "Preliminary Design of Low-Thrust Interplanetary Missions", AAS/AIAA
 Astrodynamics Specialist Conference, AAS 99-409。① 带 / ② 不变量 / ③ 退化 /
 ④ 机制类 oracle 见 ``tests/algorithm/transfer/test_sims_flanagan.py``。
@@ -152,12 +152,12 @@ _EPS_KM_S = 1e-9
 #: u_hat = Delta V/|Delta V| 的退化阈值（km/s）：低于阈值取零向量（雅可比连续化）。
 _UHAT_EPS_KM_S = 1e-12
 
-#: 后验闸门阈值：归一化匹配点残差与段界相对越界裕度（SLSQP 谎报 success 的
+#: 后验检查阈值：归一化匹配点残差与段界相对越界裕度（SLSQP 谎报 success 的
 #: 防线，取宽于 SLSQP 自身收敛精度的量级，只拦“明显不可行却报成功”）。
 _POST_EQ_TOL = 1e-6
 _POST_INEQ_RATIO_TOL = 1e-6
 
-#: 决策变量盒上限相对“段界物理上限”的慷慨倍数：段可行域 |Delta V_k| <= cap_k 本就是
+#: 决策变量盒上限相对“段界物理上限”的宽松倍数：段可行域 |Delta V_k| <= cap_k 本就是
 #: 硬约束，盒取其数倍只防 SLSQP 线搜索漫游进近抛物线能量带（闭式 Kepler 内核
 #: 在 |E| approx 0 处 Newton 发散），最优解处盒不起约束作用。
 _CAP_BOX_FACTOR = 3.0
@@ -175,7 +175,7 @@ def _plane_change_deg(
     r_arr: npt.NDArray[np.floating],
     v_arr: npt.NDArray[np.floating],
 ) -> float:
-    """两轨道面法向（r_hat×v_hat 归一化）夹角（度）；任一法向退化按 0 处理。"""
+    """两轨道面法向（r_hat×v_hat 归一化）夹角（度）。任一法向退化按 0 处理。"""
     h_dep = np.cross(r_dep, v_dep)
     h_arr = np.cross(r_arr, v_arr)
     h_dep_mag = float(np.linalg.norm(h_dep))
@@ -193,7 +193,7 @@ def _edelbaum_leg_guess(
 ) -> npt.NDArray[np.floating]:
     """单 leg Edelbaum 闭式初猜：总 Delta V 均分 n 段，方向沿出发速度（抬升取 +）。
 
-    单 leg MVP 与多 leg 链的每 leg 共用；多 leg 对 flyby 起点的 leg 以
+    单 leg 问题与多 leg 链的每 leg 共用。多 leg 对 flyby 起点的 leg 以
     ``[r_B; v_B + vinf_默认]`` 作出发态调用。
     """
     r_dep, v_dep = departure_state[:3], departure_state[3:]
@@ -209,7 +209,7 @@ def _edelbaum_leg_guess(
     # Delta V 近零或出发速度退化时不给方向，退化为全零初猜。
     if dv_total < _UHAT_EPS_KM_S or v_dep_mag < _UHAT_EPS_KM_S:
         return guess
-    # 抬升（末速更小，如外推）取顺行 +；下降取逆行 -。
+    # 抬升（末速更小，如外推）取顺行 +。下降取逆行 -。
     sign = 1.0 if v_arr_mag < v_dep_mag else -1.0
     direction = sign * v_dep / v_dep_mag
     return np.tile(direction * (dv_total / n), n)
@@ -221,11 +221,11 @@ class SimsFlanaganPropulsion:
 
     Attributes:
         isp_s: 比冲（s），必须为正。
-        t_max_n: 常推力模式的最大推力（N）；与 ``p0_w`` 恰一非空。
-        p0_w: SEP 模式 1 AU 处的推进阵列功率（W）；与 ``t_max_n`` 恰一非空。
+        t_max_n: 常推力模式的最大推力（N）。与 ``p0_w`` 恰一非空。
+        p0_w: SEP 模式 1 AU 处的推进阵列功率（W）。与 ``t_max_n`` 恰一非空。
         p_bus_w: 平台常耗功率（W），仅 SEP 模式有意义。
         efficiency: 功率-推力映射效率 ``eta in (0, 1]``。
-        r_helio_km: SEP 功率评估的固定日心距（km）；``None`` 表示用段中点瞬时
+        r_helio_km: SEP 功率评估的固定日心距（km）。``None`` 表示用段中点瞬时
             |r|（日心问题语义）。非日心问题（如地心测试）必须显式传常数，
             避免 |r| 被误读为日心距。
     """
@@ -262,7 +262,7 @@ class SimsFlanaganPropulsion:
         )
 
     def validate(self) -> None:
-        """校验配置一致性；不满足即 ``ValueError``。"""
+        """校验配置一致性。不满足即 ``ValueError``。"""
         if not np.isfinite(self.isp_s) or self.isp_s <= 0.0:
             raise ValueError(f"isp_s 必须为正的有限数，得到 {self.isp_s!r}")
         t_max = self.t_max_n
@@ -285,7 +285,7 @@ class SimsFlanaganPropulsion:
             raise ValueError(f"r_helio_km 必须为正的有限数或 None，得到 {self.r_helio_km!r}")
 
     def _sep_inputs(self) -> tuple[float, float]:
-        """SEP 模式参数对（``validate`` 保证 SEP 模式下非空；常推力模式不调用）。"""
+        """SEP 模式参数对（``validate`` 保证 SEP 模式下非空，常推力模式不调用）。"""
         if self.p0_w is None:
             raise ValueError("SEP 模式未配置 p0_w")
         return self.p0_w, self.p_bus_w
@@ -304,7 +304,7 @@ class SimsFlanaganPropulsion:
         return thrust_from_power(power, self.efficiency, self.isp_s)
 
     def _thrust_gradient_n_per_km(self, r_km: float) -> float:
-        """``dT/dr``（N/km）：SEP 功率衰减正分支的解析梯度；常推力或截 0 分支为 0。
+        """``dT/dr``（N/km）：SEP 功率衰减正分支的解析梯度。常推力或截 0 分支为 0。
 
         正分支 ``T(r) = 2 eta/(Isp·g_0)·(P_0·AU^2/r^2 - P_bus)`` 对 r 求导得
         ``-4 eta·P_0·AU^2/(Isp·g_0·r^3)``（P_bus 项导数为零）。``r_helio_km`` 显式
@@ -329,18 +329,18 @@ class SimsFlanaganSolution:
         impulse_times_s: 冲量时刻 ``(n,)``（s），第 k 段中点 ``(k+0.5)·Delta t``。
         node_times_s: 节点时刻 ``(n+1,)``（s）。
         forward_states: 前向 pass 节点状态 ``(m+1, 6)``，``[0]`` 为出发态、
-            ``[-1]`` 为匹配节点。
-        backward_states: 后向 pass 节点状态 ``(n-m+1, 6)``，``[0]`` 为匹配节点、
+            ``[-1]`` 为匹配点。
+        backward_states: 后向 pass 节点状态 ``(n-m+1, 6)``，``[0]`` 为匹配点、
             ``[-1]`` 为到达态。
         delta_v_total_km_s: ``Sigma||Delta V_i||``（km/s）。
         final_mass_kg: 末态质量（kg），``m_0·exp(-Sigma||Delta V_i||/c)``。
         fuel_kg: 燃料消耗（kg），``m_0 - final_mass_kg``。
-        matchpoint_residual: 匹配点连续性残差 ``(6,)``（前向 - 后向；位置 km、
+        matchpoint_residual: 匹配点连续性残差 ``(6,)``（前向 - 后向，位置 km、
             速度 km/s）。
         n_iter: SLSQP 迭代次数。
         status: 算法最终状态。
         cause: 算法最终原因码。
-        message: 求解器状态消息（含后验闸门结论）。
+        message: 求解器状态消息（含后验检查结论）。
     """
 
     impulses_km_s: npt.NDArray[np.floating]
@@ -363,10 +363,10 @@ class SimsFlanaganSolution:
 
 @dataclass
 class _Evaluation:
-    """单次决策向量评估的全部产物（``SimsFlanaganProblem.solve`` 内部缓存用）。
+    """单次决策向量评估的全部结果（``SimsFlanaganProblem.solve`` 内部缓存用）。
 
     ``eq``/``ineq`` 是交给 SLSQP 的约束（等式按问题尺度归一，不等式原始
-    量纲）；``eq_raw`` 是调用方口径的原始匹配点残差（位置 km、速度 km/s）。
+    量纲）。``eq_raw`` 是调用方定义下的原始匹配点残差（位置 km、速度 km/s）。
     """
 
     dv: npt.NDArray[np.floating]
@@ -385,7 +385,7 @@ class _Evaluation:
 
 
 class SimsFlanaganProblem:
-    """单 leg 出发→到达交会的 Sims-Flanagan 预设计问题（conic / ephemeris 双档）。
+    """单 leg 由出发到到达交会的 Sims-Flanagan 预设计问题（conic / ephemeris 双档）。
 
     Args:
         departure_state: 出发状态 ``[r, v]``，``(6,)``，km / km/s。
@@ -395,11 +395,11 @@ class SimsFlanaganProblem:
         initial_mass_kg: 出发质量（kg），必须为正。
         mu_km3_s2: 中心天体引力常数（km^3/s^2），必须为正。
         backend: 保真度档位，必填关键字：``"conic"``（二体封闭解）或
-            ``"ephemeris"``（星历 N 体数值传播，#727）；其余取值报错。
-        epoch_et_s: ephemeris 档必填：出发历元 SPICE et 秒（TDB past
-            J2000）；conic 档必须为 None。
-        ephemeris_system: ephemeris 档必填：``EphemerisSystem`` 实例
-            （``bodies`` 须含 ``origin``，中心引力项由 origin 提供）；conic
+            ``"ephemeris"``（星历 N 体数值传播，#727）。其余取值报错。
+        epoch_et_s: 星历档必填：出发历元 SPICE et 秒（TDB past
+            J2000）。conic 档必须为 None。
+        ephemeris_system: 星历档必填：``EphemerisSystem`` 实例
+            （``bodies`` 须含 ``origin``，中心引力项由 origin 提供）。conic
             档必须为 None。
     """
 
@@ -464,7 +464,7 @@ class SimsFlanaganProblem:
                 )
             self._epoch_et_s = float(epoch_et_s)
             self._eph_dyn = EphemerisDynamics(system=ephemeris_system)
-            # 60 s 上限是 LEO 短弧调优值；置 inf 后经 _get_max_step 变为逐半段
+            # 60 s 上限是 LEO 短弧调优值。置 inf 后经 _get_max_step 变为逐半段
             # span/10，避免日量级段被强加 60 s 步长（性能）。容差保持默认 1e-12。
             self._eph_dyn.max_step = float("inf")
         elif epoch_et_s is not None or ephemeris_system is not None:
@@ -504,17 +504,17 @@ class SimsFlanaganProblem:
         """求解 min-fuel 交会 NLP（软失败，不抛异常）。
 
         Args:
-            n_segments: 段数 ``n >= 2``；匹配点取 ``m = n // 2``。
-            x0: 初猜冲量 ``(n, 3)``（km/s）；给定则优先生效。
-            guess: ``"edelbaum"`` 用 Edelbaum 闭式生成初猜；``None`` 全零。
+            n_segments: 段数 ``n >= 2``。匹配点取 ``m = n // 2``。
+            x0: 初猜冲量 ``(n, 3)``（km/s）。给定则优先生效。
+            guess: ``"edelbaum"`` 用 Edelbaum 闭式生成初猜。``None`` 全零。
             ftol: SLSQP 目标容差。
             maxiter: SLSQP 最大迭代次数。
-            use_analytic_jac: True（默认）用解析雅可比（f & g STM 灵敏度递推）；
-                False 退回 SLSQP 数值差分。
+            use_analytic_jac: True（默认）用解析雅可比（f & g STM 灵敏度递推）。
+                False 改用 SLSQP 数值差分。
             verbose: 是否打印 SLSQP 迭代信息。
 
         Returns:
-            :class:`SimsFlanaganSolution`；收敛失败以后验闸门与 SLSQP 结束码
+            :class:`SimsFlanaganSolution`。收敛失败以后验检查与 SLSQP 结束码
             翻译成的 ``(status, cause, message)`` 三元组表达。
         """
         require_rust_extension("propagate_kepler_py")
@@ -525,7 +525,7 @@ class SimsFlanaganProblem:
         n_var = 3 * n
         x_start = self._initial_guess(n, x0=x0, guess=guess)
         dt = self._tof_s / n
-        # 决策变量盒：速度慷慨上限与段界物理上限的数倍取小。段可行域
+        # 决策变量盒：速度宽松上限与段界物理上限的数倍取小。段可行域
         # |Delta V_k| <= cap_k 是硬约束，收紧盒只挡线搜索漫游（防近抛物线能量带的
         # 闭式 Kepler Newton 发散），最优解处盒不起约束作用。
         v_cap = 2.0 * max(
@@ -590,8 +590,8 @@ class SimsFlanaganProblem:
 
         final = evaluated(result.x)
 
-        # 后验闸门（成功也要过）：归一化匹配点残差 / 段界相对越界超限即改判
-        # 不可行（ADR 0020 红线）。段界越界取相对量 |Delta V|/cap（原始 g 随场景
+        # 后验检查（成功也要过）：归一化匹配点残差 / 段界相对越界超限即改判
+        # 不可行（ADR 0020 硬性约束）。段界越界取相对量 |Delta V|/cap（原始 g 随场景
         # 跨若干量级，绝对阈值无一致语义）。
         eq_max = float(np.max(np.abs(final.eq)))
         cap_safe = np.where(final.cap_km_s > 0.0, final.cap_km_s, 1.0)
@@ -600,7 +600,7 @@ class SimsFlanaganProblem:
         if eq_max > _POST_EQ_TOL or over_max > 1.0 + _POST_INEQ_RATIO_TOL:
             raw_max = float(np.max(np.abs(final.eq_raw)))
             message = (
-                f"{message}；后验闸门未过：归一化匹配点残差 max|c| = {eq_max:.3e}"
+                f"{message}。后验检查未过：归一化匹配点残差 max|c| = {eq_max:.3e}"
                 f"（原始 {raw_max:.3e}，阈值 {_POST_EQ_TOL}），"
                 f"段界相对越界 max|Delta V|/cap = {over_max:.12f}"
                 f"（阈值 1 + {_POST_INEQ_RATIO_TOL}）"
@@ -680,13 +680,13 @@ class SimsFlanaganProblem:
     def _evaluate(
         self, x_flat: npt.NDArray[np.floating], *, n_segments: int, with_sens: bool
     ) -> _Evaluation:
-        """决策向量 → 目标/约束/雅可比/状态剖面的统一评估。
+        """对决策向量统一评估目标、约束、雅可比与状态剖面。
 
         等式约束按 ``(位置/长度尺度, 速度/速度尺度)`` 归一后交给 SLSQP（同一
-        可行集，日心公里量纲下良态）；不等式约束保持原始量纲
+        可行集，日心公里量纲下良态）。不等式约束保持原始量纲
         ``g_k = cap_k^2 - ||Delta V_k||^2``（每条约束自洽，避免对依赖 Delta V 的 ``cap^2``
         归一化引入商法则项）。pass 与 matchpoint 组装来自 multisegment 框架
-        （:func:`.multisegment.evaluate_chain`，单 leg 即一条请求；单 leg TOF
+        （:func:`.multisegment.evaluate_chain`，单 leg 即一条请求，单 leg TOF
         固定，无 shift 列）。
         """
         n = n_segments
@@ -795,9 +795,9 @@ class SimsFlanaganProblem:
                                              - 2·Delta V_k·delta_{kj}
 
         两支的支集不同，统一全 j 循环、由零支集自然截断：``m_bar_k`` 链只在
-        ``j < k`` 非零（``m_bar_k = m_0·exp(-Sigma_{j<k}||Delta V_j||/c)``，两 pass 同式）；
-        ``T'`` 链的支集由 ``Spos_k``（该段**中点**位置灵敏度，前向段升序
-        接后向段升序拼接）决定——前向段支集 j < k、后向段支集
+        ``j < k`` 非零（``m_bar_k = m_0·exp(-Sigma_{j<k}||Delta V_j||/c)``，两 pass 同式）。
+        ``T'`` 链的支集由 ``Spos_k``（该段中点位置灵敏度，前向段升序
+        接后向段升序拼接）决定，即前向段支集 j < k、后向段支集
         j > k（后向中点跟随更晚段冲量的反向传播）。``u_hat_j = Delta V_j/|Delta V_j|``
         在 |Delta V_j| <= 阈值时取零向量（雅可比连续化）。
         """
@@ -826,7 +826,7 @@ class SimsFlanaganProblem:
 # ---- 多 leg 链（rendezvous / flyby 节点，issue #741）----
 
 #: flyby 节点 vinf 决策变量的默认初猜幅值（km/s）：非零值规避 |vinf| = 0 处等模
-#: 等式约束梯度（2v/vel^2 → 0）退化。
+#: 等式约束梯度（2v/vel^2 趋于 0）退化。
 _VINF_GUESS_KM_S = 1e-3
 
 #: 多 leg 成本函数名集合（定义见模块 docstring 与 ``solve`` docstring）。
@@ -835,7 +835,7 @@ _ML_COSTS = ("min_fuel", "min_time", "weighted", "gtoc")
 
 @dataclass(frozen=True)
 class SimsFlanaganNode:
-    """多 leg 链的节点（conic 档语义：节点状态是**数据**，不随 TOF 决策变量变化）。
+    """多 leg 链的节点（conic 档语义：节点状态是数据，不随 TOF 决策变量变化）。
 
     节点历元由调用方保证与 ``state`` 一致（conic 档不查星历）。
 
@@ -878,7 +878,7 @@ class SimsFlanaganNode:
 
 @dataclass
 class SimsFlanaganLegSolution:
-    """多 leg 链中单 leg 的解剖面（字段语义与 :class:`SimsFlanaganSolution` 同构）。"""
+    """多 leg 链中单个 leg 的结果（字段含义与 :class:`SimsFlanaganSolution` 相同）。"""
 
     impulses_km_s: npt.NDArray[np.floating]
     impulse_times_s: npt.NDArray[np.floating]
@@ -896,9 +896,9 @@ class SimsFlanaganFlybyResult:
         v_inf_in_km_s: 进入 Vinf 向量 ``(3,)``（km/s）。
         v_inf_out_km_s: 离开 Vinf 向量 ``(3,)``（km/s）。
         v_inf_km_s: Vinf 幅值（km/s），取进入模（等模约束下与离开一致）。
-        turn_angle_rad: 实现转角 delta（弧度）；``delta = 0`` 表示 Vinf 方向不变。
+        turn_angle_rad: 实现转角 delta（弧度）。``delta = 0`` 表示 Vinf 方向不变。
         pericenter_radius_km: 由 ``(delta, v_eff)`` 反解的近心点半径（km，
-            :func:`.mga.flyby_pericenter_radius`）；``delta = 0`` 时为 ``inf``
+            :func:`.mga.flyby_pericenter_radius`）。``delta = 0`` 时为 ``inf``
             （零退化极限：任意远近心点都给零转角）。
     """
 
@@ -914,7 +914,7 @@ class SimsFlanaganMultiLegSolution:
     """多 leg 链求解结果（软失败三元组随解携带，不抛异常）。
 
     Attributes:
-        legs: 逐 leg 解剖面（长度 = 节点数）。
+        legs: 逐 leg 的结果（长度 = 节点数）。
         flybys: 逐 flyby 节点的报告（仅 flyby 节点，按节点序）。
         leg_tofs_s: 优化后逐 leg 飞行时间 ``(L,)``（s）。
         delta_v_total_km_s: 全部段 ``Sigma||Delta V_i||``（km/s）。
@@ -925,7 +925,7 @@ class SimsFlanaganMultiLegSolution:
         n_iter: SLSQP 迭代次数。
         status: 算法最终状态。
         cause: 算法最终原因码。
-        message: 求解器状态消息（含后验闸门结论）。
+        message: 求解器状态消息（含后验检查结论）。
     """
 
     legs: list[SimsFlanaganLegSolution]
@@ -963,7 +963,7 @@ class _MultiLegLayout:
 
 @dataclass
 class _MultiLegEvaluation:
-    """多 leg 决策向量单次评估的全部产物（``solve`` 内部缓存用）。"""
+    """多 leg 决策向量单次评估的全部结果（``solve`` 内部缓存用）。"""
 
     tofs: npt.NDArray[np.floating]
     dv_list: list[npt.NDArray[np.floating]]
@@ -986,36 +986,36 @@ class _MultiLegEvaluation:
 class SimsFlanaganMultiLegProblem:
     """多 leg 链（rendezvous / flyby 节点）的 Sims-Flanagan 预设计问题（双档）。
 
-    链结构：固定出发状态 → ``nodes[0]`` → … → ``nodes[-1]``，共 ``L = len(nodes)``
-    个 leg。节点分两类（:class:`SimsFlanaganNode`）：
+    链结构：由固定出发状态依次经 ``nodes[0]`` 直到 ``nodes[-1]``，共 ``L = len(nodes)`` 个
+    leg。节点分两类（:class:`SimsFlanaganNode`）：
 
-    - **rendezvous**：位置+速度匹配——leg 两 pass 锚定到固定节点状态，位置
-      连续由锚定结构性满足，速度连续进入该 leg 的 6 维匹配点等式约束；
-    - **flyby**：位置匹配 + Vinf 旋转——flyby 之后的 leg 前向锚定
+    - rendezvous：位置+速度匹配。leg 两 pass 锚定到固定节点状态，位置
+      连续由锚定结构性满足，速度连续进入该 leg 的 6 维匹配点等式约束。
+    - flyby：位置匹配 + Vinf 旋转。flyby 之后的 leg 前向锚定
       ``[r_B; v_B + vinf_out]``、之前的 leg 后向锚定 ``[r_B; v_B + vinf_in]``
       （vinf 是决策变量），等模 ``|vinf_in| = |vinf_out|`` 为等式约束，转角
       ``delta <= delta_max(r_p_min, v_eff, mu_B)`` 为不等式约束（闭式复用
       :func:`.mga.flyby_turn_angle` / :func:`.mga.flyby_pericenter_radius`）。
 
-    质量 ``m_bar_k = m_0·exp(-Sigma_{j<k}||Delta V_j||/c)`` 按全部 leg 段的**全局时序**递推
-    （flyby 不改质量）。两档语义下节点状态都是数据，不随 TOF 决策变量变化；
-    ephemeris 档 leg 的起始绝对历元取出发历元加前序 leg 的决策 TOF
+    质量 ``m_bar_k = m_0·exp(-Sigma_{j<k}||Delta V_j||/c)`` 按全部 leg 段的全局时序递推
+    （flyby 不改质量）。两档语义下节点状态都是数据，不随 TOF 决策变量变化。
+    星历档 leg 的起始绝对历元取出发历元加前序 leg 的决策 TOF
     前缀和（保证 leg 时序连续），``min_time``/``weighted`` 下 TOF 决策变量
-    移动 leg 时序时节点状态**不**随历元重查星历（逐 leg 重定目标归 #726 裁决）。
+    移动 leg 时序时节点状态不随历元重查星历（逐 leg 重定目标归 #726 裁决）。
 
     Args:
         departure_state: 出发状态 ``[r, v]`` ``(6,)``，km / km/s。
-        nodes: 节点序列（非空；末节点必须为 rendezvous；flyby 只用于中间节点）。
+        nodes: 节点序列（非空，末节点必须为 rendezvous，flyby 只用于中间节点）。
         leg_tofs_s: 逐 leg 名义飞行时间 ``(L,)``（s），正有限。
         propulsion: 推进配置（:class:`SimsFlanaganPropulsion`）。
         initial_mass_kg: 出发质量（kg），必须为正。
         mu_km3_s2: 中心天体引力常数（km^3/s^2），必须为正。
         backend: 保真度档位，必填关键字：``"conic"``（二体封闭解）或
-            ``"ephemeris"``（星历 N 体数值传播，#727）；其余取值报错。
-        epoch_et_s: ephemeris 档必填：出发历元 SPICE et 秒（TDB past
-            J2000）；conic 档必须为 None。
-        ephemeris_system: ephemeris 档必填：``EphemerisSystem`` 实例
-            （``bodies`` 须含 ``origin``，中心引力项由 origin 提供）；conic
+            ``"ephemeris"``（星历 N 体数值传播，#727）。其余取值报错。
+        epoch_et_s: 星历档必填：出发历元 SPICE et 秒（TDB past
+            J2000）。conic 档必须为 None。
+        ephemeris_system: 星历档必填：``EphemerisSystem`` 实例
+            （``bodies`` 须含 ``origin``，中心引力项由 origin 提供）。conic
             档必须为 None。
     """
 
@@ -1087,7 +1087,7 @@ class SimsFlanaganMultiLegProblem:
                 )
             self._epoch_et_s = float(epoch_et_s)
             self._eph_dyn = EphemerisDynamics(system=ephemeris_system)
-            # 60 s 上限是 LEO 短弧调优值；置 inf 后经 _get_max_step 变为逐半段
+            # 60 s 上限是 LEO 短弧调优值。置 inf 后经 _get_max_step 变为逐半段
             # span/10，避免日量级段被强加 60 s 步长（性能）。容差保持默认 1e-12。
             self._eph_dyn.max_step = float("inf")
         elif epoch_et_s is not None or ephemeris_system is not None:
@@ -1103,7 +1103,7 @@ class SimsFlanaganMultiLegProblem:
         self._m0_kg = m0
         self._mu_km3_s2 = mu
 
-        # 约束归一化尺度：departure 与**全部**节点状态的幅值（退化取 1，避免除零）。
+        # 约束归一化尺度：departure 与全部节点状态的幅值（退化取 1，避免除零）。
         all_states = [departure] + [np.asarray(nd.state, dtype=float) for nd in node_list]
         self._len_scale = max(max(float(np.linalg.norm(s[:3])) for s in all_states), 1.0)
         self._vel_scale = max(max(float(np.linalg.norm(s[3:])) for s in all_states), 1.0)
@@ -1131,19 +1131,19 @@ class SimsFlanaganMultiLegProblem:
                 = 节点数，每项 >= 2）。
             cost: 成本函数（定义见模块 docstring）：``"min_fuel"``（默认）、
                 ``"min_time"``、``"weighted"``、``"gtoc"``。
-            cost_weights: 仅 ``cost="weighted"`` 使用：``(w_dv, w_t)`` 两正数；
+            cost_weights: 仅 ``cost="weighted"`` 使用：``(w_dv, w_t)`` 两正数。
                 其余 cost 下必须为 None。
-            tof_bounds_s: None（TOF 固定为名义值；min_time/weighted 不合法）
+            tof_bounds_s: None（TOF 固定为名义值，min_time/weighted 不合法）
                 或 ``(lb, ub)`` 共用对或逐 leg ``(L, 2)``（``lb > 0``、
-                ``lb <= ub``）；给定则逐 leg TOF 进入决策变量（min_time/
+                ``lb <= ub``）。给定则逐 leg TOF 进入决策变量（min_time/
                 weighted 必须给定）。
             x0: 显式初猜 ``(n_var,)`` 扁平决策向量（布局见下）。
-            guess: ``"edelbaum"`` 逐 leg 闭式初猜；``None`` 冲量全零。
+            guess: ``"edelbaum"`` 逐 leg 闭式初猜。``None`` 冲量全零。
                 vinf 初猜恒为 ``1e-3 km/s × v_hat_body``（in/out 同向，规避等模
                 约束在 vinf =0 处梯度退化），TOF 初猜为名义值。
             ftol: SLSQP 目标容差。
             maxiter: SLSQP 最大迭代次数。
-            use_analytic_jac: True（默认）解析雅可比；False 退 SLSQP 数值差分。
+            use_analytic_jac: True（默认）解析雅可比。False 改用 SLSQP 数值差分。
             verbose: 是否打印 SLSQP 迭代信息。
 
         决策变量布局（``x`` 的拼接次序）::
@@ -1153,8 +1153,8 @@ class SimsFlanaganMultiLegProblem:
              逐 leg TOF (L，仅 tof_bounds_s 给定时)]
 
         Returns:
-            :class:`SimsFlanaganMultiLegSolution`；收敛失败以 SLSQP 结束码翻译
-            与后验闸门改判的 ``(status, cause, message)`` 三元组表达。
+            :class:`SimsFlanaganMultiLegSolution`。收敛失败以 SLSQP 结束码翻译
+            与后验检查改判的 ``(status, cause, message)`` 三元组表达。
         """
         require_rust_extension("propagate_kepler_py")
         n_legs = len(self._nodes)
@@ -1203,8 +1203,8 @@ class SimsFlanaganMultiLegProblem:
 
         x_start = self._ml_initial_guess(layout, x0=x0, guess=guess)
 
-        # 冲量变量盒：MVP 同款慷慨盒（按各 leg 名义 dt 算 cap_box）；vinf 变量
-        # 不设盒（±inf）；TOF 变量取调用方界。
+        # 冲量变量盒：与单 leg 相同的宽松盒（按各 leg 名义 dt 算 cap_box）。vinf 变量
+        # 不设盒（±inf）。TOF 变量取调用方界。
         lb = np.full(n_var, -np.inf)
         ub = np.full(n_var, np.inf)
         for leg in range(n_legs):
@@ -1279,7 +1279,7 @@ class SimsFlanaganMultiLegProblem:
         message = str(result.message)
         final = evaluated(result.x)
 
-        # 后验闸门（成功也要过，ADR 0020 红线）：全 leg 归一化匹配点残差、
+        # 后验检查（成功也要过，ADR 0020 硬性约束）：全 leg 归一化匹配点残差、
         # 全段 |Delta V|/cap、flyby 等模与转角裕度，任一超限改判不可行。
         eq_max = float(np.max(np.abs(final.eq[: 6 * n_legs])))
         cap_safe = np.where(final.cap_km_s > 0.0, final.cap_km_s, 1.0)
@@ -1300,7 +1300,7 @@ class SimsFlanaganMultiLegProblem:
         ):
             raw_max = max((float(np.max(np.abs(r))) for r in final.eq_raw), default=0.0)
             message = (
-                f"{message}；后验闸门未过：匹配点残差 max|c| = {eq_max:.3e}"
+                f"{message}。后验检查未过：匹配点残差 max|c| = {eq_max:.3e}"
                 f"（原始 {raw_max:.3e}，阈值 {_POST_EQ_TOL}），"
                 f"段界相对越界 max|Delta V|/cap = {over_max:.12f}"
                 f"（阈值 1 + {_POST_INEQ_RATIO_TOL}），"
@@ -1331,7 +1331,7 @@ class SimsFlanaganMultiLegProblem:
             if fe.v_eff <= 0.0:
                 r_p_km = float(np.inf)
             elif fe.delta >= float(np.pi):
-                r_p_km = 0.0  # delta=pi 的零退化极限（反平行 Vinf ⇔ r_p=0）
+                r_p_km = 0.0  # delta=pi 的零退化极限（Vinf 反平行对应 r_p=0）
             else:
                 r_p_km = float(flyby_pericenter_radius(fe.delta, fe.v_eff, node.mu_km3_s2))
             flyby_results.append(
@@ -1369,8 +1369,8 @@ class SimsFlanaganMultiLegProblem:
     ) -> _MultiLegLayout:
         """由（已校验的）段数、成本与 TOF 模式构建决策变量布局。
 
-        变量块偏移经 :class:`.multisegment.VariableLayout` 顺序登记（冲量
-        逐 leg 块 → vinf 块 → TOF 块）；成本/权重语义留在 SF 本层。
+        变量块偏移经 :class:`.multisegment.VariableLayout` 顺序登记（先冲量
+        逐 leg 块，再 vinf 块，最后 TOF 块）。成本/权重语义留在 SF 本层。
         """
         n_list_t = tuple(int(n) for n in n_list)
         flyby_nodes = tuple(i for i, nd in enumerate(self._nodes) if nd.kind == "flyby")
@@ -1396,7 +1396,7 @@ class SimsFlanaganMultiLegProblem:
 
     @staticmethod
     def _resolve_n_segments(n_segments: int | Sequence[int], n_legs: int) -> list[int]:
-        """段数归一为逐 leg 列表（int 均匀；序列每个 >= 2）。"""
+        """段数归一为逐 leg 列表（int 均匀，序列每个 >= 2）。"""
         if isinstance(n_segments, (str, bytes)):
             raise ValueError(f"n_segments 必须为 >= 2 的整数或其序列，得到 {n_segments!r}")
         if isinstance(n_segments, (int, np.integer)):
@@ -1425,7 +1425,7 @@ class SimsFlanaganMultiLegProblem:
     def _ml_initial_guess(
         self, layout: _MultiLegLayout, *, x0: npt.ArrayLike | None, guess: str | None
     ) -> npt.NDArray[np.floating]:
-        """初猜决策向量：显式 x0 优先；否则逐 leg Edelbaum/全零 + vinf 默认初猜。"""
+        """初猜决策向量：显式 x0 优先，否则逐 leg Edelbaum/全零 + vinf 默认初猜。"""
         if x0 is not None:
             arr = np.asarray(x0, dtype=float)
             if arr.shape != (layout.n_var,):
@@ -1528,9 +1528,9 @@ class SimsFlanaganMultiLegProblem:
     ) -> npt.NDArray[np.floating]:
         """段界 + flyby 转角不等式约束的解析雅可比（原始量纲，(Sigma n+n_fly, n_var)）。
 
-        段界行推广 MVP :meth:`SimsFlanaganProblem._ineq_jacobian`：质量链支集
-        扩为**全局时序**（``j < s`` 跨 leg）；``T'(r)`` 链支集由 ``spos`` 决定
-        （本 leg 冲量 + 本 leg 锚 vinf 变量列 + 本 leg TOF 列，零支集自然截断）；
+        段界行推广单 leg 问题 :meth:`SimsFlanaganProblem._ineq_jacobian`：质量链支集
+        扩为全局时序（``j < s`` 跨 leg）。``T'(r)`` 链支集由 ``spos`` 决定
+        （本 leg 冲量 + 本 leg 锚 vinf 变量列 + 本 leg TOF 列，零支集自然截断）。
         另加直接项 ``partial cap_s/partial TOF_leg = T(r_bar_s)/m_bar_s/n_leg/1000``（段长随
         TOF 线性伸缩）::
 
@@ -1551,7 +1551,7 @@ class SimsFlanaganMultiLegProblem:
             if grad_t != 0.0:
                 rhat = mid_pos[s] / float(r_mid[s])
                 dcap += scale * grad_t * (rhat @ spos[s]) / m_bar_s
-            # 质量链（全局时序 j < s；全局段序与冲量列序一致，前缀切片即可）。
+            # 质量链（全局时序 j < s，全局段序与冲量列序一致，前缀切片即可）。
             dcap[: 3 * s] += (scale * thrust_s / (c_kms * m_bar_s) * uhat[:s]).reshape(-1)
             if layout.tof_free:
                 dcap[layout.tof_off + leg] += thrust_s / m_bar_s / layout.n_list[leg] / 1000.0
@@ -1572,7 +1572,7 @@ class SimsFlanaganMultiLegProblem:
         *,
         with_sens: bool,
     ) -> _MultiLegEvaluation:
-        """传播失败试探点的深罚评估（同 MVP：目标罚大数、约束给深罚值）。"""
+        """传播失败试探点的深罚评估（与单 leg 相同：目标罚大数、约束给深罚值）。"""
         n_legs = len(layout.n_list)
         n_fly = len(layout.flyby_nodes)
         n_seg = dv_norms.shape[0]
@@ -1624,13 +1624,13 @@ class SimsFlanaganMultiLegProblem:
         *,
         with_sens: bool,
     ) -> _MultiLegEvaluation:
-        """多 leg 决策向量 → 目标/约束/雅可比/状态剖面的统一评估。
+        """对多 leg 决策向量统一评估目标、约束、雅可比与状态剖面。
 
-        等式约束 = 每 leg 6 维归一化匹配点残差 + 每 flyby 1 维等模；不等式 =
+        等式约束 = 每 leg 6 维归一化匹配点残差 + 每 flyby 1 维等模。不等式 =
         全部段（全局时序）``g_s = cap_s^2 - ||Delta V_s||^2`` + 每 flyby 1 维转角裕度。
         pass 与 matchpoint 组装来自 multisegment 框架
         （:func:`.multisegment.evaluate_chain`），flyby 节点约束复用
-        :func:`.multisegment.flyby_node_constraints`；ephemeris 档 + tof_free
+        :func:`.multisegment.flyby_node_constraints`。星历档 + tof_free
         时逐 leg 接跨 leg 窗口平移列（前序 leg TOF 平移本 leg 时间窗的星历
         灵敏度，conic 档时间不变恒不接）。
         """
@@ -1650,8 +1650,8 @@ class SimsFlanaganMultiLegProblem:
             else self._tof_nominal.copy()
         )
 
-        # ephemeris 档的逐 leg 起始绝对历元（出发历元 + 前序 leg 决策 TOF
-        # 前缀和，保证 leg 时序连续；conic 档为 None，逐 leg 传 None 即可）。
+        # 星历档的逐 leg 起始绝对历元（出发历元 + 前序 leg 决策 TOF
+        # 前缀和，保证 leg 时序连续。conic 档为 None，逐 leg 传 None 即可）。
         leg_t0 = (
             self._epoch_et_s + np.concatenate([[0.0], np.cumsum(tofs)[:-1]])
             if self._backend == "ephemeris"
@@ -1683,7 +1683,7 @@ class SimsFlanaganMultiLegProblem:
                 n = n_list[leg]
                 dt = float(tofs[leg]) / n
                 tof_col = layout.tof_off + leg if layout.tof_free else None
-                # 前向锚：leg 0 固定 departure；rendezvous 固定节点状态；flyby
+                # 前向锚：leg 0 固定 departure。rendezvous 固定节点状态。flyby
                 # 位置固定、速度含 vinf_out（锚灵敏度 [0_3; I_3]）。
                 if leg == 0:
                     anchor_f = self._departure.copy()
@@ -1696,7 +1696,7 @@ class SimsFlanaganMultiLegProblem:
                         anchor_f[3:] += vinf[leg - 1][1]
                         col = vinf_cols[leg - 1][1]
                         sens_f0[:, col : col + 3] = _B_IMPULSE
-                # 后向锚：末节点/rendezvous 固定状态；flyby 速度含 vinf_in。
+                # 后向锚：末节点/rendezvous 固定状态。flyby 速度含 vinf_in。
                 node_end = self._nodes[leg]
                 anchor_b = np.asarray(node_end.state, dtype=float).copy()
                 sens_b0 = np.zeros((6, n_var))
@@ -1705,7 +1705,7 @@ class SimsFlanaganMultiLegProblem:
                     col = vinf_cols[leg][0]
                     sens_b0[:, col : col + 3] = _B_IMPULSE
                 # 跨 leg 窗口平移列：前序 leg TOF 平移本 leg 整窗（前向锚窗随
-                # 前缀和平移；后向锚窗还含本 leg TOF——leg 末端历元随二者）。
+                # 前缀和平移。后向锚窗还含本 leg TOF，leg 末端历元取决于二者）。
                 shift_cols_f = None
                 shift_cols_b = None
                 if shift_active:
@@ -1763,7 +1763,7 @@ class SimsFlanaganMultiLegProblem:
         cap = thrust / m_bar * dt_seg / 1000.0
         ineq_seg = cap**2 - dv_norms**2
 
-        # -- flyby 约束（值 + 局部梯度；节点参数逐 flyby 显式给出）--
+        # -- flyby 约束（值 + 局部梯度，节点参数逐 flyby 显式给出）--
         flyby_evals: list[FlybyConstraintEval] = []
         for j in layout.flyby_nodes:
             node = self._nodes[j]

@@ -1,8 +1,8 @@
 """``NormalFormContext`` 构造与字段正确性测试。
 
-覆盖：L1–L5 均能成功构造；关键字段（LU/TU/VU、mu/mu_e/mu_m/mu_s、JD0、
-平动点位置、gamma、基础频率、中心流形频率、特征指数、历元、阶数）符合
-qiao 约定与物理直觉。
+L1–L5 均能成功构造。关键字段（LU/TU/VU、mu/mu_e/mu_m/mu_s、JD0、平动点
+位置、gamma、基础频率、中心流形频率、特征指数、历元、阶数）符合 qiao
+约定与物理直觉。
 """
 
 from __future__ import annotations
@@ -85,7 +85,7 @@ def test_base_frequencies_match_registered(earth_moon_system):
 
 
 def test_central_frequencies_vary_with_point(earth_moon_system):
-    """L1/L2/L3 的中心流形频率各不相同；L4/L5 也给出数值。"""
+    """L1/L2/L3 的中心流形频率各不相同。L4/L5 也给出数值。"""
     ctx_l1 = NormalFormContext(
         system=earth_moon_system,
         libration_point=LibrationPoint.L1,
@@ -113,7 +113,7 @@ def test_central_frequencies_vary_with_point(earth_moon_system):
 
 
 def test_characteristic_exponent_per_point(earth_moon_system):
-    """特征指数 lambda 与 constants.py 登记值一致；L1 最大、L3 最小。"""
+    """特征指数 lambda 与 constants.py 登记值一致。L1 最大、L3 最小。"""
     lambdas = {}
     for point in LibrationPoint:
         ctx = NormalFormContext(
@@ -183,7 +183,7 @@ def test_triangular_libration_positions(earth_moon_system, point, expected_y):
 def test_lp_state_uses_registered_gamma_values(earth_moon_system):
     """`_ephemeris._lp_state` 的共线点位置与 constants 登记的 gamma 同源（#800）。
 
-    `_ephemeris` 曾复制一份 gamma 表，收敛为 `libration_gamma` 后由本断言钉住
+    `_ephemeris` 曾复制一份 gamma 表，统一取 `libration_gamma` 后由本断言固定
     两条路径逐位一致。
     """
     from e2m2e.algorithm.normal_form._ephemeris import _lp_state
@@ -204,7 +204,7 @@ def test_lp_state_uses_registered_gamma_values(earth_moon_system):
 
 
 def test_qiao_anchor_values_pinned(earth_moon_system):
-    """qiao 对齐锚点的字面量逐位钉住（#800：有意固化，改值须同步对齐断言）。"""
+    """与 qiao 一致的锚点字面量逐位固定（#800：有意固化，改值须同步修改断言）。"""
     np.testing.assert_array_equal(
         BASE_FREQUENCIES,
         (0.99154828857, 0.07480066375, 0.92519871658, 1.00402177967),
@@ -287,7 +287,7 @@ def test_explicit_overrides_take_effect(earth_moon_system):
 
 def test_context_system_mu_preferred_over_default(earth_moon_system):
     """``System.mu``（若存在）应覆盖 constants.py 默认 mu。"""
-    # earth_moon_system 取 qiao 口径 mu（与 constants.py 的 MU 同值）；
+    # earth_moon_system 的 mu 取 qiao 的值（与 constants.py 的 MU 同值）。
     # 显式重设 system.mu 后构造 context，应拿到新 mu。
     earth_moon_system.mu = 0.0123
     ctx = NormalFormContext(
@@ -305,7 +305,7 @@ def test_context_system_mu_preferred_over_default(earth_moon_system):
 
 
 def test_seconds_to_tu_round_trip(earth_moon_system):
-    """秒 ↔ TU 互为逆运算。"""
+    """秒与 TU 相互换算，两个方向互为逆运算。"""
     ctx = NormalFormContext(
         system=earth_moon_system,
         libration_point=LibrationPoint.L1,

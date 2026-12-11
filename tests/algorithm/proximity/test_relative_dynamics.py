@@ -63,7 +63,7 @@ class TestTargetOrbit:
         np.testing.assert_allclose(state, orbit.states[10])
 
     def test_state_at_interpolated(self, circular_orbit):
-        """非网格点线性插值。"""
+        """非网格点谱线性插值。"""
         orbit, _ = circular_orbit
         target = TargetOrbit(orbit)
         t_mid = 0.5 * (orbit.times[10] + orbit.times[11])
@@ -148,7 +148,7 @@ class TestRelativeDynamics:
         rho_stm = stms[-1] @ rho0
         # 直接传播末态
         rho_direct = rhos_direct[-1]
-        # 两种积分路径（线性化 RK45 vs 绝对 STM）数值差异 ~5%，属正常
+        # 两种积分路径（线性化 RK45 与绝对 STM）数值差异 ~5%，属正常
         np.testing.assert_allclose(rho_stm, rho_direct, rtol=0.1, atol=1e-8)
 
     def test_relative_state_dataclass(self):

@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 """运行闭环 UKF 抵近观测（#964）。
 
-本脚本回答 #951 的问题：目标绝对状态 UKF 加测量更新能否在定轨界下维持
-十周期抵近观测。任务模型与 CR3BP 标称相对计划复用
+本脚本回答 #951 的问题：目标绝对状态 UKF 加测量更新能否在定轨误差界下维持
+十周期抵近观测。任务模型与 CR3BP 标称计划复用
 :mod:`scripts.research.proximity_mission_model`，UKF 复用
 :mod:`scripts.qiao_ukf` 的 13 个 Sigma 点实现，不另写滤波器。
 
@@ -20,7 +20,7 @@
 UKF 状态是目标地心 J2000 绝对位置与速度，单位 km 与 km/s。预测步把 13 个
 Sigma 点逐个用 #954 的全模型传播到下一测点，过程噪声按白噪声加速度构造。
 更新步在雷达与光学之间串行执行，各自是 2 维观测，光学按角度卷绕。追踪器
-自身状态视为已知，本票不建模追踪器的导航误差。
+自身状态视为已知，本 issue 不建模追踪器的导航误差。
 
 修正律
 ------
@@ -32,25 +32,25 @@ Sigma 点逐个用 #954 的全模型传播到下一测点，过程噪声按白�
 全模型下传播到 ``t_{k+1}``，把追踪器也传播到同一时刻，得到无脉冲的相对
 位置。对后验目标速度做 1 mm/s 的正向差分得到相对位置对脉冲的 3x3 响应
 矩阵，解出使相对位置命中期望值的脉冲。再传播追踪器，用实际相对位置
-残差做最多两次牛顿校正。实际残差超过 0.1 km 时中止该算例，门限内的
-小残差逐周期记录并照常施加。0.1 km 与 #963 的 100 m 终端位置门限一致。
+残差做最多两次牛顿校正。实际残差超过 0.1 km 时中止该算例，阈值内的
+小残差逐周期记录并照常施加。0.1 km 与 #963 的 100 m 终端位置阈值一致。
 
 末次修正后传播到任务终点，用后验目标速度把相对速度修正到标称终点相对
 速度。终端位置误差不受末次速度脉冲影响，单独报告。
 
-定轨界与噪声
+定轨误差界与噪声
 ------------
 
 初始协方差扫描取位置 0.1、1、10 km 与速度 1、10、100 mm/s。初始估计误差
-按同一组标准正态样本缩放，便于比较不同定轨界。测量噪声是传感器级噪声，
-与初始定轨界分开报告：雷达距离 100 m、距离率 10 mm/s，光学角度 30 角秒。
+按同一组标准正态样本缩放，便于比较不同定轨误差界。测量噪声是传感器级噪声，
+与初始定轨误差界分开报告：雷达距离 100 m、距离率 10 mm/s，光学角度 30 角秒。
 2 h 弧的后验精度落在扫描区间的低端，而不是把先验界当量测噪声。
 
 过程噪声取 #959 的差分光压量级。面质比差 0.01 m2/kg、Cr 1.5 时差分加速度
 约 7.05e-8 m/s2。按连续白噪声加速度构造离散 Q，位置块 ``sa^2 dt^3 / 3``，
 位置速度耦合块 ``sa^2 dt^2 / 2``，速度块 ``sa^2 dt``，三块都是 3 阶单位阵
 的倍数。该量级是保守假设，包含目标光压参数与面质比不确定性。按 #960 的 2 h 弧
-差分光压建议值 sigma_a 4.835e-6 m/s2 重跑 0.1/1、1/1、1/100 三个定轨界，
+差分光压建议值 sigma_a 4.835e-6 m/s2 重新运行 0.1/1、1/1、1/100 三个定轨误差界，
 四组算例全部丢失目标，终端位置误差 10 万至 6 亿 km，控制脉冲发散到
 7.7 至 3900 km/s。增大 Q 会放大近距离弧的 Sigma 点散布与控制增益，
 不能单独修复闭环。
@@ -66,10 +66,10 @@ Sigma 点逐个用 #954 的全模型传播到下一测点，过程噪声按白�
         --output /tmp/closed_loop.md --json /tmp/closed_loop.json
 
 已知边界：单历元、无追踪器导航误差、无目标机动、无相对论、无地球反照与
-热辐射、光压用炮弹模型。积分器用 PD45。IAS15 在约 44 天的力模型不连续处
+热辐射、光压用炮弹光压模型。积分器用 PD45。IAS15 在约 44 天的力模型不连续处
 （阴影开关无关，无阴影算例同样复现）步长塌缩，RK PD45 可以跨过。
 初始估计误差与量测噪声各取一个固定实现，不做
-蒙特卡洛。全模型十周期与九组定轨界是研究级长算例，默认 pytest 不运行。
+蒙特卡洛。全模型十周期与九组定轨误差界是研究级长算例，默认 pytest 不运行。
 """
 
 from __future__ import annotations
@@ -132,7 +132,7 @@ from scripts.research.proximity_mission_model import (  # noqa: E402
 __all__ = [
     "CaseResult",
     "FilterStep",
-    "OdBoundary",
+    "OdErrorBoundary",
     "SensorNoise",
     "StudyResult",
     "arc_offsets",
@@ -153,7 +153,7 @@ DEFAULT_EPOCH = "2026-01-01T00:00:00"
 #: 任务窗口，单位频闪周期。
 DEFAULT_PERIODS = 10.0
 
-#: 定轨界扫描，位置 km 与速度 mm/s。
+#: 定轨误差界扫描，位置 km 与速度 mm/s。
 DEFAULT_POSITION_SIGMA_KM = (0.1, 1.0, 10.0)
 DEFAULT_VELOCITY_SIGMA_MM_S = (1.0, 10.0, 100.0)
 
@@ -173,7 +173,7 @@ DEFAULT_PROCESS_NOISE_ACCEL_M_S2 = 7.05e-8
 TRUTH_SAMPLES_PER_PERIOD = 400
 
 #: 控制差分的速度扰动与牛顿迭代次数。实际相对位置残差超过 #963 的
-#: 100 m 终端位置门限时中止该算例，门限内的小残差逐周期记录并施加。
+#: 100 m 终端位置阈值时中止该算例，阈值内的小残差逐周期记录并施加。
 CONTROL_STEP_KM_S = 1.0e-6
 CONTROL_TOLERANCE_KM = 0.1
 CONTROL_ITERATIONS = 2
@@ -184,7 +184,7 @@ TRUTH_TOL = 1e-10
 FILTER_TOL = 1e-10
 DEFAULT_MAX_STEP = 3600.0
 
-#: 快速档参数。
+#: 快速模式参数。
 QUICK_GRID = 9
 QUICK_AMPLITUDE = 0.001
 QUICK_PERIODS = 2.0
@@ -268,8 +268,8 @@ def desired_relative_state_j2000(
 
 
 @dataclass(frozen=True)
-class OdBoundary:
-    """一组初始定轨界。
+class OdErrorBoundary:
+    """一组初始定轨误差界。
 
     Attributes:
         position_km: 位置 1-sigma，km。
@@ -362,14 +362,14 @@ class FilterStep:
 
 @dataclass(frozen=True)
 class CaseResult:
-    """一组定轨界的闭环结果。
+    """一组定轨误差界的闭环结果。
 
     Attributes:
-        boundary: 初始定轨界。
+        boundary: 初始定轨误差界。
         status: ``OK``、``FILTER_ERROR``、``CONTROL_ERROR`` 或 ``LOST``。
         message: 状态说明。
-        terminal_position_error_km: 终端相对位置相对标称的误差，km。
-        terminal_velocity_error_m_s: 终端相对速度相对标称的误差，m/s。
+        terminal_position_error_km: 终端相对位置偏离标称计划的误差，km。
+        terminal_velocity_error_m_s: 终端相对速度偏离标称计划的误差，m/s。
         terminal_error_lvlh: 终端相对状态误差，目标 LVLH 系，位置 km，
             速度 km/s，形状 ``(6,)``。
         terminal_distance_km: 终端真实相对距离，km。
@@ -388,7 +388,7 @@ class CaseResult:
         runtime_s: 本算例耗时，s。
     """
 
-    boundary: OdBoundary
+    boundary: OdErrorBoundary
     status: str
     message: str
     terminal_position_error_km: float
@@ -430,7 +430,7 @@ class StudyResult:
         nominal_total_dv_m_s: CR3BP 标称计划的四脉冲总速度增量，m/s。
         nominal_terminal_lvlh: 标称终端相对状态，目标 LVLH 系，位置 km，
             速度 km/s，形状 ``(6,)``。
-        cases: 各定轨界算例。
+        cases: 各定轨误差界算例。
         runtime_s: 脚本总耗时，s。
     """
 
@@ -452,11 +452,11 @@ class StudyResult:
     runtime_s: float
 
 
-def initial_covariance(boundary: OdBoundary) -> FloatArray:
-    """返回定轨界对应的对角初始协方差。
+def initial_covariance(boundary: OdErrorBoundary) -> FloatArray:
+    """返回定轨误差界对应的对角初始协方差。
 
     Args:
-        boundary: 初始定轨界。
+        boundary: 初始定轨误差界。
 
     Returns:
         形状 ``(6, 6)`` 的协方差，位置 km2，速度 (km/s)2。
@@ -1010,10 +1010,10 @@ def _visibility(
     spice: SPICEManager,
     corridor_scan_deg: Sequence[float],
 ) -> dict[float, float]:
-    """统计径向走廊可见性。
+    """统计径向走廊的可见比例。
 
     视线取目标到追踪器的方向，即追踪器减目标，与 #961 的
-    ``_relative_metrics`` 一致。可见性定义为该视线与目标当地径向的夹角
+    ``_relative_metrics`` 一致。可见比例定义为该视线与目标当地径向的夹角
     不超过走廊半角的采样比例。
     """
     relative = tracker_states - target_states
@@ -1041,7 +1041,7 @@ def _visibility(
 
 def _simulate_case(
     context: _Context,
-    boundary: OdBoundary,
+    boundary: OdErrorBoundary,
     sensor: SensorNoise,
     process_noise_accel_m_s2: float,
     pool: _PropagationPool,
@@ -1053,7 +1053,7 @@ def _simulate_case(
     keep_out_km: float,
     corridor_scan_deg: Sequence[float],
 ) -> CaseResult:
-    """执行一组定轨界的闭环仿真。"""
+    """执行一组定轨误差界的闭环仿真。"""
     started = time.perf_counter()
     sigma = _sigma_propagator(pool, FILTER_TOL)
     radar_covariance = sensor.radar_covariance()
@@ -1329,7 +1329,7 @@ def run_study(
     spice: SPICEManager,
     *,
     sensor: SensorNoise,
-    boundaries: Sequence[OdBoundary],
+    boundaries: Sequence[OdErrorBoundary],
     process_noise_accel_m_s2: float = DEFAULT_PROCESS_NOISE_ACCEL_M_S2,
     arc_hours: float = DEFAULT_ARC_HOURS,
     arc_points: int = DEFAULT_ARC_POINTS,
@@ -1338,14 +1338,14 @@ def run_study(
     noise_seed: int = 965,
     params: UkfParams | None = None,
 ) -> StudyResult:
-    """执行定轨界扫描并返回结果。
+    """执行定轨误差界扫描并返回结果。
 
     Args:
         mission: 任务模型。
         seed: 拟 DRO 种子。
         spice: 已加载设计内核的 SPICE 管理器。
         sensor: 传感器噪声。
-        boundaries: 初始定轨界序列。
+        boundaries: 初始定轨误差界序列。
         process_noise_accel_m_s2: 过程噪声加速度，m/s2。
         arc_hours: 每周期观测弧长，h。
         arc_points: 每弧测点数。
@@ -1502,12 +1502,12 @@ def _markdown(result: StudyResult) -> str:
     )
     lines.append(f"- 脚本总耗时：{result.runtime_s:.1f} s")
     lines.append("")
-    lines.append("## 定轨界扫描")
+    lines.append("## 定轨误差界扫描")
     lines.append("")
     lines.append(
         "| 位置 1-sigma km | 速度 1-sigma mm/s | 终端位置误差 km | 终端速度误差 m/s | "
-        f"总速度增量 m/s | 最小距离 km | 禁入球违约比例 | "
-        f"{mission.corridor_deg:g} 度可见性 | 状态 |"
+        f"总速度增量 m/s | 最小距离 km | 禁入球阈值比 | "
+        f"{mission.corridor_deg:g} 度可见比例 | 状态 |"
     )
     lines.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- |")
     for case in result.cases:
@@ -1537,7 +1537,7 @@ def _markdown(result: StudyResult) -> str:
         "状态 OK 表示闭环仿真完成，不代表满足 #963 的 100 m 终端位置判据。"
     )
     lines.append("")
-    lines.append("## 走廊可见性")
+    lines.append("## 走廊可见比例")
     lines.append("")
     header = (
         "| 位置 km | 速度 mm/s | "
@@ -1555,9 +1555,9 @@ def _markdown(result: StudyResult) -> str:
             f"| {case.boundary.position_km:g} | {case.boundary.velocity_mm_s:g} | {values} |"
         )
     lines.append("")
-    lines.append("可见性定义为追踪器到目标的视线与目标当地径向的夹角不超过走廊半角的采样比例。")
+    lines.append("可见比例定义为追踪器到目标的视线与目标当地径向的夹角不超过走廊半角的采样比例。")
     lines.append("")
-    lines.append("## 基线算例逐周期诊断")
+    lines.append("## 基准算例逐周期诊断")
     lines.append("")
     baseline = min(
         result.cases,
@@ -1588,23 +1588,23 @@ def _markdown(result: StudyResult) -> str:
     lines.append("")
     lines.append(
         "闭环在每个观测弧结束后用后验目标状态重算相对计划并施加一个脉冲。"
-        "初始定轨界只影响起始估计协方差与估计误差，测量更新在首个弧后把"
+        "初始定轨误差界只影响起始估计协方差与估计误差，测量更新在首个弧后把"
         "位置与速度误差压到传感器噪声对应的量级。"
     )
     lines.append(
         "终端位置误差反映控制律在十周期内跟踪 CR3BP 标称相对计划的能力，"
         "终端速度误差包含末次速度修正后的残余估计误差。禁入球违约与走廊"
-        "可见性按全任务稠密采样统计。"
+        "可见比例按全任务稠密采样统计。"
     )
     lines.append(
         "过程噪声敏感性：按 #960 的 sigma_a 4.835e-6 m/s2 重跑 0.1/1、"
-        "1/1、1/100 三个定轨界，四组算例全部丢失目标，终端位置误差 10 万"
+        "1/1、1/100 三个定轨误差界，四组算例全部丢失目标，终端位置误差 10 万"
         "至 6 亿 km，总速度增量 7.7 至 3900 km/s。增大 Q 会放大近距离"
         "Sigma 点散布与控制增益，形式协方差坍缩不是唯一原因。"
     )
     lines.append(
         "控制残差按实际传播后的相对位置误差逐周期记录，超过 0.1 km 时"
-        "中止该算例。0.1 km 与 #963 的 100 m 终端位置门限一致，门限内的"
+        "中止该算例。0.1 km 与 #963 的 100 m 终端位置阈值一致，阈值内的"
         "小残差照常施加，不中止算例。"
     )
     failed = [case for case in result.cases if case.status != "OK"]
@@ -1777,7 +1777,7 @@ def main(argv: list[str] | None = None) -> int:
     spice = SPICEManager()
     load_design_kernels(spice)
     boundaries = [
-        OdBoundary(position_km=position, velocity_mm_s=velocity)
+        OdErrorBoundary(position_km=position, velocity_mm_s=velocity)
         for position in position_sigmas
         for velocity in velocity_sigmas
     ]

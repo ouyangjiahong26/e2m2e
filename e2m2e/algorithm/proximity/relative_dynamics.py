@@ -319,7 +319,7 @@ class RelativeDynamics:
         delta x_ddot = f(x_target + delta x) - f(x_target)
 
         近距离时两式相减产生截断误差（Cuevas del Valle 2022）。
-        供对比验证用；实际传播建议用 :meth:`encke_eom`。
+        供对比验证用。实际传播建议用 :meth:`encke_eom`。
 
         Args:
             t: 时间
@@ -345,7 +345,7 @@ class RelativeDynamics:
             ``a_grav(r + delta r) - a_grav(r) = -mu/|r|^3 [f(q)·q·r + g(q)·delta r]``
 
         其中 ``q = (2r·delta r + |delta r|^2)/|r|^2``，
-        ``f(q) = ((1+q)^(-3/2) - 1)/q`` （q→0 时 f→-3/2，用级数展开），
+        ``f(q) = ((1+q)^(-3/2) - 1)/q`` （q 趋于 0 时 f 趋于 -3/2，用级数展开），
         ``g(q) = (1+q)^(-3/2)``。
 
         Args:
@@ -462,7 +462,7 @@ class RelativeDynamics:
         Returns:
             相对状态导数 ``[delta v, delta a]``
         """
-        # 当前用牛顿式；Encke 星历版留后续（需访问 ForceModel 各力分量）
+        # 当前用牛顿式。Encke 星历版留后续（需访问 ForceModel 各力分量）
         return self.nonlinear_eom(t, rho)
 
     # ------------------------------------------------------------------
@@ -696,7 +696,7 @@ class RelativeDynamics:
 def _encke_f(q: float) -> float:
     """Encke 函数 f(q) = ((1+q)^(-3/2) - 1) / q。
 
-    q→0 时极限为 -3/2。用泰勒展开避免 0/0：
+    q 趋于 0 时极限为 -3/2。用泰勒展开避免 0/0：
     f(q) approx -3/2 + 15/8 q - 35/16 q^2 + ...
     """
     if abs(q) < 1e-6:

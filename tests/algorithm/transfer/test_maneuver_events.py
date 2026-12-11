@@ -1,17 +1,17 @@
-"""机动事件结构化契约测试（#575）：`maneuver_events` 事件列表。
+"""机动事件结构化的接口约定测试（#575）：`maneuver_events` 事件列表。
 
 事件 schema：``kind``（departure/perilune/arrival/…）+ ``t_sec``（TLI 起算
 秒，与 trajectory_times 同基准）+ ``dv_km_s``（该次脉冲大小）+ ``note``。
 
-填充规则（#575 契约）：
+填充规则（#575 约定）：
 - HMN：departure + arrival 两条（到达点即近月点，不另发 perilune）
 - LGA/WSB：departure + perilune + arrival 三条，perilune 的 dv_km_s = 0
-  （飞越段无脉冲；速度折点是精化的隐式修正，ADR 0040 不计入 Delta v 收账）
+  （飞越段无脉冲，速度折点是精化的隐式修正，ADR 0040 不计入 Delta v）
 - low_thrust：连续推进无脉冲语义，事件列表为空
 - 搜索零结果：事件列表为空
 
-预期值一律来自独立真值：HMN 用 hohmann 解析解；LGA/WSB 用合成候选的
-已知字段（无量纲 × 特征量换算是 docstring 契约，非实现复算）。
+预期值一律来自独立真值：HMN 用 hohmann 解析解。LGA/WSB 用合成候选的
+已知字段（无量纲 × 特征量换算是 docstring 的约定，非实现复算）。
 """
 
 from __future__ import annotations
@@ -60,7 +60,7 @@ def _make_leo_departure_dim(system):
 
 
 def _fake_arrival_arc(system, n: int = 10) -> SimpleNamespace:
-    """精化到达弧替身：从近月点延续到到达（形状满足拼接契约即可）。"""
+    """精化到达弧替身：从近月点延续到到达（形状满足拼接约定即可）。"""
     tu = system.characteristic_time
     remaining_dim = (1.0 - PERILUNE_FRACTION) * (TOF_SEC / tu)
     states = np.tile(np.array([0.9, 0.1, 0.0, 0.0, 1.2, 0.0]), (n, 1))
@@ -182,15 +182,15 @@ class TestLgaManeuverEvents:
         assert events[1].t_sec == pytest.approx(TOF_SEC * PERILUNE_FRACTION, rel=1e-9)
 
     def test_perilune_time_matches_trajectory_join_point(self, result):
-        """perilune.t_sec 与轨迹出发段末值（拼接点时刻）一致。"""
+        """perilune.t_sec 与轨迹出发段末值（衔接点时刻）一致。"""
         times = np.asarray(result.trajectory_times)
         events = result.maneuver_events
-        # 出发段 200 采样，拼接点 = times[199]
+        # 出发段 200 采样，衔接点 = times[199]
         assert events[1].t_sec == pytest.approx(times[199], rel=1e-9)
         assert times[-1] == pytest.approx(TOF_SEC, rel=1e-9)
 
     def test_dv_matches_details_legacy_fields(self, result, monkeypatch):
-        """dv_km_s 与 details 旧字段同值；perilune 不计脉冲（dv=0）。"""
+        """dv_km_s 与 details 旧字段同值。perilune 不计脉冲（dv=0）。"""
         system = CR3BPSystem(mu=MU, primary="Earth", secondary="Moon")._with_default_scales()
         vu = system.characteristic_velocity
         events = result.maneuver_events
@@ -265,14 +265,14 @@ class TestWsbManeuverEvents:
         assert events[1].t_sec == pytest.approx(TOF_SEC * PERILUNE_FRACTION, rel=1e-9)
 
     def test_perilune_time_matches_trajectory_join_point(self, result):
-        """perilune.t_sec 与轨迹出发段末值（拼接点时刻）一致。"""
+        """perilune.t_sec 与轨迹出发段末值（衔接点时刻）一致。"""
         times = np.asarray(result.trajectory_times)
         events = result.maneuver_events
         assert events[1].t_sec == pytest.approx(times[199], rel=1e-9)
         assert times[-1] == pytest.approx(TOF_SEC, rel=1e-9)
 
     def test_dv_conventions(self, result, monkeypatch):
-        """出发 ×BCR4BP VU、到达 ×CR3BP VU（#566 收账约定），与 details 一致。"""
+        """出发 ×BCR4BP VU、到达 ×CR3BP VU（#566 约定的计入方式），与 details 一致。"""
         from e2m2e.algorithm.dynamics.bcr4bp_system import BCR4BPSystem
 
         vu_bcr4 = BCR4BPSystem.earth_moon().characteristic_velocity

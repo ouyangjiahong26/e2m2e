@@ -2,11 +2,11 @@
 
 
 ``Catalog`` 是接口层的轨道库类：catalog 数据管理（query/get/delete/tag/
-export/sweep/terminology）与族生成（``orbit_family_generation``——
-``catalog_sweep`` 是它的批量编排，两者共用同一个 Rust 族生成内核）。
-MCP/CLI/sidecar 经单一工具清单到达这些方法；进程内调用方从
+export/sweep/terminology）与族生成。族生成入口是 ``orbit_family_generation``，
+``catalog_sweep`` 是它的批量编排，两者共用同一个 Rust 族生成内核。
+MCP/CLI/sidecar 经单一工具清单到达这些方法。进程内调用方从
 ``Facade().catalog`` 取实例或直接构造（ADR 0043，ADR 0014 决策 2 的
-类分家）。
+类拆分）。
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ if TYPE_CHECKING:
 
 
 # ---------------------------------------------------------------------------
-# 记录 ↔ 响应翻译、过滤构造、sweep 网格展开
+# 记录与响应的相互翻译、过滤构造、sweep 网格展开
 # ---------------------------------------------------------------------------
 
 
@@ -126,7 +126,7 @@ def _summary_kwargs(
     """摘要公共字段（索引行与记录元数据两种来源共用）。
 
     transfer 维度（#574）两种来源都归一在 identity 顶层：索引行直接带
-    列值；记录元数据经 ``_summary_from_meta`` 从 ``scalars`` 提取后合入。
+    列值。记录元数据经 ``_summary_from_meta`` 从 ``scalars`` 提取后合入。
     分类学标签（#581）随 ``classification`` 走，未打标记录为 None。
     轨道类别（ADR 0068）同走 ``classification``，未分类记录为 None。
     族维度（ADR 0045）：``family_id``/``member_index`` 随 identity 顶层走。
@@ -158,7 +158,7 @@ def _summary_kwargs(
 
 
 def _summary_from_index(summary: dict[str, Any]) -> CatalogRecordSummary:
-    """索引行摘要 → 响应模型。"""
+    """把索引行摘要翻译为响应模型。"""
     return CatalogRecordSummary(
         **_summary_kwargs(
             identity=summary,
@@ -168,7 +168,7 @@ def _summary_from_index(summary: dict[str, Any]) -> CatalogRecordSummary:
 
 
 def _summary_from_meta(meta: dict[str, Any]) -> CatalogRecordSummary:
-    """记录元数据 → 摘要响应模型（族维度与索引用同一份顶层推导）。
+    """把记录元数据翻译为摘要响应模型（族维度与索引用同一份顶层推导）。
 
     transfer 维度从 ``scalars`` 提取归一到 identity 顶层（与索引行同形）。
     """
@@ -188,7 +188,7 @@ def _summary_from_meta(meta: dict[str, Any]) -> CatalogRecordSummary:
 
 
 def _record_to_response(record: Any) -> CatalogRecordResponse:
-    """完整记录 → 响应模型（含数组段，numpy 值）。"""
+    """把完整记录翻译为响应模型（含数组段，numpy 值）。"""
     meta = record.meta
     summary = _summary_from_meta(meta)
     return CatalogRecordResponse(
@@ -255,7 +255,7 @@ def _sweep_grid_mode(request: CatalogSweepRequest, selection: str) -> str:
 def _sweep_family_request(
     selection: str, libration_point: int | None, **kwargs: Any
 ) -> FamilyGenerationRequest:
-    """构造扫描点请求；不绑定平动点的族不携带 ``libration_point`` 字段。"""
+    """构造扫描点请求。不绑定平动点的族不携带 ``libration_point`` 字段。"""
     if libration_point is not None:
         kwargs["libration_point"] = libration_point
     return FamilyGenerationRequest(orbit_type=selection, **kwargs)
@@ -265,8 +265,8 @@ def _expand_sweep_points(request: CatalogSweepRequest) -> list[_SweepPlanPoint]:
     """把扫描参数空间展开为参数点序列（族请求 + 主参数标签）。
 
     网格 = 族 × 平动点 × 主参数维度：nrho 一维扫 perilune_heights_max_km，
-    其余共线/三角族扫 max_amplitudes_km；能量窗口维扫 jacobi_windows（族
-    延拓范围取各族默认值，不叠振幅网格）；lissajous 扫面内×面外二维振幅
+    其余共线/三角族扫 max_amplitudes_km。能量窗口维扫 jacobi_windows（族
+    延拓范围取各族默认值，不叠振幅网格）。lissajous 扫面内×面外二维振幅
     笛卡尔积（相位取请求默认值）。每点经 ``FamilyGenerationRequest`` 校验，
     非法点在此抛 ``INVALID_PARAMS`` 的 ``OrbitError``（#892），模型校验失败照常
     经 ``ValidationError`` 上浮。
@@ -359,7 +359,7 @@ def _expand_sweep_points(request: CatalogSweepRequest) -> list[_SweepPlanPoint]:
 
 
 def _family_entry_kwargs(request: FamilyGenerationRequest) -> dict[str, Any]:
-    """族请求模型 → 算法层族生成入口的关键字参数。"""
+    """把族请求模型翻译为算法层族生成入口的关键字参数。"""
     selection = request.orbit_type
     if selection == "halo":
         return {"max_amplitude_km": request.max_amplitude_km}
@@ -409,7 +409,7 @@ def _family_generation_payload(
 ) -> FamilyGenerationResponse:
     """把算法层成功或软失败统一投影为接口层专属响应。
 
-    分类学标签（#581，ADR 0042）对全体成员实测打标后去重；拟周期
+    分类学标签（#581，ADR 0042）对全体成员实测打标后去重。拟周期
     （lissajous）与不在分类学内的族按映射表为空表。
     """
     from .catalog_ingest import stamp_taxonomy_labels
@@ -452,10 +452,10 @@ def _family_generation_payload(
 class Catalog:
     """轨道库接口类（ADR 0043 决策 2）：数据管理 + 批量生成。
 
-    ``Catalog(config=Config(...))`` 构造注入配置；进程内调用方通常经
+    ``Catalog(config=Config(...))`` 构造注入配置。进程内调用方通常经
     ``Facade().catalog`` 取同一实例。``auto_ingest`` 与
     ``load_record_ephemeris`` 是同包任务方法（Facade 的 design/control/
-    transfer 自动入库与 input_record_id 输入解析）的接缝，非 MCP 工具。
+    transfer 自动入库与 input_record_id 输入解析）的接口，非 MCP 工具。
     """
 
     def __init__(self, config: Config | None = None) -> None:
@@ -472,7 +472,7 @@ class Catalog:
         """运行配置（只读视图）。"""
         return self._config
 
-    # ---- 库目录与自动入库（ADR 0031、ADR 0047；Facade 任务方法的接缝）----
+    # ---- 库目录与自动入库（ADR 0031、ADR 0047，Facade 任务方法的接口）----
 
     def _open_catalog(self) -> CatalogStore:
         """懒打开库目录（首次使用时才产生目录副作用）。
@@ -493,9 +493,9 @@ class Catalog:
         return self._catalog_store
 
     def auto_ingest(self, builder: Callable[[], tuple[dict, dict[str, Any]] | None]) -> str | None:
-        """单条产物自动入库（ADR 0031 决策 8；Facade 任务方法经此接缝入库）。
+        """单条结果数据自动入库（ADR 0031 决策 8，Facade 任务方法经此接口入库）。
 
-        无产物（站保星历缺失）返回 None；入库失败抛
+        无结果数据（站保星历缺失）返回 None。入库失败抛
         ``CATALOG_WRITE_FAILED``，不静默降级、不冒名为计算失败（ADR 0020）。
         """
         if not self._config.catalog_enabled:
@@ -515,11 +515,11 @@ class Catalog:
         self,
         builder: Callable[[], tuple[str, list[tuple[dict, dict[str, Any]]]] | None],
     ) -> str | None:
-        """族产物逐成员自动入库（ADR 0045：一轨一记录），返回 family_id。
+        """族结果数据逐成员自动入库（ADR 0045：一轨一记录），返回 family_id。
 
-        无产物（零成员）返回 None。逐条写入、无跨记录事务（决策 7）：
+        无结果数据（零成员）返回 None。逐条写入、无跨记录事务（决策 7）：
         中途失败时已写成员保留（诚实的部分结果）并抛
-        ``CATALOG_WRITE_FAILED``；运行级溯源随每条成员走，同一 builder
+        ``CATALOG_WRITE_FAILED``。运行级溯源随每条成员走，同一 builder
         单点写入，不会漂移（决策 2）。
         """
         if not self._config.catalog_enabled:
@@ -560,7 +560,7 @@ class Catalog:
         return record.meta, table
 
     def _get_record(self, record_id: str) -> Any:
-        """取完整记录；不存在抛 ``RECORD_NOT_FOUND``，记录损坏抛 ``CATALOG_READ_FAILED``。"""
+        """取完整记录。不存在抛 ``RECORD_NOT_FOUND``，记录损坏抛 ``CATALOG_READ_FAILED``。"""
         try:
             return self._open_catalog().get(record_id)
         except RecordNotFoundError as exc:
@@ -569,7 +569,7 @@ class Catalog:
             raise _catalog_read_failed(exc) from exc
 
     def _ingest_sweep_outcome(self, outcome: Any, family_request: Any) -> str | None:
-        """扫描单点结果逐成员入库，返回 family_id；硬失败点（result=None）无记录。"""
+        """扫描单点结果逐成员入库，返回 family_id。硬失败点（result=None）无记录。"""
         result = outcome.result
         if result is None:
             return None
@@ -593,14 +593,14 @@ class Catalog:
     ) -> FamilyGenerationResponse:
         """轨道族生成（二档）。
 
-        Pydantic 模型校验 → 按 orbit_type 分派到算法层族生成入口 →
-        结构化错误。十五族均已实现，成功返回统一容器
-        ``FamilyGenerationResponse``（兼容 ``OrbitFamily`` 读取接口）；
+        先做 Pydantic 模型校验，再按 orbit_type 分派到算法层族生成入口，失败
+        以结构化错误报出。十五族均已实现，成功返回统一容器
+        ``FamilyGenerationResponse``（兼容 ``OrbitFamily`` 读取接口）。
         Lissajous 是拟周期参数采样，族上显式标注
         ``periodicity=quasi-periodic``。软失败使用同一响应保留部分族。
         ``progress_callback(fraction, message)`` 上报阶段级进度。多数族
         是单次 Rust 调用，周期倍化两族由 Python 分岔定位、起链加多次
-        PAL 调用组成，两类都只报起止两端；逐成员进度待 Rust 侧通道。
+        PAL 调用组成，两类都只报起止两端。逐成员进度待 Rust 侧通道。
         """
         try:
             request = FamilyGenerationRequest(**params)
@@ -832,7 +832,7 @@ class Catalog:
 
     @mcp_exposed(request_model=CatalogGetRequest)
     def catalog_get(self, **params) -> CatalogRecordResponse:
-        """按 record_id 取完整记录（含数组段）；不存在抛 ``RECORD_NOT_FOUND``。"""
+        """按 record_id 取完整记录（含数组段）。不存在抛 ``RECORD_NOT_FOUND``。"""
         try:
             request = CatalogGetRequest(**params)
         except ValidationError as exc:
@@ -842,7 +842,7 @@ class Catalog:
 
     @mcp_exposed(request_model=CatalogDeleteRequest)
     def catalog_delete(self, **params) -> CatalogDeleteResponse:
-        """按 record_id 删除记录（文件与索引条目）；删除不可撤销。"""
+        """按 record_id 删除记录（文件与索引条目）。删除不可撤销。"""
         try:
             request = CatalogDeleteRequest(**params)
             self._open_catalog().delete(request.record_id)
@@ -862,7 +862,7 @@ class Catalog:
 
     @mcp_exposed(request_model=CatalogTagRequest)
     def catalog_tag(self, **params) -> CatalogTagResponse:
-        """写教学标注入 JSON 记录（随文件走）；tags 整体替换，note=None 保留。"""
+        """写教学标注入 JSON 记录（随文件走）。tags 整体替换，note=None 保留。"""
         try:
             request = CatalogTagRequest(**params)
             meta = self._open_catalog().tag(request.record_id, request.tags, request.note)
@@ -881,7 +881,7 @@ class Catalog:
 
     @mcp_exposed(request_model=CatalogExportRequest)
     def catalog_export(self, **params) -> CatalogExportResponse:
-        """把查询子集打包导出（标注随包）；包可直接作为库打开。"""
+        """把查询子集打包导出（标注随包）。包可直接作为库打开。"""
         try:
             request = CatalogExportRequest(**params)
         except ValidationError as exc:
@@ -893,7 +893,7 @@ class Catalog:
         return CatalogExportResponse(
             status=ConvergenceState.CONVERGED,
             cause=FailureCause.NONE,
-            message=f"导出完成：{len(record_ids)} 条记录 → {request.dest}",
+            message=f"导出完成：{len(record_ids)} 条记录，写入 {request.dest}",
             dest=request.dest,
             record_ids=record_ids,
             exported_count=len(record_ids),
@@ -932,7 +932,7 @@ class Catalog:
         """参数空间扫描批量生成并入库（编排复用 ADR 0029 的 Rust 族生成）。
 
         网格 = 族 × 平动点 × 主参数维度（一维振幅/近月点高度、能量窗口、
-        lissajous 二维振幅，三选一）；月心族 direct_prograde_orbit 不带平动点维度。部分
+        lissajous 二维振幅，三选一）。月心族 direct_prograde_orbit 不带平动点维度。部分
         参数点失败时已产出的记录保留，失败原因逐点可查（ADR 0020 软失败
         语义）。
         """

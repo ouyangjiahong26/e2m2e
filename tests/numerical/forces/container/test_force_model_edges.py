@@ -67,7 +67,7 @@ def test_propagate_backward_rejects_t_eval_out_of_bounds():
 
 
 def test_propagate_with_stm_returns_kinematic_stm():
-    """with_stm=True 返回 STM；恒力下 STM 为纯运动学 [[I, tI],[0, I]]。
+    """with_stm=True 返回 STM。恒力下 STM 为纯运动学 [[I, tI],[0, I]]。
 
     无外力（自由质点）时 partial a/partial r = 0、partial a/partial v = 0，STM 退化为
     [[I, t·I], [0, I]]。

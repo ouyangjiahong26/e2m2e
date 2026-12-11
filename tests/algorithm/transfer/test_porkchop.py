@@ -64,7 +64,7 @@ class TestPorkchopGrid:
         np.testing.assert_allclose(data.total, data.dv1 + data.dv2)
 
     def test_nonnegative_and_has_valley(self, leo_geo):
-        """LEO→GEO 网格：Delta V 非负，且存在明显的低 Delta V 谷区（霍曼附近）。"""
+        """LEO 到 GEO 的转移网格：Delta V 非负，且存在明显的低 Delta V 谷区（霍曼附近）。"""
         dep, arr = leo_geo
         t_dep = np.linspace(0.0, 3600.0, 8)
         tof = np.linspace(3600.0, 5 * 3600.0, 20)  # 霍曼转移约 5.26 h 附近放宽

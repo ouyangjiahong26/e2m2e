@@ -1,7 +1,7 @@
 //! NRLMSISE-00 系数表（Picone et al. 2002 模型规格的官方 NRL 数据）。
 //!
 //! 数据来源：NRLMSISE-00 官方模型分布（NRL 公有领域，U.S. Government work，
-//! 17 U.S.C. §105）；数值转录自 Dominik Brodowski 的公有领域 C 参考实现
+//! 17 U.S.C. §105）。数值转录自 Dominik Brodowski 的公有领域 C 参考实现
 //! `nrlmsise-00_data.c`（release 20041227）。系数按 GLTD7BK / LOWER7 /
 //! POWER7 数据块原样转录，逐点与参考实现一致（浮点字面量未做舍入）。
 //!

@@ -1,10 +1,10 @@
-"""CR3BP 周期轨道生成：``design_orbit`` 链路的初猜段，按族拆分。
+"""CR3BP 周期轨道生成：``design_orbit`` 计算流程的初猜段，按族拆分。
 
 原单文件 ``cr3bp_orbits.py`` 按轨道族拆为子模块：``walk``（族行走、
 错误类型与共享度量）、``dro``、``ro``、``halo``、``nrho``、``axial``、
 ``lissajous``、``lyapunov``、``triangular``（short_period_orbit/long_period_orbit/Horseshoe）、
 ``vertical``。
-本包入口 eager re-export 全部公开设计入口，外部导入面与拆分前一致。
+本包入口直接重新导出全部公开设计入口，外部导入面与拆分前一致。
 """
 
 from .axial import design_axial, design_axial_family

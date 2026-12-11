@@ -2,20 +2,20 @@
 
 对应 qiao 仓库的 ``poly_operator`` （符号 / 混合系数）和
 ``list_operator`` （数值时间系列系数）两组辅助函数，但只取需要的
-子集——``expr2poly``、``poly2expr``、``poly_poisson``、
+子集，即 ``expr2poly``、``poly2expr``、``poly_poisson``、
 ``poly_simplify`` 与对应的 ``polylist_*`` 数值版本。
 
 约定：
 
 - 多项式 dict 的幂次向量固定为 ``(n1, n2, n3, n4, n5, n6)``，
-  对应 ``(q1, q2, q3, p1, p2, p3)``；
+  对应 ``(q1, q2, q3, p1, p2, p3)``。
 - 系数可以是 sympy 符号、纯数值（``int``/``float``）、或长度为 ``M`` 的
-  一维 ``numpy.ndarray`` （数值时间序列）；
+  一维 ``numpy.ndarray`` （数值时间序列）。
 - 零多项式统一表示为 ``{(0, 0, 0, 0, 0, 0): 0}`` （或长度 ``M`` 的零数组）。
 
 本模块属于 ``normal_form`` 包内部基础设施，只被同包的
 ``legendre`` / ``hamiltonian`` / ``reducer`` 调用，不对用户
-直接暴露——上游接口请走 ``legendre`` 与 ``hamiltonian``。
+直接暴露。上游接口请走 ``legendre`` 与 ``hamiltonian``。
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ Backend = Literal["rust", "python"]
 
 
 def _zero_like(coef: object) -> object:
-    """返回与 ``coef`` 同类型的“零”，支持 sympy、Python 数值与 ndarray。"""
+    """返回与 ``coef`` 同类型的零值，支持 sympy、Python 数值与 ndarray。"""
     if isinstance(coef, np.ndarray):
         return np.zeros_like(coef)
     return 0
@@ -49,8 +49,8 @@ def _zero_like(coef: object) -> object:
 def _is_zero(coef: object, tol: float = 0.0) -> bool:
     """判断系数是否在数值上为零。
 
-    对 ``ndarray`` 而言，只要存在分量绝对值大于 ``tol`` 即视为非零；
-    对 Python ``complex`` 按模长；对 sympy / 实数值直接比较。
+    对 ``ndarray`` 而言，只要存在分量绝对值大于 ``tol`` 即视为非零。
+    对 Python ``complex`` 按模长。对 sympy / 实数值直接比较。
     ``tol`` 取 ``0`` 时即严格相等。
     """
     if isinstance(coef, np.ndarray):
@@ -92,7 +92,7 @@ def keys_by_order(
 ) -> dict[int, list[tuple[int, ...]]]:
     """按总阶数分组返回幂次键。
 
-    默认 ``backend='rust'``；``backend='python'`` 仅作显式等价性对照。
+    默认 ``backend='rust'``。``backend='python'`` 仅作显式等价性对照。
     """
     if backend not in ("rust", "python"):
         raise ValueError("backend 须为 'rust' 或 'python'")
@@ -129,7 +129,7 @@ def trim_degree(
 ) -> dict[tuple[int, ...], object]:
     """截断总阶数大于 ``max_degree`` 的项。
 
-    默认 ``backend='rust'``（数值系数）；含 sympy 符号系数时自动走 Python
+    默认 ``backend='rust'``（数值系数）。含 sympy 符号系数时自动走 Python
     参照路径。``backend='python'`` 仅作显式等价性对照。
     """
     if backend not in ("rust", "python"):
@@ -166,7 +166,7 @@ def _trim_degree_python(
 
 
 # ---------------------------------------------------------------------------
-# sympy 符号 ↔ dict 转换
+# sympy 符号与 dict 的相互转换
 # ---------------------------------------------------------------------------
 
 
@@ -174,19 +174,19 @@ def expr2poly(
     expr: object,
     variables: tuple[object, ...] | None = None,
 ) -> dict[tuple[int, ...], object]:
-    """把 sympy 表达式分解为幂次向量 → 系数 的 dict。
+    """把 sympy 表达式分解为幂次向量对应系数的 dict。
 
     与 qiao ``expr2poly`` 等价，使用 ``sp.Poly`` 提取单项式系数。
     零多项式返回 ``{(0,) * 6: 0}``。
 
     Args:
         expr: sympy 表达式。
-        variables: 6 个 sympy 符号；默认 ``(q1, q2, q3, p1, p2, p3)``。
-            ``None`` 时从 ``expr`` 中按名 ``q1, q2, q3, p1, p2, p3`` 解析；
+        variables: 6 个 sympy 符号。默认 ``(q1, q2, q3, p1, p2, p3)``。
+            ``None`` 时从 ``expr`` 中按名 ``q1, q2, q3, p1, p2, p3`` 解析。
             若 expr 中仍有同名以外的自由符号，多出的会被并入变量顺序中。
 
     Returns:
-        幂次向量 → 系数 dict。
+        幂次向量对应系数的 dict。
     """
     import sympy as sp
 
@@ -195,7 +195,7 @@ def expr2poly(
 
     if variables is None:
         # 从 expr.free_symbols 中按名 (q1, q2, q3, p1, p2, p3) 解析
-        # 已有实例；缺失的位补齐（sympy.symbols 默认是 real=True）。
+        # 已有实例。缺失的位补齐（sympy.symbols 默认是 real=True）。
         name_to_sym = {s.name: s for s in getattr(expr, "free_symbols", set())}
         variables_list: list[object] = []
         for name in ("q1", "q2", "q3", "p1", "p2", "p3"):
@@ -224,7 +224,7 @@ def poly2expr(
     poly: Mapping[tuple[int, ...], object],
     variables: tuple[object, ...] | None = None,
 ) -> object:
-    """幂次向量 → 系数 dict 反向组装为 sympy 表达式。
+    """把幂次向量对应系数的 dict 反向组装为 sympy 表达式。
 
     对应 qiao ``poly2expr``。零项跳过。
     """
@@ -258,22 +258,22 @@ def poly_subs(
 ) -> dict[tuple[int, ...], object]:
     """多项式变量替换：把每个旧变量替换为 ``subs_map`` 给出的表达式。
 
-    用于 H→QF 映射（Code09）：``subs_map`` 把旧坐标 ``(x1..x6)`` 映到
+    用于 H 到 QF 的映射（Code09）：``subs_map`` 把旧坐标 ``(x1..x6)`` 映到
     新坐标 ``(q1..p3)`` 的线性组合 ``X = B·Y``，即
-    ``subs_map[x_i] = Sigma_j B[i,j]·y_j``，其中 ``y_j`` **必须命名为**
+    ``subs_map[x_i] = Sigma_j B[i,j]·y_j``，其中 ``y_j`` 必须命名为
     ``q1, q2, q3, p1, p2, p3``。替换后展开、按这套新变量的幂次重排系数。
 
     系数可以是 sympy 表达式（含 B 元素符号）或数值/ndarray（此时
     ``subs_map`` 的值也应是同形数值/符号，sympy 会广播）。
 
     Args:
-        poly: 幂次向量 → 系数 dict（变量为 ``subs_map`` 的键，即旧变量）。
-        subs_map: 旧变量符号 → 新变量表达式的映射。新变量必须命名为
-            ``q1, q2, q3, p1, p2, p3``——否则会被 :func:`expr2poly`
+        poly: 幂次向量对应系数的 dict（变量为 ``subs_map`` 的键，即旧变量）。
+        subs_map: 旧变量符号对应新变量表达式的映射。新变量必须命名为
+            ``q1, q2, q3, p1, p2, p3``，否则会被 :func:`expr2poly`
             误当常数，本函数会对此做校验并抛 :class:`ValueError`。
 
     Returns:
-        替换后的幂次向量 → 系数 dict（变量为新变量 ``q1..p3``）。
+        替换后的幂次向量对应系数的 dict（变量为新变量 ``q1..p3``）。
 
     Raises:
         ValueError: ``subs_map`` 值中出现了非 ``q1..p3`` 命名的自由符号。
@@ -282,7 +282,7 @@ def poly_subs(
 
     # 校验：替换后表达式的自由符号只能含 q1..p3（其余符号当作系数，
     # 如 B 矩阵元素 b_ij）。若出现其他坐标名（如 y1），说明调用方
-    # 用错了命名——expr2poly 会把它误当常数，静默返回错误结果。
+    # 用错了命名，expr2poly 会把它误当常数，静默返回错误结果。
     allowed_coord_names = {"q1", "q2", "q3", "p1", "p2", "p3"}
     disallowed_coord_names = {
         "y1",
@@ -329,9 +329,9 @@ def poly_poisson(
 
         {f, g} = c_1 c_2 Sigma_k (a_k b_{k+3} - b_k a_{k+3}) x^{a+b-e_k-e_{k+3}}
 
-    默认 ``backend='rust'`` 走数值核（标量/时间序列、实/复）；含 sympy
+    默认 ``backend='rust'`` 走数值核（标量/时间序列、实/复）。含 sympy
     符号系数时自动走 Python。``backend='python'`` 仅作显式等价性对照，
-    绝不作为运行时静默回退。
+    绝不作为运行时的静默降级。
     """
     if backend not in ("rust", "python"):
         raise ValueError("backend 须为 'rust' 或 'python'")
@@ -402,7 +402,7 @@ def poly_simplify(
 ) -> dict[tuple[int, ...], object]:
     """合并同幂次项并剔除小于 ``eps`` 的近零项。
 
-    默认 ``backend='rust'``；含 sympy 符号系数时自动走 Python。
+    默认 ``backend='rust'``。含 sympy 符号系数时自动走 Python。
     ``backend='python'`` 仅作显式等价性对照。
     """
     if backend not in ("rust", "python"):
@@ -455,7 +455,7 @@ def polylist_simplify(
     与 qiao ``polylist_simplify`` 等价，使用 ``mean abs`` 作为阈值。
     系数为时间序列 ``ndarray`` （实或复值皆可，仅做幅值阈值与逐项累加）。
 
-    默认 ``backend='rust'``；``backend='python'`` 仅作显式等价性对照。
+    默认 ``backend='rust'``。``backend='python'`` 仅作显式等价性对照。
     """
     if backend not in ("rust", "python"):
         raise ValueError("backend 须为 'rust' 或 'python'")
@@ -525,7 +525,7 @@ def _is_numeric_coef(coef: object) -> bool:
 
 
 def _is_numeric_poly(poly: Mapping[tuple[int, ...], object]) -> bool:
-    """多项式全部系数为数值时返回 True；空多项式视为数值。"""
+    """多项式全部系数为数值时返回 True。空多项式视为数值。"""
     if not poly:
         return True
     return all(_is_numeric_coef(c) for c in poly.values())
@@ -632,7 +632,7 @@ def _align_series_len(len1: int, len2: int) -> int:
         return len2
     if len2 == 1:
         return len1
-    raise ValueError(f"两侧时间序列长度不一致：{len1} vs {len2}")
+    raise ValueError(f"两侧时间序列长度不一致：{len1} 与 {len2}")
 
 
 def _merge_meta(meta1: Mapping[str, Any], meta2: Mapping[str, Any]) -> dict[str, Any]:

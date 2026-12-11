@@ -1,6 +1,6 @@
 """研究包三组验证的回归（#1004）。
 
-默认 pytest 只跑解析构造的数据：标准型指数、B2 的二阶漂移代数、目标定义与报告生成，
+默认 pytest 只跑解析构造的数据：标准形指数、B2 的二阶漂移代数、目标定义与报告生成，
 不跑 100 年长弧，也不依赖 DE430 内核。长弧由 ``scripts/research/run_validation.py``
 单独运行。
 """
@@ -269,7 +269,7 @@ def test_report_contains_measured_record_and_relative_difference(tmp_path: Path)
 
 @pytest.mark.orchestration
 def test_legacy_manifest_without_tool_is_accepted(tmp_path: Path) -> None:
-    """旧 manifest 没有 tool 字段时按 schema 推断生产者并通过校验和核对。"""
+    """旧 manifest 没有 tool 字段时按 schema 推断生成工具并通过校验和核对。"""
     from scripts.research.validation import _manifest
 
     product = tmp_path / "legacy.npz"

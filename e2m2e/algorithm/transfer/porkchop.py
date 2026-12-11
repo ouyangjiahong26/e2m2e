@@ -7,9 +7,9 @@
 
 除内存网格与绘图外，本模块还提供两项任务分析能力（主题 8）：
 
-- **SQLite 存档**：:meth:`PorkchopData.to_sqlite` / :meth:`PorkchopData.from_sqlite`
-  把网格落盘为关系表，多次扫描可累积、可查询（stdlib sqlite3，无新增依赖）。
-- **Delta V-TOF Pareto 前沿**：:func:`pareto_front` 用经典非支配排序（Deb 2002）
+- SQLite 存档：:meth:`PorkchopData.to_sqlite` / :meth:`PorkchopData.from_sqlite`
+  把网格写入文件，存为关系表，多次扫描可累积、可查询（stdlib sqlite3，无新增依赖）。
+- Delta V-TOF Pareto 前沿：:func:`pareto_front` 用经典非支配排序（Deb 2002）
   从网格中提取 Pareto 前沿（Topputo 2013 双目标范式）。
 """
 
@@ -100,8 +100,8 @@ class PorkchopData:
         数据库（主题 8）。使用 stdlib ``sqlite3``，不引入新依赖。
 
         Args:
-            path: SQLite 文件路径；父目录自动创建。
-            orbit_pair: 轨道对标识，如 ``"LEO->GEO"``。
+            path: SQLite 文件路径，父目录自动创建。
+            orbit_pair: 轨道对的标识，如 ``"LEO->GEO"``。
             direction: Lambert 转移方向（``"short"``/``"long"``），记入元数据。
             revs: 完整圈数，记入元数据。
             note: 自由备注。
@@ -295,13 +295,13 @@ def _grid_locate(axis: np.ndarray, x: float) -> tuple[int, float]:
     if x < axis[0] or x > axis[-1]:
         raise ValueError(f"查询点 {x} 超出网格范围 [{axis[0]}, {axis[-1]}]")
     i = int(np.searchsorted(axis, x, side="right")) - 1
-    i = min(i, n - 2)  # x == axis[-1] 时 i = n-1 → 钳到 n-2
+    i = min(i, n - 2)  # x == axis[-1] 时 i = n-1，钳到 n-2
     dx = (x - axis[i]) / (axis[i + 1] - axis[i])
     return i, dx
 
 
 def _nan_to_none(x: float) -> float | None:
-    """NaN → None（SQLite NULL）；有限值原样返回。"""
+    """把 NaN 转为 None（SQLite NULL）。有限值原样返回。"""
     v = float(x)
     return None if np.isnan(v) else v
 
@@ -332,7 +332,7 @@ class ParetoFront:
     rank: np.ndarray
 
     def plot(self, ax: Axes | None = None) -> Axes:
-        """画 Pareto 前沿（TOF vs 总 Delta V 散点 + 连线）。
+        """画 Pareto 前沿（总 Delta V 相对 TOF 的散点与连线）。
 
         Args:
             ax: 目标坐标轴，None 时新建
@@ -360,14 +360,14 @@ def pareto_front(
 
     点 A 支配点 B 当且仅当 A 在两个目标上都不劣于 B、且至少一个目标
     严格更优。前沿（rank 0）即不被任何有效点支配的点集。仅对有效点
-    （``total`` 非 NaN）排序；NaN 组合不参与。
+    （``total`` 非 NaN）排序。NaN 组合不参与。
 
     默认目标为 ``min(total)`` 与 ``min(tof)`` （Topputo 2013 双目标范式）。
-    也支持 ``("dv1", "tof")`` 等其它字段组合；字段名必须是
+    也支持 ``("dv1", "tof")`` 等其它字段组合。字段名必须是
     :class:`PorkchopData` 的 ndarray 字段。
 
     复杂度 O(M·N^2)，N 为有效点数。porkchop 网格通常数百至数千点，
-    纯 Python 足够；万级以上解集再考虑下沉 Rust。
+    纯 Python 足够。万级以上解集再考虑改由 Rust 实现。
 
     Args:
         data: porkchop 扫描结果。
@@ -479,18 +479,18 @@ def porkchop(
     速度与终端轨道速度之差。
 
     数值网格评估（终端传播 + Lambert + Delta V 组装 + 分发）全部在 Rust
-    （ADR 0017 范式）；Python 只做问题构造与结果解释：
+    （ADR 0017 范式）。Python 只做问题构造与结果解释：
 
-    - **规格路径**：两端均为内置终端（``OrbitTerminal``/``StateTerminal``
+    - 规格路径：两端均为内置终端（``OrbitTerminal``/``StateTerminal``
       且未被 monkeypatch）、涉及轨道终端时 dynamics 为未 patch 的
       ``CR3BPDynamics``：终端规格直接交给 Rust，轨道终端的传播在
       Rust 内逐点并行进行。
-    - **协议路径**：其余情况（自定义 ``TerminalCondition`` 子类、终端
+    - 协议路径：其余情况（自定义 ``TerminalCondition`` 子类、终端
       方法被 patch、动力学不满足上条）由 Python 按 ``get_arrival_state``
       协议逐点提取状态网格，再交给同一 Rust 评估核。patch 语义因此
       保持有效。
 
-    两条路径共用同一 Rust Lambert/Delta V 核，无 Python 数值回退；扩展缺失
+    两条路径共用同一 Rust Lambert/Delta V 核，不降级为 Python 数值实现。扩展缺失
     抛 ``RustExtensionUnavailableError``。并行由 Rayon 执行，
     ``E2M2E_PORKCHOP_PARALLEL=0`` 可强制串行（与并行逐位一致）。
 
@@ -500,7 +500,7 @@ def porkchop(
         t_dep_range: 出发时间网格 ``(n,)``，与终端时间坐标一致
         tof_range: 飞行时间网格 ``(m,)``，s
         mu: 中心天体 GM，km^3/s^2
-        dynamics: 传播对象，透传给终端的 ``get_arrival_state``
+        dynamics: 传播对象，原样传递给终端的 ``get_arrival_state``
         direction: ``"short"`` 或 ``"long"``
         revs: 完整圈数
 
@@ -580,7 +580,7 @@ class _BuiltinGridSpec:
 def _terminal_unpatched(term: TerminalCondition, cls: type) -> bool:
     """检测终端的 ``get_arrival_state`` 是否保持类的原始实现。
 
-    Rust 规格路径不经过 Python 方法分发；若方法被 monkeypatch（类级或
+    Rust 规格路径不经过 Python 方法分发。若方法被 monkeypatch（类级或
     实例级），必须走协议路径让 patch 生效。判定依据 ``__qualname__``
     （类级 patch）与绑定方法的 ``__func__`` 身份（实例级 patch），
     与 ``search_parallel._geometry_methods_monkeypatched`` 同范式。
@@ -593,7 +593,7 @@ def _terminal_unpatched(term: TerminalCondition, cls: type) -> bool:
 
 
 def _terminal_spec(term: TerminalCondition) -> _TerminalSpec | None:
-    """提取内置终端规格；非内置类型、被 patch 或规格无效时返回 None。
+    """提取内置终端规格。非内置类型、被 patch 或规格无效时返回 None。
 
     规格无效（如轨道无周期）返回 None 走协议路径，保留
     ``propagate_orbit_state_at_time`` 的 ValueError 语义。
@@ -619,13 +619,13 @@ def _builtin_grid_spec(
     arr: TerminalCondition,
     dynamics: CR3BPDynamics,
 ) -> _BuiltinGridSpec | None:
-    """判断是否可走 Rust 规格路径；可以则返回全部输入规格。
+    """判断是否可走 Rust 规格路径。可以则返回全部输入规格。
 
-    条件：两端均为内置终端且未 patch；涉及轨道终端时 dynamics 是
+    条件：两端均为内置终端且未 patch。涉及轨道终端时 dynamics 是
     未 patch 的 ``CR3BPDynamics``（星历/BCR4BP 动力学或自定义子类
-    一律走协议路径，行为与 Python 逐点路径一致）。检测缝限于终端的
-    ``get_arrival_state`` 与 dynamics 的 ``propagate_orbit_state_at_time``；
-    更深的 ``propagate`` 实现是该公开协议内部细节，不作为 monkeypatch 缝。
+    一律走协议路径，行为与 Python 逐点路径一致）。检测的接口限于终端的
+    ``get_arrival_state`` 与 dynamics 的 ``propagate_orbit_state_at_time``。
+    更深的 ``propagate`` 实现是该公开协议内部细节，不作为 monkeypatch 检测的接口。
     """
     dep_spec = _terminal_spec(dep)
     arr_spec = _terminal_spec(arr)
@@ -661,7 +661,7 @@ def _extract_state_grids(
     """按 ``get_arrival_state`` 协议提取出发/到达状态网格（协议路径）。
 
     返回 ``(dep_states, arr_states)``：``dep_states[i]`` 为 ``t_dep[i]``
-    时刻出发状态，形状 ``(n, 6)``；``arr_states[i*m+j]`` 为
+    时刻出发状态，形状 ``(n, 6)``。``arr_states[i*m+j]`` 为
     ``t_dep[i] + tof[j]`` 时刻到达状态，形状 ``(n*m, 6)``（行优先）。
     """
     n, m = t_dep.shape[0], tof.shape[0]

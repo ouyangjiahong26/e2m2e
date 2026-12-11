@@ -4,7 +4,7 @@
 //! 成员按选项 A 参数化：面外振幅固定，面内振幅从请求值的 1/n 线性扫到
 //! 上限，并按均分约定各 50% 分给面内短周期与长周期模态。每个成员由
 //! 线性模态叠加的初猜直接送入非线性 CR3BP 传播，按最大偏离不超过
-//! 线性振幅和的有界性倍数筛选，并记录三模态线性频率与 Jacobi 漂移。
+//! 线性振幅和的有界性倍数筛选，并记录三模态谱线性频率与 Jacobi 漂移。
 
 use e2m2e_forces::cr3bp::propagate_cr3bp;
 
@@ -72,7 +72,7 @@ fn triangular_modes(context: Context, point: u8) -> Result<Modes, String> {
     })
 }
 
-/// 三模态线性初猜：面内振幅均分给短/长周期模态，相位同步作用于两者。
+/// 三模态谱线性初猜：面内振幅均分给短/长周期模态，相位同步作用于两者。
 fn initial_state(
     modes: &Modes,
     characteristic_length_km: f64,

@@ -4,7 +4,7 @@
 恒等式、解析解、守恒量与独立数值积分作 oracle，文献数值不进入断言。
 
 每个用例的主功能标记为 ``force``。``test_direct_srp_matches_research_formula``
-额外标 ``spice``，因为对拍走 ``SolarRadiationPressure.compute_acceleration``
+额外标 ``spice``，因为数值比对走 ``SolarRadiationPressure.compute_acceleration``
 的真实 SPICE 路径。
 """
 
@@ -172,7 +172,7 @@ def test_orbit_average_phase_limits() -> None:
 
 
 def test_ratio_independent_of_area_to_mass() -> None:
-    """同一 C_r 下地球辐射与直接光压的比只由通量比决定。"""
+    """同一 C_r 下地球辐射与直接光压的比只由辐照度比决定。"""
     solar_flux = er.SOLAR_FLUX
     bond_albedo = er.BOND_ALBEDO_EARTH
     olr = er.OLR_EARTH_W_M2
@@ -343,7 +343,7 @@ def test_thermal_lag_limits() -> None:
 
 @pytest.mark.spice
 def test_direct_srp_matches_research_formula(earth_icrf_system) -> None:
-    """研究基线的直接光压公式与生产 cannonball 单点查询一致。"""
+    """研究脚本中作为基准的直接光压公式与包内炮弹光压模型的单点查询一致。"""
     system = earth_icrf_system
     et = system.spice.utc_to_et("2025-06-21T11:00:06")
     state = np.array([6778.0, 0.0, 0.0, 0.0, 7.7, 0.0])

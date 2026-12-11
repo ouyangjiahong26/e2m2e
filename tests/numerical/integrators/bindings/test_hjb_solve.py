@@ -1,8 +1,8 @@
-"""HJB 结构网格求解绑定的契约测试。
+"""HJB 结构网格求解绑定的接口约定测试。
 
 覆盖 solve_hjb_py 通用入口与 solve_planar_lowthrust_hjb_py 兼容包装：
 返回结构、时间方向、值函数的物理单调性与耗散收敛、参数校验。
-动力学正确性（向量场与 propagate_cr3bp_py 对拍、Lagrange 点、
+动力学正确性（向量场与 propagate_cr3bp_py 的数值比对、Lagrange 点、
 轨道周期）在 Rust 侧 e2m2e-hjb-dynamics 的测试中验证，此处不重复。
 """
 
@@ -101,7 +101,7 @@ class TestDoubleIntegratorSolve:
 
 class TestCr3bpSolve:
     def _solve(self):
-        # 5 节点即可表达结构契约（有限值/单调时刻/快照上界），且内部步数
+        # 5 节点即可覆盖结构约定（有限值/单调时刻/快照上界），且内部步数
         # 仍超快照上限使降采样真实生效（ADR 0037 最小规模要求）。
         shape, axes = _grid([0.5, -0.5, -1.0, -1.0], [1.5, 0.5, 1.0, 1.0], 5)
         terminal = _terminal_ball(axes, np.array([1.0, 0.0, 0.0, 0.0]), 0.2)
@@ -185,9 +185,9 @@ class TestParameterValidation:
 class TestEphemerisPlanar:
     """ephemeris_planar 动力学（平面全星历）。
 
-    参数校验与入口契约不依赖内核；缓存取数需要 SPICE 内核与星历缓存，标
-    ``spice`` 在内核缺失时跳过。求解正确性由 Rust 侧的退化对拍与逐点力一致性
-    验证，见 ADR 0034 决策 6(a) 与 6(b)。
+    参数校验与入口约定不依赖内核。缓存取数需要 SPICE 内核与星历缓存，标
+    ``spice`` 在内核缺失时跳过。求解正确性由 Rust 侧的退化数值比对与逐点力
+    一致性验证，见 ADR 0034 决策 6(a) 与 6(b)。
     """
 
     MU_EARTH = 398600.435436

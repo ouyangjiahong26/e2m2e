@@ -2,29 +2,29 @@
 
 对应 qiao ``Code05_DynSubs_Gfunc.py``：
 
-1. **多点打靶**：在归一化时间窗口上以等距节点构造初值；用块三对角
+1. 多点打靶：在归一化时间窗口上以等距节点构造初值。用块三对角
    Newton 迭代求解连续性方程，得到一条围绕平动点的闭轨道
-   ``b(t) = (rho, rhodot)``；
-2. **频域分解**：对 ``b(t)`` 做频率分析（NAFF/FFT），把受迫分量与
-   中心流形分量分离；
-3. **生成函数 ``W(t)``**：对动量分量数值微分得 ``B_ddot``，由 ``Bdot2A``
-   公式把 ``B`` 与 ``A`` 拼起来，组装 ``W_poly`` / ``Wdot_poly``。
+   ``b(t) = (rho, rhodot)``。
+2. 频域分解：对 ``b(t)`` 做频率分析（NAFF/FFT），把受迫分量与
+   中心流形分量分离。
+3. 生成函数 ``W(t)``：对动量分量数值微分得 ``B_ddot``，由 ``Bdot2A``
+   公式把 ``B`` 与 ``A`` 拼接起来，组装 ``W_poly`` / ``Wdot_poly``。
 
-Public API：
+公开接口：
 
-- :class:`DynamicalSubstituteCorrector` —— 上下文绑定的 corrector，
-  通过 :meth:`reduce` 给出 :class:`DynamicalSubstituteResult`；
-- :class:`DynamicalSubstituteResult` —— 不透明结果句柄；
-- :func:`_build_dynamics_rhs` —— 把 ``NormalFormContext`` 翻译为
+- :class:`DynamicalSubstituteCorrector`：上下文绑定的校正器，
+  通过 :meth:`reduce` 给出 :class:`DynamicalSubstituteResult`。
+- :class:`DynamicalSubstituteResult`：不透明结果句柄。
+- :func:`_build_dynamics_rhs`：把 ``NormalFormContext`` 转换为
   ODE 右端项的内部辅助（也供测试 / 复用）。
 
 实现策略：
 
-- 复用 :mod:`~e2m2e.algorithm.normal_form.substitute_shooting` 的块三对角消元；
-- 复用 :mod:`.fft` 的 NAFF/FFT 后端显式选择；
+- 复用 :mod:`~e2m2e.algorithm.normal_form.substitute_shooting` 的块三对角消元。
+- 复用 :mod:`.fft` 的 NAFF/FFT 后端显式选择。
 - 复用 :func:`.hamiltonian.evaluate_hamiltonian` / 星历参数（与其
-  接口保持一致）；
-- SPICE 内核不可用时默认报错（``spice_optional=False``）；调用方显式传
+  接口保持一致）。
+- SPICE 内核不可用时默认报错（``spice_optional=False``）。调用方显式传
   ``spice_optional=True`` 才降级到纯 CR3BP（忽略太阳与三体摄动，仅供诊断），
   ``context.force_cr3bp=True`` 时直接使用纯 CR3BP。
 """
@@ -75,7 +75,7 @@ DEFAULT_MAX_ITER: int = 19
 DEFAULT_TOLERANCE: float = 1e-11
 
 #: 纯 CR3BP（自治）的 Coriolis 阵 ``C_pq = [[0,1,0],[-1,0,0],[0,0,0]]``。
-#: ``Bdot2A`` 与降级路径共用——避免在 ``_bdot2a`` 内联两份同值矩阵。
+#: ``Bdot2A`` 与降级路径共用，避免在 ``_bdot2a`` 内联两份同值矩阵。
 _CR3BP_CPQ: npt.NDArray[np.floating] = np.array(
     [[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 0.0]], dtype=float
 )
@@ -93,13 +93,13 @@ class DynamicalSubstituteResult:
     Attributes:
         context: 关联 :class:`NormalFormContext`。
         order: 展开阶数（与 ``context.order`` 一致）。
-        substitute_orbit: 替代轨道稠密输出，``(n, 6)`` 状态数组。
+        substitute_orbit: 动力学替代轨道的稠密输出，``(n, 6)`` 状态数组。
         tlist: 稠密输出时间数组，形状 ``(n,)``，归一化 TU。
         Xlist: 稠密输出状态数组，形状 ``(n, 6)``。
-        W_poly: ``(pow, coef_array)`` 形式的生成函数 ``W(t)``；6 个
+        W_poly: ``(pow, coef_array)`` 形式的生成函数 ``W(t)``。6 个
             线性项各对应一个幂次 ``(1,0,0,0,0,0)``/.../``(0,0,0,0,0,1)``。
         Wdot_poly: 与 ``W_poly`` 同结构的 ``Wdot(t)``。
-        fft_components: ``x/y/z`` 三个方向的 :class:`FFTComponent` 列表；
+        fft_components: ``x/y/z`` 三个方向的 :class:`FFTComponent` 列表。
             供后续 slice 引用。
         shooting_result: 多重打靶迭代结果（节点、残差历史、收敛标志）。
         backend: 实际使用的频率分析后端：``"naff"`` / ``"fft"``。
@@ -129,13 +129,13 @@ class DynamicalSubstituteResult:
 
 
 # ---------------------------------------------------------------------------
-# Corrector 类
+# 校正器类
 # ---------------------------------------------------------------------------
 
 
 @dataclass(frozen=True)
 class DynamicalSubstituteCorrector:
-    """动力学替代 corrector（上下文绑定）。
+    """动力学替代校正器（上下文绑定）。
 
     通过 :meth:`reduce` 把 ``seed`` 状态修正到动力学替代轨道 ``b(t)``，
     并输出生成函数 ``W`` / ``Wdot`` 与频率分析结果。
@@ -147,11 +147,11 @@ class DynamicalSubstituteCorrector:
         dense_step: 稠密输出采样间距（TU）。
         max_iter: Newton 最大迭代轮数。
         tolerance: 收敛容差（最大连续性残差）。
-        prefer: 频率分析后端选择（``"naff"``/``"fft"``），默认 ``"fft"``；
+        prefer: 频率分析后端选择（``"naff"``/``"fft"``），默认 ``"fft"``。
             选定 ``"naff"`` 而二进制不可用时抛错（ADR 0020 决策 4）。
         spice_optional: SPICE 内核不可用时是否允许降级到纯 CR3BP。
             默认 ``False``：SPICE 不可用即抛（ADR 0020 决策 4，资源缺失
-            不隐式降级）；显式传 ``True`` 才允许调用方显式接受降级。
+            不隐式降级）。显式传 ``True`` 才允许调用方显式接受降级。
     """
 
     context: NormalFormContext
@@ -174,7 +174,7 @@ class DynamicalSubstituteCorrector:
         """对 ``seed`` 状态执行动力学替代校正。
 
         Args:
-            seed: ``(6,)`` rho 坐标初始状态；``None`` 时用平动点位置
+            seed: ``(6,)`` rho 坐标初始状态。``None`` 时用平动点位置
                 零速度作为初始猜测（``X_Q`` 全零初值）。
 
         Returns:
@@ -194,8 +194,8 @@ class DynamicalSubstituteCorrector:
         spice_available = provider is not None
 
         # ``force_cr3bp=True`` 是调用方显式声明的 CR3BP 模型（不需要 SPICE），
-        # 不属“SPICE 缺失降级”，跳过检查；否则默认（``spice_optional=False``）
-        # SPICE 不可用即抛（ADR 0020 决策 4，不隐式降级）。
+        # 不属于 SPICE 缺失时的降级，跳过检查。否则在默认设置
+        # （``spice_optional=False``）下 SPICE 不可用即抛（ADR 0020 决策 4，不隐式降级）。
         if not spice_available and not self.spice_optional and not self.context.force_cr3bp:
             raise RuntimeError(
                 "SPICE 内核不可用且 spice_optional=False。请加载 .tls + .bsp 或显式允许降级。"
@@ -270,7 +270,7 @@ class DynamicalSubstituteCorrector:
 
         探测性求值一次：SPICE 缺失（如未加载 ``naif*.tls``）会在
         ``str2et`` 抛 :class:`SpiceNOLEAPSECONDS`。默认（``spice_optional
-        =False``）直接上抛（ADR 0020 决策 4，不隐式降级）；仅显式
+        =False``）直接上抛（ADR 0020 决策 4，不隐式降级）。仅显式
         ``spice_optional=True`` 时对星历类失败（见 :func:`_is_ephemeris_failure`）
         降级到纯 CR3BP，并返回一份 ``force_cr3bp=True`` 的上下文副本供后续
         步骤使用。调用方持有的 context 不被改写，扩展缺失即上抛。
@@ -285,13 +285,13 @@ class DynamicalSubstituteCorrector:
             if not self.spice_optional or not _is_ephemeris_failure(exc):
                 raise
             warnings.warn(
-                f"SPICE 求值失败（{type(exc).__name__}: {exc}）；"
+                f"SPICE 求值失败（{type(exc).__name__}: {exc}），"
                 "降级到纯 CR3BP 旋转系。"
-                "该退路仅供烟雾测试，不用于生产数据。",
+                "该备用实现仅供冒烟测试，不用于正式数据。",
                 stacklevel=3,
             )
             # 降级后的整条约化链按纯 CR3BP 解释。返回副本而不是改写调用方
-            # 持有的 context，后续 rho↔em 变换读这份副本，与降级结果一致。
+            # 持有的 context，后续 rho 与 em 之间的变换读这份副本，与降级结果一致。
             degraded = copy.copy(self.context)
             degraded.force_cr3bp = True
             return _build_dynamics_rhs_circular(degraded), None, degraded
@@ -337,7 +337,7 @@ class DynamicalSubstituteCorrector:
             )
             if not sol.success:
                 # 稠密输出失败即抛错，不用 2 点线性近似顶替：线性近似会
-                # 污染下游 FFT 频率分析；改由 pipeline 统一降级为 FAILED 结果。
+                # 污染下游 FFT 频率分析。改由 pipeline 统一降级为 FAILED 结果。
                 raise RuntimeError(
                     f"稠密输出积分失败（段 {i}: t in [{t_lo:.6g}, {t_hi:.6g}]）：{sol.message}"
                 )
@@ -447,7 +447,7 @@ def _second_derivative(y: npt.NDArray[np.floating], dt: float) -> npt.NDArray[np
 
     对应 qiao ``list_deriv`` 的两遍应用：``ddot = deriv(deriv(y))``。
     内部高阶中心差分、端点高阶前/后向差分，全样本（含首末点）均为
-    二阶导的高阶近似；样本数不足 2 时返回全零。复用 center manifold
+    二阶导的高阶近似。样本数不足 2 时返回全零。复用 center manifold
     模块迁移的同一套 Vandermonde 权重机制（单一实现来源）。
     """
     # 惰性导入：center_manifold -> quasi_floquet -> 本模块，模块级导入成环
@@ -492,7 +492,7 @@ def _bdot2a(
     *,
     use_cr3bp: bool,
 ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
-    """``B, Bdot, Bddot`` → ``(A, Adot)`` （qiao ``Bdot2A``）。
+    """由 ``B, Bdot, Bddot`` 得到 ``(A, Adot)`` （qiao ``Bdot2A``）。
 
     A = -Bdot + C_pq @ B
     Adot = -Bddot + (dC_pq) @ B + C_pq @ Bdot
@@ -500,9 +500,9 @@ def _bdot2a(
     ``C_pq`` 与 ``dC_pq`` 默认通过 :func:`._ephemeris.eval_params` （SPICE
     星历）取。``use_cr3bp=True`` （显式 ``force_cr3bp`` 或 SPICE 不可用降级）
     时走纯 CR3BP（自治）：``C_pq`` 恒为旋转矩阵系数 ``[[0,1,0],[-1,0,0],
-    [0,0,0]]``、``dC_pq = 0``，不探 SPICE——这是 CR3BP 中心流形约化的正路，
+    [0,0,0]]``、``dC_pq = 0``，不探 SPICE，这是 CR3BP 中心流形约化的正常路径，
     不是降级。SPICE 可用（``use_cr3bp=False``）时星历失败抛异常，
-    不静默退化为纯 CR3BP（那会丢星历摄动）。
+    不静默退化为纯 CR3BP（那会丢失星历摄动）。
     """
     B = np.asarray(B, dtype=float)
     Bdot = np.asarray(Bdot, dtype=float)
@@ -513,7 +513,7 @@ def _bdot2a(
     if Bdot.shape != B.shape or Bddot.shape != B.shape:
         raise ValueError(f"B/Bdot/Bddot 形状不一致：{B.shape}/{Bdot.shape}/{Bddot.shape}")
     if tlist.shape[0] != n:
-        raise ValueError(f"tlist 长度必须等于 B 行数：{tlist.shape[0]} vs {n}")
+        raise ValueError(f"tlist 长度必须等于 B 行数：{tlist.shape[0]}，应为 {n}")
 
     if use_cr3bp:
         # 纯 CR3BP（自治系统，显式选择或 SPICE 不可用降级）：C_pq 恒为旋转
@@ -552,10 +552,10 @@ def _bdot2a(
             if not _is_ephemeris_failure(exc):
                 raise
             # SPICE 可用但星历参数解析失败：不静默退化为纯 CR3BP 旋转矩阵，
-            # 退化会用错 C_pq 污染 A/Adot、静默丢星历摄动。纯 CR3BP
+            # 退化会用错 C_pq 污染 A/Adot、静默丢失星历摄动。纯 CR3BP
             # 应显式走 use_cr3bp=True（该路径不探 SPICE）。
             raise RuntimeError(
-                f"_ephemeris.eval_params 失败：{exc}；不退化到纯 CR3BP 旋转矩阵"
+                f"_ephemeris.eval_params 失败：{exc}。不退化到纯 CR3BP 旋转矩阵"
                 f"（如需纯 CR3BP 请显式设置 context.force_cr3bp=True 或允许降级）"
             ) from exc
 
@@ -619,7 +619,7 @@ def _build_dynamics_rhs_spice(
     Callable[[float, npt.ArrayLike], npt.NDArray[np.floating]],
     Callable[[float], tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]],
 ]:
-    """星历模型 rho 坐标右端项；复用 :mod:`._ephemeris` 推导的 EMR 参数。
+    """星历模型 rho 坐标右端项。复用 :mod:`._ephemeris` 推导的 EMR 参数。
 
     失败时抛 ``RuntimeError``，由 :meth:`_build_dynamics` 决定是否降级。
     """
@@ -680,7 +680,7 @@ def _build_dynamics_rhs_spice(
             else np.zeros(3)
         )
 
-        # 简化版：与 qiao dynfunc_rho_core 1:1 公式对齐；把二阶非惯性项
+        # 简化版：公式与 qiao dynfunc_rho_core 逐项一致，把二阶非惯性项
         # 折叠到 cqq 矩阵上。完整推导见 qiao Python/crtbp/Subfunction/dynfunc/dynfunc_rho_core.py。
         rho_dotdot = (
             force
@@ -693,7 +693,7 @@ def _build_dynamics_rhs_spice(
 
         return np.concatenate([rhodot, rho_dotdot])
 
-    # provider：仅供稠密输出诊断使用；与 qiao make_spice_provider 一致
+    # provider：仅供稠密输出诊断使用。与 qiao make_spice_provider 一致
     def provider(t: float) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         tu_days = float(context.TU) / 86400.0
         jd = float(context.epoch) + float(t) * tu_days

@@ -4,10 +4,10 @@
 
     catalog/
     ├── records/<record_id>.json + <record_id>.npz   # 事实来源
-    └── catalog.db                                    # SQLite 索引，派生物
+    └── catalog.db                                    # SQLite 派生索引
 
 写入策略（ADR 0045 决策 7）：每条记录原子写（临时文件 + 改名），无跨
-记录事务——族生成中途失败时已收敛成员各自成记录，是诚实的部分结果。
+记录事务。族生成中途失败时已收敛成员各自成记录，是诚实的部分结果。
 库目录经 Config 注入。catalog.db 缺失时（新库、被删除、导出包首次打开）
 扫描 records/ 全量重建。
 """
@@ -60,12 +60,12 @@ class CatalogStore:
     """一个库目录的读写入口。"""
 
     def __init__(self, root: str | Path) -> None:
-        """打开（必要时创建）库目录；catalog.db 缺失或与记录文件不一致时全量重建。
+        """打开（必要时创建）库目录。catalog.db 缺失或与记录文件不一致时全量重建。
 
         存量库索引表缺列（schema 演进，如 #574 transfer 维度）时索引
-        表废弃并全量重建——记录文件是事实来源，重建后查询结果不变。
+        表废弃并全量重建。记录文件是事实来源，重建后查询结果不变。
         记录文件数与索引行数不一致（写入或删除路径中途被终止）同样重建，
-        索引是派生物，对账成本只是一次目录计数。
+        索引是派生数据，核对成本只是一次目录计数。
         """
         self.root = Path(root)
         self.records_dir = self.root / "records"
@@ -85,7 +85,7 @@ class CatalogStore:
     def put(self, meta: dict[str, Any], arrays: dict[str, np.ndarray]) -> str:
         """写入一条记录（JSON + NPZ + 索引行），返回 record_id。
 
-        ``schema_version`` / ``record_id`` / ``created_at`` 由引擎填写；
+        ``schema_version`` / ``record_id`` / ``created_at`` 由引擎填写。
         ``arrays`` 的数据指针（键、形状、dtype）写入元数据 ``arrays`` 键。
         """
         meta = dict(meta)
@@ -121,7 +121,7 @@ class CatalogStore:
         """按 record_id 取完整记录（含数组段）。
 
         元数据声称有数组段而 NPZ 缺失时抛 :class:`CatalogError`（记录
-        损坏），不静默返回半成品。
+        损坏），不静默返回不完整的记录。
         """
         meta = self.get_meta(record_id)
         npz_path = self.records_dir / f"{record_id}.npz"
@@ -166,7 +166,7 @@ class CatalogStore:
     # ---- 标注 ----
 
     def tag(self, record_id: str, tags: list[str], note: str | None = None) -> dict[str, Any]:
-        """写标注入 JSON 记录并更新索引；``note=None`` 保留原注释。"""
+        """写标注入 JSON 记录并更新索引。``note=None`` 保留原注释。"""
         meta = self.get_meta(record_id)
         meta["tags"] = list(tags)
         if note is not None:
@@ -179,9 +179,9 @@ class CatalogStore:
     # ---- 导出 ----
 
     def export(self, catalog_filter: CatalogFilter, dest: str | Path) -> list[str]:
-        """把查询子集打包导出（标注随文件走），返回导出的 record_id 列表。
+        """把查询子集打包导出（标注随文件一并导出），返回导出的 record_id 列表。
 
-        ``dest`` 以 ``.zip`` 结尾时产出 zip 包，否则产出目录。包布局与库
+        ``dest`` 以 ``.zip`` 结尾时生成 zip 包，否则生成目录。包布局与库
         目录一致（records/ + manifest.json），可直接作为库打开（索引派生
         重建）。
         """
@@ -223,7 +223,7 @@ class CatalogStore:
 
     @staticmethod
     def _read_meta(json_path: Path) -> dict[str, Any]:
-        """读一条记录元数据；损坏或不可读时按文件包装成 CatalogError。"""
+        """读一条记录元数据。损坏或不可读时按文件包装成 CatalogError。"""
         try:
             meta = meta_from_json(json_path.read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, json.JSONDecodeError, CatalogError) as exc:
@@ -233,9 +233,9 @@ class CatalogStore:
         return meta
 
     def rebuild_index(self) -> None:
-        """扫描记录文件全量重建索引；重建后查询结果不变。
+        """扫描记录文件全量重建索引。重建后查询结果不变。
 
-        不合规记录（如 ADR 0045 前的 v1 旧产物）或损坏记录打开即失败；
+        不合规记录（如 ADR 0045 前的 v1 旧记录文件）或损坏记录打开即失败。
         报错按文件包装，带文件名与处置指引，用户可定位到具体文件删除重算。
         重建在单个事务内完成，中途失败时旧索引保持完整。
         """

@@ -1,11 +1,11 @@
 """固体潮修正（天体无关 Step1 + 地球专用 Step2/极潮/永久潮）。
 
 ``solid_tide_step1`` 天体无关:对任意中心天体,把扰动体位置 + 该天体的 Love
-数表喂进去即可算 Delta C/Delta S(对齐 GMAT ``HarmonicGravity::IncrementSolidTide``)。
+数表代入即可算 Delta C/Delta S(与 GMAT ``HarmonicGravity::IncrementSolidTide`` 一致)。
 Step2(频率相关)、极潮、永久潮修正均为地球专用,保留原样。
 
 公式与系数取自 IERS Technical Note 32 (Conventions 2003)，与 GMAT R2026a
-``HarmonicGravity`` 对齐。单位一致：位置 km、GM km^3/s^2、参考半径 km。
+``HarmonicGravity`` 一致。单位一致：位置 km、GM km^3/s^2、参考半径 km。
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ _K_PLUS_EARTH: npt.NDArray[np.floating] = np.array(
 # 潮汐效应是二阶小量。
 # ----------------------------------------------------------------------------
 
-# Love 数表的阶数固定为 5(n=0..4),与地球 _K_EARTH 对齐,便于共用 solid_tide_step1。
+# Love 数表的阶数固定为 5(n=0..4),与地球 _K_EARTH 相同,便于共用 solid_tide_step1。
 _LOVE_TABLE_SIZE = 5
 
 
@@ -191,8 +191,8 @@ _TABLE_63C: npt.NDArray[np.floating] = np.array(
 def _delaunay_args_and_gmst(jd: float) -> tuple[npt.NDArray[np.floating], float]:
     """计算 5 个 Delaunay 幅角(度)与 GMST(度)。
 
-    公式取自 IERS TN32 p.48/60，与 GMAT IncrementEarthTide 幅角段对齐。
-    用 et→JD(TDB) 近似，忽略 TDB 与 TDT 的秒级差异（潮汐是日级振荡，
+    公式取自 IERS TN32 p.48/60，与 GMAT IncrementEarthTide 幅角段一致。
+    用由 et 换算为 JD(TDB) 的近似，忽略 TDB 与 TDT 的秒级差异（潮汐是日级振荡，
     该近似在框架层面可接受）。
 
     Args:
@@ -292,7 +292,7 @@ def solid_tide_step1(
 ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
     """固体潮 Step 1（频率无关，天体无关）。
 
-    对一组扰动天体累加 Delta C/Delta S。公式本身天体无关（IERS TN32 eqn 1, p.59；
+    对一组扰动天体累加 Delta C/Delta S。公式本身天体无关（IERS TN32 eqn 1, p.59，
     eqn 4, p.60），Love 数由调用方按中心天体传入。
 
     对每个扰动天体:
@@ -301,8 +301,8 @@ def solid_tide_step1(
     n=2 且 ``k_plus`` 非空时额外（弹性 Love 数，3 阶位移，IERS eqn 4）:
         Delta C[4][m] += KPlus[m]/5 · ... ; Delta S[4][m] += KPlus[m]/5 · ...
 
-    与 GMAT ``HarmonicGravity::IncrementEarthTide`` 对齐:其内部对 Sun、Moon
-    各调一次 ``IncrementSolidTide`` 并累加;本函数把逐体累加内化,调用方
+    与 GMAT ``HarmonicGravity::IncrementEarthTide`` 一致:其内部对 Sun、Moon
+    各调一次 ``IncrementSolidTide`` 并累加;本函数在内部完成逐体累加,调用方
     一次性传完整扰动体列表。
 
     Args:
@@ -311,7 +311,7 @@ def solid_tide_step1(
             形状 (3,)、单位 km;``gm`` 为扰动体 GM(km^3/s^2)。也接受单个
             ``(position, gm)`` 元组以兼容旧调用方。
         k_love: n=2,3 阶位移 Love 数表 ``K[n][m]``,形状 (5,5)(n=0,1,4 行用零
-            填充,与 GMAT LoveMax+1=5 对齐)。地球用 ``_K_EARTH``。
+            填充,与 GMAT LoveMax+1=5 相同)。地球用 ``_K_EARTH``。
         k_plus: n=2 时的弹性 3 阶位移 ``KPlus[m]``,形状 (5,)(m>2 处为零)。
             地球用 ``_K_PLUS_EARTH``;月球等无此贡献时传 ``None``。
         mu_central: 中心天体 GM,km^3/s^2。
@@ -321,7 +321,7 @@ def solid_tide_step1(
         (DeltaC, DeltaS),各为 5×5 数组。
 
     实现：1:1 移植到 Rust（``crates/e2m2e-integrators/src/solid_tide.rs``）。
-    Python 侧仅做参数打包（perturbers → [px,py,pz,gm,...] 扁平化）+ reshape。
+    Python 侧仅做参数打包（perturbers 扁平化为 [px,py,pz,gm,...]）和 reshape。
     """
     from e2m2e.integrators import solid_tide_step1 as _rust_step1
 
@@ -362,8 +362,8 @@ def pole_tide(
 ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
     """极潮（固体极潮 IERS p.65 + Desai 海洋极潮 TN32 §6.3）。
 
-    只影响 (2,1)。对齐 GMAT ``ETide::SolidAndPole`` 档（固体极潮 + 海洋极潮都做）；
-    ``Solid`` 档不做极潮。
+    只影响 (2,1)。与 GMAT ``ETide::SolidAndPole`` 模式一致（固体极潮 + 海洋极潮都做）。
+    ``Solid`` 模式不做极潮。
 
     公式:
         ym2000 = (JD - JD_J2000) / 365.25
@@ -400,11 +400,11 @@ def permanent_tide_correction(
 ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
     """永久潮汐修正（IERS TN32 Step 3，时间平均）。
 
-    zero-tide 系数约定下，``GravityField`` 在叠加固体潮后减去此值——因为
+    zero-tide 系数约定下，``GravityField`` 在叠加固体潮后减去此值，因为
     zero-tide 系数已含永久潮汐，运行时若再加完整固体潮（含永久分量）会重复。
 
     用 ``solid_tide_step1`` 在 Sun/Moon 半长轴距离 + 赤道（零纬度，时间平均
-    近似）计算。GMAT 把永久潮汐处理放在系数加载 setup；e2m2e 用运行时减除，
+    近似）计算。GMAT 把永久潮汐处理放在系数加载阶段。e2m2e 用运行时减除，
     公式等价。
 
     Args:

@@ -1,8 +1,9 @@
 """Q-law 低推力初猜生成器（Lyapunov 反馈律）。
 
-用 Q-law（Petropoulos；Holt 2024 式 6-10）做低推力转移的初猜生成：前向反馈
-积分产出次优控制历史，喂 :class:`~e2m2e.algorithm.transfer.lowthrust_shooting.LowThrustShooting`
-做解析雅可比打磨。是 gap-analysis 中 Q-law 作初猜、打靶优化两级流程的上半段。
+用 Q-law（Petropoulos，Holt 2024 式 6-10）做低推力转移的初猜生成：前向反馈
+积分得到次优控制历史，交给
+:class:`~e2m2e.algorithm.transfer.lowthrust_shooting.LowThrustShooting` 用解析雅可比精化。
+是 gap-analysis 中 Q-law 作初猜、打靶优化两级流程的上半段。
 
 ## 最简版（控 a, e, i）
 
@@ -19,7 +20,7 @@ B 是 Gauss 方程 3×3 子阵、M=partial Q/partial [a,e,i]（中心差分）�
 
 Rust 内核在一次调用中完成逐步重算方向的 Q-law 自适应反馈积分与 Q 函数评估。
 Python 侧只解析参数、从 Rust 轨迹选择段中点并组装求解器需要的控制段，不保留
-Python 数值降级路径；独立公开的 :func:`rv_to_keplerian` 维持既有兼容行为，
+Python 数值降级路径。独立公开的 :func:`rv_to_keplerian` 维持既有兼容行为，
 不参与反馈积分。
 """
 
@@ -42,7 +43,7 @@ if TYPE_CHECKING:
 def rv_to_keplerian(
     r: npt.NDArray[np.floating], v: npt.NDArray[np.floating], mu: float
 ) -> tuple[float, float, float, float, float, float]:
-    """笛卡尔状态 → 经典开普勒根数 ``(a, e, i, Omega, omega, nu)``。
+    """由笛卡尔状态换算为经典开普勒根数 ``(a, e, i, Omega, omega, nu)``。
 
     标准算法（Bate-Müller-White）。角度单位弧度，a 单位同 r（km）。
     圆轨道（e approx 0）omega/nu 单独无意义，但 omega+nu（近地点幅角+真近点角=纬度幅角）稳定。
@@ -52,11 +53,11 @@ def rv_to_keplerian(
     r_norm = float(np.linalg.norm(r_vec))
     v_norm = float(np.linalg.norm(v_vec))
 
-    # 能量 → 半长轴
+    # 由能量得到半长轴
     energy = v_norm**2 / 2.0 - mu / r_norm
     a = -mu / (2.0 * energy)
 
-    # 角动量矢量 → 倾角、升交点赤经
+    # 由角动量矢量得到倾角、升交点赤经
     h_vec = np.cross(r_vec, v_vec)
     h_norm = float(np.linalg.norm(h_vec))
     n_vec = np.array([-h_vec[1], h_vec[0], 0.0])  # 升交点矢量 = k × h
@@ -64,7 +65,7 @@ def rv_to_keplerian(
 
     i = float(np.arccos(np.clip(h_vec[2] / h_norm, -1.0, 1.0)))
 
-    # 偏心率矢量 → 偏心率、近地点幅角
+    # 由偏心率矢量得到偏心率、近地点幅角
     e_vec = ((v_norm**2 - mu / r_norm) * r_vec - np.dot(r_vec, v_vec) * v_vec) / mu
     e = float(np.linalg.norm(e_vec))
 
@@ -109,8 +110,8 @@ def rv_to_keplerian(
 
 
 def _rtn_to_angles(u_rtn: npt.NDArray[np.floating]) -> tuple[float, float]:
-    """RTN 单位向量 → 角度参数化 (theta_1, theta_2)
-    （与 LowThrustShooting._angles_to_direction 对齐）。
+    """由 RTN 单位向量换算为角度参数化 (theta_1, theta_2)
+    （与 LowThrustShooting._angles_to_direction 一致）。
 
     alpha(theta_1,theta_2) = [costheta_1costheta_2, sintheta_1costheta_2, sintheta_2]。
     逆：theta_2=asin(alpha_z)，theta_1=atan2(alpha_y,alpha_x)。
@@ -225,8 +226,8 @@ def qlaw_guess(
 ) -> tuple[np.ndarray, list[LowThrustSegment], np.ndarray, np.ndarray]:
     """Q-law 前向反馈积分，返回 (决策向量 y(3N), segments, Q 历史)。
 
-    Q-law 反馈积分、方向和 Q 函数评估由 Rust 内核一次完成；Python 侧只把
-    Rust 轨迹重采样为 ``n_segments`` 段常量控制，喂给求解器。
+    Q-law 反馈积分、方向和 Q 函数评估由 Rust 内核一次完成。Python 侧只把
+    Rust 轨迹重采样为 ``n_segments`` 段常量控制，交给求解器。
 
     Args:
         system: 动力学系统（取 origin 与中心体 mu）。
@@ -265,9 +266,9 @@ def qlaw_guess(
 
 
 def _resolve_mu(system: object, forces: Sequence[PhysicalModel]) -> float:
-    """从 PointMassGravity 或系统查中心体 mu；解析失败时抛异常。
+    """从 PointMassGravity 或系统查中心体 mu。解析失败时抛异常。
 
-    mu 是动力学核心参数，查不到即报错，不默认回退。
+    mu 是动力学核心参数，查不到即报错，不默认降级。
     """
     from ..forces import PointMassGravity
 
@@ -298,7 +299,7 @@ def make_shooter_for_qlaw(
     t0: float,
     tf: float,
 ) -> LowThrustShooting:
-    """便利构造：用同样参数建一个 LowThrustShooting，供 Q-law 初猜打磨。"""
+    """便利构造：用同样参数建一个 LowThrustShooting，用来精化 Q-law 初猜。"""
     from .lowthrust_shooting import LowThrustShooting
 
     return LowThrustShooting(

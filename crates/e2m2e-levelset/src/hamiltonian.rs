@@ -11,7 +11,7 @@
 //! MATLAB 中这两个回调配合弱类型 `schemeData` 使用（用户把动力学参数
 //! 塞进自由字段，`hamFunc` 还可借助 `nargout` 探测返回修改后的
 //! `schemeData`）。Rust 里的对应做法：把动力学参数放进实现本 trait 的
-//! 结构体字段，`hamFunc` 的“原位修改 schemeData”能力不再需要——需要
+//! 结构体字段，`hamFunc` 的“原位修改 schemeData”能力不再需要，因为需要
 //! 随时间演化的状态本就属于哈密顿量的实现方，用普通字段表达。
 
 use crate::grid::Grid;
@@ -33,7 +33,7 @@ pub trait Hamiltonian: Send + Sync {
     /// alpha_dim(x) = max_{p in [p_min, p_max]} |partial H/partial p_dim|
     /// ```
     ///
-    /// `p_min` / `p_max` 是耗散格式选定的梯度上下界——GLF 为全网格极值
+    /// `p_min` / `p_max` 是耗散格式选定的梯度上下界，其中 GLF 为全网格极值
     /// 的广播，LLF/LLLF 为节点邻域极值（见各 `artificialDissipation*.m`）。
     /// 线性哈密顿量（partial H/partial p 与 p 无关）可直接返回常值场。
     fn partial_bound(

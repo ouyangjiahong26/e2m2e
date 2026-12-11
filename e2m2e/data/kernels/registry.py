@@ -1,9 +1,9 @@
 """SPICE 内核静态登记表：纯数据表与纯函数（无 IO、无状态、无线程同步）。
 
 从 manager.py 拆出的静态查表层（#751）：常用天体 NAIF ID、SPK 内核
-文件名 → GM 基准（datum）白名单（ADR 0048）、行星名→质心/本体 ID
-别名表、星历内核搜索偏好。全部为模块级常量与纯函数——不 import
-spiceypy、不碰内核池；供 manager（加载/簿记/搜索/告警）与 queries
+文件名对应 GM 基准（datum）的白名单（ADR 0048）、行星名对应质心/本体 ID
+的别名表、星历内核搜索偏好。全部为模块级常量与纯函数，不 import
+spiceypy、不访问内核池。供 manager（加载/簿记/搜索/告警）与 queries
 （GM 查询）共同引用，自身不得反向依赖它们（避免导入环）。
 
 依赖方向：仅标准库（os/re）。
@@ -30,14 +30,14 @@ _NAIF_IDS: dict[str, int] = {
     "PLUTO": 999,
 }
 
-# 星历（SPK）内核 → 物理常数基准（datum）映射白名单。
+# 星历（SPK）内核对应物理常数基准（datum）的白名单。
 #
 # 依据（ADR 0048）：
-# - **SPK 内核本身不携带 GM**（实测：de421.bsp + pck00010.tpc 下对所有天体
+# - SPK 内核本身不携带 GM（实测：de421.bsp + pck00010.tpc 下对所有天体
 #   ``bodvrd(..., "GM")`` 均报 KERNELVARNOTFOUND），GM 只能来自
-#   ``constants.toml`` 的声明式 body 表；故 datum 由内核**文件名**推断，
+#   ``constants.toml`` 的声明式 body 表。故 datum 由内核文件名推断，
 #   不是从内核内容读取。
-# - 只有 ``de421.bsp`` 会改变 GM 口径：仓库只为 DE421/DE440 维护 GM 表。
+# - 只有 ``de421.bsp`` 会改变 GM 基准：仓库只为 DE421/DE440 维护 GM 表。
 #   de441/de442 的 GM 与 DE440 确有差异，但补全它们需要的权威来源不在本仓库
 #   现有证据内，因此一律按 DE440 处理并告警一次，绝不静默混用。
 # - 配对取“最后一个成功加载的星历内核”：与 SPICE 对重叠覆盖段“后加载者生效”
@@ -67,21 +67,21 @@ _APPROXIMATED_KERNELS: frozenset[str] = frozenset(
 
 
 def _spk_kernel_name(path: str) -> str | None:
-    """星历内核名（小写、去扩展名）；非 DE 系列命名返回 ``None``。"""
+    """星历内核名（小写、去扩展名）。非 DE 系列命名返回 ``None``。"""
     match = _SPK_DATUM_PATTERN.match(os.path.basename(path))
     return match.group(1).lower() if match is not None else None
 
 
 def _datum_for_kernel(path: str) -> str | None:
-    """由星历内核文件名推断 GM 基准；非星历内核或未收录者返回 ``None``。"""
+    """由星历内核文件名推断 GM 基准。非星历内核或未收录者返回 ``None``。"""
     name = _spk_kernel_name(path)
     return _KERNEL_DATUM_BY_SPK.get(name) if name is not None else None
 
 
-#: 行星名→质心/本体 NAIF ID 别名表。de440s/de430/de440 全本只含行星**质心**
-#: 段 + 地球族本体 + 月球 + 太阳，不含行星本体段（499/599/…）；CSPICE 默认表
+#: 行星名对应质心/本体 NAIF ID 的别名表。de440s/de430/de440 全本只含行星质心
+#: 段 + 地球族本体 + 月球 + 太阳，不含行星本体段（499/599/…）。CSPICE 默认表
 #: 把 "MARS" 解析成本体 499（de440s 不含）而非质心 4。本表把这些名字注册到
-#: 质心/本体 ID，使 Python spiceypy 实例与 Rust 侧内核后端（那边在
+#: 质心/本体 ID，使 Python spiceypy 实例与 Rust 侧内核后端（后者在
 #: ``spice_ffi::register_bodies`` 注册同一份表）解析一致。
 #:
 #: 单一归属 registry 模块。两份表（Python 这里 +
@@ -103,7 +103,7 @@ _BODY_ID_ALIASES: list[tuple[str, int]] = [
 #: 星历内核搜索默认优先级（find_ephemeris_kernel 缺省顺序）。
 _EPHEMERIS_KERNEL_PRIORITY: list[str] = ["de440.bsp", "de440s.bsp", "de435.bsp", "de438.bsp"]
 
-#: 各 GM 基准的星历内核候选（按偏好排序）。唯一来源：design 链路同引用本表。
+#: 各 GM 基准的星历内核候选（按偏好排序）。唯一来源：设计流程同样引用本表。
 #: 同一基准可有多个等价内核（如 de440/de440s 的 GM 表相同）。
 _DATUM_KERNEL_PREFERENCE: dict[str, tuple[str, ...]] = {
     "DE421": ("de421.bsp",),

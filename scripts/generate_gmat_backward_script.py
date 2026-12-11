@@ -1,16 +1,16 @@
-"""生成与 e2m2e 反向传播对齐的 GMAT 脚本。
+"""生成与 e2m2e 反向传播设置一致的 GMAT 脚本。
 
 当前环境未安装可运行的 GMAT 二进制，本脚本只负责生成 `.script` 文件
-并返回调用命令；运行 GMAT 后可用 ``compare_gmat_backward.py`` 做对比。
+并返回调用命令。运行 GMAT 后可用 ``compare_gmat_backward.py`` 做对比。
 
-场景与 ``generate_gmat_leo_script.py`` 的 LEO 对拍对镜像，但力模型换成
-三体点质量（Earth 中心项 + Luna/Sun 点质量），对齐 e2m2e 默认三体配置的
-模型类别；Mission Sequence 用 GMAT backward induction 语法，自 epoch
+场景与 ``generate_gmat_leo_script.py`` 的 LEO 数值比对场景互为镜像，但力模型
+换成三体点质量（Earth 中心项 + Luna/Sun 点质量），与 e2m2e 默认三体配置的
+模型类别一致。Mission Sequence 用 GMAT backward induction 语法，自 epoch
 反向积分 1 天。
 
-残差源：GMAT 与 e2m2e 的 GM 与行星、月球星历口径不同（GMAT 默认 DE405，
-e2m2e DE440）。两侧不是同一星历口径，残差只作诊断，没有正常量级。本脚本
-不在脚本里覆盖 GM 以强行对齐。
+残差来源：GMAT 与 e2m2e 的 GM 取值和行星、月球星历不同（GMAT 默认 DE405，
+e2m2e DE440）。两侧所用星历不同，残差只作诊断，没有正常量级。脚本不
+覆盖 GM 以强行取得一致。
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ DEFAULT_SPACECRAFT = {
     "srp_area_m2": 10.0,
 }
 
-# 三体点质量：Earth 中心项 + Luna/Sun 第三体（对齐 e2m2e 默认三体配置）。
+# 三体点质量：Earth 中心项 + Luna/Sun 第三体（与 e2m2e 默认三体配置一致）。
 # 不显式设 GravityField 阶次即为点质量中心项。
 DEFAULT_FORCEMODEL = {
     "central_body": "Earth",

@@ -1,6 +1,6 @@
-"""标准形化简一键式流水线。
+"""标准形化简的计算流程。
 
-把四个阶段的 reducer 串成一条完整路径：
+把四个阶段的化简器连接成一条完整路径：
 
 .. code-block:: text
 
@@ -16,9 +16,9 @@
     中心流形化简 W_series
         │  LibrationCatalogTransformer
         ▼
-    表征参数目录变换器（rho ↔ param）
+    表征参数目录变换器（rho 与 param 相互换算）
 
-外部用户一行代码即可完成星历轨道 → 表征参数：
+外部用户一行代码即可由星历轨道得到表征参数：
 
 .. code-block:: python
 
@@ -26,8 +26,8 @@
    param = result.catalog_transformer.rho_to_param(x0, t=0.0)
 
 返回的 :class:`NormalFormResult` 既是通用化简诊断容器（Hamiltonian 系数、
-残差、收敛标志），也把四个子结果句柄作为一等公民字段暴露，使下游无需自行
-重组装 :class:`LibrationCatalogData` 即可做坐标变换。
+残差、收敛标志），也把四个子结果句柄直接作为字段提供，使下游无需自行
+组装 :class:`LibrationCatalogData` 即可做坐标变换。
 """
 
 from __future__ import annotations
@@ -65,14 +65,14 @@ __all__ = ["NormalFormPipeline"]
 
 @dataclass(frozen=True)
 class NormalFormPipeline:
-    """标准形化简一键式流水线（上下文绑定）。
+    """标准形化简的计算流程（上下文绑定）。
 
     通过 :meth:`reduce` 把一条 ``(6,)`` rho 坐标初值依次送进动力学替代
-    corrector、quasi-Floquet reducer、中心流形 reducer，最后绑定成表征
+    校正器、quasi-Floquet 化简器、中心流形化简器，最后绑定成表征
     参数目录变换器，返回聚合的 :class:`NormalFormResult`。
 
-    只暴露用户真正需要的旋钮（quasi-Floquet 求解法、中心流形截断阶与步
-    序列）；动力学替代的打靶窗口/容差沿用 :class:`DynamicalSubstituteCorrector`
+    只暴露用户真正需要的参数（quasi-Floquet 求解法、中心流形截断阶与步
+    序列）。动力学替代的打靶窗口/容差沿用 :class:`DynamicalSubstituteCorrector`
     的默认值（与 qiao ``Code05`` 一致），需要覆盖时传 ``dynamical_kwargs``。
 
     Args:
@@ -83,11 +83,11 @@ class NormalFormPipeline:
         center_max_order: 中心流形 Lie 变换截断阶数，默认 ``10`` （与 qiao
             ``Code10``/``Code11`` 一致）。
         center_steps: 中心流形化简步骤元组，默认 ``("invariant", "center")``。
-        dynamical_kwargs: 透传给 :class:`DynamicalSubstituteCorrector` 的
+        dynamical_kwargs: 原样传递给 :class:`DynamicalSubstituteCorrector` 的
             覆盖项（如 ``{"t_total": 8.0, "node_step": 0.8}``）。``None``
-            时用该 corrector 的全部默认值。
+            时用该校正器的全部默认值。
         qf_segment: quasi-Floquet 矩阵法分段辛重投影的段长（TU）。``None``
-            单次积分（小窗口）；``0.4`` 等短段值用于长窗口抑制双曲 overflow。
+            单次积分（小窗口）。``0.4`` 等短段值用于长窗口抑制双曲 overflow。
     """
 
     context: NormalFormContext
@@ -98,11 +98,11 @@ class NormalFormPipeline:
     qf_segment: float | None = None
 
     def reduce(self, orbit: npt.ArrayLike) -> NormalFormResult:
-        """对 rho 坐标初值跑完整标准形化简流水线。
+        """对 rho 坐标初值执行完整的标准形化简的计算流程。
 
         Args:
             orbit: ``(6,)`` rho 坐标初始状态 ``[rho, rho_dot]`` （无量纲），作为
-                动力学替代 corrector 的种子。默认 ``spice_optional=False``
+                动力学替代校正器的种子。默认 ``spice_optional=False``
                 时内核不可用直接抛错。仅显式 ``spice_optional=True`` 且发生
                 星历类失败时降级到纯 CR3BP，并使用 ``force_cr3bp=True`` 的
                 上下文副本（ADR 0020 决策 4）。
@@ -114,11 +114,11 @@ class NormalFormPipeline:
             ``force_cr3bp=True`` 的副本，调用方传入的上下文不被改写。
 
         Notes:
-            任一步抛异常时，流水线不向上传播，而是把已完成的子结果填进
+            任一步抛异常时，计算流程不向上传播，而是把已完成的子结果填进
             :class:`NormalFormResult`，置 ``success=False``、``message``
-            记录失败步骤与原因——这样部分失败也保留诊断价值。输入校验
+            记录失败步骤与原因，这样部分失败也保留诊断价值。输入校验
             （如 orbit 形状非法）仍直接抛 :class:`ValueError`，因为这是
-            调用方错误而非流水线内部失败。
+            调用方错误而非计算流程内部失败。
         """
         x0 = self._normalize_orbit(orbit)
 
@@ -128,7 +128,7 @@ class NormalFormPipeline:
         catalog_transformer: LibrationCatalogTransformer | None = None
         context = self.context
 
-        # —— 步骤 1：动力学替代 ——
+        # 步骤 1：动力学替代
         # ``spice_optional`` 用 DynamicalSubstituteCorrector 默认值 False：
         # SPICE 不可用即抛（ADR 0020 决策 4，不隐式降级纯 CR3BP）。
         ds_kwargs: dict[str, Any] = {
@@ -149,17 +149,17 @@ class NormalFormPipeline:
                 context, "dynamical_substitution", exc, ds_result, qf_result, cm_result
             )
 
-        # —— 步骤 2：quasi-Floquet ——
+        # 步骤 2：quasi-Floquet
         try:
             qf_method = self.quasi_floquet_method
             # CR3BP 降级路径（SPICE 不可用、动力学替代显式选了纯 CR3BP）下
             # M(t) 是常数矩阵，QF 必须用 constant 方法（矩阵法在长窗口下
-            # 系数随窗口变化、短窗口 FFT 有系统偏差）。不静默改 method——
+            # 系数随窗口变化、短窗口 FFT 有系统偏差）。不静默改 method。
             # 不匹配即报错，由调用方显式选择（ADR 0020 决策 4）。
             if not ds_result.spice_available and qf_method != "constant":
                 raise RuntimeError(
                     "SPICE 不可用（动力学替代已降级纯 CR3BP）时 quasi-Floquet 必须用 "
-                    "method='constant'（M(t) 常数矩阵）；请显式指定或加载 SPICE 内核。"
+                    "method='constant'（M(t) 常数矩阵）。请显式指定或加载 SPICE 内核。"
                 )
             qf_reducer = QuasiFloquetReducer(
                 context=context, method=qf_method, segment=self.qf_segment
@@ -168,7 +168,7 @@ class NormalFormPipeline:
         except Exception as exc:
             return self._failure(context, "quasi_floquet", exc, ds_result, qf_result, cm_result)
 
-        # —— 步骤 3：中心流形化简 ——
+        # 步骤 3：中心流形化简
         # 注入 CR3BP Hamiltonian 高阶项。星历路径下，动力学替代步骤的 W(t)
         # 已吸收星历摄动，残余动力学接近 CR3BP，故 CR3BP Hamiltonian 多项式
         # 结构对中心流形 Lie 变换同样适用。
@@ -189,7 +189,7 @@ class NormalFormPipeline:
         except Exception as exc:
             return self._failure(context, "center_manifold", exc, ds_result, qf_result, cm_result)
 
-        # —— 步骤 4：表征参数目录变换器 ——
+        # 步骤 4：表征参数目录变换器
         try:
             from .catalog import LibrationCatalogData, LibrationCatalogTransformer
 
@@ -232,7 +232,7 @@ class NormalFormPipeline:
     def _normalize_orbit(self, orbit: npt.ArrayLike) -> npt.NDArray[np.floating]:
         """把入参归一化为 ``(6,)`` rho 状态数组。
 
-        接受 ``(6,)`` 数组；Orbit-like 对象（带 ``.states``）取首帧。
+        接受 ``(6,)`` 数组。Orbit-like 对象（带 ``.states``）取第一个状态。
         形状非法时抛 :class:`ValueError` （调用方错误，直接上抛）。
         """
         if hasattr(orbit, "states"):

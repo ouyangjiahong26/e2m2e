@@ -1,8 +1,8 @@
-"""EM ↔ DS：星历模型 Hamilton 坐标 ↔ 动力学替代坐标。
+"""EM 与 DS 之间：星历模型 Hamilton 坐标与动力学替代坐标的相互换算。
 
 迁移自 qiao ``Subfunction/coord_trans/qpDS2qpEM.py`` /
 ``qpEM2qpDS.py``。对应变换链第二段：EM 坐标 ``(q, p)`` 与动力学
-替代坐标 ``(Q, P)`` 之间的**平移** 关系。
+替代坐标 ``(Q, P)`` 之间的平移关系。
 
 数学关系（qiao ``CONTEXT.md`` §三“动态替换”）：
 
@@ -14,15 +14,15 @@
     Q = q - B        （反向 DS = EM - W 平移）
     P = p + A
 
-即 DS 是 EM 减去替代轨道的平移 ``W(t) = [A(t), B(t)]``——把坐标原点从
-平动点挪到动力学替代轨道上。本段是纯仿射变换，无量纲、无单位换算。
+即 DS 是 EM 减去动力学替代轨道的平移 ``W(t) = [A(t), B(t)]``，这把坐标
+原点从平动点移到动力学替代轨道上。本段是纯仿射变换，无量纲、无单位换算。
 
 与 qiao 的差异：
 
 - qiao 通过 ``list_interp`` 在全局 ``data_array`` 上 Catmull-Rom 插值
-  ``W_poly``；本仓库的 ``DynamicalSubstituteResult`` 已在每个采样点上
+  ``W_poly``。本仓库的 ``DynamicalSubstituteResult`` 已在每个采样点上
   存好 ``W_poly`` （``{pow_tuple: coef_array}``，6 个线性项），这里只做
-  **线性插值** 到时刻 ``t`` 即可（与 :class:`QuasiFloquetResult.B_at` 的
+  线性插值到时刻 ``t`` 即可（与 :class:`QuasiFloquetResult.B_at` 的
   策略一致）。Catmull-Rom 在等距光滑数据上与线性插值差别极小，且
   本仓库不引入 qiao 的二进制系数表。
 """
@@ -48,7 +48,7 @@ def _interp_W_at(
     tlist: npt.NDArray[np.floating],
     t: float,
 ) -> npt.NDArray[np.floating]:
-    """在时刻 ``t`` 线性插值 ``W_poly`` 的 6 个线性项 → ``(6,)`` 平移向量。
+    """在时刻 ``t`` 线性插值 ``W_poly`` 的 6 个线性项，得到 ``(6,)`` 平移向量。
 
     ``W_poly`` 是 ``DynamicalSubstituteResult.W_poly``：键为 6 个线性
     幂次元组，值为与 ``tlist`` 等长的系数时间序列。缺失键按 0 处理。
@@ -67,7 +67,7 @@ def _interp_W_at(
         elif coef_arr.size == t_arr.size:
             out[k] = float(np.interp(t, t_arr, coef_arr))
         else:
-            # 形状不一致：用第一个值兜底（不应在正常路径出现）
+            # 形状不一致：改用第一个值（不应在正常路径出现）
             out[k] = float(coef_arr[0])
     return out
 
@@ -76,7 +76,7 @@ def em_to_ds(
     X_em: npt.ArrayLike,
     W_poly_at_t: npt.ArrayLike,
 ) -> npt.NDArray[np.floating]:
-    """EM 坐标 → 动力学替代坐标（平移）。
+    """由 EM 坐标换算为动力学替代坐标（平移）。
 
     ``Q = q - B``、``P = p + A``，其中 ``[A, B] = W(t)``。对应 qiao
     ``qpEM2qpDS``。
@@ -103,7 +103,7 @@ def ds_to_em(
     X_ds: npt.ArrayLike,
     W_poly_at_t: npt.ArrayLike,
 ) -> npt.NDArray[np.floating]:
-    """动力学替代坐标 → EM 坐标（平移）。
+    """由动力学替代坐标换算为 EM 坐标（平移）。
 
     ``q = Q + B``、``p = P - A``，其中 ``[A, B] = W(t)``。对应 qiao
     ``qpDS2qpEM``。是 :func:`em_to_ds` 的精确逆。

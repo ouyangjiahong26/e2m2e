@@ -2,7 +2,7 @@
 
 延拓实现共三处：``solver/continuation.py``（通用自然参数 + 伪弧长延拓）、
 ``family/halo_family.py``（Halo 族专用编排）、本模块（平面平动点全周期
-PAL 适配器）；分工保留不合并（#747）。数值机器在 Rust 共享内核
+PAL 适配器）。分工保留不合并（#747）。数值实现在 Rust 共享内核
 ``pal_core``（平面与三维全周期形态共用，#820、ADR 0060）。
 """
 
@@ -32,7 +32,7 @@ def generate_planar_periodic_family(
 ) -> ContinuationResult:
     """从平面 short_period_orbit/long_period_orbit 种子生成完整周期 PAL 轨道族。
 
-    Rust 内核负责传播、STM、相位规范和 Newton 迭代；本函数仅构造问题并将
+    Rust 内核负责传播、STM、相位规范和 Newton 迭代。本函数仅构造问题并将
     原始成员解释为数据层轨道。Horseshoe 是 long_period_orbit 的大振幅成员，复用同一生成入口。
 
     ``closure_revolutions`` 为闭合圈数 n（默认 1 即 ADR 0028 的单周期

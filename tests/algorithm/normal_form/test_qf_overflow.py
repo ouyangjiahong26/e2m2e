@@ -1,12 +1,12 @@
 """``_solve_qf_matrix`` 的数值稳定性测试（分段辛重投影）。
 
 QF 步 ``B_dot = M·B - B·D`` 单次 DOP853 积分沿双曲方向 ``e^(lambda t)`` 无界增长，
-长窗口（``lambda T > 10``）数值 overflow、辛性破坏。本测试覆盖分段辛重投影
+长窗口（``lambda T > 10``）数值上溢、辛性破坏。本测试覆盖分段辛重投影
 修复：把积分区间按 ``segment`` 分短段，每段末用 ``symplectic_project``
 把 ``B`` 拉回辛群，抑制误差累积。
 
-参考 qiao ``Code08_QuasiFloquet.m`` 的多点打靶思想（短弧 STM + 节点辛投影），
-但此处用最小改动（分段积分 + 投影）而非完整块三对角牛顿法。
+参考 qiao ``Code08_QuasiFloquet.m`` 的多点打靶思想（短弧 STM 加节点辛投影），
+但此处用最小改动（分段积分加投影）而非完整块三对角牛顿法。
 """
 
 from __future__ import annotations
@@ -85,10 +85,10 @@ class TestSolveQfMatrixStability:
     def test_medium_window_segmented_better_symplectic(self, l2_M_D):
         """中窗口（T approx 10 TU，e^lambda T approx 3e9）：分段辛误差应显著小于单积分。
 
-        单次积分在 ``lambda T approx 20`` 时辛误差 ~1e-2（辛性已破坏）；
-        分段 + 每段投影把辛误差控制在 ~1e-2 以下（受 symplectic_project
+        单次积分在 ``lambda T approx 20`` 时辛误差 ~1e-2（辛性已破坏）。
+        分段加每段投影把辛误差控制在 ~1e-2 以下（受 symplectic_project
         精度与 ``e^(lambda t)`` 增长双重限制），是完整多点打靶方案下的
-        最小可行修复，端到端 Lissajous 有界性的实际效果由
+        最小可行修复，在完整流程中对 Lissajous 有界性的实际效果由
         ``test_pipeline_lissajous`` 验证。
         """
         M_at, D, lam = l2_M_D
@@ -98,7 +98,7 @@ class TestSolveQfMatrixStability:
         # 分段应优于单积分（单积分此处 ~1e-1）
         B_single = _solve_qf_matrix(M_at, D, tlist, segment=None)
         err_single = _max_symplectic_error(B_single)
-        assert err_seg < err_single, f"分段未优于单积分：{err_seg} vs {err_single}"
+        assert err_seg < err_single, f"分段未优于单积分：分段 {err_seg}，单积分 {err_single}"
         assert err_seg < 2e-2, f"分段辛误差过大：{err_seg}"
 
     def test_segmented_satisfies_ode_within_segment(self, l2_M_D):

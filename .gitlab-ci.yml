@@ -13,7 +13,7 @@
 
 workflow:
   rules:
-    # bot 批准 MR 后创建的 api 管线。BOT_GATED_CI 未打开时 MR 仍按 push 触发，
+    # bot 批准 MR 后创建的 api 流水线。BOT_GATED_CI 未打开时 MR 仍按 push 触发，
     # 门禁自身与回滚都依赖这条回退路径。
     - if: $CI_PIPELINE_SOURCE == "api" && $MR_IID && $HEAD_SHA
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $BOT_GATED_CI != "true"
@@ -25,8 +25,8 @@ stages: [lint, typecheck, test, build, verify, deploy]
 default:
   interruptible: true
 
-# 评审门禁：api 管线由 bot 在批准 MR 后创建，任何作业开始前先核对管线 SHA、
-# MR head、分支与 bot 的批准时间。核对失败时管线停在 .pre。
+# 评审门禁：api 流水线由 bot 在批准 MR 后创建，任何作业开始前先核对流水线 SHA、
+# MR head、分支与 bot 的批准时间。核对失败时流水线停在 .pre。
 verify-approval:
   stage: .pre
   tags: [local]
@@ -54,7 +54,7 @@ verify-approval:
 
 # Linux 侧共用的 Rust 装配：基础镜像取 Docker Hub 的 python:3.13-bookworm
 #（ghcr.io 在 runner 网络不可达），uv 经 pip 安装，Rust 按仓库
-# rust-toolchain.toml 钉住的 1.98.0 安装，bindgen 需要 libclang。
+# rust-toolchain.toml 固定的 1.98.0 安装，bindgen 需要 libclang。
 .rust-setup: &rust-setup |
   set -e
   # 可选 apt 镜像：CI 变量 APT_MIRROR（如 mirrors.cloud.tencent.com）非空时
@@ -115,7 +115,7 @@ lint:
     - uv run --no-sync python scripts/check_math_symbols.py
     - uv run --no-sync python scripts/check_doc_style.py
     - uv run --no-sync python scripts/check_mbse_drift.py
-    # tests/_meta 是架构契约的静态检查（导出声明、常量来源、furnsh 旁路、
+    # tests/_meta 是架构约定的静态检查（导出声明、常量来源、furnsh 旁路、
     # 工具子集对账），不需要 SPICE 内核。其中的 Rust ABI 戳与原生符号门在没装
     # 扩展的环境里按缺能力跳过，只有装了扩展的本地运行才真正校验。
     # 与 Makefile 的 check 目标同一条命令（ADR 0021 修订 #899）。
@@ -141,7 +141,7 @@ typecheck:
 
 # Windows runner（组内 win-ci-vm）的公共装配：Rust 工具链用镜像装配好的
 # 机器级安装（C:\Rust，机器环境本就指向这里），不再随作业压缩与解压。
-# 构建产物与 SPICE 编译包放 C:\ci 下按项目与并发槽位区分的目录，shell
+# 构建输出与 SPICE 编译包放 C:\ci 下按项目与并发槽位区分的目录，shell
 # 执行器的 git clean 只清构建目录，它们因此跨作业保留。C:\ci 在 Defender
 # 排除项内，热路径不被实时扫描。cache 只留内核（Rust 测试按仓库相对路径
 # 读取 kernels/，不能外移），约 223 MB、13 个文件。键按槽位分，三个槽位
@@ -149,7 +149,7 @@ typecheck:
 # 静默安装（仅一次），安装器 URL 由 CI 变量 PYTHON_INSTALLER_URL 覆盖
 # （默认 python.org 官方源）。测试 EXE 运行时加载 python313.dll，PATH 由
 # python_dll_dir.py 探测（#495）。测试命令与 Makefile test-rust 的 Windows
-# 分支一致，工具链与产物目录改用 runner 的常驻位置。rust-test-windows 与
+# 分支一致，工具链与构建输出目录改用 runner 的常驻位置。rust-test-windows 与
 # 发版构建共用这一份。
 .windows-rust-env:
   variables:
@@ -194,8 +194,8 @@ typecheck:
 
 # Windows 上的 Rust 工作区测试。平台相关的数值差异在 MR 阶段拦截（#816）。
 # CSPICE 有进程级全局状态，--test-threads=1 串行。与 lint、typecheck 无依赖，
-# 立即启动。push 与 MR 管线按改动面裁剪，只改文档或 Python 代码的 MR 不付
-# 这段耗时。tag 与 api 管线无条件运行，前者发版前始终有 Windows 测试覆盖，
+# 立即启动。push 与 MR 流水线按改动面裁剪，只改文档或 Python 代码的 MR 不付
+# 这段耗时。tag 与 api 流水线无条件运行，前者发版前始终有 Windows 测试覆盖，
 # 后者没有 MR diff 可裁剪。
 rust-test-windows:
   extends: .windows-rust-env
@@ -207,7 +207,7 @@ rust-test-windows:
       optional: true
   rules:
     - if: $CI_COMMIT_TAG
-    # api 管线由 bot 创建，拿不到 MR diff，按无条件运行。
+    # api 流水线由 bot 创建，拿不到 MR diff，按无条件运行。
     - if: $CI_PIPELINE_SOURCE == "api" && $MR_IID && $HEAD_SHA
     - if: $CI_COMMIT_BRANCH == "master"
       changes: *rust-inputs
@@ -219,7 +219,7 @@ rust-test-windows:
 # Linux 侧 Rust 工作区测试的公共装配，x86_64 与 aarch64 两个 runner 各领一份。
 # 只在 tag 上跑：MR 侧由 rust-test-windows 按改动面拦截。CSPICE 有进程级全局
 # 状态，--test-threads=1 串行。与 build-wheel-* 共用 CSPICE 装配方式与缓存结构，
-# debug 产物单独一份键。
+# debug 构建输出单独一份键。
 .linux-rust-test:
   stage: test
   image: python:3.13-bookworm
@@ -235,7 +235,7 @@ rust-test-windows:
     - python3 scripts/download_kernels.py
   script:
     - export CSPICE_DIR="$(python3 scripts/download_cspice.py --print-cspice-dir)"
-    # cargo test 不经 maturin，pyo3 直接链接 libpython：钉住项目 venv 的解释器，
+    # cargo test 不经 maturin，pyo3 直接链接 libpython：固定使用项目 venv 的解释器，
     # 并把它的 LIBDIR 注入 loader 路径，与 Makefile 的 test-rust 同一套做法。
     - export PYO3_PYTHON="$CI_PROJECT_DIR/.venv/bin/python"
     - |
@@ -268,7 +268,7 @@ rust-test-linux:
 
 # aarch64 上的 Rust 工作区测试（ADR 0065 2026-12-09 修订）。runner 是组内
 # arm64-ci（libvirt/QEMU TCG 全模拟，比原生慢约 10 到 20 倍），timeout 放宽到
-# 6h，target/ 缓存命中后耗时明显下降。口径与 x86_64 相同，只差 runner 与超时。
+# 6h，target/ 缓存命中后耗时明显下降。配置与 x86_64 相同，只差 runner 与超时。
 rust-test-linux-arm64:
   extends: .linux-rust-test
   tags: [arm64]
@@ -282,7 +282,7 @@ rust-test-linux-arm64:
       - target/
       - .cspice/
 
-# ---------- 发版：tag vX.Y.Z 触发，产物进项目级 PyPI 包仓库（ADR 0065） ----------
+# ---------- 发版：tag vX.Y.Z 触发，wheel 进项目级 PyPI 包仓库（ADR 0065） ----------
 #
 # 目标仓库是私有项目自带的 Python 包仓库：
 #   https://gitlab.cislunarspace.cn/api/v4/projects/<项目>/packages/pypi
@@ -303,8 +303,8 @@ release-version:
   script:
     - python3 scripts/check_release_version.py "$CI_COMMIT_TAG"
 
-# Linux wheel 的公共装配。在 Debian 12 基础镜像里构建，maturin 按产物实际需要
-# 的 glibc 符号版本打标签（x86_64 的 5.9.13 产物是 manylinux_2_35_x86_64），
+# Linux wheel 的公共装配。在 Debian 12 基础镜像里构建，maturin 按生成的 wheel 实际需要
+# 的 glibc 符号版本打标签（x86_64 的 5.9.13 的 wheel 是 manylinux_2_35_x86_64），
 # 标签随依赖与构建机变化，安装方 glibc 低于标签要求时 pip 不匹配该 wheel，需要
 # 另找构建机或补 manylinux_2_28 镜像源（ADR 0065 后果节）。
 .linux-wheel-build:
@@ -314,7 +314,7 @@ release-version:
     - if: $CI_COMMIT_TAG
   before_script:
     - *rust-setup
-    # maturin 做 manylinux 修复时调用 patchelf；当前 wheel 不依赖外部共享库，
+    # maturin 做 manylinux 修复时调用 patchelf。当前 wheel 不依赖外部共享库，
     # 这一步通常不走，装上避免首次遇到时流水线在发版 tag 上失败。
     - apt-get install -y -qq patchelf > /dev/null
     - python3 -m pip install --quiet --disable-pip-version-check uv
@@ -381,7 +381,7 @@ build-wheel-windows:
 # 发布前校验构建出的 Linux wheel（#899）。在项目目录之外的干净虚拟环境里安装，
 # 导入包、过一遍 Rust ABI 门、读一次工具面并调一个不依赖内核的工具。任一步
 # 失败即中止，上传作业依赖本作业，坏 wheel 不会进包仓库。两种 Linux 架构各
-# 校验一份，aarch64 作业校验 build-wheel-linux-arm64 的产物。
+# 校验一份，aarch64 作业校验 build-wheel-linux-arm64 的 wheel。
 .linux-wheel-verify:
   stage: verify
   image: python:3.13-bookworm
@@ -478,7 +478,7 @@ publish-internal:
 # 在线文档（ADR 0077）：VuePress 2 构建，参考层由 scripts/gen_docs.py 静态
 # 生成，不安装 e2m2e 本体，构建机不需要 Rust 与 CSPICE。npm ci 按
 # docs/package-lock.json 安装并拒绝锁文件漂移。目标实例未启用 GitLab Pages，
-# master 上由 build-docs 构建 public/ 产物，deploy-docs 再把同一份产物部署到
+# master 上由 build-docs 构建 public/ 站点文件，deploy-docs 再把同一份文件部署到
 # 内部文档站 e2m2e.cislunarspace.cn（issue #887），合并请求上由 docs-check
 # 守同一道门禁（issue #886）。
 .docs-build: &docs-build
@@ -513,7 +513,7 @@ build-docs:
     paths:
       - public
 
-# 文档站内部部署（issue #887）：master 的 build-docs 产物经 rsync 同步到主机的
+# 文档站内部部署（issue #887）：master 的 build-docs 的输出经 rsync 同步到主机的
 # 版本目录并原子切换 current 软链，站点由 login.cislunarspace.cn 统一登录
 # 门控。部署身份是主机上只写文档目录的受限账户，密钥与 known_hosts 经
 # file 类型的保护变量注入，变量缺失时作业失败，不静默跳过。

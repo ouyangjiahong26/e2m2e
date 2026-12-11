@@ -1,7 +1,7 @@
 """星历种子与局部筛选的核对（#1002）。
 
 映射、探测与筛选的长窗口重计算在默认 pytest 之外。这里用几条半径的族表核对映射历元
-的地月距、给定目标的写法、共振距离与产物读写，需要 DE430 内核的用例按内核是否存在
+的地月距、给定目标的写法、共振距离与结果文件读写，需要 DE430 内核的用例按内核是否存在
 跳过。
 """
 
@@ -102,7 +102,7 @@ def test_scan_metrics_on_orthogonal_constant_basis() -> None:
 
 
 def test_pick_line_returns_nan_when_missing() -> None:
-    """目标频率附近没有非格点线时返回 NaN，供种子判定报错。"""
+    """目标频率附近没有自由谱线时返回 NaN，供种子判定报错。"""
     from types import SimpleNamespace
 
     line = SimpleNamespace(omega=np.array([0.5, 1.0]), amplitude=np.array([1.0, 0.5]))
@@ -129,7 +129,7 @@ def test_resonance_divisors_are_sorted() -> None:
 
 @requires_de430
 def test_seed_products_round_trip(tmp_path: Path, family) -> None:
-    """种子产物按 manifest 读回，篡改时拒绝。"""
+    """种子结果文件按 manifest 读回，篡改时拒绝。"""
     seed = seed_prepare(
         "S46test",
         family,

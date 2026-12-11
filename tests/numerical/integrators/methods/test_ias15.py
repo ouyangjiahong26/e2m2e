@@ -1,12 +1,12 @@
-"""IAS15 积分器端到端测试（编译力模型路径）。
+"""IAS15 积分器完整调用的测试（编译力模型路径）。
 
 IAS15（15 阶 Gauss-Radau 预测-校正 + 补偿求和，Rein & Spiegel 2015 /
 Holman et al. 2023 ASSIST）经 ``ForceModel.propagate(integrator="ias15")``
 暴露。断言全部来自解析解与守恒量：
 
-- 圆轨道二体：解析旋转解；
-- e=0.9 椭圆：整圈闭合（近拱点步长自适应）；
-- 二体 Hamilton 流的 STM 是辛矩阵：det Phi = 1；
+- 圆轨道二体：解析旋转解。
+- e=0.9 椭圆：整圈闭合（近拱点步长自适应）。
+- 二体 Hamilton 流的 STM 是辛矩阵：det Phi = 1。
 - 长弧段能量守恒（补偿求和抑制舍入积累）。
 """
 
@@ -55,7 +55,7 @@ class TestIas15Kepler:
         assert err < 1e-7, f"10 圈末态误差 {err:.3e} km"
 
     def test_eccentric_orbit_closure(self):
-        """e=0.9 椭圆整圈闭合：近拱点强加速靠步长自适应解析。"""
+        """e=0.9 椭圆整圈闭合：近拱点的强加速由步长自适应处理。"""
         a = 7000.0
         e = 0.9
         r_a = a * (1.0 + e)

@@ -1,15 +1,15 @@
 # 轨道保持
 
-`control_orbit` 做蒙特卡洛站保仿真：用一条标称星历，按控制策略与误差模型生成逐次机动，统计总 Delta v 与各样本结局。
+`control_orbit` 做蒙特卡洛轨道保持仿真：用一条标称星历，按控制策略与误差模型生成逐次机动，统计总 Delta v 与各样本结局。
 
 ## 两种输入
 
 输入源二选一：
 
-- `input_record_id`：引用轨道库里的记录，取其星历段作标称轨道。站保产物记录会自动带 `source_record_id` 指回该记录，谱系跨进程不断。
+- `input_record_id`：引用轨道库里的记录，取其星历段作标称轨道。轨道保持的结果记录会自动带 `source_record_id` 指回该记录，谱系跨进程不断。
 - `input_ephemeris`：直接给星历路径或 `EphemerisTable`。
 
-推荐先设计并入库，再用记录 id 接保持，状态与配置不靠手工搬：
+推荐先设计并入库，再用记录 id 接保持，状态与配置不用手工传递：
 
 ```python
 import tempfile
@@ -69,9 +69,9 @@ print(control.record_id)
 | `thrust_rel_err`、`thrust_abs_err`、`thrust_min`、`thrust_max`、`thrust_total` | 推力分段误差与上下限 |
 | `srp_error_level` | 光压弧段随机误差量级 |
 
-控制力模型与真实力模型分开给：`perturbation`、`dyb`、`earth_degree`、`moon_degree`，真实侧对应 `real_perturbation`、`real_dyb`、`real_earth_degree`、`real_moon_degree`，真实侧阶数缺省 10。
+标称力模型与真实力模型分开给：`perturbation`、`dyb`、`earth_degree`、`moon_degree`，真实侧对应 `real_perturbation`、`real_dyb`、`real_earth_degree`、`real_moon_degree`，真实侧阶数缺省 10。
 
-模式 4 到 6 需要 `engine_layout`（角动量管理布局），并可用 `momentum_interval`、`spacecraft_mass` 配卸载与光压参数。`srp_offset_m` 当前不受支持，只给该字段而不给 `srp_torque` 时请求失败，压心偏移对应的常值力矩请用 `srp_torque` 直接给出。
+模式 4 到 6 需要 `engine_layout`（角动量管理布局），并可用 `momentum_interval`、`spacecraft_mass` 配置卸载与光压参数。`srp_offset_m` 当前不受支持，只给该字段而不给 `srp_torque` 时请求失败，压心偏移对应的常值力矩请用 `srp_torque` 直接给出。
 
 ::: tip feedback_arc 要落在可传播范围
 `feedback_arc` 缺省 28 天。控制间隔短于缺省值时把它压到同一量级，否则单次反馈传播会因弧段过长失败。
@@ -83,13 +83,13 @@ print(control.record_id)
 - `sk_statistic["rows"]`：每行一个样本，前两列是总 Delta v 与最大单次 Delta v，单位 m/s。
 - `maneuvers`：逐次机动的时刻与脉冲，键为 `mjd_tdb` 与 `delta_v_mps`。
 - `controlled_ephemeris`：受控真实星历。全部样本失败时为 `None`。
-- `record_id`：站保产物入库 id。
+- `record_id`：轨道保持结果入库后的 id。
 
 ## 规模怎么定
 
-本页参数只用于演示链路：5 个样本、6 个控制点、间隔 5 天。工程评估把 `num_monte_carlo` 提到 100，把 `control_interval` 与 `num_controls` 按任务弧长放大。
+本页参数只用于演示计算流程：5 个样本、6 个控制点、间隔 5 天。工程评估把 `num_monte_carlo` 提到 100，把 `control_interval` 与 `num_controls` 按任务弧长放大。
 
-控制模式 1 到 6 的差别在目标点宽松与严格、特征点，以及是否叠加角动量管理。先用模式 1 跑通，再按任务要求收紧。
+控制模式 1 到 6 的差别在目标点宽松与严格、特征点，以及是否叠加角动量管理。先确认模式 1 能运行成功，再按任务要求收紧。
 
 ## 失败处理
 
