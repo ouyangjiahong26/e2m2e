@@ -3,7 +3,7 @@
 地月 CR3BP 系统/动力学采用 qiao 文献参数（mu=0.01215058560962404）与
 DE421 默认特征尺度，来源见 ``systems.earth_moon_qiao``。
 ``earth_moon_system`` 直接取 ``systems`` 里的同名夹具定义（函数级新建），
-与 normal_form 切片共用一份。动力学按 session 缓存，对外夹具返回函数级
+与 normal_form 工作项共用一份。动力学按 session 缓存，对外夹具返回函数级
 deepcopy（测试可安全修改），与根 conftest 的同名函数级夹具保持同样的
 可变性约定。
 
@@ -108,7 +108,7 @@ def _earth_moon_system_cached() -> CR3BPSystem:
     return earth_moon_qiao()
 
 
-# ``earth_moon_system`` 从 ``systems`` 导入，与 normal_form 切片共用同一份定义。
+# ``earth_moon_system`` 从 ``systems`` 导入，与 normal_form 工作项共用同一份定义。
 
 
 @pytest.fixture(scope="session")

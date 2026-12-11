@@ -2,10 +2,10 @@
 
 把 Phase 3a（解析框架）与 3b（MEGNO + fate）组装成 (a/a_moon, e) 网格宿命图：
 
-- 统一初始条件切片（论文 line 1413，命名场景）：历元 2027-08-02
+- 统一初始条件截面（论文 line 1413，命名场景）：历元 2027-08-02
   10:06:37 UTC（日全食）、(Omega, omega, M) = (311.07°, 355.84°, 0°)、
   omega = omega_moon + 180° 反 aligned、M = 0 近点起算、i = 历元月球轨道面，与
-  Gallardo atlas / Rawat 近点 Poincaré 图同切片，可直接对比。
+  Gallardo atlas / Rawat 近点 Poincaré 图同截面，可直接对比。
 - 六制图域（Table 4，``table4_bands()`` 已有边界）：secular_cislunar、
   cislunar_resonant、circumlunar_gateway（19 yr），inner_translunar（38 yr），
   outer_translunar、translunar_fringe（57 yr），相邻区 deliberate-overlap。
@@ -72,7 +72,7 @@ _ZONE_SPAN_YEARS: dict[str, float] = {
 
 #: 各区诊断聚焦（Table 4 Description 列的定义，随区升级）。
 _ZONE_DIAGNOSTIC_FOCUS: dict[str, str] = {
-    "secular_cislunar": "纯 MEGNO（低倾切片近全 Y_bar approx 2，vZLK/Kozai 被抑制）",
+    "secular_cislunar": "纯 MEGNO（低倾截面近全 Y_bar approx 2，vZLK/Kozai 被抑制）",
     "cislunar_resonant": "MEGNO + 宿命（共振岛/粘滞/碰撞带交织）",
     "circumlunar_gateway": "两层全开（gateway 混合输运层：逃逸海 + 撞月域 + 再入带）",
     "inner_translunar": "两层 + 首次逃逸时刻（外月共振输运网）",
@@ -83,7 +83,7 @@ _ZONE_DIAGNOSTIC_FOCUS: dict[str, str] = {
 
 @dataclass(frozen=True)
 class Scenario:
-    """命名制图场景（论文 line 1413 统一切片 + 天体初值）。
+    """命名制图场景（论文 line 1413 统一截面 + 天体初值）。
 
     Attributes:
         epoch_utc: 历元（2027-08-02 日全食）。
@@ -147,7 +147,7 @@ def default_scenario(constants: PrimerConstants = PRIMER_DEFAULTS) -> Scenario:
     )
 
 
-#: 论文统一切片的命名常量（MCP details 原样传递）。
+#: 论文统一截面的命名常量（MCP details 原样传递）。
 ECLIPSE_EPOCH_SCENARIO = default_scenario()
 
 

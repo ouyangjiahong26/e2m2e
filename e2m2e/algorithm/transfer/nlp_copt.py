@@ -376,7 +376,7 @@ def optimize_with_copt(
             return _run_scipy()
         raise RuntimeError(
             "coptpy 未安装，无法使用 COPT 求解器。请 `pip install coptpy`，"
-            "或显式传 fallback_to_scipy=True 回退 SciPy SLSQP（ADR 0020："
+            "或显式传 fallback_to_scipy=True 降级到 SciPy SLSQP（ADR 0020："
             "不隐式换后端）"
         )
 
@@ -416,6 +416,6 @@ def optimize_with_copt(
             )
     except Exception:
         if fallback_to_scipy:
-            logger.warning("COPT 求解失败，回退到 SciPy", exc_info=True)
+            logger.warning("COPT 求解失败，降级到 SciPy", exc_info=True)
             return _run_scipy()
         raise

@@ -91,7 +91,7 @@ class TestApsidalStationaryLoci:
         for curve in tra:
             finite = np.isfinite(curve.inclination_rad)
             assert finite.any()
-            # 驻定倾角落在逆 Kozai 带：下界 63.4°（式 80），上界为该 e 切片
+            # 驻定倾角落在逆 Kozai 带：下界 63.4°（式 80），上界为该 e 截面
             # 的日外极限 acos(sqrt((1-e^2)/5))（式 81）加数值余量。
             degrees = np.degrees(curve.inclination_rad[finite])
             upper_bound = math.degrees(math.acos(math.sqrt((1.0 - curve.eccentricity**2) / 5.0)))

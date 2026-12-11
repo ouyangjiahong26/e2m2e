@@ -346,7 +346,7 @@ class ForceModel:
                 raise NotImplementedError(
                     f"force {type(force).__name__}（name={entry.name!r}）不支持 STM "
                     "传播（Rust acceleration_and_jacobian 对该力返回 Err）。"
-                    "不允许回退 Python FD 路径。"
+                    "不允许降级到 Python FD 路径。"
                 )
             if force.to_rust_spec(self.system) is None:
                 self._raise_to_rust_spec_none(type(force).__name__)
@@ -706,7 +706,7 @@ class ForceModel:
             raise NotImplementedError(
                 "ForceModel 事件传播需要 compiled-forces Rust API（事件检测与"
                 "力求值都在 Rust 内循环完成）。当前未提供，传 events 不支持。"
-                "不允许回退 Python RHS。"
+                "不允许降级到 Python RHS。"
             )
 
         # --- 可变质量低推力 7D 路径 ---

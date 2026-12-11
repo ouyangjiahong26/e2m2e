@@ -2,7 +2,8 @@
 
 ``solid_tide_step1`` 天体无关:对任意中心天体,把扰动体位置 + 该天体的 Love
 数表代入即可算 Delta C/Delta S(与 GMAT ``HarmonicGravity::IncrementSolidTide`` 一致)。
-Step2(频率相关)、极潮、永久潮修正均为地球专用,保留原样。
+Step2（频率相关）与极潮只对地球定义，不走天体无关的 Step1 路径。永久潮修正调用
+Step1，取地球的 Love 数、GM 与参考半径。
 
 公式与系数取自 IERS Technical Note 32 (Conventions 2003)，与 GMAT R2026a
 ``HarmonicGravity`` 一致。单位一致：位置 km、GM km^3/s^2、参考半径 km。

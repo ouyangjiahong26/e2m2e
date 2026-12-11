@@ -141,10 +141,10 @@ typecheck:
 
 # Windows runner（组内 win-ci-vm）的公共装配：Rust 工具链用镜像装配好的
 # 机器级安装（C:\Rust，机器环境本就指向这里），不再随作业压缩与解压。
-# 构建输出与 SPICE 编译包放 C:\ci 下按项目与并发槽位区分的目录，shell
+# 构建输出与 SPICE 编译包放 C:\ci 下按项目与并发编号区分的目录，shell
 # 执行器的 git clean 只清构建目录，它们因此跨作业保留。C:\ci 在 Defender
 # 排除项内，热路径不被实时扫描。cache 只留内核（Rust 测试按仓库相对路径
-# 读取 kernels/，不能外移），约 223 MB、13 个文件。键按槽位分，三个槽位
+# 读取 kernels/，不能外移），约 223 MB、13 个文件。键按并发编号分，三个编号
 # 并发时不再互写同一归档。shell runner 无预装 Python，固定目录 C:\Python313
 # 静默安装（仅一次），安装器 URL 由 CI 变量 PYTHON_INSTALLER_URL 覆盖
 # （默认 python.org 官方源）。测试 EXE 运行时加载 python313.dll，PATH 由
@@ -162,7 +162,7 @@ typecheck:
       - kernels/
   before_script:
     # 同一台 runner 还跑其他项目，常驻目录必须带项目维度。同项目内按并发
-    # 槽位隔离，否则两个作业会同时写同一份增量状态。CI_CONCURRENT_PROJECT_ID
+    # 并发编号隔离，否则两个作业会同时写同一份增量状态。CI_CONCURRENT_PROJECT_ID
     # 只有 concurrent 大于 0 时才有值，缺失时直接报错，不静默退化成共享目录。
     - |
       if (-not $env:CI_CONCURRENT_PROJECT_ID) {

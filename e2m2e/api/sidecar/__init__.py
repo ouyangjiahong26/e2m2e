@@ -126,7 +126,7 @@ def handle_request(facade: Facade, request: Any) -> list[bytes]:
 
 
 class _Job:
-    """一个在飞长任务：取消事件 + 子进程槽位（读环同步登记，杜绝竞态）。"""
+    """一个在飞长任务：取消事件 + 子进程句柄（读环同步登记，杜绝竞态）。"""
 
     def __init__(self) -> None:
         self.cancel = threading.Event()

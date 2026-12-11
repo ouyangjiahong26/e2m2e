@@ -55,7 +55,7 @@ HILL_MOON = hill_radius_moon(C)
 
 
 def _state() -> list[float]:
-    """低倾圆轨 0.2 a_moon（secular_cislunar 区，远离月球），命名场景角度切片。"""
+    """低倾圆轨 0.2 a_moon（secular_cislunar 区，远离月球），命名场景角度截面。"""
     state = elements_to_state(
         0.2 * C.moon_a_km,
         0.0,

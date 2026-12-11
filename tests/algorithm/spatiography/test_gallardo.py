@@ -2,7 +2,7 @@
 
 参照值可对式号逐一溯源：Delta R（式 103）= R(sigma_u) - R(sigma_s)、半宽（式 104）
 = sqrt(8 Delta R/3)/n(名义中心)。sigma_s/sigma_u 判稳约定（K 的 a 向 Hessian 定负）
-由 R 的极小/极大确定。计算设置与 Fig. 8 一致：共面切片、2 rho_H 近遇截断、
+由 R 的极小/极大确定。计算设置与 Fig. 8 一致：共面截面、2 rho_H 近遇截断、
 Simon 1994 月根数。
 """
 
@@ -109,7 +109,7 @@ class TestFig8Qualitative:
             assert widths[1] > widths[0], label
 
     def test_corotation_1to1_is_largest_and_flagged(self):
-        """1:1 带系统性高估（论文 §5.3 line 959）：圆轨道切片（e=0）即达
+        """1:1 带系统性高估（论文 §5.3 line 959）：圆轨道截面（e=0）即达
         全梯最大带宽（>= 2× 任一其他成员），宽度法把它当 gateway 边界的
         高估信号。近遇几何下个别外支（1:2）可超过它，不在本断言范围。"""
         result = gallardo_width_envelopes(e_grid=(0.0, 0.5), n_sigma=72, n_lambda=180)

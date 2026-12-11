@@ -1,8 +1,6 @@
 //! e2m2e-spice: SPICE FFI bindings.
 //!
 //! 从 e2m2e-integrators 拆分，只包含 SPICE 相关功能。
-//!
-//! 仓库全貌与沿一条任务链的逐层说明见 README 的仓库怎么读一节。
 
 pub mod ephem_cache;
 pub mod native_frame;

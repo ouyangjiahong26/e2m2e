@@ -228,7 +228,8 @@ class TestEvaluateFlyby:
             float(np.dot(v_inf_in, v_inf_out)) / (norm_in * float(np.linalg.norm(v_inf_out)))
         )
         assert evaluation.turn_angle_rad == pytest.approx(expected_angle, abs=1e-12)
-        # 日心比能量差恒等于 v_body·(vinf out - vinf in)（|vinf| 相等时）。双边比较才是否掉符号错
+        # 日心比能量差恒等于 v_body·(vinf out - vinf in)（|vinf| 相等时）。按定义直接比较
+        # 能量差与体速度点积，符号写反时该等式不成立
         delta_energy = _specific_energy(
             BODY_STATE[:3], BODY_VELOCITY + v_inf_out
         ) - _specific_energy(BODY_STATE[:3], BODY_VELOCITY + v_inf_in)

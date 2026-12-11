@@ -95,7 +95,7 @@ def main() -> None:
     cr3bp = result.cr3bp_orbit
     print(f"\n2. CR3BP 周期轨道周期 = {cr3bp.period:.6f}（无量纲）")
 
-    # 3. 绘图：会合系 3D 轨道（加摄动后的 2 年拟周期预报轨迹）
+    # 3. 绘图：会合系 3D 轨道（加摄动后的 30 天拟周期预报轨迹）
     print("\n3. 绘制会合系 3D 轨道（加摄动后 30 天拟周期轨迹，观察点对准 L2）")
     from e2m2e.algorithm.dynamics import LibrationPoint
     from e2m2e.algorithm.family import earth_moon_system

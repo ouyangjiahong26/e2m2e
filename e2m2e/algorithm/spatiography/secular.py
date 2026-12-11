@@ -197,7 +197,7 @@ class SecularLocusCurve:
 
     Attributes:
         branch: ``"cislunar"``（式 76 水平线）或 ``"translunar"``（式 78）。
-        eccentricity: 切片偏心率。
+        eccentricity: 截面偏心率。
         a_km: 半长轴采样，km。
         inclination_rad: 驻定倾角（与 a_km 对齐，无解处为 NaN）。
         formula_id: 论文式号。
@@ -222,7 +222,7 @@ def secular_loci_curves(
         a_grid_km: translunar 支的半长轴采样。None = 1.02–3.90 a_moon 共 73 点
             （地球 Hill 界内）。cislunar 支为水平线，不受 a 网格影响，
             沿同一网格展开便于统一绘制。
-        e_slices: 偏心率切片。
+        e_slices: 偏心率截面。
         branches: ``"cislunar"`` / ``"translunar"`` 子集。
         constants: Primer 常数集。
 

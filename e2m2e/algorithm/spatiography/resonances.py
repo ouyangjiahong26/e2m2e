@@ -15,7 +15,7 @@ Table 1 / Table 2 全部低阶平运动共振名义中心与开普勒周期，�
   文表内自身舍入不一致，回归测试对该行放宽容差。
 
 Gallardo 半解析半宽（论文 §5.3 式 100–104，计算设置与论文 Fig. 8 一致）：
-- 共面切片（卫星相对月球倾角置零）、Simon 1994 月根数、2 rho_H 近遇截断
+- 共面截面（卫星相对月球倾角置零）、Simon 1994 月根数、2 rho_H 近遇截断
   （Gallardo et al 2021，截断样本不参与平均，余下样本重归一）。
 - 共振角 sigma = k_moon lambda - k lambda_moon + gamma（式 100）：k_moon 为摄动体整数、
   k 为卫星整数。
@@ -203,11 +203,11 @@ def _coplanar_positions(
 
 @dataclass(frozen=True)
 class ResonanceWidthProfile:
-    """单个（共振， 偏心率切片）的 Gallardo 数值平均诊断（式 100–104）。
+    """单个（共振， 偏心率截面）的 Gallardo 数值平均诊断（式 100–104）。
 
     Attributes:
         label: 共振标签（``"2:1_moon"``）。
-        k: 卫星侧整数。k_body: 摄动体侧整数。eccentricity: 切片偏心率。
+        k: 卫星侧整数。k_body: 摄动体侧整数。eccentricity: 截面偏心率。
         a_center_km: 名义中心半长轴（按式 87 定义），km。
         sigma_rad: 共振角采样网格 [0, 2 pi)，rad。
         r_disturbing: 数值平均摄动函数 R(sigma)（式 101），km^2/s^2。
@@ -239,7 +239,7 @@ class ResonanceWidthProfile:
 
     @property
     def truncated_fraction(self) -> float:
-        """截断样本占比。接近 1 表示该切片近遇主导，半宽不可信应弃用。"""
+        """截断样本占比。接近 1 表示该截面近遇主导，半宽不可信应弃用。"""
         if self.n_samples == 0:
             return 0.0
         return self.n_truncated / self.n_samples
@@ -251,8 +251,8 @@ class ResonanceWidthEnvelope:
 
     Attributes:
         label/k/k_body/a_center_km: 同 :class:`ResonanceWidthProfile`。
-        eccentricities: 偏心率切片（给定顺序）。
-        delta_a_km: 逐切片半宽，km。
+        eccentricities: 偏心率截面（给定顺序）。
+        delta_a_km: 逐截面半宽，km。
     """
 
     label: str
@@ -264,12 +264,12 @@ class ResonanceWidthEnvelope:
 
     @property
     def lower_a_km(self) -> tuple[float, ...]:
-        """包络下沿 a_center - Delta a（逐切片），km。"""
+        """包络下沿 a_center - Delta a（逐截面），km。"""
         return tuple(self.a_center_km - d for d in self.delta_a_km)
 
     @property
     def upper_a_km(self) -> tuple[float, ...]:
-        """包络上沿 a_center + Delta a（逐切片），km。"""
+        """包络上沿 a_center + Delta a（逐截面），km。"""
         return tuple(self.a_center_km + d for d in self.delta_a_km)
 
 
@@ -302,7 +302,7 @@ def gallardo_resonance_width(
     n_lambda: int = 180,
     constants: PrimerConstants = PRIMER_DEFAULTS,
 ) -> ResonanceWidthProfile:
-    """Gallardo 半解析共振半宽（论文 §5.3 式 100–104，共面切片）。
+    """Gallardo 半解析共振半宽（论文 §5.3 式 100–104，共面截面）。
 
     在名义中心 a_r = (k_body/k)^{2/3}·a_moon 处，把瞬时月球摄动函数（式 1
     的地心定义：直接项 + 间接项，内/外支几何通用）沿共振环做数值平均
@@ -315,10 +315,10 @@ def gallardo_resonance_width(
     Args:
         k: 卫星侧整数（标签第一整数）。
         k_body: 摄动体（月球）侧整数，与 k 须互素。
-        eccentricity: 卫星偏心率切片（共面：相对月球倾角为零）。
+        eccentricity: 卫星偏心率截面（共面：相对月球倾角为零）。
         a_km: 评估半长轴。None = 名义中心（式 104 的 n 取名义中心处的值）。
         varpi_offset_deg: 卫星近日点黄经相对月球近日点黄经的夹角。缺省
-            180°（反平行，与论文 §7.3 制图切片同约定）。改变它改变
+            180°（反平行，与论文 §7.3 制图截面同约定）。改变它改变
             R(sigma) 形状与 Delta R（物理上不同的拱线几何），不是 gamma 平移。
         n_sigma: sigma 网格点数。n_lambda: lambda_moon 每 2 pi 的采样数（总采样
             数 = n_sigma × n_lambda × k_body）。
@@ -422,7 +422,7 @@ def gallardo_width_envelopes(
 
     Args:
         pairs: (k, k_body) 互素对列表。None = 内月 9 条 + 1:1 + 外月 9 条。
-        e_grid: 偏心率切片。None = 0.0–0.9 共 19 点（等距）。
+        e_grid: 偏心率截面。None = 0.0–0.9 共 19 点（等距）。
         其余参数与 :func:`gallardo_resonance_width` 同名同义。
 
     Returns:

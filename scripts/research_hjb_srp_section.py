@@ -224,7 +224,7 @@ def _topology_metrics(
     axes: list[np.ndarray],
     thresholds: list[float] | None = None,
 ) -> dict[str, Any]:
-    """子水平集比例与 ux=uy=0 切片连通分量。
+    """子水平集比例与 ux=uy=0 截面连通分量。
 
     ``thresholds`` 为空时按本解的最小值与最大值生成，否则复用调用方给出的
     同一组阈值。比较不同 SRP 算例时必须复用无光压解的阈值，不能各自平移。

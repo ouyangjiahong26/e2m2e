@@ -365,7 +365,7 @@ def main() -> int:
     lines.append(f"- 邻近航天器间隔：{DEPUTY_SEPARATION_KM:.0f} km")
     lines.append(f"- 全模型阶次：地球 {args.earth_degree}，月球 {args.moon_degree}")
     lines.append("")
-    lines.append("## 力项差分预算")
+    lines.append("## 扰动预算")
     lines.append("")
     header = [
         "力项",

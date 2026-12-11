@@ -1,8 +1,8 @@
 """六域两层宿命图计算流程测试（Primer §7.3 / Table 4，ADR 0041 Phase 3c）。
 
 验收判据（issue #580）：
-- 命名场景统一初值切片（line 1413）：历元、固定角、反 aligned、M=0。
-- 与论文对照：secular_cislunar 区低倾切片近全 Y_bar approx 2（line 1419）。共振竖线位置 =
+- 命名场景统一初值截面（line 1413）：历元、固定角、反 aligned、M=0。
+- 与论文对照：secular_cislunar 区低倾截面近全 Y_bar approx 2（line 1419）。共振竖线位置 =
   #578 名义中心（Table 4 区带与 Table 1 梯的一致性）。circumlunar_gateway 区开放
   gateway 拓扑（共面 T_moon = 3 低于第一颈口阈值 C1，C1 由精确求根得到）。
 - 网格规模抽查取小网格，全量制图归 `scripts/`（ADR 0037 的全流程边界）。
@@ -36,7 +36,7 @@ pytestmark = pytest.mark.theory
 
 class TestScenario:
     def test_eclipse_epoch_slice_follows_line_1413(self):
-        """统一初值切片：历元日全食、(Omega,omega,M) 固定角、M=0、i = 月轨面。"""
+        """统一初值截面：历元日全食、(Omega,omega,M) 固定角、M=0、i = 月轨面。"""
         scen = default_scenario()
         assert scen.epoch_utc == "2027-08-02T10:06:37"
         assert scen.raan_deg == pytest.approx(311.07)
@@ -136,7 +136,7 @@ class TestZoneGrid:
 
 class TestDynamicalMap:
     def test_secular_cislunar_low_inclination_slice_is_regular(self):
-        """对照论文 line 1419：secular_cislunar 区低倾切片近全 Y_bar approx 2。
+        """对照论文 line 1419：secular_cislunar 区低倾截面近全 Y_bar approx 2。
 
         高偏心率缘（e gtrsim 0.9）受月球摄动牵引，Y_bar 需全量制图的积分窗（19 yr）
         才收敛，不在本断言范围（论文表述为 "over much of the sampled

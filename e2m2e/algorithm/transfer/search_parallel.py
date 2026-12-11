@@ -588,7 +588,7 @@ def grid_search_rust_dispatch(
     if _geometry_methods_monkeypatched(searcher):
         backend = "sequential" if n_workers == 1 else "processes"
         if verbose:
-            logger.info("Rust 后端检测到几何方法被 monkeypatch，回退 Python（%s）", backend)
+            logger.info("Rust 后端检测到几何方法被 monkeypatch，改用 Python（%s）", backend)
         if n_workers == 1:
             return grid_search_sequential(
                 searcher,

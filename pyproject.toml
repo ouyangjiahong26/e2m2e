@@ -50,7 +50,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# 标准形化简流水线（normal-form 切片）所需的符号计算工具，
+# 标准形化简的计算流程（normal-form 工作项）所需的符号计算工具，
 # 在化简器内部惰性导入，不阻塞基础 ``e2m2e.algorithm`` 加载。
 normal-form = [
     "sympy>=1.12",

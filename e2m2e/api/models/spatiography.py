@@ -33,8 +33,8 @@ class SpatiographyScalesRequest(_ApiModel):
     )
     elements: list[str] = Field(
         default_factory=list,
-        description="要计算的量（scales 键名）子集。空 = 全部。含 laplace_radius_geolunar、"
-        "hill_radius_moon、soi_laplace_moon、battin_moon_earthward_km 等",
+        description="要计算的量（scales 键名）子集。空 = 全部。含 laplace_radius_geolunar_km、"
+        "hill_radius_moon_km、soi_laplace_moon_km、battin_moon_earthward_km 等",
     )
 
 
@@ -302,17 +302,17 @@ class SpatiographyAtlasRequest(_ApiModel):
     )
     e_min: float = Field(default=0.0, ge=0.0, lt=1.0, description="包络偏心率下限")
     e_max: float = Field(default=0.9, gt=0.0, lt=1.0, description="包络偏心率上限")
-    n_e: int = Field(default=19, ge=3, le=201, description="包络偏心率切片数")
+    n_e: int = Field(default=19, ge=3, le=201, description="包络偏心率截面数")
     varpi_offset_deg: float = Field(
         default=180.0,
         description="卫星近日点黄经相对月球近日点黄经的夹角（缺省 180° 反平行，"
-        "与 §7.3 制图切片同约定）",
+        "与 §7.3 制图截面同约定）",
     )
     n_sigma: int = Field(default=72, ge=12, le=720, description="共振角采样点数")
     n_lambda: int = Field(default=180, ge=24, le=1440, description="lambda_moon 每 2 pi 的采样数")
     locus_e_slices: list[float] = Field(
         default_factory=lambda: [0.0, 0.3, 0.6],
-        description="secular loci 的偏心率切片",
+        description="secular loci 的偏心率截面",
     )
     a_over_a_moon_min: float = Field(
         default=1.02, gt=1.0, description="translunar loci 半长轴下限（a/a_moon）"

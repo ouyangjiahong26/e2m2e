@@ -277,7 +277,7 @@ fn resolve(name: &str) -> Result<Node, NativeFrameError> {
             if let Some(id) = fk.name_to_id.get(&upper) {
                 let Some(def) = fk.frames.get(id) else {
                     return Err(NativeFrameError::BadKernel(format!(
-                        "FK 定义 FRAME_{upper} = {id} 但缺帧规格关键字"
+                        "FK 定义 FRAME_{upper} = {id} 但缺帧定义关键字"
                     )));
                 };
                 return match def.class {
@@ -288,7 +288,7 @@ fn resolve(name: &str) -> Result<Node, NativeFrameError> {
                     4 => {
                         let spec = def.tk.clone().ok_or_else(|| {
                             NativeFrameError::BadKernel(format!(
-                                "FK 帧 {upper:?}（class 4）缺 TKFRAME 规格"
+                                "FK 帧 {upper:?}（class 4）缺 TKFRAME 定义"
                             ))
                         })?;
                         Ok(Node::Tk {

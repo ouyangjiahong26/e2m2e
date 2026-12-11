@@ -47,7 +47,7 @@ ORDER = 3
 
 
 def _circular_state(a_km: float, ecc: float = 0.0, mean_anom_deg: float = 0.0) -> list[float]:
-    """命名场景切片下的初态（km / km/s）。"""
+    """命名场景截面下的初态（km / km/s）。"""
     state = elements_to_state(
         a_km,
         ecc,

@@ -1,6 +1,6 @@
-"""EPPR（星历脉动旋转）系统：CR3BP 无量纲槽位 + 星历驱动帧量。
+"""EPPR（星历脉动旋转）系统：与 CR3BP 相同的无量纲单位，加星历驱动的帧量。
 
-``EPPRSystem`` 与 ``EPPRDynamics`` 构成 ADR 0027 模型阶梯的一对新槽位：状态与
+``EPPRSystem`` 与 ``EPPRDynamics`` 构成 ADR 0027 模型阶梯里新的一级：状态与
 CR3BP 同为无量纲（时间单位 t_c、长度单位 lstar），但坐标系为真实星历
 驱动的 EPPR（x_hat 由地球指向月球、z_hat 瞬时轨道角动量、长度尺度 = 瞬时地月距离 d(t)）。
 主星固定在 EPPR 无量纲 (-mu,0,0) 与 (1-mu,0,0)，帧量与各天体的 GM 由
