@@ -115,6 +115,9 @@ kernels/*.cmt
 # 只忽略仓库根目录的 cspice/（手动解压的 CSPICE 源码包；vendor 已移除）
 /cspice/
 .cspice/
+# CI 共享缓存目录（prepare-rust 生成，restore 到仓库根）
+.cargo-home/
+.rustup/
 # cspice 运行产生的 Fortran 临时输出
 fort.*
 
