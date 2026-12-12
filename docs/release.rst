@@ -31,10 +31,10 @@ sdist，源码留在仓库内。
        22.04、Debian 12 起）。标签随依赖与构建机变化，以实际 wheel 文件名为准
    * - windows x86_64
      - 组内 Windows runner 原生构建
-   * - linux aarch64
-     - 组内 arm64-ci runner 原生构建（ADR 0065 2026-12-09 修订恢复）。在
-       Debian 12 容器内构建，glibc 下限的确定规则与 linux x86_64 相同，标签以
-       实际 wheel 文件名为准。runner 是 QEMU TCG 模拟的虚拟机，慢于原生
+
+linux aarch64 于 2026-12-09 恢复进平台矩阵，2026-12-12 再次停发（ADR 0065
+修订）。arm64-ci 是 QEMU TCG 全模拟的虚拟机，比原生慢约 10 到 20 倍，发版
+关键路径由它决定。需要 aarch64 wheel 时在 arm64 机器上本地构建补发。
 
 二进制使用 abi3 py310，一个 wheel 覆盖 Python 3.10 到 3.13。
 
@@ -55,17 +55,14 @@ sdist，源码留在仓库内。
    全量测试只有这一步，tag 流水线不运行 Python 测试（ADR 0021 修订）。
 5. 打 tag 并推送：``git tag vX.Y.Z && git push origin vX.Y.Z``。
 6. 流水线自动执行。``release-version`` 校验 tag、``pyproject.toml``、
-   ``Cargo.toml`` 与 ``Cargo.lock`` 四处版本一致。``rust-test-linux`` 与
-   ``rust-test-linux-arm64`` 分别在 x86_64 与 aarch64 上串行跑
-   ``cargo test --workspace``，``rust-test-windows`` 同样无条件运行。
-   ``build-wheel-linux``、``build-wheel-linux-arm64`` 与
-   ``build-wheel-windows`` 各自构建 wheel。``verify-wheel-linux`` 与
-   ``verify-wheel-linux-arm64`` 在项目目录之外的干净虚拟环境里安装两种
-   Linux wheel，核对版本号、Rust ABI、工具面，并调用一次不依赖内核的工具。
-   ``publish-internal`` 要等三个构建作业、两个 wheel 校验与两个 Linux
-   Rust 测试全部通过才用 ``CI_JOB_TOKEN`` 上传到包仓库。wheel 装不上、
-   导入失败或任一测试失败时，流水线止于对应作业，不会上传。aarch64 的
-   runner 是 QEMU TCG 模拟的虚拟机，慢于原生，发版流水线整体耗时因此变长。
+   ``Cargo.toml`` 与 ``Cargo.lock`` 四处版本一致。``rust-test-linux`` 在
+   x86_64 上串行跑 ``cargo test --workspace``，``rust-test-windows`` 同样
+   无条件运行。``build-wheel-linux`` 与 ``build-wheel-windows`` 各自构建
+   wheel。``verify-wheel-linux`` 在项目目录之外的干净虚拟环境里安装 Linux
+   wheel，核对版本号、Rust ABI、工具面，并调用一次不依赖内核的工具。
+   ``publish-internal`` 要等两个构建作业、wheel 校验与 Linux 的 Rust 测试
+   全部通过才用 ``CI_JOB_TOKEN`` 上传到包仓库。wheel 装不上、导入失败或
+   任一测试失败时，流水线止于对应作业，不会上传。
 7. 验证：按下面的安装命令在干净环境安装，``import e2m2e`` 后调一次
    ``Facade().design_orbit``。这一步是真实使用面的人工冒烟，流水线里的
    校验只调不依赖内核的工具。
