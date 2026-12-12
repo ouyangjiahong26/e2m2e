@@ -6,6 +6,9 @@
 
 ## [Unreleased]
 
+### CLEANUP
+- **CI 作业面与门禁模型重构，发版校验、发版说明与发布收尾入库**：`.gitlab-ci.yml` 按职责切开，`fmt`、`clippy`、`ruff`、`gates`、`tests-meta` 与 `typecheck` 各自独立，任一失败不影响其余作业的结论。Rust 工具链、CSPICE 与开发虚拟环境由 `prepare-rust` 装配一次并写共享缓存，键按平台与工具链版本锚定，带两级前缀回退，其余 Linux 作业只读这份缓存。组内 local 标签对应多台 docker runner，本地缓存在同一台 runner 上才复用，公共片段因此自愈，缓存未命中时自行装配并打印原因，不因缓存缺失失败。target 按作业类型各存一份，恢复后运行 `ci/clean_workspace_target.sh` 清掉工作区包的编译输出，避免链接缓存里的旧 rlib。门禁取消 `.pre` 的 `verify-approval`，每个必需作业在检出后自己调用 `scripts/check_bot_approval.py`，head 移动后未重新评审时立即失败。新增 `report-checks` 与 `scripts/report_ci_checks.py`，把各必需作业的结果写成当前提交的 commit status。发版侧把 `release-version` 改为 `release-validate`，脚本 `ci/release/validate.py` 核对 tag、`pyproject.toml`、`Cargo.toml`、`Cargo.lock` 与 `uv.lock` 五处版本，CHANGELOG 对应小节非空，`docs/releases/<tag>.md` 存在且非空。发版说明源文件入库到 `docs/releases/`，写法见该目录的 README，CI 原样上传为 Release 正文并读回核验逐字相同。新增 `smoke-release` 与 `ci/release/smoke.py`，在项目目录之外装 wheel 并调用一次 `Facade().design_orbit`，产出带 `SHA256SUMS` 的证据目录，另有 `ci/release/check_smoke_evidence.py` 复核字段与校验和并带 `--self-test`。`publish-internal` 改为维护者核对证据后手动执行的 environment release 作业，由 `ci/release/publish.py` 上传 wheel 并创建或更新 Release，已存在的 wheel 跳过，Release 已存在时更新，支持 `--dry-run` 与 `--rollback`。规则写在 `ci/README.md` 与重写的 `docs/release.rst`，决策见 ADR 0084，ADR 0065 的修订记录、`AGENTS.md` 与 `CONTRIBUTING.md` 同步。`tests/_meta/test_ci_release.py` 覆盖发版校验的正反例、上传计划、提交状态折算，以及 `RUST_VERSION` 与 `rust-toolchain.toml` 的一致和必需作业清单与配置的一致。（#1009）
+
 ## [5.12.1] - 2026-12-12
 
 ### FEAT

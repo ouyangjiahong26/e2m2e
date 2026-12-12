@@ -121,7 +121,7 @@ test-rust:  ## Rust 工作区测试（串行）
 test-python:  ## Python 测试（默认 xdist 并行。含 spice-gated，需先 make setup 拉内核）
 	$(UV) python -m pytest tests/ -n $(PYTEST_WORKERS) --dist $(PYTEST_DIST)
 
-# 命令集须与 .gitlab-ci.yml 的 lint 与 typecheck 两个作业保持对齐（CI 不调用 make），改动任一边时同步另一边。
+# 命令集须与 .gitlab-ci.yml 的 gates、fmt、clippy、ruff 与 typecheck 作业保持对齐（CI 不调用 make），改动任一边时同步另一边。
 check:  ## 格式 + lint + 结构/架构门禁 + 类型检查与 ABI、发版版本一致性（Rust + Python，与 .gitlab-ci.yml 对齐）
 	$(UV) python scripts/check_rust_abi_sync.py
 	$(UV) python scripts/check_release_version.py

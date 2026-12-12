@@ -46,6 +46,10 @@ SCAN_GLOBS: tuple[str, ...] = (
     "tools/**/*.md",
     "tools/**/*.mjs",
     ".gitlab/**/*.md",
+    ".gitlab-ci.yml",
+    "ci/**/*.md",
+    "ci/**/*.py",
+    "ci/**/*.sh",
 )
 
 # 不参与扫描的目录名（构建输出与依赖安装目录），逐段比对。
