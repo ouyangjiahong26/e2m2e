@@ -125,7 +125,8 @@ fn cspice_scan_segments(path: &Path) -> Vec<OracleSegment> {
         assert_eq!(failed_c(), 0, "dafopr_c 失败: {}", path.display());
         let mut nd: SpiceInt = 0;
         let mut ni: SpiceInt = 0;
-        let mut ifname = [0i8; 61];
+        // CSPICE 的 char 在 aarch64 Linux 上是 u8，在 x86_64 上是 i8，缓冲按 c_char 声明。
+        let mut ifname = [0 as std::os::raw::c_char; 61];
         let mut fward: SpiceInt = 0;
         let mut bward: SpiceInt = 0;
         let mut free_: SpiceInt = 0;
