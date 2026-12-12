@@ -20,6 +20,8 @@ orbit prediction, spacetime coordinate conversion.
 
 主要能力：任务轨道设计、轨道保持、转移轨道设计、轨道预报、时空坐标转换。
 
+沿一条任务轨道逐层阅读仓库的说明见 README 的仓库导读一节。
+
 作者: 天疆说
 """
 

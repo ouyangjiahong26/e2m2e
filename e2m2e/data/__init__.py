@@ -11,6 +11,8 @@
 - ``constants/``：声明式物理常数（``constants.toml`` 的 body/GM 表，Python loader 与
   Rust build script 同源生成）。
 - ``catalog/``：轨道库建库基础设施（记录存储引擎，库目录与入库由调用方显式开启）。
+
+沿一条任务轨道逐层阅读仓库的说明见 README 的仓库导读一节。
 """
 
 __all__: list[str] = []
