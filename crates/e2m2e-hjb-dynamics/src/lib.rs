@@ -21,6 +21,8 @@
 //! （-V_t = H\*，V(tf) = psi）须从 tf 向 t0 反向求解，时间反转
 //! （tau = tf - t，即把 -H\* 交给求解器正向推进）由调用侧负责，
 //! 见 e2m2e-integrators 的 HJB 绑定层。
+//!
+//! 沿一条任务轨道逐层阅读仓库的说明见 README 的仓库导读一节。
 
 mod cr3bp;
 mod double_integrator;

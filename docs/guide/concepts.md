@@ -111,4 +111,6 @@ print(ranges.family_generation_ranges["lissajous_L4"]["amplitude_in_km"])
 - Rust 扩展缺失或 ABI 不符时抛 `RustExtensionUnavailableError`，不会静默退回 Python 数值实现。
 - 内核缺失时，需要星历的调用在构造或计算处报错，纯 CR3BP 调用不受影响。
 
+想读源码，可以从[仓库导读](https://gitlab.cislunarspace.cn/cislunarspace/e2m2e/-/blob/master/README.md#仓库导读)开始，它按一次 `design_orbit` 调用说明请求依次经过的模块。
+
 下一步：[轨道设计](/guide/orbit-design.html)。

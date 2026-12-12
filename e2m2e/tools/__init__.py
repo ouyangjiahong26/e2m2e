@@ -3,6 +3,8 @@
 第 5 层，辅助层（ADR 0011 迁移，源：``visualization/``）：核心库不 import
 tools/。可视化可选依赖（``[viz]`` extra）。日志为标准 logging + 键值对、
 零新依赖。
+
+沿一条任务轨道逐层阅读仓库的说明见 README 的仓库导读一节。
 """
 
 from .logging import KeyValueFormatter, configure_logging

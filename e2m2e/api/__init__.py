@@ -14,6 +14,8 @@
 
 MCP 工具 = 各暴露类 ``mcp_exposed`` 方法并集，单一清单
 （``tool_inventory``，ADR 0014 决策 2 经 ADR 0043 拓宽扫描根）。
+
+沿一条任务轨道逐层阅读仓库的说明见 README 的仓库导读一节。
 """
 
 from .catalog import Catalog

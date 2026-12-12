@@ -158,6 +158,14 @@ make docs
 
 设计决策记录见 [docs/adr/](docs/adr/)，ADR 0043 起以中文书写，更早条目为英文历史存档。接口字段的权威描述在请求与响应模型的字段描述中，CLI `--help` 与 MCP schema 与之同源。
 
+## 仓库导读
+
+这一节按一次 `design_orbit` 调用说明请求依次经过的模块，供读源码时定位文件。各层职责与依赖方向见 [AGENTS.md](AGENTS.md) 的 Architecture & Data Flow 一节。
+
+`Facade.design_orbit` 位于 `e2m2e/api/facade.py`，先用 `e2m2e/api/models/design.py` 的请求模型校验参数并补默认值，再进入 `e2m2e/algorithm/design/design_orbit.py` 按 `orbit_type` 分派。以 CR3BP 族为例，`e2m2e/algorithm/family/orbits` 选族并给出初猜，`e2m2e/algorithm/dynamics` 构造会合系动力学与平动点，`e2m2e/algorithm/coordinate/synodic_j2000.py` 把打靶节点转到 J2000，`e2m2e/algorithm/forces` 按摄动开关组装力模型。Halo、NRHO 等不稳定族走分段打靶，DRO 等稳定轨道走多重打靶，修正方法由请求模型按族规范化。
+
+打靶与积分经 `e2m2e/integrators.py` 进入 Rust 扩展，实现位于 `crates/e2m2e-integrators`，力模型与状态转移矩阵在 `crates/e2m2e-forces`。常数来自 `e2m2e/data/constants/constants.toml`，星历来自 `e2m2e/data/kernels` 加载的 SPICE 内核，打靶期间使用预采样缓存表。结果回到接口层组装为 `DesignOrbitResponse`。开启轨道库时，`e2m2e/api/catalog_ingest.py` 的 `build_design_record` 构造记录，`Facade.design_orbit` 经 `Catalog.auto_ingest` 入库，记录写入 `catalog_dir`（`Config` 或 `E2M2E_CATALOG_DIR`）指定的目录，未配置时报 `CATALOG_NOT_CONFIGURED`。
+
 ## 开发与验证
 
 开发环境用 `make dev` 构建。交互式探索或性能基准可用 `make dev-release`。
