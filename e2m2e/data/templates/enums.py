@@ -19,6 +19,7 @@ class ReferenceFrame(enum.Enum):
     SYNODIC = "synodic"  # 会合坐标系
     J2000 = "J2000"  # J2000 惯性系
     EPPR = "eppr"  # 星历脉动旋转坐标系（Earth-Moon EPPR）
+    ERTBP = "ertbp"  # 椭圆限制性三体的会合旋转系
 
 
 class LVLHReference(enum.Enum):
