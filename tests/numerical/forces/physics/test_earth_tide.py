@@ -9,6 +9,7 @@ import pytest
 
 from e2m2e.algorithm.forces.earth_tide import (
     _K_EARTH,
+    _K_IMAG_EARTH,
     _K_PLUS_EARTH,
     load_love_number_file,
     permanent_tide_correction,
@@ -144,6 +145,118 @@ class TestSolidTideStep1:
         assert np.all(dS[4, :] == 0.0)
         # 但 n=2,3 仍正常计算
         assert dC[2, 0] != 0.0
+
+
+class TestSolidTideOutOfPhase:
+    """Step 1 的 IERS 异相位项(#1012):复 Love 数的虚部。
+
+    IERS Conventions (2010) 表 6.3 的 Anelastic Earth 列只给 (2,1)、(2,2) 非零虚部,
+    Im k21 = -0.00144, Im k22 = -0.00130。在现有 (C, S) 约定下异相位部分是同一
+    (n, m) 弹性部分按 ki / kr 的四分周旋转:Delta C(op) = (ki / kr) Delta S(el),
+    Delta S(op) = -(ki / kr) Delta C(el)。虚部为负,隆起相对日月东向超前。
+    """
+
+    def test_imag_love_numbers_match_iers_2010_table_63(self):
+        """虚部表只有 (2,1)、(2,2) 非零,取值为表 6.3 的 Im k。"""
+        assert _K_IMAG_EARTH.shape == (5, 5)
+        assert _K_IMAG_EARTH[2, 1] == pytest.approx(-0.00144, abs=1e-12)
+        assert _K_IMAG_EARTH[2, 2] == pytest.approx(-0.00130, abs=1e-12)
+        mask = np.ones((5, 5), dtype=bool)
+        mask[2, 1] = False
+        mask[2, 2] = False
+        assert np.all(_K_IMAG_EARTH[mask] == 0.0)
+
+    def test_zero_imag_is_elastic(self):
+        """虚部全零时与不传虚部逐元素相等。"""
+        pos = np.array([_MOON_DIST, 0.2e5, -0.1e5])
+        delta_c_el, delta_s_el = _earth_step1_single(pos, _MOON_MU)
+        delta_c_0, delta_s_0 = solid_tide_step1(
+            [(pos, _MOON_MU)],
+            k_love=_K_EARTH,
+            k_plus=_K_PLUS_EARTH,
+            mu_central=_EARTH_MU,
+            r_central=_EARTH_R,
+            k_love_imag=np.zeros((5, 5)),
+        )
+        np.testing.assert_array_equal(delta_c_0, delta_c_el)
+        np.testing.assert_array_equal(delta_s_0, delta_s_el)
+
+    def test_out_of_phase_is_quarter_turn_of_elastic(self):
+        """(2,1)、(2,2) 满足四分周旋转关系,其余 (n, m) 不变。"""
+        sun_pos = np.array([1.495978707e8, 0.3e8, 0.1e8])
+        sun_mu = 1.32712440018e11
+        moon_pos = np.array([_MOON_DIST, 0.2e5, -0.1e5])
+        perturbers = [(sun_pos, sun_mu), (moon_pos, _MOON_MU)]
+        d_c_el, d_s_el = solid_tide_step1(
+            perturbers,
+            k_love=_K_EARTH,
+            k_plus=_K_PLUS_EARTH,
+            mu_central=_EARTH_MU,
+            r_central=_EARTH_R,
+        )
+        d_c_full, d_s_full = solid_tide_step1(
+            perturbers,
+            k_love=_K_EARTH,
+            k_plus=_K_PLUS_EARTH,
+            mu_central=_EARTH_MU,
+            r_central=_EARTH_R,
+            k_love_imag=_K_IMAG_EARTH,
+        )
+        for n in range(5):
+            for m in range(n + 1):
+                if n == 2 and m in (1, 2):
+                    ratio = _K_IMAG_EARTH[n, m] / _K_EARTH[n, m]
+                    assert d_c_full[n, m] - d_c_el[n, m] == pytest.approx(
+                        ratio * d_s_el[n, m], rel=1e-12, abs=1e-24
+                    )
+                    assert d_s_full[n, m] - d_s_el[n, m] == pytest.approx(
+                        -ratio * d_c_el[n, m], rel=1e-12, abs=1e-24
+                    )
+                else:
+                    assert d_c_full[n, m] == d_c_el[n, m]
+                    assert d_s_full[n, m] == d_s_el[n, m]
+
+    def test_out_of_phase_magnitude_and_sign(self):
+        """月球在赤道经度 0 时 Delta S(op)22 为正且约 2.8e-11,Delta C(op)22 为零,隆起经度为正。"""
+        pos = np.array([_MOON_DIST, 0.0, 0.0])
+        d_c_el, d_s_el = _earth_step1_single(pos, _MOON_MU)
+        d_c_full, d_s_full = solid_tide_step1(
+            [(pos, _MOON_MU)],
+            k_love=_K_EARTH,
+            k_plus=_K_PLUS_EARTH,
+            mu_central=_EARTH_MU,
+            r_central=_EARTH_R,
+            k_love_imag=_K_IMAG_EARTH,
+        )
+        # 手算:Delta S(op)22 = -(ki22 / 5) (GM_M / GM_E) (R_E / r)^3 P22(0)
+        p22_0 = 1.5 * np.sqrt(5.0 / 3.0)
+        expected = (
+            -(_K_IMAG_EARTH[2, 2] / 5.0)
+            * (_MOON_MU / _EARTH_MU)
+            * (_EARTH_R / _MOON_DIST) ** 3
+            * p22_0
+        )
+        d_s22 = d_s_full[2, 2] - d_s_el[2, 2]
+        assert d_s22 == pytest.approx(expected, rel=1e-12)
+        assert d_s22 > 0.0
+        assert d_s22 == pytest.approx(2.8e-11, abs=0.1e-11)
+        assert d_c_full[2, 2] == d_c_el[2, 2]
+        bulge_lon = 0.5 * np.arctan2(d_s_full[2, 2], d_c_full[2, 2])
+        assert bulge_lon == pytest.approx(0.5 * np.arctan(0.00130 / 0.30102), abs=1e-15)
+        assert bulge_lon > 0.0
+
+    def test_imag_wrong_shape_raises(self):
+        """虚部表形状不是 (5, 5) 时抛 ValueError。"""
+        pos = np.array([_MOON_DIST, 0.0, 0.0])
+        with pytest.raises(ValueError, match="k_love_imag"):
+            solid_tide_step1(
+                [(pos, _MOON_MU)],
+                k_love=_K_EARTH,
+                k_plus=_K_PLUS_EARTH,
+                mu_central=_EARTH_MU,
+                r_central=_EARTH_R,
+                k_love_imag=np.zeros(3),
+            )
 
 
 # ----------------------------------------------------------------------------

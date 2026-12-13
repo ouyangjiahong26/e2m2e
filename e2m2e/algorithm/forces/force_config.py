@@ -89,7 +89,7 @@ def _build_shadow(config: dict[str, Any]) -> ConicalShadowModel:
 
 def _serialize_gravity_field(force: GravityField) -> dict[str, Any]:
     """把球谐重力场力模型序列化为参数字典。"""
-    return {
+    params: dict[str, Any] = {
         "body": force.body,
         "degree": force.degree,
         "order": force.order,
@@ -98,6 +98,14 @@ def _serialize_gravity_field(force: GravityField) -> dict[str, Any]:
         "tide_mode": force.tide_mode,
         "tide_convention": force.tide_convention,
     }
+    # 耗散关闭时不写字段，配置形状与引入耗散之前一致，缺字段的配置按耗散关闭加载。
+    if force.tide_dissipation != "none":
+        params["tide_dissipation"] = force.tide_dissipation
+        if force.tide_time_lag_s is not None:
+            params["tide_time_lag_s"] = force.tide_time_lag_s
+        if force.tide_quality_factor is not None:
+            params["tide_quality_factor"] = force.tide_quality_factor
+    return params
 
 
 def _serialize_drag_model(force: DragModel) -> dict[str, Any]:

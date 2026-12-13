@@ -26,14 +26,17 @@ const DAYS_PER_JULIAN_CENTURY: f64 = DAYS_PER_JULIAN_CENTURY_CONST;
 const DAYS_PER_YEAR: f64 = DAYS_PER_YEAR_CONST;
 
 // ----------------------------------------------------------------------------
-// Table 6.3（IERS TN32 p.64/66，迁移 GMAT HarmonicGravity.cpp 静态数组）
+// Table 6.3（IERS TN32 p.64/66，迁移 GMAT HarmonicGravity.cpp 静态数组；IERS Conventions
+// 2010 的同一组表编为表 6.5a/b/c）
 // 每行：[N1, N2, N3, N4, N5, ip, op]
 //   前 5 列是 5 个 Delaunay 幅角的整数乘子
-//   ip, op: 同相、正交系数（单位 1e-12）
-// Table63c 只有 amp（1 列）
+//   ip, op: 频率相关改正量 delta k 的同相振幅 A delta kR 与异相位振幅 A delta kI（单位 1e-12）。
+//   op 列是滞弹性引起的 Love 数虚部在共振分潮上的改正，属于耗散项，不是实部的正交分量，
+//   已在 Step 2 中计入，TideDissipation 的开关不再叠加它。
+// Table63c 只有 amp（1 列），2010 版表 6.5c 写明该表只改正实部
 // ----------------------------------------------------------------------------
 
-/// Table63a：48 行，C21/S21。列 [N1..N5, ip, op]
+/// Table63a：48 行，C21/S21。列 [N1..N5, ip, op]，op 为 delta k 虚部的异相位振幅
 const TABLE_63A: [[f64; 7]; 48] = [
     [2.0, 0.0, 2.0, 0.0, 2.0, -0.1, 0.0],
     [0.0, 0.0, 2.0, 2.0, 2.0, -0.1, 0.0],
@@ -85,7 +88,7 @@ const TABLE_63A: [[f64; 7]; 48] = [
     [-1.0, 0.0, -2.0, 0.0, -1.0, -0.1, 0.0],
 ];
 
-/// Table63b：21 行，C20。列 [N1..N5, ip, op]
+/// Table63b：21 行，C20。列 [N1..N5, ip, op]，op 为 delta k 虚部的异相位振幅
 const TABLE_63B: [[f64; 7]; 21] = [
     [0.0, 0.0, 0.0, 0.0, 1.0, 16.6, -6.7],
     [0.0, 0.0, 0.0, 0.0, 2.0, -0.1, 0.1],
@@ -170,7 +173,8 @@ fn delanay_args_and_gmst(jd: f64) -> ([f64; 5], f64) {
 
 /// 固体潮 Step 2（频率相关）。返回长度 50 的 `Vec<f64>`（C25 + S25 扁平化）。
 ///
-/// 只影响 (2,0)/(2,1)/(2,2)。量级 ~1e-10。
+/// 只影响 (2,0)/(2,1)/(2,2)。量级 ~1e-10。表 6.3a/b 的 op 列是 delta k 虚部的异相位振幅，
+/// 这部分滞弹性耗散随 Step 2 一起计入，与 `TideDissipation` 开关无关，不重复叠加。
 pub fn solid_tide_step2(et: f64) -> Vec<f64> {
     let jd = JD_J2000 + et / 86400.0;
     let (f, gmst) = delanay_args_and_gmst(jd);
@@ -253,16 +257,25 @@ fn legendre_23(s: f64, c: f64) -> [[f64; 5]; 5] {
 /// 对一组扰动天体累加 Delta C/Delta S。Love 数由调用方按中心天体传入。
 /// - `perturbers_flat`：扁平化的扰动体列表，每 4 个元素一组 = `[px, py, pz, gm]`
 ///   （位置 km，gm km^3/s^2），故总长度 = `n_perturbers * 4`
-/// - `k_love_flat`：Love 数表扁平化，长度 25（5×5 行优先）
+/// - `k_love_flat`：Love 数表实部扁平化，长度 25（5×5 行优先）
+/// - `k_love_imag_flat`：Love 数表虚部扁平化，长度 25，空表示无耗散。虚部给出 IERS
+///   异相位项：`Delta C(op) = (ki / (2n+1)) F sin(m lambda)`，
+///   `Delta S(op) = -(ki / (2n+1)) F cos(m lambda)`，
+///   即同一 (n, m) 的弹性部分按 ki / kr 的比例做四分周旋转。IERS Conventions (2010)
+///   表 6.3 的虚部为负，对应隆起相对日月东向超前。
 /// - `k_plus_flat`：弹性 Love 数扁平化，长度 5。空表示无贡献（如月球）
 pub fn solid_tide_step1(
     perturbers_flat: &[f64],
     k_love_flat: &[f64],
+    k_love_imag_flat: Option<&[f64]>,
     k_plus_flat: Option<&[f64]>,
     mu_central: f64,
     r_central: f64,
 ) -> Vec<f64> {
     assert_eq!(k_love_flat.len(), 25, "k_love_flat must be length 25 (5x5)");
+    if let Some(ki) = k_love_imag_flat {
+        assert_eq!(ki.len(), 25, "k_love_imag_flat must be length 25 (5x5)");
+    }
     if let Some(kp) = k_plus_flat {
         assert_eq!(kp.len(), 5, "k_plus_flat must be length 5");
     }
@@ -284,6 +297,14 @@ pub fn solid_tide_step1(
         arr.copy_from_slice(kp);
         arr
     });
+    let mut k_love_imag = [[0.0_f64; 5]; 5];
+    if let Some(ki) = k_love_imag_flat {
+        for n in 0..5 {
+            for m in 0..5 {
+                k_love_imag[n][m] = ki[n * 5 + m];
+            }
+        }
+    }
 
     let mut dc = [[0.0_f64; 5]; 5];
     let mut ds = [[0.0_f64; 5]; 5];
@@ -317,8 +338,16 @@ pub fn solid_tide_step1(
                 let cm = ((m as f64) * lon).cos();
                 let sm = ((m as f64) * lon).sin();
                 let kn = k_love[n][m] / (2 * n + 1) as f64;
-                dc[n][m] += kn * f * cm;
-                ds[n][m] += kn * f * sm;
+                let mut dc_add = kn * f * cm;
+                let mut ds_add = kn * f * sm;
+                let ki = k_love_imag[n][m];
+                if ki != 0.0 {
+                    let ki_n = ki / (2 * n + 1) as f64;
+                    dc_add += ki_n * f * sm;
+                    ds_add -= ki_n * f * cm;
+                }
+                dc[n][m] += dc_add;
+                ds[n][m] += ds_add;
                 if n == 2 {
                     if let Some(kp) = k_plus {
                         let kplus = kp[m] / (2 * n + 1) as f64; // 5
@@ -413,6 +442,7 @@ mod tests {
         let out = solid_tide_step1(
             &perturbers_flat,
             &k_love_flat,
+            None,
             Some(&k_plus_flat),
             398600.4415,
             6378.1363,
@@ -422,6 +452,211 @@ mod tests {
         assert!(out[2 * 5].abs() > 1e-9);
         // 所有项有限
         assert!(out.iter().all(|v| v.is_finite()));
+    }
+
+    fn earth_k_love() -> Vec<f64> {
+        let mut k_love_flat = vec![0.0_f64; 25];
+        k_love_flat[2 * 5] = 0.30190;
+        k_love_flat[2 * 5 + 1] = 0.29830;
+        k_love_flat[2 * 5 + 2] = 0.30102;
+        k_love_flat[3 * 5] = 0.093;
+        k_love_flat[3 * 5 + 1] = 0.093;
+        k_love_flat[3 * 5 + 2] = 0.093;
+        k_love_flat[3 * 5 + 3] = 0.094;
+        k_love_flat
+    }
+
+    fn earth_k_plus() -> Vec<f64> {
+        vec![-0.00087, -0.00079, -0.00057, 0.0, 0.0]
+    }
+
+    /// IERS Conventions (2010) 表 6.3 的 Anelastic Earth 虚部：只有 (2,1)、(2,2) 非零。
+    fn earth_k_love_imag() -> Vec<f64> {
+        let mut k_imag = vec![0.0_f64; 25];
+        k_imag[2 * 5 + 1] = -0.00144;
+        k_imag[2 * 5 + 2] = -0.00130;
+        k_imag
+    }
+
+    /// 虚部表全零时输出与不传虚部表逐位相同（默认结果不变）。
+    #[test]
+    fn test_step1_zero_imaginary_is_bitwise_elastic() {
+        let perturbers_flat = vec![
+            3.844e5,
+            0.0,
+            0.0,
+            4902.8001,
+            1.5e8,
+            0.3e8,
+            0.1e8,
+            1.32712440018e11,
+        ];
+        let elastic = solid_tide_step1(
+            &perturbers_flat,
+            &earth_k_love(),
+            None,
+            Some(&earth_k_plus()),
+            398600.4415,
+            6378.1363,
+        );
+        let zero_imag = solid_tide_step1(
+            &perturbers_flat,
+            &earth_k_love(),
+            Some(&vec![0.0_f64; 25]),
+            Some(&earth_k_plus()),
+            398600.4415,
+            6378.1363,
+        );
+        for i in 0..50 {
+            assert_eq!(zero_imag[i].to_bits(), elastic[i].to_bits(), "index {i}");
+        }
+    }
+
+    /// 异相位部分是同一 (n, m) 弹性部分按 ki / kr 的四分周旋转：
+    /// Delta C(op) = (ki / kr) Delta S(el)，Delta S(op) = -(ki / kr) Delta C(el)。只作用于 (2,1)、(2,2)。
+    #[test]
+    fn test_step1_out_of_phase_is_quarter_turn_of_elastic() {
+        let perturbers_flat = vec![
+            3.844e5,
+            0.2e5,
+            -0.1e5,
+            4902.8001,
+            1.5e8,
+            0.3e8,
+            0.1e8,
+            1.32712440018e11,
+        ];
+        let k_plus = earth_k_plus();
+        let k_imag = earth_k_love_imag();
+        let elastic = solid_tide_step1(
+            &perturbers_flat,
+            &earth_k_love(),
+            None,
+            Some(&k_plus),
+            398600.4415,
+            6378.1363,
+        );
+        let full = solid_tide_step1(
+            &perturbers_flat,
+            &earth_k_love(),
+            Some(&k_imag),
+            Some(&k_plus),
+            398600.4415,
+            6378.1363,
+        );
+        let k_r = earth_k_love();
+        for n in 0..5usize {
+            for m in 0..=n {
+                let idx = n * 5 + m;
+                let d_c = full[idx] - elastic[idx];
+                let d_s = full[25 + idx] - elastic[25 + idx];
+                if (n == 2) && (m == 1 || m == 2) {
+                    let ratio = k_imag[idx] / k_r[idx];
+                    assert!((d_c - ratio * elastic[25 + idx]).abs() < 1e-24);
+                    assert!((d_s + ratio * elastic[idx]).abs() < 1e-24);
+                } else {
+                    assert_eq!(d_c, 0.0, "({n},{m}) dC");
+                    assert_eq!(d_s, 0.0, "({n},{m}) dS");
+                }
+            }
+        }
+    }
+
+    /// 月球位于赤道经度 0、距离 384400 km 时，Delta S(op)22 为正且等于手算值，Delta C(op)22 为零，
+    /// (2,2) 图样经度 0.5 atan2(Delta S22, Delta C22) 为正，隆起东向超前。
+    #[test]
+    fn test_step1_earth_out_of_phase_magnitude_and_sign() {
+        let r_moon = 384400.0_f64;
+        let mu_earth = 398600.4415_f64;
+        let r_earth = 6378.1363_f64;
+        let mu_moon = 4902.8001_f64;
+        let perturbers_flat = vec![r_moon, 0.0, 0.0, mu_moon];
+        let k_plus = earth_k_plus();
+        let k_imag = earth_k_love_imag();
+        let elastic = solid_tide_step1(
+            &perturbers_flat,
+            &earth_k_love(),
+            None,
+            Some(&k_plus),
+            mu_earth,
+            r_earth,
+        );
+        let full = solid_tide_step1(
+            &perturbers_flat,
+            &earth_k_love(),
+            Some(&k_imag),
+            Some(&k_plus),
+            mu_earth,
+            r_earth,
+        );
+        // 手算：Delta S(op)22 = -(ki22 / 5) (GM_m / GM_e) (R_e / r)^3 P22(0)
+        let p22_0 = 1.5 * (5.0_f64 / 3.0).sqrt();
+        let expected_s22 =
+            -(-0.00130_f64 / 5.0) * (mu_moon / mu_earth) * (r_earth / r_moon).powi(3) * p22_0;
+        let d_c22 = full[2 * 5 + 2] - elastic[2 * 5 + 2];
+        let d_s22 = full[25 + 2 * 5 + 2] - elastic[25 + 2 * 5 + 2];
+        assert!(
+            (d_s22 - expected_s22).abs() < 1e-24,
+            "dS22(op)={d_s22:e} expected={expected_s22:e}"
+        );
+        assert!(d_s22 > 0.0);
+        assert!((d_s22 - 2.8e-11).abs() < 0.1e-11, "magnitude {d_s22:e}");
+        assert!(d_c22.abs() < 1e-24);
+        let bulge_lon = 0.5 * full[25 + 2 * 5 + 2].atan2(full[2 * 5 + 2]);
+        let expected_lon = 0.5 * (0.00130_f64 / 0.30102).atan();
+        assert!(
+            (bulge_lon - expected_lon).abs() < 1e-15,
+            "bulge {bulge_lon:e} expected {expected_lon:e}"
+        );
+    }
+
+    /// 异相位加速度的方向：位于月球下点（经度 0）的试探粒子受东向（+y）加速度，
+    /// 与月球轨道后退、地球自转减慢的耗散方向一致。
+    #[test]
+    fn test_step1_out_of_phase_acceleration_points_east() {
+        let perturbers_flat = vec![384400.0_f64, 0.0, 0.0, 4902.8001];
+        let k_plus = earth_k_plus();
+        let elastic = solid_tide_step1(
+            &perturbers_flat,
+            &earth_k_love(),
+            None,
+            Some(&k_plus),
+            398600.4415,
+            6378.1363,
+        );
+        let full = solid_tide_step1(
+            &perturbers_flat,
+            &earth_k_love(),
+            Some(&earth_k_love_imag()),
+            Some(&k_plus),
+            398600.4415,
+            6378.1363,
+        );
+        // 只取异相位部分（full 减 elastic），弹性隆起在下点只有径向分量。
+        let mut c = vec![0.0_f64; 25];
+        let mut s = vec![0.0_f64; 25];
+        for n in 0..5usize {
+            for m in 0..=n {
+                let idx = n * 5 + m;
+                c[idx] = full[idx] - elastic[idx];
+                s[idx] = full[25 + idx] - elastic[25 + idx];
+            }
+        }
+        let a = crate::spherical_harmonic::spherical_harmonic_accel(
+            &[7000.0, 0.0, 0.0],
+            &c,
+            &s,
+            398600.4415,
+            6378.1363,
+            4,
+            4,
+        );
+        assert!(a[1] > 0.0, "eastward acceleration expected, a_y={}", a[1]);
+        assert!(
+            a[0].abs() < 1e-12 * a[1].abs(),
+            "radial component a_x={}",
+            a[0]
+        );
     }
 
     /// pole_tide 在中等极移下应该非零。

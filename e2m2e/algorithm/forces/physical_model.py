@@ -52,7 +52,9 @@ class PhysicalModel:
 
         - GravityField: ``("gravity", c_flat, s_flat, mu, radius, degree, order,
           input_frame, propagation_frame, body, propagation_origin, tide_mode,
-          k_love_flat, k_plus_flat_or_none)``
+          k_love_flat, k_plus_flat_or_none, tide_dissipation_or_none)``，其中潮汐耗散
+          元素为 ``None`` 或 ``("out_of_phase", k_love_imag_flat)``、``("time_lag", dt_s)``、
+          ``("constant_q", q)``
         - ThirdBody: ``("third_body", naif_id_str, mu)``
         - Indirect: ``("indirect", naif_id_str, mu)``
         - SRP: ``("srp", area, mass, cr, shadow_bodies_list,

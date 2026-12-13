@@ -13,7 +13,9 @@
 //! 3. `test_frame_matrix_cache_hit_consistency`：EphemCache 样条插值的帧
 //!    旋转矩阵与 pxform 直接查结果逐元素误差 < 1e-10
 
-use e2m2e_forces::forces::gravity_field::{effective_coefficients, TideConfig, TideMode};
+use e2m2e_forces::forces::gravity_field::{
+    effective_coefficients, TideConfig, TideDissipation, TideMode,
+};
 use e2m2e_spice::ephem_cache;
 use e2m2e_spice::spice_ffi;
 
@@ -88,6 +90,7 @@ fn test_tide_delta_zero_when_k_love_zero() {
         mode: TideMode::Solid,
         k_love_flat: k_love_zero,
         k_plus_flat: None,
+        dissipation: TideDissipation::None,
     };
 
     let (c_eff, s_eff) = effective_coefficients(
@@ -155,6 +158,138 @@ fn test_perturber_position_cache_hit_consistency() {
         }
     }
 
+    ephem_cache::disable();
+}
+
+// ── 测试 4：耗散路径走缓存命中与 cspice 回退两条路径的结果一致 ──────────
+
+/// 注册月球固体潮耗散路径要查的 (EARTH, MOON) 位置对与 (MOON_PA, J2000) 帧对。
+fn enable_moon_tide_dissipation_cache(et_start: f64, et_end: f64, dt: f64) {
+    let cache = ephem_cache::EphemCache::build(
+        &[("EARTH".to_string(), "MOON".to_string())],
+        &[("MOON_PA".to_string(), "J2000".to_string())],
+        &[],
+        et_start,
+        et_end,
+        dt,
+    )
+    .expect("EphemCache build failed");
+    ephem_cache::enable(cache);
+}
+
+/// 月球固体潮配置（k2 = 0.024116）。
+fn moon_tide(dissipation: TideDissipation) -> TideConfig {
+    let mut k_love = vec![0.0_f64; 25];
+    k_love[2 * 5] = 0.024116;
+    k_love[2 * 5 + 1] = 0.024116;
+    k_love[2 * 5 + 2] = 0.024116;
+    TideConfig {
+        mode: TideMode::Solid,
+        k_love_flat: k_love,
+        k_plus_flat: None,
+        dissipation,
+    }
+}
+
+/// 时滞与常数 Q 在滞后时刻的查询走 EphemCache 命中路径时，结果与未启用缓存
+/// （cspice 回退）一致，误差只来自样条插值。
+#[test]
+fn test_dissipation_paths_agree_between_cache_and_cspice() {
+    load_kernels();
+    let et = 86400.0;
+    let nn = 5usize;
+    let base_c: Vec<f64> = (0..nn * nn).map(|i| 1e-6 * (i as f64 + 1.0)).collect();
+    let base_s: Vec<f64> = (0..nn * nn).map(|i| 1e-7 * (i as f64 + 1.0)).collect();
+    let configs = [
+        moon_tide(TideDissipation::TimeLag { time_lag_s: 600.0 }),
+        moon_tide(TideDissipation::ConstantQ {
+            quality_factor: 300.0,
+        }),
+    ];
+    let direct: Vec<(Vec<f64>, Vec<f64>)> = configs
+        .iter()
+        .map(|tide| {
+            effective_coefficients(et, "MOON", &base_c, &base_s, 4902.8001, 1738.0, tide)
+                .expect("effective_coefficients without cache failed")
+        })
+        .collect();
+
+    // 窗口向前覆盖一天，包含时滞 600 s、常数 Q 的量率步长 60 s 与等效时滞（Q 取 300 时不足一天）。
+    enable_moon_tide_dissipation_cache(et - 86400.0, et + 3600.0, 10.0);
+    for (tide, (c_direct, s_direct)) in configs.iter().zip(direct.iter()) {
+        let (c_cached, s_cached) =
+            effective_coefficients(et, "MOON", &base_c, &base_s, 4902.8001, 1738.0, tide)
+                .expect("effective_coefficients with cache failed");
+        for i in 0..nn * nn {
+            let delta_c = c_direct[i] - base_c[i];
+            let delta_s = s_direct[i] - base_s[i];
+            let d_c = (c_cached[i] - base_c[i]) - delta_c;
+            let d_s = (s_cached[i] - base_s[i]) - delta_s;
+            // 样条插值的帧矩阵误差约 1e-10，按相对误差 1e-9 判定。
+            assert!(
+                d_c.abs() <= 1e-9 * (delta_c.abs() + 1e-30),
+                "dC[{i}] cache={d_c:e}"
+            );
+            assert!(
+                d_s.abs() <= 1e-9 * (delta_s.abs() + 1e-30),
+                "dS[{i}] cache={d_s:e}"
+            );
+        }
+    }
+    ephem_cache::disable();
+}
+
+/// 缓存窗口不含滞后时刻时，耗散路径的查询返回硬错误，不静默回退到 cspice。
+#[test]
+fn test_dissipation_lag_outside_cache_window_is_hard_error() {
+    load_kernels();
+    let et = 86400.0;
+    let nn = 5usize;
+    let base_c: Vec<f64> = vec![0.0; nn * nn];
+    let base_s: Vec<f64> = vec![0.0; nn * nn];
+    // 窗口只覆盖 [et, et + 1 h]，滞后时刻 et - 600 s 与量率采样 et - 60 s 都在窗口之前。
+    enable_moon_tide_dissipation_cache(et, et + 3600.0, 10.0);
+    let elastic = effective_coefficients(
+        et,
+        "MOON",
+        &base_c,
+        &base_s,
+        4902.8001,
+        1738.0,
+        &moon_tide(TideDissipation::None),
+    );
+    assert!(
+        elastic.is_ok(),
+        "elastic path inside the window must succeed"
+    );
+    let lagged = effective_coefficients(
+        et,
+        "MOON",
+        &base_c,
+        &base_s,
+        4902.8001,
+        1738.0,
+        &moon_tide(TideDissipation::TimeLag { time_lag_s: 600.0 }),
+    );
+    assert!(
+        lagged.is_err(),
+        "time lag before the cache window must be a hard error"
+    );
+    let constant_q = effective_coefficients(
+        et,
+        "MOON",
+        &base_c,
+        &base_s,
+        4902.8001,
+        1738.0,
+        &moon_tide(TideDissipation::ConstantQ {
+            quality_factor: 300.0,
+        }),
+    );
+    assert!(
+        constant_q.is_err(),
+        "constant Q rate sample before the window must be a hard error"
+    );
     ephem_cache::disable();
 }
 
