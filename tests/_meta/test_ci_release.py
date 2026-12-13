@@ -18,7 +18,7 @@ import tomllib
 pytestmark = pytest.mark.aux
 
 _REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
-_VERSION = "5.12.1"
+_VERSION = "5.13.0"
 _TAG = f"v{_VERSION}"
 _MEMBERS = ("e2m2e-integrators", "e2m2e-propagation")
 
@@ -92,7 +92,7 @@ def _write_tree(
 
 
 def test_repository_release_inputs_are_consistent():
-    """仓库自身的 v5.12.1 版本源、CHANGELOG 小节与发版说明齐备。"""
+    """仓库自身的 v5.13.0 版本源、CHANGELOG 小节与发版说明齐备。"""
     assert _validate().problems(_REPO_ROOT, _TAG) == []
 
 

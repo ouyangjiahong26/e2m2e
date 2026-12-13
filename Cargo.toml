@@ -12,7 +12,7 @@ members = [
 ]
 
 [workspace.package]
-version = "5.12.1"
+version = "5.13.0"
 edition = "2021"
 # 内部专有许可（ADR 0065）。crates 不作为 crates.io 包发布，publish = false
 # 防止误发布。
