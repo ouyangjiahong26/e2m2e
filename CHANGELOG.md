@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [5.13.0] - 2026-12-13
+
 ### FEAT
 - **新增椭圆限制性三体（ERTBP）系统与动力学**：`e2m2e.algorithm.dynamics` 加 `ERTBPSystem` 与 `ERTBPDynamics` 一对类，按 ADR 0027 的扩展槽接在 CR3BP 与 BCR4BP 之间。模型取地月会合旋转系，月球轨道取椭圆，偏心率与初始平近点角是系统参数，相位由开普勒方程给出，瞬时地月距离、真近点角速度与角加速度随相位变化，运动方程因此显式含时间，强迫周期为 2 pi。无量纲单位沿用 CR3BP，距离单位为地月半长轴，平均运动为 1，偏心率取 0 时运动方程与雅可比逐项退回 CR3BP，同一初态给出相同轨迹。该档无 Jacobi 积分，`with_jacobi=True` 与 `compute_jacobi_constant` 抛 `NotImplementedError`，状态转移矩阵按时间依赖的雅可比构造，引力中心随瞬时地月距离沿径向移动，位置块含科氏项与欧拉项的反对称贡献。参考系枚举加 `ReferenceFrame.ERTBP`。传播走 `Dynamics` 基类的 scipy 路径，不加 Rust 后端，不在 Facade、MCP、CLI 与 catalog 上暴露，也不接入族生成与转移设计。（#1010）
 - **拟双圆限制性四体（QBCP）系统与动力学**：新增 `QBCPSystem` 与 `QBCPDynamics`，按 ADR 0027 的模型阶梯在 BCR4BP 与 EPPR、星历档之间补一档把太阳偏心率列为显式参数的模型，两个类从 `e2m2e.algorithm.dynamics` 导出。会合系与无量纲单位与 CR3BP 一致，地球与月球固定在会合系 x 轴上，太阳绕地月质心作平面开普勒椭圆运动，由无量纲质量、半长轴、偏心率、惯性系平运动、近日点方向的初始会合系相角与初始平近点角六个参数描述，偏近点角由开普勒方程的牛顿迭代解出。运动方程与 BCR4BP 同结构，含太阳直接项与间接项，间接项分母取随时间变化的太阳距离，状态转移矩阵按时间依赖的雅可比构造，无 Jacobi 积分，传播走 `Dynamics` 基类的 scipy 路径，不接 Rust 后端。偏心率取 0 时太阳位置、运动方程与雅可比逐项退回 `BCR4BPSystem` 与 `BCR4BPDynamics` 在 sun_phase0 = varpi0 + M0、sun_angular_rate = n_s - 1 时的结果。地月默认配置的太阳质量与半长轴与 BCR4BP 相同，偏心率默认取数据层的 `PRIMER_SUN_ECC`（0.0167086342）。测试覆盖零偏心率退化、开普勒方程残差与近日点、远日点距离、太阳位置在一个恒星周期后的旋转对称性、雅可比的中心差分与 STM 的小扰动对照，以及与同一模型在不旋转的地月质心系里按牛顿方程独立积分的等价，从 L1、L2 邻域初值传播一个会合月时末态偏差与偏心率成正比。该档不在 Facade、MCP、CLI 与 catalog 上暴露。（#1011）
