@@ -145,6 +145,11 @@ const fn parse_abi_version(s: &str) -> u32 {
 /// - **v39**：族生成结果新增 ``mode_frequencies``（三角点李萨如三模态
 ///   线性频率）与成员字段 ``max_displacement_km``（非线性传播最大偏离），
 ///   ``generate_cr3bp_family_py`` 的 ``lissajous`` 族接受 L4/L5（issue #914）。
+/// - **v40**：力元组携带自定义阴影半径与参考辐照度，``srp_acceleration`` 新增可选参数，
+///   新增 ``ecom_acceleration`` 绑定（issue #980）。
+/// - **v41**：``ecom_acceleration`` 新增速度入参，周期项按状态幅角变化（issue #982）。
+/// - **v42**：力元组 ``("gravity", ...)`` 末尾追加潮汐耗散元素，``gravity_field_acceleration``
+///   与 ``solid_tide_step1`` 新增耗散关键字参数（issue #1012）。
 ///
 /// 版本从 1 到 3 的跳号实为从 1 到 2 再到 3 的两次单步 bump，分别在上述两 commit。
 /// 中间版本。ADR 0018 记录的 partial a/partial v 雅可比接口扩是 Rust 内部签名变更，未 bump。

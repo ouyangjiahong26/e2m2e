@@ -27,6 +27,8 @@ pub struct TideConfig {
     pub k_love_flat: Vec<f64>,
     /// 弹性 3 阶位移 5 元素，或空（月球等无贡献）
     pub k_plus_flat: Option<Vec<f64>>,
+    /// 耗散分量，缺省 ``None`` 即弹性响应
+    pub dissipation: TideDissipation,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -34,6 +36,52 @@ pub enum TideMode {
     None,
     Solid,
     SolidAndPole,
+}
+
+/// 固体潮耗散分量（可选）。默认 ``None``，Step 1 只用实值 Love 数，结果与弹性模型逐位一致。
+#[derive(Clone, Debug, PartialEq)]
+pub enum TideDissipation {
+    /// 无耗散。
+    None,
+    /// IERS 异相位项：Step 1 用复 Love 数，``k_love_imag_flat`` 为虚部表（5×5 行优先）。
+    /// IERS Conventions (2010) 表 6.3 只给 (2,1)、(2,2) 非零虚部，k20、度 3 与 k+ 保持实值。
+    /// 虚部为负，对应潮汐隆起相对日月东向超前。
+    OutOfPhase { k_love_imag_flat: Vec<f64> },
+    /// 常数时滞：Step 1 用各扰动体在 ``et - time_lag_s`` 时刻的固连系位置（含该时刻的
+    /// 帧旋转矩阵），系数仍用在 ``et`` 时刻的固连系里。``time_lag_s`` 单位秒，取正值。
+    TimeLag { time_lag_s: f64 },
+    /// 常数 Q：潮汐隆起相对扰动体固连系轨迹的滞后角 ``epsilon2 = asin(1/Q)`` 与扰动体的
+    /// 变化率无关。时域实现按扰动体折算等效时滞 ``Delta t_j = epsilon2 / omega_j``，
+    /// ``omega_j`` 是扰动体固连系位置的相对变化率，再按时滞参数化取滞后位置。
+    ConstantQ { quality_factor: f64 },
+}
+
+/// 常数 Q 参数化中等效时滞的上限（秒）。扰动体相对变化率过小或 Q 接近 1 时
+/// ``epsilon2 / omega`` 超过该值，此时不计算该扰动体的耗散分量，避免向星历窗口外回溯。
+pub const MAX_EQUIVALENT_TIME_LAG_S: f64 = 30.0 * 86400.0;
+
+/// 常数 Q 参数化下采样扰动体固连系相对变化率的时间步长（秒）。
+const RATE_SAMPLE_STEP_S: f64 = 60.0;
+
+/// 常数 Q 参数化的等效时滞 ``Delta t = epsilon2 / omega``，``epsilon2 = asin(1/Q)``。
+///
+/// ``relative_rate`` 是扰动体固连系位置的相对变化率 ``|dp/dt| / |p|``（1/s）。
+/// Q 不大于 1、变化率不为正或非有限、等效时滞超过 ``MAX_EQUIVALENT_TIME_LAG_S`` 时返回 0。
+pub fn constant_q_equivalent_time_lag(quality_factor: f64, relative_rate: f64) -> f64 {
+    if quality_factor <= 1.0
+        || !quality_factor.is_finite()
+        || !relative_rate.is_finite()
+        || relative_rate <= 0.0
+    {
+        return 0.0;
+    }
+    let eps2 = (1.0 / quality_factor).asin();
+    let dt = eps2 / relative_rate;
+    if dt.is_finite() && dt <= MAX_EQUIVALENT_TIME_LAG_S {
+        dt
+    } else {
+        0.0
+    }
 }
 
 /// GM 值从 ``constants.toml`` 生成（与 Python 侧单一来源一致）。
@@ -214,11 +262,92 @@ pub fn gravity_field_acceleration(
     Ok(a_prop)
 }
 
+/// 查 ``name`` 相对 ``observer`` 在 ``et`` 时刻的 J2000 位置（km）。
+///
+/// 优先走 EphemCache，strict 模式下 miss 即硬 Err，非 strict miss 改用 cspice spkezr。
+fn lookup_body_position_j2000(
+    name: &str,
+    observer: &str,
+    et: f64,
+) -> Result<[f64; 3], SpiceFfiError> {
+    match e2m2e_spice::ephem_cache::lookup_body_position(name, observer, et) {
+        Ok(Some(p)) => Ok(p),
+        Ok(None) => {
+            let (st, _) = e2m2e_spice::spice_ffi::spkezr(name, et, "J2000", "NONE", observer)?;
+            Ok([st[0], st[1], st[2]])
+        }
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// 查 ``input_frame`` 相对 J2000 的旋转矩阵 ``R_input_to_j2000``。
+///
+/// 优先走 EphemCache，strict 模式下 miss 即硬 Err，非 strict miss 改用 cspice pxform。
+fn lookup_input_to_j2000(input_frame: &str, et: f64) -> Result<[[f64; 3]; 3], SpiceFfiError> {
+    match e2m2e_spice::ephem_cache::lookup_frame_matrix(input_frame, "J2000", et) {
+        Ok(Some(m)) => Ok(m),
+        Ok(None) => pxform(input_frame, "J2000", et),
+        Err(e) => Err(e.into()),
+    }
+}
+
+/// ``name`` 相对 ``observer`` 在 ``et`` 时刻的 ``input_frame`` 固连系位置（km）。
+fn bodyfixed_position(
+    name: &str,
+    observer: &str,
+    input_frame: &str,
+    et: f64,
+) -> Result<[f64; 3], SpiceFfiError> {
+    let pos_j2000 = lookup_body_position_j2000(name, observer, et)?;
+    let r_input_to_j2000 = lookup_input_to_j2000(input_frame, et)?;
+    Ok(mat3_t_mul_vec(&r_input_to_j2000, &pos_j2000))
+}
+
+/// Step 1 用的扰动体固连系位置。``frame_now`` 是 ``input_frame`` 在 ``et`` 时刻的旋转矩阵。
+/// 弹性与 IERS 异相位取 ``et`` 时刻，时滞取 ``et - Delta t``，常数 Q 先在 ``et`` 与
+/// ``et - RATE_SAMPLE_STEP_S`` 两个时刻量出相对变化率，再折算等效时滞。
+fn step1_perturber_position(
+    name: &str,
+    body: &str,
+    input_frame: &str,
+    et: f64,
+    frame_now: &[[f64; 3]; 3],
+    dissipation: &TideDissipation,
+) -> Result<[f64; 3], SpiceFfiError> {
+    match dissipation {
+        TideDissipation::TimeLag { time_lag_s } => {
+            bodyfixed_position(name, body, input_frame, et - time_lag_s)
+        }
+        TideDissipation::ConstantQ { quality_factor } => {
+            let now = mat3_t_mul_vec(frame_now, &lookup_body_position_j2000(name, body, et)?);
+            let prev = bodyfixed_position(name, body, input_frame, et - RATE_SAMPLE_STEP_S)?;
+            let dp = [now[0] - prev[0], now[1] - prev[1], now[2] - prev[2]];
+            let rate = (dp[0] * dp[0] + dp[1] * dp[1] + dp[2] * dp[2]).sqrt()
+                / (RATE_SAMPLE_STEP_S
+                    * (now[0] * now[0] + now[1] * now[1] + now[2] * now[2]).sqrt());
+            let dt = constant_q_equivalent_time_lag(*quality_factor, rate);
+            if dt > 0.0 {
+                bodyfixed_position(name, body, input_frame, et - dt)
+            } else {
+                Ok(now)
+            }
+        }
+        TideDissipation::None | TideDissipation::OutOfPhase { .. } => Ok(mat3_t_mul_vec(
+            frame_now,
+            &lookup_body_position_j2000(name, body, et)?,
+        )),
+    }
+}
+
 /// 算有效系数 C/S = base + 潮汐 Delta C/Delta S。
 ///
 /// 1:1 移植自 Python ``gravity_field._effective_coefficients``。
 /// 仅支持 ``Solid`` 模式（Step1 + Step2 + 永久潮汐），``SolidAndPole`` 模式
 /// 需要外部 xp/yp provider，Rust 侧暂不支持（改走 Python 路径）。
+///
+/// 耗散分量由 ``tide.dissipation`` 选择：IERS 异相位项让 Step 1 用复 Love 数，时滞与常数 Q
+/// 让 Step 1 用滞后时刻的扰动体固连系位置。Step 2 的表 6.3a/b 的 op 列本身是 delta k 虚部的
+/// 异相位振幅，已含滞弹性，不随耗散开关变化。
 ///
 /// pub 供集成测试按定义验证（ADR 0013）：
 /// 扰动体位置走 EphemCache 时命中与未命中两条路径的一致性、Love 数 k_2=0 的解析边界条件。
@@ -240,24 +369,11 @@ pub fn effective_coefficients(
     // strict 模式（并行打靶区）下 miss 硬 Err，杜绝并发 cspice。
     let perturbers_names = perturbers_for_body(body);
     let input_frame = input_frame_for_body(body);
-    let r_input_to_j2000: [[f64; 3]; 3] =
-        match e2m2e_spice::ephem_cache::lookup_frame_matrix(input_frame, "J2000", et) {
-            Ok(Some(m)) => m,
-            Ok(None) => pxform(input_frame, "J2000", et)?,
-            Err(e) => return Err(e.into()),
-        };
+    let frame_now = lookup_input_to_j2000(input_frame, et)?;
     let mut perturbers_flat: Vec<f64> = Vec::with_capacity(perturbers_names.len() * 4);
     for &name in perturbers_names {
-        let pos_j2000: [f64; 3] =
-            match e2m2e_spice::ephem_cache::lookup_body_position(name, body, et) {
-                Ok(Some(p)) => p,
-                Ok(None) => {
-                    let (st, _) = e2m2e_spice::spice_ffi::spkezr(name, et, "J2000", "NONE", body)?;
-                    [st[0], st[1], st[2]]
-                }
-                Err(e) => return Err(e.into()),
-            };
-        let pos_bf = mat3_t_mul_vec(&r_input_to_j2000, &pos_j2000);
+        let pos_bf =
+            step1_perturber_position(name, body, input_frame, et, &frame_now, &tide.dissipation)?;
         perturbers_flat.extend_from_slice(&pos_bf);
         // GM 用硬编码表（与 Python spice.get_gm 一致，DE430 bsp 不带 GM）
         let gm = gm_for_body(name)
@@ -266,9 +382,14 @@ pub fn effective_coefficients(
     }
 
     // Step1（频率无关）
+    let k_love_imag_flat = match &tide.dissipation {
+        TideDissipation::OutOfPhase { k_love_imag_flat } => Some(k_love_imag_flat.as_slice()),
+        _ => None,
+    };
     let step1_out = solid_tide::solid_tide_step1(
         &perturbers_flat,
         &tide.k_love_flat,
+        k_love_imag_flat,
         tide.k_plus_flat.as_deref(),
         mu_central,
         r_central,
@@ -538,5 +659,93 @@ impl GravityFieldContext {
         let j_mid = mat3_mul(&j_input, &rt);
         let j_prop = mat3_mul(&self.rotation, &j_mid);
         Ok(j_prop)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{constant_q_equivalent_time_lag, MAX_EQUIVALENT_TIME_LAG_S};
+
+    fn lag_angle(rate: f64, dt: f64) -> f64 {
+        rate * dt
+    }
+
+    /// 常数 Q：滞后角 epsilon2 = asin(1/Q) 与扰动体相对变化率无关。
+    #[test]
+    fn test_constant_q_lag_angle_is_independent_of_rate() {
+        let q: f64 = 37.0;
+        let eps2 = (1.0 / q).asin();
+        for rate in [2.0e-6, 2.0e-7, 1.0e-4] {
+            let dt = constant_q_equivalent_time_lag(q, rate);
+            assert!(dt > 0.0);
+            assert!((lag_angle(rate, dt) - eps2).abs() < 1e-15, "rate={rate:e}");
+        }
+    }
+
+    /// 静止或变化率非有限的扰动体不滞后。
+    #[test]
+    fn test_constant_q_static_perturber_has_no_lag() {
+        assert_eq!(constant_q_equivalent_time_lag(37.0, 0.0), 0.0);
+        assert_eq!(constant_q_equivalent_time_lag(37.0, -1.0), 0.0);
+        assert_eq!(constant_q_equivalent_time_lag(37.0, f64::NAN), 0.0);
+    }
+
+    /// 等效时滞超过上限时按不滞后处理（此时滞后位置与当前位置的相对差已小于 epsilon2）。
+    #[test]
+    fn test_constant_q_caps_equivalent_time_lag() {
+        let q: f64 = 37.0;
+        let eps2 = (1.0 / q).asin();
+        let slow = eps2 / (MAX_EQUIVALENT_TIME_LAG_S * 2.0);
+        assert_eq!(constant_q_equivalent_time_lag(q, slow), 0.0);
+        let fast = eps2 / (MAX_EQUIVALENT_TIME_LAG_S / 2.0);
+        assert!(
+            (constant_q_equivalent_time_lag(q, fast) - MAX_EQUIVALENT_TIME_LAG_S / 2.0).abs()
+                < 1e-6
+        );
+    }
+
+    /// Q 不大于 1 时没有实的滞后角，按不滞后处理。
+    #[test]
+    fn test_constant_q_requires_q_above_one() {
+        assert_eq!(constant_q_equivalent_time_lag(1.0, 1.0e-6), 0.0);
+        assert_eq!(constant_q_equivalent_time_lag(0.5, 1.0e-6), 0.0);
+    }
+
+    /// 相对固连系匀速运动的合成扰动体：把滞后时刻的位置交给 ``solid_tide_step1`` 后，
+    /// 隆起经度沿运动反方向滞后 omega Delta t，常数 Q 的等效时滞在两个变化率下都给出 epsilon2。
+    /// 本用例只固定系数层面的隆起经度恒等性与两种参数化的折算关系；按星历量率并取滞后位置的
+    /// ``step1_perturber_position`` 由集成测试 `tide_dissipation.rs` 用独立量率复核。
+    #[test]
+    fn test_constant_q_bulge_lag_angle_for_uniform_motion() {
+        use crate::solid_tide::solid_tide_step1;
+        let r = 384400.0_f64;
+        let mu_perturber = 4902.8001_f64;
+        let mu_central = 398600.4415_f64;
+        let r_central = 6378.1363_f64;
+        let mut k_love = vec![0.0_f64; 25];
+        k_love[2 * 5 + 2] = 0.30102;
+        let perturber_at = |lon: f64| vec![r * lon.cos(), r * lon.sin(), 0.0, mu_perturber];
+        let bulge_lon = |perturbers: Vec<f64>| {
+            let out = solid_tide_step1(&perturbers, &k_love, None, None, mu_central, r_central);
+            0.5 * out[25 + 2 * 5 + 2].atan2(out[2 * 5 + 2])
+        };
+        let lon_now = 0.3_f64;
+        let now = bulge_lon(perturber_at(lon_now));
+        assert!((now - lon_now).abs() < 1e-12);
+        let q = 37.0_f64;
+        let eps2 = (1.0 / q).asin();
+        for omega in [2.0e-6_f64, 5.0e-5] {
+            let lagged = bulge_lon(perturber_at(lon_now - omega * 600.0));
+            assert!(
+                (now - lagged - omega * 600.0).abs() < 1e-12,
+                "time lag omega={omega:e}"
+            );
+            let dt = constant_q_equivalent_time_lag(q, omega);
+            let cq = bulge_lon(perturber_at(lon_now - omega * dt));
+            assert!(
+                (now - cq - eps2).abs() < 1e-12,
+                "constant Q omega={omega:e}"
+            );
+        }
     }
 }

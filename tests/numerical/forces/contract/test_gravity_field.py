@@ -87,6 +87,154 @@ def test_gravity_field_to_rust_spec_solid_and_pole_returns_none():
     assert gf.to_rust_spec(None) is None
 
 
+class TestTideDissipationConfig:
+    """固体潮耗散参数的构造校验与 `to_rust_spec` 约定（#1012）。"""
+
+    def test_default_is_none_and_spec_appends_none(self):
+        """缺省耗散关闭，元组 15 个元素，末尾为 None。"""
+        gf = GravityField("EARTH", degree=2, tide_mode="solid")
+        assert gf.tide_dissipation == "none"
+        assert gf.tide_time_lag_s is None
+        assert gf.tide_quality_factor is None
+        spec = gf.to_rust_spec(FakeSystem())
+        assert len(spec) == 15
+        assert spec[14] is None
+        assert spec[11] == 1
+
+    def test_iers_out_of_phase_spec(self):
+        """iers_out_of_phase 的元组末尾是 ("out_of_phase", 虚部 Love 数表)。"""
+        from e2m2e.algorithm.forces.earth_tide import _K_IMAG_EARTH
+
+        gf = GravityField(
+            "EARTH", degree=2, tide_mode="solid", tide_dissipation="iers_out_of_phase"
+        )
+        spec = gf.to_rust_spec(FakeSystem())
+        assert spec[14] == ("out_of_phase", _K_IMAG_EARTH.ravel().tolist())
+
+    def test_time_lag_and_constant_q_spec(self):
+        """time_lag 与 constant_q 的元组末尾分别是 ("time_lag", Delta t) 与 ("constant_q", Q)。"""
+        tl = GravityField(
+            "MOON", degree=2, tide_mode="solid", tide_dissipation="time_lag", tide_time_lag_s=600.0
+        )
+        assert tl.to_rust_spec(FakeSystem())[14] == ("time_lag", 600.0)
+        cq = GravityField(
+            "MOON",
+            degree=2,
+            tide_mode="solid",
+            tide_dissipation="constant_q",
+            tide_quality_factor=37.0,
+        )
+        assert cq.to_rust_spec(FakeSystem())[14] == ("constant_q", 37.0)
+
+    def test_unknown_mode_raises(self):
+        with pytest.raises(ValueError, match="tide_dissipation"):
+            GravityField("MOON", degree=2, tide_mode="solid", tide_dissipation="weird")
+
+    def test_iers_out_of_phase_requires_earth(self):
+        with pytest.raises(ValueError, match="iers_out_of_phase"):
+            GravityField("MOON", degree=2, tide_mode="solid", tide_dissipation="iers_out_of_phase")
+
+    def test_time_lag_requires_positive_finite_value(self):
+        for bad in (0.0, -1.0, float("nan"), float("inf"), None):
+            with pytest.raises(ValueError, match="tide_time_lag_s"):
+                GravityField(
+                    "MOON",
+                    degree=2,
+                    tide_mode="solid",
+                    tide_dissipation="time_lag",
+                    tide_time_lag_s=bad,
+                )
+
+    def test_constant_q_requires_value_above_one(self):
+        for bad in (1.0, 0.5, -3.0, float("nan"), None):
+            with pytest.raises(ValueError, match="tide_quality_factor"):
+                GravityField(
+                    "MOON",
+                    degree=2,
+                    tide_mode="solid",
+                    tide_dissipation="constant_q",
+                    tide_quality_factor=bad,
+                )
+
+    def test_dissipation_requires_tide_mode(self):
+        with pytest.raises(ValueError, match="tide_mode"):
+            GravityField(
+                "MOON", degree=2, tide_mode="none", tide_dissipation="time_lag", tide_time_lag_s=1.0
+            )
+
+    def test_numeric_params_require_matching_mode(self):
+        """数值参数只在对应模式下可给出，其他模式下给出即报错，避免设置被静默忽略。"""
+        with pytest.raises(ValueError, match="tide_quality_factor"):
+            GravityField("MOON", degree=2, tide_mode="solid", tide_quality_factor=37.0)
+        with pytest.raises(ValueError, match="tide_time_lag_s"):
+            GravityField(
+                "MOON",
+                degree=2,
+                tide_mode="solid",
+                tide_dissipation="constant_q",
+                tide_quality_factor=37.0,
+                tide_time_lag_s=600.0,
+            )
+        gf = GravityField(
+            "MOON",
+            degree=2,
+            tide_mode="solid",
+            tide_dissipation="constant_q",
+            tide_quality_factor=37.0,
+        )
+        assert gf.tide_time_lag_s is None
+
+
+class TestTideDissipationBindingValidation:
+    """单点求值绑定对耗散元素的校验在查星历之前完成，不需要内核。"""
+
+    @staticmethod
+    def _call(**kwargs):
+        import e2m2e._integrators as raw
+
+        gravity_field_acceleration = raw.gravity_field_acceleration
+
+        base = dict(
+            et=0.0,
+            r_sc=[7000.0, 0.0, 0.0],
+            c_flat=[1.0] + [0.0] * 24,
+            s_flat=[0.0] * 25,
+            mu=398600.4415,
+            radius=6378.1363,
+            degree=4,
+            order=4,
+            input_frame="ITRF93",
+            propagation_frame="J2000",
+            body="EARTH",
+            propagation_origin="EARTH",
+            tide_mode=1,
+            k_love_flat=[0.0] * 25,
+            k_plus_flat=None,
+        )
+        base.update(kwargs)
+        return gravity_field_acceleration(**base)
+
+    def test_unknown_kind_raises(self):
+        with pytest.raises(ValueError, match="tide dissipation kind"):
+            self._call(tide_dissipation=("weird", 1.0))
+
+    def test_time_lag_must_be_positive(self):
+        with pytest.raises(ValueError, match="time_lag"):
+            self._call(tide_dissipation=("time_lag", 0.0))
+
+    def test_constant_q_must_exceed_one(self):
+        with pytest.raises(ValueError, match="constant_q"):
+            self._call(tide_dissipation=("constant_q", 1.0))
+
+    def test_dissipation_requires_tide_mode(self):
+        with pytest.raises(ValueError, match="tide_mode"):
+            self._call(tide_mode=0, tide_dissipation=("constant_q", 37.0))
+
+    def test_out_of_phase_table_must_have_25_elements(self):
+        with pytest.raises(ValueError, match="25"):
+            self._call(tide_dissipation=("out_of_phase", [0.0] * 24))
+
+
 # ----------------------------------------------------------------------------
 # 天体无关：按 body 切换 body-fixed frame 与默认重力文件
 # ----------------------------------------------------------------------------

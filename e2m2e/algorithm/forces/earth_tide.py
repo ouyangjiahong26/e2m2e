@@ -7,6 +7,11 @@ Step1，取地球的 Love 数、GM 与参考半径。
 
 公式与系数取自 IERS Technical Note 32 (Conventions 2003)，与 GMAT R2026a
 ``HarmonicGravity`` 一致。单位一致：位置 km、GM km^3/s^2、参考半径 km。
+
+固体潮的耗散分量是可选项：地球侧按 IERS Conventions (2010) 第 6 章表 6.3 与式 (6.6)
+的 Love 数虚部叠加 Step 1 的异相位项（``_K_IMAG_EARTH``），月球侧按时滞与常数 Q 两种参数化由
+``GravityField`` 在 Rust 路径上取滞后时刻的扰动体位置。缺省不叠加，结果与弹性模型
+逐位一致。Step 2 表 6.3a/b 的 op 列本身就是滞弹性的异相位振幅，与该开关无关。
 """
 
 from __future__ import annotations
@@ -37,6 +42,23 @@ _K_EARTH: npt.NDArray[np.floating] = np.array(
 
 _K_PLUS_EARTH: npt.NDArray[np.floating] = np.array(
     [-0.00087, -0.00079, -0.00057, 0.0, 0.0], dtype=float
+)
+
+# 地球名义 Love 数的虚部（IERS Conventions 2010 第 6 章表 6.3 的 Anelastic Earth 列，
+# 按式 (6.6) 以复 Love 数进入 Step 1）。
+# 该表只给 (2,1)、(2,2) 非零虚部，k20 的虚部取零，度 3 与 k+ 只给实部。虚部给出 Step 1
+# 的异相位项：在现有 (C, S) 约定下 Delta C(op) = (ki / (2n+1)) F sin(m lambda)，
+# Delta S(op) = -(ki / (2n+1)) F cos(m lambda)，即同一 (n, m) 的弹性部分按 ki / kr 做四分周旋转。
+# 虚部为负，对应潮汐隆起相对日月东向超前。缺省不叠加，结果与弹性模型逐位一致。
+_K_IMAG_EARTH: npt.NDArray[np.floating] = np.array(
+    [
+        [0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, -0.00144, -0.00130, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0, 0.0],
+    ],
+    dtype=float,
 )
 
 # ----------------------------------------------------------------------------
@@ -87,16 +109,20 @@ _JD_J2000 = 2451545.0
 _RAD_PER_DEG = np.pi / 180.0
 
 # ----------------------------------------------------------------------------
-# Table 6.3(IERS TN32 p.64/66,迁移 GMAT HarmonicGravity.cpp 静态数组)
+# Table 6.3(IERS TN32 p.64/66,迁移 GMAT HarmonicGravity.cpp 静态数组;IERS Conventions
+# 2010 的同一组表编为表 6.5a/b/c)
 # 每行:[l, l', F, D, O, ...系数]
 #   l,l' : Doodson 幅角阶数(用于幅角组合)
 #   F,D,O: 月亮升交点经度 F、月亮平近点角... 实际每行前 5 列是 5 个 Delaunay
 #          幅角的整数乘子(N1..N5 对应 F[0..4])
-#   ip,op: C/S(或 cos/sin)的同相、正交系数(单位 1e-12)
-# Table63c 只有 amp(1 列),(2,2) 公式不同
+#   ip,op: 频率相关改正量 delta k 的同相振幅 A delta kR 与异相位振幅 A delta kI(单位 1e-12)。op 列是
+#          滞弹性引起的 Love 数虚部在共振分潮上的改正,属于耗散项,不是实部的正交分量。
+#          IERS 2010 的 K1 算例:Delta C21 = 470.9e-12 sin theta - 30.2e-12 cos theta,
+#          Delta S21 = 470.9e-12 cos theta + 30.2e-12 sin theta,与本处的符号约定一致。
+# Table63c 只有 amp(1 列),(2,2) 公式不同。2010 版表 6.5c 写明该表只改正实部。
 # ----------------------------------------------------------------------------
 
-# Table63a:48 行,C21/S21。列 [N1,N2,N3,N4,N5, ip, op]
+# Table63a:48 行,C21/S21。列 [N1,N2,N3,N4,N5, ip, op],op 为 delta k 虚部的异相位振幅
 _TABLE_63A: npt.NDArray[np.floating] = np.array(
     [
         [2, 0, 2, 0, 2, -0.1, 0],
@@ -151,7 +177,7 @@ _TABLE_63A: npt.NDArray[np.floating] = np.array(
     dtype=float,
 )
 
-# Table63b:21 行,C20。列 [N1,N2,N3,N4,N5, ip, op]
+# Table63b:21 行,C20。列 [N1,N2,N3,N4,N5, ip, op],op 为 delta k 虚部的异相位振幅
 _TABLE_63B: npt.NDArray[np.floating] = np.array(
     [
         [0, 0, 0, 0, 1, 16.6, -6.7],
@@ -290,6 +316,7 @@ def solid_tide_step1(
     k_plus: npt.NDArray[np.floating] | None,
     mu_central: float,
     r_central: float,
+    k_love_imag: npt.ArrayLike | None = None,
 ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating]]:
     """固体潮 Step 1（频率无关，天体无关）。
 
@@ -317,11 +344,14 @@ def solid_tide_step1(
             地球用 ``_K_PLUS_EARTH``;月球等无此贡献时传 ``None``。
         mu_central: 中心天体 GM,km^3/s^2。
         r_central: 中心天体参考半径,km。
+        k_love_imag: Love 数虚部表,形状 (5,5),缺省 ``None`` 即弹性响应。给出时叠加
+            IERS 异相位项:Delta C(op) = (ki/(2n+1)) F sin(m lambda),
+            Delta S(op) = -(ki/(2n+1)) F cos(m lambda)。地球用 ``_K_IMAG_EARTH``。
 
     Returns:
         (DeltaC, DeltaS),各为 5×5 数组。
 
-    实现：1:1 移植到 Rust（``crates/e2m2e-integrators/src/solid_tide.rs``）。
+    实现：1:1 移植到 Rust（``crates/e2m2e-forces/src/solid_tide.rs``）。
     Python 侧仅做参数打包（perturbers 扁平化为 [px,py,pz,gm,...]）和 reshape。
     """
     from e2m2e.integrators import solid_tide_step1 as _rust_step1
@@ -344,6 +374,12 @@ def solid_tide_step1(
 
     k_love_flat = np.asarray(k_love, dtype=float).ravel().tolist()
     k_plus_flat = None if k_plus is None else np.asarray(k_plus, dtype=float).ravel().tolist()
+    k_love_imag_flat: list[float] | None = None
+    if k_love_imag is not None:
+        k_imag = np.asarray(k_love_imag, dtype=float)
+        if k_imag.shape != (5, 5):
+            raise ValueError(f"k_love_imag must have shape (5, 5), got {k_imag.shape}")
+        k_love_imag_flat = k_imag.ravel().tolist()
 
     out = _rust_step1(
         flat,
@@ -351,6 +387,7 @@ def solid_tide_step1(
         k_plus_flat,
         float(mu_central),
         float(r_central),
+        k_love_imag_flat=k_love_imag_flat,
     )
     arr = np.asarray(out, dtype=float)
     return arr[:25].reshape(5, 5), arr[25:].reshape(5, 5)

@@ -12,7 +12,7 @@ import numpy.typing as npt
 from ..coordinate.coordinate_system import CoordinateSystem
 from ..coordinate.standard_axes import ITRFSpiceAxes
 from ..coordinate.standard_origins import CelestialBodyOrigin
-from .earth_tide import _K_EARTH, _K_PLUS_EARTH, load_love_number_file
+from .earth_tide import _K_EARTH, _K_IMAG_EARTH, _K_PLUS_EARTH, load_love_number_file
 from .exceptions import CoordinateTransformError
 from .gravity_file import load_gravity_file
 from .physical_model import PhysicalModel
@@ -34,6 +34,15 @@ _DEFAULT_TIDE_FILE_BY_BODY: dict[str, str | None] = {
     "EARTH": None,
     "MOON": "grgm900c.tide",
 }
+#: 固体潮耗散模式的取值。none 为弹性响应，iers_out_of_phase 按 IERS Conventions (2010)
+#: 表 6.3 的 Love 数虚部叠加 Step 1 的异相位项，time_lag 与 constant_q 是月球侧的两种
+#: 时滞参数化（度 2 潮汐用滞后时刻的扰动体固连系位置）。
+_TIDE_DISSIPATION_MODES: tuple[str, ...] = (
+    "none",
+    "iers_out_of_phase",
+    "time_lag",
+    "constant_q",
+)
 
 
 class GravityField(PhysicalModel):
@@ -56,6 +65,9 @@ class GravityField(PhysicalModel):
         tide_convention: str = "tide_free",
         epoch: float | None = None,
         polar_motion_provider: Callable[[float], tuple[float, float]] | None = None,
+        tide_dissipation: str = "none",
+        tide_time_lag_s: float | None = None,
+        tide_quality_factor: float | None = None,
     ) -> None:
         """初始化 GravityField。
 
@@ -76,6 +88,26 @@ class GravityField(PhysicalModel):
                 与 .gfc 的 dot 行配合。``None`` 表示不外推。
             polar_motion_provider: 极潮 xp/yp 提供者，签名 ``(et) -> (xp, yp)``
                 （arcsec）。solid_and_pole 模式必需。由调用方从 ``gmat_eop`` 注入。
+            tide_dissipation: 固体潮耗散模式，缺省 ``"none"`` 即弹性响应。取值：
+                ``"iers_out_of_phase"`` 按 IERS Conventions (2010) 第 6 章表 6.3 与式 (6.6)
+                的 Love 数虚部叠加 Step 1 的异相位项，只对 EARTH 开放，隆起相对日月东向超前。
+                ``"time_lag"`` 是常数时滞，度 2 潮汐用扰动体在 t 减 Delta t 时刻的固连系位置。
+                ``"constant_q"`` 是常数 Q，潮汐隆起相对扰动体固连系轨迹的滞后角
+                epsilon2 = asin(1/Q) 与扰动体的变化率无关，时域上按扰动体固连系位置的相对
+                变化率折算等效时滞 Delta t_j = epsilon2 / omega_j，等效时滞超过 30 天时该扰动体
+                的耗散分量不计算。时滞与常数 Q 在滞后时刻查星历与帧矩阵，启用星历缓存时窗口
+                须覆盖 t0 减去滞后量，月球侧 Q 取 37 时地球的等效时滞为天的量级。时滞与
+                常数 Q 对任何用实值 Love 数的中心天体开放。耗散只在 ``tide_mode`` 为 solid
+                或 solid_and_pole 时有意义。
+            tide_time_lag_s: 时滞 Delta t，单位秒，正值且有限。``tide_dissipation`` 为
+                ``"time_lag"`` 时必填，其他模式下必须为 None。
+            tide_quality_factor: 品质因子 Q，大于 1 且有限。``tide_dissipation`` 为
+                ``"constant_q"`` 时必填，其他模式下必须为 None。月球耗散的取值来自文献，
+                例如激光月球测距给出的一个月周期 Q 约 37（Williams 等，取值以原文为准）。
+                这类数值是结果性数值（ADR 0055），只作参考，不进断言。
+        Raises:
+            ValueError: 参数取值非法。``tide_dissipation`` 与数值参数不匹配、
+                ``tide_mode`` 为 none 时开启耗散、对非 EARTH 天体用 ``"iers_out_of_phase"``。
         """
         self._body = body.upper()
         self._input_frame = self._resolve_input_frame(self._body, input_frame)
@@ -93,6 +125,37 @@ class GravityField(PhysicalModel):
         self._tide_convention = tide_convention_normalized
         self._epoch = epoch
         self._polar_motion_provider = polar_motion_provider
+        tide_dissipation_normalized = tide_dissipation.lower()
+        if tide_dissipation_normalized not in _TIDE_DISSIPATION_MODES:
+            raise ValueError(
+                "tide_dissipation must be none/iers_out_of_phase/time_lag/constant_q, "
+                f"got {tide_dissipation!r}"
+            )
+        if tide_dissipation_normalized != "none" and self._tide_mode == "none":
+            raise ValueError(
+                f"tide_dissipation {tide_dissipation_normalized!r} requires tide_mode "
+                "solid or solid_and_pole, got tide_mode 'none'"
+            )
+        if tide_dissipation_normalized == "iers_out_of_phase" and self._body != "EARTH":
+            raise ValueError(
+                "tide_dissipation 'iers_out_of_phase' is only defined for body 'EARTH' "
+                f"(IERS Conventions 2010 Table 6.3), got body {self._body!r}"
+            )
+        self._tide_dissipation = tide_dissipation_normalized
+        self._tide_time_lag_s = self._validate_tide_numeric_param(
+            tide_time_lag_s,
+            "time_lag",
+            "tide_time_lag_s",
+            lambda v: v > 0.0,
+            "positive",
+        )
+        self._tide_quality_factor = self._validate_tide_numeric_param(
+            tide_quality_factor,
+            "constant_q",
+            "tide_quality_factor",
+            lambda v: v > 1.0,
+            "greater than 1",
+        )
         if self._degree < 0:
             raise ValueError("degree must be non-negative")
 
@@ -121,6 +184,29 @@ class GravityField(PhysicalModel):
         ) = None
         if self._tide_mode != "none":
             self._love_cache = self._load_love_numbers()
+
+    def _validate_tide_numeric_param(
+        self,
+        value: float | None,
+        mode: str,
+        name: str,
+        predicate: Callable[[float], bool],
+        requirement: str,
+    ) -> float | None:
+        """校验耗散数值参数：对应模式下必填且满足条件，其他模式下必须为 None。"""
+        if self._tide_dissipation != mode:
+            if value is not None:
+                raise ValueError(
+                    f"{name} is only used when tide_dissipation is {mode!r}, "
+                    f"got tide_dissipation {self._tide_dissipation!r}"
+                )
+            return None
+        if value is None:
+            raise ValueError(f"{name} is required when tide_dissipation is {mode!r}")
+        value = float(value)
+        if not np.isfinite(value) or not predicate(value):
+            raise ValueError(f"{name} must be finite and {requirement}, got {value!r}")
+        return value
 
     @staticmethod
     def _resolve_input_frame(body: str, input_frame: str | None) -> str:
@@ -202,6 +288,31 @@ class GravityField(PhysicalModel):
         """潮汐模式。"""
         return self._tide_mode
 
+    @property
+    def tide_dissipation(self) -> str:
+        """固体潮耗散模式：none、iers_out_of_phase、time_lag 或 constant_q。"""
+        return self._tide_dissipation
+
+    @property
+    def tide_time_lag_s(self) -> float | None:
+        """时滞 Delta t，单位秒。只在 tide_dissipation 为 time_lag 时非 None。"""
+        return self._tide_time_lag_s
+
+    @property
+    def tide_quality_factor(self) -> float | None:
+        """品质因子 Q。只在 tide_dissipation 为 constant_q 时非 None。"""
+        return self._tide_quality_factor
+
+    def _dissipation_spec(self) -> tuple[str, Any] | None:
+        """耗散配置的元组形式，与 Rust 力元组最后一个元素同形。"""
+        if self._tide_dissipation == "iers_out_of_phase":
+            return ("out_of_phase", _K_IMAG_EARTH.ravel().tolist())
+        if self._tide_dissipation == "time_lag":
+            return ("time_lag", self._tide_time_lag_s)
+        if self._tide_dissipation == "constant_q":
+            return ("constant_q", self._tide_quality_factor)
+        return None
+
     def to_rust_spec(self, system: Any) -> tuple | None:
         """序列化为 Rust propagate_compiled 的 ``("gravity", ...)`` 元组。
 
@@ -239,6 +350,7 @@ class GravityField(PhysicalModel):
             tide_int,
             k_love_flat,
             k_plus_flat,
+            self._dissipation_spec(),
         )
 
     def _load_love_numbers(

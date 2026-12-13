@@ -49,6 +49,73 @@ def test_gravity_field_round_trip():
     assert ForceModel.to_config(fm2) == config
 
 
+def test_gravity_field_dissipation_round_trip():
+    """GravityField 的潮汐耗散设置经 to_config、from_config 往返后一致（#1012）。"""
+    system = FakeSystem()
+    fm = ForceModel(system)
+    fm.add_force(
+        GravityField("EARTH", degree=2, tide_mode="solid", tide_dissipation="iers_out_of_phase"),
+        name="earth",
+    )
+    fm.add_force(
+        GravityField(
+            "MOON", degree=2, tide_mode="solid", tide_dissipation="time_lag", tide_time_lag_s=600.0
+        ),
+        name="moon",
+    )
+    fm.add_force(
+        GravityField(
+            "MOON",
+            degree=2,
+            tide_mode="solid",
+            tide_dissipation="constant_q",
+            tide_quality_factor=37.0,
+        ),
+        name="moon_q",
+    )
+
+    config = ForceModel.to_config(fm)
+    params = {entry["name"]: entry["params"] for entry in config["forces"]}
+    assert params["earth"]["tide_dissipation"] == "iers_out_of_phase"
+    assert "tide_time_lag_s" not in params["earth"]
+    assert "tide_quality_factor" not in params["earth"]
+    assert params["moon"]["tide_dissipation"] == "time_lag"
+    assert params["moon"]["tide_time_lag_s"] == 600.0
+    assert params["moon_q"]["tide_dissipation"] == "constant_q"
+    assert params["moon_q"]["tide_quality_factor"] == 37.0
+
+    fm2 = ForceModel.from_config(config, system)
+    assert ForceModel.to_config(fm2) == config
+
+
+def test_gravity_field_config_without_dissipation_keys_loads_elastic():
+    """缺少耗散字段的既有配置按耗散关闭加载。"""
+    system = FakeSystem()
+    config_dict = {
+        "version": 1,
+        "forces": [
+            {
+                "name": "j2",
+                "type": "GravityField",
+                "enabled": True,
+                "params": {
+                    "body": "EARTH",
+                    "degree": 2,
+                    "order": 0,
+                    "input_frame": "ITRF93",
+                    "gravity_file": None,
+                    "tide_mode": "none",
+                    "tide_convention": "tide_free",
+                },
+            }
+        ],
+    }
+    gf = ForceModel.from_config(config_dict, system)._entries[0].force
+    assert gf.tide_dissipation == "none"
+    assert gf.tide_time_lag_s is None
+    assert gf.tide_quality_factor is None
+
+
 def test_srp_with_shadow_round_trip():
     """SolarRadiationPressure 含嵌套 ConicalShadowModel 的 round-trip。"""
     system = FakeSystem()

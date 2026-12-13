@@ -9,8 +9,10 @@ use pyo3::types::PyTuple;
 ///
 /// 元组格式（首元素是 type 标签）：
 /// - `("gravity", c_flat, s_flat, mu, radius, degree, order, input_frame,
-///     propagation_frame, body, propagation_origin, tide_mode, k_love_flat,
-///     k_plus_flat_or_none)`
+///   propagation_frame, body, propagation_origin, tide_mode, k_love_flat,
+///   k_plus_flat_or_none, tide_dissipation_or_none)`，其中 `tide_dissipation_or_none`
+///   为 `None` 或 `("out_of_phase", k_love_imag_flat)`、`("time_lag", dt_s)`、
+///   `("constant_q", q)`
 /// - `("third_body", body, mu)`
 /// - `("indirect", body, mu)`
 /// - `("srp", area, mass, cr, shadow_bodies_list)`
@@ -42,7 +44,13 @@ pub(crate) fn parse_force_tuple(
             Ok(CompiledForce::PointMass { mu })
         }
         "gravity" => {
-            // 14 个元素
+            // 15 个元素
+            if tuple.len() != 15 {
+                return Err(pyo3::exceptions::PyTypeError::new_err(format!(
+                    "gravity force tuple must have 15 elements, got {}",
+                    tuple.len()
+                )));
+            }
             let c_flat: Vec<f64> = tuple.get_item(1)?.extract()?;
             let s_flat: Vec<f64> = tuple.get_item(2)?.extract()?;
             let mu: f64 = tuple.get_item(3)?.extract()?;
@@ -61,6 +69,17 @@ pub(crate) fn parse_force_tuple(
             } else {
                 Some(k_plus_flat_obj.extract()?)
             };
+            let dissipation = parse_tide_dissipation(&tuple.get_item(14)?)?;
+            if tide_mode_int == 0
+                && !matches!(
+                    dissipation,
+                    e2m2e_forces::forces::gravity_field::TideDissipation::None
+                )
+            {
+                return Err(pyo3::exceptions::PyValueError::new_err(
+                    "tide dissipation requires tide_mode 1 or 2",
+                ));
+            }
             let tide_mode = match tide_mode_int {
                 0 => TideMode::None,
                 1 => TideMode::Solid,
@@ -86,6 +105,7 @@ pub(crate) fn parse_force_tuple(
                 tide_mode,
                 k_love_flat,
                 k_plus_flat,
+                dissipation,
             })
         }
         "third_body" => {
@@ -339,6 +359,161 @@ pub(crate) fn parse_force_tuple(
         _ => Err(pyo3::exceptions::PyValueError::new_err(format!(
             "unknown force tag {:?}",
             tag
+        ))),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_force_tuple;
+    use pyo3::prelude::*;
+    use pyo3::types::PyTuple;
+
+    /// 构造 15 元素的 gravity 力元组，潮汐耗散元素由参数给出。
+    fn gravity_tuple(py: Python<'_>, tide_mode: i64, dissipation: Py<PyAny>) -> Bound<'_, PyTuple> {
+        let zeros: Vec<f64> = vec![0.0; 25];
+        let items: Vec<Py<PyAny>> = vec![
+            "gravity".into_pyobject(py).unwrap().into_any().unbind(),
+            zeros.clone().into_pyobject(py).unwrap().into_any().unbind(),
+            zeros.clone().into_pyobject(py).unwrap().into_any().unbind(),
+            398600.4415_f64
+                .into_pyobject(py)
+                .unwrap()
+                .into_any()
+                .unbind(),
+            6378.1363_f64.into_pyobject(py).unwrap().into_any().unbind(),
+            4_i64.into_pyobject(py).unwrap().into_any().unbind(),
+            4_i64.into_pyobject(py).unwrap().into_any().unbind(),
+            "ITRF93".into_pyobject(py).unwrap().into_any().unbind(),
+            "J2000".into_pyobject(py).unwrap().into_any().unbind(),
+            "EARTH".into_pyobject(py).unwrap().into_any().unbind(),
+            "EARTH".into_pyobject(py).unwrap().into_any().unbind(),
+            tide_mode.into_pyobject(py).unwrap().into_any().unbind(),
+            zeros.into_pyobject(py).unwrap().into_any().unbind(),
+            py.None(),
+            dissipation,
+        ];
+        PyTuple::new(py, items).unwrap()
+    }
+
+    /// 初始化解释器后在各测试内取得 GIL。cargo test 不开 auto-initialize，需显式准备。
+    fn with_initialized_python(f: impl FnOnce(Python<'_>)) {
+        pyo3::prepare_freethreaded_python();
+        Python::with_gil(f);
+    }
+
+    /// 解析失败时返回错误，解析成功即视为测试失败（CompiledForce 不实现 Debug）。
+    fn expect_err(tuple: &Bound<'_, PyAny>) -> PyErr {
+        match parse_force_tuple(tuple) {
+            Err(e) => e,
+            Ok(_) => panic!("expected parse error"),
+        }
+    }
+
+    /// 耗散元素被解析为对应的 TideDissipation。
+    #[test]
+    fn test_gravity_tuple_parses_dissipation() {
+        use e2m2e_forces::forces::compiled::CompiledForce;
+        use e2m2e_forces::forces::gravity_field::TideDissipation;
+        with_initialized_python(|py| {
+            let dissipation = ("time_lag", 600.0_f64)
+                .into_pyobject(py)
+                .unwrap()
+                .into_any()
+                .unbind();
+            let tuple = gravity_tuple(py, 1, dissipation);
+            match parse_force_tuple(tuple.as_any()) {
+                Ok(CompiledForce::GravityField { dissipation, .. }) => {
+                    assert_eq!(dissipation, TideDissipation::TimeLag { time_lag_s: 600.0 });
+                }
+                _ => panic!("expected GravityField variant"),
+            }
+        });
+    }
+
+    /// tide_mode 为 0 时携带耗散元素报错，与单点查询绑定一致，耗散不被静默丢弃。
+    #[test]
+    fn test_gravity_tuple_rejects_dissipation_without_tide_mode() {
+        with_initialized_python(|py| {
+            let dissipation = ("constant_q", 37.0_f64)
+                .into_pyobject(py)
+                .unwrap()
+                .into_any()
+                .unbind();
+            let tuple = gravity_tuple(py, 0, dissipation);
+            let err = expect_err(tuple.as_any());
+            assert!(err.to_string().contains("tide_mode"), "{err}");
+        });
+    }
+
+    /// 元素个数不是 15 的 gravity 元组报 TypeError。
+    #[test]
+    fn test_gravity_tuple_requires_15_elements() {
+        with_initialized_python(|py| {
+            let tuple = gravity_tuple(py, 1, py.None());
+            let short = PyTuple::new(py, tuple.iter().take(14)).unwrap();
+            let err = expect_err(short.as_any());
+            assert!(
+                err.is_instance_of::<pyo3::exceptions::PyTypeError>(py),
+                "{err}"
+            );
+        });
+    }
+}
+
+/// 解析潮汐耗散元素：`None`，或 `("out_of_phase", k_love_imag_flat)`（25 元素）、
+/// `("time_lag", dt_s)`（正值有限，单位秒）、`("constant_q", q)`（大于 1 的有限值）。
+pub(crate) fn parse_tide_dissipation(
+    value: &Bound<'_, PyAny>,
+) -> PyResult<e2m2e_forces::forces::gravity_field::TideDissipation> {
+    use e2m2e_forces::forces::gravity_field::TideDissipation;
+
+    if value.is_none() {
+        return Ok(TideDissipation::None);
+    }
+    let tuple = value.downcast::<PyTuple>().map_err(|_| {
+        pyo3::exceptions::PyTypeError::new_err(
+            "tide dissipation must be None or (kind, value) tuple",
+        )
+    })?;
+    if tuple.len() != 2 {
+        return Err(pyo3::exceptions::PyTypeError::new_err(format!(
+            "tide dissipation tuple must have 2 elements, got {}",
+            tuple.len()
+        )));
+    }
+    let kind: String = tuple.get_item(0)?.extract()?;
+    match kind.as_str() {
+        "out_of_phase" => {
+            let k_love_imag_flat: Vec<f64> = tuple.get_item(1)?.extract()?;
+            if k_love_imag_flat.len() != 25 {
+                return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                    "tide dissipation out_of_phase k_love_imag_flat must be length 25, got {}",
+                    k_love_imag_flat.len()
+                )));
+            }
+            Ok(TideDissipation::OutOfPhase { k_love_imag_flat })
+        }
+        "time_lag" => {
+            let time_lag_s: f64 = tuple.get_item(1)?.extract()?;
+            if !time_lag_s.is_finite() || time_lag_s <= 0.0 {
+                return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                    "tide dissipation time_lag must be positive and finite, got {time_lag_s}"
+                )));
+            }
+            Ok(TideDissipation::TimeLag { time_lag_s })
+        }
+        "constant_q" => {
+            let quality_factor: f64 = tuple.get_item(1)?.extract()?;
+            if !quality_factor.is_finite() || quality_factor <= 1.0 {
+                return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                    "tide dissipation constant_q quality_factor must be greater than 1 and finite, got {quality_factor}"
+                )));
+            }
+            Ok(TideDissipation::ConstantQ { quality_factor })
+        }
+        _ => Err(pyo3::exceptions::PyValueError::new_err(format!(
+            "unknown tide dissipation kind {kind:?}; expected out_of_phase, time_lag or constant_q"
         ))),
     }
 }

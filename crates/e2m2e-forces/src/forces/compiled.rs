@@ -7,7 +7,9 @@
 
 use crate::forces::drag::{self, DragAtmosphere};
 use crate::forces::ecom;
-use crate::forces::gravity_field::{self, GravityFieldContext, TideConfig, TideMode};
+use crate::forces::gravity_field::{
+    self, GravityFieldContext, TideConfig, TideDissipation, TideMode,
+};
 use crate::forces::relativistic;
 use crate::forces::srp;
 use e2m2e_spice::spk_accel;
@@ -40,6 +42,7 @@ pub enum CompiledForce {
         tide_mode: TideMode,
         k_love_flat: Vec<f64>,
         k_plus_flat: Option<Vec<f64>>,
+        dissipation: TideDissipation,
     },
     ThirdBody {
         body: String,
@@ -270,12 +273,14 @@ impl CompiledForce {
                 tide_mode,
                 k_love_flat,
                 k_plus_flat,
+                dissipation,
             } => {
                 let r_sc = [state[0], state[1], state[2]];
                 let tide = TideConfig {
                     mode: tide_mode.clone(),
                     k_love_flat: k_love_flat.clone(),
                     k_plus_flat: k_plus_flat.clone(),
+                    dissipation: dissipation.clone(),
                 };
                 gravity_field::gravity_field_acceleration(
                     et,
@@ -672,6 +677,7 @@ fn acceleration_and_jacobian_with_optional_mass(
             tide_mode,
             k_love_flat,
             k_plus_flat,
+            dissipation,
         } => {
             // 用 GravityFieldContext 做 body-fixed FD。
             // build() 时一次性查 SPICE（旋转矩阵 + 原点偏移 + 潮汐系数），
@@ -680,6 +686,7 @@ fn acceleration_and_jacobian_with_optional_mass(
                 mode: tide_mode.clone(),
                 k_love_flat: k_love_flat.clone(),
                 k_plus_flat: k_plus_flat.clone(),
+                dissipation: dissipation.clone(),
             };
             let ctx = GravityFieldContext::build(
                 et,

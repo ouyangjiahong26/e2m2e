@@ -57,17 +57,22 @@ pub fn spherical_harmonic_accel(
 /// - ``k_love_flat`` ：Love 数表 5×5 行优先扁平化，长度 25。
 /// - ``k_plus_flat`` ：弹性 Love 数 5 元素，或 ``None`` （无贡献）。
 /// - ``mu_central`` 、``r_central`` ：中心天体 GM 与参考半径。
+/// - ``k_love_imag_flat`` ：Love 数虚部表 5×5 行优先扁平化，长度 25。缺省 ``None`` 即弹性
+///   响应。给出时按 IERS 异相位项叠加：``Delta C(op) = (ki/(2n+1)) F sin(m lambda)``，
+///   ``Delta S(op) = -(ki/(2n+1)) F cos(m lambda)``。
 ///
 /// **返回**
 ///
 /// 长度 50 的 ``Vec<f64>`` ：``C(25) ++ S(25)`` ，各为 5×5 行优先扁平化。
 #[pyfunction]
+#[pyo3(signature = (perturbers_flat, k_love_flat, k_plus_flat, mu_central, r_central, *, k_love_imag_flat=None))]
 pub fn solid_tide_step1(
     perturbers_flat: Vec<f64>,
     k_love_flat: Vec<f64>,
     k_plus_flat: Option<Vec<f64>>,
     mu_central: f64,
     r_central: f64,
+    k_love_imag_flat: Option<Vec<f64>>,
 ) -> PyResult<Vec<f64>> {
     if k_love_flat.len() != 25 {
         return Err(pyo3::exceptions::PyValueError::new_err(format!(
@@ -89,10 +94,19 @@ pub fn solid_tide_step1(
             perturbers_flat.len()
         )));
     }
+    if let Some(ki) = &k_love_imag_flat {
+        if ki.len() != 25 {
+            return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                "k_love_imag_flat must be length 25, got {}",
+                ki.len()
+            )));
+        }
+    }
     let k_plus_ref = k_plus_flat.as_deref();
     Ok(e2m2e_forces::solid_tide::solid_tide_step1(
         &perturbers_flat,
         &k_love_flat,
+        k_love_imag_flat.as_deref(),
         k_plus_ref,
         mu_central,
         r_central,
@@ -187,7 +201,11 @@ pub fn indirect_term_acceleration(
 ///   改用 Python 实现）
 /// - `k_love_flat` ：Love 数表 5×5 行优先
 /// - `k_plus_flat` ：弹性 Love 数 5 元素或空
+/// - `tide_dissipation` ：潮汐耗散，缺省 `None` 即弹性响应。取值为
+///   `("out_of_phase", k_love_imag_flat)`、`("time_lag", dt_s)` 或 `("constant_q", q)`，
+///   与力元组 ``("gravity", ...)`` 的最后一个元素同形。
 #[pyfunction]
+#[pyo3(signature = (et, r_sc, c_flat, s_flat, mu, radius, degree, order, input_frame, propagation_frame, body, propagation_origin, tide_mode, k_love_flat, k_plus_flat, *, tide_dissipation=None))]
 #[allow(clippy::too_many_arguments)]
 pub fn gravity_field_acceleration(
     et: f64,
@@ -205,6 +223,7 @@ pub fn gravity_field_acceleration(
     tide_mode: usize,
     k_love_flat: Vec<f64>,
     k_plus_flat: Option<Vec<f64>>,
+    tide_dissipation: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Vec<f64>> {
     if r_sc.len() != 3 {
         return Err(pyo3::exceptions::PyValueError::new_err(format!(
@@ -223,10 +242,22 @@ pub fn gravity_field_acceleration(
             )))
         }
     };
+    let dissipation = match tide_dissipation {
+        Some(value) => crate::force_parse::parse_tide_dissipation(&value)?,
+        None => e2m2e_forces::forces::gravity_field::TideDissipation::None,
+    };
+    if mode == e2m2e_forces::forces::gravity_field::TideMode::None
+        && dissipation != e2m2e_forces::forces::gravity_field::TideDissipation::None
+    {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "tide dissipation requires tide_mode 1 or 2",
+        ));
+    }
     let tide = e2m2e_forces::forces::gravity_field::TideConfig {
         mode,
         k_love_flat,
         k_plus_flat,
+        dissipation,
     };
     let r_arr = [r_sc[0], r_sc[1], r_sc[2]];
     let a = e2m2e_forces::forces::gravity_field::gravity_field_acceleration(
