@@ -139,3 +139,16 @@ while swapping out nearly all dynamical behavior.
   functions taking abstract type signatures still probe via
   `getattr`/`hasattr`. Deliberate trade-off: widening's benefit doesn't repay
   present risk; evaluated together when new models arrive.
+
+## Revision (2026-12-13, #1011)
+
+The quasi-bicircular (QBCP) rung listed as unfinished under "Domain layer:
+the model ladder" is now implemented as the `QBCPSystem` + `QBCPDynamics` pair
+in `e2m2e/algorithm/dynamics/`, arriving through the extension slot described
+above: a new pair, with every consumer connection unchanged. The Sun moves on
+a Keplerian ellipse about the Earth-Moon barycenter with the eccentricity as
+an explicit system parameter, and at zero eccentricity the pair reduces term
+by term to the BCR4BP pair. It propagates through the `Dynamics` base scipy
+path without a Rust backend and is not exposed on Facade, MCP, CLI or the
+catalog. Elliptical restricted three-body (#1010) arrived through the same
+slot; Hill three-body remains open.

@@ -26,6 +26,8 @@ from .eppr_system import EPPRSystem
 from .ertbp_dynamics import ERTBPDynamics
 from .ertbp_system import EllipticPhase, ERTBPSystem
 from .potential import pseudo_potential_hessian
+from .qbcp_dynamics import QBCPDynamics
+from .qbcp_system import QBCPSystem
 from .system import System
 
 __all__ = [
@@ -43,6 +45,8 @@ __all__ = [
     "EllipticPhase",
     "BCR4BPSystem",
     "BCR4BPDynamics",
+    "QBCPSystem",
+    "QBCPDynamics",
     "propagate_state_at_orbit_time",
     "pseudo_potential_hessian",
 ]
