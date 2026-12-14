@@ -60,7 +60,7 @@ for candidate in result.candidates:
 
 ## 低推力预设计
 
-`conic` 档是二体初猜，不需要内核：
+`conic` 档是二体初猜，仅作快速筛选，使用前仍须按安装指南准备 SPICE 内核环境：
 
 ```python
 import math

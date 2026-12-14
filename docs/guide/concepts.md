@@ -109,7 +109,7 @@ print(ranges.family_generation_ranges["lissajous_L4"]["amplitude_in_km"])
 - 字段越界在边界处被拒绝，报 `INVALID_PARAMS`，不进入计算。
 - 搜索与迭代问题不可行时不抛异常，返回 `INFEASIBLE` 等状态。
 - Rust 扩展缺失或 ABI 不符时抛 `RustExtensionUnavailableError`，不会静默退回 Python 数值实现。
-- 内核缺失时，需要星历的调用在构造或计算处报错，纯 CR3BP 调用不受影响。
+- 内核缺失时，相关调用在构造或计算处报错并列出缺失文件。内核按需加载，不在导入或构造 Facade 时预加载。
 
 ## 仓库导读
 

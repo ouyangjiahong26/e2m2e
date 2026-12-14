@@ -6,7 +6,7 @@
 
 - `make dev` 或 `make dev-release` 完成。
 - 种子：不变环面与编队要一条已收敛的周期轨道，分类要一条轨迹加周期。
-- 三项能力都是纯 CR3BP 计算，不读 SPICE 内核，也不走 worker 子进程。
+- 三项能力属于纯 CR3BP 计算，经算法层进程内调用，不走 worker 子进程。使用前须完成 `make dev` 或准备完整 SPICE 内核环境。
 
 ## 不变环面
 

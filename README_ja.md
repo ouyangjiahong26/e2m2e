@@ -28,7 +28,7 @@ Python プログラム、コマンドライン、MCP クライアントからシ
 - Lambert、低エネルギートランスファ、低推力の予備設計、MGA のグリッド探索、トランスファ列の精化。
 - 軌道維持のシミュレーション、時空座標変換、軌道カタログ、シスルナ空間の領域解析。
 
-純粋な CR3BP の一部の機能は SPICE カーネルを必要としません。エフェメリスを使う設計、伝播、座標変換、高精度の力モデルには必要です。
+e2m2e の公開機能はすべて SPICE カーネルを用意した環境を前提とし、カーネルなしで使う方法は提供しません。
 
 ## インストール
 
@@ -40,7 +40,7 @@ uv pip install e2m2e
 
 現在の公開 wheel は linux x86_64 と windows x86_64 に対応します。Linux の wheel は glibc 2.35 以上を要求し、Python 3.10 の abi3 インタフェースで Python 3.10 から 3.13 までを覆います。プラットフォームの対応表とリリース手順は [docs/release.rst](docs/release.rst) にあります。
 
-SPICE カーネルは wheel に同梱しません。必要なカーネルを [e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) から取得し、次のように設定します。
+SPICE カーネルは wheel に同梱しません。初回利用前に [e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) から必ず取得し、次のように設定します。
 
 ```bash
 export SPICE_KERNEL_DIR=/path/to/kernels
@@ -54,7 +54,7 @@ cd e2m2e
 make dev
 ```
 
-`make dev` は Python の依存関係、CSPICE、SPICE カーネル、Rust 拡張を準備します。Windows では `make` を先に導入します。例えば Scoop を使います。
+`make dev` は Python の依存関係、CSPICE、必須の SPICE カーネル、Rust 拡張を準備します。カーネルの取得に失敗するとコマンドは中止します。Windows では `make` を先に導入します。例えば Scoop を使います。
 
 ```powershell
 scoop install make

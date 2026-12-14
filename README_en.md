@@ -28,7 +28,7 @@ e2m2e is intended for developers who need cislunar orbit algorithms from Python,
 - Lambert, low-energy transfer, low-thrust preliminary design, MGA grid search, and transfer-chain refinement.
 - Station-keeping simulation, spacetime coordinate transforms, orbit catalogs, and cislunar region analysis.
 
-Some pure-CR3BP capabilities do not need SPICE kernels. Ephemeris design, propagation, coordinate transforms, and high-fidelity force models do.
+All public capabilities in e2m2e require SPICE kernels to be prepared first. There is no kernel-free mode.
 
 ## Installation
 
@@ -40,7 +40,7 @@ uv pip install e2m2e
 
 Current public wheels support linux x86_64 and windows x86_64. Linux wheels require glibc 2.35 or newer and use the Python 3.10 abi3 interface across Python 3.10 through 3.13. See [docs/release.rst](docs/release.rst) for the platform matrix and release process.
 
-SPICE kernels are not bundled with the wheel. Download the kernels you need from [e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) and set:
+SPICE kernels are not bundled with the wheel. You must download them from [e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) before first use and set:
 
 ```bash
 export SPICE_KERNEL_DIR=/path/to/kernels
@@ -54,7 +54,7 @@ cd e2m2e
 make dev
 ```
 
-`make dev` prepares Python dependencies, CSPICE, SPICE kernels, and the Rust extension. Windows users need `make`, for example from Scoop:
+`make dev` prepares Python dependencies, CSPICE, the required SPICE kernels, and the Rust extension. It stops if the kernel download fails. Windows users need `make`, for example from Scoop:
 
 ```powershell
 scoop install make

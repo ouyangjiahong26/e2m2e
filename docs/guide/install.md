@@ -18,28 +18,28 @@ uv pip install e2m2e
 uv pip install "e2m2e[mcp]"
 ```
 
-## 准备 SPICE 内核
+## 准备 SPICE 内核（必做）
 
-星历内核不随包分发。默认内核在 `cislunarspace/e2m2e-assets` 的 `kernels/v2` 包里，匿名可下载。资产托管在极狐，与源码仓库所在平台无关：
+星历内核是必装数据，不随包分发，也不存在免内核的运行方式。默认内核在 `cislunarspace/e2m2e-assets` 的 `kernels/v2` 包里，匿名可下载。资产托管在极狐，与源码仓库所在平台无关：
 
 ```bash
 export SPICE_KERNEL_DIR="$HOME/e2m2e-kernels"
 export ASSETS="https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/kernels/v2"
 mkdir -p "$SPICE_KERNEL_DIR"
-for f in de440s.bsp pck00010.tpc naif0012.tls earth_latest_high_prec.bpc \
-         SPICEEarthPredictedKernel.bpc SPICELunaCurrentKernel.bpc \
-         SPICELunaFrameKernel.tf inpop21a_TDB_m100_p100_spice.bsp \
-         inpop21a_TDB_m100_p100_spice_time.bsp; do
+for f in de421.bsp de421.cmt de430.bsp de440s.bsp earth_latest_high_prec.bpc \
+         inpop21a_TDB_m100_p100_spice.bsp inpop21a_TDB_m100_p100_spice_time.bsp \
+         naif0011.tls naif0012.tls pck00010.tpc SPICEEarthPredictedKernel.bpc \
+         SPICELunaCurrentKernel.bpc SPICELunaFrameKernel.tf; do
   curl -fL "$ASSETS/$f" -o "$SPICE_KERNEL_DIR/$f"
 done
 ```
 
-包内还有 `de421.bsp`、`de430.bsp`、`de421.cmt`、`naif0011.tls`，按所用星历的需要再补。`inpop21a` 那两份是带时间星历的历表对，门面的 `ephemeris_path` 只收单个历表，经门面调用 `gcrs_to_ebcrs` 要用 `de440t.bsp` 这类单文件历表，历表对只能在算法层按列表传给 `GCRSEBCRSSystem`。`de440t.bsp` 不在资产包内，需要时自行从 JPL（`https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440t.bsp`）下载。
+包内文件全部下载完成才算内核准备完毕。`inpop21a` 那两份是带时间星历的历表对，门面的 `ephemeris_path` 只收单个历表，经门面调用 `gcrs_to_ebcrs` 要用 `de440t.bsp` 这类单文件历表，历表对只能在算法层按列表传给 `GCRSEBCRSSystem`。`de440t.bsp` 不在资产包内，需要时自行从 JPL（`https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440t.bsp`）下载。
 
-从源码开发时这一步由 `make dev` 完成，内核落在仓库根 `kernels/`，不用设变量。
+从源码开发时这一步由 `make dev` 完成，内核落在仓库根 `kernels/`，不用设变量。`make dev` 与 `make kernels` 下载缺失文件并校验大小，下载失败或校验不符时命令中止，不会留下免内核的开发环境。
 
-::: tip 不需要内核的场景
-纯 CR3BP 的族生成、轨道分类与分区分析不读星历。涉及星历的设计、传播、保持与坐标转换需要内核。
+::: tip 内核按需加载
+必须下载并配置内核，但不会在导入或构造 `Facade` 时预加载全部 `.bsp`。内核在首次需要星历的计算中按需加载，因此准备内核不会拖慢程序启动。
 :::
 
 ## 从源码开发
@@ -109,7 +109,7 @@ e2m2e valid-ranges
 # 2. Python 包与工具面可用
 python -c "from e2m2e.api import Facade, tool_inventory; print(len(tool_inventory(Facade())))"
 
-# 3. 内核与 Rust 扩展可用（需要内核目录）
+# 3. 内核、Rust 扩展与设计计算流程可用（必须先准备内核）
 python -c "from e2m2e.api import Facade; r = Facade().design_orbit(orbit_type='halo', collinear_point=2, amplitude=30000.0, duration=604800.0); print(r.status.name, r.cause.name)"
 ```
 

@@ -230,7 +230,7 @@ past = Facade().orbit_propagation(
 
 - `initial_state` 形状不对、`duration` 非正、`direction` 非法：请求校验或算法层直接报错。
 - 传播过程中步长塌缩等确定性失败：`Facade` 边界抛 `OrbitError`，错误码 `PROPAGATION_FAILED`，`details` 带传播诊断字段与异常类型名。
-- 内核缺失：报错列出缺失文件与查找目录。纯 CR3BP 的族生成不读内核。
+- 内核缺失：报错列出缺失文件与查找目录。
 - 扩展缺失：`RustExtensionUnavailableError`，执行 `make dev`。
 
 下一步：[轨道保持](/guide/station-keeping.html)。

@@ -28,7 +28,7 @@ Destiné aux développeurs qui ont besoin d’algorithmes d’orbites cislunaire
 - Lambert, transferts à basse énergie, conception préliminaire à faible poussée, recherche sur grille MGA et affinage de chaînes de transfert.
 - Simulation du maintien à poste, transformations de coordonnées spatio-temporelles, catalogue d’orbites et analyse des régions de l’espace cislunaire.
 
-Une partie des capacités du CR3BP pur ne demande pas de noyaux SPICE. La conception avec éphémérides, la propagation, les transformations de coordonnées et les modèles de forces de haute fidélité en demandent.
+Toutes les capacités publiques d’e2m2e exigent des noyaux SPICE installés au préalable. Il n’existe pas de mode sans noyau.
 
 ## Installation
 
@@ -40,7 +40,7 @@ uv pip install e2m2e
 
 Les wheels publiques actuelles prennent en charge linux x86_64 et windows x86_64. Les wheels Linux exigent glibc 2.35 ou plus récent et utilisent l’interface abi3 de Python 3.10 pour couvrir Python 3.10 à 3.13. La matrice de plateformes et le processus de publication sont dans [docs/release.rst](docs/release.rst).
 
-Les noyaux SPICE ne sont pas inclus dans la wheel. Téléchargez les noyaux nécessaires depuis [e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) et définissez :
+Les noyaux SPICE ne sont pas inclus dans la wheel. Vous devez les télécharger depuis [e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) avant la première utilisation et définir :
 
 ```bash
 export SPICE_KERNEL_DIR=/path/to/kernels
@@ -54,7 +54,7 @@ cd e2m2e
 make dev
 ```
 
-`make dev` prépare les dépendances Python, CSPICE, les noyaux SPICE et l’extension Rust. Sous Windows, `make` est nécessaire, par exemple avec Scoop :
+`make dev` prépare les dépendances Python, CSPICE, les noyaux SPICE obligatoires et l’extension Rust. Il s’arrête si le téléchargement des noyaux échoue. Sous Windows, `make` est nécessaire, par exemple avec Scoop :
 
 ```powershell
 scoop install make

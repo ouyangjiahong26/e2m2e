@@ -1,7 +1,7 @@
 # e2m2e 开发入口（唯一）。
 #
 # 源码开发只需 `make dev`：同步 Python 依赖（--no-install-project，不构建扩展）、
-# 拉取 CSPICE 编译包与 SPICE 内核（幂等）、maturin develop 构建安装 Rust 扩展。
+# 拉取 CSPICE 编译包与必装 SPICE 内核（幂等，下载失败即中止）、maturin develop 构建安装 Rust 扩展。
 # 切勿裸跑 `uv sync`：e2m2e 在 uv.lock 中是 editable 包，uv sync 会当场以 maturin
 # 构建扩展（需要 CSPICE_DIR），且与 make dev 形成重复构建（issue #478）。
 
@@ -64,10 +64,10 @@ help:  ## 显示本帮助
 cspice:  ## 下载 CSPICE 编译包
 	$(PYTHON) scripts/download_cspice.py
 
-kernels:  ## 下载 SPICE 内核
+kernels:  ## 下载必装 SPICE 内核（幂等，校验失败即中止）
 	$(PYTHON) scripts/download_kernels.py
 
-setup: cspice kernels  ## 首次拉取：CSPICE 编译包 + SPICE 内核（kernels/）
+setup: cspice kernels  ## 首次拉取：CSPICE 编译包 + 必装 SPICE 内核（kernels/）
 
 catalog-baseline:  ## 重新生成 CR3BP 基线数据集（仓库回归夹具与分发包资产源，ADR 0047）
 	@test -x "$(VENV_PYTHON)" || { echo "未找到 $(VENV_PYTHON)，先跑 make dev" >&2; exit 1; }
@@ -78,7 +78,7 @@ mbse:  ## 重新生成 MBSE 受管生成文件与漂移清单（docs/reference/m
 
 # Rust 依赖由入库的 Cargo.lock 固定（ADR 0072）：会解析依赖的 cargo 与 maturin
 # 命令一律带 --locked，锁文件与清单不一致时立即失败，不静默重新解析。
-dev: setup  ## 唯一开发入口：同步依赖 + 拉数据 + 构建安装 Rust 扩展（debug）
+dev: setup  ## 唯一开发入口：同步依赖 + 拉必装内核 + 构建安装 Rust 扩展（debug）
 	$(DEV_SYNC)
 	$(UV) maturin develop --locked
 

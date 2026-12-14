@@ -28,7 +28,7 @@ Python 프로그램, 명령줄, MCP 클라이언트에서 시스루나 궤도 �
 - Lambert, 저에너지 전이, 저추력 예비 설계, MGA 격자 탐색, 전이 체인 정밀화.
 - 궤도 유지 시뮬레이션, 시공간 좌표 변환, 궤도 카탈로그, 시스루나 공간 영역 분석.
 
-순수 CR3BP 기능 가운데 일부는 SPICE 커널이 필요하지 않습니다. 천체력을 쓰는 설계, 전파, 좌표 변환, 고정밀 힘 모델에는 필요합니다.
+e2m2e의 모든 공개 기능은 SPICE 커널을 먼저 준비해야 하며, 커널 없이 사용하는 방법은 제공하지 않습니다.
 
 ## 설치
 
@@ -40,7 +40,7 @@ uv pip install e2m2e
 
 현재 공개 wheel은 linux x86_64와 windows x86_64를 지원합니다. Linux wheel은 glibc 2.35 이상을 요구하며 Python 3.10의 abi3 인터페이스로 Python 3.10부터 3.13까지를 포함합니다. 플랫폼 조합과 릴리스 절차는 [docs/release.rst](docs/release.rst)에 있습니다.
 
-SPICE 커널은 wheel에 포함되지 않습니다. 필요한 커널을 [e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets)에서 내려받고 다음과 같이 설정합니다.
+SPICE 커널은 wheel에 포함되지 않습니다. 처음 사용하기 전에 [e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets)에서 커널을 반드시 내려받고 다음과 같이 설정합니다.
 
 ```bash
 export SPICE_KERNEL_DIR=/path/to/kernels
@@ -54,7 +54,7 @@ cd e2m2e
 make dev
 ```
 
-`make dev`는 Python 의존성, CSPICE, SPICE 커널, Rust 확장을 준비합니다. Windows 사용자는 `make`를 먼저 설치해야 하며, 예를 들어 Scoop을 씁니다.
+`make dev`는 Python 의존성, CSPICE, 필수 SPICE 커널, Rust 확장을 준비합니다. 커널 내려받기에 실패하면 명령이 중단됩니다. Windows 사용자는 `make`를 먼저 설치해야 하며, 예를 들어 Scoop을 씁니다.
 
 ```powershell
 scoop install make

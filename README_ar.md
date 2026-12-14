@@ -28,7 +28,7 @@ e2m2e مجموعة أدوات خوارزمية للفضاء السيزلوني. 
 - Lambert والتحويلات منخفضة الطاقة والتصميم الأولي بالدفع المنخفض والبحث الشبكي MGA وتنقيح سلاسل التحويل.
 - محاكاة الحفاظ على المدار وتحويلات الإحداثيات الزمكانية وكتالوج المدارات وتحليل مناطق الفضاء السيزلوني.
 
-بعض قدرات CR3BP الصرفة لا تحتاج نوى SPICE. أما التصميم بالإيفيميريس والانتشار وتحويلات الإحداثيات ونماذج القوى العالية الدقة فتحتاج إليها.
+تتطلب جميع قدرات e2m2e العامة تجهيز نوى SPICE أولاً. ولا يوفر وضعاً يعمل بدون نوى.
 
 ## التثبيت
 
@@ -40,7 +40,7 @@ uv pip install e2m2e
 
 تدعم حزم wheel العامة الحالية linux x86_64 و windows x86_64. وتشترط حزم Linux إصدار glibc 2.35 أو أحدث وتستخدم واجهة abi3 في Python 3.10 لتغطي Python 3.10 حتى 3.13. مصفوفة المنصات وعملية الإصدار في [docs/release.rst](docs/release.rst).
 
-لا تضم حزمة wheel نوى SPICE. نزل النوى المطلوبة من [e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) واضبط:
+لا تضم حزمة wheel نوى SPICE. يجب تنزيل النوى من [e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) قبل الاستخدام الأول واضبط:
 
 ```bash
 export SPICE_KERNEL_DIR=/path/to/kernels
@@ -54,7 +54,7 @@ cd e2m2e
 make dev
 ```
 
-`make dev` يهيئ تبعيات Python وCSPICE ونوى SPICE وإضافة Rust. ويحتاج مستخدمو Windows إلى `make`، مثل Scoop:
+`make dev` يهيئ تبعيات Python وCSPICE ونوى SPICE الإلزامية وإضافة Rust، ويتوقف إذا فشل تنزيل النوى. ويحتاج مستخدمو Windows إلى `make`، مثل Scoop:
 
 ```powershell
 scoop install make
