@@ -98,10 +98,10 @@ from .tuning import (
 if TYPE_CHECKING:
 
     class _DesignRequest(Protocol):
-        """design_orbit 请求的最小结构接口，字段与 api.DesignOrbitRequest 对应。
+        """design_orbit 请求的最小结构接口，字段与 api.OrbitDesignTaskRequest 对应。
 
         算法层不 import api/（ADR 0012 硬边界①）。这里按实际使用的字段
-        声明协议，api.DesignOrbitRequest 按结构满足它。新增用到的字段须
+        声明协议，api.OrbitDesignTaskRequest 按结构满足它。新增用到的字段须
         同步本协议。
         """
 
@@ -979,7 +979,7 @@ def design_orbit(
     - 近地三类：由经典地球根数构造初值，做全摄动传播，再判定地心轨道类别。
 
     Args:
-        request: 请求对象，即 ``api.DesignOrbitRequest``（经 model_validator
+        request: 请求对象，即 ``api.OrbitDesignTaskRequest``（经 model_validator
             校验并填充默认值），或其他按结构满足 ``_DesignRequest`` 协议的对象。
         spice: 已加载内核的 ``SPICEManager``。缺省自动创建并加载。
         kernel_dir: SPICE 内核目录。
@@ -1047,7 +1047,7 @@ def design_orbit(
     dyb = request.dyb
     correction_method = request.correction_method
     correction_revolutions = request.correction_revolutions
-    # 修正方法已由请求校验层按族规范化（DesignOrbitRequest）。
+    # 修正方法已由请求校验层按族规范化（OrbitDesignTaskRequest）。
     # 此处只拦截绕过校验的请求并抛 ValueError，不静默改写。
     if solver_type in SEGMENTED_CORRECTION_ORBIT_TYPES and correction_method != "segmented":
         raise ValueError(

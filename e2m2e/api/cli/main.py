@@ -23,9 +23,11 @@ import typing
 from collections.abc import Sequence
 from typing import Any
 
+from pydantic import RootModel
+
 from e2m2e.api import execution
 from e2m2e.api.config import Config
-from e2m2e.api.execution import LONG_RUNNING_TOOLS, execute_tool, worker_request_payload
+from e2m2e.api.execution import execute_tool, requires_worker, worker_request_payload
 from e2m2e.api.facade import Facade, ToolInfo, resolve_tool_method, tool_inventory
 from e2m2e.api.mcp import envelope
 
@@ -121,8 +123,17 @@ def _build_tool_subparser(
     help_text = (method.__doc__ or info.name).strip().splitlines()[0]
     tool_parser = sub.add_parser(command, help=help_text, description=help_text)
     if info.request_model is not None:
-        for field_name, field in info.request_model.model_fields.items():
-            _add_field_option(tool_parser, field_name, field)
+        if issubclass(info.request_model, RootModel):
+            tool_parser.add_argument(
+                "--request-json",
+                required=True,
+                type=json.loads,
+                metavar="JSON",
+                help="带 kind 字段的任务请求对象（JSON）",
+            )
+        else:
+            for field_name, field in info.request_model.model_fields.items():
+                _add_field_option(tool_parser, field_name, field)
 
 
 def build_parser(facade: Facade | None = None) -> argparse.ArgumentParser:
@@ -204,7 +215,9 @@ def _run_tool_command(facade: Facade, command: str, args: argparse.Namespace) ->
     arguments = {
         key: value for key, value in vars(args).items() if key != "command" and value is not None
     }
-    if info.name in LONG_RUNNING_TOOLS:
+    if info.request_model is not None and issubclass(info.request_model, RootModel):
+        arguments = arguments["request_json"]
+    if requires_worker(info.name, arguments):
         env = _run_via_worker(facade, info.name, arguments, _emit_progress_to_stderr)
     else:
         env, _frames = execute_tool(

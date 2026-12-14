@@ -23,7 +23,7 @@ from e2m2e.api.mcp import (  # noqa: E402
     handle_list_tools,
     tool_specs,
 )
-from e2m2e.api.models import DesignOrbitRequest  # noqa: E402
+from e2m2e.api.models import OrbitDesignTaskRequest  # noqa: E402
 from e2m2e.data.templates import EARTH_MOON_MU  # noqa: E402
 
 
@@ -49,7 +49,7 @@ def test_placeholder_mechanism_filters_stub_tools():
     from e2m2e.api.facade import mcp_exposed
 
     class _Stub:
-        @mcp_exposed(request_model=DesignOrbitRequest)
+        @mcp_exposed(request_model=OrbitDesignTaskRequest)
         def real_tool(self, **params):
             return {}
 
@@ -62,7 +62,7 @@ def test_placeholder_mechanism_filters_stub_tools():
 
 def test_input_schema_derived_from_request_model(facade):
     specs = {s.name: s for s in tool_specs(facade)}
-    assert specs["design_orbit"].input_schema == DesignOrbitRequest.model_json_schema()
+    assert specs["design_orbit"].input_schema == OrbitDesignTaskRequest.model_json_schema()
     # 独立验证关键字段确实进了 schema（不是仅对照同一来源的同义反复）
     props = specs["design_orbit"].input_schema["properties"]
     assert props["orbit_type"]["type"] == "string"
@@ -245,7 +245,7 @@ def test_family_response_serializes_orbit_members():
     """
     import numpy as np
 
-    from e2m2e.api.models import FamilyGenerationResponse
+    from e2m2e.api.models.family import OrbitFamilyDetails
     from e2m2e.data.types.orbit import Orbit
     from e2m2e.status import ConvergenceState, FailureCause
 
@@ -258,7 +258,7 @@ def test_family_response_serializes_orbit_members():
         request_model = None
 
         def __call__(self, **kwargs):
-            return FamilyGenerationResponse(
+            return OrbitFamilyDetails(
                 status=ConvergenceState.CONVERGED,
                 cause=FailureCause.NONE,
                 message="族生成完成",

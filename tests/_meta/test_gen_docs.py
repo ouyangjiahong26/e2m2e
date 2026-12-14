@@ -79,7 +79,7 @@ def test_generated_reference_contains_signatures_and_field_descriptions(
 
     page = output / "e2m2e" / "api" / "models" / "design.md"
     text = page.read_text(encoding="utf-8")
-    assert "## `DesignOrbitRequest`" in text
+    assert "## `OrbitDesignTaskRequest`" in text
     assert "`amplitude_out`" in text
     assert "面外振幅" in text
 

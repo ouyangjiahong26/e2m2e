@@ -45,7 +45,7 @@ from e2m2e.algorithm.design.design_orbit import (
 )
 from e2m2e.algorithm.design.tuning import DRO_EPHEMERIS_ESCAPE_FACTOR
 from e2m2e.algorithm.dynamics import CR3BPDynamics
-from e2m2e.api.models import DesignOrbitRequest
+from e2m2e.api.models import OrbitDesignTaskRequest
 from e2m2e.data.kernels.manager import SPICEManager
 from e2m2e.data.templates import CHAR_LENGTH_KM, CHAR_PERIOD_SEC
 
@@ -53,8 +53,8 @@ _RECORD_PATH = Path(__file__).resolve().parent / ".cache" / "dro_design_envelope
 _DEFAULT_AMPLITUDES = tuple(150000.0 + 5000.0 * step for step in range(11))
 
 
-def _request(amplitude_km: float) -> DesignOrbitRequest:
-    request = DesignOrbitRequest(
+def _request(amplitude_km: float) -> OrbitDesignTaskRequest:
+    request = OrbitDesignTaskRequest(
         orbit_type="dro",
         amplitude=150000.0,
         epoch=(2024, 1, 1, 0, 0, 0.0),

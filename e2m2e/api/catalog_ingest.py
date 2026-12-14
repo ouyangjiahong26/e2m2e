@@ -225,7 +225,7 @@ def build_design_record(request: Any, result: Any) -> tuple[dict, dict[str, np.n
     """从 design_orbit 的请求与结果构建记录（双段并存）。
 
     Args:
-        request: ``DesignOrbitRequest``（已校验、含默认值）。
+        request: ``OrbitDesignTaskRequest``（已校验、含默认值）。
         result: ``OrbitDesignResult``。
     """
     arrays: dict[str, np.ndarray] = {}
@@ -294,7 +294,7 @@ def build_design_record(request: Any, result: Any) -> tuple[dict, dict[str, np.n
     return meta, arrays
 
 
-def _family_member_rows(
+def family_member_rows(
     family: Any,
     members: list[Any],
     *,
@@ -345,6 +345,7 @@ def build_family_records(
     message: str,
     requested_members: int,
     generated_members: int,
+    rows: list[dict[str, Any]] | None = None,
 ) -> tuple[str, list[tuple[dict[str, Any], dict[str, np.ndarray]]]] | None:
     """从族结果构建逐成员记录列表（ADR 0045：一轨一记录，绝不把多条轨迹并进一条记录）。
 
@@ -355,8 +356,9 @@ def build_family_records(
     requested/generated、mu、特征长度、periodicity）随每条成员走。
 
     Args:
-        request: ``FamilyGenerationRequest``（已校验、含默认值）。
+        request: ``OrbitFamilySpec``（已校验、含默认值）。
         family: ``OrbitFamily``（或读取接口兼容的响应对象）。
+        rows: 已计算的成员实测行。调用方已经为响应打标时传入，避免重复分类。
     """
     members = list(family.orbits)
     if not members:
@@ -365,23 +367,26 @@ def build_family_records(
     char_length_km = getattr(system, "characteristic_length", None)
     mu = getattr(system, "mu", None)
     periodicity = family.metadata.get("periodicity", "periodic")
-    _, rows = _family_member_rows(
-        family,
-        members,
-        periodicity=periodicity,
-        context="orbit_family_generation",
-        resonance_direction=(
-            request.resonance_direction if family.family_type == "resonant_orbit" else None
-        ),
-        direction=request.direction if family.family_type == "low_lunar_orbit" else None,
-    )
+    if rows is None:
+        _, rows = family_member_rows(
+            family,
+            members,
+            periodicity=periodicity,
+            context="design_orbit",
+            resonance_direction=(
+                request.resonance_direction if family.family_type == "resonant_orbit" else None
+            ),
+            direction=request.direction if family.family_type == "low_lunar_orbit" else None,
+        )
+    elif len(rows) != len(members):
+        raise ValueError("预计算的成员行数与族成员数不一致")
     family_id = uuid.uuid4().hex[:12]
     records: list[tuple[dict[str, Any], dict[str, np.ndarray]]] = []
     for row in rows:
         index = row["index"]
         label = row["taxonomy_label"]
         meta = _base_meta(
-            source_tool="orbit_family_generation",
+            source_tool="design_orbit",
             source_record_id=None,
             classification={
                 "orbit_family": family.family_type,
@@ -438,7 +443,7 @@ def build_family_bundle(
     在 v1 布局，显式导入经 ``data/catalog/bundle.py`` 展开）。
 
     Args:
-        request: ``FamilyGenerationRequest``（已校验、含默认值）。
+        request: ``OrbitFamilySpec``（已校验、含默认值）。
         family: ``OrbitFamily``（或读取接口兼容的响应对象）。
     """
     members = list(family.orbits)
@@ -448,11 +453,11 @@ def build_family_bundle(
     char_length_km = getattr(system, "characteristic_length", None)
     mu = getattr(system, "mu", None)
     periodicity = family.metadata.get("periodicity", "periodic")
-    taxonomy_labels, rows = _family_member_rows(
+    taxonomy_labels, rows = family_member_rows(
         family,
         members,
         periodicity=periodicity,
-        context="orbit_family_generation",
+        context="design_orbit",
         resonance_direction=(
             request.resonance_direction if family.family_type == "resonant_orbit" else None
         ),
@@ -471,7 +476,7 @@ def build_family_bundle(
             amplitudes.append(rows[index]["amplitude_km"])
 
     meta = _base_meta(
-        source_tool="orbit_family_generation",
+        source_tool="design_orbit",
         source_record_id=None,
         classification={
             "orbit_family": family.family_type,

@@ -98,7 +98,7 @@ from e2m2e.api import Facade
 
 ranges = Facade().valid_ranges()
 print(ranges.design_orbit["l4"]["amplitude_in"])
-print(ranges.family_generation_ranges["lissajous_L4"]["amplitude_in_km"])
+print(ranges.orbit_family_ranges["lissajous_L4"]["amplitude_in_km"])
 ```
 
 区间带字段单位。包版本即值域版本，升级后重新取一次。

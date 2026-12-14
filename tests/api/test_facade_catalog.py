@@ -13,7 +13,12 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from pydantic import ValidationError
 
+from api.request_helpers import orbit_family_request as _orbit_family_request
+from api.request_helpers import orbit_sweep_request as _orbit_sweep_request
+from api.request_helpers import single_orbit_request as _orbit_design_request
+from e2m2e.api import catalog_ingest
 from e2m2e.api.catalog_ingest import build_design_record
 from e2m2e.api.config import Config
 from e2m2e.api.facade import Facade, mcp_tools, tool_inventory
@@ -22,10 +27,11 @@ from e2m2e.api.models import (
     CatalogExportRequest,
     CatalogGetRequest,
     CatalogQueryRequest,
-    CatalogSweepRequest,
     CatalogTagRequest,
     DesignOrbitRequest,
+    OrbitDesignTaskRequest,
     OrbitError,
+    OrbitSweepTaskRequest,
 )
 from e2m2e.data.constants import Datum
 from e2m2e.data.types.trajectory import EphemerisTable
@@ -354,7 +360,7 @@ class TestTransferQuery:
             target_ephemeris=[[1.0] * 6],
         )
         _fake_design(monkeypatch, _make_design_result(orbit_type="dro"))
-        facade.design_orbit(orbit_type="dro")
+        facade.design_orbit(_orbit_design_request(orbit_type="dro"))
         return facade
 
     def test_filter_by_transfer_type(self, facade_with_transfer):
@@ -437,13 +443,14 @@ class TestAutoIngest:
     def test_design_orbit_record_lands_in_catalog(self, monkeypatch):
         _fake_design(monkeypatch, _make_design_result(orbit_type="nrho", jacobi=3.05))
         facade = Facade()
-        response = facade.design_orbit(orbit_type="nrho")
+        response = facade.design_orbit(_orbit_design_request(orbit_type="nrho"))
 
-        assert response.record_id is not None
+        record_id = response.members[0].record_id
+        assert record_id is not None
         summaries = facade.catalog.catalog_query().records
         assert len(summaries) == 1
         summary = summaries[0]
-        assert summary.record_id == response.record_id
+        assert summary.record_id == record_id
         assert summary.orbit_family == "nrho"
         assert summary.libration_point == 2
         assert summary.jacobi == [3.05, 3.05]
@@ -460,20 +467,20 @@ class TestAutoIngest:
             ),
         )
         facade = Facade()
-        response = facade.design_orbit(orbit_type="low_earth_orbit")
+        response = facade.design_orbit(_orbit_design_request(orbit_type="low_earth_orbit"))
 
-        assert response.orbit_class == "low_earth_orbit"
+        assert response.members[0].orbit.orbit_class == "low_earth_orbit"
         summary = facade.catalog.catalog_query().records[0]
         assert summary.orbit_class == "low_earth_orbit"
-        record = facade.catalog.catalog_get(record_id=response.record_id)
+        record = facade.catalog.catalog_get(record_id=response.members[0].record_id)
         assert record.orbit_class == "low_earth_orbit"
 
     def test_design_record_keeps_both_segments_and_request_snapshot(self, monkeypatch):
         _fake_design(monkeypatch, _make_design_result())
         facade = Facade()
-        response = facade.design_orbit(orbit_type="dro")
+        response = facade.design_orbit(_orbit_design_request(orbit_type="dro"))
 
-        record = facade.catalog.catalog_get(record_id=response.record_id)
+        record = facade.catalog.catalog_get(record_id=response.members[0].record_id)
         assert "cr3bp/states" in record.arrays
         assert "eph/position_km" in record.arrays
         assert record.request["orbit_type"] == "dro"
@@ -489,16 +496,18 @@ class TestAutoIngest:
     def test_family_generation_members_are_individual_records(self):
         """族 = 标签（ADR 0045）：成员逐条入库，整族经 family_id 查询。"""
         facade = Facade()
-        response = facade.catalog.orbit_family_generation(
-            orbit_type="halo", libration_point=1, max_amplitude_km=3000.0, n_orbits=2
+        response = facade.design_orbit(
+            _orbit_family_request(
+                orbit_type="halo", libration_point=1, max_amplitude_km=3000.0, n_orbits=2
+            )
         )
 
         assert response.family_id is not None
         summaries = facade.catalog.catalog_query(family_id=response.family_id).records
-        assert len(summaries) == len(response.orbits)
+        assert len(summaries) == response.generated_members
         assert summaries[0].orbit_family == "halo"
         assert summaries[0].libration_point == 1
-        assert sorted(s.member_index for s in summaries) == list(range(len(response.orbits)))
+        assert sorted(s.member_index for s in summaries) == list(range(response.generated_members))
         assert all(s.has_cr3bp and not s.has_ephemeris for s in summaries)
         assert all(s.family_id == response.family_id for s in summaries)
 
@@ -509,17 +518,19 @@ class TestAutoIngest:
 
     def test_lyapunov_family_members_land_in_catalog(self):
         facade = Facade()
-        response = facade.catalog.orbit_family_generation(
-            orbit_type="lyapunov",
-            libration_point=1,
-            min_amplitude_km=12000.0,
-            max_amplitude_km=20000.0,
-            n_orbits=2,
+        response = facade.design_orbit(
+            _orbit_family_request(
+                orbit_type="lyapunov",
+                libration_point=1,
+                min_amplitude_km=12000.0,
+                max_amplitude_km=20000.0,
+                n_orbits=2,
+            )
         )
 
         assert response.family_id is not None
         summaries = facade.catalog.catalog_query(family_id=response.family_id).records
-        assert len(summaries) == len(response.orbits)
+        assert len(summaries) == response.generated_members
         assert all(summary.orbit_family == "lyapunov" for summary in summaries)
         assert all(summary.libration_point == 1 for summary in summaries)
         assert all(summary.has_cr3bp and not summary.has_ephemeris for summary in summaries)
@@ -528,12 +539,14 @@ class TestAutoIngest:
     def test_low_lunar_family_members_land_in_catalog(self):
         """#874：低月轨族两个方向都逐成员入库，族名记为 low_lunar_orbit。"""
         facade = Facade()
-        prograde = facade.catalog.orbit_family_generation(
-            orbit_type="low_lunar_orbit",
-            direction="prograde",
-            min_amplitude_km=4000.0,
-            max_amplitude_km=11000.0,
-            n_orbits=3,
+        prograde = facade.design_orbit(
+            _orbit_family_request(
+                orbit_type="low_lunar_orbit",
+                direction="prograde",
+                min_amplitude_km=4000.0,
+                max_amplitude_km=11000.0,
+                n_orbits=3,
+            )
         )
         assert prograde.family_type == "low_lunar_orbit"
         assert set(prograde.taxonomy_labels) == {
@@ -541,36 +554,40 @@ class TestAutoIngest:
             "low_prograde_western",
         }
         summaries = facade.catalog.catalog_query(family_id=prograde.family_id).records
-        assert len(summaries) == len(prograde.orbits)
+        assert len(summaries) == prograde.generated_members
         assert all(summary.orbit_family == "low_lunar_orbit" for summary in summaries)
 
-        retrograde = facade.catalog.orbit_family_generation(
-            orbit_type="low_lunar_orbit",
-            direction="retrograde",
-            min_amplitude_km=4000.0,
-            max_amplitude_km=11000.0,
-            n_orbits=3,
+        retrograde = facade.design_orbit(
+            _orbit_family_request(
+                orbit_type="low_lunar_orbit",
+                direction="retrograde",
+                min_amplitude_km=4000.0,
+                max_amplitude_km=11000.0,
+                n_orbits=3,
+            )
         )
         assert retrograde.family_type == "low_lunar_orbit"
         assert set(retrograde.taxonomy_labels) == {"low_retrograde"}
         assert retrograde.family_id is not None
         retro_summaries = facade.catalog.catalog_query(family_id=retrograde.family_id).records
-        assert len(retro_summaries) == len(retrograde.orbits)
+        assert len(retro_summaries) == retrograde.generated_members
         assert all(summary.orbit_family == "low_lunar_orbit" for summary in retro_summaries)
 
     def test_lyapunov_l3_family_members_land_in_catalog(self):
         facade = Facade()
-        response = facade.catalog.orbit_family_generation(
-            orbit_type="lyapunov",
-            libration_point=3,
-            min_amplitude_km=12000.0,
-            max_amplitude_km=20000.0,
-            n_orbits=2,
+        response = facade.design_orbit(
+            _orbit_family_request(
+                orbit_type="lyapunov",
+                libration_point=3,
+                min_amplitude_km=12000.0,
+                max_amplitude_km=20000.0,
+                n_orbits=2,
+            )
         )
 
         assert response.family_id is not None
         summaries = facade.catalog.catalog_query(family_id=response.family_id).records
-        assert len(summaries) == len(response.orbits)
+        assert len(summaries) == response.generated_members
         assert all(summary.orbit_family == "lyapunov" for summary in summaries)
         assert all(summary.libration_point == 3 for summary in summaries)
         assert set(response.taxonomy_labels) == {"lyapunov_l3"}
@@ -578,7 +595,7 @@ class TestAutoIngest:
     def test_lyapunov_l3_design_record_stamps_libration_point_and_label(self):
         from e2m2e.algorithm.family import design_lyapunov
 
-        request = DesignOrbitRequest(
+        request = OrbitDesignTaskRequest(
             orbit_type="lyapunov",
             collinear_point=3,
             amplitude=5000.0,
@@ -612,15 +629,16 @@ class TestAutoIngest:
         captured: dict = {}
         _fake_control(monkeypatch, captured)
         facade = Facade()
-        design_response = facade.design_orbit(orbit_type="dro")
+        design_response = facade.design_orbit(_orbit_design_request(orbit_type="dro"))
 
-        control_response = facade.control_orbit(input_record_id=design_response.record_id)
+        design_record_id = design_response.members[0].record_id
+        control_response = facade.control_orbit(input_record_id=design_record_id)
 
         # 输入星历经库记录解析
         assert isinstance(captured["input_ephemeris"], EphemerisTable)
         assert control_response.record_id is not None
         record = facade.catalog.catalog_get(record_id=control_response.record_id)
-        assert record.source_record_id == design_response.record_id
+        assert record.source_record_id == design_record_id
         assert record.source_tool == "control_orbit"
         # 站保结果只含星历段，并继承被控轨道的族分类
         assert record.has_cr3bp is False
@@ -642,9 +660,9 @@ class TestAutoIngest:
         catalog_dir = tmp_path / "catalog"
         facade = Facade(Config(catalog_dir=str(catalog_dir), catalog_enabled=False))
 
-        response = facade.design_orbit(orbit_type="dro")
+        response = facade.design_orbit(_orbit_design_request(orbit_type="dro"))
 
-        assert response.record_id is None
+        assert response.members[0].record_id is None
         assert not catalog_dir.exists()
 
 
@@ -657,9 +675,9 @@ class TestNoImplicitCatalog:
         _fake_design(monkeypatch, _make_design_result())
         facade = Facade()
 
-        response = facade.design_orbit(orbit_type="dro")
+        response = facade.design_orbit(_orbit_design_request(orbit_type="dro"))
 
-        assert response.record_id is None
+        assert response.members[0].record_id is None
         with pytest.raises(OrbitError, match="CATALOG_NOT_CONFIGURED"):
             facade.catalog.catalog_query()
 
@@ -679,14 +697,18 @@ class TestQuery:
     def facade_with_records(self, monkeypatch):
         facade = Facade()
         _fake_design(monkeypatch, _make_design_result(orbit_type="dro", jacobi=3.16))
-        facade.design_orbit(orbit_type="dro")
+        facade.design_orbit(_orbit_design_request(orbit_type="dro"))
         _fake_design(monkeypatch, _make_design_result(orbit_type="nrho", jacobi=3.05))
-        facade.design_orbit(orbit_type="nrho")
+        facade.design_orbit(_orbit_design_request(orbit_type="nrho"))
         _fake_design(
             monkeypatch,
             _make_design_result(orbit_type="elliptical_lunar_frozen_orbit", with_cr3bp=False),
         )
-        facade.design_orbit(orbit_type="elliptical_lunar_frozen_orbit", semi_major_axis=7000.0)
+        facade.design_orbit(
+            _orbit_design_request(
+                orbit_type="elliptical_lunar_frozen_orbit", semi_major_axis=7000.0
+            )
+        )
         return facade
 
     def test_filter_by_orbit_family(self, facade_with_records):
@@ -741,7 +763,9 @@ class TestQuery:
         绑定首用线程后，其他线程查询不得报 SQLite 跨线程错误。"""
         _fake_design(monkeypatch, _make_design_result())
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
-        facade.design_orbit(orbit_type="dro")  # 种一条记录：跨线程有一致可见的数据
+        facade.design_orbit(
+            _orbit_design_request(orbit_type="dro")
+        )  # 种一条记录：跨线程有一致可见的数据
         expected = len(facade.catalog.catalog_query().records)  # 首用线程惰性建库
         assert expected == 1
         counts: list[int] = []
@@ -772,7 +796,9 @@ class TestGetDelete:
     def test_delete_removes_record(self, monkeypatch):
         _fake_design(monkeypatch, _make_design_result())
         facade = Facade()
-        record_id = facade.design_orbit(orbit_type="dro").record_id
+        record_id = (
+            facade.design_orbit(_orbit_design_request(orbit_type="dro")).members[0].record_id
+        )
 
         response = facade.catalog.catalog_delete(record_id=record_id)
 
@@ -786,7 +812,9 @@ class TestTagExport:
     def test_tag_is_visible_in_record(self, monkeypatch):
         _fake_design(monkeypatch, _make_design_result())
         facade = Facade()
-        record_id = facade.design_orbit(orbit_type="dro").record_id
+        record_id = (
+            facade.design_orbit(_orbit_design_request(orbit_type="dro")).members[0].record_id
+        )
 
         response = facade.catalog.catalog_tag(
             record_id=record_id, tags=["期中案例"], note="注意近月点高度"
@@ -800,9 +828,11 @@ class TestTagExport:
     def test_export_package_carries_annotation(self, monkeypatch, tmp_path):
         _fake_design(monkeypatch, _make_design_result())
         facade = Facade()
-        record_id = facade.design_orbit(orbit_type="dro").record_id
+        record_id = (
+            facade.design_orbit(_orbit_design_request(orbit_type="dro")).members[0].record_id
+        )
         facade.catalog.catalog_tag(record_id=record_id, tags=["教学"])
-        facade.design_orbit(orbit_type="dro")
+        facade.design_orbit(_orbit_design_request(orbit_type="dro"))
         dest = tmp_path / "案例包"
 
         response = facade.catalog.catalog_export(tags=["教学"], dest=str(dest))
@@ -816,13 +846,36 @@ class TestTagExport:
 
 
 class TestSweep:
+    def test_sweep_classifies_each_generated_family_once(self, monkeypatch):
+        original = catalog_ingest.stamp_taxonomy_labels
+        calls = 0
+
+        def counted(*args, **kwargs):
+            nonlocal calls
+            calls += 1
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(catalog_ingest, "stamp_taxonomy_labels", counted)
+        Facade().design_orbit(
+            _orbit_sweep_request(
+                orbit_types=["halo"],
+                libration_points=[1],
+                max_amplitudes_km=[2000.0],
+                n_orbits=1,
+            )
+        )
+
+        assert calls == 1
+
     def test_sweep_generates_records_for_grid(self):
         facade = Facade()
-        response = facade.catalog.catalog_sweep(
-            orbit_types=["halo"],
-            libration_points=[1],
-            max_amplitudes_km=[2000.0, 3000.0],
-            n_orbits=1,
+        response = facade.design_orbit(
+            _orbit_sweep_request(
+                orbit_types=["halo"],
+                libration_points=[1],
+                max_amplitudes_km=[2000.0, 3000.0],
+                n_orbits=1,
+            )
         )
 
         assert response.succeeded == 2
@@ -834,14 +887,18 @@ class TestSweep:
         records = facade.catalog.catalog_query(orbit_family="halo").records
         assert len(records) == 2
         assert all(r.family_id in set(response.family_ids) for r in records)
+        assert all(member.taxonomy_labels for member in response.members)
+        assert all(member.parameters for member in response.members)
 
     def test_sweep_supports_lyapunov_amplitude_grid(self):
         facade = Facade()
-        response = facade.catalog.catalog_sweep(
-            orbit_types=["lyapunov"],
-            libration_points=[1],
-            max_amplitudes_km=[15000.0],
-            n_orbits=1,
+        response = facade.design_orbit(
+            _orbit_sweep_request(
+                orbit_types=["lyapunov"],
+                libration_points=[1],
+                max_amplitudes_km=[15000.0],
+                n_orbits=1,
+            )
         )
 
         assert response.succeeded == 1
@@ -854,11 +911,13 @@ class TestSweep:
     def test_sweep_ingests_vertical_family_records(self):
         """#864：VERTICAL 走一维振幅网格，逐成员入库并带 vertical 实测标签。"""
         facade = Facade()
-        response = facade.catalog.catalog_sweep(
-            orbit_types=["vertical"],
-            libration_points=[2],
-            max_amplitudes_km=[4000.0, 6000.0],
-            n_orbits=1,
+        response = facade.design_orbit(
+            _orbit_sweep_request(
+                orbit_types=["vertical"],
+                libration_points=[2],
+                max_amplitudes_km=[4000.0, 6000.0],
+                n_orbits=1,
+            )
         )
 
         assert response.succeeded == 2
@@ -869,48 +928,73 @@ class TestSweep:
         assert {tuple(r.taxonomy_labels or ()) for r in records} == {("vertical_l2",)}
 
     def test_sweep_rejects_lissajous_with_one_dimensional_grid(self):
-        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(orbit_types=["lissajous"], max_amplitudes_km=[5000.0])
-        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(orbit_types=["lissajous"], jacobi_windows=[[3.17, 3.18]])
+        with pytest.raises(ValidationError, match="不支持扫描维度"):
+            Facade().design_orbit(
+                _orbit_sweep_request(orbit_types=["lissajous"], max_amplitudes_km=[5000.0])
+            )
+        with pytest.raises(ValidationError, match="不支持扫描维度"):
+            Facade().design_orbit(
+                _orbit_sweep_request(orbit_types=["lissajous"], jacobi_windows=[[3.17, 3.18]])
+            )
+
+    def test_sweep_requires_complete_request_for_families_without_legacy_grids(self):
+        with pytest.raises(ValidationError, match="dro 不支持扫描维度"):
+            Facade().design_orbit(
+                _orbit_sweep_request(
+                    orbit_types=["dro"],
+                    max_amplitudes_km=[5000.0],
+                )
+            )
 
     def test_sweep_rejects_mutually_exclusive_grid_dimensions(self):
-        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(
-                orbit_types=["halo"],
-                max_amplitudes_km=[2000.0],
-                jacobi_windows=[[3.17, 3.18]],
+        with pytest.raises(ValidationError, match="互斥"):
+            Facade().design_orbit(
+                _orbit_sweep_request(
+                    orbit_types=["halo"],
+                    max_amplitudes_km=[2000.0],
+                    jacobi_windows=[[3.17, 3.18]],
+                )
             )
-        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(
-                orbit_types=["halo"],
-                max_amplitudes_km=[2000.0],
-                amplitude_ins_km=[1000.0],
-                amplitude_outs_km=[3000.0],
+        with pytest.raises(ValidationError, match="互斥"):
+            Facade().design_orbit(
+                _orbit_sweep_request(
+                    orbit_types=["halo"],
+                    max_amplitudes_km=[2000.0],
+                    amplitude_ins_km=[1000.0],
+                    amplitude_outs_km=[3000.0],
+                )
             )
 
     def test_sweep_rejects_invalid_jacobi_windows(self):
-        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(orbit_types=["halo"], jacobi_windows=[[3.18, 3.17]])
-        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(
-                orbit_types=["halo"], jacobi_windows=[[3.17, 3.18, 3.19]]
+        with pytest.raises(ValidationError, match="min < max"):
+            Facade().design_orbit(
+                _orbit_sweep_request(orbit_types=["halo"], jacobi_windows=[[3.18, 3.17]])
             )
-        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(orbit_types=["halo"], jacobi_windows=[[3.17]])
+        with pytest.raises(ValidationError, match="有限数对"):
+            Facade().design_orbit(
+                _orbit_sweep_request(orbit_types=["halo"], jacobi_windows=[[3.17, 3.18, 3.19]])
+            )
+        with pytest.raises(ValidationError, match="有限数对"):
+            Facade().design_orbit(
+                _orbit_sweep_request(orbit_types=["halo"], jacobi_windows=[[3.17]])
+            )
 
     def test_sweep_lissajous_grid_requires_both_amplitude_lists(self):
-        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(orbit_types=["lissajous"], amplitude_ins_km=[1000.0])
+        with pytest.raises(ValidationError, match="同时给出"):
+            Facade().design_orbit(
+                _orbit_sweep_request(orbit_types=["lissajous"], amplitude_ins_km=[1000.0])
+            )
 
     def test_sweep_lissajous_grid_creates_records(self):
         facade = Facade()
-        response = facade.catalog.catalog_sweep(
-            orbit_types=["lissajous"],
-            libration_points=[2],
-            amplitude_ins_km=[1000.0, 2000.0],
-            amplitude_outs_km=[3000.0],
-            n_orbits=2,
+        response = facade.design_orbit(
+            _orbit_sweep_request(
+                orbit_types=["lissajous"],
+                libration_points=[2],
+                amplitude_ins_km=[1000.0, 2000.0],
+                amplitude_outs_km=[3000.0],
+                n_orbits=2,
+            )
         )
 
         assert response.succeeded == 2
@@ -933,16 +1017,17 @@ class TestSweep:
     # Facade 入库衔接由 test_sweep_generates_records_for_grid 覆盖）。
 
     def test_sweep_request_model_declares_new_dimensions(self):
-        field_names = set(CatalogSweepRequest.model_fields)
+        field_names = set(OrbitSweepTaskRequest.model_fields)
         assert {
             "jacobi_windows",
             "amplitude_ins_km",
             "amplitude_outs_km",
         } <= field_names
         # 条件取值域公开且同源（ADR 0014 决策 8）：族 × 可用维度经公开接口给出
-        assert CatalogSweepRequest.supported_grid_dimensions("lissajous") == (
+        assert OrbitSweepTaskRequest.supported_grid_dimensions("lissajous") == (
             "amplitude_ins_km",
             "amplitude_outs_km",
+            "family_requests",
         )
         for family in (
             "halo",
@@ -953,25 +1038,28 @@ class TestSweep:
             "long_period_orbit",
             "horseshoe",
         ):
-            dimensions = CatalogSweepRequest.supported_grid_dimensions(family)
+            dimensions = OrbitSweepTaskRequest.supported_grid_dimensions(family)
             assert "jacobi_windows" in dimensions
             assert "amplitude_ins_km" not in dimensions
         with pytest.raises(ValueError, match="不支持的 orbit_type"):
-            CatalogSweepRequest.supported_grid_dimensions("dro")
+            OrbitSweepTaskRequest.supported_grid_dimensions("not_a_family")
         # DPO 是月心族：只有一维振幅网格，无平动点维度（LIBRATION_POINT 由请求缺省）
-        assert CatalogSweepRequest.supported_grid_dimensions("direct_prograde_orbit") == (
+        assert OrbitSweepTaskRequest.supported_grid_dimensions("direct_prograde_orbit") == (
+            "family_requests",
             "max_amplitudes_km",
         )
         # 新维度已由派生工具清单引用的请求模型携带（CLI/MCP 纯派生，ADR 0014）
         by_name = {tool.name: tool for tool in tool_inventory(Facade())}
-        assert by_name["catalog_sweep"].request_model is CatalogSweepRequest
+        assert by_name["design_orbit"].request_model is DesignOrbitRequest
 
     def test_sweep_dpo_generates_moon_centered_records(self):
         facade = Facade()
-        response = facade.catalog.catalog_sweep(
-            orbit_types=["direct_prograde_orbit"],
-            max_amplitudes_km=[15000.0],
-            n_orbits=1,
+        response = facade.design_orbit(
+            _orbit_sweep_request(
+                orbit_types=["direct_prograde_orbit"],
+                max_amplitudes_km=[15000.0],
+                n_orbits=1,
+            )
         )
 
         assert response.succeeded == 1
@@ -986,22 +1074,28 @@ class TestSweep:
 
     def test_sweep_rejects_libration_points_for_dpo(self):
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(
-                orbit_types=["direct_prograde_orbit"],
-                libration_points=[2],
-                max_amplitudes_km=[15000.0],
+            Facade().design_orbit(
+                _orbit_sweep_request(
+                    orbit_types=["direct_prograde_orbit"],
+                    libration_points=[2],
+                    max_amplitudes_km=[15000.0],
+                )
             )
 
     def test_sweep_rejects_jacobi_windows_for_dpo(self):
-        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(
-                orbit_types=["direct_prograde_orbit"],
-                jacobi_windows=[[3.1, 3.2]],
+        with pytest.raises(ValidationError, match="不支持扫描维度"):
+            Facade().design_orbit(
+                _orbit_sweep_request(
+                    orbit_types=["direct_prograde_orbit"],
+                    jacobi_windows=[[3.1, 3.2]],
+                )
             )
 
     def test_sweep_requires_grid_for_family(self):
-        with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().catalog.catalog_sweep(orbit_types=["nrho"], max_amplitudes_km=[5000.0])
+        with pytest.raises(ValidationError, match="nrho 不支持扫描维度"):
+            Facade().design_orbit(
+                _orbit_sweep_request(orbit_types=["nrho"], max_amplitudes_km=[5000.0])
+            )
 
     def test_sweep_counts_records_and_failures(self, monkeypatch):
         import e2m2e.algorithm.catalog_sweep as sweep_module
@@ -1059,11 +1153,13 @@ class TestSweep:
         ]
         monkeypatch.setattr(sweep_module, "run_family_sweep", lambda points: outcomes)
 
-        response = Facade().catalog.catalog_sweep(
-            orbit_types=["halo"],
-            libration_points=[1],
-            max_amplitudes_km=[2000.0, 3000.0, 4000.0],
-            n_orbits=1,
+        response = Facade().design_orbit(
+            _orbit_sweep_request(
+                orbit_types=["halo"],
+                libration_points=[1],
+                max_amplitudes_km=[2000.0, 3000.0, 4000.0],
+                n_orbits=1,
+            )
         )
 
         assert response.succeeded == 1
@@ -1105,7 +1201,6 @@ class TestToolInventory:
             "catalog_delete",
             "catalog_tag",
             "catalog_export",
-            "catalog_sweep",
         }
         assert expected <= names
         # catalog_promote 已随一轨一记录移除（ADR 0045 决策 5）
@@ -1118,7 +1213,6 @@ class TestToolInventory:
             "catalog_delete": CatalogDeleteRequest,
             "catalog_tag": CatalogTagRequest,
             "catalog_export": CatalogExportRequest,
-            "catalog_sweep": CatalogSweepRequest,
         }
         for name, model in request_models.items():
             assert by_name[name].status == "implemented"

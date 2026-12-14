@@ -20,6 +20,8 @@ from typing import Any
 
 import pytest
 
+from api.request_helpers import single_orbit_request as _orbit_design_request
+
 pytestmark = [
     pytest.mark.interface,
     # kill 子进程后 asyncio proactor 管道 __del__ 的 GC 噪声（CPython 已知
@@ -250,7 +252,7 @@ def test_injected_config_crosses_worker_boundary(monkeypatch, tmp_path):
     facade = Facade(config=Config(catalog_dir=str(injected_dir)))
     with pytest.MonkeyPatch.context() as mp:
         _fake_design(mp, _make_design_result(orbit_type="dro"))
-        facade.design_orbit(orbit_type="dro")
+        facade.design_orbit(_orbit_design_request(orbit_type="dro"))
     # 前提：记录确实落在注入目录（同 facade 进程内可查）
     assert facade.catalog.catalog_query(orbit_family="dro").records
 
@@ -294,7 +296,7 @@ def test_catalog_records_survive_worker_kill():
     with pytest.MonkeyPatch.context() as mp:
         _fake_design(mp, _make_design_result(orbit_type="dro"))
         seed_facade = Facade(Config())
-        seed_facade.design_orbit(orbit_type="dro")
+        seed_facade.design_orbit(_orbit_design_request(orbit_type="dro"))
 
     started = time.monotonic()
 
@@ -473,7 +475,10 @@ def test_e2e_client_disconnect_kills_worker(fake_worker, facade):
                     jsonrpc="2.0",
                     id=2,
                     method="tools/call",
-                    params={"name": "orbit_family_generation", "arguments": {}},
+                    params={
+                        "name": "design_orbit",
+                        "arguments": {"kind": "orbit_family"},
+                    },
                 )
             )
             pid = await _wait_pidfile(fake_worker.pidfile)

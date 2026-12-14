@@ -86,7 +86,7 @@ print(result.initial_state)
 | 작업 | 진입점 |
 | --- | --- |
 | 단일 궤도 설계 | `Facade.design_orbit` |
-| 궤도 패밀리 생성과 조회 | `Catalog.orbit_family_generation`, `Catalog.catalog_query` |
+| 궤도 패밀리 생성, 스캔, 조회 | `Facade.design_orbit`, `Catalog.catalog_query` |
 | 궤도 전파 | `Facade.orbit_propagation` |
 | 전이 설계 | `Facade.transfer_design`, `Facade.low_thrust_preliminary` |
 | 궤도 유지 | `Facade.control_orbit` |

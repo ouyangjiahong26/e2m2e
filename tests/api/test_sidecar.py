@@ -26,14 +26,20 @@ from e2m2e.api.models import (  # noqa: E402
     CatalogQueryRequest,
     CatalogQueryResponse,
     CatalogRecordResponse,
-    FamilyGenerationRequest,
-    FamilyGenerationResponse,
+    DesignOrbitRequest,
+    OrbitDesignMember,
+    OrbitFamilyDesignResponse,
+    SingleOrbitDesignResponse,
 )
 from e2m2e.api.sidecar import handle_request, run_loop  # noqa: E402
 from e2m2e.data.types.orbit import Orbit  # noqa: E402
 from e2m2e.status import ConvergenceState, FailureCause  # noqa: E402
 
-_ARGS = {"orbit_type": "halo", "libration_point": 1}  # 满足 FamilyGenerationRequest 校验的最小参数
+_ARGS = {
+    "kind": "orbit_family",
+    "orbit_type": "halo",
+    "libration_point": 1,
+}  # 满足族任务校验的最小参数
 
 
 def _orbit(seed: float, n: int = 3, period: float | None = None) -> Orbit:
@@ -54,17 +60,41 @@ def facade(tmp_path, monkeypatch) -> Facade:
     monkeypatch.setenv("E2M2E_CATALOG_DIR", str(tmp_path / "catalog"))
 
     class _StubFacade(Facade):
-        @mcp_exposed(request_model=FamilyGenerationRequest)
-        def orbit_family_generation(self, **params) -> FamilyGenerationResponse:
-            return FamilyGenerationResponse(
+        @mcp_exposed(request_model=DesignOrbitRequest)
+        def design_orbit(self, request: DesignOrbitRequest) -> OrbitFamilyDesignResponse:
+            return OrbitFamilyDesignResponse(
                 status=ConvergenceState.CONVERGED,
                 cause=FailureCause.NONE,
                 message="ok",
-                orbits=[_orbit(0.0, period=2.5), _orbit(10.0)],
+                members=[
+                    OrbitDesignMember(
+                        status=ConvergenceState.CONVERGED,
+                        cause=FailureCause.NONE,
+                        message="ok",
+                        orbit_type="halo",
+                        orbit={
+                            "states": _orbit(0.0, period=2.5).states,
+                            "times": [0.0, 0.5, 1.0],
+                            "period": 2.5,
+                        },
+                    ),
+                    OrbitDesignMember(
+                        status=ConvergenceState.CONVERGED,
+                        cause=FailureCause.NONE,
+                        message="ok",
+                        orbit_type="halo",
+                        orbit={
+                            "states": _orbit(10.0).states,
+                            "times": [0.0, 0.5, 1.0],
+                            "period": None,
+                        },
+                    ),
+                ],
                 family_type="halo",
-                system=_System(),
+                system={"mu": _System.mu},
                 requested_members=2,
                 generated_members=2,
+                failed_members=0,
             )
 
         @mcp_exposed(request_model=CatalogQueryRequest)
@@ -134,35 +164,67 @@ def _lines_and_frames(chunks: list[bytes]):
     return lines
 
 
-def test_family_generation_binary_roundtrip(facade):
+def test_orbit_family_binary_roundtrip(facade):
     """二进制帧约定：族状态数组走二进制帧，JSON 行占位 None + binary_frames 计数。"""
     chunks = handle_request(
         facade,
-        {"tool": "orbit_family_generation", "arguments": _ARGS, "binary_dtype": "f32"},
+        {"tool": "design_orbit", "arguments": _ARGS, "binary_dtype": "f32"},
     )
     (progress, _), (line, frames) = _lines_and_frames(chunks)
     assert progress["status"] == "progress"
     assert line["status"] == "ok"
     assert line["binary_frames"] == 2
-    orbits = line["data"]["orbits"]
+    orbits = [member["orbit"] for member in line["data"]["members"]]
     assert [o["states"] for o in orbits] == [None, None]
     assert len(orbits[0]["times"]) == 3  # 小数组留 JSON
     # 周期原值原样传递（归一化单位）：成员缺失或非有限时为 null
     assert [o["period"] for o in orbits] == [2.5, None]
     # 重采样方程需要 mu：响应级原值原样传递
-    assert line["data"]["mu"] == pytest.approx(1.215e-2)
+    assert line["data"]["system"]["mu"] == pytest.approx(1.215e-2)
     # 帧内容 = 成员状态数组，dtype 按请求方声明
     arr0, dtype0, _ = decode_frame(frames[0])
     assert dtype0 == "f32"
     np.testing.assert_allclose(arr0, np.arange(18, dtype=float).reshape(3, 6).astype(np.float32))
 
 
-def test_family_generation_requires_binary_dtype(facade):
-    """响应含 Orbit 对象不可 JSON 化，未声明 dtype 时给结构化错误而非崩溃。"""
-    chunks = handle_request(facade, {"tool": "orbit_family_generation", "arguments": _ARGS})
+def test_orbit_family_requires_binary_dtype_for_sidecar_frames(facade):
+    """sidecar 的含数组工具必须声明帧类型。"""
+    chunks = handle_request(facade, {"tool": "design_orbit", "arguments": _ARGS})
     [line] = [json.loads(c) for c in chunks]
     assert line["status"] == "error"
     assert line["error"]["code"] == "INVALID_PARAMS"
+
+
+def test_single_design_can_return_inline_json_without_binary_dtype():
+    class _SingleFacade(Facade):
+        @mcp_exposed(request_model=DesignOrbitRequest)
+        def design_orbit(self, request: DesignOrbitRequest) -> SingleOrbitDesignResponse:
+            return SingleOrbitDesignResponse(
+                status=ConvergenceState.CONVERGED,
+                cause=FailureCause.NONE,
+                message="ok",
+                members=[
+                    OrbitDesignMember(
+                        status=ConvergenceState.CONVERGED,
+                        cause=FailureCause.NONE,
+                        message="ok",
+                        orbit_type="dro",
+                    )
+                ],
+            )
+
+    chunks = handle_request(
+        _SingleFacade(Config()),
+        {
+            "tool": "design_orbit",
+            "arguments": {"kind": "orbit_design", "orbit_type": "dro"},
+        },
+    )
+    lines = [json.loads(chunk) for chunk in chunks]
+    assert len(lines) == 2
+    line = lines[-1]
+    assert line["status"] == "ok"
+    assert line["data"]["kind"] == "orbit_design"
 
 
 def test_error_envelope_for_unknown_tool_and_bad_dtype(facade):
@@ -170,11 +232,11 @@ def test_error_envelope_for_unknown_tool_and_bad_dtype(facade):
     for request, expected in (
         ({"tool": "no_such_tool", "arguments": {}}, "TOOL_NOT_FOUND"),
         (
-            {"tool": "orbit_family_generation", "arguments": _ARGS, "binary_dtype": "f16"},
+            {"tool": "design_orbit", "arguments": _ARGS, "binary_dtype": "f16"},
             "INVALID_PARAMS",
         ),
         (
-            {"tool": "orbit_family_generation", "arguments": _ARGS, "binary_dtype": 0},
+            {"tool": "design_orbit", "arguments": _ARGS, "binary_dtype": 0},
             "INVALID_PARAMS",
         ),
     ):
@@ -190,7 +252,7 @@ def test_progress_line_then_response(facade):
     chunks = handle_request(
         facade,
         {
-            "tool": "orbit_family_generation",
+            "tool": "design_orbit",
             "arguments": _ARGS,
             "binary_dtype": "f32",
             "job_id": "job-1",
@@ -363,7 +425,7 @@ def test_long_tool_streams_progress_and_result(fake_worker, facade):
     worker.start()
     os.write(
         stdin_w,
-        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'{"tool": "design_orbit", "arguments": {"kind": "orbit_family", "orbit_type": "halo", '
         b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j1"}\n',
     )
     import time as _time
@@ -397,7 +459,7 @@ def test_cancel_line_kills_worker_and_emits_cancelled(fake_worker, facade):
     worker.start()
     os.write(
         stdin_w,
-        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'{"tool": "design_orbit", "arguments": {"kind": "orbit_family", "orbit_type": "halo", '
         b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j1"}\n',
     )
     import time as _time
@@ -470,7 +532,7 @@ def test_worker_frames_pass_through(fake_worker, facade):
     worker.start()
     os.write(
         stdin_w,
-        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'{"tool": "design_orbit", "arguments": {"kind": "orbit_family", "orbit_type": "halo", '
         b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j2"}\n',
     )
     import time as _time
@@ -506,7 +568,7 @@ def test_non_json_worker_line_is_skipped(fake_worker, facade):
     worker.start()
     os.write(
         stdin_w,
-        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'{"tool": "design_orbit", "arguments": {"kind": "orbit_family", "orbit_type": "halo", '
         b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j1"}\n',
     )
     import time as _time
@@ -540,7 +602,7 @@ def test_stdin_eof_reaps_inflight_worker(fake_worker, facade):
     worker.start()
     os.write(
         stdin_w,
-        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'{"tool": "design_orbit", "arguments": {"kind": "orbit_family", "orbit_type": "halo", '
         b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j1"}\n',
     )
     import time as _time
@@ -585,7 +647,7 @@ def test_completed_job_released_from_registry(fake_worker, facade, monkeypatch):
     worker.start()
     os.write(
         stdin_w,
-        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'{"tool": "design_orbit", "arguments": {"kind": "orbit_family", "orbit_type": "halo", '
         b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j1"}\n',
     )
     collected = bytearray()
@@ -624,7 +686,7 @@ def test_worker_crash_still_reports_error(fake_worker, facade):
     worker.start()
     os.write(
         stdin_w,
-        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'{"tool": "design_orbit", "arguments": {"kind": "orbit_family", "orbit_type": "halo", '
         b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j1"}\n',
     )
     import time as _time
@@ -661,7 +723,7 @@ def test_stdin_eof_reaps_job_without_id(fake_worker, facade):
     worker.start()
     os.write(
         stdin_w,
-        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'{"tool": "design_orbit", "arguments": {"kind": "orbit_family", "orbit_type": "halo", '
         b'"libration_point": 1}, "binary_dtype": "f32"}\n',
     )
     import time as _time
@@ -692,7 +754,7 @@ def test_stdin_eof_reaps_overwritten_jobs(fake_worker, facade, monkeypatch, tmp_
     )
     worker.start()
     request = (
-        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'{"tool": "design_orbit", "arguments": {"kind": "orbit_family", "orbit_type": "halo", '
         b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j1"}\n'
     )
     os.write(stdin_w, request)
@@ -735,7 +797,7 @@ def test_stdout_failure_still_reaps_inflight_worker(fake_worker, facade):
     worker.start()
     os.write(
         stdin_w,
-        b'{"tool": "orbit_family_generation", "arguments": {"orbit_type": "halo", '
+        b'{"tool": "design_orbit", "arguments": {"kind": "orbit_family", "orbit_type": "halo", '
         b'"libration_point": 1}, "binary_dtype": "f32", "job_id": "j1"}\n',
     )
     import time as _time

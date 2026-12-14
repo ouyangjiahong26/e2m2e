@@ -86,7 +86,7 @@ print(result.initial_state)
 | Tarefa | Entrada |
 | --- | --- |
 | Projetar uma órbita | `Facade.design_orbit` |
-| Gerar e consultar famílias de órbitas | `Catalog.orbit_family_generation`, `Catalog.catalog_query` |
+| Gerar, varrer e consultar famílias de órbitas | `Facade.design_orbit`, `Catalog.catalog_query` |
 | Propagar uma órbita | `Facade.orbit_propagation` |
 | Projetar uma transferência | `Facade.transfer_design`, `Facade.low_thrust_preliminary` |
 | Simular a manutenção orbital | `Facade.control_orbit` |

@@ -18,7 +18,7 @@ import pytest
 from e2m2e.algorithm.dynamics.cr3bp_system import CR3BPSystem
 from e2m2e.api.catalog import _family_generation_payload
 from e2m2e.api.catalog_ingest import build_design_record, build_family_records
-from e2m2e.api.models import DesignOrbitRequest, FamilyGenerationRequest
+from e2m2e.api.models import OrbitDesignTaskRequest, OrbitFamilySpec
 from e2m2e.data.catalog import CatalogFilter, CatalogStore
 from e2m2e.data.constants import Datum
 from e2m2e.data.types.orbit import Orbit, OrbitFamily
@@ -45,7 +45,7 @@ def _baseline_member(name: str) -> Orbit:
 
 def _family_from_baseline(
     name: str, family_type: str, max_members: int = 3
-) -> tuple[OrbitFamily, FamilyGenerationRequest]:
+) -> tuple[OrbitFamily, OrbitFamilySpec]:
     """用 baseline 成员组装族对象与对应请求模型。"""
     meta = json.loads((BASELINE_DIR / f"baseline-{name}.json").read_text(encoding="utf-8"))
     bundle = np.load(BASELINE_DIR / f"baseline-{name}.npz")
@@ -59,10 +59,10 @@ def _family_from_baseline(
         orbits.append(orbit)
     family = OrbitFamily(orbits=orbits, family_type=family_type, system=system)
     family.metadata = {"periodicity": meta["scalars"].get("periodicity", "periodic")}
-    return family, FamilyGenerationRequest(orbit_type=family_type)
+    return family, OrbitFamilySpec(orbit_type=family_type)
 
 
-def _record(family: OrbitFamily, request: FamilyGenerationRequest):
+def _record(family: OrbitFamily, request: OrbitFamilySpec):
     built = build_family_records(
         request,
         family=family,
@@ -142,7 +142,7 @@ def test_family_records_forward_ro_direction(caplog):
     )
     family = OrbitFamily(orbits=[orbit], family_type="resonant_orbit", system=orbit.system)
     family.metadata = {"periodicity": "periodic"}
-    retro = FamilyGenerationRequest(
+    retro = OrbitFamilySpec(
         orbit_type="resonant_orbit",
         resonance_p=2,
         resonance_q=1,
@@ -155,7 +155,7 @@ def test_family_records_forward_ro_direction(caplog):
     assert records[0][0]["classification"]["taxonomy_labels"] == ["resonant_2_1"]
     assert not any("共振方向冲突" in record.message for record in caplog.records)
 
-    prograde = FamilyGenerationRequest(
+    prograde = OrbitFamilySpec(
         orbit_type="resonant_orbit",
         resonance_p=2,
         resonance_q=1,
@@ -174,9 +174,9 @@ def test_family_payload_enrichment():
     assert response.taxonomy_labels == ["shortperiod_l4"]
 
 
-def _low_lunar_family(name: str, direction: str) -> tuple[OrbitFamily, FamilyGenerationRequest]:
+def _low_lunar_family(name: str, direction: str) -> tuple[OrbitFamily, OrbitFamilySpec]:
     family, _ = _family_from_baseline(name, "low_lunar_orbit")
-    return family, FamilyGenerationRequest(orbit_type="low_lunar_orbit", direction=direction)
+    return family, OrbitFamilySpec(orbit_type="low_lunar_orbit", direction=direction)
 
 
 def test_low_lunar_family_direction_match_has_no_warning(caplog):
@@ -232,7 +232,7 @@ def test_low_lunar_payload_enrichment_uses_request_direction(caplog):
 
 def test_low_lunar_design_record_uses_request_direction(caplog):
     """设计侧入库按请求方向收窄期望集，方向不符走冲突告警并保留实测。"""
-    request = DesignOrbitRequest(orbit_type="low_lunar_orbit", direction="prograde")
+    request = OrbitDesignTaskRequest(orbit_type="low_lunar_orbit", direction="prograde")
     result = SimpleNamespace(
         cr3bp_orbit=_baseline_member("dro"),
         ephemeris=None,

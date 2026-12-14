@@ -14,11 +14,11 @@ pytestmark = pytest.mark.aux
 
 
 def test_design_orbit_implemented():
-    """design_orbit 已实现：DesignOrbitRequest 校验先于占位抛错。"""
-    from e2m2e.api.models import DesignOrbitRequest
+    """design_orbit 已实现：OrbitDesignTaskRequest 校验先于占位抛错。"""
+    from e2m2e.api.models import OrbitDesignTaskRequest
 
     with pytest.raises(ValueError):
-        DesignOrbitRequest(orbit_type="dro", duration=0.0)
+        OrbitDesignTaskRequest(orbit_type="dro", duration=0.0)
 
 
 def test_control_orbit_implemented():
@@ -98,11 +98,14 @@ def test_facade_placeholder():
     from e2m2e.api.facade import Facade
 
     facade = Facade()
-    # 已实现：参数校验先于占位抛错（OrbitError 包装 INVALID_PARAMS）
-    from e2m2e.api.models import OrbitError
+    from pydantic import ValidationError
 
-    with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-        facade.design_orbit(orbit_type="dro", duration=0.0)
+    from e2m2e.api.models import DesignOrbitRequest, OrbitError
+
+    with pytest.raises(ValidationError, match="greater than 0"):
+        DesignOrbitRequest.model_validate(
+            {"kind": "orbit_design", "orbit_type": "dro", "duration": 0.0}
+        )
     with pytest.raises(OrbitError, match="INVALID_PARAMS"):
         facade.control_orbit(control_mode=9)
     with pytest.raises(OrbitError, match="INVALID_PARAMS"):

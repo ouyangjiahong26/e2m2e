@@ -1,9 +1,8 @@
-"""轨道库接口类：catalog 数据管理与批量生成（ADR 0043 决策 2）。
+"""轨道库接口类：轨道记录管理与术语清单（ADR 0043、ADR 0087）。
 
 
-``Catalog`` 是接口层的轨道库类：catalog 数据管理（query/get/delete/tag/
-export/sweep/terminology）与族生成。族生成入口是 ``orbit_family_generation``，
-``catalog_sweep`` 是它的批量编排，两者共用同一个 Rust 族生成内核。
+``Catalog`` 承担轨道记录管理与术语清单。驻留轨道族延拓和参数扫描通过
+``Facade.design_orbit`` 的对象任务提交。
 MCP/CLI/sidecar 经单一工具清单到达这些方法。进程内调用方从
 ``Facade().catalog`` 取实例或直接构造（ADR 0043，ADR 0014 决策 2 的
 类拆分）。
@@ -42,17 +41,23 @@ from .models import (
     CatalogQueryResponse,
     CatalogRecordResponse,
     CatalogRecordSummary,
-    CatalogSweepPointOutcome,
-    CatalogSweepRequest,
-    CatalogSweepResponse,
     CatalogTagRequest,
     CatalogTagResponse,
     CatalogTerminologyResponse,
-    FamilyGenerationRequest,
-    FamilyGenerationResponse,
+    OrbitDesignMember,
+    OrbitDesignTrajectory,
     OrbitError,
+    OrbitFamilyDesignResponse,
+    OrbitSweepDesignResponse,
+    OrbitSweepTaskRequest,
 )
-from .models.family import _FAMILY_DEFAULT_LIBRATION_POINT, _FAMILY_LIBRATION_POINT_RANGES
+from .models.catalog import OrbitSweepPointOutcome
+from .models.family import (
+    _FAMILY_DEFAULT_LIBRATION_POINT,
+    _FAMILY_LIBRATION_POINT_RANGES,
+    OrbitFamilyDetails,
+    OrbitFamilySpec,
+)
 from .serialization import exception_details, invalid_params_orbit_error, tool_failure_orbit_error
 
 __all__ = ["Catalog"]
@@ -200,7 +205,7 @@ def _record_to_response(record: Any) -> CatalogRecordResponse:
     )
 
 
-#: sweep 各族一维扫描的主延拓参数字段（FamilyGenerationRequest 术语）。
+#: sweep 各族一维扫描的主延拓参数字段（OrbitFamilySpec 术语）。
 #: lissajous 不在表中：其一维扫描不成立，走 amplitude_ins_km ×
 #: amplitude_outs_km 二维振幅网格（能量窗口扫描同理不适用）。
 _SWEEP_GRID_FIELD = {
@@ -220,20 +225,20 @@ _SWEEP_GRID_FIELD = {
 class _SweepPlanPoint:
     """展开后的扫描参数点：族请求（已校验、含默认值）与主参数标签。"""
 
-    family_request: FamilyGenerationRequest
+    family_request: OrbitFamilySpec
     libration_point: int | None
     parameter_km: float | None = None
     jacobi_window: tuple[float, float] | None = None
     amplitudes_km: tuple[float, float] | None = None
 
 
-def _sweep_grid_mode(request: CatalogSweepRequest, selection: str) -> str:
+def _sweep_grid_mode(request: OrbitSweepTaskRequest, selection: str) -> str:
     """按请求网格字段与族返回扫描主参数维度（维度互斥已在请求模型拒绝）。
 
-    族 × 可用维度的适用性只经 ``CatalogSweepRequest.supported_grid_dimensions``
+    族 × 可用维度的适用性只经 ``OrbitSweepTaskRequest.supported_grid_dimensions``
     判断（条件取值域公开且同源，ADR 0014 决策 8），本函数不另立规则。
     """
-    dimensions = CatalogSweepRequest.supported_grid_dimensions(selection)
+    dimensions = OrbitSweepTaskRequest.supported_grid_dimensions(selection)
     if request.amplitude_ins_km is not None:
         if "amplitude_ins_km" not in dimensions:
             raise invalid_params_orbit_error(
@@ -249,36 +254,49 @@ def _sweep_grid_mode(request: CatalogSweepRequest, selection: str) -> str:
         if "jacobi_windows" not in dimensions:
             raise invalid_params_orbit_error(f"{selection} 不支持 jacobi_windows 能量窗口扫描")
         return "jacobi"
+    dimension = "perilune_heights_max_km" if selection == "nrho" else "max_amplitudes_km"
+    if dimension not in dimensions:
+        raise invalid_params_orbit_error(
+            f"{selection} 不支持一维网格，请用 family_requests 给出完整族参数"
+        )
     return "amplitude"
 
 
 def _sweep_family_request(
     selection: str, libration_point: int | None, **kwargs: Any
-) -> FamilyGenerationRequest:
+) -> OrbitFamilySpec:
     """构造扫描点请求。不绑定平动点的族不携带 ``libration_point`` 字段。"""
     if libration_point is not None:
         kwargs["libration_point"] = libration_point
-    return FamilyGenerationRequest(orbit_type=selection, **kwargs)
+    return OrbitFamilySpec(orbit_type=selection, **kwargs)
 
 
-def _expand_sweep_points(request: CatalogSweepRequest) -> list[_SweepPlanPoint]:
+def _expand_sweep_points(request: OrbitSweepTaskRequest) -> list[_SweepPlanPoint]:
     """把扫描参数空间展开为参数点序列（族请求 + 主参数标签）。
 
     网格 = 族 × 平动点 × 主参数维度：nrho 一维扫 perilune_heights_max_km，
     其余共线/三角族扫 max_amplitudes_km。能量窗口维扫 jacobi_windows（族
     延拓范围取各族默认值，不叠振幅网格）。lissajous 扫面内×面外二维振幅
-    笛卡尔积（相位取请求默认值）。每点经 ``FamilyGenerationRequest`` 校验，
+    笛卡尔积（相位取请求默认值）。每点经 ``OrbitFamilySpec`` 校验，
     非法点在此抛 ``INVALID_PARAMS`` 的 ``OrbitError``（#892），模型校验失败照常
     经 ``ValidationError`` 上浮。
     """
+    if request.family_requests is not None:
+        return [
+            _SweepPlanPoint(
+                family_request=family,
+                libration_point=family.libration_point,
+            )
+            for family in request.family_requests
+        ]
     points: list[_SweepPlanPoint] = []
     for orbit_type in request.orbit_types:
         selection = orbit_type
         try:
-            CatalogSweepRequest.supported_grid_dimensions(selection)
+            OrbitSweepTaskRequest.supported_grid_dimensions(selection)
         except ValueError as exc:
             raise invalid_params_orbit_error(
-                f"catalog_sweep 不支持的 orbit_type: {orbit_type!r}"
+                f"orbit_sweep 不支持的 orbit_type: {orbit_type!r}"
             ) from exc
         allowed = _FAMILY_LIBRATION_POINT_RANGES[selection]
         libration_points: Sequence[int | None]
@@ -358,7 +376,7 @@ def _expand_sweep_points(request: CatalogSweepRequest) -> list[_SweepPlanPoint]:
     return points
 
 
-def _family_entry_kwargs(request: FamilyGenerationRequest) -> dict[str, Any]:
+def _family_entry_kwargs(request: OrbitFamilySpec) -> dict[str, Any]:
     """把族请求模型翻译为算法层族生成入口的关键字参数。"""
     selection = request.orbit_type
     if selection == "halo":
@@ -393,6 +411,32 @@ def _family_entry_kwargs(request: FamilyGenerationRequest) -> dict[str, Any]:
             "max_amplitude_km": request.max_amplitude_km,
             "continuation_direction": request.continuation_direction,
         }
+    if selection == "dro":
+        return {
+            "min_amplitude_km": request.min_amplitude_km,
+            "max_amplitude_km": request.max_amplitude_km,
+        }
+    if selection == "low_lunar_orbit":
+        return {
+            "min_amplitude_km": request.min_amplitude_km,
+            "max_amplitude_km": request.max_amplitude_km,
+            "direction": request.direction,
+        }
+    if selection == "resonant_orbit":
+        return {
+            "p": request.resonance_p,
+            "q": request.resonance_q,
+            "min_amplitude_km": request.min_amplitude_km,
+            "max_amplitude_km": request.max_amplitude_km,
+            "direction": request.resonance_direction,
+        }
+    if selection in ("figure_eight", "ring"):
+        return {
+            "north_south": request.north_south,
+            "min_x0_km": request.min_x0_km,
+            "max_x0_km": request.max_x0_km,
+            "continuation_direction": request.continuation_direction,
+        }
     return {
         "min_amplitude_km": request.min_amplitude_km,
         "max_amplitude_km": request.max_amplitude_km,
@@ -406,7 +450,8 @@ def _family_generation_payload(
     *,
     requested_members: int | None = None,
     direction: str | None = None,
-) -> FamilyGenerationResponse:
+    resonance_direction: str | None = None,
+) -> OrbitFamilyDetails:
     """把算法层成功或软失败统一投影为接口层专属响应。
 
     分类学标签（#581，ADR 0042）对全体成员实测打标后去重。拟周期
@@ -428,14 +473,15 @@ def _family_generation_payload(
         message = "轨道族生成完成"
         requested_members = requested_members or len(family)
         generated_members = len(family)
-    taxonomy_labels, _ = stamp_taxonomy_labels(
+    taxonomy_labels, member_taxonomy_labels = stamp_taxonomy_labels(
         family.family_type,
         family.orbits,
         periodicity=family.metadata.get("periodicity", "periodic"),
-        context="orbit_family_generation",
+        context="design_orbit",
+        resonance_direction=resonance_direction,
         direction=direction,
     )
-    return FamilyGenerationResponse(
+    return OrbitFamilyDetails(
         status=status,
         cause=cause,
         message=message,
@@ -444,6 +490,7 @@ def _family_generation_payload(
         system=family.system,
         metadata=family.metadata,
         taxonomy_labels=taxonomy_labels,
+        member_taxonomy_labels=member_taxonomy_labels,
         requested_members=requested_members,
         generated_members=generated_members,
     )
@@ -515,6 +562,13 @@ class Catalog:
         self,
         builder: Callable[[], tuple[str, list[tuple[dict, dict[str, Any]]]] | None],
     ) -> str | None:
+        family_id, _ = self.auto_ingest_family_records(builder)
+        return family_id
+
+    def auto_ingest_family_records(
+        self,
+        builder: Callable[[], tuple[str, list[tuple[dict, dict[str, Any]]]] | None],
+    ) -> tuple[str | None, list[str]]:
         """族结果数据逐成员自动入库（ADR 0045：一轨一记录），返回 family_id。
 
         无结果数据（零成员）返回 None。逐条写入、无跨记录事务（决策 7）：
@@ -523,15 +577,16 @@ class Catalog:
         单点写入，不会漂移（决策 2）。
         """
         if not self._config.catalog_enabled:
-            return None
+            return None, []
         try:
             built = builder()
             if built is None:
-                return None
+                return None, []
             family_id, records = built
+            record_ids: list[str] = []
             for meta, arrays in records:
-                self._open_catalog().put(meta, arrays)
-            return family_id
+                record_ids.append(self._open_catalog().put(meta, arrays))
+            return family_id, record_ids
         except OrbitError:
             raise
         except Exception as exc:
@@ -568,12 +623,17 @@ class Catalog:
         except CatalogError as exc:
             raise _catalog_read_failed(exc) from exc
 
-    def _ingest_sweep_outcome(self, outcome: Any, family_request: Any) -> str | None:
-        """扫描单点结果逐成员入库，返回 family_id。硬失败点（result=None）无记录。"""
+    def _ingest_sweep_outcome(
+        self,
+        outcome: Any,
+        family_request: Any,
+        member_rows: list[dict[str, Any]] | None = None,
+    ) -> tuple[str | None, list[str]]:
+        """扫描单点结果逐成员入库，返回批次和成员记录标识。"""
         result = outcome.result
         if result is None:
-            return None
-        return self.auto_ingest_family(
+            return None, []
+        return self.auto_ingest_family_records(
             lambda: catalog_ingest.build_family_records(
                 family_request,
                 family=result.family,
@@ -582,20 +642,22 @@ class Catalog:
                 message=outcome.message,
                 requested_members=result.requested_members,
                 generated_members=result.generated_members,
+                rows=member_rows,
             )
         )
 
     # ---- 族生成与轨道库工具（ADR 0043 决策 2，mcp_exposed=True）----
 
-    @mcp_exposed(request_model=FamilyGenerationRequest, long_running=True)
-    def orbit_family_generation(
-        self, progress_callback: ProgressCallback | None = None, **params
-    ) -> FamilyGenerationResponse:
+    def _run_orbit_family_task(
+        self,
+        request: OrbitFamilySpec,
+        progress_callback: ProgressCallback | None = None,
+    ) -> OrbitFamilyDesignResponse:
         """轨道族生成（二档）。
 
         先做 Pydantic 模型校验，再按 orbit_type 分派到算法层族生成入口，失败
         以结构化错误报出。十五族均已实现，成功返回统一容器
-        ``FamilyGenerationResponse``（兼容 ``OrbitFamily`` 读取接口）。
+        ``OrbitFamilyDetails``（兼容 ``OrbitFamily`` 读取接口）。
         Lissajous 是拟周期参数采样，族上显式标注
         ``periodicity=quasi-periodic``。软失败使用同一响应保留部分族。
         ``progress_callback(fraction, message)`` 上报阶段级进度。多数族
@@ -603,202 +665,45 @@ class Catalog:
         PAL 调用组成，两类都只报起止两端。逐成员进度待 Rust 侧通道。
         """
         try:
-            request = FamilyGenerationRequest(**params)
-        except ValidationError as exc:
-            raise invalid_params_orbit_error(str(exc)) from exc
-        try:
             _emit_progress(progress_callback, 0.0, f"轨道族生成开始：{request.orbit_type}")
-            sel = request.orbit_type
-            if sel == "halo":
-                from e2m2e.algorithm.family import design_halo_family
+            from e2m2e.algorithm.catalog_sweep import FamilySweepPoint, run_family_sweep
 
-                result = design_halo_family(
-                    request.libration_point,
-                    request.max_amplitude_km,
-                    n_orbits=request.n_orbits,
+            outcome = run_family_sweep(
+                [
+                    FamilySweepPoint(
+                        orbit_type=request.orbit_type,
+                        libration_point=request.libration_point,
+                        n_orbits=request.n_orbits,
+                        kwargs=_family_entry_kwargs(request),
+                    )
+                ]
+            )[0]
+            if outcome.result is None:
+                if isinstance(outcome.exception, OrbitError):
+                    raise outcome.exception
+                if outcome.exception is not None:
+                    raise tool_failure_orbit_error(
+                        outcome.exception, "FAMILY_GENERATION_FAILED"
+                    ) from outcome.exception
+                raise OrbitError(
+                    "FAMILY_GENERATION_FAILED",
+                    outcome.message,
+                    status=outcome.status,
+                    cause=outcome.cause,
                 )
-                response = _family_generation_payload(
-                    result,
-                    requested_members=request.n_orbits,
-                )
-            elif sel == "nrho":
-                from e2m2e.algorithm.family import design_nrho_family
-
-                assert request.north_south is not None
-                assert request.perilune_height_max_km is not None
-                assert request.continuation_direction is not None
-                result = design_nrho_family(
-                    request.libration_point,
-                    request.north_south,
-                    request.perilune_height_max_km,
-                    n_orbits=request.n_orbits,
-                    continuation_direction=request.continuation_direction,
-                )
-                response = _family_generation_payload(result)
-            elif sel == "axial":
-                from e2m2e.algorithm.family import design_axial_family
-
-                assert request.max_amplitude_km is not None
-                assert request.continuation_direction is not None
-                result = design_axial_family(
-                    request.libration_point,
-                    request.max_amplitude_km,
-                    n_orbits=request.n_orbits,
-                    continuation_direction=request.continuation_direction,
-                )
-                response = _family_generation_payload(result)
-            elif sel == "lyapunov":
-                from e2m2e.algorithm.family import design_lyapunov_family
-
-                assert request.min_amplitude_km is not None
-                assert request.max_amplitude_km is not None
-                assert request.continuation_direction is not None
-                result = design_lyapunov_family(
-                    request.libration_point,
-                    request.min_amplitude_km,
-                    request.max_amplitude_km,
-                    n_orbits=request.n_orbits,
-                    continuation_direction=request.continuation_direction,
-                )
-                response = _family_generation_payload(result)
-            elif sel == "vertical":
-                from e2m2e.algorithm.family import design_vertical_family
-
-                assert request.max_amplitude_km is not None
-                assert request.continuation_direction is not None
-                result = design_vertical_family(
-                    request.libration_point,
-                    request.max_amplitude_km,
-                    n_orbits=request.n_orbits,
-                    continuation_direction=request.continuation_direction,
-                )
-                response = _family_generation_payload(result)
-            elif sel == "lissajous":
-                from e2m2e.algorithm.family import design_lissajous_family
-
-                assert request.amplitude_in_km is not None
-                assert request.amplitude_out_km is not None
-                assert request.phase_in is not None
-                assert request.phase_out is not None
-                assert request.sampling_mode is not None
-                result = design_lissajous_family(
-                    request.libration_point,
-                    request.amplitude_in_km,
-                    request.amplitude_out_km,
-                    request.phase_in,
-                    request.phase_out,
-                    n_orbits=request.n_orbits,
-                    sampling_mode=request.sampling_mode,
-                )
-                response = _family_generation_payload(result)
-            elif sel == "dro":
-                from e2m2e.algorithm.family import design_dro_family
-
-                assert request.min_amplitude_km is not None
-                assert request.max_amplitude_km is not None
-                result = design_dro_family(
-                    request.min_amplitude_km,
-                    request.max_amplitude_km,
-                    n_orbits=request.n_orbits,
-                )
-                response = _family_generation_payload(result)
-            elif sel == "direct_prograde_orbit":
-                from e2m2e.algorithm.family import design_direct_prograde_orbit_family
-
-                assert request.min_amplitude_km is not None
-                assert request.max_amplitude_km is not None
-                assert request.continuation_direction is not None
-                result = design_direct_prograde_orbit_family(
-                    request.min_amplitude_km,
-                    request.max_amplitude_km,
-                    n_orbits=request.n_orbits,
-                    continuation_direction=request.continuation_direction,
-                )
-                response = _family_generation_payload(result)
-            elif sel == "low_lunar_orbit":
-                from e2m2e.algorithm.family import design_low_lunar_family
-
-                assert request.min_amplitude_km is not None
-                assert request.max_amplitude_km is not None
-                assert request.direction is not None
-                result = design_low_lunar_family(
-                    request.min_amplitude_km,
-                    request.max_amplitude_km,
-                    direction=request.direction,
-                    n_orbits=request.n_orbits,
-                )
-                response = _family_generation_payload(result, direction=request.direction)
-            elif sel == "resonant_orbit":
-                from e2m2e.algorithm.family import design_resonant_orbit_family
-
-                assert request.resonance_p is not None
-                assert request.resonance_q is not None
-                assert request.resonance_direction is not None
-                assert request.min_amplitude_km is not None
-                assert request.max_amplitude_km is not None
-                result = design_resonant_orbit_family(
-                    request.resonance_p,
-                    request.resonance_q,
-                    request.min_amplitude_km,
-                    request.max_amplitude_km,
-                    direction=request.resonance_direction,
-                    n_orbits=request.n_orbits,
-                )
-                response = _family_generation_payload(result)
-            elif sel in ("figure_eight", "ring"):
-                from e2m2e.algorithm.family import (
-                    design_figure_eight_family,
-                    design_ring_family,
-                )
-
-                assert request.north_south is not None
-                assert request.min_x0_km is not None
-                assert request.max_x0_km is not None
-                assert request.continuation_direction is not None
-                period_doubled_entry = {
-                    "figure_eight": design_figure_eight_family,
-                    "ring": design_ring_family,
-                }[sel]
-                result = period_doubled_entry(
-                    request.libration_point,
-                    request.north_south,
-                    request.min_x0_km,
-                    request.max_x0_km,
-                    n_orbits=request.n_orbits,
-                    continuation_direction=request.continuation_direction,
-                )
-                response = _family_generation_payload(result)
-            else:
-                from e2m2e.algorithm.family import (
-                    design_horseshoe_family,
-                    design_long_period_orbit_family,
-                    design_short_period_orbit_family,
-                )
-
-                triangular_entry = {
-                    "short_period_orbit": design_short_period_orbit_family,
-                    "long_period_orbit": design_long_period_orbit_family,
-                    "horseshoe": design_horseshoe_family,
-                }[sel]
-                assert request.min_amplitude_km is not None
-                assert request.max_amplitude_km is not None
-                assert request.continuation_direction is not None
-                assert request.match_tolerance_km is not None
-                result = triangular_entry(
-                    request.libration_point,
-                    request.min_amplitude_km,
-                    request.max_amplitude_km,
-                    n_orbits=request.n_orbits,
-                    continuation_direction=request.continuation_direction,
-                    match_tolerance_km=request.match_tolerance_km,
-                )
-                response = _family_generation_payload(result)
+            response = _family_generation_payload(
+                outcome.result,
+                direction=(request.direction if request.orbit_type == "low_lunar_orbit" else None),
+                resonance_direction=(
+                    request.resonance_direction if request.orbit_type == "resonant_orbit" else None
+                ),
+            )
         except OrbitError:
             raise
         except Exception as exc:
             raise tool_failure_orbit_error(exc, "FAMILY_GENERATION_FAILED") from exc
         _emit_progress(progress_callback, 1.0, "轨道族生成完成")
-        response.family_id = self.auto_ingest_family(
+        response.family_id, response.record_ids = self.auto_ingest_family_records(
             lambda: catalog_ingest.build_family_records(
                 request,
                 family=response,
@@ -809,7 +714,66 @@ class Catalog:
                 generated_members=response.generated_members,
             )
         )
-        return response
+        members: list[OrbitDesignMember] = []
+        for index, orbit in enumerate(response.orbits):
+            taxonomy_label = (
+                response.member_taxonomy_labels[index]
+                if index < len(response.member_taxonomy_labels)
+                else None
+            )
+            members.append(
+                OrbitDesignMember(
+                    status=ConvergenceState.CONVERGED,
+                    cause=FailureCause.NONE,
+                    message="轨道族成员生成完成",
+                    orbit_type=request.orbit_type,
+                    libration_point=request.libration_point,
+                    record_id=(
+                        response.record_ids[index] if index < len(response.record_ids) else None
+                    ),
+                    family_id=response.family_id,
+                    member_index=index,
+                    taxonomy_labels=[taxonomy_label] if taxonomy_label is not None else [],
+                    parameters=dict(getattr(orbit, "parameters", {})),
+                    orbit=OrbitDesignTrajectory(
+                        states=orbit.states.tolist(),
+                        times=orbit.times.tolist(),
+                        period=orbit.period,
+                        family_type=orbit.family_type,
+                        closure_error=getattr(orbit, "closure_error", None),
+                    ),
+                )
+            )
+        failed_members = int(
+            response.status is not ConvergenceState.CONVERGED
+            or response.cause is not FailureCause.NONE
+        )
+        if failed_members:
+            members.append(
+                OrbitDesignMember(
+                    status=response.status,
+                    cause=response.cause,
+                    message=response.message,
+                    orbit_type=request.orbit_type,
+                    libration_point=request.libration_point,
+                    family_id=response.family_id,
+                    parameters={"scope": "task_failure"},
+                )
+            )
+        return OrbitFamilyDesignResponse(
+            status=response.status,
+            cause=response.cause,
+            message=response.message,
+            members=members,
+            requested_members=response.requested_members,
+            generated_members=response.generated_members,
+            failed_members=failed_members,
+            family_id=response.family_id,
+            family_type=response.family_type,
+            taxonomy_labels=response.taxonomy_labels,
+            system={"mu": getattr(response.system, "mu", None)},
+            metadata=response.metadata,
+        )
 
     @mcp_exposed(request_model=CatalogQueryRequest)
     def catalog_query(self, **params) -> CatalogQueryResponse:
@@ -927,8 +891,11 @@ class Catalog:
             transfer_types=list(TRANSFER_TYPES),
         )
 
-    @mcp_exposed(request_model=CatalogSweepRequest, long_running=True)
-    def catalog_sweep(self, **params) -> CatalogSweepResponse:
+    def _run_orbit_sweep_task(
+        self,
+        request: OrbitSweepTaskRequest,
+        progress_callback: ProgressCallback | None = None,
+    ) -> OrbitSweepDesignResponse:
         """参数空间扫描批量生成并入库（编排复用 ADR 0029 的 Rust 族生成）。
 
         网格 = 族 × 平动点 × 主参数维度（一维振幅/近月点高度、能量窗口、
@@ -937,7 +904,6 @@ class Catalog:
         语义）。
         """
         try:
-            request = CatalogSweepRequest(**params)
             points = _expand_sweep_points(request)
         except ValidationError as exc:
             raise invalid_params_orbit_error(str(exc)) from exc
@@ -955,17 +921,79 @@ class Catalog:
         ]
         raw_outcomes = run_family_sweep(sweep_points)
 
-        outcomes: list[CatalogSweepPointOutcome] = []
+        outcomes: list[OrbitSweepPointOutcome] = []
+        members: list[OrbitDesignMember] = []
         family_ids: list[str] = []
         failed = 0
         for plan, outcome in zip(points, raw_outcomes, strict=True):
-            family_id = self._ingest_sweep_outcome(outcome, plan.family_request)
+            member_rows = None
+            if outcome.result is not None:
+                family = outcome.result.family
+                _, member_rows = catalog_ingest.family_member_rows(
+                    family,
+                    list(family.orbits),
+                    periodicity=family.metadata.get("periodicity", "periodic"),
+                    context="design_orbit",
+                    resonance_direction=(
+                        plan.family_request.resonance_direction
+                        if family.family_type == "resonant_orbit"
+                        else None
+                    ),
+                    direction=(
+                        plan.family_request.direction
+                        if family.family_type == "low_lunar_orbit"
+                        else None
+                    ),
+                )
+            family_id, record_ids = self._ingest_sweep_outcome(
+                outcome, plan.family_request, member_rows
+            )
             if family_id is not None:
                 family_ids.append(family_id)
             if outcome.result is None:
                 failed += 1
+                members.append(
+                    OrbitDesignMember(
+                        status=outcome.status,
+                        cause=outcome.cause,
+                        message=outcome.message,
+                        orbit_type=plan.family_request.orbit_type,
+                        libration_point=plan.libration_point,
+                        parameters={
+                            "parameter_km": plan.parameter_km,
+                            "jacobi_window": plan.jacobi_window,
+                            "amplitudes_km": plan.amplitudes_km,
+                        },
+                    )
+                )
+            else:
+                family = outcome.result.family
+                assert member_rows is not None
+                for index, orbit in enumerate(family.orbits):
+                    label = member_rows[index]["taxonomy_label"]
+                    members.append(
+                        OrbitDesignMember(
+                            status=ConvergenceState.CONVERGED,
+                            cause=FailureCause.NONE,
+                            message="扫描成员生成完成",
+                            orbit_type=plan.family_request.orbit_type,
+                            libration_point=plan.libration_point,
+                            record_id=record_ids[index] if index < len(record_ids) else None,
+                            family_id=family_id,
+                            member_index=index,
+                            taxonomy_labels=[label] if label is not None else [],
+                            parameters=dict(getattr(orbit, "parameters", {})),
+                            orbit=OrbitDesignTrajectory(
+                                states=orbit.states.tolist(),
+                                times=orbit.times.tolist(),
+                                period=orbit.period,
+                                family_type=orbit.family_type,
+                                closure_error=getattr(orbit, "closure_error", None),
+                            ),
+                        )
+                    )
             outcomes.append(
-                CatalogSweepPointOutcome(
+                OrbitSweepPointOutcome(
                     orbit_type=plan.family_request.orbit_type,
                     libration_point=plan.libration_point,
                     parameter_km=plan.parameter_km,
@@ -996,11 +1024,13 @@ class Catalog:
         )
         if soft_empty:
             message += f"（{soft_empty} 点软失败无成员产出）"
-        return CatalogSweepResponse(
+        return OrbitSweepDesignResponse(
             status=ConvergenceState.CONVERGED,
             cause=FailureCause.NONE,
             message=message,
+            members=members,
             points=outcomes,
+            requested_points=len(points),
             family_ids=family_ids,
             succeeded=succeeded,
             failed=failed,

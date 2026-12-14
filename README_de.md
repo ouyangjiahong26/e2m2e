@@ -86,7 +86,7 @@ print(result.initial_state)
 | Aufgabe | Einstieg |
 | --- | --- |
 | Eine Bahn auslegen | `Facade.design_orbit` |
-| Bahnfamilien erzeugen und abfragen | `Catalog.orbit_family_generation`, `Catalog.catalog_query` |
+| Bahnfamilien erzeugen, durchsuchen und abfragen | `Facade.design_orbit`, `Catalog.catalog_query` |
 | Eine Bahn propagieren | `Facade.orbit_propagation` |
 | Einen Transfer auslegen | `Facade.transfer_design`, `Facade.low_thrust_preliminary` |
 | Bahnregelung simulieren | `Facade.control_orbit` |

@@ -86,7 +86,7 @@ print(result.initial_state)
 | Задача | Вход |
 | --- | --- |
 | Проектирование одной орбиты | `Facade.design_orbit` |
-| Генерация и запрос семейств орбит | `Catalog.orbit_family_generation`, `Catalog.catalog_query` |
+| Генерация, сканирование и запрос семейств орбит | `Facade.design_orbit`, `Catalog.catalog_query` |
 | Прогнозирование орбиты | `Facade.orbit_propagation` |
 | Проектирование перелёта | `Facade.transfer_design`, `Facade.low_thrust_preliminary` |
 | Моделирование удержания орбиты | `Facade.control_orbit` |

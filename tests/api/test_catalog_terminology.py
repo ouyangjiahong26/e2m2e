@@ -54,15 +54,13 @@ class TestCatalogTerminology:
         三处能盖上库记录的族名必须落在闭值集内。
         """
         from e2m2e.api.catalog_ingest import _DESIGN_FAMILY_POINT
-        from e2m2e.api.models import DesignOrbitRequest, FamilyGenerationRequest
+        from e2m2e.api.models import OrbitDesignTaskRequest, OrbitFamilySpec
 
         expected = {family for family, _ in _DESIGN_FAMILY_POINT.values()}
-        expected |= {
-            orbit_type.lower() for orbit_type, _ in FamilyGenerationRequest.valid_range_contexts()
-        }
+        expected |= {orbit_type.lower() for orbit_type, _ in OrbitFamilySpec.valid_range_contexts()}
         expected |= {
             orbit_type.lower()
-            for orbit_type, _ in DesignOrbitRequest.valid_range_contexts()
+            for orbit_type, _ in OrbitDesignTaskRequest.valid_range_contexts()
             if orbit_type not in _DESIGN_FAMILY_POINT
         }
         assert expected <= set(RECORD_ORBIT_FAMILIES), (

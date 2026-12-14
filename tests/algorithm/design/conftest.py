@@ -46,7 +46,7 @@ def make_design_request(orbit_type: str, **overrides) -> SimpleNamespace:
     """构造 ``design_orbit`` 的 duck-typed 设计请求。
 
     ``e2m2e.algorithm.design.design_orbit`` 运行期只按属性读取请求（对
-    ``DesignOrbitRequest`` 的类型标注在 TYPE_CHECKING 下）。接口层模型的
+    ``OrbitDesignTaskRequest`` 的类型标注在 TYPE_CHECKING 下）。接口层模型的
     校验与按类型默认值填充由 tests/api 覆盖。本工厂固定算法入口实际读取
     的字段集与公共默认值：字段或默认值语义变动时，本目录的集成测试会
     立即暴露。形状参数默认 None，由调用方按场景显式给定。

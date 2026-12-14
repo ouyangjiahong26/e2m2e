@@ -1,16 +1,17 @@
-"""轨道库（catalog）请求/响应模型与扫描网格维度表。"""
+"""轨道库管理模型与驻留轨道扫描网格。"""
 
 from __future__ import annotations
 
 import math
 from collections.abc import Mapping
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import ConfigDict, Field, model_validator
 
 from e2m2e.status import ConvergenceState, FailureCause
 
+from .family import OrbitFamilySpec
 from .shared import ResultResponse, _ApiModel
 
 __all__ = [
@@ -26,9 +27,8 @@ __all__ = [
     "CatalogTerminologyResponse",
     "CatalogExportRequest",
     "CatalogExportResponse",
-    "CatalogSweepRequest",
-    "CatalogSweepPointOutcome",
-    "CatalogSweepResponse",
+    "OrbitSweepTaskRequest",
+    "OrbitSweepPointOutcome",
 ]
 
 # ---------------------------------------------------------------------------
@@ -296,7 +296,7 @@ class CatalogExportResponse(ResultResponse):
     exported_count: int
 
 
-#: catalog_sweep 各族可作主参数维度的请求字段（条件取值域的单一来源，
+#: 驻留轨道参数扫描各族可作主参数维度的请求字段（条件取值域的单一来源，
 #: ADR 0014 决策 8）：lissajous 只走二维振幅网格（能量窗口不适用），
 #: 其余族一维振幅/近月点维度与能量窗口二选一。
 _SWEEP_GRID_DIMENSIONS: Mapping[str, frozenset[str]] = MappingProxyType(
@@ -310,14 +310,19 @@ _SWEEP_GRID_DIMENSIONS: Mapping[str, frozenset[str]] = MappingProxyType(
         "short_period_orbit": frozenset({"max_amplitudes_km", "jacobi_windows"}),
         "long_period_orbit": frozenset({"max_amplitudes_km", "jacobi_windows"}),
         "horseshoe": frozenset({"max_amplitudes_km", "jacobi_windows"}),
-        "direct_prograde_orbit": frozenset({"max_amplitudes_km"}),
+        "direct_prograde_orbit": frozenset({"max_amplitudes_km", "family_requests"}),
+        "dro": frozenset({"family_requests"}),
+        "low_lunar_orbit": frozenset({"family_requests"}),
+        "resonant_orbit": frozenset({"family_requests"}),
+        "figure_eight": frozenset({"family_requests"}),
+        "ring": frozenset({"family_requests"}),
     }
 )
 
 _SWEEP_TYPE_VALUES_TEXT = "/".join(_SWEEP_GRID_DIMENSIONS)
 
 
-class CatalogSweepRequest(_ApiModel):
+class OrbitSweepTaskRequest(_ApiModel):
     """参数空间扫描批量生成并入库（编排复用 ADR 0029 的 Rust 族生成）。
 
     扫描网格 = 族 × 平动点 × 主参数维度。主参数维度三选一（同传报错）：
@@ -337,9 +342,21 @@ class CatalogSweepRequest(_ApiModel):
     部分参数点失败时已产出的记录保留（ADR 0020 软失败语义）。
     """
 
+    kind: Literal["orbit_sweep"] = Field(
+        default="orbit_sweep",
+        description="设计任务种类：驻留轨道参数扫描",
+    )
     orbit_types: list[str] = Field(
-        min_length=1,
+        default_factory=list,
         description=f"族集合：{_SWEEP_TYPE_VALUES_TEXT}",
+    )
+    family_requests: list[OrbitFamilySpec] | None = Field(
+        default=None,
+        min_length=1,
+        description=(
+            "直接给出已校验的族任务。每项携带完整族参数和默认平动点，"
+            "因此可扫描全部十五个族，并与族延拓使用同一套校验。"
+        ),
     )
     libration_points: list[int] | None = Field(
         default=None,
@@ -386,12 +403,12 @@ class CatalogSweepRequest(_ApiModel):
         if not isinstance(orbit_type, str):
             raise ValueError(f"orbit_type 必须为字符串，当前 {orbit_type!r}")
         try:
-            return tuple(sorted(_SWEEP_GRID_DIMENSIONS[orbit_type]))
+            return tuple(sorted(_SWEEP_GRID_DIMENSIONS[orbit_type] | {"family_requests"}))
         except KeyError as exc:
             raise ValueError(f"不支持的 orbit_type: {orbit_type!r}") from exc
 
     @model_validator(mode="after")
-    def _validate_grid_dimensions(self) -> CatalogSweepRequest:
+    def _validate_grid_dimensions(self) -> OrbitSweepTaskRequest:
         """主参数维度互斥与能量窗口取值域（ADR 0014 决策 8 同源规则）。"""
         amplitude_grid = (
             self.max_amplitudes_km is not None or self.perilune_heights_max_km is not None
@@ -403,6 +420,7 @@ class CatalogSweepRequest(_ApiModel):
                 ("max_amplitudes_km/perilune_heights_max_km", amplitude_grid),
                 ("jacobi_windows", self.jacobi_windows is not None),
                 ("amplitude_ins_km/amplitude_outs_km", lissajous_grid),
+                ("family_requests", self.family_requests is not None),
             )
             if present
         ]
@@ -412,6 +430,26 @@ class CatalogSweepRequest(_ApiModel):
             raise ValueError(
                 "lissajous 二维振幅网格须同时给出 amplitude_ins_km 与 amplitude_outs_km"
             )
+        if self.family_requests is not None and self.orbit_types:
+            raise ValueError("family_requests 与 orbit_types 不能同时给出")
+        if self.family_requests is not None and self.libration_points is not None:
+            raise ValueError("family_requests 与 libration_points 不能同时给出")
+        if self.family_requests is not None and "n_orbits" in self.model_fields_set:
+            raise ValueError("family_requests 的成员上限写在各族请求中，不能同时给出顶层 n_orbits")
+        if self.family_requests is None and not self.orbit_types:
+            raise ValueError("扫描需要 orbit_types 或 family_requests")
+        if self.family_requests is None:
+            for selection in self.orbit_types:
+                dimensions = set(self.supported_grid_dimensions(selection))
+                for field_name, supplied in (
+                    ("max_amplitudes_km", self.max_amplitudes_km is not None),
+                    ("perilune_heights_max_km", self.perilune_heights_max_km is not None),
+                    ("jacobi_windows", self.jacobi_windows is not None),
+                    ("amplitude_ins_km", self.amplitude_ins_km is not None),
+                    ("amplitude_outs_km", self.amplitude_outs_km is not None),
+                ):
+                    if supplied and field_name not in dimensions:
+                        raise ValueError(f"{selection} 不支持扫描维度 {field_name}")
         for window in self.jacobi_windows or ():
             valid_length = len(window) == 2
             finite = all(math.isfinite(value) for value in window)
@@ -422,7 +460,7 @@ class CatalogSweepRequest(_ApiModel):
         return self
 
 
-class CatalogSweepPointOutcome(_ApiModel):
+class OrbitSweepPointOutcome(_ApiModel):
     """扫描单参数点的结局：成功（含软失败）保留 family_id，硬失败保留原因。"""
 
     orbit_type: str
@@ -446,15 +484,15 @@ class CatalogSweepPointOutcome(_ApiModel):
     generated_members: int
 
 
-class CatalogSweepResponse(ResultResponse):
-    """catalog_sweep 输出。
+class OrbitSweepDetails(ResultResponse):
+    """驻留轨道参数扫描的详细结果。
 
     ``succeeded`` 为产出记录的参数点数（含软失败但有成员产出的点）。
     ``failed`` 为硬失败（无产出）参数点数。软失败且零成员的点两者都
     不计，其结局见 ``points`` 逐点状态。
     """
 
-    points: list[CatalogSweepPointOutcome]
+    points: list[OrbitSweepPointOutcome]
     family_ids: list[str] = Field(
         description="成功参数点的生成批次标识列表（成员记录逐条入库，ADR 0045）"
     )
