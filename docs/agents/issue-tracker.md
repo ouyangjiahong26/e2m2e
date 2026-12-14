@@ -140,7 +140,7 @@ Project 未配置时以 issue 的开合与分诊标签为准，不因为没有�
 
 GitHub Release 的正文不能直接用自动生成的 notes，Agent 必须重写发布说明，写法
 遵循 `CONTRIBUTING.md` 的正文写作约定。tag 触发的工作流会用
-`docs/releases/<tag>.md` 创建或更新 Release 并读回核验正文逐字相同。起草时复制 `docs/releases/TEMPLATE.md`，不要把模板文件上传为正文。
+`docs/releases/<tag>.md` 创建或更新 Release 并读回核验正文逐字相同
 （`ci/release/publish.py`），因此发版说明以仓库里的源文件为准：
 
 1. 受众是升级到本版本的调用方。他们最关心三件事：有什么新能力、升级会不会
@@ -159,6 +159,8 @@ GitHub Release 的正文不能直接用自动生成的 notes，Agent 必须重�
    `(ADR 0054, #725, #762)`。无法确证对应关系的条目宁缺 PR 号、不得猜。
 5. 节尾追加空行、`---`、空行与
    `**Full Changelog**: https://github.com/ouyangjiahong26/e2m2e/compare/<上一版本>...<本版本>`。
+
+起草时复制 `docs/releases/TEMPLATE.md` 改名为 `vX.Y.Z.md`，不要把模板文件当作正文上传。
 
 禁止把 PR 列表、commit 列表或自动生成的 notes 当作最终发布说明。
 

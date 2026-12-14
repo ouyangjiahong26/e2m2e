@@ -27,10 +27,16 @@ GitHub Release，并在发布后读回核验。`TEMPLATE.md` 只用于起草，�
 python3 ci/release/validate.py --tag v5.13.0
 ```
 
-不访问网络的发布计划检查：
+只读源文件、不联网的检查：
 
 ```bash
-python3 ci/release/publish.py --plan --tag v5.13.0 --dist dist
+python3 ci/release/publish.py --release --dry-run --tag v5.13.0
+```
+
+判定 PyPI 上的上传计划，先在 `dist/` 备好 wheel，`--dry-run` 跳过网络：
+
+```bash
+python3 ci/release/publish.py --plan --dry-run --tag v5.13.0 --dist dist
 ```
 
 发布前，维护者核对 `smoke-release` 生成的证据目录，再手动批准 `publish` 作业。
