@@ -114,7 +114,7 @@ def _add_field_option(parser: argparse.ArgumentParser, name: str, field: Any) ->
 def _build_tool_subparser(
     sub: argparse._SubParsersAction, facade: Facade, command: str, info: ToolInfo
 ) -> None:
-    # 属主解析跨暴露类（ADR 0043）：方法可能定义在 catalog/spatiography 类上。
+    # 属主解析跨暴露类（ADR 0043）：方法可能定义在 Facade 或 Catalog 类上。
     method = resolve_tool_method(facade, info.name)
     if method is None:  # pragma: no cover - 清单与方法同源，防御分支
         raise LookupError(f"工具清单条目无属主：{info.name}")

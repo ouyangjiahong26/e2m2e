@@ -35,7 +35,7 @@ from ...data.constants.bodies import MOON
 from ...data.constants.datums import Datum
 from ...exceptions import PropagationFailure
 from ...status import ConvergenceState, FailureCause, ResultStatus
-from ..spatiography.scales import soi_laplace_moon
+from ..scales import soi_laplace_moon
 from .bplane import (
     AsymptoteParams,
     BPlaneParams,
@@ -61,9 +61,9 @@ __all__ = [
 _MU_MOON: float = Datum.DE421.moon_gm
 #: 月球平均半径 (km)。
 _R_MOON_KM: float = MOON.require_mean_radius_km()
-#: 月球影响球半径 (km)：Laplace–Tisserand 代理 rho_SOI（单一来源为 spatiography 的
-#: ``soi_laplace_moon``，与 atlas 的 "Moon SOI (Laplace-Tisserand)" 定义一致。
-#: 复算值 66010 km）。出发模式用它判定交接点是否落在月交会可行域内（#698）。
+#: 月球影响球半径 (km)：Laplace–Tisserand 代理 rho_SOI，来自主仓库通用尺度函数
+#: ``soi_laplace_moon``。复算值 66010 km。出发模式用它判定交接点是否落在月交会
+#: 可行域内（#698）。
 _R_SOI_MOON_KM: float = soi_laplace_moon()
 #: 地球引力参数 GM_earth (km^3/s^2)。
 _MU_EARTH: float = Datum.WGS84.earth_gm

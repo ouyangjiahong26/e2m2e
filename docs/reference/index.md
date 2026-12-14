@@ -2,13 +2,12 @@
 
 参考层由源码 docstring 与 Pydantic 字段描述在构建时生成，构建机不导入项目本体。每页一个模块，页内按类与函数分节，签名是源码里的真实签名，字段说明来自 `Field(description=...)`。页面不可手工编辑，改动源码后重新构建即更新。
 
-## 先看三个暴露类
+## 先看两个暴露类
 
 | 类 | 内容 |
 | --- | --- |
 | [Facade](/reference/api/e2m2e/api/facade.html) | 一档任务入口：设计、保持、转移、传播、坐标转换、值域清单 |
 | [Catalog](/reference/api/e2m2e/api/catalog.html) | 轨道族生成与库操作 |
-| [Spatiography](/reference/api/e2m2e/api/spatiography.html) | 分区、边界、共振产品与宿命图 |
 
 ## 请求与响应模型
 
@@ -21,7 +20,6 @@
 - [传播](/reference/api/e2m2e/api/models/propagation.html)
 - [转移](/reference/api/e2m2e/api/models/transfer.html)
 - [坐标转换](/reference/api/e2m2e/api/models/spacetime.html)
-- [分区](/reference/api/e2m2e/api/models/spatiography.html)
 - [轨道库](/reference/api/e2m2e/api/models/catalog.html)
 - [值域](/reference/api/e2m2e/api/models/ranges.html)
 

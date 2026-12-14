@@ -12,15 +12,16 @@ import math
 
 import numpy as np
 import pytest
-from kernel_helpers import requires_native_symbols
-
-from e2m2e.algorithm.spatiography.cartography import (
+from fate_da_helpers import (
     ECLIPSE_EPOCH_SCENARIO,
     elements_to_state,
+    elements_to_state_da,
+    hill_radius_earth,
+    hill_radius_moon,
 )
-from e2m2e.algorithm.spatiography.constants import PRIMER_DEFAULTS as C
-from e2m2e.algorithm.spatiography.da_cartography import elements_to_state_da
-from e2m2e.algorithm.spatiography.scales import hill_radius_earth, hill_radius_moon
+from kernel_helpers import requires_native_symbols
+
+from e2m2e.data.constants import PRIMER_DEFAULTS as C
 from e2m2e.integrators import (
     Da,
     da_init_py,

@@ -691,14 +691,14 @@ class TestToolFailureExceptionDetails:
 class TestFacadeToolInventory:
     """接口类拆分后的工具清单（ADR 0043）：Facade 组合根扫多个暴露类。"""
 
-    def test_inventory_counts_twenty_two_implemented_tools(self):
+    def test_inventory_counts_sixteen_implemented_tools(self):
         inventory = tool_inventory(Facade())
-        assert len(inventory) == 22
+        assert len(inventory) == 16
         assert all(tool.status == "implemented" for tool in inventory)
+        assert not any(tool.name.startswith("spatiography_") for tool in inventory)
 
     def test_each_class_keeps_its_domain(self):
         from e2m2e.api.catalog import Catalog
-        from e2m2e.api.spatiography import Spatiography
 
         facade = Facade()
         # Facade 留任务级七方法 + 请求侧值域清单（ADR 0043 决策 1，valid_ranges
@@ -723,17 +723,10 @@ class TestFacadeToolInventory:
             "catalog_sweep",
             "orbit_family_generation",
         }
-        assert set(mcp_tools(Spatiography())) == {
-            "spatiography_scales",
-            "spatiography_classify",
-            "spatiography_interval_classify",
-            "spatiography_boundaries",
-            "spatiography_resonance_atlas",
-            "spatiography_dynamical_map",
-        }
-        # 组合根把两类作为实例暴露给进程内调用方（ADR 0043 决策 2/3）
+        # 组合根把轨道库作为实例暴露给进程内调用方，分区分析已迁出主仓库
         assert isinstance(facade.catalog, Catalog)
-        assert isinstance(facade.spatiography, Spatiography)
+        assert not hasattr(facade, "spatiography")
+        assert set(facade.exposed_apis) == {facade, facade.catalog}
 
 
 class TestFacadeTransferTopN:

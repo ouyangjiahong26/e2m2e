@@ -63,7 +63,7 @@
 | 0038 | IAS15 integrator and force-model parametric variational equations (ASSIST-derived); MERCURIUS not adopted | Adopted |
 | 0039 | Shared-kernel leaf modules at the package root | Adopted (implemented; MBSE clauses superseded by ADR 0086) |
 | 0040 | transfer_design converged trajectory: unified synodic-frame contract with trajectory_times | Adopted (implemented) |
-| 0041 | spatiography — cislunar partition (Primer) analytic core: five-province taxonomy, [primer] constants, scales/classify/boundaries tools | Adopted (implemented) |
+| 0041 | spatiography — cislunar partition (Primer) analytic core: five-province taxonomy, [primer] constants, scales/classify/boundaries tools | Adopted (implemented; capability moved to e2m2e-spatiography 2026-12-14, see revision) |
 | 0042 | orbit taxonomy — 42-label classification of CR3BP periodic orbits: STK CODE vocabulary, self-defined analytic criteria, ingest stamping and response enrichment | Adopted (implemented; decision 5 tool-count clause superseded by ADR 0043/0044; label table relocated by ADR 0044) |
 | 0043 | 接口类拆分，Facade 只留任务级方法，轨道库与 spatiography 各自成类 | 已采纳（已实现） |
 | 0044 | 术语清单暴露，闭值集经单一注册工具出库 | 已采纳（已实现） |

@@ -15,7 +15,7 @@
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![cislunarspace.cn](https://img.shields.io/badge/cislunarspace.cn-Leitfaden-16213e)](https://cislunarspace.cn)
 
-e2m2e ist ein Algorithmus-Werkzeugkasten für den zislunaren Raum. Er führt die Aufgabensteuerung in Python, die numerische Berechnung in Rust und die Ephemeridendaten von SPICE hinter einer Schnittstelle zusammen, für Bahnauslegung, Propagation, Transfers, Bahnregelung, Koordinatentransformationen, den Orbitkatalog und die Bereichsanalyse des zislunaren Raums.
+e2m2e ist ein Algorithmus-Werkzeugkasten für den zislunaren Raum. Er führt die Aufgabensteuerung in Python, die numerische Berechnung in Rust und die Ephemeridendaten von SPICE hinter einer Schnittstelle zusammen, für Bahnauslegung, Propagation, Transfers, Bahnregelung, Koordinatentransformationen und den Orbitkatalog.
 
 Der Haupteinstieg ist `Facade`. Dieselben Werkzeuge stehen über CLI, MCP und GUI-Sidecar bereit. Alle vier Einstiege teilen eine Werkzeugliste und einen Satz Anforderungsmodelle, daher werden die Parameterbeschreibungen nicht getrennt gepflegt.
 
@@ -26,7 +26,7 @@ Für Entwickler, die Algorithmen für zislunare Bahnen aus einem Python-Programm
 - Bahnauslegung und Erzeugung von Bahnfamilien in CR3BP, einschließlich Halo, NRHO, DRO, Lyapunov, Lissajous, niedrigen Mondbahnen und erdnahen Bahntypen.
 - Ephemeridenkorrektur, Bahnpropagation, Zustandsübergangsmatrizen, Ereigniserkennung und Kraftmodelle hoher Genauigkeit.
 - Lambert, Transfers mit niedriger Energie, Vorentwurf mit niedrigem Schub, MGA-Gitternetzsuche und Verfeinerung von Transferketten.
-- Simulation der Bahnregelung, Raum-Zeit-Koordinatentransformationen, Orbitkatalog und Bereichsanalyse des zislunaren Raums.
+- Simulation der Bahnregelung, Raum-Zeit-Koordinatentransformationen und Orbitkatalog.
 
 Die unterstützte Nutzung von e2m2e setzt voraus, dass Sie die SPICE-Kernel gemäß dem Installationsleitfaden vorbereiten.
 
@@ -91,7 +91,6 @@ print(result.initial_state)
 | Einen Transfer auslegen | `Facade.transfer_design`, `Facade.low_thrust_preliminary` |
 | Bahnregelung simulieren | `Facade.control_orbit` |
 | Koordinaten und Zeit transformieren | `Facade.spacetime_transform` |
-| Zislunare Bereiche analysieren | `Spatiography` |
 
 Die vollständige Werkzeugliste erzeugt `tool_inventory(Facade())`. Aufrufer sollen keine zweite feste Liste pflegen. Dieselben Anforderungsmodelle erzeugen die CLI-Hilfe und das MCP-Schema.
 
@@ -138,7 +137,7 @@ Sidecar, MCP und CLI nutzen dieselben Werkzeugmetadaten und denselben textuellen
 
 ## Dokumentation und Quellaufbau
 
-Die Dokumentationsseite ist nach Aufgaben gegliedert und behandelt Installation, Bahnauslegung, Propagation, Transfers, Kataloge, Bereichsanalyse, Koordinatentransformationen und Fehlersuche:
+Die Dokumentationsseite ist nach Aufgaben gegliedert und behandelt Installation, Bahnauslegung, Propagation, Transfers, Kataloge, Koordinatentransformationen und Fehlersuche:
 
 ```bash
 make docs

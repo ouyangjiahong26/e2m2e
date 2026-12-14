@@ -23,11 +23,11 @@ Windows 测试 60 分钟），任务结束后先读它的输出再判断。等�
 
 ## Project Overview
 
-`e2m2e`（Earth to Moon, Moon to Earth）是地月空间算法工具集，覆盖 CR3BP 任务轨道与轨道族、星历传播、转移设计、轨道保持、时空坐标转换、轨道库和地月空间分区分析。Python API 编排领域逻辑，Rust/PyO3 扩展 `e2m2e._integrators` 承担数值密集路径。
+`e2m2e`（Earth to Moon, Moon to Earth）是地月空间算法工具集，覆盖 CR3BP 任务轨道与轨道族、星历传播、转移设计、轨道保持、时空坐标转换和轨道库。Python API 编排领域逻辑，Rust/PyO3 扩展 `e2m2e._integrators` 承担数值密集路径。
 
 调用方入口：
 
-- 进程内：`from e2m2e.api import Facade`，并通过 `Facade().catalog`、`Facade().spatiography` 使用轨道库和分区能力。
+- 进程内：`from e2m2e.api import Facade`，并通过 `Facade().catalog` 使用轨道库能力。地月空间分区分析已迁至独立仓库 `ouyangjiahong26/e2m2e-spatiography`。
 - CLI：`e2m2e <工具名>`。部署命令为 `e2m2e mcp-serve` 和 `e2m2e serve-stdio`。
 - MCP 与 GUI sidecar 的工具面、请求模型和描述均从同一接口元数据派生。
 
@@ -40,7 +40,7 @@ Windows 测试 60 分钟），任务结束后先读它的输出再判断。等�
 1. `e2m2e/data/`：常数、SPICE 内核、帧数据、模板、通用类型和轨道库。
 2. `crates/` 数值层：传播、力模型、SPICE FFI、水平集/HJB，以及 `e2m2e._integrators` 的 PyO3 绑定。
 3. `e2m2e/algorithm/`：构造领域问题、选择轨道族和约束、调用数值后端、解释结果。
-4. `e2m2e/api/`：Facade、Catalog、Spatiography、Pydantic 边界和传输适配器。
+4. `e2m2e/api/`：Facade、Catalog、Pydantic 边界和传输适配器。
 5. `e2m2e/tools/`：日志等辅助能力。
 
 包根的 `exceptions.py`、`status.py`、`spice_ext.py`、`integrators.py` 是共享叶模块，不得导入任何业务层。
@@ -53,7 +53,7 @@ Windows 测试 60 分钟），任务结束后先读它的输出再判断。等�
 
 ```mermaid
 flowchart LR
-    Caller[进程内调用方] --> F[Facade / Catalog / Spatiography]
+    Caller[进程内调用方] --> F[Facade / Catalog]
     Transport[CLI / MCP / sidecar] --> E[execution.execute_tool]
     E --> V[mcp.envelope 参数校验与异常翻译]
     V --> F
@@ -73,7 +73,7 @@ flowchart LR
 | 路径 | 用途 |
 |---|---|
 | `e2m2e/data/` | 常数、内核、帧、模板、类型、catalog，`constants/constants.toml` 是物理常量源文件 |
-| `e2m2e/algorithm/` | design、family、dynamics、forces、solver、transfer、coordinate、manifold、station_keeping、spatiography 等编排 |
+| `e2m2e/algorithm/` | design、family、dynamics、forces、solver、transfer、coordinate、manifold、station_keeping 等编排 |
 | `e2m2e/api/` | `facade.py`、`models/`、`execution.py`、MCP、CLI、sidecar 和配置 |
 | `e2m2e/tools/` | 日志等辅助工具 |
 | `crates/` | Rust workspace，`cspice-rs`/`cspice-rs-sys` 绑定来自 git 依赖 cislunarspace/cspice-rs（ADR 0057），无本地 vendor |
@@ -128,7 +128,7 @@ make clean-tests
 - 核心同步。异步只放传输层。MCP 短任务用 `anyio.to_thread`，长任务用 worker 进程。进度回调形状为 `cb(fraction, message)`，进度回调失败不得中断计算。Rust 长计算用 `py.allow_threads`，可用 Rayon 并行。
 - 通过 `Config` 注入运行环境，不新增全局单例。`Config.to_payload/from_payload` 是 worker 跨进程的约定，未知字段必须拒绝。catalog 的 `records/*.json + *.npz` 是事实来源，`catalog.db` 是可重建索引。目录配置和自动入库都必须由调用方显式开启。
 - 物理常量只改 `e2m2e/data/constants/constants.toml`，让 Python loader 和 Rust build script 同步生成。动力学基准使用研究级容差，筛选和测试使用筛选级容差，不把长弧/密网格塞入默认 pytest。
-- 新增工具分四步。第一步做算法实现。第二步给 `Facade`/`Catalog`/`Spatiography` 的方法加 `@mcp_exposed(request_model=...)`。第三步检查 `tool_inventory()` 派生面。第四步补接口行为测试。不要在 MCP、CLI、sidecar 中复制业务逻辑。
+- 新增工具分四步。第一步做算法实现。第二步给 `Facade`/`Catalog` 的方法加 `@mcp_exposed(request_model=...)`。第三步检查 `tool_inventory()` 派生面。第四步补接口行为测试。不要在 MCP、CLI、sidecar 中复制业务逻辑。
 - 注释、docstring、commit、Issue、PR 和 Agent brief 的语言由作者按篇自选，同一篇内一致，面向调用方的行为变化更新 `CHANGELOG.md`。ADR 是决策快照，后续变化追加修订或新开递增 ADR，不改写历史结论。
 - Issue/PR 正文、AI 生成的评论、commit body 与 CHANGELOG 条目按 `CONTRIBUTING.md` 的“正文写作约定”写：完整叙述回答固定问题集、平实句子、少特殊符号、细节不进折叠区。开单与 PR 模板已内联固定小标题，Issue 模板的 `labels` 字段在创建时自动打 `type/*` 标签。
 - AI 标记只加在 issue 与 PR 的标题上，形式为 `[AI Generated][<类型>]` 前缀，见 `docs/agents/issue-tracker.md`。提交标题不加标记，评论不写署名。

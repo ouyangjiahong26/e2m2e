@@ -15,7 +15,7 @@
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![cislunarspace.cn](https://img.shields.io/badge/cislunarspace.cn-%E5%9C%B0%E6%9C%88%E7%A9%BA%E9%96%93%E5%85%A5%E9%96%80%E6%8C%87%E5%8D%97-16213e)](https://cislunarspace.cn)
 
-e2m2e 是一個地月空間演算法工具集。它把 Python 的任務編排、Rust 的數值計算和 SPICE 星曆資料接在同一套介面上，用於軌道設計、傳播、轉移、軌道維持、座標轉換、軌道庫和地月空間分區分析。
+e2m2e 是一個地月空間演算法工具集。它把 Python 的任務編排、Rust 的數值計算和 SPICE 星曆資料接在同一套介面上，用於軌道設計、傳播、轉移、軌道維持、座標轉換和軌道庫。
 
 主要呼叫入口是 `Facade`。同一套工具也可以透過 CLI、MCP 或 GUI sidecar 使用。四種入口共用工具清單和請求模型，因此參數說明不需要分別維護。
 
@@ -26,7 +26,7 @@ e2m2e 是一個地月空間演算法工具集。它把 Python 的任務編排、
 - CR3BP 軌道設計和軌道族生成，包括 Halo、NRHO、DRO、Lyapunov、Lissajous、低月軌和近地軌道等類型。
 - 星曆修正、軌道傳播、狀態轉移矩陣、事件偵測和高保真力模型。
 - Lambert、低能量轉移、低推力預設計、MGA 網格搜尋和轉移鏈精化。
-- 軌道維持模擬、時空座標轉換、軌道 catalog 和地月空間分區分析。
+- 軌道維持模擬、時空座標轉換和軌道 catalog。
 
 e2m2e 的受支援使用方式要求先按安裝指南準備 SPICE 核心。
 
@@ -91,7 +91,6 @@ print(result.initial_state)
 | 轉移設計 | `Facade.transfer_design`、`Facade.low_thrust_preliminary` |
 | 軌道維持 | `Facade.control_orbit` |
 | 座標和時空轉換 | `Facade.spacetime_transform` |
-| 地月空間分區 | `Spatiography` |
 
 完整工具清單由 `tool_inventory(Facade())` 生成，不要在呼叫端複製一份固定清單。工具的請求模型同時生成 CLI 說明和 MCP schema。
 
@@ -138,7 +137,7 @@ sidecar 與 MCP、CLI 使用相同的工具中繼資料和文字信封。大陣�
 
 ## 文件與原始碼
 
-文件站依任務組織，涵蓋安裝、軌道設計、傳播、轉移、軌道庫、分區、座標轉換和疑難排解：
+文件站依任務組織，涵蓋安裝、軌道設計、傳播、轉移、軌道庫、座標轉換和疑難排解：
 
 ```bash
 make docs

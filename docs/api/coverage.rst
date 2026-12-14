@@ -12,7 +12,7 @@
 
 - 安装、快速开始、概念与约定。
 - 轨道设计、星历传播、轨道保持、转移设计。
-- 轨道库、空间分区、坐标转换。
+- 轨道库、坐标转换。
 - 调用方式、研究级能力、排错。
 
 首页是 ``docs/index.md``，参考入口是 ``docs/reference/index.md``。术语表由
@@ -55,8 +55,8 @@ docstring，以及 Pydantic 字段的名称、类型、缺省值与
 工具面覆盖
 ----------
 
-工具名与参数模型以 ``tool_inventory(Facade())`` 为准，共 22 个，分属
-``Facade``、``Catalog`` 与 ``Spatiography``。
+工具名与参数模型以 ``tool_inventory(Facade())`` 为准，共 16 个，分属
+``Facade`` 与 ``Catalog``。
 
 .. list-table:: 工具面文档覆盖
    :header-rows: 1
@@ -113,24 +113,6 @@ docstring，以及 Pydantic 字段的名称、类型、缺省值与
    * - ``catalog_sweep``
      - ``Catalog``
      - ``docs/guide/catalog.md``
-   * - ``spatiography_scales``
-     - ``Spatiography``
-     - ``docs/guide/spatiography.md``
-   * - ``spatiography_classify``
-     - ``Spatiography``
-     - ``docs/guide/spatiography.md``
-   * - ``spatiography_interval_classify``
-     - ``Spatiography``
-     - ``docs/guide/spatiography.md``
-   * - ``spatiography_boundaries``
-     - ``Spatiography``
-     - ``docs/guide/spatiography.md``
-   * - ``spatiography_resonance_atlas``
-     - ``Spatiography``
-     - ``docs/guide/spatiography.md``
-   * - ``spatiography_dynamical_map``
-     - ``Spatiography``
-     - ``docs/guide/spatiography.md``
 
 算法层三块对外能力在 ``docs/guide/research.md``，签名与内部结构在生成页
 ``docs/reference/api/e2m2e/algorithm/`` 下。

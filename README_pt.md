@@ -15,7 +15,7 @@
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![cislunarspace.cn](https://img.shields.io/badge/cislunarspace.cn-guia-16213e)](https://cislunarspace.cn)
 
-e2m2e é um conjunto de algoritmos para o espaço cislunar. Reúne a orquestração de tarefas em Python, o cálculo numérico em Rust e os dados de efemérides do SPICE em uma única interface, para projeto de órbitas, propagação, transferências, manutenção orbital, transformações de coordenadas, catálogo de órbitas e análise de regiões do espaço cislunar.
+e2m2e é um conjunto de algoritmos para o espaço cislunar. Reúne a orquestração de tarefas em Python, o cálculo numérico em Rust e os dados de efemérides do SPICE em uma única interface, para projeto de órbitas, propagação, transferências, manutenção orbital, transformações de coordenadas e catálogo de órbitas.
 
 O ponto de entrada principal é `Facade`. As mesmas ferramentas estão disponíveis pela CLI, MCP e pelo sidecar GUI. As quatro entradas compartilham um único inventário de ferramentas e um único conjunto de modelos de requisição, portanto a documentação dos parâmetros não é mantida em separado.
 
@@ -26,7 +26,7 @@ Destinado a desenvolvedores que precisam de algoritmos de órbitas cislunares a 
 - Projeto de órbitas CR3BP e geração de famílias de órbitas, incluindo os tipos Halo, NRHO, DRO, Lyapunov, Lissajous, órbitas lunares baixas e órbitas próximas da Terra.
 - Correção com efemérides, propagação de órbitas, matrizes de transição de estado, detecção de eventos e modelos de forças de alta fidelidade.
 - Lambert, transferências de baixa energia, projeto preliminar de baixo empuxo, busca em grade MGA e refinamento de cadeias de transferência.
-- Simulação da manutenção orbital, transformações de coordenadas espaço-temporais, catálogo de órbitas e análise de regiões do espaço cislunar.
+- Simulação da manutenção orbital, transformações de coordenadas espaço-temporais e catálogo de órbitas.
 
 O uso suportado do e2m2e exige preparar antes os kernels SPICE conforme o guia de instalação.
 
@@ -91,7 +91,6 @@ print(result.initial_state)
 | Projetar uma transferência | `Facade.transfer_design`, `Facade.low_thrust_preliminary` |
 | Simular a manutenção orbital | `Facade.control_orbit` |
 | Transformar coordenadas e tempo | `Facade.spacetime_transform` |
-| Analisar regiões cislunares | `Spatiography` |
 
 O inventário completo de ferramentas é gerado por `tool_inventory(Facade())`. Quem chama não deve manter uma segunda lista fixa. Os mesmos modelos de requisição geram a ajuda da CLI e o esquema MCP.
 
@@ -138,7 +137,7 @@ O sidecar, o MCP e a CLI usam os mesmos metadados de ferramentas e o mesmo envel
 
 ## Documentação e organização do código
 
-O site de documentação é organizado por tarefa e cobre instalação, projeto de órbitas, propagação, transferências, catálogos, análise de regiões, transformações de coordenadas e solução de problemas:
+O site de documentação é organizado por tarefa e cobre instalação, projeto de órbitas, propagação, transferências, catálogos, transformações de coordenadas e solução de problemas:
 
 ```bash
 make docs

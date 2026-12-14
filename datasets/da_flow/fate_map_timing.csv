@@ -1,5 +1,0 @@
-span_days,order,step_s,profile,da_cell_s,direct_point_s,break_even_points,n_steps,max_position_error_km
-0.25,2,600,release,2.514680e-02,7.340000e-05,342.599,36,3.250e-05
-0.25,4,600,release,1.195581e-01,7.340000e-05,1628.857,36,3.250e-05
-1,2,600,release,9.314850e-02,1.647000e-04,565.565,144,3.151e-04
-1,4,600,release,5.348780e-01,1.647000e-04,3247.590,144,3.151e-04
