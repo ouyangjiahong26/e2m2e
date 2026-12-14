@@ -146,7 +146,7 @@ make docs
 
 設計判断の記録は [docs/adr/](docs/adr/)、用語は [GLOSSARY.md](GLOSSARY.md) にあります。ソースを読み始めるには[リポジトリの案内](docs/guide/concepts.md)が役立ちます。
 
-リポジトリの層は次のとおりです。`e2m2e/data/` が定数とカーネルデータを提供し、Rust の crate が数値計算の経路を担い、`e2m2e/algorithm/` が領域の問題を編成し、`e2m2e/api/` が呼び出し境界を定めます。`e2m2e/mbse/` は独立したシステムズエンジニアリングのモデル用サブシステムです。
+リポジトリの層は次のとおりです。`e2m2e/data/` が定数とカーネルデータを提供し、Rust の crate が数値計算の経路を担い、`e2m2e/algorithm/` が領域の問題を編成し、`e2m2e/api/` が呼び出し境界を定めます。
 
 ## 開発と検証
 

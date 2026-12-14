@@ -43,9 +43,9 @@ Windows 测试 60 分钟），任务结束后先读它的输出再判断。等�
 4. `e2m2e/api/`：Facade、Catalog、Spatiography、Pydantic 边界和传输适配器。
 5. `e2m2e/tools/`：日志等辅助能力。
 
-`e2m2e/mbse/` 是独立的系统工程模型子系统，不属于上述调用链。包根只做惰性导出：`import e2m2e` 不加载它，首次访问 `e2m2e.mbse` 时才导入。模型的受管生成文件提交在 `docs/reference/mbse/generated`，由 `make mbse` 重新生成，`make check` 的漂移门禁比对这些文件与模型源文件。包根的 `exceptions.py`、`status.py`、`spice_ext.py`、`integrators.py` 是共享叶模块，不得导入任何业务层。
+包根的 `exceptions.py`、`status.py`、`spice_ext.py`、`integrators.py` 是共享叶模块，不得导入任何业务层。
 
-硬门禁在 `scripts/check_layer_imports.py`：`data` 不得依赖 `algorithm/api/tools/integrators/mbse`，`algorithm` 不得依赖 `api/tools/mbse`，`api` 不得依赖 `tools/mbse`。新增 import 前先检查这一边界。
+硬门禁在 `scripts/check_layer_imports.py`：`data` 不得依赖 `algorithm/api/tools/integrators`，`algorithm` 不得依赖 `api/tools`，`api` 不得依赖 `tools`。新增 import 前先检查这一边界。
 
 算法层通常由 Python 构造和编排问题，积分、力模型、族生成、打靶和搜索等性能敏感路径由 Rust 实现。仓库仍保留显式选择的 SciPy 路径，不要把“Rust 快速路径”误改成无条件替换。Rust 扩展要求在使用处校验 ABI 和符号，缺失时抛错，不得静默回退到 Python/scipy。
 
@@ -76,9 +76,8 @@ flowchart LR
 | `e2m2e/algorithm/` | design、family、dynamics、forces、solver、transfer、coordinate、manifold、station_keeping、spatiography 等编排 |
 | `e2m2e/api/` | `facade.py`、`models/`、`execution.py`、MCP、CLI、sidecar 和配置 |
 | `e2m2e/tools/` | 日志等辅助工具 |
-| `e2m2e/mbse/` | 独立的需求、架构、数据和图表模型，包根惰性加载，生成文件在 `docs/reference/mbse/generated` |
 | `crates/` | Rust workspace，`cspice-rs`/`cspice-rs-sys` 绑定来自 git 依赖 cislunarspace/cspice-rs（ADR 0057），无本地 vendor |
-| `tests/` | 按 data、numerical、algorithm、api、tools、mbse、`_meta` 镜像分层 |
+| `tests/` | 按 data、numerical、algorithm、api、tools、`_meta` 镜像分层 |
 | `scripts/` | 构建资源下载、架构检查、基线生成、benchmark 和手工诊断 |
 | `scripts/research/` | 研究脚本及其共享定义包 `dro_model`，复现研究结论，含结果文件与 manifest 的读写。不进入 `e2m2e` 包，不提供公开接口、MCP、CLI 或 catalog 入口。重计算放这里，默认 pytest 不跑长弧 |
 | `tools/assets/` | README 品牌资产的矢量母版与位图生成工具链，需要 Node 与 npm，用法见该目录 README |
@@ -106,7 +105,6 @@ make docs           # 生成参考层并构建 VuePress 站点到 public/
 make dist           # 构建当前平台 wheel 到 dist/（内部发行文件，不发 sdist）
 make publish        # 上传 dist/ 的 wheel 到项目级 PyPI 包仓库（需 GITLAB_TOKEN）
 make catalog-baseline
-make mbse           # 重新生成 MBSE 受管生成文件与漂移清单
 make clean-tests
 ```
 
@@ -167,7 +165,7 @@ make clean-tests
 - 默认 pytest 集不放长弧、密网格与发行用的图，这类重负载验证归 `scripts/` 的手工诊断与 benchmark。套件不设机器强制的单用例时长上限。
 - 按物理定义、解析解、守恒量、对称性和文献公式验收。不把外部软件运行时输出当 oracle。文献数值区分定义性（论文采用的常数、系数、可复算表值，可断言并记录复现陷阱）与结果性（他人仿真输出，仅 docstring 人工对照，禁入断言）。oracle 类别词汇见 ADR 0055。协议字节、闭式公式等固定值可以验证，但不要用脆弱的实现细节或复制同一实现的断言替代行为测试。
 - Python 覆盖率配置为 branch coverage、`fail_under = 55`，需显式运行 `uv run --no-sync python -m pytest --cov` 才启用。`make test` 本身不带 `--cov`。修改行为时先补最小真实调用或回归测试，并运行受影响测试、`make check`。跨层约定变化再扩大到 `make test`。
-- `_meta` 测试守护层级相关约定、常量来源、Rust ABI、共享叶 re-export、原生符号门、MBSE 生成文件漂移和测试残留。它们都是静态检查，`make check` 与 CI 的 `lint` 作业会运行 `tests/_meta`，不需要 Rust 扩展与内核。主标记守恒不在其中，它由收集钩子承担，任何一次运行都生效。
+- `_meta` 测试守护层级相关约定、常量来源、Rust ABI、共享叶 re-export、原生符号门和测试残留。它们都是静态检查，`make check` 与 CI 的 `lint` 作业会运行 `tests/_meta`，不需要 Rust 扩展与内核。主标记守恒不在其中，它由收集钩子承担，任何一次运行都生效。
 
 ## 写作要求
 

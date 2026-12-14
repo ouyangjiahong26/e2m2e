@@ -146,7 +146,7 @@ make docs
 
 架构决策见 [docs/adr/](docs/adr/)，术语见 [GLOSSARY.md](GLOSSARY.md)。源码阅读可以从 [仓库导读](docs/guide/concepts.md) 开始。
 
-仓库中的分层关系是：`e2m2e/data/` 提供常数和内核数据，Rust crates 承担数值路径，`e2m2e/algorithm/` 编排领域问题，`e2m2e/api/` 提供调用边界。`e2m2e/mbse/` 是独立的系统工程模型子系统。
+仓库中的分层关系是：`e2m2e/data/` 提供常数和内核数据，Rust crates 承担数值路径，`e2m2e/algorithm/` 编排领域问题，`e2m2e/api/` 提供调用边界。
 
 ## 开发与验证
 

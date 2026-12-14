@@ -61,3 +61,10 @@ HEAD is the product baseline.
 - Top-level layout: data/algorithm/api/tools + integrators.py + mbse +
   _integrators.
 - Migration proceeds in dependency-order batches, each batch regression-tested.
+
+## Revision (2026-12-14, ADR 0086)
+
+The MBSE subsystem has left the product repository. The e2m2e package now
+contains the data, numerical, algorithm, API and tools layers, the
+`integrators.py` facade and its extension. The earlier statement that `mbse`
+belongs in the top-level package layout is historical and no longer applies.

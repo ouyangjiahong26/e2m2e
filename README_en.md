@@ -146,7 +146,7 @@ make docs
 
 Architecture decisions are in [docs/adr/](docs/adr/), domain terms are in [GLOSSARY.md](GLOSSARY.md), and the [repository tour](docs/guide/concepts.md) is a good starting point for reading the source.
 
-The layers are: `e2m2e/data/` provides constants and kernel data, the Rust crates provide numerical paths, `e2m2e/algorithm/` orchestrates domain problems, and `e2m2e/api/` defines the caller boundary. `e2m2e/mbse/` is an independent systems-engineering model subsystem.
+The layers are: `e2m2e/data/` provides constants and kernel data, the Rust crates provide numerical paths, `e2m2e/algorithm/` orchestrates domain problems, and `e2m2e/api/` defines the caller boundary.
 
 ## Development and checks
 

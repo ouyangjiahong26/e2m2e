@@ -21,8 +21,8 @@ OUTPUT = ROOT / "docs" / "reference" / "api"
 GLOSSARY = ROOT / "GLOSSARY.md"
 GLOSSARY_PAGE = ROOT / "docs" / "glossary.md"
 
-# 站点收录范围与 Sphinx 时期一致：mbse 是独立子系统，data 是常数与内核目录。
-SKIP_PARTS = {"mbse", "data", "__pycache__"}
+# data 是常数与内核目录，不生成调用方参考页。
+SKIP_PARTS = {"data", "__pycache__"}
 SKIP_FILES = {"_rust_abi.py"}
 
 _ROLE_RE = re.compile(r":(?:class|meth|func|mod|attr|data|exc|obj|doc|ref):`([^`]+)`")

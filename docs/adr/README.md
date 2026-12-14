@@ -33,7 +33,7 @@
 | 0008 | Revoke runtime freezing of Axes / Origin / CoordinateSystem | Adopted (freezing mechanism rejected and reverted) |
 | 0009 | Enable spice feature for release wheels | Adopted (implemented; feature made mandatory by ADR 0076) |
 | 0010 | r2s2 integration and TDT+GCRS ↔ TDB+EBCRS spacetime conversion | Adopted (implemented; the two differential checks against other models withdrawn 2026-11-26, #932) |
-| 0011 | Five-layer architecture and radical full renaming | Adopted (implemented) |
+| 0011 | Five-layer architecture and radical full renaming | Adopted (implemented; MBSE removed by ADR 0086) |
 | 0012 | Dependency-direction rules with CI import checks | Adopted (implemented; dependency table and enforcement scope revised by ADR 0039) |
 | 0013 | Verification strategy: complete tasks by definition | Adopted (test-tiering clause superseded by ADR 0021) |
 | 0014 | Interface layer Facade/MCP/CLI | Adopted (implemented; decisions 2 and 5 revised by ADR 0043, decision 8 completed for catalog value sets by ADR 0044) |
@@ -61,7 +61,7 @@
 | 0036 | CR3BP baseline orbit-family dataset: precomputed full-family data shipped with the package | Adopted |
 | 0037 | Test suite time budget, minimal real-call coverage, and e2e test boundaries | Adopted (per-test and per-file time ceilings and their machine gate withdrawn 2026-10-16, decisions 2 to 4 stand) |
 | 0038 | IAS15 integrator and force-model parametric variational equations (ASSIST-derived); MERCURIUS not adopted | Adopted |
-| 0039 | Shared-kernel leaf modules at the package root | Adopted (implemented) |
+| 0039 | Shared-kernel leaf modules at the package root | Adopted (implemented; MBSE clauses superseded by ADR 0086) |
 | 0040 | transfer_design converged trajectory: unified synodic-frame contract with trajectory_times | Adopted (implemented) |
 | 0041 | spatiography — cislunar partition (Primer) analytic core: five-province taxonomy, [primer] constants, scales/classify/boundaries tools | Adopted (implemented) |
 | 0042 | orbit taxonomy — 42-label classification of CR3BP periodic orbits: STK CODE vocabulary, self-defined analytic criteria, ingest stamping and response enrichment | Adopted (implemented; decision 5 tool-count clause superseded by ADR 0043/0044; label table relocated by ADR 0044) |
@@ -108,3 +108,4 @@
 | 0083 | 星历 DRO 模型方法的复现与三组验证（研究结论） | 已采纳（研究结论，#1004） |
 | 0084 | CI 作业面与门禁模型，发版校验与发布收尾 | 已采纳（已实施，#1009） |
 | 0085 | 开源并迁回 GitHub，恢复公开 PyPI 发行 | 已采纳（已实施，网页端操作待项目所有者完成） |
+| 0086 | 将 MBSE 移出 e2m2e 产品 | 已采纳（已实施，#883） |

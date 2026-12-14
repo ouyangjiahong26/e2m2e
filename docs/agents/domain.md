@@ -20,7 +20,7 @@
 │   ├── 0011-five-layer-architecture.md
 │   ├── 0021-test-suite-functional-categories.md
 │   └── 0055-acceptance-oracle-taxonomy.md
-├── e2m2e/                            ← data / algorithm / api / tools / mbse
+├── e2m2e/                            ← data / algorithm / api / tools
 ├── crates/                           ← Rust 数值层
 └── tests/                            ← 按分层镜像
 ```

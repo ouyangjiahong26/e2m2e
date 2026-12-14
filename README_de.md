@@ -146,7 +146,7 @@ make docs
 
 Architekturentscheidungen stehen in [docs/adr/](docs/adr/), Fachbegriffe in [GLOSSARY.md](GLOSSARY.md). Für den Einstieg in den Quellcode eignet sich die [Repository-Tour](docs/guide/concepts.md).
 
-Die Schichten sind: `e2m2e/data/` liefert Konstanten und Kernel-Daten, die Rust-Crates tragen die numerischen Pfade, `e2m2e/algorithm/` orchestriert Fachprobleme und `e2m2e/api/` bildet die Aufrufergrenze. `e2m2e/mbse/` ist ein eigenständiges Teilsystem für Systemmodellierung.
+Die Schichten sind: `e2m2e/data/` liefert Konstanten und Kernel-Daten, die Rust-Crates tragen die numerischen Pfade, `e2m2e/algorithm/` orchestriert Fachprobleme und `e2m2e/api/` bildet die Aufrufergrenze.
 
 ## Entwicklung und Prüfungen
 

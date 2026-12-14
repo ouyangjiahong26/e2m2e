@@ -61,3 +61,10 @@ e.g., that `algorithm/` does not import `api/` or `tools/`).
 - CI gains an import-check step.
 - New code follows dependency direction; legacy code gets fixed while
   migrating.
+
+## Revision (2026-12-14, ADR 0086)
+
+MBSE is no longer a package layer or a forbidden import target. ADR 0039's
+MBSE exception and enforcement clause are superseded. The dependency checks
+now cover only the product layers, the numerical facade and the shared-kernel
+leaves.
