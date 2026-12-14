@@ -1,8 +1,7 @@
 """e2m2e 包元数据与子包导入测试。
 
-验证版本号、作者、导出列表与可导入性。mbse 是非运行时的文档生成子系统
-（ADR 0039 第 6 条），包根只保留惰性导出，本文件用子进程观察导入后果，
-避免同进程里先前的属性访问掩盖急切加载。
+验证版本号、作者、导出列表与可导入性。MBSE 已移出产品包，本文件确认旧的
+包根入口和模块导入不再存在。
 """
 
 import pathlib
@@ -33,16 +32,16 @@ class TestPackageMetadata:
         assert "algorithm" in e2m2e.__all__
         assert "api" in e2m2e.__all__
         assert "tools" in e2m2e.__all__
-        assert "mbse" in e2m2e.__all__
         assert "integrators" in e2m2e.__all__
+        assert "mbse" not in e2m2e.__all__
 
     def test_subpackages_importable(self):
         assert hasattr(e2m2e, "data")
         assert hasattr(e2m2e, "algorithm")
         assert hasattr(e2m2e, "api")
         assert hasattr(e2m2e, "tools")
-        assert hasattr(e2m2e, "mbse")
         assert hasattr(e2m2e, "integrators")
+        assert not hasattr(e2m2e, "mbse")
 
 
 class TestPackageImportBehavior:
@@ -57,42 +56,24 @@ class TestPackageImportBehavior:
         )
         return result.stdout.strip()
 
-    def test_mbse_is_not_loaded_by_package_import(self):
-        """import e2m2e 不加载非运行时的 mbse 子树。"""
-        assert self._run("import sys, e2m2e; print('e2m2e.mbse' in sys.modules)") == "False"
-
-    def test_dir_lists_all_exports_without_loading_mbse(self):
-        """首次访问前 dir() 就覆盖 __all__，且列出 mbse 不触发加载。"""
+    def test_mbse_module_path_has_no_implementation(self):
+        """旧模块路径没有可加载的 MBSE 实现，空缓存目录不算实现。"""
         out = self._run(
-            "import sys, e2m2e; "
-            "names = dir(e2m2e); "
-            "print(set(e2m2e.__all__) <= set(names), 'mbse' in names, "
-            "'e2m2e.mbse' in sys.modules)"
-        )
-        assert out == "True True False"
-
-    def test_dir_stable_across_mbse_access(self):
-        """访问 mbse 前后 dir() 结果相同。"""
-        out = self._run(
-            "import e2m2e; before = dir(e2m2e); _ = e2m2e.mbse; print(before == dir(e2m2e))"
+            "import importlib.util; "
+            "spec = importlib.util.find_spec('e2m2e.mbse'); "
+            "print(spec is None or (spec.origin is None and spec.loader is None))"
         )
         assert out == "True"
 
-    def test_mbse_resolves_on_explicit_access(self):
-        """显式访问、from 导入与星号导入都能拿到 mbse。"""
-        assert (
-            self._run(
-                "import e2m2e; import sys; "
-                "assert e2m2e.mbse.register_default_model; "
-                "print('e2m2e.mbse' in sys.modules)"
-            )
-            == "True"
+
+class TestDevelopmentCommands:
+    def test_mbse_generation_is_not_a_make_target(self):
+        """模型生成不再属于产品仓库的开发命令。"""
+        repo_root = pathlib.Path(__file__).resolve().parents[2]
+        result = subprocess.run(
+            ["make", "-n", "mbse"],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
         )
-        assert (
-            self._run(
-                "from e2m2e import mbse; "
-                "print(mbse.register_default_model.__name__ == 'register_default_model')"
-            )
-            == "True"
-        )
-        assert self._run("from e2m2e import *; print(mbse.__name__ == 'e2m2e.mbse')") == "True"
+        assert result.returncode != 0

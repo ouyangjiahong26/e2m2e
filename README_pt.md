@@ -146,7 +146,7 @@ make docs
 
 As decisões de arquitetura estão em [docs/adr/](docs/adr/) e os termos do domínio em [GLOSSARY.md](GLOSSARY.md). O [passeio pelo repositório](docs/guide/concepts.md) é um bom ponto de partida para ler o código.
 
-As camadas são: `e2m2e/data/` fornece constantes e dados de kernels, os crates Rust carregam os caminhos numéricos, `e2m2e/algorithm/` orquestra os problemas do domínio e `e2m2e/api/` define a fronteira de chamada. `e2m2e/mbse/` é um subsistema independente de modelos de engenharia de sistemas.
+As camadas são: `e2m2e/data/` fornece constantes e dados de kernels, os crates Rust carregam os caminhos numéricos, `e2m2e/algorithm/` orquestra os problemas do domínio e `e2m2e/api/` define a fronteira de chamada.
 
 ## Desenvolvimento e verificações
 

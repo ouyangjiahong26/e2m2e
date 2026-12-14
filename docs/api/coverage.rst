@@ -31,8 +31,6 @@ docstring，以及 Pydantic 字段的名称、类型、缺省值与
 
 - ``e2m2e/data/*`` 与 ``e2m2e/data/kernels/*``：常数、内核、帧与轨道库的
   数据层，参考层不面向调用方。
-- ``e2m2e/mbse/*``：独立的系统工程模型子系统，不在调用链上。受管生成文件在
-  ``docs/reference/mbse/generated``，由 ``make mbse`` 生成，不作为站点页面。
 - ``e2m2e/_rust_abi.py``：由 ``build.rs`` 生成的常量模块。
 
 字段描述同时是参考层、CLI ``--help`` 与 MCP schema 的来源，非空由

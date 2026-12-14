@@ -53,7 +53,7 @@ class Dynamics:
     采用 Template Method 模式：基类定义 ``propagate()`` 的基本步骤，
     子类通过钩子方法提供具体的 ODE 函数和步长配置。
 
-    约定（对应 MBSE REQ-002）：
+    状态数组约定：
     - ``propagate()`` 返回的 ``states`` 形状始终为 ``(n_points, 6)``
     - ``stm`` （如果存在）形状为 ``(n_points, 6, 6)``
 

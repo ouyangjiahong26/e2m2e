@@ -1,9 +1,9 @@
 """五层依赖方向检查（ADR 0012，经 ADR 0039 修订）。
 
 硬规则：
-- ``api/`` 不 import ``tools/``、``mbse/``（工具层辅助，mbse 为非运行时生成的文档）
-- ``algorithm/`` 不 import ``api/``、``tools/``、``mbse/``
-- ``data/`` 不 import ``algorithm/``、``api/``、``tools/``、``mbse/``，也不得
+- ``api/`` 不 import ``tools/``
+- ``algorithm/`` 不 import ``api/``、``tools/``
+- ``data/`` 不 import ``algorithm/``、``api/``、``tools/``，也不得
   穿数值层门面 ``integrators``（SPICE 桥接走共享内核叶 ``spice_ext``）
 - 包根共享内核叶（``exceptions``/``status``/``spice_ext``）与数值层门面
   ``integrators`` 自身不 import 任何层（``__init__`` 组合根与由构建脚本
@@ -25,9 +25,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[1] / "e2m2e"
 
 # 受检层对应禁止 import 的目标
 FORBIDDEN: dict[str, set[str]] = {
-    "data": {"algorithm", "api", "tools", "integrators", "mbse"},
-    "algorithm": {"api", "tools", "mbse"},
-    "api": {"tools", "mbse"},
+    "data": {"algorithm", "api", "tools", "integrators"},
+    "algorithm": {"api", "tools"},
+    "api": {"tools"},
 }
 
 # 包内方向规则：(源包前缀, 禁入目标包前缀)，源包含子模块均受检。
@@ -36,7 +36,7 @@ PACKAGE_FORBIDDEN: list[tuple[str, str]] = [
 ]
 
 # 全部层名（含不作为受检源、但作为禁入目标的层）
-_ALL_LAYERS = frozenset({"data", "algorithm", "api", "tools", "mbse", "integrators"})
+_ALL_LAYERS = frozenset({"data", "algorithm", "api", "tools", "integrators"})
 
 # 包根模块：自身不得 import 任何层（共享内核叶 + 数值层门面，ADR 0039）
 _ROOT_NO_LAYER_MODULES = frozenset({"exceptions", "status", "spice_ext", "integrators"})

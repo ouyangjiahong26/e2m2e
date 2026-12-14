@@ -82,7 +82,7 @@ CHANGELOG 条目保留现有的条目形状：一条变化一个条目，粗体�
 
 依赖与构建更新没有单独的标题标签。标题写 `[CHORE]`，commit 前缀用 `build` 或 `ci`，CHANGELOG 与发布说明并入 `CLEANUP` 分节，条目里写明具体依赖或构建环节。
 
-`area/*` 每个 PR 至少一个，命名实质影响的持久领域：`area/api`（接口层）、`area/algorithm`（算法编排）、`area/numerical`（Rust 数值层）、`area/catalog`（轨道库）、`area/mcp`、`area/cli`、`area/data`（星历、常数、数据资产）、`area/tools`（日志、可视化辅助）、`area/mbse`、`area/docs`、`area/infra`（构建、CI、发布、脚本）。
+`area/*` 每个 PR 至少一个，命名实质影响的持久领域：`area/api`（接口层）、`area/algorithm`（算法编排）、`area/numerical`（Rust 数值层）、`area/catalog`（轨道库）、`area/mcp`、`area/cli`、`area/data`（星历、常数、数据资产）、`area/tools`（日志、可视化辅助）、`area/docs`、`area/infra`（构建、CI、发布、脚本）。
 
 领域清单是开放的。现有描述确实盖不住新的持久领域时，维护者新建 `area/<kebab-case>`，不为单个 PR、临时事项或个人建域。
 

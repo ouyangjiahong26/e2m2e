@@ -146,3 +146,10 @@ older and newer binaries. The constant-module consistency meta-test no longer
 tolerates a missing constant module, and a source-only meta-test pins the
 constant to `abi-version.txt` without requiring a compiled extension.
 Decision 3's ABI gate semantics are otherwise unchanged.
+
+## Revision (2026-12-14, ADR 0086)
+
+Decision 4 and the related MBSE clauses no longer apply because the MBSE
+subsystem is not part of the product repository. The import checker has no
+MBSE target, and `mbse` is no longer a package-root layer or export. The
+shared-kernel rules and the remaining package-root exemptions stand.

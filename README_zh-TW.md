@@ -146,7 +146,7 @@ make docs
 
 架構決策見 [docs/adr/](docs/adr/)，術語見 [GLOSSARY.md](GLOSSARY.md)。原始碼閱讀可以從 [倉庫導讀](docs/guide/concepts.md) 開始。
 
-倉庫中的分層關係是：`e2m2e/data/` 提供常數和核心資料，Rust crates 承擔數值路徑，`e2m2e/algorithm/` 編排領域問題，`e2m2e/api/` 提供呼叫邊界。`e2m2e/mbse/` 是獨立的系統工程模型子系統。
+倉庫中的分層關係是：`e2m2e/data/` 提供常數和核心資料，Rust crates 承擔數值路徑，`e2m2e/algorithm/` 編排領域問題，`e2m2e/api/` 提供呼叫邊界。
 
 ## 開發與驗證
 

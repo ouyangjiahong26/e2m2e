@@ -25,11 +25,8 @@ orbit prediction, spacetime coordinate conversion.
 作者: 天疆说
 """
 
-import importlib
 import sys as _sys
 from importlib.metadata import PackageNotFoundError, version
-from types import ModuleType
-from typing import TYPE_CHECKING
 
 try:
     __version__ = version("e2m2e")
@@ -51,9 +48,7 @@ except PackageNotFoundError:
 __author__ = "天疆说"
 __email__ = "ouyangjiahong22@nudt.edu.cn"
 
-# 导入子包（五层 + integrators 数值层门面）。mbse 是非运行时子系统，只生成文档
-# （ADR 0039 第 6 条），走模块级 __getattr__ 惰性导出：import e2m2e 不加载它，
-# 显式访问 e2m2e.mbse 时才导入，见下方 __getattr__。
+# 导入子包（五层 + integrators 数值层门面）。
 from . import algorithm, api, data, integrators, tools
 
 __all__ = [
@@ -61,27 +56,8 @@ __all__ = [
     "algorithm",
     "api",
     "tools",
-    "mbse",
     "integrators",
 ]
-
-if TYPE_CHECKING:
-    # 仅供类型检查器解析 e2m2e.mbse 的模块类型。运行期由下方 __getattr__ 惰性导入。
-    from . import mbse
-
-
-def __getattr__(name: str) -> ModuleType:
-    """按需加载非运行时的 mbse 子树（PEP 562）。"""
-    if name == "mbse":
-        module = importlib.import_module(f"{__name__}.mbse")
-        globals()["mbse"] = module
-        return module
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
-
-
-def __dir__() -> list[str]:
-    """让 dir(e2m2e) 覆盖 __all__（PEP 562），不触发 mbse 的惰性导入。"""
-    return sorted(set(globals()) | set(__all__))
 
 
 # ---- Import-time Rust ABI 校验 / Import-time Rust ABI check ----

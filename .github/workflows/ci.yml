@@ -129,7 +129,6 @@ jobs:
       - run: .venv/bin/python scripts/check_doc_quotes.py
       - run: .venv/bin/python scripts/check_math_symbols.py
       - run: .venv/bin/python scripts/check_doc_style.py
-      - run: .venv/bin/python scripts/check_mbse_drift.py
 
   tests-meta:
     name: tests-meta

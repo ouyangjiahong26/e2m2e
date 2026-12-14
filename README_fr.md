@@ -146,7 +146,7 @@ make docs
 
 Les décisions d’architecture sont dans [docs/adr/](docs/adr/), les termes du domaine dans [GLOSSARY.md](GLOSSARY.md). La [visite du dépôt](docs/guide/concepts.md) est un bon point de départ pour lire les sources.
 
-Les couches sont les suivantes : `e2m2e/data/` fournit les constantes et les données de noyaux, les crates Rust portent les chemins numériques, `e2m2e/algorithm/` orchestre les problèmes du domaine et `e2m2e/api/` définit la frontière d’appel. `e2m2e/mbse/` est un sous-système indépendant de modèles d’ingénierie système.
+Les couches sont les suivantes : `e2m2e/data/` fournit les constantes et les données de noyaux, les crates Rust portent les chemins numériques, `e2m2e/algorithm/` orchestre les problèmes du domaine et `e2m2e/api/` définit la frontière d’appel.
 
 ## Développement et vérifications
 

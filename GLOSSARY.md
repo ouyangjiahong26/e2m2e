@@ -25,8 +25,6 @@
 4. `api`：Facade 门面与 MCP 协议接口
 5. `tools`：日志、格式化与可视化辅助
 
-`mbse` 为独立顶层子系统（系统工程模型、需求追溯与架构图），位于依赖链之外，仅被测试、脚本与文档使用。包根惰性加载它，生成文件提交在 `docs/reference/mbse/generated`，由 `make mbse` 生成并受漂移门禁约束。
-
 ### 门面（Facade）
 接口层的任务级入口类：只承载任务级方法。与轨道库类、spatiography 类共同构成暴露的接口类集合（ADR 0014，经 ADR 0043 拆分）。工具清单经 exposed_apis 跨类扫描。
 
