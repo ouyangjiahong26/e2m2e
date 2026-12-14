@@ -12,6 +12,13 @@
 
 被禁字符在本脚本内一律用码点构造（脚本自身也在扫描范围内），标签按字符区划分
 为希腊字母、数学运算符、上下标、组合附标、拉丁附标字母、天体符号与微符号。
+
+拉丁附标字母一条只收加点、加横与字母上加号的预组合字母，用于记号时改写成
+`x_dot`、`Y_bar`、`h_hat`。带抑扬符的拉丁字母（U+00E2、U+00EA、U+00EE、
+U+00F4、U+00FB 及其大写 U+00C2、U+00CA、U+00CE、U+00D4、U+00DB）与带分音符的
+U+00FF 不在此列：它们既是法语与葡语等语言的正字法字母，也不出现在矢量帽记号的
+常用写法中，公式里的帽仍由组合附标 U+0302 与 U+0125、U+015C、U+0177 一类预组合
+字母承载。
 """
 
 from __future__ import annotations
@@ -50,7 +57,8 @@ SKIP_DIRS: frozenset[str] = frozenset({"_build", "node_modules"})
 # 只检查未发布段的文件：已发布条目不可变。
 SECTION_LIMIT: dict[str, str] = {"CHANGELOG.md": "## [Unreleased]"}
 
-# 拉丁附标字母（导数、单位矢量记号，如 x 加点、z 加帽）。按码点列出。
+# 拉丁附标字母（导数、矢量记号，如 x 加点、z 加横）。按码点列出。只收拉丁扩展
+# 附加字母，带抑扬符与分音符的拉丁字母属法语、葡语等语言的正字法，不收。
 _LATIN_MARKED_CODEPOINTS: tuple[int, ...] = (
     0x1E02,
     0x1E0B,
@@ -74,17 +82,6 @@ _LATIN_MARKED_CODEPOINTS: tuple[int, ...] = (
     0x0121,
     0x010A,
     0x0232,
-    0x00C2,
-    0x00CA,
-    0x00CE,
-    0x00D4,
-    0x00DB,
-    0x00E2,
-    0x00EA,
-    0x00EE,
-    0x00F4,
-    0x00FB,
-    0x00FF,
     0x0117,
 )
 

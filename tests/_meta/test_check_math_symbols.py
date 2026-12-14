@@ -76,6 +76,19 @@ def test_reports_symbols_with_line_numbers():
     ]
 
 
+def test_orthographic_accented_letters_pass():
+    # 法语与葡语的正字法字母，不是矢量记号。
+    text = "".join(chr(cp) for cp in (0x00E2, 0x00EA, 0x00EE, 0x00F4, 0x00FB, 0x00FF))
+    assert _GATE.violations_for("README_fr.md", text + "\n") == []
+
+
+def test_precomposed_marked_letters_still_fail():
+    for codepoint in (0x1E8B, 0x0177, 0x0125, 0x0117):
+        violations = _GATE.violations_for("README.md", chr(codepoint) + "\n")
+        assert violations, f"U+{codepoint:04X} 应命中"
+        assert "拉丁附标字母" in violations[0]
+
+
 def test_allowed_characters_pass_everywhere():
     text = f"叙述里的记号：{ALLOWED}\n"
     for rel in ("README.md", "docs/guide/transfer.md", "e2m2e/api/models/design.py"):
