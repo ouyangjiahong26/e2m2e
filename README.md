@@ -1,15 +1,25 @@
 # e2m2e: Earth to Moon, Moon to Earth
 
-![e2m2e](assets/banner.png)
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.png">
+    <img src="assets/banner.png" alt="e2m2e: Earth to Moon, Moon to Earth" width="100%">
+  </picture>
+</p>
+
+[English](README_en.md) | [简体中文](README.md) | [繁體中文](README_zh-TW.md) | [日本語](README_ja.md) | [한국어](README_ko.md) | [Русский](README_ru.md) | [Français](README_fr.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Português](README_pt.md) | [العربية](README_ar.md)
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Python Version](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![CI](https://github.com/ouyangjiahong26/e2m2e/actions/workflows/ci.yml/badge.svg)](https://github.com/ouyangjiahong26/e2m2e/actions/workflows/ci.yml)
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
+[![cislunarspace.cn](https://img.shields.io/badge/cislunarspace.cn-%E5%9C%B0%E6%9C%88%E7%A9%BA%E9%97%B4%E5%85%A5%E9%97%A8%E6%8C%87%E5%8D%97-16213e)](https://cislunarspace.cn)
 
 e2m2e 是地月空间算法工具集，覆盖 CR3BP 任务轨道与轨道族、星历传播、转移设计、轨道保持、时空坐标转换、轨道库和地月空间分区分析。数值密集路径由 Rust 与 PyO3 扩展 `e2m2e._integrators` 承担，Python 侧负责问题构造、算法编排和接口边界。
 
 调用方可以在进程内用 `from e2m2e.api import Facade` 直接调用，也可以用 `e2m2e <工具名>` 走 CLI，或经 `e2m2e mcp-serve` 在 MCP 客户端里使用同一套工具。GUI 通过 `e2m2e serve-stdio` 的 sidecar 协议接入。四条调用链共用同一份工具清单。工具名与参数模型以 `tool_inventory(Facade())` 为准，MCP schema 和 CLI 参数都从请求模型生成。各调用链的配置见[调用方式](#调用方式)。
+
+补概念背景可以看同作者维护的中文知识库[地月空间入门指南](https://cislunarspace.cn)。站点从空间范围与环境特征讲起，依次进入轨道族与转移设计，另收一份中英对照的[术语词典](https://cislunarspace.cn/glossary/)。
 
 ## 安装
 
@@ -153,6 +163,12 @@ make docs
 
 设计决策记录见 [docs/adr/](docs/adr/)，ADR 0043 起以中文书写，更早条目为英文历史存档。接口字段的权威描述在请求与响应模型的字段描述中，CLI `--help` 与 MCP schema 与之同源。
 
+### 相关站点
+
+<a href="https://cislunarspace.cn"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/cislunarspace-dark.png"><img src="assets/cislunarspace.png" alt="cislunarspace.cn" width="120"></picture></a>
+
+[地月空间入门指南](https://cislunarspace.cn) 收录地月空间的概念、轨道族与工程实践，词条按中英对照整理。
+
 ## 仓库导读
 
 这一节按一次 `design_orbit` 调用说明请求依次经过的模块，供读源码时定位文件。各层职责与依赖方向见 [AGENTS.md](AGENTS.md) 的 Architecture & Data Flow 一节。
@@ -172,7 +188,7 @@ make check   # 格式、lint、类型与架构门禁
 
 ## 贡献
 
-见 [CONTRIBUTING.md](CONTRIBUTING.md)。Issue 与 MR 的模板、标签、状态流水线和正文写作约定都在那里。
+见 [CONTRIBUTING.md](CONTRIBUTING.md)。Issue 与 PR 的模板、标签、状态流水线和正文写作约定都在那里。
 
 ## 引用
 

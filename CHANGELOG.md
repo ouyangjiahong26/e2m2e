@@ -14,6 +14,9 @@
 - **CI 迁到 GitHub Actions，评审门禁与提交状态按 GitHub 事件重写**：作业面照 `ouyangjiahong26/mathtype-rs` 的形状重建，`review-gate.yml` 在 `cislunarspace-bot` 批准当前 head 后派发 `ci.yml`，`.github/actions/require-bot-approval` 在每个必需作业里核对派发 head 与当前 head，`report-checks` 为 `fmt`、`clippy`、`ruff`、`gates`、`tests-meta`、`typecheck`、`docs-check` 写同名提交状态，`.github/rulesets/main.json` 按这七个上下文要求合并。评审判定从读 GitLab 的 notes 与 approvals 改为读 GitHub 的 reviews 接口，逻辑收敛到 `ci/bot-review.sh`，`scripts/check_bot_approval.py` 与 `scripts/report_ci_checks.py` 删除，对应的元测试改为读工作流与规则集。Linux wheel 仍在 Debian 12 容器内构建以保持 glibc 2.35 下限，Windows 与 Linux 测试改用 GitHub 托管运行器，`rust-test-windows` 只在标签上运行，PR 阶段不再为它付一次冷启动的全量编译。文档站不再对外发布：内网 rsync 部署链与 GitHub Pages 都撤下，`scripts/deploy_docs.sh` 删除，只保留 `make docs` 本地预览与 `docs-check` 构建门禁。（ADR 0085）
 - **协作配置迁到 `.github/`，issue 操作换 `gh`**：五套 issue 模板改用 front matter 的 `labels` 字段自动打 `type/*` 标签，PR 模板取原 MR 模板的四节，`CODEOWNERS` 与规则集入库。`docs/agents/issue-tracker.md` 按 `gh` 重写，记录评审判定规则、批准后派发 CI 的路径与 squash 合并约定。工作状态由 GitHub Project 的 `Status` 字段承载，`status::*` 与 `priority::*` scoped label 废止，`CONTRIBUTING.md` 的状态表与标签体系同步改写。（ADR 0085）
 
+### DOC
+- **README 支持多语言并加入 cislunarspace.cn 引导**：README 顶部的语言行给出 11 种语言入口，除默认的 `README.md`（简体中文）外新增 `README_en.md`、`README_zh-TW.md`、`README_ja.md`、`README_ko.md`、`README_ru.md`、`README_fr.md`、`README_de.md`、`README_es.md`、`README_pt.md`、`README_ar.md`，各语言正文按中文版逐节翻译，代码块、链接与工具名保持一致。徽标行加入指向 `cislunarspace.cn` 的站点徽标，正文补一句《地月空间入门指南》与术语词典的入口，文档一节之后新增相关站点小节，用标志与一句介绍指向该站，标志同样按主题切换亮色与暗色两张，入库的是 240 像素缩略图，由 `tools/assets/build-assets.mjs` 生成。顶部横幅改为透明底，新增 `banner-dark.svg` 母版与 `assets/banner-dark.png`，README 用 `<picture>` 按 `prefers-color-scheme` 切换，右侧第三行改为站点域名，横幅文案不再带中文副标题以便各语言共用。`tools/assets/build-assets.mjs` 一次生成两张横幅与两张站点标志，`tools/assets/README.md` 同步说明。译文里的 â、ê、î、ô 等字母属法语与葡语正字法，`scripts/check_math_symbols.py` 的拉丁附标字母一条改为只收加点、加横与字母上加号的预组合字母，`GLOSSARY.md` 的符号写法一节同步改写，`tests/_meta` 增两条用例分别验证正字法字母放行与加点字母仍拦截。
+
 ## [5.13.0] - 2026-12-13
 
 ### FEAT
