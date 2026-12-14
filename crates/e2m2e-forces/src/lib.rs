@@ -2,7 +2,7 @@
 //!
 //! 从 e2m2e-integrators 拆分，包含力模型和 STM 变分方程。
 //!
-//! 沿一条任务轨道逐层阅读仓库的说明见 README 的仓库导读一节。
+//! 沿一条任务轨道逐层阅读仓库的说明见 docs/guide/concepts.md 的仓库导读一节。
 
 #[cfg(feature = "spice")]
 pub mod forces;

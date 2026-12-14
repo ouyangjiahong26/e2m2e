@@ -1,56 +1,50 @@
 # 发版说明
 
-本目录存放每个版本的发布说明源文件，文件名是 tag，例如 v5.12.1.md。CI 原样
-把它上传为 GitLab Release 的正文，不再由维护者手工拼接到 Release 里。tag
-流水线的 release-validate 作业要求对应文件存在且非空，正文与源文件逐字相同是
-发布收尾的判定条件之一。
+本目录保存 GitHub Release 正文的源文件。文件名使用 tag，例如
+`docs/releases/v5.13.0.md`。标签流水线会校验文件存在且非空，把正文原样写入
+GitHub Release，并在发布后读回核验。`TEMPLATE.md` 只用于起草，不上传为 Release
+正文。
 
-## 什么时候写
+## 起草流程
 
-发版前与改版本号、更新 CHANGELOG 一起提交：
+1. 根据 `CHANGELOG.md` 的对应版本小节整理事实。发布说明是面向升级者的提炼稿，
+   不是自动生成的提交列表，也不是 CHANGELOG 的逐字复制。
+2. 复制 `TEMPLATE.md`，改名为 `vX.Y.Z.md`。
+3. 开头写版本主题和升级提示。升级者先要知道是否需要修改代码、配置或数据。
+4. 中文和英文写在同一个文件中，两个语言块的分类、条目和数字保持对应。
+5. 分类按 `BREAKING`、`FEAT`、`FIX`、`CLEANUP`、`DOC`、`TEST` 排列，只保留实际
+   使用的分类。依赖、构建和 CI 改动归入 `CLEANUP`。
+6. 条目末尾保留 CHANGELOG 已有的 issue、ADR 和已确认的 PR 编号。无法确认的编号
+   不要猜测。
+7. 比较链接使用 GitHub：
+   `https://github.com/ouyangjiahong26/e2m2e/compare/<上一版本>...<当前版本>`。
 
-1. 把 CHANGELOG.md 里对应版本小节整理成发布说明，写入 v<版本>.md。
-2. 与版本号改动、CHANGELOG 改动放进同一次提交，随合并进入 master。
-3. 打 tag 并推送，流水线跑 release-validate 与 smoke-release，维护者核对冒烟
-   证据后手动执行 publish-internal。
+## 校验
 
-## 写法
+本地校验一个版本的输入是否齐备：
 
-读者是升级到本版本的调用方。他们关心三件事：有什么新能力、升级会不会破坏
-现有代码、坏了改哪里。开头一段交代版本主题并指路，小标题只用 kind，取
-CONTRIBUTING.md 标签体系统一表的发布说明小标题列，BREAKING 置最前，其后依次
-FEAT、FIX、CLEANUP、DOC、TEST，用到的才出现。
+```bash
+python3 ci/release/validate.py --tag v5.13.0
+```
 
-正文是一个文件里的两块，中文在前，英文在后：
+只读源文件、不联网的检查：
 
-- 版本节头之后以粗体行 **中文** 起始，空行后一行 ---，再空行，以粗体行
-  **English** 起始写英文块。
-- kind 小标题在两个语言块内各写一次，语言名用粗体行而不是标题。
-- 两块覆盖同一组事实与条目，一一对应，数值、符号名与编号完全一致。
+```bash
+python3 ci/release/publish.py --release --dry-run --tag v5.13.0
+```
 
-条目写法：
+判定 PyPI 上的上传计划，先在 `dist/` 备好 wheel，`--dry-run` 跳过网络：
 
-- 发布说明是 CHANGELOG 对应节的提炼稿，不是逐字照搬。同一主题的多条归并叙述，
-  BREAKING 逐条给出旧路径到新路径的迁移写法。
-- 事实以 CHANGELOG 为准，不虚构、不改数值。研究记录只作对照，不写成已验证的
-  oracle。
-- 条目末尾附编号，括号内按数字升序列出 ADR 引用与编号，例如
-  (ADR 0065, #1005, !1033)。issue 号照抄 CHANGELOG 条目段尾的既有引用，MR 号
-  从 Release 的自动 MR 列表按内容对应取得。无法确证对应关系的条目宁缺 MR 号，
-  不得猜。
-- 节尾追加空行、一行 ---、空行与
-  **Full Changelog**: https://gitlab.cislunarspace.cn/cislunarspace/e2m2e/-/compare/<上一版本>...<本版本>。
+```bash
+python3 ci/release/publish.py --plan --dry-run --tag v5.13.0 --dist dist
+```
 
-## 校验与发布
+用源文件写回 Release 正文并读回核验。Actions 里 `GITHUB_TOKEN` 与 `GITHUB_REPOSITORY` 自带，本机运行要先导出令牌并给出仓库：
 
-本地校验一个 tag 的输入是否齐备：
+```bash
+export GH_TOKEN=$(gh auth token)
+python3 ci/release/publish.py --release --tag v5.13.0 --repo ouyangjiahong26/e2m2e
+```
 
-    python3 ci/release/validate.py --tag v5.12.1
-
-dry-run 看发布收尾会做什么，不访问网络：
-
-    python3 ci/release/publish.py --tag v5.12.1 --dry-run
-
-撤回 Release（保留 Git tag 与已上传的 wheel）：
-
-    python3 ci/release/publish.py --tag v5.12.1 --rollback
+发布前，维护者核对 `smoke-release` 生成的证据目录，再手动批准 `publish` 作业。
+发布脚本只更新目标 tag 对应的 Release 和 wheel，不修改 tag。

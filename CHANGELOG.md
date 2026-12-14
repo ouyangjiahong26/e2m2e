@@ -16,6 +16,7 @@
 
 ### DOC
 - **README 支持多语言并加入 cislunarspace.cn 引导**：README 顶部的语言行给出 11 种语言入口，除默认的 `README.md`（简体中文）外新增 `README_en.md`、`README_zh-TW.md`、`README_ja.md`、`README_ko.md`、`README_ru.md`、`README_fr.md`、`README_de.md`、`README_es.md`、`README_pt.md`、`README_ar.md`，各语言正文按中文版逐节翻译，代码块、链接与工具名保持一致。徽标行加入指向 `cislunarspace.cn` 的站点徽标，正文补一句《地月空间入门指南》与术语词典的入口，文档一节之后新增相关站点小节，用标志与一句介绍指向该站，标志同样按主题切换亮色与暗色两张，入库的是 240 像素缩略图，由 `tools/assets/build-assets.mjs` 生成。顶部横幅改为透明底，新增 `banner-dark.svg` 母版与 `assets/banner-dark.png`，README 用 `<picture>` 按 `prefers-color-scheme` 切换，右侧第三行改为站点域名，横幅文案不再带中文副标题以便各语言共用。`tools/assets/build-assets.mjs` 一次生成两张横幅与两张站点标志，`tools/assets/README.md` 同步说明。译文里的 â、ê、î、ô 等字母属法语与葡语正字法，`scripts/check_math_symbols.py` 的拉丁附标字母一条改为只收加点、加横与字母上加号的预组合字母，`GLOSSARY.md` 的符号写法一节同步改写，`tests/_meta` 增两条用例分别验证正字法字母放行与加点字母仍拦截。
+- **README 改按使用场景组织，发布说明源文件与模板入库**：`README.md` 与 `README_en.md` 重写为适用范围、安装、快速开始、按任务选工具、调用方式、文档与源码、开发与验证、贡献与许可证八节，工具清单与维护细节移出正文，正文只保留任务到入口的对照表并指向 `tool_inventory(Facade())`。其余九种语言的 README 按同一结构重译，十一份文件的标题层级、代码块、表格行与仓库内链接一致。新增 `docs/releases/TEMPLATE.md` 作为发布说明起草模板，`docs/releases/README.md` 写明起草流程与本地校验命令，`v5.9.11` 至 `v5.13.0` 八个版本补齐或整理源文件，GitHub Release 正文按源文件逐字更新并读回核验。发布说明以调用方为受众、把 CHANGELOG 对应小节提炼成稿的约定写入 `docs/agents/issue-tracker.md` 与 `AGENTS.md`。文档站的 `pagePatterns` 排除 `releases/**`，发布说明源文件不再作为站点页面参与构建。原 README 的仓库导读一节迁入 `docs/guide/concepts.md`，五个包根模块与六个 Rust crate 的 docstring 改指该节，指向 README 死锚点的链接随之消掉。
 
 ## [5.13.0] - 2026-12-13
 

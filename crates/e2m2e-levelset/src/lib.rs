@@ -22,7 +22,7 @@
 //!   可视化在 Python 侧完成。
 //! - MATLAB 的 1-based 维编号在本文一律为 0-based。
 //!
-//! 沿一条任务轨道逐层阅读仓库的说明见 README 的仓库导读一节。
+//! 沿一条任务轨道逐层阅读仓库的说明见 docs/guide/concepts.md 的仓库导读一节。
 
 pub mod boundary;
 pub mod derivative;

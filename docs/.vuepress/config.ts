@@ -16,7 +16,7 @@ export default defineUserConfig({
   ],
   bundler: viteBundler(),
   theme,
-  // ADR、维护者文档、内部评估与 MBSE 产物不入站。
+  // ADR、维护者文档、发版说明源文件、内部评估与 MBSE 产物不入站。
   pagePatterns: [
     "**/*.md",
     "!.vuepress/**",
@@ -24,6 +24,7 @@ export default defineUserConfig({
     "!adr/**",
     "!agents/**",
     "!plans/**",
+    "!releases/**",
     "!reference/mbse/**",
     "!catalog-data-service.md",
   ],

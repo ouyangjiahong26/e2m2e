@@ -6,7 +6,7 @@
 
 本仓库工程技能的配置入口。`triage`、`code-review`、`open-pr`、`merge-pr` 等技能运行时读取 `docs/agents/` 下的仓库级配置。改动这些文件即改变技能行为，需同步本文件。配置本身用中文书写，与本文档语言一致。
 
-- `docs/agents/issue-tracker.md`：issue 与任务要求的存放位置（GitHub）、`gh` 操作约定、AI 贡献标记、PR 是否作为请求渠道、PR 评审 bot 的结论判定约定（bot 用户名、结论标题行、判定词与匹配模式）、合并约定（squash 与 squash 提交标题）、预览环境约定、发布说明的起草要求（以调用方为受众，把 CHANGELOG 对应节提炼成稿，中英双语单正文，条目末尾附 issue 与 PR 编号，小标题取 `CONTRIBUTING.md` 的分类统一表，禁止把自动生成的 notes 直接用作发布说明），以及工作状态在 GitHub Project 上的约定（`Status` 与 `Priority` 字段）。由 `/code-review`、`/issue-pipeline`、`/merge-pr`、`/open-pr` 按路径读取，`/triage` 读取其中的渠道标记与标签约定。
+- `docs/agents/issue-tracker.md`：issue 与任务要求的存放位置（GitHub）、`gh` 操作约定、AI 贡献标记、PR 是否作为请求渠道、PR 评审 bot 的结论判定约定（bot 用户名、结论标题行、判定词与匹配模式）、合并约定（squash 与 squash 提交标题）、预览环境约定、发布说明的起草要求（以调用方为受众，把 CHANGELOG 对应节提炼成稿，中英双语单正文，条目末尾附 issue 与 PR 编号，小标题取 `CONTRIBUTING.md` 的分类统一表，复制 `docs/releases/TEMPLATE.md` 起草，禁止把自动生成的 notes 直接用作发布说明），以及工作状态在 GitHub Project 上的约定（`Status` 与 `Priority` 字段）。由 `/code-review`、`/issue-pipeline`、`/merge-pr`、`/open-pr` 按路径读取，`/triage` 读取其中的渠道标记与标签约定。
 - `docs/agents/triage-labels.md`：分类角色（`type/*` 轴）与五个分诊角色到本仓库标签字符串的映射，供分诊流程按角色取用。映射缺失时 `/triage` 会要求运行 `/setup-ouyangjiahong-skills`。
 - `docs/agents/domain.md`：探索代码库时如何读 `GLOSSARY.md` 与 `docs/adr/`、如何按术语表用词、如何标注 ADR 冲突。供探索代码库的技能使用。术语与决策落定时由 `/domain-modeling` 更新 `GLOSSARY.md` 与 ADR。
 - `docs/agents/multi-session-concurrency.md`：多会话并发约定。
@@ -82,7 +82,7 @@ flowchart LR
 | `scripts/` | 构建资源下载、架构检查、基线生成、benchmark 和手工诊断 |
 | `scripts/research/` | 研究脚本及其共享定义包 `dro_model`，复现研究结论，含结果文件与 manifest 的读写。不进入 `e2m2e` 包，不提供公开接口、MCP、CLI 或 catalog 入口。重计算放这里，默认 pytest 不跑长弧 |
 | `tools/assets/` | README 品牌资产的矢量母版与位图生成工具链，需要 Node 与 npm，用法见该目录 README |
-| `docs/` | 文档站源（VuePress 2 + vuepress-theme-hope）。`docs/guide/` 按任务组织，`docs/reference/` 的模块页由 `scripts/gen_docs.py` 从源码 docstring 与字段描述生成，`docs/package-lock.json` 固定 Node 依赖，`make docs` 构建到 `public/`。`docs/` 下的 `adr/`、`agents/`、`plans/`、`release.rst`、`contrib.rst` 与 `api/coverage.rst` 是维护者文档，不入站 |
+| `docs/` | 文档站源（VuePress 2 + vuepress-theme-hope）。`docs/guide/` 按任务组织，`docs/reference/` 的模块页由 `scripts/gen_docs.py` 从源码 docstring 与字段描述生成，`docs/package-lock.json` 固定 Node 依赖，`make docs` 构建到 `public/`。`docs/` 下的 `adr/`、`agents/`、`plans/`、`releases/`、`release.rst`、`contrib.rst` 与 `api/coverage.rst` 是维护者文档，不入站 |
 | `docs/adr/` | 不可静默覆盖的架构决策记录，`GLOSSARY.md` 是唯一领域术语表 |
 | `kernels/` | 运行期 SPICE 内核，大型 `.bsp` 由 Git LFS 或 `download_kernels.py` 管理 |
 | `datasets/catalog_baseline/` | 回归夹具和 data-baseline 分发包资产源，不随 wheel 分发，须显式导入 |

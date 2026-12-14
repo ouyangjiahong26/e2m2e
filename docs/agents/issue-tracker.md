@@ -160,6 +160,8 @@ GitHub Release 的正文不能直接用自动生成的 notes，Agent 必须重�
 5. 节尾追加空行、`---`、空行与
    `**Full Changelog**: https://github.com/ouyangjiahong26/e2m2e/compare/<上一版本>...<本版本>`。
 
+起草时复制 `docs/releases/TEMPLATE.md` 改名为 `vX.Y.Z.md`，不要把模板文件当作正文上传。
+
 禁止把 PR 列表、commit 列表或自动生成的 notes 当作最终发布说明。
 
 Release 附 wheel，公开 PyPI 上也发布同一组 wheel。二进制资产（CSPICE 包、SPICE

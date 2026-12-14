@@ -2,7 +2,7 @@
 //!
 //! 从 e2m2e-integrators 拆分，只包含 SPICE 相关功能。
 //!
-//! 沿一条任务轨道逐层阅读仓库的说明见 README 的仓库导读一节。
+//! 沿一条任务轨道逐层阅读仓库的说明见 docs/guide/concepts.md 的仓库导读一节。
 
 pub mod ephem_cache;
 pub mod native_frame;
