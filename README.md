@@ -6,7 +6,6 @@
 [![Python Version](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
 [![CI](https://github.com/ouyangjiahong26/e2m2e/actions/workflows/ci.yml/badge.svg)](https://github.com/ouyangjiahong26/e2m2e/actions/workflows/ci.yml)
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
-[![Docs](https://img.shields.io/badge/docs-在线文档-blue)](https://ouyangjiahong26.github.io/e2m2e/)
 
 e2m2e 是地月空间算法工具集，覆盖 CR3BP 任务轨道与轨道族、星历传播、转移设计、轨道保持、时空坐标转换、轨道库和地月空间分区分析。数值密集路径由 Rust 与 PyO3 扩展 `e2m2e._integrators` 承担，Python 侧负责问题构造、算法编排和接口边界。
 
@@ -144,13 +143,13 @@ uv pip install "e2m2e[mcp]"
 
 ## 文档
 
-在线文档按任务组织：<https://ouyangjiahong26.github.io/e2m2e/>，默认分支每次推送后由 GitHub Pages 自动部署。指南从安装、第一条轨道到设计、传播、保持、转移、轨道库、分区、坐标与排错逐页展开，参考层由 `scripts/gen_docs.py` 从源码 docstring 与字段描述生成。本地构建：
+文档按任务组织，从安装、第一条轨道到设计、传播、保持、转移、轨道库、分区、坐标与排错逐页展开，参考层由 `scripts/gen_docs.py` 从源码 docstring 与字段描述生成。站点暂不对外发布，本地构建后在 `public/` 预览：
 
 ```bash
 make docs
 ```
 
-`make docs` 用 `docs/package-lock.json` 固定的 Node 依赖构建，生成的站点文件在 `public/`。文档构建不需要安装项目本体、Rust 或 SPICE。
+`make docs` 用 `docs/package-lock.json` 固定的 Node 依赖构建，生成的站点文件在 `public/`。文档构建不需要安装项目本体、Rust 或 SPICE，CI 的 `docs-check` 在 PR 上跑同一套命令。
 
 设计决策记录见 [docs/adr/](docs/adr/)，ADR 0043 起以中文书写，更早条目为英文历史存档。接口字段的权威描述在请求与响应模型的字段描述中，CLI `--help` 与 MCP schema 与之同源。
 

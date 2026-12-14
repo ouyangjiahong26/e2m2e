@@ -10,7 +10,6 @@
 | --- | --- | --- |
 | `ci.yml` | 推送 `master`、推送 `v*` 标签、`workflow_dispatch` | 检查、测试、构建与发布 |
 | `review-gate.yml` | `pull_request_review` | bot 批准当前 head 后在 PR 分支上派发 `ci.yml` |
-| `pages.yml` | 推送 `master`、`workflow_dispatch` | 构建文档站并部署到 GitHub Pages |
 
 PR 的 CI 不随 push 启动。bot 对当前 head 给出 `APPROVED` 后，`review-gate.yml`
 检出被批准的提交，用 `ci/bot-review.sh` 确认最后一条算数的评审仍是批准且 head
@@ -84,8 +83,7 @@ Windows 作业只缓存 Cargo 注册表与 `kernels/`，不缓存 `target`，因
 ## 并发与取消
 
 `ci.yml` 的并发组按事件与 PR 编号或引用名区分，派发运行与标签运行互不取消，
-派发运行之间后一次取消前一次。标签上的发版作业不因新推送被打断。`pages.yml`
-的并发组固定为 `pages`，且不取消进行中的部署。
+派发运行之间后一次取消前一次。标签上的发版作业不因新推送被打断。
 
 ## 发版脚本
 

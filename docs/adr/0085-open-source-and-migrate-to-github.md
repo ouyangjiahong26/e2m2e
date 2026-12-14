@@ -22,7 +22,7 @@
 3. 恢复公开发行：PyPI 解归档后，由 tag 工作流经 Trusted Publishing 上传 wheel，同一组文件附在 GitHub Release 上。仍只发 wheel，不发 sdist。平台矩阵保持 linux x86_64 与 windows x86_64。
 4. CI 改为 GitHub Actions，作业面照 `ouyangjiahong26/mathtype-rs` 的形状：`review-gate.yml` 在 bot 批准当前 head 后派发 `ci.yml`，`.github/actions/require-bot-approval` 在每个必需作业里核对派发 head，`report-checks` 把八个必需作业的结果写成提交状态，`.github/rulesets/main.json` 按这些状态要求合并。评审的判定逻辑移到 `ci/bot-review.sh`，读 GitHub 的 reviews 接口，不再读 GitLab 的 notes 与 approvals。
 5. Linux wheel 仍在 Debian 12 容器内构建，保持 glibc 2.35 下限。Windows 与 Linux 测试改用 GitHub 托管运行器，不再依赖组内机器。`rust-test-windows` 不再按改动面裁剪。
-6. 文档站改由 `pages.yml` 发布到 GitHub Pages，VuePress 的 `base` 设为 `/e2m2e/`。原内部站点的 rsync 部署与 `scripts/deploy_docs.sh` 删除。
+6. 文档站暂不对外发布。构建保留：`make docs` 用于本地预览，`docs-check` 作为派发运行上的构建门禁，防止页面破损进主分支。内网站点的 rsync 部署链删除，`scripts/deploy_docs.sh` 不再入库，GitHub Pages 也已撤下，VuePress 的 `base` 保持 `/`。
 7. 协作配置迁到 `.github/`：五套 issue 模板改用 front matter 的 `labels` 字段自动打标，PR 模板取原 MR 模板的四节，`CODEOWNERS` 与规则集一并入库。issue 操作收敛到 `gh` CLI。工作状态由 GitHub Project 的 `Status` 字段承载，`status::*` 与 `priority::*` scoped label 废止。
 8. 资产与依赖不动：`pyproject.toml` 的 calcephpy 直链、`scripts/download_cspice.py` 与 `scripts/download_kernels.py` 的资产地址、`Cargo.toml` 的 cspice-rs git 依赖与 `uv.lock` 均保持指向极狐的公开项目。
 
@@ -47,3 +47,4 @@
 ## 修订记录
 
 - 2026-12-14：决策 4 的必需检查从八个减到七个，`rust-test-windows` 改为只在标签上运行。Windows 作业没有 `target` 缓存，每次都是冷启动的全量编译，放在 PR 上会拖慢每一轮反馈；PR 阶段的 Rust 代码由 Linux 上的同一组测试覆盖，Windows 专有路径由标签构建与发布前的人工核对承担。
+- 2026-12-14：决策 6 改为不发布文档站。迁移时先误改为 GitHub Pages，随后按维护者意见改回 `e2m2e.cislunarspace.cn` 的 rsync 部署，最终决定撤掉整条发布链：现有样式不满意，暂不维护站点，只保留本地构建与 `docs-check` 门禁。GitHub Pages 与内网部署作业都删除。
