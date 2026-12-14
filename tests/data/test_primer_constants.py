@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from e2m2e.data.constants import (
+    AU_KM,
     PRIMER_CITATION,
     PRIMER_DEFAULTS,
     PRIMER_EARTH_GM,
@@ -65,3 +66,21 @@ def test_primer_defaults_assembles_the_primer_set():
     assert PRIMER_DEFAULTS.moon_a_km == pytest.approx(PRIMER_MOON_A_KM)
     assert PRIMER_DEFAULTS.moon_gm == pytest.approx(PRIMER_MOON_GM)
     assert PRIMER_DEFAULTS.earth_gm == pytest.approx(PRIMER_EARTH_GM)
+
+
+def test_moon_period_is_derived_not_hardcoded():
+    """陷阱①：T_moon 必须解析派生（27.34460 天），不得硬编码 27.346。"""
+    t_moon = PRIMER_DEFAULTS.moon_period_days
+    assert t_moon == pytest.approx(27.34460, rel=1e-5)
+    assert abs(t_moon - 27.346) > 1.0e-3
+
+
+def test_primer_derived_properties_follow_the_constant_set():
+    assert PRIMER_DEFAULTS.moon_mass_parameter == pytest.approx(
+        PRIMER_DEFAULTS.moon_gm / (PRIMER_DEFAULTS.earth_gm + PRIMER_DEFAULTS.moon_gm)
+    )
+    assert PRIMER_DEFAULTS.sun_a_km == pytest.approx(PRIMER_DEFAULTS.sun_a_au * AU_KM)
+    expected_n = (
+        (PRIMER_DEFAULTS.earth_gm + PRIMER_DEFAULTS.moon_gm) / PRIMER_DEFAULTS.moon_a_km**3
+    ) ** 0.5
+    assert PRIMER_DEFAULTS.cr3bp_mean_motion_rad_s == pytest.approx(expected_n)
