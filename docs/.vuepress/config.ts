@@ -3,9 +3,8 @@ import { viteBundler } from "@vuepress/bundler-vite";
 
 import theme from "./theme.js";
 
-// GitHub Pages 的项目站点地址是 https://ouyangjiahong26.github.io/e2m2e/，站点因此
-// 挂在 /e2m2e/ 下。改用自定义域名时把它改回 /。
-const BASE = "/e2m2e/";
+// 站点部署在 https://e2m2e.cislunarspace.cn 的根路径，base 保持 /。
+const BASE = "/";
 
 export default defineUserConfig({
   base: BASE,
