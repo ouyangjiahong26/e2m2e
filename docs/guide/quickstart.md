@@ -4,7 +4,7 @@
 
 ## 前置
 
-按[安装](/guide/install.html)装好包并准备内核。本页的脚本需要 SPICE 内核，纯 CR3BP 的族生成不需要。
+按[安装](/guide/install.html)装好包并下载必需的 SPICE 内核。所有示例与公开工具都要求准备好内核环境。
 
 ## 一条命令完成设计
 
@@ -119,7 +119,7 @@ stdio 上按行收发 JSON 信封，大数组以二进制帧传输。二进制�
 
 | 现象 | 先查 |
 | --- | --- |
-| 报错说缺内核 | `SPICE_KERNEL_DIR` 是否指向含 7 个默认内核文件的目录 |
+| 报错说缺内核 | `SPICE_KERNEL_DIR` 是否指向含安装指南所列内核文件的目录 |
 | 报 `RustExtensionUnavailableError` | 源码环境是否执行过 `make dev` |
 | 返回 `INVALID_PARAMS` | 请求字段越界，`message` 里有字段与区间 |
 | 返回 `MAX_ITERATIONS` | 迭代上限，先降振幅或换修正方法 |

@@ -40,7 +40,7 @@ print(result.status.name, result.cause.name, result.message)
 
 ### 内核缺失
 
-报错会列出缺失文件与查找目录。按[安装](/guide/install.html)补齐 7 个默认内核，或把 `SPICE_KERNEL_DIR` 指到已有目录。
+报错会列出缺失文件与查找目录。按[安装](/guide/install.html)补齐安装指南列出的内核文件，或把 `SPICE_KERNEL_DIR` 指到已有目录。
 
 ### Rust 扩展缺失或 ABI 不符
 
@@ -78,7 +78,7 @@ MCP、CLI 与 sidecar 把长任务交给 worker 子进程。取消是 kill 子�
 
 1. 用 `valid_ranges` 核对字段区间。
 2. 把请求减到最小必填字段，确认能运行成功。
-3. 先运行纯 CR3BP 的调用，确认不依赖内核的路径正常。
+3. 先运行最小星历调用，确认内核与扩展都正常。
 4. 用 `tool_inventory(Facade())` 确认工具名与 `long_running` 标记。
 5. 需要诊断细节时查看 `details`，里面带异常类型名与工具自己的诊断字段。
 

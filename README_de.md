@@ -28,7 +28,7 @@ Für Entwickler, die Algorithmen für zislunare Bahnen aus einem Python-Programm
 - Lambert, Transfers mit niedriger Energie, Vorentwurf mit niedrigem Schub, MGA-Gitternetzsuche und Verfeinerung von Transferketten.
 - Simulation der Bahnregelung, Raum-Zeit-Koordinatentransformationen, Orbitkatalog und Bereichsanalyse des zislunaren Raums.
 
-Ein Teil der reinen CR3BP-Fähigkeiten braucht keine SPICE-Kernel. Auslegung mit Ephemeriden, Propagation, Koordinatentransformationen und Kraftmodelle hoher Genauigkeit brauchen sie.
+Die unterstützte Nutzung von e2m2e setzt voraus, dass Sie die SPICE-Kernel gemäß dem Installationsleitfaden vorbereiten.
 
 ## Installation
 
@@ -40,7 +40,7 @@ uv pip install e2m2e
 
 Die aktuellen öffentlichen Wheels unterstützen linux x86_64 und windows x86_64. Linux-Wheels verlangen glibc 2.35 oder neuer und nutzen die abi3-Schnittstelle von Python 3.10 für Python 3.10 bis 3.13. Plattformmatrix und Freigabeverfahren stehen in [docs/release.rst](docs/release.rst).
 
-SPICE-Kernel sind nicht im Wheel enthalten. Laden Sie die benötigten Kernel aus [e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) und setzen Sie:
+SPICE-Kernel sind nicht im Wheel enthalten. Sie müssen die Kernel vor der ersten Nutzung aus [e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) herunterladen und setzen:
 
 ```bash
 export SPICE_KERNEL_DIR=/path/to/kernels
@@ -54,7 +54,7 @@ cd e2m2e
 make dev
 ```
 
-`make dev` bereitet Python-Abhängigkeiten, CSPICE, SPICE-Kernel und die Rust-Erweiterung vor. Unter Windows braucht es `make`, etwa aus Scoop:
+`make dev` bereitet Python-Abhängigkeiten, CSPICE, die erforderlichen SPICE-Kernel und die Rust-Erweiterung vor. Scheitert der Kernel-Download, bricht der Befehl ab. Unter Windows braucht es `make`, etwa aus Scoop:
 
 ```powershell
 scoop install make

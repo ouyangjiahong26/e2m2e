@@ -37,7 +37,7 @@ for event in result.maneuver_events:
     print(event.kind, round(event.t_sec / 86400.0, 2), round(event.dv_km_s, 4))
 ```
 
-`hohmann` 是地心惯性系的两体几何，不需要 SPICE 内核。
+`hohmann` 是地心惯性系的两体几何。使用前须按安装指南准备 SPICE 内核环境。
 
 ## 多段借力架构搜索
 
@@ -60,7 +60,7 @@ for candidate in result.candidates:
 
 ## 低推力预设计
 
-`conic` 档是二体初猜，不需要内核：
+`conic` 档是二体初猜，仅作快速筛选，使用前仍须按安装指南准备 SPICE 内核环境：
 
 ```python
 import math
@@ -121,6 +121,6 @@ print(result.status.name, result.delta_v_total_km_s, result.fuel_kg, result.n_it
 - 序列长度与区间长度不一致：请求校验拒绝，报 `INVALID_PARAMS`。
 - 低推力不收敛或约束冲突：返回状态三元组，`message` 说明结局。
 - 目标星历类型不对：报 `TRANSFER_FAILED`。
-- 缺内核：`lunar_gravity_assist`、`weak_stability_boundary` 与 MGA 的 GM 与天体状态需要内核，报错会列出缺失文件。
+- 缺内核：需要星历的转移类型会报错并列出缺失文件。
 
 下一步：[轨道库](/guide/catalog.html)。

@@ -28,7 +28,7 @@ Está dirigido a desarrolladores que necesitan algoritmos de órbitas cislunares
 - Lambert, transferencias de baja energía, diseño preliminar de bajo empuje, búsqueda en rejilla MGA y refinamiento de cadenas de transferencia.
 - Simulación del mantenimiento orbital, transformaciones de coordenadas espacio-temporales, catálogo de órbitas y análisis de regiones del espacio cislunar.
 
-Algunas capacidades del CR3BP puro no necesitan núcleos SPICE. El diseño con efemérides, la propagación, las transformaciones de coordenadas y los modelos de fuerzas de alta fidelidad sí los necesitan.
+El uso compatible de e2m2e exige preparar antes los núcleos SPICE según la guía de instalación.
 
 ## Instalación
 
@@ -40,7 +40,7 @@ uv pip install e2m2e
 
 Las wheels públicas actuales admiten linux x86_64 y windows x86_64. Las wheels de Linux exigen glibc 2.35 o superior y usan la interfaz abi3 de Python 3.10 para cubrir Python 3.10 hasta 3.13. La matriz de plataformas y el proceso de publicación están en [docs/release.rst](docs/release.rst).
 
-Los núcleos SPICE no se incluyen en la wheel. Descargue los núcleos necesarios desde [e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) y defina:
+Los núcleos SPICE no se incluyen en la wheel. Debe descargarlos desde [e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) antes del primer uso y definir:
 
 ```bash
 export SPICE_KERNEL_DIR=/path/to/kernels
@@ -54,7 +54,7 @@ cd e2m2e
 make dev
 ```
 
-`make dev` prepara las dependencias de Python, CSPICE, los núcleos SPICE y la extensión Rust. En Windows hace falta `make`, por ejemplo con Scoop:
+`make dev` prepara las dependencias de Python, CSPICE, los núcleos SPICE obligatorios y la extensión Rust. Si falla la descarga de núcleos, el comando se detiene. En Windows hace falta `make`, por ejemplo con Scoop:
 
 ```powershell
 scoop install make

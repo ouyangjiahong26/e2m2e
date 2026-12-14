@@ -1,4 +1,4 @@
-"""下载 SPICE 内核文件到 ``kernels/``，供星历动力学测试与运行使用。
+"""下载运行与测试必装的 SPICE 内核文件到 ``kernels/``。
 
 与 :mod:`scripts.download_cspice` 对称：后者取 CSPICE 编译包（构建期），
 本脚本取星历/姿态/闰秒等内核（运行期）。来源为公开资产项目

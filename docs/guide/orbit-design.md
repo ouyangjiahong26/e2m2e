@@ -159,7 +159,7 @@ L4/L5 李萨如族的成员按面内振幅线性扫描，面外振幅全体固�
 - 振幅或参数越界：请求校验拒绝，报 `INVALID_PARAMS`，`message` 指出字段与区间。
 - 迭代到上限：返回 `MAX_ITERATIONS` 加 `MAX_ITERATIONS_REACHED`。降振幅、改 `correction_method` 或缩小 `duration`。
 - 星历修正不收敛并抛 `DesignNotConvergedError`：`Facade` 边界改写为 `OrbitError`，错误码 `DESIGN_FAILED`。
-- 内核缺失：需要星历的族在构造处报错并列出缺失文件，纯 CR3BP 的族生成不受影响。
+- 内核缺失：设计和族生成要求内核环境齐备，缺失时在构造处报错并列出缺失文件。
 - 扩展缺失：抛 `RustExtensionUnavailableError`，按提示执行 `make dev`。
 
 下一步：[星历传播](/guide/propagation.html)。

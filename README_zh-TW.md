@@ -28,7 +28,7 @@ e2m2e 是一個地月空間演算法工具集。它把 Python 的任務編排、
 - Lambert、低能量轉移、低推力預設計、MGA 網格搜尋和轉移鏈精化。
 - 軌道維持模擬、時空座標轉換、軌道 catalog 和地月空間分區分析。
 
-純 CR3BP 的部分能力不需要 SPICE 核心。星曆設計、傳播、座標轉換和高保真力模型需要安裝對應核心。
+e2m2e 的受支援使用方式要求先按安裝指南準備 SPICE 核心。
 
 ## 安裝
 
@@ -40,7 +40,7 @@ uv pip install e2m2e
 
 目前公開 wheel 支援 linux x86_64 和 windows x86_64。Linux wheel 要求 glibc 2.35 或更高版本，並使用 Python 3.10 的 abi3 介面涵蓋 Python 3.10 至 3.13。平台矩陣和發版流程見 [docs/release.rst](docs/release.rst)。
 
-SPICE 核心不隨 wheel 散布。請從 [e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) 下載需要的核心，並設定：
+SPICE 核心不隨 wheel 散布。首次使用前必須從 [e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) 下載核心並設定：
 
 ```bash
 export SPICE_KERNEL_DIR=/path/to/kernels
@@ -54,7 +54,7 @@ cd e2m2e
 make dev
 ```
 
-`make dev` 會準備 Python 相依套件、CSPICE、SPICE 核心和 Rust 擴充。Windows 使用者需要先安裝 `make`，例如使用 Scoop：
+`make dev` 會準備 Python 相依套件、CSPICE、必裝的 SPICE 核心和 Rust 擴充，核心下載失敗時命令會中止。Windows 使用者需要先安裝 `make`，例如使用 Scoop：
 
 ```powershell
 scoop install make
