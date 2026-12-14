@@ -3,7 +3,7 @@
 //! 从 e2m2e-integrators 拆分，只包含纯数学积分器，不依赖 SPICE。
 //! 物理常数由 build.rs 从包内 constants.toml 生成，通过本模块统一导出。
 //!
-//! 沿一条任务轨道逐层阅读仓库的说明见 README 的仓库导读一节。
+//! 沿一条任务轨道逐层阅读仓库的说明见 docs/guide/concepts.md 的仓库导读一节。
 
 pub mod abm;
 pub mod butcher;
