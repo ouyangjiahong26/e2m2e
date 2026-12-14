@@ -564,7 +564,7 @@ class TestFacadeCallChains:
         assert calls == [(expected_args, expected_kwargs)]
 
     def test_soft_failure_preserves_partial_family_and_status(self, monkeypatch):
-        import e2m2e.algorithm.family as family_module
+        import e2m2e.algorithm.catalog_sweep as family_sweep
 
         partial = OrbitFamily(family_type="short_period_orbit")
         soft_failure = FamilyGenerationResult(
@@ -575,8 +575,10 @@ class TestFacadeCallChains:
             requested_members=5,
             generated_members=0,
         )
-        monkeypatch.setattr(
-            family_module, "design_short_period_orbit_family", lambda *args, **kwargs: soft_failure
+        monkeypatch.setitem(
+            family_sweep._ENTRIES,
+            "short_period_orbit",
+            lambda *args, **kwargs: soft_failure,
         )
 
         result = Facade().design_orbit(
@@ -589,11 +591,13 @@ class TestFacadeCallChains:
             )
         )
 
-        assert isinstance(result, OrbitFamily)
         assert result.family_type == partial.family_type
-        assert result.orbits == partial.orbits
+        assert result.generated_members == 0
         assert result.status is ConvergenceState.STAGNATED
         assert result.cause is FailureCause.STAGNATION_DETECTED
+        assert result.failed_members == 1
+        assert result.members[0].status is ConvergenceState.STAGNATED
+        assert result.members[0].parameters == {"scope": "task_failure"}
 
     @pytest.mark.parametrize(
         "params",
