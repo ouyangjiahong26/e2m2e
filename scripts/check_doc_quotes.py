@@ -5,7 +5,7 @@
 （U+201C/U+201D），嵌套用弯单引号（U+2018/U+2019），同一文件内保持一致。本脚本
 扫描仓库根 ``*.md`` 与 ``NOTICE``、``docs/`` 下的 md/rst/py（含 ADR）、
 ``.out-of-scope/`` 下的 md、``e2m2e``/``tests``/``scripts``/``examples`` 下的 py、
-``.gitlab/`` 下的 md（issue 与 MR 模板）、
+``.github/`` 下的 md（issue 与 PR 模板）、
 ``tools`` 下的 md 与 mjs，以及 ``crates`` 下的 rs 及 README，命中直角引号即失败。
 ``datasets/``、``kernels/`` 不在扫描范围内，构建输出 ``_build/`` 与依赖目录
 ``node_modules/`` 按目录名跳过。
@@ -57,8 +57,8 @@ SCAN_GLOBS: tuple[str, ...] = (
     "examples/**/*.py",
     "tools/**/*.md",
     "tools/**/*.mjs",
-    ".gitlab/**/*.md",
-    ".gitlab-ci.yml",
+    ".github/**/*.md",
+    ".github/workflows/*.yml",
     "ci/**/*.md",
     "ci/**/*.py",
     "ci/**/*.sh",

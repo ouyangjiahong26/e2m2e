@@ -121,8 +121,8 @@ test-rust:  ## Rust 工作区测试（串行）
 test-python:  ## Python 测试（默认 xdist 并行。含 spice-gated，需先 make setup 拉内核）
 	$(UV) python -m pytest tests/ -n $(PYTEST_WORKERS) --dist $(PYTEST_DIST)
 
-# 命令集须与 .gitlab-ci.yml 的 gates、fmt、clippy、ruff 与 typecheck 作业保持对齐（CI 不调用 make），改动任一边时同步另一边。
-check:  ## 格式 + lint + 结构/架构门禁 + 类型检查与 ABI、发版版本一致性（Rust + Python，与 .gitlab-ci.yml 对齐）
+# 命令集须与 .github/workflows/ci.yml 的 gates、fmt、clippy、ruff 与 typecheck 作业保持对齐（CI 不调用 make），改动任一边时同步另一边。
+check:  ## 格式 + lint + 结构/架构门禁 + 类型检查与 ABI、发版版本一致性（Rust + Python，与 .github/workflows/ci.yml 对齐）
 	$(UV) python scripts/check_rust_abi_sync.py
 	$(UV) python scripts/check_release_version.py
 	cargo fmt --all -- --check
@@ -152,19 +152,18 @@ docs:  ## 构建在线文档站（VuePress，生成文件在 public/）
 	cd docs && npm install --no-audit --no-fund
 	cd docs && npm run build
 
-# ---------- 内部发行（ADR 0065） ----------
+# ---------- 公开发行（ADR 0085） ----------
 
-# 上传目标是项目级 PyPI 包仓库（私有）：安装方用令牌经 basic auth 拉取，
-# 匿名不可读。twine 的用户名任意，密码取个人或部署令牌。
-REGISTRY := https://gitlab.cislunarspace.cn/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi
+# 常规发版由 tag 工作流完成：wheel 在 CI 里构建，PyPI 上传走 Trusted
+# Publishing，Release 由 ci/release/publish.py 创建并核验正文。这里的两个目标
+# 只用于本地补发或验证。
 
-dist:  ## 构建当前平台 wheel（内部发行文件，不发 sdist）
+dist:  ## 构建当前平台 wheel（不发 sdist）
 	$(UV) maturin build --release --locked --out dist
 
-publish: dist  ## 上传 dist/ 的 wheel 到自建 GitLab 包仓库（需 GITLAB_TOKEN）
-	@: $${GITLAB_TOKEN:?需要 GITLAB_TOKEN，取自建 GitLab 实例的个人或部署令牌}
-	TWINE_USERNAME=$${GITLAB_USER:-token} TWINE_PASSWORD=$${GITLAB_TOKEN} \
-		$(UV) --with twine python -m twine upload --repository-url $(REGISTRY) dist/*.whl
+publish: dist  ## 上传 dist/ 的 wheel 到公开 PyPI（需 UV_PUBLISH_TOKEN）
+	@: ${UV_PUBLISH_TOKEN:?需要 UV_PUBLISH_TOKEN，取自 PyPI 账号的 API token}
+	uv publish dist/*.whl
 
 clean:  ## 清理 Rust 构建输出（保留 .cspice / kernels 缓存）
 	cargo clean

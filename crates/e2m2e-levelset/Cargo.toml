@@ -2,7 +2,7 @@
 name = "e2m2e-levelset"
 version.workspace = true
 edition.workspace = true
-# 不随 workspace 的内部专有许可：本 crate 派生自 ToolboxLS（Ian M. Mitchell，
+# 不随 workspace 的 Apache-2.0：本 crate 派生自 ToolboxLS（Ian M. Mitchell，
 # ACM 非商业许可），原始条款全文随附于 LICENSE-ToolboxLS，分发时必须保留。
 license-file = "LICENSE-ToolboxLS"
 homepage.workspace = true

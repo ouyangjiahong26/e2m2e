@@ -2,11 +2,11 @@
 
 ![e2m2e](assets/banner.png)
 
-[![License: 内部专有](https://img.shields.io/badge/License-%E5%86%85%E9%83%A8%E4%B8%93%E6%9C%89-red.svg)](LICENSE)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![Python Version](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/)
-[![CI](https://gitlab.cislunarspace.cn/cislunarspace/e2m2e/badges/master/pipeline.svg)](https://gitlab.cislunarspace.cn/cislunarspace/e2m2e/-/pipelines)
+[![CI](https://github.com/ouyangjiahong26/e2m2e/actions/workflows/ci.yml/badge.svg)](https://github.com/ouyangjiahong26/e2m2e/actions/workflows/ci.yml)
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
-[![Docs](https://img.shields.io/badge/docs-在线文档-blue)](https://e2m2e.cislunarspace.cn)
+[![Docs](https://img.shields.io/badge/docs-在线文档-blue)](https://ouyangjiahong26.github.io/e2m2e/)
 
 e2m2e 是地月空间算法工具集，覆盖 CR3BP 任务轨道与轨道族、星历传播、转移设计、轨道保持、时空坐标转换、轨道库和地月空间分区分析。数值密集路径由 Rust 与 PyO3 扩展 `e2m2e._integrators` 承担，Python 侧负责问题构造、算法编排和接口边界。
 
@@ -14,22 +14,18 @@ e2m2e 是地月空间算法工具集，覆盖 CR3BP 任务轨道与轨道族、�
 
 ## 安装
 
-项目为内部发行，wheel 托管在自建 GitLab（gitlab.cislunarspace.cn）私有项目的 Python 包仓库，装包需要该实例的访问令牌：
+wheel 发布在公开 PyPI，只发 wheel 不发 sdist：
 
 ```bash
-export GITLAB_TOKEN=<令牌>
-export UV_INDEX_URL="https://token:${GITLAB_TOKEN}@gitlab.cislunarspace.cn/api/v4/projects/cislunarspace%2Fe2m2e/packages/pypi/simple"
 uv pip install e2m2e
 ```
 
-`UV_INDEX_URL` 对同一个 shell 里后续的安装命令都生效。
-
-仓库里没有的依赖（numpy、scipy 等）由该实例转发到公开 PyPI，不需要另配索引。发版流程与平台矩阵见仓库内 [docs/release.rst](docs/release.rst)。
+支持的平台是 linux x86_64 与 windows x86_64，Linux wheel 要求 glibc 2.35 及以上。发版流程与平台矩阵见仓库内 [docs/release.rst](docs/release.rst)。
 
 从源码开发：
 
 ```bash
-git clone https://gitlab.cislunarspace.cn/cislunarspace/e2m2e.git
+git clone https://github.com/ouyangjiahong26/e2m2e.git
 cd e2m2e
 make dev
 ```
@@ -47,7 +43,7 @@ make dev
   ```
 </details>
 
-SPICE 星历内核不随包分发，默认内核在公开资产项目 [cislunarspace/e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) 的 `kernels/v2` 包中，匿名下载走 API 路径，包仓库的网页入口 `/-/packages` 须登录。`make dev` 会自动下载到 `kernels/`。装发行版后，从该包仓库下载所需内核文件到任意目录，再用 `SPICE_KERNEL_DIR` 指向该目录。纯 CR3BP 的族生成与分区分析不需要内核，涉及星历的设计、传播与坐标转换需要。
+SPICE 星历内核不随包分发，默认内核在 [cislunarspace/e2m2e-assets](https://jihulab.com/cislunarspace/e2m2e-assets) 的 `kernels/v2` 包中，匿名可下载。资产继续托管在极狐，源码仓库迁到 GitHub 不改变资产地址。`make dev` 会自动下载到 `kernels/`。装发行版后，从该包仓库下载所需内核文件到任意目录，再用 `SPICE_KERNEL_DIR` 指向该目录。纯 CR3BP 的族生成与分区分析不需要内核，涉及星历的设计、传播与坐标转换需要。
 
 ## 快速开始
 
@@ -122,7 +118,7 @@ e2m2e 对外提供一套工具，按职责分给三个类：任务级入口 `Fac
 
 进程内调用见快速开始。CLI 的每个工具对应一个子命令，工具名的下划线转连字符，例如 `e2m2e design-orbit --help`。
 
-MCP 需要安装可选依赖，索引沿用安装节设置的 `UV_INDEX_URL`：
+MCP 需要安装可选依赖：
 
 ```bash
 uv pip install "e2m2e[mcp]"
@@ -148,7 +144,7 @@ uv pip install "e2m2e[mcp]"
 
 ## 文档
 
-在线文档按任务组织：<https://e2m2e.cislunarspace.cn>，经 `login.cislunarspace.cn` 统一登录访问，master 每次构建后自动部署。指南从安装、第一条轨道到设计、传播、保持、转移、轨道库、分区、坐标与排错逐页展开，参考层由 `scripts/gen_docs.py` 从源码 docstring 与字段描述生成。本地构建：
+在线文档按任务组织：<https://ouyangjiahong26.github.io/e2m2e/>，默认分支每次推送后由 GitHub Pages 自动部署。指南从安装、第一条轨道到设计、传播、保持、转移、轨道库、分区、坐标与排错逐页展开，参考层由 `scripts/gen_docs.py` 从源码 docstring 与字段描述生成。本地构建：
 
 ```bash
 make docs
@@ -188,7 +184,7 @@ make check   # 格式、lint、类型与架构门禁
   title = {e2m2e: Earth to Moon, Moon to Earth Transfer Orbit Design Library},
   author = {ouyangjiahong},
   email = {ouyangjiahong22@nudt.edu.cn},
-  url = {https://gitlab.cislunarspace.cn/cislunarspace/e2m2e},
+  url = {https://github.com/ouyangjiahong26/e2m2e},
   version = {5.13.0},
   year = {2026},
 }
@@ -196,4 +192,4 @@ make check   # 格式、lint、类型与架构门禁
 
 ## 许可证
 
-内部专有许可，不是开源软件，条款见 [LICENSE](LICENSE)。第三方组件按其各自许可证授权，声明见 [NOTICE](NOTICE)。2026-11-04 之前公开发布的版本仍按发布时的 Apache 2.0 授权。
+Apache License 2.0，条款见 [LICENSE](LICENSE)。例外是 `crates/e2m2e-levelset`：它派生自 ToolboxLS，按 ACM 非商业许可授权，含该 crate 编译输出的 wheel 同样受该条款约束。第三方组件按其各自许可证授权，声明见 [NOTICE](NOTICE)。2026-11-04 之前发布的 3.1.11 至 5.9.11 版本仍按发布时的 Apache 2.0 授权。

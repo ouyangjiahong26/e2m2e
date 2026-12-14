@@ -6,7 +6,7 @@
 
 本仓库工程技能的配置入口。`triage`、`code-review`、`open-pr`、`merge-pr` 等技能运行时读取 `docs/agents/` 下的仓库级配置。改动这些文件即改变技能行为，需同步本文件。配置本身用中文书写，与本文档语言一致。
 
-- `docs/agents/issue-tracker.md`：issue 与任务要求的存放位置（自建 GitLab）、`glab` 操作约定、AI 贡献标记、MR 是否作为请求渠道、MR 评审 bot 的结论判定约定（bot 用户名、结论标题行、判定词与匹配模式）、合并约定（squash 与 squash 提交标题）、预览环境约定、发布说明的起草要求（以调用方为受众，把 CHANGELOG 对应节提炼成稿，中英双语单正文，条目末尾附 issue 与 MR 编号，小标题取 `CONTRIBUTING.md` 的分类统一表，禁止把自动生成的 notes 直接用作发布说明），以及工作状态的 scoped labels 约定（`status::*` 与 `priority::*`）。由 `/code-review`、`/issue-pipeline`、`/merge-pr`、`/open-pr` 按路径读取，`/triage` 读取其中的渠道标记与标签约定。
+- `docs/agents/issue-tracker.md`：issue 与任务要求的存放位置（GitHub）、`gh` 操作约定、AI 贡献标记、PR 是否作为请求渠道、PR 评审 bot 的结论判定约定（bot 用户名、结论标题行、判定词与匹配模式）、合并约定（squash 与 squash 提交标题）、预览环境约定、发布说明的起草要求（以调用方为受众，把 CHANGELOG 对应节提炼成稿，中英双语单正文，条目末尾附 issue 与 PR 编号，小标题取 `CONTRIBUTING.md` 的分类统一表，禁止把自动生成的 notes 直接用作发布说明），以及工作状态在 GitHub Project 上的约定（`Status` 与 `Priority` 字段）。由 `/code-review`、`/issue-pipeline`、`/merge-pr`、`/open-pr` 按路径读取，`/triage` 读取其中的渠道标记与标签约定。
 - `docs/agents/triage-labels.md`：分类角色（`type/*` 轴）与五个分诊角色到本仓库标签字符串的映射，供分诊流程按角色取用。映射缺失时 `/triage` 会要求运行 `/setup-ouyangjiahong-skills`。
 - `docs/agents/domain.md`：探索代码库时如何读 `GLOSSARY.md` 与 `docs/adr/`、如何按术语表用词、如何标注 ADR 冲突。供探索代码库的技能使用。术语与决策落定时由 `/domain-modeling` 更新 `GLOSSARY.md` 与 ADR。
 - `docs/agents/multi-session-concurrency.md`：多会话并发约定。
@@ -105,11 +105,11 @@ make clean-tests
 - 禁止裸跑 `uv sync`。它会触发 editable Rust 扩展构建并与 `make dev` 重复。`uv run` 一律带 `--no-sync`，例如 `uv run --no-sync python -m pytest ...`。
 - 定向验证示例：`uv run --no-sync python -m pytest tests/api/test_cli.py::TestWorker::test_cancel`、`uv run --no-sync python -m pytest tests/algorithm -m "not spice"`、`cargo test -p e2m2e-forces srp_jacobian -- --test-threads=1`。
 - 基线生成和回填脚本的 docstring 要求直接使用 `.venv/bin/python`，不要用会触发项目重建的 `uv run`：`.venv/bin/python scripts/generate_catalog_baseline.py`。
-- 文档站用 VuePress 2 与 vuepress-theme-hope（ADR 0077），Node 依赖由 `docs/package-lock.json` 固定，`make docs` 先运行 `scripts/gen_docs.py` 生成参考层，再执行 `npm install` 与 `npm run build`，生成的站点文件在 `public/`。CI 的 `.docs-build` 用 `node:22-bookworm`，`npm ci` 拒绝锁文件漂移，并用系统 Python 运行生成脚本。文档构建不需要安装项目本体、Rust 或 SPICE。
-- `make check` 是本地静态总门禁。自建 GitLab CI 按职责切分作业：`prepare-rust` 装配 Rust 工具链、CSPICE 与开发虚拟环境并写共享缓存，`fmt`、`clippy`、`ruff`、`gates`、`tests-meta`、`typecheck` 在 Linux 容器内各自独立运行（`gates` 是结构门禁脚本，`tests-meta` 是 `tests/_meta` 架构门禁，都不构建 Rust 扩展也不读内核），`rust-test-windows` 在组内 Windows runner 上用常驻的工具链与构建输出目录装配环境，执行与 `make test-rust` 的 Windows 分支相同的命令并串行跑 `cargo test --workspace --locked -- --test-threads=1`，`docs-check` 在合并请求上做文档构建（`python3 scripts/gen_docs.py` 加 `npm ci` 与 `npm run build`，与 master 的 `build-docs` 共用 `.docs-build` 模板）。`rust-test-windows` 在 push 与 MR 流水线按 `.gitlab-ci.yml` 中 `.rust-inputs` 锚点裁剪，只在该锚点覆盖的输入变化时运行，tag 与 api 流水线无条件运行。合并请求侧都不跑 Python 全量测试。作业面与规则见 `ci/README.md`，修改 Makefile 或 CI 命令时同步检查两边。
-- 合并请求的 CI 在 `BOT_GATED_CI` 为 `true` 时不在 push 时启动。bot 批准当前 head 后创建 `api` 流水线，每个必需作业在检出后自己调用 `scripts/check_bot_approval.py` 核对流水线 SHA、MR head、源分支与 bot 结论时间，任一不符立即失败，不再有 `.pre` 的单点核对。流水线末尾的 `report-checks` 把各必需作业的结果写成提交状态（`scripts/report_ci_checks.py`），MR 页面的检查区据此显示结论，本实例为 Free 版，external status checks 强制合并属 Premium 功能。该变量关闭时 MR 仍按 push 触发，供该门禁启用与撤回。
-- Rust 依赖由入库的 `Cargo.lock` 固定（ADR 0072）。会解析依赖的 cargo 与 maturin 命令一律带 `--locked`，锁文件与清单不一致时直接失败。改 workspace 版本后用 `cargo update --workspace` 同步锁文件。`scripts/check_release_version.py` 在 `make check` 与 CI 的 lint 作业核对 `pyproject.toml`、`Cargo.toml` 与 `Cargo.lock` 三处版本，tag 管道再由 `release-validate` 带上 tag 与发版说明一起复核。
-- 发版走 `tag vX.Y.Z` 流水线：`release-validate` 调用 `ci/release/validate.py` 核对 tag、`pyproject.toml`、`Cargo.toml`、`Cargo.lock` 与 `uv.lock` 五处版本一致，另查 CHANGELOG 对应小节与 `docs/releases/<tag>.md`。`rust-test-linux` 在 x86_64 runner 上跑 `cargo test --workspace --locked`（与 Windows 侧同一串行做法），两个构建作业出 linux x86_64 与 windows x86_64 wheel，`verify-wheel-linux` 在干净虚拟环境里安装 Linux wheel 并校验版本、ABI、工具面与一次不依赖内核的调用，`smoke-release` 装 wheel 调 `Facade().design_orbit` 并产出带校验和的证据目录，`publish-internal` 在维护者核对证据后手动执行，用 `ci/release/publish.py` 上传 wheel 并创建或更新 Release，正文取 `docs/releases/<tag>.md` 且读回核验逐字相同。linux aarch64 于 2026-12-09 恢复进平台矩阵、2026-12-12 再次停发，需要时在 arm64 机器上本地构建补发。不向公开 PyPI 发布，不发 sdist（ADR 0065、ADR 0084，流程见 `docs/release.rst`）。
+- 文档站用 VuePress 2 与 vuepress-theme-hope（ADR 0077），Node 依赖由 `docs/package-lock.json` 固定，`make docs` 先运行 `scripts/gen_docs.py` 生成参考层，再执行 `npm install` 与 `npm run build`，生成的站点文件在 `public/`。CI 的 `docs-check` 与 `pages.yml` 用 Node 22，`npm ci` 拒绝锁文件漂移，并用系统 Python 运行生成脚本。文档构建不需要安装项目本体、Rust 或 SPICE。
+- `make check` 是本地静态总门禁。GitHub Actions 按职责切分作业：`fmt`、`clippy`、`ruff`、`gates`、`tests-meta`、`typecheck` 在 `ubuntu-24.04` 上各自独立运行（`gates` 是结构门禁脚本，`tests-meta` 是 `tests/_meta` 架构门禁，都不构建 Rust 扩展也不读内核），`rust-test-windows` 在 `windows-latest` 上装 CSPICE、内核与 Python 后执行与 `make test-rust` 的 Windows 分支相同的命令并串行跑 `cargo test --workspace --locked -- --test-threads=1`，`docs-check` 在派发运行上做文档构建（`python3 scripts/gen_docs.py` 加 `npm ci` 与 `npm run build`，与 `pages.yml` 共用同一套命令）。合并请求侧都不跑 Python 全量测试。作业面与规则见 `ci/README.md`，修改 Makefile 或 CI 命令时同步检查两边。
+- PR 的 CI 不随 push 启动。评审 bot `cislunarspace-bot` 对当前 head 批准后，`.github/workflows/review-gate.yml` 在 PR 分支上用 `workflow_dispatch` 派发 `ci.yml`；每个必需作业在 checkout 之后调用 `.github/actions/require-bot-approval`，核对派发 head 与当前 head 一致、bot 对 `head_sha` 的最后一条算数评审为 `APPROVED`，判定在 `ci/bot-review.sh`。派发运行的作业检查不进入 PR 的检查列表，由 `report-checks` 为八个必需作业写同名提交状态，`.github/rulesets/main.json` 按这些上下文要求合并。
+- Rust 依赖由入库的 `Cargo.lock` 固定（ADR 0072）。会解析依赖的 cargo 与 maturin 命令一律带 `--locked`，锁文件与清单不一致时直接失败。改 workspace 版本后用 `cargo update --workspace` 同步锁文件。`scripts/check_release_version.py` 在 `make check` 与 CI 的 `gates` 作业核对 `pyproject.toml`、`Cargo.toml` 与 `Cargo.lock` 三处版本，tag 管道再由 `release-validate` 带上 tag 与发版说明一起复核。
+- 发版走 `tag vX.Y.Z` 工作流：`validate-release` 调用 `ci/release/validate.py` 核对 tag、`pyproject.toml`、`Cargo.toml`、`Cargo.lock` 与 `uv.lock` 五处版本一致，另查 CHANGELOG 对应小节与 `docs/releases/<tag>.md`。`rust-test-linux` 在 `ubuntu-24.04` 上跑 `cargo test --workspace --locked`（与 Windows 侧同一串行做法），两个构建作业出 linux x86_64 与 windows x86_64 wheel（Linux 在 Debian 12 容器内构建以保持 glibc 2.35 下限），`verify-wheel-linux` 在干净虚拟环境里安装 Linux wheel 并校验版本、ABI、工具面与一次不依赖内核的调用，`smoke-release` 装 wheel 调 `Facade().design_orbit` 并产出带校验和的证据目录，`publish` 在 `release` 环境人工批准后执行，用 `ci/release/publish.py --plan` 判定上传、经 PyPI Trusted Publishing 上传 wheel，再创建或更新 GitHub Release，正文取 `docs/releases/<tag>.md` 且读回核验逐字相同。linux aarch64 于 2026-12-09 恢复进平台矩阵、2026-12-12 再次停发，需要时在 arm64 机器上本地构建补发。只发 wheel，不发 sdist（ADR 0084、ADR 0085，流程见 `docs/release.rst`）。
 
 ## Code Conventions & Common Patterns
 
@@ -121,10 +121,10 @@ make clean-tests
 - 通过 `Config` 注入运行环境，不新增全局单例。`Config.to_payload/from_payload` 是 worker 跨进程的约定，未知字段必须拒绝。catalog 的 `records/*.json + *.npz` 是事实来源，`catalog.db` 是可重建索引。目录配置和自动入库都必须由调用方显式开启。
 - 物理常量只改 `e2m2e/data/constants/constants.toml`，让 Python loader 和 Rust build script 同步生成。动力学基准使用研究级容差，筛选和测试使用筛选级容差，不把长弧/密网格塞入默认 pytest。
 - 新增工具分四步。第一步做算法实现。第二步给 `Facade`/`Catalog`/`Spatiography` 的方法加 `@mcp_exposed(request_model=...)`。第三步检查 `tool_inventory()` 派生面。第四步补接口行为测试。不要在 MCP、CLI、sidecar 中复制业务逻辑。
-- 注释、docstring、commit、Issue、MR 和 Agent brief 的语言由作者按篇自选，同一篇内一致，面向调用方的行为变化更新 `CHANGELOG.md`。ADR 是决策快照，后续变化追加修订或新开递增 ADR，不改写历史结论。
-- Issue/MR 正文、AI 生成的评论、commit body 与 CHANGELOG 条目按 `CONTRIBUTING.md` 的“正文写作约定”写：完整叙述回答固定问题集、平实句子、少特殊符号、细节不进折叠区。开单与 MR 模板已内联固定小标题，Issue 模板开头用 `/label` quick action 自动打 `type/*` 标签。
-- AI 标记只加在 issue 与 MR 的标题上，形式为 `[AI Generated][<类型>]` 前缀，见 `docs/agents/issue-tracker.md`。提交标题不加标记，评论不写署名。
-- 仓库有评审 bot `cislunarspace-bot`。MR 提交后它会评审，按条目给出阻塞项、应改项与建议，给出一条结论评论，并提交审批记录。CI 通过、结论为可以合并且所有讨论已解决后，由维护者复核 diff 与评论并合并，合并方式按 `docs/agents/issue-tracker.md` 的合并约定取 squash。
+- 注释、docstring、commit、Issue、PR 和 Agent brief 的语言由作者按篇自选，同一篇内一致，面向调用方的行为变化更新 `CHANGELOG.md`。ADR 是决策快照，后续变化追加修订或新开递增 ADR，不改写历史结论。
+- Issue/PR 正文、AI 生成的评论、commit body 与 CHANGELOG 条目按 `CONTRIBUTING.md` 的“正文写作约定”写：完整叙述回答固定问题集、平实句子、少特殊符号、细节不进折叠区。开单与 PR 模板已内联固定小标题，Issue 模板的 `labels` 字段在创建时自动打 `type/*` 标签。
+- AI 标记只加在 issue 与 PR 的标题上，形式为 `[AI Generated][<类型>]` 前缀，见 `docs/agents/issue-tracker.md`。提交标题不加标记，评论不写署名。
+- 仓库有评审 bot `cislunarspace-bot`。PR 提交后它会评审，按条目给出阻塞项、应改项与建议，提交一条 review 与一条结论评论。CI 通过、结论为可以合并且所有讨论已解决后，由维护者复核 diff 与评论并合并，合并方式按 `docs/agents/issue-tracker.md` 的合并约定取 squash。
 - 文档（README、NOTICE、CHANGELOG、GLOSSARY、ADR、`docs/` 与 `.out-of-scope/` 下所有页面，以及代码内注释与 docstring）不得使用直角引号「」『』（U+300C/U+300D/U+300E/U+300F），引用词语统一用弯引号“”（U+201C/U+201D），嵌套用弯单引号‘’（U+2018/U+2019），同一文件内保持一致。引号只在确为引用时使用，能直接叙述的就不要加引号。代码示例、行内代码与英文原文引述里的 ASCII 引号属代码语法或原样引述，保持不动。机器门禁为 `scripts/check_doc_quotes.py`，随 `make check` 运行。
 
 ## Important Files
@@ -135,15 +135,15 @@ make clean-tests
 - 领域实现：`e2m2e/algorithm/design/design_orbit.py`、`algorithm/family/__init__.py`、`algorithm/dynamics/`、`algorithm/forces/`、`algorithm/transfer/`。数据和 catalog 在 `e2m2e/data/`。
 - Python 与 Rust 之间的边界：`crates/e2m2e-integrators/src/lib.rs`、`crates/e2m2e-integrators/build.rs`、`crates/e2m2e-integrators/abi-version.txt`、各 crate 的 `Cargo.toml`。
 - 构建与版本：`pyproject.toml`、`Cargo.toml`、`Cargo.lock`、`Makefile`、`rust-toolchain.toml`、`.python-version`、`uv.lock`。
-- 发行与许可：`.gitlab-ci.yml`（tag 发版流水线）、`docs/release.rst`（发版流程与平台矩阵）、`LICENSE`（内部专有许可，ADR 0065）、`NOTICE`（第三方组件声明）。
-- 门禁与测试基础设施：`scripts/check_layer_imports.py`、`scripts/check_deleted_dir_refs.py`、`scripts/check_doc_quotes.py`、`scripts/check_doc_style.py`、`scripts/check_rust_abi_sync.py`、`scripts/check_release_version.py`、`scripts/check_bot_approval.py`、`scripts/report_ci_checks.py`、`ci/clean_workspace_target.sh`、`ci/release/validate.py`、`ci/release/publish.py`、`ci/release/smoke.py`、`ci/release/check_smoke_evidence.py`、`tests/conftest.py`、`tests/marker_audit.py`、`tests/kernel_helpers.py`、`tests/_meta/`。
+- 发行与许可：`.github/workflows/ci.yml`（检查、构建与发版）、`.github/rulesets/main.json`（默认分支保护）、`docs/release.rst`（发版流程与平台矩阵）、`LICENSE`（Apache-2.0，含 levelset 的 ACM 非商业豁免，ADR 0085）、`NOTICE`（第三方组件声明）。
+- 门禁与测试基础设施：`scripts/check_layer_imports.py`、`scripts/check_deleted_dir_refs.py`、`scripts/check_doc_quotes.py`、`scripts/check_doc_style.py`、`scripts/check_rust_abi_sync.py`、`scripts/check_release_version.py`、`ci/bot-review.sh`、`docs/agents/pr-status.sh`、`ci/clean_workspace_target.sh`、`ci/release/validate.py`、`ci/release/publish.py`、`ci/release/smoke.py`、`ci/release/check_smoke_evidence.py`、`tests/conftest.py`、`tests/marker_audit.py`、`tests/kernel_helpers.py`、`tests/_meta/`。
 - 维护规则：`README.md`、`CONTRIBUTING.md`、`GLOSSARY.md`、`CHANGELOG.md`、`docs/adr/README.md`。`docs/agents/` 下的配置见上文“Agent 协议”节。
 
 ## Runtime/Tooling Preferences
 
 - 运行时最低 Python `>=3.10`，开发环境由 `.python-version` 固定为 3.13。Rust 由 `rust-toolchain.toml` 固定为 1.98.0，并要求 rustfmt/clippy。包管理使用 uv，锁文件为 `uv.lock`。Python 与 Rust 的联合构建使用 maturin。
 - 普通开发不需要 Node、Bun 或 Docker。文档站构建与 README 品牌位图生成两处例外，分别用 `docs/` 下的 VuePress 工具链与 `tools/assets/` 下的 Node 与 npm 工具链。容器化构建 wheel 属发布实现细节，不改变本地 `make dev` 流程。
-- 发行是内部行为：wheel 只进项目级 PyPI 包仓库，不向公开 PyPI 发布，也不对外提供 sdist。仓库按内部专有许可授权，不是开源项目。依赖仍从公开 PyPI 获取，资产项目继续公开（ADR 0065）。
+- 发行是公开行为：仓库按 Apache License 2.0 开源，wheel 发布到公开 PyPI 并附在 GitHub Release 上，不对外提供 sdist（ADR 0085）。依赖从公开 PyPI 获取，资产项目继续公开。
 - 普通构建的 CSPICE 与 SPICE 内核来自公开资产项目 `cislunarspace/e2m2e-assets` 的 Jihulab 包仓库（`cspice/v1` 与 `kernels/v2`，匿名可下载），不要启用 `cspice-rs-sys` 的官网下载路径。`make` 自动准备 `CSPICE_DIR`，bindgen 需要 `LIBCLANG_PATH`。支持的平台和资产规则以 `scripts/download_cspice.py` 为准。
 - Rust 扩展缺失、ABI 版本不一致或符号缺失时应明确报错并提示 `make dev`，不得静默降级。`crates/e2m2e-integrators/abi-version.txt`、入库的 `e2m2e/_rust_abi.py`（由 `build.rs` 按该文件生成并提交，随 wheel 分发）与 Rust `_py_abi_version()` 必须相等，不是大于等于。
 - 运行时常用配置为 `SPICE_KERNEL_DIR`、`E2M2E_CATALOG_DIR`、`E2M2E_CATALOG_ENABLED`。并行度和测试线程环境变量应遵循 Makefile、Rust 入口及 `tests/conftest.py` 的现有命名，不自行引入同义开关。
@@ -190,5 +190,5 @@ make clean-tests
 以下约定在标准节之外保留，标准节每次同步整节替换时不动这些内容。
 
 - 写作要求中的“语言统一中文，不中英混用”在本仓库不适用。按 ADR 0046 的 2026-12-02 修订，同一篇文档内语言一致，语言由作者按篇选择，固定小标题名与发布说明的中英双语块同样按此处理。
-- 本仓库的 PR 指 GitLab merge request。标准节里的“PR 描述”按“MR 描述”理解，本仓库正文一律写 MR。
+- 本仓库的 PR 指 GitHub Pull Request。标准节里的“MR 描述”按“PR 描述”理解，本仓库正文一律写 PR。
 - 不用生活化比喻。技术关系直接写出来，概念按术语表用词，不用日常动作或物品作比喻，例如把“记账”写成“簿记”或“坐标变换”。也不用来历不清的工程行话：说量怎么定义、文件、实现与计算步骤时用本文件和术语表的既定名称，不用另造的词。机器门禁为 `scripts/check_doc_style.py`，只匹配词表里的词，词表收生活化比喻、管理与流程语汇和术语表“避免”行里明确弃用的写法，词表与准入规则在 `scripts/doc_style_terms.json`，随 `make check` 运行。

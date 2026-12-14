@@ -40,11 +40,11 @@
 
 以下命令在 local-server 上执行。
 
-1. 准备源码与虚拟环境。clone 仓库到 `~/services/e2m2e-catalog/src`，按仓库的 `make dev` 准备依赖与 Rust 扩展。CSPICE 与内核可从已有开发目录软链，避免重复下载。clone 需要自建 GitLab 的访问权限。
+1. 准备源码与虚拟环境。clone 仓库到 `~/services/e2m2e-catalog/src`，按仓库的 `make dev` 准备依赖与 Rust 扩展。CSPICE 与内核可从已有开发目录软链，避免重复下载。仓库公开，clone 不需要凭据。
 
    ```bash
    mkdir -p ~/services/e2m2e-catalog
-   git clone https://gitlab.cislunarspace.cn/cislunarspace/e2m2e.git \
+   git clone https://github.com/ouyangjiahong26/e2m2e.git \
        ~/services/e2m2e-catalog/src
    ln -s ~/codes/e2m2e/.cspice ~/services/e2m2e-catalog/src/.cspice
    ln -s ~/codes/e2m2e/kernels ~/services/e2m2e-catalog/src/kernels

@@ -156,7 +156,7 @@ def test_scan_surface_covers_rule_carriers():
         "docs/agents/issue-tracker.md",
         "e2m2e/api/models/design.py",
         "crates/e2m2e-integrators/src/lib.rs",
-        ".gitlab/merge_request_templates/default.md",
+        ".github/PULL_REQUEST_TEMPLATE.md",
     ):
         assert required in rels, f"门禁扫描面缺 {required}"
 

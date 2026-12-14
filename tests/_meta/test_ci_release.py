@@ -1,15 +1,16 @@
-"""CI 与发版脚本的自测（#1009）。
+"""CI 与发版脚本的自测。
 
-守护 ci/release/validate.py 的五处版本与两份文本检查、ci/release/publish.py
-的上传计划、scripts/report_ci_checks.py 的提交状态折算，以及 .gitlab-ci.yml
-与脚本之间的两份约定：缓存键里的工具链版本与 rust-toolchain.toml 一致，
-report-checks 的必需作业清单在配置里都有同名作业。用例只读文本与临时目录，
-不访问网络，不需要编译扩展。
+守护 ci/release/validate.py 的版本源与两份文本检查、ci/release/publish.py 的
+PyPI 上传判定与 Release 字段，以及 .github 下三份约定：工作流的工具链版本与
+rust-toolchain.toml 一致，规则集要求的每个检查在 ci.yml 里都有同名作业，
+report-checks 为每个检查写提交状态。用例只读文本与临时目录，不访问网络，
+不需要编译扩展。
 """
 
 from __future__ import annotations
 
 import importlib.util
+import json
 import pathlib
 
 import pytest
@@ -39,8 +40,18 @@ def _publish():
     return _load("release_publish", _REPO_ROOT / "ci" / "release" / "publish.py")
 
 
-def _report():
-    return _load("report_ci_checks", _REPO_ROOT / "scripts" / "report_ci_checks.py")
+def _ci_text() -> str:
+    return (_REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+
+
+def _required_checks() -> list[str]:
+    ruleset = json.loads(
+        (_REPO_ROOT / ".github" / "rulesets" / "main.json").read_text(encoding="utf-8")
+    )
+    for rule in ruleset["rules"]:
+        if rule["type"] == "required_status_checks":
+            return [entry["context"] for entry in rule["parameters"]["required_status_checks"]]
+    raise AssertionError("规则集没有 required_status_checks 规则")
 
 
 def _write_tree(
@@ -80,7 +91,7 @@ def _write_tree(
     )
     if changelog is not None:
         (root / "CHANGELOG.md").write_text(
-            f"# Changelog\n\n## [Unreleased]\n\n## [{_VERSION}] - 2026-12-12\n\n"
+            f"# Changelog\n\n## [Unreleased]\n\n## [{_VERSION}] - 2026-12-14\n\n"
             + changelog
             + "\n## [5.12.0] - 2026-12-01\n\n### FIX\n- 旧改动\n",
             encoding="utf-8",
@@ -145,90 +156,72 @@ def test_tag_must_be_a_version(tmp_path: pathlib.Path):
     assert _validate().problems(tmp_path, "5.12.1") == ["tag '5.12.1' 不是 vX.Y.Z 形式"]
 
 
-def test_publish_plan_skips_uploaded_wheels():
+def _wheel(name: str) -> pathlib.Path:
+    return pathlib.Path("dist") / name
+
+
+def test_pypi_index_files_are_read_per_version():
     publish = _publish()
-    wheels = [
-        pathlib.Path("dist/e2m2e-5.12.1-linux.whl"),
-        pathlib.Path("dist/e2m2e-5.12.1-win.whl"),
-    ]
-    available = publish.parse_package_files(
-        [
-            {
-                "name": "e2m2e",
-                "version": "5.12.1",
-                "files": [{"file_name": "e2m2e-5.12.1-linux.whl"}],
-            },
-            {"name": "other", "version": "5.12.1", "files": [{"file_name": "x.whl"}]},
-        ]
-    )
-    to_upload, skipped = publish.plan_uploads(wheels, available, "5.12.1")
-    assert [path.name for path in skipped] == ["e2m2e-5.12.1-linux.whl"]
-    assert [path.name for path in to_upload] == ["e2m2e-5.12.1-win.whl"]
+    payload = {
+        "releases": {
+            "5.12.1": [{"filename": "e2m2e-5.12.1-linux.whl"}],
+            "5.12.0": [],
+        }
+    }
+    assert publish.parse_pypi_files(payload, "5.12.1") == {"e2m2e-5.12.1-linux.whl"}
+    assert publish.parse_pypi_files(payload, "5.9.11") is None
+    assert publish.parse_pypi_files(payload, "5.12.0") == set()
 
 
-def test_publish_release_payload_keeps_notes_verbatim():
+def test_plan_uploads_when_version_is_absent():
+    publish = _publish()
+    assert publish.plan_uploads([_wheel("e2m2e-5.12.1-linux.whl")], None) is True
+
+
+def test_plan_skips_when_file_set_matches():
+    publish = _publish()
+    wheels = [_wheel("e2m2e-5.12.1-linux.whl"), _wheel("e2m2e-5.12.1-win.whl")]
+    present = {"e2m2e-5.12.1-linux.whl", "e2m2e-5.12.1-win.whl"}
+    assert publish.plan_uploads(wheels, present) is False
+
+
+def test_plan_rejects_partial_upload():
+    """PyPI 的版本号不可覆盖，缺平台的版本不能靠重传补齐。"""
+    publish = _publish()
+    wheels = [_wheel("e2m2e-5.12.1-linux.whl"), _wheel("e2m2e-5.12.1-win.whl")]
+    with pytest.raises(publish.PublishError, match="文件集合与本次构建不一致"):
+        publish.plan_uploads(wheels, {"e2m2e-5.12.1-linux.whl"})
+
+
+def test_release_payload_keeps_notes_verbatim():
     publish = _publish()
     payload = publish.release_payload("v5.12.1", "**中文**\n")
     assert payload["tag_name"] == "v5.12.1"
     assert payload["name"] == "5.12.1"
-    assert payload["description"] == "**中文**\n"
-
-
-def test_commit_statuses_cover_every_required_job():
-    report = _report()
-    jobs = [
-        {"name": name, "status": "success", "web_url": f"https://x/{name}"}
-        for name in report.CHECK_JOBS
-    ]
-    statuses = report.commit_statuses(jobs)
-    assert [status["name"] for status in statuses] == list(report.CHECK_JOBS)
-    assert {status["state"] for status in statuses} == {"success"}
-
-
-def test_commit_statuses_report_missing_job_as_failed():
-    report = _report()
-    statuses = report.commit_statuses([])
-    assert {status["state"] for status in statuses} == {"failed"}
-    assert all("未出现" in status["description"] for status in statuses)
+    assert payload["body"] == "**中文**\n"
+    assert payload["draft"] is False
 
 
 def test_ci_toolchain_version_matches_rust_toolchain():
-    pipeline = (_REPO_ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8")
     channel = tomllib.loads((_REPO_ROOT / "rust-toolchain.toml").read_text(encoding="utf-8"))[
         "toolchain"
     ]["channel"]
-    assert f'RUST_VERSION: "{channel}"' in pipeline
+    assert f'RUST_TOOLCHAIN: "{channel}"' in _ci_text()
 
 
 def test_ci_defines_every_required_check_job():
-    pipeline = (_REPO_ROOT / ".gitlab-ci.yml").read_text(encoding="utf-8")
-    for name in _report().CHECK_JOBS:
-        assert f"\n{name}:" in pipeline, f"{name} 未在 .gitlab-ci.yml 中定义"
+    ci_text = _ci_text()
+    for name in _required_checks():
+        assert f"\n  {name}:\n" in ci_text, f"{name} 未在 ci.yml 中定义"
+        assert f"post {name} " in ci_text, f"report-checks 没有为 {name} 写提交状态"
 
 
-def test_publish_uses_job_token_header(monkeypatch):
-    """job token 只认 JOB-TOKEN 头，放进 PRIVATE-TOKEN 会被判为无效凭据。"""
+def test_required_checks_have_no_duplicates():
+    checks = _required_checks()
+    assert len(checks) == len(set(checks))
+
+
+def test_plan_requires_wheels(tmp_path: pathlib.Path):
     publish = _publish()
-    monkeypatch.delenv("GITLAB_TOKEN", raising=False)
-    monkeypatch.setenv("CI_JOB_TOKEN", "job-token")
-    token, headers = publish.credentials()
-    assert token == "job-token"
-    assert headers == {"JOB-TOKEN": "job-token"}
-
-
-def test_publish_prefers_personal_token(monkeypatch):
-    """本地补发用 GITLAB_TOKEN，走 PRIVATE-TOKEN。"""
-    publish = _publish()
-    monkeypatch.setenv("GITLAB_TOKEN", "pat")
-    monkeypatch.setenv("CI_JOB_TOKEN", "job-token")
-    token, headers = publish.credentials()
-    assert token == "pat"
-    assert headers == {"PRIVATE-TOKEN": "pat"}
-
-
-def test_commit_statuses_require_api_scope_token(monkeypatch):
-    """写提交状态需要 api 范围令牌，read_api 与 job token 都不行。"""
-    report = _report()
-    monkeypatch.delenv("CI_STATUS_TOKEN", raising=False)
-    with pytest.raises(report.StatusError, match="CI_STATUS_TOKEN"):
-        report._token()
+    with pytest.raises(publish.PublishError, match="没有 wheel"):
+        publish.wheel_paths(tmp_path)

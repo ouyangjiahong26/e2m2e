@@ -14,12 +14,12 @@ members = [
 [workspace.package]
 version = "5.13.0"
 edition = "2021"
-# 内部专有许可（ADR 0065）。crates 不作为 crates.io 包发布，publish = false
-# 防止误发布。
-license = "LicenseRef-Proprietary"
+# Apache-2.0（ADR 0085）。e2m2e-levelset 单独声明 license-file，见该 crate
+# 的 Cargo.toml。crates 不作为 crates.io 包发布，publish = false 防止误发布。
+license = "Apache-2.0"
 publish = false
-homepage = "https://gitlab.cislunarspace.cn/cislunarspace/e2m2e"
-repository = "https://gitlab.cislunarspace.cn/cislunarspace/e2m2e"
+homepage = "https://github.com/ouyangjiahong26/e2m2e"
+repository = "https://github.com/ouyangjiahong26/e2m2e"
 
 [workspace.dependencies]
 # extension-module 不在此处硬编码：该 feature 使 Linux 上所有构建目标

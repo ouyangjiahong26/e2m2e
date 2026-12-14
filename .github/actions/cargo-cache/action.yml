@@ -1,0 +1,43 @@
+# 复合动作：恢复 Cargo 注册表缓存与第三方依赖编译缓存，恢复后清理工作区自身包产物。
+
+name: Cargo 依赖及编译缓存
+description: 恢复 Cargo 注册表缓存与编译产物缓存，按需清理工作区包产物
+
+inputs:
+  target-key:
+    description: 编译产物缓存键标识（含系统版本、工具链版本、构建配置）
+    required: true
+  restore-prefixes:
+    description: 编译产物缓存回退匹配前缀列表
+    required: true
+
+outputs:
+  target-cache-hit:
+    description: 编译产物主缓存键是否精确命中
+    value: ${{ steps.target-cache.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: 缓存 Cargo 注册表
+      uses: actions/cache@v6
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+        key: cargo-registry-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+        restore-keys: |
+          cargo-registry-${{ runner.os }}-
+
+    - name: 缓存第三方依赖编译产物
+      id: target-cache
+      uses: actions/cache@v6
+      with:
+        path: target
+        key: cargo-target-${{ inputs.target-key }}-${{ hashFiles('Cargo.lock') }}
+        restore-keys: ${{ inputs.restore-prefixes }}
+
+    - name: 清理工作区包产物
+      shell: bash
+      run: bash ci/clean_workspace_target.sh

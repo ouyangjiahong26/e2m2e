@@ -8,7 +8,7 @@ repository.workspace = true
 publish.workspace = true
 description = "HJB 结构网格求解器的动力学 Hamiltonian 实现（地月会合系 CR3BP 等）"
 
-# 原创动力学层，许可随 workspace（内部专有，ADR 0065）。求解器内核在
+# 原创动力学层，许可随 workspace（Apache-2.0，ADR 0085）。求解器内核在
 # e2m2e-levelset（ToolboxLS 移植，ACM 非商业许可）。两 crate 的归属与许可边界
 # 见 ADR 0032。
 

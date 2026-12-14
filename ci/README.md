@@ -1,86 +1,115 @@
-# CI 规则
+# CI 与发布
 
-.gitlab-ci.yml 是作业面的唯一来源，本文件说明每条规则为什么这样定，以及改动
-时要同步哪里。发版流程面向维护者的部分在 docs/release.rst，发版说明的写法在
-docs/releases/README.md。
+`.github/workflows/` 是作业面的唯一来源，本文件说明每条规则为什么这样定，
+以及改动时要同步哪里。发版流程面向维护者的部分在 `docs/release.rst`，发版
+说明的写法在 `docs/releases/README.md`。
+
+## 工作流
+
+| 工作流 | 触发 | 内容 |
+| --- | --- | --- |
+| `ci.yml` | 推送 `master`、推送 `v*` 标签、`workflow_dispatch` | 检查、测试、构建与发布 |
+| `review-gate.yml` | `pull_request_review` | bot 批准当前 head 后在 PR 分支上派发 `ci.yml` |
+| `pages.yml` | 推送 `master`、`workflow_dispatch` | 构建文档站并部署到 GitHub Pages |
+
+PR 的 CI 不随 push 启动。bot 对当前 head 给出 `APPROVED` 后，`review-gate.yml`
+检出被批准的提交，用 `ci/bot-review.sh` 确认最后一条算数的评审仍是批准且 head
+未移动，再用 `gh workflow run` 派发 `ci.yml`，传 `pr_number` 与 `head_sha`。
+`ci.yml` 的每个必需作业在 checkout 之后调用
+`.github/actions/require-bot-approval`，核对派发 head 与当前 head 一致。head
+移动后没有重新评审时，作业在第一步失败，耗时的构建与测试不会白跑。
 
 ## 作业面
 
-| 作业 | 阶段 | 运行时机 | 内容 |
+| 作业 | 运行环境 | 运行时机 | 内容 |
 | --- | --- | --- | --- |
-| prepare-rust | prepare | 全部流水线 | 装配 Rust 工具链、CSPICE 与开发虚拟环境，写共享缓存 |
-| fmt | lint | 全部流水线 | cargo fmt --check 与 ruff format --check |
-| clippy | lint | 全部流水线 | cargo clippy --workspace --locked -- -D warnings |
-| ruff | lint | 全部流水线 | ruff check |
-| gates | lint | 全部流水线 | 八个结构门禁脚本 |
-| tests-meta | lint | 全部流水线 | pytest tests/_meta |
-| typecheck | typecheck | 全部流水线 | mypy e2m2e/ |
-| docs-check | lint | api 与合并请求 | 文档站构建 |
-| rust-test-windows | test | tag、api、master 与合并请求（按 Rust 输入变化） | Windows 上的工作区测试，串行 |
-| rust-test-linux | test | tag | Linux 上的工作区测试，串行 |
-| build-docs、deploy-docs | deploy | master | 文档站构建与部署 |
-| release-validate | lint | tag | 发版校验 |
-| build-wheel-linux、build-wheel-windows | build | tag | 构建两种平台的 wheel |
-| verify-wheel-linux | verify | tag | 干净环境安装 Linux wheel 并校验 |
-| smoke-release | smoke | tag | 干净环境装 wheel 调 Facade，产出证据 |
-| publish-internal | deploy | tag，人工确认 | 上传 wheel 并创建或更新 Release |
-| report-checks | .post | api | 把各必需作业结果写成提交状态 |
+| `fmt` | ubuntu-24.04 | 全部 | `cargo fmt --check` 与 `ruff format --check` |
+| `clippy` | ubuntu-24.04 | 全部 | `cargo clippy --workspace --locked -- -D warnings` |
+| `ruff` | ubuntu-24.04 | 全部 | `ruff check` |
+| `gates` | ubuntu-24.04 | 全部 | 八个结构门禁脚本 |
+| `tests-meta` | ubuntu-24.04 | 全部 | `pytest tests/_meta`，另跑 `ci/bot-review.sh --self-test` 与冒烟证据检查器自测 |
+| `typecheck` | ubuntu-24.04 | 全部 | `mypy e2m2e/` |
+| `docs-check` | ubuntu-24.04 | 派发 | 文档站构建 |
+| `rust-test-windows` | windows-latest | 全部 | Windows 上的工作区测试，串行 |
+| `rust-test-linux` | ubuntu-24.04 | 标签 | Linux 上的工作区测试，串行 |
+| `validate-release` | ubuntu-24.04 | 标签 | 发版校验 |
+| `build-wheel-linux` | ubuntu-24.04 加 Debian 12 容器 | 标签 | 构建 linux x86_64 wheel |
+| `build-wheel-windows` | windows-latest | 标签 | 构建 windows x86_64 wheel |
+| `verify-wheel-linux` | ubuntu-24.04 | 标签 | 干净环境安装 Linux wheel 并校验 |
+| `smoke-release` | ubuntu-24.04 | 标签 | 干净环境装 wheel 调 `Facade().design_orbit`，产出证据目录 |
+| `publish` | ubuntu-24.04，`release` 环境 | 标签，人工批准后 | 上传公开 PyPI 并创建或更新 GitHub Release |
+| `report-checks` | ubuntu-24.04 | 派发 | 把八个必需作业的结果写成提交状态 |
 
-作业用 needs 各自成为流水线的独立节点，不按阶段等前一阶段全部结束，一个作业失败不影响其余作业的结论。静态检查与 Linux 测试以 prepare-rust 为 needs，Windows 测试、docs-check 与 build-docs 自备环境，用 needs: [] 立即启动。
-新增作业时按职责命名，一条命令一个作业，不要回到把所有静态检查串进一个作业的
-写法。
+作业各自是独立节点，一个失败不影响其余作业的结论。新增作业时按职责命名，
+一条命令一个作业，不要把所有静态检查串进一个作业。
+
+`rust-test-windows` 在推送与派发运行上都执行，不再按改动面裁剪。GitHub 托管的
+Windows 运行器对公开仓库免费，裁剪省下的额度抵不上配置复杂度的代价。若要恢复
+裁剪，用 `on.push.paths` 与单独的派发工作流，不要回到为单个作业写路径判断。
 
 ## 门禁
 
-- bot 门禁：每个必需作业在检出后第一步调用 scripts/check_bot_approval.py。
-  api 流水线核对流水线 SHA、MR head、源分支、审批人名单与 bot 结论时间，任一
-  不符立即失败。tag 与 master 流水线没有 MR 变量，脚本不参与。
-- 提交状态：report-checks 读流水线的作业状态，按 scripts/report_ci_checks.py
-  的必需作业清单写成当前提交的 commit status。清单与 .gitlab-ci.yml 的作业名
-  一一对应，由 tests/_meta 核对。写提交状态需要 api 范围的项目访问令牌
-  CI_STATUS_TOKEN，BOT_GATE_TOKEN 是 read_api，CI_JOB_TOKEN 没有这个权限，
-  两者都不能用。未配置该变量时本作业按规则跳过，不伪造检查结论。
-- 发版校验：release-validate 调用 ci/release/validate.py，核对五处版本、
-  CHANGELOG 小节与 docs/releases/<tag>.md。
-- 结构门禁：gates 作业的命令集与 Makefile 的 check 目标一致，改动任一边时同步
+- bot 门禁：每个必需作业在 checkout 之后调用 `.github/actions/require-bot-approval`，
+  核对派发 head 与当前 head 一致，且 bot 对 `head_sha` 的最后一条算数评审为
+  `APPROVED`。判定在 `ci/bot-review.sh`，评审线程里的空正文回复略去，其余评审
+  取最后一条。标签运行没有 PR，动作不参与。
+- 提交状态：`workflow_dispatch` 的作业检查不进入 PR 的检查列表，也不满足规则集
+  的必需检查。`report-checks` 在运行结束后为 `fmt`、`clippy`、`ruff`、`gates`、
+  `tests-meta`、`typecheck`、`docs-check`、`rust-test-windows` 写同名提交状态，
+  通过写 `success`，否则写 `failure`。规则集按这八个上下文判定合并。清单在
+  `.github/rulesets/main.json` 与 `ci.yml` 的 `report-checks` 两处，由
+  `tests/_meta` 核对一致。
+- 发版校验：`validate-release` 调用 `ci/release/validate.py`，核对五处版本、
+  CHANGELOG 小节与 `docs/releases/<tag>.md`。
+- 结构门禁：`gates` 的命令集与 Makefile 的 `check` 目标一致，改动任一边时同步
   另一边。
 
 ## 缓存
 
-共享缓存由 prepare-rust 写，键为 rust-shared-<工具链版本>-<runner 标签>，回退
-键 rust-shared-<工具链版本>- 与 rust-shared-。工具链版本写在 .gitlab-ci.yml 的
-RUST_VERSION 变量里，必须与 rust-toolchain.toml 的 channel 一致，由 tests/_meta
-核对。其余 Linux 作业以 policy: pull 读同一份缓存。
+`.github/actions/cargo-cache` 统一管理 Cargo 注册表缓存与第三方依赖编译缓存：
 
-组内 local 标签对应多台 docker runner，本地缓存目录不跨实例共享，缓存命中只
-发生在同一台 runner 上。因此公共片段都自愈：.rust-toolchain 找不到 rustc 时自行
-安装，.cspice-env 由下载脚本按需补齐，.python-env 在 .venv 缺失时重新同步。缓存
-命中时省掉下载，未命中时作业仍能完成，并在日志里打印未命中的原因。
+- 注册表缓存按操作系统与 `Cargo.lock` 哈希缓存 `~/.cargo/registry` 与
+  `~/.cargo/git/db`，同平台的作业共享。
+- 编译输出缓存按运行环境、工具链版本与构建配置隔离 `target`，键为
+  `cargo-target-<标识>-<Cargo.lock 哈希>`。Linux 的 `clippy` 与 `rust-test-linux`
+  互设回退前缀，复用过程宏与构建脚本的编译输出。
+- 每次恢复后运行 `ci/clean_workspace_target.sh`，清掉工作区各包的编译输出。
+  缓存里的 rlib 修改时间来自上次构建，检出源文件的修改时间来自当前写入时刻，
+  两者先后不确定，不清掉会让 cargo 误判旧 rlib 仍有效。
 
-target 目录按作业类型各存一份键。恢复后编译前运行
-ci/clean_workspace_target.sh，清掉工作区各包的编译输出，只留第三方依赖。缓存
-恢复后的编译输出修改时间来自上次构建，检出源文件的修改时间来自当前写入时刻，两者
-先后不确定，不清掉会让 cargo 误判旧 rlib 仍有效。
-
-apt 包不进缓存，clang、libclang 与 build-essential 由每个作业现装，这是 bindgen
-的运行期依赖。
+Windows 作业只缓存 Cargo 注册表与 `kernels/`，不缓存 `target`，因此不需要清理
+步骤。`build-wheel-linux` 在容器内构建，不复用宿主缓存。
 
 ## 并发与取消
 
-interruptible 默认 true，同一 MR 的新派发与同一分支的新提交会取消仍可中断的
-旧运行。tag 上的发版作业与 master 的部署作业置 false，已开始的发布与部署不因
-新提交被打断。deploy-docs 另用 resource_group 保证同一时间只有一个部署。
+`ci.yml` 的并发组按事件与 PR 编号或引用名区分，派发运行与标签运行互不取消，
+派发运行之间后一次取消前一次。标签上的发版作业不因新推送被打断。`pages.yml`
+的并发组固定为 `pages`，且不取消进行中的部署。
 
 ## 发版脚本
 
-- ci/release/validate.py：五处版本、CHANGELOG 小节与发版说明源文件。
-- ci/release/publish.py：上传 wheel、创建或更新 Release，--dry-run 与
-  --rollback。
-- ci/release/smoke.py：干净环境安装 wheel、调用 Facade，写证据目录。
-- ci/release/check_smoke_evidence.py：复核证据的字段与校验和，--self-test 跑
-  正反样例。
-- ci/clean_workspace_target.sh：清理工作区包的编译输出。
+- `ci/release/validate.py`：五处版本、CHANGELOG 小节与发版说明源文件。
+- `ci/release/publish.py`：`--plan` 按 PyPI 上的文件集合判定是否需要上传，
+  `--release` 创建或更新 Release 并读回核验正文，`--rollback` 撤回 Release，
+  `--dry-run` 不访问网络。
+- `ci/release/smoke.py`：干净环境安装 wheel、调用 `Facade`，写证据目录。
+- `ci/release/check_smoke_evidence.py`：复核证据的字段与校验和，`--self-test`
+  跑正反样例。
+- `ci/clean_workspace_target.sh`：清理工作区包的编译输出。
+- `ci/bot-review.sh`：判读 bot 对某个 head 的最后一条算数评审。
+- `docs/agents/pr-status.sh`：等评审与派发运行的提交状态。
 
-上传前的人工确认用 environment release 加 when: manual 的作业。本实例为
-GitLab Free，部署审批属 Premium 功能，手动作业是上传前的第二次确认，维护者
-先核对 smoke-release 的证据再执行。
+## 仓库设置
+
+`master` 由规则集保护，定义在 `.github/rulesets/main.json`：禁止删除、禁止强推、
+要求线性历史、要求 PR 与一个批准、要求代码所有者批准、要求会话全部解决、只
+允许 squash 合并，并要求上面八个必需检查通过。规则文件改过之后在 Settings 的
+Rules 页面同步，线上规则集与文件不一致时以文件为准改正线上。
+
+`release` 环境配置仓库所有者作为必需审批人。标签 CI 的 `publish` 作业在批准前
+不会上传 wheel，也不会创建 Release。人工批准前先用 `qa` 的眼光读一遍
+`smoke-evidence` 构件里的 `manifest.json` 与各阶段日志。
+
+公开 PyPI 的 Trusted Publishing 在本项目设置里登记：仓库 `ouyangjiahong26/e2m2e`，
+工作流 `ci.yml`，环境 `release`。登记之后上传不需要令牌密钥。项目当前为归档
+状态（ADR 0065），首次公开前须先解归档（ADR 0085）。

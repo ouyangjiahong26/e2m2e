@@ -8,9 +8,9 @@ version = "5.13.0"
 description = "Earth to Moon, Moon to Earth: 地月空间算法工具集"
 readme = "README.md"
 requires-python = ">=3.10"
-# 内部专有许可（ADR 0065），不是开源许可。已公开发布的 5.9.11 及更早版本
-# 按其发布时的 Apache-2.0 授权，不可追溯变更。
-license = "LicenseRef-Proprietary"
+# Apache-2.0（ADR 0085）。crates/e2m2e-levelset 派生自 ToolboxLS，
+# 按 ACM 非商业许可授权，范围见 LICENSE 与 NOTICE。
+license = "Apache-2.0"
 # 第三项是 e2m2e-levelset（ToolboxLS 派生，ACM 非商业许可）的原始条款：wheel
 # 含该 crate 的编译输出，NOTICE 要求随附一份。
 license-files = ["LICENSE", "NOTICE", "crates/e2m2e-levelset/LICENSE-ToolboxLS"]
@@ -29,6 +29,7 @@ keywords = [
 ]
 classifiers = [
     "Development Status :: 4 - Beta",
+    "License :: OSI Approved :: Apache Software License",
     "Intended Audience :: Science/Research",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.10",
@@ -66,10 +67,10 @@ mcp = [
 e2m2e = "e2m2e.api.cli.main:main"
 
 [project.urls]
-Homepage = "https://gitlab.cislunarspace.cn/cislunarspace/e2m2e"
-Repository = "https://gitlab.cislunarspace.cn/cislunarspace/e2m2e"
-Issues = "https://gitlab.cislunarspace.cn/cislunarspace/e2m2e/-/issues"
-Documentation = "https://e2m2e.cislunarspace.cn"
+Homepage = "https://github.com/ouyangjiahong26/e2m2e"
+Repository = "https://github.com/ouyangjiahong26/e2m2e"
+Issues = "https://github.com/ouyangjiahong26/e2m2e/issues"
+Documentation = "https://ouyangjiahong26.github.io/e2m2e/"
 
 [tool.maturin]
 manifest-path = "crates/e2m2e-integrators/Cargo.toml"

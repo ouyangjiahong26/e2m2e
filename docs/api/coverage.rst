@@ -46,10 +46,9 @@ docstring，以及 Pydantic 字段的名称、类型、缺省值与
 构建门禁
 --------
 
-master 推送的 ``build-docs`` 作业生成 ``public/`` 站点文件，再由 ``deploy-docs``
-同步到内部站点。实例未启用 GitLab Pages，不再有 Pages 站点。合并请求里
-``docs-check`` 执行同一套命令，页面破损在合并前暴露。本地等价命令是
-``make docs``。
+默认分支推送后 ``pages.yml`` 生成 ``public/`` 站点文件并发布到 GitHub Pages，
+地址为 https://ouyangjiahong26.github.io/e2m2e/ 。派发运行里 ``docs-check``
+执行同一套命令，页面破损在合并前暴露。本地等价命令是 ``make docs``。
 
 构建分三步：``scripts/gen_docs.py`` 生成参考层与术语表，``npm ci`` 按
 ``docs/package-lock.json`` 安装依赖，``npm run build`` 输出到 ``public/``。

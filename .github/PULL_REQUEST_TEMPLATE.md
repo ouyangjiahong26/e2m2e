@@ -1,5 +1,5 @@
 <!-- 标题写作 [类型] 一句结果句。AI 生成时最前面加 [AI Generated]，破坏性变更在类型标签之后加 [BREAKING]。类型取 [FEAT]、[FIX]、[DOCS]、[TEST]、[REFACTOR]、[CHORE]、[STYLE] 七个，与 CONTRIBUTING.md 标签体系统一表的标题标签列一致。 -->
-<!-- 进评审的 MR 至少关联一个同仓库 issue：修复与功能类写 Closes #NN，仅关联写 Related to #NN，纯文档小修可不挂。kind/* 与 area/* 标签由维护者打。 -->
+<!-- 进评审的 PR 至少关联一个同仓库 issue：修复与功能类写 Closes #NN，仅关联写 Related to #NN，纯文档小修可不挂。kind/* 与 area/* 标签由维护者打。 -->
 <!-- 正文按 CONTRIBUTING.md 的正文写作约定写：各小标题写成完整段落，同一篇内语言一致，结构视图可以用代码块或表格，细节不收折叠区。 -->
 
 ## 关联 issue

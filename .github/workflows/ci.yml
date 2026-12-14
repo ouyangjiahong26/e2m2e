@@ -1,0 +1,611 @@
+# GitHub Actions：格式检查、静态分析、结构门禁、跨平台测试、wheel 构建与公开 PyPI 发布。
+#
+# 触发面：推送 master、推送 v* 标签、手动派发。PR 的检查不随 push 启动，
+# 由 review-gate.yml 在 bot 批准当前 head 后用 workflow_dispatch 派发，派发时
+# 传 pr_number 与 head_sha，每个必需作业在 checkout 之后用
+# .github/actions/require-bot-approval 核对。
+#
+# 作业按职责切开，一条命令一个作业：fmt、clippy、ruff、gates、tests-meta、
+# typecheck、docs-check、rust-test-windows 是 PR 门禁；rust-test-linux、
+# validate-release、build-wheel-linux、build-wheel-windows、verify-wheel-linux、
+# smoke-release、publish 只在标签上运行。report-checks 在派发运行结束后把各
+# 必需作业的结果写成同名提交状态，规则集按提交状态判定合并。
+#
+# 缓存：Cargo 注册表与第三方依赖的编译输出由 .github/actions/cargo-cache 管理，
+# 恢复后先清掉工作区自身的编译输出，避免链接缓存里的旧 rlib。Windows 作业只缓存
+# 内核与注册表，不缓存 target，因此不需要清理步骤。
+#
+# 发布：wheel 上传公开 PyPI 走 Trusted Publishing，不需要令牌密钥；Release 的
+# 正文取 docs/releases/<tag>.md，上传后读回核验逐字相同（ci/release/publish.py）。
+# 上传与创建 Release 都在 release 环境内执行，该环境配置必需审批人后，标签 CI
+# 在人工批准前不会发布。
+
+name: CI
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request number
+        required: true
+      head_sha:
+        description: Approved head SHA
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.inputs.pr_number || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # 与 rust-toolchain.toml 的 channel 一致，由 tests/_meta 核对。
+  RUST_TOOLCHAIN: "1.98.0"
+
+jobs:
+  fmt:
+    name: fmt
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/require-bot-approval
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          pr_number: ${{ github.event.inputs.pr_number }}
+          head_sha: ${{ github.event.inputs.head_sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: 安装 uv 并同步开发依赖
+        run: |
+          python -m pip install --quiet --disable-pip-version-check uv
+          uv sync --group dev --no-install-project
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: rustfmt
+      - run: cargo fmt --all -- --check
+      - run: .venv/bin/ruff format --check .
+
+  ruff:
+    name: ruff
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/require-bot-approval
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          pr_number: ${{ github.event.inputs.pr_number }}
+          head_sha: ${{ github.event.inputs.head_sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: 安装 uv 并同步开发依赖
+        run: |
+          python -m pip install --quiet --disable-pip-version-check uv
+          uv sync --group dev --no-install-project
+      - run: .venv/bin/ruff check .
+
+  gates:
+    name: gates
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/require-bot-approval
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          pr_number: ${{ github.event.inputs.pr_number }}
+          head_sha: ${{ github.event.inputs.head_sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: 安装 uv 并同步开发依赖
+        run: |
+          python -m pip install --quiet --disable-pip-version-check uv
+          uv sync --group dev --no-install-project
+      # 任何 cargo 构建都会运行 build.rs 并重写入库常量，一致性门禁排在构建之前。
+      # 本作业不做 cargo 构建，顺序只影响可读性。
+      - run: .venv/bin/python scripts/check_rust_abi_sync.py
+      - run: .venv/bin/python scripts/check_release_version.py
+      - run: .venv/bin/python scripts/check_layer_imports.py
+      - run: .venv/bin/python scripts/check_deleted_dir_refs.py
+      - run: .venv/bin/python scripts/check_doc_quotes.py
+      - run: .venv/bin/python scripts/check_math_symbols.py
+      - run: .venv/bin/python scripts/check_doc_style.py
+      - run: .venv/bin/python scripts/check_mbse_drift.py
+
+  tests-meta:
+    name: tests-meta
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/require-bot-approval
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          pr_number: ${{ github.event.inputs.pr_number }}
+          head_sha: ${{ github.event.inputs.head_sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: 安装 uv 并同步开发依赖
+        run: |
+          python -m pip install --quiet --disable-pip-version-check uv
+          uv sync --group dev --no-install-project
+      - run: .venv/bin/python -m pytest tests/_meta
+      - name: 校验评审判定与冒烟证据检查器
+        run: |
+          bash ci/bot-review.sh --self-test
+          .venv/bin/python ci/release/check_smoke_evidence.py --self-test
+
+  typecheck:
+    name: typecheck
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/require-bot-approval
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          pr_number: ${{ github.event.inputs.pr_number }}
+          head_sha: ${{ github.event.inputs.head_sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: 安装 uv 并同步开发依赖
+        run: |
+          python -m pip install --quiet --disable-pip-version-check uv
+          uv sync --group dev --no-install-project
+      - run: .venv/bin/python -m mypy e2m2e/ --ignore-missing-imports
+
+  docs-check:
+    name: docs-check
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/require-bot-approval
+        with:
+          pr_number: ${{ github.event.inputs.pr_number }}
+          head_sha: ${{ github.event.inputs.head_sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - name: 生成参考层并构建文档站
+        run: |
+          python3 scripts/gen_docs.py
+          cd docs
+          npm ci --no-audit --no-fund
+          npm run build
+
+  clippy:
+    name: clippy
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/require-bot-approval
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          pr_number: ${{ github.event.inputs.pr_number }}
+          head_sha: ${{ github.event.inputs.head_sha }}
+      - name: 安装 bindgen 运行期依赖
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang libclang-dev build-essential
+      - name: 记录 libclang 路径
+        run: echo "LIBCLANG_PATH=$(dirname "$(find /usr/lib -name 'libclang.so*' | head -1)")" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: 安装 uv 并同步开发依赖
+        run: |
+          python -m pip install --quiet --disable-pip-version-check uv
+          uv sync --group dev --no-install-project
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: clippy
+      - name: 准备 CSPICE
+        run: echo "CSPICE_DIR=$(python scripts/download_cspice.py --print-cspice-dir)" >> "$GITHUB_ENV"
+      - id: cargo-cache
+        uses: ./.github/actions/cargo-cache
+        with:
+          target-key: ubuntu-24.04-${{ env.RUST_TOOLCHAIN }}-clippy
+          restore-prefixes: |
+            cargo-target-ubuntu-24.04-${{ env.RUST_TOOLCHAIN }}-clippy-
+            cargo-target-ubuntu-24.04-${{ env.RUST_TOOLCHAIN }}-test-
+      - run: cargo clippy --workspace --locked -- -D warnings
+
+  rust-test-windows:
+    name: rust-test-windows
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: 缓存 Cargo 注册表与内核
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            kernels
+          key: cargo-registry-windows-${{ env.RUST_TOOLCHAIN }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            cargo-registry-windows-${{ env.RUST_TOOLCHAIN }}-
+      - name: 准备 CSPICE、内核与 Python 运行库
+        shell: pwsh
+        run: |
+          python -m pip install --quiet --disable-pip-version-check uv
+          uv sync --group dev --no-install-project
+          $cspice = (python scripts/download_cspice.py --print-cspice-dir)
+          "CSPICE_DIR=$cspice" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          python scripts/download_kernels.py
+          "PYO3_PYTHON=$(python -c 'import sys; print(sys.executable)')" |
+            Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          (python scripts/python_dll_dir.py) |
+            Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - uses: ./.github/actions/require-bot-approval
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          pr_number: ${{ github.event.inputs.pr_number }}
+          head_sha: ${{ github.event.inputs.head_sha }}
+      # CSPICE 有进程级全局状态，串行运行。
+      - run: cargo test --workspace --locked -- --test-threads=1
+
+  rust-test-linux:
+    name: rust-test-linux
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: 安装 bindgen 运行期依赖
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang libclang-dev build-essential
+      - name: 记录 libclang 路径
+        run: echo "LIBCLANG_PATH=$(dirname "$(find /usr/lib -name 'libclang.so*' | head -1)")" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: 安装 uv 并同步开发依赖
+        run: |
+          python -m pip install --quiet --disable-pip-version-check uv
+          uv sync --group dev --no-install-project
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: 准备 CSPICE 与内核
+        run: |
+          echo "CSPICE_DIR=$(python scripts/download_cspice.py --print-cspice-dir)" >> "$GITHUB_ENV"
+          python scripts/download_kernels.py
+      - id: cargo-cache
+        uses: ./.github/actions/cargo-cache
+        with:
+          target-key: ubuntu-24.04-${{ env.RUST_TOOLCHAIN }}-test
+          restore-prefixes: |
+            cargo-target-ubuntu-24.04-${{ env.RUST_TOOLCHAIN }}-test-
+            cargo-target-ubuntu-24.04-${{ env.RUST_TOOLCHAIN }}-clippy-
+      # cargo test 不经 maturin，pyo3 直接链接 libpython：固定用项目 venv 的解释器，
+      # 并把它的 LIBDIR 注入 loader 路径，与 Makefile 的 test-rust 同一套做法。
+      - name: 准备 libpython 加载路径
+        run: |
+          PYO3_PYTHON="$GITHUB_WORKSPACE/.venv/bin/python"
+          LIBDIR="$("$PYO3_PYTHON" -c 'import sysconfig; print(sysconfig.get_config_var("LIBDIR") or "")')"
+          if [ -z "$LIBDIR" ]; then
+            echo "无法从项目 Python 获取 LIBDIR" >&2
+            exit 1
+          fi
+          echo "PYO3_PYTHON=$PYO3_PYTHON" >> "$GITHUB_ENV"
+          echo "LD_LIBRARY_PATH=$LIBDIR${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
+      - run: cargo test --workspace --locked -- --test-threads=1
+
+  validate-release:
+    name: validate-release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: python3 ci/release/validate.py --tag "$GITHUB_REF_NAME"
+
+  # Linux wheel 在 Debian 12 容器里构建：maturin 按 wheel 实际需要的 glibc 符号版本
+  # 打标签，在 ubuntu-24.04 上构建会把下限抬到 2.39，Ubuntu 22.04 就装不上。
+  build-wheel-linux:
+    name: build-wheel-linux
+    needs: [validate-release]
+    if: >-
+      !cancelled() &&
+      (needs.validate-release.result == 'success' || needs.validate-release.result == 'skipped')
+    runs-on: ubuntu-24.04
+    container:
+      image: python:3.13-bookworm
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: 安装构建依赖
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq clang libclang-dev build-essential curl git patchelf
+      - name: 记录 libclang 路径
+        run: echo "LIBCLANG_PATH=$(dirname "$(find /usr/lib -name 'libclang.so*' | head -1)")" >> "$GITHUB_ENV"
+      - name: 安装 uv 并同步开发依赖
+        run: |
+          python -m pip install --quiet --disable-pip-version-check uv
+          uv sync --group dev --no-install-project
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: 准备 CSPICE
+        run: echo "CSPICE_DIR=$(python scripts/download_cspice.py --print-cspice-dir)" >> "$GITHUB_ENV"
+      - run: bash ci/clean_workspace_target.sh
+      - run: .venv/bin/maturin build --release --locked --out dist
+      - run: ls -l dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-wheel
+          path: dist/*.whl
+          if-no-files-found: error
+          overwrite: true
+
+  build-wheel-windows:
+    name: build-wheel-windows
+    needs: [validate-release]
+    if: >-
+      !cancelled() &&
+      (needs.validate-release.result == 'success' || needs.validate-release.result == 'skipped')
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      LIBCLANG_PATH: C:\Program Files\LLVM\bin
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: 准备 CSPICE 并构建 wheel
+        shell: pwsh
+        run: |
+          python -m pip install --quiet --disable-pip-version-check uv
+          uv sync --group dev --no-install-project
+          $cspice = (python scripts/download_cspice.py --print-cspice-dir)
+          "CSPICE_DIR=$cspice" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          .venv\Scripts\maturin build --release --locked --out dist
+          Get-ChildItem dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-wheel
+          path: dist/*.whl
+          if-no-files-found: error
+          overwrite: true
+
+  # 发布前校验构建出的 Linux wheel：在项目目录之外的干净虚拟环境里安装，
+  # 导入包、过 Rust ABI 门、读一次工具面并调一个不依赖内核的工具。
+  verify-wheel-linux:
+    name: verify-wheel-linux
+    needs: [validate-release, build-wheel-linux]
+    if: >-
+      !cancelled() && needs.build-wheel-linux.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-wheel
+          path: dist
+      - name: 在干净环境安装并校验
+        run: |
+          set -e
+          python -m pip install --quiet --disable-pip-version-check uv
+          # 依赖按 uv.lock 装：pip 不读 [tool.uv.sources]，直接装 wheel 会让
+          # calcephpy 回落到 PyPI 的 sdist 现场编译。
+          uv export --frozen --no-dev --no-emit-project --no-hashes > /tmp/wheel-deps.txt
+          python -m venv /tmp/wheel-verify
+          /tmp/wheel-verify/bin/pip install --quiet --disable-pip-version-check -r /tmp/wheel-deps.txt
+          /tmp/wheel-verify/bin/pip install --quiet --disable-pip-version-check --no-deps dist/*.whl
+          /tmp/wheel-verify/bin/pip check
+          cd /tmp
+          TAG="$GITHUB_REF_NAME" /tmp/wheel-verify/bin/python - <<'PY'
+          import os
+          import sys
+
+          import e2m2e
+          from e2m2e import spice_ext
+          from e2m2e.api.facade import Facade, tool_inventory
+          from e2m2e.status import ConvergenceState
+
+          tag = os.environ["TAG"].lstrip("v")
+          if e2m2e.__version__ != tag:
+              sys.exit(f"wheel 版本 {e2m2e.__version__} 与 tag {tag} 不一致")
+
+          spice_ext._check_rust_abi()
+          tools = tool_inventory(Facade())
+          if not tools:
+              sys.exit("工具面为空：接口元数据没有随 wheel 分发")
+
+          response = Facade().valid_ranges()
+          if response.status is not ConvergenceState.CONVERGED:
+              sys.exit(f"valid_ranges 未收敛：{response.message}")
+
+          print(
+              f"wheel 校验通过：{e2m2e.__version__}，{len(tools)} 个工具，"
+              f"ABI v{spice_ext._REQUIRED_RUST_ABI}"
+          )
+          PY
+
+  # 发布前冒烟：干净虚拟环境安装 Linux wheel，调用一次 Facade().design_orbit，
+  # 产出带校验和的证据目录，发布前的人工批准看的就是这份证据。
+  smoke-release:
+    name: smoke-release
+    needs: [validate-release, build-wheel-linux, verify-wheel-linux]
+    if: >-
+      !cancelled() && needs.verify-wheel-linux.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-wheel
+          path: dist
+      - name: 缓存内核
+        uses: actions/cache@v6
+        with:
+          path: kernels
+          key: kernels-v2-${{ hashFiles('scripts/download_kernels.py') }}
+      - name: 准备内核并产出证据
+        run: |
+          python -m pip install --quiet --disable-pip-version-check uv
+          python3 scripts/download_kernels.py
+          uv export --frozen --no-dev --no-emit-project --no-hashes > wheel-deps.txt
+          python3 ci/release/smoke.py --tag "$GITHUB_REF_NAME" --wheel dist/*.whl \
+            --deps wheel-deps.txt --out smoke-evidence
+          python3 ci/release/check_smoke_evidence.py --evidence smoke-evidence
+      - uses: actions/upload-artifact@v7
+        with:
+          name: smoke-evidence
+          path: smoke-evidence
+          if-no-files-found: error
+
+  # 发布：先按 PyPI 上已有的文件判定是否需要上传，再上传 wheel，最后创建或更新
+  # Release 并读回核验正文。可重入：同一 tag 连跑两次，第二次跳过上传并只更新
+  # Release。environment: release 配必需审批人后，发布在人工批准前暂停。
+  publish:
+    name: publish
+    if: startsWith(github.ref, 'refs/tags/v')
+    environment: release
+    needs:
+      - validate-release
+      - build-wheel-linux
+      - build-wheel-windows
+      - verify-wheel-linux
+      - rust-test-linux
+      - smoke-release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-wheel
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-wheel
+          path: dist
+      - name: 判定上传计划
+        id: plan
+        run: python3 ci/release/publish.py --plan --tag "$GITHUB_REF_NAME" --dist dist
+      - name: 上传公开 PyPI
+        if: steps.plan.outputs.needs-upload == 'true'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist/
+      - name: 创建或更新 Release 并核验正文
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 ci/release/publish.py --release --tag "$GITHUB_REF_NAME" --dist dist
+      - name: 把 wheel 附到 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/*.whl --clobber
+
+  # workflow_dispatch 的作业检查不进入 PR 的检查列表，也不满足规则集的必需检查。
+  # 该作业按各必需作业的结果写同名提交状态，规则集按提交状态判定。
+  report-checks:
+    name: report-checks
+    if: always() && github.event_name == 'workflow_dispatch'
+    needs:
+      - fmt
+      - clippy
+      - ruff
+      - gates
+      - tests-meta
+      - typecheck
+      - docs-check
+      - rust-test-windows
+    runs-on: ubuntu-24.04
+    permissions:
+      statuses: write
+    steps:
+      - name: 写八个作业的提交状态
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          post() {
+            if [ "$2" = "success" ]; then state=success; else state=failure; fi
+            gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" \
+              -f state="$state" \
+              -f context="$1" \
+              -f description="CI $2" \
+              -f target_url="https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+          }
+          post fmt "${{ needs.fmt.result }}"
+          post clippy "${{ needs.clippy.result }}"
+          post ruff "${{ needs.ruff.result }}"
+          post gates "${{ needs.gates.result }}"
+          post tests-meta "${{ needs['tests-meta'].result }}"
+          post typecheck "${{ needs.typecheck.result }}"
+          post docs-check "${{ needs['docs-check'].result }}"
+          post rust-test-windows "${{ needs['rust-test-windows'].result }}"
