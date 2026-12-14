@@ -297,7 +297,7 @@ pub fn lambert_izzo(
     Ok((v0, vf, n_iter))
 }
 
-/// N×M 网格批量求解（porkchop 用）：每个几何对每个 tof 各解一次。
+/// N×M 网格批量求解：每个几何对每个 tof 各解一次。
 ///
 /// 返回长度 `geometries.len() * tofs.len()`，行优先（几何在外，tof 在内）。
 /// 单个组合失败不中断，以 Err 占位。

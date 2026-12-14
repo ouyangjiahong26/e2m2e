@@ -1,5 +1,8 @@
 # Lambert 内核迁移 pykep-core 基准（issue #715 / ADR 0052）
 
+> 本记录保留 #880 删除 porkchop 实现前的测量结果。对应实现与
+> `scripts/benchmark_lambert_porkchop.py` 已删除，下列数据不再由当前仓库复跑。
+
 迁移按 issue 终止条件 #1 否决：revs=1 回归超 2× 阈值（release 2.51×），决策记录见 ADR 0052。依据是
 porkchop 纯 Lambert+Delta V 热路径（`porkchop_grid_states_py`，串行 `parallel=False`）在自维护 FAT
 移植内核与 pykep-core 0.1.4 适配层下的耗时对照，网格 2400×30 = 72 000 格/次，重复取中位，构造与复现

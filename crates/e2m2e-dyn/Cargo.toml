@@ -6,7 +6,7 @@ license.workspace = true
 homepage.workspace = true
 repository.workspace = true
 publish.workspace = true
-description = "Mission-design dynamics for e2m2e (transfer search, manifolds, MEGNO, Q-law, PAL continuation)"
+description = "Mission-design dynamics for e2m2e (WSB search, MEGNO, Q-law, PAL continuation)"
 
 [lib]
 name = "e2m2e_dyn"
@@ -19,9 +19,7 @@ e2m2e-propagation = { path = "../e2m2e-propagation" }
 e2m2e-forces = { path = "../e2m2e-forces", default-features = false }
 # CR3BP 多项式流（polynomial_flow）的 DA 算术公共基础（issue #786）。
 e2m2e-da = { path = "../e2m2e-da" }
-# 转移搜索（porkchop/wsb/transfer_grid_search）rayon 并行。
+# WSB 搜索的 Rayon 并行。
 rayon = { workspace = true }
-# transfer_grid_search 进度回调：Option<&crossbeam_channel::Sender<usize>>。
+# WSB 进度回调。
 crossbeam-channel = { workspace = true }
-# 不变流形单值矩阵幂法（manifold）。
-nalgebra = { workspace = true }

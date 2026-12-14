@@ -3,9 +3,7 @@
 pub mod compiled;
 pub mod da;
 pub mod force_models;
-pub mod geometry;
 pub mod lambert;
-pub mod manifold;
 pub mod pal;
 pub mod qlaw;
 pub mod spice;

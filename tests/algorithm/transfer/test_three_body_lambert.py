@@ -38,7 +38,7 @@ def _make_system():
 
 
 def _make_l1_lyapunov_orbit(system) -> Orbit:
-    """生成地月 L1 小振幅 Lyapunov 轨道（与 tests/algorithm/manifold/test_manifolds.py 同法）。"""
+    """生成地月 L1 小振幅 Lyapunov 轨道。"""
     dynamics = CR3BPDynamics(system)
     gamma = _compute_gamma(MU, 1)
     x_l1 = 1 - MU - gamma

@@ -17,11 +17,9 @@ pub mod force_parse;
 pub mod frame_convert;
 
 pub mod hjb;
-pub mod indirect;
 pub mod lowthrust;
 pub mod multiple_shooting;
 pub mod normal_form;
-pub mod nsga2;
 mod pal_core;
 pub mod planar_pal;
 pub mod qf_cm;
@@ -150,6 +148,7 @@ const fn parse_abi_version(s: &str) -> u32 {
 /// - **v41**：``ecom_acceleration`` 新增速度入参，周期项按状态幅角变化（issue #982）。
 /// - **v42**：力元组 ``("gravity", ...)`` 末尾追加潮汐耗散元素，``gravity_field_acceleration``
 ///   与 ``solid_tide_step1`` 新增耗散关键字参数（issue #1012）。
+/// - **v43**：删除无任务工具入口的转移搜索、优化、间接法与流形研究绑定（issue #880）。
 ///
 /// 版本从 1 到 3 的跳号实为从 1 到 2 再到 3 的两次单步 bump，分别在上述两 commit。
 /// 中间版本。ADR 0018 记录的 partial a/partial v 雅可比接口扩是 Rust 内部签名变更，未 bump。
@@ -214,8 +213,6 @@ fn _integrators(m: &Bound<PyModule>) -> PyResult<()> {
         m
     )?)?;
     m.add_function(wrap_pyfunction!(normal_form::poly_poisson_py, m)?)?;
-    m.add_function(wrap_pyfunction!(indirect::propagate_indirect_py, m)?)?;
-    m.add_function(wrap_pyfunction!(indirect::propagate_cr3bp_indirect_py, m)?)?;
     m.add_function(wrap_pyfunction!(normal_form::poly_simplify_py, m)?)?;
     m.add_function(wrap_pyfunction!(normal_form::polylist_simplify_py, m)?)?;
     m.add_function(wrap_pyfunction!(normal_form::keys_by_order_py, m)?)?;
@@ -237,14 +234,6 @@ fn _integrators(m: &Bound<PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(bindings::lambert::lambert_izzo_py, m)?)?;
     m.add_function(wrap_pyfunction!(bindings::lambert::lambert_batch_py, m)?)?;
     m.add_function(wrap_pyfunction!(bindings::lambert::propagate_kepler_py, m)?)?;
-    m.add_function(wrap_pyfunction!(
-        bindings::transfer_search::porkchop_grid_py,
-        m
-    )?)?;
-    m.add_function(wrap_pyfunction!(
-        bindings::transfer_search::porkchop_grid_states_py,
-        m
-    )?)?;
     m.add_function(wrap_pyfunction!(
         bindings::force_models::spherical_harmonic_accel,
         m
@@ -290,23 +279,6 @@ fn _integrators(m: &Bound<PyModule>) -> PyResult<()> {
         bindings::three_body::propagate_geocentric_fate_map_py,
         m
     )?)?;
-    m.add_function(wrap_pyfunction!(
-        bindings::geometry::compute_distance_series_py,
-        m
-    )?)?;
-    m.add_function(wrap_pyfunction!(
-        bindings::geometry::compute_min_distance_py,
-        m
-    )?)?;
-    m.add_function(wrap_pyfunction!(
-        bindings::geometry::detect_intersection_py,
-        m
-    )?)?;
-    m.add_function(wrap_pyfunction!(
-        bindings::geometry::detect_local_minimum_py,
-        m
-    )?)?;
-    m.add_function(wrap_pyfunction!(bindings::geometry::check_collision_py, m)?)?;
     m.add_function(wrap_pyfunction!(bindings::qlaw::qlaw_propagate_py, m)?)?;
     m.add_function(wrap_pyfunction!(
         bindings::qlaw::qlaw_segment_direction_py,
@@ -328,39 +300,13 @@ fn _integrators(m: &Bound<PyModule>) -> PyResult<()> {
         lowthrust::lowthrust_variable_time_collocation_defects_py,
         m
     )?)?;
-    m.add_function(wrap_pyfunction!(nsga2::nsga2_sort_py, m)?)?;
-    m.add_function(wrap_pyfunction!(
-        nsga2::nsga2_environmental_selection_py,
-        m
-    )?)?;
-    m.add_function(wrap_pyfunction!(nsga2::nsga2_tournament_selection_py, m)?)?;
-    m.add_function(wrap_pyfunction!(nsga2::nsga2_variation_py, m)?)?;
     m.add_function(wrap_pyfunction!(bindings::pal::pal_f_df_tangent_py, m)?)?;
     m.add_function(wrap_pyfunction!(bindings::pal::pal_newton_step_py, m)?)?;
     m.add_function(wrap_pyfunction!(
         bindings::transfer_search::wsb_search_py,
         m
     )?)?;
-    m.add_function(wrap_pyfunction!(
-        bindings::transfer_search::low_energy_patch_py,
-        m
-    )?)?;
-    m.add_function(wrap_pyfunction!(bindings::manifold::manifold_seeds_py, m)?)?;
-    m.add_function(wrap_pyfunction!(
-        bindings::manifold::manifold_propagate_py,
-        m
-    )?)?;
-    m.add_function(wrap_pyfunction!(
-        bindings::transfer_search::transfer_grid_search_serial_py,
-        m
-    )?)?;
-    m.add_function(wrap_pyfunction!(
-        bindings::transfer_search::transfer_grid_search_py,
-        m
-    )?)?;
     m.add_class::<bindings::transfer_search::WsbCandidate>()?;
-    m.add_class::<bindings::transfer_search::LowEnergyPatchCandidate>()?;
-    m.add_class::<bindings::transfer_search::TransferPointResult>()?;
     m.add_function(wrap_pyfunction!(
         bindings::spice::spice_poc_body_position,
         m

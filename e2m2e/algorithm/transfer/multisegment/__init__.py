@@ -2,8 +2,8 @@
 
 只做问题组装：leg 切分、节点变量、matchpoint 连续性约束、雅可比拼装
 （含逐 leg 混档传播内核与跨 leg TOF 窗口平移灵敏度）。NLP 求解复用
-``e2m2e.algorithm.transfer.nlp_scipy`` / ``nlp_copt``，方系统与 minimax
-两种解法在 :mod:`.solve`。Sims-Flanagan（单 leg / 多 leg）与 MGA 精化是本
+``e2m2e.algorithm.transfer.nlp_scipy``，方系统与 minimax 两种解法在
+:mod:`.solve`。Sims-Flanagan（单 leg / 多 leg）与 MGA 精化是本
 框架的两个实例（SF 转录语义，即成本函数、段可行域、flyby 决策变量，
 留在各自模块）。
 """

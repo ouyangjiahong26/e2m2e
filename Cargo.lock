@@ -181,7 +181,6 @@ dependencies = [
  "e2m2e-da",
  "e2m2e-forces",
  "e2m2e-propagation",
- "nalgebra",
  "rayon",
 ]
 

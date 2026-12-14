@@ -231,3 +231,14 @@ Benchmark script: `scripts/benchmark_transfer_search.py`, reproducible.
   (CHANGELOG Unreleased, BREAKING). Signatures, returned fields and the
   monkeypatch fallback detection are unchanged; `dispatch_grid_search` calls
   the local wrapper directly.
+
+## Revision (2026-12-14, issue #880)
+
+本决策实现的 DRO 到 RO 转移网格搜索与通用优化能力已从主仓库删除。
+`TransferSearch`、`Transfer`、`DROTRONLPOptimizer`、通用轨道终端、
+`transfer_grid_search`、`transfer_geometry`、对应绑定、测试和基准脚本均不再
+存在。删除依据是这些能力没有 Facade、Catalog 或 Spatiography 调用链，范围
+决定见仓库范围调研的 C3.1。ABI 随绑定删除升至 43。
+
+WSB 是地月 `transfer_design` 的工具路径，继续保留。它与被删除的网格搜索
+共用过的脚本、Rayon 依赖和并行开关约定不构成保留旧搜索能力的要求。

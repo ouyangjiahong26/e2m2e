@@ -94,8 +94,6 @@ scoop install make
 | 变量 | 含义 |
 | --- | --- |
 | `E2M2E_WSB_PARALLEL` | 弱稳定边界搜索的多线程开关 |
-| `E2M2E_LOW_ENERGY_PARALLEL` | 低能转移搜索的多线程开关 |
-| `E2M2E_SEARCH_PARALLEL` | 多段架构搜索的多线程开关 |
 | `RAYON_NUM_THREADS` | Rust Rayon 线程数 |
 
 ## 装完自检

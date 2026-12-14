@@ -7,6 +7,7 @@
 ## [Unreleased]
 
 ### BREAKING
+- **删除没有任务工具入口的 transfer 研究栈**：删除 DRO 到 RO 的网格搜索与优化、通用推进和成本模型、多目标优化、任务评估、解数据库、porkchop、间接法低推力、低能转移和流形管生成，以及相应的 Python 与 Rust 实现、绑定、测试和基准脚本。`TransferConfig`、`TransferOptimizationResult`、`OrbitTerminal`、`TerminalCondition`、`NLPOptimizationVariables` 与专用原生符号同时移除。地月 `transfer_design` 继续使用 `manifold.sections`、`TransferArc`、`TransferSolution`、`StateTerminal` 与通用 SLSQP 接口。直接导入被删能力的调用方需要自行保存原实现或改用仍保留的任务工具。Rust 扩展 ABI 升至 43，普通调用方升级 wheel 即可。从源码或 editable 安装运行的人员执行 `make dev` 重建扩展。决策与保留范围见 ADR 0017、ADR 0043 和 ADR 0058 的 #880 修订。（#880）
 - **发行渠道改为公开 PyPI，仓库迁回 GitHub**：wheel 从自建 GitLab 的项目级包仓库改为发布到公开 PyPI，同一组文件附在 GitHub Release 上，安装命令回到 `uv pip install e2m2e`，不再需要 `UV_INDEX_URL` 与 `GITLAB_TOKEN`。仓库迁回 `ouyangjiahong26/e2m2e` 并保留完整历史，默认分支仍为 `master`，极狐与自建 GitLab 的项目归档只读。内部使用者过去按令牌配置的索引地址失效，升级时删掉那两个环境变量即可。迁移的取舍与未完成的网页端操作见 ADR 0085，发版流程见重写的 `docs/release.rst`。（ADR 0085）
 
 ### CLEANUP

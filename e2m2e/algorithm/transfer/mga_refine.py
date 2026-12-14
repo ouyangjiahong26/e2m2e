@@ -5,7 +5,7 @@
 解 short-way 零圈 Lambert。每个中间天体的无动力 flyby 约束（Vinf 等模等式
 + 转角不等式）复用 :func:`.multisegment.flyby_node_constraints`，目标与
 ``MgaCandidate.total_delta_v_km_s`` 的定义相同（出发 vinf + 到达 vinf）。求解走
-:func:`.nlp_scipy.solve_slsqp`（SLSQP 数值差分，与 DRO 路径同策略）。
+:func:`.nlp_scipy.solve_slsqp`（SLSQP 数值差分，与多段转移共用同一入口）。
 求解结束后不论退出码都过后验检查（ADR 0020 硬性约束），末点通过检查且求解器
 报成功再经 :func:`.mga.evaluate_flyby` 重建精化候选。节点天体态随历元
 由星历重查（变量即历元，与 SF“节点状态是数据”的处理方式不同，这是 MGA
