@@ -39,10 +39,11 @@ python3 ci/release/publish.py --release --dry-run --tag v5.13.0
 python3 ci/release/publish.py --plan --dry-run --tag v5.13.0 --dist dist
 ```
 
-用源文件写回 Release 正文并读回核验：
+用源文件写回 Release 正文并读回核验。Actions 里 `GITHUB_TOKEN` 与 `GITHUB_REPOSITORY` 自带，本机运行要先导出令牌并给出仓库：
 
 ```bash
-python3 ci/release/publish.py --release --tag v5.13.0
+export GH_TOKEN=$(gh auth token)
+python3 ci/release/publish.py --release --tag v5.13.0 --repo ouyangjiahong26/e2m2e
 ```
 
 发布前，维护者核对 `smoke-release` 生成的证据目录，再手动批准 `publish` 作业。
