@@ -20,7 +20,7 @@ uv pip install "e2m2e[mcp]"
 
 ## 准备 SPICE 内核（必做）
 
-星历内核是必装数据，不随包分发，也不存在免内核的运行方式。默认内核在 `cislunarspace/e2m2e-assets` 的 `kernels/v2` 包里，匿名可下载。资产托管在极狐，与源码仓库所在平台无关：
+星历内核是必装数据，不随包分发。受支持的使用方式须先准备内核。默认内核在 `cislunarspace/e2m2e-assets` 的 `kernels/v2` 包里，匿名可下载。资产托管在极狐，与源码仓库所在平台无关：
 
 ```bash
 export SPICE_KERNEL_DIR="$HOME/e2m2e-kernels"
@@ -36,7 +36,7 @@ done
 
 包内文件全部下载完成才算内核准备完毕。`inpop21a` 那两份是带时间星历的历表对，门面的 `ephemeris_path` 只收单个历表，经门面调用 `gcrs_to_ebcrs` 要用 `de440t.bsp` 这类单文件历表，历表对只能在算法层按列表传给 `GCRSEBCRSSystem`。`de440t.bsp` 不在资产包内，需要时自行从 JPL（`https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440t.bsp`）下载。
 
-从源码开发时这一步由 `make dev` 完成，内核落在仓库根 `kernels/`，不用设变量。`make dev` 与 `make kernels` 下载缺失文件并校验大小，下载失败或校验不符时命令中止，不会留下免内核的开发环境。
+从源码开发时这一步由 `make dev` 完成，内核落在仓库根 `kernels/`，不用设变量。`make dev` 与 `make kernels` 下载缺失文件并校验大小，下载失败或校验不符时命令中止，不会继续后续构建。
 
 ::: tip 内核按需加载
 必须下载并配置内核，但不会在导入或构造 `Facade` 时预加载全部 `.bsp`。内核在首次需要星历的计算中按需加载，因此准备内核不会拖慢程序启动。

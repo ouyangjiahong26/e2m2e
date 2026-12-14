@@ -28,7 +28,7 @@ Destinado a desenvolvedores que precisam de algoritmos de órbitas cislunares a 
 - Lambert, transferências de baixa energia, projeto preliminar de baixo empuxo, busca em grade MGA e refinamento de cadeias de transferência.
 - Simulação da manutenção orbital, transformações de coordenadas espaço-temporais, catálogo de órbitas e análise de regiões do espaço cislunar.
 
-Todas as capacidades públicas do e2m2e exigem kernels SPICE instalados antes do uso. Não existe um modo sem kernels.
+O uso suportado do e2m2e exige preparar antes os kernels SPICE conforme o guia de instalação.
 
 ## Instalação
 

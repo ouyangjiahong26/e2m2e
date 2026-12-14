@@ -28,7 +28,7 @@ e2m2e is intended for developers who need cislunar orbit algorithms from Python,
 - Lambert, low-energy transfer, low-thrust preliminary design, MGA grid search, and transfer-chain refinement.
 - Station-keeping simulation, spacetime coordinate transforms, orbit catalogs, and cislunar region analysis.
 
-All public capabilities in e2m2e require SPICE kernels to be prepared first. There is no kernel-free mode.
+Supported use of e2m2e requires preparing SPICE kernels as described in the installation guide.
 
 ## Installation
 

@@ -28,7 +28,7 @@ Destiné aux développeurs qui ont besoin d’algorithmes d’orbites cislunaire
 - Lambert, transferts à basse énergie, conception préliminaire à faible poussée, recherche sur grille MGA et affinage de chaînes de transfert.
 - Simulation du maintien à poste, transformations de coordonnées spatio-temporelles, catalogue d’orbites et analyse des régions de l’espace cislunaire.
 
-Toutes les capacités publiques d’e2m2e exigent des noyaux SPICE installés au préalable. Il n’existe pas de mode sans noyau.
+L’utilisation prise en charge d’e2m2e exige de préparer les noyaux SPICE comme indiqué dans le guide d’installation.
 
 ## Installation
 

@@ -28,7 +28,7 @@ Für Entwickler, die Algorithmen für zislunare Bahnen aus einem Python-Programm
 - Lambert, Transfers mit niedriger Energie, Vorentwurf mit niedrigem Schub, MGA-Gitternetzsuche und Verfeinerung von Transferketten.
 - Simulation der Bahnregelung, Raum-Zeit-Koordinatentransformationen, Orbitkatalog und Bereichsanalyse des zislunaren Raums.
 
-Alle öffentlichen Funktionen von e2m2e setzen vorab installierte SPICE-Kernel voraus. Es gibt keinen Betrieb ohne Kernel.
+Die unterstützte Nutzung von e2m2e setzt voraus, dass Sie die SPICE-Kernel gemäß dem Installationsleitfaden vorbereiten.
 
 ## Installation
 

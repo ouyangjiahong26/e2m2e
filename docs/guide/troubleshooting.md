@@ -40,7 +40,7 @@ print(result.status.name, result.cause.name, result.message)
 
 ### 内核缺失
 
-报错会列出缺失文件与查找目录。按[安装](/guide/install.html)补齐 7 个默认内核，或把 `SPICE_KERNEL_DIR` 指到已有目录。
+报错会列出缺失文件与查找目录。按[安装](/guide/install.html)补齐安装指南列出的内核文件，或把 `SPICE_KERNEL_DIR` 指到已有目录。
 
 ### Rust 扩展缺失或 ABI 不符
 
