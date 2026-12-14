@@ -60,9 +60,6 @@
           },
           {
             "context": "docs-check"
-          },
-          {
-            "context": "rust-test-windows"
           }
         ]
       }

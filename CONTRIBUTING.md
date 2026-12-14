@@ -29,7 +29,7 @@
 2. 建分支，分支名建议 `fix/<简述>` 或 `feat/<简述>`。
 3. 本地验证 `make test` 与 `make check` 通过。新增或改变行为要有对应测试。
 4. 开 PR 指向 `master`。标题带意图标签（见标题约定），正文按模板给出的固定小标题与[正文写作约定](#正文写作约定)完整填写。一个 PR 只做一件事。commit message 用 conventional commits 单行格式（如 `fix(catalog): 修正……`），标题不使用破折号。
-5. CI 的 `fmt`、`clippy`、`ruff`、`gates`、`tests-meta`、`typecheck`、`docs-check` 与 `rust-test-windows` 必须通过。`gates` 是结构门禁脚本，`tests-meta` 是 `tests/_meta` 架构门禁，本地等价命令是 `make check`。`docs-check` 做文档站构建（VuePress 加参考层生成），与默认分支的 Pages 工作流共用同一套构建命令。PR 的 CI 不随 push 启动：评审 bot `cislunarspace-bot` 批准当前 head 后，`review-gate.yml` 在 PR 分支上派发 `ci.yml`，各作业核对批准仍对应当前 head。tag 工作流另在 Linux 上跑 `cargo test --workspace`，对构建出的 Linux wheel 做干净环境安装与导入校验，发版前还需在本地通过 `make test`。CI 通过、结论为可以合并、所有讨论解决后，由维护者复核 diff 与评论并用 squash 合并，合并方式见 `docs/agents/issue-tracker.md` 的合并约定。
+5. CI 的 `fmt`、`clippy`、`ruff`、`gates`、`tests-meta`、`typecheck` 与 `docs-check` 必须通过，Windows 上的 Rust 测试只在标签上运行。`gates` 是结构门禁脚本，`tests-meta` 是 `tests/_meta` 架构门禁，本地等价命令是 `make check`。`docs-check` 做文档站构建（VuePress 加参考层生成），与默认分支的 Pages 工作流共用同一套构建命令。PR 的 CI 不随 push 启动：评审 bot `cislunarspace-bot` 批准当前 head 后，`review-gate.yml` 在 PR 分支上派发 `ci.yml`，各作业核对批准仍对应当前 head。tag 工作流另在 Linux 上跑 `cargo test --workspace`，对构建出的 Linux wheel 做干净环境安装与导入校验，发版前还需在本地通过 `make test`。CI 通过、结论为可以合并、所有讨论解决后，由维护者复核 diff 与评论并用 squash 合并，合并方式见 `docs/agents/issue-tracker.md` 的合并约定。
 ## 正文写作约定
 
 Issue、PR、评论、commit message 和 CHANGELOG 都是写给协作者读的，不是写给程序或作者自己读的。默认读者了解本仓库所在的领域，但不了解这条改动的来龙去脉。读者应该只读正文就能明白发生了什么、为什么、自己接下来能做什么。

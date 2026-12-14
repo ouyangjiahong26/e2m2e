@@ -15,7 +15,7 @@ timeout_s=${4:-1800}
 bot=${BOT_LOGIN:-cislunarspace-bot}
 repo=${GH_REPO:-$(gh repo view --json nameWithOwner --jq .nameWithOwner)}
 bot_review="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/ci/bot-review.sh"
-required=(fmt clippy ruff gates tests-meta typecheck docs-check rust-test-windows)
+required=(fmt clippy ruff gates tests-meta typecheck docs-check)
 
 if [[ ! "$pr" =~ ^[0-9]+$ ]]; then
   echo "用法：$0 <PR 编号> [review|checks|all] [间隔秒数] [超时秒数]" >&2

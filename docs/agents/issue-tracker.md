@@ -82,8 +82,8 @@ head 一致、bot 对 `head_sha` 的最后一条算数 review 为 `APPROVED`。�
 
 派发运行的作业检查不进入 PR 的检查列表，也不满足规则集的必需检查。
 `report-checks` 在运行结束后为 `fmt`、`clippy`、`ruff`、`gates`、`tests-meta`、
-`typecheck`、`docs-check`、`rust-test-windows` 写同名提交状态，规则集按这八个
-上下文判定合并。清单在 `.github/rulesets/main.json` 与 `ci.yml` 的 `report-checks`
+`typecheck`、`docs-check` 写同名提交状态，规则集按这七个上下文判定合并。Windows
+上的 Rust 测试只在标签上运行，不参与 PR 门禁。清单在 `.github/rulesets/main.json` 与 `ci.yml` 的 `report-checks`
 两处，由 `tests/_meta` 核对一致。
 
 ## 合并约定
@@ -93,7 +93,7 @@ head 一致、bot 对 `head_sha` 的最后一条算数 review 为 `APPROVED`。�
 
 `master` 由规则集 `.github/rulesets/main.json` 保护：禁止删除、禁止强推、要求
 线性历史、要求 PR 且一个批准、要求代码所有者批准、要求会话全部解决、只允许
-squash 合并，并要求上面八个必需检查通过。规则集由仓库管理员在 Settings 的
+squash 合并，并要求上面七个必需检查通过。规则集由仓库管理员在 Settings 的
 Rules 页面按该文件配置，改文件之后同步线上。
 
 squash 提交标题用 conventional commits 的单行格式，形如

@@ -72,7 +72,7 @@ CI 作业面
      - 派发
      - 文档站构建
    * - rust-test-windows
-     - 全部
+     - 标签
      - Windows 上的 cargo test --workspace --locked，串行
    * - rust-test-linux
      - 标签
@@ -94,7 +94,7 @@ CI 作业面
      - 上传 PyPI 并创建或更新 Release
    * - report-checks
      - 派发
-     - 把八个必需作业的结果写成提交状态
+     - 把七个必需作业的结果写成提交状态
 
 `pages.yml` 在推送 master 后构建文档站并部署到 GitHub Pages。
 
@@ -109,7 +109,7 @@ bot 门禁：PR 的 CI 不随 push 启动。bot 对当前 head 给出 `APPROVED`
 
 提交状态：派发运行的作业检查不进入 PR 的检查列表。`report-checks` 在运行结束
 后为 `fmt`、`clippy`、`ruff`、`gates`、`tests-meta`、`typecheck`、
-`docs-check`、`rust-test-windows` 写同名提交状态，规则集按这八个上下文判定
+`docs-check` 写同名提交状态，规则集按这七个上下文判定
 合并。清单在 `.github/rulesets/main.json` 与 `ci.yml` 两处，由
 `tests/_meta` 核对。
 
