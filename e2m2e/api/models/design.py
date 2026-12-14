@@ -6,7 +6,7 @@ import math
 import warnings
 from collections.abc import Mapping
 from types import MappingProxyType
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import Field, model_validator
 
@@ -28,8 +28,7 @@ from .ranges import NumericRange, _range_map, _with_global_amplitude_out
 from .shared import ResultResponse, _ApiModel
 
 __all__ = [
-    "DesignOrbitRequest",
-    "DesignOrbitResponse",
+    "OrbitDesignTaskRequest",
 ]
 
 _GLOBAL_AMPLITUDE_OUT_RANGES = _with_global_amplitude_out(_range_map())
@@ -257,7 +256,7 @@ _DESIGN_ORBIT_FIELD_UNITS: Mapping[str, str] = MappingProxyType(
 )
 
 
-class DesignOrbitRequest(_ApiModel):
+class OrbitDesignTaskRequest(_ApiModel):
     """任务轨道设计输入。
 
     统一覆盖 CR3BP 周期轨道（dro/nrho/halo/lissajous/…）、椭圆冻结轨道
@@ -266,6 +265,10 @@ class DesignOrbitRequest(_ApiModel):
     填充（``model_validator``）。duration 统一用秒。
     """
 
+    kind: Literal["orbit_design"] = Field(
+        default="orbit_design",
+        description="设计任务种类：单轨驻留轨道设计",
+    )
     orbit_type: str = Field(description=f"设计类型：{_ORBIT_TYPE_VALUES_TEXT}")
     # CR3BP 形状参数（字段约束为跨类型全局上下限，model_validator 内按类型收紧）
     amplitude: float | None = Field(
@@ -538,7 +541,7 @@ class DesignOrbitRequest(_ApiModel):
                 )
 
     @model_validator(mode="after")
-    def _validate_orbit_type(self) -> DesignOrbitRequest:
+    def _validate_orbit_type(self) -> OrbitDesignTaskRequest:
         sel = self.orbit_type
         if self.direction is not None and self.direction not in ("prograde", "retrograde"):
             raise ValueError(f"direction 必须为 prograde 或 retrograde，当前 {self.direction!r}")
@@ -802,7 +805,7 @@ class DesignOrbitRequest(_ApiModel):
         self.correction_method = target
 
 
-class DesignOrbitResponse(ResultResponse):
+class OrbitDesignDetails(ResultResponse):
     """任务轨道设计输出。
 
     几何字段（``mu`` / ``states`` / ``times`` / ``ephemeris``）让下游

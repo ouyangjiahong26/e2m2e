@@ -86,7 +86,7 @@ print(result.initial_state)
 | Tâche | Point d’entrée |
 | --- | --- |
 | Concevoir une orbite | `Facade.design_orbit` |
-| Générer et interroger des familles d’orbites | `Catalog.orbit_family_generation`, `Catalog.catalog_query` |
+| Générer, balayer et interroger des familles d’orbites | `Facade.design_orbit`, `Catalog.catalog_query` |
 | Propager une orbite | `Facade.orbit_propagation` |
 | Concevoir un transfert | `Facade.transfer_design`, `Facade.low_thrust_preliminary` |
 | Simuler le maintien à poste | `Facade.control_orbit` |

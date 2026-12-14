@@ -12,6 +12,7 @@ from pathlib import Path
 
 from e2m2e.api import Facade
 from e2m2e.api.config import Config
+from e2m2e.api.models import DesignOrbitRequest
 
 catalog_dir = Path(tempfile.mkdtemp(prefix="e2m2e-catalog-"))
 facade = Facade(Config(catalog_dir=str(catalog_dir), catalog_enabled=True))
@@ -23,8 +24,16 @@ facade = Facade(Config(catalog_dir=str(catalog_dir), catalog_enabled=True))
 ## 生成一族并入库
 
 ```python
-family = facade.catalog.orbit_family_generation(
-    orbit_type="dro", min_amplitude_km=2000.0, max_amplitude_km=8000.0, n_orbits=3
+family = facade.design_orbit(
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_family",
+            "orbit_type": "dro",
+            "min_amplitude_km": 2000.0,
+            "max_amplitude_km": 8000.0,
+            "n_orbits": 3,
+        }
+    )
 )
 print(family.status.name, family.generated_members, family.family_id)
 ```
@@ -61,16 +70,21 @@ print(exported.exported_count, exported.dest)
 ## 批量扫描
 
 ```python
-sweep = facade.catalog.catalog_sweep(
-    orbit_types=["halo"],
-    libration_points=[2],
-    max_amplitudes_km=[3000.0],
-    n_orbits=1,
+sweep = facade.design_orbit(
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_sweep",
+            "orbit_types": ["halo"],
+            "libration_points": [2],
+            "max_amplitudes_km": [3000.0],
+            "n_orbits": 1,
+        }
+    )
 )
 print(sweep.succeeded, sweep.failed)
 ```
 
-`catalog_sweep` 在参数空间上批量生成并入库。网格是族、平动点与主参数维度的组合，主参数维度在振幅或近月点高度、能量窗口与 lissajous 二维振幅之间三选一。部分点失败时已生成的记录保留，`succeeded` 与 `failed` 计数，失败点的状态与 `message` 在 `points` 里。
+`orbit_sweep` 任务在参数空间上批量生成并入库。网格是族、平动点与主参数维度的组合，主参数维度在振幅或近月点高度、能量窗口与 lissajous 二维振幅之间三选一。全部十五个族也可以用 `family_requests` 逐项给出完整族参数。部分点失败时已生成的记录保留，`succeeded` 与 `failed` 计数，失败点的状态与 `message` 在 `points` 里。
 
 ## 术语清单
 

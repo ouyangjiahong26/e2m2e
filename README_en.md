@@ -86,7 +86,7 @@ print(result.initial_state)
 | Task | Entry point |
 | --- | --- |
 | Design one orbit | `Facade.design_orbit` |
-| Generate and query orbit families | `Catalog.orbit_family_generation`, `Catalog.catalog_query` |
+| Generate, scan, and query orbit families | `Facade.design_orbit`, `Catalog.catalog_query` |
 | Propagate an orbit | `Facade.orbit_propagation` |
 | Design a transfer | `Facade.transfer_design`, `Facade.low_thrust_preliminary` |
 | Simulate station keeping | `Facade.control_orbit` |

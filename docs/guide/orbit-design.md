@@ -17,22 +17,29 @@
 | 椭圆冻结轨道 | `elliptical_lunar_frozen_orbit` | `semi_major_axis`、`inclination` | 近月点幅角缺省 270 |
 | 近地三类 | `low_earth_orbit` 等 | `semi_major_axis`、`eccentricity`、`inclination` | 有缺省根数，可直接运行 |
 
-完整取值集合是 `DesignOrbitRequest` 的 `orbit_type` 字段。每条请求的合法区间用 `valid_ranges` 查，不靠背表。
+单轨任务的取值集合是 `OrbitDesignTaskRequest` 的 `orbit_type` 字段。每条请求的合法区间用 `valid_ranges` 查，不靠背表。
 
 ## 设计一条 Halo
 
 ```python
 from e2m2e.api import Facade
+from e2m2e.api.models import DesignOrbitRequest
 
 facade = Facade()
-result = facade.design_orbit(
-    orbit_type="halo",
-    collinear_point=2,
-    amplitude=30000.0,
-    epoch=(2024, 1, 1, 0, 0, 0.0),
-    duration=7.0 * 86400.0,
-    output_step=3600.0,
+response = facade.design_orbit(
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_design",
+            "orbit_type": "halo",
+            "collinear_point": 2,
+            "amplitude": 30000.0,
+            "epoch": [2024, 1, 1, 0, 0, 0.0],
+            "duration": 7.0 * 86400.0,
+            "output_step": 3600.0,
+        }
+    )
 )
+result = response.members[0].orbit
 if result.status.name != "CONVERGED":
     raise SystemExit(f"{result.status.name} / {result.cause.name}: {result.message}")
 ```
@@ -42,13 +49,17 @@ if result.status.name != "CONVERGED":
 ## 设计一条 NRHO
 
 ```python
-result = facade.design_orbit(
-    orbit_type="nrho",
-    collinear_point=2,
-    perilune_height=1000.0,   # km，从月球平均半径 1737.4 km 起算
-    north_south=2,            # 1 北族，2 南族，缺省 2
-    duration=27.0 * 86400.0,
+request = DesignOrbitRequest.model_validate(
+    {
+        "kind": "orbit_design",
+        "orbit_type": "nrho",
+        "collinear_point": 2,
+        "perilune_height": 1000.0,
+        "north_south": 2,
+        "duration": 27.0 * 86400.0,
+    }
 )
+result = facade.design_orbit(request).members[0].orbit
 ```
 
 NRHO 的近月点高度下限 100 km，上限 40000 km。`north_south` 决定面外参考状态的 z 符号，缺省南族。
@@ -56,11 +67,15 @@ NRHO 的近月点高度下限 100 km，上限 40000 km。`north_south` 决定面
 ## 设计一条 DRO
 
 ```python
-result = facade.design_orbit(
-    orbit_type="dro",
-    amplitude=30000.0,        # 月心距最小与最大的均值，km
-    duration=30.0 * 86400.0,
+request = DesignOrbitRequest.model_validate(
+    {
+        "kind": "orbit_design",
+        "orbit_type": "dro",
+        "amplitude": 30000.0,
+        "duration": 30.0 * 86400.0,
+    }
 )
+result = facade.design_orbit(request).members[0].orbit
 ```
 
 DRO 的可设计振幅从 1737 km 到 200000 km。150000 km 到 170000 km 属逃逸带，长期传播可能给出 `DIVERGED` 或有界性告警。要做长期任务先用 `orbit_propagation` 验一遍。
@@ -70,15 +85,19 @@ DRO 的可设计振幅从 1737 km 到 200000 km。150000 km 到 170000 km 属逃
 L4 与 L5 在地月 mu 下是椭圆型平衡点，邻域是三个不可约频率的叠加，轨道是拟周期而不是周期。设计与共线点族用同一入口：
 
 ```python
-orbit = facade.design_orbit(
-    orbit_type="l4",
-    amplitude_in=20000.0,     # 距三角点的面内振幅，km
-    amplitude_out=6000.0,     # 垂直模态振幅，km
-    phase_in=0.0,
-    phase_out=0.0,
-    duration=180.0 * 86400.0,
-    output_step=3600.0,
+request = DesignOrbitRequest.model_validate(
+    {
+        "kind": "orbit_design",
+        "orbit_type": "l4",
+        "amplitude_in": 20000.0,
+        "amplitude_out": 6000.0,
+        "phase_in": 0.0,
+        "phase_out": 0.0,
+        "duration": 180.0 * 86400.0,
+        "output_step": 3600.0,
+    }
 )
+orbit = facade.design_orbit(request).members[0].orbit
 print(orbit.status.name, orbit.correction_iterations, orbit.cr3bp_jacobi)
 ```
 
@@ -93,25 +112,34 @@ print(orbit.status.name, orbit.correction_iterations, orbit.cr3bp_jacobi)
 短周期、长周期与马蹄轨道用全周期延拓，入口仍是 `design_orbit`，`orbit_type` 取具体族名：
 
 ```python
-spo = facade.design_orbit(
-    orbit_type="l4_short_period_orbit",
-    amplitude=20000.0,
-    duration=30.0 * 86400.0,
+request = DesignOrbitRequest.model_validate(
+    {
+        "kind": "orbit_design",
+        "orbit_type": "l4_short_period_orbit",
+        "amplitude": 20000.0,
+        "duration": 30.0 * 86400.0,
+    }
 )
+spo = facade.design_orbit(request).members[0].orbit
 ```
 
 `l4_short_period_orbit`、`l4_long_period_orbit`、`l4_horseshoe` 及其 L5 对应族的振幅是距 L4/L5 径向距离最小与最大的均值。
 
 ## 生成一整族
 
-族生成用 `facade.catalog.orbit_family_generation`，逐成员入库，一轨一记录。
+族生成也使用 `facade.design_orbit`，以 `kind="orbit_family"` 区分任务。结果逐成员入库，一轨一记录。
 
 ```python
-family = facade.catalog.orbit_family_generation(
-    orbit_type="halo",
-    libration_point=2,
-    max_amplitude_km=40000.0,
-    n_orbits=5,
+family = facade.design_orbit(
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_family",
+            "orbit_type": "halo",
+            "libration_point": 2,
+            "max_amplitude_km": 40000.0,
+            "n_orbits": 5,
+        }
+    )
 )
 print(family.status.name, family.generated_members, family.family_id)
 ```
@@ -146,13 +174,13 @@ L4/L5 李萨如族的成员按面内振幅线性扫描，面外振幅全体固�
 
 ## 返回判读
 
-- 状态三元组：`CONVERGED` 表示星历修正收敛。未收敛看 `cause` 与 `message`。
+- 状态三元组：响应和每个成员都有 `status`、`cause` 与 `message`。`CONVERGED` 表示任务成功。
 - `initial_state`：历元处 GCRS 惯性系修正后状态，km 与 km/s。
 - `states` 与 `times`：CR3BP 参考轨道，无量纲会合系。
 - `cr3bp_jacobi`：CR3BP Jacobi 常数。
 - `correction_method` 与 `correction_iterations`：实际执行的修正方法与迭代次数。
 - `ephemeris`：带摄动的标称星历，含 UTC、GCRS 与会合系两套坐标。可直接作为[轨道保持](/guide/station-keeping.html)的输入，或画图检查。
-- `record_id`：配置了轨道库时自动入库的记录 id。
+- 成员中的 `record_id` 是配置了轨道库时自动入库的记录 id。
 
 ## 失败处理
 

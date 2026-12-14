@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from api.request_helpers import orbit_family_request as _orbit_family_request
 from e2m2e.api.facade import Facade
 from e2m2e.status import ConvergenceState, FailureCause
 
@@ -143,32 +144,47 @@ class _FakeFamily:
 class TestFamilyGenerationProgress:
     def test_stage_level_start_and_end(self, monkeypatch):
         """族生成（单次 Rust 调用）：阶段级 0.0/1.0 两次上报。"""
-        import e2m2e.algorithm.family as family_pkg
+        import e2m2e.algorithm.catalog_sweep as family_sweep
+        from e2m2e.algorithm.results import FamilyGenerationResult
 
-        monkeypatch.setattr(
-            family_pkg,
-            "design_dro_family",
-            lambda *args, **kwargs: _FakeFamily(),
+        monkeypatch.setitem(
+            family_sweep._ENTRIES,
+            "dro",
+            lambda *args, **kwargs: FamilyGenerationResult(
+                status=ConvergenceState.CONVERGED,
+                cause=FailureCause.NONE,
+                message="ok",
+                family=_FakeFamily(),
+                requested_members=0,
+                generated_members=0,
+            ),
         )
         seen: list[float] = []
 
-        Facade().catalog.orbit_family_generation(
-            orbit_type="dro",
-            n_orbits=2,
+        Facade().design_orbit(
+            _orbit_family_request(orbit_type="dro", n_orbits=2),
             progress_callback=lambda fraction, message=None: seen.append(fraction),
         )
 
         assert seen == [0.0, 1.0]
 
     def test_without_callback_is_backward_compatible(self, monkeypatch):
-        import e2m2e.algorithm.family as family_pkg
+        import e2m2e.algorithm.catalog_sweep as family_sweep
+        from e2m2e.algorithm.results import FamilyGenerationResult
 
-        monkeypatch.setattr(
-            family_pkg,
-            "design_dro_family",
-            lambda *args, **kwargs: _FakeFamily(),
+        monkeypatch.setitem(
+            family_sweep._ENTRIES,
+            "dro",
+            lambda *args, **kwargs: FamilyGenerationResult(
+                status=ConvergenceState.CONVERGED,
+                cause=FailureCause.NONE,
+                message="ok",
+                family=_FakeFamily(),
+                requested_members=0,
+                generated_members=0,
+            ),
         )
 
-        response = Facade().catalog.orbit_family_generation(orbit_type="dro", n_orbits=2)
+        response = Facade().design_orbit(_orbit_family_request(orbit_type="dro", n_orbits=2))
 
         assert response.status is ConvergenceState.CONVERGED

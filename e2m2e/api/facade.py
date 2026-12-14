@@ -2,9 +2,10 @@
 
 ``Facade`` 留七个任务级能力（design_orbit/control_orbit/transfer_design/
 mission_architecture_search/low_thrust_preliminary/orbit_propagation/
-spacetime_transform）。``e2m2e.api.catalog.Catalog`` 承担轨道库
-数据管理与族生成。``Facade`` 是组合根：``Facade().catalog`` 向进程内
-调用方交出轨道库类。唯一工具清单扫描 ``Facade().exposed_apis``，
+spacetime_transform）。`design_orbit` 用对象任务统一单轨设计、族延拓和参数扫描。
+``e2m2e.api.catalog.Catalog`` 承担轨道库数据管理与术语清单。
+``Facade`` 是组合根：``Facade().catalog`` 向进程内调用方交出轨道库类。
+唯一工具清单扫描 ``Facade().exposed_apis``，
 MCP/CLI/sidecar 都从这一份清单派生（ADR 0014 决策 2，扫描根由
 ADR 0043 拓宽）。方法带 ``mcp_exposed`` 元数据。算法层保留细粒度 API
 （专家用）。
@@ -33,8 +34,7 @@ from .models import (
     ControlOrbitResponse,
     DepartureAsymptote,
     DesignOrbitRequest,
-    DesignOrbitResponse,
-    FamilyGenerationRequest,
+    DesignOrbitResult,
     LowThrustFlybyInfo,
     LowThrustLegInfo,
     LowThrustPreliminaryRequest,
@@ -44,10 +44,14 @@ from .models import (
     MgaFlybyInfo,
     MissionArchitectureSearchRequest,
     MissionArchitectureSearchResponse,
+    OrbitDesignMember,
     OrbitError,
+    OrbitFamilyTaskRequest,
+    OrbitSweepTaskRequest,
     PropagationRequest,
     PropagationResponse,
     RangeSpec,
+    SingleOrbitDesignResponse,
     SpacetimeTransformRequest,
     SpacetimeTransformResponse,
     TransferCandidate,
@@ -56,6 +60,8 @@ from .models import (
     ValidRangesResponse,
     propagation_failure_details,
 )
+from .models.design import OrbitDesignDetails, OrbitDesignTaskRequest
+from .models.family import OrbitFamilySpec
 from .serialization import (
     exception_triplet,
     invalid_params_orbit_error,
@@ -260,8 +266,8 @@ def _ephemeris_to_dict(ephemeris: EphemerisTable | None) -> dict[str, Any] | Non
     }
 
 
-def _design_result_to_response(result: OrbitDesignResult) -> DesignOrbitResponse:
-    """把 ``OrbitDesignResult`` 翻译为 ``DesignOrbitResponse``（含几何字段）。
+def _design_result_to_details(result: OrbitDesignResult) -> OrbitDesignDetails:
+    """把 ``OrbitDesignResult`` 翻译为 ``OrbitDesignDetails``（含几何字段）。
 
     纯翻译、无副作用、不依赖 SPICE。elliptical_lunar_frozen_orbit 场景下 ``cr3bp_orbit`` /
     ``correction`` 为 None，对应字段输出默认值（mu=None、states/times 空、
@@ -285,7 +291,7 @@ def _design_result_to_response(result: OrbitDesignResult) -> DesignOrbitResponse
         mu = None
         states = []
         times = []
-    return DesignOrbitResponse(
+    return OrbitDesignDetails(
         orbit_type=result.orbit_type,
         epoch_utc=result.epoch_utc,
         duration_day=result.duration_day,
@@ -307,6 +313,26 @@ def _design_result_to_response(result: OrbitDesignResult) -> DesignOrbitResponse
         drift_aop_deg=result.drift_aop_deg,
         drift_rp_km=result.drift_rp_km,
         secular_aop_rate_deg_per_year=result.secular_aop_rate_deg_per_year,
+    )
+
+
+def _single_design_response(details: OrbitDesignDetails) -> SingleOrbitDesignResponse:
+    """把单轨详细结果放入三类任务共享的成员响应。"""
+    return SingleOrbitDesignResponse(
+        status=details.status,
+        cause=details.cause,
+        message=details.message,
+        members=[
+            OrbitDesignMember(
+                status=details.status,
+                cause=details.cause,
+                message=details.message,
+                orbit_type=details.orbit_type,
+                record_id=details.record_id,
+                taxonomy_labels=details.taxonomy_labels,
+                orbit=details,
+            )
+        ],
     )
 
 
@@ -374,34 +400,43 @@ class Facade:
 
     # ---- 一档任务（mcp_exposed=True）----
 
-    @mcp_exposed(request_model=DesignOrbitRequest)
-    def design_orbit(self, **params) -> DesignOrbitResponse:
-        """Mission orbit design (tier 1). / 任务轨道设计（一档）。
+    @mcp_exposed(request_model=DesignOrbitRequest, long_running=True)
+    def design_orbit(
+        self,
+        request: (
+            DesignOrbitRequest
+            | OrbitDesignTaskRequest
+            | OrbitFamilyTaskRequest
+            | OrbitSweepTaskRequest
+        ),
+        progress_callback: ProgressCallback | None = None,
+    ) -> DesignOrbitResult:
+        """按任务对象设计单轨、延拓驻留轨道族或扫描参数。
 
-        薄封装 ``algorithm/design/design_orbit``：先做 Pydantic 校验，再编排，
-        最后把结果翻译为 Response。算法层异常翻译为 ``OrbitError``。
-
-        ``orbit_type`` 覆盖 CR3BP 周期族（dro/nrho/halo/lyapunov/…）、共线点
-        李萨如（lissajous）、L4/L5 三频李萨如（l4/l5，三模态一阶初猜加星历
-        固定时刻打靶，ADR 0071）、椭圆冻结轨道与近地三类。
+        请求用 `kind` 选择三种独立模型。单轨任务保留全部驻留轨道设计类型，
+        族延拓与扫描共用算法层的族分派和轨道库写入方式。响应始终以成员列表
+        返回轨道与状态三元组，任务摘要说明族或扫描批次。
         """
-        try:
-            request = DesignOrbitRequest(**params)
-        except ValidationError as exc:
-            raise invalid_params_orbit_error(str(exc)) from exc
+        task = request.root if isinstance(request, DesignOrbitRequest) else request
+        if isinstance(task, OrbitFamilyTaskRequest):
+            return self.catalog._run_orbit_family_task(task, progress_callback)
+        if isinstance(task, OrbitSweepTaskRequest):
+            return self.catalog._run_orbit_sweep_task(task, progress_callback)
+        if not isinstance(task, OrbitDesignTaskRequest):
+            raise TypeError(f"未知轨道设计任务：{type(task).__name__}")
         try:
             from e2m2e.algorithm.design import design_orbit as _design
 
-            result = _design(request, kernel_dir=self._config.kernel_dir)
-            response = _design_result_to_response(result)
+            result = _design(task, kernel_dir=self._config.kernel_dir)
+            details = _design_result_to_details(result)
         except OrbitError:
             raise
         except Exception as exc:
             raise tool_failure_orbit_error(exc, "DESIGN_FAILED") from exc
-        response.record_id = self.catalog.auto_ingest(
-            lambda: catalog_ingest.build_design_record(request, result)
+        details.record_id = self.catalog.auto_ingest(
+            lambda: catalog_ingest.build_design_record(task, result)
         )
-        return response
+        return _single_design_response(details)
 
     @mcp_exposed(request_model=ControlOrbitRequest)
     def control_orbit(self, **params) -> ControlOrbitResponse:
@@ -1035,31 +1070,31 @@ class Facade:
         def context_key(orbit_type: str, point: int | None) -> str:
             return orbit_type if point is None else f"{orbit_type}_L{point}"
 
-        design_units = DesignOrbitRequest.field_units()
+        design_units = OrbitDesignTaskRequest.field_units()
         design_orbit = {
             context_key(orbit_type, point): {
                 field: RangeSpec.from_numeric_range(numeric_range, unit=design_units.get(field))
-                for field, numeric_range in DesignOrbitRequest.valid_ranges(
+                for field, numeric_range in OrbitDesignTaskRequest.valid_ranges(
                     orbit_type, collinear_point=point
                 ).items()
             }
-            for orbit_type, point in DesignOrbitRequest.valid_range_contexts()
+            for orbit_type, point in OrbitDesignTaskRequest.valid_range_contexts()
         }
-        family_contexts = FamilyGenerationRequest.valid_range_contexts()
-        family_units = FamilyGenerationRequest.field_units()
-        family_generation_ranges = {
+        family_contexts = OrbitFamilySpec.valid_range_contexts()
+        family_units = OrbitFamilySpec.field_units()
+        orbit_family_ranges = {
             context_key(orbit_type, point): {
                 field: RangeSpec.from_numeric_range(numeric_range, unit=family_units.get(field))
-                for field, numeric_range in FamilyGenerationRequest.valid_ranges(
+                for field, numeric_range in OrbitFamilySpec.valid_ranges(
                     orbit_type, libration_point=point
                 ).items()
             }
             for orbit_type, point in family_contexts
         }
-        family_generation_options = {
+        orbit_family_options = {
             orbit_type: {
                 field: list(values)
-                for field, values in FamilyGenerationRequest.valid_options(orbit_type).items()
+                for field, values in OrbitFamilySpec.valid_options(orbit_type).items()
             }
             for orbit_type, _ in family_contexts
         }
@@ -1068,12 +1103,12 @@ class Facade:
             cause=FailureCause.NONE,
             message=(
                 f"条件值域：design_orbit {len(design_orbit)} 类 / "
-                f"族生成 {len(family_generation_ranges)} 组 / "
-                f"离散选项 {len(family_generation_options)} 族"
+                f"族生成 {len(orbit_family_ranges)} 组 / "
+                f"离散选项 {len(orbit_family_options)} 族"
             ),
             design_orbit=design_orbit,
-            family_generation_ranges=family_generation_ranges,
-            family_generation_options=family_generation_options,
+            orbit_family_ranges=orbit_family_ranges,
+            orbit_family_options=orbit_family_options,
         )
 
 

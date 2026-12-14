@@ -89,9 +89,6 @@ docstring，以及 Pydantic 字段的名称、类型、缺省值与
    * - ``valid_ranges``
      - ``Facade``
      - ``docs/guide/concepts.md``
-   * - ``orbit_family_generation``
-     - ``Catalog``
-     - ``docs/guide/orbit-design.md``、``docs/guide/catalog.md``
    * - ``catalog_query``
      - ``Catalog``
      - ``docs/guide/catalog.md``
@@ -110,9 +107,5 @@ docstring，以及 Pydantic 字段的名称、类型、缺省值与
    * - ``catalog_terminology``
      - ``Catalog``
      - ``docs/guide/catalog.md``
-   * - ``catalog_sweep``
-     - ``Catalog``
-     - ``docs/guide/catalog.md``
-
 算法层三块对外能力在 ``docs/guide/research.md``，签名与内部结构在生成页
 ``docs/reference/api/e2m2e/algorithm/`` 下。

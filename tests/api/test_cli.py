@@ -68,21 +68,13 @@ def _option_help_block(out: str, option: str) -> str:
 
 
 def test_tool_help_shows_options(capsys):
-    """`e2m2e design-orbit --help` 展示模型字段的选项、类型与默认值。"""
+    """`design-orbit` 接受三种任务共用的判别式 JSON 对象。"""
     with pytest.raises(SystemExit) as exc_info:
         main(["design-orbit", "--help"])
     assert exc_info.value.code == 0
     out = capsys.readouterr().out
-    assert "--orbit-type" in out
-    assert "必填" in out  # orbit_type 无默认：标注必填
-    assert "--output-step" in out
-    assert "3600.0" in out  # 模型默认值进帮助文本
-    # 可选标量显示真实类型与占位，不再统一 JSON 占位（#889）
-    assert "--amplitude AMPLITUDE" in out
-    # 长描述会被 argparse 折行，类型后缀落在续行也算（#925）
-    assert "（float）" in _option_help_block(out, "--phase PHASE")
-    # 复杂类型（epoch 是 Any）按 JSON 值选项暴露
-    assert "--epoch" in out
+    assert "--request-json" in out
+    assert "带 kind 字段的任务请求对象" in out
     assert "JSON" in out
 
 

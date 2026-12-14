@@ -95,17 +95,17 @@ class ValidRangesResponse(ResultResponse):
     无参数。包版本即值域版本（清单随发布冻结，调用方每会话取一次、
     升级后刷新）。design_orbit 键为 orbit_type（lissajous 逐平动点拆
     lissajous_L1/L2/L3，lyapunov 拆出 lyapunov_L3，其余 lyapunov 键为
-    L1/L2。family_generation_ranges 键为 族_Ln（dro 不绑平动点，键不带
-    后缀）。family_generation_options 为族生成的离散选项。
+    L1/L2。orbit_family_ranges 键为 族_Ln（dro 不绑平动点，键不带
+    后缀）。orbit_family_options 为族延拓的离散选项。
     """
 
     design_orbit: dict[str, dict[str, RangeSpec]] = Field(
         description="design_orbit 条件数值范围：外层键为 orbit_type，内层键为请求字段，值为区间"
     )
-    family_generation_ranges: dict[str, dict[str, RangeSpec]] = Field(
+    orbit_family_ranges: dict[str, dict[str, RangeSpec]] = Field(
         description="族生成条件数值范围：外层键为族_Ln，内层键为请求字段，值为区间"
         "（含 libration_point 取值约束）"
     )
-    family_generation_options: dict[str, dict[str, list[str]]] = Field(
+    orbit_family_options: dict[str, dict[str, list[str]]] = Field(
         description="族生成离散选项：外层键为族，内层键为请求字段，值为合法值（延拓方向、采样规则）"
     )

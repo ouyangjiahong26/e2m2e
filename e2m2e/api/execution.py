@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import sys
+from enum import Enum
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -20,7 +21,6 @@ import numpy as np
 from .config import Config
 from .frames import FrameError, encode_frame
 from .mcp import envelope, tools
-from .serialization import finite_or_none
 
 if TYPE_CHECKING:
     from .facade import Facade
@@ -34,6 +34,7 @@ __all__ = [
     "execute_tool",
     "parse_worker_line",
     "preflight",
+    "requires_worker",
     "worker_crashed_envelope",
     "worker_request_payload",
 ]
@@ -44,12 +45,24 @@ __all__ = [
 LONG_RUNNING_TOOLS = frozenset(
     {
         "transfer_design",
-        "orbit_family_generation",
+        "design_orbit",
         "mission_architecture_search",
         "low_thrust_preliminary",
-        "catalog_sweep",
     }
 )
+
+_LONG_RUNNING_TASK_KINDS = {
+    "design_orbit": frozenset({"orbit_family", "orbit_sweep"}),
+}
+
+
+def requires_worker(tool: str, arguments: dict[str, Any]) -> bool:
+    """判断一次工具调用是否需要独立工作进程。"""
+    if tool not in LONG_RUNNING_TOOLS:
+        return False
+    kinds = _LONG_RUNNING_TASK_KINDS.get(tool)
+    return kinds is None or arguments.get("kind") in kinds
+
 
 # 请求方可声明的二进制 dtype（ADR 0035 决策 1：渲染 f32，复算量 f64）。
 BINARY_DTYPES = ("f32", "f64")
@@ -65,37 +78,31 @@ WORKER_KILL_TIMEOUT_SEC = 10.0
 
 
 # 大数组走二进制帧的工具与响应帧抽取函数的对应关系。
-# 族生成响应的成员状态数组出帧（Orbit 对象不可 JSON 化，本就必须走帧）。
-# catalog_get 的记录数组段同理。其余工具等调用方（tod）出现真实需求再补，
-# 不预先铺开。
-def _family_binary_payload(result: Any, dtype: str) -> tuple[dict[str, Any], list[bytes]]:
-    """族生成响应的二进制帧约定：成员状态数组出帧，JSON 行留占位。
+def _design_orbit_binary_payload(result: Any, dtype: str) -> tuple[dict[str, Any], list[bytes]]:
+    """把对象化设计结果中的成员状态数组依次出帧。"""
+    data = result.model_dump(mode="python")
+    frames: list[bytes] = []
+    for member in data["members"]:
+        orbit = member.get("orbit")
+        if not orbit or "states" not in orbit:
+            continue
+        frames.append(encode_frame(np.asarray(orbit["states"], dtype=float), dtype))
+        orbit["states"] = None
 
-    帧序 = ``data.orbits`` 成员序。每帧是该成员的 ``(n, 6)`` 状态数组。
-    times 等小数组留在 JSON。``states`` 置 None 占位，帧是唯一真身。
-    成员级原样传递 ``period``、响应级原样传递 ``mu``（原值，归一化单位），
-    供调用方从 ``(1, 6)`` 初态重采样整条轨迹。
-    """
-    frames = [encode_frame(orbit.states, dtype) for orbit in result.orbits]
-    data = {
-        "status": result.status.value,
-        "cause": result.cause.value,
-        "message": result.message,
-        "family_type": result.family_type,
-        "mu": finite_or_none(getattr(result.system, "mu", None)),
-        "requested_members": result.requested_members,
-        "generated_members": result.generated_members,
-        "family_id": result.family_id,
-        "orbits": [
-            {
-                "states": None,
-                "times": [float(t) for t in orbit.times],
-                "period": finite_or_none(orbit.period),
-            }
-            for orbit in result.orbits
-        ],
-    }
-    return data, frames
+    def jsonable(value: Any) -> Any:
+        if isinstance(value, Enum):
+            return value.value
+        if isinstance(value, np.ndarray):
+            return value.tolist()
+        if isinstance(value, np.generic):
+            return value.item()
+        if isinstance(value, dict):
+            return {key: jsonable(item) for key, item in value.items()}
+        if isinstance(value, (list, tuple)):
+            return [jsonable(item) for item in value]
+        return value
+
+    return jsonable(data), frames
 
 
 def _catalog_binary_payload(result: Any, dtype: str) -> tuple[dict[str, Any], list[bytes]]:
@@ -120,7 +127,7 @@ def _catalog_binary_payload(result: Any, dtype: str) -> tuple[dict[str, Any], li
 
 
 _BINARY_TOOLS: dict[str, Any] = {
-    "orbit_family_generation": _family_binary_payload,
+    "design_orbit": _design_orbit_binary_payload,
     "catalog_get": _catalog_binary_payload,
 }
 

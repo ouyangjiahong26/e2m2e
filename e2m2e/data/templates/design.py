@@ -1,6 +1,6 @@
 """design_orbit 任务模板：星历修正方法的族级分派。
 
-数据模板层（ADR 0011）：``DesignOrbitRequest`` 的请求校验与算法层
+数据模板层（ADR 0011）：``OrbitDesignTaskRequest`` 的请求校验与算法层
 ``design_orbit`` 的防御检查共用此表，保证族对应方法的映射与近地类别边界
 的事实来源唯一。
 """

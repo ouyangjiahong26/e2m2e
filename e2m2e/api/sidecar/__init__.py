@@ -29,11 +29,11 @@ from typing import TYPE_CHECKING, Any
 from .. import execution
 from ..execution import (
     BINARY_FRAME_TOOLS,
-    LONG_RUNNING_TOOLS,
     WORKER_KILL_TIMEOUT_SEC,
     execute_tool,
     parse_worker_line,
     preflight,
+    requires_worker,
     worker_crashed_envelope,
     worker_request_payload,
 )
@@ -343,7 +343,7 @@ def run_loop(facade: Facade, stdin: BinaryIO, stdout: BinaryIO) -> None:
                 write(_line(err))
                 continue
             tool: str = request["tool"]
-            if tool in LONG_RUNNING_TOOLS:
+            if requires_worker(tool, request.get("arguments") or {}):
                 _start_long_job(facade, request, write, jobs, active, pumps)
                 continue
             try:

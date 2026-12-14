@@ -225,7 +225,7 @@ def build_design_record(request: Any, result: Any) -> tuple[dict, dict[str, np.n
     """从 design_orbit 的请求与结果构建记录（双段并存）。
 
     Args:
-        request: ``DesignOrbitRequest``（已校验、含默认值）。
+        request: ``OrbitDesignTaskRequest``（已校验、含默认值）。
         result: ``OrbitDesignResult``。
     """
     arrays: dict[str, np.ndarray] = {}
@@ -355,7 +355,7 @@ def build_family_records(
     requested/generated、mu、特征长度、periodicity）随每条成员走。
 
     Args:
-        request: ``FamilyGenerationRequest``（已校验、含默认值）。
+        request: ``OrbitFamilySpec``（已校验、含默认值）。
         family: ``OrbitFamily``（或读取接口兼容的响应对象）。
     """
     members = list(family.orbits)
@@ -369,7 +369,7 @@ def build_family_records(
         family,
         members,
         periodicity=periodicity,
-        context="orbit_family_generation",
+        context="design_orbit",
         resonance_direction=(
             request.resonance_direction if family.family_type == "resonant_orbit" else None
         ),
@@ -381,7 +381,7 @@ def build_family_records(
         index = row["index"]
         label = row["taxonomy_label"]
         meta = _base_meta(
-            source_tool="orbit_family_generation",
+            source_tool="design_orbit",
             source_record_id=None,
             classification={
                 "orbit_family": family.family_type,
@@ -438,7 +438,7 @@ def build_family_bundle(
     在 v1 布局，显式导入经 ``data/catalog/bundle.py`` 展开）。
 
     Args:
-        request: ``FamilyGenerationRequest``（已校验、含默认值）。
+        request: ``OrbitFamilySpec``（已校验、含默认值）。
         family: ``OrbitFamily``（或读取接口兼容的响应对象）。
     """
     members = list(family.orbits)
@@ -452,7 +452,7 @@ def build_family_bundle(
         family,
         members,
         periodicity=periodicity,
-        context="orbit_family_generation",
+        context="design_orbit",
         resonance_direction=(
             request.resonance_direction if family.family_type == "resonant_orbit" else None
         ),
@@ -471,7 +471,7 @@ def build_family_bundle(
             amplitudes.append(rows[index]["amplitude_km"])
 
     meta = _base_meta(
-        source_tool="orbit_family_generation",
+        source_tool="design_orbit",
         source_record_id=None,
         classification={
             "orbit_family": family.family_type,

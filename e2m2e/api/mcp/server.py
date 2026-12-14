@@ -229,7 +229,7 @@ def create_server(facade: Facade) -> Server:
         # 长任务工具例外：改跑 worker 子进程（路由清单在执行核心），
         # 使取消/断连可靠传播为进程 kill（#588）。
         arguments = dict(params.arguments or {})
-        if params.name in execution.LONG_RUNNING_TOOLS:
+        if execution.requires_worker(params.name, params.arguments or {}):
             return await run_tool_in_worker(facade, params.name, arguments, context)
         reporter = make_progress_reporter(context)
         extra = {"progress_callback": reporter} if reporter is not None else None

@@ -16,7 +16,7 @@ import json
 from typing import Any
 
 import numpy as np
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, RootModel, ValidationError
 
 from e2m2e.data.types.orbit import Orbit
 from e2m2e.exceptions import E2M2EError
@@ -144,7 +144,10 @@ def dispatch_tool(
     try:
         if request_model is not None:
             request = request_model.model_validate(arguments)
-            result = method(**request.model_dump(exclude_unset=True), **accepted)
+            if isinstance(request, RootModel):
+                result = method(request, **accepted)
+            else:
+                result = method(**request.model_dump(exclude_unset=True), **accepted)
         else:
             result = method(**arguments, **accepted)
     except OrbitError as exc:

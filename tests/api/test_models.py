@@ -15,16 +15,16 @@ from e2m2e.api.models import (
     ControlOrbitRequest,
     ControlOrbitResponse,
     DepartureAsymptote,
-    DesignOrbitRequest,
-    DesignOrbitResponse,
-    FamilyGenerationRequest,
-    FamilyGenerationResponse,
     NumericRange,
+    OrbitDesignTaskRequest,
+    OrbitFamilySpec,
     PropagationRequest,
     SpacetimeTransformRequest,
     TransferDesignRequest,
     TransferDesignResponse,
 )
+from e2m2e.api.models.design import OrbitDesignDetails
+from e2m2e.api.models.family import OrbitFamilyDetails
 from e2m2e.data.constants import Datum
 from e2m2e.data.templates import EARTH_ORBIT_MIN_PERIGEE_ALTITUDE_KM, LEO_APOGEE_ALTITUDE_MAX_KM
 from e2m2e.data.types.orbit import OrbitFamily
@@ -35,28 +35,28 @@ pytestmark = pytest.mark.interface
 
 class TestDesignOrbitRequest:
     def test_defaults_and_elfo_defaults(self):
-        dro = DesignOrbitRequest(orbit_type="dro")
+        dro = OrbitDesignTaskRequest(orbit_type="dro")
         assert dro.duration == 31557600.0
         assert dro.output_step == 3600.0
         assert dro.correction_method == "two_level"
 
         # DPO 的时长由算法层按修正后的单圈周期折算圈数（#841）
-        dpo = DesignOrbitRequest(orbit_type="direct_prograde_orbit")
+        dpo = OrbitDesignTaskRequest(orbit_type="direct_prograde_orbit")
         assert dpo.duration is None
 
-        lyapunov = DesignOrbitRequest(orbit_type="lyapunov")
+        lyapunov = OrbitDesignTaskRequest(orbit_type="lyapunov")
         assert (lyapunov.collinear_point, lyapunov.amplitude, lyapunov.phase) == (
             2,
             12000.0,
             0.0,
         )
 
-        lyapunov_l3 = DesignOrbitRequest(orbit_type="lyapunov", collinear_point=3)
+        lyapunov_l3 = OrbitDesignTaskRequest(orbit_type="lyapunov", collinear_point=3)
         assert (lyapunov_l3.amplitude, lyapunov_l3.phase) == (10000.0, 0.0)
         assert lyapunov_l3.duration == 2400000.0
         assert lyapunov.duration == 31557600.0
 
-        elfo = DesignOrbitRequest(
+        elfo = OrbitDesignTaskRequest(
             orbit_type="elliptical_lunar_frozen_orbit", semi_major_axis=3000.0
         )
         assert elfo.duration == 5184000.0
@@ -75,7 +75,7 @@ class TestDesignOrbitRequest:
     def test_earth_orbit_defaults_fall_inside_ranges(
         self, orbit_type, semi_major_axis, eccentricity, inclination, argument
     ):
-        request = DesignOrbitRequest(orbit_type=orbit_type)
+        request = OrbitDesignTaskRequest(orbit_type=orbit_type)
         assert request.semi_major_axis == semi_major_axis
         assert request.eccentricity == eccentricity
         assert request.inclination == inclination
@@ -83,51 +83,51 @@ class TestDesignOrbitRequest:
         assert request.right_ascension_of_ascending_node == 0.0
         assert request.true_anomaly == 0.0
         assert request.duration == 86400.0
-        ranges = DesignOrbitRequest.valid_ranges(orbit_type)
+        ranges = OrbitDesignTaskRequest.valid_ranges(orbit_type)
         assert set(ranges) == {"semi_major_axis", "eccentricity", "inclination"}
         for field in ranges:
             assert ranges[field].contains(getattr(request, field))
 
     def test_earth_orbit_boundary_and_combination_validation(self):
-        lean = DesignOrbitRequest(
+        lean = OrbitDesignTaskRequest(
             orbit_type="low_earth_orbit", semi_major_axis=8378.137, eccentricity=0.0
         )
         assert lean.eccentricity == 0.0
         with pytest.raises(ValidationError, match="medium_earth_orbit"):
-            DesignOrbitRequest(
+            OrbitDesignTaskRequest(
                 orbit_type="low_earth_orbit", semi_major_axis=8378.137, eccentricity=0.01
             )
 
-        heo = DesignOrbitRequest(orbit_type="highly_elliptical_orbit", eccentricity=0.25)
+        heo = OrbitDesignTaskRequest(orbit_type="highly_elliptical_orbit", eccentricity=0.25)
         assert heo.eccentricity == 0.25
         with pytest.raises(ValidationError, match="eccentricity"):
-            DesignOrbitRequest(orbit_type="highly_elliptical_orbit", eccentricity=0.2499)
+            OrbitDesignTaskRequest(orbit_type="highly_elliptical_orbit", eccentricity=0.2499)
 
         with pytest.raises(ValidationError, match="近地点高度"):
-            DesignOrbitRequest(
+            OrbitDesignTaskRequest(
                 orbit_type="low_earth_orbit", semi_major_axis=6600.0, eccentricity=0.1
             )
         with pytest.raises(ValidationError, match="low_earth_orbit"):
-            DesignOrbitRequest(
+            OrbitDesignTaskRequest(
                 orbit_type="medium_earth_orbit", semi_major_axis=7478.138, eccentricity=0.0
             )
 
     def test_earth_orbit_published_lower_bounds_are_reachable(self):
         """公开半长轴下限本身能构造出通过组合校验的请求。"""
-        heo_ranges = DesignOrbitRequest.valid_ranges("highly_elliptical_orbit")
-        DesignOrbitRequest(
+        heo_ranges = OrbitDesignTaskRequest.valid_ranges("highly_elliptical_orbit")
+        OrbitDesignTaskRequest(
             orbit_type="highly_elliptical_orbit",
             semi_major_axis=heo_ranges["semi_major_axis"].minimum,
             eccentricity=heo_ranges["eccentricity"].minimum,
         )
 
-        meo_ranges = DesignOrbitRequest.valid_ranges("medium_earth_orbit")
+        meo_ranges = OrbitDesignTaskRequest.valid_ranges("medium_earth_orbit")
         semi_major_axis = meo_ranges["semi_major_axis"].minimum
         earth_radius_km = float(Datum.WGS84.earth_radius_km)
         perigee_radius = earth_radius_km + EARTH_ORBIT_MIN_PERIGEE_ALTITUDE_KM
         apogee_radius = earth_radius_km + LEO_APOGEE_ALTITUDE_MAX_KM
         eccentricity = (apogee_radius - perigee_radius) / (2.0 * semi_major_axis)
-        meo = DesignOrbitRequest(
+        meo = OrbitDesignTaskRequest(
             orbit_type="medium_earth_orbit",
             semi_major_axis=semi_major_axis,
             eccentricity=eccentricity,
@@ -166,7 +166,7 @@ class TestDesignOrbitRequest:
     def test_rejects_invalid_input(self, kwargs, field):
         kwargs.setdefault("orbit_type", "dro")
         with pytest.raises(ValidationError, match=field):
-            DesignOrbitRequest(**kwargs)
+            OrbitDesignTaskRequest(**kwargs)
 
     @pytest.mark.parametrize(
         ("orbit_type", "field", "minimum", "maximum", "minimum_inclusive"),
@@ -192,52 +192,58 @@ class TestDesignOrbitRequest:
     def test_public_ranges_match_validation(
         self, orbit_type, field, minimum, maximum, minimum_inclusive
     ):
-        numeric_range = DesignOrbitRequest.valid_ranges(orbit_type)[field]
+        numeric_range = OrbitDesignTaskRequest.valid_ranges(orbit_type)[field]
         assert isinstance(numeric_range, NumericRange)
         assert numeric_range.minimum == minimum
         assert numeric_range.maximum == maximum
         assert numeric_range.minimum_inclusive is minimum_inclusive
         assert numeric_range.maximum_inclusive
 
-        accepted = DesignOrbitRequest(orbit_type=orbit_type, **{field: maximum})
+        accepted = OrbitDesignTaskRequest(orbit_type=orbit_type, **{field: maximum})
         assert getattr(accepted, field) == maximum
         with pytest.raises(ValidationError, match=field):
-            DesignOrbitRequest(orbit_type=orbit_type, **{field: maximum + 1.0})
+            OrbitDesignTaskRequest(orbit_type=orbit_type, **{field: maximum + 1.0})
 
         if minimum_inclusive:
-            accepted = DesignOrbitRequest(orbit_type=orbit_type, **{field: minimum})
+            accepted = OrbitDesignTaskRequest(orbit_type=orbit_type, **{field: minimum})
             assert getattr(accepted, field) == minimum
             with pytest.raises(ValidationError, match=field):
-                DesignOrbitRequest(orbit_type=orbit_type, **{field: minimum - 1.0})
+                OrbitDesignTaskRequest(orbit_type=orbit_type, **{field: minimum - 1.0})
         else:
             with pytest.raises(ValidationError, match=field):
-                DesignOrbitRequest(orbit_type=orbit_type, **{field: minimum})
-            accepted = DesignOrbitRequest(orbit_type=orbit_type, **{field: minimum + 1.0})
+                OrbitDesignTaskRequest(orbit_type=orbit_type, **{field: minimum})
+            accepted = OrbitDesignTaskRequest(orbit_type=orbit_type, **{field: minimum + 1.0})
             assert getattr(accepted, field) == minimum + 1.0
 
     def test_lyapunov_l3_domain_is_separate_from_l1_l2(self):
-        numeric_range = DesignOrbitRequest.valid_ranges("lyapunov", collinear_point=3)["amplitude"]
+        numeric_range = OrbitDesignTaskRequest.valid_ranges("lyapunov", collinear_point=3)[
+            "amplitude"
+        ]
         assert (numeric_range.minimum, numeric_range.maximum) == (5000.0, 95000.0)
-        accepted = DesignOrbitRequest(orbit_type="lyapunov", collinear_point=3, amplitude=95000.0)
+        accepted = OrbitDesignTaskRequest(
+            orbit_type="lyapunov", collinear_point=3, amplitude=95000.0
+        )
         assert accepted.amplitude == 95000.0
         with pytest.raises(ValidationError, match="amplitude"):
-            DesignOrbitRequest(orbit_type="lyapunov", collinear_point=3, amplitude=95001.0)
+            OrbitDesignTaskRequest(orbit_type="lyapunov", collinear_point=3, amplitude=95001.0)
         for point in (None, 1, 2):
-            l12 = DesignOrbitRequest.valid_ranges("lyapunov", collinear_point=point)["amplitude"]
+            l12 = OrbitDesignTaskRequest.valid_ranges("lyapunov", collinear_point=point)[
+                "amplitude"
+            ]
             assert (l12.minimum, l12.maximum) == (5000.0, 60000.0)
 
     def test_vertical_design_range_excludes_zero(self):
         """#864：VERTICAL 设计域排除 0，下界是声明终点而非可达终点。"""
-        numeric_range = DesignOrbitRequest.valid_ranges("vertical")["amplitude"]
+        numeric_range = OrbitDesignTaskRequest.valid_ranges("vertical")["amplitude"]
         assert not numeric_range.contains(0.0)
         assert numeric_range.contains(-60000.0) and numeric_range.contains(60000.0)
         with pytest.raises(ValidationError, match="amplitude 不能为 0"):
-            DesignOrbitRequest(orbit_type="vertical", amplitude=0.0)
+            OrbitDesignTaskRequest(orbit_type="vertical", amplitude=0.0)
 
     @pytest.mark.parametrize("orbit_type", ["l4", "l5"])
     def test_triangular_lissajous_defaults(self, orbit_type):
         """#913：L4/L5 缺省振幅相位、two_level 修正与一年默认时长。"""
-        request = DesignOrbitRequest(orbit_type=orbit_type)
+        request = OrbitDesignTaskRequest(orbit_type=orbit_type)
         assert request.amplitude_in == 8000.0
         assert request.amplitude_out == 6000.0
         assert request.phase_in == 0.0
@@ -247,40 +253,40 @@ class TestDesignOrbitRequest:
 
     def test_halo_l1_domain_tightened_to_fixed_z0_limit(self):
         """#643：HALO 振幅域按平动点分别限定，L1 止于固定 z0 延拓安全上界 26 908 km。"""
-        numeric_range = DesignOrbitRequest.valid_ranges("halo", collinear_point=1)["amplitude"]
+        numeric_range = OrbitDesignTaskRequest.valid_ranges("halo", collinear_point=1)["amplitude"]
         assert (numeric_range.minimum, numeric_range.maximum) == (-26908.0, 26908.0)
-        accepted = DesignOrbitRequest(orbit_type="halo", collinear_point=1, amplitude=26908.0)
+        accepted = OrbitDesignTaskRequest(orbit_type="halo", collinear_point=1, amplitude=26908.0)
         assert accepted.amplitude == 26908.0
         with pytest.raises(ValidationError, match="amplitude"):
-            DesignOrbitRequest(orbit_type="halo", collinear_point=1, amplitude=26908.0 + 1.0)
+            OrbitDesignTaskRequest(orbit_type="halo", collinear_point=1, amplitude=26908.0 + 1.0)
 
     @pytest.mark.parametrize("orbit_type", ["halo", "nrho", "direct_prograde_orbit", "lyapunov"])
     def test_unstable_family_defaults_to_segmented_silently(self, orbit_type):
         with warnings.catch_warnings():
             warnings.simplefilter("error")
-            request = DesignOrbitRequest(orbit_type=orbit_type)
+            request = OrbitDesignTaskRequest(orbit_type=orbit_type)
         assert request.correction_method == "segmented"
 
     @pytest.mark.parametrize(
         "orbit_type", ["dro", "lissajous", "l4", "axial", "vertical", "resonant_orbit"]
     )
     def test_stable_families_default_to_two_level(self, orbit_type):
-        assert DesignOrbitRequest(orbit_type=orbit_type).correction_method == "two_level"
+        assert OrbitDesignTaskRequest(orbit_type=orbit_type).correction_method == "two_level"
 
     def test_ro_defaults_and_resonance_pair_validation(self):
         """RO：缺省 3:1 顺行、two_level。支持集按比值与方向裁决（#862）。"""
-        ro = DesignOrbitRequest(orbit_type="resonant_orbit")
+        ro = OrbitDesignTaskRequest(orbit_type="resonant_orbit")
         assert (ro.resonance_p, ro.resonance_q) == (3, 1)
         assert ro.resonance_direction == "prograde"
         assert ro.amplitude is None  # 缺省返回精确通约成员
         assert ro.phase == 0.0
         assert ro.correction_method == "two_level"
 
-        accepted = DesignOrbitRequest(orbit_type="resonant_orbit", resonance_p=2, resonance_q=1)
+        accepted = OrbitDesignTaskRequest(orbit_type="resonant_orbit", resonance_p=2, resonance_q=1)
         assert (accepted.resonance_p, accepted.resonance_q) == (2, 1)
-        outer = DesignOrbitRequest(orbit_type="resonant_orbit", resonance_p=1, resonance_q=2)
+        outer = OrbitDesignTaskRequest(orbit_type="resonant_orbit", resonance_p=1, resonance_q=2)
         assert (outer.resonance_p, outer.resonance_q) == (1, 2)
-        retro = DesignOrbitRequest(
+        retro = OrbitDesignTaskRequest(
             orbit_type="resonant_orbit",
             resonance_p=2,
             resonance_q=1,
@@ -288,82 +294,82 @@ class TestDesignOrbitRequest:
         )
         assert retro.resonance_direction == "retrograde"
         with pytest.raises(ValidationError, match="共振比 1:3"):
-            DesignOrbitRequest(orbit_type="resonant_orbit", resonance_p=1, resonance_q=3)
+            OrbitDesignTaskRequest(orbit_type="resonant_orbit", resonance_p=1, resonance_q=3)
         with pytest.raises(ValidationError, match="共振比 1:2（retrograde）"):
-            DesignOrbitRequest(
+            OrbitDesignTaskRequest(
                 orbit_type="resonant_orbit",
                 resonance_p=1,
                 resonance_q=2,
                 resonance_direction="retrograde",
             )
         with pytest.raises(ValidationError, match="resonance_direction"):
-            DesignOrbitRequest(
+            OrbitDesignTaskRequest(
                 orbit_type="resonant_orbit",
                 resonance_p=2,
                 resonance_q=1,
                 resonance_direction="sideways",
             )
         with pytest.raises(ValidationError, match="共振比 5:1（prograde）不支持"):
-            DesignOrbitRequest(orbit_type="resonant_orbit", resonance_p=5, resonance_q=1)
+            OrbitDesignTaskRequest(orbit_type="resonant_orbit", resonance_p=5, resonance_q=1)
 
     def test_ro_amplitude_range_matches_validation(self):
         """RO 振幅包络值域与校验器同源（ADR 0014 决策 8）。"""
-        numeric_range = DesignOrbitRequest.valid_ranges("resonant_orbit")["amplitude"]
+        numeric_range = OrbitDesignTaskRequest.valid_ranges("resonant_orbit")["amplitude"]
         assert (numeric_range.minimum, numeric_range.maximum) == (145000.0, 700000.0)
-        accepted = DesignOrbitRequest(orbit_type="resonant_orbit", amplitude=700000.0)
+        accepted = OrbitDesignTaskRequest(orbit_type="resonant_orbit", amplitude=700000.0)
         assert accepted.amplitude == 700000.0
         with pytest.raises(ValidationError, match="amplitude"):
-            DesignOrbitRequest(orbit_type="resonant_orbit", amplitude=144999.0)
+            OrbitDesignTaskRequest(orbit_type="resonant_orbit", amplitude=144999.0)
         # 整数值域（包围盒粗筛）：p/q 的合法组合由上面的成对校验裁决
-        ranges = DesignOrbitRequest.valid_ranges("resonant_orbit")
+        ranges = OrbitDesignTaskRequest.valid_ranges("resonant_orbit")
         assert ranges["resonance_p"].format_interval() == "[1, 4]"
         assert ranges["resonance_q"].format_interval() == "[1, 3]"
 
     def test_low_lunar_orbit_design_defaults_and_direction(self):
         """#874：低月轨设计缺省顺行，振幅与相位取包围盒中点。"""
-        prograde = DesignOrbitRequest(orbit_type="low_lunar_orbit")
+        prograde = OrbitDesignTaskRequest(orbit_type="low_lunar_orbit")
         assert prograde.direction == "prograde"
         assert prograde.amplitude == 8000.0
         assert prograde.phase == 0.5001
         assert prograde.correction_method == "segmented"
         assert prograde.duration is None
 
-        retrograde = DesignOrbitRequest(orbit_type="low_lunar_orbit", direction="retrograde")
+        retrograde = OrbitDesignTaskRequest(orbit_type="low_lunar_orbit", direction="retrograde")
         assert retrograde.direction == "retrograde"
         assert retrograde.duration == 31557600.0
         assert retrograde.correction_method == "two_level"
 
         with pytest.raises(ValidationError, match="direction"):
-            DesignOrbitRequest(orbit_type="low_lunar_orbit", direction="sideways")
+            OrbitDesignTaskRequest(orbit_type="low_lunar_orbit", direction="sideways")
 
     def test_low_lunar_orbit_design_envelope(self):
         """低月轨设计振幅包络取顺行与逆行可达窗口的交集。"""
-        numeric_range = DesignOrbitRequest.valid_ranges("low_lunar_orbit")["amplitude"]
+        numeric_range = OrbitDesignTaskRequest.valid_ranges("low_lunar_orbit")["amplitude"]
         assert (numeric_range.minimum, numeric_range.maximum) == (5500.0, 11400.0)
-        accepted = DesignOrbitRequest(orbit_type="low_lunar_orbit", amplitude=11400.0)
+        accepted = OrbitDesignTaskRequest(orbit_type="low_lunar_orbit", amplitude=11400.0)
         assert accepted.amplitude == 11400.0
         with pytest.raises(ValidationError, match="amplitude"):
-            DesignOrbitRequest(orbit_type="low_lunar_orbit", amplitude=5499.0)
+            OrbitDesignTaskRequest(orbit_type="low_lunar_orbit", amplitude=5499.0)
         with pytest.raises(ValidationError, match="amplitude"):
-            DesignOrbitRequest(orbit_type="low_lunar_orbit", amplitude=11401.0)
+            OrbitDesignTaskRequest(orbit_type="low_lunar_orbit", amplitude=11401.0)
 
     @pytest.mark.parametrize("method", ["two_level", "standard", "rust"])
     def test_low_lunar_prograde_conflicting_method_warns_and_rewrites(self, method):
         with pytest.warns(UserWarning, match="顺行低月轨"):
-            request = DesignOrbitRequest(orbit_type="low_lunar_orbit", correction_method=method)
+            request = OrbitDesignTaskRequest(orbit_type="low_lunar_orbit", correction_method=method)
         assert request.correction_method == "segmented"
 
     def test_low_lunar_prograde_explicit_segmented_is_silent(self):
         with warnings.catch_warnings():
             warnings.simplefilter("error")
-            request = DesignOrbitRequest(
+            request = OrbitDesignTaskRequest(
                 orbit_type="low_lunar_orbit", correction_method="segmented"
             )
         assert request.correction_method == "segmented"
 
     def test_low_lunar_retrograde_segmented_warns_and_rewrites(self):
         with pytest.warns(UserWarning, match="逆行低月轨"):
-            request = DesignOrbitRequest(
+            request = OrbitDesignTaskRequest(
                 orbit_type="low_lunar_orbit",
                 direction="retrograde",
                 correction_method="segmented",
@@ -374,27 +380,27 @@ class TestDesignOrbitRequest:
     @pytest.mark.parametrize("method", ["two_level", "standard", "rust"])
     def test_unstable_family_conflicting_method_warns_and_rewrites(self, orbit_type, method):
         with pytest.warns(UserWarning, match=orbit_type):
-            request = DesignOrbitRequest(orbit_type=orbit_type, correction_method=method)
+            request = OrbitDesignTaskRequest(orbit_type=orbit_type, correction_method=method)
         assert request.correction_method == "segmented"
 
     def test_unstable_family_explicit_segmented_is_silent(self):
         with warnings.catch_warnings():
             warnings.simplefilter("error")
-            request = DesignOrbitRequest(orbit_type="halo", correction_method="segmented")
+            request = OrbitDesignTaskRequest(orbit_type="halo", correction_method="segmented")
         assert request.correction_method == "segmented"
 
     def test_stable_family_keeps_any_explicit_method(self):
         with warnings.catch_warnings():
             warnings.simplefilter("error")
             for method in ("segmented", "two_level", "standard", "rust"):
-                request = DesignOrbitRequest(orbit_type="dro", correction_method=method)
+                request = OrbitDesignTaskRequest(orbit_type="dro", correction_method=method)
                 assert request.correction_method == method
 
     def test_elfo_skips_correction_method_dispatch(self):
         # ELFO 不经星历修正，不参与规范化：值保持默认原样
         with warnings.catch_warnings():
             warnings.simplefilter("error")
-            request = DesignOrbitRequest(
+            request = OrbitDesignTaskRequest(
                 orbit_type="elliptical_lunar_frozen_orbit", semi_major_axis=3000.0
             )
         assert request.correction_method == "two_level"
@@ -409,48 +415,48 @@ class TestDesignOrbitRequest:
         ],
     )
     def test_lpo_and_horseshoe_defaults(self, orbit_type, amplitude):
-        assert DesignOrbitRequest(orbit_type=orbit_type).amplitude == amplitude
+        assert OrbitDesignTaskRequest(orbit_type=orbit_type).amplitude == amplitude
 
     def test_lissajous_ranges_depend_on_collinear_point(self):
-        default = DesignOrbitRequest.valid_ranges("lissajous")
-        l1 = DesignOrbitRequest.valid_ranges("lissajous", collinear_point=1)
-        l3 = DesignOrbitRequest.valid_ranges("lissajous", collinear_point=3)
+        default = OrbitDesignTaskRequest.valid_ranges("lissajous")
+        l1 = OrbitDesignTaskRequest.valid_ranges("lissajous", collinear_point=1)
+        l3 = OrbitDesignTaskRequest.valid_ranges("lissajous", collinear_point=3)
         assert default["amplitude_out"].maximum == 7600.0
         assert l1["amplitude_out"].maximum == 7600.0
         assert not l1["amplitude_in"].minimum_inclusive
         assert l3["amplitude_in"].maximum == 100000.0
         assert l3["amplitude_out"].maximum == 100000.0
         with pytest.raises(ValueError, match="collinear_point"):
-            DesignOrbitRequest.valid_ranges("lissajous", collinear_point=4)
+            OrbitDesignTaskRequest.valid_ranges("lissajous", collinear_point=4)
         with pytest.raises(ValueError, match="字符串"):
-            DesignOrbitRequest.valid_ranges(None)  # type: ignore[arg-type]
+            OrbitDesignTaskRequest.valid_ranges(None)  # type: ignore[arg-type]
 
     @pytest.mark.parametrize("field", ["amplitude_in", "amplitude_out"])
     def test_lissajous_boundaries_match_public_ranges(self, field):
-        l1 = DesignOrbitRequest(orbit_type="lissajous", collinear_point=1, **{field: 7600.0})
-        l3 = DesignOrbitRequest(orbit_type="lissajous", collinear_point=3, **{field: 80000.0})
+        l1 = OrbitDesignTaskRequest(orbit_type="lissajous", collinear_point=1, **{field: 7600.0})
+        l3 = OrbitDesignTaskRequest(orbit_type="lissajous", collinear_point=3, **{field: 80000.0})
         assert getattr(l1, field) == 7600.0
         assert getattr(l3, field) == 80000.0
         with pytest.raises(ValidationError, match=field):
-            DesignOrbitRequest(orbit_type="lissajous", collinear_point=1, **{field: 0.0})
+            OrbitDesignTaskRequest(orbit_type="lissajous", collinear_point=1, **{field: 0.0})
         with pytest.raises(ValidationError, match=field):
-            DesignOrbitRequest(orbit_type="lissajous", collinear_point=1, **{field: 80000.0})
+            OrbitDesignTaskRequest(orbit_type="lissajous", collinear_point=1, **{field: 80000.0})
 
     @pytest.mark.parametrize("length", [8, 10])
     def test_rejects_dyb_with_wrong_length(self, length):
         """#985：dyb 非 9 分量在请求校验层拒绝，不等到力模型映射。"""
         with pytest.raises(ValidationError, match="dyb"):
-            DesignOrbitRequest(orbit_type="dro", dyb=[0.0] * length)
+            OrbitDesignTaskRequest(orbit_type="dro", dyb=[0.0] * length)
 
     def test_accepts_nine_component_dyb(self):
-        request = DesignOrbitRequest(orbit_type="dro", dyb=[0.01] + [0.0] * 8)
+        request = OrbitDesignTaskRequest(orbit_type="dro", dyb=[0.01] + [0.0] * 8)
         assert request.dyb == [0.01] + [0.0] * 8
 
     @pytest.mark.parametrize("orbit_type", ["DRO", "DPO", "HALO", "L4_SPO", "ELFO"])
     def test_uppercase_orbit_type_is_rejected(self, orbit_type):
         """ADR 0070：orbit_type 按精确值匹配小写闭值，旧大写代码直接失败。"""
         with pytest.raises(ValidationError, match="orbit_type"):
-            DesignOrbitRequest(orbit_type=orbit_type)
+            OrbitDesignTaskRequest(orbit_type=orbit_type)
 
 
 class TestControlOrbitRequest:
@@ -705,34 +711,31 @@ class TestTransferDetailsSanitization:
 
 class TestFamilyGenerationRequest:
     def test_halo_defaults(self):
-        request = FamilyGenerationRequest(orbit_type="halo")
+        request = OrbitFamilySpec(orbit_type="halo")
         assert request.libration_point == 2
         assert request.max_amplitude_km == 30000.0
         assert request.n_orbits == 50
 
     def test_halo_defaults_and_point_dependent_limit(self):
-        request = FamilyGenerationRequest(orbit_type="halo", libration_point=1)
+        request = OrbitFamilySpec(orbit_type="halo", libration_point=1)
         assert request.max_amplitude_km == 25000.0
         assert request.libration_point == 1
-        assert FamilyGenerationRequest.valid_ranges("halo", libration_point=1)[
+        assert OrbitFamilySpec.valid_ranges("halo", libration_point=1)[
             "max_amplitude_km"
         ].maximum == pytest.approx(26908.0)
-        assert FamilyGenerationRequest.valid_ranges("halo")[
-            "max_amplitude_km"
-        ].maximum == pytest.approx(57660.0)
-        assert (
-            FamilyGenerationRequest.valid_ranges("short_period_orbit")["libration_point"].minimum
-            == 4
+        assert OrbitFamilySpec.valid_ranges("halo")["max_amplitude_km"].maximum == pytest.approx(
+            57660.0
         )
+        assert OrbitFamilySpec.valid_ranges("short_period_orbit")["libration_point"].minimum == 4
 
     def test_accepts_signed_amplitude_and_triangular_defaults(self):
-        halo = FamilyGenerationRequest(
+        halo = OrbitFamilySpec(
             orbit_type="halo", libration_point=1, max_amplitude_km=-20000.0, n_orbits=5
         )
         assert halo.max_amplitude_km == -20000.0
         assert halo.n_orbits == 5
-        assert FamilyGenerationRequest(orbit_type="long_period_orbit").libration_point == 4
-        assert FamilyGenerationRequest(orbit_type="horseshoe").libration_point == 4
+        assert OrbitFamilySpec(orbit_type="long_period_orbit").libration_point == 4
+        assert OrbitFamilySpec(orbit_type="horseshoe").libration_point == 4
 
     @pytest.mark.parametrize(
         ("orbit_type", "libration_point"),
@@ -743,26 +746,26 @@ class TestFamilyGenerationRequest:
         if libration_point is not None:
             kwargs["libration_point"] = libration_point
         with pytest.raises(ValidationError, match="orbit_type|libration_point"):
-            FamilyGenerationRequest(**kwargs)
+            OrbitFamilySpec(**kwargs)
 
     def test_rejects_zero_amplitude_and_nonpositive_count(self):
         with pytest.raises(ValidationError, match="max_amplitude_km"):
-            FamilyGenerationRequest(orbit_type="halo", max_amplitude_km=0.0)
+            OrbitFamilySpec(orbit_type="halo", max_amplitude_km=0.0)
         with pytest.raises(ValidationError, match="n_orbits"):
-            FamilyGenerationRequest(orbit_type="halo", n_orbits=0)
+            OrbitFamilySpec(orbit_type="halo", n_orbits=0)
         with pytest.raises(ValidationError, match="libration_point"):
-            FamilyGenerationRequest(orbit_type="halo", libration_point=0)
+            OrbitFamilySpec(orbit_type="halo", libration_point=0)
         with pytest.raises(ValidationError, match="libration_point"):
-            FamilyGenerationRequest(orbit_type="halo", libration_point=6)
+            OrbitFamilySpec(orbit_type="halo", libration_point=6)
         with pytest.raises(ValidationError, match="max_amplitude_km"):
-            FamilyGenerationRequest(orbit_type="halo", libration_point=2, max_amplitude_km=60000.0)
+            OrbitFamilySpec(orbit_type="halo", libration_point=2, max_amplitude_km=60000.0)
         with pytest.raises(ValidationError, match="max_amplitude_km"):
-            FamilyGenerationRequest(orbit_type="halo", libration_point=1, max_amplitude_km=30000.0)
+            OrbitFamilySpec(orbit_type="halo", libration_point=1, max_amplitude_km=30000.0)
         with pytest.raises(ValueError, match="orbit_type"):
-            FamilyGenerationRequest.valid_ranges("NOPE")
+            OrbitFamilySpec.valid_ranges("NOPE")
 
     def test_schema_exposes_family_specific_fields(self):
-        schema = FamilyGenerationRequest.model_json_schema()
+        schema = OrbitFamilySpec.model_json_schema()
         properties = schema["properties"]
         for field in (
             "max_amplitude_km",
@@ -781,54 +784,54 @@ class TestFamilyGenerationRequest:
         assert "第一版仅" not in properties["orbit_type"]["description"]
 
     def test_non_halo_defaults(self):
-        nrho = FamilyGenerationRequest(orbit_type="nrho")
+        nrho = OrbitFamilySpec(orbit_type="nrho")
         assert nrho.libration_point == 2
         assert nrho.north_south == 2
         assert nrho.perilune_height_max_km == 20000.0
         assert nrho.continuation_direction == "toward-moon"
         assert nrho.sampling_mode == "halo-segment"
 
-        axial = FamilyGenerationRequest(orbit_type="axial")
+        axial = OrbitFamilySpec(orbit_type="axial")
         assert axial.max_amplitude_km == 10000.0
         assert axial.continuation_direction == "increase-amplitude"
         assert axial.sampling_mode == "fixed-vz0"
 
-        vertical = FamilyGenerationRequest(orbit_type="vertical")
+        vertical = OrbitFamilySpec(orbit_type="vertical")
         assert vertical.libration_point == 2
         assert vertical.max_amplitude_km == 20000.0
         assert vertical.continuation_direction == "increase-amplitude"
         assert vertical.sampling_mode == "fixed-vz0"
 
-        lissajous = FamilyGenerationRequest(orbit_type="lissajous")
+        lissajous = OrbitFamilySpec(orbit_type="lissajous")
         assert lissajous.amplitude_in_km == 2500.0
         assert lissajous.amplitude_out_km == 7500.0
         assert lissajous.phase_in == 0.01
         assert lissajous.phase_out == 0.55
         assert lissajous.sampling_mode == "linear-amplitudes"
 
-        spo = FamilyGenerationRequest(orbit_type="short_period_orbit")
+        spo = OrbitFamilySpec(orbit_type="short_period_orbit")
         assert (spo.min_amplitude_km, spo.max_amplitude_km) == (2000.0, 60000.0)
         assert spo.continuation_direction == "decrease-x0"
         assert spo.sampling_mode == "full-period-pal"
         assert spo.match_tolerance_km == 20.0
-        lpo = FamilyGenerationRequest(orbit_type="long_period_orbit")
+        lpo = OrbitFamilySpec(orbit_type="long_period_orbit")
         assert (lpo.min_amplitude_km, lpo.max_amplitude_km) == (2000.0, 110000.0)
-        horseshoe = FamilyGenerationRequest(orbit_type="horseshoe")
+        horseshoe = OrbitFamilySpec(orbit_type="horseshoe")
         assert (horseshoe.min_amplitude_km, horseshoe.max_amplitude_km) == (50000.0, 110000.0)
         assert horseshoe.match_tolerance_km == 50.0
 
-        dro = FamilyGenerationRequest(orbit_type="dro")
+        dro = OrbitFamilySpec(orbit_type="dro")
         assert dro.libration_point is None
         assert (dro.min_amplitude_km, dro.max_amplitude_km) == (2000.0, 60000.0)
         assert dro.sampling_mode == "natural-x0"
 
-        dpo = FamilyGenerationRequest(orbit_type="direct_prograde_orbit")
+        dpo = OrbitFamilySpec(orbit_type="direct_prograde_orbit")
         assert dpo.libration_point is None
         assert (dpo.min_amplitude_km, dpo.max_amplitude_km) == (2000.0, 27000.0)
         assert dpo.continuation_direction == "decrease-x0"
         assert dpo.sampling_mode == "natural-x0"
 
-        ro = FamilyGenerationRequest(orbit_type="resonant_orbit")
+        ro = OrbitFamilySpec(orbit_type="resonant_orbit")
         assert ro.libration_point is None
         assert (ro.resonance_p, ro.resonance_q) == (3, 1)
         assert ro.resonance_direction == "prograde"
@@ -837,7 +840,7 @@ class TestFamilyGenerationRequest:
 
     @pytest.mark.parametrize("point", [4, 5])
     def test_triangular_lissajous_accepts_l4_l5(self, point):
-        request = FamilyGenerationRequest(
+        request = OrbitFamilySpec(
             orbit_type="lissajous", libration_point=point, amplitude_in_km=2500.0
         )
         assert request.libration_point == point
@@ -845,137 +848,133 @@ class TestFamilyGenerationRequest:
         assert request.sampling_mode == "linear-amplitudes"
 
     def test_valid_ranges_are_family_specific(self):
-        nrho = FamilyGenerationRequest.valid_ranges("nrho")
+        nrho = OrbitFamilySpec.valid_ranges("nrho")
         assert nrho["perilune_height_max_km"].format_interval() == "[1000.0, 40000.0]"
         assert nrho["north_south"].contains(1)
 
-        axial = FamilyGenerationRequest.valid_ranges("axial")
+        axial = OrbitFamilySpec.valid_ranges("axial")
         assert axial["max_amplitude_km"].format_interval() == "[-60000.0, 60000.0]"
         assert not axial["max_amplitude_km"].contains(0.0)
 
-        vertical = FamilyGenerationRequest.valid_ranges("vertical")
+        vertical = OrbitFamilySpec.valid_ranges("vertical")
         assert vertical["libration_point"].format_interval() == "[1, 2]"
         assert vertical["max_amplitude_km"].format_interval() == "[-60000.0, 60000.0]"
-        assert FamilyGenerationRequest.valid_options("vertical")["sampling_mode"] == ("fixed-vz0",)
+        assert OrbitFamilySpec.valid_options("vertical")["sampling_mode"] == ("fixed-vz0",)
 
-        l12 = FamilyGenerationRequest.valid_ranges("lissajous", libration_point=2)
+        l12 = OrbitFamilySpec.valid_ranges("lissajous", libration_point=2)
         assert l12["amplitude_in_km"].maximum == 7600.0
         assert l12["phase_in"].format_interval() == "[0.0, 1.0]"
-        l3 = FamilyGenerationRequest.valid_ranges("lissajous", libration_point=3)
+        l3 = OrbitFamilySpec.valid_ranges("lissajous", libration_point=3)
         assert l3["amplitude_in_km"].maximum == 100000.0
         # L4/L5 走 CR3BP 三模态族生成包络，与设计侧星历包络分开（ADR 0074）
         for point in (4, 5):
-            triangular = FamilyGenerationRequest.valid_ranges("lissajous", libration_point=point)
+            triangular = OrbitFamilySpec.valid_ranges("lissajous", libration_point=point)
             assert triangular["libration_point"].format_interval() == "[1, 5]"
             assert triangular["amplitude_in_km"].maximum == 40000.0
             assert triangular["amplitude_out_km"].maximum == 40000.0
             assert triangular["amplitude_in_km"].minimum_inclusive is False
 
-        horseshoe = FamilyGenerationRequest.valid_ranges("horseshoe")
+        horseshoe = OrbitFamilySpec.valid_ranges("horseshoe")
         assert horseshoe["min_amplitude_km"].minimum == 50000.0
         assert horseshoe["match_tolerance_km"].minimum_inclusive is False
 
         # DRO 是月心族：无平动点范围，振幅包络按族生成与轨道设计分别标定
-        dro = FamilyGenerationRequest.valid_ranges("dro")
+        dro = OrbitFamilySpec.valid_ranges("dro")
         assert "libration_point" not in dro
         assert dro["min_amplitude_km"].format_interval() == "[1737.0, 480000.0]"
         with pytest.raises(ValueError, match="不绑定平动点"):
-            FamilyGenerationRequest.valid_ranges("dro", libration_point=2)
-        assert FamilyGenerationRequest.valid_options("dro")["sampling_mode"] == ("natural-x0",)
+            OrbitFamilySpec.valid_ranges("dro", libration_point=2)
+        assert OrbitFamilySpec.valid_options("dro")["sampling_mode"] == ("natural-x0",)
 
         # DPO 是月心族：族生成包络按主族单圈分支标定，与设计侧 27000 km
         # 上限分开
-        dpo = FamilyGenerationRequest.valid_ranges("direct_prograde_orbit")
+        dpo = OrbitFamilySpec.valid_ranges("direct_prograde_orbit")
         assert "libration_point" not in dpo
         assert dpo["min_amplitude_km"].format_interval() == "[1737.0, 27500.0]"
         with pytest.raises(ValueError, match="不绑定平动点"):
-            FamilyGenerationRequest.valid_ranges("direct_prograde_orbit", libration_point=2)
-        assert FamilyGenerationRequest.valid_options("direct_prograde_orbit")[
-            "continuation_direction"
-        ] == (
+            OrbitFamilySpec.valid_ranges("direct_prograde_orbit", libration_point=2)
+        assert OrbitFamilySpec.valid_options("direct_prograde_orbit")["continuation_direction"] == (
             "decrease-x0",
             "increase-x0",
         )
 
         # RO 是地心族：无平动点范围，振幅包络与单轨 RO 一致
-        ro = FamilyGenerationRequest.valid_ranges("resonant_orbit")
+        ro = OrbitFamilySpec.valid_ranges("resonant_orbit")
         assert "libration_point" not in ro
         assert ro["min_amplitude_km"].format_interval() == "[145000.0, 700000.0]"
         assert ro["resonance_p"].format_interval() == "[1, 4]"
         with pytest.raises(ValueError, match="不绑定平动点"):
-            FamilyGenerationRequest.valid_ranges("resonant_orbit", libration_point=2)
-        assert FamilyGenerationRequest.valid_options("resonant_orbit") == {
+            OrbitFamilySpec.valid_ranges("resonant_orbit", libration_point=2)
+        assert OrbitFamilySpec.valid_options("resonant_orbit") == {
             "resonance_direction": ("prograde", "retrograde"),
             "sampling_mode": ("natural-x0",),
         }
 
-        options = FamilyGenerationRequest.valid_options("long_period_orbit")
+        options = OrbitFamilySpec.valid_options("long_period_orbit")
         assert options["continuation_direction"] == ("decrease-x0", "increase-x0")
         assert options["sampling_mode"] == ("full-period-pal",)
 
     def test_period_doubling_defaults_and_ranges(self):
         """#821：两族仅 L2，族参数窗口默认取包络全域，南北默认北族。"""
-        figure_eight = FamilyGenerationRequest(orbit_type="figure_eight")
+        figure_eight = OrbitFamilySpec(orbit_type="figure_eight")
         assert figure_eight.libration_point == 2
         assert figure_eight.north_south == 1
         assert (figure_eight.min_x0_km, figure_eight.max_x0_km) == (388900.0, 411600.0)
         assert figure_eight.continuation_direction == "increase-x0"
         assert figure_eight.sampling_mode == "bifurcation-pal"
-        ring = FamilyGenerationRequest(orbit_type="ring", north_south=2)
+        ring = OrbitFamilySpec(orbit_type="ring", north_south=2)
         assert ring.libration_point == 2
         assert (ring.min_x0_km, ring.max_x0_km) == (426400.0, 453500.0)
 
-        fe = FamilyGenerationRequest.valid_ranges("figure_eight")
+        fe = OrbitFamilySpec.valid_ranges("figure_eight")
         assert fe["libration_point"].format_interval() == "[2, 2]"
         assert fe["north_south"].format_interval() == "[1, 2]"
         assert fe["min_x0_km"].format_interval() == "[388900.0, 411600.0]"
-        ring_range = FamilyGenerationRequest.valid_ranges("ring")
+        ring_range = OrbitFamilySpec.valid_ranges("ring")
         assert ring_range["max_x0_km"].format_interval() == "[426400.0, 453500.0]"
-        options = FamilyGenerationRequest.valid_options("ring")
+        options = OrbitFamilySpec.valid_options("ring")
         assert options["continuation_direction"] == ("increase-x0", "decrease-x0")
         assert options["sampling_mode"] == ("bifurcation-pal",)
 
     def test_low_lunar_family_defaults_and_envelope(self):
         """#874：低月轨族缺省顺行，振幅窗口与包络分别标定。"""
-        request = FamilyGenerationRequest(orbit_type="low_lunar_orbit")
+        request = OrbitFamilySpec(orbit_type="low_lunar_orbit")
         assert request.direction == "prograde"
         assert request.sampling_mode == "natural-x0"
         assert (request.min_amplitude_km, request.max_amplitude_km) == (4000.0, 11000.0)
 
-        ranges = FamilyGenerationRequest.valid_ranges("low_lunar_orbit")
+        ranges = OrbitFamilySpec.valid_ranges("low_lunar_orbit")
         assert "libration_point" not in ranges
         assert ranges["min_amplitude_km"].format_interval() == "[2100.0, 11400.0]"
         assert ranges["max_amplitude_km"].format_interval() == "[2100.0, 11400.0]"
         # 采样规则固定为 natural-x0，与其它族一样显式登记并参与严格校验
-        assert FamilyGenerationRequest.valid_options("low_lunar_orbit") == {
+        assert OrbitFamilySpec.valid_options("low_lunar_orbit") == {
             "direction": ("prograde", "retrograde"),
             "sampling_mode": ("natural-x0",),
         }
 
     def test_low_lunar_family_rejects_invalid_requests(self):
         with pytest.raises(ValidationError, match="direction"):
-            FamilyGenerationRequest(orbit_type="low_lunar_orbit", direction="sideways")
+            OrbitFamilySpec(orbit_type="low_lunar_orbit", direction="sideways")
         with pytest.raises(ValidationError, match="min_amplitude_km"):
-            FamilyGenerationRequest(orbit_type="low_lunar_orbit", min_amplitude_km=2000.0)
+            OrbitFamilySpec(orbit_type="low_lunar_orbit", min_amplitude_km=2000.0)
         with pytest.raises(ValidationError, match="max_amplitude_km"):
-            FamilyGenerationRequest(orbit_type="low_lunar_orbit", max_amplitude_km=11500.0)
+            OrbitFamilySpec(orbit_type="low_lunar_orbit", max_amplitude_km=11500.0)
         with pytest.raises(ValidationError, match="min_amplitude_km 必须小于"):
-            FamilyGenerationRequest(
+            OrbitFamilySpec(
                 orbit_type="low_lunar_orbit", min_amplitude_km=9000.0, max_amplitude_km=8000.0
             )
         with pytest.raises(ValidationError, match="不绑定平动点"):
-            FamilyGenerationRequest(orbit_type="low_lunar_orbit", libration_point=2)
+            OrbitFamilySpec(orbit_type="low_lunar_orbit", libration_point=2)
         with pytest.raises(ValidationError, match="不适用字段"):
-            FamilyGenerationRequest(
-                orbit_type="low_lunar_orbit", continuation_direction="decrease-x0"
-            )
+            OrbitFamilySpec(orbit_type="low_lunar_orbit", continuation_direction="decrease-x0")
         with pytest.raises(ValidationError, match="不适用字段"):
-            FamilyGenerationRequest(orbit_type="low_lunar_orbit", north_south=1)
+            OrbitFamilySpec(orbit_type="low_lunar_orbit", north_south=1)
         with pytest.raises(ValidationError, match="sampling_mode 必须为"):
-            FamilyGenerationRequest(orbit_type="low_lunar_orbit", sampling_mode="grid")
+            OrbitFamilySpec(orbit_type="low_lunar_orbit", sampling_mode="grid")
 
     def test_low_lunar_family_accepts_registered_sampling_mode(self):
-        request = FamilyGenerationRequest(orbit_type="low_lunar_orbit", sampling_mode="natural-x0")
+        request = OrbitFamilySpec(orbit_type="low_lunar_orbit", sampling_mode="natural-x0")
         assert request.sampling_mode == "natural-x0"
 
     def test_family_option_registry_matches_allowed_fields(self):
@@ -998,131 +997,119 @@ class TestFamilyGenerationRequest:
 
     def test_rejects_invalid_family_specific_fields(self):
         with pytest.raises(ValidationError, match="perilune_height_max_km"):
-            FamilyGenerationRequest(orbit_type="nrho", perilune_height_max_km=500.0)
+            OrbitFamilySpec(orbit_type="nrho", perilune_height_max_km=500.0)
         with pytest.raises(ValidationError, match="max_amplitude_km 不能为 0"):
-            FamilyGenerationRequest(orbit_type="axial", max_amplitude_km=0.0)
+            OrbitFamilySpec(orbit_type="axial", max_amplitude_km=0.0)
         with pytest.raises(ValidationError, match="max_amplitude_km"):
-            FamilyGenerationRequest(orbit_type="axial", max_amplitude_km=70000.0)
+            OrbitFamilySpec(orbit_type="axial", max_amplitude_km=70000.0)
         with pytest.raises(ValidationError, match="max_amplitude_km 不能为 0"):
-            FamilyGenerationRequest(orbit_type="vertical", max_amplitude_km=0.0)
+            OrbitFamilySpec(orbit_type="vertical", max_amplitude_km=0.0)
         with pytest.raises(ValidationError, match="max_amplitude_km"):
-            FamilyGenerationRequest(orbit_type="vertical", max_amplitude_km=70000.0)
+            OrbitFamilySpec(orbit_type="vertical", max_amplitude_km=70000.0)
         with pytest.raises(ValidationError, match="libration_point"):
-            FamilyGenerationRequest(orbit_type="vertical", libration_point=3)
+            OrbitFamilySpec(orbit_type="vertical", libration_point=3)
         with pytest.raises(ValidationError, match="amplitude_in_km"):
-            FamilyGenerationRequest(
-                orbit_type="lissajous", libration_point=2, amplitude_in_km=8000.0
-            )
+            OrbitFamilySpec(orbit_type="lissajous", libration_point=2, amplitude_in_km=8000.0)
         with pytest.raises(ValidationError, match="amplitude_in_km"):
-            FamilyGenerationRequest(
-                orbit_type="lissajous", libration_point=4, amplitude_in_km=50000.0
-            )
+            OrbitFamilySpec(orbit_type="lissajous", libration_point=4, amplitude_in_km=50000.0)
         with pytest.raises(ValidationError, match="amplitude_out_km"):
-            FamilyGenerationRequest(
-                orbit_type="lissajous", libration_point=5, amplitude_out_km=50000.0
-            )
+            OrbitFamilySpec(orbit_type="lissajous", libration_point=5, amplitude_out_km=50000.0)
         with pytest.raises(ValidationError, match="min_amplitude_km"):
-            FamilyGenerationRequest(orbit_type="horseshoe", min_amplitude_km=30000.0)
+            OrbitFamilySpec(orbit_type="horseshoe", min_amplitude_km=30000.0)
         with pytest.raises(ValidationError, match="min_amplitude_km 必须小于"):
-            FamilyGenerationRequest(
+            OrbitFamilySpec(
                 orbit_type="long_period_orbit", min_amplitude_km=60000.0, max_amplitude_km=30000.0
             )
         with pytest.raises(ValidationError, match="不适用字段"):
-            FamilyGenerationRequest(orbit_type="nrho", max_amplitude_km=5000.0)
+            OrbitFamilySpec(orbit_type="nrho", max_amplitude_km=5000.0)
         with pytest.raises(ValidationError, match="sampling_mode"):
-            FamilyGenerationRequest(orbit_type="lissajous", sampling_mode="grid")
+            OrbitFamilySpec(orbit_type="lissajous", sampling_mode="grid")
         with pytest.raises(ValidationError, match="continuation_direction"):
-            FamilyGenerationRequest(
-                orbit_type="short_period_orbit", continuation_direction="sideways"
-            )
+            OrbitFamilySpec(orbit_type="short_period_orbit", continuation_direction="sideways")
         with pytest.raises(ValidationError, match="min_amplitude_km"):
-            FamilyGenerationRequest(orbit_type="short_period_orbit", min_amplitude_km=1000.0)
+            OrbitFamilySpec(orbit_type="short_period_orbit", min_amplitude_km=1000.0)
         with pytest.raises(ValidationError, match="libration_point"):
-            FamilyGenerationRequest(orbit_type="long_period_orbit", libration_point=2)
+            OrbitFamilySpec(orbit_type="long_period_orbit", libration_point=2)
         with pytest.raises(ValidationError, match="match_tolerance_km"):
-            FamilyGenerationRequest(orbit_type="horseshoe", match_tolerance_km=0.0)
+            OrbitFamilySpec(orbit_type="horseshoe", match_tolerance_km=0.0)
         with pytest.raises(ValidationError, match="不绑定平动点"):
-            FamilyGenerationRequest(orbit_type="dro", libration_point=1)
+            OrbitFamilySpec(orbit_type="dro", libration_point=1)
         with pytest.raises(ValidationError, match="不适用字段"):
-            FamilyGenerationRequest(orbit_type="dro", north_south=1)
+            OrbitFamilySpec(orbit_type="dro", north_south=1)
         with pytest.raises(ValidationError, match="不适用字段"):
-            FamilyGenerationRequest(orbit_type="dro", continuation_direction="decrease-x0")
+            OrbitFamilySpec(orbit_type="dro", continuation_direction="decrease-x0")
         with pytest.raises(ValidationError, match="min_amplitude_km"):
-            FamilyGenerationRequest(orbit_type="dro", min_amplitude_km=1700.0)
+            OrbitFamilySpec(orbit_type="dro", min_amplitude_km=1700.0)
         with pytest.raises(ValidationError, match="max_amplitude_km"):
-            FamilyGenerationRequest(orbit_type="dro", max_amplitude_km=480000.1)
+            OrbitFamilySpec(orbit_type="dro", max_amplitude_km=480000.1)
         with pytest.raises(ValidationError, match="min_amplitude_km 必须小于"):
-            FamilyGenerationRequest(
-                orbit_type="dro", min_amplitude_km=30000.0, max_amplitude_km=20000.0
-            )
+            OrbitFamilySpec(orbit_type="dro", min_amplitude_km=30000.0, max_amplitude_km=20000.0)
         with pytest.raises(ValidationError, match="sampling_mode"):
-            FamilyGenerationRequest(orbit_type="dro", sampling_mode="grid")
+            OrbitFamilySpec(orbit_type="dro", sampling_mode="grid")
         with pytest.raises(ValidationError, match="不绑定平动点"):
-            FamilyGenerationRequest(orbit_type="direct_prograde_orbit", libration_point=1)
+            OrbitFamilySpec(orbit_type="direct_prograde_orbit", libration_point=1)
         with pytest.raises(ValidationError, match="不适用字段"):
-            FamilyGenerationRequest(orbit_type="direct_prograde_orbit", north_south=1)
+            OrbitFamilySpec(orbit_type="direct_prograde_orbit", north_south=1)
         with pytest.raises(ValidationError, match="min_amplitude_km"):
-            FamilyGenerationRequest(orbit_type="direct_prograde_orbit", min_amplitude_km=1700.0)
+            OrbitFamilySpec(orbit_type="direct_prograde_orbit", min_amplitude_km=1700.0)
         with pytest.raises(ValidationError, match="max_amplitude_km"):
-            FamilyGenerationRequest(orbit_type="direct_prograde_orbit", max_amplitude_km=27500.1)
+            OrbitFamilySpec(orbit_type="direct_prograde_orbit", max_amplitude_km=27500.1)
         with pytest.raises(ValidationError, match="min_amplitude_km 必须小于"):
-            FamilyGenerationRequest(
+            OrbitFamilySpec(
                 orbit_type="direct_prograde_orbit",
                 min_amplitude_km=20000.0,
                 max_amplitude_km=15000.0,
             )
         with pytest.raises(ValidationError, match="sampling_mode"):
-            FamilyGenerationRequest(orbit_type="direct_prograde_orbit", sampling_mode="grid")
+            OrbitFamilySpec(orbit_type="direct_prograde_orbit", sampling_mode="grid")
         with pytest.raises(ValidationError, match="continuation_direction"):
-            FamilyGenerationRequest(
-                orbit_type="direct_prograde_orbit", continuation_direction="sideways"
-            )
+            OrbitFamilySpec(orbit_type="direct_prograde_orbit", continuation_direction="sideways")
         with pytest.raises(ValidationError, match="不绑定平动点"):
-            FamilyGenerationRequest(orbit_type="resonant_orbit", libration_point=1)
+            OrbitFamilySpec(orbit_type="resonant_orbit", libration_point=1)
         with pytest.raises(ValidationError, match="不适用字段"):
-            FamilyGenerationRequest(orbit_type="resonant_orbit", north_south=1)
+            OrbitFamilySpec(orbit_type="resonant_orbit", north_south=1)
         with pytest.raises(ValidationError, match="共振比 1:3（prograde）不支持"):
-            FamilyGenerationRequest(orbit_type="resonant_orbit", resonance_p=1, resonance_q=3)
+            OrbitFamilySpec(orbit_type="resonant_orbit", resonance_p=1, resonance_q=3)
         with pytest.raises(ValidationError, match="共振比 1:2（retrograde）不支持"):
-            FamilyGenerationRequest(
+            OrbitFamilySpec(
                 orbit_type="resonant_orbit",
                 resonance_p=1,
                 resonance_q=2,
                 resonance_direction="retrograde",
             )
         with pytest.raises(ValidationError, match="resonance_direction"):
-            FamilyGenerationRequest(orbit_type="resonant_orbit", resonance_direction="sideways")
+            OrbitFamilySpec(orbit_type="resonant_orbit", resonance_direction="sideways")
         with pytest.raises(ValidationError, match="不适用字段"):
-            FamilyGenerationRequest(orbit_type="dro", resonance_direction="prograde")
+            OrbitFamilySpec(orbit_type="dro", resonance_direction="prograde")
         with pytest.raises(ValidationError, match="min_amplitude_km"):
-            FamilyGenerationRequest(orbit_type="resonant_orbit", min_amplitude_km=110000.0)
+            OrbitFamilySpec(orbit_type="resonant_orbit", min_amplitude_km=110000.0)
         with pytest.raises(ValidationError, match="min_amplitude_km 必须小于"):
-            FamilyGenerationRequest(
+            OrbitFamilySpec(
                 orbit_type="resonant_orbit", min_amplitude_km=160000.0, max_amplitude_km=150000.0
             )
         with pytest.raises(ValidationError, match="sampling_mode"):
-            FamilyGenerationRequest(orbit_type="resonant_orbit", sampling_mode="grid")
+            OrbitFamilySpec(orbit_type="resonant_orbit", sampling_mode="grid")
         with pytest.raises(ValidationError, match="libration_point"):
-            FamilyGenerationRequest(orbit_type="figure_eight", libration_point=1)
+            OrbitFamilySpec(orbit_type="figure_eight", libration_point=1)
         with pytest.raises(ValidationError, match="不适用字段"):
-            FamilyGenerationRequest(orbit_type="ring", max_amplitude_km=1000.0)
+            OrbitFamilySpec(orbit_type="ring", max_amplitude_km=1000.0)
         with pytest.raises(ValidationError, match="max_x0_km"):
-            FamilyGenerationRequest(orbit_type="figure_eight", max_x0_km=500000.0)
+            OrbitFamilySpec(orbit_type="figure_eight", max_x0_km=500000.0)
         with pytest.raises(ValidationError, match="min_x0_km 必须小于"):
-            FamilyGenerationRequest(orbit_type="ring", min_x0_km=450000.0, max_x0_km=445000.0)
+            OrbitFamilySpec(orbit_type="ring", min_x0_km=450000.0, max_x0_km=445000.0)
         with pytest.raises(ValidationError, match="sampling_mode"):
-            FamilyGenerationRequest(orbit_type="ring", sampling_mode="full-period-pal")
+            OrbitFamilySpec(orbit_type="ring", sampling_mode="full-period-pal")
 
     @pytest.mark.parametrize("orbit_type", ["HALO", "DRO", "SPO", "LPO", "RO"])
     def test_uppercase_family_type_is_rejected(self, orbit_type):
         """ADR 0070：族生成请求同样按精确值匹配小写闭值。"""
         with pytest.raises(ValidationError, match="orbit_type"):
-            FamilyGenerationRequest(orbit_type=orbit_type)
+            OrbitFamilySpec(orbit_type=orbit_type)
 
 
 class TestResponses:
     def test_design_response_serializes_public_geometry(self):
-        response = DesignOrbitResponse(
+        response = OrbitDesignDetails(
             status="converged",
             cause="none",
             message="任务完成",
@@ -1182,7 +1169,7 @@ class TestResponses:
 
 class TestFamilyGenerationResponse:
     def test_is_pydantic_response_and_orbit_family(self):
-        response = FamilyGenerationResponse(
+        response = OrbitFamilyDetails(
             status=ConvergenceState.CONVERGED,
             cause=FailureCause.NONE,
             message="轨道族生成完成",
@@ -1199,7 +1186,7 @@ class TestFamilyGenerationResponse:
 
     def test_rejects_member_count_mismatch(self):
         with pytest.raises(ValidationError):
-            FamilyGenerationResponse(
+            OrbitFamilyDetails(
                 status=ConvergenceState.CONVERGED,
                 cause=FailureCause.NONE,
                 message="轨道族生成完成",

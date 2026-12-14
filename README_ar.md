@@ -86,7 +86,7 @@ print(result.initial_state)
 | المهمة | المدخل |
 | --- | --- |
 | تصميم مدار واحد | `Facade.design_orbit` |
-| توليد عائلات المدارات والاستعلام عنها | `Catalog.orbit_family_generation`، `Catalog.catalog_query` |
+| توليد عائلات المدارات ومسحها والاستعلام عنها | `Facade.design_orbit`، `Catalog.catalog_query` |
 | نشر مدار | `Facade.orbit_propagation` |
 | تصميم تحويل | `Facade.transfer_design`، `Facade.low_thrust_preliminary` |
 | محاكاة الحفاظ على المدار | `Facade.control_orbit` |

@@ -18,8 +18,8 @@
 
 取消 = 父进程 kill 本进程：Rust 族生成在 GIL 释放下整段运行，协作式
 检查点失效，Python 工作线程不可杀，进程 kill 是唯一可靠打断手段。
-数据安全：记录写入是原子写（tmp + os.replace），逐点入库的工具（如
-``catalog_sweep``）在循环内逐点写入文件，kill 只丢当前任务与当前点，不
+数据安全：记录写入是原子写（tmp + os.replace），逐点入库的任务（如
+`design_orbit` 的扫描任务）在循环内逐点写入文件，kill 只丢当前任务与当前点，不
 损坏已入库记录。
 
 不 import mcp SDK：worker 只依赖执行核心与 Facade/Config（与 sidecar

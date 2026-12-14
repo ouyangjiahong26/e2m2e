@@ -1,4 +1,4 @@
-"""catalog_sweep 参数扫描编排：逐点复用统一 Rust 族生成（ADR 0029/0031）。
+"""驻留轨道参数扫描与单族延拓共用编排（ADR 0029、ADR 0031、ADR 0087）。
 
 网格展开（把参数空间展开成参数点序列）在接口层完成，接口层持有请求
 模型的取值范围。本模块只做逐点执行与失败语义：单点硬失败捕获为带标记
@@ -20,24 +20,26 @@ from ..status import ConvergenceState, FailureCause
 from .family import (
     design_axial_family,
     design_direct_prograde_orbit_family,
+    design_dro_family,
+    design_figure_eight_family,
     design_halo_family,
     design_horseshoe_family,
     design_lissajous_family,
     design_long_period_orbit_family,
+    design_low_lunar_family,
     design_lyapunov_family,
     design_nrho_family,
+    design_resonant_orbit_family,
+    design_ring_family,
     design_short_period_orbit_family,
     design_vertical_family,
 )
 from .family.rust_generation import generate_rust_family_windows
 from .results import FamilyGenerationResult
 
-__all__ = ["FamilySweepPoint", "SweepPointResult", "run_family_sweep"]
+__all__ = ["FamilySweepPoint", "SweepPointResult", "run_family_sweep", "supported_orbit_types"]
 
-#: orbit_type 对应的族生成入口（kwargs 调用形式）。
-#: Facade.orbit_family_generation 另有位置参数形式的分派（既有调用约定，
-#: 测试断言精确位置参数），两处分派新增族时需同步。lissajous 走面内×
-#: 面外二维振幅网格逐点采样（每次调用自成一点，无窗口分组）。
+#: 每种族唯一的算法入口。单族任务与参数扫描都从这里分派。
 _ENTRIES = {
     "halo": design_halo_family,
     "nrho": design_nrho_family,
@@ -49,7 +51,17 @@ _ENTRIES = {
     "long_period_orbit": design_long_period_orbit_family,
     "horseshoe": design_horseshoe_family,
     "direct_prograde_orbit": design_direct_prograde_orbit_family,
+    "dro": design_dro_family,
+    "low_lunar_orbit": design_low_lunar_family,
+    "resonant_orbit": design_resonant_orbit_family,
+    "figure_eight": design_figure_eight_family,
+    "ring": design_ring_family,
 }
+
+
+def supported_orbit_types() -> frozenset[str]:
+    """返回单族延拓和批量扫描共同支持的族。"""
+    return frozenset(_ENTRIES)
 
 
 @dataclass(frozen=True)
@@ -188,7 +200,7 @@ def _run_single_point(point: FamilySweepPoint) -> SweepPointResult:
             point=point,
             status=ConvergenceState.FAILED,
             cause=FailureCause.INVALID_INPUT,
-            message=f"catalog_sweep 不支持族 {point.orbit_type!r}",
+            message=f"orbit_sweep 不支持族 {point.orbit_type!r}",
             result=None,
         )
     try:
@@ -213,7 +225,7 @@ def _run_single_point(point: FamilySweepPoint) -> SweepPointResult:
             cause=FailureCause.NONE,
             message="轨道族生成完成",
             family=raw,
-            requested_members=len(raw),
+            requested_members=point.n_orbits,
             generated_members=len(raw),
         )
     return SweepPointResult(

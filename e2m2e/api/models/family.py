@@ -1,4 +1,4 @@
-"""轨道族生成（orbit_family_generation）请求/响应模型与族条件值域表。"""
+"""驻留轨道族任务参数、详细结果与族条件值域表。"""
 
 from __future__ import annotations
 
@@ -21,8 +21,7 @@ from .ranges import NumericRange
 from .shared import _ApiModel
 
 __all__ = [
-    "FamilyGenerationRequest",
-    "FamilyGenerationResponse",
+    "OrbitFamilySpec",
 ]
 
 # ---------------------------------------------------------------------------
@@ -319,12 +318,12 @@ _FAMILY_OPTION_VALUES: Mapping[str, Mapping[str, tuple[str, ...]]] = MappingProx
 )
 
 
-class FamilyGenerationRequest(_ApiModel):
-    """轨道族生成输入（二档 Facade.orbit_family_generation）。
+class OrbitFamilySpec(_ApiModel):
+    """`design_orbit` 的 `orbit_family` 任务参数。
 
     公开参数用平动点统一术语（``libration_point``，1=L1 … 5=L5），由
     Facade 映射到各族算法参数。按 ``orbit_type`` 分派校验取值域
-    （与 ``DesignOrbitRequest`` 同构）：共线族中 halo、nrho、axial 与
+    （与 ``OrbitDesignTaskRequest`` 同构）：共线族中 halo、nrho、axial 与
     vertical 仅 L1/L2，lyapunov 支持 L1/L2/L3，lissajous 支持 L1 到 L5，
     三角族（short_period_orbit、long_period_orbit、horseshoe）仅 L4/L5，
     dro、direct_prograde_orbit 与 low_lunar_orbit 是月心族、resonant_orbit 是
@@ -510,7 +509,7 @@ class FamilyGenerationRequest(_ApiModel):
                     minimum_inclusive=False,
                 )
             elif point == 3:
-                # 共线点与 DesignOrbitRequest 的 Lissajous 振幅包络一致
+                # 共线点与 OrbitDesignTaskRequest 的 Lissajous 振幅包络一致
                 amp_range = NumericRange(0.0, 100000.0, minimum_inclusive=False)
             else:
                 amp_range = NumericRange(0.0, 7600.0, minimum_inclusive=False)
@@ -535,7 +534,7 @@ class FamilyGenerationRequest(_ApiModel):
             ranges["min_amplitude_km"] = amp_range
             ranges["max_amplitude_km"] = amp_range
         elif selection == "resonant_orbit":
-            # 与 DesignOrbitRequest 的 resonant_orbit 包络同源。不同共振比值的锚点
+            # 与 OrbitDesignTaskRequest 的 resonant_orbit 包络同源。不同共振比值的锚点
             # 分布不再取交集，设计者对不可达窗口收到结构化失败。
             amp_range = NumericRange(145000.0, 700000.0)
             ranges["min_amplitude_km"] = amp_range
@@ -592,7 +591,7 @@ class FamilyGenerationRequest(_ApiModel):
         return _FAMILY_FIELD_UNITS
 
     @model_validator(mode="after")
-    def _validate_orbit_type(self) -> FamilyGenerationRequest:
+    def _validate_orbit_type(self) -> OrbitFamilySpec:
         sel = self.orbit_type
         if sel not in _FAMILY_LIBRATION_POINT_RANGES:
             raise ValueError(
@@ -600,7 +599,7 @@ class FamilyGenerationRequest(_ApiModel):
             )
         invalid_fields = (
             self.model_fields_set - _FAMILY_COMMON_FIELDS - _FAMILY_SPECIFIC_FIELDS[sel]
-        )
+        ) - {"kind"}
         if invalid_fields:
             names = ", ".join(sorted(invalid_fields))
             raise ValueError(f"{sel} 不适用字段：{names}")
@@ -768,7 +767,7 @@ class FamilyGenerationRequest(_ApiModel):
         return self
 
 
-class FamilyGenerationResponse(_ApiModel, OrbitFamily):
+class OrbitFamilyDetails(_ApiModel, OrbitFamily):
     """轨道族生成响应。
 
     继承 ``OrbitFamily`` 保持既有成功返回的读取接口，同时由 Pydantic 在
@@ -793,6 +792,10 @@ class FamilyGenerationResponse(_ApiModel, OrbitFamily):
         description="分类学标签（ADR 0042）：全体成员实测 primary 标签的去重集合"
         "（规范字符串）。lissajous 等不在分类学内的族为空表",
     )
+    member_taxonomy_labels: list[str | None] = Field(
+        default_factory=list,
+        description="逐成员分类标签，与 orbits 一一对应。",
+    )
     requested_members: int
     generated_members: int
     family_id: str | None = Field(
@@ -800,13 +803,17 @@ class FamilyGenerationResponse(_ApiModel, OrbitFamily):
         description="生成批次标识（ADR 0045）：成员已逐条入库，整族经"
         " catalog_query(family_id=…) 查询。库关闭或无成员产出时为 None",
     )
+    record_ids: list[str] = Field(
+        default_factory=list,
+        description="逐成员写入轨道库后得到的记录标识。",
+    )
 
     def __iter__(self):
         """按 OrbitFamily 兼容语义迭代轨道成员。"""
         return iter(self.orbits)
 
     @model_validator(mode="after")
-    def validate_result_contract(self) -> FamilyGenerationResponse:
+    def validate_result_contract(self) -> OrbitFamilyDetails:
         """校验状态组合和成员计数。"""
         ResultStatus(self.status, self.cause, self.message)
         if self.generated_members != len(self.orbits):

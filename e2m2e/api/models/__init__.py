@@ -17,16 +17,15 @@ from .catalog import (
     CatalogQueryResponse,
     CatalogRecordResponse,
     CatalogRecordSummary,
-    CatalogSweepPointOutcome,
-    CatalogSweepRequest,
-    CatalogSweepResponse,
     CatalogTagRequest,
     CatalogTagResponse,
     CatalogTerminologyResponse,
+    OrbitSweepPointOutcome,
+    OrbitSweepTaskRequest,
 )
 from .control import ControlOrbitRequest, ControlOrbitResponse
-from .design import DesignOrbitRequest, DesignOrbitResponse
-from .family import FamilyGenerationRequest, FamilyGenerationResponse
+from .design import OrbitDesignTaskRequest
+from .family import OrbitFamilySpec
 from .low_thrust import (
     LowThrustFlybyInfo,
     LowThrustLegInfo,
@@ -40,6 +39,17 @@ from .mga import (
     MgaFlybyInfo,
     MissionArchitectureSearchRequest,
     MissionArchitectureSearchResponse,
+)
+from .orbit_design import (
+    DesignOrbitRequest,
+    DesignOrbitResponse,
+    DesignOrbitResult,
+    OrbitDesignMember,
+    OrbitDesignTrajectory,
+    OrbitFamilyDesignResponse,
+    OrbitFamilyTaskRequest,
+    OrbitSweepDesignResponse,
+    SingleOrbitDesignResponse,
 )
 from .propagation import PropagationRequest, PropagationResponse
 from .ranges import NumericRange
@@ -74,8 +84,19 @@ __all__ = [
     "RangeSpec",
     "ValidRangesResponse",
     "ResultResponse",
+    "OrbitDesignTaskRequest",
+    "OrbitFamilyTaskRequest",
+    "OrbitFamilySpec",
+    "OrbitSweepTaskRequest",
     "DesignOrbitRequest",
     "DesignOrbitResponse",
+    "DesignOrbitResult",
+    "OrbitDesignMember",
+    "OrbitDesignTrajectory",
+    "SingleOrbitDesignResponse",
+    "OrbitFamilyDesignResponse",
+    "OrbitSweepDesignResponse",
+    "OrbitSweepPointOutcome",
     "ControlOrbitRequest",
     "ControlOrbitResponse",
     "BplaneInfo",
@@ -99,8 +120,6 @@ __all__ = [
     "PropagationResponse",
     "SpacetimeTransformRequest",
     "SpacetimeTransformResponse",
-    "FamilyGenerationRequest",
-    "FamilyGenerationResponse",
     "CatalogQueryRequest",
     "CatalogRecordSummary",
     "CatalogQueryResponse",
@@ -113,7 +132,4 @@ __all__ = [
     "CatalogTerminologyResponse",
     "CatalogExportRequest",
     "CatalogExportResponse",
-    "CatalogSweepRequest",
-    "CatalogSweepPointOutcome",
-    "CatalogSweepResponse",
 ]

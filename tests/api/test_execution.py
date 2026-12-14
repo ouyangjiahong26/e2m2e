@@ -20,15 +20,20 @@ from e2m2e.api.models import (
     CatalogQueryRequest,
     CatalogQueryResponse,
     CatalogRecordResponse,
-    FamilyGenerationRequest,
-    FamilyGenerationResponse,
+    DesignOrbitRequest,
+    OrbitDesignMember,
+    OrbitFamilyDesignResponse,
 )
 from e2m2e.data.types.orbit import Orbit
 from e2m2e.status import ConvergenceState, FailureCause
 
 pytestmark = pytest.mark.interface
 
-_ARGS = {"orbit_type": "halo", "libration_point": 1}  # 能过 FamilyGenerationRequest 校验的最小参数
+_ARGS = {
+    "kind": "orbit_family",
+    "orbit_type": "halo",
+    "libration_point": 1,
+}  # 能过族任务校验的最小参数
 
 
 class _System:
@@ -49,17 +54,41 @@ def facade(tmp_path, monkeypatch) -> Facade:
     monkeypatch.setenv("E2M2E_CATALOG_DIR", str(tmp_path / "catalog"))
 
     class _StubFacade(Facade):
-        @mcp_exposed(request_model=FamilyGenerationRequest)
-        def orbit_family_generation(self, **params) -> FamilyGenerationResponse:
-            return FamilyGenerationResponse(
+        @mcp_exposed(request_model=DesignOrbitRequest)
+        def design_orbit(self, request: DesignOrbitRequest) -> OrbitFamilyDesignResponse:
+            return OrbitFamilyDesignResponse(
                 status=ConvergenceState.CONVERGED,
                 cause=FailureCause.NONE,
                 message="ok",
-                orbits=[_orbit(0.0, period=2.5), _orbit(10.0)],
+                members=[
+                    OrbitDesignMember(
+                        status=ConvergenceState.CONVERGED,
+                        cause=FailureCause.NONE,
+                        message="ok",
+                        orbit_type="halo",
+                        orbit={
+                            "states": _orbit(0.0, period=2.5).states,
+                            "times": [0.0, 0.5, 1.0],
+                            "period": 2.5,
+                        },
+                    ),
+                    OrbitDesignMember(
+                        status=ConvergenceState.CONVERGED,
+                        cause=FailureCause.NONE,
+                        message="ok",
+                        orbit_type="halo",
+                        orbit={
+                            "states": _orbit(10.0).states,
+                            "times": [0.0, 0.5, 1.0],
+                            "period": None,
+                        },
+                    ),
+                ],
                 family_type="halo",
-                system=_System(),
+                system={"mu": _System.mu},
                 requested_members=2,
                 generated_members=2,
+                failed_members=0,
             )
 
         @mcp_exposed(request_model=CatalogQueryRequest)
@@ -120,17 +149,15 @@ def test_preflight_unknown_tool_and_bad_dtype(facade):
 
 def test_binary_tool_frames_and_placeholder(facade):
     """声明 dtype 且工具在帧清单内：数组出帧，信封字段 None 占位。"""
-    env, frames = execution.execute_tool(
-        facade, "orbit_family_generation", _ARGS, binary_dtype="f32"
-    )
+    env, frames = execution.execute_tool(facade, "design_orbit", _ARGS, binary_dtype="f32")
     assert env["status"] == "ok"
     assert len(frames) == 2
     # binary_frames 计数是 sidecar 协议字段，核心不掺入
     assert "binary_frames" not in env
-    orbits = env["data"]["orbits"]
-    assert [o["states"] for o in orbits] == [None, None]
-    assert [o["period"] for o in orbits] == [2.5, None]
-    assert env["data"]["mu"] == pytest.approx(1.215e-2)
+    orbits = [member["orbit"] for member in env["data"]["members"]]
+    assert [orbit["states"] for orbit in orbits] == [None, None]
+    assert [orbit["period"] for orbit in orbits] == [2.5, None]
+    assert env["data"]["system"]["mu"] == pytest.approx(1.215e-2)
     arr0, dtype, _ = decode_frame(frames[0])
     assert dtype == "f32"
     np.testing.assert_allclose(arr0, np.arange(18, dtype=float).reshape(3, 6).astype(np.float32))
@@ -145,7 +172,7 @@ def test_dtype_on_non_frame_tool_is_ignored(facade):
 
 
 def test_invalid_params_yields_error_envelope(facade):
-    env, frames = execution.execute_tool(facade, "orbit_family_generation", {"libration_point": 99})
+    env, frames = execution.execute_tool(facade, "design_orbit", {**_ARGS, "libration_point": 99})
     assert env["status"] == "error"
     assert env["error"]["code"] == "INVALID_PARAMS"
     assert frames == []
@@ -206,7 +233,8 @@ def test_progress_callback_reaches_accepting_method(tmp_path, monkeypatch):
     族生成的回调是 Facade 阶段级使用（起止两端上报，不向算法层原样传递），
     所以直接观测回调被触发（先例：tests/api/test_facade_progress.py）。
     """
-    import e2m2e.algorithm.family as family_pkg
+    import e2m2e.algorithm.catalog_sweep as family_sweep
+    from e2m2e.algorithm.results import FamilyGenerationResult
 
     class _FakeFamily:
         family_type = "dro"
@@ -222,13 +250,23 @@ def test_progress_callback_reaches_accepting_method(tmp_path, monkeypatch):
         def __len__(self) -> int:
             return len(self.orbits)
 
-    monkeypatch.setattr(family_pkg, "design_dro_family", lambda *a, **k: _FakeFamily())
+    def fake_family(*args, **kwargs):
+        return FamilyGenerationResult(
+            status=ConvergenceState.CONVERGED,
+            cause=FailureCause.NONE,
+            message="ok",
+            family=_FakeFamily(),
+            requested_members=0,
+            generated_members=0,
+        )
+
+    monkeypatch.setitem(family_sweep._ENTRIES, "dro", fake_family)
     seen: list[float] = []
     facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
     env, _ = execution.execute_tool(
         facade,
-        "orbit_family_generation",
-        {"orbit_type": "dro", "n_orbits": 2},
+        "design_orbit",
+        {"kind": "orbit_family", "orbit_type": "dro", "n_orbits": 2},
         progress_callback=lambda fraction, message=None: seen.append(fraction),
     )
     assert env["status"] == "ok"

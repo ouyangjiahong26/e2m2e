@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from api.request_helpers import single_orbit_request as _orbit_design_request
 from e2m2e.api.facade import Facade
 from e2m2e.data.constants import Datum
 from e2m2e.data.constants.bodies import MOON
@@ -261,24 +262,26 @@ class TestDesignResponse:
         import e2m2e.algorithm.design as design
 
         monkeypatch.setattr(design, "design_orbit", lambda *args, **kwargs: _make_design_result())
-        response = Facade().design_orbit(orbit_type="dro")
+        response = Facade().design_orbit(_orbit_design_request(orbit_type="dro"))
+        member = response.members[0]
+        details = member.orbit.model_dump()
 
         assert response.status is ConvergenceState.CONVERGED
-        assert response.cause is FailureCause.NONE
-        assert response.initial_state == [0.0] * 6
-        assert response.states[1] == [1.0, 1.0, 1.0, 0.1, 0.1, 0.1]
-        assert response.times == [0.0, 1.234]
-        assert response.mu == pytest.approx(Datum.DE421.mu)
-        assert response.orbit_class is None
-        assert response.ephemeris is not None
-        assert response.ephemeris["position_km"] == [
+        assert member.cause is FailureCause.NONE
+        assert details["initial_state"] == [0.0] * 6
+        assert details["states"][1] == [1.0, 1.0, 1.0, 0.1, 0.1, 0.1]
+        assert details["times"] == [0.0, 1.234]
+        assert details["mu"] == pytest.approx(Datum.DE421.mu)
+        assert details["orbit_class"] is None
+        assert details["ephemeris"] is not None
+        assert details["ephemeris"]["position_km"] == [
             [0.0, 1.0, 2.0],
             [3.0, 4.0, 5.0],
             [6.0, 7.0, 8.0],
         ]
-        assert response.ephemeris["velocity_mps"] == [[1000.0, 1000.0, 1000.0]] * 3
-        assert response.ephemeris["times_jd_tdb"] is None
-        assert set(response.ephemeris) == {
+        assert details["ephemeris"]["velocity_mps"] == [[1000.0, 1000.0, 1000.0]] * 3
+        assert details["ephemeris"]["times_jd_tdb"] is None
+        assert set(details["ephemeris"]) == {
             "year",
             "month",
             "day",
@@ -297,12 +300,11 @@ class TestDesignResponse:
         result = _make_design_result()
         result.ephemeris = _make_ephemeris(with_jd=True)
         monkeypatch.setattr(design, "design_orbit", lambda *args, **kwargs: result)
-        response = Facade().design_orbit(orbit_type="dro")
+        response = Facade().design_orbit(_orbit_design_request(orbit_type="dro"))
+        ephemeris = response.members[0].orbit.ephemeris
 
-        assert response.ephemeris is not None
-        assert response.ephemeris["times_jd_tdb"] == pytest.approx(
-            [2460310.0, 2460310.5, 2460311.0]
-        )
+        assert ephemeris is not None
+        assert ephemeris["times_jd_tdb"] == pytest.approx([2460310.0, 2460310.5, 2460311.0])
 
     def test_allows_missing_system_mu(self, monkeypatch):
         import e2m2e.algorithm.design as design
@@ -310,7 +312,8 @@ class TestDesignResponse:
         monkeypatch.setattr(
             design, "design_orbit", lambda *args, **kwargs: _make_design_result(with_system=False)
         )
-        assert Facade().design_orbit(orbit_type="dro").mu is None
+        response = Facade().design_orbit(_orbit_design_request(orbit_type="dro"))
+        assert response.members[0].orbit.mu is None
 
     def test_translates_correction_method(self, monkeypatch):
         import e2m2e.algorithm.design as design
@@ -318,9 +321,9 @@ class TestDesignResponse:
         result = _make_design_result()
         result.correction_method = "segmented"
         monkeypatch.setattr(design, "design_orbit", lambda *args, **kwargs: result)
-        response = Facade().design_orbit(orbit_type="dro")
+        response = Facade().design_orbit(_orbit_design_request(orbit_type="dro"))
 
-        assert response.correction_method == "segmented"
+        assert response.members[0].orbit.correction_method == "segmented"
 
     def test_translates_measured_orbit_class_for_earth_orbit(self, monkeypatch):
         import e2m2e.algorithm.design as design
@@ -329,11 +332,11 @@ class TestDesignResponse:
         result.cr3bp_orbit = None
         result.orbit_class = "low_earth_orbit"
         monkeypatch.setattr(design, "design_orbit", lambda *args, **kwargs: result)
-        response = Facade().design_orbit(orbit_type="low_earth_orbit")
+        response = Facade().design_orbit(_orbit_design_request(orbit_type="low_earth_orbit"))
 
-        assert response.orbit_class == "low_earth_orbit"
-        assert response.taxonomy_labels == []
-        assert response.mu is None
+        assert response.members[0].orbit.orbit_class == "low_earth_orbit"
+        assert response.members[0].taxonomy_labels == []
+        assert response.members[0].orbit.mu is None
 
     def test_low_lunar_direction_reaches_algorithm(self, monkeypatch):
         """#874：低月轨方向经请求模型传到算法入口。"""
@@ -347,7 +350,9 @@ class TestDesignResponse:
 
         monkeypatch.setattr(design, "design_orbit", fake_design)
         response = Facade().design_orbit(
-            orbit_type="low_lunar_orbit", direction="retrograde", duration=864000.0
+            _orbit_design_request(
+                orbit_type="low_lunar_orbit", direction="retrograde", duration=864000.0
+            )
         )
 
         assert captured["request"].orbit_type == "low_lunar_orbit"
