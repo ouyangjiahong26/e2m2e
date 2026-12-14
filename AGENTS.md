@@ -147,7 +147,7 @@ make clean-tests
 - 构建与版本：`pyproject.toml`、`Cargo.toml`、`Cargo.lock`、`Makefile`、`rust-toolchain.toml`、`.python-version`、`uv.lock`。
 - 发行与许可：`.github/workflows/ci.yml`（检查、构建与发版）、`.github/rulesets/main.json`（默认分支保护）、`docs/release.rst`（发版流程与平台矩阵）、`LICENSE`（Apache-2.0，含 levelset 的 ACM 非商业豁免，ADR 0085）、`NOTICE`（第三方组件声明）。
 - 门禁与测试基础设施：`scripts/check_layer_imports.py`、`scripts/check_deleted_dir_refs.py`、`scripts/check_doc_quotes.py`、`scripts/check_doc_style.py`、`scripts/check_rust_abi_sync.py`、`scripts/check_release_version.py`、`ci/bot-review.sh`、`docs/agents/pr-status.sh`、`ci/clean_workspace_target.sh`、`ci/release/validate.py`、`ci/release/publish.py`、`ci/release/smoke.py`、`ci/release/check_smoke_evidence.py`、`tests/conftest.py`、`tests/marker_audit.py`、`tests/kernel_helpers.py`、`tests/_meta/`。
-- 维护规则：`README.md`、`CONTRIBUTING.md`、`GLOSSARY.md`、`CHANGELOG.md`、`docs/adr/README.md`。`docs/agents/` 下的配置见上文“Agent 协议”节。
+- 维护规则：`README.md`、`CONTRIBUTING.md`、`GLOSSARY.md`、`CHANGELOG.md`、`docs/adr/README.md`。`README.md` 是简体中文正文，`README_en.md`、`README_zh-TW.md`、`README_ja.md`、`README_ko.md`、`README_ru.md`、`README_fr.md`、`README_de.md`、`README_es.md`、`README_pt.md`、`README_ar.md` 是同一正文的各语言译文，顶部语言行与徽标行保持一致，徽标文案按语言本地化，链接、顺序与行数一致，改正文或链接时同步全部版本。`docs/agents/` 下的配置见上文“Agent 协议”节。
 
 ## Runtime/Tooling Preferences
 
