@@ -241,3 +241,11 @@ frames: Y_bar / fate ids / t_escape / min selenocentric / min geocentric).
    line 1419, probe window), Table 4 bands bracket the #578 nominal
    resonance ladder, CG open-gateway note T_moon(a_moon, 0) = 3 < C1 (exact
    root-finding convention).
+
+## Revision (2026-12-14): relocation to e2m2e-spatiography
+
+**Status**: Implementation moved to the standalone repository; the decisions above remain as the historical design record.
+
+The spatiography capability described in this ADR moved to the standalone GitHub repository `ouyangjiahong26/e2m2e-spatiography` (issue #878). The new repository owns the six `spatiography_*` tools, the `Spatiography` class, request and response models, algorithm modules, tests, cartography scripts, guide, partition research plans, glossary entries and the four DA CSV files. The main e2m2e repository removes the `Spatiography` class, its exports, tool-surface entries and the `spatiography_dynamical_map` sidecar binary-frame contract.
+
+e2m2e retains the Rust numerical kernels and the `e2m2e-da` / `dace-rs` DA primitives for the new repository to depend on. `soi_laplace_moon` with `PrimerConstants` and `PRIMER_DEFAULTS` moves to `e2m2e/algorithm/scales.py` and `e2m2e/data/constants/primer.py`, so the patched-conic (PCN) transfer path no longer depends on the spatiography package. The new repository imports and re-exports that shared function.

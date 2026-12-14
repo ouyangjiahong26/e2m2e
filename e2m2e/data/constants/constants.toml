@@ -155,7 +155,7 @@ naif_id = { value = 999, source = "NAIF" }
 DE440 = { value = 975.500000, source = "DE440" }
 
 # -----------------------------------------------------------------------------
-# Primer 常数集（spatiography 专用）。
+# Primer 常数集（通用尺度与分区分析）。
 #
 # Rosengren et al. 2026《The Astrodynamics Primer on Cislunar and Translunar
 # Space》§5 采用的自洽常数集（GM 取 JPL/NAIF SPICE，月球平均根数取 Simon et al.

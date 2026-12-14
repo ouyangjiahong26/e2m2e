@@ -106,7 +106,7 @@ class TestPcnDepartureFeasibility:
     """出发模式月交会可行域门禁（#698）：撞月/远距离飞越不得冒报 CONVERGED。
 
     门禁判据（Patched-conic）：近月点半径须在月面以上，且网格最近月心距离须落在
-    月球影响球（Laplace–Tisserand 代理，spatiography 复算值 66010 km）以内。
+    月球影响球（Laplace–Tisserand 代理，通用尺度复算值 66010 km）以内。
     不可行解仍回显 B-plane / 渐近线，供调用方诊断。
     """
 

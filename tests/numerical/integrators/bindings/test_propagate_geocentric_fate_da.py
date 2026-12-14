@@ -14,14 +14,15 @@ import math
 
 import numpy as np
 import pytest
-from kernel_helpers import requires_native_symbols
-
-from e2m2e.algorithm.spatiography.cartography import (
+from fate_da_helpers import (
     ECLIPSE_EPOCH_SCENARIO,
     elements_to_state,
+    hill_radius_earth,
+    hill_radius_moon,
 )
-from e2m2e.algorithm.spatiography.constants import PRIMER_DEFAULTS as C
-from e2m2e.algorithm.spatiography.scales import hill_radius_earth, hill_radius_moon
+from kernel_helpers import requires_native_symbols
+
+from e2m2e.data.constants import PRIMER_DEFAULTS as C
 from e2m2e.integrators import (
     da_init_py,
     evaluate_geocentric_fate_da_py,

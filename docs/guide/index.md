@@ -17,7 +17,6 @@
 | 做站保蒙特卡洛与 Delta v 统计 | [轨道保持](/guide/station-keeping.html) |
 | 设计脉冲、借力、低能或低推力转移 | [转移设计](/guide/transfer.html) |
 | 把结果数据入库、查询、标注、导出 | [轨道库](/guide/catalog.html) |
-| 判断状态落在哪个地月区域 | [空间分区](/guide/spatiography.html) |
 | 在惯性系、会合系与 EPPR 之间转状态 | [坐标转换](/guide/coordinates.html) |
 
 ## 集成与深入

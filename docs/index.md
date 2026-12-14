@@ -14,8 +14,8 @@ features:
     details: Halo、NRHO、DRO、Lyapunov、L4/L5 李萨如等周期与拟周期族的星历修正，返回可直接使用的地月系状态与标称星历。
   - title: 转移与架构搜索
     details: 霍曼、月借力、弱稳定边界、打靶拼接与低推力预设计，支持多段借力链的网格搜索。
-  - title: 轨道库与分区
-    details: 设计结果一轨一记录入库，按族、平动点与标签查询。地月空间分区、区间分类与共振分析结果。
+  - title: 轨道库
+    details: 设计结果一轨一记录入库，按族、平动点与标签查询。
   - title: 四种调用方式
     details: 进程内 Python、CLI、MCP 服务端与 GUI sidecar 共用同一份工具面，参数模型与描述同源。
 ---
@@ -43,7 +43,7 @@ features:
 />
 <VPCard
   title="参考"
-  desc="Facade、Catalog、Spatiography 与算法层的签名、字段与取值"
+  desc="Facade、Catalog 与算法层的签名、字段与取值"
   link="/reference/"
 />
 

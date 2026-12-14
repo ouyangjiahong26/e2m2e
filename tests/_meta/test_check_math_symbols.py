@@ -129,7 +129,6 @@ def test_scan_surface_covers_named_carriers():
         "docs/adr/0048-ephemeris-datum-gm-pairing.md",
         "e2m2e/algorithm/transfer/sims_flanagan.py",
         "tests/algorithm/transfer/test_sep.py",
-        "scripts/diagnose_admissible_domain.py",
         "crates/e2m2e-integrators/src/multiple_shooting.rs",
         "examples/main_propagate.py",
         "tools/assets/README.md",

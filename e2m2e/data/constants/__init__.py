@@ -24,6 +24,7 @@ from .bodies import (
 from .datums import Datum
 from .primer import (
     PRIMER_CITATION,
+    PRIMER_DEFAULTS,
     PRIMER_EARTH_GM,
     PRIMER_EARTH_GM_SOURCE,
     PRIMER_EARTH_J2,
@@ -48,6 +49,7 @@ from .primer import (
     PRIMER_SUN_ECC_SOURCE,
     PRIMER_SUN_GM,
     PRIMER_SUN_GM_SOURCE,
+    PrimerConstants,
 )
 from .sources import ConstantSource
 from .universal import (
@@ -82,6 +84,7 @@ __all__ = [
     "NEPTUNE",
     "PLUTO",
     "PRIMER_CITATION",
+    "PRIMER_DEFAULTS",
     "PRIMER_EARTH_GM",
     "PRIMER_EARTH_GM_SOURCE",
     "PRIMER_EARTH_J2",
@@ -106,6 +109,7 @@ __all__ = [
     "PRIMER_SUN_ECC_SOURCE",
     "PRIMER_SUN_GM",
     "PRIMER_SUN_GM_SOURCE",
+    "PrimerConstants",
     "SATURN",
     "SECONDS_PER_DAY",
     "SECONDS_PER_JULIAN_YEAR",

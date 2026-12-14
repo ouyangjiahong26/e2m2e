@@ -15,7 +15,7 @@
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![cislunarspace.cn](https://img.shields.io/badge/cislunarspace.cn-%E5%9C%B0%E6%9C%88%E7%A9%BA%E9%97%B4%E5%85%A5%E9%97%A8%E6%8C%87%E5%8D%97-16213e)](https://cislunarspace.cn)
 
-e2m2e 是一个地月空间算法工具集。它把 Python 的任务编排、Rust 的数值计算和 SPICE 星历数据接在同一套接口上，用于轨道设计、传播、转移、轨道保持、坐标转换、轨道库和地月空间分区分析。
+e2m2e 是一个地月空间算法工具集。它把 Python 的任务编排、Rust 的数值计算和 SPICE 星历数据接在同一套接口上，用于轨道设计、传播、转移、轨道保持、坐标转换和轨道库。
 
 主要调用入口是 `Facade`。同一套工具也可以通过 CLI、MCP 或 GUI sidecar 使用。四种入口共享工具清单和请求模型，因此参数说明不需要分别维护。
 
@@ -26,7 +26,7 @@ e2m2e 是一个地月空间算法工具集。它把 Python 的任务编排、Rus
 - CR3BP 轨道设计和轨道族生成，包括 Halo、NRHO、DRO、Lyapunov、Lissajous、低月轨和近地轨道等类型。
 - 星历修正、轨道传播、状态转移矩阵、事件检测和高保真力模型。
 - Lambert、低能量转移、低推力预设计、MGA 网格搜索和转移链精化。
-- 轨道保持仿真、时空坐标转换、轨道 catalog 和地月空间分区分析。
+- 轨道保持仿真、时空坐标转换和轨道 catalog。
 
 e2m2e 的受支持使用方式要求先按安装指南准备 SPICE 内核。
 
@@ -91,7 +91,6 @@ print(result.initial_state)
 | 转移设计 | `Facade.transfer_design`、`Facade.low_thrust_preliminary` |
 | 轨道保持 | `Facade.control_orbit` |
 | 坐标和时空转换 | `Facade.spacetime_transform` |
-| 地月空间分区 | `Spatiography` |
 
 完整工具清单由 `tool_inventory(Facade())` 生成，不要在调用方复制一份固定清单。工具的请求模型同时生成 CLI 帮助和 MCP schema。
 
@@ -138,7 +137,7 @@ sidecar 与 MCP、CLI 使用相同的工具元数据和文本信封。大数组�
 
 ## 文档与源码
 
-文档站按任务组织，覆盖安装、轨道设计、传播、转移、轨道库、分区、坐标转换和排错：
+文档站按任务组织，覆盖安装、轨道设计、传播、转移、轨道库、坐标转换和排错：
 
 ```bash
 make docs

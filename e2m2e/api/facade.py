@@ -3,9 +3,8 @@
 ``Facade`` 留七个任务级能力（design_orbit/control_orbit/transfer_design/
 mission_architecture_search/low_thrust_preliminary/orbit_propagation/
 spacetime_transform）。``e2m2e.api.catalog.Catalog`` 承担轨道库
-数据管理与族生成。``e2m2e.api.spatiography.Spatiography`` 承担分区分析。
-``Facade`` 是组合根：``Facade().catalog`` / ``Facade().spatiography``
-向进程内调用方交出另外两类。唯一工具清单扫描 ``Facade().exposed_apis``，
+数据管理与族生成。``Facade`` 是组合根：``Facade().catalog`` 向进程内
+调用方交出轨道库类。唯一工具清单扫描 ``Facade().exposed_apis``，
 MCP/CLI/sidecar 都从这一份清单派生（ADR 0014 决策 2，扫描根由
 ADR 0043 拓宽）。方法带 ``mcp_exposed`` 元数据。算法层保留细粒度 API
 （专家用）。
@@ -341,9 +340,8 @@ class Facade:
     """任务级入口与暴露类组合根（ADR 0043 决策 1）。
 
     ``Facade(config=Config(...))`` 构造注入配置（ADR 0014），只承载
-    任务级方法。轨道库与分区分析分别经 ``self.catalog`` /
-    ``self.spatiography`` 暴露（决策 2/3），工具清单经 ``exposed_apis``
-    跨类扫描（决策 5）。
+    任务级方法。轨道库经 ``self.catalog`` 暴露（决策 2），工具清单经
+    ``exposed_apis`` 跨类扫描（决策 5）。分区分析已迁出到独立包。
     """
 
     def __init__(self, config: Config | None = None) -> None:
@@ -353,13 +351,11 @@ class Facade:
             config: 运行配置（api/config.py Config），缺省从环境变量读。
         """
         self._config = config or Config()
-        # 懒导入避免 facade 与 catalog/spatiography 之间的模块级循环
-        # （两类从本模块取 mcp_exposed 与共享翻译小件）。
+        # 懒导入避免 facade 与 catalog 之间的模块级循环
+        # （轨道库类从本模块取 mcp_exposed 与共享翻译小件）。
         from .catalog import Catalog
-        from .spatiography import Spatiography
 
         self.catalog = Catalog(self._config)
-        self.spatiography = Spatiography()
 
     @property
     def config(self) -> Config:
@@ -374,7 +370,7 @@ class Facade:
     @property
     def exposed_apis(self) -> tuple[Any, ...]:
         """暴露类实例全集（ADR 0043 决策 5，``tool_inventory`` 的扫描根）。"""
-        return (self, self.catalog, self.spatiography)
+        return (self, self.catalog)
 
     # ---- 一档任务（mcp_exposed=True）----
 
@@ -1097,7 +1093,7 @@ def tool_inventory(facade: Any) -> list[ToolInfo]:
     """返回对 MCP 暴露的工具及其元数据（多类扫描，ADR 0043 决策 5）。
 
     扫描根是暴露类实例全集：组合根（``Facade``）经 ``exposed_apis`` 给出
-    三类。无该属性的单一对象（测试桩、单独构造的领域类）按自身扫描。
+    任务入口与轨道库类。无该属性的单一对象（测试桩、单独构造的领域类）按自身扫描。
     清单仍单一来源，MCP/CLI/sidecar 的用法不变。
     """
     apis = getattr(facade, "exposed_apis", None) or (facade,)

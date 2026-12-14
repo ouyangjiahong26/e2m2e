@@ -17,7 +17,6 @@ export default sidebar({
         "transfer.md",
         "catalog.md",
         "catalog-service.md",
-        "spatiography.md",
         "coordinates.md",
       ],
     },

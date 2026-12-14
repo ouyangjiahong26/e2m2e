@@ -6,6 +6,7 @@ import pytest
 
 from e2m2e.data.constants import (
     PRIMER_CITATION,
+    PRIMER_DEFAULTS,
     PRIMER_EARTH_GM,
     PRIMER_EARTH_GM_SOURCE,
     PRIMER_EARTH_J2,
@@ -22,6 +23,7 @@ from e2m2e.data.constants import (
     PRIMER_SUN_ECC,
     PRIMER_SUN_GM,
     ConstantSource,
+    PrimerConstants,
 )
 
 pytestmark = pytest.mark.data
@@ -56,3 +58,10 @@ def test_primer_sources_are_registered():
 def test_primer_citation_names_the_primer():
     assert "Rosengren" in PRIMER_CITATION
     assert "Primer" in PRIMER_CITATION
+
+
+def test_primer_defaults_assembles_the_primer_set():
+    assert isinstance(PRIMER_DEFAULTS, PrimerConstants)
+    assert PRIMER_DEFAULTS.moon_a_km == pytest.approx(PRIMER_MOON_A_KM)
+    assert PRIMER_DEFAULTS.moon_gm == pytest.approx(PRIMER_MOON_GM)
+    assert PRIMER_DEFAULTS.earth_gm == pytest.approx(PRIMER_EARTH_GM)

@@ -47,20 +47,6 @@ from .ranges import RangeSpec as RangeSpec
 from .ranges import ValidRangesResponse as ValidRangesResponse
 from .shared import OrbitError, ResultResponse, propagation_failure_details
 from .spacetime import SpacetimeTransformRequest, SpacetimeTransformResponse
-from .spatiography import (
-    SpatiographyAtlasRequest,
-    SpatiographyAtlasResponse,
-    SpatiographyBoundariesRequest,
-    SpatiographyBoundariesResponse,
-    SpatiographyClassifyRequest,
-    SpatiographyClassifyResponse,
-    SpatiographyIntervalClassifyRequest,
-    SpatiographyIntervalClassifyResponse,
-    SpatiographyMapRequest,
-    SpatiographyMapResponse,
-    SpatiographyScalesRequest,
-    SpatiographyScalesResponse,
-)
 from .transfer import (
     BplaneInfo as BplaneInfo,
 )
@@ -130,16 +116,4 @@ __all__ = [
     "CatalogSweepRequest",
     "CatalogSweepPointOutcome",
     "CatalogSweepResponse",
-    "SpatiographyScalesRequest",
-    "SpatiographyScalesResponse",
-    "SpatiographyClassifyRequest",
-    "SpatiographyClassifyResponse",
-    "SpatiographyIntervalClassifyRequest",
-    "SpatiographyIntervalClassifyResponse",
-    "SpatiographyBoundariesRequest",
-    "SpatiographyBoundariesResponse",
-    "SpatiographyAtlasRequest",
-    "SpatiographyAtlasResponse",
-    "SpatiographyMapRequest",
-    "SpatiographyMapResponse",
 ]

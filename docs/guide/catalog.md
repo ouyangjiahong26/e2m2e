@@ -105,4 +105,3 @@ print(deleted.deleted)
 
 需要直接使用公共基线数据时，见[轨道数据服务](/guide/catalog-service.html)，它提供只读查询接口与整包下载。
 
-下一步：[空间分区](/guide/spatiography.html)。

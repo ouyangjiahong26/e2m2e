@@ -15,7 +15,7 @@
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![cislunarspace.cn](https://img.shields.io/badge/cislunarspace.cn-%EA%B0%80%EC%9D%B4%EB%93%9C-16213e)](https://cislunarspace.cn)
 
-e2m2e는 시스루나 공간 알고리즘 도구 모음입니다. Python의 작업 편성, Rust의 수치 계산, SPICE 천체력 데이터를 하나의 인터페이스로 묶어 궤도 설계, 전파, 전이, 궤도 유지, 좌표 변환, 궤도 카탈로그, 시스루나 공간 영역 분석을 다룹니다.
+e2m2e는 시스루나 공간 알고리즘 도구 모음입니다. Python의 작업 편성, Rust의 수치 계산, SPICE 천체력 데이터를 하나의 인터페이스로 묶어 궤도 설계, 전파, 전이, 궤도 유지, 좌표 변환, 궤도 카탈로그를 다룹니다.
 
 주요 진입점은 `Facade`입니다. 같은 도구는 CLI, MCP, GUI sidecar에서도 사용할 수 있습니다. 네 진입점은 하나의 도구 목록과 요청 모델을 공유하므로 인자 설명을 따로 유지하지 않습니다.
 
@@ -26,7 +26,7 @@ Python 프로그램, 명령줄, MCP 클라이언트에서 시스루나 궤도 �
 - CR3BP 궤도 설계와 궤도 패밀리 생성. Halo, NRHO, DRO, Lyapunov, Lissajous, 저월 궤도, 지구 근접 궤도 유형을 포함합니다.
 - 천체력 보정, 궤도 전파, 상태 전이 행렬, 이벤트 검출, 고정밀 힘 모델.
 - Lambert, 저에너지 전이, 저추력 예비 설계, MGA 격자 탐색, 전이 체인 정밀화.
-- 궤도 유지 시뮬레이션, 시공간 좌표 변환, 궤도 카탈로그, 시스루나 공간 영역 분석.
+- 궤도 유지 시뮬레이션, 시공간 좌표 변환, 궤도 카탈로그.
 
 e2m2e의 지원되는 사용 방식은 설치 안내에 따라 SPICE 커널을 먼저 준비해야 합니다.
 
@@ -91,7 +91,6 @@ print(result.initial_state)
 | 전이 설계 | `Facade.transfer_design`, `Facade.low_thrust_preliminary` |
 | 궤도 유지 | `Facade.control_orbit` |
 | 좌표와 시공간 변환 | `Facade.spacetime_transform` |
-| 시스루나 공간 영역 분석 | `Spatiography` |
 
 전체 도구 목록은 `tool_inventory(Facade())`가 생성합니다. 호출 측에서 고정 목록을 복제하지 않습니다. 도구의 요청 모델은 CLI 도움말과 MCP 스키마를 함께 생성합니다.
 
@@ -138,7 +137,7 @@ sidecar는 MCP, CLI와 같은 도구 메타데이터와 텍스트 봉투를 씁�
 
 ## 문서와 소스 구성
 
-문서 사이트는 작업 단위로 구성하며 설치, 궤도 설계, 전파, 전이, 궤도 카탈로그, 영역 분석, 좌표 변환, 문제 해결을 다룹니다.
+문서 사이트는 작업 단위로 구성하며 설치, 궤도 설계, 전파, 전이, 궤도 카탈로그, 좌표 변환, 문제 해결을 다룹니다.
 
 ```bash
 make docs
