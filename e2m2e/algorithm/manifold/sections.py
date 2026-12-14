@@ -21,8 +21,17 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+    from typing import Protocol
+
     from ..dynamics.cr3bp_system import CR3BPSystem
-    from .manifolds import ManifoldTube
+
+    class _Trajectory(Protocol):
+        times: np.ndarray
+        states: np.ndarray
+
+    class _TrajectoryContainer(Protocol):
+        trajectories: Sequence[_Trajectory]
 
 
 @dataclass
@@ -233,7 +242,7 @@ class PoincareSection:
             description=f"periapsis(center={center})",
         )
 
-    def crossings(self, tube: ManifoldTube) -> SectionCrossings:
+    def crossings(self, tube: _TrajectoryContainer) -> SectionCrossings:
         """检测流形管中所有流形弧的截面穿越
 
         Args:

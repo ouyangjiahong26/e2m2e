@@ -5,10 +5,12 @@
 - 近拱点穿越态 r·v 残差 < 1e-8
 """
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
-from e2m2e.algorithm.manifold import ManifoldKind, ManifoldTube, PoincareSection, SectionCrossings
+from e2m2e.algorithm.manifold import PoincareSection, SectionCrossings
 from e2m2e.data.types.orbit import Orbit
 from tests.algorithm.dro_seed import DRO_PERIOD, DRO_VY0, DRO_X0
 
@@ -18,12 +20,10 @@ pytestmark = pytest.mark.orchestration
 # DRO 种子来自 tests.algorithm.dro_seed（单一来源），用于绕月弧的近拱点检测
 
 
-def _make_tube(states, times, system) -> ManifoldTube:
-    """把单条轨迹包装成 ManifoldTube 以便调用 crossings()。"""
+def _make_tube(states, times, system) -> SimpleNamespace:
+    """把单条轨迹包装成带 trajectories 的容器，以便调用 crossings()。"""
     arc = Orbit(states=states, times=times, system=system)
-    return ManifoldTube(
-        orbit=arc, kind=ManifoldKind.UNSTABLE, branch="+", epsilon=0.0, trajectories=[arc]
-    )
+    return SimpleNamespace(trajectories=[arc])
 
 
 class TestSectionConstruction:

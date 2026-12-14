@@ -1,16 +1,14 @@
 """转移轨道设计。
 
-按数学类型组织（ADR 0011 迁移，源：``transfer/``）：脉冲路径（lambert/
-three_body_lambert/multi_impulse）、自然动力学路径（low_energy/manifold，
-覆盖引力辅助数学内核）、低推力路径（low_thrust/）、任务层（search/
-optimize/porkchop）。
+按数学类型组织（ADR 0011 迁移）：脉冲路径（lambert/three_body_lambert/
+multi_impulse）、自然动力学路径（LGA/WSB 与共享截面）、低推力路径和
+任务层编排。
 
 编排器在 ``orchestrator.py``（接收 transfer_type：hohmann/
 lunar_gravity_assist/weak_stability_boundary/low_thrust/patched_conic，
 按枚举选路径组合底层数学模块）。结果接口 dataclass 与
 top-N / state_frame 常量在 ``contracts.py``。包入口是纯 re-export 惰性
-门面：子模块按首次访问加载，导入本包不再触发全部 33 个子模块的急切
-加载。
+门面：子模块按首次访问加载，导入本包不触发全部子模块的急切加载。
 
 已实现：hohmann 霍曼转移、lunar_gravity_assist 月球引力辅助、
 weak_stability_boundary 弱稳定边界转移、小推力转移、patched_conic 目标参数化
@@ -20,19 +18,6 @@ weak_stability_boundary 弱稳定边界转移、小推力转移、patched_conic 
 from __future__ import annotations
 
 __all__ = [
-    "TransferSearch",
-    "Transfer",
-    "TransferConfig",
-    "TransferOptimizationResult",
-    "DROTRONLPOptimizer",
-    "NLPOptimizationVariables",
-    "DEFAULT_MIN_DISTANCE_THRESHOLD_DU",
-    "load_orbit_from_json",
-    "optimize_transfer",
-    "optimize_with_copt",
-    "ImpulsivePropulsion",
-    "TerminalCondition",
-    "OrbitTerminal",
     "StateTerminal",
     "LambertSolution",
     "solve_lambert",
@@ -58,14 +43,6 @@ __all__ = [
     "flyby_node_constraints",
     "solve_minimax",
     "solve_square",
-    "PorkchopData",
-    "porkchop",
-    "ParetoFront",
-    "pareto_front",
-    "NSGA2Result",
-    "nsga2",
-    "MissionAssessment",
-    "SolutionDatabase",
     "ThreeBodyLambert",
     "TransferArc",
     "TransferSolution",
@@ -73,19 +50,10 @@ __all__ = [
     "Impulse",
     "MultiImpulseTransfer",
     "PrimerVectorReport",
-    "PatchCandidate",
-    "patch_manifolds",
-    "design_low_energy_transfer",
     "EngineConfig",
     "LowThrustSegment",
     "LowThrustShooting",
     "LowThrustShootingSolution",
-    "IndirectShootingConfig",
-    "IndirectShootingSolution",
-    "CartesianTarget",
-    "TransformedTarget",
-    "CoordinateTarget",
-    "solve_indirect_shooting",
     "LowThrustCollocation",
     "ThrustArc",
     "ThrustArcSequence",
@@ -198,8 +166,6 @@ _LAZY_EXPORTS = {
     "state_from_bplane": "bplane",
     "vinf_vector_from_asymptote": "bplane",
     "TransferArc": "config",
-    "TransferConfig": "config",
-    "TransferOptimizationResult": "config",
     "TransferSolution": "config",
     "MU_EARTH": "hohmann",
     "R_EARTH": "hohmann",
@@ -217,19 +183,10 @@ _LAZY_EXPORTS = {
     "LgaCandidate": "lga",
     "LgaSearchParams": "lga",
     "search_lga_trajectories": "lga",
-    "PatchCandidate": "low_energy",
-    "design_low_energy_transfer": "low_energy",
-    "patch_manifolds": "low_energy",
     "LowThrustCollocation": "lowthrust_collocation",
     "EngineConfig": "lowthrust_shooting",
     "LowThrustSegment": "lowthrust_shooting",
     "LowThrustShooting": "lowthrust_shooting",
-    "IndirectShootingConfig": "indirect_shooting",
-    "IndirectShootingSolution": "indirect_shooting",
-    "CartesianTarget": "indirect_shooting",
-    "TransformedTarget": "indirect_shooting",
-    "CoordinateTarget": "indirect_shooting",
-    "solve_indirect_shooting": "indirect_shooting",
     "LowThrustShootingSolution": "lowthrust_shooting",
     "FlybyEvaluation": "mga",
     "MgaCandidate": "mga",
@@ -241,7 +198,6 @@ _LAZY_EXPORTS = {
     "search_mga_chains": "mga",
     "MgaRefinementResult": "mga_refine",
     "refine_mga_chain": "mga_refine",
-    "MissionAssessment": "mission_assessment",
     "CoastArc": "multi_impulse",
     "Impulse": "multi_impulse",
     "MultiImpulseTransfer": "multi_impulse",
@@ -258,17 +214,10 @@ _LAZY_EXPORTS = {
     "flyby_node_constraints": "multisegment",
     "solve_minimax": "multisegment",
     "solve_square": "multisegment",
-    "NSGA2Result": "nsga2",
-    "nsga2": "nsga2",
     "PcnBplaneTarget": "pcn",
     "PcnSearchParams": "pcn",
     "PcnSolution": "pcn",
     "solve_pcn": "pcn",
-    "ParetoFront": "porkchop",
-    "PorkchopData": "porkchop",
-    "pareto_front": "porkchop",
-    "porkchop": "porkchop",
-    "ImpulsivePropulsion": "propulsion",
     "qlaw_guess": "qlaw",
     "rv_to_keplerian": "qlaw",
     "SpiralGuess": "sep",
@@ -289,10 +238,7 @@ _LAZY_EXPORTS = {
     "SimsFlanaganProblem": "sims_flanagan",
     "SimsFlanaganPropulsion": "sims_flanagan",
     "SimsFlanaganSolution": "sims_flanagan",
-    "SolutionDatabase": "solution_database",
-    "OrbitTerminal": "terminal",
     "StateTerminal": "terminal",
-    "TerminalCondition": "terminal",
     "ThreeBodyLambert": "three_body_lambert",
     "DEFAULT_THRUST_LEVELS": "thrust_arcs",
     "G0_MPS2": "thrust_arcs",
@@ -300,14 +246,6 @@ _LAZY_EXPORTS = {
     "ThrustArcSequence": "thrust_arcs",
     "controls_from_sequence": "thrust_arcs",
     "sequence_from_controls": "thrust_arcs",
-    "Transfer": "transfer",
-    "DROTRONLPOptimizer": "transfer_optimization",
-    "NLPOptimizationVariables": "transfer_optimization",
-    "optimize_transfer": "transfer_optimization",
-    "optimize_with_copt": "transfer_optimization",
-    "DEFAULT_MIN_DISTANCE_THRESHOLD_DU": "transfer_search",
-    "TransferSearch": "transfer_search",
-    "load_orbit_from_json": "transfer_search",
     "WsbCandidate": "wsb",
     "WsbSearchParams": "wsb",
     "search_wsb_trajectories": "wsb",

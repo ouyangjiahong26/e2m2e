@@ -1,9 +1,4 @@
-"""NLP 优化公共抽象。
-
-提供 :class:`NLPOptimizationVariables` 与 :class:`NLPSpec` 两个数据结构，
-作为 SciPy / COPT 后端与通用问题描述层之间的共享问题层：前者是 DRO 到 RO
-专用的变量元组，后者是求解器无关的 NLP 输入接口（#726）。
-"""
+"""求解器无关的 NLP 问题描述。"""
 
 from __future__ import annotations
 
@@ -15,44 +10,6 @@ import numpy as np
 
 if TYPE_CHECKING:
     from scipy.optimize import Bounds
-
-
-@dataclass
-class NLPOptimizationVariables:
-    """NLP 优化变量
-
-    优化变量: ``y = (alpha, T, t_ins)``，分别表示切向速度比、转移时间与
-    目标轨道上的插入时间。
-
-    Attributes:
-        alpha: 切向速度比
-        transfer_time: 转移时间 T
-        t_ins: 从轨道远地点到插入点的时间
-    """
-
-    alpha: float = 0.0
-    transfer_time: float = 0.0
-    t_ins: float = 0.0
-
-    def to_array(self) -> np.ndarray:
-        """转换为 numpy 数组。
-
-        Returns:
-            ``[alpha, transfer_time, t_ins]`` 一维数组。
-        """
-        return np.array([self.alpha, self.transfer_time, self.t_ins])
-
-    @classmethod
-    def from_array(cls, arr: np.ndarray) -> NLPOptimizationVariables:
-        """从 numpy 数组创建实例。
-
-        Args:
-            arr: ``[alpha, transfer_time, t_ins]`` 一维数组。
-
-        Returns:
-            对应的 :class:`NLPOptimizationVariables` 实例。
-        """
-        return cls(alpha=arr[0], transfer_time=arr[1], t_ins=arr[2])
 
 
 @dataclass(frozen=True)

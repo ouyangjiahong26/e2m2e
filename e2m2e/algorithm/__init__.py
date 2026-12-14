@@ -15,7 +15,7 @@ solver/）：①构造问题（选轨道族、定约束、选流形方向）②�
 - ``forces/``：力模型类（ForceModel/PhysicalModel 子类/推力）。
 - ``propagation.py``：轨道预报薄壳。
 - ``coordinate/``：坐标转换算法。
-- ``manifold/``：不变流形 + 庞加莱截面。
+- ``manifold/``：庞加莱截面。
 - ``torus/``：频闪映射意义下的不变环面构造、诊断与延拓
   （一维闭曲线 #842，三维环面曲面 #884，ADR 0063/0069）。
 - ``proximity/``：相对运动。

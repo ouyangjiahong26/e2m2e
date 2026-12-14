@@ -231,3 +231,17 @@ Benchmark script: `scripts/benchmark_transfer_search.py`, reproducible.
   (CHANGELOG Unreleased, BREAKING). Signatures, returned fields and the
   monkeypatch fallback detection are unchanged; `dispatch_grid_search` calls
   the local wrapper directly.
+
+## Revision (2026-12-14, issue #880)
+
+The DRO-to-RO transfer grid search and general optimization capability
+described here have been removed from the repository. `TransferSearch`,
+`Transfer`, `DROTRONLPOptimizer`, the general orbit terminals,
+`transfer_grid_search`, `transfer_geometry`, their bindings, tests, and
+benchmark script no longer exist. The removal follows finding C3 in the
+repository scope audit: these capabilities were not reachable from Facade,
+Catalog, or Spatiography. ABI version 43 accompanies the binding removal.
+
+WSB remains because it is part of the cislunar `transfer_design` task path.
+Historical sharing of scripts, Rayon, and the parallel-toggle convention with
+the removed grid search does not require preserving the old search capability.

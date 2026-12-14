@@ -27,7 +27,7 @@ extension-module = ["pyo3/extension-module"]
 pyo3 = { workspace = true }
 rayon = { workspace = true }
 e2m2e-forces = { path = "../e2m2e-forces", features = ["spice"] }
-# 非力任务设计模块（porkchop/wsb/流形等）自 e2m2e-forces 拆入 e2m2e-dyn
+# 非力任务设计模块（WSB、MEGNO、Q-law 等）自 e2m2e-forces 拆入 e2m2e-dyn
 # （ADR 0058），PyO3 绑定仍在本 crate。
 e2m2e-dyn = { path = "../e2m2e-dyn" }
 e2m2e-levelset = { path = "../e2m2e-levelset" }

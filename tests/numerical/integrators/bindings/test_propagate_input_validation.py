@@ -1,9 +1,8 @@
-"""传播与几何绑定的参数校验约定。
+"""传播绑定的参数校验约定。
 
 覆盖三类此前会穿越到 Python 的缺陷：低推力与分段入口对空 ``t_eval``
-的越界 panic、低推力入口对递减 ``t_eval`` 的静默空返回、几何入口对空
-轨迹的越界 panic。另固定 6D 主循环步数耗尽的错误语义，防止静默截断
-被当成成功结果。
+的越界 panic、低推力入口对递减 ``t_eval`` 的静默空返回。另固定 6D 主循环
+步数耗尽的错误语义，防止静默截断被当成成功结果。
 """
 
 from __future__ import annotations
@@ -17,9 +16,6 @@ pytest.importorskip("e2m2e._integrators")
 
 from e2m2e.integrators import (
     RkMethod,
-    compute_distance_series_py,
-    compute_min_distance_py,
-    detect_intersection_py,
     propagate_compiled,
     propagate_compiled_lowthrust,
     propagate_compiled_lowthrust_sensitivity,
@@ -121,26 +117,6 @@ def test_propagate_compiled_reports_step_exhaustion():
             _FORCES,
             1,
         )
-
-
-@pytest.mark.parametrize(
-    ("func", "args"),
-    [
-        (compute_distance_series_py, ([], [1.0, 0.0, 0.0, 0.0, 1.0, 0.0])),
-        (compute_min_distance_py, ([], [1.0, 0.0, 0.0, 0.0, 1.0, 0.0])),
-        (detect_intersection_py, ([], [1.0, 0.0, 0.0, 0.0, 1.0, 0.0], 1.0)),
-    ],
-)
-def test_geometry_rejects_empty_trajectory(func, args):
-    """空轨迹或空轨道采样应报 ValueError，而不是索引越界 panic。"""
-    with pytest.raises(ValueError):
-        func(*args)
-
-
-def test_geometry_rejects_empty_orbit_samples():
-    """空轨道采样与空轨迹同等对待。"""
-    with pytest.raises(ValueError):
-        compute_min_distance_py([*_Y0_6], [])
 
 
 @requires_native_symbols("propagate_segments_py")

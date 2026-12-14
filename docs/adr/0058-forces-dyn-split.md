@@ -41,3 +41,9 @@
 ## 修订记录
 
 - 2026-09-28：首次记录。
+- 2026-12-14，#880：删除没有任务工具入口的 `low_energy_patch`、`manifold`、
+  `porkchop`、`transfer_geometry` 与 `transfer_grid_search`，以及
+  `e2m2e-integrators` 中仅供这些路径使用的绑定。`e2m2e-dyn` 继续保留
+  cartography、fate_da、megno、pal_continuation、polynomial_flow、qlaw 与
+  wsb；不再需要的 `nalgebra` 依赖同时移除。地月转移和截面由 Python
+  算法层保留，不再依赖这里删除的流形管实现。

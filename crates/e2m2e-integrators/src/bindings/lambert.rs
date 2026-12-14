@@ -109,7 +109,7 @@ pub fn propagate_kepler_py(
     Ok(dict.into())
 }
 
-/// N×M 网格批量 Lambert 求解（porkchop 用）的 Python 接口。
+/// N×M 网格批量 Lambert 求解的 Python 接口。
 ///
 /// # 参数
 /// - `geometries` ：几何列表，每项 `[r0x, r0y, r0z, rfx, rfy, rfz]` （km）
