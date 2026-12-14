@@ -94,7 +94,7 @@ CI 作业面
      - 上传 PyPI 并创建或更新 Release
    * - report-checks
      - 派发
-     - 把八个必需作业的结果写成提交状态
+     - 把七个必需作业的结果写成提交状态
 
 `pages.yml` 在推送 master 后构建文档站并部署到 GitHub Pages。
 
