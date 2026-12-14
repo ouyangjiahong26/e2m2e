@@ -39,5 +39,11 @@ python3 ci/release/publish.py --release --dry-run --tag v5.13.0
 python3 ci/release/publish.py --plan --dry-run --tag v5.13.0 --dist dist
 ```
 
+用源文件写回 Release 正文并读回核验：
+
+```bash
+python3 ci/release/publish.py --release --tag v5.13.0
+```
+
 发布前，维护者核对 `smoke-release` 生成的证据目录，再手动批准 `publish` 作业。
 发布脚本只更新目标 tag 对应的 Release 和 wheel，不修改 tag。
