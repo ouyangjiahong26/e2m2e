@@ -624,7 +624,10 @@ class Catalog:
             raise _catalog_read_failed(exc) from exc
 
     def _ingest_sweep_outcome(
-        self, outcome: Any, family_request: Any
+        self,
+        outcome: Any,
+        family_request: Any,
+        member_rows: list[dict[str, Any]] | None = None,
     ) -> tuple[str | None, list[str]]:
         """扫描单点结果逐成员入库，返回批次和成员记录标识。"""
         result = outcome.result
@@ -639,6 +642,7 @@ class Catalog:
                 message=outcome.message,
                 requested_members=result.requested_members,
                 generated_members=result.generated_members,
+                rows=member_rows,
             )
         )
 
@@ -922,7 +926,28 @@ class Catalog:
         family_ids: list[str] = []
         failed = 0
         for plan, outcome in zip(points, raw_outcomes, strict=True):
-            family_id, record_ids = self._ingest_sweep_outcome(outcome, plan.family_request)
+            member_rows = None
+            if outcome.result is not None:
+                family = outcome.result.family
+                _, member_rows = catalog_ingest.family_member_rows(
+                    family,
+                    list(family.orbits),
+                    periodicity=family.metadata.get("periodicity", "periodic"),
+                    context="design_orbit",
+                    resonance_direction=(
+                        plan.family_request.resonance_direction
+                        if family.family_type == "resonant_orbit"
+                        else None
+                    ),
+                    direction=(
+                        plan.family_request.direction
+                        if family.family_type == "low_lunar_orbit"
+                        else None
+                    ),
+                )
+            family_id, record_ids = self._ingest_sweep_outcome(
+                outcome, plan.family_request, member_rows
+            )
             if family_id is not None:
                 family_ids.append(family_id)
             if outcome.result is None:
@@ -943,24 +968,9 @@ class Catalog:
                 )
             else:
                 family = outcome.result.family
-                _, member_labels = catalog_ingest.stamp_taxonomy_labels(
-                    family.family_type,
-                    family.orbits,
-                    periodicity=family.metadata.get("periodicity", "periodic"),
-                    context="design_orbit",
-                    resonance_direction=(
-                        plan.family_request.resonance_direction
-                        if family.family_type == "resonant_orbit"
-                        else None
-                    ),
-                    direction=(
-                        plan.family_request.direction
-                        if family.family_type == "low_lunar_orbit"
-                        else None
-                    ),
-                )
+                assert member_rows is not None
                 for index, orbit in enumerate(family.orbits):
-                    label = member_labels[index]
+                    label = member_rows[index]["taxonomy_label"]
                     members.append(
                         OrbitDesignMember(
                             status=ConvergenceState.CONVERGED,

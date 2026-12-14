@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from api.request_helpers import orbit_family_request as _orbit_family_request
 from api.request_helpers import orbit_sweep_request as _orbit_sweep_request
 from api.request_helpers import single_orbit_request as _orbit_design_request
+from e2m2e.api import catalog_ingest
 from e2m2e.api.catalog_ingest import build_design_record
 from e2m2e.api.config import Config
 from e2m2e.api.facade import Facade, mcp_tools, tool_inventory
@@ -845,6 +846,27 @@ class TestTagExport:
 
 
 class TestSweep:
+    def test_sweep_classifies_each_generated_family_once(self, monkeypatch):
+        original = catalog_ingest.stamp_taxonomy_labels
+        calls = 0
+
+        def counted(*args, **kwargs):
+            nonlocal calls
+            calls += 1
+            return original(*args, **kwargs)
+
+        monkeypatch.setattr(catalog_ingest, "stamp_taxonomy_labels", counted)
+        Facade().design_orbit(
+            _orbit_sweep_request(
+                orbit_types=["halo"],
+                libration_points=[1],
+                max_amplitudes_km=[2000.0],
+                n_orbits=1,
+            )
+        )
+
+        assert calls == 1
+
     def test_sweep_generates_records_for_grid(self):
         facade = Facade()
         response = facade.design_orbit(

@@ -522,6 +522,7 @@ class TestFacadeCallChains:
 
         sentinel = OrbitFamily(family_type=orbit_type.lower())
         calls = []
+        assert family_sweep._ENTRIES[orbit_type].__name__ == entry_name
 
         def fake_entry(*args, **kwargs):
             calls.append((args, kwargs))
@@ -550,11 +551,64 @@ class TestFacadeCallChains:
             "resonant_orbit",
         }
         if uses_libration_point:
-            assert args == (params.get("libration_point", 2),)
+            assert args == (expected_args[0],)
         else:
             assert args == ()
-        assert kwargs["n_orbits"] == 2
-        assert "sampling_mode" not in kwargs
+        expected_kwargs: dict[str, object] = {"n_orbits": 2}
+        if orbit_type == "nrho":
+            expected_kwargs.update(
+                north_south=expected_args[1],
+                perilune_height_max_km=expected_args[2],
+                continuation_direction="toward-moon",
+            )
+        elif orbit_type in {"axial", "vertical"}:
+            expected_kwargs.update(
+                max_amplitude_km=expected_args[1],
+                continuation_direction="increase-amplitude",
+            )
+        elif orbit_type == "lyapunov":
+            expected_kwargs.update(
+                min_amplitude_km=expected_args[1],
+                max_amplitude_km=expected_args[2],
+                continuation_direction="increase-amplitude",
+            )
+        elif orbit_type == "lissajous":
+            expected_kwargs.update(
+                amplitude_in_km=expected_args[1],
+                amplitude_out_km=expected_args[2],
+                phase_in=expected_args[3],
+                phase_out=expected_args[4],
+            )
+        elif orbit_type in {"short_period_orbit", "long_period_orbit", "horseshoe"}:
+            expected_kwargs.update(
+                min_amplitude_km=expected_args[1],
+                max_amplitude_km=expected_args[2],
+                continuation_direction="decrease-x0",
+                match_tolerance_km=50.0 if orbit_type == "horseshoe" else 20.0,
+            )
+        elif orbit_type in {"dro", "direct_prograde_orbit"}:
+            expected_kwargs.update(
+                min_amplitude_km=expected_args[0],
+                max_amplitude_km=expected_args[1],
+            )
+            if orbit_type == "direct_prograde_orbit":
+                expected_kwargs["continuation_direction"] = "decrease-x0"
+        elif orbit_type == "resonant_orbit":
+            expected_kwargs.update(
+                p=expected_args[0],
+                q=expected_args[1],
+                min_amplitude_km=expected_args[2],
+                max_amplitude_km=expected_args[3],
+                direction="retrograde",
+            )
+        else:
+            expected_kwargs.update(
+                north_south=expected_args[1],
+                min_x0_km=expected_args[2],
+                max_x0_km=expected_args[3],
+                continuation_direction="increase-x0",
+            )
+        assert kwargs == expected_kwargs
 
     def test_soft_failure_preserves_partial_family_and_status(self, monkeypatch):
         import e2m2e.algorithm.catalog_sweep as family_sweep
