@@ -29,6 +29,7 @@ from e2m2e.api.models import (  # noqa: E402
     DesignOrbitRequest,
     OrbitDesignMember,
     OrbitFamilyDesignResponse,
+    SingleOrbitDesignResponse,
 )
 from e2m2e.api.sidecar import handle_request, run_loop  # noqa: E402
 from e2m2e.data.types.orbit import Orbit  # noqa: E402
@@ -192,6 +193,38 @@ def test_orbit_family_requires_binary_dtype_for_sidecar_frames(facade):
     [line] = [json.loads(c) for c in chunks]
     assert line["status"] == "error"
     assert line["error"]["code"] == "INVALID_PARAMS"
+
+
+def test_single_design_can_return_inline_json_without_binary_dtype():
+    class _SingleFacade(Facade):
+        @mcp_exposed(request_model=DesignOrbitRequest)
+        def design_orbit(self, request: DesignOrbitRequest) -> SingleOrbitDesignResponse:
+            return SingleOrbitDesignResponse(
+                status=ConvergenceState.CONVERGED,
+                cause=FailureCause.NONE,
+                message="ok",
+                members=[
+                    OrbitDesignMember(
+                        status=ConvergenceState.CONVERGED,
+                        cause=FailureCause.NONE,
+                        message="ok",
+                        orbit_type="dro",
+                    )
+                ],
+            )
+
+    chunks = handle_request(
+        _SingleFacade(Config()),
+        {
+            "tool": "design_orbit",
+            "arguments": {"kind": "orbit_design", "orbit_type": "dro"},
+        },
+    )
+    lines = [json.loads(chunk) for chunk in chunks]
+    assert len(lines) == 2
+    line = lines[-1]
+    assert line["status"] == "ok"
+    assert line["data"]["kind"] == "orbit_design"
 
 
 def test_error_envelope_for_unknown_tool_and_bad_dtype(facade):

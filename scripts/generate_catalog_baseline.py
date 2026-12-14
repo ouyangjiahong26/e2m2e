@@ -13,7 +13,7 @@ LISSAJOUS 另含 L4/L5），生成 ADR 0031 格式的 catalog
 ``import_baseline(store, source_dir)`` 显式导入。
 
 直接调算法层 ``design_*_family``（绕过 Facade，避免自动入库副作用）。
-参数取 ``FamilyGenerationRequest`` 的族默认值，成员数上限取 100
+参数取 ``OrbitFamilySpec`` 的族默认值，成员数上限取 100
 （ADR 0036 的实测取值）。
 
 内置校验断言（``validate_baseline_record``）：status 收敛、成员数 > 0、
@@ -49,7 +49,7 @@ from e2m2e.algorithm.family import (
 )
 from e2m2e.algorithm.results import FamilyGenerationResult
 from e2m2e.api.catalog_ingest import build_family_bundle
-from e2m2e.api.models import FamilyGenerationRequest
+from e2m2e.api.models import OrbitFamilySpec
 from e2m2e.data.catalog import CatalogStore
 from e2m2e.data.types.orbit import Orbit
 from e2m2e.integrators import orbit_family_metric_py
@@ -82,7 +82,7 @@ BASELINE_SPEC: tuple[tuple[str, int | None], ...] = (
 )
 
 
-def _generate(request: FamilyGenerationRequest) -> tuple[Any, ...]:
+def _generate(request: OrbitFamilySpec) -> tuple[Any, ...]:
     """按 orbit_type 分派到算法层族生成入口（镜像 Facade 分派，无入库）。
 
     返回 ``(family, status, cause, message, requested, generated)``。
@@ -227,7 +227,7 @@ def _member_amplitude_km(family_type: str, orbit: Orbit) -> float | None:
 
 
 def build_baseline_record(
-    request: FamilyGenerationRequest,
+    request: OrbitFamilySpec,
     orbit_type: str,
     libration_point: int | None,
     generated: tuple[Any, ...],
@@ -328,7 +328,7 @@ def main() -> int:
         store = CatalogStore(tmp)
         rows = []
         for orbit_type, libration_point in BASELINE_SPEC:
-            request = FamilyGenerationRequest(
+            request = OrbitFamilySpec(
                 orbit_type=orbit_type,
                 libration_point=libration_point,
                 n_orbits=N_ORBITS,

@@ -6,7 +6,7 @@ import pytest
 
 import e2m2e.api.models as models
 from e2m2e.algorithm.catalog_sweep import supported_orbit_types
-from e2m2e.api.execution import requires_worker
+from e2m2e.api.execution import requires_binary_frames, requires_worker
 from e2m2e.api.facade import Facade, tool_inventory
 from e2m2e.api.models import DesignOrbitRequest, OrbitFamilySpec
 
@@ -61,6 +61,26 @@ def test_sweep_accepts_a_complete_family_request_outside_the_legacy_grids() -> N
     assert request.root.family_requests[0].orbit_type == "figure_eight"
 
 
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"libration_points": [1]},
+        {"n_orbits": 3},
+    ],
+)
+def test_sweep_rejects_top_level_overrides_with_family_requests(
+    extra: dict[str, object],
+) -> None:
+    with pytest.raises(ValueError, match="不能同时给出"):
+        DesignOrbitRequest.model_validate(
+            {
+                "kind": "orbit_sweep",
+                "family_requests": [{"orbit_type": "dro", "n_orbits": 1}],
+                **extra,
+            }
+        )
+
+
 def test_sweep_rejects_a_grid_deprecated_by_the_family_request_form() -> None:
     with pytest.raises(ValueError, match="不支持扫描维度"):
         DesignOrbitRequest.model_validate(
@@ -97,3 +117,6 @@ def test_only_family_and_sweep_tasks_use_the_worker_process() -> None:
     assert requires_worker("design_orbit", {"kind": "orbit_design"}) is False
     assert requires_worker("design_orbit", {"kind": "orbit_family"}) is True
     assert requires_worker("design_orbit", {"kind": "orbit_sweep"}) is True
+    assert requires_worker("design_orbit", []) is False
+    assert requires_binary_frames("design_orbit", {"kind": "orbit_design"}) is False
+    assert requires_binary_frames("design_orbit", {"kind": "orbit_family"}) is True

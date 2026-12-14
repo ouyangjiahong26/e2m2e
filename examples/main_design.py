@@ -48,7 +48,7 @@ def main() -> None:
     setup_cjk_font()
 
     from e2m2e.algorithm.design import design_orbit
-    from e2m2e.api.models import DesignOrbitRequest
+    from e2m2e.api.models import OrbitDesignTaskRequest
 
     # 1. 全流程设计一条 L2 Halo：先由 CR3BP 初猜做星历修正，再做高精度预报
     print("\n1. 设计 L2 Halo 轨道（amplitude=30000 km，维持 30 天）")
@@ -69,7 +69,7 @@ def main() -> None:
         print(f"     {k} = {v}")
     t0 = time.perf_counter()
     result = design_orbit(
-        DesignOrbitRequest(
+        OrbitDesignTaskRequest(
             orbit_type="halo",
             collinear_point=2,
             amplitude=30000.0,

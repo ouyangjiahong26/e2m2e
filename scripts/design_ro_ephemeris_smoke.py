@@ -26,12 +26,12 @@ import time
 import numpy as np
 
 from e2m2e.algorithm.design import design_orbit
-from e2m2e.api.models import DesignOrbitRequest
+from e2m2e.api.models import OrbitDesignTaskRequest
 from e2m2e.status import ConvergenceState
 
 
 def main() -> int:
-    request = DesignOrbitRequest(
+    request = OrbitDesignTaskRequest(
         orbit_type="resonant_orbit",
         resonance_p=4,
         resonance_q=1,

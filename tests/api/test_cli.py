@@ -78,6 +78,36 @@ def test_tool_help_shows_options(capsys):
     assert "JSON" in out
 
 
+def test_design_orbit_cli_validates_json_without_starting_a_worker(monkeypatch, capsys):
+    def fail_worker(*args, **kwargs):
+        raise AssertionError("单轨与非法请求不应进入 worker")
+
+    monkeypatch.setattr(cli_main, "_run_via_worker", fail_worker)
+    rc = main(["design-orbit", "--request-json", "[]"])
+
+    assert rc == 1
+    env = json.loads(capsys.readouterr().out)
+    assert env["error"]["code"] == "INVALID_PARAMS"
+
+
+@pytest.mark.parametrize("kind", ["orbit_family", "orbit_sweep"])
+def test_design_orbit_cli_routes_batch_tasks_to_worker(fake_worker, kind, capsys):
+    fake_worker.use("ok")
+    request = {"kind": kind, "orbit_type": "dro"}
+    if kind == "orbit_sweep":
+        request = {
+            "kind": kind,
+            "family_requests": [{"orbit_type": "dro", "n_orbits": 1}],
+        }
+
+    rc = main(["design-orbit", "--request-json", json.dumps(request)])
+
+    captured = capsys.readouterr()
+    assert rc == 0
+    assert json.loads(captured.out)["data"]["mode"] == "ok"
+    assert "half" in captured.err
+
+
 # ---------------------------------------------------------------------------
 # 可选标量与闭值字段的命令行形态（#889）
 # ---------------------------------------------------------------------------

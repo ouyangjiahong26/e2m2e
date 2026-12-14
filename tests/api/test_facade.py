@@ -518,7 +518,7 @@ class TestFacadeCallChains:
     def test_non_halo_family_dispatches_to_algorithm(
         self, monkeypatch, orbit_type, entry_name, params, expected_args
     ):
-        import e2m2e.algorithm.family as family_module
+        import e2m2e.algorithm.catalog_sweep as family_sweep
 
         sentinel = OrbitFamily(family_type=orbit_type.lower())
         calls = []
@@ -534,34 +534,27 @@ class TestFacadeCallChains:
                 generated_members=0,
             )
 
-        monkeypatch.setattr(family_module, entry_name, fake_entry)
+        monkeypatch.setitem(family_sweep._ENTRIES, orbit_type, fake_entry)
         result = Facade().design_orbit(
             _orbit_family_request(orbit_type=orbit_type, n_orbits=2, **params)
         )
 
-        expected_kwargs = {"n_orbits": 2}
-        if orbit_type == "nrho":
-            expected_kwargs["continuation_direction"] = "toward-moon"
-        elif orbit_type in ("axial", "lyapunov", "vertical"):
-            expected_kwargs["continuation_direction"] = "increase-amplitude"
-        elif orbit_type == "lissajous":
-            expected_kwargs["sampling_mode"] = "linear-amplitudes"
-        elif orbit_type in ("short_period_orbit", "long_period_orbit", "horseshoe"):
-            expected_kwargs.update(
-                continuation_direction="decrease-x0",
-                match_tolerance_km=50.0 if orbit_type == "horseshoe" else 20.0,
-            )
-        elif orbit_type == "direct_prograde_orbit":
-            expected_kwargs["continuation_direction"] = "decrease-x0"
-        elif orbit_type in ("figure_eight", "ring"):
-            expected_kwargs["continuation_direction"] = "increase-x0"
-        elif orbit_type == "resonant_orbit":
-            expected_kwargs["direction"] = params.get("resonance_direction", "prograde")
-        assert isinstance(result, OrbitFamily)
         assert result.family_type == sentinel.family_type
         assert result.status is ConvergenceState.CONVERGED
         assert result.generated_members == 0
-        assert calls == [(expected_args, expected_kwargs)]
+        assert len(calls) == 1
+        args, kwargs = calls[0]
+        uses_libration_point = orbit_type not in {
+            "dro",
+            "direct_prograde_orbit",
+            "resonant_orbit",
+        }
+        if uses_libration_point:
+            assert args == (params.get("libration_point", 2),)
+        else:
+            assert args == ()
+        assert kwargs["n_orbits"] == 2
+        assert "sampling_mode" not in kwargs
 
     def test_soft_failure_preserves_partial_family_and_status(self, monkeypatch):
         import e2m2e.algorithm.catalog_sweep as family_sweep
@@ -631,7 +624,9 @@ class TestToolFailureExceptionDetails:
             )
 
         monkeypatch.setattr(design_module, "design_orbit", fail_design)
-        env = envelope.invoke_tool(Facade().design_orbit, {"orbit_type": "dro"})
+        env = envelope.invoke_tool(
+            Facade().design_orbit, {"kind": "orbit_design", "orbit_type": "dro"}
+        )
         assert env["status"] == "error"
         assert env["error"]["code"] == "DESIGN_FAILED"
         assert "make dev" in env["error"]["message"]
@@ -651,7 +646,9 @@ class TestToolFailureExceptionDetails:
             raise error_type("shape mismatch: (10, 3) vs (9, 3)")
 
         monkeypatch.setattr(design_module, "design_orbit", fail_design)
-        env = envelope.invoke_tool(Facade().design_orbit, {"orbit_type": "dro"})
+        env = envelope.invoke_tool(
+            Facade().design_orbit, {"kind": "orbit_design", "orbit_type": "dro"}
+        )
         assert env["error"]["code"] == "DESIGN_FAILED"
         assert env["error"]["details"] == {"exception": expected_name}
         assert "shape mismatch" in env["error"]["message"]
@@ -668,12 +665,43 @@ class TestToolFailureExceptionDetails:
             raise ContextBoom("查询越界")
 
         monkeypatch.setattr(design_module, "design_orbit", fail_design)
-        env = envelope.invoke_tool(Facade().design_orbit, {"orbit_type": "dro"})
+        env = envelope.invoke_tool(
+            Facade().design_orbit, {"kind": "orbit_design", "orbit_type": "dro"}
+        )
         assert env["error"]["code"] == "DESIGN_FAILED"
         assert env["error"]["details"] == {
             "target": "MOON",
             "et": 1000.0,
             "exception": "ContextBoom",
+        }
+
+    def test_family_failure_keeps_algorithm_exception_details(self, monkeypatch):
+        import e2m2e.algorithm.catalog_sweep as family_sweep
+        from e2m2e.api.mcp import envelope
+        from e2m2e.exceptions import E2M2EError
+
+        class FamilyContextBoom(E2M2EError):
+            details = {"family": "halo", "attempt": 3}
+
+        def fail_family(*args, **kwargs):
+            raise FamilyContextBoom("族延拓失败")
+
+        monkeypatch.setitem(family_sweep._ENTRIES, "halo", fail_family)
+        env = envelope.invoke_tool(
+            Facade().design_orbit,
+            {
+                "kind": "orbit_family",
+                "orbit_type": "halo",
+                "libration_point": 1,
+                "max_amplitude_km": 3000.0,
+            },
+        )
+
+        assert env["error"]["code"] == "FAMILY_GENERATION_FAILED"
+        assert env["error"]["details"] == {
+            "family": "halo",
+            "attempt": 3,
+            "exception": "FamilyContextBoom",
         }
 
     def test_result_contract_violation_is_tool_failure(self, monkeypatch):

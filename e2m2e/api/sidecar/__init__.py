@@ -28,11 +28,11 @@ from typing import TYPE_CHECKING, Any
 
 from .. import execution
 from ..execution import (
-    BINARY_FRAME_TOOLS,
     WORKER_KILL_TIMEOUT_SEC,
     execute_tool,
     parse_worker_line,
     preflight,
+    requires_binary_frames,
     requires_worker,
     worker_crashed_envelope,
     worker_request_payload,
@@ -88,7 +88,7 @@ def _request_error(facade: Facade, request: Any) -> envelope.Envelope | None:
     tool: str = request["tool"]
     dtype = request.get("binary_dtype")
     err = preflight(facade, tool, dtype)
-    if err is None and dtype is None and tool in BINARY_FRAME_TOOLS:
+    if err is None and dtype is None and requires_binary_frames(tool, request.get("arguments")):
         # 协议约定（非参数校验）：响应含 ndarray/Orbit 对象，本协议要求
         # 走帧（执行核心在缺省 dtype 时走内联降级，MCP 调用链即此用法），
         # 缺省 dtype 视为协议用法错误，借用 INVALID_PARAMS 错误码。

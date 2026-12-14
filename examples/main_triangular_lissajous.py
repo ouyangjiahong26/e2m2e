@@ -108,10 +108,10 @@ def design_arc(
     from e2m2e.algorithm.design import design_orbit
     from e2m2e.algorithm.dynamics import LibrationPoint
     from e2m2e.algorithm.family import earth_moon_system
-    from e2m2e.api.models import DesignOrbitRequest
+    from e2m2e.api.models import OrbitDesignTaskRequest
     from e2m2e.status import ConvergenceState
 
-    request = DesignOrbitRequest(
+    request = OrbitDesignTaskRequest(
         orbit_type=point,
         amplitude_in=amplitude_in,
         amplitude_out=amplitude_out,

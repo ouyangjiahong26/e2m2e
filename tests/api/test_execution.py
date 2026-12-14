@@ -56,6 +56,7 @@ def facade(tmp_path, monkeypatch) -> Facade:
     class _StubFacade(Facade):
         @mcp_exposed(request_model=DesignOrbitRequest)
         def design_orbit(self, request: DesignOrbitRequest) -> OrbitFamilyDesignResponse:
+            states = [] if getattr(self, "_empty_states", False) else _orbit(0.0).states
             return OrbitFamilyDesignResponse(
                 status=ConvergenceState.CONVERGED,
                 cause=FailureCause.NONE,
@@ -67,7 +68,7 @@ def facade(tmp_path, monkeypatch) -> Facade:
                         message="ok",
                         orbit_type="halo",
                         orbit={
-                            "states": _orbit(0.0, period=2.5).states,
+                            "states": states,
                             "times": [0.0, 0.5, 1.0],
                             "period": 2.5,
                         },
@@ -78,7 +79,11 @@ def facade(tmp_path, monkeypatch) -> Facade:
                         message="ok",
                         orbit_type="halo",
                         orbit={
-                            "states": _orbit(10.0).states,
+                            "states": (
+                                states
+                                if getattr(self, "_empty_states", False)
+                                else _orbit(10.0).states
+                            ),
                             "times": [0.0, 0.5, 1.0],
                             "period": None,
                         },
@@ -161,6 +166,16 @@ def test_binary_tool_frames_and_placeholder(facade):
     arr0, dtype, _ = decode_frame(frames[0])
     assert dtype == "f32"
     np.testing.assert_allclose(arr0, np.arange(18, dtype=float).reshape(3, 6).astype(np.float32))
+
+
+def test_binary_payload_skips_empty_state_arrays(facade):
+    facade._empty_states = True
+    env, frames = execution.execute_tool(facade, "design_orbit", _ARGS, binary_dtype="f32")
+
+    assert env["status"] == "ok"
+    first_states = env["data"]["members"][0]["orbit"]["states"]
+    assert first_states == []
+    assert all(member["orbit"]["states"] == [] for member in env["data"]["members"])
 
 
 def test_dtype_on_non_frame_tool_is_ignored(facade):

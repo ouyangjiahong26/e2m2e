@@ -432,6 +432,10 @@ class OrbitSweepTaskRequest(_ApiModel):
             )
         if self.family_requests is not None and self.orbit_types:
             raise ValueError("family_requests 与 orbit_types 不能同时给出")
+        if self.family_requests is not None and self.libration_points is not None:
+            raise ValueError("family_requests 与 libration_points 不能同时给出")
+        if self.family_requests is not None and "n_orbits" in self.model_fields_set:
+            raise ValueError("family_requests 的成员上限写在各族请求中，不能同时给出顶层 n_orbits")
         if self.family_requests is None and not self.orbit_types:
             raise ValueError("扫描需要 orbit_types 或 family_requests")
         if self.family_requests is None:

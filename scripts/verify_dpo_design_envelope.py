@@ -19,14 +19,14 @@ import argparse
 import time
 
 from e2m2e.algorithm.design import OrbitDesignResult, design_orbit
-from e2m2e.api.models import DesignOrbitRequest
+from e2m2e.api.models import OrbitDesignTaskRequest
 from e2m2e.status import ConvergenceState
 
 
 def _run(amplitude_km: float, *, bypass_validation: bool) -> tuple[OrbitDesignResult, float]:
     if bypass_validation:
         # 公开包络之外的点只用于诊断，不能走请求模型
-        request = DesignOrbitRequest.model_construct(
+        request = OrbitDesignTaskRequest.model_construct(
             orbit_type="direct_prograde_orbit",
             amplitude=amplitude_km,
             phase=0.5001,
@@ -39,7 +39,7 @@ def _run(amplitude_km: float, *, bypass_validation: bool) -> tuple[OrbitDesignRe
             moon_degree=10,
         )
     else:
-        request = DesignOrbitRequest(orbit_type="direct_prograde_orbit", amplitude=amplitude_km)
+        request = OrbitDesignTaskRequest(orbit_type="direct_prograde_orbit", amplitude=amplitude_km)
     start = time.perf_counter()
     result = design_orbit(request)
     return result, time.perf_counter() - start

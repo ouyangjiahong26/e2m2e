@@ -35,6 +35,7 @@ __all__ = [
     "parse_worker_line",
     "preflight",
     "requires_worker",
+    "requires_binary_frames",
     "worker_crashed_envelope",
     "worker_request_payload",
 ]
@@ -56,9 +57,9 @@ _LONG_RUNNING_TASK_KINDS = {
 }
 
 
-def requires_worker(tool: str, arguments: dict[str, Any]) -> bool:
+def requires_worker(tool: str, arguments: Any) -> bool:
     """判断一次工具调用是否需要独立工作进程。"""
-    if tool not in LONG_RUNNING_TOOLS:
+    if tool not in LONG_RUNNING_TOOLS or not isinstance(arguments, dict):
         return False
     kinds = _LONG_RUNNING_TASK_KINDS.get(tool)
     return kinds is None or arguments.get("kind") in kinds
@@ -86,7 +87,10 @@ def _design_orbit_binary_payload(result: Any, dtype: str) -> tuple[dict[str, Any
         orbit = member.get("orbit")
         if not orbit or "states" not in orbit:
             continue
-        frames.append(encode_frame(np.asarray(orbit["states"], dtype=float), dtype))
+        states = np.asarray(orbit["states"], dtype=float)
+        if states.size == 0:
+            continue
+        frames.append(encode_frame(states, dtype))
         orbit["states"] = None
 
     def jsonable(value: Any) -> Any:
@@ -134,6 +138,17 @@ _BINARY_TOOLS: dict[str, Any] = {
 #: 响应含大数组、走二进制帧的工具名（sidecar 协议的 requires-dtype 规则
 #: 使用这份清单，ADR 0035）。
 BINARY_FRAME_TOOLS = frozenset(_BINARY_TOOLS)
+
+
+def requires_binary_frames(tool: str, arguments: Any) -> bool:
+    """判断这次工具调用是否必须由 sidecar 使用二进制帧传输。"""
+    if tool not in BINARY_FRAME_TOOLS:
+        return False
+    if tool == "design_orbit":
+        if not isinstance(arguments, dict):
+            return False
+        return arguments.get("kind") in {"orbit_family", "orbit_sweep"}
+    return True
 
 
 def preflight(facade: Facade, tool: str, binary_dtype: Any = None) -> envelope.Envelope | None:

@@ -795,7 +795,9 @@ class TestGetDelete:
     def test_delete_removes_record(self, monkeypatch):
         _fake_design(monkeypatch, _make_design_result())
         facade = Facade()
-        record_id = facade.design_orbit(_orbit_design_request(orbit_type="dro")).record_id
+        record_id = (
+            facade.design_orbit(_orbit_design_request(orbit_type="dro")).members[0].record_id
+        )
 
         response = facade.catalog.catalog_delete(record_id=record_id)
 
@@ -809,7 +811,9 @@ class TestTagExport:
     def test_tag_is_visible_in_record(self, monkeypatch):
         _fake_design(monkeypatch, _make_design_result())
         facade = Facade()
-        record_id = facade.design_orbit(_orbit_design_request(orbit_type="dro")).record_id
+        record_id = (
+            facade.design_orbit(_orbit_design_request(orbit_type="dro")).members[0].record_id
+        )
 
         response = facade.catalog.catalog_tag(
             record_id=record_id, tags=["期中案例"], note="注意近月点高度"
@@ -823,7 +827,9 @@ class TestTagExport:
     def test_export_package_carries_annotation(self, monkeypatch, tmp_path):
         _fake_design(monkeypatch, _make_design_result())
         facade = Facade()
-        record_id = facade.design_orbit(_orbit_design_request(orbit_type="dro")).record_id
+        record_id = (
+            facade.design_orbit(_orbit_design_request(orbit_type="dro")).members[0].record_id
+        )
         facade.catalog.catalog_tag(record_id=record_id, tags=["教学"])
         facade.design_orbit(_orbit_design_request(orbit_type="dro"))
         dest = tmp_path / "案例包"
@@ -859,6 +865,8 @@ class TestSweep:
         records = facade.catalog.catalog_query(orbit_family="halo").records
         assert len(records) == 2
         assert all(r.family_id in set(response.family_ids) for r in records)
+        assert all(member.taxonomy_labels for member in response.members)
+        assert all(member.parameters for member in response.members)
 
     def test_sweep_supports_lyapunov_amplitude_grid(self):
         facade = Facade()
@@ -1171,7 +1179,6 @@ class TestToolInventory:
             "catalog_delete",
             "catalog_tag",
             "catalog_export",
-            "catalog_sweep",
         }
         assert expected <= names
         # catalog_promote 已随一轨一记录移除（ADR 0045 决策 5）
@@ -1184,7 +1191,6 @@ class TestToolInventory:
             "catalog_delete": CatalogDeleteRequest,
             "catalog_tag": CatalogTagRequest,
             "catalog_export": CatalogExportRequest,
-            "catalog_sweep": OrbitSweepTaskRequest,
         }
         for name, model in request_models.items():
             assert by_name[name].status == "implemented"

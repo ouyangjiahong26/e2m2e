@@ -89,6 +89,7 @@ class SweepPointResult:
     cause: FailureCause
     message: str
     result: FamilyGenerationResult | None
+    exception: Exception | None = None
 
     def __post_init__(self) -> None:
         if self.result is not None:
@@ -159,6 +160,7 @@ def _run_window_group(
                 cause=getattr(exc, "cause", FailureCause.UNKNOWN),
                 message=str(exc),
                 result=None,
+                exception=exc,
             )
         return
     if len(results) != len(indices):
@@ -215,6 +217,7 @@ def _run_single_point(point: FamilySweepPoint) -> SweepPointResult:
             cause=getattr(exc, "cause", FailureCause.UNKNOWN),
             message=str(exc),
             result=None,
+            exception=exc,
         )
     if isinstance(raw, FamilyGenerationResult):
         result = raw

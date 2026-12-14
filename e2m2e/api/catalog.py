@@ -450,6 +450,7 @@ def _family_generation_payload(
     *,
     requested_members: int | None = None,
     direction: str | None = None,
+    resonance_direction: str | None = None,
 ) -> OrbitFamilyDetails:
     """把算法层成功或软失败统一投影为接口层专属响应。
 
@@ -477,6 +478,7 @@ def _family_generation_payload(
         family.orbits,
         periodicity=family.metadata.get("periodicity", "periodic"),
         context="design_orbit",
+        resonance_direction=resonance_direction,
         direction=direction,
     )
     return OrbitFamilyDetails(
@@ -673,6 +675,12 @@ class Catalog:
                 ]
             )[0]
             if outcome.result is None:
+                if isinstance(outcome.exception, OrbitError):
+                    raise outcome.exception
+                if outcome.exception is not None:
+                    raise tool_failure_orbit_error(
+                        outcome.exception, "FAMILY_GENERATION_FAILED"
+                    ) from outcome.exception
                 raise OrbitError(
                     "FAMILY_GENERATION_FAILED",
                     outcome.message,
@@ -682,6 +690,9 @@ class Catalog:
             response = _family_generation_payload(
                 outcome.result,
                 direction=(request.direction if request.orbit_type == "low_lunar_orbit" else None),
+                resonance_direction=(
+                    request.resonance_direction if request.orbit_type == "resonant_orbit" else None
+                ),
             )
         except OrbitError:
             raise
@@ -931,7 +942,25 @@ class Catalog:
                     )
                 )
             else:
-                for index, orbit in enumerate(outcome.result.family.orbits):
+                family = outcome.result.family
+                _, member_labels = catalog_ingest.stamp_taxonomy_labels(
+                    family.family_type,
+                    family.orbits,
+                    periodicity=family.metadata.get("periodicity", "periodic"),
+                    context="design_orbit",
+                    resonance_direction=(
+                        plan.family_request.resonance_direction
+                        if family.family_type == "resonant_orbit"
+                        else None
+                    ),
+                    direction=(
+                        plan.family_request.direction
+                        if family.family_type == "low_lunar_orbit"
+                        else None
+                    ),
+                )
+                for index, orbit in enumerate(family.orbits):
+                    label = member_labels[index]
                     members.append(
                         OrbitDesignMember(
                             status=ConvergenceState.CONVERGED,
@@ -942,11 +971,8 @@ class Catalog:
                             record_id=record_ids[index] if index < len(record_ids) else None,
                             family_id=family_id,
                             member_index=index,
-                            parameters={
-                                "parameter_km": plan.parameter_km,
-                                "jacobi_window": plan.jacobi_window,
-                                "amplitudes_km": plan.amplitudes_km,
-                            },
+                            taxonomy_labels=[label] if label is not None else [],
+                            parameters=dict(getattr(orbit, "parameters", {})),
                             orbit=OrbitDesignTrajectory(
                                 states=orbit.states.tolist(),
                                 times=orbit.times.tolist(),

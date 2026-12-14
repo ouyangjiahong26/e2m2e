@@ -86,8 +86,8 @@ class TestFamilySweep:
         outcomes = run_family_sweep(
             [
                 FamilySweepPoint(
-                    orbit_type="dro",
-                    libration_point=2,
+                    orbit_type="not-a-family",
+                    libration_point=None,
                     n_orbits=1,
                     kwargs={},
                 )
