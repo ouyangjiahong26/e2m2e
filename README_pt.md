@@ -54,7 +54,7 @@ cd e2m2e
 make dev
 ```
 
-`make dev` prepara as dependências de Python, o CSPICE, os kernels SPICE obrigatórios e a extensão Rust. O comando para se o download dos kernels falhar. No Windows é preciso ter `make`, por exemplo com Scoop:
+`make dev` prepara as dependências de Python, o CSPICE, os kernels SPICE obrigatórios e a extensão Rust. O comando é interrompido se o download dos kernels falhar. No Windows é preciso ter `make`, por exemplo com Scoop:
 
 ```powershell
 scoop install make
