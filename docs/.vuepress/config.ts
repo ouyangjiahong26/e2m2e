@@ -3,7 +3,7 @@ import { viteBundler } from "@vuepress/bundler-vite";
 
 import theme from "./theme.js";
 
-// 站点部署在 https://e2m2e.cislunarspace.cn 的根路径，base 保持 /。
+// 站点暂不对外发布，本地 make docs 生成的站点挂在根路径，base 保持 /。
 const BASE = "/";
 
 export default defineUserConfig({

@@ -48,7 +48,7 @@ docstring，以及 Pydantic 字段的名称、类型、缺省值与
 
 站点暂不对外发布。派发运行里 ``docs-check`` 执行 ``python3 scripts/gen_docs.py``
 加 ``npm ci`` 与 ``npm run build``，页面破损在合并前暴露。本地等价命令是
-``make docs``，产物在 ``public/``，可直接打开或起静态服务器预览。
+``make docs``，生成文件在 ``public/``，可直接打开或起静态服务器预览。
 
 构建分三步：``scripts/gen_docs.py`` 生成参考层与术语表，``npm ci`` 按
 ``docs/package-lock.json`` 安装依赖，``npm run build`` 输出到 ``public/``。
