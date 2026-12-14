@@ -6,10 +6,15 @@
 # .github/actions/require-bot-approval 核对。
 #
 # 作业按职责切开，一条命令一个作业：fmt、clippy、ruff、gates、tests-meta、
-# typecheck、docs-check、rust-test-windows 是 PR 门禁；rust-test-linux、
+# typecheck、docs-check 是 PR 门禁；rust-test-linux、rust-test-windows、
 # validate-release、build-wheel-linux、build-wheel-windows、verify-wheel-linux、
-# smoke-release、publish 只在标签上运行。report-checks 在派发运行结束后把各
+# smoke-release、publish 只在标签上运行。report-checks 在派发运行结束后把七个
 # 必需作业的结果写成同名提交状态，规则集按提交状态判定合并。
+#
+# Windows 上的 Rust 测试只在标签上运行。PR 阶段的 Rust 代码由 Linux 上的同一组
+# 测试覆盖，Windows 专有的编译与链接路径（MSVC、bindgen、python 运行库）由标签
+# 构建与发布前的人工核对承担。代价是 Windows 运行期问题到发版前才暴露，换来的是
+# PR 反馈不必每次付一次冷启动的全量编译。
 #
 # 缓存：Cargo 注册表与第三方依赖的编译输出由 .github/actions/cargo-cache 管理，
 # 恢复后先清掉工作区自身的编译输出，避免链接缓存里的旧 rlib。Windows 作业只缓存
@@ -238,6 +243,7 @@ jobs:
 
   rust-test-windows:
     name: rust-test-windows
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-latest
     timeout-minutes: 45
     env:
@@ -585,12 +591,11 @@ jobs:
       - tests-meta
       - typecheck
       - docs-check
-      - rust-test-windows
     runs-on: ubuntu-24.04
     permissions:
       statuses: write
     steps:
-      - name: 写八个作业的提交状态
+      - name: 写七个作业的提交状态
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.sha }}
@@ -610,4 +615,3 @@ jobs:
           post tests-meta "${{ needs['tests-meta'].result }}"
           post typecheck "${{ needs.typecheck.result }}"
           post docs-check "${{ needs['docs-check'].result }}"
-          post rust-test-windows "${{ needs['rust-test-windows'].result }}"
