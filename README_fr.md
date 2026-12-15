@@ -25,7 +25,7 @@ Destiné aux développeurs qui ont besoin d’algorithmes d’orbites cislunaire
 
 - Conception d’orbites CR3BP et génération de familles d’orbites, y compris les types Halo, NRHO, DRO, Lyapunov, Lissajous, orbites lunaires basses et orbites proches de la Terre.
 - Correction par éphémérides, propagation d’orbites, matrices de transition d’état, détection d’événements et modèles de forces de haute fidélité.
-- Lambert, transferts à basse énergie, conception préliminaire à faible poussée, recherche sur grille MGA et affinage de chaînes de transfert.
+- Lambert, transferts à basse énergie.
 - Simulation du maintien à poste, transformations de coordonnées spatio-temporelles et catalogue d’orbites.
 
 L’utilisation prise en charge d’e2m2e exige de préparer les noyaux SPICE comme indiqué dans le guide d’installation.
@@ -88,7 +88,7 @@ print(result.initial_state)
 | Concevoir une orbite | `Facade.design_orbit` |
 | Générer, balayer et interroger des familles d’orbites | `Facade.design_orbit`, `Catalog.catalog_query` |
 | Propager une orbite | `Facade.orbit_propagation` |
-| Concevoir un transfert | `Facade.transfer_design`, `Facade.low_thrust_preliminary` |
+| Concevoir un transfert | `Facade.transfer_design` |
 | Simuler le maintien à poste | `Facade.control_orbit` |
 | Transformer coordonnées et temps | `Facade.spacetime_transform` |
 

@@ -802,9 +802,9 @@ class TestToolFailureExceptionDetails:
 class TestFacadeToolInventory:
     """接口类拆分后的工具清单（ADR 0043）：Facade 组合根扫多个暴露类。"""
 
-    def test_inventory_counts_fourteen_implemented_tools(self):
+    def test_inventory_counts_twelve_implemented_tools(self):
         inventory = tool_inventory(Facade())
-        assert len(inventory) == 14
+        assert len(inventory) == 12
         assert all(tool.status == "implemented" for tool in inventory)
         assert not any(tool.name.startswith("spatiography_") for tool in inventory)
 
@@ -812,15 +812,13 @@ class TestFacadeToolInventory:
         from e2m2e.api.catalog import Catalog
 
         facade = Facade()
-        # Facade 留任务级七方法 + 请求侧值域清单（ADR 0043 决策 1，valid_ranges
+        # Facade 留任务级五方法 + 请求侧值域清单（ADR 0043 决策 1，valid_ranges
         # 是无任务副作用的查询出口，挂组合根，#620）
         assert set(mcp_tools(facade)) == {
             "design_orbit",
             "control_orbit",
             "transfer_design",
-            "mission_architecture_search",
             "orbit_propagation",
-            "low_thrust_preliminary",
             "spacetime_transform",
             "valid_ranges",
         }

@@ -25,7 +25,7 @@ Für Entwickler, die Algorithmen für zislunare Bahnen aus einem Python-Programm
 
 - Bahnauslegung und Erzeugung von Bahnfamilien in CR3BP, einschließlich Halo, NRHO, DRO, Lyapunov, Lissajous, niedrigen Mondbahnen und erdnahen Bahntypen.
 - Ephemeridenkorrektur, Bahnpropagation, Zustandsübergangsmatrizen, Ereigniserkennung und Kraftmodelle hoher Genauigkeit.
-- Lambert, Transfers mit niedriger Energie, Vorentwurf mit niedrigem Schub, MGA-Gitternetzsuche und Verfeinerung von Transferketten.
+- Lambert, Transfers mit niedriger Energie.
 - Simulation der Bahnregelung, Raum-Zeit-Koordinatentransformationen und Orbitkatalog.
 
 Die unterstützte Nutzung von e2m2e setzt voraus, dass Sie die SPICE-Kernel gemäß dem Installationsleitfaden vorbereiten.
@@ -88,7 +88,7 @@ print(result.initial_state)
 | Eine Bahn auslegen | `Facade.design_orbit` |
 | Bahnfamilien erzeugen, durchsuchen und abfragen | `Facade.design_orbit`, `Catalog.catalog_query` |
 | Eine Bahn propagieren | `Facade.orbit_propagation` |
-| Einen Transfer auslegen | `Facade.transfer_design`, `Facade.low_thrust_preliminary` |
+| Einen Transfer auslegen | `Facade.transfer_design` |
 | Bahnregelung simulieren | `Facade.control_orbit` |
 | Koordinaten und Zeit transformieren | `Facade.spacetime_transform` |
 

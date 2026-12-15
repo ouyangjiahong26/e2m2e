@@ -25,7 +25,7 @@ Está dirigido a desarrolladores que necesitan algoritmos de órbitas cislunares
 
 - Diseño de órbitas CR3BP y generación de familias de órbitas, incluidos los tipos Halo, NRHO, DRO, Lyapunov, Lissajous, órbitas lunares bajas y órbitas cercanas a la Tierra.
 - Corrección con efemérides, propagación de órbitas, matrices de transición de estado, detección de eventos y modelos de fuerzas de alta fidelidad.
-- Lambert, transferencias de baja energía, diseño preliminar de bajo empuje, búsqueda en rejilla MGA y refinamiento de cadenas de transferencia.
+- Lambert, transferencias de baja energía.
 - Simulación del mantenimiento orbital, transformaciones de coordenadas espacio-temporales y catálogo de órbitas.
 
 El uso compatible de e2m2e exige preparar antes los núcleos SPICE según la guía de instalación.
@@ -88,7 +88,7 @@ print(result.initial_state)
 | Diseñar una órbita | `Facade.design_orbit` |
 | Generar, explorar y consultar familias de órbitas | `Facade.design_orbit`, `Catalog.catalog_query` |
 | Propagar una órbita | `Facade.orbit_propagation` |
-| Diseñar una transferencia | `Facade.transfer_design`, `Facade.low_thrust_preliminary` |
+| Diseñar una transferencia | `Facade.transfer_design` |
 | Simular el mantenimiento orbital | `Facade.control_orbit` |
 | Transformar coordenadas y tiempo | `Facade.spacetime_transform` |
 

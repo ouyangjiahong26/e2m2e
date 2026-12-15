@@ -53,3 +53,5 @@ Issue #720 提出通用多段参数优化框架（leg/node 抽象、连续性约
 - B 先行奠基：Copernicus 原始方法在零实例时固化抽象层，与 ADR 0005 撤销先例的教训冲突。否决。
 - C 不建框架：leg 与 matchpoint 组装在 SF 与 MGA 各写一遍的隐式框架，结构漂移无人检查。否决。
 - 回迁范围纳入 CR3BP 低推力栈与既有专用路径：LowThrustShooting / LowThrustCollocation / qlaw 与 MultiImpulseTransfer、DRO 到 RO 的 NLP 已有专用结构且行为已验证，强行纳入把单次回迁扩大为全 transfer 层重构，风险与收益不成比例。否决，保持现状。
+
+*（修订注 2026-12-15，#877：`multisegment` 框架随 Sims-Flanagan 与 MGA 精化迁至 `ouyangjiahong26/e2m2e-interplanetary`，主仓库不再保留该子包。框架决策在新仓库继续有效。详见 ADR 0089。）*

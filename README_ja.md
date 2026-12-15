@@ -25,7 +25,7 @@ Python プログラム、コマンドライン、MCP クライアントからシ
 
 - CR3BP の軌道設計と軌道ファミリの生成。Halo、NRHO、DRO、Lyapunov、Lissajous、低月軌道、地球近傍軌道の各タイプを含みます。
 - エフェメリス補正、軌道伝播、状態遷移行列、イベント検出、高精度の力モデル。
-- Lambert、低エネルギートランスファ、低推力の予備設計、MGA のグリッド探索、トランスファ列の精化。
+- Lambert、低エネルギートランスファ。
 - 軌道維持のシミュレーション、時空座標変換、軌道カタログ。
 
 e2m2e のサポート対象の利用方法では、インストールガイドに従って SPICE カーネルを先に用意する必要があります。
@@ -88,7 +88,7 @@ print(result.initial_state)
 | 単一軌道の設計 | `Facade.design_orbit` |
 | 軌道ファミリの生成、走査、照会 | `Facade.design_orbit`、`Catalog.catalog_query` |
 | 軌道伝播 | `Facade.orbit_propagation` |
-| トランスファ設計 | `Facade.transfer_design`、`Facade.low_thrust_preliminary` |
+| トランスファ設計 | `Facade.transfer_design` |
 | 軌道維持 | `Facade.control_orbit` |
 | 座標と時空の変換 | `Facade.spacetime_transform` |
 

@@ -49,3 +49,5 @@ Issue #719 提出迁移后的 Sims-Flanagan/MGA 工具链按什么保真度档�
 - C 直接高保真单档：与 broad search 动机相悖且验证流程长。否决。
 - 逐 leg 混档参数（leg 级 backend）：无已知任务场景，#725 预建抽象违背“不为假想需求设计”。移交 #726 segment 框架统一考虑，本决策不采纳。
 - 复用 `propagate_two_body` 作为 conic 内核：性能不达快筛档要求，且改动有回归风险。否决，保留原样服务既有 multi-impulse 路径。
+
+*（修订注 2026-12-15，#877：Sims-Flanagan 工具链随行星际借力与低推力预设计迁至 `ouyangjiahong26/e2m2e-interplanetary`，双档 backend 与 `propagate_kepler_py` 约定在新仓库继续有效。主仓库保留 `propagate_kepler_py`、`propagate_with_stm_py` 与 `EphemerisDynamics` 供地月路径使用。详见 ADR 0089。）*

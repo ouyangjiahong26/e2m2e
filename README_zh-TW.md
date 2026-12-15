@@ -25,7 +25,7 @@ e2m2e 是一個地月空間演算法工具集。它把 Python 的任務編排、
 
 - CR3BP 軌道設計和軌道族生成，包括 Halo、NRHO、DRO、Lyapunov、Lissajous、低月軌和近地軌道等類型。
 - 星曆修正、軌道傳播、狀態轉移矩陣、事件偵測和高保真力模型。
-- Lambert、低能量轉移、低推力預設計、MGA 網格搜尋和轉移鏈精化。
+- Lambert、低能量轉移。
 - 軌道維持模擬、時空座標轉換和軌道 catalog。
 
 e2m2e 的受支援使用方式要求先按安裝指南準備 SPICE 核心。
@@ -88,7 +88,7 @@ print(result.initial_state)
 | 設計單條軌道 | `Facade.design_orbit` |
 | 生成、掃描和查詢軌道族 | `Facade.design_orbit`、`Catalog.catalog_query` |
 | 軌道傳播 | `Facade.orbit_propagation` |
-| 轉移設計 | `Facade.transfer_design`、`Facade.low_thrust_preliminary` |
+| 轉移設計 | `Facade.transfer_design` |
 | 軌道維持 | `Facade.control_orbit` |
 | 座標和時空轉換 | `Facade.spacetime_transform` |
 

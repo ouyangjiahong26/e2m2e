@@ -25,7 +25,7 @@ Python 프로그램, 명령줄, MCP 클라이언트에서 시스루나 궤도 �
 
 - CR3BP 궤도 설계와 궤도 패밀리 생성. Halo, NRHO, DRO, Lyapunov, Lissajous, 저월 궤도, 지구 근접 궤도 유형을 포함합니다.
 - 천체력 보정, 궤도 전파, 상태 전이 행렬, 이벤트 검출, 고정밀 힘 모델.
-- Lambert, 저에너지 전이, 저추력 예비 설계, MGA 격자 탐색, 전이 체인 정밀화.
+- Lambert, 저에너지 전이.
 - 궤도 유지 시뮬레이션, 시공간 좌표 변환, 궤도 카탈로그.
 
 e2m2e의 지원되는 사용 방식은 설치 안내에 따라 SPICE 커널을 먼저 준비해야 합니다.
@@ -88,7 +88,7 @@ print(result.initial_state)
 | 단일 궤도 설계 | `Facade.design_orbit` |
 | 궤도 패밀리 생성, 스캔, 조회 | `Facade.design_orbit`, `Catalog.catalog_query` |
 | 궤도 전파 | `Facade.orbit_propagation` |
-| 전이 설계 | `Facade.transfer_design`, `Facade.low_thrust_preliminary` |
+| 전이 설계 | `Facade.transfer_design` |
 | 궤도 유지 | `Facade.control_orbit` |
 | 좌표와 시공간 변환 | `Facade.spacetime_transform` |
 

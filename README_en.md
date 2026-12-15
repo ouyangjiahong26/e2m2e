@@ -25,7 +25,7 @@ e2m2e is intended for developers who need cislunar orbit algorithms from Python,
 
 - CR3BP orbit design and family generation, including Halo, NRHO, DRO, Lyapunov, Lissajous, low-lunar, and near-Earth orbit types.
 - Ephemeris correction, propagation, state transition matrices, event detection, and high-fidelity force models.
-- Lambert, low-energy transfer, low-thrust preliminary design, MGA grid search, and transfer-chain refinement.
+- Lambert, low-energy transfer.
 - Station-keeping simulation, spacetime coordinate transforms, and orbit catalogs.
 
 Supported use of e2m2e requires preparing SPICE kernels as described in the installation guide.
@@ -88,7 +88,7 @@ print(result.initial_state)
 | Design one orbit | `Facade.design_orbit` |
 | Generate, scan, and query orbit families | `Facade.design_orbit`, `Catalog.catalog_query` |
 | Propagate an orbit | `Facade.orbit_propagation` |
-| Design a transfer | `Facade.transfer_design`, `Facade.low_thrust_preliminary` |
+| Design a transfer | `Facade.transfer_design` |
 | Simulate station keeping | `Facade.control_orbit` |
 | Transform coordinates and time | `Facade.spacetime_transform` |
 
