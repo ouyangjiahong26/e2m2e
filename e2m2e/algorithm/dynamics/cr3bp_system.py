@@ -61,7 +61,7 @@ class CR3BPSystem(System):
         has_L_points: 是否已计算平动点
     """
 
-    # 天文常量（标准参数数据在 data/templates/systems.py，ADR 0011）
+    # 天文常量（来自 e2m2e.data.constants）
     EARTH_MOON_DISTANCE_KM = _SYSTEM_EM_DISTANCE
     AU = _AU_KM
     G = _SYSTEM_G

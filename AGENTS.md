@@ -81,7 +81,7 @@ flowchart LR
 | `scripts/` | 构建资源下载、架构检查、基线生成、benchmark 和手工诊断 |
 | `scripts/research/` | 研究脚本及其共享定义包 `dro_model`，复现研究结论，含结果文件与 manifest 的读写。不进入 `e2m2e` 包，不提供公开接口、MCP、CLI 或 catalog 入口。重计算放这里，默认 pytest 不跑长弧 |
 | `tools/assets/` | README 品牌资产的矢量母版与位图生成工具链，需要 Node 与 npm，用法见该目录 README |
-| `docs/` | 文档站源（VuePress 2 + vuepress-theme-hope）。`docs/guide/` 按任务组织，`docs/reference/` 的模块页由 `scripts/gen_docs.py` 从源码 docstring 与字段描述生成，`docs/package-lock.json` 固定 Node 依赖，`make docs` 构建到 `public/`。`docs/` 下的 `adr/`、`agents/`、`plans/`、`releases/`、`release.rst`、`contrib.rst` 与 `api/coverage.rst` 是维护者文档，不入站 |
+| `docs/` | 文档站源（VuePress 2 + vuepress-theme-hope）。`docs/guide/` 按任务组织，`docs/reference/` 的模块页由 `scripts/gen_docs.py` 从源码 docstring 与字段描述生成，`docs/package-lock.json` 固定 Node 依赖，`make docs` 构建到 `public/`。`docs/` 下的 `adr/`、`agents/`、`plans/`、`releases/` 与 `release.rst` 是维护者文档，不入站 |
 | `docs/adr/` | 不可静默覆盖的架构决策记录，`GLOSSARY.md` 是唯一领域术语表 |
 | `kernels/` | 运行期 SPICE 内核，大型 `.bsp` 由 Git LFS 或 `download_kernels.py` 管理 |
 | `datasets/catalog_baseline/` | 回归夹具和 data-baseline 分发包资产源，不随 wheel 分发，须显式导入 |

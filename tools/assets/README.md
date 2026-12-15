@@ -13,13 +13,13 @@
 | `build-assets.mjs` | 由两个母版分别光栅化 `assets/banner.png` 与 `assets/banner-dark.png` |
 | `package.json` | 光栅化依赖 `@resvg/resvg-js` |
 
-README 用 `<picture>` 按 `prefers-color-scheme` 在两张位图之间切换。`assets/cislunarspace.png` 与 `assets/cislunarspace-dark.png` 是相关站点一节用的标志，本目录脚本把 `docs/.vuepress/public/` 下的同名标志副本缩到显示尺寸 240 像素后写出，同样按主题切换。
+README 用 `<picture>` 按 `prefers-color-scheme` 在两张位图之间切换。
 
 ## 常用命令
 
 ```bash
 npm ci --prefix tools/assets              # 安装生成依赖
-npm --prefix tools/assets run banner      # 重生成两张横幅位图与两张站点标志
+npm --prefix tools/assets run banner      # 重生成两张横幅位图
 ```
 
 母版里标志写成相对引用 `logo.png` 与 `logo-dark.png` 便于阅读，resvg 不解析相对图片路径，`build-assets.mjs` 在渲染前把这些引用替换成 base64 data URI。文字走系统字体，需要本机装有 Noto Sans CJK。

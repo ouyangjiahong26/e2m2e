@@ -17,7 +17,6 @@ from e2m2e.algorithm.family import (
     design_resonant_orbit,
     design_resonant_orbit_family,
     earth_moon_system,
-    registry,
 )
 from e2m2e.algorithm.family.orbits.walk import _earth_distance_minmax
 from e2m2e.data.templates import RO_SUPPORTED_RESONANCES
@@ -123,12 +122,12 @@ def test_design_resonant_orbit_default_returns_exact_member() -> None:
     assert abs(measured - _RO_31_ANCHOR_AMPLITUDE_KM) < 100.0
 
 
-def test_registry_dispatches_ro() -> None:
-    """族注册表含 RO 条目，按请求参数形状分发。"""
-    assert "resonant_orbit" in registry
-    orbit = registry["resonant_orbit"](resonance_p=3, resonance_q=1)
-    assert orbit.period is not None
-    assert abs(orbit.period - 2.0 * np.pi) / (2.0 * np.pi) < 1e-9
+def test_family_registry_export_is_absent() -> None:
+    """单轨族注册表公开导出已移除。"""
+    from e2m2e.algorithm import family
+
+    assert "registry" not in family.__all__
+    assert not hasattr(family, "registry")
 
 
 def test_design_resonant_orbit_family_continuation_chain() -> None:

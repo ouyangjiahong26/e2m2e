@@ -7,7 +7,8 @@ jd_tdb_to_et）、状态（body_position/body_state/body_rotation）、帧
 
 实现：
 - SPICE 实现 = :class:`SPICEManager` （``data/kernels/manager.py``）。
-- r2s2 实现 = ``data/frames/r2s2.py`` 的适配器（句柄管理 + TT 与 TDB 换算）。
+- r2s2 转换 = ``algorithm/coordinate/gcrs_ebcrs.py`` 的 ``GCRSEBCRSSystem``
+  （句柄管理 + TT 与 TDB 换算）。
 
 批量方法（body_states/body_positions 等）为后续 Rust 注入数据预留接口，
 当前为占位（ADR 0011：未实现能力保留占位 + NotImplementedError）。
@@ -26,7 +27,7 @@ class EphemerisProvider:
 
     单点 + 批量两类方法。时间（utc_to_tdb/et_to_utc/utc_to_tai/tai_to_tt/
     tt_to_tdb/jd_tdb_to_et）、状态（body_position/body_state/body_rotation）、
-    帧（pxform）三类。SPICE 和 r2s2 分别实现。Rust 侧注入数据（星历缓存
+    帧（pxform）三类。当前由 SPICE 实现，r2s2 转换走 GCRSEBCRSSystem。Rust 侧注入数据（星历缓存
     样条表）从批量查询构建。
     """
 

@@ -133,6 +133,7 @@ dev = [
     "ruff>=0.1",
     "mypy",
     "maturin>=1.8",
+    "matplotlib>=3.7",
 ]
 [tool.uv]
 # 默认包索引：清华 TUNA 镜像。uv.lock 按此源解析锁定，变更此配置需同步重
