@@ -121,10 +121,10 @@ def test_tool_help_shows_closed_value_choices(capsys):
     out = capsys.readouterr().out
     assert "--status {iterating,converged,diverged" in out
     with pytest.raises(SystemExit) as exc_info:
-        main(["low-thrust-preliminary", "--help"])
+        main(["orbit-propagation", "--help"])
     assert exc_info.value.code == 0
     out = capsys.readouterr().out
-    assert "--backend {conic,ephemeris}" in out
+    assert "--direction {forward,backward}" in out
 
 
 # ---------------------------------------------------------------------------
@@ -210,60 +210,6 @@ def test_long_tool_routes_via_worker(fake_worker, facade, capsys):
             "2460800.5",
             "--target-orbit-radius-km",
             "384405.0",
-        ]
-    )
-    captured = capsys.readouterr()
-    assert rc == 0
-    env = json.loads(captured.out.strip().splitlines()[-1])
-    assert env["status"] == "ok"
-    assert env["data"]["mode"] == "ok"
-    assert "half" in captured.err, "worker 进度行应转发到 stderr"
-
-
-def test_mission_architecture_routes_via_worker(fake_worker, facade, capsys):
-    """#723：mission_architecture_search 属长任务，CLI 经 worker 子进程执行。"""
-    fake_worker.use("ok")
-    rc = main(
-        [
-            "mission-architecture-search",
-            "--body-sequence",
-            '["EARTH", "VENUS"]',
-            "--launch-window",
-            "[2461041.5, 2461049.5]",
-            "--leg-tof-ranges",
-            "[[100.0, 110.0]]",
-        ]
-    )
-    captured = capsys.readouterr()
-    assert rc == 0
-    env = json.loads(captured.out.strip().splitlines()[-1])
-    assert env["status"] == "ok"
-    assert env["data"]["mode"] == "ok"
-    assert "half" in captured.err, "worker 进度行应转发到 stderr"
-
-
-def test_low_thrust_preliminary_routes_via_worker(fake_worker, facade, capsys):
-    """#725：low_thrust_preliminary 属长任务，CLI 经 worker 子进程执行。"""
-    fake_worker.use("ok")
-    rc = main(
-        [
-            "low-thrust-preliminary",
-            "--backend",
-            "conic",
-            "--guess",
-            "edelbaum",
-            "--departure-state",
-            "[149597870.7, 0.0, 0.0, 0.0, 29.7847, 0.0]",
-            "--nodes",
-            '[{"kind": "rendezvous", "state": [-224396806.05, 0.0, 0.0, 0.0, -24.3193, 0.0]}]',
-            "--leg-tofs-s",
-            "[22064000.0]",
-            "--mu-km3-s2",
-            "1.32712440018e11",
-            "--initial-mass-kg",
-            "1000.0",
-            "--propulsion",
-            '{"isp_s": 3000.0, "t_max_n": 5.0}',
         ]
     )
     captured = capsys.readouterr()

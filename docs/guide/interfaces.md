@@ -90,7 +90,7 @@ stdio 上按行收发 JSON 信封，大数组以二进制帧传输。二进制�
 
 ## 长任务与进度
 
-`transfer_design`、`mission_architecture_search`、`low_thrust_preliminary` 是长任务。进程内调用可以传进度回调：
+`transfer_design` 是长任务。进程内调用可以传进度回调：
 
 ```python
 def on_progress(fraction: float, message: str) -> None:

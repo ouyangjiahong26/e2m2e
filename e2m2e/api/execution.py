@@ -47,8 +47,6 @@ LONG_RUNNING_TOOLS = frozenset(
     {
         "transfer_design",
         "design_orbit",
-        "mission_architecture_search",
-        "low_thrust_preliminary",
     }
 )
 

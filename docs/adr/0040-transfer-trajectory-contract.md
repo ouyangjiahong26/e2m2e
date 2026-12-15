@@ -403,3 +403,5 @@ supported (`NOT_IMPLEMENTED`).
   MCP/CLI surface the fields with no second tool list.
 - The B-plane / analytic-Jacobian kernel (`algorithm/transfer/bplane.py`) is the
   reuse seam for future targeting (e.g. C3-constrained launch windows).
+
+*（修订注 2026-12-15，#877：本篇约定继续约束 `transfer_design`，其 `low_thrust` 路径保留。原以独立任务工具提供的行星际 MGA 与 Sims-Flanagan 预设计已迁至 `ouyangjiahong26/e2m2e-interplanetary`，不再属于主仓库工具面。详见 ADR 0089。）*

@@ -12,8 +12,8 @@ actions:
 features:
   - title: 任务轨道设计
     details: Halo、NRHO、DRO、Lyapunov、L4/L5 李萨如等周期与拟周期族的星历修正，返回可直接使用的地月系状态与标称星历。
-  - title: 转移与架构搜索
-    details: 霍曼、月借力、弱稳定边界、打靶拼接与低推力预设计，支持多段借力链的网格搜索。
+  - title: 转移设计
+    details: 霍曼、月借力、弱稳定边界、圆锥曲线拼接与连续小推力路径，覆盖地月与地心转移。
   - title: 轨道库
     details: 设计结果一轨一记录入库，按族、平动点与标签查询。
   - title: 四种调用方式
@@ -38,7 +38,7 @@ features:
 />
 <VPCard
   title="转移设计"
-  desc="五类转移与多段借力架构搜索，先判断任务阶段再选工具"
+  desc="五种转移类型，覆盖脉冲、借力、低能与连续小推力路径"
   link="/guide/transfer.html"
 />
 <VPCard

@@ -53,3 +53,5 @@ Issue #721 提出行星际多借力（MGA）与 Sims-Flanagan（SF）预设计�
 `PCN` 按 ADR 0070 改为 `hohmann`、`lunar_gravity_assist`、
 `weak_stability_boundary`、`patched_conic`，`low_thrust` 不变。背景一节的
 字面元组保留为当时的决策快照。详见 ADR 0070。）*
+
+*（修订注 2026-12-15，#877：决策 1 至 4 的两个工具、命名与长任务元数据在新仓库 `ouyangjiahong26/e2m2e-interplanetary` 保留，主仓库不再暴露 `mission_architecture_search` 与 `low_thrust_preliminary`，也不再将它们列入 `LONG_RUNNING_TOOLS`。详见 ADR 0089。）*

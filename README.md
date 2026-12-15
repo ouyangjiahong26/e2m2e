@@ -25,7 +25,7 @@ e2m2e 是一个地月空间算法工具集。它把 Python 的任务编排、Rus
 
 - CR3BP 轨道设计和轨道族生成，包括 Halo、NRHO、DRO、Lyapunov、Lissajous、低月轨和近地轨道等类型。
 - 星历修正、轨道传播、状态转移矩阵、事件检测和高保真力模型。
-- Lambert、低能量转移、低推力预设计、MGA 网格搜索和转移链精化。
+- Lambert、低能量转移。
 - 轨道保持仿真、时空坐标转换和轨道 catalog。
 
 e2m2e 的受支持使用方式要求先按安装指南准备 SPICE 内核。
@@ -88,7 +88,7 @@ print(result.initial_state)
 | 设计单条轨道 | `Facade.design_orbit` |
 | 生成、扫描和查询轨道族 | `Facade.design_orbit`、`Catalog.catalog_query` |
 | 轨道传播 | `Facade.orbit_propagation` |
-| 转移设计 | `Facade.transfer_design`、`Facade.low_thrust_preliminary` |
+| 转移设计 | `Facade.transfer_design` |
 | 轨道保持 | `Facade.control_orbit` |
 | 坐标和时空转换 | `Facade.spacetime_transform` |
 
