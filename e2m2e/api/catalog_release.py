@@ -34,7 +34,7 @@ from e2m2e.data.catalog import CatalogFilter, CatalogStore, import_baseline
 __all__ = ["SOURCE_REPOSITORY", "build_catalog_release", "load_manifest", "main"]
 
 #: 清单里记录的来源仓库
-SOURCE_REPOSITORY = "https://gitlab.cislunarspace.cn/cislunarspace/e2m2e"
+SOURCE_REPOSITORY = "https://github.com/ouyangjiahong26/e2m2e"
 
 #: 当前服务 API 版本
 API_VERSION = "v1"

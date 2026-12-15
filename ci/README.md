@@ -62,7 +62,8 @@ PR 的 CI 不随 push 启动。bot 对当前 head 给出 `APPROVED` 后，`revie
 - 发版校验：`validate-release` 调用 `ci/release/validate.py`，核对五处版本、
   CHANGELOG 小节与 `docs/releases/<tag>.md`。
 - 结构门禁：`gates` 的命令集与 Makefile 的 `check` 目标一致，改动任一边时同步
-  另一边。
+  另一边。八个脚本含 `check_licenses.py`，它只用 Python 标准库离线核对
+  `LICENSE`、`NOTICE`、`pyproject.toml` 与依赖清单的声明覆盖。
 
 ## 缓存
 

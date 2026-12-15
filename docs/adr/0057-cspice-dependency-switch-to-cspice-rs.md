@@ -32,3 +32,4 @@ CODE-core 删除 `[patch.crates-io]` vendor（`crates/cspice/`），改以 git �
 
 - 2026-10-24：首次记录。
 - 2026-11-14：git 依赖由 tag 改为按提交固定，`Cargo.lock` 入库，见 ADR 0072。
+- 2026-12-15：根 `NOTICE` 补全 `cspice-rs` 与 `cspice-rs-sys` 的 LGPL-3.0 声明、原作者 Jacob Halsey 署名、来源仓库与获取方式，并纳入 `scripts/check_licenses.py` 的登记检查（#885）。
