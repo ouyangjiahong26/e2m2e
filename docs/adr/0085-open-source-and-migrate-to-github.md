@@ -48,4 +48,4 @@
 
 - 2026-12-14：决策 4 的必需检查从八个减到七个，`rust-test-windows` 改为只在标签上运行。Windows 作业没有 `target` 缓存，每次都是冷启动的全量编译，放在 PR 上会拖慢每一轮反馈；PR 阶段的 Rust 代码由 Linux 上的同一组测试覆盖，Windows 专有路径由标签构建与发布前的人工核对承担。
 - 2026-12-14：决策 6 改为不发布文档站。迁移时先误改为 GitHub Pages，随后按维护者意见改回 `e2m2e.cislunarspace.cn` 的 rsync 部署，最终决定撤掉整条发布链：现有样式不满意，暂不维护站点，只保留本地构建与 `docs-check` 门禁。GitHub Pages 与内网部署作业都删除。
-- 2026-12-15（ADR 0088）：决策 1 中关于 `crates/e2m2e-levelset` 的 ACM 非商业例外、`LICENSE-ToolboxLS` 随 wheel 分发与“wheel 不属于 OSI 意义上的自由软件”的后果自本次发布起不再适用。HJB 与水平集工具链迁到独立研究仓库 e2m2e-hjb，e2m2e 的 wheel 回到纯 Apache-2.0。5.13.0 及更早版本按其发布时的声明授权，不追溯变更。背景中“公开仓剔除 levelset 与 HJB”的备选至此成为决策，其余决策不变。
+- 2026-12-15（ADR 0088）：决策 1 中关于 `crates/e2m2e-levelset` 的 ACM 非商业例外、`LICENSE-ToolboxLS` 随 wheel 分发与“wheel 不属于 OSI 意义上的自由软件”的后果自本次发布起不再适用。HJB 与水平集工具链迁到独立研究仓库 e2m2e-hjb，e2m2e 的 wheel 回到纯 Apache-2.0。含该 crate 的 5.8.2 至 5.13.0 版本按其发布时的声明授权，不追溯变更。背景中“公开仓剔除 levelset 与 HJB”的备选至此成为决策，其余决策不变。
