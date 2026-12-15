@@ -1,6 +1,6 @@
 """MCP 工具注册：由 Facade 方法自动派生。
 
-纯派生 + 元数据标记（ADR 0014）：MCP 工具 = Facade 方法全集，凡
+纯派生 + 元数据标记：MCP 工具 = Facade 方法全集，凡
 ``mcp_exposed=True`` 的方法都注册。清单单一来源是 ``tool_inventory()``，
 本模块只使用它，不维护第二份清单。
 
@@ -35,7 +35,7 @@ class ToolSpec:
 def tool_spec(facade: Any, name: str) -> ToolSpec | None:
     """单个工具的规格：按需构造 schema，不重建全量清单（#601）。
 
-    属主解析跨暴露类（ADR 0043 决策 5，单一入口
+    属主解析跨暴露类（单一入口
     :func:`~e2m2e.api.facade.resolve_tool_method`）。无 ``exposed_apis`` 的
     单一对象（测试桩）按自身解析。未知工具或 placeholder 返回 None。
     placeholder 不注册，调用它与调用未知工具同义。

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from e2m2e.data.catalog.terminology import (  # ADR 0044：术语清单已迁数据层
+from e2m2e.data.catalog.terminology import (  # 术语清单已迁数据层
     TAXONOMY,
     TAXONOMY_BY_CANONICAL,
     Hemisphere,
@@ -122,7 +122,7 @@ def test_structured_fields():
 
 
 def test_legend_shape():
-    """图例每个条目带七个结构化键，键集与 ADR 0042 一致。"""
+    """图例每个条目带七个结构化键。"""
     legend = label_legend()
     assert len(legend) == 43
     for entry in legend.values():

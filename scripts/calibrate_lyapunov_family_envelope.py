@@ -2,8 +2,7 @@
 
 手工诊断脚本，不进 pytest 集合、不被 CI 或 Makefile 调用，不作任何测试
 的 oracle。对 L1、L2 与 L3 各跑一次宽窗口族生成，打印结局、成员数、最后
-三个成员的振幅、周期、x0、闭合误差与 Jacobi 常数，供 ADR 0061 与 ADR 0067
-的族生成振幅包络标定复跑。
+三个成员的振幅、周期、x0、闭合误差与 Jacobi 常数，供族生成振幅包络标定的复跑。
 
 用法：
     .venv/bin/python scripts/calibrate_lyapunov_family_envelope.py

@@ -1,10 +1,10 @@
-"""``design_orbit`` 编排入口的最小真实调用冒烟（ADR 0037 决策 2）。
+"""``design_orbit`` 编排入口的最小真实调用冒烟。
 
 选 ELFO 场景：无星历修正（``correction=None``），只经过先由经典根数做全摄动
 传播、再做月心漂移分析的一段计算流程，是 ``design_orbit`` 最便宜的全流程
 真实路径。最短弧段（约一个轨道周期）证明计算流程连通，返回类型符合约定，
 不重复物理可行性穷举。长弧/多候选的冻结轨道集成覆盖已随全流程测试的清理
-移除（见 ADR 0037 增补）。
+移除。
 
 本文件同时覆盖 LYAPUNOV CR3BP 初猜到 segmented 星历修正的真实路径。
 """
@@ -144,7 +144,7 @@ def test_design_orbit_class_mismatch_warns():
         _warn_if_orbit_class_differs("low_earth_orbit", "medium_earth_orbit")
 
 
-# RO 的星历模块冒烟按 ADR 0037 归属 scripts/design_ro_ephemeris_smoke.py:
+# RO 的星历模块冒烟归属 scripts/design_ro_ephemeris_smoke.py:
 # tests/conftest.py 把 Rust rayon 固定为单线程, two_level 星历修正单线程实测
 # >600 s(多线程独立进程实测 219 s), 超出 pytest 可容规模。
 # Lyapunov 的星历模块冒烟：实测 46.23 s（debug 扩展、完整 CR3BP + segmented 计算流程）。
@@ -169,7 +169,7 @@ def test_design_orbit_lyapunov_ephemeris_correction_smoke():
 
 def test_design_orbit_lyapunov_l3_ephemeris_correction_smoke():
     """L3 Lyapunov 默认振幅的 segmented 修正收敛。"""
-    # L3 默认时长就是一个周期，长弧修正不进默认套件（ADR 0037）。
+    # L3 默认时长就是一个周期，长弧修正不进默认套件。
     result = design_orbit(
         make_design_request(
             orbit_type="lyapunov",
@@ -193,7 +193,7 @@ def test_design_orbit_dpo_default_rev_budget_smoke():
     """#841：DPO 默认请求按两圈折算时长，segmented 星历修正收敛。
 
     主族单圈成员周期约 3.33 天，默认两圈约 6.7 天。固定一年会把圈数推到
-    110 圈，实测一小时未完成，见 ADR 0061 的复审修订。
+    110 圈，实测一小时未完成。
     """
     result = design_orbit(
         make_design_request(orbit_type="direct_prograde_orbit", amplitude=20000.0)
@@ -248,7 +248,7 @@ def test_design_orbit_low_lunar_retrograde_smoke():
 
 
 # L4/L5 三频李萨如的星历模块冒烟：30 天弧（约一个面内短周期名义周期）
-# two_level 固定时刻打靶，conftest 把 rayon 固定为单线程时实测约 48 s 一例（ADR 0071）。
+# two_level 固定时刻打靶，conftest 把 rayon 固定为单线程时实测约 48 s 一例。
 @pytest.mark.parametrize("orbit_type", ["l4", "l5"])
 def test_design_orbit_triangular_lissajous_smoke(orbit_type):
     """#913：L4/L5 三频李萨如默认振幅经 two_level 固定时刻打靶收敛。"""

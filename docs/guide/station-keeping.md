@@ -15,20 +15,25 @@
 import tempfile
 from pathlib import Path
 
-from e2m2e.api import Facade
+from e2m2e.api import DesignOrbitRequest, Facade
 from e2m2e.api.config import Config
 
 catalog_dir = Path(tempfile.mkdtemp(prefix="e2m2e-sk-"))
 facade = Facade(Config(catalog_dir=str(catalog_dir), catalog_enabled=True))
 
 nominal = facade.design_orbit(
-    orbit_type="halo",
-    collinear_point=2,
-    amplitude=30000.0,
-    epoch=(2024, 1, 1, 0, 0, 0.0),
-    duration=36.0 * 86400.0,
-    output_step=3600.0,
-)
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_design",
+            "orbit_type": "halo",
+            "collinear_point": 2,
+            "amplitude": 30000.0,
+            "epoch": [2024, 1, 1, 0, 0, 0.0],
+            "duration": 36.0 * 86400.0,
+            "output_step": 3600.0,
+        }
+    )
+).members[0].orbit
 
 control = facade.control_orbit(
     input_record_id=nominal.record_id,

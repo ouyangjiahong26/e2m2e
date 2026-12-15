@@ -140,7 +140,7 @@ class TransferDesignRequest(_ApiModel):
         ge=1,
         le=50,
         description=(
-            "top-N 可行解接口约定（#583，ADR 0040 增补，可选）：返回至多 N 个"
+            "top-N 可行解接口约定（#583，可选）：返回至多 N 个"
             "可行候选（按上报 Delta v 升序，选中解标记），推荐值 DEFAULT_TOP_N"
             "=5。缺省 None 不开启，行为与单解接口约定逐字段一致"
         ),
@@ -192,7 +192,7 @@ class ManeuverEvent(_ApiModel):
 
 
 class TransferCandidate(_ApiModel):
-    """top-N 可行解接口约定的单个候选（#583，ADR 0040 增补）。"""
+    """top-N 可行解接口约定的单个候选（#583）。"""
 
     delta_v_km_s: float = Field(
         description=(
@@ -222,7 +222,7 @@ class TransferCandidate(_ApiModel):
     # 字面量与 e2m2e/algorithm/transfer 的 STATE_FRAME_* 常量同源（同顶层
     # state_frame 字段，改动须两侧同步。此处不导入以保持 models 层轻依赖）
     state_frame: Literal["synodic_barycentric_km", "force_model_state"] = Field(
-        description="快照的数据系标签（ADR 0040 state_frame 词汇，同顶层字段）"
+        description="快照的数据系标签（state_frame 词汇，同顶层字段）"
     )
     selected: bool = Field(
         description=("是否为选中解（与默认路径最优解一致的那一个），恰有一个候选为 True")
@@ -284,7 +284,7 @@ class TransferDesignResponse(ResultResponse):
         default=None,
         description=(
             "转移轨迹 (n, 6)：地月会合旋转系、质心原点、物理单位 km / km/s"
-            "（ADR 0040，hohmann 为两体几何的相位对齐显示约定，low_thrust 暂为"
+            "（hohmann 为两体几何的相位对齐显示约定，low_thrust 暂为"
             "力模型状态系的已知不一致）"
         ),
     )
@@ -295,7 +295,7 @@ class TransferDesignResponse(ResultResponse):
     trajectory_gcrs_km: list[list[float]] | None = Field(
         default=None,
         description=(
-            "惯性几何段 (n, 6)（#584，ADR 0040 增补）：地心原点、不旋转轴"
+            "惯性几何段 (n, 6)（#584）：地心原点、不旋转轴"
             "（GCRS 约定）物理 km / km/s，与 trajectory 逐行对齐、共享"
             " trajectory_times（时刻不双份）。hohmann 为两体弧构造系原样，"
             "lunar_gravity_assist 与 weak_stability_boundary 为会合几何旋回惯性"
@@ -308,7 +308,7 @@ class TransferDesignResponse(ResultResponse):
     # 此处不导入以保持 models 层轻依赖（schema 出口）。
     state_frame: Literal["synodic_barycentric_km", "force_model_state"] = Field(
         description=(
-            "trajectory 的数据系标签（ADR 0040 增补）：synodic_barycentric_km"
+            "trajectory 的数据系标签：synodic_barycentric_km"
             " = 地月会合旋转系质心原点物理 km/km/s"
             "（hohmann/lunar_gravity_assist/weak_stability_boundary/patched_conic）。"
             "force_model_state = 力模型状态系（low_thrust，已知不一致）。"
@@ -330,7 +330,7 @@ class TransferDesignResponse(ResultResponse):
     candidates: list[TransferCandidate] | None = Field(
         default=None,
         description=(
-            "top-N 可行解候选（#583，ADR 0040 增补，opt-in 参数 top_n 开启时"
+            "top-N 可行解候选（#583，opt-in 参数 top_n 开启时"
             "才下发）：按上报 Delta v 升序，恰一个 selected=True 且与顶层结果定义"
             "一致。未精化候选的 Delta v 为网格估计（refined=False）。默认（不开）"
             "为 None。搜索零结果不携带"
@@ -349,7 +349,7 @@ class TransferDesignResponse(ResultResponse):
     details: dict[str, Any]
     record_id: str | None = Field(
         default=None,
-        description="结果数据自动入库的记录 id（ADR 0031，#574）。库关闭或无轨迹结果数据时为 None",
+        description="结果数据自动入库的记录 id（#574）。库关闭或无轨迹结果数据时为 None",
     )
 
     @model_validator(mode="after")

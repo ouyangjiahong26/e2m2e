@@ -1,4 +1,4 @@
-//! 纯 Rust 星历注册表与链式求值（ADR 0051，#639 Phase A）。
+//! 纯 Rust 星历注册表与链式求值（#639 Phase A）。
 //!
 //! - 注册表：进程级 `RwLock<Vec<Arc<LoadedKernel>>>`，按加载顺序存放。
 //!   查询路径在读锁下克隆 `Arc` 快照，求值期间不持锁（Rayon 并行安全）。
@@ -8,7 +8,7 @@
 //!   沿段图 `center` 向上累加状态到首个公共节点后相减。加法折叠顺序与
 //!   `spkgeo.c` 逐操作一致（逐位一致的关键，不得改成各自归算 SSB 再相减）。
 //! - BPC 段（`center: None`）不参与选段。`dtype != 2`、`frame != 1` 命中即
-//!   硬报错，任何情况不改用 CSPICE（ADR 0020）。
+//!   硬报错，任何情况不改用 CSPICE。
 
 pub mod daf;
 pub mod spk2;
@@ -218,7 +218,7 @@ pub fn state(target: i32, et: f64, observer: i32) -> Result<[f64; 6], DafSpkErro
     // ── target 链（spkgeo.c：ctarg/starg，至多 20 个节点）──
     // 链深 >= 20 时 CSPICE 走 `if (i__ == 20)` 分支继续上溯并把新腿折入
     // STARG(20)（"settle for the last common node"），本实现到此截断（真实
-    // 内核链深 <= 3，不可达。ADR 0051 记为已接受简化）。
+    // 内核链深 <= 3，不可达，记为已接受简化）。
     let mut nodes: Vec<i32> = vec![target];
     let mut starg: Vec<[f64; 6]> = vec![[0.0; 6]]; // STARG(1) 恒为零向量
     let mut found = true;

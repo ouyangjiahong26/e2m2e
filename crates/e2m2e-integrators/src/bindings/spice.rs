@@ -5,7 +5,7 @@ use pyo3::types::PyList;
 
 /// PoC：查询 `target` 相对 `observer` 在 J2000 系下的位置（km）。
 ///
-/// 经 ADR 0051 的纯 Rust SPK 后端查询，由 `spice_ffi::spkezr` 转到 `native_spk`，
+/// 经纯 Rust SPK 后端查询，由 `spice_ffi::spkezr` 转到 `native_spk`，
 /// 零 cspice FFI。内核须经 `spice_furnsh`（`furnish_kernel`）双登记。
 ///
 /// 用于验证：maturin 构建流程是否正常、native 注册表与 Python spiceypy 的
@@ -26,11 +26,11 @@ pub(crate) fn ensure_bodies_registered() {
     REGISTERED.call_once(e2m2e_spice::spice_ffi::register_bodies);
 }
 
-/// 在 Rust 侧加载一个内核文件（ADR 0051 双登记：native SPK 注册表 +
+/// 在 Rust 侧加载一个内核文件（双登记：native SPK 注册表 +
 /// cspice 内核池）。
 ///
 /// Rust 侧内核后端与 Python 的 spiceypy 池互不共享：查询走纯 Rust 的 native
-/// 星历、帧与时间池（ADR 0051、ADR 0056，不跨 cspice FFI），Rust 侧另有一份
+/// 星历、帧与时间池（不跨 cspice FFI），Rust 侧另有一份
 /// cspice 池只用于内核注册与校验。Python 侧 furnsh 的内核，Rust 看不见。
 /// 要让 Rust 查询可用，必须用本函数在 Rust 侧再 furnsh 一次（同一份文件，
 /// 两边独立加载）。native 池与 cspice 池由 [`e2m2e_spice::furnish_kernel`]
@@ -163,7 +163,7 @@ pub fn spice_unload(path: &str) -> PyResult<()> {
 
 /// 诊断用：在 Rust 侧查 spkezr（与 spiceypy.spkezr 同名，语义一致）。
 ///
-/// 用于对比 Python（spiceypy）与 Rust 侧后端（native_spk，ADR 0051 起不跨
+/// 用于对比 Python（spiceypy）与 Rust 侧后端（native_spk，不跨
 /// FFI）的查询结果，排查内核加载 / boddef 同步问题。常规查询仍走
 /// ``SPICEManager`` / spiceypy。返回 ``(state[6], lt)`` 。
 #[pyfunction]
@@ -182,7 +182,7 @@ pub fn spice_spkezr(
 
 /// 诊断用：在 Rust 侧查 pxform（与 spiceypy.pxform 同名，语义一致）。
 ///
-/// 用于对比 Python（spiceypy）与 Rust 侧后端（native_frame，ADR 0056 起
+/// 用于对比 Python（spiceypy）与 Rust 侧后端（native_frame，
 /// 不跨 FFI）的帧旋转查询，排查内核加载同步问题。常规查询仍走
 /// ``SPICEManager`` / spiceypy。返回 3×3 行优先矩阵。
 #[pyfunction]

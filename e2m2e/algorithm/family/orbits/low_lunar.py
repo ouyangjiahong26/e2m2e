@@ -2,7 +2,7 @@
 
 低月轨不是独立延拓出来的族。顺行方向复用 direct_prograde_orbit 主族单圈
 分支的低端延拓，逆行方向复用 DRO 的低端延拓，再按与分类器同源的月心距
-阈值筛掉远端成员（ADR 0068 决策 5）。族名统一记为 ``low_lunar_orbit``。
+阈值筛掉远端成员。族名统一记为 ``low_lunar_orbit``。
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from .walk import _moon_distance_minmax
 
 __all__ = ["design_low_lunar_family"]
 
-#: 低月轨族的记录族名（ADR 0068 决策 5）。
+#: 低月轨族的记录族名。
 _LOW_LUNAR_FAMILY_TYPE = "low_lunar_orbit"
 
 

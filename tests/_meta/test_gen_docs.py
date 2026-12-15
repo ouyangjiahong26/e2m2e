@@ -1,4 +1,4 @@
-"""参考层生成约定测试（ADR 0077）。
+"""参考层生成约定测试。
 
 参考层由 ``scripts/gen_docs.py`` 在构建时从源码 docstring 与
 ``Field(description=...)`` 静态生成。本文件固定三件事：每个字段描述都能静态

@@ -105,7 +105,7 @@ class OrbitCharacterizationPipeline:
                 动力学替代校正器的种子。默认 ``spice_optional=False``
                 时内核不可用直接抛错。仅显式 ``spice_optional=True`` 且发生
                 星历类失败时降级到纯 CR3BP，并使用 ``force_cr3bp=True`` 的
-                上下文副本（ADR 0020 决策 4）。
+                上下文副本。
 
         Returns:
             :class:`OrbitCharacterizationResult`：聚合了四个子结果句柄与通用化简诊断
@@ -130,7 +130,7 @@ class OrbitCharacterizationPipeline:
 
         # 步骤 1：动力学替代
         # ``spice_optional`` 用 DynamicalSubstituteCorrector 默认值 False：
-        # SPICE 不可用即抛（ADR 0020 决策 4，不隐式降级纯 CR3BP）。
+        # SPICE 不可用即抛（不隐式降级纯 CR3BP）。
         ds_kwargs: dict[str, Any] = {
             "t_total": DEFAULT_TOTAL_TU,
             "node_step": DEFAULT_NODE_STEP,
@@ -155,7 +155,7 @@ class OrbitCharacterizationPipeline:
             # CR3BP 降级路径（SPICE 不可用、动力学替代显式选了纯 CR3BP）下
             # M(t) 是常数矩阵，QF 必须用 constant 方法（矩阵法在长窗口下
             # 系数随窗口变化、短窗口 FFT 有系统偏差）。不静默改 method。
-            # 不匹配即报错，由调用方显式选择（ADR 0020 决策 4）。
+            # 不匹配即报错，由调用方显式选择。
             if not ds_result.spice_available and qf_method != "constant":
                 raise RuntimeError(
                     "SPICE 不可用（动力学替代已降级纯 CR3BP）时 quasi-Floquet 必须用 "

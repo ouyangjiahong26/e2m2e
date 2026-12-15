@@ -58,7 +58,7 @@ class TestNominalOrbit:
 class TestEphemerisFieldContract:
     """EphemerisTable 字段形状约定，原在 design/scenarios 的完整流程测试里，现移到 data 层。
 
-    ADR 0021：字段形状约定归 data 类，不靠真 design_orbit 传播验证。
+    字段形状约定归 data 类，不靠真 design_orbit 传播验证。
     覆盖原 test_lissajous.py / test_triangular.py 的 output_shape /
     epoch_matches_input 断言。
     """

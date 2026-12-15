@@ -1,4 +1,4 @@
-"""catalog_terminology 出口测试（ADR 0044）：响应内容与工具注册。"""
+"""catalog_terminology 出口测试：响应内容与工具注册。"""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ class TestCatalogTerminology:
         assert response.transfer_types == list(TRANSFER_TYPES)
 
     def test_orbit_classes_lock_ingest_measured_values(self):
-        """类别闭值与 ingest 实测来源双向锁定（ADR 0068 决策 1 与 6）。
+        """类别闭值与 ingest 实测来源双向锁定。
 
         术语清单按 ORBIT_CLASSES 原序出库且为六类。设计侧能写入的实测
         类别必须落在闭值内。
@@ -47,7 +47,7 @@ class TestCatalogTerminology:
         assert "elliptical_lunar_frozen_orbit" in ORBIT_CLASSES
 
     def test_record_families_cover_every_ingestable_family(self):
-        """闭值集 = 映射表像 cup 小写生成器类型 cup 设计回落族名（ADR 0044 决策 2）。
+        """闭值集 = 映射表像 cup 小写生成器类型 cup 设计回落族名。
 
         漂移是静默的（#627 新增 RO 时 ro 就漏在闭值集外）：设计映射表与
         族生成入口，以及 design_orbit 里不在映射表的类型走的小写回落，
@@ -68,13 +68,13 @@ class TestCatalogTerminology:
         )
 
     def test_transfer_types_mirror_state_frame_keys(self):
-        """闭值集与算法层 state_frame 派生键同源（ADR 0044 决策 2）。"""
+        """闭值集与算法层 state_frame 派生键同源。"""
         from e2m2e.algorithm.transfer.contracts import _STATE_FRAME_BY_TRANSFER_TYPE
 
         assert set(TRANSFER_TYPES) == set(_STATE_FRAME_BY_TRANSFER_TYPE)
 
     def test_tool_is_registered_on_catalog_class(self):
-        # ADR 0043 决策 6 第二款准入：内容被响应字段引用且无既有工具可供给
+        # 准入：内容被响应字段引用且无既有工具可供给
         facade = Facade()
         assert "catalog_terminology" in set(mcp_tools(facade.catalog))
         assert any(i.name == "catalog_terminology" for i in tool_inventory(facade))

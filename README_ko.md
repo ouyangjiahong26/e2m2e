@@ -15,18 +15,20 @@
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![cislunarspace.cn](https://img.shields.io/badge/cislunarspace.cn-%EA%B0%80%EC%9D%B4%EB%93%9C-16213e)](https://cislunarspace.cn)
 
-e2m2e는 시스루나 공간 알고리즘 도구 모음입니다. Python의 작업 편성, Rust의 수치 계산, SPICE 천체력 데이터를 하나의 인터페이스로 묶어 궤도 설계, 전파, 전이, 궤도 유지, 좌표 변환, 궤도 카탈로그를 다룹니다.
+e2m2e는 시스루나 공간의 다양한 작업에 필요한 알고리즘을 담은 시스루나 공간 도구 모음입니다. 시스루나 공간에서 수행되는 작업이라면 필요한 알고리즘과 기능을 e2m2e에서 찾아 작업별로 조합할 수 있으며, 안정적이고 높은 충실도로 구현됩니다.
 
 주요 진입점은 `Facade`입니다. 같은 도구는 CLI, MCP, GUI sidecar에서도 사용할 수 있습니다. 네 진입점은 하나의 도구 목록과 요청 모델을 공유하므로 인자 설명을 따로 유지하지 않습니다.
 
 ## 적용 범위
 
-Python 프로그램, 명령줄, MCP 클라이언트에서 시스루나 궤도 알고리즘을 호출해야 하는 개발자를 대상으로 합니다. 주요 기능은 다음과 같습니다.
+Python 프로그램, 명령줄, MCP 클라이언트에서 시스루나 공간 작업에 필요한 알고리즘을 호출해야 하는 개발자를 대상으로 합니다. 주요 기능은 다음과 같습니다.
 
 - CR3BP 궤도 설계와 궤도 패밀리 생성. Halo, NRHO, DRO, Lyapunov, Lissajous, 저월 궤도, 지구 근접 궤도 유형을 포함합니다.
 - 천체력 보정, 궤도 전파, 상태 전이 행렬, 이벤트 검출, 고정밀 힘 모델.
-- Lambert, 저에너지 전이.
+- 시스루나 및 지심 전이 설계. Lambert, 호만, 달 중력 도움, 약 안정 경계, 패치드 코닉, 연속 저추력을 다룹니다.
 - 궤도 유지 시뮬레이션, 시공간 좌표 변환, 궤도 카탈로그.
+
+시스루나 공간 구역 분석, HJB와 레벨셋 도구 체인, 행성간 중력 도움 및 저추력 예비 설계는 각각 별도 저장소 [e2m2e-spatiography](https://github.com/ouyangjiahong26/e2m2e-spatiography), [e2m2e-hjb](https://github.com/ouyangjiahong26/e2m2e-hjb), [e2m2e-interplanetary](https://github.com/ouyangjiahong26/e2m2e-interplanetary)에서 유지됩니다.
 
 e2m2e의 지원되는 사용 방식은 설치 안내에 따라 SPICE 커널을 먼저 준비해야 합니다.
 
@@ -65,18 +67,24 @@ scoop install make
 다음 호출은 시스루나 공간의 L2 Halo 궤도를 설계하고 7일 동안 전파합니다.
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import DesignOrbitRequest, Facade
 
 result = Facade().design_orbit(
-    orbit_type="halo",
-    collinear_point=2,
-    amplitude=30000.0,
-    epoch=[2024, 1, 1, 0, 0, 0.0],
-    duration=7.0 * 86400.0,
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_design",
+            "orbit_type": "halo",
+            "collinear_point": 2,
+            "amplitude": 30000.0,
+            "epoch": [2024, 1, 1, 0, 0, 0.0],
+            "duration": 7.0 * 86400.0,
+        }
+    )
 )
 
-print(result.status)
-print(result.initial_state)
+orbit = result.members[0].orbit
+print(orbit.status)
+print(orbit.initial_state)
 ```
 
 `initial_state`는 요청한 시점에서 천체력 보정을 마친 GCRS 상태이며 단위는 km와 km/s입니다. 전체 응답 모델, 인자 범위, 실패 상태는 문서 사이트 참조 페이지에 있습니다.
@@ -143,7 +151,7 @@ sidecar는 MCP, CLI와 같은 도구 메타데이터와 텍스트 봉투를 씁�
 make docs
 ```
 
-아키텍처 결정은 [docs/adr/](docs/adr/)에, 용어는 [GLOSSARY.md](GLOSSARY.md)에 있습니다. 소스를 읽기 시작할 때는 [저장소 안내](docs/guide/concepts.md)가 도움이 됩니다.
+아키텍처 규약은 [docs/conventions.md](docs/conventions.md)에, 용어는 [GLOSSARY.md](GLOSSARY.md)에 있습니다. 소스를 읽기 시작할 때는 [저장소 안내](docs/guide/concepts.md)가 도움이 됩니다.
 
 저장소의 계층은 다음과 같습니다. `e2m2e/data/`가 상수와 커널 데이터를 제공하고, Rust crate가 수치 경로를 맡고, `e2m2e/algorithm/`이 영역 문제를 편성하고, `e2m2e/api/`가 호출 경계를 정합니다.
 
@@ -168,7 +176,7 @@ e2m2e가 연구에 도움이 되었다면 다음과 같이 인용해 주십시�
 
 ```bibtex
 @software{e2m2e,
-  title = {e2m2e: Earth to Moon, Moon to Earth Transfer Orbit Design Library},
+  title = {e2m2e: Earth to Moon, Moon to Earth Cislunar Toolset},
   author = {ouyangjiahong},
   url = {https://github.com/ouyangjiahong26/e2m2e},
   version = {5.13.0},

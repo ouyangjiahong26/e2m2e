@@ -1,6 +1,6 @@
 # 安装
 
-e2m2e 有三种装法：只用发行版、从源码开发、在 Windows 上开发。装完用本页末尾的检查命令确认扩展与内核都可用。
+e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。e2m2e 有三种装法：只用发行版、从源码开发、在 Windows 上开发。装完用本页末尾的检查命令确认扩展与内核都可用。
 
 ## 只用发行版
 
@@ -108,7 +108,7 @@ e2m2e valid-ranges
 python -c "from e2m2e.api import Facade, tool_inventory; print(len(tool_inventory(Facade())))"
 
 # 3. 内核、Rust 扩展与设计计算流程可用（必须先准备内核）
-python -c "from e2m2e.api import Facade; r = Facade().design_orbit(orbit_type='halo', collinear_point=2, amplitude=30000.0, duration=604800.0); print(r.status.name, r.cause.name)"
+python -c "from e2m2e.api import DesignOrbitRequest, Facade; r = Facade().design_orbit(DesignOrbitRequest.model_validate({'kind': 'orbit_design', 'orbit_type': 'halo', 'collinear_point': 2, 'amplitude': 30000.0, 'duration': 604800.0})); print(r.members[0].orbit.status.name, r.members[0].orbit.cause.name)"
 ```
 
 第三条输出 `CONVERGED NONE` 表示设计计算流程、星历内核与 Rust 扩展都正常。

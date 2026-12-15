@@ -3,7 +3,7 @@
 本仓库的 issue 与任务要求存放在 GitHub，仓库为 `ouyangjiahong26/e2m2e`，所有
 操作使用 `gh` CLI（须先 `gh auth login`）。代码、issue、PR、CI 与 Release 都在
 GitHub。二进制资产仍在极狐的公开资产项目 `cislunarspace/e2m2e-assets`，
-`cspice-rs` 的 git 依赖仍在极狐的公开项目，两者只读保留（ADR 0078、ADR 0085）。
+`cspice-rs` 的 git 依赖仍在极狐的公开项目，两者只读保留。
 
 ## 约定
 
@@ -155,8 +155,8 @@ GitHub Release 的正文不能直接用自动生成的 notes，Agent 必须重�
 3. 发布说明是 CHANGELOG 对应节的提炼稿，不是逐字照搬。事实以 CHANGELOG 为准，
    不虚构、不改数值。
 4. 条目末尾附编号：issue 号照抄 CHANGELOG 条目段尾的既有引用，PR 号按内容对应
-   取得，写法为条目末尾一个括号内按数字升序列出 ADR 引用与编号，例如
-   `(ADR 0054, #725, #762)`。无法确证对应关系的条目宁缺 PR 号、不得猜。
+   取得，写法为条目末尾一个括号内按数字升序列出 issue 与 PR 编号，例如
+   `(#725, #762)`。无法确证对应关系的条目宁缺 PR 号、不得猜。
 5. 节尾追加空行、`---`、空行与
    `**Full Changelog**: https://github.com/ouyangjiahong26/e2m2e/compare/<上一版本>...<本版本>`。
 
@@ -166,7 +166,7 @@ GitHub Release 的正文不能直接用自动生成的 notes，Agent 必须重�
 
 Release 附 wheel，公开 PyPI 上也发布同一组 wheel。二进制资产（CSPICE 包、SPICE
 内核、calcephpy 预编译 wheel、catalog 基线 zip）仍在公开资产项目
-`cislunarspace/e2m2e-assets` 的 generic 包仓库（ADR 0064）：`kernels/v2`、
+`cislunarspace/e2m2e-assets` 的 generic 包仓库：`kernels/v2`、
 `cspice/v1`、`calcephpy/v1`、`data-baseline/<版本>`。匿名下载经 API 路径
 `https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/<包>/<版本>/<文件>`。
 

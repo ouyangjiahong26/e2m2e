@@ -148,9 +148,9 @@ class DynamicalSubstituteCorrector:
         max_iter: Newton 最大迭代轮数。
         tolerance: 收敛容差（最大连续性残差）。
         prefer: 频率分析后端选择（``"naff"``/``"fft"``），默认 ``"fft"``。
-            选定 ``"naff"`` 而二进制不可用时抛错（ADR 0020 决策 4）。
+            选定 ``"naff"`` 而二进制不可用时抛错。
         spice_optional: SPICE 内核不可用时是否允许降级到纯 CR3BP。
-            默认 ``False``：SPICE 不可用即抛（ADR 0020 决策 4，资源缺失
+            默认 ``False``：SPICE 不可用即抛（资源缺失
             不隐式降级）。显式传 ``True`` 才允许调用方显式接受降级。
     """
 
@@ -195,7 +195,7 @@ class DynamicalSubstituteCorrector:
 
         # ``force_cr3bp=True`` 是调用方显式声明的 CR3BP 模型（不需要 SPICE），
         # 不属于 SPICE 缺失时的降级，跳过检查。否则在默认设置
-        # （``spice_optional=False``）下 SPICE 不可用即抛（ADR 0020 决策 4，不隐式降级）。
+        # （``spice_optional=False``）下 SPICE 不可用即抛（不隐式降级）。
         if not spice_available and not self.spice_optional and not self.context.force_cr3bp:
             raise RuntimeError(
                 "SPICE 内核不可用且 spice_optional=False。请加载 .tls + .bsp 或显式允许降级。"
@@ -270,7 +270,7 @@ class DynamicalSubstituteCorrector:
 
         探测性求值一次：SPICE 缺失（如未加载 ``naif*.tls``）会在
         ``str2et`` 抛 :class:`SpiceNOLEAPSECONDS`。默认（``spice_optional
-        =False``）直接上抛（ADR 0020 决策 4，不隐式降级）。仅显式
+        =False``）直接上抛（不隐式降级）。仅显式
         ``spice_optional=True`` 时对星历类失败（见 :func:`_is_ephemeris_failure`）
         降级到纯 CR3BP，并返回一份 ``force_cr3bp=True`` 的上下文副本供后续
         步骤使用。调用方持有的 context 不被改写，扩展缺失即上抛。

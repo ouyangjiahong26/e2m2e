@@ -1,11 +1,11 @@
-"""GUI sidecar stdio 协议（ADR 0035，#607 增补任务取消与真实进度）。
+"""GUI sidecar stdio 协议（#607 增补任务取消与真实进度）。
 
 tod 的 Tauri 壳以常驻子进程驱动 e2m2e：请求/响应/进度是 JSON 文本行，
 复用 MCP 方向的统一信封（``{status, data, error, meta}``，单一来源在
 ``e2m2e/api/mcp/envelope.py``）。响应含大数组且请求声明 ``binary_dtype``
 时，JSON 行带 ``"binary_frames": N``，换行符后紧跟 N 个二进制帧，帧后恢复
 JSON 行流（帧格式见 ``frames.py``）。工具面 = Facade 上 ``mcp_exposed``
-的方法（纯派生，ADR 0014），不新增业务逻辑。
+的方法（纯派生），不新增业务逻辑。
 
 并发模型（#607）：短任务进程内同步执行，长任务（执行核心
 ``LONG_RUNNING_TOOLS``）在 worker 子进程 + 后台线程执行，读环持续读取
@@ -54,7 +54,7 @@ def _line(payload: Any) -> bytes:
 
 
 def _progress_line(job_id: Any, percent: float, message: str) -> bytes:
-    """进度行：可丢弃的信封 JSON 行（ADR 0035 决策 3）。"""
+    """进度行：可丢弃的信封 JSON 行。"""
     return _line(
         {
             "status": "progress",

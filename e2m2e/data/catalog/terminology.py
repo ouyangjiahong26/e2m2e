@@ -1,16 +1,15 @@
-"""轨道库术语清单（ADR 0044）：调用方渲染结果所需的全部闭值集。
+"""轨道库术语清单：调用方渲染结果所需的全部闭值集。
 
 
 四份闭值集作为静态参考数据放在这个模块里：43 标签分类学表（自
 ``algorithm/orbit_taxonomy`` 迁入。分类器判据留在算法层、向上读本表，
 依赖方向合法）、``orbit_class`` 类别、记录侧 ``orbit_family`` 族名与
 ``transfer_type`` 转移类型。标签表、族名与转移类型三者经一个注册工具
-出库（``catalog_terminology``，ADR 0043 决策 6 第二款准入的首例执行），
-``orbit_class`` 类别闭值随后一并出库（ADR 0068 决策 1 与 6）。
-包版本即术语版本：清单随发布冻结，调用方每会话取一次、升级后刷新
-（ADR 0044 决策 4）。
+出库（``catalog_terminology``），
+``orbit_class`` 类别闭值随后一并出库。
+包版本即术语版本：清单随发布冻结，调用方每会话取一次、升级后刷新。
 
-命名约定（自 ADR 0042 随表迁入）：
+命名约定：
 
 - 规范字符串为 snake_case，如 ``halo_l2_northern``、``low_prograde_eastern``。
   它是序列化键（MCP 响应、catalog 记录），结构化字段是语义载荷。
@@ -18,9 +17,9 @@
   ``|n_sc|/n_moon = p/q``，会合系闭合周期为 q 个恒星月
   （``T/T_moon = q``）。方向是独立修饰，缺省顺行，顺行净卷绕
   ``w = p-q``，逆行 ``w = -(p+q)``（2:1 内共振、1:2 外共振，
-  月心/L4/L5 辅助标签另保留其共转小环周期语义，ADR 0042）。
+  月心/L4/L5 辅助标签另保留其共转小环周期语义）。
 - 南北（northern/southern）由轨迹 z 极值符号定义，东西
-  （eastern/western）由月心会合系近月点方向定义（ADR 0042 判据）。
+  （eastern/western）由月心会合系近月点方向定义。
 """
 
 from __future__ import annotations
@@ -111,7 +110,7 @@ def _hemispheric(family: str, point: int | None, hemisphere: Hemisphere) -> Taxo
     )
 
 
-#: 43 标签全集，顺序即 issue #581 清单与 ADR 0068 增补后的清单顺序。
+#: 43 标签全集，顺序即 issue #581 清单增补后的清单顺序。
 TAXONOMY: tuple[TaxonomyLabel, ...] = tuple(
     [
         # 平动点轨道（Libration Point Orbits）
@@ -190,7 +189,7 @@ def label_legend() -> dict[str, dict[str, object]]:
     return legend
 
 
-#: orbit_class 闭值集（ADR 0068 决策 1）：按中心天体与运动区域划分，与
+#: orbit_class 闭值集：按中心天体与运动区域划分，与
 #: 周期族标签正交。记录与响应只落规范字符串。
 ORBIT_CLASSES: tuple[str, ...] = (
     "low_earth_orbit",
@@ -202,7 +201,7 @@ ORBIT_CLASSES: tuple[str, ...] = (
 )
 
 
-#: 记录侧 orbit_family 闭值集（ADR 0044 决策 2，2026-11-08 修订）：ingest 能
+#: 记录侧 orbit_family 闭值集（2026-11-08 修订）：ingest 能
 #: 登记到库记录上的全部族名 = 映射表像 cup 小写生成器类型 cup design_orbit 里
 #: 不在映射表的类型改用小写名。与 api/catalog_ingest 的同步由
 #: tests/api/test_catalog_terminology.py 双向固定（清单漂移即测试失败）。

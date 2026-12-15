@@ -1,16 +1,16 @@
-"""由 Facade 方法的结果数据构建 catalog 记录的纯函数（ADR 0031 决策 2/3/8）。
+"""由 Facade 方法的结果数据构建 catalog 记录的纯函数。
 
 分类字段在生成时填写（不做事后推断）：构建器同时拿着原始请求模型与
 算法层结果，族类型、平动点、能量都是已知量。主振幅统一为几何主振幅
 （CR3BP 段位置三分量半极差最大值 × 特征长度，km）。各族定义不一的
 参数振幅保留在 ``request`` 快照中，不进分类字段。
 
-分类学标签（ADR 0042）是实测的：``taxonomy_labels`` 由分类器对轨迹
+分类学标签是实测的：``taxonomy_labels`` 由分类器对轨迹
 判定写入，设计侧族标签保留为溯源信息。两者冲突记 warning 不失败。
 不在分类学内的族（拟周期 lissajous、horseshoe、椭圆冻结轨道）按映射
 表置空标签，不跑分类器。
 
-轨道类别（ADR 0068）同样是实测的：``orbit_class`` 取设计结果的
+轨道类别同样是实测的：``orbit_class`` 取设计结果的
 实测类别（近地三类与 ELFO），CR3BP 周期族与转移记录留空。
 
 无结果数据时不建记录（返回 ``None``）：族零成员、站保全样本失败（受控
@@ -74,7 +74,7 @@ _DESIGN_FAMILY_POINT: dict[str, tuple[str, int | None]] = {
     "resonant_orbit": ("resonant_orbit", None),
 }
 
-#: 设计侧 orbit_family 对应的分类学期望标签（ADR 0042 映射表）。nrho 折叠
+#: 设计侧 orbit_family 对应的分类学期望标签（映射表）。nrho 折叠
 #: 进 halo（同族高振幅近直线段）。空集 = 该族不在分类学内（拟周期
 #: lissajous、horseshoe、elliptical_lunar_frozen_orbit、tadpole），
 #: 入库直接置空标签。direct_prograde_orbit 的期望不含 distant_retrograde，
@@ -161,7 +161,7 @@ def stamp_taxonomy_labels(
     resonance_direction: str | None = None,
     direction: str | None = None,
 ) -> tuple[list[str], list[str | None]]:
-    """对轨道成员做分类学实测打标（ADR 0042 决策 5）。
+    """对轨道成员做分类学实测打标。
 
     期望集为空的族不跑分类器、全体置空。成员 states 为单点时按最小
     形态（须有 period）传播一个周期后分类。实测 primary 不在期望集时
@@ -347,7 +347,7 @@ def build_family_records(
     generated_members: int,
     rows: list[dict[str, Any]] | None = None,
 ) -> tuple[str, list[tuple[dict[str, Any], dict[str, np.ndarray]]]] | None:
-    """从族结果构建逐成员记录列表（ADR 0045：一轨一记录，绝不把多条轨迹并进一条记录）。
+    """从族结果构建逐成员记录列表（一轨一记录，绝不把多条轨迹并进一条记录）。
 
     返回 ``(family_id, [(meta, arrays), …])``。零成员返回 None。
     每条成员记录：族标签三件套（orbit_family + family_id +
@@ -435,7 +435,7 @@ def build_family_bundle(
     requested_members: int,
     generated_members: int,
 ) -> tuple[dict, dict[str, np.ndarray]] | None:
-    """从族结果构建 v1 族束（基线分发包，ADR 0045 决策 8，ADR 0047 出包）。
+    """从族结果构建 v1 族束（基线分发包）。
 
     仅供 ``scripts/generate_catalog_baseline.py`` 打 data-baseline 分发包。库内记录
     一律经 :func:`build_family_records` 逐成员写入。成员参数在元数据
@@ -565,7 +565,7 @@ def build_transfer_record(request: Any, result: Any) -> tuple[dict, dict[str, np
     transfer 专属元数据（transfer_type/delta_v/tli_epoch/tof_sec/
     state_frame）放 ``scalars``，轨道分类 6 键置 None/False，SCHEMA_VERSION
     因此保持 1，零破坏。轨迹大数据走 ``transfer/`` 二进制段（states + times）。
-    ADR 0040 约定的数据系由 ``state_frame`` 标量注明，惯性几何另存
+    轨迹的数据系由 ``state_frame`` 标量注明，惯性几何另存
     ``states_gcrs_km``（#584），时刻共用 times，段键自带数据系标注。
     ``tli_epoch`` 原样存（UTC 字符串或 JD_TDB 浮点）。数值历元才入
     索引区间列（UTC 字符串历元不作区间过滤）。``details`` 块原样存
@@ -665,7 +665,7 @@ def _base_meta(
     member_index: int | None = None,
 ) -> dict[str, Any]:
     """记录元数据的公共框架。schema_version/record_id/created_at/arrays
-    指针由存储引擎在写入时填写。族维度（ADR 0045）默认不带族归属
+    指针由存储引擎在写入时填写。族维度默认不带族归属
     （``family_id``/``member_index`` 均为 None）。"""
     return {
         "source_tool": source_tool,

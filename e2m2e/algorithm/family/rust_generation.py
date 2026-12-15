@@ -16,7 +16,7 @@ from ..dynamics import CR3BPDynamics
 from ..results import FamilyGenerationResult
 
 #: 记录族名改用完整词后，Rust 族生成入口仍按旧的短键分派。这里保持
-#: Rust 侧的族名闭值不变（ADR 0070 第 8 节：Rust 符号不在改名范围），
+#: Rust 侧的族名闭值不变（Rust 符号不在改名范围），
 #: 由 Python 适配层做一次映射。
 _RUST_FAMILY_KEY: dict[str, str] = {
     "direct_prograde_orbit": "dpo",
@@ -163,7 +163,7 @@ def _member_parameters(
         result["amplitude_z_km"] = float(item["amplitude_km"])
     elif family_type == "lissajous":
         fraction = float(item["sampling_fraction"])
-        # 三角点按选项 A 固定面外振幅、只扫描面内振幅（ADR 0074）。共线点
+        # 三角点按选项 A 固定面外振幅、只扫描面内振幅。共线点
         # 两个振幅同步线性缩放。
         amplitude_out_km = (
             request["amplitude_out_km"]

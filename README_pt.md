@@ -15,18 +15,20 @@
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![cislunarspace.cn](https://img.shields.io/badge/cislunarspace.cn-guia-16213e)](https://cislunarspace.cn)
 
-e2m2e é um conjunto de algoritmos para o espaço cislunar. Reúne a orquestração de tarefas em Python, o cálculo numérico em Rust e os dados de efemérides do SPICE em uma única interface, para projeto de órbitas, propagação, transferências, manutenção orbital, transformações de coordenadas e catálogo de órbitas.
+e2m2e é um conjunto de ferramentas para o espaço cislunar que reúne os algoritmos necessários para as diversas tarefas no espaço cislunar. Seja qual for a tarefa realizada no espaço cislunar, os algoritmos e capacidades necessários estão em e2m2e e são combinados por tarefa, implementados de forma estável e de alta fidelidade.
 
 O ponto de entrada principal é `Facade`. As mesmas ferramentas estão disponíveis pela CLI, MCP e pelo sidecar GUI. As quatro entradas compartilham um único inventário de ferramentas e um único conjunto de modelos de requisição, portanto a documentação dos parâmetros não é mantida em separado.
 
 ## Escopo
 
-Destinado a desenvolvedores que precisam de algoritmos de órbitas cislunares a partir de um programa Python, da linha de comando ou de um cliente MCP. As capacidades principais incluem:
+Destinado a desenvolvedores que precisam de algoritmos para tarefas no espaço cislunar a partir de um programa Python, da linha de comando ou de um cliente MCP. As capacidades principais incluem:
 
 - Projeto de órbitas CR3BP e geração de famílias de órbitas, incluindo os tipos Halo, NRHO, DRO, Lyapunov, Lissajous, órbitas lunares baixas e órbitas próximas da Terra.
 - Correção com efemérides, propagação de órbitas, matrizes de transição de estado, detecção de eventos e modelos de forças de alta fidelidade.
-- Lambert, transferências de baixa energia.
+- Projeto de transferências cislunares e geocêntricas: Lambert, Hohmann, assistência gravitacional lunar, limite de baixa estabilidade, cônicas coladas e baixo empuxo contínuo.
 - Simulação da manutenção orbital, transformações de coordenadas espaço-temporais e catálogo de órbitas.
+
+A análise de partições do espaço cislunar, a cadeia de ferramentas HJB e conjuntos de nível, e as assistências gravitacionais interplanetárias e o pré-projeto de baixo empuxo são mantidos em repositórios separados: [e2m2e-spatiography](https://github.com/ouyangjiahong26/e2m2e-spatiography), [e2m2e-hjb](https://github.com/ouyangjiahong26/e2m2e-hjb) e [e2m2e-interplanetary](https://github.com/ouyangjiahong26/e2m2e-interplanetary).
 
 O uso suportado do e2m2e exige preparar antes os kernels SPICE conforme o guia de instalação.
 
@@ -65,18 +67,24 @@ scoop install make
 A chamada a seguir projeta uma órbita Halo cislunar em L2 e a propaga por 7 dias:
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import DesignOrbitRequest, Facade
 
 result = Facade().design_orbit(
-    orbit_type="halo",
-    collinear_point=2,
-    amplitude=30000.0,
-    epoch=[2024, 1, 1, 0, 0, 0.0],
-    duration=7.0 * 86400.0,
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_design",
+            "orbit_type": "halo",
+            "collinear_point": 2,
+            "amplitude": 30000.0,
+            "epoch": [2024, 1, 1, 0, 0, 0.0],
+            "duration": 7.0 * 86400.0,
+        }
+    )
 )
 
-print(result.status)
-print(result.initial_state)
+orbit = result.members[0].orbit
+print(orbit.status)
+print(orbit.initial_state)
 ```
 
 `initial_state` é o estado GCRS corrigido por efemérides na época pedida, em km e km/s. As páginas de referência do site de documentação descrevem o modelo de resposta completo, as faixas válidas e os estados de falha.
@@ -143,7 +151,7 @@ O site de documentação é organizado por tarefa e cobre instalação, projeto 
 make docs
 ```
 
-As decisões de arquitetura estão em [docs/adr/](docs/adr/) e os termos do domínio em [GLOSSARY.md](GLOSSARY.md). O [passeio pelo repositório](docs/guide/concepts.md) é um bom ponto de partida para ler o código.
+As convenções de arquitetura estão em [docs/conventions.md](docs/conventions.md) e os termos do domínio em [GLOSSARY.md](GLOSSARY.md). O [passeio pelo repositório](docs/guide/concepts.md) é um bom ponto de partida para ler o código.
 
 As camadas são: `e2m2e/data/` fornece constantes e dados de kernels, os crates Rust carregam os caminhos numéricos, `e2m2e/algorithm/` orquestra os problemas do domínio e `e2m2e/api/` define a fronteira de chamada.
 
@@ -168,7 +176,7 @@ Se o e2m2e ajudar sua pesquisa, cite-o:
 
 ```bibtex
 @software{e2m2e,
-  title = {e2m2e: Earth to Moon, Moon to Earth Transfer Orbit Design Library},
+  title = {e2m2e: Earth to Moon, Moon to Earth Cislunar Toolset},
   author = {ouyangjiahong},
   url = {https://github.com/ouyangjiahong26/e2m2e},
   version = {5.13.0},

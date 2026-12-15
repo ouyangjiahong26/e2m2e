@@ -1,7 +1,7 @@
 """文档引号约定的门禁自测（AGENTS.md 引号条款，issue #777）。
 
 守护 ``scripts/check_doc_quotes.py``：合成违规文本要能按 ``相对路径:行号: 标签``
-逐条定位，弯引号不得误报，豁免只覆盖 AGENTS.md 的规则正文（历史 ADR 不豁免），
+逐条定位，弯引号不得误报，豁免只覆盖 AGENTS.md 的规则正文（其余文件不豁免），
 全仓库当前状态必须通过门禁（``main()`` 返回 0）。fixture 中的被禁字符一律用 ``\\u``
 转义构造，本文件自身也在门禁扫描范围内。``scripts/`` 不是包，故用 ``importlib``
 按文件路径加载该脚本（唯一等价手段）。
@@ -67,7 +67,7 @@ def test_curved_quotes_pass_everywhere():
         f"弯引号{CURVED_OPEN}甲{CURVED_CLOSE}、"
         f"弯单引号{CURVED_SINGLE_OPEN}乙{CURVED_SINGLE_CLOSE}\n"
     )
-    rels = ("docs/clean.md", "AGENTS.md", "docs/adr/0048-ephemeris-datum-gm-pairing.md")
+    rels = ("docs/clean.md", "AGENTS.md", "docs/conventions.md")
     for rel in rels:
         assert _GATE.violations_for(rel, text) == []
 
@@ -81,12 +81,12 @@ def test_only_agents_rule_text_is_exempt():
     # AGENTS.md 规则正文的元引用放行。
     assert _GATE.violations_for("AGENTS.md", corner_line) == []
 
-    # 历史 ADR 与其它文档不再豁免。
+    # 其它文档不豁免。
     for rel in (
-        "docs/adr/0046-contribution-workflow.md",
-        "docs/adr/0048-ephemeris-datum-gm-pairing.md",
-        "docs/adr/0055-acceptance-oracle-taxonomy.md",
-        "docs/adr/0099-new-decision.md",
+        "docs/clean.md",
+        "docs/conventions.md",
+        "docs/guide/catalog.md",
+        "GLOSSARY.md",
         "README.md",
     ):
         assert _GATE.violations_for(rel, corner_line) == [
@@ -105,7 +105,7 @@ def test_scan_surface_matches_policy():
         "AGENTS.md",
         "NOTICE",
         ".out-of-scope/stability-bifurcation-analysis.md",
-        "docs/adr/0048-ephemeris-datum-gm-pairing.md",
+        "docs/conventions.md",
         "docs/guide/catalog.md",
         "e2m2e/data/kernels/manager.py",
         "tests/data/kernels/test_spice_manager.py",

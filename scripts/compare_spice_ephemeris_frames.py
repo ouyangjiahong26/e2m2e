@@ -7,14 +7,14 @@
 (q75/q99/max)与直方图汇总,发现非机器精度级异常时输出结构化清单并以非零
 退出码结束。
 
-归属:按 ADR 0037(重负载验证不进默认 pytest),本诊断脚本放在 ``scripts/``。
+归属:按重负载验证不进默认 pytest 的约定,本诊断脚本放在 ``scripts/``。
 
 裁决(#638 分诊):误差报告仅作运行期输出,不入库;不改动 spice_ffi /
 EphemCache / SPICEManager 任何实现。
 
 两侧的构成:
 
-- 被测模块:Rust 侧内核后端(native 星历、帧与时间池,ADR 0051/0056),即
+- 被测模块:Rust 侧内核后端(native 星历、帧与时间池),即
   ``e2m2e._integrators`` 的 ``spice_spkezr`` / ``spice_pxform`` /
   ``batch_et_to_utc_py``,以及挂缓存后的 ``SPICEManager``。
 - 对照路径:Python spiceypy 直连(CSPICE 实现)。
@@ -77,7 +77,7 @@ ROT_TOL_ARCSEC = 1e-3
 # 系统差(浮点世纪数舍入所致),10x 余量。两侧读同一份内核数据,
 # 是否复现该特例由本脚本实测;阈值单列以便区分。
 ROT_TOL_IAU_MOON_ARCSEC = 36.0
-# 样条查表为筛选级精度(本节结果即 ADR 0016 / ephem_cache.py 注释记载的
+# 样条查表为筛选级精度(本节结果即 ephem_cache.py 注释记载的
 # dt 精度退化的量化):ephem_cache.py 注释“月球 1 h 间隔三次样条位置误差 < 1 km”。
 SPLINE_POS_TOL_KM = 1.0
 SPLINE_VEL_TOL_KMS = 1e-4
@@ -517,13 +517,13 @@ def check_rotation(
 def check_spline(manager: SPICEManager, smoke: bool) -> tuple[list[dict], list[dict], dict]:
     """被测 ``manager.get_body_state``(命中 Python 三次样条)与 spiceypy 直连对比。
 
-    本节预期非机器精度:结果即 ADR 0016 / ephem_cache.py 记载的样条 dt
+    本节预期非机器精度:结果即 ephem_cache.py 记载的样条 dt
     精度退化的量化。Rust 侧样条缓存无 Python 查询入口(``spice_poc_body_position``
-    走纯 Rust SPK 后端不过缓存,ADR 0051;缓存只供 Rust 力模型内循环),仅经
+    走纯 Rust SPK 后端不过缓存,缓存只供 Rust 力模型内循环),仅经
     enable/disable 构建路径覆盖;量化 Rust 样条需新增 FFI 导出,超出本 issue
     “不改实现”约束。
 
-    已知限制(ADR 0051 Phase A):Rust 侧 ``spice_spkezr`` 只支持 ``abcorr="NONE"``,
+    已知限制:Rust 侧 ``spice_spkezr`` 只支持 ``abcorr="NONE"``,
     本节数值比对范围内的 ``"LT"`` 分支每样本都会被拒绝并计入 skips(异常列表会出现
     ``skip_ratio=1.0``)。LT 半边在 Phase B 前不可比,读数时只看 ``"NONE"`` 列。
     """
@@ -748,7 +748,7 @@ def render_report(
         "IAU 月球 ~1 millidegree 系统差)是其自有实现与 CSPICE 之间的另一组对照,"
         "与本脚本不可直接比。"
     )
-    out.append("  - 样条节为**筛选级**精度(ADR 0016 / ephem_cache.py dt 退化记载),非机器精度。")
+    out.append("  - 样条节为**筛选级**精度(ephem_cache.py dt 退化记载),非机器精度。")
     out.append("")
     out.append("## 阈值表")
     out.append("")

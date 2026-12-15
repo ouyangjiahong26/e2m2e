@@ -173,13 +173,13 @@ class Dynamics:
                 设 ``terminal = True`` （触发即停）与 ``direction`` （> 0 只记
                 上行穿越，< 0 只记下行，0 双向）属性。
                 ``with_stm=True`` 时事件函数接收 42 维增广状态。
-            backend: 事件积分路径（ADR 0020 决策 4，能力缺失显式选择）：
+            backend: 事件积分路径（能力缺失显式选择）：
                 仅当 ``events`` 非 None 时有意义，二选一：``"scipy"`` 走
                 scipy ``solve_ivp`` 事件积分。``"rust"`` 走 Rust
                 ``solve_ivp_events`` （事件语义与 scipy 不完全一致，由调用方
                 显式选择并接受差异）。不传则报错。不允许 ``"auto"`` 等隐式
                 选择。无 ``events`` 时忽略（Rust 快速路径为唯一路径）。
-            collision_detection: 是否启用碰撞终止（ADR 0020 决策 5）。启用时
+            collision_detection: 是否启用碰撞终止。启用时
                 从系统 body-radius 配置（``primary_radius_km``/
                 ``secondary_radius_km``）构造 ``g = |r - body_pos| - R_body``
                 的 ``terminal=True`` 事件，与 ``events`` 合并后走事件积分
@@ -321,7 +321,7 @@ class Dynamics:
         states = result.y.T
 
         # 直接传播失败必须上抛，不能以空 states 构造伪成功结果。搜索与优化
-        # 调用方在其自身语境中捕获并翻译为结构化状态（ADR 0020 决策 1、2）。
+        # 调用方在其自身语境中捕获并翻译为结构化状态。
         if not result.success or states.shape[0] == 0:
             raise PropagationFailure(str(getattr(result, "message", "propagation failed")))
 
@@ -730,7 +730,7 @@ class CR3BPDynamics(Dynamics):
     ) -> dict[str, Any]:
         """增广状态积分（含 STM），优先走 Rust 快速路径。
 
-        events 时按显式 ``backend`` 选择事件积分路径（ADR 0020 决策 4）：
+        events 时按显式 ``backend`` 选择事件积分路径：
         ``"scipy"`` 走 scipy ``solve_ivp``。``"rust"`` 走 Rust
         ``solve_ivp_events`` （事件语义与 scipy 不完全一致，由调用方显式
         选择并接受差异）。``backend`` 由 :meth:`propagate` 校验（不传报错、
@@ -764,7 +764,7 @@ class CR3BPDynamics(Dynamics):
         路径走 ``solve_ivp_events`` 的内核分派（``cr3bp-with-stm``）：每步
         RHS 求值留在 Rust 内（复用 ``e2m2e-forces`` 的 CR3BP EOM/STM 实现），
         事件函数仍为 Python 回调。事件时刻由步内二分求精（无稠密输出），
-        与 scipy 语义不完全一致，由调用方显式选择（ADR 0020 决策 4）。
+        与 scipy 语义不完全一致，由调用方显式选择。
         输出格式与 scipy 一致：``t_events``/``y_events`` 为逐事件的 ndarray 列表。
         """
         require_rust_extension("solve_ivp_events_kernel_py")
@@ -866,7 +866,7 @@ class CR3BPDynamics(Dynamics):
     ) -> dict[str, Any]:
         """纯状态积分（不含 STM），优先走 Rust 快速路径。
 
-        events 时按显式 ``backend`` 选择事件积分路径（ADR 0020 决策 4），
+        events 时按显式 ``backend`` 选择事件积分路径，
         语义同 :meth:`_propagate_with_stm`。无 events 时要求 Rust 扩展可用
         （缺失即抛 RustExtensionUnavailableError，不静默降级 scipy）。
         """
@@ -891,8 +891,7 @@ class CR3BPDynamics(Dynamics):
 
         # 直接调用传播接口时，步长塌缩是确定性传播失败，必须按
         # PropagationFailure 上抛。搜索/优化调用方在自己的语境中把异常翻译为
-        # 结构化 status。传播器始终上抛异常，不返回空 states 伪装的完整轨迹
-        # （ADR 0020 决策 1、2）。
+        # 结构化 status。传播器始终上抛异常，不返回空 states 伪装的完整轨迹。
         result = propagate_cr3bp_py(
             mu=mu,
             t_span=(float(t_span[0]), float(t_span[1])),

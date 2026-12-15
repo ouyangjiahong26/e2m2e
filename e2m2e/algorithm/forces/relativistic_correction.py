@@ -100,7 +100,7 @@ class RelativisticCorrection(PhysicalModel):
         """序列化为 ``("relativistic", ...)`` 元组。
 
         - LT 项需要 sxform + body-fixed frame。NRHO 上 LT 量级 < 1m，
-          但完整移植已实现（sxform 由纯 Rust native_frame 完成，ADR 0056）。
+          但完整移植已实现（sxform 由纯 Rust native_frame 完成）。
         - 如果 LT 启用但 angular_momentum_vector 未传，Rust 侧每步会经 sxform
           自动计算（与 Python 一致）。如需避免 sxform 开销，可在 Python 侧
           预先计算好 J 向量并传入 angular_momentum_vector。

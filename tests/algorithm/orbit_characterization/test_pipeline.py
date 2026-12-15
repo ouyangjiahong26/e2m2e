@@ -43,7 +43,7 @@ def l1_context(earth_moon_system):
     """L1 共线点上下文，显式纯 CR3BP（不探 SPICE）。
 
     本文件的测试以完整流程为对象，以纯 CR3BP 归一化模型为前提。显式 force_cr3bp
-    使结果与同 worker 内其他模块留下的内核池状态无关（ADR 0020：
+    使结果与同 worker 内其他模块留下的内核池状态无关（
     显式选择，不靠环境巧合）。
     """
     from e2m2e.algorithm.orbit_characterization import OrbitCharacterizationContext
@@ -69,7 +69,7 @@ def fast_pipeline(l1_context) -> OrbitCharacterizationPipeline:
     return OrbitCharacterizationPipeline(
         context=l1_context,
         # CR3BP 归一化模型（无 SPICE 内核池）下 QF 须用 constant 方法
-        # （M(t) 常数矩阵，ADR 0020 决策 4 显式选择，不静默降级）。
+        # （M(t) 常数矩阵，显式选择，不静默降级）。
         quasi_floquet_method="constant",
         center_max_order=5,
         center_steps=("invariant", "center"),

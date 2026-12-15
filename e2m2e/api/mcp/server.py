@@ -1,4 +1,4 @@
-"""MCP 服务：LLM 工具入口（ADR 0014）。
+"""MCP 服务：LLM 工具入口。
 
 进程内库为主体 + CLI 薄包装 mcp-serve：``create_server(facade)`` 函数
 （进程内、可测试）+ ``e2m2e mcp-serve`` 子命令。一个 Facade 实例 = 一个

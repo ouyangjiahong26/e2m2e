@@ -1,6 +1,6 @@
 """转移轨道设计。
 
-按数学类型组织（ADR 0011 迁移）：脉冲路径（lambert/three_body_lambert/
+按数学类型组织：脉冲路径（lambert/three_body_lambert/
 multi_impulse）、自然动力学路径（LGA/WSB 与共享截面）、低推力路径和
 任务层编排。
 

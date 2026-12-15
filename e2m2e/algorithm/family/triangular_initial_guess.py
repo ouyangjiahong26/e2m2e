@@ -8,7 +8,7 @@ L4/L5 在纯 CR3BP 下是椭圆型平衡点（地月 mu=0.0122 < mu_Routh approx
 
 两频率满足特征方程 omega^4 - omega^2 + 27 mu(1-mu)/4 = 0（无量纲），比值不可约，
 因此 L4/L5 邻域本质是拟周期轨道，不强求周期闭合。本模块用线性化特征
-向量构造一阶初猜，面内振幅按约定均分给短/长两模态（ADR 0071，不开放
+向量构造一阶初猜，面内振幅按约定均分给短/长两模态（不开放
 独立模态振幅参数）。初猜直接作 打靶节点 采样基准，交给下游星历
 多重打靶精化。
 
@@ -106,7 +106,7 @@ def compute_triangular_initial_guess(
             + \\alpha_l\\, \\mathrm{Re}[\\vec v_l\\, e^{i(\\omega_l t + \\phi)}]
             + \\beta\\, \\mathrm{Re}[\\vec v_z\\, e^{i(\\omega_v t + \\psi)}]
 
-    面内振幅 ``amplitude_in_km`` 按约定均分给短/长两模态（ADR 0071）。
+    面内振幅 ``amplitude_in_km`` 按约定均分给短/长两模态。
     面外振幅给垂直模态。相位 ``phase_in`` 同时作用于两个面内
     模态，``phase_out`` 作用于垂直模态。
 

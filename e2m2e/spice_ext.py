@@ -1,15 +1,15 @@
 """Thin shared-kernel binding for the Rust extension's SPICE surface.
 
 The data layer must drive the Rust-side kernel backend directly: queries on
-that side run on its native ephemeris, frame and time pools (ADR 0051,
-ADR 0056), and it keeps a separate cspice pool used only for kernel
+that side run on its native ephemeris, frame and time pools, and it keeps a
+separate cspice pool used only for kernel
 registration and validation, so its kernel state is not shared with the
 Python spiceypy instance. Kernel load/unload and the ephemeris-cache switches
 have to reach ``spice_furnsh``/``spice_unload``/``enable_ephem_cache``/
 ``disable_ephem_cache`` without routing through the numerics facade
 ``e2m2e.integrators``, which sits above this leaf and would invert the
 layer direction. This package-root leaf is the permitted call path: importable by
-every layer, importing no layer itself (ADR 0039). It also owns the extension ABI
+every layer, importing no layer itself. It also owns the extension ABI
 gate shared with the facade, ``_check_rust_abi``/``_abi_ok``, and a
 ``require_rust_extension`` checking its own module-level symbols. The facade
 keeps a thin shell with the same behaviour, checking facade globals.
@@ -108,7 +108,7 @@ def _ensure_symbols(namespace: dict[str, Any], required_symbols: tuple[str, ...]
         raise RustExtensionUnavailableError(
             "e2m2e._integrators 缺少所需符号："
             + ", ".join(missing)
-            + "。CSPICE 是扩展的必选依赖（ADR 0076）。请用 make dev 重建扩展。"
+            + "。CSPICE 是扩展的必选依赖。请用 make dev 重建扩展。"
         )
 
 

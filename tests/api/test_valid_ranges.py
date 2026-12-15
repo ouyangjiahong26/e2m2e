@@ -1,4 +1,4 @@
-"""valid_ranges 输出测试（ADR 0014 决策 8 请求侧，#620）：键集完整性、
+"""valid_ranges 输出测试（#620）：键集完整性、
 与校验器同源、离散选项。"""
 
 from __future__ import annotations

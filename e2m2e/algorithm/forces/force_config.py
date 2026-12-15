@@ -1,6 +1,6 @@
 """ForceModel 配置驱动：力模型与 dict 的双向序列化与 JSON 读写。
 
-设计见 ADR 0004。容器级编排（信封、version、entry 拼装）在
+容器级编排（信封、version、entry 拼装）在
 ``ForceModel.to_config`` / ``from_config``。本模块只负责单条力的
 类型分发与 JSON 文件读写。
 """

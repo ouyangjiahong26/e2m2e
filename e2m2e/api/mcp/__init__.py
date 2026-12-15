@@ -1,4 +1,4 @@
-"""MCP 服务子包（ADR 0014）。
+"""MCP 服务子包。
 
 - ``envelope``：统一信封 {status, data, error, meta} 与异常翻译。
 - ``tools``：由 Facade 纯派生的工具规格（placeholder 不注册）。
@@ -10,7 +10,7 @@
 worker）直接从那里导入，不经本包转口。本包的惰性导出会带入 server 的
 SDK 依赖。
 
-``server`` 惰性导出：sidecar（ADR 0035）复用 envelope/tools 但不依赖
+``server`` 惰性导出：sidecar 复用 envelope/tools 但不依赖
 ``[mcp]`` extra，本包在缺 ``mcp`` 库时仍可导入。
 """
 

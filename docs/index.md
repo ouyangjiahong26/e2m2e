@@ -2,7 +2,7 @@
 home: true
 title: 首页
 heroText: e2m2e
-tagline: 地月空间轨道设计与分析工具集
+tagline: 地月空间工具集
 actions:
   - text: 五分钟设计出第一条轨道
     link: /guide/quickstart.html
@@ -19,6 +19,8 @@ features:
   - title: 四种调用方式
     details: 进程内 Python、CLI、MCP 服务端与 GUI sidecar 共用同一份工具面，参数模型与描述同源。
 ---
+
+e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。只要任务发生在地月空间，所需算法和能力都可以在 e2m2e 中找到并按任务组合，并以稳定、高保真的方式实现。
 
 ## 从哪开始
 

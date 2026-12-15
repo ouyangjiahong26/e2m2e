@@ -44,8 +44,9 @@
 段数下限
 --------
 
-ADR 0080 引用的 DRO 单周期 STM 2 范数约 3e6，若要求每段放大不超过
-10 倍，则每周期段数不少于 ``ceil(log10(3e6) / log10(10)) = 7``。脚本
+高保真拟 DRO 研究记录（`docs/plans/quasi-dro-high-fidelity.md`）引用的 DRO 单周期
+STM 2 范数约 3e6，若要求每段放大不超过 10 倍，则每周期段数不少于
+``ceil(log10(3e6) / log10(10)) = 7``。脚本
 同时测量本种子实际的 CR3BP 单周期 STM 范数并给出同式下限，再记录
 高保真相对 STM 的实测每段放大与每周期放大。两种定义都写进结果表，
 因为实测值可能与 3e6 参考量级不一致。最大段放大在接近段是局部非正态
@@ -1723,7 +1724,7 @@ def _format_markdown(
     reference_lower = segment_lower_bound(REFERENCE_MONODROMY_NORM)
     lines.append(
         f"本种子实测 CR3BP 单周期 STM 2 范数为 {monodromy_norm:.4e}，"
-        f"按每段 10 倍放大给出 {lower_bound} 段下限。ADR 0080 的 3e6 参考量级"
+        f"按每段 10 倍放大给出 {lower_bound} 段下限。高保真拟 DRO 研究记录的 3e6 参考量级"
         f"按同一公式给 {reference_lower} 段参考下限，本表同时列出两种取值的下限。"
     )
     if full_corrected:

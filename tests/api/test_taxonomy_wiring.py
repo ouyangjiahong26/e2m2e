@@ -91,7 +91,7 @@ def test_family_record_quasi_periodic_family_gets_empty_labels():
 
 
 def test_family_records_leave_orbit_class_empty():
-    """CR3BP 周期族的轨道记录只带族标签，orbit_class 留空（ADR 0068 决策 6）。"""
+    """CR3BP 周期族的轨道记录只带族标签，orbit_class 留空。"""
     family, request = _family_from_baseline("dro", "dro")
     _, records = _record(family, request)
     assert all(meta["classification"]["orbit_class"] is None for meta, _arrays in records)
@@ -256,7 +256,7 @@ def test_low_lunar_design_record_uses_request_direction(caplog):
 
 
 def test_store_roundtrip_members_carry_labels(tmp_path):
-    """入库后索引摘要带标签。族成员逐条入库（ADR 0045）。"""
+    """入库后索引摘要带标签。族成员逐条入库。"""
     family, request = _family_from_baseline("dro", "dro")
     _, records = _record(family, request)
     store = CatalogStore(tmp_path / "catalog")

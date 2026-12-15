@@ -1,4 +1,4 @@
-"""目标帧与 LVLH 参考体位置来源的测试（ADR 0068 决策 7）。"""
+"""目标帧与 LVLH 参考体位置来源的测试。"""
 
 import numpy as np
 import pytest

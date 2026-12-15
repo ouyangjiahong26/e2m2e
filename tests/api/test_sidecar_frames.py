@@ -23,7 +23,7 @@ from e2m2e.api.frames import (  # noqa: E402
 
 
 def test_golden_bytes_f32_1d():
-    """参照字节串：f32 一维 [1.0, -2.0] 逐字节对照 ADR 0035 §3。"""
+    """参照字节串：f32 一维 [1.0, -2.0] 的逐字节期望值。"""
     buf = encode_frame(np.array([1.0, -2.0], dtype=np.float32), "f32")
     expected = (
         bytes([0x45, 0x32, 0x4D, 0x32])  # u32 magic 0x324D3245，小端
@@ -63,7 +63,7 @@ def test_roundtrip(dtype_code, np_dtype, shape):
 
 def test_decode_recovers_stream_position():
     """帧尾由 shape 决定，帧后尾随字节（下一帧或 JSON 行）合法。解码返回
-    读过的字节数，JSON 行流可据此恢复（ADR 0035 §3）。"""
+    读过的字节数，JSON 行流可据此恢复。"""
     frame = encode_frame(np.ones((2, 6)), "f64")
     rest = b'\n{"status": "ok"}'
     _, _, consumed = decode_frame(frame + rest)

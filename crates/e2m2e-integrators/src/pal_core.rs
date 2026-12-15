@@ -1,21 +1,21 @@
 //! 共享全周期伪弧长延拓（PAL）数值内核。
 //!
-//! 从平面三角平动点适配器（ADR 0028）抽取的与维数无关的数值实现：传播与闭合残差
+//! 从平面三角平动点适配器抽取的与维数无关的数值实现：传播与闭合残差
 //! 求值、相位规范、SVD 切向量、阻尼最小二乘牛顿、线搜索、步长收缩与秩
 //! 诊断。问题形状由 [`PalShape`] 描述（状态分量选择、缩放、闭合圈数），
-//! 平面与三维非对称全周期适配器共用本内核（#820，ADR 0060）。XZ 对称
+//! 平面与三维非对称全周期适配器共用本内核（#820）。XZ 对称
 //! 半周期内核（e2m2e-dyn 的 pal_continuation）与三处延拓编排的分工不因
 //! 本内核改变。
 //!
 //! 维度约定：设状态分量数为 m（平面 4，三维 6），未知量 q 维数为 m+1，
 //! 前 m 个分量是被选中的状态分量，末位是周期尺度 T。闭合残差在 n·T 上
-//! 求值（n 为闭合圈数，1 即 ADR 0028 的原始形式），成员的闭合周期为
+//! 求值（n 为闭合圈数，1 即原始形式），成员的闭合周期为
 //! n·T。
 
 use e2m2e_forces::cr3bp::{cr3bp_eom, propagate_cr3bp_stm};
 use nalgebra::{DMatrix, DVector, Dyn, SVD};
 
-/// 奇异值相对阈值：秩判定与阻尼都以其为参照（沿用 ADR 0028 实验标定）。
+/// 奇异值相对阈值：秩判定与阻尼都以其为参照（沿用实验标定）。
 pub(crate) const RANK_RELATIVE_TOLERANCE: f64 = 1e-8;
 /// 步长收缩下限。低于此值仍不收敛即按停滞终止。
 pub(crate) const MIN_STEP_SIZE: f64 = 1e-5;
@@ -44,7 +44,7 @@ pub(crate) struct PalShape {
 }
 
 impl PalShape {
-    /// 平面形状：状态取 x、y、vx、vy，缩放 (1, 1, 1, 1, 10)（ADR 0028）。
+    /// 平面形状：状态取 x、y、vx、vy，缩放 (1, 1, 1, 1, 10)。
     pub(crate) fn planar(revolutions: usize) -> Self {
         Self {
             components: vec![0, 1, 3, 4],

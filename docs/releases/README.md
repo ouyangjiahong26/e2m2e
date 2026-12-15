@@ -14,7 +14,7 @@ GitHub Release，并在发布后读回核验。`TEMPLATE.md` 只用于起草，�
 4. 中文和英文写在同一个文件中，两个语言块的分类、条目和数字保持对应。
 5. 分类按 `BREAKING`、`FEAT`、`FIX`、`CLEANUP`、`DOC`、`TEST` 排列，只保留实际
    使用的分类。依赖、构建和 CI 改动归入 `CLEANUP`。
-6. 条目末尾保留 CHANGELOG 已有的 issue、ADR 和已确认的 PR 编号。无法确认的编号
+6. 条目末尾保留 CHANGELOG 已有的 issue 和已确认的 PR 编号。无法确认的编号
    不要猜测。
 7. 比较链接使用 GitHub：
    `https://github.com/ouyangjiahong26/e2m2e/compare/<上一版本>...<当前版本>`。

@@ -1,6 +1,6 @@
 """地球定向参数（EOP）文件解析（GMAT C04 格式）。
 
-数据层（ADR 0011 迁移，源：``core/coordinate/gmat_eop.py`` 的 EOP 部分 +
+数据层（源：``core/coordinate/gmat_eop.py`` 的 EOP 部分 +
 ``core/coordinate/gmat_data.py`` 的 ``CoordinateDataError``）。只留数据
 解析。由 EOP 得到 ITRF 的转换算法在 ``algorithm/coordinate/``。
 

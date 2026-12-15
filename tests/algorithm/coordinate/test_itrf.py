@@ -279,7 +279,7 @@ class TestITRFApproxAxes:
         的公式之差，应等于同一公式代 TDB 日与代 UT1 日之差，也等于 360.98564736629 度
         每天乘 TDB 与 UT1 的时间差。实测 2000-01-01 为 0.2667 度，2017-01-01 为 0.2866
         度，即 ``ITRFApproxAxes`` 文档记录的约 0.29 度。实现改取 UT1 日时本用例失败，
-        类文档与 ADR 0003 的修订小节须随之改写。
+        类文档须随之改写。
         """
         et = itrf_spice.utc_to_et(utc_epoch)
         converter = TimeSystemConverter(TaiUtcTable.from_file(gmat_fixture_path("tai-utc.dat")))

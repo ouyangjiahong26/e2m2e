@@ -730,7 +730,7 @@ class CenterManifoldReducer:
     输出 :class:`CenterManifoldResult`。
 
     默认 ``backend="rust"`` 走完整 Rust 数值内核。
-    ``backend="python"`` 仅作显式等价性对照，绝不自动降级（ADR 0020）。
+    ``backend="python"`` 仅作显式等价性对照，绝不自动降级。
 
     Args:
         context: 归一化上下文（提供频率 ``omega_p``/``omega_v``、特征指数 lambda）。

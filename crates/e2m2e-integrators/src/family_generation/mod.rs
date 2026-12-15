@@ -317,7 +317,7 @@ fn walk_limit_for_windows(
 /// 能量窗口批量生成：延拓 trace 只走一次（`spec` 的 member_limit 已按
 /// `walk_limit_for_windows` 放大），各窗口在 trace 上分别筛选成员
 /// （窗口边界包含），每窗口至多 `per_window_limit` 条、一条结果。
-/// 与 ADR 0029 决策 4 的公开振幅窗口同层：筛选留在单次调用内。
+/// 与公开振幅窗口同层：筛选留在单次调用内。
 fn generate_windowed(
     context: Context,
     spec: Spec,
@@ -650,7 +650,7 @@ mod tests {
             mu: 0.012_150_585_350_562_453,
             characteristic_length_km: 384_400.0,
             secondary_radius_km: 1737.4,
-            // 测试套件用筛选级容差（ADR 0021 #536 精神），不用研究级 1e-12：
+            // 测试套件用筛选级容差（#536），不用研究级 1e-12：
             // 约定断言只要求 closure <= 1e-8，1e-9 下全部满足且套件快约 25%。
             rtol: 1e-9,
             atol: 1e-9,

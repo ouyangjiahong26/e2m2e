@@ -16,7 +16,7 @@ __all__ = [
 
 
 class OrbitError(Exception):
-    """结构化错误（api/ 边界翻译，ADR 0014）。
+    """结构化错误（api/ 边界翻译）。
 
     Attributes:
         code: 错误码（如 "NOT_IMPLEMENTED"/"NOT_CONVERGED"/"INVALID_PARAMS"）。
@@ -52,7 +52,7 @@ def propagation_failure_details(
     """传播失败的 ``error.details`` 载荷（#677 的检验要求：传输层翻译零丢失）。
 
     诊断文本即算法/Rust 侧给出的 ``cause:`` 段（含星历缓存窗口的 et 与区间等
-    定位字段），原样携带、不解析、不改写（ADR 0014 决策 8：传输层不以错误文本做
+    定位字段），原样携带、不解析、不改写（传输层不以错误文本做
     翻译决策）。
     状态三元组缺省时取 ``FAILED`` / ``UNKNOWN``。
 

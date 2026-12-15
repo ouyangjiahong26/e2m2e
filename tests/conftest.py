@@ -17,14 +17,14 @@ for _var in (
 import pytest  # noqa: E402
 from kernel_helpers import SPICE_KERNEL_DIR  # noqa: E402
 
-# 导入即注册收集钩子：主标记守恒在每次运行的收集阶段校验（ADR 0021），
+# 导入即注册收集钩子：主标记守恒在每次运行的收集阶段校验，
 # 判据是过滤前的完整收集面，因此单独跑某个子目录或带 -k、-m 筛选同样生效。
 from marker_audit import pytest_collection_modifyitems  # noqa: E402, F401
 from systems import earth_moon_de421  # noqa: E402
 
 from e2m2e.algorithm.dynamics import CR3BPDynamics  # noqa: E402
 
-# 注：基线首用导入已随 ADR 0047 移除（库不维护默认数据库）。基线导入
+# 注：基线首用导入已移除（库不维护默认数据库）。基线导入
 # 自身的测试在 tests/data/catalog/test_baseline.py 显式注入合成源。
 
 

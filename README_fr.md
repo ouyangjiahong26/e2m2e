@@ -15,18 +15,20 @@
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![cislunarspace.cn](https://img.shields.io/badge/cislunarspace.cn-guide-16213e)](https://cislunarspace.cn)
 
-e2m2e est une boîte à outils d’algorithmes pour l’espace cislunaire. Elle réunit l’orchestration des tâches en Python, le calcul numérique en Rust et les données d’éphémérides SPICE derrière une seule interface, pour la conception d’orbites, la propagation, les transferts, le maintien à poste, les transformations de coordonnées et le catalogue d’orbites.
+e2m2e est une boîte à outils pour l’espace cislunaire qui regroupe les algorithmes nécessaires aux différentes tâches de cet espace. Quelle que soit la tâche menée dans l’espace cislunaire, les algorithmes et capacités requis se trouvent dans e2m2e et se combinent par tâche, mis en œuvre de manière stable et à haute fidélité.
 
 Le point d’entrée principal est `Facade`. Les mêmes outils sont disponibles par la CLI, MCP et le sidecar GUI. Les quatre points d’entrée partagent un seul inventaire d’outils et un seul jeu de modèles de requête, si bien que la documentation des paramètres n’est pas maintenue séparément.
 
 ## Champ d’application
 
-Destiné aux développeurs qui ont besoin d’algorithmes d’orbites cislunaires depuis un programme Python, une ligne de commande ou un client MCP. Les capacités principales comprennent :
+Destiné aux développeurs qui ont besoin d’algorithmes pour les tâches de l’espace cislunaire depuis un programme Python, une ligne de commande ou un client MCP. Les capacités principales comprennent :
 
 - Conception d’orbites CR3BP et génération de familles d’orbites, y compris les types Halo, NRHO, DRO, Lyapunov, Lissajous, orbites lunaires basses et orbites proches de la Terre.
 - Correction par éphémérides, propagation d’orbites, matrices de transition d’état, détection d’événements et modèles de forces de haute fidélité.
-- Lambert, transferts à basse énergie.
+- Conception de transferts cislunaires et géocentriques : Lambert, Hohmann, assistance gravitationnelle lunaire, frontière de faible stabilité, coniques raccordées et poussée faible continue.
 - Simulation du maintien à poste, transformations de coordonnées spatio-temporelles et catalogue d’orbites.
+
+L’analyse des partitions de l’espace cislunaire, la chaîne d’outils HJB et ensembles de niveau, ainsi que les assistances gravitationnelles interplanétaires et la préconception à faible poussée sont maintenues dans des dépôts séparés : [e2m2e-spatiography](https://github.com/ouyangjiahong26/e2m2e-spatiography), [e2m2e-hjb](https://github.com/ouyangjiahong26/e2m2e-hjb) et [e2m2e-interplanetary](https://github.com/ouyangjiahong26/e2m2e-interplanetary).
 
 L’utilisation prise en charge d’e2m2e exige de préparer les noyaux SPICE comme indiqué dans le guide d’installation.
 
@@ -65,18 +67,24 @@ scoop install make
 L’appel suivant conçoit une orbite Halo cislunaire à L2 et la propage sur 7 jours :
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import DesignOrbitRequest, Facade
 
 result = Facade().design_orbit(
-    orbit_type="halo",
-    collinear_point=2,
-    amplitude=30000.0,
-    epoch=[2024, 1, 1, 0, 0, 0.0],
-    duration=7.0 * 86400.0,
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_design",
+            "orbit_type": "halo",
+            "collinear_point": 2,
+            "amplitude": 30000.0,
+            "epoch": [2024, 1, 1, 0, 0, 0.0],
+            "duration": 7.0 * 86400.0,
+        }
+    )
 )
 
-print(result.status)
-print(result.initial_state)
+orbit = result.members[0].orbit
+print(orbit.status)
+print(orbit.initial_state)
 ```
 
 `initial_state` est l’état GCRS corrigé par éphémérides à l’époque demandée, en km et km/s. Les pages de référence du site de documentation décrivent le modèle de réponse complet, les plages admissibles et les états d’échec.
@@ -143,7 +151,7 @@ Le site de documentation est organisé par tâche et couvre l’installation, la
 make docs
 ```
 
-Les décisions d’architecture sont dans [docs/adr/](docs/adr/), les termes du domaine dans [GLOSSARY.md](GLOSSARY.md). La [visite du dépôt](docs/guide/concepts.md) est un bon point de départ pour lire les sources.
+Les conventions d’architecture sont dans [docs/conventions.md](docs/conventions.md), les termes du domaine dans [GLOSSARY.md](GLOSSARY.md). La [visite du dépôt](docs/guide/concepts.md) est un bon point de départ pour lire les sources.
 
 Les couches sont les suivantes : `e2m2e/data/` fournit les constantes et les données de noyaux, les crates Rust portent les chemins numériques, `e2m2e/algorithm/` orchestre les problèmes du domaine et `e2m2e/api/` définit la frontière d’appel.
 
@@ -168,7 +176,7 @@ Si e2m2e aide vos recherches, citez-le :
 
 ```bibtex
 @software{e2m2e,
-  title = {e2m2e: Earth to Moon, Moon to Earth Transfer Orbit Design Library},
+  title = {e2m2e: Earth to Moon, Moon to Earth Cislunar Toolset},
   author = {ouyangjiahong},
   url = {https://github.com/ouyangjiahong26/e2m2e},
   version = {5.13.0},

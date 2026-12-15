@@ -215,7 +215,7 @@ class TestSPICEManagerFindEphemerisKernel:
 
     @requires_de421
     def test_find_kernel_preferred_de421(self, bare_spice_manager, tmp_path):
-        """显式请求 DE421 基准时，de421.bsp 优先于其它 DE 系列（ADR 0048）。"""
+        """显式请求 DE421 基准时，de421.bsp 优先于其它 DE 系列。"""
         import shutil
 
         shutil.copy(de421_kernel_file(), tmp_path / "de421.bsp")
@@ -237,7 +237,7 @@ class TestSPICEManagerFindEphemerisKernel:
 
 
 # =============================================================================
-# Test GM 基准与星历内核配对（ADR 0048）
+# Test GM 基准与星历内核配对
 # =============================================================================
 class TestEphemerisDatumGM:
     """GM 基准跟随已加载星历内核。缺该基准的记录时改用 DE440 并告警。
@@ -247,7 +247,7 @@ class TestEphemerisDatumGM:
     """
 
     def test_default_datum_is_de440(self, bare_spice_manager):
-        """未加载任何星历内核时，基准为 ADR 0022 的星历动力学默认 DE440。"""
+        """未加载任何星历内核时，基准为星历动力学默认 DE440。"""
         assert bare_spice_manager.ephemeris_datum == "DE440"
         assert bare_spice_manager.get_gm("MOON") == MOON.gm_by_datum["DE440"]
 
@@ -319,7 +319,7 @@ class TestEphemerisDatumGM:
             assert mgr.ephemeris_datum == "DE421"
             assert mgr.get_gm("MOON") == Datum.DE421.moon_gm
         finally:
-            # 簿记类级/进程级（ADR 0048）：不卸载会泄漏到同 worker 的后续用例。
+            # 簿记类级/进程级：不卸载会泄漏到同 worker 的后续用例。
             mgr.unload_kernel(de440s)
             mgr.unload_kernel(de421)
 
@@ -328,7 +328,7 @@ class TestEphemerisDatumGM:
         """同一星历内核加载两次卸载一次，池里仍有实例，基准不得回落（#938）。
 
         CSPICE 按实例计数，卸载一次只去掉一条。若此时就删簿记条目，位置仍按
-        de421、GM 却回落到 DE440，正是 ADR 0048 决策 1 要消除的静默错配。
+        de421、GM 却回落到 DE440，正是要消除的静默错配。
         """
         import e2m2e.spice_ext as spice_ext
 
@@ -352,7 +352,7 @@ class TestEphemerisDatumGM:
 
         先加载 de421、再加载 de440s、再加载 de421，然后卸载 de421 一次：CSPICE
         池去掉最近那条 de421，剩下的 de421 在 de440s 之前，位置查询按 de440s，
-        GM 也须按 de440s（ADR 0048 决策 1）。
+        GM 也须按 de440s。
         """
         import e2m2e.spice_ext as spice_ext
 
@@ -376,7 +376,7 @@ class TestEphemerisDatumGM:
 
 
 class TestDatumBookkeepingScope:
-    """基准簿记与告警的作用域（#683 评审修复，ADR 0048）。
+    """基准簿记与告警的作用域（#683 评审修复）。
 
     内核池是 CSPICE 进程级全局的，故 datum 簿记必须类级共享。告警去重则按
     manager 实例，避免跨测试/跨调用方耦合。
@@ -467,7 +467,7 @@ class _PoolWithLeapseconds(_RecordingSpicePy):
 
 
 class TestKernelBookkeepingAtomicity:
-    """furnsh 与簿记同一临界区 + 失败路径回滚（#697，ADR 0048 Revision (c)）。
+    """furnsh 与簿记同一临界区 + 失败路径回滚（#697）。
 
     全部用例用 monkeypatch 桩替掉 spiceypy 与 Rust 桥，不触碰真实 CSPICE 池，
     故不依赖线程/sleep，也不依赖执行顺序。
@@ -611,7 +611,7 @@ class TestKernelBookkeepingAtomicity:
         """被卸载者不是末位内核时，恢复（重新 furnsh）要把它在簿记中挪到末位。
 
         Python 池内重新 furnsh 使该内核重成“后加载者”（重叠段生效者），若簿记仍
-        留在原位置，就会“位置按该内核、GM 按旧末位”地失配（ADR 0048 Revision (c)）。
+        留在原位置，就会“位置按该内核、GM 按旧末位”地失配。
         """
         import e2m2e.data.kernels.manager as manager_module
         import e2m2e.spice_ext as spice_ext
@@ -922,7 +922,7 @@ assert year == 2000, year
 
 
 class TestKernelDatumWarnings:
-    """未收录的内核和取近似基准的内核在加载时告警（落实 ADR 0048“绝不静默混用”）。"""
+    """未收录的内核和取近似基准的内核在加载时告警，绝不静默混用。"""
 
     def test_approximated_kernel_warns_once(self, bare_spice_manager, caplog):
         """de441 等按 DE440 近似的内核：按内核名告警一次。"""

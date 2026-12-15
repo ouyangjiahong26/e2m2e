@@ -1,4 +1,4 @@
-"""HMN 霍曼直接转移测试（ADR 0013 物理定义验证）。"""
+"""HMN 霍曼直接转移测试（物理定义验证）。"""
 
 from __future__ import annotations
 
@@ -224,7 +224,7 @@ class TestTransferOrbitHmn:
         assert abs(result.details.tof_sec - expected_tof) < 1e-10
 
     def test_trajectory_pure_hohmann(self):
-        """纯霍曼路径（无 tof_range）返回会合系显示轨迹（ADR 0040）。"""
+        """纯霍曼路径（无 tof_range）返回会合系显示轨迹。"""
         params = TliParams(parking_alt_km=200.0, inclination_deg=28.5)
         r2 = 384400.0
         result = transfer_orbit("hohmann", tli_params=params, target_orbit_radius_km=r2)
@@ -271,7 +271,7 @@ class TestTransferOrbitHmn:
             transfer_orbit("low_thrust")
 
     def test_state_frame_derivation(self):
-        """state_frame 按 transfer_type 派生（ADR 0040 增补），可显式覆盖。"""
+        """state_frame 按 transfer_type 派生，可显式覆盖。"""
         assert (
             TransferDesignResult(transfer_type="hohmann", delta_v=1.0, trajectory=None).state_frame
             == STATE_FRAME_SYNODIC_BARYCENTRIC_KM
@@ -606,7 +606,7 @@ class TestEphemerisShooting:
 
 
 class TestHohmannTransferStates:
-    """hohmann_transfer_states + eci_to_synodic_display（ADR 0040）。"""
+    """hohmann_transfer_states + eci_to_synodic_display。"""
 
     def test_arc_endpoint_and_times(self):
         """两体弧采样：端点半径由 r1 变为 r2、时刻 0..tof 单调。"""

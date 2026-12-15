@@ -41,7 +41,7 @@ class TestRoundTrip:
         np.testing.assert_array_equal(record.arrays["eph/position_km"], arrays["eph/position_km"])
 
     def test_record_orbit_class_roundtrips_through_query(self, store):
-        """ADR 0068：classification.orbit_class 写入库中并随摘要原样传递。"""
+        """classification.orbit_class 写入库中并随摘要原样传递。"""
         meta, arrays = make_record(orbit_family="low_earth_orbit")
         meta["classification"]["orbit_class"] = "low_earth_orbit"
         record_id = store.put(meta, arrays)
@@ -62,7 +62,7 @@ class TestRoundTrip:
         assert "orbit_class" not in store.get(record_id).meta["classification"]
 
     def test_schema_version_is_two(self, store):
-        """schema v2（ADR 0045：一轨一记录）。"""
+        """schema v2（一轨一记录）。"""
         record_id = store.put(*make_record())
         assert store.get(record_id).meta["schema_version"] == 2
 
@@ -120,7 +120,7 @@ class TestSegments:
 
 
 class TestFamilyLabels:
-    """族是标签而非容器（ADR 0045 决策 2）：成员各自成记录，整族按
+    """族是标签而非容器：成员各自成记录，整族按
     family_id 过滤查询。"""
 
     def test_family_members_are_individual_records(self, store):
@@ -201,7 +201,7 @@ class TestQuery:
 
     def test_filter_by_jacobi_range_overlap(self, populated):
         assert len(populated.query(CatalogFilter(jacobi_min=3.0, jacobi_max=3.12))) == 2
-        # v2 成员 jacobi 是单点包络：边界等值命中（ADR 0045）
+        # v2 成员 jacobi 是单点包络：边界等值命中
         assert len(populated.query(CatalogFilter(jacobi_min=3.10, jacobi_max=3.10))) == 1
         assert len(populated.query(CatalogFilter(jacobi_min=2.0, jacobi_max=2.5))) == 0
 
@@ -294,8 +294,8 @@ class TestIndexRebuild:
         assert reopened.query(CatalogFilter(orbit_family="halo"))[0]["record_id"] == record_id
 
     def test_stale_v1_record_error_names_file_and_remedy(self, store):
-        """v1 旧记录（ADR 0045 之前库写出的记录）打开即失败，报错带文件名与
-        删除重算指引（ADR 0045 实现注承诺的措辞）。"""
+        """v1 旧记录（旧版本库写出的记录）打开即失败，报错带文件名与
+        删除重算指引。"""
         store.put(*make_record())
         stale = {
             "schema_version": 1,

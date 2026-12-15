@@ -111,7 +111,7 @@ pub enum CompiledForce {
     ///
     /// 退化策略对调用方可见（与 LVLH 推力方向分支不同）：三分量全零合法，
     /// 等价于无该力、不报错。任一非零分量遇退化状态（|r| approx 0、|v| approx 0，或 r parallel v
-    /// 使 |r×v| approx 0）显式报错，不静默丢弃分量（ADR 0020）。
+    /// 使 |r×v| approx 0）显式报错，不静默丢弃分量。
     UniformAcceleration {
         /// RTN 三轴常值加速度分量 (aR, aT, aN)（km/s^2）
         acceleration_rtn: [f64; 3],
@@ -153,7 +153,7 @@ fn vec_cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 }
 
 /// RTN/LVLH（RSW）基：R = r_hat，N = h_hat，T = N×R（沿迹轴垂直于径向，不取速度
-/// 方向，与 LVLHAxes / ADR 0007 决策 5 一致）。
+/// 方向，与 LVLHAxes 一致）。
 ///
 /// 退化语义与既有 LVLH 推力方向分支逐位一致：|r| < 1e-12 或 |v| < 1e-12
 /// 报错（消息以 `frame` 为标签）。共线（|r×v| < 1e-12）时 T 退化为 v_hat、

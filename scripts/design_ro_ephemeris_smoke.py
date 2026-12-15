@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """resonant_orbit 星历模块手工诊断(#627):``design_orbit(resonant_orbit)`` 的完整真实调用。
 
-按 ADR 0037 的救济路径归属 ``scripts/``:pytest 放不下这条调用链。
+该调用链放不进默认 pytest，按重负载验证的约定归属 ``scripts/``。
 ``tests/conftest.py`` 把 Rust rayon/OMP/BLAS 固定为单线程(确定性所需),
 two_level 星历修正的多段传播在单线程下实测 >600 s。本脚本在多线程
 独立进程下实测约 219 s(duration=300_000 s、output_step=36_000 s)。

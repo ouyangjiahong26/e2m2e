@@ -1,7 +1,7 @@
-"""基线数据集（ADR 0036/0045）：分发包展开导入与生成脚本校验断言。
+"""基线数据集：分发包展开导入与生成脚本校验断言。
 
 不真跑九族全量生成：导入测试用合成族束充当基线源目录（v1 传输格式
-json+npz，data-baseline 分发包解压后的形态，ADR 0047），校验断言直接喂构造
+json+npz，data-baseline 分发包解压后的形态），校验断言直接喂构造
 的束元数据。
 """
 
@@ -18,7 +18,7 @@ from e2m2e.data.catalog import BASELINE_TAG, CatalogFilter, CatalogStore, import
 
 pytestmark = pytest.mark.data
 
-#: 仓库内基线资产目录（data-baseline 分发包的资产源，ADR 0047、ADR 0064）。
+#: 仓库内基线资产目录（data-baseline 分发包的资产源）。
 BASELINE_DIR = Path(__file__).resolve().parents[3] / "datasets" / "catalog_baseline"
 
 
@@ -88,7 +88,7 @@ def store(tmp_path):
 
 class TestImportBaseline:
     def test_empty_catalog_expands_bundle_into_member_records(self, store, baseline_source):
-        """首用导入：束展开为逐成员 v2 记录（ADR 0045 决策 8）。"""
+        """首用导入：束展开为逐成员 v2 记录。"""
         assert import_baseline(store, baseline_source) == 2
         summaries = store.query(CatalogFilter(family_id="baseline-halo-l2"))
         assert [s["member_index"] for s in summaries] == [0, 1]
@@ -136,7 +136,7 @@ class TestImportBaseline:
         assert import_baseline(store, empty) == 0
 
     def test_missing_source_dir_raises(self, store, tmp_path):
-        """源目录必填（ADR 0047）：路径不存在报错，不静默当空源跳过。"""
+        """源目录必填：路径不存在报错，不静默当空源跳过。"""
         with pytest.raises(FileNotFoundError, match="基线源目录不存在"):
             import_baseline(store, tmp_path / "no-such-release-asset")
 

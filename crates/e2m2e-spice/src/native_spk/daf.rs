@@ -1,7 +1,7 @@
 //! DAF 容器解析（纯 std，无 CSPICE 依赖）。
 //!
 //! 行为以 vendored CSPICE 的 `dafrfr_c.c`/`dafgda.c`/`dafus.c` 为准。
-//! 两个易错规格点（见 ADR 0051）：
+//! 两个易错规格点：
 //!
 //! 1. `FWARD`/`BWARD`/摘要记录控制字 `next`/`prev` 是 Fortran 1 基记录号，
 //!    不是 DAF 字地址。换算 `字地址 = (记录号-1)*128 + 1`（字节偏移
@@ -110,7 +110,7 @@ pub fn parse(path: &Path, bytes: &[u8]) -> Result<DafFile, DafSpkError> {
 
 /// [`parse`] 的负控变体：把 `FWARD`/`next` 记录号统一偏移 `record_base` 个
 /// 记录再取字节（默认 0 = 正确行为，非 0 仅供负控测试，模拟记录号/字地址
-/// 混淆类错误的可检测性，见 ADR 0051 验证节）。
+/// 混淆类错误的可检测性）。
 #[doc(hidden)]
 pub fn parse_with(path: &Path, bytes: &[u8], record_base: usize) -> Result<DafFile, DafSpkError> {
     parse_map(path, bytes, move |rec| {

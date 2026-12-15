@@ -1,6 +1,6 @@
 """forces 测试共享基准物理。
 
-- 常量：近地场景默认基准取 ``Datum.WGS84``（ADR 0022），与 integrators
+- 常量：近地场景默认基准取 ``Datum.WGS84``，与 integrators
   测试一致。各力模型的解析/文件自带常量（EGM96、GRGM900C 等）保留在
   各自测试文件内并标注来源。
 - 工具：``keplerian_to_cartesian`` / ``semi_major_axis`` 供 LEO/地月
@@ -35,9 +35,9 @@ class FakeSystem:
 
     - ``coordinate_system``：默认占位对象，可用 ``has_coordinate_system=False`` 关闭。
     - ``spice``：默认占位对象（模拟有 SPICE：力无 Rust spec 属能力缺失）。
-      传 ``spice=None`` 模拟资源缺失（ADR 0020 分流）。
+      传 ``spice=None`` 模拟资源缺失。
     - ``gravitational_parameter``：EARTH 用 ``Datum.WGS84.earth_gm``（近地场景
-      默认基准）、MOON 用 ``Datum.DE421.moon_gm``（地月系统默认基准，ADR 0022）。
+      默认基准）、MOON 用 ``Datum.DE421.moon_gm``（地月系统默认基准）。
     """
 
     def __init__(

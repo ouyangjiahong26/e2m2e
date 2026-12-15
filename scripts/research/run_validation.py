@@ -560,7 +560,7 @@ def build_report(directories: list[Path]) -> str:
         "研究包 `dro_ephem_model_20261206` 的 `validation/dm_val_*` 是复现所依据的原始定义。"
     )
     lines.append("本报告由 `scripts/research/run_validation.py` 的结果文件摘要生成，")
-    lines.append("表格给出实测值、研究记录与相对差。研究记录按 ADR 0055 只作人工对照，不属于断言。")
+    lines.append("表格给出实测值、研究记录与相对差。研究记录只作人工对照，不属于断言。")
     lines.append("")
     lines.append("## 数据与定义")
     lines.append("")

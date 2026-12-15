@@ -18,7 +18,7 @@
   与全周期闭合不兼容。故这两族用最小化的预测-修正循环（与源码
   ``cr3bp_orbits._correct_spo/_correct_lpo`` 同构）直接驱动。
 
-为控制耗时缩减规模（ADR 0037）：
+为控制耗时缩减规模：
 
 - axial_l1 延拓链耗时过长，移出默认套件：axial 族周期随 vz0 急剧增长，
   减步/缩步长/放宽到筛选级容差均无法把耗时压下来（实测 >120s）。
@@ -168,7 +168,7 @@ def run_spo_l4(seed, dynamics):
 def run_lpo_l4(seed, dynamics):
     # LPO 不在 7 类修正组合内，无 session 缓存代表轨道。在此用线性化长周期
     # 模态种子修正一次作为延拓起点（同 cr3bp_orbits._correct_lpo 的 guess=None 分支）。
-    # 缩减规模（ADR 0037）：3 步 + 筛选级容差（种子修正同容差，仅作延拓起点），
+    # 缩减规模：3 步 + 筛选级容差（种子修正同容差，仅作延拓起点），
     # 长弧（T approx 21）全周期传播的耗时随之下降。
     state, period = compute_lpo_initial_guess(
         dynamics.system, seeds.SPO_SEED_POINT, seeds.SPO_SEED_AMPLITUDE_KM

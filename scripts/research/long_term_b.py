@@ -177,7 +177,7 @@ class ResearchExpectation:
 
     两个频率取自 ``ephem_dro_reference`` 的参考轨道预设 ``S46M_PRESET.expect``，起始变换、
     参考轨道与长期准 Floquet 变换 B(t) 不各自记一份。kappa、乘积与两个缺陷上限按研究包
-    记录，属 ADR 0055 的结果性数值，只作人工对照，不进断言。
+    记录，属结果性数值，只作人工对照，不进断言。
 
     Attributes:
         nu_p: 面内椭圆频率，rad/TU。

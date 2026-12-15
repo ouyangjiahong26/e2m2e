@@ -1,6 +1,6 @@
 """相对运动（交会对接，主题 3）。
 
-领域算法与 station_keeping/family 同类（ADR 0011 迁移，源：``proximity/``）：
+领域算法与 station_keeping/family 同类（源：``proximity/``）：
 relative_dynamics（RLM/Encke/LVLH）、floquet_modes（Floquet 模态基础解集
 与有界性判据）、phasing（调相）、multi_impulse（多脉冲编排与参考几何）、
 safety（保持点安全）、crlb（编队距离观测设计期 CRLB）、formation（远距离

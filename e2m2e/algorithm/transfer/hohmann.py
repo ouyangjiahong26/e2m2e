@@ -260,7 +260,7 @@ def hohmann_transfer_states(
     mu: float = MU_EARTH,
     n_samples: int = 200,
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
-    """沿两体转移弧采样状态（HMN 轨迹合成，ADR 0040）。
+    """沿两体转移弧采样状态（HMN 轨迹合成）。
 
     用 :func:`~e2m2e.algorithm.transfer.multi_impulse.propagate_two_body`
     从 TLI 后出发态 ``(r0, v0_dep)`` 在 ``[0, tof_sec]`` 均匀采样。
@@ -290,7 +290,7 @@ def eci_to_synodic_display(
     mu_em: float = EARTH_MOON_MU,
     du_km: float = CHAR_LENGTH_KM,
 ) -> NDArray[np.float64]:
-    """由 ECI 两体几何换算为会合系显示坐标（HMN 轨迹显示约定，ADR 0040）。
+    """由 ECI 两体几何换算为会合系显示坐标（HMN 轨迹显示约定）。
 
     相位对齐：绕 z 轴旋转 -theta（theta 为参考方向经度）使参考方向（转移弧
     到达点）落入 +x 半平面（z 分量保留，倾斜转移的展宽不抹平）。随后

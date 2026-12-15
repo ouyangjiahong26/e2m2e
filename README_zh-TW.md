@@ -15,18 +15,20 @@
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![cislunarspace.cn](https://img.shields.io/badge/cislunarspace.cn-%E5%9C%B0%E6%9C%88%E7%A9%BA%E9%96%93%E5%85%A5%E9%96%80%E6%8C%87%E5%8D%97-16213e)](https://cislunarspace.cn)
 
-e2m2e 是一個地月空間演算法工具集。它把 Python 的任務編排、Rust 的數值計算和 SPICE 星曆資料接在同一套介面上，用於軌道設計、傳播、轉移、軌道維持、座標轉換和軌道庫。
+e2m2e 是一個地月空間工具集，承載地月空間各類任務所需的演算法。只要任務發生在地月空間，所需演算法和能力都可以在 e2m2e 中找到並按任務組合，並以穩定、高保真的方式實現。
 
 主要呼叫入口是 `Facade`。同一套工具也可以透過 CLI、MCP 或 GUI sidecar 使用。四種入口共用工具清單和請求模型，因此參數說明不需要分別維護。
 
 ## 適用範圍
 
-適合需要在 Python 程式、命令列或 MCP 用戶端中呼叫地月軌道演算法的開發者。主要能力包括：
+適合需要在 Python 程式、命令列或 MCP 用戶端中呼叫地月空間任務演算法的開發者。主要能力包括：
 
 - CR3BP 軌道設計和軌道族生成，包括 Halo、NRHO、DRO、Lyapunov、Lissajous、低月軌和近地軌道等類型。
 - 星曆修正、軌道傳播、狀態轉移矩陣、事件偵測和高保真力模型。
-- Lambert、低能量轉移。
+- 地月與地心轉移設計，涵蓋 Lambert、霍曼、月借力、弱穩定邊界、圓錐曲線拼接與連續小推力。
 - 軌道維持模擬、時空座標轉換和軌道 catalog。
+
+地月空間分區分析、HJB 與水平集工具鏈、行星際借力與低推力預設計分別由獨立倉庫 [e2m2e-spatiography](https://github.com/ouyangjiahong26/e2m2e-spatiography)、[e2m2e-hjb](https://github.com/ouyangjiahong26/e2m2e-hjb) 與 [e2m2e-interplanetary](https://github.com/ouyangjiahong26/e2m2e-interplanetary) 維護。
 
 e2m2e 的受支援使用方式要求先按安裝指南準備 SPICE 核心。
 
@@ -65,18 +67,24 @@ scoop install make
 下面的呼叫設計一條地月 L2 Halo 軌道，並傳播 7 天：
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import DesignOrbitRequest, Facade
 
 result = Facade().design_orbit(
-    orbit_type="halo",
-    collinear_point=2,
-    amplitude=30000.0,
-    epoch=[2024, 1, 1, 0, 0, 0.0],
-    duration=7.0 * 86400.0,
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_design",
+            "orbit_type": "halo",
+            "collinear_point": 2,
+            "amplitude": 30000.0,
+            "epoch": [2024, 1, 1, 0, 0, 0.0],
+            "duration": 7.0 * 86400.0,
+        }
+    )
 )
 
-print(result.status)
-print(result.initial_state)
+orbit = result.members[0].orbit
+print(orbit.status)
+print(orbit.initial_state)
 ```
 
 `initial_state` 是星曆修正後的歷元 GCRS 狀態，單位為 km 和 km/s。完整回應模型、參數範圍和失敗狀態見文件站參考頁。
@@ -143,7 +151,7 @@ sidecar 與 MCP、CLI 使用相同的工具中繼資料和文字信封。大陣�
 make docs
 ```
 
-架構決策見 [docs/adr/](docs/adr/)，術語見 [GLOSSARY.md](GLOSSARY.md)。原始碼閱讀可以從 [倉庫導讀](docs/guide/concepts.md) 開始。
+架構約定見 [docs/conventions.md](docs/conventions.md)，術語見 [GLOSSARY.md](GLOSSARY.md)。原始碼閱讀可以從 [倉庫導讀](docs/guide/concepts.md) 開始。
 
 倉庫中的分層關係是：`e2m2e/data/` 提供常數和核心資料，Rust crates 承擔數值路徑，`e2m2e/algorithm/` 編排領域問題，`e2m2e/api/` 提供呼叫邊界。
 
@@ -168,7 +176,7 @@ make check
 
 ```bibtex
 @software{e2m2e,
-  title = {e2m2e: Earth to Moon, Moon to Earth Transfer Orbit Design Library},
+  title = {e2m2e: Earth to Moon, Moon to Earth Cislunar Toolset},
   author = {ouyangjiahong},
   url = {https://github.com/ouyangjiahong26/e2m2e},
   version = {5.13.0},

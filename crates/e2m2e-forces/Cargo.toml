@@ -15,7 +15,7 @@ crate-type = ["rlib"]
 [features]
 # spice 默认开启：drag/星历等力模型依赖 CSPICE FFI。单独 cargo build -p
 # e2m2e-forces 也带 spice，关闭它可得到只用纯 Rust 力模型的子集。
-# CSPICE 由 scripts/download_cspice.py 提供（CSPICE_DIR，ADR 0076）。
+# CSPICE 由 scripts/download_cspice.py 提供（CSPICE_DIR）。
 default = ["spice"]
 spice = ["dep:e2m2e-spice"]
 

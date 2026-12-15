@@ -2,7 +2,7 @@
 
 包含 ``QBCPSystem`` 类：在 ``CR3BPSystem``（地月会合旋转系）之上叠加太阳质点
 摄动，太阳绕地月质心作平面开普勒椭圆运动。与 ``BCR4BPSystem`` 的圆太阳相比，
-本档把太阳偏心率列为显式系统参数，是 ADR 0027 模型阶梯里 BCR4BP 与 EPPR、星历
+本档把太阳偏心率列为显式系统参数，是模型阶梯里 BCR4BP 与 EPPR、星历
 档之间的一级。
 
 无量纲约定与 CR3BP 一致：距离单位 DU 取地月距离，时间单位 TU 使地月会合系角
@@ -146,7 +146,7 @@ class QBCPSystem(CR3BPSystem):
                 类方法设置，直接构造时请显式给出）
             sun_perihelion_angle0: 近日点方向在 t = 0 时刻的会合系相角（弧度）
             sun_mean_anomaly0: t = 0 时刻的平近点角（弧度）
-            primary_radius_km: 主天体半径（km），供碰撞终止（ADR 0020 决策 5）
+            primary_radius_km: 主天体半径（km），供碰撞终止
                 使用。None 表示不启用碰撞检测。
             secondary_radius_km: 次天体半径（km），同上。
 

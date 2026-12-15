@@ -3,7 +3,7 @@
 ``backend="rust"`` 事件传播的每步 RHS 求值留在 Rust 内（``RustEomKernel``
 内核分派，复用 ``e2m2e-forces`` 的 EOM/STM 实现）。等价参照 = 通用
 ``solve_ivp_events`` + Python EOM 回调（issue #594 的数值比对要求）。
-事件语义本身（步内二分、无稠密输出，ADR 0020 决策 4）不在本文件断言范围，
+事件语义本身（步内二分、无稠密输出）不在本文件断言范围，
 见 ``tests/algorithm/dynamics/test_events.py``。
 """
 

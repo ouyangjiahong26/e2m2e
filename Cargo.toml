@@ -12,7 +12,7 @@ members = [
 [workspace.package]
 version = "5.13.0"
 edition = "2021"
-# Apache-2.0（ADR 0085）。crates 不作为 crates.io 包发布，publish = false 防止误发布。
+# Apache-2.0。crates 不作为 crates.io 包发布，publish = false 防止误发布。
 license = "Apache-2.0"
 publish = false
 homepage = "https://github.com/ouyangjiahong26/e2m2e"
@@ -25,9 +25,9 @@ repository = "https://github.com/ouyangjiahong26/e2m2e"
 # 按目标启用（pyproject [tool.maturin] features 显式传入，仅 cdylib 构建）。
 pyo3 = { version = "0.24", features = ["abi3-py310"] }
 # cspice 绑定来自本组织独立维护的 hard fork（上游 jacob-pro 失修三年；
-# 含 aarch64 E0606 修复与 LP64 SpiceInt 修复，见 ADR 0057）。三平台 CI 与
+# 含 aarch64 E0606 修复与 LP64 SpiceInt 修复）。三平台 CI 与
 # aarch64 交叉检查：https://jihulab.com/cislunarspace/cspice-rs
-# 按 rev 固定到 tag v0.1.1 指向的提交：tag 可被重指，提交号不会（ADR 0072）。
+# 按 rev 固定到 tag v0.1.1 指向的提交：tag 可被重指，提交号不会。
 # 升级时改本行的 rev，重新生成 Cargo.lock，并核对两个 crate 的 rev 一致。
 cspice-rs = { git = "https://jihulab.com/cislunarspace/cspice-rs", rev = "cb743de9f1f82735dc3dae22c929b1e9b9f0efec" }
 # CSPICE 一律经 scripts/download_cspice.py 提供（CSPICE_DIR，Jihulab 包仓库

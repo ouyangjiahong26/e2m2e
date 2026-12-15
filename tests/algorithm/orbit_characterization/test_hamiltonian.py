@@ -178,7 +178,7 @@ def test_hamiltonian_constant_term_matches_point_mass_definition(
     Hamilton 定义中动能/科里奥利/离心项在 ``q=p=0`` 处为零，引力势
     Legendre 展开的零阶项即 ``-mu/|r|``。参照值由 ``_ephemeris.eval_params``
     的星历输入现场计算，即输入共享、公式独立：构造装配错误（错号、错幂次
-    映射）会使两边分离。这是 ADR 0013 的定义级断言，替代原对外部软件
+    映射）会使两边分离。这是定义级断言，替代原对外部软件
     输出值的比对。
     """
     from e2m2e.algorithm.orbit_characterization._ephemeris import eval_params

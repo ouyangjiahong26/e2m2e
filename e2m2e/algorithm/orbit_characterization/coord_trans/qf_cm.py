@@ -37,7 +37,7 @@ Hamilton 流的右端 ``dX/dt = J·nabla W`` 用向量化实现
 默认后端为 Rust：复值 Lie 流用 12 实维分裂
 （``[Re X, Im X]``）走 ``e2m2e-integrators`` 的 DOP853，与 scipy 对复
 ``y0`` 的内部分裂数学等价。``backend="python"`` 仅作显式对照，禁止 auto
-静默降级（ADR 0020）。
+静默降级。
 """
 
 from __future__ import annotations

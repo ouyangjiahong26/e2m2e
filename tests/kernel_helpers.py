@@ -15,7 +15,7 @@ SPICE_KERNEL_DIR = os.environ.get(
 def spice_kernels_available() -> bool:
     """通用 SPICE 内核（``.tls`` 闰秒 + ``.bsp`` 星历）是否齐备。
 
-    全套件唯一的通用可用性探测实现（ADR 0025 决策 4）。特定资源
+    全套件唯一的通用可用性探测实现。特定资源
     （如 ``de440t.bsp`` 时间星历、ITRF93 二进制 PCK）的探测不归此处。
     """
     if not os.path.isdir(SPICE_KERNEL_DIR):
@@ -36,9 +36,9 @@ requires_spice = pytest.mark.skipif(
 def de421_kernel_file() -> str | None:
     """``kernels/de421.bsp`` 的绝对路径。不存在时返回 ``None``。
 
-    DE421 是可选基准（ADR 0048）：内核随仓库经 git-lfs 入库
-    （``kernels/de421.bsp``，见 ADR 0048 修订 (d)），未拉 LFS 的环境由资产
-    项目 e2m2e-assets 的 kernels/v2 包经 ``make kernels`` 分发（ADR 0064）。
+    DE421 是可选基准：内核随仓库经 git-lfs 入库
+    （``kernels/de421.bsp``），未拉 LFS 的环境由资产
+    项目 e2m2e-assets 的 kernels/v2 包经 ``make kernels`` 分发。
     它是特定资源，故本探测独立于 :func:`spice_kernels_available`
     （后者只管通用 .tls/.bsp 齐备性）。
     """
@@ -50,7 +50,7 @@ def de430_kernel_file() -> str | None:
     """``kernels/de430.bsp`` 的绝对路径。不存在或仍是 LFS 指针时返回 ``None``。
 
     DE430 随仓库经 git-lfs 入库，未拉 LFS 的环境由资产项目 e2m2e-assets 的
-    kernels/v2 包经 ``make kernels`` 分发（ADR 0064）。指针文件不是 DAF，
+    kernels/v2 包经 ``make kernels`` 分发。指针文件不是 DAF，
     按缺失处理，避免读指针的代码报出无关的格式错误。
     """
     path = os.path.join(SPICE_KERNEL_DIR, "de430.bsp")
@@ -168,6 +168,6 @@ def requires_native_symbols(*symbols: str):
         reason=(
             "e2m2e._integrators 缺少所需符号："
             + ", ".join(symbols)
-            + "。CSPICE 是扩展的必选依赖（ADR 0076）。请用 make dev 重建扩展"
+            + "。CSPICE 是扩展的必选依赖。请用 make dev 重建扩展"
         ),
     )

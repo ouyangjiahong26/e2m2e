@@ -100,7 +100,7 @@ if TYPE_CHECKING:
     class _DesignRequest(Protocol):
         """design_orbit 请求的最小结构接口，字段与 api.OrbitDesignTaskRequest 对应。
 
-        算法层不 import api/（ADR 0012 硬边界①）。这里按实际使用的字段
+        算法层不 import api/（硬边界①）。这里按实际使用的字段
         声明协议，api.OrbitDesignTaskRequest 按结构满足它。新增用到的字段须
         同步本协议。
         """
@@ -232,7 +232,7 @@ class OrbitDesignResult:
         drift_rp_km: 传播弧段 Delta rp 首末差（km，仅 elliptical_lunar_frozen_orbit）。
         secular_aop_rate_deg_per_year: omega 线性拟合年漂移率（仅 elliptical_lunar_frozen_orbit）。
         moon_centric_elements: 月心惯性系根数序列（仅 elliptical_lunar_frozen_orbit）。
-        orbit_class: 传播星历的实测轨道类别（近地与 elliptical_lunar_frozen_orbit，ADR 0068）。
+        orbit_class: 传播星历的实测轨道类别（近地与 elliptical_lunar_frozen_orbit）。
             CR3BP 参考轨道为 None。
     """
 
@@ -310,7 +310,7 @@ def load_design_kernels(
         spice: 目标 SPICE 管理器。
         kernel_dir: 内核目录。缺省用仓库自带 ``kernels/``。
         datum: 所用星历（``"DE421"``/``"DE440"``）。指定 ``"DE421"`` 时优先
-            加载 de421.bsp，使第三体位置与 GM 同为 DE421（ADR 0048）。
+            加载 de421.bsp，使第三体位置与 GM 同为 DE421。
             该内核缺失即报错，不静默降级。None（默认）保持原有
             de440s > de430 选择顺序，行为不变。
 
@@ -974,7 +974,7 @@ def design_orbit(
     - L4/L5 三频李萨如（l4/l5）：三角点线性化三模态（短周期、长周期、
       垂直）一阶叠加初猜，面内振幅按约定均分给两个面内模态。三频不可约
       没有闭合周期目标，不做 CR3BP 微分修正，初猜直接交星历固定时刻
-      多重打靶精化（ADR 0071）。
+      多重打靶精化。
     - elliptical_lunar_frozen_orbit：由经典开普勒根数构造初值，做全摄动传播，再分析月心根数漂移。
     - 近地三类：由经典地球根数构造初值，做全摄动传播，再判定地心轨道类别。
 

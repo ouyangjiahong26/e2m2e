@@ -54,7 +54,7 @@ pub fn lambert_izzo_py(
 /// universal-variable 二体 Kepler 封闭解传播（可选解析 STM）。
 ///
 /// 算法为 Vallado 2013 §2-5（Algorithm 8）的 universal Kepler 方程
-/// Newton 解 + f & g 闭式（定义性公式，ADR 0055 决策 5 ①）。解析 STM 由
+/// Newton 解 + f & g 闭式（定义性公式）。解析 STM 由
 /// f & g 表达式的隐函数定理链式求导得到。
 ///
 /// # 参数

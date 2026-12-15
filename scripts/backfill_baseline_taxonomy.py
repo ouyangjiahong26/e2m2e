@@ -1,4 +1,4 @@
-"""给仓库内 baseline 数据集回填分类学标签（issue #581 / ADR 0042）。
+"""给仓库内 baseline 数据集回填分类学标签（issue #581）。
 
 对 ``datasets/catalog_baseline/`` 每个族的基线文件：按成员初值 + 周期实测
 分类（与包内 ingest 同一条打标路径 ``stamp_taxonomy_labels``），把

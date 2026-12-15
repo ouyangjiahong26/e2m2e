@@ -1,4 +1,4 @@
-"""地月空间轨道表征（Orbit Characterization）算法包（ADR 0011 迁移）。
+"""地月空间轨道表征（Orbit Characterization）算法包。
 
 为圆型限制性三体问题（CR3BP）平动点附近的轨道设计提供地月空间轨道表征
 计算流程的基础组成（算法层子模块、可选依赖 ``[orbit-characterization]``、

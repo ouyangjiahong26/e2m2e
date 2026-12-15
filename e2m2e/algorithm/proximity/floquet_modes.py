@@ -39,7 +39,7 @@ M = Phi(T, t_0)，把它的六个特征值组织为模态基础解集：
 e3(0) 按论文的随动导数速度变换可独立复算，作为定义性 oracle 由
 ``tests/algorithm/proximity/test_lvlh_reference_dro21.py`` 断言，最大
 残差约 2.0e-4，容差 1e-3。特征值与有界条件属于结果性对照，只进
-docstring，不进断言（ADR 0055）：2:1 地月 DRO 取月心近侧穿越 -0.192 LU
+docstring，不进断言：2:1 地月 DRO 取月心近侧穿越 -0.192 LU
 （会合系 x0 = 1 - mu - 0.192），周期约 14.75 d，面内对
 lambda1,2 approx -0.7422 ± 0.6702i，法向对 lambda5,6 approx 0.1387 ± 0.9903i，与本文复现
 成员（lambda1,2 = -0.7424 ± 0.6699i、lambda5,6 = 0.1392 ± 0.9903i）在前三位小数

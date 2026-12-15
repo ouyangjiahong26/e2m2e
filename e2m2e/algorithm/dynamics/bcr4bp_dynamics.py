@@ -195,7 +195,7 @@ class BCR4BPDynamics(Dynamics):
     ) -> dict[str, Any]:
         """增广状态积分（含 STM），优先使用 Rust 快速路径。
 
-        events 时按显式 ``backend`` 选择事件积分路径（ADR 0020 决策 4）：
+        events 时按显式 ``backend`` 选择事件积分路径：
         ``"scipy"`` 用 scipy ``solve_ivp``，``"rust"`` 用 Rust
         ``solve_ivp_events``（事件语义与 scipy 不完全一致，由调用方显式
         选择并接受差异）。``backend`` 由 :meth:`propagate` 校验（不传报错、
@@ -229,7 +229,7 @@ class BCR4BPDynamics(Dynamics):
         路径使用 ``solve_ivp_events`` 的内核分派（``bcr4bp-with-stm``）：每步
         RHS 求值留在 Rust 内（复用 ``e2m2e-forces`` 的 BCR4BP EOM/STM 实现），
         事件函数仍为 Python 回调。事件时刻由步内二分求精（无稠密输出），
-        这一点与 scipy 语义不完全一致，由调用方显式选择（ADR 0020 决策 4）。
+        这一点与 scipy 语义不完全一致，由调用方显式选择。
         输出格式与 scipy 相同：``t_events``/``y_events`` 为逐事件的 ndarray 列表。
         """
         require_rust_extension("solve_ivp_events_kernel_py")
@@ -339,7 +339,7 @@ class BCR4BPDynamics(Dynamics):
     ) -> dict[str, Any]:
         """纯状态积分（不含 STM），优先使用 Rust 快速路径。
 
-        events 时按显式 ``backend`` 选择事件积分路径（ADR 0020 决策 4），
+        events 时按显式 ``backend`` 选择事件积分路径，
         语义同 :meth:`_propagate_with_stm`。无 events 时要求 Rust 扩展可用
         （缺失即抛 RustExtensionUnavailableError，不静默降级 scipy）。
         """

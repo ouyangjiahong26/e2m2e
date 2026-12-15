@@ -57,7 +57,7 @@ __all__ = [
 
 #: 地月系统质量参数与特征尺度（与 e2m2e/dfh/cr3bp_orbits.py 的
 #: earth_moon_system 一致，保证会合系转换与 design 计算流程的约定相同）。
-#: 自 ADR 0022 起统一使用 DE421 基准，废弃 1965 旧值。
+#: 统一使用 DE421 基准，废弃 1965 旧值。
 EARTH_MOON_MU = Datum.DE421.mu
 _CHAR_LENGTH_KM = Datum.DE421.char_length_km
 _CHAR_PERIOD_SEC = 2 * 3.141592653589793 * Datum.DE421.char_time_s

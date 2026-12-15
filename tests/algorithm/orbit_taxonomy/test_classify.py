@@ -1,9 +1,9 @@
 """orbit_taxonomy 分类器测试：baseline 数据集回归 + 合成判据用例。
 
-随包 baseline（ADR 0036）是判据的回归锚点：13 个周期族全体成员必须
+随包 baseline 是判据的回归锚点：13 个周期族全体成员必须
 命中预期标签（映射约定为 unclassified 的族除外）。butterfly/dragonfly/
 vertical/lyapunov 无 baseline 锚点，用判据级合成轨迹覆盖（合成
-曲线验证穿越几何判据本身，不是动力学解，见 ADR 0042 验证状态表）。
+曲线验证穿越几何判据本身，不是动力学解）。
 """
 
 from __future__ import annotations
@@ -22,12 +22,12 @@ from e2m2e.data.constants import Datum
 
 pytestmark = pytest.mark.theory
 
-#: 仓库内 baseline 目录（datasets/，不随包分发，ADR 0047 修订）。
+#: 仓库内 baseline 目录（datasets/，不随包分发）。
 BASELINE_DIR = Path(__file__).resolve().parents[3] / "datasets" / "catalog_baseline"
 
 #: baseline 族与预期标签集合的对应（成员 primary 必须落在集合内）。
 #: lissajous 是拟周期采样（成员不闭合）。horseshoe 不在分类学内
-#: （ADR 0042 映射表：入库按设计侧覆写为空标签）。两者不进本表。
+#: （入库按设计侧覆写为空标签）。两者不进本表。
 #: dpo 全体成员应为顺行（#587 修复后族行走不落在逆行支）。小振幅
 #: 近月成员按 rho_max 分入 low_prograde_*，大振幅成员为 distant_prograde。
 EXPECTED_FAMILY_LABELS = {
@@ -105,7 +105,7 @@ def test_baseline_halo_hemisphere_matches_halo_class():
             state = bundle[f"cr3bp/members/{i:04d}/states"][0]
             result = classify_orbit(state[None, :], period=member["period"])
             assert result.primary is not None, (family, i, result.diagnostics)
-            # 南北判定以轨迹几何为准（ADR 0042 约定：vy<0 穿越点 z 符号）。
+            # 南北判定以轨迹几何为准（vy<0 穿越点 z 符号）。
             # #586 修复后几何与记录参数 halo_class 一致，两侧同时断言。
             seed_z, seed_vy = float(state[2]), float(state[4])
             geometric_expected = (

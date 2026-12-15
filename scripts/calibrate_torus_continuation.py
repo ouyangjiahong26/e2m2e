@@ -6,7 +6,7 @@
 
     .venv/bin/python scripts/calibrate_torus_continuation.py [--n-points {33,65,129}]
 
-族、方向与种子的依据（实测修正计划前提，详见 ADR 0063 修订 5 至 7）：
+族、方向与种子的依据（实测修正计划前提）：
 3:8 共振（rho = 3 pi/4，第二周期约 40 天）在平面 DRO 面内族的旋转数区
 间上，法向族辐角 1.416 rad 距共振 0.94 rad 且扭转极缓，任何网格都到
 不了共振，故走行取面内生长种子（growth_direction="in_plane"），目

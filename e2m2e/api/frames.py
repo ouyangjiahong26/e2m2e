@@ -1,4 +1,4 @@
-"""二进制帧编解码（ADR 0035 §3）。
+"""二进制帧编解码。
 
 帧格式是 tod 与 e2m2e 之间的跨仓库持久约定，逐字段定义（多字节整数一律小端）：
 
@@ -9,8 +9,8 @@
     6     4·ndim   u32[]     shape：各维元素数（不是字节数）
     6+4·ndim  无   无         原始数组字节：C 连续、小端，长度 = prod(shape) × 元素宽度
 
-没有 version 字段：magic 兼作版本锚点，不兼容改动时换 magic（须走新 ADR）。
-本模块是帧格式约定的唯一实现点，不得引入 ADR 之外的字段。位于 api/ 包根而
+没有 version 字段：magic 兼作版本锚点，不兼容改动时换 magic。
+本模块是帧格式约定的唯一实现点，不得引入约定之外的字段。位于 api/ 包根而
 非 sidecar 子包：执行核心的二进制帧抽取（execution.py）与 sidecar 协议共
 用同一编解码（#601）。
 """
@@ -23,7 +23,7 @@ import numpy as np
 
 __all__ = ["MAGIC", "FrameError", "encode_frame", "decode_frame", "read_raw_frame"]
 
-# ASCII "E2M2" 的小端 u32。hexdump 可直接认出（ADR 0035 决策）。
+# ASCII "E2M2" 的小端 u32。hexdump 可直接认出。
 MAGIC = 0x324D3245
 
 # dtype 码表（u8）：0 = f32，1 = f64。请求方声明，编码与解码共用。

@@ -1,6 +1,6 @@
 """SPICE 内核管理器：加载/卸载/簿记/缓存开关与内核搜索。
 
-数据层 SPICE 实现的编排模块（ADR 0011 迁移，源：``core/spice.py``）。
+数据层 SPICE 实现的编排模块（源：``core/spice.py``）。
 ``class SPICEManager`` 组合两个协作模块（#751 拆分）：
 
 - ``registry.py``：纯数据表与纯函数（NAIF ID、SPK 内核对应 datum 的白名单、
@@ -8,8 +8,8 @@
 - ``queries.py``：``KernelQueryMixin`` 查询面（UTC 与 ET 换算、天体状态/位置、
   pxform、GM），实现 :class:`EphemerisProvider` 的对应方法。
 
-本模块保留：闰秒自动加载、双侧 furnsh/unload 与 datum 簿记（ADR 0048
-的锁、失败回滚与告警约定）、预插值缓存开关、星历内核搜索，以及
+本模块保留：闰秒自动加载、双侧 furnsh/unload 与 datum 簿记（锁、失败回滚与
+告警约定）、预插值缓存开关、星历内核搜索，以及
 给出当前 GM 基准的 ``ephemeris_datum`` 属性。
 
 SPICE 内核文件说明：
@@ -22,7 +22,7 @@ SPICE 内核文件说明：
    :meth:`SPICEManager.load_kernel` 加载。
 
 依赖方向：数据层只依赖外部库（numpy/spiceypy/scipy）与包根共享内核叶
-（exceptions/spice_ext，ADR 0039）。Rust 侧内核后端（native 池加自有
+（exceptions/spice_ext）。Rust 侧内核后端（native 池加自有
 cspice 池）的桥接经 spice_ext 直达 Rust 扩展，不经过数值层门面。
 """
 
@@ -311,7 +311,7 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
     _bodies_registered: bool = False
 
     #: 已加载的星历内核 (绝对路径, datum)，按加载顺序。末项 datum 即当前 GM 基准。
-    #: 类级共享。CSPICE 内核池是进程级全局的（ADR 0048），任一实例的
+    #: 类级共享。CSPICE 内核池是进程级全局的，任一实例的
     #: load/unload 都会改变“重叠覆盖段取后加载者”规则下实际生效的内核，故簿记必须与池同域。
     #: 实例级簿记会在同进程另一 manager 加载内核时静默错配（de440s 位置 + DE421 GM）。
     #: 按绝对路径去重（同一文件重复加载只留一条）。改列表一律持 ``_bookkeeping_lock``。
@@ -343,7 +343,7 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
                 可能），两个标志保持原值以便后续重试。
         """
         # 由 Rust 实现的批量 ET 到 UTC 换算（frame_convert.batch_et_to_utc_py）在
-        # Rust 侧的时间池查闰秒表（ADR 0056，不跨 cspice FFI），与 Python 池
+        # Rust 侧的时间池查闰秒表（不跨 cspice FFI），与 Python 池
         # 不共享（见 load_kernel 注释）。缺 LSK 报 MISSINGTIMEINFO，两侧都要补。
         from e2m2e.spice_ext import spice_furnsh
 
@@ -391,7 +391,7 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
                 )
 
     def _warn_approximated_kernel(self, name: str | None, datum: str) -> None:
-        """对“GM 按其它基准近似”的内核按内核名告警一次（落实 ADR 0048 的约定）。"""
+        """对“GM 按其它基准近似”的内核按内核名告警一次。"""
         if name is None or name not in _APPROXIMATED_KERNELS:
             return
         if name in self._kernel_datum_warned:
@@ -399,8 +399,7 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
         self._kernel_datum_warned.add(name)
         _logger.warning(
             "星历内核 %s.bsp 无自有权威 GM 表，GM 按 %s 基准近似：位置取该内核、"
-            "GM 取 %s，二者非同代。需按该内核的基准复算时请先补齐权威 GM 与白名单"
-            "（见 ADR 0048）。",
+            "GM 取 %s，二者非同代。需按该内核的基准复算时请先补齐权威 GM 与白名单。",
             name,
             datum,
             datum,
@@ -414,7 +413,7 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
         _logger.warning(
             "星历内核 %s.bsp 未收录于 GM 基准白名单：不改变当前 GM 基准（停留 %s），"
             "位置取该内核，但 GM 基准可能与该内核非同代。需按该内核的基准复算时请补白名单与"
-            "权威 GM（见 ADR 0048）。",
+            "权威 GM。",
             name,
             self.ephemeris_datum,
         )
@@ -437,7 +436,7 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
         内，故簿记顺序与内核池的实际生效顺序一致。并发加载不同内核时，簿记
         末位不会晚于池里实际生效的末位，否则会出现“位置按新内核、GM 按旧簿记”
         的静默错配。本锁只界定这三步的相对顺序，既不串行化 CSPICE 池的其它
-        操作，也不承担池内部状态的线程安全（池是进程级全局的，见 ADR 0048）。
+        操作，也不承担池内部状态的线程安全（池是进程级全局的）。
 
         失败回滚：Python ``furnsh`` 成功后若 Rust ``furnsh`` 抛错，则撤销
         Python 侧（``unload``）且不登记簿记，然后按原异常上抛（不换异常类型）。
@@ -460,11 +459,11 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
             for name, naif_id in _BODY_ID_ALIASES:
                 get_spiceypy().boddef(name, naif_id)
             SPICEManager._bodies_registered = True
-        # 查询由 Rust 实现时走纯 Rust 后端（native 星历、帧与时间池，ADR 0051、
-        # ADR 0056），与 Python 的 spiceypy 池互不共享。Rust 侧另有一份 cspice
+        # 查询由 Rust 实现时走纯 Rust 后端（native 星历、帧与时间池），与 Python 的
+        # spiceypy 池互不共享。Rust 侧另有一份 cspice
         # 池只用于内核注册与校验。扩展可用时双 furnsh，让由 Rust 实现的力
         # （ThirdBody/Indirect/...）也能查到。桥接经共享内核叶 spice_ext 直达
-        # Rust 扩展（ADR 0039）。两侧都按实例计数，重复加载各多一条。
+        # Rust 扩展。两侧都按实例计数，重复加载各多一条。
         from e2m2e.spice_ext import spice_furnsh
 
         # 纯计算放在锁外。下面的临界区只包含“双 furnsh + 簿记”三步。
@@ -472,7 +471,7 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
         datum = _datum_for_kernel(path)
         abspath = os.path.abspath(path)
         # 星历内核簿记与两侧 furnsh 同临界区：簿记末位必须等于池里实际生效的
-        # 末位，否则并发加载不同内核会出现位置/ GM 基准错配（ADR 0048）。
+        # 末位，否则并发加载不同内核会出现位置/ GM 基准错配。
         # 列表类级共享（与进程级 CSPICE 池同域），就地改类列表，避免实例属性遮蔽类列表。
         with SPICEManager._bookkeeping_lock:
             get_spiceypy().furnsh(path)
@@ -525,7 +524,7 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
         并发约定：与 :meth:`load_kernel` 对称。Python ``unload``、
         Rust ``unload`` 与簿记条目移除在同一个 ``_bookkeeping_lock``
         临界区内，故簿记顺序与池的生效顺序一致。本锁不串行化也不承担 CSPICE
-        池内部状态的线程安全（ADR 0048）。
+        池内部状态的线程安全。
 
         闰秒内核：卸载的若是当前簿记的闰秒内核，按两池实际状态更新簿记，
         池内已无该表时复位标志，下一次 :meth:`load_kernel` 会重新补上，不让
@@ -536,8 +535,7 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
         Python ``furnsh`` 把 Python 侧恢复（成员回到两池）、把该内核的簿记条目
         移到末位（恢复即重新加载，Python 池内它重新成为“后加载者”），然后按
         原异常上抛。恢复失败只告警，仍上抛原异常。Rust 池因 unload 失败保持原
-        次序，两池次序此时无法兼顾，以 Python 池与簿记一致为准（ADR 0048
-        Revision (c)）。
+        次序，两池次序此时无法兼顾，以 Python 池与簿记一致为准。
 
         Raises:
             Exception: ``unload`` 失败时按原异常上抛（先恢复已生效的一侧，
@@ -570,7 +568,7 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
                         # 恢复即“重新加载”：Python 池里该内核回到末位（重叠段后加载者
                         # 生效），故把簿记条目也移到末位，使 GM 基准跟随 Python 池实际
                         # 生效的末位。Rust 池因 unload 失败保持原次序，两池次序此时本就
-                        # 无法兼顾，以 Python 池与簿记一致为准（ADR 0048 Revision (c)）。
+                        # 无法兼顾，以 Python 池与簿记一致为准。
                         if datum is not None:
                             loaded = SPICEManager._loaded_ephemeris
                             if any(entry[0] == abspath for entry in loaded):
@@ -579,7 +577,7 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
                     raise
             # 按池的实际状态重建星历簿记：卸载一次只去掉一条实例，同一内核
             # 重复加载后仍生效，且它的生效位置可能前移到更早的那条实例，
-            # GM 基准必须随池的实际状态取值（ADR 0048 决策 1）。重建不另立计数器，
+            # GM 基准必须随池的实际状态取值。重建不另立计数器，
             # 调用方绕过 manager 直接 furnsh 也不会让簿记与池不一致。
             entries = _ephemeris_entries_in_pool(get_spiceypy())
             if entries is not None:
@@ -607,9 +605,9 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
 
     @property
     def ephemeris_datum(self) -> str:
-        """当前 GM 基准：最后一个已加载星历内核的 datum，无则 DE440（ADR 0048）。
+        """当前 GM 基准：最后一个已加载星历内核的 datum，无则 DE440。
 
-        簿记由类共享（ADR 0048）：CSPICE 内核池进程级全局，任一实例加载/卸载
+        簿记由类共享：CSPICE 内核池进程级全局，任一实例加载/卸载
         的星历内核都改变“重叠覆盖段取后加载者”规则下实际生效的内核，故这里读的是进程内
         真实生效的末位内核，位置与 GM 自然取自同一基准，不需调用方手工配对。
         """
@@ -724,7 +722,7 @@ class SPICEManager(KernelQueryMixin, EphemerisProvider):
 
     @classmethod
     def datum_kernel_names(cls, datum: str) -> tuple[str, ...]:
-        """GM 基准的星历内核候选名。未知基准返回空元组（ADR 0048 单一来源）。"""
+        """GM 基准的星历内核候选名。未知基准返回空元组（单一来源）。"""
         return _DATUM_KERNEL_PREFERENCE.get(datum.upper(), ())
 
     def find_ephemeris_kernel(self, search_dir: str, preferred: str | None = None) -> str:

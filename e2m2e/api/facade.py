@@ -1,12 +1,12 @@
-"""Facade 门面：任务级入口与暴露类组合根（ADR 0043）。
+"""Facade 门面：任务级入口与暴露类组合根。
 
 ``Facade`` 留五个任务级能力（design_orbit/control_orbit/transfer_design/
 orbit_propagation/spacetime_transform）。`design_orbit` 用对象任务统一单轨设计、族延拓和参数扫描。
 ``e2m2e.api.catalog.Catalog`` 承担轨道库数据管理与术语清单。
 ``Facade`` 是组合根：``Facade().catalog`` 向进程内调用方交出轨道库类。
 唯一工具清单扫描 ``Facade().exposed_apis``，
-MCP/CLI/sidecar 都从这一份清单派生（ADR 0014 决策 2，扫描根由
-ADR 0043 拓宽）。方法带 ``mcp_exposed`` 元数据。算法层保留细粒度 API
+MCP/CLI/sidecar 都从这一份清单派生（扫描根覆盖全部暴露类）。方法带
+``mcp_exposed`` 元数据。算法层保留细粒度 API
 （专家用）。
 """
 
@@ -229,7 +229,7 @@ def _design_result_to_details(result: OrbitDesignResult) -> OrbitDesignDetails:
     ``correction`` 为 None，对应字段输出默认值（mu=None、states/times 空、
     correction_iterations=0）。CR3BP 场景下从 ``cr3bp_orbit`` 提取
     ``states`` / ``times`` / ``mu``，并对参考周期轨道做分类学实测打标
-    （#581，ADR 0042，使用整条轨迹，无额外传播）。
+    （#581，使用整条轨迹，无额外传播）。
     """
     from e2m2e.algorithm.orbit_taxonomy import classify_orbit
 
@@ -319,11 +319,11 @@ def _control_result_to_response(
 
 
 class Facade:
-    """任务级入口与暴露类组合根（ADR 0043 决策 1）。
+    """任务级入口与暴露类组合根。
 
-    ``Facade(config=Config(...))`` 构造注入配置（ADR 0014），只承载
-    任务级方法。轨道库经 ``self.catalog`` 暴露（决策 2），工具清单经
-    ``exposed_apis`` 跨类扫描（决策 5）。分区分析已迁出到独立包。
+    ``Facade(config=Config(...))`` 构造注入配置，只承载
+    任务级方法。轨道库经 ``self.catalog`` 暴露，工具清单经 ``exposed_apis``
+    跨类扫描。分区分析已迁出到独立包。
     """
 
     def __init__(self, config: Config | None = None) -> None:
@@ -351,7 +351,7 @@ class Facade:
 
     @property
     def exposed_apis(self) -> tuple[Any, ...]:
-        """暴露类实例全集（ADR 0043 决策 5，``tool_inventory`` 的扫描根）。"""
+        """暴露类实例全集（``tool_inventory`` 的扫描根）。"""
         return (self, self.catalog)
 
     # ---- 一档任务（mcp_exposed=True）----
@@ -607,8 +607,8 @@ class Facade:
                 trajectory=trajectory,
                 trajectory_times=trajectory_times,
                 trajectory_gcrs_km=trajectory_gcrs_km,
-                # __post_init__ 派生保证取值在 Literal 集内。显式覆盖属 ADR 0040
-                # 扩展路径，越界值由响应构造期的 pydantic 校验拦下。
+                # __post_init__ 派生保证取值在 Literal 集内。显式覆盖属扩展路径，
+                # 越界值由响应构造期的 pydantic 校验拦下。
                 state_frame=cast(
                     Literal["synodic_barycentric_km", "force_model_state"],
                     result.state_frame,
@@ -783,7 +783,7 @@ class Facade:
 
     @mcp_exposed
     def valid_ranges(self) -> ValidRangesResponse:
-        """请求侧条件值域清单（ADR 0014 决策 8）：design_orbit 与族生成的
+        """请求侧条件值域清单：design_orbit 与族生成的
         合法参数区间及族生成离散选项，无参数。包版本即值域版本：调用方每
         会话取一次、升级后刷新。区间与校验器同源（直接使用请求模型的
         valid_ranges/valid_options，不另存副本）。键为 orbit_type 或 族_Ln
@@ -836,7 +836,7 @@ class Facade:
 
 
 def mcp_tools(facade: Any) -> list[str]:
-    """返回单个接口类实例上对 MCP 暴露的方法名（纯派生，ADR 0014）。"""
+    """返回单个接口类实例上对 MCP 暴露的方法名（纯派生）。"""
     names: list[str] = []
     for name in dir(facade):
         if name.startswith("_"):
@@ -848,7 +848,7 @@ def mcp_tools(facade: Any) -> list[str]:
 
 
 def tool_inventory(facade: Any) -> list[ToolInfo]:
-    """返回对 MCP 暴露的工具及其元数据（多类扫描，ADR 0043 决策 5）。
+    """返回对 MCP 暴露的工具及其元数据（多类扫描）。
 
     扫描根是暴露类实例全集：组合根（``Facade``）经 ``exposed_apis`` 给出
     任务入口与轨道库类。无该属性的单一对象（测试桩、单独构造的领域类）按自身扫描。
@@ -874,7 +874,7 @@ def tool_inventory(facade: Any) -> list[ToolInfo]:
 def resolve_tool_method(api_root: Any, name: str) -> Any | None:
     """把工具名解析为属主实例上的绑定方法（扫描根与 ``tool_inventory`` 同规则）。
 
-    跨暴露类解析（ADR 0043 决策 5）的唯一入口：MCP 规格、CLI 子命令派生
+    跨暴露类解析的唯一入口：MCP 规格、CLI 子命令派生
     都经它找方法，不各自再写一份属主搜索。无属主返回 None。
     """
     for api in getattr(api_root, "exposed_apis", None) or (api_root,):

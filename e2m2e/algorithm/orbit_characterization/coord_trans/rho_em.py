@@ -28,7 +28,7 @@ Hamilton 系的共轭动量 ``p``，不做物理量换算，``q``、``p`` 仍在
 纯 CR3BP（``context.force_cr3bp=True``）：``C`` 取会合系单位旋转
 ``[[0,1,0],[-1,0,0],[0,0,0]]``、``Cdot = 0`` （无量纲时间下为常数）。
 此时动量耦合项消失，``p = rho_dot``，往返误差在机器精度内。纯 CR3BP 必须
-显式选择。未设置该标志时星历查询失败原样上抛（ADR 0020 决策 4）。
+显式选择。未设置该标志时星历查询失败原样上抛。
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ def _resolve_C_Cdot(
       旋转、``Cdot_dim = 0``，不探 SPICE。这是 CR3BP 中心流形约化的正常路径
       （动量耦合项消失、``p = rho_dot``），不是降级。
     - 默认：通过 :mod:`._ephemeris` 取月球瞬时姿态（SPICE）。星历查询失败
-      原样上抛，不退化到纯 CR3BP（ADR 0020 决策 4）。
+      原样上抛，不退化到纯 CR3BP。
 
     与 :mod:`._ephemeris.eval_params` 一致：``Cpq = Cdot_dim^T · C``。
     """

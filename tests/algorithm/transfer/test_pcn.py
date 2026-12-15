@@ -1,7 +1,7 @@
-"""PCN patched-conic 目标参数化测试（#635，ADR 0013 定义级验证 + ADR 0040 约定）。
+"""PCN patched-conic 目标参数化测试（#635）。
 
 覆盖：出发构造能量不变量、出发模式的真实月交会、到达模式往返收敛
-（由出发解得到的到达目标按构造可行）、ADR 0040 轨迹约定、失败路径状态三元组、
+（由出发解得到的到达目标按构造可行）、轨迹约定、失败路径状态三元组、
 top_n 不支持。用极小网格（远低于用例时间门禁）。
 """
 
@@ -181,7 +181,7 @@ class TestPcnArrivalRoundTrip:
 
 
 class TestPcnTrajectoryContract:
-    """ADR 0040 轨迹约定（transfer_orbit 出发模式，默认参数）。"""
+    """轨迹约定（transfer_orbit 出发模式，默认参数）。"""
 
     @pytest.fixture(scope="class")
     def result(self):

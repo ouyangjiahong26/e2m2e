@@ -292,7 +292,7 @@ def test_run_loop_empty_input(facade):
 
 
 def test_cli_serve_stdio_registered(capsys):
-    """`e2m2e serve-stdio --help` 可用（ADR 0035 §结果）。"""
+    """`e2m2e serve-stdio --help` 可用。"""
     import pytest as _pytest
 
     from e2m2e.api.cli.main import build_parser, main

@@ -2,7 +2,7 @@
 
 short_period_orbit（短周期族）周期约 1 朔望月、近稳定。long_period_orbit（长周期族）不稳定，
 大振幅呈马蹄形（Horseshoe 是 long_period_orbit 的大振幅成员分类，不获第二套
-求解器，ADR 0028）。三者共用 ``_design_triangular_family`` 后端
+求解器）。三者共用 ``_design_triangular_family`` 后端
 （Rust 种子 + 全周期 PAL 行走）。
 """
 
@@ -477,7 +477,7 @@ def design_triangular(
 ) -> Orbit:
     """生成 L4/L5 邻域拟周期轨道初猜（等边三角形平动点）。
 
-    面内振幅按约定均分给短/长两模态（ADR 0071，不开放独立模态振幅
+    面内振幅按约定均分给短/长两模态（不开放独立模态振幅
     参数）。不做 CR3BP 微分修正：仓内修正器以闭合周期为目标（三角点
     周期族用 ``e2m2e/algorithm/family/strategies/`` 下对称性无关的全周期
     闭合修正），三频不可约的李萨如轨道没有闭合周期解可修正。本函数
@@ -524,7 +524,7 @@ def _design_triangular_family(
 
     小振幅种子加全周期 PAL 行走。Rust 在 L4/L5 邻域构造并修正种子
     （short_period_orbit 短周期模态、long_period_orbit 长周期模态），
-    按请求的 increase/decrease-x0 初始方向做平面全周期 PAL（ADR 0028）。
+    按请求的 increase/decrease-x0 初始方向做平面全周期 PAL。
     收集振幅（距 L4/L5 径向距离 min/max 均值，与
     ``design_short_period_orbit`` 和 ``design_long_period_orbit`` 同一定义）
     落入 ``[min_amplitude_km, max_amplitude_km]`` 的成员，至多
@@ -628,7 +628,7 @@ def design_horseshoe_family(
 ) -> FamilyGenerationResult:
     """生成 L4/L5 Horseshoe 族：long_period_orbit 长周期族的大振幅（马蹄形）成员。
 
-    Horseshoe 是 long_period_orbit 族的成员分类，不获第二套求解器（ADR 0028）：
+    Horseshoe 是 long_period_orbit 族的成员分类，不获第二套求解器：
     沿 long_period_orbit 链行走到大振幅段，收集振幅落入请求范围的成员并标记为
     ``horseshoe``。声明范围不得超出已标定的可达包络。
     """

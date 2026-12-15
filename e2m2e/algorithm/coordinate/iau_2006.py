@@ -30,7 +30,7 @@
 - ERFA 的 ``nut06a``、``pnm06a`` 与 ``pmat06``，用于核对章动、真赤道方向与
   帧偏差的量级
 
-数值上的取舍见 ADR 0003 的 #942 修订小节。
+数值上的取舍由 #942 记录。
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """时间类型：UTC/TDB/TAI 等时间尺度的类型别名与约定。
 
-TDB 是动力学统一的时间尺度（ADR 0015）：算法层与数值层内部统一用
+TDB 是动力学统一的时间尺度：算法层与数值层内部统一用
 ET(TDB) 或 JD_TDB。只有接口边界（接口层、Pydantic 与输出格式）才转 UTC。
 
 时间转换是 ``EphemerisProvider`` 的方法（不单独 TimeSystem 类）：utc_to_tdb、

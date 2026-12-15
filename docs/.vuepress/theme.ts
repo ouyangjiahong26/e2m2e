@@ -25,7 +25,7 @@ export default hopeTheme({
   },
   pageInfo: ["Word", "ReadingTime"],
   displayFooter: true,
-  footer: `e2m2e ${version} 地月空间算法工具集`,
+  footer: `e2m2e ${version} 地月空间工具集`,
   print: true,
   markdown: {
     headers: { level: [2, 3] },

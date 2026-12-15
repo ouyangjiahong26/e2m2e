@@ -545,7 +545,7 @@ pub fn da_ads_split(
     Ok(AdsResult::from_core(core))
 }
 
-/// Python 接口：CR3BP 多项式流传播（issue #786，ADR 0059）。
+/// Python 接口：CR3BP 多项式流传播（issue #786）。
 ///
 /// 初值六分量偏差作为 DA 变量（变量 1..=6），固定步长 RK4 在 DA 算术下
 /// 积分。各求值时刻的状态为初值偏差的 ``order`` 阶截断 Taylor 多项式。
@@ -717,7 +717,7 @@ fn parse_half_widths(cell_half_widths: Option<Vec<f64>>) -> PyResult<Option<[f64
     }
 }
 
-/// Python 接口：地心 EM/EMS 宿命的 DA 多项式流传播（issue #826，ADR 0059）。
+/// Python 接口：地心 EM/EMS 宿命的 DA 多项式流传播（issue #826）。
 ///
 /// 以格心初值的六分量偏差为 DA 变量，固定步长 RK4 在 DA 算术下积分
 /// 状态、切向量与 MEGNO 累加量。各求值时刻返回状态、MEGNO 瞬时值与

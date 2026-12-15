@@ -1,6 +1,6 @@
 """轨道族种子参数与地月系统标准参数。
 
-数据模板（ADR 0011 迁移，源：``dfh/cr3bp_orbits.py`` 常量）。初猜/族行走
+数据模板（源：``dfh/cr3bp_orbits.py`` 常量）。初猜/族行走
 算法在 ``algorithm/family/``。
 """
 
@@ -10,7 +10,7 @@ from e2m2e.data.constants import Datum
 from e2m2e.data.constants.bodies import MOON
 
 #: 地月 CR3BP 参数（与 examples/、tests/conftest.py 的标准系统一致）。
-#: 自 ADR 0022 起统一使用 DE421 基准，废弃 1965 旧值。
+#: 统一使用 DE421 基准，废弃 1965 旧值。
 EARTH_MOON_MU = Datum.DE421.mu
 CHAR_LENGTH_KM = Datum.DE421.char_length_km
 CHAR_PERIOD_SEC = 2 * 3.141592653589793 * Datum.DE421.char_time_s

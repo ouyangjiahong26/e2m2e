@@ -1,6 +1,6 @@
 #![cfg(feature = "spice")]
 
-//! 潮汐缓存物理正确性测试（ADR 0013：按定义验证，不用参照值文件）。
+//! 潮汐缓存物理正确性测试（按定义验证，不用参照值文件）。
 //!
 //! `gravity_field.rs` 的潮汐扰动体位置查询走 EphemCache
 //! （`lookup_body_position` + `lookup_frame_matrix`），
@@ -38,7 +38,7 @@ fn load_kernels() {
     ] {
         let path = kernel_dir.join(name);
         if path.exists() {
-            // 双登记：native SPK 注册表 + CSPICE 内核池（ADR 0051）。
+            // 双登记：native SPK 注册表 + CSPICE 内核池。
             let _ = e2m2e_spice::furnish_kernel(&path.to_string_lossy());
         }
     }
@@ -75,7 +75,7 @@ fn enable_moon_tide_cache(et_start: f64, et_end: f64, dt: f64) {
 /// 依据：solid_tide_step1 是 k_love 的线性函数（`kn = k_love[n][m] / (2n+1)`），
 /// k_love=0 时 Delta C=Delta S=0。月球场景无 Step2，因此全路径线性。
 ///
-/// 按 ADR 0013：这是解析解边界条件，不是参照值比对。
+/// 这是解析解边界条件，不是参照值比对。
 #[test]
 fn test_tide_delta_zero_when_k_love_zero() {
     load_kernels();
@@ -123,7 +123,7 @@ fn test_tide_delta_zero_when_k_love_zero() {
 
 /// EphemCache 三次样条插值与 cspice spkezr 直接查询的位置误差 < 1e-6 km（亚米级）。
 ///
-/// 依据（ADR 0013 / 物理定义）：两者查的是同一星历数据（de430.bsp），误差
+/// 依据（物理定义）：两者查的是同一星历数据（de430.bsp），误差
 /// 纯粹来自三次样条插值（dt=10s 网格下，月球位移精度 ~1e-6 km，亚米级）。
 /// 不是参照值，而是插值逼近理论一致性的数量界限。
 #[test]
@@ -298,7 +298,7 @@ fn test_dissipation_lag_outside_cache_window_is_hard_error() {
 /// EphemCache 三次样条插值的 MOON_PA 转 J2000 旋转矩阵与 pxform 直接查
 /// 逐元素误差 < 1e-10（旋转矩阵元素量级 O(1)，10s 网格三次样条精度 ~1e-10）。
 ///
-/// 依据（ADR 0013 / 物理定义）：两者查的是同一 PCK 数据（MOON_PA / SPICELuna*），
+/// 依据（物理定义）：两者查的是同一 PCK 数据（MOON_PA / SPICELuna*），
 /// 误差纯粹来自插值，不依赖任何外部软件或参照值。
 #[test]
 fn test_frame_matrix_cache_hit_consistency() {

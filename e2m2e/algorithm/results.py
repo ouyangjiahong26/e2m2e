@@ -118,7 +118,7 @@ class TransferCandidateResult:
     """转移搜索单格的类型化候选评估。
 
     承载搜索阶段对单个 ``(departure, alpha)`` 候选的全部几何与可行性信息。
-    替代历史裸字典（ADR 0024）。``get``/``__getitem__`` 提供对字典风格
+    替代历史裸字典。``get``/``__getitem__`` 提供对字典风格
     调用方的兼容读取。
     """
 

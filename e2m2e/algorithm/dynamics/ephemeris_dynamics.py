@@ -117,8 +117,8 @@ class EphemerisDynamics(Dynamics):
 
         Rust STM 路径不支持事件检测。全仓无调用者给 ``EphemerisDynamics`` 传
         ``events``，故 ``events`` 非 None 时直接 ``NotImplementedError``
-        （显式报错优于静默降级 scipy）。``backend`` 只出现在签名里（ADR 0020
-        决策 4 参数形状一致），events 场景在本类直接报错。
+        （显式报错优于静默降级 scipy）。``backend`` 只出现在签名里
+        （参数形状一致），events 场景在本类直接报错。
         """
         if events is not None:
             raise NotImplementedError(

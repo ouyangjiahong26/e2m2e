@@ -126,7 +126,7 @@ def test_scan_surface_covers_named_carriers():
         "CHANGELOG.md",
         "GLOSSARY.md",
         ".out-of-scope/stability-bifurcation-analysis.md",
-        "docs/adr/0048-ephemeris-datum-gm-pairing.md",
+        "docs/conventions.md",
         "crates/e2m2e-integrators/src/multiple_shooting.rs",
         "examples/main_propagate.py",
         "tools/assets/README.md",

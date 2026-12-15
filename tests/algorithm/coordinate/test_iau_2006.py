@@ -8,7 +8,7 @@
 与行列式。岁差矩阵不含帧偏差，在 J2000 为单位阵，该约定由
 test_mean_equator_matrix_has_no_frame_bias 固定。不与 SOFA 的完整级数比较，两侧不是
 同一模型（#932）。章动矩阵的合成与同一组角度的真赤道到平赤道旋转相差 13.7 角秒，
-记在模块文档与 ADR 0003 的 #942 修订小节。
+记在模块文档。
 """
 
 from __future__ import annotations

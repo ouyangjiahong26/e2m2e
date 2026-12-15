@@ -1,11 +1,11 @@
 //! 大气阻力力模型 Rust 移植（仅 `spice` feature 下编译）。
 //!
 //! 1:1 移植自 Python `drag.py:DragModel.compute_acceleration`：
-//! - ITRF93 pxform 帧旋转（替代原 ITRFApproxAxes，见 ADR 0019，Python 路径仍用
-//!   ITRFApproxAxes，差异由 ADR 0019 记录）
+//! - ITRF93 pxform 帧旋转（替代原 ITRFApproxAxes，Python 路径仍用
+//!   ITRFApproxAxes）
 //! - 密度：`atmosphere::density(altitude_km, f107, ap)`
 //! - 雅可比：中心差分 FD，扰动 J2000 状态 6 分量计算 partial a/partial r 与 partial a/partial v
-//!   （drag 依赖速度，partial a/partial v != 0，接口扩三元组见 ADR 0018）
+//!   （drag 依赖速度，partial a/partial v != 0，接口扩三元组）
 
 use crate::atmosphere;
 use crate::geodesy;
@@ -42,7 +42,7 @@ pub enum DragAtmosphere {
     ///
     /// # 注意
     /// 本分支每次求值都要把 `et` 折算成年积日/UT。该换算优先查星历预采样缓存
-    /// （`ephem_cache::lookup_utc_calendar`），因此并行传播区（ADR 0016 的
+    /// （`ephem_cache::lookup_utc_calendar`），因此并行传播区（
     /// `StrictGuard`：多重打靶 / 分段打靶 / 分段积分）内零 cspice、可安全使用。
     /// 缓存未启用时改用 `et2utc`，strict 模式下这条路径被拦为硬错误（
     /// `CacheMissError::NotEnabled`）而非并发调 cspice。

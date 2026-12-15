@@ -1,6 +1,6 @@
 """Python（spiceypy）与 Rust 侧内核后端的双池一致性测试。
 
-Rust 侧自 ADR 0051 与 ADR 0056 起是纯 Rust 后端：星历走 native SPK 注册表，
+Rust 侧是纯 Rust 后端：星历走 native SPK 注册表，
 帧旋转走 native 帧池，时间走 native 时间池，查询不跨 cspice FFI。Rust 侧另有
 一份 cspice 池只用于内核注册与校验。两套池互不共享，``SPICEManager.load_kernel``
 是唯一在两侧同时 furnsh + boddef 的入口，两侧都按实例计数。本测试经诊断 API
@@ -83,7 +83,7 @@ def test_unload_kernel_removes_rust_kernel(spice_kernel_path):
     双侧卸载：否则 Rust 侧内核池残留已卸载文件，测试结果依赖同进程
     执行顺序（先跑过加载内核的测试会让后续测试的 Rust 查询侥幸成功）。
     用子进程隔离 Rust 全局状态，验证 unload 后 Rust 侧 spkezr 报项目语境错误
-    （native 注册表为空时的“无内核加载”消息，ADR 0051 决策 2，闰秒内核常驻
+    （native 注册表为空时的“无内核加载”消息，闰秒内核常驻
     两侧实例，与 Python 侧 ``_ensure_leapseconds`` 对称，不参与 unload，
     详见 manager.load_kernel 注释）。
     """
@@ -112,8 +112,8 @@ def test_unload_kernel_removes_rust_kernel(spice_kernel_path):
     assert "LOADED_OK" in output, f"load 后 Rust 侧应可查询，实际: {output!r}"
     assert "UNLOADED_FAIL" in output, f"unload 后 Rust 侧应无内核，实际: {output!r}"
     assert "UNLOADED_STILL_OK" not in output, f"Rust 侧应已卸载，实际: {output!r}"
-    # SPK 已卸载的精确信号：native 注册表为空，查询报项目语境错误（ADR 0051
-    # 决策 2：空注册表直接报项目语境错误，不改用 CSPICE）。
+    # SPK 已卸载的精确信号：native 注册表为空，查询报项目语境错误（空注册表
+    # 直接报项目语境错误，不改用 CSPICE）。
     assert "无内核加载" in output, f"错误应为项目语境的无内核消息，实际: {output!r}"
     assert "NOLOADEDFILES" not in output, f"不应改报 CSPICE 的裸内核码，实际: {output!r}"
 
@@ -176,7 +176,7 @@ def test_repeated_load_survives_until_last_unload(spice_kernel_path):
     assert "AFTER_TWO PY_FAIL RUST_FAIL" in output, (
         f"卸载次数等于加载次数后两侧都应失效，实际: {output!r}"
     )
-    # 末次卸载后 Rust 侧是空注册表，报项目语境错误（ADR 0051 决策 2）。
+    # 末次卸载后 Rust 侧是空注册表，报项目语境错误。
     assert "无内核加载" in output, f"错误应为项目语境的无内核消息，实际: {output!r}"
     assert "NOLOADEDFILES" not in output, f"不应改报 CSPICE 的裸内核码，实际: {output!r}"
 

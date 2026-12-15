@@ -55,9 +55,7 @@ def test_clean_text_reports_nothing():
 def test_reports_term_with_line_number_and_replacements():
     line = f"Python 侧 furnsh 发生在持锁{LEDGER}之前，簿记末位可能晚于池里实际生效的末位"
     text = f"第一行正常\n{line}\n"
-    assert _GATE.violations_for("docs/adr/x.md", text) == [
-        f"docs/adr/x.md:2: {LEDGER_LABEL} {line}"
-    ]
+    assert _GATE.violations_for("docs/x.md", text) == [f"docs/x.md:2: {LEDGER_LABEL} {line}"]
 
 
 def test_inline_code_and_quotation_are_exempt():

@@ -5,14 +5,14 @@
 --------
 
 e2m2e 以 Apache License 2.0 开源，wheel 发布在公开 PyPI，同一组文件附在 GitHub
-Release 上（ADR 0085）。仓库只发 wheel，不发 sdist，源码在仓库内。
+Release 上。仓库只发 wheel，不发 sdist，源码在仓库内。
 
 - 上传：`ci.yml` 的 publish 作业，环境 `release`，走 PyPI Trusted Publishing。
 - 安装：`uv pip install e2m2e`，不需要令牌。
 - Release 正文：`docs/releases/<tag>.md`，CI 原样上传并读回核验逐字相同。
 
 2026-11-04 之前发布的 3.1.11 至 5.9.11 版本仍按其发布时的 Apache License 2.0
-授权。PyPI 项目在 ADR 0065 被归档，首次公开前须在网页端解归档。
+授权。PyPI 项目在内部发行阶段被归档，首次公开前须在网页端解归档。
 
 平台矩阵
 --------
@@ -31,8 +31,8 @@ Release 上（ADR 0085）。仓库只发 wheel，不发 sdist，源码在仓库�
    * - windows x86_64
      - windows-latest 原生构建
 
-linux aarch64 于 2026-12-09 恢复进平台矩阵，2026-12-12 再次停发
-（ADR 0065 修订）。迁移到 GitHub 托管的运行器不改变这一判断：需要 aarch64
+linux aarch64 于 2026-12-09 恢复进平台矩阵，2026-12-12 再次停发。
+迁移到 GitHub 托管的运行器不改变这一判断：需要 aarch64
 wheel 时在 arm64 机器上本地构建补发。
 
 二进制使用 abi3 py310，一个 wheel 覆盖 Python 3.10 到 3.13。
@@ -148,7 +148,7 @@ Cargo 注册表缓存按操作系统与 `Cargo.lock` 哈希共享，编译输出
    docs/releases/v<版本>.md，与版本号、CHANGELOG 放进同一次提交。
 4. 提交并经 PR 合入 master。
 5. 在本地运行 make test 并通过：Rust 工作区测试加 Python 全量测试。Python
-   全量测试只有这一步，tag 工作流不运行 Python 测试（ADR 0021 修订）。
+   全量测试只有这一步，tag 工作流不运行 Python 测试。
 6. 打 tag 并推送：git tag vX.Y.Z && git push origin vX.Y.Z。
 7. release-validate 先跑，通过后 build-wheel-linux 与 build-wheel-windows 并行
    构建，rust-test-linux 并行运行，verify-wheel-linux 安装并校验 Linux wheel，

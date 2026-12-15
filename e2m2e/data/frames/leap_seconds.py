@@ -1,6 +1,6 @@
 """闰秒表（TAI-UTC）文件解析。
 
-数据层（ADR 0011 迁移，源：``core/coordinate/gmat_eop.py`` 的闰秒部分）。
+数据层（源：``core/coordinate/gmat_eop.py`` 的闰秒部分）。
 只留数据解析。时间尺度转换（UTC 经 TAI、TT 到 TDB）在
 ``EphemerisProvider`` 与 ``algorithm/coordinate/``。
 """

@@ -6,8 +6,8 @@
         --amplitudes 175000 200000
     .venv/bin/python scripts/calibrate_dro_design_envelope.py --verify-only
 
-默认按 5000 km 步长标定 150000 到 200000 km 的 11 个采样点，与 ADR 0061
-修订记录的网格一致。
+默认按 5000 km 步长标定 150000 到 200000 km 的 11 个采样点，与修订记录
+的网格一致。
 
 每个振幅首次运行 ``design_orbit``，把 CR3BP 初值、修正后首状态与一年星历指标
 写进 ``scripts/.cache/dro_design_envelope.json``。重复运行时读取记录，用记录
@@ -217,7 +217,7 @@ def _verify(record: dict[str, Any]) -> tuple[bool, str]:
     if recorded_status is not None and recorded_status != expected_status:
         return False, f"记录状态 {recorded_status} 与一年星历有界性 {expected_status} 不符"
     if bounded:
-        # ADR 0061 修订记录的复现精度为 1 km 量级，星历缓存网格取法不同即可
+        # 修订记录的复现精度为 1 km 量级，星历缓存网格取法不同即可
         # 带来同量级差异，按该精度判定记录一致，更细的偏差不代表记录失效。
         if abs(new_max - old_max) > 1.0:
             return False, f"一年星历最大月距 {new_max:.1f} km 与记录 {old_max:.1f} km 不符"

@@ -13,7 +13,7 @@
   ...}``（节流，见 ``_PROGRESS_MIN_INTERVAL_SEC``）与最终一行
   ``{"type": "result", "envelope": {...}, "binary_frames": N}``（统一
   信封，见 envelope.py。N>0 时行后紧跟 N 个原始帧字节，帧格式同
-  ADR 0035 §3）
+  ``frames.py``）
 - stderr 原样传递到父进程日志。正常路径退出码 0（工具失败以信封表达）
 
 取消 = 父进程 kill 本进程：Rust 族生成在 GIL 释放下整段运行，协作式

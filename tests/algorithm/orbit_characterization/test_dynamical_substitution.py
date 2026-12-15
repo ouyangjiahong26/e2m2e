@@ -5,7 +5,7 @@
 - 结果具备 ``substitute_orbit`` / ``W_poly`` / ``Wdot_poly`` /
   ``tlist`` / ``shooting_result`` 等接口约定要求的字段。
 - 在零初值 / 较小窗口下烟测通过。
-- 选定 NAFF 后端而不可用时抛错（ADR 0020 决策 4，不静默降级）。
+- 选定 NAFF 后端而不可用时抛错（不静默降级）。
 - :func:`multiple_shooting_newton` 在玩具动力学上能收敛。
 - :func:`solve_block_tridiagonal` 数值正确性。
 """
@@ -62,7 +62,7 @@ def l1_context_cr3bp(l1_context):
     """显式纯 CR3BP 上下文（force_cr3bp=True，不探 SPICE）。
 
     tiny/naff corrector 的烟测以纯 CR3BP 为前提。显式声明使结果与同
-    worker 内其他模块留下的内核池状态无关（ADR 0020：显式选择）。
+    worker 内其他模块留下的内核池状态无关（显式选择）。
     """
     from e2m2e.algorithm.orbit_characterization import OrbitCharacterizationContext
 
@@ -427,7 +427,7 @@ def test_second_derivative_preserves_shape_contract():
 
 
 # ---------------------------------------------------------------------------
-# 星历失败的传播约定（ADR 0020 决策 4）
+# 星历失败的传播约定
 # ---------------------------------------------------------------------------
 
 

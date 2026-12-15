@@ -234,7 +234,7 @@ class TestTransferRecord:
         assert record.amplitude is None
         assert record.has_cr3bp is False
         assert record.has_ephemeris is False
-        assert record.family_id is None  # 受控的结果记录非族成员（ADR 0045）
+        assert record.family_id is None  # 受控的结果记录非族成员
         # 二进制段：trajectory (n,6) + trajectory_times (n,) 行数一致
         states = record.arrays["transfer/states"]
         times = record.arrays["transfer/times"]
@@ -459,7 +459,7 @@ class TestAutoIngest:
         assert summary.status is ConvergenceState.CONVERGED
 
     def test_design_record_carries_measured_orbit_class(self, monkeypatch):
-        """ADR 0068：近地类别的实测 orbit_class 随记录入库并可查询。"""
+        """近地类别的实测 orbit_class 随记录入库并可查询。"""
         _fake_design(
             monkeypatch,
             _make_design_result(
@@ -494,7 +494,7 @@ class TestAutoIngest:
         assert record.to_orbit() is not None
 
     def test_family_generation_members_are_individual_records(self):
-        """族 = 标签（ADR 0045）：成员逐条入库，整族经 family_id 查询。"""
+        """族 = 标签：成员逐条入库，整族经 family_id 查询。"""
         facade = Facade()
         response = facade.design_orbit(
             _orbit_family_request(
@@ -667,7 +667,7 @@ class TestAutoIngest:
 
 
 class TestNoImplicitCatalog:
-    """ADR 0047：库不维护数据库，默认不入库、无隐式库目录。"""
+    """库不维护数据库，默认不入库、无隐式库目录。"""
 
     def test_default_config_ingests_nothing(self, monkeypatch):
         monkeypatch.delenv("E2M2E_CATALOG_DIR", raising=False)
@@ -883,7 +883,7 @@ class TestSweep:
         assert len(response.family_ids) == 2
         assert all(point.family_id is not None for point in response.points)
         assert {point.parameter_km for point in response.points} == {2000.0, 3000.0}
-        # 每点一族（n_orbits=1），成员逐条入库（ADR 0045）
+        # 每点一族（n_orbits=1），成员逐条入库
         records = facade.catalog.catalog_query(orbit_family="halo").records
         assert len(records) == 2
         assert all(r.family_id in set(response.family_ids) for r in records)
@@ -1008,10 +1008,10 @@ class TestSweep:
             point.parameter_km is None and point.jacobi_window is None for point in response.points
         )
         records = facade.catalog.catalog_query(orbit_family="lissajous", libration_point=2).records
-        assert len(records) == 4  # 2 点 × 2 成员，逐条入库（ADR 0045）
+        assert len(records) == 4  # 2 点 × 2 成员，逐条入库
         assert all(r.family_id is not None for r in records)
 
-    # jacobi 窗口 sweep 的 Facade 集成用例已移出默认套件（ADR 0037：窗口
+    # jacobi 窗口 sweep 的 Facade 集成用例已移出默认套件（窗口
     # 模式共享的 Rust trace 有 200 成员下限，单次 >= 30s。窗口编排的语义
     # 由 tests/algorithm/test_catalog_sweep.py 的小规模真实扫描覆盖，
     # Facade 入库衔接由 test_sweep_generates_records_for_grid 覆盖）。
@@ -1023,7 +1023,7 @@ class TestSweep:
             "amplitude_ins_km",
             "amplitude_outs_km",
         } <= field_names
-        # 条件取值域公开且同源（ADR 0014 决策 8）：族 × 可用维度经公开接口给出
+        # 条件取值域公开且同源：族 × 可用维度经公开接口给出
         assert OrbitSweepTaskRequest.supported_grid_dimensions("lissajous") == (
             "amplitude_ins_km",
             "amplitude_outs_km",
@@ -1048,7 +1048,7 @@ class TestSweep:
             "family_requests",
             "max_amplitudes_km",
         )
-        # 新维度已由派生工具清单引用的请求模型携带（CLI/MCP 纯派生，ADR 0014）
+        # 新维度已由派生工具清单引用的请求模型携带（CLI/MCP 纯派生）
         by_name = {tool.name: tool for tool in tool_inventory(Facade())}
         assert by_name["design_orbit"].request_model is DesignOrbitRequest
 
@@ -1193,7 +1193,7 @@ class TestCatalogErrors:
 class TestToolInventory:
     def test_catalog_methods_are_in_derived_inventory(self):
         facade = Facade()
-        # 类拆分后轨道库方法放在 Catalog 类上，但仍在组合根清单内（ADR 0043）
+        # 类拆分后轨道库方法放在 Catalog 类上，但仍在组合根清单内
         names = set(mcp_tools(facade.catalog))
         expected = {
             "catalog_query",
@@ -1203,7 +1203,7 @@ class TestToolInventory:
             "catalog_export",
         }
         assert expected <= names
-        # catalog_promote 已随一轨一记录移除（ADR 0045 决策 5）
+        # catalog_promote 已随一轨一记录移除
         assert "catalog_promote" not in names
 
         by_name = {tool.name: tool for tool in tool_inventory(facade)}

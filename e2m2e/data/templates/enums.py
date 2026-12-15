@@ -1,6 +1,6 @@
 """领域枚举：轨道族类型、参考系、单位系统等。
 
-枚举是数据，归 data/templates/（ADR 0011）。算法层与接口层引用此处。
+枚举是数据，归 data/templates/。算法层与接口层引用此处。
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ class LVLHReference(enum.Enum):
     ``SECONDARY`` 的位置按 CR3BP 会合系常数取 (-mu, 0, 0) 与
     (1-mu, 0, 0)。``gcrs_km`` 目标帧下位置由星历系统给出，``PRIMARY`` 为
     原点地球的零矢量，``SECONDARY`` 为月球位置，``BARYCENTER`` 为按 GM
-    加权的地月质心位置（ADR 0068 决策 7）。
+    加权的地月质心位置。
     """
 
     BARYCENTER = "barycenter"  # 地月质心（默认，径向从质心量起）

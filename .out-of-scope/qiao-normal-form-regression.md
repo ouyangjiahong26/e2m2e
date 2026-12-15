@@ -10,7 +10,7 @@ e2m2e 的地月空间轨道表征主流程服务于 CR3BP 平动点附近的有�
 
 ## 离线诊断入口
 
-开发者做系统性差异诊断时使用 `scripts/diagnose_qiao_orbit_characterization.py`（ADR 0066）。脚本读入自备的 qiao 计算流程导出，用同一初值运行 e2m2e 的计算流程，打印逐点差异表与频率、作用量对照，只打印不判定。它不进 pytest 集合，不被 CI 或 Makefile 调用，不作任何测试的 oracle，也不进发布约定。导出格式与键名约定见脚本 docstring。
+开发者做系统性差异诊断时使用 `scripts/diagnose_qiao_orbit_characterization.py`。脚本读入自备的 qiao 计算流程导出，用同一初值运行 e2m2e 的计算流程，打印逐点差异表与频率、作用量对照，只打印不判定。它不进 pytest 集合，不被 CI 或 Makefile 调用，不作任何测试的 oracle，也不进发布约定。导出格式与键名约定见脚本 docstring。
 
 ## 过往请求
 

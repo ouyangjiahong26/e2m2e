@@ -1,15 +1,14 @@
 """动力学：System（数据上下文）+ Dynamics（传播编排）。
 
-System + Dynamics 都归 algorithm/dynamics/（ADR 0011 迁移，源：
+System + Dynamics 都归 algorithm/dynamics/（源：
 ``core/system.py``、``core/cr3bp_system.py``、``core/ephemeris_system.py``、
 ``core/dynamics.py``、``core/bcr4bp_system.py``、``core/bcr4bp_dynamics.py``、
 ``core/ephemeris_dynamics.py``、``core/potential.py``）。System 描述模型
 （坐标系、单位、引力参数、天体列表），Dynamics 用 system 传播（模板方法
-模式 ADR 0002）。标准参数数据（mu/DU/TU 与月球半径）在
+模式）。标准参数数据（mu/DU/TU 与月球半径）在
 ``e2m2e.data.templates.seed``，物理常数在 ``e2m2e.data.constants``。
 
-公开类名采用 PEP 8 对 CapWords 中缩写的写法，缩写全大写并直接接驼峰词
-（ADR 0070 修订）。
+公开类名采用 PEP 8 对 CapWords 中缩写的写法，缩写全大写并直接接驼峰词。
 """
 
 from __future__ import annotations

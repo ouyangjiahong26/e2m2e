@@ -1,6 +1,6 @@
 """轨道保持（轨道控制）。
 
-站保控制律留 Python（领域知识，ADR 0011 迁移，源：``dfh/control_orbit.py``
+站保控制律留 Python（领域知识，源：``dfh/control_orbit.py``
 编排 + ``algorithms/station_keeping/``）：特征点控制（special_point）、目标
 点严格/宽松控制与 Floquet 投影变体（target_point）、误差模型（error_models）、
 角动量管理（momentum_management）、三轨道蒙特卡洛（monte_carlo）。

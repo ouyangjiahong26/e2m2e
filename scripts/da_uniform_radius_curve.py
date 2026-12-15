@@ -1,4 +1,4 @@
-"""CR3BP 多项式流的一致半径-阶数曲线（issue #786，ADR 0059）。
+"""CR3BP 多项式流的一致半径-阶数曲线（issue #786）。
 
 对北族 L2 NRHO 种子做半周期弧的多项式流传播：逐阶（1..8）把终点
 Taylor 映射编译为 CompiledDa，在 16 个固定伪随机 R^6 单位方向上比较
@@ -103,7 +103,7 @@ def main() -> None:
         print(f"order={order:>2}  uniform_radius={radius:.6e}  max_err={max_err:.3e}")
 
     header = (
-        f"# CR3BP DA 多项式流一致半径（issue #786，ADR 0059）\n"
+        f"# CR3BP DA 多项式流一致半径（issue #786）\n"
         f"# seed=nrho L2 north fold ({', '.join(repr(float(v)) for v in SEED)})\n"
         f"# mu={MU!r}  period={PERIOD!r}  arc={ARC!r}  step={STEP!r}\n"
         f"# tol={TOL!r}  directions={N_DIRECTIONS} (rng=default_rng(786), 单位化)\n"

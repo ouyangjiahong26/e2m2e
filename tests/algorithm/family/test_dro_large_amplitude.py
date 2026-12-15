@@ -1,4 +1,4 @@
-"""DRO 族生成大振幅端回归（issue #838 / ADR 0061）。
+"""DRO 族生成大振幅端回归（issue #838）。
 
 族生成窗口 475000 到 485000 km 对应周期约 27.29 天，是 110000 km 旧包络
 之外、论文复现需要的区间。上限放宽到 480000 km 后，此用例锁住算法层
@@ -17,7 +17,7 @@ from e2m2e.status import ConvergenceState
 pytestmark = pytest.mark.orchestration
 
 
-# debug 构建实测约 43.1 s（n_orbits=2、单窗口族行走）。ADR 0037 的单测时间
+# debug 构建实测约 43.1 s（n_orbits=2、单窗口族行走）。单测时间
 # 门禁已于 2026-10-16 撤回，用例保留在默认套件以锁住 #838 的族生成可达性
 # 与闭合误差，不是遍历性网格。
 def test_dro_family_reaches_480000_km() -> None:

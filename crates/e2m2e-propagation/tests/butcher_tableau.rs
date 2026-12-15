@@ -1,4 +1,4 @@
-//! Butcher 表系数检验（ADR 0013：按定义验证，不用参照数据文件）。
+//! Butcher 表系数检验（按定义验证，不用参照数据文件）。
 //!
 //! 对 e2m2e-propagation 的所有嵌入 RK 方法（PD45、PD78、RK89）
 //! 做一致性校验：行和下三角、c = Sigma a_i_j、Sigma b = Sigma b* = 1、阶数元数据。
@@ -9,7 +9,7 @@
 //! # 参考
 //! - Hairner & Wanner, *Solving Ordinary Differential Equations I* (2nd ed.)
 //! - Butcher, *Numerical Methods for Ordinary Differential Equations* (3rd ed.)
-//! - ADR 0013 “验证策略——按定义完成任务”
+//! - 验证策略：按定义完成任务
 
 use e2m2e_propagation::butcher::ButcherTable;
 use e2m2e_propagation::rk_methods::RkMethod;
@@ -37,7 +37,7 @@ fn all_tables() -> Vec<(&'static str, RkMethod, &'static ButcherTable)> {
 
 /// RK 矩阵 a[i] 的长度必须等于 i（严格下三角）。
 ///
-/// 依据（ADR 0013 / Butcher 表定义）：显式 RK 方法中，第 i 行非零元素
+/// 依据（Butcher 表定义）：显式 RK 方法中，第 i 行非零元素
 /// 只涉及 k_0..k_{i-1}，因此行长度必须为 i。
 #[test]
 fn test_a_row_lengths_are_lower_triangular() {
@@ -57,7 +57,7 @@ fn test_a_row_lengths_are_lower_triangular() {
 
 /// 每行的 RK 系数之和应等于对应的时间节点：c[i] = Sigma_j a[i][j]。
 ///
-/// 依据（ADR 0013 / Butcher 简化假设 C(1)）：这是 Runge-Kutta 方法
+/// 依据（Butcher 简化假设 C(1)）：这是 Runge-Kutta 方法
 /// 的基本一致性条件，确保每个阶段的截断误差至少 O(h)。
 #[test]
 fn test_butcher_rows_sum_to_c_nodes() {
@@ -78,7 +78,7 @@ fn test_butcher_rows_sum_to_c_nodes() {
 
 /// 主解权重 b 与嵌入解权重 b* 之和均为 1。
 ///
-/// 依据（ADR 0013 / Butcher 表定义）：显式 RK 方法的 b 与 b* 必须各自
+/// 依据（Butcher 表定义）：显式 RK 方法的 b 与 b* 必须各自
 /// 满足 Sigma b_i = 1、Sigma b*_i = 1，否则方法不具有相应阶数。
 #[test]
 fn test_weights_sum_to_one() {
@@ -100,7 +100,7 @@ fn test_weights_sum_to_one() {
 
 /// 嵌入阶 < 主阶（误差估计基于低阶嵌入解）。
 ///
-/// 依据（ADR 0013 / 嵌入 RK 定义）：嵌入方法阶数必须严格小于主方法阶数，
+/// 依据（嵌入 RK 定义）：嵌入方法阶数必须严格小于主方法阶数，
 /// 否则误差估计恒为零。
 #[test]
 fn test_embedded_order_less_than_main_order() {

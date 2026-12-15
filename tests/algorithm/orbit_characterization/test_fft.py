@@ -6,7 +6,7 @@
 - :func:`reconstruct_signal` / :func:`reconstruct_derivative` 与
   解析值匹配。
 - :func:`frequency_match` 把检测频率匹配到基频表最近邻。
-- :func:`extract_frequencies` 后端显式选择（ADR 0020 决策 4）：只收
+- :func:`extract_frequencies` 后端显式选择：只收
   ``naff``/``fft``，选定 NAFF 不可用即抛错，不静默降级。
 """
 
@@ -55,7 +55,7 @@ def test_naff_available_does_not_raise():
 
 
 def test_extract_frequencies_rejects_auto():
-    """``prefer="auto"`` 已被废除（ADR 0025 决策 5），抛 :class:`ValueError`。"""
+    """``prefer="auto"`` 已被废除，抛 :class:`ValueError`。"""
     t, y = _make_single_tone(1.0, 0.0, 1.0)
     with pytest.raises(ValueError, match="prefer"):
         extract_frequencies(t, y, prefer="auto")  # type: ignore[arg-type]
@@ -78,7 +78,7 @@ def test_extract_frequencies_prefer_naff_raises_when_unavailable(
 def test_extract_frequencies_prefer_naff_propagates_runtime_error(
     monkeypatch: pytest.MonkeyPatch,
 ):
-    """选定 ``naff`` 而调用失败时异常上抛，不降级到 FFT（ADR 0020 决策 4）。"""
+    """选定 ``naff`` 而调用失败时异常上抛，不降级到 FFT。"""
 
     def _boom(*args, **kwargs):
         raise RuntimeError("simulated NAFF crash")
@@ -255,8 +255,8 @@ def test_fft_extract_detects_suppressed_center_manifold_frequency():
     L1 中心流形频率 nu_1 approx 2.3377，受迫分量幅值是中心流形的 100 倍。
     FFT 提取后，离 nu_1 最近的分量幅值应低于主峰的 5%（即中心流形
     频率被压制）。该测试覆盖“幅值低于阈值”的判定逻辑本身。
-    对动力学替代轨道做 FFT 检查的完整测试（依赖 e2m2e、SPICE 与完整窗口）按
-    ADR 0025 的 2026-11-13 修订移入手工诊断
+    对动力学替代轨道做 FFT 检查的完整测试（依赖 e2m2e、SPICE 与完整窗口）
+    已移入手工诊断脚本
     ``scripts/diagnose_dynamical_substitution.py``，默认套件只保留短窗口
     星历冒烟。
     """

@@ -1,6 +1,6 @@
 """轨道预报：给定初值与力模型的高精度数值外推。
 
-单段能力（不建独立编排器，ADR 0011）：配 ForceModel + 调 propagate + 输出
+单段能力（不建独立编排器）：配 ForceModel + 调 propagate + 输出
 EphemerisTable。单文件模块（不是目录）。
 """
 

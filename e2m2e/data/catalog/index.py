@@ -1,7 +1,6 @@
 """catalog SQLite 派生索引：只存过滤维度与文件指针，删除后可全量重建。
 
-记录文件（records/*.json）是事实来源。本索引只是查询加速（ADR 0031
-决策 5）。索引行与记录一一对应，表结构是实现细节，不作为对外接口约定。
+记录文件（records/*.json）是事实来源。本索引只是查询加速。索引行与记录一一对应，表结构是实现细节，不作为对外接口约定。
 """
 
 from __future__ import annotations
@@ -49,7 +48,7 @@ CREATE TABLE records (
 
 #: 表结构完备性检查列集：存量库缺任一列（如 #574 新增 transfer 维度、
 #: #581 新增分类学标签维度、#876 新增 orbit_class 维度）时整个表废弃重建，
-#: 索引是派生数据（ADR 0031 决策 5），重建由 ``CatalogStore`` 依据
+#: 索引是派生数据，重建由 ``CatalogStore`` 依据
 #: :attr:`CatalogIndex.schema_reset` 标记触发。
 _REQUIRED_COLUMNS = frozenset(
     {
@@ -151,7 +150,7 @@ class CatalogIndex:
         jacobi = classification["jacobi"]
         amplitude = classification["amplitude"]
         # transfer 维度（#574）取自 scalars。数值历元才入区间列。
-        # 族维度（ADR 0045）取自元数据顶层：family_id 等值可过滤，
+        # 族维度取自元数据顶层：family_id 等值可过滤，
         # member_index 随行存供摘要回读（不作过滤维度）。
         scalars = meta.get("scalars", {})
         transfer_type = scalars.get("transfer_type")

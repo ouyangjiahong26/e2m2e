@@ -427,7 +427,7 @@ fn validate_reference_irradiance(reference_irradiance_w_m2: Option<f64>) -> PyRe
 
 /// NRLMSISE-00 大气密度与温度查询。
 ///
-/// 供 Python `NRLMSISE00Atmosphere.density` 调用（ADR 0030：数值只在 Rust）。
+/// 供 Python `NRLMSISE00Atmosphere.density` 调用（数值只在 Rust）。
 /// `epoch_et` 优先经星历预采样缓存（`ephem_cache::lookup_utc_calendar`）折成年积日
 /// 与 UTC 日内秒，缓存未启用时改用 `et2utc`（需装载 leapsecond 内核），因此在
 /// 打靶或分段积分的并行区（`StrictGuard`）内不触发 cspice。

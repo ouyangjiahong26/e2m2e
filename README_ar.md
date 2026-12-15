@@ -15,18 +15,20 @@
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![cislunarspace.cn](https://img.shields.io/badge/cislunarspace.cn-%D8%A7%D9%84%D8%AF%D9%84%D9%8A%D9%84-16213e)](https://cislunarspace.cn)
 
-e2m2e مجموعة أدوات خوارزمية للفضاء السيزلوني. تجمع تنظيم المهام في Python والحساب العددي في Rust وبيانات الإيفيميريس من SPICE في واجهة واحدة، لتصميم المدارات والانتشار والتحويلات المدارية والحفاظ على المدار وتحويلات الإحداثيات وكتالوج المدارات.
+e2m2e مجموعة أدوات للفضاء السيزلوني تضم الخوارزميات اللازمة لمختلف المهام في الفضاء السيزلوني. أياً كانت المهمة في الفضاء السيزلوني، تجد الخوارزميات والقدرات المطلوبة في e2m2e وتُجمع حسب المهمة، وتُنفذ بطريقة مستقرة وعالية الدقة.
 
 المدخل الرئيسي هو `Facade`. تتوافر الأدوات نفسها عبر سطر الأوامر وMCP وsidecar للواجهة الرسومية. تشترك المداخل الأربعة في قائمة أدوات واحدة ومجموعة واحدة من نماذج الطلب، فلا تصان أوصاف المعاملات على انفراد.
 
 ## النطاق
 
-موجهة إلى المطورين الذين يحتاجون خوارزميات المدارات السيزلونية من برنامج Python أو سطر الأوامر أو عميل MCP. وتشمل القدرات الرئيسية:
+موجهة إلى المطورين الذين يحتاجون خوارزميات لمهام الفضاء السيزلوني من برنامج Python أو سطر الأوامر أو عميل MCP. وتشمل القدرات الرئيسية:
 
 - تصميم مدارات CR3BP وتوليد عائلات المدارات، بما في ذلك أنواع Halo وNRHO وDRO وLyapunov وLissajous والمدارات القمرية المنخفضة والمدارات القريبة من الأرض.
 - تصحيح الإيفيميريس وانتشار المدارات ومصفوفات انتقال الحالة وكشف الأحداث ونماذج القوى العالية الدقة.
-- Lambert والتحويلات منخفضة الطاقة.
+- تصميم التحويلات السيزلونية والمتساوية المركز الأرضية: Lambert وHohmann والمساعدة الجاذبية القمرية وحد الاستقرار الضعيف والمخروطيات الملتحمة والدفع المنخفض المستمر.
 - محاكاة الحفاظ على المدار وتحويلات الإحداثيات الزمكانية وكتالوج المدارات.
+
+يُصان تحليل تقسيمات الفضاء السيزلوني وسلسلة أدوات HJB ومستويات المجموعة والمساعدة الجاذبية بين الكواكب والتصميم الأولي للدفع المنخفض في مستودعات مستقلة: [e2m2e-spatiography](https://github.com/ouyangjiahong26/e2m2e-spatiography)، [e2m2e-hjb](https://github.com/ouyangjiahong26/e2m2e-hjb) و[e2m2e-interplanetary](https://github.com/ouyangjiahong26/e2m2e-interplanetary).
 
 يتطلب الاستخدام المدعوم لـ e2m2e تجهيز نوى SPICE أولاً وفق دليل التثبيت.
 
@@ -65,18 +67,24 @@ scoop install make
 الاستدعاء التالي يصمم مدار Halo سيزلوني عند L2 وينشره سبعة أيام:
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import DesignOrbitRequest, Facade
 
 result = Facade().design_orbit(
-    orbit_type="halo",
-    collinear_point=2,
-    amplitude=30000.0,
-    epoch=[2024, 1, 1, 0, 0, 0.0],
-    duration=7.0 * 86400.0,
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_design",
+            "orbit_type": "halo",
+            "collinear_point": 2,
+            "amplitude": 30000.0,
+            "epoch": [2024, 1, 1, 0, 0, 0.0],
+            "duration": 7.0 * 86400.0,
+        }
+    )
 )
 
-print(result.status)
-print(result.initial_state)
+orbit = result.members[0].orbit
+print(orbit.status)
+print(orbit.initial_state)
 ```
 
 `initial_state` هو حالة GCRS بعد تصحيح الإيفيميريس في الحقبة المطلوبة، بوحدات km و km/s. وتصف صفحات المرجع في موقع التوثيق نموذج الاستجابة الكامل والنطاقات الصالحة وحالات الفشل.
@@ -143,7 +151,7 @@ e2m2e serve-stdio
 make docs
 ```
 
-قرارات البنية في [docs/adr/](docs/adr/)، والمصطلحات في [GLOSSARY.md](GLOSSARY.md). و[جولة في المستودع](docs/guide/concepts.md) نقطة بداية مناسبة لقراءة الشيفرة.
+اصطلاحات البنية في [docs/conventions.md](docs/conventions.md)، والمصطلحات في [GLOSSARY.md](GLOSSARY.md). و[جولة في المستودع](docs/guide/concepts.md) نقطة بداية مناسبة لقراءة الشيفرة.
 
 الطبقات هي: `e2m2e/data/` يوفر الثوابت وبيانات النوى، وcrates في Rust تحمل المسارات العددية، و`e2m2e/algorithm/` ينظم مسائل المجال، و`e2m2e/api/` يحدد حدود الاستدعاء.
 
@@ -168,7 +176,7 @@ make check
 
 ```bibtex
 @software{e2m2e,
-  title = {e2m2e: Earth to Moon, Moon to Earth Transfer Orbit Design Library},
+  title = {e2m2e: Earth to Moon, Moon to Earth Cislunar Toolset},
   author = {ouyangjiahong},
   url = {https://github.com/ouyangjiahong26/e2m2e},
   version = {5.13.0},
