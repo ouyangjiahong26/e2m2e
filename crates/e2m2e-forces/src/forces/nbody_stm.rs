@@ -535,7 +535,7 @@ const NO_RHS_ERROR_CAUSE: &str = "step size collapsed or max steps reached \
 
 /// 把一次传播提前退出分类成带定位信息的 cause 文本。
 ///
-/// 分类只看进程状态查询，不匹配错误文本（ADR 0020：不用错误码字符串
+/// 分类只看进程状态查询，不匹配错误文本（不用错误码字符串
 /// 做翻译。同型的 `ktotal` 预检即该决策的先例）。底层错误文本仅作为证据拼在
 /// 末尾。五类：缓存窗口外（附查询时刻与窗口区间）/ 缓存键未注册 / strict 区
 /// 缓存未启用 / 内核未加载 / 内核覆盖不足。`None` 表示积分器提前退出时力模型
@@ -644,7 +644,7 @@ mod tests {
                 if name.ends_with(".bsp") {
                     has_spk = true;
                 }
-                // 双登记：native SPK 注册表 + CSPICE 内核池（ADR 0051）。
+                // 双登记：native SPK 注册表 + CSPICE 内核池。
                 let _ = e2m2e_spice::furnish_kernel(&path.to_string_lossy());
             }
         }
@@ -1296,7 +1296,7 @@ mod tests {
             None,
             None,
         ) {
-            Ok(_) => panic!("越出内核覆盖必须硬失败（ADR 0020）"),
+            Ok(_) => panic!("越出内核覆盖必须硬失败"),
             Err(e) => e,
         };
 
@@ -1353,7 +1353,7 @@ mod tests {
         e2m2e_spice::ephem_cache::disable();
 
         let err = match result {
-            Ok(_) => panic!("缓存窗口外必须硬失败（ADR 0020 决策 4）"),
+            Ok(_) => panic!("缓存窗口外必须硬失败"),
             Err(e) => e,
         };
         assert!(err.contains("outside cached window"), "实际: {err}");
@@ -1443,7 +1443,7 @@ mod tests {
             None,
             None,
         ) {
-            Ok(_) => panic!("strict 区未启用缓存必须硬失败（ADR 0020 决策 4）"),
+            Ok(_) => panic!("strict 区未启用缓存必须硬失败"),
             Err(e) => e,
         };
 

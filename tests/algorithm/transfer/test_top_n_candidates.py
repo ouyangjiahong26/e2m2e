@@ -1,9 +1,9 @@
-"""top-N 可行解约定（#583，ADR 0040 增补）：候选列表 + 选中解标记。
+"""top-N 可行解约定（#583）：候选列表 + 选中解标记。
 
 约定（opt-in ``top_n``，默认关闭时结果不含候选）：
 
 - 收敛运行返回至多 N 个可行候选，按上报 Delta v 升序。每候选携带
-  Delta v / tli_epoch / tof_sec / 轨迹快照（含 ADR 0040 ``state_frame`` 词汇
+  Delta v / tli_epoch / tof_sec / 轨迹快照（含 ``state_frame`` 词汇
   的数据系标注）、选中解标记与 Delta v 定义（精化后与网格估计）
 - 选中解与默认路径会选出的最优解一致（同 Delta v、同轨迹）
 - LGA/WSB 未精化候选的快照 = 搜索候选的自由飞行弧（网格估计 Delta v）。

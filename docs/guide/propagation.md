@@ -43,13 +43,20 @@ print(result.final_state)
 设计响应的 `force_config` 与 `initial_state` 可以直接复用，几何与力模型都和设计时一致：
 
 ```python
+from e2m2e.api import DesignOrbitRequest, Facade
+
 nominal = Facade().design_orbit(
-    orbit_type="halo",
-    collinear_point=2,
-    amplitude=30000.0,
-    epoch=(2024, 1, 1, 0, 0, 0.0),
-    duration=7.0 * 86400.0,
-)
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_design",
+            "orbit_type": "halo",
+            "collinear_point": 2,
+            "amplitude": 30000.0,
+            "epoch": [2024, 1, 1, 0, 0, 0.0],
+            "duration": 7.0 * 86400.0,
+        }
+    )
+).members[0].orbit
 
 extended = Facade().orbit_propagation(
     initial_state=nominal.initial_state,

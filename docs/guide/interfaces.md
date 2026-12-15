@@ -1,6 +1,6 @@
 # 调用方式
 
-工具面是由暴露方法派生的工具清单，同一份工具面有四个入口：进程内 Python、CLI、MCP 服务端与 GUI sidecar。清单、请求模型与描述都从 `tool_inventory()` 派生，没有第二份手写清单。
+e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。工具面是由暴露方法派生的工具清单，同一份工具面有四个入口：进程内 Python、CLI、MCP 服务端与 GUI sidecar。清单、请求模型与描述都从 `tool_inventory()` 派生，没有第二份手写清单。
 
 ## 清单是唯一来源
 
@@ -19,14 +19,20 @@ for tool in tools:
 直接得到 Pydantic 响应对象，没有信封开销：
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import DesignOrbitRequest, Facade
 
-result = Facade().design_orbit(
-    orbit_type="halo",
-    collinear_point=2,
-    amplitude=30000.0,
-    duration=7.0 * 86400.0,
+response = Facade().design_orbit(
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_design",
+            "orbit_type": "halo",
+            "collinear_point": 2,
+            "amplitude": 30000.0,
+            "duration": 7.0 * 86400.0,
+        }
+    )
 )
+result = response.members[0].orbit
 print(result.status.name, result.cause.name)
 ```
 
@@ -34,11 +40,10 @@ print(result.status.name, result.cause.name)
 
 ## CLI
 
-子命令名是工具名的下划线转连字符，参数名转 `--kebab-case`，数组按 JSON 传：
+子命令名是工具名的下划线转连字符，普通请求模型按字段生成参数并转 `--kebab-case`，`design-orbit` 接受带 `kind` 的 `--request-json` 对象：
 
 ```bash
-e2m2e design-orbit --orbit-type halo --collinear-point 2 --amplitude 30000.0 \
-  --epoch '[2024,1,1,0,0,0.0]' --duration 604800 --output-step 3600
+e2m2e design-orbit --request-json '{"kind":"orbit_design","orbit_type":"halo","collinear_point":2,"amplitude":30000.0,"epoch":[2024,1,1,0,0,0.0],"duration":604800,"output_step":3600}'
 e2m2e valid-ranges
 ```
 

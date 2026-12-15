@@ -62,7 +62,7 @@ class TestFacadeValidation:
             _orbit_family_request()
 
     def test_legacy_uppercase_values_are_rejected(self):
-        """ADR 0070：旧大写值不再解析。
+        """旧大写值不再解析。
 
         orbit_type 按参数错误，transfer_type 经算法层拒绝报转移失败（#892）。
         """
@@ -281,12 +281,12 @@ class TestFacadeCallChains:
         assert response.status is ConvergenceState.CONVERGED
         assert response.cause is FailureCause.NONE
         assert response.message == "霍曼转移完成"
-        # ADR 0040：收敛轨迹与会合系时刻随响应下发
+        # 收敛轨迹与会合系时刻随响应下发
         assert response.trajectory is not None
         assert len(response.trajectory[0]) == 6
         assert response.trajectory_times is not None
         assert len(response.trajectory_times) == len(response.trajectory)
-        # ADR 0040 增补：数据系标签随响应下发
+        # 数据系标签随响应下发
         assert response.state_frame == "synodic_barycentric_km"
         # #584：惯性几何段随响应下发，与会合几何同行对齐
         assert response.trajectory_gcrs_km is not None
@@ -386,7 +386,7 @@ class TestFacadeCallChains:
         frequencies = response.metadata["mode_frequencies_rad_per_tu"]
         assert 0.0 < frequencies["long_period"] < frequencies["short_period"]
         assert frequencies["vertical"] == 1.0
-        # 面外振幅固定，面内振幅按成员扫描（ADR 0073）
+        # 面外振幅固定，面内振幅按成员扫描
         assert [
             member.parameters["amplitude_out_km"] for member in response.members
         ] == pytest.approx([7500.0, 7500.0, 7500.0])
@@ -800,7 +800,7 @@ class TestToolFailureExceptionDetails:
 
 
 class TestFacadeToolInventory:
-    """接口类拆分后的工具清单（ADR 0043）：Facade 组合根扫多个暴露类。"""
+    """接口类拆分后的工具清单：Facade 组合根扫多个暴露类。"""
 
     def test_inventory_counts_twelve_implemented_tools(self):
         inventory = tool_inventory(Facade())
@@ -812,7 +812,7 @@ class TestFacadeToolInventory:
         from e2m2e.api.catalog import Catalog
 
         facade = Facade()
-        # Facade 留任务级五方法 + 请求侧值域清单（ADR 0043 决策 1，valid_ranges
+        # Facade 留任务级五方法 + 请求侧值域清单（valid_ranges
         # 是无任务副作用的查询出口，挂组合根，#620）
         assert set(mcp_tools(facade)) == {
             "design_orbit",
@@ -837,7 +837,7 @@ class TestFacadeToolInventory:
 
 
 class TestFacadeTransferTopN:
-    """top-N 可行解约定（#583，ADR 0040 增补）：opt-in 翻译与默认零变化。"""
+    """top-N 可行解约定（#583）：opt-in 翻译与默认零变化。"""
 
     @staticmethod
     def _fake_result_with_candidates(monkeypatch):

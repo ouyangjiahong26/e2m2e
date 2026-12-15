@@ -1,10 +1,9 @@
 """Unified result-status convention shared by every layer.
 
-ADR 0024's status vocabulary, ``ConvergenceState``, ``FailureCause``,
-``ResultStatus`` and the ``CAUSE_STATUS`` mapping, is used by the data,
+The status vocabulary ``ConvergenceState``, ``FailureCause``,
+``ResultStatus`` and the ``CAUSE_STATUS`` mapping is used by the data,
 algorithm and numerics layers alike, so its single home is a package-root
-shared-kernel leaf: importable by every layer, importing no layer itself
-(ADR 0039).
+shared-kernel leaf: importable by every layer, importing no layer itself.
 """
 
 from __future__ import annotations

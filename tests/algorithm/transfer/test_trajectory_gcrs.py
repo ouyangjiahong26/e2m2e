@@ -1,6 +1,6 @@
-"""转移弧惯性系表示（#584，ADR 0040 增补）：``trajectory_gcrs_km`` 约定。
+"""转移弧惯性系表示（#584）：``trajectory_gcrs_km`` 约定。
 
-gcrs_km 段 = 与 ``trajectory``（会合系质心 km，ADR 0040 §1）逐行对齐的
+gcrs_km 段 = 与 ``trajectory``（会合系质心 km）逐行对齐的
 地心惯性几何（GCRS 约定：地心原点、不旋转轴、物理 km / km/s），共享
 ``trajectory_times``（时刻数组不双份）。填充规则：
 
@@ -41,7 +41,7 @@ from e2m2e.status import ConvergenceState, FailureCause
 
 pytestmark = pytest.mark.orchestration
 
-# eci_to_synodic_display 的默认特征常数（HMN 显示约定，ADR 0040 §3，
+# eci_to_synodic_display 的默认特征常数（HMN 显示约定，
 # 与该函数默认参数同源，DE421）
 _HMN_MU_EM = EARTH_MOON_MU
 _HMN_DU_KM = CHAR_LENGTH_KM
@@ -303,7 +303,7 @@ class TestLgaGcrsArc:
 
 
 # ---------------------------------------------------------------------------
-# WSB：合成候选（换算统一用 CR3BP 特征尺度，ADR 0040 §4 尺度差注记）
+# WSB：合成候选（换算统一用 CR3BP 特征尺度）
 # ---------------------------------------------------------------------------
 
 

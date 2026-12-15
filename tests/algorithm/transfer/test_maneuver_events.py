@@ -6,7 +6,7 @@
 填充规则（#575 约定）：
 - HMN：departure + arrival 两条（到达点即近月点，不另发 perilune）
 - LGA/WSB：departure + perilune + arrival 三条，perilune 的 dv_km_s = 0
-  （飞越段无脉冲，速度折点是精化的隐式修正，ADR 0040 不计入 Delta v）
+  （飞越段无脉冲，速度折点是精化的隐式修正，不计入 Delta v）
 - low_thrust：连续推进无脉冲语义，事件列表为空
 - 搜索零结果：事件列表为空
 

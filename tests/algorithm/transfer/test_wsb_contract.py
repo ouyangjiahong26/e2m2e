@@ -8,8 +8,8 @@ import pytest
 from e2m2e.algorithm.transfer import WsbSearchParams, WsbTransferDetails
 from e2m2e.status import ConvergenceState, FailureCause
 
-# 结果容器的数据结构与默认值约定：按验证对象归 data（ADR 0021 理由 5）。
-# 目录镜像源位于 transfer（ADR 0021 决策 2：目录导航、marker 标功能类）。
+# 结果容器的数据结构与默认值约定：按验证对象归 data。
+# 目录镜像源位于 transfer（目录导航，marker 标功能类）。
 pytestmark = pytest.mark.data
 
 

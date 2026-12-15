@@ -162,7 +162,7 @@ def generate_gmat_script(
         lines.append(f"% {fm_name}.AtmosphereModel.MagneticIndex = {fm['ap']};")
     elif fm["drag_model"] == "MSISE90":
         # GMAT 的 MSISE90 是 MSISE-1990（非 NRLMSISE-00）。与 e2m2e 侧数值比对
-        # 的差异主要来自模型版本与 F10.7/Ap 预处理，见 ADR 0049。
+        # 的差异主要来自模型版本与 F10.7/Ap 预处理。
         lines.append(f"{fm_name}.Drag                                   = MSISE90;")
         lines.append(f"{fm_name}.AtmosphereModel                        = MSISE90;")
         lines.append(f"{fm_name}.AtmosphereModel.F107                   = {fm['f107']};")

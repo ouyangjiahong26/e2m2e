@@ -1,8 +1,8 @@
 //! 平面三角平动点族的全周期 PAL 适配器。
 //!
 //! SPO/LPO 没有 Halo 的半周期镜面对称，这里以完整平面闭合、相位条件与
-//! 伪弧长条件连续追踪周期解（ADR 0028）。数值实现（传播、STM、SVD 与
-//! Newton 循环）已抽取到共享内核 `pal_core`（#820，ADR 0060），本文件
+//! 伪弧长条件连续追踪周期解。数值实现（传播、STM、SVD 与
+//! Newton 循环）已抽取到共享内核 `pal_core`（#820），本文件
 //! 只保留 Python 可见的结果类型与入口：平面问题形状（四分量选择、缩放、
 //! 闭合圈数）交给共享内核实例化，Rust 侧不维护第二份迭代实现。
 
@@ -70,7 +70,7 @@ impl From<PalTraceResult> for PlanarPalRustResult {
 
 /// Python 入口：平面 SPO/LPO 的完整周期伪弧长延拓。
 ///
-/// `n_revolutions` 为闭合圈数 n（默认 1 即 ADR 0028 的单周期闭合形式）：
+/// `n_revolutions` 为闭合圈数 n（默认 1 即单周期闭合形式）：
 /// 闭合残差在 n·T 上求值，返回的 `periods` 为成员的闭合周期 n·T。
 /// `seed_period` 的语义同为种子的闭合周期。
 #[pyfunction]

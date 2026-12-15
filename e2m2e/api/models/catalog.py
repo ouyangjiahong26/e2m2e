@@ -32,7 +32,7 @@ __all__ = [
 ]
 
 # ---------------------------------------------------------------------------
-# 轨道库 catalog（ADR 0031）：查询/读取/删除/标注/提升/导出/批量生成。
+# 轨道库 catalog：查询/读取/删除/标注/提升/导出/批量生成。
 # 分类六维度可组合过滤。区间维度（jacobi/amplitude）与记录的 [min, max]
 # 包络做相交匹配。
 # ---------------------------------------------------------------------------
@@ -48,7 +48,7 @@ class CatalogQueryRequest(_ApiModel):
     )
     family_id: str | None = Field(
         default=None,
-        description="生成批次标识（ADR 0045）：整族查询的句柄，即返回该次生成的全部成员记录",
+        description="生成批次标识：整族查询的句柄，即返回该次生成的全部成员记录",
     )
     libration_point: int | None = Field(default=None, ge=1, le=5, description="平动点编号 1–5")
     jacobi_min: float | None = Field(default=None, description="Jacobi 常数区间下界")
@@ -133,7 +133,7 @@ class CatalogRecordSummary(_ApiModel):
     libration_point: int | None
     orbit_class: str | None = Field(
         default=None,
-        description="实测轨道类别（ADR 0068：low_earth_orbit 等六类之一）。未分类记录为 None",
+        description="实测轨道类别（low_earth_orbit 等六类之一）。未分类记录为 None",
     )
     jacobi: list[float] | None = Field(
         description="记录 Jacobi 包络 [min, max]。无 CR3BP 段为 None"
@@ -145,7 +145,7 @@ class CatalogRecordSummary(_ApiModel):
     has_ephemeris: bool
     taxonomy_labels: list[str] | None = Field(
         default=None,
-        description="分类学标签（ADR 0042，多标签规范字符串）。未打标为 None",
+        description="分类学标签（多标签规范字符串）。未打标为 None",
     )
     transfer_type: str | None = Field(
         default=None,
@@ -163,7 +163,7 @@ class CatalogRecordSummary(_ApiModel):
     message: str
     family_id: str | None = Field(
         default=None,
-        description="生成批次标识（ADR 0045，族标签之一）。整族经 catalog_query(family_id=…) 查询。"
+        description="生成批次标识（族标签之一）。整族经 catalog_query(family_id=…) 查询。"
         "单条设计/受控/转移记录为 None",
     )
     member_index: int | None = Field(
@@ -200,7 +200,7 @@ class CatalogRecordResponse(CatalogRecordSummary):
         description="设计细节块（transfer 记录：后端 details + maneuver_events，其余为 None）",
     )
     arrays: dict[str, Any] = Field(
-        description="数组段：cr3bp/ 与 eph/ 前缀的 numpy 数组。一条记录只载一条轨迹（ADR 0045）"
+        description="数组段：cr3bp/ 与 eph/ 前缀的 numpy 数组。一条记录只载一条轨迹"
     )
 
     def to_ephemeris_table(self) -> Any | None:
@@ -256,7 +256,7 @@ class CatalogTagResponse(ResultResponse):
 
 
 class CatalogTerminologyResponse(ResultResponse):
-    """catalog_terminology 输出：调用方渲染结果所需的全部闭值集（ADR 0044）。
+    """catalog_terminology 输出：调用方渲染结果所需的全部闭值集。
 
     无参数。包版本即术语版本（清单随发布冻结，调用方每会话取一次、
     升级后刷新，未知标签按可读规范串原样渲染）。
@@ -265,10 +265,10 @@ class CatalogTerminologyResponse(ResultResponse):
     taxonomy_labels: dict[str, dict[str, Any]] = Field(
         description="分类学标签图例：规范字符串对应结构化字段"
         "（category/family/libration_point/hemisphere/resonance_p/resonance_q/"
-        "resonance_direction，ADR 0042）"
+        "resonance_direction）"
     )
     orbit_classes: list[str] = Field(
-        description="记录侧 orbit_class 闭值集（ADR 0068 决策 1：low_earth_orbit、"
+        description="记录侧 orbit_class 闭值集（low_earth_orbit、"
         "medium_earth_orbit、highly_elliptical_orbit、elliptical_lunar_frozen_orbit、"
         "low_lunar_orbit、distant_lunar_orbit）"
     )
@@ -296,8 +296,8 @@ class CatalogExportResponse(ResultResponse):
     exported_count: int
 
 
-#: 驻留轨道参数扫描各族可作主参数维度的请求字段（条件取值域的单一来源，
-#: ADR 0014 决策 8）：lissajous 只走二维振幅网格（能量窗口不适用），
+#: 驻留轨道参数扫描各族可作主参数维度的请求字段（条件取值域的单一来源）：
+#: lissajous 只走二维振幅网格（能量窗口不适用），
 #: 其余族一维振幅/近月点维度与能量窗口二选一。
 _SWEEP_GRID_DIMENSIONS: Mapping[str, frozenset[str]] = MappingProxyType(
     {
@@ -323,7 +323,7 @@ _SWEEP_TYPE_VALUES_TEXT = "/".join(_SWEEP_GRID_DIMENSIONS)
 
 
 class OrbitSweepTaskRequest(_ApiModel):
-    """参数空间扫描批量生成并入库（编排复用 ADR 0029 的 Rust 族生成）。
+    """参数空间扫描批量生成并入库（编排复用 Rust 族生成）。
 
     扫描网格 = 族 × 平动点 × 主参数维度。主参数维度三选一（同传报错）：
 
@@ -339,7 +339,7 @@ class OrbitSweepTaskRequest(_ApiModel):
       （其族生成是参数采样而非延拓 trace）、direct_prograde_orbit
       （月心族无平动点）与 vertical（族生成未提供窗口筛选入口）。
 
-    部分参数点失败时已产出的记录保留（ADR 0020 软失败语义）。
+    部分参数点失败时已产出的记录保留（软失败语义）。
     """
 
     kind: Literal["orbit_sweep"] = Field(
@@ -395,7 +395,7 @@ class OrbitSweepTaskRequest(_ApiModel):
     def supported_grid_dimensions(cls, orbit_type: str) -> tuple[str, ...]:
         """返回该族可作为扫描主参数维度的请求字段（条件取值域公开）。
 
-        GUI/CLI/MCP 不得解析错误文本或维护本地副本（ADR 0014 决策 8）。
+        GUI/CLI/MCP 不得解析错误文本或维护本地副本。
         Facade 的网格展开与校验共用本接口。lissajous 的两个振幅字段是
         同一维度（须同给）。其余族的 ``jacobi_windows`` 与一维振幅字段
         互斥，由请求级校验器拒绝同传。
@@ -409,7 +409,7 @@ class OrbitSweepTaskRequest(_ApiModel):
 
     @model_validator(mode="after")
     def _validate_grid_dimensions(self) -> OrbitSweepTaskRequest:
-        """主参数维度互斥与能量窗口取值域（ADR 0014 决策 8 同源规则）。"""
+        """主参数维度互斥与能量窗口取值域（同源规则）。"""
         amplitude_grid = (
             self.max_amplitudes_km is not None or self.perilune_heights_max_km is not None
         )
@@ -493,8 +493,6 @@ class OrbitSweepDetails(ResultResponse):
     """
 
     points: list[OrbitSweepPointOutcome]
-    family_ids: list[str] = Field(
-        description="成功参数点的生成批次标识列表（成员记录逐条入库，ADR 0045）"
-    )
+    family_ids: list[str] = Field(description="成功参数点的生成批次标识列表（成员记录逐条入库）")
     succeeded: int
     failed: int

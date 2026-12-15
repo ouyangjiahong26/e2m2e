@@ -48,7 +48,7 @@ def test_itrf93_orientation_available_at_future_epoch() -> None:
 
 
 def test_default_datum_unaffected_by_de421_presence() -> None:
-    """``kernels/`` 里存在 de421.bsp 不改变缺省星历基准（ADR 0048）。
+    """``kernels/`` 里存在 de421.bsp 不改变缺省星历基准。
 
     缺省路径只认 de440s > de430：可选内核的出现不得让未显式声明星历基准的
     调用方静默换用另一套星历，否则历史数值结果会随环境漂移。

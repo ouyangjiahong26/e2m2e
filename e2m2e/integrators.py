@@ -221,7 +221,7 @@ for _symbol, _doc, _transform in _NORMALIZED_BINDINGS:
 del _symbol, _doc, _transform
 
 
-# ---- Python 与 Rust 之间的 ABI 版本校验：核心在共享内核叶 spice_ext（ADR 0039）----
+# ---- Python 与 Rust 之间的 ABI 版本校验：核心在共享内核叶 spice_ext ----
 # 门面与 data 层各有一个符号检查（检查各自模块的 globals），
 # 共享 spice_ext._check_rust_abi 的进程级 ABI 缓存与 _ensure_symbols 的报错文案。
 

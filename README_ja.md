@@ -15,18 +15,20 @@
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![cislunarspace.cn](https://img.shields.io/badge/cislunarspace.cn-%E3%82%AC%E3%82%A4%E3%83%89-16213e)](https://cislunarspace.cn)
 
-e2m2e はシスルナ空間のアルゴリズムツールキットです。Python のタスク編成、Rust の数値計算、SPICE のエフェメリスデータを一つのインタフェースにまとめ、軌道設計、伝播、トランスファ、軌道維持、座標変換、軌道カタログを扱います。
+e2m2e は、シスルナ空間のさまざまなタスクに必要なアルゴリズムを備えるシスルナ空間ツールセットです。シスルナ空間で行うタスクに必要なアルゴリズムと機能は、すべて e2m2e で見つけてタスクごとに組み合わせることができ、安定し、高い忠実度で実装されています。
 
 主な入口は `Facade` です。同じツール群は CLI、MCP、GUI sidecar からも使えます。四つの入口は同じツール一覧とリクエストモデルを共有するため、引数の説明を別々に維持する必要はありません。
 
 ## 適用範囲
 
-Python プログラム、コマンドライン、MCP クライアントからシスルナ軌道のアルゴリズムを呼び出す開発者を対象とします。主な機能は次のとおりです。
+Python プログラム、コマンドライン、MCP クライアントからシスルナ空間のタスクに必要なアルゴリズムを呼び出す開発者を対象とします。主な機能は次のとおりです。
 
 - CR3BP の軌道設計と軌道ファミリの生成。Halo、NRHO、DRO、Lyapunov、Lissajous、低月軌道、地球近傍軌道の各タイプを含みます。
 - エフェメリス補正、軌道伝播、状態遷移行列、イベント検出、高精度の力モデル。
-- Lambert、低エネルギートランスファ。
+- シスルナおよび地心のトランスファ設計。Lambert、ホーマン、月重力アシスト、弱安定境界、パッチドコニック、連続低推力を扱います。
 - 軌道維持のシミュレーション、時空座標変換、軌道カタログ。
+
+シスルナ空間の区分分析、HJB とレベルセットのツールチェーン、惑星間の重力アシストと低推力予備設計は、それぞれ独立したリポジトリ [e2m2e-spatiography](https://github.com/ouyangjiahong26/e2m2e-spatiography)、[e2m2e-hjb](https://github.com/ouyangjiahong26/e2m2e-hjb)、[e2m2e-interplanetary](https://github.com/ouyangjiahong26/e2m2e-interplanetary) で維持されています。
 
 e2m2e のサポート対象の利用方法では、インストールガイドに従って SPICE カーネルを先に用意する必要があります。
 
@@ -65,18 +67,24 @@ scoop install make
 次の呼び出しはシスルナ空間の L2 Halo 軌道を設計し、7 日間伝播します。
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import DesignOrbitRequest, Facade
 
 result = Facade().design_orbit(
-    orbit_type="halo",
-    collinear_point=2,
-    amplitude=30000.0,
-    epoch=[2024, 1, 1, 0, 0, 0.0],
-    duration=7.0 * 86400.0,
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_design",
+            "orbit_type": "halo",
+            "collinear_point": 2,
+            "amplitude": 30000.0,
+            "epoch": [2024, 1, 1, 0, 0, 0.0],
+            "duration": 7.0 * 86400.0,
+        }
+    )
 )
 
-print(result.status)
-print(result.initial_state)
+orbit = result.members[0].orbit
+print(orbit.status)
+print(orbit.initial_state)
 ```
 
 `initial_state` は要求した元期におけるエフェメリス補正後の GCRS 状態で、単位は km と km/s です。応答モデルの全体、引数の範囲、失敗状態はドキュメントサイトのリファレンスページにあります。
@@ -143,7 +151,7 @@ sidecar は MCP と CLI と同じツールメタデータとテキストエン�
 make docs
 ```
 
-設計判断の記録は [docs/adr/](docs/adr/)、用語は [GLOSSARY.md](GLOSSARY.md) にあります。ソースを読み始めるには[リポジトリの案内](docs/guide/concepts.md)が役立ちます。
+アーキテクチャ規約は [docs/conventions.md](docs/conventions.md)、用語は [GLOSSARY.md](GLOSSARY.md) にあります。ソースを読み始めるには[リポジトリの案内](docs/guide/concepts.md)が役立ちます。
 
 リポジトリの層は次のとおりです。`e2m2e/data/` が定数とカーネルデータを提供し、Rust の crate が数値計算の経路を担い、`e2m2e/algorithm/` が領域の問題を編成し、`e2m2e/api/` が呼び出し境界を定めます。
 

@@ -511,7 +511,7 @@ class ResearchExpectation:
     于是 c_theta 乘 s、s_r 除以 s。s 由 kappa 之比定出。规范不变量 c_theta s_r、
     c_theta kappa / s_r 与 kappa / s_r^2 对 s 不变，它们与研究记录的相对差最大 2.1e-5，说明
     选取窗口的残余影响在 1e-5 到 2e-5 量级。rms|b1| rms|b2| 也与 s 无关，但随选取窗口改变。
-    k_p 与 k_v 还依赖模态列的归一化。s_a 只依赖环面。属 ADR 0055 的结果性数值，
+    k_p 与 k_v 还依赖模态列的归一化。s_a 只依赖环面。属结果性数值，
     只作人工对照，不进入断言。
 
     Attributes:

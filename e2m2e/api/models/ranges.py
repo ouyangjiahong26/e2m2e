@@ -63,7 +63,7 @@ def _with_global_amplitude_out(
 
 
 class RangeSpec(_ApiModel):
-    """NumericRange 的序列化形式（机器可读，ADR 0014 决策 8 请求侧）。
+    """NumericRange 的序列化形式（机器可读，请求侧）。
 
     unit 携带字段单位（如 km）。缺省为 None 表示无量纲量或计数值。
     单位属于字段而非区间，同一字段在各类型下的 unit 一致。
@@ -90,7 +90,7 @@ class RangeSpec(_ApiModel):
 
 
 class ValidRangesResponse(ResultResponse):
-    """valid_ranges 输出：请求侧条件值域全量清单（ADR 0014 决策 8 请求侧）。
+    """valid_ranges 输出：请求侧条件值域全量清单（请求侧）。
 
     无参数。包版本即值域版本（清单随发布冻结，调用方每会话取一次、
     升级后刷新）。design_orbit 键为 orbit_type（lissajous 逐平动点拆

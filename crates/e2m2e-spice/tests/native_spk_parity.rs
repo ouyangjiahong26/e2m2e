@@ -1,4 +1,4 @@
-//! native_spk 与 CSPICE 的数值比对测试（ADR 0051，用于检验 issue #684）。
+//! native_spk 与 CSPICE 的数值比对测试（用于检验 issue #684）。
 //!
 //! 断言全部为 `f64::to_bits` 逐位相等（非容差）。CSPICE 侧 oracle 一律直连
 //! `cspice_rs::spk::easier_reader` / `cspice_rs_sys` DAF 例程（FFI 参照身份），绝不
@@ -779,8 +779,8 @@ fn native_beats_ffi_3x() {
     // 比 batch_body_states_py 更快，故断言偏保守。release 实测 4.2× 同时覆盖两种定义。
     // 只在优化构建下断言：cspice-rs-sys 链接的是 NAIF 预编译 -O2 静态库，debug
     // profile 下 C 侧仍优化而本 crate 的 Clenshaw 未优化，比值失真（debug 实测
-    // ~0.4×）。检验证据取 `cargo test --release -p e2m2e-spice`（见 ADR 0051
-    // 验证节与 issue #684 运行日志）。
+    // ~0.4×）。检验证据取 `cargo test --release -p e2m2e-spice`（见 issue #684
+    // 运行日志）。
     if cfg!(debug_assertions) {
         println!("debug 构建：仅打印比值，不断言（CSPICE 为预编译 -O2，对比失真）");
     } else {

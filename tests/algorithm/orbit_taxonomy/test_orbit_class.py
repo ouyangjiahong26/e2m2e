@@ -1,4 +1,4 @@
-"""orbit_class 类别分支测试（ADR 0068 决策 1、2、5）。
+"""orbit_class 类别分支测试。
 
 判据级用例用解析二体轨迹构造 GCRS 状态与月球状态，不依赖星历。ELFO
 用例取设计侧成员，验证按月心平均根数与长期漂移判定的冻结轨道路径。
@@ -97,7 +97,7 @@ def _classify(states: np.ndarray, times: np.ndarray, moon: np.ndarray) -> str | 
 
 
 def test_orbit_class_closed_values():
-    """类别闭值与 ADR 0068 决策 1 逐字一致。"""
+    """类别闭值为固定的小写名称闭集。"""
     assert ORBIT_CLASSES == (
         "low_earth_orbit",
         "medium_earth_orbit",

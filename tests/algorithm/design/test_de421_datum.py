@@ -1,8 +1,8 @@
-"""DE421 行星星历：GM 与位置同取 DE421（#665，ADR 0048）。
+"""DE421 行星星历：GM 与位置同取 DE421（#665）。
 
 验收判据来自 issue #665：加载 ``de421.bsp`` 后第三体位置与 GM 均取 DE421。
 
-判据依据 ADR 0013 的按定义验证：
+判据按定义验证：
 - GM 断言取 DE421 的已发布定义值（``Datum.DE421``，constants.toml 单一来源），
   不是从同一实现复制出来的期望值。
 - 位置断言分两条。``SPICEManager`` 查询的位置与 Rust 侧纯 Rust SPK 后端直接查询同一
@@ -37,7 +37,7 @@ _N_SAMPLES = 60
 def de421_datum_env():
     """DE421 与 DE440s 两个星历基准的 SPICEManager + EphemerisSystem，模块级复用。
 
-    datum 簿记是类级的（ADR 0048）：CSPICE 内核池进程级全局，任一实例加载的
+    datum 簿记是类级的：CSPICE 内核池进程级全局，任一实例加载的
     星历内核都改变重叠覆盖段的实际取值（取后加载者），故本 fixture 期间两个 system
     看到的是同一套 GM 取值（DE421）。DE440s 的对照值用显式 ``datum`` 查询取得，
     两个星历基准下的位置在 :class:`TestDe421PositionSource` 里按换内核再查一次
@@ -111,7 +111,7 @@ class TestDe421GmConsistency:
         # SUN 已补 DE421 GM 行（#713，与 Datum.DE421.sun_gm 同值）：按 DE421 查询不再降级。
         assert system_421.gravitational_parameter("SUN") == Datum.DE421.sun_gm
         assert system_421.gravitational_parameter("EMB") == Datum.DE421.emb_gm
-        # 簿记类级共享（内核池进程级全局，ADR 0048）：同进程另一 system 也看到
+        # 簿记类级共享（内核池进程级全局）：同进程另一 system 也看到
         # DE421 的 GM 取值，避免 de440s 的位置配上 DE421 的 GM 这种静默错配。
         assert system_440.gravitational_parameter("MOON") == Datum.DE421.moon_gm
         # 对照：DE440 的 GM 必须给出不同的值（否则切换并未生效），显式 datum 取。
@@ -119,7 +119,7 @@ class TestDe421GmConsistency:
         assert Datum.DE421.moon_gm != Datum.DE440.moon_gm
 
     def test_body_table_matches_datum_table(self):
-        """body 表与 datum 表的 DE421 GM 必须同值（单一来源不漂移，ADR 0022/0048）。"""
+        """body 表与 datum 表的 DE421 GM 必须同值（单一来源不漂移）。"""
         assert EARTH.gm_by_datum["DE421"] == Datum.DE421.earth_gm
         assert MOON.gm_by_datum["DE421"] == Datum.DE421.moon_gm
         assert EMB.gm_by_datum["DE421"] == Datum.DE421.emb_gm

@@ -1,4 +1,4 @@
-"""Lissajous 族生成：共线路径保持原样，L4/L5 走三模态有界性验证（ADR 0074）。"""
+"""Lissajous 族生成：共线路径保持原样，L4/L5 走三模态有界性验证。"""
 
 from __future__ import annotations
 

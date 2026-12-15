@@ -85,7 +85,7 @@ class ReferenceOrbitPreset:
         nu_p: 面内自由模态频率猜测，rad/TU。
         nu_v: 面外自由模态频率猜测，rad/TU。
         mean_moon_distance_km: 研究给出的平均月心距，km。
-        expect: 研究包 ``dm_presets`` 记录的研究记录，属 ADR 0055 的结果性数值，只作
+        expect: 研究包 ``dm_presets`` 记录的研究记录，属结果性数值，只作
             人工对照，不进断言。
     """
 

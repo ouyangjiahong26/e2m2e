@@ -1,4 +1,4 @@
-"""离散推力工况与连续油门映射（ADR 0032 决策 5）。
+"""离散推力工况与连续油门映射。
 
 低推力配点/打靶求解器（``LowThrustCollocation`` / ``LowThrustShooting``）
 的决策变量是连续油门 ``delta in [0,1]`` 加方向角 ``(theta_1, theta_2)``。真实推力器

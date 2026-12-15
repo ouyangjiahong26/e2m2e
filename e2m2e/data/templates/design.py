@@ -1,6 +1,6 @@
 """design_orbit 任务模板：星历修正方法的族级分派。
 
-数据模板层（ADR 0011）：``OrbitDesignTaskRequest`` 的请求校验与算法层
+数据模板层：``OrbitDesignTaskRequest`` 的请求校验与算法层
 ``design_orbit`` 的防御检查共用此表，保证族对应方法的映射与近地类别边界
 的事实来源唯一。
 """
@@ -68,7 +68,7 @@ def ro_direction_name(retrograde: bool) -> str:
     return "retrograde" if retrograde else "prograde"
 
 
-#: 近地类别的设计边界与分类判据共用同一组常量（ADR 0068 决策 2）。
+#: 近地类别的设计边界与分类判据共用同一组常量。
 #: 2000 km 是 Vallado 2013 与 IADC 空间碎片减缓指南选定的约定值，不是
 #: 物理边界。请求校验与分类器都按这组值判定，避免两侧判据漂移。
 LEO_APOGEE_ALTITUDE_MAX_KM = 2000.0

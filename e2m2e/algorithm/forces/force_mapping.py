@@ -2,7 +2,7 @@
 
 inputs-dac.txt（第 9~17 行 + 阶次/DYB 行）的力模型是地球与月球质点
 引力常开，再加一组摄动开关。e2m2e 侧是 ``ForceModel`` 聚合若干
-``PhysicalModel`` （ADR 0004 配置驱动）。本模块给出两者的逐项对应，返回
+``PhysicalModel`` （配置驱动）。本模块给出两者的逐项对应，返回
 ``ForceModel.from_config`` 可直接使用的配置字典，保证同一套力模型在两侧
 可复现。
 

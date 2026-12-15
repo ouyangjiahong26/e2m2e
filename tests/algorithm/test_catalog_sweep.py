@@ -1,4 +1,4 @@
-"""catalog_sweep 参数扫描编排测试：批量生成与部分失败保留（ADR 0020/0029/0031）。
+"""catalog_sweep 参数扫描编排测试：批量生成与部分失败保留。
 
 能量（Jacobi）窗口点断言外部行为：各窗口记录成员的 Jacobi 均在窗口内、
 空窗口无记录但结局可查、同（族、平动点）窗口共享一次批量生成调用
@@ -360,7 +360,7 @@ class TestJacobiWindows:
 
         calls: list[tuple[str, int, list]] = []
 
-        # 以合成结果替换批量生成以控制耗时（ADR 0037 决策 2）。本测试只验证“同组
+        # 以合成结果替换批量生成以控制耗时。本测试只验证“同组
         # 窗口点共享一次批量调用”的编排约定，与真实生成内容无关。真实窗口筛选
         # 行为由 test_windowed_points_keep_members_inside_window 等承担。
         def stub(family_type, libration_point, n_orbits, windows, **kwargs):
@@ -415,7 +415,7 @@ class TestJacobiWindows:
         assert "零成员" in outcome.message
 
     def test_windowed_generation_failure_keeps_produced_results(self, monkeypatch):
-        """一组窗口点硬失败时，另一组已得到的结果保留（ADR 0020 软失败语义）。"""
+        """一组窗口点硬失败时，另一组已得到的结果保留（软失败语义）。"""
         import e2m2e.algorithm.catalog_sweep as sweep_module
 
         real = sweep_module.generate_rust_family_windows

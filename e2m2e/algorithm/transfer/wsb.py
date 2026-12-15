@@ -711,7 +711,7 @@ def _refine_wsb_candidate(
 
     Returns:
         (精化候选, 到达段弧)。精化成功时弧为打靶重传播的整段
-        (200, 6) 会合系物理 km / km/s + 秒（ADR 0040 轨迹数据约定）。
+        (200, 6) 会合系物理 km / km/s + 秒（轨迹数据约定）。
         打靶未收敛时弧为 None。
     """
     refined = refine_arrival_leg(

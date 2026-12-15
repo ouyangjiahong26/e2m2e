@@ -20,14 +20,14 @@ pub mod spherical_harmonic;
 /// 传播失败错误类型。
 ///
 /// 区分“步长塌缩到机器精度下限”与“其他传播错误”，让 Rust 与 Python 之间的 FFI 边界
-/// 按错误类型而非消息字符串决定抛哪种 Python 异常（ADR 0020 决策 2）：
+/// 按错误类型而非消息字符串决定抛哪种 Python 异常：
 /// [`PropagateError::StepCollapsed`] 在边界表现为
 /// ``e2m2e.exceptions.PropagationFailure``，[`PropagateError::Other`] 表现为
 /// ``RuntimeError``。改写错误消息措辞不影响 Python 侧的 ``except`` 捕获。
 #[derive(Debug, Clone)]
 pub enum PropagateError {
     /// 步长塌缩到机器精度下限：自适应控制器不断缩步仍无法满足误差容差，
-    /// h 跌破 ``MIN_STEP`` 时由循环内的检查报出。属确定性传播失败（ADR 0020 决策 2 第 2 级）。
+    /// h 跌破 ``MIN_STEP`` 时由循环内的检查报出。属确定性传播失败（第 2 级）。
     StepCollapsed(String),
     /// 其他传播错误：参数校验失败、RK 单步内部错误、输出点数不足等。
     Other(String),

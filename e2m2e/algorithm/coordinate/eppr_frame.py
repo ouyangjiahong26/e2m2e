@@ -23,8 +23,8 @@ EPPR（Ephemeris Pulsing Rotating frame）：x_hat 沿地球指向月球的瞬�
 
 两主星的 GM 与第三体走同一条路径：带 SPICE 的帧量模型经 ``SPICEManager.get_gm`` 取
 所用星历内核的地球与月球 GM，随快照一并给出（``primary_gm`` 与
-``secondary_gm``），运动方程按 ``GM t_c^2/lstar^3`` 换算成无量纲系数（ADR 0048 决策
-1）。不带 SPICE 的合成帧量模型没有星历 GM，两项为 ``None``，运动方程改用 CR3BP 约定
+``secondary_gm``），运动方程按 ``GM t_c^2/lstar^3`` 换算成无量纲系数。不带 SPICE 的
+合成帧量模型没有星历 GM，两项为 ``None``，运动方程改用 CR3BP 约定
 的 ``(1 - mu, mu)``。``mu`` 只决定两主星的无量纲位置与质心偏移，不随内核改变。默认
 内核 de440s 所用的星历是 DE440，与 DE421 的 CR3BP 尺度并存时两主星无量纲 GM 之和不再是
 1，相对差 -1.6e-8。

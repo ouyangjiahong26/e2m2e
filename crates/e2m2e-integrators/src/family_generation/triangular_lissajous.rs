@@ -12,7 +12,7 @@ use super::common::jacobi_constant;
 use super::types::{Context, Member, Outcome};
 
 /// 有界性判据：非线性传播的最大偏离不超过请求线性振幅和的倍数。
-/// 包络标定见 ADR 0073。公开包络在默认 n_periods=3 下留有余量。
+/// 包络经标定，公开包络在默认 n_periods=3 下留有余量。
 const BOUNDEDNESS_FACTOR: f64 = 1.5;
 
 /// L4/L5 线性化平面模态的比值约定：短/长周期模态的 y 与 x 复数比。

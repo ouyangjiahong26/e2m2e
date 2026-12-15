@@ -1,18 +1,18 @@
 """轨道分类学分类器（orbit taxonomy classify）。
 
-43 标签的术语清单见 ``e2m2e.data.catalog.terminology``（ADR 0044 迁入数据层）。
+43 标签的术语清单见 ``e2m2e.data.catalog.terminology``（已迁入数据层）。
 本模块实现“给一条轨迹推断周期族标签或轨道类别”的解析判据。标签名采自
 STK 未发布 CODE 组件。判据为 e2m2e 自定，无公开出处可抄，全部阈值与级联
-顺序的权威记录是 ADR 0042 与 ADR 0068，测试以随包基线数据集为回归锚点。
+顺序以本模块的判据与常量定义为准，测试以随包基线数据集为回归锚点。
 
-输入两种形态（ADR 0042 决策 2）：
+输入两种形态：
 
 - 整条周期轨迹（``states`` n >= 2，覆盖一个周期、首末闭合）：按输入
   原样使用，不重传播。
 - 最小形态（``states`` (1,6) + ``period``，即轨道族成员的仓库存储
   形态）：内部传播一个周期物化轨迹后统一处理。
 
-判据级联（顺序即优先序，ADR 0042 决策 3）：
+判据级联（顺序即优先序）：
 
 1. ``periodicity="quasi-periodic"`` 时输出 unclassified（合法输出非失败）。
 2. 月心分支（平面或空间）：绕月净卷绕 approx ±2 pi、月心最大半径 <=
@@ -47,7 +47,7 @@ STK 未发布 CODE 组件。判据为 e2m2e 自定，无公开出处可抄，全
    符号（``n < 0`` 为逆行），见 :class:`ResonanceDirection`。
 6. 其余输出 unclassified("no_matching_label")。
 
-类别分支（ADR 0068 决策 2）：``frame="gcrs_km"`` 的输入不进入上述
+类别分支：``frame="gcrs_km"`` 的输入不进入上述
 周期族级联，也不要求周期闭合。类别判据用密切根数，先比较全程最小
 月心距与最小地心距决定环月类或近地类，再按固定优先序判 ELFO、低月
 轨与远月轨，或高椭圆、低地与中地轨道。输入须随状态提供等长的月球
@@ -56,8 +56,7 @@ GCRS 状态与时间序列。缺少任一项按非法输入失败。
 多标签：月心/L4/L5 命中且周期同时通约时追加 resonant 标签
 （primary 取月心/L4/L5 族）。月心/L4/L5 的辅助标签仍使用原
 ``T/T_moon`` 通约语义。绕质心主分支使用卷绕感知的惯性圈数比。设计侧族
-与分类标签的对应关系和入库冲突策略见 ADR 0042 映射表，落在
-catalog_ingest 模块。
+与分类标签的对应关系和入库冲突策略见 ``catalog_ingest`` 模块的映射表。
 """
 
 from __future__ import annotations
@@ -94,11 +93,11 @@ _WINDING_GATE = 1.5 * math.pi
 #: 月心分支的展布闸指数：rho_max <= mu^(2/5)（Chebotarev SOI）。
 _SOI_EXPONENT = 0.4
 
-#: 月心族 low/distant 分界（无量纲 approx 11917 km，ADR 0068 决策 5）。
+#: 月心族 low/distant 分界（无量纲 approx 11917 km）。
 #: 顺行与逆行共用同一阈值，低月轨类别也按该值折算公里。
 LOW_MOON_RHO_MAX_DU = 0.031
 
-#: ELFO 判据的判据级阈值（ADR 0068 决策 2）。设计侧 3000 km 半长轴、
+#: ELFO 判据的判据级阈值。设计侧 3000 km 半长轴、
 #: 75° 倾角、200 km 近月点高度的成员实测 e approx 0.354、i approx 75°、rp approx 1938 km，
 #: 一天弧段的 omega 长期漂移约 9°/年，十天弧段约 0.4°/年。
 _ELFO_ECCENTRICITY_MIN = 0.2
@@ -491,7 +490,7 @@ def _collinear_side(f: _Features, wound: list[int]) -> int:
     平均 x 相对月球的符号定（L1 族全体 x_bar<0、L2 族全体 x_bar>0，零重叠）。"""
     if wound:
         if len(wound) > 1:
-            return min(wound)  # 横跨多点的极端振幅取靠地侧（ADR 0042）
+            return min(wound)  # 横跨多点的极端振幅取靠地侧
         return wound[0]
     if f.mean_x_rel_moon < _L3_MEAN_X_GATE:
         return 3
@@ -507,7 +506,7 @@ def _hemisphere(crossings: list[np.ndarray]) -> Hemisphere:
 
 
 def _collinear_family(f: _Features, point: int, spatial: bool) -> TaxonomyLabel | None:
-    """共线平动点族形态判定（穿越几何，ADR 0042 决策 3）。"""
+    """共线平动点族形态判定（穿越几何）。"""
     if spatial:
         # vertical 族（垂直 Lyapunov 轨道）在穿越 z=0 面时法向速度远大于
         # 面内速度（判据见 _VERTICAL_CONE_RATIO 与 _VERTICAL_ANCHOR_GATE）。
@@ -575,7 +574,7 @@ def _is_elfo(
     perilune_altitude_km: float,
     secular_aop_rate_deg_per_year: float | None,
 ) -> bool:
-    """ELFO 判据（ADR 0068 决策 2 的判据级标定）。"""
+    """ELFO 判据（判据级标定）。"""
     if eccentricity < _ELFO_ECCENTRICITY_MIN:
         return False
     if not (_ELFO_INCLINATION_RANGE_DEG[0] <= inclination_deg <= _ELFO_INCLINATION_RANGE_DEG[1]):
@@ -646,7 +645,7 @@ def _classify_gcrs(
     times: np.ndarray | None,
     moon_states: np.ndarray | None,
 ) -> TaxonomyResult:
-    """``gcrs_km`` 输入的类别分支（ADR 0068 决策 2）。
+    """``gcrs_km`` 输入的类别分支。
 
     类别判定不进入周期族级联，也不要求首末闭合。输入须至少两个状态，
     并随状态提供等长的月球 GCRS 状态与秒时间序列。

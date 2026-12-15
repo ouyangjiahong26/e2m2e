@@ -30,7 +30,7 @@ def _leo_400km_state():
 def test_nrlmsise00_drag_reads_ephem_cache_not_cspice(earth_icrf_system):
     """启用星历预采样缓存后，NRLMSISE-00 阻力传播的历元与帧数据只取自缓存。
 
-    打靶/分段积分的并行区（ADR 0016 的 ``StrictGuard``）内并发调 cspice 会损坏
+    打靶/分段积分的并行区（``StrictGuard``）内并发调 cspice 会损坏
     内核池（``SPICE(DAFFRNOTFOUND)`` 或 panic），故历元换算日历量与帧旋转必须走
     缓存插值而非逐次 ``et2utc``/``pxform``。
 
@@ -38,7 +38,7 @@ def test_nrlmsise00_drag_reads_ephem_cache_not_cspice(earth_icrf_system):
     任何实现下都成立（#897）。现改为两条互补的行为判据：缓存覆盖传播窗时传播
     成功，缓存窗口不含传播窗时传播报缓存越界。后半条是鉴别力所在，实现若绕过
     缓存（直接查 cspice 或原生后端）则越界窗口下照样能算完，断言失败。缓存
-    启用后未命中一律硬失败，不存在静默降级（ADR 0020 决策 4）。
+    启用后未命中一律硬失败，不存在静默降级。
     """
     from e2m2e.integrators import disable_ephem_cache, enable_ephem_cache
 

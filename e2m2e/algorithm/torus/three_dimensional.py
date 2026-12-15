@@ -16,7 +16,7 @@
 内核生成相邻收敛成员。完整三参数族扫描、种子成员维变化与 Floquet 分类
 不在本模块范围内。
 
-术语见 GLOSSARY.md 的拟周期不变环面一节，决策与定义见 ADR 0069。
+术语见 GLOSSARY.md 的拟周期不变环面一节。
 """
 
 from __future__ import annotations

@@ -35,7 +35,7 @@ def dro_seed_raw() -> tuple[Orbit, CR3BPDynamics]:
     """标准种子 DRO 与地月动力学，session 级只读缓存。
 
     双中心对形态（面内与法向各一个单位模对）：面内规范行固定从属的面内
-    振幅方向后，小振幅构造真实收敛（第二阶段，ADR 0063 修订）。
+    振幅方向后，小振幅构造真实收敛（第二阶段）。
     """
     from e2m2e.algorithm.family.orbits.dro import _correct_dro
 

@@ -1,7 +1,7 @@
 """SPICE 内核静态登记表：纯数据表与纯函数（无 IO、无状态、无线程同步）。
 
 从 manager.py 拆出的静态查表层（#751）：常用天体 NAIF ID、SPK 内核
-文件名对应 GM 基准（datum）的白名单（ADR 0048）、行星名对应质心/本体 ID
+文件名对应 GM 基准（datum）的白名单、行星名对应质心/本体 ID
 的别名表、星历内核搜索偏好。全部为模块级常量与纯函数，不 import
 spiceypy、不访问内核池。供 manager（加载/簿记/搜索/告警）与 queries
 （GM 查询）共同引用，自身不得反向依赖它们（避免导入环）。
@@ -32,7 +32,7 @@ _NAIF_IDS: dict[str, int] = {
 
 # 星历（SPK）内核对应物理常数基准（datum）的白名单。
 #
-# 依据（ADR 0048）：
+# 依据：
 # - SPK 内核本身不携带 GM（实测：de421.bsp + pck00010.tpc 下对所有天体
 #   ``bodvrd(..., "GM")`` 均报 KERNELVARNOTFOUND），GM 只能来自
 #   ``constants.toml`` 的声明式 body 表。故 datum 由内核文件名推断，
@@ -56,10 +56,10 @@ _KERNEL_DATUM_BY_SPK: dict[str, str] = {
     "de442s": "DE440",
 }
 
-#: 无星历内核（或内核未收录）时的 GM 基准，与 ADR 0022 决策 4 的星历动力学默认一致。
+#: 无星历内核（或内核未收录）时的 GM 基准，与星历动力学默认一致。
 _DEFAULT_EPHEMERIS_DATUM = "DE440"
 
-#: 白名单中 GM 被近似到其它基准的内核（ADR 0048 承认其 DE440 差异但无权威表）：
+#: 白名单中 GM 被近似到其它基准的内核（其 DE440 差异已知但无权威表）：
 #: 加载时按内核名告警一次，落实“绝不静默混用”。
 _APPROXIMATED_KERNELS: frozenset[str] = frozenset(
     {"de430", "de435", "de438", "de441", "de442", "de442s"}

@@ -5,10 +5,10 @@ build-backend = "maturin"
 [project]
 name = "e2m2e"
 version = "5.13.0"
-description = "Earth to Moon, Moon to Earth: 地月空间算法工具集"
+description = "Earth to Moon, Moon to Earth: 地月空间工具集"
 readme = "README.md"
 requires-python = ">=3.10"
-# Apache-2.0（ADR 0085、ADR 0088）。
+# Apache-2.0。
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 authors = [
@@ -75,9 +75,9 @@ python-source = "."
 include = [
     { path = "e2m2e/data/frames/fixtures/gmat/*", format = "sdist" },
     { path = "e2m2e/data/frames/fixtures/gmat/*", format = "wheel" },
-    # 基线数据集不随包分发（ADR 0047）：e2m2e-assets 包仓库资产 + 显式导入
+    # 基线数据集不随包分发：e2m2e-assets 包仓库资产 + 显式导入
 ]
-# CSPICE 是必选依赖（ADR 0076）：e2m2e-integrators 与 e2m2e-spice 不再有
+# CSPICE 是必选依赖：e2m2e-integrators 与 e2m2e-spice 不再有
 # spice feature，maturin build/develop 永远带 CSPICE，不产无 spice 子集。
 # extension-module：pyo3 的 cdylib 链接语义（不链接 libpython，宿主解释器提供
 # 符号），仅 maturin 构建时启用。cargo test 不启用、pyo3 自动链接 libpython。

@@ -4,7 +4,7 @@
 //! （求值 + 第三角 mod 2 pi）与 `pckmat.c`（角度重排 + `eul2xf`）为准。
 //! `pckr02.c` 与 `spkr02.c` 同构，记录定位/钳位逻辑直接照搬
 //! [`crate::native_spk::spk2::evaluate`]。Chebyshev–Clenshaw 核复用
-//! [`crate::native_spk::spk2::chbint`]（ADR 0056）。
+//! [`crate::native_spk::spk2::chbint`]。
 //!
 //! Type 2 BPC 记录布局与 SPK Type 2 完全一致：每条逻辑记录
 //! `[MID, RADIUS, 角1系数, 角2系数, 角3系数]`，3 个分量是 Euler 角
@@ -94,7 +94,7 @@ pub(crate) fn evaluate(bytes: &[u8], seg: &DafSegment, et: f64) -> Result<[f64; 
 
 /// [`evaluate`] 的负控钩子：以调用方给定的轴序做 `eul2xf` 并返回旋转块。
 ///
-/// 与 `daf::parse_with` 同例（ADR 0051）：仅供数值比对测试证明“错误输入
+/// 与 `daf::parse_with` 同例：仅供数值比对测试证明“错误输入
 /// 可被检出”。axes 固定 (3,1,3) 之外不做任何语义承诺（数据是按 3-1-3
 /// 装段 Chebyshev 系数，换轴序只是数学上错误的读法），
 /// 供 `euler_313_negative_control` 用 1-2-3 序列证明数值比对能报错。

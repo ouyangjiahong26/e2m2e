@@ -8,7 +8,7 @@ manager。本模块被 manager 在运行时导入作基类，反向导入会成�
 所以运行时不得 import manager。
 
 本 mixin 不持有簿记与锁（双侧 furnsh/unload、datum 簿记与告警归
-manager，ADR 0048）：实例态仅 ``_ephem_cache``（缓存拦截位置/状态
+manager）：实例态仅 ``_ephem_cache``（缓存拦截位置/状态
 查询）与 ``_gm_fallback_warned``（改用其它基准时的告警去重），均由
 ``SPICEManager.__init__`` 创建。当前 GM 基准 ``ephemeris_datum`` 是
 SPICEManager 上的只读属性，mixin 只声明依赖。
@@ -56,7 +56,7 @@ class KernelQueryMixin:
     def utc_to_et(self, utc_str: str) -> float:
         """将 UTC 时间字符串转换为 Ephemeris Time（TDB 秒）。
 
-        SPICE 的 ET 即 TDB 时间尺度（ADR 0015：TDB 作动力学统一时间）。
+        SPICE 的 ET 即 TDB 时间尺度（TDB 作动力学统一时间）。
         """
         return float(get_spiceypy().str2et(utc_str))
 
@@ -104,12 +104,12 @@ class KernelQueryMixin:
         """SPICE 帧旋转矩阵（EphemerisProvider 帧方法）。"""
         return np.array(get_spiceypy().pxform(frame_from, frame_to, et))
 
-    # ---- GM 查询（ADR 0048 基准配对）----
+    # ---- GM 查询（基准配对）----
 
     def get_gm(self, body: str, datum: str | None = None) -> float:
         """获取天体的引力参数 GM（km^3/s^2）。
 
-        GM 基准默认取 :attr:`ephemeris_datum`（跟随已加载星历内核，ADR 0048）。
+        GM 基准默认取 :attr:`ephemeris_datum`（跟随已加载星历内核）。
         可用 ``datum`` 显式覆盖。该基准下无记录时改用 DE440 并按
         (天体, 基准) 组合告警一次，不静默混用两套基准。
 
@@ -132,7 +132,7 @@ class KernelQueryMixin:
                     self._gm_fallback_warned.add(key)
                     _logger.warning(
                         "天体 %s 无 %s 基准 GM，改用 %s 值：位置与 GM 的基准不一致。"
-                        "需按 %s 基准复算时请先补齐该基准的权威 GM（见 ADR 0048）。",
+                        "需按 %s 基准复算时请先补齐该基准的权威 GM。",
                         name_upper,
                         requested,
                         _DEFAULT_EPHEMERIS_DATUM,

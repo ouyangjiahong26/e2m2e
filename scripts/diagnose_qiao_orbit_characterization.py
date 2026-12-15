@@ -4,7 +4,7 @@
 e2m2e 的计算流程运行一遍，逐点打印差异表，并对照频率与作用量。脚本不给
 阈值、不下结论、不设通过或失败，输出差异大小由使用者自行判断。
 
-边界（ADR 0066）：
+边界：
 
 - 不进 pytest 集合，不被 CI 或 Makefile 调用。
 - 不作为任何测试的 oracle，也不进发布约定。
@@ -782,7 +782,7 @@ def main(argv: list[str] | None = None) -> int:
         print("e2m2e 动力学替代未完成，状态组跳过。")
         print()
         _print_frequencies(data, context.base_frequencies, np.asarray(context.central_frequencies))
-        print("提示：本脚本是手工诊断入口，不承担回归或验收职责（ADR 0066）。")
+        print("提示：本脚本是手工诊断入口，不承担回归或验收职责。")
         return 0
 
     tlist = np.asarray(ds_result.tlist, dtype=float)
@@ -833,7 +833,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     _print_frequencies(data, context.base_frequencies, np.asarray(context.central_frequencies))
 
-    print("提示：本脚本是手工诊断入口，不承担回归或验收职责（ADR 0066）。")
+    print("提示：本脚本是手工诊断入口，不承担回归或验收职责。")
     return 0
 
 

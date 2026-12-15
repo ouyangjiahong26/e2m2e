@@ -15,18 +15,20 @@
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![cislunarspace.cn](https://img.shields.io/badge/cislunarspace.cn-Leitfaden-16213e)](https://cislunarspace.cn)
 
-e2m2e ist ein Algorithmus-Werkzeugkasten für den zislunaren Raum. Er führt die Aufgabensteuerung in Python, die numerische Berechnung in Rust und die Ephemeridendaten von SPICE hinter einer Schnittstelle zusammen, für Bahnauslegung, Propagation, Transfers, Bahnregelung, Koordinatentransformationen und den Orbitkatalog.
+e2m2e ist ein Werkzeugkasten für den zislunaren Raum, der die für Aufgaben im zislunaren Raum benötigten Algorithmen bereitstellt. Welche Aufgabe auch im zislunaren Raum ansteht, die dafür nötigen Algorithmen und Fähigkeiten sind in e2m2e zu finden und lassen sich aufgabenbezogen kombinieren, stabil und mit hoher Genauigkeit umgesetzt.
 
 Der Haupteinstieg ist `Facade`. Dieselben Werkzeuge stehen über CLI, MCP und GUI-Sidecar bereit. Alle vier Einstiege teilen eine Werkzeugliste und einen Satz Anforderungsmodelle, daher werden die Parameterbeschreibungen nicht getrennt gepflegt.
 
 ## Einsatzbereich
 
-Für Entwickler, die Algorithmen für zislunare Bahnen aus einem Python-Programm, der Kommandozeile oder einem MCP-Client brauchen. Die wichtigsten Fähigkeiten:
+Für Entwickler, die Algorithmen für Aufgaben im zislunaren Raum aus einem Python-Programm, der Kommandozeile oder einem MCP-Client brauchen. Die wichtigsten Fähigkeiten:
 
 - Bahnauslegung und Erzeugung von Bahnfamilien in CR3BP, einschließlich Halo, NRHO, DRO, Lyapunov, Lissajous, niedrigen Mondbahnen und erdnahen Bahntypen.
 - Ephemeridenkorrektur, Bahnpropagation, Zustandsübergangsmatrizen, Ereigniserkennung und Kraftmodelle hoher Genauigkeit.
-- Lambert, Transfers mit niedriger Energie.
+- Transferauslegung im zislunaren und geozentrischen Raum: Lambert, Hohmann, Mond-Schwerkraftunterstützung, schwach stabile Grenze, Patched-Conic und kontinuierlicher Niedrigschub.
 - Simulation der Bahnregelung, Raum-Zeit-Koordinatentransformationen und Orbitkatalog.
+
+Die Partitionierungsanalyse des zislunaren Raums, die HJB- und Level-Set-Toolchain sowie interplanetare Schwerkraftunterstützungen und die Vorauslegung mit Niedrigschub werden in getrennten Repositorys gepflegt: [e2m2e-spatiography](https://github.com/ouyangjiahong26/e2m2e-spatiography), [e2m2e-hjb](https://github.com/ouyangjiahong26/e2m2e-hjb) und [e2m2e-interplanetary](https://github.com/ouyangjiahong26/e2m2e-interplanetary).
 
 Die unterstützte Nutzung von e2m2e setzt voraus, dass Sie die SPICE-Kernel gemäß dem Installationsleitfaden vorbereiten.
 
@@ -65,18 +67,24 @@ scoop install make
 Der folgende Aufruf legt eine zislunare Halo-Bahn bei L2 aus und propagiert sie über 7 Tage:
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import DesignOrbitRequest, Facade
 
 result = Facade().design_orbit(
-    orbit_type="halo",
-    collinear_point=2,
-    amplitude=30000.0,
-    epoch=[2024, 1, 1, 0, 0, 0.0],
-    duration=7.0 * 86400.0,
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_design",
+            "orbit_type": "halo",
+            "collinear_point": 2,
+            "amplitude": 30000.0,
+            "epoch": [2024, 1, 1, 0, 0, 0.0],
+            "duration": 7.0 * 86400.0,
+        }
+    )
 )
 
-print(result.status)
-print(result.initial_state)
+orbit = result.members[0].orbit
+print(orbit.status)
+print(orbit.initial_state)
 ```
 
 `initial_state` ist der ephemeridenkorrigierte GCRS-Zustand zur angeforderten Epoche, in km und km/s. Die Referenzseiten der Dokumentationsseite beschreiben das vollständige Antwortmodell, die zulässigen Bereiche und die Fehlerzustände.
@@ -143,7 +151,7 @@ Die Dokumentationsseite ist nach Aufgaben gegliedert und behandelt Installation,
 make docs
 ```
 
-Architekturentscheidungen stehen in [docs/adr/](docs/adr/), Fachbegriffe in [GLOSSARY.md](GLOSSARY.md). Für den Einstieg in den Quellcode eignet sich die [Repository-Tour](docs/guide/concepts.md).
+Architekturkonventionen stehen in [docs/conventions.md](docs/conventions.md), Fachbegriffe in [GLOSSARY.md](GLOSSARY.md). Für den Einstieg in den Quellcode eignet sich die [Repository-Tour](docs/guide/concepts.md).
 
 Die Schichten sind: `e2m2e/data/` liefert Konstanten und Kernel-Daten, die Rust-Crates tragen die numerischen Pfade, `e2m2e/algorithm/` orchestriert Fachprobleme und `e2m2e/api/` bildet die Aufrufergrenze.
 

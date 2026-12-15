@@ -41,9 +41,9 @@ def test_registered_tools_match_inventory(facade):
 
 
 def test_placeholder_mechanism_filters_stub_tools():
-    """placeholder 元数据机制：标记占位的方法不注册（ADR 0014）。
+    """placeholder 元数据机制：标记占位的方法不注册。
 
-    ADR 0043 决策 4 后 Facade 不再持有占位声明，用桩对象验证机制本身，
+    Facade 已不再持有占位声明，用桩对象验证机制本身，
     待未来二档方法在领域类实现时仍走同一过滤。
     """
     from e2m2e.api.facade import mcp_exposed

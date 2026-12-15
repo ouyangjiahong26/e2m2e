@@ -1,4 +1,4 @@
-"""DPO 设计包络的全流程复核（#841 / ADR 0061）。
+"""DPO 设计包络的全流程复核（#841）。
 
 用法：
     .venv/bin/python scripts/verify_dpo_design_envelope.py
@@ -9,7 +9,7 @@ duration 取缺省两圈，检查 segmented 星历修正收敛并打印覆盖天
 --probe-failures 绕过请求模型校验探测 27500 km 的两圈请求，记录族行走
 可达但星历修正不收敛的证据。
 
-按 ADR 0037 的救济路径，长弧星历回归归入 scripts/ 手工诊断，不进默认
+重负载的长弧星历回归归入 scripts/ 手工诊断，不进默认
 pytest。不要在 scripts/ 里用 uv run，它会触发 editable 重建。
 """
 

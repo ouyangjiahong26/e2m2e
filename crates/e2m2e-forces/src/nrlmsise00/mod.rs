@@ -129,7 +129,7 @@ pub fn density(input: &Nrlmsise00Input, storm_time: bool) -> Nrlmsise00Output {
 /// 判定：7 元中只要有元素与 `ap[0]` 不同，即视为暴时历史。全等（含标量广播）
 /// 即静态空间天气，只用当日 Ap。这是模型的输入语义而非调用方选项，因此
 /// drag 力解析与直接查询绑定共用同一实现，两处各自演进会让同一个 `ap` 数组
-/// 在两条路径上给出不同密度（见 ADR 0049 决策 4）。
+/// 在两条路径上给出不同密度。
 pub fn storm_time_from_ap(ap: &[f64; 7]) -> bool {
     ap[1..].iter().any(|a| a != &ap[0])
 }
@@ -145,7 +145,7 @@ pub fn local_solar_time_seconds(ut_seconds: f64, lon_deg: f64) -> f64 {
 /// 由 ET 换算为 `(年, 年积日, UTC 日内秒)`。
 ///
 /// 先查星历预采样缓存（[`e2m2e_spice::ephem_cache::lookup_utc_calendar`]）：传播
-/// 打靶的并行区（ADR 0016 的 `StrictGuard`）内不走 cspice，改为查内存表插值。
+/// 打靶的并行区（`StrictGuard`）内不走 cspice，改为查内存表插值。
 /// 缓存未启用时改用 `et2utc`("ISOC", 3)，毫秒分辨率足够：1 ms 对应的密度变化
 /// 远低于模型自身 15–20% 的不确定度。内核池为空时由 `et2utc` 返回明确错误，
 /// 此处原样传递。

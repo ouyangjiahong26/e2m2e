@@ -1,4 +1,4 @@
-//! Izzo Lambert 求解器 Hohmann 转移检验（ADR 0013：按定义验证）。
+//! Izzo Lambert 求解器 Hohmann 转移检验（按定义验证）。
 //!
 //! # Hohmann 转移的解析解
 //! Hohmann 转移是将两圆轨道之间最快的方法，具有封闭 Delta v：

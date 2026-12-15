@@ -1,7 +1,7 @@
 //! conic 档二体 Kepler 传播：universal-variable（UV）封闭解 + f & g 解析 STM。
 //!
 //! 算法依据 Vallado 2013 §2-5（Algorithm 8：universal Kepler 方程 Newton
-//! 迭代 + Stumpff 函数 + f & g 闭式），属定义性公式（ADR 0055 决策 5 ①）。
+//! 迭代 + Stumpff 函数 + f & g 闭式），属定义性公式。
 //! 解析 STM 由 f & g 表达式对初始状态做隐函数定理链式求导得到（chi 由
 //! universal Kepler 方程 F(chi; y0) = 0 隐式定义，partial chi/partial y0 = -(partial F/partial y0)/(partial F/partial chi)），
 //! 全程无数值微分。正确性由辛性（det Phi = 1）与有限差分对照测试固定。
@@ -319,7 +319,7 @@ fn propagate_point(
 ///
 /// `state0` 为 [x, y, z, vx, vy, vz]（km, km/s），`mu` 单位 km^3/s^2。
 /// `t_eval` 各元素为相对 state0 历元的流逝秒，可为负（后向传播）。
-/// 迭代不收敛时返回 Err（Vallado 2013 §2-5 定义性公式，ADR 0055 决策 5 ①）。
+/// 迭代不收敛时返回 Err（Vallado 2013 §2-5 定义性公式）。
 pub fn propagate_kepler(
     state0: &[f64; 6],
     t_eval: &[f64],

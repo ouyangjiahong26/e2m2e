@@ -149,10 +149,10 @@ const fn parse_abi_version(s: &str) -> u32 {
 ///   与 ``solid_tide_step1`` 新增耗散关键字参数（issue #1012）。
 /// - **v43**：删除无任务工具入口的转移搜索、优化、间接法与流形研究绑定（issue #880）。
 /// - **v44**：删除 ``solve_hjb_py`` 与 ``solve_planar_lowthrust_hjb_py``，HJB 与
-///   水平集工具链迁到独立研究仓库 e2m2e-hjb（ADR 0088，issue #879）。
+///   水平集工具链迁到独立研究仓库 e2m2e-hjb（issue #879）。
 ///
 /// 版本从 1 到 3 的跳号实为从 1 到 2 再到 3 的两次单步 bump，分别在上述两 commit。
-/// 中间版本。ADR 0018 记录的 partial a/partial v 雅可比接口扩是 Rust 内部签名变更，未 bump。
+/// 中间版本。partial a/partial v 雅可比接口扩是 Rust 内部签名变更，未 bump。
 const RUST_PY_ABI: u32 = parse_abi_version(include_str!("../abi-version.txt"));
 
 /// 返回 Rust 与 Python 约定的 ABI 版本号（编译期常量，反映此 .pyd/.so 的真实状态）。

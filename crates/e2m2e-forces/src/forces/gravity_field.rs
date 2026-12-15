@@ -89,7 +89,7 @@ pub fn constant_q_equivalent_time_lag(quality_factor: f64, relative_rate: f64) -
 /// DE430 bsp 不带 GM 数据，cspice bodvrd 会 KERNELVARNOTFOUND。
 /// 与 Python 一致用本地字典。
 ///
-/// 常数取值的取舍（ADR 0048）：这里固定用 DE440 常数，不跟随 Python 侧
+/// 这里固定用 DE440 常数，不跟随 Python 侧
 /// ``SPICEManager.ephemeris_datum``。本函数只供固潮 Step1 取扰动体 GM 使用，
 /// 而第三体引力（直接项+间接项）的 GM 由 Python 经 ``to_rust_spec`` /
 /// ``gm_values`` 传入，故切换所用星历时无需在此加分枝，加了也是没有调用方的
@@ -183,7 +183,7 @@ pub fn gravity_field_acceleration(
             et,
         ) {
             Ok(Some(p)) => p,
-            // 非 strict miss 改走纯 Rust SPK 后端（ADR 0051）：仅支持
+            // 非 strict miss 改走纯 Rust SPK 后端：仅支持
             // J2000 与 abcorr=NONE。propagation_frame 配成其他帧会在此硬报错。
             Ok(None) => {
                 let (st, _) = e2m2e_spice::spice_ffi::spkezr(
@@ -349,7 +349,7 @@ fn step1_perturber_position(
 /// 让 Step 1 用滞后时刻的扰动体固连系位置。Step 2 的表 6.3a/b 的 op 列本身是 delta k 虚部的
 /// 异相位振幅，已含滞弹性，不随耗散开关变化。
 ///
-/// pub 供集成测试按定义验证（ADR 0013）：
+/// pub 供集成测试按定义验证：
 /// 扰动体位置走 EphemCache 时命中与未命中两条路径的一致性、Love 数 k_2=0 的解析边界条件。
 pub fn effective_coefficients(
     et: f64,

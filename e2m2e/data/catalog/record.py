@@ -1,17 +1,17 @@
 """轨道库记录格式：schema 常量、段数组键约定、记录校验与段序列化。
 
-一条 catalog 记录 = JSON 元数据 + 同名 NPZ 数组段（ADR 0031 决策 1）。
-schema v2（ADR 0045）：一条记录只载一条轨迹，即任务轨道或转移轨道，
+一条 catalog 记录 = JSON 元数据 + 同名 NPZ 数组段。
+schema v2：一条记录只载一条轨迹，即任务轨道或转移轨道，
 绝不把多条轨迹并进一条记录（内容判别：``transfer_type`` 非空即转移轨道，否则任务轨道）。
 族是记录上的标签（``orbit_family`` + ``family_id`` +
 ``member_index``），整族经 ``family_id`` 过滤查询。轨道数据双段并存：
 ``cr3bp`` 段（Orbit 原生，无量纲 states/times）与 ``eph`` 段
-（EphemerisTable），各自可空。转移轨迹在 ``transfer`` 段（ADR 0040）。
+（EphemerisTable），各自可空。转移轨迹在 ``transfer`` 段。
 站保等结果附带的小数组（机动序列、统计表）在 ``result`` 段。
 ``has_cr3bp``/``has_ephemeris`` 只描述双段存在性，不描述 ``transfer``/
 ``result`` 段（转移记录两标志位均 False 而轨迹在 ``transfer`` 段）。
 
-分发包（v1 族束传输格式，ADR 0045 决策 8）的展开见 ``bundle.py``。
+分发包（v1 族束传输格式）的展开见 ``bundle.py``。
 记录文件是事实来源。本模块只定义格式，存储引擎见 ``store.py``。
 """
 
@@ -70,7 +70,7 @@ def validate_record_id(record_id: str) -> str:
     return record_id
 
 
-#: 记录 schema 版本（ADR 0031 决策 1 自 1 起，v2 = 一轨一记录，ADR 0045）。
+#: 记录 schema 版本（自 1 起，v2 = 一轨一记录）。
 #: 不兼容读取其他版本。
 SCHEMA_VERSION = 2
 
@@ -99,7 +99,7 @@ _META_REQUIRED_KEYS = (
     "note",
 )
 
-#: 分类字段的必备键。``orbit_class``（ADR 0068 决策 1）不在此列：缺失语义
+#: 分类字段的必备键。``orbit_class`` 不在此列：缺失语义
 #: 为未分类，旧记录不回填，读取与索引重建都按 None 处理。
 _CLASSIFICATION_KEYS = (
     "orbit_family",
@@ -119,7 +119,7 @@ class CatalogFilter:
     做相交匹配。记录对应维度为 ``None``（无该段数据）时不匹配区间过滤。
     ``tags`` 命中任一即匹配。transfer 维度（#574）：``transfer_type``
     等值。``delta_v``/``tli_epoch`` 区间，仅数值历元（JD_TDB）可作
-    区间过滤，UTC 字符串历元不入索引列。族维度（ADR 0045）：
+    区间过滤，UTC 字符串历元不入索引列。族维度：
     ``family_id`` 等值，用于整族查询。
     """
 
@@ -159,7 +159,7 @@ def validate_meta(meta: dict[str, Any]) -> None:
     """校验记录元数据的 schema 版本与必备键。不合格抛 :class:`CatalogError`。
 
     schema 版本先于必备键检查：旧版本的记录文件优先按版本废弃报错，让
-    “删除后重算”的处置指引（ADR 0045 实现注）先于裸缺键清单到达用户。
+    “删除后重算”的处置指引先于裸缺键清单到达用户。
     """
     version = meta.get("schema_version")
     if version != SCHEMA_VERSION:
@@ -209,7 +209,7 @@ def transfer_segment_arrays(
 ) -> dict[str, np.ndarray]:
     """转移轨迹段数组（#574，#584 增 gcrs_km 惯性段）。
 
-    ``states`` 为 ADR 0040 接口约定下的轨迹数据：HMN/LGA/WSB/PCN 为会合系物理
+    ``states`` 为接口约定下的轨迹数据：HMN/LGA/WSB/PCN 为会合系物理
     km/km/s (n, 6)，low_thrust 暂为力模型状态 (M, 7)（state_frame 标量
     注明数据系）。``times`` 为 TLI 起算秒 (n,)，与 states 逐行对齐。
     ``gcrs_trajectory`` 非空时另存 ``states_gcrs_km``，即地心惯性（GCRS

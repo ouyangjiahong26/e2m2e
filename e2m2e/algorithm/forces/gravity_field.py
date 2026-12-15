@@ -104,7 +104,7 @@ class GravityField(PhysicalModel):
             tide_quality_factor: 品质因子 Q，大于 1 且有限。``tide_dissipation`` 为
                 ``"constant_q"`` 时必填，其他模式下必须为 None。月球耗散的取值来自文献，
                 例如激光月球测距给出的一个月周期 Q 约 37（Williams 等，取值以原文为准）。
-                这类数值是结果性数值（ADR 0055），只作参考，不进断言。
+                这类数值是结果性数值，只作参考，不进断言。
         Raises:
             ValueError: 参数取值非法。``tide_dissipation`` 与数值参数不匹配、
                 ``tide_mode`` 为 none 时开启耗散、对非 EARTH 天体用 ``"iers_out_of_phase"``。

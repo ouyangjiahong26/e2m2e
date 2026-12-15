@@ -1,4 +1,4 @@
-"""DRO 大振幅星历设计诊断（#838 / ADR 0061）。
+"""DRO 大振幅星历设计诊断（#838）。
 
 用法：
     .venv/bin/python scripts/verify_dro_amplitude_envelope.py

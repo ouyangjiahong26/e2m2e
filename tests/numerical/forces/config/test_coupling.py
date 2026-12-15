@@ -1,4 +1,4 @@
-"""耦合项（coupling=1）解析退化测试（ADR 0013）。"""
+"""耦合项（coupling=1）解析退化测试。"""
 
 from __future__ import annotations
 

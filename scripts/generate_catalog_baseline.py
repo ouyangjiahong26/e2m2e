@@ -1,24 +1,24 @@
-"""生成 CR3BP 基线轨道族数据集（ADR 0036，ADR 0047 出包）。
+"""生成 CR3BP 基线轨道族数据集。
 
 九族（HALO/NRHO/AXIAL/LISSAJOUS/DRO/DPO/SPO/HORSESHOE/LPO）× 地月
 DE421，用各族规格的默认参数整族生成（共 15 条记录：共线族各 L1/L2，
-LISSAJOUS 另含 L4/L5），生成 ADR 0031 格式的 catalog
+LISSAJOUS 另含 L4/L5），生成 catalog
 记录（一族一条）写入 ``datasets/catalog_baseline/``：``tags=["baseline"]``、
 ``scalars.baseline_version`` 取包版本、record_id 确定性命名
 （如 ``baseline-halo-l2``），供显式导入按 id 对位。
 
-数据集不随 wheel 分发（ADR 0047）：本目录是仓库内回归夹具，也是分发
+数据集不随 wheel 分发：本目录是仓库内回归夹具，也是分发
 资产源。分发时 zip 整目录上传公开资产项目 e2m2e-assets 的
-``data-baseline`` 包（ADR 0064），调用方解压后经
+``data-baseline`` 包，调用方解压后经
 ``import_baseline(store, source_dir)`` 显式导入。
 
 直接调算法层 ``design_*_family``（绕过 Facade，避免自动入库副作用）。
 参数取 ``OrbitFamilySpec`` 的族默认值，成员数上限取 100
-（ADR 0036 的实测取值）。
+（实测取值）。
 
 内置校验断言（``validate_baseline_record``）：status 收敛、成员数 > 0、
 覆盖元数据（振幅区间、成员数、终止三元组、基线版本）完整。任一失败
-报错退出、不写出数据集（ADR 0036 决策 7）。
+报错退出、不写出数据集。
 
 用法（uv run 会因缺 CSPICE_DIR 重构建失败，直接用 venv 解释器）::
 
@@ -55,13 +55,13 @@ from e2m2e.data.types.orbit import Orbit
 from e2m2e.integrators import orbit_family_metric_py
 from e2m2e.status import ConvergenceState, FailureCause
 
-#: 基线输出目录（仓库回归夹具与 data-baseline 分发包的资产源，不随 wheel 分发，ADR 0047、ADR 0064）
+#: 基线输出目录（仓库回归夹具与 data-baseline 分发包的资产源，不随 wheel 分发）
 OUTPUT_DIR = Path(__file__).resolve().parents[1] / "datasets" / "catalog_baseline"
 
-#: 族成员数上限（ADR 0036 实测取值 n_orbits=100）
+#: 族成员数上限（实测取值 n_orbits=100）
 N_ORBITS = 100
 
-#: (orbit_type, libration_point)：共线族按 ADR 0036 决策 4 各生成 L1/L2
+#: (orbit_type, libration_point)：共线族各生成 L1/L2
 #: 一份。三角族取默认 L4。DRO/DPO 是月心族不绑点。
 BASELINE_SPEC: tuple[tuple[str, int | None], ...] = (
     ("halo", 1),
@@ -248,7 +248,7 @@ def build_baseline_record(
     meta, arrays = built
     meta["record_id"] = baseline_record_id(family.family_type, libration_point)
     meta["tags"] = ["baseline"]
-    meta["note"] = "CR3BP 基线轨道族（ADR 0036，地月 DE421 默认参数整族）"
+    meta["note"] = "CR3BP 基线轨道族（地月 DE421 默认参数整族）"
     meta["scalars"]["baseline_version"] = __version__
     amplitudes = [
         amplitude
@@ -263,7 +263,7 @@ def build_baseline_record(
 
 
 def validate_baseline_record(meta: dict[str, Any]) -> None:
-    """ADR 0036 决策 7 的入库断言。任一失败抛 ValueError，不写出数据集。"""
+    """入库断言。任一失败抛 ValueError，不写出数据集。"""
     label = meta.get("record_id", "<无 record_id>")
 
     def _fail(reason: str) -> None:

@@ -1,6 +1,6 @@
 """迭代求解器的 Python 问题构造与编排入口。
 
-按 ADR 0011 划定的分层边界，``DifferentialCorrection`` 的 CR3BP 数值内核已经在
+按分层边界，``DifferentialCorrection`` 的 CR3BP 数值内核已经在
 Rust，Python 侧保留对称性配置、问题构造、结果与 Orbit 编排。``Continuation``
 和 ``MultipleShooting`` 类仍保留 Python 编排或数值实现，按各自的迁移工作项进行。
 

@@ -1,7 +1,7 @@
 """``SPICEManager.enable_ephem_cache`` 的天体名到 NAIF 键映射约定。
 
 单个天体查不到 NAIF 编号只让该天体改用大写名，不影响其余天体。
-``spiceypy`` 缺失时全部改用名字。其余异常原样上抛（ADR 0020 决策 4）。
+``spiceypy`` 缺失时全部改用名字。其余异常原样上抛。
 """
 
 from __future__ import annotations

@@ -86,6 +86,6 @@ def test_design_lyapunov_l3_adjacent_amplitudes_keep_jacobi_continuous() -> None
 
 @pytest.mark.parametrize(("point", "period_tu"), [(1, 2.707340), (2, 3.378107)])
 def test_design_lyapunov_l1_l2_period_regression(point: int, period_tu: float) -> None:
-    """ADR 0067：L3 分支不得改动 L1/L2 的既有周期。"""
+    """L3 分支不得改动 L1/L2 的既有周期。"""
     orbit = design_lyapunov(point, 12000.0)
     assert orbit.period == pytest.approx(period_tu, abs=1e-4)

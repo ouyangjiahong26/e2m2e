@@ -76,7 +76,7 @@ class BCR4BPSystem(CR3BPSystem):
                 （需在 ``set_characteristic_scales`` 之后由
                 ``earth_moon`` 类方法设置，直接构造时请显式给出）
             sun_phase0: t = 0 时刻的太阳相位角（弧度）
-            primary_radius_km: 主天体半径（km），供碰撞终止（ADR 0020 决策 5）
+            primary_radius_km: 主天体半径（km），供碰撞终止
                 使用。None 表示不启用碰撞检测。
             secondary_radius_km: 次天体半径（km），同上。
         """

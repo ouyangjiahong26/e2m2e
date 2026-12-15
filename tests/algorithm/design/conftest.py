@@ -10,7 +10,7 @@ deepcopy（测试可安全修改），与根 conftest 的同名函数级夹具�
 阶段 2 追加代表轨道的 session 缓存（``_corrected_*_cached``，session
 内只修正一次）+ 函数级 deepcopy 包装（``corrected_*``，供单测安全改写）。
 
-axial_l1 代表轨道已按 ADR 0037 移出默认套件：单次微分修正固有
+axial_l1 代表轨道已移出默认套件：单次微分修正固有
 ~2 min，超出默认套件可容的耗时（见 continuation/test_continuation_per_family.py）。
 """
 

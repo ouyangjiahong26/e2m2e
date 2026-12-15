@@ -22,7 +22,7 @@ pub const MIN_DISTANCE: f64 = 1e-10;
 ///
 /// 步长塌缩时本模块返回
 /// ``PropagateError::StepCollapsed("step size collapsed ...")``。FFI 边界按
-/// 错误类型翻译成 Python ``PropagationFailure``（ADR 0020 决策 2），不再
+/// 错误类型翻译成 Python ``PropagationFailure``，不再
 /// 依赖错误消息字符串做跨语言匹配。该措辞只是普通错误消息文本，可随意改写。
 const MIN_STEP: f64 = 1e-12;
 

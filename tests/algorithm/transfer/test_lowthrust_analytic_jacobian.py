@@ -264,7 +264,7 @@ def test_terminal_jacobian_matches_constraint_derivative():
 def test_analytic_jacobian_matches_numeric_solution():
     """解析与数值雅可比求得近似相同的燃料消耗。
 
-    按 ADR 0037 决策 2 缩减规模：二体点质量 + 自会合二次收敛，maxiter 由 30 减到 12 足够。
+    缩减规模：二体点质量 + 自会合二次收敛，maxiter 由 30 减到 12 足够。
     n_seg 由 4 减到 3，数值差分决策变量由 12 个减到 9 个，每次牛顿迭代的 FD 传播更少。
     """
 

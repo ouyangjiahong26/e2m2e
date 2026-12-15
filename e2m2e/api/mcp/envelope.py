@@ -1,4 +1,4 @@
-"""统一信封：MCP 传输层输出形状（ADR 0014 §4）。
+"""统一信封：MCP 传输层输出形状。
 
 所有工具调用的返回都包成 ``{status, data, error, meta}``：成功时
 ``status="ok"``、``data`` 为 Response 模型的 JSON 序列化。失败时
@@ -40,7 +40,7 @@ Envelope = dict[str, Any]
 def _to_jsonable(value: Any) -> Any:
     """把 ``model_dump(mode="python")`` 输出里的不可 JSON 化值降级转换。
 
-    MCP 是纯文本通道（sidecar 的大数组走二进制帧，ADR 0035）：Any/
+    MCP 是纯文本通道（sidecar 的大数组走二进制帧）：Any/
     任意类型字段携带的 ndarray 转嵌套 list。Orbit 成员取二进制帧约定的字段
     （states/times/period/family_type，与 sidecar 的二进制帧约定相同）。System
     按鸭子类型只原样传递 ``mu`` 标量，其余未知对象以 ``<类型名>`` 占位。总线
@@ -65,7 +65,7 @@ def _to_jsonable(value: Any) -> Any:
         return [_to_jsonable(v) for v in value]
     # 纯 Enum（ConvergenceState/FailureCause 等）须显式取值，否则落入
     # ``<类型名>`` 占位。族生成/catalog_get 响应走本降级路径，枚举值
-    # （converged 等）是软失败语义（ADR 0020）对外接口的一部分。
+    # （converged 等）是软失败语义对外接口的一部分。
     if isinstance(value, enum.Enum):
         return _to_jsonable(value.value)
     if isinstance(value, (str, int, float, bool)) or value is None:
@@ -135,7 +135,7 @@ def dispatch_tool(
     """校验参数并执行工具方法，返回 ``(原始结果, None)`` 或 ``(None, 错误信封)``。
 
     与 :func:`invoke_tool` 同一套校验与错误翻译，但不做结果的 JSON 化。
-    需要在转储前处理原始结果的传输层（如 sidecar 的二进制帧抽取，ADR 0035）
+    需要在转储前处理原始结果的传输层（如 sidecar 的二进制帧抽取）
     用这个。失败时返回错误信封，不抛异常。``extra_kwargs`` 是传输层注入的
     额外协作者（如进度回调），按方法签名过滤后并入调用关键字。
     """

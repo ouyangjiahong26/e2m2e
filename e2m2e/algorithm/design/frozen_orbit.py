@@ -147,7 +147,7 @@ def _cart2oe(state: np.ndarray, mu: float) -> dict[str, float]:
 def _cart2oe_batch(rel: np.ndarray, mu: float) -> dict[str, np.ndarray]:
     """把 ``(n, 6)`` 相对状态换算为经典根数序列（委托共享实现）。
 
-    实现随 ADR 0068 类别分支收敛到 ``e2m2e.algorithm.elements``，本函数
+    实现已收敛到 ``e2m2e.algorithm.elements``，本函数
     保留 ELFO 流程与既有测试的导入名。语义见
     :func:`e2m2e.algorithm.elements.cartesian_to_elements`。
     """

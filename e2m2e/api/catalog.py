@@ -1,11 +1,10 @@
-"""轨道库接口类：轨道记录管理与术语清单（ADR 0043、ADR 0087）。
+"""轨道库接口类：轨道记录管理与术语清单。
 
 
 ``Catalog`` 承担轨道记录管理与术语清单。驻留轨道族延拓和参数扫描通过
 ``Facade.design_orbit`` 的对象任务提交。
 MCP/CLI/sidecar 经单一工具清单到达这些方法。进程内调用方从
-``Facade().catalog`` 取实例或直接构造（ADR 0043，ADR 0014 决策 2 的
-类拆分）。
+``Facade().catalog`` 取实例或直接构造。
 """
 
 from __future__ import annotations
@@ -133,8 +132,8 @@ def _summary_kwargs(
     transfer 维度（#574）两种来源都归一在 identity 顶层：索引行直接带
     列值。记录元数据经 ``_summary_from_meta`` 从 ``scalars`` 提取后合入。
     分类学标签（#581）随 ``classification`` 走，未打标记录为 None。
-    轨道类别（ADR 0068）同走 ``classification``，未分类记录为 None。
-    族维度（ADR 0045）：``family_id``/``member_index`` 随 identity 顶层走。
+    轨道类别同走 ``classification``，未分类记录为 None。
+    族维度：``family_id``/``member_index`` 随 identity 顶层走。
     """
     return {
         "record_id": identity["record_id"],
@@ -236,7 +235,7 @@ def _sweep_grid_mode(request: OrbitSweepTaskRequest, selection: str) -> str:
     """按请求网格字段与族返回扫描主参数维度（维度互斥已在请求模型拒绝）。
 
     族 × 可用维度的适用性只经 ``OrbitSweepTaskRequest.supported_grid_dimensions``
-    判断（条件取值域公开且同源，ADR 0014 决策 8），本函数不另立规则。
+    判断（条件取值域公开且同源），本函数不另立规则。
     """
     dimensions = OrbitSweepTaskRequest.supported_grid_dimensions(selection)
     if request.amplitude_ins_km is not None:
@@ -454,7 +453,7 @@ def _family_generation_payload(
 ) -> OrbitFamilyDetails:
     """把算法层成功或软失败统一投影为接口层专属响应。
 
-    分类学标签（#581，ADR 0042）对全体成员实测打标后去重。拟周期
+    分类学标签（#581）对全体成员实测打标后去重。拟周期
     （lissajous）与不在分类学内的族按映射表为空表。
     """
     from .catalog_ingest import stamp_taxonomy_labels
@@ -497,7 +496,7 @@ def _family_generation_payload(
 
 
 class Catalog:
-    """轨道库接口类（ADR 0043 决策 2）：数据管理 + 批量生成。
+    """轨道库接口类：数据管理 + 批量生成。
 
     ``Catalog(config=Config(...))`` 构造注入配置。进程内调用方通常经
     ``Facade().catalog`` 取同一实例。``auto_ingest`` 与
@@ -519,19 +518,19 @@ class Catalog:
         """运行配置（只读视图）。"""
         return self._config
 
-    # ---- 库目录与自动入库（ADR 0031、ADR 0047，Facade 任务方法的接口）----
+    # ---- 库目录与自动入库（Facade 任务方法的接口）----
 
     def _open_catalog(self) -> CatalogStore:
         """懒打开库目录（首次使用时才产生目录副作用）。
 
         未显式指定目录（``Config(catalog_dir=...)`` 或 $E2M2E_CATALOG_DIR）
-        时报 ``CATALOG_NOT_CONFIGURED``，不建目录、不猜路径（ADR 0047）。
+        时报 ``CATALOG_NOT_CONFIGURED``，不建目录、不猜路径。
         """
         if self._config.catalog_dir is None:
             raise OrbitError(
                 "CATALOG_NOT_CONFIGURED",
                 "未指定轨道库目录：请以 Config(catalog_dir=...) 构造注入，"
-                "或设环境变量 E2M2E_CATALOG_DIR（ADR 0047：库不维护默认数据库）",
+                "或设环境变量 E2M2E_CATALOG_DIR（库不维护默认数据库）",
                 status=ConvergenceState.FAILED,
                 cause=FailureCause.INVALID_INPUT,
             )
@@ -540,10 +539,10 @@ class Catalog:
         return self._catalog_store
 
     def auto_ingest(self, builder: Callable[[], tuple[dict, dict[str, Any]] | None]) -> str | None:
-        """单条结果数据自动入库（ADR 0031 决策 8，Facade 任务方法经此接口入库）。
+        """单条结果数据自动入库（Facade 任务方法经此接口入库）。
 
         无结果数据（站保星历缺失）返回 None。入库失败抛
-        ``CATALOG_WRITE_FAILED``，不静默降级、不冒名为计算失败（ADR 0020）。
+        ``CATALOG_WRITE_FAILED``，不静默降级、不冒名为计算失败。
         """
         if not self._config.catalog_enabled:
             return None
@@ -569,7 +568,7 @@ class Catalog:
         self,
         builder: Callable[[], tuple[str, list[tuple[dict, dict[str, Any]]]] | None],
     ) -> tuple[str | None, list[str]]:
-        """族结果数据逐成员自动入库（ADR 0045：一轨一记录），返回 family_id。
+        """族结果数据逐成员自动入库（一轨一记录），返回 family_id。
 
         无结果数据（零成员）返回 None。逐条写入、无跨记录事务（决策 7）：
         中途失败时已写成员保留（诚实的部分结果）并抛
@@ -646,7 +645,7 @@ class Catalog:
             )
         )
 
-    # ---- 族生成与轨道库工具（ADR 0043 决策 2，mcp_exposed=True）----
+    # ---- 族生成与轨道库工具（mcp_exposed=True）----
 
     def _run_orbit_family_task(
         self,
@@ -865,7 +864,7 @@ class Catalog:
 
     @mcp_exposed
     def catalog_terminology(self) -> CatalogTerminologyResponse:
-        """术语清单（ADR 0044）：分类学标签图例 + orbit_class 闭值集 +
+        """术语清单：分类学标签图例 + orbit_class 闭值集 +
         orbit_family 闭值集 + transfer_type 闭值集，无参数。包版本即术语
         版本：调用方每会话取一次、升级后刷新，未知标签按可读规范串原样
         渲染。"""
@@ -896,11 +895,11 @@ class Catalog:
         request: OrbitSweepTaskRequest,
         progress_callback: ProgressCallback | None = None,
     ) -> OrbitSweepDesignResponse:
-        """参数空间扫描批量生成并入库（编排复用 ADR 0029 的 Rust 族生成）。
+        """参数空间扫描批量生成并入库（编排复用 Rust 族生成）。
 
         网格 = 族 × 平动点 × 主参数维度（一维振幅/近月点高度、能量窗口、
         lissajous 二维振幅，三选一）。月心族 direct_prograde_orbit 不带平动点维度。部分
-        参数点失败时已产出的记录保留，失败原因逐点可查（ADR 0020 软失败
+        参数点失败时已产出的记录保留，失败原因逐点可查（软失败
         语义）。
         """
         try:
@@ -1019,7 +1018,7 @@ class Catalog:
         succeeded = len(family_ids)
         soft_empty = len(points) - succeeded - failed
         message = (
-            f"扫描完成：{succeeded} 个参数点入库（逐成员记录，ADR 0045），"
+            f"扫描完成：{succeeded} 个参数点入库（逐成员记录），"
             f"{failed} 点失败，共 {len(points)} 点"
         )
         if soft_empty:

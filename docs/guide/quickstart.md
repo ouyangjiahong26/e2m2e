@@ -1,5 +1,7 @@
 # 五分钟设计出第一条轨道
 
+e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。
+
 目标：设计一条地月 L2 Halo 轨道，读懂返回值，并知道同一个工具怎么从 Python、CLI、MCP 和 sidecar 调用。
 
 ## 前置
@@ -11,17 +13,23 @@
 新建 `first_orbit.py`：
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import DesignOrbitRequest, Facade
 
 facade = Facade()
-result = facade.design_orbit(
-    orbit_type="halo",
-    collinear_point=2,
-    amplitude=30000.0,          # 面外振幅，km
-    epoch=(2024, 1, 1, 0, 0, 0.0),
-    duration=7.0 * 86400.0,     # 输出弧长，秒
-    output_step=3600.0,         # 星历采样间隔，秒
+response = facade.design_orbit(
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_design",
+            "orbit_type": "halo",
+            "collinear_point": 2,
+            "amplitude": 30000.0,          # 面外振幅，km
+            "epoch": [2024, 1, 1, 0, 0, 0.0],
+            "duration": 7.0 * 86400.0,     # 输出弧长，秒
+            "output_step": 3600.0,         # 星历采样间隔，秒
+        }
+    )
 )
+result = response.members[0].orbit
 print(result.status.name, result.cause.name)
 print(result.correction_method, result.correction_iterations)
 print(result.cr3bp_jacobi, result.initial_state)
@@ -74,11 +82,10 @@ for tool in tools:
 ### CLI
 
 ```bash
-e2m2e design-orbit --orbit-type halo --collinear-point 2 --amplitude 30000.0 \
-  --epoch '[2024,1,1,0,0,0.0]' --duration 604800 --output-step 3600
+e2m2e design-orbit --request-json '{"kind":"orbit_design","orbit_type":"halo","collinear_point":2,"amplitude":30000.0,"epoch":[2024,1,1,0,0,0.0],"duration":604800,"output_step":3600}'
 ```
 
-子命令名是工具名的下划线转连字符，参数名转 `--kebab-case`，数组按 JSON 传。返回是信封 JSON，外层固定有 `status`、`data`、`error` 与 `meta` 四个字段，成功时 `status` 为 `"ok"`，轨道是否收敛看 `data.status`。
+子命令名是工具名的下划线转连字符，普通请求模型按字段生成参数并转 `--kebab-case`，`design-orbit` 接受带 `kind` 的 `--request-json` 对象。返回是信封 JSON，外层固定有 `status`、`data`、`error` 与 `meta` 四个字段，成功时 `status` 为 `"ok"`，轨道是否收敛看 `data.status`。
 
 ### MCP
 

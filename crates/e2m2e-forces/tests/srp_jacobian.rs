@@ -1,6 +1,6 @@
 #![cfg(feature = "spice")]
 
-//! 光压力模型雅可比回归测试（ADR 0013：按物理定义验证，不用参照值文件）。
+//! 光压力模型雅可比回归测试（按物理定义验证，不用参照值文件）。
 //!
 //! 验证 `acceleration_and_jacobian` 对 SRP 与 ECOM 力模型返回的 3×3 雅可比：
 //! - 非全零（FD 差分在非退化几何下必产生非零导数）
@@ -40,7 +40,7 @@ fn load_kernels() {
     ] {
         let path = kernel_dir.join(name);
         if path.exists() {
-            // 双登记：native SPK 注册表 + CSPICE 内核池（ADR 0051）。
+            // 双登记：native SPK 注册表 + CSPICE 内核池。
             let _ = e2m2e_spice::furnish_kernel(&path.to_string_lossy());
         }
     }

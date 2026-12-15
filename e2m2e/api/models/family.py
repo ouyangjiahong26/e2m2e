@@ -95,7 +95,7 @@ _FAMILY_DEFAULT_LIBRATION_POINT: Mapping[str, int] = MappingProxyType(
 
 _FAMILY_TYPE_VALUES_TEXT = "/".join(_FAMILY_LIBRATION_POINT_RANGES)
 
-#: Lyapunov 族生成振幅包络（km），按平动点分别标定（ADR 0061、ADR 0067）。
+#: Lyapunov 族生成振幅包络（km），按平动点分别标定。
 #: 上界取族行走最后稳定成员以下的保守圆整值，与设计侧星历包络分开：
 #: 细步标定轨迹 L1 到 271803 km、L2 到 295481 km，公开上界分别取 200000
 #: 与 210000 km。L3 的固定 x0 扫描到 500000 km 仍未失效，公开上界取
@@ -109,7 +109,7 @@ _LYAPUNOV_DEFAULT_AMPLITUDE_KM: Mapping[int, tuple[float, float]] = MappingProxy
     {1: (5000.0, 40000.0), 2: (5000.0, 50000.0), 3: (5000.0, 40000.0)}
 )
 
-#: 低月轨族振幅包络（km，ADR 0068 决策 5），取顺行与逆行可达窗口
+#: 低月轨族振幅包络（km），取顺行与逆行可达窗口
 #: 的交集。顺行 direct_prograde_orbit 主族单圈分支能到约 1838 km，逆行 DRO 能到约
 #: 1812 km，下界取 2100 km。DRO 族行走在 11449 km 到顶，direct_prograde_orbit 在
 #: 11545 km 以上成员的最大月心距逼近 0.031 DU，上界取 11400 km。
@@ -125,7 +125,7 @@ _HALO_FIXED_Z0_LIMIT_KM: Mapping[int, float] = MappingProxyType(
 #: Halo 族振幅上限默认值（km），按平动点取安全上界内的标定值。
 _HALO_DEFAULT_MAX_AMPLITUDE_KM: Mapping[int, float] = MappingProxyType({1: 25000.0, 2: 30000.0})
 
-#: L4/L5 李萨如族生成振幅包络（km，ADR 0074），l4 与 l5 共用。边界来自
+#: L4/L5 李萨如族生成振幅包络（km），l4 与 l5 共用。边界来自
 #: Rust 三角分支的有界性扫描：默认 n_periods=3、最大偏离判据 1.5 倍线性
 #: 振幅和，面内/面外振幅取 40000 km 时相位网格最坏偏离比约 1.20，留有余量。
 #: 面外振幅在 L4/L5 是固定值而非扫描上界，两者共用同一包络。
@@ -134,7 +134,7 @@ _TRIANGULAR_LISSAJOUS_FAMILY_AMPLITUDE_ENVELOPE_KM = (0.0, 40000.0)
 #: Vertical 族振幅包络（km），按平动点。族参数 |vz0| 增长时面外振幅单调
 #: 增到折叠点后折返（L2 折叠点约 98 000 km，L1 在 80 000 km 处族行走
 #: 不可达），包络取 60 000 km 的保守截断。该段内 z=0 面穿越仍由法向
-#: 速度主导，分类器稳定给出 vertical_l*（标定见 ADR 0042 修订）。
+#: 速度主导，分类器稳定给出 vertical_l*。
 _VERTICAL_AMPLITUDE_ENVELOPE_KM: Mapping[int, float] = MappingProxyType({1: 60000.0, 2: 60000.0})
 
 _FAMILY_COMMON_FIELDS = frozenset({"orbit_type", "libration_point", "n_orbits"})
@@ -502,8 +502,8 @@ class OrbitFamilySpec(_ApiModel):
             ranges["max_amplitude_km"] = NumericRange(-limit, limit, excluded_values=(0.0,))
         elif selection == "lissajous":
             if point in (4, 5):
-                # 三角点族生成按 CR3BP 有界性扫描标定（ADR 0074），与设计侧
-                # 星历修正包络（ADR 0071）分开。
+                # 三角点族生成按 CR3BP 有界性扫描标定，与设计侧
+                # 星历修正包络分开。
                 amp_range = NumericRange(
                     *_TRIANGULAR_LISSAJOUS_FAMILY_AMPLITUDE_ENVELOPE_KM,
                     minimum_inclusive=False,
@@ -518,14 +518,14 @@ class OrbitFamilySpec(_ApiModel):
             ranges["phase_in"] = NumericRange(0.0, 1.0)
             ranges["phase_out"] = NumericRange(0.0, 1.0)
         elif selection == "dro":
-            # 族生成按 CR3BP 族覆盖标定（ADR 0061）。轨道设计的振幅包络
+            # 族生成按 CR3BP 族覆盖标定。轨道设计的振幅包络
             # 另按星历修正可达域标定，两者不共用同一个上限。
             amp_range = NumericRange(1737.0, 480000.0)
             ranges["min_amplitude_km"] = amp_range
             ranges["max_amplitude_km"] = amp_range
         elif selection == "direct_prograde_orbit":
             # 族生成按主族单圈分支的 CR3BP 覆盖标定，与设计侧 27000 km
-            # 上限分开（ADR 0061 修订，#861）。
+            # 上限分开（#861）。
             amp_range = NumericRange(1737.0, 27500.0)
             ranges["min_amplitude_km"] = amp_range
             ranges["max_amplitude_km"] = amp_range
@@ -733,7 +733,7 @@ class OrbitFamilySpec(_ApiModel):
                 )
             if self.match_tolerance_km is None:
                 self.match_tolerance_km = 50.0 if sel == "horseshoe" else 20.0
-        # 用公开范围接口校验取值（ADR 0014 决策 8：校验器与接口共用一份规则）
+        # 用公开范围接口校验取值（校验器与接口共用一份规则）
         for field, numeric_range in ranges.items():
             value = getattr(self, field)
             if value is not None and not numeric_range.contains(value):
@@ -789,7 +789,7 @@ class OrbitFamilyDetails(_ApiModel, OrbitFamily):
     )
     taxonomy_labels: list[str] = Field(
         default_factory=list,
-        description="分类学标签（ADR 0042）：全体成员实测 primary 标签的去重集合"
+        description="分类学标签：全体成员实测 primary 标签的去重集合"
         "（规范字符串）。lissajous 等不在分类学内的族为空表",
     )
     member_taxonomy_labels: list[str | None] = Field(
@@ -800,7 +800,7 @@ class OrbitFamilyDetails(_ApiModel, OrbitFamily):
     generated_members: int
     family_id: str | None = Field(
         default=None,
-        description="生成批次标识（ADR 0045）：成员已逐条入库，整族经"
+        description="生成批次标识：成员已逐条入库，整族经"
         " catalog_query(family_id=…) 查询。库关闭或无成员产出时为 None",
     )
     record_ids: list[str] = Field(

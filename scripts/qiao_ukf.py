@@ -563,7 +563,7 @@ def first_divergence_index(
 def main(argv: Sequence[str] | None = None) -> int:
     """打印参照数据中可恢复的量与不重放的范围，不判定通过或失败。
 
-    EPH/PARAM 的 err_km、diverged 与 diverge_day 属 ADR 0055 的 ⑦ 类
+    EPH/PARAM 的 err_km、diverged 与 diverge_day 属 ⑦ 类
     结果性数据，这里只打印供人工对照，不给阈值，也不作为任何测试的断言
     基准。
     """

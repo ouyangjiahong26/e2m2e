@@ -1,4 +1,4 @@
-//! CR3BP 多项式流（微分代数传播）内核（issue #786，ADR 0059）。
+//! CR3BP 多项式流（微分代数传播）内核（issue #786）。
 //!
 //! 多项式流：把初值六分量偏差 delta 作为 DA 变量（变量 1..=6 对应
 //! delta x, delta y, delta z, delta vx, delta vy, delta vz），初值多项式取恒等映射

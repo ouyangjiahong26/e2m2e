@@ -1,10 +1,9 @@
 """e2m2e 命令入口。
 
-工具子命令与 MCP 工具面对称（ADR 0014 决策 5，#602）：每个
+工具子命令与 MCP 工具面对称（#602）：每个
 `mcp_exposed` 且已实现的 Facade 方法都有一个同名子命令（下划线转连
 字符），参数从同一份 Pydantic 请求模型生成，输出是同一个统一信封。
-部署入口：mcp-serve（MCP 部署薄包装）、serve-stdio（GUI sidecar 入口，
-ADR 0035）。
+部署入口：mcp-serve（MCP 部署薄包装）、serve-stdio（GUI sidecar 入口）。
 
 约定：信封 JSON 写 stdout。进度与 argparse 用法错误写 stderr。信封
 `status=ok` 退出码 0，`error` 非 0。长任务工具改跑 worker 子进程
@@ -116,7 +115,7 @@ def _add_field_option(parser: argparse.ArgumentParser, name: str, field: Any) ->
 def _build_tool_subparser(
     sub: argparse._SubParsersAction, facade: Facade, command: str, info: ToolInfo
 ) -> None:
-    # 属主解析跨暴露类（ADR 0043）：方法可能定义在 Facade 或 Catalog 类上。
+    # 属主解析跨暴露类：方法可能定义在 Facade 或 Catalog 类上。
     method = resolve_tool_method(facade, info.name)
     if method is None:  # pragma: no cover - 清单与方法同源，防御分支
         raise LookupError(f"工具清单条目无属主：{info.name}")
@@ -145,7 +144,7 @@ def build_parser(facade: Facade | None = None) -> argparse.ArgumentParser:
     """
     parser = argparse.ArgumentParser(
         prog="e2m2e",
-        description="e2m2e 命令行（地月空间转移轨道设计库）。工具子命令与 MCP 工具面同源对称",
+        description="e2m2e 命令行（地月空间工具集）。工具子命令与 MCP 工具面同源对称",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -155,7 +154,7 @@ def build_parser(facade: Facade | None = None) -> argparse.ArgumentParser:
     )
     sub.add_parser(
         "serve-stdio",
-        help="启动 GUI sidecar（stdio JSON 行 + 二进制帧，ADR 0035），供 Tauri 壳驱动",
+        help="启动 GUI sidecar（stdio JSON 行 + 二进制帧），供 Tauri 壳驱动",
     )
 
     if facade is not None:

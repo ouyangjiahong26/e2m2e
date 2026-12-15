@@ -1,6 +1,6 @@
 """星历数据提供者抽象：对上层屏蔽数据来源（SPICE/r2s2）。
 
-ADR 0015：时间尺度并入 EphemerisProvider（不单独 TimeSystem 类）。三类
+时间尺度并入 EphemerisProvider（不单独 TimeSystem 类）。三类
 方法：时间（utc_to_tdb/et_to_utc/utc_to_tai/tai_to_tt/tt_to_tdb/
 jd_tdb_to_et）、状态（body_position/body_state/body_rotation）、帧
 （pxform），单点 + 批量。
@@ -11,7 +11,7 @@ jd_tdb_to_et）、状态（body_position/body_state/body_rotation）、帧
   （句柄管理 + TT 与 TDB 换算）。
 
 批量方法（body_states/body_positions 等）为后续 Rust 注入数据预留接口，
-当前为占位（ADR 0011：未实现能力保留占位 + NotImplementedError）。
+当前为占位（未实现能力保留占位 + NotImplementedError）。
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ class EphemerisProvider:
     样条表）从批量查询构建。
     """
 
-    # ---- 时间（TDB 作动力学统一时间，ADR 0015）----
+    # ---- 时间（TDB 作动力学统一时间）----
 
     def utc_to_tdb(self, utc: str) -> float:
         """由 UTC 换算为 TDB（ET 秒）。"""

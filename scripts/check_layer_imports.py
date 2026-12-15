@@ -1,4 +1,4 @@
-"""五层依赖方向检查（ADR 0012，经 ADR 0039 修订）。
+"""五层依赖方向检查。
 
 硬规则：
 - ``api/`` 不 import ``tools/``
@@ -38,7 +38,7 @@ PACKAGE_FORBIDDEN: list[tuple[str, str]] = [
 # 全部层名（含不作为受检源、但作为禁入目标的层）
 _ALL_LAYERS = frozenset({"data", "algorithm", "api", "tools", "integrators"})
 
-# 包根模块：自身不得 import 任何层（共享内核叶 + 数值层门面，ADR 0039）
+# 包根模块：自身不得 import 任何层（共享内核叶 + 数值层门面）
 _ROOT_NO_LAYER_MODULES = frozenset({"exceptions", "status", "spice_ext", "integrators"})
 
 # 豁免的包根模块：组合根（装配全部层）与由 build.rs 维护的入库常量模块

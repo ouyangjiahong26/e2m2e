@@ -1,7 +1,7 @@
 """公开数据模型（Pydantic，全手写）子包。
 
 输入/输出/错误模型按主题拆分在各子模块（#750），经本 ``__init__`` 逐名
-re-export，公开导入路径 ``e2m2e.api.models`` 不变（ADR 0014 修订）。
+re-export，公开导入路径 ``e2m2e.api.models`` 不变。
 输入/输出/错误模型精雕参数单位、默认值、取值域。Pydantic 只在
 api/ 边界，算法层用 numpy/dataclass。每个 Facade 方法一个
 Request/Response，外加统一错误模型 ``OrbitError``。

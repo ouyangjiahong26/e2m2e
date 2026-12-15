@@ -23,8 +23,8 @@
         - \\sum_k \\frac{\\mu_k}{|\\xi - x_k|^3}(\\xi - x_k)
 
 其中 :math:`\\mu_E = GM_E t_c^2/l^{*3}`、:math:`\\mu_M = GM_M t_c^2/l^{*3}` 与
-:math:`\\mu_k = GM_k t_c^2/l^{*3}`，GM 一律取已加载星历内核的取值（ADR 0048 决策
-1），由 ``EPPRFrameModel`` 经 ``SPICEManager.get_gm`` 随帧量给出。帧量模型不带 SPICE
+:math:`\\mu_k = GM_k t_c^2/l^{*3}`，GM 一律取已加载星历内核的取值，
+由 ``EPPRFrameModel`` 经 ``SPICEManager.get_gm`` 随帧量给出。帧量模型不带 SPICE
 时没有星历 GM，取 CR3BP 约定 :math:`GM_E t_c^2/l^{*3} = 1 - \\mu`、
 :math:`GM_M t_c^2/l^{*3} = \\mu`。``mu`` 只决定两主星的无量纲位置与质心偏移，不定
 GM。默认内核 de440s 的 GM 取自 DE440，与 CR3BP 的 DE421 基准并存时两主星无量纲 GM
@@ -141,7 +141,7 @@ class EPPRDynamics(Dynamics):
         r2 = position - np.array([1.0 - mu, 0.0, 0.0])
         r1_norm = max(float(np.linalg.norm(r1)), self.MIN_DISTANCE)
         r2_norm = max(float(np.linalg.norm(r2)), self.MIN_DISTANCE)
-        # 两主星的 GM 跟随已加载星历内核的取值（ADR 0048 决策 1），与第三体同式换算。
+        # 两主星的 GM 跟随已加载星历内核的取值，与第三体同式换算。
         # 帧量快照不带星历 GM 时退回 CR3BP 约定。mu 只定两主星的位置，不定 GM。
         primaries_gm = frame_state.ephemeris_primaries_gm()
         if primaries_gm is None:

@@ -5,7 +5,7 @@
     .venv/bin/python scripts/calibrate_triangular_design_envelope.py \
         --amplitudes 1000 2000 5000
 
-扫描方式与 ADR 0071 的声明策略一致：orbit_type 取 l4 与 l5，
+扫描方式与振幅窗口的声明策略一致：orbit_type 取 l4 与 l5，
 amplitude_out 固定为缺省 6000 km，phase 用缺省 0，epoch 用缺省，
 duration 与 output_step 用请求缺省（l4/l5 的 duration 缺省为一年
 31557600 s，与包络声明覆盖纯缺省请求的约定一致。--duration-days

@@ -23,7 +23,7 @@ class ControlOrbitRequest(_ApiModel):
     字段与算法层业务参数一一对应。运行时参数（spice/kernel_dir/n_workers/
     seed）由 Facade 注入，不进模型。默认值、单位与算法层签名一致。
 
-    输入源二选一（ADR 0031）：``input_ephemeris`` 直接给星历，或
+    输入源二选一：``input_ephemeris`` 直接给星历，或
     ``input_record_id`` 引用库中记录（取其星历段，站保结果记录自动以
     ``source_record_id`` 指向该记录，谱系跨进程不断）。
     """
@@ -191,5 +191,5 @@ class ControlOrbitResponse(ResultResponse):
     )
     record_id: str | None = Field(
         default=None,
-        description="结果数据自动入库的记录 id（ADR 0031）。库关闭或无结果数据时为 None",
+        description="结果数据自动入库的记录 id。库关闭或无结果数据时为 None",
     )

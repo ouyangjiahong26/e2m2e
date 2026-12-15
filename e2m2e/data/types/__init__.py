@@ -1,9 +1,9 @@
 """通用数据类型：状态向量、时间类型、轨道容器、轨迹容器。
 
 State/Epoch 是类型别名（单值用别名）。Orbit/EphemerisTable/NominalOrbit 是
-真容器类（多字段或多列用类）。算法层保持 numpy 不强制包装（ADR 0011）。
+真容器类（多字段或多列用类）。算法层保持 numpy 不强制包装。
 
-实现状态：已迁移（ADR 0011 第 1 批）。``Orbit``/``OrbitFamily`` 自
+实现状态：已迁移。``Orbit``/``OrbitFamily`` 自
 ``core/orbit.py`` 迁入。``EphemerisTable`` 自 ``io/ephemeris.py`` 迁入。
 ``NominalOrbit`` 为新类型（FR1 与 FR2 之间交接数据的容器）。Floquet 模态基表、
 对偶基表、插值器是可选注入点，前两者的包内实现见 ``proximity``，

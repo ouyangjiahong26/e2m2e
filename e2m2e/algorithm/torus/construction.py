@@ -17,7 +17,7 @@ phi+rho 处（invariance），参数化与纯旋转共轭（conjugacy）。未�
 从小振幅起的同伦阶梯把解逐级带到目标振幅。
 
 振幅按环面相对种子轨道的最大法向偏离（月球距离单位）参数化。术语见
-GLOSSARY.md 的拟周期不变环面一节，决策与定义见 ADR 0063。
+GLOSSARY.md 的拟周期不变环面一节。
 """
 
 from __future__ import annotations

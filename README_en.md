@@ -15,18 +15,20 @@
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![cislunarspace.cn](https://img.shields.io/badge/cislunarspace.cn-guide-16213e)](https://cislunarspace.cn)
 
-e2m2e is a cislunar algorithm toolkit. It combines Python task orchestration, Rust numerical computation, and SPICE ephemeris data behind one interface for orbit design, propagation, transfers, station keeping, coordinate transforms, and orbit catalogs.
+e2m2e is a cislunar toolset that hosts the algorithms needed for tasks in cislunar space. Whenever a task takes place in cislunar space, the algorithms and capabilities it needs can be found in e2m2e and combined by task, implemented in a stable and high-fidelity way.
 
 The main entry point is `Facade`. The same tools are available through the CLI, MCP, and GUI sidecar. All four entry points share one tool inventory and one set of request models, so parameter documentation is not maintained separately.
 
 ## Scope
 
-e2m2e is intended for developers who need cislunar orbit algorithms from Python, a command line, or an MCP client. Its main capabilities include:
+e2m2e is intended for developers who need algorithms for cislunar space tasks from Python, a command line, or an MCP client. Its main capabilities include:
 
 - CR3BP orbit design and family generation, including Halo, NRHO, DRO, Lyapunov, Lissajous, low-lunar, and near-Earth orbit types.
 - Ephemeris correction, propagation, state transition matrices, event detection, and high-fidelity force models.
-- Lambert, low-energy transfer.
+- Cislunar and geocentric transfer design, covering Lambert, Hohmann, lunar gravity assist, weak stability boundary, patched conic, and continuous low thrust.
 - Station-keeping simulation, spacetime coordinate transforms, and orbit catalogs.
+
+Cislunar partition analysis, the HJB and level-set toolchain, and interplanetary gravity assists and low-thrust preliminary design are maintained in separate repositories: [e2m2e-spatiography](https://github.com/ouyangjiahong26/e2m2e-spatiography), [e2m2e-hjb](https://github.com/ouyangjiahong26/e2m2e-hjb), and [e2m2e-interplanetary](https://github.com/ouyangjiahong26/e2m2e-interplanetary).
 
 Supported use of e2m2e requires preparing SPICE kernels as described in the installation guide.
 
@@ -65,18 +67,24 @@ scoop install make
 The following call designs a cislunar L2 Halo orbit and propagates it for 7 days:
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import DesignOrbitRequest, Facade
 
 result = Facade().design_orbit(
-    orbit_type="halo",
-    collinear_point=2,
-    amplitude=30000.0,
-    epoch=[2024, 1, 1, 0, 0, 0.0],
-    duration=7.0 * 86400.0,
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_design",
+            "orbit_type": "halo",
+            "collinear_point": 2,
+            "amplitude": 30000.0,
+            "epoch": [2024, 1, 1, 0, 0, 0.0],
+            "duration": 7.0 * 86400.0,
+        }
+    )
 )
 
-print(result.status)
-print(result.initial_state)
+orbit = result.members[0].orbit
+print(orbit.status)
+print(orbit.initial_state)
 ```
 
 `initial_state` is the ephemeris-corrected GCRS state at the requested epoch, in km and km/s. The documentation reference pages describe the full response model, valid ranges, and failure states.
@@ -143,7 +151,7 @@ The documentation site is organized by task and covers installation, orbit desig
 make docs
 ```
 
-Architecture decisions are in [docs/adr/](docs/adr/), domain terms are in [GLOSSARY.md](GLOSSARY.md), and the [repository tour](docs/guide/concepts.md) is a good starting point for reading the source.
+Architecture conventions are in [docs/conventions.md](docs/conventions.md), domain terms are in [GLOSSARY.md](GLOSSARY.md), and the [repository tour](docs/guide/concepts.md) is a good starting point for reading the source.
 
 The layers are: `e2m2e/data/` provides constants and kernel data, the Rust crates provide numerical paths, `e2m2e/algorithm/` orchestrates domain problems, and `e2m2e/api/` defines the caller boundary.
 

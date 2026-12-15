@@ -15,18 +15,20 @@
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![cislunarspace.cn](https://img.shields.io/badge/cislunarspace.cn-%E5%9C%B0%E6%9C%88%E7%A9%BA%E9%97%B4%E5%85%A5%E9%97%A8%E6%8C%87%E5%8D%97-16213e)](https://cislunarspace.cn)
 
-e2m2e 是一个地月空间算法工具集。它把 Python 的任务编排、Rust 的数值计算和 SPICE 星历数据接在同一套接口上，用于轨道设计、传播、转移、轨道保持、坐标转换和轨道库。
+e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。只要任务发生在地月空间，所需算法和能力都可以在 e2m2e 中找到并按任务组合，并以稳定、高保真的方式实现。
 
 主要调用入口是 `Facade`。同一套工具也可以通过 CLI、MCP 或 GUI sidecar 使用。四种入口共享工具清单和请求模型，因此参数说明不需要分别维护。
 
 ## 适用范围
 
-适合需要在 Python 程序、命令行或 MCP 客户端中调用地月轨道算法的开发者。主要能力包括：
+适合需要在 Python 程序、命令行或 MCP 客户端中调用地月空间任务算法的开发者。主要能力包括：
 
 - CR3BP 轨道设计和轨道族生成，包括 Halo、NRHO、DRO、Lyapunov、Lissajous、低月轨和近地轨道等类型。
 - 星历修正、轨道传播、状态转移矩阵、事件检测和高保真力模型。
-- Lambert、低能量转移。
+- 地月与地心转移设计，覆盖 Lambert、霍曼、月借力、弱稳定边界、圆锥曲线拼接与连续小推力。
 - 轨道保持仿真、时空坐标转换和轨道 catalog。
+
+地月空间分区分析、HJB 与水平集工具链、行星际借力与低推力预设计分别由独立仓库 [e2m2e-spatiography](https://github.com/ouyangjiahong26/e2m2e-spatiography)、[e2m2e-hjb](https://github.com/ouyangjiahong26/e2m2e-hjb) 与 [e2m2e-interplanetary](https://github.com/ouyangjiahong26/e2m2e-interplanetary) 维护。
 
 e2m2e 的受支持使用方式要求先按安装指南准备 SPICE 内核。
 
@@ -65,18 +67,24 @@ scoop install make
 下面的调用设计一条地月 L2 Halo 轨道，并传播 7 天：
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import DesignOrbitRequest, Facade
 
 result = Facade().design_orbit(
-    orbit_type="halo",
-    collinear_point=2,
-    amplitude=30000.0,
-    epoch=[2024, 1, 1, 0, 0, 0.0],
-    duration=7.0 * 86400.0,
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_design",
+            "orbit_type": "halo",
+            "collinear_point": 2,
+            "amplitude": 30000.0,
+            "epoch": [2024, 1, 1, 0, 0, 0.0],
+            "duration": 7.0 * 86400.0,
+        }
+    )
 )
 
-print(result.status)
-print(result.initial_state)
+orbit = result.members[0].orbit
+print(orbit.status)
+print(orbit.initial_state)
 ```
 
 `initial_state` 是星历修正后的历元 GCRS 状态，单位为 km 和 km/s。完整响应模型、参数范围和失败状态见文档站参考页。
@@ -143,7 +151,7 @@ sidecar 与 MCP、CLI 使用相同的工具元数据和文本信封。大数组�
 make docs
 ```
 
-架构决策见 [docs/adr/](docs/adr/)，术语见 [GLOSSARY.md](GLOSSARY.md)。源码阅读可以从 [仓库导读](docs/guide/concepts.md) 开始。
+架构约定见 [docs/conventions.md](docs/conventions.md)，术语见 [GLOSSARY.md](GLOSSARY.md)。源码阅读可以从 [仓库导读](docs/guide/concepts.md) 开始。
 
 仓库中的分层关系是：`e2m2e/data/` 提供常数和内核数据，Rust crates 承担数值路径，`e2m2e/algorithm/` 编排领域问题，`e2m2e/api/` 提供调用边界。
 

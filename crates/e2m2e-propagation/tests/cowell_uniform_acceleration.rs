@@ -1,4 +1,4 @@
-//! Cowell 匀加速精确再现（ADR 0013：按定义验证）。
+//! Cowell 匀加速精确再现（按定义验证）。
 //!
 //! 匀加速运动 x'' = a_0 有解析解 x(t) = x_0 + v_0 t + ½ a_0 t^2。
 //! Cowell 积分的核心特征是对二次多项式的精确再现。若加速度为常数，
@@ -8,7 +8,7 @@
 //! nabla^j a 在 a=const 时为零，故 h^2·q_0·a = h^2·a，sum_{j >= 1} q_j·nabla^j a = 0。
 //! 结合 x_{n+1} = 2x_n - x_{n-1} + h^2a 精确满足匀加速运动的封闭解。
 //!
-//! # ADR 0013
+//! # 验证策略
 //! 匀加速运动的封闭解是二次多项式的“定义”，不依赖任何外部软件或参照数据文件。
 
 use e2m2e_propagation::cowell::{cowell_step, COWELL_HISTORY_LEN};

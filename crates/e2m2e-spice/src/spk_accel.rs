@@ -8,7 +8,7 @@
 //! 加载内核（与 Python spiceypy 双 furnsh），运行时直接调本模块函数。
 
 /// 非 strict 缓存 miss 时改用的星历查询：走 [`crate::spice_ffi::spkezr`]
-/// （ADR 0051 纯 Rust 后端），返回类型保持 `cspice_rs::Error` 以不改动调用方
+/// （纯 Rust 后端），返回类型保持 `cspice_rs::Error` 以不改动调用方
 /// 签名，错误字段直接构造，详情放 explanation/long_message。
 fn fallback_spkezr(target: &str, et: f64, observer: &str) -> Result<[f64; 3], cspice_rs::Error> {
     let (state, _lt) =
@@ -53,7 +53,7 @@ pub fn third_body_acceleration(
     debug_assert_eq!(sc_pos.len(), 3, "sc_pos must have length 3");
 
     // 优先查星历缓存（strict 模式下 miss 即硬 Err，禁止改走星历查询，
-    // 非 strict 时 miss 不报错，改用 spice_ffi::spkezr 纯 Rust 后端，ADR 0051），
+    // 非 strict 时 miss 不报错，改用 spice_ffi::spkezr 纯 Rust 后端），
     // 消除每步 FFI 跨界。
     let r_ob = match crate::ephem_cache::lookup_body_position(target, observer, et) {
         Ok(Some(pos)) => pos,

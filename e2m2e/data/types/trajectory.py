@@ -1,9 +1,9 @@
 """轨迹数据容器：EphemerisTable（通用星历容器）与 NominalOrbit（标称轨道容器）。
 
-- ``EphemerisTable``：UTC + GCRS 位置 km/速度 m/s + 会合系位置，通用容器（ADR 0011
-  迁移，源：``io/ephemeris.py``）。文本格式 parse/read/write 函数与本容器同生命周期，
+- ``EphemerisTable``：UTC + GCRS 位置 km/速度 m/s + 会合系位置，通用容器
+  （源：``io/ephemeris.py``）。文本格式 parse/read/write 函数与本容器同生命周期，
   不作独立脚本。
-- ``NominalOrbit``：FR1 与 FR2 之间交接数据的容器（ADR 0015）。容器只保证等间距
+- ``NominalOrbit``：FR1 与 FR2 之间交接数据的容器。容器只保证等间距
   历元状态表。``floquet_basis``、``projection_factors``、``interpolator``
   三个字段是可选注入点，前两者的包内实现见 ``proximity``（#843），
   插值器未实现，设计流程不自动填充。

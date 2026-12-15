@@ -2,7 +2,7 @@
 
 只留数据（EOP 文件、闰秒表、GMAT 夹具）。转换算法在
 ``algorithm/coordinate/`` （强化现有 Axes/Origin/CoordinateSystem 抽象，不新增
-Frame 抽象，见 ADR 0015）。
+Frame 抽象）。
 
 - ``eop.py``：EOP 文件解析（源 ``core/coordinate/gmat_eop.py``）。
 - ``leap_seconds.py``：闰秒表（源 ``core/coordinate/gmat_eop.py`` 闰秒部分）。

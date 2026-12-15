@@ -1,4 +1,4 @@
-//! 星历缓存无内核正确性测试（ADR 0013：按定义验证，不用参照数据文件）。
+//! 星历缓存无内核正确性测试（按定义验证，不用参照数据文件）。
 //!
 //! # 测试策略
 //! 通过 [`EphemCache::from_raw_grids`] 用合成数据构造缓存，验证：
@@ -356,7 +356,7 @@ fn test_cache_miss_returns_none() {
 
 #[test]
 fn test_enabled_cache_miss_is_error() {
-    // ADR 0020 决策 4：enable_ephem_cache 显式开启后，miss（区间外/缺 target）
+    // enable_ephem_cache 显式开启后，miss（区间外/缺 target）
     // 一律报错，不再静默改用 cspice。未启用缓存才返回 Ok(None)，此时改用 cspice
     // 是合法路径。
     let _guard = lock();

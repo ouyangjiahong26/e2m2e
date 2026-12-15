@@ -316,7 +316,7 @@ impl EphemCache {
         for (target, observer) in bodies {
             let mut states = Vec::with_capacity(n);
             for &et in &t_grid {
-                // 纯 Rust 后端（ADR 0051）：spkezr 内部走 native_spk，零 FFI。
+                // 纯 Rust 后端：spkezr 内部走 native_spk，零 FFI。
                 let (state, _lt) = crate::spice_ffi::spkezr(target, et, "J2000", "NONE", observer)
                     .map_err(|e| SpiceFfiError::Failed(format!("native spkezr: {e}")))?;
                 states.push(state);
@@ -348,7 +348,7 @@ impl EphemCache {
 
         // ── 采集 ET 转 UTC 原始网格 ──
         // 供需要日历量的力模型（NRLMSISE-00）在并行传播区零 cspice 取值：
-        // 采样在 enable 时单线程完成，热循环只查内存表（ADR 0016 的并行区
+        // 采样在 enable 时单线程完成，热循环只查内存表（并行区
         // 零 cspice 保证因此对这类力模型同样成立）。
         let mut utc_seconds = Vec::with_capacity(n);
         for &et in &t_grid {
@@ -554,7 +554,7 @@ static CACHE: RwLock<Option<EphemCache>> = RwLock::new(None);
 /// strict 模式标记（`StrictGuard` RAII 管理，打靶并行区开启）：并行区内即使
 /// 缓存未启用也硬失败，保证零 cspice（并行区 cspice 是内核池损坏/panic 的
 /// 根源）。缓存已启用后的 miss（区间外/缺 target）不受本标记控制，一律
-/// 返回 `Err`（ADR 0020 决策 4）。本标记只对“未启用缓存”场景额外生效。
+/// 返回 `Err`。本标记只对“未启用缓存”场景额外生效。
 static STRICT: AtomicBool = AtomicBool::new(false);
 
 /// RAII：作用域内开启 strict 缓存模式，Drop 时恢复原值。
@@ -604,7 +604,7 @@ pub fn disable() {
 /// 当前是否处于 strict 缓存模式（`StrictGuard` 作用域内）。
 ///
 /// 供力模型上层区分“缓存未启用且禁止改用 cspice”（strict 区硬失败）与普通
-/// SPICE 失败，两者都不带缓存窗口，只能靠本状态分辨（ADR 0020 决策 4）。
+/// SPICE 失败，两者都不带缓存窗口，只能靠本状态分辨。
 pub fn strict_enabled() -> bool {
     strict()
 }
@@ -620,8 +620,8 @@ pub fn enabled_span() -> Option<(f64, f64)> {
 
 /// 缓存 key 归一化：NAIF ID 字符串（如 "301"）转名字（"MOON"）。
 /// ``to_rust_spec`` 把天体名转成 ID 字符串传给 ``spkezr``（本地解析名字对应的 ID），
-/// 而 ``enable_ephem_cache`` 侧用名字作 key。enable 后 miss 即硬失败
-/// （ADR 0020 决策 4），key 不一致必须在查询侧收敛，不能静默改用 cspice。
+/// 而 ``enable_ephem_cache`` 侧用名字作 key。enable 后 miss 即硬失败，
+/// key 不一致必须在查询侧收敛，不能静默改用 cspice。
 fn normalize_body_name(name: &str) -> &str {
     if let Ok(id) = name.parse::<i32>() {
         if let Some(canonical) = crate::spice_ffi::id_to_name(id) {
@@ -661,7 +661,7 @@ pub fn lookup_utc_calendar(et: f64) -> Result<Option<(i32, u16, f64)>, CacheMiss
 
 /// 查天体位置。缓存未启用（``enable_ephem_cache`` 未调用）时返回 `Ok(None)`
 /// （调用方改用 cspice，合法路径）。启用后 miss（区间外 / 目标不在预采样
-/// 列表）一律返回 `Err`（ADR 0020 决策 4：enable 是用户要求缓存的信号，
+/// 列表）一律返回 `Err`（enable 是用户要求缓存的信号，
 /// enable 后 miss 就是错误，不静默改用 cspice）。``StrictGuard`` 仅对
 /// “未启用缓存” 场景额外生效（保证并行区零 cspice）。
 pub fn lookup_body_position(
@@ -844,7 +844,7 @@ mod tests {
     }
 
     /// `lookup_utc_calendar` 的三态语义：未启用（strict / 非 strict）、无 UTC 表、
-    /// 越界。ADR 0016 的并行区零 cspice 就靠“strict 下未启用即硬失败”这一条。
+    /// 越界。并行区零 cspice 就靠“strict 下未启用即硬失败”这一条。
     ///
     /// 本用例读写进程级缓存，故把三种情形合并为一个用例，并依赖同模块其余用例
     /// 都是纯数值（不访问全局状态）。

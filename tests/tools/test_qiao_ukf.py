@@ -1,9 +1,9 @@
 """``scripts/qiao_ukf.py`` 的数值与参照数据检查测试。
 
-qiao 的参照数据属 ADR 0055 的 ⑦ 类结果性数据。本文件只用它检查解析、META
+qiao 的参照数据属结果性数据。本文件只用它检查解析、META
 输入、观测序列与 Q 构造，不对 err_km、diverged、diverge_day 等结果列作
 断言。结果列的人工对照由 ``scripts/qiao_ukf.py`` 的命令行输出打印，只供
-人工查看，不给阈值与判定（ADR 0066）。
+人工查看，不给阈值与判定。
 
 完整闭环重放需要 qiao 的传播器与测站架构，不在本文件覆盖范围内。
 """
@@ -400,7 +400,7 @@ def test_load_golden_rejects_unknown_section(tmp_path: Path) -> None:
 def test_qiao_golden_metadata_and_observation_schedule() -> None:
     """检查参照数据的 META 输入、观测序列与离散 Q。
 
-    参照数据是 ADR 0055 的 ⑦ 类结果性数据，只在设置 ``QIAO_UKF_GOLDEN``
+    参照数据是结果性数据，只在设置 ``QIAO_UKF_GOLDEN``
     时运行。这里只断言场景输入与 Q 构造，不对结果列作断言。
     """
     assert _GOLDEN_PATH is not None

@@ -20,7 +20,7 @@ Rust 扩展已随 ``make dev`` 构建。
 弧长决定频率分辨率：面内长周期峰 omega_l approx 0.2982 与零频只隔约两个频点，窗泄漏会把
 峰位抬偏，L4 实测 180 天弧 +0.17%、365 天 +0.07%、730 天 +0.02%（分辨率依次
 0.15、0.075、0.037 rad/TU）。诊断弧因此设 180 天下限。近 1:1 共振（omega_v 比 omega_s
-高 4.77%）是动力学风险，收窄 KAM 收敛域（ADR 0075），与谱分辨无关。
+高 4.77%）是动力学风险，收窄 KAM 收敛域，与谱分辨无关。
 """
 
 from __future__ import annotations
@@ -401,10 +401,10 @@ def main() -> None:
 
     print(
         "\n包络：l4 的 amplitude_in 为 (0, 100000] km，l5 为 (0, 95000] km，"
-        "两者共用 amplitude_out 的 (0, 76000] km（ADR 0071）。"
+        "两者共用 amplitude_out 的 (0, 76000] km。"
     )
     print(
-        "近 1:1 共振（omega_v 比 omega_s 高 4.77%）收窄 KAM 收敛域（ADR 0075），是动力学风险，"
+        "近 1:1 共振（omega_v 比 omega_s 高 4.77%）收窄 KAM 收敛域，是动力学风险，"
         "与频率谱分辨无关。"
     )
 

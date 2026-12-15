@@ -12,8 +12,8 @@ description = "SPICE FFI bindings for e2m2e"
 name = "e2m2e_spice"
 crate-type = ["rlib"]
 
-# 本 crate 即 SPICE FFI 绑定，CSPICE 是无条件依赖，没有可关闭的 feature
-# （ADR 0076）。CSPICE 由 scripts/download_cspice.py 提供（CSPICE_DIR）。
+# 本 crate 即 SPICE FFI 绑定，CSPICE 是无条件依赖，没有可关闭的 feature。
+# CSPICE 由 scripts/download_cspice.py 提供（CSPICE_DIR）。
 
 [dependencies]
 cspice-rs = { workspace = true }

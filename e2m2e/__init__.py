@@ -1,11 +1,11 @@
 """
-e2m2e - Earth to Moon, Moon to Earth Transfer Orbit Design Library
+e2m2e - Earth to Moon, Moon to Earth: cislunar toolset
 
 [English]
 
-A Python library for designing and analyzing cislunar transfer orbits,
-focused on orbit dynamics in the Circular Restricted Three-Body Problem
-(CR3BP). Five-layer architecture (ADR 0011): data/ (data layer), crates/
+A cislunar toolset that hosts the algorithms needed for tasks in cislunar
+space, focused on orbit dynamics in the Circular Restricted Three-Body
+Problem (CR3BP). Five-layer architecture: data/ (data layer), crates/
 (numerical layer), algorithm/ (algorithm layer), api/ (interface layer),
 tools/ (tools layer).
 
@@ -14,8 +14,8 @@ orbit prediction, spacetime coordinate conversion.
 
 [简体中文]
 
-一个用于设计和分析地月空间转移轨道的Python库，专注于圆型限制性三体问题
-（CR3BP）中的轨道动力学。五层架构（ADR 0011）：data/（数据层）、crates/
+一个地月空间工具集，承载地月空间各类任务所需的算法，专注于圆型限制性三体问题
+（CR3BP）中的轨道动力学。五层架构：data/（数据层）、crates/
 （数值层）、algorithm/（算法层）、api/（接口层）、tools/（工具层）。
 
 主要能力：任务轨道设计、轨道保持、转移轨道设计、轨道预报、时空坐标转换。

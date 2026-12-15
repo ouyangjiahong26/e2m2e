@@ -145,7 +145,7 @@ class NRLMSISE00Atmosphere:
     经纬度与太阳/地磁活动变化，适用于地球停泊弧段的高保真阻力建模。
 
     数值实现只在 Rust 侧（``crates/e2m2e-forces/src/nrlmsise00/``）。本类只做
-    参数校验与调用编排，经 ``nrlmsise00_density_py`` 查询（ADR 0030）。
+    参数校验与调用编排，经 ``nrlmsise00_density_py`` 查询。
 
     空间天气语义（调用方自行提供，本模型不接任何外部数据源）：
 
@@ -164,7 +164,7 @@ class NRLMSISE00Atmosphere:
 
     Note:
         查询需要已装载 SPICE 内核。由历元换算年积日/UTC 时优先用星历预采样
-        缓存（传播打靶/分段积分的并行区因此不跨 cspice，见 ADR 0016/0049）。缓存
+        缓存（传播打靶/分段积分的并行区因此不跨 cspice）。缓存
         未启用时改用 ``et2utc``，依赖 leap second 内核（``spice_furnsh`` 装载
         LSK）。内核池为空时抛出明确错误，不静默降级。
 

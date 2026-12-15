@@ -19,7 +19,7 @@ import numpy as np
 import numpy.typing as npt
 
 # 空间天气输入的单一来源：GMAT 脚本由 generate_gmat_leo_script.py 生成，这里
-# 读同一组默认值构造 e2m2e 侧大气，避免两侧数值比对时配置不同（ADR 0049）。
+# 读同一组默认值构造 e2m2e 侧大气，避免两侧数值比对时配置不同。
 from generate_gmat_leo_script import DEFAULT_FORCEMODEL
 
 
@@ -144,7 +144,7 @@ def _propagate_e2m2e(
 
     ``atmosphere`` 选 ``"exponential"``（USSA76 分段指数，对应 GMAT
     ``Exponential``）或 ``"nrlmsise00"``（NRLMSISE-00，GMAT 侧最近的对应物是
-    ``MSISE90``，两者模型版本与空间天气预处理不同，见 ADR 0049）。
+    ``MSISE90``，两者模型版本与空间天气预处理不同）。
     """
     from e2m2e.algorithm.coordinate.coordinate_system import CoordinateSystem
     from e2m2e.algorithm.coordinate.standard_axes import ICRSAxes

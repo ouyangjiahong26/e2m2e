@@ -1,7 +1,7 @@
 //! cspice-rs-sys FFI 的 safe 包装。
 //!
-//! 自 ADR 0051/#685 Phase A 起，星历几何查询（spkezr）走纯 Rust 后端
-//! （`native_spk`），不跨 FFI。自 ADR 0056/#685 Phase B 起，
+//! 自 #685 Phase A 起，星历几何查询（spkezr）走纯 Rust 后端
+//! （`native_spk`），不跨 FFI。自 #685 Phase B 起，
 //! `pxform`/`sxform`（BPC Type 2 帧旋转 + FK 帧图 + 文本 PCK）与
 //! `et2utc`（LSK 时间）也改走纯 Rust 后端（`native_frame`/
 //! `native_time`），`ktotal` 改为 native 登记计数。包内实现的查询入口零 FFI。
@@ -237,7 +237,7 @@ fn bodn2c(name: &str) -> Option<SpiceInt> {
 /// 3. 纯数字串直接按 NAIF ID 解析（spkezr("399", …) 语义）。
 ///
 /// 覆盖面窄于 CSPICE `bodn2c` 内置表："PLUTO"、"LUNA"、"MARS BARYCENTER" 一类
-/// 未收录名会硬报“未知天体名”（ADR 0051 Phase A 边界，不静默改用 CSPICE）。仓库内
+/// 未收录名会硬报“未知天体名”，不静默改用 CSPICE。仓库内
 /// 全部 Rust 调用方传名均在覆盖内（见 R/naif_id_str 侧的数字串路径）。
 pub(crate) fn name_to_id(name: &str) -> Option<SpiceInt> {
     let upper = name.trim().to_ascii_uppercase();
@@ -252,7 +252,7 @@ pub(crate) fn name_to_id(name: &str) -> Option<SpiceInt> {
 
 /// 当前已加载内核的 native 计数（`ktotal_c` 语义的纯 Rust 版）。
 ///
-/// 自 ADR 0056 起不再跨 FFI：`"ALL"` = native 登记的文件总数（DAF + 文本
+/// 不再跨 FFI：`"ALL"` = native 登记的文件总数（DAF + 文本
 /// 池 + LSK）。`"SPK"` = 含 >= 1 个 SPK 段（`center: Some`）的 DAF 文件数。
 /// `"PCK"` = 含 >= 1 个 BPC 段的 DAF 文件数。`"FK"`/`"LSK"`/`"TEXT"` =
 /// 对应文本池计数（TEXT = FK + 文本 PCK + LSK）。其他 kind 返回 `Err`
@@ -296,7 +296,7 @@ const NO_KERNEL_MSG: &str = "Rust 侧内核后端无内核加载，请经 SPICEM
 
 /// `from → to` 在 `et` 时刻的 3×3 旋转矩阵（行主序）。
 ///
-/// 等价于 Python spiceypy.pxform(from, to, et)。自 ADR 0056/#685 Phase B
+/// 等价于 Python spiceypy.pxform(from, to, et)。自 #685 Phase B
 /// 起走纯 Rust 后端 [`crate::native_frame::pxform`]（BPC Type 2 + FK 帧
 /// 图 + 文本 PCK + 内置帧），与 CSPICE 逐位一致。内核须经
 /// [`crate::furnish_kernel`] 登记（native 注册表 / 文本池）。
@@ -314,7 +314,7 @@ pub fn pxform(from: &str, to: &str, et: f64) -> Result<[[f64; 3]; 3], SpiceFfiEr
 
 /// `from → to` 在 `et` 时刻的 6×6 状态变换矩阵（行主序）。
 ///
-/// 等价于 Python spiceypy.sxform(from, to, et)。自 ADR 0056 起走纯 Rust
+/// 等价于 Python spiceypy.sxform(from, to, et)。走纯 Rust
 /// 后端 [`crate::native_frame::sxform`]（组合语义照搬 frmchg.c）。
 pub fn sxform(from: &str, to: &str, et: f64) -> Result<[[f64; 6]; 6], SpiceFfiError> {
     if crate::native_spk::is_empty()
@@ -330,7 +330,7 @@ pub fn sxform(from: &str, to: &str, et: f64) -> Result<[[f64; 6]; 6], SpiceFfiEr
 ///
 /// 等价于 Python spiceypy.spkezr(target, et, frame, abcorr, observer)。
 ///
-/// # 纯 Rust 后端（ADR 0051，#639 Phase A）
+/// # 纯 Rust 后端（#639 Phase A）
 ///
 /// 星历几何求值不再跨 CSPICE FFI：走 [`crate::native_spk`] 的纯 Rust DAF +
 /// SPK Type 2 读取器，与 CSPICE 逐位一致。Phase A 边界：`frame == "J2000"`
@@ -375,7 +375,7 @@ pub fn spkezr(
 /// 由 ET 换算为 UTC ISO 字符串（"ISOC" 格式，prec 位小数秒）。
 ///
 /// 等价于 Python spiceypy.et2utc(et, "ISOC", prec)。供批量 ET 转 UTC 的转换
-/// （星历表组装）由 Rust 实现时使用。自 ADR 0056 起走纯 Rust 后端
+/// （星历表组装）由 Rust 实现时使用。走纯 Rust 后端
 /// [`crate::native_time::et2utc_isoc`]（deltet/tunitim/ttrans 语义移植）。
 /// 只支持 ISOC（仓库两个调用点均为 ISOC），`prec` in 0..=9。
 pub fn et2utc(et: f64, prec: i32) -> Result<String, SpiceFfiError> {
@@ -493,8 +493,8 @@ pub fn mat3_t_mul_vec(m: &[[f64; 3]; 3], v: &[f64; 3]) -> [f64; 3] {
 
 /// 原 FFI 包装，作数值比对用的参照实现（`#[doc(hidden)]`，仅供测试，下称 oracle）。
 ///
-/// 先例：`daf::parse_with`（ADR 0051）。`pxform`/`sxform`/`et2utc`/`ktotal`
-/// 的包内入口自 ADR 0056 起走纯 Rust 后端，但 cspice crate 的高层 API 没有
+/// 先例：`daf::parse_with`。`pxform`/`sxform`/`et2utc`/`ktotal`
+/// 的包内入口走纯 Rust 后端，但 cspice crate 的高层 API 没有
 /// 这些函数的包装，数值比对测试没有可复用的包装，因此保留直连 `*_c` 的
 /// 薄包装当 oracle。oracle 只在测试里用，不属于包内实现的查询路径。
 ///

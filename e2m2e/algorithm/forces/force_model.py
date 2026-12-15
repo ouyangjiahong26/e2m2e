@@ -189,7 +189,7 @@ class ForceModel:
             for entry in self._entries
         )
 
-    # --- 配置驱动（ADR 0004）---
+    # --- 配置驱动 ---
 
     _CONFIG_VERSION = 1
 
@@ -197,7 +197,7 @@ class ForceModel:
         """序列化为配置字典 ``{version, forces: [...]}``。
 
         每条力经 ``force_config.serialize_force`` 转 ``{type, params}``，
-        容器补 ``name`` 与 ``enabled``。配置往返读写的约定见 ADR 0004。
+        容器补 ``name`` 与 ``enabled``。配置往返读写由 ``to_config`` 与 ``from_config`` 约定。
         """
         from .force_config import serialize_force
 
@@ -305,7 +305,7 @@ class ForceModel:
         return resolved
 
     def _raise_to_rust_spec_none(self, force_name: str) -> NoReturn:
-        """``to_rust_spec`` 返回 None 时按原因分流报错（ADR 0020 决策 4）。
+        """``to_rust_spec`` 返回 None 时按原因分流报错。
 
         ``system`` 无 ``spice`` （资源缺失，环境未配置）时抛
         :class:`RustExtensionUnavailableError`，措辞含修复指引。
@@ -328,7 +328,7 @@ class ForceModel:
         核心传播一律由编译 Rust 完成：扩展不可用（抛
         :class:`RustExtensionUnavailableError`）或某 force 无 ``to_rust_spec``
         （按原因分流：扩展不可用抛 ``RustExtensionUnavailableError``，能力缺失
-        抛 ``NotImplementedError``，ADR 0020 决策 4）时显式报错，
+        抛 ``NotImplementedError``）时显式报错，
         不允许静默降级到 Python/scipy。
 
         Args:

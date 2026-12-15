@@ -39,7 +39,7 @@ if TYPE_CHECKING:
 
 
 #: 目标状态的数据帧。``synodic_barycentric_nd`` 是 CR3BP 会合系无量纲
-#: 状态，``gcrs_km`` 是地心惯性公里与公里每秒（ADR 0040 修订词汇）。
+#: 状态，``gcrs_km`` 是地心惯性公里与公里每秒。
 TargetFrame = Literal["synodic_barycentric_nd", "gcrs_km"]
 
 _FRAME_SYNODIC_BARYCENTRIC_ND: TargetFrame = "synodic_barycentric_nd"

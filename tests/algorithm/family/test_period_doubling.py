@@ -50,7 +50,7 @@ def test_locator_finds_four_crossings_with_consistent_criteria(points):
 def test_defined_bifurcations_match_reference_positions(points):
     """0 形族分岔与 issue 复算值、8 字形族分岔与库内定位复现值均在
     1e-6 内一致（定位复现性锚点）。文献四位小数值 1.0118 的一致性
-    对照在 scripts/compare_grebow_table_3_13.py（ADR 0055：结果性
+    对照在 scripts/compare_grebow_table_3_13.py（结果性
     文献值不进断言）。"""
     ring = min(points, key=lambda p: abs(p.x0 - 1.109352298816))
     assert abs(ring.x0 - 1.109352298816) < 1e-6
@@ -114,7 +114,7 @@ def test_figure_eight_family_members_close_and_cap(dynamics):
 def test_ring_family_members_close_and_classify_as_geometry_labels(dynamics):
     """0 形族窄窗生成（南族）：闭合残差达标，有限振幅成员实测分类为
     halo 南或 axial 标签而非 butterfly（每周期 2 次垂直加 2 次斜穿越，
-    分类判据不改，#821 与 ADR 0060 修订的约定记录）。"""
+    分类判据不改，#821 记录了这一约定）。"""
     result = design_ring_family(
         2,
         2,

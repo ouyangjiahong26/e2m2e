@@ -1,10 +1,9 @@
-//! native_frame / native_time 与 CSPICE 的数值比对测试（ADR 0056，#685 Phase B）。
+//! native_frame / native_time 与 CSPICE 的数值比对测试（#685 Phase B）。
 //!
 //! 断言判据：`pxform`/`sxform` 目标逐位一致（`f64::to_bits` 相等）。
 //! `et2utc` 字符串全等，`deltet` 可逆性逐位相等。IAU_* 文本 PCK 帧实测在
 //! IAU_MOON 的 9/1186 网格点存在 1–2 ULP 残差（元素级 <= 8.9e-16 approx
-//! 2e-10 角秒，其余帧逐位一致），为此残差阈值取 1e-14 元素 / 1e-6 角秒，并在
-//! ADR 0056 记录。CSPICE 侧 oracle 一律直连
+//! 2e-10 角秒，其余帧逐位一致），为此残差阈值取 1e-14 元素 / 1e-6 角秒。CSPICE 侧 oracle 一律直连
 //! [`e2m2e_spice::spice_ffi::ffi_oracle`]（`*_c` 薄包装），绝不经包内实现的入口。
 //!
 //! 运行约定：`make test-rust` 以 `--test-threads=1` 执行。直接运行（默认多线程）

@@ -1,4 +1,4 @@
-"""传输中立执行核心：工具执行的单一入口（#601，ADR 0014 增补）。
+"""传输中立执行核心：工具执行的单一入口（#601）。
 
 工具面派生（mcp/tools.py）、执行策略（:data:`LONG_RUNNING_TOOLS`）、二进制
 二进制帧约定（本模块 ``_BINARY_TOOLS`` 一族）在此各只有一份定义。MCP server
@@ -63,7 +63,7 @@ def requires_worker(tool: str, arguments: Any) -> bool:
     return kinds is None or arguments.get("kind") in kinds
 
 
-# 请求方可声明的二进制 dtype（ADR 0035 决策 1：渲染 f32，复算量 f64）。
+# 请求方可声明的二进制 dtype（渲染 f32，复算量 f64）。
 BINARY_DTYPES = ("f32", "f64")
 
 # worker 子进程命令（#607 起两个传输层共用，测试注入 fake worker 时
@@ -134,7 +134,7 @@ _BINARY_TOOLS: dict[str, Any] = {
 }
 
 #: 响应含大数组、走二进制帧的工具名（sidecar 协议的 requires-dtype 规则
-#: 使用这份清单，ADR 0035）。
+#: 使用这份清单）。
 BINARY_FRAME_TOOLS = frozenset(_BINARY_TOOLS)
 
 

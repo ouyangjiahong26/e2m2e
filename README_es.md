@@ -15,18 +15,20 @@
 [![Rust: 1.98.0](https://img.shields.io/badge/rust-1.98.0-orange.svg)](https://www.rust-lang.org/)
 [![cislunarspace.cn](https://img.shields.io/badge/cislunarspace.cn-gu%C3%ADa-16213e)](https://cislunarspace.cn)
 
-e2m2e es un conjunto de algoritmos para el espacio cislunar. Combina la orquestación de tareas en Python, el cálculo numérico en Rust y los datos de efemérides de SPICE en una sola interfaz, para el diseño de órbitas, la propagación, las transferencias, el mantenimiento orbital, las transformaciones de coordenadas y el catálogo de órbitas.
+e2m2e es un conjunto de herramientas para el espacio cislunar que reúne los algoritmos necesarios para las distintas tareas en el espacio cislunar. Cualquiera que sea la tarea que se realice en el espacio cislunar, los algoritmos y capacidades necesarios se encuentran en e2m2e y se combinan por tarea, implementados de forma estable y de alta fidelidad.
 
 El punto de entrada principal es `Facade`. Las mismas herramientas están disponibles desde la CLI, MCP y el sidecar GUI. Las cuatro entradas comparten un único inventario de herramientas y un único conjunto de modelos de petición, por lo que la documentación de los parámetros no se mantiene por separado.
 
 ## Alcance
 
-Está dirigido a desarrolladores que necesitan algoritmos de órbitas cislunares desde un programa Python, la línea de comandos o un cliente MCP. Sus capacidades principales son:
+Está dirigido a desarrolladores que necesitan algoritmos para tareas en el espacio cislunar desde un programa Python, la línea de comandos o un cliente MCP. Sus capacidades principales son:
 
 - Diseño de órbitas CR3BP y generación de familias de órbitas, incluidos los tipos Halo, NRHO, DRO, Lyapunov, Lissajous, órbitas lunares bajas y órbitas cercanas a la Tierra.
 - Corrección con efemérides, propagación de órbitas, matrices de transición de estado, detección de eventos y modelos de fuerzas de alta fidelidad.
-- Lambert, transferencias de baja energía.
+- Diseño de transferencias cislunares y geocéntricas: Lambert, Hohmann, asistencia gravitatoria lunar, límite de baja estabilidad, cónicas empalmadas y empuje bajo continuo.
 - Simulación del mantenimiento orbital, transformaciones de coordenadas espacio-temporales y catálogo de órbitas.
+
+El análisis de particiones del espacio cislunar, la cadena de herramientas HJB y conjuntos de nivel, y las asistencias gravitatorias interplanetarias y el prediseño de bajo empuje se mantienen en repositorios independientes: [e2m2e-spatiography](https://github.com/ouyangjiahong26/e2m2e-spatiography), [e2m2e-hjb](https://github.com/ouyangjiahong26/e2m2e-hjb) y [e2m2e-interplanetary](https://github.com/ouyangjiahong26/e2m2e-interplanetary).
 
 El uso compatible de e2m2e exige preparar antes los núcleos SPICE según la guía de instalación.
 
@@ -65,18 +67,24 @@ scoop install make
 La siguiente llamada diseña una órbita Halo cislunar en L2 y la propaga durante 7 días:
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import DesignOrbitRequest, Facade
 
 result = Facade().design_orbit(
-    orbit_type="halo",
-    collinear_point=2,
-    amplitude=30000.0,
-    epoch=[2024, 1, 1, 0, 0, 0.0],
-    duration=7.0 * 86400.0,
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_design",
+            "orbit_type": "halo",
+            "collinear_point": 2,
+            "amplitude": 30000.0,
+            "epoch": [2024, 1, 1, 0, 0, 0.0],
+            "duration": 7.0 * 86400.0,
+        }
+    )
 )
 
-print(result.status)
-print(result.initial_state)
+orbit = result.members[0].orbit
+print(orbit.status)
+print(orbit.initial_state)
 ```
 
 `initial_state` es el estado GCRS corregido con efemérides en la época solicitada, en km y km/s. Las páginas de referencia del sitio de documentación describen el modelo de respuesta completo, los rangos válidos y los estados de fallo.
@@ -143,7 +151,7 @@ El sitio de documentación está organizado por tareas y cubre la instalación, 
 make docs
 ```
 
-Las decisiones de arquitectura están en [docs/adr/](docs/adr/) y los términos del dominio en [GLOSSARY.md](GLOSSARY.md). El [recorrido del repositorio](docs/guide/concepts.md) es un buen punto de partida para leer el código.
+Las convenciones de arquitectura están en [docs/conventions.md](docs/conventions.md) y los términos del dominio en [GLOSSARY.md](GLOSSARY.md). El [recorrido del repositorio](docs/guide/concepts.md) es un buen punto de partida para leer el código.
 
 Las capas son: `e2m2e/data/` aporta constantes y datos de núcleos, los crates de Rust aportan las rutas numéricas, `e2m2e/algorithm/` orquesta los problemas del dominio y `e2m2e/api/` define la frontera de llamada.
 

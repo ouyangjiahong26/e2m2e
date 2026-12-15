@@ -1,4 +1,4 @@
-//! 地心 EM/EMS 宿命的 DA 多项式流内核（issue #826，ADR 0059）。
+//! 地心 EM/EMS 宿命的 DA 多项式流内核（issue #826）。
 //!
 //! 制图内核 `cartography` 逐格做一次 PD78 传播，得到该格的 MEGNO 与宿命。
 //! 本模块把同一套地心 EM/EMS 动力学连同 MEGNO 累加量一起多项式化：以格心

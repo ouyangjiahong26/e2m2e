@@ -11,12 +11,12 @@
 - 出发模式（``departure_asymptote``）：给定出发渐近线，无迭代，构造地球
   出发双曲态、传播到 tof、解月心 B-plane，近月点与 LOI 由闭式给出。
 
-月球几何采用 CR3BP 圆型理想化（theta_0=0 约定，与 ADR 0040 的 HMN 先例一致），
+月球几何采用 CR3BP 圆型理想化（theta_0=0 约定，与 HMN 先例一致），
 ``moon_state_fn`` 由编排器注入（``(t_sec) → (6,)`` 月球 GCRS 状态），本模块
 不反向导入 ``__init__``（防循环导入）。
 
 软失败路径（不可达目标、非双曲到达、不收敛）一律走
-``(ConvergenceState, FailureCause, message)`` 状态三元组，不抛异常（ADR 0020）。
+``(ConvergenceState, FailureCause, message)`` 状态三元组，不抛异常。
 
 层级：algorithm 层，仅依赖 numpy/同包 transfer 模块/data 常量。
 """

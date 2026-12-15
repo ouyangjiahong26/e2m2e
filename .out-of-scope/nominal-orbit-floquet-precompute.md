@@ -18,7 +18,7 @@ e2m2e 不把 Floquet 模态基础解集（`floquet_basis`）、投影因子（`p
 
 - 重开 #629：实现预计算（Floquet 模态基础解集 + 投影因子 + 插值器）并让站保经容器类使用。
 - 相关边界：不变环面（QPIT）构造（#690）不得以“对齐 #629”为名义重新引入本预计算接口。环面表示与拟周期星历语义是独立的数据面。
-- 验证纪律：ADR 0013 要求按物理定义验收。`.out-of-scope/qiao-normal-form-regression.md` 禁止以 qiao 中间结果作 oracle。
+- 验证纪律：按物理定义验收。`.out-of-scope/qiao-normal-form-regression.md` 禁止以 qiao 中间结果作 oracle。
 
 ## 复核结论（#843，2026-10-31）
 

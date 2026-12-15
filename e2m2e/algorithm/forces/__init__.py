@@ -1,7 +1,7 @@
 """力模型类：ForceModel/PhysicalModel 子类/推力。
 
 Python 类是力模型定义（参数验证 + to_rust_spec 序列化），与 Rust
-``e2m2e-forces`` 的 CompiledForce 枚举对应（ADR 0011，源：``core/forces/``）。
+``e2m2e-forces`` 的 CompiledForce 枚举对应（源：``core/forces/``）。
 配置 schema 在 ``algorithm/forces/force_config.py``。大气密度模型
 （``atmosphere.py``）一并迁入（源 ``core/atmosphere/``）。
 

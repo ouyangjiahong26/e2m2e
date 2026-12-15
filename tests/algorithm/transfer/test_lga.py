@@ -1,4 +1,4 @@
-"""LGA 月球引力辅助转移测试（ADR 0013 物理定义验证）。
+"""LGA 月球引力辅助转移测试（物理定义验证）。
 
 测试策略：只保留 API 接口约定与数学推导类快测试，包括搜索参数校验、
 Jacobi 常数解析点验证与守恒律（单次传播）、搜索失败的编排约定
@@ -272,7 +272,7 @@ class TestLgaTransferOrbit:
 
 
 class TestTransferLegHelpers:
-    """_propagate_synodic_leg + _join_transfer_legs（ADR 0040 拼接约定）。"""
+    """_propagate_synodic_leg + _join_transfer_legs（拼接约定）。"""
 
     def test_leg_units_and_join_continuity(self):
         """弧段输出为会合系物理 km + 秒。拼接去重衔接点、时刻偏移、位置连续。"""

@@ -187,7 +187,7 @@ class TestLVLHaxes:
 
 
 # ---------------------------------------------------------------------------
-# 退化态（ADR 0007 补白 / ADR 0020 决策 5）：轴向奇异时显式失败
+# 退化态：轴向奇异时显式失败
 # ---------------------------------------------------------------------------
 
 
@@ -225,7 +225,7 @@ class TestDegenerateStates:
         with pytest.raises(ValueError, match="角动量为零"):
             axes.update(0.0, self.STATE_ZERO_ANGULAR_MOMENTUM)
 
-    # --- 阈值可观测（ADR 0020 决策 5）：异常信息含实测范数与阈值 ---
+    # --- 阈值可观测：异常信息含实测范数与阈值 ---
 
     def test_vnb_zero_velocity_message_reports_measured_and_threshold(self):
         """VNB 零速度异常信息含实测 |v| 与阈值。"""

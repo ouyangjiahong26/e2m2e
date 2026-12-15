@@ -2,7 +2,7 @@
 
 ``ManeuverEvent``/``TransferCandidate``/``TransferDesignResult`` 与五个
 ``*TransferDetails`` 是编排器（``orchestrator.py``）与传输层共用的结果
-接口。``DEFAULT_TOP_N`` 与 ``STATE_FRAME_*`` 标签按 ADR 0040 增补定义。
+接口。``DEFAULT_TOP_N`` 与 ``STATE_FRAME_*`` 标签也在本模块定义。
 """
 
 from __future__ import annotations
@@ -20,12 +20,12 @@ from .lga import LgaSearchParams
 from .lowthrust_shooting import EngineConfig, LowThrustSegment
 from .wsb import WsbSearchParams
 
-# top-N 可行解约定（#583，ADR 0040 增补）：opt-in 参数不设隐式开启。
+# top-N 可行解约定（#583）：opt-in 参数不设隐式开启。
 # 约定的推荐候选数为调用方（tod 画布方案对比，tod #430）初值提案 5。
 # 调用方显式传 top_n 才启用，默认行为与单解约定逐字段一致。
 DEFAULT_TOP_N: int = 5
 
-# ADR 0040 增补：转移计算流程里 state_frame 数据系标签的取值。gcrs_km（#584）
+# 转移计算流程里 state_frame 数据系标签的取值。gcrs_km（#584）
 # 标注并行惯性段 trajectory_gcrs_km（字段自带数据系，顶层 state_frame
 # 仍指 trajectory 主段）。synodic_barycentric_nd 待其他响应
 # （propagation/design）批次接入。
@@ -61,7 +61,7 @@ class ManeuverEvent:
 
 @dataclass(frozen=True)
 class TransferCandidate:
-    """top-N 可行解约定的单个候选（#583，ADR 0040 增补）。
+    """top-N 可行解约定的单个候选（#583）。
 
     Attributes:
         delta_v_km_s: 该候选的总 Delta v (km/s)。选中解与顶层
@@ -75,7 +75,7 @@ class TransferCandidate:
         trajectory_times: 快照时刻 (n,) 秒，TLI 起算，与 trajectory
             逐行对齐。trajectory 为 None 或后端不提供时刻
             （low_thrust）时为 None。
-        state_frame: 快照的数据系标签（ADR 0040 ``state_frame`` 词汇）。
+        state_frame: 快照的数据系标签（``state_frame`` 词汇）。
         selected: 是否为选中解（与默认路径最优解一致的那一个）。
             恰有一个候选为 True。
         refined: Delta v 定义标记。True 为打靶精化后数值（与顶层定义一致），
@@ -103,11 +103,11 @@ class TransferDesignResult:
             "weak_stability_boundary"/"low_thrust"/"patched_conic"）。
         delta_v: 总 Delta v（km/s）。
         trajectory: 转移轨迹 (n, 6)，地月会合旋转系、质心原点、物理单位
-            km / km/s（ADR 0040，hohmann 为两体几何的相位对齐显示约定，
+            km / km/s（hohmann 为两体几何的相位对齐显示约定，
             low_thrust 暂为力模型状态系的已知不一致）。
         trajectory_times: 轨迹时刻 (n,) 秒，TLI 起算（t=0 为出发脉冲），
             与 trajectory 逐行对齐。
-        trajectory_gcrs_km: 惯性几何段 (n, 6)（#584，ADR 0040 增补）：
+        trajectory_gcrs_km: 惯性几何段 (n, 6)（#584）：
             地心原点、不旋转轴（GCRS 约定）物理 km / km/s，与
             trajectory / trajectory_times 逐行对齐，共享时刻数组（时刻
             不双份）。hohmann 为两体弧构造系原样。lunar_gravity_assist 与
@@ -115,7 +115,7 @@ class TransferDesignResult:
             惯性（速度含 omega×r 牵连项，theta_0=0 约定 TLI 时刻地月连线与惯性
             x 轴重合，即理想化方位，无星历语义）。low_thrust 与搜索零
             结果为 None。
-        state_frame: trajectory 的数据系标签（ADR 0040 增补）。缺省按
+        state_frame: trajectory 的数据系标签。缺省按
             transfer_type 派生，显式传值可覆盖。
         maneuver_events: 结构化机动事件列表（#575）。hohmann 为
             departure/arrival 两条（到达点即近月点，不另发 perilune）。

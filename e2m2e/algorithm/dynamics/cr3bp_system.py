@@ -82,7 +82,7 @@ class CR3BPSystem(System):
             mu: 质量参数 mu = m2/(m1+m2)
             primary: 主天体名称
             secondary: 次天体名称
-            primary_radius_km: 主天体半径（km），供碰撞终止（ADR 0020 决策 5）
+            primary_radius_km: 主天体半径（km），供碰撞终止
                 使用。None 表示不启用碰撞检测。
             secondary_radius_km: 次天体半径（km），同上。
         """

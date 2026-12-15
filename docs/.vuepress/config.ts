@@ -10,18 +10,18 @@ export default defineUserConfig({
   base: BASE,
   lang: "zh-CN",
   title: "e2m2e",
-  description: "地月空间轨道设计与分析工具集",
+  description: "地月空间工具集",
   head: [
     ["link", { rel: "icon", href: BASE + "favicon.ico" }],
   ],
   bundler: viteBundler(),
   theme,
-  // ADR、维护者文档、发版说明源文件与内部评估不入站。
+  // 维护者文档、发版说明源文件与内部评估不入站。
   pagePatterns: [
     "**/*.md",
     "!.vuepress/**",
     "!node_modules/**",
-    "!adr/**",
+    "!conventions.md",
     "!agents/**",
     "!plans/**",
     "!releases/**",

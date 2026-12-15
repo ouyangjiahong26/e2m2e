@@ -60,7 +60,7 @@
   "tags": [
     "baseline"
   ],
-  "note": "CR3BP 基线轨道族（ADR 0036，地月 DE421 默认参数整族）",
+  "note": "CR3BP 基线轨道族（地月 DE421 默认参数整族）",
   "members": [
     {
       "index": 0,

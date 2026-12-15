@@ -32,7 +32,7 @@ __all__ = [
 ]
 
 _GLOBAL_AMPLITUDE_OUT_RANGES = _with_global_amplitude_out(_range_map())
-#: dro 与 direct_prograde_orbit 的轨道设计振幅包络分别标定（ADR 0061）：dro 的 200000 km
+#: dro 与 direct_prograde_orbit 的轨道设计振幅包络分别标定：dro 的 200000 km
 #: 上界来自 150000 到 200000 km、5000 km 步长的标定。175000 km 到
 #: 200000 km 的一年星历有界，150000 km 到 170000 km 属于逃逸带，其中
 #: 160000 km 的长期传播失败直接抛 DesignNotConvergedError，其余点返回
@@ -45,7 +45,7 @@ _DRO_RANGES = _with_global_amplitude_out(_range_map(amplitude=NumericRange(1737.
 _DIRECT_PROGRADE_ORBIT_RANGES = _with_global_amplitude_out(
     _range_map(amplitude=NumericRange(1737.0, 27000.0))
 )
-#: 低月轨振幅包络（ADR 0068 决策 5，经 #874 修订注补充标定），振幅取一个
+#: 低月轨振幅包络（经 #874 修订注补充标定），振幅取一个
 #: 周期内距月心距离最小与最大的均值。上界 11400 km 取顺行与逆行可达窗口
 #: 的交集：顺行 CR3BP 行走在 11886 km 处最大月心距 0.03099 DU 仍判低月轨，
 #: 但逆行 DRO 基线在 11449.7 km 判 low_retrograde、12420.3 km 判
@@ -78,7 +78,7 @@ _HORSESHOE_RANGES = _with_global_amplitude_out(
     _range_map(amplitude=NumericRange(50000.0, 110000.0))
 )
 
-#: L4/L5 三频李萨如的面内振幅包络（ADR 0071），l4 与 l5 分开声明。边界
+#: L4/L5 三频李萨如的面内振幅包络，l4 与 l5 分开声明。边界
 #: 来自 scripts/calibrate_triangular_design_envelope.py 的星历修正收敛域
 #: 扫描：请求缺省参数（l4/l5 的 duration 缺省一年）、amplitude_out 固定
 #: 6000 km、缺省相位与历元，1000 到 100000 km 逐级粗扫。l4 在 100000 km
@@ -93,7 +93,7 @@ _TRIANGULAR_L5_RANGES = _with_global_amplitude_out(
     _range_map(amplitude_in=NumericRange(0.0, 95000.0, minimum_inclusive=False))
 )
 
-#: 近地三类的设计包络（ADR 0068 决策 4）。三个字段独立给出，远地点
+#: 近地三类的设计包络。三个字段独立给出，远地点
 #: 高度、近地点高度与高椭圆判据由校验器按根数组合强制。半长轴单位为
 #: km，偏心率无量纲，倾角单位为度。低地与中地的偏心率上界取高椭圆
 #: 判据 0.25，不含 0.25。高椭圆的下界含 0.25。MEO 的半长轴下限由近地点
@@ -224,7 +224,7 @@ _ORBIT_TYPE_VALUES: tuple[str, ...] = (
 
 _ORBIT_TYPE_VALUES_TEXT = "/".join(_ORBIT_TYPE_VALUES)
 
-#: L3 Lyapunov 设计域（ADR 0067）。固定 x_0 延拓在 L3 上扫到 500000 km
+#: L3 Lyapunov 设计域。固定 x_0 延拓在 L3 上扫到 500000 km
 #: 仍未失效，公开上界取 95000 km 的保守圆整值。下界沿用设计侧最小振幅
 #: 5000 km，默认振幅 10000 km 落在区间内。L1/L2 的区间为 5000 到 60000 km。
 _LYAPUNOV_L3_RANGES = _with_global_amplitude_out(
@@ -334,7 +334,7 @@ class OrbitDesignTaskRequest(_ApiModel):
         le=100000.0,
         description=(
             "面内振幅（km）：lissajous 为共线点面内振幅，l4/l5 为距三角点的"
-            "面内振幅，按约定均分给短周期与长周期两个模态（ADR 0071）"
+            "面内振幅，按约定均分给短周期与长周期两个模态"
         ),
     )
     amplitude_out: float | None = Field(
@@ -836,13 +836,12 @@ class OrbitDesignDetails(ResultResponse):
     )
     taxonomy_labels: list[str] = Field(
         default_factory=list,
-        description="分类学标签（ADR 0042）：对 CR3BP 参考轨道的实测多标签"
+        description="分类学标签：对 CR3BP 参考轨道的实测多标签"
         "（规范字符串，如 halo_l2_northern）。椭圆冻结轨道等无 CR3BP 场景为空表",
     )
     orbit_class: str | None = Field(
         default=None,
-        description="实测轨道类别（ADR 0068）。近地与椭圆冻结轨道由传播星历判定，"
-        "CR3BP 参考轨道保持 None",
+        description="实测轨道类别。近地与椭圆冻结轨道由传播星历判定，CR3BP 参考轨道保持 None",
     )
     times: list[float] = Field(
         default_factory=list,
@@ -864,5 +863,5 @@ class OrbitDesignDetails(ResultResponse):
     )
     record_id: str | None = Field(
         default=None,
-        description="结果数据自动入库的记录 id（ADR 0031）。库关闭或无结果数据时为 None",
+        description="结果数据自动入库的记录 id。库关闭或无结果数据时为 None",
     )

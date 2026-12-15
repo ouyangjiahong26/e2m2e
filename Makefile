@@ -69,11 +69,11 @@ kernels:  ## 下载必装 SPICE 内核（幂等，校验失败即中止）
 
 setup: cspice kernels  ## 首次拉取：CSPICE 编译包 + 必装 SPICE 内核（kernels/）
 
-catalog-baseline:  ## 重新生成 CR3BP 基线数据集（仓库回归夹具与分发包资产源，ADR 0047）
+catalog-baseline:  ## 重新生成 CR3BP 基线数据集（仓库回归夹具与分发包资产源）
 	@test -x "$(VENV_PYTHON)" || { echo "未找到 $(VENV_PYTHON)，先跑 make dev" >&2; exit 1; }
 	$(VENV_PYTHON) scripts/generate_catalog_baseline.py
 
-# Rust 依赖由入库的 Cargo.lock 固定（ADR 0072）：会解析依赖的 cargo 与 maturin
+# Rust 依赖由入库的 Cargo.lock 固定：会解析依赖的 cargo 与 maturin
 # 命令一律带 --locked，锁文件与清单不一致时立即失败，不静默重新解析。
 dev: setup  ## 唯一开发入口：同步依赖 + 拉必装内核 + 构建安装 Rust 扩展（debug）
 	$(DEV_SYNC)
@@ -132,7 +132,7 @@ check:  ## 格式 + lint + 结构/架构/许可证门禁 + 类型检查与 ABI�
 	$(UV) python scripts/check_math_symbols.py
 	$(UV) python scripts/check_doc_style.py
 	$(UV) python scripts/check_licenses.py
-	# tests/_meta 是架构约定的静态检查，不构建扩展也不读内核（ADR 0021 修订 #899）。
+	# tests/_meta 是架构约定的静态检查，不构建扩展也不读内核（#899）。
 	$(UV) python -m pytest tests/_meta
 	$(UV) python -m mypy e2m2e/ --ignore-missing-imports
 
@@ -141,7 +141,7 @@ fmt:  ## 就地格式化（Rust + Python）
 	$(UV) ruff format .
 	$(UV) ruff check --fix .
 
-# 在线文档站（ADR 0077）：VuePress 2 + vuepress-theme-hope。参考层由
+# 在线文档站：VuePress 2 + vuepress-theme-hope。参考层由
 # scripts/gen_docs.py 从源码 docstring 与字段描述静态生成，构建机不导入项目
 # 本体，也不需要 Rust 与 SPICE。Node 版本由 docs/package-lock.json 锁定。
 docs:  ## 构建在线文档站（VuePress，生成文件在 public/）
@@ -149,7 +149,7 @@ docs:  ## 构建在线文档站（VuePress，生成文件在 public/）
 	cd docs && npm install --no-audit --no-fund
 	cd docs && npm run build
 
-# ---------- 公开发行（ADR 0085） ----------
+# ---------- 公开发行 ----------
 
 # 常规发版由 tag 工作流完成：wheel 在 CI 里构建，PyPI 上传走 Trusted
 # Publishing，Release 由 ci/release/publish.py 创建并核验正文。这里的两个目标

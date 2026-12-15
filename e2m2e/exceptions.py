@@ -5,15 +5,14 @@
 All exceptions raised by e2m2e share :class:`E2M2EError` as their common base,
 so callers can catch library-internal errors uniformly via
 ``except E2M2EError``. Exceptions belong to no single layer; they live at the
-top level for data/algorithm/api/tools to share (ADR 0011).
+top level for data/algorithm/api/tools to share.
 
 [简体中文]
 
 所有 e2m2e 抛出的异常都以 :class:`E2M2EError` 为共同基类，
 便于调用方用 ``except E2M2EError`` 统一捕获库内部错误。
 
-异常不属于任何一层，放顶层供 data/algorithm/api/tools 共享（ADR 0011 五层
-结构）。
+异常不属于任何一层，放顶层供 data/algorithm/api/tools 共享。
 """
 
 __all__ = [
@@ -34,13 +33,13 @@ class RustExtensionUnavailableError(E2M2EError, RuntimeError):
 
     [English] Raised when the Rust extension is required but unavailable,
     missing needed symbols, or built with a different ABI version than the
-    source requires. CSPICE is a mandatory dependency (ADR 0076): core
+    source requires. CSPICE is a mandatory dependency: core
     compute paths must run on the Rust extension with no silent fallback to
     Python/scipy. Message includes a ``make dev`` fix hint.
     Also subclasses :class:`RuntimeError` so bare ``except RuntimeError`` sites
     keep working.
 
-    CSPICE 是扩展的必选依赖（ADR 0076）：核心计算路径必须由
+    CSPICE 是扩展的必选依赖：核心计算路径必须由
     Rust 扩展承载，不允许静默降级到 Python/scipy。扩展未构建、
     符号缺失或二进制 ABI 版本与源码要求不一致时
     在使用处抛本异常，错误信息含 ``make dev`` 修复指引。
@@ -53,7 +52,7 @@ class RustExtensionUnavailableError(E2M2EError, RuntimeError):
 
 
 class PropagationFailure(E2M2EError):
-    """传播失败（确定性传播错误，ADR 0020 决策 2）。
+    """传播失败（确定性传播错误）。
 
     [English] Deterministic propagation failures, such as step-size collapse to the
     machine-precision lower limit, surface as this exception at the Rust-to-Python FFI

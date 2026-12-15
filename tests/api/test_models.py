@@ -313,7 +313,7 @@ class TestDesignOrbitRequest:
             OrbitDesignTaskRequest(orbit_type="resonant_orbit", resonance_p=5, resonance_q=1)
 
     def test_ro_amplitude_range_matches_validation(self):
-        """RO 振幅包络值域与校验器同源（ADR 0014 决策 8）。"""
+        """RO 振幅包络值域与校验器同源。"""
         numeric_range = OrbitDesignTaskRequest.valid_ranges("resonant_orbit")["amplitude"]
         assert (numeric_range.minimum, numeric_range.maximum) == (145000.0, 700000.0)
         accepted = OrbitDesignTaskRequest(orbit_type="resonant_orbit", amplitude=700000.0)
@@ -454,7 +454,7 @@ class TestDesignOrbitRequest:
 
     @pytest.mark.parametrize("orbit_type", ["DRO", "DPO", "HALO", "L4_SPO", "ELFO"])
     def test_uppercase_orbit_type_is_rejected(self, orbit_type):
-        """ADR 0070：orbit_type 按精确值匹配小写闭值，旧大写代码直接失败。"""
+        """orbit_type 按精确值匹配小写闭值，旧大写代码直接失败。"""
         with pytest.raises(ValidationError, match="orbit_type"):
             OrbitDesignTaskRequest(orbit_type=orbit_type)
 
@@ -866,7 +866,7 @@ class TestFamilyGenerationRequest:
         assert l12["phase_in"].format_interval() == "[0.0, 1.0]"
         l3 = OrbitFamilySpec.valid_ranges("lissajous", libration_point=3)
         assert l3["amplitude_in_km"].maximum == 100000.0
-        # L4/L5 走 CR3BP 三模态族生成包络，与设计侧星历包络分开（ADR 0074）
+        # L4/L5 走 CR3BP 三模态族生成包络，与设计侧星历包络分开
         for point in (4, 5):
             triangular = OrbitFamilySpec.valid_ranges("lissajous", libration_point=point)
             assert triangular["libration_point"].format_interval() == "[1, 5]"
@@ -1102,7 +1102,7 @@ class TestFamilyGenerationRequest:
 
     @pytest.mark.parametrize("orbit_type", ["HALO", "DRO", "SPO", "LPO", "RO"])
     def test_uppercase_family_type_is_rejected(self, orbit_type):
-        """ADR 0070：族生成请求同样按精确值匹配小写闭值。"""
+        """族生成请求同样按精确值匹配小写闭值。"""
         with pytest.raises(ValidationError, match="orbit_type"):
             OrbitFamilySpec(orbit_type=orbit_type)
 

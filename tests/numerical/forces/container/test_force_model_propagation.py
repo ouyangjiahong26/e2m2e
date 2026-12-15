@@ -31,7 +31,7 @@ def test_propagate_rejects_force_without_rust_spec():
 
 
 def test_propagate_reports_spice_missing_as_resource_error():
-    """system 无 spice（资源缺失）抛 RustExtensionUnavailableError（ADR 0020 决策 4 分流）。"""
+    """system 无 spice（资源缺失）抛 RustExtensionUnavailableError。"""
     from e2m2e.exceptions import RustExtensionUnavailableError
 
     force_model = ForceModel(FakeSystem(spice=None), forces=[ConstantForce([0.0, 0.0, 1.0])])
