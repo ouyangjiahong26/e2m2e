@@ -37,8 +37,8 @@ python scripts/prepare_egm96_to10.py \
 ### `EGM96.cof`
 
 完整的地球 EGM96 360x360 球谐系数，按 GMAT `.cof` 格式存放。文件头标注来源为
-`egm96_to360.ascii : [360x360] EGM96 using epoch of 1986`，首行为
-`POTFIELD360360`。地球默认重力场不使用该文件。
+`egm96_to360.ascii : [360x360] EGM96 using epoch of 1986`，注释头之后的第一条
+数据记录行为 `POTFIELD360360`。地球默认重力场不使用该文件。
 `scripts/diagnose_quasi_dro_high_fidelity.py`、
 `scripts/diagnose_quasi_dro_perturbations.py`、
 `scripts/research/force_difference_budget.py` 与
@@ -53,7 +53,8 @@ python scripts/prepare_egm96_to10.py \
 ### `grgm900c.cof`
 
 月球 GRAIL GSFC 重力模型 GRGM900C，原始阶次为 900x900，本文件按头部说明截断到
-360x360。文件头标注来源为 `gggrx_0900c_sha.tab`，首行为 `POTFIELD360360`。
+360x360。文件头标注来源为 `gggrx_0900c_sha.tab`，注释头之后的第一条数据记录
+行为 `POTFIELD360360`。
 该文件是 `GravityField("MOON")` 的默认重力场，用于月球附近的传播、设计与固体潮
 修正。
 

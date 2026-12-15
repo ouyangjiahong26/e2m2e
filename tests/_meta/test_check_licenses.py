@@ -121,6 +121,25 @@ def test_missing_rust_workspace_dependency_is_reported(tmp_path):
     )
 
 
+def test_missing_target_specific_dependency_is_reported(tmp_path):
+    _copy_tree(tmp_path)
+    manifest = tmp_path / "crates" / "e2m2e-dyn" / "Cargo.toml"
+    manifest.write_text(
+        manifest.read_text(encoding="utf-8")
+        + "\n[target.'cfg(windows)'.dependencies]\nwinapi = \"0.3\"\n",
+        encoding="utf-8",
+    )
+
+    problems = _GATE.violations(tmp_path)
+
+    assert any(
+        "winapi" in problem
+        and "target.cfg(windows).dependencies" in problem
+        and "NOTICE" in problem
+        for problem in problems
+    )
+
+
 def test_missing_required_component_is_reported(tmp_path):
     _copy_tree(tmp_path)
     _without_notice_section(tmp_path, "Lambert 求解器")

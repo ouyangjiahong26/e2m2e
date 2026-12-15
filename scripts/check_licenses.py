@@ -244,26 +244,41 @@ def _cargo_dependencies(
             member_name = str(member)
         member_manifests.append((member_name, manifest))
 
+    dependency_tables = ("dependencies", "dev-dependencies", "build-dependencies")
+
+    def record_table(member_name: str, table: object, label: str) -> None:
+        if not isinstance(table, dict):
+            return
+        for key, value in table.items():
+            if isinstance(value, dict):
+                if value.get("workspace") is True or value.get("path") is not None:
+                    continue
+                name = value.get("package", key)
+            else:
+                name = key
+            if key in member_names or name in member_names:
+                continue
+            normalized = _normalize(str(name))
+            if normalized not in dependencies:
+                dependencies[normalized] = (str(name), [])
+            source = f"crates/{member_name}/Cargo.toml [{label}]"
+            dependencies[normalized][1].append(source)
+
     for member_name, manifest in member_manifests:
         data = _load_toml(manifest, problems)
-        for table_name in ("dependencies", "dev-dependencies", "build-dependencies"):
-            table = data.get(table_name, {})
-            if not isinstance(table, dict):
-                continue
-            for key, value in table.items():
-                if isinstance(value, dict):
-                    if value.get("workspace") is True or value.get("path") is not None:
-                        continue
-                    name = value.get("package", key)
-                else:
-                    name = key
-                if key in member_names or name in member_names:
+        for table_name in dependency_tables:
+            record_table(member_name, data.get(table_name, {}), table_name)
+        targets = data.get("target", {})
+        if isinstance(targets, dict):
+            for target, target_tables in targets.items():
+                if not isinstance(target_tables, dict):
                     continue
-                normalized = _normalize(str(name))
-                if normalized not in dependencies:
-                    dependencies[normalized] = (str(name), [])
-                source = f"crates/{member_name}/Cargo.toml [{table_name}]"
-                dependencies[normalized][1].append(source)
+                for table_name in dependency_tables:
+                    record_table(
+                        member_name,
+                        target_tables.get(table_name, {}),
+                        f"target.{target}.{table_name}",
+                    )
     return dependencies
 
 
