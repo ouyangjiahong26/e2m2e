@@ -11,8 +11,8 @@ EPPR（Ephemeris Pulsing Rotating frame）：x_hat 沿地球指向月球的瞬�
 （cache-aware），两主星与第三体的 GM 取 ``get_gm``。轴向约定与 ``SynodicAxes`` 同定义：
 ``r_icrf = R @ r_eppr_axes``。
 
-公式沿用并三维推广 ``crates/e2m2e-hjb-dynamics/src/ephemeris.rs`` 的
-``EphemerisPlanar::frame``（d、d_dot、d_ddot 与角速度解析式）。角速度的解析形式（而非
+公式沿用并三维推广研究仓库 e2m2e-hjb 中 ``EphemerisPlanar::frame`` 的推导
+（``ephemeris.rs``，d、d_dot、d_ddot 与角速度解析式）。角速度的解析形式（而非
 ``SynodicAxes.rotation_and_rate`` 的中心差分）是必需的，因为 W_dot 需要在 omega 上
 再差分一次。数值 R_dot 的舍入基底（~1e-16/s）经 t_c^2 approx 1.4e11 放大到 ~1e-5
 无量纲，会污染 Euler 项。解析 omega 的舍入基底差分后仅 ~1e-7 无量纲。

@@ -5,17 +5,14 @@ members = [
     "crates/e2m2e-propagation",
     "crates/e2m2e-forces",
     "crates/e2m2e-spice",
-    "crates/e2m2e-levelset",
     "crates/e2m2e-dyn",
-    "crates/e2m2e-hjb-dynamics",
     "crates/e2m2e-da",
 ]
 
 [workspace.package]
 version = "5.13.0"
 edition = "2021"
-# Apache-2.0（ADR 0085）。e2m2e-levelset 单独声明 license-file，见该 crate
-# 的 Cargo.toml。crates 不作为 crates.io 包发布，publish = false 防止误发布。
+# Apache-2.0（ADR 0085）。crates 不作为 crates.io 包发布，publish = false 防止误发布。
 license = "Apache-2.0"
 publish = false
 homepage = "https://github.com/ouyangjiahong26/e2m2e"
@@ -51,9 +48,6 @@ nalgebra = "0.35"
 # 中心流形频域 W 求解（#466）
 rustfft = "6.4"
 num-complex = "0.4"
-# 水平集网格数据（e2m2e-levelset，任意维 n-d 数组是 ToolboxLS 移植的核心容器；
-# 无 BLAS 后端即可满足有限差分模板运算）。
-ndarray = "0.16"
 # 微分代数（DACE 截断 Taylor 多项式算术、初等函数、映射求逆、范数包围、
 # 编译求值、自动域分裂 ADS 驱动器）纯 Rust 实现，cislunarspace/dace-rs，
 # crates.io 0.2.0；原语面见 issue #784，ADS 驱动器随 0.2.0 引入（issue #787）。

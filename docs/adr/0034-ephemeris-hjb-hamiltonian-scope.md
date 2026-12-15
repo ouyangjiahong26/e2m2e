@@ -180,3 +180,7 @@ cannot recover the real off-plane behaviour. The opt-in `srp_*` parameters in
 `solve_hjb_py` are diagnostic only and are not a recommended task-analysis
 path. Harmonics remain deferred under decision 2. Details are in
 `docs/plans/hjb-srp-section-projection.md`.
+
+## 修订（2026-12-15，ADR 0088）
+
+平面全星历 Hamiltonian 的实现（`EphemerisPlanar`）、它的绑定与验收测试已迁到独立研究仓库 e2m2e-hjb，e2m2e 主仓库不再包含它们。决策 1 到 4 的范围与注入方式在 e2m2e-hjb 继续有效，由该仓库的 ADR 0001 列为沿用决策。`EphemCache` 的 `lookup_body_acceleration` 与 `enabled_span` 作为通用缓存能力留在 e2m2e，经 git 依赖供该仓库使用。决策 4 的进程单例在该仓库的独立扩展里是另一份实例，内核登记与缓存开关经该扩展自己的绑定进入。`docs/plans/hjb-srp-section-projection.md` 随研究材料一并迁出。

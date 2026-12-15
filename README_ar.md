@@ -162,7 +162,7 @@ make check
 
 إجراءات المساهمة في [CONTRIBUTING.md](CONTRIBUTING.md). وملفات مصدر ملاحظات الإصدار والقالب اللاحق في [docs/releases/](docs/releases/).
 
-الترخيص Apache License 2.0 وشروطه في [LICENSE](LICENSE). ويخضع `crates/e2m2e-levelset` وناتج بنائه أيضا لترخيص ACM غير التجاري المذكور هناك، وإشعارات المكونات الخارجية في [NOTICE](NOTICE).
+الترخيص Apache License 2.0 وشروطه في [LICENSE](LICENSE). وإشعارات المكونات الخارجية في [NOTICE](NOTICE).
 
 إذا أفاد e2m2e بحثك فاستشهد به:
 

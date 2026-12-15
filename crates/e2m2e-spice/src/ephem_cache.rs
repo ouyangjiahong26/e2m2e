@@ -181,8 +181,8 @@ impl CubicSpline {
     /// 在 t 处求二阶导数。二阶导数形式的样条里 y'' 在区间内是节点二阶
     /// 导数 `m` 的线性插值（C^1 连续）。端点越界钳位同 `eval`。
     ///
-    /// 供需要天体加速度的使用方（如 HJB 时变会合系的 d_ddot、omega_dot）从同一条
-    /// 位置样条取二阶导，避免另建查询路径。
+    /// 供需要天体加速度的使用方（如下游 HJB 研究仓库的时变会合系 d_ddot、
+    /// omega_dot）从同一条位置样条取二阶导，避免另建查询路径。
     fn eval_second(&self, t: f64) -> f64 {
         let n = self.xs.len();
         if t <= self.xs[0] {
@@ -611,8 +611,8 @@ pub fn strict_enabled() -> bool {
 
 /// 当前已启用缓存的覆盖区间（et 秒）。未启用返回 None。
 ///
-/// 供构造方（如 HJB 星历 Hamiltonian 绑定层）在求解前校验求解窗被
-/// 缓存覆盖。越界查询在求解热循环里是硬失败，提前到构造时报错。
+/// 供构造方（如下游 HJB 研究仓库的星历 Hamiltonian 绑定层）在求解前校验
+/// 求解窗被缓存覆盖。越界查询在求解热循环里是硬失败，提前到构造时报错。
 pub fn enabled_span() -> Option<(f64, f64)> {
     let g = CACHE.read().expect("ephem cache rwlock poisoned");
     g.as_ref().map(|c| (c.et_start, c.et_end))

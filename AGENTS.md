@@ -38,7 +38,7 @@ Windows 测试 60 分钟），任务结束后先读它的输出再判断。等�
 源码由底至顶为：
 
 1. `e2m2e/data/`：常数、SPICE 内核、帧数据、模板、通用类型和轨道库。
-2. `crates/` 数值层：传播、力模型、SPICE FFI、水平集/HJB，以及 `e2m2e._integrators` 的 PyO3 绑定。
+2. `crates/` 数值层：传播、力模型、SPICE FFI，以及 `e2m2e._integrators` 的 PyO3 绑定。
 3. `e2m2e/algorithm/`：构造领域问题、选择轨道族和约束、调用数值后端、解释结果。
 4. `e2m2e/api/`：Facade、Catalog、Pydantic 边界和传输适配器。
 5. `e2m2e/tools/`：日志等辅助能力。
@@ -143,7 +143,7 @@ make clean-tests
 - 领域实现：`e2m2e/algorithm/design/design_orbit.py`、`algorithm/family/__init__.py`、`algorithm/dynamics/`、`algorithm/forces/`、`algorithm/transfer/`。数据和 catalog 在 `e2m2e/data/`。
 - Python 与 Rust 之间的边界：`crates/e2m2e-integrators/src/lib.rs`、`crates/e2m2e-integrators/build.rs`、`crates/e2m2e-integrators/abi-version.txt`、各 crate 的 `Cargo.toml`。
 - 构建与版本：`pyproject.toml`、`Cargo.toml`、`Cargo.lock`、`Makefile`、`rust-toolchain.toml`、`.python-version`、`uv.lock`。
-- 发行与许可：`.github/workflows/ci.yml`（检查、构建与发版）、`.github/rulesets/main.json`（默认分支保护）、`docs/release.rst`（发版流程与平台矩阵）、`LICENSE`（Apache-2.0，含 levelset 的 ACM 非商业豁免，ADR 0085）、`NOTICE`（第三方组件声明）。
+- 发行与许可：`.github/workflows/ci.yml`（检查、构建与发版）、`.github/rulesets/main.json`（默认分支保护）、`docs/release.rst`（发版流程与平台矩阵）、`LICENSE`（Apache-2.0，ADR 0085、0088）、`NOTICE`（第三方组件声明）。
 - 门禁与测试基础设施：`scripts/check_layer_imports.py`、`scripts/check_deleted_dir_refs.py`、`scripts/check_doc_quotes.py`、`scripts/check_doc_style.py`、`scripts/check_rust_abi_sync.py`、`scripts/check_release_version.py`、`ci/bot-review.sh`、`docs/agents/pr-status.sh`、`ci/clean_workspace_target.sh`、`ci/release/validate.py`、`ci/release/publish.py`、`ci/release/smoke.py`、`ci/release/check_smoke_evidence.py`、`tests/conftest.py`、`tests/marker_audit.py`、`tests/kernel_helpers.py`、`tests/_meta/`。
 - 维护规则：`README.md`、`CONTRIBUTING.md`、`GLOSSARY.md`、`CHANGELOG.md`、`docs/adr/README.md`。`README.md` 是简体中文正文，`README_en.md`、`README_zh-TW.md`、`README_ja.md`、`README_ko.md`、`README_ru.md`、`README_fr.md`、`README_de.md`、`README_es.md`、`README_pt.md`、`README_ar.md` 是同一正文的各语言译文，顶部语言行与徽标行保持一致，徽标文案按语言本地化，链接、顺序与行数一致，改正文或链接时同步全部版本。`docs/agents/` 下的配置见上文“Agent 协议”节。
 

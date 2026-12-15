@@ -162,7 +162,7 @@ make check
 
 貢献の手順は [CONTRIBUTING.md](CONTRIBUTING.md) にあります。リリースノートのソースファイルと今後のテンプレートは [docs/releases/](docs/releases/) にあります。
 
-ライセンスは Apache License 2.0 で、条項は [LICENSE](LICENSE) にあります。`crates/e2m2e-levelset` とそのビルド出力は、そこに記された ACM の非商用ライセンスにも従います。第三者の構成要素は [NOTICE](NOTICE) にあります。
+ライセンスは Apache License 2.0 で、条項は [LICENSE](LICENSE) にあります。第三者の構成要素は [NOTICE](NOTICE) にあります。
 
 e2m2e が研究の役に立った場合は次のように引用してください。
 

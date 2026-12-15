@@ -162,7 +162,7 @@ make check
 
 기여 절차는 [CONTRIBUTING.md](CONTRIBUTING.md)에 있습니다. 릴리스 노트 원본 파일과 이후 템플릿은 [docs/releases/](docs/releases/)에 있습니다.
 
-라이선스는 Apache License 2.0이며 조항은 [LICENSE](LICENSE)에 있습니다. `crates/e2m2e-levelset`과 그 빌드 출력에는 거기에 적힌 ACM 비상업 라이선스도 적용됩니다. 제3자 구성 요소는 [NOTICE](NOTICE)에 있습니다.
+라이선스는 Apache License 2.0이며 조항은 [LICENSE](LICENSE)에 있습니다. 제3자 구성 요소는 [NOTICE](NOTICE)에 있습니다.
 
 e2m2e가 연구에 도움이 되었다면 다음과 같이 인용해 주십시오.
 

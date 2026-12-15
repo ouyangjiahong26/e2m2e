@@ -162,7 +162,7 @@ make check
 
 贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。发布说明源文件和后续模板见 [docs/releases/](docs/releases/)。
 
-许可证为 Apache License 2.0，条款见 [LICENSE](LICENSE)。`crates/e2m2e-levelset` 及其编译输出另受其中声明的 ACM 非商业许可约束，第三方组件见 [NOTICE](NOTICE)。
+许可证为 Apache License 2.0，条款见 [LICENSE](LICENSE)。第三方组件见 [NOTICE](NOTICE)。
 
 如果 e2m2e 对你的研究有帮助，请引用：
 

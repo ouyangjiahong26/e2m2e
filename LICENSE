@@ -1,17 +1,12 @@
 e2m2e 的许可范围
 
-除下列例外，本仓库的全部内容按 Apache License 2.0 授权，条款全文见下文。
+本仓库的全部内容按 Apache License 2.0 授权，条款全文见下文。
 
-crates/e2m2e-levelset 派生自 Ian M. Mitchell 的 Toolbox of Level Set Methods，
-按 ACM 非商业许可授权，条款全文见该目录的 LICENSE-ToolboxLS。该 crate 的源码
-与编译产物不受 Apache License 2.0 授权，只允许学术、研究与其他类似的非商业
-用途，分发时必须保留原始版权与许可声明。
-
-e2m2e._integrators 静态链接该 crate，wheel 含其编译输出，因此 wheel 的再分发
-同样受该非商业条款约束。
-
-2026-11-04 之前公开发布的版本（3.1.11 至 5.9.11）按其发布时的 Apache License 2.0
-授权，本文件不追溯变更那些版本的授权条件。
+HJB 与水平集工具链（含派生自 ToolboxLS、按 ACM 非商业许可授权的 e2m2e-levelset）
+已迁到独立研究仓库 e2m2e-hjb（ADR 0088）。5.8.2 至 5.13.0 的 wheel 含该 crate 的
+编译输出，再分发受该非商业条款约束。2026-11-04 之前公开发布的版本（3.1.11 至
+5.9.11）按其发布时的 Apache License 2.0 授权。之后的版本不再包含该 crate。本文件
+不追溯变更此前版本的授权条件。
 
 ================================================================================
 

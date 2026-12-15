@@ -187,3 +187,7 @@ here; this entry only guarantees engineering architecture doesn't block them.
 ## 修订（2026-11-04，ADR 0065）：e2m2e-hjb-dynamics 的许可证表述
 
 第 1 节把 e2m2e-hjb-dynamics 记为 Apache-2.0，该表述随 ADR 0065 失效：workspace 许可证已改为内部专有（`LicenseRef-Proprietary`），本 crate 随 workspace 继承。工具链结构、绑定面与许可边界（e2m2e-levelset 仍以 ToolboxLS 原始条款为准）不变。
+
+## 修订（2026-12-15，ADR 0088）
+
+HJB 工具链已迁到独立研究仓库 e2m2e-hjb：`e2m2e-hjb-dynamics`、`e2m2e-levelset`、通用绑定入口与 `e2m2e.algorithm.levelset` 的梯度查询接口（决策 4）都不再在 e2m2e 主仓库。决策 1、2、4 在 e2m2e-hjb 继续有效，由该仓库的 ADR 0001 列为沿用决策。决策 3 的值函数结果文件约定依赖的 catalog 记录机制留在 e2m2e，e2m2e-hjb 不接入 catalog，结果文件的读写由该仓库的调用方按决策 3 的元数据约定自行处理。
