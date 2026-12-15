@@ -1,6 +1,6 @@
 //! QF 与 CM 相互换算：quasi-Floquet 坐标与中心流形坐标（高阶 Lie 级数）。
 //!
-//! 对应 Python ``e2m2e.algorithm.normal_form.coord_trans.qf_cm`` 与 qiao
+//! 对应 Python ``e2m2e.algorithm.orbit_characterization.coord_trans.qf_cm`` 与 qiao
 //! ``qpQF2qpCM`` / ``qpCM2qpQF``。复值 Hamilton 流 ``dX/dt = J·nabla W`` 用
 //! 12 实维分裂（``[Re X, Im X]``）走现有实值 DOP853 ``solve_ivp``，
 //! 语义与 scipy 对复 ``y0`` 的内部分裂等价。

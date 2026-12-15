@@ -1037,7 +1037,7 @@ mcp = [
     { name = "anyio" },
     { name = "mcp" },
 ]
-normal-form = [
+orbit-characterization = [
     { name = "sympy" },
 ]
 
@@ -1076,10 +1076,10 @@ requires-dist = [
     { name = "r2s2", specifier = ">=0.1.0" },
     { name = "scipy", specifier = ">=1.10" },
     { name = "spiceypy", specifier = ">=8.1.0" },
-    { name = "sympy", marker = "extra == 'normal-form'", specifier = ">=1.12" },
+    { name = "sympy", marker = "extra == 'orbit-characterization'", specifier = ">=1.12" },
     { name = "tqdm", specifier = ">=4.66" },
 ]
-provides-extras = ["normal-form", "mcp"]
+provides-extras = ["orbit-characterization", "mcp"]
 
 [package.metadata.requires-dev]
 dev = [

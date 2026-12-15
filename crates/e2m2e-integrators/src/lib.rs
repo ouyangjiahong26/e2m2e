@@ -19,7 +19,7 @@ pub mod frame_convert;
 pub mod hjb;
 pub mod lowthrust;
 pub mod multiple_shooting;
-pub mod normal_form;
+pub mod orbit_characterization;
 mod pal_core;
 pub mod planar_pal;
 pub mod qf_cm;
@@ -86,7 +86,7 @@ const fn parse_abi_version(s: &str) -> u32 {
 ///   将不变流形种子生成与批量传播调度改由 Rust 实现。
 /// - **v17**：新增 ``poly_poisson_py`` / ``poly_simplify_py`` /
 ///   ``polylist_simplify_py`` / ``keys_by_order_py`` / ``trim_degree_py`` ，
-///   将 normal_form 数值多项式核全部改由 Rust 实现。
+///   将地月空间轨道表征数值多项式核全部改由 Rust 实现。
 /// - **v18**：新增 ``qf_to_cm_py`` 与 ``cm_to_qf_py`` ，将 QF 与 CM
 ///   相互换算的高阶 Lie 流（12 实维分裂复积分）改由 Rust 实现，关闭复值积分例外。
 /// - **v19**：新增 ``center_manifold_reduce_py`` ，将中心流形两步
@@ -203,20 +203,35 @@ fn _integrators(m: &Bound<PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(_py_abi_version, m)?)?;
     m.add_function(wrap_pyfunction!(_build_profile_py, m)?)?;
     m.add_function(wrap_pyfunction!(hello_integrators, m)?)?;
-    m.add_function(wrap_pyfunction!(normal_form::project_hamiltonian_qf_py, m)?)?;
     m.add_function(wrap_pyfunction!(
-        normal_form::build_cr3bp_hamiltonian_py,
+        orbit_characterization::project_hamiltonian_qf_py,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(
+        orbit_characterization::build_cr3bp_hamiltonian_py,
         m
     )?)?;
     m.add_function(wrap_pyfunction!(
         center_manifold::center_manifold_reduce_py,
         m
     )?)?;
-    m.add_function(wrap_pyfunction!(normal_form::poly_poisson_py, m)?)?;
-    m.add_function(wrap_pyfunction!(normal_form::poly_simplify_py, m)?)?;
-    m.add_function(wrap_pyfunction!(normal_form::polylist_simplify_py, m)?)?;
-    m.add_function(wrap_pyfunction!(normal_form::keys_by_order_py, m)?)?;
-    m.add_function(wrap_pyfunction!(normal_form::trim_degree_py, m)?)?;
+    m.add_function(wrap_pyfunction!(
+        orbit_characterization::poly_poisson_py,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(
+        orbit_characterization::poly_simplify_py,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(
+        orbit_characterization::polylist_simplify_py,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(
+        orbit_characterization::keys_by_order_py,
+        m
+    )?)?;
+    m.add_function(wrap_pyfunction!(orbit_characterization::trim_degree_py, m)?)?;
     m.add_function(wrap_pyfunction!(qf_cm::qf_to_cm_py, m)?)?;
     m.add_function(wrap_pyfunction!(qf_cm::cm_to_qf_py, m)?)?;
     m.add_function(wrap_pyfunction!(bindings::steppers::rk_step, m)?)?;

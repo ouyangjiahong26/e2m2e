@@ -1,0 +1,10 @@
+"""地月空间轨道表征测试共用的 fixture。
+
+地月 CR3BP 系统取 ``systems.earth_moon_system`` 的同一份定义，质量比取
+qiao 文献的值，特征尺度为默认值。需要 qiao 地月距与周期作为特征尺度的
+用例自行调用 ``set_characteristic_scales``。
+"""
+
+from __future__ import annotations
+
+from systems import earth_moon_system  # noqa: F401
