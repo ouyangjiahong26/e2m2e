@@ -27,7 +27,8 @@ pub mod spherical_harmonic;
 #[derive(Debug, Clone)]
 pub enum PropagateError {
     /// 步长塌缩到机器精度下限：自适应控制器不断缩步仍无法满足误差容差，
-    /// h 跌破 ``MIN_STEP`` 时由循环内的检查报出。属确定性传播失败（第 2 级）。
+    /// h 跌破 ``MIN_STEP`` 时由循环内的检查报出。属确定性传播失败，在 FFI
+    /// 边界表现为 ``PropagationFailure``。
     StepCollapsed(String),
     /// 其他传播错误：参数校验失败、RK 单步内部错误、输出点数不足等。
     Other(String),

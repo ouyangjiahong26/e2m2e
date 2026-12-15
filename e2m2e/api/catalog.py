@@ -570,10 +570,10 @@ class Catalog:
     ) -> tuple[str | None, list[str]]:
         """族结果数据逐成员自动入库（一轨一记录），返回 family_id。
 
-        无结果数据（零成员）返回 None。逐条写入、无跨记录事务（决策 7）：
+        无结果数据（零成员）返回 None。逐条写入、无跨记录事务：
         中途失败时已写成员保留（诚实的部分结果）并抛
-        ``CATALOG_WRITE_FAILED``。运行级溯源随每条成员走，同一 builder
-        单点写入，不会漂移（决策 2）。
+        ``CATALOG_WRITE_FAILED``。运行级溯源元数据随每条成员写入，同一 builder
+        单点写入，不会漂移。
         """
         if not self._config.catalog_enabled:
             return None, []

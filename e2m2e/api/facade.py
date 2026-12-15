@@ -322,8 +322,8 @@ class Facade:
     """任务级入口与暴露类组合根。
 
     ``Facade(config=Config(...))`` 构造注入配置，只承载
-    任务级方法。轨道库经 ``self.catalog`` 暴露（决策 2），工具清单经
-    ``exposed_apis`` 跨类扫描（决策 5）。分区分析已迁出到独立包。
+    任务级方法。轨道库经 ``self.catalog`` 暴露，工具清单经 ``exposed_apis``
+    跨类扫描。分区分析已迁出到独立包。
     """
 
     def __init__(self, config: Config | None = None) -> None:

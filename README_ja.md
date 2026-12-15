@@ -176,7 +176,7 @@ e2m2e が研究の役に立った場合は次のように引用してくださ�
 
 ```bibtex
 @software{e2m2e,
-  title = {e2m2e: Earth to Moon, Moon to Earth Transfer Orbit Design Library},
+  title = {e2m2e: Earth to Moon, Moon to Earth Cislunar Toolset},
   author = {ouyangjiahong},
   url = {https://github.com/ouyangjiahong26/e2m2e},
   version = {5.13.0},
