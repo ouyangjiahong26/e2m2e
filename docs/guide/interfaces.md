@@ -90,7 +90,7 @@ stdio 上按行收发 JSON 信封，大数组以二进制帧传输。二进制�
 
 ## 长任务与进度
 
-`transfer_design` 是长任务。进程内调用可以传进度回调：
+`design_orbit` 与 `transfer_design` 是长任务，清单以 `tool_inventory()` 的 `long_running` 字段与 `e2m2e.api.execution.LONG_RUNNING_TOOLS` 为准。进程内调用可以传进度回调：
 
 ```python
 def on_progress(fraction: float, message: str) -> None:

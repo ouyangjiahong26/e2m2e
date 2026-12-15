@@ -121,8 +121,9 @@ validate，不进入构建。
 结构门禁：`gates` 作业依次运行 `check_rust_abi_sync.py`、
 `check_release_version.py`、`check_layer_imports.py`、
 `check_deleted_dir_refs.py`、`check_doc_quotes.py`、`check_math_symbols.py`、
-`check_doc_style.py`。本地等价命令是 `make check`，
-改动任一边时同步另一边。
+`check_doc_style.py`、`check_licenses.py`。其中 `check_licenses.py` 只用 Python
+标准库离线核对 `LICENSE`、`NOTICE`、`pyproject.toml` 与依赖清单的声明覆盖。
+本地等价命令是 `make check`，改动任一边时同步另一边。
 
 缓存
 ----

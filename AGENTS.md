@@ -27,7 +27,7 @@ Windows 测试 60 分钟），任务结束后先读它的输出再判断。等�
 
 调用方入口：
 
-- 进程内：`from e2m2e.api import Facade`，并通过 `Facade().catalog` 使用轨道库能力。地月空间分区分析已迁至独立仓库 `ouyangjiahong26/e2m2e-spatiography`。
+- 进程内：`from e2m2e.api import Facade`，并通过 `Facade().catalog` 使用轨道库能力。地月空间分区分析已迁至独立仓库 `ouyangjiahong26/e2m2e-spatiography`。HJB 与水平集工具链迁至 `ouyangjiahong26/e2m2e-hjb`，行星际借力与低推力预设计迁至 `ouyangjiahong26/e2m2e-interplanetary`。
 - CLI：`e2m2e <工具名>`。部署命令为 `e2m2e mcp-serve` 和 `e2m2e serve-stdio`。
 - MCP 与 GUI sidecar 的工具面、请求模型和描述均从同一接口元数据派生。
 
@@ -81,7 +81,7 @@ flowchart LR
 | `scripts/` | 构建资源下载、架构检查、基线生成、benchmark 和手工诊断 |
 | `scripts/research/` | 研究脚本及其共享定义包 `dro_model`，复现研究结论，含结果文件与 manifest 的读写。不进入 `e2m2e` 包，不提供公开接口、MCP、CLI 或 catalog 入口。重计算放这里，默认 pytest 不跑长弧 |
 | `tools/assets/` | README 品牌资产的矢量母版与位图生成工具链，需要 Node 与 npm，用法见该目录 README |
-| `docs/` | 文档站源（VuePress 2 + vuepress-theme-hope）。`docs/guide/` 按任务组织，`docs/reference/` 的模块页由 `scripts/gen_docs.py` 从源码 docstring 与字段描述生成，`docs/package-lock.json` 固定 Node 依赖，`make docs` 构建到 `public/`。`docs/` 下的 `adr/`、`agents/`、`plans/`、`releases/` 与 `release.rst` 是维护者文档，不入站 |
+| `docs/` | 文档站源（VuePress 2 + vuepress-theme-hope）。`docs/guide/` 按任务组织，`docs/reference/` 的模块页由 `scripts/gen_docs.py` 从源码 docstring 与字段描述生成，`docs/package-lock.json` 固定 Node 依赖，`make docs` 构建到 `public/`。`docs/` 下的 `adr/`、`agents/`、`plans/`、`releases/`、`release.rst` 与 `catalog-data-service.md` 是维护者文档，不入站 |
 | `docs/adr/` | 不可静默覆盖的架构决策记录，`GLOSSARY.md` 是唯一领域术语表 |
 | `kernels/` | 运行期 SPICE 内核，大型 `.bsp` 由 Git LFS 或 `download_kernels.py` 管理 |
 | `datasets/catalog_baseline/` | 回归夹具和 data-baseline 分发包资产源，不随 wheel 分发，须显式导入 |
@@ -99,11 +99,11 @@ make kernels        # 只准备 kernels/
 make test           # Rust workspace + Python 全量测试
 make test-python    # pytest，默认 -n auto --dist loadscope
 make test-rust      # cargo test --workspace，串行运行
-make check          # fmt、clippy、ruff、层级/旧路径/引号/生成文件漂移检查、tests/_meta 架构门禁、mypy
+make check          # fmt、clippy、ruff、ABI/版本/层级/旧路径/引号/数学符号/用词/许可证检查、tests/_meta 架构门禁、mypy
 make fmt            # Rust/Python 就地格式化
 make docs           # 生成参考层并构建 VuePress 站点到 public/
-make dist           # 构建当前平台 wheel 到 dist/（内部发行文件，不发 sdist）
-make publish        # 上传 dist/ 的 wheel 到项目级 PyPI 包仓库（需 GITLAB_TOKEN）
+make dist           # 构建当前平台 wheel 到 dist/（不发 sdist）
+make publish        # 上传 dist/ 的 wheel 到公开 PyPI（需 UV_PUBLISH_TOKEN）
 make catalog-baseline
 make clean-tests
 ```
@@ -144,7 +144,7 @@ make clean-tests
 - Python 与 Rust 之间的边界：`crates/e2m2e-integrators/src/lib.rs`、`crates/e2m2e-integrators/build.rs`、`crates/e2m2e-integrators/abi-version.txt`、各 crate 的 `Cargo.toml`。
 - 构建与版本：`pyproject.toml`、`Cargo.toml`、`Cargo.lock`、`Makefile`、`rust-toolchain.toml`、`.python-version`、`uv.lock`。
 - 发行与许可：`.github/workflows/ci.yml`（检查、构建与发版）、`.github/rulesets/main.json`（默认分支保护）、`docs/release.rst`（发版流程与平台矩阵）、`LICENSE`（Apache-2.0，ADR 0085、0088）、`NOTICE`（第三方组件声明）。
-- 门禁与测试基础设施：`scripts/check_layer_imports.py`、`scripts/check_deleted_dir_refs.py`、`scripts/check_doc_quotes.py`、`scripts/check_doc_style.py`、`scripts/check_rust_abi_sync.py`、`scripts/check_release_version.py`、`ci/bot-review.sh`、`docs/agents/pr-status.sh`、`ci/clean_workspace_target.sh`、`ci/release/validate.py`、`ci/release/publish.py`、`ci/release/smoke.py`、`ci/release/check_smoke_evidence.py`、`tests/conftest.py`、`tests/marker_audit.py`、`tests/kernel_helpers.py`、`tests/_meta/`。
+- 门禁与测试基础设施：`scripts/check_layer_imports.py`、`scripts/check_deleted_dir_refs.py`、`scripts/check_doc_quotes.py`、`scripts/check_doc_style.py`、`scripts/check_math_symbols.py`、`scripts/check_licenses.py`、`scripts/check_rust_abi_sync.py`、`scripts/check_release_version.py`、`ci/bot-review.sh`、`docs/agents/pr-status.sh`、`ci/clean_workspace_target.sh`、`ci/release/validate.py`、`ci/release/publish.py`、`ci/release/smoke.py`、`ci/release/check_smoke_evidence.py`、`tests/conftest.py`、`tests/marker_audit.py`、`tests/kernel_helpers.py`、`tests/_meta/`。
 - 维护规则：`README.md`、`CONTRIBUTING.md`、`GLOSSARY.md`、`CHANGELOG.md`、`docs/adr/README.md`。`README.md` 是简体中文正文，`README_en.md`、`README_zh-TW.md`、`README_ja.md`、`README_ko.md`、`README_ru.md`、`README_fr.md`、`README_de.md`、`README_es.md`、`README_pt.md`、`README_ar.md` 是同一正文的各语言译文，顶部语言行与徽标行保持一致，徽标文案按语言本地化，链接、顺序与行数一致，改正文或链接时同步全部版本。`docs/agents/` 下的配置见上文“Agent 协议”节。
 
 ## Runtime/Tooling Preferences
@@ -155,7 +155,7 @@ make clean-tests
 - 普通构建的 CSPICE 与 SPICE 内核来自公开资产项目 `cislunarspace/e2m2e-assets` 的 Jihulab 包仓库（`cspice/v1` 与 `kernels/v2`，匿名可下载），不要启用 `cspice-rs-sys` 的官网下载路径。`make` 自动准备 `CSPICE_DIR`，bindgen 需要 `LIBCLANG_PATH`。支持的平台和资产规则以 `scripts/download_cspice.py` 为准。
 - Rust 扩展缺失、ABI 版本不一致或符号缺失时应明确报错并提示 `make dev`，不得静默降级。`crates/e2m2e-integrators/abi-version.txt`、入库的 `e2m2e/_rust_abi.py`（由 `build.rs` 按该文件生成并提交，随 wheel 分发）与 Rust `_py_abi_version()` 必须相等，不是大于等于。
 - 运行时常用配置为 `SPICE_KERNEL_DIR`、`E2M2E_CATALOG_DIR`、`E2M2E_CATALOG_ENABLED`。并行度和测试线程环境变量应遵循 Makefile、Rust 入口及 `tests/conftest.py` 的现有命名，不自行引入同义开关。
-- 可选依赖按功能安装：`[mcp]` 提供 MCP/anyio，`[orbit-characterization]` 提供 SymPy。文档站的 Node 依赖不进 wheel，也不进 `pyproject.toml`。新增依赖前先复用标准库或现有依赖，并同步 `pyproject.toml` 与 `uv.lock`。Rust 依赖统一放 workspace。
+- 可选依赖按功能安装：`[mcp]` 提供 MCP/anyio，`[orbit-characterization]` 提供 SymPy。文档站的 Node 依赖不进 wheel，也不进 `pyproject.toml`。新增直接依赖前先复用标准库或现有依赖，并同步 `pyproject.toml`、`uv.lock` 与 `NOTICE`，`scripts/check_licenses.py` 核对登记与许可证声明。Rust 依赖统一放 workspace。
 
 ## Testing & QA
 
@@ -165,7 +165,7 @@ make clean-tests
 - 默认 pytest 集不放长弧、密网格与发行用的图，这类重负载验证归 `scripts/` 的手工诊断与 benchmark。套件不设机器强制的单用例时长上限。
 - 按物理定义、解析解、守恒量、对称性和文献公式验收。不把外部软件运行时输出当 oracle。文献数值区分定义性（论文采用的常数、系数、可复算表值，可断言并记录复现陷阱）与结果性（他人仿真输出，仅 docstring 人工对照，禁入断言）。oracle 类别词汇见 ADR 0055。协议字节、闭式公式等固定值可以验证，但不要用脆弱的实现细节或复制同一实现的断言替代行为测试。
 - Python 覆盖率配置为 branch coverage、`fail_under = 55`，需显式运行 `uv run --no-sync python -m pytest --cov` 才启用。`make test` 本身不带 `--cov`。修改行为时先补最小真实调用或回归测试，并运行受影响测试、`make check`。跨层约定变化再扩大到 `make test`。
-- `_meta` 测试守护层级相关约定、常量来源、Rust ABI、共享叶 re-export、原生符号门和测试残留。它们都是静态检查，`make check` 与 CI 的 `lint` 作业会运行 `tests/_meta`，不需要 Rust 扩展与内核。主标记守恒不在其中，它由收集钩子承担，任何一次运行都生效。
+- `_meta` 测试守护层级相关约定、常量来源、Rust ABI、共享叶 re-export、原生符号门和测试残留。它们都是静态检查，`make check` 与 CI 的 `tests-meta` 作业会运行 `tests/_meta`，不需要 Rust 扩展与内核。主标记守恒不在其中，它由收集钩子承担，任何一次运行都生效。
 
 ## 写作要求
 

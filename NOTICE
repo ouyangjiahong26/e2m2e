@@ -3,28 +3,319 @@ NOTICE
 
 e2m2e 按仓库根目录 LICENSE 的 Apache License 2.0 授权。本文件列出的第三方组件继续
 按其各自许可证授权，这些条款优先于 Apache License 2.0 适用于相应组件。分发任何
-二进制发行版时须随附本文件。
+二进制发行版时须随附本文件与 LICENSE。各组件的许可证全文、版权声明与源代码见
+下文列出的来源仓库与分发包内附带的许可证文件。
 
 CSPICE Toolkit
 --------------
 
 e2m2e 的二进制发行版（wheel）静态链接了 CSPICE Toolkit。
 
-CSPICE Toolkit 由 NASA Jet Propulsion Laboratory (JPL) 的
-Navigation and Ancillary Information Facility (NAIF) 开发并提供。
-按照 NAIF 的再分发条款，SPICE Toolkit 库模块可以作为支持自建
-SPICE 工具的软件包的一部分随包发布。
+许可证：NASA NAIF 再分发条款
 
-CSPICE Toolkit source: https://naif.jpl.nasa.gov/naif/toolkit.html
+版权或署名：CSPICE Toolkit 由 NASA Jet Propulsion Laboratory (JPL) 的
+Navigation and Ancillary Information Facility (NAIF) 开发并提供。
+
+来源：https://naif.jpl.nasa.gov/naif/toolkit.html
+
+获取方式：构建前由 scripts/download_cspice.py 从公开资产项目
+cislunarspace/e2m2e-assets 的 cspice/v1 包获取预编译 CSPICE，构建时静态链接进
+e2m2e._integrators 扩展。按照 NAIF 的再分发条款，SPICE Toolkit 库模块可以作为
+支持自建 SPICE 工具的软件包的一部分随包发布。
 
 Lambert 求解器
 --------------
 
-crates/e2m2e-propagation/src/lambert.rs 含移植自
-Fortran-Astrodynamics-Toolkit 的代码，原项目以 BSD-3-Clause 发布：
+许可证：BSD-3-Clause
 
-Copyright (c) 2014-2025, Jacob Williams
-All rights reserved.
+版权或署名：Copyright (c) 2014-2025, Jacob Williams，保留所有权利。
 
-出处：https://github.com/jacobwilliams/Fortran-Astrodynamics-Toolkit
-完整许可证条文见 lambert.rs 文件头。
+来源：crates/e2m2e-propagation/src/lambert.rs 含移植自
+Fortran-Astrodynamics-Toolkit 的代码，原项目地址为
+https://github.com/jacobwilliams/Fortran-Astrodynamics-Toolkit 。
+
+获取方式：源码随本仓库提供，文件头保留完整 BSD-3-Clause 许可证条文，构建时编译进
+Rust 扩展。
+
+cspice-rs 与 cspice-rs-sys
+--------------------------
+
+许可证：LGPL-3.0
+
+版权或署名：原始作者 Jacob Halsey，当前由 cislunarspace 维护。cspice-rs 是
+safe Rust 封装，cspice-rs-sys 是 CSPICE 的原始 FFI 绑定。
+
+来源：独立维护仓库 https://github.com/cislunarspace/cspice-rs ，hard fork 自
+https://github.com/jacob-pro/cspice-rs ，完整 git 历史与 LGPL-3.0 全文见仓库
+根目录 LICENSE。
+
+获取方式：Cargo.toml 以 git 依赖固定提交号，从
+https://jihulab.com/cislunarspace/cspice-rs 获取源码，构建时编译进
+e2m2e._integrators 扩展。源码与修改记录可从上述两个仓库获取。
+
+dace-rs 与 DACE
+---------------
+
+许可证：Apache-2.0
+
+版权或署名：
+
+DACE 2.1 Copyright 2016 Politecnico di Milano and contributors
+Copyright 2014 Dinamica Srl.
+
+dace-rs is a derivative work: a pure Rust rewrite of DACE, the
+Differential Algebra Computational Toolbox (https://github.com/dacelib/dace).
+
+This product includes software developed at Politecnico di Milano
+(Department of Aerospace Science and Technology, Differential Algebra project).
+
+dace-rs 附带的第三方声明原文如下。
+
+netlib psi：special::netlib_psi_zeta 的多伽马函数实现转写自 netlib FORTRAN 例程
+PSIFN（W. J. Cody et al., Mathematics and Computer Science Division, Argonne
+National Laboratory, 1988，有理 Chebyshev 逼近见 Math. Comp. 27, 123-127,
+1973），经 DACE 的 contrib/psi.c 转入。适用 Netlib/Slatec public-domain-style
+条款。
+
+Cephes zeta：同一文件的 Hurwitz zeta 实现取自 Cephes Math Library Release 2.8
+(June 2000) 的 zeta.c，Copyright 1984, 1995, 2000 Stephen L. Moshier，经
+DACE 的 contrib/zeta.c 转入。
+
+puruspe：标量特殊函数（Bessel J/Y/I/K、gamma、误差函数）由 puruspe crate
+提供，许可证为 MIT OR Apache-2.0，实现基于 Stephen L. Moshier 的 Cephes
+数学库与 Numerical Recipes 例程。
+
+来源：https://github.com/cislunarspace/dace-rs ，上游 DACE 项目
+https://github.com/dacelib/dace 。dace-rs 分发包内的 NOTICE 与
+THIRD_PARTY_NOTICES.md 给出上述声明。
+
+获取方式：Cargo.toml 依赖 crates.io 的 dace-rs 0.2，版本由 Cargo.lock 固定，
+构建时编译进 Rust 扩展。
+
+r2s2
+----
+
+许可证：GPL-3.0-or-later
+
+版权或署名：作者 Zhang Jing 与 Lu Xu（Purple Mountain Observatory），联系邮箱
+jingzhang@pmo.ac.cn 与 luxu@pmo.ac.cn。
+
+来源：https://github.com/r2s2-astro/r2s2 ，PyPI 包名为 r2s2。
+
+获取方式：pyproject.toml 的硬依赖 r2s2>=0.1.0，经 PyPI 安装。GPL-3.0-or-later
+许可证全文与源代码见上述仓库。
+
+calcephpy
+---------
+
+许可证：CeCILL-C OR CeCILL-B OR CeCILL v2.1
+
+版权或署名：CALCEPH 库作者 Mickael Gastineau，开发单位为 Observatoire de Paris
+的 Astronomy and Dynamical System 团队。
+
+来源：https://calceph.imcce.fr/ ，PyPI 项目名与 Python 绑定包名为 calcephpy。
+分发包的 licenses 目录包含 LICENSE、COPYING_CECILL_B.LIB、
+COPYING_CECILL_C.LIB 与 COPYING_CECILL_V2.1.LIB。
+
+获取方式：pyproject.toml 的硬依赖 calcephpy==5.0.1。Linux 与 Windows 预编译
+wheel 经公开资产项目 cislunarspace/e2m2e-assets 的 calcephpy/v1 包获取，其余情形
+由 PyPI 源包构建。使用者可在 CeCILL-C、CeCILL-B 与 CeCILL v2.1 三者中任选其一。
+
+numpy
+-----
+
+许可证：BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0
+
+版权或署名：Copyright (c) 2005-2025, NumPy Developers. 保留所有权利。
+
+来源：https://numpy.org ，源码仓库 https://github.com/numpy/numpy 。
+
+获取方式：作为运行时直接依赖从 PyPI 安装 numpy 分发包，许可证与附带第三方声明
+位于分发包的 licenses 目录。
+
+scipy
+-----
+
+许可证：BSD-3-Clause
+
+版权或署名：Copyright (c) 2001-2002 Enthought, Inc. 2003, SciPy Developers.
+保留所有权利。
+
+来源：https://scipy.org ，源码仓库 https://github.com/scipy/scipy 。
+
+获取方式：作为运行时直接依赖从 PyPI 安装 scipy 分发包。二进制 wheel 还连带
+OpenBLAS、LAPACK 与 GCC runtime library 等组件，其许可证说明随分发包的
+LICENSE.txt 提供。
+
+tqdm
+----
+
+许可证：MPL-2.0 AND MIT
+
+版权或署名：tqdm 作者与贡献者。主要版权声明为 MPL-2.0 2015-2026 Casper
+da Costa-Luis，部分文件为 MIT 2013 Noam Yorav-Raphael 与 2016 Google Inc.
+贡献。
+
+来源：https://github.com/tqdm/tqdm 。
+
+获取方式：作为运行时直接依赖从 PyPI 安装 tqdm 分发包，许可证全文位于分发包的
+licenses 目录。
+
+spiceypy
+--------
+
+许可证：MIT
+
+版权或署名：Copyright (c) 2015-2024 Andrew Annex。
+
+来源：https://github.com/AndrewAnnex/SpiceyPy 。SpiceyPy 是 CSPICE 的 Python
+封装，CSPICE 本身的许可条款见上文 CSPICE Toolkit 一节。
+
+获取方式：作为运行时直接依赖从 PyPI 安装 spiceypy 分发包，许可证全文见分发包的
+licenses 目录。
+
+pydantic
+--------
+
+许可证：MIT
+
+版权或署名：Copyright (c) 2017 to present Pydantic Services Inc. and
+individual contributors.
+
+来源：https://github.com/pydantic/pydantic 。
+
+获取方式：作为运行时直接依赖从 PyPI 安装 pydantic 分发包，许可证全文见分发包的
+licenses 目录。
+
+pyerfa
+------
+
+许可证：BSD-3-Clause
+
+版权或署名：Copyright (c) 2011-2023, PyERFA Developers。保留所有权利。
+
+来源：https://github.com/liberfa/pyerfa 。
+
+获取方式：作为运行时直接依赖从 PyPI 安装 pyerfa 分发包，许可证全文见分发包内的
+LICENSE.rst。
+
+sympy
+-----
+
+许可证：BSD-3-Clause
+
+版权或署名：SymPy Development Team 与贡献者。
+
+来源：https://sympy.org ，源码仓库 https://github.com/sympy/sympy 。
+
+获取方式：可选 extra orbit-characterization 的直接依赖，经安装
+e2m2e[orbit-characterization] 从 PyPI 获取，许可证全文见分发包内附带的
+LICENSE 文件。
+
+mcp
+---
+
+许可证：MIT
+
+版权或署名：Model Context Protocol Python SDK 作者与贡献者。
+
+来源：https://github.com/modelcontextprotocol/python-sdk 。
+
+获取方式：可选 extra mcp 的直接依赖，经安装 e2m2e[mcp] 从 PyPI 获取，许可证
+全文见分发包内附带的 LICENSE 文件。
+
+anyio
+-----
+
+许可证：MIT
+
+版权或署名：Copyright (c) Alex Grönholm and contributors。
+
+来源：https://github.com/agronholm/anyio 。
+
+获取方式：可选 extra mcp 的直接依赖，经安装 e2m2e[mcp] 从 PyPI 获取，许可证
+全文见分发包内附带的 LICENSE 文件。
+
+pyo3
+----
+
+许可证：MIT OR Apache-2.0
+
+版权或署名：PyO3 Developers。
+
+来源：https://github.com/pyo3/pyo3 。
+
+获取方式：Cargo.toml 的 Rust workspace 直接依赖，经 crates.io 获取并由
+Cargo.lock 固定版本，构建时编译进 e2m2e._integrators 扩展。
+
+rayon
+-----
+
+许可证：MIT OR Apache-2.0
+
+版权或署名：The Rayon Developers。
+
+来源：https://github.com/rayon-rs/rayon 。
+
+获取方式：Cargo.toml 的 Rust workspace 直接依赖，经 crates.io 获取并由
+Cargo.lock 固定版本，构建时编译进 Rust 扩展。
+
+crossbeam-channel
+-----------------
+
+许可证：MIT OR Apache-2.0
+
+版权或署名：The Crossbeam Developers。
+
+来源：https://github.com/crossbeam-rs/crossbeam 。
+
+获取方式：Cargo.toml 的 Rust workspace 直接依赖，经 crates.io 获取并由
+Cargo.lock 固定版本，构建时编译进 Rust 扩展。
+
+parking_lot
+-----------
+
+许可证：MIT OR Apache-2.0
+
+版权或署名：parking_lot Developers。
+
+来源：https://github.com/Amanieu/parking_lot 。
+
+获取方式：Cargo.toml 的 Rust workspace 直接依赖，经 crates.io 获取并由
+Cargo.lock 固定版本，构建时编译进 Rust 扩展。
+
+nalgebra
+--------
+
+许可证：Apache-2.0
+
+版权或署名：Sébastien Crozet 与贡献者。
+
+来源：https://github.com/dimforge/nalgebra 。
+
+获取方式：Cargo.toml 的 Rust workspace 直接依赖，经 crates.io 获取并由
+Cargo.lock 固定版本，构建时编译进 Rust 扩展。
+
+rustfft
+-------
+
+许可证：MIT OR Apache-2.0
+
+版权或署名：The RustFFT Developers。
+
+来源：https://github.com/ejmahler/RustFFT 。
+
+获取方式：Cargo.toml 的 Rust workspace 直接依赖，经 crates.io 获取并由
+Cargo.lock 固定版本，构建时编译进 Rust 扩展。
+
+num-complex
+-----------
+
+许可证：MIT OR Apache-2.0
+
+版权或署名：The Rust Project Developers。
+
+来源：https://github.com/rust-num/num-complex 。
+
+获取方式：Cargo.toml 的 Rust workspace 直接依赖，经 crates.io 获取并由
+Cargo.lock 固定版本，构建时编译进 Rust 扩展。

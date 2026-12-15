@@ -7,7 +7,7 @@
 | 类 | 内容 |
 | --- | --- |
 | [Facade](/reference/api/e2m2e/api/facade.html) | 一档任务入口：设计、保持、转移、传播、坐标转换、值域清单 |
-| [Catalog](/reference/api/e2m2e/api/catalog.html) | 轨道族生成与库操作 |
+| [Catalog](/reference/api/e2m2e/api/catalog.html) | 记录查询、读取、删除、标注、导出与术语清单 |
 
 ## 请求与响应模型
 
@@ -25,12 +25,15 @@
 
 ## 算法层
 
-对外承诺的三块算法能力在[算法层入口](/reference/api/e2m2e/algorithm/index.html)下分组：
+任务工具直接使用的算法能力在[算法层入口](/reference/api/e2m2e/algorithm/index.html)下分组：
 
 - 动力学与力模型：[dynamics](/reference/api/e2m2e/algorithm/dynamics/index.html)、[forces](/reference/api/e2m2e/algorithm/forces/index.html)
 - 轨道族：[family](/reference/api/e2m2e/algorithm/family/index.html)
 - 转移：[transfer](/reference/api/e2m2e/algorithm/transfer/index.html)
 - 坐标：[coordinate](/reference/api/e2m2e/algorithm/coordinate/index.html)
+
+研究级能力不在工具面内，只经 `e2m2e.algorithm` 进程内调用，见[研究级能力](/guide/research.html)：
+
 - 不变环面与编队：[torus](/reference/api/e2m2e/algorithm/torus/index.html)、[proximity](/reference/api/e2m2e/algorithm/proximity/index.html)
 - 分类：[orbit_taxonomy](/reference/api/e2m2e/algorithm/orbit_taxonomy/index.html)
 

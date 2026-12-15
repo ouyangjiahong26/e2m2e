@@ -163,3 +163,13 @@ written. The geocenter
 degeneracy check left for later in the previous revision is still open. The
 INPOP21a measurements in the Remarks section remain historical records, not
 acceptance criteria.
+
+## Revision (2026-12-15, #885 third-party license notices)
+
+`r2s2` and `calcephpy` remain hard dependencies with top-level imports, and the
+choice whether to make them optional stays with #875. `NOTICE` now records the
+GPL-3.0-or-later license, authors, source repository and acquisition path for
+`r2s2`, and the CeCILL triple license, author, homepage and wheel source for
+`calcephpy`. `scripts/check_licenses.py` runs in `make check` and CI `gates` to
+verify both declarations stay present while the dependencies remain in
+`pyproject.toml`.

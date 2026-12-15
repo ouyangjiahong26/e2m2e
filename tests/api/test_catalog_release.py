@@ -62,7 +62,7 @@ def test_build_release_writes_manifest_index_and_archives(
     assert manifest["record_count"] == 15
     assert manifest["family_count"] == 2
     assert manifest["source"]["commit"] == "0123456789abcdef0123456789abcdef01234567"
-    assert manifest["source"]["repository"].endswith("cislunarspace/e2m2e")
+    assert manifest["source"]["repository"] == "https://github.com/ouyangjiahong26/e2m2e"
     assert manifest["source"]["dirty"] is False
     assert len(manifest["source"]["content_sha256"]) == 64
 
