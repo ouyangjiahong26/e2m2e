@@ -155,7 +155,7 @@ make clean-tests
 - 普通构建的 CSPICE 与 SPICE 内核来自公开资产项目 `cislunarspace/e2m2e-assets` 的 Jihulab 包仓库（`cspice/v1` 与 `kernels/v2`，匿名可下载），不要启用 `cspice-rs-sys` 的官网下载路径。`make` 自动准备 `CSPICE_DIR`，bindgen 需要 `LIBCLANG_PATH`。支持的平台和资产规则以 `scripts/download_cspice.py` 为准。
 - Rust 扩展缺失、ABI 版本不一致或符号缺失时应明确报错并提示 `make dev`，不得静默降级。`crates/e2m2e-integrators/abi-version.txt`、入库的 `e2m2e/_rust_abi.py`（由 `build.rs` 按该文件生成并提交，随 wheel 分发）与 Rust `_py_abi_version()` 必须相等，不是大于等于。
 - 运行时常用配置为 `SPICE_KERNEL_DIR`、`E2M2E_CATALOG_DIR`、`E2M2E_CATALOG_ENABLED`。并行度和测试线程环境变量应遵循 Makefile、Rust 入口及 `tests/conftest.py` 的现有命名，不自行引入同义开关。
-- 可选依赖按功能安装：`[mcp]` 提供 MCP/anyio，`[normal-form]` 提供 SymPy。文档站的 Node 依赖不进 wheel，也不进 `pyproject.toml`。新增依赖前先复用标准库或现有依赖，并同步 `pyproject.toml` 与 `uv.lock`。Rust 依赖统一放 workspace。
+- 可选依赖按功能安装：`[mcp]` 提供 MCP/anyio，`[orbit-characterization]` 提供 SymPy。文档站的 Node 依赖不进 wheel，也不进 `pyproject.toml`。新增依赖前先复用标准库或现有依赖，并同步 `pyproject.toml` 与 `uv.lock`。Rust 依赖统一放 workspace。
 
 ## Testing & QA
 

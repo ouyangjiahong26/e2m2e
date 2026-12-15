@@ -7,7 +7,7 @@ nu_1/nu_2 所需的最小窗口。该负载属长弧，按 ADR 0037 的救济路
 ``scripts/`` 手工诊断。默认 pytest 套件只跑短窗口烟测。
 
 脚本加载一个星历内核（闰秒内核由 ``load_kernel`` 自动就绪），按
-``NormalFormContext`` 的 qiao 归一化定义运行
+``OrbitCharacterizationContext`` 的 qiao 归一化定义运行
 ``DynamicalSubstituteCorrector``，逐分量打印中心流形频率附近的 FFT
 幅值、最大非直流幅值与两者比值。阈值只用于阅读，脚本不设通过或失败。
 
@@ -31,16 +31,16 @@ import sys
 from pathlib import Path
 
 from e2m2e.algorithm.dynamics import CR3BPSystem
-from e2m2e.algorithm.normal_form import NormalFormContext
-from e2m2e.algorithm.normal_form.constants import JD0_J2000
-from e2m2e.algorithm.normal_form.dynamical_substitution import (
+from e2m2e.algorithm.orbit_characterization import OrbitCharacterizationContext
+from e2m2e.algorithm.orbit_characterization.constants import JD0_J2000
+from e2m2e.algorithm.orbit_characterization.dynamical_substitution import (
     DEFAULT_DENSE_STEP,
     DEFAULT_NODE_STEP,
     DEFAULT_TOTAL_TU,
     DynamicalSubstituteCorrector,
     DynamicalSubstituteResult,
 )
-from e2m2e.algorithm.normal_form.fft import FFTComponent
+from e2m2e.algorithm.orbit_characterization.fft import FFTComponent
 from e2m2e.data.constants import Datum
 from e2m2e.data.templates.enums import LibrationPoint
 
@@ -156,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
         system = CR3BPSystem(
             mu=Datum.DE421.mu, primary="Earth", secondary="Moon"
         )._with_default_scales()
-        context = NormalFormContext(
+        context = OrbitCharacterizationContext(
             system=system,
             libration_point=LibrationPoint[args.libration_point],
             epoch=args.epoch,

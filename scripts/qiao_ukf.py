@@ -11,7 +11,7 @@
 
 状态维固定 6（rho 无量纲状态），观测维固定 2（雷达测距测速或光学赤经赤纬），
 Sigma 点 13 个。本文件是研究脚本，不进入 e2m2e 包、Facade、MCP 或 CLI，只从
-e2m2e.algorithm.normal_form.constants 复用与 qiao 一致的 TU 与 LU 值，不依赖
+e2m2e.algorithm.orbit_characterization.constants 复用与 qiao 一致的 TU 与 LU 值，不依赖
 qiao 的运行环境。
 
 参照数据的范围：
@@ -42,8 +42,8 @@ from pathlib import Path
 import numpy as np
 import numpy.typing as npt
 
-# qiao GlobalParam 的时间与长度单位，复用 normal-form 里与 qiao 一致的锚点。
-from e2m2e.algorithm.normal_form.constants import LU_KM, TU_S
+# qiao GlobalParam 的时间与长度单位，复用 orbit-characterization 包中与 qiao 一致的锚点。
+from e2m2e.algorithm.orbit_characterization.constants import LU_KM, TU_S
 
 #: 状态维数，与 qiao 的 rho 无量纲状态一致。
 STATE_DIM = 6

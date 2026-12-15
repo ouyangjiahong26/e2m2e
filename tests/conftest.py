@@ -32,7 +32,7 @@ from e2m2e.algorithm.dynamics import CR3BPDynamics  # noqa: E402
 def earth_moon_system():
     """地月 CR3BP 系统（DE421 基准）。
 
-    normal_form 与 design 的测试改用 ``systems.earth_moon_system`` 的 qiao 文献取值
+    地月空间轨道表征与 design 的测试改用 ``systems.earth_moon_system`` 的 qiao 文献取值
     夹具，由各自 conftest 导入覆盖本 fixture。
     """
     return earth_moon_de421()

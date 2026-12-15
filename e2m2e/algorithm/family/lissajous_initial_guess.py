@@ -87,7 +87,7 @@ _LISSAJOUS_POINTS_PER_PERIOD = 60
 def _rho_from_synodic(
     state_syn: npt.NDArray[np.floating], mu: float, libration_position: npt.NDArray[np.floating]
 ) -> npt.NDArray[np.floating]:
-    """synodic 质心系状态转为 normal_form 的平动点相对状态。"""
+    """synodic 质心系状态转为地月空间轨道表征的平动点相对状态。"""
     rho = np.array(state_syn, dtype=float)
     rho[0] = (float(state_syn[0]) + mu) - float(libration_position[0])
     return rho
@@ -105,7 +105,7 @@ def compute_lissajous_bounded_trajectory(
 ) -> tuple[npt.NDArray[np.floating], npt.NDArray[np.floating], float]:
     """生成非线性 CR3BP 下有界的 Lissajous 轨迹（中心流形约化流）。
 
-    该单轨设计入口保留原有高阶 normal-form 语义。统一轨道族参数
+    该单轨设计入口保留原有高阶地月空间轨道表征语义。统一轨道族参数
     采样由独立 Rust family_generation 模块完成，不经过本函数。
 
     Args:
@@ -124,17 +124,17 @@ def compute_lissajous_bounded_trajectory(
     Raises:
         RuntimeError: 中心流形约化或参数化传播失败。
     """
-    from ..normal_form.constants import JD0_J2000
-    from ..normal_form.context import NormalFormContext
-    from ..normal_form.pipeline import NormalFormPipeline
-    from ..normal_form.propagation import propagate_parametric
+    from ..orbit_characterization.constants import JD0_J2000
+    from ..orbit_characterization.context import OrbitCharacterizationContext
+    from ..orbit_characterization.pipeline import OrbitCharacterizationPipeline
+    from ..orbit_characterization.propagation import propagate_parametric
 
     if not system.has_L_points:
         system.compute_libration_points()
     state0, nominal_period = compute_lissajous_initial_guess(
         system, collinear_point, amplitude_in_km, amplitude_out_km, phase_in, phase_out
     )
-    ctx = NormalFormContext(
+    ctx = OrbitCharacterizationContext(
         system=system,
         libration_point=LibrationPoint(collinear_point),
         epoch=JD0_J2000,
@@ -144,7 +144,7 @@ def compute_lissajous_bounded_trajectory(
     libration_position = np.asarray(ctx.libration_position, dtype=float)
     mu = float(system.mu)
     rho0 = _rho_from_synodic(state0, mu, libration_position)
-    pipeline = NormalFormPipeline(
+    pipeline = OrbitCharacterizationPipeline(
         context=ctx,
         quasi_floquet_method="constant",
         center_max_order=_LISSAJOUS_NF_ORDER,

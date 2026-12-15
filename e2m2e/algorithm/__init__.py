@@ -22,7 +22,7 @@ solver/）：①构造问题（选轨道族、定约束、选流形方向）②�
 - ``scales.py``：通用地月空间解析尺度（月球 Laplace–Tisserand 影响球代理半径）。
 - ``elements.py``：二体密切根数批量换算与长期漂移拟合（设计侧 ELFO 与分类学类别分支共享）。
 - ``stability.py``：稳定性与分岔的内部谱运算（乘子配对、nu、沿族临界点定位，#846）。
-- ``normal_form/``：标准形（可选依赖）。
+- ``orbit_characterization/``：地月空间轨道表征（可选依赖）。
 
 沿一条任务轨道逐层阅读仓库的说明见 docs/guide/concepts.md 的仓库导读一节。
 """
