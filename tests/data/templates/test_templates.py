@@ -1,4 +1,4 @@
-"""data/templates/：常量、种子、枚举、schema 数据测试。"""
+"""data/templates/：常量、种子、枚举与数据模板测试。"""
 
 import pytest
 
