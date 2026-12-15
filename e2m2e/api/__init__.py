@@ -5,7 +5,7 @@
 
 - ``facade.py``：Facade 任务级入口与组合根（任务方法经
   ``.catalog`` 交出轨道库类）。
-- ``catalog.py``：Catalog 轨道库类（数据管理 + 族生成）。
+- ``catalog.py``：Catalog 轨道库类（记录查询与管理，并承接 design_orbit 的族延拓与扫描编排）。
 - ``config.py``：配置（只管运行环境：内核路径/精度阈值/日志）。
 - ``models/``：公开数据模型子包（Pydantic，全手写，按主题分模块，经 ``__init__`` re-export）。
 - ``mcp/``：MCP 服务（create_server(facade) 进程内 + CLI mcp-serve 薄包装）。
@@ -24,12 +24,17 @@ from .models import (
     ControlOrbitResponse,
     DesignOrbitRequest,
     DesignOrbitResponse,
+    FamilyStopReason,
     NumericRange,
     OrbitDesignTaskRequest,
     OrbitError,
     OrbitFamilyTaskRequest,
     OrbitSweepTaskRequest,
     RangeSpec,
+    RelativeMotionDesignRequest,
+    RelativeMotionDesignResponse,
+    TransferDesignRequest,
+    TransferDesignResponse,
     ValidRangesResponse,
 )
 
@@ -48,6 +53,11 @@ __all__ = [
     "OrbitSweepTaskRequest",
     "DesignOrbitRequest",
     "DesignOrbitResponse",
+    "FamilyStopReason",
+    "TransferDesignRequest",
+    "TransferDesignResponse",
+    "RelativeMotionDesignRequest",
+    "RelativeMotionDesignResponse",
     "ControlOrbitRequest",
     "ControlOrbitResponse",
 ]

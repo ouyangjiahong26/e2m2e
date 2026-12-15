@@ -203,13 +203,10 @@ def test_long_tool_routes_via_worker(fake_worker, facade, capsys):
     fake_worker.use("ok")
     rc = main(
         [
-            "transfer-design",
-            "--transfer-type",
-            "hohmann",
-            "--tli-epoch",
-            "2460800.5",
-            "--target-orbit-radius-km",
-            "384405.0",
+            "design-orbit",
+            "--request-json",
+            '{"kind":"transfer_design","transfer_type":"hohmann",'
+            '"tli_epoch":2460800.5,"target_orbit_radius_km":384405.0}',
         ]
     )
     captured = capsys.readouterr()
@@ -222,7 +219,13 @@ def test_long_tool_routes_via_worker(fake_worker, facade, capsys):
 
 def test_worker_crash_yields_error_exit(fake_worker, capsys):
     fake_worker.use("crash")
-    rc = main(["transfer-design", "--transfer-type", "hohmann", "--tli-epoch", "2460800.5"])
+    rc = main(
+        [
+            "design-orbit",
+            "--request-json",
+            '{"kind":"transfer_design","transfer_type":"hohmann","tli_epoch":2460800.5}',
+        ]
+    )
     assert rc == 1
     env = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert env["error"]["code"] == "WORKER_CRASHED"
@@ -238,7 +241,12 @@ def test_interrupt_kills_worker(fake_worker, facade, tmp_path):
         raise KeyboardInterrupt
 
     with pytest.raises(KeyboardInterrupt):
-        cli_main._run_via_worker(facade, "transfer_design", {}, progress_callback=raising_progress)
+        cli_main._run_via_worker(
+            facade,
+            "design_orbit",
+            {"kind": "transfer_design"},
+            progress_callback=raising_progress,
+        )
     pid = int(fake_worker.pidfile.read_text(encoding="ascii").strip())
     import time
 

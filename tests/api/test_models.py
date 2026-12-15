@@ -766,7 +766,8 @@ class TestFamilyGenerationRequest:
 
     def test_schema_exposes_family_specific_fields(self):
         schema = OrbitFamilySpec.model_json_schema()
-        properties = schema["properties"]
+        assert schema["properties"]["family"]["discriminator"]["propertyName"] == "orbit_type"
+        defs = schema["$defs"]
         for field in (
             "max_amplitude_km",
             "min_amplitude_km",
@@ -780,8 +781,10 @@ class TestFamilyGenerationRequest:
             "sampling_mode",
             "match_tolerance_km",
         ):
-            assert field in properties
-        assert "第一版仅" not in properties["orbit_type"]["description"]
+            assert any(
+                field in model["properties"] for model in defs.values() if "properties" in model
+            )
+        assert "第一版仅" not in defs["HaloFamilyShape"]["properties"]["orbit_type"]["description"]
 
     def test_non_halo_defaults(self):
         nrho = OrbitFamilySpec(orbit_type="nrho")

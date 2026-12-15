@@ -13,6 +13,7 @@ import dataclasses
 from collections.abc import Callable, Sequence
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
 from pydantic import ValidationError
 
 from e2m2e.algorithm.results import FamilyGenerationResult
@@ -22,9 +23,12 @@ from e2m2e.data.catalog import (
     CatalogStore,
     RecordNotFoundError,
     ephemeris_from_arrays,
+    geometric_amplitude_km,
     numeric_or_none,
 )
-from e2m2e.data.types.orbit import OrbitFamily
+from e2m2e.data.templates import SEGMENTED_CORRECTION_ORBIT_TYPES
+from e2m2e.data.types.orbit import Orbit, OrbitFamily
+from e2m2e.exceptions import RustExtensionUnavailableError
 from e2m2e.status import ConvergenceState, FailureCause
 
 from . import catalog_ingest
@@ -43,10 +47,12 @@ from .models import (
     CatalogTagRequest,
     CatalogTagResponse,
     CatalogTerminologyResponse,
+    FamilyStopReason,
     OrbitDesignMember,
     OrbitDesignTrajectory,
     OrbitError,
     OrbitFamilyDesignResponse,
+    OrbitFamilyTaskRequest,
     OrbitSweepDesignResponse,
     OrbitSweepTaskRequest,
 )
@@ -56,6 +62,7 @@ from .models.family import (
     _FAMILY_LIBRATION_POINT_RANGES,
     OrbitFamilyDetails,
     OrbitFamilySpec,
+    ResolvedOrbitFamilySpec,
 )
 from .serialization import exception_details, invalid_params_orbit_error, tool_failure_orbit_error
 
@@ -267,7 +274,7 @@ def _sweep_family_request(
     """构造扫描点请求。不绑定平动点的族不携带 ``libration_point`` 字段。"""
     if libration_point is not None:
         kwargs["libration_point"] = libration_point
-    return OrbitFamilySpec(orbit_type=selection, **kwargs)
+    return OrbitFamilySpec.model_validate({"orbit_type": selection, **kwargs})
 
 
 def _expand_sweep_points(request: OrbitSweepTaskRequest) -> list[_SweepPlanPoint]:
@@ -375,7 +382,7 @@ def _expand_sweep_points(request: OrbitSweepTaskRequest) -> list[_SweepPlanPoint
     return points
 
 
-def _family_entry_kwargs(request: OrbitFamilySpec) -> dict[str, Any]:
+def _family_entry_kwargs(request: ResolvedOrbitFamilySpec) -> dict[str, Any]:
     """把族请求模型翻译为算法层族生成入口的关键字参数。"""
     selection = request.orbit_type
     if selection == "halo":
@@ -493,6 +500,185 @@ def _family_generation_payload(
         requested_members=requested_members,
         generated_members=generated_members,
     )
+
+
+@dataclasses.dataclass
+class _FamilyMemberDesignRequest:
+    """逐成员星历修正所需的扁平设计请求。"""
+
+    orbit_type: str
+    epoch: Any
+    duration: float | None
+    output_step: float
+    perturbation: dict[str, int] | None
+    dyb: list[float] | None
+    earth_degree: int
+    moon_degree: int
+    correction_method: str
+    correction_revolutions: int
+    amplitude: float | None = None
+    phase: float | None = 0.0
+    collinear_point: int | None = None
+    north_south: int | None = None
+    perilune_height: float | None = None
+    amplitude_in: float | None = None
+    amplitude_out: float | None = None
+    phase_in: float | None = None
+    phase_out: float | None = None
+    resonance_p: int | None = None
+    resonance_q: int | None = None
+    resonance_direction: str | None = None
+    direction: str | None = None
+    inclination: float | None = None
+    arg_of_pericenter: float | None = None
+    semi_major_axis: float | None = None
+    eccentricity: float | None = None
+    right_ascension_of_ascending_node: float | None = None
+    argument_of_perigee: float | None = None
+    true_anomaly: float | None = None
+
+
+def _family_design_orbit_type(selection: str, libration_point: int | None) -> str:
+    """把族类型与平动点映射为单轨设计类型。"""
+    if selection == "lissajous" and libration_point in (4, 5):
+        return f"l{libration_point}"
+    if selection == "short_period_orbit":
+        return f"l{libration_point}_short_period_orbit"
+    if selection == "long_period_orbit":
+        return f"l{libration_point}_long_period_orbit"
+    if selection == "horseshoe":
+        return f"l{libration_point}_horseshoe"
+    return selection
+
+
+def _member_amplitude(member: Any, char_length_km: float | None) -> float | None:
+    """从 Rust 成员参数或几何包络读取成员主振幅。"""
+    parameters = getattr(member, "parameters", {}) or {}
+    if "amplitude_z" in parameters:
+        magnitude = abs(float(parameters["amplitude_z"]))
+        return -magnitude if int(parameters.get("halo_class", 0)) == 1 else magnitude
+    if parameters.get("amplitude_km") is not None:
+        return float(parameters["amplitude_km"])
+    return geometric_amplitude_km(member.states, char_length_km)
+
+
+def _member_period(member: Any) -> float:
+    """读取成员周期；缺失时退回状态时间跨度。"""
+    period = getattr(member, "period", None)
+    if period is not None and float(period) > 0.0:
+        return float(period)
+    times = getattr(member, "times", None)
+    if times is not None and len(times) >= 2:
+        span = float(times[-1] - times[0])
+        if span > 0.0:
+            return span
+    raise ValueError("族成员缺少有效周期，无法执行星历修正")
+
+
+def _family_member_design_request(
+    spec: ResolvedOrbitFamilySpec,
+    window: Any,
+    advanced: Any,
+    member: Any,
+) -> tuple[str, _FamilyMemberDesignRequest]:
+    """为单个族成员组装星历修正请求。"""
+    from e2m2e.algorithm.family.orbits.walk import earth_moon_system
+
+    selection = spec.orbit_type
+    design_type = _family_design_orbit_type(selection, spec.libration_point)
+    system = earth_moon_system()
+    char_length = system.characteristic_length
+    period = _member_period(member)
+    t_c = system.characteristic_time
+    if t_c is None:
+        raise ValueError("CR3BP 系统缺少特征时间，无法执行星历修正")
+    duration = float(window.duration) if window.duration is not None else period * float(t_c)
+    direction = getattr(spec, "direction", None) if selection == "low_lunar_orbit" else None
+    solver_type = design_type
+    if design_type == "low_lunar_orbit":
+        solver_type = "direct_prograde_orbit" if direction != "retrograde" else "dro"
+    requested_method = str(getattr(advanced, "correction_method", "two_level"))
+    if solver_type in SEGMENTED_CORRECTION_ORBIT_TYPES:
+        correction_method = "segmented"
+    elif requested_method == "segmented":
+        correction_method = "two_level"
+    else:
+        correction_method = requested_method
+    parameters = getattr(member, "parameters", {}) or {}
+    perilune = parameters.get("perilune_height_km")
+    request = _FamilyMemberDesignRequest(
+        orbit_type=design_type,
+        epoch=window.epoch,
+        duration=duration,
+        output_step=float(window.output_step),
+        perturbation=advanced.perturbation,
+        dyb=advanced.dyb,
+        earth_degree=advanced.earth_degree,
+        moon_degree=advanced.moon_degree,
+        correction_method=correction_method,
+        correction_revolutions=advanced.correction_revolutions,
+        amplitude=_member_amplitude(member, char_length),
+        phase=0.0,
+        collinear_point=spec.libration_point,
+        north_south=getattr(spec, "north_south", None),
+        perilune_height=(
+            float(perilune)
+            if perilune is not None
+            else getattr(spec, "perilune_height_max_km", None)
+        ),
+        amplitude_in=getattr(spec, "amplitude_in_km", None),
+        amplitude_out=getattr(spec, "amplitude_out_km", None),
+        phase_in=getattr(spec, "phase_in", None),
+        phase_out=getattr(spec, "phase_out", None),
+        resonance_p=getattr(spec, "resonance_p", None),
+        resonance_q=getattr(spec, "resonance_q", None),
+        resonance_direction=getattr(spec, "resonance_direction", None),
+        direction=direction,
+    )
+    return design_type, request
+
+
+def _same_member_orbit(first: Any, second: Any) -> bool:
+    """判断两条 CR3BP 轨道是否为同一成员。"""
+    first_states = np.asarray(first.states, dtype=float)
+    second_states = np.asarray(second.states, dtype=float)
+    if first_states.shape != second_states.shape:
+        return False
+    return bool(np.allclose(first_states, second_states, rtol=1e-10, atol=1e-12))
+
+
+def _merge_family_seed(seed: Any, orbits: list[Any], n_orbits: int) -> list[Any]:
+    """把显式起点放在成员列表首位并去重。"""
+    if seed is None:
+        return list(orbits[:n_orbits])
+    filtered = [orbit for orbit in orbits if not _same_member_orbit(seed, orbit)]
+    return [seed, *filtered][:n_orbits]
+
+
+def _family_stop_reason(
+    status: ConvergenceState,
+    cause: FailureCause,
+    *,
+    requested: int,
+    generated: int,
+    succeeded: int,
+    failed: int,
+) -> FamilyStopReason:
+    """按生成结局与星历修正失败数判定族延拓停止原因。"""
+    if failed > 0:
+        return FamilyStopReason.EPHEMERIS_CORRECTION_FAILED
+    if status is ConvergenceState.CONVERGED:
+        if generated >= requested:
+            return FamilyStopReason.MEMBER_LIMIT
+        return FamilyStopReason.FAMILY_FOLD
+    if generated > 0 and cause in {
+        FailureCause.STAGNATION_DETECTED,
+        FailureCause.MAX_ITERATIONS_REACHED,
+        FailureCause.CONSTRAINT_VIOLATION,
+        FailureCause.NO_INTERSECTION,
+    }:
+        return FamilyStopReason.FAMILY_FOLD
+    return FamilyStopReason.CONTINUATION_FAILED
 
 
 class Catalog:
@@ -647,33 +833,122 @@ class Catalog:
 
     # ---- 族生成与轨道库工具（mcp_exposed=True）----
 
+    def _resolve_family_start(self, start: Any, selection: str) -> Orbit | None:
+        """解析族延拓起点：内置初猜、已设计轨道结果或轨道库记录。"""
+        source = getattr(start, "source", "builtin")
+        if source == "builtin":
+            return None
+        from e2m2e.algorithm.family.orbits.walk import earth_moon_system
+
+        system = earth_moon_system()
+        if source == "catalog_record":
+            record = self._get_record(start.record_id)
+            states = record.arrays.get("cr3bp/states")
+            times = record.arrays.get("cr3bp/times")
+            if states is None or times is None:
+                raise OrbitError(
+                    "INVALID_PARAMS",
+                    f"记录 {start.record_id} 不含 CR3BP 轨迹，不能作为族延拓起点",
+                    status=ConvergenceState.FAILED,
+                    cause=FailureCause.INVALID_INPUT,
+                )
+            family = record.meta.get("classification", {}).get("orbit_family")
+            if family is not None and family != selection:
+                raise OrbitError(
+                    "INVALID_PARAMS",
+                    f"记录 {start.record_id} 的族为 {family!r}，与请求族 {selection!r} 不一致",
+                    status=ConvergenceState.FAILED,
+                    cause=FailureCause.INVALID_INPUT,
+                )
+            scalars = record.meta.get("scalars", {})
+            period = scalars.get("period")
+            orbit = Orbit(states=states, times=times, system=system)
+            orbit.family_type = selection
+            orbit.period = (
+                float(period)
+                if period is not None
+                else (float(times[-1] - times[0]) if len(times) >= 2 else None)
+            )
+            orbit.parameters = dict(scalars.get("parameters") or {})
+            return orbit
+        if source == "design_result":
+            declared = getattr(start, "family_type", None) or getattr(start, "orbit_type", None)
+            compatible = declared == selection
+            if not compatible and selection == "lissajous":
+                compatible = declared in {"l4", "l5", "lissajous"}
+            if not compatible and selection in {
+                "short_period_orbit",
+                "long_period_orbit",
+                "horseshoe",
+            }:
+                compatible = bool(declared) and str(declared).endswith(selection)
+            if declared is not None and not compatible:
+                raise OrbitError(
+                    "INVALID_PARAMS",
+                    f"起点轨道族为 {declared!r}，与请求族 {selection!r} 不一致",
+                    status=ConvergenceState.FAILED,
+                    cause=FailureCause.INVALID_INPUT,
+                )
+            times = np.asarray(start.times, dtype=float)
+            states = np.asarray(start.states, dtype=float)
+            orbit = Orbit(states=states, times=times, system=system)
+            orbit.family_type = selection
+            orbit.period = (
+                float(start.period)
+                if start.period is not None
+                else (float(times[-1] - times[0]) if len(times) >= 2 else None)
+            )
+            orbit.parameters = dict(start.parameters)
+            return orbit
+        raise OrbitError(
+            "INVALID_PARAMS",
+            f"未知族延拓起点来源：{source!r}",
+            status=ConvergenceState.FAILED,
+            cause=FailureCause.INVALID_INPUT,
+        )
+
     def _run_orbit_family_task(
         self,
-        request: OrbitFamilySpec,
+        request: OrbitFamilySpec | OrbitFamilyTaskRequest,
         progress_callback: ProgressCallback | None = None,
     ) -> OrbitFamilyDesignResponse:
-        """轨道族生成（二档）。
+        """轨道族延拓：生成 CR3BP 成员并逐成员执行星历修正。
 
-        先做 Pydantic 模型校验，再按 orbit_type 分派到算法层族生成入口，失败
-        以结构化错误报出。十五族均已实现，成功返回统一容器
-        ``OrbitFamilyDetails``（兼容 ``OrbitFamily`` 读取接口）。
-        Lissajous 是拟周期参数采样，族上显式标注
-        ``periodicity=quasi-periodic``。软失败使用同一响应保留部分族。
-        ``progress_callback(fraction, message)`` 上报阶段级进度。多数族
-        是单次 Rust 调用，周期倍化两族由 Python 分岔定位、起链加多次
-        PAL 调用组成，两类都只报起止两端。逐成员进度待 Rust 侧通道。
+        十五个族共用算法层的族分派表。每个生成成员同时保留 CR3BP 参考
+        轨道与星历修正后的任务轨道。单个成员的星历修正失败写入该成员的
+        状态三元组，不中断其他成员。成功成员按一轨一记录写入轨道库，
+        每条记录同时保存 CR3BP 与星历数组段。
         """
+        from .models.design import DesignWindow, OrbitDesignAdvanced
+        from .models.task_sources import BuiltinFamilyStart
+
+        if isinstance(request, OrbitFamilyTaskRequest):
+            spec = request.resolved_spec
+            window = request.window
+            advanced = request.advanced
+            start = request.start
+        elif isinstance(request, OrbitFamilySpec):
+            spec = request.resolved
+            window = DesignWindow()
+            advanced = OrbitDesignAdvanced()
+            start = BuiltinFamilyStart()
+        else:
+            spec = request
+            window = DesignWindow()
+            advanced = OrbitDesignAdvanced()
+            start = BuiltinFamilyStart()
         try:
-            _emit_progress(progress_callback, 0.0, f"轨道族生成开始：{request.orbit_type}")
+            _emit_progress(progress_callback, 0.0, f"轨道族生成开始：{spec.orbit_type}")
+            seed = self._resolve_family_start(start, spec.orbit_type)
             from e2m2e.algorithm.catalog_sweep import FamilySweepPoint, run_family_sweep
 
             outcome = run_family_sweep(
                 [
                     FamilySweepPoint(
-                        orbit_type=request.orbit_type,
-                        libration_point=request.libration_point,
-                        n_orbits=request.n_orbits,
-                        kwargs=_family_entry_kwargs(request),
+                        orbit_type=spec.orbit_type,
+                        libration_point=spec.libration_point,
+                        n_orbits=spec.n_orbits,
+                        kwargs=_family_entry_kwargs(spec),
                     )
                 ]
             )[0]
@@ -692,82 +967,181 @@ class Catalog:
                 )
             response = _family_generation_payload(
                 outcome.result,
-                direction=(request.direction if request.orbit_type == "low_lunar_orbit" else None),
+                direction=(spec.direction if spec.orbit_type == "low_lunar_orbit" else None),
                 resonance_direction=(
-                    request.resonance_direction if request.orbit_type == "resonant_orbit" else None
+                    spec.resonance_direction if spec.orbit_type == "resonant_orbit" else None
                 ),
             )
         except OrbitError:
             raise
         except Exception as exc:
             raise tool_failure_orbit_error(exc, "FAMILY_GENERATION_FAILED") from exc
-        _emit_progress(progress_callback, 1.0, "轨道族生成完成")
-        response.family_id, response.record_ids = self.auto_ingest_family_records(
+
+        orbits = _merge_family_seed(seed, list(response.orbits), spec.n_orbits)
+        if seed is not None:
+            from .catalog_ingest import stamp_taxonomy_labels
+
+            response.orbits = orbits
+            response.generated_members = len(orbits)
+            labels, member_labels = stamp_taxonomy_labels(
+                spec.orbit_type,
+                orbits,
+                periodicity=response.metadata.get("periodicity", "periodic"),
+                context="design_orbit",
+                resonance_direction=(
+                    spec.resonance_direction if spec.orbit_type == "resonant_orbit" else None
+                ),
+                direction=(spec.direction if spec.orbit_type == "low_lunar_orbit" else None),
+            )
+            response.taxonomy_labels = labels
+            response.member_taxonomy_labels = member_labels
+
+        if orbits:
+            _emit_progress(progress_callback, 0.1, "轨道族参考成员生成完成，开始逐成员星历修正")
+        from e2m2e.algorithm.design import design_cr3bp_orbit_from_reference
+
+        from .facade import _design_result_to_details
+
+        mission_results: list[Any | None] = [None] * len(orbits)
+        member_statuses: list[tuple[ConvergenceState, FailureCause, str]] = []
+        succeeded = 0
+        failed = 0
+        for index, member in enumerate(orbits):
+            try:
+                design_type, member_request = _family_member_design_request(
+                    spec, window, advanced, member
+                )
+                result = design_cr3bp_orbit_from_reference(
+                    member_request,
+                    member,
+                    orbit_type=design_type,
+                    kernel_dir=self._config.kernel_dir,
+                )
+                status = result.status
+                if not isinstance(status, ConvergenceState):
+                    status = ConvergenceState(status)
+                cause = result.cause
+                if not isinstance(cause, FailureCause):
+                    cause = FailureCause(cause)
+                message = str(getattr(result, "message", ""))
+                has_ephemeris = getattr(result, "ephemeris", None) is not None
+                if status is ConvergenceState.CONVERGED and has_ephemeris:
+                    succeeded += 1
+                    mission_results[index] = result
+                else:
+                    failed += 1
+                    if has_ephemeris:
+                        mission_results[index] = result
+                    elif status is ConvergenceState.CONVERGED:
+                        status = ConvergenceState.FAILED
+                        cause = FailureCause.LEVEL1_CORRECTION_FAILED
+                        message = message or "星历修正未产出星历"
+                member_statuses.append((status, cause, message))
+            except RustExtensionUnavailableError as exc:
+                raise tool_failure_orbit_error(exc, "FAMILY_GENERATION_FAILED") from exc
+            except FileNotFoundError as exc:
+                raise tool_failure_orbit_error(exc, "FAMILY_GENERATION_FAILED") from exc
+            except OrbitError:
+                raise
+            except Exception as exc:
+                status = getattr(exc, "status", ConvergenceState.FAILED)
+                if not isinstance(status, ConvergenceState):
+                    status = ConvergenceState(status)
+                cause = getattr(exc, "cause", FailureCause.LEVEL1_CORRECTION_FAILED)
+                if not isinstance(cause, FailureCause):
+                    cause = FailureCause(cause)
+                message = str(exc) or type(exc).__name__
+                failed += 1
+                member_statuses.append((status, cause, message))
+            if orbits:
+                _emit_progress(
+                    progress_callback,
+                    0.1 + 0.8 * (index + 1) / len(orbits),
+                    f"成员星历修正 {index + 1}/{len(orbits)}",
+                )
+
+        task_status = response.status
+        task_cause = response.cause
+        task_message = response.message
+        if task_status is ConvergenceState.CONVERGED and succeeded == 0 and failed > 0:
+            task_status = ConvergenceState.FAILED
+            task_cause = FailureCause.LEVEL1_CORRECTION_FAILED
+            task_message = f"族生成 {len(orbits)} 个 CR3BP 成员，全部星历修正失败"
+        elif task_status is ConvergenceState.CONVERGED and failed > 0:
+            task_message = f"{task_message}；星历修正成功 {succeeded}，失败 {failed}"
+        stop_reason = _family_stop_reason(
+            response.status,
+            response.cause,
+            requested=spec.n_orbits,
+            generated=len(orbits),
+            succeeded=succeeded,
+            failed=failed,
+        )
+
+        family_id, record_ids = self.auto_ingest_family_records(
             lambda: catalog_ingest.build_family_records(
                 request,
                 family=response,
                 status=response.status,
                 cause=response.cause,
                 message=response.message,
-                requested_members=response.requested_members,
-                generated_members=response.generated_members,
+                requested_members=spec.n_orbits,
+                generated_members=len(orbits),
+                mission_results=mission_results,
             )
         )
+        record_by_index: dict[int, str] = {}
+        record_indices = [index for index, item in enumerate(mission_results) if item is not None]
+        for index, record_id in zip(record_indices, record_ids, strict=False):
+            record_by_index[index] = record_id
+
         members: list[OrbitDesignMember] = []
-        for index, orbit in enumerate(response.orbits):
-            taxonomy_label = (
+        for index, orbit in enumerate(orbits):
+            status, cause, message = member_statuses[index]
+            mission = mission_results[index]
+            details = _design_result_to_details(mission) if mission is not None else None
+            label = (
                 response.member_taxonomy_labels[index]
                 if index < len(response.member_taxonomy_labels)
                 else None
             )
+            parameters = dict(getattr(orbit, "parameters", {}) or {})
+            if spec.libration_point is not None:
+                parameters.setdefault("libration_point", spec.libration_point)
+            trajectory = OrbitDesignTrajectory(
+                states=np.asarray(orbit.states, dtype=float).tolist(),
+                times=np.asarray(orbit.times, dtype=float).tolist(),
+                period=getattr(orbit, "period", None),
+                family_type=getattr(orbit, "family_type", spec.orbit_type),
+                closure_error=getattr(orbit, "closure_error", None),
+            )
             members.append(
                 OrbitDesignMember(
-                    status=ConvergenceState.CONVERGED,
-                    cause=FailureCause.NONE,
-                    message="轨道族成员生成完成",
-                    orbit_type=request.orbit_type,
-                    libration_point=request.libration_point,
-                    record_id=(
-                        response.record_ids[index] if index < len(response.record_ids) else None
-                    ),
-                    family_id=response.family_id,
+                    status=status,
+                    cause=cause,
+                    message=message,
+                    orbit_type=spec.orbit_type,
+                    libration_point=spec.libration_point,
+                    record_id=record_by_index.get(index),
+                    family_id=family_id,
                     member_index=index,
-                    taxonomy_labels=[taxonomy_label] if taxonomy_label is not None else [],
-                    parameters=dict(getattr(orbit, "parameters", {})),
-                    orbit=OrbitDesignTrajectory(
-                        states=orbit.states.tolist(),
-                        times=orbit.times.tolist(),
-                        period=orbit.period,
-                        family_type=orbit.family_type,
-                        closure_error=getattr(orbit, "closure_error", None),
-                    ),
+                    taxonomy_labels=[label] if label is not None else [],
+                    parameters=parameters,
+                    orbit=details if details is not None else trajectory,
                 )
             )
-        failed_members = int(
-            response.status is not ConvergenceState.CONVERGED
-            or response.cause is not FailureCause.NONE
-        )
-        if failed_members:
-            members.append(
-                OrbitDesignMember(
-                    status=response.status,
-                    cause=response.cause,
-                    message=response.message,
-                    orbit_type=request.orbit_type,
-                    libration_point=request.libration_point,
-                    family_id=response.family_id,
-                    parameters={"scope": "task_failure"},
-                )
-            )
+        _emit_progress(progress_callback, 1.0, "轨道族延拓完成")
         return OrbitFamilyDesignResponse(
-            status=response.status,
-            cause=response.cause,
-            message=response.message,
+            status=task_status,
+            cause=task_cause,
+            message=task_message,
             members=members,
-            requested_members=response.requested_members,
-            generated_members=response.generated_members,
-            failed_members=failed_members,
-            family_id=response.family_id,
+            requested_members=spec.n_orbits,
+            generated_members=len(orbits),
+            succeeded_members=succeeded,
+            failed_members=failed,
+            stop_reason=stop_reason,
+            family_id=family_id,
             family_type=response.family_type,
             taxonomy_labels=response.taxonomy_labels,
             system={"mu": getattr(response.system, "mu", None)},
@@ -913,7 +1287,7 @@ class Catalog:
                 orbit_type=plan.family_request.orbit_type,
                 libration_point=plan.libration_point,
                 n_orbits=plan.family_request.n_orbits,
-                kwargs=_family_entry_kwargs(plan.family_request),
+                kwargs=_family_entry_kwargs(plan.family_request.resolved),
                 jacobi_window=plan.jacobi_window,
             )
             for plan in points

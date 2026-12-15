@@ -20,12 +20,16 @@ response = facade.design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
-            "orbit_type": "halo",
-            "collinear_point": 2,
-            "amplitude": 30000.0,          # 面外振幅，km
-            "epoch": [2024, 1, 1, 0, 0, 0.0],
-            "duration": 7.0 * 86400.0,     # 输出弧长，秒
-            "output_step": 3600.0,         # 星历采样间隔，秒
+            "shape": {
+                "orbit_type": "halo",
+                "collinear_point": 2,
+                "amplitude": 30000.0,      # 面外振幅，km
+            },
+            "window": {
+                "epoch": [2024, 1, 1, 0, 0, 0.0],
+                "duration": 7.0 * 86400.0, # 输出弧长，秒
+                "output_step": 3600.0,     # 星历采样间隔，秒
+            }
         }
     )
 )
@@ -52,12 +56,12 @@ print(result.ephemeris["position_km"][-1])
 
 | 参数 | 怎么取 |
 | --- | --- |
-| `orbit_type` | 要什么族就填什么，取值见[轨道设计](/guide/orbit-design.html) |
-| `collinear_point` | Halo、NRHO、Lyapunov 等共线点族取 1、2、3 |
-| `amplitude` | 面外振幅，km。先用 10000 到 50000 的量级试 |
-| `epoch` | UTC，`[年,月,日,时,分,秒]` 或 ISO 字符串 |
-| `duration` | 要输出多长的弧段，秒。设计本身不受它限制，它决定星历采样范围 |
-| `output_step` | 星历采样间隔，秒。画图用 600 到 3600 |
+| `shape.orbit_type` | 要什么族就填什么，取值见[轨道设计](/guide/orbit-design.html) |
+| `shape.collinear_point` | Halo、NRHO、Lyapunov 等共线点族取 1、2、3 |
+| `shape.amplitude` | 面外振幅，km。先用 10000 到 50000 的量级试 |
+| `window.epoch` | UTC，`[年,月,日,时,分,秒]` 或 ISO 字符串 |
+| `window.duration` | 要输出多长的弧段，秒。设计本身不受它限制，它决定星历采样范围 |
+| `window.output_step` | 星历采样间隔，秒。画图用 600 到 3600 |
 
 字段的完整定义与取值区间在[参考层](/reference/)，也可以直接取：
 
@@ -82,7 +86,7 @@ for tool in tools:
 ### CLI
 
 ```bash
-e2m2e design-orbit --request-json '{"kind":"orbit_design","orbit_type":"halo","collinear_point":2,"amplitude":30000.0,"epoch":[2024,1,1,0,0,0.0],"duration":604800,"output_step":3600}'
+e2m2e design-orbit --request-json '{"kind":"orbit_design","shape":{"orbit_type":"halo","collinear_point":2,"amplitude":30000.0},"window":{"epoch":[2024,1,1,0,0,0.0],"duration":604800,"output_step":3600}}'
 ```
 
 子命令名是工具名的下划线转连字符，普通请求模型按字段生成参数并转 `--kebab-case`，`design-orbit` 接受带 `kind` 的 `--request-json` 对象。返回是信封 JSON，外层固定有 `status`、`data`、`error` 与 `meta` 四个字段，成功时 `status` 为 `"ok"`，轨道是否收敛看 `data.status`。

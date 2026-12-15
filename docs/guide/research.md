@@ -1,6 +1,6 @@
 # 研究级能力
 
-e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。三项研究级能力保留在算法层，不在工具面里，只能经 `e2m2e.algorithm` 进程内 import：不变环面、邻域相对运动与编队、轨道分类。调用方自备种子轨道，并自己判断收敛与残差。
+e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。不变环面、邻域相对运动与编队、轨道分类的完整研究级能力保留在算法层，只能经 `e2m2e.algorithm` 进程内 import。调用方自备种子轨道，并自己判断收敛与残差。面向常规任务的名义轨道加相对位置节点设计已经通过 `Facade.design_orbit` 的 `relative_motion_design` 任务暴露，算法层继续保留更细的传播、编队、调相、安全分析与 CRLB。
 
 ## 前置
 
@@ -93,6 +93,8 @@ print(
 环面的 10 周期 max |z| 为 15979 km，月心距 69203 至 118468 km。
 
 ## 邻域相对运动与编队
+
+任务级多脉冲相对运动设计见[轨道设计](/guide/orbit-design.html)的“设计相对运动轨道”一节。下面展示需要自备环面族的编队研究入口：
 
 ```python
 from e2m2e.algorithm.proximity import design_bounded_formation, relative_distance_tier

@@ -15,6 +15,7 @@ from .design_orbit import (
     DesignNotConvergedError,
     OrbitDesignResult,
     default_kernel_dir,
+    design_cr3bp_orbit_from_reference,
     design_orbit,
     load_design_kernels,
 )
@@ -22,6 +23,7 @@ from .design_orbit import (
 __all__ = [
     "OrbitDesignResult",
     "design_orbit",
+    "design_cr3bp_orbit_from_reference",
     "DesignNotConvergedError",
     "default_kernel_dir",
     "load_design_kernels",

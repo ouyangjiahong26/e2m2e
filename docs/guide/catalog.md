@@ -28,17 +28,20 @@ family = facade.design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_family",
-            "orbit_type": "dro",
-            "min_amplitude_km": 2000.0,
-            "max_amplitude_km": 8000.0,
+            "family": {
+                "orbit_type": "dro",
+                "min_amplitude_km": 2000.0,
+                "max_amplitude_km": 8000.0,
+            },
             "n_orbits": 3,
+            "window": {"duration": 86400.0, "output_step": 3600.0},
         }
     )
 )
 print(family.status.name, family.generated_members, family.family_id)
 ```
 
-族生成逐成员入库，返回批次标识 `family_id`。`generated_members` 与 `requested_members` 是实际与申请成员数。族字段与取值见[轨道设计](/guide/orbit-design.html)与[参考层](/reference/api/e2m2e/api/models/family.html)。
+族延拓逐成员执行星历修正并入库，返回批次标识 `family_id`。`generated_members` 是生成的 CR3BP 成员数，`succeeded_members` 与 `failed_members` 分别是星历修正成功与失败的成员数，`stop_reason` 说明延拓停止原因。成功成员的记录同时保存 `cr3bp/` 与 `eph/` 数组段，一轨一记录。族字段与取值见[轨道设计](/guide/orbit-design.html)与[参考层](/reference/api/e2m2e/api/models/family.html)。
 
 ## 查询与取回
 
@@ -50,7 +53,7 @@ print(sorted(k for k in record.arrays if k.startswith("cr3bp/")))
 ```
 
 - `catalog_query` 全字段可选、逻辑与，返回摘要列表，不含数组段与请求快照。
-- `catalog_get` 取完整记录。`arrays` 里 `cr3bp/` 前缀是 CR3BP 参考轨道。
+- `catalog_get` 取完整记录。`arrays` 里 `cr3bp/` 前缀是 CR3BP 参考轨道，`eph/` 前缀是星历修正后的任务轨道。
 - 记录对象有 `to_ephemeris_table()` 与 `to_orbit()` 两个便捷方法。
 
 ## 标注与导出

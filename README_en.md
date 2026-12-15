@@ -73,11 +73,15 @@ result = Facade().design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
-            "orbit_type": "halo",
-            "collinear_point": 2,
-            "amplitude": 30000.0,
-            "epoch": [2024, 1, 1, 0, 0, 0.0],
-            "duration": 7.0 * 86400.0,
+            "shape": {
+                "orbit_type": "halo",
+                "collinear_point": 2,
+                "amplitude": 30000.0,
+            },
+            "window": {
+                "epoch": [2024, 1, 1, 0, 0, 0.0],
+                "duration": 7.0 * 86400.0,
+            },
         }
     )
 )
@@ -96,7 +100,7 @@ print(orbit.initial_state)
 | Design one orbit | `Facade.design_orbit` |
 | Generate, scan, and query orbit families | `Facade.design_orbit`, `Catalog.catalog_query` |
 | Propagate an orbit | `Facade.orbit_propagation` |
-| Design a transfer | `Facade.transfer_design` |
+| Design a transfer | `Facade.design_orbit` |
 | Simulate station keeping | `Facade.control_orbit` |
 | Transform coordinates and time | `Facade.spacetime_transform` |
 

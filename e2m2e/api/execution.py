@@ -43,15 +43,10 @@ __all__ = [
 # 长任务工具（#588 / #576 Phase 2，子进程隔离架构）：分钟级计算改跑 worker
 # 子进程，使取消（对端 cancel / 断连 EOF）可靠传播为进程 kill。执行策略是
 # 两个传输层共用的关注点，单一清单在此（#601）。何时 spawn 归各适配器。
-LONG_RUNNING_TOOLS = frozenset(
-    {
-        "transfer_design",
-        "design_orbit",
-    }
-)
+LONG_RUNNING_TOOLS = frozenset({"design_orbit"})
 
 _LONG_RUNNING_TASK_KINDS = {
-    "design_orbit": frozenset({"orbit_family", "orbit_sweep"}),
+    "design_orbit": frozenset({"orbit_family", "orbit_sweep", "transfer_design"}),
 }
 
 

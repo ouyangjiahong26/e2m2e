@@ -73,11 +73,15 @@ result = Facade().design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
-            "orbit_type": "halo",
-            "collinear_point": 2,
-            "amplitude": 30000.0,
-            "epoch": [2024, 1, 1, 0, 0, 0.0],
-            "duration": 7.0 * 86400.0,
+            "shape": {
+                "orbit_type": "halo",
+                "collinear_point": 2,
+                "amplitude": 30000.0,
+            },
+            "window": {
+                "epoch": [2024, 1, 1, 0, 0, 0.0],
+                "duration": 7.0 * 86400.0,
+            },
         }
     )
 )
@@ -96,7 +100,7 @@ print(orbit.initial_state)
 | 设计单条轨道 | `Facade.design_orbit` |
 | 生成、扫描和查询轨道族 | `Facade.design_orbit`、`Catalog.catalog_query` |
 | 轨道传播 | `Facade.orbit_propagation` |
-| 转移设计 | `Facade.transfer_design` |
+| 转移设计 | `Facade.design_orbit` |
 | 轨道保持 | `Facade.control_orbit` |
 | 坐标和时空转换 | `Facade.spacetime_transform` |
 

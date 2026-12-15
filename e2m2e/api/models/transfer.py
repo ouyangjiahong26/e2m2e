@@ -7,12 +7,21 @@ from typing import Any, Literal
 
 from pydantic import ConfigDict, Field, field_validator, model_validator
 
-from .shared import ResultResponse, _ApiModel
+from .design_results import OrbitDesignMember, OrbitDesignTaskResponse, OrbitDesignTrajectory
+from .shared import _ApiModel
 
 __all__ = [
     "BplaneTarget",
     "DepartureAsymptote",
+    "GenericTransferShape",
+    "HohmannTransferShape",
+    "LowThrustTransferShape",
+    "LunarGravityAssistTransferShape",
+    "PatchedConicTransferShape",
     "TransferDesignRequest",
+    "TransferShape",
+    "TransferWindow",
+    "WeakStabilityBoundaryTransferShape",
     "ManeuverEvent",
     "TransferCandidate",
     "BplaneInfo",
@@ -45,136 +54,335 @@ class DepartureAsymptote(_ApiModel):
     c3_km2_s2: float = Field(gt=0.0, description="C3 能量 (km^2/s^2)，双曲出发须 >0")
 
 
-class TransferDesignRequest(_ApiModel):
-    """转移轨道设计输入（与 algorithm/transfer 的 transfer_orbit 参数一致）。"""
+def _validate_tof_range(value: list[float] | None) -> list[float] | None:
+    """``tof_range`` 须为有限数对 ``[min, max]`` 且 ``min < max``（#698）。"""
+    if value is None:
+        return None
+    finite = all(math.isfinite(item) for item in value)
+    if len(value) != 2 or not finite or not value[0] < value[1]:
+        raise ValueError(f"tof_range 须为有限数对 [min, max] 且 min < max，当前 {value!r}")
+    return value
 
-    transfer_type: str = Field(
-        description=(
-            "转移类型：hohmann/lunar_gravity_assist/weak_stability_boundary"
-            "/low_thrust/patched_conic（目标参数化：月心 B 平面或双曲渐近线）"
-        )
-    )
+
+class TransferWindow(_ApiModel):
+    """全部转移任务共用的出发窗口设置。"""
+
     tli_epoch: Any = Field(description="TLI 历元（UTC ISO 字符串或 JD_TDB 浮点数）")
     parking_alt_km: float = Field(default=200.0, gt=0.0, description="地球停泊轨道高度 (km)")
     incl_deg: float = Field(
-        default=28.5, ge=0.0, le=180.0, description="轨道倾角 (度，patched_conic 路径不参与构造)"
+        default=28.5,
+        ge=0.0,
+        le=180.0,
+        description="轨道倾角（度，patched_conic 路径不参与构造）",
     )
     flight_path_deg: float = Field(
         default=0.0,
         ge=0.0,
         le=0.0,
-        description="航迹角 (度，仅支持 0，patched_conic 路径不参与构造)",
+        description="航迹角（度，仅支持 0，patched_conic 路径不参与构造）",
     )
-    target_ephemeris: Any = Field(
+
+
+class _TransferShapeBase(_ApiModel):
+    """转移类型形状请求基类。"""
+
+    transfer_type: str = Field(description="转移类型")
+    top_n: int | None = Field(
         default=None,
-        description=(
-            "目标星历（EphemerisTable/NominalOrbit/ndarray），lunar_gravity_assist"
-            " 与 weak_stability_boundary 必需。"
-            "坐标系约定按转移类型区分：两者要求会合旋转系（synodic）物理单位"
-            "（km, km/s）状态，编排器直接无量纲化，不做由惯性系换算为旋转系的转换，"
-            "orbit_propagation/design_orbit 产出的惯性星历必须先经 "
-            "spacetime_transform(j2000_to_synodic) 转换后再传入，否则目标态几何全错。"
-            "hohmann 与 low_thrust 按地心惯性系 km/km/s 状态解释。"
-            "patched_conic 不使用（月球取 CR3BP 圆型理想化几何）。"
-        ),
+        ge=1,
+        le=50,
+        description="可选 top-N 可行解上限，缺省不开启",
     )
+
+
+class HohmannTransferShape(_TransferShapeBase):
+    """Hohmann 转移形状参数。"""
+
+    transfer_type: Literal["hohmann"] = Field(default="hohmann", description="转移类型：Hohmann")
     target_orbit_radius_km: float | None = Field(
         default=None,
         gt=0.0,
-        description=(
-            "目标轨道半径 (km)，hohmann 必需。地心距，即从地心量起的圆轨道半径，"
-            "非月心高度（环月取 approx 384400）"
-        ),
+        description="目标圆轨道地心距（km），hohmann 必需",
     )
     tof_range: list[float] | None = Field(
         default=None,
         min_length=2,
         max_length=2,
-        description=(
-            "飞行时间范围 [min, max]（天，须为有限数对且 min < max）：hohmann 作 "
-            "Lambert 扫描窗口、weak_stability_boundary 作搜索窗口、patched_conic 覆盖 "
-            "PcnSearchParams.tof_range_days（到达与出发两种模式共用的 tof 搜索网格）。"
-            "lunar_gravity_assist 与 low_thrust 不使用"
-        ),
+        description="飞行时间搜索窗口 [min, max]（天），须为有限数对且 min < max",
+    )
+
+    @field_validator("tof_range")
+    @classmethod
+    def _validate_tof(cls, value: list[float] | None) -> list[float] | None:
+        return _validate_tof_range(value)
+
+
+class LunarGravityAssistTransferShape(_TransferShapeBase):
+    """月球借力转移形状参数。"""
+
+    transfer_type: Literal["lunar_gravity_assist"] = Field(
+        default="lunar_gravity_assist", description="转移类型：月球借力"
+    )
+    target_ephemeris: Any = Field(
+        default=None,
+        description="目标星历，要求会合旋转系物理单位状态",
     )
     lga_search_params: Any = Field(
-        default=None, description="lunar_gravity_assist 搜索参数（LgaSearchParams 实例）"
+        default=None, description="月球借力搜索参数（LgaSearchParams 实例）"
+    )
+
+
+class WeakStabilityBoundaryTransferShape(_TransferShapeBase):
+    """弱稳定边界转移形状参数。"""
+
+    transfer_type: Literal["weak_stability_boundary"] = Field(
+        default="weak_stability_boundary", description="转移类型：弱稳定边界"
+    )
+    target_ephemeris: Any = Field(
+        default=None,
+        description="目标星历，要求会合旋转系物理单位状态",
     )
     wsb_search_params: Any = Field(
-        default=None, description="weak_stability_boundary 搜索参数（WsbSearchParams 实例）"
+        default=None, description="弱稳定边界搜索参数（WsbSearchParams 实例）"
+    )
+    tof_range: list[float] | None = Field(
+        default=None,
+        min_length=2,
+        max_length=2,
+        description="飞行时间搜索窗口 [min, max]（天），须为有限数对且 min < max",
+    )
+
+    @field_validator("tof_range")
+    @classmethod
+    def _validate_tof(cls, value: list[float] | None) -> list[float] | None:
+        return _validate_tof_range(value)
+
+
+class LowThrustTransferShape(_TransferShapeBase):
+    """低推力转移形状参数。"""
+
+    transfer_type: Literal["low_thrust"] = Field(
+        default="low_thrust", description="转移类型：低推力转移"
+    )
+    target_ephemeris: Any = Field(
+        default=None,
+        description="目标星历（可选，地心惯性系 km/km/s 状态）",
     )
     engine_config: dict[str, Any] | None = Field(
         default=None,
-        description="推进配置（low_thrust 必需）：{'t_max': 最大推力 N, 'isp': 比冲 s}",
+        description="推进配置：{'t_max': 最大推力 N, 'isp': 比冲 s}",
     )
-    initial_mass: float | None = Field(
-        default=None, gt=0.0, description="初始质量 (kg)，low_thrust 必需"
-    )
-    n_segments: int = Field(default=10, gt=0, description="求解器段数（low_thrust，默认 10）")
+    initial_mass: float | None = Field(default=None, gt=0.0, description="初始质量 (kg)")
+    n_segments: int = Field(default=10, gt=0, description="求解器段数，缺省 10")
     target_oe: list[float] | None = Field(
         default=None,
         min_length=3,
         max_length=3,
-        description="Q-law 目标 [a_T (km), e_T, i_T (弧度)]（low_thrust 可选）",
+        description="Q-law 目标 [a_T (km), e_T, i_T (弧度)]",
     )
-    solver_method: str = Field(
-        default="shooting", description="求解方法 shooting/collocation（low_thrust）"
-    )
-    duration_days: float = Field(
-        default=30.0, gt=0.0, description="飞行时间（天）（low_thrust，默认 30.0）"
-    )
+    solver_method: str = Field(default="shooting", description="求解方法 shooting/collocation")
+    duration_days: float = Field(default=30.0, gt=0.0, description="飞行时间（天）")
     departure_state: list[float] | None = Field(
         default=None,
         min_length=6,
         max_length=6,
-        description="出发状态 [x,y,z,vx,vy,vz]（地心惯性系，km, km/s）（low_thrust 可选）",
+        description="出发状态 [x,y,z,vx,vy,vz]（地心惯性系，km, km/s）",
     )
     target_state: list[float] | None = Field(
         default=None,
         min_length=6,
         max_length=6,
-        description="目标末态 [x,y,z,vx,vy,vz]（地心惯性系，km, km/s）（low_thrust 可选）",
+        description="目标末态 [x,y,z,vx,vy,vz]（地心惯性系，km, km/s）",
     )
-    top_n: int | None = Field(
+
+
+class PatchedConicTransferShape(_TransferShapeBase):
+    """圆锥曲线拼接转移形状参数。"""
+
+    transfer_type: Literal["patched_conic"] = Field(
+        default="patched_conic", description="转移类型：圆锥曲线拼接"
+    )
+    tof_range: list[float] | None = Field(
         default=None,
-        ge=1,
-        le=50,
-        description=(
-            "top-N 可行解接口约定（#583，可选）：返回至多 N 个"
-            "可行候选（按上报 Delta v 升序，选中解标记），推荐值 DEFAULT_TOP_N"
-            "=5。缺省 None 不开启，行为与单解接口约定逐字段一致"
-        ),
+        min_length=2,
+        max_length=2,
+        description="飞行时间搜索窗口 [min, max]（天），须为有限数对且 min < max",
     )
     bplane_target: BplaneTarget | None = Field(
         default=None,
-        description=(
-            "patched_conic 到达模式目标：月心 B-plane（#635，与 departure_asymptote 二选一）。"
-            "给定近月点高度与 B·T/B·R，打靶求解出发渐近线使其命中"
-        ),
+        description="到达模式月心 B-plane 目标，与 departure_asymptote 二选一",
     )
     departure_asymptote: DepartureAsymptote | None = Field(
         default=None,
-        description=(
-            "patched_conic 出发模式渐近线（#635，与 bplane_target 二选一）。"
-            "给定出发双曲渐近线，无迭代解算月心 B-plane 与 LOI 脉冲"
-        ),
+        description="出发模式双曲渐近线，与 bplane_target 二选一",
     )
 
     @field_validator("tof_range")
     @classmethod
-    def _validate_tof_range(cls, value: list[float] | None) -> list[float] | None:
-        """``tof_range`` 须为有限数对 ``[min, max]`` 且 ``min < max``（#698）。
+    def _validate_tof(cls, value: list[float] | None) -> list[float] | None:
+        return _validate_tof_range(value)
 
-        形状、有限性与序在请求边界拒绝（映射 ``INVALID_PARAMS``），不把单元素
-        列表留给编排器的 ``tof_range[1]`` 索引（``IndexError`` 会被映射为
-        ``TRANSFER_FAILED``），也不让反向/非有限窗口退化成“无交集”的求解结果。
-        """
-        if value is None:
-            return None
-        finite = all(math.isfinite(item) for item in value)
-        if len(value) != 2 or not finite or not value[0] < value[1]:
-            raise ValueError(f"tof_range 须为有限数对 [min, max] 且 min < max，当前 {value!r}")
-        return value
+    @model_validator(mode="after")
+    def _validate_target(self) -> PatchedConicTransferShape:
+        if (self.bplane_target is None) == (self.departure_asymptote is None):
+            raise ValueError(
+                "patched_conic 转移须在 bplane_target 与 departure_asymptote 中恰给一个"
+            )
+        return self
+
+
+class GenericTransferShape(_TransferShapeBase):
+    """未知 transfer_type 的原样传递形状，交由算法层报告 TRANSFER_FAILED。"""
+
+    target_ephemeris: Any = Field(default=None, description="目标星历")
+    target_orbit_radius_km: float | None = Field(
+        default=None, gt=0.0, description="目标轨道半径（km）"
+    )
+    tof_range: list[float] | None = Field(
+        default=None, min_length=2, max_length=2, description="飞行时间窗口（天）"
+    )
+    lga_search_params: Any = Field(default=None, description="月球借力搜索参数")
+    wsb_search_params: Any = Field(default=None, description="弱稳定边界搜索参数")
+    engine_config: dict[str, Any] | None = Field(default=None, description="推进配置")
+    initial_mass: float | None = Field(default=None, gt=0.0, description="初始质量（kg）")
+    n_segments: int = Field(default=10, gt=0, description="低推力求解器段数")
+    target_oe: list[float] | None = Field(
+        default=None, min_length=3, max_length=3, description="Q-law 目标根数"
+    )
+    solver_method: str = Field(default="shooting", description="低推力求解方法")
+    duration_days: float = Field(default=30.0, gt=0.0, description="飞行时间（天）")
+    departure_state: list[float] | None = Field(
+        default=None, min_length=6, max_length=6, description="出发状态"
+    )
+    target_state: list[float] | None = Field(
+        default=None, min_length=6, max_length=6, description="目标末态"
+    )
+    bplane_target: BplaneTarget | None = Field(default=None, description="月心 B-plane 目标")
+    departure_asymptote: DepartureAsymptote | None = Field(default=None, description="出发渐近线")
+
+    @field_validator("tof_range")
+    @classmethod
+    def _validate_tof(cls, value: list[float] | None) -> list[float] | None:
+        return _validate_tof_range(value)
+
+    @model_validator(mode="after")
+    def _reject_known_type(self) -> GenericTransferShape:
+        if self.transfer_type in _TRANSFER_SHAPE_MODEL_BY_TYPE:
+            raise ValueError(f"transfer_type={self.transfer_type!r} 应使用对应的转移形状模型")
+        return self
+
+
+TransferShape = (
+    HohmannTransferShape
+    | LunarGravityAssistTransferShape
+    | WeakStabilityBoundaryTransferShape
+    | LowThrustTransferShape
+    | PatchedConicTransferShape
+    | GenericTransferShape
+)
+
+_TRANSFER_SHAPE_MODEL_BY_TYPE: dict[str, type[_TransferShapeBase]] = {
+    "hohmann": HohmannTransferShape,
+    "lunar_gravity_assist": LunarGravityAssistTransferShape,
+    "weak_stability_boundary": WeakStabilityBoundaryTransferShape,
+    "low_thrust": LowThrustTransferShape,
+    "patched_conic": PatchedConicTransferShape,
+}
+_TRANSFER_WINDOW_FIELDS = frozenset({"tli_epoch", "parking_alt_km", "incl_deg", "flight_path_deg"})
+_TRANSFER_SHAPE_FIELDS = frozenset(
+    {
+        "target_ephemeris",
+        "target_orbit_radius_km",
+        "tof_range",
+        "lga_search_params",
+        "wsb_search_params",
+        "engine_config",
+        "initial_mass",
+        "n_segments",
+        "target_oe",
+        "solver_method",
+        "duration_days",
+        "departure_state",
+        "target_state",
+        "top_n",
+        "bplane_target",
+        "departure_asymptote",
+    }
+)
+
+
+class TransferDesignRequest(_ApiModel):
+    """转移轨道设计任务。
+
+    转移类型由 ``shape`` 中一组独立模型表达，只接受该转移类型需要的字段。
+    全部转移共用的 TLI 历元与停泊轨道设置位于 ``window``。进程内构造也接受
+    把 ``transfer_type`` 与同类型字段平铺在顶层的写法。
+    """
+
+    kind: Literal["transfer_design"] = Field(
+        default="transfer_design",
+        description="设计任务种类：转移轨道设计",
+    )
+    shape: TransferShape = Field(description="按 transfer_type 判别的转移形状参数")
+    window: TransferWindow = Field(description="出发窗口与停泊轨道设置")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _pack_flat_input(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        values = dict(data)
+        if "shape" in values:
+            extra = (
+                set(values)
+                - _TRANSFER_WINDOW_FIELDS
+                - _TRANSFER_SHAPE_FIELDS
+                - {
+                    "kind",
+                    "shape",
+                    "window",
+                    "transfer_type",
+                }
+            )
+            if extra:
+                names = ", ".join(sorted(extra))
+                raise ValueError(f"不能同时给出 shape 与顶层转移字段：{names}")
+            return values
+        if "transfer_type" not in values:
+            raise ValueError("缺少 transfer_type 或 shape")
+        selection = values.pop("transfer_type")
+        model = _TRANSFER_SHAPE_MODEL_BY_TYPE.get(selection, GenericTransferShape)
+        allowed = set(model.model_fields) - {"transfer_type"}
+        shape_data: dict[str, Any] = {"transfer_type": selection}
+        for field in allowed:
+            if field in values:
+                shape_data[field] = values.pop(field)
+        window_data: dict[str, Any] = {}
+        for field in _TRANSFER_WINDOW_FIELDS:
+            if field in values:
+                window_data[field] = values.pop(field)
+        unknown = set(values) - {"kind", "shape", "window"}
+        if unknown:
+            names = ", ".join(sorted(unknown))
+            raise ValueError(f"{selection} 不适用字段：{names}")
+        values["shape"] = shape_data
+        if window_data:
+            existing = values.get("window")
+            values["window"] = (
+                {**existing, **window_data} if isinstance(existing, dict) else window_data
+            )
+        return values
+
+    @property
+    def transfer_type(self) -> str:
+        return self.shape.transfer_type
+
+    def __getattr__(self, name: str) -> Any:
+        if name in _TRANSFER_WINDOW_FIELDS:
+            return getattr(self.window, name)
+        if name in _TRANSFER_SHAPE_FIELDS:
+            return getattr(self.shape, name, None)
+        raise AttributeError(name)
 
 
 class ManeuverEvent(_ApiModel):
@@ -275,8 +483,10 @@ def _sanitize_nonfinite(value: Any) -> Any:
     return value
 
 
-class TransferDesignResponse(ResultResponse):
-    """转移轨道设计输出。"""
+class TransferDesignResponse(OrbitDesignTaskResponse):
+    """转移轨道设计输出，沿用统一任务框架并保留转移摘要。"""
+
+    kind: Literal["transfer_design"] = "transfer_design"
 
     transfer_type: str
     delta_v: float
@@ -362,4 +572,27 @@ class TransferDesignResponse(ResultResponse):
         （如零结果的 ``delta_v=inf``）保持接口约定不变。
         """
         self.details = _sanitize_nonfinite(self.details)
+        if not self.members:
+            trajectory = None
+            if self.trajectory is not None:
+                trajectory = OrbitDesignTrajectory(
+                    states=self.trajectory,
+                    times=self.trajectory_times or [],
+                    family_type=self.transfer_type,
+                    frame=self.state_frame,
+                    units="km and km/s",
+                )
+            self.members = [
+                OrbitDesignMember(
+                    status=self.status,
+                    cause=self.cause,
+                    message=self.message,
+                    orbit_type=self.transfer_type,
+                    parameters={
+                        "transfer_type": self.transfer_type,
+                        "delta_v_km_s": self.delta_v,
+                    },
+                    orbit=trajectory,
+                )
+            ]
         return self

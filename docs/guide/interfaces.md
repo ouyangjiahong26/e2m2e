@@ -25,10 +25,12 @@ response = Facade().design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
-            "orbit_type": "halo",
-            "collinear_point": 2,
-            "amplitude": 30000.0,
-            "duration": 7.0 * 86400.0,
+            "shape": {
+                "orbit_type": "halo",
+                "collinear_point": 2,
+                "amplitude": 30000.0,
+            },
+            "window": {"duration": 7.0 * 86400.0},
         }
     )
 )
@@ -43,7 +45,7 @@ print(result.status.name, result.cause.name)
 子命令名是工具名的下划线转连字符，普通请求模型按字段生成参数并转 `--kebab-case`，`design-orbit` 接受带 `kind` 的 `--request-json` 对象：
 
 ```bash
-e2m2e design-orbit --request-json '{"kind":"orbit_design","orbit_type":"halo","collinear_point":2,"amplitude":30000.0,"epoch":[2024,1,1,0,0,0.0],"duration":604800,"output_step":3600}'
+e2m2e design-orbit --request-json '{"kind":"orbit_design","shape":{"orbit_type":"halo","collinear_point":2,"amplitude":30000.0},"window":{"epoch":[2024,1,1,0,0,0.0],"duration":604800,"output_step":3600}}'
 e2m2e valid-ranges
 ```
 
@@ -95,17 +97,26 @@ stdio 上按行收发 JSON 信封，大数组以二进制帧传输。二进制�
 
 ## 长任务与进度
 
-`design_orbit` 与 `transfer_design` 是长任务，清单以 `tool_inventory()` 的 `long_running` 字段与 `e2m2e.api.execution.LONG_RUNNING_TOOLS` 为准。进程内调用可以传进度回调：
+`design_orbit` 是清单中唯一的长任务工具。其 `orbit_family`、`orbit_sweep` 与 `transfer_design` 三种任务在传输层交给 worker 子进程，单轨 `orbit_design` 与 `relative_motion_design` 仍在进程内执行。路由以 `tool_inventory()` 与 `e2m2e.api.execution.requires_worker` 为准，不在调用方复制清单。进程内调用可以传进度回调：
 
 ```python
+from e2m2e.api import DesignOrbitRequest, Facade
+
 def on_progress(fraction: float, message: str) -> None:
     print(f"{fraction:.0%} {message}")
 
-result = Facade().transfer_design(
-    transfer_type="hohmann",
-    tli_epoch="2027-08-02T00:00:00",
-    target_orbit_radius_km=384400.0,
-    tof_range=[4.0, 6.0],
+result = Facade().design_orbit(
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "transfer_design",
+            "shape": {
+                "transfer_type": "hohmann",
+                "target_orbit_radius_km": 384400.0,
+                "tof_range": [4.0, 6.0],
+            },
+            "window": {"tli_epoch": "2027-08-02T00:00:00"},
+        }
+    ),
     progress_callback=on_progress,
 )
 ```
