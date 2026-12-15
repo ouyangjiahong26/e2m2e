@@ -48,3 +48,7 @@ ADR 0034 决策 1 把平面全星历脉动会合系 Hamiltonian 的范围定为�
 [1] Montenbruck O, Gill E. Satellite Orbits: Models, Methods and Applications. Springer, 2000. §3.4.2 与 eq. 3.75。
 
 [2] 杨驰航. 地月空间远距离逆行轨道相对运动与编队设计[D]. 北京: 中国科学院大学, 2022.
+
+## 修订（2026-12-15，ADR 0088）
+
+本篇记录的研究结论继续有效。研究材料（`docs/plans/hjb-srp-section-projection.md`、`scripts/research_hjb_srp_section.py` 与 `.out-of-scope/hjb-srp-section-projection.md`）、`EphemerisPlanar` 的光压分支与 `solve_hjb_py` 的 `srp_*` 诊断参数已迁到独立研究仓库 e2m2e-hjb，e2m2e 主仓库不再包含它们。后续清理或复议在该仓库进行。

@@ -33,10 +33,9 @@ GM。默认内核 de440s 的 GM 取自 DE440，与 CR3BP 的 DE421 基准并存�
 两主星模型，它与完整三体模型在一个会合周期相差约
 :math:`\\frac{1}{2} a_{sun} \\tau^2`（1e7 km 量级），真实星历的长弧不要用空配置。
 
-平面退化（W=(0,0,omega)）时逐项化为
-``crates/e2m2e-hjb-dynamics`` 的 ``EphemerisPlanar`` 平面漂移项。两主星 GM 取 CR3BP
-约定，且圆形星历（d equiv lstar、omega equiv 1/t_c、脉冲项为零）时精确退化为
-CR3BP。
+平面退化（W=(0,0,omega)）时逐项化为研究仓库 e2m2e-hjb 中 ``EphemerisPlanar`` 的
+平面漂移项。两主星 GM 取 CR3BP 约定，且圆形星历（d equiv lstar、omega equiv
+1/t_c、脉冲项为零）时精确退化为 CR3BP。
 
 :math:`a_{bc}^{\\rm J2000}` 取星历地月质心的绝对加速度，由 ``EPPRFrameModel`` 对星历
 速度做中心差分得到，等于地球相对太阳系质心的加速度加 :math:`\\mu` 乘月球相对地球的

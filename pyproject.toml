@@ -8,12 +8,9 @@ version = "5.13.0"
 description = "Earth to Moon, Moon to Earth: 地月空间算法工具集"
 readme = "README.md"
 requires-python = ">=3.10"
-# Apache-2.0（ADR 0085）。crates/e2m2e-levelset 派生自 ToolboxLS，
-# 按 ACM 非商业许可授权，范围见 LICENSE 与 NOTICE。
+# Apache-2.0（ADR 0085、ADR 0088）。
 license = "Apache-2.0"
-# 第三项是 e2m2e-levelset（ToolboxLS 派生，ACM 非商业许可）的原始条款：wheel
-# 含该 crate 的编译输出，NOTICE 要求随附一份。
-license-files = ["LICENSE", "NOTICE", "crates/e2m2e-levelset/LICENSE-ToolboxLS"]
+license-files = ["LICENSE", "NOTICE"]
 authors = [
     {name = "ouyangjiahong", email = "ouyangjiahong22@nudt.edu.cn"},
 ]

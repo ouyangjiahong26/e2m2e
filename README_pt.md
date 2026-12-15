@@ -162,7 +162,7 @@ Não execute `uv sync` sem opções. Os comandos Python do projeto usam `uv run 
 
 As regras de contribuição estão em [CONTRIBUTING.md](CONTRIBUTING.md). As fontes das notas de versão e o modelo futuro estão em [docs/releases/](docs/releases/).
 
-O projeto usa a Apache License 2.0, cujos termos estão em [LICENSE](LICENSE). `crates/e2m2e-levelset` e sua saída compilada também ficam sujeitos à licença não comercial da ACM ali declarada. Os componentes de terceiros estão em [NOTICE](NOTICE).
+O projeto usa a Apache License 2.0, cujos termos estão em [LICENSE](LICENSE). Os componentes de terceiros estão em [NOTICE](NOTICE).
 
 Se o e2m2e ajudar sua pesquisa, cite-o:
 

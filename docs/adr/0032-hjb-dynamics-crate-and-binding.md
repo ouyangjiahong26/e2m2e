@@ -83,3 +83,7 @@ contacting ToolboxLS's original author.
 ## 修订（2026-11-04，ADR 0065）：workspace 许可证改为内部专有
 
 决策 1 中 e2m2e-hjb-dynamics 随 workspace 采用 Apache-2.0 的表述已过时。ADR 0065 把 workspace 许可证改为内部专有（`LicenseRef-Proprietary`），该 crate 继续随 workspace 继承，crate 归属、动力学与求解器的职责划分、ToolboxLS 的许可边界都不变。
+
+## 修订（2026-12-15，ADR 0088）
+
+`e2m2e-levelset`、`e2m2e-hjb-dynamics` 与 `hjb` 绑定模块已迁到独立研究仓库 e2m2e-hjb，e2m2e 主仓库不再包含这两个 crate 与 `solve_hjb_py`、`solve_planar_lowthrust_hjb_py`（ABI 升到 44）。决策 2（`Hamiltonian` trait 注入）、决策 3（通用绑定入口）、决策 5（状态语义与维度上限）在 e2m2e-hjb 继续有效，由该仓库的 ADR 0001 列为沿用决策。决策 1 的 crate 归属与 2026-08-21 修订中关于 wheel 含 ACM 代码的后果自本次发布起不再适用于 e2m2e 的 wheel。

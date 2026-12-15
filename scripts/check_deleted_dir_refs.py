@@ -29,6 +29,10 @@ DELETED_DIRS: tuple[str, ...] = (
     "tests/algorithm/forces",
     "tests/algorithm/stability",
     "e2m2e/data/catalog_baseline",
+    "e2m2e/algorithm/levelset",
+    "tests/algorithm/levelset",
+    "crates/e2m2e-levelset",
+    "crates/e2m2e-hjb-dynamics",
 )
 
 # 匹配 "tests/<dir>" 后跟 /、引号、空白或行尾。不匹配 tests/core_xxx 之类的延续

@@ -162,7 +162,7 @@ Do not run bare `uv sync`. Project commands use `uv run --no-sync`. Development 
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for contribution rules. Release sources and the future release template are in [docs/releases/](docs/releases/).
 
-The project is licensed under Apache License 2.0; see [LICENSE](LICENSE). `crates/e2m2e-levelset` and its compiled output are also subject to the ACM non-commercial license stated there. Third-party notices are in [NOTICE](NOTICE).
+The project is licensed under Apache License 2.0; see [LICENSE](LICENSE). Third-party notices are in [NOTICE](NOTICE).
 
 If e2m2e supports your research, please cite it:
 

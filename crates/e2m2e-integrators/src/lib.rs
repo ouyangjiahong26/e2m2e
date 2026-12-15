@@ -16,7 +16,6 @@ pub mod family_generation;
 pub mod force_parse;
 pub mod frame_convert;
 
-pub mod hjb;
 pub mod lowthrust;
 pub mod multiple_shooting;
 pub mod orbit_characterization;
@@ -149,6 +148,8 @@ const fn parse_abi_version(s: &str) -> u32 {
 /// - **v42**：力元组 ``("gravity", ...)`` 末尾追加潮汐耗散元素，``gravity_field_acceleration``
 ///   与 ``solid_tide_step1`` 新增耗散关键字参数（issue #1012）。
 /// - **v43**：删除无任务工具入口的转移搜索、优化、间接法与流形研究绑定（issue #880）。
+/// - **v44**：删除 ``solve_hjb_py`` 与 ``solve_planar_lowthrust_hjb_py``，HJB 与
+///   水平集工具链迁到独立研究仓库 e2m2e-hjb（ADR 0088，issue #879）。
 ///
 /// 版本从 1 到 3 的跳号实为从 1 到 2 再到 3 的两次单步 bump，分别在上述两 commit。
 /// 中间版本。ADR 0018 记录的 partial a/partial v 雅可比接口扩是 Rust 内部签名变更，未 bump。
@@ -430,8 +431,6 @@ fn _integrators(m: &Bound<PyModule>) -> PyResult<()> {
         family_generation::generate_cr3bp_family_windows_py,
         m
     )?)?;
-    m.add_function(wrap_pyfunction!(hjb::solve_hjb_py, m)?)?;
-    m.add_function(wrap_pyfunction!(hjb::solve_planar_lowthrust_hjb_py, m)?)?;
     m.add_function(wrap_pyfunction!(bindings::da::da_init_py, m)?)?;
     m.add_function(wrap_pyfunction!(bindings::da::da_initialized_py, m)?)?;
     m.add_function(wrap_pyfunction!(bindings::da::da_truncation_order_py, m)?)?;

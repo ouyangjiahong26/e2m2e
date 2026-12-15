@@ -162,7 +162,7 @@ Führen Sie `uv sync` nicht ohne Optionen aus. Die Python-Befehle des Projekts n
 
 Die Beitragsregeln stehen in [CONTRIBUTING.md](CONTRIBUTING.md). Quellen der Versionshinweise und die künftige Vorlage liegen in [docs/releases/](docs/releases/).
 
-Das Projekt steht unter Apache License 2.0, die Bedingungen in [LICENSE](LICENSE). `crates/e2m2e-levelset` und seine Buildausgabe unterliegen zusätzlich der dort genannten nichtkommerziellen ACM-Lizenz. Hinweise zu Drittkomponenten stehen in [NOTICE](NOTICE).
+Das Projekt steht unter Apache License 2.0, die Bedingungen in [LICENSE](LICENSE). Hinweise zu Drittkomponenten stehen in [NOTICE](NOTICE).
 
 Wenn e2m2e Ihre Forschung unterstützt, zitieren Sie es bitte:
 
