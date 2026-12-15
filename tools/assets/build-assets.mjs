@@ -36,29 +36,3 @@ async function renderTo(svgRel, outRel, width) {
 
 await renderTo('tools/assets/banner.svg', 'assets/banner.png', 1536);
 await renderTo('tools/assets/banner-dark.svg', 'assets/banner-dark.png', 1536);
-
-/** 读 PNG 的 IHDR 宽高，避免在调用处固定画幅比例。 */
-async function pngSize(file) {
-  const buf = await readFile(file);
-  return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
-}
-
-/** 把标志副本按宽度缩到 README 里实际显示的尺寸，输出相关站点一节用的位图。 */
-async function renderLogo(logoRel, outRel, width) {
-  const file = path.resolve(repo, logoRel);
-  const size = await pngSize(file);
-  const height = Math.round((width * size.height) / size.width);
-  const data = (await readFile(file)).toString('base64');
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" ` +
-    `width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
-    `<image width="${width}" height="${height}" xlink:href="data:image/png;base64,${data}"/></svg>`;
-  const png = new Resvg(svg, { background: 'rgba(0,0,0,0)' }).render().asPng();
-  const out = path.resolve(repo, outRel);
-  await mkdir(path.dirname(out), { recursive: true });
-  await writeFile(out, png);
-  console.log(`${outRel} ← ${logoRel}（${width}×${height}）`);
-}
-
-await renderLogo('docs/.vuepress/public/logo.png', 'assets/cislunarspace.png', 240);
-await renderLogo('docs/.vuepress/public/logo-dark.png', 'assets/cislunarspace-dark.png', 240);

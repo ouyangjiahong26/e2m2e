@@ -28,7 +28,6 @@ from .gmat_itrf import GmatItrfReduction
 from .gmat_time import TimeSystemConverter
 from .iau_2006 import iau2000eq_matrix, precession_angles
 from .origin import Origin
-from .rho_bridge import eci_to_rho, rho_to_eci
 from .standard_axes import (
     GMATITRFAxes,
     IAU2000EqAxes,
@@ -83,8 +82,6 @@ __all__ = [
     "XysProvider",
     "iau2000eq_matrix",
     "precession_angles",
-    "rho_to_eci",
-    "eci_to_rho",
     "spacetime_convert",
 ]
 

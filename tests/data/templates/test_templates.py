@@ -27,7 +27,6 @@ from e2m2e.data.templates import (
     MOON_RADIUS_KM,
     OrbitFamilyType,
     ReferenceFrame,
-    force_config,
     seed,
 )
 
@@ -92,15 +91,8 @@ class TestEnums:
         assert not hasattr(OrbitFamilyType, "LYO")
 
 
-class TestForceConfigSchema:
-    def test_schema_shape(self):
-        assert force_config.CONFIG_VERSION == 1
-        cfg = force_config.ForceConfig(
-            version=1,
-            forces=[
-                force_config.ForceEntry(
-                    name="moon", type="PointMassGravity", enabled=True, params={}
-                )
-            ],
-        )
-        assert cfg["forces"][0]["type"] == "PointMassGravity"
+def test_removed_template_modules_are_absent():
+    import importlib.util
+
+    assert importlib.util.find_spec("e2m2e.data.templates.force_config") is None
+    assert importlib.util.find_spec("e2m2e.data.templates.systems") is None

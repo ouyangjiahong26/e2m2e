@@ -32,6 +32,15 @@ def test_public_coordinate_exports_are_available():
     assert GMATITRFAxes is not None
 
 
+def test_removed_rho_bridge_exports_are_absent():
+    from e2m2e.algorithm import coordinate
+
+    assert "rho_to_eci" not in coordinate.__all__
+    assert "eci_to_rho" not in coordinate.__all__
+    assert not hasattr(coordinate, "rho_to_eci")
+    assert not hasattr(coordinate, "eci_to_rho")
+
+
 def test_standard_itrf_defaults_to_spice_itrf93():
     axes = standard_itrf()
 

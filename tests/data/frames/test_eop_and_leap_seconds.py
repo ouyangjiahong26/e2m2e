@@ -1,4 +1,4 @@
-"""data/frames/：EOP/闰秒解析与 SPICE 帧查询测试。"""
+"""data/frames/：EOP/闰秒解析测试。"""
 
 import numpy as np
 import pytest
@@ -8,7 +8,6 @@ from e2m2e.data.frames import (
     CoordinateDataError,
     EopFile,
     TaiUtcTable,
-    frame_rotation,
     gmat_fixture_path,
 )
 
@@ -70,11 +69,13 @@ class TestTaiUtcTable:
             TaiUtcTable(records=tuple())
 
 
-class TestSpiceFrames:
-    @pytest.mark.spice
-    def test_identity_rotation(self):
-        rot = frame_rotation("J2000", "J2000", 0.0)
-        np.testing.assert_allclose(rot, np.eye(3), atol=1e-12)
+def test_removed_frame_exports_are_absent():
+    from e2m2e.data import frames
+
+    assert "R2S2Adapter" not in frames.__all__
+    assert "frame_rotation" not in frames.__all__
+    assert not hasattr(frames, "R2S2Adapter")
+    assert not hasattr(frames, "frame_rotation")
 
 
 def test_arcsec_to_rad_constant():
