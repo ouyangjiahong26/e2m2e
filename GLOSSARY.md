@@ -198,22 +198,21 @@ _避免_：族成员结果、响应轨道
 `design_orbit` 的族延拓任务对某个族声明的振幅上下限，按该族 CR3BP 参考成员的
 实际覆盖标定，与请求校验和 `valid_ranges` 共用同一规则。上界取族行走最后
 一个稳定成员以下的保守值，族端折叠或行走失败点只作标定证据，不作为声明
-边界。该包络约束 CR3BP 族行走范围，星历修正后的任务轨道另按单轨设计包络
-判断，不把两者合并。
+边界。该包络约束 CR3BP 族行走范围。族延拓任务随后逐成员执行星历修正，
+修正后的任务轨道在成员结果中另行报告。
 _避免_：族级振幅域、族可达域
 
 ### 族延拓停止原因（Family continuation stop reason）
 `design_orbit` 族延拓响应的 `stop_reason`，取值为达到成员数上限
 `member_limit`、族端折叠 `family_fold`、延拓行走失败
-`continuation_failed` 与星历修正失败 `ephemeris_correction_failed`。停止原因
-描述本次延拓为何没有再产出成员，成员级修正失败仍由对应成员的状态三元组
-报告。
+`continuation_failed` 与星历修正失败 `ephemeris_correction_failed`。每个成员的
+具体状态仍由成员级状态三元组报告。
 _避免_：族失败码、终止原因枚举
 
 ### 轨道设计振幅包络（Design-orbit amplitude envelope）
 `design_orbit` 对某个族单轨声明的振幅上下限，按星历修正后的实测可达域
-标定。它与族生成振幅包络可以不同，因为轨道设计经过星历修正，而族生成
-返回 CR3BP 周期轨道。
+标定。单轨设计经过星历修正，底层族生成返回 CR3BP 周期轨道，`design_orbit`
+的族延拓任务再逐成员执行星历修正，两种包络是否合并另行决定。
 _避免_：任务级振幅包络、统一振幅包络
 
 ### 恒星共振轨道（Resonant orbit）与共振方向

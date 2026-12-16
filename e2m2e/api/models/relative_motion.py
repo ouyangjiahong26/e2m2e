@@ -130,7 +130,10 @@ class RelativeMotionDesignResponse(OrbitDesignTaskResponse):
     """相对运动轨道设计输出。"""
 
     kind: Literal["relative_motion_design"] = "relative_motion_design"
-    total_dv: float = Field(description="总相对速度增量（CR3BP DU/TU）")
+    total_dv: float | None = Field(
+        default=None,
+        description="总相对速度增量（CR3BP DU/TU）。求解失败且没有有限结果时为 None",
+    )
     maneuvers: list[RelativeManeuver] = Field(
         default_factory=list,
         description="按时刻升序的相对运动脉冲序列",
@@ -146,13 +149,16 @@ class RelativeMotionDesignResponse(OrbitDesignTaskResponse):
                 frame="synodic_barycentric_nd",
                 units="DU and TU, relative to the nominal orbit",
             )
+            parameters: dict[str, object] = {}
+            if self.total_dv is not None:
+                parameters["total_dv_du_tu"] = self.total_dv
             self.members = [
                 OrbitDesignMember(
                     status=self.status,
                     cause=self.cause,
                     message=self.message,
                     orbit_type="relative_motion",
-                    parameters={"total_dv_du_tu": self.total_dv},
+                    parameters=parameters,
                     orbit=trajectory if self.status.value == "converged" else None,
                 )
             ]

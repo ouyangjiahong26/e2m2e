@@ -230,7 +230,7 @@ class OrbitFamilyDesignResponse(OrbitDesignTaskResponse):
     generated_members: int
     succeeded_members: int = Field(
         default=0,
-        description="完成星历修正并写入轨道库的成员数量",
+        description="完成星历修正的成员数量。轨道库关闭时成员没有 record_id",
     )
     failed_members: int = Field(
         default=0,
@@ -244,7 +244,7 @@ class OrbitFamilyDesignResponse(OrbitDesignTaskResponse):
     family_type: str | None = None
     taxonomy_labels: list[str] = Field(
         default_factory=list,
-        description="全体成功成员的分类标签集合。",
+        description="全体生成成员的 CR3BP 分类标签集合。",
     )
     system: dict[str, Any] = Field(
         default_factory=dict,

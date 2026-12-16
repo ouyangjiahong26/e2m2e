@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from .design_orbit import (
     DEFAULT_DESIGN_PERTURBATION,
+    DesignKernelCache,
     DesignNotConvergedError,
     OrbitDesignResult,
     default_kernel_dir,
@@ -21,6 +22,7 @@ from .design_orbit import (
 )
 
 __all__ = [
+    "DesignKernelCache",
     "OrbitDesignResult",
     "design_orbit",
     "design_cr3bp_orbit_from_reference",

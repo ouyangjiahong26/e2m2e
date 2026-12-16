@@ -351,6 +351,8 @@ class TransferDesignRequest(_ApiModel):
         if "transfer_type" not in values:
             raise ValueError("缺少 transfer_type 或 shape")
         selection = values.pop("transfer_type")
+        if not isinstance(selection, str):
+            raise ValueError(f"transfer_type 必须为字符串，当前 {selection!r}")
         model = _TRANSFER_SHAPE_MODEL_BY_TYPE.get(selection, GenericTransferShape)
         allowed = set(model.model_fields) - {"transfer_type"}
         shape_data: dict[str, Any] = {"transfer_type": selection}

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -660,7 +661,8 @@ class Facade:
                 include_endpoint_impulses=request.include_endpoint_impulses,
             )
             status, cause, message = _result_triplet(solution)
-            total_dv = float(solution.total_dv)
+            raw_total_dv = float(solution.total_dv)
+            total_dv = raw_total_dv if math.isfinite(raw_total_dv) else None
             maneuvers = [
                 RelativeManeuver(t=float(item.t), dv=np.asarray(item.dv, dtype=float).tolist())
                 for item in solution.maneuvers
@@ -676,15 +678,17 @@ class Facade:
                     frame="synodic_barycentric_nd",
                     units="DU and TU relative to the nominal orbit",
                 )
+            parameters: dict[str, Any] = {
+                "include_endpoint_impulses": request.include_endpoint_impulses,
+            }
+            if total_dv is not None:
+                parameters["total_dv_du_tu"] = total_dv
             member = OrbitDesignMember(
                 status=status,
                 cause=cause,
                 message=message,
                 orbit_type="relative_motion",
-                parameters={
-                    "total_dv_du_tu": total_dv,
-                    "include_endpoint_impulses": request.include_endpoint_impulses,
-                },
+                parameters=parameters,
                 orbit=trajectory,
             )
             return RelativeMotionDesignResponse(

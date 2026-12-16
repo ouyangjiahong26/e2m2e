@@ -606,6 +606,10 @@ def _family_member_design_request(
         correction_method = requested_method
     parameters = getattr(member, "parameters", {}) or {}
     perilune = parameters.get("perilune_height_km")
+    member_amplitude_in = parameters.get("amplitude_in_km")
+    member_amplitude_out = parameters.get("amplitude_out_km")
+    member_phase_in = parameters.get("phase_in")
+    member_phase_out = parameters.get("phase_out")
     request = _FamilyMemberDesignRequest(
         orbit_type=design_type,
         epoch=window.epoch,
@@ -626,33 +630,32 @@ def _family_member_design_request(
             if perilune is not None
             else getattr(spec, "perilune_height_max_km", None)
         ),
-        amplitude_in=getattr(spec, "amplitude_in_km", None),
-        amplitude_out=getattr(spec, "amplitude_out_km", None),
-        phase_in=getattr(spec, "phase_in", None),
-        phase_out=getattr(spec, "phase_out", None),
+        amplitude_in=(
+            float(member_amplitude_in)
+            if member_amplitude_in is not None
+            else getattr(spec, "amplitude_in_km", None)
+        ),
+        amplitude_out=(
+            float(member_amplitude_out)
+            if member_amplitude_out is not None
+            else getattr(spec, "amplitude_out_km", None)
+        ),
+        phase_in=(
+            float(member_phase_in)
+            if member_phase_in is not None
+            else getattr(spec, "phase_in", None)
+        ),
+        phase_out=(
+            float(member_phase_out)
+            if member_phase_out is not None
+            else getattr(spec, "phase_out", None)
+        ),
         resonance_p=getattr(spec, "resonance_p", None),
         resonance_q=getattr(spec, "resonance_q", None),
         resonance_direction=getattr(spec, "resonance_direction", None),
         direction=direction,
     )
     return design_type, request
-
-
-def _same_member_orbit(first: Any, second: Any) -> bool:
-    """判断两条 CR3BP 轨道是否为同一成员。"""
-    first_states = np.asarray(first.states, dtype=float)
-    second_states = np.asarray(second.states, dtype=float)
-    if first_states.shape != second_states.shape:
-        return False
-    return bool(np.allclose(first_states, second_states, rtol=1e-10, atol=1e-12))
-
-
-def _merge_family_seed(seed: Any, orbits: list[Any], n_orbits: int) -> list[Any]:
-    """把显式起点放在成员列表首位并去重。"""
-    if seed is None:
-        return list(orbits[:n_orbits])
-    filtered = [orbit for orbit in orbits if not _same_member_orbit(seed, orbit)]
-    return [seed, *filtered][:n_orbits]
 
 
 def _family_stop_reason(
@@ -949,6 +952,7 @@ class Catalog:
                         libration_point=spec.libration_point,
                         n_orbits=spec.n_orbits,
                         kwargs=_family_entry_kwargs(spec),
+                        seed_orbit=seed,
                     )
                 ]
             )[0]
@@ -977,31 +981,14 @@ class Catalog:
         except Exception as exc:
             raise tool_failure_orbit_error(exc, "FAMILY_GENERATION_FAILED") from exc
 
-        orbits = _merge_family_seed(seed, list(response.orbits), spec.n_orbits)
-        if seed is not None:
-            from .catalog_ingest import stamp_taxonomy_labels
-
-            response.orbits = orbits
-            response.generated_members = len(orbits)
-            labels, member_labels = stamp_taxonomy_labels(
-                spec.orbit_type,
-                orbits,
-                periodicity=response.metadata.get("periodicity", "periodic"),
-                context="design_orbit",
-                resonance_direction=(
-                    spec.resonance_direction if spec.orbit_type == "resonant_orbit" else None
-                ),
-                direction=(spec.direction if spec.orbit_type == "low_lunar_orbit" else None),
-            )
-            response.taxonomy_labels = labels
-            response.member_taxonomy_labels = member_labels
-
+        orbits = list(response.orbits)
         if orbits:
             _emit_progress(progress_callback, 0.1, "轨道族参考成员生成完成，开始逐成员星历修正")
-        from e2m2e.algorithm.design import design_cr3bp_orbit_from_reference
+        from e2m2e.algorithm.design import DesignKernelCache, design_cr3bp_orbit_from_reference
 
         from .facade import _design_result_to_details
 
+        kernel_cache = DesignKernelCache(self._config.kernel_dir)
         mission_results: list[Any | None] = [None] * len(orbits)
         member_statuses: list[tuple[ConvergenceState, FailureCause, str]] = []
         succeeded = 0
@@ -1015,6 +1002,7 @@ class Catalog:
                     member_request,
                     member,
                     orbit_type=design_type,
+                    spice=kernel_cache,
                     kernel_dir=self._config.kernel_dir,
                 )
                 status = result.status
@@ -1068,7 +1056,7 @@ class Catalog:
             task_cause = FailureCause.LEVEL1_CORRECTION_FAILED
             task_message = f"族生成 {len(orbits)} 个 CR3BP 成员，全部星历修正失败"
         elif task_status is ConvergenceState.CONVERGED and failed > 0:
-            task_message = f"{task_message}；星历修正成功 {succeeded}，失败 {failed}"
+            task_message = f"{task_message}，星历修正成功 {succeeded}，失败 {failed}"
         stop_reason = _family_stop_reason(
             response.status,
             response.cause,

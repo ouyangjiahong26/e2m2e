@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 
 import numpy as np
@@ -218,9 +219,11 @@ def test_family_members_carry_ephemeris_and_records_save_both_segments(
     orbits = [_member(0.8, 10000.0), _member(0.7, 12000.0)]
     _fake_sweep(monkeypatch, _family_result(orbits, requested=2))
     calls = {"n": 0}
+    seen_spice: list[object] = []
 
     def fake_correct(member_request, member, **kwargs):
         calls["n"] += 1
+        seen_spice.append(kwargs.get("spice"))
         return _fake_design_result(member)
 
     monkeypatch.setattr(design, "design_cr3bp_orbit_from_reference", fake_correct)
@@ -239,15 +242,27 @@ def test_family_members_carry_ephemeris_and_records_save_both_segments(
     )
 
     assert calls["n"] == 2
+    assert len(seen_spice) == 2
+    assert seen_spice[0] is seen_spice[1]
+    from e2m2e.algorithm.design import DesignKernelCache
+
+    assert isinstance(seen_spice[0], DesignKernelCache)
     assert response.generated_members == 2
     assert response.succeeded_members == 2
     assert response.failed_members == 0
     assert response.stop_reason is FamilyStopReason.MEMBER_LIMIT
     assert all(member.orbit is not None for member in response.members)
     assert all(member.record_id is not None for member in response.members)
+    assert all(member.orbit.states for member in response.members)
+    assert all(member.orbit.ephemeris is not None for member in response.members)
     records = facade.catalog.catalog_query(family_id=response.family_id).records
     assert len(records) == 2
     assert all(record.has_cr3bp and record.has_ephemeris for record in records)
+    stored = facade.catalog.catalog_get(record_id=records[0].record_id)
+    assert "cr3bp/states" in stored.arrays
+    assert "cr3bp/times" in stored.arrays
+    assert "eph/position_km" in stored.arrays
+    assert stored.to_ephemeris_table() is not None
 
 
 def test_family_correction_failure_keeps_other_members_and_reports_status(
@@ -336,7 +351,27 @@ def test_family_stop_reasons_distinguish_generation_outcomes(
 def test_family_can_start_from_design_result_or_catalog_record(monkeypatch, tmp_path) -> None:
     generated = _member(0.7, 12000.0)
     seed = _member(0.85, 8000.0)
-    _fake_sweep(monkeypatch, _family_result([generated], requested=2))
+    from e2m2e.algorithm.family import seed_continuation
+
+    calls: list[tuple[str, Orbit, int, dict[str, object]]] = []
+
+    def fake_continue(family_type, seed_orbit, *, libration_point, n_orbits, **kwargs):
+        calls.append((family_type, seed_orbit.copy(), n_orbits, kwargs))
+        family = OrbitFamily(
+            [seed_orbit.copy(), generated.copy()],
+            family_type,
+            seed_orbit.system,
+        )
+        return FamilyGenerationResult(
+            status=ConvergenceState.CONVERGED,
+            cause=FailureCause.NONE,
+            message="ok",
+            family=family,
+            requested_members=n_orbits,
+            generated_members=len(family),
+        )
+
+    monkeypatch.setattr(seed_continuation, "continue_family_from_seed", fake_continue)
     monkeypatch.setattr(
         design,
         "design_cr3bp_orbit_from_reference",
@@ -360,6 +395,11 @@ def test_family_can_start_from_design_result_or_catalog_record(monkeypatch, tmp_
             }
         )
     )
+    assert len(calls) == 1
+    assert calls[0][0] == "dro"
+    assert np.allclose(calls[0][1].states, seed.states)
+    assert calls[0][2] == 2
+    assert from_result.generated_members == 2
     assert from_result.members[0].orbit is not None
     assert np.allclose(from_result.members[0].orbit.states, seed.states)
 
@@ -380,5 +420,134 @@ def test_family_can_start_from_design_result_or_catalog_record(monkeypatch, tmp_
             }
         )
     )
+    assert len(calls) == 2
+    assert np.allclose(calls[1][1].states, seed.states)
     assert from_catalog.members[0].orbit is not None
     assert np.allclose(from_catalog.members[0].orbit.states, seed.states)
+
+
+def test_family_start_accepts_member_with_reference_trajectory() -> None:
+    from e2m2e.api.models import (
+        InlineOrbitSource,
+        OrbitDesignMember,
+        OrbitDesignTrajectory,
+        OrbitFamilyTaskRequest,
+        RelativeMotionDesignRequest,
+    )
+
+    trajectory = OrbitDesignTrajectory(
+        states=[
+            [0.85, 0.0, 0.0, 0.0, 0.2, 0.0],
+            [0.84, 0.0, 0.0, 0.0, 0.2, 0.0],
+        ],
+        times=[0.0, 1.0],
+        period=1.0,
+        family_type="dro",
+    )
+    member = OrbitDesignMember(
+        status=ConvergenceState.CONVERGED,
+        cause=FailureCause.NONE,
+        message="ok",
+        orbit_type="dro",
+        parameters={"amplitude_km": 8000.0},
+        orbit=trajectory,
+    )
+
+    request = DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_family",
+            "orbit_type": "dro",
+            "n_orbits": 2,
+            "start": member,
+        }
+    )
+    assert isinstance(request.root, OrbitFamilyTaskRequest)
+    start = request.root.start
+    assert isinstance(start, InlineOrbitSource)
+    assert start.source == "design_result"
+    assert start.orbit_type == "dro"
+    assert start.period == 1.0
+    assert start.parameters == {"amplitude_km": 8000.0}
+
+    relative = RelativeMotionDesignRequest.model_validate(
+        {
+            "nominal_orbit": trajectory,
+            "times": [0.0, 0.5, 1.0],
+            "nodes": [[0.0, 0.0, 0.0], [0.001, 0.0, 0.0], [0.0, 0.0, 0.0]],
+        }
+    )
+    nominal = relative.nominal_orbit
+    assert isinstance(nominal, InlineOrbitSource)
+    assert nominal.source == "design_result"
+    assert nominal.orbit_type == "dro"
+    assert nominal.period == 1.0
+
+
+def test_relative_motion_failure_serializes_without_infinity(monkeypatch) -> None:
+    import e2m2e.algorithm.proximity as proximity
+    from e2m2e.algorithm.proximity.multi_impulse import MultiImpulseSolution
+
+    def fail(*args, **kwargs):
+        return MultiImpulseSolution(
+            maneuvers=[],
+            total_dv=float("inf"),
+            status=ConvergenceState.FAILED,
+            cause=FailureCause.SINGULAR_JACOBIAN,
+            message="奇异",
+        )
+
+    monkeypatch.setattr(proximity, "multi_impulse_relative", fail)
+    seed = _member(0.85, 8000.0)
+    response = Facade().design_orbit(
+        DesignOrbitRequest.model_validate(
+            {
+                "kind": "relative_motion_design",
+                "nominal_orbit": {
+                    "source": "design_result",
+                    "orbit_type": "dro",
+                    "states": seed.states.tolist(),
+                    "times": seed.times.tolist(),
+                    "period": seed.period,
+                },
+                "times": [0.0, 0.5, 1.0],
+                "nodes": [[0.0, 0.0, 0.0], [0.001, 0.0, 0.0], [0.0, 0.0, 0.0]],
+            }
+        )
+    )
+
+    assert response.status is ConvergenceState.FAILED
+    assert response.total_dv is None
+    assert "total_dv_du_tu" not in response.members[0].parameters
+    json.dumps(response.model_dump(mode="json"), allow_nan=False)
+
+
+def test_non_cr3bp_trajectory_is_rejected_as_orbit_source() -> None:
+    from pydantic import ValidationError
+
+    from e2m2e.api.models import OrbitDesignTrajectory, RelativeMotionDesignRequest
+
+    trajectory = OrbitDesignTrajectory(
+        states=[[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]],
+        times=[0.0],
+        period=1.0,
+        family_type="dro",
+        frame="synodic_barycentric_km",
+        units="km and km/s",
+    )
+    with pytest.raises(ValidationError, match="CR3BP"):
+        DesignOrbitRequest.model_validate(
+            {
+                "kind": "orbit_family",
+                "orbit_type": "dro",
+                "n_orbits": 2,
+                "start": trajectory,
+            }
+        )
+    with pytest.raises(ValidationError, match="CR3BP"):
+        RelativeMotionDesignRequest.model_validate(
+            {
+                "nominal_orbit": trajectory,
+                "times": [0.0, 1.0],
+                "nodes": [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]],
+            }
+        )

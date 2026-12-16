@@ -132,7 +132,7 @@ spo = facade.design_orbit(request).members[0].orbit
 
 ## 生成一整族
 
-族延拓也使用 `facade.design_orbit`，以 `kind="orbit_family"` 区分任务。族形状放在 `family` 中，所有成员的星历修正共用 `window` 与 `advanced`，起点由 `start` 指定为内置初猜、已设计轨道结果或轨道库记录。每个生成成员同时包含 CR3BP 参考轨道与星历修正后的任务轨道，成功成员逐成员入库，一轨一记录，记录同时保存 CR3BP 与星历数组段。
+族延拓也使用 `facade.design_orbit`，以 `kind="orbit_family"` 区分任务。族形状放在 `family` 中，所有成员的星历修正共用 `window` 与 `advanced`，起点由 `start` 指定为内置初猜、已设计轨道结果或轨道库记录。给定显式起点时，族从该起点继续延拓，起点保留为首个成员，总数仍受 `n_orbits` 限制。每个生成成员同时包含 CR3BP 参考轨道与星历修正后的任务轨道，成功成员逐成员入库，一轨一记录，记录同时保存 CR3BP 与星历数组段。
 
 ```python
 family = facade.design_orbit(
@@ -201,7 +201,7 @@ print(transfer.status.name, transfer.delta_v, transfer.members[0].orbit.frame)
 
 ## 设计相对运动轨道
 
-相对运动轨道设计使用 `kind="relative_motion_design"`。名义轨道可以来自轨道库记录，也可以直接携带已设计轨道结果中的 CR3BP 状态序列；相对位置节点可以直接给出，也可以由名义轨道 LVLH 系内的空间圆生成。
+相对运动轨道设计使用 `kind="relative_motion_design"`。名义轨道可以来自轨道库记录，也可以直接携带已设计轨道结果中的 CR3BP 状态序列。相对位置节点可以直接给出，也可以由名义轨道 LVLH 系内的空间圆生成。
 
 ```python
 relative = facade.design_orbit(
@@ -218,7 +218,7 @@ relative = facade.design_orbit(
 print(relative.status.name, relative.total_dv, relative.members[0].orbit.states)
 ```
 
-响应沿用状态三元组与成员列表，`total_dv` 与 `maneuvers` 给出总脉冲与逐节点脉冲。更细的接近分析与编队算法继续保留在 `e2m2e.algorithm.proximity`。
+响应沿用状态三元组与成员列表，`total_dv` 与 `maneuvers` 给出总脉冲与逐节点脉冲，求解失败且没有有限总脉冲时 `total_dv` 为 `None`。更细的接近分析与编队算法继续保留在 `e2m2e.algorithm.proximity`。
 
 ## 修正方法与时长
 

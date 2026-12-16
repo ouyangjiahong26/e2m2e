@@ -342,6 +342,8 @@ class TestFacadeCallChains:
         assert len(response.times) == 1
         assert response.details["n_states"] == 1
 
+    @pytest.mark.spice
+    @requires_spice
     def test_halo_family_delegates_to_algorithm(self):
         family = Facade().design_orbit(
             _orbit_family_request(
@@ -354,6 +356,8 @@ class TestFacadeCallChains:
         assert family.generated_members >= 1
         assert all(member.parameters.get("libration_point") == 1 for member in family.members)
 
+    @pytest.mark.spice
+    @requires_spice
     def test_lyapunov_family_delegates_to_algorithm(self):
         response = Facade().design_orbit(
             _orbit_family_request(
@@ -370,6 +374,8 @@ class TestFacadeCallChains:
         assert all(member.parameters.get("libration_point") == 1 for member in response.members)
         assert "lyapunov_l1" in response.taxonomy_labels
 
+    @pytest.mark.spice
+    @requires_spice
     @pytest.mark.parametrize("point", [4, 5])
     def test_triangular_lissajous_family_delegates_to_algorithm(self, point):
         """#914：L4/L5 李萨如族经 orbit_family_generation 全流程可用。"""
@@ -399,6 +405,8 @@ class TestFacadeCallChains:
         assert amplitudes == pytest.approx([2500.0 / 3.0, 5000.0 / 3.0, 2500.0])
         assert all(member.parameters["libration_point"] == point for member in response.members)
 
+    @pytest.mark.spice
+    @requires_spice
     def test_period_doubled_family_returns_converged_response(self):
         """#821：周期倍化两族经 orbit_family_generation 全流程可用。"""
         response = Facade().design_orbit(

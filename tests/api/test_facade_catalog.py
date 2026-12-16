@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from kernel_helpers import requires_spice
 from pydantic import ValidationError
 
 from api.request_helpers import orbit_family_request as _orbit_family_request
@@ -498,6 +499,8 @@ class TestAutoIngest:
         assert table is not None and len(table) == 3
         assert record.to_orbit() is not None
 
+    @pytest.mark.spice
+    @requires_spice
     def test_family_generation_members_are_individual_records(self):
         """族 = 标签：成员逐条入库，整族经 family_id 查询。"""
         facade = Facade()
@@ -521,6 +524,8 @@ class TestAutoIngest:
         assert record.jacobi is not None
         assert record.family_id == response.family_id
 
+    @pytest.mark.spice
+    @requires_spice
     def test_lyapunov_family_members_land_in_catalog(self):
         facade = Facade()
         response = facade.design_orbit(
@@ -541,6 +546,8 @@ class TestAutoIngest:
         assert all(summary.has_cr3bp and summary.has_ephemeris for summary in summaries)
         assert set(response.taxonomy_labels) == {"lyapunov_l1"}
 
+    @pytest.mark.spice
+    @requires_spice
     def test_low_lunar_family_members_land_in_catalog(self):
         """#874：低月轨族两个方向都逐成员入库，族名记为 low_lunar_orbit。"""
         facade = Facade()
@@ -578,6 +585,8 @@ class TestAutoIngest:
         assert len(retro_summaries) == retrograde.generated_members
         assert all(summary.orbit_family == "low_lunar_orbit" for summary in retro_summaries)
 
+    @pytest.mark.spice
+    @requires_spice
     def test_lyapunov_l3_family_members_land_in_catalog(self):
         facade = Facade()
         response = facade.design_orbit(

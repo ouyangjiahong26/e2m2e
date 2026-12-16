@@ -284,9 +284,10 @@ class DesignWindow(_ApiModel):
         default=None,
         gt=0.0,
         description=(
-            "传播时长（秒）。None 时按轨道族填默认。近地三类默认 86400 秒，"
+            "传播时长（秒）。单轨设计中 None 按轨道族填默认，近地三类默认 86400 秒，"
             "elliptical_lunar_frozen_orbit 默认 60 天，lyapunov 的 L3 默认约一个周期，"
-            "其余族默认一年。direct_prograde_orbit 与顺行低月轨按修正后的单圈周期取两圈"
+            "其余族默认一年，direct_prograde_orbit 与顺行低月轨按修正后的单圈周期取两圈。"
+            "族延拓中 None 表示每个成员按其一个参考周期修正，给定值时全部成员共用该时长"
         ),
     )
     output_step: float = Field(
@@ -1202,7 +1203,7 @@ class OrbitDesignTaskRequest(_ApiModel):
         if "orbit_type" not in values:
             raise ValueError("缺少 orbit_type 或 shape")
         selection = values.get("orbit_type")
-        if selection not in _SHAPE_MODEL_BY_TYPE:
+        if not isinstance(selection, str) or selection not in _SHAPE_MODEL_BY_TYPE:
             raise ValueError(f"orbit_type 不受支持：{selection!r}")
         shape_fields = set(_SHAPE_MODEL_BY_TYPE[selection].model_fields) - {"orbit_type"}
         shape_data: dict[str, Any] = {"orbit_type": selection}

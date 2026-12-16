@@ -108,26 +108,36 @@ def _coerce_orbit_source(value: Any) -> Any:
     members = getattr(candidate, "members", None)
     if members:
         candidate = members[0]
+    member = candidate
     nested = getattr(candidate, "orbit", None)
     if nested is not None and not hasattr(candidate, "states"):
         candidate = nested
-    if not (
-        hasattr(candidate, "states")
-        and hasattr(candidate, "times")
-        and hasattr(candidate, "orbit_type")
-    ):
+    orbit_type = getattr(candidate, "orbit_type", None) or getattr(member, "orbit_type", None)
+    family_type = getattr(candidate, "family_type", None) or getattr(member, "family_type", None)
+    if orbit_type is None:
+        orbit_type = family_type
+    if not (hasattr(candidate, "states") and hasattr(candidate, "times") and orbit_type):
         return value
+    if (
+        getattr(candidate, "frame", None) is not None
+        or getattr(candidate, "units", None) is not None
+    ):
+        raise ValueError("轨道来源必须是 CR3BP 参考轨迹，不能是转移或相对运动轨迹")
     times = [float(item) for item in candidate.times]
     states = [[float(item) for item in row] for row in candidate.states]
     period = getattr(candidate, "period", None)
+    if period is None:
+        period = getattr(member, "period", None)
     if period is None and len(times) >= 2 and times[-1] > times[0]:
         period = times[-1] - times[0]
+    parameters = dict(getattr(member, "parameters", {}) or {})
+    parameters.update(getattr(candidate, "parameters", {}) or {})
     return {
         "source": "design_result",
-        "orbit_type": candidate.orbit_type,
+        "orbit_type": orbit_type,
         "states": states,
         "times": times,
         "period": float(period) if period is not None else None,
-        "family_type": getattr(candidate, "family_type", None),
-        "parameters": dict(getattr(candidate, "parameters", {}) or {}),
+        "family_type": family_type,
+        "parameters": parameters,
     }
