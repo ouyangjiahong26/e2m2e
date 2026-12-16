@@ -780,6 +780,10 @@ class TestToolInventory:
         assert all(tool.status == "implemented" for tool in inventory)
         assert not any(tool.name.startswith("spatiography_") for tool in inventory)
 
+    def test_duplicate_tool_name_is_rejected(self):
+        with pytest.raises(ValueError, match="工具名重复：design_orbit"):
+            tool_inventory((design_orbit, design_orbit))
+
     def test_each_capability_keeps_its_domain(self):
         names = {tool.name for tool in tool_inventory(default_tool_providers())}
         assert {"design_orbit", "orbit_propagation", "control_orbit", "valid_ranges"} <= names

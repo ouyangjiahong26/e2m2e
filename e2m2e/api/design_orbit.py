@@ -589,7 +589,7 @@ def _member_amplitude(member: Any, char_length_km: float | None) -> float | None
 
 
 def _member_period(member: Any) -> float:
-    """读取成员周期；缺失时退回状态时间跨度。"""
+    """读取成员周期，缺失时退回状态时间跨度。"""
     period = getattr(member, "period", None)
     if period is not None and float(period) > 0.0:
         return float(period)
