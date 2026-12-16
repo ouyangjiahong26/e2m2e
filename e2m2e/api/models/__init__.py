@@ -44,7 +44,13 @@ from .design import (
     TriangularPeriodicOrbitShape,
     VerticalOrbitShape,
 )
-from .design_results import OrbitDesignMember, OrbitDesignTaskResponse, OrbitDesignTrajectory
+from .design_results import (
+    OrbitDesignMember,
+    OrbitDesignTaskResponse,
+    OrbitDesignTrajectory,
+    QuasiDroBranch,
+    QuasiDroTorus,
+)
 from .family import (
     AxialFamilyShape,
     DirectProgradeOrbitFamilyShape,
@@ -75,6 +81,15 @@ from .orbit_design import (
     SingleOrbitDesignResponse,
 )
 from .propagation import PropagationRequest, PropagationResponse
+from .quasi_dro import (
+    BuiltinDroSeed,
+    QuasiDroContinuationRequest,
+    QuasiDroContinuationResponse,
+    QuasiDroDesignRequest,
+    QuasiDroDesignResponse,
+    QuasiDroSeedSource,
+    QuasiDroStopReason,
+)
 from .ranges import NumericRange
 from .ranges import RangeSpec as RangeSpec
 from .ranges import ValidRangesResponse as ValidRangesResponse
@@ -175,6 +190,8 @@ __all__ = [
     "OrbitDesignMember",
     "OrbitDesignTrajectory",
     "OrbitDesignTaskResponse",
+    "QuasiDroBranch",
+    "QuasiDroTorus",
     "SingleOrbitDesignResponse",
     "OrbitFamilyDesignResponse",
     "OrbitSweepDesignResponse",
@@ -205,6 +222,13 @@ __all__ = [
     "GenericTransferShape",
     "CircularRelativeOrbit",
     "RelativeManeuver",
+    "BuiltinDroSeed",
+    "QuasiDroContinuationRequest",
+    "QuasiDroContinuationResponse",
+    "QuasiDroDesignRequest",
+    "QuasiDroDesignResponse",
+    "QuasiDroSeedSource",
+    "QuasiDroStopReason",
     "RelativeMotionDesignRequest",
     "RelativeMotionDesignResponse",
     "PropagationRequest",

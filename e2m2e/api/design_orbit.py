@@ -1,7 +1,8 @@
 """轨道设计任务（design_orbit）公开入口与任务编排。
 
 `design_orbit` 是轨道设计任务的唯一公开入口，按请求的 ``kind`` 分派
-驻留单轨设计、轨道族延拓、参数扫描、转移设计与相对运动轨道设计。
+驻留单轨设计、轨道族延拓、参数扫描、拟 DRO 单条设计与分支延拓、转移设计
+与相对运动轨道设计。
 轨道库只负责记录查询与写入，不承担设计任务编排。
 """
 
@@ -45,6 +46,13 @@ from .models import (
     OrbitSweepDesignResponse,
     OrbitSweepPointOutcome,
     OrbitSweepTaskRequest,
+    QuasiDroBranch,
+    QuasiDroContinuationRequest,
+    QuasiDroContinuationResponse,
+    QuasiDroDesignRequest,
+    QuasiDroDesignResponse,
+    QuasiDroStopReason,
+    QuasiDroTorus,
     RelativeManeuver,
     RelativeMotionDesignRequest,
     RelativeMotionDesignResponse,
@@ -64,6 +72,7 @@ from .models.family import (
 from .serialization import (
     details_to_dict,
     ephemeris_to_dict,
+    finite_or_none,
     invalid_params_orbit_error,
     result_triplet,
     serialize_value,
@@ -849,6 +858,181 @@ def _resolve_family_start(
     )
 
 
+def _resolve_quasi_dro_seed(catalog: Catalog, seed: Any) -> Orbit:
+    """解析拟 DRO 的平面 DRO 种子。"""
+    source = getattr(seed, "source", None)
+    if source == "builtin_dro":
+        from e2m2e.algorithm.family.orbits.dro import design_dro
+
+        try:
+            orbit = design_dro(float(seed.amplitude_km))
+        except OrbitError:
+            raise
+        except Exception as exc:
+            raise tool_failure_orbit_error(exc, "QUASI_DRO_SEED_FAILED") from exc
+    else:
+        resolved = _resolve_family_start(catalog, seed, "dro")
+        if resolved is None:
+            raise invalid_params_orbit_error("无法解析拟 DRO 种子轨道")
+        orbit = resolved
+    if orbit.period is None or float(orbit.period) <= 0.0:
+        raise invalid_params_orbit_error("拟 DRO 种子轨道缺少有效周期")
+    states = np.asarray(orbit.states, dtype=float)
+    if states.ndim != 2 or states.shape[1] != 6 or states.shape[0] == 0:
+        raise invalid_params_orbit_error("拟 DRO 种子轨道状态须为非空的 (N, 6) 数组")
+    if float(np.max(np.abs(states[:, [2, 5]]))) > 1e-8:
+        raise invalid_params_orbit_error("拟 DRO 种子须为平面 DRO，z 与 vz 应接近零")
+    return orbit
+
+
+def _quasi_dro_torus_model(result: Any) -> QuasiDroTorus:
+    """把算法层拟 DRO 结果翻译为可序列化响应模型。"""
+    optional = finite_or_none
+    return QuasiDroTorus(
+        branch=QuasiDroBranch(result.branch.value),
+        surface_states=np.asarray(result.surface_states, dtype=float).tolist(),
+        phases_xy=np.asarray(result.phases_xy, dtype=float).tolist(),
+        phases_z=np.asarray(result.phases_z, dtype=float).tolist(),
+        rotation_numbers=[optional(value) for value in result.rotation_numbers],
+        second_periods=[optional(value) for value in result.second_periods],
+        second_period_days=[
+            optional(value) if value is not None else None for value in result.second_period_days
+        ],
+        mean_amplitudes=[optional(value) for value in result.mean_amplitudes],
+        max_deviations=[optional(value) for value in result.max_deviations],
+        strobe_period=float(result.strobe_period),
+        invariance_residual=optional(result.invariance_residual),
+        conjugacy_residual=optional(result.conjugacy_residual),
+        lunar_distance_min=optional(result.lunar_distance_min),
+        lunar_distance_max=optional(result.lunar_distance_max),
+        lunar_distance_min_km=optional(result.lunar_distance_min_km),
+        lunar_distance_max_km=optional(result.lunar_distance_max_km),
+        newton_iterations=int(result.newton_iterations),
+        residual_history=[
+            float(value) for value in result.residual_history if math.isfinite(float(value))
+        ],
+        trajectory_states=(
+            np.asarray(result.trajectory_states, dtype=float).tolist()
+            if result.trajectory_states is not None
+            else []
+        ),
+        trajectory_times=(
+            np.asarray(result.trajectory_times, dtype=float).tolist()
+            if result.trajectory_times is not None
+            else []
+        ),
+        trajectory_phases_xy=(
+            np.asarray(result.trajectory_phases_xy, dtype=float).tolist()
+            if result.trajectory_phases_xy is not None
+            else []
+        ),
+        trajectory_phases_z=(
+            np.asarray(result.trajectory_phases_z, dtype=float).tolist()
+            if result.trajectory_phases_z is not None
+            else []
+        ),
+        phase_xy=optional(result.phase_xy) if result.phase_xy is not None else None,
+        phase_z=optional(result.phase_z) if result.phase_z is not None else None,
+    )
+
+
+def _quasi_dro_member(result: Any) -> OrbitDesignMember:
+    """把算法层拟 DRO 结果投影为共享成员模型。"""
+    return OrbitDesignMember(
+        status=result.status,
+        cause=result.cause,
+        message=result.message,
+        orbit_type="quasi_dro",
+        parameters={
+            "branch": result.branch.value,
+            "w_xy": finite_or_none(result.mean_amplitudes[0]),
+            "w_z": finite_or_none(result.mean_amplitudes[1]),
+            "strobe_period": finite_or_none(result.strobe_period),
+        },
+        orbit=_quasi_dro_torus_model(result),
+    )
+
+
+def _run_quasi_dro_design_task(
+    task: QuasiDroDesignRequest, catalog: Catalog
+) -> QuasiDroDesignResponse:
+    """执行单条 CRTBP 拟 DRO 设计。"""
+    from e2m2e.algorithm.torus import TorusError, design_quasi_dro
+
+    seed_orbit = _resolve_quasi_dro_seed(catalog, task.seed)
+    try:
+        result = design_quasi_dro(
+            seed_orbit,
+            w_xy=task.w_xy,
+            w_z=task.w_z,
+            strobe_period=task.strobe_period,
+            n_xy=task.n_xy,
+            n_z=task.n_z,
+            phase_xy=task.phase_xy,
+            phase_z=task.phase_z,
+            sample_periods=task.sample_periods,
+            samples_per_period=task.samples_per_period,
+            tolerance=task.tolerance,
+            max_iterations=task.max_iterations,
+        )
+    except OrbitError:
+        raise
+    except TorusError as exc:
+        raise invalid_params_orbit_error(str(exc)) from exc
+    except Exception as exc:
+        raise tool_failure_orbit_error(exc, "QUASI_DRO_DESIGN_FAILED") from exc
+    return QuasiDroDesignResponse(
+        status=result.status,
+        cause=result.cause,
+        message=result.message,
+        branch=QuasiDroBranch(result.branch.value),
+        w_xy=task.w_xy,
+        w_z=task.w_z,
+        members=[_quasi_dro_member(result)],
+    )
+
+
+def _run_quasi_dro_continuation_task(
+    task: QuasiDroContinuationRequest, catalog: Catalog
+) -> QuasiDroContinuationResponse:
+    """执行固定频闪周期下的拟 DRO 单分支延拓。"""
+    from e2m2e.algorithm.torus import TorusError, continue_quasi_dro
+
+    seed_orbit = _resolve_quasi_dro_seed(catalog, task.seed)
+    try:
+        result = continue_quasi_dro(
+            seed_orbit,
+            direction=task.direction,
+            start_amplitudes=task.start_amplitudes,
+            target_amplitudes=task.target_amplitudes,
+            max_members=task.max_members,
+            n_xy=task.n_xy,
+            n_z=task.n_z,
+            strobe_period=task.strobe_period,
+            tolerance=task.tolerance,
+            max_iterations=task.max_iterations,
+            initial_step=task.initial_step,
+            min_step=task.min_step,
+            max_step=task.max_step,
+        )
+    except OrbitError:
+        raise
+    except TorusError as exc:
+        raise invalid_params_orbit_error(str(exc)) from exc
+    except Exception as exc:
+        raise tool_failure_orbit_error(exc, "QUASI_DRO_CONTINUATION_FAILED") from exc
+    members = [_quasi_dro_member(member) for member in result.members]
+    return QuasiDroContinuationResponse(
+        status=result.status,
+        cause=result.cause,
+        message=result.message,
+        requested_members=task.max_members,
+        generated_members=len(members),
+        stop_reason=QuasiDroStopReason(result.stop_reason.value),
+        members=members,
+    )
+
+
 def _run_orbit_family_task(
     request: OrbitFamilySpec | OrbitFamilyTaskRequest,
     catalog: Catalog,
@@ -1526,21 +1710,27 @@ def design_orbit(
         | OrbitSweepTaskRequest
         | TransferDesignRequest
         | RelativeMotionDesignRequest
+        | QuasiDroDesignRequest
+        | QuasiDroContinuationRequest
     ),
     *,
     config: Config | None = None,
     catalog: Catalog | None = None,
     progress_callback: ProgressCallback | None = None,
 ) -> DesignOrbitResult:
-    """按任务对象设计驻留轨道、延拓轨道族、设计转移或相对运动轨道。
+    """按任务对象设计驻留轨道、延拓轨道族、设计拟 DRO、转移或相对运动轨道。
 
-    请求用 ``kind`` 选择五类任务：驻留单轨设计、驻留轨道族延拓、参数扫描、
-    转移轨道设计与相对运动轨道设计。``config`` 与 ``catalog`` 由进程内调用方
-    显式传入或由传输层注入，不进请求模型。
+    请求用 ``kind`` 选择任务：驻留单轨设计、驻留轨道族延拓、参数扫描、拟 DRO
+    单条设计、拟 DRO 单分支延拓、转移轨道设计与相对运动轨道设计。``config``
+    与 ``catalog`` 由进程内调用方显式传入或由传输层注入，不进请求模型。
     """
     resolved_config = config or (catalog.config if catalog is not None else Config())
     resolved_catalog = catalog if catalog is not None else Catalog(resolved_config)
     task = request.root if isinstance(request, DesignOrbitRequest) else request
+    if isinstance(task, QuasiDroDesignRequest):
+        return _run_quasi_dro_design_task(task, resolved_catalog)
+    if isinstance(task, QuasiDroContinuationRequest):
+        return _run_quasi_dro_continuation_task(task, resolved_catalog)
     if isinstance(task, OrbitFamilyTaskRequest):
         return _run_orbit_family_task(task, resolved_catalog, resolved_config, progress_callback)
     if isinstance(task, OrbitSweepTaskRequest):

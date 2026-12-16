@@ -43,6 +43,8 @@ from e2m2e.data.types.orbit import Orbit
 from e2m2e.exceptions import E2M2EError
 from e2m2e.status import ConvergenceState, FailureCause, ResultStatus
 
+from .amplitude import CurveAmplitudeMetric, CurveMaxMetric
+
 if TYPE_CHECKING:
     from e2m2e.algorithm.dynamics import CR3BPDynamics
 
@@ -147,6 +149,9 @@ def continue_invariant_torus(
     *,
     target_rotation_number: float | None = None,
     target_amplitude: float | None = None,
+    target_mean_amplitude: float | None = None,
+    amplitude_metric: CurveAmplitudeMetric | None = None,
+    max_metric: CurveMaxMetric | None = None,
     dynamics: CR3BPDynamics | None = None,
     tolerance: float = 1e-9,
     max_iterations: int = 50,
@@ -170,6 +175,13 @@ def continue_invariant_torus(
         target_amplitude: 目标最大法向振幅（月球距离单位）。到达第一个
             振幅不低于该值的收敛成员即成功。种子已达目标时直接返回种子。
             None 时不按振幅判定。
+        target_mean_amplitude: 目标平均振幅（月球距离单位）。到达第一个
+            平均振幅不低于该值的收敛成员即成功。种子已达目标时直接返回
+            种子。None 时不按平均振幅判定。
+        amplitude_metric: 可选的平均振幅度量，用于计算每个成员的平均
+            振幅。None 时成员的平均振幅为 NaN。
+        max_metric: 可选的最大偏离诊断回调。None 时沿用细网格最大偏离
+            监控。
         dynamics: 地月 CR3BP 动力学，缺省用标准地月系统。
         tolerance: 每步牛顿修正的残差容差。
         max_iterations: 每步牛顿迭代上限。
@@ -216,6 +228,22 @@ def continue_invariant_torus(
             raise TorusError(f"target_rotation_number（{target:.6f}）与种子旋转数相同，无须延拓")
     else:
         target = None
+    if amplitude_metric is not None and not math.isfinite(float(seed.mean_amplitude)):
+        seed_mean, _ = amplitude_metric(seed.curve_states)
+        seed = replace(seed, mean_amplitude=float(seed_mean))
+    target_mean = None
+    if target_mean_amplitude is not None:
+        target_mean = float(target_mean_amplitude)
+        if not math.isfinite(target_mean) or target_mean <= 0.0:
+            raise TorusError(f"target_mean_amplitude 须为正有限值，当前 {target_mean_amplitude}")
+        if math.isfinite(float(seed.mean_amplitude)) and target_mean <= float(seed.mean_amplitude):
+            return TorusContinuationResult(
+                ConvergenceState.CONVERGED,
+                FailureCause.NONE,
+                f"种子平均振幅 {float(seed.mean_amplitude):.6f} 已达目标 "
+                f"{target_mean:.6f}，无须延拓",
+                (seed,),
+            )
     if target_amplitude is not None:
         target_amp = float(target_amplitude)
         if not math.isfinite(target_amp) or target_amp <= 0.0:
@@ -274,6 +302,8 @@ def continue_invariant_torus(
         dynamics=dynamics,
         in_plane_gauge=in_plane_gauge,
         resonance_modes=_resonance_modes(seed.rotation_number, n_points),
+        amplitude_metric=amplitude_metric,
+        max_metric=max_metric,
     )
     members: list[InvariantTorus] = [seed]
     tangent: np.ndarray | None = None
@@ -317,6 +347,13 @@ def continue_invariant_torus(
                 ConvergenceState.CONVERGED,
                 FailureCause.NONE,
                 f"到达目标振幅 {target_amp:.6f}，共 {len(members)} 个成员（含种子）",
+                tuple(members),
+            )
+        if target_mean is not None and float(member.mean_amplitude) >= target_mean - 1e-12:
+            return TorusContinuationResult(
+                ConvergenceState.CONVERGED,
+                FailureCause.NONE,
+                f"到达目标平均振幅 {target_mean:.6f}，共 {len(members)} 个成员（含种子）",
                 tuple(members),
             )
         if _target_reached(float(q_ref[-1])):
@@ -394,8 +431,8 @@ def continue_invariant_torus(
                         tuple(members),
                     )
                 return TorusContinuationResult(
-                    ConvergenceState.STAGNATED,
-                    FailureCause.STAGNATION_DETECTED,
+                    outcome.status,
+                    outcome.cause,
                     f"最小步长 {min_step:.3e} 修正仍不收敛：{outcome.message}。"
                     f"已接受 {len(members)} 个成员",
                     tuple(members),
@@ -406,7 +443,7 @@ def continue_invariant_torus(
         if reached is not None:
             return reached
 
-    if target is None and target_amp is None:
+    if target is None and target_amp is None and target_mean is None:
         return TorusContinuationResult(
             ConvergenceState.CONVERGED,
             FailureCause.NONE,
@@ -418,11 +455,16 @@ def continue_invariant_torus(
         goals.append(f"目标旋转数 {target:.6f} rad")
     if target_amp is not None:
         goals.append(f"目标振幅 {target_amp:.6f}")
+    if target_mean is not None:
+        goals.append(f"目标平均振幅 {target_mean:.6f}")
+    mean_note = ""
+    if math.isfinite(float(members[-1].mean_amplitude)):
+        mean_note = f"，达成平均振幅 {float(members[-1].mean_amplitude):.6f}"
     return TorusContinuationResult(
         ConvergenceState.MAX_ITERATIONS,
         FailureCause.MAX_ITERATIONS_REACHED,
         f"耗尽 {max_members} 个成员仍未到达{'、'.join(goals)}"
         f"（终止旋转数 {float(q_ref[-1]):.6f} rad，"
-        f"达成振幅 {float(members[-1].amplitude):.6f}）",
+        f"达成振幅 {float(members[-1].amplitude):.6f}{mean_note}）",
         tuple(members),
     )

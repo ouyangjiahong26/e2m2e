@@ -36,6 +36,8 @@ from e2m2e.data.types.orbit import Orbit
 from e2m2e.exceptions import E2M2EError
 from e2m2e.status import ConvergenceState, FailureCause, ResultStatus
 
+from .amplitude import CurveAmplitudeMetric, CurveMaxMetric
+
 if TYPE_CHECKING:
     from e2m2e.algorithm.dynamics import CR3BPDynamics
     from e2m2e.algorithm.family.resonant_branch import MultiplierPair
@@ -133,6 +135,8 @@ class InvariantTorus:
             的最大绝对值），收敛时随结果一并给出。
         newton_iterations: 牛顿迭代次数。
         residual_history: 逐次迭代的求解系统残差无穷范数（含振幅约束与规范行）。
+        mean_amplitude: 求解网格上的平均振幅。默认求解未启用切片平均度量
+            时为 NaN。
     """
 
     status: ConvergenceState
@@ -152,6 +156,7 @@ class InvariantTorus:
     conjugacy_residual: float
     newton_iterations: int
     residual_history: list[float]
+    mean_amplitude: float = float("nan")
 
     def __post_init__(self) -> None:
         ResultStatus(self.status, self.cause, self.message)
@@ -204,6 +209,8 @@ class _Problem:
     in_plane_gauge: _InPlaneGauge | None = None
     arc_length: _ArcLength | None = None
     resonance_modes: tuple[int, ...] = ()
+    amplitude_metric: CurveAmplitudeMetric | None = None
+    max_metric: CurveMaxMetric | None = None
 
 
 def _unit_complex_pairs(pairs: tuple[MultiplierPair, ...]) -> list[MultiplierPair]:
@@ -457,7 +464,10 @@ def _residual(problem: _Problem, q: np.ndarray) -> np.ndarray:
     shifted = evaluate_torus_curve(curve, problem.os_phases + rho)
     invariance = (images - shifted).ravel()
     if problem.arc_length is None:
-        pin = float(np.linalg.norm(_anchor_deviation(problem, curve))) - problem.amplitude
+        if problem.amplitude_metric is not None:
+            pin = problem.amplitude_metric(curve)[0] - problem.amplitude
+        else:
+            pin = float(np.linalg.norm(_anchor_deviation(problem, curve))) - problem.amplitude
     else:
         pin = float((q - problem.arc_length.reference) @ problem.arc_length.tangent) - (
             problem.arc_length.step
@@ -493,9 +503,13 @@ def _jacobian(problem: _Problem, q: np.ndarray, stms: np.ndarray) -> np.ndarray:
     dshift = _interpolation_matrix(problem.os_phases + rho, n, derivative=True)
     jac[: 6 * m, -1] = -(dshift @ curve).ravel()
     if problem.arc_length is None:
-        deviation = _anchor_deviation(problem, curve)
-        unit = problem.position_projection.T @ (deviation / np.linalg.norm(deviation))
-        jac[6 * m, : 6 * n] = np.outer(problem.weights, unit).ravel()
+        if problem.amplitude_metric is not None:
+            _, amplitude_row = problem.amplitude_metric(curve)
+            jac[6 * m, : 6 * n] = amplitude_row
+        else:
+            deviation = _anchor_deviation(problem, curve)
+            unit = problem.position_projection.T @ (deviation / np.linalg.norm(deviation))
+            jac[6 * m, : 6 * n] = np.outer(problem.weights, unit).ravel()
     else:
         jac[6 * m, :] = problem.arc_length.tangent
     column = problem.interp.T @ (2.0 / m * problem.sin_phi)
@@ -614,10 +628,14 @@ def _newton(problem: _Problem, q0: np.ndarray, max_iterations: int) -> _Outcome:
             factor = 0.5**attempt
             trial = q + factor * step
             trial_curve = trial[: 6 * n].reshape(n, 6)
-            usable = (
-                np.all(np.isfinite(trial))
-                and float(np.linalg.norm(_anchor_deviation(problem, trial_curve))) > 1e-12
-            )
+            if problem.amplitude_metric is not None:
+                amplitude_value, _ = problem.amplitude_metric(trial_curve)
+                usable = np.all(np.isfinite(trial)) and amplitude_value > 1e-12
+            else:
+                usable = (
+                    np.all(np.isfinite(trial))
+                    and float(np.linalg.norm(_anchor_deviation(problem, trial_curve))) > 1e-12
+                )
             if usable:
                 try:
                     trial_residual = _residual(problem, trial)
@@ -670,6 +688,8 @@ def _initial_curve(
     center: CenterMultiplier,
     amplitude: float,
     n: int,
+    *,
+    metric: CurveAmplitudeMetric | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """线性化种子曲线、中心平面投影与慢相位参数化规范方向。
 
@@ -699,6 +719,13 @@ def _initial_curve(
     if span < 1e-12:
         raise TorusError("中心乘子对无位置分量，无法按位置振幅参数化")
     phi = np.arange(n) * (2.0 * np.pi / n)
+    if metric is not None:
+        unit_curve = state0[None, :] + (
+            a_rot[None, :] * np.cos(phi)[:, None] - b_rot[None, :] * np.sin(phi)[:, None]
+        )
+        unit_metric, _ = metric(unit_curve)
+        if unit_metric > 1e-12:
+            span = unit_metric
     curve = state0[None, :] + (amplitude / span) * (
         a_rot[None, :] * np.cos(phi)[:, None] - b_rot[None, :] * np.sin(phi)[:, None]
     )
@@ -756,6 +783,11 @@ def _finalize_result(
     curve = q[: 6 * n].reshape(n, 6).copy()
     rotation_number = float(q[-1])
     achieved, _ = fine_amplitude(curve)
+    if problem.max_metric is not None:
+        achieved = float(problem.max_metric(curve))
+    mean_amplitude = float("nan")
+    if problem.amplitude_metric is not None:
+        mean_amplitude, _ = problem.amplitude_metric(curve)
     try:
         final_rows = _residual(problem, q)
         invariance_norm = float(np.max(np.abs(final_rows[: 6 * problem.m])))
@@ -809,6 +841,7 @@ def _finalize_result(
         conjugacy_residual=conjugacy_norm,
         newton_iterations=outcome.iterations,
         residual_history=outcome.history,
+        mean_amplitude=mean_amplitude,
     )
 
 
@@ -821,6 +854,8 @@ def construct_invariant_torus(
     tolerance: float = 1e-9,
     max_iterations: int = 50,
     growth_direction: str = "normal",
+    amplitude_metric: CurveAmplitudeMetric | None = None,
+    max_metric: CurveMaxMetric | None = None,
 ) -> InvariantTorus:
     """在周期轨道邻域构造二维不变环面。
 
@@ -850,6 +885,10 @@ def construct_invariant_torus(
             面种子取 z、vz 支撑完整的法向对）或 "in_plane"（取恰一个
             其余中心对，供平面族延拓构造面内种子，无其余中心对时报错）。
             两种方向下振幅约束与面内规范的角色互换，谱筛选规则不变。
+        amplitude_metric: 可选的平均振幅度量，接收曲线并返回标量值与
+            对曲线展平未知量的梯度行。None 时沿用锚点最大偏离约束。
+        max_metric: 可选的最大偏离诊断回调，接收曲线并返回标量。
+            None 时沿用细网格最大偏离监控。
 
     Returns:
         :class:`InvariantTorus`，不可行或未收敛以状态三元组如实报告。
@@ -914,7 +953,9 @@ def construct_invariant_torus(
             newton_iterations=0,
             residual_history=[],
         )
-    _, projection, gauge = _initial_curve(state0, center, amplitude, n_points)
+    _, projection, gauge = _initial_curve(
+        state0, center, amplitude, n_points, metric=amplitude_metric
+    )
     position_projection = projection[:3, :]
     # 未规范方向数：一维频闪不变曲线的解族只有一维，振幅约束行固定
     # growth_direction 选定方向的振幅（面内生长时面内与法向角色互换）。
@@ -937,7 +978,9 @@ def construct_invariant_torus(
             value *= _HOMOTOPY_FACTOR
         ladder = [*steps, amplitude]
     start_amplitude = ladder[0]
-    seed_curve, _, _ = _initial_curve(state0, center, start_amplitude, n_points)
+    seed_curve, _, _ = _initial_curve(
+        state0, center, start_amplitude, n_points, metric=amplitude_metric
+    )
     _, phi_star = fine_amplitude(seed_curve)
     q = np.concatenate([seed_curve.ravel(), [center.alpha]])
     outcome: _Outcome | None = None
@@ -962,6 +1005,8 @@ def construct_invariant_torus(
                 tolerance=tolerance,
                 dynamics=dynamics,
                 in_plane_gauge=in_plane_gauge,
+                amplitude_metric=amplitude_metric,
+                max_metric=max_metric,
             )
             outcome = _newton(problem, q, max_iterations)
             # 迭代数与残差历史跨锚刷新与振幅阶梯累计：终轮常是锚点刷新后的
@@ -970,6 +1015,8 @@ def construct_invariant_torus(
             total_history.extend(outcome.history)
             q = outcome.q
             if outcome.status is not ConvergenceState.CONVERGED:
+                break
+            if amplitude_metric is not None:
                 break
             _, new_star = fine_amplitude(q[: 6 * n_points].reshape(n_points, 6))
             if abs(_wrap_angle(new_star - phi_star)) <= 2.0 * np.pi / fine_count:

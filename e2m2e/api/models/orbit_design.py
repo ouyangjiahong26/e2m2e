@@ -17,6 +17,12 @@ from .family import (
     OrbitFamilyShape,
     ResolvedOrbitFamilySpec,
 )
+from .quasi_dro import (
+    QuasiDroContinuationRequest,
+    QuasiDroContinuationResponse,
+    QuasiDroDesignRequest,
+    QuasiDroDesignResponse,
+)
 from .relative_motion import RelativeMotionDesignRequest, RelativeMotionDesignResponse
 from .shared import _ApiModel
 from .task_sources import BuiltinFamilyStart, FamilyStart, _coerce_orbit_source
@@ -37,6 +43,10 @@ __all__ = [
     "OrbitSweepDesignResponse",
     "TransferDesignRequest",
     "TransferDesignResponse",
+    "QuasiDroContinuationRequest",
+    "QuasiDroContinuationResponse",
+    "QuasiDroDesignRequest",
+    "QuasiDroDesignResponse",
     "RelativeMotionDesignRequest",
     "RelativeMotionDesignResponse",
 ]
@@ -200,7 +210,9 @@ OrbitDesignTask = Annotated[
     | OrbitFamilyTaskRequest
     | OrbitSweepTaskRequest
     | TransferDesignRequest
-    | RelativeMotionDesignRequest,
+    | RelativeMotionDesignRequest
+    | QuasiDroDesignRequest
+    | QuasiDroContinuationRequest,
     Field(discriminator="kind"),
 ]
 
@@ -211,7 +223,7 @@ class DesignOrbitRequest(RootModel[OrbitDesignTask]):
     root: OrbitDesignTask = Field(
         description=(
             "带 kind 字段的设计任务：驻留单轨设计、驻留轨道族延拓、参数扫描、"
-            "转移轨道设计或相对运动轨道设计"
+            "拟 DRO 单条设计、拟 DRO 单分支延拓、转移轨道设计或相对运动轨道设计"
         )
     )
 
@@ -274,7 +286,9 @@ class DesignOrbitResponse(
             | OrbitFamilyDesignResponse
             | OrbitSweepDesignResponse
             | TransferDesignResponse
-            | RelativeMotionDesignResponse,
+            | RelativeMotionDesignResponse
+            | QuasiDroDesignResponse
+            | QuasiDroContinuationResponse,
             Field(discriminator="kind"),
         ]
     ]
@@ -288,4 +302,6 @@ DesignOrbitResult = (
     | OrbitSweepDesignResponse
     | TransferDesignResponse
     | RelativeMotionDesignResponse
+    | QuasiDroDesignResponse
+    | QuasiDroContinuationResponse
 )

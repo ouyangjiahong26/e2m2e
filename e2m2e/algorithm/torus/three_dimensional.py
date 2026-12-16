@@ -24,7 +24,7 @@ from __future__ import annotations
 import math
 import operator
 import os
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
@@ -53,6 +53,12 @@ from e2m2e.algorithm.torus.continuation import (
 )
 from e2m2e.exceptions import E2M2EError
 from e2m2e.status import ConvergenceState, FailureCause, ResultStatus
+
+from .amplitude import (
+    SurfaceAmplitudeMetric,
+    SurfaceMaxMetric,
+    slice_mean_amplitudes,
+)
 
 if TYPE_CHECKING:
     from e2m2e.algorithm.dynamics import CR3BPDynamics
@@ -221,6 +227,8 @@ class _Problem3D:
     tolerance: float
     dynamics: CR3BPDynamics
     continuation: _Continuation3D | None = None
+    amplitude_metric: SurfaceAmplitudeMetric | None = None
+    max_metric: SurfaceMaxMetric | None = None
 
 
 def _center_frame(center: CenterMultiplier) -> _CenterFrame:
@@ -356,7 +364,7 @@ def _amplitude_rows(
     surface: np.ndarray,
     state0: np.ndarray,
     frames: tuple[_CenterFrame, _CenterFrame],
-) -> tuple[list[float], tuple[np.ndarray, np.ndarray]]:
+) -> tuple[tuple[float, float], tuple[np.ndarray, np.ndarray]]:
     """两条平均振幅值及其对未知量采样的梯度行。
 
     Returns:
@@ -373,7 +381,30 @@ def _amplitude_rows(
         safe = np.where(radii > 1e-300, radii, 1.0)
         unit = radial / safe[:, None]
         rows.append(((unit @ frame.amplitude_map) / radii.shape[0]).ravel())
-    return values, (rows[0], rows[1])
+    return (float(values[0]), float(values[1])), (rows[0], rows[1])
+
+
+def _surface_amplitude_rows(
+    problem: _Problem3D, surface: np.ndarray
+) -> tuple[tuple[float, float], tuple[np.ndarray, np.ndarray]]:
+    """按问题配置返回两条平均振幅与梯度行。"""
+    if problem.amplitude_metric is not None:
+        return problem.amplitude_metric(surface)
+    return _amplitude_rows(surface, problem.state0, problem.frames)
+
+
+def _surface_mean_amplitudes(problem: _Problem3D, surface: np.ndarray) -> tuple[float, float]:
+    """按问题配置返回两条平均振幅。"""
+    if problem.amplitude_metric is not None:
+        return problem.amplitude_metric(surface)[0]
+    return _mean_amplitudes(surface, problem.state0, problem.frames)[0]
+
+
+def _surface_max_deviations(problem: _Problem3D, surface: np.ndarray) -> tuple[float, float]:
+    """按问题配置返回两条最大偏离诊断值。"""
+    if problem.max_metric is not None:
+        return problem.max_metric(surface)
+    return _mean_amplitudes(surface, problem.state0, problem.frames)[1]
 
 
 def _surface_values_2d(surface: np.ndarray, phases1: np.ndarray, phases2: np.ndarray) -> np.ndarray:
@@ -458,7 +489,7 @@ def _residual3d(problem: _Problem3D, q: np.ndarray, images: np.ndarray | None = 
     shift2 = _interpolation_matrix(problem.os_phases2 + rotation2, problem.n2)
     shifted = (np.kron(shift1, shift2) @ surface).ravel()
     invariance = images.ravel() - shifted
-    amplitudes, _ = _amplitude_rows(surface, problem.state0, problem.frames)
+    amplitudes, _ = _surface_amplitude_rows(problem, surface)
     if problem.continuation is None:
         parameters = [
             amplitudes[0] - float(problem.targets[0]),
@@ -468,7 +499,7 @@ def _residual3d(problem: _Problem3D, q: np.ndarray, images: np.ndarray | None = 
         continuation = problem.continuation
         reference = continuation.reference
         reference_surface = reference[: 6 * n].reshape(n, 6)
-        reference_amplitudes, _ = _amplitude_rows(reference_surface, problem.state0, problem.frames)
+        reference_amplitudes, _ = _surface_amplitude_rows(problem, reference_surface)
         direction = continuation.direction
         parameters = [
             float(direction[1]) * (amplitudes[0] - reference_amplitudes[0])
@@ -503,7 +534,7 @@ def _jacobian3d(problem: _Problem3D, q: np.ndarray, stms: np.ndarray) -> np.ndar
     )
     jacobian[: 6 * m, 6 * n] = -(dshift1 @ surface).ravel()
     jacobian[: 6 * m, 6 * n + 1] = -(dshift2 @ surface).ravel()
-    _, amplitude_rows = _amplitude_rows(surface, problem.state0, problem.frames)
+    _, amplitude_rows = _surface_amplitude_rows(problem, surface)
     if problem.continuation is None:
         jacobian[6 * m, : 6 * n] = amplitude_rows[0]
         jacobian[6 * m + 1, : 6 * n] = amplitude_rows[1]
@@ -650,6 +681,7 @@ def _linear_surface(
     amplitudes: tuple[float, float],
     n1: int,
     n2: int,
+    amplitude_values: Callable[[np.ndarray], tuple[float, float]] | None = None,
 ) -> np.ndarray:
     """线性化种子曲面：两个中心模的叠加，振幅按目标平均振幅标定。
 
@@ -669,7 +701,11 @@ def _linear_surface(
         - np.sin(phase2)[:, None] * frame2.seed_b[None, :]
     )
     unit = state0[None, None, :] + term1[:, None, :] + term2[None, :, :]
-    unit_means, _ = _mean_amplitudes(unit, state0, frames)
+    unit_means = (
+        amplitude_values(unit)
+        if amplitude_values is not None
+        else _mean_amplitudes(unit, state0, frames)[0]
+    )
     scales = [
         float(amplitudes[0]) / unit_means[0] if unit_means[0] > 1e-14 else 0.0,
         float(amplitudes[1]) / unit_means[1] if unit_means[1] > 1e-14 else 0.0,
@@ -735,11 +771,11 @@ def _finalize_result(
         if converged
         else raw_rotations
     )
-    mean_amplitudes, _ = _mean_amplitudes(surface, problem.state0, frames)
+    mean_amplitudes = _surface_mean_amplitudes(problem, surface)
     fine1 = np.arange(_FINE_OVERSAMPLE * n1) * (2.0 * np.pi / (_FINE_OVERSAMPLE * n1))
     fine2 = np.arange(_FINE_OVERSAMPLE * n2) * (2.0 * np.pi / (_FINE_OVERSAMPLE * n2))
     fine_surface = _surface_values_2d(surface, fine1, fine2)
-    _, max_deviations = _mean_amplitudes(fine_surface, problem.state0, frames)
+    max_deviations = _surface_max_deviations(problem, fine_surface)
     try:
         invariance = invariance_residual_3d(
             surface,
@@ -844,6 +880,8 @@ def construct_invariant_torus_3d(
     dynamics: CR3BPDynamics | None = None,
     tolerance: float = 1e-9,
     max_iterations: int = 50,
+    amplitude_metric: SurfaceAmplitudeMetric | None = None,
+    max_metric: SurfaceMaxMetric | None = None,
 ) -> InvariantTorus3D:
     """在周期轨道邻域构造三维不变环面的频闪截面二维不变曲面。
 
@@ -864,6 +902,10 @@ def construct_invariant_torus_3d(
         dynamics: 地月 CR3BP 动力学，缺省用标准地月系统。
         tolerance: 收敛容差：全部残差行的无穷范数上限。
         max_iterations: 每一振幅阶梯级的牛顿迭代上限。
+        amplitude_metric: 可选的平均振幅度量，接收曲面并返回两条平均
+            振幅与梯度行。None 时沿用中心平面投影平均振幅。
+        max_metric: 可选的最大偏离诊断回调，接收曲面并返回两条最大
+            偏离。None 时沿用中心平面投影最大偏离。
 
     Returns:
         :class:`InvariantTorus3D`，不可行或未收敛以状态三元组如实报告。
@@ -894,7 +936,16 @@ def construct_invariant_torus_3d(
         frames = _center_frames(matrix, flow)
         scales = _homotopy_scales(max(targets))
         seed = _linear_surface(
-            state0, frames, (targets[0] * scales[0], targets[1] * scales[0]), n1, n2
+            state0,
+            frames,
+            (targets[0] * scales[0], targets[1] * scales[0]),
+            n1,
+            n2,
+            amplitude_values=(
+                (lambda surface: slice_mean_amplitudes(surface)[0])
+                if amplitude_metric is not None
+                else None
+            ),
         )
     except TorusError as error:
         return _failure_result(state0, strobe_period, matrix, n1, n2, str(error))
@@ -931,6 +982,8 @@ def construct_invariant_torus_3d(
             flow=flow,
             tolerance=tolerance,
             dynamics=dynamics,
+            amplitude_metric=amplitude_metric,
+            max_metric=max_metric,
         )
         outcome = _newton3d(problem, q, max_iterations)
         total_iterations += outcome.iterations
@@ -985,6 +1038,9 @@ def continue_invariant_torus_3d(
     orbit: Orbit,
     *,
     direction: tuple[float, float],
+    target_amplitudes: tuple[float, float] | None = None,
+    amplitude_metric: SurfaceAmplitudeMetric | None = None,
+    max_metric: SurfaceMaxMetric | None = None,
     dynamics: CR3BPDynamics | None = None,
     tolerance: float = 1e-9,
     max_iterations: int = 50,
@@ -1003,6 +1059,12 @@ def continue_invariant_torus_3d(
         seed: 收敛的三维不变环面（status 须为 CONVERGED）。
         orbit: 种子周期轨道，周期须与 seed.strobe_period 一致。
         direction: 振幅增量方向 (delta w_xy, delta w_z)，不能同时为零。
+        target_amplitudes: 可选的目标平均振幅对 (w_xy, w_z)。两条平均
+            振幅都不低于目标时成功。None 时按 max_members 生成。
+        amplitude_metric: 可选的平均振幅度量，接收曲面并返回两条平均
+            振幅与梯度行。None 时沿用中心平面投影平均振幅。
+        max_metric: 可选的最大偏离诊断回调。None 时沿用中心平面投影
+            最大偏离。
         dynamics: 地月 CR3BP 动力学，缺省用标准地月系统。
         tolerance: 每步牛顿修正的残差容差。
         max_iterations: 每步牛顿迭代上限。
@@ -1047,6 +1109,20 @@ def continue_invariant_torus_3d(
         raise TorusError(f"max_members 须不小于 2，当前 {max_members}")
     if max_iterations < 1:
         raise TorusError(f"max_iterations 须为正，当前 {max_iterations}")
+    target_pair: tuple[float, float] | None = None
+    if target_amplitudes is not None:
+        try:
+            target_pair = (float(target_amplitudes[0]), float(target_amplitudes[1]))
+        except (TypeError, IndexError, ValueError) as error:
+            raise TorusError(
+                f"target_amplitudes 须为两个数值组成的序列，当前 {target_amplitudes!r}"
+            ) from error
+        if any(not math.isfinite(value) or value < 0.0 for value in target_pair) or (
+            target_pair[0] == 0.0 and target_pair[1] == 0.0
+        ):
+            raise TorusError(
+                f"target_amplitudes 须为非负有限值且不同时为零，当前 {target_amplitudes!r}"
+            )
     if dynamics is None:
         dynamics = CR3BPDynamics(earth_moon_system())
 
@@ -1081,6 +1157,8 @@ def continue_invariant_torus_3d(
         flow=flow,
         tolerance=tolerance,
         dynamics=dynamics,
+        amplitude_metric=amplitude_metric,
+        max_metric=max_metric,
     )
     members: list[InvariantTorus3D] = [seed]
     tangent: np.ndarray | None = None
@@ -1099,8 +1177,8 @@ def continue_invariant_torus_3d(
             ),
         )
 
-    def accept(outcome: _Outcome, arc_problem: _Problem3D) -> None:
-        """接受收敛成员：收尾入列并调步长。"""
+    def accept(outcome: _Outcome, arc_problem: _Problem3D) -> TorusContinuation3DResult | None:
+        """接受收敛成员：收尾入列、调步长并判目标平均振幅。"""
         nonlocal q_ref, step
         member = _finalize_result(arc_problem, outcome.q, outcome, frames, seed.monodromy)
         members.append(member)
@@ -1109,13 +1187,24 @@ def continue_invariant_torus_3d(
             step = min(step * _STEP_GROW_FACTOR, max_step)
         elif outcome.iterations >= _STEP_SHRINK_AT:
             step = max(step * 0.5, min_step)
+        if target_pair is not None and all(
+            member.mean_amplitudes[index] >= target_pair[index] - 1e-12 for index in range(2)
+        ):
+            return TorusContinuation3DResult(
+                ConvergenceState.CONVERGED,
+                FailureCause.NONE,
+                f"到达目标平均振幅 ({target_pair[0]:.6f}, {target_pair[1]:.6f})，"
+                f"共 {len(members)} 个成员（含种子）",
+                tuple(members),
+            )
+        return None
 
     while len(members) < max_members:
         try:
             probe = update_continuation(q_ref, np.zeros(q_ref.size), step)
             candidate = _family_tangent3d(probe, q_ref)
-            _, amplitude_rows = _amplitude_rows(
-                q_ref[: 6 * n1 * n2].reshape(n1 * n2, 6), state0, frames
+            _, amplitude_rows = _surface_amplitude_rows(
+                problem, q_ref[: 6 * n1 * n2].reshape(n1 * n2, 6)
             )
             increments = np.array(
                 [
@@ -1159,16 +1248,26 @@ def continue_invariant_torus_3d(
                         tuple(members),
                     )
                 return TorusContinuation3DResult(
-                    ConvergenceState.STAGNATED,
-                    FailureCause.STAGNATION_DETECTED,
+                    outcome.status,
+                    outcome.cause,
                     f"最小步长 {min_step:.3e} 修正仍不收敛：{outcome.message}。"
                     f"已接受 {len(members)} 个成员",
                     tuple(members),
                 )
             step = max(step * 0.5, min_step)
 
-        accept(outcome, arc_problem)
+        reached = accept(outcome, arc_problem)
+        if reached is not None:
+            return reached
 
+    if target_pair is not None:
+        return TorusContinuation3DResult(
+            ConvergenceState.MAX_ITERATIONS,
+            FailureCause.MAX_ITERATIONS_REACHED,
+            f"耗尽 {max_members} 个成员仍未到达目标平均振幅 "
+            f"({target_pair[0]:.6f}, {target_pair[1]:.6f})",
+            tuple(members),
+        )
     return TorusContinuation3DResult(
         ConvergenceState.CONVERGED,
         FailureCause.NONE,

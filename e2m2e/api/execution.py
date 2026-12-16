@@ -73,18 +73,25 @@ WORKER_KILL_TIMEOUT_SEC = 10.0
 
 # 大数组走二进制帧的工具与响应帧抽取函数的对应关系。
 def _design_orbit_binary_payload(result: Any, dtype: str) -> tuple[dict[str, Any], list[bytes]]:
-    """把对象化设计结果中的成员状态数组依次出帧。"""
+    """把对象化设计结果中的成员大数组按固定顺序依次出帧。
+
+    每个成员依次检查 ``states``、``surface_states``、``trajectory_states``。
+    非空数组编码为一帧并把 JSON 字段置为 ``None``，空数组保留为空表。
+    """
     data = result.model_dump(mode="python")
     frames: list[bytes] = []
     for member in data["members"]:
         orbit = member.get("orbit")
-        if not orbit or "states" not in orbit:
+        if not orbit:
             continue
-        states = np.asarray(orbit["states"], dtype=float)
-        if states.size == 0:
-            continue
-        frames.append(encode_frame(states, dtype))
-        orbit["states"] = None
+        for key in ("states", "surface_states", "trajectory_states"):
+            if key not in orbit or orbit[key] is None:
+                continue
+            values = np.asarray(orbit[key], dtype=float)
+            if values.size == 0:
+                continue
+            frames.append(encode_frame(values, dtype))
+            orbit[key] = None
 
     def jsonable(value: Any) -> Any:
         if isinstance(value, Enum):
@@ -140,7 +147,12 @@ def requires_binary_frames(tool: str, arguments: Any) -> bool:
     if tool == "design_orbit":
         if not isinstance(arguments, dict):
             return False
-        return arguments.get("kind") in {"orbit_family", "orbit_sweep"}
+        return arguments.get("kind") in {
+            "orbit_family",
+            "orbit_sweep",
+            "quasi_dro_design",
+            "quasi_dro_continuation",
+        }
     return True
 
 

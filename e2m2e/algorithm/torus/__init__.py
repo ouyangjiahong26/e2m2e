@@ -35,6 +35,14 @@ from e2m2e.algorithm.torus.quasi_dro import (
     evaluate_quasi_dro,
     sample_normal_quasi_dro,
 )
+from e2m2e.algorithm.torus.quasi_dro_design import (
+    QuasiDroBranch,
+    QuasiDroBranchContinuationResult,
+    QuasiDroStopReason,
+    QuasiDroTorus,
+    continue_quasi_dro,
+    design_quasi_dro,
+)
 from e2m2e.algorithm.torus.three_dimensional import (
     InvariantTorus3D,
     TorusContinuation3DResult,
@@ -49,7 +57,11 @@ __all__ = [
     "CenterMultiplier",
     "InvariantTorus",
     "InvariantTorus3D",
+    "QuasiDroBranch",
+    "QuasiDroBranchContinuationResult",
     "QuasiDroContinuationResult",
+    "QuasiDroStopReason",
+    "QuasiDroTorus",
     "QuasiDroTrajectory",
     "TorusContinuation3DResult",
     "TorusContinuationResult",
@@ -63,6 +75,8 @@ __all__ = [
     "continue_invariant_torus",
     "continue_invariant_torus_3d",
     "continue_normal_quasi_dro",
+    "continue_quasi_dro",
+    "design_quasi_dro",
     "evaluate_quasi_dro",
     "evaluate_torus_curve",
     "invariance_residual",

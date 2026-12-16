@@ -1,6 +1,6 @@
 # 轨道设计
 
-`design_orbit` 一个入口覆盖驻留单轨设计、驻留轨道族延拓、参数扫描、转移轨道设计与相对运动轨道设计。请求用 `kind` 判别任务，轨道形状参数放在按族判别的 `shape` 或 `family` 中，公共时间窗口放在 `window`，摄动与修正设置放在 `advanced`。
+`design_orbit` 一个入口覆盖驻留单轨设计、驻留轨道族延拓、参数扫描、拟 DRO 单条设计与分支延拓、转移轨道设计与相对运动轨道设计。请求用 `kind` 判别任务，轨道形状参数放在按族判别的 `shape` 或 `family` 中，公共时间窗口放在 `window`，摄动与修正设置放在 `advanced`。
 
 ## 先选族
 
@@ -173,6 +173,31 @@ print(
 L4/L5 李萨如族的成员按面内振幅线性扫描，面外振幅全体固定。成员由三模态谱线性初猜直接作非线性 CR3BP 传播，相对 L4/L5 的最大位置偏离不超过 1.5 倍线性振幅和才收录，否则以 `INFEASIBLE` 加 `CONSTRAINT_VIOLATION` 软失败并保留已收录成员。
 
 族生成的 Field 与取值见[参考层的族模型](/reference/api/e2m2e/api/models/family.html)。
+
+## 设计拟 DRO
+
+拟 DRO 单条设计使用 `kind="quasi_dro_design"`，单分支延拓使用 `kind="quasi_dro_continuation"`。种子由 `seed` 给出，支持内置平面 DRO、已设计轨道结果与轨道库记录。`w_xy` 是面内切片平均振幅，`w_z` 是法向切片平均振幅，`w_z=0` 为二维平面分支，`w_xy=0` 为二维法向分支，两者均正为三维混合分支。单条设计的频闪周期必须等于种子 DRO 的周期。
+
+```python
+quasi = design_orbit(
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "quasi_dro_design",
+            "seed": {"source": "builtin_dro", "amplitude_km": 46000.0},
+            "w_xy": 1e-3,
+            "w_z": 0.0,
+            "n_xy": 17,
+            "n_z": 1,
+            "sample_periods": 1,
+            "samples_per_period": 100,
+        }
+    )
+)
+torus = quasi.members[0].orbit
+print(torus.branch.value, torus.mean_amplitudes, torus.max_deviations)
+```
+
+成员返回状态三元组、环面截面或采样轨迹、不变性残差、共轭性残差、旋转数、两个第二周期、平均振幅、最大偏离与月心距范围。分支延拓固定频闪周期，沿 `direction` 给出的平均振幅方向生成成员，保留已收敛成员并返回结构化 `stop_reason`。拟 DRO 任务不写入轨道库。字段与取值范围见 `valid_ranges()` 按任务与分支给出的 `quasi_dro_ranges` 与 `quasi_dro_options`。
 
 ## 设计转移轨道
 
