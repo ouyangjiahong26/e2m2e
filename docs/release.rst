@@ -88,7 +88,7 @@ CI 作业面
      - 干净环境安装 Linux wheel，核对版本、ABI、工具面
    * - smoke-release
      - 标签
-     - 干净环境装 wheel 调 Facade().design_orbit，产出证据目录
+     - 干净环境装 wheel 调 design_orbit，产出证据目录
    * - publish
      - 标签，人工批准后
      - 上传 PyPI 并创建或更新 Release
@@ -153,7 +153,7 @@ Cargo 注册表缓存按操作系统与 `Cargo.lock` 哈希共享，编译输出
 7. release-validate 先跑，通过后 build-wheel-linux 与 build-wheel-windows 并行
    构建，rust-test-linux 并行运行，verify-wheel-linux 安装并校验 Linux wheel，
    smoke-release 在项目目录之外建干净虚拟环境装 wheel、调用一次
-   Facade().design_orbit，产出带校验和的证据目录 smoke-evidence。
+   design_orbit，产出带校验和的证据目录 smoke-evidence。
 8. 维护者核对 smoke-release 的证据（manifest.json 的 verdict 为 pass、各阶段
    exit_code 为 0、wheel 校验和与上传文件一致），在 GitHub 的 release 环境批准
    publish 作业。

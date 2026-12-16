@@ -1,9 +1,9 @@
 """MCP 服务子包。
 
 - ``envelope``：统一信封 {status, data, error, meta} 与异常翻译。
-- ``tools``：由 Facade 纯派生的工具规格（placeholder 不注册）。
+- ``tools``：由独立工具提供者纯派生的工具规格（placeholder 不注册）。
 - ``worker``：长任务 worker 子进程（JSON 行协议，不依赖 ``[mcp]`` extra）。
-- ``server``：``create_server(facade)``（依赖 ``[mcp]`` extra）。
+- ``server``：``create_server(context)``（依赖 ``[mcp]`` extra）。
 
 工具面派生、执行策略（``LONG_RUNNING_TOOLS``）、二进制帧约定的单一来源在执行核心
 ``e2m2e.api.execution``（#601）：不依赖 ``[mcp]`` extra 的调用方（sidecar、

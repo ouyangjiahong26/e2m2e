@@ -1,13 +1,13 @@
 # 调用方式
 
-e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。工具面是由暴露方法派生的工具清单，同一份工具面有四个入口：进程内 Python、CLI、MCP 服务端与 GUI sidecar。清单、请求模型与描述都从 `tool_inventory()` 派生，没有第二份手写清单。
+e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。工具面由独立任务函数与接口类的暴露成员派生，同一份工具面有四个入口：进程内 Python、CLI、MCP 服务端与 GUI sidecar。清单、请求模型与描述都从 `tool_inventory()` 派生，没有第二份手写清单。
 
 ## 清单是唯一来源
 
 ```python
-from e2m2e.api import Facade, tool_inventory
+from e2m2e.api import default_tool_providers, tool_inventory
 
-tools = tool_inventory(Facade())
+tools = tool_inventory(default_tool_providers())
 for tool in tools:
     print(tool.name, tool.request_model.__name__ if tool.request_model else "-", tool.long_running)
 ```
@@ -19,9 +19,9 @@ for tool in tools:
 直接得到 Pydantic 响应对象，没有信封开销：
 
 ```python
-from e2m2e.api import DesignOrbitRequest, Facade
+from e2m2e.api import DesignOrbitRequest, design_orbit
 
-response = Facade().design_orbit(
+response = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
@@ -100,12 +100,12 @@ stdio 上按行收发 JSON 信封，大数组以二进制帧传输。二进制�
 `design_orbit` 是清单中唯一的长任务工具。其 `orbit_family`、`orbit_sweep` 与 `transfer_design` 三种任务在传输层交给 worker 子进程，单轨 `orbit_design` 与 `relative_motion_design` 仍在进程内执行。路由以 `tool_inventory()` 与 `e2m2e.api.execution.requires_worker` 为准，不在调用方复制清单。进程内调用可以传进度回调：
 
 ```python
-from e2m2e.api import DesignOrbitRequest, Facade
+from e2m2e.api import DesignOrbitRequest, design_orbit
 
 def on_progress(fraction: float, message: str) -> None:
     print(f"{fraction:.0%} {message}")
 
-result = Facade().design_orbit(
+result = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "transfer_design",

@@ -61,10 +61,10 @@ emit({"type": "result", "envelope": {"status": "ok", "data": {"mode": mode},
 
 @pytest.fixture(autouse=True)
 def _isolated_catalog_dir(monkeypatch, tmp_path):
-    """默认 Facade 的库行为重定向到每测试独立的临时目录。
+    """默认工具集合的库行为重定向到每测试独立的临时目录。
 
     入库开关默认关。api 层测试库行为沿用默认开语义，
-    显式关/默认关的用例在 test_facade_catalog.py 自行清理环境。
+    显式关/默认关的用例在 test_catalog_integration.py 自行清理环境。
     """
     monkeypatch.setenv("E2M2E_CATALOG_DIR", str(tmp_path / "catalog"))
     monkeypatch.setenv("E2M2E_CATALOG_ENABLED", "1")

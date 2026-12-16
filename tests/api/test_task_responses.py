@@ -1,4 +1,4 @@
-"""Facade 公开响应的结果翻译与 JSON 序列化测试。"""
+"""公开任务响应的结果翻译与 JSON 序列化测试。"""
 
 from __future__ import annotations
 
@@ -7,9 +7,10 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from api.request_helpers import control_orbit_call
 from api.request_helpers import single_orbit_request as _orbit_design_request
 from api.request_helpers import transfer_design as _transfer
-from e2m2e.api.facade import Facade
+from e2m2e.api import design_orbit
 from e2m2e.data.constants import Datum
 from e2m2e.data.constants.bodies import MOON
 from e2m2e.data.types.maneuver import ManeuverTable
@@ -111,7 +112,6 @@ class TestTransferResponse:
         fake_result = self._fake_transfer_result()
         monkeypatch.setattr(transfer, "transfer_orbit", lambda *args, **kwargs: fake_result)
         response = _transfer(
-            Facade(),
             transfer_type="hohmann",
             tli_epoch="2025-06-21T11:00:00",
             target_orbit_radius_km=42164.0,
@@ -131,7 +131,6 @@ class TestTransferResponse:
         )
         monkeypatch.setattr(transfer, "transfer_orbit", lambda *args, **kwargs: fake_result)
         response = _transfer(
-            Facade(),
             transfer_type="lunar_gravity_assist",
             tli_epoch="2025-06-21T11:00:00",
             target_ephemeris=[[1.0] * 6],
@@ -150,7 +149,6 @@ class TestTransferResponse:
         fake_result = self._fake_transfer_result(trajectory_gcrs_km=None)
         monkeypatch.setattr(transfer, "transfer_orbit", lambda *args, **kwargs: fake_result)
         response = _transfer(
-            Facade(),
             transfer_type="lunar_gravity_assist",
             tli_epoch="2025-06-21T11:00:00",
             target_ephemeris=[[1.0] * 6],
@@ -165,7 +163,6 @@ class TestTransferResponse:
         fake_result = self._fake_transfer_result()
         monkeypatch.setattr(transfer, "transfer_orbit", lambda *args, **kwargs: fake_result)
         response = _transfer(
-            Facade(),
             transfer_type="lunar_gravity_assist",
             tli_epoch="2025-06-21T11:00:00",
             target_ephemeris=[[1.0] * 6],
@@ -193,7 +190,6 @@ class TestTransferResponse:
         fake_result = self._fake_transfer_result(maneuver_events=())
         monkeypatch.setattr(transfer, "transfer_orbit", lambda *args, **kwargs: fake_result)
         response = _transfer(
-            Facade(),
             transfer_type="hohmann",
             tli_epoch="2025-06-21T11:00:00",
             target_orbit_radius_km=42164.0,
@@ -208,7 +204,6 @@ class TestTransferResponse:
         )
         monkeypatch.setattr(transfer, "transfer_orbit", lambda *args, **kwargs: fake_result)
         response = _transfer(
-            Facade(),
             transfer_type="hohmann",
             tli_epoch="2025-06-21T11:00:00",
             target_orbit_radius_km=42164.0,
@@ -237,7 +232,6 @@ class TestTransferResponse:
         )
         monkeypatch.setattr(transfer, "transfer_orbit", lambda *args, **kwargs: fake_result)
         response = _transfer(
-            Facade(),
             transfer_type="patched_conic",
             tli_epoch=0.0,
             departure_asymptote={"rha_deg": 32.0, "dha_deg": 0.0, "c3_km2_s2": 1.0},
@@ -256,7 +250,6 @@ class TestTransferResponse:
         fake_result = self._fake_transfer_result()
         monkeypatch.setattr(transfer, "transfer_orbit", lambda *args, **kwargs: fake_result)
         response = _transfer(
-            Facade(),
             transfer_type="lunar_gravity_assist",
             tli_epoch="2025-06-21T11:00:00",
             target_ephemeris=[[1.0] * 6],
@@ -271,7 +264,7 @@ class TestDesignResponse:
         import e2m2e.algorithm.design as design
 
         monkeypatch.setattr(design, "design_orbit", lambda *args, **kwargs: _make_design_result())
-        response = Facade().design_orbit(_orbit_design_request(orbit_type="dro"))
+        response = design_orbit(_orbit_design_request(orbit_type="dro"))
         member = response.members[0]
         details = member.orbit.model_dump()
 
@@ -309,7 +302,7 @@ class TestDesignResponse:
         result = _make_design_result()
         result.ephemeris = _make_ephemeris(with_jd=True)
         monkeypatch.setattr(design, "design_orbit", lambda *args, **kwargs: result)
-        response = Facade().design_orbit(_orbit_design_request(orbit_type="dro"))
+        response = design_orbit(_orbit_design_request(orbit_type="dro"))
         ephemeris = response.members[0].orbit.ephemeris
 
         assert ephemeris is not None
@@ -321,7 +314,7 @@ class TestDesignResponse:
         monkeypatch.setattr(
             design, "design_orbit", lambda *args, **kwargs: _make_design_result(with_system=False)
         )
-        response = Facade().design_orbit(_orbit_design_request(orbit_type="dro"))
+        response = design_orbit(_orbit_design_request(orbit_type="dro"))
         assert response.members[0].orbit.mu is None
 
     def test_translates_correction_method(self, monkeypatch):
@@ -330,7 +323,7 @@ class TestDesignResponse:
         result = _make_design_result()
         result.correction_method = "segmented"
         monkeypatch.setattr(design, "design_orbit", lambda *args, **kwargs: result)
-        response = Facade().design_orbit(_orbit_design_request(orbit_type="dro"))
+        response = design_orbit(_orbit_design_request(orbit_type="dro"))
 
         assert response.members[0].orbit.correction_method == "segmented"
 
@@ -341,7 +334,7 @@ class TestDesignResponse:
         result.cr3bp_orbit = None
         result.orbit_class = "low_earth_orbit"
         monkeypatch.setattr(design, "design_orbit", lambda *args, **kwargs: result)
-        response = Facade().design_orbit(_orbit_design_request(orbit_type="low_earth_orbit"))
+        response = design_orbit(_orbit_design_request(orbit_type="low_earth_orbit"))
 
         assert response.members[0].orbit.orbit_class == "low_earth_orbit"
         assert response.members[0].taxonomy_labels == []
@@ -358,7 +351,7 @@ class TestDesignResponse:
             return _make_design_result()
 
         monkeypatch.setattr(design, "design_orbit", fake_design)
-        response = Facade().design_orbit(
+        response = design_orbit(
             _orbit_design_request(
                 orbit_type="low_lunar_orbit", direction="retrograde", duration=864000.0
             )
@@ -386,7 +379,7 @@ class TestControlResponse:
             "control_orbit",
             lambda *args, **kwargs: _make_control_result(controlled=controlled),
         )
-        response = Facade().control_orbit(input_ephemeris="x", mu=Datum.DE421.mu)
+        response = control_orbit_call(input_ephemeris="x", mu=Datum.DE421.mu)
 
         assert response.status is status
         assert response.cause is cause
@@ -403,14 +396,14 @@ class TestControlResponse:
         assert response.maneuvers == {"mjd_tdb": [60000.0], "delta_v_mps": [1.0]}
 
 
-class TestPcnFacadeValidation:
-    """PCN 目标参数 XOR 校验（#635）：facade 边界映射 INVALID_PARAMS。"""
+class TestPcnTaskValidation:
+    """PCN 目标参数 XOR 校验（#635）：design_orbit 边界映射 INVALID_PARAMS。"""
 
     def test_missing_target_rejected(self):
         from e2m2e.api.models import OrbitError
 
         with pytest.raises(OrbitError) as exc:
-            _transfer(Facade(), transfer_type="patched_conic", tli_epoch=0.0, parking_alt_km=200.0)
+            _transfer(transfer_type="patched_conic", tli_epoch=0.0, parking_alt_km=200.0)
         assert exc.value.code == "INVALID_PARAMS"
 
     def test_both_targets_rejected(self):
@@ -418,7 +411,6 @@ class TestPcnFacadeValidation:
 
         with pytest.raises(OrbitError) as exc:
             _transfer(
-                Facade(),
                 transfer_type="patched_conic",
                 tli_epoch=0.0,
                 parking_alt_km=200.0,
@@ -432,7 +424,6 @@ class TestPcnFacadeValidation:
 
         with pytest.raises(OrbitError) as exc:
             _transfer(
-                Facade(),
                 transfer_type="hohmann",
                 tli_epoch=0.0,
                 target_orbit_radius_km=384400.0,
@@ -447,7 +438,6 @@ class TestPcnFacadeValidation:
         for bad in ([1.5], [2.0, 1.5], [1.5, float("inf")]):
             with pytest.raises(OrbitError) as exc:
                 _transfer(
-                    Facade(),
                     transfer_type="patched_conic",
                     tli_epoch=0.0,
                     tof_range=bad,
@@ -463,7 +453,6 @@ class TestPcnFailureResponse:
         asym = {"rha_deg": 20.0, "dha_deg": 0.0, "c3_km2_s2": 1.0}
         with pytest.warns(UserWarning, match="未收敛"):
             response = _transfer(
-                Facade(),
                 transfer_type="patched_conic",
                 tli_epoch=0.0,
                 tof_range=[1.5, 2.0],

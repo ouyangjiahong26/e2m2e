@@ -12,7 +12,7 @@ LISSAJOUS 另含 L4/L5），生成 catalog
 ``data-baseline`` 包，调用方解压后经
 ``import_baseline(store, source_dir)`` 显式导入。
 
-直接调算法层 ``design_*_family``（绕过 Facade，避免自动入库副作用）。
+直接调算法层 ``design_*_family``（绕过公开任务入口，避免自动入库副作用）。
 参数取 ``OrbitFamilySpec`` 的族默认值，成员数上限取 100
 （实测取值）。
 
@@ -83,7 +83,7 @@ BASELINE_SPEC: tuple[tuple[str, int | None], ...] = (
 
 
 def _generate(request: OrbitFamilySpec) -> tuple[Any, ...]:
-    """按 orbit_type 分派到算法层族生成入口（镜像 Facade 分派，无入库）。
+    """按 orbit_type 分派到算法层族生成入口（镜像 design_orbit 分派，无入库）。
 
     返回 ``(family, status, cause, message, requested, generated)``。
     """
@@ -146,7 +146,7 @@ def _generate(request: OrbitFamilySpec) -> tuple[Any, ...]:
             result.requested_members,
             result.generated_members,
         )
-    # design_halo_family 收敛时直接返回 OrbitFamily。三元组按 Facade 投影补齐
+    # design_halo_family 收敛时直接返回 OrbitFamily。三元组按 design_orbit 投影补齐
     return (
         result,
         ConvergenceState.CONVERGED,

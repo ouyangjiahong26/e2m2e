@@ -1,6 +1,6 @@
 # 转移设计
 
-e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。`Facade.design_orbit` 的 `transfer_design` 任务设计一段地月或地心转移，覆盖脉冲、借力、低能与连续小推力路径。行星际多借力链搜索与多段低推力预设计已迁至独立仓库 [e2m2e-interplanetary](https://github.com/ouyangjiahong26/e2m2e-interplanetary)。
+e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。`design_orbit` 的 `transfer_design` 任务设计一段地月或地心转移，覆盖脉冲、借力、低能与连续小推力路径。行星际多借力链搜索与多段低推力预设计已迁至独立仓库 [e2m2e-interplanetary](https://github.com/ouyangjiahong26/e2m2e-interplanetary)。
 
 ## 支持的转移类型
 
@@ -17,9 +17,9 @@ e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的�
 ## 霍曼转移
 
 ```python
-from e2m2e.api import DesignOrbitRequest, Facade
+from e2m2e.api import DesignOrbitRequest, design_orbit
 
-result = Facade().design_orbit(
+result = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "transfer_design",

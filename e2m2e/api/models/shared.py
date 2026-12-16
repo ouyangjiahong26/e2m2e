@@ -79,7 +79,7 @@ class _ApiModel(BaseModel):
 
 
 class ResultResponse(_ApiModel):
-    """Facade 成功处理后的任务最终状态三元组。"""
+    """公开任务成功处理后的任务最终状态三元组。"""
 
     status: ConvergenceState
     cause: FailureCause

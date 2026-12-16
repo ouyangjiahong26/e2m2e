@@ -10,12 +10,12 @@
 import tempfile
 from pathlib import Path
 
-from e2m2e.api import Facade
+from e2m2e.api import Catalog, DesignOrbitRequest, design_orbit
 from e2m2e.api.config import Config
-from e2m2e.api.models import DesignOrbitRequest
 
 catalog_dir = Path(tempfile.mkdtemp(prefix="e2m2e-catalog-"))
-facade = Facade(Config(catalog_dir=str(catalog_dir), catalog_enabled=True))
+config = Config(catalog_dir=str(catalog_dir), catalog_enabled=True)
+catalog = Catalog(config)
 ```
 
 - `catalog_dir`：库目录。也可以用 `E2M2E_CATALOG_DIR` 环境变量。
@@ -24,7 +24,7 @@ facade = Facade(Config(catalog_dir=str(catalog_dir), catalog_enabled=True))
 ## 生成一族并入库
 
 ```python
-family = facade.design_orbit(
+family = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_family",
@@ -36,7 +36,9 @@ family = facade.design_orbit(
             "n_orbits": 3,
             "window": {"duration": 86400.0, "output_step": 3600.0},
         }
-    )
+    ),
+    config=config,
+    catalog=catalog,
 )
 print(family.status.name, family.generated_members, family.family_id)
 ```
@@ -46,9 +48,9 @@ print(family.status.name, family.generated_members, family.family_id)
 ## 查询与取回
 
 ```python
-summary = facade.catalog.catalog_query(orbit_family="dro")
+summary = catalog.catalog_query(orbit_family="dro")
 print(len(summary.records))
-record = facade.catalog.catalog_get(record_id=summary.records[0].record_id)
+record = catalog.catalog_get(record_id=summary.records[0].record_id)
 print(sorted(k for k in record.arrays if k.startswith("cr3bp/")))
 ```
 
@@ -59,10 +61,10 @@ print(sorted(k for k in record.arrays if k.startswith("cr3bp/")))
 ## 标注与导出
 
 ```python
-tagged = facade.catalog.catalog_tag(record_id=record.record_id, tags=["tutorial"])
+tagged = catalog.catalog_tag(record_id=record.record_id, tags=["tutorial"])
 print(tagged.record.tags)
 
-exported = facade.catalog.catalog_export(
+exported = catalog.catalog_export(
     orbit_family="dro", dest=str(catalog_dir / "dro.zip")
 )
 print(exported.exported_count, exported.dest)
@@ -73,7 +75,7 @@ print(exported.exported_count, exported.dest)
 ## 批量扫描
 
 ```python
-sweep = facade.design_orbit(
+sweep = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_sweep",
@@ -82,7 +84,9 @@ sweep = facade.design_orbit(
             "max_amplitudes_km": [3000.0],
             "n_orbits": 1,
         }
-    )
+    ),
+    config=config,
+    catalog=catalog,
 )
 print(sweep.succeeded, sweep.failed)
 ```
@@ -92,7 +96,7 @@ print(sweep.succeeded, sweep.failed)
 ## 术语清单
 
 ```python
-terminology = facade.catalog.catalog_terminology()
+terminology = catalog.catalog_terminology()
 print(len(terminology.taxonomy_labels), len(terminology.orbit_families))
 ```
 
@@ -101,7 +105,7 @@ print(len(terminology.taxonomy_labels), len(terminology.orbit_families))
 ## 删除
 
 ```python
-deleted = facade.catalog.catalog_delete(record_id=record.record_id)
+deleted = catalog.catalog_delete(record_id=record.record_id)
 print(deleted.deleted)
 ```
 

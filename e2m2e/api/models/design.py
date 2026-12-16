@@ -1305,10 +1305,11 @@ class OrbitDesignDetails(ResultResponse):
     """任务轨道设计输出。
 
     几何字段（``mu`` / ``states`` / ``times`` / ``ephemeris``）让下游
-    （画图 / 写入文件 / design 与 control 链式调用）可仅依赖 Facade，不必穿透 algorithm
-    层。``states`` / ``times`` 为 CR3BP 参考周期轨道（无量纲会合系），
-    ``ephemeris`` 为标称星历（GCRS km / 速度 m/s + 会合系，``EphemerisTable``
-    全字段）。elliptical_lunar_frozen_orbit 场景下 CR3BP/修正字段为 None/默认值，漂移字段填充。
+    （画图 / 写入文件 / design 与 control 链式调用）可仅依赖 `design_orbit` 与
+    `control_orbit`，不必穿透 algorithm 层。``states`` / ``times`` 为 CR3BP
+    参考周期轨道（无量纲会合系），``ephemeris`` 为标称星历（GCRS km /
+    速度 m/s + 会合系，``EphemerisTable`` 全字段）。
+    elliptical_lunar_frozen_orbit 场景下 CR3BP/修正字段为 None/默认值，漂移字段填充。
     """
 
     orbit_type: str

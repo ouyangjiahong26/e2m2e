@@ -5,7 +5,7 @@
 ``x_0`` 上的 Lyapunov/DRO 多解跳支。L3 没有近月 DRO 支竞争，但固定
 半周期修正会收敛到平动点平凡解，因此全程沿用固定 ``x_0`` 延拓。
 ``design_lyapunov`` 是单轨入口，``design_lyapunov_family`` 是面向
-Facade 的窗口收集入口（Rust 单次延拓）。
+轨道设计任务的窗口收集入口（Rust 单次延拓）。
 """
 
 from __future__ import annotations

@@ -34,12 +34,12 @@ for f in de421.bsp de421.cmt de430.bsp de440s.bsp earth_latest_high_prec.bpc \
 done
 ```
 
-包内文件全部下载完成才算内核准备完毕。`inpop21a` 那两份是带时间星历的历表对，门面的 `ephemeris_path` 只收单个历表，经门面调用 `gcrs_to_ebcrs` 要用 `de440t.bsp` 这类单文件历表，历表对只能在算法层按列表传给 `GCRSEBCRSSystem`。`de440t.bsp` 不在资产包内，需要时自行从 JPL（`https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440t.bsp`）下载。
+包内文件全部下载完成才算内核准备完毕。`inpop21a` 那两份是带时间星历的历表对，`TimeFrameSystem` 的 `ephemeris_path` 只收单个历表，经公开接口调用 `gcrs_to_ebcrs` 要用 `de440t.bsp` 这类单文件历表，历表对只能在算法层按列表传给 `GCRSEBCRSSystem`。`de440t.bsp` 不在资产包内，需要时自行从 JPL（`https://ssd.jpl.nasa.gov/ftp/eph/planets/bsp/de440t.bsp`）下载。
 
 从源码开发时这一步由 `make dev` 完成，内核落在仓库根 `kernels/`，不用设变量。`make dev` 与 `make kernels` 下载缺失文件并校验大小，下载失败或校验不符时命令中止，不会继续后续构建。
 
 ::: tip 内核按需加载
-必须下载并配置内核，但不会在导入或构造 `Facade` 时预加载全部 `.bsp`。内核在首次需要星历的计算中按需加载，因此准备内核不会拖慢程序启动。
+必须下载并配置内核，但不会在导入模块或构造 `TimeFrameSystem`、`Catalog` 时预加载全部 `.bsp`。内核在首次需要星历的计算中按需加载，因此准备内核不会拖慢程序启动。
 :::
 
 ## 从源码开发
@@ -81,7 +81,7 @@ scoop install make
 
 ## 环境变量
 
-`Facade` 的运行时配置由 `e2m2e.api.config.Config` 承载，缺省从环境变量读取。
+公开任务入口与接口类的运行时配置由 `e2m2e.api.config.Config` 承载，缺省从环境变量读取。
 
 | 变量 | 含义 |
 | --- | --- |
@@ -105,10 +105,10 @@ scoop install make
 e2m2e valid-ranges
 
 # 2. Python 包与工具面可用
-python -c "from e2m2e.api import Facade, tool_inventory; print(len(tool_inventory(Facade())))"
+python -c "from e2m2e.api import default_tool_providers, tool_inventory; print(len(tool_inventory(default_tool_providers())))"
 
 # 3. 内核、Rust 扩展与设计计算流程可用（必须先准备内核）
-python -c "from e2m2e.api import DesignOrbitRequest, Facade; r = Facade().design_orbit(DesignOrbitRequest.model_validate({'kind': 'orbit_design', 'shape': {'orbit_type': 'halo', 'collinear_point': 2, 'amplitude': 30000.0}, 'window': {'duration': 604800.0}})); print(r.members[0].orbit.status.name, r.members[0].orbit.cause.name)"
+python -c "from e2m2e.api import DesignOrbitRequest, design_orbit; r = design_orbit(DesignOrbitRequest.model_validate({'kind': 'orbit_design', 'shape': {'orbit_type': 'halo', 'collinear_point': 2, 'amplitude': 30000.0}, 'window': {'duration': 604800.0}})); print(r.members[0].orbit.status.name, r.members[0].orbit.cause.name)"
 ```
 
 第三条输出 `CONVERGED NONE` 表示设计计算流程、星历内核与 Rust 扩展都正常。

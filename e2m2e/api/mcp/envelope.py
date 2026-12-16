@@ -114,18 +114,23 @@ def tool_not_found(name: str) -> Envelope:
     )
 
 
+def _signature_params(method: Any) -> dict[str, inspect.Parameter]:
+    """读取可调用对象的签名形参，无法读取时返回空表。"""
+    try:
+        return dict(inspect.signature(method).parameters)
+    except (TypeError, ValueError):
+        return {}
+
+
 def _accepted_extras(method: Any, extra_kwargs: dict[str, Any] | None) -> dict[str, Any]:
     """按方法签名过滤注入形参：未接受对应形参的键静默丢弃。
 
-    传输层向工具方法注入额外协作者（如进度回调，#576），但只有声明了
-    形参的方法接得住，按 ``inspect.signature`` 过滤，不接的方法零影响。
+    传输层向工具方法注入额外协作者（如进度回调、配置与轨道库），但只有
+    声明了形参的方法接得住，按 ``inspect.signature`` 过滤，不接的方法零影响。
     """
     if not extra_kwargs:
         return {}
-    try:
-        params = inspect.signature(method).parameters
-    except (TypeError, ValueError):
-        return {}
+    params = _signature_params(method)
     return {key: value for key, value in extra_kwargs.items() if key in params}
 
 
@@ -144,7 +149,7 @@ def dispatch_tool(
     try:
         if request_model is not None:
             request = request_model.model_validate(arguments)
-            if isinstance(request, RootModel):
+            if isinstance(request, RootModel) or "request" in _signature_params(method):
                 result = method(request, **accepted)
             else:
                 result = method(**request.model_dump(exclude_unset=True), **accepted)
@@ -176,7 +181,7 @@ def dispatch_tool(
 def invoke_tool(
     method: Any, arguments: dict[str, Any], *, extra_kwargs: dict[str, Any] | None = None
 ) -> Envelope:
-    """执行一个 Facade 工具方法并包成信封。
+    """执行一个公开工具并包成信封。
 
     入参经 ``request_model`` 校验（ValidationError 翻译为 ``INVALID_PARAMS``），
     ``OrbitError`` 原样翻译，``E2M2EError`` 层次归为 ``E2M2E_ERROR``（保留

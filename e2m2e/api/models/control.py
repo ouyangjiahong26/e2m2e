@@ -21,7 +21,7 @@ class ControlOrbitRequest(_ApiModel):
     """轨道保持输入（与 algorithm/station_keeping 的 control_orbit 参数一致）。
 
     字段与算法层业务参数一一对应。运行时参数（spice/kernel_dir/n_workers/
-    seed）由 Facade 注入，不进模型。默认值、单位与算法层签名一致。
+    seed）由任务入口注入，不进模型。默认值、单位与算法层签名一致。
 
     输入源二选一：``input_ephemeris`` 直接给星历，或
     ``input_record_id`` 引用库中记录（取其星历段，站保结果记录自动以

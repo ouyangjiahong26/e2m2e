@@ -17,7 +17,7 @@
 
 e2m2e는 시스루나 공간의 다양한 작업에 필요한 알고리즘을 담은 시스루나 공간 도구 모음입니다. 시스루나 공간에서 수행되는 작업이라면 필요한 알고리즘과 기능을 e2m2e에서 찾아 작업별로 조합할 수 있으며, 안정적이고 높은 충실도로 구현됩니다.
 
-주요 진입점은 `Facade`입니다. 같은 도구는 CLI, MCP, GUI sidecar에서도 사용할 수 있습니다. 네 진입점은 하나의 도구 목록과 요청 모델을 공유하므로 인자 설명을 따로 유지하지 않습니다.
+공개 진입점은 작업과 기능별로 독립적으로 구성됩니다. 궤도 설계에는 `design_orbit`, 궤도 전파에는 `orbit_propagation`, 궤도 유지에는 `control_orbit`, 시공간 변환에는 `TimeFrameSystem`, 궤도 카탈로그에는 `Catalog`를 사용합니다. 같은 도구는 CLI, MCP, GUI sidecar에서도 사용할 수 있습니다. 네 진입점은 하나의 도구 목록과 요청 모델을 공유하므로 인자 설명을 따로 유지하지 않습니다.
 
 ## 적용 범위
 
@@ -67,9 +67,9 @@ scoop install make
 다음 호출은 시스루나 공간의 L2 Halo 궤도를 설계하고 7일 동안 전파합니다.
 
 ```python
-from e2m2e.api import DesignOrbitRequest, Facade
+from e2m2e.api import DesignOrbitRequest, design_orbit
 
-result = Facade().design_orbit(
+result = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
@@ -97,24 +97,24 @@ print(orbit.initial_state)
 
 | 작업 | 진입점 |
 | --- | --- |
-| 단일 궤도 설계 | `Facade.design_orbit` |
-| 궤도 패밀리 생성, 스캔, 조회 | `Facade.design_orbit`, `Catalog.catalog_query` |
-| 궤도 전파 | `Facade.orbit_propagation` |
-| 전이 설계 | `Facade.design_orbit` |
-| 궤도 유지 | `Facade.control_orbit` |
-| 좌표와 시공간 변환 | `Facade.spacetime_transform` |
+| 단일 궤도 설계 | `design_orbit` |
+| 궤도 패밀리 생성, 스캔, 조회 | `design_orbit`, `Catalog.catalog_query` |
+| 궤도 전파 | `orbit_propagation` |
+| 전이 설계 | `design_orbit` |
+| 궤도 유지 | `control_orbit` |
+| 좌표와 시공간 변환 | `TimeFrameSystem` |
 
-전체 도구 목록은 `tool_inventory(Facade())`가 생성합니다. 호출 측에서 고정 목록을 복제하지 않습니다. 도구의 요청 모델은 CLI 도움말과 MCP 스키마를 함께 생성합니다.
+전체 도구 목록은 `tool_inventory(default_tool_providers())`가 생성합니다. 호출 측에서 고정 목록을 복제하지 않습니다. 도구의 요청 모델은 CLI 도움말과 MCP 스키마를 함께 생성합니다.
 
 ## 호출 방법
 
 ### Python API
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import valid_ranges
 
-facade = Facade()
-result = facade.valid_ranges()
+result = valid_ranges()
+print(result.status.name)
 ```
 
 ### CLI

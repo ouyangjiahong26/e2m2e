@@ -22,7 +22,7 @@
 `design_orbit` 的扫描任务）在循环内逐点写入文件，kill 只丢当前任务与当前点，不
 损坏已入库记录。
 
-不 import mcp SDK：worker 只依赖执行核心与 Facade/Config（与 sidecar
+不 import mcp SDK：worker 只依赖执行核心、独立工具集合与 Config（与 sidecar
 同款约束，缺 ``[mcp]`` extra 也能跑）。
 """
 
@@ -60,7 +60,7 @@ def restore_config(request: dict[str, Any]) -> tuple[Any, Any]:
 def run_request(
     request: dict[str, Any],
     emit_line: Callable[[bytes], None],
-    facade: Any = None,
+    tool_context: Any = None,
 ) -> None:
     """执行一个工具请求，进度行与结果行经 ``emit_line`` 输出。
 
@@ -70,11 +70,11 @@ def run_request(
     且彼此原子（同一锁内写出）。任何失败都翻译成错误信封，不向 stderr
     抛 traceback、不泄漏细节（api/ 层的边界约定）。
 
-    ``facade`` 是测试注入接口：缺省自建 ``Facade(Config())``（与包内实现
-    一致）。
+    ``tool_context`` 是测试注入接口：缺省由 ``build_tool_context(Config())``
+    构造与父进程相同的独立工具集合。
     """
     from ..execution import execute_tool
-    from ..facade import Facade
+    from ..toolset import build_tool_context
     from . import envelope
 
     lock = threading.Lock()
@@ -113,9 +113,9 @@ def run_request(
     if err is not None:
         emit_result(err, [])
         return
-    facade = facade if facade is not None else Facade(config=config)
+    tool_context = tool_context if tool_context is not None else build_tool_context(config)
     env, frames = execute_tool(
-        facade,
+        tool_context,
         tool,
         arguments,
         progress_callback=emit_progress,

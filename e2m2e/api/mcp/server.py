@@ -1,7 +1,7 @@
 """MCP 服务：LLM 工具入口。
 
-进程内库为主体 + CLI 薄包装 mcp-serve：``create_server(facade)`` 函数
-（进程内、可测试）+ ``e2m2e mcp-serve`` 子命令。一个 Facade 实例 = 一个
+进程内库为主体 + CLI 薄包装 mcp-serve：``create_server(context)`` 函数
+（进程内、可测试）+ ``e2m2e mcp-serve`` 子命令。一个工具集合实例 = 一个
 server。本模块是薄适配器：工具面、执行策略、二进制帧约定的单一来源在执行核心
 ``e2m2e.api.execution``（#601），这里只做 MCP 形状转换（信封转为
 ``CallToolResult``）与 worker 子进程的异步泵。
@@ -38,7 +38,7 @@ if TYPE_CHECKING:
 
     from anyio.abc import ByteReceiveStream
 
-    from ..facade import Facade
+    from ..toolset import ToolContext
 
 __all__ = [
     "create_server",
@@ -63,7 +63,7 @@ _PROGRESS_SEND_TIMEOUT_SEC = 5.0
 
 
 def make_progress_reporter(context: Any) -> Any:
-    """把 MCP 请求上下文包成线程安全的进度回调（Facade 签名 ``(fraction, message)``）。
+    """把 MCP 请求上下文包成线程安全的进度回调（签名 ``(fraction, message)``）。
 
     客户端未在请求 meta 带 ``progressToken`` 时返回 None，零开销直通。
     工具本体在 anyio worker 线程执行，而算法层回调可能从任意线程触发
@@ -97,7 +97,7 @@ def make_progress_reporter(context: Any) -> Any:
     return reporter
 
 
-def handle_list_tools(facade: Facade) -> list[Tool]:
+def handle_list_tools(context: ToolContext) -> list[Tool]:
     """列出工具（纯函数，便于测试）。"""
     return [
         Tool(
@@ -105,7 +105,7 @@ def handle_list_tools(facade: Facade) -> list[Tool]:
             description=spec.description,
             input_schema=spec.input_schema,
         )
-        for spec in tools.tool_specs(facade)
+        for spec in tools.tool_specs(context.providers)
     ]
 
 
@@ -133,13 +133,13 @@ async def _iter_lines(stream: ByteReceiveStream) -> AsyncIterator[bytes]:
 
 
 async def run_tool_in_worker(
-    facade: Facade, tool_name: str, arguments: dict[str, Any], context: Any
+    tool_context: ToolContext, tool_name: str, arguments: dict[str, Any], context: Any
 ) -> CallToolResult:
     """在 worker 子进程中执行长任务工具（#588 子进程隔离）。
 
     请求经 stdin 一行 JSON 下发，进度/结果行经 stdout 回流（协议见
     worker.py）。注入的 Config 经 :func:`execution.worker_request_payload`
-    随请求下发（#601），子进程用它重建 Facade。等待全部走可取消的 await：
+    随请求下发（#601），子进程用它重建独立工具集合。等待全部走可取消的 await：
     MCP 请求取消（interrupt 模式取消 handler 作用域）与客户端断连（EOF
     取消任务组）在此汇成同一处理：kill 子进程、shield 内收尸、重抛取消。
     kill 只丢当前任务：catalog 写入文件是一次性原子写（tmp + os.replace），
@@ -152,7 +152,7 @@ async def run_tool_in_worker(
     result_env: envelope.Envelope | None = None
     try:
         assert proc.stdin is not None and proc.stdout is not None  # PIPE 已请求
-        request = execution.worker_request_payload(tool_name, arguments, facade.config)
+        request = execution.worker_request_payload(tool_name, arguments, tool_context.config)
         await proc.stdin.send(json.dumps(request, ensure_ascii=True).encode("ascii") + b"\n")
         await proc.stdin.aclose()
 
@@ -190,7 +190,10 @@ async def run_tool_in_worker(
 
 
 def handle_call_tool(
-    facade: Facade, name: str, arguments: dict[str, Any], extra_kwargs: dict[str, Any] | None = None
+    context: ToolContext,
+    name: str,
+    arguments: dict[str, Any],
+    extra_kwargs: dict[str, Any] | None = None,
 ) -> CallToolResult:
     """调用工具并包信封（纯函数，便于测试）。
 
@@ -199,42 +202,42 @@ def handle_call_tool(
     """
     progress_callback = (extra_kwargs or {}).get("progress_callback")
     env, _frames = execution.execute_tool(
-        facade, name, arguments, progress_callback=progress_callback
+        context, name, arguments, progress_callback=progress_callback
     )
     return _to_result(env)
 
 
-def create_server(facade: Facade) -> Server:
-    """创建 MCP 服务器（绑定传入的 Facade）。
+def create_server(context: ToolContext) -> Server:
+    """创建 MCP 服务器（绑定传入的独立工具集合）。
 
-    一个 Facade 实例 = 一个 server。工具清单在每次 tools/list 时由 Facade
+    一个工具集合实例 = 一个 server。工具清单在每次 tools/list 时由提供者
     纯派生，与 ``tool_inventory()`` 单一同源。注册走
     ``add_request_handler`` （mcp 1.x/2.x 兼容：2.0 移除了装饰器 API）。
 
     Args:
-        facade: Facade 实例。
+        context: 配置、共享轨道库与独立工具提供者集合。
 
     Returns:
         ``mcp.server.Server`` 对象（配合 ``mcp.server.stdio.stdio_server`` 运行）。
     """
     server: Server = Server("e2m2e")
 
-    async def _list_tools(context: Any, params: Any) -> ListToolsResult:
-        # 纯派生不走 Facade 方法本体，直接在事件循环里做即可。
-        return ListToolsResult(tools=handle_list_tools(facade))
+    async def _list_tools(request_context: Any, params: Any) -> ListToolsResult:
+        # 纯派生不走工具函数本体，直接在事件循环里做即可。
+        return ListToolsResult(tools=handle_list_tools(context))
 
-    async def _call_tool(context: Any, params: Any) -> CallToolResult:
-        # Facade 方法是同步长计算，放线程池避免阻塞事件循环。客户端
-        # 请求进度时把线程安全回调作为额外协作者注入（未请求时 None）。
-        # 长任务工具例外：改跑 worker 子进程（路由清单在执行核心），
-        # 使取消/断连可靠传播为进程 kill（#588）。
+    async def _call_tool(request_context: Any, params: Any) -> CallToolResult:
+        # 工具函数是同步计算，放线程池避免阻塞事件循环。客户端请求进度时
+        # 把线程安全回调作为额外协作者注入（未请求时 None）。长任务工具
+        # 例外：改跑 worker 子进程（路由清单在执行核心），使取消/断连可靠
+        # 传播为进程 kill（#588）。
         arguments = dict(params.arguments or {})
         if execution.requires_worker(params.name, params.arguments or {}):
-            return await run_tool_in_worker(facade, params.name, arguments, context)
-        reporter = make_progress_reporter(context)
+            return await run_tool_in_worker(context, params.name, arguments, request_context)
+        reporter = make_progress_reporter(request_context)
         extra = {"progress_callback": reporter} if reporter is not None else None
         return await anyio.to_thread.run_sync(
-            lambda: handle_call_tool(facade, params.name, arguments, extra_kwargs=extra)
+            lambda: handle_call_tool(context, params.name, arguments, extra_kwargs=extra)
         )
 
     server.add_request_handler("tools/list", PaginatedRequestParams, _list_tools)

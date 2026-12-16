@@ -85,12 +85,12 @@ v2 目录包的使用：
 ```python
 import zipfile
 
-from e2m2e.api import Facade
+from e2m2e.api import Catalog
 from e2m2e.api.config import Config
 
 zipfile.ZipFile("catalog.zip").extractall("catalog")
-facade = Facade(Config(catalog_dir="catalog"))
-record = facade.catalog.catalog_get(record_id="baseline-dro-m0000")
+catalog = Catalog(Config(catalog_dir="catalog"))
+record = catalog.catalog_get(record_id="baseline-dro-m0000")
 print(record.orbit_family, record.record_id)
 ```
 

@@ -436,7 +436,7 @@ L4/L5 三频李萨如结论不受影响。
   33 点表用 `--grid 33 --amplitude 0.0255`。牛顿迭代用
   `--grid 9 --amplitude 0.001 --scales 0.91 --newton-scale 0.91 --newton-iterations 2`。
 
-脚本只依赖仓库自带内核与 `e2m2e.algorithm` 进程内接口，不进入 Facade、
+脚本只依赖仓库自带内核与 `e2m2e.algorithm` 进程内接口，不进入公开接口、
 MCP、CLI、catalog，不修改现有环面求解器。
 
 ## 限制

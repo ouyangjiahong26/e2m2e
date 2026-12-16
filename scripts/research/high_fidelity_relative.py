@@ -1,6 +1,6 @@
 """高保真相对 STM 与帧适配研究层（#953）。
 
-本模块只服务 ``scripts/`` 下的研究复现，不进入 Facade、MCP、CLI 或 catalog，
+本模块只服务 ``scripts/`` 下的研究复现，不进入公开接口、MCP、CLI 或 catalog，
 也不修改 ``e2m2e/api`` 与公开模型。后续研究 issue 在 ``ForceModel`` 上取相对状态
 转移矩阵、做目标 LVLH 变换时复用这里的能力。
 

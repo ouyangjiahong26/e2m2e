@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from e2m2e.api.facade import Facade, mcp_tools, tool_inventory
+from e2m2e.api import default_tool_providers, mcp_tools, tool_inventory, valid_ranges
 from e2m2e.api.models import (
     OrbitDesignTaskRequest,
     OrbitFamilySpec,
@@ -19,7 +19,7 @@ pytestmark = pytest.mark.interface
 
 class TestValidRangesResponse:
     def test_design_orbit_covers_all_types_and_lissajous_points(self):
-        response = Facade().valid_ranges()
+        response = valid_ranges()
         expected_keys = {
             orbit_type if point is None else f"{orbit_type}_L{point}"
             for orbit_type, point in OrbitDesignTaskRequest.valid_range_contexts()
@@ -34,7 +34,7 @@ class TestValidRangesResponse:
         assert response.design_orbit["lyapunov_L3"]["amplitude"].maximum == 95000.0
 
     def test_earth_orbit_windows_and_units(self):
-        response = Facade().valid_ranges()
+        response = valid_ranges()
         expected = {
             "low_earth_orbit": (6578.137, 8378.137),
             "medium_earth_orbit": (7478.138, 50000.0),
@@ -61,7 +61,7 @@ class TestValidRangesResponse:
 
     def test_ro_resonance_domains(self):
         """#862：RO 键存在且共振比/振幅包络与设计校验器同源。"""
-        response = Facade().valid_ranges()
+        response = valid_ranges()
         ro = response.design_orbit["resonant_orbit"]
         assert (ro["amplitude"].minimum, ro["amplitude"].maximum) == (145000.0, 700000.0)
         assert (ro["resonance_p"].minimum, ro["resonance_p"].maximum) == (1, 4)
@@ -76,7 +76,7 @@ class TestValidRangesResponse:
         }
 
     def test_design_orbit_ranges_match_validator_source(self):
-        response = Facade().valid_ranges()
+        response = valid_ranges()
         expected = OrbitDesignTaskRequest.valid_ranges("halo", collinear_point=2)["amplitude"]
         got = response.design_orbit["halo_L2"]["amplitude"]
         assert isinstance(got, RangeSpec)
@@ -87,7 +87,7 @@ class TestValidRangesResponse:
         assert global_out.minimum_inclusive is False
 
     def test_nrho_perilune_and_halo_amplitude_domains(self):
-        response = Facade().valid_ranges()
+        response = valid_ranges()
         # design_orbit 侧：NRHO 近月高上限与族生成的 40000 km 一致。HALO 振幅按平动点
         # 分别限定，L1 止于固定 z0 延拓安全上界 26908 km、L2 放宽到 ±77000 km（#643 探测边界）
         nrho = response.design_orbit["nrho"]["perilune_height"]
@@ -104,7 +104,7 @@ class TestValidRangesResponse:
 
     def test_dro_envelopes_split_between_design_and_family(self):
         """#838 / #840：DRO 族生成与轨道设计的振幅包络分别标定，不共用一个常量。"""
-        response = Facade().valid_ranges()
+        response = valid_ranges()
         design_dro = response.design_orbit["dro"]["amplitude"]
         assert (design_dro.minimum, design_dro.maximum) == (1737.0, 200000.0)
         family_min = response.orbit_family_ranges["dro"]["min_amplitude_km"]
@@ -127,7 +127,7 @@ class TestValidRangesResponse:
 
     def test_dpo_design_envelope_matches_validator_source(self):
         """#841：DPO 设计上界 27000 km 是从请求到响应实测可达的点，与请求校验同源。"""
-        response = Facade().valid_ranges()
+        response = valid_ranges()
         design_direct_prograde_orbit = response.design_orbit["direct_prograde_orbit"]["amplitude"]
         assert (design_direct_prograde_orbit.minimum, design_direct_prograde_orbit.maximum) == (
             1737.0,
@@ -146,7 +146,7 @@ class TestValidRangesResponse:
 
     def test_dpo_family_envelope_is_calibrated_separately(self):
         """DPO 族生成包络由 CR3BP 主族单圈行走标定，不复用设计侧 27000 km。"""
-        response = Facade().valid_ranges()
+        response = valid_ranges()
         family_min = response.orbit_family_ranges["direct_prograde_orbit"]["min_amplitude_km"]
         family_max = response.orbit_family_ranges["direct_prograde_orbit"]["max_amplitude_km"]
         assert (family_min.minimum, family_min.maximum) == (1737.0, 27500.0)
@@ -166,7 +166,7 @@ class TestValidRangesResponse:
 
     def test_low_lunar_envelopes_split_between_design_and_family(self):
         """#874：低月轨设计包络与族生成包络分别标定，离散选项含方向与固定采样规则。"""
-        response = Facade().valid_ranges()
+        response = valid_ranges()
         design = response.design_orbit["low_lunar_orbit"]["amplitude"]
         assert (design.minimum, design.maximum) == (5500.0, 11400.0)
         family_min = response.orbit_family_ranges["low_lunar_orbit"]["min_amplitude_km"]
@@ -188,7 +188,7 @@ class TestValidRangesResponse:
 
     def test_lyapunov_family_envelope_is_calibrated_per_point(self):
         """#860、#863：Lyapunov 族生成包络按 L1/L2/L3 分别标定，与设计侧分开。"""
-        response = Facade().valid_ranges()
+        response = valid_ranges()
         l1 = response.orbit_family_ranges["lyapunov_L1"]["max_amplitude_km"]
         l2 = response.orbit_family_ranges["lyapunov_L2"]["max_amplitude_km"]
         l3 = response.orbit_family_ranges["lyapunov_L3"]["max_amplitude_km"]
@@ -235,7 +235,7 @@ class TestValidRangesResponse:
             OrbitFamilySpec(orbit_type="lyapunov", sampling_mode="natural-x0")
 
     def test_units_are_attached_per_field(self):
-        response = Facade().valid_ranges()
+        response = valid_ranges()
         # 单位属于字段：长度量 km，无量纲/计数值缺省
         assert response.design_orbit["dro"]["amplitude"].unit == "km"
         assert response.design_orbit["lissajous_L3"]["amplitude_in"].unit == "km"
@@ -247,7 +247,7 @@ class TestValidRangesResponse:
                 assert spec.unit == ("km" if field.endswith("_km") else None), field
 
     def test_family_generation_ranges_cover_every_family_and_point(self):
-        response = Facade().valid_ranges()
+        response = valid_ranges()
         expected_keys = {
             orbit_type if point is None else f"{orbit_type}_L{point}"
             for orbit_type, point in OrbitFamilySpec.valid_range_contexts()
@@ -266,7 +266,7 @@ class TestValidRangesResponse:
         assert halo_l1.minimum == -halo_l1.maximum
 
     def test_family_generation_options_mirror_valid_options(self):
-        response = Facade().valid_ranges()
+        response = valid_ranges()
         assert set(response.orbit_family_options) == {
             orbit_type for orbit_type, _ in OrbitFamilySpec.valid_range_contexts()
         }
@@ -276,12 +276,13 @@ class TestValidRangesResponse:
         }
 
     def test_response_envelope_and_registration(self):
-        facade = Facade()
-        response = facade.valid_ranges()
+        response = valid_ranges()
         assert response.status is ConvergenceState.CONVERGED
         assert response.cause is FailureCause.NONE
         assert "条件值域" in response.message
-        # 注册在组合根上，CLI/MCP/sidecar 从同一清单派生
-        assert "valid_ranges" in set(mcp_tools(facade))
-        registered = [i for i in tool_inventory(facade) if i.name == "valid_ranges"]
+        # 注册在独立工具提供者上，CLI/MCP/sidecar 从同一清单派生
+        assert "valid_ranges" in set(mcp_tools(valid_ranges))
+        registered = [
+            item for item in tool_inventory(default_tool_providers()) if item.name == "valid_ranges"
+        ]
         assert len(registered) == 1 and registered[0].status == "implemented"

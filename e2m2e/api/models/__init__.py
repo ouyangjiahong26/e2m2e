@@ -3,8 +3,8 @@
 输入/输出/错误模型按主题拆分在各子模块（#750），经本 ``__init__`` 逐名
 re-export，公开导入路径 ``e2m2e.api.models`` 不变。
 输入/输出/错误模型精雕参数单位、默认值、取值域。Pydantic 只在
-api/ 边界，算法层用 numpy/dataclass。每个 Facade 方法一个
-Request/Response，外加统一错误模型 ``OrbitError``。
+api/ 边界，算法层用 numpy/dataclass。每个公开任务或转换方法使用
+Request/Response 模型，外加统一错误模型 ``OrbitError``。
 """
 
 from .catalog import (
@@ -85,7 +85,6 @@ from .relative_motion import (
     RelativeMotionDesignResponse,
 )
 from .shared import OrbitError, ResultResponse, propagation_failure_details
-from .spacetime import SpacetimeTransformRequest, SpacetimeTransformResponse
 from .task_sources import (
     BuiltinFamilyStart,
     CatalogOrbitSource,
@@ -93,6 +92,20 @@ from .task_sources import (
     FamilyStart,
     InlineOrbitSource,
     NominalOrbitSource,
+)
+from .time_frame import (
+    EBCRSToGCRSRequest,
+    EBCRSToGCRSResponse,
+    EPPRToJ2000Request,
+    EPPRToJ2000Response,
+    GCRSToEBCRSRequest,
+    GCRSToEBCRSResponse,
+    J2000ToEPPRRequest,
+    J2000ToEPPRResponse,
+    J2000ToSynodicRequest,
+    J2000ToSynodicResponse,
+    SynodicToJ2000Request,
+    SynodicToJ2000Response,
 )
 from .transfer import BplaneInfo as BplaneInfo
 from .transfer import BplaneTarget as BplaneTarget
@@ -196,8 +209,18 @@ __all__ = [
     "RelativeMotionDesignResponse",
     "PropagationRequest",
     "PropagationResponse",
-    "SpacetimeTransformRequest",
-    "SpacetimeTransformResponse",
+    "SynodicToJ2000Request",
+    "SynodicToJ2000Response",
+    "J2000ToSynodicRequest",
+    "J2000ToSynodicResponse",
+    "J2000ToEPPRRequest",
+    "J2000ToEPPRResponse",
+    "EPPRToJ2000Request",
+    "EPPRToJ2000Response",
+    "GCRSToEBCRSRequest",
+    "GCRSToEBCRSResponse",
+    "EBCRSToGCRSRequest",
+    "EBCRSToGCRSResponse",
     "CatalogQueryRequest",
     "CatalogRecordSummary",
     "CatalogQueryResponse",

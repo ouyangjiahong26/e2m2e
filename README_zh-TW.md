@@ -17,7 +17,7 @@
 
 e2m2e 是一個地月空間工具集，承載地月空間各類任務所需的演算法。只要任務發生在地月空間，所需演算法和能力都可以在 e2m2e 中找到並按任務組合，並以穩定、高保真的方式實現。
 
-主要呼叫入口是 `Facade`。同一套工具也可以透過 CLI、MCP 或 GUI sidecar 使用。四種入口共用工具清單和請求模型，因此參數說明不需要分別維護。
+公開入口按任務與能力獨立組織：軌道設計使用 `design_orbit`，軌道傳播使用 `orbit_propagation`，軌道維持使用 `control_orbit`，時空轉換使用 `TimeFrameSystem`，軌道庫使用 `Catalog`。同一套工具也可以透過 CLI、MCP 或 GUI sidecar 使用。四種入口共用工具清單和請求模型，因此參數說明不需要分別維護。
 
 ## 適用範圍
 
@@ -67,9 +67,9 @@ scoop install make
 下面的呼叫設計一條地月 L2 Halo 軌道，並傳播 7 天：
 
 ```python
-from e2m2e.api import DesignOrbitRequest, Facade
+from e2m2e.api import DesignOrbitRequest, design_orbit
 
-result = Facade().design_orbit(
+result = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
@@ -97,24 +97,24 @@ print(orbit.initial_state)
 
 | 任務 | 入口 |
 | --- | --- |
-| 設計單條軌道 | `Facade.design_orbit` |
-| 生成、掃描和查詢軌道族 | `Facade.design_orbit`、`Catalog.catalog_query` |
-| 軌道傳播 | `Facade.orbit_propagation` |
-| 轉移設計 | `Facade.design_orbit` |
-| 軌道維持 | `Facade.control_orbit` |
-| 座標和時空轉換 | `Facade.spacetime_transform` |
+| 設計單條軌道 | `design_orbit` |
+| 生成、掃描和查詢軌道族 | `design_orbit`、`Catalog.catalog_query` |
+| 軌道傳播 | `orbit_propagation` |
+| 轉移設計 | `design_orbit` |
+| 軌道維持 | `control_orbit` |
+| 座標和時空轉換 | `TimeFrameSystem` |
 
-完整工具清單由 `tool_inventory(Facade())` 生成，不要在呼叫端複製一份固定清單。工具的請求模型同時生成 CLI 說明和 MCP schema。
+完整工具清單由 `tool_inventory(default_tool_providers())` 生成，不要在呼叫端複製一份固定清單。工具的請求模型同時生成 CLI 說明和 MCP schema。
 
 ## 呼叫方式
 
 ### Python API
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import valid_ranges
 
-facade = Facade()
-result = facade.valid_ranges()
+result = valid_ranges()
+print(result.status.name)
 ```
 
 ### CLI

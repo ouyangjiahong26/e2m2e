@@ -1,13 +1,12 @@
-"""api 层共享的异常状态翻译与 JSON 兼容序列化（#746）。
+"""api 层共享的异常状态翻译、结果转换与 JSON 兼容序列化。
 
-原先以私有名散落在 facade.py（``_exception_triplet``/``_serialize_value``）与
-catalog_ingest.py（``finite_or_none``），被多个 api 模块跨模块导入。现集中为
-公开名。只依赖 numpy、e2m2e.status 的 ``ConvergenceState`` 与
-``FailureCause``、api/models 的 ``OrbitError``（#892 统一改写与参数错误助手）。
+只依赖 dataclasses、numpy、e2m2e.status 的 ``ConvergenceState`` 与
+``FailureCause``、api/models 的 ``OrbitError``。
 """
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from typing import Any
 
@@ -18,10 +17,13 @@ from e2m2e.status import ConvergenceState, FailureCause
 from .models import OrbitError
 
 __all__ = [
+    "details_to_dict",
+    "ephemeris_to_dict",
     "exception_details",
     "exception_triplet",
     "finite_or_none",
     "invalid_params_orbit_error",
+    "result_triplet",
     "serialize_value",
     "tool_failure_orbit_error",
 ]
@@ -100,3 +102,49 @@ def finite_or_none(value: Any) -> float | None:
         return None
     value = float(value)
     return value if math.isfinite(value) else None
+
+
+def result_triplet(result: Any) -> tuple[ConvergenceState, FailureCause, str]:
+    """读取算法任务结果的最终状态三元组。"""
+    try:
+        if isinstance(result, dict):
+            triplet = result["status"], result["cause"], result["message"]
+        else:
+            triplet = result.status, result.cause, result.message
+    except (AttributeError, KeyError) as exc:
+        raise OrbitError(
+            "RESULT_CONTRACT_FAILED",
+            "算法任务结果缺少 status/cause/message 约定",
+            status=ConvergenceState.FAILED,
+            cause=FailureCause.BACKEND_FAILURE,
+        ) from exc
+    return triplet
+
+
+def details_to_dict(details: Any) -> dict[str, Any]:
+    """把 details dataclass 转为 JSON 兼容 dict（ndarray 转 list）。"""
+    if details is None:
+        return {}
+    if isinstance(details, dict):
+        return {key: serialize_value(value) for key, value in details.items()}
+    if dataclasses.is_dataclass(details) and not isinstance(details, type):
+        return {
+            field.name: serialize_value(getattr(details, field.name))
+            for field in dataclasses.fields(details)
+        }
+    return {"value": serialize_value(details)}
+
+
+def ephemeris_to_dict(ephemeris: Any) -> dict[str, Any] | None:
+    """把 ``EphemerisTable`` 序列化为 JSON 兼容 dict。
+
+    迭代 dataclass 字段，跳过 ``raw_text``（程序生成的星历为空串，读入时为
+    大字符串，下游重建容器不需要）。``None`` 输入返回 ``None``。
+    """
+    if ephemeris is None:
+        return None
+    return {
+        field.name: serialize_value(getattr(ephemeris, field.name))
+        for field in dataclasses.fields(ephemeris)
+        if field.name != "raw_text"
+    }

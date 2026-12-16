@@ -83,12 +83,12 @@ def test_generated_reference_contains_signatures_and_field_descriptions(
     assert "`amplitude_out`" in text
     assert "面外振幅" in text
 
-    facade = (output / "e2m2e" / "api" / "facade.md").read_text(encoding="utf-8")
-    assert "def design_orbit(" in facade
+    design_page = (output / "e2m2e" / "api" / "design_orbit.md").read_text(encoding="utf-8")
+    assert "def design_orbit(" in design_page
 
 
 def test_rst_roles_become_inline_code():
     generator = _load_generator()
-    rendered = generator._docstring_to_markdown("见 :class:`Facade` 与 ``design_orbit``。")
+    rendered = generator._docstring_to_markdown("见 :class:`TimeFrameSystem` 与 ``design_orbit``。")
 
-    assert rendered == "见 `Facade` 与 `design_orbit`。"
+    assert rendered == "见 `TimeFrameSystem` 与 `design_orbit`。"

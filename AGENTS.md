@@ -27,7 +27,7 @@ Windows 测试 60 分钟），任务结束后先读它的输出再判断。等�
 
 调用方入口：
 
-- 进程内：`from e2m2e.api import Facade`，并通过 `Facade().catalog` 使用轨道库能力。地月空间分区分析已迁至独立仓库 `ouyangjiahong26/e2m2e-spatiography`。HJB 与水平集工具链迁至 `ouyangjiahong26/e2m2e-hjb`，行星际借力与低推力预设计迁至 `ouyangjiahong26/e2m2e-interplanetary`。
+- 进程内：从 `e2m2e.api` 导入独立任务函数（`design_orbit`、`orbit_propagation`、`control_orbit`、`valid_ranges`）与独立接口类（`TimeFrameSystem`、`Catalog`）。地月空间分区分析已迁至独立仓库 `ouyangjiahong26/e2m2e-spatiography`。HJB 与水平集工具链迁至 `ouyangjiahong26/e2m2e-hjb`，行星际借力与低推力预设计迁至 `ouyangjiahong26/e2m2e-interplanetary`。
 - CLI：`e2m2e <工具名>`。部署命令为 `e2m2e mcp-serve` 和 `e2m2e serve-stdio`。
 - MCP 与 GUI sidecar 的工具面、请求模型和描述均从同一接口元数据派生。
 
@@ -40,7 +40,7 @@ Windows 测试 60 分钟），任务结束后先读它的输出再判断。等�
 1. `e2m2e/data/`：常数、SPICE 内核、帧数据、模板、通用类型和轨道库。
 2. `crates/` 数值层：传播、力模型、SPICE FFI，以及 `e2m2e._integrators` 的 PyO3 绑定。
 3. `e2m2e/algorithm/`：构造领域问题、选择轨道族和约束、调用数值后端、解释结果。
-4. `e2m2e/api/`：Facade、Catalog、Pydantic 边界和传输适配器。
+4. `e2m2e/api/`：任务入口、`TimeFrameSystem`、`Catalog`、Pydantic 边界和传输适配器。
 5. `e2m2e/tools/`：日志等辅助能力。
 
 包根的 `exceptions.py`、`status.py`、`spice_ext.py`、`integrators.py` 是共享叶模块，不得导入任何业务层。
@@ -53,7 +53,7 @@ Windows 测试 60 分钟），任务结束后先读它的输出再判断。等�
 
 ```mermaid
 flowchart LR
-    Caller[进程内调用方] --> F[Facade / Catalog]
+    Caller[进程内调用方] --> F[任务入口 / TimeFrameSystem / Catalog]
     Transport[CLI / MCP / sidecar] --> E[execution.execute_tool]
     E --> V[mcp.envelope 参数校验与异常翻译]
     V --> F
@@ -63,9 +63,9 @@ flowchart LR
     I --> R[e2m2e._integrators PyO3]
 ```
 
-- `e2m2e/api/facade.py` 的 `mcp_exposed`、`tool_inventory` 和 `resolve_tool_method` 是工具元数据唯一来源。MCP、CLI、sidecar 不得维护第二份工具清单或手写工具数量。描述取方法 docstring 首行。
-- `e2m2e/api/execution.py::execute_tool` 是传输层工具调用的共享执行核心：规格查找、Pydantic 校验、调用、错误翻译和可选二进制帧抽取都在这里统一。进程内 API 仍可直接调用暴露类方法。
-- 分钟级工具由 `@mcp_exposed(long_running=True)` 标记，当前只有 `design_orbit`。它的 `orbit_family`、`orbit_sweep` 与 `transfer_design` 三类任务走 worker，`orbit_design` 与 `relative_motion_design` 仍在进程内执行。清单与标记以 `tool_inventory()` 的 `long_running` 字段和 `e2m2e/api/execution.py` 的 `LONG_RUNNING_TOOLS`、`requires_worker` 为准，文档不逐个列举。MCP/CLI/sidecar 把这些调用交给 `e2m2e.api.mcp.worker` 子进程执行。取消通过 kill 子进程，不要试图在线程中强行终止 Rust 计算。
+- `e2m2e/api/tooling.py` 的 `ToolInfo`、`mcp_exposed`、`tool_inventory` 和 `resolve_tool` 是工具元数据唯一来源，`e2m2e/api/toolset.py` 组合默认独立工具提供者。MCP、CLI、sidecar 不得维护第二份工具清单或手写工具数量。描述取函数或方法 docstring 首行。
+- `e2m2e/api/execution.py::execute_tool` 是传输层工具调用的共享执行核心：规格查找、Pydantic 校验、调用、错误翻译和可选二进制帧抽取都在这里统一。进程内 API 仍可直接调用独立任务函数与接口类方法。
+- 分钟级工具由 `@mcp_exposed(long_running=True)` 标记，当前只有 `design_orbit`。它的 `orbit_family`、`orbit_sweep` 与 `transfer_design` 三类任务走 worker，`orbit_design` 与 `relative_motion_design` 仍在进程内执行。清单与标记以 `tool_inventory()` 的 `long_running` 字段和 `e2m2e/api/execution.py` 的 `LONG_RUNNING_TOOLS`、`requires_worker` 为准，文档不逐个列举。MCP/CLI/sidecar 把这些调用交给 `e2m2e.api.mcp.worker` 子进程执行，worker 通过 `Config` 重建同一工具集合。取消通过 kill 子进程，不要试图在线程中强行终止 Rust 计算。
 - 统一文本信封为 `{status, data, error, meta}`。sidecar 的大数组使用 `e2m2e/api/frames.py` 唯一实现的 `E2M2` 帧，支持 `f32`/`f64`。不要在传输适配器中复制帧编码逻辑。
 
 ## Key Directories
@@ -74,7 +74,7 @@ flowchart LR
 |---|---|
 | `e2m2e/data/` | 常数、内核、帧、模板、类型、catalog，`constants/constants.toml` 是物理常量源文件 |
 | `e2m2e/algorithm/` | design、family、dynamics、forces、solver、transfer、coordinate、manifold、station_keeping、orbit_taxonomy、orbit_characterization、proximity、torus 等编排 |
-| `e2m2e/api/` | `facade.py`、`catalog.py`、`models/`、`execution.py`、`frames.py`、MCP、CLI、sidecar 和配置 |
+| `e2m2e/api/` | `design_orbit.py`、`time_frame_system.py`、`catalog.py`、`tooling.py`、`toolset.py`、`models/`、`execution.py`、`frames.py`、MCP、CLI、sidecar 和配置 |
 | `e2m2e/tools/` | 日志等辅助工具 |
 | `crates/` | Rust workspace，`cspice-rs`/`cspice-rs-sys` 绑定来自 git 依赖 cislunarspace/cspice-rs，无本地 vendor |
 | `tests/` | 按 data、numerical、algorithm、api、tools、`_meta` 镜像分层 |
@@ -117,7 +117,7 @@ make clean-tests
 - `make check` 是本地静态总门禁。GitHub Actions 按职责切分作业：`fmt`、`clippy`、`ruff`、`gates`、`tests-meta`、`typecheck` 在 `ubuntu-24.04` 上各自独立运行（`gates` 是结构门禁脚本，`tests-meta` 是 `tests/_meta` 架构门禁，都不构建 Rust 扩展也不读内核），`rust-test-windows` 只在标签上运行，在 `windows-latest` 上装 CSPICE、内核与 Python 后执行与 `make test-rust` 的 Windows 分支相同的命令并串行跑 `cargo test --workspace --locked -- --test-threads=1`，`docs-check` 在派发运行上做文档构建（`python3 scripts/gen_docs.py` 加 `npm ci` 与 `npm run build`），站点暂不对外发布，构建只为守住页面破损。合并请求侧都不跑 Python 全量测试。作业面与规则见 `ci/README.md`，修改 Makefile 或 CI 命令时同步检查两边。
 - PR 的 CI 不随 push 启动。评审 bot `cislunarspace-bot` 对当前 head 批准后，`.github/workflows/review-gate.yml` 在 PR 分支上用 `workflow_dispatch` 派发 `ci.yml`；每个必需作业在 checkout 之后调用 `.github/actions/require-bot-approval`，核对派发 head 与当前 head 一致、bot 对 `head_sha` 的最后一条算数评审为 `APPROVED`，判定在 `ci/bot-review.sh`。派发运行的作业检查不进入 PR 的检查列表，由 `report-checks` 为七个必需作业写同名提交状态，`.github/rulesets/main.json` 按这些上下文要求合并。
 - Rust 依赖由入库的 `Cargo.lock` 固定。会解析依赖的 cargo 与 maturin 命令一律带 `--locked`，锁文件与清单不一致时直接失败。改 workspace 版本后用 `cargo update --workspace` 同步锁文件。`scripts/check_release_version.py` 在 `make check` 与 CI 的 `gates` 作业核对 `pyproject.toml`、`Cargo.toml` 与 `Cargo.lock` 三处版本，tag 管道再由 `release-validate` 带上 tag 与发版说明一起复核。
-- 发版走 `tag vX.Y.Z` 工作流：`validate-release` 调用 `ci/release/validate.py` 核对 tag、`pyproject.toml`、`Cargo.toml`、`Cargo.lock` 与 `uv.lock` 五处版本一致，另查 CHANGELOG 对应小节与 `docs/releases/<tag>.md`。`rust-test-linux` 在 `ubuntu-24.04` 上跑 `cargo test --workspace --locked`（与 Windows 侧同一串行做法），两个构建作业出 linux x86_64 与 windows x86_64 wheel（Linux 在 Debian 12 容器内构建以保持 glibc 2.35 下限），`verify-wheel-linux` 在干净虚拟环境里安装 Linux wheel 并校验版本、ABI、工具面与一次不依赖内核的调用，`smoke-release` 装 wheel 调 `Facade().design_orbit` 并产出带校验和的证据目录，`publish` 在 `release` 环境人工批准后执行，用 `ci/release/publish.py --plan` 判定上传、经 PyPI Trusted Publishing 上传 wheel，再创建或更新 GitHub Release，正文取 `docs/releases/<tag>.md` 且读回核验逐字相同。linux aarch64 于 2026-12-09 恢复进平台矩阵、2026-12-12 再次停发，需要时在 arm64 机器上本地构建补发。只发 wheel，不发 sdist，流程见 `docs/release.rst`。
+- 发版走 `tag vX.Y.Z` 工作流：`validate-release` 调用 `ci/release/validate.py` 核对 tag、`pyproject.toml`、`Cargo.toml`、`Cargo.lock` 与 `uv.lock` 五处版本一致，另查 CHANGELOG 对应小节与 `docs/releases/<tag>.md`。`rust-test-linux` 在 `ubuntu-24.04` 上跑 `cargo test --workspace --locked`（与 Windows 侧同一串行做法），两个构建作业出 linux x86_64 与 windows x86_64 wheel（Linux 在 Debian 12 容器内构建以保持 glibc 2.35 下限），`verify-wheel-linux` 在干净虚拟环境里安装 Linux wheel 并校验版本、ABI、工具面与一次不依赖内核的调用，`smoke-release` 装 wheel 调 `design_orbit` 并产出带校验和的证据目录，`publish` 在 `release` 环境人工批准后执行，用 `ci/release/publish.py --plan` 判定上传、经 PyPI Trusted Publishing 上传 wheel，再创建或更新 GitHub Release，正文取 `docs/releases/<tag>.md` 且读回核验逐字相同。linux aarch64 于 2026-12-09 恢复进平台矩阵、2026-12-12 再次停发，需要时在 arm64 机器上本地构建补发。只发 wheel，不发 sdist，流程见 `docs/release.rst`。
 
 ## Code Conventions & Common Patterns
 
@@ -128,7 +128,7 @@ make clean-tests
 - 核心同步。异步只放传输层。MCP 短任务用 `anyio.to_thread`，长任务用 worker 进程。进度回调形状为 `cb(fraction, message=None)`，进度回调失败不得中断计算。Rust 长计算用 `py.allow_threads`，可用 Rayon 并行。
 - 通过 `Config` 注入运行环境，不新增全局单例。`Config.to_payload/from_payload` 是 worker 跨进程的约定，未知字段必须拒绝。catalog 的 `records/*.json + *.npz` 是事实来源，`catalog.db` 是可重建索引。目录配置和自动入库都必须由调用方显式开启。
 - 物理常量只改 `e2m2e/data/constants/constants.toml`，让 Python loader 和 Rust build script 同步生成。动力学基准使用研究级容差，筛选和测试使用筛选级容差，不把长弧/密网格塞入默认 pytest。
-- 新增工具分四步。第一步做算法实现。第二步给 `Facade`/`Catalog` 的方法加 `@mcp_exposed(request_model=...)`。第三步检查 `tool_inventory()` 派生面。第四步补接口行为测试。不要在 MCP、CLI、sidecar 中复制业务逻辑。
+- 新增工具分四步。第一步做算法实现。第二步给顶层工具函数或独立接口类的方法加 `@mcp_exposed(request_model=...)`。第三步检查 `tool_inventory()` 派生面。第四步补接口行为测试。不要在 MCP、CLI、sidecar 中复制业务逻辑。
 - 注释、docstring、commit、Issue、PR 和 Agent brief 的语言由作者按篇自选，同一篇内一致，面向调用方的行为变化更新 `CHANGELOG.md`。影响边界的架构约定写入 `docs/conventions.md`。
 - Issue/PR 正文、AI 生成的评论、commit body 与 CHANGELOG 条目按 `CONTRIBUTING.md` 的“正文写作约定”写：完整叙述回答固定问题集、平实句子、少特殊符号、细节不进折叠区。开单与 PR 模板已内联固定小标题，Issue 模板的 `labels` 字段在创建时自动打 `type/*` 标签。
 - AI 标记只加在 issue 与 PR 的标题上，形式为 `[AI Generated][<类型>]` 前缀，见 `docs/agents/issue-tracker.md`。提交标题不加标记，评论不写署名。
@@ -137,8 +137,8 @@ make clean-tests
 
 ## Important Files
 
-- 组合根与入口：`e2m2e/__init__.py`、`e2m2e/api/facade.py`、`e2m2e/api/cli/main.py`、`e2m2e/api/mcp/server.py`、`e2m2e/api/sidecar/__init__.py`。
-- API 约定：`e2m2e/api/models/`、`e2m2e/api/config.py`、`e2m2e/api/execution.py`、`e2m2e/api/mcp/envelope.py`、`e2m2e/api/frames.py`、`e2m2e/api/mcp/worker.py`。
+- 入口与组合：`e2m2e/__init__.py`、`e2m2e/api/design_orbit.py`、`e2m2e/api/time_frame_system.py`、`e2m2e/api/toolset.py`、`e2m2e/api/cli/main.py`、`e2m2e/api/mcp/server.py`、`e2m2e/api/sidecar/__init__.py`。
+- API 约定：`e2m2e/api/models/`、`e2m2e/api/tooling.py`、`e2m2e/api/toolset.py`、`e2m2e/api/config.py`、`e2m2e/api/execution.py`、`e2m2e/api/mcp/envelope.py`、`e2m2e/api/frames.py`、`e2m2e/api/mcp/worker.py`。
 - 共享内核：`e2m2e/exceptions.py`、`e2m2e/status.py`、`e2m2e/integrators.py`、`e2m2e/spice_ext.py`。
 - 领域实现：`e2m2e/algorithm/design/design_orbit.py`、`algorithm/family/__init__.py`、`algorithm/dynamics/`、`algorithm/forces/`、`algorithm/transfer/`。数据和 catalog 在 `e2m2e/data/`。
 - Python 与 Rust 之间的边界：`crates/e2m2e-integrators/src/lib.rs`、`crates/e2m2e-integrators/build.rs`、`crates/e2m2e-integrators/abi-version.txt`、各 crate 的 `Cargo.toml`。

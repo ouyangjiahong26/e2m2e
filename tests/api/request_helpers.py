@@ -1,4 +1,4 @@
-"""对象化任务请求的测试构造器。"""
+"""对象化任务请求的测试构造器与独立任务函数调用辅助。"""
 
 from __future__ import annotations
 
@@ -6,7 +6,10 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from e2m2e.api.models import DesignOrbitRequest
+from e2m2e.api import control_orbit, design_orbit, orbit_propagation
+from e2m2e.api.catalog import Catalog
+from e2m2e.api.config import Config
+from e2m2e.api.models import ControlOrbitRequest, DesignOrbitRequest, PropagationRequest
 from e2m2e.api.serialization import invalid_params_orbit_error
 
 
@@ -26,10 +29,48 @@ def transfer_request(**params: Any) -> DesignOrbitRequest:
     return DesignOrbitRequest.model_validate({"kind": "transfer_design", **params})
 
 
-def transfer_design(facade: Any, *, progress_callback: Any = None, **params: Any) -> Any:
+def transfer_design(
+    *,
+    config: Config | None = None,
+    catalog: Catalog | None = None,
+    progress_callback: Any = None,
+    **params: Any,
+) -> Any:
     """测试辅助：经统一 design_orbit 入口提交转移设计任务。"""
     try:
         request = transfer_request(**params)
     except ValidationError as exc:
         raise invalid_params_orbit_error(str(exc)) from exc
-    return facade.design_orbit(request, progress_callback=progress_callback)
+    return design_orbit(
+        request,
+        config=config,
+        catalog=catalog,
+        progress_callback=progress_callback,
+    )
+
+
+def control_orbit_call(
+    *,
+    config: Config | None = None,
+    catalog: Catalog | None = None,
+    **params: Any,
+) -> Any:
+    """测试辅助：构造控制请求并调用顶层 control_orbit。"""
+    try:
+        request = ControlOrbitRequest(**params)
+    except ValidationError as exc:
+        raise invalid_params_orbit_error(str(exc)) from exc
+    return control_orbit(request, config=config, catalog=catalog)
+
+
+def orbit_propagation_call(
+    *,
+    config: Config | None = None,
+    **params: Any,
+) -> Any:
+    """测试辅助：构造传播请求并调用顶层 orbit_propagation。"""
+    try:
+        request = PropagationRequest(**params)
+    except ValidationError as exc:
+        raise invalid_params_orbit_error(str(exc)) from exc
+    return orbit_propagation(request, config=config)

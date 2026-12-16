@@ -5,13 +5,15 @@
 ## 最小调用
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import PropagationRequest, orbit_propagation
 
-result = Facade().orbit_propagation(
-    initial_state=[7000.0, 0.0, 0.0, 0.0, 7.5, 0.0],
-    epoch="2027-08-02T00:00:00",
-    duration=6.0 * 3600.0,
-    output_step=60.0,
+result = orbit_propagation(
+    PropagationRequest(
+        initial_state=[7000.0, 0.0, 0.0, 0.0, 7.5, 0.0],
+        epoch="2027-08-02T00:00:00",
+        duration=6.0 * 3600.0,
+        output_step=60.0,
+    )
 )
 print(result.status.name, result.cause.name, result.n_points)
 print(result.final_state)
@@ -43,9 +45,14 @@ print(result.final_state)
 设计响应的 `force_config` 与 `initial_state` 可以直接复用，几何与力模型都和设计时一致：
 
 ```python
-from e2m2e.api import DesignOrbitRequest, Facade
+from e2m2e.api import (
+    DesignOrbitRequest,
+    PropagationRequest,
+    design_orbit,
+    orbit_propagation,
+)
 
-nominal = Facade().design_orbit(
+nominal = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
@@ -62,12 +69,14 @@ nominal = Facade().design_orbit(
     )
 ).members[0].orbit
 
-extended = Facade().orbit_propagation(
-    initial_state=nominal.initial_state,
-    epoch="2024-01-01T00:00:00",
-    duration=14.0 * 86400.0,
-    force_config=nominal.force_config,   # 同一套力模型
-    output_step=600.0,
+extended = orbit_propagation(
+    PropagationRequest(
+        initial_state=nominal.initial_state,
+        epoch="2024-01-01T00:00:00",
+        duration=14.0 * 86400.0,
+        force_config=nominal.force_config,   # 同一套力模型
+        output_step=600.0,
+    )
 )
 ```
 
@@ -208,11 +217,13 @@ a_th / a_srp = (8/3) (alpha_s / C_r) (DeltaT / T0) eta
 `direction="backward"` 时从 `epoch` 向过去传播，`duration` 仍是正的时长幅值，轨迹终止于 `epoch - duration`。星历表按积分次序排列，时刻递减。
 
 ```python
-past = Facade().orbit_propagation(
-    initial_state=nominal.initial_state,
-    epoch="2024-01-01T00:00:00",
-    duration=3.0 * 86400.0,
-    direction="backward",
+past = orbit_propagation(
+    PropagationRequest(
+        initial_state=nominal.initial_state,
+        epoch="2024-01-01T00:00:00",
+        duration=3.0 * 86400.0,
+        direction="backward",
+    )
 )
 ```
 
@@ -240,7 +251,7 @@ past = Facade().orbit_propagation(
 ## 失败处理
 
 - `initial_state` 形状不对、`duration` 非正、`direction` 非法：请求校验或算法层直接报错。
-- 传播过程中步长塌缩等确定性失败：`Facade` 边界抛 `OrbitError`，错误码 `PROPAGATION_FAILED`，`details` 带传播诊断字段与异常类型名。
+- 传播过程中步长塌缩等确定性失败：`orbit_propagation` 边界抛 `OrbitError`，错误码 `PROPAGATION_FAILED`，`details` 带传播诊断字段与异常类型名。
 - 内核缺失：报错列出缺失文件与查找目录。
 - 扩展缺失：`RustExtensionUnavailableError`，执行 `make dev`。
 

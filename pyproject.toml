@@ -110,7 +110,7 @@ markers = [
     "force: 力模型：PointMass/third-body/SRP/drag 计算与配置",
     "data: 数据层：内核/帧/类型/IO/模板 + 坐标转换",
     "orchestration: 算法编排（层3）：族/转移/设计/校正/站保/流形",
-    "interface: 接口（层4）：Facade/MCP/CLI/Pydantic 模型",
+    "interface: 接口（层4）：公开入口/MCP/CLI/Pydantic 模型",
     "aux: 工具/辅助：logging/format/架构元测试",
 ]
 

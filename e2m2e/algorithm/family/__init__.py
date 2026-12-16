@@ -9,7 +9,7 @@
 本包（#748 消除分层倒置）。初猜函数经 PEP 562 ``__getattr__`` 惰性导出，
 保持包初始化轻量。
 
-``design_*_family`` 是面向 Facade 的多成员生成入口，返回带状态三元组的
+``design_*_family`` 是面向轨道设计任务的多成员生成入口，返回带状态三元组的
 ``FamilyGenerationResult``。成功结果中的 ``family`` 是 ``OrbitFamily``。
 """
 

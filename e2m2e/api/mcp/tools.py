@@ -1,8 +1,8 @@
-"""MCP 工具注册：由 Facade 方法自动派生。
+"""MCP 工具注册：由独立工具提供者自动派生。
 
-纯派生 + 元数据标记：MCP 工具 = Facade 方法全集，凡
-``mcp_exposed=True`` 的方法都注册。清单单一来源是 ``tool_inventory()``，
-本模块只使用它，不维护第二份清单。
+纯派生 + 元数据标记：凡带 ``mcp_exposed=True`` 的顶层函数或接口类方法都
+注册。清单单一来源是 ``tool_inventory()``，本模块只使用它，不维护第二份
+工具列表。
 
 placeholder 状态的工具不注册：Agent 不应调到空实现，待其状态变为
 implemented 后由清单单一来源自动出现在 server 上。
@@ -12,12 +12,9 @@ from __future__ import annotations
 
 import dataclasses
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from ..facade import resolve_tool_method, tool_inventory
-
-if TYPE_CHECKING:
-    pass
+from ..tooling import resolve_tool, tool_inventory
 
 __all__ = ["ToolSpec", "tool_spec", "tool_specs"]
 
@@ -32,34 +29,32 @@ class ToolSpec:
     method: Callable[..., Any]
 
 
-def tool_spec(facade: Any, name: str) -> ToolSpec | None:
+def tool_spec(providers: Any, name: str) -> ToolSpec | None:
     """单个工具的规格：按需构造 schema，不重建全量清单（#601）。
 
-    属主解析跨暴露类（单一入口
-    :func:`~e2m2e.api.facade.resolve_tool_method`）。无 ``exposed_apis`` 的
-    单一对象（测试桩）按自身解析。未知工具或 placeholder 返回 None。
+    属主解析覆盖顶层函数与独立接口类实例。未知工具或 placeholder 返回 None。
     placeholder 不注册，调用它与调用未知工具同义。
     """
-    attr = resolve_tool_method(facade, name)
+    attr = resolve_tool(providers, name)
     if attr is None or attr.tool_status != "implemented":
         return None
     return _build_spec(attr, name)
 
 
-def tool_specs(facade: Any) -> list[ToolSpec]:
-    """由暴露类纯派生工具规格（placeholder 不注册）。"""
+def tool_specs(providers: Any) -> list[ToolSpec]:
+    """由独立工具提供者纯派生工具规格（placeholder 不注册）。"""
     return [
-        _build_spec(_resolve_method(facade, info.name), info.name)
-        for info in tool_inventory(facade)
+        _build_spec(_resolve_method(providers, info.name), info.name)
+        for info in tool_inventory(providers)
         if info.status == "implemented"
     ]
 
 
-def _resolve_method(facade: Any, name: str) -> Any:
-    """把清单条目解析为属主实例上的绑定方法。无属主是清单与实现不同源的信号。"""
-    attr = resolve_tool_method(facade, name)
+def _resolve_method(providers: Any, name: str) -> Any:
+    """把清单条目解析为顶层函数或绑定方法。无属主是清单与实现不同源的信号。"""
+    attr = resolve_tool(providers, name)
     if attr is None:  # pragma: no cover - 清单与方法同源，防御分支
-        raise LookupError(f"tool_inventory 条目无属主：{name}")
+        raise LookupError(f"工具清单条目无属主：{name}")
     return attr
 
 

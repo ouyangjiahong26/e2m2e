@@ -1,4 +1,4 @@
-"""长任务进度回调测试（#576 Phase 1）：Facade 进度形参 + 语义。
+"""长任务进度回调测试（#576 Phase 1）：design_orbit 进度形参 + 语义。
 
 进度回调的约定：``progress_callback(fraction, message=None)``，fraction in [0, 1]
 单调不减（0 = 开始，1 = 完成）。WSB 后端把既有网格 delta 回调映射到
@@ -15,7 +15,7 @@ import pytest
 
 from api.request_helpers import orbit_family_request as _orbit_family_request
 from api.request_helpers import transfer_design as _transfer
-from e2m2e.api.facade import Facade
+from e2m2e.api import design_orbit
 from e2m2e.status import ConvergenceState, FailureCause
 
 pytestmark = pytest.mark.interface
@@ -69,7 +69,6 @@ class TestTransferDesignProgress:
         seen: list[tuple[float, str | None]] = []
 
         _transfer(
-            Facade(),
             transfer_type="weak_stability_boundary",
             tli_epoch=2460800.5,
             target_ephemeris=[[1.0] * 6],
@@ -89,7 +88,7 @@ class TestTransferDesignProgress:
         received = _patch_transfer_orbit(monkeypatch, deltas=[])
 
         response = _transfer(
-            Facade(), transfer_type="hohmann", tli_epoch=2460800.5, target_orbit_radius_km=384405.0
+            transfer_type="hohmann", tli_epoch=2460800.5, target_orbit_radius_km=384405.0
         )
 
         assert response.status is ConvergenceState.CONVERGED
@@ -103,7 +102,6 @@ class TestTransferDesignProgress:
             raise RuntimeError("observer boom")
 
         response = _transfer(
-            Facade(),
             transfer_type="weak_stability_boundary",
             tli_epoch=2460800.5,
             target_ephemeris=[[1.0] * 6],
@@ -117,7 +115,6 @@ class TestTransferDesignProgress:
         seen: list[float] = []
 
         _transfer(
-            Facade(),
             transfer_type="hohmann",
             tli_epoch=2460800.5,
             target_orbit_radius_km=384405.0,
@@ -165,7 +162,7 @@ class TestFamilyGenerationProgress:
         )
         seen: list[float] = []
 
-        Facade().design_orbit(
+        design_orbit(
             _orbit_family_request(orbit_type="dro", n_orbits=2),
             progress_callback=lambda fraction, message=None: seen.append(fraction),
         )
@@ -189,6 +186,6 @@ class TestFamilyGenerationProgress:
             ),
         )
 
-        response = Facade().design_orbit(_orbit_family_request(orbit_type="dro", n_orbits=2))
+        response = design_orbit(_orbit_family_request(orbit_type="dro", n_orbits=2))
 
         assert response.status is ConvergenceState.CONVERGED

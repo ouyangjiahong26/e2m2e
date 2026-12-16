@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import pytest
 
-from e2m2e.api import Facade
-from e2m2e.api.facade import tool_inventory
+from e2m2e.api import default_tool_providers
+from e2m2e.api.tooling import tool_inventory
 
 pytestmark = pytest.mark.aux
 
@@ -19,7 +19,7 @@ def test_every_request_field_has_description():
     """工具面每个请求模型的每个字段都有非空 description。"""
     missing: list[str] = []
     models = 0
-    for tool in tool_inventory(Facade()):
+    for tool in tool_inventory(default_tool_providers()):
         request_model = tool.request_model
         if request_model is None:
             continue

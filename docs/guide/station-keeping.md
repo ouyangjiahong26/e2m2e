@@ -15,13 +15,20 @@
 import tempfile
 from pathlib import Path
 
-from e2m2e.api import DesignOrbitRequest, Facade
+from e2m2e.api import (
+    Catalog,
+    ControlOrbitRequest,
+    DesignOrbitRequest,
+    control_orbit,
+    design_orbit,
+)
 from e2m2e.api.config import Config
 
 catalog_dir = Path(tempfile.mkdtemp(prefix="e2m2e-sk-"))
-facade = Facade(Config(catalog_dir=str(catalog_dir), catalog_enabled=True))
+config = Config(catalog_dir=str(catalog_dir), catalog_enabled=True)
+catalog = Catalog(config)
 
-nominal = facade.design_orbit(
+nominal = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
@@ -36,18 +43,24 @@ nominal = facade.design_orbit(
                 "output_step": 3600.0,
             },
         }
-    )
+    ),
+    config=config,
+    catalog=catalog,
 ).members[0].orbit
 
-control = facade.control_orbit(
-    input_record_id=nominal.record_id,
-    control_mode=1,
-    control_interval=5.0,
-    feedback_arc=5.0,
-    num_controls=6,
-    num_monte_carlo=5,
-    output_step=3600.0,
-    mu=nominal.mu,
+control = control_orbit(
+    ControlOrbitRequest(
+        input_record_id=nominal.record_id,
+        control_mode=1,
+        control_interval=5.0,
+        feedback_arc=5.0,
+        num_controls=6,
+        num_monte_carlo=5,
+        output_step=3600.0,
+        mu=nominal.mu,
+    ),
+    config=config,
+    catalog=catalog,
 )
 print(control.status.name, control.cause.name, control.num_failed)
 print(control.sk_statistic["rows"])
@@ -106,6 +119,6 @@ print(control.record_id)
 - 库未配置：`CATALOG_NOT_CONFIGURED`，设 `E2M2E_CATALOG_DIR` 或在 `Config` 里给 `catalog_dir`。
 - 反馈弧段超出可传播范围：抛 `CONTROL_FAILED`，`message` 带失败样本的状态与弧长。
 - 保持不可行：返回状态三元组，`INFEASIBLE` 或 `FAILED` 配原因码与 `message`，`num_failed` 统计失败样本。
-- 角动量管理模式缺 `engine_layout`：算法层报 `ValueError`，`Facade` 边界改写为 `CONTROL_FAILED`，`message` 指明模式与缺失的布局参数。
+- 角动量管理模式缺 `engine_layout`：算法层报 `ValueError`，`control_orbit` 边界改写为 `CONTROL_FAILED`，`message` 指明模式与缺失的布局参数。
 
 下一步：[转移设计](/guide/transfer.html)。

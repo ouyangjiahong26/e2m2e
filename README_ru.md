@@ -17,7 +17,7 @@
 
 e2m2e — это набор инструментов для окололунного пространства, содержащий алгоритмы, необходимые для различных задач в окололунном пространстве. Для любой задачи в окололунном пространстве нужные алгоритмы и возможности можно найти в e2m2e и объединить по задаче, реализовав их стабильно и с высокой точностью.
 
-Основной вход это `Facade`. Тот же набор инструментов доступен через CLI, MCP и GUI sidecar. Все четыре входа используют один список инструментов и один набор моделей запроса, поэтому описания параметров не ведутся отдельно.
+Публичные точки входа организованы по задачам и возможностям. Для проектирования орбит используется `design_orbit`, для распространения орбит `orbit_propagation`, для поддержания орбит `control_orbit`, для преобразования времени и систем отсчёта `TimeFrameSystem`, для каталога орбит `Catalog`. Тот же набор инструментов доступен через CLI, MCP и GUI sidecar. Все четыре входа используют один список инструментов и один набор моделей запроса, поэтому описания параметров не ведутся отдельно.
 
 ## Область применения
 
@@ -67,9 +67,9 @@ scoop install make
 Следующий вызов проектирует окололунную орбиту Halo у точки L2 и прогнозирует её на 7 суток:
 
 ```python
-from e2m2e.api import DesignOrbitRequest, Facade
+from e2m2e.api import DesignOrbitRequest, design_orbit
 
-result = Facade().design_orbit(
+result = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
@@ -97,24 +97,24 @@ print(orbit.initial_state)
 
 | Задача | Вход |
 | --- | --- |
-| Проектирование одной орбиты | `Facade.design_orbit` |
-| Генерация, сканирование и запрос семейств орбит | `Facade.design_orbit`, `Catalog.catalog_query` |
-| Прогнозирование орбиты | `Facade.orbit_propagation` |
-| Проектирование перелёта | `Facade.design_orbit` |
-| Моделирование удержания орбиты | `Facade.control_orbit` |
-| Преобразование координат и времени | `Facade.spacetime_transform` |
+| Проектирование одной орбиты | `design_orbit` |
+| Генерация, сканирование и запрос семейств орбит | `design_orbit`, `Catalog.catalog_query` |
+| Прогнозирование орбиты | `orbit_propagation` |
+| Проектирование перелёта | `design_orbit` |
+| Моделирование удержания орбиты | `control_orbit` |
+| Преобразование координат и времени | `TimeFrameSystem` |
 
-Полный список инструментов порождает `tool_inventory(Facade())`. Не ведите второй фиксированный список у вызывающего кода. Модели запроса инструментов порождают справку CLI и схему MCP.
+Полный список инструментов порождает `tool_inventory(default_tool_providers())`. Не ведите второй фиксированный список у вызывающего кода. Модели запроса инструментов порождают справку CLI и схему MCP.
 
 ## Как вызывать
 
 ### Python API
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import valid_ranges
 
-facade = Facade()
-result = facade.valid_ranges()
+result = valid_ranges()
+print(result.status.name)
 ```
 
 ### CLI

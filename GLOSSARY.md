@@ -22,11 +22,16 @@
 1. `data`：常数、历表、坐标系与数据模型
 2. `numerical`：底层数值方法与积分器核心，由 Rust crate 实现（`crates/`），Python 侧入口为 `e2m2e.integrators`
 3. `algorithm`：动力学与力模型编排、轨道族、微分修正、转移等算法
-4. `api`：Facade 门面与 MCP 协议接口
+4. `api`：任务入口、独立接口类与 MCP 协议接口
 5. `tools`：日志、格式化与可视化辅助
 
-### 门面（Facade）
-接口层的任务级入口类：只承载任务级方法。与轨道库类共同构成暴露的接口类集合。工具清单经 exposed_apis 跨类扫描。
+### 任务入口（Task entry）
+接口层按地月空间任务提供的顶层函数，例如 `design_orbit`、`orbit_propagation`、`control_orbit`、`valid_ranges`。任务入口显式接收独立能力对象或由传输层注入运行配置，不经过统一门面类。
+_避免_：Facade、门面类、统一入口类
+
+### 时空系统（TimeFrameSystem）
+独立构造的接口层顶层类，中文名为时空系统。它统一承载时间系统与参考坐标系统，负责两者耦合的状态与时间转换。首批方法覆盖会合系、EPPR 与 J2000 的六维状态转换，以及 GCRS 与 EBCRS 的三维位置转换。
+_避免_：Spacetime、时空转换类、时间系统与坐标系统两个独立接口对象
 
 ### 地月空间工具集（Cislunar toolset）
 e2m2e 的产品定位。仓库承载地月空间各类任务所需的算法，任务发生在地月空间时所需的算法和能力应能在仓库中找到并按任务组合，以稳定、高保真的方式实现。不属于地月空间任务的能力由独立仓库承载，例如地月空间分区分析见 `e2m2e-spatiography`，HJB 与水平集工具链见 `e2m2e-hjb`，行星际借力与低推力预设计见 `e2m2e-interplanetary`。
@@ -63,7 +68,7 @@ _避免_：通道、channel、消费、consume
 _避免_：把没有机器检查的评审约定叫门禁
 
 ### 工具面（Tool surface）
-由接口类的暴露方法派生、在 MCP、CLI 与 sidecar 上呈现的工具清单。清单的唯一来源是 `e2m2e/api/facade.py` 的暴露方法。
+由独立任务函数与接口类的暴露成员派生、在 MCP、CLI 与 sidecar 上呈现的工具清单。清单的唯一来源是 `e2m2e/api/tooling.py` 的 `tool_inventory` 与 `e2m2e/api/toolset.py` 的独立工具提供者集合。
 
 ### 结果文件（Result files）
 一次计算写出的数据文件。研究脚本的结果文件带 manifest 与校验和。
@@ -187,7 +192,7 @@ _避免_：“族记录”、容器、“打捆”
 ## 轨道设计与族生成
 
 ### 轨道设计任务（Orbit design task）
-`Facade.design_orbit` 接受的带 `kind` 字段的设计任务对象，覆盖驻留单轨设计、驻留轨道族延拓、参数扫描、转移轨道设计与相对运动轨道设计。每种任务使用独立请求模型，轨道形状参数按族建模，转移形状参数按转移类型建模，公共时间窗口与高级设置分别放入 `window` 与 `advanced`。任务结果共享状态三元组、成员列表与任务摘要。
+`design_orbit` 接受的带 `kind` 字段的设计任务对象，覆盖驻留单轨设计、驻留轨道族延拓、参数扫描、转移轨道设计与相对运动轨道设计。每种任务使用独立请求模型，轨道形状参数按族建模，转移形状参数按转移类型建模，公共时间窗口与高级设置分别放入 `window` 与 `advanced`。任务结果共享状态三元组、成员列表与任务摘要。
 _避免_：设计请求、轨道任务容器
 
 ### 设计成员（Design member）
@@ -234,7 +239,7 @@ Lyapunov 族的垂直临界分岔点继承面内振幅。分类按上述起链�
 _避免_：垂直轨道（与极轨环月轨道混淆）、vertical 与 axial 混称
 
 ### 椭圆冻结轨道（Elliptical Lunar Frozen Orbit）
-环月高偏心、高倾角椭圆轨道，近月点低，平均根数在月球非球形引力与地球第三体摄动下长期近乎不变，维持代价低。设计入口为 `design_orbit(orbit_type="elliptical_lunar_frozen_orbit")`，按经典根数加全摄动传播，输出月心根数漂移统计。分类中取 `orbit_class=elliptical_lunar_frozen_orbit`，不属于周期族标签。
+环月高偏心、高倾角椭圆轨道，近月点低，平均根数在月球非球形引力与地球第三体摄动下长期近乎不变，维持代价低。设计入口为 `design_orbit`，请求的 `orbit_type` 取 `elliptical_lunar_frozen_orbit`，按经典根数加全摄动传播，输出月心根数漂移统计。分类中取 `orbit_class=elliptical_lunar_frozen_orbit`，不属于周期族标签。
 _避免_：“月球冻结轨道”（范围过宽，也指圆冻结轨道）、ELFO 冻结轨道（缩写未展开）
 
 ### 三角平动点李萨如轨道（Triangular-point Lissajous orbit）

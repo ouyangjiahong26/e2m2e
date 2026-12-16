@@ -6,13 +6,14 @@ separate cspice pool used only for kernel
 registration and validation, so its kernel state is not shared with the
 Python spiceypy instance. Kernel load/unload and the ephemeris-cache switches
 have to reach ``spice_furnsh``/``spice_unload``/``enable_ephem_cache``/
-``disable_ephem_cache`` without routing through the numerics facade
+``disable_ephem_cache`` without routing through the numeric-layer wrapper
 ``e2m2e.integrators``, which sits above this leaf and would invert the
 layer direction. This package-root leaf is the permitted call path: importable by
 every layer, importing no layer itself. It also owns the extension ABI
-gate shared with the facade, ``_check_rust_abi``/``_abi_ok``, and a
-``require_rust_extension`` checking its own module-level symbols. The facade
-keeps a thin shell with the same behaviour, checking facade globals.
+gate shared with ``e2m2e.integrators``, ``_check_rust_abi``/``_abi_ok``, and a
+``require_rust_extension`` checking its own module-level symbols. The
+integrators module keeps a thin shell with the same behaviour, checking its own
+globals.
 """
 # ruff: noqa: F821, F822
 
