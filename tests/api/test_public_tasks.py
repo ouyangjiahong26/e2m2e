@@ -681,6 +681,38 @@ class TestToolFailureExceptionDetails:
         assert env["error"]["details"] == {"exception": expected_name}
         assert "shape mismatch" in env["error"]["message"]
 
+    def test_transfer_not_implemented_keeps_exception_type(self, monkeypatch):
+        import e2m2e.algorithm.transfer as transfer_module
+
+        def fail_transfer(*args, **kwargs):
+            raise NotImplementedError("转移路径未实现")
+
+        monkeypatch.setattr(transfer_module, "transfer_orbit", fail_transfer)
+        with pytest.raises(OrbitError) as exc_info:
+            _transfer(
+                transfer_type="hohmann",
+                tli_epoch="2025-06-21T11:00:00",
+                target_orbit_radius_km=42164.0,
+            )
+        assert exc_info.value.code == "NOT_IMPLEMENTED"
+        assert exc_info.value.details == {"exception": "NotImplementedError"}
+
+    def test_propagation_not_implemented_keeps_exception_type(self, monkeypatch):
+        import e2m2e.algorithm.propagation as propagation_module
+
+        def fail_propagation(*args, **kwargs):
+            raise NotImplementedError("传播路径未实现")
+
+        monkeypatch.setattr(propagation_module, "propagate_orbit", fail_propagation)
+        with pytest.raises(OrbitError) as exc_info:
+            orbit_propagation_call(
+                initial_state=[7000.0, 0.0, 0.0, 0.0, 7.5, 0.0],
+                epoch="2024-01-01T00:00:00",
+                duration=3600.0,
+            )
+        assert exc_info.value.code == "NOT_IMPLEMENTED"
+        assert exc_info.value.details == {"exception": "NotImplementedError"}
+
     def test_exception_own_details_survive_rewrite(self, monkeypatch):
         import e2m2e.algorithm.design as design_module
         from e2m2e.api.mcp import envelope

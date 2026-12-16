@@ -127,6 +127,7 @@ class TimeFrameSystem:
                 str(exc),
                 status=ConvergenceState.FAILED,
                 cause=FailureCause.BACKEND_FAILURE,
+                details={"exception": type(exc).__name__},
             ) from exc
         except Exception as exc:
             raise tool_failure_orbit_error(exc, "TRANSFORM_FAILED") from exc

@@ -187,6 +187,27 @@ def test_conversion_errors_are_mapped_to_tool_failure(monkeypatch) -> None:
     assert exc_info.value.details == {"exception": "ValueError"}
 
 
+def test_not_implemented_conversion_error_carries_exception_details(monkeypatch) -> None:
+    system = TimeFrameSystem()
+
+    class _NotImplemented:
+        def batch_synodic_to_j2000(self, states, times, et0):
+            raise NotImplementedError("转换后端未实现")
+
+    monkeypatch.setattr(system, "_synodic_converter", lambda: _NotImplemented())
+    monkeypatch.setattr(system, "_characteristic_time", lambda: 1.0)
+    with pytest.raises(OrbitError) as exc_info:
+        system.synodic_to_j2000(
+            SynodicToJ2000Request(
+                states=[[1.0] * 6],
+                times=[0.0],
+                et0_jd=2459000.0,
+            )
+        )
+    assert exc_info.value.code == "NOT_IMPLEMENTED"
+    assert exc_info.value.details == {"exception": "NotImplementedError"}
+
+
 @pytest.mark.spice
 @requires_spice
 def test_synodic_j2000_roundtrip() -> None:

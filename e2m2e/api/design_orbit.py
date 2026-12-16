@@ -1400,6 +1400,7 @@ def _run_transfer_task(
             str(exc),
             status=ConvergenceState.FAILED,
             cause=FailureCause.BACKEND_FAILURE,
+            details={"exception": type(exc).__name__},
         ) from exc
     except Exception as exc:
         raise tool_failure_orbit_error(exc, "TRANSFER_FAILED") from exc

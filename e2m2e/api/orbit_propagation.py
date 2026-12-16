@@ -75,6 +75,7 @@ def orbit_propagation(
             str(exc),
             status=ConvergenceState.FAILED,
             cause=FailureCause.BACKEND_FAILURE,
+            details={"exception": type(exc).__name__},
         ) from exc
     except Exception as exc:
         status, cause, message = exception_triplet(exc)

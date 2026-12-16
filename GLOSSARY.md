@@ -26,7 +26,7 @@
 5. `tools`：日志、格式化与可视化辅助
 
 ### 任务入口（Task entry）
-接口层按地月空间任务提供的顶层函数，例如 `design_orbit`、`orbit_propagation`、`control_orbit` 与 `valid_ranges`。任务入口显式接收独立能力对象或由传输层注入运行配置，不经过统一门面类。
+接口层按地月空间任务提供的顶层函数，例如 `design_orbit`、`orbit_propagation`、`control_orbit`、`valid_ranges`。任务入口显式接收独立能力对象或由传输层注入运行配置，不经过统一门面类。
 _避免_：Facade、门面类、统一入口类
 
 ### 时空系统（TimeFrameSystem）
@@ -239,7 +239,7 @@ Lyapunov 族的垂直临界分岔点继承面内振幅。分类按上述起链�
 _避免_：垂直轨道（与极轨环月轨道混淆）、vertical 与 axial 混称
 
 ### 椭圆冻结轨道（Elliptical Lunar Frozen Orbit）
-环月高偏心、高倾角椭圆轨道，近月点低，平均根数在月球非球形引力与地球第三体摄动下长期近乎不变，维持代价低。设计入口为 `design_orbit(orbit_type="elliptical_lunar_frozen_orbit")`，按经典根数加全摄动传播，输出月心根数漂移统计。分类中取 `orbit_class=elliptical_lunar_frozen_orbit`，不属于周期族标签。
+环月高偏心、高倾角椭圆轨道，近月点低，平均根数在月球非球形引力与地球第三体摄动下长期近乎不变，维持代价低。设计入口为 `design_orbit`，请求的 `orbit_type` 取 `elliptical_lunar_frozen_orbit`，按经典根数加全摄动传播，输出月心根数漂移统计。分类中取 `orbit_class=elliptical_lunar_frozen_orbit`，不属于周期族标签。
 _避免_：“月球冻结轨道”（范围过宽，也指圆冻结轨道）、ELFO 冻结轨道（缩写未展开）
 
 ### 三角平动点李萨如轨道（Triangular-point Lissajous orbit）

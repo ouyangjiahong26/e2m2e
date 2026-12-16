@@ -1,6 +1,6 @@
 # 坐标转换
 
-`TimeFrameSystem` 是独立构造的时空系统类，统一承载时间系统与参考坐标系统，提供会合系、EPPR（星历脉动旋转系）、J2000、GCRS 与 EBCRS 之间的六种耦合转换。GCRS 与 EBCRS 的转换由 `r2s2` 与 `calcephpy` 完成，二者是包的硬依赖，许可证声明见 `NOTICE`。转移设计的目标星历与设计结果的复核都靠它统一坐标与单位的约定。
+`TimeFrameSystem` 是独立构造的时空系统类，统一承载时间系统与参考坐标系统，提供会合系、EPPR（星历脉动旋转系）、J2000、GCRS、EBCRS 之间的六种耦合转换。GCRS 与 EBCRS 的转换由 `r2s2` 与 `calcephpy` 完成，二者是包的硬依赖，许可证声明见 `NOTICE`。转移设计的目标星历与设计结果的复核都靠它统一坐标与单位的约定。
 
 ## 最小调用
 
@@ -32,9 +32,9 @@ print(result.states)
 | `gcrs_to_ebcrs` | 地心 GCRS 三维位置，km，JD_TT | EBCRS 三维位置，km，JD_TDB |
 | `ebcrs_to_gcrs` | EBCRS 三维位置，km，JD_TDB | 地心 GCRS 三维位置，km，JD_TT |
 
-会合系与 EPPR 的四个请求使用 `states`、`times` 与 `et0_jd`。`states` 每项为 `[x, y, z, vx, vy, vz]`，`times` 是相对 `et0_jd`（JD_TDB）的无量纲时间。输出状态对应绝对 `times_jd_tdb`。
+会合系与 EPPR 的四个请求使用 `states`、`times`、`et0_jd`。`states` 每项为 `[x, y, z, vx, vy, vz]`，`times` 是相对 `et0_jd`（JD_TDB）的无量纲时间。输出状态对应绝对 `times_jd_tdb`。
 
-GCRS 与 EBCRS 的两个请求使用 `positions`、对应方向的绝对儒略日时间与必需的单文件 `ephemeris_path`。`positions` 每项为 `[x, y, z]`，单位 km。
+GCRS 与 EBCRS 的两个请求使用 `positions`、对应方向的绝对儒略日时间、必需的单文件 `ephemeris_path`。`positions` 每项为 `[x, y, z]`，单位 km。
 
 ## 单位与原点的区别
 
