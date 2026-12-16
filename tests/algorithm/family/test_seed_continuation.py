@@ -192,6 +192,70 @@ def test_seed_walk_heads_to_window_and_uses_independent_step_budget(
     assert calls[-1][0] > 1
 
 
+def test_seed_walk_keeps_scanning_after_leaving_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from e2m2e.algorithm.family import seed_continuation
+
+    dynamics = CR3BPDynamics(earth_moon_system())
+    seed = Orbit(
+        states=np.array([[10.0, 0.0, 0.0, 0.0, 0.0, 0.0]]),
+        times=np.array([0.0]),
+        system=dynamics.system,
+    )
+    seed.period = 1.0
+    seed.parameters = {"libration_point": 4}
+    plan = seed_continuation._SeedPlan(
+        planar=True,
+        step_size=0.1,
+        measure=lambda _dynamics, orbit: float(orbit.states[0, 0]),
+        direction="increase-x0",
+        desired_sign=0,
+        low=10.0,
+        high=20.0,
+    )
+    sequence = [11.0, 25.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0]
+    offset = 0
+
+    def fake_call_pal(_dynamics, current, _plan, n_additional, _direction):
+        nonlocal offset
+        chunk = sequence[offset : offset + n_additional]
+        offset += len(chunk)
+        states = [current.states[0].copy()]
+        for value in chunk:
+            state = np.zeros(6)
+            state[0] = value
+            states.append(state)
+        return SimpleNamespace(
+            states=states,
+            periods=[1.0] * len(states),
+            closure_errors=[0.0] * len(states),
+            status=ConvergenceState.CONVERGED,
+            cause=FailureCause.NONE,
+            message="ok",
+        )
+
+    monkeypatch.setattr(seed_continuation, "_build_plan", lambda *args, **kwargs: plan)
+    monkeypatch.setattr(seed_continuation, "_call_pal", fake_call_pal)
+
+    result = continue_family_from_seed(
+        "short_period_orbit",
+        seed,
+        libration_point=4,
+        n_orbits=4,
+        dynamics=dynamics,
+    )
+
+    assert result.status is ConvergenceState.CONVERGED
+    assert result.generated_members == 4
+    assert [float(orbit.states[0, 0]) for orbit in result.family.orbits] == [
+        10.0,
+        11.0,
+        12.0,
+        13.0,
+    ]
+
+
 @pytest.mark.parametrize("key", ["libration_point", "collinear_point", "point"])
 def test_seed_continuation_rejects_mismatched_libration_point(key: str) -> None:
     dynamics = CR3BPDynamics(earth_moon_system())

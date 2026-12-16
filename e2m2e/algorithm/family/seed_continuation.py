@@ -499,7 +499,7 @@ def _walk_direction(
         remaining = needed - len(candidates)
         batch = min(
             step_budget - steps_used,
-            max(remaining, 32 if not entered_window else 1),
+            max(remaining, 8 if entered_window else 32),
         )
         raw = _call_pal(dynamics, current, plan, batch, direction)
         if raw.status is not ConvergenceState.CONVERGED and failure is None:
@@ -507,7 +507,6 @@ def _walk_direction(
         produced = len(raw.states) - 1
         if produced <= 0:
             break
-        passed_window = False
         for index in range(1, len(raw.states)):
             raw_member = _member_from_pal(
                 raw.states[index],
@@ -521,9 +520,6 @@ def _walk_direction(
                 member = _normalize_period_doubled_member(dynamics, member, family_type)
             measure = plan.measure(dynamics, member)
             inside = _in_window(measure, plan.low, plan.high)
-            if entered_window and not inside:
-                passed_window = True
-                break
             if not inside:
                 continue
             entered_window = True
@@ -536,8 +532,7 @@ def _walk_direction(
                 break
         steps_used += produced
         if (
-            passed_window
-            or len(candidates) >= needed
+            len(candidates) >= needed
             or raw.status is not ConvergenceState.CONVERGED
             or produced < batch
         ):
