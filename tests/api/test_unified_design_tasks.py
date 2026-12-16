@@ -541,6 +541,99 @@ def test_family_start_rejects_mismatched_libration_point(tmp_path) -> None:
         facade.design_orbit(DesignOrbitRequest.model_validate(lissajous_request))
     assert member_error.value.code == "INVALID_PARAMS"
 
+    lissajous_seed = {
+        "source": "design_result",
+        "orbit_type": "lissajous",
+        "states": member.states.tolist(),
+        "times": member.times.tolist(),
+        "period": 2.0,
+        "parameters": {
+            "collinear_point": 1,
+            "amplitude_in_km": 1000.0,
+            "amplitude_out_km": 2000.0,
+            "phase_in": 0.1,
+            "phase_out": 0.2,
+        },
+    }
+    collinear_request = {
+        "kind": "orbit_family",
+        "orbit_type": "lissajous",
+        "libration_point": 2,
+        "amplitude_in_km": 1000.0,
+        "amplitude_out_km": 2000.0,
+        "n_orbits": 2,
+        "start": lissajous_seed,
+    }
+    with pytest.raises(OrbitError, match=r"L1.*L2") as collinear_error:
+        facade.design_orbit(DesignOrbitRequest.model_validate(collinear_request))
+    assert collinear_error.value.code == "INVALID_PARAMS"
+
+
+def test_single_lissajous_design_preserves_seed_parameters() -> None:
+    from e2m2e.algorithm.family.orbits.lissajous import design_lissajous
+    from e2m2e.api.facade import _design_result_to_details, _single_design_response
+
+    orbit = design_lissajous(1, 1000.0, 2000.0, 0.1, 0.2)
+    result = SimpleNamespace(
+        orbit_type="lissajous",
+        epoch_utc="2024-01-01T00:00:00.000",
+        duration_day=1.0,
+        output_step_sec=3600.0,
+        initial_state=np.zeros(6),
+        ephemeris=None,
+        cr3bp_orbit=orbit,
+        cr3bp_jacobi=3.0,
+        correction=None,
+        force_config={},
+        status=ConvergenceState.CONVERGED,
+        cause=FailureCause.NONE,
+        message="ok",
+        correction_method="two_level",
+        orbit_class=None,
+        drift_e=None,
+        drift_aop_deg=None,
+        drift_rp_km=None,
+        secular_aop_rate_deg_per_year=None,
+    )
+    details = _design_result_to_details(result)
+    assert details.parameters["amplitude_in_km"] == pytest.approx(1000.0)
+    assert details.parameters["collinear_point"] == 1
+
+    response = _single_design_response(details)
+    member = response.members[0]
+    assert member.parameters["amplitude_in_km"] == pytest.approx(1000.0)
+    assert member.parameters["collinear_point"] == 1
+
+    family_request = DesignOrbitRequest.model_validate(
+        {
+            "kind": "orbit_family",
+            "orbit_type": "lissajous",
+            "libration_point": 1,
+            "amplitude_in_km": 3000.0,
+            "amplitude_out_km": 4000.0,
+            "n_orbits": 2,
+            "start": response,
+        }
+    )
+    start = family_request.root.start
+    assert start.parameters["amplitude_in_km"] == pytest.approx(1000.0)
+    assert start.parameters["collinear_point"] == 1
+
+    request = OrbitDesignTaskRequest(
+        orbit_type="lissajous",
+        collinear_point=1,
+        amplitude_in=1000.0,
+        amplitude_out=2000.0,
+        phase_in=0.1,
+        phase_out=0.2,
+    ).resolved
+    record = build_design_record(request, result)
+    assert record is not None
+    meta, arrays = record
+    assert meta["scalars"]["parameters"]["amplitude_in_km"] == pytest.approx(1000.0)
+    assert meta["classification"]["libration_point"] == 1
+    assert arrays["cr3bp/states"].shape[0] > 1
+
 
 def test_family_start_accepts_member_with_reference_trajectory() -> None:
     from e2m2e.api.models import (

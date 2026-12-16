@@ -233,12 +233,14 @@ def build_design_record(request: Any, result: Any) -> tuple[dict, dict[str, np.n
     char_length_km: float | None = None
     mu: float | None = None
     amplitude: list[float] | None = None
+    parameters: dict[str, Any] = {}
     if cr3bp_orbit is not None:
         arrays.update(cr3bp_segment_arrays(cr3bp_orbit.states, cr3bp_orbit.times))
         system = cr3bp_orbit.system
         char_length_km = getattr(system, "characteristic_length", None)
         mu = getattr(system, "mu", None)
         amplitude = point_interval(geometric_amplitude_km(cr3bp_orbit.states, char_length_km))
+        parameters = dict(getattr(cr3bp_orbit, "parameters", {}) or {})
     if result.ephemeris is not None:
         arrays.update(ephemeris_segment_arrays(result.ephemeris))
     if not arrays:
@@ -286,6 +288,7 @@ def build_design_record(request: Any, result: Any) -> tuple[dict, dict[str, np.n
             "output_step_sec": result.output_step_sec,
             "mu": mu,
             "char_length_km": char_length_km,
+            "parameters": _sanitize_value(parameters),
             "iterations": correction.iterations if correction is not None else 0,
             "correction_method": result.correction_method,
         },

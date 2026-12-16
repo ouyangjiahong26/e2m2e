@@ -242,10 +242,15 @@ def _design_result_to_details(result: OrbitDesignResult) -> OrbitDesignDetails:
     cr3bp_orbit = result.cr3bp_orbit
     correction = result.correction
     taxonomy_labels: list[str] = []
+    parameters: dict[str, Any] = {}
     if cr3bp_orbit is not None:
         mu = getattr(cr3bp_orbit.system, "mu", None)
         states = cr3bp_orbit.states.tolist()
         times = cr3bp_orbit.times.tolist()
+        parameters = {
+            key: serialize_value(value)
+            for key, value in (getattr(cr3bp_orbit, "parameters", {}) or {}).items()
+        }
         taxonomy_labels = list(
             classify_orbit(cr3bp_orbit.states, cr3bp_orbit.times, mu=mu).canonical_labels
         )
@@ -272,6 +277,7 @@ def _design_result_to_details(result: OrbitDesignResult) -> OrbitDesignDetails:
         ),
         states=states,
         times=times,
+        parameters=parameters,
         taxonomy_labels=taxonomy_labels,
         orbit_class=result.orbit_class,
         ephemeris=_ephemeris_to_dict(result.ephemeris),
@@ -295,6 +301,7 @@ def _single_design_response(details: OrbitDesignDetails) -> SingleOrbitDesignRes
                 message=details.message,
                 orbit_type=details.orbit_type,
                 record_id=details.record_id,
+                parameters=dict(details.parameters),
                 taxonomy_labels=details.taxonomy_labels,
                 orbit=details,
             )

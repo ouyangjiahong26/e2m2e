@@ -12,6 +12,7 @@ from e2m2e.algorithm.family.orbits.dro import _correct_dro
 from e2m2e.algorithm.family.orbits.lissajous import design_lissajous
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.algorithm.family.seed_continuation import continue_family_from_seed
+from e2m2e.data.catalog import geometric_amplitude_km
 from e2m2e.data.types.orbit import Orbit
 from e2m2e.status import ConvergenceState, FailureCause
 from tests.algorithm.dro_seed import DRO_PERIOD, DRO_VY0, DRO_X0
@@ -50,10 +51,19 @@ def test_dro_family_continues_from_supplied_seed() -> None:
     first, second = result.family.orbits
     assert np.allclose(first.states, seed.states)
     assert first.states[0, 0] == pytest.approx(seed.states[0, 0])
-    assert not np.allclose(second.states, seed.states)
+    assert second.states.shape[0] > 1
+    assert not np.allclose(second.states[0], seed.states[0])
     assert 0.0 < abs(second.states[0, 0] - seed.states[0, 0]) < 0.01
     assert abs(second.parameters["amplitude_km"] - first.parameters["amplitude_km"]) > 1.0
     assert 1737.0 <= second.parameters["amplitude_km"] <= 200000.0
+    for orbit in result.family.orbits:
+        assert orbit.states.shape[0] > 1
+        assert orbit.times[-1] == pytest.approx(orbit.period)
+        amplitude = geometric_amplitude_km(
+            orbit.states,
+            dynamics.system.characteristic_length,
+        )
+        assert amplitude is not None and amplitude > 0.0
 
 
 def test_lissajous_family_samples_from_supplied_seed() -> None:
@@ -131,6 +141,40 @@ def test_nrho_seed_plan_checks_branch_and_surface_margin() -> None:
         _build_plan("nrho", seed, 1, {**params, "north_south": 2}, dynamics)
 
 
+@pytest.mark.parametrize("family_type", ["axial", "vertical"])
+def test_z_branch_seed_requires_matching_target_sign(
+    family_type: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from e2m2e.algorithm.family import seed_continuation
+
+    dynamics = CR3BPDynamics(earth_moon_system())
+    seed = Orbit(
+        states=np.array([[1.0, 0.0, 0.0, 0.0, 0.0, 0.1]]),
+        times=np.array([0.0]),
+        system=dynamics.system,
+    )
+    seed.period = 2.0
+    monkeypatch.setattr(seed_continuation, "_z_amp_km", lambda *args: 1000.0)
+
+    with pytest.raises(ValueError, match="上下族"):
+        seed_continuation._build_plan(
+            family_type,
+            seed,
+            2,
+            {"max_amplitude_km": -10000.0},
+            dynamics,
+        )
+    plan = seed_continuation._build_plan(
+        family_type,
+        seed,
+        2,
+        {"max_amplitude_km": 10000.0},
+        dynamics,
+    )
+    assert plan.high == 10000.0
+
+
 def test_seed_walk_heads_to_window_and_uses_independent_step_budget(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -175,6 +219,11 @@ def test_seed_walk_heads_to_window_and_uses_independent_step_budget(
 
     monkeypatch.setattr(seed_continuation, "_build_plan", lambda *args, **kwargs: plan)
     monkeypatch.setattr(seed_continuation, "_call_pal", fake_call_pal)
+    monkeypatch.setattr(
+        seed_continuation,
+        "_expand_periodic_member",
+        lambda _dynamics, orbit: orbit,
+    )
 
     result = continue_family_from_seed(
         "lyapunov",
@@ -237,6 +286,11 @@ def test_seed_walk_keeps_scanning_after_leaving_window(
 
     monkeypatch.setattr(seed_continuation, "_build_plan", lambda *args, **kwargs: plan)
     monkeypatch.setattr(seed_continuation, "_call_pal", fake_call_pal)
+    monkeypatch.setattr(
+        seed_continuation,
+        "_expand_periodic_member",
+        lambda _dynamics, orbit: orbit,
+    )
 
     result = continue_family_from_seed(
         "short_period_orbit",
@@ -296,4 +350,25 @@ def test_seed_continuation_rejects_mismatched_family_label_point() -> None:
             libration_point=5,
             n_orbits=2,
             dynamics=dynamics,
+        )
+
+
+def test_lissajous_seed_requires_parameters() -> None:
+    dynamics = CR3BPDynamics(earth_moon_system())
+    seed = Orbit(
+        states=np.array([[0.9, 0.0, 0.0, 0.0, 0.1, 0.0]]),
+        times=np.array([0.0]),
+        system=dynamics.system,
+    )
+    seed.period = 2.0
+
+    with pytest.raises(ValueError, match="Lissajous 显式起点缺少参数"):
+        continue_family_from_seed(
+            "lissajous",
+            seed,
+            libration_point=2,
+            n_orbits=2,
+            dynamics=dynamics,
+            amplitude_in_km=1000.0,
+            amplitude_out_km=2000.0,
         )

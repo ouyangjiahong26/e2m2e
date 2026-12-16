@@ -36,6 +36,9 @@ __all__ = ["continue_family_from_seed"]
 #: 否则远离请求窗口的起点会在到达窗口前被截断。该值与 Rust 族生成的步数预算同量级。
 _WALK_STEP_BUDGET = 800
 
+#: 周期成员参考轨迹每个周期的采样点数。含首尾端点，供振幅计算与插值使用。
+_PERIOD_TRAJECTORY_POINTS = 181
+
 #: 需要平动点约束的族。月心族、地心族不在此列。
 _POINT_BOUND_FAMILIES = frozenset(
     {
@@ -102,11 +105,12 @@ def continue_family_from_seed(
     plan = _build_plan(family_type, seed, libration_point, parameters, dynamics)
     seed_member = _seed_member(seed, family_type, libration_point, parameters, plan, dynamics)
     if n_orbits == 1:
+        expanded = _expand_periodic_member(dynamics, seed_member)
         return _result(
             family_type,
             libration_point,
             parameters,
-            [seed_member],
+            [expanded],
             request_n=n_orbits,
             status=ConvergenceState.CONVERGED,
             cause=FailureCause.NONE,
@@ -129,11 +133,12 @@ def continue_family_from_seed(
         )
     if direction is None:
         at_bound = plan.direction is None and desired_sign == 0
+        expanded = _expand_periodic_member(dynamics, seed_member)
         return _result(
             family_type,
             libration_point,
             parameters,
-            [seed_member],
+            [expanded],
             request_n=n_orbits,
             status=ConvergenceState.CONVERGED if at_bound else ConvergenceState.STAGNATED,
             cause=FailureCause.NONE if at_bound else FailureCause.STAGNATION_DETECTED,
@@ -186,6 +191,7 @@ def continue_family_from_seed(
         if len(members) >= n_orbits:
             break
 
+    members = [_expand_periodic_member(dynamics, member) for member in members]
     if len(members) == 1 and not _in_window(seed_measure, plan.low, plan.high):
         return _result(
             family_type,
@@ -303,6 +309,11 @@ def _build_plan(
         )
     if family_type in ("axial", "vertical"):
         target = _required_float(parameters, "max_amplitude_km")
+        if not math.isfinite(target) or target == 0.0:
+            raise ValueError(f"{family_type} max_amplitude_km 必须为有限非零数")
+        seed_vz = float(seed.states[0, 5])
+        if abs(seed_vz) <= 1e-12 or seed_vz * target <= 0.0:
+            raise ValueError(f"{family_type} 起点的 vz0 方向与 max_amplitude_km 的上下族符号不一致")
         bound = abs(target)
         seed_amp = _z_amp_km(dynamics, seed)
         step = 0.004 if family_type == "axial" else 0.005
@@ -603,6 +614,39 @@ def _member_from_pal(
     return orbit
 
 
+def _expand_periodic_member(dynamics: CR3BPDynamics, orbit: Orbit) -> Orbit:
+    """把单状态周期成员展开为一个周期的参考轨迹。"""
+    if orbit.states.shape[0] >= 2 or orbit.period is None or float(orbit.period) <= 0.0:
+        return orbit
+    period = float(orbit.period)
+    t0 = float(orbit.times[0]) if orbit.times.size > 0 else 0.0
+    t_eval = np.linspace(t0, t0 + period, _PERIOD_TRAJECTORY_POINTS)
+    result = dynamics.propagate(
+        initial_state=np.asarray(orbit.states[0], dtype=float),
+        t_span=(t0, t0 + period),
+        t_eval=t_eval,
+        with_stm=False,
+        with_jacobi=False,
+    )
+    states = np.asarray(result["states"], dtype=float)
+    times = np.asarray(result["time"], dtype=float)
+    if states.shape[0] < 2:
+        raise RuntimeError("周期成员参考轨迹传播未返回足够状态")
+    metadata = orbit.metadata.copy()
+    expanded = orbit.copy()
+    expanded.states = states
+    expanded.times = times
+    expanded.compute_basic_properties()
+    expanded.period = period
+    expanded.closure_error = orbit.closure_error
+    expanded.periodicity_error = orbit.periodicity_error
+    expanded.is_periodic = orbit.is_periodic
+    expanded.family_type = orbit.family_type
+    expanded.parameters = dict(orbit.parameters)
+    expanded.metadata = metadata
+    return expanded
+
+
 def _normalize_period_doubled_member(
     dynamics: CR3BPDynamics, member: Orbit, family_type: str
 ) -> Orbit:
@@ -761,12 +805,14 @@ def _continue_lissajous(
 
     target_in = _required_float(parameters, "amplitude_in_km")
     target_out = _required_float(parameters, "amplitude_out_km")
-    phase_in = float(parameters.get("phase_in", 0.0))
-    phase_out = float(parameters.get("phase_out", 0.0))
-    seed_in = float(seed.parameters.get("amplitude_in_km", target_in))
-    seed_out = float(seed.parameters.get("amplitude_out_km", target_out))
-    seed_phase_in = float(seed.parameters.get("phase_in", phase_in))
-    seed_phase_out = float(seed.parameters.get("phase_out", phase_out))
+    required = ("amplitude_in_km", "amplitude_out_km", "phase_in", "phase_out")
+    missing = [key for key in required if seed.parameters.get(key) is None]
+    if missing:
+        raise ValueError("Lissajous 显式起点缺少参数：" + "、".join(missing))
+    seed_in = float(seed.parameters["amplitude_in_km"])
+    seed_out = float(seed.parameters["amplitude_out_km"])
+    seed_phase_in = float(seed.parameters["phase_in"])
+    seed_phase_out = float(seed.parameters["phase_out"])
     if (
         not math.isfinite(seed_in)
         or not math.isfinite(seed_out)

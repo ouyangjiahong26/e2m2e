@@ -1066,6 +1066,13 @@ def design_orbit(
         resonance_direction=resonance_direction,
         direction=direction,
     )
+    point = _design_libration_point(sel, params)
+    if point is not None:
+        cr3bp_orbit.parameters.setdefault("libration_point", point)
+        if sel in ("l4", "l5") or sel.startswith(("l4_", "l5_")):
+            cr3bp_orbit.parameters.setdefault("point", point)
+        else:
+            cr3bp_orbit.parameters.setdefault("collinear_point", point)
     return _design_cr3bp_orbit(
         request,
         cr3bp_orbit,
@@ -1101,6 +1108,18 @@ def _design_orbit_params(request: _DesignRequest) -> dict[str, float | int]:
         if value is not None:
             params[attr] = value
     return params
+
+
+def _design_libration_point(sel: str, params: dict[str, float | int]) -> int | None:
+    """返回单轨设计类型对应的平动点编号。"""
+    if sel in ("l4", "l5"):
+        return int(sel[1])
+    if sel.startswith("l4_"):
+        return 4
+    if sel.startswith("l5_"):
+        return 5
+    point = params.get("collinear_point")
+    return None if point is None else int(point)
 
 
 def design_cr3bp_orbit_from_reference(

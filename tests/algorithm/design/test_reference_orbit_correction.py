@@ -216,3 +216,64 @@ def test_reference_start_state_skips_phase_propagation_when_offset_disabled() ->
     assert t0 == 1.0
     assert dynamics.calls == [1.0]
     assert np.allclose(state, np.full(6, 9.0))
+
+
+@pytest.mark.parametrize(
+    ("selection", "extra", "point_key", "point"),
+    [
+        (
+            "lissajous",
+            {
+                "collinear_point": 3,
+                "amplitude_in": 1000.0,
+                "amplitude_out": 2000.0,
+                "phase_in": 0.1,
+                "phase_out": 0.2,
+            },
+            "collinear_point",
+            3,
+        ),
+        (
+            "l4",
+            {
+                "amplitude_in": 1000.0,
+                "amplitude_out": 2000.0,
+                "phase_in": 0.1,
+                "phase_out": 0.2,
+            },
+            "point",
+            4,
+        ),
+    ],
+)
+def test_design_orbit_stamps_point_metadata(
+    monkeypatch: pytest.MonkeyPatch,
+    selection: str,
+    extra: dict[str, object],
+    point_key: str,
+    point: int,
+) -> None:
+    from e2m2e.algorithm.family.orbits.walk import earth_moon_system
+
+    orbit = Orbit(
+        states=np.array([[0.9, 0.0, 0.0, 0.0, 0.1, 0.0]]),
+        times=np.array([0.0]),
+        system=earth_moon_system(),
+    )
+    orbit.period = 2.0
+    monkeypatch.setattr(design_orbit_module, "_cr3bp_orbit_for", lambda *args, **kwargs: orbit)
+    monkeypatch.setattr(
+        design_orbit_module,
+        "_design_cr3bp_orbit",
+        lambda *args, **kwargs: "sentinel",
+    )
+
+    result = design_orbit_module.design_orbit(
+        SimpleNamespace(orbit_type=selection, **extra),
+        spice=object(),
+        kernel_dir="/tmp",
+    )
+
+    assert result == "sentinel"
+    assert orbit.parameters["libration_point"] == point
+    assert orbit.parameters[point_key] == point

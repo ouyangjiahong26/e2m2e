@@ -1351,6 +1351,10 @@ class OrbitDesignDetails(ResultResponse):
         default_factory=list,
         description="CR3BP 参考周期轨道时间序列 (n,)，无量纲",
     )
+    parameters: dict[str, Any] = Field(
+        default_factory=dict,
+        description="参考轨道的族参数摘要，例如 Lissajous 振幅与相位、平动点",
+    )
     ephemeris: dict[str, Any] | None = Field(
         default=None,
         description="标称星历（EphemerisTable 全字段：UTC + GCRS km/m/s + 会合系）",
