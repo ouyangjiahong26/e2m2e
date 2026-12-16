@@ -489,7 +489,7 @@ def _walk_direction(
     list[tuple[float, float, Orbit]],
     tuple[ConvergenceState, FailureCause, str] | None,
 ]:
-    """沿一个方向行走，直到收集到足够成员、越过窗口或耗尽步数预算。"""
+    """沿一个方向持续行走，直到收集到足够成员、行走终止或耗尽步数预算。"""
     candidates: list[tuple[float, float, Orbit]] = []
     failure: tuple[ConvergenceState, FailureCause, str] | None = None
     current = seed_member
