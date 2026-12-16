@@ -109,3 +109,11 @@ class ValidRangesResponse(ResultResponse):
     orbit_family_options: dict[str, dict[str, list[str]]] = Field(
         description="族生成离散选项：外层键为族，内层键为请求字段，值为合法值（延拓方向、采样规则）"
     )
+    quasi_dro_ranges: dict[str, dict[str, RangeSpec]] = Field(
+        default_factory=dict,
+        description="拟 DRO 条件数值范围：外层键为 任务种类:分支 或种子类型，内层键为请求字段",
+    )
+    quasi_dro_options: dict[str, dict[str, list[str]]] = Field(
+        default_factory=dict,
+        description="拟 DRO 离散选项与规则：外层键为 任务种类:分支，内层键为请求字段或规则名",
+    )

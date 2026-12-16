@@ -1,8 +1,9 @@
 """二维法向拟 DRO 的不变环面构造、延拓与采样（#947）。
 
-以 2:1 DRO 为种子，构造二维法向分支。``w_z`` 是拟
-DRO 族的法向模态振幅，构造入口把环面相对种子的最大法向偏离固定为
-``w_z``，结果的 ``InvariantTorus.amplitude`` 是达成的最大法向偏离。
+以 2:1 DRO 为种子，构造研究级二维法向分支。这里的 ``w_z`` 是该研究
+入口的最大法向偏离目标，不是公开拟 DRO 设计入口的切片平均法向振幅。
+构造入口把环面相对种子的最大法向偏离固定为 ``w_z``，结果的
+``InvariantTorus.amplitude`` 是达成的最大法向偏离。
 ``phase_z`` 是调用方的法向模态初相，与现有曲线相位的映射为
 ``phi = pi/2 - phase_z``。现有 ``phases`` 的相位 0 沿 ``_initial_curve``
 的 gauge 方向取法向偏离峰值，物理 z 符号由中心特征向量的相位决定。
@@ -116,7 +117,7 @@ class QuasiDroContinuationResult:
         status: 收敛状态（CAUSE_STATUS 约定）。
         cause: 失败原因码，收敛时为 NONE。
         message: 结局说明。
-        target_w_z: 目标最大法向振幅（月球距离单位）。
+        target_w_z: 目标最大法向偏离（月球距离单位），沿用本入口定义。
         achieved_w_z: 沿途成员的最大法向振幅（月球距离单位）。
         members: 沿途已接受成员（总含传入种子）。失败时保留全部已接
             受成员，不追加失败点。
@@ -346,7 +347,8 @@ def construct_normal_quasi_dro(
 
     Args:
         orbit: 带单圈周期真值的 2:1 DRO 周期轨道，只读取首点状态与周期。
-        w_z: 目标最大法向偏离（月球距离单位），即拟 DRO 的法向模态振幅。
+        w_z: 目标最大法向偏离（月球距离单位）。公开 ``design_orbit`` 的
+            ``quasi_dro_design`` 使用切片平均法向振幅，与本入口不是同一度量。
         n_points: 相位网格点数（奇数，不小于 9）。默认 161 是 0.029 的
             验收网格，更小的目标可用更密的网格。
         dynamics: 地月 CR3BP 动力学，缺省用标准地月系统。

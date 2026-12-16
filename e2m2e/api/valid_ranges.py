@@ -5,8 +5,12 @@ from __future__ import annotations
 from e2m2e.status import ConvergenceState, FailureCause
 
 from .models import (
+    BuiltinDroSeed,
     OrbitDesignTaskRequest,
     OrbitFamilySpec,
+    QuasiDroBranch,
+    QuasiDroContinuationRequest,
+    QuasiDroDesignRequest,
     RangeSpec,
     ValidRangesResponse,
 )
@@ -55,15 +59,38 @@ def valid_ranges() -> ValidRangesResponse:
         }
         for orbit_type, _ in family_contexts
     }
+
+    quasi_dro_ranges: dict[str, dict[str, RangeSpec]] = {}
+    quasi_dro_options: dict[str, dict[str, list[str]]] = {}
+    for task_name, model in (
+        ("quasi_dro_design", QuasiDroDesignRequest),
+        ("quasi_dro_continuation", QuasiDroContinuationRequest),
+    ):
+        units = model.field_units()
+        options = {field: list(values) for field, values in model.valid_options().items()}
+        for branch in QuasiDroBranch:
+            context = f"{task_name}:{branch.value}"
+            quasi_dro_ranges[context] = {
+                field: RangeSpec.from_numeric_range(numeric_range, unit=units.get(field))
+                for field, numeric_range in model.valid_ranges_for_branch(branch).items()
+            }
+            quasi_dro_options[context] = options
+    quasi_dro_ranges["builtin_dro_seed"] = {
+        field: RangeSpec.from_numeric_range(numeric_range, unit="km")
+        for field, numeric_range in BuiltinDroSeed.valid_ranges().items()
+    }
     return ValidRangesResponse(
         status=ConvergenceState.CONVERGED,
         cause=FailureCause.NONE,
         message=(
             f"条件值域：design_orbit {len(design_orbit)} 类 / "
             f"族生成 {len(orbit_family_ranges)} 组 / "
-            f"离散选项 {len(orbit_family_options)} 族"
+            f"离散选项 {len(orbit_family_options)} 族 / "
+            f"拟 DRO {len(quasi_dro_ranges)} 组"
         ),
         design_orbit=design_orbit,
         orbit_family_ranges=orbit_family_ranges,
         orbit_family_options=orbit_family_options,
+        quasi_dro_ranges=quasi_dro_ranges,
+        quasi_dro_options=quasi_dro_options,
     )

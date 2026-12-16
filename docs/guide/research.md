@@ -1,12 +1,12 @@
 # 研究级能力
 
-e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。不变环面、邻域相对运动与编队、轨道分类的完整研究级能力保留在算法层，只能经 `e2m2e.algorithm` 进程内 import。调用方自备种子轨道，并自己判断收敛与残差。面向常规任务的名义轨道加相对位置节点设计已经通过 `design_orbit` 的 `relative_motion_design` 任务暴露，算法层继续保留更细的传播、编队、调相、安全分析与 CRLB。
+e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。通用不变环面、邻域相对运动与编队、轨道分类的完整研究级能力保留在算法层，只能经 `e2m2e.algorithm` 进程内 import。调用方自备种子轨道，并自己判断收敛与残差。拟 DRO 的单条设计与单分支延拓已通过 `design_orbit` 的 `quasi_dro_design` 与 `quasi_dro_continuation` 任务暴露。面向常规任务的名义轨道加相对位置节点设计已经通过 `design_orbit` 的 `relative_motion_design` 任务暴露，算法层继续保留更细的传播、编队、调相、安全分析与 CRLB。
 
 ## 前置
 
 - `make dev` 或 `make dev-release` 完成。
 - 种子：不变环面与编队要一条已收敛的周期轨道，分类要一条轨迹加周期。
-- 三项能力属于纯 CR3BP 计算，经算法层进程内调用，不走 worker 子进程。使用前须完成 `make dev` 或准备完整 SPICE 内核环境。
+- 本文档中的研究级入口与拟 DRO 任务属于纯 CR3BP 计算，经进程内调用，不走 worker 子进程。使用前须完成 `make dev`。
 
 ## 不变环面
 
@@ -45,11 +45,60 @@ print(family.status.name, [member.amplitude for member in family.members])
 
 前两项是构造验收量，第三项区分环面不变性误差与种子轨道的双曲放大。
 
+### 拟 DRO 设计入口
+
+单条拟 DRO 与单分支延拓使用 `design_orbit` 的 `quasi_dro_design`、`quasi_dro_continuation` 任务。`w_xy` 与 `w_z` 使用切片平均定义，`w_z=0` 为二维平面分支，`w_xy=0` 为二维法向分支，两者均正为三维混合分支。单条设计的频闪周期必须等于种子 DRO 的周期，改变频闪周期通过改变种子轨道完成。
+
+```python
+from e2m2e.api import DesignOrbitRequest, design_orbit
+
+response = design_orbit(
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "quasi_dro_design",
+            "seed": {"source": "builtin_dro", "amplitude_km": 46000.0},
+            "w_xy": 1e-3,
+            "w_z": 0.0,
+            "n_xy": 17,
+            "n_z": 1,
+            "sample_periods": 1,
+            "samples_per_period": 100,
+        }
+    )
+)
+torus = response.members[0].orbit
+print(torus.branch.value, torus.mean_amplitudes, torus.invariance_residual)
+```
+
+`seed` 可以是 `builtin_dro`、已设计轨道结果或轨道库记录。响应成员携带环面截面、采样轨迹、状态三元组、不变性残差、共轭性残差、旋转数、两个第二周期、平均振幅、最大偏离与月心距范围。
+
+```python
+continued = design_orbit(
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "quasi_dro_continuation",
+            "seed": {"source": "builtin_dro", "amplitude_km": 46000.0},
+            "direction": [1.0, 0.0],
+            "start_amplitudes": [2e-4, 0.0],
+            "target_amplitudes": [1e-3, 0.0],
+            "max_members": 6,
+            "n_xy": 17,
+            "n_z": 1,
+        }
+    )
+)
+print(continued.stop_reason.value, len(continued.members))
+```
+
+延拓在目标比例与方向不一致、参数边界、共振带、延拓失败或迭代失败时保留已收敛成员，并用 `stop_reason` 区分原因。拟 DRO 任务不写入轨道库。
+
 ### 二维法向拟 DRO
 
+这一节记录早期的研究级二维法向入口。该入口的 `w_z` 是最大法向偏离，公开拟 DRO 设计入口的 `w_z` 是切片平均振幅，两者不是同一度量。新代码应使用上一节的拟 DRO 设计入口。
+
 以 2:1 DRO（月心近侧穿越 0.192 LU，周期约 3.397136 TU）为种子，
-构造二维法向分支。`w_z` 是拟 DRO 族的法向模态振幅，
-入口把环面相对种子的最大法向偏离固定为 `w_z`。调用方相位 `phase_z` 与
+构造二维法向分支。`w_z` 是该研究入口的最大法向偏离，入口把环面
+相对种子的最大法向偏离固定为 `w_z`。调用方相位 `phase_z` 与
 现有曲线相位的映射为 `phi = pi/2 - phase_z`。现有 `phases` 的相位 0
 沿内部 gauge 方向取法向偏离峰值，物理 z 符号由中心特征向量的相位
 决定。对本仓 2:1 DRO 种子，`phase_z=1.5 pi` 落在物理 +z 峰值。
