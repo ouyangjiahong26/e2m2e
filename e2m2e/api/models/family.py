@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from types import MappingProxyType
-from typing import Any
+from typing import Annotated, Any, Literal
 
 from pydantic import ConfigDict, Field, model_validator
 
@@ -21,7 +21,23 @@ from .ranges import NumericRange
 from .shared import _ApiModel
 
 __all__ = [
+    "OrbitFamilyShape",
     "OrbitFamilySpec",
+    "AxialFamilyShape",
+    "DirectProgradeOrbitFamilyShape",
+    "DroFamilyShape",
+    "FigureEightFamilyShape",
+    "HaloFamilyShape",
+    "HorseshoeFamilyShape",
+    "LissajousFamilyShape",
+    "LongPeriodOrbitFamilyShape",
+    "LowLunarOrbitFamilyShape",
+    "LyapunovFamilyShape",
+    "NrhoFamilyShape",
+    "ResonantOrbitFamilyShape",
+    "RingFamilyShape",
+    "ShortPeriodOrbitFamilyShape",
+    "VerticalFamilyShape",
 ]
 
 # ---------------------------------------------------------------------------
@@ -318,7 +334,277 @@ _FAMILY_OPTION_VALUES: Mapping[str, Mapping[str, tuple[str, ...]]] = MappingProx
 )
 
 
-class OrbitFamilySpec(_ApiModel):
+class _FamilyShapeBase(_ApiModel):
+    """族形状请求基类。字段与取值的公共校验由 OrbitFamilySpec 承担。"""
+
+    orbit_type: str = Field(description="轨道族类型")
+
+
+class _LibrationFamilyShape(_FamilyShapeBase):
+    libration_point: int | None = Field(
+        default=None,
+        ge=1,
+        le=5,
+        description="平动点编号：1=L1 到 5=L5，缺省按族填默认",
+    )
+
+
+class _AmplitudeRangeFamilyShape(_FamilyShapeBase):
+    min_amplitude_km: float | None = Field(
+        default=None,
+        description="族振幅下限（km）。lyapunov 为一个周期内 max|y|",
+    )
+    max_amplitude_km: float | None = Field(
+        default=None,
+        description="族振幅上限（km）。带符号族的正负号区分北南或上下支",
+    )
+
+
+class HaloFamilyShape(_LibrationFamilyShape):
+    """Halo 族延拓形状参数。"""
+
+    orbit_type: Literal["halo"] = Field(default="halo", description="轨道族：Halo")
+    max_amplitude_km: float | None = Field(
+        default=None, description="族振幅上限（km），带符号区分北族与南族"
+    )
+    sampling_mode: str | None = Field(default=None, description="采样规则，Halo 固定为 natural-z0")
+
+
+class NrhoFamilyShape(_LibrationFamilyShape):
+    """NRHO 族延拓形状参数。"""
+
+    orbit_type: Literal["nrho"] = Field(default="nrho", description="轨道族：NRHO")
+    north_south: int | None = Field(
+        default=None, ge=1, le=2, description="北/南族：1=北，2=南，缺省 2"
+    )
+    perilune_height_max_km: float | None = Field(
+        default=None, description="族成员近月点高度上限（km）"
+    )
+    continuation_direction: str | None = Field(
+        default=None, description="延拓方向，NRHO 固定为 toward-moon"
+    )
+    sampling_mode: str | None = Field(
+        default=None, description="采样规则，NRHO 固定为 halo-segment"
+    )
+
+
+class AxialFamilyShape(_LibrationFamilyShape):
+    """Axial 族延拓形状参数。"""
+
+    orbit_type: Literal["axial"] = Field(default="axial", description="轨道族：Axial")
+    max_amplitude_km: float | None = Field(
+        default=None, description="族振幅上限（km），带符号区分上下族"
+    )
+    continuation_direction: str | None = Field(
+        default=None, description="延拓方向，Axial 固定为 increase-amplitude"
+    )
+    sampling_mode: str | None = Field(default=None, description="采样规则，Axial 固定为 fixed-vz0")
+
+
+class LyapunovFamilyShape(_LibrationFamilyShape):
+    """Lyapunov 族延拓形状参数。"""
+
+    orbit_type: Literal["lyapunov"] = Field(default="lyapunov", description="轨道族：Lyapunov")
+    min_amplitude_km: float | None = Field(
+        default=None, description="族振幅下限（km），一个周期内 max|y|"
+    )
+    max_amplitude_km: float | None = Field(
+        default=None, description="族振幅上限（km），一个周期内 max|y|"
+    )
+    continuation_direction: str | None = Field(
+        default=None, description="延拓方向：increase-amplitude 或 decrease-amplitude"
+    )
+    sampling_mode: str | None = Field(
+        default=None, description="采样规则，Lyapunov 固定为 natural-amplitude"
+    )
+
+
+class VerticalFamilyShape(_LibrationFamilyShape):
+    """Vertical 族延拓形状参数。"""
+
+    orbit_type: Literal["vertical"] = Field(default="vertical", description="轨道族：Vertical")
+    max_amplitude_km: float | None = Field(
+        default=None, description="族振幅上限（km），带符号区分上下族"
+    )
+    continuation_direction: str | None = Field(
+        default=None, description="延拓方向，Vertical 固定为 increase-amplitude"
+    )
+    sampling_mode: str | None = Field(
+        default=None, description="采样规则，Vertical 固定为 fixed-vz0"
+    )
+
+
+class LissajousFamilyShape(_LibrationFamilyShape):
+    """共线点与三角点 Lissajous 族形状参数。"""
+
+    orbit_type: Literal["lissajous"] = Field(
+        default="lissajous", description="轨道族：Lissajous（L1 到 L5）"
+    )
+    amplitude_in_km: float | None = Field(default=None, gt=0.0, description="面内振幅（km）")
+    amplitude_out_km: float | None = Field(default=None, gt=0.0, description="面外振幅（km）")
+    phase_in: float | None = Field(default=None, ge=0.0, le=1.0, description="面内初始相位（0~1）")
+    phase_out: float | None = Field(default=None, ge=0.0, le=1.0, description="面外初始相位（0~1）")
+    sampling_mode: str | None = Field(
+        default=None, description="采样规则，Lissajous 固定为 linear-amplitudes"
+    )
+
+
+class _TriangularPeriodicFamilyShape(_LibrationFamilyShape):
+    min_amplitude_km: float | None = Field(default=None, description="族振幅下限（km）")
+    max_amplitude_km: float | None = Field(default=None, description="族振幅上限（km）")
+    continuation_direction: str | None = Field(
+        default=None, description="延拓方向：decrease-x0 或 increase-x0"
+    )
+    sampling_mode: str | None = Field(
+        default=None, description="采样规则，三角周期族固定为 full-period-pal"
+    )
+    match_tolerance_km: float | None = Field(
+        default=None, gt=0.0, description="振幅上限匹配容差（km）"
+    )
+
+
+class ShortPeriodOrbitFamilyShape(_TriangularPeriodicFamilyShape):
+    """短周期轨道族形状参数。"""
+
+    orbit_type: Literal["short_period_orbit"] = Field(
+        default="short_period_orbit", description="轨道族：三角点短周期轨道"
+    )
+
+
+class LongPeriodOrbitFamilyShape(_TriangularPeriodicFamilyShape):
+    """长周期轨道族形状参数。"""
+
+    orbit_type: Literal["long_period_orbit"] = Field(
+        default="long_period_orbit", description="轨道族：三角点长周期轨道"
+    )
+
+
+class HorseshoeFamilyShape(_TriangularPeriodicFamilyShape):
+    """马蹄轨道族形状参数。"""
+
+    orbit_type: Literal["horseshoe"] = Field(
+        default="horseshoe", description="轨道族：三角点马蹄轨道"
+    )
+
+
+class DroFamilyShape(_AmplitudeRangeFamilyShape):
+    """DRO 族延拓形状参数。"""
+
+    orbit_type: Literal["dro"] = Field(default="dro", description="轨道族：DRO")
+    sampling_mode: str | None = Field(default=None, description="采样规则，DRO 固定为 natural-x0")
+
+
+class DirectProgradeOrbitFamilyShape(_AmplitudeRangeFamilyShape):
+    """direct_prograde_orbit 族延拓形状参数。"""
+
+    orbit_type: Literal["direct_prograde_orbit"] = Field(
+        default="direct_prograde_orbit", description="轨道族：月心顺行周期轨道"
+    )
+    continuation_direction: str | None = Field(
+        default=None, description="延拓方向：decrease-x0 或 increase-x0"
+    )
+    sampling_mode: str | None = Field(
+        default=None, description="采样规则，direct_prograde_orbit 固定为 natural-x0"
+    )
+
+
+class LowLunarOrbitFamilyShape(_AmplitudeRangeFamilyShape):
+    """低月轨族延拓形状参数。"""
+
+    orbit_type: Literal["low_lunar_orbit"] = Field(
+        default="low_lunar_orbit", description="轨道族：低月轨"
+    )
+    direction: str | None = Field(
+        default=None, description="方向：prograde 或 retrograde，缺省 prograde"
+    )
+    sampling_mode: str | None = Field(default=None, description="采样规则，低月轨固定为 natural-x0")
+
+
+class ResonantOrbitFamilyShape(_AmplitudeRangeFamilyShape):
+    """恒星共振轨道族延拓形状参数。"""
+
+    orbit_type: Literal["resonant_orbit"] = Field(
+        default="resonant_orbit", description="轨道族：恒星共振轨道"
+    )
+    resonance_p: int | None = Field(default=None, ge=1, description="卫星侧共振整数 p")
+    resonance_q: int | None = Field(default=None, ge=1, description="月球侧共振整数 q")
+    resonance_direction: str | None = Field(
+        default=None, description="共振方向：prograde/retrograde，缺省 prograde"
+    )
+    sampling_mode: str | None = Field(
+        default=None, description="采样规则，共振轨道固定为 natural-x0"
+    )
+
+
+class _PeriodDoublingFamilyShape(_LibrationFamilyShape):
+    north_south: int | None = Field(
+        default=None, ge=1, le=2, description="北/南族：1=北，2=南，缺省 1"
+    )
+    min_x0_km: float | None = Field(default=None, description="族参数窗口下界（km）")
+    max_x0_km: float | None = Field(default=None, description="族参数窗口上界（km）")
+    continuation_direction: str | None = Field(
+        default=None, description="延拓方向：increase-x0 或 decrease-x0"
+    )
+    sampling_mode: str | None = Field(
+        default=None, description="采样规则，周期倍化族固定为 bifurcation-pal"
+    )
+
+
+class FigureEightFamilyShape(_PeriodDoublingFamilyShape):
+    """8 字形周期倍化族形状参数。"""
+
+    orbit_type: Literal["figure_eight"] = Field(
+        default="figure_eight", description="轨道族：L2 8 字形周期倍化族"
+    )
+
+
+class RingFamilyShape(_PeriodDoublingFamilyShape):
+    """0 形周期倍化族形状参数。"""
+
+    orbit_type: Literal["ring"] = Field(default="ring", description="轨道族：L2 0 形周期倍化族")
+
+
+OrbitFamilyShape = Annotated[
+    HaloFamilyShape
+    | NrhoFamilyShape
+    | AxialFamilyShape
+    | LyapunovFamilyShape
+    | VerticalFamilyShape
+    | LissajousFamilyShape
+    | ShortPeriodOrbitFamilyShape
+    | LongPeriodOrbitFamilyShape
+    | HorseshoeFamilyShape
+    | DroFamilyShape
+    | DirectProgradeOrbitFamilyShape
+    | LowLunarOrbitFamilyShape
+    | ResonantOrbitFamilyShape
+    | FigureEightFamilyShape
+    | RingFamilyShape,
+    Field(discriminator="orbit_type"),
+]
+
+_FAMILY_SHAPE_MODEL_BY_TYPE: Mapping[str, type[_FamilyShapeBase]] = MappingProxyType(
+    {
+        "halo": HaloFamilyShape,
+        "nrho": NrhoFamilyShape,
+        "axial": AxialFamilyShape,
+        "lyapunov": LyapunovFamilyShape,
+        "vertical": VerticalFamilyShape,
+        "lissajous": LissajousFamilyShape,
+        "short_period_orbit": ShortPeriodOrbitFamilyShape,
+        "long_period_orbit": LongPeriodOrbitFamilyShape,
+        "horseshoe": HorseshoeFamilyShape,
+        "dro": DroFamilyShape,
+        "direct_prograde_orbit": DirectProgradeOrbitFamilyShape,
+        "low_lunar_orbit": LowLunarOrbitFamilyShape,
+        "resonant_orbit": ResonantOrbitFamilyShape,
+        "figure_eight": FigureEightFamilyShape,
+        "ring": RingFamilyShape,
+    }
+)
+
+
+class ResolvedOrbitFamilySpec(_ApiModel):
     """`design_orbit` 的 `orbit_family` 任务参数。
 
     公开参数用平动点统一术语（``libration_point``，1=L1 … 5=L5），由
@@ -591,7 +877,7 @@ class OrbitFamilySpec(_ApiModel):
         return _FAMILY_FIELD_UNITS
 
     @model_validator(mode="after")
-    def _validate_orbit_type(self) -> OrbitFamilySpec:
+    def _validate_orbit_type(self) -> ResolvedOrbitFamilySpec:
         sel = self.orbit_type
         if sel not in _FAMILY_LIBRATION_POINT_RANGES:
             raise ValueError(
@@ -765,6 +1051,95 @@ class OrbitFamilySpec(_ApiModel):
                     f"{sel} min_x0_km 必须小于 max_x0_km，当前 {self.min_x0_km} >= {self.max_x0_km}"
                 )
         return self
+
+
+class OrbitFamilySpec(_ApiModel):
+    """驻留轨道族延拓的扁平参数容器。
+
+    公开构造使用 ``family`` 中的族形状模型与 ``n_orbits``。为兼容已有扫描
+    与基线脚本，也接受把 ``orbit_type`` 与同族字段平铺在顶层的构造方式，
+    但跨族字段会被拒绝并被拆成对应形状模型。
+    """
+
+    family: OrbitFamilyShape = Field(description="按 orbit_type 判别的族形状参数")
+    n_orbits: int = Field(
+        default=50,
+        ge=1,
+        description="族成员数量上限",
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _pack_flat_input(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        values = dict(data)
+        if "family" in values:
+            extra = set(values) - {"family", "n_orbits", "kind"}
+            if extra:
+                names = ", ".join(sorted(extra))
+                raise ValueError(f"不能同时给出 family 与顶层族字段：{names}")
+            values.pop("kind", None)
+            return values
+        if "orbit_type" not in values:
+            raise ValueError("缺少 orbit_type 或 family")
+        selection = values.pop("orbit_type")
+        if not isinstance(selection, str) or selection not in _FAMILY_SHAPE_MODEL_BY_TYPE:
+            raise ValueError(f"orbit_type 不受支持：{selection!r}")
+        if not _FAMILY_LIBRATION_POINT_RANGES[selection] and "libration_point" in values:
+            raise ValueError(f"{selection} 不绑定平动点，请求不得携带 libration_point")
+        shape_fields = set(_FAMILY_SHAPE_MODEL_BY_TYPE[selection].model_fields) - {"orbit_type"}
+        shape_data: dict[str, Any] = {"orbit_type": selection}
+        for field in shape_fields:
+            if field in values:
+                shape_data[field] = values.pop(field)
+        values.pop("kind", None)
+        unknown = set(values) - {"n_orbits"}
+        if unknown:
+            names = ", ".join(sorted(unknown))
+            raise ValueError(f"{selection} 不适用字段：{names}")
+        values["family"] = shape_data
+        return values
+
+    @model_validator(mode="after")
+    def _resolve_and_sync(self) -> OrbitFamilySpec:
+        resolved = self.resolved
+        shape_values = resolved.model_dump(include=set(type(self.family).model_fields))
+        self.family = type(self.family).model_validate(shape_values)
+        return self
+
+    @property
+    def resolved(self) -> ResolvedOrbitFamilySpec:
+        """展开成算法层与旧调用点使用的扁平族参数。"""
+        family_data = self.family.model_dump()
+        return ResolvedOrbitFamilySpec(
+            orbit_type=self.family.orbit_type,
+            n_orbits=self.n_orbits,
+            **{key: value for key, value in family_data.items() if key != "orbit_type"},
+        )
+
+    def __getattr__(self, name: str) -> Any:
+        if name in ResolvedOrbitFamilySpec.model_fields:
+            return getattr(self.resolved, name)
+        raise AttributeError(name)
+
+    @classmethod
+    def valid_ranges(
+        cls, orbit_type: str, *, libration_point: int | None = None
+    ) -> dict[str, NumericRange]:
+        return ResolvedOrbitFamilySpec.valid_ranges(orbit_type, libration_point=libration_point)
+
+    @classmethod
+    def valid_options(cls, orbit_type: str) -> dict[str, tuple[str, ...]]:
+        return ResolvedOrbitFamilySpec.valid_options(orbit_type)
+
+    @classmethod
+    def valid_range_contexts(cls) -> tuple[tuple[str, int | None], ...]:
+        return ResolvedOrbitFamilySpec.valid_range_contexts()
+
+    @classmethod
+    def field_units(cls) -> Mapping[str, str]:
+        return ResolvedOrbitFamilySpec.field_units()
 
 
 class OrbitFamilyDetails(_ApiModel, OrbitFamily):

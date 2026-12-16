@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from api.conftest import control_orbit_business_parameters
 from api.request_helpers import orbit_family_request as _orbit_family_request
 from api.request_helpers import single_orbit_request as _orbit_design_request
+from api.request_helpers import transfer_design as _transfer
 from e2m2e.algorithm.results import FamilyGenerationResult
 from e2m2e.api.config import Config
 from e2m2e.api.facade import Facade, mcp_tools, tool_inventory
@@ -44,7 +45,7 @@ class TestFacadeValidation:
         "call",
         [
             lambda facade: facade.control_orbit(control_mode=9),
-            lambda facade: facade.transfer_design(transfer_type="hohmann"),
+            lambda facade: _transfer(facade, transfer_type="hohmann"),
             lambda facade: facade.orbit_propagation(),
             lambda facade: facade.spacetime_transform(),
         ],
@@ -72,7 +73,7 @@ class TestFacadeValidation:
         with pytest.raises(ValidationError, match="HALO"):
             _orbit_family_request(orbit_type="HALO")
         with pytest.raises(OrbitError, match=r"(?s)TRANSFER_FAILED.*不支持的 transfer_type"):
-            facade.transfer_design(transfer_type="HMN", tli_epoch="2024-01-01T00:00:00")
+            _transfer(facade, transfer_type="HMN", tli_epoch="2024-01-01T00:00:00")
 
     def test_design_domain_upper_bounds_report_new_limits(self):
         """#643：NRHO 近月高 40000 / HALO 振幅 ±77000 是设计侧新上限。"""
@@ -89,7 +90,7 @@ class TestFacadeValidation:
             )
 
     def test_earth_orbit_combination_mismatch_is_invalid_params(self):
-        with pytest.raises(ValidationError, match="eccentricity"):
+        with pytest.raises(ValidationError, match="根数组合对应"):
             _orbit_design_request(
                 orbit_type="low_earth_orbit",
                 semi_major_axis=8378.137,
@@ -202,7 +203,8 @@ class TestFacadeDelegation:
             )
 
         monkeypatch.setattr(transfer, "transfer_orbit", fake_transfer)
-        Facade().transfer_design(
+        _transfer(
+            Facade(),
             transfer_type="low_thrust",
             tli_epoch="2025-06-21T11:00:00",
             engine_config={"t_max": 0.5, "isp": 3000.0},
@@ -230,7 +232,8 @@ class TestFacadeDelegation:
     def test_low_thrust_missing_engine_config_is_transfer_failed(self):
         """engine_config 语义要求在算法层拒绝，按算法阶段失败报码（#892）。"""
         with pytest.raises(OrbitError, match="TRANSFER_FAILED"):
-            Facade().transfer_design(
+            _transfer(
+                Facade(),
                 transfer_type="low_thrust",
                 tli_epoch="2025-06-21T11:00:00",
                 initial_mass=1000.0,
@@ -273,7 +276,8 @@ class TestFacadeCallChains:
             _orbit_design_request(orbit_type="NOPE")
 
     def test_hmn_returns_converged_response(self):
-        response = Facade().transfer_design(
+        response = _transfer(
+            Facade(),
             transfer_type="hohmann",
             tli_epoch="2025-06-21T11:00:00",
             target_orbit_radius_km=42164.0,
@@ -295,7 +299,8 @@ class TestFacadeCallChains:
 
     def test_unknown_transfer_type_is_transfer_failed(self):
         with pytest.raises(OrbitError, match="TRANSFER_FAILED"):
-            Facade().transfer_design(
+            _transfer(
+                Facade(),
                 transfer_type="UNKNOWN_TYPE",
                 tli_epoch="2025-06-21T11:00:00",
                 target_orbit_radius_km=42164.0,
@@ -337,6 +342,8 @@ class TestFacadeCallChains:
         assert len(response.times) == 1
         assert response.details["n_states"] == 1
 
+    @pytest.mark.spice
+    @requires_spice
     def test_halo_family_delegates_to_algorithm(self):
         family = Facade().design_orbit(
             _orbit_family_request(
@@ -349,6 +356,8 @@ class TestFacadeCallChains:
         assert family.generated_members >= 1
         assert all(member.parameters.get("libration_point") == 1 for member in family.members)
 
+    @pytest.mark.spice
+    @requires_spice
     def test_lyapunov_family_delegates_to_algorithm(self):
         response = Facade().design_orbit(
             _orbit_family_request(
@@ -365,6 +374,8 @@ class TestFacadeCallChains:
         assert all(member.parameters.get("libration_point") == 1 for member in response.members)
         assert "lyapunov_l1" in response.taxonomy_labels
 
+    @pytest.mark.spice
+    @requires_spice
     @pytest.mark.parametrize("point", [4, 5])
     def test_triangular_lissajous_family_delegates_to_algorithm(self, point):
         """#914：L4/L5 李萨如族经 orbit_family_generation 全流程可用。"""
@@ -394,6 +405,8 @@ class TestFacadeCallChains:
         assert amplitudes == pytest.approx([2500.0 / 3.0, 5000.0 / 3.0, 2500.0])
         assert all(member.parameters["libration_point"] == point for member in response.members)
 
+    @pytest.mark.spice
+    @requires_spice
     def test_period_doubled_family_returns_converged_response(self):
         """#821：周期倍化两族经 orbit_family_generation 全流程可用。"""
         response = Facade().design_orbit(
@@ -640,11 +653,12 @@ class TestFacadeCallChains:
 
         assert result.family_type == partial.family_type
         assert result.generated_members == 0
+        assert result.succeeded_members == 0
+        assert result.failed_members == 0
         assert result.status is ConvergenceState.STAGNATED
         assert result.cause is FailureCause.STAGNATION_DETECTED
-        assert result.failed_members == 1
-        assert result.members[0].status is ConvergenceState.STAGNATED
-        assert result.members[0].parameters == {"scope": "task_failure"}
+        assert result.members == []
+        assert result.stop_reason.value == "continuation_failed"
 
     @pytest.mark.parametrize(
         "params",
@@ -804,7 +818,7 @@ class TestFacadeToolInventory:
 
     def test_inventory_counts_twelve_implemented_tools(self):
         inventory = tool_inventory(Facade())
-        assert len(inventory) == 12
+        assert len(inventory) == 11
         assert all(tool.status == "implemented" for tool in inventory)
         assert not any(tool.name.startswith("spatiography_") for tool in inventory)
 
@@ -817,7 +831,6 @@ class TestFacadeToolInventory:
         assert set(mcp_tools(facade)) == {
             "design_orbit",
             "control_orbit",
-            "transfer_design",
             "orbit_propagation",
             "spacetime_transform",
             "valid_ranges",
@@ -887,7 +900,8 @@ class TestFacadeTransferTopN:
 
     def test_top_n_passed_through_and_candidates_translated(self, monkeypatch):
         captured = self._fake_result_with_candidates(monkeypatch)
-        response = Facade().transfer_design(
+        response = _transfer(
+            Facade(),
             transfer_type="low_thrust",
             tli_epoch="2025-06-21T11:00:00",
             engine_config={"t_max": 0.5, "isp": 3000.0},
@@ -927,7 +941,8 @@ class TestFacadeTransferTopN:
             )
 
         monkeypatch.setattr(transfer, "transfer_orbit", fake_transfer)
-        response = Facade().transfer_design(
+        response = _transfer(
+            Facade(),
             transfer_type="low_thrust",
             tli_epoch="2025-06-21T11:00:00",
             engine_config={"t_max": 0.5, "isp": 3000.0},
@@ -940,7 +955,8 @@ class TestFacadeTransferTopN:
     @pytest.mark.parametrize("bad_top_n", [0, -3])
     def test_non_positive_top_n_is_invalid_params(self, bad_top_n):
         with pytest.raises(OrbitError, match="INVALID_PARAMS"):
-            Facade().transfer_design(
+            _transfer(
+                Facade(),
                 transfer_type="hohmann",
                 tli_epoch="2025-06-21T11:00:00",
                 target_orbit_radius_km=42164.0,
@@ -949,7 +965,8 @@ class TestFacadeTransferTopN:
 
     def test_candidates_survive_json_round_trip(self, monkeypatch):
         self._fake_result_with_candidates(monkeypatch)
-        response = Facade().transfer_design(
+        response = _transfer(
+            Facade(),
             transfer_type="low_thrust",
             tli_epoch="2025-06-21T11:00:00",
             engine_config={"t_max": 0.5, "isp": 3000.0},

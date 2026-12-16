@@ -65,7 +65,7 @@ flowchart LR
 
 - `e2m2e/api/facade.py` 的 `mcp_exposed`、`tool_inventory` 和 `resolve_tool_method` 是工具元数据唯一来源。MCP、CLI、sidecar 不得维护第二份工具清单或手写工具数量。描述取方法 docstring 首行。
 - `e2m2e/api/execution.py::execute_tool` 是传输层工具调用的共享执行核心：规格查找、Pydantic 校验、调用、错误翻译和可选二进制帧抽取都在这里统一。进程内 API 仍可直接调用暴露类方法。
-- 分钟级工具由 `@mcp_exposed(long_running=True)` 标记，当前为 `design_orbit` 与 `transfer_design`，其中 `design_orbit` 仅 `orbit_family` 与 `orbit_sweep` 两种任务走 worker，单轨设计仍在进程内执行。清单与标记以 `tool_inventory()` 的 `long_running` 字段和 `e2m2e/api/execution.py` 的 `LONG_RUNNING_TOOLS`、`requires_worker` 为准，文档不逐个列举。MCP/CLI/sidecar 把这些调用交给 `e2m2e.api.mcp.worker` 子进程执行。取消通过 kill 子进程，不要试图在线程中强行终止 Rust 计算。
+- 分钟级工具由 `@mcp_exposed(long_running=True)` 标记，当前只有 `design_orbit`。它的 `orbit_family`、`orbit_sweep` 与 `transfer_design` 三类任务走 worker，`orbit_design` 与 `relative_motion_design` 仍在进程内执行。清单与标记以 `tool_inventory()` 的 `long_running` 字段和 `e2m2e/api/execution.py` 的 `LONG_RUNNING_TOOLS`、`requires_worker` 为准，文档不逐个列举。MCP/CLI/sidecar 把这些调用交给 `e2m2e.api.mcp.worker` 子进程执行。取消通过 kill 子进程，不要试图在线程中强行终止 Rust 计算。
 - 统一文本信封为 `{status, data, error, meta}`。sidecar 的大数组使用 `e2m2e/api/frames.py` 唯一实现的 `E2M2` 帧，支持 `f32`/`f64`。不要在传输适配器中复制帧编码逻辑。
 
 ## Key Directories

@@ -15,7 +15,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
-from ..data.types.orbit import OrbitFamily
+from ..data.types.orbit import Orbit, OrbitFamily
 from ..status import ConvergenceState, FailureCause
 from .family import (
     design_axial_family,
@@ -70,7 +70,8 @@ class FamilySweepPoint:
 
     ``jacobi_window`` 非空时该点是能量窗口点：同一（族、平动点、
     ``n_orbits``、``kwargs``）的窗口点共享一次延拓 trace，各窗口的
-    成员筛选在 Rust 单次调用内完成。
+    成员筛选在 Rust 单次调用内完成。``seed_orbit`` 非空时该点从显式
+    CR3BP 周期轨道继续生成，使用已有 PAL 入口，不参与能量窗口批处理。
     """
 
     orbit_type: str
@@ -78,6 +79,7 @@ class FamilySweepPoint:
     n_orbits: int
     kwargs: dict[str, Any] = field(default_factory=dict)
     jacobi_window: tuple[float, float] | None = None
+    seed_orbit: Orbit | None = None
 
 
 @dataclass(frozen=True)
@@ -118,8 +120,12 @@ def _window_groups(points: list[FamilySweepPoint]) -> list[list[int]]:
     """把能量窗口点按共享键分组，返回各组输入下标（保持首现顺序）。"""
     groups: dict[tuple, list[int]] = {}
     for index, point in enumerate(points):
-        if point.jacobi_window is None or point.libration_point is None:
-            # 无平动点的族没有能量窗口：留给 _run_single_point 记为无效输入
+        if (
+            point.jacobi_window is None
+            or point.libration_point is None
+            or point.seed_orbit is not None
+        ):
+            # 无平动点、无能量窗口或带显式起点：留给 _run_single_point 处理
             continue
         key = (
             point.orbit_type,
@@ -185,8 +191,49 @@ def _run_window_group(
         )
 
 
+def _run_seed_point(point: FamilySweepPoint) -> SweepPointResult:
+    """从显式起点继续生成族，异常捕获为带标记的硬失败结局。"""
+    from .family.seed_continuation import continue_family_from_seed
+
+    assert point.seed_orbit is not None
+    try:
+        result = continue_family_from_seed(
+            point.orbit_type,
+            point.seed_orbit,
+            libration_point=point.libration_point,
+            n_orbits=point.n_orbits,
+            **point.kwargs,
+        )
+    except Exception as exc:
+        return SweepPointResult(
+            point=point,
+            status=getattr(exc, "status", ConvergenceState.FAILED),
+            cause=getattr(exc, "cause", FailureCause.UNKNOWN),
+            message=str(exc),
+            result=None,
+            exception=exc,
+        )
+    return SweepPointResult(
+        point=point,
+        status=result.status,
+        cause=result.cause,
+        message=result.message,
+        result=result,
+    )
+
+
 def _run_single_point(point: FamilySweepPoint) -> SweepPointResult:
     """逐点执行族生成，异常捕获为带标记的硬失败结局。"""
+    if point.seed_orbit is not None:
+        if point.jacobi_window is not None:
+            return SweepPointResult(
+                point=point,
+                status=ConvergenceState.FAILED,
+                cause=FailureCause.INVALID_INPUT,
+                message="带显式起点的族延拓不支持能量窗口",
+                result=None,
+            )
+        return _run_seed_point(point)
     if point.jacobi_window is not None and point.libration_point is None:
         return SweepPointResult(
             point=point,

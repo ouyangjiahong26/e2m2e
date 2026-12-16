@@ -139,7 +139,9 @@ def test_progress_forwarded_with_token(fake_worker, facade):
 
     async def scenario():
         session.progress_seen = anyio.Event()
-        return await mcp_server.run_tool_in_worker(facade, "transfer_design", {}, ctx)
+        return await mcp_server.run_tool_in_worker(
+            facade, "design_orbit", {"kind": "transfer_design"}, ctx
+        )
 
     result = anyio.run(scenario)
     assert [(p, t, m) for p, t, m in session.calls] == [(0.5, 1.0, "half")]
@@ -156,7 +158,7 @@ def test_progress_gated_without_token(fake_worker, facade):
 
     async def scenario():
         return await mcp_server.run_tool_in_worker(
-            facade, "transfer_design", {}, _Ctx(token=None, session=session)
+            facade, "design_orbit", {"kind": "transfer_design"}, _Ctx(token=None, session=session)
         )
 
     result = anyio.run(scenario)
@@ -185,7 +187,7 @@ def test_cancellation_kills_worker(fake_worker, facade):
 
                 tg.start_soon(cancel_on_progress)
                 completed["result"] = await mcp_server.run_tool_in_worker(
-                    facade, "transfer_design", {}, ctx
+                    facade, "design_orbit", {"kind": "transfer_design"}, ctx
                 )
         return time.monotonic() - started
 
@@ -213,7 +215,13 @@ def test_dispatch_failure_reaps_worker(fake_worker, facade, monkeypatch):
 
     monkeypatch.setattr(execution, "worker_request_payload", slow_boom)
     with pytest.raises(RuntimeError):
-        anyio.run(mcp_server.run_tool_in_worker, facade, "transfer_design", {}, _Ctx())
+        anyio.run(
+            mcp_server.run_tool_in_worker,
+            facade,
+            "design_orbit",
+            {"kind": "transfer_design"},
+            _Ctx(),
+        )
     pid = _pid_from_file(fake_worker.pidfile)
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline and pid_alive(pid):
@@ -226,7 +234,13 @@ def test_worker_crash_yields_error_envelope(fake_worker, facade):
     import anyio
 
     fake_worker.use("crash")
-    result = anyio.run(mcp_server.run_tool_in_worker, facade, "transfer_design", {}, _Ctx())
+    result = anyio.run(
+        mcp_server.run_tool_in_worker,
+        facade,
+        "design_orbit",
+        {"kind": "transfer_design"},
+        _Ctx(),
+    )
     assert result.is_error
     env = json.loads(result.content[0].text)
     assert env["status"] == "error"
@@ -423,7 +437,10 @@ def test_e2e_cancelled_notification_kills_worker(fake_worker, facade):
                     jsonrpc="2.0",
                     id=2,
                     method="tools/call",
-                    params={"name": "transfer_design", "arguments": {}},
+                    params={
+                        "name": "design_orbit",
+                        "arguments": {"kind": "transfer_design"},
+                    },
                 )
             )
             pid = await _wait_pidfile(fake_worker.pidfile)

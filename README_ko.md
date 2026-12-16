@@ -73,11 +73,15 @@ result = Facade().design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
-            "orbit_type": "halo",
-            "collinear_point": 2,
-            "amplitude": 30000.0,
-            "epoch": [2024, 1, 1, 0, 0, 0.0],
-            "duration": 7.0 * 86400.0,
+            "shape": {
+                "orbit_type": "halo",
+                "collinear_point": 2,
+                "amplitude": 30000.0,
+            },
+            "window": {
+                "epoch": [2024, 1, 1, 0, 0, 0.0],
+                "duration": 7.0 * 86400.0,
+            },
         }
     )
 )
@@ -96,7 +100,7 @@ print(orbit.initial_state)
 | 단일 궤도 설계 | `Facade.design_orbit` |
 | 궤도 패밀리 생성, 스캔, 조회 | `Facade.design_orbit`, `Catalog.catalog_query` |
 | 궤도 전파 | `Facade.orbit_propagation` |
-| 전이 설계 | `Facade.transfer_design` |
+| 전이 설계 | `Facade.design_orbit` |
 | 궤도 유지 | `Facade.control_orbit` |
 | 좌표와 시공간 변환 | `Facade.spacetime_transform` |
 

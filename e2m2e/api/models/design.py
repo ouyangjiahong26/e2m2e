@@ -6,7 +6,7 @@ import math
 import warnings
 from collections.abc import Mapping
 from types import MappingProxyType
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import Field, model_validator
 
@@ -28,7 +28,24 @@ from .ranges import NumericRange, _range_map, _with_global_amplitude_out
 from .shared import ResultResponse, _ApiModel
 
 __all__ = [
+    "DesignWindow",
+    "OrbitDesignAdvanced",
     "OrbitDesignTaskRequest",
+    "OrbitShape",
+    "AxialOrbitShape",
+    "DirectProgradeOrbitShape",
+    "DroOrbitShape",
+    "EarthOrbitShape",
+    "EllipticalLunarFrozenOrbitShape",
+    "HaloOrbitShape",
+    "LissajousOrbitShape",
+    "LowLunarOrbitShape",
+    "LyapunovOrbitShape",
+    "NrhoOrbitShape",
+    "ResonantOrbitShape",
+    "TriangularLissajousOrbitShape",
+    "TriangularPeriodicOrbitShape",
+    "VerticalOrbitShape",
 ]
 
 _GLOBAL_AMPLITUDE_OUT_RANGES = _with_global_amplitude_out(_range_map())
@@ -256,7 +273,349 @@ _DESIGN_ORBIT_FIELD_UNITS: Mapping[str, str] = MappingProxyType(
 )
 
 
-class OrbitDesignTaskRequest(_ApiModel):
+class DesignWindow(_ApiModel):
+    """设计任务的公共时间窗口与采样设置。"""
+
+    epoch: Any = Field(
+        default=(2024, 1, 1, 0, 0, 0.0),
+        description="起始历元：[年,月,日,时,分,秒] 或 ISO 字符串",
+    )
+    duration: float | None = Field(
+        default=None,
+        gt=0.0,
+        description=(
+            "传播时长（秒）。单轨设计中 None 按轨道族填默认，近地三类默认 86400 秒，"
+            "elliptical_lunar_frozen_orbit 默认 60 天，lyapunov 的 L3 默认约一个周期，"
+            "其余族默认一年，direct_prograde_orbit 与顺行低月轨按修正后的单圈周期取两圈。"
+            "族延拓中 None 表示每个成员按其一个参考周期修正，给定值时全部成员共用该时长"
+        ),
+    )
+    output_step: float = Field(
+        default=3600.0,
+        gt=0.0,
+        description="星历输出间隔（秒），缺省 3600",
+    )
+
+
+class OrbitDesignAdvanced(_ApiModel):
+    """设计任务共用的摄动、力模型阶次与星历修正设置。"""
+
+    perturbation: dict[str, int] | None = Field(
+        default=None,
+        description=(
+            "摄动开关字典：sun_body、planets、earth_nonspherical、moon_nonspherical、"
+            "solar_radiation、atmosphere、relativity、tide、coupling，取值为整数。"
+            "None 取设计流程默认值，其中 solar_radiation=1（炮弹光压）、coupling=0"
+        ),
+    )
+    dyb: list[float] | None = Field(
+        default=None,
+        min_length=9,
+        max_length=9,
+        description=(
+            "DYB 面质比系数，长度恰为 9。dyb[0] 为等效面质比（m^2/kg），"
+            "炮弹光压与大气阻力共用。缺省等效面质比 0.01"
+        ),
+    )
+    earth_degree: int = Field(
+        default=10,
+        ge=2,
+        le=120,
+        description="地球非球形引力位的阶次数（degree=order），缺省 10",
+    )
+    moon_degree: int = Field(
+        default=10,
+        ge=2,
+        le=120,
+        description="月球非球形引力位的阶次数（degree=order），缺省 10",
+    )
+    correction_method: str = Field(
+        default="two_level",
+        description=(
+            "星历修正方法：standard/two_level/segmented。未显式指定时按族分派默认"
+            "（halo/nrho/direct_prograde_orbit/lyapunov 与顺行低月轨对应 segmented，"
+            "其余 CR3BP 族对应 two_level）。显式传入与族冲突的值时告警并改写"
+        ),
+    )
+    correction_revolutions: int = Field(
+        default=1,
+        ge=1,
+        description="星历修正覆盖的周期圈数，缺省 1",
+    )
+
+
+_AMPLITUDE_DESCRIPTION = (
+    "振幅（km），带符号规则随族不同：dro、direct_prograde_orbit 与低月轨"
+    "为一个周期内距月心距离最小与最大值的均值。halo 为参考状态 z 坐标，"
+    "正为北族、负为南族。axial 与 vertical 为一个周期内 |z| 的最大值。"
+    "lyapunov 为 max|y|。resonant_orbit 为距地心距离最小与最大值的均值。"
+    "三角点周期族为距 L4/L5 径向距离最小与最大值的均值"
+)
+
+
+class _OrbitShapeBase(_ApiModel):
+    """单轨形状请求基类。各族子模型只声明本族适用的字段。"""
+
+    orbit_type: str = Field(description="轨道族或设计类型")
+
+
+class _AmplitudeOrbitShape(_OrbitShapeBase):
+    amplitude: float | None = Field(
+        default=None,
+        ge=-110000.0,
+        le=700000.0,
+        description=_AMPLITUDE_DESCRIPTION,
+    )
+    phase: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description="初始相位（周期份额 0~1）",
+    )
+
+
+class _CollinearAmplitudeOrbitShape(_AmplitudeOrbitShape):
+    collinear_point: int | None = Field(
+        default=None,
+        ge=1,
+        le=3,
+        description="共线平动点编号：1=L1，2=L2，3=L3，缺省按族填默认",
+    )
+
+
+class DroOrbitShape(_AmplitudeOrbitShape):
+    """DRO 单轨形状参数。"""
+
+    orbit_type: Literal["dro"] = Field(default="dro", description="轨道类型：远距逆行轨道")
+
+
+class DirectProgradeOrbitShape(_AmplitudeOrbitShape):
+    """direct_prograde_orbit 单轨形状参数。"""
+
+    orbit_type: Literal["direct_prograde_orbit"] = Field(
+        default="direct_prograde_orbit", description="轨道类型：月心顺行周期轨道"
+    )
+
+
+class LowLunarOrbitShape(_AmplitudeOrbitShape):
+    """低月轨单轨形状参数。"""
+
+    orbit_type: Literal["low_lunar_orbit"] = Field(
+        default="low_lunar_orbit", description="轨道类型：低月轨"
+    )
+    direction: str | None = Field(
+        default=None,
+        description="方向：prograde/retrograde，缺省 prograde",
+    )
+
+
+class HaloOrbitShape(_CollinearAmplitudeOrbitShape):
+    """Halo 单轨形状参数。"""
+
+    orbit_type: Literal["halo"] = Field(default="halo", description="轨道类型：Halo")
+
+
+class NrhoOrbitShape(_OrbitShapeBase):
+    """NRHO 单轨形状参数。"""
+
+    orbit_type: Literal["nrho"] = Field(default="nrho", description="轨道类型：近直线 Halo")
+    collinear_point: int | None = Field(
+        default=None, ge=1, le=3, description="共线平动点编号：1=L1，2=L2，缺省 2"
+    )
+    north_south: int | None = Field(
+        default=None, ge=1, le=2, description="面外取向：1 为北族，2 为南族，缺省 2"
+    )
+    perilune_height: float | None = Field(
+        default=None,
+        gt=0.0,
+        le=40000.0,
+        description="近月点高度（km），以月球平均半径起算",
+    )
+    phase: float | None = Field(
+        default=None, ge=0.0, le=1.0, description="初始相位（周期份额 0~1）"
+    )
+
+
+class LyapunovOrbitShape(_CollinearAmplitudeOrbitShape):
+    """Lyapunov 单轨形状参数。"""
+
+    orbit_type: Literal["lyapunov"] = Field(default="lyapunov", description="轨道类型：Lyapunov")
+
+
+class LissajousOrbitShape(_OrbitShapeBase):
+    """共线点 Lissajous 单轨形状参数。"""
+
+    orbit_type: Literal["lissajous"] = Field(
+        default="lissajous", description="轨道类型：共线点 Lissajous"
+    )
+    collinear_point: int | None = Field(
+        default=None, ge=1, le=3, description="共线平动点编号：1=L1，2=L2，3=L3，缺省 2"
+    )
+    amplitude_in: float | None = Field(
+        default=None, gt=0.0, le=100000.0, description="面内振幅（km）"
+    )
+    amplitude_out: float | None = Field(
+        default=None, gt=0.0, le=100000.0, description="面外振幅（km）"
+    )
+    phase_in: float | None = Field(
+        default=None, ge=0.0, le=1.0, description="面内初始相位（0~1 映射到 0~2 pi）"
+    )
+    phase_out: float | None = Field(
+        default=None, ge=0.0, le=1.0, description="面外初始相位（0~1 映射到 0~2 pi）"
+    )
+
+
+class TriangularLissajousOrbitShape(_OrbitShapeBase):
+    """L4/L5 三频李萨如单轨形状参数。"""
+
+    orbit_type: Literal["l4", "l5"] = Field(description="轨道类型：L4 或 L5 三频李萨如")
+    amplitude_in: float | None = Field(
+        default=None,
+        gt=0.0,
+        le=100000.0,
+        description="面内振幅（km），均分给短周期与长周期两个模态",
+    )
+    amplitude_out: float | None = Field(
+        default=None, gt=0.0, le=100000.0, description="垂直模态振幅（km）"
+    )
+    phase_in: float | None = Field(default=None, ge=0.0, le=1.0, description="面内初始相位（0~1）")
+    phase_out: float | None = Field(default=None, ge=0.0, le=1.0, description="面外初始相位（0~1）")
+
+
+class AxialOrbitShape(_CollinearAmplitudeOrbitShape):
+    """Axial 单轨形状参数。"""
+
+    orbit_type: Literal["axial"] = Field(default="axial", description="轨道类型：Axial")
+
+
+class VerticalOrbitShape(_CollinearAmplitudeOrbitShape):
+    """Vertical 单轨形状参数。"""
+
+    orbit_type: Literal["vertical"] = Field(default="vertical", description="轨道类型：Vertical")
+
+
+class TriangularPeriodicOrbitShape(_AmplitudeOrbitShape):
+    """三角点短周期、长周期与马蹄周期轨道单轨形状参数。"""
+
+    orbit_type: Literal[
+        "l4_short_period_orbit",
+        "l5_short_period_orbit",
+        "l4_long_period_orbit",
+        "l5_long_period_orbit",
+        "l4_horseshoe",
+        "l5_horseshoe",
+    ] = Field(description="轨道类型：L4/L5 短周期、长周期或马蹄轨道")
+
+
+class ResonantOrbitShape(_AmplitudeOrbitShape):
+    """恒星共振轨道单轨形状参数。"""
+
+    orbit_type: Literal["resonant_orbit"] = Field(
+        default="resonant_orbit", description="轨道类型：恒星共振轨道"
+    )
+    resonance_p: int | None = Field(
+        default=None, ge=1, description="共振比卫星侧整数，p:q = 卫星:月球惯性圈数绝对值比"
+    )
+    resonance_q: int | None = Field(default=None, ge=1, description="共振比月球侧整数")
+    resonance_direction: str | None = Field(
+        default=None, description="共振方向：prograde/retrograde，缺省 prograde"
+    )
+
+
+class EllipticalLunarFrozenOrbitShape(_OrbitShapeBase):
+    """椭圆冻结轨道单轨形状参数。"""
+
+    orbit_type: Literal["elliptical_lunar_frozen_orbit"] = Field(
+        default="elliptical_lunar_frozen_orbit", description="轨道类型：椭圆冻结轨道"
+    )
+    semi_major_axis: float | None = Field(default=None, gt=0.0, description="半长轴（km）")
+    inclination: float | None = Field(default=None, ge=0.0, le=180.0, description="倾角（度）")
+    arg_of_pericenter: float | None = Field(
+        default=None, ge=0.0, lt=360.0, description="近月点幅角（度），缺省 270"
+    )
+    perilune_height: float | None = Field(
+        default=None, gt=0.0, le=40000.0, description="近月点高度（km）"
+    )
+
+
+class EarthOrbitShape(_OrbitShapeBase):
+    """近地三类单轨形状参数。"""
+
+    orbit_type: Literal["low_earth_orbit", "medium_earth_orbit", "highly_elliptical_orbit"] = Field(
+        description="轨道类型：低地、中地或高椭圆轨道"
+    )
+    semi_major_axis: float | None = Field(default=None, gt=0.0, description="半长轴（km）")
+    eccentricity: float | None = Field(default=None, ge=0.0, lt=1.0, description="偏心率")
+    inclination: float | None = Field(default=None, ge=0.0, le=180.0, description="倾角（度）")
+    right_ascension_of_ascending_node: float | None = Field(
+        default=None, ge=0.0, lt=360.0, description="升交点赤经（度），缺省 0"
+    )
+    argument_of_perigee: float | None = Field(
+        default=None, ge=0.0, lt=360.0, description="近地点幅角（度），缺省 0"
+    )
+    true_anomaly: float | None = Field(
+        default=None, ge=0.0, lt=360.0, description="真近点角（度），缺省 0"
+    )
+
+
+OrbitShape = Annotated[
+    DroOrbitShape
+    | DirectProgradeOrbitShape
+    | LowLunarOrbitShape
+    | HaloOrbitShape
+    | NrhoOrbitShape
+    | LyapunovOrbitShape
+    | LissajousOrbitShape
+    | TriangularLissajousOrbitShape
+    | AxialOrbitShape
+    | VerticalOrbitShape
+    | TriangularPeriodicOrbitShape
+    | ResonantOrbitShape
+    | EllipticalLunarFrozenOrbitShape
+    | EarthOrbitShape,
+    Field(discriminator="orbit_type"),
+]
+
+_SHAPE_MODEL_BY_TYPE: dict[str, type[_OrbitShapeBase]] = {
+    "dro": DroOrbitShape,
+    "direct_prograde_orbit": DirectProgradeOrbitShape,
+    "low_lunar_orbit": LowLunarOrbitShape,
+    "halo": HaloOrbitShape,
+    "nrho": NrhoOrbitShape,
+    "lyapunov": LyapunovOrbitShape,
+    "lissajous": LissajousOrbitShape,
+    "l4": TriangularLissajousOrbitShape,
+    "l5": TriangularLissajousOrbitShape,
+    "axial": AxialOrbitShape,
+    "vertical": VerticalOrbitShape,
+    "l4_short_period_orbit": TriangularPeriodicOrbitShape,
+    "l5_short_period_orbit": TriangularPeriodicOrbitShape,
+    "l4_long_period_orbit": TriangularPeriodicOrbitShape,
+    "l5_long_period_orbit": TriangularPeriodicOrbitShape,
+    "l4_horseshoe": TriangularPeriodicOrbitShape,
+    "l5_horseshoe": TriangularPeriodicOrbitShape,
+    "resonant_orbit": ResonantOrbitShape,
+    "elliptical_lunar_frozen_orbit": EllipticalLunarFrozenOrbitShape,
+    "low_earth_orbit": EarthOrbitShape,
+    "medium_earth_orbit": EarthOrbitShape,
+    "highly_elliptical_orbit": EarthOrbitShape,
+}
+
+_WINDOW_FIELDS = frozenset({"epoch", "duration", "output_step"})
+_ADVANCED_FIELDS = frozenset(
+    {
+        "perturbation",
+        "dyb",
+        "earth_degree",
+        "moon_degree",
+        "correction_method",
+        "correction_revolutions",
+    }
+)
+_FLAT_TASK_FIELDS = frozenset({"kind", "shape", "window", "advanced"})
+
+
+class ResolvedOrbitDesignRequest(_ApiModel):
     """任务轨道设计输入。
 
     统一覆盖 CR3BP 周期轨道（dro/nrho/halo/lissajous/…）、椭圆冻结轨道
@@ -541,7 +900,7 @@ class OrbitDesignTaskRequest(_ApiModel):
                 )
 
     @model_validator(mode="after")
-    def _validate_orbit_type(self) -> OrbitDesignTaskRequest:
+    def _validate_orbit_type(self) -> ResolvedOrbitDesignRequest:
         sel = self.orbit_type
         if self.direction is not None and self.direction not in ("prograde", "retrograde"):
             raise ValueError(f"direction 必须为 prograde 或 retrograde，当前 {self.direction!r}")
@@ -805,6 +1164,143 @@ class OrbitDesignTaskRequest(_ApiModel):
         self.correction_method = target
 
 
+class OrbitDesignTaskRequest(_ApiModel):
+    """单轨驻留轨道设计任务。
+
+    轨道形状由 ``shape`` 中按族判别的一组独立模型表达，公共时间窗口与高级
+    摄动、修正设置分别位于 ``window`` 与 ``advanced``。为便于已有进程内调用，
+    构造时也接受把 ``orbit_type`` 与同族字段平铺在顶层的形式，但跨族字段与
+    未知字段同样被拒绝。
+    """
+
+    kind: Literal["orbit_design"] = Field(
+        default="orbit_design",
+        description="设计任务种类：单轨驻留轨道设计",
+    )
+    shape: OrbitShape = Field(description="按 orbit_type 判别的轨道形状参数")
+    window: DesignWindow = Field(
+        default_factory=DesignWindow,
+        description="公共设计时间窗口与星历输出设置",
+    )
+    advanced: OrbitDesignAdvanced = Field(
+        default_factory=OrbitDesignAdvanced,
+        description="公共摄动、力模型与星历修正设置",
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _pack_flat_input(cls, data: Any) -> Any:
+        if not isinstance(data, dict):
+            return data
+        values = dict(data)
+        if "shape" in values:
+            flat_shape_fields = set(_WINDOW_FIELDS) | set(_ADVANCED_FIELDS) | {"orbit_type"}
+            extra_shape = set(values) - flat_shape_fields - _FLAT_TASK_FIELDS
+            if extra_shape:
+                names = ", ".join(sorted(extra_shape))
+                raise ValueError(f"不能同时给出 shape 与顶层形状字段：{names}")
+            return values
+        if "orbit_type" not in values:
+            raise ValueError("缺少 orbit_type 或 shape")
+        selection = values.get("orbit_type")
+        if not isinstance(selection, str) or selection not in _SHAPE_MODEL_BY_TYPE:
+            raise ValueError(f"orbit_type 不受支持：{selection!r}")
+        shape_fields = set(_SHAPE_MODEL_BY_TYPE[selection].model_fields) - {"orbit_type"}
+        shape_data: dict[str, Any] = {"orbit_type": selection}
+        for field in shape_fields:
+            if field in values:
+                shape_data[field] = values.pop(field)
+        window_data: dict[str, Any] = {}
+        for field in _WINDOW_FIELDS:
+            if field in values:
+                window_data[field] = values.pop(field)
+        advanced_data: dict[str, Any] = {}
+        for field in _ADVANCED_FIELDS:
+            if field in values:
+                advanced_data[field] = values.pop(field)
+        values.pop("orbit_type", None)
+        unknown = set(values) - _FLAT_TASK_FIELDS
+        if unknown:
+            names = ", ".join(sorted(unknown))
+            raise ValueError(f"{selection} 不适用字段：{names}")
+        values["shape"] = shape_data
+        if window_data:
+            existing_window = values.get("window")
+            values["window"] = (
+                {**existing_window, **window_data}
+                if isinstance(existing_window, dict)
+                else window_data
+            )
+        if advanced_data:
+            existing_advanced = values.get("advanced")
+            values["advanced"] = (
+                {**existing_advanced, **advanced_data}
+                if isinstance(existing_advanced, dict)
+                else advanced_data
+            )
+        return values
+
+    @model_validator(mode="after")
+    def _resolve_and_sync(self) -> OrbitDesignTaskRequest:
+        resolved = self.resolved
+        shape_values = resolved.model_dump(include=set(type(self.shape).model_fields))
+        self.shape = type(self.shape).model_validate(shape_values)
+        self.window = DesignWindow(
+            epoch=resolved.epoch,
+            duration=resolved.duration,
+            output_step=resolved.output_step,
+        )
+        self.advanced.perturbation = resolved.perturbation
+        self.advanced.dyb = resolved.dyb
+        self.advanced.earth_degree = resolved.earth_degree
+        self.advanced.moon_degree = resolved.moon_degree
+        self.advanced.correction_method = resolved.correction_method
+        self.advanced.correction_revolutions = resolved.correction_revolutions
+        return self
+
+    @property
+    def resolved(self) -> ResolvedOrbitDesignRequest:
+        """展开成算法层使用的扁平已校验请求。"""
+        shape_data = self.shape.model_dump()
+        advanced_data = self.advanced.model_dump()
+        if "correction_method" not in self.advanced.model_fields_set:
+            advanced_data.pop("correction_method", None)
+        return ResolvedOrbitDesignRequest(
+            kind=self.kind,
+            orbit_type=self.shape.orbit_type,
+            **{key: value for key, value in shape_data.items() if key != "orbit_type"},
+            **self.window.model_dump(),
+            **advanced_data,
+        )
+
+    @property
+    def orbit_type(self) -> str:
+        return self.shape.orbit_type
+
+    def __getattr__(self, name: str) -> Any:
+        if name in _WINDOW_FIELDS:
+            return getattr(self.window, name)
+        if name in _ADVANCED_FIELDS:
+            return getattr(self.advanced, name)
+        if name in type(self.shape).model_fields:
+            return getattr(self.shape, name)
+        raise AttributeError(name)
+
+    @classmethod
+    def valid_ranges(
+        cls, orbit_type: str, *, collinear_point: int | None = None
+    ) -> dict[str, NumericRange]:
+        return ResolvedOrbitDesignRequest.valid_ranges(orbit_type, collinear_point=collinear_point)
+
+    @classmethod
+    def valid_range_contexts(cls) -> tuple[tuple[str, int | None], ...]:
+        return ResolvedOrbitDesignRequest.valid_range_contexts()
+
+    @classmethod
+    def field_units(cls) -> Mapping[str, str]:
+        return ResolvedOrbitDesignRequest.field_units()
+
+
 class OrbitDesignDetails(ResultResponse):
     """任务轨道设计输出。
 
@@ -830,6 +1326,14 @@ class OrbitDesignDetails(ResultResponse):
         default=None,
         description="CR3BP 质量比 mu = m_2/(m_1+m_2)。椭圆冻结轨道场景为 None",
     )
+    period: float | None = Field(
+        default=None,
+        description="CR3BP 参考轨道的名义周期，无量纲时间单位",
+    )
+    closure_error: float | None = Field(
+        default=None,
+        description="CR3BP 参考轨道的整周期闭合误差",
+    )
     states: list[list[float]] = Field(
         default_factory=list,
         description="CR3BP 参考周期轨道状态序列 (n,6)，无量纲会合系",
@@ -846,6 +1350,10 @@ class OrbitDesignDetails(ResultResponse):
     times: list[float] = Field(
         default_factory=list,
         description="CR3BP 参考周期轨道时间序列 (n,)，无量纲",
+    )
+    parameters: dict[str, Any] = Field(
+        default_factory=dict,
+        description="参考轨道的族参数摘要，例如 Lissajous 振幅与相位、平动点",
     )
     ephemeris: dict[str, Any] | None = Field(
         default=None,

@@ -123,8 +123,8 @@ print(ranges.orbit_family_ranges["lissajous_L4"]["amplitude_in_km"])
 
 这一节按一次 `design_orbit` 调用说明请求依次经过的模块，供读源码时定位文件。各层职责与依赖方向见 [AGENTS.md](https://github.com/ouyangjiahong26/e2m2e/blob/master/AGENTS.md) 的 Architecture & Data Flow 一节。
 
-`Facade.design_orbit` 位于 `e2m2e/api/facade.py`，先用 `e2m2e/api/models/design.py` 的请求模型校验参数并补默认值，再进入 `e2m2e/algorithm/design/design_orbit.py` 按 `orbit_type` 分派。以 CR3BP 族为例，`e2m2e/algorithm/family/orbits` 选族并给出初猜，`e2m2e/algorithm/dynamics` 构造会合系动力学与平动点，`e2m2e/algorithm/coordinate/synodic_j2000.py` 把打靶节点转到 J2000，`e2m2e/algorithm/forces` 按摄动开关组装力模型。Halo、NRHO 等不稳定族走分段打靶，DRO 等稳定轨道走多重打靶，修正方法由请求模型按族规范化。
+`Facade.design_orbit` 位于 `e2m2e/api/facade.py`，先用 `DesignOrbitRequest` 按 `kind` 选择独立任务模型，再由 `e2m2e/api/models/design.py`、`family.py` 与 `transfer.py` 的形状模型校验本族或本转移类型字段。单轨任务进入 `e2m2e/algorithm/design/design_orbit.py` 按 `orbit_type` 分派，族延拓在轨道路由层逐成员调用同一星历修正入口，转移与相对运动任务分别进入 `e2m2e.algorithm.transfer` 与 `e2m2e.algorithm.proximity`。以 CR3BP 族为例，`e2m2e/algorithm/family/orbits` 选族并给出初猜，`e2m2e/algorithm/dynamics` 构造会合系动力学与平动点，`e2m2e/algorithm/coordinate/synodic_j2000.py` 把打靶节点转到 J2000，`e2m2e/algorithm/forces` 按摄动开关组装力模型。Halo、NRHO 等不稳定族走分段打靶，DRO 等稳定轨道走多重打靶，修正方法由请求模型按族规范化。
 
-打靶与积分经 `e2m2e/integrators.py` 进入 Rust 扩展，实现位于 `crates/e2m2e-integrators`，力模型与状态转移矩阵在 `crates/e2m2e-forces`。常数来自 `e2m2e/data/constants/constants.toml`，星历来自 `e2m2e/data/kernels` 加载的 SPICE 内核，打靶期间使用预采样缓存表。结果回到接口层组装为 `DesignOrbitResponse`。开启轨道库时，`e2m2e/api/catalog_ingest.py` 的 `build_design_record` 构造记录，`Facade.design_orbit` 经 `Catalog.auto_ingest` 入库，记录写入 `catalog_dir`（`Config` 或 `E2M2E_CATALOG_DIR`）指定的目录，未配置时报 `CATALOG_NOT_CONFIGURED`。
+打靶与积分经 `e2m2e/integrators.py` 进入 Rust 扩展，实现位于 `crates/e2m2e-integrators`，力模型与状态转移矩阵在 `crates/e2m2e-forces`。常数来自 `e2m2e/data/constants/constants.toml`，星历来自 `e2m2e/data/kernels` 加载的 SPICE 内核，打靶期间使用预采样缓存表。结果回到接口层组装为 `DesignOrbitResponse`，所有任务共享状态三元组、成员列表与任务摘要。开启轨道库时，`e2m2e/api/catalog_ingest.py` 的 `build_design_record` 构造记录，`Facade.design_orbit` 经 `Catalog.auto_ingest` 入库，记录写入 `catalog_dir`（`Config` 或 `E2M2E_CATALOG_DIR`）指定的目录，未配置时报 `CATALOG_NOT_CONFIGURED`。
 
 下一步：[轨道设计](/guide/orbit-design.html)。

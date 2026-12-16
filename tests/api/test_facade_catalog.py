@@ -13,11 +13,13 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from kernel_helpers import requires_spice
 from pydantic import ValidationError
 
 from api.request_helpers import orbit_family_request as _orbit_family_request
 from api.request_helpers import orbit_sweep_request as _orbit_sweep_request
 from api.request_helpers import single_orbit_request as _orbit_design_request
+from api.request_helpers import transfer_design as _transfer
 from e2m2e.api import catalog_ingest
 from e2m2e.api.catalog_ingest import build_design_record
 from e2m2e.api.config import Config
@@ -212,7 +214,8 @@ class TestTransferRecord:
         _fake_transfer(monkeypatch, _make_transfer_result())
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
 
-        response = facade.transfer_design(
+        response = _transfer(
+            facade,
             transfer_type="weak_stability_boundary",
             tli_epoch=2460800.5,
             target_ephemeris=[[1.0] * 6],
@@ -263,7 +266,8 @@ class TestTransferRecord:
         _fake_transfer(monkeypatch, _make_transfer_result(with_gcrs=True))
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
 
-        response = facade.transfer_design(
+        response = _transfer(
+            facade,
             transfer_type="weak_stability_boundary",
             tli_epoch=2460800.5,
             target_ephemeris=[[1.0] * 6],
@@ -286,7 +290,8 @@ class TestTransferRecord:
         _fake_transfer(monkeypatch, _make_transfer_result(with_gcrs=False))
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
 
-        response = facade.transfer_design(
+        response = _transfer(
+            facade,
             transfer_type="weak_stability_boundary",
             tli_epoch=2460800.5,
             target_ephemeris=[[1.0] * 6],
@@ -300,7 +305,8 @@ class TestTransferRecord:
         _fake_transfer(monkeypatch, _make_transfer_result(with_trajectory=False))
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
 
-        response = facade.transfer_design(
+        response = _transfer(
+            facade,
             transfer_type="weak_stability_boundary",
             tli_epoch=2460800.5,
             target_ephemeris=[[1.0] * 6],
@@ -315,7 +321,8 @@ class TestTransferRecord:
         catalog_dir = tmp_path / "catalog"
         facade = Facade(Config(catalog_dir=str(catalog_dir), catalog_enabled=False))
 
-        response = facade.transfer_design(
+        response = _transfer(
+            facade,
             transfer_type="weak_stability_boundary",
             tli_epoch=2460800.5,
             target_ephemeris=[[1.0] * 6],
@@ -335,9 +342,7 @@ class TestTransferRecord:
         _fake_transfer(monkeypatch, result)
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
 
-        response = facade.transfer_design(
-            transfer_type="low_thrust", tli_epoch="2025-06-21T11:00:00"
-        )
+        response = _transfer(facade, transfer_type="low_thrust", tli_epoch="2025-06-21T11:00:00")
 
         assert response.record_id is not None
         record = facade.catalog.catalog_get(record_id=response.record_id)
@@ -354,7 +359,8 @@ class TestTransferQuery:
     def facade_with_transfer(self, monkeypatch, tmp_path):
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
         _fake_transfer(monkeypatch, _make_transfer_result())
-        facade.transfer_design(
+        _transfer(
+            facade,
             transfer_type="weak_stability_boundary",
             tli_epoch=2460800.5,
             target_ephemeris=[[1.0] * 6],
@@ -493,6 +499,8 @@ class TestAutoIngest:
         assert table is not None and len(table) == 3
         assert record.to_orbit() is not None
 
+    @pytest.mark.spice
+    @requires_spice
     def test_family_generation_members_are_individual_records(self):
         """族 = 标签：成员逐条入库，整族经 family_id 查询。"""
         facade = Facade()
@@ -508,7 +516,7 @@ class TestAutoIngest:
         assert summaries[0].orbit_family == "halo"
         assert summaries[0].libration_point == 1
         assert sorted(s.member_index for s in summaries) == list(range(response.generated_members))
-        assert all(s.has_cr3bp and not s.has_ephemeris for s in summaries)
+        assert all(s.has_cr3bp and s.has_ephemeris for s in summaries)
         assert all(s.family_id == response.family_id for s in summaries)
 
         record = facade.catalog.catalog_get(record_id=summaries[0].record_id)
@@ -516,6 +524,8 @@ class TestAutoIngest:
         assert record.jacobi is not None
         assert record.family_id == response.family_id
 
+    @pytest.mark.spice
+    @requires_spice
     def test_lyapunov_family_members_land_in_catalog(self):
         facade = Facade()
         response = facade.design_orbit(
@@ -533,9 +543,11 @@ class TestAutoIngest:
         assert len(summaries) == response.generated_members
         assert all(summary.orbit_family == "lyapunov" for summary in summaries)
         assert all(summary.libration_point == 1 for summary in summaries)
-        assert all(summary.has_cr3bp and not summary.has_ephemeris for summary in summaries)
+        assert all(summary.has_cr3bp and summary.has_ephemeris for summary in summaries)
         assert set(response.taxonomy_labels) == {"lyapunov_l1"}
 
+    @pytest.mark.spice
+    @requires_spice
     def test_low_lunar_family_members_land_in_catalog(self):
         """#874：低月轨族两个方向都逐成员入库，族名记为 low_lunar_orbit。"""
         facade = Facade()
@@ -573,6 +585,8 @@ class TestAutoIngest:
         assert len(retro_summaries) == retrograde.generated_members
         assert all(summary.orbit_family == "low_lunar_orbit" for summary in retro_summaries)
 
+    @pytest.mark.spice
+    @requires_spice
     def test_lyapunov_l3_family_members_land_in_catalog(self):
         facade = Facade()
         response = facade.design_orbit(
@@ -1224,7 +1238,8 @@ class TestToolInventory:
         _fake_transfer(monkeypatch, _make_transfer_result(with_candidates=True))
         facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
 
-        response = facade.transfer_design(
+        response = _transfer(
+            facade,
             transfer_type="weak_stability_boundary",
             tli_epoch=2460800.5,
             target_ephemeris=[[1.0] * 6],

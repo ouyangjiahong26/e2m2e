@@ -233,12 +233,14 @@ def build_design_record(request: Any, result: Any) -> tuple[dict, dict[str, np.n
     char_length_km: float | None = None
     mu: float | None = None
     amplitude: list[float] | None = None
+    parameters: dict[str, Any] = {}
     if cr3bp_orbit is not None:
         arrays.update(cr3bp_segment_arrays(cr3bp_orbit.states, cr3bp_orbit.times))
         system = cr3bp_orbit.system
         char_length_km = getattr(system, "characteristic_length", None)
         mu = getattr(system, "mu", None)
         amplitude = point_interval(geometric_amplitude_km(cr3bp_orbit.states, char_length_km))
+        parameters = dict(getattr(cr3bp_orbit, "parameters", {}) or {})
     if result.ephemeris is not None:
         arrays.update(ephemeris_segment_arrays(result.ephemeris))
     if not arrays:
@@ -286,6 +288,7 @@ def build_design_record(request: Any, result: Any) -> tuple[dict, dict[str, np.n
             "output_step_sec": result.output_step_sec,
             "mu": mu,
             "char_length_km": char_length_km,
+            "parameters": _sanitize_value(parameters),
             "iterations": correction.iterations if correction is not None else 0,
             "correction_method": result.correction_method,
         },
@@ -346,6 +349,7 @@ def build_family_records(
     requested_members: int,
     generated_members: int,
     rows: list[dict[str, Any]] | None = None,
+    mission_results: Sequence[Any | None] | None = None,
 ) -> tuple[str, list[tuple[dict[str, Any], dict[str, np.ndarray]]]] | None:
     """从族结果构建逐成员记录列表（一轨一记录，绝不把多条轨迹并进一条记录）。
 
@@ -359,6 +363,8 @@ def build_family_records(
         request: ``OrbitFamilySpec``（已校验、含默认值）。
         family: ``OrbitFamily``（或读取接口兼容的响应对象）。
         rows: 已计算的成员实测行。调用方已经为响应打标时传入，避免重复分类。
+        mission_results: 与族成员一一对应的星历修正结果。给定该项时只写入
+            非 None 的成员，并在每条记录中同时保存 CR3BP 段与星历段。
     """
     members = list(family.orbits)
     if not members:
@@ -380,10 +386,20 @@ def build_family_records(
         )
     elif len(rows) != len(members):
         raise ValueError("预计算的成员行数与族成员数不一致")
+    if mission_results is not None and len(mission_results) != len(members):
+        raise ValueError("星历修正结果数与族成员数不一致")
     family_id = uuid.uuid4().hex[:12]
     records: list[tuple[dict[str, Any], dict[str, np.ndarray]]] = []
     for row in rows:
         index = row["index"]
+        mission = None if mission_results is None else mission_results[index]
+        if mission_results is not None and mission is None:
+            continue
+        ephemeris = getattr(mission, "ephemeris", None) if mission is not None else None
+        member_status = getattr(mission, "status", status) if mission is not None else status
+        member_cause = getattr(mission, "cause", cause) if mission is not None else cause
+        member_message = getattr(mission, "message", message) if mission is not None else message
+        correction = getattr(mission, "correction", None) if mission is not None else None
         label = row["taxonomy_label"]
         meta = _base_meta(
             source_tool="design_orbit",
@@ -391,16 +407,16 @@ def build_family_records(
             classification={
                 "orbit_family": family.family_type,
                 "libration_point": request.libration_point,
-                "orbit_class": None,
+                "orbit_class": getattr(mission, "orbit_class", None),
                 "jacobi": point_interval(row["jacobi"]),
                 "amplitude": point_interval(row["amplitude_km"]),
                 "has_cr3bp": True,
-                "has_ephemeris": False,
+                "has_ephemeris": ephemeris is not None,
                 "taxonomy_labels": [label] if label else None,
             },
-            status=status,
-            cause=cause,
-            message=message,
+            status=member_status,
+            cause=member_cause,
+            message=member_message,
             scalars={
                 "requested_members": requested_members,
                 "generated_members": generated_members,
@@ -412,6 +428,11 @@ def build_family_records(
                 "amplitude_km": row["amplitude_km"],
                 "amplitudes": row["amplitudes"],
                 "parameters": row["parameters"],
+                "epoch_utc": getattr(mission, "epoch_utc", None),
+                "duration_day": getattr(mission, "duration_day", None),
+                "output_step_sec": getattr(mission, "output_step_sec", None),
+                "correction_method": getattr(mission, "correction_method", None),
+                "iterations": getattr(correction, "iterations", 0) if correction else 0,
             },
             request=_request_snapshot(request),
             family_id=family_id,
@@ -421,7 +442,11 @@ def build_family_records(
             "cr3bp/states": np.asarray(members[index].states, dtype=float),
             "cr3bp/times": np.asarray(members[index].times, dtype=float),
         }
+        if ephemeris is not None:
+            arrays.update(ephemeris_segment_arrays(ephemeris))
         records.append((meta, arrays))
+    if not records:
+        return None
     return family_id, records
 
 
@@ -689,7 +714,22 @@ def _request_snapshot(request: Any) -> dict[str, Any]:
     非 JSON 原生类型的字段值（EphemerisTable、EngineLayout 等）以类型
     标记 + 摘要表示，保证快照可序列化。
     """
-    return {key: _sanitize_value(value) for key, value in request.model_dump().items()}
+    raw = request.model_dump()
+    if isinstance(raw.get("shape"), dict):
+        shape = raw.pop("shape")
+        for block in ("window", "advanced"):
+            nested = raw.pop(block, None)
+            if isinstance(nested, dict):
+                raw.update(nested)
+        raw.update(shape)
+    elif isinstance(raw.get("family"), dict):
+        family = raw.pop("family")
+        for block in ("window", "advanced"):
+            nested = raw.pop(block, None)
+            if isinstance(nested, dict):
+                raw.update(nested)
+        raw.update(family)
+    return {key: _sanitize_value(value) for key, value in raw.items()}
 
 
 def _sanitize_value(value: Any) -> Any:

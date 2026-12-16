@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 from api.request_helpers import orbit_family_request as _orbit_family_request
+from api.request_helpers import transfer_design as _transfer
 from e2m2e.api.facade import Facade
 from e2m2e.status import ConvergenceState, FailureCause
 
@@ -67,7 +68,8 @@ class TestTransferDesignProgress:
         received = _patch_transfer_orbit(monkeypatch, deltas=[10, 20])
         seen: list[tuple[float, str | None]] = []
 
-        Facade().transfer_design(
+        _transfer(
+            Facade(),
             transfer_type="weak_stability_boundary",
             tli_epoch=2460800.5,
             target_ephemeris=[[1.0] * 6],
@@ -86,8 +88,8 @@ class TestTransferDesignProgress:
         """不传 progress_callback：算法层收到 None，调用方式与旧版一致。"""
         received = _patch_transfer_orbit(monkeypatch, deltas=[])
 
-        response = Facade().transfer_design(
-            transfer_type="hohmann", tli_epoch=2460800.5, target_orbit_radius_km=384405.0
+        response = _transfer(
+            Facade(), transfer_type="hohmann", tli_epoch=2460800.5, target_orbit_radius_km=384405.0
         )
 
         assert response.status is ConvergenceState.CONVERGED
@@ -100,7 +102,8 @@ class TestTransferDesignProgress:
         def raising(fraction, message=None):
             raise RuntimeError("observer boom")
 
-        response = Facade().transfer_design(
+        response = _transfer(
+            Facade(),
             transfer_type="weak_stability_boundary",
             tli_epoch=2460800.5,
             target_ephemeris=[[1.0] * 6],
@@ -113,7 +116,8 @@ class TestTransferDesignProgress:
         received = _patch_transfer_orbit(monkeypatch, deltas=[])
         seen: list[float] = []
 
-        Facade().transfer_design(
+        _transfer(
+            Facade(),
             transfer_type="hohmann",
             tli_epoch=2460800.5,
             target_orbit_radius_km=384405.0,

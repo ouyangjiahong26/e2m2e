@@ -24,14 +24,51 @@ from .catalog import (
     OrbitSweepTaskRequest,
 )
 from .control import ControlOrbitRequest, ControlOrbitResponse
-from .design import OrbitDesignTaskRequest
-from .family import OrbitFamilySpec
+from .design import (
+    AxialOrbitShape,
+    DesignWindow,
+    DirectProgradeOrbitShape,
+    DroOrbitShape,
+    EarthOrbitShape,
+    EllipticalLunarFrozenOrbitShape,
+    HaloOrbitShape,
+    LissajousOrbitShape,
+    LowLunarOrbitShape,
+    LyapunovOrbitShape,
+    NrhoOrbitShape,
+    OrbitDesignAdvanced,
+    OrbitDesignTaskRequest,
+    OrbitShape,
+    ResonantOrbitShape,
+    TriangularLissajousOrbitShape,
+    TriangularPeriodicOrbitShape,
+    VerticalOrbitShape,
+)
+from .design_results import OrbitDesignMember, OrbitDesignTaskResponse, OrbitDesignTrajectory
+from .family import (
+    AxialFamilyShape,
+    DirectProgradeOrbitFamilyShape,
+    DroFamilyShape,
+    FigureEightFamilyShape,
+    HaloFamilyShape,
+    HorseshoeFamilyShape,
+    LissajousFamilyShape,
+    LongPeriodOrbitFamilyShape,
+    LowLunarOrbitFamilyShape,
+    LyapunovFamilyShape,
+    NrhoFamilyShape,
+    OrbitFamilyShape,
+    OrbitFamilySpec,
+    ResonantOrbitFamilyShape,
+    RingFamilyShape,
+    ShortPeriodOrbitFamilyShape,
+    VerticalFamilyShape,
+)
 from .orbit_design import (
     DesignOrbitRequest,
     DesignOrbitResponse,
     DesignOrbitResult,
-    OrbitDesignMember,
-    OrbitDesignTrajectory,
+    FamilyStopReason,
     OrbitFamilyDesignResponse,
     OrbitFamilyTaskRequest,
     OrbitSweepDesignResponse,
@@ -41,27 +78,39 @@ from .propagation import PropagationRequest, PropagationResponse
 from .ranges import NumericRange
 from .ranges import RangeSpec as RangeSpec
 from .ranges import ValidRangesResponse as ValidRangesResponse
+from .relative_motion import (
+    CircularRelativeOrbit,
+    RelativeManeuver,
+    RelativeMotionDesignRequest,
+    RelativeMotionDesignResponse,
+)
 from .shared import OrbitError, ResultResponse, propagation_failure_details
 from .spacetime import SpacetimeTransformRequest, SpacetimeTransformResponse
-from .transfer import (
-    BplaneInfo as BplaneInfo,
+from .task_sources import (
+    BuiltinFamilyStart,
+    CatalogOrbitSource,
+    DesignResultFamilyStart,
+    FamilyStart,
+    InlineOrbitSource,
+    NominalOrbitSource,
 )
+from .transfer import BplaneInfo as BplaneInfo
+from .transfer import BplaneTarget as BplaneTarget
+from .transfer import DepartureAsymptote as DepartureAsymptote
 from .transfer import (
-    BplaneTarget as BplaneTarget,
-)
-from .transfer import (
-    DepartureAsymptote as DepartureAsymptote,
-)
-from .transfer import (
-    ManeuverEvent as ManeuverEvent,
-)
-from .transfer import (
-    TransferCandidate as TransferCandidate,
-)
-from .transfer import (
+    GenericTransferShape,
+    HohmannTransferShape,
+    LowThrustTransferShape,
+    LunarGravityAssistTransferShape,
+    PatchedConicTransferShape,
     TransferDesignRequest,
     TransferDesignResponse,
+    TransferShape,
+    TransferWindow,
+    WeakStabilityBoundaryTransferShape,
 )
+from .transfer import ManeuverEvent as ManeuverEvent
+from .transfer import TransferCandidate as TransferCandidate
 
 __all__ = [
     "OrbitError",
@@ -70,19 +119,60 @@ __all__ = [
     "RangeSpec",
     "ValidRangesResponse",
     "ResultResponse",
+    "DesignWindow",
+    "OrbitDesignAdvanced",
+    "OrbitShape",
+    "AxialOrbitShape",
+    "DirectProgradeOrbitShape",
+    "DroOrbitShape",
+    "EarthOrbitShape",
+    "EllipticalLunarFrozenOrbitShape",
+    "HaloOrbitShape",
+    "LissajousOrbitShape",
+    "LowLunarOrbitShape",
+    "LyapunovOrbitShape",
+    "NrhoOrbitShape",
+    "ResonantOrbitShape",
+    "TriangularLissajousOrbitShape",
+    "TriangularPeriodicOrbitShape",
+    "VerticalOrbitShape",
     "OrbitDesignTaskRequest",
     "OrbitFamilyTaskRequest",
     "OrbitFamilySpec",
+    "OrbitFamilyShape",
+    "AxialFamilyShape",
+    "DirectProgradeOrbitFamilyShape",
+    "DroFamilyShape",
+    "FigureEightFamilyShape",
+    "HaloFamilyShape",
+    "HorseshoeFamilyShape",
+    "LissajousFamilyShape",
+    "LongPeriodOrbitFamilyShape",
+    "LowLunarOrbitFamilyShape",
+    "LyapunovFamilyShape",
+    "NrhoFamilyShape",
+    "ResonantOrbitFamilyShape",
+    "RingFamilyShape",
+    "ShortPeriodOrbitFamilyShape",
+    "VerticalFamilyShape",
     "OrbitSweepTaskRequest",
     "DesignOrbitRequest",
     "DesignOrbitResponse",
     "DesignOrbitResult",
     "OrbitDesignMember",
     "OrbitDesignTrajectory",
+    "OrbitDesignTaskResponse",
     "SingleOrbitDesignResponse",
     "OrbitFamilyDesignResponse",
     "OrbitSweepDesignResponse",
+    "FamilyStopReason",
     "OrbitSweepPointOutcome",
+    "BuiltinFamilyStart",
+    "CatalogOrbitSource",
+    "DesignResultFamilyStart",
+    "FamilyStart",
+    "InlineOrbitSource",
+    "NominalOrbitSource",
     "ControlOrbitRequest",
     "ControlOrbitResponse",
     "BplaneInfo",
@@ -92,6 +182,18 @@ __all__ = [
     "TransferCandidate",
     "TransferDesignRequest",
     "TransferDesignResponse",
+    "TransferWindow",
+    "TransferShape",
+    "HohmannTransferShape",
+    "LunarGravityAssistTransferShape",
+    "WeakStabilityBoundaryTransferShape",
+    "LowThrustTransferShape",
+    "PatchedConicTransferShape",
+    "GenericTransferShape",
+    "CircularRelativeOrbit",
+    "RelativeManeuver",
+    "RelativeMotionDesignRequest",
+    "RelativeMotionDesignResponse",
     "PropagationRequest",
     "PropagationResponse",
     "SpacetimeTransformRequest",

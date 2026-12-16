@@ -108,7 +108,7 @@ e2m2e valid-ranges
 python -c "from e2m2e.api import Facade, tool_inventory; print(len(tool_inventory(Facade())))"
 
 # 3. 内核、Rust 扩展与设计计算流程可用（必须先准备内核）
-python -c "from e2m2e.api import DesignOrbitRequest, Facade; r = Facade().design_orbit(DesignOrbitRequest.model_validate({'kind': 'orbit_design', 'orbit_type': 'halo', 'collinear_point': 2, 'amplitude': 30000.0, 'duration': 604800.0})); print(r.members[0].orbit.status.name, r.members[0].orbit.cause.name)"
+python -c "from e2m2e.api import DesignOrbitRequest, Facade; r = Facade().design_orbit(DesignOrbitRequest.model_validate({'kind': 'orbit_design', 'shape': {'orbit_type': 'halo', 'collinear_point': 2, 'amplitude': 30000.0}, 'window': {'duration': 604800.0}})); print(r.members[0].orbit.status.name, r.members[0].orbit.cause.name)"
 ```
 
 第三条输出 `CONVERGED NONE` 表示设计计算流程、星历内核与 Rust 扩展都正常。

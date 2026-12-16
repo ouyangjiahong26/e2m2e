@@ -97,6 +97,49 @@ class TestFamilySweep:
         assert outcomes[0].status is ConvergenceState.FAILED
         assert outcomes[0].cause is FailureCause.INVALID_INPUT
 
+    def test_seed_point_uses_seed_continuation(self, monkeypatch):
+        import numpy as np
+
+        from e2m2e.algorithm.family import seed_continuation
+        from e2m2e.algorithm.results import FamilyGenerationResult
+        from e2m2e.data.types.orbit import Orbit, OrbitFamily
+
+        seed = Orbit(states=np.ones((1, 6)), times=np.array([0.0]))
+        seed.period = 1.0
+        calls = []
+
+        def fake_continue(family_type, seed_orbit, *, libration_point, n_orbits, **kwargs):
+            calls.append((family_type, seed_orbit, libration_point, n_orbits, kwargs))
+            family = OrbitFamily([seed_orbit], family_type)
+            return FamilyGenerationResult(
+                status=ConvergenceState.CONVERGED,
+                cause=FailureCause.NONE,
+                message="ok",
+                family=family,
+                requested_members=n_orbits,
+                generated_members=1,
+            )
+
+        monkeypatch.setattr(seed_continuation, "continue_family_from_seed", fake_continue)
+        point = FamilySweepPoint(
+            orbit_type="halo",
+            libration_point=1,
+            n_orbits=2,
+            kwargs={"max_amplitude_km": 3000.0},
+            seed_orbit=seed,
+        )
+
+        outcome = run_family_sweep([point])[0]
+
+        assert outcome.result is not None
+        assert outcome.result.family.orbits == [seed]
+        assert len(calls) == 1
+        assert calls[0][0] == "halo"
+        assert calls[0][1] is seed
+        assert calls[0][2] == 1
+        assert calls[0][3] == 2
+        assert calls[0][4] == {"max_amplitude_km": 3000.0}
+
 
 class TestDpoGrid:
     def test_jacobi_window_without_libration_point_is_invalid_input(self):

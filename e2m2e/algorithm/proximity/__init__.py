@@ -6,8 +6,10 @@ relative_dynamics（RLM/Encke/LVLH）、floquet_modes（Floquet 模态基础解�
 safety（保持点安全）、crlb（编队距离观测设计期 CRLB）、formation（远距离
 有界编队设计）。
 
-算法层能力，不设任务级工具。进程内调用方直接 import 使用，CLI、MCP、
-GUI sidecar 不设对应工具（#835，见 ``.out-of-scope/relative-motion-tool-face.md``）。
+算法层保留完整的邻域相对运动与编队能力。任务级的相对运动轨道设计经
+``Facade.design_orbit(kind="relative_motion_design")`` 暴露，覆盖名义轨道与
+相对位置节点的多脉冲轨迹设计；更细的传播、编队、调相、安全分析与 CRLB
+继续在算法层直接 import 使用。
 """
 
 from __future__ import annotations

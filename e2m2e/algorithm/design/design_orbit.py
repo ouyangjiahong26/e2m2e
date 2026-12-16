@@ -138,9 +138,11 @@ if TYPE_CHECKING:
 
 
 __all__ = [
+    "DesignKernelCache",
     "DesignNotConvergedError",
     "OrbitDesignResult",
     "default_kernel_dir",
+    "design_cr3bp_orbit_from_reference",
     "design_orbit",
     "load_design_kernels",
 ]
@@ -349,6 +351,27 @@ def load_design_kernels(
             spice.load_kernel(path)
             loaded.append(path)
     return loaded
+
+
+class DesignKernelCache:
+    """按批惰性加载一次设计内核，供族成员星历修正共享一个 SPICEManager。
+
+    首次调用 :meth:`get` 时创建 ``SPICEManager`` 并加载设计内核，后续成员复用
+    同一实例。这样 ``design_cr3bp_orbit_from_reference`` 无需在每个成员循环里
+    重复 ``furnsh``，同时仍保持调用侧按需加载。
+    """
+
+    def __init__(self, kernel_dir: str | None = None) -> None:
+        self._kernel_dir = kernel_dir
+        self._spice: SPICEManager | None = None
+
+    def get(self) -> SPICEManager:
+        """返回已加载设计内核的共享管理器。"""
+        if self._spice is None:
+            spice = SPICEManager()
+            load_design_kernels(spice, self._kernel_dir)
+            self._spice = spice
+        return self._spice
 
 
 def _epoch_to_iso(epoch: Sequence[float] | str) -> str:
@@ -1005,6 +1028,11 @@ def design_orbit(
     solver_type = sel
     if sel == "low_lunar_orbit":
         solver_type = "direct_prograde_orbit" if direction == "prograde" else "dro"
+    if solver_type in SEGMENTED_CORRECTION_ORBIT_TYPES and request.correction_method != "segmented":
+        raise ValueError(
+            f"{sel} 属不稳定轨道族，correction_method 必须为 'segmented'，"
+            f"当前 {request.correction_method!r}（请求未经校验层规范化）"
+        )
 
     if spice is None:
         spice = SPICEManager()
@@ -1020,40 +1048,7 @@ def design_orbit(
         return _design_earth_orbit(request, spice, kernel_dir, verbose)
 
     # --- CR3BP 流程 ---
-    # model_validator 已按 orbit_type 填充默认值，此处构建 params dict
-    _params_attrs = (
-        "amplitude",
-        "phase",
-        "collinear_point",
-        "north_south",
-        "perilune_height",
-        "amplitude_in",
-        "amplitude_out",
-        "phase_in",
-        "phase_out",
-        "resonance_p",
-        "resonance_q",
-    )
-    params: dict[str, float | int] = {}
-    for attr in _params_attrs:
-        v = getattr(request, attr)
-        if v is not None:
-            params[attr] = v
-
-    output_step = float(request.output_step)
-    perturbation = _resolve_design_perturbation(request.perturbation)
-    earth_degree = request.earth_degree
-    moon_degree = request.moon_degree
-    dyb = request.dyb
-    correction_method = request.correction_method
-    correction_revolutions = request.correction_revolutions
-    # 修正方法已由请求校验层按族规范化（OrbitDesignTaskRequest）。
-    # 此处只拦截绕过校验的请求并抛 ValueError，不静默改写。
-    if solver_type in SEGMENTED_CORRECTION_ORBIT_TYPES and correction_method != "segmented":
-        raise ValueError(
-            f"{sel} 属不稳定轨道族，correction_method 必须为 'segmented'，"
-            f"当前 {correction_method!r}（请求未经校验层规范化）"
-        )
+    params = _design_orbit_params(request)
 
     system = earth_moon_system()
     dynamics = CR3BPDynamics(system)
@@ -1071,8 +1066,208 @@ def design_orbit(
         resonance_direction=resonance_direction,
         direction=direction,
     )
+    point = _design_libration_point(sel, params)
+    if point is not None:
+        cr3bp_orbit.parameters.setdefault("libration_point", point)
+        if sel in ("l4", "l5") or sel.startswith(("l4_", "l5_")):
+            cr3bp_orbit.parameters.setdefault("point", point)
+        else:
+            cr3bp_orbit.parameters.setdefault("collinear_point", point)
+    return _design_cr3bp_orbit(
+        request,
+        cr3bp_orbit,
+        sel=sel,
+        solver_type=solver_type,
+        direction=direction,
+        resonance_direction=resonance_direction,
+        params=params,
+        amplitude_km=(float(params["amplitude"]) if params.get("amplitude") is not None else None),
+        spice=spice,
+        verbose=verbose,
+    )
+
+
+def _design_orbit_params(request: _DesignRequest) -> dict[str, float | int]:
+    """读取请求对象上可用的 CR3BP 形状参数。"""
+    attrs = (
+        "amplitude",
+        "phase",
+        "collinear_point",
+        "north_south",
+        "perilune_height",
+        "amplitude_in",
+        "amplitude_out",
+        "phase_in",
+        "phase_out",
+        "resonance_p",
+        "resonance_q",
+    )
+    params: dict[str, float | int] = {}
+    for attr in attrs:
+        value = getattr(request, attr, None)
+        if value is not None:
+            params[attr] = value
+    return params
+
+
+def _design_libration_point(sel: str, params: dict[str, float | int]) -> int | None:
+    """返回单轨设计类型对应的平动点编号。"""
+    if sel in ("l4", "l5"):
+        return int(sel[1])
+    if sel.startswith("l4_"):
+        return 4
+    if sel.startswith("l5_"):
+        return 5
+    point = params.get("collinear_point")
+    return None if point is None else int(point)
+
+
+def design_cr3bp_orbit_from_reference(
+    request: _DesignRequest,
+    cr3bp_orbit: Orbit,
+    *,
+    orbit_type: str | None = None,
+    spice: SPICEManager | DesignKernelCache | None = None,
+    kernel_dir: str | None = None,
+    verbose: bool = False,
+    amplitude_km: float | None = None,
+    phase: float = 0.0,
+) -> OrbitDesignResult:
+    """从已有 CR3BP 参考轨道执行星历修正与长期预报。
+
+    供轨道族成员逐条修正复用。``request`` 提供公共时间窗口与高级设置，
+    ``cr3bp_orbit`` 是保持原样的 CR3BP 参考轨道，``phase`` 相对成员首状态，
+    缺省为 0 直接从成员首状态起算，不再套用单轨设计的族相位偏移。
+    """
+    sel = orbit_type or request.orbit_type
+    direction = "prograde"
+    if sel == "low_lunar_orbit":
+        direction = str(getattr(request, "direction", None) or "prograde")
+        if direction not in ("prograde", "retrograde"):
+            raise ValueError(
+                f"low_lunar_orbit direction 必须为 prograde 或 retrograde，当前 {direction!r}"
+            )
+    solver_type = sel
+    if sel == "low_lunar_orbit":
+        solver_type = "direct_prograde_orbit" if direction == "prograde" else "dro"
+    if spice is None:
+        spice = DesignKernelCache(kernel_dir).get()
+    elif isinstance(spice, DesignKernelCache):
+        spice = spice.get()
+    params = _design_orbit_params(request)
+    params["phase"] = phase
+    if sel in ("lissajous", "l4", "l5"):
+        orbit_parameters = getattr(cr3bp_orbit, "parameters", {}) or {}
+        for key, orbit_key in (
+            ("amplitude_in", "amplitude_in_km"),
+            ("amplitude_out", "amplitude_out_km"),
+            ("phase_in", "phase_in"),
+            ("phase_out", "phase_out"),
+        ):
+            value = orbit_parameters.get(orbit_key)
+            if value is not None:
+                params[key] = value
+        if orbit_parameters.get("collinear_point") is not None:
+            params["collinear_point"] = int(orbit_parameters["collinear_point"])
+    resonance_direction = "prograde"
+    if sel == "resonant_orbit":
+        resonance_direction = str(getattr(request, "resonance_direction", None) or "prograde")
+    if amplitude_km is None:
+        raw_amplitude = getattr(request, "amplitude", None)
+        amplitude_km = float(raw_amplitude) if raw_amplitude is not None else None
+    return _design_cr3bp_orbit(
+        request,
+        cr3bp_orbit,
+        sel=sel,
+        solver_type=solver_type,
+        direction=direction,
+        resonance_direction=resonance_direction,
+        params=params,
+        amplitude_km=amplitude_km,
+        spice=spice,
+        apply_phase_offset=False,
+        verbose=verbose,
+    )
+
+
+def _initial_phase_time(
+    sel: str,
+    solver_type: str,
+    phase: float,
+    period: float,
+    *,
+    apply_phase_offset: bool,
+) -> float:
+    """返回星历修正起点相对 CR3BP 参考状态的相位时间。
+
+    单轨设计保留 DRO/DPO 的远侧相位约定，从已有参考轨道修正时关闭该偏移，
+    使 ``phase`` 直接相对成员首状态。
+    """
+    if sel in ("lissajous", "l4", "l5"):
+        return 0.0
+    phase_offset = (
+        0.5 if apply_phase_offset and solver_type in ("dro", "direct_prograde_orbit") else 0.0
+    )
+    return ((phase + phase_offset) % 1.0) * period
+
+
+def _resolve_reference_start_state(
+    dynamics: Any,
+    cr3bp_orbit: Orbit,
+    *,
+    sel: str,
+    solver_type: str,
+    phase: float,
+    period: float,
+    apply_phase_offset: bool,
+) -> tuple[float, np.ndarray]:
+    """从参考轨道取星历修正首状态，返回相位时间与状态。"""
+    t0_syn = _initial_phase_time(
+        sel,
+        solver_type,
+        phase,
+        period,
+        apply_phase_offset=apply_phase_offset,
+    )
+    if t0_syn > 0.0:
+        state = np.asarray(dynamics.propagate_orbit_state_at_time(cr3bp_orbit, t0_syn), dtype=float)
+    else:
+        state = np.asarray(cr3bp_orbit.states[0], dtype=float)
+    return t0_syn, state
+
+
+def _design_cr3bp_orbit(
+    request: _DesignRequest,
+    cr3bp_orbit: Orbit,
+    *,
+    sel: str,
+    solver_type: str,
+    direction: str,
+    resonance_direction: str,
+    params: dict[str, float | int],
+    amplitude_km: float | None,
+    spice: SPICEManager,
+    apply_phase_offset: bool = True,
+    verbose: bool = False,
+) -> OrbitDesignResult:
+    """对给定 CR3BP 参考轨道执行星历修正与长期预报。"""
+    output_step = float(request.output_step)
+    perturbation = _resolve_design_perturbation(request.perturbation)
+    earth_degree = request.earth_degree
+    moon_degree = request.moon_degree
+    dyb = request.dyb
+    correction_method = request.correction_method
+    correction_revolutions = request.correction_revolutions
+    if solver_type in SEGMENTED_CORRECTION_ORBIT_TYPES and correction_method != "segmented":
+        raise ValueError(
+            f"{sel} 属不稳定轨道族，correction_method 必须为 'segmented'，"
+            f"当前 {correction_method!r}（请求未经校验层规范化）"
+        )
+    system = earth_moon_system()
+    dynamics = CR3BPDynamics(system)
+    characteristic_length_km = system.characteristic_length
+    assert characteristic_length_km is not None
     phase = float(params.get("phase", 0.0))
-    amplitude_km = float(params["amplitude"]) if params.get("amplitude") is not None else None
     jacobi = float(system.get_jacobi_constant(cr3bp_orbit.states[0]))
 
     # --- 由相位得到历元状态，采样 打靶节点，再转 J2000 ---
@@ -1090,17 +1285,15 @@ def design_orbit(
     else:
         assert request.duration is not None  # model_validator 已填默认值
         duration_sec = float(request.duration)
-    if sel in ("lissajous", "l4", "l5"):
-        t0_syn = 0.0
-    else:
-        phase_offset = 0.5 if solver_type in ("dro", "direct_prograde_orbit") else 0.0
-        t0_syn = ((phase + phase_offset) % 1.0) * period
-    if t0_syn > 0.0:
-        state0_syn = np.asarray(
-            dynamics.propagate_orbit_state_at_time(cr3bp_orbit, t0_syn), dtype=float
-        )
-    else:
-        state0_syn = np.asarray(cr3bp_orbit.states[0], dtype=float)
+    t0_syn, state0_syn = _resolve_reference_start_state(
+        dynamics,
+        cr3bp_orbit,
+        sel=sel,
+        solver_type=solver_type,
+        phase=phase,
+        period=period,
+        apply_phase_offset=apply_phase_offset,
+    )
 
     if sel == "lissajous" and cr3bp_orbit.states.shape[0] > 1:
         if float(cr3bp_orbit.times[-1]) < (correction_revolutions - 1e-9) * period:

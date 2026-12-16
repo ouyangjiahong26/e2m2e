@@ -1,10 +1,10 @@
 # 转移设计
 
-e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。`transfer_design` 设计一段地月或地心转移，覆盖脉冲、借力、低能与连续小推力路径。行星际多借力链搜索与多段低推力预设计已迁至独立仓库 [e2m2e-interplanetary](https://github.com/ouyangjiahong26/e2m2e-interplanetary)。
+e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。`Facade.design_orbit` 的 `transfer_design` 任务设计一段地月或地心转移，覆盖脉冲、借力、低能与连续小推力路径。行星际多借力链搜索与多段低推力预设计已迁至独立仓库 [e2m2e-interplanetary](https://github.com/ouyangjiahong26/e2m2e-interplanetary)。
 
 ## 支持的转移类型
 
-`transfer_design` 按 `transfer_type` 分五种：
+转移形状按 `shape.transfer_type` 分五种，每种模型只接受本类型字段，TLI 历元与停泊轨道设置放在 `window`：
 
 | 类型 | 额外输入 | 适用 |
 | --- | --- | --- |
@@ -17,16 +17,24 @@ e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的�
 ## 霍曼转移
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import DesignOrbitRequest, Facade
 
-result = Facade().transfer_design(
-    transfer_type="hohmann",
-    tli_epoch="2027-08-02T00:00:00",
-    target_orbit_radius_km=384400.0,
-    tof_range=[4.0, 6.0],
+result = Facade().design_orbit(
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "transfer_design",
+            "shape": {
+                "transfer_type": "hohmann",
+                "target_orbit_radius_km": 384400.0,
+                "tof_range": [4.0, 6.0],
+            },
+            "window": {"tli_epoch": "2027-08-02T00:00:00"},
+        }
+    )
 )
 print(result.status.name, result.cause.name, result.message)
 print(result.transfer_type, result.delta_v)
+print(result.members[0].orbit.frame)
 for event in result.maneuver_events:
     print(event.kind, round(event.t_sec / 86400.0, 2), round(event.dv_km_s, 4))
 ```
@@ -43,17 +51,18 @@ for event in result.maneuver_events:
 
 ## 输出判读
 
-`transfer_design` 的共有字段：
+转移任务沿用统一任务框架，响应同时提供转移摘要与成员列表：
 
 - `delta_v`：总特征速度，km/s。
 - `maneuver_events`：结构化机动事件，按 `t_sec` 升序，`kind` 是事件类型，`dv_km_s` 是该次脉冲。
 - `trajectory` 与 `trajectory_times`：会合旋转系、质心原点、物理 km 与 km/s。
 - `trajectory_gcrs_km`：并行的惯性几何段，共享时刻序列。
 - `state_frame`：轨迹所在系。
+- `members`：唯一成员携带 `status`、`cause`、`message` 与 `orbit` 轨迹快照，形状与其他 `design_orbit` 任务一致。
 
 ## 长任务
 
-`transfer_design` 是长任务。经 MCP、CLI 或 sidecar 调用时在 worker 子进程里执行，取消即 kill 子进程。进程内调用是同步的，可以用 `progress_callback` 接收进度，形状为 `cb(fraction, message)`。
+`transfer_design` 是 `design_orbit` 的长任务种类之一。经 MCP、CLI 或 sidecar 调用时在 worker 子进程里执行，取消即 kill 子进程。进程内调用是同步的，可以用 `progress_callback` 接收进度，形状为 `cb(fraction, message)`。
 
 ## 失败处理
 

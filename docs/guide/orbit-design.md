@@ -1,6 +1,6 @@
 # 轨道设计
 
-`design_orbit` 一个入口覆盖 CR3BP 周期族、共线点与三角点李萨如、椭圆冻结轨道与近地三类，每类都给出必填参数、可复制代码与返回值判读。
+`design_orbit` 一个入口覆盖驻留单轨设计、驻留轨道族延拓、参数扫描、转移轨道设计与相对运动轨道设计。请求用 `kind` 判别任务，轨道形状参数放在按族判别的 `shape` 或 `family` 中，公共时间窗口放在 `window`，摄动与修正设置放在 `advanced`。
 
 ## 先选族
 
@@ -17,7 +17,7 @@
 | 椭圆冻结轨道 | `elliptical_lunar_frozen_orbit` | `semi_major_axis`、`inclination` | 近月点幅角缺省 270 |
 | 近地三类 | `low_earth_orbit` 等 | `semi_major_axis`、`eccentricity`、`inclination` | 有缺省根数，可直接运行 |
 
-单轨任务的取值集合是 `OrbitDesignTaskRequest` 的 `orbit_type` 字段。每条请求的合法区间用 `valid_ranges` 查，不靠背表。
+单轨任务的形状模型是 `shape` 中按 `orbit_type` 判别的独立模型，只接受本族字段。每条请求的合法区间用 `valid_ranges` 查，不靠背表。
 
 ## 设计一条 Halo
 
@@ -30,12 +30,16 @@ response = facade.design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
-            "orbit_type": "halo",
-            "collinear_point": 2,
-            "amplitude": 30000.0,
-            "epoch": [2024, 1, 1, 0, 0, 0.0],
-            "duration": 7.0 * 86400.0,
-            "output_step": 3600.0,
+            "shape": {
+                "orbit_type": "halo",
+                "collinear_point": 2,
+                "amplitude": 30000.0,
+            },
+            "window": {
+                "epoch": [2024, 1, 1, 0, 0, 0.0],
+                "duration": 7.0 * 86400.0,
+                "output_step": 3600.0,
+            },
         }
     )
 )
@@ -52,11 +56,13 @@ if result.status.name != "CONVERGED":
 request = DesignOrbitRequest.model_validate(
     {
         "kind": "orbit_design",
-        "orbit_type": "nrho",
-        "collinear_point": 2,
-        "perilune_height": 1000.0,
-        "north_south": 2,
-        "duration": 27.0 * 86400.0,
+        "shape": {
+            "orbit_type": "nrho",
+            "collinear_point": 2,
+            "perilune_height": 1000.0,
+            "north_south": 2,
+        },
+        "window": {"duration": 27.0 * 86400.0},
     }
 )
 result = facade.design_orbit(request).members[0].orbit
@@ -70,9 +76,8 @@ NRHO 的近月点高度下限 100 km，上限 40000 km。`north_south` 决定面
 request = DesignOrbitRequest.model_validate(
     {
         "kind": "orbit_design",
-        "orbit_type": "dro",
-        "amplitude": 30000.0,
-        "duration": 30.0 * 86400.0,
+        "shape": {"orbit_type": "dro", "amplitude": 30000.0},
+        "window": {"duration": 30.0 * 86400.0},
     }
 )
 result = facade.design_orbit(request).members[0].orbit
@@ -88,13 +93,14 @@ L4 与 L5 在地月 mu 下是椭圆型平衡点，邻域是三个不可约频率
 request = DesignOrbitRequest.model_validate(
     {
         "kind": "orbit_design",
-        "orbit_type": "l4",
-        "amplitude_in": 20000.0,
-        "amplitude_out": 6000.0,
-        "phase_in": 0.0,
-        "phase_out": 0.0,
-        "duration": 180.0 * 86400.0,
-        "output_step": 3600.0,
+        "shape": {
+            "orbit_type": "l4",
+            "amplitude_in": 20000.0,
+            "amplitude_out": 6000.0,
+            "phase_in": 0.0,
+            "phase_out": 0.0,
+        },
+        "window": {"duration": 180.0 * 86400.0, "output_step": 3600.0},
     }
 )
 orbit = facade.design_orbit(request).members[0].orbit
@@ -115,9 +121,8 @@ print(orbit.status.name, orbit.correction_iterations, orbit.cr3bp_jacobi)
 request = DesignOrbitRequest.model_validate(
     {
         "kind": "orbit_design",
-        "orbit_type": "l4_short_period_orbit",
-        "amplitude": 20000.0,
-        "duration": 30.0 * 86400.0,
+        "shape": {"orbit_type": "l4_short_period_orbit", "amplitude": 20000.0},
+        "window": {"duration": 30.0 * 86400.0},
     }
 )
 spo = facade.design_orbit(request).members[0].orbit
@@ -127,22 +132,34 @@ spo = facade.design_orbit(request).members[0].orbit
 
 ## 生成一整族
 
-族生成也使用 `facade.design_orbit`，以 `kind="orbit_family"` 区分任务。结果逐成员入库，一轨一记录。
+族延拓也使用 `facade.design_orbit`，以 `kind="orbit_family"` 区分任务。族形状放在 `family` 中，所有成员的星历修正共用 `window` 与 `advanced`，起点由 `start` 指定为内置初猜、已设计轨道结果或轨道库记录。给定显式起点时，族从该起点继续延拓，起点保留为首个成员，总数仍受 `n_orbits` 限制。每个生成成员同时包含 CR3BP 参考轨道与星历修正后的任务轨道，成功成员逐成员入库，一轨一记录，记录同时保存 CR3BP 与星历数组段。
 
 ```python
 family = facade.design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_family",
-            "orbit_type": "halo",
-            "libration_point": 2,
-            "max_amplitude_km": 40000.0,
+            "family": {
+                "orbit_type": "halo",
+                "libration_point": 2,
+                "max_amplitude_km": 40000.0,
+            },
             "n_orbits": 5,
+            "window": {"duration": 7.0 * 86400.0, "output_step": 3600.0},
         }
     )
 )
-print(family.status.name, family.generated_members, family.family_id)
+print(
+    family.status.name,
+    family.generated_members,
+    family.succeeded_members,
+    family.failed_members,
+    family.stop_reason.value,
+    family.family_id,
+)
 ```
+
+成员星历修正失败时，该成员保留 CR3BP 参考轨道并携带失败状态三元组，其他成功成员继续返回。`generated_members` 是生成的 CR3BP 成员数，`succeeded_members` 是完成星历修正的成员数，`failed_members` 是修正失败的成员数。`stop_reason` 区分 `member_limit`、`family_fold`、`continuation_failed` 与 `ephemeris_correction_failed`。
 
 按族适用的字段不同：
 
@@ -159,9 +176,53 @@ L4/L5 李萨如族的成员按面内振幅线性扫描，面外振幅全体固�
 
 族生成的 Field 与取值见[参考层的族模型](/reference/api/e2m2e/api/models/family.html)。
 
+## 设计转移轨道
+
+转移设计同样是 `design_orbit` 的任务，以 `kind="transfer_design"` 区分。转移形状放在 `shape` 中，按 `transfer_type` 建模，TLI 历元与停泊轨道设置放在 `window`。
+
+```python
+transfer = facade.design_orbit(
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "transfer_design",
+            "shape": {
+                "transfer_type": "hohmann",
+                "target_orbit_radius_km": 384400.0,
+                "tof_range": [4.0, 6.0],
+            },
+            "window": {"tli_epoch": "2027-08-02T00:00:00", "parking_alt_km": 200.0},
+        }
+    )
+)
+print(transfer.status.name, transfer.delta_v, transfer.members[0].orbit.frame)
+```
+
+旧 `Facade.transfer_design` 方法已删除，`transfer_type` 及其条件字段不再放在顶层。`hohmann`、`lunar_gravity_assist`、`weak_stability_boundary`、`low_thrust` 与 `patched_conic` 各有独立形状模型，跨类型字段在模型边界拒绝。
+
+## 设计相对运动轨道
+
+相对运动轨道设计使用 `kind="relative_motion_design"`。名义轨道可以来自轨道库记录，也可以直接携带已设计轨道结果中的 CR3BP 状态序列。相对位置节点可以直接给出，也可以由名义轨道 LVLH 系内的空间圆生成。
+
+```python
+relative = facade.design_orbit(
+    DesignOrbitRequest.model_validate(
+        {
+            "kind": "relative_motion_design",
+            "nominal_orbit": {"source": "catalog_record", "record_id": "..."},
+            "times": [0.0, 0.1, 0.2],
+            "circular": {"normal": [0.0, 0.0, 1.0], "radius": 0.001},
+            "samples_per_segment": 20,
+        }
+    )
+)
+print(relative.status.name, relative.total_dv, relative.members[0].orbit.states)
+```
+
+响应沿用状态三元组与成员列表，`total_dv` 与 `maneuvers` 给出总脉冲与逐节点脉冲，求解失败且没有有限总脉冲时 `total_dv` 为 `None`。更细的接近分析与编队算法继续保留在 `e2m2e.algorithm.proximity`。
+
 ## 修正方法与时长
 
-`correction_method` 缺省按族分派：
+单轨与族延拓的 `correction_method` 放在 `advanced` 中，缺省按族分派：
 
 | 族 | 缺省方法 |
 | --- | --- |
@@ -170,23 +231,25 @@ L4/L5 李萨如族的成员按面内振幅线性扫描，面外振幅全体固�
 
 显式传入与族冲突的方法时，库会告警并改写为按族分派的值。
 
-`duration` 只决定星历采样弧段，不影响设计本身。缺省按时长规则填：近地三类 86400 秒，冻结轨道 60 天，Lyapunov L3 约一个周期，L1/L2 缺省一年。要画图就把它设成 3 到 7 天，采样间隔 600 到 3600 秒。
+`window.duration` 只决定星历采样弧段，不影响设计本身。单轨缺省按时长规则填：近地三类 86400 秒，冻结轨道 60 天，Lyapunov L3 约一个周期，L1/L2 缺省一年。族延拓未给 `window.duration` 时按各成员的一个参考周期修正。要画图就把它设成 3 到 7 天，采样间隔 600 到 3600 秒。
 
 ## 返回判读
 
 - 状态三元组：响应和每个成员都有 `status`、`cause` 与 `message`。`CONVERGED` 表示任务成功。
+- `members`：所有设计任务共有的成员列表。单轨设计只有一个成员，族延拓为每个生成成员提供一个成员。
+- `members[i].orbit`：成功成员是 `OrbitDesignDetails`，同时含 CR3BP 参考轨道（`states`、`times`）和星历修正后的 `ephemeris`。修正失败的成员保留 `OrbitDesignTrajectory` 形状的 CR3BP 参考轨道。
 - `initial_state`：历元处 GCRS 惯性系修正后状态，km 与 km/s。
-- `states` 与 `times`：CR3BP 参考轨道，无量纲会合系。
 - `cr3bp_jacobi`：CR3BP Jacobi 常数。
 - `correction_method` 与 `correction_iterations`：实际执行的修正方法与迭代次数。
 - `ephemeris`：带摄动的标称星历，含 UTC、GCRS 与会合系两套坐标。可直接作为[轨道保持](/guide/station-keeping.html)的输入，或画图检查。
-- 成员中的 `record_id` 是配置了轨道库时自动入库的记录 id。
+- 成员中的 `record_id` 是配置了轨道库时自动入库的记录 id。族成员记录同时保存 `cr3bp/` 与 `eph/` 数组段。
 
 ## 失败处理
 
 - 振幅或参数越界：请求校验拒绝，报 `INVALID_PARAMS`，`message` 指出字段与区间。
 - 迭代到上限：返回 `MAX_ITERATIONS` 加 `MAX_ITERATIONS_REACHED`。降振幅、改 `correction_method` 或缩小 `duration`。
-- 星历修正不收敛并抛 `DesignNotConvergedError`：`Facade` 边界改写为 `OrbitError`，错误码 `DESIGN_FAILED`。
+- 单轨星历修正不收敛并抛 `DesignNotConvergedError`：`Facade` 边界改写为 `OrbitError`，错误码 `DESIGN_FAILED`。
+- 族成员星历修正失败：成员返回失败状态三元组，其他成员保留，族响应给出成功与失败计数并设置 `stop_reason`。
 - 内核缺失：设计和族生成要求内核环境齐备，缺失时在构造处报错并列出缺失文件。
 - 扩展缺失：抛 `RustExtensionUnavailableError`，按提示执行 `make dev`。
 

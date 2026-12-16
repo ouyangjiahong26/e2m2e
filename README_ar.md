@@ -73,11 +73,15 @@ result = Facade().design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
-            "orbit_type": "halo",
-            "collinear_point": 2,
-            "amplitude": 30000.0,
-            "epoch": [2024, 1, 1, 0, 0, 0.0],
-            "duration": 7.0 * 86400.0,
+            "shape": {
+                "orbit_type": "halo",
+                "collinear_point": 2,
+                "amplitude": 30000.0,
+            },
+            "window": {
+                "epoch": [2024, 1, 1, 0, 0, 0.0],
+                "duration": 7.0 * 86400.0,
+            },
         }
     )
 )
@@ -96,7 +100,7 @@ print(orbit.initial_state)
 | تصميم مدار واحد | `Facade.design_orbit` |
 | توليد عائلات المدارات ومسحها والاستعلام عنها | `Facade.design_orbit`، `Catalog.catalog_query` |
 | نشر مدار | `Facade.orbit_propagation` |
-| تصميم تحويل | `Facade.transfer_design` |
+| تصميم تحويل | `Facade.design_orbit` |
 | محاكاة الحفاظ على المدار | `Facade.control_orbit` |
 | تحويل الإحداثيات والزمن | `Facade.spacetime_transform` |
 

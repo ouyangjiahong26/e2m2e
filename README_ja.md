@@ -73,11 +73,15 @@ result = Facade().design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
-            "orbit_type": "halo",
-            "collinear_point": 2,
-            "amplitude": 30000.0,
-            "epoch": [2024, 1, 1, 0, 0, 0.0],
-            "duration": 7.0 * 86400.0,
+            "shape": {
+                "orbit_type": "halo",
+                "collinear_point": 2,
+                "amplitude": 30000.0,
+            },
+            "window": {
+                "epoch": [2024, 1, 1, 0, 0, 0.0],
+                "duration": 7.0 * 86400.0,
+            },
         }
     )
 )
@@ -96,7 +100,7 @@ print(orbit.initial_state)
 | 単一軌道の設計 | `Facade.design_orbit` |
 | 軌道ファミリの生成、走査、照会 | `Facade.design_orbit`、`Catalog.catalog_query` |
 | 軌道伝播 | `Facade.orbit_propagation` |
-| トランスファ設計 | `Facade.transfer_design` |
+| トランスファ設計 | `Facade.design_orbit` |
 | 軌道維持 | `Facade.control_orbit` |
 | 座標と時空の変換 | `Facade.spacetime_transform` |
 

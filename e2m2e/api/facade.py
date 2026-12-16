@@ -1,7 +1,8 @@
 """Facade 门面：任务级入口与暴露类组合根。
 
-``Facade`` 留五个任务级能力（design_orbit/control_orbit/transfer_design/
-orbit_propagation/spacetime_transform）。`design_orbit` 用对象任务统一单轨设计、族延拓和参数扫描。
+``Facade`` 留四个任务级方法（design_orbit/control_orbit/orbit_propagation/
+spacetime_transform）。`design_orbit` 用对象任务统一驻留单轨设计、族延拓、参数扫描、
+转移设计与相对运动轨道设计。
 ``e2m2e.api.catalog.Catalog`` 承担轨道库数据管理与术语清单。
 ``Facade`` 是组合根：``Facade().catalog`` 向进程内调用方交出轨道库类。
 唯一工具清单扫描 ``Facade().exposed_apis``，
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -41,6 +43,9 @@ from .models import (
     PropagationRequest,
     PropagationResponse,
     RangeSpec,
+    RelativeManeuver,
+    RelativeMotionDesignRequest,
+    RelativeMotionDesignResponse,
     SingleOrbitDesignResponse,
     SpacetimeTransformRequest,
     SpacetimeTransformResponse,
@@ -51,6 +56,7 @@ from .models import (
     propagation_failure_details,
 )
 from .models.design import OrbitDesignDetails, OrbitDesignTaskRequest
+from .models.design_results import OrbitDesignTrajectory
 from .models.family import OrbitFamilySpec
 from .serialization import (
     exception_triplet,
@@ -236,10 +242,15 @@ def _design_result_to_details(result: OrbitDesignResult) -> OrbitDesignDetails:
     cr3bp_orbit = result.cr3bp_orbit
     correction = result.correction
     taxonomy_labels: list[str] = []
+    parameters: dict[str, Any] = {}
     if cr3bp_orbit is not None:
         mu = getattr(cr3bp_orbit.system, "mu", None)
         states = cr3bp_orbit.states.tolist()
         times = cr3bp_orbit.times.tolist()
+        parameters = {
+            key: serialize_value(value)
+            for key, value in (getattr(cr3bp_orbit, "parameters", {}) or {}).items()
+        }
         taxonomy_labels = list(
             classify_orbit(cr3bp_orbit.states, cr3bp_orbit.times, mu=mu).canonical_labels
         )
@@ -260,8 +271,13 @@ def _design_result_to_details(result: OrbitDesignResult) -> OrbitDesignDetails:
         correction_method=result.correction_method,
         force_config=result.force_config,
         mu=mu,
+        period=getattr(cr3bp_orbit, "period", None) if cr3bp_orbit is not None else None,
+        closure_error=(
+            getattr(cr3bp_orbit, "closure_error", None) if cr3bp_orbit is not None else None
+        ),
         states=states,
         times=times,
+        parameters=parameters,
         taxonomy_labels=taxonomy_labels,
         orbit_class=result.orbit_class,
         ephemeris=_ephemeris_to_dict(result.ephemeris),
@@ -285,6 +301,7 @@ def _single_design_response(details: OrbitDesignDetails) -> SingleOrbitDesignRes
                 message=details.message,
                 orbit_type=details.orbit_type,
                 record_id=details.record_id,
+                parameters=dict(details.parameters),
                 taxonomy_labels=details.taxonomy_labels,
                 orbit=details,
             )
@@ -364,35 +381,336 @@ class Facade:
             | OrbitDesignTaskRequest
             | OrbitFamilyTaskRequest
             | OrbitSweepTaskRequest
+            | TransferDesignRequest
+            | RelativeMotionDesignRequest
         ),
         progress_callback: ProgressCallback | None = None,
     ) -> DesignOrbitResult:
-        """按任务对象设计单轨、延拓驻留轨道族或扫描参数。
+        """按任务对象设计驻留轨道、延拓轨道族、设计转移或相对运动轨道。
 
-        请求用 `kind` 选择三种独立模型。单轨任务保留全部驻留轨道设计类型，
-        族延拓与扫描共用算法层的族分派和轨道库写入方式。响应始终以成员列表
-        返回轨道与状态三元组，任务摘要说明族或扫描批次。
+        请求用 `kind` 选择五类任务：驻留单轨设计、驻留轨道族延拓、参数扫描、
+        转移轨道设计与相对运动轨道设计。响应共享状态三元组、成员列表与任务
+        摘要。族延拓逐成员执行星历修正并保留 CR3BP 参考轨道。
         """
         task = request.root if isinstance(request, DesignOrbitRequest) else request
         if isinstance(task, OrbitFamilyTaskRequest):
             return self.catalog._run_orbit_family_task(task, progress_callback)
         if isinstance(task, OrbitSweepTaskRequest):
             return self.catalog._run_orbit_sweep_task(task, progress_callback)
+        if isinstance(task, TransferDesignRequest):
+            return self._run_transfer_task(task, progress_callback)
+        if isinstance(task, RelativeMotionDesignRequest):
+            return self._run_relative_motion_task(task)
         if not isinstance(task, OrbitDesignTaskRequest):
             raise TypeError(f"未知轨道设计任务：{type(task).__name__}")
+        resolved = task.resolved
         try:
             from e2m2e.algorithm.design import design_orbit as _design
 
-            result = _design(task, kernel_dir=self._config.kernel_dir)
+            result = _design(resolved, kernel_dir=self._config.kernel_dir)
             details = _design_result_to_details(result)
         except OrbitError:
             raise
         except Exception as exc:
             raise tool_failure_orbit_error(exc, "DESIGN_FAILED") from exc
         details.record_id = self.catalog.auto_ingest(
-            lambda: catalog_ingest.build_design_record(task, result)
+            lambda: catalog_ingest.build_design_record(resolved, result)
         )
         return _single_design_response(details)
+
+    def _run_transfer_task(
+        self,
+        request: TransferDesignRequest,
+        progress_callback: ProgressCallback | None = None,
+    ) -> TransferDesignResponse:
+        """执行转移设计任务并写入轨道库。"""
+        try:
+            from e2m2e.algorithm.transfer import (
+                AsymptoteParams,
+                EngineConfig,
+                PcnBplaneTarget,
+                TliParams,
+                transfer_orbit,
+            )
+
+            tli_params = TliParams(
+                epoch=request.tli_epoch,
+                parking_alt_km=request.parking_alt_km,
+                inclination_deg=request.incl_deg,
+                flight_path_angle_deg=request.flight_path_deg,
+            )
+            tof_range = (
+                (float(request.tof_range[0]), float(request.tof_range[1]))
+                if request.tof_range
+                else None
+            )
+            engine_config = (
+                EngineConfig(**request.engine_config) if request.engine_config is not None else None
+            )
+            pcn_bplane_target = (
+                PcnBplaneTarget(**request.bplane_target.model_dump())
+                if request.bplane_target is not None
+                else None
+            )
+            pcn_departure_asymptote = (
+                AsymptoteParams(**request.departure_asymptote.model_dump())
+                if request.departure_asymptote is not None
+                else None
+            )
+            if request.transfer_type == "patched_conic":
+                if (pcn_bplane_target is None) == (pcn_departure_asymptote is None):
+                    raise invalid_params_orbit_error(
+                        "patched_conic 转移须在 bplane_target 与 departure_asymptote 中恰给一个"
+                    )
+            elif pcn_bplane_target is not None or pcn_departure_asymptote is not None:
+                raise invalid_params_orbit_error(
+                    "bplane_target/departure_asymptote 仅适用于 transfer_type='patched_conic'"
+                )
+            _emit_progress(progress_callback, 0.0, f"转移设计开始：{request.transfer_type}")
+            result = transfer_orbit(
+                request.transfer_type,
+                target_ephemeris=request.target_ephemeris,
+                tli_params=tli_params,
+                tof_range=tof_range,
+                target_orbit_radius_km=request.target_orbit_radius_km,
+                lga_search_params=request.lga_search_params,
+                wsb_search_params=request.wsb_search_params,
+                engine_config=engine_config,
+                initial_mass=request.initial_mass,
+                n_segments=request.n_segments,
+                target_oe=(
+                    (request.target_oe[0], request.target_oe[1], request.target_oe[2])
+                    if request.target_oe is not None
+                    else None
+                ),
+                solver_method=request.solver_method,
+                duration_days=request.duration_days,
+                departure_state=(
+                    np.asarray(request.departure_state, dtype=np.float64)
+                    if request.departure_state is not None
+                    else None
+                ),
+                target_state=(
+                    np.asarray(request.target_state, dtype=np.float64)
+                    if request.target_state is not None
+                    else None
+                ),
+                progress_callback=_wsb_search_progress(progress_callback, request),
+                top_n=request.top_n,
+                bplane_target=pcn_bplane_target,
+                departure_asymptote=pcn_departure_asymptote,
+            )
+            trajectory = (
+                result.trajectory.tolist()
+                if result.trajectory is not None and isinstance(result.trajectory, np.ndarray)
+                else result.trajectory
+            )
+            trajectory_times = (
+                result.trajectory_times.tolist()
+                if result.trajectory_times is not None
+                and isinstance(result.trajectory_times, np.ndarray)
+                else result.trajectory_times
+            )
+            gcrs_segment = getattr(result, "trajectory_gcrs_km", None)
+            trajectory_gcrs_km = (
+                gcrs_segment.tolist() if isinstance(gcrs_segment, np.ndarray) else gcrs_segment
+            )
+            status, cause, message = _result_triplet(result)
+            bplane_block = getattr(result, "bplane", None)
+            departure_asym_block = getattr(result, "departure_asymptote", None)
+            bplane_info = (
+                BplaneInfo(
+                    v_inf_km_s=bplane_block.v_inf_km_s,
+                    c3_km2_s2=bplane_block.c3_km2_s2,
+                    rha_deg=bplane_block.rha_deg,
+                    dha_deg=bplane_block.dha_deg,
+                    bdot_r_km=bplane_block.bdot_r_km,
+                    bdot_t_km=bplane_block.bdot_t_km,
+                    b_mag_km=bplane_block.b_mag_km,
+                    theta_deg=bplane_block.theta_deg,
+                    perilune_alt_km=bplane_block.perilune_radius_km - MOON.require_mean_radius_km(),
+                )
+                if bplane_block is not None
+                else None
+            )
+            departure_asym_info = (
+                DepartureAsymptote(
+                    rha_deg=departure_asym_block.rha_deg,
+                    dha_deg=departure_asym_block.dha_deg,
+                    c3_km2_s2=departure_asym_block.c3_km2_s2,
+                )
+                if departure_asym_block is not None
+                else None
+            )
+            response = TransferDesignResponse(
+                status=status,
+                cause=cause,
+                message=message,
+                transfer_type=result.transfer_type,
+                delta_v=result.delta_v,
+                trajectory=trajectory,
+                trajectory_times=trajectory_times,
+                trajectory_gcrs_km=trajectory_gcrs_km,
+                state_frame=cast(
+                    Literal["synodic_barycentric_km", "force_model_state"],
+                    result.state_frame,
+                ),
+                maneuver_events=[
+                    ManeuverEvent(
+                        kind=event.kind,
+                        t_sec=event.t_sec,
+                        dv_km_s=event.dv_km_s,
+                        note=event.note,
+                    )
+                    for event in result.maneuver_events
+                ],
+                candidates=[
+                    TransferCandidate(
+                        delta_v_km_s=cand.delta_v_km_s,
+                        tli_epoch=cand.tli_epoch,
+                        tof_sec=cand.tof_sec,
+                        trajectory=(
+                            cand.trajectory.tolist()
+                            if isinstance(cand.trajectory, np.ndarray)
+                            else cand.trajectory
+                        ),
+                        trajectory_times=(
+                            cand.trajectory_times.tolist()
+                            if isinstance(cand.trajectory_times, np.ndarray)
+                            else cand.trajectory_times
+                        ),
+                        state_frame=cand.state_frame,
+                        selected=cand.selected,
+                        refined=cand.refined,
+                    )
+                    for cand in (getattr(result, "candidates", ()) or ())
+                ]
+                or None,
+                bplane=bplane_info,
+                departure_asymptote=departure_asym_info,
+                details=_details_to_dict(result.details),
+            )
+        except OrbitError:
+            raise
+        except NotImplementedError as exc:
+            raise OrbitError(
+                "NOT_IMPLEMENTED",
+                str(exc),
+                status=ConvergenceState.FAILED,
+                cause=FailureCause.BACKEND_FAILURE,
+            ) from exc
+        except Exception as exc:
+            raise tool_failure_orbit_error(exc, "TRANSFER_FAILED") from exc
+        _emit_progress(progress_callback, 1.0, "转移设计完成")
+        response.record_id = self.catalog.auto_ingest(
+            lambda: catalog_ingest.build_transfer_record(request, result)
+        )
+        for member in response.members:
+            member.record_id = response.record_id
+        return response
+
+    def _run_relative_motion_task(
+        self,
+        request: RelativeMotionDesignRequest,
+    ) -> RelativeMotionDesignResponse:
+        """执行相对运动轨道设计：由名义轨道与相对位置节点求解多脉冲轨迹。"""
+        try:
+            from e2m2e.algorithm.dynamics import CR3BPDynamics
+            from e2m2e.algorithm.family.orbits.walk import earth_moon_system
+            from e2m2e.algorithm.proximity import multi_impulse_relative
+            from e2m2e.algorithm.proximity.multi_impulse import circular_reference_nodes
+            from e2m2e.algorithm.proximity.relative_dynamics import DynamicsLike
+            from e2m2e.data.templates.enums import LVLHReference
+            from e2m2e.data.types.orbit import Orbit
+
+            system = earth_moon_system()
+            source = request.nominal_orbit
+            if source.source == "catalog_record":
+                record = self.catalog._get_record(source.record_id)
+                states = record.arrays.get("cr3bp/states")
+                times = record.arrays.get("cr3bp/times")
+                if states is None or times is None:
+                    raise invalid_params_orbit_error(
+                        f"记录 {source.record_id} 不含 CR3BP 轨迹，不能作为名义轨道"
+                    )
+            else:
+                states = np.asarray(source.states, dtype=float)
+                times = np.asarray(source.times, dtype=float)
+            nominal = Orbit(states=states, times=times, system=system)
+            nominal.period = (
+                float(source.period)
+                if source.source == "design_result" and source.period is not None
+                else float(times[-1] - times[0])
+            )
+            dynamics = CR3BPDynamics(system)
+            dynamics_like = cast(DynamicsLike, dynamics)
+            times_requested = np.asarray(request.times, dtype=float)
+            if request.nodes is not None:
+                nodes = np.asarray(request.nodes, dtype=float)
+            else:
+                circular = request.circular
+                assert circular is not None
+                nodes = circular_reference_nodes(
+                    nominal,
+                    dynamics_like,
+                    times_requested,
+                    normal=np.asarray(circular.normal, dtype=float),
+                    radius=circular.radius,
+                    center=np.asarray(circular.center, dtype=float),
+                    phase=circular.phase,
+                    reference=LVLHReference(circular.reference),
+                )
+            solution = multi_impulse_relative(
+                nominal,
+                nodes,
+                times_requested,
+                dynamics_like,
+                include_endpoint_impulses=request.include_endpoint_impulses,
+            )
+            status, cause, message = _result_triplet(solution)
+            raw_total_dv = float(solution.total_dv)
+            total_dv = raw_total_dv if math.isfinite(raw_total_dv) else None
+            maneuvers = [
+                RelativeManeuver(t=float(item.t), dv=np.asarray(item.dv, dtype=float).tolist())
+                for item in solution.maneuvers
+            ]
+            trajectory = None
+            if status is ConvergenceState.CONVERGED:
+                out_times, out_states = solution.trajectory(
+                    samples_per_segment=request.samples_per_segment
+                )
+                trajectory = OrbitDesignTrajectory(
+                    states=np.asarray(out_states, dtype=float).tolist(),
+                    times=np.asarray(out_times, dtype=float).tolist(),
+                    frame="synodic_barycentric_nd",
+                    units="DU and TU relative to the nominal orbit",
+                )
+            parameters: dict[str, Any] = {
+                "include_endpoint_impulses": request.include_endpoint_impulses,
+            }
+            if total_dv is not None:
+                parameters["total_dv_du_tu"] = total_dv
+            member = OrbitDesignMember(
+                status=status,
+                cause=cause,
+                message=message,
+                orbit_type="relative_motion",
+                parameters=parameters,
+                orbit=trajectory,
+            )
+            return RelativeMotionDesignResponse(
+                status=status,
+                cause=cause,
+                message=message,
+                total_dv=total_dv,
+                maneuvers=maneuvers,
+                nominal_orbit_source=source.source,
+                members=[member],
+            )
+        except OrbitError:
+            raise
+        except Exception as exc:
+            raise tool_failure_orbit_error(exc, "RELATIVE_MOTION_FAILED") from exc
 
     @mcp_exposed(request_model=ControlOrbitRequest)
     def control_orbit(self, **params) -> ControlOrbitResponse:
@@ -460,208 +778,6 @@ class Facade:
             raise tool_failure_orbit_error(exc, "CONTROL_FAILED") from exc
         response.record_id = self.catalog.auto_ingest(
             lambda: catalog_ingest.build_control_record(request, result, source_meta=source_meta)
-        )
-        return response
-
-    @mcp_exposed(request_model=TransferDesignRequest, long_running=True)
-    def transfer_design(
-        self, progress_callback: ProgressCallback | None = None, **params
-    ) -> TransferDesignResponse:
-        """Transfer design (tier 1). / 转移轨道设计（一档）。
-
-        薄封装 ``algorithm/transfer/transfer_orbit``：先做 Pydantic 校验，再编排，
-        最后把结果翻译为 Response。``progress_callback(fraction, message)`` 上报
-        长任务进度（#576 Phase 1：WSB 后端映射网格任务，其余后端仅起止）。
-        """
-        try:
-            request = TransferDesignRequest(**params)
-        except ValidationError as exc:
-            raise invalid_params_orbit_error(str(exc)) from exc
-        try:
-            from e2m2e.algorithm.transfer import (
-                AsymptoteParams,
-                EngineConfig,
-                PcnBplaneTarget,
-                TliParams,
-                transfer_orbit,
-            )
-
-            tli_params = TliParams(
-                epoch=request.tli_epoch,
-                parking_alt_km=request.parking_alt_km,
-                inclination_deg=request.incl_deg,
-                flight_path_angle_deg=request.flight_path_deg,
-            )
-            tof_range = (
-                (float(request.tof_range[0]), float(request.tof_range[1]))
-                if request.tof_range
-                else None
-            )
-            engine_config = (
-                EngineConfig(**request.engine_config) if request.engine_config is not None else None
-            )
-            pcn_bplane_target = (
-                PcnBplaneTarget(**request.bplane_target.model_dump())
-                if request.bplane_target is not None
-                else None
-            )
-            pcn_departure_asymptote = (
-                AsymptoteParams(**request.departure_asymptote.model_dump())
-                if request.departure_asymptote is not None
-                else None
-            )
-            # PCN 目标参数恰一（XOR）。非 PCN 类型传了则拒绝（避免静默忽略）
-            if request.transfer_type == "patched_conic":
-                if (pcn_bplane_target is None) == (pcn_departure_asymptote is None):
-                    raise invalid_params_orbit_error(
-                        "patched_conic 转移须在 bplane_target 与 departure_asymptote 中恰给一个"
-                    )
-            elif pcn_bplane_target is not None or pcn_departure_asymptote is not None:
-                raise invalid_params_orbit_error(
-                    "bplane_target/departure_asymptote 仅适用于 transfer_type='patched_conic'"
-                )
-            _emit_progress(progress_callback, 0.0, f"转移设计开始：{request.transfer_type}")
-            result = transfer_orbit(
-                request.transfer_type,
-                target_ephemeris=request.target_ephemeris,
-                tli_params=tli_params,
-                tof_range=tof_range,
-                target_orbit_radius_km=request.target_orbit_radius_km,
-                lga_search_params=request.lga_search_params,
-                wsb_search_params=request.wsb_search_params,
-                engine_config=engine_config,
-                initial_mass=request.initial_mass,
-                n_segments=request.n_segments,
-                target_oe=(
-                    (request.target_oe[0], request.target_oe[1], request.target_oe[2])
-                    if request.target_oe is not None
-                    else None
-                ),
-                solver_method=request.solver_method,
-                duration_days=request.duration_days,
-                departure_state=(
-                    np.asarray(request.departure_state, dtype=np.float64)
-                    if request.departure_state is not None
-                    else None
-                ),
-                target_state=(
-                    np.asarray(request.target_state, dtype=np.float64)
-                    if request.target_state is not None
-                    else None
-                ),
-                progress_callback=_wsb_search_progress(progress_callback, request),
-                top_n=request.top_n,
-                bplane_target=pcn_bplane_target,
-                departure_asymptote=pcn_departure_asymptote,
-            )
-            trajectory = (
-                result.trajectory.tolist()
-                if result.trajectory is not None and isinstance(result.trajectory, np.ndarray)
-                else result.trajectory
-            )
-            trajectory_times = (
-                result.trajectory_times.tolist()
-                if result.trajectory_times is not None
-                and isinstance(result.trajectory_times, np.ndarray)
-                else result.trajectory_times
-            )
-            # 惯性段（#584）：旧结果对象（含测试替身）无该字段时视为缺位
-            gcrs_segment = getattr(result, "trajectory_gcrs_km", None)
-            trajectory_gcrs_km = (
-                gcrs_segment.tolist() if isinstance(gcrs_segment, np.ndarray) else gcrs_segment
-            )
-            status, cause, message = _result_triplet(result)
-            # PCN 出口字段（#635）：旧结果对象（含测试替身）无该字段时为缺位
-            bplane_block = getattr(result, "bplane", None)
-            departure_asym_block = getattr(result, "departure_asymptote", None)
-            bplane_info = (
-                BplaneInfo(
-                    v_inf_km_s=bplane_block.v_inf_km_s,
-                    c3_km2_s2=bplane_block.c3_km2_s2,
-                    rha_deg=bplane_block.rha_deg,
-                    dha_deg=bplane_block.dha_deg,
-                    bdot_r_km=bplane_block.bdot_r_km,
-                    bdot_t_km=bplane_block.bdot_t_km,
-                    b_mag_km=bplane_block.b_mag_km,
-                    theta_deg=bplane_block.theta_deg,
-                    perilune_alt_km=bplane_block.perilune_radius_km - MOON.require_mean_radius_km(),
-                )
-                if bplane_block is not None
-                else None
-            )
-            departure_asym_info = (
-                DepartureAsymptote(
-                    rha_deg=departure_asym_block.rha_deg,
-                    dha_deg=departure_asym_block.dha_deg,
-                    c3_km2_s2=departure_asym_block.c3_km2_s2,
-                )
-                if departure_asym_block is not None
-                else None
-            )
-            response = TransferDesignResponse(
-                status=status,
-                cause=cause,
-                message=message,
-                transfer_type=result.transfer_type,
-                delta_v=result.delta_v,
-                trajectory=trajectory,
-                trajectory_times=trajectory_times,
-                trajectory_gcrs_km=trajectory_gcrs_km,
-                # __post_init__ 派生保证取值在 Literal 集内。显式覆盖属扩展路径，
-                # 越界值由响应构造期的 pydantic 校验拦下。
-                state_frame=cast(
-                    Literal["synodic_barycentric_km", "force_model_state"],
-                    result.state_frame,
-                ),
-                maneuver_events=[
-                    ManeuverEvent(
-                        kind=event.kind,
-                        t_sec=event.t_sec,
-                        dv_km_s=event.dv_km_s,
-                        note=event.note,
-                    )
-                    for event in result.maneuver_events
-                ],
-                candidates=[
-                    TransferCandidate(
-                        delta_v_km_s=cand.delta_v_km_s,
-                        tli_epoch=cand.tli_epoch,
-                        tof_sec=cand.tof_sec,
-                        trajectory=(
-                            cand.trajectory.tolist()
-                            if isinstance(cand.trajectory, np.ndarray)
-                            else cand.trajectory
-                        ),
-                        trajectory_times=(
-                            cand.trajectory_times.tolist()
-                            if isinstance(cand.trajectory_times, np.ndarray)
-                            else cand.trajectory_times
-                        ),
-                        state_frame=cand.state_frame,
-                        selected=cand.selected,
-                        refined=cand.refined,
-                    )
-                    for cand in (getattr(result, "candidates", ()) or ())
-                ]
-                or None,
-                bplane=bplane_info,
-                departure_asymptote=departure_asym_info,
-                details=_details_to_dict(result.details),
-            )
-        except OrbitError:
-            raise
-        except NotImplementedError as exc:
-            raise OrbitError(
-                "NOT_IMPLEMENTED",
-                str(exc),
-                status=ConvergenceState.FAILED,
-                cause=FailureCause.BACKEND_FAILURE,
-            ) from exc
-        except Exception as exc:
-            raise tool_failure_orbit_error(exc, "TRANSFER_FAILED") from exc
-        _emit_progress(progress_callback, 1.0, "转移设计完成")
-        response.record_id = self.catalog.auto_ingest(
-            lambda: catalog_ingest.build_transfer_record(request, result)
         )
         return response
 

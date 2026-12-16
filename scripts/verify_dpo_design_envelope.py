@@ -19,27 +19,45 @@ import argparse
 import time
 
 from e2m2e.algorithm.design import OrbitDesignResult, design_orbit
-from e2m2e.api.models import OrbitDesignTaskRequest
+from e2m2e.api.models import (
+    DesignWindow,
+    DirectProgradeOrbitShape,
+    OrbitDesignAdvanced,
+    OrbitDesignTaskRequest,
+)
 from e2m2e.status import ConvergenceState
 
 
 def _run(amplitude_km: float, *, bypass_validation: bool) -> tuple[OrbitDesignResult, float]:
     if bypass_validation:
-        # 公开包络之外的点只用于诊断，不能走请求模型
+        # 公开包络之外的点只用于诊断，不能走请求模型校验
         request = OrbitDesignTaskRequest.model_construct(
-            orbit_type="direct_prograde_orbit",
-            amplitude=amplitude_km,
-            phase=0.5001,
-            epoch=(2024, 1, 1, 0, 0, 0.0),
-            duration=None,
-            output_step=3600.0,
-            correction_method="segmented",
-            correction_revolutions=1,
-            earth_degree=10,
-            moon_degree=10,
+            kind="orbit_design",
+            shape=DirectProgradeOrbitShape.model_construct(
+                orbit_type="direct_prograde_orbit",
+                amplitude=amplitude_km,
+                phase=0.5001,
+            ),
+            window=DesignWindow.model_construct(
+                epoch=(2024, 1, 1, 0, 0, 0.0),
+                duration=None,
+                output_step=3600.0,
+            ),
+            advanced=OrbitDesignAdvanced.model_construct(
+                perturbation=None,
+                dyb=None,
+                earth_degree=10,
+                moon_degree=10,
+                correction_method="segmented",
+                correction_revolutions=1,
+            ),
         )
     else:
-        request = OrbitDesignTaskRequest(orbit_type="direct_prograde_orbit", amplitude=amplitude_km)
+        request = OrbitDesignTaskRequest(
+            shape=DirectProgradeOrbitShape(
+                orbit_type="direct_prograde_orbit", amplitude=amplitude_km
+            )
+        )
     start = time.perf_counter()
     result = design_orbit(request)
     return result, time.perf_counter() - start

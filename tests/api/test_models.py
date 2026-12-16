@@ -458,6 +458,10 @@ class TestDesignOrbitRequest:
         with pytest.raises(ValidationError, match="orbit_type"):
             OrbitDesignTaskRequest(orbit_type=orbit_type)
 
+    def test_non_string_orbit_type_is_validation_error(self):
+        with pytest.raises(ValidationError, match="orbit_type"):
+            OrbitDesignTaskRequest(orbit_type=["halo"])
+
 
 class TestControlOrbitRequest:
     def test_algorithm_business_signature_is_present(self):
@@ -531,6 +535,8 @@ class TestOtherRequests:
         assert request.flight_path_deg == 0.0
         with pytest.raises(ValidationError, match="transfer_type"):
             TransferDesignRequest(transfer_type=123, tli_epoch="2025-06-21T11:00:00")
+        with pytest.raises(ValidationError, match="transfer_type"):
+            TransferDesignRequest(transfer_type=["hohmann"], tli_epoch="2025-06-21T11:00:00")
 
     def test_propagation_defaults_and_state_shape(self):
         request = PropagationRequest(
@@ -766,7 +772,8 @@ class TestFamilyGenerationRequest:
 
     def test_schema_exposes_family_specific_fields(self):
         schema = OrbitFamilySpec.model_json_schema()
-        properties = schema["properties"]
+        assert schema["properties"]["family"]["discriminator"]["propertyName"] == "orbit_type"
+        defs = schema["$defs"]
         for field in (
             "max_amplitude_km",
             "min_amplitude_km",
@@ -780,8 +787,10 @@ class TestFamilyGenerationRequest:
             "sampling_mode",
             "match_tolerance_km",
         ):
-            assert field in properties
-        assert "第一版仅" not in properties["orbit_type"]["description"]
+            assert any(
+                field in model["properties"] for model in defs.values() if "properties" in model
+            )
+        assert "第一版仅" not in defs["HaloFamilyShape"]["properties"]["orbit_type"]["description"]
 
     def test_non_halo_defaults(self):
         nrho = OrbitFamilySpec(orbit_type="nrho")

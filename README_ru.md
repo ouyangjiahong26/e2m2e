@@ -73,11 +73,15 @@ result = Facade().design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
-            "orbit_type": "halo",
-            "collinear_point": 2,
-            "amplitude": 30000.0,
-            "epoch": [2024, 1, 1, 0, 0, 0.0],
-            "duration": 7.0 * 86400.0,
+            "shape": {
+                "orbit_type": "halo",
+                "collinear_point": 2,
+                "amplitude": 30000.0,
+            },
+            "window": {
+                "epoch": [2024, 1, 1, 0, 0, 0.0],
+                "duration": 7.0 * 86400.0,
+            },
         }
     )
 )
@@ -96,7 +100,7 @@ print(orbit.initial_state)
 | Проектирование одной орбиты | `Facade.design_orbit` |
 | Генерация, сканирование и запрос семейств орбит | `Facade.design_orbit`, `Catalog.catalog_query` |
 | Прогнозирование орбиты | `Facade.orbit_propagation` |
-| Проектирование перелёта | `Facade.transfer_design` |
+| Проектирование перелёта | `Facade.design_orbit` |
 | Моделирование удержания орбиты | `Facade.control_orbit` |
 | Преобразование координат и времени | `Facade.spacetime_transform` |
 

@@ -505,6 +505,8 @@ def design_triangular(
         "point": point,
         "amplitude_in_km": amplitude_in_km,
         "amplitude_out_km": amplitude_out_km,
+        "phase_in": phase_in,
+        "phase_out": phase_out,
     }
     return orbit
 
