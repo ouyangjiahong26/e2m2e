@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -11,7 +13,7 @@ from e2m2e.algorithm.family.orbits.lissajous import design_lissajous
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.algorithm.family.seed_continuation import continue_family_from_seed
 from e2m2e.data.types.orbit import Orbit
-from e2m2e.status import ConvergenceState
+from e2m2e.status import ConvergenceState, FailureCause
 from tests.algorithm.dro_seed import DRO_PERIOD, DRO_VY0, DRO_X0
 
 pytestmark = pytest.mark.orchestration
@@ -127,3 +129,86 @@ def test_nrho_seed_plan_checks_branch_and_surface_margin() -> None:
     assert plan.high == 10000.0
     with pytest.raises(ValueError, match="南北"):
         _build_plan("nrho", seed, 1, {**params, "north_south": 2}, dynamics)
+
+
+def test_seed_walk_heads_to_window_and_uses_independent_step_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from e2m2e.algorithm.family import seed_continuation
+
+    dynamics = CR3BPDynamics(earth_moon_system())
+    seed = Orbit(
+        states=np.array([[0.0, 0.0, 0.0, 0.0, 0.0, 0.0]]),
+        times=np.array([0.0]),
+        system=dynamics.system,
+    )
+    seed.period = 1.0
+    seed.parameters = {"libration_point": 2}
+    plan = seed_continuation._SeedPlan(
+        planar=True,
+        step_size=0.1,
+        measure=lambda _dynamics, orbit: float(orbit.states[0, 0]),
+        direction="decrease-x0",
+        desired_sign=0,
+        low=10.0,
+        high=20.0,
+    )
+    calls: list[tuple[int, str]] = []
+
+    def fake_call_pal(_dynamics, current, _plan, n_additional, direction):
+        calls.append((n_additional, direction))
+        step = 0.5 if direction == "increase-x0" else -0.5
+        start = float(current.states[0, 0])
+        states = [current.states[0].copy()]
+        for index in range(1, n_additional + 1):
+            state = np.zeros(6)
+            state[0] = start + index * step
+            states.append(state)
+        return SimpleNamespace(
+            states=states,
+            periods=[1.0] * (n_additional + 1),
+            closure_errors=[0.0] * (n_additional + 1),
+            status=ConvergenceState.CONVERGED,
+            cause=FailureCause.NONE,
+            message="ok",
+        )
+
+    monkeypatch.setattr(seed_continuation, "_build_plan", lambda *args, **kwargs: plan)
+    monkeypatch.setattr(seed_continuation, "_call_pal", fake_call_pal)
+
+    result = continue_family_from_seed(
+        "lyapunov",
+        seed,
+        libration_point=2,
+        n_orbits=2,
+        dynamics=dynamics,
+    )
+
+    assert result.status is ConvergenceState.CONVERGED
+    assert result.generated_members == 2
+    assert np.allclose(result.family.orbits[0].states, seed.states)
+    assert result.family.orbits[1].states[0, 0] == pytest.approx(10.0)
+    assert calls[-1][1] == "increase-x0"
+    assert calls[-1][0] > 1
+
+
+def test_seed_continuation_rejects_mismatched_libration_point() -> None:
+    dynamics = CR3BPDynamics(earth_moon_system())
+    seed = Orbit(
+        states=np.array([[1.1, 0.0, 0.05, 0.0, -0.1, 0.0]]),
+        times=np.array([0.0]),
+        system=dynamics.system,
+    )
+    seed.period = 2.0
+    seed.parameters = {"libration_point": 1}
+
+    with pytest.raises(ValueError, match=r"L1.*L2"):
+        continue_family_from_seed(
+            "nrho",
+            seed,
+            libration_point=2,
+            n_orbits=2,
+            dynamics=dynamics,
+            north_south=1,
+            perilune_height_max_km=10000.0,
+        )

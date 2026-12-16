@@ -32,6 +32,27 @@ from .orbits.walk import (
 
 __all__ = ["continue_family_from_seed"]
 
+#: 显式起点延拓的步数预算。``n_orbits`` 只限制返回成员数，不能兼作行走步数，
+#: 否则远离请求窗口的起点会在到达窗口前被截断。该值与 Rust 族生成的步数预算同量级。
+_WALK_STEP_BUDGET = 800
+
+#: 需要平动点约束的族。月心族、地心族不在此列。
+_POINT_BOUND_FAMILIES = frozenset(
+    {
+        "halo",
+        "nrho",
+        "axial",
+        "lyapunov",
+        "vertical",
+        "lissajous",
+        "short_period_orbit",
+        "long_period_orbit",
+        "horseshoe",
+        "figure_eight",
+        "ring",
+    }
+)
+
 
 @dataclass(frozen=True)
 class _SeedPlan:
@@ -72,6 +93,7 @@ def continue_family_from_seed(
     if n_orbits < 1:
         raise ValueError(f"n_orbits 必须大于 0，当前 {n_orbits}")
     _validate_seed(seed)
+    _validate_seed_point(seed, family_type, libration_point)
     if dynamics is None:
         dynamics = CR3BPDynamics(earth_moon_system())
     if family_type == "lissajous":
@@ -92,14 +114,21 @@ def continue_family_from_seed(
         )
 
     seed_measure = plan.measure(dynamics, seed_member)
-    direction = plan.direction or _probe_direction(
-        dynamics,
-        seed_member,
-        plan,
-        family_type,
-    )
+    seed_in_window = _in_window(seed_measure, plan.low, plan.high)
+    desired_sign = _seed_desired_sign(seed_measure, plan)
+    direction: str | None
+    if plan.direction is not None and seed_in_window:
+        direction = plan.direction
+    else:
+        direction = _probe_direction(
+            dynamics,
+            seed_member,
+            plan,
+            family_type,
+            desired_sign,
+        )
     if direction is None:
-        at_bound = plan.direction is None and plan.desired_sign == 0
+        at_bound = plan.direction is None and desired_sign == 0
         return _result(
             family_type,
             libration_point,
@@ -116,35 +145,29 @@ def continue_family_from_seed(
         )
 
     directions = [direction]
-    if plan.two_sided and _in_window(seed_measure, plan.low, plan.high):
-        opposite = "decrease-x0" if direction == "increase-x0" else "increase-x0"
+    if plan.two_sided and seed_in_window:
+        opposite = _opposite_direction(direction)
         if opposite != direction:
             directions.append(opposite)
 
+    needed = n_orbits - 1
+    step_budget = max(_WALK_STEP_BUDGET, needed * 4)
     candidates: list[tuple[float, float, Orbit]] = []
     failure: tuple[ConvergenceState, FailureCause, str] | None = None
     for walk_direction in directions:
-        raw = _call_pal(dynamics, seed_member, plan, n_orbits - 1, walk_direction)
-        if raw.status is not ConvergenceState.CONVERGED and failure is None:
-            failure = (raw.status, raw.cause, str(raw.message))
-        for index in range(1, len(raw.states)):
-            member = _member_from_pal(
-                raw.states[index],
-                raw.periods[index],
-                raw.closure_errors[index],
-                dynamics,
-                family_type,
-            )
-            if plan.normalize_period_doubled:
-                member = _normalize_period_doubled_member(dynamics, member, family_type)
-            measure = plan.measure(dynamics, member)
-            if not _in_window(measure, plan.low, plan.high):
-                continue
-            if plan.low_lunar_filter:
-                _, rho_max = _moon_distance_minmax(dynamics, member)
-                if rho_max > LOW_MOON_RHO_MAX_DU:
-                    continue
-            candidates.append((abs(measure - seed_measure), measure, member))
+        walked, walk_failure = _walk_direction(
+            dynamics,
+            seed_member,
+            plan,
+            family_type,
+            walk_direction,
+            needed=needed,
+            step_budget=step_budget,
+            seed_measure=seed_measure,
+        )
+        candidates.extend(walked)
+        if failure is None and walk_failure is not None:
+            failure = walk_failure
 
     candidates.sort(key=lambda item: (item[0], item[1]))
     members = [seed_member]
@@ -208,6 +231,27 @@ def _validate_seed(seed: Orbit) -> None:
         raise ValueError("显式起点必须提供有限正周期")
     if not np.all(np.isfinite(np.asarray(seed.states, dtype=float))):
         raise ValueError("显式起点状态必须全部为有限数")
+
+
+def _validate_seed_point(
+    seed: Orbit,
+    family_type: str,
+    libration_point: int | None,
+) -> None:
+    """校验请求平动点与起点记录携带的平动点一致。"""
+    if family_type not in _POINT_BOUND_FAMILIES:
+        if libration_point is not None:
+            raise ValueError(f"{family_type} 不绑定平动点，不能给出 libration_point")
+        return
+    if libration_point is None:
+        raise ValueError(f"{family_type} 显式起点需要 libration_point")
+    seed_point = seed.parameters.get("libration_point")
+    if seed_point is None:
+        seed_point = seed.parameters.get("collinear_point")
+    if seed_point is not None and int(seed_point) != int(libration_point):
+        raise ValueError(
+            f"显式起点的平动点 L{int(seed_point)} 与请求 L{int(libration_point)} 不一致"
+        )
 
 
 def _build_plan(
@@ -392,8 +436,9 @@ def _probe_direction(
     seed: Orbit,
     plan: _SeedPlan,
     family_type: str,
+    desired_sign: int,
 ) -> str | None:
-    if plan.desired_sign == 0:
+    if desired_sign == 0:
         return None
     seed_measure = plan.measure(dynamics, seed)
     scored: list[tuple[float, str]] = []
@@ -409,11 +454,88 @@ def _probe_direction(
             family_type,
         )
         delta = plan.measure(dynamics, probe) - seed_measure
-        scored.append((delta * plan.desired_sign, direction))
+        scored.append((delta * desired_sign, direction))
     if not scored:
         return None
     scored.sort(reverse=True)
     return scored[0][1] if scored[0][0] > 0.0 else None
+
+
+def _walk_direction(
+    dynamics: CR3BPDynamics,
+    seed_member: Orbit,
+    plan: _SeedPlan,
+    family_type: str,
+    direction: str,
+    *,
+    needed: int,
+    step_budget: int,
+    seed_measure: float,
+) -> tuple[
+    list[tuple[float, float, Orbit]],
+    tuple[ConvergenceState, FailureCause, str] | None,
+]:
+    """沿一个方向行走，直到收集到足够成员、越过窗口或耗尽步数预算。"""
+    candidates: list[tuple[float, float, Orbit]] = []
+    failure: tuple[ConvergenceState, FailureCause, str] | None = None
+    current = seed_member
+    steps_used = 0
+    entered_window = _in_window(seed_measure, plan.low, plan.high)
+    while steps_used < step_budget and len(candidates) < needed:
+        remaining = needed - len(candidates)
+        batch = min(
+            step_budget - steps_used,
+            max(remaining, 32 if not entered_window else 1),
+        )
+        raw = _call_pal(dynamics, current, plan, batch, direction)
+        if raw.status is not ConvergenceState.CONVERGED and failure is None:
+            failure = (raw.status, raw.cause, str(raw.message))
+        produced = len(raw.states) - 1
+        if produced <= 0:
+            break
+        passed_window = False
+        for index in range(1, len(raw.states)):
+            raw_member = _member_from_pal(
+                raw.states[index],
+                raw.periods[index],
+                raw.closure_errors[index],
+                dynamics,
+                family_type,
+            )
+            member = raw_member
+            if plan.normalize_period_doubled:
+                member = _normalize_period_doubled_member(dynamics, member, family_type)
+            measure = plan.measure(dynamics, member)
+            inside = _in_window(measure, plan.low, plan.high)
+            if entered_window and not inside:
+                passed_window = True
+                break
+            if not inside:
+                continue
+            entered_window = True
+            if plan.low_lunar_filter:
+                _, rho_max = _moon_distance_minmax(dynamics, member)
+                if rho_max > LOW_MOON_RHO_MAX_DU:
+                    continue
+            candidates.append((abs(measure - seed_measure), measure, member))
+            if len(candidates) >= needed:
+                break
+        steps_used += produced
+        if (
+            passed_window
+            or len(candidates) >= needed
+            or raw.status is not ConvergenceState.CONVERGED
+            or produced < batch
+        ):
+            break
+        current = _member_from_pal(
+            raw.states[-1],
+            raw.periods[-1],
+            raw.closure_errors[-1],
+            dynamics,
+            family_type,
+        )
+    return candidates, failure
 
 
 def _same_orbit(first: Orbit, second: Orbit) -> bool:
@@ -767,6 +889,19 @@ def _window_direction(seed_measure: float, low: float, high: float) -> int:
     if seed_measure > high:
         return -1
     return 1 if (high - seed_measure) >= (seed_measure - low) else -1
+
+
+def _seed_desired_sign(seed_measure: float, plan: _SeedPlan) -> int:
+    """返回从当前起点朝请求窗口移动所需的度量变化方向。"""
+    if plan.low is not None and seed_measure < plan.low - 1e-6:
+        return 1
+    if plan.high is not None and seed_measure > plan.high + 1e-6:
+        return -1
+    return plan.desired_sign
+
+
+def _opposite_direction(direction: str) -> str:
+    return "decrease-x0" if direction == "increase-x0" else "increase-x0"
 
 
 def _in_window(value: float, low: float | None, high: float | None) -> bool:

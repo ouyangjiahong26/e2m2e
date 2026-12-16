@@ -426,6 +426,92 @@ def test_family_can_start_from_design_result_or_catalog_record(monkeypatch, tmp_
     assert np.allclose(from_catalog.members[0].orbit.states, seed.states)
 
 
+def test_family_start_rejects_mismatched_libration_point(tmp_path) -> None:
+    from e2m2e.api.catalog_ingest import build_family_records
+    from e2m2e.api.models import OrbitError
+    from e2m2e.api.models.family import OrbitFamilySpec
+
+    facade = Facade(Config(catalog_dir=str(tmp_path / "catalog"), catalog_enabled=True))
+    system = earth_moon_system()
+    member = Orbit(
+        states=np.array([[1.1, 0.0, 0.05, 0.0, -0.1, 0.0]]),
+        times=np.array([0.0]),
+        system=system,
+    )
+    member.period = 2.0
+    member.family_type = "nrho"
+    member.parameters = {"libration_point": 1}
+    family = OrbitFamily([member], "nrho", system)
+    family.metadata["periodicity"] = "periodic"
+    family_request = OrbitFamilySpec.model_validate(
+        {
+            "orbit_type": "nrho",
+            "libration_point": 1,
+            "north_south": 1,
+            "perilune_height_max_km": 10000.0,
+            "n_orbits": 1,
+        }
+    )
+    rows = [
+        {
+            "index": 0,
+            "period": 2.0,
+            "closure_error": 0.0,
+            "jacobi": 3.0,
+            "amplitude_km": 1000.0,
+            "amplitudes": {},
+            "parameters": {"libration_point": 1},
+            "taxonomy_label": None,
+        }
+    ]
+    _, record_ids = facade.catalog.auto_ingest_family_records(
+        lambda: build_family_records(
+            family_request,
+            family=family,
+            status=ConvergenceState.CONVERGED,
+            cause=FailureCause.NONE,
+            message="ok",
+            requested_members=1,
+            generated_members=1,
+            rows=rows,
+        )
+    )
+    assert record_ids
+
+    catalog_request = {
+        "kind": "orbit_family",
+        "orbit_type": "nrho",
+        "libration_point": 2,
+        "north_south": 1,
+        "perilune_height_max_km": 10000.0,
+        "n_orbits": 2,
+        "start": {"source": "catalog_record", "record_id": record_ids[0]},
+    }
+    with pytest.raises(OrbitError, match=r"L1.*L2") as catalog_error:
+        facade.design_orbit(DesignOrbitRequest.model_validate(catalog_request))
+    assert catalog_error.value.code == "INVALID_PARAMS"
+
+    design_request = {
+        "kind": "orbit_family",
+        "orbit_type": "nrho",
+        "libration_point": 2,
+        "north_south": 1,
+        "perilune_height_max_km": 10000.0,
+        "n_orbits": 2,
+        "start": {
+            "source": "design_result",
+            "orbit_type": "nrho",
+            "states": member.states.tolist(),
+            "times": member.times.tolist(),
+            "period": 2.0,
+            "parameters": {"libration_point": 1},
+        },
+    }
+    with pytest.raises(OrbitError, match=r"L1.*L2") as design_error:
+        facade.design_orbit(DesignOrbitRequest.model_validate(design_request))
+    assert design_error.value.code == "INVALID_PARAMS"
+
+
 def test_family_start_accepts_member_with_reference_trajectory() -> None:
     from e2m2e.api.models import (
         InlineOrbitSource,

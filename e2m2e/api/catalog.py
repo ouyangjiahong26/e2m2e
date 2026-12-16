@@ -551,6 +551,24 @@ def _family_design_orbit_type(selection: str, libration_point: int | None) -> st
     return selection
 
 
+def _validate_family_start_point(
+    label: str,
+    actual: Any,
+    requested: int | None,
+) -> None:
+    """校验族延拓起点携带的平动点与请求一致。"""
+    if actual is None or requested is None:
+        return
+    actual_point = int(actual)
+    if actual_point != int(requested):
+        raise OrbitError(
+            "INVALID_PARAMS",
+            f"{label} 的平动点为 L{actual_point}，与请求 L{int(requested)} 不一致",
+            status=ConvergenceState.FAILED,
+            cause=FailureCause.INVALID_INPUT,
+        )
+
+
 def _member_amplitude(member: Any, char_length_km: float | None) -> float | None:
     """从 Rust 成员参数或几何包络读取成员主振幅。"""
     parameters = getattr(member, "parameters", {}) or {}
@@ -836,7 +854,12 @@ class Catalog:
 
     # ---- 族生成与轨道库工具（mcp_exposed=True）----
 
-    def _resolve_family_start(self, start: Any, selection: str) -> Orbit | None:
+    def _resolve_family_start(
+        self,
+        start: Any,
+        selection: str,
+        libration_point: int | None = None,
+    ) -> Orbit | None:
         """解析族延拓起点：内置初猜、已设计轨道结果或轨道库记录。"""
         source = getattr(start, "source", "builtin")
         if source == "builtin":
@@ -855,7 +878,8 @@ class Catalog:
                     status=ConvergenceState.FAILED,
                     cause=FailureCause.INVALID_INPUT,
                 )
-            family = record.meta.get("classification", {}).get("orbit_family")
+            classification = record.meta.get("classification", {})
+            family = classification.get("orbit_family")
             if family is not None and family != selection:
                 raise OrbitError(
                     "INVALID_PARAMS",
@@ -864,6 +888,14 @@ class Catalog:
                     cause=FailureCause.INVALID_INPUT,
                 )
             scalars = record.meta.get("scalars", {})
+            record_point = classification.get("libration_point")
+            if record_point is None:
+                record_point = (scalars.get("parameters") or {}).get("libration_point")
+            _validate_family_start_point(
+                f"记录 {start.record_id}",
+                record_point,
+                libration_point,
+            )
             period = scalars.get("period")
             orbit = Orbit(states=states, times=times, system=system)
             orbit.family_type = selection
@@ -873,6 +905,8 @@ class Catalog:
                 else (float(times[-1] - times[0]) if len(times) >= 2 else None)
             )
             orbit.parameters = dict(scalars.get("parameters") or {})
+            if record_point is not None:
+                orbit.parameters.setdefault("libration_point", int(record_point))
             return orbit
         if source == "design_result":
             declared = getattr(start, "family_type", None) or getattr(start, "orbit_type", None)
@@ -902,6 +936,12 @@ class Catalog:
                 else (float(times[-1] - times[0]) if len(times) >= 2 else None)
             )
             orbit.parameters = dict(start.parameters)
+            start_point = orbit.parameters.get("libration_point")
+            if start_point is None:
+                start_point = orbit.parameters.get("collinear_point")
+            _validate_family_start_point("族延拓起点", start_point, libration_point)
+            if start_point is not None:
+                orbit.parameters.setdefault("libration_point", int(start_point))
             return orbit
         raise OrbitError(
             "INVALID_PARAMS",
@@ -942,7 +982,7 @@ class Catalog:
             start = BuiltinFamilyStart()
         try:
             _emit_progress(progress_callback, 0.0, f"轨道族生成开始：{spec.orbit_type}")
-            seed = self._resolve_family_start(start, spec.orbit_type)
+            seed = self._resolve_family_start(start, spec.orbit_type, spec.libration_point)
             from e2m2e.algorithm.catalog_sweep import FamilySweepPoint, run_family_sweep
 
             outcome = run_family_sweep(
