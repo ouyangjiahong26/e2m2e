@@ -245,9 +245,23 @@ def _validate_seed_point(
         return
     if libration_point is None:
         raise ValueError(f"{family_type} 显式起点需要 libration_point")
-    seed_point = seed.parameters.get("libration_point")
+    seed_point: int | None = None
+    for key in ("libration_point", "collinear_point", "point"):
+        value = seed.parameters.get(key)
+        if value is not None:
+            seed_point = int(value)
+            break
     if seed_point is None:
-        seed_point = seed.parameters.get("collinear_point")
+        for value in (seed.family_type, getattr(seed, "orbit_type", None)):
+            label = str(value or "").strip().lower()
+            if (
+                len(label) >= 2
+                and label[0] == "l"
+                and label[1] in "12345"
+                and (len(label) == 2 or label[2] == "_")
+            ):
+                seed_point = int(label[1])
+                break
     if seed_point is not None and int(seed_point) != int(libration_point):
         raise ValueError(
             f"显式起点的平动点 L{int(seed_point)} 与请求 L{int(libration_point)} 不一致"

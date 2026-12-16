@@ -428,7 +428,11 @@ def test_family_can_start_from_design_result_or_catalog_record(monkeypatch, tmp_
 
 def test_family_start_rejects_mismatched_libration_point(tmp_path) -> None:
     from e2m2e.api.catalog_ingest import build_family_records
-    from e2m2e.api.models import OrbitError
+    from e2m2e.api.models import (
+        OrbitDesignMember,
+        OrbitDesignTrajectory,
+        OrbitError,
+    )
     from e2m2e.api.models.family import OrbitFamilySpec
 
     facade = Facade(Config(catalog_dir=str(tmp_path / "catalog"), catalog_enabled=True))
@@ -510,6 +514,32 @@ def test_family_start_rejects_mismatched_libration_point(tmp_path) -> None:
     with pytest.raises(OrbitError, match=r"L1.*L2") as design_error:
         facade.design_orbit(DesignOrbitRequest.model_validate(design_request))
     assert design_error.value.code == "INVALID_PARAMS"
+
+    trajectory = OrbitDesignTrajectory(
+        states=member.states.tolist(),
+        times=member.times.tolist(),
+        period=2.0,
+        family_type="l4",
+    )
+    start_member = OrbitDesignMember(
+        status=ConvergenceState.CONVERGED,
+        cause=FailureCause.NONE,
+        message="ok",
+        orbit_type="l4",
+        orbit=trajectory,
+    )
+    lissajous_request = {
+        "kind": "orbit_family",
+        "orbit_type": "lissajous",
+        "libration_point": 5,
+        "amplitude_in_km": 1000.0,
+        "amplitude_out_km": 2000.0,
+        "n_orbits": 2,
+        "start": start_member,
+    }
+    with pytest.raises(OrbitError, match=r"L4.*L5") as member_error:
+        facade.design_orbit(DesignOrbitRequest.model_validate(lissajous_request))
+    assert member_error.value.code == "INVALID_PARAMS"
 
 
 def test_family_start_accepts_member_with_reference_trajectory() -> None:

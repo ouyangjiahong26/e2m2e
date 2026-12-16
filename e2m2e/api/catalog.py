@@ -569,6 +569,19 @@ def _validate_family_start_point(
         )
 
 
+def _family_point_from_label(label: str | None) -> int | None:
+    """从 l4、l5 或带前缀的单轨设计类型解析平动点。"""
+    text = str(label or "").strip().lower()
+    if (
+        len(text) >= 2
+        and text[0] == "l"
+        and text[1] in "12345"
+        and (len(text) == 2 or text[2] == "_")
+    ):
+        return int(text[1])
+    return None
+
+
 def _member_amplitude(member: Any, char_length_km: float | None) -> float | None:
     """从 Rust 成员参数或几何包络读取成员主振幅。"""
     parameters = getattr(member, "parameters", {}) or {}
@@ -888,9 +901,13 @@ class Catalog:
                     cause=FailureCause.INVALID_INPUT,
                 )
             scalars = record.meta.get("scalars", {})
+            parameters = dict(scalars.get("parameters") or {})
             record_point = classification.get("libration_point")
             if record_point is None:
-                record_point = (scalars.get("parameters") or {}).get("libration_point")
+                for key in ("libration_point", "collinear_point", "point"):
+                    record_point = parameters.get(key)
+                    if record_point is not None:
+                        break
             _validate_family_start_point(
                 f"记录 {start.record_id}",
                 record_point,
@@ -904,7 +921,7 @@ class Catalog:
                 if period is not None
                 else (float(times[-1] - times[0]) if len(times) >= 2 else None)
             )
-            orbit.parameters = dict(scalars.get("parameters") or {})
+            orbit.parameters = parameters
             if record_point is not None:
                 orbit.parameters.setdefault("libration_point", int(record_point))
             return orbit
@@ -936,9 +953,20 @@ class Catalog:
                 else (float(times[-1] - times[0]) if len(times) >= 2 else None)
             )
             orbit.parameters = dict(start.parameters)
-            start_point = orbit.parameters.get("libration_point")
+            start_point = None
+            for key in ("libration_point", "collinear_point", "point"):
+                start_point = orbit.parameters.get(key)
+                if start_point is not None:
+                    break
             if start_point is None:
-                start_point = orbit.parameters.get("collinear_point")
+                for label in (
+                    getattr(start, "orbit_type", None),
+                    getattr(start, "family_type", None),
+                    declared,
+                ):
+                    start_point = _family_point_from_label(label)
+                    if start_point is not None:
+                        break
             _validate_family_start_point("族延拓起点", start_point, libration_point)
             if start_point is not None:
                 orbit.parameters.setdefault("libration_point", int(start_point))

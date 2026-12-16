@@ -192,7 +192,8 @@ def test_seed_walk_heads_to_window_and_uses_independent_step_budget(
     assert calls[-1][0] > 1
 
 
-def test_seed_continuation_rejects_mismatched_libration_point() -> None:
+@pytest.mark.parametrize("key", ["libration_point", "collinear_point", "point"])
+def test_seed_continuation_rejects_mismatched_libration_point(key: str) -> None:
     dynamics = CR3BPDynamics(earth_moon_system())
     seed = Orbit(
         states=np.array([[1.1, 0.0, 0.05, 0.0, -0.1, 0.0]]),
@@ -200,7 +201,7 @@ def test_seed_continuation_rejects_mismatched_libration_point() -> None:
         system=dynamics.system,
     )
     seed.period = 2.0
-    seed.parameters = {"libration_point": 1}
+    seed.parameters = {key: 1}
 
     with pytest.raises(ValueError, match=r"L1.*L2"):
         continue_family_from_seed(
@@ -211,4 +212,24 @@ def test_seed_continuation_rejects_mismatched_libration_point() -> None:
             dynamics=dynamics,
             north_south=1,
             perilune_height_max_km=10000.0,
+        )
+
+
+def test_seed_continuation_rejects_mismatched_family_label_point() -> None:
+    dynamics = CR3BPDynamics(earth_moon_system())
+    seed = Orbit(
+        states=np.array([[0.9, 0.0, 0.0, 0.0, 0.1, 0.0]]),
+        times=np.array([0.0]),
+        system=dynamics.system,
+    )
+    seed.period = 2.0
+    seed.family_type = "l4"
+
+    with pytest.raises(ValueError, match=r"L4.*L5"):
+        continue_family_from_seed(
+            "lissajous",
+            seed,
+            libration_point=5,
+            n_orbits=2,
+            dynamics=dynamics,
         )

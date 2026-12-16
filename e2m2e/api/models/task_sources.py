@@ -132,6 +132,10 @@ def _coerce_orbit_source(value: Any) -> Any:
         period = times[-1] - times[0]
     parameters = dict(getattr(member, "parameters", {}) or {})
     parameters.update(getattr(candidate, "parameters", {}) or {})
+    for source in (member, candidate):
+        point = getattr(source, "libration_point", None)
+        if point is not None:
+            parameters.setdefault("libration_point", int(point))
     return {
         "source": "design_result",
         "orbit_type": orbit_type,
