@@ -22,6 +22,11 @@ from e2m2e.algorithm.torus import (
     invariance_residual_3d,
     torus3d_long_time_distance,
 )
+from e2m2e.algorithm.torus.amplitude import (
+    slice_mean_amplitude_rows,
+    slice_mean_amplitudes,
+    slice_mean_max_deviations,
+)
 from e2m2e.algorithm.torus.construction import _Outcome
 from e2m2e.exceptions import E2M2EError
 from e2m2e.status import ConvergenceState, FailureCause
@@ -73,6 +78,34 @@ class TestConstruction:
         for period, days in zip(result.second_periods, result.second_period_days, strict=True):
             assert period > 0.0
             assert days == pytest.approx(period * dynamics.system.TU, rel=1e-12)
+
+    def test_custom_amplitude_metric_scales_linear_seed(self, dro_seed_raw) -> None:
+        """传入自定义平均振幅时，线性种子按同一度量缩放，而不是硬编码切片平均。"""
+        orbit, dynamics = dro_seed_raw
+        n1, n2 = 9, 9
+
+        def metric(surface: np.ndarray):
+            array = np.asarray(surface, dtype=float)
+            if array.ndim == 2:
+                array = array.reshape(n1, n2, 6)
+            values, (row1, row2) = slice_mean_amplitude_rows(array)
+            return (values[0] * 10.0, values[1] * 10.0), (row1 * 10.0, row2 * 10.0)
+
+        target = (2e-3, 2e-3)
+        result = construct_invariant_torus_3d(
+            orbit,
+            target,
+            n_points=(n1, n2),
+            dynamics=dynamics,
+            amplitude_metric=metric,
+            max_metric=slice_mean_max_deviations,
+        )
+        assert result.status is ConvergenceState.CONVERGED
+        assert result.mean_amplitudes[0] == pytest.approx(target[0], rel=5e-2)
+        assert result.mean_amplitudes[1] == pytest.approx(target[1], rel=5e-2)
+        slice_means, _ = slice_mean_amplitudes(result.surface_states)
+        assert slice_means[0] == pytest.approx(target[0] / 10.0, rel=5e-2)
+        assert slice_means[1] == pytest.approx(target[1] / 10.0, rel=5e-2)
 
     def test_zero_amplitude_rotation_limits(self, dro_seed_raw) -> None:
         """小正探针下两个旋转数分别回到面内与法向中心对辐角。"""

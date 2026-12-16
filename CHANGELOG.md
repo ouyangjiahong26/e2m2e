@@ -23,6 +23,9 @@
 ### FEAT
 - 新增 CRTBP 拟 DRO 单条设计与单分支延拓入口：`design_orbit` 新增 `quasi_dro_design` 与 `quasi_dro_continuation` 任务，接受内置平面 DRO、已设计轨道结果或轨道库记录作为种子，按切片平均振幅 `w_xy`、`w_z` 构造二维平面、二维法向与三维混合拟 DRO 环面，可采样轨迹并返回不变性残差、共轭性残差、旋转数、两个第二周期、平均振幅、最大偏离与月心距范围。单条设计的频闪周期等于种子 DRO 周期。单分支延拓固定频闪周期，沿给定平均振幅方向保留已收敛成员并返回结构化停止原因。`valid_ranges()` 新增按任务与分支给出的 `quasi_dro_ranges` 与 `quasi_dro_options`。任务不写入轨道库。sidecar 调用声明 `binary_dtype` 时，环面与轨迹数组走 `E2M2` 帧。切片平均振幅定义与解析梯度位于 `e2m2e.algorithm.torus.amplitude`。（#897）
 
+### FIX
+- 环面族延拓在最小步长失败时保留底层牛顿状态三元组：`continue_invariant_torus` 与 `continue_invariant_torus_3d` 不再把 `MAX_ITERATIONS` 或 `DIVERGED` 的牛顿结局统一改写为 `STAGNATED` 与 `STAGNATION_DETECTED`，改为原样返回底层 `outcome` 的状态与原因，消息仍保留最小步长与求解器诊断。依赖旧 `STAGNATED` 失败码的下游调用方需要按新的状态三元组处理。（#897）
+
 ### CLEANUP
 - **清理孤儿资产、旧文档残留与示例依赖声明**：删除 `docs/assets/ro-members/` 的 5 张无引用图片与 `assets/cislunarspace*.png` 的 2 张无引用图片，`tools/assets/build-assets.mjs` 与 `tools/assets/README.md` 不再生成或描述这两张标志。删除无构建入口的 `docs/contrib.rst` 与过时的 `docs/api/coverage.rst`，移除 `tests/_meta/test_placeholder.py`，同步 `AGENTS.md` 的文档目录说明、包内 docstring 与测试。开发依赖组补上 `matplotlib` 并更新 `uv.lock`。（#884）
 - **许可证改为 Apache-2.0，水平集 crate 保留 ACM 非商业条款**：`LICENSE` 换成 Apache License 2.0 并加范围声明，`pyproject.toml` 与 `Cargo.toml` 的 `license` 改为 `Apache-2.0`。`crates/e2m2e-levelset` 派生自 ToolboxLS，按 ACM 非商业许可授权，`e2m2e-integrators` 静态链接该 crate，因此 wheel 含其编译输出并同样受该条款约束，`LICENSE` 顶部、`NOTICE`、`README` 与两个 crate 的 `Cargo.toml` 注释四处写明。2026-11-04 之前发布的版本不追溯变更。

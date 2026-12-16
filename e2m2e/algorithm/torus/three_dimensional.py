@@ -54,11 +54,7 @@ from e2m2e.algorithm.torus.continuation import (
 from e2m2e.exceptions import E2M2EError
 from e2m2e.status import ConvergenceState, FailureCause, ResultStatus
 
-from .amplitude import (
-    SurfaceAmplitudeMetric,
-    SurfaceMaxMetric,
-    slice_mean_amplitudes,
-)
+from .amplitude import SurfaceAmplitudeMetric, SurfaceMaxMetric
 
 if TYPE_CHECKING:
     from e2m2e.algorithm.dynamics import CR3BPDynamics
@@ -396,7 +392,7 @@ def _surface_amplitude_rows(
 def _surface_mean_amplitudes(problem: _Problem3D, surface: np.ndarray) -> tuple[float, float]:
     """按问题配置返回两条平均振幅。"""
     if problem.amplitude_metric is not None:
-        return problem.amplitude_metric(surface)[0]
+        return problem.amplitude_metric(np.asarray(surface, dtype=float).reshape(-1, 6))[0]
     return _mean_amplitudes(surface, problem.state0, problem.frames)[0]
 
 
@@ -902,8 +898,8 @@ def construct_invariant_torus_3d(
         dynamics: 地月 CR3BP 动力学，缺省用标准地月系统。
         tolerance: 收敛容差：全部残差行的无穷范数上限。
         max_iterations: 每一振幅阶梯级的牛顿迭代上限。
-        amplitude_metric: 可选的平均振幅度量，接收曲面并返回两条平均
-            振幅与梯度行。None 时沿用中心平面投影平均振幅。
+        amplitude_metric: 可选的平均振幅度量，接收展平的 ``(N1 * N2, 6)``
+            曲面并返回两条平均振幅与梯度行。None 时沿用中心平面投影平均振幅。
         max_metric: 可选的最大偏离诊断回调，接收曲面并返回两条最大
             偏离。None 时沿用中心平面投影最大偏离。
 
@@ -942,7 +938,11 @@ def construct_invariant_torus_3d(
             n1,
             n2,
             amplitude_values=(
-                (lambda surface: slice_mean_amplitudes(surface)[0])
+                (
+                    lambda surface: amplitude_metric(
+                        np.asarray(surface, dtype=float).reshape(-1, 6)
+                    )[0]
+                )
                 if amplitude_metric is not None
                 else None
             ),
@@ -1061,8 +1061,8 @@ def continue_invariant_torus_3d(
         direction: 振幅增量方向 (delta w_xy, delta w_z)，不能同时为零。
         target_amplitudes: 可选的目标平均振幅对 (w_xy, w_z)。两条平均
             振幅都不低于目标时成功。None 时按 max_members 生成。
-        amplitude_metric: 可选的平均振幅度量，接收曲面并返回两条平均
-            振幅与梯度行。None 时沿用中心平面投影平均振幅。
+        amplitude_metric: 可选的平均振幅度量，接收展平的 ``(N1 * N2, 6)``
+            曲面并返回两条平均振幅与梯度行。None 时沿用中心平面投影平均振幅。
         max_metric: 可选的最大偏离诊断回调。None 时沿用中心平面投影
             最大偏离。
         dynamics: 地月 CR3BP 动力学，缺省用标准地月系统。
@@ -1125,6 +1125,26 @@ def continue_invariant_torus_3d(
             )
     if dynamics is None:
         dynamics = CR3BPDynamics(earth_moon_system())
+
+    seed_flat = np.asarray(seed.surface_states, dtype=float).reshape(-1, 6)
+    seed_means = (
+        amplitude_metric(seed_flat)[0] if amplitude_metric is not None else seed.mean_amplitudes
+    )
+    if target_pair is not None and all(
+        seed_means[index] >= target_pair[index] - 1e-12 for index in range(2)
+    ):
+        reported_seed = (
+            replace(seed, mean_amplitudes=(float(seed_means[0]), float(seed_means[1])))
+            if amplitude_metric is not None
+            else seed
+        )
+        return TorusContinuation3DResult(
+            ConvergenceState.CONVERGED,
+            FailureCause.NONE,
+            f"种子平均振幅 ({float(seed_means[0]):.6f}, {float(seed_means[1]):.6f}) "
+            f"已达目标 ({target_pair[0]:.6f}, {target_pair[1]:.6f})，无须延拓",
+            (reported_seed,),
+        )
 
     state0 = np.asarray(orbit.states[0], dtype=float).copy()
     n1, n2 = seed.surface_states.shape[0], seed.surface_states.shape[1]

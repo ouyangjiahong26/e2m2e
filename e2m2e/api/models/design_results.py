@@ -89,7 +89,7 @@ class QuasiDroTorus(_ApiModel):
     )
     trajectory_states: list[list[float]] = Field(
         default_factory=list,
-        description="采样轨迹状态，每行六维；未采样时为空表",
+        description="采样轨迹状态，每行六维。未采样时为空表",
     )
     trajectory_times: list[float] = Field(
         default_factory=list,

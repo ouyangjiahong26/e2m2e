@@ -194,6 +194,22 @@ class TestContinuation:
         assert result.members[-1].mean_amplitudes[0] >= 2e-4 - 1e-12
         assert result.members[-1].mean_amplitudes[1] >= 2e-4 - 1e-12
 
+    def test_mixed_branch_seed_already_at_target(self, dro21) -> None:
+        orbit, dynamics = dro21
+        result = continue_quasi_dro(
+            orbit,
+            direction=(1.0, 1.0),
+            start_amplitudes=(2e-4, 2e-4),
+            target_amplitudes=(2e-4, 2e-4),
+            max_members=4,
+            n_xy=9,
+            n_z=9,
+            dynamics=dynamics,
+        )
+        assert result.status is ConvergenceState.CONVERGED
+        assert result.stop_reason is QuasiDroStopReason.TARGET_REACHED
+        assert len(result.members) == 1
+
     def test_mixed_target_with_zero_component_is_unreachable(self, dro21) -> None:
         orbit, dynamics = dro21
         result = continue_quasi_dro(
