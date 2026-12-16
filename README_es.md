@@ -17,7 +17,7 @@
 
 e2m2e es un conjunto de herramientas para el espacio cislunar que reúne los algoritmos necesarios para las distintas tareas en el espacio cislunar. Cualquiera que sea la tarea que se realice en el espacio cislunar, los algoritmos y capacidades necesarios se encuentran en e2m2e y se combinan por tarea, implementados de forma estable y de alta fidelidad.
 
-El punto de entrada principal es `Facade`. Las mismas herramientas están disponibles desde la CLI, MCP y el sidecar GUI. Las cuatro entradas comparten un único inventario de herramientas y un único conjunto de modelos de petición, por lo que la documentación de los parámetros no se mantiene por separado.
+La API pública se organiza por tarea y capacidad: `design_orbit` para el diseño de órbitas, `orbit_propagation` para la propagación, `control_orbit` para el mantenimiento orbital, `TimeFrameSystem` para la conversión de tiempo y marcos de referencia y `Catalog` para el catálogo de órbitas. Las mismas herramientas están disponibles desde la CLI, MCP y el sidecar GUI. Las cuatro entradas comparten un único inventario de herramientas y un único conjunto de modelos de petición, por lo que la documentación de los parámetros no se mantiene por separado.
 
 ## Alcance
 
@@ -67,9 +67,9 @@ scoop install make
 La siguiente llamada diseña una órbita Halo cislunar en L2 y la propaga durante 7 días:
 
 ```python
-from e2m2e.api import DesignOrbitRequest, Facade
+from e2m2e.api import DesignOrbitRequest, design_orbit
 
-result = Facade().design_orbit(
+result = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
@@ -97,24 +97,24 @@ print(orbit.initial_state)
 
 | Tarea | Entrada |
 | --- | --- |
-| Diseñar una órbita | `Facade.design_orbit` |
-| Generar, explorar y consultar familias de órbitas | `Facade.design_orbit`, `Catalog.catalog_query` |
-| Propagar una órbita | `Facade.orbit_propagation` |
-| Diseñar una transferencia | `Facade.design_orbit` |
-| Simular el mantenimiento orbital | `Facade.control_orbit` |
-| Transformar coordenadas y tiempo | `Facade.spacetime_transform` |
+| Diseñar una órbita | `design_orbit` |
+| Generar, explorar y consultar familias de órbitas | `design_orbit`, `Catalog.catalog_query` |
+| Propagar una órbita | `orbit_propagation` |
+| Diseñar una transferencia | `design_orbit` |
+| Simular el mantenimiento orbital | `control_orbit` |
+| Transformar coordenadas y tiempo | `TimeFrameSystem` |
 
-El inventario completo de herramientas lo genera `tool_inventory(Facade())`. Quien llama no debe mantener una segunda lista fija. Los mismos modelos de petición generan la ayuda de la CLI y el esquema MCP.
+El inventario completo de herramientas lo genera `tool_inventory(default_tool_providers())`. Quien llama no debe mantener una segunda lista fija. Los mismos modelos de petición generan la ayuda de la CLI y el esquema MCP.
 
 ## Cómo llamar
 
 ### Python API
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import valid_ranges
 
-facade = Facade()
-result = facade.valid_ranges()
+result = valid_ranges()
+print(result.status.name)
 ```
 
 ### CLI

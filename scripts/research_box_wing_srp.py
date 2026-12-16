@@ -5,7 +5,7 @@
 
 包内的光压模型只有炮弹光压模型与 ECOM，``ForceModel`` 没有姿态与面元输入，Rust 编译
 力只有 ``CompiledForce::SRP`` 与 ``EcomSrp``。本脚本是研究层实现，只被本目录与
-对应物理测试使用，不进入 Facade、MCP、CLI 或 catalog，也不修改 ``e2m2e/`` 与
+对应物理测试使用，不进入公开接口、MCP、CLI 或 catalog，也不修改 ``e2m2e/`` 与
 ``crates/``。
 
 脚本核对平板力公式的符号与系数，推导球面与平板的等效 Cr，按 N 板叠加实现

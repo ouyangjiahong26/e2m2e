@@ -15,38 +15,39 @@ pytestmark = [pytest.mark.interface]
 
 pytest.importorskip("mcp")  # [mcp] extra 未装时整文件跳过（协议层依赖）
 
+from e2m2e.api import tool_inventory  # noqa: E402
 from e2m2e.api.config import Config  # noqa: E402
-from e2m2e.api.facade import Facade, tool_inventory  # noqa: E402
 from e2m2e.api.mcp import (  # noqa: E402
     envelope,
     handle_call_tool,
     handle_list_tools,
     tool_specs,
 )
-from e2m2e.api.models import OrbitDesignTaskRequest  # noqa: E402
+from e2m2e.api.models import DesignOrbitRequest, OrbitDesignTaskRequest  # noqa: E402
+from e2m2e.api.tooling import mcp_exposed  # noqa: E402
+from e2m2e.api.toolset import ToolContext, build_tool_context  # noqa: E402
 from e2m2e.data.templates import EARTH_MOON_MU  # noqa: E402
 
 
 @pytest.fixture
-def facade(tmp_path, monkeypatch) -> Facade:
+def tool_context(tmp_path, monkeypatch) -> ToolContext:
     monkeypatch.setenv("E2M2E_CATALOG_DIR", str(tmp_path / "catalog"))
-    return Facade(Config())
+    return build_tool_context(Config())
 
 
-def test_registered_tools_match_inventory(facade):
+def test_registered_tools_match_inventory(tool_context):
     """注册清单 = tool_inventory() 中 implemented 的条目（单一来源，不漂移）。"""
-    specs = tool_specs(facade)
-    expected = [i.name for i in tool_inventory(facade) if i.status == "implemented"]
+    specs = tool_specs(tool_context.providers)
+    expected = [i.name for i in tool_inventory(tool_context.providers) if i.status == "implemented"]
     assert [s.name for s in specs] == expected
 
 
 def test_placeholder_mechanism_filters_stub_tools():
     """placeholder 元数据机制：标记占位的方法不注册。
 
-    Facade 已不再持有占位声明，用桩对象验证机制本身，
+    当前公开工具不保留占位声明，用桩对象验证机制本身，
     待未来二档方法在领域类实现时仍走同一过滤。
     """
-    from e2m2e.api.facade import mcp_exposed
 
     class _Stub:
         @mcp_exposed(request_model=OrbitDesignTaskRequest)
@@ -60,26 +61,25 @@ def test_placeholder_mechanism_filters_stub_tools():
     assert [s.name for s in tool_specs(_Stub())] == ["real_tool"]
 
 
-def test_input_schema_derived_from_request_model(facade):
-    specs = {s.name: s for s in tool_specs(facade)}
-    assert specs["design_orbit"].input_schema == OrbitDesignTaskRequest.model_json_schema()
-    # 独立验证关键字段确实进了 schema（不是仅对照同一来源的同义反复）
-    props = specs["design_orbit"].input_schema["properties"]
-    assert props["orbit_type"]["type"] == "string"
-    assert props["output_step"]["default"] == 3600.0
-    for field in (
-        "eccentricity",
-        "right_ascension_of_ascending_node",
-        "argument_of_perigee",
-        "true_anomaly",
-    ):
-        assert field in props
-    assert "low_earth_orbit" in props["orbit_type"]["description"]
-    assert "highly_elliptical_orbit" in props["orbit_type"]["description"]
+def test_input_schema_derived_from_request_model(tool_context):
+    specs = {s.name: s for s in tool_specs(tool_context.providers)}
+    schema = specs["design_orbit"].input_schema
+    assert schema == DesignOrbitRequest.model_json_schema()
+    # 判别式任务联合与关键字段确实进了 schema（不是仅对照同一来源的同义反复）
+    assert schema["discriminator"]["propertyName"] == "kind"
+    assert {"orbit_design", "orbit_family", "orbit_sweep", "transfer_design"} <= set(
+        schema["discriminator"]["mapping"]
+    )
+    orbit_design = schema["$defs"]["OrbitDesignTaskRequest"]["properties"]
+    assert orbit_design["shape"]["discriminator"]["propertyName"] == "orbit_type"
+    assert {"dro", "halo"} <= set(orbit_design["shape"]["discriminator"]["mapping"])
+    assert orbit_design["window"]["$ref"] == "#/$defs/DesignWindow"
+    family = schema["$defs"]["OrbitFamilyTaskRequest"]["properties"]
+    assert family["family"]["discriminator"]["propertyName"] == "orbit_type"
     # 无 request_model 的方法以无参 schema 注册
     no_model = [
         i.name
-        for i in tool_inventory(facade)
+        for i in tool_inventory(tool_context.providers)
         if i.request_model is None and i.status == "implemented"
     ]
     for name in no_model:
@@ -90,15 +90,15 @@ def test_input_schema_derived_from_request_model(facade):
         }
 
 
-def test_handle_list_tools(facade):
-    listing = handle_list_tools(facade)
-    assert [t.name for t in listing] == [s.name for s in tool_specs(facade)]
+def test_handle_list_tools(tool_context):
+    listing = handle_list_tools(tool_context)
+    assert [t.name for t in listing] == [s.name for s in tool_specs(tool_context.providers)]
     assert all(t.description for t in listing)
 
 
-def test_ok_envelope_wraps_response(facade):
+def test_ok_envelope_wraps_response(tool_context):
     # 用便宜的 catalog_query（空库即成功）验证信封。design_orbit 会跑真算法，太慢。
-    result = handle_call_tool(facade, "catalog_query", {})
+    result = handle_call_tool(tool_context, "catalog_query", {})
     assert not result.is_error
     env = json.loads(result.content[0].text)
     assert set(env) == {"status", "data", "error", "meta"}
@@ -107,8 +107,8 @@ def test_ok_envelope_wraps_response(facade):
     assert env["data"], "catalog_query 成功时 data 应为 Response 序列化"
 
 
-def test_invalid_params_envelope(facade):
-    result = handle_call_tool(facade, "catalog_query", {"libration_point": 99})
+def test_invalid_params_envelope(tool_context):
+    result = handle_call_tool(tool_context, "catalog_query", {"libration_point": 99})
     assert result.is_error
     env = json.loads(result.content[0].text)
     assert env["status"] == "error"
@@ -116,36 +116,36 @@ def test_invalid_params_envelope(facade):
     assert env["error"]["details"]["errors"]
 
 
-def test_orbit_error_translated_without_traceback(facade):
+def test_orbit_error_translated_without_traceback(tool_context):
     # catalog_get 对空库报 RECORD_NOT_FOUND（OrbitError 路径），无 traceback 泄漏
-    result = handle_call_tool(facade, "catalog_get", {"record_id": "no-such-record"})
+    result = handle_call_tool(tool_context, "catalog_get", {"record_id": "no-such-record"})
     env = json.loads(result.content[0].text)
     assert env["status"] == "error"
     assert env["error"]["code"] == "RECORD_NOT_FOUND"
     assert "Traceback" not in result.content[0].text
 
 
-def test_missing_required_field_invalid_params(facade):
+def test_missing_required_field_invalid_params(tool_context):
     # design_orbit 缺必填字段时抛 Pydantic ValidationError，译为 INVALID_PARAMS
-    result = handle_call_tool(facade, "design_orbit", {})
+    result = handle_call_tool(tool_context, "design_orbit", {})
     env = json.loads(result.content[0].text)
     assert env["error"]["code"] == "INVALID_PARAMS"
 
 
-def test_unknown_tool_envelope(facade):
-    result = handle_call_tool(facade, "no_such_tool", {})
+def test_unknown_tool_envelope(tool_context):
+    result = handle_call_tool(tool_context, "no_such_tool", {})
     assert result.is_error
     env = json.loads(result.content[0].text)
     assert env["error"]["code"] == "TOOL_NOT_FOUND"
 
 
-def test_create_server_binds_facade(facade):
+def test_create_server_binds_tool_context(tool_context):
     import anyio
     from mcp.types import ListToolsRequest, PaginatedRequestParams
 
     from e2m2e.api.mcp import create_server
 
-    server = create_server(facade)
+    server = create_server(tool_context)
     assert server.name == "e2m2e"
 
     async def run():
@@ -158,7 +158,7 @@ def test_create_server_binds_facade(facade):
 
     listing = anyio.run(run)
     listed = listing.tools if hasattr(listing, "tools") else listing
-    assert [t.name for t in listed] == [t.name for t in handle_list_tools(facade)]
+    assert [t.name for t in listed] == [t.name for t in handle_list_tools(tool_context)]
 
 
 def test_dispatch_tool_omits_unset_fields():
@@ -317,13 +317,24 @@ def test_catalog_record_response_serializes_arrays():
     assert env["data"]["arrays"]["cr3bp/times"] == [0.0, 1.0]
 
 
-def test_spacetime_times_description_states_dual_units():
-    """times 字段描述须写明双单位约定（会合系是 t_syn 而非 JD_TDB）。"""
-    from e2m2e.api.models import SpacetimeTransformRequest
+def test_time_frame_model_descriptions_state_units():
+    """时空模型须明确无量纲时间、绝对儒略日与三维位置的定义。"""
+    from e2m2e.api.models import (
+        EBCRSToGCRSRequest,
+        GCRSToEBCRSRequest,
+        SynodicToJ2000Request,
+    )
 
-    desc = SpacetimeTransformRequest.model_json_schema()["properties"]["times"]["description"]
-    assert "JD_TDB" in desc
-    assert "t_syn" in desc
+    synodic = SynodicToJ2000Request.model_json_schema()["properties"]
+    assert "无量纲时间" in synodic["times"]["description"]
+    assert "et0_jd" in synodic["times"]["description"]
+    assert "[x, y, z, vx, vy, vz]" in synodic["states"]["description"]
+
+    gcrs = GCRSToEBCRSRequest.model_json_schema()["properties"]
+    assert "JD_TT" in gcrs["times_jd_tt"]["description"]
+    assert "[x, y, z]" in gcrs["positions"]["description"]
+    ebcrs = EBCRSToGCRSRequest.model_json_schema()["properties"]
+    assert "JD_TDB" in ebcrs["times_jd_tdb"]["description"]
 
 
 def test_cli_parser_has_mcp_serve():
@@ -409,11 +420,11 @@ class TestProgressBridge:
         anyio.run(scenario)
         assert [progress for progress, _, _ in calls] == [0.2, 1.0]
 
-    def test_tools_call_route_passes_extra_without_breaking_fast_tools(self, facade):
+    def test_tools_call_route_passes_extra_without_breaking_fast_tools(self, tool_context):
         """extra 注入路径对不接进度回调的工具零影响（catalog_query 真调用）。"""
         env = json.loads(
             handle_call_tool(
-                facade,
+                tool_context,
                 "catalog_query",
                 {},
                 extra_kwargs={"progress_callback": lambda f, m=None: None},

@@ -14,16 +14,17 @@ import pytest
 pytestmark = pytest.mark.interface
 
 from api.conftest import pid_alive  # noqa: E402
+from e2m2e.api import tool_inventory  # noqa: E402
 from e2m2e.api.cli import main as cli_main  # noqa: E402
 from e2m2e.api.cli.main import main, tool_subcommands  # noqa: E402
 from e2m2e.api.config import Config  # noqa: E402
-from e2m2e.api.facade import Facade, tool_inventory  # noqa: E402
+from e2m2e.api.toolset import ToolContext, build_tool_context  # noqa: E402
 
 
 @pytest.fixture
-def facade() -> Facade:
+def tool_context() -> ToolContext:
     # tests/api/conftest.py 已把 E2M2E_CATALOG_DIR 重定向到独立临时目录
-    return Facade(Config())
+    return build_tool_context(Config())
 
 
 # ---------------------------------------------------------------------------
@@ -31,12 +32,14 @@ def facade() -> Facade:
 # ---------------------------------------------------------------------------
 
 
-def test_tool_subcommands_match_inventory(facade):
+def test_tool_subcommands_match_inventory(tool_context):
     """子命令集合 = tool_inventory 中 implemented 的连字符命名（单一来源）。"""
     expected = {
-        i.name.replace("_", "-") for i in tool_inventory(facade) if i.status == "implemented"
+        i.name.replace("_", "-")
+        for i in tool_inventory(tool_context.providers)
+        if i.status == "implemented"
     }
-    assert set(tool_subcommands(facade)) == expected
+    assert set(tool_subcommands(tool_context)) == expected
 
 
 def test_top_help_lists_tools_and_deployments(capsys):
@@ -198,7 +201,7 @@ def test_unknown_command_exits_2():
 # ---------------------------------------------------------------------------
 
 
-def test_long_tool_routes_via_worker(fake_worker, facade, capsys):
+def test_long_tool_routes_via_worker(fake_worker, capsys):
     """长任务工具改跑 worker 子进程：进度进 stderr，信封进 stdout，退出码 0。"""
     fake_worker.use("ok")
     rc = main(
@@ -231,7 +234,7 @@ def test_worker_crash_yields_error_exit(fake_worker, capsys):
     assert env["error"]["code"] == "WORKER_CRASHED"
 
 
-def test_interrupt_kills_worker(fake_worker, facade, tmp_path):
+def test_interrupt_kills_worker(fake_worker, tool_context, tmp_path):
     """Ctrl-C（KeyboardInterrupt）传播：worker 子进程被 kill，不残留。"""
     fake_worker.use("sleep")
     with open(tmp_path / "raise.pid", "w") as f:
@@ -242,7 +245,7 @@ def test_interrupt_kills_worker(fake_worker, facade, tmp_path):
 
     with pytest.raises(KeyboardInterrupt):
         cli_main._run_via_worker(
-            facade,
+            tool_context,
             "design_orbit",
             {"kind": "transfer_design"},
             progress_callback=raising_progress,

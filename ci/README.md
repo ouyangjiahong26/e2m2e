@@ -35,7 +35,7 @@ PR 的 CI 不随 push 启动。bot 对当前 head 给出 `APPROVED` 后，`revie
 | `build-wheel-linux` | ubuntu-24.04 加 Debian 12 容器 | 标签 | 构建 linux x86_64 wheel |
 | `build-wheel-windows` | windows-latest | 标签 | 构建 windows x86_64 wheel |
 | `verify-wheel-linux` | ubuntu-24.04 | 标签 | 干净环境安装 Linux wheel 并校验 |
-| `smoke-release` | ubuntu-24.04 | 标签 | 干净环境装 wheel 调 `Facade().design_orbit`，产出证据目录 |
+| `smoke-release` | ubuntu-24.04 | 标签 | 干净环境装 wheel 调 `design_orbit`，产出证据目录 |
 | `publish` | ubuntu-24.04，`release` 环境 | 标签，人工批准后 | 上传公开 PyPI 并创建或更新 GitHub Release |
 | `report-checks` | ubuntu-24.04 | 派发 | 把七个必需作业的结果写成提交状态 |
 
@@ -92,7 +92,7 @@ Windows 作业只缓存 Cargo 注册表与 `kernels/`，不缓存 `target`，因
 - `ci/release/publish.py`：`--plan` 按 PyPI 上的文件集合判定是否需要上传，
   `--release` 创建或更新 Release 并读回核验正文，`--rollback` 撤回 Release，
   `--dry-run` 不访问网络。
-- `ci/release/smoke.py`：干净环境安装 wheel、调用 `Facade`，写证据目录。
+- `ci/release/smoke.py`：干净环境安装 wheel、调用 `design_orbit`，写证据目录。
 - `ci/release/check_smoke_evidence.py`：复核证据的字段与校验和，`--self-test`
   跑正反样例。
 - `ci/clean_workspace_target.sh`：清理工作区包的编译输出。

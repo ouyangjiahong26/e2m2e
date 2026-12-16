@@ -1,4 +1,4 @@
-"""发布前冒烟：在项目目录之外的干净虚拟环境里安装 wheel 并调用 Facade。
+"""发布前冒烟：在项目目录之外的干净虚拟环境里安装 wheel 并调用 design_orbit。
 
 生成物是带校验和的证据目录：
 
@@ -102,7 +102,7 @@ def write_sums(evidence: pathlib.Path) -> pathlib.Path:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="干净环境安装 wheel 并调用 Facade 的冒烟")
+    parser = argparse.ArgumentParser(description="干净环境安装 wheel 并调用 design_orbit 的冒烟")
     parser.add_argument("--tag", required=True, help="发版 tag，例如 v5.12.1")
     parser.add_argument("--wheel", required=True, type=pathlib.Path, help="要安装的 wheel")
     parser.add_argument(

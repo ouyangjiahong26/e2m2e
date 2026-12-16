@@ -1,46 +1,66 @@
-"""接口层：任务级入口、领域接口类、配置、Pydantic 模型、MCP、CLI。
+"""接口层：任务入口、独立能力类、配置、Pydantic 模型、MCP、CLI。
 
 第 4 层，依赖方向：algorithm/ + data/。Pydantic 只在 api/ 边界，
 算法层用 numpy/dataclass。
 
-- ``facade.py``：Facade 任务级入口与组合根（任务方法经
-  ``.catalog`` 交出轨道库类）。
-- ``catalog.py``：Catalog 轨道库类（记录查询与管理，并承接 design_orbit 的族延拓与扫描编排）。
-- ``config.py``：配置（只管运行环境：内核路径/精度阈值/日志）。
-- ``models/``：公开数据模型子包（Pydantic，全手写，按主题分模块，经 ``__init__`` re-export）。
-- ``mcp/``：MCP 服务（create_server(facade) 进程内 + CLI mcp-serve 薄包装）。
-- ``cli/``：命令行（子命令 = 工具清单 implemented 条目）。
+公开入口按地月空间任务与能力并列组织：
 
-MCP 工具 = 各暴露类 ``mcp_exposed`` 方法并集，单一清单
-（``tool_inventory``，扫描根覆盖全部暴露类）。
+- 任务函数：``design_orbit``、``orbit_propagation``、``control_orbit``、``valid_ranges``。
+- 独立类：``TimeFrameSystem``（时空系统）与 ``Catalog``（轨道库）。
+- 工具发现：``ToolInfo``、``tool_inventory`` 与 ``default_tool_providers``。
 
-沿一条任务轨道逐层阅读仓库的说明见 docs/guide/concepts.md 的仓库导读一节。
+MCP、CLI、sidecar 与 worker 从同一份工具清单派生工具面，不维护第二份清单。
 """
 
 from .catalog import Catalog
-from .facade import Facade, ToolInfo, mcp_tools, tool_inventory
+from .control_orbit import control_orbit
+from .design_orbit import design_orbit
 from .models import (
     ControlOrbitRequest,
     ControlOrbitResponse,
     DesignOrbitRequest,
     DesignOrbitResponse,
+    EBCRSToGCRSRequest,
+    EBCRSToGCRSResponse,
+    EPPRToJ2000Request,
+    EPPRToJ2000Response,
     FamilyStopReason,
+    GCRSToEBCRSRequest,
+    GCRSToEBCRSResponse,
+    J2000ToEPPRRequest,
+    J2000ToEPPRResponse,
+    J2000ToSynodicRequest,
+    J2000ToSynodicResponse,
     NumericRange,
     OrbitDesignTaskRequest,
     OrbitError,
     OrbitFamilyTaskRequest,
     OrbitSweepTaskRequest,
+    PropagationRequest,
+    PropagationResponse,
     RangeSpec,
     RelativeMotionDesignRequest,
     RelativeMotionDesignResponse,
+    SynodicToJ2000Request,
+    SynodicToJ2000Response,
     TransferDesignRequest,
     TransferDesignResponse,
     ValidRangesResponse,
 )
+from .orbit_propagation import orbit_propagation
+from .time_frame_system import TimeFrameSystem
+from .tooling import ToolInfo, mcp_tools, tool_inventory
+from .toolset import default_tool_providers
+from .valid_ranges import valid_ranges
 
 __all__ = [
-    "Facade",
     "Catalog",
+    "TimeFrameSystem",
+    "control_orbit",
+    "design_orbit",
+    "orbit_propagation",
+    "valid_ranges",
+    "default_tool_providers",
     "ToolInfo",
     "mcp_tools",
     "tool_inventory",
@@ -60,4 +80,18 @@ __all__ = [
     "RelativeMotionDesignResponse",
     "ControlOrbitRequest",
     "ControlOrbitResponse",
+    "PropagationRequest",
+    "PropagationResponse",
+    "SynodicToJ2000Request",
+    "SynodicToJ2000Response",
+    "J2000ToSynodicRequest",
+    "J2000ToSynodicResponse",
+    "J2000ToEPPRRequest",
+    "J2000ToEPPRResponse",
+    "EPPRToJ2000Request",
+    "EPPRToJ2000Response",
+    "GCRSToEBCRSRequest",
+    "GCRSToEBCRSResponse",
+    "EBCRSToGCRSRequest",
+    "EBCRSToGCRSResponse",
 ]

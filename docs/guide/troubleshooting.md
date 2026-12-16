@@ -79,7 +79,7 @@ MCP、CLI 与 sidecar 把长任务交给 worker 子进程。取消是 kill 子�
 1. 用 `valid_ranges` 核对字段区间。
 2. 把请求减到最小必填字段，确认能运行成功。
 3. 先运行最小星历调用，确认内核与扩展都正常。
-4. 用 `tool_inventory(Facade())` 确认工具名与 `long_running` 标记。
+4. 用 `tool_inventory(default_tool_providers())` 确认工具名与 `long_running` 标记。
 5. 需要诊断细节时查看 `details`，里面带异常类型名与工具自己的诊断字段。
 
 ## 报 issue 要带什么

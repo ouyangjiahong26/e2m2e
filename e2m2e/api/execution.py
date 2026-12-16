@@ -23,7 +23,7 @@ from .frames import FrameError, encode_frame
 from .mcp import envelope, tools
 
 if TYPE_CHECKING:
-    from .facade import Facade
+    from .toolset import ToolContext
 
 __all__ = [
     "BINARY_DTYPES",
@@ -144,13 +144,15 @@ def requires_binary_frames(tool: str, arguments: Any) -> bool:
     return True
 
 
-def preflight(facade: Facade, tool: str, binary_dtype: Any = None) -> envelope.Envelope | None:
+def preflight(
+    context: ToolContext, tool: str, binary_dtype: Any = None
+) -> envelope.Envelope | None:
     """执行前置校验：未知工具（含 placeholder）与非法 dtype。
 
     合法返回 None。非法返回错误信封（不执行）。调用方（sidecar）在产出
     进度行之前用它决定是否短路。规则单一来源在此，行数策略归适配器。
     """
-    if tools.tool_spec(facade, tool) is None:
+    if tools.tool_spec(context.providers, tool) is None:
         return envelope.tool_not_found(tool)
     if binary_dtype is not None and binary_dtype not in BINARY_DTYPES:
         return envelope.error_envelope(
@@ -161,7 +163,7 @@ def preflight(facade: Facade, tool: str, binary_dtype: Any = None) -> envelope.E
 
 
 def execute_tool(
-    facade: Facade,
+    context: ToolContext,
     tool: str,
     arguments: dict[str, Any],
     *,
@@ -174,16 +176,21 @@ def execute_tool(
     此。``binary_dtype`` 缺省或工具不在帧清单内时走信封内联降级（MCP 纯
     文本通道）。声明 dtype 且工具在帧清单内时数组出帧，信封里的对应字段
     置 None 占位（``binary_frames`` 计数是 sidecar 协议字段，由适配器补）。
-    ``progress_callback`` 按方法签名过滤（见 :func:`envelope.dispatch_tool`），
-    未接受的工具零影响。
+    ``config``、``catalog`` 与 ``progress_callback`` 按工具签名过滤注入
+    （见 :func:`envelope.dispatch_tool`），未声明的工具零影响。
     """
-    spec = tools.tool_spec(facade, tool)
+    spec = tools.tool_spec(context.providers, tool)
     if spec is None:
         return envelope.tool_not_found(tool), []
     payload_fn = _BINARY_TOOLS.get(tool) if binary_dtype is not None else None
-    extra = {"progress_callback": progress_callback} if progress_callback is not None else None
+    extra_kwargs: dict[str, Any] = {
+        "config": context.config,
+        "catalog": context.catalog,
+    }
+    if progress_callback is not None:
+        extra_kwargs["progress_callback"] = progress_callback
     if payload_fn is not None:
-        result, err = envelope.dispatch_tool(spec.method, arguments, extra_kwargs=extra)
+        result, err = envelope.dispatch_tool(spec.method, arguments, extra_kwargs=extra_kwargs)
         if err is not None:
             return err, []
         try:
@@ -191,15 +198,15 @@ def execute_tool(
         except FrameError as exc:
             return envelope.error_envelope("INTERNAL_ERROR", f"帧编码失败：{exc}"), []
         return envelope.ok_envelope(data), frames
-    return envelope.invoke_tool(spec.method, arguments, extra_kwargs=extra), []
+    return envelope.invoke_tool(spec.method, arguments, extra_kwargs=extra_kwargs), []
 
 
 def worker_request_payload(tool: str, arguments: dict[str, Any], config: Config) -> dict[str, Any]:
     """worker 子进程请求行载荷（``{"tool", "arguments", "config"}``）。
 
-    注入的 :class:`Config` 随请求下发（#601）：worker 用它重建 Facade，
-    不从环境变量静默重建。载荷形状的唯一定义在此，server 构建与 worker
-    解析共用。
+    注入的 :class:`Config` 随请求下发（#601）：worker 用它重建独立工具
+    集合，不从环境变量静默重建。载荷形状的唯一定义在此，server 构建与
+    worker 解析共用。
     """
     return {"tool": tool, "arguments": arguments, "config": config.to_payload()}
 

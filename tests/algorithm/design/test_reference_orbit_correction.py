@@ -106,7 +106,7 @@ def test_reference_correction_disables_phase_offset_and_keeps_lissajous_amplitud
 
 
 def test_family_member_request_uses_member_lissajous_amplitudes() -> None:
-    from e2m2e.api.catalog import _family_member_design_request
+    from e2m2e.api.design_orbit import _family_member_design_request
     from e2m2e.api.models.family import ResolvedOrbitFamilySpec
 
     orbit = Orbit(

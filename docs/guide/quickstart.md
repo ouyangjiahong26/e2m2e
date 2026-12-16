@@ -13,10 +13,9 @@ e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的�
 新建 `first_orbit.py`：
 
 ```python
-from e2m2e.api import DesignOrbitRequest, Facade
+from e2m2e.api import DesignOrbitRequest, design_orbit
 
-facade = Facade()
-response = facade.design_orbit(
+response = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
@@ -66,18 +65,20 @@ print(result.ephemeris["position_km"][-1])
 字段的完整定义与取值区间在[参考层](/reference/)，也可以直接取：
 
 ```python
-ranges = Facade().valid_ranges()
+from e2m2e.api import valid_ranges
+
+ranges = valid_ranges()
 print(ranges.design_orbit["halo"])
 ```
 
 ## 同一个工具的四种调法
 
-四种入口共用同一份工具面，清单由 `tool_inventory(Facade())` 派生，没有第二份手写清单。
+四种入口共用同一份工具面，清单由 `tool_inventory(default_tool_providers())` 派生，没有第二份手写清单。
 
 ```python
-from e2m2e.api import Facade, tool_inventory
+from e2m2e.api import default_tool_providers, tool_inventory
 
-tools = tool_inventory(Facade())
+tools = tool_inventory(default_tool_providers())
 print(len(tools))
 for tool in tools:
     print(tool.name, tool.request_model.__name__ if tool.request_model else "-")

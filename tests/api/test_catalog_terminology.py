@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from e2m2e.api.facade import Facade, mcp_tools, tool_inventory
+from e2m2e.api import Catalog, default_tool_providers, mcp_tools, tool_inventory
 from e2m2e.data.catalog.terminology import (
     ORBIT_CLASSES,
     RECORD_ORBIT_FAMILIES,
@@ -17,7 +17,7 @@ pytestmark = pytest.mark.interface
 
 class TestCatalogTerminology:
     def test_response_carries_the_four_lists(self):
-        response = Facade().catalog.catalog_terminology()
+        response = Catalog().catalog_terminology()
         assert response.taxonomy_labels == label_legend()
         assert len(response.taxonomy_labels) == 43
         assert response.orbit_classes == list(ORBIT_CLASSES)
@@ -36,7 +36,7 @@ class TestCatalogTerminology:
             earth_orbit_class,
         )
 
-        orbit_classes = Facade().catalog.catalog_terminology().orbit_classes
+        orbit_classes = Catalog().catalog_terminology().orbit_classes
         assert orbit_classes == list(ORBIT_CLASSES)
         assert len(orbit_classes) == 6
         emitted = set(EARTH_ORBIT_CLASS_BY_TYPE.values())
@@ -75,6 +75,8 @@ class TestCatalogTerminology:
 
     def test_tool_is_registered_on_catalog_class(self):
         # 准入：内容被响应字段引用且无既有工具可供给
-        facade = Facade()
-        assert "catalog_terminology" in set(mcp_tools(facade.catalog))
-        assert any(i.name == "catalog_terminology" for i in tool_inventory(facade))
+        catalog = Catalog()
+        assert "catalog_terminology" in set(mcp_tools(catalog))
+        assert any(
+            item.name == "catalog_terminology" for item in tool_inventory(default_tool_providers())
+        )

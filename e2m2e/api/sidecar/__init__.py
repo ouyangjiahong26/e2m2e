@@ -4,8 +4,8 @@ tod 的 Tauri 壳以常驻子进程驱动 e2m2e：请求/响应/进度是 JSON �
 复用 MCP 方向的统一信封（``{status, data, error, meta}``，单一来源在
 ``e2m2e/api/mcp/envelope.py``）。响应含大数组且请求声明 ``binary_dtype``
 时，JSON 行带 ``"binary_frames": N``，换行符后紧跟 N 个二进制帧，帧后恢复
-JSON 行流（帧格式见 ``frames.py``）。工具面 = Facade 上 ``mcp_exposed``
-的方法（纯派生），不新增业务逻辑。
+JSON 行流（帧格式见 ``frames.py``）。工具面 = 独立工具提供者上的
+``mcp_exposed`` 函数与方法（纯派生），不新增业务逻辑。
 
 并发模型（#607）：短任务进程内同步执行，长任务（执行核心
 ``LONG_RUNNING_TOOLS``）在 worker 子进程 + 后台线程执行，读环持续读取
@@ -43,7 +43,7 @@ from ..mcp import envelope
 if TYPE_CHECKING:
     from typing import BinaryIO
 
-    from ..facade import Facade
+    from ..toolset import ToolContext
 
 __all__ = ["handle_request", "run_loop"]
 
@@ -77,7 +77,7 @@ def _cancelled_line(job_id: Any) -> bytes:
     )
 
 
-def _request_error(facade: Facade, request: Any) -> envelope.Envelope | None:
+def _request_error(tool_context: ToolContext, request: Any) -> envelope.Envelope | None:
     """请求级校验（单一规则来源在执行核心，此处只拼协议错误码）。
 
     形状非法 / 未知工具 / 非法 binary_dtype / 帧工具缺 dtype，返回错误
@@ -87,7 +87,7 @@ def _request_error(facade: Facade, request: Any) -> envelope.Envelope | None:
         return envelope.error_envelope("INVALID_PARAMS", "请求必须是含 tool 字段的 JSON 对象")
     tool: str = request["tool"]
     dtype = request.get("binary_dtype")
-    err = preflight(facade, tool, dtype)
+    err = preflight(tool_context, tool, dtype)
     if err is None and dtype is None and requires_binary_frames(tool, request.get("arguments")):
         # 协议约定（非参数校验）：响应含 ndarray/Orbit 对象，本协议要求
         # 走帧（执行核心在缺省 dtype 时走内联降级，MCP 调用链即此用法），
@@ -98,7 +98,7 @@ def _request_error(facade: Facade, request: Any) -> envelope.Envelope | None:
     return err
 
 
-def handle_request(facade: Facade, request: Any) -> list[bytes]:
+def handle_request(tool_context: ToolContext, request: Any) -> list[bytes]:
     """处理一个已解析的请求（内联执行），返回待写出的字节块。
 
     字节块是零个或多个 JSON 行（含换行符）加原始帧字节。调用方顺序写出
@@ -106,7 +106,7 @@ def handle_request(facade: Facade, request: Any) -> list[bytes]:
     取消。并发读环（:func:`run_loop`）会把长任务路由到 worker 子进程，
     本函数是单请求接口，供测试与不需要取消的调用方使用。
     """
-    err = _request_error(facade, request)
+    err = _request_error(tool_context, request)
     if err is not None:
         return [_line(err)]
     tool: str = request["tool"]
@@ -114,7 +114,9 @@ def handle_request(facade: Facade, request: Any) -> list[bytes]:
     job_id = request.get("job_id")
     started = _progress_line(job_id, 0.0, f"开始 {tool}")
 
-    env, frames = execute_tool(facade, tool, request.get("arguments") or {}, binary_dtype=dtype)
+    env, frames = execute_tool(
+        tool_context, tool, request.get("arguments") or {}, binary_dtype=dtype
+    )
     if frames:
         env["binary_frames"] = len(frames)
     return [started, _line(env), *frames]
@@ -154,7 +156,7 @@ def _read_worker_message(stdout: Any) -> tuple[dict[str, Any] | None, list[bytes
 
 
 def _run_long_job(
-    facade: Facade, request: dict[str, Any], job: _Job, job_id: Any, write: Any
+    tool_context: ToolContext, request: dict[str, Any], job: _Job, job_id: Any, write: Any
 ) -> None:
     """长任务的 worker 子进程泵（后台线程）：进度行转发，结果行 + 帧原子写出。
 
@@ -181,7 +183,7 @@ def _run_long_job(
         proc.wait()
         return
     assert proc.stdin is not None and proc.stdout is not None  # PIPE 已请求
-    payload = worker_request_payload(tool, request.get("arguments") or {}, facade.config)
+    payload = worker_request_payload(tool, request.get("arguments") or {}, tool_context.config)
     payload["binary_dtype"] = request.get("binary_dtype")
     try:
         proc.stdin.write((json.dumps(payload, ensure_ascii=True) + "\n").encode("ascii"))
@@ -225,7 +227,7 @@ def _run_long_job(
 
 
 def _run_tracked_job(
-    facade: Facade,
+    tool_context: ToolContext,
     request: dict[str, Any],
     job: _Job,
     job_id: Any,
@@ -239,7 +241,7 @@ def _run_tracked_job(
     取消索引按身份比对注销：同名 ``job_id`` 的新任务已覆盖登记时不误删。
     """
     try:
-        _run_long_job(facade, request, job, job_id, write)
+        _run_long_job(tool_context, request, job, job_id, write)
     finally:
         active.discard(job)
         if isinstance(job_id, str) and jobs.get(job_id) is job:
@@ -279,7 +281,7 @@ def _drain_jobs(active: set[_Job], pumps: list[threading.Thread]) -> None:
 
 
 def _start_long_job(
-    facade: Facade,
+    tool_context: ToolContext,
     request: dict[str, Any],
     write: Any,
     jobs: dict[str, _Job],
@@ -297,7 +299,7 @@ def _start_long_job(
         jobs[job_id] = job
     pump = threading.Thread(
         target=_run_tracked_job,
-        args=(facade, request, job, job_id, write, jobs, active),
+        args=(tool_context, request, job, job_id, write, jobs, active),
         daemon=True,
     )
     pump.start()
@@ -305,7 +307,7 @@ def _start_long_job(
     pumps.append(pump)
 
 
-def run_loop(facade: Facade, stdin: BinaryIO, stdout: BinaryIO) -> None:
+def run_loop(tool_context: ToolContext, stdin: BinaryIO, stdout: BinaryIO) -> None:
     """stdio 主循环：逐行读请求 JSON，写出进度/响应行与二进制帧。
 
     坏 JSON 行返回错误信封并继续，不中断循环。请求处理的任何未预期
@@ -338,16 +340,16 @@ def run_loop(facade: Facade, stdin: BinaryIO, stdout: BinaryIO) -> None:
             if isinstance(request, dict) and "cancel" in request:
                 _handle_cancel(request, jobs, write)
                 continue
-            err = _request_error(facade, request)
+            err = _request_error(tool_context, request)
             if err is not None:
                 write(_line(err))
                 continue
             tool: str = request["tool"]
             if requires_worker(tool, request.get("arguments") or {}):
-                _start_long_job(facade, request, write, jobs, active, pumps)
+                _start_long_job(tool_context, request, write, jobs, active, pumps)
                 continue
             try:
-                chunks = handle_request(facade, request)
+                chunks = handle_request(tool_context, request)
             except Exception as exc:
                 chunks = [
                     _line(

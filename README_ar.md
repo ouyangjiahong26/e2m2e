@@ -17,7 +17,7 @@
 
 e2m2e مجموعة أدوات للفضاء السيزلوني تضم الخوارزميات اللازمة لمختلف المهام في الفضاء السيزلوني. أياً كانت المهمة في الفضاء السيزلوني، تجد الخوارزميات والقدرات المطلوبة في e2m2e وتُجمع حسب المهمة، وتُنفذ بطريقة مستقرة وعالية الدقة.
 
-المدخل الرئيسي هو `Facade`. تتوافر الأدوات نفسها عبر سطر الأوامر وMCP وsidecar للواجهة الرسومية. تشترك المداخل الأربعة في قائمة أدوات واحدة ومجموعة واحدة من نماذج الطلب، فلا تصان أوصاف المعاملات على انفراد.
+تُنظَّم الواجهة العامة حسب المهمة والقدرة: يُستخدم `design_orbit` لتصميم المدارات، و`orbit_propagation` للانتشار، و`control_orbit` للحفاظ على المدار، و`TimeFrameSystem` لتحويل الزمن والأطر المرجعية، و`Catalog` لكتالوج المدارات. تتوافر الأدوات نفسها عبر سطر الأوامر وMCP وsidecar للواجهة الرسومية. تشترك المداخل الأربعة في قائمة أدوات واحدة ومجموعة واحدة من نماذج الطلب، فلا تصان أوصاف المعاملات على انفراد.
 
 ## النطاق
 
@@ -67,9 +67,9 @@ scoop install make
 الاستدعاء التالي يصمم مدار Halo سيزلوني عند L2 وينشره سبعة أيام:
 
 ```python
-from e2m2e.api import DesignOrbitRequest, Facade
+from e2m2e.api import DesignOrbitRequest, design_orbit
 
-result = Facade().design_orbit(
+result = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
@@ -97,24 +97,24 @@ print(orbit.initial_state)
 
 | المهمة | المدخل |
 | --- | --- |
-| تصميم مدار واحد | `Facade.design_orbit` |
-| توليد عائلات المدارات ومسحها والاستعلام عنها | `Facade.design_orbit`، `Catalog.catalog_query` |
-| نشر مدار | `Facade.orbit_propagation` |
-| تصميم تحويل | `Facade.design_orbit` |
-| محاكاة الحفاظ على المدار | `Facade.control_orbit` |
-| تحويل الإحداثيات والزمن | `Facade.spacetime_transform` |
+| تصميم مدار واحد | `design_orbit` |
+| توليد عائلات المدارات ومسحها والاستعلام عنها | `design_orbit`، `Catalog.catalog_query` |
+| نشر مدار | `orbit_propagation` |
+| تصميم تحويل | `design_orbit` |
+| محاكاة الحفاظ على المدار | `control_orbit` |
+| تحويل الإحداثيات والزمن | `TimeFrameSystem` |
 
-تولد `tool_inventory(Facade())` قائمة الأدوات الكاملة. ولا ينبغي للمستدعي أن يحتفظ بقائمة ثابتة ثانية. وتولد نماذج الطلب نفسها مساعدة سطر الأوامر ومخطط MCP.
+تولد `tool_inventory(default_tool_providers())` قائمة الأدوات الكاملة. ولا ينبغي للمستدعي أن يحتفظ بقائمة ثابتة ثانية. وتولد نماذج الطلب نفسها مساعدة سطر الأوامر ومخطط MCP.
 
 ## كيفية الاستدعاء
 
 ### Python API
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import valid_ranges
 
-facade = Facade()
-result = facade.valid_ranges()
+result = valid_ranges()
+print(result.status.name)
 ```
 
 ### CLI

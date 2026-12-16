@@ -340,7 +340,7 @@ class TestWsbTransferOrbit:
 
     @staticmethod
     def _run_wsb_with_stubbed_search(monkeypatch, capture, **kwargs):
-        """以测试桩替换 WSB 网格搜索，调用 facade 并返回 details。
+        """以测试桩替换 WSB 网格搜索，调用 transfer_orbit 并返回 details。
 
         测试桩返回空候选，使编排走 “无候选” 分支，details.search_params
         即为编排实际使用的合并后搜索参数。
@@ -366,14 +366,14 @@ class TestWsbTransferOrbit:
         )
         return result.details
 
-    def test_facade_tof_range_overrides_wsb_default_grid(self, monkeypatch):
-        """facade 的 tof_range 应覆盖 WsbSearchParams 默认 tof 网格。"""
+    def test_tof_range_overrides_wsb_default_grid(self, monkeypatch):
+        """tof_range 应覆盖 WsbSearchParams 默认 tof 网格。"""
         details = self._run_wsb_with_stubbed_search(monkeypatch, None, tof_range=(30.0, 120.0))
         assert details.search_params.tof_range == (30.0, 120.0)
         assert details.n_candidates_searched > 0
 
-    def test_explicit_wsb_search_params_take_priority_over_facade_tof_range(self, monkeypatch):
-        """显式传入 wsb_search_params 时，其 tof 网格优先于 facade 的 tof_range。"""
+    def test_explicit_wsb_search_params_take_priority_over_tof_range(self, monkeypatch):
+        """显式传入 wsb_search_params 时，其 tof 网格优先于 tof_range。"""
         explicit = WsbSearchParams(tof_range=(100.0, 140.0))
         details = self._run_wsb_with_stubbed_search(
             monkeypatch, None, tof_range=(30.0, 120.0), wsb_search_params=explicit
@@ -381,7 +381,7 @@ class TestWsbTransferOrbit:
         assert details.search_params.tof_range == (100.0, 140.0)
         assert details.search_params is explicit
 
-    def test_facade_without_tof_range_uses_wsb_default(self, monkeypatch):
+    def test_without_tof_range_uses_wsb_default(self, monkeypatch):
         """不传 tof_range 且不传 wsb_search_params 时，保持 WSB 默认网格。"""
         details = self._run_wsb_with_stubbed_search(monkeypatch, None)
         assert details.search_params.tof_range == WsbSearchParams().tof_range

@@ -608,7 +608,7 @@ class ResolvedOrbitFamilySpec(_ApiModel):
     """`design_orbit` 的 `orbit_family` 任务参数。
 
     公开参数用平动点统一术语（``libration_point``，1=L1 … 5=L5），由
-    Facade 映射到各族算法参数。按 ``orbit_type`` 分派校验取值域
+    ``design_orbit`` 映射到各族算法参数。按 ``orbit_type`` 分派校验取值域
     （与 ``OrbitDesignTaskRequest`` 同构）：共线族中 halo、nrho、axial 与
     vertical 仅 L1/L2，lyapunov 支持 L1/L2/L3，lissajous 支持 L1 到 L5，
     三角族（short_period_orbit、long_period_orbit、horseshoe）仅 L4/L5，
@@ -1146,7 +1146,7 @@ class OrbitFamilyDetails(_ApiModel, OrbitFamily):
     """轨道族生成响应。
 
     继承 ``OrbitFamily`` 保持既有成功返回的读取接口，同时由 Pydantic 在
-    Facade 接口上直接承载状态三元组。算法层软失败的部分成员使用同一响应。
+    ``design_orbit`` 接口上直接承载状态三元组。算法层软失败的部分成员使用同一响应。
     """
 
     model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)

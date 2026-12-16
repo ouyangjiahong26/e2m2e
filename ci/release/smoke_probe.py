@@ -1,4 +1,4 @@
-"""冒烟探针：在装了 wheel 的虚拟环境里调用一次 Facade 并输出 JSON。
+"""冒烟探针：在装了 wheel 的虚拟环境里调用一次 design_orbit 并输出 JSON。
 
 由 ci/release/smoke.py 复制到临时目录后执行，工作目录也在项目之外，因此
 import e2m2e 解析到装好的 wheel，而不是源码树。
@@ -11,12 +11,17 @@ import sys
 
 
 def main() -> int:
-    from e2m2e.api.facade import Facade, tool_inventory
+    from e2m2e.api import (
+        DesignOrbitRequest,
+        default_tool_providers,
+        design_orbit,
+        tool_inventory,
+    )
     from e2m2e.status import ConvergenceState
 
-    facade = Facade()
-    tool_count = len(tool_inventory(facade))
-    response = facade.design_orbit(orbit_type="dro")
+    request = DesignOrbitRequest.model_validate({"kind": "orbit_design", "orbit_type": "dro"})
+    tool_count = len(tool_inventory(default_tool_providers()))
+    response = design_orbit(request)
     ok = response.status is ConvergenceState.CONVERGED
     print(
         json.dumps(

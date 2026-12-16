@@ -1,7 +1,8 @@
 """运行配置：内核路径与轨道库开关。
 
-只管运行环境。物理常量归 data/templates/。构造注入 Facade
-（``Facade(config=Config(...))``），内部默认从环境变量读。SPICEManager 全局句柄、
+只管运行环境。物理常量归 data/templates/。构造注入任务入口与独立能力
+（如 ``Catalog(config=Config(...))``、
+``TimeFrameSystem(config=Config(...))``），内部默认从环境变量读。SPICEManager 全局句柄、
 r2s2 进程单例作为已知限制用 Config 显式管理。
 
 字段集是对外接口：to_payload/from_payload 跨进程往返（#601），增删字段即协议变更。

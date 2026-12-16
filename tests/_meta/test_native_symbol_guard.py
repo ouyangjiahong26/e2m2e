@@ -17,31 +17,31 @@ pytestmark = pytest.mark.aux
 
 
 @pytest.fixture
-def fake_facade(monkeypatch):
-    """往 sys.modules 放一个带指定符号的 integrators 门面替身。"""
+def fake_integrators(monkeypatch):
+    """往 sys.modules 放一个带指定符号的 integrators 模块替身。"""
     module = ModuleType("e2m2e.integrators")
     monkeypatch.setitem(sys.modules, "e2m2e.integrators", module)
     return module
 
 
-def test_symbols_present_reads_true(fake_facade):
-    fake_facade.propagate_geocentric_fate_map_py = object()
+def test_symbols_present_reads_true(fake_integrators):
+    fake_integrators.propagate_geocentric_fate_map_py = object()
     assert native_symbols_available("propagate_geocentric_fate_map_py")
 
 
-def test_missing_symbol_reads_false(fake_facade):
-    fake_facade.other_symbol = object()
+def test_missing_symbol_reads_false(fake_integrators):
+    fake_integrators.other_symbol = object()
     assert not native_symbols_available("propagate_geocentric_fate_map_py")
 
 
-def test_unimportable_facade_reads_false(monkeypatch):
+def test_unimportable_integrators_reads_false(monkeypatch):
     monkeypatch.setitem(sys.modules, "e2m2e.integrators", None)  # import 即 ImportError
     assert not native_symbols_available("any_symbol")
 
 
-def test_skip_reason_cites_make_dev(fake_facade):
+def test_skip_reason_cites_make_dev(fake_integrators):
     """skip reason 复用 spice_ext 的 make dev 提示（#603：不另造表述）。"""
-    fake_facade.other_symbol = object()
+    fake_integrators.other_symbol = object()
     mark = requires_native_symbols("propagate_geocentric_fate_map_py")
     assert mark.mark.name == "skipif"
     reason = mark.mark.kwargs["reason"]

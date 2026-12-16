@@ -396,7 +396,7 @@ class OrbitSweepTaskRequest(_ApiModel):
         """返回该族可作为扫描主参数维度的请求字段（条件取值域公开）。
 
         GUI/CLI/MCP 不得解析错误文本或维护本地副本。
-        Facade 的网格展开与校验共用本接口。lissajous 的两个振幅字段是
+        design_orbit 的网格展开与校验共用本接口。lissajous 的两个振幅字段是
         同一维度（须同给）。其余族的 ``jacobi_windows`` 与一维振幅字段
         互斥，由请求级校验器拒绝同传。
         """

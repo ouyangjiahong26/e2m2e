@@ -65,7 +65,7 @@
 
 `DesignOrbitRequest.dyb` 与 `ControlOrbitRequest.dyb`、`real_dyb` 都在模型层
 约束长度为 9。非 9 分量在 Pydantic 请求校验阶段报 `ValidationError`，
-经 `Facade` 或工具执行链翻译为 `INVALID_PARAMS`，不会进入算法层。
+经顶层任务入口或工具执行链翻译为 `INVALID_PARAMS`，不会进入算法层。
 `perturbation_to_force_config` 仍保留长度检查，作为绕过请求模型的内部调用
 的补充校验。
 

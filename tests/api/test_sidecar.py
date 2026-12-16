@@ -17,8 +17,8 @@ import pytest
 pytestmark = [pytest.mark.interface]
 
 from api.conftest import pid_alive  # noqa: E402
+from e2m2e.api import Catalog  # noqa: E402
 from e2m2e.api.config import Config  # noqa: E402
-from e2m2e.api.facade import Facade, mcp_exposed  # noqa: E402
 from e2m2e.api.frames import decode_frame  # noqa: E402
 from e2m2e.api.mcp import envelope  # noqa: E402
 from e2m2e.api.models import (  # noqa: E402
@@ -32,6 +32,8 @@ from e2m2e.api.models import (  # noqa: E402
     SingleOrbitDesignResponse,
 )
 from e2m2e.api.sidecar import handle_request, run_loop  # noqa: E402
+from e2m2e.api.tooling import mcp_exposed  # noqa: E402
+from e2m2e.api.toolset import ToolContext  # noqa: E402
 from e2m2e.data.types.orbit import Orbit  # noqa: E402
 from e2m2e.status import ConvergenceState, FailureCause  # noqa: E402
 
@@ -55,11 +57,16 @@ class _System:
     mu = 1.215e-2
 
 
+def _context(provider) -> ToolContext:
+    config = Config()
+    return ToolContext(config=config, catalog=Catalog(config), providers=(provider,))
+
+
 @pytest.fixture
-def facade(tmp_path, monkeypatch) -> Facade:
+def tool_context(tmp_path, monkeypatch) -> ToolContext:
     monkeypatch.setenv("E2M2E_CATALOG_DIR", str(tmp_path / "catalog"))
 
-    class _StubFacade(Facade):
+    class _StubProvider:
         @mcp_exposed(request_model=DesignOrbitRequest)
         def design_orbit(self, request: DesignOrbitRequest) -> OrbitFamilyDesignResponse:
             return OrbitFamilyDesignResponse(
@@ -114,7 +121,7 @@ def facade(tmp_path, monkeypatch) -> Facade:
                 return rec
             return _record()
 
-    return _StubFacade(Config())
+    return _context(_StubProvider())
 
 
 def _record() -> CatalogRecordResponse:
@@ -164,10 +171,10 @@ def _lines_and_frames(chunks: list[bytes]):
     return lines
 
 
-def test_orbit_family_binary_roundtrip(facade):
+def test_orbit_family_binary_roundtrip(tool_context):
     """二进制帧约定：族状态数组走二进制帧，JSON 行占位 None + binary_frames 计数。"""
     chunks = handle_request(
-        facade,
+        tool_context,
         {"tool": "design_orbit", "arguments": _ARGS, "binary_dtype": "f32"},
     )
     (progress, _), (line, frames) = _lines_and_frames(chunks)
@@ -187,16 +194,16 @@ def test_orbit_family_binary_roundtrip(facade):
     np.testing.assert_allclose(arr0, np.arange(18, dtype=float).reshape(3, 6).astype(np.float32))
 
 
-def test_orbit_family_requires_binary_dtype_for_sidecar_frames(facade):
+def test_orbit_family_requires_binary_dtype_for_sidecar_frames(tool_context):
     """sidecar 的含数组工具必须声明帧类型。"""
-    chunks = handle_request(facade, {"tool": "design_orbit", "arguments": _ARGS})
+    chunks = handle_request(tool_context, {"tool": "design_orbit", "arguments": _ARGS})
     [line] = [json.loads(c) for c in chunks]
     assert line["status"] == "error"
     assert line["error"]["code"] == "INVALID_PARAMS"
 
 
 def test_single_design_can_return_inline_json_without_binary_dtype():
-    class _SingleFacade(Facade):
+    class _SingleProvider:
         @mcp_exposed(request_model=DesignOrbitRequest)
         def design_orbit(self, request: DesignOrbitRequest) -> SingleOrbitDesignResponse:
             return SingleOrbitDesignResponse(
@@ -214,7 +221,7 @@ def test_single_design_can_return_inline_json_without_binary_dtype():
             )
 
     chunks = handle_request(
-        _SingleFacade(Config()),
+        _context(_SingleProvider()),
         {
             "tool": "design_orbit",
             "arguments": {"kind": "orbit_design", "orbit_type": "dro"},
@@ -227,7 +234,7 @@ def test_single_design_can_return_inline_json_without_binary_dtype():
     assert line["data"]["kind"] == "orbit_design"
 
 
-def test_error_envelope_for_unknown_tool_and_bad_dtype(facade):
+def test_error_envelope_for_unknown_tool_and_bad_dtype(tool_context):
     # 未知工具与 TOOL_NOT_FOUND 统一编码（#601：两个传输层单一来源）
     for request, expected in (
         ({"tool": "no_such_tool", "arguments": {}}, "TOOL_NOT_FOUND"),
@@ -240,17 +247,17 @@ def test_error_envelope_for_unknown_tool_and_bad_dtype(facade):
             "INVALID_PARAMS",
         ),
     ):
-        chunks = handle_request(facade, request)
+        chunks = handle_request(tool_context, request)
         assert len(chunks) == 1
         line = json.loads(chunks[0])
         assert line["status"] == "error"
         assert line["error"]["code"] == expected
 
 
-def test_progress_line_then_response(facade):
+def test_progress_line_then_response(tool_context):
     """进度行先于响应行：status=progress、meta 携带 job_id/percent/message。"""
     chunks = handle_request(
-        facade,
+        tool_context,
         {
             "tool": "design_orbit",
             "arguments": _ARGS,
@@ -266,7 +273,7 @@ def test_progress_line_then_response(facade):
     assert isinstance(progress["meta"]["message"], str)
 
 
-def test_run_loop_end_to_end(facade):
+def test_run_loop_end_to_end(tool_context):
     """run_loop：短工具的请求行之后依次得到进度行、响应行与帧，坏 JSON 行得到错误信封
     但不中断。长任务（族生成等）自 #607 起走 worker 子进程线程，由取消的完整流程
     测试覆盖。本测试用短工具保持字节顺序确定性。
@@ -277,7 +284,7 @@ def test_run_loop_end_to_end(facade):
         b"this is not json\n"
     )
     stdout = io.BytesIO()
-    run_loop(facade, io.BytesIO(requests), stdout)
+    run_loop(tool_context, io.BytesIO(requests), stdout)
     lines = _lines_and_frames([stdout.getvalue()])
     assert lines[0][0]["status"] == "progress"
     assert lines[1][0]["status"] == "ok" and lines[1][0]["binary_frames"] == 2
@@ -285,9 +292,9 @@ def test_run_loop_end_to_end(facade):
     assert lines[2][0]["status"] == "error" and lines[2][0]["error"]["code"] == "INVALID_PARAMS"
 
 
-def test_run_loop_empty_input(facade):
+def test_run_loop_empty_input(tool_context):
     stdout = io.BytesIO()
-    run_loop(facade, io.BytesIO(b""), stdout)
+    run_loop(tool_context, io.BytesIO(b""), stdout)
     assert stdout.getvalue() == b""
 
 
@@ -305,10 +312,10 @@ def test_cli_serve_stdio_registered(capsys):
     assert "serve-stdio" in capsys.readouterr().out
 
 
-def test_catalog_get_binary_roundtrip(facade):
+def test_catalog_get_binary_roundtrip(tool_context):
     """记录数组段的 ndarray 出帧，JSON 行 null 占位，帧序=占位序。"""
     chunks = handle_request(
-        facade,
+        tool_context,
         {"tool": "catalog_get", "arguments": {"record_id": "r1"}, "binary_dtype": "f32"},
     )
     (progress, _), (line, frames) = _lines_and_frames(chunks)
@@ -323,17 +330,17 @@ def test_catalog_get_binary_roundtrip(facade):
     np.testing.assert_allclose(arr1, (np.arange(18.0).reshape(3, 6) + 10.0).astype(np.float32))
 
 
-def test_catalog_get_requires_binary_dtype(facade):
+def test_catalog_get_requires_binary_dtype(tool_context):
     """未声明 binary_dtype 时结构化错误而非 PydanticSerializationError 崩溃。"""
-    chunks = handle_request(facade, {"tool": "catalog_get", "arguments": {"record_id": "r1"}})
+    chunks = handle_request(tool_context, {"tool": "catalog_get", "arguments": {"record_id": "r1"}})
     [line] = [json.loads(c) for c in chunks]
     assert line["status"] == "error"
     assert line["error"]["code"] == "INVALID_PARAMS"
 
 
-def test_run_loop_survives_envelope_serialization_failure(facade):
+def test_run_loop_survives_envelope_serialization_failure(tool_context):
     """信封化异常不得使进程崩溃，返回 INTERNAL_ERROR 信封并继续循环。"""
-    facade._broken_response = True
+    tool_context.providers[0]._broken_response = True
     try:
         requests = (
             b'{"tool": "catalog_get", "arguments": {"record_id": "r1"}, '
@@ -341,7 +348,7 @@ def test_run_loop_survives_envelope_serialization_failure(facade):
             b'{"tool": "catalog_query", "arguments": {}}\n'
         )
         stdout = io.BytesIO()
-        run_loop(facade, io.BytesIO(requests), stdout)  # 不应抛异常
+        run_loop(tool_context, io.BytesIO(requests), stdout)  # 不应抛异常
         lines = _lines_and_frames([stdout.getvalue()])
         # 坏请求得到 INTERNAL_ERROR 信封（进度行随失败丢弃），循环存活
         assert lines[0][0]["status"] == "error"
@@ -350,7 +357,7 @@ def test_run_loop_survives_envelope_serialization_failure(facade):
         assert lines[1][0]["status"] == "progress"
         assert lines[2][0]["status"] == "ok"
     finally:
-        facade._broken_response = False
+        tool_context.providers[0]._broken_response = False
 
 
 def test_invoke_tool_serializes_ndarray_inline():
@@ -395,9 +402,9 @@ def test_invoke_tool_serializes_ndarray_inline():
     assert "Traceback" not in json.dumps(env)
 
 
-def test_catalog_query_unchanged_by_binary_mapping(facade):
+def test_catalog_query_unchanged_by_binary_mapping(tool_context):
     """不进帧映射的工具走原信封化路径，无帧、无 binary_frames。"""
-    chunks = handle_request(facade, {"tool": "catalog_query", "arguments": {}})
+    chunks = handle_request(tool_context, {"tool": "catalog_query", "arguments": {}})
     lines = [json.loads(c) for c in chunks]
     assert len(lines) == 2  # 进度行 + 响应行，无帧
     assert lines[0]["status"] == "progress"
@@ -413,13 +420,13 @@ def test_catalog_query_unchanged_by_binary_mapping(facade):
 # ---------------------------------------------------------------------------
 
 
-def test_long_tool_streams_progress_and_result(fake_worker, facade):
+def test_long_tool_streams_progress_and_result(fake_worker, tool_context):
     """长任务经 worker：真实进度行（fraction）与结果行依次流出。"""
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
     worker = threading.Thread(
         target=run_loop,
-        args=(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
+        args=(tool_context, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
         daemon=True,
     )
     worker.start()
@@ -446,14 +453,14 @@ def test_long_tool_streams_progress_and_result(fake_worker, facade):
     assert '"status": "ok"' in text
 
 
-def test_cancel_line_kills_worker_and_emits_cancelled(fake_worker, facade):
+def test_cancel_line_kills_worker_and_emits_cancelled(fake_worker, tool_context):
     """取消行使子进程被 kill 并回 cancelled 状态行。循环存活可继续服务。"""
     fake_worker.use("sleep")
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
     worker = threading.Thread(
         target=run_loop,
-        args=(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
+        args=(tool_context, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
         daemon=True,
     )
     worker.start()
@@ -492,13 +499,13 @@ def test_cancel_line_kills_worker_and_emits_cancelled(fake_worker, facade):
     assert b'"cancelled"' in bytes(collected)
 
 
-def test_cancel_unknown_job_is_idempotent(fake_worker, facade):
+def test_cancel_unknown_job_is_idempotent(fake_worker, tool_context):
     """对未知 job 的取消：幂等回 cancelled 行，不崩溃。"""
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
     worker = threading.Thread(
         target=run_loop,
-        args=(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
+        args=(tool_context, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
         daemon=True,
     )
     worker.start()
@@ -519,14 +526,14 @@ def test_cancel_unknown_job_is_idempotent(fake_worker, facade):
     assert line["meta"]["job_id"] == "no-such-job"
 
 
-def test_worker_frames_pass_through(fake_worker, facade):
+def test_worker_frames_pass_through(fake_worker, tool_context):
     """worker 结果行声明的二进制帧原样传递（帧序 = 声明序）。"""
     fake_worker.use("frame")
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
     worker = threading.Thread(
         target=run_loop,
-        args=(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
+        args=(tool_context, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
         daemon=True,
     )
     worker.start()
@@ -555,14 +562,14 @@ def test_worker_frames_pass_through(fake_worker, facade):
     np.testing.assert_allclose(arr, np.array([1.0, 2.0], dtype=np.float32))
 
 
-def test_non_json_worker_line_is_skipped(fake_worker, facade):
+def test_non_json_worker_line_is_skipped(fake_worker, tool_context):
     """worker 标准输出夹带非 JSON 文本行时跳过该行，结果照常转发（#890）。"""
     fake_worker.use("noisy")
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
     worker = threading.Thread(
         target=run_loop,
-        args=(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
+        args=(tool_context, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
         daemon=True,
     )
     worker.start()
@@ -589,14 +596,14 @@ def test_non_json_worker_line_is_skipped(fake_worker, facade):
     assert "WORKER_CRASHED" not in text, "坏行不是 EOF，不得上报 worker 崩溃"
 
 
-def test_stdin_eof_reaps_inflight_worker(fake_worker, facade):
+def test_stdin_eof_reaps_inflight_worker(fake_worker, tool_context):
     """标准输入结束后 run_loop 终止并等待在飞 worker，不遗留进程（#890）。"""
     fake_worker.use("sleep")
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
     worker = threading.Thread(
         target=run_loop,
-        args=(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
+        args=(tool_context, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
         daemon=True,
     )
     worker.start()
@@ -620,7 +627,7 @@ def test_stdin_eof_reaps_inflight_worker(fake_worker, facade):
     assert not pid_alive(pid), "标准输入结束后在飞 worker 应被终止"
 
 
-def test_completed_job_released_from_registry(fake_worker, facade, monkeypatch):
+def test_completed_job_released_from_registry(fake_worker, tool_context, monkeypatch):
     """任务正常完成后登记表不持有 _Job，常驻 sidecar 不随任务数泄漏（#890）。"""
     import gc
     import time as _time
@@ -641,7 +648,7 @@ def test_completed_job_released_from_registry(fake_worker, facade, monkeypatch):
     stdout_r, stdout_w = os.pipe()
     worker = threading.Thread(
         target=run_loop,
-        args=(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
+        args=(tool_context, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
         daemon=True,
     )
     worker.start()
@@ -673,14 +680,14 @@ def test_completed_job_released_from_registry(fake_worker, facade, monkeypatch):
     assert released, "正常完成的任务仍留在登记表里"
 
 
-def test_worker_crash_still_reports_error(fake_worker, facade):
+def test_worker_crash_still_reports_error(fake_worker, tool_context):
     """worker 异常退出（EOF 且无结果行）仍译为 WORKER_CRASHED（#890 回归）。"""
     fake_worker.use("crash")
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
     worker = threading.Thread(
         target=run_loop,
-        args=(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
+        args=(tool_context, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
         daemon=True,
     )
     worker.start()
@@ -710,14 +717,14 @@ def test_worker_crash_still_reports_error(fake_worker, facade):
     assert "exit=3" in env[0]["error"]["message"]
 
 
-def test_stdin_eof_reaps_job_without_id(fake_worker, facade):
+def test_stdin_eof_reaps_job_without_id(fake_worker, tool_context):
     """无 job_id 的长任务不在取消索引里，标准输入结束仍须回收（#890）。"""
     fake_worker.use("sleep")
     stdin_r, stdin_w = os.pipe()
     stdout_r, stdout_w = os.pipe()
     worker = threading.Thread(
         target=run_loop,
-        args=(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
+        args=(tool_context, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
         daemon=True,
     )
     worker.start()
@@ -741,7 +748,7 @@ def test_stdin_eof_reaps_job_without_id(fake_worker, facade):
     assert not pid_alive(pid), "无 job_id 的在飞 worker 同样应被终止"
 
 
-def test_stdin_eof_reaps_overwritten_jobs(fake_worker, facade, monkeypatch, tmp_path):
+def test_stdin_eof_reaps_overwritten_jobs(fake_worker, tool_context, monkeypatch, tmp_path):
     """同名 job_id 在飞覆盖后，两个 worker 都要随标准输入结束被终止（#890）。"""
     fake_worker.use("sleep")
     second_pidfile = tmp_path / "second-worker.pid"
@@ -749,7 +756,7 @@ def test_stdin_eof_reaps_overwritten_jobs(fake_worker, facade, monkeypatch, tmp_
     stdout_r, stdout_w = os.pipe()
     worker = threading.Thread(
         target=run_loop,
-        args=(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
+        args=(tool_context, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb")),
         daemon=True,
     )
     worker.start()
@@ -780,7 +787,7 @@ def test_stdin_eof_reaps_overwritten_jobs(fake_worker, facade, monkeypatch, tmp_
     assert not pid_alive(second_pid), "登记表里的在飞 worker 应被终止"
 
 
-def test_stdout_failure_still_reaps_inflight_worker(fake_worker, facade):
+def test_stdout_failure_still_reaps_inflight_worker(fake_worker, tool_context):
     """输出通道断开时 run_loop 异常退出，收尾仍须回收在飞 worker（#890）。"""
     fake_worker.use("quiet")
     stdin_r, stdin_w = os.pipe()
@@ -789,7 +796,7 @@ def test_stdout_failure_still_reaps_inflight_worker(fake_worker, facade):
 
     def drive() -> None:
         try:
-            run_loop(facade, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb"))
+            run_loop(tool_context, os.fdopen(stdin_r, "rb"), os.fdopen(stdout_w, "wb"))
         except BaseException as exc:  # noqa: BLE001 - 断言异常类型与收尾
             errors.append(exc)
 

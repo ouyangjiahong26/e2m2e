@@ -1,6 +1,6 @@
 """共享内核叶的架构元测试。
 
-spice_ext 与 integrators 门面装载的是同一扩展模块的同一批符号对象。
+spice_ext 与 integrators 装载的是同一扩展模块的同一批符号对象。
 """
 
 from __future__ import annotations
@@ -19,8 +19,8 @@ _SPICE_SYMBOLS = (
 )
 
 
-def test_spice_ext_symbols_match_facade():
-    """spice_ext 与 integrators 门面暴露同一扩展符号（扩展缺失时两侧同为 None）。"""
+def test_spice_ext_symbols_match_integrators():
+    """spice_ext 与 integrators 暴露同一扩展符号（扩展缺失时两侧同为 None）。"""
     for name in _SPICE_SYMBOLS:
         assert getattr(spice_ext, name) is getattr(integrators, name), name
 

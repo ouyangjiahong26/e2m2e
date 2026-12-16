@@ -223,7 +223,7 @@ def _extract_target_state(target_ephemeris: Any) -> tuple[NDArray[np.float64], N
 
     本函数只做格式提取，不解释坐标系。坐标系约定在调用方：
     月球引力辅助与弱稳定边界要求会合旋转系（synodic）物理单位，惯性星历须先经
-    ``spacetime_transform`` 的 ``j2000_to_synodic`` 转换。霍曼与小推力
+    ``TimeFrameSystem.j2000_to_synodic`` 转换。霍曼与小推力
     按地心惯性系 km/km/s 状态解释。
 
     支持三种输入格式：
@@ -896,7 +896,7 @@ def _transfer_orbit_wsb(
     from ..dynamics.bcr4bp_system import BCR4BPSystem
     from .wsb import _refine_wsb_candidate
 
-    # tof_range 合并：facade 的 tof_range 覆盖 WsbSearchParams 默认
+    # tof_range 合并：接口层传入的 tof_range 覆盖 WsbSearchParams 默认
     # tof 网格。显式传入 wsb_search_params 时其（专门的）tof 网格优先。
     if tof_range is not None and search_params is None:
         search_params = WsbSearchParams(tof_range=tof_range)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from functools import partial
 from types import SimpleNamespace
 
 import numpy as np
@@ -12,10 +13,10 @@ import e2m2e.algorithm.catalog_sweep as catalog_sweep
 import e2m2e.algorithm.design as design
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.algorithm.results import EphemerisCorrectionResult, FamilyGenerationResult
+from e2m2e.api import Catalog, default_tool_providers, design_orbit, tool_inventory
 from e2m2e.api.catalog_ingest import build_design_record
 from e2m2e.api.config import Config
 from e2m2e.api.execution import requires_worker
-from e2m2e.api.facade import Facade
 from e2m2e.api.models import (
     DesignOrbitRequest,
     FamilyStopReason,
@@ -178,8 +179,10 @@ def test_shape_models_reject_fields_of_another_family() -> None:
 
 
 def test_transfer_design_is_only_reachable_through_design_orbit() -> None:
-    facade = Facade()
-    assert not hasattr(facade, "transfer_design")
+    tools = {item.name for item in tool_inventory(default_tool_providers())}
+    assert "transfer_design" not in tools
+    assert "design_orbit" in tools
+    assert callable(design_orbit)
     assert requires_worker("design_orbit", {"kind": "transfer_design"}) is True
     assert requires_worker("design_orbit", {"kind": "relative_motion_design"}) is False
 
@@ -204,7 +207,7 @@ def test_relative_motion_design_returns_shared_member_and_maneuvers() -> None:
         }
     )
 
-    response = Facade().design_orbit(request)
+    response = design_orbit(request)
     assert response.kind == "relative_motion_design"
     assert response.status is ConvergenceState.CONVERGED
     assert len(response.members) == 1
@@ -227,8 +230,10 @@ def test_family_members_carry_ephemeris_and_records_save_both_segments(
         return _fake_design_result(member)
 
     monkeypatch.setattr(design, "design_cr3bp_orbit_from_reference", fake_correct)
-    facade = Facade(Config(catalog_dir=str(tmp_path / "catalog"), catalog_enabled=True))
-    response = facade.design_orbit(
+    config = Config(catalog_dir=str(tmp_path / "catalog"), catalog_enabled=True)
+    catalog = Catalog(config)
+    run_design = partial(design_orbit, config=config, catalog=catalog)
+    response = run_design(
         DesignOrbitRequest.model_validate(
             {
                 "kind": "orbit_family",
@@ -255,10 +260,10 @@ def test_family_members_carry_ephemeris_and_records_save_both_segments(
     assert all(member.record_id is not None for member in response.members)
     assert all(member.orbit.states for member in response.members)
     assert all(member.orbit.ephemeris is not None for member in response.members)
-    records = facade.catalog.catalog_query(family_id=response.family_id).records
+    records = catalog.catalog_query(family_id=response.family_id).records
     assert len(records) == 2
     assert all(record.has_cr3bp and record.has_ephemeris for record in records)
-    stored = facade.catalog.catalog_get(record_id=records[0].record_id)
+    stored = catalog.catalog_get(record_id=records[0].record_id)
     assert "cr3bp/states" in stored.arrays
     assert "cr3bp/times" in stored.arrays
     assert "eph/position_km" in stored.arrays
@@ -279,8 +284,10 @@ def test_family_correction_failure_keeps_other_members_and_reports_status(
         return _fake_design_result(member)
 
     monkeypatch.setattr(design, "design_cr3bp_orbit_from_reference", fake_correct)
-    facade = Facade(Config(catalog_dir=str(tmp_path / "catalog"), catalog_enabled=True))
-    response = facade.design_orbit(
+    config = Config(catalog_dir=str(tmp_path / "catalog"), catalog_enabled=True)
+    catalog = Catalog(config)
+    run_design = partial(design_orbit, config=config, catalog=catalog)
+    response = run_design(
         DesignOrbitRequest.model_validate(
             {
                 "kind": "orbit_family",
@@ -339,8 +346,10 @@ def test_family_stop_reasons_distinguish_generation_outcomes(
         "design_cr3bp_orbit_from_reference",
         lambda member_request, member, **kwargs: _fake_design_result(member),
     )
-    facade = Facade(Config(catalog_dir=str(tmp_path / "catalog"), catalog_enabled=True))
-    response = facade.design_orbit(
+    config = Config(catalog_dir=str(tmp_path / "catalog"), catalog_enabled=True)
+    catalog = Catalog(config)
+    run_design = partial(design_orbit, config=config, catalog=catalog)
+    response = run_design(
         DesignOrbitRequest.model_validate(
             {"kind": "orbit_family", "orbit_type": "dro", "n_orbits": 2}
         )
@@ -378,8 +387,10 @@ def test_family_can_start_from_design_result_or_catalog_record(monkeypatch, tmp_
         lambda member_request, member, **kwargs: _fake_design_result(member),
     )
 
-    facade = Facade(Config(catalog_dir=str(tmp_path / "catalog"), catalog_enabled=True))
-    from_result = facade.design_orbit(
+    config = Config(catalog_dir=str(tmp_path / "catalog"), catalog_enabled=True)
+    catalog = Catalog(config)
+    run_design = partial(design_orbit, config=config, catalog=catalog)
+    from_result = run_design(
         DesignOrbitRequest.model_validate(
             {
                 "kind": "orbit_family",
@@ -404,13 +415,13 @@ def test_family_can_start_from_design_result_or_catalog_record(monkeypatch, tmp_
     assert np.allclose(from_result.members[0].orbit.states, seed.states)
 
     seed_result = _fake_design_result(seed)
-    record_id = facade.catalog.auto_ingest(
+    record_id = catalog.auto_ingest(
         lambda: build_design_record(
             OrbitDesignTaskRequest(orbit_type="dro", amplitude=8000.0).resolved,
             seed_result,
         )
     )
-    from_catalog = facade.design_orbit(
+    from_catalog = run_design(
         DesignOrbitRequest.model_validate(
             {
                 "kind": "orbit_family",
@@ -435,7 +446,9 @@ def test_family_start_rejects_mismatched_libration_point(tmp_path) -> None:
     )
     from e2m2e.api.models.family import OrbitFamilySpec
 
-    facade = Facade(Config(catalog_dir=str(tmp_path / "catalog"), catalog_enabled=True))
+    config = Config(catalog_dir=str(tmp_path / "catalog"), catalog_enabled=True)
+    catalog = Catalog(config)
+    run_design = partial(design_orbit, config=config, catalog=catalog)
     system = earth_moon_system()
     member = Orbit(
         states=np.array([[1.1, 0.0, 0.05, 0.0, -0.1, 0.0]]),
@@ -468,7 +481,7 @@ def test_family_start_rejects_mismatched_libration_point(tmp_path) -> None:
             "taxonomy_label": None,
         }
     ]
-    _, record_ids = facade.catalog.auto_ingest_family_records(
+    _, record_ids = catalog.auto_ingest_family_records(
         lambda: build_family_records(
             family_request,
             family=family,
@@ -492,7 +505,7 @@ def test_family_start_rejects_mismatched_libration_point(tmp_path) -> None:
         "start": {"source": "catalog_record", "record_id": record_ids[0]},
     }
     with pytest.raises(OrbitError, match=r"L1.*L2") as catalog_error:
-        facade.design_orbit(DesignOrbitRequest.model_validate(catalog_request))
+        run_design(DesignOrbitRequest.model_validate(catalog_request))
     assert catalog_error.value.code == "INVALID_PARAMS"
 
     design_request = {
@@ -512,7 +525,7 @@ def test_family_start_rejects_mismatched_libration_point(tmp_path) -> None:
         },
     }
     with pytest.raises(OrbitError, match=r"L1.*L2") as design_error:
-        facade.design_orbit(DesignOrbitRequest.model_validate(design_request))
+        run_design(DesignOrbitRequest.model_validate(design_request))
     assert design_error.value.code == "INVALID_PARAMS"
 
     trajectory = OrbitDesignTrajectory(
@@ -538,7 +551,7 @@ def test_family_start_rejects_mismatched_libration_point(tmp_path) -> None:
         "start": start_member,
     }
     with pytest.raises(OrbitError, match=r"L4.*L5") as member_error:
-        facade.design_orbit(DesignOrbitRequest.model_validate(lissajous_request))
+        run_design(DesignOrbitRequest.model_validate(lissajous_request))
     assert member_error.value.code == "INVALID_PARAMS"
 
     lissajous_seed = {
@@ -565,13 +578,13 @@ def test_family_start_rejects_mismatched_libration_point(tmp_path) -> None:
         "start": lissajous_seed,
     }
     with pytest.raises(OrbitError, match=r"L1.*L2") as collinear_error:
-        facade.design_orbit(DesignOrbitRequest.model_validate(collinear_request))
+        run_design(DesignOrbitRequest.model_validate(collinear_request))
     assert collinear_error.value.code == "INVALID_PARAMS"
 
 
 def test_single_lissajous_design_preserves_seed_parameters() -> None:
     from e2m2e.algorithm.family.orbits.lissajous import design_lissajous
-    from e2m2e.api.facade import _design_result_to_details, _single_design_response
+    from e2m2e.api.design_orbit import _design_result_to_details, _single_design_response
 
     orbit = design_lissajous(1, 1000.0, 2000.0, 0.1, 0.2)
     result = SimpleNamespace(
@@ -707,7 +720,7 @@ def test_relative_motion_failure_serializes_without_infinity(monkeypatch) -> Non
 
     monkeypatch.setattr(proximity, "multi_impulse_relative", fail)
     seed = _member(0.85, 8000.0)
-    response = Facade().design_orbit(
+    response = design_orbit(
         DesignOrbitRequest.model_validate(
             {
                 "kind": "relative_motion_design",

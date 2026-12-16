@@ -16,8 +16,8 @@ import numpy as np
 import pytest
 
 from e2m2e.algorithm.dynamics.cr3bp_system import CR3BPSystem
-from e2m2e.api.catalog import _family_generation_payload
 from e2m2e.api.catalog_ingest import build_design_record, build_family_records
+from e2m2e.api.design_orbit import _family_generation_payload
 from e2m2e.api.models import OrbitDesignTaskRequest, OrbitFamilySpec
 from e2m2e.data.catalog import CatalogFilter, CatalogStore
 from e2m2e.data.constants import Datum

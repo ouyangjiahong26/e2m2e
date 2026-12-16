@@ -72,7 +72,7 @@ def epoch_to_et(spice: SPICEManager, epoch: Any) -> float:
 
     接受 UTC ISO 字符串或 ``[年, 月, 日, 时, 分, 秒]`` 6 元组。不支持的格式
     抛 ``ValueError``。实现唯一（原 ``propagate_orbit`` 内联块抽出，供
-    facade 等调用方复用）。
+    接口层调用方复用）。
 
     Args:
         spice: 已加载闰秒内核的 SPICE 管理器。

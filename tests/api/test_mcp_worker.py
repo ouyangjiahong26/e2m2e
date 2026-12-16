@@ -9,7 +9,7 @@
 
 worker 是通用执行器（任意工具名），路由决策（哪些工具走子进程）在执行核心
 LONG_RUNNING_TOOLS（e2m2e.api.execution，#601），测试用便宜工具直接调用 worker。
-注入的 Config 随请求下发（#601）：worker 用它构造 Facade，不从环境重建。
+注入的 Config 随请求下发（#601）：worker 用它构造独立工具集合，不从环境重建。
 """
 
 from __future__ import annotations
@@ -32,10 +32,10 @@ pytestmark = [
 pytest.importorskip("mcp")  # [mcp] extra 未装时整文件跳过（协议层依赖）
 
 from api.conftest import pid_alive  # noqa: E402
-from e2m2e.api import execution  # noqa: E402
+from e2m2e.api import Catalog, design_orbit, execution  # noqa: E402
 from e2m2e.api.config import Config  # noqa: E402
-from e2m2e.api.facade import Facade  # noqa: E402
 from e2m2e.api.mcp import server as mcp_server  # noqa: E402
+from e2m2e.api.toolset import ToolContext, build_tool_context  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # 替身与辅助
@@ -78,9 +78,9 @@ def _pid_from_file(path) -> int:
 
 
 @pytest.fixture
-def facade() -> Facade:
+def tool_context() -> ToolContext:
     # tests/api/conftest.py 已把 E2M2E_CATALOG_DIR 重定向到独立临时目录
-    return Facade(Config())
+    return build_tool_context(Config())
 
 
 # ---------------------------------------------------------------------------
@@ -88,26 +88,32 @@ def facade() -> Facade:
 # ---------------------------------------------------------------------------
 
 
-def test_real_worker_roundtrip_ok(facade):
+def test_real_worker_roundtrip_ok(tool_context):
     """真实子进程：便宜工具经 worker 往返，信封 status=ok。"""
     import anyio
 
     from e2m2e.api.mcp import run_tool_in_worker
 
-    result = anyio.run(run_tool_in_worker, facade, "catalog_query", {}, _Ctx())
+    result = anyio.run(run_tool_in_worker, tool_context, "catalog_query", {}, _Ctx())
     assert not result.is_error
     env = json.loads(result.content[0].text)
     assert env["status"] == "ok"
     assert set(env) == {"status", "data", "error", "meta"}
 
 
-def test_real_worker_translates_validation_errors(facade):
+def test_real_worker_translates_validation_errors(tool_context):
     """worker 侧错误翻译照旧：非法参数译为 INVALID_PARAMS（无 traceback 泄漏）。"""
     import anyio
 
     from e2m2e.api.mcp import run_tool_in_worker
 
-    result = anyio.run(run_tool_in_worker, facade, "catalog_query", {"libration_point": 99}, _Ctx())
+    result = anyio.run(
+        run_tool_in_worker,
+        tool_context,
+        "catalog_query",
+        {"libration_point": 99},
+        _Ctx(),
+    )
     assert result.is_error
     env = json.loads(result.content[0].text)
     assert env["status"] == "error"
@@ -115,12 +121,12 @@ def test_real_worker_translates_validation_errors(facade):
     assert "Traceback" not in result.content[0].text
 
 
-def test_real_worker_unknown_tool(facade):
+def test_real_worker_unknown_tool(tool_context):
     import anyio
 
     from e2m2e.api.mcp import run_tool_in_worker
 
-    result = anyio.run(run_tool_in_worker, facade, "no_such_tool", {}, _Ctx())
+    result = anyio.run(run_tool_in_worker, tool_context, "no_such_tool", {}, _Ctx())
     env = json.loads(result.content[0].text)
     assert env["error"]["code"] == "TOOL_NOT_FOUND"
 
@@ -130,7 +136,7 @@ def test_real_worker_unknown_tool(facade):
 # ---------------------------------------------------------------------------
 
 
-def test_progress_forwarded_with_token(fake_worker, facade):
+def test_progress_forwarded_with_token(fake_worker, tool_context):
     """worker 进度行转发到 session.report_progress（带 token 时转发，保序）。"""
     import anyio
 
@@ -140,7 +146,7 @@ def test_progress_forwarded_with_token(fake_worker, facade):
     async def scenario():
         session.progress_seen = anyio.Event()
         return await mcp_server.run_tool_in_worker(
-            facade, "design_orbit", {"kind": "transfer_design"}, ctx
+            tool_context, "design_orbit", {"kind": "transfer_design"}, ctx
         )
 
     result = anyio.run(scenario)
@@ -150,7 +156,7 @@ def test_progress_forwarded_with_token(fake_worker, facade):
     assert env["data"]["mode"] == "ok"
 
 
-def test_progress_gated_without_token(fake_worker, facade):
+def test_progress_gated_without_token(fake_worker, tool_context):
     """客户端未带 progressToken：进度行不转发（零开销直通），结果照常。"""
     import anyio
 
@@ -158,7 +164,10 @@ def test_progress_gated_without_token(fake_worker, facade):
 
     async def scenario():
         return await mcp_server.run_tool_in_worker(
-            facade, "design_orbit", {"kind": "transfer_design"}, _Ctx(token=None, session=session)
+            tool_context,
+            "design_orbit",
+            {"kind": "transfer_design"},
+            _Ctx(token=None, session=session),
         )
 
     result = anyio.run(scenario)
@@ -166,7 +175,7 @@ def test_progress_gated_without_token(fake_worker, facade):
     assert not result.is_error
 
 
-def test_cancellation_kills_worker(fake_worker, facade):
+def test_cancellation_kills_worker(fake_worker, tool_context):
     """取消传播：handler 被取消时 kill 子进程并回收，快速收尾而非等满 60s。"""
     import anyio
 
@@ -187,7 +196,7 @@ def test_cancellation_kills_worker(fake_worker, facade):
 
                 tg.start_soon(cancel_on_progress)
                 completed["result"] = await mcp_server.run_tool_in_worker(
-                    facade, "design_orbit", {"kind": "transfer_design"}, ctx
+                    tool_context, "design_orbit", {"kind": "transfer_design"}, ctx
                 )
         return time.monotonic() - started
 
@@ -201,7 +210,7 @@ def test_cancellation_kills_worker(fake_worker, facade):
     assert not pid_alive(pid), "worker 子进程应已被终止"
 
 
-def test_dispatch_failure_reaps_worker(fake_worker, facade, monkeypatch):
+def test_dispatch_failure_reaps_worker(fake_worker, tool_context, monkeypatch):
     """下发请求阶段的异常也回收子进程（#890）：处理窗口从 spawn 之后开始。"""
     import anyio
 
@@ -217,7 +226,7 @@ def test_dispatch_failure_reaps_worker(fake_worker, facade, monkeypatch):
     with pytest.raises(RuntimeError):
         anyio.run(
             mcp_server.run_tool_in_worker,
-            facade,
+            tool_context,
             "design_orbit",
             {"kind": "transfer_design"},
             _Ctx(),
@@ -229,14 +238,14 @@ def test_dispatch_failure_reaps_worker(fake_worker, facade, monkeypatch):
     assert not pid_alive(pid), "下发请求失败后 worker 子进程应被回收"
 
 
-def test_worker_crash_yields_error_envelope(fake_worker, facade):
+def test_worker_crash_yields_error_envelope(fake_worker, tool_context):
     """worker 异常退出（无结果行）时报 WORKER_CRASHED 结构化错误，异常不穿出 handler。"""
     import anyio
 
     fake_worker.use("crash")
     result = anyio.run(
         mcp_server.run_tool_in_worker,
-        facade,
+        tool_context,
         "design_orbit",
         {"kind": "transfer_design"},
         _Ctx(),
@@ -257,20 +266,25 @@ def test_injected_config_crosses_worker_boundary(monkeypatch, tmp_path):
     import anyio
 
     from e2m2e.api.mcp import run_tool_in_worker
-    from tests.api.test_facade_catalog import _fake_design, _make_design_result
+    from tests.api.test_catalog_integration import _fake_design, _make_design_result
 
     injected_dir = tmp_path / "injected-catalog"
     env_dir = tmp_path / "env-catalog"  # 干扰项：注入的 Config 必须优先于环境变量
     monkeypatch.setenv("E2M2E_CATALOG_DIR", str(env_dir))
 
-    facade = Facade(config=Config(catalog_dir=str(injected_dir)))
+    config = Config(catalog_dir=str(injected_dir))
+    tool_context = build_tool_context(config)
     with pytest.MonkeyPatch.context() as mp:
         _fake_design(mp, _make_design_result(orbit_type="dro"))
-        facade.design_orbit(_orbit_design_request(orbit_type="dro"))
-    # 前提：记录确实落在注入目录（同 facade 进程内可查）
-    assert facade.catalog.catalog_query(orbit_family="dro").records
+        design_orbit(
+            _orbit_design_request(orbit_type="dro"),
+            config=tool_context.config,
+            catalog=tool_context.catalog,
+        )
+    # 前提：记录确实落在注入目录（同进程内可查）
+    assert tool_context.catalog.catalog_query(orbit_family="dro").records
 
-    result = anyio.run(run_tool_in_worker, facade, "catalog_query", {}, _Ctx())
+    result = anyio.run(run_tool_in_worker, tool_context, "catalog_query", {}, _Ctx())
     env = json.loads(result.content[0].text)
     assert env["status"] == "ok"
     assert env["data"]["records"], "worker 必须读到注入目录里的记录，疑似注入的 Config 未穿透子进程"
@@ -285,11 +299,11 @@ def test_worker_rejects_unknown_config_field():
     from e2m2e.api.mcp import run_tool_in_worker
 
     bad_config = SimpleNamespace(to_payload=lambda: {"bogus_field": 1})
-    facade = SimpleNamespace(config=bad_config)
+    tool_context = SimpleNamespace(config=bad_config)
 
     result = anyio.run(
         run_tool_in_worker,
-        facade,  # type: ignore[arg-type]
+        tool_context,  # type: ignore[arg-type]
         "catalog_query",
         {},
         _Ctx(),
@@ -303,14 +317,18 @@ def test_catalog_records_survive_worker_kill():
     """数据安全：真实 worker 被 kill 后，已入库 catalog 记录完好可读。"""
     import anyio
 
-    from tests.api.test_facade_catalog import _fake_design, _make_design_result
+    from tests.api.test_catalog_integration import _fake_design, _make_design_result
 
-    # 经公共接口预先写入一条记录（用 fake 算法结果让 facade 自动入库）。fake 只作用于
+    # 经公共接口预先写入一条记录（用 fake 算法结果让 design_orbit 自动入库）。fake 只作用于
     # 预先写入记录的阶段，不影响后续真实路径与 conftest 的 catalog 目录隔离。
+    seed_context = build_tool_context(Config())
     with pytest.MonkeyPatch.context() as mp:
         _fake_design(mp, _make_design_result(orbit_type="dro"))
-        seed_facade = Facade(Config())
-        seed_facade.design_orbit(_orbit_design_request(orbit_type="dro"))
+        design_orbit(
+            _orbit_design_request(orbit_type="dro"),
+            config=seed_context.config,
+            catalog=seed_context.catalog,
+        )
 
     started = time.monotonic()
 
@@ -318,13 +336,13 @@ def test_catalog_records_survive_worker_kill():
         # 真实 worker（catalog_query）在任意阶段被取消（多半还在 import 期）：
         # kill 不应波及已入库记录
         with anyio.move_on_after(0.15):
-            await mcp_server.run_tool_in_worker(seed_facade, "catalog_query", {}, _Ctx())
+            await mcp_server.run_tool_in_worker(seed_context, "catalog_query", {}, _Ctx())
 
     anyio.run(scenario)
     assert time.monotonic() - started < 20, "取消后须快速收尾"
 
     # kill 后重新打开库：预先写入的记录仍在、可查（store 无跨进程内存缓存）
-    env = Facade(Config()).catalog.catalog_query(orbit_family="dro")
+    env = Catalog(Config()).catalog_query(orbit_family="dro")
     assert env.records, "kill 后已入库记录应完好可查"
 
 
@@ -410,7 +428,7 @@ class _E2E:
         await self.notify("notifications/initialized", {})
 
 
-def test_e2e_cancelled_notification_kills_worker(fake_worker, facade):
+def test_e2e_cancelled_notification_kills_worker(fake_worker, tool_context):
     """取消路径一：客户端发 notifications/cancelled，长任务进程被终止，
     被取消的请求不回结果，server 之后仍健康应答。"""
     import anyio
@@ -419,7 +437,7 @@ def test_e2e_cancelled_notification_kills_worker(fake_worker, facade):
     from e2m2e.api.mcp import create_server
 
     fake_worker.use("sleep")
-    server = create_server(facade)
+    server = create_server(tool_context)
 
     async def client() -> None:
         e2e = _E2E(server)
@@ -464,7 +482,7 @@ def test_e2e_cancelled_notification_kills_worker(fake_worker, facade):
     anyio.run(client)
 
 
-def test_e2e_client_disconnect_kills_worker(fake_worker, facade):
+def test_e2e_client_disconnect_kills_worker(fake_worker, tool_context):
     """取消路径二：客户端断连（EOF）同样触发取消传播，worker 被终止。"""
     import anyio
     from mcp.types import JSONRPCRequest
@@ -472,7 +490,7 @@ def test_e2e_client_disconnect_kills_worker(fake_worker, facade):
     from e2m2e.api.mcp import create_server
 
     fake_worker.use("sleep")
-    server = create_server(facade)
+    server = create_server(tool_context)
 
     async def client() -> None:
         e2e = _E2E(server)

@@ -1,6 +1,6 @@
 """执行核心测试（#601）：单一入口的信封/帧/配置语义。
 
-只走接口外部行为：给核心一个 facade 和一份参数，断言信封与帧内容。
+只走接口外部行为：给核心一个工具集合和一份参数，断言信封与帧内容。
 本文件不依赖 ``[mcp]`` extra，因为执行核心是 sidecar 与 worker 的共同依赖。
 """
 
@@ -11,9 +11,8 @@ import json
 import numpy as np
 import pytest
 
-from e2m2e.api import execution
+from e2m2e.api import Catalog, execution, orbit_propagation
 from e2m2e.api.config import Config
-from e2m2e.api.facade import Facade, mcp_exposed
 from e2m2e.api.frames import decode_frame
 from e2m2e.api.models import (
     CatalogGetRequest,
@@ -24,6 +23,8 @@ from e2m2e.api.models import (
     OrbitDesignMember,
     OrbitFamilyDesignResponse,
 )
+from e2m2e.api.tooling import mcp_exposed
+from e2m2e.api.toolset import ToolContext, build_tool_context
 from e2m2e.data.types.orbit import Orbit
 from e2m2e.status import ConvergenceState, FailureCause
 
@@ -50,10 +51,10 @@ def _orbit(seed: float, n: int = 3, period: float | None = None) -> Orbit:
 
 
 @pytest.fixture
-def facade(tmp_path, monkeypatch) -> Facade:
+def tool_context(tmp_path, monkeypatch) -> ToolContext:
     monkeypatch.setenv("E2M2E_CATALOG_DIR", str(tmp_path / "catalog"))
 
-    class _StubFacade(Facade):
+    class _StubProvider:
         @mcp_exposed(request_model=DesignOrbitRequest)
         def design_orbit(self, request: DesignOrbitRequest) -> OrbitFamilyDesignResponse:
             states = [] if getattr(self, "_empty_states", False) else _orbit(0.0).states
@@ -134,27 +135,33 @@ def facade(tmp_path, monkeypatch) -> Facade:
                 },
             )
 
-    return _StubFacade(Config())
+    config = Config()
+    provider = _StubProvider()
+    return ToolContext(
+        config=config,
+        catalog=Catalog(config),
+        providers=(provider, orbit_propagation),
+    )
 
 
-def test_unknown_tool_yields_tool_not_found(facade):
+def test_unknown_tool_yields_tool_not_found(tool_context):
     """未知工具（含 placeholder）统一 TOOL_NOT_FOUND（#601 单一编码）。"""
-    env, frames = execution.execute_tool(facade, "no_such_tool", {})
+    env, frames = execution.execute_tool(tool_context, "no_such_tool", {})
     assert env["status"] == "error"
     assert env["error"]["code"] == "TOOL_NOT_FOUND"
     assert frames == []
 
 
-def test_preflight_unknown_tool_and_bad_dtype(facade):
-    assert execution.preflight(facade, "no_such_tool") is not None
-    assert execution.preflight(facade, "catalog_query", "f16") is not None
-    assert execution.preflight(facade, "catalog_query", "f32") is None
-    assert execution.preflight(facade, "catalog_query", None) is None
+def test_preflight_unknown_tool_and_bad_dtype(tool_context):
+    assert execution.preflight(tool_context, "no_such_tool") is not None
+    assert execution.preflight(tool_context, "catalog_query", "f16") is not None
+    assert execution.preflight(tool_context, "catalog_query", "f32") is None
+    assert execution.preflight(tool_context, "catalog_query", None) is None
 
 
-def test_binary_tool_frames_and_placeholder(facade):
+def test_binary_tool_frames_and_placeholder(tool_context):
     """声明 dtype 且工具在帧清单内：数组出帧，信封字段 None 占位。"""
-    env, frames = execution.execute_tool(facade, "design_orbit", _ARGS, binary_dtype="f32")
+    env, frames = execution.execute_tool(tool_context, "design_orbit", _ARGS, binary_dtype="f32")
     assert env["status"] == "ok"
     assert len(frames) == 2
     # binary_frames 计数是 sidecar 协议字段，核心不掺入
@@ -168,9 +175,9 @@ def test_binary_tool_frames_and_placeholder(facade):
     np.testing.assert_allclose(arr0, np.arange(18, dtype=float).reshape(3, 6).astype(np.float32))
 
 
-def test_binary_payload_skips_empty_state_arrays(facade):
-    facade._empty_states = True
-    env, frames = execution.execute_tool(facade, "design_orbit", _ARGS, binary_dtype="f32")
+def test_binary_payload_skips_empty_state_arrays(tool_context):
+    tool_context.providers[0]._empty_states = True
+    env, frames = execution.execute_tool(tool_context, "design_orbit", _ARGS, binary_dtype="f32")
 
     assert env["status"] == "ok"
     first_states = env["data"]["members"][0]["orbit"]["states"]
@@ -178,22 +185,24 @@ def test_binary_payload_skips_empty_state_arrays(facade):
     assert all(member["orbit"]["states"] == [] for member in env["data"]["members"])
 
 
-def test_dtype_on_non_frame_tool_is_ignored(facade):
+def test_dtype_on_non_frame_tool_is_ignored(tool_context):
     """dtype 声明对不在帧清单的工具无影响：照常内联信封，无帧。"""
-    env, frames = execution.execute_tool(facade, "catalog_query", {}, binary_dtype="f32")
+    env, frames = execution.execute_tool(tool_context, "catalog_query", {}, binary_dtype="f32")
     assert env["status"] == "ok"
     assert frames == []
     assert env["data"]["message"] == "查询完成：0 条记录"
 
 
-def test_invalid_params_yields_error_envelope(facade):
-    env, frames = execution.execute_tool(facade, "design_orbit", {**_ARGS, "libration_point": 99})
+def test_invalid_params_yields_error_envelope(tool_context):
+    env, frames = execution.execute_tool(
+        tool_context, "design_orbit", {**_ARGS, "libration_point": 99}
+    )
     assert env["status"] == "error"
     assert env["error"]["code"] == "INVALID_PARAMS"
     assert frames == []
 
 
-def test_orbit_propagation_failure_details_carry_cause(facade, monkeypatch):
+def test_orbit_propagation_failure_details_carry_cause(tool_context, monkeypatch):
     """#677 的检验（真实调用链）：orbit_propagation 传播失败的 cause 进信封 details。
     #892 后 details 同时携带异常类型名。"""
     from e2m2e.exceptions import PropagationFailure
@@ -208,7 +217,7 @@ def test_orbit_propagation_failure_details_carry_cause(facade, monkeypatch):
 
     monkeypatch.setattr("e2m2e.algorithm.propagation.propagate_orbit", boom)
     env, frames = execution.execute_tool(
-        facade,
+        tool_context,
         "orbit_propagation",
         {
             "initial_state": [7000.0, 0.0, 0.0, 0.0, 7.5, 0.0],
@@ -228,12 +237,12 @@ def test_orbit_propagation_failure_details_carry_cause(facade, monkeypatch):
     assert frames == []
 
 
-def test_progress_callback_forwarded_only_when_accepted(facade):
+def test_progress_callback_forwarded_only_when_accepted(tool_context):
     """回调按方法签名过滤：未声明 progress_callback 形参的工具不注入。"""
     seen: list[float] = []
 
     env, _ = execution.execute_tool(
-        facade,
+        tool_context,
         "catalog_query",
         {},
         progress_callback=lambda fraction, message=None: seen.append(fraction),
@@ -243,10 +252,10 @@ def test_progress_callback_forwarded_only_when_accepted(facade):
 
 
 def test_progress_callback_reaches_accepting_method(tmp_path, monkeypatch):
-    """声明了 progress_callback 形参的 Facade 方法确实收到核心注入的回调。
+    """声明了 progress_callback 形参的任务函数确实收到核心注入的回调。
 
-    族生成的回调是 Facade 阶段级使用（起止两端上报，不向算法层原样传递），
-    所以直接观测回调被触发（先例：tests/api/test_facade_progress.py）。
+    族生成的回调是 ``design_orbit`` 阶段级使用，起止两端上报，不向算法层
+    原样传递，因此直接观测回调被触发（先例：tests/api/test_design_orbit_progress.py）。
     """
     import e2m2e.algorithm.catalog_sweep as family_sweep
     from e2m2e.algorithm.results import FamilyGenerationResult
@@ -277,9 +286,9 @@ def test_progress_callback_reaches_accepting_method(tmp_path, monkeypatch):
 
     monkeypatch.setitem(family_sweep._ENTRIES, "dro", fake_family)
     seen: list[float] = []
-    facade = Facade(Config(catalog_dir=str(tmp_path / "catalog")))
+    tool_context = build_tool_context(Config(catalog_dir=str(tmp_path / "catalog")))
     env, _ = execution.execute_tool(
-        facade,
+        tool_context,
         "design_orbit",
         {"kind": "orbit_family", "orbit_type": "dro", "n_orbits": 2},
         progress_callback=lambda fraction, message=None: seen.append(fraction),

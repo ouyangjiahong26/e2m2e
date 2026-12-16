@@ -1,8 +1,8 @@
 """e2m2e 命令入口。
 
 工具子命令与 MCP 工具面对称（#602）：每个
-`mcp_exposed` 且已实现的 Facade 方法都有一个同名子命令（下划线转连
-字符），参数从同一份 Pydantic 请求模型生成，输出是同一个统一信封。
+``mcp_exposed`` 且已实现的顶层函数或接口方法都有一个同名子命令（下划线
+转连字符），参数从同一份 Pydantic 请求模型生成，输出是同一个统一信封。
 部署入口：mcp-serve（MCP 部署薄包装）、serve-stdio（GUI sidecar 入口）。
 
 约定：信封 JSON 写 stdout。进度与 argparse 用法错误写 stderr。信封
@@ -27,17 +27,18 @@ from pydantic import RootModel
 from e2m2e.api import execution
 from e2m2e.api.config import Config
 from e2m2e.api.execution import execute_tool, requires_worker, worker_request_payload
-from e2m2e.api.facade import Facade, ToolInfo, resolve_tool_method, tool_inventory
 from e2m2e.api.mcp import envelope
+from e2m2e.api.tooling import ToolInfo, resolve_tool, tool_inventory
+from e2m2e.api.toolset import ToolContext, build_tool_context
 
 __all__ = ["main", "build_parser", "tool_subcommands"]
 
 
-def tool_subcommands(facade: Facade) -> dict[str, ToolInfo]:
+def tool_subcommands(tool_context: ToolContext) -> dict[str, ToolInfo]:
     """CLI 子命令清单：连字符命名对应工具元数据（placeholder 不注册）。"""
     return {
         info.name.replace("_", "-"): info
-        for info in tool_inventory(facade)
+        for info in tool_inventory(tool_context.providers)
         if info.status == "implemented"
     }
 
@@ -113,10 +114,13 @@ def _add_field_option(parser: argparse.ArgumentParser, name: str, field: Any) ->
 
 
 def _build_tool_subparser(
-    sub: argparse._SubParsersAction, facade: Facade, command: str, info: ToolInfo
+    sub: argparse._SubParsersAction,
+    tool_context: ToolContext,
+    command: str,
+    info: ToolInfo,
 ) -> None:
-    # 属主解析跨暴露类：方法可能定义在 Facade 或 Catalog 类上。
-    method = resolve_tool_method(facade, info.name)
+    # 属主解析跨独立提供者：工具可以是顶层函数或接口类方法。
+    method = resolve_tool(tool_context.providers, info.name)
     if method is None:  # pragma: no cover - 清单与方法同源，防御分支
         raise LookupError(f"工具清单条目无属主：{info.name}")
     help_text = (method.__doc__ or info.name).strip().splitlines()[0]
@@ -135,12 +139,12 @@ def _build_tool_subparser(
                 _add_field_option(tool_parser, field_name, field)
 
 
-def build_parser(facade: Facade | None = None) -> argparse.ArgumentParser:
+def build_parser(tool_context: ToolContext | None = None) -> argparse.ArgumentParser:
     """构建命令行解析器。
 
     Args:
-        facade: 工具子命令从它的 `tool_inventory` 派生。None 时只注册
-            部署子命令（向后兼容既有调用）。
+        tool_context: 工具子命令从它的独立提供者集合派生。None 时只注册
+            部署子命令。
     """
     parser = argparse.ArgumentParser(
         prog="e2m2e",
@@ -150,16 +154,16 @@ def build_parser(facade: Facade | None = None) -> argparse.ArgumentParser:
 
     sub.add_parser(
         "mcp-serve",
-        help="启动 MCP 服务器（stdio 传输），把 Facade 工具暴露给 LLM Agent",
+        help="启动 MCP 服务器（stdio 传输），把 e2m2e 工具暴露给 LLM Agent",
     )
     sub.add_parser(
         "serve-stdio",
         help="启动 GUI sidecar（stdio JSON 行 + 二进制帧），供 Tauri 壳驱动",
     )
 
-    if facade is not None:
-        for command, info in tool_subcommands(facade).items():
-            _build_tool_subparser(sub, facade, command, info)
+    if tool_context is not None:
+        for command, info in tool_subcommands(tool_context).items():
+            _build_tool_subparser(sub, tool_context, command, info)
     return parser
 
 
@@ -170,7 +174,7 @@ def _emit_progress_to_stderr(fraction: float, message: str | None = None) -> Non
 
 
 def _run_via_worker(
-    facade: Facade,
+    tool_context: ToolContext,
     tool_name: str,
     arguments: dict,
     progress_callback=None,
@@ -184,7 +188,7 @@ def _run_via_worker(
         execution.WORKER_ARGV, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=None, text=True
     )
     assert proc.stdin is not None and proc.stdout is not None  # PIPE 已请求
-    request = worker_request_payload(tool_name, arguments, facade.config)
+    request = worker_request_payload(tool_name, arguments, tool_context.config)
     proc.stdin.write(json.dumps(request, ensure_ascii=True) + "\n")
     proc.stdin.close()
     env: envelope.Envelope | None = None
@@ -208,25 +212,25 @@ def _run_via_worker(
     return env
 
 
-def _run_tool_command(facade: Facade, command: str, args: argparse.Namespace) -> int:
+def _run_tool_command(tool_context: ToolContext, command: str, args: argparse.Namespace) -> int:
     """执行一个工具子命令：信封写 stdout，退出码按信封状态。"""
-    info = tool_subcommands(facade)[command]
+    info = tool_subcommands(tool_context)[command]
     arguments = {
         key: value for key, value in vars(args).items() if key != "command" and value is not None
     }
     if info.request_model is not None and issubclass(info.request_model, RootModel):
         arguments = arguments["request_json"]
     if requires_worker(info.name, arguments):
-        env = _run_via_worker(facade, info.name, arguments, _emit_progress_to_stderr)
+        env = _run_via_worker(tool_context, info.name, arguments, _emit_progress_to_stderr)
     else:
         env, _frames = execute_tool(
-            facade, info.name, arguments, progress_callback=_emit_progress_to_stderr
+            tool_context, info.name, arguments, progress_callback=_emit_progress_to_stderr
         )
     print(json.dumps(env, ensure_ascii=False))
     return 0 if env["status"] == "ok" else 1
 
 
-def _run_mcp_serve(facade: Facade) -> int:
+def _run_mcp_serve(tool_context: ToolContext) -> int:
     try:
         from e2m2e.api.mcp import create_server
     except ImportError as exc:
@@ -239,7 +243,7 @@ def _run_mcp_serve(facade: Facade) -> int:
     import anyio
     from mcp.server.stdio import stdio_server
 
-    server = create_server(facade)
+    server = create_server(tool_context)
 
     async def _serve() -> None:
         options = server.create_initialization_options()
@@ -250,24 +254,24 @@ def _run_mcp_serve(facade: Facade) -> int:
     return 0
 
 
-def _run_serve_stdio(facade: Facade) -> int:
+def _run_serve_stdio(tool_context: ToolContext) -> int:
     from e2m2e.api.sidecar import run_loop
 
-    run_loop(facade, sys.stdin.buffer, sys.stdout.buffer)
+    run_loop(tool_context, sys.stdin.buffer, sys.stdout.buffer)
     return 0
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    # 工具子命令从 Facade 派生。Facade() 构造廉价（存配置 + 目录扫描），
-    # --help 与部署子命令也顺带获得完整工具清单。
-    facade = Facade(config=Config())
-    args = build_parser(facade).parse_args(argv)
+    # 工具子命令从独立工具集合派生。构造廉价（存配置），--help 与部署子命令
+    # 也顺带获得完整工具清单。
+    tool_context = build_tool_context(Config())
+    args = build_parser(tool_context).parse_args(argv)
     if args.command == "mcp-serve":
-        return _run_mcp_serve(facade)
+        return _run_mcp_serve(tool_context)
     if args.command == "serve-stdio":
-        return _run_serve_stdio(facade)
+        return _run_serve_stdio(tool_context)
     try:
-        return _run_tool_command(facade, args.command, args)
+        return _run_tool_command(tool_context, args.command, args)
     except KeyboardInterrupt:
         return 130
 

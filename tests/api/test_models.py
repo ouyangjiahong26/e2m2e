@@ -15,11 +15,12 @@ from e2m2e.api.models import (
     ControlOrbitRequest,
     ControlOrbitResponse,
     DepartureAsymptote,
+    GCRSToEBCRSRequest,
     NumericRange,
     OrbitDesignTaskRequest,
     OrbitFamilySpec,
     PropagationRequest,
-    SpacetimeTransformRequest,
+    SynodicToJ2000Request,
     TransferDesignRequest,
     TransferDesignResponse,
 )
@@ -567,20 +568,40 @@ class TestOtherRequests:
                 direction="sideways",
             )
 
-    def test_spacetime_transform_defaults(self):
-        request = SpacetimeTransformRequest(
+    def test_time_frame_request_validation(self):
+        request = SynodicToJ2000Request(
             states=[[1.0] * 6],
             times=[0.0],
-            transform_type="j2000_to_synodic",
             et0_jd=2459000.0,
         )
-        assert request.ephemeris_path is None
-        with pytest.raises(ValidationError, match="transform_type"):
-            SpacetimeTransformRequest(
+        assert request.states == [[1.0] * 6]
+
+        with pytest.raises(ValidationError, match="at least 1"):
+            SynodicToJ2000Request(states=[], times=[], et0_jd=2459000.0)
+        with pytest.raises(ValidationError, match="长度必须一致"):
+            SynodicToJ2000Request(
                 states=[[1.0] * 6],
-                times=[0.0],
-                transform_type=123,
+                times=[0.0, 1.0],
                 et0_jd=2459000.0,
+            )
+        with pytest.raises(ValidationError):
+            SynodicToJ2000Request(
+                states=[[1.0] * 5],
+                times=[0.0],
+                et0_jd=2459000.0,
+            )
+
+        gcrs = GCRSToEBCRSRequest(
+            positions=[[7000.0, 0.0, 0.0]],
+            times_jd_tt=[2459000.0],
+            ephemeris_path="de440t.bsp",
+        )
+        assert gcrs.positions == [[7000.0, 0.0, 0.0]]
+        with pytest.raises(ValidationError):
+            GCRSToEBCRSRequest(
+                positions=[[7000.0, 0.0, 0.0, 0.0]],
+                times_jd_tt=[2459000.0],
+                ephemeris_path="de440t.bsp",
             )
 
 

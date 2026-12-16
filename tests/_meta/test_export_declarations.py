@@ -4,20 +4,21 @@
 ``__init__`` re-export 都以它为准，漏列名字会让调用方拿到残缺的面。
 本文件固定曾经有缺口的约定：包根共享内核叶的导出声明，
 ``e2m2e.api.models`` 子包逐名 re-export 与 ``__all__`` 的一致性，以及
-接口层四个模块的声明与实际使用是否一致。
+接口层导出约定模块的声明与实际使用是否一致。
 """
 
 from __future__ import annotations
 
 import ast
 import importlib
+import importlib.util
 import pkgutil
 from pathlib import Path
 
 import pytest
 
 from e2m2e import exceptions, integrators, spice_ext, status
-from e2m2e.api import facade, frames, models
+from e2m2e.api import frames, models, tooling
 from e2m2e.api.mcp import worker
 from e2m2e.tools import logging as tools_logging
 
@@ -25,9 +26,9 @@ pytestmark = pytest.mark.aux
 
 _SHARED_KERNEL_LEAVES = (exceptions, status, spice_ext, integrators)
 
-# 接口层导出约定模块（#905）：这些模块的名字被传输层与组合根跨模块导入，
+# 接口层导出约定模块（#905）：这些模块的名字被传输层与任务入口跨模块导入，
 # 声明漏列会让星号导入与再导出拿到残缺的面。
-_EXPORT_CONTRACT_MODULES = (facade, frames, worker, tools_logging)
+_EXPORT_CONTRACT_MODULES = (tooling, frames, worker, tools_logging)
 
 # 只被本模块内部使用的约定模块：worker 的入口是子进程协议，包内没有地方
 # 从它导入名字，跨模块扫描对它恒为空，改由“模块自定义的公开名字都在
@@ -35,13 +36,13 @@ _EXPORT_CONTRACT_MODULES = (facade, frames, worker, tools_logging)
 _INTRAMURAL_MODULES = frozenset({worker.__name__})
 
 _EXPECTED_EXPORTS = {
-    facade: {
-        "Facade",
+    tooling: {
         "ProgressCallback",
         "ToolInfo",
+        "emit_progress",
         "mcp_exposed",
         "mcp_tools",
-        "resolve_tool_method",
+        "resolve_tool",
         "tool_inventory",
     },
     frames: {"FrameError", "MAGIC", "decode_frame", "encode_frame", "read_raw_frame"},
@@ -63,7 +64,7 @@ def test_export_modules_declare_defined_names():
 
 
 def test_export_contract_modules_export_expected_names():
-    """四个约定模块的 ``__all__`` 逐名固定，漏列或多列都会失败。"""
+    """约定模块的 ``__all__`` 逐名固定，漏列或多列都会失败。"""
     for module, expected in _EXPECTED_EXPORTS.items():
         assert set(module.__all__) == expected, module.__name__
 
@@ -119,6 +120,15 @@ def test_models_reexports_match_declared_exports():
             assert name in models.__all__, f"{submodule.__name__} 的 {name} 未进包级 __all__"
     for name in models.__all__:
         assert name in vars(models), f"e2m2e.api.models.__all__ 含未定义名字 {name}"
+
+
+def test_facade_class_and_module_are_removed():
+    """公开面不再暴露门面类或门面模块。"""
+    import e2m2e.api as api
+
+    assert "Facade" not in api.__all__
+    assert not hasattr(api, "Facade")
+    assert importlib.util.find_spec("e2m2e.api.facade") is None
 
 
 def _module_and_package(path: Path) -> tuple[str, str]:

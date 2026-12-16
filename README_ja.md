@@ -17,7 +17,7 @@
 
 e2m2e は、シスルナ空間のさまざまなタスクに必要なアルゴリズムを備えるシスルナ空間ツールセットです。シスルナ空間で行うタスクに必要なアルゴリズムと機能は、すべて e2m2e で見つけてタスクごとに組み合わせることができ、安定し、高い忠実度で実装されています。
 
-主な入口は `Facade` です。同じツール群は CLI、MCP、GUI sidecar からも使えます。四つの入口は同じツール一覧とリクエストモデルを共有するため、引数の説明を別々に維持する必要はありません。
+公開入口はタスクと機能ごとに独立しています。軌道設計には `design_orbit`、軌道伝播には `orbit_propagation`、軌道維持には `control_orbit`、時空変換には `TimeFrameSystem`、軌道カタログには `Catalog` を使用します。同じツール群は CLI、MCP、GUI sidecar からも使えます。四つの入口は同じツール一覧とリクエストモデルを共有するため、引数の説明を別々に維持する必要はありません。
 
 ## 適用範囲
 
@@ -67,9 +67,9 @@ scoop install make
 次の呼び出しはシスルナ空間の L2 Halo 軌道を設計し、7 日間伝播します。
 
 ```python
-from e2m2e.api import DesignOrbitRequest, Facade
+from e2m2e.api import DesignOrbitRequest, design_orbit
 
-result = Facade().design_orbit(
+result = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
@@ -97,24 +97,24 @@ print(orbit.initial_state)
 
 | タスク | 入口 |
 | --- | --- |
-| 単一軌道の設計 | `Facade.design_orbit` |
-| 軌道ファミリの生成、走査、照会 | `Facade.design_orbit`、`Catalog.catalog_query` |
-| 軌道伝播 | `Facade.orbit_propagation` |
-| トランスファ設計 | `Facade.design_orbit` |
-| 軌道維持 | `Facade.control_orbit` |
-| 座標と時空の変換 | `Facade.spacetime_transform` |
+| 単一軌道の設計 | `design_orbit` |
+| 軌道ファミリの生成、走査、照会 | `design_orbit`、`Catalog.catalog_query` |
+| 軌道伝播 | `orbit_propagation` |
+| トランスファ設計 | `design_orbit` |
+| 軌道維持 | `control_orbit` |
+| 座標と時空の変換 | `TimeFrameSystem` |
 
-完全なツール一覧は `tool_inventory(Facade())` が生成します。呼び出し側で固定の一覧を複製しないでください。ツールのリクエストモデルは CLI のヘルプと MCP スキーマの両方を生成します。
+完全なツール一覧は `tool_inventory(default_tool_providers())` が生成します。呼び出し側で固定の一覧を複製しないでください。ツールのリクエストモデルは CLI のヘルプと MCP スキーマの両方を生成します。
 
 ## 呼び出し方法
 
 ### Python API
 
 ```python
-from e2m2e.api import Facade
+from e2m2e.api import valid_ranges
 
-facade = Facade()
-result = facade.valid_ranges()
+result = valid_ranges()
+print(result.status.name)
 ```
 
 ### CLI

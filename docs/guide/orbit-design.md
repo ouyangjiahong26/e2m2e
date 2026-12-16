@@ -22,11 +22,9 @@
 ## 设计一条 Halo
 
 ```python
-from e2m2e.api import Facade
-from e2m2e.api.models import DesignOrbitRequest
+from e2m2e.api import DesignOrbitRequest, design_orbit
 
-facade = Facade()
-response = facade.design_orbit(
+response = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
@@ -65,7 +63,7 @@ request = DesignOrbitRequest.model_validate(
         "window": {"duration": 27.0 * 86400.0},
     }
 )
-result = facade.design_orbit(request).members[0].orbit
+result = design_orbit(request).members[0].orbit
 ```
 
 NRHO 的近月点高度下限 100 km，上限 40000 km。`north_south` 决定面外参考状态的 z 符号，缺省南族。
@@ -80,7 +78,7 @@ request = DesignOrbitRequest.model_validate(
         "window": {"duration": 30.0 * 86400.0},
     }
 )
-result = facade.design_orbit(request).members[0].orbit
+result = design_orbit(request).members[0].orbit
 ```
 
 DRO 的可设计振幅从 1737 km 到 200000 km。150000 km 到 170000 km 属逃逸带，长期传播可能给出 `DIVERGED` 或有界性告警。要做长期任务先用 `orbit_propagation` 验一遍。
@@ -103,7 +101,7 @@ request = DesignOrbitRequest.model_validate(
         "window": {"duration": 180.0 * 86400.0, "output_step": 3600.0},
     }
 )
-orbit = facade.design_orbit(request).members[0].orbit
+orbit = design_orbit(request).members[0].orbit
 print(orbit.status.name, orbit.correction_iterations, orbit.cr3bp_jacobi)
 ```
 
@@ -125,17 +123,17 @@ request = DesignOrbitRequest.model_validate(
         "window": {"duration": 30.0 * 86400.0},
     }
 )
-spo = facade.design_orbit(request).members[0].orbit
+spo = design_orbit(request).members[0].orbit
 ```
 
 `l4_short_period_orbit`、`l4_long_period_orbit`、`l4_horseshoe` 及其 L5 对应族的振幅是距 L4/L5 径向距离最小与最大的均值。
 
 ## 生成一整族
 
-族延拓也使用 `facade.design_orbit`，以 `kind="orbit_family"` 区分任务。族形状放在 `family` 中，所有成员的星历修正共用 `window` 与 `advanced`，起点由 `start` 指定为内置初猜、已设计轨道结果或轨道库记录。给定显式起点时，族从该起点继续延拓，起点保留为首个成员，总数仍受 `n_orbits` 限制。每个生成成员同时包含 CR3BP 参考轨道与星历修正后的任务轨道，成功成员逐成员入库，一轨一记录，记录同时保存 CR3BP 与星历数组段。
+族延拓也使用 `design_orbit`，以 `kind="orbit_family"` 区分任务。族形状放在 `family` 中，所有成员的星历修正共用 `window` 与 `advanced`，起点由 `start` 指定为内置初猜、已设计轨道结果或轨道库记录。给定显式起点时，族从该起点继续延拓，起点保留为首个成员，总数仍受 `n_orbits` 限制。每个生成成员同时包含 CR3BP 参考轨道与星历修正后的任务轨道，成功成员逐成员入库，一轨一记录，记录同时保存 CR3BP 与星历数组段。
 
 ```python
-family = facade.design_orbit(
+family = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_family",
@@ -181,7 +179,7 @@ L4/L5 李萨如族的成员按面内振幅线性扫描，面外振幅全体固�
 转移设计同样是 `design_orbit` 的任务，以 `kind="transfer_design"` 区分。转移形状放在 `shape` 中，按 `transfer_type` 建模，TLI 历元与停泊轨道设置放在 `window`。
 
 ```python
-transfer = facade.design_orbit(
+transfer = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "transfer_design",
@@ -197,14 +195,14 @@ transfer = facade.design_orbit(
 print(transfer.status.name, transfer.delta_v, transfer.members[0].orbit.frame)
 ```
 
-旧 `Facade.transfer_design` 方法已删除，`transfer_type` 及其条件字段不再放在顶层。`hohmann`、`lunar_gravity_assist`、`weak_stability_boundary`、`low_thrust` 与 `patched_conic` 各有独立形状模型，跨类型字段在模型边界拒绝。
+转移设计已并入统一的 `design_orbit` 任务入口，`transfer_type` 及其条件字段不再放在顶层。`hohmann`、`lunar_gravity_assist`、`weak_stability_boundary`、`low_thrust` 与 `patched_conic` 各有独立形状模型，跨类型字段在模型边界拒绝。
 
 ## 设计相对运动轨道
 
 相对运动轨道设计使用 `kind="relative_motion_design"`。名义轨道可以来自轨道库记录，也可以直接携带已设计轨道结果中的 CR3BP 状态序列。相对位置节点可以直接给出，也可以由名义轨道 LVLH 系内的空间圆生成。
 
 ```python
-relative = facade.design_orbit(
+relative = design_orbit(
     DesignOrbitRequest.model_validate(
         {
             "kind": "relative_motion_design",
@@ -248,7 +246,7 @@ print(relative.status.name, relative.total_dv, relative.members[0].orbit.states)
 
 - 振幅或参数越界：请求校验拒绝，报 `INVALID_PARAMS`，`message` 指出字段与区间。
 - 迭代到上限：返回 `MAX_ITERATIONS` 加 `MAX_ITERATIONS_REACHED`。降振幅、改 `correction_method` 或缩小 `duration`。
-- 单轨星历修正不收敛并抛 `DesignNotConvergedError`：`Facade` 边界改写为 `OrbitError`，错误码 `DESIGN_FAILED`。
+- 单轨星历修正不收敛并抛 `DesignNotConvergedError`：`design_orbit` 边界改写为 `OrbitError`，错误码 `DESIGN_FAILED`。
 - 族成员星历修正失败：成员返回失败状态三元组，其他成员保留，族响应给出成功与失败计数并设置 `stop_reason`。
 - 内核缺失：设计和族生成要求内核环境齐备，缺失时在构造处报错并列出缺失文件。
 - 扩展缺失：抛 `RustExtensionUnavailableError`，按提示执行 `make dev`。

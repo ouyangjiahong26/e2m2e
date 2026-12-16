@@ -462,7 +462,7 @@ jobs:
 
           import e2m2e
           from e2m2e import spice_ext
-          from e2m2e.api.facade import Facade, tool_inventory
+          from e2m2e.api import default_tool_providers, tool_inventory, valid_ranges
           from e2m2e.status import ConvergenceState
 
           tag = os.environ["TAG"].lstrip("v")
@@ -470,11 +470,11 @@ jobs:
               sys.exit(f"wheel 版本 {e2m2e.__version__} 与 tag {tag} 不一致")
 
           spice_ext._check_rust_abi()
-          tools = tool_inventory(Facade())
+          tools = tool_inventory(default_tool_providers())
           if not tools:
               sys.exit("工具面为空：接口元数据没有随 wheel 分发")
 
-          response = Facade().valid_ranges()
+          response = valid_ranges()
           if response.status is not ConvergenceState.CONVERGED:
               sys.exit(f"valid_ranges 未收敛：{response.message}")
 
@@ -484,7 +484,7 @@ jobs:
           )
           PY
 
-  # 发布前冒烟：干净虚拟环境安装 Linux wheel，调用一次 Facade().design_orbit，
+  # 发布前冒烟：干净虚拟环境安装 Linux wheel，调用一次 design_orbit，
   # 产出带校验和的证据目录，发布前的人工批准看的就是这份证据。
   smoke-release:
     name: smoke-release
