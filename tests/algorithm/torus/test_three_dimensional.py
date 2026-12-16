@@ -107,6 +107,26 @@ class TestConstruction:
         assert slice_means[0] == pytest.approx(target[0] / 10.0, rel=5e-2)
         assert slice_means[1] == pytest.approx(target[1] / 10.0, rel=5e-2)
 
+    def test_seed_within_tolerance_is_treated_as_target(self, torus3d_seed) -> None:
+        """种子平均振幅在求解容差内达到目标时直接返回种子，不额外延拓一步。"""
+        seed, orbit, dynamics = torus3d_seed
+        target = seed.mean_amplitudes
+        modified = dataclasses.replace(
+            seed,
+            mean_amplitudes=(target[0] - 5e-10, target[1] - 5e-10),
+        )
+        result = continue_invariant_torus_3d(
+            modified,
+            orbit,
+            direction=(1.0, 0.0),
+            target_amplitudes=target,
+            max_members=2,
+            dynamics=dynamics,
+        )
+        assert result.status is ConvergenceState.CONVERGED
+        assert result.cause is FailureCause.NONE
+        assert result.members == (modified,)
+
     def test_zero_amplitude_rotation_limits(self, dro_seed_raw) -> None:
         """小正探针下两个旋转数分别回到面内与法向中心对辐角。"""
         orbit, dynamics = dro_seed_raw

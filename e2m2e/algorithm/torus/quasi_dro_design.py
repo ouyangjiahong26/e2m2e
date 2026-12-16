@@ -864,7 +864,8 @@ def continue_quasi_dro(
         )
         members = tuple(_from_3d_torus(member, dynamics) for member in result_3d.members)
         reached = target_pair is not None and all(
-            members[-1].mean_amplitudes[index] >= target_pair[index] - 1e-12 for index in range(2)
+            members[-1].mean_amplitudes[index] >= target_pair[index] - tolerance
+            for index in range(2)
         )
         stop_reason = _stop_reason_from_result(
             result_3d.status,
@@ -918,7 +919,7 @@ def continue_quasi_dro(
     reached = False
     if active_target is not None and members:
         active_index = 0 if branch is QuasiDroBranch.PLANAR else 1
-        reached = members[-1].mean_amplitudes[active_index] >= active_target - 1e-12
+        reached = members[-1].mean_amplitudes[active_index] >= active_target - tolerance
     stop_reason = _stop_reason_from_result(
         result_1d.status,
         result_1d.cause,

@@ -173,7 +173,7 @@ class TestContinuation:
         assert result.status is ConvergenceState.CONVERGED
         assert result.stop_reason is QuasiDroStopReason.TARGET_REACHED
         assert len(result.members) >= 2
-        assert result.members[-1].mean_amplitudes[1] >= 1e-3 - 1e-12
+        assert result.members[-1].mean_amplitudes[1] >= 1e-3 - 1e-9
         assert all(member.status is ConvergenceState.CONVERGED for member in result.members)
 
     def test_mixed_branch_continuation_reaches_target(self, dro21) -> None:
@@ -191,8 +191,8 @@ class TestContinuation:
         assert result.status is ConvergenceState.CONVERGED
         assert result.stop_reason is QuasiDroStopReason.TARGET_REACHED
         assert len(result.members) >= 2
-        assert result.members[-1].mean_amplitudes[0] >= 2e-4 - 1e-12
-        assert result.members[-1].mean_amplitudes[1] >= 2e-4 - 1e-12
+        assert result.members[-1].mean_amplitudes[0] >= 2e-4 - 1e-9
+        assert result.members[-1].mean_amplitudes[1] >= 2e-4 - 1e-9
 
     def test_mixed_branch_seed_already_at_target(self, dro21) -> None:
         orbit, dynamics = dro21

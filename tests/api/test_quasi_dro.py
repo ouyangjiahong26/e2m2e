@@ -279,7 +279,7 @@ class TestContinuation:
         assert response.generated_members == len(response.members) >= 2
         last = response.members[-1].orbit
         assert isinstance(last, QuasiDroTorus)
-        assert last.mean_amplitudes[1] >= 1e-3 - 1e-12
+        assert last.mean_amplitudes[1] >= 1e-3 - 1e-9
 
     def test_mismatched_target_preserves_start_member(self, dro21_seed_payload) -> None:
         request = DesignOrbitRequest.model_validate(

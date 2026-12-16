@@ -1131,7 +1131,7 @@ def continue_invariant_torus_3d(
         amplitude_metric(seed_flat)[0] if amplitude_metric is not None else seed.mean_amplitudes
     )
     if target_pair is not None and all(
-        seed_means[index] >= target_pair[index] - 1e-12 for index in range(2)
+        seed_means[index] >= target_pair[index] - tolerance for index in range(2)
     ):
         reported_seed = (
             replace(seed, mean_amplitudes=(float(seed_means[0]), float(seed_means[1])))
@@ -1208,7 +1208,7 @@ def continue_invariant_torus_3d(
         elif outcome.iterations >= _STEP_SHRINK_AT:
             step = max(step * 0.5, min_step)
         if target_pair is not None and all(
-            member.mean_amplitudes[index] >= target_pair[index] - 1e-12 for index in range(2)
+            member.mean_amplitudes[index] >= target_pair[index] - tolerance for index in range(2)
         ):
             return TorusContinuation3DResult(
                 ConvergenceState.CONVERGED,

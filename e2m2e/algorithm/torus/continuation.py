@@ -236,7 +236,10 @@ def continue_invariant_torus(
         target_mean = float(target_mean_amplitude)
         if not math.isfinite(target_mean) or target_mean <= 0.0:
             raise TorusError(f"target_mean_amplitude 须为正有限值，当前 {target_mean_amplitude}")
-        if math.isfinite(float(seed.mean_amplitude)) and target_mean <= float(seed.mean_amplitude):
+        if (
+            math.isfinite(float(seed.mean_amplitude))
+            and target_mean <= float(seed.mean_amplitude) + tolerance
+        ):
             return TorusContinuationResult(
                 ConvergenceState.CONVERGED,
                 FailureCause.NONE,
@@ -349,7 +352,7 @@ def continue_invariant_torus(
                 f"到达目标振幅 {target_amp:.6f}，共 {len(members)} 个成员（含种子）",
                 tuple(members),
             )
-        if target_mean is not None and float(member.mean_amplitude) >= target_mean - 1e-12:
+        if target_mean is not None and float(member.mean_amplitude) >= target_mean - tolerance:
             return TorusContinuationResult(
                 ConvergenceState.CONVERGED,
                 FailureCause.NONE,
