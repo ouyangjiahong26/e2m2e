@@ -27,6 +27,7 @@ from .ertbp_system import EllipticPhase, ERTBPSystem
 from .potential import pseudo_potential_hessian
 from .qbcp_dynamics import QBCPDynamics
 from .qbcp_system import QBCPSystem
+from .rotating_pulsating import RotatingPulsatingDynamics, RPFCoefficients
 from .system import System
 
 __all__ = [
@@ -48,4 +49,6 @@ __all__ = [
     "QBCPDynamics",
     "propagate_state_at_orbit_time",
     "pseudo_potential_hessian",
+    "RPFCoefficients",
+    "RotatingPulsatingDynamics",
 ]

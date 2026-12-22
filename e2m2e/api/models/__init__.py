@@ -122,6 +122,11 @@ from .time_frame import (
     SynodicToJ2000Request,
     SynodicToJ2000Response,
 )
+from .trajectory_optimization import (
+    TrajectoryOptimizationHomotopyStep,
+    TrajectoryOptimizationRequest,
+    TrajectoryOptimizationResponse,
+)
 from .transfer import BplaneInfo as BplaneInfo
 from .transfer import BplaneTarget as BplaneTarget
 from .transfer import DepartureAsymptote as DepartureAsymptote
@@ -257,4 +262,7 @@ __all__ = [
     "CatalogTerminologyResponse",
     "CatalogExportRequest",
     "CatalogExportResponse",
+    "TrajectoryOptimizationRequest",
+    "TrajectoryOptimizationResponse",
+    "TrajectoryOptimizationHomotopyStep",
 ]

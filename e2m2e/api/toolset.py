@@ -14,6 +14,7 @@ from .catalog import Catalog
 from .config import Config
 from .control_orbit import control_orbit
 from .design_orbit import design_orbit
+from .optimize_trajectory import optimize_trajectory
 from .orbit_propagation import orbit_propagation
 from .time_frame_system import TimeFrameSystem
 from .valid_ranges import valid_ranges
@@ -38,6 +39,7 @@ def build_tool_context(config: Config | None = None) -> ToolContext:
     providers = (
         design_orbit,
         orbit_propagation,
+        optimize_trajectory,
         control_orbit,
         valid_ranges,
         catalog,

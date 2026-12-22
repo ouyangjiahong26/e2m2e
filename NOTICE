@@ -319,3 +319,27 @@ num-complex
 
 获取方式：Cargo.toml 的 Rust workspace 直接依赖，经 crates.io 获取并由
 Cargo.lock 固定版本，构建时编译进 Rust 扩展。
+
+cvxpy
+-----
+
+许可证：Apache-2.0
+
+版权或署名：Copyright (c) 2014, Steven Diamond and Stephen Boyd。
+
+来源：https://github.com/cvxpy/cvxpy 。
+
+获取方式：可选 extra convex 的直接依赖，经安装 e2m2e[convex] 从 PyPI 获取，
+许可证全文见分发包内附带的 LICENSE 文件。
+
+clarabel
+--------
+
+许可证：Apache-2.0
+
+版权或署名：Copyright (c) 2022-2023, The Clarabel Developers。
+
+来源：https://github.com/oxfordcontrol/Clarabel.rs 。
+
+获取方式：可选 extra convex 的直接依赖，经安装 e2m2e[convex] 从 PyPI 获取，
+许可证全文见分发包内附带的 LICENSE 文件。

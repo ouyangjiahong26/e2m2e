@@ -27,7 +27,7 @@ Windows 测试 60 分钟），任务结束后先读它的输出再判断。等�
 
 调用方入口：
 
-- 进程内：从 `e2m2e.api` 导入独立任务函数（`design_orbit`、`orbit_propagation`、`control_orbit`、`valid_ranges`）与独立接口类（`TimeFrameSystem`、`Catalog`）。地月空间分区分析已迁至独立仓库 `ouyangjiahong26/e2m2e-spatiography`。HJB 与水平集工具链迁至 `ouyangjiahong26/e2m2e-hjb`，行星际借力与低推力预设计迁至 `ouyangjiahong26/e2m2e-interplanetary`。
+- 进程内：从 `e2m2e.api` 导入独立任务函数（`design_orbit`、`orbit_propagation`、`control_orbit`、`optimize_trajectory`、`valid_ranges`）与独立接口类（`TimeFrameSystem`、`Catalog`）。地月空间分区分析已迁至独立仓库 `ouyangjiahong26/e2m2e-spatiography`。HJB 与水平集工具链迁至 `ouyangjiahong26/e2m2e-hjb`，行星际借力与低推力预设计迁至 `ouyangjiahong26/e2m2e-interplanetary`。
 - CLI：`e2m2e <工具名>`。部署命令为 `e2m2e mcp-serve` 和 `e2m2e serve-stdio`。
 - MCP 与 GUI sidecar 的工具面、请求模型和描述均从同一接口元数据派生。
 
