@@ -72,8 +72,15 @@ def _build_model(
     try:
         for body in bodies:
             spice.get_gm(body)
+        gm_primary = float(spice.get_gm(request.primary_body))
+        gm_secondary = float(spice.get_gm(request.secondary_body))
     except Exception as exc:
         raise invalid_params_orbit_error(f"无法解析星历天体名称或 GM：{exc}") from exc
+    ephemeris_mu = gm_secondary / (gm_primary + gm_secondary)
+    if abs(request.mu - ephemeris_mu) > 1e-6 * abs(ephemeris_mu):
+        raise invalid_params_orbit_error(
+            f"rpnbp 模式 mu 与星历主天体 GM 比例不一致：请求 {request.mu}，星历 {ephemeris_mu}"
+        )
     try:
         return RotatingPulsatingDynamics.from_ephemeris(
             spice=spice,
@@ -85,8 +92,6 @@ def _build_model(
             mu=request.mu,
             n_grid=request.ephemeris_grid_points,
         )
-    except ValueError as exc:
-        raise invalid_params_orbit_error(str(exc)) from exc
     except E2M2EError:
         raise
     except Exception as exc:
