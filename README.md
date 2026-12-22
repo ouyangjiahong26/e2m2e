@@ -101,6 +101,7 @@ print(orbit.initial_state)
 | 生成、扫描和查询轨道族 | `design_orbit`、`Catalog.catalog_query` |
 | 轨道传播 | `orbit_propagation` |
 | 转移设计 | `design_orbit` |
+| 多体轨迹优化 | `optimize_trajectory` |
 | 轨道保持 | `control_orbit` |
 | 坐标和时空转换 | `TimeFrameSystem` |
 

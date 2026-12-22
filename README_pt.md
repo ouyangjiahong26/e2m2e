@@ -101,6 +101,7 @@ print(orbit.initial_state)
 | Gerar, varrer e consultar famílias de órbitas | `design_orbit`, `Catalog.catalog_query` |
 | Propagar uma órbita | `orbit_propagation` |
 | Projetar uma transferência | `design_orbit` |
+| Otimização de trajetória multicorpo | `optimize_trajectory` |
 | Simular a manutenção orbital | `control_orbit` |
 | Transformar coordenadas e tempo | `TimeFrameSystem` |
 

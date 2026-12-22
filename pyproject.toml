@@ -59,6 +59,11 @@ mcp = [
     "mcp>=2.1.1",
     "anyio>=4.14.2",
 ]
+# 旋转脉动系同伦序列凸规划任务（optimize_trajectory）的凸求解器。
+convex = [
+    "cvxpy>=1.6",
+    "clarabel>=0.11",
+]
 
 [project.scripts]
 e2m2e = "e2m2e.api.cli.main:main"
@@ -131,6 +136,8 @@ dev = [
     "mypy",
     "maturin>=1.8",
     "matplotlib>=3.7",
+    "cvxpy>=1.6",
+    "clarabel>=0.11",
 ]
 [tool.uv]
 # 默认包索引：清华 TUNA 镜像。uv.lock 按此源解析锁定，变更此配置需同步重

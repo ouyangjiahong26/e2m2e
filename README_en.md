@@ -101,6 +101,7 @@ print(orbit.initial_state)
 | Generate, scan, and query orbit families | `design_orbit`, `Catalog.catalog_query` |
 | Propagate an orbit | `orbit_propagation` |
 | Design a transfer | `design_orbit` |
+| Multi-body trajectory optimization | `optimize_trajectory` |
 | Simulate station keeping | `control_orbit` |
 | Transform coordinates and time | `TimeFrameSystem` |
 

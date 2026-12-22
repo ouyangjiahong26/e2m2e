@@ -806,9 +806,9 @@ class TestToolFailureExceptionDetails:
 class TestToolInventory:
     """独立工具提供者的工具清单与能力边界。"""
 
-    def test_inventory_counts_sixteen_implemented_tools(self):
+    def test_inventory_counts_seventeen_implemented_tools(self):
         inventory = tool_inventory(default_tool_providers())
-        assert len(inventory) == 16
+        assert len(inventory) == 17
         assert all(tool.status == "implemented" for tool in inventory)
         assert not any(tool.name.startswith("spatiography_") for tool in inventory)
 

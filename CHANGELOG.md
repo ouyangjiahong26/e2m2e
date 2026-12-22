@@ -21,6 +21,7 @@
 - **发行渠道改为公开 PyPI，仓库迁回 GitHub**：wheel 从自建 GitLab 的项目级包仓库改为发布到公开 PyPI，同一组文件附在 GitHub Release 上，安装命令回到 `uv pip install e2m2e`，不再需要 `UV_INDEX_URL` 与 `GITLAB_TOKEN`。仓库迁回 `ouyangjiahong26/e2m2e` 并保留完整历史，默认分支仍为 `master`，极狐与自建 GitLab 的项目归档只读。内部使用者过去按令牌配置的索引地址失效，升级时删掉那两个环境变量即可。发版流程见重写的 `docs/release.rst`。
 
 ### FEAT
+- 新增旋转脉动系同伦序列凸规划多体轨迹优化任务：公开入口 `optimize_trajectory` 接受 `TrajectoryOptimizationRequest`，在统一旋转脉动系动力学下求解脉冲与连续推力最优转移，支持 CRTBP、BCRFBP 与由 SPICE 星历构造的 RPNBP 模型，支持固定步长递归与动态分辨率递归同伦、Sundman 时间变换、加权有效距离与最小飞越距离约束。算法的动力学、同伦、Sundman 与规划求解位于 `e2m2e.algorithm.dynamics.rotating_pulsating` 与 `e2m2e.algorithm.transfer.convex_scp`，结果遵循仓库状态三元组，求解器缺失、内核缺失与不可行搜索分别按约定报错或返回非成功状态。新增可选依赖组 `convex`（`cvxpy` 与 `clarabel`），`NOTICE` 与许可证门禁同步登记。（#904）
 - 新增 CRTBP 拟 DRO 单条设计与单分支延拓入口：`design_orbit` 新增 `quasi_dro_design` 与 `quasi_dro_continuation` 任务，接受内置平面 DRO、已设计轨道结果或轨道库记录作为种子，按切片平均振幅 `w_xy`、`w_z` 构造二维平面、二维法向与三维混合拟 DRO 环面，可采样轨迹并返回不变性残差、共轭性残差、旋转数、两个第二周期、平均振幅、最大偏离与月心距范围。单条设计的频闪周期等于种子 DRO 周期。单分支延拓固定频闪周期，沿给定平均振幅方向保留已收敛成员并返回结构化停止原因。`valid_ranges()` 新增按任务与分支给出的 `quasi_dro_ranges` 与 `quasi_dro_options`。任务不写入轨道库。sidecar 调用声明 `binary_dtype` 时，环面与轨迹数组走 `E2M2` 帧。切片平均振幅定义与解析梯度位于 `e2m2e.algorithm.torus.amplitude`。（#897）
 
 ### FIX

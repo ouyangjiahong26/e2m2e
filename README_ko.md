@@ -101,6 +101,7 @@ print(orbit.initial_state)
 | 궤도 패밀리 생성, 스캔, 조회 | `design_orbit`, `Catalog.catalog_query` |
 | 궤도 전파 | `orbit_propagation` |
 | 전이 설계 | `design_orbit` |
+| 다체 궤적 최적화 | `optimize_trajectory` |
 | 궤도 유지 | `control_orbit` |
 | 좌표와 시공간 변환 | `TimeFrameSystem` |
 

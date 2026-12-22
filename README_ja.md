@@ -101,6 +101,7 @@ print(orbit.initial_state)
 | 軌道ファミリの生成、走査、照会 | `design_orbit`、`Catalog.catalog_query` |
 | 軌道伝播 | `orbit_propagation` |
 | トランスファ設計 | `design_orbit` |
+| 多体軌道最適化 | `optimize_trajectory` |
 | 軌道維持 | `control_orbit` |
 | 座標と時空の変換 | `TimeFrameSystem` |
 

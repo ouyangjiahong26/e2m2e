@@ -43,6 +43,8 @@ EXPECTED_LICENSES: dict[str, str] = {
     "sympy": "BSD-3-Clause",
     "mcp": "MIT",
     "anyio": "MIT",
+    "cvxpy": "Apache-2.0",
+    "clarabel": "Apache-2.0",
     "pyo3": "MIT OR Apache-2.0",
     "cspice-rs": "LGPL-3.0",
     "cspice-rs-sys": "LGPL-3.0",

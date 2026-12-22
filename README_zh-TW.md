@@ -101,6 +101,7 @@ print(orbit.initial_state)
 | 生成、掃描和查詢軌道族 | `design_orbit`、`Catalog.catalog_query` |
 | 軌道傳播 | `orbit_propagation` |
 | 轉移設計 | `design_orbit` |
+| 多體軌跡最佳化 | `optimize_trajectory` |
 | 軌道維持 | `control_orbit` |
 | 座標和時空轉換 | `TimeFrameSystem` |
 

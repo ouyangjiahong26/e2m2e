@@ -101,6 +101,7 @@ print(orbit.initial_state)
 | Bahnfamilien erzeugen, durchsuchen und abfragen | `design_orbit`, `Catalog.catalog_query` |
 | Eine Bahn propagieren | `orbit_propagation` |
 | Einen Transfer auslegen | `design_orbit` |
+| Mehrkörper-Trajektorienoptimierung | `optimize_trajectory` |
 | Bahnregelung simulieren | `control_orbit` |
 | Koordinaten und Zeit transformieren | `TimeFrameSystem` |
 

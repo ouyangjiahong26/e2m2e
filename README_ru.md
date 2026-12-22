@@ -101,6 +101,7 @@ print(orbit.initial_state)
 | Генерация, сканирование и запрос семейств орбит | `design_orbit`, `Catalog.catalog_query` |
 | Прогнозирование орбиты | `orbit_propagation` |
 | Проектирование перелёта | `design_orbit` |
+| Оптимизация многотельной траектории | `optimize_trajectory` |
 | Моделирование удержания орбиты | `control_orbit` |
 | Преобразование координат и времени | `TimeFrameSystem` |
 

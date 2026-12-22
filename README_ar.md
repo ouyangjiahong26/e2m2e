@@ -101,6 +101,7 @@ print(orbit.initial_state)
 | توليد عائلات المدارات ومسحها والاستعلام عنها | `design_orbit`، `Catalog.catalog_query` |
 | نشر مدار | `orbit_propagation` |
 | تصميم تحويل | `design_orbit` |
+| تحسين مسار متعدد الأجسام | `optimize_trajectory` |
 | محاكاة الحفاظ على المدار | `control_orbit` |
 | تحويل الإحداثيات والزمن | `TimeFrameSystem` |
 
