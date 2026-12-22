@@ -960,8 +960,6 @@ class ConvexSCPSolver:
                 if candidate >= 1.0 - 1e-12:
                     return self._assemble_solution(result, tuple(steps), candidate, sundman_mapping)
                 continue
-            if result["status"] is ConvergenceState.MAX_ITERATIONS:
-                return self._assemble_solution(result, tuple(steps), candidate, sundman_mapping)
             if candidate == 0.0:
                 return self._assemble_solution(result, tuple(steps), candidate, sundman_mapping)
             step = step * 0.5
@@ -1033,7 +1031,7 @@ class ConvexSCPSolver:
         else:
             low_linearization = self._rollout_low_thrust(tau_nodes, epsilon, controls)
             trajectory = low_linearization["xbar"]
-            impulses = np.zeros((self._n, 3))
+            impulses = np.zeros((0, 3))
             emission_controls = controls
             assert self._initial_mass_kg is not None
             final_mass = self._initial_mass_kg * float(np.exp(trajectory[-1, 6]))

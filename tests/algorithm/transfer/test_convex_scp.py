@@ -107,6 +107,7 @@ def test_low_thrust_scp_converges_and_respects_thrust_and_mass():
     result = solver.solve()
     assert result.status is ConvergenceState.CONVERGED, result.message
     assert result.controls.shape == (13, 4)
+    assert result.impulses.shape == (0, 3)
     assert result.final_mass_kg is not None
     assert result.final_mass_kg <= 100.0
     assert result.final_mass_kg > 0.0

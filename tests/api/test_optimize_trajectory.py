@@ -121,4 +121,4 @@ def test_missing_convex_solver_maps_to_orbit_error(monkeypatch):
     with pytest.raises(OrbitError) as error_info:
         optimize_trajectory(request)
     assert error_info.value.code == "CONVEX_SOLVER_UNAVAILABLE"
-    assert error_info.value.details["error_type"] == "ConvexSolverUnavailableError"
+    assert error_info.value.details["exception"] == "ConvexSolverUnavailableError"

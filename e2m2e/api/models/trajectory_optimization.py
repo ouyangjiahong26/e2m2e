@@ -27,7 +27,11 @@ class TrajectoryOptimizationRequest(_ApiModel):
         default="crtbp",
         description="动力学模型：crtbp、bcrfbp 或由星历构造的 rpnbp",
     )
-    mu: float = Field(gt=0.0, lt=1.0, description="质量比 mu = m2/(m1+m2)")
+    mu: float = Field(
+        gt=0.0,
+        lt=1.0,
+        description="质量比 mu = m2/(m1+m2)，rpnbp 模式下须与星历主天体 GM 比例一致",
+    )
     initial_state: list[float] = Field(
         min_length=6,
         max_length=6,

@@ -24,6 +24,11 @@ from .models import (
     TrajectoryOptimizationRequest,
     TrajectoryOptimizationResponse,
 )
+from .serialization import (
+    exception_details,
+    invalid_params_orbit_error,
+    tool_failure_orbit_error,
+)
 from .tooling import mcp_exposed
 
 __all__ = ["optimize_trajectory"]
@@ -55,7 +60,21 @@ def _build_model(
     spice = SPICEManager()
     try:
         load_design_kernels(spice, config.kernel_dir)
+    except E2M2EError:
+        raise
+    except Exception as exc:
+        raise tool_failure_orbit_error(exc, "KERNEL_UNAVAILABLE") from exc
+    try:
         epoch_et = spice.utc_to_et(request.epoch_utc)
+    except Exception as exc:
+        raise invalid_params_orbit_error(f"无法解析出发历元 epoch_utc：{exc}") from exc
+    bodies = (request.primary_body, request.secondary_body, *request.perturber_bodies)
+    try:
+        for body in bodies:
+            spice.get_gm(body)
+    except Exception as exc:
+        raise invalid_params_orbit_error(f"无法解析星历天体名称或 GM：{exc}") from exc
+    try:
         return RotatingPulsatingDynamics.from_ephemeris(
             spice=spice,
             epoch_et=epoch_et,
@@ -63,18 +82,15 @@ def _build_model(
             primary=request.primary_body,
             secondary=request.secondary_body,
             perturbers=request.perturber_bodies,
+            mu=request.mu,
             n_grid=request.ephemeris_grid_points,
         )
+    except ValueError as exc:
+        raise invalid_params_orbit_error(str(exc)) from exc
     except E2M2EError:
         raise
     except Exception as exc:
-        raise OrbitError(
-            "KERNEL_UNAVAILABLE",
-            f"星历内核或天体数据不可用：{exc}",
-            details={"error_type": type(exc).__name__},
-            status=ConvergenceState.FAILED,
-            cause=FailureCause.BACKEND_FAILURE,
-        ) from exc
+        raise tool_failure_orbit_error(exc, "KERNEL_UNAVAILABLE") from exc
 
 
 @mcp_exposed(request_model=TrajectoryOptimizationRequest)
@@ -130,30 +146,20 @@ def optimize_trajectory(
             specific_impulse_s=request.specific_impulse_s,
         )
         result = solver.solve()
+    except OrbitError:
+        raise
     except ConvexSolverUnavailableError as exc:
         raise OrbitError(
             "CONVEX_SOLVER_UNAVAILABLE",
             str(exc),
-            details={"error_type": type(exc).__name__},
+            details=exception_details(exc),
             status=ConvergenceState.FAILED,
             cause=FailureCause.BACKEND_FAILURE,
-        ) from exc
-    except ValueError as exc:
-        raise OrbitError(
-            "INVALID_PARAMS",
-            str(exc),
-            details={"error_type": type(exc).__name__},
-            status=ConvergenceState.FAILED,
-            cause=FailureCause.INVALID_INPUT,
         ) from exc
     except E2M2EError as exc:
-        raise OrbitError(
-            "E2M2E_ERROR",
-            str(exc),
-            details={"error_type": type(exc).__name__},
-            status=ConvergenceState.FAILED,
-            cause=FailureCause.BACKEND_FAILURE,
-        ) from exc
+        raise tool_failure_orbit_error(exc, "E2M2E_ERROR") from exc
+    except Exception as exc:
+        raise tool_failure_orbit_error(exc, "OPTIMIZATION_FAILED") from exc
     sundman_s = None
     sundman_tau = None
     if result.sundman_mapping is not None:
