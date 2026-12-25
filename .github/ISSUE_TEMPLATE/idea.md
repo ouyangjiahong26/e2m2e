@@ -1,27 +1,27 @@
 ---
 name: Idea
-about: 尚未承诺实施但有行动可能的想法
+about: An idea that is not committed to implementation but may lead to action
 title: [IDEA] 
 labels: "type/idea"
 assignees: ''
 ---
 
-<!-- 标题写作 [类型] 一句结果句。AI 生成时最前面加 [AI Generated]，即 [AI Generated][IDEA] 一句结果句。 -->
-<!-- 正文按 CONTRIBUTING.md 的正文写作约定写：各小标题下写成完整段落，同一篇内语言一致，细节不收折叠区。 -->
-<!-- 模板的 labels 字段在创建时自动打 type 标签，提交者没有打标权限时由维护者补打。area/* 由维护者按需补打。 -->
+<!-- Title format: [TYPE] one result sentence. AI generated titles add [AI Generated] first, for example [AI Generated][IDEA] one result sentence. -->
+<!-- Write the body per the body writing conventions in CONTRIBUTING.md: full paragraphs under each heading, one language per document, details outside folded sections. -->
+<!-- The labels field of the template applies the type label at creation. Maintainers add it when the submitter cannot label, and add area/* when needed. -->
 
-## 现状与机会
+## Current state and opportunity
 
-今天缺什么，谁会受益。
+What is missing today and who benefits.
 
-## 价值假设
+## Value hypothesis
 
-为什么值得做，怎么判断假设成立。
+Why it is worth doing and how to tell whether the hypothesis holds.
 
-## 待验证
+## To verify
 
-哪些问题回答了才能承诺实施。
+Which questions have to be answered before implementation can be committed.
 
-## 后续工作
+## Follow-up work
 
-可能的方向。没有就删掉这一节。
+Possible directions. Delete this section when there is none.

@@ -1,23 +1,23 @@
 ---
 name: Feature
-about: 新增功能或有意改变可观察行为
+about: Add a capability or intentionally change observable behavior
 title: [FEAT] 
 labels: "type/feature"
 assignees: ''
 ---
 
-<!-- 标题写作 [类型] 一句结果句。AI 生成时最前面加 [AI Generated]，即 [AI Generated][FEATURE] 一句结果句。 -->
-<!-- 正文按 CONTRIBUTING.md 的正文写作约定写：各小标题下写成完整段落，同一篇内语言一致，细节不收折叠区。 -->
-<!-- 模板的 labels 字段在创建时自动打 type 标签，提交者没有打标权限时由维护者补打。area/* 由维护者按需补打。 -->
+<!-- Title format: [TYPE] one result sentence. AI generated titles add [AI Generated] first, for example [AI Generated][FEATURE] one result sentence. -->
+<!-- Write the body per the body writing conventions in CONTRIBUTING.md: full paragraphs under each heading, one language per document, details outside folded sections. -->
+<!-- The labels field of the template applies the type label at creation. Maintainers add it when the submitter cannot label, and add area/* when needed. -->
 
-## 背景
+## Background
 
-现状是什么，为什么现状不够，谁受影响，关联的需求或场景。
+What the current state is, why it is not enough, who is affected, and the related requirement or scenario.
 
-## 期望
+## Expectation
 
-期望的行为与边界情况，包含判定是否满足期望的条件。
+The expected behavior and its edge cases, including the conditions that decide whether the expectation is met.
 
-## 边界
+## Boundaries
 
-与相邻功能的边界，即这次不打算做什么。
+The boundary with adjacent features, that is, what this change does not intend to do.

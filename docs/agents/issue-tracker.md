@@ -1,202 +1,124 @@
 # Issue tracker: GitHub
 
-本仓库的 issue 与任务要求存放在 GitHub，仓库为 `ouyangjiahong26/e2m2e`，所有
-操作使用 `gh` CLI（须先 `gh auth login`）。代码、issue、PR、CI 与 Release 都在
-GitHub。二进制资产仍在极狐的公开资产项目 `cislunarspace/e2m2e-assets`，
-`cspice-rs` 的 git 依赖仍在极狐的公开项目，两者只读保留。
+Issues and task requirements of this repository live on GitHub, in the repository `ouyangjiahong26/e2m2e`, and every operation uses the `gh` CLI, which requires `gh auth login` first. Code, issues, pull requests, CI, and releases are all on GitHub. Binary assets stay in the public asset project `cislunarspace/e2m2e-assets`, and the `cspice-rs` git dependency stays in its public project, both kept read-only.
 
-## 约定
+Issues, pull request titles and descriptions, review comments, release notes, and commit messages are written in English by default, see the default language section of `CONTRIBUTING.md`.
 
-- 创建 issue：`gh issue create -R ouyangjiahong26/e2m2e --title "..." --body-file <文件>`。
-  多行正文先写进临时文件，避开 shell 引号问题。套用 `.github/ISSUE_TEMPLATE/` 下
-  的模板时，模板的 `labels` 字段在创建时自动打 `type/*` 标签。不套模板时用
-  `--label "type/<类型>"` 显式打标。
-- AI 贡献标记：AI 提交的 issue 与 PR 标题以 `[AI Generated][<类型>]` 开头。类型
-  标签、`[BREAKING]` 的加法与各处的分类约定见 `CONTRIBUTING.md` 的标签体系
-  统一表，本文件不重复枚举。提交标题不加这个标记，评论不写署名。
-- 读取 issue：`gh issue view <编号> -R ouyangjiahong26/e2m2e --comments`。
-- 列出 issue：`gh issue list -R ouyangjiahong26/e2m2e --state open --limit 200 --json number,title,labels`。
-- 评论 issue：`gh issue comment <编号> -R ouyangjiahong26/e2m2e --body-file <文件>`。
-- 添加与移除标签：`gh issue edit <编号> -R ouyangjiahong26/e2m2e --add-label "ready-for-agent"`，
-  移除用 `--remove-label`。GitHub 没有互斥的 scoped label，状态标签由下面的
-  Projects 承载，不靠标签互斥。
-- 关闭与重开：先 `gh issue comment` 写结论评论，再 `gh issue close <编号> -R ouyangjiahong26/e2m2e --reason completed`
-  或 `--reason "not planned"`。重开用 `gh issue reopen <编号>`。
+## Conventions
 
-从 `git remote -v` 推导仓库，`gh` 在 clone 内运行时自动识别。脚本化场景仍建议
-显式写 `-R ouyangjiahong26/e2m2e`。
+- Create an issue with `gh issue create -R ouyangjiahong26/e2m2e --title "..." --body-file <file>`. Write a multi-line body into a temporary file first to avoid shell quoting problems. When the body uses a template under `.github/ISSUE_TEMPLATE/`, the `labels` field of the template applies the `type/*` label at creation. Without a template, add the label explicitly with `--label "type/<type>"`.
+- AI contribution marker: issues and pull requests submitted by AI start their title with `[AI Generated][<type>]`. Type tags, the addition of `[BREAKING]`, and the classification conventions are described in the unified table of the Label taxonomy section in `CONTRIBUTING.md`, and this file does not repeat them. Commit titles do not carry the marker and comments do not carry a signature.
+- Read an issue with `gh issue view <number> -R ouyangjiahong26/e2m2e --comments`.
+- List issues with `gh issue list -R ouyangjiahong26/e2m2e --state open --limit 200 --json number,title,labels`.
+- Comment on an issue with `gh issue comment <number> -R ouyangjiahong26/e2m2e --body-file <file>`.
+- Add and remove labels with `gh issue edit <number> -R ouyangjiahong26/e2m2e --add-label "ready-for-agent"`, and remove them with `--remove-label`. GitHub has no mutually exclusive scoped labels, so status labels are carried by the Projects below instead of by label exclusivity.
+- Close and reopen: first write the conclusion comment with `gh issue comment`, then run `gh issue close <number> -R ouyangjiahong26/e2m2e --reason completed` or `--reason "not planned"`. Reopen with `gh issue reopen <number>`.
 
-GitHub 的 issue 与 PR 共用一套编号序列。`#42` 既可能是 issue 也可能是 PR，
-`gh issue view 42` 查不到 PR，`gh pr view 42` 查不到 issue。迁移自极狐的编号
-不是连续对应的，引用旧编号时以 CHANGELOG 段落里的 issue 号为准。
+Derive the repository from `git remote -v`. `gh` recognizes it automatically inside a clone, and scripted use should still write `-R ouyangjiahong26/e2m2e` explicitly.
 
-## PR 作为分诊渠道
+GitHub issues and pull requests share one numbering sequence. `#42` may be either an issue or a pull request, `gh issue view 42` cannot find a pull request, and `gh pr view 42` cannot find an issue. Numbers migrated from the previous platform are not consecutive, so when you cite an old number use the issue number in the changelog paragraph.
 
-PR 作为请求渠道：是。外部 PR 与 issue 走相同的标签与状态，用 `gh pr` 等价命令：
+## Pull requests as a triage channel
 
-- 读取 PR：`gh pr view <编号> -R ouyangjiahong26/e2m2e --comments`，看 diff 用 `gh pr diff <编号>`。
-- 列出待分诊的外部 PR：`gh pr list -R ouyangjiahong26/e2m2e --state open --json number,author,title`，
-  按作者与仓库成员关系人工过滤。
-- 评论、打标签、关闭：`gh pr comment`、`gh pr edit --add-label`、`gh pr close`。
+Pull requests as a request channel: yes. External pull requests use the same labels and states as issues, with the equivalent `gh pr` commands:
 
-## PR 评审 bot 约定
+- Read a pull request with `gh pr view <number> -R ouyangjiahong26/e2m2e --comments`, and read the diff with `gh pr diff <number>`.
+- List external pull requests waiting for triage with `gh pr list -R ouyangjiahong26/e2m2e --state open --json number,author,title`, then filter by author and repository membership by hand.
+- Comment, label, and close with `gh pr comment`, `gh pr edit --add-label`, and `gh pr close`.
 
-PR 由用户名为 `cislunarspace-bot` 的评审 bot 评审。它提交一条 GitHub review，
-状态取 `APPROVED` 或 `CHANGES_REQUESTED`，另发一条结论评论，第一行非空内容是
-`## 结论`，标题行之后的第一行非空内容是摘要行，通过时写 `可以合并。`，阻塞时
-写 `改掉 N 条<分项>后可合并。`，分项按阻塞项与应改项分别计数，例如
-`改掉 1 条阻塞、1 条应改后可合并。`，只有一类时写 `改掉 2 条阻塞后可合并。` 或
-`改掉 1 条应改后可合并。`。逐条意见按条目写在线程里，前缀为 `阻塞项`、
-`应改项` 或 `建议`。正确性、安全与接口约定类缺陷用 `阻塞项`，约定、缺测试与
-回归类用 `应改项`，两类都阻塞合并，`建议` 不阻塞。线程回复不参与结论判定。
+## Pull request review bot conventions
 
-判定以 review 为准，不以评论时间为准，原因是评论不带 head 绑定，review 带
-`commit_id`。规则：
+Pull requests are reviewed by the review bot whose user name is `cislunarspace-bot`. It submits one GitHub review whose state is `APPROVED` or `CHANGES_REQUESTED`, and it posts one conclusion comment whose first non-empty line is `## 结论`. The first non-empty line after that heading is the summary line. On approval it reads `可以合并。`, and when it blocks it reads `改掉 N 条<items>后可合并。`, where the items are counted separately for blocking items and required changes, for example `改掉 1 条阻塞、1 条应改后可合并。`. With only one category it reads `改掉 2 条阻塞后可合并。` or `改掉 1 条应改后可合并。`. Individual comments are written in threads with the prefixes `阻塞项`, `应改项`, or `建议`. Correctness, security, and interface convention defects use `阻塞项`, convention, missing test, and regression findings use `应改项`, both categories block the merge, and `建议` does not block. Thread replies do not take part in the conclusion.
 
-- 只认 bot 用户名下的 review，`commit_id` 等于 PR 当前 head。
-- 评审线程里的回复是正文为空的 `COMMENTED` review，不带结论，判定时略去。
-- 其余 review 不论正文都算数，按提交顺序取最后一条，状态为 `APPROVED` 才算批准。
-  后出现的 `CHANGES_REQUESTED` 或 `DISMISSED` 压过先前的批准。
+The verdict follows the review, not the comment time, because a comment carries no head binding while a review carries `commit_id`. The rules:
 
-判定脚本是 `ci/bot-review.sh`，CI 门禁与 `docs/agents/pr-status.sh` 都调用它：
+- Only reviews under the bot user name count, and their `commit_id` equals the current head of the pull request.
+- A reply in a review thread is a `COMMENTED` review with an empty body and no conclusion, so it is skipped.
+- Every other review counts regardless of its body. Take the last one in submission order, and only the state `APPROVED` counts as approval. A later `CHANGES_REQUESTED` or `DISMISSED` overrides an earlier approval.
+
+The verdict script is `ci/bot-review.sh`, called by the CI gate and by `docs/agents/pr-status.sh`:
 
 ```bash
-bash ci/bot-review.sh --pr <PR 编号> --head <head SHA> [--body] [--repo 所有者/仓库] [--bot 用户名]
+bash ci/bot-review.sh --pr <PR number> --head <head SHA> [--body] [--repo owner/repository] [--bot user name]
 bash ci/bot-review.sh --self-test
 ```
 
-`--body` 输出最后一条算数的 review 的正文。没有算数的 review 时输出为空。
-`--self-test` 用替身 `gh` 跑正反样例，不访问 GitHub。
+`--body` prints the body of the last review that counts. It prints nothing when no review counts.
+`--self-test` runs positive and negative cases against a stub `gh` and does not access GitHub.
 
-## 批准后启动 CI
+## Starting CI after approval
 
-`.github/workflows/review-gate.yml` 监听 `pull_request_review`，只接受
-`cislunarspace-bot` 对当前 head 的 `APPROVED`。它检出被批准的提交，用
-`ci/bot-review.sh` 确认最后一条算数的 review 仍是 `APPROVED` 且 head 未移动，
-再用 `gh workflow run ci.yml` 在 PR head 分支上派发检查。push 不启动 CI。
+`.github/workflows/review-gate.yml` listens to `pull_request_review` and accepts only an `APPROVED` review from `cislunarspace-bot` for the current head. It checks out the approved commit, uses `ci/bot-review.sh` to confirm that the last review that counts is still `APPROVED` and that the head has not moved, and then dispatches the checks with `gh workflow run ci.yml` on the pull request head branch. A push does not start CI.
 
-`ci.yml` 的 `workflow_dispatch` 接收 `pr_number` 与 `head_sha`。每个必需作业在
-checkout 之后调用 `.github/actions/require-bot-approval`，核对派发的 head 与当前
-head 一致、bot 对 `head_sha` 的最后一条算数 review 为 `APPROVED`。不一致或未批准
-时该作业失败。
+The `workflow_dispatch` of `ci.yml` receives `pr_number` and `head_sha`. Every required job calls `.github/actions/require-bot-approval` after checkout and verifies that the dispatched head equals the current head and that the last review that counts from the bot for `head_sha` is `APPROVED`. The job fails when they differ or when the approval is missing.
 
-派发运行的作业检查不进入 PR 的检查列表，也不满足规则集的必需检查。
-`report-checks` 在运行结束后为 `fmt`、`clippy`、`ruff`、`gates`、`tests-meta`、
-`typecheck`、`docs-check` 写同名提交状态，规则集按这七个上下文判定合并。Windows
-上的 Rust 测试只在标签上运行，不参与 PR 门禁。清单在 `.github/rulesets/main.json` 与 `ci.yml` 的 `report-checks`
-两处，由 `tests/_meta` 核对一致。
+Job checks of a dispatched run do not enter the check list of the pull request and do not satisfy the required checks of the ruleset. After the run ends, `report-checks` writes commit statuses with the same names for `fmt`, `clippy`, `ruff`, `gates`, `tests-meta`, `typecheck`, and `docs-check`, and the ruleset requires those seven contexts for merging. The Rust tests on Windows run on tags only and do not take part in the pull request gate. The list lives in `.github/rulesets/main.json` and in the `report-checks` job of `ci.yml`, and `tests/_meta` checks that both agree.
 
-## 合并约定
+## Merge convention
 
-合并方式：squash。`/merge-pr` 与 `/issue-pipeline` 先取调用参数，没给时读本行，
-两者都没有就用 squash。
+Merge method: squash. `/merge-pr` and `/issue-pipeline` take the call argument first, read this line when there is none, and fall back to squash when neither exists.
 
-`master` 由规则集 `.github/rulesets/main.json` 保护：禁止删除、禁止强推、要求
-线性历史、要求 PR 且一个批准、要求代码所有者批准、要求会话全部解决、只允许
-squash 合并，并要求上面七个必需检查通过。规则集由仓库管理员在 Settings 的
-Rules 页面按该文件配置，改文件之后同步线上。
+`master` is protected by the ruleset `.github/rulesets/main.json`: no deletion, no force push, linear history, a pull request with one approval, code owner approval, all conversations resolved, squash merging only, and the seven required checks above. The repository administrator configures the ruleset on the Settings Rules page according to that file and synchronizes the online ruleset after changing the file.
 
-squash 提交标题用 conventional commits 的单行格式，形如
-`docs(agents): 补发布与合并约定（#1012）`，末尾用全角括号附关联编号，标题不
-使用破折号。标题之外写 body 时按 `CONTRIBUTING.md` 的正文写作约定。GitHub 缺省
-的 squash 提交信息取 PR 标题，PR 标题以 `[类型]` 意图标签开头，AI 提交时最前面
-还有 `[AI Generated]`，都不符合本节约定的标题格式。合并时要在 squash 提交信息
-里显式改写，不能沿用 PR 标题。
+The squash commit title uses the single-line conventional commits format. English titles attach the related number in half-width parentheses at the end, for example `docs(agents): document language defaults (#1012)`, and Chinese titles keep full-width parentheses. The title does not use an em dash. A body under the title follows the body writing conventions in `CONTRIBUTING.md`. The default squash commit message of GitHub takes the pull request title, which starts with the `[type]` intent tag and, for AI submissions, with `[AI Generated]` in front of it, so neither matches the title format of this section. Rewrite the squash commit message explicitly at merge time instead of reusing the pull request title.
 
-## 当技能说“发布到 issue tracker”时
+## When a skill says "publish to the issue tracker"
 
-创建一个 GitHub issue。
+Create a GitHub issue.
 
-## 当技能说“获取相关工单”时
+## When a skill says "fetch the relevant ticket"
 
-运行 `gh issue view <编号> -R ouyangjiahong26/e2m2e --comments`。
+Run `gh issue view <number> -R ouyangjiahong26/e2m2e --comments`.
 
-## 工作状态
+## Work status
 
-工作状态由绑定本仓库的 GitHub Project 承载，看板字段 `Status` 取七态，
-与 issue 的开合自动对应：
+Work status is carried by the GitHub Project bound to this repository. The board field `Status` takes seven values that correspond automatically to the open or closed state of an issue:
 
-| 状态 | 含义 |
+| Status | Meaning |
 | --- | --- |
-| `Inbox` | 新到，待分诊。重开的 issue 回到这里 |
-| `Backlog` | 已确认，未排期 |
-| `Ready` | 已排期，可开工 |
-| `In progress` | 实现中 |
-| `In review` | 等 PR 评审 |
-| `Done` | 完成，issue 随之关闭 |
-| `No action` | 不处理，issue 随之关闭 |
+| `Inbox` | new, waiting for triage. A reopened issue returns here |
+| `Backlog` | confirmed, not scheduled |
+| `Ready` | scheduled, work can start |
+| `In progress` | being implemented |
+| `In review` | waiting for pull request review |
+| `Done` | finished, the issue is closed |
+| `No action` | not handled, the issue is closed |
 
-`Done` 与 `No action` 是终态，分别对应 `completed` 与 `not planned` 两种关闭
-原因。优先级用 `Priority` 字段的 `P0` 到 `P3`，可不设。需要时间锚点时用 issue
-的 due date。
+`Done` and `No action` are terminal states that correspond to the `completed` and `not planned` close reasons. Priority uses the `Priority` field from `P0` to `P3` and may stay unset. Use the issue due date when a time anchor is needed.
 
-`ready-for-agent`、`ready-for-human`、`needs-triage`、`needs-info` 分诊标签继续
-使用，记录一项工作交给谁、卡在谁那里，与 `Status` 正交。`Status` 的 `Ready`
-表达可开工，`ready-for-agent` 表达由 agent 开工，二者并存不冲突。
+The triage labels `ready-for-agent`, `ready-for-human`, `needs-triage`, and `needs-info` stay in use. They record who a piece of work goes to and where it is blocked, orthogonal to `Status`. `Ready` in `Status` means work can start, `ready-for-agent` means an agent starts it, and the two coexist without conflict.
 
-Project 未配置时以 issue 的开合与分诊标签为准，不因为没有看板而停在分诊。
+When no Project is configured, the open or closed state of the issue and the triage labels are authoritative, and triage does not stop for the lack of a board.
 
-## 发布说明
+## Release notes
 
-GitHub Release 的正文不能直接用自动生成的 notes，Agent 必须重写发布说明，写法
-遵循 `CONTRIBUTING.md` 的正文写作约定。tag 触发的工作流会用
-`docs/releases/<tag>.md` 创建或更新 Release 并读回核验正文逐字相同
-（`ci/release/publish.py`），因此发版说明以仓库里的源文件为准：
+The body of a GitHub Release cannot be the automatically generated notes. The agent has to rewrite the release notes, following the body writing conventions in `CONTRIBUTING.md`. The tag workflow creates or updates the Release from `docs/releases/<tag>.md` and reads it back to verify that the body is identical to the source file, in `ci/release/publish.py`, so the source file in the repository is authoritative:
 
-1. 受众是升级到本版本的调用方。他们最关心三件事：有什么新能力、升级会不会
-   破坏现有代码、坏了改哪里。开头一段交代版本主题并指路。小标题用英文，取
-   `CONTRIBUTING.md` 标签体系统一表的发布说明小标题列，`BREAKING` 置最前，
-   其后依次 `FEAT`、`FIX`、`CLEANUP`、`DOC`、`TEST`，用到的才出现。破坏性
-   变更只进 `BREAKING`，不在其他节重复。
-2. 中英双语，一个正文里两块。版本节头之后先写中文块，以粗体行 `**中文**` 起始，
-   空行后 `---`，再空行，以粗体行 `**English**` 起始写英文块。kind 小标题在两个
-   语言块内各写一次，语言名用粗体行而不是标题。两块覆盖同一组事实与条目，
-   一一对应，数值、符号名与引用完全一致。
-3. 发布说明是 CHANGELOG 对应节的提炼稿，不是逐字照搬。事实以 CHANGELOG 为准，
-   不虚构、不改数值。
-4. 条目末尾附编号：issue 号照抄 CHANGELOG 条目段尾的既有引用，PR 号按内容对应
-   取得，写法为条目末尾一个括号内按数字升序列出 issue 与 PR 编号，例如
-   `(#725, #762)`。无法确证对应关系的条目宁缺 PR 号、不得猜。
-5. 节尾追加空行、`---`、空行与
-   `**Full Changelog**: https://github.com/ouyangjiahong26/e2m2e/compare/<上一版本>...<本版本>`。
+1. The audience is the caller who upgrades to this version. They care about three things: what new capabilities exist, whether the upgrade breaks their code, and where to look when something breaks. The opening paragraph states the theme of the version and points to the sections. Headings are English and taken from the release note heading column of the unified table in the Label taxonomy section of `CONTRIBUTING.md`, with `BREAKING` first, then `FEAT`, `FIX`, `CLEANUP`, `DOC`, and `TEST`, keeping only the ones that are used. Breaking changes go only into `BREAKING` and are not repeated in other sections.
+2. The body is bilingual with two blocks in one file. After the version heading comes the English block, starting with the bold line `**English**`, then a blank line, `---`, another blank line, and the Chinese block starting with the bold line `**中文**`. The kind headings are written once inside each language block, and the language names are bold lines rather than headings. The two blocks cover the same facts and entries one to one, with identical numbers, symbol names, and references.
+3. The release notes are a condensed version of the matching changelog section, not a verbatim copy. The facts follow the changelog, without inventing anything and without changing numbers.
+4. Entries end with their numbers: issue numbers are copied from the existing references at the end of the changelog entry, and pull request numbers are taken by content. The form is one parenthesis at the end of the entry listing issue and pull request numbers in ascending order, for example `(#725, #762)`. An entry whose correspondence cannot be confirmed omits the pull request number rather than guessing.
+5. The section ends with a blank line, `---`, a blank line, and `**Full Changelog**: https://github.com/ouyangjiahong26/e2m2e/compare/<previous version>...<this version>`.
 
-起草时复制 `docs/releases/TEMPLATE.md` 改名为 `vX.Y.Z.md`，不要把模板文件当作正文上传。
+Draft by copying `docs/releases/TEMPLATE.md` to `vX.Y.Z.md`, and never upload the template file as the body.
 
-禁止把 PR 列表、commit 列表或自动生成的 notes 当作最终发布说明。
+Never use a pull request list, a commit list, or automatically generated notes as the final release notes.
 
-Release 附 wheel，公开 PyPI 上也发布同一组 wheel。二进制资产（CSPICE 包、SPICE
-内核、calcephpy 预编译 wheel、catalog 基线 zip）仍在公开资产项目
-`cislunarspace/e2m2e-assets` 的 generic 包仓库：`kernels/v2`、
-`cspice/v1`、`calcephpy/v1`、`data-baseline/<版本>`。匿名下载经 API 路径
-`https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/<包>/<版本>/<文件>`。
+The Release attaches the wheels, and the same set of files is published on public PyPI. Binary assets, the CSPICE package, SPICE kernels, the calcephpy prebuilt wheel, and the catalog baseline zip, stay in the generic package repository of the public asset project `cislunarspace/e2m2e-assets`: `kernels/v2`, `cspice/v1`, `calcephpy/v1`, and `data-baseline/<version>`. Anonymous download goes through the API path `https://jihulab.com/api/v4/projects/cislunarspace%2Fe2m2e-assets/packages/generic/<package>/<version>/<file>`.
 
-## Wayfinding 操作
+## Wayfinding operations
 
-被 `/wayfinder` 使用。地图是一个 issue，其下挂子 issue 作为工单。
+Used by `/wayfinder`. The map is an issue with child issues as tickets.
 
-- 地图：一个带 `wayfinder:map` 标签的 issue，承载 Notes、Decisions-so-far 与 Fog
-  三段正文。`gh issue create -R ouyangjiahong26/e2m2e --label wayfinder:map`。
-- 子工单：一个 issue，链接到地图正文的 task list，并在正文顶部放
-  `Part of #<地图编号>`。标签 `wayfinder:<type>`，取 `research`、`prototype`、
-  `grilling` 或 `task`。认领后指派给驱动的开发者。
-- 阻塞：GitHub 的 issue 依赖关系。加边用
-  `gh api graphql -f query='mutation { addBlockedBy(input: {issueId: "<子issue节点ID>", blockingIssueId: "<阻塞方节点ID>"}) { issue { id } } }'`。
-  节点 ID 由 `gh issue view <编号> --json id --jq .id` 取得。查边用
-  `gh issue view <编号> --json issues` 之外的方式读依赖，或用 graphql 的
-  `blockedBy` 字段。依赖关系不可用时，在地图正文写 `Blocked by: #<编号>` 行，
-  以文本为准。
-- 前沿查询：列出地图正文 task list 中未关闭的子工单，丢弃有未关闭阻塞方或有
-  指派人的。按地图中的顺序，第一个胜出。
-- 认领：`gh issue edit <编号> -R ouyangjiahong26/e2m2e --add-assignee @me`，
-  这是会话的第一次写操作。
-- 解决：`gh issue comment <编号> -R ouyangjiahong26/e2m2e --body-file <文件>`，
-  然后 `gh issue close <编号>`，然后在地图的 Decisions-so-far 中追加一条上下文
-  指针，写结论摘要与链接。
+- Map: an issue with the `wayfinder:map` label whose body carries the three sections Notes, Decisions-so-far, and Fog. Create it with `gh issue create -R ouyangjiahong26/e2m2e --label wayfinder:map`.
+- Child ticket: an issue linked to the task list in the map body, with `Part of #<map number>` at the top of its body. The label is `wayfinder:<type>`, one of `research`, `prototype`, `grilling`, or `task`. After claiming, assign it to the driving developer.
+- Blocking: GitHub issue dependencies. Add an edge with `gh api graphql -f query='mutation { addBlockedBy(input: {issueId: "<child issue node id>", blockingIssueId: "<blocking issue node id>"}) { issue { id } } }'`. Get the node id from `gh issue view <number> --json id --jq .id`. Read the edges through the `blockedBy` field of the GraphQL API rather than `gh issue view <number> --json issues`. When dependencies are unavailable, write a `Blocked by: #<number>` line in the map body and treat the text as authoritative.
+- Frontier query: list the open child tickets in the task list of the map body, drop the ones with an open blocker or an assignee, and take the first one in the order of the map.
+- Claim: `gh issue edit <number> -R ouyangjiahong26/e2m2e --add-assignee @me`, which is the first write operation of the session.
+- Resolve: `gh issue comment <number> -R ouyangjiahong26/e2m2e --body-file <file>`, then `gh issue close <number>`, then append a context pointer to Decisions-so-far in the map body with a summary of the conclusion and a link.
 
-## 预览环境
+## Preview environment
 
-`qa-loop` 与 `issue-pipeline` 从这里取产品验证的地址。本仓库没有按 PR 的预览
-部署，URL 模板、读取命令、健康检查与构建标识均未配置。
+`qa-loop` and `issue-pipeline` take the address for product verification from here. This repository has no per-pull-request preview deployment, and the URL template, read command, health check, and build identifier are all unconfigured.
 
-没有预览环境时，`qa-loop` 无法完成验证，`issue-pipeline` 遇到需要产品验证的
-改动会停在停止点 6，由人验证。
+Without a preview environment, `qa-loop` cannot complete verification, and `issue-pipeline` stops at stop point 6 for a change that needs product verification, leaving it to a human.
