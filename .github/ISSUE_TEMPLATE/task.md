@@ -1,27 +1,27 @@
 ---
 name: Task
-about: 明确的非 Feature、非 Bug 工作
+about: Explicit work that is neither a feature nor a bug
 title: [TASK] 
 labels: "type/task"
 assignees: ''
 ---
 
-<!-- 标题写作 [类型] 一句结果句。AI 生成时最前面加 [AI Generated]，即 [AI Generated][TASK] 一句结果句。 -->
-<!-- 正文按 CONTRIBUTING.md 的正文写作约定写：各小标题下写成完整段落，同一篇内语言一致，细节不收折叠区。 -->
-<!-- 模板的 labels 字段在创建时自动打 type 标签，提交者没有打标权限时由维护者补打。area/* 由维护者按需补打。 -->
+<!-- Title format: [TYPE] one result sentence. AI generated titles add [AI Generated] first, for example [AI Generated][TASK] one result sentence. -->
+<!-- Write the body per the body writing conventions in CONTRIBUTING.md: full paragraphs under each heading, one language per document, details outside folded sections. -->
+<!-- The labels field of the template applies the type label at creation. Maintainers add it when the submitter cannot label, and add area/* when needed. -->
 
-## 背景与范围
+## Background and scope
 
-要完成的工作是什么，范围到哪里为止。
+What the work is and where its scope ends.
 
-## 完成判据与成果
+## Completion criteria and deliverable
 
-做到什么程度算完成，成果是什么。
+What counts as done and what the deliverable is.
 
-## 已有信息
+## Existing information
 
-相关讨论、文件或上下文。没有就删掉这一节。
+Related discussion, files, or context. Delete this section when there is none.
 
-## 待决定
+## Open decisions
 
-需要先定下来的选择。没有就删掉这一节。
+The choices that have to be settled first. Delete this section when there is none.

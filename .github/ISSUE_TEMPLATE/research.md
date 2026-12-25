@@ -1,27 +1,27 @@
 ---
 name: Research
-about: 形成结论、证据或决策的工作
+about: Work that produces a conclusion, evidence, or a decision
 title: [RESEARCH] 
 labels: "type/research"
 assignees: ''
 ---
 
-<!-- 标题写作 [类型] 一句结果句。AI 生成时最前面加 [AI Generated]，即 [AI Generated][RESEARCH] 一句结果句。 -->
-<!-- 正文按 CONTRIBUTING.md 的正文写作约定写：各小标题下写成完整段落，同一篇内语言一致，细节不收折叠区。 -->
-<!-- 模板的 labels 字段在创建时自动打 type 标签，提交者没有打标权限时由维护者补打。area/* 由维护者按需补打。 -->
+<!-- Title format: [TYPE] one result sentence. AI generated titles add [AI Generated] first, for example [AI Generated][RESEARCH] one result sentence. -->
+<!-- Write the body per the body writing conventions in CONTRIBUTING.md: full paragraphs under each heading, one language per document, details outside folded sections. -->
+<!-- The labels field of the template applies the type label at creation. Maintainers add it when the submitter cannot label, and add area/* when needed. -->
 
-## 问题
+## Question
 
-要回答的核心问题是什么，为什么现在需要答案。
+What the core question is and why the answer is needed now.
 
-## 证据标准
+## Evidence standard
 
-什么样的结果算回答了问题。
+What kind of result counts as answering the question.
 
-## 成果形式
+## Deliverable form
 
-结论以文档、数据表还是一段叙述给出。
+Whether the conclusion is delivered as a document, a data table, or a narrative.
 
-## 后续工作
+## Follow-up work
 
-可能的后续工作。没有就删掉这一节。
+Possible follow-up work. Delete this section when there is none.

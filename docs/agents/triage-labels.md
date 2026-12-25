@@ -9,7 +9,7 @@
 | `bug`            | `type/bug`          | 有东西坏了   |
 | `enhancement`    | `type/feature`      | 新功能或改进 |
 
-`type/idea`、`type/research`、`type/task` 是分类轴的任务型取值，本身已表达分类，分诊时保持原 `type/*` 不变。每个分诊过的 issue 恰好带一个 `type/*` 标签即满足分类角色要求，与 `CONTRIBUTING.md` 标签体系一节的约定一致。
+`type/idea`、`type/research`、`type/task` 是分类轴的任务型取值，本身已表达分类，分诊时保持原 `type/*` 不变。每个分诊过的 issue 恰好带一个 `type/*` 标签即满足分类角色要求，与 `CONTRIBUTING.md` 的 Label taxonomy 一节的约定一致。
 
 状态角色：
 | 本技能集内的标签   | 本 tracker 中的标签  | 含义                               |

@@ -1,6 +1,6 @@
 """技术文本的用词检查：生活化比喻、管理与流程语汇和术语表弃用的写法（issue #933）。
 
-判据见 AGENTS.md 的写作要求与 CONTRIBUTING.md 的正文写作约定：技术文本不用生活化
+判据见 AGENTS.md 的写作要求与 CONTRIBUTING.md 的 Body writing conventions：技术文本不用生活化
 比喻，概念按 GLOSSARY.md 的术语用词，必要时直接叙述技术关系。词表是独立数据文件
 ``scripts/doc_style_terms.json``，每条给出不再使用的词、按语境区分的技术替代与一句
 说明，准入规则写在文件的 ``policy`` 里。

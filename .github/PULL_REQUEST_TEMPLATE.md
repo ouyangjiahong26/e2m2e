@@ -1,19 +1,19 @@
-<!-- 标题写作 [类型] 一句结果句。AI 生成时最前面加 [AI Generated]，破坏性变更在类型标签之后加 [BREAKING]。类型取 [FEAT]、[FIX]、[DOCS]、[TEST]、[REFACTOR]、[CHORE]、[STYLE] 七个，与 CONTRIBUTING.md 标签体系统一表的标题标签列一致。 -->
-<!-- 进评审的 PR 至少关联一个同仓库 issue：修复与功能类写 Closes #NN，仅关联写 Related to #NN，纯文档小修可不挂。kind/* 与 area/* 标签由维护者打。 -->
-<!-- 正文按 CONTRIBUTING.md 的正文写作约定写：各小标题写成完整段落，同一篇内语言一致，结构视图可以用代码块或表格，细节不收折叠区。 -->
+<!-- Title format: [TYPE] one result sentence. AI generated titles add [AI Generated] first, and a breaking change adds [BREAKING] after the type tag. The type is one of [FEAT], [FIX], [DOCS], [TEST], [REFACTOR], [CHORE], [STYLE], matching the title tag column of the unified table in the Label taxonomy section of CONTRIBUTING.md. -->
+<!-- A pull request that enters review links at least one issue in this repository: write Closes #NN for a fix or a feature, Related to #NN for a link without closing, and no issue for a small documentation-only change. Maintainers apply kind/* and area/* labels. -->
+<!-- Write the body per the body writing conventions in CONTRIBUTING.md: full paragraphs under each heading, one language per document, structural views in code blocks or tables, details outside folded sections. -->
 
-## 关联 issue
+## Related issue
 
-Closes #NN。仅关联不关闭写 Related to #NN。纯文档小修不挂 issue 时删掉本节。
+Closes #NN. Write Related to #NN for a link without closing. Delete this section for a small documentation-only change with no issue.
 
 ## Summary
 
-改动解决什么问题，为什么值得改，为什么采用这个方案，否决过哪些替代做法，实际改了什么。逻辑或算法用伪代码，运行时控制流用调用树，文件职责或目录调整用文件树，流程与数据流向用 mermaid，形状已存在、重点是变化时用 diff。纯文字改动写一段叙述即可。
+What problem the change solves, why it is worth changing, why this approach was chosen, which alternatives were rejected, and what actually changed. Use pseudocode for logic or algorithms, a call tree for runtime control flow, a file tree for file responsibilities or directory changes, mermaid for process and data flow, and a diff when the shape already exists and the change is the point. A pure text change is one paragraph of narrative.
 
 ## Evidence
 
-改动生效的证据，给 Before 与 After。视觉改动附截图，其余给测试命令与输出，或指出哪条测试以前失败、现在通过。
+Evidence that the change takes effect, with Before and After. Attach screenshots for a visual change, and otherwise give the test command with its output, or point out which test failed before and passes now.
 
 ## Merge Danger
 
-先说能否低成本回退，撤销代价高或不可逆的部分逐项点名。再写影响范围，包括公开接口、数据格式、下游调用方、部署与构建。纯文档改动写明不影响运行期即可。
+State first whether the change can be rolled back cheaply, then name every part whose reversal is expensive or irreversible. Then give the impact scope, including public interfaces, data formats, downstream callers, deployment, and build. A pure documentation change states that it does not affect runtime.
