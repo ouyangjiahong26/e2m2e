@@ -86,6 +86,8 @@ _PATCH_SAMPLING_DROP_NEAR_PERILUNE = "drop_near_perilune"
 #: Vertical 同属此病态：低振幅端面内与面外周期几乎重合，时间平移与面外
 #: 相位平移近似简并，按 Axial 同构的固定 vz0 修正与星历修正一律用固定
 #: 时间打靶。
+#: 周期倍化族 figure_eight 与 ring 同属此病态：成员为不稳定周期轨道，自由
+#: 时间打靶在 80 次上限内不收敛，固定时间下实测 5 到 14 次迭代收敛。
 _FIXED_TIME_ORBIT_TYPES = frozenset(
     {
         "halo",
@@ -98,6 +100,8 @@ _FIXED_TIME_ORBIT_TYPES = frozenset(
         "axial",
         "vertical",
         "resonant_orbit",
+        "figure_eight",
+        "ring",
     }
 )
 

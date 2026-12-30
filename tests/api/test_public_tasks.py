@@ -373,27 +373,42 @@ class TestTaskCallChains:
 
     @pytest.mark.spice
     @requires_spice
-    def test_period_doubled_family_returns_converged_response(self):
+    @pytest.mark.parametrize(
+        ("orbit_type", "north_south", "min_x0_km", "max_x0_km", "allowed_labels"),
+        [
+            (
+                "figure_eight",
+                1,
+                388900.0,
+                393000.0,
+                {"halo_l2_northern", "halo_l2_southern"},
+            ),
+            ("ring", 2, 426400.0, 430000.0, {"halo_l2_southern", "axial_l2"}),
+        ],
+    )
+    def test_period_doubled_family_returns_converged_response(
+        self, orbit_type, north_south, min_x0_km, max_x0_km, allowed_labels
+    ):
         """#821：周期倍化两族经 orbit_family_generation 全流程可用。"""
         response = design_orbit(
             _orbit_family_request(
-                orbit_type="figure_eight",
-                north_south=1,
-                min_x0_km=388900.0,
-                max_x0_km=393000.0,
+                orbit_type=orbit_type,
+                north_south=north_south,
+                min_x0_km=min_x0_km,
+                max_x0_km=max_x0_km,
                 n_orbits=2,
             )
         )
-        assert response.family_type == "figure_eight"
+        assert response.family_type == orbit_type
         assert response.status is ConvergenceState.CONVERGED
         assert response.requested_members == 2
         assert 1 <= response.generated_members <= response.requested_members
         assert all(member.orbit.closure_error < 1e-9 for member in response.members)
         assert all(
-            388900.0 <= float(member.orbit.states[0][0]) * CHAR_LENGTH_KM <= 393000.0
+            min_x0_km <= float(member.orbit.states[0][0]) * CHAR_LENGTH_KM <= max_x0_km
             for member in response.members
         )
-        assert set(response.taxonomy_labels) <= {"halo_l2_northern", "halo_l2_southern"}
+        assert set(response.taxonomy_labels) <= allowed_labels
 
     @pytest.mark.parametrize(
         ("orbit_type", "entry_name", "params", "expected_args"),
