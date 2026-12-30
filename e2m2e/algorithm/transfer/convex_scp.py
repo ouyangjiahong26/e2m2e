@@ -507,6 +507,12 @@ class ConvexSCPSolver:
         self,
         tau_nodes: npt.NDArray[np.float64],
     ) -> list[npt.NDArray[np.float64]]:
+        """返回各时间节点的天体位置，供最小距离约束使用。
+
+        天体位置始终调用 ``body_positions_rpf(tau, 1.0)`` 按高保真模型求值
+        （epsilon = 1.0），不随同伦参数 epsilon 混合摄动体。动力学在中间
+        同伦步使用混合模型，而安全约束对照真实星历位置检查，因此该取值是保守的。
+        """
         if self._min_distance is None:
             return []
         configured = self._min_distance.bodies
