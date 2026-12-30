@@ -184,7 +184,7 @@ Si e2m2e aide vos recherches, citez-le :
   title = {e2m2e: Earth to Moon, Moon to Earth Cislunar Toolset},
   author = {ouyangjiahong},
   url = {https://github.com/ouyangjiahong26/e2m2e},
-  version = {5.13.0},
+  version = {5.14.0},
   year = {2026},
 }
 ```
