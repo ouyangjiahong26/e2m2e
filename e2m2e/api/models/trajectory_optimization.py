@@ -35,12 +35,16 @@ class TrajectoryOptimizationRequest(_ApiModel):
     initial_state: list[float] = Field(
         min_length=6,
         max_length=6,
-        description="初始状态 [rho(3), drho/dtau(3)]，旋转脉动系无量纲",
+        description="初始状态 [rho(3), drho/dtau(3)]，旋转脉动系无量纲坐标，物理速度等于 "
+        "drho/dtau 乘以 velocity_unit_km_s(tau)（km/s），物理位置在 crtbp 与 bcrfbp "
+        "下等于 rho 乘以 length_unit_km（km），rpnbp 下乘以随时间变化的脉动长度尺度",
     )
     target_state: list[float] = Field(
         min_length=6,
         max_length=6,
-        description="目标状态 [rho(3), drho/dtau(3)]，旋转脉动系无量纲",
+        description="目标状态 [rho(3), drho/dtau(3)]，旋转脉动系无量纲坐标，物理速度等于 "
+        "drho/dtau 乘以 velocity_unit_km_s(tau)（km/s），物理位置在 crtbp 与 bcrfbp "
+        "下等于 rho 乘以 length_unit_km（km），rpnbp 下乘以随时间变化的脉动长度尺度",
     )
     time_of_flight: float = Field(
         gt=0.0,
@@ -51,7 +55,10 @@ class TrajectoryOptimizationRequest(_ApiModel):
     tolerance: float = Field(default=1e-5, gt=0.0, description="SCP 约束收敛容差")
     trust_region: float = Field(default=0.3, gt=0.0, description="初始 L1 信任域半径")
     max_delta_v: float | None = Field(
-        default=None, gt=0.0, description="单次脉冲速度增量上限，无量纲，impulsive 模式必填"
+        default=None,
+        gt=0.0,
+        description="单次脉冲速度增量上限，无量纲，impulsive 模式必填，物理速度增量等于"
+        "该值乘以 velocity_unit_km_s(tau)（km/s）",
     )
     max_thrust_n: float | None = Field(
         default=None, gt=0.0, description="最大推力 (N)，low_thrust 模式必填"
@@ -78,7 +85,10 @@ class TrajectoryOptimizationRequest(_ApiModel):
         default=1.0, gt=0.0, description="Sundman 加权有效距离在两主天体间的过渡指数 k"
     )
     min_distance_radius: float | None = Field(
-        default=None, gt=0.0, description="最小飞越距离 (无量纲)，None 表示不启用"
+        default=None,
+        gt=0.0,
+        description="最小飞越距离 (无量纲)，None 表示不启用，物理距离在 crtbp 与 bcrfbp "
+        "下等于该值乘以 length_unit_km（km），rpnbp 下乘以随时间变化的脉动长度尺度",
     )
     min_distance_bodies: list[str] | None = Field(
         default=None,
