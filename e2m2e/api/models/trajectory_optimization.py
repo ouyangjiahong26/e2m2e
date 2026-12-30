@@ -57,7 +57,7 @@ class TrajectoryOptimizationRequest(_ApiModel):
     max_delta_v: float | None = Field(
         default=None,
         gt=0.0,
-        description="单次脉冲速度增量上限，无量纲，impulsive 模式必填，物理速度增量等于 "
+        description="单次脉冲速度增量上限，无量纲，impulsive 模式必填，物理速度增量等于"
         "该值乘以 velocity_unit_km_s(tau)（km/s）",
     )
     max_thrust_n: float | None = Field(
