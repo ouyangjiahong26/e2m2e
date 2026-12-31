@@ -16,14 +16,7 @@ from api.request_helpers import orbit_family_request as _orbit_family_request
 from api.request_helpers import single_orbit_request as _orbit_design_request
 from api.request_helpers import transfer_design as _transfer
 from e2m2e.algorithm.results import FamilyGenerationResult
-from e2m2e.api import (
-    Catalog,
-    TimeFrameSystem,
-    default_tool_providers,
-    design_orbit,
-    mcp_tools,
-    tool_inventory,
-)
+from e2m2e.api import design_orbit
 from e2m2e.api.config import Config
 from e2m2e.api.models import (
     OrbitError,
@@ -662,7 +655,6 @@ class TestToolFailureExceptionDetails:
 
     def test_e2m2e_error_keeps_tool_code_with_exception_type(self, monkeypatch):
         import e2m2e.algorithm.design as design_module
-        from e2m2e.api.mcp import envelope
         from e2m2e.exceptions import RustExtensionUnavailableError
 
         def fail_design(*args, **kwargs):
@@ -671,11 +663,11 @@ class TestToolFailureExceptionDetails:
             )
 
         monkeypatch.setattr(design_module, "design_orbit", fail_design)
-        env = envelope.invoke_tool(design_orbit, {"kind": "orbit_design", "orbit_type": "dro"})
-        assert env["status"] == "error"
-        assert env["error"]["code"] == "DESIGN_FAILED"
-        assert "make dev" in env["error"]["message"]
-        assert env["error"]["details"] == {"exception": "RustExtensionUnavailableError"}
+        with pytest.raises(OrbitError) as exc_info:
+            design_orbit(_orbit_design_request(orbit_type="dro"))
+        assert exc_info.value.code == "DESIGN_FAILED"
+        assert "make dev" in exc_info.value.message
+        assert exc_info.value.details == {"exception": "RustExtensionUnavailableError"}
 
     @pytest.mark.parametrize(
         ("error_type", "expected_name"),
@@ -685,16 +677,16 @@ class TestToolFailureExceptionDetails:
         self, monkeypatch, error_type, expected_name
     ):
         import e2m2e.algorithm.design as design_module
-        from e2m2e.api.mcp import envelope
 
         def fail_design(*args, **kwargs):
             raise error_type("shape mismatch: (10, 3) vs (9, 3)")
 
         monkeypatch.setattr(design_module, "design_orbit", fail_design)
-        env = envelope.invoke_tool(design_orbit, {"kind": "orbit_design", "orbit_type": "dro"})
-        assert env["error"]["code"] == "DESIGN_FAILED"
-        assert env["error"]["details"] == {"exception": expected_name}
-        assert "shape mismatch" in env["error"]["message"]
+        with pytest.raises(OrbitError) as exc_info:
+            design_orbit(_orbit_design_request(orbit_type="dro"))
+        assert exc_info.value.code == "DESIGN_FAILED"
+        assert exc_info.value.details == {"exception": expected_name}
+        assert "shape mismatch" in exc_info.value.message
 
     def test_transfer_not_implemented_keeps_exception_type(self, monkeypatch):
         import e2m2e.algorithm.transfer as transfer_module
@@ -730,7 +722,6 @@ class TestToolFailureExceptionDetails:
 
     def test_exception_own_details_survive_rewrite(self, monkeypatch):
         import e2m2e.algorithm.design as design_module
-        from e2m2e.api.mcp import envelope
         from e2m2e.exceptions import E2M2EError
 
         class ContextBoom(E2M2EError):
@@ -740,9 +731,10 @@ class TestToolFailureExceptionDetails:
             raise ContextBoom("查询越界")
 
         monkeypatch.setattr(design_module, "design_orbit", fail_design)
-        env = envelope.invoke_tool(design_orbit, {"kind": "orbit_design", "orbit_type": "dro"})
-        assert env["error"]["code"] == "DESIGN_FAILED"
-        assert env["error"]["details"] == {
+        with pytest.raises(OrbitError) as exc_info:
+            design_orbit(_orbit_design_request(orbit_type="dro"))
+        assert exc_info.value.code == "DESIGN_FAILED"
+        assert exc_info.value.details == {
             "target": "MOON",
             "et": 1000.0,
             "exception": "ContextBoom",
@@ -750,7 +742,6 @@ class TestToolFailureExceptionDetails:
 
     def test_family_failure_keeps_algorithm_exception_details(self, monkeypatch):
         import e2m2e.algorithm.catalog_sweep as family_sweep
-        from e2m2e.api.mcp import envelope
         from e2m2e.exceptions import E2M2EError
 
         class FamilyContextBoom(E2M2EError):
@@ -760,18 +751,13 @@ class TestToolFailureExceptionDetails:
             raise FamilyContextBoom("族延拓失败")
 
         monkeypatch.setitem(family_sweep._ENTRIES, "halo", fail_family)
-        env = envelope.invoke_tool(
-            design_orbit,
-            {
-                "kind": "orbit_family",
-                "orbit_type": "halo",
-                "libration_point": 1,
-                "max_amplitude_km": 3000.0,
-            },
-        )
+        with pytest.raises(OrbitError) as exc_info:
+            design_orbit(
+                _orbit_family_request(orbit_type="halo", libration_point=1, max_amplitude_km=3000.0)
+            )
 
-        assert env["error"]["code"] == "FAMILY_GENERATION_FAILED"
-        assert env["error"]["details"] == {
+        assert exc_info.value.code == "FAMILY_GENERATION_FAILED"
+        assert exc_info.value.details == {
             "family": "halo",
             "attempt": 3,
             "exception": "FamilyContextBoom",
@@ -781,7 +767,6 @@ class TestToolFailureExceptionDetails:
         """响应约定校验失败属算法侧缺陷，不得报参数错误（#892）。"""
         import numpy as np
 
-        from e2m2e.api.mcp import envelope
         from e2m2e.data.types.orbit import Orbit
 
         # Result 自身只校验成员数与状态三元组，requested < generated 留给
@@ -805,53 +790,12 @@ class TestToolFailureExceptionDetails:
         import e2m2e.algorithm.catalog_sweep as family_sweep
 
         monkeypatch.setitem(family_sweep._ENTRIES, "halo", lambda *args, **kwargs: bad)
-        env = envelope.invoke_tool(
-            design_orbit,
-            {
-                "kind": "orbit_family",
-                "orbit_type": "halo",
-                "libration_point": 1,
-                "max_amplitude_km": 3000.0,
-            },
-        )
-        assert env["error"]["code"] == "FAMILY_GENERATION_FAILED"
-        assert env["error"]["details"]["exception"] == "ValidationError"
-
-
-class TestToolInventory:
-    """独立工具提供者的工具清单与能力边界。"""
-
-    def test_inventory_counts_seventeen_implemented_tools(self):
-        inventory = tool_inventory(default_tool_providers())
-        assert len(inventory) == 17
-        assert all(tool.status == "implemented" for tool in inventory)
-        assert not any(tool.name.startswith("spatiography_") for tool in inventory)
-
-    def test_duplicate_tool_name_is_rejected(self):
-        with pytest.raises(ValueError, match="工具名重复：design_orbit"):
-            tool_inventory((design_orbit, design_orbit))
-
-    def test_each_capability_keeps_its_domain(self):
-        names = {tool.name for tool in tool_inventory(default_tool_providers())}
-        assert {"design_orbit", "orbit_propagation", "control_orbit", "valid_ranges"} <= names
-        assert set(mcp_tools(design_orbit)) == {"design_orbit"}
-        assert set(mcp_tools(Catalog())) == {
-            "catalog_query",
-            "catalog_get",
-            "catalog_delete",
-            "catalog_tag",
-            "catalog_terminology",
-            "catalog_export",
-        }
-        assert set(mcp_tools(TimeFrameSystem())) == {
-            "synodic_to_j2000",
-            "j2000_to_synodic",
-            "j2000_to_eppr",
-            "eppr_to_j2000",
-            "gcrs_to_ebcrs",
-            "ebcrs_to_gcrs",
-        }
-        assert "spacetime_transform" not in names
+        with pytest.raises(OrbitError) as exc_info:
+            design_orbit(
+                _orbit_family_request(orbit_type="halo", libration_point=1, max_amplitude_km=3000.0)
+            )
+        assert exc_info.value.code == "FAMILY_GENERATION_FAILED"
+        assert exc_info.value.details["exception"] == "ValidationError"
 
 
 class TestTransferTopN:
@@ -974,7 +918,7 @@ class TestTransferTopN:
             initial_mass=1000.0,
             top_n=5,
         )
-        # MCP/JSON 序列化下新字段完整可读（模型往返逐字段相等）
+        # JSON 序列化下新字段完整可读（模型往返逐字段相等）
         revived = TransferDesignResponse.model_validate_json(response.model_dump_json())
         assert revived.candidates == response.candidates
 

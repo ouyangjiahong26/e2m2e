@@ -62,7 +62,7 @@ for event in result.maneuver_events:
 
 ## 长任务
 
-`transfer_design` 是 `design_orbit` 的长任务种类之一。经 MCP、CLI 或 sidecar 调用时在 worker 子进程里执行，取消即 kill 子进程。进程内调用是同步的，可以用 `progress_callback` 接收进度，形状为 `cb(fraction, message)`。
+`transfer_design` 是 `design_orbit` 的长任务种类之一。进程内调用是同步的，可以传 `progress_callback` 接收进度，形状为 `cb(fraction, message)`，回调失败不得中断计算。
 
 ## 失败处理
 

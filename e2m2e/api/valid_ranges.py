@@ -14,12 +14,10 @@ from .models import (
     RangeSpec,
     ValidRangesResponse,
 )
-from .tooling import mcp_exposed
 
 __all__ = ["valid_ranges"]
 
 
-@mcp_exposed
 def valid_ranges() -> ValidRangesResponse:
     """请求侧条件值域清单：design_orbit 与族生成的合法参数区间及离散选项，无参数。
 

@@ -51,7 +51,7 @@ GCRS 与 EBCRS 的两个请求使用 `positions`、对应方向的绝对儒略�
 - `states` 或 `positions` 至少包含一项。
 - 六维状态恰有 6 个元素，三维位置恰有 3 个元素。
 - 状态或位置数组必须与对应的时间数组等长。
-- 空批量、长度不一致或维数错误在请求模型处拒绝。经 CLI、MCP 或 sidecar 调用时报 `INVALID_PARAMS`。
+- 空批量、长度不一致或维数错误在请求模型处拒绝。
 
 ## 内核要求
 
@@ -65,7 +65,7 @@ GCRS 与 EBCRS 的两个请求使用 `positions`、对应方向的绝对儒略�
 
 ## 失败处理
 
-- 请求字段缺失、空批量、长度不一致或状态与位置维数错误：请求模型抛出 `ValidationError`，传输层映射为 `INVALID_PARAMS`。
+- 请求字段缺失、空批量、长度不一致或状态与位置维数错误：请求模型抛出 `ValidationError`。
 - 状态或位置来自算法层且形状非法：算法层报错，`TimeFrameSystem` 改写为 `TRANSFORM_FAILED`，`details` 带异常类型名。
 - 缺内核、历表文件不存在或历表不含时间星历：报 `TRANSFORM_FAILED`，`message` 给出缺失项，`details` 带异常类型名。
 - 缺 Rust 扩展或扩展符号：报 `TRANSFORM_FAILED`，`details.exception` 为 `RustExtensionUnavailableError`，按提示执行 `make dev`。

@@ -2,13 +2,13 @@
 
 e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。
 
-目标：设计一条地月 L2 Halo 轨道，读懂返回值，并知道同一个工具怎么从 Python、CLI、MCP 和 sidecar 调用。
+目标：设计一条地月 L2 Halo 轨道，读懂返回值，并知道从 Python 怎么调用。
 
 ## 前置
 
 按[安装](/guide/install.html)装好包并下载必需的 SPICE 内核。所有示例与公开工具都要求准备好内核环境。
 
-## 一条命令完成设计
+## 一次调用完成设计
 
 新建 `first_orbit.py`：
 
@@ -71,56 +71,6 @@ ranges = valid_ranges()
 print(ranges.design_orbit["halo"])
 ```
 
-## 同一个工具的四种调法
-
-四种入口共用同一份工具面，清单由 `tool_inventory(default_tool_providers())` 派生，没有第二份手写清单。
-
-```python
-from e2m2e.api import default_tool_providers, tool_inventory
-
-tools = tool_inventory(default_tool_providers())
-print(len(tools))
-for tool in tools:
-    print(tool.name, tool.request_model.__name__ if tool.request_model else "-")
-```
-
-### CLI
-
-```bash
-e2m2e design-orbit --request-json '{"kind":"orbit_design","shape":{"orbit_type":"halo","collinear_point":2,"amplitude":30000.0},"window":{"epoch":[2024,1,1,0,0,0.0],"duration":604800,"output_step":3600}}'
-```
-
-子命令名是工具名的下划线转连字符，普通请求模型按字段生成参数并转 `--kebab-case`，`design-orbit` 接受带 `kind` 的 `--request-json` 对象。返回是信封 JSON，外层固定有 `status`、`data`、`error` 与 `meta` 四个字段，成功时 `status` 为 `"ok"`，轨道是否收敛看 `data.status`。
-
-### MCP
-
-```bash
-uv pip install "e2m2e[mcp]"
-e2m2e mcp-serve
-```
-
-客户端配置示例：
-
-```json
-{
-  "mcpServers": {
-    "e2m2e": {
-      "command": "/path/to/venv/bin/e2m2e",
-      "args": ["mcp-serve"],
-      "cwd": "/path/to/e2m2e"
-    }
-  }
-}
-```
-
-### GUI sidecar
-
-```bash
-e2m2e serve-stdio
-```
-
-stdio 上按行收发 JSON 信封，大数组以二进制帧传输。二进制帧只有一份实现，在 `e2m2e/api/frames.py`。
-
 ## 下一步
 
 - 要把设计、预报、保持连成一条完整流程：[任务轨道全流程](/guide/orbit-design.html) 后接 [星历传播](/guide/propagation.html) 与 [轨道保持](/guide/station-keeping.html)。
@@ -133,7 +83,7 @@ stdio 上按行收发 JSON 信封，大数组以二进制帧传输。二进制�
 | --- | --- |
 | 报错说缺内核 | `SPICE_KERNEL_DIR` 是否指向含安装指南所列内核文件的目录 |
 | 报 `RustExtensionUnavailableError` | 源码环境是否执行过 `make dev` |
-| 返回 `INVALID_PARAMS` | 请求字段越界，`message` 里有字段与区间 |
+| 报 `ValidationError` 或 `INVALID_PARAMS` | 请求字段越界，`message` 里有字段与区间 |
 | 返回 `MAX_ITERATIONS` | 迭代上限，先降振幅或换修正方法 |
 
 更完整的错误码与处理见[排错](/guide/troubleshooting.html)。

@@ -17,9 +17,6 @@ from e2m2e.api import (
     J2000ToSynodicRequest,
     SynodicToJ2000Request,
     TimeFrameSystem,
-    default_tool_providers,
-    mcp_tools,
-    tool_inventory,
 )
 from e2m2e.api.models import OrbitError
 from e2m2e.data.constants import Datum
@@ -28,30 +25,6 @@ from e2m2e.status import ConvergenceState, FailureCause
 pytestmark = pytest.mark.interface
 
 _TIME_EPHEMERIS = os.path.join(SPICE_KERNEL_DIR, "de440t.bsp")
-
-
-def test_time_frame_system_is_independent_and_registers_six_tools() -> None:
-    system = TimeFrameSystem()
-    names = {
-        "synodic_to_j2000",
-        "j2000_to_synodic",
-        "j2000_to_eppr",
-        "eppr_to_j2000",
-        "gcrs_to_ebcrs",
-        "ebcrs_to_gcrs",
-    }
-    assert set(mcp_tools(system)) == names
-
-    inventory = {item.name: item for item in tool_inventory(default_tool_providers())}
-    assert names <= set(inventory)
-    assert "spacetime_transform" not in inventory
-    assert inventory["synodic_to_j2000"].request_model is SynodicToJ2000Request
-    assert inventory["j2000_to_synodic"].request_model is J2000ToSynodicRequest
-    assert inventory["j2000_to_eppr"].request_model is J2000ToEPPRRequest
-    assert inventory["eppr_to_j2000"].request_model is EPPRToJ2000Request
-    assert inventory["gcrs_to_ebcrs"].request_model is GCRSToEBCRSRequest
-    assert inventory["ebcrs_to_gcrs"].request_model is EBCRSToGCRSRequest
-    assert not inventory["synodic_to_j2000"].long_running
 
 
 def test_time_frame_system_does_not_load_kernels_during_construction(monkeypatch) -> None:

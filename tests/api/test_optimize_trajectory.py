@@ -10,12 +10,7 @@ from pydantic import ValidationError
 from scipy.integrate import solve_ivp
 
 from e2m2e.algorithm.dynamics.rotating_pulsating import RotatingPulsatingDynamics
-from e2m2e.api import (
-    OrbitError,
-    default_tool_providers,
-    optimize_trajectory,
-    tool_inventory,
-)
+from e2m2e.api import OrbitError, optimize_trajectory
 from e2m2e.api.models import (
     TrajectoryOptimizationRequest,
     TrajectoryOptimizationResponse,
@@ -94,15 +89,6 @@ def test_optimize_trajectory_crtbp_impulsive_returns_response():
     assert response.final_mass_kg is None
     assert len(response.homotopy_steps) >= 1
     assert np.max(np.abs(np.asarray(response.trajectory[-1]) - target_state)) < 1e-3
-
-
-def test_optimize_trajectory_registered_in_tool_inventory():
-    inventory = {info.name: info for info in tool_inventory(default_tool_providers())}
-    assert "optimize_trajectory" in inventory
-    info = inventory["optimize_trajectory"]
-    assert info.mcp_exposed
-    assert info.request_model is TrajectoryOptimizationRequest
-    assert not info.long_running
 
 
 def test_missing_convex_solver_maps_to_orbit_error(monkeypatch):

@@ -41,7 +41,7 @@
 - 转移：[transfer](/reference/api/e2m2e/algorithm/transfer/index.html)
 - 坐标：[coordinate](/reference/api/e2m2e/algorithm/coordinate/index.html)
 
-研究级能力不在工具面内，只经 `e2m2e.algorithm` 进程内调用，见[研究级能力](/guide/research.html)：
+研究级能力不在公开接口内，只经 `e2m2e.algorithm` 进程内调用，见[研究级能力](/guide/research.html)：
 
 - 不变环面与编队：[torus](/reference/api/e2m2e/algorithm/torus/index.html)、[proximity](/reference/api/e2m2e/algorithm/proximity/index.html)
 - 分类：[orbit_taxonomy](/reference/api/e2m2e/algorithm/orbit_taxonomy/index.html)
@@ -53,7 +53,6 @@
 3. 字段行给出类型、缺省值与说明。说明里的区间与单位是校验器的权威来源。
 4. 函数小节给出完整签名与文档字符串。
 
-## 值域与工具的机器可读清单
+## 值域
 
 - 请求字段区间：`valid_ranges()`，见[概念与约定](/guide/concepts.html)。
-- 工具清单：`tool_inventory(default_tool_providers())`，含请求模型与 `long_running` 标记。

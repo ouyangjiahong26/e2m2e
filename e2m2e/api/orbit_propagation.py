@@ -17,12 +17,10 @@ from .serialization import (
     result_triplet,
     tool_failure_orbit_error,
 )
-from .tooling import mcp_exposed
 
 __all__ = ["orbit_propagation"]
 
 
-@mcp_exposed(request_model=PropagationRequest)
 def orbit_propagation(
     request: PropagationRequest,
     *,

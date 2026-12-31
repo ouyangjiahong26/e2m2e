@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from e2m2e.api import default_tool_providers, mcp_tools, tool_inventory, valid_ranges
+from e2m2e.api import valid_ranges
 from e2m2e.api.models import (
     OrbitDesignTaskRequest,
     OrbitFamilySpec,
@@ -275,14 +275,8 @@ class TestValidRangesResponse:
             "sampling_mode": ["halo-segment"],
         }
 
-    def test_response_envelope_and_registration(self):
+    def test_response_status_and_message(self):
         response = valid_ranges()
         assert response.status is ConvergenceState.CONVERGED
         assert response.cause is FailureCause.NONE
         assert "条件值域" in response.message
-        # 注册在独立工具提供者上，CLI/MCP/sidecar 从同一清单派生
-        assert "valid_ranges" in set(mcp_tools(valid_ranges))
-        registered = [
-            item for item in tool_inventory(default_tool_providers()) if item.name == "valid_ranges"
-        ]
-        assert len(registered) == 1 and registered[0].status == "implemented"

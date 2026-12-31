@@ -9,7 +9,6 @@ from .catalog import Catalog
 from .config import Config
 from .models import ControlOrbitRequest, ControlOrbitResponse, OrbitError
 from .serialization import ephemeris_to_dict, tool_failure_orbit_error
-from .tooling import mcp_exposed
 
 __all__ = ["control_orbit"]
 
@@ -43,7 +42,6 @@ def _control_result_to_response(
     )
 
 
-@mcp_exposed(request_model=ControlOrbitRequest)
 def control_orbit(
     request: ControlOrbitRequest,
     *,

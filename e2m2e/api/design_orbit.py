@@ -69,6 +69,7 @@ from .models.family import (
     OrbitFamilyDetails,
     ResolvedOrbitFamilySpec,
 )
+from .progress import ProgressCallback, emit_progress
 from .serialization import (
     details_to_dict,
     ephemeris_to_dict,
@@ -78,7 +79,6 @@ from .serialization import (
     serialize_value,
     tool_failure_orbit_error,
 )
-from .tooling import ProgressCallback, emit_progress, mcp_exposed
 
 __all__ = ["design_orbit"]
 
@@ -1701,7 +1701,6 @@ def _run_relative_motion_task(
         raise tool_failure_orbit_error(exc, "RELATIVE_MOTION_FAILED") from exc
 
 
-@mcp_exposed(request_model=DesignOrbitRequest, long_running=True)
 def design_orbit(
     request: (
         DesignOrbitRequest

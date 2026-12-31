@@ -53,20 +53,11 @@ dependencies = [
 orbit-characterization = [
     "sympy>=1.12",
 ]
-# MCP 协议层（api/mcp）：部署 MCP 服务器时装。
-# anyio 显式声明（server 的线程池与 CLI 事件循环直接用它，不只是 mcp 传递依赖）。
-mcp = [
-    "mcp>=2.1.1",
-    "anyio>=4.14.2",
-]
 # 旋转脉动系同伦序列凸规划任务（optimize_trajectory）的凸求解器。
 convex = [
     "cvxpy>=1.6",
     "clarabel>=0.11",
 ]
-
-[project.scripts]
-e2m2e = "e2m2e.api.cli.main:main"
 
 [project.urls]
 Homepage = "https://github.com/ouyangjiahong26/e2m2e"
@@ -115,7 +106,7 @@ markers = [
     "force: 力模型：PointMass/third-body/SRP/drag 计算与配置",
     "data: 数据层：内核/帧/类型/IO/模板 + 坐标转换",
     "orchestration: 算法编排（层3）：族/转移/设计/校正/站保/流形",
-    "interface: 接口（层4）：公开入口/MCP/CLI/Pydantic 模型",
+    "interface: 接口（层4）：公开入口与 Pydantic 模型",
     "aux: 工具/辅助：logging/format/架构元测试",
 ]
 

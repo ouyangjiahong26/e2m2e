@@ -17,11 +17,9 @@
 
 e2m2e は、シスルナ空間のさまざまなタスクに必要なアルゴリズムを備えるシスルナ空間ツールセットです。シスルナ空間で行うタスクに必要なアルゴリズムと機能は、すべて e2m2e で見つけてタスクごとに組み合わせることができ、安定し、高い忠実度で実装されています。
 
-公開入口はタスクと機能ごとに独立しています。軌道設計には `design_orbit`、軌道伝播には `orbit_propagation`、軌道維持には `control_orbit`、時空変換には `TimeFrameSystem`、軌道カタログには `Catalog` を使用します。同じツール群は CLI、MCP、GUI sidecar からも使えます。四つの入口は同じツール一覧とリクエストモデルを共有するため、引数の説明を別々に維持する必要はありません。
-
 ## 適用範囲
 
-Python プログラム、コマンドライン、MCP クライアントからシスルナ空間のタスクに必要なアルゴリズムを呼び出す開発者を対象とします。主な機能は次のとおりです。
+Python プログラムからシスルナ空間のタスクに必要なアルゴリズムを呼び出す開発者を対象とします。主な機能は次のとおりです。
 
 - CR3BP の軌道設計と軌道ファミリの生成。Halo、NRHO、DRO、Lyapunov、Lissajous、低月軌道、地球近傍軌道の各タイプを含みます。
 - エフェメリス補正、軌道伝播、状態遷移行列、イベント検出、高精度の力モデル。
@@ -105,8 +103,6 @@ print(orbit.initial_state)
 | 軌道維持 | `control_orbit` |
 | 座標と時空の変換 | `TimeFrameSystem` |
 
-完全なツール一覧は `tool_inventory(default_tool_providers())` が生成します。呼び出し側で固定の一覧を複製しないでください。ツールのリクエストモデルは CLI のヘルプと MCP スキーマの両方を生成します。
-
 ## 呼び出し方法
 
 ### Python API
@@ -117,36 +113,6 @@ from e2m2e.api import valid_ranges
 result = valid_ranges()
 print(result.status.name)
 ```
-
-### CLI
-
-ツール名のアンダースコアはハイフンになります。
-
-```bash
-e2m2e design-orbit --help
-e2m2e orbit-propagation --help
-```
-
-### MCP
-
-MCP の任意依存をインストールします。
-
-```bash
-uv pip install "e2m2e[mcp]"
-e2m2e mcp-serve
-```
-
-`e2m2e mcp-serve` を MCP クライアントの stdio サーバーとして登録します。長いタスクは独立した worker プロセスで実行し、取り消すときはそのプロセスを終了します。
-
-### GUI sidecar
-
-stdio sidecar が必要なときは次のコマンドを実行します。
-
-```bash
-e2m2e serve-stdio
-```
-
-sidecar は MCP と CLI と同じツールメタデータとテキストエンベロープを使います。大きな配列はリポジトリ共通の `E2M2` フレーム形式で転送します。
 
 ## ドキュメントとソース配置
 

@@ -29,7 +29,6 @@ from .serialization import (
     invalid_params_orbit_error,
     tool_failure_orbit_error,
 )
-from .tooling import mcp_exposed
 
 __all__ = ["optimize_trajectory"]
 
@@ -98,7 +97,6 @@ def _build_model(
         raise tool_failure_orbit_error(exc, "KERNEL_UNAVAILABLE") from exc
 
 
-@mcp_exposed(request_model=TrajectoryOptimizationRequest)
 def optimize_trajectory(
     request: TrajectoryOptimizationRequest,
     config: Config | None = None,

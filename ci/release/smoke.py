@@ -159,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
     shutil.copyfile(PROBE, probe_dir / PROBE.name)
     env = dict(os.environ)
     env.setdefault("SPICE_KERNEL_DIR", str(ROOT / "kernels"))
-    smoke = {"tool_count": 0, "status": "", "ok": False, "message": ""}
+    smoke = {"status": "", "ok": False, "message": ""}
     probe_stage = run_stage(
         "probe",
         [str(venv_python), str(probe_dir / PROBE.name)],
@@ -177,7 +177,6 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             if isinstance(parsed, dict):
                 smoke = {
-                    "tool_count": int(parsed.get("tool_count") or 0),
                     "status": str(parsed.get("status") or ""),
                     "ok": bool(parsed.get("ok")),
                     "message": str(parsed.get("message") or ""),

@@ -16,8 +16,8 @@ features:
     details: 霍曼、月借力、弱稳定边界、圆锥曲线拼接与连续小推力路径，覆盖地月与地心转移。
   - title: 轨道库
     details: 设计结果一轨一记录入库，按族、平动点与标签查询。
-  - title: 四种调用方式
-    details: 进程内 Python、CLI、MCP 服务端与 GUI sidecar 共用同一份工具面，参数模型与描述同源。
+  - title: 进程内 Python 接口
+    details: 从 e2m2e.api 导入任务入口与接口类，请求与响应模型随接口提供。
 ---
 
 e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。只要任务发生在地月空间，所需算法和能力都可以在 e2m2e 中找到并按任务组合，并以稳定、高保真的方式实现。
@@ -28,7 +28,7 @@ e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的�
 
 1. [安装与内核](/guide/install.html)：安装 wheel、下载 SPICE 内核、配置环境变量。
 2. [第一条轨道](/guide/quickstart.html)：设计一条地月 L2 Halo，读懂返回值。
-3. [概念与约定](/guide/concepts.html)：单位定义、状态三元组、统一信封与错误码。
+3. [概念与约定](/guide/concepts.html)：单位定义、状态三元组与错误码。
 4. [按任务查](/guide/orbit-design.html)：要设计、预报、保持还是转移，直接跳到对应页。
 
 ## 常用入口

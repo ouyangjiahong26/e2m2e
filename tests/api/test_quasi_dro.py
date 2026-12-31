@@ -12,12 +12,8 @@ from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family.orbits.dro import _correct_dro
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.api import DesignOrbitRequest, DesignOrbitResponse, design_orbit, valid_ranges
-from e2m2e.api.execution import _design_orbit_binary_payload, requires_binary_frames
-from e2m2e.api.frames import decode_frame
 from e2m2e.api.models import (
-    OrbitDesignMember,
     QuasiDroBranch,
-    QuasiDroDesignResponse,
     QuasiDroStopReason,
     QuasiDroTorus,
 )
@@ -339,68 +335,3 @@ class TestValidRanges:
             "catalog_record",
         ]
         assert len(response.quasi_dro_options["quasi_dro_continuation:mixed"]["pair_rules"]) == 3
-
-
-class TestBinaryFrames:
-    def test_quasi_dro_arrays_use_e2m2_frames(self) -> None:
-        torus = QuasiDroTorus(
-            branch=QuasiDroBranch.NORMAL,
-            surface_states=[[[1.0, 2.0, 3.0, 4.0, 5.0, 6.0]]],
-            phases_xy=[0.0],
-            phases_z=[0.0],
-            rotation_numbers=[1.0, 2.0],
-            second_periods=[3.0, 4.0],
-            second_period_days=[1.0, 2.0],
-            mean_amplitudes=[0.0, 1e-3],
-            max_deviations=[0.0, 2e-3],
-            strobe_period=3.0,
-            invariance_residual=1e-12,
-            conjugacy_residual=1e-12,
-            lunar_distance_min=1.0,
-            lunar_distance_max=2.0,
-            lunar_distance_min_km=1.0,
-            lunar_distance_max_km=2.0,
-            newton_iterations=1,
-            trajectory_states=[
-                [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
-                [7.0, 8.0, 9.0, 10.0, 11.0, 12.0],
-            ],
-            trajectory_times=[0.0, 1.0],
-            trajectory_phases_xy=[0.0, 0.0],
-            trajectory_phases_z=[0.0, 1.0],
-        )
-        member = OrbitDesignMember(
-            status=ConvergenceState.CONVERGED,
-            cause=FailureCause.NONE,
-            message="ok",
-            orbit_type="quasi_dro",
-            orbit=torus,
-        )
-        response = QuasiDroDesignResponse(
-            status=ConvergenceState.CONVERGED,
-            cause=FailureCause.NONE,
-            message="ok",
-            branch=QuasiDroBranch.NORMAL,
-            w_xy=0.0,
-            w_z=1e-3,
-            members=[member],
-        )
-
-        data, frames = _design_orbit_binary_payload(response, "f32")
-        assert len(frames) == 2
-        orbit = data["members"][0]["orbit"]
-        assert orbit["surface_states"] is None
-        assert orbit["trajectory_states"] is None
-        surface, dtype, _ = decode_frame(frames[0])
-        trajectory, dtype2, _ = decode_frame(frames[1])
-        assert dtype == "f32"
-        assert dtype2 == "f32"
-        np.testing.assert_allclose(surface, np.array([[[1, 2, 3, 4, 5, 6]]], dtype=np.float32))
-        np.testing.assert_allclose(
-            trajectory,
-            np.array([[1, 2, 3, 4, 5, 6], [7, 8, 9, 10, 11, 12]], dtype=np.float32),
-        )
-
-    def test_quasi_dro_tasks_require_binary_dtype_in_sidecar(self) -> None:
-        assert requires_binary_frames("design_orbit", {"kind": "quasi_dro_design"}) is True
-        assert requires_binary_frames("design_orbit", {"kind": "quasi_dro_continuation"}) is True

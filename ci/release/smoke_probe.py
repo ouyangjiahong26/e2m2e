@@ -11,22 +11,15 @@ import sys
 
 
 def main() -> int:
-    from e2m2e.api import (
-        DesignOrbitRequest,
-        default_tool_providers,
-        design_orbit,
-        tool_inventory,
-    )
+    from e2m2e.api import DesignOrbitRequest, design_orbit
     from e2m2e.status import ConvergenceState
 
     request = DesignOrbitRequest.model_validate({"kind": "orbit_design", "orbit_type": "dro"})
-    tool_count = len(tool_inventory(default_tool_providers()))
     response = design_orbit(request)
     ok = response.status is ConvergenceState.CONVERGED
     print(
         json.dumps(
             {
-                "tool_count": tool_count,
                 "status": response.status.name,
                 "message": response.message,
                 "ok": ok,

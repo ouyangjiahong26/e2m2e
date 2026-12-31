@@ -21,22 +21,10 @@ from api.request_helpers import orbit_family_request as _orbit_family_request
 from api.request_helpers import orbit_sweep_request as _orbit_sweep_request
 from api.request_helpers import single_orbit_request as _orbit_design_request
 from api.request_helpers import transfer_design as _transfer
-from e2m2e.api import (
-    Catalog,
-    catalog_ingest,
-    default_tool_providers,
-    design_orbit,
-    mcp_tools,
-    tool_inventory,
-)
+from e2m2e.api import Catalog, catalog_ingest, design_orbit
 from e2m2e.api.catalog_ingest import build_design_record
 from e2m2e.api.config import Config
 from e2m2e.api.models import (
-    CatalogDeleteRequest,
-    CatalogExportRequest,
-    CatalogGetRequest,
-    CatalogQueryRequest,
-    CatalogTagRequest,
     DesignOrbitRequest,
     OrbitDesignTaskRequest,
     OrbitError,
@@ -818,7 +806,7 @@ class TestQuery:
         assert all(not hasattr(record, "arrays") for record in records)
 
     def test_query_across_threads_after_lazy_open(self, monkeypatch, tmp_path):
-        """mcp-serve 逐 tools/call 换线程池线程（#559）：惰性 catalog 连接
+        """调用方逐次换线程（#559）：惰性 catalog 连接
         绑定首用线程后，其他线程查询不得报 SQLite 跨线程错误。"""
         _fake_design(monkeypatch, _make_design_result())
         harness = _Harness.create(Config(catalog_dir=str(tmp_path / "catalog")))
@@ -1107,9 +1095,6 @@ class TestSweep:
             "family_requests",
             "max_amplitudes_km",
         )
-        # 新维度已由派生工具清单引用的请求模型携带（CLI/MCP 纯派生）
-        by_name = {tool.name: tool for tool in tool_inventory(default_tool_providers())}
-        assert by_name["design_orbit"].request_model is DesignOrbitRequest
 
     def test_sweep_dpo_generates_moon_centered_records(self):
         harness = _Harness.create()
@@ -1249,34 +1234,7 @@ class TestCatalogErrors:
             harness.catalog.catalog_delete(record_id="../../etc/passwd")
 
 
-class TestToolInventory:
-    def test_catalog_methods_are_in_derived_inventory(self):
-        harness = _Harness.create()
-        # 类拆分后轨道库方法放在 Catalog 类上，但仍在组合根清单内
-        names = set(mcp_tools(harness.catalog))
-        expected = {
-            "catalog_query",
-            "catalog_get",
-            "catalog_delete",
-            "catalog_tag",
-            "catalog_export",
-        }
-        assert expected <= names
-        # catalog_promote 已随一轨一记录移除
-        assert "catalog_promote" not in names
-
-        by_name = {tool.name: tool for tool in tool_inventory(default_tool_providers())}
-        request_models = {
-            "catalog_query": CatalogQueryRequest,
-            "catalog_get": CatalogGetRequest,
-            "catalog_delete": CatalogDeleteRequest,
-            "catalog_tag": CatalogTagRequest,
-            "catalog_export": CatalogExportRequest,
-        }
-        for name, model in request_models.items():
-            assert by_name[name].status == "implemented"
-            assert by_name[name].request_model is model
-
+class TestTopNRun:
     def test_top_n_run_ingests_selected_solution_only(self, monkeypatch, tmp_path):
         """top-N 运行（#583）入库的仍是选中解单条记录：Delta v 取顶层的值，
         候选快照不产生额外段或记录。"""

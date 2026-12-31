@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from e2m2e.api import Catalog, default_tool_providers, mcp_tools, tool_inventory
+from e2m2e.api import Catalog
 from e2m2e.data.catalog.terminology import (
     ORBIT_CLASSES,
     RECORD_ORBIT_FAMILIES,
@@ -72,11 +72,3 @@ class TestCatalogTerminology:
         from e2m2e.algorithm.transfer.contracts import _STATE_FRAME_BY_TRANSFER_TYPE
 
         assert set(TRANSFER_TYPES) == set(_STATE_FRAME_BY_TRANSFER_TYPE)
-
-    def test_tool_is_registered_on_catalog_class(self):
-        # 准入：内容被响应字段引用且无既有工具可供给
-        catalog = Catalog()
-        assert "catalog_terminology" in set(mcp_tools(catalog))
-        assert any(
-            item.name == "catalog_terminology" for item in tool_inventory(default_tool_providers())
-        )

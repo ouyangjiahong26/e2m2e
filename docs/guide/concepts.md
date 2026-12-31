@@ -8,13 +8,13 @@ e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的�
 
 ## 返回约定
 
-工具的返回遵守四条约定。状态三元组说明结果是否成立与失败的原因，单位约定说明长度与时间的单位，统一信封是 MCP、CLI 与 sidecar 共用的返回格式，请求值域是每个请求字段允许的取值范围。
+工具的返回遵守三条约定。状态三元组说明结果是否成立与失败的原因，单位约定说明长度与时间的单位，请求值域是每个请求字段允许的取值范围。
 
 ## 状态三元组
 
 每个任务响应都带 `status`、`cause` 与 `message`。成功与失败都用同一组字段表达，不要用有没有抛异常来判断结果。
 
-进程内返回的是枚举成员，示例打印 `.name` 得到大写的成员名。CLI 与 MCP 信封里序列化为小写取值，例如 `converged` 与 `none`。
+进程内返回的是枚举成员，示例打印 `.name` 得到大写的成员名。
 
 `status` 取值：
 
@@ -68,35 +68,6 @@ e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的�
 设计响应的 `states` 按固定单位 384400 km 与 1.0245 km/s 无量纲化。坐标转换的 `j2000_to_synodic` 输出也无量纲，但长度单位是当刻地月距离，速度单位随历元变化。构造转移目标星历时用设计响应的 `states`。
 :::
 
-## 统一信封
-
-MCP、CLI 与 sidecar 的每次调用都返回：
-
-```json
-{
-  "status": "ok",
-  "data": {},
-  "error": null,
-  "meta": {}
-}
-```
-
-成功时 `status` 为 `"ok"`，`data` 是响应模型。失败时 `status` 为 `"error"`，`error` 带 `code`、`message` 与 `details`。
-
-信封层错误码：
-
-| 错误码 | 含义 |
-| --- | --- |
-| `INVALID_PARAMS` | 请求字段未通过校验 |
-| `TOOL_NOT_FOUND` | 工具名不在清单里 |
-| `E2M2E_ERROR` | 领域异常 |
-| `WORKER_CRASHED` | 长任务子进程异常退出 |
-| `INTERNAL_ERROR` | 未预期的内部错误 |
-
-工具级错误码由 `OrbitError` 携带，常见的有 `CATALOG_NOT_CONFIGURED`、`RECORD_NOT_FOUND`、`PROPAGATION_FAILED`、`CONTROL_FAILED`、`TRANSFER_FAILED`、`DESIGN_FAILED`、`TRANSFORM_FAILED`。
-
-进程内调用不套用信封，直接得到 Pydantic 响应对象。失败时抛 `OrbitError`，带错误码、`message` 与诊断字段。
-
 ## 请求值域
 
 每个请求模型声明自己的条件值域。构造请求前先查一次，比看文档抄区间可靠：
@@ -113,7 +84,7 @@ print(ranges.orbit_family_ranges["lissajous_L4"]["amplitude_in_km"])
 
 ## 失败处理
 
-- 确定性失败抛异常。进程内经任务函数或接口类调用得到 `OrbitError`。直接调算法层抛 `E2M2EError` 层次。
+- 确定性失败抛异常。进程内经任务函数或接口类调用得到 `OrbitError`，带错误码、`message` 与诊断字段，常见错误码有 `CATALOG_NOT_CONFIGURED`、`RECORD_NOT_FOUND`、`PROPAGATION_FAILED`、`CONTROL_FAILED`、`TRANSFER_FAILED`、`DESIGN_FAILED`、`TRANSFORM_FAILED`。直接调算法层抛 `E2M2EError` 层次。
 - 字段越界在边界处被拒绝，报 `INVALID_PARAMS`，不进入计算。
 - 搜索与迭代问题不可行时不抛异常，返回 `INFEASIBLE` 等状态。
 - Rust 扩展缺失或 ABI 不符时抛 `RustExtensionUnavailableError`，不会静默退回 Python 数值实现。

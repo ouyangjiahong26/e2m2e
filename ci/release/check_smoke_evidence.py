@@ -157,9 +157,6 @@ def validate(evidence: pathlib.Path) -> list[str]:
     if not isinstance(smoke, dict):
         problems.append("manifest.json: 缺少 smoke 节")
     else:
-        count = smoke.get("tool_count")
-        if not isinstance(count, int) or isinstance(count, bool) or count <= 0:
-            problems.append("smoke: tool_count 不是正整数，工具面没有随 wheel 分发")
         _require_text(smoke, "status", "smoke", problems)
         if smoke.get("ok") is not True:
             problems.append("smoke: ok 不为 true")
@@ -211,7 +208,6 @@ def _write_fixture(root: pathlib.Path) -> None:
             }
         ],
         "smoke": {
-            "tool_count": 42,
             "status": "CONVERGED",
             "ok": True,
             "message": "任务完成",
@@ -244,7 +240,6 @@ def _mutations() -> list[tuple[str, str]]:
         ("阶段失败", "该阶段未通过"),
         ("缺阶段日志", "缺少阶段日志"),
         ("verdict 为 fail", "冒烟未通过"),
-        ("工具面为空", "tool_count"),
         ("校验和清单缺条目", "缺少 wheel/"),
         ("证据目录多出文件", "缺少 stray.txt"),
     ]
@@ -265,8 +260,6 @@ def _apply(name: str, root: pathlib.Path) -> None:
         (root / "stages" / manifest["stages"][0]["log"]).unlink()
     elif name == "verdict 为 fail":
         manifest["verdict"] = "fail"
-    elif name == "工具面为空":
-        manifest["smoke"]["tool_count"] = 0
     elif name == "校验和清单缺条目":
         lines = (root / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
         kept = [line for line in lines if "wheel/" not in line]
@@ -306,7 +299,7 @@ def self_test() -> int:
             print(failure, file=sys.stderr)
         print("冒烟证据自检失败", file=sys.stderr)
         return 1
-    print("冒烟证据自检通过：1 个正样例与 9 个反例")
+    print("冒烟证据自检通过：1 个正样例与 8 个反例")
     return 0
 
 

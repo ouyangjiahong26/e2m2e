@@ -12,12 +12,6 @@ uv pip install e2m2e
 
 支持 linux x86_64 与 windows x86_64。Linux wheel 要求 glibc 2.35 及以上（Ubuntu 22.04、Debian 12 起）。依赖里的 numpy、scipy 从公开 PyPI 安装。
 
-要用 MCP 服务端时追加可选依赖：
-
-```bash
-uv pip install "e2m2e[mcp]"
-```
-
 ## 准备 SPICE 内核（必做）
 
 星历内核是必装数据，不随包分发。受支持的使用方式须先准备内核。默认内核在 `cislunarspace/e2m2e-assets` 的 `kernels/v2` 包里，匿名可下载。资产托管在极狐，与源码仓库所在平台无关：
@@ -98,20 +92,17 @@ scoop install make
 
 ## 装完自检
 
-三步都通过再往下走：
+两步都通过再往下走：
 
 ```bash
-# 1. 命令可用
-e2m2e valid-ranges
+# 1. Python 包与公开入口可用
+python -c "from e2m2e.api import Catalog, TimeFrameSystem, control_orbit, design_orbit, orbit_propagation, valid_ranges; print('ok')"
 
-# 2. Python 包与工具面可用
-python -c "from e2m2e.api import default_tool_providers, tool_inventory; print(len(tool_inventory(default_tool_providers())))"
-
-# 3. 内核、Rust 扩展与设计计算流程可用（必须先准备内核）
+# 2. 内核、Rust 扩展与设计计算流程可用（必须先准备内核）
 python -c "from e2m2e.api import DesignOrbitRequest, design_orbit; r = design_orbit(DesignOrbitRequest.model_validate({'kind': 'orbit_design', 'shape': {'orbit_type': 'halo', 'collinear_point': 2, 'amplitude': 30000.0}, 'window': {'duration': 604800.0}})); print(r.members[0].orbit.status.name, r.members[0].orbit.cause.name)"
 ```
 
-第三条输出 `CONVERGED NONE` 表示设计计算流程、星历内核与 Rust 扩展都正常。
+第二条输出 `CONVERGED NONE` 表示设计计算流程、星历内核与 Rust 扩展都正常。
 
 ## 常见安装问题
 
