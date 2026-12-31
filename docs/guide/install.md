@@ -96,7 +96,7 @@ scoop install make
 
 ```bash
 # 1. Python 包与公开入口可用
-python -c "from e2m2e.api import Catalog, TimeFrameSystem, control_orbit, design_orbit, orbit_propagation, valid_ranges; print('ok')"
+python -c "from e2m2e.api import Catalog, TimeFrameSystem, control_orbit, design_orbit, orbit_propagation; print('ok')"
 
 # 2. 内核、Rust 扩展与设计计算流程可用（必须先准备内核）
 python -c "from e2m2e.api import DesignOrbitRequest, design_orbit; r = design_orbit(DesignOrbitRequest.model_validate({'kind': 'orbit_design', 'shape': {'orbit_type': 'halo', 'collinear_point': 2, 'amplitude': 30000.0}, 'window': {'duration': 604800.0}})); print(r.members[0].orbit.status.name, r.members[0].orbit.cause.name)"

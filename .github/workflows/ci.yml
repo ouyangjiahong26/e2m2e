@@ -426,7 +426,7 @@ jobs:
           overwrite: true
 
   # 发布前校验构建出的 Linux wheel：在项目目录之外的干净虚拟环境里安装，
-  # 导入包、过 Rust ABI 门并调一个不依赖内核的工具。
+  # 导入包、过 Rust ABI 门并构造一个不依赖内核的请求模型。
   verify-wheel-linux:
     name: verify-wheel-linux
     needs: [validate-release, build-wheel-linux]
@@ -462,8 +462,7 @@ jobs:
 
           import e2m2e
           from e2m2e import spice_ext
-          from e2m2e.api import valid_ranges
-          from e2m2e.status import ConvergenceState
+          from e2m2e.api import DesignOrbitRequest
 
           tag = os.environ["TAG"].lstrip("v")
           if e2m2e.__version__ != tag:
@@ -471,9 +470,11 @@ jobs:
 
           spice_ext._check_rust_abi()
 
-          response = valid_ranges()
-          if response.status is not ConvergenceState.CONVERGED:
-              sys.exit(f"valid_ranges 未收敛：{response.message}")
+          request = DesignOrbitRequest.model_validate(
+              {"kind": "orbit_design", "orbit_type": "dro", "amplitude": 10000.0}
+          )
+          if request.root.orbit_type != "dro":
+              sys.exit("请求模型校验结果与请求不一致")
 
           print(f"wheel 校验通过：{e2m2e.__version__}，ABI v{spice_ext._REQUIRED_RUST_ABI}")
           PY

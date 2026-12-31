@@ -70,17 +70,260 @@ e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的�
 
 ## 请求值域
 
-每个请求模型声明自己的条件值域。构造请求前先查一次，比看文档抄区间可靠：
+每个请求模型声明自己的条件值域，构造请求时按下面的区间校验。越界的请求在构造时被拒绝。设计与族生成请求的报错信息给出字段与区间，写法与下表的区间列一致。拟 DRO 请求的字段越界由字段约束拒绝，报错信息由校验库给出。方括号表示闭区间，圆括号表示开区间，无下界与无上界表示该侧不设限。单位列为空表示无量纲或计数值。
 
-```python
-from e2m2e.api import valid_ranges
+上下文列写轨道类型或族名，绑定平动点的再接 `_L` 与平动点编号，例如 `halo_L1`。单轨设计的 `lyapunov` 覆盖 L1 与 L2，`lyapunov_L3` 单独一档。族生成里不绑定平动点的族只写族名。
 
-ranges = valid_ranges()
-print(ranges.design_orbit["l4"]["amplitude_in"])
-print(ranges.orbit_family_ranges["lissajous_L4"]["amplitude_in_km"])
-```
+### 单轨设计的条件值域
 
-区间带字段单位。包版本即值域版本，升级后重新取一次。
+| 上下文 | 字段 | 区间 | 单位 | 排除值 |
+| --- | --- | --- | --- | --- |
+| dro | amplitude_out | (0.0, 76000.0] | km |  |
+| dro | amplitude | [1737.0, 200000.0] | km |  |
+| direct_prograde_orbit | amplitude_out | (0.0, 76000.0] | km |  |
+| direct_prograde_orbit | amplitude | [1737.0, 27000.0] | km |  |
+| low_lunar_orbit | amplitude_out | (0.0, 76000.0] | km |  |
+| low_lunar_orbit | amplitude | [5500.0, 11400.0] | km |  |
+| nrho | amplitude_out | (0.0, 76000.0] | km |  |
+| nrho | perilune_height | [100.0, 40000.0] | km |  |
+| resonant_orbit | amplitude_out | (0.0, 76000.0] | km |  |
+| resonant_orbit | amplitude | [145000.0, 700000.0] | km |  |
+| resonant_orbit | resonance_p | [1, 4] |  |  |
+| resonant_orbit | resonance_q | [1, 3] |  |  |
+| l4 | amplitude_out | (0.0, 76000.0] | km |  |
+| l4 | amplitude_in | (0.0, 100000.0] | km |  |
+| l5 | amplitude_out | (0.0, 76000.0] | km |  |
+| l5 | amplitude_in | (0.0, 95000.0] | km |  |
+| axial | amplitude_out | (0.0, 76000.0] | km |  |
+| axial | amplitude | [-60000.0, 60000.0] | km |  |
+| vertical | amplitude_out | (0.0, 76000.0] | km |  |
+| vertical | amplitude | [-60000.0, 60000.0] | km | 0.0 |
+| lyapunov | amplitude_out | (0.0, 76000.0] | km |  |
+| lyapunov | amplitude | [5000.0, 60000.0] | km |  |
+| l4_short_period_orbit | amplitude_out | (0.0, 76000.0] | km |  |
+| l4_short_period_orbit | amplitude | [1737.0, 200000.0] | km |  |
+| l5_short_period_orbit | amplitude_out | (0.0, 76000.0] | km |  |
+| l5_short_period_orbit | amplitude | [1737.0, 200000.0] | km |  |
+| l4_long_period_orbit | amplitude_out | (0.0, 76000.0] | km |  |
+| l4_long_period_orbit | amplitude | [1000.0, 110000.0] | km |  |
+| l5_long_period_orbit | amplitude_out | (0.0, 76000.0] | km |  |
+| l5_long_period_orbit | amplitude | [1000.0, 110000.0] | km |  |
+| l4_horseshoe | amplitude_out | (0.0, 76000.0] | km |  |
+| l4_horseshoe | amplitude | [50000.0, 110000.0] | km |  |
+| l5_horseshoe | amplitude_out | (0.0, 76000.0] | km |  |
+| l5_horseshoe | amplitude | [50000.0, 110000.0] | km |  |
+| elliptical_lunar_frozen_orbit | amplitude_out | (0.0, 76000.0] | km |  |
+| low_earth_orbit | semi_major_axis | [6578.137, 8378.137] | km |  |
+| low_earth_orbit | eccentricity | [0.0, 0.25) |  |  |
+| low_earth_orbit | inclination | [0.0, 180.0] | deg |  |
+| medium_earth_orbit | semi_major_axis | [7478.138, 50000.0] | km |  |
+| medium_earth_orbit | eccentricity | [0.0, 0.25) |  |  |
+| medium_earth_orbit | inclination | [0.0, 180.0] | deg |  |
+| highly_elliptical_orbit | semi_major_axis | [8770.85, 50000.0] | km |  |
+| highly_elliptical_orbit | eccentricity | [0.25, 0.85] |  |  |
+| highly_elliptical_orbit | inclination | [0.0, 180.0] | deg |  |
+| halo_L1 | amplitude_out | (0.0, 76000.0] | km |  |
+| halo_L1 | amplitude | [-26908.0, 26908.0] | km |  |
+| halo_L2 | amplitude_out | (0.0, 76000.0] | km |  |
+| halo_L2 | amplitude | [-77000.0, 77000.0] | km |  |
+| lissajous_L1 | amplitude_in | (0.0, 7600.0] | km |  |
+| lissajous_L1 | amplitude_out | (0.0, 7600.0] | km |  |
+| lissajous_L2 | amplitude_in | (0.0, 7600.0] | km |  |
+| lissajous_L2 | amplitude_out | (0.0, 7600.0] | km |  |
+| lissajous_L3 | amplitude_in | (0.0, 100000.0] | km |  |
+| lissajous_L3 | amplitude_out | (0.0, 100000.0] | km |  |
+| lyapunov_L3 | amplitude_out | (0.0, 76000.0] | km |  |
+| lyapunov_L3 | amplitude | [5000.0, 95000.0] | km |  |
+
+### 单轨设计的离散选项
+
+| 上下文 | 字段 | 合法值 |
+| --- | --- | --- |
+| low_lunar_orbit | direction | prograde、retrograde |
+| resonant_orbit | resonance_direction | prograde、retrograde |
+
+`direction` 只适用于 `low_lunar_orbit`。`resonance_direction` 取 retrograde 时只支持 2:1 共振比，其余比值在请求校验时被拒绝。
+
+### 族生成的条件值域
+
+| 上下文 | 字段 | 区间 | 单位 | 排除值 |
+| --- | --- | --- | --- | --- |
+| halo_L1 | libration_point | [1, 2] |  |  |
+| halo_L1 | max_amplitude_km | [-26908.000000000004, 26908.000000000004] | km | 0.0 |
+| halo_L2 | libration_point | [1, 2] |  |  |
+| halo_L2 | max_amplitude_km | [-57660.0, 57660.0] | km | 0.0 |
+| nrho_L1 | libration_point | [1, 2] |  |  |
+| nrho_L1 | north_south | [1, 2] |  |  |
+| nrho_L1 | perilune_height_max_km | [1000.0, 40000.0] | km |  |
+| nrho_L2 | libration_point | [1, 2] |  |  |
+| nrho_L2 | north_south | [1, 2] |  |  |
+| nrho_L2 | perilune_height_max_km | [1000.0, 40000.0] | km |  |
+| axial_L1 | libration_point | [1, 2] |  |  |
+| axial_L1 | max_amplitude_km | [-60000.0, 60000.0] | km | 0.0 |
+| axial_L2 | libration_point | [1, 2] |  |  |
+| axial_L2 | max_amplitude_km | [-60000.0, 60000.0] | km | 0.0 |
+| lyapunov_L1 | libration_point | [1, 3] |  |  |
+| lyapunov_L1 | min_amplitude_km | [5000.0, 200000.0] | km |  |
+| lyapunov_L1 | max_amplitude_km | [5000.0, 200000.0] | km |  |
+| lyapunov_L2 | libration_point | [1, 3] |  |  |
+| lyapunov_L2 | min_amplitude_km | [5000.0, 210000.0] | km |  |
+| lyapunov_L2 | max_amplitude_km | [5000.0, 210000.0] | km |  |
+| lyapunov_L3 | libration_point | [1, 3] |  |  |
+| lyapunov_L3 | min_amplitude_km | [5000.0, 200000.0] | km |  |
+| lyapunov_L3 | max_amplitude_km | [5000.0, 200000.0] | km |  |
+| vertical_L1 | libration_point | [1, 2] |  |  |
+| vertical_L1 | max_amplitude_km | [-60000.0, 60000.0] | km | 0.0 |
+| vertical_L2 | libration_point | [1, 2] |  |  |
+| vertical_L2 | max_amplitude_km | [-60000.0, 60000.0] | km | 0.0 |
+| lissajous_L1 | libration_point | [1, 5] |  |  |
+| lissajous_L1 | amplitude_in_km | (0.0, 7600.0] | km |  |
+| lissajous_L1 | amplitude_out_km | (0.0, 7600.0] | km |  |
+| lissajous_L1 | phase_in | [0.0, 1.0] |  |  |
+| lissajous_L1 | phase_out | [0.0, 1.0] |  |  |
+| lissajous_L2 | libration_point | [1, 5] |  |  |
+| lissajous_L2 | amplitude_in_km | (0.0, 7600.0] | km |  |
+| lissajous_L2 | amplitude_out_km | (0.0, 7600.0] | km |  |
+| lissajous_L2 | phase_in | [0.0, 1.0] |  |  |
+| lissajous_L2 | phase_out | [0.0, 1.0] |  |  |
+| lissajous_L3 | libration_point | [1, 5] |  |  |
+| lissajous_L3 | amplitude_in_km | (0.0, 100000.0] | km |  |
+| lissajous_L3 | amplitude_out_km | (0.0, 100000.0] | km |  |
+| lissajous_L3 | phase_in | [0.0, 1.0] |  |  |
+| lissajous_L3 | phase_out | [0.0, 1.0] |  |  |
+| lissajous_L4 | libration_point | [1, 5] |  |  |
+| lissajous_L4 | amplitude_in_km | (0.0, 40000.0] | km |  |
+| lissajous_L4 | amplitude_out_km | (0.0, 40000.0] | km |  |
+| lissajous_L4 | phase_in | [0.0, 1.0] |  |  |
+| lissajous_L4 | phase_out | [0.0, 1.0] |  |  |
+| lissajous_L5 | libration_point | [1, 5] |  |  |
+| lissajous_L5 | amplitude_in_km | (0.0, 40000.0] | km |  |
+| lissajous_L5 | amplitude_out_km | (0.0, 40000.0] | km |  |
+| lissajous_L5 | phase_in | [0.0, 1.0] |  |  |
+| lissajous_L5 | phase_out | [0.0, 1.0] |  |  |
+| short_period_orbit_L4 | libration_point | [4, 5] |  |  |
+| short_period_orbit_L4 | min_amplitude_km | [1737.0, 75000.0] | km |  |
+| short_period_orbit_L4 | max_amplitude_km | [1737.0, 75000.0] | km |  |
+| short_period_orbit_L4 | match_tolerance_km | (0.0, 5000.0] | km |  |
+| short_period_orbit_L5 | libration_point | [4, 5] |  |  |
+| short_period_orbit_L5 | min_amplitude_km | [1737.0, 75000.0] | km |  |
+| short_period_orbit_L5 | max_amplitude_km | [1737.0, 75000.0] | km |  |
+| short_period_orbit_L5 | match_tolerance_km | (0.0, 5000.0] | km |  |
+| long_period_orbit_L4 | libration_point | [4, 5] |  |  |
+| long_period_orbit_L4 | min_amplitude_km | [1000.0, 110000.0] | km |  |
+| long_period_orbit_L4 | max_amplitude_km | [1000.0, 110000.0] | km |  |
+| long_period_orbit_L4 | match_tolerance_km | (0.0, 5000.0] | km |  |
+| long_period_orbit_L5 | libration_point | [4, 5] |  |  |
+| long_period_orbit_L5 | min_amplitude_km | [1000.0, 110000.0] | km |  |
+| long_period_orbit_L5 | max_amplitude_km | [1000.0, 110000.0] | km |  |
+| long_period_orbit_L5 | match_tolerance_km | (0.0, 5000.0] | km |  |
+| horseshoe_L4 | libration_point | [4, 5] |  |  |
+| horseshoe_L4 | min_amplitude_km | [50000.0, 110000.0] | km |  |
+| horseshoe_L4 | max_amplitude_km | [50000.0, 110000.0] | km |  |
+| horseshoe_L4 | match_tolerance_km | (0.0, 5000.0] | km |  |
+| horseshoe_L5 | libration_point | [4, 5] |  |  |
+| horseshoe_L5 | min_amplitude_km | [50000.0, 110000.0] | km |  |
+| horseshoe_L5 | max_amplitude_km | [50000.0, 110000.0] | km |  |
+| horseshoe_L5 | match_tolerance_km | (0.0, 5000.0] | km |  |
+| dro | min_amplitude_km | [1737.0, 480000.0] | km |  |
+| dro | max_amplitude_km | [1737.0, 480000.0] | km |  |
+| direct_prograde_orbit | min_amplitude_km | [1737.0, 27500.0] | km |  |
+| direct_prograde_orbit | max_amplitude_km | [1737.0, 27500.0] | km |  |
+| low_lunar_orbit | min_amplitude_km | [2100.0, 11400.0] | km |  |
+| low_lunar_orbit | max_amplitude_km | [2100.0, 11400.0] | km |  |
+| resonant_orbit | min_amplitude_km | [145000.0, 700000.0] | km |  |
+| resonant_orbit | max_amplitude_km | [145000.0, 700000.0] | km |  |
+| resonant_orbit | resonance_p | [1, 4] |  |  |
+| resonant_orbit | resonance_q | [1, 3] |  |  |
+| figure_eight_L2 | libration_point | [2, 2] |  |  |
+| figure_eight_L2 | north_south | [1, 2] |  |  |
+| figure_eight_L2 | min_x0_km | [388900.0, 411600.0] | km |  |
+| figure_eight_L2 | max_x0_km | [388900.0, 411600.0] | km |  |
+| ring_L2 | libration_point | [2, 2] |  |  |
+| ring_L2 | north_south | [1, 2] |  |  |
+| ring_L2 | min_x0_km | [426400.0, 453500.0] | km |  |
+| ring_L2 | max_x0_km | [426400.0, 453500.0] | km |  |
+
+### 族生成的离散选项
+
+| 族 | 字段 | 合法值 |
+| --- | --- | --- |
+| halo | sampling_mode | natural-z0 |
+| nrho | continuation_direction | toward-moon |
+| nrho | sampling_mode | halo-segment |
+| axial | continuation_direction | increase-amplitude |
+| axial | sampling_mode | fixed-vz0 |
+| lyapunov | continuation_direction | increase-amplitude、decrease-amplitude |
+| lyapunov | sampling_mode | natural-amplitude |
+| vertical | continuation_direction | increase-amplitude |
+| vertical | sampling_mode | fixed-vz0 |
+| lissajous | sampling_mode | linear-amplitudes |
+| short_period_orbit | continuation_direction | decrease-x0、increase-x0 |
+| short_period_orbit | sampling_mode | full-period-pal |
+| long_period_orbit | continuation_direction | decrease-x0、increase-x0 |
+| long_period_orbit | sampling_mode | full-period-pal |
+| horseshoe | continuation_direction | decrease-x0、increase-x0 |
+| horseshoe | sampling_mode | full-period-pal |
+| dro | sampling_mode | natural-x0 |
+| direct_prograde_orbit | continuation_direction | decrease-x0、increase-x0 |
+| direct_prograde_orbit | sampling_mode | natural-x0 |
+| low_lunar_orbit | direction | prograde、retrograde |
+| low_lunar_orbit | sampling_mode | natural-x0 |
+| resonant_orbit | resonance_direction | prograde、retrograde |
+| resonant_orbit | sampling_mode | natural-x0 |
+| figure_eight | continuation_direction | increase-x0、decrease-x0 |
+| figure_eight | sampling_mode | bifurcation-pal |
+| ring | continuation_direction | increase-x0、decrease-x0 |
+| ring | sampling_mode | bifurcation-pal |
+
+### 拟 DRO 单条设计的字段区间
+
+| 字段 | 区间 |
+| --- | --- |
+| strobe_period | (0.0, 无上界) |
+| w_xy | [0.0, 无上界) |
+| w_z | [0.0, 无上界) |
+| n_xy | [1, 1001] |
+| n_z | [1, 1001] |
+| sample_periods | [0, 无上界) |
+| samples_per_period | [1, 无上界) |
+| tolerance | (0.0, 无上界) |
+| max_iterations | [1, 无上界) |
+
+单条设计的分支由 `w_xy` 与 `w_z` 决定。`w_z` 为 0 是平面分支，`w_xy` 为 0 是法向分支，两者都大于 0 是混合分支，两者不能同时为零。
+
+相位网格按分支分活动方向与非活动方向。平面分支的活动方向是 `n_xy`，法向分支的活动方向是 `n_z`，混合分支的两个方向都活动。活动方向的网格点数须为不小于 9 的奇数，非活动方向只能省略或取 1。
+
+`phase_xy` 与 `phase_z` 不设区间，只要求有限值。字段单位写在参考层的字段说明里，频闪周期用 TU，初相用 rad，平均振幅用月球距离单位。
+
+### 拟 DRO 分支延拓的字段区间
+
+| 字段 | 区间 |
+| --- | --- |
+| max_members | [2, 无上界) |
+| strobe_period | (0.0, 无上界) |
+| n_xy | [1, 1001] |
+| n_z | [1, 1001] |
+| tolerance | (0.0, 无上界) |
+| max_iterations | [1, 无上界) |
+| initial_step | (0.0, 无上界) |
+| min_step | (0.0, 无上界) |
+| max_step | (0.0, 无上界) |
+
+延拓任务的 `direction`、`start_amplitudes` 与 `target_amplitudes` 各为两个非负有限值，不能同时为零。步长须满足 0 < min_step <= initial_step <= max_step。网格规则与单条设计相同，分支由 `direction` 的两个分量是否为零决定。字段单位与单条设计相同，频闪周期用 TU，三个步长用月球距离单位。
+
+### 内置 DRO 种子的字段区间
+
+| 字段 | 区间 |
+| --- | --- |
+| amplitude_km | (0.0, 400000.0] |
+
+种子振幅的单位是 km。
+
+### 拟 DRO 的离散选项
+
+| 字段 | 合法值 |
+| --- | --- |
+| seed.source | builtin_dro、catalog_record、design_result |
 
 ## 失败处理
 

@@ -16,7 +16,7 @@ print(result.status.name, result.cause.name, result.message)
 
 | 错误码 | 出现位置 | 处理 |
 | --- | --- | --- |
-| `INVALID_PARAMS` | 请求校验 | 按 `message` 改字段，先用 `valid_ranges` 查区间 |
+| `INVALID_PARAMS` | 请求校验 | 按 `message` 改字段，区间见[概念与约定](/guide/concepts.html)的请求值域一节 |
 | `CATALOG_NOT_CONFIGURED` | 库操作 | 设 `E2M2E_CATALOG_DIR` 或 `Config(catalog_dir=...)` |
 | `RECORD_NOT_FOUND` | 库操作 | 记录 id 无效，先 `catalog_query` |
 | `DESIGN_FAILED` | 轨道设计 | 看 `details` 里的异常类型与诊断字段 |
@@ -53,7 +53,7 @@ print(result.status.name, result.cause.name, result.message)
 
 ## 自己缩小问题
 
-1. 用 `valid_ranges` 核对字段区间。
+1. 按[概念与约定](/guide/concepts.html)的请求值域一节核对字段区间。
 2. 把请求减到最小必填字段，确认能运行成功。
 3. 先运行最小星历调用，确认内核与扩展都正常。
 4. 需要诊断细节时查看 `details`，里面带异常类型名与工具自己的诊断字段。

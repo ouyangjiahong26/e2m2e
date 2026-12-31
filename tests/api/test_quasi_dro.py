@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from e2m2e.algorithm.dynamics import CR3BPDynamics
 from e2m2e.algorithm.family.orbits.dro import _correct_dro
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
-from e2m2e.api import DesignOrbitRequest, DesignOrbitResponse, design_orbit, valid_ranges
+from e2m2e.api import DesignOrbitRequest, DesignOrbitResponse, design_orbit
 from e2m2e.api.models import (
     QuasiDroBranch,
     QuasiDroStopReason,
@@ -297,41 +297,3 @@ class TestContinuation:
         torus = response.members[0].orbit
         assert isinstance(torus, QuasiDroTorus)
         assert torus.mean_amplitudes[0] == pytest.approx(2e-4, rel=1e-2)
-
-
-class TestValidRanges:
-    def test_valid_ranges_exposes_quasi_dro_tasks(self) -> None:
-        response = valid_ranges()
-        design_keys = {f"quasi_dro_design:{branch}" for branch in ("planar", "normal", "mixed")}
-        continuation_keys = {
-            f"quasi_dro_continuation:{branch}" for branch in ("planar", "normal", "mixed")
-        }
-        assert set(response.quasi_dro_ranges) == {
-            *design_keys,
-            *continuation_keys,
-            "builtin_dro_seed",
-        }
-        planar = response.quasi_dro_ranges["quasi_dro_design:planar"]
-        normal = response.quasi_dro_ranges["quasi_dro_design:normal"]
-        mixed = response.quasi_dro_ranges["quasi_dro_design:mixed"]
-        assert planar["n_xy"].minimum == 9.0
-        assert planar["n_z"].minimum == 1.0
-        assert planar["n_z"].maximum == 1.0
-        assert normal["n_xy"].maximum == 1.0
-        assert mixed["w_xy"].minimum_inclusive is False
-        assert mixed["w_z"].minimum_inclusive is False
-        assert mixed["strobe_period"].unit == "TU"
-        assert response.quasi_dro_ranges["builtin_dro_seed"]["amplitude_km"].maximum == 400000.0
-        assert response.quasi_dro_ranges["builtin_dro_seed"]["amplitude_km"].unit == "km"
-        assert response.quasi_dro_options["quasi_dro_design:mixed"]["source"] == [
-            "builtin_dro",
-            "design_result",
-            "catalog_record",
-        ]
-        assert response.quasi_dro_options["quasi_dro_design:mixed"]["grid_parity"] == ["odd"]
-        assert response.quasi_dro_options["quasi_dro_continuation:mixed"]["source"] == [
-            "builtin_dro",
-            "design_result",
-            "catalog_record",
-        ]
-        assert len(response.quasi_dro_options["quasi_dro_continuation:mixed"]["pair_rules"]) == 3

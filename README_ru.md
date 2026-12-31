@@ -108,10 +108,14 @@ print(orbit.initial_state)
 ### Python API
 
 ```python
-from e2m2e.api import valid_ranges
+from e2m2e.api import DesignOrbitRequest, design_orbit
 
-result = valid_ranges()
-print(result.status.name)
+result = design_orbit(
+    DesignOrbitRequest.model_validate(
+        {"kind": "orbit_design", "orbit_type": "dro", "amplitude": 10000.0}
+    )
+)
+print(result.members[0].orbit.status.name)
 ```
 
 ## Документация и структура исходного кода

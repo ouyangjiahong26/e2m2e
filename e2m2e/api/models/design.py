@@ -861,25 +861,6 @@ class ResolvedOrbitDesignRequest(_ApiModel):
         return dict(ranges)
 
     @classmethod
-    def valid_range_contexts(cls) -> tuple[tuple[str, int | None], ...]:
-        """全量导出条件值域用的 (orbit_type, collinear_point) 键集。
-
-        无平动点条件的族 point 为 None。halo、lissajous 与 lyapunov 按
-        平动点展开（halo 为 L1 与 L2 两个独立域，lissajous 1/2 同表、3 独立，
-        lyapunov 1/2 同表、3 独立）。
-        """
-        contexts = [(orbit_type, None) for orbit_type in _ORBIT_TYPE_RANGES]
-        return (
-            *contexts,
-            ("halo", 1),
-            ("halo", 2),
-            ("lissajous", 1),
-            ("lissajous", 2),
-            ("lissajous", 3),
-            ("lyapunov", 3),
-        )
-
-    @classmethod
     def field_units(cls) -> Mapping[str, str]:
         """design_orbit 条件字段的单位表。未列出者为无量纲或计数值。"""
         return _DESIGN_ORBIT_FIELD_UNITS
@@ -1291,10 +1272,6 @@ class OrbitDesignTaskRequest(_ApiModel):
         cls, orbit_type: str, *, collinear_point: int | None = None
     ) -> dict[str, NumericRange]:
         return ResolvedOrbitDesignRequest.valid_ranges(orbit_type, collinear_point=collinear_point)
-
-    @classmethod
-    def valid_range_contexts(cls) -> tuple[tuple[str, int | None], ...]:
-        return ResolvedOrbitDesignRequest.valid_range_contexts()
 
     @classmethod
     def field_units(cls) -> Mapping[str, str]:

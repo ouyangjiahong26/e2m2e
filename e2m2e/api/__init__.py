@@ -6,7 +6,7 @@
 公开入口按地月空间任务与能力并列组织：
 
 - 任务函数：``design_orbit``、``orbit_propagation``、``control_orbit``、
-  ``optimize_trajectory``、``valid_ranges``。
+  ``optimize_trajectory``。
 - 独立类：``TimeFrameSystem``（时空系统）与 ``Catalog``（轨道库）。
 """
 
@@ -43,7 +43,6 @@ from .models import (
     QuasiDroDesignResponse,
     QuasiDroStopReason,
     QuasiDroTorus,
-    RangeSpec,
     RelativeMotionDesignRequest,
     RelativeMotionDesignResponse,
     SynodicToJ2000Request,
@@ -53,12 +52,10 @@ from .models import (
     TrajectoryOptimizationResponse,
     TransferDesignRequest,
     TransferDesignResponse,
-    ValidRangesResponse,
 )
 from .optimize_trajectory import optimize_trajectory
 from .orbit_propagation import orbit_propagation
 from .time_frame_system import TimeFrameSystem
-from .valid_ranges import valid_ranges
 
 __all__ = [
     "Catalog",
@@ -67,11 +64,8 @@ __all__ = [
     "design_orbit",
     "optimize_trajectory",
     "orbit_propagation",
-    "valid_ranges",
     "OrbitError",
     "NumericRange",
-    "RangeSpec",
-    "ValidRangesResponse",
     "OrbitDesignTaskRequest",
     "OrbitFamilyTaskRequest",
     "OrbitSweepTaskRequest",

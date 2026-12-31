@@ -17,7 +17,7 @@
 | 椭圆冻结轨道 | `elliptical_lunar_frozen_orbit` | `semi_major_axis`、`inclination` | 近月点幅角缺省 270 |
 | 近地三类 | `low_earth_orbit` 等 | `semi_major_axis`、`eccentricity`、`inclination` | 有缺省根数，可直接运行 |
 
-单轨任务的形状模型是 `shape` 中按 `orbit_type` 判别的独立模型，只接受本族字段。每条请求的合法区间用 `valid_ranges` 查，不靠背表。
+单轨任务的形状模型是 `shape` 中按 `orbit_type` 判别的独立模型，只接受本族字段。每条请求的合法区间见[概念与约定](/guide/concepts.html)的请求值域一节。
 
 ## 设计一条 Halo
 
@@ -197,7 +197,7 @@ torus = quasi.members[0].orbit
 print(torus.branch.value, torus.mean_amplitudes, torus.max_deviations)
 ```
 
-成员返回状态三元组、环面截面或采样轨迹、不变性残差、共轭性残差、旋转数、两个第二周期、平均振幅、最大偏离与月心距范围。分支延拓固定频闪周期，沿 `direction` 给出的平均振幅方向生成成员，保留已收敛成员并返回结构化 `stop_reason`。拟 DRO 任务不写入轨道库。字段与取值范围见 `valid_ranges()` 按任务与分支给出的 `quasi_dro_ranges` 与 `quasi_dro_options`。
+成员返回状态三元组、环面截面或采样轨迹、不变性残差、共轭性残差、旋转数、两个第二周期、平均振幅、最大偏离与月心距范围。分支延拓固定频闪周期，沿 `direction` 给出的平均振幅方向生成成员，保留已收敛成员并返回结构化 `stop_reason`。拟 DRO 任务不写入轨道库。字段与取值范围见[概念与约定](/guide/concepts.html)的请求值域一节。
 
 ## 设计转移轨道
 

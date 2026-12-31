@@ -6,7 +6,8 @@ import pytest
 
 import e2m2e.api.models as models
 from e2m2e.algorithm.catalog_sweep import supported_orbit_types
-from e2m2e.api.models import DesignOrbitRequest, OrbitFamilySpec
+from e2m2e.api.models import DesignOrbitRequest
+from e2m2e.api.models.family import _FAMILY_LIBRATION_POINT_RANGES
 
 pytestmark = pytest.mark.interface
 
@@ -28,7 +29,7 @@ def test_design_orbit_selects_the_single_orbit_task() -> None:
 
 
 def test_family_task_and_sweep_share_the_complete_family_dispatch() -> None:
-    model_families = {orbit_type for orbit_type, _ in OrbitFamilySpec.valid_range_contexts()}
+    model_families = set(_FAMILY_LIBRATION_POINT_RANGES)
 
     assert supported_orbit_types() == model_families
     assert len(model_families) == 15

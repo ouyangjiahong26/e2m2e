@@ -26,7 +26,7 @@
 5. `tools`：日志、格式化与可视化辅助
 
 ### 任务入口（Task entry）
-接口层按地月空间任务提供的顶层函数，例如 `design_orbit`、`orbit_propagation`、`control_orbit`、`valid_ranges`。任务入口显式接收独立能力对象或由调用方传入运行配置，不经过统一门面类。
+接口层按地月空间任务提供的顶层函数，例如 `design_orbit`、`orbit_propagation`、`control_orbit`。任务入口显式接收独立能力对象或由调用方传入运行配置，不经过统一门面类。
 _避免_：Facade、门面类、统一入口类
 
 ### 时空系统（TimeFrameSystem）
@@ -198,7 +198,7 @@ _避免_：族成员结果、响应轨道
 
 ### 族生成振幅包络（Family-generation amplitude envelope）
 `design_orbit` 的族延拓任务对某个族声明的振幅上下限，按该族 CR3BP 参考成员的
-实际覆盖标定，与请求校验和 `valid_ranges` 共用同一规则。上界取族行走最后
+实际覆盖标定，与请求校验共用同一规则。上界取族行走最后
 一个稳定成员以下的保守值，族端折叠或行走失败点只作标定证据，不作为声明
 边界。该包络约束 CR3BP 族行走范围。族延拓任务随后逐成员执行星历修正，
 修正后的任务轨道在成员结果中另行报告。
