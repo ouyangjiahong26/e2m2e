@@ -85,7 +85,7 @@ CI 作业面
      - 构建两种平台的 wheel
    * - verify-wheel-linux
      - 标签
-     - 干净环境安装 Linux wheel，核对版本、ABI、工具面
+     - 干净环境安装 Linux wheel，核对版本、ABI 与一次不依赖内核的调用
    * - smoke-release
      - 标签
      - 干净环境装 wheel 调 design_orbit，产出证据目录

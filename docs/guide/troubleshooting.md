@@ -24,7 +24,6 @@ print(result.status.name, result.cause.name, result.message)
 | `CONTROL_FAILED` | 轨道保持 | 检查 `feedback_arc` 与标称星历弧长 |
 | `TRANSFER_FAILED` | 转移设计 | 检查目标星历类型与单位约定 |
 | `TRANSFORM_FAILED` | 坐标转换 | 检查 `states` 与 `times` 长度、内核 |
-| `INTERNAL_ERROR` | 未预期异常 | 记录请求与 `details`，开 issue |
 
 ## 常见场景
 

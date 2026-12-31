@@ -426,7 +426,7 @@ jobs:
           overwrite: true
 
   # 发布前校验构建出的 Linux wheel：在项目目录之外的干净虚拟环境里安装，
-  # 导入包、过 Rust ABI 门、读一次工具面并调一个不依赖内核的工具。
+  # 导入包、过 Rust ABI 门并调一个不依赖内核的工具。
   verify-wheel-linux:
     name: verify-wheel-linux
     needs: [validate-release, build-wheel-linux]

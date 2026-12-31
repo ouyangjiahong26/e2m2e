@@ -1721,7 +1721,7 @@ def design_orbit(
 
     请求用 ``kind`` 选择任务：驻留单轨设计、驻留轨道族延拓、参数扫描、拟 DRO
     单条设计、拟 DRO 单分支延拓、转移轨道设计与相对运动轨道设计。``config``
-    与 ``catalog`` 由进程内调用方显式传入或由传输层注入，不进请求模型。
+    与 ``catalog`` 由进程内调用方显式传入，不进请求模型。
     """
     resolved_config = config or (catalog.config if catalog is not None else Config())
     resolved_catalog = catalog if catalog is not None else Catalog(resolved_config)
