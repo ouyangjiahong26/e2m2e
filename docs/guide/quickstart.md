@@ -62,14 +62,7 @@ print(result.ephemeris["position_km"][-1])
 | `window.duration` | 要输出多长的弧段，秒。设计本身不受它限制，它决定星历采样范围 |
 | `window.output_step` | 星历采样间隔，秒。画图用 600 到 3600 |
 
-字段的完整定义与取值区间在[参考层](/reference/)，也可以直接取：
-
-```python
-from e2m2e.api import valid_ranges
-
-ranges = valid_ranges()
-print(ranges.design_orbit["halo"])
-```
+字段的完整定义在[参考层](/reference/)，取值区间见[概念与约定](/guide/concepts.html)的请求值域一节。
 
 ## 下一步
 

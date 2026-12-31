@@ -9,7 +9,6 @@
 - [design_orbit](/reference/api/e2m2e/api/design_orbit.html)：单轨设计、族延拓、参数扫描、转移设计与相对运动设计
 - [orbit_propagation](/reference/api/e2m2e/api/orbit_propagation.html)：轨道预报
 - [control_orbit](/reference/api/e2m2e/api/control_orbit.html)：轨道保持
-- [valid_ranges](/reference/api/e2m2e/api/valid_ranges.html)：请求侧条件值域清单
 
 需要构造的能力是独立接口类：
 
@@ -55,4 +54,4 @@
 
 ## 值域
 
-- 请求字段区间：`valid_ranges()`，见[概念与约定](/guide/concepts.html)。
+- 请求字段区间：见[概念与约定](/guide/concepts.html)的请求值域一节。

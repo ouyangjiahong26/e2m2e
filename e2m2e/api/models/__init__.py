@@ -91,8 +91,6 @@ from .quasi_dro import (
     QuasiDroStopReason,
 )
 from .ranges import NumericRange
-from .ranges import RangeSpec as RangeSpec
-from .ranges import ValidRangesResponse as ValidRangesResponse
 from .relative_motion import (
     CircularRelativeOrbit,
     RelativeManeuver,
@@ -149,8 +147,6 @@ __all__ = [
     "OrbitError",
     "propagation_failure_details",
     "NumericRange",
-    "RangeSpec",
-    "ValidRangesResponse",
     "ResultResponse",
     "DesignWindow",
     "OrbitDesignAdvanced",

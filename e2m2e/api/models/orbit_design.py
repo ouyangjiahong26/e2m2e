@@ -197,10 +197,6 @@ class OrbitFamilyTaskRequest(_ApiModel):
         return ResolvedOrbitFamilySpec.valid_options(orbit_type)
 
     @classmethod
-    def valid_range_contexts(cls) -> tuple[tuple[str, int | None], ...]:
-        return ResolvedOrbitFamilySpec.valid_range_contexts()
-
-    @classmethod
     def field_units(cls) -> dict[str, str]:
         return dict(ResolvedOrbitFamilySpec.field_units())
 

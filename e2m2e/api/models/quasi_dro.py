@@ -9,7 +9,6 @@ from typing import Annotated, Any, Literal
 from pydantic import Field, model_validator
 
 from .design_results import OrbitDesignTaskResponse, QuasiDroBranch
-from .ranges import NumericRange
 from .shared import _ApiModel
 from .task_sources import CatalogOrbitSource, InlineOrbitSource, _coerce_orbit_source
 
@@ -25,7 +24,6 @@ __all__ = [
 
 
 _GRID_MIN = 9
-_GRID_MAX = 1001
 _BUILTIN_DRO_MAX_AMPLITUDE_KM = 400000.0
 
 
@@ -55,17 +53,6 @@ class BuiltinDroSeed(_ApiModel):
         le=_BUILTIN_DRO_MAX_AMPLITUDE_KM,
         description="平面 DRO 一个周期内距月心距离最小最大值的均值，单位 km",
     )
-
-    @classmethod
-    def valid_ranges(cls) -> dict[str, NumericRange]:
-        """返回内置 DRO 种子的条件数值范围。"""
-        return {
-            "amplitude_km": NumericRange(
-                0.0,
-                _BUILTIN_DRO_MAX_AMPLITUDE_KM,
-                minimum_inclusive=False,
-            )
-        }
 
 
 QuasiDroSeedSource = Annotated[
@@ -101,89 +88,6 @@ def _validate_grid(branch: QuasiDroBranch, n_xy: int | None, n_z: int | None) ->
         for value, name in ((n_xy, "n_xy"), (n_z, "n_z")):
             if value is not None and (value % 2 == 0 or value < _GRID_MIN):
                 raise ValueError(f"混合分支的 {name} 须为不小于 9 的奇数")
-
-
-def _common_ranges() -> dict[str, NumericRange]:
-    """单条设计与分支延拓共享的数值范围。"""
-    return {
-        "strobe_period": NumericRange(0.0, None, minimum_inclusive=False),
-        "n_xy": NumericRange(1.0, 1001.0),
-        "n_z": NumericRange(1.0, 1001.0),
-        "tolerance": NumericRange(0.0, None, minimum_inclusive=False),
-        "max_iterations": NumericRange(1.0, None),
-    }
-
-
-def _common_options() -> dict[str, tuple[str, ...]]:
-    """单条设计与分支延拓共享的离散选项与网格规则。"""
-    return {
-        "source": ("builtin_dro", "design_result", "catalog_record"),
-        "grid_parity": ("odd",),
-        "grid_rule": ("active: odd 9..1001", "inactive: 1"),
-    }
-
-
-def _grid_range(active: bool) -> NumericRange:
-    """活动方向为奇数 9 到 1001，非活动方向固定 1。"""
-    if active:
-        return NumericRange(float(_GRID_MIN), float(_GRID_MAX))
-    return NumericRange(1.0, 1.0)
-
-
-def _design_ranges_for_branch(branch: QuasiDroBranch) -> dict[str, NumericRange]:
-    """按分支返回单条设计的条件数值范围。"""
-    if branch is QuasiDroBranch.PLANAR:
-        w_xy = NumericRange(0.0, None, minimum_inclusive=False)
-        w_z = NumericRange(0.0, 0.0)
-        n_xy = _grid_range(True)
-        n_z = _grid_range(False)
-    elif branch is QuasiDroBranch.NORMAL:
-        w_xy = NumericRange(0.0, 0.0)
-        w_z = NumericRange(0.0, None, minimum_inclusive=False)
-        n_xy = _grid_range(False)
-        n_z = _grid_range(True)
-    else:
-        w_xy = NumericRange(0.0, None, minimum_inclusive=False)
-        w_z = NumericRange(0.0, None, minimum_inclusive=False)
-        n_xy = _grid_range(True)
-        n_z = _grid_range(True)
-    return {
-        "strobe_period": NumericRange(0.0, None, minimum_inclusive=False),
-        "w_xy": w_xy,
-        "w_z": w_z,
-        "phase_xy": NumericRange(),
-        "phase_z": NumericRange(),
-        "n_xy": n_xy,
-        "n_z": n_z,
-        "sample_periods": NumericRange(0.0, None),
-        "samples_per_period": NumericRange(1.0, None),
-        "tolerance": NumericRange(0.0, None, minimum_inclusive=False),
-        "max_iterations": NumericRange(1.0, None),
-    }
-
-
-def _continuation_ranges_for_branch(branch: QuasiDroBranch) -> dict[str, NumericRange]:
-    """按分支返回分支延拓的条件数值范围。"""
-    if branch is QuasiDroBranch.PLANAR:
-        n_xy = _grid_range(True)
-        n_z = _grid_range(False)
-    elif branch is QuasiDroBranch.NORMAL:
-        n_xy = _grid_range(False)
-        n_z = _grid_range(True)
-    else:
-        n_xy = _grid_range(True)
-        n_z = _grid_range(True)
-    return {
-        "strobe_period": NumericRange(0.0, None, minimum_inclusive=False),
-        "n_xy": n_xy,
-        "n_z": n_z,
-        "max_members": NumericRange(2.0, None),
-        "tolerance": NumericRange(0.0, None, minimum_inclusive=False),
-        "max_iterations": NumericRange(1.0, None),
-        "initial_step": NumericRange(0.0, None, minimum_inclusive=False),
-        "min_step": NumericRange(0.0, None, minimum_inclusive=False),
-        "max_step": NumericRange(0.0, None, minimum_inclusive=False),
-    }
 
 
 class QuasiDroDesignRequest(_ApiModel):
@@ -297,38 +201,6 @@ class QuasiDroDesignRequest(_ApiModel):
         if branch is QuasiDroBranch.PLANAR:
             return 1
         return self.n_z or 9
-
-    @classmethod
-    def valid_ranges_for_branch(cls, branch: QuasiDroBranch) -> dict[str, NumericRange]:
-        """按分支返回请求字段的条件数值范围。"""
-        return _design_ranges_for_branch(branch)
-
-    @classmethod
-    def valid_ranges(cls) -> dict[str, NumericRange]:
-        """返回请求字段的通用数值范围。"""
-        return {
-            **_common_ranges(),
-            "w_xy": NumericRange(0.0, None),
-            "w_z": NumericRange(0.0, None),
-            "phase_xy": NumericRange(),
-            "phase_z": NumericRange(),
-            "sample_periods": NumericRange(0.0, None),
-            "samples_per_period": NumericRange(1.0, None),
-        }
-
-    @classmethod
-    def valid_options(cls) -> dict[str, tuple[str, ...]]:
-        """返回请求字段的离散选项。"""
-        return _common_options()
-
-    @classmethod
-    def field_units(cls) -> dict[str, str]:
-        """返回带单位字段的单位标记。"""
-        return {
-            "strobe_period": "TU",
-            "phase_xy": "rad",
-            "phase_z": "rad",
-        }
 
 
 class QuasiDroContinuationRequest(_ApiModel):
@@ -468,44 +340,6 @@ class QuasiDroContinuationRequest(_ApiModel):
         if branch is QuasiDroBranch.PLANAR:
             return 1
         return self.n_z or 9
-
-    @classmethod
-    def valid_ranges_for_branch(cls, branch: QuasiDroBranch) -> dict[str, NumericRange]:
-        """按分支返回请求字段的条件数值范围。"""
-        return _continuation_ranges_for_branch(branch)
-
-    @classmethod
-    def valid_ranges(cls) -> dict[str, NumericRange]:
-        """返回请求字段的通用数值范围。"""
-        return {
-            **_common_ranges(),
-            "max_members": NumericRange(2.0, None),
-            "initial_step": NumericRange(0.0, None, minimum_inclusive=False),
-            "min_step": NumericRange(0.0, None, minimum_inclusive=False),
-            "max_step": NumericRange(0.0, None, minimum_inclusive=False),
-        }
-
-    @classmethod
-    def valid_options(cls) -> dict[str, tuple[str, ...]]:
-        """返回请求字段的离散选项与二元参数规则。"""
-        return {
-            **_common_options(),
-            "pair_rules": (
-                "direction: two nonnegative finite values, not both zero",
-                "start_amplitudes: nonnegative, not both zero, on branch direction",
-                "target_amplitudes: nonnegative, not both zero, on branch direction",
-            ),
-        }
-
-    @classmethod
-    def field_units(cls) -> dict[str, str]:
-        """返回带单位字段的单位标记。"""
-        return {
-            "strobe_period": "TU",
-            "initial_step": "LU",
-            "min_step": "LU",
-            "max_step": "LU",
-        }
 
 
 class QuasiDroDesignResponse(OrbitDesignTaskResponse):

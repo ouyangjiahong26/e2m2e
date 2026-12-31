@@ -54,7 +54,7 @@ def _request(orbit_type: str, amplitude_in: float, duration_sec: float) -> Simpl
     """构造扫描用请求。
 
     扫描要判定包络，不能先受包络约束：``DesignOrbitRequest`` 的
-    ``model_validator`` 按 ``valid_ranges`` 校验已声明的 ``amplitude_in``
+    ``model_validator`` 按请求模型的条件值域校验已声明的 ``amplitude_in``
     边界，声明后再扫包络外的点会在构造期抛 ValidationError。这里按
     ``design_orbit`` 实际读取的属性直接构造，取值与请求缺省值一致。
     """

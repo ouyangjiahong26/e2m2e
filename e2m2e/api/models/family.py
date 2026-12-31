@@ -857,21 +857,6 @@ class ResolvedOrbitFamilySpec(_ApiModel):
             raise ValueError(f"不支持的 orbit_type: {orbit_type!r}") from exc
 
     @classmethod
-    def valid_range_contexts(cls) -> tuple[tuple[str, int | None], ...]:
-        """全量导出条件值域用的 (orbit_type, libration_point) 键集。
-
-        绑定平动点的族逐点展开。不绑平动点的族（dro、direct_prograde_orbit、
-        low_lunar_orbit、resonant_orbit）point 为 None。
-        """
-        contexts: list[tuple[str, int | None]] = []
-        for family, points in _FAMILY_LIBRATION_POINT_RANGES.items():
-            if points:
-                contexts.extend((family, point) for point in points)
-            else:
-                contexts.append((family, None))
-        return tuple(contexts)
-
-    @classmethod
     def field_units(cls) -> Mapping[str, str]:
         """族生成条件字段的单位表，未列出者为无量纲或计数值。"""
         return _FAMILY_FIELD_UNITS
@@ -1132,10 +1117,6 @@ class OrbitFamilySpec(_ApiModel):
     @classmethod
     def valid_options(cls, orbit_type: str) -> dict[str, tuple[str, ...]]:
         return ResolvedOrbitFamilySpec.valid_options(orbit_type)
-
-    @classmethod
-    def valid_range_contexts(cls) -> tuple[tuple[str, int | None], ...]:
-        return ResolvedOrbitFamilySpec.valid_range_contexts()
 
     @classmethod
     def field_units(cls) -> Mapping[str, str]:
