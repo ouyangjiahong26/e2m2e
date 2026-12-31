@@ -6,14 +6,12 @@ import pytest
 
 import e2m2e.api.models as models
 from e2m2e.algorithm.catalog_sweep import supported_orbit_types
-from e2m2e.api import default_tool_providers, tool_inventory
-from e2m2e.api.execution import requires_binary_frames, requires_worker
 from e2m2e.api.models import DesignOrbitRequest, OrbitFamilySpec
 
 pytestmark = pytest.mark.interface
 
 
-def test_design_orbit_selects_the_single_orbit_task_and_exposes_one_tool() -> None:
+def test_design_orbit_selects_the_single_orbit_task() -> None:
     request = DesignOrbitRequest.model_validate(
         {
             "kind": "orbit_design",
@@ -25,11 +23,6 @@ def test_design_orbit_selects_the_single_orbit_task_and_exposes_one_tool() -> No
     assert request.root.kind == "orbit_design"
     assert request.root.orbit_type == "dro"
 
-    tools = {item.name: item for item in tool_inventory(default_tool_providers())}
-    assert tools["design_orbit"].request_model is DesignOrbitRequest
-    assert tools["design_orbit"].long_running is True
-    assert "orbit_family_generation" not in tools
-    assert "catalog_sweep" not in tools
     assert not hasattr(models, "FamilyGenerationRequest")
     assert not hasattr(models, "CatalogSweepRequest")
 
@@ -111,12 +104,3 @@ def test_task_kind_rejects_fields_owned_by_another_task(
 ) -> None:
     with pytest.raises(ValueError, match=expected):
         DesignOrbitRequest.model_validate(payload)
-
-
-def test_only_family_and_sweep_tasks_use_the_worker_process() -> None:
-    assert requires_worker("design_orbit", {"kind": "orbit_design"}) is False
-    assert requires_worker("design_orbit", {"kind": "orbit_family"}) is True
-    assert requires_worker("design_orbit", {"kind": "orbit_sweep"}) is True
-    assert requires_worker("design_orbit", []) is False
-    assert requires_binary_frames("design_orbit", {"kind": "orbit_design"}) is False
-    assert requires_binary_frames("design_orbit", {"kind": "orbit_family"}) is True

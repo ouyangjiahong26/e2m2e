@@ -22,11 +22,11 @@
 1. `data`：常数、历表、坐标系与数据模型
 2. `numerical`：底层数值方法与积分器核心，由 Rust crate 实现（`crates/`），Python 侧入口为 `e2m2e.integrators`
 3. `algorithm`：动力学与力模型编排、轨道族、微分修正、转移等算法
-4. `api`：任务入口、独立接口类与 MCP 协议接口
+4. `api`：任务入口、独立接口类与请求响应模型
 5. `tools`：日志、格式化与可视化辅助
 
 ### 任务入口（Task entry）
-接口层按地月空间任务提供的顶层函数，例如 `design_orbit`、`orbit_propagation`、`control_orbit`、`valid_ranges`。任务入口显式接收独立能力对象或由传输层注入运行配置，不经过统一门面类。
+接口层按地月空间任务提供的顶层函数，例如 `design_orbit`、`orbit_propagation`、`control_orbit`、`valid_ranges`。任务入口显式接收独立能力对象或由调用方传入运行配置，不经过统一门面类。
 _避免_：Facade、门面类、统一入口类
 
 ### 时空系统（TimeFrameSystem）
@@ -45,7 +45,7 @@ e2m2e 的产品定位。仓库承载地月空间各类任务所需的算法，�
 _避免_：词表、vocabulary
 
 ### 调用方（Caller）
-使用本仓库接口的下游程序：GUI、MCP Agent、CLI。
+使用本仓库接口的下游程序：Python 程序。
 _避免_：“消费方”、consumer
 
 ### 版本（术语清单的）
@@ -60,15 +60,12 @@ issue 评论等历史记录的用词不改写，.out-of-scope 决策记录
 模块名，不在此列）
 
 ### 调用链（Call chain）
-调用方调起本仓库的路径：进程内 import、MCP、CLI、stdio sidecar 协议。
+调用方调起本仓库的路径：进程内 import。
 _避免_：通道、channel、消费、consume
 
 ### 门禁（Gate）
 随 make check 与 CI 运行的机器检查，命中即失败。文档门禁查引号、数学符号与口语化用词，架构门禁在 `tests/_meta`。
 _避免_：把没有机器检查的评审约定叫门禁
-
-### 工具面（Tool surface）
-由独立任务函数与接口类的暴露成员派生、在 MCP、CLI 与 sidecar 上呈现的工具清单。清单的唯一来源是 `e2m2e/api/tooling.py` 的 `tool_inventory` 与 `e2m2e/api/toolset.py` 的独立工具提供者集合。
 
 ### 结果文件（Result files）
 一次计算写出的数据文件。研究脚本的结果文件带 manifest 与校验和。
@@ -87,7 +84,7 @@ _避免_：“链路”、“全链路”
 _避免_：“对拍”
 
 ### 研究脚本（Research scripts）
-`scripts/research/` 与 `scripts/` 下以 research 开头的脚本，服务研究结论的复现。它们不进入 `e2m2e` 包，不提供公开接口、MCP、CLI 或 catalog 入口。脚本、模块、类与函数按术语表的规范名称命名，不照抄研究包的原名。写出的 npz 字段名、manifest 的键与 schema 编号属于数据面，不随术语改名，改名前的编号继续能读。
+`scripts/research/` 与 `scripts/` 下以 research 开头的脚本，服务研究结论的复现。它们不进入 `e2m2e` 包，不提供公开接口或 catalog 入口。脚本、模块、类与函数按术语表的规范名称命名，不照抄研究包的原名。写出的 npz 字段名、manifest 的键与 schema 编号属于数据面，不随术语改名，改名前的编号继续能读。
 
 ## 缩写与命名
 

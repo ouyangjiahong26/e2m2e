@@ -17,7 +17,6 @@ print(result.status.name, result.cause.name, result.message)
 | 错误码 | 出现位置 | 处理 |
 | --- | --- | --- |
 | `INVALID_PARAMS` | 请求校验 | 按 `message` 改字段，先用 `valid_ranges` 查区间 |
-| `TOOL_NOT_FOUND` | 传输层 | 工具名不在 `tool_inventory()` 里 |
 | `CATALOG_NOT_CONFIGURED` | 库操作 | 设 `E2M2E_CATALOG_DIR` 或 `Config(catalog_dir=...)` |
 | `RECORD_NOT_FOUND` | 库操作 | 记录 id 无效，先 `catalog_query` |
 | `DESIGN_FAILED` | 轨道设计 | 看 `details` 里的异常类型与诊断字段 |
@@ -25,8 +24,6 @@ print(result.status.name, result.cause.name, result.message)
 | `CONTROL_FAILED` | 轨道保持 | 检查 `feedback_arc` 与标称星历弧长 |
 | `TRANSFER_FAILED` | 转移设计 | 检查目标星历类型与单位约定 |
 | `TRANSFORM_FAILED` | 坐标转换 | 检查 `states` 与 `times` 长度、内核 |
-| `WORKER_CRASHED` | 长任务 | 子进程异常退出，重试或缩规模 |
-| `INTERNAL_ERROR` | 未预期异常 | 记录请求与 `details`，开 issue |
 
 ## 常见场景
 
@@ -50,37 +47,16 @@ print(result.status.name, result.cause.name, result.message)
 
 `CATALOG_NOT_CONFIGURED`。库目录不会自动创建，必须显式给。
 
-### 长任务卡住或要取消
+### 长任务耗时较长
 
-MCP、CLI 与 sidecar 把长任务交给 worker 子进程。取消是 kill 子进程，不在线程里强行终止 Rust 计算。
-
-## CLI 与 MCP 的失败
-
-信封形态：
-
-```json
-{
-  "status": "error",
-  "data": null,
-  "error": {
-    "code": "INVALID_PARAMS",
-    "message": "amplitude: Input should be less than or equal to 76000",
-    "details": {"exception": "ValidationError"}
-  },
-  "meta": {}
-}
-```
-
-- 信封 `status` 为 `"ok"` 只表示调用本身成功，工具是否收敛看 `data.status`。
-- 算法阶段抛出的裸 `ValueError` 与 `TypeError` 不映射为 `INVALID_PARAMS`，按工具级失败码报出。
+`design_orbit` 的 `orbit_family`、`orbit_sweep` 与 `transfer_design` 三种任务耗时较长，进程内调用是同步的。可以传 `progress_callback` 接收进度，形状为 `cb(fraction, message)`，回调失败不得中断计算。
 
 ## 自己缩小问题
 
 1. 用 `valid_ranges` 核对字段区间。
 2. 把请求减到最小必填字段，确认能运行成功。
 3. 先运行最小星历调用，确认内核与扩展都正常。
-4. 用 `tool_inventory(default_tool_providers())` 确认工具名与 `long_running` 标记。
-5. 需要诊断细节时查看 `details`，里面带异常类型名与工具自己的诊断字段。
+4. 需要诊断细节时查看 `details`，里面带异常类型名与工具自己的诊断字段。
 
 ## 报 issue 要带什么
 

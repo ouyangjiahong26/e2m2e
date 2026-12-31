@@ -17,11 +17,9 @@
 
 e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。只要任务发生在地月空间，所需算法和能力都可以在 e2m2e 中找到并按任务组合，并以稳定、高保真的方式实现。
 
-公开入口按任务与能力独立组织：轨道设计使用 `design_orbit`，轨道传播使用 `orbit_propagation`，轨道保持使用 `control_orbit`，时空转换使用 `TimeFrameSystem`，轨道库使用 `Catalog`。同一套工具也可以通过 CLI、MCP 或 GUI sidecar 使用。四种入口共享工具清单和请求模型，因此参数说明不需要分别维护。
-
 ## 适用范围
 
-适合需要在 Python 程序、命令行或 MCP 客户端中调用地月空间任务算法的开发者。主要能力包括：
+适合需要在 Python 程序中调用地月空间任务算法的开发者。主要能力包括：
 
 - CR3BP 轨道设计和轨道族生成，包括 Halo、NRHO、DRO、Lyapunov、Lissajous、低月轨和近地轨道等类型。
 - 星历修正、轨道传播、状态转移矩阵、事件检测和高保真力模型。
@@ -105,8 +103,6 @@ print(orbit.initial_state)
 | 轨道保持 | `control_orbit` |
 | 坐标和时空转换 | `TimeFrameSystem` |
 
-完整工具清单由 `tool_inventory(default_tool_providers())` 生成，不要在调用方复制一份固定清单。工具的请求模型同时生成 CLI 帮助和 MCP schema。
-
 ## 调用方式
 
 ### Python API
@@ -117,36 +113,6 @@ from e2m2e.api import valid_ranges
 result = valid_ranges()
 print(result.status.name)
 ```
-
-### CLI
-
-工具名中的下划线改为连字符：
-
-```bash
-e2m2e design-orbit --help
-e2m2e orbit-propagation --help
-```
-
-### MCP
-
-安装 MCP 可选依赖：
-
-```bash
-uv pip install "e2m2e[mcp]"
-e2m2e mcp-serve
-```
-
-把 `e2m2e mcp-serve` 注册为 MCP 客户端的 stdio server 即可。长任务由独立 worker 进程运行，取消时终止该进程。
-
-### GUI sidecar
-
-需要 stdio sidecar 时运行：
-
-```bash
-e2m2e serve-stdio
-```
-
-sidecar 与 MCP、CLI 使用相同的工具元数据和文本信封。大数组使用仓库统一的 `E2M2` 帧格式传输。
 
 ## 文档与源码
 

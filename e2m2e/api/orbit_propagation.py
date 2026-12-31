@@ -17,12 +17,10 @@ from .serialization import (
     result_triplet,
     tool_failure_orbit_error,
 )
-from .tooling import mcp_exposed
 
 __all__ = ["orbit_propagation"]
 
 
-@mcp_exposed(request_model=PropagationRequest)
 def orbit_propagation(
     request: PropagationRequest,
     *,
@@ -31,7 +29,7 @@ def orbit_propagation(
     """轨道预报。
 
     薄封装 ``algorithm/propagation/propagate_orbit``：传播并把
-    ``EphemerisTable`` 翻译为响应。``config`` 由调用方或传输层注入，不进
+    ``EphemerisTable`` 翻译为响应。``config`` 由进程内调用方显式传入，不进
     请求模型。
     """
     resolved_config = config or Config()

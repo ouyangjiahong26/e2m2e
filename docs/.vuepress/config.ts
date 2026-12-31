@@ -25,7 +25,6 @@ export default defineUserConfig({
     "!agents/**",
     "!plans/**",
     "!releases/**",
-    "!catalog-data-service.md",
   ],
   markdown: {
     headers: { level: [2, 3] },

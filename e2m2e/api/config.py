@@ -48,10 +48,10 @@ class Config:
     )
 
     def to_payload(self) -> dict[str, Any]:
-        """序列化为可跨进程传递的字典（worker 子进程请求的 config 字段）。
+        """序列化为可跨进程传递的字典。
 
-        字段集合自此是对外接口（#601）：增删字段是协议变更，须同步
-        :meth:`from_payload` 并记录该变更。
+        字段集合自此是对外接口（#601）：增删字段须同步 :meth:`from_payload`
+        并记录该变更。
         """
         return dataclasses.asdict(self)
 
@@ -60,8 +60,8 @@ class Config:
         """从 :meth:`to_payload` 的字典还原。
 
         非字典、未知字段、缺失字段、类型不符均抛 ``ValueError``，跨进程
-        配置不静默降级：调用方看到的配置必须是它给的那份，不由 worker
-        环境补值（#601、#898）。
+        配置不静默降级：调用方看到的配置必须是它给的那份，不从环境变量
+        补值（#601、#898）。
         """
         if not isinstance(data, dict):
             raise ValueError(f"config 载荷必须是对象，得到 {type(data).__name__}")

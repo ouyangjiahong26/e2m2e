@@ -13,10 +13,9 @@ import e2m2e.algorithm.catalog_sweep as catalog_sweep
 import e2m2e.algorithm.design as design
 from e2m2e.algorithm.family.orbits.walk import earth_moon_system
 from e2m2e.algorithm.results import EphemerisCorrectionResult, FamilyGenerationResult
-from e2m2e.api import Catalog, default_tool_providers, design_orbit, tool_inventory
+from e2m2e.api import Catalog, design_orbit
 from e2m2e.api.catalog_ingest import build_design_record
 from e2m2e.api.config import Config
-from e2m2e.api.execution import requires_worker
 from e2m2e.api.models import (
     DesignOrbitRequest,
     FamilyStopReason,
@@ -179,12 +178,10 @@ def test_shape_models_reject_fields_of_another_family() -> None:
 
 
 def test_transfer_design_is_only_reachable_through_design_orbit() -> None:
-    tools = {item.name for item in tool_inventory(default_tool_providers())}
-    assert "transfer_design" not in tools
-    assert "design_orbit" in tools
+    import e2m2e.api as api
+
     assert callable(design_orbit)
-    assert requires_worker("design_orbit", {"kind": "transfer_design"}) is True
-    assert requires_worker("design_orbit", {"kind": "relative_motion_design"}) is False
+    assert not hasattr(api, "transfer_design")
 
 
 def test_relative_motion_design_returns_shared_member_and_maneuvers() -> None:

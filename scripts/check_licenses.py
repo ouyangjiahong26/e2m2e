@@ -41,8 +41,6 @@ EXPECTED_LICENSES: dict[str, str] = {
     "r2s2": "GPL-3.0-or-later",
     "calcephpy": "CeCILL",
     "sympy": "BSD-3-Clause",
-    "mcp": "MIT",
-    "anyio": "MIT",
     "cvxpy": "Apache-2.0",
     "clarabel": "Apache-2.0",
     "pyo3": "MIT OR Apache-2.0",

@@ -28,7 +28,6 @@ from .models import (
     SynodicToJ2000Response,
 )
 from .serialization import tool_failure_orbit_error
-from .tooling import mcp_exposed
 
 __all__ = ["TimeFrameSystem"]
 
@@ -132,7 +131,6 @@ class TimeFrameSystem:
         except Exception as exc:
             raise tool_failure_orbit_error(exc, "TRANSFORM_FAILED") from exc
 
-    @mcp_exposed(request_model=SynodicToJ2000Request)
     def synodic_to_j2000(self, request: SynodicToJ2000Request) -> SynodicToJ2000Response:
         """质心原点会合系无量纲状态转换为地心 J2000 状态。"""
 
@@ -155,7 +153,6 @@ class TimeFrameSystem:
 
         return self._run_checked(operation)
 
-    @mcp_exposed(request_model=J2000ToSynodicRequest)
     def j2000_to_synodic(self, request: J2000ToSynodicRequest) -> J2000ToSynodicResponse:
         """地心 J2000 状态转换为质心原点会合系无量纲状态。"""
 
@@ -178,7 +175,6 @@ class TimeFrameSystem:
 
         return self._run_checked(operation)
 
-    @mcp_exposed(request_model=J2000ToEPPRRequest)
     def j2000_to_eppr(self, request: J2000ToEPPRRequest) -> J2000ToEPPRResponse:
         """地心 J2000 状态转换为质心原点 EPPR 无量纲状态。"""
 
@@ -201,7 +197,6 @@ class TimeFrameSystem:
 
         return self._run_checked(operation)
 
-    @mcp_exposed(request_model=EPPRToJ2000Request)
     def eppr_to_j2000(self, request: EPPRToJ2000Request) -> EPPRToJ2000Response:
         """质心原点 EPPR 无量纲状态转换为地心 J2000 状态。"""
 
@@ -224,7 +219,6 @@ class TimeFrameSystem:
 
         return self._run_checked(operation)
 
-    @mcp_exposed(request_model=GCRSToEBCRSRequest)
     def gcrs_to_ebcrs(self, request: GCRSToEBCRSRequest) -> GCRSToEBCRSResponse:
         """地心 GCRS 位置与 JD_TT 转换为 EBCRS 位置与 JD_TDB。"""
 
@@ -251,7 +245,6 @@ class TimeFrameSystem:
 
         return self._run_checked(operation)
 
-    @mcp_exposed(request_model=EBCRSToGCRSRequest)
     def ebcrs_to_gcrs(self, request: EBCRSToGCRSRequest) -> EBCRSToGCRSResponse:
         """EBCRS 位置与 JD_TDB 转换为地心 GCRS 位置与 JD_TT。"""
 

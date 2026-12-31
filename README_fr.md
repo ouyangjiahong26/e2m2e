@@ -17,11 +17,9 @@
 
 e2m2e est une boîte à outils pour l’espace cislunaire qui regroupe les algorithmes nécessaires aux différentes tâches de cet espace. Quelle que soit la tâche menée dans l’espace cislunaire, les algorithmes et capacités requis se trouvent dans e2m2e et se combinent par tâche, mis en œuvre de manière stable et à haute fidélité.
 
-L’API publique est organisée par tâche et par capacité : `design_orbit` pour la conception d’orbite, `orbit_propagation` pour la propagation, `control_orbit` pour le maintien à poste, `TimeFrameSystem` pour la conversion du temps et des repères, et `Catalog` pour le catalogue d’orbites. Les mêmes outils sont disponibles par la CLI, MCP et le sidecar GUI. Les quatre points d’entrée partagent un seul inventaire d’outils et un seul jeu de modèles de requête, si bien que la documentation des paramètres n’est pas maintenue séparément.
-
 ## Champ d’application
 
-Destiné aux développeurs qui ont besoin d’algorithmes pour les tâches de l’espace cislunaire depuis un programme Python, une ligne de commande ou un client MCP. Les capacités principales comprennent :
+Destiné aux développeurs qui ont besoin d’algorithmes pour les tâches de l’espace cislunaire depuis un programme Python. Les capacités principales comprennent :
 
 - Conception d’orbites CR3BP et génération de familles d’orbites, y compris les types Halo, NRHO, DRO, Lyapunov, Lissajous, orbites lunaires basses et orbites proches de la Terre.
 - Correction par éphémérides, propagation d’orbites, matrices de transition d’état, détection d’événements et modèles de forces de haute fidélité.
@@ -105,8 +103,6 @@ print(orbit.initial_state)
 | Simuler le maintien à poste | `control_orbit` |
 | Transformer coordonnées et temps | `TimeFrameSystem` |
 
-L’inventaire complet des outils est produit par `tool_inventory(default_tool_providers())`. L’appelant ne doit pas tenir une seconde liste figée. Les modèles de requête produisent à la fois l’aide de la CLI et le schéma MCP.
-
 ## Appeler la boîte à outils
 
 ### Python API
@@ -117,36 +113,6 @@ from e2m2e.api import valid_ranges
 result = valid_ranges()
 print(result.status.name)
 ```
-
-### CLI
-
-Les traits de soulignement des noms d’outils deviennent des traits d’union :
-
-```bash
-e2m2e design-orbit --help
-e2m2e orbit-propagation --help
-```
-
-### MCP
-
-Installez les dépendances MCP optionnelles :
-
-```bash
-uv pip install "e2m2e[mcp]"
-e2m2e mcp-serve
-```
-
-Déclarez `e2m2e mcp-serve` comme serveur stdio dans votre client MCP. Les tâches longues s’exécutent dans un processus worker séparé et s’annulent en terminant ce processus.
-
-### GUI sidecar
-
-Pour lancer le sidecar stdio :
-
-```bash
-e2m2e serve-stdio
-```
-
-Le sidecar, MCP et la CLI utilisent les mêmes métadonnées d’outils et la même enveloppe textuelle. Les grands tableaux passent par le format de trame `E2M2` commun au dépôt.
 
 ## Documentation et organisation des sources
 

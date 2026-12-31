@@ -40,7 +40,6 @@ from .models import (
     OrbitError,
 )
 from .serialization import exception_details, invalid_params_orbit_error
-from .tooling import mcp_exposed
 
 __all__ = ["Catalog"]
 
@@ -191,7 +190,7 @@ class Catalog:
 
     ``Catalog(config=Config(...))`` 独立构造并注入配置。``auto_ingest``、
     ``auto_ingest_family_records``、``load_record_ephemeris`` 与 ``get_record``
-    供轨道设计、站保等任务组合轨道库能力，不是 MCP 工具。
+    供轨道设计、站保等任务组合轨道库能力，不对调用方单独暴露。
     """
 
     def __init__(self, config: Config | None = None) -> None:
@@ -306,7 +305,7 @@ class Catalog:
     def get_record(self, record_id: str) -> Any:
         """取完整记录。不存在抛 ``RECORD_NOT_FOUND``，记录损坏抛 ``CATALOG_READ_FAILED``。
 
-        该方法是设计任务读取轨道库记录的内部接口，不是 MCP 工具。
+        该方法是设计任务读取轨道库记录的内部接口，不对调用方单独暴露。
         """
         try:
             return self._open_catalog().get(record_id)
@@ -315,7 +314,6 @@ class Catalog:
         except CatalogError as exc:
             raise _catalog_read_failed(exc) from exc
 
-    @mcp_exposed(request_model=CatalogQueryRequest)
     def catalog_query(self, **params) -> CatalogQueryResponse:
         """多维过滤查询，返回摘要列表（不含数组段与请求快照）。"""
         try:
@@ -334,7 +332,6 @@ class Catalog:
             records=records,
         )
 
-    @mcp_exposed(request_model=CatalogGetRequest)
     def catalog_get(self, **params) -> CatalogRecordResponse:
         """按 record_id 取完整记录（含数组段）。不存在抛 ``RECORD_NOT_FOUND``。"""
         try:
@@ -344,7 +341,6 @@ class Catalog:
         record = self.get_record(request.record_id)
         return _record_to_response(record)
 
-    @mcp_exposed(request_model=CatalogDeleteRequest)
     def catalog_delete(self, **params) -> CatalogDeleteResponse:
         """按 record_id 删除记录（文件与索引条目）。删除不可撤销。"""
         try:
@@ -364,7 +360,6 @@ class Catalog:
             deleted=True,
         )
 
-    @mcp_exposed(request_model=CatalogTagRequest)
     def catalog_tag(self, **params) -> CatalogTagResponse:
         """写教学标注入 JSON 记录（随文件走）。tags 整体替换，note=None 保留。"""
         try:
@@ -383,7 +378,6 @@ class Catalog:
             record=_summary_from_meta(meta),
         )
 
-    @mcp_exposed(request_model=CatalogExportRequest)
     def catalog_export(self, **params) -> CatalogExportResponse:
         """把查询子集打包导出（标注随包）。包可直接作为库打开。"""
         try:
@@ -403,7 +397,6 @@ class Catalog:
             exported_count=len(record_ids),
         )
 
-    @mcp_exposed
     def catalog_terminology(self) -> CatalogTerminologyResponse:
         """术语清单：分类学标签图例 + orbit_class 闭值集 +
         orbit_family 闭值集 + transfer_type 闭值集，无参数。包版本即术语

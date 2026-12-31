@@ -123,6 +123,3 @@ print(deleted.deleted)
 - `RECORD_NOT_FOUND`：id 拼错或记录被删，先 `catalog_query` 查。
 - `INVALID_PARAMS`：族与字段组合不支持，`message` 给允许的取值。
 - 扫描失败不中断整批，逐点结局可查。
-
-需要直接使用公共基线数据时，见[轨道数据服务](/guide/catalog-service.html)，它提供只读查询接口与整包下载。
-

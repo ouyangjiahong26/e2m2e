@@ -137,7 +137,7 @@ class TestTransferResponse:
         )
 
         assert response.trajectory_gcrs_km == [[7.0] * 6, [8.0] * 6]
-        # MCP/sidecar 信封原样传递：model_dump(mode="json") 直接可序列化
+        # 响应原样可序列化：model_dump(mode="json") 直接可序列化
         dumped = response.model_dump(mode="json")
         assert dumped["trajectory_gcrs_km"] == [[7.0] * 6, [8.0] * 6]
         assert dumped["state_frame"] == "synodic_barycentric_km"
@@ -174,7 +174,7 @@ class TestTransferResponse:
             ("arrival", 200.0, 0.4),
         ]
         assert all(e.note is None for e in response.maneuver_events)
-        # JSON 序列化（MCP 信封）携带事件列表
+        # JSON 序列化携带事件列表
         dumped = response.model_dump(mode="json")
         assert dumped["maneuver_events"][1] == {
             "kind": "perilune",

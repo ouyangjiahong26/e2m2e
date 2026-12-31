@@ -9,7 +9,6 @@ from .catalog import Catalog
 from .config import Config
 from .models import ControlOrbitRequest, ControlOrbitResponse, OrbitError
 from .serialization import ephemeris_to_dict, tool_failure_orbit_error
-from .tooling import mcp_exposed
 
 __all__ = ["control_orbit"]
 
@@ -43,7 +42,6 @@ def _control_result_to_response(
     )
 
 
-@mcp_exposed(request_model=ControlOrbitRequest)
 def control_orbit(
     request: ControlOrbitRequest,
     *,
@@ -53,7 +51,7 @@ def control_orbit(
     """轨道保持蒙特卡洛仿真。
 
     薄封装 ``algorithm/station_keeping/control_orbit``。``config`` 与 ``catalog``
-    由进程内调用方显式传入，或由传输层注入，不进请求模型。
+    由进程内调用方显式传入，不进请求模型。
     """
     resolved_config = config or (catalog.config if catalog is not None else Config())
     resolved_catalog = catalog if catalog is not None else Catalog(resolved_config)

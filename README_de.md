@@ -17,11 +17,9 @@
 
 e2m2e ist ein Werkzeugkasten für den zislunaren Raum, der die für Aufgaben im zislunaren Raum benötigten Algorithmen bereitstellt. Welche Aufgabe auch im zislunaren Raum ansteht, die dafür nötigen Algorithmen und Fähigkeiten sind in e2m2e zu finden und lassen sich aufgabenbezogen kombinieren, stabil und mit hoher Genauigkeit umgesetzt.
 
-Die öffentliche API ist nach Aufgaben und Fähigkeiten gegliedert: `design_orbit` für die Orbitauslegung, `orbit_propagation` für die Propagation, `control_orbit` für die Bahnregelung, `TimeFrameSystem` für die Transformation von Zeit und Bezugssystem und `Catalog` für den Orbitkatalog. Dieselben Werkzeuge stehen über CLI, MCP und GUI-Sidecar bereit. Alle vier Einstiege teilen eine Werkzeugliste und einen Satz Anforderungsmodelle, daher werden die Parameterbeschreibungen nicht getrennt gepflegt.
-
 ## Einsatzbereich
 
-Für Entwickler, die Algorithmen für Aufgaben im zislunaren Raum aus einem Python-Programm, der Kommandozeile oder einem MCP-Client brauchen. Die wichtigsten Fähigkeiten:
+Für Entwickler, die Algorithmen für Aufgaben im zislunaren Raum aus einem Python-Programm brauchen. Die wichtigsten Fähigkeiten:
 
 - Bahnauslegung und Erzeugung von Bahnfamilien in CR3BP, einschließlich Halo, NRHO, DRO, Lyapunov, Lissajous, niedrigen Mondbahnen und erdnahen Bahntypen.
 - Ephemeridenkorrektur, Bahnpropagation, Zustandsübergangsmatrizen, Ereigniserkennung und Kraftmodelle hoher Genauigkeit.
@@ -105,8 +103,6 @@ print(orbit.initial_state)
 | Bahnregelung simulieren | `control_orbit` |
 | Koordinaten und Zeit transformieren | `TimeFrameSystem` |
 
-Die vollständige Werkzeugliste erzeugt `tool_inventory(default_tool_providers())`. Aufrufer sollen keine zweite feste Liste pflegen. Dieselben Anforderungsmodelle erzeugen die CLI-Hilfe und das MCP-Schema.
-
 ## Werkzeuge aufrufen
 
 ### Python API
@@ -117,36 +113,6 @@ from e2m2e.api import valid_ranges
 result = valid_ranges()
 print(result.status.name)
 ```
-
-### CLI
-
-Unterstriche in Werkzeugnamen werden zu Bindestrichen:
-
-```bash
-e2m2e design-orbit --help
-e2m2e orbit-propagation --help
-```
-
-### MCP
-
-Installieren Sie die optionalen MCP-Abhängigkeiten:
-
-```bash
-uv pip install "e2m2e[mcp]"
-e2m2e mcp-serve
-```
-
-Registrieren Sie `e2m2e mcp-serve` als stdio-Server im MCP-Client. Lange Aufgaben laufen in einem eigenen Worker-Prozess und werden durch Beenden dieses Prozesses abgebrochen.
-
-### GUI sidecar
-
-Für das stdio-Sidecar führen Sie aus:
-
-```bash
-e2m2e serve-stdio
-```
-
-Sidecar, MCP und CLI nutzen dieselben Werkzeugmetadaten und denselben textuellen Umschlag. Große Arrays laufen im gemeinsamen `E2M2`-Rahmenformat des Repositorys.
 
 ## Dokumentation und Quellaufbau
 

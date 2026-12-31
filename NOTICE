@@ -212,30 +212,6 @@ sympy
 e2m2e[orbit-characterization] 从 PyPI 获取，许可证全文见分发包内附带的
 LICENSE 文件。
 
-mcp
----
-
-许可证：MIT
-
-版权或署名：Model Context Protocol Python SDK 作者与贡献者。
-
-来源：https://github.com/modelcontextprotocol/python-sdk 。
-
-获取方式：可选 extra mcp 的直接依赖，经安装 e2m2e[mcp] 从 PyPI 获取，许可证
-全文见分发包内附带的 LICENSE 文件。
-
-anyio
------
-
-许可证：MIT
-
-版权或署名：Copyright (c) Alex Grönholm and contributors。
-
-来源：https://github.com/agronholm/anyio 。
-
-获取方式：可选 extra mcp 的直接依赖，经安装 e2m2e[mcp] 从 PyPI 获取，许可证
-全文见分发包内附带的 LICENSE 文件。
-
 pyo3
 ----
 

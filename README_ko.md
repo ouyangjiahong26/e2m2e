@@ -17,11 +17,9 @@
 
 e2m2e는 시스루나 공간의 다양한 작업에 필요한 알고리즘을 담은 시스루나 공간 도구 모음입니다. 시스루나 공간에서 수행되는 작업이라면 필요한 알고리즘과 기능을 e2m2e에서 찾아 작업별로 조합할 수 있으며, 안정적이고 높은 충실도로 구현됩니다.
 
-공개 진입점은 작업과 기능별로 독립적으로 구성됩니다. 궤도 설계에는 `design_orbit`, 궤도 전파에는 `orbit_propagation`, 궤도 유지에는 `control_orbit`, 시공간 변환에는 `TimeFrameSystem`, 궤도 카탈로그에는 `Catalog`를 사용합니다. 같은 도구는 CLI, MCP, GUI sidecar에서도 사용할 수 있습니다. 네 진입점은 하나의 도구 목록과 요청 모델을 공유하므로 인자 설명을 따로 유지하지 않습니다.
-
 ## 적용 범위
 
-Python 프로그램, 명령줄, MCP 클라이언트에서 시스루나 공간 작업에 필요한 알고리즘을 호출해야 하는 개발자를 대상으로 합니다. 주요 기능은 다음과 같습니다.
+Python 프로그램에서 시스루나 공간 작업에 필요한 알고리즘을 호출해야 하는 개발자를 대상으로 합니다. 주요 기능은 다음과 같습니다.
 
 - CR3BP 궤도 설계와 궤도 패밀리 생성. Halo, NRHO, DRO, Lyapunov, Lissajous, 저월 궤도, 지구 근접 궤도 유형을 포함합니다.
 - 천체력 보정, 궤도 전파, 상태 전이 행렬, 이벤트 검출, 고정밀 힘 모델.
@@ -105,8 +103,6 @@ print(orbit.initial_state)
 | 궤도 유지 | `control_orbit` |
 | 좌표와 시공간 변환 | `TimeFrameSystem` |
 
-전체 도구 목록은 `tool_inventory(default_tool_providers())`가 생성합니다. 호출 측에서 고정 목록을 복제하지 않습니다. 도구의 요청 모델은 CLI 도움말과 MCP 스키마를 함께 생성합니다.
-
 ## 호출 방법
 
 ### Python API
@@ -117,36 +113,6 @@ from e2m2e.api import valid_ranges
 result = valid_ranges()
 print(result.status.name)
 ```
-
-### CLI
-
-도구 이름의 밑줄은 하이픈으로 바뀝니다.
-
-```bash
-e2m2e design-orbit --help
-e2m2e orbit-propagation --help
-```
-
-### MCP
-
-MCP 선택 의존성을 설치합니다.
-
-```bash
-uv pip install "e2m2e[mcp]"
-e2m2e mcp-serve
-```
-
-`e2m2e mcp-serve`를 MCP 클라이언트의 stdio 서버로 등록합니다. 긴 작업은 별도 worker 프로세스에서 실행하며 취소할 때 그 프로세스를 종료합니다.
-
-### GUI sidecar
-
-stdio sidecar가 필요하면 다음 명령을 실행합니다.
-
-```bash
-e2m2e serve-stdio
-```
-
-sidecar는 MCP, CLI와 같은 도구 메타데이터와 텍스트 봉투를 씁니다. 큰 배열은 저장소 공통의 `E2M2` 프레임 형식으로 전송합니다.
 
 ## 문서와 소스 구성
 
