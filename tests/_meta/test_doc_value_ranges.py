@@ -2,8 +2,8 @@
 
 `valid_ranges` 删除后，调用方从概念与约定页的请求值域一节读设计、族生成与
 拟 DRO 请求的取值区间和离散选项。本文件从模型侧取值域，要求文档表格逐行
-一致，区间、单位、排除值或离散选项漂移时测试失败。拟 DRO 的分支网格规则与
-字段单位写在文字里，本文件把它们与模型里的网格常量、字段说明逐项比对。
+一致，区间、单位、排除值或离散选项漂移时测试失败。拟 DRO 的分支网格规则写在
+文字里，本文件把它与模型里的网格常量比对，字段单位与字段说明逐项比对。
 """
 
 from __future__ import annotations
@@ -15,7 +15,11 @@ import pytest
 from pydantic import ValidationError
 
 import e2m2e.api.models.design as design_module
-from e2m2e.api.models.design import _ORBIT_TYPE_RANGES, ResolvedOrbitDesignRequest
+from e2m2e.api.models.design import (
+    _DIRECTION_VALUES,
+    _ORBIT_TYPE_RANGES,
+    ResolvedOrbitDesignRequest,
+)
 from e2m2e.api.models.family import (
     _FAMILY_LIBRATION_POINT_RANGES,
     ResolvedOrbitFamilySpec,
@@ -28,6 +32,7 @@ from e2m2e.api.models.quasi_dro import (
     QuasiDroSeedSource,
 )
 from e2m2e.api.models.ranges import NumericRange
+from e2m2e.data.templates.design import RO_RESONANCE_DIRECTIONS
 
 pytestmark = pytest.mark.aux
 
@@ -56,7 +61,7 @@ _QUASI_OPTIONS_HEADING = "### 拟 DRO 的离散选项"
 _RANGE_HEADER = ["上下文", "字段", "区间", "单位", "排除值"]
 _DESIGN_OPTION_HEADER = ["上下文", "字段", "合法值"]
 _FAMILY_OPTION_HEADER = ["族", "字段", "合法值"]
-_FIELD_RANGE_HEADER = ["字段", "区间"]
+_FIELD_RANGE_HEADER = ["字段", "区间", "单位"]
 _FIELD_OPTION_HEADER = ["字段", "合法值"]
 
 # 单轨设计的离散选项：字段、构造请求的最小载荷，以及确认越界被拒的取值。
@@ -83,6 +88,8 @@ _QUASI_UNIT_TOKENS = (
     (QuasiDroContinuationRequest, "max_step", "月球距离单位"),
     (BuiltinDroSeed, "amplitude_km", "km"),
 )
+
+_QUASI_UNITS = {(model, field): token for model, field, token in _QUASI_UNIT_TOKENS}
 
 _CANDIDATE_POINTS: tuple[int | None, ...] = (None, 1, 2, 3, 4, 5)
 
@@ -189,8 +196,15 @@ def _expected_field_rows(model: type[Any]) -> dict[str, tuple[str, ...]]:
     for name, info in model.model_fields.items():
         numeric_range = _numeric_range(list(info.metadata))
         if numeric_range is not None:
-            rows[name] = (_render(numeric_range),)
+            rows[name] = (_render(numeric_range), _QUASI_UNITS.get((model, name), ""))
     return rows
+
+
+def _expected_design_option_rows() -> dict[tuple[str, str], tuple[str, ...]]:
+    return {
+        ("low_lunar_orbit", "direction"): ("、".join(_DIRECTION_VALUES),),
+        ("resonant_orbit", "resonance_direction"): ("、".join(RO_RESONANCE_DIRECTIONS),),
+    }
 
 
 def _expected_seed_sources() -> tuple[str, ...]:
@@ -292,7 +306,7 @@ def test_design_contexts_cover_every_accepted_point() -> None:
 def test_design_option_table_matches_the_models() -> None:
     """单轨设计的离散选项表与请求模型的接受与拒绝行为一致。"""
     documented = _documented_table(_DESIGN_OPTIONS_HEADING, _DESIGN_OPTION_HEADER, key_size=2)
-    assert set(documented) == {(context, field) for context, field, _ in _DESIGN_OPTION_PROBES}
+    assert documented == _expected_design_option_rows()
     for context, field, payload in _DESIGN_OPTION_PROBES:
         for value in documented[(context, field)][0].split("、"):
             ResolvedOrbitDesignRequest.model_validate({**payload, field: value})
@@ -343,4 +357,3 @@ def test_quasi_dro_rules_match_the_models() -> None:
     for model, field, token in _QUASI_UNIT_TOKENS:
         description = model.model_fields[field].description or ""
         assert token in description, f"{model.__name__}.{field} 的说明里没有单位 {token}"
-        assert token in section, f"请求值域一节没有写单位 {token}"

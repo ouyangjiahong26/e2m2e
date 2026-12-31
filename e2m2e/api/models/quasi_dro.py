@@ -24,7 +24,6 @@ __all__ = [
 
 
 _GRID_MIN = 9
-_GRID_MAX = 1001
 _BUILTIN_DRO_MAX_AMPLITUDE_KM = 400000.0
 
 

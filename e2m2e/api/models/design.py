@@ -187,6 +187,9 @@ _VERTICAL_RANGES = _with_global_amplitude_out(
     _range_map(amplitude=NumericRange(-60000.0, 60000.0, excluded_values=(0.0,)))
 )
 
+#: 单轨设计请求 direction 字段的合法值。
+_DIRECTION_VALUES: tuple[str, ...] = ("prograde", "retrograde")
+
 _ORBIT_TYPE_RANGES: Mapping[str, Mapping[str, NumericRange]] = MappingProxyType(
     {
         "dro": _DRO_RANGES,
@@ -883,7 +886,7 @@ class ResolvedOrbitDesignRequest(_ApiModel):
     @model_validator(mode="after")
     def _validate_orbit_type(self) -> ResolvedOrbitDesignRequest:
         sel = self.orbit_type
-        if self.direction is not None and self.direction not in ("prograde", "retrograde"):
+        if self.direction is not None and self.direction not in _DIRECTION_VALUES:
             raise ValueError(f"direction 必须为 prograde 或 retrograde，当前 {self.direction!r}")
         if sel == "low_lunar_orbit" and self.direction is None:
             self.direction = "prograde"
