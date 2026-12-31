@@ -91,6 +91,12 @@ _QUASI_UNIT_TOKENS = (
 
 _QUASI_UNITS = {(model, field): token for model, field, token in _QUASI_UNIT_TOKENS}
 
+# 没有区间约束、不进表格的字段，单位只写在文字里。
+_QUASI_PROSE_UNITS = (
+    (QuasiDroDesignRequest, "phase_xy", "rad"),
+    (QuasiDroDesignRequest, "phase_z", "rad"),
+)
+
 _CANDIDATE_POINTS: tuple[int | None, ...] = (None, 1, 2, 3, 4, 5)
 
 
@@ -357,3 +363,9 @@ def test_quasi_dro_rules_match_the_models() -> None:
     for model, field, token in _QUASI_UNIT_TOKENS:
         description = model.model_fields[field].description or ""
         assert token in description, f"{model.__name__}.{field} 的说明里没有单位 {token}"
+    for model, field, token in _QUASI_PROSE_UNITS:
+        description = model.model_fields[field].description or ""
+        assert token in description, f"{model.__name__}.{field} 的说明里没有单位 {token}"
+        line = next((item for item in _section_lines() if f"`{field}`" in item), None)
+        assert line is not None, f"请求值域一节没有写 {field}"
+        assert token in line, f"请求值域一节里 {field} 的单位不是 {token}"
