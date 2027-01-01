@@ -75,7 +75,7 @@ scoop install make
 
 ## 环境变量
 
-公开任务入口与接口类的运行时配置由 `e2m2e.api.config.Config` 承载，缺省从环境变量读取。
+公开任务入口与接口类的运行时配置由 `e2m2e._core.config.Config` 承载，缺省从环境变量读取。
 
 | 变量 | 含义 |
 | --- | --- |
@@ -96,10 +96,10 @@ scoop install make
 
 ```bash
 # 1. Python 包与公开入口可用
-python -c "from e2m2e.api import Catalog, TimeFrameSystem, control_orbit, design_orbit, orbit_propagation; print('ok')"
+python -c "from e2m2e.catalog import Catalog; from e2m2e.coordinate import TimeFrameSystem; from e2m2e.orbit import control_orbit, design_orbit, orbit_propagation; print('ok')"
 
 # 2. 内核、Rust 扩展与设计计算流程可用（必须先准备内核）
-python -c "from e2m2e.api import DesignOrbitRequest, design_orbit; r = design_orbit(DesignOrbitRequest.model_validate({'kind': 'orbit_design', 'shape': {'orbit_type': 'halo', 'collinear_point': 2, 'amplitude': 30000.0}, 'window': {'duration': 604800.0}})); print(r.members[0].orbit.status.name, r.members[0].orbit.cause.name)"
+python -c "from e2m2e.orbit import DesignOrbitRequest, design_orbit; r = design_orbit(DesignOrbitRequest.model_validate({'kind': 'orbit_design', 'shape': {'orbit_type': 'halo', 'collinear_point': 2, 'amplitude': 30000.0}, 'window': {'duration': 604800.0}})); print(r.members[0].orbit.status.name, r.members[0].orbit.cause.name)"
 ```
 
 第二条输出 `CONVERGED NONE` 表示设计计算流程、星历内核与 Rust 扩展都正常。

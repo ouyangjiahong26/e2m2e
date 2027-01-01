@@ -65,7 +65,7 @@ scoop install make
 다음 호출은 시스루나 공간의 L2 Halo 궤도를 설계하고 7일 동안 전파합니다.
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -108,7 +108,7 @@ print(orbit.initial_state)
 ### Python API
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -128,7 +128,7 @@ make docs
 
 아키텍처 규약은 [docs/conventions.md](docs/conventions.md)에, 용어는 [GLOSSARY.md](GLOSSARY.md)에 있습니다. 소스를 읽기 시작할 때는 [저장소 안내](docs/guide/concepts.md)가 도움이 됩니다.
 
-저장소의 계층은 다음과 같습니다. `e2m2e/data/`가 상수와 커널 데이터를 제공하고, Rust crate가 수치 경로를 맡고, `e2m2e/algorithm/`이 영역 문제를 편성하고, `e2m2e/api/`가 호출 경계를 정합니다.
+저장소의 계층은 다음과 같습니다. `e2m2e/data/`가 상수와 커널 데이터를 제공하고, Rust crate가 수치 경로를 맡고, `e2m2e/algorithm/`이 영역 문제를 편성하고, `e2m2e/orbit/`, `e2m2e/coordinate/`, `e2m2e/catalog/`가 호출 경계를 정합니다.
 
 ## 개발과 검증
 

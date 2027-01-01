@@ -27,7 +27,7 @@ Windows 测试 60 分钟），任务结束后先读它的输出再判断。等�
 
 调用方入口：
 
-- 进程内：从 `e2m2e.api` 导入独立任务函数（`design_orbit`、`orbit_propagation`、`control_orbit`、`optimize_trajectory`）与独立接口类（`TimeFrameSystem`、`Catalog`）。地月空间分区分析已迁至独立仓库 `ouyangjiahong26/e2m2e-spatiography`。HJB 与水平集工具链迁至 `ouyangjiahong26/e2m2e-hjb`，行星际借力与低推力预设计迁至 `ouyangjiahong26/e2m2e-interplanetary`。
+- 进程内：从 `e2m2e.orbit` 导入独立任务函数（`design_orbit`、`orbit_propagation`、`control_orbit`、`optimize_trajectory`），从 `e2m2e.coordinate` 导入独立接口类 `TimeFrameSystem`，从 `e2m2e.catalog` 导入独立接口类 `Catalog`。地月空间分区分析已迁至独立仓库 `ouyangjiahong26/e2m2e-spatiography`。HJB 与水平集工具链迁至 `ouyangjiahong26/e2m2e-hjb`，行星际借力与低推力预设计迁至 `ouyangjiahong26/e2m2e-interplanetary`。
 
 仓库不提供命令行、MCP 服务端与 GUI sidecar，公开能力只有进程内 Python 接口。
 
@@ -40,12 +40,12 @@ Windows 测试 60 分钟），任务结束后先读它的输出再判断。等�
 1. `e2m2e/data/`：常数、SPICE 内核、帧数据、模板、通用类型和轨道库。
 2. `crates/` 数值层：传播、力模型、SPICE FFI，以及 `e2m2e._integrators` 的 PyO3 绑定。
 3. `e2m2e/algorithm/`：构造领域问题、选择轨道族和约束、调用数值后端、解释结果。
-4. `e2m2e/api/`：任务入口、`TimeFrameSystem`、`Catalog`、Pydantic 边界和运行配置。
+4. `e2m2e/orbit/`、`e2m2e/coordinate/`、`e2m2e/catalog/`：按能力域组织的任务入口、`TimeFrameSystem`、`Catalog`、Pydantic 边界。`e2m2e/_core/` 是内部包，包根不导出它，承载运行配置、序列化、进度回调、共享模型基类。
 5. `e2m2e/tools/`：日志等辅助能力。
 
 包根的 `exceptions.py`、`status.py`、`spice_ext.py`、`integrators.py` 是共享叶模块，不得导入任何业务层。
 
-硬门禁在 `scripts/check_layer_imports.py`：`data` 不得依赖 `algorithm/api/tools/integrators`，`algorithm` 不得依赖 `api/tools`，`api` 不得依赖 `tools`。新增 import 前先检查这一边界。
+硬门禁在 `scripts/check_layer_imports.py`：`data` 不得依赖 `algorithm`、三个命名空间、`_core`、`tools`、`integrators`，`algorithm` 不得依赖命名空间、`_core`、`tools`，任何命名空间不得依赖 `tools`，命名空间之间只允许 `orbit` 依赖 `catalog`，`_core` 不依赖任何层。新增 import 前先检查这一边界。
 
 算法层通常由 Python 构造和编排问题，积分、力模型、族生成、打靶和搜索等性能敏感路径由 Rust 实现。仓库仍保留显式选择的 SciPy 路径，不要把“Rust 快速路径”误改成无条件替换。Rust 扩展要求在使用处校验 ABI 和符号，缺失时抛错，不得静默回退到 Python/scipy。
 
@@ -61,7 +61,7 @@ flowchart LR
 ```
 
 - 进程内调用方直接调用独立任务函数与接口类方法。请求由 Pydantic 模型校验，参数越界在构造请求时被拒绝。
-- 接口层没有传输适配器，也不派生工具清单。`e2m2e/api/progress.py` 的 `ProgressCallback` 与 `emit_progress` 是长任务的进度上报约定，形状为 `cb(fraction, message=None)`，回调失败不中断计算。
+- 接口层没有传输适配器，也不派生工具清单。`e2m2e/_core/progress.py` 的 `ProgressCallback` 与 `emit_progress` 是长任务的进度上报约定，形状为 `cb(fraction, message=None)`，回调失败不中断计算。
 
 ## Key Directories
 
@@ -69,10 +69,11 @@ flowchart LR
 |---|---|
 | `e2m2e/data/` | 常数、内核、帧、模板、类型、catalog，`constants/constants.toml` 是物理常量源文件 |
 | `e2m2e/algorithm/` | design、family、dynamics、forces、solver、transfer、coordinate、manifold、station_keeping、orbit_taxonomy、orbit_characterization、proximity、torus 等编排 |
-| `e2m2e/api/` | `design_orbit.py`、`time_frame_system.py`、`catalog.py`、`models/`、`progress.py`、`serialization.py` 和配置 |
+| `e2m2e/orbit/`、`e2m2e/coordinate/`、`e2m2e/catalog/` | 按能力域组织：`design_orbit.py` 等任务入口、`time_frame_system.py`、`catalog.py` 与各自的 `models/` |
+| `e2m2e/_core/` | 运行配置、序列化、进度回调与共享模型基类，包根不导出 |
 | `e2m2e/tools/` | 日志等辅助工具 |
 | `crates/` | Rust workspace，`cspice-rs`/`cspice-rs-sys` 绑定来自 git 依赖 cislunarspace/cspice-rs，无本地 vendor |
-| `tests/` | 按 data、numerical、algorithm、api、tools、`_meta` 镜像分层 |
+| `tests/` | 按 data、numerical、algorithm、orbit、coordinate、catalog、interface、tools、`_meta` 组织 |
 | `scripts/` | 构建资源下载、架构检查、基线生成、benchmark 和手工诊断 |
 | `scripts/research/` | 研究脚本及其共享定义包 `dro_model`，复现研究结论，含结果文件与 manifest 的读写。不进入 `e2m2e` 包，不提供公开接口或 catalog 入口。重计算放这里，默认 pytest 不跑长弧 |
 | `tools/assets/` | README 品牌资产的矢量母版与位图生成工具链，需要 Node 与 npm，用法见该目录 README |
@@ -106,7 +107,7 @@ make clean-tests
 重要约束：
 
 - 禁止裸跑 `uv sync`。它会触发 editable Rust 扩展构建并与 `make dev` 重复。`uv run` 一律带 `--no-sync`，例如 `uv run --no-sync python -m pytest ...`。
-- 定向验证示例：`uv run --no-sync python -m pytest tests/api/test_cli.py::TestWorker::test_cancel`、`uv run --no-sync python -m pytest tests/algorithm -m "not spice"`、`cargo test -p e2m2e-forces srp_jacobian -- --test-threads=1`。
+- 定向验证示例：`uv run --no-sync python -m pytest tests/orbit/test_public_tasks.py`、`uv run --no-sync python -m pytest tests/algorithm -m "not spice"`、`cargo test -p e2m2e-forces srp_jacobian -- --test-threads=1`。
 - 基线生成和回填脚本的 docstring 要求直接使用 `.venv/bin/python`，不要用会触发项目重建的 `uv run`：`.venv/bin/python scripts/generate_catalog_baseline.py`。
 - 文档站用 VuePress 2 与 vuepress-theme-hope，Node 依赖由 `docs/package-lock.json` 固定，`make docs` 先运行 `scripts/gen_docs.py` 生成参考层，再执行 `npm install` 与 `npm run build`，生成的站点文件在 `public/`。CI 的 `docs-check` 用 Node 22，`npm ci` 拒绝锁文件漂移，并用系统 Python 运行生成脚本。文档构建不需要安装项目本体、Rust 或 SPICE。
 - `make check` 是本地静态总门禁。GitHub Actions 按职责切分作业：`fmt`、`clippy`、`ruff`、`gates`、`tests-meta`、`typecheck` 在 `ubuntu-24.04` 上各自独立运行（`gates` 是结构门禁脚本，`tests-meta` 是 `tests/_meta` 架构门禁，都不构建 Rust 扩展也不读内核），`rust-test-windows` 只在标签上运行，在 `windows-latest` 上装 CSPICE、内核与 Python 后执行与 `make test-rust` 的 Windows 分支相同的命令并串行跑 `cargo test --workspace --locked -- --test-threads=1`，`docs-check` 在派发运行上做文档构建（`python3 scripts/gen_docs.py` 加 `npm ci` 与 `npm run build`），站点暂不对外发布，构建只为守住页面破损。合并请求侧都不跑 Python 全量测试。作业面与规则见 `ci/README.md`，修改 Makefile 或 CI 命令时同步检查两边。
@@ -118,12 +119,12 @@ make clean-tests
 
 - Python 用 ruff：100 列、`target-version = "py310"`，规则集为 `E F W I UP B SIM`。Rust 用 `cargo fmt` 和 `cargo clippy --workspace --locked -- -D warnings`。类型检查为 `mypy e2m2e/ --ignore-missing-imports`。
 - Python 模块、函数和变量用 `snake_case`，类用 PascalCase。公共模块维护显式 `__all__`。请求/响应成对命名为 `*Request`/`*Response`。错误码用大写下划线。Rust FFI 函数通常以 `*_py` 命名，SPICE 包装以 `spice_*` 命名，但以实际导出表为准，不要强行重命名所有非 `*_py` 符号。
-- 新的公开输入输出模型放 `e2m2e/api/models/` 对应主题子模块，并在 `models/__init__.py` re-export（公开导入路径 `e2m2e.api.models` 不变），继承公共 API 模型并保持 `extra="forbid"`。算法层使用 numpy、dataclass 和领域类型，不把 Pydantic 边界放进算法层与数据层。字段描述是调用方理解参数的权威来源。
+- 新的公开输入输出模型放所属命名空间的 `models/` 对应主题子模块，并在该 `models/__init__.py` re-export（公开导入路径是命名空间本身，例如 `e2m2e.orbit`），继承公共 API 模型并保持 `extra="forbid"`。算法层使用 numpy、dataclass 和领域类型，不把 Pydantic 边界放进算法层与数据层。字段描述是调用方理解参数的权威来源。
 - 确定性错误使用 `E2M2EError` 层次。不可行搜索或部分成功使用 `(ConvergenceState, FailureCause, message)` 状态三元组，不用异常伪装软失败。请求校验失败在构造请求模型时抛出。入口把算法阶段的异常统一改写为工具级 `OrbitError`，保留工具级错误码与状态三元组，details 必带异常类型名，异常自带的 details 原样保留（`orbit_propagation` 的传播诊断字段共存）。算法调用阶段抛出的裸 `ValueError` 与 `TypeError` 不映射为 `INVALID_PARAMS`，按工具级失败码报出（#892）。
 - 核心同步。进度回调形状为 `cb(fraction, message=None)`，进度回调失败不得中断计算。Rust 长计算用 `py.allow_threads`，可用 Rayon 并行。
 - 通过 `Config` 注入运行环境，不新增全局单例。`Config.to_payload/from_payload` 拒绝未知字段。catalog 的 `records/*.json + *.npz` 是事实来源，`catalog.db` 是可重建索引。目录配置和自动入库都必须由调用方显式开启。
 - 物理常量只改 `e2m2e/data/constants/constants.toml`，让 Python loader 和 Rust build script 同步生成。动力学基准使用研究级容差，筛选和测试使用筛选级容差，不把长弧/密网格塞入默认 pytest。
-- 新增公开入口分三步。第一步做算法实现。第二步在 `e2m2e/api/` 提供顶层函数或独立接口类的方法，并在 `e2m2e/api/__init__.py` 导出。第三步补接口行为测试。
+- 新增公开入口分三步。第一步做算法实现。第二步在所属命名空间提供顶层函数或独立接口类的方法，并在该命名空间的 `__init__.py` 导出。第三步补接口行为测试。
 - Issue、PR 标题与描述、评审评论、Agent brief、发布说明和 commit message 默认用英文。注释与 docstring 的语言由作者按篇自选，同一篇内一致。新写入 `CHANGELOG.md` 的条目用中文。存量 Issue、PR、提交与已发布记录不回改。面向调用方的行为变化更新 `CHANGELOG.md`。影响边界的架构约定写入 `docs/conventions.md`。
 - Issue/PR 正文、AI 生成的评论、commit body 与 CHANGELOG 条目按 `CONTRIBUTING.md` 的“Body writing conventions”写：完整叙述回答固定问题集、平实句子、少特殊符号、细节不进折叠区。开单与 PR 模板已内联固定小标题，Issue 模板的 `labels` 字段在创建时自动打 `type/*` 标签。
 - AI 标记只加在 issue 与 PR 的标题上，形式为 `[AI Generated][<类型>]` 前缀，见 `docs/agents/issue-tracker.md`。提交标题不加标记，评论不写署名。
@@ -132,8 +133,8 @@ make clean-tests
 
 ## Important Files
 
-- 入口与组合：`e2m2e/__init__.py`、`e2m2e/api/__init__.py`、`e2m2e/api/design_orbit.py`、`e2m2e/api/time_frame_system.py`、`e2m2e/api/catalog.py`。
-- API 约定：`e2m2e/api/models/`、`e2m2e/api/config.py`、`e2m2e/api/progress.py`、`e2m2e/api/serialization.py`。
+- 入口与组合：`e2m2e/__init__.py`、`e2m2e/orbit/__init__.py`、`e2m2e/orbit/design_orbit.py`、`e2m2e/coordinate/time_frame_system.py`、`e2m2e/catalog/catalog.py`。
+- API 约定：三个命名空间各自的 `models/`、`e2m2e/_core/config.py`、`e2m2e/_core/progress.py`、`e2m2e/_core/serialization.py`。
 - 共享内核：`e2m2e/exceptions.py`、`e2m2e/status.py`、`e2m2e/integrators.py`、`e2m2e/spice_ext.py`。
 - 领域实现：`e2m2e/algorithm/design/design_orbit.py`、`algorithm/family/__init__.py`、`algorithm/dynamics/`、`algorithm/forces/`、`algorithm/transfer/`。数据和 catalog 在 `e2m2e/data/`。
 - Python 与 Rust 之间的边界：`crates/e2m2e-integrators/src/lib.rs`、`crates/e2m2e-integrators/build.rs`、`crates/e2m2e-integrators/abi-version.txt`、各 crate 的 `Cargo.toml`。

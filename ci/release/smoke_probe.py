@@ -11,7 +11,7 @@ import sys
 
 
 def main() -> int:
-    from e2m2e.api import DesignOrbitRequest, design_orbit
+    from e2m2e.orbit import DesignOrbitRequest, design_orbit
     from e2m2e.status import ConvergenceState
 
     request = DesignOrbitRequest.model_validate({"kind": "orbit_design", "orbit_type": "dro"})

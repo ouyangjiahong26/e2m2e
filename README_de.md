@@ -65,7 +65,7 @@ scoop install make
 Der folgende Aufruf legt eine zislunare Halo-Bahn bei L2 aus und propagiert sie über 7 Tage:
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -108,7 +108,7 @@ print(orbit.initial_state)
 ### Python API
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -128,7 +128,7 @@ make docs
 
 Architekturkonventionen stehen in [docs/conventions.md](docs/conventions.md), Fachbegriffe in [GLOSSARY.md](GLOSSARY.md). Für den Einstieg in den Quellcode eignet sich die [Repository-Tour](docs/guide/concepts.md).
 
-Die Schichten sind: `e2m2e/data/` liefert Konstanten und Kernel-Daten, die Rust-Crates tragen die numerischen Pfade, `e2m2e/algorithm/` orchestriert Fachprobleme und `e2m2e/api/` bildet die Aufrufergrenze.
+Die Schichten sind: `e2m2e/data/` liefert Konstanten und Kernel-Daten, die Rust-Crates tragen die numerischen Pfade, `e2m2e/algorithm/` orchestriert Fachprobleme und `e2m2e/orbit/`, `e2m2e/coordinate/` und `e2m2e/catalog/` bilden die Aufrufergrenze.
 
 ## Entwicklung und Prüfungen
 

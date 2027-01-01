@@ -65,7 +65,7 @@ scoop install make
 The following call designs a cislunar L2 Halo orbit and propagates it for 7 days:
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -108,7 +108,7 @@ print(orbit.initial_state)
 ### Python API
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -128,7 +128,7 @@ make docs
 
 Architecture conventions are in [docs/conventions.md](docs/conventions.md), domain terms are in [GLOSSARY.md](GLOSSARY.md), and the [repository tour](docs/guide/concepts.md) is a good starting point for reading the source.
 
-The layers are: `e2m2e/data/` provides constants and kernel data, the Rust crates provide numerical paths, `e2m2e/algorithm/` orchestrates domain problems, and `e2m2e/api/` defines the caller boundary.
+The layers are: `e2m2e/data/` provides constants and kernel data, the Rust crates provide numerical paths, `e2m2e/algorithm/` orchestrates domain problems, and the `e2m2e/orbit/`, `e2m2e/coordinate/` and `e2m2e/catalog/` namespaces define the caller boundary.
 
 ## Development and checks
 

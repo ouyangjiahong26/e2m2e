@@ -3,8 +3,8 @@
 公共模块维护显式 ``__all__`` 是 AGENTS.md 的公共面约定：星号导入与
 ``__init__`` re-export 都以它为准，漏列名字会让调用方拿到残缺的面。
 本文件固定曾经有缺口的约定：包根共享内核叶的导出声明，
-``e2m2e.api.models`` 子包逐名 re-export 与 ``__all__`` 的一致性，以及
-接口层导出约定模块的声明与实际使用是否一致。
+三个命名空间与内部包的模型子包逐名 re-export 与 ``__all__`` 的一致性，
+以及接口层导出约定模块的声明与实际使用是否一致。
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from pathlib import Path
 import pytest
 
 from e2m2e import exceptions, integrators, spice_ext, status
-from e2m2e.api import models, progress
+from e2m2e._core import progress
 from e2m2e.tools import logging as tools_logging
 
 pytestmark = pytest.mark.aux
@@ -79,28 +79,39 @@ def test_exceptions_exports_exception_hierarchy():
     }
 
 
-def test_models_reexports_match_declared_exports():
-    """models 子包的每个公开名字都在包级 ``__all__`` 里，且声明齐全。
+_MODEL_PACKAGES = (
+    "e2m2e.orbit.models",
+    "e2m2e.coordinate.models",
+    "e2m2e.catalog.models",
+    "e2m2e._core.models",
+)
 
-    ``e2m2e.api.models`` 的约定是逐名 re-export 子模块公开面（模块
-    docstring），子模块 ``__all__`` 与包级 ``__all__`` 任何一侧漏列都会
-    让 ``from e2m2e.api.models import *`` 拿到残缺的面（#797）。
+
+@pytest.mark.parametrize("package", _MODEL_PACKAGES)
+def test_models_reexports_match_declared_exports(package: str) -> None:
+    """模型子包的每个公开名字都在包级 ``__all__`` 里，且声明齐全。
+
+    模型子包的约定是逐名 re-export 子模块公开面（模块 docstring），子模块
+    ``__all__`` 与包级 ``__all__`` 任何一侧漏列都会让星号导入拿到残缺的
+    面（#797）。
     """
+    models = importlib.import_module(package)
     for info in pkgutil.iter_modules(models.__path__):
         submodule = importlib.import_module(f"{models.__name__}.{info.name}")
         for name in getattr(submodule, "__all__", []):
             assert name in models.__all__, f"{submodule.__name__} 的 {name} 未进包级 __all__"
     for name in models.__all__:
-        assert name in vars(models), f"e2m2e.api.models.__all__ 含未定义名字 {name}"
+        assert name in vars(models), f"{models.__name__}.__all__ 含未定义名字 {name}"
 
 
-def test_facade_class_and_module_are_removed():
+def test_facade_class_and_module_are_removed() -> None:
     """公开面不再暴露门面类或门面模块。"""
-    import e2m2e.api as api
-
-    assert "Facade" not in api.__all__
-    assert not hasattr(api, "Facade")
-    assert importlib.util.find_spec("e2m2e.api.facade") is None
+    assert importlib.util.find_spec("e2m2e.api") is None
+    for namespace in ("e2m2e.orbit", "e2m2e.coordinate", "e2m2e.catalog"):
+        module = importlib.import_module(namespace)
+        assert "Facade" not in module.__all__
+        assert not hasattr(module, "Facade")
+        assert importlib.util.find_spec(f"{namespace}.facade") is None
 
 
 def _module_and_package(path: Path) -> tuple[str, str]:

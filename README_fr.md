@@ -65,7 +65,7 @@ scoop install make
 L’appel suivant conçoit une orbite Halo cislunaire à L2 et la propage sur 7 jours :
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -108,7 +108,7 @@ print(orbit.initial_state)
 ### Python API
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -128,7 +128,7 @@ make docs
 
 Les conventions d’architecture sont dans [docs/conventions.md](docs/conventions.md), les termes du domaine dans [GLOSSARY.md](GLOSSARY.md). La [visite du dépôt](docs/guide/concepts.md) est un bon point de départ pour lire les sources.
 
-Les couches sont les suivantes : `e2m2e/data/` fournit les constantes et les données de noyaux, les crates Rust portent les chemins numériques, `e2m2e/algorithm/` orchestre les problèmes du domaine et `e2m2e/api/` définit la frontière d’appel.
+Les couches sont les suivantes : `e2m2e/data/` fournit les constantes et les données de noyaux, les crates Rust portent les chemins numériques, `e2m2e/algorithm/` orchestre les problèmes du domaine et `e2m2e/orbit/`, `e2m2e/coordinate/` et `e2m2e/catalog/` définissent la frontière d’appel.
 
 ## Développement et vérifications
 

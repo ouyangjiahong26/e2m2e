@@ -65,7 +65,7 @@ scoop install make
 La siguiente llamada diseña una órbita Halo cislunar en L2 y la propaga durante 7 días:
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -108,7 +108,7 @@ print(orbit.initial_state)
 ### Python API
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -128,7 +128,7 @@ make docs
 
 Las convenciones de arquitectura están en [docs/conventions.md](docs/conventions.md) y los términos del dominio en [GLOSSARY.md](GLOSSARY.md). El [recorrido del repositorio](docs/guide/concepts.md) es un buen punto de partida para leer el código.
 
-Las capas son: `e2m2e/data/` aporta constantes y datos de núcleos, los crates de Rust aportan las rutas numéricas, `e2m2e/algorithm/` orquesta los problemas del dominio y `e2m2e/api/` define la frontera de llamada.
+Las capas son: `e2m2e/data/` aporta constantes y datos de núcleos, los crates de Rust aportan las rutas numéricas, `e2m2e/algorithm/` orquesta los problemas del dominio y `e2m2e/orbit/`, `e2m2e/coordinate/` y `e2m2e/catalog/` definen la frontera de llamada.
 
 ## Desarrollo y verificaciones
 

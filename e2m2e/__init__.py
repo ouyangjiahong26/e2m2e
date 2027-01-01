@@ -5,9 +5,9 @@ e2m2e - Earth to Moon, Moon to Earth: cislunar toolset
 
 A cislunar toolset that hosts the algorithms needed for tasks in cislunar
 space, focused on orbit dynamics in the Circular Restricted Three-Body
-Problem (CR3BP). Five-layer architecture: data/ (data layer), crates/
-(numerical layer), algorithm/ (algorithm layer), api/ (interface layer),
-tools/ (tools layer).
+Problem (CR3BP). Layered architecture: data/ (data layer), crates/
+(numerical layer), algorithm/ (algorithm layer), the orbit/, coordinate/
+and catalog/ namespaces (in-process interface), tools/ (tools layer).
 
 Key capabilities: mission orbit design, station keeping, transfer design,
 orbit prediction, spacetime coordinate conversion.
@@ -15,8 +15,9 @@ orbit prediction, spacetime coordinate conversion.
 [简体中文]
 
 一个地月空间工具集，承载地月空间各类任务所需的算法，专注于圆型限制性三体问题
-（CR3BP）中的轨道动力学。五层架构：data/（数据层）、crates/
-（数值层）、algorithm/（算法层）、api/（接口层）、tools/（工具层）。
+（CR3BP）中的轨道动力学。分层架构：data/（数据层）、crates/（数值层）、
+algorithm/（算法层）、orbit/、coordinate/ 与 catalog/ 三个能力命名空间
+（进程内接口）、tools/（工具层）。
 
 主要能力：任务轨道设计、轨道保持、转移轨道设计、轨道预报、时空坐标转换。
 
@@ -48,13 +49,16 @@ except PackageNotFoundError:
 __author__ = "天疆说"
 __email__ = "ouyangjiahong22@nudt.edu.cn"
 
-# 导入子包（五层 + integrators 数值层门面）。
-from . import algorithm, api, data, integrators, tools
+# 导入子包（各层 + 三个能力命名空间 + integrators 数值层门面）。内部包
+# _core 不由包根导出。
+from . import algorithm, catalog, coordinate, data, integrators, orbit, tools
 
 __all__ = [
     "data",
     "algorithm",
-    "api",
+    "orbit",
+    "coordinate",
+    "catalog",
     "tools",
     "integrators",
 ]

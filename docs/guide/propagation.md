@@ -5,7 +5,7 @@
 ## 最小调用
 
 ```python
-from e2m2e.api import PropagationRequest, orbit_propagation
+from e2m2e.orbit import PropagationRequest, orbit_propagation
 
 result = orbit_propagation(
     PropagationRequest(
@@ -45,12 +45,7 @@ print(result.final_state)
 设计响应的 `force_config` 与 `initial_state` 可以直接复用，几何与力模型都和设计时一致：
 
 ```python
-from e2m2e.api import (
-    DesignOrbitRequest,
-    PropagationRequest,
-    design_orbit,
-    orbit_propagation,
-)
+from e2m2e.orbit import DesignOrbitRequest, PropagationRequest, design_orbit, orbit_propagation
 
 nominal = design_orbit(
     DesignOrbitRequest.model_validate(

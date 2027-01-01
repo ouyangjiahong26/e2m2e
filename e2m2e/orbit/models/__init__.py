@@ -1,0 +1,220 @@
+"""轨道能力域的公开数据模型（Pydantic，全手写）子包。
+
+输入/输出/错误模型按主题拆分在各子模块，经本 ``__init__`` 逐名 re-export，
+公开导入路径是命名空间 ``e2m2e.orbit``。统一错误模型、响应基类来自内部包
+``e2m2e._core``，三个命名空间都能导入。Pydantic 只在接口边界，算法层用
+numpy/dataclass。
+"""
+
+from e2m2e._core.models.shared import OrbitError, ResultResponse, propagation_failure_details
+
+from .control import (
+    ControlOrbitRequest,
+    ControlOrbitResponse,
+)
+from .design import (
+    AxialOrbitShape,
+    DesignWindow,
+    DirectProgradeOrbitShape,
+    DroOrbitShape,
+    EarthOrbitShape,
+    EllipticalLunarFrozenOrbitShape,
+    HaloOrbitShape,
+    LissajousOrbitShape,
+    LowLunarOrbitShape,
+    LyapunovOrbitShape,
+    NrhoOrbitShape,
+    OrbitDesignAdvanced,
+    OrbitDesignTaskRequest,
+    OrbitShape,
+    ResonantOrbitShape,
+    TriangularLissajousOrbitShape,
+    TriangularPeriodicOrbitShape,
+    VerticalOrbitShape,
+)
+from .design_results import (
+    OrbitDesignMember,
+    OrbitDesignTaskResponse,
+    OrbitDesignTrajectory,
+    QuasiDroBranch,
+    QuasiDroTorus,
+)
+from .family import (
+    AxialFamilyShape,
+    DirectProgradeOrbitFamilyShape,
+    DroFamilyShape,
+    FigureEightFamilyShape,
+    HaloFamilyShape,
+    HorseshoeFamilyShape,
+    LissajousFamilyShape,
+    LongPeriodOrbitFamilyShape,
+    LowLunarOrbitFamilyShape,
+    LyapunovFamilyShape,
+    NrhoFamilyShape,
+    OrbitFamilyShape,
+    OrbitFamilySpec,
+    ResonantOrbitFamilyShape,
+    RingFamilyShape,
+    ShortPeriodOrbitFamilyShape,
+    VerticalFamilyShape,
+)
+from .orbit_design import (
+    DesignOrbitRequest,
+    DesignOrbitResponse,
+    DesignOrbitResult,
+    FamilyStopReason,
+    OrbitFamilyDesignResponse,
+    OrbitFamilyTaskRequest,
+    OrbitSweepDesignResponse,
+    SingleOrbitDesignResponse,
+)
+from .propagation import (
+    PropagationRequest,
+    PropagationResponse,
+)
+from .quasi_dro import (
+    BuiltinDroSeed,
+    QuasiDroContinuationRequest,
+    QuasiDroContinuationResponse,
+    QuasiDroDesignRequest,
+    QuasiDroDesignResponse,
+    QuasiDroSeedSource,
+    QuasiDroStopReason,
+)
+from .ranges import NumericRange
+from .relative_motion import (
+    CircularRelativeOrbit,
+    RelativeManeuver,
+    RelativeMotionDesignRequest,
+    RelativeMotionDesignResponse,
+)
+from .sweep import (
+    OrbitSweepPointOutcome,
+    OrbitSweepTaskRequest,
+)
+from .task_sources import (
+    BuiltinFamilyStart,
+    CatalogOrbitSource,
+    DesignResultFamilyStart,
+    FamilyStart,
+    InlineOrbitSource,
+    NominalOrbitSource,
+)
+from .trajectory_optimization import (
+    TrajectoryOptimizationHomotopyStep,
+    TrajectoryOptimizationRequest,
+    TrajectoryOptimizationResponse,
+)
+from .transfer import BplaneInfo as BplaneInfo
+from .transfer import BplaneTarget as BplaneTarget
+from .transfer import DepartureAsymptote as DepartureAsymptote
+from .transfer import (
+    GenericTransferShape,
+    HohmannTransferShape,
+    LowThrustTransferShape,
+    LunarGravityAssistTransferShape,
+    PatchedConicTransferShape,
+    TransferDesignRequest,
+    TransferDesignResponse,
+    TransferShape,
+    TransferWindow,
+    WeakStabilityBoundaryTransferShape,
+)
+from .transfer import ManeuverEvent as ManeuverEvent
+from .transfer import TransferCandidate as TransferCandidate
+
+__all__ = [
+    "ControlOrbitRequest",
+    "ControlOrbitResponse",
+    "AxialOrbitShape",
+    "DesignWindow",
+    "DirectProgradeOrbitShape",
+    "DroOrbitShape",
+    "EarthOrbitShape",
+    "EllipticalLunarFrozenOrbitShape",
+    "HaloOrbitShape",
+    "LissajousOrbitShape",
+    "LowLunarOrbitShape",
+    "LyapunovOrbitShape",
+    "NrhoOrbitShape",
+    "OrbitDesignAdvanced",
+    "OrbitDesignTaskRequest",
+    "OrbitShape",
+    "ResonantOrbitShape",
+    "TriangularLissajousOrbitShape",
+    "TriangularPeriodicOrbitShape",
+    "VerticalOrbitShape",
+    "OrbitDesignMember",
+    "OrbitDesignTaskResponse",
+    "OrbitDesignTrajectory",
+    "QuasiDroBranch",
+    "QuasiDroTorus",
+    "AxialFamilyShape",
+    "DirectProgradeOrbitFamilyShape",
+    "DroFamilyShape",
+    "FigureEightFamilyShape",
+    "HaloFamilyShape",
+    "HorseshoeFamilyShape",
+    "LissajousFamilyShape",
+    "LongPeriodOrbitFamilyShape",
+    "LowLunarOrbitFamilyShape",
+    "LyapunovFamilyShape",
+    "NrhoFamilyShape",
+    "OrbitFamilyShape",
+    "OrbitFamilySpec",
+    "ResonantOrbitFamilyShape",
+    "RingFamilyShape",
+    "ShortPeriodOrbitFamilyShape",
+    "VerticalFamilyShape",
+    "DesignOrbitRequest",
+    "DesignOrbitResponse",
+    "DesignOrbitResult",
+    "FamilyStopReason",
+    "OrbitFamilyDesignResponse",
+    "OrbitFamilyTaskRequest",
+    "OrbitSweepDesignResponse",
+    "SingleOrbitDesignResponse",
+    "PropagationRequest",
+    "PropagationResponse",
+    "BuiltinDroSeed",
+    "QuasiDroContinuationRequest",
+    "QuasiDroContinuationResponse",
+    "QuasiDroDesignRequest",
+    "QuasiDroDesignResponse",
+    "QuasiDroSeedSource",
+    "QuasiDroStopReason",
+    "NumericRange",
+    "CircularRelativeOrbit",
+    "RelativeManeuver",
+    "RelativeMotionDesignRequest",
+    "RelativeMotionDesignResponse",
+    "OrbitSweepPointOutcome",
+    "OrbitSweepTaskRequest",
+    "BuiltinFamilyStart",
+    "CatalogOrbitSource",
+    "DesignResultFamilyStart",
+    "FamilyStart",
+    "InlineOrbitSource",
+    "NominalOrbitSource",
+    "TrajectoryOptimizationHomotopyStep",
+    "TrajectoryOptimizationRequest",
+    "TrajectoryOptimizationResponse",
+    "BplaneInfo",
+    "BplaneTarget",
+    "DepartureAsymptote",
+    "GenericTransferShape",
+    "HohmannTransferShape",
+    "LowThrustTransferShape",
+    "LunarGravityAssistTransferShape",
+    "PatchedConicTransferShape",
+    "TransferDesignRequest",
+    "TransferDesignResponse",
+    "TransferShape",
+    "TransferWindow",
+    "WeakStabilityBoundaryTransferShape",
+    "ManeuverEvent",
+    "TransferCandidate",
+    "OrbitError",
+    "ResultResponse",
+    "propagation_failure_details",
+]

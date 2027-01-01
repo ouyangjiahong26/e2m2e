@@ -91,7 +91,7 @@ def test_precomposed_marked_letters_still_fail():
 
 def test_allowed_characters_pass_everywhere():
     text = f"叙述里的记号：{ALLOWED}\n"
-    for rel in ("README.md", "docs/guide/transfer.md", "e2m2e/api/models/design.py"):
+    for rel in ("README.md", "docs/guide/transfer.md", "e2m2e/orbit/models/design.py"):
         assert _GATE.violations_for(rel, text) == []
 
 

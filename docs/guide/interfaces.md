@@ -1,13 +1,13 @@
 # 调用方式
 
-e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。公开入口是进程内 Python 接口：任务入口是 `e2m2e.api` 下的顶层函数，需要构造的能力是独立接口类 `TimeFrameSystem` 与 `Catalog`。
+e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。公开入口是进程内 Python 接口，按能力域分成三个命名空间：任务入口是 `e2m2e.orbit` 下的顶层函数，需要构造的能力是独立接口类 `TimeFrameSystem`（`e2m2e.coordinate`）与 `Catalog`（`e2m2e.catalog`）。
 
 ## 进程内 Python
 
 直接得到 Pydantic 响应对象：
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 response = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -33,7 +33,7 @@ print(result.status.name, result.cause.name)
 `design_orbit` 的 `orbit_family`、`orbit_sweep` 与 `transfer_design` 三种任务耗时较长。进程内调用是同步的，可以传进度回调，形状为 `cb(fraction, message)`：
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 
 def on_progress(fraction: float, message: str) -> None:

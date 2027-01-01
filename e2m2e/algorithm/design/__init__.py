@@ -4,7 +4,7 @@
 依次是 family（初猜）、星历修正（Rust 多重打靶
 ``multiple_shooting_correct_py``，segmented 或稳定轨道默认路径）和
 propagation（高精度预报）。六类轨道：
-DRO / NRHO / Halo / Lissajous / L4 / L5。api/ 只做 Pydantic 校验 +
+DRO / NRHO / Halo / Lissajous / L4 / L5。接口命名空间只做 Pydantic 校验 +
 薄调用，编排逻辑留这里。
 """
 

@@ -19,7 +19,7 @@ import argparse
 import time
 
 from e2m2e.algorithm.design import OrbitDesignResult, design_orbit
-from e2m2e.api.models import (
+from e2m2e.orbit.models import (
     DesignWindow,
     DirectProgradeOrbitShape,
     OrbitDesignAdvanced,

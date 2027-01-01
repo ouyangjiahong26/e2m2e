@@ -289,7 +289,7 @@ class TestPcnCanonicalization:
 
     def test_arrival_echo_within_response_domain(self):
         """到达模式回显的出发渐近线落在响应模型域内（RHA in [0,360), DHA in [-90,90]）。"""
-        from e2m2e.api.models import DepartureAsymptote
+        from e2m2e.orbit.models import DepartureAsymptote
 
         dep = _solve_departure()
         bp = dep.bplane

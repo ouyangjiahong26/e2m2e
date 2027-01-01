@@ -60,7 +60,7 @@ def test_reports_term_with_line_number_and_replacements():
 
 def test_inline_code_and_quotation_are_exempt():
     """行内代码与中文弯引号内的引述是指称用词，不是使用它。"""
-    for rel in ("docs/clean.md", "e2m2e/api/models/design.py"):
+    for rel in ("docs/clean.md", "e2m2e/orbit/models/design.py"):
         text = (
             f"写成 `{LEDGER}` 时指称用词本身。\n"
             f"docstring 字面量 ``{LEDGER}`` 同样是指称。\n"
@@ -77,8 +77,8 @@ def test_inline_code_and_quotation_are_exempt():
 def test_ascii_quotes_are_not_quotation():
     """ASCII 直引号在源码里是字符串定界符，豁免它等于放过所有文案。"""
     line = f'message = "{LEDGER}失败"'
-    assert _GATE.violations_for("e2m2e/api/models/design.py", line + "\n") == [
-        f"e2m2e/api/models/design.py:1: {LEDGER_LABEL} {line}"
+    assert _GATE.violations_for("e2m2e/orbit/models/design.py", line + "\n") == [
+        f"e2m2e/orbit/models/design.py:1: {LEDGER_LABEL} {line}"
     ]
 
 
@@ -152,7 +152,7 @@ def test_scan_surface_covers_rule_carriers():
         "CONTRIBUTING.md",
         "CHANGELOG.md",
         "docs/agents/issue-tracker.md",
-        "e2m2e/api/models/design.py",
+        "e2m2e/orbit/models/design.py",
         "crates/e2m2e-integrators/src/lib.rs",
         ".github/PULL_REQUEST_TEMPLATE.md",
     ):
