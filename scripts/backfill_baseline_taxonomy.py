@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 from e2m2e.algorithm.dynamics.cr3bp_system import CR3BPSystem
-from e2m2e.api.catalog_ingest import stamp_taxonomy_labels
+from e2m2e.catalog.catalog_ingest import stamp_taxonomy_labels
 from e2m2e.data.types.orbit import Orbit
 
 #: 基线数据目录（与 generate_catalog_baseline.py 同源）

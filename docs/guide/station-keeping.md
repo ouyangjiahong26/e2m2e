@@ -15,14 +15,9 @@
 import tempfile
 from pathlib import Path
 
-from e2m2e.api import (
-    Catalog,
-    ControlOrbitRequest,
-    DesignOrbitRequest,
-    control_orbit,
-    design_orbit,
-)
-from e2m2e.api.config import Config
+from e2m2e._core.config import Config
+from e2m2e.catalog import Catalog
+from e2m2e.orbit import ControlOrbitRequest, DesignOrbitRequest, control_orbit, design_orbit
 
 catalog_dir = Path(tempfile.mkdtemp(prefix="e2m2e-sk-"))
 config = Config(catalog_dir=str(catalog_dir), catalog_enabled=True)

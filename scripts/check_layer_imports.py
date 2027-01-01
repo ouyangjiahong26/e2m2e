@@ -1,10 +1,13 @@
-"""五层依赖方向检查。
+"""分层依赖方向检查。
 
 硬规则：
-- ``api/`` 不 import ``tools/``
-- ``algorithm/`` 不 import ``api/``、``tools/``
-- ``data/`` 不 import ``algorithm/``、``api/``、``tools/``，也不得
-  穿数值层门面 ``integrators``（SPICE 桥接走共享内核叶 ``spice_ext``）
+- 三个能力命名空间（``orbit/``、``coordinate/``、``catalog/``）只允许
+  ``orbit`` 依赖 ``catalog``，``coordinate`` 与 ``catalog`` 不依赖
+  别的命名空间，任何命名空间都不 import ``tools/``
+- 内部包 ``_core/`` 不 import 任何层，命名空间可以依赖它
+- ``algorithm/`` 不 import 命名空间、``_core/``、``tools/``
+- ``data/`` 不 import ``algorithm/``、命名空间、``_core/``、``tools/``，
+  也不得穿数值层门面 ``integrators``（SPICE 桥接走共享内核叶 ``spice_ext``）
 - 包根共享内核叶（``exceptions``/``status``/``spice_ext``）与数值层门面
   ``integrators`` 自身不 import 任何层（``__init__`` 组合根与由构建脚本
   维护的常量模块 ``_rust_abi`` 豁免。新增包根模块必须在此登记）
@@ -24,10 +27,15 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[1] / "e2m2e"
 
 # 受检层对应禁止 import 的目标
+_NAMESPACES = frozenset({"orbit", "coordinate", "catalog"})
+
 FORBIDDEN: dict[str, set[str]] = {
-    "data": {"algorithm", "api", "tools", "integrators"},
-    "algorithm": {"api", "tools"},
-    "api": {"tools"},
+    "data": {"algorithm", "tools", "integrators", "_core", *_NAMESPACES},
+    "algorithm": {"tools", "_core", *_NAMESPACES},
+    "orbit": {"coordinate", "tools"},
+    "coordinate": {"orbit", "catalog", "tools"},
+    "catalog": {"orbit", "coordinate", "tools"},
+    "_core": {"data", "algorithm", "tools", "integrators", *_NAMESPACES},
 }
 
 # 包内方向规则：(源包前缀, 禁入目标包前缀)，源包含子模块均受检。
@@ -36,7 +44,7 @@ PACKAGE_FORBIDDEN: list[tuple[str, str]] = [
 ]
 
 # 全部层名（含不作为受检源、但作为禁入目标的层）
-_ALL_LAYERS = frozenset({"data", "algorithm", "api", "tools", "integrators"})
+_ALL_LAYERS = frozenset({"data", "algorithm", "tools", "integrators", "_core", *_NAMESPACES})
 
 # 包根模块：自身不得 import 任何层（共享内核叶 + 数值层门面）
 _ROOT_NO_LAYER_MODULES = frozenset({"exceptions", "status", "spice_ext", "integrators"})

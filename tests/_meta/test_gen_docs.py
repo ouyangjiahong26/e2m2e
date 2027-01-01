@@ -18,7 +18,12 @@ pytestmark = pytest.mark.aux
 
 _REPO = Path(__file__).resolve().parents[2]
 _GENERATOR = _REPO / "scripts" / "gen_docs.py"
-_MODELS_ROOT = _REPO / "e2m2e" / "api" / "models"
+_MODEL_ROOTS = (
+    _REPO / "e2m2e" / "orbit" / "models",
+    _REPO / "e2m2e" / "coordinate" / "models",
+    _REPO / "e2m2e" / "catalog" / "models",
+    _REPO / "e2m2e" / "_core" / "models",
+)
 
 
 def _load_generator() -> ModuleType:
@@ -32,7 +37,8 @@ def _load_generator() -> ModuleType:
 def _field_declared_classes() -> dict[str, list[str]]:
     """静态列出模型源码里用 ``Field(...)`` 声明的字段。"""
     classes: dict[str, list[str]] = {}
-    for path in sorted(_MODELS_ROOT.rglob("*.py")):
+    paths = [path for root in _MODEL_ROOTS for path in sorted(root.rglob("*.py"))]
+    for path in paths:
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
             if not isinstance(node, ast.ClassDef):
@@ -53,7 +59,10 @@ def _field_declared_classes() -> dict[str, list[str]]:
 def test_every_field_declaration_has_static_description():
     """模型源码里每个 ``Field(...)`` 声明都能静态取到描述。"""
     generator = _load_generator()
-    descriptions = generator.collect_field_descriptions(_MODELS_ROOT)
+    descriptions: dict[str, dict[str, str | None]] = {}
+    for root in _MODEL_ROOTS:
+        for class_name, fields in generator.collect_field_descriptions(root).items():
+            descriptions.setdefault(class_name, {}).update(fields)
     classes = _field_declared_classes()
     assert classes, "模型源码里没有找到模型类"
 
@@ -77,13 +86,13 @@ def test_generated_reference_contains_signatures_and_field_descriptions(
 
     generator.main()
 
-    page = output / "e2m2e" / "api" / "models" / "design.md"
+    page = output / "e2m2e" / "orbit" / "models" / "design.md"
     text = page.read_text(encoding="utf-8")
     assert "## `OrbitDesignTaskRequest`" in text
     assert "`amplitude_out`" in text
     assert "面外振幅" in text
 
-    design_page = (output / "e2m2e" / "api" / "design_orbit.md").read_text(encoding="utf-8")
+    design_page = (output / "e2m2e" / "orbit" / "design_orbit.md").read_text(encoding="utf-8")
     assert "def design_orbit(" in design_page
 
 

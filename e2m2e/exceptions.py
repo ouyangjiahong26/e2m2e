@@ -5,14 +5,14 @@
 All exceptions raised by e2m2e share :class:`E2M2EError` as their common base,
 so callers can catch library-internal errors uniformly via
 ``except E2M2EError``. Exceptions belong to no single layer; they live at the
-top level for data/algorithm/api/tools to share.
+top level for the data, algorithm, interface and tools layers to share.
 
 [简体中文]
 
 所有 e2m2e 抛出的异常都以 :class:`E2M2EError` 为共同基类，
 便于调用方用 ``except E2M2EError`` 统一捕获库内部错误。
 
-异常不属于任何一层，放顶层供 data/algorithm/api/tools 共享。
+异常不属于任何一层，放顶层供数据层、算法层、接口命名空间与工具层共享。
 """
 
 __all__ = [

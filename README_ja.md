@@ -65,7 +65,7 @@ scoop install make
 次の呼び出しはシスルナ空間の L2 Halo 軌道を設計し、7 日間伝播します。
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -108,7 +108,7 @@ print(orbit.initial_state)
 ### Python API
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -128,7 +128,7 @@ make docs
 
 アーキテクチャ規約は [docs/conventions.md](docs/conventions.md)、用語は [GLOSSARY.md](GLOSSARY.md) にあります。ソースを読み始めるには[リポジトリの案内](docs/guide/concepts.md)が役立ちます。
 
-リポジトリの層は次のとおりです。`e2m2e/data/` が定数とカーネルデータを提供し、Rust の crate が数値計算の経路を担い、`e2m2e/algorithm/` が領域の問題を編成し、`e2m2e/api/` が呼び出し境界を定めます。
+リポジトリの層は次のとおりです。`e2m2e/data/` が定数とカーネルデータを提供し、Rust の crate が数値計算の経路を担い、`e2m2e/algorithm/` が領域の問題を編成し、`e2m2e/orbit/`、`e2m2e/coordinate/`、`e2m2e/catalog/` が呼び出し境界を定めます。
 
 ## 開発と検証
 

@@ -4,32 +4,39 @@
 
 ## 先看公开入口
 
-任务入口是 `e2m2e.api` 下的顶层函数：
+公开接口按能力域分成三个命名空间，调用方从包根的这三个命名空间导入：
 
-- [design_orbit](/reference/api/e2m2e/api/design_orbit.html)：单轨设计、族延拓、参数扫描、转移设计与相对运动设计
-- [orbit_propagation](/reference/api/e2m2e/api/orbit_propagation.html)：轨道预报
-- [control_orbit](/reference/api/e2m2e/api/control_orbit.html)：轨道保持
+- `e2m2e.orbit`：轨道设计、轨道预报、轨迹优化、轨道保持
+- `e2m2e.coordinate`：时间、参考系转换
+- `e2m2e.catalog`：轨道库
+
+任务入口是命名空间里的顶层函数：
+
+- [design_orbit](/reference/api/e2m2e/orbit/design_orbit.html)：单轨设计、族延拓、参数扫描、转移设计与相对运动设计
+- [orbit_propagation](/reference/api/e2m2e/orbit/orbit_propagation.html)：轨道预报
+- [control_orbit](/reference/api/e2m2e/orbit/control_orbit.html)：轨道保持
 
 需要构造的能力是独立接口类：
 
 | 类 | 内容 |
 | --- | --- |
-| [TimeFrameSystem](/reference/api/e2m2e/api/time_frame_system.html) | 时空系统：时间与参考坐标系统的耦合转换 |
-| [Catalog](/reference/api/e2m2e/api/catalog.html) | 记录查询、读取、删除、标注、导出与术语清单 |
+| [TimeFrameSystem](/reference/api/e2m2e/coordinate/time_frame_system.html) | 时空系统：时间与参考坐标系统的耦合转换 |
+| [Catalog](/reference/api/e2m2e/catalog/catalog.html) | 记录查询、读取、删除、标注、导出与术语清单 |
 
 ## 请求与响应模型
 
-字段的单位、取值区间与缺省值都在模型页：
+字段的单位、取值区间与缺省值都在模型页，模型与它所属的能力在同一个命名空间里：
 
-- [models 总览](/reference/api/e2m2e/api/models/index.html)
-- [设计](/reference/api/e2m2e/api/models/design.html)
-- [族生成](/reference/api/e2m2e/api/models/family.html)
-- [保持](/reference/api/e2m2e/api/models/control.html)
-- [传播](/reference/api/e2m2e/api/models/propagation.html)
-- [转移](/reference/api/e2m2e/api/models/transfer.html)
-- [时空系统](/reference/api/e2m2e/api/models/time_frame.html)
-- [轨道库](/reference/api/e2m2e/api/models/catalog.html)
-- [值域](/reference/api/e2m2e/api/models/ranges.html)
+- 轨道域 [models 总览](/reference/api/e2m2e/orbit/models/index.html)
+- [设计](/reference/api/e2m2e/orbit/models/design.html)
+- [族生成](/reference/api/e2m2e/orbit/models/family.html)
+- [参数扫描](/reference/api/e2m2e/orbit/models/sweep.html)
+- [保持](/reference/api/e2m2e/orbit/models/control.html)
+- [传播](/reference/api/e2m2e/orbit/models/propagation.html)
+- [转移](/reference/api/e2m2e/orbit/models/transfer.html)
+- [值域](/reference/api/e2m2e/orbit/models/ranges.html)
+- 时空域 [models 总览](/reference/api/e2m2e/coordinate/models/index.html)、[时空系统](/reference/api/e2m2e/coordinate/models/time_frame.html)
+- 轨道库域 [models 总览](/reference/api/e2m2e/catalog/models/index.html)、[轨道库](/reference/api/e2m2e/catalog/models/catalog.html)
 
 ## 算法层
 

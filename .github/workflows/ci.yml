@@ -462,7 +462,7 @@ jobs:
 
           import e2m2e
           from e2m2e import spice_ext
-          from e2m2e.api import DesignOrbitRequest
+          from e2m2e.orbit import DesignOrbitRequest
 
           tag = os.environ["TAG"].lstrip("v")
           if e2m2e.__version__ != tag:

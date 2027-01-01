@@ -50,7 +50,7 @@ print(family.status.name, [member.amplitude for member in family.members])
 单条拟 DRO 与单分支延拓使用 `design_orbit` 的 `quasi_dro_design`、`quasi_dro_continuation` 任务。`w_xy` 与 `w_z` 使用切片平均定义，`w_z=0` 为二维平面分支，`w_xy=0` 为二维法向分支，两者均正为三维混合分支。单条设计的频闪周期必须等于种子 DRO 的周期，改变频闪周期通过改变种子轨道完成。
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 response = design_orbit(
     DesignOrbitRequest.model_validate(

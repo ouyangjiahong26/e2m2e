@@ -26,7 +26,7 @@ import time
 import numpy as np
 
 from e2m2e.algorithm.design import design_orbit
-from e2m2e.api.models import OrbitDesignTaskRequest
+from e2m2e.orbit.models import OrbitDesignTaskRequest
 from e2m2e.status import ConvergenceState
 
 

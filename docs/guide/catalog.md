@@ -10,8 +10,9 @@
 import tempfile
 from pathlib import Path
 
-from e2m2e.api import Catalog, DesignOrbitRequest, design_orbit
-from e2m2e.api.config import Config
+from e2m2e._core.config import Config
+from e2m2e.catalog import Catalog
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 catalog_dir = Path(tempfile.mkdtemp(prefix="e2m2e-catalog-"))
 config = Config(catalog_dir=str(catalog_dir), catalog_enabled=True)
@@ -43,7 +44,7 @@ family = design_orbit(
 print(family.status.name, family.generated_members, family.family_id)
 ```
 
-族延拓逐成员执行星历修正并入库，返回批次标识 `family_id`。`generated_members` 是生成的 CR3BP 成员数，`succeeded_members` 与 `failed_members` 分别是星历修正成功与失败的成员数，`stop_reason` 说明延拓停止原因。成功成员的记录同时保存 `cr3bp/` 与 `eph/` 数组段，一轨一记录。族字段与取值见[轨道设计](/guide/orbit-design.html)与[参考层](/reference/api/e2m2e/api/models/family.html)。
+族延拓逐成员执行星历修正并入库，返回批次标识 `family_id`。`generated_members` 是生成的 CR3BP 成员数，`succeeded_members` 与 `failed_members` 分别是星历修正成功与失败的成员数，`stop_reason` 说明延拓停止原因。成功成员的记录同时保存 `cr3bp/` 与 `eph/` 数组段，一轨一记录。族字段与取值见[轨道设计](/guide/orbit-design.html)与[参考层](/reference/api/e2m2e/orbit/models/family.html)。
 
 ## 查询与取回
 

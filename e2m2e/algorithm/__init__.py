@@ -1,6 +1,6 @@
 """算法层：领域知识构造问题的编排。
 
-第 3 层，依赖方向：data/ + _integrators（Rust）。不 import api/、不 import
+第 3 层，依赖方向：data/ + _integrators（Rust）。不 import 接口命名空间、不 import
 tools/。
 
 Python 算法层 = 一切需要领域知识构造问题的编排，不做数值迭代（迭代在 Rust

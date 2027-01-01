@@ -203,8 +203,8 @@ ORBIT_CLASSES: tuple[str, ...] = (
 
 #: 记录侧 orbit_family 闭值集（2026-11-08 修订）：ingest 能
 #: 登记到库记录上的全部族名 = 映射表像 cup 小写生成器类型 cup design_orbit 里
-#: 不在映射表的类型改用小写名。与 api/catalog_ingest 的同步由
-#: tests/api/test_catalog_terminology.py 双向固定（清单漂移即测试失败）。
+#: 不在映射表的类型改用小写名。与 catalog/catalog_ingest 的同步由
+#: tests/catalog/test_catalog_terminology.py 双向固定（清单漂移即测试失败）。
 RECORD_ORBIT_FAMILIES: tuple[str, ...] = (
     "axial",
     "direct_prograde_orbit",

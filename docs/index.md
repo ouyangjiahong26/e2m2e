@@ -17,7 +17,7 @@ features:
   - title: 轨道库
     details: 设计结果一轨一记录入库，按族、平动点与标签查询。
   - title: 进程内 Python 接口
-    details: 从 e2m2e.api 导入任务入口与接口类，请求与响应模型随接口提供。
+    details: 从 e2m2e.orbit、e2m2e.coordinate 与 e2m2e.catalog 导入任务入口与接口类，请求与响应模型随接口提供。
 ---
 
 e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的算法。只要任务发生在地月空间，所需算法和能力都可以在 e2m2e 中找到并按任务组合，并以稳定、高保真的方式实现。

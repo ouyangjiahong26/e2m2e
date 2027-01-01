@@ -22,7 +22,7 @@
 ## 设计一条 Halo
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 response = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -172,7 +172,7 @@ print(
 
 L4/L5 李萨如族的成员按面内振幅线性扫描，面外振幅全体固定。成员由三模态谱线性初猜直接作非线性 CR3BP 传播，相对 L4/L5 的最大位置偏离不超过 1.5 倍线性振幅和才收录，否则以 `INFEASIBLE` 加 `CONSTRAINT_VIOLATION` 软失败并保留已收录成员。
 
-族生成的 Field 与取值见[参考层的族模型](/reference/api/e2m2e/api/models/family.html)。
+族生成的 Field 与取值见[参考层的族模型](/reference/api/e2m2e/orbit/models/family.html)。
 
 ## 设计拟 DRO
 

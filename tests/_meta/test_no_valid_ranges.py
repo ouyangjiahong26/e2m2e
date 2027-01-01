@@ -17,26 +17,32 @@ pytestmark = pytest.mark.aux
 
 _REPO = Path(__file__).resolve().parents[2]
 
-_REMOVED_MODULES = ("e2m2e.api.valid_ranges",)
+_NAMESPACES = ("e2m2e.orbit", "e2m2e.coordinate", "e2m2e.catalog")
+
+_REMOVED_MODULES = tuple(f"{namespace}.valid_ranges" for namespace in _NAMESPACES)
 
 _REMOVED_EXPORTS = {
-    "e2m2e.api": ("valid_ranges", "RangeSpec", "ValidRangesResponse"),
-    "e2m2e.api.models": ("RangeSpec", "ValidRangesResponse"),
+    "e2m2e.orbit": ("valid_ranges", "RangeSpec", "ValidRangesResponse"),
+    "e2m2e.orbit.models": ("RangeSpec", "ValidRangesResponse"),
+    "e2m2e.coordinate": ("valid_ranges", "RangeSpec", "ValidRangesResponse"),
+    "e2m2e.coordinate.models": ("RangeSpec", "ValidRangesResponse"),
+    "e2m2e.catalog": ("valid_ranges", "RangeSpec", "ValidRangesResponse"),
+    "e2m2e.catalog.models": ("RangeSpec", "ValidRangesResponse"),
 }
 
 _REMOVED_METHODS = {
-    "e2m2e.api.models.design": {
+    "e2m2e.orbit.models.design": {
         "ResolvedOrbitDesignRequest": ("valid_range_contexts",),
         "OrbitDesignTaskRequest": ("valid_range_contexts",),
     },
-    "e2m2e.api.models.family": {
+    "e2m2e.orbit.models.family": {
         "ResolvedOrbitFamilySpec": ("valid_range_contexts",),
         "OrbitFamilySpec": ("valid_range_contexts",),
     },
-    "e2m2e.api.models.orbit_design": {
+    "e2m2e.orbit.models.orbit_design": {
         "OrbitFamilyTaskRequest": ("valid_range_contexts",),
     },
-    "e2m2e.api.models.quasi_dro": {
+    "e2m2e.orbit.models.quasi_dro": {
         "BuiltinDroSeed": ("valid_ranges",),
         "QuasiDroDesignRequest": (
             "valid_ranges",
@@ -55,10 +61,10 @@ _REMOVED_METHODS = {
 
 # 校验器仍然调用的范围接口，删除导出时不得一并删掉。
 _KEPT_METHODS = {
-    "e2m2e.api.models.design": {
+    "e2m2e.orbit.models.design": {
         "ResolvedOrbitDesignRequest": ("valid_ranges", "field_units"),
     },
-    "e2m2e.api.models.family": {
+    "e2m2e.orbit.models.family": {
         "ResolvedOrbitFamilySpec": ("valid_ranges", "valid_options", "field_units"),
     },
 }
@@ -72,7 +78,7 @@ _CALLER_DOCS = (
 
 @pytest.mark.parametrize("module", _REMOVED_MODULES)
 def test_valid_ranges_module_is_gone(module: str) -> None:
-    """值域导出模块不再可导入。"""
+    """值域导出模块在三个命名空间下都不再可导入。"""
     assert importlib.util.find_spec(module) is None
 
 

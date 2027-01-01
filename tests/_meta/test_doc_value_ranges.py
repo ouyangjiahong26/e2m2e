@@ -14,25 +14,25 @@ from typing import Any, get_args
 import pytest
 from pydantic import ValidationError
 
-import e2m2e.api.models.design as design_module
-from e2m2e.api.models.design import (
+import e2m2e.orbit.models.design as design_module
+from e2m2e.data.templates.design import RO_RESONANCE_DIRECTIONS
+from e2m2e.orbit.models.design import (
     _DIRECTION_VALUES,
     _ORBIT_TYPE_RANGES,
     ResolvedOrbitDesignRequest,
 )
-from e2m2e.api.models.family import (
+from e2m2e.orbit.models.family import (
     _FAMILY_LIBRATION_POINT_RANGES,
     ResolvedOrbitFamilySpec,
 )
-from e2m2e.api.models.quasi_dro import (
+from e2m2e.orbit.models.quasi_dro import (
     _GRID_MIN,
     BuiltinDroSeed,
     QuasiDroContinuationRequest,
     QuasiDroDesignRequest,
     QuasiDroSeedSource,
 )
-from e2m2e.api.models.ranges import NumericRange
-from e2m2e.data.templates.design import RO_RESONANCE_DIRECTIONS
+from e2m2e.orbit.models.ranges import NumericRange
 
 pytestmark = pytest.mark.aux
 

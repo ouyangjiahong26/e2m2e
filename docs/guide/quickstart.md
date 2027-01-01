@@ -13,7 +13,7 @@ e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的�
 新建 `first_orbit.py`：
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 response = design_orbit(
     DesignOrbitRequest.model_validate(

@@ -17,7 +17,7 @@ e2m2e 是一个地月空间工具集，承载地月空间各类任务所需的�
 ## 霍曼转移
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(

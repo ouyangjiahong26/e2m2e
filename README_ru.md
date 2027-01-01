@@ -65,7 +65,7 @@ scoop install make
 Следующий вызов проектирует окололунную орбиту Halo у точки L2 и прогнозирует её на 7 суток:
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -108,7 +108,7 @@ print(orbit.initial_state)
 ### Python API
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -128,7 +128,7 @@ make docs
 
 Архитектурные соглашения записаны в [docs/conventions.md](docs/conventions.md), термины в [GLOSSARY.md](GLOSSARY.md). Начать чтение исходного кода удобно с [обзора репозитория](docs/guide/concepts.md).
 
-Уровни репозитория таковы: `e2m2e/data/` даёт константы и данные ядер, крейты Rust несут численные пути, `e2m2e/algorithm/` организует предметные задачи, `e2m2e/api/` задаёт границу вызова.
+Уровни репозитория таковы: `e2m2e/data/` даёт константы и данные ядер, крейты Rust несут численные пути, `e2m2e/algorithm/` организует предметные задачи, `e2m2e/orbit/`, `e2m2e/coordinate/` и `e2m2e/catalog/` задают границу вызова.
 
 ## Разработка и проверки
 

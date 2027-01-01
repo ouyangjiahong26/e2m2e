@@ -34,13 +34,15 @@ DELETED_DIRS: tuple[str, ...] = (
     "crates/e2m2e-levelset",
     "crates/e2m2e-hjb-dynamics",
     "e2m2e/algorithm/transfer/multisegment",
-    "e2m2e/api/cli",
-    "e2m2e/api/mcp",
-    "e2m2e/api/sidecar",
+    "e2m2e/api",
+    "tests/api",
 )
 
-# 匹配 "tests/<dir>" 后跟 /、引号、空白或行尾。不匹配 tests/core_xxx 之类的延续
-PATTERN = re.compile(r"\b(" + "|".join(re.escape(d) for d in DELETED_DIRS) + r')(?=[/\s\'"]|$)')
+# 匹配 "tests/<dir>" 后跟 /、引号、反引号、空白、常见标点或行尾。不匹配
+# tests/core_xxx 之类的延续
+PATTERN = re.compile(
+    r"\b(" + "|".join(re.escape(d) for d in DELETED_DIRS) + r")(?=[/\s'\"`.,;:)\]}]|$)"
+)
 
 
 def check_file(path: pathlib.Path) -> list[str]:

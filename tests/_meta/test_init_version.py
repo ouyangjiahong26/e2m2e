@@ -30,17 +30,23 @@ class TestPackageMetadata:
     def test_all_exports(self):
         assert "data" in e2m2e.__all__
         assert "algorithm" in e2m2e.__all__
-        assert "api" in e2m2e.__all__
+        assert "orbit" in e2m2e.__all__
+        assert "coordinate" in e2m2e.__all__
+        assert "catalog" in e2m2e.__all__
         assert "tools" in e2m2e.__all__
         assert "integrators" in e2m2e.__all__
+        assert "api" not in e2m2e.__all__
         assert "mbse" not in e2m2e.__all__
 
     def test_subpackages_importable(self):
         assert hasattr(e2m2e, "data")
         assert hasattr(e2m2e, "algorithm")
-        assert hasattr(e2m2e, "api")
+        assert hasattr(e2m2e, "orbit")
+        assert hasattr(e2m2e, "coordinate")
+        assert hasattr(e2m2e, "catalog")
         assert hasattr(e2m2e, "tools")
         assert hasattr(e2m2e, "integrators")
+        assert not hasattr(e2m2e, "api")
         assert not hasattr(e2m2e, "mbse")
 
 

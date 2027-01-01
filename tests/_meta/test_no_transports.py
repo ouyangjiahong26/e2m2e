@@ -1,8 +1,8 @@
 """传输层已移除的架构门禁（#917）。
 
 CLI、MCP、sidecar 与只读轨道数据服务删除后，包里不再有对应模块，包元数据
-也不再声明 ``e2m2e`` 命令与 ``mcp`` 可选依赖。本文件把这条约定固定下来，
-防止删除后被重新引入。
+也不再声明 ``e2m2e`` 命令与 ``mcp`` 可选依赖。接口层重组为三个命名空间后，
+本文件按新命名空间逐个检查这些模块没有被重新引入。
 """
 
 from __future__ import annotations
@@ -17,22 +17,28 @@ pytestmark = pytest.mark.aux
 
 _REPO = Path(__file__).resolve().parents[2]
 
-_REMOVED_MODULES = (
-    "e2m2e.api.cli",
-    "e2m2e.api.mcp",
-    "e2m2e.api.sidecar",
-    "e2m2e.api.execution",
-    "e2m2e.api.frames",
-    "e2m2e.api.toolset",
-    "e2m2e.api.tooling",
-    "e2m2e.api.catalog_service",
-    "e2m2e.api.catalog_release",
+_NAMESPACES = ("e2m2e.orbit", "e2m2e.coordinate", "e2m2e.catalog")
+
+_REMOVED_MODULE_NAMES = (
+    "cli",
+    "mcp",
+    "sidecar",
+    "execution",
+    "frames",
+    "toolset",
+    "tooling",
+    "catalog_service",
+    "catalog_release",
+)
+
+_REMOVED_MODULES = tuple(
+    f"{namespace}.{name}" for namespace in _NAMESPACES for name in _REMOVED_MODULE_NAMES
 )
 
 
 @pytest.mark.parametrize("module", _REMOVED_MODULES)
 def test_transport_modules_are_gone(module: str) -> None:
-    """传输层及其专用模块不再可导入。"""
+    """传输层及其专用模块在三个命名空间下都不再可导入。"""
     assert importlib.util.find_spec(module) is None
 
 

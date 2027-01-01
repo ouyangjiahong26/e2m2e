@@ -65,7 +65,7 @@ scoop install make
 الاستدعاء التالي يصمم مدار Halo سيزلوني عند L2 وينشره سبعة أيام:
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -108,7 +108,7 @@ print(orbit.initial_state)
 ### Python API
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -128,7 +128,7 @@ make docs
 
 اصطلاحات البنية في [docs/conventions.md](docs/conventions.md)، والمصطلحات في [GLOSSARY.md](GLOSSARY.md). و[جولة في المستودع](docs/guide/concepts.md) نقطة بداية مناسبة لقراءة الشيفرة.
 
-الطبقات هي: `e2m2e/data/` يوفر الثوابت وبيانات النوى، وcrates في Rust تحمل المسارات العددية، و`e2m2e/algorithm/` ينظم مسائل المجال، و`e2m2e/api/` يحدد حدود الاستدعاء.
+الطبقات هي: `e2m2e/data/` يوفر الثوابت وبيانات النوى، وcrates في Rust تحمل المسارات العددية، و`e2m2e/algorithm/` ينظم مسائل المجال، و`e2m2e/orbit/` و`e2m2e/coordinate/` و`e2m2e/catalog/` تحدد حدود الاستدعاء.
 
 ## التطوير والتحقق
 

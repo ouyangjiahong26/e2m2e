@@ -5,7 +5,7 @@
 （``logger.info("correction_iter", iter=3, error=1e-8)``）。本模块提供
 配置工厂（Formatter 把键值对转 key=val）。
 应用入口（examples/ 等，包外）调用 ``configure_logging`` 控制级别和
-handler。库本身不配置日志（api/ 不依赖 tools/）。
+handler。库本身不配置日志（接口命名空间不依赖 tools/）。
 """
 
 from __future__ import annotations

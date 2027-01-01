@@ -5,7 +5,7 @@
 ## 最小调用
 
 ```python
-from e2m2e.api import J2000ToSynodicRequest, TimeFrameSystem
+from e2m2e.coordinate import J2000ToSynodicRequest, TimeFrameSystem
 
 system = TimeFrameSystem()
 result = system.j2000_to_synodic(

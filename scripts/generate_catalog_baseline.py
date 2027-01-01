@@ -48,11 +48,11 @@ from e2m2e.algorithm.family import (
     design_short_period_orbit_family,
 )
 from e2m2e.algorithm.results import FamilyGenerationResult
-from e2m2e.api.catalog_ingest import build_family_bundle
-from e2m2e.api.models import OrbitFamilySpec
+from e2m2e.catalog.catalog_ingest import build_family_bundle
 from e2m2e.data.catalog import CatalogStore
 from e2m2e.data.types.orbit import Orbit
 from e2m2e.integrators import orbit_family_metric_py
+from e2m2e.orbit.models import OrbitFamilySpec
 from e2m2e.status import ConvergenceState, FailureCause
 
 #: 基线输出目录（仓库回归夹具与 data-baseline 分发包的资产源，不随 wheel 分发）

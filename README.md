@@ -65,7 +65,7 @@ scoop install make
 下面的调用设计一条地月 L2 Halo 轨道，并传播 7 天：
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -108,7 +108,7 @@ print(orbit.initial_state)
 ### Python API
 
 ```python
-from e2m2e.api import DesignOrbitRequest, design_orbit
+from e2m2e.orbit import DesignOrbitRequest, design_orbit
 
 result = design_orbit(
     DesignOrbitRequest.model_validate(
@@ -128,7 +128,7 @@ make docs
 
 架构约定见 [docs/conventions.md](docs/conventions.md)，术语见 [GLOSSARY.md](GLOSSARY.md)。源码阅读可以从 [仓库导读](docs/guide/concepts.md) 开始。
 
-仓库中的分层关系是：`e2m2e/data/` 提供常数和内核数据，Rust crates 承担数值路径，`e2m2e/algorithm/` 编排领域问题，`e2m2e/api/` 提供调用边界。
+仓库中的分层关系是：`e2m2e/data/` 提供常数和内核数据，Rust crates 承担数值路径，`e2m2e/algorithm/` 编排领域问题，`e2m2e/orbit/`、`e2m2e/coordinate/`、`e2m2e/catalog/` 提供调用边界。
 
 ## 开发与验证
 
