@@ -6,17 +6,17 @@
 
 ## [Unreleased]
 
-### BREAKING
-- **删除命令行、MCP、GUI sidecar 与只读轨道数据服务**：e2m2e 的公开能力只保留进程内 Python 接口。删除 `e2m2e` 命令行及其全部子命令、MCP 服务端与 `[mcp]` 可选依赖、GUI sidecar 的 stdio 协议与二进制帧协议，以及只读轨道数据 HTTP 服务和它的发布构建，随之删除只服务传输层的执行核心、帧编码、工具集合与工具元数据。进程内接口不变：`e2m2e.api` 的任务函数 `design_orbit`、`orbit_propagation`、`optimize_trajectory`、`control_orbit`、`valid_ranges` 与接口类 `TimeFrameSystem`、`Catalog` 的签名、请求响应模型和错误语义保持原样，`design_orbit` 的进度回调照常工作。包元数据不再声明 `e2m2e` 命令，发布校验不再检查工具面。原先经命令行、MCP 或 sidecar 调用工具的调用方改为在 Python 程序里直接调用对应入口。（#917）
-- **删除请求值域接口 `valid_ranges`，值域改由文档给出**：删除 `e2m2e.api` 的无参函数 `valid_ranges`、它的响应模型 `ValidRangesResponse` 与序列化模型 `RangeSpec`，以及只服务导出的类方法，分别是设计与族生成请求模型的 `valid_range_contexts`，拟 DRO 请求模型与内置 DRO 种子模型的 `valid_ranges`、`valid_options`、`valid_ranges_for_branch` 与 `field_units`。校验器调用的范围接口保留，越界请求仍在构造请求时被拒绝，报错信息里的字段与区间不变。设计、族生成与拟 DRO 请求的取值区间和离散选项改由文档站概念与约定页的请求值域一节给出，并新增 `tests/_meta` 门禁核对文档表格与模型值域一致。原先调用 `valid_ranges()` 取区间的调用方改为查该页表格。（#918）
+## [1.0.0] - 2027-01-01
 
-## [1.0.0] - 2026-12-31
+### BREAKING
+- **删除命令行、MCP、GUI sidecar 与只读轨道数据服务**：e2m2e 的公开能力只保留进程内 Python 接口。删除 `e2m2e` 命令行及其全部子命令、MCP 服务端与 `[mcp]` 可选依赖、GUI sidecar 的 stdio 协议与二进制帧协议，以及只读轨道数据 HTTP 服务和它的发布构建，随之删除只服务传输层的执行核心、帧编码、工具集合与工具元数据。进程内接口不变：`e2m2e.api` 的任务函数 `design_orbit`、`orbit_propagation`、`optimize_trajectory`、`control_orbit` 与接口类 `TimeFrameSystem`、`Catalog` 的签名、请求响应模型和错误语义保持原样，`design_orbit` 的进度回调照常工作。包元数据不再声明 `e2m2e` 命令，发布校验不再检查工具面。原先经命令行、MCP 或 sidecar 调用工具的调用方改为在 Python 程序里直接调用对应入口。（#917）
+- **删除请求值域接口 `valid_ranges`，值域改由文档给出**：删除 `e2m2e.api` 的无参函数 `valid_ranges`、它的响应模型 `ValidRangesResponse` 与序列化模型 `RangeSpec`，以及只服务导出的类方法，分别是设计与族生成请求模型的 `valid_range_contexts`，拟 DRO 请求模型与内置 DRO 种子模型的 `valid_ranges`、`valid_options`、`valid_ranges_for_branch` 与 `field_units`。校验器调用的范围接口保留，越界请求仍在构造请求时被拒绝，报错信息里的字段与区间不变。设计、族生成与拟 DRO 请求的取值区间和离散选项改由文档站概念与约定页的请求值域一节给出，并新增 `tests/_meta` 门禁核对文档表格与模型值域一致。原先调用 `valid_ranges()` 取区间的调用方改为查该页表格。（#918）
 
 ### FIX
 - **周期倍化族延拓成员改用固定时间星历修正**：`design_orbit` 的 `figure_eight` 与 `ring` 族延拓成员在成员星历修正中改用固定时间多重打靶，不再因自由时间打靶在 80 次迭代内不收敛而返回 `LEVEL1_CORRECTION_FAILED`。两族成员在固定时间下 5 到 14 次迭代收敛到容差内，其余轨道族与请求响应接口不变。（#915）
 
 ### CLEANUP
-- 版本号从 5.14.0 重置为 1.0.0：保留 5.14.0 的全部功能与公开接口，包元数据、11 种语言 README 的引用版本、发版说明与发版校验同步改为 1.0.0。
+- 版本号从 5.14.0 重置为 1.0.0：该次重置保留 5.14.0 的全部功能与公开接口，包元数据、11 种语言 README 的引用版本、发版说明与发版校验同步改为 1.0.0。
 
 ## [5.14.0] - 2026-12-30
 
