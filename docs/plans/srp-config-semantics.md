@@ -81,7 +81,7 @@
 
 - `tests/numerical/forces/config/test_force_mapping.py`：炮弹光压模型的 `area_to_mass`
   覆盖、ECOM 模型忽略 `area_to_mass`、非 9 分量 DYB 的下游补充校验。
-- `tests/api/test_models.py`：设计请求与站保请求的 DYB 长度在模型层拒绝。
+- `tests/interface/test_models.py`：设计请求与站保请求的 DYB 长度在模型层拒绝。
 - `tests/algorithm/design/test_perturbation_defaults.py`：同一份部分字典在
   设计与站保两个入口得到同一份力模型配置。
 - `tests/algorithm/design/test_design_orbit_smoke.py`：部分字典经真实

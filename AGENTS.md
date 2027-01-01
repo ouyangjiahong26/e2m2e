@@ -69,8 +69,8 @@ flowchart LR
 |---|---|
 | `e2m2e/data/` | 常数、内核、帧、模板、类型、catalog，`constants/constants.toml` 是物理常量源文件 |
 | `e2m2e/algorithm/` | design、family、dynamics、forces、solver、transfer、coordinate、manifold、station_keeping、orbit_taxonomy、orbit_characterization、proximity、torus 等编排 |
-| `e2m2e/orbit/`、`e2m2e/coordinate/`、`e2m2e/catalog/` | 按能力域组织：`design_orbit.py` 等任务入口、`time_frame_system.py`、`catalog.py` 与各自的 `models/` |
-| `e2m2e/_core/` | 运行配置、序列化、进度回调与共享模型基类，包根不导出 |
+| `e2m2e/orbit/`、`e2m2e/coordinate/`、`e2m2e/catalog/` | 按能力域组织：`design_orbit.py` 等任务入口、`time_frame_system.py`、`catalog.py`、各自的 `models/` |
+| `e2m2e/_core/` | 运行配置、序列化、进度回调、共享模型基类，包根不导出 |
 | `e2m2e/tools/` | 日志等辅助工具 |
 | `crates/` | Rust workspace，`cspice-rs`/`cspice-rs-sys` 绑定来自 git 依赖 cislunarspace/cspice-rs，无本地 vendor |
 | `tests/` | 按 data、numerical、algorithm、orbit、coordinate、catalog、interface、tools、`_meta` 组织 |

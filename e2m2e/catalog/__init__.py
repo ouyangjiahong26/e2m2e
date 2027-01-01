@@ -3,7 +3,6 @@
 独立构造的 ``Catalog``、自动入库模块、轨道库请求响应模型从这里导入。
 """
 
-from . import catalog_ingest
 from .catalog import Catalog
 from .models import (
     CatalogDeleteRequest,
@@ -25,7 +24,6 @@ from .models import (
 
 __all__ = [
     "Catalog",
-    "catalog_ingest",
     "CatalogDeleteRequest",
     "CatalogDeleteResponse",
     "CatalogExportRequest",

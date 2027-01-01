@@ -16,7 +16,7 @@ orbit prediction, spacetime coordinate conversion.
 
 一个地月空间工具集，承载地月空间各类任务所需的算法，专注于圆型限制性三体问题
 （CR3BP）中的轨道动力学。分层架构：data/（数据层）、crates/（数值层）、
-algorithm/（算法层）、orbit/、coordinate/ 与 catalog/ 三个能力命名空间
+algorithm/（算法层）、orbit/、coordinate/、catalog/ 三个能力命名空间
 （进程内接口）、tools/（工具层）。
 
 主要能力：任务轨道设计、轨道保持、转移轨道设计、轨道预报、时空坐标转换。
