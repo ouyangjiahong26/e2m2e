@@ -141,7 +141,11 @@ def github_api(
     repo: str,
     payload: dict[str, Any] | None = None,
 ) -> tuple[int, Any]:
-    """调用 GitHub REST API，返回状态码与解析后的正文，404 原样返回。"""
+    """调用 GitHub REST API，返回状态码与解析后的正文。
+
+    GET 的 404 原样返回，表示资源不存在。写入类请求的 404 是端点或权限问题，
+    按错误抛出，避免打错的端点被当成成功。
+    """
     api_root = _env("GITHUB_API_URL", default="https://api.github.com").rstrip("/")
     url = f"{api_root}/repos/{repo}{path}"
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
@@ -162,7 +166,7 @@ def github_api(
             status = response.status
     except HTTPError as exc:
         body = exc.read().decode("utf-8", "replace")
-        if exc.code == 404:
+        if exc.code == 404 and method == "GET":
             return 404, None
         raise PublishError(f"GitHub API {method} {path} 返回 {exc.code}：{body[:300]}") from exc
     except URLError as exc:
@@ -195,11 +199,14 @@ def pypi_files(version: str) -> set[str] | None:
 def upsert_release(tag: str, notes: str, *, token: str, repo: str) -> str:
     """创建或更新 Release，返回实际执行的动作。"""
     payload = release_payload(tag, notes)
-    status, _ = github_api("GET", f"/releases/tags/{tag}", token=token, repo=repo)
+    status, existing = github_api("GET", f"/releases/tags/{tag}", token=token, repo=repo)
     if status == 404:
         github_api("POST", "/releases", token=token, repo=repo, payload=payload)
         return "创建"
-    github_api("PATCH", f"/releases/tags/{tag}", token=token, repo=repo, payload=payload)
+    release_id = existing.get("id") if isinstance(existing, dict) else None
+    if not isinstance(release_id, int):
+        raise PublishError(f"Release {tag} 没有 id，无法更新")
+    github_api("PATCH", f"/releases/{release_id}", token=token, repo=repo, payload=payload)
     return "更新"
 
 

@@ -1,7 +1,7 @@
 """CI 与发版脚本的自测。
 
 守护 ci/release/validate.py 的版本源与两份文本检查、ci/release/publish.py 的
-PyPI 上传判定与 Release 字段，以及 .github 下三份约定：工作流的工具链版本与
+PyPI 上传判定、Release 字段与创建更新路径，以及 .github 下三份约定：工作流的工具链版本与
 rust-toolchain.toml 一致，规则集要求的每个检查在 ci.yml 里都有同名作业，
 report-checks 为每个检查写提交状态。用例只读文本与临时目录，不访问网络，
 不需要编译扩展。
@@ -10,8 +10,10 @@ report-checks 为每个检查写提交状态。用例只读文本与临时目录
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import pathlib
+from urllib.error import HTTPError
 
 import pytest
 import tomllib
@@ -225,3 +227,69 @@ def test_plan_requires_wheels(tmp_path: pathlib.Path):
     publish = _publish()
     with pytest.raises(publish.PublishError, match="没有 wheel"):
         publish.wheel_paths(tmp_path)
+
+
+def test_upsert_release_updates_by_release_id(monkeypatch):
+    """更新已有 Release 时按编号发 PATCH，按 tag 的端点不存在。"""
+    publish = _publish()
+    calls: list[tuple[str, str, dict | None]] = []
+
+    def fake_api(method, path, *, token, repo, payload=None):
+        calls.append((method, path, payload))
+        if method == "GET":
+            return 200, {"id": 42, "body": "旧正文\n"}
+        return 200, {"id": 42}
+
+    monkeypatch.setattr(publish, "github_api", fake_api)
+    assert publish.upsert_release("v1.0.0", "新正文\n", token="t", repo="o/r") == "更新"
+    assert [(method, path) for method, path, _ in calls] == [
+        ("GET", "/releases/tags/v1.0.0"),
+        ("PATCH", "/releases/42"),
+    ]
+    assert calls[1][2]["body"] == "新正文\n"
+
+
+def test_upsert_release_creates_when_absent(monkeypatch):
+    """Release 不存在时创建，不发 PATCH。"""
+    publish = _publish()
+    calls: list[tuple[str, str]] = []
+
+    def fake_api(method, path, *, token, repo, payload=None):
+        calls.append((method, path))
+        if method == "GET":
+            return 404, None
+        return 201, {"id": 7}
+
+    monkeypatch.setattr(publish, "github_api", fake_api)
+    assert publish.upsert_release("v1.0.0", "正文\n", token="t", repo="o/r") == "创建"
+    assert calls == [("GET", "/releases/tags/v1.0.0"), ("POST", "/releases")]
+
+
+def test_upsert_release_requires_a_release_id(monkeypatch):
+    """读不到编号时更新必须报错，不能对不存在的端点发请求。"""
+    publish = _publish()
+
+    def fake_api(method, path, *, token, repo, payload=None):
+        return 200, {"body": "旧正文\n"}
+
+    monkeypatch.setattr(publish, "github_api", fake_api)
+    with pytest.raises(publish.PublishError, match="没有 id"):
+        publish.upsert_release("v1.0.0", "正文\n", token="t", repo="o/r")
+
+
+def test_github_api_reports_404_on_write(monkeypatch):
+    """写入请求的 404 是端点或权限问题，按错误抛出，GET 的 404 才表示不存在。"""
+    publish = _publish()
+
+    def raise_404(request, timeout=60):
+        raise HTTPError(
+            request.full_url, 404, "Not Found", {}, io.BytesIO(b'{"message": "Not Found"}')
+        )
+
+    monkeypatch.setattr(publish, "urlopen", raise_404)
+    assert publish.github_api("GET", "/releases/tags/v1.0.0", token="t", repo="o/r") == (
+        404,
+        None,
+    )
+    with pytest.raises(publish.PublishError, match="返回 404"):
+        publish.github_api("PATCH", "/releases/42", token="t", repo="o/r", payload={"body": "正文"})
